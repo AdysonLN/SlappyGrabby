@@ -20,14 +20,14 @@ public sealed partial class Plugin {
     internal const int LooseSided = LooseArms | LooseLegs | LooseHands | LooseFingers | LooseFeet;   // (a left one and a right one)
 
     /// <summary>The sides left out, as bits beside the parts' (not among them): a left one's 16 up, a right one's 21 up.</summary>
-    private static int DangleSideBits(int noLeft, int noRight) => ((noLeft & LooseSided) << 16) | ((noRight & LooseSided) << 21);
+    internal static int DangleSideBits(int noLeft, int noRight) => ((noLeft & LooseSided) << 16) | ((noRight & LooseSided) << 21);
     private int MySideBits => DangleSideBits(config.DangleNoLeft, config.DangleNoRight);   // (how many strengths: one per bit, 4's unused)
 
     /// <summary>One limp part: the bone, what its end is (two: halfway between), how fast its swinging dies down, how
     /// far off the animation it may get (degrees - a joint's reach, nothing more), and - a back, a head: it stands up off
     /// what it hangs on, so gravity would only tip it over the edge and spin it round its reach - how hard it's drawn to
     /// slumped forward instead (none: it hangs).</summary>
-    private readonly record struct LooseSpec(int Part, string Bone, string Tip, float Damp, float Most, float Slump = 0f, string Tip2 = "", string Hinge = "", bool Short = false);
+    internal readonly record struct LooseSpec(int Part, string Bone, string Tip, float Damp, float Most, float Slump = 0f, string Tip2 = "", string Hinge = "", bool Short = false);
 
     // (parents first: a part's swing takes what hangs on it along, which then hangs from there)
     private static readonly LooseSpec[] LooseSpecs = {
@@ -118,9 +118,9 @@ public sealed partial class Plugin {
         ["n_sippo_e"] = (new(0, -5, -5), new(0, 5, 5)),
     };
 
-    private struct Limp { public Vector3 At, Speed, PivotWas, WorldWas, WorldSpeed, Shove; public bool On; }
+    internal struct Limp { public Vector3 At, Speed, PivotWas, WorldWas, WorldSpeed, Shove; public bool On; }
 
-    private sealed class LooseRun {
+    internal sealed class LooseRun {
         public Body Body = null!;
         public int Mask;
         public double Seen;
@@ -141,7 +141,7 @@ public sealed partial class Plugin {
         new("Subtle", "Small, stiff movement - barely off the animation.", 1f, 2f, 0.55f, 0.7f, 2.5f, 0.5f, 2f),
         new("Jelly", "Very wobbly, the short parts most of all.", 0.9f, 0.5f, 1.15f, 1f, 0.35f, 2.2f, 5f),
     };
-    private static LooseStyle LooseStyleOf(int index) => LooseStyles[Math.Clamp(index, 0, LooseStyles.Length - 1)];
+    internal static LooseStyle LooseStyleOf(int index) => LooseStyles[Math.Clamp(index, 0, LooseStyles.Length - 1)];
 
     private const float LimpGravity = 9.8f;
     private const float LimpHeldDamp = 22f;   // (at none of its strength: this much thicker - moving barely swings it)
@@ -149,7 +149,7 @@ public sealed partial class Plugin {
     /// <summary>One limp part, a frame on: a weight on a rod from what it hangs on - only gravity (and its lean) pull it.
     /// Its strength: how much moving about swings it - at full, it flails; less, the air holds it thicker, it's carried
     /// along with what it hangs on and only sinks down. Where its end is now (world).</summary>
-    private static Vector3 LimpStep(ref Limp part, in LooseSpec spec, Vector3 pivot, Vector3 posedEnd, float length, Vector3 forward, float strength, float dt, in LooseStyle style) {
+    internal static Vector3 LimpStep(ref Limp part, in LooseSpec spec, Vector3 pivot, Vector3 posedEnd, float length, Vector3 forward, float strength, float dt, in LooseStyle style) {
         if(!part.On || Vector3.Distance(part.At, pivot) > length * 2.5f + 0.3f || Vector3.Distance(part.PivotWas, pivot) > 1f ||
            !float.IsFinite(part.At.X) || !float.IsFinite(part.Speed.X)) {
             part = new Limp { At = posedEnd, PivotWas = pivot, On = true };
@@ -193,7 +193,7 @@ public sealed partial class Plugin {
     /// running along doesn't drag it behind (a rod that short would only be flung round and round); only the body's
     /// jolts - speeding up, stopping, the bounce of each step - and gravity swing it, and a spring draws it back toward
     /// how the animation has it (the weaker it's set, the stronger). Where its end is now (world).</summary>
-    private static Vector3 LimpStepShort(ref Limp part, Vector3 pivotWorld, Vector3 posedWorld, float length, Vector3 rootAt, Quaternion rootTurn, float strength, float dt, in LooseStyle style, bool held = false, float slump = 0f) {
+    internal static Vector3 LimpStepShort(ref Limp part, Vector3 pivotWorld, Vector3 posedWorld, float length, Vector3 rootAt, Quaternion rootTurn, float strength, float dt, in LooseStyle style, bool held = false, float slump = 0f) {
         var toBody = Quaternion.Inverse(rootTurn);
         var pivot = Vector3.Transform(pivotWorld - rootAt, toBody);
         var posed = Vector3.Transform(posedWorld - rootAt, toBody);
@@ -263,7 +263,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>How limp each part is (0 to 2), one per bit: arms, legs, (unused), torso, hips, penis, head, hands, fingers, feet, tail.</summary>
-    private static float[] DangleStrengths(Settings config) {
+    internal static float[] DangleStrengths(Settings config) {
         if(config.DangleStrength is not { Length: LooseParts }) {
             var all = new[] { 0.5f, 0.6f, 1f, 1f, 1f, 0.7f, 0.7f, 0.6f, 0.6f, 0.5f, 0.8f };
             if(config.DangleStrength != null) for(var i = 0; i < Math.Min(config.DangleStrength.Length, LooseParts); i++) all[i] = config.DangleStrength[i];
@@ -272,7 +272,7 @@ public sealed partial class Plugin {
         return config.DangleStrength;
     }
 
-    private static void ReceiveDangle(RemotePlayer remote, JsonElement d) {
+    internal static void ReceiveDangle(RemotePlayer remote, JsonElement d) {
         remote.Dangle = d.TryGetProperty("dg", out var parts) && parts.ValueKind == JsonValueKind.Number && parts.TryGetInt32(out var mask) ? mask & LooseAll : 0;
         var strength = new float[LooseParts];
         Array.Fill(strength, 1f);
@@ -512,7 +512,7 @@ public sealed partial class Plugin {
     /// <summary>A bone kept inside the reach the game's animations give it: its turn off its rest pose against its parent,
     /// about the rest axes - each clamped to what was seen, 5 degrees spare (none on an axis it never turns about - a hinge
     /// stays one). Turned back, with all that hangs on it, if it was out. True: it was.</summary>
-    private static unsafe bool LimitJoint(Body body, hkaPose* pose, int b, int count, Vector3 pivot, (Vector3 Min, Vector3 Max) limit, HashSet<int> touched) {
+    internal static unsafe bool LimitJoint(Body body, hkaPose* pose, int b, int count, Vector3 pivot, (Vector3 Min, Vector3 Max) limit, HashSet<int> touched) {
         var skeleton = pose->Skeleton;
         if(b >= skeleton->ReferencePose.Length || b >= skeleton->ParentIndices.Length) return false;
         int parent = skeleton->ParentIndices[b];
@@ -547,7 +547,7 @@ public sealed partial class Plugin {
     /// <summary>A knee's shin, kept to how a knee bends: in the plane the thigh and the bend make, from straight to well
     /// bent - never bent backwards past straight, barely to the side. The way it bends: the animation's own bend (or, the
     /// leg straight there, the foot going behind the body). Model space; null - nothing to go by.</summary>
-    private static unsafe Vector3? KneeHinge(Body body, hkaPose* pose, string hipName, int count, Vector3 knee, Vector3 posedShin, Vector3 swung) {
+    internal static unsafe Vector3? KneeHinge(Body body, hkaPose* pose, string hipName, int count, Vector3 knee, Vector3 posedShin, Vector3 swung) {
         var h = BoneIndex(body, pose, hipName);
         if(h < 0 || h >= count) return null;
         var hipBone = BoneAt(pose, h, hkaPose.PropagateOrNot.DontPropagate);
@@ -651,7 +651,7 @@ public sealed partial class Plugin {
         }
     }
 
-    private sealed class DangleWindow : ZoomWindow {
+    internal sealed class DangleWindow : ZoomWindow {
 
         public DangleWindow(Plugin plugin) : base(plugin, "Loose Limbs###GrabbySlappyDangle", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse) {
         }

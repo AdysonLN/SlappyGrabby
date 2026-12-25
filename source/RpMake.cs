@@ -64,7 +64,7 @@ public sealed partial class Plugin {
         if(picked != null) ImGui.CloseCurrentPopup();
         return picked;
     }
-    private static string RpWhatIn(RpRecipes.Recipe r) {
+    internal static string RpWhatIn(RpRecipes.Recipe r) {
         float ml = 0, strong = 0;
         var names = new List<string>();
         foreach(var (id, much) in r.In()) { var t = RpRecipes.Things[id]; names.Add(t.Name); strong = RpStrength.Mixed(ml, strong, much, t.Strength); ml += much; }

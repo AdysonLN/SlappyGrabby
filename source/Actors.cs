@@ -25,7 +25,7 @@ namespace GrabbySlappy;
 // moved a little from where it stands, crouched (Actor Offset - gone again once it's led anywhere).
 public sealed partial class Plugin {
     // (a look from a file: read in the background, then put on - Penumbra first, then, once it's drawn, the rest)
-    private sealed class ActorLook {
+    internal sealed class ActorLook {
         public string File = string.Empty, Folder = string.Empty;
         public Task<McdfLook>? Reading;
         public McdfLook? Read;
@@ -38,7 +38,7 @@ public sealed partial class Plugin {
         public double Since;
     }
 
-    private sealed class ActorOne {
+    internal sealed class ActorOne {
         public nint Address;
         public ushort Index = ushort.MaxValue;
         public bool Drawn, Failed, SaidUntargetable, AnimsLent;
@@ -523,7 +523,7 @@ public sealed partial class Plugin {
     private volatile nint[] animWatched = Array.Empty<nint>();       // (the actors whose loading is listened to)
     private Dalamud.Plugin.Ipc.ICallGateSubscriber<nint, string, string, object?>? animListener;
 
-    private static bool AnimFile(string path) {
+    internal static bool AnimFile(string path) {
         var dot = path.LastIndexOf('.');
         if(dot < 0 || path.Length - dot is < 4 or > 5) return false;
         var end = path.AsSpan(dot + 1);
@@ -531,7 +531,7 @@ public sealed partial class Plugin {
                end.Equals("atex", StringComparison.OrdinalIgnoreCase) || end.Equals("scd", StringComparison.OrdinalIgnoreCase);
     }
 
-    private static bool OnDisk(string path) => path.Length > 3 && ((path[1] == ':' && (path[2] == '\\' || path[2] == '/')) || (path[0] == '\\' && path[1] == '\\'));
+    internal static bool OnDisk(string path) => path.Length > 3 && ((path[1] == ':' && (path[2] == '\\' || path[2] == '/')) || (path[0] == '\\' && path[1] == '\\'));
 
     /// <summary>(Penumbra's, on whatever thread loads a file - kept short) a file some character asked the game for, and
     /// what it got: yours - an animation of a mod of yours, remembered; an actor's locked into your animation - one it
@@ -571,10 +571,10 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A body animation's path for another race ("c0801" - yours, or the actor's); not a body's: as it is.</summary>
-    private static string AnimPathFor(string gamePath, string code) => BodyAnim(gamePath) ? "chara/human/" + code + gamePath[17..] : gamePath;
+    internal static string AnimPathFor(string gamePath, string code) => BodyAnim(gamePath) ? "chara/human/" + code + gamePath[17..] : gamePath;
 
     /// <summary>A body's own file ("chara/human/c0801/..."): kept by race.</summary>
-    private static bool BodyAnim(string gamePath) => gamePath.Length > 18 && gamePath[17] == '/' && gamePath.StartsWith("chara/human/c", StringComparison.OrdinalIgnoreCase);
+    internal static bool BodyAnim(string gamePath) => gamePath.Length > 18 && gamePath[17] == '/' && gamePath.StartsWith("chara/human/c", StringComparison.OrdinalIgnoreCase);
 
     private static readonly string[] HumanCodes = { "c0101", "c0201", "c0301", "c0401", "c0501", "c0601", "c0701", "c0801", "c0901", "c1001", "c1101", "c1201", "c1301", "c1401", "c1501", "c1601", "c1701", "c1801" };
 
@@ -603,7 +603,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Your own collection's file for a game path - none: no mod of yours changes it.</summary>
-    private static string? MineOnDisk(string gamePath) {
+    internal static string? MineOnDisk(string gamePath) {
         foreach(var label in new[] { "Penumbra.ResolvePlayerPath", "Penumbra.ResolvePlayerPath.V5" }) {
             try {
                 var file = Interface.GetIpcSubscriber<string, string>(label).InvokeFunc(gamePath);
@@ -1116,7 +1116,7 @@ public sealed partial class Plugin {
         ImGui.End();
     }
 
-    private static string Clip(string text, float width) {
+    internal static string Clip(string text, float width) {
         if(ImGui.CalcTextSize(text).X <= width * 2f) return text;
         while(text.Length > 8 && ImGui.CalcTextSize(text + "...").X > width * 2f) text = text[..^4];
         return text + "...";

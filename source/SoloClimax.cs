@@ -18,7 +18,7 @@ public sealed partial class Plugin {
     private const double SoloLength = SoloBuild + SoloCome + SoloRest + SoloBack;
     private const double ReceiverLength = ReceiverBuild + ReceiverPeak + ReceiverAfter;
 
-    private sealed class SoloRun {
+    internal sealed class SoloRun {
         public double At;
         public bool SpasmOnly;        // (no build-up: only the body coming - your copy's, in a climax with you)
         public int FaceWave;
@@ -179,7 +179,7 @@ public sealed partial class Plugin {
 
     /// <summary>How much of the build-up's pose is on: growing as it builds, most of it given over to the spasms as
     /// you come, the rest easing off after.</summary>
-    private static float SoloEnv(double t) {
+    internal static float SoloEnv(double t) {
         if(t < 0) return 0f;
         if(t < SoloBuild) return SmoothStep((float)(t / SoloBuild));
         var coming = t - SoloBuild;

@@ -22,12 +22,12 @@ public sealed partial class Plugin {
     private bool petHasTarget;
 
     // (a minion drawn as a person isn't one any more: kissed on the lips, held, carried like anyone - Humanized.cs)
-    private static unsafe bool IsMinion(nint actor) =>
+    internal static unsafe bool IsMinion(nint actor) =>
         actor != 0 && ((GameObjectStruct*)actor)->ObjectKind == FFXIVClientStructs.FFXIV.Client.Game.Object.ObjectKind.Companion && !IsHumanizedPet(actor);
 
     /// <summary>The top of a minion's head (world): its highest bones, and a little above. (Its model's no human one -
     /// its skeleton read as it is.)</summary>
-    private static unsafe bool MinionTop(nint actor, out Vector3 top) {
+    internal static unsafe bool MinionTop(nint actor, out Vector3 top) {
         top = default;
         var draw = ((FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)actor)->GameObject.DrawObject;
         if(draw == null || draw->Object.GetObjectType() != FFXIVClientStructs.FFXIV.Client.Graphics.Scene.ObjectType.CharacterBase) return false;
@@ -92,7 +92,7 @@ public sealed partial class Plugin {
 
     /// <summary>How near the mouse is to the minion as it's seen (below 1: on it) - its bones as dots on the screen,
     /// each as wide as the minion's own size around it. (Its mesh isn't loaded - the bones stand in for its body.)</summary>
-    private static unsafe float MinionHover(nint actor, Vector2 mouse) {
+    internal static unsafe float MinionHover(nint actor, Vector2 mouse) {
         var draw = ((FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)actor)->GameObject.DrawObject;
         if(draw == null || draw->Object.GetObjectType() != FFXIVClientStructs.FFXIV.Client.Graphics.Scene.ObjectType.CharacterBase) return float.MaxValue;
         var skeleton = ((FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase*)draw)->Skeleton;

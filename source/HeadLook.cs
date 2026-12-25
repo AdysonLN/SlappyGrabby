@@ -9,7 +9,7 @@ namespace GrabbySlappy;
 // Holding hands: an NPC whose hand you hold looks at you (a player doesn't - they turn their own head) - the neck takes a little of the turn, the head the rest (as far
 // as a head turns: about 70 degrees to the side, 30 up or down), eased in when you take their hand and out when you let go.
 public sealed partial class Plugin {
-    private sealed class Looker {
+    internal sealed class Looker {
         public readonly Body Body;
         public float Weight;
         public Vector2 Angles;          // the turn now (yaw, pitch - radians), eased toward where you are
@@ -159,7 +159,7 @@ public sealed partial class Plugin {
 
     private readonly Dictionary<nint, int[]> headTrees = new();
 
-    private static float WrapPi(float a) {
+    internal static float WrapPi(float a) {
         // (no loops: a huge number (a pair's bad data) can't be brought in by subtracting turns - it would never end)
         if(!float.IsFinite(a)) return 0;
         return MathF.IEEERemainder(a, 2 * MathF.PI);

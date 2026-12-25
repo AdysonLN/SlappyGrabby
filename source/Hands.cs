@@ -14,7 +14,7 @@ namespace GrabbySlappy;
 // just off the surface, facing it, and the fingers curl. Out of reach, the normal mouse grab is used instead.
 // Everything is done on your own bones after the game has posed you, like the jiggles.
 public sealed partial class Plugin {
-    private sealed partial class HandHold {
+    internal sealed partial class HandHold {
         /// <summary>The same hold, as its own (GPose: taken onto the actors there - the one going is left as it is).</summary>
         public HandHold Copy() {
             var copy = (HandHold)MemberwiseClone();
@@ -189,7 +189,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>What a hand did last frame, for the debug overlay (world space).</summary>
-    private struct HandDebug {
+    internal struct HandDebug {
         public bool Valid;
         public Vector3 Shoulder, Elbow, Wrist, Target, Surface, PalmCentre, PalmNormal;
         public float Reach, Distance;
@@ -268,7 +268,7 @@ public sealed partial class Plugin {
     private static readonly string[] SideName = { "l", "r" };
 
     /// <summary>You - or in GPose, your GPose copy.</summary>
-    private static IGameObject? SelfActor() {
+    internal static IGameObject? SelfActor() {
         if(selfScoped != null) return selfScoped;   // (Actor Hands: the actor, while its grabs are worked out or posed)
         var self = Objects.LocalPlayer;
         if(self == null || !Client.IsGPosing) return self;
@@ -302,7 +302,7 @@ public sealed partial class Plugin {
 
     /// <summary>The same spot on the other side: the skin point of the same part on the other side nearest the clicked
     /// one mirrored left / right (in the rest pose, where the body is symmetric). -1 if none.</summary>
-    private static int MirroredVertex(SkinCloud cloud, int clicked, bool upDown = false) {
+    internal static int MirroredVertex(SkinCloud cloud, int clicked, bool upDown = false) {
         var v = cloud.Vertices[clicked];
         var otherSide = v.PartBone.EndsWith("_l", StringComparison.Ordinal) ? "_r" : v.PartBone.EndsWith("_r", StringComparison.Ordinal) ? "_l" : null;
         if(otherSide == null) return -1;
@@ -505,7 +505,7 @@ public sealed partial class Plugin {
         return true;
     }
 
-    private static int HandFor(nint self, Target t) {
+    internal static int HandFor(nint self, Target t) {
         var bone = ZoneDef.All[t.Zone].Bone;
         var partSide = bone.EndsWith("_l", StringComparison.Ordinal) ? 0 : bone.EndsWith("_r", StringComparison.Ordinal) ? 1 : -1;
         if(partSide >= 0) return t.Actor == self ? partSide : 1 - partSide;
@@ -806,7 +806,7 @@ public sealed partial class Plugin {
         return name;
     }
 
-    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern uint MapVirtualKeyW(uint code, uint mapType);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] internal static extern uint MapVirtualKeyW(uint code, uint mapType);
 
     /// <summary>The test hold from the Tuning window: a hand on one of your own parts, until let go.</summary>
     internal void TestHold(int zone, int hand) {
@@ -927,7 +927,7 @@ public sealed partial class Plugin {
         }
     }
 
-    private static unsafe float ActorRotation(nint actor) => ((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)actor)->Rotation;
+    internal static unsafe float ActorRotation(nint actor) => ((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)actor)->Rotation;
 
     /// <summary>A slap on the penis: from the side - the palm flat against the shaft, coming from your side of it.</summary>
     private void SlapShaftSide(HandHold hold) {
@@ -1160,7 +1160,7 @@ public sealed partial class Plugin {
     /// <summary>The penis's base and tip (the chain that shows: erect if there is one), for the hand to wrap round.</summary>
     /// <summary>The test toy's shaft for a hand that holds it: where along it the hand is, which way it runs there, its
     /// ends and length - as a body's own shaft gives them.</summary>
-    private static void PropGrip(HandHold hold, PropShaft toy) {
+    internal static void PropGrip(HandHold hold, PropShaft toy) {
         var points = new List<Vector3>(toy.Points);
         if(points.Count < 2) return;
         var total = 0f;
@@ -1328,7 +1328,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The turn taking one frame (fingers, palm facing) onto another - both at once.</summary>
-    private static Quaternion TurnFrame(Vector3 fromFingers, Vector3 fromFacing, Vector3 toFingers, Vector3 toFacing) {
+    internal static Quaternion TurnFrame(Vector3 fromFingers, Vector3 fromFacing, Vector3 toFingers, Vector3 toFacing) {
         static Matrix4x4 Basis(Vector3 f, Vector3 n) {
             n = Vector3.Normalize(n);
             f = SafeNormal(f - n * Vector3.Dot(f, n), SafeNormal(Vector3.Cross(n, Vector3.UnitX), Vector3.UnitY));
@@ -1345,7 +1345,7 @@ public sealed partial class Plugin {
     /// <paramref name="radius"/>, the way it curves most (round an arm / a thigh) and how rounded it is there (0 flat .. 1).</summary>
     /// <summary>A direction turned part of the way (0..1) round to another - along the arc between them, so its length and
     /// its sweep stay even for one nearly opposite (round the given axis then).</summary>
-    private static Vector3 TurnToward(Vector3 from, Vector3 to, float share, Vector3 axisIfOpposite) {
+    internal static Vector3 TurnToward(Vector3 from, Vector3 to, float share, Vector3 axisIfOpposite) {
         if(from.LengthSquared() < 1e-8f || to.LengthSquared() < 1e-8f) return to;
         from = Vector3.Normalize(from);
         to = Vector3.Normalize(to);
@@ -1416,7 +1416,7 @@ public sealed partial class Plugin {
     }
     private const float FingerDetailDistance = 3.5f;   // metres (times the character's size)
 
-    private static float TipCurl(float t) => t >= 0 ? t : t * 0.25f;
+    internal static float TipCurl(float t) => t >= 0 ? t : t * 0.25f;
     // the thumb tip's hinge (left hand), against (toward the palm's facing, across the thumb): from the example poses
     private static readonly Vector2 ThumbTipHinge = new(0.79f, 0.61f);
 
@@ -1628,7 +1628,7 @@ public sealed partial class Plugin {
     // (mirrored for the right one) in the body frame: X = the body's left, Y = up, Z = forward. The palm's spot is
     // measured from the part's bone in spine lengths (j_kosi to j_kubi), so it fits any size.
     // Joints: each finger joint's direction in the hand frame (F, N, S) of a right hand (mirrored for the left).
-    private sealed record PartGrip(float Width, Vector3 Offset, Vector3 Palm, Vector3 Fingers, Vector3 OthersFingers,
+    internal sealed record PartGrip(float Width, Vector3 Offset, Vector3 Palm, Vector3 Fingers, Vector3 OthersFingers,
         (string Joint, string Next, Vector3 Way)[] Joints, Vector3 Elbow);   // Elbow: which way it bends (body frame), on yourself
 
     private static readonly PartGrip BreastGrip = new(0.4533f,
@@ -1669,7 +1669,7 @@ public sealed partial class Plugin {
     // tuned in game on top of the example poses (side, up, forward cm; turn, tilt, roll; finger, thumb curl; elbow)
     private static readonly float[] ButtBase = { -2.5f, 8.5f, -5.3f, 16.2f, 90f, 20.3f, 0f, 0f, -90f };
     private static readonly float[] BreastBase = new float[Settings.TuneLength];
-    private static float[] BaseTune(ZoneKind kind) => kind == ZoneKind.Butt ? ButtBase : BreastBase;
+    internal static float[] BaseTune(ZoneKind kind) => kind == ZoneKind.Butt ? ButtBase : BreastBase;
 
     private const float PartFollow = 0.8f;
     private const float GlideSpeed = 9f;                            // how quickly the hand glides to a new spot (higher: quicker)
@@ -1684,7 +1684,7 @@ public sealed partial class Plugin {
     private readonly HashSet<int> singleBone = new();
     private readonly List<Vector3> handPoints = new();   // how much of the part's bone turn the hand follows
 
-    private static PartGrip? PartGripFor(ZoneKind kind) => kind switch {
+    internal static PartGrip? PartGripFor(ZoneKind kind) => kind switch {
         ZoneKind.Breasts => BreastGrip, ZoneKind.Butt => ButtGrip, ZoneKind.Balls => BallsGrip, _ => null,
     };
 
@@ -1693,7 +1693,7 @@ public sealed partial class Plugin {
     /// the same on every screen whatever each one's own setting.</summary>
     private bool AdaptiveGrip(HandHold hold) => config.PenisAdaptiveGrip || hold.Stroking;
 
-    private static bool HandsGrab(ZoneDef def) => def.Kind is ZoneKind.Breasts or ZoneKind.Butt or ZoneKind.Skin or ZoneKind.Hand or ZoneKind.Penis
+    internal static bool HandsGrab(ZoneDef def) => def.Kind is ZoneKind.Breasts or ZoneKind.Butt or ZoneKind.Skin or ZoneKind.Hand or ZoneKind.Penis
         or ZoneKind.Ears or ZoneKind.Tail or ZoneKind.Hair or ZoneKind.Balls;
 
     /// <summary>A part's bone and its body's frame (world): left, up, forward, and the width the grip is measured in.</summary>
@@ -1735,7 +1735,7 @@ public sealed partial class Plugin {
         return false;
     }
 
-    private static bool ToSelfModel(nint actor, Vector3 world, out Vector3 local) {
+    internal static bool ToSelfModel(nint actor, Vector3 world, out Vector3 local) {
         local = default;
         if(!Root(actor, out var at, out var turn, out var scale)) return false;
         local = Vector3.Transform(world - at, Quaternion.Inverse(turn)) / scale;
@@ -1767,7 +1767,7 @@ public sealed partial class Plugin {
 
     // ---------------------------------------------------------------- posing (render hook)
 
-    private static unsafe int[] Subtree(Body body, hkaPose* pose, int root) {
+    internal static unsafe int[] Subtree(Body body, hkaPose* pose, int root) {
         if(body.Subtrees.TryGetValue(root, out var cached)) return cached;
         var parents = pose->Skeleton->ParentIndices;
         var list = new List<int> { root };
@@ -1789,7 +1789,7 @@ public sealed partial class Plugin {
     private const float TwistMost = 50f * MathF.PI / 180f;    // (no further than this - the hips stay as they are)
     private readonly HashSet<int> twistTouched = new();
 
-    private static bool SameBone(in hkQsTransformf a, in hkQsTransformf b) =>
+    internal static bool SameBone(in hkQsTransformf a, in hkQsTransformf b) =>
         a.Translation.X == b.Translation.X && a.Translation.Y == b.Translation.Y && a.Translation.Z == b.Translation.Z &&
         a.Rotation.X == b.Rotation.X && a.Rotation.Y == b.Rotation.Y && a.Rotation.Z == b.Rotation.Z && a.Rotation.W == b.Rotation.W;
 
@@ -1941,7 +1941,7 @@ public sealed partial class Plugin {
 
     /// <summary>A point (on the upper body) where the bend takes it: turned round each spine joint in turn, its share of
     /// <paramref name="angle"/> - the joints after it carried by each turn.</summary>
-    private static Vector3 BendPoint(Vector3[] joints, Vector3 axis, Vector3 point, float angle) {
+    internal static Vector3 BendPoint(Vector3[] joints, Vector3 axis, Vector3 point, float angle) {
         Span<Vector3> at = stackalloc Vector3[3];
         for(var j = 0; j < 3; j++) at[j] = joints[j];
         for(var j = 0; j < 3; j++) {
@@ -2084,7 +2084,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Turns a bone and everything hanging off it round <paramref name="pivot"/> (model space).</summary>
-    private static unsafe void RotateSubtree(Body body, hkaPose* pose, int root, Vector3 pivot, Quaternion turn, HashSet<int> touched) {
+    internal static unsafe void RotateSubtree(Body body, hkaPose* pose, int root, Vector3 pivot, Quaternion turn, HashSet<int> touched) {
         if(turn == Quaternion.Identity || !float.IsFinite(turn.LengthSquared() + pivot.LengthSquared())) return;   // (a number gone wrong never gets to the bones)
         foreach(var index in Subtree(body, pose, root)) {
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
@@ -2102,7 +2102,7 @@ public sealed partial class Plugin {
         }
     }
 
-    private static unsafe bool Read(hkaPose* pose, int index, out Vector3 at, out Quaternion rotation) {
+    internal static unsafe bool Read(hkaPose* pose, int index, out Vector3 at, out Quaternion rotation) {
         at = default; rotation = Quaternion.Identity;
         if(index < 0 || pose == null) return false;
         // only read, when the skeleton's in sync (the "access" call is for changing a bone: it marks it changed - from
@@ -2125,7 +2125,7 @@ public sealed partial class Plugin {
     /// coin toss and the hand flips over. There they go the way your arm reaches (from <paramref name="shoulder"/> to the
     /// palm's spot) instead - eased between the two, so nothing jumps.
     /// </summary>
-    private static Vector3 FingersAcrossPalm(Vector3 fingerWay, Vector3 palmFace, Vector3 palmTarget, Vector3 shoulder) {
+    internal static Vector3 FingersAcrossPalm(Vector3 fingerWay, Vector3 palmFace, Vector3 palmTarget, Vector3 shoulder) {
         var flat = fingerWay - palmFace * Vector3.Dot(fingerWay, palmFace);
         var sure = Math.Clamp(flat.Length() / 0.5f, 0, 1);   // (more than 30 degrees off the palm's facing: as meant)
         if(sure >= 1) return fingerWay;
@@ -2141,7 +2141,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The shortest turn taking direction <paramref name="from"/> to <paramref name="to"/>.</summary>
-    private static Quaternion FromTo(Vector3 from, Vector3 to) {
+    internal static Quaternion FromTo(Vector3 from, Vector3 to) {
         if(from.LengthSquared() < 1e-10f || to.LengthSquared() < 1e-10f) return Quaternion.Identity;
         from = Vector3.Normalize(from); to = Vector3.Normalize(to);
         var dot = Vector3.Dot(from, to);
@@ -2186,7 +2186,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A bone's turn at the skeleton's rest (model space): its parents' rest turns and its own, all the way up.</summary>
-    private static unsafe bool ReferenceModelTurn(hkaPose* pose, int index, out Quaternion turn) {
+    internal static unsafe bool ReferenceModelTurn(hkaPose* pose, int index, out Quaternion turn) {
         turn = Quaternion.Identity;
         if(pose == null || pose->Skeleton == null || index < 0) return false;
         var parents = pose->Skeleton->ParentIndices;
@@ -2199,7 +2199,7 @@ public sealed partial class Plugin {
         return float.IsFinite(turn.W);
     }
 
-    private static unsafe void ResetToReference(Body body, hkaPose* pose, int root, HashSet<int> touched, float rootGrow = 1) {
+    internal static unsafe void ResetToReference(Body body, hkaPose* pose, int root, HashSet<int> touched, float rootGrow = 1) {
         // only the TURNS go back to the skeleton's rest: each bone's place against its parent (its length) and its size
         // stay as they are (the animation's, the body's, Customize+'s) - set from the rest too, the fingers came out
         // shorter and the palm bigger than drawn
@@ -3748,14 +3748,14 @@ public sealed partial class Plugin {
     private nint[] deltaActors = Array.Empty<nint>();
 
     /// <summary>Your hand's skin points as they end up drawn: our pose (fingers wrapped) with Customize+'s change on top.</summary>
-    private static Vector3[]? CaptureHand(List<Vector3> points, Matrix4x4 delta, Func<Vector3, Vector3> toWorld) {
+    internal static Vector3[]? CaptureHand(List<Vector3> points, Matrix4x4 delta, Func<Vector3, Vector3> toWorld) {
         if(points.Count == 0) return null;
         var result = new Vector3[points.Count];
         for(var i = 0; i < points.Count; i++) result[i] = toWorld(Vector3.Transform(points[i], delta));
         return result;
     }
 
-    private static Vector3[] DebugPoints(List<Vector3> points, int most, Func<Vector3, Vector3> toWorld) {
+    internal static Vector3[] DebugPoints(List<Vector3> points, int most, Func<Vector3, Vector3> toWorld) {
         var step = Math.Max(1, points.Count / most);
         var result = new List<Vector3>();
         for(var i = 0; i < points.Count; i += step) result.Add(toWorld(points[i]));
@@ -3769,7 +3769,7 @@ public sealed partial class Plugin {
     /// and offset against its parent blended, then carried down the blended parent. Bone by bone in model space (as it
     /// was), every bone took its own straight line - the arm coming back from a reach fell out of joint on the way: bones
     /// pulled apart and squashed together, their turns not matching where they were, the skin warped.</summary>
-    private static unsafe void BlendArm(hkaPose* pose, int[] tree, Dictionary<int, hkQsTransformf> blendFrom, HashSet<int> touched, float all, Func<int, float>? each = null) {
+    internal static unsafe void BlendArm(hkaPose* pose, int[] tree, Dictionary<int, hkQsTransformf> blendFrom, HashSet<int> touched, float all, Func<int, float>? each = null) {
         var parents = pose->Skeleton->ParentIndices;
         var ours = new Dictionary<int, hkQsTransformf>(tree.Length);
         foreach(var index in tree) {
@@ -3812,7 +3812,7 @@ public sealed partial class Plugin {
         }
     }
 
-    private static hkQsTransformf Blend(hkQsTransformf a, hkQsTransformf b, float t) {
+    internal static hkQsTransformf Blend(hkQsTransformf a, hkQsTransformf b, float t) {
         var result = b;
         var at = Vector3.Lerp(ToVector(a.Translation), ToVector(b.Translation), t);
         var turn = Quaternion.Slerp(new Quaternion(a.Rotation.X, a.Rotation.Y, a.Rotation.Z, a.Rotation.W),
@@ -3825,7 +3825,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Bends a finger: each joint turns toward the palm side by <paramref name="degrees"/>, carrying the rest.</summary>
-    private static unsafe void Curl(Body body, hkaPose* pose, string[] joints, Vector3 palmNormal, float degrees, HashSet<int> touched) {
+    internal static unsafe void Curl(Body body, hkaPose* pose, string[] joints, Vector3 palmNormal, float degrees, HashSet<int> touched) {
         if(MathF.Abs(degrees) < 0.01f) return;
         var lastDir = Vector3.Zero;
         for(var j = 0; j < joints.Length; j++) {
@@ -3841,7 +3841,7 @@ public sealed partial class Plugin {
         }
     }
 
-    private static float SmoothStep(float x) => x * x * (3 - 2 * x);
+    internal static float SmoothStep(float x) => x * x * (3 - 2 * x);
 
     /// <summary>Test mode: the arm, the target and the palm's facing drawn over the game.</summary>
     private void DrawHandDebug() {

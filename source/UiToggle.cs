@@ -10,7 +10,7 @@ public sealed partial class Plugin {
     private static double slideUntil;
     private static float ToggleWidth => ImGui.GetFrameHeight() * 1.65f;
 
-    private static bool UiToggle(string label, ref bool value) {
+    internal static bool UiToggle(string label, ref bool value) {
         var top = ImGui.GetCursorScreenPos();
         var height = ImGui.GetFrameHeight();
         var width = ToggleWidth;
@@ -27,7 +27,7 @@ public sealed partial class Plugin {
         return clicked;
     }
 
-    private static void DrawToggleTrack(string label, bool value, bool clicked, Vector2 top, float width, float height) {
+    internal static void DrawToggleTrack(string label, bool value, bool clicked, Vector2 top, float width, float height) {
         var style = ImGui.GetStyle();
         var now = ImGui.GetTime();
         if(clicked) {

@@ -21,7 +21,7 @@ public sealed partial class Plugin {
     private long perfFrames;
     private DateTime perfSaidAt = DateTime.UtcNow;
 
-    private enum PerfKind : byte { Other, Ui, Bones, Update, Pick, Wrap, Landing, PreviewPlan, PreviewCopy, PreviewPrepare, PreviewApply, PreviewCapture, PreviewPublish, PreviewSolve }
+    internal enum PerfKind : byte { Other, Ui, Bones, Update, Pick, Wrap, Landing, PreviewPlan, PreviewCopy, PreviewPrepare, PreviewApply, PreviewCapture, PreviewPublish, PreviewSolve }
 
     internal sealed class PerfStep {
         public string Name = string.Empty;
@@ -31,19 +31,19 @@ public sealed partial class Plugin {
         public long FrameSelf;                        // (this frame's own time)
     }
 
-    private struct PerfOpen { public PerfStep Step; public long Inside; }
+    internal struct PerfOpen { public PerfStep Step; public long Inside; }
     [ThreadStatic] private static PerfOpen[]? perfStack;
     [ThreadStatic] private static int perfDepth;
     [ThreadStatic] private static long perfBytesAt, perfJitAt;
 
-    private struct DrawCosts {
+    internal struct DrawCosts {
         public long Ui, Bones, Update, Pick, Wrap, Landing, Preview;
         public long Jit, Bytes;                       // (inside our own steps: compiling, and garbage made)
         public long Stats;                            // (this measuring itself - taken off the UI)
     }
     private DrawCosts currentDraw;
     private int slideSearches, slideReuses;
-    private struct SolveCosts {
+    internal struct SolveCosts {
         public long Total, Plan, Copy, Prepare, Apply, Capture, Publish, Bytes, Jit;
         public int Attempts;
         public bool First;
@@ -53,7 +53,7 @@ public sealed partial class Plugin {
     private long initTicks, firstDrawTicks;
     private long targetCalls, targetSampled, targetSampledTicks;   // (the graphics hook: calls, and one in 16 of them timed)
 
-    private readonly struct PerfScope : IDisposable {
+    internal readonly struct PerfScope : IDisposable {
         private readonly Plugin? plugin;
         private readonly PerfStep? step;
         private readonly long start;
@@ -148,7 +148,7 @@ public sealed partial class Plugin {
 
     /// <summary>One part timed after another: the one going ended, the next begun.</summary>
     private void Phase(ref PerfScope scope, string name) { scope.Dispose(); scope = Time(name); }
-    private static void PhaseEnd(ref PerfScope scope) { scope.Dispose(); scope = default; }
+    internal static void PhaseEnd(ref PerfScope scope) { scope.Dispose(); scope = default; }
 
     // (pairs' hands posed in full / without the fine work, counted over the frames - and when the frames began)
     private int perfPairsFull, perfPairsCheap;
@@ -200,12 +200,12 @@ public sealed partial class Plugin {
     private ulong perfPrevCycles;
     private double perfSpikeSaid = -10;
 
-    [DllImport("kernel32.dll")] private static extern bool QueryThreadCycleTime(nint thread, out ulong cycles);
-    [DllImport("kernel32.dll")] private static extern nint GetCurrentThread();
+    [DllImport("kernel32.dll")] internal static extern bool QueryThreadCycleTime(nint thread, out ulong cycles);
+    [DllImport("kernel32.dll")] internal static extern nint GetCurrentThread();
     private static double perfCyclesPerTick;          // (0: not known yet; below 0: can't be)
 
     // (how fast the processor's cycle count runs against the clock: the quickest of a few short spins - off the main thread)
-    private static void PerfCalibrate() {
+    internal static void PerfCalibrate() {
         double best = -1;
         try {
             for(var i = 0; i < 12; i++) {
@@ -221,7 +221,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>What a spike came from: what of it can be told apart, the clearest first.</summary>
-    private static PerfCause PerfCauseOf(in PerfFrameCost f, float typicalOurs) {
+    internal static PerfCause PerfCauseOf(in PerfFrameCost f, float typicalOurs) {
         var over = f.Ms - f.Typical;
         if(f.OurJit >= 1f && f.OurJit >= over * 0.35f) return PerfCause.OurCompile;
         if(f.Gc >= 1f && f.Gc >= over * 0.35f) return PerfCause.Garbage;
@@ -230,7 +230,7 @@ public sealed partial class Plugin {
         return f.Busy >= 0f && f.Busy < 0.6f ? PerfCause.Waiting : PerfCause.Outside;
     }
 
-    private static bool PerfIsSpike(float ms, float typical) => typical > 0f && ms > typical * 1.5f && ms > typical + 5f;
+    internal static bool PerfIsSpike(float ms, float typical) => typical > 0f && ms > typical * 1.5f && ms > typical + 5f;
 
     private PerfDoing PerfDoingNow() {
         if(press is { Grabbing: true }) {

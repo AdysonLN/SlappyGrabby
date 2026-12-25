@@ -107,7 +107,7 @@ public sealed partial class Plugin {
     private bool kissTimedSaid;   // ("asking..." said: only once the lips haven't met for a moment - a pair who always allows you isn't asked)
     private const double KissTimedSeconds = 2.5, KissTimedAsk = 15;
 
-    private static Dalamud.Game.ClientState.Objects.Types.IGameObject? FindObjectAt(nint address) {
+    internal static Dalamud.Game.ClientState.Objects.Types.IGameObject? FindObjectAt(nint address) {
         foreach(var obj in Objects) if(obj.Address == address) return obj;
         return null;
     }
@@ -547,7 +547,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Where the lips are as the head is now, and which way the face looks.</summary>
-    private static unsafe bool KissMouth(hkaPose* pose, int head, Quaternion restHead, Vector3 lips, out Vector3 at, out Vector3 looks) {
+    internal static unsafe bool KissMouth(hkaPose* pose, int head, Quaternion restHead, Vector3 lips, out Vector3 at, out Vector3 looks) {
         at = looks = default;
         if(!Read(pose, head, out var headAt, out var headTurn)) return false;
         var turned = Quaternion.Normalize(headTurn * Quaternion.Inverse(restHead));
@@ -650,7 +650,7 @@ public sealed partial class Plugin {
 
     /// <summary>How far a turn is pitched about an axis (radians, the twist part of it: a positive one as
     /// CreateFromAxisAngle(axis, +) turns).</summary>
-    private static float PitchAbout(Quaternion q, Vector3 axis) {
+    internal static float PitchAbout(Quaternion q, Vector3 axis) {
         if(q.W < 0f) q = Quaternion.Negate(q);
         return 2f * MathF.Atan2(q.X * axis.X + q.Y * axis.Y + q.Z * axis.Z, q.W);
     }
@@ -823,7 +823,7 @@ public sealed partial class Plugin {
     private readonly Dictionary<nint, int> kissLegTargets = new();   // (whose legs a kiss on them has - and the frame)
     private readonly Dictionary<nint, (nint Target, Vector3 Mine, Vector3 Theirs, int Frame, bool Legs, bool Ok, KissShared Found, int Made)> kissShares = new();
 
-    private struct KissShared {
+    internal struct KissShared {
         public float Fx, Fy, Low, High, Slope;   // (how far across from your mouth to theirs; how far up from the lower mouth to the higher - world heights)
         public int Tiptoe;                       // (1: you're the shorter - 2: they are)
         public bool TheirLegs;
@@ -961,7 +961,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A lip bone off the head's joint as the face's own skeleton rests. Null: it doesn't hang from a head.</summary>
-    private static unsafe Vector3? LipAtRest(hkaPose* face, int lip, Quaternion restHead) {
+    internal static unsafe Vector3? LipAtRest(hkaPose* face, int lip, Quaternion restHead) {
         if(face->Skeleton == null) return null;
         var parents = face->Skeleton->ParentIndices;
         if(lip >= parents.Length || parents.Length > face->Skeleton->ReferencePose.Length) return null;
@@ -993,7 +993,7 @@ public sealed partial class Plugin {
         return local;
     }
 
-    private static unsafe float KissUnit(Body body, hkaPose* pose, int count) {
+    internal static unsafe float KissUnit(Body body, hkaPose* pose, int count) {
         var hara = BoneIndex(body, pose, "n_hara");
         var unit = hara >= 0 && hara < count ? pose->Skeleton->ReferencePose[hara].Translation.Y / CarryData.CarriedHipsHigh : 1f;
         return unit > 0.05f && float.IsFinite(unit) ? unit : 0f;
@@ -1094,7 +1094,7 @@ public sealed partial class Plugin {
     private string LipsState() => config.LipsOffsetSet && config.LipsOffset != Vector3.Zero
         ? FormattableString.Invariant($",\"lpo\":[{config.LipsOffset.X:0.####},{config.LipsOffset.Y:0.####},{config.LipsOffset.Z:0.####}]") : string.Empty;
 
-    private static void ReceiveLips(RemotePlayer remote, JsonElement d) {
+    internal static void ReceiveLips(RemotePlayer remote, JsonElement d) {
         remote.LipsOffset = null;
         if(!d.TryGetProperty("lpo", out var l) || l.ValueKind != JsonValueKind.Array || l.GetArrayLength() != 3) return;
         if(!l[0].NumSingle(out var x) || !l[1].NumSingle(out var y) || !l[2].NumSingle(out var z) || !float.IsFinite(x + y + z)) return;

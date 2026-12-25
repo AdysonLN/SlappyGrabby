@@ -17,8 +17,8 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     // (Glamourer's slots: head 3, body 4, hands 5, legs 7, feet 8)
     private static readonly (int Slot, string Name)[] UndressSlots = { (3, "headwear"), (4, "top"), (5, "gloves"), (7, "legwear"), (8, "shoes") };
-    private static string UndressName(int slot) { foreach(var s in UndressSlots) if(s.Slot == slot) return s.Name; return "clothes"; }
-    private static bool UndressSlotKnown(int slot) { foreach(var s in UndressSlots) if(s.Slot == slot) return true; return false; }
+    internal static string UndressName(int slot) { foreach(var s in UndressSlots) if(s.Slot == slot) return s.Name; return "clothes"; }
+    internal static bool UndressSlotKnown(int slot) { foreach(var s in UndressSlots) if(s.Slot == slot) return true; return false; }
 
     private const int UndressRedress = 99;    // (sent in the slot's place: not a piece off - everything back on)
     private bool undressKeyWas;
@@ -217,7 +217,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Whether that slot wears what the layer sets it to (nothing: Glamourer's "nothing" for the slot).</summary>
-    private static bool Wearing(Dictionary<int, ulong> worn, int slot, Dictionary<int, UndressPiece> wearAs) {
+    internal static bool Wearing(Dictionary<int, ulong> worn, int slot, Dictionary<int, UndressPiece> wearAs) {
         var want = wearAs.TryGetValue(slot, out var piece) && piece != null ? piece.Item : 0u;
         if(!worn.TryGetValue(slot, out var got)) return slot == UndressFacewear && want == 0;
         if(slot == UndressFacewear) return got == want;

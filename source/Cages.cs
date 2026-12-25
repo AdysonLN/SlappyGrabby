@@ -35,7 +35,7 @@ public sealed partial class Plugin {
         (9, 5, "Ears"), (10, 6, "Neck"), (11, 7, "Wrists"), (12, 8, "Right Ring"), (14, 9, "Left Ring"),
     };
 
-    private static int CageDrawSlot(int slot) { foreach(var s in CageSlots) if(s.Slot == slot) return s.Draw; return -1; }
+    internal static int CageDrawSlot(int slot) { foreach(var s in CageSlots) if(s.Slot == slot) return s.Draw; return -1; }
 
     /// <summary>The cage this one wears now: yours (as you set them up), a GPose actor's own, a pair's as they sent it.</summary>
     internal CageSetup? CageOf(nint actor) {
@@ -46,7 +46,7 @@ public sealed partial class Plugin {
         return null;
     }
 
-    private static unsafe CageSetup? CageWorn(nint actor, List<CageSetup>? cages) {
+    internal static unsafe CageSetup? CageWorn(nint actor, List<CageSetup>? cages) {
         if(cages == null || cages.Count == 0) return null;
         try {
             var character = (Character*)actor;
@@ -71,7 +71,7 @@ public sealed partial class Plugin {
         return set;
     });
 
-    private static bool InvisiblePiece(ushort model, byte variant) => invisibleModels.Value.Contains(model | ((uint)variant << 16));
+    internal static bool InvisiblePiece(ushort model, byte variant) => invisibleModels.Value.Contains(model | ((uint)variant << 16));
 
     /// <summary>The cage's hole (or drip point) and the way it shoots (world), off the hips as posed now.</summary>
     private unsafe bool CageHole(nint actor, CageSetup cage, bool drip, out Vector3 at, out Vector3 dir) {
@@ -101,7 +101,7 @@ public sealed partial class Plugin {
         return FormattableString.Invariant($",\"cg\":[{c.Hole.X:0.##},{c.Hole.Y:0.##},{c.Hole.Z:0.##},{c.Pitch:0.#},{c.Yaw:0.#},{c.Drip.X:0.##},{c.Drip.Y:0.##},{c.Drip.Z:0.##},{CageSquirtMode(self.Address)}]");
     }
 
-    private static void ReceiveCage(RemotePlayer remote, JsonElement d) {
+    internal static void ReceiveCage(RemotePlayer remote, JsonElement d) {
         remote.Cage = null;
         remote.CageSquirt = 0;
         if(!d.TryGetProperty("cg", out var a) || a.ValueKind != JsonValueKind.Array || a.GetArrayLength() is not (8 or 9)) return;

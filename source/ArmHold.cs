@@ -34,7 +34,7 @@ namespace GrabbySlappy;
 //  - it's worked out on the body as drawn: Customize+'s changes put on first, and taken off again for what's written.
 public sealed partial class Plugin {
     /// <summary>A bone's turn and place, without its size.</summary>
-    private readonly record struct Placed(Vector3 At, Quaternion Turn) {
+    internal readonly record struct Placed(Vector3 At, Quaternion Turn) {
         public Placed Against(in Placed parent) {
             var undo = Quaternion.Conjugate(parent.Turn);
             return new(Vector3.Transform(At - parent.At, undo), Quaternion.Normalize(undo * Turn));
@@ -45,7 +45,7 @@ public sealed partial class Plugin {
 
     /// <summary>A body for the arms: its mesh and bones, and this frame's pose of them. Its key never changes; the pose
     /// is the bone update's alone.</summary>
-    private sealed class ArmBody {
+    internal sealed class ArmBody {
         public Placed[]? Put;                              // (the arm as it's put on the bones, WriteArmBones)
         public Placed[]? Now, Drawn;                       // (...an arm's bones and the one it hangs from, as in Model and as last drawn: each is a parent of the next, so worked out once)
         public SurfaceMesh? Mesh;                          // (none: someone whose arms are told - ArmTold.cs)
@@ -80,7 +80,7 @@ public sealed partial class Plugin {
 
     /// <summary>What an arm of yours has to keep out of: you, and the one whose skin the hand's on, if that's not you. All in
     /// metres round your root, turned as you are.</summary>
-    private sealed class ArmScene(ArmBody mine, nint on, ArmBody? theirs) {
+    internal sealed class ArmScene(ArmBody mine, nint on, ArmBody? theirs) {
         public readonly ArmBody Mine = mine;
         public readonly nint On = on;                      // whose skin (your own: yours)
         public readonly ArmBody? Theirs = theirs;
@@ -99,10 +99,10 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A way for a hand: from the animation to its arm, or back, or from one arm to another.</summary>
-    private enum ArmWays : byte { None, There, Over }
+    internal enum ArmWays : byte { None, There, Over }
 
     /// <summary>What a hand's arm is asked for.</summary>
-    private struct ArmQuestion {
+    internal struct ArmQuestion {
         public bool Holds;              // an arm's looked for, or held. (Else it's let go: only a way is wanted)
         public ArmStart? Start;         // the arm the preview showed there: this one, if it still passes
         public Ape.ArmAsk Ask;
@@ -118,7 +118,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>What came of it.</summary>
-    private struct ArmAnswer {
+    internal struct ArmAnswer {
         public bool Holds;              // (as asked)
         public ArmState State;
         public ArmLaid Laid;            // held: the arm
@@ -134,7 +134,7 @@ public sealed partial class Plugin {
     /// goes on with the last answer.
     /// While it rests all of it is the bone update's. From Ask until it rests again it's the background's, but for order and fresh.
     /// </summary>
-    private sealed class ArmWork(ArmScene of, int side) : IThreadPoolWorkItem {
+    internal sealed class ArmWork(ArmScene of, int side) : IThreadPoolWorkItem {
         private readonly ArmRig rig = of.Mine.Rigs[side];
         private readonly PoseInput[] poses = new PoseInput[of.Input.Length];   // (with models of its own)
         private int order;              // (what comes of a question from before the hand began anew isn't for it any more)
@@ -263,7 +263,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A hand's arm as it's shown, yours or a pair's (ArmTold.cs): on its way there or back, over from another one, or where it's held.</summary>
-    private abstract class ArmMoves(ArmRig rig) {
+    internal abstract class ArmMoves(ArmRig rig) {
         public readonly ArmRig Rig = rig;
         public ArmPath Way = new(rig);
         public ArmPath Over = new(rig);   // from one arm to another, not by the animation
@@ -304,7 +304,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>One hand of yours on this path. All of it is the bone update's.</summary>
-    private sealed class ArmHand(ArmScene scene, int side) : ArmMoves(scene.Mine.Rigs[side]) {
+    internal sealed class ArmHand(ArmScene scene, int side) : ArmMoves(scene.Mine.Rigs[side]) {
         public ArmScene Scene = scene;   // (another with the same body of yours: taken to someone else's skin, or back to yours)
         public HandHold? Hold;      // whose arm it is
         public ArmState State;
@@ -346,7 +346,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Your upper body turned and leant to where an arm can hold someone: how far it is, and where it's going.</summary>
-    private sealed class ArmTrunk {
+    internal sealed class ArmTrunk {
         public TrunkLean From, To, Now;
         public float Share = 1;
         private TrunkLean pace, began;   // degrees a second it goes at, and set out at
@@ -527,7 +527,7 @@ public sealed partial class Plugin {
 
     /// <summary>All of APE compiled ahead, as our own code is (Warm.cs), and the belly taken hold of once on the body at rest, for nobody to see: left to
     /// your first click, it would stand still for a tenth of a second.</summary>
-    private static void WarmArm(ArmScene scene) {
+    internal static void WarmArm(ArmScene scene) {
         armWarm = true;
         foreach(var (method, with) in WarmMethods(typeof(ArmRig).Assembly))
             try { RuntimeHelpers.PrepareMethod(method.MethodHandle, with); } catch(Exception) { }
@@ -553,7 +553,7 @@ public sealed partial class Plugin {
         Log.Debug("[arm] warmed up");
     }
 
-    private static unsafe void BonesOf(hkaPose* pose, int main, out List<string> names, out List<int> parents) {
+    internal static unsafe void BonesOf(hkaPose* pose, int main, out List<string> names, out List<int> parents) {
         (names, parents) = (new(main), new(main));
         for(var i = 0; i < main; i++) {
             names.Add(pose->Skeleton->Bones[i].Name.String ?? string.Empty);
@@ -561,7 +561,7 @@ public sealed partial class Plugin {
         }
     }
 
-    private static ArmBody MakeArmBody(SurfaceMesh mesh, nint skeleton, int main, (int Part, int Index)[] others, List<string> names, List<int> parents, Matrix4x4[] rest, int[] slots) {
+    internal static ArmBody MakeArmBody(SurfaceMesh mesh, nint skeleton, int main, (int Part, int Index)[] others, List<string> names, List<int> parents, Matrix4x4[] rest, int[] slots) {
         var bones = new Bone[names.Count];
         for(var b = 0; b < bones.Length; b++) bones[b] = new(names[b], parents[b], rest[b]);
         var weights = new Influence[mesh.Rest.Length][];
@@ -639,7 +639,7 @@ public sealed partial class Plugin {
         return pose != null && SkeletonOf(theirs, pose) ? pose : null;
     }
 
-    private static unsafe bool SkeletonOf(ArmBody made, hkaPose* pose) => made.Skeleton == (nint)pose->Skeleton && made.Main == pose->Skeleton->Bones.Length;
+    internal static unsafe bool SkeletonOf(ArmBody made, hkaPose* pose) => made.Skeleton == (nint)pose->Skeleton && made.Main == pose->Skeleton->Bones.Length;
 
     /// <summary>
     /// A hand of yours on skin: its arm, worked out in the background, put on your bones - or, with none that can hold it there, left as
@@ -817,7 +817,7 @@ public sealed partial class Plugin {
 
     /// <summary>The arm as far as it's got this frame, put on the body: held, on its way there or back, or over from another one. The hand stands still
     /// while its way is looked for.</summary>
-    private static void ShowNewArm(HandHold hold, ArmMoves mine, in SolvedArm posed, bool lies, bool halts, in ArmFrame frame, Matrix4x4[] model, in Matrix4x4 metres, float dt) {
+    internal static void ShowNewArm(HandHold hold, ArmMoves mine, in SolvedArm posed, bool lies, bool halts, in ArmFrame frame, Matrix4x4[] model, in Matrix4x4 metres, float dt) {
         var rig = mine.Rig;
         var arm = mine.Goal = mine.Aim.Next(frame, posed, dt);
         SolvedArm shown;
@@ -850,7 +850,7 @@ public sealed partial class Plugin {
 
     /// <summary>A hand on its way there or back, a frame on: as fast as that can be gone without a jerk. It slows down before it turns round, or to a stand.</summary>
     /// <param name="was">How far it was.</param>
-    private static void WayGoes(HandHold hold, ArmPath way, float was, bool halts, float dt, in ArmFrame frame, Matrix4x4[] model, in Matrix4x4 metres, in SolvedArm to) {
+    internal static void WayGoes(HandHold hold, ArmPath way, float was, bool halts, float dt, in ArmFrame frame, Matrix4x4[] model, in Matrix4x4 metres, in SolvedArm to) {
         if(!way.Found) return;
         var back = hold.Releasing || hold.Away;
         hold.Weight = way.Go(was, halts ? 0 : back ? -1 : 1, dt, frame, model, metres, to, back ? ReleaseTime : ArmOverLeast, ArmOverMost, back ? 1 : ArmHurry);
@@ -860,7 +860,7 @@ public sealed partial class Plugin {
 
     /// <summary>A held arm with its elbow swung round by its owner (HoldElbow.cs), the hand where it is: as far round as the
     /// joints go - past that it stays where it last could, and the handle with it.</summary>
-    private static SolvedArm ElbowSwungArm(ArmRig rig, in ArmFrame frame, in SolvedArm found, HandHold hold, ArmHand mine) {
+    internal static SolvedArm ElbowSwungArm(ArmRig rig, in ArmFrame frame, in SolvedArm found, HandHold hold, ArmHand mine) {
         var told = found.Tell(frame);
         var most = MathF.Max(ArmTwistStrain, ArmLimits.Keep(found.Angles).Most);
         for(var round = 0; round < 2; round++) {
@@ -877,11 +877,11 @@ public sealed partial class Plugin {
         return found;
     }
 
-    private static unsafe int ArmRoot(Body body, hkaPose* pose, int side) => BoneIndex(body, pose, side == 0 ? "j_sako_l" : "j_sako_r");
+    internal static unsafe int ArmRoot(Body body, hkaPose* pose, int side) => BoneIndex(body, pose, side == 0 ? "j_sako_l" : "j_sako_r");
 
     /// <summary>An arm worked out on a body, as drawn, onto the bones.</summary>
     /// <remarks>All of it worked out first: with a number gone wrong anywhere, none of it gets to the bones.</remarks>
-    private static unsafe void WriteArmBones(ArmBody made, hkaPose* pose, int[] tree, HashSet<int> touched) {
+    internal static unsafe void WriteArmBones(ArmBody made, hkaPose* pose, int[] tree, HashSet<int> touched) {
         var parents = pose->Skeleton->ParentIndices;
         Read(pose, parents[tree[0]], out var topAt, out var topTurn);
         var top = new Placed(topAt, Quaternion.Normalize(topTurn));
@@ -1035,7 +1035,7 @@ public sealed partial class Plugin {
         return true;
     }
 
-    private static Placed PlacedOf(in Matrix4x4 m) => new(m.Translation, RigidTurn(m));
+    internal static Placed PlacedOf(in Matrix4x4 m) => new(m.Translation, RigidTurn(m));
 
     /// <summary>
     /// Someone's bones (yours, mostly) as they'll be drawn from the pose as it is now. The trunk: with last frame's change from how we left it
@@ -1119,6 +1119,6 @@ public sealed partial class Plugin {
         }
     }
 
-    private static Vector3 SizeOf(in Matrix4x4 m) =>
+    internal static Vector3 SizeOf(in Matrix4x4 m) =>
         new(new Vector3(m.M11, m.M12, m.M13).Length(), new Vector3(m.M21, m.M22, m.M23).Length(), new Vector3(m.M31, m.M32, m.M33).Length());
 }

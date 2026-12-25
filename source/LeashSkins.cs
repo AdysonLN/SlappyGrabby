@@ -42,7 +42,7 @@ public sealed partial class Plugin {
     private readonly Dictionary<string, int> skinVersions = new();
 
     /// <summary>A look's part of its material's file name: "skin_(this)_(n).mtrl".</summary>
-    private static string SkinFileName(string id) => id.Replace('|', '_').Replace('/', '_');
+    internal static string SkinFileName(string id) => id.Replace('|', '_').Replace('/', '_');
 
     private readonly HashSet<string> leashSkinFiles = new();   // (the ones written since the plugin was loaded)
 
@@ -206,7 +206,7 @@ public sealed partial class Plugin {
     };
     private static readonly (uint Id, uint Flags, byte Texture)[] SkinSamplers = { (0x0C5EC1F1, 0x000F8355, 0), (0x8A4E82B6, 0x000F8015, 1), (0x565F8FD8, 0x000F8355, 2) };
 
-    private static float[] SkinRow(Vector3 diffuse, float roughness, float metalness, float shine, Vector3 glow) {
+    internal static float[] SkinRow(Vector3 diffuse, float roughness, float metalness, float shine, Vector3 glow) {
         var r = new float[] { 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 1, 0.1f, 0.2f, 5, 0, 0.5f, 0, 0, 0, 0, 0, 0, 0, 0, 0.008f, 1, 0, 16, 0, 0, 16 };
         r[0] = diffuse.X; r[1] = diffuse.Y; r[2] = diffuse.Z;
         r[4] = r[5] = r[6] = shine;

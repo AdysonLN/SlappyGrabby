@@ -10,21 +10,21 @@ namespace GrabbySlappy;
 // A drink on its way down - poured, or out of a glass turned over: bits of it that fall by themselves (RpStream.cs), drawn see-through
 // (RpScreen.cs). Far off, or where that can't be drawn: one flat strip turned to the camera and a few drops, with the smoke (RpSmoke.cs).
 public sealed partial class Plugin {
-    private sealed class Strip { public Vector3 Lip; public float Since, Stopped = -1, Drop, Wide, Owed, Size, Tint; public bool On, Floor; }
+    internal sealed class Strip { public Vector3 Lip; public float Since, Stopped = -1, Drop, Wide, Owed, Size, Tint; public bool On, Floor; }
     private readonly Dictionary<long, Strip> rpFlows = new();
     private readonly List<SmokePuff> rpStreams = new();   // (where: the world's)
 
     private const float RpStripFar = 8;                   // (metres from the camera: further off the old strip does)
-    private static float RpFallen(float seconds) => seconds <= 0 ? 0 : 4.9f * seconds * seconds + .35f * seconds;
+    internal static float RpFallen(float seconds) => seconds <= 0 ? 0 : 4.9f * seconds * seconds + .35f * seconds;
 
     /// <summary>A colour in one number, as the smoke's shader takes it.</summary>
-    private static float RpTint(Vector3 linear) {
+    internal static float RpTint(Vector3 linear) {
         static int One(float v) => (int)MathF.Round(MathF.Pow(Math.Clamp(v, 0, 1), 1 / 2.2f) * 255);
         return One(linear.X) << 16 | One(linear.Y) << 8 | One(linear.Z);
     }
 
     /// <summary>The lowest of a glass's lip, however it's held.</summary>
-    private static Vector3 RpLip(PropRig rig, Vector3 grip, Quaternion turn, float size) {
+    internal static Vector3 RpLip(PropRig rig, Vector3 grip, Quaternion turn, float size) {
         var axis = Vector3.Transform(Vector3.UnitZ, turn);
         var down = -Vector3.UnitY + axis * axis.Y;
         var slant = down.Length();
@@ -33,7 +33,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>One drink's way down, bit by bit.</summary>
-    private sealed class Pouring { public RpStream Stream = new(); public Vector3 Lip, Way = -Vector3.UnitY, Middle, Tint, Rim; public float Ml, Wide, Froth, Floor, Over, Across, Open, Cloud, Size = 1, Time; public bool On; }
+    internal sealed class Pouring { public RpStream Stream = new(); public Vector3 Lip, Way = -Vector3.UnitY, Middle, Tint, Rim; public float Ml, Wide, Froth, Floor, Over, Across, Open, Cloud, Size = 1, Time; public bool On; }
     private readonly Dictionary<long, Pouring> rpRuns = new();
     private readonly List<RpStream.Bit> rpLine = new();
     private readonly LiquidPiece[][] rpBits = { new LiquidPiece[LiquidMost], new LiquidPiece[LiquidMost], new LiquidPiece[LiquidMost] };
@@ -116,7 +116,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Each a moment on: its front falling, then - let go of - its end after it; drops where it lands.</summary>
-    private static void RpStripAge(Dictionary<long, Strip> flows, List<SmokePuff> streams, List<Smoke> drops, float dt, Random air) {
+    internal static void RpStripAge(Dictionary<long, Strip> flows, List<SmokePuff> streams, List<Smoke> drops, float dt, Random air) {
         float Air(float from, float to) => from + (to - from) * air.NextSingle();
         streams.Clear();
         List<long>? done = null;

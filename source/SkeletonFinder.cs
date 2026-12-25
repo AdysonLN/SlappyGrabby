@@ -41,7 +41,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The bone names in a skeleton file: the j_ / n_ names as the tagfile stores them (a length, then the name).</summary>
-    private static List<string> BoneNamesIn(byte[] data) {
+    internal static List<string> BoneNamesIn(byte[] data) {
         var names = new List<string>();
         var seen = new HashSet<string>();
         for(var i = 0; i + 3 < data.Length; i++) {

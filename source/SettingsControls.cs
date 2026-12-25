@@ -7,7 +7,7 @@ using Dalamud.Interface;
 namespace GrabbySlappy;
 
 public sealed partial class Plugin {
-    private readonly ref struct PanelStyle {
+    internal readonly ref struct PanelStyle {
         private readonly bool dark;
         public PanelStyle() {
             ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding,5 * UiScale);
@@ -28,16 +28,16 @@ public sealed partial class Plugin {
     private static Vector4 PanelSelection => Vector4.Lerp(SettingsWindow.ActionBackground,PanelAccent,0.42f);
 
     /// <summary>(After a panel button) a faint outline on one that's neither lit nor under the mouse - it had none.</summary>
-    private static void PanelOutline(bool lit) {
+    internal static void PanelOutline(bool lit) {
         if(lit || ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) return;
         ImGui.GetWindowDrawList().AddRect(ImGui.GetItemRectMin(), ImGui.GetItemRectMax(), ImGui.GetColorU32(new Vector4(1, 1, 1, .2f)), 5 * UiScale);
     }
 
-    private static bool PanelChoice(string label, float width, bool selected, FontAwesomeIcon? icon = null) =>
+    internal static bool PanelChoice(string label, float width, bool selected, FontAwesomeIcon? icon = null) =>
         SettingsWindow.ActionButton(label,icon,label,new Vector2(width,ImGui.GetFrameHeight()*1.14f),
             selected,PanelAccent,PanelSelection);
 
-    private static void ExpressionNotice(float width, string title, string message) {
+    internal static void ExpressionNotice(float width, string title, string message) {
         var em = ImGui.GetFontSize();
         var at = ImGui.GetCursorScreenPos();
         var wrap = width - 1.3f * em;
@@ -52,7 +52,7 @@ public sealed partial class Plugin {
         ImGui.Dummy(size);
     }
 
-    private static void PanelHeading(string text, FontAwesomeIcon icon, float width) {
+    internal static void PanelHeading(string text, FontAwesomeIcon icon, float width) {
         var at = ImGui.GetCursorScreenPos();
         var em = ImGui.GetFontSize();
         var draw = ImGui.GetWindowDrawList();
@@ -65,7 +65,7 @@ public sealed partial class Plugin {
 
     /// <summary>A section's heading as the others - icon, name, line - that folds what's under it away. True: open.
     /// (reserve: room left of the arrow for small buttons of its own - drawn by extras, given that room's top-left)</summary>
-    private static bool PanelFold(string id, string text, FontAwesomeIcon icon, ref bool open, float width, float reserve = 0, Action<Vector2>? extras = null) {
+    internal static bool PanelFold(string id, string text, FontAwesomeIcon icon, ref bool open, float width, float reserve = 0, Action<Vector2>? extras = null) {
         var em = ImGui.GetFontSize();
         var at = ImGui.GetCursorScreenPos();
         var size = new Vector2(width, em * 1.6f);
@@ -91,7 +91,7 @@ public sealed partial class Plugin {
         return open;
     }
 
-    private sealed partial class OptionsWindow {
+    internal sealed partial class OptionsWindow {
         // Keep all accents tied to the active theme. This is the only accent selection point.
         private static Vector4 Theme(ImGuiCol colour) => ImGui.GetStyle().Colors[(int)colour];
         private static Vector4 Accent => Theme(ImGuiCol.HeaderActive);

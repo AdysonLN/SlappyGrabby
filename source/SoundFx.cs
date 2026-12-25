@@ -35,7 +35,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A sound's share going into the reverb: mono, as loud as it's sent.</summary>
-    private sealed class SoundSend : ISampleProvider {
+    internal sealed class SoundSend : ISampleProvider {
         private readonly float[] clip;
         private int at;
         private readonly float gain, smooth;
@@ -61,7 +61,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The reverb: what's sent in (mono), out in stereo - always running, silent with nothing in it.</summary>
-    private sealed class SoundReverb : ISampleProvider {
+    internal sealed class SoundReverb : ISampleProvider {
         public WaveFormat WaveFormat { get; } = WaveFormat.CreateIeeeFloatWaveFormat(SoundRate, 2);
         public readonly MixingSampleProvider Input = new(WaveFormat.CreateIeeeFloatWaveFormat(SoundRate, 1)) { ReadFully = true };
         public volatile float Wet, Room = 0.5f, Damp = 0.5f, Width = 1f;

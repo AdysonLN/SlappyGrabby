@@ -22,7 +22,7 @@ namespace GrabbySlappy;
 //  - every number is checked, and what comes out has to be an arm: else theirs is left as animated.
 public sealed partial class Plugin {
     /// <summary>An arm as it's told, rounded as it's sent. Never changed: another one is another arm.</summary>
-    private sealed class ToldArm(float[] numbers) {
+    internal sealed class ToldArm(float[] numbers) {
         /// <summary>Goes this way, but no arm holds the hand there now.</summary>
         public static readonly ToldArm None = new([]);
         public const int Count = 13 + 10;
@@ -89,7 +89,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Someone whose arms are told: their bones, and where each arm is.</summary>
-    private sealed class ToldPerson {
+    internal sealed class ToldPerson {
         public required nint Skeleton;
         public required int Main;
         public required Task<(ArmBody Body, ToldSide[] Sides)> Making;
@@ -104,7 +104,7 @@ public sealed partial class Plugin {
         }
     }
 
-    private sealed class ToldSide(ArmRig rig) : ArmMoves(rig) {
+    internal sealed class ToldSide(ArmRig rig) : ArmMoves(rig) {
         public readonly GraspTube Tube = new(MeasuredRingsMost + 2);   // (a told grasp's shaft, as measured here: HandGrasp.cs)
         public HandHold? Hold;
         public ToldArm? Told;          // what it goes by...
@@ -180,7 +180,7 @@ public sealed partial class Plugin {
         armTrunk.To is var lean && lean != default && (hands[0] is { Releasing: false, Told: not null } || hands[1] is { Releasing: false, Told: not null })
             ? FormattableString.Invariant($",\"nl\":[{lean.Pitch:0},{lean.Yaw:0},{lean.Roll:0}]") : string.Empty;
 
-    private static TrunkLean ReadLean(JsonElement state) =>
+    internal static TrunkLean ReadLean(JsonElement state) =>
         state.TryGetProperty("nl", out var a) && Vec(a, 0, 3) is { } v ? new(Math.Clamp(v.X, -20, 30), Math.Clamp(v.Y, -45, 45), Math.Clamp(v.Z, -15, 15)) : default;
 
     // ---- the skin it goes with
@@ -220,7 +220,7 @@ public sealed partial class Plugin {
 
     /// <summary>The skin point nearest a spot at rest, facing about that way: the other thigh is as near between two. None so
     /// near: the nearest there is.</summary>
-    private static int SkinNearest(SkinCloud cloud, Vector3 rest, Vector3 facing) {
+    internal static int SkinNearest(SkinCloud cloud, Vector3 rest, Vector3 facing) {
         var (best, off) = (-1, float.MaxValue);
         foreach(var i in RestNear(cloud, rest)) {
             var v = cloud.Vertices[i];
@@ -235,11 +235,11 @@ public sealed partial class Plugin {
     // ---- theirs, shown
 
     /// <summary>A pair's hand to be shown by the arm they told.</summary>
-    private static bool GoesTold(HandHold hold, nint actor) =>
+    internal static bool GoesTold(HandHold hold, nint actor) =>
         hold.Told != null && hold.NewArm != false && ZoneDef.All[hold.Zone].Kind == ZoneKind.Skin &&
         !(hold.Slap || hold.Pat || hold.Leash || hold.Finger || hold.Stroking || hold.Loose || hold.TailDrag) && !LalaGuard(hold.Actor) && !LalaGuard(actor);
 
-    private static bool ToldArmFor(HandHold hold, nint actor, bool local, bool afterKiss) {
+    internal static bool ToldArmFor(HandHold hold, nint actor, bool local, bool afterKiss) {
         if(local) return false;
         var goes = !afterKiss && GoesTold(hold, actor);
         if(!goes && hold.NewArm == true) hold.NewArm = null;
@@ -263,7 +263,7 @@ public sealed partial class Plugin {
         return person.Making.IsCompletedSuccessfully ? person.Making.Result : null;
     }
 
-    private static Task<(ArmBody Body, ToldSide[] Sides)> MakeToldBody(Bone[] bones, nint skeleton) => Task.Run(() => {
+    internal static Task<(ArmBody Body, ToldSide[] Sides)> MakeToldBody(Bone[] bones, nint skeleton) => Task.Run(() => {
         var data = new BodyData(bones, [], [], [], []);
         ArmRig[] rigs = [new(data, true), new(data, false)];
         var body = new ArmBody {
@@ -434,9 +434,9 @@ public sealed partial class Plugin {
     /// <summary>Leant for a told arm, on the way back up from it too.</summary>
     private bool ToldLeant(nint actor) => toldPeople.TryGetValue(actor, out var person) && person.Trunk.Now != default && person.Trunk.Frame >= renderFrame - 2;
 
-    private static float Apart(Quaternion a, Quaternion b) => 2 * MathF.Acos(MathF.Min(1, MathF.Abs(Quaternion.Dot(a, b)))) * 180 / MathF.PI;
+    internal static float Apart(Quaternion a, Quaternion b) => 2 * MathF.Acos(MathF.Min(1, MathF.Abs(Quaternion.Dot(a, b)))) * 180 / MathF.PI;
 
-    private static float FingersApart(in Grip a, in Grip b) {
+    internal static float FingersApart(in Grip a, in Grip b) {
         var most = 0f;
         for(var i = 0; i < 5; i++) most = MathF.Max(most, MathF.Max(MathF.Abs(a[i].X - b[i].X), MathF.Abs(a[i].Y - b[i].Y)));
         return most;

@@ -16,12 +16,12 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     /// <summary>Where a piece landed: whose skin, which of its points (in which reading of it), where (world) and the way it
     /// faces - and the place itself, where it was met on the measured body.</summary>
-    private readonly record struct ShotLanding(nint Actor, int Vertex, int Read, Vector3 At, Vector3 Normal, OwnPoint? Own);
+    internal readonly record struct ShotLanding(nint Actor, int Vertex, int Read, Vector3 At, Vector3 Normal, OwnPoint? Own);
 
     /// <summary>A place on someone's skin between Slappy's skin points: at rest, going with its bones as a SkinVertex does. For
     /// the reading of the skin its slots are numbers in - known by its number, not held on to: kept cum has these for as long
     /// as it stays. Never changed once made.</summary>
-    private sealed class OwnPoint(Vector3 rest, Vector3 restNormal, int[] slots, float[] weights, SkinCloud cloud) {
+    internal sealed class OwnPoint(Vector3 rest, Vector3 restNormal, int[] slots, float[] weights, SkinCloud cloud) {
         public readonly Vector3 Rest = rest, RestNormal = restNormal;
         public readonly int[] Slots = slots;           // (into SkinCloud.BoneNames)
         public readonly float[] Weights = weights;     // (1 together)
@@ -39,7 +39,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(The bone update's) someone's surface as posed this frame.</summary>
-    private sealed class ShotBody {
+    internal sealed class ShotBody {
         public int Frame = -1;
         public PosedHits? Posed;         // (null: no surface this frame. It holds on to the surface it was last set to)
         public MeasuredNeeds? Needs;     // (what goes with that very surface: its Take)
@@ -55,7 +55,7 @@ public sealed partial class Plugin {
 
     /// <summary>What cum lands on, of what a surface has: the same as CumSticksTo and Slappy's reading of the skin have it - no
     /// hand, shaft, balls, hair, ear or tail, nothing in the mouth, no jewellery and no fur.</summary>
-    private static bool ShotTakes(BodyMeasures body, HitPart part) {
+    internal static bool ShotTakes(BodyMeasures body, HitPart part) {
         if(part.Cover is Cover.Hair or Cover.Lashes or Cover.Eyes or Cover.Mouth or Cover.Accessory or Cover.Fur) return false;
         if(part.Area is BodyArea.Hand or BodyArea.Ear or BodyArea.Tail or BodyArea.Hair) return false;
         // (a piece's own copy of one too: nf_iv_kintama...)
@@ -97,7 +97,7 @@ public sealed partial class Plugin {
         return first < float.MaxValue;
     }
 
-    private static bool ShotFarFrom(nint actor, Vector3 from, Vector3 to) {
+    internal static bool ShotFarFrom(nint actor, Vector3 from, Vector3 to) {
         if(!Root(actor, out var at, out _, out var scale)) return true;
         var middle = at + Vector3.UnitY * (0.9f * scale.Y);
         var way = to - from;
@@ -161,7 +161,7 @@ public sealed partial class Plugin {
 
     /// <summary>A bone's slot in a reading of the skin, -1 none. (Looked up in a list made once: BoneNames itself is never added
     /// to here - a worker reads it.)</summary>
-    private static int SlotOf(SkinCloud cloud, string bone) {
+    internal static int SlotOf(SkinCloud cloud, string bone) {
         if(cloud.Slots is not { } slots) {
             slots = new(cloud.BoneNames.Count);
             for(var i = 0; i < cloud.BoneNames.Count; i++) slots[cloud.BoneNames[i]] = i;
@@ -209,7 +209,7 @@ public sealed partial class Plugin {
 
     /// <summary>The skin point nearest such a place at rest that cum sticks to, facing its way, skin for skin and cloth for cloth.
     /// -1: none near.</summary>
-    private static int OwnPointVertex(SkinCloud cloud, OwnPoint own, bool skin) {
+    internal static int OwnPointVertex(SkinCloud cloud, OwnPoint own, bool skin) {
         var best = ShotPointWithin * ShotPointWithin;
         var found = -1;
         for(var i = 0; i < cloud.Vertices.Count; i++) {
@@ -290,7 +290,7 @@ public sealed partial class Plugin {
         return true;
     }
 
-    private static unsafe bool BoneNow(hkaPose* pose, int index, out hkQsTransformf t) {
+    internal static unsafe bool BoneNow(hkaPose* pose, int index, out hkQsTransformf t) {
         t = default;
         if(pose == null || index < 0) return false;
         if(pose->ModelInSync != 0 && PeekModel(pose, index, out t)) return true;

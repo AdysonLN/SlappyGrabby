@@ -10,7 +10,7 @@ namespace GrabbySlappy;
 // Only how they're drawn: their character is where it always is, on the floor, walking after you. Sent with the leash:
 // they and the others see it too.
 public sealed partial class Plugin {
-    private sealed class BalloonFloat {
+    internal sealed class BalloonFloat {
         public Vector3 At, Speed;          // (their neck - where the leash is on - world, and how it's drifting)
         public float Yaw, Spin, Weight;    // (turned this far round, this fast; eased in and out 0..1)
         public float Pitch, PitchSpeed;    // (tumbling head over heels - onto the back, the belly, round and round)
@@ -75,7 +75,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A leash's look made a balloon's string: the retractable, in the same colours.</summary>
-    private static string BalloonCord(string key) {
+    internal static string BalloonCord(string key) {
         if(TypePart(key) == "retract") return key;
         var slash = key.IndexOf('/');
         return "retract/" + (slash >= 0 ? key[(slash + 1)..] : key);

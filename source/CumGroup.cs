@@ -61,7 +61,7 @@ public sealed partial class Plugin {
         return safe.Length == 0 ? string.Empty : ",\"cgr\":[" + string.Join(",", safe.Select(i => "\"" + i + "\"")) + "]";
     }
 
-    private static void ReceiveCumGroup(RemotePlayer remote, System.Text.Json.JsonElement d) {
+    internal static void ReceiveCumGroup(RemotePlayer remote, System.Text.Json.JsonElement d) {
         remote.CumGroup = null;
         // (an older version sends it as "cg" - a cage's numbers there aren't names, and are passed over)
         if(!(d.TryGetProperty("cgr", out var cg) || d.TryGetProperty("cg", out cg)) || cg.ValueKind != System.Text.Json.JsonValueKind.Array || cg.GetArrayLength() is 0 or > 16) return;

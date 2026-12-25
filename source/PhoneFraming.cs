@@ -12,7 +12,7 @@ public sealed partial class Plugin {
 
     // Keep an orthonormal image plane, including steep shots where the
     // projection of the vertical axis is very short.
-    private static (Vector3 Right, Vector3 Up) PhoneAxes(Vector3 view, Vector3 vertical) {
+    internal static (Vector3 Right, Vector3 Up) PhoneAxes(Vector3 view, Vector3 vertical) {
         var right = Vector3.Cross(view, vertical);
         if(right.LengthSquared() < 1e-8f)
             right = Vector3.Cross(view, MathF.Abs(view.Z) < .9f ? Vector3.UnitZ : Vector3.UnitX);
@@ -20,10 +20,10 @@ public sealed partial class Plugin {
         return (right, SafeNormal(Vector3.Cross(right, view), vertical));
     }
 
-    private static float SelfieLensDistance(float reach, float scale, float toward, float distance) =>
+    internal static float SelfieLensDistance(float reach, float scale, float toward, float distance) =>
         Math.Clamp((MathF.Max(reach, .36f * scale) - toward * scale) * distance, .23f * scale, 3f);
 
-    private static Quaternion PhoneLookTurn(Vector3 ray, Quaternion frame, PhonePose p, float share, float limit) {
+    internal static Quaternion PhoneLookTurn(Vector3 ray, Quaternion frame, PhonePose p, float share, float limit) {
         var facing = Vector3.Transform(Vector3.UnitZ, frame);
         // Rotate the eye offset with the skull. Solve from the pivot:
         // the vector to the lens has a fixed up component in head space.

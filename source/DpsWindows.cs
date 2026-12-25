@@ -14,7 +14,7 @@ public sealed partial class Plugin {
     // The DPS window: any shape you drag it to - wider or narrower, taller or shorter, each on its own - at Dalamud's own
     // size, as other windows are: nothing in it grows or shrinks. What's in it reflows instead: the spots wrap to fit, the
     // settings scroll in whatever height is left.
-    private sealed class DpsWindow : Window {
+    internal sealed class DpsWindow : Window {
         public override void PreDraw() => ImGui.PushStyleColor(ImGuiCol.ResizeGrip, Vector4.Zero);
         public override void PostDraw() => ImGui.PopStyleColor();
         private readonly Plugin plugin;
@@ -52,7 +52,7 @@ public sealed partial class Plugin {
 
     // Your spots' setup: at Dalamud's own size like the DPS window (nothing grows or shrinks), its dropdowns the same thin
     // violet bars; as big as what's open in it.
-    private sealed class DpsConfigWindow : Window {
+    internal sealed class DpsConfigWindow : Window {
         public override void PreDraw() => ImGui.PushStyleColor(ImGuiCol.ResizeGrip, Vector4.Zero);
         public override void PostDraw() => ImGui.PopStyleColor();
         private readonly Plugin plugin;

@@ -13,7 +13,7 @@ public sealed partial class Plugin {
     private bool povHeadShrunk;   // (shrinking now - for the log: said when it starts and stops)
 
     /// <summary>The camera's in your head: the game's first person - or a camera put at your eyes.</summary>
-    private static unsafe bool CameraInHead(nint me, hkaPose* pose, int head, float near, out string how) {
+    internal static unsafe bool CameraInHead(nint me, hkaPose* pose, int head, float near, out string how) {
         how = string.Empty;
         var manager = FFXIVClientStructs.FFXIV.Client.Game.Control.CameraManager.Instance();
         var camera = manager != null ? manager->Camera : null;

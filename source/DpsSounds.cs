@@ -62,7 +62,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A "heard within" distance as set - something wrong with it: as it comes.</summary>
-    private static float HeardWithin(float set, float otherwise) => float.IsFinite(set) && set >= 0.5f ? MathF.Min(set, 40f) : otherwise;
+    internal static float HeardWithin(float set, float otherwise) => float.IsFinite(set) && set >= 0.5f ? MathF.Min(set, 40f) : otherwise;
 
     /// <summary>(DPS settings, Sounds) each one on or off, how loud - and how far off it's heard (yours alone).</summary>
     internal bool DpsSoundSettings(Settings config, float scale, bool strokeNow = false, bool titsNow = false, bool holesNow = false, bool throbNow = false, bool heartNow = false, bool fingerNow = false) {

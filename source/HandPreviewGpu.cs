@@ -14,7 +14,7 @@ namespace GrabbySlappy;
 // What's drawn into the game's picture - the ghost hands, the highlights, the smoke - by Aftertouch (AdysonLN's engine, a
 // submodule: ../Aftertouch). Here: which mesh is on the card, and everything slow made on another thread.
 public sealed partial class Plugin {
-    private sealed unsafe class NativeGhostGpu : IDisposable {
+    internal sealed unsafe class NativeGhostGpu : IDisposable {
         /// <summary>A mesh on the card, or on its way there.</summary>
         private sealed class Card(GhostSkinMesh of) {
             public readonly GhostSkinMesh Of = of;

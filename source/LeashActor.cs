@@ -15,7 +15,7 @@ namespace GrabbySlappy;
 // the Wind-Up Leviathan's model, which those files turn into the leash. Nobody has to own the minion or have it out, or
 // install a mod. Penumbra missing (or saying no): a real Wind-Up Leviathan with the Slappy Leash mod is still used.
 public sealed partial class Plugin {
-    private sealed class LeashActor {
+    internal sealed class LeashActor {
         public ushort Index;          // (client object index)
         public nint Address;
         public int ObjectIndex;
@@ -136,7 +136,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A look's key made sure of: a skin there is (else the classic), its handle colour kept if it reads.</summary>
-    private static string KnownSkin(string? id) {
+    internal static string KnownSkin(string? id) {
         if(string.IsNullOrEmpty(id)) return LeashSkinClassic;
         var type = KnownType(TypePart(id));
         var skin = SkinPart(id);
@@ -145,7 +145,7 @@ public sealed partial class Plugin {
         return LookKey(type, LeashSkinClassic, null);
     }
 
-    private static string KnownType(string? type) {
+    internal static string KnownType(string? type) {
         foreach(var (id, _) in LeashTypes) if(id == type) return id;
         return LeashTypeChain;
     }
@@ -395,7 +395,7 @@ public sealed partial class Plugin {
 
     /// <summary>A stand-in that's a prop of yours, not a leash on someone (the phone, the test toy, the drips): its "leashed" half
     /// a number of its own, not a character.</summary>
-    private static bool PropStandInSlot(nint leashed) => RpSlot(leashed) || leashed == PhoneSlot || leashed == StickSlot || RemoteToySlot(leashed) || ToyHandSlot(leashed) || leashed == DpsPropSlot || leashed == DripSlot || leashed == PullRopeSlot || leashed == SquirtSlot || leashed == MilkSlot || leashed == DroolSlot || OtherLiveSlot(leashed) || Array.IndexOf(CumShotSlots, leashed) >= 0 || Array.IndexOf(CumStrandSlots, leashed) >= 0 || KeptSlot(leashed);
+    internal static bool PropStandInSlot(nint leashed) => RpSlot(leashed) || leashed == PhoneSlot || leashed == StickSlot || RemoteToySlot(leashed) || ToyHandSlot(leashed) || leashed == DpsPropSlot || leashed == DripSlot || leashed == PullRopeSlot || leashed == SquirtSlot || leashed == MilkSlot || leashed == DroolSlot || OtherLiveSlot(leashed) || Array.IndexOf(CumShotSlots, leashed) >= 0 || Array.IndexOf(CumStrandSlots, leashed) >= 0 || KeptSlot(leashed);
 
     /// <summary>Every frame (UI): leashes made for those who need one, and taken away when they don't any more.</summary>
     private unsafe void UpdateLeashActors() {
@@ -609,7 +609,7 @@ public sealed partial class Plugin {
     private static bool brioHere;
 
     /// <summary>Whether Brio's loaded (looked up every few seconds).</summary>
-    private static bool BrioHere() {
+    internal static bool BrioHere() {
         var now = DateTime.UtcNow;
         if((now - brioLookedAt).TotalSeconds < 5) return brioHere;
         brioLookedAt = now;
@@ -623,7 +623,7 @@ public sealed partial class Plugin {
     /// <summary>One just made isn't an actor to Brio: it lists every character made, looked at once - at the start of the next
     /// tick - and an accessory is all it leaves out. So it's one till then, and itself again (StandInKindsBack) before the
     /// game's own update that tick. (Not drawn yet all that time)</summary>
-    private static unsafe void KeepOutOfBrio(LeashActor a) {
+    internal static unsafe void KeepOutOfBrio(LeashActor a) {
         var obj = (GameObjectStruct*)a.Address;
         a.Kind = obj->ObjectKind;
         obj->ObjectKind = ObjectKind.Ornament;
@@ -634,7 +634,7 @@ public sealed partial class Plugin {
         lock(leashActorsLock) foreach(var a in leashActors.Values) KindBack(a);
     }
 
-    private static unsafe void KindBack(LeashActor a) {
+    internal static unsafe void KindBack(LeashActor a) {
         if(a.Kind == ObjectKind.None) return;
         if(CharacterIn(a.Index) == a.Address) ((GameObjectStruct*)a.Address)->ObjectKind = a.Kind;
         a.Kind = ObjectKind.None;
@@ -731,7 +731,7 @@ public sealed partial class Plugin {
     /// <summary>What a copy took over from whoever it was copied from - their statuses, their visual effects (the
     /// game's own effect objects: theirs, not to be shared), the effect flags: cleared, nothing freed (it's theirs).
     /// (Copied from you standing in a hot spring's steam, a new leash crashed the game the moment it was updated.)</summary>
-    private static unsafe void ForgetCopiedEffects(CharacterStruct* c) {
+    internal static unsafe void ForgetCopiedEffects(CharacterStruct* c) {
         // the effect flags (EffectContainer.StatusEffects - one byte)
         ((byte*)&c->Effects)[0x30] = 0;
         // (not the visual effects: VfxContainer's slots are the game's own - wiping them crashed it in VfxContainer.Update)
@@ -742,7 +742,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>No name over it and no targeting it: the copied NPC's name id and the targetable flag cleared.</summary>
-    private static unsafe void Nameless(nint actor) {
+    internal static unsafe void Nameless(nint actor) {
         var c = (CharacterStruct*)actor;
         c->NameId = 0;
         c->EventHandlerNameId = 0;
@@ -770,7 +770,7 @@ public sealed partial class Plugin {
 
     /// <summary>The model file a stand-in's drawn with (as Penumbra gave it) - null: not drawn yet.</summary>
     /// <summary>(Debug) a cum stand-in's model's bones as the game tied them to the skeleton, and which skeleton it has.</summary>
-    private static unsafe void DumpStandIn(LeashActor a) {
+    internal static unsafe void DumpStandIn(LeashActor a) {
         try {
             var own = ObjectAt(a.Address);
             var draw = own != null ? own->DrawObject : null;
@@ -788,7 +788,7 @@ public sealed partial class Plugin {
         } catch(Exception e) { Log.Warning($"[leash] dump failed: {e.Message}"); }
     }
 
-    private static unsafe string? LeashModelFile(nint actor) {
+    internal static unsafe string? LeashModelFile(nint actor) {
         var own = ObjectAt(actor);
         var draw = own != null ? own->DrawObject : null;
         if(draw == null || draw->Object.GetObjectType() != FFXIVClientStructs.FFXIV.Client.Graphics.Scene.ObjectType.CharacterBase) return null;
@@ -801,7 +801,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The material its model is drawn with now (the file's name as the game holds it), if it has one loaded.</summary>
-    private static unsafe string? LeashMaterialFile(nint actor) {
+    internal static unsafe string? LeashMaterialFile(nint actor) {
         var own = ObjectAt(actor);
         var draw = own != null ? own->DrawObject : null;
         if(draw == null || draw->Object.GetObjectType() != FFXIVClientStructs.FFXIV.Client.Graphics.Scene.ObjectType.CharacterBase) return null;
@@ -815,7 +815,7 @@ public sealed partial class Plugin {
         return string.IsNullOrEmpty(name) ? null : name;
     }
 
-    private static string FileNameOf(string path) {
+    internal static string FileNameOf(string path) {
         var name = path.Replace('/', '\\');
         var slash = name.LastIndexOf('\\');
         return slash >= 0 ? name[(slash + 1)..] : name;
@@ -823,13 +823,13 @@ public sealed partial class Plugin {
 
     /// <summary>Drawn with a material the plugin made ("skin_(look)_(n).mtrl") - but another look's, not this one's (any
     /// writing of its own is its own; one that isn't the plugin's isn't judged).</summary>
-    private static bool WrongSkinMaterial(string skin, string file) {
+    internal static bool WrongSkinMaterial(string skin, string file) {
         var name = FileNameOf(file);
         if(!name.StartsWith("skin_", StringComparison.OrdinalIgnoreCase)) return false;
         return !string.Equals(name[..name.LastIndexOf('_')], "skin_" + SkinFileName(skin), StringComparison.OrdinalIgnoreCase);
     }
 
-    private static unsafe bool HasLeashBones(nint actor) {
+    internal static unsafe bool HasLeashBones(nint actor) {
         var pose = MinionPose(actor, out _);
         return pose != null && LeashBone(pose, "j_leash_00") >= 0;
     }
@@ -837,10 +837,10 @@ public sealed partial class Plugin {
     private readonly FilesAhead filesAhead = new();
     private AskedAhead<LeashFiles>? leashAsked;
     /// <summary>The model a leash is drawn with, its files - or why there's none. Ms: how long that took.</summary>
-    private sealed record LeashFiles(uint Model, Dictionary<string, string> Paths, string? Problem, double Ms);
+    internal sealed record LeashFiles(uint Model, Dictionary<string, string> Paths, string? Problem, double Ms);
 
     /// <summary>(Off the game's thread) the leash's files written out, from the dll.</summary>
-    private static LeashFiles WriteLeashFiles(uint model, string folder, HashSet<string> ours) {
+    internal static LeashFiles WriteLeashFiles(uint model, string folder, HashSet<string> ours) {
         var from = System.Diagnostics.Stopwatch.GetTimestamp();
         var paths = new Dictionary<string, string>();
         // the model it's drawn with: the Wind-Up Leviathan's (monster 8146, body 1)
@@ -921,9 +921,9 @@ public sealed partial class Plugin {
         } catch(Exception) { LeashOwnFailed = true; return false; }
     }
 
-    private static TRet PenumbraFunc<T1, T2, TRet>(string label, T1 a, T2 b) => Interface.GetIpcSubscriber<T1, T2, TRet>(label).InvokeFunc(a, b);
-    private static TRet PenumbraFunc<T1, T2, T3, TRet>(string label, T1 a, T2 b, T3 c) => Interface.GetIpcSubscriber<T1, T2, T3, TRet>(label).InvokeFunc(a, b, c);
-    private static TRet PenumbraFunc<T1, T2, T3, T4, TRet>(string label, T1 a, T2 b, T3 c, T4 d) => Interface.GetIpcSubscriber<T1, T2, T3, T4, TRet>(label).InvokeFunc(a, b, c, d);
-    private static TRet PenumbraFunc<T1, T2, T3, T4, T5, TRet>(string label, T1 a, T2 b, T3 c, T4 d, T5 e) => Interface.GetIpcSubscriber<T1, T2, T3, T4, T5, TRet>(label).InvokeFunc(a, b, c, d, e);
-    private static TRet PenumbraFunc<T1, TRet>(string label, T1 a) => Interface.GetIpcSubscriber<T1, TRet>(label).InvokeFunc(a);
+    internal static TRet PenumbraFunc<T1, T2, TRet>(string label, T1 a, T2 b) => Interface.GetIpcSubscriber<T1, T2, TRet>(label).InvokeFunc(a, b);
+    internal static TRet PenumbraFunc<T1, T2, T3, TRet>(string label, T1 a, T2 b, T3 c) => Interface.GetIpcSubscriber<T1, T2, T3, TRet>(label).InvokeFunc(a, b, c);
+    internal static TRet PenumbraFunc<T1, T2, T3, T4, TRet>(string label, T1 a, T2 b, T3 c, T4 d) => Interface.GetIpcSubscriber<T1, T2, T3, T4, TRet>(label).InvokeFunc(a, b, c, d);
+    internal static TRet PenumbraFunc<T1, T2, T3, T4, T5, TRet>(string label, T1 a, T2 b, T3 c, T4 d, T5 e) => Interface.GetIpcSubscriber<T1, T2, T3, T4, T5, TRet>(label).InvokeFunc(a, b, c, d, e);
+    internal static TRet PenumbraFunc<T1, TRet>(string label, T1 a) => Interface.GetIpcSubscriber<T1, TRet>(label).InvokeFunc(a);
 }

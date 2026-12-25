@@ -15,7 +15,7 @@ namespace GrabbySlappy;
 // Holding the key: circles over the parts in reach; click = slap, hold = grab and pull.
 public sealed partial class Plugin {
     /// <summary>A part's circle this frame.</summary>
-    private readonly record struct Target(nint Actor, int Zone, Vector3 Centre, Vector2 Screen, float Pixels,
+    internal readonly record struct Target(nint Actor, int Zone, Vector3 Centre, Vector2 Screen, float Pixels,
         Vector3 Outward, Vector3 SpinAxis, float Size, Quaternion RootRotation, Vector3 RootScale,
         Vector3 SlapWay,    // model space: which way a slap pushes it (zero: away from the camera)
         Vector3 BodyUp,     // model space: the body's up (for the penis's up / down limits)
@@ -23,7 +23,7 @@ public sealed partial class Plugin {
         float Lever = 0,           // an ear / the tail: how far out from its base (model units) - a pull there turns it that much
         string? Lock = null);      // hair: which lock (its tip bone) - the one taken when this is pressed
 
-    private sealed partial class Press {
+    internal sealed partial class Press {
         public Target Target;
         public Vector2 StartMouse;
         public Vector2? LeanMouse;        // where the mouse was as your other hand last slid along something (null: it's moved on since)
@@ -63,7 +63,7 @@ public sealed partial class Plugin {
     // a body on the bind pose of the example character: hip to knee is 0.356 m
     private const float ThighLength = 0.356f;
 
-    private static unsafe bool CameraPosition(out Vector3 position) {
+    internal static unsafe bool CameraPosition(out Vector3 position) {
         position = default;
         var manager = SceneCameraManager.Instance();
         if(manager == null) return false;
@@ -91,9 +91,9 @@ public sealed partial class Plugin {
         Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.WatchingCutscene78];
 
     // (a mouse button: straight from the mouse - the game's key state doesn't have them all; only with the game in front)
-    private static bool MouseKey(VirtualKey key) => key is VirtualKey.LBUTTON or VirtualKey.RBUTTON or VirtualKey.MBUTTON or VirtualKey.XBUTTON1 or VirtualKey.XBUTTON2;
-    private static bool MouseKeyDown(VirtualKey key) => (GetAsyncKeyState((int)key) & 0x8000) != 0 && GameInFront();
-    private static bool KeyDown(VirtualKey key) => MouseKey(key) ? MouseKeyDown(key) : Keys.IsVirtualKeyValid(key) && Keys[key];
+    internal static bool MouseKey(VirtualKey key) => key is VirtualKey.LBUTTON or VirtualKey.RBUTTON or VirtualKey.MBUTTON or VirtualKey.XBUTTON1 or VirtualKey.XBUTTON2;
+    internal static bool MouseKeyDown(VirtualKey key) => (GetAsyncKeyState((int)key) & 0x8000) != 0 && GameInFront();
+    internal static bool KeyDown(VirtualKey key) => MouseKey(key) ? MouseKeyDown(key) : Keys.IsVirtualKeyValid(key) && Keys[key];
 
     // ---- the two hands' buttons: the left and the right mouse button, unless set to something else
     private readonly bool[] handDown = new bool[2], handWas = new bool[2], handClicked = new bool[2];
@@ -743,11 +743,11 @@ public sealed partial class Plugin {
         }
     }
 
-    private static Vector3 SafeNormal(Vector3 v, Vector3 fallback) =>
+    internal static Vector3 SafeNormal(Vector3 v, Vector3 fallback) =>
         v.LengthSquared() > 1e-10f ? Vector3.Normalize(v) : fallback;
 
     /// <summary>From world space into the character's model space (for a direction or a move).</summary>
-    private static Vector3 ToModel(Vector3 world, Target t) =>
+    internal static Vector3 ToModel(Vector3 world, Target t) =>
         Vector3.Transform(world, Quaternion.Inverse(t.RootRotation)) / new Vector3(
             MathF.Max(t.RootScale.X, 0.01f), MathF.Max(t.RootScale.Y, 0.01f), MathF.Max(t.RootScale.Z, 0.01f));
 
@@ -834,7 +834,7 @@ public sealed partial class Plugin {
         now - p.StartTime < BriefTouch && Vector2.Distance(MoodMouse(ImGui.GetMousePos()), p.StartMouse) < BriefDrag * UiScale;
 
     /// <summary>Where a hand let go at once is meant as a slap: on someone else's butt.</summary>
-    private static bool SwungSlap(int zone, nint on, nint slapper) => ZoneDef.All[zone].Kind == ZoneKind.Butt && on != slapper;
+    internal static bool SwungSlap(int zone, nint on, nint slapper) => ZoneDef.All[zone].Kind == ZoneKind.Butt && on != slapper;
 
     private int slapCounter;
     private double slapNextAt;
@@ -844,7 +844,7 @@ public sealed partial class Plugin {
     private bool SlapUnderWay(double now) => now < slapNextAt || hands[0] is { Slap: true, SlapHit: false } || hands[1] is { Slap: true, SlapHit: false };
 
     /// <summary>A slap cut short - that hand's wanted for something else: it lands now, never silently gone.</summary>
-    private static void SlapLandsNow(HandHold? hold) {
+    internal static void SlapLandsNow(HandHold? hold) {
         if(hold is not { Slap: true, SlapHit: false }) return;
         hold.SlapHit = hold.Releasing = true;
         try { hold.SlapImpact?.Invoke(); } catch(Exception ex) { Log.Warning($"[hands] the slap's hit failed ({ex.Message})"); }
@@ -897,7 +897,7 @@ public sealed partial class Plugin {
     private readonly System.Collections.Concurrent.ConcurrentQueue<Action> slapsFelt = new();   // (felt in the bone update, with the rest that jiggles)
 
     /// <summary>Skin (or hair) that goes with the head.</summary>
-    private static bool SlapOnHead(SkinCloud cloud, SkinVertex v) {
+    internal static bool SlapOnHead(SkinCloud cloud, SkinVertex v) {
         if(v.Area == TouchArea.Hair) return true;
         var main = 0;
         for(var k = 1; k < v.Weights.Length && k < v.Bones.Length; k++) if(v.Weights[k] > v.Weights[main]) main = k;
@@ -908,7 +908,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Which way round a thigh goes, slapped there from there.</summary>
-    private static float SlapTwist(Vector3 hip, Vector3 knee, Vector3 spot, Vector3 from, float square) {
+    internal static float SlapTwist(Vector3 hip, Vector3 knee, Vector3 spot, Vector3 from, float square) {
         var axis = SafeNormal(knee - hip, -Vector3.UnitY);
         var off = spot - hip;
         off = SafeNormal(off - axis * Vector3.Dot(off, axis), Vector3.UnitZ);
@@ -1075,7 +1075,7 @@ public sealed partial class Plugin {
 
     /// <summary>Which way a slap pushes (model space): the part's own way (a butt cheek: from outside in),
     /// or else away from the camera.</summary>
-    private static Vector3 SlapInto(Target t) {
+    internal static Vector3 SlapInto(Target t) {
         if(t.SlapWay != Vector3.Zero) return t.SlapWay;
         var into = CameraPosition(out var camera) ? SafeNormal(t.Centre - camera, -t.Outward) : -t.Outward;
         return ToModel(into, t);
@@ -1101,7 +1101,7 @@ public sealed partial class Plugin {
     private bool GlidesOn(nint actor, ZoneKind kind) => ZoneDef.GlidesOver(kind) && config.ZoneOn(kind) && !LalaGuard(actor);
 
     /// <summary>The part a resting hand has slid onto: a breast, the butt. Skin: neither.</summary>
-    private static ZoneKind SlidOnto(HandHold hold) =>
+    internal static ZoneKind SlidOnto(HandHold hold) =>
         ZoneDef.All[hold.Zone].Kind == ZoneKind.Skin && hold.ClickedCloud is { } cloud && hold.ClickedVertex >= 0 && hold.ClickedVertex < cloud.Vertices.Count &&
         ZoneDef.GlidesOver(cloud.Vertices[hold.ClickedVertex].Kind) ? cloud.Vertices[hold.ClickedVertex].Kind : ZoneKind.Skin;
 
@@ -1174,7 +1174,7 @@ public sealed partial class Plugin {
 
     // Accumulate deadlines, not frame durations. At 80 FPS this admits 3 searches
     // per 4 draws instead of rounding 16.67 ms up to two full frames each time.
-    private static bool SlidePickDue(ref long deadline, long now, bool restart) {
+    internal static bool SlidePickDue(ref long deadline, long now, bool restart) {
         var period = Stopwatch.Frequency / 60;
         if(restart || deadline == 0) deadline = now;
         if(now < deadline) return false;
@@ -1184,7 +1184,7 @@ public sealed partial class Plugin {
 
     /// <summary>Dragging a hand over the skin: it lands again at most ~12 times a second (landing works the skin out
     /// afresh - every frame was a big slowdown); the last spot is caught up with as soon as the mouse rests.</summary>
-    private static bool SlideDue(HandHold hold) {
+    internal static bool SlideDue(HandHold hold) {
         var now = DateTime.UtcNow;
         if((now - hold.SlidAt).TotalSeconds < 0.08) return false;
         hold.SlidAt = now;
@@ -1192,12 +1192,12 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A part's side: 0 left, 1 right, -1 neither.</summary>
-    private static int SideOf(int zone) {
+    internal static int SideOf(int zone) {
         var bone = ZoneDef.All[zone].Bone;
         return bone.EndsWith("_l", StringComparison.Ordinal) ? 0 : bone.EndsWith("_r", StringComparison.Ordinal) ? 1 : -1;
     }
 
-    private static int PartnerZone(int zone) {
+    internal static int PartnerZone(int zone) {
         var def = ZoneDef.All[zone];
         if(def.Kind is ZoneKind.Belly or ZoneKind.Penis) return -1;
         for(var i = 0; i < ZoneDef.All.Length; i++) if(i != zone && ZoneDef.All[i].Kind == def.Kind) return i;

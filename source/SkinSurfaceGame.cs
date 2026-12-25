@@ -132,7 +132,7 @@ public sealed partial class Plugin {
 
     /// <summary>A skin's surface let go (a reader on another thread may have just read it). The pick's and the landing's
     /// arrays over it go (each reads its own into a local once, and makes it again for the surface there then).</summary>
-    private static void DropSurface(SkinCloud cloud, string note) {
+    internal static void DropSurface(SkinCloud cloud, string note) {
         cloud.Surface = null;
         cloud.SurfacePickScratch = null;
         cloud.SurfaceLandScratch = null;
@@ -141,7 +141,7 @@ public sealed partial class Plugin {
 
     /// <summary>The nearest kept point of a kind and touch zone within SurfacePointNear of a spot at rest, -1 none (never
     /// one of another zone: a hair card's vertex doesn't stand for the forehead under it).</summary>
-    private static int KeptNear(SkinCloud cloud, Vector3 rest, ZoneKind kind, TouchArea area) {
+    internal static int KeptNear(SkinCloud cloud, Vector3 rest, ZoneKind kind, TouchArea area) {
         var best = -1;
         var bestDistance = SurfacePointNear * SurfacePointNear;
         foreach(var i in RestNear(cloud, rest)) {
@@ -332,7 +332,7 @@ public sealed partial class Plugin {
     /// <summary>A pick's working arrays over one surface - the UI side's own (the bone update keeps its own): made for that
     /// surface, made again when the skin's surface is another one. Each bone, patch and vertex is worked out at most once a
     /// pick (Round), whichever spot asked for it first.</summary>
-    private sealed class SurfacePick {
+    internal sealed class SurfacePick {
         public readonly SurfaceMesh Mesh;
         public readonly Vector3[] World;          // per vertex: where it is now (world)
         public readonly Vector2[] Screen;
@@ -467,7 +467,7 @@ public sealed partial class Plugin {
 
     /// <summary>The triangle under a spot nearest the camera, of the patches covering it (SurfaceCover first) and the ones in
     /// no patch - not one Opaque says isn't there.</summary>
-    private static bool SurfaceHitAt(SurfacePick pick, Vector2 spot, ref int triangles, out int tri, out Vector3 bary, out float depth) {
+    internal static bool SurfaceHitAt(SurfacePick pick, Vector2 spot, ref int triangles, out int tri, out Vector3 bary, out float depth) {
         var mesh = pick.Mesh;
         tri = -1; bary = default; depth = float.MaxValue;
         for(var p = 0; p < pick.Near.Length; p++) {
@@ -485,7 +485,7 @@ public sealed partial class Plugin {
 
     /// <summary>Which side of a triangle the camera sees: +1 its outside (its winding, turned out at the build), -1 its
     /// inside - by its corners as posed now, not the stored normals (a sheet's can't be trusted).</summary>
-    private static int SurfaceSide(SurfacePick pick, int tri, Vector3 camera) {
+    internal static int SurfaceSide(SurfacePick pick, int tri, Vector3 camera) {
         var corners = pick.Mesh.Tri;
         Vector3 a = pick.World[corners[tri * 3]], b = pick.World[corners[tri * 3 + 1]], c = pick.World[corners[tri * 3 + 2]];
         return Vector3.Dot(Vector3.Cross(b - a, c - a), camera - (a + b + c) / 3) >= 0 ? 1 : -1;
@@ -493,7 +493,7 @@ public sealed partial class Plugin {
 
     /// <summary>The corner of a hit that stands for it: its corners by weight, the first there to the mouse with a kept
     /// point of its own (a decimated vertex with none of its kind near hides what's behind it, but isn't picked); -1 none.</summary>
-    private static int SurfaceCorner(SurfacePick pick, int tri, Vector3 bary) {
+    internal static int SurfaceCorner(SurfacePick pick, int tri, Vector3 bary) {
         var corners = pick.Mesh.Tri;
         float Weight(int k) => k == 0 ? bary.X : k == 1 ? bary.Y : bary.Z;
         int first = bary.X >= bary.Y && bary.X >= bary.Z ? 0 : bary.Y >= bary.Z ? 1 : 2;
@@ -516,7 +516,7 @@ public sealed partial class Plugin {
         return partKind != ZoneKind.Belly;
     }
 
-    private static int SideOfPart(string bone) => bone.EndsWith("_l", StringComparison.Ordinal) ? 0 : bone.EndsWith("_r", StringComparison.Ordinal) ? 1 : -1;
+    internal static int SideOfPart(string bone) => bone.EndsWith("_l", StringComparison.Ordinal) ? 0 : bone.EndsWith("_r", StringComparison.Ordinal) ? 1 : -1;
 
     /// <summary>
     /// MeshPick on the bodies' surfaces (every body in pickBodies has one, nearest first). Under the cursor: only the patches
@@ -741,7 +741,7 @@ public sealed partial class Plugin {
 
     /// <summary>A landing's working arrays over one surface - the bone update's own (the pick keeps its own): made for that
     /// surface, made again when the skin's surface is another one. Each vertex is worked out at most once a landing (Round).</summary>
-    private sealed class SurfaceLanding {
+    internal sealed class SurfaceLanding {
         public readonly SurfaceMesh Mesh;
         public readonly Vector3[] Now;            // per vertex: where it is now (its character's model space; NaN: its bones not found)
         public readonly int[] VertexRound;
@@ -830,14 +830,14 @@ public sealed partial class Plugin {
 
     /// <summary>Whether a pick's hit is on <paramref name="mesh"/> and stands for <paramref name="vertex"/> (one of its
     /// corners' kept point: what the pick gave with it) - a hit left over from another spot is never used.</summary>
-    private static bool HitFor(SurfaceHit hit, SurfaceMesh mesh, int vertex) {
+    internal static bool HitFor(SurfaceHit hit, SurfaceMesh mesh, int vertex) {
         if(hit.Mesh != mesh || (uint)hit.Tri >= (uint)mesh.TriCount || vertex < 0 || !float.IsFinite(hit.Bary.X + hit.Bary.Y + hit.Bary.Z)) return false;
         for(var k = 0; k < 3; k++) if(mesh.Point[mesh.Tri[hit.Tri * 3 + k]] == vertex) return true;
         return false;
     }
 
     /// <summary>A surface vertex as a spot on a triangle: one using it (FirstTri), at that corner.</summary>
-    private static bool CornerOf(SurfaceMesh mesh, int v, out int tri, out Vector3 bary) {
+    internal static bool CornerOf(SurfaceMesh mesh, int v, out int tri, out Vector3 bary) {
         tri = -1;
         bary = default;
         if((uint)v >= (uint)mesh.Rest.Length) return false;
@@ -933,11 +933,11 @@ public sealed partial class Plugin {
 
     /// <summary>On your own body, the arm whose skin a hand's landing leaves out (its own: right by the hand, but not what it
     /// rests on, nor what the fingers of a hand on a breast find); -1 none.</summary>
-    private static int SurfaceOwnArm(HandHold hold) => hold.OwnBody && hold.Side is 0 or 1 ? hold.Side : -1;
+    internal static int SurfaceOwnArm(HandHold hold) => hold.OwnBody && hold.Side is 0 or 1 ? hold.Side : -1;
 
     /// <summary>Whether a hold may land on a surface vertex: resting on the skin, any body skin (skin the points leave out -
     /// no kind: the shoulder cap - too); a part, only that part (the butt with the thighs) - never the arm <paramref name="ownArm"/>.</summary>
-    private static bool SurfaceTakes(SurfaceMesh mesh, ZoneKind kind, int ownArm, int v) {
+    internal static bool SurfaceTakes(SurfaceMesh mesh, ZoneKind kind, int ownArm, int v) {
         var also = kind == ZoneKind.Butt ? ZoneKind.Thighs : kind;
         var taken = kind == ZoneKind.Skin ? mesh.Kind[v] == SurfaceSource.NoKind || ZoneDef.Touchable((ZoneKind)mesh.Kind[v]) : mesh.Kind[v] == (byte)kind || mesh.Kind[v] == (byte)also;
         return taken && (ownArm < 0 || mesh.ArmSide[v] != ownArm);

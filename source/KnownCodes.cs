@@ -43,7 +43,7 @@ public sealed partial class Plugin {
         Settings.CodesApart = true;
     }
 
-    private static Dictionary<string, CodePin>? ReadKnownCodes(string path) {
+    internal static Dictionary<string, CodePin>? ReadKnownCodes(string path) {
         try {
             if(!File.Exists(path)) return null;
             var read = JsonSerializer.Deserialize<Dictionary<string, CodePin>>(File.ReadAllText(path), SyncFileJson);
@@ -54,7 +54,7 @@ public sealed partial class Plugin {
     }
 
     // (whole on the disk before it takes the last one's place: the power going meanwhile costs nothing)
-    private static void WriteKnownCodes(string path, string text) {
+    internal static void WriteKnownCodes(string path, string text) {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var temp = path + ".tmp";
         using(var file = new FileStream(temp, FileMode.Create, FileAccess.Write)) {

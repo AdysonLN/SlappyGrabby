@@ -153,7 +153,7 @@ public sealed partial class Plugin {
         return pace > 1f ? 1f + (pace - 1f) * 0.55f : pace;
     }
 
-    private static int GrabTitsZone(int side) {
+    internal static int GrabTitsZone(int side) {
         for(var i = 0; i < ZoneDef.All.Length; i++)
             if(ZoneDef.All[i].Kind == ZoneKind.Breasts && SideOf(i) == side) return i;
         return -1;
@@ -256,14 +256,14 @@ public sealed partial class Plugin {
         return (Vector3.Lerp(was.Pull, wanted.Pull, k), was.Squeeze + (wanted.Squeeze - was.Squeeze) * k);
     }
 
-    private static (Vector3 Pull, float Squeeze) GrabTitsInMode(int mode, double t, int breast, Vector3 outward) =>
+    internal static (Vector3 Pull, float Squeeze) GrabTitsInMode(int mode, double t, int breast, Vector3 outward) =>
         mode == 0 ? GrabTitsMotion(t, breast, outward) : GrabTitsOne(mode - 1, t, breast, outward);
 
     // (each motion this long - one whole squeeze - eased into the next over the last part of it)
     private const double GrabTitsMotionFor = 5.5, GrabTitsBlend = 0.7;
 
     /// <summary>Cycle: the motions in turn - squeezed, rolled round, pulled out, lifted and let bounce.</summary>
-    private static (Vector3 Pull, float Squeeze) GrabTitsMotion(double t, int breast, Vector3 outward) {
+    internal static (Vector3 Pull, float Squeeze) GrabTitsMotion(double t, int breast, Vector3 outward) {
         var index = (int)(t / GrabTitsMotionFor);
         var into = t - index * GrabTitsMotionFor;
         var now = GrabTitsOne(index % 4, into, breast, outward);
@@ -274,7 +274,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>One motion's pull on a breast (m, model space) and how hard it's squeezed (1: a grab's) this far in.</summary>
-    private static (Vector3 Pull, float Squeeze) GrabTitsOne(int motion, double t, int breast, Vector3 outward) {
+    internal static (Vector3 Pull, float Squeeze) GrabTitsOne(int motion, double t, int breast, Vector3 outward) {
         var mirror = breast == 0 ? 1f : -1f;   // (the left one's +X is away from the other)
         var tau = 2 * Math.PI;
         switch(motion) {

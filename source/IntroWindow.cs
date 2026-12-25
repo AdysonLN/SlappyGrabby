@@ -12,7 +12,7 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     internal Window introWindow = null!;
 
-    private sealed class IntroWindow : Window {
+    internal sealed class IntroWindow : Window {
         private readonly Plugin plugin;
         private int page;
         private double openedAt = -1;

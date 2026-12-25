@@ -13,7 +13,7 @@ public sealed partial class Plugin {
     /// Tuning: every number of every part, live. Changes apply from the next touch. Nothing is saved - "Copy values"
     /// puts them all on the clipboard to paste back to whoever sets the defaults.
     /// </summary>
-    private sealed class TuningWindow : Window {
+    internal sealed class TuningWindow : Window {
         private readonly Plugin plugin;
         private int selected;
 

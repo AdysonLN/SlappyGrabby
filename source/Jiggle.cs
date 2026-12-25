@@ -15,7 +15,7 @@ namespace GrabbySlappy;
 // hard as the two closed in. The belly swells instead: on the one being entered it follows how deep the shaft is - up
 // going in, held while inside, down coming out - with a wobble on each impact. The giver's doesn't.
 public sealed partial class Plugin {
-    private enum JiggleKind { Thigh, Breast, Butt }
+    internal enum JiggleKind { Thigh, Breast, Butt }
     internal const int JiggleBreasts = 0, JiggleButt = 1, JiggleThighs = 2, JiggleBelly = 3;
     internal static readonly string[] JiggleNames = { "Breasts", "Butt", "Thighs", "Belly" };
 
@@ -31,7 +31,7 @@ public sealed partial class Plugin {
     };
 
     /// <summary>Your own: each part's style - breasts, butt, thighs, belly.</summary>
-    private static int[] JigglePartStyles(Settings config) {
+    internal static int[] JigglePartStyles(Settings config) {
         if(config.JigglePartStyle is not { Length: 4 }) {
             var was = Math.Clamp(config.JiggleStyle, 0, JiggleStyles.Length - 1);   // (from when one style went for every part)
             config.JigglePartStyle = new[] { was, was, was, was };
@@ -52,7 +52,7 @@ public sealed partial class Plugin {
     /// used, how hard an impact shoves it, how far along the bone the weight hangs (m), its most (degrees - or m, a
     /// slide), its twist on an impact (degrees: taken / given) and that twist's own spring (Hz), its strength (taken /
     /// given) and which setting it's under.</summary>
-    private readonly record struct JiggleSpec(string Bone, JiggleKind Kind, int Side, float Hz, float Damp, float Use, float Kick, float Tip, float Most,
+    internal readonly record struct JiggleSpec(string Bone, JiggleKind Kind, int Side, float Hz, float Damp, float Use, float Kick, float Tip, float Most,
         float SpinTaken, float SpinGiven, float SpinHz, float StrengthTaken, float StrengthGiven, int Setting);
 
     private static readonly JiggleSpec[] JiggleSpecs = {
@@ -73,7 +73,7 @@ public sealed partial class Plugin {
     private const float JiggleBellyAcross = 0.3f;     // (to the sides at most - as wide as 300% got)
     private const float JiggleBellyHz = 3f, JiggleBellyDamp = 0.35f;
 
-    private sealed class JigglePart {
+    internal sealed class JigglePart {
         public bool On;
         public Vector3 Lag, LagSpeed, TipWas, TipSpeed;
         public float Spin, SpinSpeed;
@@ -83,7 +83,7 @@ public sealed partial class Plugin {
         public int Head;
     }
 
-    private sealed class JiggleRun {
+    internal sealed class JiggleRun {
         public double Seen;
         public bool SlapOnly;              // (only here for a slapped thigh: nothing else of it moves)
         public bool Taken;                 // (being entered, the last we knew: the bigger twists, the belly by depth)
@@ -97,7 +97,7 @@ public sealed partial class Plugin {
         public JiggleRun() { for(var i = 0; i < Parts.Length; i++) Parts[i] = new JigglePart(); }
     }
 
-    private sealed class JiggleThrust {
+    internal sealed class JiggleThrust {
         public float FarWas = float.NaN, Top, Fastest;
         public double LastImpact;
     }
@@ -116,7 +116,7 @@ public sealed partial class Plugin {
         return FormattableString.Invariant($",\"jg\":[{s[0]:0.##},{s[1]:0.##},{s[2]:0.##},{s[3]:0.##}],\"jgd\":[{from:0.###},{to:0.###}],\"jgs\":[{string.Join(",", JigglePartStyles(config))}],\"mo\":[{(config.MouthOpens ? 1 : 0)},{Math.Clamp(config.MouthJaw, 0f, 40f):0.#},{(config.ThroatOn ? Math.Clamp(config.ThroatStrength, 0f, 3f) : 0f):0.##},{Math.Clamp(config.ThroatDepthFrom, 0f, ThroatDeepest):0.###},{Math.Clamp(config.ThroatDepthTo, 0f, ThroatDeepest):0.###},{(config.BjSucks ? 1 : 0)},{(config.BjGags ? 1 : 0)},{Math.Clamp(config.BjVolume, 0f, 2f):0.##},{Math.Clamp(config.BjSuckSound, 0, BjSuckNames.Length - 1)},{Math.Clamp(config.BjGagSound, 0, BjGagNames.Length - 1)},{Math.Clamp(config.BjGagVolume, 0f, 2f):0.##},{(o.Bob ? 1 : 0)},{o.BobSpeed:0.#},{o.BobFrom:0.###},{o.BobTo:0.###},{(o.Lick ? 1 : 0)},{o.LickSpeed:0.#},{o.LickLength:0.###},{(o.Tongue ? 1 : 0)},{o.LickVolume:0.##},{Math.Clamp(config.OralLickGap, -20f, 20f):0.#},{Math.Clamp(config.OralRimGap, -20f, 20f):0.#}],\"ho\":[{(config.PussyOpens ? 1 : 0)},{Math.Clamp(config.PussyStrength, 0f, 2f):0.##},{(config.ButtholeOpens ? 1 : 0)},{Math.Clamp(config.ButtholeStrength, 0f, 2f):0.##}],\"hg\":[{(config.PussyGapes ? 1 : 0)},{(config.ButtholeGapes ? 1 : 0)}],\"bf\":{BellyFillSent:0.##},\"tj\":[{Math.Clamp(config.TitsMove, 0f, 2f):0.##},{Math.Clamp(config.TitsBob, 0f, 3f):0.##},{Math.Clamp(config.TitsDepth, -0.1f, 0.04f):0.###},{(config.TitsMirror ? 1 : 0)}]");
     }
 
-    private static void ReceiveJiggle(RemotePlayer remote, JsonElement d) {
+    internal static void ReceiveJiggle(RemotePlayer remote, JsonElement d) {
         if(!d.TryGetProperty("jg", out var list) || list.ValueKind != JsonValueKind.Array) { remote.Jiggle = null; return; }
         var got = new float[4];
         var i = 0;
@@ -178,7 +178,7 @@ public sealed partial class Plugin {
     internal const float BellyDeepest = 0.6f;   // (m: as deep as the belly's depth settings go)
 
     /// <summary>Where the belly starts to swell and where it's swollen all the way (m of the shaft in).</summary>
-    private static (float From, float To) BellyDepths(Settings config) {
+    internal static (float From, float To) BellyDepths(Settings config) {
         var from = Math.Clamp(config.BellyDepthFrom, 0f, BellyDeepest);
         var to = Math.Clamp(config.BellyDepthTo, 0f, BellyDeepest);
         return (from, MathF.Max(to, from + 0.01f));
@@ -188,7 +188,7 @@ public sealed partial class Plugin {
     internal static float JiggleMostOf(int part) => part == JiggleBelly ? 10f : 3f;
 
     /// <summary>Your own: each part's strength (0: off) - breasts, butt, thighs, belly.</summary>
-    private static float[] JiggleSettings(Settings config) {
+    internal static float[] JiggleSettings(Settings config) {
         if(config.JiggleStrength is not { Length: 4 }) config.JiggleStrength = new[] { 1f, 1f, 1f, 3f };
         if(config.JiggleOn is not { Length: 4 }) config.JiggleOn = new[] { true, true, true, false };
         var s = new float[4];

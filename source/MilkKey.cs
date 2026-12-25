@@ -19,7 +19,7 @@ public sealed partial class Plugin {
     private double milkKeyAt = -1;
     private readonly List<(nint Actor, int Zone)> milkSqueezed = new();
 
-    private static bool MilkOnFor(Settings s) => s.MilkDrips || s.MilkDripsDps || s.LactateOnClimax;
+    internal static bool MilkOnFor(Settings s) => s.MilkDrips || s.MilkDripsDps || s.LactateOnClimax;
 
     /// <summary>(Every frame, UI - after the hands and Grab Tits) the key: which breasts your hands are on, and their squeeze.</summary>
     private void UpdateMilkKey() {
@@ -73,7 +73,7 @@ public sealed partial class Plugin {
         return text.Length == 0 ? string.Empty : text.Append(']').ToString();
     }
 
-    private static void ReceiveMilkKey(RemotePlayer remote, JsonElement d) {
+    internal static void ReceiveMilkKey(RemotePlayer remote, JsonElement d) {
         var list = new List<(string To, int Sides)>(2);
         if(d.TryGetProperty("mk", out var mk) && mk.ValueKind == JsonValueKind.Array)
             foreach(var one in mk.EnumerateArray()) {

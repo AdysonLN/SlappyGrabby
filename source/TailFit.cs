@@ -19,7 +19,7 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     /// <summary>A tail's skin along its bones (rest pose): every few centimetres, its middle off the bones' line and how far
     /// out its skin is - each in the bone that spot moves with's own space.</summary>
-    private sealed class TailFit {
+    internal sealed class TailFit {
         public string[] Chain = Array.Empty<string>();    // (the chain it's for: its bones' names)
         public bool For(string[] names, int count) => Chain.AsSpan().SequenceEqual(names.AsSpan(0, count));
         public bool Ok;                                  // (made: else no tail skin, or no bones to put it on)
@@ -46,7 +46,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A skin's tail along a chain (made once, kept with the skin). Null: no tail read in it.</summary>
-    private static TailFit? TailFitOf(SkinCloud cloud, string[] names, int count) {
+    internal static TailFit? TailFitOf(SkinCloud cloud, string[] names, int count) {
         if(!cloud.Done || !cloud.HasTail || count < 2 || count > names.Length) return null;
         if(cloud.TailFit is { } known && known.For(names, count)) return known.Ok ? known : null;
         var fit = MakeTailFit(cloud, names, count);
@@ -54,7 +54,7 @@ public sealed partial class Plugin {
         return fit.Ok ? fit : null;
     }
 
-    private static TailFit MakeTailFit(SkinCloud cloud, string[] names, int count) {
+    internal static TailFit MakeTailFit(SkinCloud cloud, string[] names, int count) {
         var fit = new TailFit { Chain = names[..count] };
         var turn = new Quaternion[count];
         var size = new float[count];
@@ -131,7 +131,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The same made from the tail as measured on its body: at each spot what its rings before and after have there.</summary>
-    private static TailFit MakeTailFit(BodyMeasures body, BodyTube tail, string[] names, int count) {
+    internal static TailFit MakeTailFit(BodyMeasures body, BodyTube tail, string[] names, int count) {
         var fit = new TailFit { Chain = names[..count] };
         var turn = new Quaternion[count];
         var size = new float[count];
@@ -177,7 +177,7 @@ public sealed partial class Plugin {
 
     /// <summary>A chain's line at rest, as ChainLine has it posed: its joints (all but the last given), and on past the last
     /// to about its tip. How far along it each is.</summary>
-    private static float[] TailLine(Vector3[] joint) {
+    internal static float[] TailLine(Vector3[] joint) {
         var count = joint.Length - 1;
         joint[count] = joint[count - 1] + (joint[count - 1] - joint[count - 2]) * 0.6f;
         var start = new float[count + 1];
@@ -186,7 +186,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>How far along that line a place sits: at its nearest spot on it. False: far off it - not the tail's.</summary>
-    private static bool AlongTail(Vector3[] joint, float[] start, Vector3 at, out float s) {
+    internal static bool AlongTail(Vector3[] joint, float[] start, Vector3 at, out float s) {
         var best = float.MaxValue;
         s = 0f;
         for(var i = 0; i < joint.Length - 1; i++) {
@@ -202,7 +202,7 @@ public sealed partial class Plugin {
 
     /// <summary>The tail's skin that far along it (0 base .. 1 tip), its bones turned and sized as given (model space):
     /// its middle's offset from the bones' line, and how far out its skin is. False: no skin near there.</summary>
-    private static bool TailFitAt(TailFit fit, float t, ReadOnlySpan<Quaternion> turns, ReadOnlySpan<float> sizes, out Vector3 offset, out float radius) {
+    internal static bool TailFitAt(TailFit fit, float t, ReadOnlySpan<Quaternion> turns, ReadOnlySpan<float> sizes, out Vector3 offset, out float radius) {
         offset = default; radius = 0;
         var spots = fit.Radius.Length;
         if(spots < 2) return false;

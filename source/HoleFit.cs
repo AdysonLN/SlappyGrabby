@@ -8,7 +8,7 @@ namespace GrabbySlappy;
 // bones carry), how far that stands off the way in measured as it's drawn, and the opening made bigger or smaller till
 // that's how thick the shaft is there. In place of a guess from the shaft's bones' scales. Each screen measures by itself.
 public sealed partial class Plugin {
-    private sealed class HoleFitted {
+    internal sealed class HoleFitted {
         public volatile float Radius;      // (how thick what's in it is, at the opening - m, half across; the bend's)
         public double Seen;                // (last in it)
         public volatile float Open;        // (how open it is of its own - 0..1; the bone update's)

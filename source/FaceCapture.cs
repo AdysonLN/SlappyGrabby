@@ -206,7 +206,7 @@ public sealed partial class Plugin {
         if(again) FaceCaptureEnd();   // (the slot keeps the same pose: begun anew next frame)
     }
 
-    private sealed class FaceCaptureWindow : ZoomWindow {
+    internal sealed class FaceCaptureWindow : ZoomWindow {
         public FaceCaptureWindow(Plugin plugin) : base(plugin, "Face Capture###GrabbySlappyFaceCapture", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse) {
         }
 

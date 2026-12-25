@@ -14,7 +14,7 @@ namespace GrabbySlappy;
 // input, the very thing your keys / stick feed (what navigation plugins use): never a position set, nothing sped up.
 // Any key or stick of yours takes over at once (and for a couple of seconds after).
 public sealed partial class Plugin {
-    private sealed class LeadInfo {
+    internal sealed class LeadInfo {
         public Vector3 Spot;            // where they want you (world)
         public Vector2 Velocity;        // how they move (world XZ, per second)
         public bool Walking;            // walking, not running
@@ -33,8 +33,8 @@ public sealed partial class Plugin {
     }
 
     // the game's movement input: summed left / forward / turn (what the keys / stick give), worked out each frame
-    private unsafe delegate void RmiWalkDelegate(void* self, float* sumLeft, float* sumForward, float* sumTurnLeft, byte* haveBackwardOrStrafe, byte* a6, byte bAdditiveUnk);
-    private unsafe delegate byte RmiWalkIsInputEnabled(void* self);
+    internal unsafe delegate void RmiWalkDelegate(void* self, float* sumLeft, float* sumForward, float* sumTurnLeft, byte* haveBackwardOrStrafe, byte* a6, byte bAdditiveUnk);
+    internal unsafe delegate byte RmiWalkIsInputEnabled(void* self);
     private const string RmiWalkSignature = "E8 ?? ?? ?? ?? 80 7B 3E 00 48 8D 3D";
     private const string RmiInputEnabled1Signature = "E8 ?? ?? ?? ?? 84 C0 75 10 38 43 3C";
     private const string RmiInputEnabled2Signature = "E8 ?? ?? ?? ?? 84 C0 75 03 88 47 3F";
@@ -61,13 +61,13 @@ public sealed partial class Plugin {
     private DateTime? softJumpAt;   // (slowed down to a walk first - then the jump)
     private string softJumpWhy = string.Empty;
 
-    private enum JumpKind { None, Short, Long }
+    internal enum JumpKind { None, Short, Long }
     private float longJumpReach = 3.5f;          // how far a running jump goes (measured as you jump, flat ones)
     private Vector3? jumpFrom;                   // (where the jump being measured took off)
     private bool jumpFromRunning;
 
     /// <summary>The ground height under a spot (the game's collision, straight down from above) - null: none near (a hole / a drop).</summary>
-    private static unsafe float? GroundAt(Vector3 spot, float around) {
+    internal static unsafe float? GroundAt(Vector3 spot, float around) {
         var origin = new Vector3(spot.X, around + 3, spot.Z);
         if(!FFXIVClientStructs.FFXIV.Common.Component.BGCollision.BGCollisionModule.RaycastMaterialFilter(origin, new Vector3(0, -1, 0), out var hit, 8)) return null;
         return hit.Point.Y;
@@ -298,7 +298,7 @@ public sealed partial class Plugin {
     private int cameraYawMode;            // 0: not learned yet; 1..4: how the camera's turn maps to a facing
     private int cameraYawVotes, cameraYawVote;
 
-    private static float YawFromCamera(int mode, float dirH) => mode switch {
+    internal static float YawFromCamera(int mode, float dirH) => mode switch {
         1 => WrapPi(dirH + MathF.PI), 2 => WrapPi(MathF.PI - dirH), 3 => WrapPi(dirH), _ => WrapPi(-dirH),
     };
 
@@ -327,7 +327,7 @@ public sealed partial class Plugin {
 
     /// <summary>Which way the camera looks (the drawing camera: from where it is to what it looks at) - right however
     /// far back it is, first person too (where the camera's own turn means something else - you walked backwards).</summary>
-    private static unsafe float? CameraLookYaw() {
+    internal static unsafe float? CameraLookYaw() {
         var manager = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CameraManager.Instance();
         if(manager == null || manager->CurrentCamera == null) return null;
         var camera = manager->CurrentCamera;
@@ -365,7 +365,7 @@ public sealed partial class Plugin {
         };
     }
 
-    private static unsafe bool FirstPersonCamera() {
+    internal static unsafe bool FirstPersonCamera() {
         var manager = FFXIVClientStructs.FFXIV.Client.Game.Control.CameraManager.Instance();
         var gameCamera = manager != null ? manager->GetActiveCamera() : null;
         return gameCamera != null && gameCamera->ControlMode is FFXIVClientStructs.FFXIV.Client.Game.CameraControlMode.FirstPerson
@@ -408,7 +408,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The game's "legacy" movement setting (keys move you the way the camera looks).</summary>
-    private static bool LegacyMovement() {
+    internal static bool LegacyMovement() {
         try { return GameConfig.UiControl.TryGet("MoveMode", out uint mode) && mode == 1; } catch { return false; }
     }
 
@@ -825,7 +825,7 @@ public sealed partial class Plugin {
     /// <summary>Where Presence looks: the game's own list, read as it is that moment (Dalamud's is only for its main thread) - the slots
     /// characters of plugins' and GPose's are made in, all of them: one of ours let go of is there till it's taken away - and our loose models,
     /// there as long as they're drawn.</summary>
-    private static unsafe void PresenceStart() {
+    internal static unsafe void PresenceStart() {
         static nint InTable(int place) => (nint)FFXIVClientStructs.FFXIV.Client.Game.Object.GameObjectManager.Instance()->Objects.IndexSorted[place].Value;
         static nint InSlot(int slot) {
             var com = FFXIVClientStructs.FFXIV.Client.Game.Object.ClientObjectManager.Instance();
@@ -841,7 +841,7 @@ public sealed partial class Plugin {
     private bool ObjectAlive(nint address) => Presence.Has(address);
 
     /// <summary>Whoever's at an address kept from before - null: gone since, not to be read. (Somebody else may be there by now.)</summary>
-    private static unsafe GameObjectStruct* ObjectAt(nint address, [System.Runtime.CompilerServices.CallerMemberName] string reader = "") =>
+    internal static unsafe GameObjectStruct* ObjectAt(nint address, [System.Runtime.CompilerServices.CallerMemberName] string reader = "") =>
         Presence.Has(address, reader) ? (GameObjectStruct*)address : null;
 
     // ---- the game's walk toggle: on while holding hands (leading), matched to the leader's while following - and
@@ -949,12 +949,12 @@ public sealed partial class Plugin {
     private float clickFacing;
     private bool mouseWasDown;
 
-    [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);
-    [DllImport("user32.dll")] private static extern nint GetForegroundWindow();
-    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint window, out uint process);
+    [DllImport("user32.dll")] internal static extern short GetAsyncKeyState(int key);
+    [DllImport("user32.dll")] internal static extern nint GetForegroundWindow();
+    [DllImport("user32.dll")] internal static extern uint GetWindowThreadProcessId(nint window, out uint process);
 
     /// <summary>The game's window is the one in front (a click elsewhere isn't on the game).</summary>
-    private static bool GameInFront() {
+    internal static bool GameInFront() {
         GetWindowThreadProcessId(GetForegroundWindow(), out var process);
         return process == (uint)Environment.ProcessId;
     }
@@ -1035,9 +1035,9 @@ public sealed partial class Plugin {
         return true;
     }
 
-    private static unsafe Vector3 ActorAt(nint actor) => (Vector3)((GameObjectStruct*)actor)->Position;
+    internal static unsafe Vector3 ActorAt(nint actor) => (Vector3)((GameObjectStruct*)actor)->Position;
 
-    private static float FlatDistance(Vector3 a, Vector3 b) {
+    internal static float FlatDistance(Vector3 a, Vector3 b) {
         var d = a - b;
         d.Y = 0;
         return d.Length();
@@ -1118,7 +1118,7 @@ public sealed partial class Plugin {
         Log.Warning($"[walk] leading object {ObjectPlace(who)}: {why}");   // (-1: gone since)
     }
 
-    private static unsafe bool WalkToggleOn() {
+    internal static unsafe bool WalkToggleOn() {
         var control = FFXIVClientStructs.FFXIV.Client.Game.Control.Control.Instance();
         return control != null && control->IsWalking;
     }

@@ -14,7 +14,7 @@ public sealed partial class Plugin {
     private bool phoneTextOn, phoneTextTyping;
     private int phoneTextFocus;                 // (frames left to take the keyboard)
     private DateTime phoneTextEndedAt;
-    private enum TextHold { None, Bar, Top, Bottom }
+    internal enum TextHold { None, Bar, Top, Bottom }
     private TextHold phoneTextHold;             // (what of the bar the mouse has)
     private Vector2 phoneTextPress;             // (where it took it)
     private float phoneTextOff;                 // (...and how far that was from the bar's middle, or the edge)
@@ -103,7 +103,7 @@ public sealed partial class Plugin {
         phoneTextEndedAt = DateTime.UtcNow;
     }
 
-    private readonly record struct TextLaid(float Px, float Taller, float Needs, float Tall, float Middle, float Top, float Wide);
+    internal readonly record struct TextLaid(float Px, float Taller, float Needs, float Tall, float Middle, float Top, float Wide);
 
     /// <summary>The bar and its text painted on a shot that's there on it - the screen's, or a photo's own (drawn with its
     /// <paramref name="white"/> pixel). Typing: the bar alone, the text is the box's.</summary>
@@ -224,7 +224,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The text in as many lines as it takes, broken between words (a word longer than a line: anywhere).</summary>
-    private static List<string> WrapPhoneText(string text, float most, Func<string, float> wide) {
+    internal static List<string> WrapPhoneText(string text, float most, Func<string, float> wide) {
         var lines = new List<string>();
         var line = string.Empty;
         foreach(var word in text.Split(' ', StringSplitOptions.RemoveEmptyEntries)) {

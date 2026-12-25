@@ -15,7 +15,7 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     /// <summary>How a holder's leashes sit (their Dev-window tuning) - sent with their leashes, so everyone draws them
     /// the same as on the holder's screen.</summary>
-    private readonly record struct LeashTune(float NippleOut, float CrotchOut, float CrotchDown, float RingAlong, float RingSize, float MinionOut, float Size);
+    internal readonly record struct LeashTune(float NippleOut, float CrotchOut, float CrotchDown, float RingAlong, float RingSize, float MinionOut, float Size);
 
     private static readonly LeashTune DefaultTune = new(0.006f, 0.03f, 0f, 0.12f, 1f, 0.003f, 1.5f);
 

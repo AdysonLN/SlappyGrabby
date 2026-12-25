@@ -38,15 +38,15 @@ public sealed partial class Plugin {
         }
     }
     [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
-    private static extern nint GetModuleHandleW(string name);
+    internal static extern nint GetModuleHandleW(string name);
     [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Ansi, ExactSpelling = true)]
-    private static extern nint GetProcAddress(nint module, string name);
+    internal static extern nint GetProcAddress(nint module, string name);
     private static readonly nint HkeyCurrentUser = unchecked((nint)(int)0x80000001), HkeyLocalMachine = unchecked((nint)(int)0x80000002);
     [System.Runtime.InteropServices.DllImport("advapi32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
-    private static extern int RegOpenKeyExW(nint key, string subKey, uint options, uint desired, out nint result);
+    internal static extern int RegOpenKeyExW(nint key, string subKey, uint options, uint desired, out nint result);
     [System.Runtime.InteropServices.DllImport("advapi32.dll")]
-    private static extern int RegCloseKey(nint key);
-    private static bool RegistryKeyExists(nint root, string path) {
+    internal static extern int RegCloseKey(nint key);
+    internal static bool RegistryKeyExists(nint root, string path) {
         if(RegOpenKeyExW(root, path, 0, 0x20019 /* KEY_READ */, out var key) != 0) return false;
         RegCloseKey(key);
         return true;
@@ -80,7 +80,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The leash's own sounds: its chain's, its clip's, a plug's.</summary>
-    private static bool LeashSound(string name) =>
+    internal static bool LeashSound(string name) =>
         name.StartsWith("chain_", StringComparison.Ordinal) || name.StartsWith("clip_", StringComparison.Ordinal) || name.StartsWith("plug_", StringComparison.Ordinal);
 
     /// <summary>A DPS sound of this one's (their moan, the impact or the sucks on them) heard: other people's turned off
@@ -183,7 +183,7 @@ public sealed partial class Plugin {
     private readonly SoundHush soundHush = new();
 
     /// <summary>Which sounds are silent right now - read by the sounds already playing too (on the output's thread).</summary>
-    private sealed class SoundHush {
+    internal sealed class SoundHush {
         public volatile bool Se, Voice;
     }
 
@@ -197,7 +197,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>One of the game's "play while inactive" boxes ticked - yes if it can't be read.</summary>
-    private static bool GameSoundsAlways(string option) {
+    internal static bool GameSoundsAlways(string option) {
         try { return !GameConfig.System.TryGet(option, out bool always) || always; } catch(Exception) { return true; }
     }
 
@@ -221,7 +221,7 @@ public sealed partial class Plugin {
     private static DateTime controllerDevicesAt;
 
     /// <summary>The output devices that are game controllers (by their names) - looked up again a minute on at most.</summary>
-    private static System.Collections.Generic.HashSet<string> ControllerSoundDevices() {
+    internal static System.Collections.Generic.HashSet<string> ControllerSoundDevices() {
         if(controllerDevices != null && (DateTime.UtcNow - controllerDevicesAt).TotalSeconds < 60) return controllerDevices;
         var found = new System.Collections.Generic.HashSet<string>();
         try {
@@ -371,13 +371,13 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A clip kept as .ogg in the dll (the longer ones - the moans): mono, 44.1 kHz.</summary>
-    private static float[]? OggClip(string name) {
+    internal static float[]? OggClip(string name) {
         using var stream = typeof(Plugin).Assembly.GetManifestResourceStream($"GrabbySlappy.Sounds.{name}.ogg");
         return stream == null ? null : OggSamples(stream);
     }
 
     /// <summary>An .ogg read whole: mono, 44.1 kHz.</summary>
-    private static float[] OggSamples(System.IO.Stream stream) {
+    internal static float[] OggSamples(System.IO.Stream stream) {
         using var vorbis = new NVorbis.VorbisReader(stream, false);
         var channels = Math.Max(vorbis.Channels, 1);
         var list = new List<float>();
@@ -404,7 +404,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>One clip playing: mono into stereo, with its loudness and pan.</summary>
-    private sealed class SoundVoice : ISampleProvider {
+    internal sealed class SoundVoice : ISampleProvider {
         private readonly float[] clip;
         private int at;
         private readonly float left, right, smooth;

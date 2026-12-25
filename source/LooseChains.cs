@@ -18,7 +18,7 @@ public sealed partial class Plugin {
     private readonly List<Vector3> looseLine = new();   // (scratch: an ear / tail as a line)
 
     /// <summary>A bone by name in any of the character's skeletons (the body's, the face's, the hair's, the tail's...).</summary>
-    private static unsafe bool FindAnyBone(nint actor, string name, out hkaPose* pose, out int index) {
+    internal static unsafe bool FindAnyBone(nint actor, string name, out hkaPose* pose, out int index) {
         pose = null; index = -1;
         var draw = ((GameCharacter*)actor)->GameObject.DrawObject;
         if(draw == null || draw->Object.GetObjectType() != ObjectType.CharacterBase) return false;
@@ -58,12 +58,12 @@ public sealed partial class Plugin {
 
     /// <summary>Whether that bone's still the one of that name. (Someone turned into another race can have their new face's pose
     /// right where the old one was, its bones in another order: the lips were then found up by the nose, a cigarette with them.)</summary>
-    private static unsafe bool StillBone(hkaPose* pose, int index, string name) =>
+    internal static unsafe bool StillBone(hkaPose* pose, int index, string name) =>
         pose->Skeleton != null && index >= 0 && index < pose->Skeleton->Bones.Length &&
         BoneName.Is((byte*)((nint)pose->Skeleton->Bones[index].Name.StringAndFlag & ~1), name);
 
     /// <summary>Whether that's still one of the character's skeletons' poses.</summary>
-    private static unsafe bool StillPartial(nint actor, nint pose) {
+    internal static unsafe bool StillPartial(nint actor, nint pose) {
         var draw = ((GameCharacter*)actor)->GameObject.DrawObject;
         if(draw == null || draw->Object.GetObjectType() != ObjectType.CharacterBase) return false;
         var skeleton = ((CharacterBase*)draw)->Skeleton;
@@ -75,7 +75,7 @@ public sealed partial class Plugin {
 
     /// <summary>The bones of the character's other skeletons (face, hair, tail...) that the body's doesn't have, with
     /// their rest transforms (model space): each from the nearest bone above it the body's skeleton does have.</summary>
-    private static unsafe void AddOtherSkeletons(nint actor, Dictionary<string, (Vector3 At, Quaternion Turn, Vector3 Scale)> rest, Dictionary<string, string> parentsOut) {
+    internal static unsafe void AddOtherSkeletons(nint actor, Dictionary<string, (Vector3 At, Quaternion Turn, Vector3 Scale)> rest, Dictionary<string, string> parentsOut) {
         var draw = ((GameCharacter*)actor)->GameObject.DrawObject;
         if(draw == null || draw->Object.GetObjectType() != ObjectType.CharacterBase) return;
         var characterBase = (CharacterBase*)draw;
@@ -116,7 +116,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Where a bone of any of the character's skeletons is (model space).</summary>
-    private static unsafe bool AnyModelPoint(nint actor, string name, out Vector3 at) {
+    internal static unsafe bool AnyModelPoint(nint actor, string name, out Vector3 at) {
         at = default;
         if(!FindAnyBone(actor, name, out var pose, out var index) || !PeekModel(pose, index, out var bone)) return false;
         at = new Vector3(bone.Translation.X, bone.Translation.Y, bone.Translation.Z);
@@ -179,7 +179,7 @@ public sealed partial class Plugin {
     /// from one piece's way to the next's round each joint (at a joint itself, halfway between): a spot right on one (the
     /// tail dragged by its D bone) had which piece it was on decided by rounding, frame to frame, and the hand holding it
     /// flipped ~55° back and forth with it.</summary>
-    private static bool AlongLine(List<Vector3> points, float t, out Vector3 at, out Vector3 dir, out float total) {
+    internal static bool AlongLine(List<Vector3> points, float t, out Vector3 at, out Vector3 dir, out float total) {
         at = dir = default;
         total = 0;
         for(var i = 1; i < points.Count; i++) total += Vector3.Distance(points[i - 1], points[i]);
@@ -304,7 +304,7 @@ public sealed partial class Plugin {
     // Each link of a tail / ear swings on its own: it has weight (it keeps going the way it went), a joint spring that
     // pulls it toward its share of the bend (stiff at the base, loose toward the tip), and drag. A link's spring pushes
     // its parent back the other way, so a swing at the base runs down the tail as a wave and the tip whips after it.
-    private sealed class LooseSim {
+    internal sealed class LooseSim {
         public Vector3[] Angle = Array.Empty<Vector3>();   // each link's turn so far from the base (model space, axis * angle)
         public Vector3[] Speed = Array.Empty<Vector3>();
         public Vector3 Reach;   // held in a hand: the extra bend that brings the held spot to meet the hand (axis * angle)
@@ -320,14 +320,14 @@ public sealed partial class Plugin {
     private readonly Dictionary<(nint Actor, string Zone), (float Along, Vector3 To, bool Pair)> looseDrag = new();
 
     /// <summary>How a part swings: joint stiffness at the base (Hz), how much looser the tip is (0..1), damping, drag.</summary>
-    private static (float Hz, float TipLoose, float Damping, float Drag) LooseFeel(ZoneKind kind) => kind switch {
+    internal static (float Hz, float TipLoose, float Damping, float Drag) LooseFeel(ZoneKind kind) => kind switch {
         ZoneKind.Tail => (2.6f, 0.75f, 0.16f, 0.6f),   // a tail: soft, the tip trailing a long way behind
         ZoneKind.Hair => (2.0f, 0.6f, 0.3f, 1.0f),     // a lock of hair: softer still and calm - it falls back, it doesn't flick
         _ => (4.2f, 0.45f, 0.22f, 0.8f),               // an ear: springier, it flicks
     };
 
     /// <summary>Moves a part's links on by <paramref name="dt"/>: each pulled toward its share of the bend.</summary>
-    private static bool StepLoose(LooseSim sim, Vector3 bend, ZoneKind kind, float maxAngle, float dt) {
+    internal static bool StepLoose(LooseSim sim, Vector3 bend, ZoneKind kind, float maxAngle, float dt) {
         var n = sim.Angle.Length;
         var (hz, tipLoose, damping, drag) = LooseFeel(kind);
         var steps = Math.Clamp((int)MathF.Ceiling(dt / (1f / 240)), 1, 16);
@@ -481,7 +481,7 @@ public sealed partial class Plugin {
     private const float TautArmLeast = 0.2f, TautEase = 0.15f;   // (m: the hand at least this far off your shoulder; over this much more, all taut)
 
     /// <summary>A line bent by a whole bend shared evenly between its joints (each turning what comes after it).</summary>
-    private static List<Vector3> BentLine(List<Vector3> line, Vector3 bend) {
+    internal static List<Vector3> BentLine(List<Vector3> line, Vector3 bend) {
         var points = new List<Vector3>(line);
         var joints = points.Count - 1;
         if(joints < 1) return points;
@@ -616,23 +616,23 @@ public sealed partial class Plugin {
 
     /// <summary>A lock of hair: its bones, base to tip, in the skeleton that holds them. Known by its tip bone (where locks
     /// branch they share their first bones; the tip is each one's own).</summary>
-    private sealed class HairChain {
+    internal sealed class HairChain {
         public nint Pose;
         public List<int> Links = new();
         public string[] Names = Array.Empty<string>();
         public string Key => Names[^1];
     }
-    private sealed record HairSet(long Print, SkinCloud? Skin, List<HairChain> Chains);
+    internal sealed record HairSet(long Print, SkinCloud? Skin, List<HairChain> Chains);
     private static readonly List<HairChain> NoHair = new();   // (never changed)
     private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, HairSet> hairSets = new();       // (asked from the bone update too)
     private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, string> hairPicked = new();     // whose hair: the lock being pulled
     private static readonly int HairZone = Array.FindIndex(ZoneDef.All, z => z.Kind == ZoneKind.Hair);
     private (nint Actor, string Key, float Along)? hairAim;   // (the hair mesh under the mouse: the lock and spot HairSpot gives - see HairTarget)
 
-    private static bool HairBone(string name) => name.StartsWith("j_kami", StringComparison.Ordinal) || name.StartsWith("j_ex_h", StringComparison.Ordinal);
+    internal static bool HairBone(string name) => name.StartsWith("j_kami", StringComparison.Ordinal) || name.StartsWith("j_ex_h", StringComparison.Ordinal);
 
     /// <summary>Which skeletons the character has now (0: none) - a redraw, new hair, changes it.</summary>
-    private static unsafe long SkeletonsPrint(nint actor) {
+    internal static unsafe long SkeletonsPrint(nint actor) {
         var draw = ((GameCharacter*)actor)->GameObject.DrawObject;
         if(draw == null || draw->Object.GetObjectType() != ObjectType.CharacterBase) return 0;
         var characterBase = (CharacterBase*)draw;
@@ -663,7 +663,7 @@ public sealed partial class Plugin {
 
     /// <summary>The bones the character's hair is weighted to (its skin's hair points); null: its skin not read yet (or no
     /// hair found in it).</summary>
-    private static HashSet<string>? HairWeighted(SkinCloud? skin) {
+    internal static HashSet<string>? HairWeighted(SkinCloud? skin) {
         if(skin == null) return null;
         var bones = new HashSet<string>();
         foreach(var v in skin.Vertices) {
@@ -679,7 +679,7 @@ public sealed partial class Plugin {
     /// skeleton's j_kami ones (every body has those) the hair is weighted to - many hairs' front locks are. Its skin not
     /// read yet: all of those, unless the hair's a custom rig (j_ex_hair_NN: made with its own bones only). How many came
     /// from the body skeleton: <paramref name="fromBody"/>.</summary>
-    private static unsafe List<HairChain> FindHairChains(nint actor, HashSet<string>? weighted, out int fromBody) {
+    internal static unsafe List<HairChain> FindHairChains(nint actor, HashSet<string>? weighted, out int fromBody) {
         fromBody = 0;
         var own = new List<HairChain>();
         var body = new List<HairChain>();

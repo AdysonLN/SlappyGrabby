@@ -14,7 +14,7 @@ public sealed partial class Plugin {
     private static readonly nint StringDripSlot = 37;
     private const int StringPoints = 9;
 
-    private sealed class StringBit { public Vector3 At, Was; }
+    internal sealed class StringBit { public Vector3 At, Was; }
 
     private int stringSpot = -1;                  // (0 pussy, 1 anus - -1 off)
     internal bool stringLoop;
@@ -28,7 +28,7 @@ public sealed partial class Plugin {
     private readonly Random stringRandom = new();
     private volatile int stringAsk = -1;
 
-    private static StringBit[] MakeStringBits(int n) { var a = new StringBit[n]; for(var i = 0; i < n; i++) a[i] = new StringBit(); return a; }
+    internal static StringBit[] MakeStringBits(int n) { var a = new StringBit[n]; for(var i = 0; i < n; i++) a[i] = new StringBit(); return a; }
 
     internal bool StringDripOn => stringSpot >= 0;
     internal void StringDripStart(int spot) { stringActorAsk = 0; stringAsk = Math.Clamp(spot, 0, 2); }   // (2: your penis's tip)
@@ -156,7 +156,7 @@ public sealed partial class Plugin {
         if(!stringLoop && clock.Elapsed.TotalSeconds > stringUntil - 5) stringUntil = clock.Elapsed.TotalSeconds + 2;
     }
 
-    private static void Verlet(StringBit[] bits, float dt, float keep) {
+    internal static void Verlet(StringBit[] bits, float dt, float keep) {
         var g = new Vector3(0, -9.8f * dt * dt, 0);
         foreach(var b in bits) {
             var moved = (b.At - b.Was) * keep;
@@ -165,7 +165,7 @@ public sealed partial class Plugin {
         }
     }
 
-    private static void Tie(StringBit a, StringBit b, float length, bool aHeld) {
+    internal static void Tie(StringBit a, StringBit b, float length, bool aHeld) {
         var gap = b.At - a.At;
         var far = gap.Length();
         if(far < 1e-6f || far <= length) return;

@@ -13,7 +13,7 @@ public sealed partial class Plugin {
     private const float PhoneUpTakes = .46f, PhoneDownTakes = .44f;            // (seconds)
     private const float PhonePassFrom = .24f, PhonePassTakes = .24f;           // (changing hands: the other hand's there by then - over it goes)
 
-    private sealed class PhoneArm {
+    internal sealed class PhoneArm {
         public readonly ArmRise Whole = new();                                 // (the body turned to it, the head...)
         public ArmRise Arm = new(), Old = new();                               // (the arm that has it; the one that had it, on its way down)
         public int Side = -1, OldSide = -1;
@@ -28,7 +28,7 @@ public sealed partial class Plugin {
     private readonly Dictionary<nint, PhoneArm> phoneArms = new();
 
     /// <summary>(Once a frame) the clocks a moment on. A hand it's only just in: the other one's let down, this one comes up for it.</summary>
-    private static void PhoneArmStep(PhoneArm arm, int side, bool up, float dt) {
+    internal static void PhoneArmStep(PhoneArm arm, int side, bool up, float dt) {
         dt = Math.Clamp(dt, 0, .1f);
         arm.Up = up;
         if(arm.Side != side) {
@@ -50,13 +50,13 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The phone where it's drawn: in the hand - just changed hands, still in the other one, then over to this.</summary>
-    private static (Vector3 At, Quaternion Turn) PhonePassed(PhoneArm arm, (Vector3 At, Quaternion Turn) hand) {
+    internal static (Vector3 At, Quaternion Turn) PhonePassed(PhoneArm arm, (Vector3 At, Quaternion Turn) hand) {
         var t = ArmSmooth((arm.Since - PhonePassFrom) / PhonePassTakes);
         if(arm.OldPhone is not { } was || t >= 1) { arm.OldPhone = null; return hand; }
         return (Vector3.Lerp(was.At, hand.At, t), Quaternion.Normalize(Quaternion.Slerp(was.Turn, hand.Turn, t)));
     }
 
-    private static hkQsTransformf OnBone(in hkQsTransformf parent, (Vector3 At, Quaternion Turn) own, hkQsTransformf like) {
+    internal static hkQsTransformf OnBone(in hkQsTransformf parent, (Vector3 At, Quaternion Turn) own, hkQsTransformf like) {
         var turn = Quaternion.Normalize(TurnOf(parent));
         var at = ToVector(parent.Translation) + Vector3.Transform(own.At, turn);
         var way = Quaternion.Normalize(turn * own.Turn);
@@ -65,7 +65,7 @@ public sealed partial class Plugin {
         return like;
     }
 
-    private static (Vector3 At, Quaternion Turn) OffBone(in hkQsTransformf parent, in hkQsTransformf bone) {
+    internal static (Vector3 At, Quaternion Turn) OffBone(in hkQsTransformf parent, in hkQsTransformf bone) {
         var undo = Quaternion.Inverse(Quaternion.Normalize(TurnOf(parent)));
         return (Vector3.Transform(ToVector(bone.Translation) - ToVector(parent.Translation), undo), Quaternion.Normalize(undo * TurnOf(bone)));
     }

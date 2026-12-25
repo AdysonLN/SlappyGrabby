@@ -10,7 +10,7 @@ namespace GrabbySlappy;
 // The Quick Bar's two windows: its settings (a right click on it), laid out as a pair's permissions are, and the picker of what
 // goes in a slot. The bar itself: QuickBar.cs.
 public sealed partial class Plugin {
-    private sealed class QuickBarWindow : Window {
+    internal sealed class QuickBarWindow : Window {
         private static readonly QuickBarSettings Usual = new();
         private readonly Plugin plugin;
         private QuickBarSettings? draft;
@@ -204,7 +204,7 @@ public sealed partial class Plugin {
     }
 
     // (a list window as Face and Signs are: two columns wide, as tall as it's dragged)
-    private sealed class QuickPickWindow : CharacterListWindow {
+    internal sealed class QuickPickWindow : CharacterListWindow {
         private readonly record struct Entry(QuickAction Action, string Text);   // (Text: its label, cut to fit the button)
 
         private QuickSource[] sources = Array.Empty<QuickSource>();

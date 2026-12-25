@@ -8,9 +8,9 @@ namespace GrabbySlappy;
 // the game's picture where the smoke is and right after it, by Aftertouch's ScreenRenderer (HandPreviewGpu.cs).
 public sealed partial class Plugin {
     /// <summary>A stream's pieces, its drops, where it lands. Through: the camera then.</summary>
-    private sealed record PourFrame(LiquidPiece[] Pieces, int Count, Vector3 Anchor, float Time, long At, Matrix4x4? Through = null);
+    internal sealed record PourFrame(LiquidPiece[] Pieces, int Count, Vector3 Anchor, float Time, long At, Matrix4x4? Through = null);
     /// <summary>Focus: metres to whoever's looked at. Shut: the lids. Calm: how much of the moving about is left out.</summary>
-    private sealed record ScreenMood(float Drunk, float High, float Time, float Focus, float Shut, float Calm, Vector3 Near, long At);
+    internal sealed record ScreenMood(float Drunk, float High, float Time, float Focus, float Shut, float Calm, Vector3 Near, long At);
     private PourFrame? pourFrame;
     private ScreenMood? moodFrame;
     private PourFrame? PourNow => Volatile.Read(ref pourFrame);

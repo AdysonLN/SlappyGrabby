@@ -8,7 +8,7 @@ namespace GrabbySlappy;
 // A hand that lay on something and was wanted for a moment - a lighter, a pack, a spoon, a bottle to pour from, a slap: back to the same spot once that's gone.
 public sealed partial class Plugin {
     /// <summary>What it was on, and - a cup that stands there - how it had that.</summary>
-    private sealed record LeanWas(LeanHand On, Vector3 At, double Since, BarSip? Bar, float? Grip);
+    internal sealed record LeanWas(LeanHand On, Vector3 At, double Since, BarSip? Bar, float? Grip);
     private readonly LeanWas?[] leanWas = new LeanWas?[2];
     private const double LeanWaits = 90;                         // (seconds: a drink made with it takes a while)
 

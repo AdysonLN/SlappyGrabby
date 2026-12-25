@@ -14,7 +14,7 @@ namespace GrabbySlappy;
 // Kept per sign and per hand (Settings.SignEdits), on top of the sign's own place and its animation: a move (arm lengths),
 // a turn round the wrist - and, on ones made before the arm went by itself (HandPlaceArm.cs), the elbow's pull -, all in the body's frame. Pairs are sent the one for the sign that's up ("hsga").
 public sealed partial class Plugin {
-    private readonly record struct SignEditData(Vector3 Move, Quaternion Turn, Vector3 Elbow, float Swing = 0) {   // (Swing: the elbow's, ElbowHandle.cs)
+    internal readonly record struct SignEditData(Vector3 Move, Quaternion Turn, Vector3 Elbow, float Swing = 0) {   // (Swing: the elbow's, ElbowHandle.cs)
         public static readonly SignEditData None = new(Vector3.Zero, Quaternion.Identity, Vector3.Zero);
         public bool Nothing => Move == Vector3.Zero && Swing == 0 && Elbow.LengthSquared() < 1e-8f && Turn.X * Turn.X + Turn.Y * Turn.Y + Turn.Z * Turn.Z < 1e-10f;
         // (the other hand's: across the body's middle - x the other way, the turn mirrored with it)
@@ -29,9 +29,9 @@ public sealed partial class Plugin {
     private bool signGizmoBusy;            // (a handle under the mouse or in hand: no grabbing through it)
     private bool signEditDirty;
 
-    private static string SignEditKey(Gesture kind, int side, bool phone = false) => (phone ? "phone:" : "") + $"{(int)kind}:{side}";
+    internal static string SignEditKey(Gesture kind, int side, bool phone = false) => (phone ? "phone:" : "") + $"{(int)kind}:{side}";
 
-    private static SignEditData? SignEditRead(float[]? e) {
+    internal static SignEditData? SignEditRead(float[]? e) {
         if(e == null || e.Length is not (7 or 10 or 11)) return null;
         return SignEditClamp(new(new Vector3(e[0], e[1], e[2]), new Quaternion(e[3], e[4], e[5], e[6]), e.Length >= 10 ? new Vector3(e[7], e[8], e[9]) : Vector3.Zero, e.Length == 11 ? e[10] : 0));
     }
@@ -65,7 +65,7 @@ public sealed partial class Plugin {
         return arm.EditShown = shown;
     }
 
-    private static SignEditData? SignEditClamp(SignEditData e) {
+    internal static SignEditData? SignEditClamp(SignEditData e) {
         var (move, turn, elbow) = (e.Move, e.Turn, e.Elbow);
         if(!float.IsFinite(move.LengthSquared()) || !float.IsFinite(turn.LengthSquared()) || turn.LengthSquared() < 1e-6f || !float.IsFinite(elbow.LengthSquared())) return null;
         if(move.Length() > 2f) move = Vector3.Normalize(move) * 2f;   // (anywhere the arm reaches - PoseSign keeps it in reach)
@@ -89,12 +89,12 @@ public sealed partial class Plugin {
             config.SignEdits[SignEditKey(kind, s, phoneUp)] = SignEditKept(d);
     }
 
-    private static float[] SignEditKept(SignEditData d) => d.Swing == 0
+    internal static float[] SignEditKept(SignEditData d) => d.Swing == 0
         ? new[] { d.Move.X, d.Move.Y, d.Move.Z, d.Turn.X, d.Turn.Y, d.Turn.Z, d.Turn.W, d.Elbow.X, d.Elbow.Y, d.Elbow.Z }
         : new[] { d.Move.X, d.Move.Y, d.Move.Z, d.Turn.X, d.Turn.Y, d.Turn.Z, d.Turn.W, d.Elbow.X, d.Elbow.Y, d.Elbow.Z, d.Swing };
 
     /// <summary>Someone in your shot: where you've put that hand of theirs, else where the sign has it.</summary>
-    private static SignEditData? CrowdEdit(CrowdOne one, Gesture kind, int side) =>
+    internal static SignEditData? CrowdEdit(CrowdOne one, Gesture kind, int side) =>
         one.Edits.TryGetValue((kind, side), out var own) ? own : SignEditDefaults.TryGetValue(SignEditKey(kind, side), out var usual) ? SignEditRead(usual) : null;
 
     private void ResetSignEdit(Gesture kind, bool phone = false) {
@@ -103,7 +103,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The edit a sign comes with (SignEditDefaults.cs).</summary>
-    private static SignEditData UsualSignEdit(PlacedHand placed, Gesture kind, int side, bool phone) {
+    internal static SignEditData UsualSignEdit(PlacedHand placed, Gesture kind, int side, bool phone) {
         var key = SignEditKey(kind, side, phone);
         if(placed.UsualOf == key) return placed.Usual;
         placed.UsualOf = key;
@@ -136,7 +136,7 @@ public sealed partial class Plugin {
         return sb.ToString();
     }
 
-    private static void ReceiveSignEdit(RemotePlayer remote, JsonElement d) {
+    internal static void ReceiveSignEdit(RemotePlayer remote, JsonElement d) {
         remote.SignEdit[0] = remote.SignEdit[1] = null;
         (remote.SignSwing[0], remote.SignSwing[1]) = ReceiveSwing(d, "hsgw");
         if(!d.TryGetProperty("hsga", out var list) || list.ValueKind != JsonValueKind.Array) return;
@@ -303,12 +303,12 @@ public sealed partial class Plugin {
         return float.IsFinite(screen.X) && float.IsFinite(screen.Y);
     }
 
-    private static Vector3 InBody(SignArm arm, Vector3 worldMove, Quaternion rootTurn, Vector3 rootScale) {
+    internal static Vector3 InBody(SignArm arm, Vector3 worldMove, Quaternion rootTurn, Vector3 rootScale) {
         var model = Vector3.Transform(worldMove, Quaternion.Inverse(rootTurn)) / rootScale;
         return Vector3.Transform(model, Quaternion.Inverse(arm.GizmoHeading)) / arm.GizmoLength;
     }
 
-    private static bool ScaleOk(SignArm arm, Vector3 rootScale) => arm.GizmoLength > 0.001f && rootScale.X > 0.001f && rootScale.Y > 0.001f && rootScale.Z > 0.001f;
+    internal static bool ScaleOk(SignArm arm, Vector3 rootScale) => arm.GizmoLength > 0.001f && rootScale.X > 0.001f && rootScale.Y > 0.001f && rootScale.Z > 0.001f;
 
     private void DragSignHand(nint who, SignArm arm, Vector3 world, Quaternion frame, Quaternion rootTurn, Vector3 rootScale, Vector2 mouse, bool turning, bool roll, bool mirror,
         SignEditData edit, bool first) {

@@ -9,7 +9,7 @@ namespace GrabbySlappy;
 // stretched for lipstick and pressed together when it's on, a smile over flowers. What the scene says each moment; worn as a
 // sign's face is, over the idle one - and over a DPS's own: the mouth and the cheeks, the brows and the eyes stay that one's.
 public sealed partial class Plugin {
-    private static class RpFaceLayers {
+    internal static class RpFaceLayers {
         public static readonly FaceDelta[] Pucker = Array.FindAll(IdlePose.PuckerUp(), d => PreviewRegion(d.Bone) == FaceRegion.Mouth);
         public static readonly FaceDelta[] Smile = Array.FindAll(FaceSmile, d => PreviewRegion(d.Bone) is FaceRegion.Cheeks or FaceRegion.Brows);
         public static readonly FaceDelta[] SmileLips = IdleLips(.85f, .95f);

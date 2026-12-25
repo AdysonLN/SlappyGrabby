@@ -16,7 +16,7 @@ namespace GrabbySlappy;
 // vertices that mostly follow a butt / breast / penis bone, kept in that bone's rest pose and moved with it every
 // frame. Step one of snapping hands to the body: drawn as dots, so we can see whether they sit on the real skin.
 public sealed partial class Plugin {
-    private sealed partial class SkinVertex {
+    internal sealed partial class SkinVertex {
         public Vector3 Rest;          // rest pose position (model space)
         public Vector3 RestNormal;    // the surface's facing there (out of the skin)
         public int[] Bones = null!;   // into SkinCloud.BoneNames
@@ -41,7 +41,7 @@ public sealed partial class Plugin {
     /// <summary>Which touch zone a skin point is in: by the bone it mostly follows and which way it faces (rest pose:
     /// +Z forward, +X the character's left). Hair: on the head. Throat: the neck, not its back. Feet: the feet and toes.
     /// Hips: the pelvis's sides. Back: the spine's skin facing behind (the waist's back up to between the shoulders).</summary>
-    private static TouchArea AreaOf(string bone, Vector3 facing, bool hair) {
+    internal static TouchArea AreaOf(string bone, Vector3 facing, bool hair) {
         if(hair) return TouchArea.Hair;
         if(bone == "j_kubi" || bone.StartsWith("j_kubi", StringComparison.Ordinal)) return facing.Z > -0.25f ? TouchArea.Throat : TouchArea.None;
         if(bone.StartsWith("j_asi_d", StringComparison.Ordinal) || bone.StartsWith("j_asi_e", StringComparison.Ordinal)) return TouchArea.Feet;
@@ -54,7 +54,7 @@ public sealed partial class Plugin {
 
     /// <summary>A point of the character's own hand skin: blended over the bones it's weighted to (at a knuckle it
     /// bends with both), each bone's share kept in that bone's own space (rest pose).</summary>
-    private sealed class HandPoint {
+    internal sealed class HandPoint {
         public string Top = string.Empty;          // the bone it follows most (which finger / the palm)
         public string[] Bones = Array.Empty<string>();
         public Vector3[] Locals = Array.Empty<Vector3>();
@@ -76,7 +76,7 @@ public sealed partial class Plugin {
         }
     }
 
-    private sealed partial class SkinCloud {
+    internal sealed partial class SkinCloud {
         public readonly DroolSurface Lip = new(), Tongue = new();
         public readonly List<string> BoneNames = new();
         public readonly Dictionary<string, (Vector3 At, Quaternion Turn, Vector3 Scale)> Rest = new();   // every skeleton bone
@@ -150,7 +150,7 @@ public sealed partial class Plugin {
     };
 
     /// <summary>A bone whose skin a hand can rest on (the body's - not the face, hair, ears, tail or hands).</summary>
-    private static bool TouchBone(string bone) {
+    internal static bool TouchBone(string bone) {
         if(TorsoBones.Contains(bone)) return true;
         foreach(var no in NotTouch) if(bone.StartsWith(no, StringComparison.Ordinal)) return false;
         return bone.StartsWith("j_", StringComparison.Ordinal) || bone.StartsWith("iv_", StringComparison.Ordinal);
@@ -163,14 +163,14 @@ public sealed partial class Plugin {
     };
 
     /// <summary>A bone of the head: the face, jaw, ears, hair.</summary>
-    private static bool HeadBone(string bone) =>
+    internal static bool HeadBone(string bone) =>
         bone.StartsWith("j_kao", StringComparison.Ordinal) || bone.StartsWith("j_f_", StringComparison.Ordinal) ||
         bone.StartsWith("j_ago", StringComparison.Ordinal) || bone.StartsWith("j_mimi", StringComparison.Ordinal) ||
         bone.StartsWith("j_zera", StringComparison.Ordinal) || bone.StartsWith("j_kami", StringComparison.Ordinal) ||
         bone.StartsWith("j_ex_h", StringComparison.Ordinal) || bone.StartsWith("j_ex_top", StringComparison.Ordinal);
 
     /// <summary>The eyes, lashes / brows, the inside of the mouth (the face model's other materials): not skin.</summary>
-    private static bool IsEyesOrMouth(string material) {
+    internal static bool IsEyesOrMouth(string material) {
         var name = System.IO.Path.GetFileName(material).ToLowerInvariant();
         return name.Contains("_iri") || name.Contains("_etc") || name.Contains("eye") || name.Contains("teeth") || name.Contains("tongue");
     }
@@ -200,7 +200,7 @@ public sealed partial class Plugin {
     internal void ForgetSkins() { skins.Clear(); skinUpgrades.Clear(); tailKnown.Clear(); SkinNote = string.Empty; }
 
     /// <summary>The bones whose skin we want: the butt, breast and penis parts and what they carry.</summary>
-    private static Dictionary<string, ZoneKind> SkinBones() {
+    internal static Dictionary<string, ZoneKind> SkinBones() {
         var bones = new Dictionary<string, ZoneKind>();
         foreach(var zone in AllZoneVariants()) {
             // (the thighs: the butt's crease, where a hand cupping it from below lands)
@@ -214,7 +214,7 @@ public sealed partial class Plugin {
 
     /// <summary>The race the character is drawn as (its skeleton: 1801 = Viera woman...) - what the game reshapes models
     /// to. From the drawn body itself, not the character's settings (those can say another race: Glamourer, Mare...).</summary>
-    private static unsafe ushort DrawnRace(nint actor, out string from) {
+    internal static unsafe ushort DrawnRace(nint actor, out string from) {
         from = "settings";
         var customize = (byte*)&((GameCharacter*)actor)->DrawData.CustomizeData;
         var fromSettings = RaceDeformer.RaceCode(customize[0], customize[1], customize[4]);
@@ -229,11 +229,11 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Every model file the character is drawn with (disk paths for mods, game paths otherwise).</summary>
-    private static unsafe List<string> ModelFiles(nint actor) => ModelFiles(actor, null);
+    internal static unsafe List<string> ModelFiles(nint actor) => ModelFiles(actor, null);
 
     /// <summary>The same - and each one's shape keys and attributes switched on as drawn now (a modded body's flat chest
     /// is often a shape of its big one; a part hidden, an attribute off).</summary>
-    private static unsafe List<string> ModelFiles(nint actor, Dictionary<string, (uint Attributes, uint Shapes)>? masks) {
+    internal static unsafe List<string> ModelFiles(nint actor, Dictionary<string, (uint Attributes, uint Shapes)>? masks) {
         var files = new List<string>();
         var draw = ((GameCharacter*)actor)->GameObject.DrawObject;
         if(draw == null || draw->Object.GetObjectType() != ObjectType.CharacterBase) return files;
@@ -255,7 +255,7 @@ public sealed partial class Plugin {
     private byte[]? ReadModelBytes(string file) => Path.IsPathRooted(file) ? File.ReadAllBytes(file) : Data.GetFile(file)?.Data;
 
     /// <summary>A bone's rest transform (model space), from the skeleton's reference pose.</summary>
-    private static unsafe (Vector3 At, Quaternion Turn, Vector3 Scale) RestTransform(hkaPose* pose, int index) {
+    internal static unsafe (Vector3 At, Quaternion Turn, Vector3 Scale) RestTransform(hkaPose* pose, int index) {
         var parents = pose->Skeleton->ParentIndices;
         var reference = pose->Skeleton->ReferencePose;
         // (asked for fifty times a frame and arm: no list made for it. No skeleton goes a hundred bones deep)
@@ -345,7 +345,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The game path a replaced file stands in for (asked of Penumbra); empty if it doesn't say.</summary>
-    private static string GamePathOf(string file, int objectIndex) {
+    internal static string GamePathOf(string file, int objectIndex) {
         foreach(var label in new[] { "Penumbra.ReverseResolveGameObjectPath", "Penumbra.ReverseResolveGameObjectPath.V5" }) {
             try {
                 var paths = Interface.GetIpcSubscriber<string, int, string[]>(label).InvokeFunc(file, objectIndex);
@@ -864,8 +864,8 @@ public sealed partial class Plugin {
     private readonly List<List<int>> contactGridPool = new();
     private int contactVersion, contactGridVersion = -1;
 
-    private static long GridKey(int x, int y, int z) => ((long)(x & 0x1FFFFF) << 42) | ((long)(y & 0x1FFFFF) << 21) | (long)(z & 0x1FFFFF);
-    private static int Cell(float v) => (int)MathF.Floor(v / SkinTrust);
+    internal static long GridKey(int x, int y, int z) => ((long)(x & 0x1FFFFF) << 42) | ((long)(y & 0x1FFFFF) << 21) | (long)(z & 0x1FFFFF);
+    internal static int Cell(float v) => (int)MathF.Floor(v / SkinTrust);
 
     private void BuildContactGrid() {
         foreach(var list in contactGrid.Values) { list.Clear(); contactGridPool.Add(list); }
@@ -1023,7 +1023,7 @@ public sealed partial class Plugin {
     private bool HasHandSkin(nint self, int side) => skins.TryGetValue(self, out var cloud) && cloud.Done && cloud.Hand[side].Count > 20;
 
     /// <summary>Every zone, with the soft-bone belly / thigh variants.</summary>
-    private static IEnumerable<ZoneDef> AllZoneVariants() {
+    internal static IEnumerable<ZoneDef> AllZoneVariants() {
         foreach(var zone in ZoneDef.All) yield return zone;
         foreach(var zone in ZoneDef.SoftThighs) yield return zone;
     }
@@ -1055,7 +1055,7 @@ public sealed partial class Plugin {
 
     /// <summary>The equipment slot a model file is for, from its name (c0201e0436_glv.mdl: "glv"); "body" for a body
     /// model (c0201b0001_top.mdl); empty if the name doesn't say (renamed mod files: treated as body).</summary>
-    private static string SlotOf(string fileName) {
+    internal static string SlotOf(string fileName) {
         var m = SlotInName.Match(fileName);
         if(!m.Success) return "body";
         var slot = m.Groups[1].Value.ToLowerInvariant();
@@ -1066,7 +1066,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>What a character is drawn with: race + model files (the models change with outfits, race, mods).</summary>
-    private static unsafe string Signature(nint actor) {
+    internal static unsafe string Signature(nint actor) {
         try {
             var masks = new Dictionary<string, (uint Attributes, uint Shapes)>();
             var files = ModelFiles(actor, masks);
@@ -1078,7 +1078,7 @@ public sealed partial class Plugin {
 
     /// <summary>Each penis skin point: how far along its chain it is (rest pose) - so the shaft's cross-section
     /// anywhere along it is just the points that far along.</summary>
-    private static void MeasureAlongShaft(SkinCloud cloud) {
+    internal static void MeasureAlongShaft(SkinCloud cloud) {
         var zone = Array.Find(ZoneDef.All, z => z.Kind == ZoneKind.Penis);
         if(zone?.Chains == null) return;
         var chains = zone.Chains;
@@ -1134,14 +1134,14 @@ public sealed partial class Plugin {
     /// Chinese, Japanese, Cyrillic... as much as in English) - read as such, not as Windows' own language's text (on a
     /// Chinese Windows that's GBK: a Chinese mod folder came out as other characters, the file not found, nothing of
     /// that body read). Not UTF-8 after all: as it was read before.</summary>
-    private static string ResourcePath(ref FFXIVClientStructs.STD.StdString name) {
+    internal static string ResourcePath(ref FFXIVClientStructs.STD.StdString name) {
         try { return StrictUtf8.GetString(name.AsSpan()); }
         catch { return FixPath(name.ToString()); }
     }
 
     /// <summary>A file path the game gave as UTF-8 but that came out read as Windows text ("† nails" -> "â€ nails"):
     /// turned back into the real name. Paths that are fine stay as they are.</summary>
-    private static string FixPath(string path) {
+    internal static string FixPath(string path) {
         var plain = true;
         foreach(var c in path) if(c > 0x7F) { plain = false; break; }
         if(plain) return path;
@@ -1211,7 +1211,7 @@ public sealed partial class Plugin {
     private const float PatchSize = 0.09f;   // (m: a patch is the skin following one bone within a cube this big, in that bone's space)
 
     /// <summary>A character's skin cut into patches (once per skin): each point's patch, each patch's middle and reach.</summary>
-    private static void MakePatches(SkinCloud cloud) {
+    internal static void MakePatches(SkinCloud cloud) {
         var count = cloud.BoneNames.Count;
         var index = new Dictionary<(int, int, int, int), int>();
         var sums = new List<Vector3>();
@@ -1275,7 +1275,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A patch's skin a hand can rest on: the box it's in at rest, and every bone that moves any of it.</summary>
-    private static (Vector3 Middle, Vector3 Half, int[] Bones) PatchBox(SkinCloud cloud, int[] list) {
+    internal static (Vector3 Middle, Vector3 Half, int[] Bones) PatchBox(SkinCloud cloud, int[] list) {
         Vector3 low = new(float.MaxValue), high = new(float.MinValue);
         var bones = new List<int>();
         foreach(var n in list) {
@@ -1289,7 +1289,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>One character's bones as they are now, for a pick: each asked for once, when it's first needed.</summary>
-    private sealed class PickState {
+    internal sealed class PickState {
         public bool[] Near = Array.Empty<bool>();
         public byte[] Known = Array.Empty<byte>();   // (0: not asked yet, 1: found, 2: not found)
         public Vector3[] At = Array.Empty<Vector3>(), Grow = Array.Empty<Vector3>();
@@ -1356,7 +1356,7 @@ public sealed partial class Plugin {
 
     // Positions already resolved every influence for this pick. Only candidates under
     // the cursor need normals. Keep the same transform and accumulation order.
-    private static Vector3 PickFacing(SkinVertex v, PickState state) {
+    internal static Vector3 PickFacing(SkinVertex v, PickState state) {
         var facing = Vector3.Zero;
         for(var k = 0; k < v.Bones.Length; k++) {
             var b = v.Bones[k];
@@ -1420,7 +1420,7 @@ public sealed partial class Plugin {
 
     /// <summary>Who's near enough to you to be picked: yourself always, others within PickNearYou. Everyone, if where you
     /// are isn't known.</summary>
-    private readonly record struct Nearby(nint Self, Vector3? At, float Reach) {
+    internal readonly record struct Nearby(nint Self, Vector3? At, float Reach) {
         public bool Has(nint who) => who == Self || At is not { } at || Vector3.DistanceSquared(ActorAt(who), at) <= Reach * Reach;
     }
 
@@ -1717,16 +1717,16 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The cube of this size a point at rest is in, as one number (SkinCloud.Worn, RestGrid).</summary>
-    private static long CubeKey(Vector3 rest, float size) =>
+    internal static long CubeKey(Vector3 rest, float size) =>
         CubeKey((long)MathF.Floor(rest.X / size), (long)MathF.Floor(rest.Y / size), (long)MathF.Floor(rest.Z / size));
 
-    private static long CubeKey(long x, long y, long z) =>
+    internal static long CubeKey(long x, long y, long z) =>
         (((x + (1 << 20)) & 0x1FFFFF) << 42) | (((y + (1 << 20)) & 0x1FFFFF) << 21) | ((z + (1 << 20)) & 0x1FFFFF);
 
     private const float RestGridSize = 0.025f;   // (m: the furthest anything's looked for round a spot - the 27 cubes round it hold it all)
 
     /// <summary>The points by RestGridSize cube at rest (made once, with them).</summary>
-    private static Dictionary<long, List<int>> MakeRestGrid(SkinCloud cloud) {
+    internal static Dictionary<long, List<int>> MakeRestGrid(SkinCloud cloud) {
         var grid = new Dictionary<long, List<int>>(cloud.Vertices.Count / 4);
         for(var i = 0; i < cloud.Vertices.Count; i++) {
             var key = CubeKey(cloud.Vertices[i].Rest, RestGridSize);
@@ -1737,7 +1737,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The points in the 27 RestGridSize cubes round a spot at rest (all within RestGridSize of it among them).</summary>
-    private static IEnumerable<int> RestNear(SkinCloud cloud, Vector3 rest) {
+    internal static IEnumerable<int> RestNear(SkinCloud cloud, Vector3 rest) {
         if(cloud.RestGrid is not { } grid) yield break;
         var (x, y, z) = ((long)MathF.Floor(rest.X / RestGridSize), (long)MathF.Floor(rest.Y / RestGridSize), (long)MathF.Floor(rest.Z / RestGridSize));
         for(var dx = -1; dx <= 1; dx++)
@@ -1752,7 +1752,7 @@ public sealed partial class Plugin {
     /// <summary>The body's or face's own skin material - the body's as partial undress tells it (SkinMaterial:
     /// mt_c0201b0001_a, a body mod's mt_c0201b0001_bibo...), and a face's (mt_c1801f0001_fac_a...) - not a worn piece's own
     /// material, even in the same model. Ears, tails and hair have their own letters (z, t, h): not this.</summary>
-    private static bool IsSkinMaterial(string material) => SkinMaterial.IsMatch(material) || FaceSkinMaterial.IsMatch(material);
+    internal static bool IsSkinMaterial(string material) => SkinMaterial.IsMatch(material) || FaceSkinMaterial.IsMatch(material);
 
     /// <summary>Where a point of a reading of someone's skin sits on their body at rest - for cum still on it to be put
     /// back after the body's read again (not Known: that reading's gone).</summary>
@@ -1774,13 +1774,13 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A nail material (long nails, claws): on the finger, but not its skin.</summary>
-    private static bool IsNailMaterial(string material) {
+    internal static bool IsNailMaterial(string material) {
         var name = System.IO.Path.GetFileName(material).ToLowerInvariant();
         return name.Contains("nail") || name.Contains("tsume") || name.Contains("claw");
     }
 
     /// <summary>A hand skin point, blended over every bone it's weighted to (reshaped for the race first).</summary>
-    private static HandPoint? HandPointOf(SkinCloud cloud, string[] meshBones, MdlReader.Slots slots, MdlReader.SlotWeights weights, int n, string top, Vector3 p,
+    internal static HandPoint? HandPointOf(SkinCloud cloud, string[] meshBones, MdlReader.Slots slots, MdlReader.SlotWeights weights, int n, string top, Vector3 p,
         Func<string, RaceDeformer.Affine>? reshape) {
         var bones = new List<string>();
         var ws = new List<float>();
@@ -1810,7 +1810,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A point past the end of the finger (a long nail sticking out, even in the skin's own material).</summary>
-    private static bool PastFingertip(SkinCloud cloud, HandPoint hp) {
+    internal static bool PastFingertip(SkinCloud cloud, HandPoint hp) {
         if(!hp.Top.StartsWith("iv_", StringComparison.Ordinal)) return false;    // (only the tip bones: iv_hito_c_l...)
         var parts = hp.Top.Split('_');
         if(parts.Length < 4) return false;
@@ -1824,7 +1824,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A hand point where it is with the bones as they are (model space).</summary>
-    private static unsafe bool HandPointNow(Body body, hkaPose* pose, HandPoint hp, out Vector3 at, out int topIndex, float grow = 1) {
+    internal static unsafe bool HandPointNow(Body body, hkaPose* pose, HandPoint hp, out Vector3 at, out int topIndex, float grow = 1) {
         at = Vector3.Zero; topIndex = -1;
         var total = 0f;
         var slots = hp.Slots(BoneNames(body, pose), out var top);
@@ -1841,13 +1841,13 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A hair material (pubic hair, fur...): it moves with the body's bones, but it isn't skin.</summary>
-    private static bool IsHairMaterial(string material) {
+    internal static bool IsHairMaterial(string material) {
         var name = System.IO.Path.GetFileName(material).ToLowerInvariant();
         return name.Contains("hair") || name.Contains("_hir") || name.Contains("hir_") || name.Contains("pube") || name.Contains("fur");
     }
 
     /// <summary>How much of a part a model's points cover: the 1.5 cm cubes they touch (rest pose).</summary>
-    private static int Coverage(List<SkinVertex> points) {
+    internal static int Coverage(List<SkinVertex> points) {
         var cubes = new HashSet<(int, int, int)>();
         foreach(var v in points)
             cubes.Add(((int)MathF.Floor(v.Rest.X / CoverCube), (int)MathF.Floor(v.Rest.Y / CoverCube), (int)MathF.Floor(v.Rest.Z / CoverCube)));

@@ -15,8 +15,8 @@ using TerraFX.Interop.DirectX;
 namespace GrabbySlappy;
 
 public sealed partial class Plugin {
-    private sealed record NativeGhostGeometry(HandPreviewResult Pose, int Generation, GhostSkinPose Skin);
-    private sealed record NativeGhostFrame(NativeGhostGeometry Geometry, Vector3 Anchor, Vector4 Tint, long At, bool AtOnce = false);
+    internal sealed record NativeGhostGeometry(HandPreviewResult Pose, int Generation, GhostSkinPose Skin);
+    internal sealed record NativeGhostFrame(NativeGhostGeometry Geometry, Vector3 Anchor, Vector4 Tint, long At, bool AtOnce = false);
     private NativeGhostFrame? nativeGhostFrame;
     private NativeGhostGeometry? nativeGhostGeometry;
     private Task<NativeGhostGeometry?>? nativeGhostWork;
@@ -139,7 +139,7 @@ public sealed partial class Plugin {
     }
 
     // (the same pose again: the same bones handed over, nothing's sent for it)
-    private static NativeGhostGeometry GhostPosed(HandPreviewResult pose, int generation, NativeGhostGeometry? previous, GhostSkinMesh mesh, Matrix4x4[] bones) =>
+    internal static NativeGhostGeometry GhostPosed(HandPreviewResult pose, int generation, NativeGhostGeometry? previous, GhostSkinMesh mesh, Matrix4x4[] bones) =>
         previous != null && previous.Generation == generation && ReferenceEquals(previous.Skin.Mesh, mesh) && previous.Skin.Bones.AsSpan().SequenceEqual(bones)
             ? previous with { Pose = pose } : new NativeGhostGeometry(pose, generation, new GhostSkinPose(mesh, bones));
 
@@ -159,7 +159,7 @@ public sealed partial class Plugin {
     /// <summary>A shape there are no bones for (the plain tubes, a hand whose skin can't be read), for the card all the same: every four
     /// of its points on a bone of their own - a corner and the ends of its three edges, wherever those are. So the mesh stays there, and
     /// each pose is only bones, eased into as any. Too many points for that: on one bone, made anew each time.</summary>
-    private static unsafe GhostSkinMesh PlainGhost(GhostMesh mesh, Vector3 anchor, GhostSkinMesh? had, out Matrix4x4[] bones) {
+    internal static unsafe GhostSkinMesh PlainGhost(GhostMesh mesh, Vector3 anchor, GhostSkinMesh? had, out Matrix4x4[] bones) {
         var points = CollectionsMarshal.AsSpan(mesh.Vertices);
         var whole = points.Length > GhostSkinBones * 4;
         bones = new Matrix4x4[whole ? 1 : (points.Length + 3) / 4];
@@ -181,7 +181,7 @@ public sealed partial class Plugin {
         return new GhostSkinMesh { Bones = new (int, string, Matrix4x4)[bones.Length], Vertices = made, Indices = mesh.Indices.ToArray() };
     }
 
-    private sealed unsafe class NativeGhostHost : IDisposable {
+    internal sealed unsafe class NativeGhostHost : IDisposable {
         private delegate void SetTargets(ID3D11DeviceContext* context, uint count, ID3D11RenderTargetView** targets, ID3D11DepthStencilView* depth);
         private delegate int Present(IDXGISwapChain* chain, uint sync, uint flags);
         private delegate int Resize(IDXGISwapChain* chain, uint count, uint width, uint height, DXGI_FORMAT format, uint flags);

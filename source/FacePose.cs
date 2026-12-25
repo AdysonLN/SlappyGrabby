@@ -13,7 +13,7 @@ namespace GrabbySlappy;
 // it is picked on a slider: a while of the expression's kept, frame by frame, as long as the window's open - and the frame
 // the slider's on is held on your face.
 public sealed partial class Plugin {
-    private sealed class FacePoseAsk {
+    internal sealed class FacePoseAsk {
         public required nint Actor;
         public required string Name;
         public required double Asked;

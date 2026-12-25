@@ -40,7 +40,7 @@ public sealed partial class Plugin {
         if(!fav.Drool) droolPick = null;
     }
 
-    private static float TongueTurn(float degrees) => float.IsFinite(degrees) ? Math.Clamp(degrees, -TongueLiftMost, TongueLiftMost) : 0;
+    internal static float TongueTurn(float degrees) => float.IsFinite(degrees) ? Math.Clamp(degrees, -TongueLiftMost, TongueLiftMost) : 0;
 
     private void WearFavorite(IdleFacePreset fav) {
         beforeFavorite ??= CaptureFace(string.Empty);   // (from one favorite to another: still as before the first)
@@ -77,13 +77,13 @@ public sealed partial class Plugin {
         return true;
     }
 
-    private static FontAwesomeIcon FavoriteIcon(IdleFacePreset fav) =>
+    internal static FontAwesomeIcon FavoriteIcon(IdleFacePreset fav) =>
         (IdleLookFor(fav.Face) ?? (fav.Combine ? IdleLookFor(fav.Mouth) : null))?.Icon ?? FontAwesomeIcon.Star;
 
     // ---------------------------------------------------------------- the lists
 
     /// <summary>A line of the face lists: a saved one, or one of the expressions (0: none).</summary>
-    private readonly record struct FacePick(int Id, IdleFacePreset? Saved = null);
+    internal readonly record struct FacePick(int Id, IdleFacePreset? Saved = null);
 
     /// <summary>None, your saved faces, then every expression in the Face window's order. Everyday: those only (for a Lalafell).</summary>
     private List<FacePick> FacePicks(bool everyday = false) {
@@ -95,9 +95,9 @@ public sealed partial class Plugin {
         return picks;
     }
 
-    private static int FaceGroup(int id) => id >= 200 ? 2 : EverydayFace(id) ? 1 : 0;
-    private static bool EverydayFace(int id) => id is >= 100 and < 200 or 4;
-    private static bool EverydayOnly(IdleFacePreset f) => (f.Face == 0 || EverydayFace(f.Face)) && (!f.Combine || f.Mouth == 0 || EverydayFace(f.Mouth)) && !f.Tongue && !f.Drool;
+    internal static int FaceGroup(int id) => id >= 200 ? 2 : EverydayFace(id) ? 1 : 0;
+    internal static bool EverydayFace(int id) => id is >= 100 and < 200 or 4;
+    internal static bool EverydayOnly(IdleFacePreset f) => (f.Face == 0 || EverydayFace(f.Face)) && (!f.Combine || f.Mouth == 0 || EverydayFace(f.Mouth)) && !f.Tongue && !f.Drool;
 
     /// <summary>What you're wearing now, as a line of the list.</summary>
     private FacePick MyFacePick() {
@@ -137,17 +137,17 @@ public sealed partial class Plugin {
     private bool pickHeadingDue;        // (a group's name: only once there's one of it to show)
     private string pickHeading = string.Empty;
 
-    private static void PushPickStyle() {
+    internal static void PushPickStyle() {
         ImGui.PushStyleColor(ImGuiCol.PopupBg, new Vector4(.07f, .07f, .11f, .98f));
         ImGui.PushStyleColor(ImGuiCol.Header, new Vector4(.43f, .29f, .68f, 1));
         ImGui.PushStyleColor(ImGuiCol.HeaderHovered, new Vector4(.28f, .25f, .39f, 1));
         ImGui.PushStyleColor(ImGuiCol.HeaderActive, new Vector4(.36f, .24f, .56f, 1));
         ImGui.PushStyleColor(ImGuiCol.ChildBg, Vector4.Zero);
     }
-    private static void PopPickStyle() => ImGui.PopStyleColor(5);
+    internal static void PopPickStyle() => ImGui.PopStyleColor(5);
 
     /// <summary>The next / last arrow at a list's end: one piece with its box.</summary>
-    private static bool PickArrow(bool left, string id, float size) {
+    internal static bool PickArrow(bool left, string id, float size) {
         var pressed = ImGui.InvisibleButton("##arrow" + id, new Vector2(size));
         var (min, max) = (ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
         var draw = ImGui.GetWindowDrawList();
@@ -161,7 +161,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A list's own box, shut - between its two arrows: the icon and name of what's picked. (True: it's open - EndCombo when done.)</summary>
-    private static bool BeginPick(string id, FontAwesomeIcon icon, string name, float wide, bool lit) {
+    internal static bool BeginPick(string id, FontAwesomeIcon icon, string name, float wide, bool lit) {
         var glyph = icon.ToIconString();
         var px = ImGui.GetFontSize();
         var room = 1.35f * px;
@@ -184,7 +184,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Over the signs: how the one that's up is done. True: put its hand back where it was.</summary>
-    private static bool SignOptions(ref SignChoice sign, bool moved) {
+    internal static bool SignOptions(ref SignChoice sign, bool moved) {
         var wide = PickWide;
         var gap = ImGui.GetStyle().ItemSpacing.X;
         var tall = MathF.Ceiling(1.6f * ImGui.GetFontSize());
@@ -239,7 +239,7 @@ public sealed partial class Plugin {
         return true;
     }
 
-    private static bool BeginPickRows(float wide, float lines) => ImGui.BeginChild("##pickrows", new Vector2(wide, MathF.Min(lines * ImGui.GetFontSize(), .45f * ImGui.GetMainViewport().Size.Y)));
+    internal static bool BeginPickRows(float wide, float lines) => ImGui.BeginChild("##pickrows", new Vector2(wide, MathF.Min(lines * ImGui.GetFontSize(), .45f * ImGui.GetMainViewport().Size.Y)));
 
     private static float PickWide => MathF.Max(17 * ImGui.GetFontSize(), ImGui.GetContentRegionAvail().X);
 

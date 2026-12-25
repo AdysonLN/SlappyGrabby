@@ -17,7 +17,7 @@ public sealed partial class Plugin {
 
     internal bool notesMoving;
 
-    private sealed record StatusNote(string Name, string Title, int Key, string After, string ToastText, FontAwesomeIcon Icon, Vector4 Colour,
+    internal sealed record StatusNote(string Name, string Title, int Key, string After, string ToastText, FontAwesomeIcon Icon, Vector4 Colour,
                                      string OffTitle, string OffText, FontAwesomeIcon OffIcon) {
         public string KeyText { get; } = ComboLabel(Key);
         public string Glyph { get; } = Icon.ToIconString();
@@ -99,7 +99,7 @@ public sealed partial class Plugin {
     private static float IconPx => 17 * UiScale;
 
     // Columns sized from both notes, so every note has the same width and layout.
-    private readonly record struct NoteLayout(float IconW, float TitleW, float CapW, float CapH, Vector2 Size);
+    internal readonly record struct NoteLayout(float IconW, float TitleW, float CapW, float CapH, Vector2 Size);
 
     private NoteLayout NoteLayoutNow() {
         var s = UiScale;
@@ -123,7 +123,7 @@ public sealed partial class Plugin {
         return new NoteLayout(iconW, titleW, capW, capH, new Vector2(MathF.Ceiling(width), MathF.Ceiling(rowH + NotePadY * 2)));
     }
 
-    private static Vector2 NotesSize(NoteLayout layout, int count) =>
+    internal static Vector2 NotesSize(NoteLayout layout, int count) =>
         new(layout.Size.X, count * layout.Size.Y + (count - 1) * NoteGap);
 
     private void DrawNotes(ImDrawListPtr draw, Vector2 topMiddle, bool showLock, bool showMirror, NoteLayout layout) {
@@ -139,7 +139,7 @@ public sealed partial class Plugin {
         return view.Pos + new Vector2(Math.Clamp(config.NoteX, 0f, 1f) * view.Size.X, Math.Clamp(config.NoteY, 0f, 1f) * view.Size.Y);
     }
 
-    private static Vector2 Measure(ImFontPtr font, float px, string text) {
+    internal static Vector2 Measure(ImFontPtr font, float px, string text) {
         ImGui.PushFont(font);
         try { return ImGui.CalcTextSize(text) * (px / ImGui.GetFontSize()); }
         finally { ImGui.PopFont(); }
@@ -237,7 +237,7 @@ public sealed partial class Plugin {
 
     // Toast as the only way: stays while the mode is on. With another way: shown for a few seconds. One toast per mode,
     // changed in place between on and off so it doesn't move.
-    private sealed class NoteToast {
+    internal sealed class NoteToast {
         private static readonly TimeSpan OnTime = TimeSpan.FromSeconds(5), OffTime = TimeSpan.FromSeconds(3);
         private const string ToastWidthText = "The width of this text will decide the width";   // (Dalamud's NotificationWidthMeasurementString)
         private IActiveNotification? toast;
@@ -362,7 +362,7 @@ public sealed partial class Plugin {
         }
     }
 
-    private static void SetNoteBar(ref IDtrBarEntry? entry, StatusNote note, SeIconChar icon, bool on, Action clicked) {
+    internal static void SetNoteBar(ref IDtrBarEntry? entry, StatusNote note, SeIconChar icon, bool on, Action clicked) {
         if(entry == null) {
             entry = DtrBar.Get("Slappy & Grabby: " + note.Name);
             entry.OnClick = _ => clicked();
@@ -377,7 +377,7 @@ public sealed partial class Plugin {
         entry.Shown = true;
     }
 
-    private static void RemoveNoteBar(ref IDtrBarEntry? entry) {
+    internal static void RemoveNoteBar(ref IDtrBarEntry? entry) {
         if(entry == null) return;
         try { entry.Remove(); } catch(Exception) { }
         entry = null;

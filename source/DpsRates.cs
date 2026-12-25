@@ -50,14 +50,14 @@ public sealed partial class Plugin {
 
     // ---------------------------------------------------------------- asked of someone else's
 
-    private sealed class RateWish { public float Value; public int N; public double At; }
+    internal sealed class RateWish { public float Value; public int N; public double At; }
     // (what you've asked of whose: their hand, their mouth - kept while that one's going with you)
     private readonly Dictionary<(string To, int Kind), RateWish> rateWishes = new();
     private int rateWishCount;
     private readonly Dictionary<(string Uid, int Kind), int> rateWishSeen = new();   // (theirs of yours: the last taken on)
     private volatile string rateWishText = string.Empty;
 
-    private static bool RateFits(int kind, int which) => kind switch { RateLeftHand => which == DpsLeftHand, RateRightHand => which == DpsRightHand, _ => which == 2 };
+    internal static bool RateFits(int kind, int which) => kind switch { RateLeftHand => which == DpsLeftHand, RateRightHand => which == DpsRightHand, _ => which == 2 };
 
     /// <summary>(The row) whose it is: yours to set (your hand, your mouth - your copy's mouth goes by yours).</summary>
     internal bool RateMine(nint owner, int kind) {
@@ -110,7 +110,7 @@ public sealed partial class Plugin {
     // ("rk": this plugin takes what's asked of it - an older one doesn't: no slider for theirs)
     private string RateState() => !config.DpsOn || SelfLalafell ? string.Empty : ",\"rk\":1" + rateWishText;
 
-    private static void ReceiveRates(RemotePlayer remote, JsonElement d) {
+    internal static void ReceiveRates(RemotePlayer remote, JsonElement d) {
         remote.RatesTaken = d.TryGetProperty("rk", out var rk) && rk.ValueKind == JsonValueKind.Number;
         (string To, int Kind, float Value, int N)[]? wishes = null;
         if(d.TryGetProperty("rw", out var rw) && rw.ValueKind == JsonValueKind.Array && rw.GetArrayLength() is > 0 and <= 16) {

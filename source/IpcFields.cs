@@ -16,25 +16,25 @@ public sealed partial class Plugin {
     internal delegate ref float NumberOf(Settings s);
 
     /// <summary>One thing that can be set: on or off as 1 / 0, a choice by its place in the list.</summary>
-    private sealed record IpcField<T>(string Group, string Key, string Label, string Type, double Min, double Max, double Step, string[] Choices, Func<T, double> Get, Action<T, double> Set);
+    internal sealed record IpcField<T>(string Group, string Key, string Label, string Type, double Min, double Max, double Step, string[] Choices, Func<T, double> Get, Action<T, double> Set);
 
-    private static IpcField<T> IpcFlag<T>(string group, string key, string label, Func<T, bool> get, Action<T, bool> set) =>
+    internal static IpcField<T> IpcFlag<T>(string group, string key, string label, Func<T, bool> get, Action<T, bool> set) =>
         new(group, key, label, "bool", 0, 1, 1, Array.Empty<string>(), t => get(t) ? 1 : 0, (t, v) => set(t, v > 0.5));
-    private static IpcField<T> IpcNumber<T>(string group, string key, string label, float min, float max, float step, Func<T, float> get, Action<T, float> set) =>
+    internal static IpcField<T> IpcNumber<T>(string group, string key, string label, float min, float max, float step, Func<T, float> get, Action<T, float> set) =>
         new(group, key, label, "float", min, max, step, Array.Empty<string>(), t => get(t), (t, v) => set(t, (float)v));
-    private static IpcField<T> IpcChoice<T>(string group, string key, string label, string[] names, Func<T, int> get, Action<T, int> set) =>
+    internal static IpcField<T> IpcChoice<T>(string group, string key, string label, string[] names, Func<T, int> get, Action<T, int> set) =>
         new(group, key, label, "choice", 0, names.Length - 1, 1, names, t => get(t), (t, v) => set(t, (int)v));
 
-    private static string IpcJson(Action<Utf8JsonWriter> write) {
+    internal static string IpcJson(Action<Utf8JsonWriter> write) {
         using var stream = new MemoryStream();
         using(var writer = new Utf8JsonWriter(stream)) write(writer);
         return Encoding.UTF8.GetString(stream.ToArray());
     }
 
     /// <summary>(JSON has no NaN; a float written as one - not with a double's noise after it.)</summary>
-    private static double IpcValueOf<T>(IpcField<T> field, T of) => field.Get(of) is var v && double.IsFinite(v) ? Math.Clamp(v, field.Min, field.Max) : field.Min;
+    internal static double IpcValueOf<T>(IpcField<T> field, T of) => field.Get(of) is var v && double.IsFinite(v) ? Math.Clamp(v, field.Min, field.Max) : field.Min;
 
-    private static string IpcSchema<T>(IReadOnlyList<IpcField<T>> fields) => IpcJson(w => {
+    internal static string IpcSchema<T>(IReadOnlyList<IpcField<T>> fields) => IpcJson(w => {
         w.WriteStartArray();
         foreach(var f in fields) {
             w.WriteStartObject();
@@ -53,7 +53,7 @@ public sealed partial class Plugin {
         w.WriteEndArray();
     });
 
-    private static string IpcValues<T>(IReadOnlyList<IpcField<T>> fields, T of, Action<Utf8JsonWriter>? more = null) => IpcJson(w => {
+    internal static string IpcValues<T>(IReadOnlyList<IpcField<T>> fields, T of, Action<Utf8JsonWriter>? more = null) => IpcJson(w => {
         w.WriteStartObject();
         foreach(var f in fields) {
             var v = IpcValueOf(f, of);
@@ -67,7 +67,7 @@ public sealed partial class Plugin {
 
     /// <summary>What a JSON object has of these fields - null: not an object, or one of them isn't a value it can have
     /// (nothing's set then). Keys that aren't a field: left out. Numbers past the field's ends: at the end.</summary>
-    private static List<(IpcField<T> Field, double Value)>? IpcRead<T>(IReadOnlyList<IpcField<T>> fields, string? json) {
+    internal static List<(IpcField<T> Field, double Value)>? IpcRead<T>(IReadOnlyList<IpcField<T>> fields, string? json) {
         if(string.IsNullOrWhiteSpace(json)) return null;
         try {
             using var doc = JsonDocument.Parse(json);
@@ -97,7 +97,7 @@ public sealed partial class Plugin {
     /// <summary>What an actor's own settings hold, in the settings' own units, ranged as the DPS window's sliders. Not in it:
     /// what's the whole scene's or only ever yours (the speed, auto align, the test toy, Grab Tits, the climax UI, the DPS
     /// sounds...), and the spots clicked on a body.</summary>
-    private static IpcField<Settings>[] MakeIpcProfileFields() {
+    internal static IpcField<Settings>[] MakeIpcProfileFields() {
         var list = new List<IpcField<Settings>>();
         var group = string.Empty;
         // (a key: the setting's name, its first letter small)
@@ -323,7 +323,7 @@ public sealed partial class Plugin {
 
     private static readonly string[] HandMotionNames = { "By itself", "Always stroked", "Always tapped" };
 
-    private static HandStroke[] HandStrokesIn(Settings s) {
+    internal static HandStroke[] HandStrokesIn(Settings s) {
         if(s.HandStrokes is not { Length: 2 } || s.HandStrokes[0] == null || s.HandStrokes[1] == null)
             s.HandStrokes = new[] { s.HandStrokes?.ElementAtOrDefault(0) ?? new HandStroke(), s.HandStrokes?.ElementAtOrDefault(1) ?? new HandStroke() };
         return s.HandStrokes;
@@ -343,7 +343,7 @@ public sealed partial class Plugin {
         _ => IpcNoFields,
     };
 
-    private static IpcField<IpcLink>[] MakeIpcCarryFields() {
+    internal static IpcField<IpcLink>[] MakeIpcCarryFields() {
         const string group = "Carry";
         IpcField<IpcLink> Slide(string key, string label, float most, float step, Func<SceneCarry, float> get, Action<SceneCarry, float> set) =>
             IpcNumber<IpcLink>(group, key, label, -most, most, step, l => get(l.Carry!), (l, v) => set(l.Carry!, v));
@@ -378,7 +378,7 @@ public sealed partial class Plugin {
     // (made when asked for: LeashSkins is another file's static - set up after this file's own)
     private static string[] IpcLeashLooks => ipcLeashLooks ??= Array.ConvertAll(LeashSkins, s => s.Name);
     private static string[]? ipcLeashLooks;
-    private static int IpcLeashLookOf(LeashLine line) => Math.Max(Array.FindIndex(LeashSkins, s => s.Id == SkinPart(line.Skin)), 0);
+    internal static int IpcLeashLookOf(LeashLine line) => Math.Max(Array.FindIndex(LeashSkins, s => s.Id == SkinPart(line.Skin)), 0);
     /// <summary>That look, on a leash of the type (and with the handle) it had.</summary>
-    private static string IpcLeashLook(string had, int look) => KnownSkin(LookKey(TypePart(had), LeashSkins[look].Id, HandlePart(had)));
+    internal static string IpcLeashLook(string had, int look) => KnownSkin(LookKey(TypePart(had), LeashSkins[look].Id, HandlePart(had)));
 }

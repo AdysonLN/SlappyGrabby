@@ -10,7 +10,7 @@ namespace GrabbySlappy;
 // with the frames round it written out: the head after each part of the bone update ("=" where a part didn't move it),
 // the root, and the oral's own state - which part moves it, and what it was going after.
 public sealed partial class Plugin {
-    private sealed class HeadTrack {
+    internal sealed class HeadTrack {
         public Vector3 Last, Move;        // (the head, world: as left last frame, and its move then)
         public Vector3 Head;              // (this frame's so far, model space)
         public Vector3 EndModel;          // (as left last frame, model space - the start the same: the game didn't pose it again)
@@ -32,7 +32,7 @@ public sealed partial class Plugin {
     private const int HeadBuzzRun = 3;
     private const float HeadBuzzMove = 0.0005f, HeadJump = 0.012f, HeadJumpAccel = 40f;
 
-    private static string Mm(Vector3 v) => FormattableString.Invariant($"{v.X * 1000f:0.0},{v.Y * 1000f:0.0},{v.Z * 1000f:0.0}");
+    internal static string Mm(Vector3 v) => FormattableString.Invariant($"{v.X * 1000f:0.0},{v.Y * 1000f:0.0},{v.Z * 1000f:0.0}");
 
     /// <summary>(Debug logging on) the watched heads after a part of the bone update: written down - "=" where it didn't move.</summary>
     private unsafe void HeadTrace(string stage) {

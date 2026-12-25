@@ -102,7 +102,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>All a pair has, from one word of theirs: what's in it, and the others as last heard of.</summary>
-    private static List<RpSaid> RpHearAll(RemotePlayer remote, JsonElement d) {
+    internal static List<RpSaid> RpHearAll(RemotePlayer remote, JsonElement d) {
         var known = remote.RpKnown ??= new();
         void Hear(string name, List<RpSaid>? into) {
             if(!d.TryGetProperty(name, out var list) || list.ValueKind != JsonValueKind.Array) return;

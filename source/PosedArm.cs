@@ -12,24 +12,24 @@ namespace GrabbySlappy;
 // of anything that isn't skin (Hands.cs) - and a limb bent to a spot. What's worked out is all APE's; here the live pose's
 // bones are only read and turned. (A hand on the skin: ArmHold.cs, APE's too - one it doesn't take is placed by this.)
 public sealed partial class Plugin {
-    private sealed partial class Body {
+    internal sealed partial class Body {
         public ArmBones?[]? Arms;   // (both as APE reads them, once per skeleton: ArmBonesOf)
     }
 
     /// <summary>What an arm for a put hand keeps from frame to frame: left alone for a while, it starts afresh.</summary>
-    private sealed class PutArm {
+    internal sealed class PutArm {
         public readonly ArmPlaceState State = new();
         public int Side, Frame = -100;
         public bool Placed;   // (the last one asked for was: false, and the arm's as it was)
     }
 
-    private static PutArm PutArmOf(Dictionary<nint, PutArm> kept, nint actor) {
+    internal static PutArm PutArmOf(Dictionary<nint, PutArm> kept, nint actor) {
         if(!kept.TryGetValue(actor, out var arm)) kept[actor] = arm = new PutArm();
         return arm;
     }
 
     /// <summary>A body's arm as APE reads it, its bones by the pose's own numbers. Null: a skeleton without one like it.</summary>
-    private static unsafe ArmBones? ArmBonesOf(Body body, hkaPose* pose, int side) {
+    internal static unsafe ArmBones? ArmBonesOf(Body body, hkaPose* pose, int side) {
         var names = BoneNames(body, pose);
         if(body.Arms == null) {
             var skeleton = pose->Skeleton;
@@ -49,7 +49,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The arm as the pose has it (model space), and its collarbone's turn.</summary>
-    private static unsafe bool ReadArm(hkaPose* pose, ArmBones arm, out ArmTurns turns, out Quaternion collar) {
+    internal static unsafe bool ReadArm(hkaPose* pose, ArmBones arm, out ArmTurns turns, out Quaternion collar) {
         turns = default;
         collar = Quaternion.Identity;
         if(!Read(pose, arm.Chest, out _, out var chest) || !Read(pose, arm.Collar, out _, out collar) || !Read(pose, arm.Upper, out var shoulder, out var upper) ||
@@ -59,7 +59,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A bone turned to <paramref name="to"/> (model space) where it is, with all that hangs on it.</summary>
-    private static unsafe void TurnTo(Body body, hkaPose* pose, int bone, Quaternion to, HashSet<int> touched) {
+    internal static unsafe void TurnTo(Body body, hkaPose* pose, int bone, Quaternion to, HashSet<int> touched) {
         if(float.IsFinite(to.LengthSquared()) && Read(pose, bone, out var at, out var now)) RotateSubtree(body, pose, bone, at, Quaternion.Normalize(to * Quaternion.Inverse(now)), touched);
     }
 
@@ -87,7 +87,7 @@ public sealed partial class Plugin {
 
     /// <summary>The arm bent from where it is to a spot, its elbow toward <paramref name="elbowWay"/>: the hand stays on the forearm as it is,
     /// and so does every twist the arm has of its own.</summary>
-    private static unsafe void BendArm(Body body, hkaPose* pose, int side, Vector3 wrist, Vector3 elbowWay, HashSet<int> touched) {
+    internal static unsafe void BendArm(Body body, hkaPose* pose, int side, Vector3 wrist, Vector3 elbowWay, HashSet<int> touched) {
         if(ArmBonesOf(body, pose, side) is not { } arm || !ReadArm(pose, arm, out var now, out var collar)) return;
         var hang = HangOf(now, collar);
         var hand = Quaternion.Normalize(Quaternion.Inverse(now.Fore) * now.Hand);
@@ -103,14 +103,14 @@ public sealed partial class Plugin {
         if(helped) TurnTo(body, pose, arm.ElbowHelper, to.ElbowHelper * Quaternion.Inverse(was.ElbowHelper) * helper, touched);
     }
 
-    private static ArmHang HangOf(in ArmTurns now, Quaternion collar) =>
+    internal static ArmHang HangOf(in ArmTurns now, Quaternion collar) =>
         new(now.Chest, collar, now.Shoulder, Vector3.Distance(now.Shoulder, now.Elbow), Vector3.Distance(now.Elbow, now.Wrist));
 
     /// <summary>Every turn of a worked out arm is a number: with one that isn't, none of it gets to the bones.</summary>
-    private static bool ArmSound(in PlacedArm placed) => float.IsFinite(placed.Arm.Upper.LengthSquared() + placed.Arm.Fore.LengthSquared() + placed.Arm.Hand.LengthSquared() +
+    internal static bool ArmSound(in PlacedArm placed) => float.IsFinite(placed.Arm.Upper.LengthSquared() + placed.Arm.Fore.LengthSquared() + placed.Arm.Hand.LengthSquared() +
         placed.ShoulderHelper.LengthSquared() + placed.ElbowHelper.LengthSquared() + placed.WristHelper.LengthSquared());
 
-    private static unsafe bool WriteArm(Body body, hkaPose* pose, ArmBones arm, in PlacedArm placed, HashSet<int> touched) {
+    internal static unsafe bool WriteArm(Body body, hkaPose* pose, ArmBones arm, in PlacedArm placed, HashSet<int> touched) {
         if(!placed.Found || !ArmSound(placed)) return false;   // (a number gone wrong: the arm as it is)
         TurnTo(body, pose, arm.Upper, placed.Arm.Upper, touched);
         TurnTo(body, pose, arm.Fore, placed.Arm.Fore, touched);
@@ -122,14 +122,14 @@ public sealed partial class Plugin {
     }
 
     /// <summary>An arm, its collarbone too, back as the game animated it (<paramref name="blendFrom"/>).</summary>
-    private static unsafe void ArmAsAnimated(Body body, hkaPose* pose, int side, Dictionary<int, hkQsTransformf> blendFrom) {
+    internal static unsafe void ArmAsAnimated(Body body, hkaPose* pose, int side, Dictionary<int, hkQsTransformf> blendFrom) {
         foreach(var index in Subtree(body, pose, ArmRoot(body, pose, side)))
             if(blendFrom.TryGetValue(index, out var from) && BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate) is var bone && bone != null) *bone = from;
     }
 
     /// <summary>A limb of two bones reaching: turned so its end gets to <paramref name="goal"/> (as near as it goes), its middle joint
     /// bending toward <paramref name="pole"/> (model space).</summary>
-    private static unsafe void ReachArm(Body body, hkaPose* pose, int upper, int fore, int hand, Vector3 goal, Vector3 pole, HashSet<int> touched) {
+    internal static unsafe void ReachArm(Body body, hkaPose* pose, int upper, int fore, int hand, Vector3 goal, Vector3 pole, HashSet<int> touched) {
         if(!Read(pose, upper, out var root, out _) || !Read(pose, fore, out var middle, out _) || !Read(pose, hand, out var end, out _) ||
            !TwoBone.Toward(root, middle, end, goal, pole, out var first, out var at, out var second)) return;
         RotateSubtree(body, pose, upper, root, first, touched);
@@ -137,7 +137,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>...bent in the plane it already bends in, its reach held between <paramref name="near"/> and <paramref name="far"/>.</summary>
-    private static unsafe bool ReachInPlane(Body body, hkaPose* pose, int upper, int fore, Vector3 root, Vector3 middle, Vector3 end, Vector3 goal, HashSet<int> touched,
+    internal static unsafe bool ReachInPlane(Body body, hkaPose* pose, int upper, int fore, Vector3 root, Vector3 middle, Vector3 end, Vector3 goal, HashSet<int> touched,
         Vector3 hint = default, float near = 0, float far = float.PositiveInfinity) {
         if(!TwoBone.InPlane(root, middle, end, goal, out var bend, out var swing, hint, near, far)) return false;
         RotateSubtree(body, pose, fore, middle, bend, touched);

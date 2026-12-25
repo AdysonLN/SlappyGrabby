@@ -13,7 +13,7 @@ namespace GrabbySlappy;
 // sign and a face each, if you give them one. On your screen only - nothing of it is sent, and it's gone with the phone.
 public sealed partial class Plugin {
     /// <summary>Someone in the list, and what you've given them.</summary>
-    private sealed class CrowdOne {
+    internal sealed class CrowdOne {
         public volatile nint Who;
         public string Name = string.Empty;
         public bool Pc, Poses, Small;       // (Poses: a grown person's body - a sign and a face can go on it. Small: a Lalafell)
@@ -26,7 +26,7 @@ public sealed partial class Plugin {
         public readonly ConcurrentDictionary<(Gesture Kind, int Side), SignEditData> Edits = new();
         public readonly Body Body = new();
     }
-    private sealed class CrowdLook {
+    internal sealed class CrowdLook {
         public readonly Body Body;
         public readonly float Quick;        // (how fast they turn)
         public float Wait;                  // (seconds till they notice)
@@ -123,7 +123,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Drawn, and with a person's bones to turn.</summary>
-    private static unsafe bool CrowdBody(nint who) {
+    internal static unsafe bool CrowdBody(nint who) {
         var draw = ((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)who)->DrawObject;
         return draw != null && draw->IsVisible && Pose(who, out _) != null;
     }
@@ -141,7 +141,7 @@ public sealed partial class Plugin {
         CrowdOf(who) is { Poses: true, Sign: { Kind: not Gesture.None } sign } && !CrowdBusy(who) ? sign : null;
 
     /// <summary>The face you gave them, while they're looking (a Lalafell: an everyday one).</summary>
-    private static IdleFacePreset? CrowdFace(CrowdOne? one) => one is { Poses: true, Worn: { } worn } && (!one.Small || EverydayOnly(worn)) ? worn : null;
+    internal static IdleFacePreset? CrowdFace(CrowdOne? one) => one is { Poses: true, Worn: { } worn } && (!one.Small || EverydayOnly(worn)) ? worn : null;
 
     /// <summary>(Bone update, after the phones) the crowd turned.</summary>
     private void ApplyCrowd() {
@@ -157,7 +157,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Up on their legs: not sat (an NPC on a chair is only an animation - nothing else says so).</summary>
-    private static unsafe bool OnTheirLegs(Body body, hkaPose* pose) {
+    internal static unsafe bool OnTheirLegs(Body body, hkaPose* pose) {
         for(var side = 0; side < 2; side++) {
             var s = SideName[side];
             if(!Read(pose, BoneIndex(body, pose, $"j_asi_a_{s}"), out var thigh, out _) || !Read(pose, BoneIndex(body, pose, $"j_asi_c_{s}"), out var knee, out _) ||

@@ -44,7 +44,7 @@ public sealed partial class Plugin {
     }
 
     // One channel per audible pair. Audio callbacks never touch game objects or settings.
-    private sealed class PairChannel(bool direct) {
+    internal sealed class PairChannel(bool direct) {
         public readonly bool Direct = direct;
         public volatile bool Stopped;
         private long until;

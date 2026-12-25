@@ -29,5 +29,5 @@ public sealed partial class Plugin {
     }
 
     /// <summary>How much of the smoke there is, so far off: all of it near by, a third at the end of a room.</summary>
-    private static float RpSmokeShare(Vector3 at) => CameraPosition(out var camera) ? Math.Clamp(1 - (Vector3.Distance(camera, at) - 8) / 24, .3f, 1) : 1;
+    internal static float RpSmokeShare(Vector3 at) => CameraPosition(out var camera) ? Math.Clamp(1 - (Vector3.Distance(camera, at) - 8) / 24, .3f, 1) : 1;
 }

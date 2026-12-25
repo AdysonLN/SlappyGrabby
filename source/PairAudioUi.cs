@@ -7,11 +7,11 @@ using Dalamud.Interface;
 namespace GrabbySlappy;
 
 public sealed partial class Plugin {
-    private static bool Speaker(string id, bool muted) =>
+    internal static bool Speaker(string id, bool muted) =>
         PairButton(id, muted ? FontAwesomeIcon.VolumeMute : FontAwesomeIcon.VolumeUp,
             muted ? new Vector4(1f, 0.35f, 0.35f, 1f) : null);
 
-    private sealed class PairSections {
+    internal sealed class PairSections {
         public bool Visible = true, Direct, Configured;
     }
 
@@ -20,7 +20,7 @@ public sealed partial class Plugin {
 
     private static float PairLabelInset => ImGui.GetFrameHeight() + 7 * UiScale;
 
-    private static void EmptyPairList(string text) {
+    internal static void EmptyPairList(string text) {
         ImGui.SetCursorPosX(ImGui.GetCursorPosX() + PairLabelInset);
         ImGui.TextDisabled(text);
     }
@@ -90,9 +90,9 @@ public sealed partial class Plugin {
     }
 
     // Reserve room for both indicators so intermittent sounds never shift the controls.
-    private static float PairStatusWidth() => 3 * ImGui.GetFrameHeight();
+    internal static float PairStatusWidth() => 3 * ImGui.GetFrameHeight();
 
-    private static void PairStatus(bool paused, bool online) {
+    internal static void PairStatus(bool paused, bool online) {
         var at = ImGui.GetCursorScreenPos();
         var height = ImGui.GetFrameHeight();
         var x = at.X + PairStatusWidth() + ImGui.GetStyle().CellPadding.X * 0.5f;
@@ -105,7 +105,7 @@ public sealed partial class Plugin {
         if(ImGui.IsItemHovered()) PluginTip.Text(paused ? "Paused" : online ? "Online" : "Offline");
     }
 
-    private static void PairGlyph(FontAwesomeIcon icon, Vector4 color) {
+    internal static void PairGlyph(FontAwesomeIcon icon, Vector4 color) {
         SharpFonts.PushIcon();
         ImGui.TextColored(color, icon.ToIconString());
         ImGui.PopFont();

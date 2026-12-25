@@ -93,7 +93,7 @@ public sealed partial class Plugin {
         return changed;
     }
 
-    private static bool SyncTile(string label, FontAwesomeIcon icon, Vector2 size, bool? enabled, bool available = true, int wait = 0) {
+    internal static bool SyncTile(string label, FontAwesomeIcon icon, Vector2 size, bool? enabled, bool available = true, int wait = 0) {
         var style = ImGui.GetStyle();
         var at = ImGui.GetCursorScreenPos();
         var lit = available && enabled == true;
@@ -165,7 +165,7 @@ public sealed partial class Plugin {
         return enter || add;
     }
 
-    private static bool SyncAction(string id, string label, FontAwesomeIcon icon, float width) {
+    internal static bool SyncAction(string id, string label, FontAwesomeIcon icon, float width) {
         var height = ImGui.GetFrameHeight();
         var at = ImGui.GetCursorScreenPos();
         var clicked = ImGui.Button(id, new Vector2(width, height));

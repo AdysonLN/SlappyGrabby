@@ -27,14 +27,14 @@ public sealed partial class Plugin {
     /// <summary>A weapon lent to a look: its files are that look's.</summary>
     internal sealed class LooseSlot { public required ushort Weapon; public string Look = string.Empty, Model = string.Empty, File = string.Empty, Material = string.Empty; public double UsedAt, FiledAt; public int Loading; }
 
-    private sealed class LooseModel {
+    internal sealed class LooseModel {
         public required string Look;
         public nint Model;
         public LooseSlot? Slot;                                  // (while it loads)
         public string File = string.Empty, Material = string.Empty;   // (what it's to come as)
         public double MadeAt;
     }
-    private sealed class Loose {
+    internal sealed class Loose {
         public string Look = string.Empty;                       // (wanted now)
         public double WantedAt;
         public nint Body;                                        // (what it's known by to what poses it - the RP props have none)
@@ -84,10 +84,10 @@ public sealed partial class Plugin {
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<nint, bool> looseBodies = new();
     private static readonly Queue<nint> looseSpare = new();
 
-    private static bool IsLooseBody(nint actor) => actor != 0 && looseBodies.ContainsKey(actor);
+    internal static bool IsLooseBody(nint actor) => actor != 0 && looseBodies.ContainsKey(actor);
 
     /// <summary>(Held: looseLock) one not used for the longest while, or a new one.</summary>
-    private static unsafe nint LooseBody() {
+    internal static unsafe nint LooseBody() {
         const int Size = 0x4000;                                 // (more than any character there is)
         if(looseSpare.Count > 16) return looseSpare.Dequeue();
         var body = (nint)System.Runtime.InteropServices.NativeMemory.AllocZeroed(Size);
@@ -111,7 +111,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(Unloading, the bone update off) the bodies freed.</summary>
-    private static unsafe void LooseBodiesGone() {
+    internal static unsafe void LooseBodiesGone() {
         looseSpare.Clear();
         foreach(var body in looseBodies.Keys.ToArray()) { looseBodies.TryRemove(body, out _); System.Runtime.InteropServices.NativeMemory.Free((void*)body); }
     }
@@ -148,7 +148,7 @@ public sealed partial class Plugin {
         }
         return to;
     }
-    private static string LooseModelPath(ushort weapon) => $"chara/weapon/w{weapon:0000}/obj/body/b0001/model/w{weapon:0000}b0001.mdl";
+    internal static string LooseModelPath(ushort weapon) => $"chara/weapon/w{weapon:0000}/obj/body/b0001/model/w{weapon:0000}b0001.mdl";
 
     /// <summary>Every prop's pictures, by the names their materials have for them: no two props' are the same, and nothing else has them.</summary>
     internal static Dictionary<string, string> LoosePictures(string folder, IReadOnlyDictionary<string, SlappyProps.PropRig> rigs) {
@@ -183,7 +183,7 @@ public sealed partial class Plugin {
 
     private AskedAhead<LookFiles>? looseFiles;
     /// <summary>A look's files for a loose weapon. Pictures: every prop's, if they haven't been given yet. Ms: how long that took.</summary>
-    private sealed record LookFiles(Dictionary<string, string> Paths, Dictionary<string, string>? Pictures, double Ms);
+    internal sealed record LookFiles(Dictionary<string, string> Paths, Dictionary<string, string>? Pictures, double Ms);
 
     /// <summary>A look's files, written off the game's thread. Null: not yet.</summary>
     private LookFiles? LooseFilesOf(string look, double now, nint owner = 0) => (looseFiles ??= new(filesAhead)).Take(look, now, () => {
@@ -405,11 +405,11 @@ public sealed partial class Plugin {
         (one.Model, one.Slot) = (0, null);
     }
 
-    private static unsafe byte LooseState(nint model) => ((DrawObject*)model)->LoadState;
-    private static unsafe void LooseHidden(nint model) => ((DrawObject*)model)->IsVisible = false;
+    internal static unsafe byte LooseState(nint model) => ((DrawObject*)model)->LoadState;
+    internal static unsafe void LooseHidden(nint model) => ((DrawObject*)model)->IsVisible = false;
 
     // (as the game lets go of its own: what it's drawn with, then itself)
-    private static unsafe void LooseDestroyed(nint model) {
+    internal static unsafe void LooseDestroyed(nint model) {
         CrashNote.Now?.Object("destroying a loose model");
         var weapon = (SceneObject*)model;
         weapon->CleanupRender();
@@ -435,14 +435,14 @@ public sealed partial class Plugin {
     }
 
     /// <summary>All that's in the world now (once round: its last one's next is its first). False: there's no world.</summary>
-    private static unsafe bool InTheWorld(HashSet<nint> there) {
+    internal static unsafe bool InTheWorld(HashSet<nint> there) {
         var world = World.Instance();
         if(world == null) return false;
         foreach(var child in world->Object.ChildObjects) if(child == null || !there.Add((nint)child) || there.Count > 100000) break;
         return true;
     }
 
-    private static unsafe hkaPose* ModelPose(nint model, out Skeleton* skeleton) {
+    internal static unsafe hkaPose* ModelPose(nint model, out Skeleton* skeleton) {
         skeleton = null;
         if(model == 0 || ((SceneObject*)model)->GetObjectType() != ObjectType.CharacterBase) return null;
         skeleton = ((CharacterBase*)model)->Skeleton;
@@ -451,7 +451,7 @@ public sealed partial class Plugin {
         return pose == null || pose->Skeleton == null || pose->Skeleton->Bones.Length > 512 ? null : pose;
     }
 
-    private static unsafe string? LooseModelFile(nint model) {
+    internal static unsafe string? LooseModelFile(nint model) {
         var characterBase = (CharacterBase*)model;
         if(characterBase->SlotCount <= 0 || characterBase->Models == null) return null;
         var first = characterBase->Models[0];
@@ -460,7 +460,7 @@ public sealed partial class Plugin {
         return string.IsNullOrEmpty(name) ? null : name;
     }
 
-    private static unsafe string? LooseMaterialFile(nint model) {
+    internal static unsafe string? LooseMaterialFile(nint model) {
         var characterBase = (CharacterBase*)model;
         if(characterBase->SlotCount <= 0 || characterBase->Models == null) return null;
         var first = characterBase->Models[0];
@@ -483,7 +483,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Where a prop's model is, for the game: what of it's in sight goes by that, and by how big it's said to be.</summary>
-    private static unsafe void PlaceModel(nint model, Skeleton* skeleton, Vector3 at, float size) {
+    internal static unsafe void PlaceModel(nint model, Skeleton* skeleton, Vector3 at, float size) {
         var draw = (DrawObject*)model;
         draw->Object.Position = at;
         draw->Object.Rotation = Quaternion.Identity;
@@ -512,7 +512,7 @@ public sealed partial class Plugin {
 
     /// <summary>Whether a model's shown. Not IsVisible: that asks for a second flag too, which the game takes off a loose one - so it
     /// said no of one that's seen.</summary>
-    private static unsafe bool ModelShown(nint model) => (((DrawObject*)model)->Flags & 1) != 0;
+    internal static unsafe bool ModelShown(nint model) => (((DrawObject*)model)->Flags & 1) != 0;
 
     /// <summary>Put away: its model goes in the game's next tick.</summary>
     private void LooseDrop(nint owner, nint slot) { lock(looseLock) if(loose.TryGetValue((owner, slot), out var one)) one.WantedAt = -99; }

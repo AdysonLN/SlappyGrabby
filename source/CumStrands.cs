@@ -23,7 +23,7 @@ public sealed partial class Plugin {
     private const float StrandModelSpacing = 0.02f, StrandModelRadius = 0.0035f;
     private string CumStrandLook => CumShotLook;
 
-    private sealed class StrandPoint {
+    internal sealed class StrandPoint {
         public int State;              // (0 not out yet, 1 flying, 2 on skin, 3 on the floor)
         public double OutAt;
         public Vector3 At, Speed, Normal = Vector3.UnitY;
@@ -36,7 +36,7 @@ public sealed partial class Plugin {
         public OwnPoint? Own;          // (measured: right where it landed - ShotPiece's OnOwn)
     }
 
-    private sealed class CumStrand {
+    internal sealed class CumStrand {
         public bool On;
         public double Born;
         public int Count;
@@ -48,7 +48,7 @@ public sealed partial class Plugin {
     }
 
     private readonly CumStrand[] cumStrands = MakeCumStrands();
-    private static CumStrand[] MakeCumStrands() { var a = new CumStrand[StrandTubes * 2]; for(var i = 0; i < a.Length; i++) a[i] = new CumStrand(); return a; }
+    internal static CumStrand[] MakeCumStrands() { var a = new CumStrand[StrandTubes * 2]; for(var i = 0; i < a.Length; i++) a[i] = new CumStrand(); return a; }
     /// <summary>How many strands at once - by the Amount (the stand-in has 12 tubes; the rest stay hidden).</summary>
     private int StrandsUsed => Math.Clamp((int)MathF.Round(6f * CumAmountMost()), 3, StrandTubes * 2);
 
@@ -277,7 +277,7 @@ public sealed partial class Plugin {
 
     /// <summary>One strand bone: the tube's ring for it (z = its place along the model times the spacing) on the point, turned
     /// as given, as thick as given (the model's tube round the origin - the bone put back by its rest offset).</summary>
-    private static unsafe void PutStrandBone(hkaPose* pose, int bone, Vector3 standAt, Quaternion toModel, float standScale, Vector3 point, Quaternion turn, float grow, int ring) {
+    internal static unsafe void PutStrandBone(hkaPose* pose, int bone, Vector3 standAt, Quaternion toModel, float standScale, Vector3 point, Quaternion turn, float grow, int ring) {
         var index = LeashBoneN(pose, StrandBoneBase + bone);
         var b = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
         if(b == null) return;

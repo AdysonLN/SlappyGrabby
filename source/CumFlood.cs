@@ -17,13 +17,13 @@ public sealed partial class Plugin {
     private const double FloodOpenFor = 0.6;     // (the hole opening, before it pours)
     private const float FloodEvery = 0.03f;      // (a point let out this often while it pours)
 
-    private sealed class FloodPoint {
+    internal sealed class FloodPoint {
         public Vector3 At, Speed;
         public float Width;
         public bool Starts;                      // (the first after a pause: the stream's broken before it)
     }
 
-    private sealed class FloodPool {
+    internal sealed class FloodPool {
         public Vector3 At;
         public float Volume, Turn, Streak = 1f;
         public double Born;
@@ -216,7 +216,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A pool's size (the blob model's radius times this - so 1 is half a centimetre).</summary>
-    private static float PoolRadius(FloodPool pool) => Math.Clamp(1.5f + 2.2f * MathF.Sqrt(pool.Volume), 1.5f, 34f);
+    internal static float PoolRadius(FloodPool pool) => Math.Clamp(1.5f + 2.2f * MathF.Sqrt(pool.Volume), 1.5f, 34f);
 
     /// <summary>The pools done: kept (staying) as they lie, or let go.</summary>
     private void KeepFloodPools() {

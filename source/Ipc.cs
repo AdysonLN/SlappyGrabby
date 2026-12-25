@@ -68,21 +68,21 @@ public sealed partial class Plugin {
     }
 
     /// <summary>An IPC call's body: what goes wrong logged, the safe answer given instead.</summary>
-    private static T IpcTry<T>(string what, Func<T> body, T otherwise) {
+    internal static T IpcTry<T>(string what, Func<T> body, T otherwise) {
         try { return body(); }
         catch(Exception ex) { Log.Warning(ex, $"[ipc] {what}: {ex.Message}"); return otherwise; }
     }
-    private static void IpcTry(string what, Action body) {
+    internal static void IpcTry(string what, Action body) {
         try { body(); }
         catch(Exception ex) { Log.Warning(ex, $"[ipc] {what}: {ex.Message}"); }
     }
 
     // (the ones called every frame: the body made once, what it's called with passed on)
-    private static T IpcTry<A, T>(string what, Func<A, T> body, A with, T otherwise) {
+    internal static T IpcTry<A, T>(string what, Func<A, T> body, A with, T otherwise) {
         try { return body(with); }
         catch(Exception ex) { Log.Warning(ex, $"[ipc] {what}: {ex.Message}"); return otherwise; }
     }
-    private static void IpcTry<A>(string what, Action<A> body, A with) {
+    internal static void IpcTry<A>(string what, Action<A> body, A with) {
         try { body(with); }
         catch(Exception ex) { Log.Warning(ex, $"[ipc] {what}: {ex.Message}"); }
     }
@@ -93,7 +93,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The character at that object table index - 0 if there's none.</summary>
-    private static nint IpcActorAt(int index) => index >= 0 && index < Objects.Length ? Objects[index]?.Address ?? 0 : 0;
+    internal static nint IpcActorAt(int index) => index >= 0 && index < Objects.Length ? Objects[index]?.Address ?? 0 : 0;
 
     private List<(int Giver, int Receiver, int Spot)> IpcDpsPosePairs() {
         var list = new List<(int Giver, int Receiver, int Spot)>();

@@ -10,7 +10,7 @@ public sealed partial class Plugin {
     /// <summary>One fit. Ratio: the phone's size to the hand's. At (from the wrist), Screen, Top: along the fingers / out
     /// of the palm / toward the thumb, a hand of the usual size. Fingers: as <see cref="PoseSignFingers"/> takes them -
     /// with three joints to a finger, and with two.</summary>
-    private sealed record PhoneFit(float Ratio, Vector3 At, Vector3 Screen, Vector3 Top, float[] Fingers, float[] FingersTwo);
+    internal sealed record PhoneFit(float Ratio, Vector3 At, Vector3 Screen, Vector3 Top, float[] Fingers, float[] FingersTwo);
 
     private const float PhoneFitHand = .0754f;   // (wrist to the middle knuckle, the hand they're fitted to)
 
@@ -33,7 +33,7 @@ public sealed partial class Plugin {
     };
 
     /// <summary>The fit for a phone this big in a hand this long: between the two nearest.</summary>
-    private static PhoneFit PhoneFitFor(float size, float handLong) {
+    internal static PhoneFit PhoneFitFor(float size, float handLong) {
         var ratio = size * PhoneFitHand / MathF.Max(handLong, .01f);
         var last = PhoneFits.Length - 1;
         if(!(ratio > PhoneFits[0].Ratio)) return PhoneFits[0];
@@ -54,7 +54,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Held as it comes (the hand and phone not moved or turned by hand in the settings): the fitted grip.</summary>
-    private static bool PhoneHeldFitted(PhonePose p) {
+    internal static bool PhoneHeldFitted(PhonePose p) {
         static bool Is(float v, float was) => MathF.Abs(v - was) < .0015f;
         return Is(p.PalmOut, .016f) && Is(p.Along, .034f) && Is(p.Across, .005f) && Is(p.Pitch, 0) && Is(p.Yaw, 0) && Is(p.Roll, 38)
             && Is(p.HandTilt, 0) && Is(p.HandRoll, -38) && Is(p.WristBack, 0) && Is(p.FingerBend, 1) && Is(p.ThumbBend, 1) && Is(p.ThumbAcross, 0);

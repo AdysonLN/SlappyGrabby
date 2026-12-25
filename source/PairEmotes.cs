@@ -8,13 +8,13 @@ namespace GrabbySlappy;
 
 public sealed partial class Plugin
 {
-    private enum DuoKind { HighFive, Shake, Rps, Bump, Pinky, Heart, Double, Kiss, Secret, Thumb, Forehead, Clap, Mirror }
+    internal enum DuoKind { HighFive, Shake, Rps, Bump, Pinky, Heart, Double, Kiss, Secret, Thumb, Forehead, Clap, Mirror }
     private static readonly string[] DuoNames = ["High Five", "Handshake", "Rock Paper Scissors", "Fist Bump",
         "Pinky Promise", "Half Heart", "Double High Five", "Hand Kiss", "Secret Handshake",
         "Thumb War", "Forehead Touch", "Pat-a-Cake", "Mirror"];
-    private enum DuoStage { Invite, Joined, Playing, Declined }
-    private sealed record ActorPreview(nint Initiator, ActorOne Actor, DuoState Reply);
-    private sealed record DuoState(string Peer, int Token, DuoKind Kind, DuoStage Stage, long At, int Play, bool Face)
+    internal enum DuoStage { Invite, Joined, Playing, Declined }
+    internal sealed record ActorPreview(nint Initiator, ActorOne Actor, DuoState Reply);
+    internal sealed record DuoState(string Peer, int Token, DuoKind Kind, DuoStage Stage, long At, int Play, bool Face)
     {
         public ActorPreview? Preview { get; init; }
         public long JoinedTick { get; init; }
@@ -53,7 +53,7 @@ public sealed partial class Plugin
 
     // The host schedules Playing 500 ms after receiving Joined. That receipt
     // must fall between our reply and our first observation of Playing.
-    private static long LocalDuoStart(long joinedTick, long receivedTick, long now, long hostStart)
+    internal static long LocalDuoStart(long joinedTick, long receivedTick, long now, long hostStart)
     {
         var hostReceipt = receivedTick + (hostStart - now) - DuoStartDelay;
         if (hostReceipt < joinedTick || hostReceipt > receivedTick)
@@ -61,11 +61,11 @@ public sealed partial class Plugin
         return hostReceipt + DuoStartDelay;
     }
 
-    private static long DuoElapsed(DuoState start, DuoState? local) =>
+    internal static long DuoElapsed(DuoState start, DuoState? local) =>
         local is { Stage: DuoStage.Joined }
             ? local.StartTick is long tick ? Environment.TickCount64 - tick : -1
             : DuoNow - start.At;
-    private static float Duration(DuoKind kind) => kind switch
+    internal static float Duration(DuoKind kind) => kind switch
     {
         DuoKind.Mirror => 30,
         DuoKind.Rps => 5.5f,
@@ -85,7 +85,7 @@ public sealed partial class Plugin
         var peer = JsonSerializer.Serialize(s.Peer);
         return FormattableString.Invariant($",\"duo\":[{peer},{s.Token},{(int)s.Kind},{(int)s.Stage},{s.At},{s.Play},{(s.Face ? 1 : 0)}]");
     }
-    private static DuoState? ReadDuo(JsonElement d)
+    internal static DuoState? ReadDuo(JsonElement d)
     {
         if (!d.TryGetProperty("duo", out var a) || a.ValueKind != JsonValueKind.Array || a.GetArrayLength() != 7 ||
             a[0].ValueKind != JsonValueKind.String || a[0].GetString() is not { Length: > 0 and <= 128 } peer ||
@@ -107,7 +107,7 @@ public sealed partial class Plugin
         return new(peer, token, (DuoKind)kind, (DuoStage)stage, at, play, face == 1)
             { HostStart = stage == (int)DuoStage.Playing ? original : null };
     }
-    private static DuoState? ReceiveDuo(JsonElement data, DuoState? previous, bool buffered)
+    internal static DuoState? ReceiveDuo(JsonElement data, DuoState? previous, bool buffered)
     {
         var next = ReadDuo(data);
         if (next is not { Stage: DuoStage.Invite }) return next;
@@ -140,11 +140,11 @@ public sealed partial class Plugin
         var reply = start with { Stage = DuoStage.Joined, Play = Random.Shared.Next(3) };
         duoState = start with { Preview = new(me.Address, actor, reply) };
     }
-    private static bool SameDuo(DuoState s, DuoState? other, string self) =>
+    internal static bool SameDuo(DuoState s, DuoState? other, string self) =>
         other != null && other.Peer == self && other.Token == s.Token && other.Kind == s.Kind;
     // Crossed invitations: both clients keep the same request. The other side
     // goes through the normal permission check on its next update.
-    private static bool YieldInvite(DuoState local, DuoState? incoming, string self, long now) =>
+    internal static bool YieldInvite(DuoState local, DuoState? incoming, string self, long now) =>
         incoming is { Stage: DuoStage.Invite } && incoming.Peer == self && now - incoming.At < 15000 &&
         (incoming.Token < local.Token || (incoming.Token == local.Token && string.CompareOrdinal(local.Peer, self) < 0));
     private void ReplyDuo(RemotePlayer r, DuoState invite, bool join)
@@ -265,10 +265,10 @@ public sealed partial class Plugin
         ImGui.SetNextItemWidth(ImGui.GetFontSize() * 10);
         ImGui.Combo("Throw", ref rpsChoice, Throws, Throws.Length);
     }
-    private static int Outcome(int mine, int theirs) => (mine - theirs + 3) % 3;
+    internal static int Outcome(int mine, int theirs) => (mine - theirs + 3) % 3;
     // Both clients already have the same random invitation token, even in a replayed packet.
     private const float ThumbPinAt = 4.35f;
-    private static bool WonThumbWar(DuoState player) => (player.Token % 2 == 0) == (player.Stage == DuoStage.Playing);
+    internal static bool WonThumbWar(DuoState player) => (player.Token % 2 == 0) == (player.Stage == DuoStage.Playing);
     private void DuoStatus(float width, Vector2 stopSize)
     {
         var s = duoState;

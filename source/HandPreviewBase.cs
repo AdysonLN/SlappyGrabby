@@ -7,7 +7,7 @@ using System.Threading;
 namespace GrabbySlappy;
 
 public sealed partial class Plugin {
-    private readonly record struct BaseHandFile(string GamePath, string File, ushort Race);
+    internal readonly record struct BaseHandFile(string GamePath, string File, ushort Race);
 
     private RaceDeformer? EnsureRaceDeformer() {
         if(Volatile.Read(ref raceDeformer) is { } cached) return cached;
@@ -64,7 +64,7 @@ public sealed partial class Plugin {
         }
     }
 
-    private static bool CompleteHand(IEnumerable<HandPoint> points, int side) {
+    internal static bool CompleteHand(IEnumerable<HandPoint> points, int side) {
         var s = SideName[side];
         var palmBone = $"j_te_{s}";
         var middleJoints = Array.ConvertAll(Fingers, finger => $"j_{finger}_b_{s}");

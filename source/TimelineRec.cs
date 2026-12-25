@@ -83,7 +83,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The animation that's leading on them (the most weight): where it is and how long it is (seconds).</summary>
-    private static unsafe hkaDefaultAnimationControl* TimelineBase(nint actor, out float time, out float length) {
+    internal static unsafe hkaDefaultAnimationControl* TimelineBase(nint actor, out float time, out float length) {
         time = length = 0;
         hkaDefaultAnimationControl* best = null;
         var bestWeight = -1f;
@@ -325,7 +325,7 @@ public sealed partial class Plugin {
 
     // ---------------------------------------------------------------- the window
 
-    private sealed class TimelineWindow : Window {
+    internal sealed class TimelineWindow : Window {
         private readonly Plugin plugin;
         private string pinLabel = string.Empty;
         private int pinKind;

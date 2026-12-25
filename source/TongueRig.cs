@@ -12,7 +12,7 @@ public sealed partial class Plugin {
     private static readonly Quaternion CaptureTongueTurn = new(0, 0, .15643448f, .9876883f);
     private static readonly Quaternion CaptureLipTurn = new(0, 0, -.25881904f, .96592581f);
 
-    private static unsafe void RetargetTongue(hkaPose* pose, Dictionary<string, int> names,
+    internal static unsafe void RetargetTongue(hkaPose* pose, Dictionary<string, int> names,
         (Vector3 At, Quaternion Turn, Vector3 Size)[] local, Vector3[] shape, float reach, float signWeight) {
         var rest = pose->Skeleton->ReferencePose;
         var parents = pose->Skeleton->ParentIndices;

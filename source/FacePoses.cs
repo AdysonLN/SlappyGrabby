@@ -5,7 +5,7 @@ namespace GrabbySlappy;
 // The reactive faces' poses (made from the game's own face animations, recorded): each face bone's change from its
 // rest pose - its move, its turn (on top of the rest turn) and its size against the rest size.
 public sealed partial class Plugin {
-    private readonly record struct FaceDelta(string Bone, Vector3 Move, Quaternion Turn, Vector3 Size);
+    internal readonly record struct FaceDelta(string Bone, Vector3 Move, Quaternion Turn, Vector3 Size);
 
     // (Calm)
     private static readonly FaceDelta[] FaceCalm = {

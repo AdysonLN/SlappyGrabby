@@ -12,7 +12,7 @@ namespace GrabbySlappy;
 // - and once all of ours is done, sat just so on that limb where it's ended up. Whatever moved it: a grab, a drink, a slap,
 // a carry, a lean; drawn or put away; yours and everyone's.
 public sealed partial class Plugin {
-    private sealed class WeaponSeat {
+    internal sealed class WeaponSeat {
         public nint Owner;
         public int Bone = -1;                                // (the limb's)
         public Vector3 At, LeftAt;                           // (on the limb: in its own frame, the world's metres. Left: where we last put it)
@@ -41,14 +41,14 @@ public sealed partial class Plugin {
         weaponsHidden.UnionWith(now);
     }
 
-    private static unsafe void SetWeaponsShown(nint actor, bool shown) {
+    internal static unsafe void SetWeaponsShown(nint actor, bool shown) {
         var character = (GameCharacter*)actor;
         foreach(var slot in character->DrawData.WeaponData)
             if(slot.Weapon != null) slot.Weapon->CharacterBase.DrawObject.IsVisible = shown;
     }
 
     /// <summary>What's hung on them: the weapons in their slots, and whatever else is on their model the same way.</summary>
-    private static unsafe void WeaponsOf(nint actor, List<nint> models) {
+    internal static unsafe void WeaponsOf(nint actor, List<nint> models) {
         models.Clear();
         var character = (GameCharacter*)actor;
         foreach(var slot in character->DrawData.WeaponData) if(slot.Weapon != null) models.Add((nint)(&slot.Weapon->CharacterBase));
@@ -62,7 +62,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The limb it's on: the bone the game hung it on - or, that being one just for weapons, what that one's on.</summary>
-    private static unsafe int WeaponLimb(CharacterBase* model, FFXIVClientStructs.FFXIV.Client.Graphics.Render.Skeleton* owner, hkaPose* pose) {
+    internal static unsafe int WeaponLimb(CharacterBase* model, FFXIVClientStructs.FFXIV.Client.Graphics.Render.Skeleton* owner, hkaPose* pose) {
         ref var hung = ref model->Attach;
         if(hung.ExecuteType == 0 || hung.OwnerSkeleton != owner || owner == null || hung.AttachmentCount is < 1 or > 8 || hung.SkeletonBoneAttachments == null) return -1;
         var on = hung.SkeletonBoneAttachments[0].BoneIndexMask;
@@ -77,7 +77,7 @@ public sealed partial class Plugin {
     }
 
     private static readonly string[] WeaponLimbs = { "j_te_r", "j_te_l", "j_ude_b_r", "j_ude_b_l", "j_sebo_c", "j_kosi" };
-    private static unsafe byte* BoneText(hkaPose* pose, int bone) => (byte*)((nint)pose->Skeleton->Bones[bone].Name.StringAndFlag & ~1);
+    internal static unsafe byte* BoneText(hkaPose* pose, int bone) => (byte*)((nint)pose->Skeleton->Bones[bone].Name.StringAndFlag & ~1);
 
     /// <summary>Which bones those are in that skeleton: looked for once, then only that they still are.</summary>
     private unsafe int[] WeaponLimbsOf(hkaPose* pose) {
@@ -102,7 +102,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Where that limb is (the world's).</summary>
-    private static unsafe bool WeaponLimbAt(nint actor, hkaPose* pose, int bone, out Vector3 at, out Quaternion turn) {
+    internal static unsafe bool WeaponLimbAt(nint actor, hkaPose* pose, int bone, out Vector3 at, out Quaternion turn) {
         (at, turn) = (default, Quaternion.Identity);
         if(!Root(actor, out var rootAt, out var rootTurn, out var rootScale) || !Read(pose, bone, out var own, out var ownTurn)) return false;
         (at, turn) = (rootAt + Vector3.Transform(own * rootScale, rootTurn), Quaternion.Normalize(rootTurn * ownTurn));

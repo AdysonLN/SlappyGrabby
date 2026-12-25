@@ -15,14 +15,14 @@ public sealed partial class Plugin {
     private static readonly HandStroke HandStrokeDefault = new();
     private static readonly Dictionary<(Type, string), FieldInfo?> resetFieldCache = new();
 
-    private static FieldInfo? ResetField(Type type, string name) {
+    internal static FieldInfo? ResetField(Type type, string name) {
         if(!resetFieldCache.TryGetValue((type, name), out var field))
             resetFieldCache[(type, name)] = field = type.GetField(name, BindingFlags.Public | BindingFlags.Instance);
         return field;
     }
 
     /// <summary>"Name" or "Name[3]": that field (or that one of it) on <paramref name="owner"/> - false: no such thing.</summary>
-    private static bool ResetRead(object owner, string spec, out object? value) {
+    internal static bool ResetRead(object owner, string spec, out object? value) {
         value = null;
         var at = spec.IndexOf('[');
         var field = ResetField(owner.GetType(), at < 0 ? spec : spec[..at]);
@@ -36,7 +36,7 @@ public sealed partial class Plugin {
         return true;
     }
 
-    private static bool ResetSame(object? a, object? b) {
+    internal static bool ResetSame(object? a, object? b) {
         if(a is Array x && b is Array y) {
             if(x.Length != y.Length) return false;
             for(var i = 0; i < x.Length; i++) if(!Equals(x.GetValue(i), y.GetValue(i))) return false;
@@ -45,11 +45,11 @@ public sealed partial class Plugin {
         return Equals(a, b);
     }
 
-    private static bool ResetIsDefault(object owner, object defaults, string spec) =>
+    internal static bool ResetIsDefault(object owner, object defaults, string spec) =>
         !ResetRead(owner, spec, out var now) || !ResetRead(defaults, spec, out var was) || ResetSame(now, was);
 
     /// <summary>Puts one back as it comes (an array: a copy of the one it comes with; an object of settings: a new one).</summary>
-    private static void ResetPut(object owner, object defaults, string spec) {
+    internal static void ResetPut(object owner, object defaults, string spec) {
         if(!ResetRead(defaults, spec, out var was)) return;
         var at = spec.IndexOf('[');
         var field = ResetField(owner.GetType(), at < 0 ? spec : spec[..at]);

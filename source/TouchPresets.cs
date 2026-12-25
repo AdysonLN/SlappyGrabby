@@ -10,7 +10,7 @@ namespace GrabbySlappy;
 // the area on the body's LEFT side (mirrored for the right), and every finger joint's turn against the hand - for the
 // left hand and the right one - set exactly as posed (then each finger curls onto the skin from there).
 public sealed partial class Plugin {
-    private sealed record TouchPreset(string Name, Vector3 Dir, (string Joint, Quaternion K)[] Left, (string Joint, Quaternion K)[] Right);
+    internal sealed record TouchPreset(string Name, Vector3 Dir, (string Joint, Quaternion K)[] Left, (string Joint, Quaternion K)[] Right);
 
     private static readonly TouchPreset CheekPreset = new("self face cheek grab", new(0.200f, 0.644f, -0.738f),
         new (string, Quaternion)[] { ("j_hito_a", new(-0.0289f, -0.0289f, -0.0555f, 0.9976f)), ("j_hito_b", new(-0.0282f, -0.0296f, -0.1344f, 0.9901f)), ("iv_hito_c", new(-0.0282f, -0.0296f, -0.1344f, 0.9901f)), ("j_naka_a", new(-0.0222f, -0.0222f, -0.0401f, 0.9987f)), ("j_naka_b", new(-0.0225f, -0.0219f, -0.0675f, 0.9972f)), ("iv_naka_c", new(-0.0225f, -0.0219f, -0.0675f, 0.9972f)), ("j_kusu_a", new(0.0005f, 0.0005f, -0.0247f, 0.9997f)), ("j_kusu_b", new(-0.0004f, 0.0013f, -0.0904f, 0.9959f)), ("iv_kusu_c", new(-0.0004f, 0.0013f, -0.0904f, 0.9959f)), ("j_ko_a", new(-0.0000f, -0.0000f, -0.0453f, 0.9990f)), ("j_ko_b", new(-0.0000f, -0.0000f, -0.1376f, 0.9905f)), ("iv_ko_c", new(-0.0000f, -0.0000f, -0.1376f, 0.9905f)), ("j_oya_a", new(-0.0279f, 0.1688f, 0.2863f, 0.9427f)), ("j_oya_b", new(0.0056f, 0.4283f, 0.1967f, 0.8820f)) },
@@ -93,7 +93,7 @@ public sealed partial class Plugin {
     /// your hands on someone from behind them (a hug). Its side of the body (0 left, 1 right).</summary>
     /// <summary>The hand on breasts / butt - someone else's (from in front / behind), or across yourself to your other
     /// side: the fitted shape; null - the part's own grip as before.</summary>
-    private static TouchPreset? PartShapeFor(ZoneKind kind, bool other, int approach, bool crossing) => kind switch {
+    internal static TouchPreset? PartShapeFor(ZoneKind kind, bool other, int approach, bool crossing) => kind switch {
         ZoneKind.Breasts when other => approach == 1 ? BreastsBehindShape : BreastsFrontShape,
         ZoneKind.Breasts when crossing => SelfCrossBreastsShape,
         ZoneKind.Butt when other => ButtOtherShape,
@@ -115,7 +115,7 @@ public sealed partial class Plugin {
 
     /// <summary><paramref name="approach"/> (someone else): 0 from in front of them, 1 from behind, 2 from beside.
     /// <paramref name="handSide"/>: the hand (0 left, 1 right) - on yourself, reaching across to the other side has its own shapes.</summary>
-    private static TouchPreset? PresetFor(SkinCloud cloud, SkinVertex v, int approach, out int areaSide, bool other = false, int handSide = -1) {
+    internal static TouchPreset? PresetFor(SkinCloud cloud, SkinVertex v, int approach, out int areaSide, bool other = false, int handSide = -1) {
         var behind = approach == 1;
         areaSide = 0;
         var rest = cloud.Rest;
@@ -178,7 +178,7 @@ public sealed partial class Plugin {
     /// <summary>The fingers' way at a skin point (the body's left / up / forward), mixed from the areas' own over the skin
     /// round it (about 8 cm on an adult, nearer counting more) - so it turns bit by bit across a border. The share: how
     /// much of that skin has a hand shape at all.</summary>
-    private static bool PresetWayAround(SkinCloud cloud, int vertex, int approach, bool other, int handSide, out Vector3 way, out float share) {
+    internal static bool PresetWayAround(SkinCloud cloud, int vertex, int approach, bool other, int handSide, out Vector3 way, out float share) {
         way = default; share = 0;
         var rest = cloud.Rest;
         if(!rest.TryGetValue("j_kosi", out var kosi) || !rest.TryGetValue("j_kubi", out var kubi)) return false;

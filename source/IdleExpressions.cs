@@ -8,21 +8,21 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     // Separate from the DPS catalogue. Existing idle IDs stay valid in settings
     // and idf. New IDs occupy their own range and are ignored by older clients.
-    private enum IdleGesture {
+    internal enum IdleGesture {
         Quiet, Scan, Startle, SideEye, Delight, Question, Focus, Squeeze, Shy,
         Ponder, Pout, Downcast, Scoff, Nervous, Sleepy, Shut, WinkLeft, WinkRight,
         Grin, Laugh, Chew, Talk, DoubleTake
     }
 
-    private enum IdleLipPose { Closed, Teeth, Parted }
-    private sealed record IdleLook(ExprStyle Style, Icon Icon, IdleGesture Gesture, float Seconds, IdleLipPose Lips);
+    internal enum IdleLipPose { Closed, Teeth, Parted }
+    internal sealed record IdleLook(ExprStyle Style, Icon Icon, IdleGesture Gesture, float Seconds, IdleLipPose Lips);
     private static readonly Lazy<Dictionary<int, IdleLook>> IdleLooks = new(BuildIdleLooks);
-    private static IdleLook? IdleLookFor(int id) => id > 0 && IdleLooks.Value.TryGetValue(id, out var look) ? look : null;
+    internal static IdleLook? IdleLookFor(int id) => id > 0 && IdleLooks.Value.TryGetValue(id, out var look) ? look : null;
 
     // Closed expressions move each upper/lower pair together. Leave the jaw,
     // dental bones and the second joints along the lip seam at rest. The
     // corners travel farther than the middle, with independent left and right.
-    private static FaceDelta[] IdleLips(float left, float right, float purse = 0) {
+    internal static FaceDelta[] IdleLips(float left, float right, float purse = 0) {
         var result = new List<FaceDelta>();
         foreach(var side in new[] { "l", "r" }) {
             var curve = side == "l" ? left : right;
@@ -39,7 +39,7 @@ public sealed partial class Plugin {
         return result.ToArray();
     }
 
-    private static Dictionary<int, IdleLook> BuildIdleLooks() {
+    internal static Dictionary<int, IdleLook> BuildIdleLooks() {
         var looks = new Dictionary<int, IdleLook>();
         // Bake both ends of each gesture once. At runtime the eyes lead,
         // followed by brows, cheeks and finally the lip corners.
@@ -259,7 +259,7 @@ public sealed partial class Plugin {
         return looks;
     }
 
-    private sealed partial class FaceMotion {
+    internal sealed partial class FaceMotion {
         public float IdleEyes, IdleBrows, IdleCheeks, IdleMouth, IdleClose, Wink;
         public float ChewSide, RoundLips, EyePop;
         public float IdleTempo = 1f;
@@ -414,7 +414,7 @@ public sealed partial class Plugin {
         }
     }
 
-    private static class IdleLids {
+    internal static class IdleLids {
         public static readonly FaceDelta[] Left = Array.FindAll(FaceBlink, d => d.Bone.EndsWith("_l", StringComparison.Ordinal));
         public static readonly FaceDelta[] Right = Array.FindAll(FaceBlink, d => d.Bone.EndsWith("_r", StringComparison.Ordinal));
     }

@@ -13,7 +13,7 @@ public sealed partial class Plugin {
     internal Window leashWindow = null!, balloonWindow = null!;
     internal Window leashPickWindow = null!;
 
-    private static bool SameColour(Vector3? a, Vector3? b) => a is { } x && b is { } y ? Vector3.Distance(x, y) < 0.01f : a == null && b == null;
+    internal static bool SameColour(Vector3? a, Vector3? b) => a is { } x && b is { } y ? Vector3.Distance(x, y) < 0.01f : a == null && b == null;
 
     // the handle colours to pick from (null: the skin's own leather)
     private static readonly (string Name, Vector3? Colour)[] HandleColors = {
@@ -28,7 +28,7 @@ public sealed partial class Plugin {
     };
 
     // The leash picker: /slappy leash - which leash to take out (its look); picked: out it comes.
-    private sealed class LeashPickWindow : ZoomWindow {
+    internal sealed class LeashPickWindow : ZoomWindow {
         private Vector3? customDraft;   // (the any-colour picker being dragged about: its colour, not taken yet)
 
         public LeashPickWindow(Plugin plugin) : base(plugin, "Which leash?###GrabbySlappyLeashPick",
@@ -174,7 +174,7 @@ public sealed partial class Plugin {
         Log.Warning($"[leash] unclipped from the window - {NameOf(line.Actor)}");
     }
 
-    private sealed class LeashWindow : ZoomWindow {
+    internal sealed class LeashWindow : ZoomWindow {
         private LeashLine? dragging;
         private readonly Dictionary<(int Side, int Slot), (Vector2 Min, Vector2 Max)> spots = new();
 

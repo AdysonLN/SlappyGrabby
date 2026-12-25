@@ -504,7 +504,7 @@ public sealed partial class Plugin {
         return CameraSignGoal(face, lens, way, vertical, side, hand, fov, place, MathF.Min(aspect, phoneAspect));
     }
 
-    private static (Vector3 Spot, Vector3 Fingers, Vector3 Palm) CameraSignGoal(Vector3 face, Vector3 lens,
+    internal static (Vector3 Spot, Vector3 Fingers, Vector3 Palm) CameraSignGoal(Vector3 face, Vector3 lens,
         Vector3 way, Vector3 vertical, float side, float hand, float fov, SignPlace place, float aspect = 16f / 9) {
         var (right, up) = PhoneAxes(-way, vertical);
         var depth = MathF.Max(.08f, Vector3.Dot(lens - face, way));
@@ -579,11 +579,11 @@ public sealed partial class Plugin {
         }
     }
 
-    private static bool SameFinger(string a, string b) => a[(a.IndexOf('_') + 1)..a.LastIndexOf('_')] == b[(b.IndexOf('_') + 1)..b.LastIndexOf('_')];
+    internal static bool SameFinger(string a, string b) => a[(a.IndexOf('_') + 1)..a.LastIndexOf('_')] == b[(b.IndexOf('_') + 1)..b.LastIndexOf('_')];
 
     /// <summary>A bone twisted round its own length (toward <paramref name="next"/>) - only it, its skin: what hangs
     /// off it stays exactly where it is.</summary>
-    private static unsafe void TwistBoneAlone(hkaPose* pose, int index, int next, float degrees, HashSet<int> touched) {
+    internal static unsafe void TwistBoneAlone(hkaPose* pose, int index, int next, float degrees, HashSet<int> touched) {
         if(degrees == 0 || !Read(pose, index, out var from, out _) || !Read(pose, next, out var to, out _)) return;
         var length = to - from;
         if(length.LengthSquared() < 1e-8f) return;
@@ -596,7 +596,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A bone grown round (its two short ways) - only it, its skin: what hangs off it stays put.</summary>
-    private static unsafe void BulgeBone(hkaPose* pose, int index, int next, float amount, HashSet<int> touched) {
+    internal static unsafe void BulgeBone(hkaPose* pose, int index, int next, float amount, HashSet<int> touched) {
         if(!Read(pose, index, out var from, out var turn) || !Read(pose, next, out var to, out _)) return;
         var length = SafeNormal(to - from, Vector3.UnitX);
         var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);

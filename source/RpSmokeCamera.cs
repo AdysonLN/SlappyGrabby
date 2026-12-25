@@ -13,7 +13,7 @@ public sealed partial class Plugin {
     private long smokeViewSaid;
 
     /// <summary>The camera's matrix as this moment's picture has it. Null: it can't be told - whatever's current when it's drawn.</summary>
-    private static unsafe Matrix4x4? SmokeView() {
+    internal static unsafe Matrix4x4? SmokeView() {
         var control = GameControl.Instance();
         var manager = SceneCameraManager.Instance();
         if(control == null || manager == null || manager->CurrentCamera == null) return null;
@@ -21,19 +21,19 @@ public sealed partial class Plugin {
         return ViewFrom(control->ViewProjectionMatrix, (Vector3)((SceneObject*)camera)->Position, (Vector3)camera->LookAtVector);
     }
 
-    private static unsafe Matrix4x4? RpViewNow() { var control = GameControl.Instance(); return control == null ? null : control->ViewProjectionMatrix; }
+    internal static unsafe Matrix4x4? RpViewNow() { var control = GameControl.Instance(); return control == null ? null : control->ViewProjectionMatrix; }
 
     // (the smoke of everyone together: the screen covered so many times over, about - and no more. Bigger than 1440p: as many dots as there -
     // on a 4K screen the same smoke was four times the work it is at 1080p)
     private static float RpSmokeScreens = 8;
-    private static float RpSmokeScreensFor(Vector2 screen) => Math.Clamp(8 * (2560 * 1440) / MathF.Max(1, screen.X * screen.Y), 3, 8);
+    internal static float RpSmokeScreensFor(Vector2 screen) => Math.Clamp(8 * (2560 * 1440) / MathF.Max(1, screen.X * screen.Y), 3, 8);
     private const float RpSmokeLeast = .2f, RpSmokeFade = .15f;   // (of the big ones, at least so many of them; each fading over so much of that)
 
     /// <summary>What smoke costs is how much of the screen it covers, one puff over another: near the camera a breath of it covers all
     /// of it dozens of times. Past what there's to be, the ones that cover most are fewer - and each of those that much thicker: as
     /// much smoke to see. Still too much, right in it: smaller as well. What isn't seen at all - off the screen, too near to be drawn -
     /// is left out. The small ones, a cigarette's thread, stay as they are. How many are left.</summary>
-    private static int RpSmokeFits(SmokePuff[] puffs, int count, Vector3 anchor, Matrix4x4 m) {
+    internal static int RpSmokeFits(SmokePuff[] puffs, int count, Vector3 anchor, Matrix4x4 m) {
         float wide = new Vector3(m.M11, m.M21, m.M31).Length(), high = new Vector3(m.M12, m.M22, m.M32).Length();
         // (how high it is on the screen, half: 1 is all of it; how much of the screen it covers, at so much of its size)
         (float High, float Covers) On(in SmokePuff p, float size) {
@@ -109,7 +109,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A camera's matrix with its eye there, looking at that: its lens and all the rest as it was.</summary>
-    private static Matrix4x4? ViewFrom(Matrix4x4 m, Vector3 eye, Vector3 at) {
+    internal static Matrix4x4? ViewFrom(Matrix4x4 m, Vector3 eye, Vector3 at) {
         Vector3 x = new(m.M11, m.M21, m.M31), y = new(m.M12, m.M22, m.M32), z = new(m.M13, m.M23, m.M33), w = new(m.M14, m.M24, m.M34);
         float wide = x.Length(), high = y.Length(), deep = w.Length();
         if(!(wide > 1e-3f) || !(high > 1e-3f) || MathF.Abs(deep - 1) > .01f) return null;
@@ -135,7 +135,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Where a camera's matrix has its eye.</summary>
-    private static Vector3? ViewEye(Matrix4x4 m) {
+    internal static Vector3? ViewEye(Matrix4x4 m) {
         // (the spot that's nowhere across, nowhere up and no way ahead)
         var turn = new Matrix4x4(m.M11, m.M12, m.M14, 0, m.M21, m.M22, m.M24, 0, m.M31, m.M32, m.M34, 0, 0, 0, 0, 1);
         if(!Matrix4x4.Invert(turn, out var back)) return null;

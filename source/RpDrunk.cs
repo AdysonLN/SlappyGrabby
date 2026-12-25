@@ -18,7 +18,7 @@ public sealed partial class Plugin {
     private volatile bool tipsyStill, tipsySwims;          // (the bodies: everywhere but against other players and in a cutscene)
 
     /// <summary>One person's, as it's shown: gone over to bit by bit.</summary>
-    private sealed class Tipsy {
+    internal sealed class Tipsy {
         public float Drunk, High, Weight, Top;             // (Weight: the hips and the legs, where they're its to move. Top: the back, the neck, the head)
         public float Back = 1, Held;                       // (how much of the back's its to move, how far the head has to stay where it is: eased)
         public int Seed = 1, Seen;
@@ -33,7 +33,7 @@ public sealed partial class Plugin {
     private readonly Dictionary<nint, Tipsy> tipsies = new();
 
     /// <summary>Not shown for now. In a duty it always is, the fights too: that's the fun of it. (Not against other players.)</summary>
-    private static bool TipsyOff(bool fights, bool duty, bool pvp, bool elsewhere) => elsewhere || pvp || fights && !duty;
+    internal static bool TipsyOff(bool fights, bool duty, bool pvp, bool elsewhere) => elsewhere || pvp || fights && !duty;
 
     /// <summary>(The UI, every frame) yours comes on and wears off; everyone's shown as much as it is.</summary>
     private void UpdateTipsy() {
@@ -74,7 +74,7 @@ public sealed partial class Plugin {
         else tipsy.Sobers(RpStrength.Sobers(ml, p.Strength));
     }
     /// <summary>Water: a bottle of it, or a glass of something as clear, with nothing in it.</summary>
-    private static bool RpWater(Prop p) => p.Strength < .005f && (p.Type == "rp_water" || p.Of == "water" || p.Inside.Cloud(.5f) < .1f && MathF.Min(p.Liquid.X, MathF.Min(p.Liquid.Y, p.Liquid.Z)) > .62f);
+    internal static bool RpWater(Prop p) => p.Strength < .005f && (p.Type == "rp_water" || p.Of == "water" || p.Inside.Cloud(.5f) < .1f && MathF.Min(p.Liquid.X, MathF.Min(p.Liquid.Y, p.Liquid.Z)) > .62f);
 
     private void RpDragged(Prop p) {
         if(SelfActor()?.Address == (nint)p.Owner && p.Type == "rp_joint") tipsy.Drag(.28f * config.RpHead);
@@ -86,7 +86,7 @@ public sealed partial class Plugin {
         return string.Create(CultureInfo.InvariantCulture, $",\"rpt\":[{tipsy.Drunk:0.##},{tipsy.High:0.##},{tipsySeed},{(config.RpTipsyWalk ? 1 : 0)}]");
     }
 
-    private static void ReceiveTipsy(RemotePlayer remote, JsonElement d) {
+    internal static void ReceiveTipsy(RemotePlayer remote, JsonElement d) {
         (remote.Drunk, remote.High) = (0, 0);
         if(!d.TryGetProperty("rpt", out var list) || list.ValueKind != JsonValueKind.Array || list.GetArrayLength() < 4) return;
         if(!list[0].NumSingle(out var drunk) || !list[1].NumSingle(out var high) || !list[2].NumInt32(out var seed) || !list[3].NumInt32(out var walks) || !float.IsFinite(drunk + high)) return;

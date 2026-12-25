@@ -14,7 +14,7 @@ namespace GrabbySlappy;
 //     passing pose, slow at first and stopping dead on the floor - arms, head and tail a little behind the body, each
 //     bouncing a touch as it lands; the hips are put where the pose has them. Getting up: the same, eased back.
 public sealed partial class Plugin {
-    private sealed class FightSkeleton {
+    internal sealed class FightSkeleton {
         public int Count;
         public int[] Data = Array.Empty<int>(), Mirror = Array.Empty<int>();   // each bone's place in the poses' bone list (-1: none) - and its other side's
         public byte[] Group = Array.Empty<byte>();
@@ -31,7 +31,7 @@ public sealed partial class Plugin {
     // (bones the floor poses don't name that still belong to the body's own shape: back at rest against their parent)
     private static readonly string[] FightRestBones = { "j_kosi", "j_sebo_", "j_sako_", "j_asi_c_", "j_asi_e_", "n_hkata_", "n_hhiji_", "n_hte_", "n_hizasoubi_", "j_oya_" };
 
-    private static byte FightGroupOf(string name) {
+    internal static byte FightGroupOf(string name) {
         if(name.StartsWith("j_kubi", StringComparison.Ordinal) || name == "j_kao") return 1;
         if(name.StartsWith("j_asi_a", StringComparison.Ordinal)) return 2;
         if(name.StartsWith("j_asi_b", StringComparison.Ordinal) || name.StartsWith("j_asi_c", StringComparison.Ordinal)) return 3;
@@ -66,7 +66,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>How far down a part is (0: as animated, 1: on the floor), <paramref name="t"/> seconds into the fall.</summary>
-    private static float FightFallAmount(double t, float lag, float bounce) {
+    internal static float FightFallAmount(double t, float lag, float bounce) {
         var x = (float)t - lag;
         if(x <= 0) return 0;
         if(x < FightFallTime) { var s = x / FightFallTime; return s * s; }
@@ -74,7 +74,7 @@ public sealed partial class Plugin {
         return 1 - bounce * MathF.Exp(-after / 0.11f) * MathF.Abs(MathF.Sin(MathF.PI * after / 0.17f));
     }
 
-    private static Quaternion FightTurn(Quaternion q, bool mirror) => mirror ? new Quaternion(q.X, -q.Y, -q.Z, q.W) : q;
+    internal static Quaternion FightTurn(Quaternion q, bool mirror) => mirror ? new Quaternion(q.X, -q.Y, -q.Z, q.W) : q;
 
     /// <summary>Every frame (render): the fighters posed - you, and the pairs who say they fight.</summary>
     private unsafe void ApplyFight() {

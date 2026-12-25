@@ -20,7 +20,7 @@ public sealed partial class Plugin {
     private (int Side, float Off, bool Over, bool Held)? holdElbowLight;
 
     /// <summary>(Once a frame) an elbow on its way to where it's told.</summary>
-    private static void EaseElbow(HandHold hold, float dt, int frame) {
+    internal static void EaseElbow(HandHold hold, float dt, int frame) {
         if(float.IsNaN(hold.ElbowGoal) || hold.ElbowEased == frame) return;
         hold.ElbowEased = frame;
         const float rad = MathF.PI / 180;
@@ -30,7 +30,7 @@ public sealed partial class Plugin {
         hold.ElbowTwist = MathF.Abs(left) < .05f ? hold.ElbowGoal : SwingWrap((hold.ElbowTwist + step) * rad) / rad;
     }
 
-    private static void SetHoldElbow(HandHold hold, float degrees, bool glide) {
+    internal static void SetHoldElbow(HandHold hold, float degrees, bool glide) {
         if(glide) { hold.ElbowGoal = degrees; return; }
         hold.ElbowGoal = float.NaN;
         // (0 is "by itself": swung right back to it, a hair off)
@@ -39,7 +39,7 @@ public sealed partial class Plugin {
 
     /// <summary>Which elbow a click takes: the one under the mouse - else, a hand's button still held on its grab, that one's by
     /// the other button. -1: none.</summary>
-    private static int ElbowTaken(int button, int over, int holding) =>
+    internal static int ElbowTaken(int button, int over, int holding) =>
         holding < 0 ? over : button == holding ? -1 : over >= 0 ? over : holding;
 
     private bool HoldElbowFree(int side) => hands[side] is { Releasing: false, Slap: false, Away: false } hold && hold.Weight > .9f && renderFrame - hold.Joints.Frame <= 3;

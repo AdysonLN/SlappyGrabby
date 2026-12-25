@@ -4,7 +4,7 @@ using Dalamud.Interface;
 namespace GrabbySlappy;
 
 public sealed partial class Plugin {
-    private sealed partial class OptionsWindow {
+    internal sealed partial class OptionsWindow {
         private enum Page { Favorites, General, Interface, Notifications, Keybinds, Grab, Walking, Consent, Undress, DPS, Toys, Sound, Stats, Dependencies }
         private static readonly (Page Page, string Chapter, string Label, FontAwesomeIcon Icon)[] Pages = {
             (Page.Favorites, "", "Favorites", FontAwesomeIcon.Star),

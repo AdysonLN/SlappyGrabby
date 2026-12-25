@@ -23,7 +23,7 @@ public sealed partial class Plugin {
     private const float CollideReach = 0.9f;     // (m from a shaft's base: bumped into)
     private const int CollideMost = 10;
 
-    private sealed class CollideShape {
+    internal sealed class CollideShape {
         public (Vector3 A, Vector3 B, float RA, float RB)[] Sticks = Array.Empty<(Vector3, Vector3, float, float)>();   // (its own model space, as drawn)
         public Vector4[] Balls = Array.Empty<Vector4>();   // (its skin: each ball's middle and how big - its own model space, as drawn)
         public int BallCount;
@@ -41,7 +41,7 @@ public sealed partial class Plugin {
     };
 
     /// <summary>A body's skin thinned out, at rest: the points, each with the bones that carry it.</summary>
-    private sealed class CollideSkin {
+    internal sealed class CollideSkin {
         public int[] Bones = Array.Empty<int>();            // (the bones any point's on: into the cloud's names)
         public (int From, int Count, Vector3 Normal, int Main, float R)[] Points = Array.Empty<(int, int, Vector3, int, float)>();   // (R: the ball under it)
         public (int Bone, float Weight, Vector3 Local)[] Carried = Array.Empty<(int, float, Vector3)>();   // (each point's bones: which of Bones, how much, where against it)
@@ -208,7 +208,7 @@ public sealed partial class Plugin {
     private Quaternion[] collideTurn = Array.Empty<Quaternion>(), collideSpin = Array.Empty<Quaternion>();
     private bool[] collideOk = Array.Empty<bool>();
 
-    private static float Mean(Vector3 v) => (MathF.Abs(v.X) + MathF.Abs(v.Y) + MathF.Abs(v.Z)) / 3f;
+    internal static float Mean(Vector3 v) => (MathF.Abs(v.X) + MathF.Abs(v.Y) + MathF.Abs(v.Z)) / 3f;
 
     /// <summary>A body's skin thinned out, at rest: its points gathered a few centimetres at a time (each side of a thin
     /// part - facing the other way - its own), one point for each lot: where their middle is, which way they face, and

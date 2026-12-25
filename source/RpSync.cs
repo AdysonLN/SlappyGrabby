@@ -15,7 +15,7 @@ public sealed partial class Plugin {
     private const int RpSentLength = 24, RpSentNow = 33;   // (at least; as many as there are now)
 
     /// <summary>One of a pair's, as they said.</summary>
-    private readonly record struct RpSaid(int Number, string Type, int Side, float Fill, bool Lit, bool Fizzy, int Doing, int Said, int Target, Vector3 Liquid, Vector3 At, float Yaw, SignEditData Edit, int Pose, float Life, float Lips, float Strength, bool Ice, int Pace, bool Held, bool Uncapped, int Touched, int Host, string Key, string Drink);
+    internal readonly record struct RpSaid(int Number, string Type, int Side, float Fill, bool Lit, bool Fizzy, int Doing, int Said, int Target, Vector3 Liquid, Vector3 At, float Yaw, SignEditData Edit, int Pose, float Life, float Lips, float Strength, bool Ice, int Pace, bool Held, bool Uncapped, int Touched, int Host, string Key, string Drink);
 
     private string RpState() {
         rpTelling.Clear();
@@ -54,7 +54,7 @@ public sealed partial class Plugin {
             return text.Append(']').ToString();
     }
 
-    private static List<RpSaid> ReadRpProps(JsonElement d) {
+    internal static List<RpSaid> ReadRpProps(JsonElement d) {
         var all = new List<RpSaid>();
         if(!d.TryGetProperty("rpp", out var list) || list.ValueKind != JsonValueKind.Array) return all;
         foreach(var one in list.EnumerateArray()) {
@@ -64,7 +64,7 @@ public sealed partial class Plugin {
         return all;
     }
 
-    private static RpSaid? ReadRpProp(JsonElement one) {
+    internal static RpSaid? ReadRpProp(JsonElement one) {
             if(one.ValueKind != JsonValueKind.Array || one.GetArrayLength() < RpSentLength || one[1].ValueKind != JsonValueKind.String || one[1].GetString() is not { Length: > 3 and < 24 } type) return null;
             var v = new float[RpSentNow];
             (v[24], v[26]) = (1, -1);                        // (an older plugin says nothing of a strength, and has no ice)
@@ -81,7 +81,7 @@ public sealed partial class Plugin {
 
     /// <summary>How a pair has moved and turned a prop's hand. They say so a few times a second: gone between smoothly, frame by
     /// frame - followed twice over, so that it neither jumps nor sets off with a jerk.</summary>
-    private sealed class RpEditSeen(SignEditData at) {
+    internal sealed class RpEditSeen(SignEditData at) {
         public SignEditData Goal = at, Shown = at;
         private SignEditData half = at;
         public void Step(float dt) {
@@ -98,7 +98,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>How full a pair's is. Turned over, it runs out here as it does there, in its own time.</summary>
-    private static void RpTakeFill(RpItem item, float said, float dt = 0) {
+    internal static void RpTakeFill(RpItem item, float said, float dt = 0) {
         var p = item.P;
         // (all at once empty, and it's not been seen turned over: that's on its way - the hand's a little behind what they said)
         if(dt > 0 && said <= 0 && p.Fill > .02f && !item.Flipped && (item.EmptyFor += dt) < 1.2f) return;
@@ -112,7 +112,7 @@ public sealed partial class Plugin {
     private readonly Dictionary<(string Uid, int Number), int> rpSaidOf = new();     // (this frame: where in what they've said)
     private readonly Dictionary<(string Uid, int Number), RpItem> rpTheirs = new();
 
-    private static void ReceiveRpProps(RemotePlayer remote, JsonElement d) {
+    internal static void ReceiveRpProps(RemotePlayer remote, JsonElement d) {
         // (too much to say at once: as they were)
         if(d.TryGetProperty("rpk", out var kept) && kept.ValueKind == JsonValueKind.Number) return;
         remote.RpProps = RpHearAll(remote, d);

@@ -24,7 +24,7 @@ public sealed partial class Plugin {
     private readonly HashSet<nint> foreignShooters = new();   // (the bone update's: who's coming that isn't with you)
     private const uint KeptCloneOwner = uint.MaxValue;
 
-    private sealed class KeptBlob {
+    internal sealed class KeptBlob {
         public nint Shooter;                     // (whose it is)
         public double ExpireAt = double.MaxValue;   // (someone's not in your DPS group: gone then - 5 minutes)
         public double SyncLocalAt = -1;          // (when it landed here - for a pair who sends what's on them: CumKeepSync.cs)
@@ -47,7 +47,7 @@ public sealed partial class Plugin {
         public ushort Race;                      // (the race the body was read as then - another: not put back)
     }
 
-    private sealed class KeptPoint {
+    internal sealed class KeptPoint {
         public int State;                        // (2 on skin, 3 lying still - the floor, 4 hanging off the point From)
         public Vector3 At, Normal = Vector3.UnitY;   // (lying: world; hanging: off From, in the body's own turn and size)
         public float Width;
@@ -57,7 +57,7 @@ public sealed partial class Plugin {
         public OwnPoint? Own;                    // (...and right where it landed: KeptBlob's Own)
     }
 
-    private sealed class KeptStrand {
+    internal sealed class KeptStrand {
         public nint Shooter;
         public double ExpireAt = double.MaxValue;
         public double SyncLocalAt = -1;          // (when it landed here - for a pair who sends what's on them: CumKeepSync.cs)
@@ -75,7 +75,7 @@ public sealed partial class Plugin {
         public (Vector3 From, Vector3 Off, Vector3 Up)[] Drawn = Array.Empty<(Vector3, Vector3, Vector3)>();   // (where it'd be not pulled, how far off that it was, and its facing)
     }
 
-    private sealed class KeptGroup {
+    internal sealed class KeptGroup {
         public uint Owner;                       // (0: the floor)
         public Vector3 Anchor;
         public readonly List<KeptBlob> Blobs = new();
@@ -110,7 +110,7 @@ public sealed partial class Plugin {
     private volatile bool keptCleanSelfAsked;
     private readonly System.Collections.Concurrent.ConcurrentQueue<nint> keptCleanActorsAsked = new();   // (an actor of yours wiped clean - the heart's Clean up while it's controlled; GPose's over IPC)
 
-    private static bool KeptSlot(nint leashed) => leashed >= 20 && leashed <= 37;   // (the kept cum's - and the flood's, CumFlood.cs)
+    internal static bool KeptSlot(nint leashed) => leashed >= 20 && leashed <= 37;   // (the kept cum's - and the flood's, CumFlood.cs)
 
     /// <summary>The owner a body's kept by: the test copy one of its own, anyone else their game id. 0: nobody there (any more).</summary>
     private unsafe uint KeptOwnerOf(nint actor) {
@@ -127,14 +127,14 @@ public sealed partial class Plugin {
     private const uint KeptNoIdOwner = 0xF1000000;
 
     /// <summary>Drawn as a Lalafell right now (not just not drawn for a moment, with a Lalafell's settings under another look).</summary>
-    private static bool KeptLeftOut(nint actor) => DrawOf(actor) != 0 && DrawnLalafell(actor);
+    internal static bool KeptLeftOut(nint actor) => DrawOf(actor) != 0 && DrawnLalafell(actor);
 
     private KeptGroup KeptGroupFor(string key, uint owner, Vector3 anchor) {
         if(!keptGroups.TryGetValue(key, out var g)) keptGroups[key] = g = new KeptGroup { Owner = owner, Anchor = anchor, Born = clock.Elapsed.TotalSeconds };
         return g;
     }
 
-    private static string FloorKey(Vector3 at) => $"f{(int)MathF.Floor(at.X / KeptFloorCell)},{(int)MathF.Floor(at.Z / KeptFloorCell)}";
+    internal static string FloorKey(Vector3 at) => $"f{(int)MathF.Floor(at.X / KeptFloorCell)},{(int)MathF.Floor(at.Z / KeptFloorCell)}";
 
     private void KeptAdded(string key, object item) {
         // (whose: theirs not in your group - lasts five minutes)
@@ -295,7 +295,7 @@ public sealed partial class Plugin {
     /// no such point. Sent: a pair's, as they sent it - any worn piece of theirs (the pieces' numbers are each screen's own),
     /// and what was worn in front of it known only as nothing (WornThen empty) or as something (null: shown as they show it) -
     /// CumKeepSync.cs.</summary>
-    private readonly record struct KeptAnchor(bool Known, Vector3 Rest, Vector3 Normal, bool OwnSkin, int Model, int[]? WornThen, bool Sent = false);
+    internal readonly record struct KeptAnchor(bool Known, Vector3 Rest, Vector3 Normal, bool OwnSkin, int Model, int[]? WornThen, bool Sent = false);
 
     private const float KeptOnSkinMost = 0.02f;    // (m at rest: the skin's read a point every centimetre or so)
     private const float KeptOnWornMost = 0.015f;   // (m at rest: the same piece - the thinning may keep a point of it a little off)
@@ -305,7 +305,7 @@ public sealed partial class Plugin {
     private int keptBack, keptWornOver, keptNothingNear;
 
     /// <summary>Where a skin point sits on the body at rest, and what it is - not Known: no such point.</summary>
-    private static KeptAnchor KeptAnchorOf(SkinCloud cloud, int vertex) {
+    internal static KeptAnchor KeptAnchorOf(SkinCloud cloud, int vertex) {
         if(vertex < 0 || vertex >= cloud.Vertices.Count) return default;
         var v = cloud.Vertices[vertex];
         var normal = SafeNormal(v.RestNormal, Vector3.Zero);
@@ -324,7 +324,7 @@ public sealed partial class Plugin {
     /// <summary>The point a kept one goes on in a new reading: the nearest of the same kind that cum sticks to, facing
     /// about the same way (not round a fold onto the other side of it) - -1: none that near, or skin with something worn
     /// right over it (<paramref name="wornOver"/>).</summary>
-    private static int KeptPlace(SkinCloud cloud, KeptAnchor anchor, out bool wornOver) {
+    internal static int KeptPlace(SkinCloud cloud, KeptAnchor anchor, out bool wornOver) {
         wornOver = false;
         if(!anchor.Known) return -1;
         var most = anchor.OwnSkin ? KeptOnSkinMost : KeptOnWornMost;
@@ -345,7 +345,7 @@ public sealed partial class Plugin {
     /// <summary>The worn pieces right in front of a spot of skin at rest: out along its facing (to 2.5 cm), and a little
     /// to each side of that line - a garment's points can be a couple of centimetres apart, none of them right on it -
     /// null: none.</summary>
-    private static int[]? KeptWornAlong(SkinCloud cloud, Vector3 rest, Vector3 normal) {
+    internal static int[]? KeptWornAlong(SkinCloud cloud, Vector3 rest, Vector3 normal) {
         if(normal == Vector3.Zero) return null;
         var side = SafeNormal(Vector3.Cross(normal, MathF.Abs(normal.Y) < 0.9f ? Vector3.UnitY : Vector3.UnitX), Vector3.UnitX) * 0.007f;
         var side2 = Vector3.Cross(normal, side);   // (as long: the facing's one long, square to it)
@@ -361,7 +361,7 @@ public sealed partial class Plugin {
 
     /// <summary>Something worn right over a spot of skin at rest that wasn't there when the cum was kept - a top put on
     /// over it. What was there already (a neckline, a strap beside it, that the cum landed next to) doesn't count.</summary>
-    private static bool KeptWornOver(SkinCloud cloud, KeptAnchor anchor) {
+    internal static bool KeptWornOver(SkinCloud cloud, KeptAnchor anchor) {
         var now = KeptWornAlong(cloud, anchor.Rest, anchor.Normal);
         if(now == null) return false;
         foreach(var piece in now) if(anchor.WornThen == null || Array.IndexOf(anchor.WornThen, piece) < 0) return true;
@@ -425,7 +425,7 @@ public sealed partial class Plugin {
     /// nothing near): hidden till the next reading - it takes no stand-in meanwhile.</summary>
     private bool KeptHiddenNow(nint body, int read) => skins.TryGetValue(body, out var cloud) && cloud.Done && cloud.Read == read;
 
-    private static bool KeptStrandLost(KeptStrand s) {
+    internal static bool KeptStrandLost(KeptStrand s) {
         foreach(var p in s.P) if(p.State == 2 && p.Vertex < 0) return true;
         return false;
     }
@@ -763,7 +763,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Where a stand-in goes for these pieces (their middle) and how big (to take in the furthest, and then some).</summary>
-    private static (Vector3 Spot, float Size) KeptSpread(List<Vector3> where) {
+    internal static (Vector3 Spot, float Size) KeptSpread(List<Vector3> where) {
         if(where.Count == 0) return (default, 2f);
         var middle = Vector3.Zero;
         foreach(var w in where) middle += w;
@@ -783,12 +783,12 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The stand-in's blobs from <paramref name="from"/> on folded away - nothing, out of sight.</summary>
-    private static unsafe void FoldBlobs(FFXIVClientStructs.Havok.Animation.Rig.hkaPose* pose, int from, Vector3 standAt, Quaternion toModel, float standScale, Vector3 spot) {
+    internal static unsafe void FoldBlobs(FFXIVClientStructs.Havok.Animation.Rig.hkaPose* pose, int from, Vector3 standAt, Quaternion toModel, float standScale, Vector3 spot) {
         for(var k = from; k < ShotPerStandIn; k++) PutShotBone(pose, k, standAt, toModel, standScale, spot, Quaternion.Identity, new Vector3(0.0001f));
     }
 
     /// <summary>The stand-in's strands from tube <paramref name="from"/> on folded away.</summary>
-    private static unsafe void FoldTubes(FFXIVClientStructs.Havok.Animation.Rig.hkaPose* pose, int from, Vector3 standAt, Quaternion toModel, float standScale, Vector3 spot) {
+    internal static unsafe void FoldTubes(FFXIVClientStructs.Havok.Animation.Rig.hkaPose* pose, int from, Vector3 standAt, Quaternion toModel, float standScale, Vector3 spot) {
         for(var t = from; t < StrandTubes; t++)
             for(var k = 0; k < StrandPoints; k++) PutStrandBone(pose, t * 5 + k, standAt, toModel, standScale, spot, Quaternion.Identity, 0.0001f, k);
     }

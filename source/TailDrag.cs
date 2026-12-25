@@ -19,7 +19,7 @@ namespace GrabbySlappy;
 //   - Sent with the hand ("td", and its "g"): their screen knows it's a drag, not a plain hold - they're walked after you
 //     (WalkWithPair.cs). An older client takes it as a plain hold on the tail: nobody walks.
 public sealed partial class Plugin {
-    private sealed class TailDragOne {
+    internal sealed class TailDragOne {
         public HandHold Hold = null!;
         public nint Real;                    // (who - the real one, not a copy)
         public string Name = string.Empty;

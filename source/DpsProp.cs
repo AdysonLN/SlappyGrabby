@@ -46,7 +46,7 @@ public sealed partial class Plugin {
     internal bool DpsPropInHands => dpsPropOn && config.DpsToyHole is DpsPropLeftHand or DpsPropRightHand or DpsPropBothHands;
 
     /// <summary>The toy's shaft, for your hands to hold: the stand-in it's on, its joints and tip (world) and how thick.</summary>
-    private sealed class PropShaft {
+    internal sealed class PropShaft {
         public nint Actor;
         public Vector3[] Points = Array.Empty<Vector3>();
         public Quaternion Turn = Quaternion.Identity;
@@ -76,7 +76,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>That offset in the world: your right, up and forward, as you're turned.</summary>
-    private static Vector3 DpsPropOffsetWorld(Vector3 by, Quaternion turn) =>
+    internal static Vector3 DpsPropOffsetWorld(Vector3 by, Quaternion turn) =>
         Vector3.Transform(new Vector3(-by.X, by.Y, by.Z), turn);   // (the game's x is left: right is -x)
 
     /// <summary>Your head's directions in the world: the body's, turned as the head's turned from how it rests (looking
@@ -154,7 +154,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A bone of the prop's skeleton as it rests, in the model's space (its parents' rests on top of its own).</summary>
-    private static unsafe (Vector3 At, Quaternion Turn) DpsPropRest(hkaPose* pose, int index) {
+    internal static unsafe (Vector3 At, Quaternion Turn) DpsPropRest(hkaPose* pose, int index) {
         var skeleton = pose->Skeleton;
         var at = Vector3.Zero;
         var turn = Quaternion.Identity;

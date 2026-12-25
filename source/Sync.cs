@@ -86,7 +86,7 @@ public sealed partial class Plugin {
         if(badStateSaid.Add($"{uid} {part}")) Log.Warning(ex, $"[sync] pair {uid}: their {part} couldn't be read - the rest is taken");
     }
 
-    private sealed class PeerInfo {
+    internal sealed class PeerInfo {
         public bool Online;
         public string Ident = string.Empty, Zone = string.Empty;
         public bool AnimReady;   // (a plugin like Plappy runs there - kept here: a remote is dropped with each new body, and their next state may be 30 s off - AnimSync.cs)
@@ -160,7 +160,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The character logged in (its content id - the same across renames / world visits); 0: none.</summary>
-    private static unsafe ulong LocalCharacterId() {
+    internal static unsafe ulong LocalCharacterId() {
         if(Objects.LocalPlayer == null) return 0;
         var state = FFXIVClientStructs.FFXIV.Client.Game.UI.PlayerState.Instance();
         return state != null && state->IsLoaded ? state->ContentId : 0;
@@ -304,7 +304,7 @@ public sealed partial class Plugin {
         SayAutoOff();
     }
 
-    private static int NewSyncSession() => Random.Shared.Next(1, int.MaxValue);
+    internal static int NewSyncSession() => Random.Shared.Next(1, int.MaxValue);
 
     /// <summary>A pair's state, and the connection it's from: a new one has nothing of yours yet. (Someone new to you gets
     /// it anyway if they're an auto pair - ReceiveAutoPairs.)</summary>
@@ -316,14 +316,14 @@ public sealed partial class Plugin {
         pairSessions[uid] = session;
     }
 
-    private static bool ValidSyncUid(string uid) {
+    internal static bool ValidSyncUid(string uid) {
         if(uid.Length != 10) return false;
         foreach(var c in uid)
             if(c is 'I' or 'O' || c is not (>= 'A' and <= 'Z' or >= '2' and <= '9')) return false;
         return true;
     }
 
-    private enum PairAccess { None, Direct, Auto }
+    internal enum PairAccess { None, Direct, Auto }
 
     private PairAccess SenderAccess(string uid) {
         if(!config.Enabled || !config.SyncEnabled || syncUid.Length == 0 || uid == syncUid || !ValidSyncUid(uid)) return PairAccess.None;
@@ -490,12 +490,12 @@ public sealed partial class Plugin {
 
     // (a text field on the sync card: a darker ground and an edge - the card is the theme's field colour, a plain field
     // doesn't show on it)
-    private static void CardFieldBegin() {
+    internal static void CardFieldBegin() {
         ImGui.PushStyleColor(ImGuiCol.FrameBg, ImGui.GetColorU32(ImGuiCol.WindowBg));
         ImGui.PushStyleVar(ImGuiStyleVar.FrameBorderSize, 1f);
     }
 
-    private static void CardFieldEnd() { ImGui.PopStyleVar(); ImGui.PopStyleColor(); }
+    internal static void CardFieldEnd() { ImGui.PopStyleVar(); ImGui.PopStyleColor(); }
 
     private float IconButtonWidth(FontAwesomeIcon icon) {
         SharpFonts.PushIcon();
@@ -505,12 +505,12 @@ public sealed partial class Plugin {
     }
 
     // All lists share the same three controls: settings, sound and pause.
-    private static float PairButtonWidth() => MathF.Ceiling(ImGui.GetFrameHeight() * 1.25f);
+    internal static float PairButtonWidth() => MathF.Ceiling(ImGui.GetFrameHeight() * 1.25f);
 
-    private static float PairButtonsWidth() =>
+    internal static float PairButtonsWidth() =>
         3 * PairButtonWidth() + 2 * ImGui.GetStyle().ItemSpacing.X;
 
-    private static bool PairButton(string id, FontAwesomeIcon icon, Vector4? tint = null, float width = 0) {
+    internal static bool PairButton(string id, FontAwesomeIcon icon, Vector4? tint = null, float width = 0) {
         var at = ImGui.GetCursorScreenPos();
         var size = new Vector2(width > 0 ? width : PairButtonWidth(), ImGui.GetFrameHeight());
         var clicked = ImGui.InvisibleButton("##" + id, size);
@@ -524,10 +524,10 @@ public sealed partial class Plugin {
         return clicked;
     }
 
-    private static bool PairPauseButton(bool paused) =>
+    internal static bool PairPauseButton(bool paused) =>
         PairButton("pause", paused ? FontAwesomeIcon.Play : FontAwesomeIcon.Pause, paused ? SettingsWindow.Amber : null);
 
-    private static bool BeginPairsTable(string id, bool direct) {
+    internal static bool BeginPairsTable(string id, bool direct) {
         const ImGuiTableFlags flags = ImGuiTableFlags.SizingFixedFit;
         if(!ImGui.BeginTable(id, direct ? 4 : 3, flags, new Vector2(ImGui.GetContentRegionAvail().X, 0))) return false;
         ImGui.TableSetupColumn("Name", ImGuiTableColumnFlags.WidthStretch);
@@ -538,7 +538,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A small button with an icon (FontAwesome) on it - tinted, if a colour's given.</summary>
-    private static bool IconButton(string id, Dalamud.Interface.FontAwesomeIcon icon, Vector4? tint = null, float width = 0) {
+    internal static bool IconButton(string id, Dalamud.Interface.FontAwesomeIcon icon, Vector4? tint = null, float width = 0) {
         SharpFonts.PushIcon();
         if(tint is { } colour) ImGui.PushStyleColor(ImGuiCol.Text, colour);
         var clicked = ImGui.Button($"{icon.ToIconString()}##{id}", new Vector2(width, 0));
@@ -553,7 +553,7 @@ public sealed partial class Plugin {
     }
 
     // (text from the server / pairs: at most this long - an ident, a code, a key; nothing longer is ever sent)
-    private static string Str(JsonElement e, string name) =>
+    internal static string Str(JsonElement e, string name) =>
         e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String && v.GetString() is { Length: <= 200 } text ? text : string.Empty;
 
     private void SendPairs() {
@@ -575,9 +575,9 @@ public sealed partial class Plugin {
         return Convert.ToHexString(hash, 0, 12);
     }
 
-    private static string FormatUid(string uid) => uid.Length == 10 ? uid[..5] + "-" + uid[5..] : uid;
+    internal static string FormatUid(string uid) => uid.Length == 10 ? uid[..5] + "-" + uid[5..] : uid;
 
-    private static string CleanUid(string text) {
+    internal static string CleanUid(string text) {
         var clean = new string(text.ToUpperInvariant().Where(char.IsLetterOrDigit).ToArray());
         return ValidSyncUid(clean) ? clean : string.Empty;
     }
@@ -668,7 +668,7 @@ public sealed partial class Plugin {
     private float pairContentHeight;
     private readonly PairListSizing pairSizing = new();
 
-    private sealed class PairListSizing {
+    internal sealed class PairListSizing {
         private float height, minimum, maximum = float.MaxValue;
         private float windowHeight, requested;
         private bool dirty;
@@ -751,7 +751,7 @@ public sealed partial class Plugin {
 
     private string pairSearch = string.Empty;
 
-    private static void BeginPairRow(float width) {
+    internal static void BeginPairRow(float width) {
         ImGui.TableNextRow();
         ImGui.TableNextColumn();
         var padding = ImGui.GetStyle().CellPadding;
@@ -761,7 +761,7 @@ public sealed partial class Plugin {
             ImGui.TableSetBgColor(ImGuiTableBgTarget.RowBg0, ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 0.085f)));
     }
 
-    private static bool PairName(string name, float labelX) {
+    internal static bool PairName(string name, float labelX) {
         var at = ImGui.GetCursorScreenPos();
         var size = new Vector2(MathF.Max(1f, ImGui.GetContentRegionAvail().X), ImGui.GetFrameHeight());
         var clicked = ImGui.InvisibleButton("##name", size);
@@ -810,7 +810,7 @@ public sealed partial class Plugin {
         return true;
     }
 
-    private static void PairCode(string uid) {
+    internal static void PairCode(string uid) {
         var code = FormatUid(uid);
         var at = ImGui.GetCursorScreenPos();
         var height = ImGui.GetFrameHeight();

@@ -10,7 +10,7 @@ namespace GrabbySlappy;
 // (the arm holds it there), looking at you. Back - the selfie turned round: the camera on the phone held out in front,
 // looking away from you the way you turn it. (Kept in third person meanwhile - close in, the game switched to first person.)
 public sealed partial class Plugin {
-    private unsafe delegate void GetCameraPositionDelegate(nint camera, nint target, Vector3* position, byte swapPerson);
+    internal unsafe delegate void GetCameraPositionDelegate(nint camera, nint target, Vector3* position, byte swapPerson);
     private Hook<GetCameraPositionDelegate>? getCameraPositionHook;
     private readonly HookOriginal<GetCameraPositionDelegate> getCameraPositionOriginal = new();
     private bool phoneCameraHookFailed;
@@ -88,7 +88,7 @@ public sealed partial class Plugin {
         }
     }
 
-    private static unsafe float* LookAtLift(nint camera, int offset) => camera == 0 ? null : (float*)((byte*)camera + offset);
+    internal static unsafe float* LookAtLift(nint camera, int offset) => camera == 0 ? null : (float*)((byte*)camera + offset);
 
     /// <summary>The game's look-at height: nothing for now (kept to put back) - so the camera orbits the face we give it,
     /// whatever your height or Cammy's setting.</summary>

@@ -13,7 +13,7 @@ public sealed partial class Plugin {
 
     /// <summary>How long till the next: mostly a quarter of a minute to most of one, now and then another drag right after. With more
     /// of them, a little less between.</summary>
-    private static double RpAutoWait(Random by, int many) => by.NextDouble() < .14 ? 1.6 + 2.6 * by.NextDouble() : (11 + 34 * Math.Pow(by.NextDouble(), 1.6)) / (1 + .35 * (many - 1));
+    internal static double RpAutoWait(Random by, int many) => by.NextDouble() < .14 ? 1.6 + 2.6 * by.NextDouble() : (11 + 34 * Math.Pow(by.NextDouble(), 1.6)) / (1 + .35 * (many - 1));
 
     private void RpAutoSet(RpItem item, bool on) {
         (item.Auto, item.AutoLit) = (on, false);

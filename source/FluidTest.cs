@@ -17,7 +17,7 @@ public sealed partial class Plugin {
     internal const string SquirtType = "squirt", MilkType = "milk";
     private static readonly nint SquirtSlot = 45, MilkSlot = 46;
 
-    private sealed class FluidDrop {
+    internal sealed class FluidDrop {
         public bool On, Down;
         public Vector3 At, Speed;
         public float Size, Floor;
@@ -26,7 +26,7 @@ public sealed partial class Plugin {
         public int Source;
     }
 
-    private sealed class FluidJet {
+    internal sealed class FluidJet {
         public double Start = -100, Stop = -100;   // (it flows between these)
         public Vector3 Aim;                        // (off the source's way: its own)
         public float Speed, Width;
@@ -36,7 +36,7 @@ public sealed partial class Plugin {
     // (a stream: one jet of fluid from the opening to where it lands - its length made of several of the model's jets,
     // end to end: the first the fluid of its first moments out, the next the fluid older than that...)
 
-    private sealed class FluidRun {
+    internal sealed class FluidRun {
         public readonly string Type;
         public readonly nint Slot;
         public readonly int Drops, Jets, JetBase;
@@ -78,7 +78,7 @@ public sealed partial class Plugin {
         return RemoteFor(who)?.Fluids ?? new FluidLook();
     }
 
-    private static FluidLook FluidLookFrom(Settings c) {
+    internal static FluidLook FluidLookFrom(Settings c) {
         {
             return new FluidLook {
                 SquirtSet = c.SquirtSpotSet, MilkSet = c.MilkSpotSet, SquirtSpot = c.SquirtSpot, MilkSpot = c.MilkSpot,
@@ -335,7 +335,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The way it shoots: the way given, tipped up or down by the aim set (degrees).</summary>
-    private static Vector3 FluidAim(FluidRun run, FluidLook look, Vector3 way) {
+    internal static Vector3 FluidAim(FluidRun run, FluidLook look, Vector3 way) {
         var pitch = (run.Type == SquirtType ? look.SquirtAim : look.MilkAim) * MathF.PI / 180f;
         var yaw = (run.Type == SquirtType ? look.SquirtSide : look.MilkSide) * MathF.PI / 180f;
         var flat = SafeNormal(new Vector3(way.X, 0, way.Z), Vector3.UnitZ);
@@ -569,7 +569,7 @@ public sealed partial class Plugin {
 
     /// <summary>One jet bone: its ring (k along the model, a tube round the origin along +Z) on the point - as PutStrandBone,
     /// for a model whose jets start past its drops' bones.</summary>
-    private static unsafe void PutFluidTubeBone(hkaPose* pose, int bone, Vector3 standAt, Quaternion toModel, float standScale, Vector3 point, Quaternion turn, float grow, int ring) {
+    internal static unsafe void PutFluidTubeBone(hkaPose* pose, int bone, Vector3 standAt, Quaternion toModel, float standScale, Vector3 point, Quaternion turn, float grow, int ring) {
         var index = LeashBoneN(pose, bone);
         var b = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
         if(b == null) return;

@@ -327,13 +327,13 @@ public sealed partial class Plugin {
         }
     }
 
-    private static string F3(Vector3 v) => FormattableString.Invariant($"{v.X}, {v.Y}, {v.Z}");
-    private static string Q4(Quaternion q) => FormattableString.Invariant($"{q.X}, {q.Y}, {q.Z}, {q.W}");
-    private static string BoneJson(Vector3 at, Quaternion turn, Vector3 scale) =>
+    internal static string F3(Vector3 v) => FormattableString.Invariant($"{v.X}, {v.Y}, {v.Z}");
+    internal static string Q4(Quaternion q) => FormattableString.Invariant($"{q.X}, {q.Y}, {q.Z}, {q.W}");
+    internal static string BoneJson(Vector3 at, Quaternion turn, Vector3 scale) =>
         $"{{\"Position\":\"{F3(at)}\",\"Rotation\":\"{Q4(turn)}\",\"Scale\":\"{F3(scale)}\"}}";
 
     /// <summary>A Brio .pose file of this actor as drawn now (null: no skeleton).</summary>
-    private static unsafe string? PoseJson(nint actor) {
+    internal static unsafe string? PoseJson(nint actor) {
         var draw = ((FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)actor)->GameObject.DrawObject;
         if(draw == null || draw->Object.GetObjectType() != FFXIVClientStructs.FFXIV.Client.Graphics.Scene.ObjectType.CharacterBase) return null;
         var skeleton = ((FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase*)draw)->Skeleton;
@@ -368,7 +368,7 @@ public sealed partial class Plugin {
     }
 
     // (a plain window, not a ZoomWindow: resizing it gives what's in it more or less room - text and buttons keep Dalamud's size)
-    private sealed class GposeWindow : Window {
+    internal sealed class GposeWindow : Window {
         private readonly Plugin plugin;
 
         public GposeWindow(Plugin plugin) : base("Slappy & Grabby - GPose###GrabbySlappyGpose", ImGuiWindowFlags.NoCollapse) {

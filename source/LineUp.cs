@@ -11,7 +11,7 @@ namespace GrabbySlappy;
 // spot's - the pussy's, the butthole's, or the lips' middle. Both animations held at their first frame while it's
 // measured, nothing of ours on the bones (no dangle, no DPS yet); then the DPS starts. Its end: the offset goes again.
 public sealed partial class Plugin {
-    private sealed class LineUpJob {
+    internal sealed class LineUpJob {
         public nint Partner;
         public string Ident = string.Empty;
         public int Which;
@@ -123,7 +123,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Their model drawn now (0: none).</summary>
-    private static unsafe nint DrawOf(nint actor) => actor == 0 ? 0 : (nint)((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)actor)->DrawObject;
+    internal static unsafe nint DrawOf(nint actor) => actor == 0 ? 0 : (nint)((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)actor)->DrawObject;
 
     /// <summary>(/slappy sync) everyone in a DPS around you: their animations started over together - on your screen.</summary>
     internal void AnimSyncCommand() {
@@ -152,17 +152,17 @@ public sealed partial class Plugin {
     private static readonly Vector3 LineUpMouthOffset = new(-0.00447f, -0.01078f, -0.00143f);
     private static readonly string[] LineUpLips = { "j_f_ulip_01_l", "j_f_ulip_01_r", "j_f_dlip_01_l", "j_f_dlip_01_r" };
 
-    private static string[] LineUpShaft(int which) => new[] { which == 2 ? "iv_ochinko_f" : "iv_ochinko_d" };
-    private static string[] LineUpHole(int which) => which switch { 0 => new[] { "iv_omanko" }, 1 => new[] { "iv_koumon" }, DpsTits => new[] { "j_mune_l", "j_mune_r" }, _ => LineUpLips };
+    internal static string[] LineUpShaft(int which) => new[] { which == 2 ? "iv_ochinko_f" : "iv_ochinko_d" };
+    internal static string[] LineUpHole(int which) => which switch { 0 => new[] { "iv_omanko" }, 1 => new[] { "iv_koumon" }, DpsTits => new[] { "j_mune_l", "j_mune_r" }, _ => LineUpLips };
 
     internal bool LineUpBusy => lineUp != null;
     internal bool LineUpFor(nint actor) => lineUp is { } job && (actor == job.Partner || actor == (Objects.LocalPlayer?.Address ?? 0));
 
-    private static string HeelsSet(Vector3 offset, float degrees) => string.Create(System.Globalization.CultureInfo.InvariantCulture,
+    internal static string HeelsSet(Vector3 offset, float degrees) => string.Create(System.Globalization.CultureInfo.InvariantCulture,
         $"/heels temp set height {offset.Y:0.#####} forward {offset.Z:0.#####} left {offset.X:0.#####} rotate {degrees:0.###} silent");
     private const string HeelsReset = "/heels temp reset";
 
-    private static bool Heels(string command) {
+    internal static bool Heels(string command) {
         try { return Commands.ProcessCommand(command); } catch(Exception) { return false; }
     }
 
@@ -323,7 +323,7 @@ public sealed partial class Plugin {
         lineUpFrozen.Clear();
     }
 
-    private static unsafe List<nint> AnimationControls(nint actor, bool includeEasedOut = false) {
+    internal static unsafe List<nint> AnimationControls(nint actor, bool includeEasedOut = false) {
         var result = new List<nint>();
         if(actor == 0) return result;
         var draw = ((FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)actor)->GameObject.DrawObject;
@@ -345,7 +345,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The middle of these bones (world) - as the game posed them - and which way the character faces.</summary>
-    private static unsafe bool BonesCenter(nint actor, string[] names, out Vector3 center, out float yaw) {
+    internal static unsafe bool BonesCenter(nint actor, string[] names, out Vector3 center, out float yaw) {
         center = Vector3.Zero;
         yaw = 0;
         if(actor == 0) return false;
@@ -509,14 +509,14 @@ public sealed partial class Plugin {
         return float.IsFinite(shift.X + shift.Y + shift.Z) && shift.Length() < 0.1f ? shift : Vector3.Zero;
     }
 
-    private static float AngleDelta(float a, float b) {
+    internal static float AngleDelta(float a, float b) {
         var delta = (a - b) % MathF.Tau;
         if(delta > MathF.PI) delta -= MathF.Tau;
         if(delta < -MathF.PI) delta += MathF.Tau;
         return delta;
     }
 
-    private static float WrapDegrees(float degrees) {
+    internal static float WrapDegrees(float degrees) {
         var wrapped = (degrees + 180f) % 360f;
         if(wrapped < 0) wrapped += 360f;
         return wrapped - 180f;

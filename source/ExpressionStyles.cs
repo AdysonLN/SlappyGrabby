@@ -78,17 +78,17 @@ public sealed partial class Plugin {
     /// <summary>An expression style: its face (poses mixed, parts of them turned up or down), and how it moves - the
     /// eyes' flutter (rolled-up eyes), the jaw and tongue's sway, how hard a thrust kicks through it, blinks or not.</summary>
     // IDs go into presets and sync. Keep them stable when reordering or renaming the menu.
-    private sealed record ExprStyle(int Id, string Name, FaceDelta[] Face, float Flutter, float Sway, float Kick, bool Blinks, bool CapturedTongue, FacePreview? Preview = null);
+    internal sealed record ExprStyle(int Id, string Name, FaceDelta[] Face, float Flutter, float Sway, float Kick, bool Blinks, bool CapturedTongue, FacePreview? Preview = null);
 
     // (parts of a face, by its bones: for turning one up or down in a mix)
-    private static string FacePart(string bone) =>
+    internal static string FacePart(string bone) =>
         bone.StartsWith("j_f_bero") ? "tongue" : bone is "j_f_ago" or "j_ago" or "j_f_dago" ? "jaw" : bone.StartsWith("j_f_eye") ? "eyes" :
         bone.Contains("mab") ? "lids" : bone.Contains("ulip") || bone.Contains("uslip") || bone.Contains("umlip") ? "upperlip" :
         bone.Contains("dlip") || bone.Contains("dslip") || bone.Contains("dmlip") ? "lowerlip" :
         bone.Contains("mayu") || bone.Contains("miken") ? "brows" : "cheeks";
 
     /// <summary>Poses mixed into one: each's change taken that far (its parts turned up or down - "jaw=0.5,eyes=0").</summary>
-    private static FaceDelta[] MixFace(params (FaceDelta[] Pose, float Weight, string Parts)[] mix) {
+    internal static FaceDelta[] MixFace(params (FaceDelta[] Pose, float Weight, string Parts)[] mix) {
         var order = new List<string>();
         var moves = new Dictionary<string, (Vector3 Move, Quaternion Turn, Vector3 Size)>();
         foreach(var (pose, weight, parts) in mix) {
@@ -118,7 +118,7 @@ public sealed partial class Plugin {
         foreach(var style in ExprStyles) index.Add(style.Id, style);
         return index;
     });
-    private static ExprStyle? ReactiveStyle(int id) =>
+    internal static ExprStyle? ReactiveStyle(int id) =>
         id > 0 && StyleIds.Value.TryGetValue(id, out var style) ? style : null;
     private int exprStyleIndex;
     private static string[]? exprStyleNames;
@@ -209,7 +209,7 @@ public sealed partial class Plugin {
 
     // (the reactions on top of a style: these left to the style - its mouth, tongue, eyes and lids)
     private static HashSet<string>? styleKept;
-    private static HashSet<string> StyleKeptSet() {
+    internal static HashSet<string> StyleKeptSet() {
         var set = new HashSet<string>(MouthBoneSet());
         foreach(var d in FaceAhegao) if(d.Bone.Contains("lip") || d.Bone.Contains("mab") || d.Bone.StartsWith("j_f_eye")) set.Add(d.Bone);
         return set;
@@ -217,7 +217,7 @@ public sealed partial class Plugin {
 
     private static HashSet<string>? styleSkipMouth;
     /// <summary>What the reactions leave alone over a style: its own bones (and the mouth's, when it's in use).</summary>
-    private static HashSet<string> StyleSkip(HashSet<string>? mouth) {
+    internal static HashSet<string> StyleSkip(HashSet<string>? mouth) {
         styleKept ??= StyleKeptSet();
         if(mouth == null) return styleKept;
         if(styleSkipMouth == null) { styleSkipMouth = new HashSet<string>(styleKept); styleSkipMouth.UnionWith(mouth); }

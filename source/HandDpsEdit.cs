@@ -198,7 +198,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A move in the world onto the hand's offsets - each by how far the move goes its way.</summary>
-    private static void MoveHandEdit(HandStroke set, int mode, Vector3 move, Vector3 a, Vector3 b, Vector3 c) {
+    internal static void MoveHandEdit(HandStroke set, int mode, Vector3 move, Vector3 a, Vector3 b, Vector3 c) {
         float Along(Vector3 way) => way.LengthSquared() < 1e-8f ? 0f : Vector3.Dot(move, way) / way.LengthSquared();
         switch(mode) {
             case 0:
@@ -218,14 +218,14 @@ public sealed partial class Plugin {
         }
     }
 
-    private static void TurnPat(HandStroke set, Vector2 mouse, bool roll) {
+    internal static void TurnPat(HandStroke set, Vector2 mouse, bool roll) {
         if(roll) { set.PatRoll = Math.Clamp(set.PatRoll + mouse.X * 0.4f, -HandEditTurn, HandEditTurn); return; }
         set.PatTurn = Math.Clamp(set.PatTurn + mouse.X * 0.4f, -HandEditTurn, HandEditTurn);
         set.PatTilt = Math.Clamp(set.PatTilt + mouse.Y * 0.4f, -HandEditTurn, HandEditTurn);
     }
 
     /// <summary>(Ctrl held) the other hand's offsets for what this one's doing: the same, left and right the other way.</summary>
-    private static void MirrorHandEdit(HandStroke from, HandStroke to, int mode) {
+    internal static void MirrorHandEdit(HandStroke from, HandStroke to, int mode) {
         switch(mode) {
             case 0:
                 to.Left = -from.Left; to.Up = from.Up; to.Thick = from.Thick;

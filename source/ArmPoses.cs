@@ -9,7 +9,7 @@ namespace GrabbySlappy;
 // elbow's way round that line (model space: X your left, Y up, Z forward; the left arm - the right one mirrored).
 // The nearest examples to where the hand is going give the elbow - round the other body, not through it.
 public sealed partial class Plugin {
-    private sealed record ArmExample(string Name, bool Self, Vector3 Reach, Vector3 Pole);
+    internal sealed record ArmExample(string Name, bool Self, Vector3 Reach, Vector3 Pole);
 
     private static readonly ArmExample[] ArmExamples = {
         new("from behind, hands on the breasts", false, new(0.038f, -0.261f, 0.755f), new(0.821f, -0.525f, -0.224f)),
@@ -66,7 +66,7 @@ public sealed partial class Plugin {
     /// <summary>The elbow's way (round the shoulder-to-wrist line, model space) the examples give for a reach this way
     /// (<paramref name="reach"/>: shoulder to wrist) - the nearest few, blended; and how sure (0: no example near).
     /// <paramref name="self"/>: on yourself (else someone else).</summary>
-    private static Vector3 ArmExamplePole(Vector3 reach, int side, bool self, out float sure) {
+    internal static Vector3 ArmExamplePole(Vector3 reach, int side, bool self, out float sure) {
         sure = 0;
         if(reach.LengthSquared() < 1e-8f) return Vector3.Zero;
         var examples = MoreArmExamples ? ArmExamplesAll : ArmExamples;

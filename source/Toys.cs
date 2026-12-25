@@ -19,7 +19,7 @@ public sealed partial class Plugin {
 
     private ToyLink? toyLink;
     private readonly System.Collections.Generic.List<ToyLink> toyLinksClosing = new();   // (turned off / a new address: still stopping and saying goodbye)
-    private enum ToyHit { Plap, Slap }
+    internal enum ToyHit { Plap, Slap }
     // (an impact from the bone update, a slap - maybe from a hand landing: who to whom, how hard - sorted out on the UI side)
     private readonly ConcurrentQueue<(ToyHit Kind, nint From, nint On, float Size)> toyHits = new();
     // (how deep it's in - in you, yours in someone - from the bone update: this frame's deepest, and when)
@@ -41,7 +41,7 @@ public sealed partial class Plugin {
 
     /// <summary>Whose toy it is: your own character - in GPose, your GPose copy (never the GPose target that grabs for
     /// you: what's done to them isn't done to you).</summary>
-    private static Dalamud.Game.ClientState.Objects.Types.IGameObject? ToySelf() {
+    internal static Dalamud.Game.ClientState.Objects.Types.IGameObject? ToySelf() {
         var self = Objects.LocalPlayer;
         if(self == null || !Client.IsGPosing) return self;
         foreach(var obj in Objects)

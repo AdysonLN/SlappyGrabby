@@ -11,7 +11,7 @@ namespace GrabbySlappy;
 // the walk we choose. Their mods, outfit changes (Mare), Customize+, idle poses, emotes, footsteps, targeting: all their
 // own, as nothing stands in for them.
 public sealed partial class Plugin {
-    private sealed class HeldOne {
+    internal sealed class HeldOne {
         public Vector3 ServerAt;     // where the game would have put them (the server's) - eased back to as you let go
         public float Facing;         // how we turn them (held so, right up to drawing)
         public float ServerFacing;

@@ -15,12 +15,12 @@ namespace GrabbySlappy;
 // where they stand is lined up. Its lips aren't measured as drawn: they're on the other wherever the one moved stands, and
 // go with every move - it'd never come out lined up.
 public sealed partial class Plugin {
-    private enum AlignPart { Shaft, Pussy, Anus, Mouth, Breasts, LeftHand, RightHand }
+    internal enum AlignPart { Shaft, Pussy, Anus, Mouth, Breasts, LeftHand, RightHand }
 
     /// <summary>One asked for: which part of each (Which: the shaft's bone as the line-up picks it, by the spot), the spots
     /// they have, and how far off the other's the doer's belongs - in the giver's facing axes, as the line-up has it. Level:
     /// the mouth gets down to it by itself - the two points given level.</summary>
-    private sealed record AlignJob(AlignPart From, AlignPart To, int Which, DpsHole? FromHole, DpsHole? ToHole, Vector3 Off, int Asked, bool Level);
+    internal sealed record AlignJob(AlignPart From, AlignPart To, int Which, DpsHole? FromHole, DpsHole? ToHole, Vector3 Off, int Asked, bool Level);
 
     private const int AlignAskedFrames = 300;   // (not asked about for this many frames: not measured any more)
     private readonly ConcurrentDictionary<(nint Doer, nint Other, int Action), AlignJob> ipcAlignJobs = new();

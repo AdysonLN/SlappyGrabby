@@ -161,7 +161,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>0: they're on your left (your left hand toward them), 1: your right.</summary>
-    private static int SideToward(Vector3 me, float myYaw, Vector3 them) {
+    internal static int SideToward(Vector3 me, float myYaw, Vector3 them) {
         var myLeft = Vector3.Transform(Vector3.UnitX, Quaternion.CreateFromAxisAngle(Vector3.UnitY, myYaw));
         return Vector3.Dot(Horizontal(them - me), myLeft) >= 0 ? 0 : 1;
     }

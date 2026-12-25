@@ -73,7 +73,7 @@ public sealed partial class Plugin {
             $"measured, {LineUpHoleShift(who, which).Length() * 100:0.0} cm from the usual spot{(MeasuredCanal(who, which, hole, out _) ? ", the middle along its canal" : string.Empty)}";
     }
 
-    private sealed unsafe class BodyView(Plugin plugin) {
+    internal sealed unsafe class BodyView(Plugin plugin) {
         private const float Near = 0.05f;        // (m before the camera: a triangle with a corner nearer, or behind it, isn't drawn)
         private const int BlockVertices = 60000; // (ImGui's indices are 16 bits: a block of triangles uses at most this many vertices)
         private const int DepthSteps = 16384;    // (the body's depth cut in this many for the sort: about 0.1 mm each)

@@ -12,7 +12,7 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     internal enum RpMakeHow { InHand, Placed, Ready }
 
-    private sealed class RpMaking {
+    internal sealed class RpMaking {
         public required RpRecipes.Recipe R;
         public long Glass;
         public bool Placed, Dressed;
@@ -121,10 +121,10 @@ public sealed partial class Plugin {
         }
     }
 
-    private static string RpTopName(Top top) { foreach(var (its, word, _) in RpTopNames) if(its == top) return word; return string.Empty; }
+    internal static string RpTopName(Top top) { foreach(var (its, word, _) in RpTopNames) if(its == top) return word; return string.Empty; }
 
     /// <summary>What can be made in that glass: the one clicked.</summary>
-    private static RpRecipes.Recipe? RpDrawFor(string glass, float em) {
+    internal static RpRecipes.Recipe? RpDrawFor(string glass, float em) {
         RpRecipes.Recipe? picked = null;
         var n = RpRecipes.All.Count(r => r.Glass == glass);
         if(ImGui.BeginChild("##rpfor", new Vector2(17 * em, MathF.Min(n, 12) * ImGui.GetTextLineHeightWithSpacing() + 4), false))

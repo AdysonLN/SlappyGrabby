@@ -13,7 +13,7 @@ namespace GrabbySlappy;
 // Worked out flat, side on (forward / up, in the plane through the body and the spot), once for a spot; then the real
 // legs are put there every frame, and the back, neck and head do the rest as ever (Kiss.cs).
 public sealed partial class Plugin {
-    private struct KissLegs {
+    internal struct KissLegs {
         public bool Ok, Kneel;
         public float Step, Lean, Drop, Sit, KneeZ, Hinge, Miss;   // (lengths: of the body's size 1; Drop below 0: up on tiptoes by that much)
         public float Spread;                                      // (licking: each knee this far out to its side - size 1; 0: as ever)
@@ -28,7 +28,7 @@ public sealed partial class Plugin {
 
     /// <summary>How someone's legs are for kissing, kept from one kiss to the next: down on the knees, they stay down
     /// after a kiss (till they walk off) - and the next kiss takes them up or down from there, not from standing.</summary>
-    private sealed class KissStance {
+    internal sealed class KissStance {
         public KissLegs From, To;      // (going from one way of standing / kneeling to another...)
         public float T = 1f;           // (...this far along)
         public float W;                // (how far into any of it - 0: as the game has the legs)
@@ -68,21 +68,21 @@ public sealed partial class Plugin {
     private const float KissLickSpread = 0.27f, KissLickKneePast = 0.11f, KissLickKneeFar = 0.7f;
 
     // (the body side on, at rest - size 1: x forward, y up)
-    private struct KissSide {
+    internal struct KissSide {
         public Vector2 Hara, Hip, Knee, Ankle;
         public Vector2 S0, S1, S2, S3, S4;   // (up the back: hips' joint -> lower back -> upper back -> neck -> head -> lips)
         public float Thigh, Shin;
         public float Aside;                  // (how far to its side the hip's joint is)
     }
 
-    private static Vector2 Pitch(float angle, Vector2 v) {   // (a positive angle: forward and down)
+    internal static Vector2 Pitch(float angle, Vector2 v) {   // (a positive angle: forward and down)
         float c = MathF.Cos(angle), s = MathF.Sin(angle);
         return new Vector2(c * v.X + s * v.Y, -s * v.X + c * v.Y);
     }
 
-    private static float Wrap(float a) => a - MathF.Tau * MathF.Floor((a + MathF.PI) / MathF.Tau);
+    internal static float Wrap(float a) => a - MathF.Tau * MathF.Floor((a + MathF.PI) / MathF.Tau);
 
-    private static void SideBody(in KissSide b, Vector2 hips, ReadOnlySpan<float> ang, Span<Vector2> p, out float total) {
+    internal static void SideBody(in KissSide b, Vector2 hips, ReadOnlySpan<float> ang, Span<Vector2> p, out float total) {
         p[0] = hips;
         total = ang[0]; p[1] = p[0] + Pitch(total, b.S0);
         total += ang[1]; p[2] = p[1] + Pitch(total, b.S1);
@@ -93,7 +93,7 @@ public sealed partial class Plugin {
 
     /// <summary>The lean, side on (as Kiss.cs does it in the round): each joint a share of the way, the head turned to
     /// face the skin, the rest putting the lips back. Returns how far short the lips end up.</summary>
-    private static float SideReach(in KissSide b, Vector2 hips, Vector2 target, Vector2 facing, float[] most, Span<float> ang, out Vector2 headAt, out Vector2 lipsAt) {
+    internal static float SideReach(in KissSide b, Vector2 hips, Vector2 target, Vector2 facing, float[] most, Span<float> ang, out Vector2 headAt, out Vector2 lipsAt) {
         Span<Vector2> p = stackalloc Vector2[6];
         const float deg = MathF.PI / 180f;
         for(var j = 0; j < 5; j++) ang[j] = 0f;
@@ -129,7 +129,7 @@ public sealed partial class Plugin {
     /// <summary>For a hand: the back bent only as far as brings the shoulder (the end of the chain here) within reach of
     /// the spot - the hips' hinge and the two joints of the back; within reach already: not at all. Returns how far out
     /// of reach it's left.</summary>
-    private static float SideReachHand(in KissSide b, Vector2 hips, Vector2 target, float within, float[] most, Span<float> ang) {
+    internal static float SideReachHand(in KissSide b, Vector2 hips, Vector2 target, float within, float[] most, Span<float> ang) {
         Span<Vector2> p = stackalloc Vector2[6];
         const float deg = MathF.PI / 180f;
         for(var j = 0; j < 5; j++) ang[j] = 0f;
@@ -148,7 +148,7 @@ public sealed partial class Plugin {
         return MathF.Max(0f, Vector2.Distance(p[5], target) - within);
     }
 
-    private static float SideBowed(ReadOnlySpan<float> ang, float[] most, out float sum) {
+    internal static float SideBowed(ReadOnlySpan<float> ang, float[] most, out float sum) {
         const float deg = MathF.PI / 180f;
         var cost = 0f;
         sum = 0f;
@@ -158,12 +158,12 @@ public sealed partial class Plugin {
 
     /// <summary>The lick's shape, side on (positive: forward and down - the neck and the head back): the back bowed, the
     /// neck and the head bent back - as KissLickLean has it in the round.</summary>
-    private static float SideLickShape(int j) => j < 3 ? KissLickBow[j] : j == 3 ? -KissLickNeck : -KissLickHead;
+    internal static float SideLickShape(int j) => j < 3 ? KissLickBow[j] : j == 3 ? -KissLickNeck : -KissLickHead;
 
     /// <summary>Licking: the body in the lick's shape (KissLickLean), the back alone reaching - each joint at most the
     /// slack off its shape, the bottom of it first (the face kept up); the neck and the head held as the shape has them
     /// (the lick's own nod on them, about that, isn't planned for). Returns how far short the lips end up.</summary>
-    private static float SideReachLick(in KissSide b, Vector2 hips, Vector2 target, Span<float> ang, out Vector2 headAt, out Vector2 lipsAt) {
+    internal static float SideReachLick(in KissSide b, Vector2 hips, Vector2 target, Span<float> ang, out Vector2 headAt, out Vector2 lipsAt) {
         Span<Vector2> p = stackalloc Vector2[6];
         const float deg = MathF.PI / 180f;
         for(var j = 0; j < 5; j++) ang[j] = SideLickShape(j) * deg;
@@ -183,14 +183,14 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Licking: how far the back's been moved off the lick's shape.</summary>
-    private static float SideLickStrain(ReadOnlySpan<float> ang) {
+    internal static float SideLickStrain(ReadOnlySpan<float> ang) {
         const float deg = MathF.PI / 180f;
         var sum = 0f;
         for(var j = 0; j < 3; j++) { var part = (ang[j] - SideLickShape(j) * deg) / (KissLickSlack[j] * deg); sum += part * part; }
         return sum;
     }
 
-    private static float SideStrain(ReadOnlySpan<float> ang, float[] most) {
+    internal static float SideStrain(ReadOnlySpan<float> ang, float[] most) {
         const float deg = MathF.PI / 180f;
         var sum = 0f;
         for(var j = 0; j < 5; j++) {
@@ -203,7 +203,7 @@ public sealed partial class Plugin {
     /// <summary>Standing: where the hips' joint goes (and the knee, for what's in its way).</summary>
     private const float SquatShinMost = 50f * MathF.PI / 180f;   // (squatting: the shins tipped forward at most this far, radians)
 
-    private static Vector2 SideStanding(in KissSide b, float drop, float lean, float step, out Vector2 knee, bool straight = false) {
+    internal static Vector2 SideStanding(in KissSide b, float drop, float lean, float step, out Vector2 knee, bool straight = false) {
         var ankle = b.Ankle + new Vector2(step, 0f);
         var hip = ankle + Pitch(lean, b.Hip - b.Ankle) - new Vector2(straight ? 0f : 0.3f * drop, drop);
         // (squatting straight down, deep: the feet flat - the shins tipped forward no further than an ankle bends; past
@@ -221,14 +221,14 @@ public sealed partial class Plugin {
     }
 
     // (the knees spread wide: side on, the thigh's that much shorter)
-    private static float SideThigh(in KissSide b, float spread) =>
+    internal static float SideThigh(in KissSide b, float spread) =>
         spread > b.Aside ? MathF.Sqrt(MathF.Max(b.Thigh * b.Thigh - (spread - b.Aside) * (spread - b.Aside), 0.0001f)) : b.Thigh;
 
-    private static Vector2 SideKneeling(in KissSide b, float kneeZ, float sit, float spread = 0f) =>
+    internal static Vector2 SideKneeling(in KissSide b, float kneeZ, float sit, float spread = 0f) =>
         new Vector2(kneeZ, KissKneeUp) + SideThigh(b, spread) * new Vector2(-MathF.Sin(sit), MathF.Cos(sit)) - (b.Hip - b.Hara);
 
     /// <summary>The legs for a spot (side on, size 1): standing if that's the easier - else on the knees.</summary>
-    private static KissLegs SideSolve(in KissSide b, Vector2 target, Vector2 facing, float stop, float within = 0f, bool tiptoe = false, bool bend = true, bool lick = false) {
+    internal static KissLegs SideSolve(in KissSide b, Vector2 target, Vector2 facing, float stop, float within = 0f, bool tiptoe = false, bool bend = true, bool lick = false) {
         var hand = within > 0f;   // (for a hand: the shoulder within that far of the spot - the back bent no more than that takes)
         const float deg = MathF.PI / 180f;
         Span<float> ang = stackalloc float[5];
@@ -314,7 +314,7 @@ public sealed partial class Plugin {
 
     /// <summary>On the knees (side on, size 1), sat back so far (degrees) with the knees so far forward: what reaching the
     /// spot costs - and how far short the lips stay (<paramref name="ang"/>: the back's and the neck's bends for it).</summary>
-    private static float SideKneelCost(in KissSide b, Vector2 target, Vector2 facing, float sitDeg, float kneeZ, float spread, bool lick, Span<float> ang, out float miss) {
+    internal static float SideKneelCost(in KissSide b, Vector2 target, Vector2 facing, float sitDeg, float kneeZ, float spread, bool lick, Span<float> ang, out float miss) {
         var hips = SideKneeling(b, kneeZ, sitDeg * MathF.PI / 180f, spread);
         Vector2 headAt, lipsAt;
         miss = lick ? SideReachLick(b, hips, target, ang, out headAt, out lipsAt) : SideReach(b, hips, target, facing, KissKneelMost, ang, out headAt, out lipsAt);
@@ -333,9 +333,9 @@ public sealed partial class Plugin {
     private bool kissLegsLick;                 // (the lean asked for next is a lick: the knees spread and slide in, the neck bends back - KissLean)
     private Vector3? kissLegsAt;               // (...and where its legs go by, world: the lips' spot on her - the head's nod moves them, not the legs)
 
-    private static unsafe Vector2 KissFlat(hkaPose* pose, float unit, int index) { var at = RestTransform(pose, index).At; return new Vector2(at.Z, at.Y) / unit; }
+    internal static unsafe Vector2 KissFlat(hkaPose* pose, float unit, int index) { var at = RestTransform(pose, index).At; return new Vector2(at.Z, at.Y) / unit; }
 
-    private static unsafe void MoveSubtree(Body body, hkaPose* pose, int root, Vector3 by, HashSet<int> touched) {
+    internal static unsafe void MoveSubtree(Body body, hkaPose* pose, int root, Vector3 by, HashSet<int> touched) {
         if(by == Vector3.Zero) return;
         foreach(var index in Subtree(body, pose, root)) {
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);

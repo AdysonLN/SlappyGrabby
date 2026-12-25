@@ -8,7 +8,7 @@ namespace GrabbySlappy;
 // it, no jolt at either end - and up there it isn't stone. Both on top of where the hand's been put, never instead of it.
 public sealed partial class Plugin {
     /// <summary>How far up an arm is: a clock from 0 to 1 that sets off and turns back softly.</summary>
-    private sealed class ArmRise {
+    internal sealed class ArmRise {
         public float At;
         private float speed;
         public void Step(float dt, bool up, float takes) {
@@ -21,10 +21,10 @@ public sealed partial class Plugin {
     }
 
     // (from standing still to standing still, its change too)
-    private static float ArmSmooth(float x) { x = Math.Clamp(x, 0, 1); return x * x * x * (10 - 15 * x + 6 * x * x); }
+    internal static float ArmSmooth(float x) { x = Math.Clamp(x, 0, 1); return x * x * x * (10 - 15 * x + 6 * x * x); }
 
     /// <summary>The arm part way up, joint by joint: the same way back down.</summary>
-    private static unsafe void BlendArmRise(hkaPose* pose, int[] tree, int fore, int hand, System.Collections.Generic.Dictionary<int, FFXIVClientStructs.Havok.Common.Base.Math.QsTransform.hkQsTransformf> starts,
+    internal static unsafe void BlendArmRise(hkaPose* pose, int[] tree, int fore, int hand, System.Collections.Generic.Dictionary<int, FFXIVClientStructs.Havok.Common.Base.Math.QsTransform.hkQsTransformf> starts,
         System.Collections.Generic.HashSet<int> touched, float at) {
         var parents = pose->Skeleton->ParentIndices;
         float upper = ArmSmooth(at / .94f), forearm = ArmSmooth((at - .03f) / .94f), wrist = ArmSmooth((at - .12f) / .88f), fingers = ArmSmooth((at - .08f) / .90f);
@@ -38,7 +38,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Something said a few times a second, gone after smoothly every frame.</summary>
-    private sealed class SeenPoint {
+    internal sealed class SeenPoint {
         private Vector3 half, shown;
         private bool known;
         public Vector3 Step(Vector3 said, float dt) {
@@ -54,7 +54,7 @@ public sealed partial class Plugin {
 
     /// <summary>The little a hand held up moves by itself: it sways, it's behind when the body moves, it goes a little with what the
     /// animation does. By the time and what it is: a pair sees the same.</summary>
-    private sealed class HandLife {
+    internal sealed class HandLife {
         private PropLife? life;
         private SignEditData was;
         private float still = 1;
@@ -79,7 +79,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>How much of that a sign has: none that touches something - a finger on the lips, a hand in a pair's, arms crossed.</summary>
-    private static float SignLoose(SignArm arm, bool onPhone, bool touches) =>
+    internal static float SignLoose(SignArm arm, bool onPhone, bool touches) =>
         onPhone || touches || arm.Choice.Duo != null || arm.Choice.Kind == Gesture.CrossedArms || SuggestiveSign(arm.Choice.Kind) || AtFace(arm.Choice.Kind) ? 0 :
         (PairedSign(arm.Choice.Kind) ? .7f : 1) * (arm.Choice.Animate ? .5f : 1);
 }

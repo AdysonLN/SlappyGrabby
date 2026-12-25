@@ -6,14 +6,14 @@ namespace GrabbySlappy;
 
 public sealed partial class Plugin
 {
-    private readonly record struct DuoGoal(Vector3 Wrist, Vector3 Fingers, Vector3 Palm, float[] Shape,
+    internal readonly record struct DuoGoal(Vector3 Wrist, Vector3 Fingers, Vector3 Palm, float[] Shape,
         float[]? Accent = null, float Mix = 0);
-    private sealed record DuoPose(int Sides, DuoGoal Left, DuoGoal Right, int Expression)
+    internal sealed record DuoPose(int Sides, DuoGoal Left, DuoGoal Right, int Expression)
     {
         public DuoGoal Goal(int side) => side == 0 ? Left : Right;
     }
     private readonly Dictionary<nint, SignChoice> duoSigns = new();
-    private readonly record struct DuoRig(Vector3 Chest, Vector3 Mouth, float Arm, float Hand);
+    internal readonly record struct DuoRig(Vector3 Chest, Vector3 Mouth, float Arm, float Hand);
     private unsafe bool DuoRigOf(nint who, bool needsMouth, out DuoRig rig)
     {
         rig = default;
@@ -233,7 +233,7 @@ public sealed partial class Plugin
         }
     }
 
-    private static class DuoShapes
+    internal static class DuoShapes
     {
         private static readonly Dictionary<(Gesture, int), float[]> cache = new();
         public static float[] Get(Gesture kind, int side)

@@ -20,7 +20,7 @@ public sealed partial class Plugin {
 
     /// <summary>A few arrays taken in turn: what was given out the last few times is left as it is (last frame's is still
     /// read while this frame's is written), an older one is written over. The count changed: new ones.</summary>
-    private sealed class Turns<T> {
+    internal sealed class Turns<T> {
         private readonly T[]?[] kept = new T[]?[4];
         private int at;
         public T[] Next(int length) {

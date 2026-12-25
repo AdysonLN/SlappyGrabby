@@ -21,7 +21,7 @@ public sealed partial class Plugin {
     private long rpPlacedOn, rpSliding, rpPressed;
     private Vector2 rpPressedAt;
 
-    private static string RpNewKey() => Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(5));
+    internal static string RpNewKey() => Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(5));
     internal static bool RpNewer((int Touched, int Host) a, (int Touched, int Host) b) => a.Touched != b.Touched ? a.Touched > b.Touched : a.Host < b.Host;
 
     private void RpNote(string key, (int Touched, int Host) at) {
@@ -162,7 +162,7 @@ public sealed partial class Plugin {
         if(rpPlacing == 0) DropRpGhost();
     }
 
-    private static unsafe bool RpBehindWall(Vector3 camera, Vector3 at) {
+    internal static unsafe bool RpBehindWall(Vector3 camera, Vector3 at) {
         var way = at - camera;
         var far = way.Length();
         return far > .3f && BGCollisionModule.RaycastMaterialFilter(camera, way / far, out var hit, far - .12f) && Vector3.Distance(camera, hit.Point) < far - .12f;

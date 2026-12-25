@@ -14,7 +14,7 @@ namespace GrabbySlappy;
 // as it plays, as far as the shoulder and the wrist stay natural (APE's ElbowSolver). It goes under everything else that poses
 // the arm - the hands, a sign, a toy: those start from it, and it's there again after. Pairs are told the angle.
 public sealed partial class Plugin {
-    private sealed class FreeArm {
+    internal sealed class FreeArm {
         public float Shown;                    // (degrees outward: as drawn)
         public ElbowRoom Room;
         public ArmTurns Left;                  // (the arm as it was left for the others: did they leave it alone too?)
@@ -168,5 +168,5 @@ public sealed partial class Plugin {
         return text.ToString();
     }
 
-    private static void ReceiveFreeElbow(RemotePlayer remote, JsonElement d) => (remote.FreeSwing[0], remote.FreeSwing[1]) = ReceiveSwing(d, "few");
+    internal static void ReceiveFreeElbow(RemotePlayer remote, JsonElement d) => (remote.FreeSwing[0], remote.FreeSwing[1]) = ReceiveSwing(d, "few");
 }

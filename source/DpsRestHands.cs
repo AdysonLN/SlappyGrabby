@@ -125,7 +125,7 @@ public sealed partial class Plugin {
 
     /// <summary>Where on them a hand rests (their own left or right): the side of the hips, the outside of a thigh a third of
     /// the way down, the round of a cheek, the front of a breast. Null: not measured.</summary>
-    private static BodySpot? DpsRestSpot(BodyShape shape, int where, bool left) => where switch {
+    internal static BodySpot? DpsRestSpot(BodyShape shape, int where, bool left) => where switch {
         1 => shape.Hips is { } hips ? left ? hips.Left : hips.Right : null,
         2 => shape.Limbs.FirstOrDefault(l => l.Area == BodyArea.Thigh && l.Side == (left ? BodySide.Left : BodySide.Right)) is { Cuts.Length: > 0 } thigh
             ? left ? thigh.Cuts[thigh.Cuts.Length / 3].Left : thigh.Cuts[thigh.Cuts.Length / 3].Right : null,
@@ -135,7 +135,7 @@ public sealed partial class Plugin {
     };
 
     /// <summary>The skin point nearest a measured spot, facing its way (both at rest). -1: none near.</summary>
-    private static int DpsRestVertex(SkinCloud cloud, BodySpot spot) {
+    internal static int DpsRestVertex(SkinCloud cloud, BodySpot spot) {
         var best = -1;
         var nearest = DpsRestNear * DpsRestNear;
         foreach(var v in cloud.Vertices) {

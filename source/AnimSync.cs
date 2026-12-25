@@ -19,10 +19,10 @@ public sealed partial class Plugin {
     private const int AnimNoteFor = 10000, AnimAnswerFor = 44000;   // (how an ask ended: shown; Plappy gives up on an answer after 45 s)
 
     /// <summary>What a plugin of someone's tells others: to whom (sync codes), about which animation.</summary>
-    private sealed record AnimTold(string[] To, int Token, string Title, string Data);
+    internal sealed record AnimTold(string[] To, int Token, string Title, string Data);
 
     /// <summary>A pair's side of it, as their state has it.</summary>
-    private sealed class AnimSide {
+    internal sealed class AnimSide {
         public AnimTold? Told;
         public long Sent, Came;             // (their clock as it was sent, yours as it came)
         public (string To, int Token)[] No = Array.Empty<(string To, int Token)>();
@@ -115,7 +115,7 @@ public sealed partial class Plugin {
         return string.Empty;
     }
 
-    private static string AnimTitle(string title) {
+    internal static string AnimTitle(string title) {
         var clean = new string(title.Where(c => !char.IsControl(c)).ToArray()).Trim();
         return clean.Length > AnimTitleMax ? clean[..AnimTitleMax] : clean;
     }
@@ -148,7 +148,7 @@ public sealed partial class Plugin {
             .Select(n => (n[0].GetString()!, n[1].GetInt32())).ToArray();
     }
 
-    private static AnimTold? ReadAnim(JsonElement d) {
+    internal static AnimTold? ReadAnim(JsonElement d) {
         if(!d.TryGetProperty("anim", out var a) || a.ValueKind != JsonValueKind.Array || a.GetArrayLength() != 4 ||
            a[0].ValueKind != JsonValueKind.Array || a[0].GetArrayLength() is 0 or > AnimMost || a[0].EnumerateArray().Any(u => u.ValueKind != JsonValueKind.String) ||
            !a[1].NumInt32(out var token) || a[2].ValueKind != JsonValueKind.String || a[3].ValueKind != JsonValueKind.String ||
@@ -307,7 +307,7 @@ public sealed partial class Plugin {
         return animNames.GetValueOrDefault(uid, "your partner");
     }
 
-    private static string AnimQuoted(string title) => title.Length > 0 ? $"\"{title}\"" : "the animation";
+    internal static string AnimQuoted(string title) => title.Length > 0 ? $"\"{title}\"" : "the animation";
 
     private void AnimNote(string text) => animNote = (text, Environment.TickCount64 + AnimNoteFor);
 

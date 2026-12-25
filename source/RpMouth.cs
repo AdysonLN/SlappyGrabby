@@ -11,10 +11,10 @@ namespace GrabbySlappy;
 // somewhere else against its bones, a sculpted one again.
 public sealed partial class Plugin {
     /// <summary>One point of a lip, at rest: the upper one's or the lower one's.</summary>
-    private readonly record struct LipPoint(Vector3 At, bool Upper);
+    internal readonly record struct LipPoint(Vector3 At, bool Upper);
 
     /// <summary>Which lip a point's on, by the bones it follows. Null: neither, or both as much.</summary>
-    private static bool? LipOf(ReadOnlySpan<string> bones, ReadOnlySpan<float> weights) {
+    internal static bool? LipOf(ReadOnlySpan<string> bones, ReadOnlySpan<float> weights) {
         float up = 0, down = 0;
         for(var i = 0; i < bones.Length && i < weights.Length; i++) {
             if(!bones[i].StartsWith("j_f_", StringComparison.Ordinal)) continue;
@@ -27,10 +27,10 @@ public sealed partial class Plugin {
     /// <summary>A face's mouth: where the lips meet (off the middle of their bones, at rest - the face's own metres, y up, z
     /// ahead), and the lower lip's own shape there: how high it is, so far ahead of that.</summary>
     /// <see cref="Side"/>: where they meet out toward its left corner, off that (the right one's mirrored).
-    private sealed record RpMouthShape(Vector3 Off, (float Ahead, float High)[] Under, Vector3? Side = null);
+    internal sealed record RpMouthShape(Vector3 Off, (float Ahead, float High)[] Under, Vector3? Side = null);
 
     /// <summary>How steeply something so thick (half of it) can hang out of a mouth with its lower lip hardly in it: radians.</summary>
-    private static float LipHang(RpMouthShape mouth, float thick) {
+    internal static float LipHang(RpMouthShape mouth, float thick) {
         var most = .24f;
         foreach(var (ahead, high) in mouth.Under) {
             if(ahead < thick * .5f) continue;
@@ -42,7 +42,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The lower lip's profile ahead of where they meet, the middle of it.</summary>
-    private static (float Ahead, float High)[] LipUnder(List<LipPoint> lips, Vector3 seam) {
+    internal static (float Ahead, float High)[] LipUnder(List<LipPoint> lips, Vector3 seam) {
         var wide = 0f;
         foreach(var p in lips) wide = MathF.Max(wide, MathF.Abs(p.At.X));
         var under = new List<(float, float)>();
@@ -51,7 +51,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The middle of the line the lips meet along, as far to the front as they touch. (y up, z ahead)</summary>
-    private static Vector3? LipSeam(List<LipPoint> lips) {
+    internal static Vector3? LipSeam(List<LipPoint> lips) {
         if(lips.Count < 8) return null;
         float low = float.MaxValue, high = float.MinValue, wide = 0;
         foreach(var p in lips) { low = MathF.Min(low, p.At.Y); high = MathF.Max(high, p.At.Y); wide = MathF.Max(wide, MathF.Abs(p.At.X)); }
@@ -78,7 +78,7 @@ public sealed partial class Plugin {
     private const float LipSideAt = .62f;                  // (how far out to the corner something sits there)
 
     /// <summary>...and out toward a corner of the mouth. Null: not to be found there.</summary>
-    private static Vector3? LipSide(List<LipPoint> lips, Vector3 seam) {
+    internal static Vector3? LipSide(List<LipPoint> lips, Vector3 seam) {
         float low = float.MaxValue, high = float.MinValue, wide = 0;
         foreach(var p in lips) { low = MathF.Min(low, p.At.Y); high = MathF.Max(high, p.At.Y); wide = MathF.Max(wide, MathF.Abs(p.At.X)); }
         Vector3? best = null;
@@ -100,7 +100,7 @@ public sealed partial class Plugin {
     // ---- whose it is
 
     /// <summary>Someone's mouth, once their face has been read.</summary>
-    private sealed class RpMouthRead {
+    internal sealed class RpMouthRead {
         public string Key = string.Empty;
         public RpMouthShape? Shape;
         public long Looked;
@@ -188,7 +188,7 @@ public sealed partial class Plugin {
 
     /// <summary>The face's model as it's drawn, and what of it's shown - by its name, or its place among a character's (a synced
     /// one's named anything); after it those next to it.</summary>
-    private static unsafe List<(string File, (uint Attributes, uint Shapes) Mask)>? RpFaceFiles(nint who) {
+    internal static unsafe List<(string File, (uint Attributes, uint Shapes) Mask)>? RpFaceFiles(nint who) {
         var draw = ((GameCharacter*)who)->GameObject.DrawObject;
         if(draw == null || draw->Object.GetObjectType() != ObjectType.CharacterBase) return null;
         var characterBase = (CharacterBase*)draw;

@@ -78,7 +78,7 @@ public sealed partial class Plugin {
     /// <summary>A fingering hand, a left one, in her j_kosi's frame - centimetres, hers (x down her legs, -y her front, z her
     /// left): the wrist, the middle finger's knuckle, middle and last joints and tip; Forward the wrist to the knuckle, Palm
     /// the way the palm faces.</summary>
-    private readonly record struct FingerPose(Vector3 Wrist, Vector3 Knuckle, Vector3 Middle, Vector3 Last, Vector3 Tip, Vector3 Forward, Vector3 Palm) {
+    internal readonly record struct FingerPose(Vector3 Wrist, Vector3 Knuckle, Vector3 Middle, Vector3 Last, Vector3 Tip, Vector3 Forward, Vector3 Palm) {
         /// <summary>Turned round her left (kosi z) about the wrist.</summary>
         public FingerPose Turned(float degrees) {
             var turn = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, degrees * MathF.PI / 180);
@@ -135,7 +135,7 @@ public sealed partial class Plugin {
     private bool FingersInLately(HandHold hold) => hold.FingerInFrame < renderFrame - 3 || clock.Elapsed.TotalSeconds - hold.FingerInAt < 0.7;
 
     /// <summary>How deep fingers are, that far into their in-out (0 just in .. 1 as deep as they go) - the same sum on every screen.</summary>
-    private static float FingerStroke(double phase) => 0.5f - 0.5f * MathF.Cos((float)phase);
+    internal static float FingerStroke(double phase) => 0.5f - 0.5f * MathF.Cos((float)phase);
 
     /// <summary>Her pussy's spot now (world): the entrance, the way in, and toward her front there, square to the way in
     /// (where her clit is - her own front, from her hips and spine: lying down, bent over, it's still hers).</summary>
@@ -155,7 +155,7 @@ public sealed partial class Plugin {
 
     /// <summary>The middle fingertip as posed (your model space): past the last joint 0.8 of the bone before it, or past the
     /// middle joint 1.1 of the first bone - the way that last joint's turned (<see cref="TipWay"/>: bent there too).</summary>
-    private static unsafe bool FingerTip(Body body, hkaPose* pose, int side, out Vector3 tip) {
+    internal static unsafe bool FingerTip(Body body, hkaPose* pose, int side, out Vector3 tip) {
         tip = default;
         var s = SideName[side];
         if(!Read(pose, BoneIndex(body, pose, $"j_naka_a_{s}"), out var knuckle, out var knuckleTurn) || !Read(pose, BoneIndex(body, pose, $"j_naka_b_{s}"), out var middle, out var middleTurn)) return false;
@@ -166,7 +166,7 @@ public sealed partial class Plugin {
 
     /// <summary>A finger's last bone's way on (no bone at its end): the bone before it, in that one's own turn, carried by
     /// the last one's - as long as the bone before.</summary>
-    private static Vector3 TipWay(Vector3 before, Quaternion beforeTurn, Vector3 at, Quaternion atTurn) =>
+    internal static Vector3 TipWay(Vector3 before, Quaternion beforeTurn, Vector3 at, Quaternion atTurn) =>
         Vector3.Transform(Vector3.Transform(at - before, Quaternion.Inverse(beforeTurn)), atTurn);
 
     /// <summary>Fingering: every finger as the user's own were (<see cref="FingerHandLocals"/>), then index and middle
@@ -222,7 +222,7 @@ public sealed partial class Plugin {
         return c.HandStrokes[side];
     }
 
-    private static float HandStrokeGrip(double phase, float lowest, float amountSet) {
+    internal static float HandStrokeGrip(double phase, float lowest, float amountSet) {
         const float top = 1.08f;   // (past the last joint: over the tip)
         var amount = Math.Clamp(amountSet, 0.1f, 1f);
         var bottom = MathF.Max(lowest, top - amount * 0.98f);
@@ -533,7 +533,7 @@ public sealed partial class Plugin {
 
     /// <summary>A point that far along a chain of joints (0 the first, 1 the last; past 1: on out along the end) - on a
     /// smooth curve through them, not straight from joint to joint - and which way the curve runs there.</summary>
-    private static bool ShaftCurveAt(List<Vector3> points, float t, out Vector3 at, out Vector3 dir) {
+    internal static bool ShaftCurveAt(List<Vector3> points, float t, out Vector3 at, out Vector3 dir) {
         at = dir = default;
         var n = points.Count;
         if(n < 2) return false;
@@ -628,7 +628,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Where along the shaft a stroking hand is, that far into its stroke - the same sum on every screen.</summary>
-    private static float StrokeGripAt(HandHold hold, double phase, float amount, bool two, int side) {
+    internal static float StrokeGripAt(HandHold hold, double phase, float amount, bool two, int side) {
         // (never down against the body: the hand's middle half a hand and a bit from the base)
         var lowest = Math.Clamp(0.065f / MathF.Max(hold.ShaftLength, 0.05f), GripMin + 0.03f, 0.6f);
         // (both hands on the one shaft: the left one's strokes stop a hand's width short of the bottom, the right's a

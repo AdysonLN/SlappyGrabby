@@ -19,7 +19,7 @@ public sealed partial class Plugin {
 
     // ---------------------------------------------------------------- what Customize+ & co do after us
 
-    private static Matrix4x4 ToMatrix(Vector3 at, Quaternion turn, Vector3 scale) =>
+    internal static Matrix4x4 ToMatrix(Vector3 at, Quaternion turn, Vector3 scale) =>
         Matrix4x4.CreateScale(scale) * Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation(at);
 
     /// <summary>Bone update (end): the bones as we leave them, to compare with how they're drawn.</summary>
@@ -169,9 +169,9 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A bone's turn and place only (its size taken out).</summary>
-    private static Matrix4x4 Rigid(Matrix4x4 m) => ToMatrix(m.Translation, RigidTurn(m), Vector3.One);
+    internal static Matrix4x4 Rigid(Matrix4x4 m) => ToMatrix(m.Translation, RigidTurn(m), Vector3.One);
 
-    private static Quaternion RigidTurn(Matrix4x4 m) {
+    internal static Quaternion RigidTurn(Matrix4x4 m) {
         var x = SafeNormal(new Vector3(m.M11, m.M12, m.M13), Vector3.UnitX);
         var y = SafeNormal(new Vector3(m.M21, m.M22, m.M23), Vector3.UnitY);
         var z = SafeNormal(new Vector3(m.M31, m.M32, m.M33), Vector3.UnitZ);
@@ -180,7 +180,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Where a bone was drawn last frame (after Customize+ & co), model space; false if not measured.</summary>
-    private static bool DrawnNow(Body record, int index, out Matrix4x4 drawn) {
+    internal static bool DrawnNow(Body record, int index, out Matrix4x4 drawn) {
         drawn = Matrix4x4.Identity;
         var posts = record.Post;
         if(posts == null || index < 0 || index >= posts.Length) return false;
@@ -188,14 +188,14 @@ public sealed partial class Plugin {
         return true;
     }
 
-    private static bool Close(Matrix4x4 a, Matrix4x4 b) {
+    internal static bool Close(Matrix4x4 a, Matrix4x4 b) {
         const float e = 1e-3f;
         return MathF.Abs(a.M11 - b.M11) < e && MathF.Abs(a.M12 - b.M12) < e && MathF.Abs(a.M13 - b.M13) < e &&
                MathF.Abs(a.M21 - b.M21) < e && MathF.Abs(a.M22 - b.M22) < e && MathF.Abs(a.M23 - b.M23) < e &&
                MathF.Abs(a.M31 - b.M31) < e && MathF.Abs(a.M32 - b.M32) < e && MathF.Abs(a.M33 - b.M33) < e;
     }
 
-    private static Matrix4x4 DeltaOf(Body body, int index) {
+    internal static Matrix4x4 DeltaOf(Body body, int index) {
         var delta = body.Delta;
         return delta != null && index >= 0 && index < delta.Length ? delta[index] : Matrix4x4.Identity;
     }
@@ -400,7 +400,7 @@ public sealed partial class Plugin {
 
     // 1/16 m is just wider than LocalReach, so no neighbour is over one cell away.
     private const float LandingScale = 16f;
-    private static int LandingBin(float value) => (int)MathF.Floor(value * LandingScale) & (LandingBins - 1);
+    internal static int LandingBin(float value) => (int)MathF.Floor(value * LandingScale) & (LandingBins - 1);
 
     private void BuildLandingMasks() {
         landingWords = 0;

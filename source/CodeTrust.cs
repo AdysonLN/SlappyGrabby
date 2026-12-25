@@ -11,7 +11,7 @@ namespace GrabbySlappy;
 // while the known one's about, never; once it's quiet (a reinstall, another PC), only if you say it's them. And what you
 // allowed someone "always" goes with their code too, not with the character alone.
 public sealed partial class Plugin {
-    private sealed class TrustAsk {
+    internal sealed class TrustAsk {
         public string Uid = string.Empty, Ident = string.Empty, Known = string.Empty, Here = string.Empty;   // (Here: what they said, taken once you say yes)
         public DateTime HeardAt;
     }

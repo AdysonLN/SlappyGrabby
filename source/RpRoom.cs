@@ -15,7 +15,7 @@ public sealed partial class Plugin {
 
     /// <summary>Which of the pairs' props have a model: the nearest to you, as many as there's room for. One that has it keeps
     /// it till another's clearly nearer.</summary>
-    private static void RpShare(List<(RpItem Item, float Away)> pairs, int room) {
+    internal static void RpShare(List<(RpItem Item, float Away)> pairs, int room) {
         pairs.Sort((a, b) => (a.Item.Near ? a.Away * .85f : a.Away).CompareTo(b.Item.Near ? b.Away * .85f : b.Away));
         for(var i = 0; i < pairs.Count; i++) pairs[i].Item.Near = i < room;
     }
@@ -61,11 +61,11 @@ public sealed partial class Plugin {
         Log.Warning($"[props] no object free for a prop: {theirs} of pairs' shown, {Math.Max(0, rpModelsNow - mine)} from now on");
     }
 
-    private static int RpRoomLeft(int mine, int theirs, bool forMine) => mine + Math.Max(0, theirs - (forMine ? 2 : 0));
+    internal static int RpRoomLeft(int mine, int theirs, bool forMine) => mine + Math.Max(0, theirs - (forMine ? 2 : 0));
 
     // ---- yours, from one place to the next: the game takes every object away between them
 
-    private sealed record RpKept(int Side, string Type, float Fill, bool Lit, bool Mouth, bool Auto = false, Vector3? Liquid = null, float Strength = 0, bool Ice = true, bool Open = false);
+    internal sealed record RpKept(int Side, string Type, float Fill, bool Lit, bool Mouth, bool Auto = false, Vector3? Liquid = null, float Strength = 0, bool Ice = true, bool Open = false);
     private List<RpKept>? rpKept;
     private long rpKeptAt;
 

@@ -33,7 +33,7 @@ public sealed partial class Plugin {
     private const float MeetThere = 0.2f;                            // (degrees: as good as there)
 
     /// <summary>How an arm's turned to meet a hand: as worked with (Turn) and as drawn - the same once it's there.</summary>
-    private struct MetTurn {
+    internal struct MetTurn {
         public Vector3 Turn, Drawn, Speed;
         public bool There;
         public bool On;          // (meeting it: not on its way back)
@@ -45,17 +45,17 @@ public sealed partial class Plugin {
     private readonly Dictionary<(nint Actor, int Side), MetTurn> metArms = new();
 
     /// <summary>What's left to draw once the hand's arm is posed: from one turn to the other.</summary>
-    private readonly record struct MeetBack(Vector3 Axis, Vector3 UpperWay, Vector3 Turn, Vector3 Drawn);
+    internal readonly record struct MeetBack(Vector3 Axis, Vector3 UpperWay, Vector3 Turn, Vector3 Drawn);
 
     /// <summary>How the arm comes for a spot on it: <paramref name="along"/> it (0 its shoulder, 1 the elbow, 2 the wrist), and how
     /// far that looks to the front or outside (1), not to the inside or back (-1).</summary>
-    private static Vector3 MeetPose(float along, float facing) =>
+    internal static Vector3 MeetPose(float along, float facing) =>
         Vector3.Lerp(MeetUpper * (MeetRamp(along, MeetFrom, MeetAll) * MeetRamp(facing, MeetFaceFrom, MeetFaceAll)), MeetFore, MeetRamp(along, MeetElbowFrom, MeetElbowAll));
 
-    private static float MeetRamp(float x, float from, float to) => SmoothStep(Math.Clamp((x - from) / (to - from), 0, 1));
+    internal static float MeetRamp(float x, float from, float to) => SmoothStep(Math.Clamp((x - from) / (to - from), 0, 1));
 
     /// <summary>...what of that an arm needs as the animation has it now: what's missing, and nothing held up, out or well bent.</summary>
-    private static Vector3 MeetFor(Vector3 goal, Vector3 upperWay, Vector3 up, Vector3 front, float bent) {
+    internal static Vector3 MeetFor(Vector3 goal, Vector3 upperWay, Vector3 up, Vector3 front, float bent) {
         var down = Vector3.Dot(upperWay, -up);
         var ahead = MathF.Atan2(Vector3.Dot(upperWay, front), down) * 180 / MathF.PI;
         return new Vector3(MathF.Max(0, goal.X - MathF.Max(0, ahead)), Math.Clamp(goal.Y - MathF.Max(0, bent - MeetHangs), 0, MathF.Max(0, MeetBentMost - bent)), goal.Z) *
@@ -63,7 +63,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>From a pair: how their other arm meets the hand - none sent (an older one, or it isn't met): not at all.</summary>
-    private static Vector3 ReadMeet(JsonElement hold) =>
+    internal static Vector3 ReadMeet(JsonElement hold) =>
         hold.TryGetProperty("nm", out var a) && Vec(a, 0, 3) is { } v ? Vector3.Clamp(v, Vector3.Zero, MeetLimit) : default;
 
     /// <summary>The arm that comes to a hand on it, and how (<paramref name="goal"/>) - or is on its way back from that (none). -1: neither.
@@ -109,7 +109,7 @@ public sealed partial class Plugin {
         }
     }
 
-    private static bool OnOtherArm(HandHold hold, int side, out SkinCloud cloud, out SkinVertex spot) {
+    internal static bool OnOtherArm(HandHold hold, int side, out SkinCloud cloud, out SkinVertex spot) {
         (cloud, spot) = (hold.ClickedCloud!, null!);
         if(cloud == null || hold.ClickedVertex < 0 || hold.ClickedVertex >= cloud.Vertices.Count || ZoneDef.All[hold.Zone].Kind != ZoneKind.Skin) return false;
         spot = cloud.Vertices[hold.ClickedVertex];
@@ -120,7 +120,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>How that arm comes for a point of its skin, whole degrees: just what the pairs are told.</summary>
-    private static Vector3 MeetAt(SkinCloud cloud, SkinVertex v, int side) {
+    internal static Vector3 MeetAt(SkinCloud cloud, SkinVertex v, int side) {
         var s = SideName[side];
         if(!cloud.Rest.TryGetValue($"j_ude_a_{s}", out var shoulder) || !cloud.Rest.TryGetValue($"j_ude_b_{s}", out var elbow) || !cloud.Rest.TryGetValue($"j_te_{s}", out var wrist)) return default;
         Vector3 upper = elbow.At - shoulder.At, fore = wrist.At - elbow.At;
@@ -230,7 +230,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The arm from one turn to another. <paramref name="upperWay"/>: which way the upper arm goes as animated.</summary>
-    private static unsafe void MeetTurn(Body body, hkaPose* pose, int met, Vector3 axis, Vector3 upperWay, Vector3 from, Vector3 to, HashSet<int> touched) {
+    internal static unsafe void MeetTurn(Body body, hkaPose* pose, int met, Vector3 axis, Vector3 upperWay, Vector3 from, Vector3 to, HashSet<int> touched) {
         var s = SideName[met];
         var upper = BoneIndex(body, pose, $"j_ude_a_{s}");
         if(from == to || !Read(pose, upper, out var shoulder, out _)) return;
@@ -247,7 +247,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>What a turn makes of the upper arm, the forearm and the elbow's helper, each from how it's animated.</summary>
-    private static (Quaternion Upper, Quaternion Fore, Quaternion Helper) MeetTurns(int met, Vector3 axis, Vector3 upperWay, Vector3 turn) {
+    internal static (Quaternion Upper, Quaternion Fore, Quaternion Helper) MeetTurns(int met, Vector3 axis, Vector3 upperWay, Vector3 turn) {
         static Quaternion Round(Vector3 axis, float degrees) => Quaternion.CreateFromAxisAngle(axis, degrees * MathF.PI / 180);
         var upper = Round(axis, turn.X);
         var inward = Round(Vector3.Transform(upperWay, upper), met == 0 ? turn.Z : -turn.Z);
@@ -301,7 +301,7 @@ public sealed partial class Plugin {
     private bool MeetStill(HandHold hold) => metDrag.Hold == hold && Vector2.Distance(metMouse, metDrag.Mouse) < 2 * UiScale;
 
     /// <summary>What an arm's turned round to come forward: across the shoulders.</summary>
-    private static unsafe bool MeetAxis(Body body, hkaPose* pose, out Vector3 up, out Vector3 front, out Vector3 axis) {
+    internal static unsafe bool MeetAxis(Body body, hkaPose* pose, out Vector3 up, out Vector3 front, out Vector3 axis) {
         up = front = axis = default;
         if(!Read(pose, BoneIndex(body, pose, "j_kosi"), out var hips, out _) || !Read(pose, BoneIndex(body, pose, "j_kubi"), out var neck, out _) ||
            !Read(pose, BoneIndex(body, pose, "j_ude_a_l"), out var left, out _) || !Read(pose, BoneIndex(body, pose, "j_ude_a_r"), out var right, out _)) return false;

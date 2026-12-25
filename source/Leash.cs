@@ -26,7 +26,7 @@ public sealed partial class Plugin {
     private const float LeashGrip = 0.215f;           // from the handle bone's head (the ring) to the loop's far end (the old flat loop: 0.326)
     private const float LeashReelGrip = 0.1204f;      // a retractable's: from the handle bone's head to the D handle's grip
 
-    private sealed class LeashRope {
+    internal sealed class LeashRope {
         public readonly Vector3[] At = new Vector3[LeashBones], Was = new Vector3[LeashBones];
         public bool Started;
         public nint Skeleton;                         // (the minion's skeleton the bone indices are for)
@@ -44,7 +44,7 @@ public sealed partial class Plugin {
 
     // the ground under each chain: its ends written by the bone update, the ground along the line between them looked up
     // on the UI thread (the game's collision - not from the bone update), read back by the bone update
-    private sealed class RopeGround {
+    internal sealed class RopeGround {
         public Vector3 A, B;              // (the chain's ends, as last posed)
         public Vector3 SampledA, SampledB;
         public float[]? Samples;          // (the ground's height at RopeGroundSamples points from A to B)
@@ -54,7 +54,7 @@ public sealed partial class Plugin {
     private const int RopeGroundSamples = 9;
 
     /// <summary>The ground under a point of the chain: between the samples it's over (along the line between the ends).</summary>
-    private static float GroundAlong(RopeGround ground, float[] samples, Vector3 p) {
+    internal static float GroundAlong(RopeGround ground, float[] samples, Vector3 p) {
         var ab = new Vector2(ground.SampledB.X - ground.SampledA.X, ground.SampledB.Z - ground.SampledA.Z);
         var ap = new Vector2(p.X - ground.SampledA.X, p.Z - ground.SampledA.Z);
         var t = ab.LengthSquared() > 1e-6f ? Math.Clamp(Vector2.Dot(ap, ab) / ab.LengthSquared(), 0, 1) : 0;
@@ -136,7 +136,7 @@ public sealed partial class Plugin {
 
     // Only while being clipped on: they bend down to the hand reaching for their throat (as it reaches), stay down a
     // moment once it's on, and straighten up again - not bent all the while they're on the leash.
-    private sealed class LeashBendState {
+    internal sealed class LeashBendState {
         public float Weight, Amount, Hold;
         public Vector3 Toward;
         public nint Holder;
@@ -169,10 +169,10 @@ public sealed partial class Plugin {
 
     /// <summary>The types the one clipped on bends down to the hand for: the throat's - and the nipple chain (not the
     /// plug, not handcuffs).</summary>
-    private static bool BendsFor(string type) => type is not ("plug" or "cuffs" or "cockring");
+    internal static bool BendsFor(string type) => type is not ("plug" or "cuffs" or "cockring");
 
     /// <summary>The leashes that go on the throat (or, clicked on there, the crotch).</summary>
-    private static bool ThroatType(string type) => type is not ("plug" or "cuffs" or "cockring" or "nipple");
+    internal static bool ThroatType(string type) => type is not ("plug" or "cuffs" or "cockring" or "nipple");
 
     /// <summary>(Bone update) a leash just clipped on with no reach seen: down to the hand and up again.</summary>
     private void BendOnce(nint leashed, nint holder, int side) {
@@ -221,7 +221,7 @@ public sealed partial class Plugin {
 
     // ------------------------------------------------------------------ the yank
 
-    private sealed class YankState { public nint Holder; public int Side; public float T; public Vector3 Toward; }
+    internal sealed class YankState { public nint Holder; public int Side; public float T; public Vector3 Toward; }
     private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, YankState> yanks = new();   // (by the one yanked)
     private int yankCount;
     private nint yankTo;
@@ -310,11 +310,11 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The yanked one's bend over time: jerked over fast, a moment there, back up slower.</summary>
-    private static float YankBendCurve(float t) =>
+    internal static float YankBendCurve(float t) =>
         t < 0.1f ? SmoothStep(t / 0.1f) : t < 0.25f ? 1 : t < 0.9f ? 1 - SmoothStep((t - 0.25f) / 0.65f) : 0;
 
     /// <summary>The yanking arm's jerk back over time (sooner than their bend, and over sooner).</summary>
-    private static float YankArmCurve(float t) =>
+    internal static float YankArmCurve(float t) =>
         t < 0.07f ? SmoothStep(t / 0.07f) : t < 0.15f ? 1 : t < 0.5f ? 1 - SmoothStep((t - 0.15f) / 0.35f) : 0;
 
     /// <summary>The hand that yanked: how far its arm is jerked back now (0..1).</summary>
@@ -464,7 +464,7 @@ public sealed partial class Plugin {
         return true;   // (the click is the yank's - not a grab or slap)
     }
 
-    private static float DistanceToSegment(Vector2 p, Vector2 a, Vector2 b) {
+    internal static float DistanceToSegment(Vector2 p, Vector2 a, Vector2 b) {
         var ab = b - a;
         var t = ab.LengthSquared() > 1e-6f ? Math.Clamp(Vector2.Dot(p - a, ab) / ab.LengthSquared(), 0, 1) : 0;
         return Vector2.Distance(p, a + ab * t);
@@ -597,7 +597,7 @@ public sealed partial class Plugin {
     // Leashes: each one clipped on someone is a line - its handle in one of your hands (up to 3 a hand, 6 in all), them
     // walking off to that side of you, each further out than the one before. A free leash can be carried (both hands)
     // as well, to clip on someone next.
-    private sealed class LeashLine {
+    internal sealed class LeashLine {
         public nint Actor;
         public int Side;      // the hand its handle's in (0 left, 1 right)
         public int Slot;      // 0.. (which of that hand's leashes: how far out to the side they walk)
@@ -659,7 +659,7 @@ public sealed partial class Plugin {
     private DateTime leashTooFarSaid;
 
     /// <summary>How far apart you and they are, on the ground (m).</summary>
-    private static unsafe float LeashApart(Vector3 from, nint who) => Horizontal((Vector3)((GameObjectStruct*)who)->Position - from).Length();
+    internal static unsafe float LeashApart(Vector3 from, nint who) => Horizontal((Vector3)((GameObjectStruct*)who)->Position - from).Length();
 
     /// <summary>Every frame (UI): the reach goes on; there - clipped on.</summary>
     private unsafe void UpdateLeashReach() {
@@ -1090,7 +1090,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The same as Pose, for what isn't drawn as a person: a minion, a stand-in, a loose model of ours.</summary>
-    private static unsafe hkaPose* MinionPose(nint actor, out Skeleton* skeleton, [System.Runtime.CompilerServices.CallerMemberName] string reader = "") {
+    internal static unsafe hkaPose* MinionPose(nint actor, out Skeleton* skeleton, [System.Runtime.CompilerServices.CallerMemberName] string reader = "") {
         skeleton = null;
         if(!Presence.Has(actor, reader)) return null;
         var draw = ((GameCharacter*)actor)->GameObject.DrawObject;
@@ -1105,7 +1105,7 @@ public sealed partial class Plugin {
     // (the stand-ins' j_leash_NN bones by number, looked up once per skeleton - by name every frame it was a string made
     // for every bone it went past, and the cum stand-ins have 64 of them)
     private static readonly Dictionary<nint, (int Length, int[] Index)> leashBoneCache = new();
-    private static unsafe int LeashBoneN(hkaPose* pose, int k) {
+    internal static unsafe int LeashBoneN(hkaPose* pose, int k) {
         var key = (nint)pose->Skeleton;
         var bones = pose->Skeleton->Bones;
         lock(leashBoneCache) {
@@ -1124,7 +1124,7 @@ public sealed partial class Plugin {
         }
     }
 
-    private static unsafe int LeashBone(hkaPose* pose, string name) {
+    internal static unsafe int LeashBone(hkaPose* pose, string name) {
         var bones = pose->Skeleton->Bones;
         for(var i = 0; i < bones.Length; i++)
             if(string.Equals(bones[i].Name.String, name, StringComparison.Ordinal)) return i;
@@ -1332,7 +1332,7 @@ public sealed partial class Plugin {
     // How each type's 16 bones hang together (the models are made to match: make_leash's leashtypes.py). Each bone points
     // at its Next; Runs are the stretches turned on from one to the next (no twisting flips); Pinned ends are put where
     // they go (the throat, the plug, nipples, wrists - and 15, the handle, in the fist).
-    private sealed class LeashTopology {
+    internal sealed class LeashTopology {
         public int[] Next = new int[LeashBones];
         public bool[] Pinned = new bool[LeashBones];
         public int[][] Runs = Array.Empty<int[]>();
@@ -1343,7 +1343,7 @@ public sealed partial class Plugin {
         public bool[] NoBody = new bool[LeashBones];   // (kept off the body: not these, by the ends on it)
     }
 
-    private static LeashTopology MakeTopology(string type) {
+    internal static LeashTopology MakeTopology(string type) {
         var t = new LeashTopology();
         var edges = new List<(int, int)>();
         void Chain(int from, int to) { for(var i = from; i < to; i++) { t.Next[i] = i + 1; edges.Add((i, i + 1)); } }
@@ -1399,7 +1399,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The types that are metal links (their sounds: a chain's) - not leather, not a cord.</summary>
-    private static bool Chainy(string type) => type is not ("leather" or "retract");
+    internal static bool Chainy(string type) => type is not ("leather" or "retract");
 
     private unsafe void PoseLeash(LeashRope rope, nint holder, int side, nint leashed, nint minion, int slot = 0) {
         var pose = MinionPose(minion, out var skeleton);
@@ -1704,7 +1704,7 @@ public sealed partial class Plugin {
     }
 
     // ---- handcuffs: the cuffed one's arms - wrists together behind the back (or in front), eased in and out
-    private sealed class CuffState { public float Weight; public bool Front, Seen; }
+    internal sealed class CuffState { public float Weight; public bool Front, Seen; }
     private readonly Dictionary<nint, CuffState> cuffs = new();
 
     private void WantCuffs(nint who, bool front) {
@@ -2135,7 +2135,7 @@ public sealed partial class Plugin {
     /// end - the neck, the head above it) the shape carries straight on, as far again: there a point's pushed out
     /// sideways, level - not up over a rounded top, which sent a chain clipped at the throat (and its clip) up into the
     /// chin as it was kept further off the chest.</summary>
-    private static Vector3 OutOfBody(Vector3 p, Vector3 a, Vector3 b, float r, Vector3 outward) {
+    internal static Vector3 OutOfBody(Vector3 p, Vector3 a, Vector3 b, float r, Vector3 outward) {
         var ab = b - a;
         var t = ab.LengthSquared() > 1e-8f ? Math.Clamp(Vector3.Dot(p - a, ab) / ab.LengthSquared(), -1, 1) : 0;
         var c = a + ab * t;
@@ -2154,7 +2154,7 @@ public sealed partial class Plugin {
 
     /// <summary>A stand-in put where what it draws is, at this size (its culling: where it stands, its model times the
     /// size) - this frame's skeleton placed with it, so its bones are posed against where it is now.</summary>
-    private static unsafe void PlaceStandIn(nint obj, Skeleton* skeleton, Vector3 at, float size) {
+    internal static unsafe void PlaceStandIn(nint obj, Skeleton* skeleton, Vector3 at, float size) {
         var o = (GameObjectStruct*)obj;
         o->Position = at;
         var draw = o->DrawObject;
@@ -2174,7 +2174,7 @@ public sealed partial class Plugin {
         }
     }
 
-    private static unsafe void PinMinion(nint minion, Vector3 at) {
+    internal static unsafe void PinMinion(nint minion, Vector3 at) {
         var obj = (GameObjectStruct*)minion;
         obj->Position = at;
         var draw = obj->DrawObject;
@@ -2233,7 +2233,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The turn taking the axes X, Y, Z onto these three (orthonormal) ones.</summary>
-    private static Quaternion Basis(Vector3 x, Vector3 y, Vector3 z) {
+    internal static Quaternion Basis(Vector3 x, Vector3 y, Vector3 z) {
         var m = new Matrix4x4(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, 0, 0, 0, 1);
         return Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(m));
     }

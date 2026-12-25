@@ -7,7 +7,7 @@ using Dalamud.Interface;
 namespace GrabbySlappy;
 
 public sealed partial class Plugin {
-    private sealed partial class OptionsWindow {
+    internal sealed partial class OptionsWindow {
         private string search = "", indexed = "";
         private readonly List<Option> matches = new();
         private readonly List<Option> visible = new();

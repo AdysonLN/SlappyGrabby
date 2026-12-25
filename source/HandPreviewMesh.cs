@@ -6,11 +6,11 @@ using FFXIVClientStructs.Havok.Animation.Rig;
 namespace GrabbySlappy;
 
 public sealed partial class Plugin {
-    private sealed record GhostHandMesh(HandPoint[] Vertices, float[] WristDistances, int[] Indices, float FadeLength, string[] Bones, Matrix4x4[] RestUndo, float[]? Along = null);
-    private sealed record GhostSkin(GhostHandMesh[] Meshes, Dictionary<string, Matrix4x4> Bones,
+    internal sealed record GhostHandMesh(HandPoint[] Vertices, float[] WristDistances, int[] Indices, float FadeLength, string[] Bones, Matrix4x4[] RestUndo, float[]? Along = null);
+    internal sealed record GhostSkin(GhostHandMesh[] Meshes, Dictionary<string, Matrix4x4> Bones,
         Vector3 RootAt, Quaternion RootTurn, Vector3 RootScale, Matrix4x4 Delta, bool Cancelling);
 
-    private static GhostHandMesh? CollectGhostHand(SkinCloud cloud, MdlReader.MeshData mesh,
+    internal static GhostHandMesh? CollectGhostHand(SkinCloud cloud, MdlReader.MeshData mesh,
         Dictionary<string, int> handBones, int side, Func<string, RaceDeformer.Affine>? reshape) {
         if(!cloud.Rest.TryGetValue($"j_te_{SideName[side]}", out var wrist) || !cloud.Rest.TryGetValue($"j_naka_a_{SideName[side]}", out var knuckle)) return null;
 
@@ -24,7 +24,7 @@ public sealed partial class Plugin {
     /// <summary>The piece of a mesh that follows some bones, cut where <paramref name="inside"/> (of a rest point, metres) runs
     /// out and faded in over the first <paramref name="fade"/> of it. A band: inside is how far along it a point is, -1 to 1 (not a
     /// number: none of it), whole triangles kept - faded as it's drawn, this steeply.</summary>
-    private static GhostHandMesh? CollectGhostPart(SkinCloud cloud, MdlReader.MeshData mesh, Predicate<string> ours, Func<string, RaceDeformer.Affine>? reshape, float fade, Func<Vector3, float> inside, bool band = false) {
+    internal static GhostHandMesh? CollectGhostPart(SkinCloud cloud, MdlReader.MeshData mesh, Predicate<string> ours, Func<string, RaceDeformer.Affine>? reshape, float fade, Func<Vector3, float> inside, bool band = false) {
         if(mesh.Triangles is not { } indices || !Array.Exists(mesh.Bones, ours)) return null;
         var isOurs = Array.ConvertAll(mesh.Bones, bone => ours(bone));
         var weights = new float[mesh.Vertices.Count];
@@ -96,10 +96,10 @@ public sealed partial class Plugin {
         }
     }
 
-    private static float GhostWristOpacity(float distance, float fadeLength) =>
+    internal static float GhostWristOpacity(float distance, float fadeLength) =>
         SmoothStep(Math.Clamp(distance / MathF.Max(0.001f, fadeLength), 0f, 1f));
 
-    private static unsafe bool CaptureGhostSkin(GhostMesh output, GhostHandMesh[] meshes, SkinCloud cloud, Body body, hkaPose* pose,
+    internal static unsafe bool CaptureGhostSkin(GhostMesh output, GhostHandMesh[] meshes, SkinCloud cloud, Body body, hkaPose* pose,
         Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, Matrix4x4 delta, bool cancelling) {
         if(meshes.Length == 0) return false;
         // copy just the transforms while the scratch pose is valid
@@ -120,7 +120,7 @@ public sealed partial class Plugin {
     }
 
     // (one worker at a time)
-    private sealed class GhostScratch {
+    internal sealed class GhostScratch {
         public Vector3?[] Posed = Array.Empty<Vector3?>();
         public int[] Mapped = Array.Empty<int>();
         public readonly Dictionary<(int, int), int> Cuts = new();
@@ -128,7 +128,7 @@ public sealed partial class Plugin {
 
     private readonly GhostScratch nativeScratch = new();
 
-    private static void SkinGhostHand(GhostMesh output, GhostSkin skin, GhostScratch scratch) {
+    internal static void SkinGhostHand(GhostMesh output, GhostSkin skin, GhostScratch scratch) {
         Span<int> corners = stackalloc int[4];
         foreach(var mesh in skin.Meshes) {
             var countVertices = mesh.Vertices.Length;

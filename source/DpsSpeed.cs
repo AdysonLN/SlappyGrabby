@@ -212,7 +212,7 @@ public sealed partial class Plugin {
     private string DpsSpeedState() => !config.DpsOn ? string.Empty :
         FormattableString.Invariant($",\"dsp\":{Math.Clamp(config.DpsSpeed, 0f, 4f):0.##},\"dsq\":{dpsSpeedSeq}");
 
-    private static void ReceiveDpsSpeed(RemotePlayer remote, JsonElement d) {
+    internal static void ReceiveDpsSpeed(RemotePlayer remote, JsonElement d) {
         remote.DpsSpeed = d.TryGetProperty("dsp", out var s) && s.NumSingle(out var v) && float.IsFinite(v) ? Math.Clamp(v, 0f, 4f) : 1f;
         var seq = d.TryGetProperty("dsq", out var q) && q.NumInt32(out var n) ? n : -1;
         if(remote.DpsSpeedSeqSeen < 0 && seq >= 0 && remote.DpsSpeedSeq < 0) remote.DpsSpeedSeqSeen = seq;   // (first heard: not a change)

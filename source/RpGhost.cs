@@ -27,7 +27,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A prop's own shape as a ghost's - as it is shut and full, one bone to it.</summary>
-    private static unsafe GhostSkinMesh? RpGhostFrom(byte[] data, PropRig rig, float grow = .0008f) {
+    internal static unsafe GhostSkinMesh? RpGhostFrom(byte[] data, PropRig rig, float grow = .0008f) {
         int declarations = BitConverter.ToUInt16(data, 12), strings = 68 + 136 * declarations;
         var head = strings + 8 + BitConverter.ToInt32(data, strings + 4);
         var mesh = head + 56 + BitConverter.ToUInt16(data, head + 24) * 32 + 180;
@@ -92,7 +92,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Under the mouse: a flat spot - the one there, or what's straight under it.</summary>
-    private static unsafe bool RpSpotUnder(Vector2 mouse, out Vector3 spot) {
+    internal static unsafe bool RpSpotUnder(Vector2 mouse, out Vector3 spot) {
         spot = default;
         if(!GameGui.ScreenToWorld(mouse, out var seen, 30f) || !CameraPosition(out var camera)) return false;
         spot = seen;
@@ -111,14 +111,14 @@ public sealed partial class Plugin {
         return true;
     }
 
-    private static Vector3 RpNormal(in RaycastHit hit, Vector3 way) {
+    internal static Vector3 RpNormal(in RaycastHit hit, Vector3 way) {
         Vector3 a = hit.V1, b = hit.V2, c = hit.V3;
         var n = SafeNormal(Vector3.Cross(b - a, c - a), Vector3.UnitY);
         return Vector3.Dot(n, way) > 0 ? -n : n;
     }
 
     /// <summary>The mouse while something's being put down: on the world and not on a window, its clicks kept from the game.</summary>
-    private static (bool Over, bool Click, bool Cancel, float Wheel) RpPlaceMouse() {
+    internal static (bool Over, bool Click, bool Cancel, float Wheel) RpPlaceMouse() {
         // (asked of the windows, not WantCaptureMouse: that's what's set here)
         if(ImGui.IsWindowHovered(ImGuiHoveredFlags.AnyWindow | ImGuiHoveredFlags.AllowWhenBlockedByPopup | ImGuiHoveredFlags.AllowWhenBlockedByActiveItem)) return default;
         ImGui.SetNextFrameWantCaptureMouse(true);

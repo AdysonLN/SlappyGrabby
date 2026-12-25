@@ -62,7 +62,7 @@ public sealed partial class Plugin {
         return text.Length == 0 ? string.Empty : ",\"hpp\":{" + text + "}";
     }
 
-    private static void ReceiveHoldPoses(RemotePlayer remote, System.Text.Json.JsonElement d) {
+    internal static void ReceiveHoldPoses(RemotePlayer remote, System.Text.Json.JsonElement d) {
         remote.HoldPoses = null;
         if(!d.TryGetProperty("hpp", out var all) || all.ValueKind != System.Text.Json.JsonValueKind.Object) return;
         var got = new Dictionary<string, (int, double)>();
@@ -237,7 +237,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Which of the two holds for it: the smaller one - or, for the further ways, the taller one.</summary>
-    private static bool LeadOf(HoldKind kind, nint me, float myArm, nint other, float otherArm) =>
+    internal static bool LeadOf(HoldKind kind, nint me, float myArm, nint other, float otherArm) =>
         MathF.Abs(myArm - otherArm) > 0.002f ? (kind.Exact ? myArm > otherArm : myArm < otherArm) : me < other;
 
     /// <summary>This hand's left as the game has it: held by a way where the one held does nothing with their hands (by the neck).</summary>

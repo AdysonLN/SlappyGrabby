@@ -15,7 +15,7 @@ public sealed partial class Plugin {
     private const float HandleNear = .32f, HandleOver = .8f, HandleHeld = 1f;   // (how lit: the mouse near it, on it, dragging it)
     private static readonly HandPreviewResult HandlePose = new(null!, new GhostMesh(), 0, 0, Vector3.Zero, false);
 
-    private enum PosePart { Hand, Elbow, Foot, Knee }
+    internal enum PosePart { Hand, Elbow, Foot, Knee }
     private (nint Who, int Side, PosePart Part, float Lit, float Gap)? handleWant;   // (this frame's: the one the mouse is on, or nearest)
     private (nint Who, int Side, PosePart Part) handleShown;
     private float handleLit;
@@ -67,7 +67,7 @@ public sealed partial class Plugin {
         }
     }
 
-    private static GhostHandMesh[][] GhostOf(SkinCloud cloud, PosePart part) => part switch { PosePart.Elbow => cloud.GhostElbow, PosePart.Foot => cloud.GhostFoot, PosePart.Knee => cloud.GhostKnee, _ => cloud.GhostHand };
+    internal static GhostHandMesh[][] GhostOf(SkinCloud cloud, PosePart part) => part switch { PosePart.Elbow => cloud.GhostElbow, PosePart.Foot => cloud.GhostFoot, PosePart.Knee => cloud.GhostKnee, _ => cloud.GhostHand };
 
     /// <summary>Can this hand (this elbow) be lit itself: the preview's on, and its skin read (asked for, if not).</summary>
     private bool HandleReady(nint who, int side, PosePart part) {

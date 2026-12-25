@@ -18,7 +18,7 @@ namespace GrabbySlappy;
 //     (rest pose, the part's model space) or null,"w":wheel,"p":[offset xyz, turn xyz, bulge] the part's pull}, ...]}
 // Received: the same from a pair - their character's arms are posed onto what they hold, exactly like yours are.
 public sealed partial class Plugin {
-    private sealed class WantedHold {
+    internal sealed class WantedHold {
         public int Side, Zone;
         public string To = string.Empty;
         public bool FingerAnal;   // (fingering the butthole)
@@ -50,7 +50,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A pair's leash on someone, as they said ("mself": their own minion).</summary>
-    private sealed class WantedLeash {
+    internal sealed class WantedLeash {
         public string To = string.Empty;
         public int Side, Slot;
         public string Skin = LeashSkinClassic;
@@ -63,7 +63,7 @@ public sealed partial class Plugin {
         public bool Balloon;
     }
 
-    private sealed class RemotePlayer {
+    internal sealed class RemotePlayer {
         public readonly ToySent?[] Toybox = new ToySent?[2];      // (their Toybox toys, by hand - ToyBox.cs)
         public float Drunk, High;              // (how drunk, how high they are: RpDrunk.cs)
         public int TipsySeed = 1;
@@ -304,7 +304,7 @@ public sealed partial class Plugin {
 
     // ------------------------------------------------------------------ sending yours
 
-    private static string F(float v) => float.IsFinite(v) ? v.ToString("0.###", CultureInfo.InvariantCulture) : "0";   // (never "NaN": nobody could read the state)
+    internal static string F(float v) => float.IsFinite(v) ? v.ToString("0.###", CultureInfo.InvariantCulture) : "0";   // (never "NaN": nobody could read the state)
 
     /// <summary>Your hands as the "state" message (empty list: holding nothing).</summary>
     private readonly StringBuilder stateText = new(4096);
@@ -672,7 +672,7 @@ public sealed partial class Plugin {
         else { remote.Wanted = wanted; remote.WantedLate = null; }   // (...let go of meanwhile: at once)
     }
 
-    private static void ReceiveLeashes(RemotePlayer remote, JsonElement d) {
+    internal static void ReceiveLeashes(RemotePlayer remote, JsonElement d) {
         remote.LeashOut = Int(d, "lo", 0) == 1;
         var leashes = new List<WantedLeash>();
         remote.CarrySkin = KnownSkin(Str(d, "lks"));
@@ -754,7 +754,7 @@ public sealed partial class Plugin {
         }
     }
 
-    private static void ReceiveWalk(RemotePlayer remote, JsonElement d) {
+    internal static void ReceiveWalk(RemotePlayer remote, JsonElement d) {
         // (where they really are - sent while they follow: the one leading them holds their character on screen, so the
         // game's own idea of it isn't it)
         if(d.TryGetProperty("me", out var me) && Vec(me, 0, 3) is { } at && at.Length() < 100000) { remote.SaysAt = at; remote.SaysAtTime = DateTime.UtcNow; }
@@ -768,19 +768,19 @@ public sealed partial class Plugin {
         }
     }
 
-    private static int Int(JsonElement e, string name, int fallback) =>
+    internal static int Int(JsonElement e, string name, int fallback) =>
         e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.NumInt32(out var i) ? i : fallback;
 
-    private static float Num(JsonElement e, string name, float fallback) =>
+    internal static float Num(JsonElement e, string name, float fallback) =>
         e.TryGetProperty(name, out var v) && Finite(v) is { } f ? f : fallback;
 
     /// <summary>A number from a pair, if it's one and finite (not NaN / infinite / out of float's range).</summary>
-    private static float? Finite(JsonElement v) =>
+    internal static float? Finite(JsonElement v) =>
         v.ValueKind == JsonValueKind.Number && v.NumSingle(out var f) && float.IsFinite(f) ? f : null;
 
     /// <summary>Three numbers from a pair's array (from index <paramref name="at"/>, the array <paramref name="length"/>
     /// long) - all finite, or none.</summary>
-    private static Vector3? Vec(JsonElement a, int at, int length) {
+    internal static Vector3? Vec(JsonElement a, int at, int length) {
         if(a.ValueKind != JsonValueKind.Array || a.GetArrayLength() != length || at + 3 > length) return null;
         return Finite(a[at]) is { } x && Finite(a[at + 1]) is { } y && Finite(a[at + 2]) is { } z ? new Vector3(x, y, z) : null;
     }
@@ -821,11 +821,11 @@ public sealed partial class Plugin {
         if(!hold.Away && HandOn(hold.Actor, hold.Zone) == null) LetPartGo(hold);
     }
 
-    private static unsafe nint CompanionOf(nint actor) =>
+    internal static unsafe nint CompanionOf(nint actor) =>
         actor == 0 ? 0 : (nint)((FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)actor)->CompanionData.CompanionObject;
 
     private const float PairHoldsWithin = 4f;   // (metres, for two of the usual size)
-    private static bool PairNearEnough(nint holder, nint held) => Root(holder, out var a, out _, out var sizeA) && Root(held, out var b, out _, out var sizeB) &&
+    internal static bool PairNearEnough(nint holder, nint held) => Root(holder, out var a, out _, out var sizeA) && Root(held, out var b, out _, out var sizeB) &&
         PairHoldsFrom(Vector3.Distance(a, b), sizeA.Y, sizeB.Y);
     internal static bool PairHoldsFrom(float apart, float sizeA, float sizeB) => float.IsFinite(apart) && apart < PairHoldsWithin * Math.Clamp(MathF.Max(sizeA, sizeB), 1, 3);
 

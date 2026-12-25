@@ -15,11 +15,11 @@ namespace GrabbySlappy;
 // face on the stronger moments.
 public sealed partial class Plugin {
     private static readonly nint[] RemoteToySlots = { 50, 51, 52, 53 };
-    private static bool RemoteToySlot(nint leashed) => leashed >= 50 && leashed <= 53;
+    internal static bool RemoteToySlot(nint leashed) => leashed >= 50 && leashed <= 53;
     private readonly Retries<(nint Who, int Toy)> remoteToyRests = new();   // (one toy that failed: left out for a while, the others go on. RemoteToyCount: how they take them)
     private readonly Random toyRandom = new();      // (the bone update's own)
 
-    private sealed class ToyShake { public double NextQuiver, NextTremble, NextMoan, NextFace; public float MostWas; }
+    internal sealed class ToyShake { public double NextQuiver, NextTremble, NextMoan, NextFace; public float MostWas; }
     private readonly Dictionary<nint, ToyShake> toyShakes = new();
     private readonly Dictionary<(nint Pose, int Index), Written> ownToyWritten = new();
     private readonly HashSet<(nint Actor, nint Slot)> toyStandInsAsked = new();   // (asked for, not drawn yet)
@@ -89,7 +89,7 @@ public sealed partial class Plugin {
         new Vector3(toyRandom.NextSingle() * 2 - 1, toyRandom.NextSingle() * 2 - 1, toyRandom.NextSingle() * 2 - 1) * (0.0016f * Math.Clamp(felt, 0f, 1f) * size);
 
     /// <summary>The leash skin nearest a colour (the metal of the plug, the ring, the clamps).</summary>
-    private static string ToySkinFor(Vector3 colour) {
+    internal static string ToySkinFor(Vector3 colour) {
         var best = "silver";
         var far = float.MaxValue;
         foreach(var (id, _, swatch) in LeashSkins) {
@@ -125,7 +125,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A stand-in's bone put where it goes (world) - <paramref name="scale"/> its real size.</summary>
-    private static unsafe bool PutToyBone(hkaPose* pose, Skeleton* skeleton, int index, Vector3 at, Quaternion turn, Vector3 scale) {
+    internal static unsafe bool PutToyBone(hkaPose* pose, Skeleton* skeleton, int index, Vector3 at, Quaternion turn, Vector3 scale) {
         var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
         if(bone == null) return false;
         var root = skeleton->Transform;
@@ -143,7 +143,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The rest of a leash type's bones (its chain, its handle) out of sight where the toy is.</summary>
-    private static unsafe void HideToyBones(hkaPose* pose, Skeleton* skeleton, int from, Vector3 at, Quaternion turn) {
+    internal static unsafe void HideToyBones(hkaPose* pose, Skeleton* skeleton, int from, Vector3 at, Quaternion turn) {
         for(var k = from; k < LeashBones; k++) PutToyBone(pose, skeleton, LeashBone(pose, $"j_leash_{k:00}"), at, turn, new Vector3(0.0001f));
     }
 
@@ -152,7 +152,7 @@ public sealed partial class Plugin {
 
     internal static readonly string[] RemoteModelTypes = { "rvibe", "rplug", "rring", "rclamps" };
 
-    private static string RemoteLook(int kind, Vector3 colour) {
+    internal static string RemoteLook(int kind, Vector3 colour) {
         int R(float v) => (int)MathF.Round(Math.Clamp(v, 0, 1) * 255);
         var second = colour * 0.55f;
         return LookKey(RemoteModelTypes[kind], $"t{R(second.X):x2}{R(second.Y):x2}{R(second.Z):x2}", colour);
@@ -160,7 +160,7 @@ public sealed partial class Plugin {
 
     /// <summary>A bone of a toy's model put so that the model's point <paramref name="jointModel"/> is at <paramref name="at"/>
     /// (world), the model turned <paramref name="turn"/>, <paramref name="size"/> its size.</summary>
-    private static unsafe bool PutModelBone(hkaPose* pose, Skeleton* skeleton, int k, Vector3 at, Quaternion turn, Vector3 jointModel, float size) {
+    internal static unsafe bool PutModelBone(hkaPose* pose, Skeleton* skeleton, int k, Vector3 at, Quaternion turn, Vector3 jointModel, float size) {
         var index = LeashBone(pose, $"j_leash_{k:00}");
         if(index < 0) return false;
         var (boneRest, boneRestTurn) = DpsPropRest(pose, index);
@@ -169,7 +169,7 @@ public sealed partial class Plugin {
 
     /// <summary>A toy's frame (model to world): its Z along <paramref name="along"/>, its Y as near <paramref name="up"/> as
     /// it can be - turned round its Z by <paramref name="spin"/> degrees.</summary>
-    private static Quaternion ToyFrame(Vector3 along, Vector3 up, float spin) {
+    internal static Quaternion ToyFrame(Vector3 along, Vector3 up, float spin) {
         along = SafeNormal(along, Vector3.UnitZ);
         var u = up - along * Vector3.Dot(up, along);
         if(u.LengthSquared() < 1e-6f) u = Vector3.Cross(along, MathF.Abs(along.X) < 0.9f ? Vector3.UnitX : Vector3.UnitY);
@@ -312,7 +312,7 @@ public sealed partial class Plugin {
         HideToyBones(pose, skeleton, 1, at, turn);
     }
 
-    private sealed class RingSkin { public SkinCloud Cloud = null!; public int Chain; public float At; public int[] Here = Array.Empty<int>(), On = Array.Empty<int>(); }
+    internal sealed class RingSkin { public SkinCloud Cloud = null!; public int Chain; public float At; public int[] Here = Array.Empty<int>(), On = Array.Empty<int>(); }
     private readonly Dictionary<nint, RingSkin> ringSkins = new();
 
     /// <summary>The shaft's cross-section <paramref name="along"/> it (0 base, 1 its last joint) where its skin is drawn now
@@ -359,7 +359,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The shaft's skin points round it at a place along it (up to 64, spread out).</summary>
-    private static int[] RingPoints(SkinCloud cloud, int chain, float along) {
+    internal static int[] RingPoints(SkinCloud cloud, int chain, float along) {
         var list = new List<int>();
         for(var band = 0.025f; band <= 0.1f && list.Count < 16; band += 0.025f) {
             list.Clear();

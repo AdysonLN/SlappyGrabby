@@ -12,8 +12,8 @@ namespace GrabbySlappy;
 // moved anyway - blocked and not moving: the game moves them that way (and we could place them ourselves); moving with
 // nothing blocked: it writes their position some other way.
 public sealed partial class Plugin {
-    private unsafe delegate void SetPositionDelegate(GameObjectStruct* obj, float x, float y, float z);
-    private unsafe delegate void SetRotationDelegate(GameObjectStruct* obj, float value);
+    internal unsafe delegate void SetPositionDelegate(GameObjectStruct* obj, float x, float y, float z);
+    internal unsafe delegate void SetRotationDelegate(GameObjectStruct* obj, float value);
     private Hook<SetPositionDelegate>? setPositionHook;
     private Hook<SetRotationDelegate>? setRotationHook;
     private readonly HookOriginal<SetPositionDelegate> setPositionOriginal = new();

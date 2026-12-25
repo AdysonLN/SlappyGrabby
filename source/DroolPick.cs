@@ -70,9 +70,9 @@ public sealed partial class Plugin {
         return float.IsFinite(at.LengthSquared());
     }
 
-    private sealed record DroolFrame(int Stamp, DroolSurface Surface, Vector3[] World);
-    private sealed record DroolHover(DroolSurface Surface, DroolHit Hit);
-    private sealed class DroolPick {
+    internal sealed record DroolFrame(int Stamp, DroolSurface Surface, Vector3[] World);
+    internal sealed record DroolHover(DroolSurface Surface, DroolHit Hit);
+    internal sealed class DroolPick {
         public required nint Actor;
         public required bool Tongue;
         public bool Idle;   // (the idle face's drool - the Face window: a Lalafell's too)
@@ -140,7 +140,7 @@ public sealed partial class Plugin {
 
     // Prefer the frontmost triangle. Allow a small snap at the silhouette and
     // on models where the reader could only recover individual vertices.
-    private static DroolHit? DroolUnderMouse(DroolSurface surface, Vector3[] world, Vector3[] screen,
+    internal static DroolHit? DroolUnderMouse(DroolSurface surface, Vector3[] world, Vector3[] screen,
         Vector3 camera, Vector3 forward, Vector3 mouse, float radius) {
         DroolHit? hit = null;
         var nearest = float.MaxValue;

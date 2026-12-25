@@ -7,7 +7,7 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     /// <summary>An arm that brings something to where something's done with it, and back: joint by joint, from how it holds it to how it
     /// has it there. (In a line, the wrist went through places no wrist goes.) The arm's own frame, as HandPlace.</summary>
-    private sealed class RpBringing {
+    internal sealed class RpBringing {
         private const float D = MathF.PI / 180;
         private readonly float[] from = new float[HandPlace.Joints], there = new float[HandPlace.Joints], going = new float[HandPlace.Joints];
         private Vector3 wrist, fingers = Vector3.UnitZ, palm = -Vector3.UnitX;

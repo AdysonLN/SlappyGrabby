@@ -21,7 +21,7 @@ public sealed partial class Plugin {
     // the physics one)
     private static readonly string[][] BallBoneNames = { new[] { "iv_kougan_l", "iv_kintama_phys_l" }, new[] { "iv_kougan_r", "iv_kintama_phys_r" } };
 
-    private sealed class SoftState {
+    internal sealed class SoftState {
         public double CameAt = -1e5, SpentAt = -1e5, TouchedAt, Logged = -10;
         public bool? RestsWas;       // (an actor of yours: dynamic on or off as it was last - changed: shown at once)
         public float ArcStart = float.NaN;   // (Eve's soft one: where its even curve's root was last - PenisSoftEve.cs)
@@ -701,7 +701,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Unit a turned toward unit b by this much of the way (0..1) - straight opposite: over toward <paramref name="over"/>.</summary>
-    private static Vector3 Slerp(Vector3 a, Vector3 b, float t, Vector3 over) {
+    internal static Vector3 Slerp(Vector3 a, Vector3 b, float t, Vector3 over) {
         t = Math.Clamp(t, 0f, 1f);
         var dot = Math.Clamp(Vector3.Dot(a, b), -1f, 1f);
         var angle = MathF.Acos(dot);
@@ -826,7 +826,7 @@ public sealed partial class Plugin {
     /// <summary>A direction kept within how far it may go off <paramref name="e"/> (where it'd point hard): toward the
     /// upper body (<paramref name="upWay"/>) at most <paramref name="up"/>, down at most <paramref name="down"/> (past straight down
     /// if that's over 90°), to either side at most <paramref name="side"/> (radians).</summary>
-    private static Vector3 SwingLimit(Vector3 dir, Vector3 e, Vector3 upWay, float up, float down, float side) {
+    internal static Vector3 SwingLimit(Vector3 dir, Vector3 e, Vector3 upWay, float up, float down, float side) {
         var upPerp = upWay - e * Vector3.Dot(upWay, e);
         if(upPerp.LengthSquared() < 1e-6f) upPerp = MathF.Abs(e.X) < 0.9f ? Vector3.Cross(e, Vector3.UnitX) : Vector3.Cross(e, Vector3.UnitZ);
         upPerp = Vector3.Normalize(upPerp);
@@ -862,7 +862,7 @@ public sealed partial class Plugin {
         }
     }
 
-    private static float ToSegment(Vector3 p, Vector3 a, Vector3 b) {
+    internal static float ToSegment(Vector3 p, Vector3 a, Vector3 b) {
         var ab = b - a;
         var len = ab.LengthSquared();
         var t = len < 1e-10f ? 0f : Math.Clamp(Vector3.Dot(p - a, ab) / len, 0f, 1f);
@@ -891,7 +891,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Both balls made bigger or smaller (round where each hangs from) - with all that hangs off them.</summary>
-    private static unsafe void ScaleBalls(Body body, hkaPose* pose, float by) {
+    internal static unsafe void ScaleBalls(Body body, hkaPose* pose, float by) {
         if(MathF.Abs(by - 1f) < 1e-4f || !float.IsFinite(by)) return;
         foreach(var names in BallBoneNames)
             foreach(var name in names) {
@@ -912,7 +912,7 @@ public sealed partial class Plugin {
 
     private string PenisSoftState() => FormattableString.Invariant($",\"pb\":[{(config.BallPhysics ? 1 : 0)},{Math.Clamp(config.BallDroop, 0f, 100f):0},{Math.Clamp(config.BallDroopMost, 0f, 120f):0},{Math.Clamp(config.BallLower, 0f, 3f):0.##}],\"pp\":{(config.PenisPhysicsOn ? 1 : 0)}") + (penisSoftSent >= 0f ? FormattableString.Invariant($",\"ps\":{MathF.Round(penisSoftSent * 20f) / 20f:0.##}") : string.Empty) + FormattableString.Invariant($",\"pd\":[{(config.PenisSoftens ? 1 : 0)},{(config.BallsShrink ? 1 : 0)},{(penisHeldSoft ? 1 : 0)},{penisHardCount},0,1,{Math.Clamp(config.PenisSwingUp, 0f, 180f):0},{Math.Clamp(config.PenisSwingDown, 0f, 180f):0},1,{Math.Clamp(config.PenisSwingSides, 0f, 180f):0},{Math.Clamp(config.PenisSoftOut, -5f, 5f):0.##},{Math.Clamp(config.PenisSoftUp, -5f, 5f):0.##}]");
 
-    private static void ReceivePenisSoft(RemotePlayer remote, JsonElement d) {
+    internal static void ReceivePenisSoft(RemotePlayer remote, JsonElement d) {
         var ok = d.TryGetProperty("pd", out var p) && p.ValueKind == JsonValueKind.Array && p.GetArrayLength() >= 2 && p.EnumerateArray().All(v => v.ValueKind == JsonValueKind.Number);
         remote.PenisSoft = ok && p[0].TryGetInt32(out var a) && p[1].TryGetInt32(out var b) ? (a != 0, b != 0) : null;
         remote.PenisHeldSoft = ok && p.GetArrayLength() >= 4 && p[2].TryGetInt32(out var held) && held != 0;

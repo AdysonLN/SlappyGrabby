@@ -7,7 +7,7 @@ namespace GrabbySlappy;
 // your Cum settings for yours, sent along so the others' plugins shoot yours the same; theirs, as they sent them, for
 // theirs (your copy - no plugin of its own - comes as you've set it).
 public sealed partial class Plugin {
-    private sealed record CumStyle(float Thickness, float Amount, float DistanceMin, float DistanceMax, float RopeMin, float RopeMax, bool Droplets, float Spread, System.Numerics.Vector3 Color, float Solid, bool Splats = false);
+    internal sealed record CumStyle(float Thickness, float Amount, float DistanceMin, float DistanceMax, float RopeMin, float RopeMax, bool Droplets, float Spread, System.Numerics.Vector3 Color, float Solid, bool Splats = false);
 
     private CumStyle MyCumStyle() => new(
         Math.Clamp(config.CumThickness, 0.4f, 2f), Math.Clamp(config.CumAmount, 0.25f, 3f),
@@ -57,7 +57,7 @@ public sealed partial class Plugin {
         return FormattableString.Invariant($",\"cs\":[{s.Thickness:0.##},{s.Amount:0.##},{s.DistanceMin:0.##},{s.DistanceMax:0.##},{s.RopeMin:0.##},{s.RopeMax:0.##},{(s.Droplets ? 1 : 0)},{s.Spread:0.##},{s.Color.X:0.###},{s.Color.Y:0.###},{s.Color.Z:0.###},{s.Solid:0.##}]") + (s.Splats ? ",\"csp\":1" : string.Empty);
     }
 
-    private static void ReceiveCumStyle(RemotePlayer remote, JsonElement d) {
+    internal static void ReceiveCumStyle(RemotePlayer remote, JsonElement d) {
         if(!d.TryGetProperty("cs", out var c) || c.ValueKind != JsonValueKind.Array || c.GetArrayLength() is not (8 or 12)) { remote.CumStyle = null; return; }
         var v = new float[12] { 0, 0, 0, 0, 0, 0, 0, 0, 0.93f, 0.93f, 0.90f, 0.5f };
         for(var i = 0; i < c.GetArrayLength(); i++) if(!c[i].NumSingle(out v[i]) || !float.IsFinite(v[i])) { remote.CumStyle = null; return; }

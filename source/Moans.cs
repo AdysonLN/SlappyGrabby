@@ -22,7 +22,7 @@ public sealed partial class Plugin {
     internal static readonly string[] MoanGenderNames = { "As my character", "Female", "Male" };
 
     /// <summary>Whether someone's body is a woman's (as drawn).</summary>
-    private static unsafe bool DrawnFemale(nint actor) {
+    internal static unsafe bool DrawnFemale(nint actor) {
         if(actor == 0) return true;
         var character = (FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)actor;
         var draw = character->GameObject.DrawObject;
@@ -55,7 +55,7 @@ public sealed partial class Plugin {
     private string MoanState() => !config.DpsOn || SelfLalafell || !config.MoanOn ? string.Empty :
         FormattableString.Invariant($",\"mn\":[{MyMoanVoice()},{Math.Clamp(config.MoanVolume, 0f, 2f):0.##},{Math.Clamp(config.MoanRate, 0.1f, 2f):0.##}]");
 
-    private static void ReceiveMoan(RemotePlayer remote, JsonElement d) {
+    internal static void ReceiveMoan(RemotePlayer remote, JsonElement d) {
         remote.Moan = null;
         if(!d.TryGetProperty("mn", out var m) || m.ValueKind != JsonValueKind.Array || m.GetArrayLength() is not (2 or 3)) return;
         if(m[0].ValueKind != JsonValueKind.Number || !m[0].TryGetInt32(out var voice) ||
@@ -64,7 +64,7 @@ public sealed partial class Plugin {
         remote.Moan = (true, Math.Clamp(voice, 0, MoanFamilies.Length - 1), Math.Clamp(volume, 0f, 2f), rate);
     }
 
-    private static int MoanTakes(string family) => MoanCues.TryGetValue(family, out var cues) ? cues.Length / 2 : 0;
+    internal static int MoanTakes(string family) => MoanCues.TryGetValue(family, out var cues) ? cues.Length / 2 : 0;
 
     // (impacts counted - yours: given, taken - and saved at most every half minute, not on every one)
     private bool statsUnsaved;
@@ -106,7 +106,7 @@ public sealed partial class Plugin {
         return true;
     }
 
-    private static float[] MoanLevels(string family, float[] audio) {
+    internal static float[] MoanLevels(string family, float[] audio) {
         var cues = MoanCues[family];
         var scores = new float[cues.Length / 2];
         for(var i = 0; i < scores.Length; i++) {

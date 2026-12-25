@@ -20,7 +20,7 @@ public sealed partial class Plugin {
     private const float HairTipOn = 2f, HairTipOff = 0.5f;   // (degrees the head's tipped by us: from here on, and until)
     private const float HairFallTime = 0.12f, HairHandTime = 0.3f;   // (s: the fall eased; a lock let go of by a hand, ours again)
 
-    private sealed class HairFall {
+    internal sealed class HairFall {
         public long Print;                          // (its skeletons as read - a redraw makes new ones)
         public Task<HairFile?[]>? Files;            // (the physics files the game has loaded for it, read in the background)
         public int Tries, TryAt;                    // (just drawn, they may not be there yet: looked for again a few times)
@@ -63,7 +63,7 @@ public sealed partial class Plugin {
         foreach(var actor in new List<nint>(hairFalls.Keys)) if(hairFalls[actor].SeenFrame < renderFrame - 600) hairFalls.Remove(actor);
     }
 
-    private static unsafe Skeleton* HairSkeleton(nint actor, out CharacterBase* character) {
+    internal static unsafe Skeleton* HairSkeleton(nint actor, out CharacterBase* character) {
         character = null;
         var draw = ((GameCharacter*)actor)->GameObject.DrawObject;
         if(draw == null || draw->Object.GetObjectType() != ObjectType.CharacterBase) return null;
@@ -72,7 +72,7 @@ public sealed partial class Plugin {
         return skeleton == null || skeleton->PartialSkeletons == null ? null : skeleton;
     }
 
-    private static unsafe hkaPose* HairPose(Skeleton* skeleton, int partial) {
+    internal static unsafe hkaPose* HairPose(Skeleton* skeleton, int partial) {
         if(partial < 0 || partial >= skeleton->PartialSkeletonCount) return null;
         var pose = skeleton->PartialSkeletons[partial].GetHavokPose(0);
         return pose == null || pose->Skeleton == null || pose->ModelInSync == 0 ? null : pose;
@@ -312,7 +312,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The bones as we leave them, for next frame to know them by.</summary>
-    private static unsafe void HairLeft(nint actor, HairFall hair) {
+    internal static unsafe void HairLeft(nint actor, HairFall hair) {
         var skeleton = HairSkeleton(actor, out _);
         if(skeleton == null) return;
         for(var i = 0; i < hair.Reads.Length; i++) PeekModel(HairPose(skeleton, hair.Reads[i].Partial), hair.Reads[i].Bone, out hair.LeftReads[i]);
@@ -321,12 +321,12 @@ public sealed partial class Plugin {
             PeekModel(HairPose(skeleton, 0), skeleton->PartialSkeletons[p].ConnectedParentBoneIndex, out hair.LeftHung[p]);
     }
 
-    private static void HairRenote<T>(Dictionary<T, Written> written, T key, in hkQsTransformf current, in hkQsTransformf result) where T : notnull {
+    internal static void HairRenote<T>(Dictionary<T, Written> written, T key, in hkQsTransformf current, in hkQsTransformf result) where T : notnull {
         if(written.TryGetValue(key, out var last) && last.Valid && Same(current, last.Result)) written[key] = last with { Result = result };
     }
 
     /// <summary>Whether the game's swinging this strand bone now.</summary>
-    private static unsafe bool HairSwings(CharacterBase* character, HairStrands strands, int bone) {
+    internal static unsafe bool HairSwings(CharacterBase* character, HairStrands strands, int bone) {
         var physics = character->BonePhysicsModule;
         if(physics == null) return false;
         var (slot, sim, of) = strands.Sources[bone];

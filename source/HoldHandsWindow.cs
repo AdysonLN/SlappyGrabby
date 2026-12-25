@@ -22,7 +22,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The ways of holding hands, in the order /slappy cpose goes: hand in hand ones, then both hands.</summary>
-    private static string HoldName(int kind, bool facing) => kind >= 0 ? HoldKinds[kind].Name : facing ? "Both hands" : "Hand in hand";
+    internal static string HoldName(int kind, bool facing) => kind >= 0 ? HoldKinds[kind].Name : facing ? "Both hands" : "Hand in hand";
 
     /// <summary>This way (an index into the side or face list) for you two: your step set so the two counts add up to it.</summary>
     private void SetHoldPose(nint partner, int index, bool facing) {
@@ -82,8 +82,8 @@ public sealed partial class Plugin {
 
     /// <summary>How far left / right each can go: your left hand's one -0.5 to +2 m, your right hand's -2 to +0.5 m;
     /// face to face 2 m either way. (Back / forward: 2 m either way.)</summary>
-    private static (float Min, float Max) HoldXRange(int slot) => slot switch { 0 => (-0.5f, 2f), 1 => (-2f, 0.5f), _ => (-2f, 2f) };
-    private static Vector3 HoldClamp(int slot, Vector3 v) {
+    internal static (float Min, float Max) HoldXRange(int slot) => slot switch { 0 => (-0.5f, 2f), 1 => (-2f, 0.5f), _ => (-2f, 2f) };
+    internal static Vector3 HoldClamp(int slot, Vector3 v) {
         var (min, max) = HoldXRange(slot);
         return new Vector3(Math.Clamp(v.X, min, max), 0, Math.Clamp(v.Z, -2f, 2f));
     }
@@ -139,7 +139,7 @@ public sealed partial class Plugin {
         return FormattableString.Invariant($",\"hnd\":[{left.X:0.###},{left.Z:0.###},{right.X:0.###},{right.Z:0.###},{face.X:0.###},{face.Z:0.###},{holdNudgeAt:0.###}]");
     }
 
-    private static void ReceiveHoldNudge(RemotePlayer remote, System.Text.Json.JsonElement d) {
+    internal static void ReceiveHoldNudge(RemotePlayer remote, System.Text.Json.JsonElement d) {
         // (an older version sends them as "hn": seven numbers there - the hands' "no" is names)
         if(!(d.TryGetProperty("hnd", out var list) || d.TryGetProperty("hn", out list)) || list.ValueKind != System.Text.Json.JsonValueKind.Array || list.GetArrayLength() != 7 || list[0].ValueKind != System.Text.Json.JsonValueKind.Number) { remote.HoldNudges = null; remote.HoldNudgeAt = 0; return; }
         var v = new float[6];
@@ -314,7 +314,7 @@ public sealed partial class Plugin {
         }
     }
 
-    private sealed class HoldHandsWindow : ZoomWindow {
+    internal sealed class HoldHandsWindow : ZoomWindow {
         private int dragFrom = -1;
 
         public HoldHandsWindow(Plugin plugin) : base(plugin, "Holding hands###GrabbySlappyHoldHands", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse) {

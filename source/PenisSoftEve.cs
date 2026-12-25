@@ -20,7 +20,7 @@ public sealed partial class Plugin {
                                                  // real surfaces meet within about 1 mm)
 
     // (Eve's, read with the skin: the parts under her shaft, and the shaft round each joint - its bones run along its underside, not its middle)
-    private sealed class ShaftFit {
+    internal sealed class ShaftFit {
         public int[] Points = Array.Empty<int>();                    // (their skin points: into SkinCloud.Vertices)
         // (worked out once, as the skin's read: every frame needs only where the few bones they hang off are now)
         public (string Name, int Ball)[] Bones = Array.Empty<(string, int)>();      // (Ball: which of the ball bones - side * 2 + which; -1: none)
@@ -31,7 +31,7 @@ public sealed partial class Plugin {
         public readonly float[] Up = new float[ErectBones.Length];       // (m, model, hard: how far its middle sits off the bones, toward its top side)
     }
 
-    private static ShaftFit? FitShaft(SkinCloud cloud) {
+    internal static ShaftFit? FitShaft(SkinCloud cloud) {
         var at = new Vector3[ErectBones.Length];
         for(var k = 0; k < at.Length; k++) { if(!cloud.Rest.TryGetValue(ErectBones[k], out var r)) return null; at[k] = r.At; }
         var fit = new ShaftFit();
@@ -93,7 +93,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Which bones the parts under the shaft hang off, and each of their points in those bones' own space.</summary>
-    private static void HangPoints(SkinCloud cloud, ShaftFit fit) {
+    internal static void HangPoints(SkinCloud cloud, ShaftFit fit) {
         var bones = new List<(string, int)>();
         var known = new Dictionary<int, int>();
         var hangs = new List<(int, Vector3, float)>();
@@ -358,7 +358,7 @@ public sealed partial class Plugin {
 
     /// <summary>(As the skin's read) whether the erect shaft worn is Eve's own: the mesh with her material is the shaft - not
     /// just its root, with another mod's shaft put on it. (Something worn over it covers as much as it does: still hers.)</summary>
-    private static bool EveShaftWorn(Dictionary<string, List<SkinVertex>>? shafts, HashSet<string> eves) {
+    internal static bool EveShaftWorn(Dictionary<string, List<SkinVertex>>? shafts, HashSet<string> eves) {
         int hers = 0, others = 0;
         if(shafts != null)
             foreach(var (mesh, list) in shafts) {
@@ -370,7 +370,7 @@ public sealed partial class Plugin {
 
     /// <summary>How thick it is all the way soft, against hard. <paramref name="shape"/>: how long for its width it's drawn,
     /// against its model (1: as the model).</summary>
-    private static float SoftAcrossFor(float shape) =>
+    internal static float SoftAcrossFor(float shape) =>
         Math.Clamp(MathF.Pow(SoftLength, SoftWidthPower) * MathF.Pow(shape, SoftShapePower), SoftThinnest, SoftThickest);
 
     /// <summary>How much thinner a soft shaft is drawn now than hard - for a hand round it (not Eve's: 1).</summary>

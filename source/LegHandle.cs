@@ -238,11 +238,11 @@ public sealed partial class Plugin {
 
     private const float FootBand = .22f, KneeBand = .26f;        // (up the shin from the ankle; each way from the knee)
 
-    private static bool LegBone(string bone, string side) => bone.EndsWith("_" + side, StringComparison.Ordinal) &&
+    internal static bool LegBone(string bone, string side) => bone.EndsWith("_" + side, StringComparison.Ordinal) &&
         (bone.StartsWith("j_asi_", StringComparison.Ordinal) || bone.StartsWith("n_hizasoubi", StringComparison.Ordinal) || bone.StartsWith("iv_asi", StringComparison.Ordinal));
-    private static bool LegBone(string bone) => LegBone(bone, "l") || LegBone(bone, "r");
+    internal static bool LegBone(string bone) => LegBone(bone, "l") || LegBone(bone, "r");
 
-    private static GhostHandMesh? CollectGhostLeg(SkinCloud cloud, MdlReader.MeshData mesh, int side, bool foot, Func<string, RaceDeformer.Affine>? reshape) {
+    internal static GhostHandMesh? CollectGhostLeg(SkinCloud cloud, MdlReader.MeshData mesh, int side, bool foot, Func<string, RaceDeformer.Affine>? reshape) {
         var s = SideName[side];
         if(!cloud.Rest.TryGetValue($"j_asi_a_{s}", out var hip) || !cloud.Rest.TryGetValue($"j_asi_b_{s}", out var knee) || !cloud.Rest.TryGetValue($"j_asi_d_{s}", out var ankle)) return null;
         Vector3 thigh = hip.At - knee.At, shin = knee.At - ankle.At;

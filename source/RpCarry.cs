@@ -10,17 +10,17 @@ namespace GrabbySlappy;
 // and back. All in the arm's own frame (HandPlace's: the left arm, metres of it).
 public sealed partial class Plugin {
     /// <summary>The arm for it: through a straw it's held lower.</summary>
-    private static PropArms.Row RpArmRow(Prop p) {
+    internal static PropArms.Row RpArmRow(Prop p) {
         // (gripped round its body: one by its handle's held as a glass of its kind is)
         var type = p.AsGripped == null ? RpHoldType(p) : RpHowOf(p.Type, p.Rig) is { Turned: not null } ? "rp_highball" : p.Type;
         return p.ByStraw && PropArms.All.TryGetValue(type + ".straw", out var by) ? by : PropArms.All[type];
     }
-    private static bool RpCarries(Prop p) => p.Side != null && p.ByHand && (p.AsGripped != null || PropArms.All.ContainsKey(RpHoldType(p)));
+    internal static bool RpCarries(Prop p) => p.Side != null && p.ByHand && (p.AsGripped != null || PropArms.All.ContainsKey(RpHoldType(p)));
 
     /// <summary>An arm carrying something, this moment: the body it's on and what's asked of it.</summary>
-    private readonly record struct RpBodyNow(Vector3 Shoulder, Quaternion Chest, float Outward, float ToTable, SlappyProps.Pose Lips, Vector3 Arm, double Time, SlappyProps.Pose? Stand = null);   // (Stand: where it's to go back to, the world's)
+    internal readonly record struct RpBodyNow(Vector3 Shoulder, Quaternion Chest, float Outward, float ToTable, SlappyProps.Pose Lips, Vector3 Arm, double Time, SlappyProps.Pose? Stand = null);   // (Stand: where it's to go back to, the world's)
 
-    private sealed class RpCarry {
+    internal sealed class RpCarry {
         private const float D = MathF.PI / 180;
         internal readonly PropMotion Motion = new();
         private PropLife? life;

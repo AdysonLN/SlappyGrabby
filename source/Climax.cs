@@ -25,8 +25,8 @@ public sealed partial class Plugin {
     internal const string CumSplatType = "cumsplat";   // (the other look: gobs with fingers, thrown-off droplets, uneven ropes - the same bones)
     private const int CumShotPieces = ShotPerStandIn * 2;
     private string CumShotLook => LookKey(config.CumSplats ? CumSplatType : CumShotType, "silver", config.CumColor);
-    private static bool CumType(string type) => type == DripType || type == CumShotType || type == CumSplatType || type == CumStrandType || type == SquirtType || type == MilkType || type == DroolType;
-    private static bool CumBigType(string type) => type == CumShotType || type == CumSplatType || type == SquirtType || type == MilkType || type == DroolType;   // (on the cum skeleton: all its bones)
+    internal static bool CumType(string type) => type == DripType || type == CumShotType || type == CumSplatType || type == CumStrandType || type == SquirtType || type == MilkType || type == DroolType;
+    internal static bool CumBigType(string type) => type == CumShotType || type == CumSplatType || type == SquirtType || type == MilkType || type == DroolType;   // (on the cum skeleton: all its bones)
 
     private double climaxAt = -100;
     private const double ClimaxLength = 4.2;
@@ -78,7 +78,7 @@ public sealed partial class Plugin {
         return true;
     }
 
-    private sealed class ShotPiece {
+    internal sealed class ShotPiece {
         public int Stage;              // (0 free, 1 flying, 2 on the floor, 3 soaking away, 4 on someone's skin, 5 fading off it, 6 kept - CumKeep.cs)
         public int WasStage;           // (kept: where it was - 2 the floor, 4 skin - for the one ahead of it to line up to)
         public nint OnActor;           // (on skin: whose, which of their skin points - and which way it lies, their model space)
@@ -219,7 +219,7 @@ public sealed partial class Plugin {
     /// <summary>A skin point cum can stick to: not a shaft, the balls or a hand (it slides off them, on by), nor anything
     /// hung on a penis's or testicle's bones (a flaccid one, the balls - whatever part it was read as), nor hair, ears or
     /// a tail (it passes them by - skin only).</summary>
-    private static bool CumSticksTo(SkinCloud cloud, SkinVertex v) {
+    internal static bool CumSticksTo(SkinCloud cloud, SkinVertex v) {
         if(v.Kind is ZoneKind.Penis or ZoneKind.Balls or ZoneKind.Hand) return false;
         var genital = cloud.GenitalBone ??= cloud.BoneNames.Select(n => n.StartsWith("iv_ochinko", StringComparison.Ordinal) || n.StartsWith("iv_funyachin", StringComparison.Ordinal) ||
                                                                        n.StartsWith("iv_kintama", StringComparison.Ordinal) || n.StartsWith("iv_tama", StringComparison.Ordinal)).ToArray();
@@ -232,7 +232,7 @@ public sealed partial class Plugin {
         skins.TryGetValue(actor, out var cloud) && cloud.Done ? SkinAround(cloud, vertex) : Array.Empty<int>();
 
     /// <summary>The same, from the skin itself (its grid: the cubes round the point, not every point).</summary>
-    private static int[] SkinAround(SkinCloud cloud, int vertex) {
+    internal static int[] SkinAround(SkinCloud cloud, int vertex) {
         if(vertex < 0 || vertex >= cloud.Vertices.Count) return Array.Empty<int>();
         var centre = cloud.Vertices[vertex].Rest;
         var near = new List<(float D, int I)>();
@@ -256,7 +256,7 @@ public sealed partial class Plugin {
     private static readonly int[] ClimaxPulseStrand = { 6, 5, 4, 3, 0, 0 };
     private static readonly int[] ClimaxPulseDrops = { 2, 2, 1, 1, 2, 1 };
     private readonly ShotPiece[] shotPieces = MakeShotPieces();
-    private static ShotPiece[] MakeShotPieces() { var a = new ShotPiece[CumShotPieces]; for(var i = 0; i < a.Length; i++) a[i] = new ShotPiece(); return a; }
+    internal static ShotPiece[] MakeShotPieces() { var a = new ShotPiece[CumShotPieces]; for(var i = 0; i < a.Length; i++) a[i] = new ShotPiece(); return a; }
 
     // ---------------------------------------------------------------- the tip's opening
 
@@ -487,7 +487,7 @@ public sealed partial class Plugin {
 
     // ---------------------------------------------------------------- everyone else's (a pair's, your copy's)
 
-    private sealed class OtherClimax { public nint Actor; public double At; public int PulseNext; public bool Inside; }
+    internal sealed class OtherClimax { public nint Actor; public double At; public int PulseNext; public bool Inside; }
     private readonly List<OtherClimax> otherClimaxes = new();   // (the bone update's)
     private readonly System.Collections.Concurrent.ConcurrentQueue<(nint Actor, bool Inside)> otherClimaxAsked = new();
     private readonly Dictionary<nint, (bool Known, Vector3 At, Vector3 Dir)> shooterTips = new();   // (this frame's)
@@ -990,7 +990,7 @@ public sealed partial class Plugin {
 
     /// <summary>The bulge of a throb's load at <paramref name="front"/> along the shaft (0 the root, 1 the tip): the bones
     /// near it thicker across the shaft - not longer, so the shaft keeps its length while the bulge runs up it.</summary>
-    private static unsafe void BulgeShaft(Body body, hkaPose* pose, string[] chain, float front, float load) {
+    internal static unsafe void BulgeShaft(Body body, hkaPose* pose, string[] chain, float front, float load) {
         var n = chain.Length;
         if(n < 2) return;
         Span<nint> bones = stackalloc nint[n];
@@ -1051,7 +1051,7 @@ public sealed partial class Plugin {
 
     /// <summary>One blob's bone: its middle at <paramref name="centre"/>, its own axes turned by <paramref name="turn"/> and
     /// stretched along them (world sizes - the model's blob is round, so how it rested doesn't matter).</summary>
-    private static unsafe void PutShotBone(hkaPose* pose, int bone, Vector3 standAt, Quaternion toModel, float standScale, Vector3 centre, Quaternion turn, Vector3 stretch) {
+    internal static unsafe void PutShotBone(hkaPose* pose, int bone, Vector3 standAt, Quaternion toModel, float standScale, Vector3 centre, Quaternion turn, Vector3 stretch) {
         var index = LeashBoneN(pose, bone);
         var b = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
         if(b == null) return;

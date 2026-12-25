@@ -84,7 +84,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Something in a hand, that hand gone from one place to another.</summary>
-    private static (Vector3 At, Quaternion Turn) RpAlong((Vector3 At, Quaternion Turn) thing, (Vector3 At, Quaternion Turn) from, (Vector3 At, Quaternion Turn) to) {
+    internal static (Vector3 At, Quaternion Turn) RpAlong((Vector3 At, Quaternion Turn) thing, (Vector3 At, Quaternion Turn) from, (Vector3 At, Quaternion Turn) to) {
         var by = Quaternion.Normalize(to.Turn * Quaternion.Inverse(from.Turn));
         return (to.At + Vector3.Transform(thing.At - from.At, by), Quaternion.Normalize(by * thing.Turn));
     }

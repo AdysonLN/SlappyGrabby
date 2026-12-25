@@ -56,7 +56,7 @@ public sealed partial class Plugin {
     }
     private readonly Dictionary<(nint Who, int Side), (Vector3 Wrist, long At)> rpReaches = new();   // (a hand pouring into what stands somewhere: where that wrist's to be. The body bends to it as to one that's on something)
 
-    private sealed class LeanBody {
+    internal sealed class LeanBody {
         public LeanBase Base;                                    // (calm: what's decided isn't, by a breath)
         public bool Calm;
         public LeanBend Aims;                                    // (what the bend's after: eased twice)
@@ -107,22 +107,22 @@ public sealed partial class Plugin {
     private const float LeanEasy = .86f, LeanReach = .95f, LeanMost = .975f;   // (how straight an arm is: stood where it likes; before the body helps it; at all)
     private const float LeanAcross = 55, LeanAway = 105;         // (how far round to either side of a shoulder a hand stays on something, degrees)
     private static readonly float[] LeanShares = { .56f, .18f, .11f, .15f }, LeanTwists = { .30f, .28f, .20f, .22f };   // (the hips, the waist, the chest, its top)
-    private static Quaternion LeanX(float degrees) => Quaternion.CreateFromAxisAngle(Vector3.UnitX, degrees * MathF.PI / 180);
-    private static Quaternion LeanY(float degrees) => Quaternion.CreateFromAxisAngle(Vector3.UnitY, degrees * MathF.PI / 180);
+    internal static Quaternion LeanX(float degrees) => Quaternion.CreateFromAxisAngle(Vector3.UnitX, degrees * MathF.PI / 180);
+    internal static Quaternion LeanY(float degrees) => Quaternion.CreateFromAxisAngle(Vector3.UnitY, degrees * MathF.PI / 180);
     /// <summary>All of it off upright, that far forward and to its left: one way, not one after the other.</summary>
-    private static Quaternion LeanAll(float forward, float left) {
+    internal static Quaternion LeanAll(float forward, float left) {
         var far = MathF.Sqrt(forward * forward + left * left);
         return far < .001f ? Quaternion.Identity : Quaternion.CreateFromAxisAngle(new Vector3(forward / far, 0, -left / far), far * MathF.PI / 180);
     }
 
-    private static Quaternion LeanPart(in LeanBend bend, int part) {
+    internal static Quaternion LeanPart(in LeanBend bend, int part) {
         var q = LeanY(bend.Turn * LeanTwists[part]) * LeanX(bend.Over * LeanShares[part]);
         return part == 0 ? LeanAll(bend.Tilt, bend.Aside) * q : q;
     }
     /// <summary>The head comes up again, looking where it was: this for the neck, and again for the head.</summary>
     internal static Quaternion LeanHead(in LeanBend bend) => LeanAll(-bend.Tilt * .34f, -bend.Aside * .34f) * LeanX(-bend.Over * .36f) * LeanY(-bend.Turn * .4f);
     /// <summary>The hips along with it: over the feet, ahead, back a little as the rest goes over them; and with all of it, about the ankles.</summary>
-    private static Vector3 LeanHips(in LeanBend bend, float unit) {
+    internal static Vector3 LeanHips(in LeanBend bend, float unit) {
         const float legs = .915f;                                // (the ankles to where the body turns)
         return (new Vector3(bend.Shift.X, -bend.Down, bend.Shift.Y + bend.Ahead - .05f * MathF.Sin(bend.Over * MathF.PI / 180) - .06f * bend.Down * (1 - bend.Kneel))
             + Vector3.Transform(Vector3.UnitY, LeanAll(bend.Tilt, bend.Aside)) * legs - Vector3.UnitY * legs) * unit;
@@ -199,7 +199,7 @@ public sealed partial class Plugin {
         if((left ?? right) is not { } wrist) return at;
         return LeanStop(at, SafeWay(new Vector2(wrist.X - from.Pivot.X, wrist.Z - from.Pivot.Z)), room / from.Unit, false, 0);
     }
-    private static Vector2 SafeWay(Vector2 way) => way.LengthSquared() < 1e-6f ? Vector2.UnitY : Vector2.Normalize(way);
+    internal static Vector2 SafeWay(Vector2 way) => way.LengthSquared() < 1e-6f ? Vector2.UnitY : Vector2.Normalize(way);
 
     /// <summary>As little of a bend as gets these wrists (its own space; null: that hand isn't on anything) in reach, stood there - and what each still
     /// lacks. Always worked out from standing, each thing it can do taking its share by how easy it comes: no two ways about it to jump between.
@@ -265,7 +265,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>How far out to the side a crouch has the knees (degrees).</summary>
-    private static float LeanSpread(float down) => 42 * SmoothStep(Math.Clamp(down / .45f, 0, 1));
+    internal static float LeanSpread(float down) => 42 * SmoothStep(Math.Clamp(down / .45f, 0, 1));
     /// <summary>How much further off what's upright they are for their knees, so far down.</summary>
     internal static float LeanKneeRoom(float down) {
         if(down < .02f) return 0;
@@ -363,18 +363,18 @@ public sealed partial class Plugin {
     private bool LeansOn(nint who) => leans.TryGetValue((who, 0), out var a) && !a.Going || leans.TryGetValue((who, 1), out var b) && !b.Going;
 
     /// <summary>Not into what's there: each hand's own, the knees' room with it once it's down.</summary>
-    private readonly record struct LeanWall(Vector2 Ahead, float May, bool On);
-    private static LeanStance LeanClears(LeanStance at, ReadOnlySpan<LeanWall> walls) {
+    internal readonly record struct LeanWall(Vector2 Ahead, float May, bool On);
+    internal static LeanStance LeanClears(LeanStance at, ReadOnlySpan<LeanWall> walls) {
         foreach(var wall in walls) at = LeanStop(at, wall.Ahead, wall.May, wall.On, 0);
         return at;
     }
     /// <summary>What a spot has in the way: hips, at, way: the world's; keep: how far off it they stay (metres).</summary>
-    private static LeanWall LeanWallOf(in LeanBase from, Vector3 hips, Vector3 at, Vector3 way, float keep, bool on, Quaternion toModel, float scale) {
+    internal static LeanWall LeanWallOf(in LeanBase from, Vector3 hips, Vector3 at, Vector3 way, float keep, bool on, Quaternion toModel, float scale) {
         var ahead = Vector3.Transform(way, toModel);
         return new(new(ahead.X, ahead.Z), (Vector3.Dot(at - hips, way) - keep) / (MathF.Max(scale, .05f) * from.Unit), on);
     }
     /// <summary>How far off it the hips stay, stood or crouched - or down to it, it being low.</summary>
-    private static float LeanKeeps(in LeanBase from, Vector3 wrist, float keep, float level, bool upright, float scale) {
+    internal static float LeanKeeps(in LeanBase from, Vector3 wrist, float keep, float level, bool upright, float scale) {
         var low = ((from.Left.Y + from.Right.Y) / 2 - wrist.Y) / from.Unit;
         // (a crouch: as much as all of one takes, once - not a shuffle back at every notch of the wheel)
         var room = level > CrouchSquat + .001f ? .23f : level > .10f ? .17f : LeanKneeRoom(.50f * SmoothStep(Math.Clamp((low - .45f) / .36f, 0, 1)));
@@ -382,7 +382,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Where to stand for those: where they are, as long as that's got to upright - else up to them, once, and there it stays.</summary>
-    private static LeanStance LeanStandsFor(LeanBody body, Vector3? left, Vector3? right, ReadOnlySpan<LeanWall> walls, Vector2 feet, float level, bool wall, bool fresh) {
+    internal static LeanStance LeanStandsFor(LeanBody body, Vector3? left, Vector3? right, ReadOnlySpan<LeanWall> walls, Vector2 feet, float level, bool wall, bool fresh) {
         var here = LeanClears(body.Goal, walls);
         var how = LeanNeeds(body.Base, left, right, here, feet, level, wall, out var l, out var r);
         var crouch = LeanCrouch(level);
@@ -402,7 +402,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>How much further round than a hand on that goes, stood so (degrees; to its left +): 0: it's fine.</summary>
-    private static float LeanPast(in LeanBase from, int side, Vector3 wrist, LeanStance stands) {
+    internal static float LeanPast(in LeanBase from, int side, Vector3 wrist, LeanStance stands) {
         var its = stands.Back(wrist, from.Pivot, from.Unit) - from.Shoulder(side);
         var flat = new Vector2(its.X, its.Z);
         // (right under the shoulder it's no way round at all)
@@ -648,12 +648,12 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A hand on a wall, a pole: where it'll be once they're down, gone down along that with them (LeanSlides).</summary>
-    private static Vector3 LeanGoesDown(in LeanBase from, LeanHand lean, Vector3 wrist, float level) =>
+    internal static Vector3 LeanGoesDown(in LeanBase from, LeanHand lean, Vector3 wrist, float level) =>
         level <= 0 || !(lean.Pole || lean.Thick <= 0 && MathF.Abs(lean.Out.Y) <= .5f) ? wrist
         : wrist with { Y = MathF.Min(wrist.Y, (from.Left.Y + from.Right.Y) / 2 + (.14f - LeanCrouch(level).Down) * from.Unit) };
 
     /// <summary>A pair's place as they've said it: off their own spot, in the body's own way.</summary>
-    private static LeanStance LeanTold(LeanStood told, Quaternion toModel, float size, Vector3 from = default) {
+    internal static LeanStance LeanTold(LeanStood told, Quaternion toModel, float size, Vector3 from = default) {
         var its = Vector3.Transform(new Vector3(told.Off.X + from.X, 0, told.Off.Y + from.Z), toModel) / size;
         return new(new(its.X, its.Z), told.Yaw);
     }
@@ -765,7 +765,7 @@ public sealed partial class Plugin {
         return (new(v[0], v[1], v[2]), (int)v[3] & 3);
     }
     /// <summary>Where a pair who's stood at something is: as they say - never far from where they're seen.</summary>
-    private static Vector3 LeanTheirs(RemotePlayer pair, Vector3 seen) => pair.Stood is { } said && Vector3.Distance(said.At, seen) < 2.5f ? said.At : seen;
+    internal static Vector3 LeanTheirs(RemotePlayer pair, Vector3 seen) => pair.Stood is { } said && Vector3.Distance(said.At, seen) < 2.5f ? said.At : seen;
     internal static LeanStood? ReadStance(System.Text.Json.JsonElement d) {
         if(!d.TryGetProperty("hss", out var said) || said.ValueKind != System.Text.Json.JsonValueKind.Array || said.GetArrayLength() < 4) return null;
         var v = new float[4];
@@ -780,7 +780,7 @@ public sealed partial class Plugin {
     private (object? Patch, Vector3 For, float Front, long At) leanFront;
 
     /// <summary>How far there is to go to a hand's place, staying so far off it (its own space).</summary>
-    private static float LeanGoes(in LeanBase from, Vector3 wrist, float keep) => MathF.Max(0, new Vector2(wrist.X - from.Pivot.X, wrist.Z - from.Pivot.Z).Length() - (keep > 0 ? keep : .30f));
+    internal static float LeanGoes(in LeanBase from, Vector3 wrist, float keep) => MathF.Max(0, new Vector2(wrist.X - from.Pivot.X, wrist.Z - from.Pivot.Z).Length() - (keep > 0 ? keep : .30f));
 
     /// <summary>How far off that spot your hips stay (level, the world's metres), not to stand in what's there - by what's seen of it.</summary>
     private float LeanKeep(nint me, Vector3 at) {
@@ -809,7 +809,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>It's you that's seen there, what you wear and all: nothing you'd walk into.</summary>
-    private static bool LeanMine((Vector3 A, Vector3 B, float Thick)[] skin, Vector3 place, float over) {
+    internal static bool LeanMine((Vector3 A, Vector3 B, float Thick)[] skin, Vector3 place, float over) {
         foreach(var (a, b, thick) in skin) if(SegmentTo(place, a, b) < thick + over) return true;
         return false;
     }

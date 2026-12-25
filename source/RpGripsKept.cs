@@ -9,7 +9,7 @@ namespace GrabbySlappy;
 // How a hand holds something is looked for - a pack, a cigarette between the fingertips: thousands of ways the fingers could
 // be, ten thousandths of a second each. Once for a hand and a thing, on another thread; kept from then on.
 public sealed partial class Plugin {
-    private sealed class RpGripKept {
+    internal sealed class RpGripKept {
         public RpHow How;
         public required RpHandForm Hand;
         public float Palm, Size, Spot;
@@ -24,14 +24,14 @@ public sealed partial class Plugin {
     private static Task rpGripsWork = Task.CompletedTask;  // (one after another: never a burst of them)
     private static long rpGripsUsed;
 
-    private static RpGripKept? RpGripKnown(in RpHow how, RpHandForm hand, float palm, float size, float spot) {
+    internal static RpGripKept? RpGripKnown(in RpHow how, RpHandForm hand, float palm, float size, float spot) {
         lock(rpGripsKept) {
             foreach(var kept in rpGripsKept) if(kept.For(how, hand, palm, size, spot)) { kept.Used = ++rpGripsUsed; return kept; }
             return null;
         }
     }
 
-    private static RpGripKept RpGripAdd(in RpHow how, RpHandForm hand, float palm, float size, float spot) {
+    internal static RpGripKept RpGripAdd(in RpHow how, RpHandForm hand, float palm, float size, float spot) {
         lock(rpGripsKept) {
             if(rpGripsKept.Count >= RpGripsMost) {
                 var oldest = 0;
@@ -45,7 +45,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>How that hand holds that: as kept - or worked out here and now.</summary>
-    private static RpGripped RpGripFor(in RpHow how, RpHandForm hand, float palm, float size, float spot) {
+    internal static RpGripped RpGripFor(in RpHow how, RpHandForm hand, float palm, float size, float spot) {
         palm = MathF.Max(palm, .01f);
         var kept = RpGripKnown(how, hand, palm, size, spot);
         if(kept?.Grip is { } known) return known;
@@ -54,7 +54,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Worked out - or a plain one, where that goes wrong: it'd go wrong again, the same way.</summary>
-    private static RpGripped RpGripMade(in RpHow how, RpHandForm hand, float palm, float size, float spot) {
+    internal static RpGripped RpGripMade(in RpHow how, RpHandForm hand, float palm, float size, float spot) {
         try {
             if(RpGripWork(how, hand, palm, size, spot) is { } found) return found;   // (null: no way was any good - a hand that can't be measured)
             Log.Warning($"[props] no grip found ({how.Kind}): a plain one");
@@ -63,7 +63,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A hold with nothing looked for: what's held from under lies on the open palm, round all else the hand's half closed.</summary>
-    private static RpGripped RpGripPlain(in RpHow how, RpHandForm hand, float palm, float size, float spot) {
+    internal static RpGripped RpGripPlain(in RpHow how, RpHandForm hand, float palm, float size, float spot) {
         if(how.Kind is RpHoldKind.Cup or RpHoldKind.Palm or RpHoldKind.Cradle) return RpOnPalm(how, hand, spot * size / palm);
         var radius = how.Radius * size / palm;
         var place = GripPlaceAt(false, Math.Clamp(2 * radius / 2.11f, .03f, 4f));   // (as RpWrap's)
@@ -72,7 +72,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Is it known by now? Not yet: it's being worked out.</summary>
-    private static bool RpGripReady(RpHow how, RpHandForm hand, float palm, float size, float spot) {
+    internal static bool RpGripReady(RpHow how, RpHandForm hand, float palm, float size, float spot) {
         palm = MathF.Max(palm, .01f);
         if(RpGripKnown(how, hand, palm, size, spot) is { } kept) return kept.Grip != null;
         kept = RpGripAdd(how, hand, palm, size, spot);
@@ -81,7 +81,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The ways a prop's held that are needed now. A cigarette's in every pose come along: held another way, that's there too.</summary>
-    private static bool RpGripsReady(RpItem item, RpArm arm, float scale) {
+    internal static bool RpGripsReady(RpItem item, RpArm arm, float scale) {
         if(rpGripsAtOnce || arm.Form is not { } form) return true;
         var p = item.P;
         var palm = arm.HandLength * scale;
@@ -106,9 +106,9 @@ public sealed partial class Plugin {
     private static bool rpGripsAtOnce;                     // (tests: no other thread)
 
     /// <summary>How one's held, and how it's held at the lips.</summary>
-    private static (RpHow Held, RpHow Lips) RpSmokeHolds(RpHow how, int pose) {
+    internal static (RpHow Held, RpHow Lips) RpSmokeHolds(RpHow how, int pose) {
         var held = pose < 2 ? how with { Pose = 5 + pose } : how;
         return (held, pose is < 2 or 4 ? how with { Pose = pose == 4 ? 7 : 4 } : held);
     }
-    private static RpHow RpPluckOf(RpHow how) => how with { Kind = RpHoldKind.Dart, Pose = 8 };
+    internal static RpHow RpPluckOf(RpHow how) => how with { Kind = RpHoldKind.Dart, Pose = 8 };
 }

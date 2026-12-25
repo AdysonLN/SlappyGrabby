@@ -15,7 +15,7 @@ public sealed partial class Plugin {
     private const string LookAtUpdateSignature = "E8 ?? ?? ?? ?? 8B D7 48 8B CB E8 ?? ?? ?? ?? 41 ?? ?? 8B D7 48 ?? ?? 48 ?? ?? ?? ?? 48 83 ?? ?? 5F";
     private const string LookAtLoopSignature = "E8 ?? ?? ?? ?? 48 83 C3 08 48 83 EF 01 75 CF 48 ?? ?? ?? ?? 48";
 
-    private unsafe delegate nint LookAtLoopDelegate(ContainerInterface* container);
+    internal unsafe delegate nint LookAtLoopDelegate(ContainerInterface* container);
     private Hook<LookAtLoopDelegate>? lookAtHook;
     private readonly HookOriginal<LookAtLoopDelegate> lookAtOriginal = new();
     private unsafe delegate* unmanaged<CharacterLookAtController*, byte*, uint, nint, void> lookAtUpdate;
@@ -43,7 +43,7 @@ public sealed partial class Plugin {
         }
     }
 
-    private static unsafe bool LookAtSafe(nint owner) {
+    internal static unsafe bool LookAtSafe(nint owner) {
         var obj = (FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)owner;
         if(obj->ObjectKind != FFXIVClientStructs.FFXIV.Client.Game.Object.ObjectKind.Pc || obj->ObjectIndex >= 200) return false;
         // (hidden or still being put together - just arrived, being redrawn: its look-at isn't its own yet. Told to

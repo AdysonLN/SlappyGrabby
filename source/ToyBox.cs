@@ -53,7 +53,7 @@ public sealed partial class Plugin {
     internal static readonly string[] ToyTypes = Array.ConvertAll(Toys, t => t.Type);
     internal static readonly string[] ToyHandNames = { "Left hand", "Right hand" };
     private static readonly nint[] ToyHandSlots = { 56, 57 };   // (the stand-ins: the left hand's, the right hand's)
-    private static bool ToyHandSlot(nint leashed) => leashed == 56 || leashed == 57;
+    internal static bool ToyHandSlot(nint leashed) => leashed == 56 || leashed == 57;
 
     internal const int ToySpotShaft = 9;                 // (a spot that's a shaft - the sleeve's)
     internal const int ToySpotBreasts = 10;              // (the wand on breasts - taking it: moans and the face, as any toy)
@@ -72,7 +72,7 @@ public sealed partial class Plugin {
     private const float ToyLeaveMost = 80f * MathF.PI / 180f;      // (the toy leaves the hand at most this far off the way to the spot)
 
     /// <summary>A way turned toward another till it's no more than this far off it (radians).</summary>
-    private static Vector3 TurnWithin(Vector3 way, Vector3 toward, float most) {
+    internal static Vector3 TurnWithin(Vector3 way, Vector3 toward, float most) {
         var off = MathF.Acos(Math.Clamp(Vector3.Dot(way, toward), -1f, 1f));
         if(off <= most) return way;
         if(most < 1e-3f) return toward;
@@ -83,12 +83,12 @@ public sealed partial class Plugin {
 
     /// <summary>How far a curve's end runs on its own way before it turns to the other, of the straight line between them: more
     /// the further off that it points, so it bends round (a circle's arc) and not all in one place.</summary>
-    private static float ToyRounding(Vector3 way, Vector3 apart) =>
+    internal static float ToyRounding(Vector3 way, Vector3 apart) =>
         Math.Clamp(0.6667f / (1f + Math.Clamp(Vector3.Dot(way, apart), -0.6f, 1f)), 0.4f, 0.85f);
 
     /// <summary>The curve into a spot (as ArcToyInto makes it, unbowed): how long it is against the straight line between
     /// its ends - leaving along one way, arriving along another, its ends that way apart.</summary>
-    private static float ToyCurveRatio(Vector3 leave, Vector3 arrive, Vector3 apart) {
+    internal static float ToyCurveRatio(Vector3 leave, Vector3 arrive, Vector3 apart) {
         Vector3 p1 = leave * ToyRounding(leave, apart), p2 = apart - arrive * ToyRounding(arrive, apart), was = Vector3.Zero;
         var length = 0f;
         for(var k = 1; k <= 24; k++) {
@@ -101,7 +101,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>One hand's toy: yours as set, a pair's as sent.</summary>
-    private sealed class ToyHeld {
+    internal sealed class ToyHeld {
         public int Kind, Side;
         public Vector3 Color, Accent;
         public float Length = 1f, Width = 1f, Vibe, Flop = 1f;
@@ -119,7 +119,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(The bone update) one hand's toy as it goes.</summary>
-    private sealed class ToyboxRun {
+    internal sealed class ToyboxRun {
         public double Phase, LastAt;
         public float Weight;                   // (into the motion: 0 held where set, 1 going)
         public nint Target; public int Spot = -1, End = 1;
@@ -173,7 +173,7 @@ public sealed partial class Plugin {
     /// <summary>Who's taking a Toybox toy now, and in what (0..2 a spot, ToySpotShaft their shaft).</summary>
     internal (nint Actor, int Spot)[] ToyboxTaken() => toyTakenNow;
 
-    private static string ToyEditKey(int kind, int side) => $"{kind}:{side}";
+    internal static string ToyEditKey(int kind, int side) => $"{kind}:{side}";
 
     private SignEditData MyToyEdit(int kind, int side) =>
         config.ToyEdits != null && config.ToyEdits.TryGetValue(ToyEditKey(kind, side), out var e) && SignEditRead(e) is { } read ? read :
@@ -192,7 +192,7 @@ public sealed partial class Plugin {
     }
     private bool toyEditDirty;
 
-    private static T[] ToyArray<T>(T[]? had, Func<int, T> made) {
+    internal static T[] ToyArray<T>(T[]? had, Func<int, T> made) {
         var all = new T[ToyKinds];
         for(var k = 0; k < all.Length; k++) all[k] = had != null && k < had.Length ? had[k] : made(k);
         return all;
@@ -200,7 +200,7 @@ public sealed partial class Plugin {
 
     internal Vector3 ToyColor(int kind) => config.ToyColors is { } c && kind < c.Length ? Vector3.Clamp(c[kind], Vector3.Zero, Vector3.One) : Toys[kind].Color;
     internal Vector3 ToyAccent(int kind) => config.ToyAccents is { } c && kind < c.Length ? Vector3.Clamp(c[kind], Vector3.Zero, Vector3.One) : Toys[kind].Accent;
-    private static float ToyScaleOf(float[]? set, float[]? old, int kind) =>
+    internal static float ToyScaleOf(float[]? set, float[]? old, int kind) =>
         set is { } s && kind < s.Length && float.IsFinite(s[kind]) ? Math.Clamp(s[kind], 0.5f, 4f) :
         old is { } o && kind < o.Length && float.IsFinite(o[kind]) ? Math.Clamp(o[kind], 0.5f, 4f) : Toys[kind].Size;
     internal float ToyLength(int kind) => ToyScaleOf(config.ToyLengths, config.ToySizes, kind);
@@ -253,7 +253,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A pair's toy going in you (as they say).</summary>
-    private static bool ToyInMe(RemotePlayer remote, string mine) =>
+    internal static bool ToyInMe(RemotePlayer remote, string mine) =>
         mine.Length > 0 && Array.Exists(remote.Toybox, t => t != null && t.TargetIdent == mine);
 
     /// <summary>A toy's look: its type, its second colour as the "skin" (t + hex - LeashSkins.cs), its colour as the handle's.</summary>
@@ -780,7 +780,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Where along a toy (its model's z) the middle of the hand holds it.</summary>
-    private static float ToyHandZ(ToyDef def, float halfHand, float lenM) => def.Form switch {
+    internal static float ToyHandZ(ToyDef def, float halfHand, float lenM) => def.Form switch {
         ToyForm.Double => 0f,
         ToyForm.Sleeve => def.Tip / 2,
         _ => def.Cup > 0f ? 0f : def.HandAt + halfHand / lenM,
@@ -789,7 +789,7 @@ public sealed partial class Plugin {
     /// <summary>A toy bent as a shaft bends: past where it's held, it curves smoothly toward its free end - a weight on a
     /// firm spring that lags as the hand moves, wobbles once or twice and settles, sagging a little (about 1.5 cm at the
     /// end of 20 cm held flat; more the further it sticks out). Each joint kept its length from the one before. World space.</summary>
-    private static void ToyBend(Vector3[] rigid, float[] zs, bool[] pinned, Vector3[] bent, ref Vector3 tip, ref Vector3 speed, ref Vector3 targetWas, float flop, float dt) {
+    internal static void ToyBend(Vector3[] rigid, float[] zs, bool[] pinned, Vector3[] bent, ref Vector3 tip, ref Vector3 speed, ref Vector3 targetWas, float flop, float dt) {
         var n = rigid.Length;
         Array.Copy(rigid, bent, n);
         var hi = Array.LastIndexOf(pinned, true);
@@ -828,7 +828,7 @@ public sealed partial class Plugin {
     /// <summary>One end of a toy curved into a spot (world): from joint `first` (the part in the hand stays as it is), the way it
     /// leaves the hand, an arc to the spot that ends along its way in - then on inside, by the point between and the point
     /// inside (rounded, as a body's shaft goes). Blended in as it nears. False if it's nowhere near.</summary>
-    private static bool ArcToyInto(Vector3[] points, Quaternion[] turns, ref Vector3 tipAt, int first, Vector3 entry, Vector3 way, Vector3 midAt, Vector3 insideAt,
+    internal static bool ArcToyInto(Vector3[] points, Quaternion[] turns, ref Vector3 tipAt, int first, Vector3 entry, Vector3 way, Vector3 midAt, Vector3 insideAt,
         float wantInside, float share, out float far, out float length, out float weight) {
         var J = points.Length;
         var along = new float[J + 1];
@@ -936,14 +936,14 @@ public sealed partial class Plugin {
         return true;
     }
 
-    private static float LineLength(List<Vector3> line) {
+    internal static float LineLength(List<Vector3> line) {
         var total = 0f;
         for(var i = 1; i < line.Count; i++) total += Vector3.Distance(line[i], line[i - 1]);
         return total;
     }
 
     /// <summary>The point `s` along a line (and its way there) - before its start or past its end, on along its first / last bit.</summary>
-    private static void LineAt(List<Vector3> line, float s, out Vector3 at, out Vector3 way) {
+    internal static void LineAt(List<Vector3> line, float s, out Vector3 at, out Vector3 way) {
         if(s <= 0f) { way = SafeNormal(line[1] - line[0], Vector3.UnitZ); at = line[0] + way * s; return; }
         for(var i = 1; i < line.Count; i++) {
             var piece = Vector3.Distance(line[i], line[i - 1]);
@@ -1275,7 +1275,7 @@ public sealed partial class Plugin {
     /// <summary>In motion: the way the hand comes at a spot - from where it's been put - and the way the toy leaves it: straight
     /// at the spot, turned as the hand's been turned. <paramref name="bend"/>: how far what's left outside bends at most
     /// (radians) - nearly all of it in, the hand's in line with the way in.</summary>
-    private static (Vector3 Approach, Vector3 Aim) ToyAim(Vector3 toSpot, Vector3 wayIn, Quaternion turned, float bend) {
+    internal static (Vector3 Approach, Vector3 Aim) ToyAim(Vector3 toSpot, Vector3 wayIn, Quaternion turned, float bend) {
         var most = Math.Clamp(bend, 0.15f, MathF.PI);
         // (both bends together: the angle it's put at first, then as much of the hand's turn as that leaves)
         var approach = TurnWithin(SafeNormal(toSpot, wayIn), wayIn, MathF.Min(ToyRound, most * 0.75f));
@@ -1309,7 +1309,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Does a toy leaving the hand here, this way, this much of it, reach an opening - and from its outside.</summary>
-    private static bool ToyReaches(Vector3 from, Vector3 way, float free, Vector3 opening, Vector3 wayIn, float room, out float gap) {
+    internal static bool ToyReaches(Vector3 from, Vector3 way, float free, Vector3 opening, Vector3 wayIn, float room, out float gap) {
         var to = opening - from;
         // (caught by any of it being near; once in, held on to as long as it's not pulled out past its tip)
         gap = room > ToyCatch ? MathF.Max(0f, to.Length() - free) : DistanceToSegment(opening, from, from + way * free);
@@ -1477,7 +1477,7 @@ public sealed partial class Plugin {
         SelfActor() is { } me && who == me.Address ? (config.RemoteToyShake ? Math.Clamp(config.RemoteToyShakeStrength, 0f, 3f) : 0f)
         : RemoteFor(who) is { } r && remoteToySides.TryGetValue(r.Uid, out var their) ? their.Shake : 1f;
 
-    private static float DistanceToSegment(Vector3 p, Vector3 a, Vector3 b) {
+    internal static float DistanceToSegment(Vector3 p, Vector3 a, Vector3 b) {
         var ab = b - a;
         var t = ab.LengthSquared() > 1e-10f ? Math.Clamp(Vector3.Dot(p - a, ab) / ab.LengthSquared(), 0f, 1f) : 0f;
         return Vector3.Distance(p, a + ab * t);
@@ -1485,7 +1485,7 @@ public sealed partial class Plugin {
 
     /// <summary>The spots a toy goes for: the sleeve - a shaft; the wand - a pussy, or under a shaft; the rest - a pussy, a
     /// butt, a mouth.</summary>
-    private static bool ToyGoesIn(ToyDef def, int spot) => def.Form switch {
+    internal static bool ToyGoesIn(ToyDef def, int spot) => def.Form switch {
         ToyForm.Sleeve => spot == ToySpotShaft,
         ToyForm.Wand => spot == 0 || spot == ToySpotShaft,
         _ => spot is >= 0 and <= 2,
@@ -1516,7 +1516,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The sleeve stretched over a shaft: how much wider it is where the hand holds it (1: as it is).</summary>
-    private static float ToySwell(ToyDef def, ToyboxRun run) =>
+    internal static float ToySwell(ToyDef def, ToyboxRun run) =>
         def.Form == ToyForm.Sleeve && run.Expand is { Length: > 0 } ex && float.IsFinite(ex[ex.Length / 2]) ? Math.Clamp(ex[ex.Length / 2], 1f, 4f) : 1f;
 
     private static readonly string[] ToyFingers = { "hito", "naka", "kusu", "ko" };
@@ -1601,7 +1601,7 @@ public sealed partial class Plugin {
 
     /// <summary>A stroke pattern: how far in now (0 the shallow end, 1 the deep end) and how fast strokes go here. Every
     /// stroke (each whole number of the phase) starts and ends where the one before left off.</summary>
-    private static float ToyStroke(int pattern, double phase, out float pace) {
+    internal static float ToyStroke(int pattern, double phase, out float pace) {
         var n = (long)Math.Floor(phase);
         var t = (float)(phase - n);
         static float Ease(float u) => 0.5f - 0.5f * MathF.Cos(Math.Clamp(u, 0f, 1f) * MathF.PI);
@@ -1630,7 +1630,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(How many world metres a model metre is - from the converter.)</summary>
-    private static float ModelScaleOf(Func<Vector3, Vector3> worldOf) => Vector3.Distance(worldOf(Vector3.Zero), worldOf(Vector3.UnitY));
+    internal static float ModelScaleOf(Func<Vector3, Vector3> worldOf) => Vector3.Distance(worldOf(Vector3.Zero), worldOf(Vector3.UnitY));
 
     /// <summary>How far a spot is from a point (world): a hole's opening, a shaft's tip.</summary>
     private float ToySpotDistance(nint who, int which, Vector3 from) {
@@ -1756,14 +1756,14 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The strokes' two depths moved together, stopping where either's at its end.</summary>
-    private static (float Shallow, float Deep) ShiftDepth(float shallow, float deep, float by) {
+    internal static (float Shallow, float Deep) ShiftDepth(float shallow, float deep, float by) {
         shallow = Math.Clamp(shallow, 0f, 1f);
         deep = Math.Clamp(deep, MathF.Max(0.05f, shallow), 1f);
         by = Math.Clamp(by, -shallow, 1f - deep);
         return (shallow + by, deep + by);
     }
 
-    private static Vector3 ToyInBody(ToyboxRun run, Vector3 worldMove, Quaternion rootTurn, Vector3 rootScale) {
+    internal static Vector3 ToyInBody(ToyboxRun run, Vector3 worldMove, Quaternion rootTurn, Vector3 rootScale) {
         var model = Vector3.Transform(worldMove, Quaternion.Inverse(rootTurn)) / rootScale;
         return Vector3.Transform(model, Quaternion.Inverse(run.GizmoHeading)) / MathF.Max(run.GizmoLength, 0.001f);
     }
@@ -1775,7 +1775,7 @@ public sealed partial class Plugin {
     // ---------------------------------------------------------------- sync
 
     /// <summary>A pair's toy, as they sent it.</summary>
-    private sealed class ToySent {
+    internal sealed class ToySent {
         public int Kind, Side, Spot = -1, End = 1;
         public Vector3 Color, Accent, FixedAt, FixedWay;
         public float Length = 1f, Width = 1f, Speed = 45f, DepthMin = 0.15f, DepthMax = 0.75f, Vibe, Flop = 1f, Clear, Arch = 0.7f;
@@ -1838,7 +1838,7 @@ public sealed partial class Plugin {
         return text.ToString();
     }
 
-    private static void ReceiveToybox(RemotePlayer remote, JsonElement d) {
+    internal static void ReceiveToybox(RemotePlayer remote, JsonElement d) {
         Array.Clear(remote.Toybox);
         remote.ToyboxOk.Clear();
         (remote.ToySwing[0], remote.ToySwing[1]) = ReceiveSwing(d, "tyw");

@@ -13,7 +13,7 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     internal Window perfWindow = null!;
 
-    private sealed class PerfWindowView : Window {
+    internal sealed class PerfWindowView : Window {
         private readonly Plugin plugin;
         public PerfWindowView(Plugin plugin) : base("Slappy & Grabby - Performance###GrabbySlappyPerf", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoFocusOnAppearing) {
             this.plugin = plugin;

@@ -18,7 +18,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>One recording: made by the command, done with itself after 60 frames. Everything but the writing on the game's thread.</summary>
-    private sealed class PoseRecorder(Plugin p, string label) {
+    internal sealed class PoseRecorder(Plugin p, string label) {
         internal static PoseRecorder? Now;
         private const int Wanted = 60, MostActors = 8;
         private const double GiveUpAfter = 20;   // (seconds: the plugin off, a loading screen, nobody there)

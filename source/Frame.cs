@@ -8,7 +8,7 @@ public sealed partial class Plugin {
     // ---------------------------------------------------------------- the frame, part by part
 
     /// <summary>What we do in a frame, in order (FrameSteps.cs: each on its own). Its order is held by tests/FrameSteps/order.txt.</summary>
-    private sealed record FrameLists(FrameSteps Tick, FrameSteps Skins, FrameSteps Bones, FrameSteps Drawn, FrameSteps UiFirst, FrameSteps UiTurnOff, FrameSteps UiOff, FrameSteps UiOn, FrameSteps UiLast) {
+    internal sealed record FrameLists(FrameSteps Tick, FrameSteps Skins, FrameSteps Bones, FrameSteps Drawn, FrameSteps UiFirst, FrameSteps UiTurnOff, FrameSteps UiOff, FrameSteps UiOn, FrameSteps UiLast) {
         internal readonly FrameSteps[] All = { Tick, Skins, Bones, Drawn, UiFirst, UiTurnOff, UiOff, UiOn, UiLast };
 
         /// <summary>The parts of the bone update left out for now after failing again and again. Empty: none.</summary>
@@ -254,7 +254,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>What's set on a thread while someone else's hands or settings are worked on: nobody's (one that threw may have left it).</summary>
-    private static unsafe void ClearScoped() {
+    internal static unsafe void ClearScoped() {
         configOverride = null;
         handsScoped = null;
         selfScoped = null;
@@ -285,7 +285,7 @@ public sealed partial class Plugin {
     private const double FreezeMs = 100;   // (as Dalamud counts one)
     private (string Name, double Ms) slowest;
     private double savedMs;   // (writing the settings, this frame)
-    private static (long At, TimeSpan Jit, TimeSpan Pause) FreezeWatch() =>
+    internal static (long At, TimeSpan Jit, TimeSpan Pause) FreezeWatch() =>
         (System.Diagnostics.Stopwatch.GetTimestamp(), System.Runtime.JitInfo.GetCompilationTime(currentThread: true), GC.GetTotalPauseDuration());
 
     private void SayFreeze(string what, (long At, TimeSpan Jit, TimeSpan Pause) from) {
@@ -368,7 +368,7 @@ public sealed partial class Plugin {
 
     /// <summary>Characters can be posed this frame: logged in, not logging out, not between areas - while the game's
     /// taking characters away, one remembered from the frame's update can already be gone (reading it crashed the game).</summary>
-    private static bool WorldSteady() =>
+    internal static bool WorldSteady() =>
         Client.IsLoggedIn && !Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.LoggingOut]
         && !Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas] && !Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas51];
 

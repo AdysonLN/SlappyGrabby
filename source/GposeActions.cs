@@ -38,7 +38,7 @@ public sealed partial class Plugin {
     // ---------------------------------------------------------------- carried
 
     /// <summary>One actor carried by another: how (its own way of carrying, and where the hands go) and moved / turned off that.</summary>
-    private sealed class SceneCarry {
+    internal sealed class SceneCarry {
         public nint Carrier;
         public CarryOne One = null!;        // (Target: the carried one)
         public Vector3 Nudge, Turn;         // (left / up / forward, metres - tipped / turned / rolled, degrees: as the carry window's sliders)

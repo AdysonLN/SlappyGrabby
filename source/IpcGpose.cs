@@ -102,17 +102,17 @@ public sealed partial class Plugin {
     private nint IpcGposeActor(int index) => IpcInGpose && IpcActorAt(index) is var actor and not 0 && DpsPoseActors().Any(a => a.Address == actor) ? actor : 0;
     private nint IpcActorToChange(int index) => IpcGposeReady ? IpcGposeActor(index) : 0;
 
-    private static bool IpcActionOk(int action) => action >= 0 && action < OptionsWindow.PoseActions.Length;
+    internal static bool IpcActionOk(int action) => action >= 0 && action < OptionsWindow.PoseActions.Length;
 
     /// <summary>The ways an action can be done, picked as it's added (none: only the one).</summary>
-    private static string[] IpcKinds(int type) => type switch { 2 => SettingsWindow.CarryOrderNames, 3 => SceneHoldNames, 4 => IpcLeashLooks, _ => Array.Empty<string>() };
+    internal static string[] IpcKinds(int type) => type switch { 2 => SettingsWindow.CarryOrderNames, 3 => SceneHoldNames, 4 => IpcLeashLooks, _ => Array.Empty<string>() };
 
     private int IpcPreset(string? name) => name == null || mainConfig.DpsPresets == null ? -1 : mainConfig.DpsPresets.FindIndex(p => p.Name == name.Trim());
 
     // ---------------------------------------------------------------- the links
 
     /// <summary>One thing going between two actors in GPose - the one doing it, the other, which action.</summary>
-    private sealed class IpcLink {
+    internal sealed class IpcLink {
         public nint Doer, Other;
         public int Action, Kind;
         public int Type => OptionsWindow.PoseActions[Action].Type;
@@ -266,7 +266,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(Half a step of theirs)</summary>
-    private static bool IpcSame(Vector3 a, Vector3 b) => Vector3.Distance(a, b) < 0.0005f;
+    internal static bool IpcSame(Vector3 a, Vector3 b) => Vector3.Distance(a, b) < 0.0005f;
 
     /// <summary>What's sent goes from what was told: a spot's point that's moved goes from where it is on that body, and the
     /// rest of the spot stays there (as with the sliders: SpotSlider, KeepSpot); one sent back as it was told is still as it was.</summary>
@@ -293,7 +293,7 @@ public sealed partial class Plugin {
         }
     }
 
-    private static Dictionary<string, Vector3> IpcMeasuredRead(string json) {
+    internal static Dictionary<string, Vector3> IpcMeasuredRead(string json) {
         var found = new Dictionary<string, Vector3>();
         using var doc = JsonDocument.Parse(json);
         if(!doc.RootElement.TryGetProperty(IpcMeasured, out var spots) || spots.ValueKind != JsonValueKind.Object) return found;

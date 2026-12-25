@@ -16,7 +16,7 @@ public sealed partial class Plugin {
 
     // (written where the game builds the camera's view for the frame - the scene camera's "update render", its 5th
     // virtual function: our place / look / up go in before it, our matrix over what it made after)
-    private unsafe delegate void UpdateRenderDelegate(nint camera);
+    internal unsafe delegate void UpdateRenderDelegate(nint camera);
     private Dalamud.Hooking.Hook<UpdateRenderDelegate>? updateRenderHook;
     private readonly HookOriginal<UpdateRenderDelegate> updateRenderOriginal = new();
     private bool updateRenderHookFailed;

@@ -7,7 +7,7 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     // Capture the actual wrist after the hand solver has fitted the fingers.
     // The local contact includes the user's grip angle, radius and nudges.
-    private readonly record struct StrokeLink(HandHold Hold, nint Holder, int Side, nint Shaft, int Chain, float T,
+    internal readonly record struct StrokeLink(HandHold Hold, nint Holder, int Side, nint Shaft, int Chain, float T,
         Vector3 Point, Vector3 Direction, Vector3 Wrist, Quaternion Turn, float Weight) {
         public Vector3 CarriedPoint(Vector3 wrist, Quaternion turn) =>
             wrist + Vector3.Transform(Point - Wrist, turn * Quaternion.Inverse(Turn));
@@ -25,7 +25,7 @@ public sealed partial class Plugin {
 
     // Fit one rotation around the base to the hand(s). A grip near the base
     // has little leverage. Longitudinal travel remains the stroke's own.
-    private struct StrokeLift {
+    internal struct StrokeLift {
         private float torque, leverage;
         public void Add(Vector3 axis, Vector3 radius, Vector3 offset, float weight) {
             var tangent = Vector3.Cross(axis, radius);

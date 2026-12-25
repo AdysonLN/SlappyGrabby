@@ -42,16 +42,16 @@ public sealed partial class Plugin {
     internal static bool DpsHand(int which) => which is DpsLeftHand or DpsRightHand;
     private static readonly DpsHole DpsHandSpot = new() { Set = true };
     /// <summary>A pair's spot - a hand's always there.</summary>
-    private static DpsHole? TheirHole(RemotePlayer remote, int which) => DpsHand(which) ? DpsHandSpot : which == DpsTits ? DpsTitsSpot : which is >= 0 and <= 2 ? remote.Dps.Holes[which] : null;
-    private static string DpsBone(int which) => which == 2 ? "j_kao" : which == DpsTits ? "j_sebo_c" : "j_kosi";
+    internal static DpsHole? TheirHole(RemotePlayer remote, int which) => DpsHand(which) ? DpsHandSpot : which == DpsTits ? DpsTitsSpot : which is >= 0 and <= 2 ? remote.Dps.Holes[which] : null;
+    internal static string DpsBone(int which) => which == 2 ? "j_kao" : which == DpsTits ? "j_sebo_c" : "j_kosi";
     /// <summary>The bone inside the body a spot's way in heads for: the mid spine's (as the animations' rigs have the
     /// shaft's end follow), the neck's for the mouth.</summary>
-    private static string DpsInside(int which) => which == 2 ? "j_kubi" : which == DpsTits ? string.Empty : "j_sebo_b";   // (the breasts: none - straight up the cleavage)
+    internal static string DpsInside(int which) => which == 2 ? "j_kubi" : which == DpsTits ? string.Empty : "j_sebo_b";   // (the breasts: none - straight up the cleavage)
 
     /// <summary>The line a shaft follows: through its points one after the other (its base, the spot, the point
     /// between, the point inside) and straight on past the last - each corner rounded off (a curve, not a kink).
     /// <paramref name="s"/>: how far along it.</summary>
-    private static Vector3 DpsPath(Vector3[] p, float round, float s) {
+    internal static Vector3 DpsPath(Vector3[] p, float round, float s) {
         var n = p.Length;
         if(n < 2) return n == 1 ? p[0] : default;
         var at = new float[n];   // (how far along each point is)
@@ -72,7 +72,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A pair's side of it, as they tell it.</summary>
-    private sealed class DpsSide {
+    internal sealed class DpsSide {
         // each one theirs is in: with whom (their character's hash), which spot, and which way round (false: theirs into
         // that one's spot - true: that one's into theirs) - any number at once
         public readonly List<(string To, int Hole, bool Bottom)> Links = new();
@@ -171,7 +171,7 @@ public sealed partial class Plugin {
     internal int dpsShowMask;
 
     // yours, going - any number at once: top with one, bottom with another (your one shaft in one place at a time)
-    private sealed class MyDps {
+    internal sealed class MyDps {
         public bool Anal;        // (the mouth or a hand on the butthole instead - a rimjob, fingering it)
         public bool Live;        // (another plugin's animation started it, and ends it - IpcLive.cs)
         public nint Target;
@@ -200,7 +200,7 @@ public sealed partial class Plugin {
     private Dictionary<int, nint> dpsHeld = new();
     // (its keys for your shaft - or, with none, whatever of yours goes into theirs: one per spot of theirs it's in)
     private const int DpsShaft = -1;
-    private static int ShaftKey(int hole) => DpsShaft - hole;
+    internal static int ShaftKey(int hole) => DpsShaft - hole;
     private int dpsAskingHole;
     private bool dpsAskingBottom;
     // (this frame: whose shaft goes where - worked out on the UI side, posed on the render side)
@@ -232,7 +232,7 @@ public sealed partial class Plugin {
         new[] { "tits", "titjob", "boobs", "breasts", "paizuri", "tj" },
     };
 
-    private static int DpsWord(string word) {
+    internal static int DpsWord(string word) {
         for(var i = 0; i < DpsWords.Length; i++) foreach(var w in DpsWords[i]) if(word.Equals(w, StringComparison.OrdinalIgnoreCase)) return i;
         return -1;
     }
@@ -494,14 +494,14 @@ public sealed partial class Plugin {
     /// <summary>(The holders' map) a shaft key's entry fits yours going into <paramref name="receiver"/>'s
     /// <paramref name="hole"/>: the same place - or their other hand (both hands on one shaft) - or between two people's
     /// breasts at once (Tits.cs).</summary>
-    private static bool ShaftFits(int key, nint who, nint receiver, int hole) {
+    internal static bool ShaftFits(int key, nint who, nint receiver, int hole) {
         var at = DpsShaft - key;
         return (at == DpsTits && hole == DpsTits) || who == receiver && (at == hole || DpsHand(at) && DpsHand(hole));
     }
 
     /// <summary>Your shaft's somewhere (as <paramref name="held"/> has it) it can't be along with
     /// <paramref name="receiver"/>'s <paramref name="hole"/>. <paramref name="holder"/>: whose (0: someone out of sight).</summary>
-    private static bool DpsShaftElsewhere(Dictionary<int, nint> held, nint receiver, int hole, out nint holder) {
+    internal static bool DpsShaftElsewhere(Dictionary<int, nint> held, nint receiver, int hole, out nint holder) {
         foreach(var (key, who) in held)
             if(key <= DpsShaft && !ShaftFits(key, who, receiver, hole)) { holder = who; return true; }
         holder = 0;
@@ -993,7 +993,7 @@ public sealed partial class Plugin {
 
     // (where the way in heads for, against the spine bone: a little under and in front of it - as the animations' rigs
     // have the shaft's end; the mouth: the neck bone itself)
-    private static Vector3 DpsInsideAt(int which) => which == 2 ? Vector3.Zero : new Vector3(0f, -0.035f, 0.04f);
+    internal static Vector3 DpsInsideAt(int which) => which == 2 ? Vector3.Zero : new Vector3(0f, -0.035f, 0.04f);
 
     /// <summary>...and the two points it goes by after the spot (world): the one between, and the one inside (as far
     /// in as it goes).</summary>
@@ -1412,7 +1412,7 @@ public sealed partial class Plugin {
     /// by a fixed amount in its own space, whatever the one before it got) or carried by the one before it (what that
     /// one got goes on to it: its stretch from it grown and leant by a fixed amount, then its own turn). Which of the
     /// two a joint is shows in which one keeps telling where it's drawn.</summary>
-    private sealed class DpsAfter {
+    internal sealed class DpsAfter {
         public readonly Vector3[] Shift;
         public readonly Quaternion[] Turn, Lean, CarriedTurn;
         public readonly float[] Grow, ErrOwn, ErrCarried;
@@ -1427,7 +1427,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The joints as they'll be drawn, from the joints as written.</summary>
-    private static void DpsDrawn(DpsAfter? m, Vector3[] at, Quaternion[] turn, Vector3[] drawnAt, Quaternion[] drawnTurn) {
+    internal static void DpsDrawn(DpsAfter? m, Vector3[] at, Quaternion[] turn, Vector3[] drawnAt, Quaternion[] drawnTurn) {
         for(var i = 0; i < at.Length; i++) {
             if(m == null) { drawnAt[i] = at[i]; drawnTurn[i] = turn[i]; continue; }
             if(i == 0 || !m.Carried[i]) {
@@ -1443,7 +1443,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The joints to write, for them to be drawn as given.</summary>
-    private static void DpsUndrawn(DpsAfter? m, Vector3[] drawnAt, Quaternion[] drawnTurn, Vector3[] at, Quaternion[] turn) {
+    internal static void DpsUndrawn(DpsAfter? m, Vector3[] drawnAt, Quaternion[] drawnTurn, Vector3[] at, Quaternion[] turn) {
         for(var i = 0; i < at.Length; i++) {
             if(m == null) { at[i] = drawnAt[i]; turn[i] = drawnTurn[i]; continue; }
             if(i == 0 || !m.Carried[i]) {
@@ -1458,11 +1458,11 @@ public sealed partial class Plugin {
         }
     }
 
-    private static float DpsAngle(Quaternion a, Quaternion b) => 2 * MathF.Acos(Math.Clamp(MathF.Abs(Quaternion.Dot(a, b)), 0f, 1f));
+    internal static float DpsAngle(Quaternion a, Quaternion b) => 2 * MathF.Acos(Math.Clamp(MathF.Abs(Quaternion.Dot(a, b)), 0f, 1f));
 
     // by character: its shaft's joints as we left them this frame - and what's done to them after that, as measured
     private readonly Dictionary<nint, (int Frame, hkQsTransformf[] Joints, float[] Kept)> dpsLeft = new();
-    private static Quaternion DpsQ(hkQsTransformf t) => new(t.Rotation.X, t.Rotation.Y, t.Rotation.Z, t.Rotation.W);
+    internal static Quaternion DpsQ(hkQsTransformf t) => new(t.Rotation.X, t.Rotation.Y, t.Rotation.Z, t.Rotation.W);
     private readonly Dictionary<nint, DpsAfter> dpsAfter = new();
 
     private unsafe void DpsLeftAs(nint from, hkaPose* pose, int[] chain, float[] kept) {
@@ -1594,9 +1594,9 @@ public sealed partial class Plugin {
     private long dpsLogUntil;
     private nint dpsLogWho;
 
-    private static string LogN(float v) => v.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture);
-    private static string LogV(Vector3 v) => $"[{LogN(v.X)},{LogN(v.Y)},{LogN(v.Z)}]";
-    private static string LogQ(Quaternion q) => $"[{LogN(q.X)},{LogN(q.Y)},{LogN(q.Z)},{LogN(q.W)}]";
+    internal static string LogN(float v) => v.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture);
+    internal static string LogV(Vector3 v) => $"[{LogN(v.X)},{LogN(v.Y)},{LogN(v.Z)}]";
+    internal static string LogQ(Quaternion q) => $"[{LogN(q.X)},{LogN(q.Y)},{LogN(q.Z)},{LogN(q.W)}]";
 
     private bool DpsLogging(nint from, nint on) => dpsLog != null && dpsLog.Length < 2_000_000 && (dpsLogWho == 0 || from == dpsLogWho || on == dpsLogWho);
 
@@ -1656,7 +1656,7 @@ public sealed partial class Plugin {
     private readonly Dictionary<nint, float> mouthFitThin = new();   // (by shaft owner: as thin as it's kept in a mouth, eased)
 
     /// <summary>A bone and everything hanging off it moved (model space).</summary>
-    private static unsafe void DpsSlide(Body body, hkaPose* pose, int root, Vector3 by, HashSet<int> touched) {
+    internal static unsafe void DpsSlide(Body body, hkaPose* pose, int root, Vector3 by, HashSet<int> touched) {
         if(!float.IsFinite(by.X) || !float.IsFinite(by.Y) || !float.IsFinite(by.Z)) return;
         foreach(var index in Subtree(body, pose, root)) {
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);

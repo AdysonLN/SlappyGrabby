@@ -15,7 +15,7 @@ public sealed partial class Plugin {
     private bool penisTipMouseWas = true;
     private readonly List<(Vector3 Model, Vector3 Normal, ZoneKind Kind)> tipScratch = new();
 
-    private static string TipBone(int mode) => mode == PenisFlaccid ? "iv_funyachin_phy_d" : "iv_ochinko_f";
+    internal static string TipBone(int mode) => mode == PenisFlaccid ? "iv_funyachin_phy_d" : "iv_ochinko_f";
 
     /// <summary>Your clicked tip, now (world) - false: not set for the penis you wear, or its bone's not there.</summary>
     private unsafe bool ClickedTipWorld(nint me, TipSettings tips, out Vector3 at) {

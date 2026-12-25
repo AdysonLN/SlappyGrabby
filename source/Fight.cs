@@ -33,7 +33,7 @@ public sealed partial class Plugin {
     private const double FightReviveWait = 5, FightUpTime = 0.9;
 
     /// <summary>A fighter as drawn here - you, or a pair as they tell it.</summary>
-    private sealed class FightSide {
+    internal sealed class FightSide {
         public bool In;
         public int Hp = FightMaxHp;
         public readonly HashSet<string> Members = new();   // (theirs: who they say they fight)
@@ -57,7 +57,7 @@ public sealed partial class Plugin {
         public double HeadAt = -100;
     }
 
-    private sealed class FightMember {
+    internal sealed class FightMember {
         public double AddedAt, SeenAt;
         public bool Confirmed;      // (they've said they fight you too)
     }
@@ -418,14 +418,14 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Close enough, and the attacker roughly facing whoever's hit.</summary>
-    private static bool FightReaches(nint attacker, nint victim, float reach, bool mustFace) {
+    internal static bool FightReaches(nint attacker, nint victim, float reach, bool mustFace) {
         if(!Root(attacker, out var from, out var turn, out var size) || !Root(victim, out var to, out _, out _)) return false;
         var facing = Vector3.Transform(Vector3.UnitZ, turn);
         return FightReachesFrom(from, facing, to, reach * Math.Clamp(size.Y, 0.8f, 1.6f), mustFace);
     }
 
     /// <summary>The same from a spot: within reach - whichever way the attacker faces.</summary>
-    private static bool FightReachesFrom(Vector3 from, Vector3 facing, Vector3 to, float reach, bool mustFace) {
+    internal static bool FightReachesFrom(Vector3 from, Vector3 facing, Vector3 to, float reach, bool mustFace) {
         var gap = to - from;
         if(!float.IsFinite(gap.X) || !float.IsFinite(gap.Y) || !float.IsFinite(gap.Z)) return false;
         if(MathF.Abs(gap.Y) > 3f) return false;

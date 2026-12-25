@@ -18,13 +18,13 @@ public sealed partial class Plugin {
     private int holePresetDelete = -1;
     private bool holePresetDeleteAsk;
 
-    private static DpsHole CopyHole(DpsHole h) => new() {
+    internal static DpsHole CopyHole(DpsHole h) => new() {
         Set = h.Set, At = h.At, Way = h.Way, InOut = h.InOut, Tilt = h.Tilt, Turn = h.Turn, StartBy = h.StartBy,
         MidAlong = h.MidAlong, Mid = h.Mid, Inside = h.Inside,
     };
 
     /// <summary>One of these settings' spots - as it comes until set up.</summary>
-    private static DpsHole HoleIn(Settings s, int which) {
+    internal static DpsHole HoleIn(Settings s, int which) {
         if(DpsHand(which)) return DpsHandSpot;
         if(which == DpsTits) return DpsTitsSpot;
         if(s.DpsHoles == null || s.DpsHoles.Length != 3) s.DpsHoles = new DpsHole[3];

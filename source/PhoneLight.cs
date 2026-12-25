@@ -46,7 +46,7 @@ public sealed partial class Plugin {
 
     private void PhoneLightFailed(string why) => Log.Warning($"[phone] light: {why} - left out for {phoneLightRest.Failed(clock.Elapsed.TotalSeconds):0} s");
 
-    private static unsafe bool CameraAt(out Vector3 at) {
+    internal static unsafe bool CameraAt(out Vector3 at) {
         at = default;
         var manager = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CameraManager.Instance();
         if(manager == null || manager->CurrentCamera == null) return false;
@@ -143,7 +143,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A torch drawn tipped over to the upper right: its handle, the wider head, and (on) its beam.</summary>
-    private static void DrawTorchIcon(ImDrawListPtr draw, Vector2 centre, float r, bool on) {
+    internal static void DrawTorchIcon(ImDrawListPtr draw, Vector2 centre, float r, bool on) {
         // (drawn pointing up in its own frame, x right / y down, in units of r - then turned 45 degrees clockwise)
         var turn = MathF.PI / 4;
         float c = MathF.Cos(turn), s = MathF.Sin(turn);

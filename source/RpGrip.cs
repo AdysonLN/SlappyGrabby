@@ -11,14 +11,14 @@ namespace GrabbySlappy;
 // grip tables, as the toys. Thin ones (a stem, a vape, a rose): the thumb's pad on one side, the index's and middle's on the
 // other - each put there. A cigarette: in the gap there really is between the index and the middle.
 public sealed partial class Plugin {
-    private enum RpHoldKind { Wrap, Cup, Pinch, Between, Palm, Dart, Strike, Shield, Box, Slab, Rings, Cradle }
+    internal enum RpHoldKind { Wrap, Cup, Pinch, Between, Palm, Dart, Strike, Shield, Box, Slab, Rings, Cradle }
 
     /// <summary>A prop's hold: how thick it is where it's held (metres, half); FromEnd: how far the held spot is from its flat
     /// end (a cup). Faces: it's to face as the scene has it (a camera, a mirror) - else the hand goes round it, any
     /// way round being as good. Flat: it turns with the hand, its front under the thumb.
     /// Not round: how it's turned in a left hand (degrees about its own up, from the hold's side), and how far its middle is off
     /// where a round one's is (that side's way, then a quarter turn on; metres) - looked for on hands as they're drawn.</summary>
-    private readonly record struct RpHow(RpHoldKind Kind, float Radius, bool Faces = false, bool Along = false, bool Second = false, bool Flat = false, int Pose = 0, float? Turned = null, float OverX = 0, float OverY = 0, bool Barred = false, float Cone = 0, bool Points = false, bool Upended = false);   // (Upended: its top is by the little finger. Points: its front, -Y, is to be ahead of the fingers. Barred: held by a bar that goes across it, along its X. Cone: how much thinner it gets going up)
+    internal readonly record struct RpHow(RpHoldKind Kind, float Radius, bool Faces = false, bool Along = false, bool Second = false, bool Flat = false, int Pose = 0, float? Turned = null, float OverX = 0, float OverY = 0, bool Barred = false, float Cone = 0, bool Points = false, bool Upended = false);   // (Upended: its top is by the little finger. Points: its front, -Y, is to be ahead of the fingers. Barred: held by a bar that goes across it, along its X. Cone: how much thinner it gets going up)
 
     private static readonly RpHow RpShakeHow = new(RpHoldKind.Cradle, .0405f);                // (a shaker being shaken: a hand on either side)
     private static readonly RpHow RpSecondHow = RpShakeHow with { Second = true };            // (a shaker's other side)
@@ -26,14 +26,14 @@ public sealed partial class Plugin {
     private static readonly RpHow RpCapHow = new(RpHoldKind.Cup, .0165f, Second: true);        // (a bottle's cap, from above)
 
     /// <summary>The other hand on something held in the first: a can's ring, a box's lid, a straw, what's put on a drink.</summary>
-    private static RpHow RpOnHow(string? how) => how switch {
+    internal static RpHow RpOnHow(string? how) => how switch {
         "tab" => new(RpHoldKind.Pinch, .0012f, Second: true), "lid" => new(RpHoldKind.Pinch, .0040f, Second: true), "straw" => new(RpHoldKind.Pinch, .0030f, Second: true), "top" => new(RpHoldKind.Pinch, .0045f, Second: true), _ => RpCapHow,
     };
 
     private static readonly RpHow RpShieldHow = new(RpHoldKind.Shield, 0, Second: true);         // (round a flame)
 
     /// <summary>A cigarette as it's posed.</summary>
-    private static RpHow RpHowOf(Prop p) {
+    internal static RpHow RpHowOf(Prop p) {
         if(p.AsGripped != null) return RpCupHow(p);
         if(p.OtherWay != null) return RpShakeHow;
         var how = RpHowOf(p.Type, p.Rig);
@@ -44,7 +44,7 @@ public sealed partial class Plugin {
     /// <summary>A hand round its body, as round a pole that stands there (SurfaceHands.cs).</summary>
     /// <summary>A bottle that's long for the arm that has it - a Lalafell's, and the syrup's for anyone's: drunk from, it's held nearer its neck, by so much (the world's
     /// metres). Held as low as in the hand, no wrist that short of an arm had it over at the lips.</summary>
-    private static (RpHow How, float Up) RpNearNeck(Prop p, in RpHow how, float arm) {
+    internal static (RpHow How, float Up) RpNearNeck(Prop p, in RpHow how, float arm) {
         if(p.Rig.Kind != "drink" || p.Rig.Cap.Length == 0 || p.Rig.Inner.Length == 0 || p.ByStraw || how.Kind != RpHoldKind.Wrap || arm < .01f || p.Type != "rp_syrup" && p.Size * .46f < arm * 1.15f) return (how, 0);
         var along = (p.Rig.Rim[2] - p.Rig.Anchor.Z) * p.Size;
         var up = Math.Clamp(along - (p.Type == "rp_syrup" ? .28f : RpNeckReach) * arm, 0, MathF.Max(0, along - .05f));
@@ -53,10 +53,10 @@ public sealed partial class Plugin {
     }
     private const float RpNeckReach = .36f;                // (of the arm: from the hand to the lips)
 
-    private static RpHow RpCupHow(Prop p) => new(RpHoldKind.Wrap, LeanRoundHow(RpRound(p)).Radius / p.Size);
-    private static string RpHoldType(Prop p) => p.AsGripped != null ? p.Type + ".cup" : p.OtherWay != null ? p.Type + ".shake" : p.Pose == 0 ? p.Type : $"{p.Type}.{p.Pose}";
+    internal static RpHow RpCupHow(Prop p) => new(RpHoldKind.Wrap, LeanRoundHow(RpRound(p)).Radius / p.Size);
+    internal static string RpHoldType(Prop p) => p.AsGripped != null ? p.Type + ".cup" : p.OtherWay != null ? p.Type + ".shake" : p.Pose == 0 ? p.Type : $"{p.Type}.{p.Pose}";
 
-    private static RpHow RpHowOf(string type, PropRig rig) => type switch {
+    internal static RpHow RpHowOf(string type, PropRig rig) => type switch {
         "rp_rocks" => new(RpHoldKind.Wrap, .0374f), "rp_highball" => new(RpHoldKind.Wrap, .0303f), "rp_shot" => new(RpHoldKind.Pinch, .0180f),
         "rp_decanter" => new(RpHoldKind.Wrap, .0472f), "rp_shaker" => new(RpHoldKind.Wrap, .0353f), "rp_bottle" => new(RpHoldKind.Wrap, .0368f), "rp_syrup" => new(RpHoldKind.Wrap, .0324f), "rp_juice" => new(RpHoldKind.Wrap, .0407f),
         "rp_vodka" => new(RpHoldKind.Wrap, .0386f), "rp_whiskey" => new(RpHoldKind.Wrap, .0440f, Turned: 220, OverX: -.002f, OverY: .004f), "rp_liqueur" => new(RpHoldKind.Wrap, .0400f, Turned: 180, OverX: .008f, OverY: .004f),
@@ -91,7 +91,7 @@ public sealed partial class Plugin {
     };
 
     /// <summary>A hand at rest: each finger's knuckle (thumb, index, middle, ring, little) and how long its three parts are.</summary>
-    private sealed class RpHandForm {
+    internal sealed class RpHandForm {
         public readonly Vector3[] Root = new Vector3[5];
         public readonly float[,] Part = new float[5, 3];
         public Vector3 ThumbWay = new(.6f, .2f, .75f);
@@ -109,7 +109,7 @@ public sealed partial class Plugin {
 
     /// <summary>A hold worked out: the fingers' shape (none: the grip tables'), where the held spot is, the prop's own up (+Z)
     /// and which way round the hand is to that.</summary>
-    private sealed record RpGripped(RpHow How, float[]? Shape, Vector3 At, Vector3 Axis, Vector3 Side) {
+    internal sealed record RpGripped(RpHow How, float[]? Shape, Vector3 At, Vector3 Axis, Vector3 Side) {
         public Vector3 Press { get; init; }                // (between two pads: from the thumb's to the finger's)
         public float[]? After { get; init; }               // (a lighter's: the thumb once it's struck)
         /// <summary>The hand for a held spot and the prop's up, turned round that as near this way as it goes.</summary>
@@ -124,14 +124,14 @@ public sealed partial class Plugin {
         }
     }
 
-    private static Vector3 RpAcross(Vector3 axis, Vector3 way, Vector3 other) {
+    internal static Vector3 RpAcross(Vector3 axis, Vector3 way, Vector3 other) {
         var flat = way - axis * Vector3.Dot(way, axis);
         return flat.LengthSquared() > .04f ? Vector3.Normalize(flat) : SafeNormal(other - axis * Vector3.Dot(other, axis), Vector3.UnitX);
     }
 
     /// <summary>A prop's hold in this hand. <paramref name="palm"/>: the palm's length, metres; <paramref name="spot"/>: how far
     /// the held spot is up from the prop's flat end.</summary>
-    private static RpGripped RpGripWork(in RpHow how, RpHandForm hand, float palm, float size, float spot) {
+    internal static RpGripped RpGripWork(in RpHow how, RpHandForm hand, float palm, float size, float spot) {
         palm = MathF.Max(palm, .01f);
         var radius = how.Radius * size / palm;
         const float rad = MathF.PI / 180;
@@ -167,7 +167,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>One that's held off its middle.</summary>
-    private static RpGripped RpOver(in RpHow how, RpGripped held, float metre) {
+    internal static RpGripped RpOver(in RpHow how, RpGripped held, float metre) {
         if(how.OverX == 0 && how.OverY == 0) return held;
         var side = RpAcross(held.Axis, held.Side, Vector3.UnitX);
         return held with { At = held.At + (side * how.OverX + Vector3.Cross(side, held.Axis) * how.OverY) * metre };
@@ -176,13 +176,13 @@ public sealed partial class Plugin {
     // ---- the fingers
 
     /// <summary>A finger's way at a bend (degrees from straight, toward the palm) and swung to the thumb's side.</summary>
-    private static Vector3 RpWay(float bend, float swing) {
+    internal static Vector3 RpWay(float bend, float swing) {
         var (s, c) = MathF.SinCos(bend * MathF.PI / 180);
         var (ss, cs) = MathF.SinCos(swing * MathF.PI / 180);
         return new Vector3(c * cs, s, c * ss);
     }
 
-    private static void RpSetJoint(float[] shape, int joint, Vector3 way, Vector3 across) {
+    internal static void RpSetJoint(float[] shape, int joint, Vector3 way, Vector3 across) {
         way = Vector3.Normalize(way);
         across = SafeNormal(across - way * Vector3.Dot(way, across), Vector3.UnitZ);
         // (the shapes' z goes the other way: from the thumb)
@@ -191,7 +191,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A finger (1 index to 4 little) bent so: its knuckle, middle and last joint, each from straight.</summary>
-    private static void RpSetFinger(float[] shape, RpHandForm hand, int finger, float a, float b, float c, float swing) {
+    internal static void RpSetFinger(float[] shape, RpHandForm hand, int finger, float a, float b, float c, float swing) {
         // (no last joint of its own: the one before it bent between the two)
         if(!hand.Three) b = b + (c - b) * .42f;
         var (ss, cs) = MathF.SinCos(swing * MathF.PI / 180);
@@ -205,14 +205,14 @@ public sealed partial class Plugin {
     /// <summary>The thumb's two parts, its pad toward that as far as a thumb rolls. Its first part's brought over from how it is at
     /// rest, not spun on the way, then rolled some; its second goes on from there with no twist against it at all: each turned to
     /// what it presses by itself, they were wrung round against each other - half a turn, for some hands.</summary>
-    private static void RpSetThumb(float[] shape, RpHandForm hand, Vector3 first, Vector3 second, Vector3 pad) {
+    internal static void RpSetThumb(float[] shape, RpHandForm hand, Vector3 first, Vector3 second, Vector3 pad) {
         var (side, _) = RpThumbRoll(hand, ref first, ref second, pad);
         RpSetJoint(shape, 0, first, side);
         RpSetJoint(shape, 1, second, Vector3.Transform(side, FromTo(first, second)));
     }
 
     /// <summary>...and its pad, as it then is on its first part.</summary>
-    private static (Vector3 Side, Vector3 Faces) RpThumbRoll(RpHandForm hand, ref Vector3 first, ref Vector3 second, Vector3 pad) {
+    internal static (Vector3 Side, Vector3 Faces) RpThumbRoll(RpHandForm hand, ref Vector3 first, ref Vector3 second, Vector3 pad) {
         const float most = 38 * MathF.PI / 180;
         var rest = hand.ThumbWay;
         (first, second) = (SafeNormal(first, rest), SafeNormal(second, first));
@@ -230,7 +230,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Where a finger's joints are, bent so (0 the knuckle to 3 the tip).</summary>
-    private static Vector3 RpFingerAt(RpHandForm hand, int finger, float a, float b, float c, float swing, int joint) {
+    internal static Vector3 RpFingerAt(RpHandForm hand, int finger, float a, float b, float c, float swing, int joint) {
         if(!hand.Three) { b = b + (c - b) * .42f; c = b; }
         var at = hand.Root[finger];
         if(joint > 0) at += RpWay(a, swing) * hand.Part[finger, 0];
@@ -241,7 +241,7 @@ public sealed partial class Plugin {
 
     /// <summary>A finger bent to put its last part's pad at a spot: the bends (its two outer joints together, as they go) and how
     /// far off it still is.</summary>
-    private static (float A, float B, float C, float Swing, float Off) RpFingerTo(RpHandForm hand, int finger, Vector3 to) {
+    internal static (float A, float B, float C, float Swing, float Off) RpFingerTo(RpHandForm hand, int finger, Vector3 to) {
         var root = hand.Root[finger];
         (float, float, float, float, float) best = (0, 0, 0, 0, float.MaxValue);
         var swing = Math.Clamp(MathF.Atan2(to.Z - root.Z, MathF.Max(.05f, to.X - root.X)) * 180 / MathF.PI, -16, 16);
@@ -265,7 +265,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The thumb put so its pad's at a spot: its two parts' ways.</summary>
-    private static (Vector3 First, Vector3 Second, float Off) RpThumbTo(RpHandForm hand, Vector3 to, Vector3 press) {
+    internal static (Vector3 First, Vector3 Second, float Off) RpThumbTo(RpHandForm hand, Vector3 to, Vector3 press) {
         var root = hand.Root[0];
         float l1 = hand.Part[0, 0], l2 = hand.Part[0, 1] * .62f;
         var line = to - root;
@@ -289,7 +289,7 @@ public sealed partial class Plugin {
     private static Vector2 RpTuck = new(40, 30);
 
     /// <summary>How near a finger, bent so, comes to something straight from a to b (their middles).</summary>
-    private static float RpClear(RpHandForm hand, int finger, float a, float b, float c, float swing, Vector3 from, Vector3 to) {
+    internal static float RpClear(RpHandForm hand, int finger, float a, float b, float c, float swing, Vector3 from, Vector3 to) {
         var least = float.MaxValue;
         for(var part = 0; part < 3; part++) {
             Vector3 one = RpFingerAt(hand, finger, a, b, c, swing, part), two = RpFingerAt(hand, finger, a, b, c, swing, part + 1);
@@ -303,7 +303,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A stem: between the thumb's pad and the index's and middle's; the others curled in by themselves.</summary>
-    private static RpGripped RpPinch(in RpHow how, RpHandForm hand, float radius) {
+    internal static RpGripped RpPinch(in RpHow how, RpHandForm hand, float radius) {
         var shape = new float[84];
         // (where a thumb and an index meet, for this hand: the reach of the thumb, before the index's knuckle)
         var thumbLong = hand.Part[0, 0] + hand.Part[0, 1];
@@ -365,7 +365,7 @@ public sealed partial class Plugin {
 
     /// <summary>A cigarette the other way round, its lit end down past the other fingers: between the thumb's pad and the index's,
     /// the two right over each other, the other three a little raised off it.</summary>
-    private static RpGripped RpPads(in RpHow how, RpHandForm hand, float radius, float metre) {
+    internal static RpGripped RpPads(in RpHow how, RpHandForm hand, float radius, float metre) {
         const float rad = MathF.PI / 180;
         float first = hand.Part[1, 0], thumbFirst = hand.Part[0, 0];
         // (a Lalafell's: shorter in the thumb, and stubbier past the middle joint)
@@ -438,7 +438,7 @@ public sealed partial class Plugin {
 
     /// <summary>Round a bar: in the palm where the grip tables have one its size, each finger closed on it part by part till its
     /// skin's on it, and the thumb round the other side as far as it goes (or along it).</summary>
-    private static RpGripped RpWrap(in RpHow how, RpHandForm hand, float radius) {
+    internal static RpGripped RpWrap(in RpHow how, RpHandForm hand, float radius) {
         const float rad = MathF.PI / 180;
         var p = GripPlaceAt(false, Math.Clamp(2 * radius / 2.11f, .03f, 4f));
         var axis = Vector3.Normalize(new Vector3(MathF.Sin(p[3] * rad), MathF.Sin(p[4] * rad), MathF.Cos(p[3] * rad) * MathF.Cos(p[4] * rad)));
@@ -503,12 +503,12 @@ public sealed partial class Plugin {
 
     // (a shaker, up from its bottom: how wide it is there - metres)
     private static readonly (float Up, float Wide)[] RpShakerWide = { (0, .0300f), (.150f, .0418f), (.170f, .0430f), (.180f, .0407f), (.190f, .0350f), (.200f, .0272f), (.210f, .0227f), (.245f, .0190f) };
-    private static float RpWideAt(float up) {
+    internal static float RpWideAt(float up) {
         for(var i = 1; i < RpShakerWide.Length; i++) if(up < RpShakerWide[i].Up) { var (a, b) = (RpShakerWide[i - 1], RpShakerWide[i]); return a.Wide + (b.Wide - a.Wide) * Math.Clamp((up - a.Up) / (b.Up - a.Up), 0, 1); }
         return RpShakerWide[^1].Wide;
     }
     /// <summary>How near two straight bits come to each other (looked at along the first).</summary>
-    private static float RpApart(Vector3 a, Vector3 b, Vector3 c, Vector3 d) {
+    internal static float RpApart(Vector3 a, Vector3 b, Vector3 c, Vector3 d) {
         var least = float.MaxValue;
         for(var k = 0; k <= 5; k++) { var at = Vector3.Lerp(a, b, k / 5f); var line = d - c; least = MathF.Min(least, Vector3.Distance(at, c + line * Math.Clamp(Vector3.Dot(at - c, line) / MathF.Max(line.LengthSquared(), 1e-6f), 0, 1))); }
         return least;
@@ -518,7 +518,7 @@ public sealed partial class Plugin {
 
     /// <summary>A shaker lying in the hand: across the palm at a slant, the fingers round it toward its bottom - each bent till its
     /// middle and its pad are on it - and the thumb beside the index, as easy as a thumb is, its pad on it as well.</summary>
-    private static RpGripped RpCradle(in RpHow how, RpHandForm hand, float metre, float spot) {
+    internal static RpGripped RpCradle(in RpHow how, RpHandForm hand, float metre, float spot) {
         const float rad = MathF.PI / 180;
         var p = GripPlaceAt(false, Math.Clamp(2 * how.Radius * metre / 2.11f, .03f, 4f));
         var (sin, cos) = MathF.SinCos(RpCradleSlant * rad);
@@ -577,7 +577,7 @@ public sealed partial class Plugin {
 
     /// <summary>A small thing cupped from its bottom end: the thumb's, the index's and the middle's pads round it just above
     /// the end, the ring's under it - standing out of the hand.</summary>
-    private static RpGripped RpCup(in RpHow how, RpHandForm hand, float radius, float spot) {
+    internal static RpGripped RpCup(in RpHow how, RpHandForm hand, float radius, float spot) {
         RpGripped? best = null;
         var least = float.MaxValue;
         var axis = Vector3.Normalize(new Vector3(.34f, .92f, .18f));
@@ -610,7 +610,7 @@ public sealed partial class Plugin {
 
     /// <summary>A hand about to take hold of something.</summary>
     private static readonly float[] RpOpened = RpOpenShape();
-    private static float[] RpOpenShape() {
+    internal static float[] RpOpenShape() {
         var shape = new float[84];
         var hand = new RpHandForm { Three = true };
         RpSetFinger(shape, hand, 1, 14, 34, 46, 5);
@@ -622,7 +622,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A box on the open hand.</summary>
-    private static RpGripped RpOnPalm(in RpHow how, RpHandForm hand, float spot) {
+    internal static RpGripped RpOnPalm(in RpHow how, RpHandForm hand, float spot) {
         var shape = new float[84];
         RpSetFinger(shape, hand, 1, 4, 11, 16, 5);
         RpSetFinger(shape, hand, 2, 3, 10, 15, 1);
@@ -634,7 +634,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A cigarette: between the index and the middle, just past their middle joints - the two opened just so far.</summary>
-    private static RpGripped RpBetween(in RpHow how, RpHandForm hand, float radius) {
+    internal static RpGripped RpBetween(in RpHow how, RpHandForm hand, float radius) {
         // (easy; raised - the fingers hooked over it; cupped - deep between them, the hand flat to the face)
         var (ia, ib, ic, ma, mb, mc, along) = how.Pose switch { 1 => (26f, 66f, 92f, 32f, 70f, 94f, .22f), 3 => (12f, 26f, 36f, 14f, 30f, 42f, -.30f),
             // (the easy and the raised hold as they're carried, and both of them for a drag: the two fingers straighter, it further out between them)
@@ -670,7 +670,7 @@ public sealed partial class Plugin {
 
     /// <summary>A flat box stood in the hand: the thumb along one of its narrow sides, the four fingers down the other, its back to
     /// the palm.</summary>
-    private static RpGripped RpBox(in RpHow how, RpHandForm hand, float half) {
+    internal static RpGripped RpBox(in RpHow how, RpHandForm hand, float half) {
         RpGripped? best = null;
         var least = float.MaxValue;
         var up = Vector3.Normalize(new Vector3(.10f, .06f, 1));
@@ -697,7 +697,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A cigar cutter: the thumb through one ring, the index through the other, both the way the cigar goes - and closed.</summary>
-    private static RpGripped RpInRings(in RpHow how, RpHandForm hand, float metre) {
+    internal static RpGripped RpInRings(in RpHow how, RpHandForm hand, float metre) {
         const float open = .0510f, shut = .0384f;
         RpGripped? best = null;
         var least = float.MaxValue;
@@ -730,7 +730,7 @@ public sealed partial class Plugin {
 
     /// <summary>A lighter: its flat side in the palm, the fingers round it, the thumb up on its wheel - and off it, down its side,
     /// once that's struck. Its long way's along the fingers, its hinge ahead.</summary>
-    private static RpGripped RpStrike(in RpHow how, RpHandForm hand, float metre) {
+    internal static RpGripped RpStrike(in RpHow how, RpHandForm hand, float metre) {
         var around = RpWrap(how with { Radius = .0098f, Kind = RpHoldKind.Wrap }, hand, .0098f * metre);
         var axis = Vector3.Normalize(new Vector3(.10f, .10f, 1));
         var ahead = RpAcross(axis, Vector3.UnitX, Vector3.UnitY);
@@ -751,7 +751,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>An open hand bent round a flame, the thumb up beside it.</summary>
-    private static RpGripped RpShield(in RpHow how, float metre) {
+    internal static RpGripped RpShield(in RpHow how, float metre) {
         var shape = new float[84];
         void Finger(int f, float a, float b, float c, float swing) {
             var (ss, cs) = MathF.SinCos(swing * MathF.PI / 180);
@@ -796,7 +796,7 @@ public sealed partial class Plugin {
         return rpHandForms[key] = form;
     }
 
-    private static RpHandForm? RpFormFrom(Func<string, Vector3?> at) {
+    internal static RpHandForm? RpFormFrom(Func<string, Vector3?> at) {
         var form = new RpHandForm { Three = at("iv_naka_c") != null };
         for(var f = 0; f < 5; f++) {
             var name = f == 0 ? "oya" : ToyFingers[f - 1];

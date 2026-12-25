@@ -85,14 +85,14 @@ public sealed partial class Plugin {
         }
     }
 
-    private static unsafe int FindBone(hkaPose* pose, string name) {
+    internal static unsafe int FindBone(hkaPose* pose, string name) {
         var bones = pose->Skeleton->Bones;
         for(var i = 0; i < bones.Length; i++) if(bones[i].Name.String == name) return i;
         return -1;
     }
 
     /// <summary>A bone's position in the skeleton's rest pose (model space), from its parents' rest transforms.</summary>
-    private static unsafe Vector3 RestPosition(hkaPose* pose, int index) {
+    internal static unsafe Vector3 RestPosition(hkaPose* pose, int index) {
         var parents = pose->Skeleton->ParentIndices;
         var reference = pose->Skeleton->ReferencePose;
         var chain = new List<int>();
@@ -212,7 +212,7 @@ public sealed partial class Plugin {
         }
     }
 
-    private static float DistanceToPiece(Vector3 point, Vector3 from, Vector3 to) {
+    internal static float DistanceToPiece(Vector3 point, Vector3 from, Vector3 to) {
         var line = to - from;
         var t = line.LengthSquared() > 1e-10f ? Math.Clamp(Vector3.Dot(point - from, line) / line.LengthSquared(), 0, 1) : 0;
         return Vector3.Distance(point, from + line * t);

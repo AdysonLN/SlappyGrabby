@@ -15,7 +15,7 @@ namespace GrabbySlappy;
 // skeleton, the throat's on the body's - written over what the game has there each frame, gone once it's out. The one
 // receiving's own settings decide (DPS settings, Bulge: "Mouth opens", "Throat").
 public sealed partial class Plugin {
-    private sealed class MouthState {
+    internal sealed class MouthState {
         public float Want;           // (how open it wants to be, 0..1, as of the last bend)
         public float Open;           // (how open it is, eased)
         public float Hollow;         // (cheeks drawn in, eased)
@@ -225,7 +225,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The face's skeleton (the one with the jaw on it).</summary>
-    private static unsafe hkaPose* FacePose(nint actor, bool alternateJaw = false, [System.Runtime.CompilerServices.CallerMemberName] string reader = "") {
+    internal static unsafe hkaPose* FacePose(nint actor, bool alternateJaw = false, [System.Runtime.CompilerServices.CallerMemberName] string reader = "") {
         if(!Presence.Has(actor, reader)) return null;
         var draw = ((FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)actor)->GameObject.DrawObject;
         if(draw == null || draw->Object.GetObjectType() != ObjectType.CharacterBase) return null;
@@ -240,7 +240,7 @@ public sealed partial class Plugin {
         return null;
     }
 
-    private static unsafe int FaceBone(hkaPose* pose, string name) {
+    internal static unsafe int FaceBone(hkaPose* pose, string name) {
         var bones = pose->Skeleton->Bones;
         for(var i = 0; i < bones.Length; i++) if(bones[i].Name.String == name) return i;
         return -1;
@@ -558,7 +558,7 @@ public sealed partial class Plugin {
 
     /// <summary>The face's directions here against the shape's (<paramref name="o"/>: the shape's left / up / out, as
     /// they are here), how big it is against it, and whether its left and right are the other way round.</summary>
-    private static bool MouthFit(List<(Vector3 Here, Vector3 There)> fit, out double[,] o, out float big, out bool flipped) {
+    internal static bool MouthFit(List<(Vector3 Here, Vector3 There)> fit, out double[,] o, out float big, out bool flipped) {
         o = new double[3, 3]; big = 1f; flipped = false;
         if(fit.Count < 4) return false;
         Vector3 hc = Vector3.Zero, tc = Vector3.Zero;
@@ -583,7 +583,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A turn in the shape's directions, as it is here.</summary>
-    private static Quaternion MouthTurnHere(double[,] o, Quaternion q) {
+    internal static Quaternion MouthTurnHere(double[,] o, Quaternion q) {
         double x = q.X, y = q.Y, z = q.Z, w = q.W;
         var rq = new double[3, 3] {
             { 1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w) },
@@ -597,19 +597,19 @@ public sealed partial class Plugin {
         return float.IsFinite(turn.W) ? Quaternion.Normalize(turn) : Quaternion.Identity;
     }
 
-    private static double[,] M3Mul(double[,] a, double[,] b) {
+    internal static double[,] M3Mul(double[,] a, double[,] b) {
         var r = new double[3, 3];
         for(var i = 0; i < 3; i++) for(var j = 0; j < 3; j++) r[i, j] = a[i, 0] * b[0, j] + a[i, 1] * b[1, j] + a[i, 2] * b[2, j];
         return r;
     }
-    private static double[,] M3T(double[,] a) {
+    internal static double[,] M3T(double[,] a) {
         var r = new double[3, 3];
         for(var i = 0; i < 3; i++) for(var j = 0; j < 3; j++) r[i, j] = a[j, i];
         return r;
     }
-    private static double M3Det(double[,] a) =>
+    internal static double M3Det(double[,] a) =>
         a[0, 0] * (a[1, 1] * a[2, 2] - a[1, 2] * a[2, 1]) - a[0, 1] * (a[1, 0] * a[2, 2] - a[1, 2] * a[2, 0]) + a[0, 2] * (a[1, 0] * a[2, 1] - a[1, 1] * a[2, 0]);
-    private static bool M3Inv(double[,] a, out double[,] r) {
+    internal static bool M3Inv(double[,] a, out double[,] r) {
         r = new double[3, 3];
         var det = M3Det(a);
         if(!double.IsFinite(det) || Math.Abs(det) < 1e-15) return false;
@@ -620,7 +620,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A turn, taken this many times over (0: none).</summary>
-    private static Quaternion ScaleTurn(Quaternion q, float by) {
+    internal static Quaternion ScaleTurn(Quaternion q, float by) {
         q = Quaternion.Normalize(q);
         if(q.W < 0) q = new Quaternion(-q.X, -q.Y, -q.Z, -q.W);
         var axis = new Vector3(q.X, q.Y, q.Z);

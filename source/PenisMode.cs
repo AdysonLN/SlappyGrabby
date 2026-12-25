@@ -60,7 +60,7 @@ public sealed partial class Plugin {
         return $",\"pm\":{PenisModeOf(self.Address)}";
     }
 
-    private static void ReceivePenisMode(RemotePlayer remote, JsonElement d) {
+    internal static void ReceivePenisMode(RemotePlayer remote, JsonElement d) {
         remote.PenisMode = d.TryGetProperty("pm", out var m) && m.NumInt32(out var v) && v is >= -1 and <= 1 ? v : null;
     }
 }

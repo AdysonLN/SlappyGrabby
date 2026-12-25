@@ -11,7 +11,7 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     private Window signsWindow = null!;
     // ID 13 is retired. Never interpret a sign from an older client as a new one.
-    private enum Gesture {
+    internal enum Gesture {
         None, Wave, Peace, ThumbsUp, Horns, NumberOne, HighFive, Rock, FistPump, MiddleFinger, Heart, Diamond, Prayer,
         InAndOut = 14, MouthStroke, LipTease, LipV,
         Salute, FingerGuns, Point, Okay, CrossedFingers, ThumbsDown,
@@ -25,15 +25,15 @@ public sealed partial class Plugin {
         "Salute", "Finger Guns", "Point", "Okay", "Fingers Crossed", "Thumbs Down",
         "Finger Heart", "Call Me", "Shush", "Thinking", "Facepalm", "Chef's Kiss", "Beckon", "Blow Kiss", "Pinky Promise",
         "Crossed Arms", "Cat Paws", "Bunny Ears", "Keep Watching", "Finger Frame", "Shrug", "Tiny", "Money", "Dramatic Gasp", "Cheek Hook"];
-    private static bool PairedSign(Gesture kind) => kind is Gesture.Heart or Gesture.Diamond or Gesture.Prayer or Gesture.InAndOut
+    internal static bool PairedSign(Gesture kind) => kind is Gesture.Heart or Gesture.Diamond or Gesture.Prayer or Gesture.InAndOut
         or Gesture.CrossedArms or Gesture.CatPaws or Gesture.BunnyEars or Gesture.Frame or Gesture.Shrug;
     // (not ready yet: the dev's only - red in the lists)
-    private static bool DevOnlySign(Gesture kind) => kind is Gesture.BlowKiss or Gesture.ChefKiss or Gesture.FingerHeart or Gesture.CrossedArms
+    internal static bool DevOnlySign(Gesture kind) => kind is Gesture.BlowKiss or Gesture.ChefKiss or Gesture.FingerHeart or Gesture.CrossedArms
         or Gesture.Money or Gesture.HighFive or Gesture.CallMe or Gesture.Thinking;
-    private static bool DevOnlyDuo(DuoKind kind) => kind is DuoKind.HighFive or DuoKind.Double or DuoKind.Secret or DuoKind.Mirror
+    internal static bool DevOnlyDuo(DuoKind kind) => kind is DuoKind.HighFive or DuoKind.Double or DuoKind.Secret or DuoKind.Mirror
         or DuoKind.Clap or DuoKind.Thumb or DuoKind.Kiss or DuoKind.Forehead;
     internal static readonly Vector4 DevOnlyRed = new(.62f, .14f, .16f, 1);
-    private static Dalamud.Interface.FontAwesomeIcon SignIcon(Gesture kind) => kind switch {
+    internal static Dalamud.Interface.FontAwesomeIcon SignIcon(Gesture kind) => kind switch {
         Gesture.Wave => Dalamud.Interface.FontAwesomeIcon.HandPaper, Gesture.Peace => Dalamud.Interface.FontAwesomeIcon.HandPeace,
         Gesture.ThumbsUp => Dalamud.Interface.FontAwesomeIcon.ThumbsUp, Gesture.Horns => Dalamud.Interface.FontAwesomeIcon.Guitar,
         Gesture.NumberOne => Dalamud.Interface.FontAwesomeIcon.HandPointUp, Gesture.HighFive => Dalamud.Interface.FontAwesomeIcon.Hands,
@@ -57,8 +57,8 @@ public sealed partial class Plugin {
         Gesture.CheekHook => Dalamud.Interface.FontAwesomeIcon.GrinTongue, _ => Dalamud.Interface.FontAwesomeIcon.HandPaper
     };
     private bool SignShown(Gesture kind) => !DevOnlySign(kind) || IsDev();
-    private static bool SuggestiveSign(Gesture kind) => kind is >= Gesture.InAndOut and <= Gesture.LipV;
-    private static bool SignAllowed(nint actor, Gesture kind) {
+    internal static bool SuggestiveSign(Gesture kind) => kind is >= Gesture.InAndOut and <= Gesture.LipV;
+    internal static bool SignAllowed(nint actor, Gesture kind) {
         if(!SuggestiveSign(kind)) return true;
         if(actor == 0 || LalaGuard(actor)) return false;
         var rig = DrawnRace(actor, out _);
@@ -67,7 +67,7 @@ public sealed partial class Plugin {
 
     // Session pose, independent of the selfie hand. One immutable selection is
     // shared by the UI, sync and bone update. Sides: 1 left, 2 right, 3 both.
-    private sealed record SignChoice(Gesture Kind = Gesture.None, int Sides = 2, bool Animate = true,
+    internal sealed record SignChoice(Gesture Kind = Gesture.None, int Sides = 2, bool Animate = true,
         float Height = 0, float Width = 0, float Reach = 0, float Tilt = 0, bool Face = true, bool Tongue = true) {
         public DuoPose? Duo { get; init; }
         public float? MirrorTime { get; init; }
@@ -75,11 +75,11 @@ public sealed partial class Plugin {
     }
     private volatile SignChoice characterSign = new();
 
-    private static string CharacterSignState(SignChoice s) => s.Kind == Gesture.None ? string.Empty :
+    internal static string CharacterSignState(SignChoice s) => s.Kind == Gesture.None ? string.Empty :
         FormattableString.Invariant($",\"hsg\":[{(int)s.Kind},{s.ActiveSides},{(s.Animate ? 1 : 0)},{s.Height:0.#},{s.Width:0.#},{s.Reach:0.#},{s.Tilt:0.#}]") +
         (s.Face ? (SuggestiveSign(s.Kind) && s.Tongue ? ",\"hsgf\":3" : ",\"hsgf\":1") : "");
 
-    private static SignChoice? ReadCharacterSign(JsonElement d) {
+    internal static SignChoice? ReadCharacterSign(JsonElement d) {
         if(!d.TryGetProperty("hsg", out var a) || a.ValueKind != JsonValueKind.Array || a.GetArrayLength() != 7 ||
            !a[0].NumInt32(out var id) || id < 1 || id >= GestureNames.Length || GestureNames[id].Length == 0 ||
            !a[1].NumInt32(out var sides) || sides is < 1 or > 3 ||
@@ -94,7 +94,7 @@ public sealed partial class Plugin {
     // Finger directions in the palm frame measured on the supplied Miqo'te
     // hand. Each angle is absolute, so the two-joint game hand and optional
     // third finger joints share the same knuckle and middle segment pose.
-    private static float[] GestureShape(Gesture kind, int side) {
+    internal static float[] GestureShape(Gesture kind, int side) {
         var shape = new float[14 * 6];
         void Joint(int j, Vector3 dir, Vector3 across) {
             dir = Vector3.Normalize(dir);
@@ -340,8 +340,8 @@ public sealed partial class Plugin {
 
     // Targets are wrist offsets from the animated shoulder as fractions of
     // arm reach. +X goes out from the body on either side. +Z goes forward.
-    private readonly record struct SignTarget(Vector3 Offset, float Tilt, float Turn, float Pitch, float Travel = 0);
-    private static SignTarget GestureTarget(SignChoice s, float time) {
+    internal readonly record struct SignTarget(Vector3 Offset, float Tilt, float Turn, float Pitch, float Travel = 0);
+    internal static SignTarget GestureTarget(SignChoice s, float time) {
         // Short gestures separated by a quiet hold. The hand drifts only
         // a few millimetres between them. The chest supplies the larger motion.
         float Phrase(float cycle, float duration, float turns) {
@@ -397,7 +397,7 @@ public sealed partial class Plugin {
 
     // Measure the contact point in the same palm frame as GestureShape.
     // Solve back to the wrist so changing the angle doesn't break contact.
-    private static (Vector3 Wrist, Vector3 Fingers, Vector3 Palm, Vector3 Contact) CloseSignGoal(
+    internal static (Vector3 Wrist, Vector3 Fingers, Vector3 Palm, Vector3 Contact) CloseSignGoal(
         SignArm arm, float reach, float hand, Vector3 chest, Quaternion body, Vector3 lips, Quaternion head, bool lowerLip = false) {
         var place = arm.Place;
         var side = arm.Side == 0 ? 1f : -1f;
@@ -453,7 +453,7 @@ public sealed partial class Plugin {
 
     // Keep the elbow below the raised fist and let the forearm carry the
     // inward tilt. Other signs keep their usual space beside the torso.
-    private static Vector3 SignElbowPole(Gesture kind, float outward) {
+    internal static Vector3 SignElbowPole(Gesture kind, float outward) {
         switch(kind) {
             case Gesture.Salute: return new(1.65f * outward, -.12f, -.28f);
             case Gesture.CallMe: return new(.68f * outward, -1, -.45f);
@@ -473,13 +473,13 @@ public sealed partial class Plugin {
 
     // Rotate the collarbone in the chest frame. Keep the requested wrist
     // position fixed while solving from the new shoulder socket.
-    private static Quaternion SignShoulder(float height, float forward, float outward, bool paired) {
+    internal static Quaternion SignShoulder(float height, float forward, float outward, bool paired) {
         var lift = 31f * SmoothStep(Math.Clamp((height + .20f) / 1.08f, 0f, 1f));
         var reach = (paired ? 6f : 0f) + 10f * SmoothStep(Math.Clamp((forward - .25f) / .64f, 0f, 1f));
         return Degrees(Vector3.UnitY, -outward * reach) * Degrees(Vector3.UnitZ, outward * lift);
     }
 
-    private sealed class SignArm(int side, SignChoice choice) {
+    internal sealed class SignArm(int side, SignChoice choice) {
         public ActorOne? PreviewActor;
         public readonly int Side = side;
         public readonly PutArm Put = new();
@@ -626,7 +626,7 @@ public sealed partial class Plugin {
         }
     }
 
-    private sealed class SignsWindow : CharacterListWindow {
+    internal sealed class SignsWindow : CharacterListWindow {
         private bool pairs;
         private string gestureSearch = string.Empty, pairSearch = string.Empty;
         public SignsWindow(Plugin plugin) : base(plugin, "Signs###GrabbySlappySigns") { }

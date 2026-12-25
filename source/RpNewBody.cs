@@ -10,7 +10,7 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     /// <summary>What body someone has: their race, and a few of its measures - the skeleton's own place in memory says nothing,
     /// the next one's often made where the last one was.</summary>
-    private readonly record struct RpBodyIs(ushort Race, int Bones, Vector3 Head, Vector3 Hand);
+    internal readonly record struct RpBodyIs(ushort Race, int Bones, Vector3 Head, Vector3 Hand);
     private readonly Dictionary<nint, RpBodyIs> rpBodies = new();
 
     /// <summary>(As they're looked at each frame) another body than last time: all that was measured on that one let go of.</summary>
@@ -64,17 +64,17 @@ public sealed partial class Plugin {
         Root(who, out _, out _, out var scale) && rpArms.TryGetValue((who, side), out var arm) && arm.Length > .01f ? RpSizeBy(who, scale.Y * arm.Length) : 1f;
 
     /// <summary>...for an arm so long. A Lalafell's things are everyone's: small people in a big people's world.</summary>
-    private static float RpSizeBy(nint who, float arm) => DrawnLalafell(who) ? 1 : Math.Clamp(arm / .46f, .5f, 1.6f);
+    internal static float RpSizeBy(nint who, float arm) => DrawnLalafell(who) ? 1 : Math.Clamp(arm / .46f, .5f, 1.6f);
 
     /// <summary>(What the models are against how big it looks right in a hand and in the lips: true to life, a cigarette was a cigar on them)</summary>
-    private static float RpTypeSize(string type) => type switch { "rp_cigarette" => .66f, "rp_joint" => .72f, "rp_pack" => .72f, _ => 1 };
+    internal static float RpTypeSize(string type) => type switch { "rp_cigarette" => .66f, "rp_joint" => .72f, "rp_pack" => .72f, _ => 1 };
 
     // ---- the head as it's drawn
 
     private readonly Dictionary<nint, (int Frame, int Bone, nint Skeleton, Matrix4x4 Posed)> rpHeadPosed = new();
     private readonly Dictionary<nint, (int Frame, Matrix4x4 Shift)> rpHeadDrawn = new();   // (against the head itself)
 
-    private static unsafe Matrix4x4? BoneMatrix(hkaPose* pose, int index) {
+    internal static unsafe Matrix4x4? BoneMatrix(hkaPose* pose, int index) {
         var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
         return bone == null ? null : ToMatrix(V(bone->Translation), Q(bone->Rotation), V(bone->Scale));
     }
@@ -96,7 +96,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>What's done to a bone after us, in its own space: the same wherever it is and however it's turned.</summary>
-    private static Matrix4x4? RpShiftOf(Matrix4x4 posed, Matrix4x4 drawn) =>
+    internal static Matrix4x4? RpShiftOf(Matrix4x4 posed, Matrix4x4 drawn) =>
         Matrix4x4.Invert(posed, out var undo) && drawn * undo is var shift && float.IsFinite(shift.M11) && float.IsFinite(shift.M41) ? shift : null;
 
     /// <summary>The change from the head as it's posed now to how it'll be drawn (model space). Null: not known.</summary>

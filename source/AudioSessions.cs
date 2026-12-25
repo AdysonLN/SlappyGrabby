@@ -15,38 +15,38 @@ public sealed partial class Plugin {
     private static readonly Guid IidSessionManager2 = new("77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F");
 
     [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    private interface IDeviceEnumerator {
+    internal interface IDeviceEnumerator {
         [PreserveSig] int EnumAudioEndpoints(int dataFlow, uint stateMask, out IDeviceCollection devices);
     }
 
     [ComImport, Guid("0BD7A1BE-7A1A-44DB-8397-CC5392387B5E"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    private interface IDeviceCollection {
+    internal interface IDeviceCollection {
         [PreserveSig] int GetCount(out uint count);
         [PreserveSig] int Item(uint index, out IAudioDevice device);
     }
 
     [ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    private interface IAudioDevice {
+    internal interface IAudioDevice {
         [PreserveSig] int Activate(ref Guid iid, uint clsCtx, nint activationParams, [MarshalAs(UnmanagedType.IUnknown)] out object made);
         [PreserveSig] int OpenPropertyStore(uint access, out nint store);
         [PreserveSig] int GetId([MarshalAs(UnmanagedType.LPWStr)] out string id);
     }
 
     [ComImport, Guid("77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    private interface ISessionManager2 {
+    internal interface ISessionManager2 {
         [PreserveSig] int GetAudioSessionControl(nint sessionGuid, uint flags, out nint control);
         [PreserveSig] int GetSimpleAudioVolume(nint sessionGuid, uint flags, out nint volume);
         [PreserveSig] int GetSessionEnumerator(out ISessionEnumerator sessions);
     }
 
     [ComImport, Guid("E2F5BB11-0570-40CA-ACDD-3AA01277DEE8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    private interface ISessionEnumerator {
+    internal interface ISessionEnumerator {
         [PreserveSig] int GetCount(out int count);
         [PreserveSig] int GetSession(int index, [MarshalAs(UnmanagedType.IUnknown)] out object session);
     }
 
     [ComImport, Guid("bfb7ff88-7239-4fc9-8fa2-07c950be9c6d"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    private interface ISessionControl2 {
+    internal interface ISessionControl2 {
         [PreserveSig] int GetState(out int state);
         [PreserveSig] int GetDisplayName(out nint name);
         [PreserveSig] int SetDisplayName(nint name, nint context);
@@ -61,7 +61,7 @@ public sealed partial class Plugin {
         [PreserveSig] int GetProcessId(out uint pid);
     }
 
-    private static void LetGo(object? com) {
+    internal static void LetGo(object? com) {
         try { if(com != null && Marshal.IsComObject(com)) Marshal.ReleaseComObject(com); } catch(Exception) { }
     }
 
@@ -69,7 +69,7 @@ public sealed partial class Plugin {
     /// Ours counts too, on the device we play on - so another device with sound of this process going is where the game
     /// went; none: where we are already (or, nothing open yet, the Windows default). Its id, or empty: the default.
     /// Throws (caught by the one asking) only if the devices can't be read at all.</summary>
-    private static string FindGameSoundDevice(string ours, System.Collections.Generic.HashSet<string> skip) {
+    internal static string FindGameSoundDevice(string ours, System.Collections.Generic.HashSet<string> skip) {
         var pid = (uint)Environment.ProcessId;
         object? made = null;
         IDeviceCollection? devices = null;

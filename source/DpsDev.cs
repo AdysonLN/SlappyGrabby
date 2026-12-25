@@ -8,7 +8,7 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     private DpsDevWindow dpsDevWindow = null!;
 
-    private sealed class DpsDevWindow : Window {
+    internal sealed class DpsDevWindow : Window {
         private readonly Plugin plugin;
 
         public DpsDevWindow(Plugin plugin) : base("DPS dev###GrabbySlappyDpsDev", ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.AlwaysAutoResize) {

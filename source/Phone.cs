@@ -60,7 +60,7 @@ public sealed partial class Plugin {
         Math.Clamp(config.PhoneSeen.ShiftX, -0.6f, 0.6f) * MyPhoneMirror, Math.Clamp(config.PhoneSeen.ShiftY, -0.6f, 0.6f), Math.Clamp(config.PhoneSeen.ShiftZ, -0.6f, 0.6f));
 
     /// <summary>How far out the phone's held (1: as set; less: the arm bent, the phone closer).</summary>
-    private static float PhoneFarOf(PhonePose p) => Math.Clamp(p.Distance, 0.3f, 1.5f);
+    internal static float PhoneFarOf(PhonePose p) => Math.Clamp(p.Distance, 0.3f, 1.5f);
     private float PhoneFar => PhoneFarOf(MyPhonePose);
 
     /// <summary>"Me": where the phone's held (from the head) - brought in toward the face by the distance setting.</summary>
@@ -158,7 +158,7 @@ public sealed partial class Plugin {
 
     /// <summary>The camera's field of view (0: now, 1: least, 2: most, 3: added by the game's setting) - radians, where
     /// Cammy finds them (ClientStructs' own "FoV" isn't the one the game zooms).</summary>
-    private static unsafe ref float CamFov(FFXIVClientStructs.FFXIV.Client.Game.Camera* camera, int which) =>
+    internal static unsafe ref float CamFov(FFXIVClientStructs.FFXIV.Client.Game.Camera* camera, int which) =>
         ref *(float*)((byte*)camera + 0x130 + which * 4);
 
     // (kept well under 3.14 in all: past that the game lags / crashes in some weather - as Cammy warns)
@@ -347,7 +347,7 @@ public sealed partial class Plugin {
     private bool myPhoneKnown;
 
     /// <summary>The camera's place round what it looks at, as it is now (world): the way out to it, and that point.</summary>
-    private static unsafe bool CameraOrbit(out Vector3 way, out Vector3 target) {
+    internal static unsafe bool CameraOrbit(out Vector3 way, out Vector3 target) {
         way = default; target = default;
         var manager = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CameraManager.Instance();
         if(manager == null || manager->CurrentCamera == null) return false;
@@ -362,7 +362,7 @@ public sealed partial class Plugin {
 
     /// <summary>How far along the ray from <paramref name="from"/> (way: unit) it meets the ball round <paramref name="centre"/>
     /// - the far side; missing it, the nearest the ray gets.</summary>
-    private static float RayToBall(Vector3 from, Vector3 way, Vector3 centre, float radius) {
+    internal static float RayToBall(Vector3 from, Vector3 way, Vector3 centre, float radius) {
         var b = Vector3.Dot(way, from - centre);
         var c = (from - centre).LengthSquared() - radius * radius;
         var disc = b * b - c;
@@ -437,7 +437,7 @@ public sealed partial class Plugin {
     private const float SelfieAimMost = 80f * MathF.PI / 180, CameraPitchMost = 89f * MathF.PI / 180;
     private bool SelfieAimed => selfieAiming || selfieAimYaw != 0 || selfieAimPitch != 0;
 
-    private static Vector3 FromYawPitch(float yaw, float pitch) {
+    internal static Vector3 FromYawPitch(float yaw, float pitch) {
         pitch = Math.Clamp(pitch, -CameraPitchMost, CameraPitchMost);
         return new(MathF.Sin(yaw) * MathF.Cos(pitch), MathF.Sin(pitch), MathF.Cos(yaw) * MathF.Cos(pitch));
     }
@@ -468,7 +468,7 @@ public sealed partial class Plugin {
 
     /// <summary>An angle as the turn on from the last one: past half a turn it goes on, not over to the other side - till
     /// it's further than anyone turns.</summary>
-    private static float RoundFrom(float last, float now) {
+    internal static float RoundFrom(float last, float now) {
         var on = last + WrapAngle(now - last);
         return MathF.Abs(on) <= (StickRoundMost + 25) * MathF.PI / 180 ? on : WrapAngle(now);
     }
@@ -621,7 +621,7 @@ public sealed partial class Plugin {
         if(camera->DirVMin <= camera->DirVMax) camera->DirV = Math.Clamp(camera->DirV, camera->DirVMin, camera->DirVMax);
     }
 
-    private static unsafe Vector3 CameraLookDirection() {
+    internal static unsafe Vector3 CameraLookDirection() {
         var manager = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CameraManager.Instance();
         if(manager == null || manager->CurrentCamera == null) return Vector3.UnitZ;
         var camera = manager->CurrentCamera;
@@ -861,14 +861,14 @@ public sealed partial class Plugin {
         return grip;
     }
 
-    private static Quaternion Degrees(Vector3 axis, float degrees) => Quaternion.CreateFromAxisAngle(axis, degrees * MathF.PI / 180);
+    internal static Quaternion Degrees(Vector3 axis, float degrees) => Quaternion.CreateFromAxisAngle(axis, degrees * MathF.PI / 180);
 
     private readonly Dictionary<nint, PutArm> phonePuts = new(), selfieSignArms = new();   // (PosedArm.cs)
 
     // Both stock (A/B) and extended (A/B/C) finger rigs. Keep the four pads
     // against the back, curl the ends around the edge and oppose the thumb.
     private static readonly float[] PortraitFingers = MakePortraitFingers();
-    private static float[] MakePortraitFingers() {
+    internal static float[] MakePortraitFingers() {
         var result = new float[84];
         void Set(int i, Vector3 direction, Vector3 across) {
             direction = Vector3.Normalize(direction);

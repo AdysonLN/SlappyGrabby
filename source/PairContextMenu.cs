@@ -16,7 +16,7 @@ public sealed partial class Plugin {
 
     // Keep only stable keys across menu clicks. A different target or a recycled
     // object address must never redirect an edit to another character.
-    private sealed record PairTarget(ulong Owner, string Name, string Ident, string Uid, bool Direct) {
+    internal sealed record PairTarget(ulong Owner, string Name, string Ident, string Uid, bool Direct) {
         public string AudioKey => Direct ? Uid : Ident;
     }
 
@@ -64,7 +64,7 @@ public sealed partial class Plugin {
         });
     }
 
-    private record struct PairChoices {
+    internal record struct PairChoices {
         public Settings.EmotePolicy? PairEmotes, AnimSync;
         public bool? Muted;
         public bool Paused, Hands, Leash, Carry, Kiss, Undress, Dps, Touch;
@@ -102,7 +102,7 @@ public sealed partial class Plugin {
         pair.TouchOk = value.Touch;
     }
 
-    private static void SetPermissions(AutoPairPref pref, PairChoices value) {
+    internal static void SetPermissions(AutoPairPref pref, PairChoices value) {
         pref.HandsOk = value.Hands;
         pref.LeashOk = value.Leash;
         pref.CarryOk = value.Carry;
@@ -128,7 +128,7 @@ public sealed partial class Plugin {
         Save();
     }
 
-    private static bool PermissionCheck(string label, FontAwesomeIcon icon, ref bool value) {
+    internal static bool PermissionCheck(string label, FontAwesomeIcon icon, ref bool value) {
         var at = ImGui.GetCursorScreenPos();
         var height = ImGui.GetFrameHeight();
         var gap = ImGui.GetStyle().ItemInnerSpacing;
@@ -140,7 +140,7 @@ public sealed partial class Plugin {
         return changed;
     }
 
-    private sealed class PairPermissionsWindow : Window {
+    internal sealed class PairPermissionsWindow : Window {
         private readonly Plugin plugin;
         private PairTarget? target;
         private PairChoices saved, draft;

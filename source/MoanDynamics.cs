@@ -9,7 +9,7 @@ public sealed partial class Plugin {
     private readonly Dictionary<nint, float> moanStrokeRates = new();
     private volatile Dictionary<nint, (float Stroke, float Energy)> faceActivity = new();
 
-    private sealed class MoanVoice {
+    internal sealed class MoanVoice {
         public int Last = -1;
         public float Energy, TakeEnergy;
         public double ClipEnd;

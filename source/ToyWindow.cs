@@ -13,7 +13,7 @@ public sealed partial class Plugin {
 
     /// <summary>A panel's slider: its name at the left, the reset at the right (right-clicking the slider too).
     /// <paramref name="done"/>: let go of, or reset - worth saving.</summary>
-    private static bool PanelSlider(string title, ref float value, float min, float max, float initial, string format, string? about, float width, ref bool done) {
+    internal static bool PanelSlider(string title, ref float value, float min, float max, float initial, string format, string? about, float width, ref bool done) {
         var em = ImGui.GetFontSize();
         ImGui.PushID(title);
         PanelLabel(title);
@@ -34,13 +34,13 @@ public sealed partial class Plugin {
 
     private static float PanelLabelWidth => 6.6f * ImGui.GetFontSize();
 
-    private static void PanelLabel(string title) {
+    internal static void PanelLabel(string title) {
         ImGui.AlignTextToFramePadding();
         ImGui.TextUnformatted(title);
         ImGui.SameLine(PanelLabelWidth + ImGui.GetStyle().WindowPadding.X);
     }
 
-    private static bool PanelReset() {
+    internal static bool PanelReset() {
         ImGui.SameLine();
         return OptionsWindow.ToolButton("Reset", FontAwesomeIcon.Redo, ImGui.GetFrameHeight(), PanelAccent, true);
     }

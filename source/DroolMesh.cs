@@ -8,25 +8,25 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     // The face is read with the same model masks, rest skeleton and race
     // deformations as the body. Keep its selectable surfaces separate.
-    private sealed class DroolSurface {
+    internal sealed class DroolSurface {
         public readonly List<HandPoint> Points = new();
         public readonly List<(int A, int B, int C)> Triangles = new();
         public Vector3 Saved;
         public DroolHit Resolved;
     }
 
-    private readonly record struct DroolHit(int A, int B, int C, Vector3 Blend) {
+    internal readonly record struct DroolHit(int A, int B, int C, Vector3 Blend) {
         public Vector3 Rest(DroolSurface surface) => surface.Points[A].Rest * Blend.X +
             surface.Points[B].Rest * Blend.Y + surface.Points[C].Rest * Blend.Z;
         public Vector3 Position(Vector3[] points) => points[A] * Blend.X + points[B] * Blend.Y + points[C] * Blend.Z;
     }
 
-    private static bool IsTongueBone(string name) =>
+    internal static bool IsTongueBone(string name) =>
         name.StartsWith("j_f_bero_", StringComparison.Ordinal) || name.StartsWith("j_bero_", StringComparison.Ordinal);
-    private static bool IsDroolBone(string name) => IsTongueBone(name) ||
+    internal static bool IsDroolBone(string name) => IsTongueBone(name) ||
         (name.StartsWith("j_", StringComparison.Ordinal) && name.Contains("lip_", StringComparison.Ordinal));
 
-    private static void CollectDroolMesh(SkinCloud cloud, MdlReader.MeshData mesh, Func<string, RaceDeformer.Affine>? reshape) {
+    internal static void CollectDroolMesh(SkinCloud cloud, MdlReader.MeshData mesh, Func<string, RaceDeformer.Affine>? reshape) {
         var kinds = Array.ConvertAll(mesh.Bones, b => IsTongueBone(b) ? 2 : IsDroolBone(b) ? 1 : 0);
         var map = new int[mesh.Vertices.Count]; // positive lip, negative tongue, zero outside
         for(var i = 0; i < map.Length; i++) {
@@ -57,10 +57,10 @@ public sealed partial class Plugin {
         }
     }
 
-    private static bool ValidDroolRest(Vector3 p) => p.LengthSquared() is > 0 and < 25;
+    internal static bool ValidDroolRest(Vector3 p) => p.LengthSquared() is > 0 and < 25;
 
     // Project onto the triangle plane. Works in rest space and in screen XY.
-    private static bool DroolWeights(Vector3 p, Vector3 a, Vector3 b, Vector3 c, out Vector3 blend) {
+    internal static bool DroolWeights(Vector3 p, Vector3 a, Vector3 b, Vector3 c, out Vector3 blend) {
         var ab = b - a; var ac = c - a; var ap = p - a;
         var normal = Vector3.Cross(ab, ac);
         var area = normal.LengthSquared();
@@ -78,7 +78,7 @@ public sealed partial class Plugin {
 
     // Only the rest position is persisted. Rebind once after a skin reload,
     // keeping the exact sub-triangle position when the same mesh is available.
-    private static DroolHit ResolveDroolHit(DroolSurface surface, Vector3 rest) {
+    internal static DroolHit ResolveDroolHit(DroolSurface surface, Vector3 rest) {
         if(surface.Saved == rest) return surface.Resolved;
         var points = surface.Points;
         var best = float.MaxValue;

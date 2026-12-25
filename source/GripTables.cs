@@ -12,9 +12,9 @@ namespace GrabbySlappy;
 // the fingers, y out of the palm, z to its thumb's side) from its bones. Eased: the width, and the thumb (a bar: round it
 // below 0.55, along it from 0.58) / the whole hand (a cup: hooked over the edge below 1.06, flat from 1.18) swapped over.
 public sealed partial class Plugin {
-    private sealed record GripRow(float Size, float[] Bones, float[] ThumbAlong, float[] Place);
+    internal sealed record GripRow(float Size, float[] Bones, float[] ThumbAlong, float[] Place);
 
-    private sealed class GripState {
+    internal sealed class GripState {
         public float LogWidth = float.NaN;
         public bool Far;           // (a bar: the thumb past round it; a cup: flat)
         public float FarMix;       // (0 to 1 toward that, eased)
@@ -57,7 +57,7 @@ public sealed partial class Plugin {
     private readonly int[] gripMirror = new int[2];   // (each hand: 1 as the solver's, -1 its mirror; 0 not known yet)
 
     /// <summary>A row's numbers mixed between the two nearest rows (by log width).</summary>
-    private static void GripMix(GripRow[] rows, float logWidth, out GripRow a, out GripRow b, out float t) {
+    internal static void GripMix(GripRow[] rows, float logWidth, out GripRow a, out GripRow b, out float t) {
         var w = MathF.Exp(logWidth);
         if(w <= rows[0].Size) { a = b = rows[0]; t = 0; return; }
         if(w >= rows[^1].Size) { a = b = rows[^1]; t = 0; return; }
@@ -69,7 +69,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The bone `k`'s way and pad (hand frame) at a width - limited to one side of a jump (lo..hi).</summary>
-    private static (Vector3 Dir, Vector3 Pad) GripBoneAt(GripRow[] rows, float logWidth, int k, bool along, float lo = 0f, float hi = float.PositiveInfinity) {
+    internal static (Vector3 Dir, Vector3 Pad) GripBoneAt(GripRow[] rows, float logWidth, int k, bool along, float lo = 0f, float hi = float.PositiveInfinity) {
         var lw = Math.Clamp(logWidth, lo > 0 ? MathF.Log(lo) : float.NegativeInfinity, float.IsPositiveInfinity(hi) ? float.PositiveInfinity : MathF.Log(hi));
         GripMix(rows, lw, out var a, out var b, out var t);
         float[] A = along ? a.ThumbAlong : a.Bones, B = along ? b.ThumbAlong : b.Bones;
@@ -82,7 +82,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Where the thing sits in the hand, mixed (palm lengths, degrees - GripRow.Place).</summary>
-    private static float[] GripPlaceAt(bool cup, float width) {
+    internal static float[] GripPlaceAt(bool cup, float width) {
         var rows = cup ? CupRows3 : BarRows3;
         GripMix(rows, MathF.Log(MathF.Max(width, 1e-3f)), out var a, out var b, out var t);
         var place = new float[5];

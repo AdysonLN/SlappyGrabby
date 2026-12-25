@@ -22,8 +22,8 @@ public sealed partial class Plugin {
         ("Violet", new(.42f, .20f, .70f)), ("Pink", new(.96f, .45f, .62f)), ("Cranberry", new(.78f, .08f, .16f)), ("Grenadine", new(.72f, .03f, .07f)), ("Coffee", new(.20f, .11f, .06f)), ("Milk", new(.96f, .95f, .91f)),
     };
 
-    private static Vector3 RpShown(Vector3 linear) => new(MathF.Pow(MathF.Max(linear.X, 0), 1 / 2.2f), MathF.Pow(MathF.Max(linear.Y, 0), 1 / 2.2f), MathF.Pow(MathF.Max(linear.Z, 0), 1 / 2.2f));
-    private static Vector3 RpLinear(Vector3 shown) => new(MathF.Pow(MathF.Max(shown.X, 0), 2.2f), MathF.Pow(MathF.Max(shown.Y, 0), 2.2f), MathF.Pow(MathF.Max(shown.Z, 0), 2.2f));
+    internal static Vector3 RpShown(Vector3 linear) => new(MathF.Pow(MathF.Max(linear.X, 0), 1 / 2.2f), MathF.Pow(MathF.Max(linear.Y, 0), 1 / 2.2f), MathF.Pow(MathF.Max(linear.Z, 0), 1 / 2.2f));
+    internal static Vector3 RpLinear(Vector3 shown) => new(MathF.Pow(MathF.Max(shown.X, 0), 2.2f), MathF.Pow(MathF.Max(shown.Y, 0), 2.2f), MathF.Pow(MathF.Max(shown.Z, 0), 2.2f));
 
     private bool rpLiveBroken;
     private readonly Dictionary<string, byte[]?> rpTables = new();   // (each material's table as its file has it)
@@ -51,20 +51,20 @@ public sealed partial class Plugin {
         }
     }
 
-    private static void RpLiveNew(RpItem item, nint stand, double now) => (item.LiveOn, item.LiveOk, item.LiveAt, item.LiveFrom, item.LiveMade) = (stand, true, -1, now, 0);
+    internal static void RpLiveNew(RpItem item, nint stand, double now) => (item.LiveOn, item.LiveOk, item.LiveAt, item.LiveFrom, item.LiveMade) = (stand, true, -1, now, 0);
 
-    private static unsafe nint RpTableThere(nint stand) {
+    internal static unsafe nint RpTableThere(nint stand) {
         var draw = (DrawObject*)stand;
         return draw->Object.GetObjectType() != ObjectType.CharacterBase || ((CharacterBase*)draw)->ColorTableTextures == null ? 0 : (nint)((CharacterBase*)draw)->ColorTableTextures[0];
     }
 
-    private static void RpLiveCant(RpItem item) {
+    internal static void RpLiveCant(RpItem item) {
         item.LiveOk = false;
         if(LoggingOn) Log.Warning($"[props] the colour of {item.P.Type} can't be changed on the glass that's there: made anew");
     }
 
     /// <summary>A drink's colour as it comes.</summary>
-    private static Vector3 RpOwnColour(PropRig rig) { var own = Convert.FromHexString(rig.Looks[..6]); return RpLinear(new Vector3(own[0], own[1], own[2]) / 255f); }
+    internal static Vector3 RpOwnColour(PropRig rig) { var own = Convert.FromHexString(rig.Looks[..6]); return RpLinear(new Vector3(own[0], own[1], own[2]) / 255f); }
 
     /// <summary>(The game's tick) its model's just come, or come anew: in the colour it has by now before it's seen.</summary>
     private void RpArrived(nint owner, nint slot) {
@@ -99,7 +99,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>How it's coloured now: what's in it by how high it is, and what's on it.</summary>
-    private static DrinkPaint RpPaintOf(RpItem item) {
+    internal static DrinkPaint RpPaintOf(RpItem item) {
         var p = item.P;
         var mix = p.Inside;
         var paint = DrinkPaint.Plain(p.Liquid);

@@ -24,7 +24,7 @@ public sealed partial class Plugin {
 
     /// <summary>The wheel turned: down by this much (up: below 0) from a level. Down: squatting all the way, then onto the
     /// knees; up from the knees: risen on them first, then onto the feet.</summary>
-    private static float CrouchWheel(float level, float down) {
+    internal static float CrouchWheel(float level, float down) {
         if(level > CrouchMost) {
             var high = CrouchSquat - (level - CrouchRisen) + down;   // (as high as the squat at this level)
             if(high > CrouchSquat + 1e-4f) return MathF.Min(high, CrouchMost);
@@ -155,13 +155,13 @@ public sealed partial class Plugin {
 
     private string CrouchState() => crouchLevel > 0.001f ? FormattableString.Invariant($",\"cr\":{crouchLevel:0.##}") : string.Empty;
 
-    private static void ReceiveCrouch(RemotePlayer remote, JsonElement d) {
+    internal static void ReceiveCrouch(RemotePlayer remote, JsonElement d) {
         remote.Crouch = d.TryGetProperty("cr", out var level) && level.ValueKind == JsonValueKind.Number && level.TryGetSingle(out var down) && float.IsFinite(down) ? Math.Clamp(down, 0f, CrouchTop) : 0f;
     }
 
     /// <summary>How far down, as legs: squatting lower and lower (the feet flat, the body straight down - not leant, not
     /// moved back) right down into a deep squat - then on both knees, as low as that, and sat back on the heels.</summary>
-    private static KissLegs CrouchLegs(float level) {
+    internal static KissLegs CrouchLegs(float level) {
         level = Math.Clamp(level, 0f, CrouchTop);
         // (risen on the knees: as high as the squat that far above the deepest - worked out on the body, KissLegs.cs)
         if(level > CrouchMost) return new KissLegs { Ok = true, Kneel = true, KneeZ = 0.12f, Straight = true, Rise = Math.Clamp(CrouchSquat - (level - CrouchRisen), CrouchSquat - CrouchKneelUp, CrouchSquat) };

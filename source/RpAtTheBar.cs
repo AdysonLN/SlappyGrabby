@@ -53,10 +53,10 @@ public sealed partial class Plugin {
 
     // ---- a sip of what stands there: taken up, drunk from, down again on the same spot, the hand left round it
 
-    private sealed class BarSip { public long Id; public int Side, Stage, Tries; public Vector3 At; public float Yaw; public double Since, Next; public bool Goes, Only; public LeanHand? Hand; public Vector3 Wrist; }
+    internal sealed class BarSip { public long Id; public int Side, Stage, Tries; public Vector3 At; public float Yaw; public double Since, Next; public bool Goes, Only; public LeanHand? Hand; public Vector3 Wrist; }
     private BarSip? rpBar;
 
-    private static bool RpSips(Prop p) => p.Rig.Kind == "drink" && p.Rig.Spout.Length == 0 && p.Fill > .001f;
+    internal static bool RpSips(Prop p) => p.Rig.Kind == "drink" && p.Rig.Spout.Length == 0 && p.Fill > .001f;
 
     /// <summary>goes: one sip after another by itself, now and then. only: just the hand on it.</summary>
     private void RpBarSip(RpItem item, bool goes = false, bool only = false) {
@@ -116,7 +116,7 @@ public sealed partial class Plugin {
 
     /// <summary>How thick it is where it's held (half), as a hand can be closed round.</summary>
     internal static float RpRound(Prop p) => RpRound(p, p.Rig.Anchor.Z);
-    private static float RpRound(Prop p, float z) {
+    internal static float RpRound(Prop p, float z) {
         var inner = p.Rig.Inner;
         var r = inner.Length == 0 ? .02f : inner[^1][1];
         for(var i = 1; i < inner.Length; i++) if(z <= inner[i][0]) { r = inner[i - 1][1] + (inner[i][1] - inner[i - 1][1]) * Math.Clamp((z - inner[i - 1][0]) / MathF.Max(inner[i][0] - inner[i - 1][0], 1e-6f), 0, 1); break; }
@@ -181,7 +181,7 @@ public sealed partial class Plugin {
     // ---- some more of something: out of its bottle, by the other hand
 
     /// <summary>Something to go in a glass: for as long as it was pressed, that much of it.</summary>
-    private sealed class RpAdding {
+    internal sealed class RpAdding {
         public long Into, From;                              // (From: the bottle out for it)
         public required string Thing;
         public bool Slowly, Pressed = true, Bare;            // (Bare: no hand to pour it)
@@ -222,7 +222,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>How fast it goes in (ml a second): a lot at once into a big one, a thread of it into a shot or down the side.</summary>
-    private static float RpAddRuns(Prop into, bool slowly) => slowly || into.Capacity < 150 ? PropScene.Runs : PropScene.RunsFast;
+    internal static float RpAddRuns(Prop into, bool slowly) => slowly || into.Capacity < 150 ? PropScene.Runs : PropScene.RunsFast;
 
     /// <summary>(The UI, every frame) the one that's pressed: more and more of it, how full that makes it by the mouse. Let go of: that much.</summary>
     private void RpAddHolds(nint me, PropScene scene, float dt) {
@@ -247,7 +247,7 @@ public sealed partial class Plugin {
         // (it ran out before that: another one)
         if(from is { P.Ml: < 1 } && pours.Ml - pours.In > 2) { pours.Ml -= pours.In; pours.Had += pours.In; pours.In = 0; pours.From = 0; rpAdds.Enqueue(pours); }
     }
-    private static void RpAddSays(string much, string what) => PluginTip.Show(much, what);
+    internal static void RpAddSays(string much, string what) => PluginTip.Show(much, what);
     private int RpAddHand(nint me, RpItem into) => into.P.Side is { } hand ? RpFreeHand(me, 1 - RpSide(hand)) ? 1 - RpSide(hand) : -1 : RpHandFor(me, into.P.Grip.At);
 
     /// <summary>(The UI, every frame) the next of them, once the last's put away.</summary>

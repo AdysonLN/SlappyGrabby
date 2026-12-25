@@ -10,7 +10,7 @@ namespace GrabbySlappy;
 // wince as it lands; near it, a squint. It stays shut as long as what's there stays (cleaned off or the zone changed: it
 // opens again); when it doesn't stay, it opens as it fades. The game's own blink lids, one side's half of them.
 public sealed partial class Plugin {
-    private sealed class EyeCover {
+    internal sealed class EyeCover {
         public readonly float[] Want = new float[2];    // (how shut it should be: 1 shut, less a squint - left, right)
         public readonly float[] Shown = new float[2];   // (as it is now - eased)
         public readonly double[] HitAt = { -10, -10 };  // (when it was hit last: the wince)

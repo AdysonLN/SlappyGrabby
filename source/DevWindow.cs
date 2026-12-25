@@ -67,7 +67,7 @@ public sealed partial class Plugin {
 #endif
     }
 
-    private sealed class DevWindow : Window {
+    internal sealed class DevWindow : Window {
         private readonly Plugin plugin;
         private string yankFind = "landing";
 

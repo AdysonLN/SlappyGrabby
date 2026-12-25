@@ -33,7 +33,7 @@ public sealed partial class Plugin {
     private const int MeasuredClosedMs = 250;       // (an opening not posed by us for this long is closed)
     private const float MeasuredNear = 0.02f;       // (m, at rest: a skin point this near a measured spot is that spot)
 
-    private sealed class Measured(nint draw, ushort index, uint entity, int rank) {
+    internal sealed class Measured(nint draw, ushort index, uint entity, int rank) {
         public readonly nint Draw = draw;           // (what's drawn for it, and its place among the objects: someone else
         public readonly ushort Index = index;       // at the same address has others - MeasuredSame)
         public readonly uint Entity = entity;       // (whose it is)
@@ -70,7 +70,7 @@ public sealed partial class Plugin {
 
     /// <summary>One of a measured body's bones for the bone update: where it is in the skeleton, and what's done to it after us
     /// (Customize+) where nobody else takes that down - frames: last asked for, taken as we left it, compared with as drawn.</summary>
-    private struct MeasuredBone {
+    internal struct MeasuredBone {
         public int At, Asked, Recorded, Changed;
         public Matrix4x4 Before, Change;
     }
@@ -78,7 +78,7 @@ public sealed partial class Plugin {
     /// <summary>The bones looked at for one person: the outfit's, and at the end what the surface to hit needs beside them, while
     /// there is one (ShotHits.cs). Made again whenever the surface is another object - a better one can come for the same measures -
     /// so nothing in here is ever for another surface. Never changed once made: the UI makes it, the bone update reads it.</summary>
-    private sealed class MeasuredNeeds {
+    internal sealed class MeasuredNeeds {
         public readonly BodyMeasures Of;
         public readonly int Own;                  // (how many are the outfit's: a place in its Needs is the same place in All)
         public readonly int[] All;
@@ -100,14 +100,14 @@ public sealed partial class Plugin {
     /// there, as last drawn closed (none: this body has none that tells). Into: the way in there whatever it has - along that
     /// canal, else straight in through the skin about it. Clit: a pussy's, there as last drawn - but not as far as we moved it, a
     /// lick pulling it along (none: this body has none that tells).</summary>
-    private sealed class OpeningPlace(Vector3 rest, Vector3 now, Vector3 start, Vector3 canal, Vector3 into) {
+    internal sealed class OpeningPlace(Vector3 rest, Vector3 now, Vector3 start, Vector3 canal, Vector3 into) {
         public readonly Vector3 Rest = rest, Start = start;
         public Vector3 Now = now, Canal = canal, Into = into, Clit;
     }
 
     /// <summary>Where a mouth is, in the head bone's own space: the middle of the lips at rest (shut) and as last drawn, and the
     /// back of it. Size: how big the head's drawn.</summary>
-    private sealed class MouthPlace(Vector3 rest, Vector3 now, Vector3 back) {
+    internal sealed class MouthPlace(Vector3 rest, Vector3 now, Vector3 back) {
         public readonly Vector3 Rest = rest, Back = back;
         public Vector3 Now = now;
         public float Size = 1f;
@@ -116,7 +116,7 @@ public sealed partial class Plugin {
     /// <summary>Points of a body at rest, each in the own space of a bone that's read anyway: for where the usual body's fixed
     /// point stood, on the pose as it is just then. Never changed once made (the bone update reads it too). Null: not
     /// measured.</summary>
-    private sealed class MeasuredRests {
+    internal sealed class MeasuredRests {
         public readonly Vector3? Tip;           // (its shaft's very end: against TipBone's...)
         public readonly bool TipSoft;           // (...of the flaccid one)
         public readonly float? TipPast;         // (how far its shaft's skin goes on past the last joint, as a share of its joints' length: dpsTips...)
@@ -160,7 +160,7 @@ public sealed partial class Plugin {
 
     /// <summary>What's worked out once from what was measured, for everyone who wears the same. A spot's bones: their places in
     /// Needs.</summary>
-    private sealed class MeasuredOutfit {
+    internal sealed class MeasuredOutfit {
         public readonly int[] Needs;                            // (the bones all the spots asked for here go with, the hip too)
         public readonly int[][] Balls = new int[4][], Fronts = new int[2][], Holes = new int[2][];   // (breasts, then butt: left, right)
         public readonly int[][] Nipples = new int[2][], Testicles = new int[2][];   // (left, right)
@@ -263,7 +263,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Still who was measured, and there: at the same place among the objects, drawn by the same object.</summary>
-    private static unsafe bool MeasuredSame(nint actor, Measured m) =>
+    internal static unsafe bool MeasuredSame(nint actor, Measured m) =>
         Objects.GetObjectAddress(m.Index) == actor && (nint)((GameCharacter*)actor)->GameObject.DrawObject == m.Draw;
 
     private void MeasuredLetGo(nint actor, Measured m) {
@@ -337,7 +337,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A person, drawn - no Lalafell (nor you one: LalaGuard), and no child (NPCs' bodies: 0104, 0204...).</summary>
-    private static unsafe bool MeasuredAllowed(nint actor) {
+    internal static unsafe bool MeasuredAllowed(nint actor) {
         if(Pose(actor, out _) == null || LalaGuard(actor)) return false;
         return ((CharacterBase*)((GameCharacter*)actor)->GameObject.DrawObject)->GetModelType() == CharacterBase.ModelType.Human;
     }
@@ -434,7 +434,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>All of its skeletons (the hair's and face's too): in sync, so that reading them changes nothing.</summary>
-    private static unsafe bool BonesInSync(nint actor) {
+    internal static unsafe bool BonesInSync(nint actor) {
         if(Pose(actor, out var skeleton) == null) return true;   // (none to change)
         for(var p = 0; p < skeleton->PartialSkeletonCount; p++) {
             var pose = skeleton->PartialSkeletons[p].GetHavokPose(0);
@@ -487,7 +487,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Where the bones it needs are in its skeleton (looked up once for a list of them and a skeleton).</summary>
-    private static unsafe void MeasuredMap(Measured m, MeasuredNeeds needs, hkaPose* pose, Body body) {
+    internal static unsafe void MeasuredMap(Measured m, MeasuredNeeds needs, hkaPose* pose, Body body) {
         var of = needs.Of;
         var now = Array.ConvertAll(needs.All, b => new MeasuredBone { At = BoneIndex(body, pose, of.Bones[b].Name), Asked = -10, Recorded = -10, Changed = -10 });
         // (only its surface came or went: what's known of Customize+ on the outfit's own bones stays)
@@ -684,7 +684,7 @@ public sealed partial class Plugin {
     private MouthPlace? MeasuredMouth(nint actor) => MeasuredAsk(actor)?.Mouth;
 
     /// <summary>The lips as drawn now, open or shut.</summary>
-    private static void MeasuredMouthNow(Measured m) {
+    internal static void MeasuredMouthNow(Measured m) {
         if(m.Mouth is not { } place || m.Parts!.Lips is not { } lips || !Matrix4x4.Decompose(m.Seen[m.Outfit!.Head], out var size, out var turn, out var bone)) return;
         var at = Vector3.Transform(lips.Middle.At(m.Seen).At - bone, Quaternion.Inverse(turn));
         if(!float.IsFinite(at.X + at.Y + at.Z)) return;
@@ -715,7 +715,7 @@ public sealed partial class Plugin {
 
     /// <summary>Where a body's openings are. They go with the hip bone alone, as the spots do: the opening's own bones are moved
     /// by what goes in (HolePose), and where that goes would follow them. (Measured again: as far off its rest as it was till now.)</summary>
-    private static OpeningPlace?[] MeasuredOpenings(MeasuredOutfit outfit, OpeningPlace?[] before) {
+    internal static OpeningPlace?[] MeasuredOpenings(MeasuredOutfit outfit, OpeningPlace?[] before) {
         var found = new OpeningPlace?[2];
         for(var which = 0; which < 2; which++)
             if(outfit.Rest[which] is { } at) found[which] = new(at.Rest, before[which] is { } was ? at.Rest + was.Now - was.Rest : at.Rest, at.Start, at.Canal, at.Into) { Clit = at.Clit };
@@ -749,7 +749,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The openings' places as drawn now, closed: Customize+ and the legs move their skin against the hip bone too.</summary>
-    private static void MeasuredOpeningsNow(Measured m, Matrix4x4[] bones) {
+    internal static void MeasuredOpeningsNow(Measured m, Matrix4x4[] bones) {
         for(var which = 0; which < 2; which++) {
             if(m.Openings[which] is not { } place || (which == 0 ? m.Parts!.Front : m.Parts!.Rear) is not { } opening ||
                !Matrix4x4.Decompose(bones[m.Outfit!.Hip[which]], out _, out var turn, out var bone)) continue;
@@ -987,7 +987,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Whether that's a bone's name - without making a string of it.</summary>
-    private static unsafe bool BoneNameIs(hkaPose* pose, int bone, string name) {
+    internal static unsafe bool BoneNameIs(hkaPose* pose, int bone, string name) {
         var at = (byte*)((nint)pose->Skeleton->Bones[bone].Name.StringAndFlag & ~1);   // (the lowest bit's a flag)
         if(at == null) return false;
         for(var i = 0; i < name.Length; i++) if(at[i] != name[i]) return false;   // (its end is a 0: no further than that)

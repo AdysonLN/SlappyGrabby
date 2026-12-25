@@ -16,7 +16,7 @@ public sealed partial class Plugin {
     private long rpPlacing;                     // (the one being put down: the next click's where)
 
     // (which of its tabs each is on: RpTabs)
-    private enum RpTab { Bar, Cafe, Smokes, Gifts, More }
+    internal enum RpTab { Bar, Cafe, Smokes, Gifts, More }
     private static readonly (RpTab Tab, string Name, FontAwesomeIcon Icon)[] RpTabs = {
         (RpTab.Bar, "Bar", FontAwesomeIcon.GlassMartini), (RpTab.Cafe, "Cafe", FontAwesomeIcon.Coffee), (RpTab.Smokes, "Smokes", FontAwesomeIcon.Smoking), (RpTab.Gifts, "Gifts", FontAwesomeIcon.Gift), (RpTab.More, "More", FontAwesomeIcon.EllipsisH),
     };
@@ -38,22 +38,22 @@ public sealed partial class Plugin {
     };
 
     // (what's ready for everyone: all that's drunk, smoked or tasted, and what goes with it. The rest's for the dev till it is)
-    private static bool RpDevOnly(string type) => type is "rp_rose" or "rp_bouquet" or "rp_flowers" or "rp_gift" or "rp_ringbox" or "rp_mic"
+    internal static bool RpDevOnly(string type) => type is "rp_rose" or "rp_bouquet" or "rp_flowers" or "rp_gift" or "rp_ringbox" or "rp_mic"
         or "rp_lipstick" or "rp_brush" or "rp_mirror" or "rp_balloon" or "rp_hookah" or "rp_bong" or "rp_rig" or "rp_torch" or "rp_lolly" or "rp_lolly_swirl" or "rp_vape";
     private const bool RpPutsDown = true;                  // (putting things down)
 
     /// <summary>The tab something's on.</summary>
-    private static RpTab RpTabOf(string type) {
+    internal static RpTab RpTabOf(string type) {
         foreach(var group in RpGroups) foreach(var (id, _) in group.Props) if(id == type) return group.Tab;
         return RpTab.Bar;
     }
 
-    private static string RpName(string type) {
+    internal static string RpName(string type) {
         foreach(var group in RpGroups) foreach(var (id, name) in group.Props) if(id == type) return name;
         return type switch { "rp_match" => "Match", "rp_hose" => "Hookah hose", "rp_spoon" => "Bar spoon", _ => type };
     }
 
-    private static (string Name, FontAwesomeIcon Icon, string Tip) RpUse(Use use) => use switch {
+    internal static (string Name, FontAwesomeIcon Icon, string Tip) RpUse(Use use) => use switch {
         Use.Pour => ("Pour", FontAwesomeIcon.FillDrip, (RpPutsDown ? "Into a glass: in your other hand, or put down in reach." : "Into an open glass in your other hand.") + " Hold to keep pouring, Shift for faster. A click pours a measure."),
         Use.Sip => ("Sip", FontAwesomeIcon.WineGlass, "A sip."),
         Use.Finish => ("Drink", FontAwesomeIcon.GlassCheers, "Click: a sip. Hold: keep drinking, Shift for faster."),
@@ -212,7 +212,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>What's on it, what floats in it with it.</summary>
-    private static Top RpTopsOn(Prop p) => p.Tops & ~(Top.Ice | Top.Fluff) | (p.IceOn ? GlassTops.Can(p.Rig) & (Top.Ice | Top.Fluff) : 0);
+    internal static Top RpTopsOn(Prop p) => p.Tops & ~(Top.Ice | Top.Fluff) | (p.IceOn ? GlassTops.Can(p.Rig) & (Top.Ice | Top.Fluff) : 0);
     /// <summary>All it can have on it, each on or off.</summary>
     private void RpDrawTops(RpItem item) {
         var (can, on) = (GlassTops.Can(item.P.Rig), RpTopsOn(item.P));
@@ -223,7 +223,7 @@ public sealed partial class Plugin {
         }
     }
     /// <summary>What floats in it is marshmallows, not ice.</summary>
-    private static bool RpFluffy(Prop p) => (GlassTops.Can(p.Rig) & Top.Fluff) != 0;
+    internal static bool RpFluffy(Prop p) => (GlassTops.Can(p.Rig) & Top.Fluff) != 0;
 
     /// <summary>One of yours to be lit: in a hand, in your lips.</summary>
     private RpItem? RpUnlit(nint me) {
@@ -238,7 +238,7 @@ public sealed partial class Plugin {
         window.IsOpen = true;
     }
 
-    private sealed class RpPropsWindow : CharacterListWindow {
+    internal sealed class RpPropsWindow : CharacterListWindow {
         internal void Show(int which) { hand = which; seek = true; }
         private bool seek = true;                              // (its tab: that of what's in the hand picked)
 

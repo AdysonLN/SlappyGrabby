@@ -29,7 +29,7 @@ public sealed partial class Plugin {
     // (each one's breasts as pushed this frame - model, from where the chest has them: the shaft's bend goes by it, Dps.cs)
     private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, Vector3> titsShift = new();
 
-    private sealed class TitsRun {
+    internal sealed class TitsRun {
         public nint From;
         public float Phase, Weight;
         public float Stroke;        // (where the breasts are in their stroke: 1 down at the base, -1 up at the tip)
@@ -560,7 +560,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The breast zone each hand takes: the left hand the left one.</summary>
-    private static int TitsZone(int side) {
+    internal static int TitsZone(int side) {
         for(var i = 0; i < ZoneDef.All.Length; i++)
             if(ZoneDef.All[i].Kind == ZoneKind.Breasts && SideOf(i) == side) return i;
         return -1;

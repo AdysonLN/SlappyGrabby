@@ -13,7 +13,7 @@ public sealed partial class Plugin {
         float AlongF, float UpF, float SideF, float PitchF, float YawF,
         float DripAlong, float DripUp, float DripSide);
 
-    private static TipSettings TipSettingsFrom(Settings s) => new(
+    internal static TipSettings TipSettingsFrom(Settings s) => new(
         s.PenisTipSet, s.PenisTip, s.PenisTipSetF, s.PenisTipF,
         s.CumTipAlong, s.CumTipUp, s.CumTipSide, s.CumTipPitch, s.CumTipYaw,
         s.CumTipAlongF, s.CumTipUpF, s.CumTipSideF, s.CumTipPitchF, s.CumTipYawF,
@@ -28,7 +28,7 @@ public sealed partial class Plugin {
 
     /// <summary>Nothing about that shaft's tip was put anywhere by hand: the tip, and where the cum and the drip start off it, are
     /// as they come (a pair's come rounded) - or nothing's known of it. Which way it shoots can be set and it's still left alone.</summary>
-    private static bool TipLeftAlone(TipSettings? tips, bool flaccid) {
+    internal static bool TipLeftAlone(TipSettings? tips, bool flaccid) {
         if(tips == null) return true;
         static bool Same(float a, float b) => MathF.Abs(a - b) < 0.0055f;
         var usual = SettingsDefaults;
@@ -48,7 +48,7 @@ public sealed partial class Plugin {
             $",\"tp\":[{(t.Set ? 1 : 0)},{V(t.Tip)},{(t.SetF ? 1 : 0)},{V(t.TipF)},{t.Along:0.##},{t.Up:0.##},{t.Side:0.##},{t.Pitch:0.#},{t.Yaw:0.#},{t.AlongF:0.##},{t.UpF:0.##},{t.SideF:0.##},{t.PitchF:0.#},{t.YawF:0.#},{t.DripAlong:0.##},{t.DripUp:0.##},{t.DripSide:0.##}]");
     }
 
-    private static void ReceiveTip(RemotePlayer remote, JsonElement d) {
+    internal static void ReceiveTip(RemotePlayer remote, JsonElement d) {
         remote.Tip = null;
         if(!d.TryGetProperty("tp", out var a) || a.ValueKind != JsonValueKind.Array || a.GetArrayLength() != 21) return;
         var n = new float[21];

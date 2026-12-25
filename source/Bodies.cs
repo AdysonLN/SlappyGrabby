@@ -15,7 +15,7 @@ namespace GrabbySlappy;
 // The characters being touched: their springs, and writing them onto the bones every frame.
 public sealed partial class Plugin {
     /// <summary>One character's springs and where its bones are in its skeleton.</summary>
-    private sealed partial class Body {
+    internal sealed partial class Body {
         public nint Actor;
         public nint Skeleton;                      // hkaSkeleton*, to notice a redraw
         public int BoneCount;                      // (and its bone count: a new skeleton can be made where the old one was)
@@ -43,7 +43,7 @@ public sealed partial class Plugin {
 
     /// <summary>What was written onto a bone last frame, and what was there before: when the game didn't pose the
     /// bone again since (a frozen pose), the old base is used, so the offset isn't added twice.</summary>
-    private struct Written {
+    internal struct Written {
         public bool Valid;
         public hkQsTransformf Base, Result;
     }
@@ -58,7 +58,7 @@ public sealed partial class Plugin {
 
     /// <summary>The body's pose (the main skeleton: everything we touch is in it). Null: not drawn as a person, or not there
     /// any more - whatever address is kept somewhere, nobody gone is read. (<paramref name="reader"/>: for the log.)</summary>
-    private static unsafe hkaPose* Pose(nint actor, out Skeleton* skeleton, [CallerMemberName] string reader = "") {
+    internal static unsafe hkaPose* Pose(nint actor, out Skeleton* skeleton, [CallerMemberName] string reader = "") {
         skeleton = null;
         if(!Presence.Has(actor, reader)) return null;
         var draw = ((GameCharacter*)actor)->GameObject.DrawObject;
@@ -75,17 +75,17 @@ public sealed partial class Plugin {
     /// <summary>A bone of the pose to change - null when the index isn't one of its bones. (The game's own call doesn't
     /// check: an index from a skeleton that's since been swapped for a smaller one - a pair redrawn by a mod sync, made
     /// again where the old one was - wrote past the pose, into the game's animation data, and the game crashed later.)</summary>
-    private static unsafe hkQsTransformf* BoneAt(hkaPose* pose, int index, hkaPose.PropagateOrNot propagate) {
+    internal static unsafe hkQsTransformf* BoneAt(hkaPose* pose, int index, hkaPose.PropagateOrNot propagate) {
         if(pose == null || index < 0 || pose->Skeleton == null) return null;
         if(index >= pose->ModelPose.Length || index >= pose->LocalPose.Length || index >= pose->Skeleton->Bones.Length) return null;
         if(pose == handPreviewPose) return pose->ModelPose.Data + index;
         return pose->AccessBoneModelSpace(index, propagate);
     }
 
-    private static unsafe int BoneIndex(Body body, hkaPose* pose, string name) => BoneNames(body, pose).TryGetValue(name, out var index) ? index : -1;
+    internal static unsafe int BoneIndex(Body body, hkaPose* pose, string name) => BoneNames(body, pose).TryGetValue(name, out var index) ? index : -1;
 
     /// <summary>The skeleton's bones by name - and what's kept for another skeleton let go of.</summary>
-    private static unsafe Dictionary<string, int> BoneNames(Body body, hkaPose* pose) {
+    internal static unsafe Dictionary<string, int> BoneNames(Body body, hkaPose* pose) {
         if(body.Skeleton != (nint)pose->Skeleton || body.BoneCount != pose->Skeleton->Bones.Length) {
             body.Skeleton = (nint)pose->Skeleton;
             body.BoneCount = pose->Skeleton->Bones.Length;
@@ -360,7 +360,7 @@ public sealed partial class Plugin {
     /// <summary>The bones that go with a part's bone: its listed soft bones (the breasts' iv bones), any other bone named
     /// for it (a modded top's own breast bones - nf_shrt_j_mune_l, nf_bra_j_mune_l...: left behind, that top stayed put while
     /// the breast moved) and everything hanging under all of those. Worked out once per skeleton.</summary>
-    private static unsafe int[] CarriedBones(Body body, hkaPose* pose, ZoneDef zone) {
+    internal static unsafe int[] CarriedBones(Body body, hkaPose* pose, ZoneDef zone) {
         BoneIndex(body, pose, zone.Bone);   // (checks the skeleton's the same - else the cache is cleared)
         if(body.Carried.TryGetValue(zone.Bone, out var cached)) return cached;
         var list = new List<int>();
@@ -396,11 +396,11 @@ public sealed partial class Plugin {
         Log.Warning(FormattableString.Invariant($"[zone size] {(Objects.LocalPlayer is { } me && me.Address == actor ? "YOU" : "THEM")} {ZoneDefName(spring)} {bone}: found {S(found)}{(frozen ? " (as we left it)" : "")} at {found.Translation.X:0.000}/{found.Translation.Y:0.000}/{found.Translation.Z:0.000}, start {S(start)}, written {S(written)} at {written.Translation.X:0.000}/{written.Translation.Y:0.000}/{written.Translation.Z:0.000}, drawn last frame {drawn}; Customize+ taken as x{delta} (post {post}); held {spring.Held}, squeeze {spring.Bulge:0.000} -> {spring.BulgeTarget:0.000}, pin {pin:0.00}"));
     }
 
-    private static string ZoneDefName(BoneSpring spring) => spring.Zone.Name;
+    internal static string ZoneDefName(BoneSpring spring) => spring.Zone.Name;
 
     /// <summary>Debug: every skeleton on them with breast bones (a modded body's iv bones may be in one of its own) -
     /// which, hung on what, and each such bone's size and place now.</summary>
-    private static unsafe void MuneBonesLog(nint actor) {
+    internal static unsafe void MuneBonesLog(nint actor) {
         var draw = ((GameCharacter*)actor)->GameObject.DrawObject;
         if(draw == null || draw->Object.GetObjectType() != ObjectType.CharacterBase) return;
         var skeleton = ((CharacterBase*)draw)->Skeleton;
@@ -431,7 +431,7 @@ public sealed partial class Plugin {
     /// back out when let go. <paramref name="bones"/>: parents before children; <paramref name="animated"/>: each as the
     /// game posed it; <paramref name="outside"/>: a bone outside the part as posed (its parent). Returns where each starts.
     /// </summary>
-    private static Dictionary<int, hkQsTransformf> Pin(List<int> bones, Dictionary<int, hkQsTransformf> animated, Func<int, int> parentOf,
+    internal static Dictionary<int, hkQsTransformf> Pin(List<int> bones, Dictionary<int, hkQsTransformf> animated, Func<int, int> parentOf,
         Func<int, hkQsTransformf?> outside, bool held, float dt, ref Dictionary<int, hkQsTransformf>? locals, ref float weight) {
         weight = Math.Clamp(weight + (held ? dt * 10 : -dt * 3.5f), 0, 1);
         if(held && locals == null) {
@@ -461,16 +461,16 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A bone of the body's skeleton as the game posed it (null: none).</summary>
-    private static unsafe hkQsTransformf? BodyStart(Body body, hkaPose* pose, int index) {
+    internal static unsafe hkQsTransformf? BodyStart(Body body, hkaPose* pose, int index) {
         if(index < 0) return null;
         var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
         return bone == null ? null : StartOf(body, index, *bone);
     }
 
-    private static Quaternion TurnOf(in hkQsTransformf t) => new(t.Rotation.X, t.Rotation.Y, t.Rotation.Z, t.Rotation.W);
+    internal static Quaternion TurnOf(in hkQsTransformf t) => new(t.Rotation.X, t.Rotation.Y, t.Rotation.Z, t.Rotation.W);
 
     /// <summary>A bone against its parent (both model space).</summary>
-    private static hkQsTransformf LocalOf(hkQsTransformf parent, hkQsTransformf child) {
+    internal static hkQsTransformf LocalOf(hkQsTransformf parent, hkQsTransformf child) {
         var undo = Quaternion.Inverse(TurnOf(parent));
         var ps = Vector3.Max(ToVector(parent.Scale), new Vector3(1e-4f));
         var at = Vector3.Transform(ToVector(child.Translation) - ToVector(parent.Translation), undo) / ps;
@@ -484,7 +484,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A bone put back on its parent (model space) from how it was against it.</summary>
-    private static hkQsTransformf ComposeWith(hkQsTransformf parent, hkQsTransformf local) {
+    internal static hkQsTransformf ComposeWith(hkQsTransformf parent, hkQsTransformf local) {
         var pt = TurnOf(parent);
         var ps = ToVector(parent.Scale);
         var at = ToVector(parent.Translation) + Vector3.Transform(ToVector(local.Translation) * ps, pt);
@@ -498,7 +498,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A bone's position as the game posed it (before our changes this frame).</summary>
-    private static unsafe bool TryStart(Body body, hkaPose* pose, string name, out Vector3 at) {
+    internal static unsafe bool TryStart(Body body, hkaPose* pose, string name, out Vector3 at) {
         at = default;
         var index = BoneIndex(body, pose, name);
         if(index < 0) return false;
@@ -510,7 +510,7 @@ public sealed partial class Plugin {
 
     /// <summary>Where to start from: the bone as the game posed it - or, if the game didn't pose it again since our
     /// last change (a frozen pose), what it was before that change, so the offset isn't added twice.</summary>
-    private static hkQsTransformf StartOf(Body body, int index, hkQsTransformf current) {
+    internal static hkQsTransformf StartOf(Body body, int index, hkQsTransformf current) {
         // (the jiggle's own change - made after everything that starts here, so none of them knew it: still on the bone,
         // not animated again since, taken back first and what was under it worked on as below. Taken for a new pose, a
         // carry moved a jiggling butt on a second time every frame the game didn't animate it again - it shook)
@@ -534,11 +534,11 @@ public sealed partial class Plugin {
         return current;
     }
 
-    private static Vector3 ToVector(in FFXIVClientStructs.Havok.Common.Base.Math.Vector.hkVector4f v) => new(v.X, v.Y, v.Z);
+    internal static Vector3 ToVector(in FFXIVClientStructs.Havok.Common.Base.Math.Vector.hkVector4f v) => new(v.X, v.Y, v.Z);
 
     /// <summary>A bone turned by <paramref name="turn"/> and grown by <paramref name="grow"/> round
     /// <paramref name="pivot"/>, which itself moves to <paramref name="movedPivot"/>.</summary>
-    private static hkQsTransformf Moved(hkQsTransformf start, Vector3 pivot, Vector3 movedPivot, Quaternion turn, float grow) {
+    internal static hkQsTransformf Moved(hkQsTransformf start, Vector3 pivot, Vector3 movedPivot, Quaternion turn, float grow) {
         var result = start;
         var at = movedPivot + Vector3.Transform((ToVector(start.Translation) - pivot) * grow, turn);
         result.Translation.X = at.X; result.Translation.Y = at.Y; result.Translation.Z = at.Z;
@@ -549,7 +549,7 @@ public sealed partial class Plugin {
         return result;
     }
 
-    private static bool Near(in hkQsTransformf a, in hkQsTransformf b) {
+    internal static bool Near(in hkQsTransformf a, in hkQsTransformf b) {
         const float at = 2e-4f, size = 1e-4f;
         if(MathF.Abs(a.Translation.X - b.Translation.X) > at || MathF.Abs(a.Translation.Y - b.Translation.Y) > at ||
            MathF.Abs(a.Translation.Z - b.Translation.Z) > at) return false;
@@ -558,13 +558,13 @@ public sealed partial class Plugin {
         return MathF.Abs(dot) > 1 - 2e-6f;
     }
 
-    private static bool Same(in hkQsTransformf a, in hkQsTransformf b) =>
+    internal static bool Same(in hkQsTransformf a, in hkQsTransformf b) =>
         a.Translation.X == b.Translation.X && a.Translation.Y == b.Translation.Y && a.Translation.Z == b.Translation.Z &&
         a.Rotation.X == b.Rotation.X && a.Rotation.Y == b.Rotation.Y && a.Rotation.Z == b.Rotation.Z && a.Rotation.W == b.Rotation.W &&
         a.Scale.X == b.Scale.X && a.Scale.Y == b.Scale.Y && a.Scale.Z == b.Scale.Z;
 
     /// <summary>The character's root (model space to world): position, turn and scale.</summary>
-    private static unsafe bool Root(nint actor, out Vector3 position, out Quaternion rotation, out Vector3 scale, [CallerMemberName] string reader = "") {
+    internal static unsafe bool Root(nint actor, out Vector3 position, out Quaternion rotation, out Vector3 scale, [CallerMemberName] string reader = "") {
         position = default; rotation = Quaternion.Identity; scale = Vector3.One;
         if(Pose(actor, out var skeleton, reader) == null || skeleton == null) return false;
         var transform = skeleton->Transform;
@@ -577,7 +577,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A bone's model-space transform, only read (nothing in the skeleton is touched or synced).</summary>
-    private static unsafe bool PeekModel(hkaPose* pose, int index, out hkQsTransformf t) {
+    internal static unsafe bool PeekModel(hkaPose* pose, int index, out hkQsTransformf t) {
         t = default;
         if(pose == null || index < 0 || index >= pose->ModelPose.Length) return false;
         t = pose->ModelPose[index];
@@ -585,7 +585,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A bone's position in model space, as posed now.</summary>
-    private static unsafe bool ModelPoint(nint actor, Body body, string name, out Vector3 position) {
+    internal static unsafe bool ModelPoint(nint actor, Body body, string name, out Vector3 position) {
         position = default;
         var pose = Pose(actor, out _);
         if(pose == null) return false;
@@ -609,12 +609,12 @@ public sealed partial class Plugin {
 
     /// <summary>Lalafell (as they're drawn) - or you one: grabs, slaps and hand holding, yes; but nothing of the breasts,
     /// butt, thighs, penis or balls, or the skin round the hips.</summary>
-    private static bool LalaGuard(nint actor) => SelfLalafell || DrawnLalafell(actor) || ActingLalafell;
+    internal static bool LalaGuard(nint actor) => SelfLalafell || DrawnLalafell(actor) || ActingLalafell;
     /// <summary>...or the one whose hands the mouse has instead of yours (Actor Hands; GPose: your target there).</summary>
     private static bool ActingLalafell => (selfScoped != null || GposePuppetOn) && SelfActor() is { } acting && DrawnLalafell(acting.Address);
-    private static bool LalaOff(ZoneKind kind) => kind is ZoneKind.Butt or ZoneKind.Breasts or ZoneKind.Thighs or ZoneKind.Penis or ZoneKind.Balls;
+    internal static bool LalaOff(ZoneKind kind) => kind is ZoneKind.Butt or ZoneKind.Breasts or ZoneKind.Thighs or ZoneKind.Penis or ZoneKind.Balls;
 
-    private static unsafe bool Allowed(IGameObject obj) {
+    internal static unsafe bool Allowed(IGameObject obj) {
         if(obj is not ICharacter || IsMinion(obj.Address)) return false;   // (minions: no body like ours - only petted and kissed, Pet.cs)
         return !DrawnLalafell(obj.Address);
     }
@@ -622,7 +622,7 @@ public sealed partial class Plugin {
     /// <summary>Drawn as a Lalafell - or as a child, of any race: by the body it's drawn with (its skeleton's race - 1101 /
     /// 1201 / NPCs' 1104 / 1204, a child's ends in 04: 0104, 0804, 9104... - or the drawn body's own settings); not drawn
     /// yet: by the character's settings.</summary>
-    private static unsafe bool DrawnLalafell(nint actor) {
+    internal static unsafe bool DrawnLalafell(nint actor) {
         var character = (GameCharacter*)actor;
         var draw = character->GameObject.DrawObject;
         if(draw != null && draw->Object.GetObjectType() == FFXIVClientStructs.FFXIV.Client.Graphics.Scene.ObjectType.CharacterBase) {

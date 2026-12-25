@@ -43,7 +43,7 @@ public sealed partial class Plugin {
         ["pill"] = (256, Vector2.Zero),
     };
 
-    private static ISharedImmediateTexture HeartTexture(string name, float drawn) {
+    internal static ISharedImmediateTexture HeartTexture(string name, float drawn) {
         var most = HeartPictures.TryGetValue(name, out var p) ? p.Most : 192;
         var pick = most;
         foreach(var size in HeartSizes) if(size >= drawn && size <= most) { pick = size; break; }
@@ -323,7 +323,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The climax's build-up: how long till you come.</summary>
-    private static double SequenceBuild() {
+    internal static double SequenceBuild() {
         double build = 0;
         foreach(var part in TestSequence) { if(part.Mode == 2) break; build += part.Length; }
         return build;

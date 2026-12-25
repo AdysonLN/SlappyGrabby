@@ -45,7 +45,7 @@ public sealed partial class Plugin {
 
     // ---------------------------------------------------------------- yours
 
-    private sealed class KeptSyncOut {
+    internal sealed class KeptSyncOut {
         public int Version;
         public ushort Race;                            // (the race your body was read as: their spots at rest are that body's)
         public int EyeLeft, EyeRight;                  // (how shut it has your eyes: 0-100)
@@ -76,7 +76,7 @@ public sealed partial class Plugin {
     // ---------------------------------------------------------------- theirs
 
     /// <summary>A pair's whole set as it came - each page's looks and pieces - and how much is in it.</summary>
-    private sealed class KeptSyncSet {
+    internal sealed class KeptSyncSet {
         public int Version;
         public ushort Race;
         public float EyeLeft, EyeRight;
@@ -90,7 +90,7 @@ public sealed partial class Plugin {
 
     /// <summary>(UI, on the pair) their pages as they come in, the last whole set and whom it was handed over for - and
     /// how often they've asked for yours, and you for theirs.</summary>
-    private sealed class KeptSyncIn {
+    internal sealed class KeptSyncIn {
         public int Version, Pages;
         public uint Territory;
         public readonly Dictionary<int, (string[] Looks, byte[] Data)> Got = new();
@@ -107,7 +107,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(The bone update) a pair's newest set: on them now or not, cleaned off here.</summary>
-    private sealed class KeptSyncHeld {
+    internal sealed class KeptSyncHeld {
         public nint Actor;                             // (0: not here now - handed over again once they are)
         public KeptSyncSet Set = null!;
         public bool On, Here, Cleaned, RaceOff, RaceSaid, EmptyDone, EyesDue;
@@ -222,7 +222,7 @@ public sealed partial class Plugin {
 
     /// <summary>(The bone update) cleaned off them here: what they have now isn't put on them again, with their next sets
     /// neither - nor what was on them before and is under something worn now, once that's off.</summary>
-    private static void KeptSyncWipe(KeptSyncHeld h, double at) {
+    internal static void KeptSyncWipe(KeptSyncHeld h, double at) {
         h.WipedAt = at;
         if(h.Wiped is { Count: > KeptSyncSeenMost }) h.Wiped.Clear();
         (h.Wiped ??= new()).UnionWith(h.Set.BlobsAre);
@@ -244,9 +244,9 @@ public sealed partial class Plugin {
 
     /// <summary>Each piece of a set, by where it is and its sizes (a strand: every point's - two on the same spots differ in
     /// those) - the same one again whatever its colour is by then, or what's worn over it.</summary>
-    private static (Vector3, Vector3, float, int) KeptSyncPiece(KeptBlob b) => (b.Anchor.Rest, b.Lay, b.Size, b.Streak.GetHashCode());
+    internal static (Vector3, Vector3, float, int) KeptSyncPiece(KeptBlob b) => (b.Anchor.Rest, b.Lay, b.Size, b.Streak.GetHashCode());
 
-    private static (Vector3, Vector3, float, int) KeptSyncPiece(KeptStrand s) {
+    internal static (Vector3, Vector3, float, int) KeptSyncPiece(KeptStrand s) {
         static Vector3 Spot(KeptPoint p) => p.State == 2 ? p.Anchor.Rest : p.At;
         var points = new HashCode();
         foreach(var p in s.P) { points.Add(p.State); points.Add(Spot(p)); points.Add(p.Width); }
@@ -254,7 +254,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(s: how long before its first page came a set can have been written)</summary>
-    private static double KeptSyncSlack(KeptSyncSet set) => 2 + KeptSyncPageEvery * Math.Max(set.Pages.Length, 1);
+    internal static double KeptSyncSlack(KeptSyncSet set) => 2 + KeptSyncPageEvery * Math.Max(set.Pages.Length, 1);
 
     /// <summary>(The bone update) all the kept cum about to go - theirs on again after. A Clean up (not cum off, the plugin
     /// off, a new zone, GPose or a clean in it): only what's come on them since.</summary>
@@ -330,10 +330,10 @@ public sealed partial class Plugin {
         if(keptSyncHeld.TryGetValue(owner, out var h) && KeptSyncLocalGoes(h)) s.ExpireAt = Math.Min(s.ExpireAt, s.SyncLocalAt + KeptSyncLocalLasts);
     }
 
-    private static double KeptSyncLandedOf(object piece) => piece is KeptBlob b ? b.SyncLocalAt : piece is KeptStrand s ? s.SyncLocalAt : -1;
+    internal static double KeptSyncLandedOf(object piece) => piece is KeptBlob b ? b.SyncLocalAt : piece is KeptStrand s ? s.SyncLocalAt : -1;
 
     // (only while they send - cum off there, GPose: their next set isn't coming)
-    private static bool KeptSyncLocalGoes(KeptSyncHeld h) => h.Here && h.Says != 0 && !h.RaceOff && (h.On || h.Cleaned || h.Set.Blobs + h.Set.Strands == 0);
+    internal static bool KeptSyncLocalGoes(KeptSyncHeld h) => h.Here && h.Says != 0 && !h.RaceOff && (h.On || h.Cleaned || h.Set.Blobs + h.Set.Strands == 0);
 
     /// <summary>(The bone update) a held set's body somewhere else now (or not here): the eyes it shut on the one before let go.</summary>
     private void KeptSyncMoved(KeptSyncHeld h, nint to) {
@@ -644,7 +644,7 @@ public sealed partial class Plugin {
     private string? KeptSyncLookOut(string? look) => KeptSyncLookIn(look ?? CumShotLook);
 
     /// <summary>A look as it came, the cum's own way of writing it - null: not one of the cum's.</summary>
-    private static string? KeptSyncLookIn(string? sent) {
+    internal static string? KeptSyncLookIn(string? sent) {
         if(sent is not { Length: > 0 and < 48 }) return null;
         var type = TypePart(sent);
         if(type is not (CumShotType or CumSplatType) || SkinPart(sent) != "silver" || HandlePart(sent) is not { } colour) return null;
@@ -652,10 +652,10 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Skin with nothing worn right over it now (on a screen where something is: hidden there, as it'd be here).</summary>
-    private static bool KeptSyncBare(SkinCloud cloud, KeptAnchor anchor) => anchor.OwnSkin && KeptWornAlong(cloud, anchor.Rest, anchor.Normal) == null;
+    internal static bool KeptSyncBare(SkinCloud cloud, KeptAnchor anchor) => anchor.OwnSkin && KeptWornAlong(cloud, anchor.Rest, anchor.Normal) == null;
 
     // (written little-endian, as BinaryWriter always does - and read so: the game runs on nothing else)
-    private static byte[] KeptSyncBlobBytes(KeptBlob b, SkinCloud cloud) {
+    internal static byte[] KeptSyncBlobBytes(KeptBlob b, SkinCloud cloud) {
         using var bytes = new MemoryStream();
         using var w = new BinaryWriter(bytes);
         var behind = b.BehindAnchor.Known && b.BehindVertex >= 0;
@@ -673,7 +673,7 @@ public sealed partial class Plugin {
         return bytes.ToArray();
     }
 
-    private static byte[]? KeptSyncStrandBytes(KeptStrand s, SkinCloud cloud) {
+    internal static byte[]? KeptSyncStrandBytes(KeptStrand s, SkinCloud cloud) {
         if(s.Count < 2 || s.Count > StrandPoints || s.P.Length < s.Count) return null;
         using var bytes = new MemoryStream();
         using var w = new BinaryWriter(bytes);
@@ -708,16 +708,16 @@ public sealed partial class Plugin {
         return bytes.ToArray();
     }
 
-    private static float KeptSyncFinite(float v) => float.IsFinite(v) ? v : 0f;
+    internal static float KeptSyncFinite(float v) => float.IsFinite(v) ? v : 0f;
 
     /// <summary>A spot on the body at rest: three shorts, tenths of a millimetre.</summary>
-    private static void KeptSyncSpot(BinaryWriter w, Vector3 v) {
+    internal static void KeptSyncSpot(BinaryWriter w, Vector3 v) {
         static short Of(float f) => (short)Math.Clamp(MathF.Round(KeptSyncFinite(f) / KeptSyncUnit), short.MinValue, short.MaxValue);
         w.Write(Of(v.X)); w.Write(Of(v.Y)); w.Write(Of(v.Z));
     }
 
     /// <summary>A way it faces: three signed bytes.</summary>
-    private static void KeptSyncWay(BinaryWriter w, Vector3 v) {
+    internal static void KeptSyncWay(BinaryWriter w, Vector3 v) {
         var n = v.LengthSquared() > 1e-10f && float.IsFinite(v.X + v.Y + v.Z) ? Vector3.Normalize(v) : Vector3.Zero;
         w.Write((sbyte)MathF.Round(n.X * 127f)); w.Write((sbyte)MathF.Round(n.Y * 127f)); w.Write((sbyte)MathF.Round(n.Z * 127f));
     }
@@ -932,7 +932,7 @@ public sealed partial class Plugin {
 
     /// <summary>A page read out into kept pieces (put on this screen's reading of the body by their spot at rest) - and each
     /// one's key, how it was written (its look and bytes): the same piece in the next set known by it.</summary>
-    private static bool KeptSyncRead(byte[] data, string[] looks, List<KeptBlob> blobs, List<KeptStrand> strands, List<string>? blobKeys, List<string>? strandKeys) {
+    internal static bool KeptSyncRead(byte[] data, string[] looks, List<KeptBlob> blobs, List<KeptStrand> strands, List<string>? blobKeys, List<string>? strandKeys) {
         var r = new KeptSyncReader(data);
         while(r.More) {
             var start = r.At;
@@ -993,13 +993,13 @@ public sealed partial class Plugin {
 
     /// <summary>A sent spot at rest as a kept one: on any worn piece of theirs - skin bare there on their screen: hidden
     /// here under anything worn over it, as kept cum is; else shown as they show it (KeptPlace).</summary>
-    private static KeptAnchor KeptSyncAnchor(Vector3 rest, Vector3 normal, bool ownSkin, bool bare) =>
+    internal static KeptAnchor KeptSyncAnchor(Vector3 rest, Vector3 normal, bool ownSkin, bool bare) =>
         new(true, rest, normal, ownSkin, 0, bare ? Array.Empty<int>() : null, Sent: true);
 
     /// <summary>A piece's key: its look and its bytes (its look's number on the page left out - another page, another number).</summary>
-    private static string KeptSyncKey(string look, byte[] data, int from, int to) => look + ":" + Convert.ToBase64String(data, from + 2, to - from - 2);
+    internal static string KeptSyncKey(string look, byte[] data, int from, int to) => look + ":" + Convert.ToBase64String(data, from + 2, to - from - 2);
 
-    private sealed class KeptSyncReader(byte[] data) {
+    internal sealed class KeptSyncReader(byte[] data) {
         private int at;
         public int At => at;
         public bool Ok { get; private set; } = true;

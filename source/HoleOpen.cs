@@ -40,7 +40,7 @@ public sealed partial class Plugin {
         ("iv_kuritto", new(-0.01537f, -0.00697f, 0.00258f), 1.2281f, new(-0.00602f, -0.00865f, -0.00109f), 1.2281f),
     };
 
-    private sealed class HoleState {
+    internal sealed class HoleState {
         public float Want, Open;     // (how open it wants to be as of the last bend - and as it is, eased)
         public float Inside;         // (how far in, as of the last bend - m)
         public float Girth = 1f;     // (how thick it is, against a usual one)
@@ -93,7 +93,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>How open it's left, t s after it came out: open (clenching now and then), then closing slowly.</summary>
-    private static float GapeOpen(HoleState h, float t) {
+    internal static float GapeOpen(HoleState h, float t) {
         if(t < 0f) return 0f;
         if(t < GapeFlutter) {
             // (clenches: a few, uneven, fading - each one a quick squeeze and let go)
@@ -284,7 +284,7 @@ public sealed partial class Plugin {
 
     /// <summary>The hip bone's directions as the shapes were made, against this skeleton's own (from where its
     /// children rest against it) - and how big it is.</summary>
-    private static unsafe (double[,] Turn, float Big)? HoleFit(Body body, hkaPose* pose, int hip) {
+    internal static unsafe (double[,] Turn, float Big)? HoleFit(Body body, hkaPose* pose, int hip) {
         var parents = pose->Skeleton->ParentIndices;
         var reference = pose->Skeleton->ReferencePose;
         var fit = new List<(Vector3 Here, Vector3 There)>();

@@ -18,7 +18,7 @@ public sealed partial class Plugin {
 
     /// <summary>The fingers for holding hands: the leader's are a right hand's, the follower's a left hand's
     /// (mirrored for the other hand).</summary>
-    private static (string Joint, Quaternion K)[] HoldShape(bool lead, int side) {
+    internal static (string Joint, Quaternion K)[] HoldShape(bool lead, int side) {
         var shape = lead ? HoldLead : HoldFollow;
         var shapeSide = lead ? 1 : 0;
         return side == shapeSide ? shape : Array.ConvertAll(shape, j => (j.Joint, new Quaternion(j.K.X, -j.K.Y, -j.K.Z, j.K.W)));

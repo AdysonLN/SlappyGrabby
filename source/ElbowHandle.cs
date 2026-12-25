@@ -15,18 +15,18 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     /// <summary>An arm as posed (model space), and its elbow's way off the line from the shoulder to the wrist (the chest's frame).
     /// How far the elbow's swung by hand (radians, outward) and how far in and out it could be - an arm that's held to that.</summary>
-    private readonly record struct ArmJoints(Vector3 Shoulder, Vector3 Elbow, Vector3 Wrist, Vector3 Way, int Frame, float Swing, Vector2? Room);
+    internal readonly record struct ArmJoints(Vector3 Shoulder, Vector3 Elbow, Vector3 Wrist, Vector3 Way, int Frame, float Swing, Vector2? Room);
 
     private (nint Who, int Side, string Of)? elbowDrag;   // (the one in hand: whose, which, the sign's or the toy's)
     private Vector2 elbowGrabbed;                         // (the mouse off the spot on the arm as it was taken)
     private float elbowAlong;                             // (that spot: how far down the forearm from the elbow)
 
-    private static float SwingWrap(float a) => float.IsFinite(a) ? a - MathF.Tau * MathF.Round(a / MathF.Tau) : 0;
+    internal static float SwingWrap(float a) => float.IsFinite(a) ? a - MathF.Tau * MathF.Round(a / MathF.Tau) : 0;
     /// <summary>One angle on its way to another, the short way round.</summary>
     internal static float SwingBetween(float a, float b, float t) => SwingWrap(a + SwingWrap(b - a) * t);
 
     /// <summary>The elbow's way swung round the arm's line (the same angle: outward on either side).</summary>
-    private static Vector3 ElbowSwung(Vector3 pole, Vector3 reach, float swing, float outward) =>
+    internal static Vector3 ElbowSwung(Vector3 pole, Vector3 reach, float swing, float outward) =>
         swing == 0 ? pole : Vector3.Transform(pole, Quaternion.CreateFromAxisAngle(SafeNormal(reach, Vector3.UnitZ), swing * outward));
 
     private unsafe ArmJoints ArmJointsOf(hkaPose* pose, int upper, int fore, int hand, Quaternion heading, (float Swing, Vector2 Room)? swung = null) {
@@ -38,19 +38,19 @@ public sealed partial class Plugin {
 
     /// <summary>An elbow's angle as it's dragged: <paramref name="by"/> on from where it's got to, no further than the arm goes - else it ran on
     /// past the limit, and had to be dragged all the way back before the elbow moved again.</summary>
-    private static float ElbowDragged(in ArmJoints arm, float by) =>
+    internal static float ElbowDragged(in ArmJoints arm, float by) =>
         arm.Room is { } room ? Math.Clamp(SwingWrap(arm.Swing + by), room.X, room.Y) : SwingWrap(arm.Swing + by);
 
     /// <summary>What an older plugin's told: a pull strong enough to have the elbow about there (it only knows pulls) - in steps,
     /// not another word of it for every sway of the arm.</summary>
-    private static Vector3 ElbowPull(Vector3 way) {
+    internal static Vector3 ElbowPull(Vector3 way) {
         var steps = new Vector3(MathF.Round(way.X * 8), MathF.Round(way.Y * 8), MathF.Round(way.Z * 8));
         return SafeNormal(steps, -Vector3.UnitY) * 2.9f;
     }
 
     /// <summary>How far round the elbow (or a spot on the forearm) has to go to be nearest a spot on the screen: looked for near
     /// where it is, so it never jumps to the far side. (Radians, round the line from the shoulder to the wrist.)</summary>
-    private static float ElbowToward(Vector3 shoulder, Vector3 elbow, Vector3 wrist, Vector2 goal, Func<Vector3, Vector2?> toScreen) {
+    internal static float ElbowToward(Vector3 shoulder, Vector3 elbow, Vector3 wrist, Vector2 goal, Func<Vector3, Vector2?> toScreen) {
         var dir = SafeNormal(wrist - shoulder, Vector3.UnitZ);
         var middle = shoulder + dir * Vector3.Dot(elbow - shoulder, dir);
         var off = elbow - middle;
@@ -167,11 +167,11 @@ public sealed partial class Plugin {
 
     private const float ElbowBand = .3f, ForeBand = .6f;   // (from the elbow, of the way to the shoulder / the wrist)
 
-    private static bool ElbowBone(string bone, string side) => bone.EndsWith("_" + side, StringComparison.Ordinal) &&
+    internal static bool ElbowBone(string bone, string side) => bone.EndsWith("_" + side, StringComparison.Ordinal) &&
         (bone.StartsWith("j_ude_", StringComparison.Ordinal) || bone.StartsWith("n_hhiji", StringComparison.Ordinal) || bone.StartsWith("iv_nitoukin", StringComparison.Ordinal));
-    private static bool ElbowBone(string bone) => ElbowBone(bone, "l") || ElbowBone(bone, "r");
+    internal static bool ElbowBone(string bone) => ElbowBone(bone, "l") || ElbowBone(bone, "r");
 
-    private static GhostHandMesh? CollectGhostElbow(SkinCloud cloud, MdlReader.MeshData mesh, int side, Func<string, RaceDeformer.Affine>? reshape) {
+    internal static GhostHandMesh? CollectGhostElbow(SkinCloud cloud, MdlReader.MeshData mesh, int side, Func<string, RaceDeformer.Affine>? reshape) {
         var s = SideName[side];
         if(!cloud.Rest.TryGetValue($"j_ude_a_{s}", out var shoulder) || !cloud.Rest.TryGetValue($"j_ude_b_{s}", out var elbow) || !cloud.Rest.TryGetValue($"j_te_{s}", out var wrist)) return null;
         Vector3 up = shoulder.At - elbow.At, down = wrist.At - elbow.At;
@@ -193,12 +193,12 @@ public sealed partial class Plugin {
     // ---- told
 
     /// <summary>Each hand's angle, if there's any (",\"key\":[left,right]").</summary>
-    private static void SwingState(StringBuilder text, string key, float left, float right) {
+    internal static void SwingState(StringBuilder text, string key, float left, float right) {
         if(left == 0 && right == 0) return;
         text.Append(",\"").Append(key).Append("\":[").Append(left.ToString("0.###", CultureInfo.InvariantCulture)).Append(',').Append(right.ToString("0.###", CultureInfo.InvariantCulture)).Append(']');
     }
 
-    private static (float Left, float Right) ReceiveSwing(JsonElement d, string key) {
+    internal static (float Left, float Right) ReceiveSwing(JsonElement d, string key) {
         if(!d.TryGetProperty(key, out var a) || a.ValueKind != JsonValueKind.Array || a.GetArrayLength() != 2 || !a[0].NumSingle(out var left) || !a[1].NumSingle(out var right)) return default;
         return (SwingWrap(left), SwingWrap(right));
     }

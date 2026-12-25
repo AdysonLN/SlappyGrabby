@@ -9,7 +9,7 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     internal const int ComboCtrl = 0x100, ComboShift = 0x200, ComboAlt = 0x400, ComboMods = ComboCtrl | ComboShift | ComboAlt;
 
-    private static int ModFlag(VirtualKey key) => key switch {
+    internal static int ModFlag(VirtualKey key) => key switch {
         VirtualKey.CONTROL or VirtualKey.LCONTROL or VirtualKey.RCONTROL => ComboCtrl,
         VirtualKey.SHIFT or VirtualKey.LSHIFT or VirtualKey.RSHIFT => ComboShift,
         VirtualKey.MENU or VirtualKey.LMENU or VirtualKey.RMENU => ComboAlt,
@@ -17,14 +17,14 @@ public sealed partial class Plugin {
     };
 
     /// <summary>The modifiers a combo needs, and its key (0: none) - an old single modifier key counted as a modifier.</summary>
-    private static (int Mods, VirtualKey Key) SplitCombo(int combo) {
+    internal static (int Mods, VirtualKey Key) SplitCombo(int combo) {
         var key = (VirtualKey)(combo & 0xFF);
         var mods = combo & ComboMods;
         if(ModFlag(key) is var flag and not 0) { mods |= flag; key = 0; }
         return (mods, key);
     }
 
-    private static int ModsDown() =>
+    internal static int ModsDown() =>
         (KeyDown(VirtualKey.CONTROL) ? ComboCtrl : 0) | (KeyDown(VirtualKey.SHIFT) ? ComboShift : 0) | (KeyDown(VirtualKey.MENU) ? ComboAlt : 0);
 
     /// <summary>The combo held now: all its modifiers and its key down (others may be down too) - never while you're
@@ -59,7 +59,7 @@ public sealed partial class Plugin {
 
     /// <summary>A combo's key down: one with modifiers (or any, with Override game keybinds) read from Windows - the game's own
     /// state of it is cleared (ComboKeysTick).</summary>
-    private static bool ComboKeyDown(VirtualKey key, int mods) =>
+    internal static bool ComboKeyDown(VirtualKey key, int mods) =>
         (mods != 0 || overridingGameKeybinds) && !MouseKey(key) ? (GetAsyncKeyState((int)key) & 0x8000) != 0 && GameInFront() : KeyDown(key);
 
     private static bool overridingGameKeybinds;
@@ -110,7 +110,7 @@ public sealed partial class Plugin {
     private static bool typingNow;
 
     /// <summary>Every frame (UI, first): whether you're typing somewhere.</summary>
-    private static unsafe void UpdateTyping() {
+    internal static unsafe void UpdateTyping() {
         var typing = false;
         try {
             if(Dalamud.Bindings.ImGui.ImGui.GetIO().WantTextInput) typing = true;
@@ -121,7 +121,7 @@ public sealed partial class Plugin {
     }
 
     // ---- hold or toggle: a toggle key is pressed once on, once off
-    private sealed class KeyMode { public bool Was, On; }
+    internal sealed class KeyMode { public bool Was, On; }
     private readonly KeyMode holdHandsMode = new();
 
     /// <summary>The key's on now: held (hold), or pressed on and not off again yet (toggle).</summary>

@@ -41,7 +41,7 @@ public sealed partial class Plugin {
 
     /// <summary>Where the grip goes from the shoulder (the chest's frame: X the hand's own side, in arm's lengths) and how
     /// far the elbow swings out from hanging, for a camera this way round (radians off the chest, + its own side).</summary>
-    private static (Vector3 Grip, float Swing) StickArm(float round, float up, float length) {
+    internal static (Vector3 Grip, float Swing) StickArm(float round, float up, float length) {
         const float degree = MathF.PI / 180;
         var a = Math.Clamp((round / degree + 120) / 15, 0, StickArmTurns - 1.001f);
         var e = Math.Clamp((up / degree + 75) / 25, 0, StickArmHeights - 1.001f);
@@ -61,7 +61,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The elbow's way off the line from the shoulder to the hand: hanging, swung out this far.</summary>
-    private static Vector3 StickElbow(Vector3 reachWay, float swing, float outward) {
+    internal static Vector3 StickElbow(Vector3 reachWay, float swing, float outward) {
         var down = SafeNormal(reachWay * reachWay.Y - Vector3.UnitY, Vector3.UnitZ);
         return down * MathF.Cos(swing) + Vector3.Cross(reachWay, down) * (outward * MathF.Sin(swing));
     }

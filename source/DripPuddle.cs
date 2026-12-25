@@ -9,7 +9,7 @@ namespace GrabbySlappy;
 // there (the old one left where it is). It's one of the kept floor blobs (CumKeep.cs) - grown where it lies; staying
 // off, it's taken away a while after the dripping stops.
 public sealed partial class Plugin {
-    private sealed class DripPool {
+    internal sealed class DripPool {
         public KeptBlob Blob = null!;
         public string Key = string.Empty;
         public Vector3 Centre;

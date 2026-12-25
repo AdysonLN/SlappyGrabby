@@ -6,7 +6,7 @@ using Dalamud.Interface;
 namespace GrabbySlappy;
 
 public sealed partial class Plugin {
-    private static bool PhoneButton(string label, Vector2 size, bool selected = false) {
+    internal static bool PhoneButton(string label, Vector2 size, bool selected = false) {
         if(selected) {
             ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(.43f, .29f, .68f, 1));
             ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new Vector4(.54f, .4f, .8f, 1));
@@ -16,7 +16,7 @@ public sealed partial class Plugin {
         return pressed;
     }
 
-    private static bool PhoneIcon(FontAwesomeIcon icon, string id, float size, bool active = false) {
+    internal static bool PhoneIcon(FontAwesomeIcon icon, string id, float size, bool active = false) {
         SharpFonts.PushIcon();
         var pressed = PhoneButton(icon.ToIconString() + "##phone" + id, new Vector2(size), active);
         ImGui.PopFont();
@@ -24,7 +24,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A button with a small picture left of its name: drawn round a point, this big.</summary>
-    private static bool PhoneLabelled(string id, string label, Vector2 size, bool selected, Action<ImDrawListPtr, Vector2, float> picture) {
+    internal static bool PhoneLabelled(string id, string label, Vector2 size, bool selected, Action<ImDrawListPtr, Vector2, float> picture) {
         var pressed = PhoneButton("##phone" + id, size, selected);
         var at = ImGui.GetItemRectMin();
         var em = ImGui.GetFontSize();
@@ -38,7 +38,7 @@ public sealed partial class Plugin {
         return pressed;
     }
 
-    private static Action<ImDrawListPtr, Vector2, float> PhonePicture(FontAwesomeIcon icon) => (draw, centre, em) => {
+    internal static Action<ImDrawListPtr, Vector2, float> PhonePicture(FontAwesomeIcon icon) => (draw, centre, em) => {
         SharpFonts.PushIcon();
         var glyph = icon.ToIconString();
         draw.AddText(centre - ImGui.CalcTextSize(glyph) / 2, ImGui.GetColorU32(ImGuiCol.Text), glyph);
@@ -54,7 +54,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Noughts and crosses' lines.</summary>
-    private static void GridPicture(ImDrawListPtr draw, Vector2 centre, float em) {
+    internal static void GridPicture(ImDrawListPtr draw, Vector2 centre, float em) {
         var colour = ImGui.GetColorU32(ImGuiCol.Text);
         var half = .46f * em;
         var third = half / 3;
@@ -193,7 +193,7 @@ public sealed partial class Plugin {
     private const float PhoneZoomLeast = .5f, PhoneZoomMost = 10f;
     private static readonly float[] PhoneZoomMarks = { .5f, 1, 2, 3, 5, 10 };
 
-    private static float PhoneZoomTall(float pad, float height) => MathF.Ceiling(height * .62f) + MathF.Ceiling(ImGui.GetFontSize() * .82f) + pad * 1.2f + 3 * UiScale;
+    internal static float PhoneZoomTall(float pad, float height) => MathF.Ceiling(height * .62f) + MathF.Ceiling(ImGui.GetFontSize() * .82f) + pad * 1.2f + 3 * UiScale;
 
     /// <summary>The zoom: a strip above the bar (no room there: under it), 0.5x to 10x - 1x the view it comes out with.
     /// Its top's handed back: the aim key's note goes above it.</summary>

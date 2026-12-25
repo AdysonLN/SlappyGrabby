@@ -44,7 +44,7 @@ namespace GrabbySlappy;
 // arms hold the first) - and someone carried can carry others in turn. Never in a duty, PvP or GPose; players:
 // only pairs who said yes; NPCs: anyone with a person's body (on your screen only).
 public sealed partial class Plugin {
-    private sealed class CarrySide {
+    internal sealed class CarrySide {
         public readonly List<(string To, int Kind, int Slot, CarryFit? Fit)> Carries = new();   // whom they carry (each: that character's hash), how, and in which place round them
         public bool Said;                                   // (you're one of them, and you've been told)
         public readonly HashSet<string> Accepts = new();    // whose carrying they accept, right now
@@ -60,7 +60,7 @@ public sealed partial class Plugin {
     /// the other's actual skin) and sent along, so nobody else has to: each spot by the joint of the body it's on, from
     /// that joint in the joint's own turned axes (that body's own units), and which way the skin faces there.
     /// 0, 1: the carrier's left / right hand, on the carried one. 2, 3: the carried one's left / right, on the carrier.</summary>
-    private sealed class CarryFit {
+    internal sealed class CarryFit {
         public int Kind = -1;
         public bool Near;          // (the joints: as solved the same size - else: as solved with the bigger carrier)
         public bool Snapped;       // (found on the skin - not just the pose's own spots)
@@ -74,7 +74,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The pose's own spot for one holding hand (0-3 as CarryFit): the joint, and the palm from it in metres of the pose's.</summary>
-    private static (string Joint, Vector3 At) CarryNominal(int kind, int spot, bool near, float t) {
+    internal static (string Joint, Vector3 At) CarryNominal(int kind, int spot, bool near, float t) {
         var same = CarryData.Poses[kind][0];
         var tall = CarryData.Poses[kind][1];
         var (joints0, at0, joints1, at1) = spot < 2 ? (same.HoldJoint, same.HoldAt, tall.HoldJoint, tall.HoldAt) : (same.RestJoint, same.RestAt, tall.RestJoint, tall.RestAt);
@@ -137,7 +137,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>One you carry (or have asked to).</summary>
-    private sealed class CarryOne {
+    internal sealed class CarryOne {
         public nint Target;
         public string To = string.Empty;     // (a pair: their character's hash - empty: an NPC, your test copy)
         public string Name = string.Empty;
@@ -159,9 +159,9 @@ public sealed partial class Plugin {
     private string carryAsking = string.Empty;
     private bool carryAskingByTail;           // (...to drag you along by your tail, not to carry you - TailDrag.cs)
 
-    private readonly record struct CarryPair(nint Carrier, nint Carried, int Kind, float Weight, float T, float Size, bool Drag, Vector3 DragAt, Quaternion DragTurn, bool Loose, CarryFit? Fit);
+    internal readonly record struct CarryPair(nint Carrier, nint Carried, int Kind, float Weight, float T, float Size, bool Drag, Vector3 DragAt, Quaternion DragTurn, bool Loose, CarryFit? Fit);
     private CarryPair[] carryNow = Array.Empty<CarryPair>();
-    private sealed class CarryEase { public int Kind; public float W, DragFloor, DragYaw, T, KUnit, DUnit; public nint Carrier, Carried; public bool DragOn, DragYawOn; public Vector3 DragAt; public CarryFit? Fit; }
+    internal sealed class CarryEase { public int Kind; public float W, DragFloor, DragYaw, T, KUnit, DUnit; public nint Carrier, Carried; public bool DragOn, DragYawOn; public Vector3 DragAt; public CarryFit? Fit; }
     private readonly Dictionary<(nint, nint), CarryEase> carryEase = new();
 
     private const float CarryLooseWithin = 18f;   // (metres from the camera)
@@ -200,7 +200,7 @@ public sealed partial class Plugin {
 
     /// <summary>Where each one's own character keeps, round the carrier: in front, front left, front right, behind -
     /// apart from each other, and each facing the carrier (so that's where they stand once put down).</summary>
-    private static float CarryAngle(int slot) => slot switch { 1 => 1.05f, 2 => -1.05f, 3 => MathF.PI, _ => 0f };
+    internal static float CarryAngle(int slot) => slot switch { 1 => 1.05f, 2 => -1.05f, 3 => MathF.PI, _ => 0f };
 
     // ---------------------------------------------------------------- the commands
 
@@ -315,7 +315,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A way of carrying these two may be posed in: the 18+ one never with a Lalafell, whichever way round.</summary>
-    private static bool CarryKindOk(int kind, nint carrier, nint carried) =>
+    internal static bool CarryKindOk(int kind, nint carrier, nint carried) =>
         kind != CarryData.UpsideDown || (carrier != 0 && carried != 0 && !DrawnLalafell(carrier) && !DrawnLalafell(carried));
 
     /// <summary>/slappy cpose, carrying: the next way of carrying - the one of yours you've targeted, else the first.
@@ -346,7 +346,7 @@ public sealed partial class Plugin {
 
     internal Window carryWindow = null!;
 
-    private sealed class CarryWindow : ZoomWindow {
+    internal sealed class CarryWindow : ZoomWindow {
 
         public CarryWindow(Plugin plugin) : base(plugin, "Carrying###GrabbySlappyCarry", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse) {
         }
@@ -444,14 +444,14 @@ public sealed partial class Plugin {
     internal static float CarryDragStep(float step) => ImGui.GetIO().KeyShift ? step * 10f : ImGui.GetIO().KeyAlt ? step * 0.1f : step;
 
     /// <summary>A kept nudge or turn from before there were this many ways of carrying: where it was then, by place and way.</summary>
-    private static int CarryKeptAt(int i, int keptLength) {
+    internal static int CarryKeptAt(int i, int keptLength) {
         var stride = keptLength / 3 / CarryMost;   // (ways of carrying when they were kept)
         if(stride <= 0 || keptLength != stride * CarryMost * 3) return i;
         int slot = i / CarryData.Poses.Length, kind = i % CarryData.Poses.Length;
         return kind < stride ? slot * stride + kind : -1;
     }
 
-    private static int CarryNudgeAt(int slot, int kind) => slot >= 0 && slot < CarryMost && kind >= 0 && kind < CarryData.Poses.Length ? slot * CarryData.Poses.Length + kind : -1;
+    internal static int CarryNudgeAt(int slot, int kind) => slot >= 0 && slot < CarryMost && kind >= 0 && kind < CarryData.Poses.Length ? slot * CarryData.Poses.Length + kind : -1;
 
     private void CarryNudgesKeep() {
         var all = CarryNudges;
@@ -901,7 +901,7 @@ public sealed partial class Plugin {
 
     // ---------------------------------------------------------------- the poses (the render hook)
 
-    private sealed class CarrySkeleton {
+    internal sealed class CarrySkeleton {
         public int Count, Hara = -1, Kosi = -1, Chest = -1;
         public readonly Dictionary<string, int> Named = new();
         public readonly (int Bone, int Tip)[][] Dangle = new (int Bone, int Tip)[CarryDangles.Length][];   // (per way of carrying: the bones that dangle, and what each one's end is)
@@ -951,7 +951,7 @@ public sealed partial class Plugin {
         return carrySkeletons[key] = made;
     }
 
-    private sealed class CarryScratch {
+    internal sealed class CarryScratch {
         public hkQsTransformf[] Starts = Array.Empty<hkQsTransformf>();
         public Quaternion[] Rest = Array.Empty<Quaternion>(), StartTurn = Array.Empty<Quaternion>(), StartDelta = Array.Empty<Quaternion>(),
             NewDelta = Array.Empty<Quaternion>(), NewTurn = Array.Empty<Quaternion>(), PureDelta = Array.Empty<Quaternion>();
@@ -977,12 +977,12 @@ public sealed partial class Plugin {
     // ---- what dangles
     /// <summary>A bone that hangs loose: what its end is, how hard it's pulled back to the pose (higher: stiffer), how
     /// fast its swinging dies down, how far it may swing off the pose (degrees).</summary>
-    private readonly record struct DangleSpec(string Bone, string Tip, float Stiff, float Damp, float Most, float Fall = 0f, bool Kept = false);   // (Fall: pulled straight down this hard, whatever the pose - Kept: kept out of both bodies)
+    internal readonly record struct DangleSpec(string Bone, string Tip, float Stiff, float Damp, float Most, float Fall = 0f, bool Kept = false);   // (Fall: pulled straight down this hard, whatever the pose - Kept: kept out of both bodies)
 
-    private static DangleSpec[] Both(string bone, string tip, float stiff, float damp, float most) =>
+    internal static DangleSpec[] Both(string bone, string tip, float stiff, float damp, float most) =>
         new[] { new DangleSpec(bone + "_l", tip + "_l", stiff, damp, most), new DangleSpec(bone + "_r", tip + "_r", stiff, damp, most) };
 
-    private static DangleSpec[] Join(params DangleSpec[][] sets) => sets.SelectMany(s => s).ToArray();
+    internal static DangleSpec[] Join(params DangleSpec[][] sets) => sets.SelectMany(s => s).ToArray();
 
     private static readonly DangleSpec[] DangleHead = { new("j_kubi", "j_kao", 70f, 5f, 18f) };
 
@@ -1057,7 +1057,7 @@ public sealed partial class Plugin {
 
     /// <summary>The one arm a way of carrying uses (0 left, 1 right) - one under each arm, or sat on each, or one of
     /// each, go together: the second takes the arm the first leaves free. -1: both arms, or none.</summary>
-    private static int CarryArmSide(int kind) => kind switch {
+    internal static int CarryArmSide(int kind) => kind switch {
         CarryData.UnderArm or CarryData.ShoulderSitRight => 1,
         CarryData.UnderArmLeft or CarryData.ShoulderSit => 0,
         _ => -1,
@@ -1079,9 +1079,9 @@ public sealed partial class Plugin {
         return right ? info.FreeRightArm = free : info.FreeLeftArm = free;
     }
 
-    private struct Dangle { public Vector3 At, Speed, Goal; public bool On; }
+    internal struct Dangle { public Vector3 At, Speed, Goal; public bool On; }
 
-    private sealed class DangleRun {
+    internal sealed class DangleRun {
         public int Kind = -1;
         public double Seen;
         public Dangle[] Parts = Array.Empty<Dangle>();
@@ -1134,7 +1134,7 @@ public sealed partial class Plugin {
 
     /// <summary>One loose part, a frame on: a weight on a spring toward where the pose has its end (world), kept its own
     /// length from what it hangs on. Where that weight is now.</summary>
-    private static Vector3 DangleStep(ref Dangle part, in DangleSpec spec, Vector3 pivot, Vector3 goal, float length, float dt, DangleRun run) {
+    internal static Vector3 DangleStep(ref Dangle part, in DangleSpec spec, Vector3 pivot, Vector3 goal, float length, float dt, DangleRun run) {
         if(!part.On || Vector3.Distance(part.At, goal) > length * 2.5f + 0.3f || !float.IsFinite(part.At.X) || !float.IsFinite(part.Speed.X)) {
             part = new Dangle { At = goal, Goal = goal, On = true };
             return goal;
@@ -1585,7 +1585,7 @@ public sealed partial class Plugin {
 
     private const float CarryPalmDeep = 0.018f;   // (how far off the skin the middle of a holding palm sits, metres of the pose's)
     private const float CarryRestDeep = 0.03f;    // (...and of the carried one's hands resting on the carrier: a little more room - they sank in)
-    private static float CarryRestDeepOf(int kind) => kind == CarryData.UpsideDown ? 0.055f : CarryRestDeep;   // (upside down, on the carrier's behind: more room still - they pressed in)
+    internal static float CarryRestDeepOf(int kind) => kind == CarryData.UpsideDown ? 0.055f : CarryRestDeep;   // (upside down, on the carrier's behind: more room still - they pressed in)
     private const float CarryReachMost = 4f;    // (of the arm's length: further than this from where the pose has the hand, a spot isn't reached for)
     private readonly float[] carryReachOff = new float[4];   // (for the log: how far each hand's spot was from where the pose had it - 0, 1 the carrier's, 2, 3 the carried one's)
     private float carrySeatMoved;
@@ -1721,7 +1721,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The nearest two points of two straight pieces (each from its first point to its second).</summary>
-    private static void CarryNearest(Vector3 a0, Vector3 a1, Vector3 b0, Vector3 b1, out Vector3 onA, out Vector3 onB) {
+    internal static void CarryNearest(Vector3 a0, Vector3 a1, Vector3 b0, Vector3 b1, out Vector3 onA, out Vector3 onB) {
         Vector3 u = a1 - a0, v = b1 - b0, w = a0 - b0;
         float uu = Vector3.Dot(u, u), uv = Vector3.Dot(u, v), vv = Vector3.Dot(v, v), uw = Vector3.Dot(u, w), vw = Vector3.Dot(v, w);
         var den = uu * vv - uv * uv;

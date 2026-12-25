@@ -39,7 +39,7 @@ public sealed partial class Plugin {
 
     private void QuickCatalogForget() => quickFound.Clear();
 
-    private static string? QuickRest(string id, string prefix) => id.StartsWith(prefix, StringComparison.Ordinal) ? id[prefix.Length..] : null;
+    internal static string? QuickRest(string id, string prefix) => id.StartsWith(prefix, StringComparison.Ordinal) ? id[prefix.Length..] : null;
 
     private static readonly QuickNow QuickOff = new(QuickState.Unavailable, "Slappy is switched off.");
 
@@ -124,7 +124,7 @@ public sealed partial class Plugin {
         };
 
     // (told apart by what they're for, where the group's own icon is another prop's; one not here has the group's)
-    private static Use? QuickPropIcon(string type) => type switch {
+    internal static Use? QuickPropIcon(string type) => type switch {
         "rp_wine" => Use.Sip, "rp_shaker" => Use.Shake, "rp_lighter" => Use.Flick, "rp_pack" => Use.TakeOne, "rp_vape" or "rp_vapepen" => Use.Puff,
         "rp_newscam" => Use.Film, "rp_mirror" => Use.CheckMirror, _ => null
     };
@@ -155,10 +155,10 @@ public sealed partial class Plugin {
     }
 
     /// <summary>What a prop's mostly for: what a click on its bubble does. Null: nothing - an empty glass, the camera (only to be held).</summary>
-    private static Use? QuickMainUse(Prop prop) => prop.Rig.Kind == "drink" && prop.Fill <= .001f ? null : BubbleMain(prop) is var use && use is Use.Film or Use.Photo or Use.Interview ? null : use;
+    internal static Use? QuickMainUse(Prop prop) => prop.Rig.Kind == "drink" && prop.Fill <= .001f ? null : BubbleMain(prop) is var use && use is Use.Film or Use.Photo or Use.Interview ? null : use;
 
     // (those that go on until they're stopped; the rest are soon over by themselves)
-    private static bool QuickGoesOn(Use use) => use is Use.Film or Use.Talk or Use.Interview or Use.Flick;
+    internal static bool QuickGoesOn(Use use) => use is Use.Film or Use.Talk or Use.Interview or Use.Flick;
 
     private string QuickPropPressName(string type) {
         if(SelfActor() is not { } me || QuickHeld(me.Address, type) is not { } item) return "Hold";

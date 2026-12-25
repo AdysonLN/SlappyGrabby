@@ -24,7 +24,7 @@ public sealed partial class Plugin {
         return false;
     }
 
-    private static bool RpBurnsNow(Prop p) => p.Rig.Kind == "match" && p.Lit && p.Fill > .3f;
+    internal static bool RpBurnsNow(Prop p) => p.Rig.Kind == "match" && p.Lit && p.Fill > .3f;
 
     /// <summary>Done with that in the other hand: what's there already, or one lent for it.</summary>
     private bool RpWith(RpItem one, Use use, string lends, Func<Prop, bool> right) {
@@ -99,7 +99,7 @@ public sealed partial class Plugin {
         }
     }
 
-    private static bool RpStirs(Prop p) => p.Rig.Kind == "drink" && p.Rig.Cap.Length == 0 && !p.Rig.Can && p.Fill > 0;
+    internal static bool RpStirs(Prop p) => p.Rig.Kind == "drink" && p.Rig.Cap.Length == 0 && !p.Rig.Can && p.Fill > 0;
 
     /// <summary>Left burning in an ashtray that's put down.</summary>
     private void RpRest(RpItem held) {
@@ -286,11 +286,11 @@ public sealed partial class Plugin {
         return text.ToString();
     }
 
-    private readonly record struct RpMoreSaid(float Fill, int Count, bool Cut, float Ash, string Ends, string On, int Notch, string Target, int Top, float? Gripped = null, string Of = "", bool Slowly = false, float Ml = 0, int Made = 0, bool Back = false);
+    internal readonly record struct RpMoreSaid(float Fill, int Count, bool Cut, float Ash, string Ends, string On, int Notch, string Target, int Top, float? Gripped = null, string Of = "", bool Slowly = false, float Ml = 0, int Made = 0, bool Back = false);
 
-    private static (string Drink, string More) RpSplit(string said) => said.IndexOf('~') is var i and >= 0 ? (said[..i], said[(i + 1)..]) : (said, string.Empty);
+    internal static (string Drink, string More) RpSplit(string said) => said.IndexOf('~') is var i and >= 0 ? (said[..i], said[(i + 1)..]) : (said, string.Empty);
 
-    private static RpMoreSaid RpReadMore(string more) {
+    internal static RpMoreSaid RpReadMore(string more) {
         var said = new RpMoreSaid(-1, -1, false, 0, string.Empty, string.Empty, 0, string.Empty, 0);
         foreach(var one in more.Split(';')) {
             if(one.Length < 2) continue;

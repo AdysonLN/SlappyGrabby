@@ -9,7 +9,7 @@ public sealed partial class Plugin {
     // are shared read-only with the sound cache, with no decoding on the render thread.
     private readonly ConcurrentQueue<(nint Actor, double Start, float[] Clip)> faceVoices = new();
 
-    private sealed partial class FaceMotion {
+    internal sealed partial class FaceMotion {
         public float[]? Clip;
         public double VoiceStart;
         public double ReceiverAt = -100, GiverAt = -100, BeatAt = -100, RestAt = -100, StrainAt = -100;
@@ -193,7 +193,7 @@ public sealed partial class Plugin {
         if(!soloRuns.IsEmpty) foreach(var (actor, run) in soloRuns) Note(actor, run.At + (run.SpasmOnly ? 0 : SoloBuild), false);
     }
 
-    private static (float Jaw, float Lids, float Brow) FaceResponse(FaceMood m) {
+    internal static (float Jaw, float Lids, float Brow) FaceResponse(FaceMood m) {
         var f = m.Motion;
         var beat = m.Style?.Preview?.Beat;
         var mouth = beat switch {
@@ -211,7 +211,7 @@ public sealed partial class Plugin {
 
     // Prepare the small overlay poses once. Eyeball direction and tongue placement
     // remain the chosen style's, even at full voice.
-    private static class FaceLayers {
+    internal static class FaceLayers {
         public static readonly FaceDelta[] Open = Array.FindAll(FaceMoan, d => PreviewRegion(d.Bone) == FaceRegion.Mouth);
         public static readonly FaceDelta[] Gasp = Array.FindAll(FaceGasp, d => PreviewRegion(d.Bone) == FaceRegion.Mouth);
         public static readonly FaceDelta[] Wide = Array.FindAll(FaceGasp, d => PreviewRegion(d.Bone) == FaceRegion.Eyes);

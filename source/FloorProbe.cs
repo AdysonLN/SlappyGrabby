@@ -32,7 +32,7 @@ public sealed partial class Plugin {
 
     private const int WatchFrom = 0x1F0, WatchTo = 0x6D8;   // (MoveController, EmoteController)
     private bool floorWatch;
-    private sealed class FloorWatch {
+    internal sealed class FloorWatch {
         public uint[] Logged = Array.Empty<uint>();
         public uint[] Last = Array.Empty<uint>();
         public int[] SameFor = Array.Empty<int>();

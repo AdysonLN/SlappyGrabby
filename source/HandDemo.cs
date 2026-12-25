@@ -68,7 +68,7 @@ public sealed partial class Plugin {
         if(GameGui.WorldToScreen(middle + along * tall, out var top) && GameGui.WorldToScreen(middle - along * tall, out var bottom)) draw.AddLine(top, bottom, 0xC040C0FFu, 1.5f);
     }
 
-    private sealed class HandDemoWindow : ZoomWindow {
+    internal sealed class HandDemoWindow : ZoomWindow {
         public HandDemoWindow(Plugin plugin) : base(plugin, "Hand Demo###GrabbySlappyHandDemo", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse) {
         }
 

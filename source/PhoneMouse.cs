@@ -9,10 +9,10 @@ namespace GrabbySlappy;
 // passed on, nor its release, nor "right held" on mouse moves meanwhile. Only a press that started in Selfie is kept -
 // one held from before goes through as it was (its release too: the game never thinks it's still held).
 public sealed partial class Plugin {
-    private delegate nint SubclassProc(nint window, uint message, nint wParam, nint lParam, nuint id, nuint data);
-    [DllImport("comctl32.dll")] private static extern bool SetWindowSubclass(nint window, SubclassProc proc, nuint id, nuint data);
-    [DllImport("comctl32.dll")] private static extern bool RemoveWindowSubclass(nint window, SubclassProc proc, nuint id);
-    [DllImport("comctl32.dll")] private static extern nint DefSubclassProc(nint window, uint message, nint wParam, nint lParam);
+    internal delegate nint SubclassProc(nint window, uint message, nint wParam, nint lParam, nuint id, nuint data);
+    [DllImport("comctl32.dll")] internal static extern bool SetWindowSubclass(nint window, SubclassProc proc, nuint id, nuint data);
+    [DllImport("comctl32.dll")] internal static extern bool RemoveWindowSubclass(nint window, SubclassProc proc, nuint id);
+    [DllImport("comctl32.dll")] internal static extern nint DefSubclassProc(nint window, uint message, nint wParam, nint lParam);
 
     private const uint WmMouseMove = 0x0200, WmRButtonDown = 0x0204, WmRButtonUp = 0x0205, WmRButtonDblClk = 0x0206, WmMouseWheel = 0x020A;
     private static int crouchWheel;          // (the wheel's turns, in 120ths, with the crouch key held - Crouch.cs)
@@ -21,7 +21,7 @@ public sealed partial class Plugin {
     private static volatile bool phoneWheelWanted;   // (the phone camera's up: the wheel is its zoom)
 
     /// <summary>Wheel notches since last asked (+: away from you - zoom in).</summary>
-    private static float TakePhoneWheel() => System.Threading.Interlocked.Exchange(ref phoneWheel, 0) / 120f;
+    internal static float TakePhoneWheel() => System.Threading.Interlocked.Exchange(ref phoneWheel, 0) / 120f;
     private const nint MkRButton = 0x0002;
     private const nuint PhoneMouseId = 0x534C4150;   // ("SLAP")
 
@@ -65,7 +65,7 @@ public sealed partial class Plugin {
         Log.Warning("[phone] the mouse watch couldn't be taken off - left passing everything on");
     }
 
-    private static nint PhoneMouseDetour(nint window, uint message, nint wParam, nint lParam, nuint id, nuint data) {
+    internal static nint PhoneMouseDetour(nint window, uint message, nint wParam, nint lParam, nuint id, nuint data) {
         try {
             switch(message) {
                 case WmRButtonDown or WmRButtonDblClk when selfieMouseBlock:

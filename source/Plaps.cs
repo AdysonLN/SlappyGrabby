@@ -22,7 +22,7 @@ public sealed partial class Plugin {
     private string PlapState() => !config.DpsOn || SelfLalafell ? string.Empty :
         FormattableString.Invariant($",\"pl\":[{(config.PlapOn ? 1 : 0)},{Math.Clamp(config.PlapSound, 0, PlapFamilies.Length - 1)},{Math.Clamp(config.PlapBoost, 0f, 2f):0.##},{(config.RoomEcho ? 1 : 0)}]");
 
-    private static void ReceivePlap(RemotePlayer remote, System.Text.Json.JsonElement d) {
+    internal static void ReceivePlap(RemotePlayer remote, System.Text.Json.JsonElement d) {
         remote.Plap = null;
         if(!d.TryGetProperty("pl", out var p) || p.ValueKind != System.Text.Json.JsonValueKind.Array || p.GetArrayLength() is not (3 or 4)) return;
         if(p[0].ValueKind != System.Text.Json.JsonValueKind.Number || !p[0].TryGetInt32(out var on) ||

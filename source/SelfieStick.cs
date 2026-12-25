@@ -100,7 +100,7 @@ public sealed partial class Plugin {
 
     // ---- from the hand to the stick and back: the arm eased over, not there at once
 
-    private sealed class ArmSwitch {
+    internal sealed class ArmSwitch {
         public bool Stick;
         public double SwitchedAt = double.MinValue, SeenAt = double.MinValue;
         public Dictionary<int, Quaternion> From = new(), Shown = new();   // (each arm bone's turn, off the one it hangs on)
@@ -151,7 +151,7 @@ public sealed partial class Plugin {
         SelfActor() is { } me && me.Address == actor ? (phoneUp && SelfieStickOn ? myStickVec : null) : RemoteFor(actor)?.PhoneStick;
 
     /// <summary>The stick's look: its grip the phone case's colour.</summary>
-    private static string StickLookOf(string phoneLook) => LookKey(StickType, "silver", HandlePart(phoneLook));
+    internal static string StickLookOf(string phoneLook) => LookKey(StickType, "silver", HandlePart(phoneLook));
 
     private unsafe bool PlaceStick(nint stick, nint holder, Vector3 grip, Vector3 end) {
         var pose = MinionPose(stick, out var skeleton);

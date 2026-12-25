@@ -28,7 +28,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>One hand moved off where it comes: how far it's got, and its arm.</summary>
-    private sealed class PlacedHand {
+    internal sealed class PlacedHand {
         public readonly HandPlaceArm Arm = new();
         public SignEditData Shown = SignEditData.None;   // (as it's got to; Elbow: the older pull, eased out once it's moved)
         public float Share, Body;                        // (how much the arm's from the table; how much the upper body helps)
@@ -49,16 +49,16 @@ public sealed partial class Plugin {
 
     /// <summary>An arm as worked out: the elbow's way off the shoulder (model space), the collarbone's turn (in the chest's frame),
     /// the upper body's twist, lean, side (radians).</summary>
-    private readonly record struct PlacedPose(Vector3 Elbow, Quaternion Collar, Vector3 Body);
+    internal readonly record struct PlacedPose(Vector3 Elbow, Quaternion Collar, Vector3 Body);
 
     // (the table's arm is the left one: a way in the chest's frame to it and back, the right mirrored)
-    private static Vector3 OwnSide(Vector3 v, float outward) => v with { X = v.X * outward };
-    private static Quaternion OwnSide(Quaternion q, float outward) => outward > 0 ? q : new Quaternion(q.X, -q.Y, -q.Z, q.W);
+    internal static Vector3 OwnSide(Vector3 v, float outward) => v with { X = v.X * outward };
+    internal static Quaternion OwnSide(Quaternion q, float outward) => outward > 0 ? q : new Quaternion(q.X, -q.Y, -q.Z, q.W);
 
-    private static Vector3 GripOf(Vector3 wrist, Vector3 fingers, Vector3 palm) => wrist + fingers * HandPlace.GripAlong + palm * HandPlace.GripOut;
+    internal static Vector3 GripOf(Vector3 wrist, Vector3 fingers, Vector3 palm) => wrist + fingers * HandPlace.GripAlong + palm * HandPlace.GripOut;
 
     /// <summary>How far off the shoulder a hand goes, in arm lengths: a little further with the upper body leaning after it.</summary>
-    private static float ReachMost(PlacedHand h) => .97f + .08f * h.Body;
+    internal static float ReachMost(PlacedHand h) => .97f + .08f * h.Body;
 
     /// <summary>A hand's edit as it's shown this frame: right where it's been put, as far as the arm goes - only the corners of
     /// a jump (a reset, a pair's word of it) taken off. <paramref name="wrist"/>: the hand with no edit on it, in the chest's
@@ -79,7 +79,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>How much of an edit is a hand moved off its usual place: none - the arm as the sign has it; all - the table's.</summary>
-    private static float MovedShare(SignEditData edit, SignEditData usual) {
+    internal static float MovedShare(SignEditData edit, SignEditData usual) {
         var turned = 2 * MathF.Acos(Math.Clamp(MathF.Abs(Quaternion.Dot(edit.Turn, usual.Turn)), 0, 1));
         return SmoothStep(Math.Clamp(MathF.Max(Vector3.Distance(edit.Move, usual.Move) / .22f, turned / (45 * MathF.PI / 180)), 0, 1));
     }
@@ -124,7 +124,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The elbow's way between two, round the line from the shoulder to the hand.</summary>
-    private static Vector3 ElbowBetween(Vector3 a, Vector3 b, Vector3 reach, float share) {
+    internal static Vector3 ElbowBetween(Vector3 a, Vector3 b, Vector3 reach, float share) {
         var dir = SafeNormal(reach, Vector3.UnitZ);
         a = SafeNormal(a - dir * Vector3.Dot(a, dir), -Vector3.UnitY);
         b = SafeNormal(b - dir * Vector3.Dot(b, dir), a);
@@ -167,7 +167,7 @@ public sealed partial class Plugin {
         return all;
     }
 
-    private static unsafe Quaternion TurnSpine(Body body, hkaPose* pose, Quaternion heading, Vector3 by, float outward, HashSet<int> touched) {
+    internal static unsafe Quaternion TurnSpine(Body body, hkaPose* pose, Quaternion heading, Vector3 by, float outward, HashSet<int> touched) {
         var all = Quaternion.Identity;
         for(var j = 0; j < TwistJoints.Length; j++) {
             var joint = BoneIndex(body, pose, TwistJoints[j]);

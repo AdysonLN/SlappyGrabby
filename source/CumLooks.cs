@@ -60,5 +60,5 @@ public sealed partial class Plugin {
         }
     }
 
-    private static bool OtherLiveSlot(nint leashed) => Array.IndexOf(OtherLiveSlots, leashed) >= 0;
+    internal static bool OtherLiveSlot(nint leashed) => Array.IndexOf(OtherLiveSlots, leashed) >= 0;
 }

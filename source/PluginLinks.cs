@@ -13,7 +13,7 @@ public sealed partial class Plugin {
     private const string Plappy = "Plappy";
     private const int PluginAskedEvery = 1000;
 
-    private enum PluginState { Missing, Off, Outdated, Running }
+    internal enum PluginState { Missing, Off, Outdated, Running }
 
     // (none of them is needed for the rest to work. The sync plugins are in the overview, by what they answer)
     private static readonly (string Id, string Name, string What)[] LinkedPlugins = {
@@ -27,7 +27,7 @@ public sealed partial class Plugin {
     private readonly Dictionary<string, (PluginState State, string Version, bool Opens)> pluginsHere = new();
     private long pluginsAskedAt = -PluginAskedEvery;
 
-    private static IExposedPlugin? InstalledPlugin(string id) =>
+    internal static IExposedPlugin? InstalledPlugin(string id) =>
         Interface.InstalledPlugins.Where(p => p.InternalName == id).OrderByDescending(p => p.IsLoaded).FirstOrDefault();
 
     /// <summary>Whether it's here - asked about at most once a second.</summary>
@@ -45,7 +45,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Its window - its settings, if it has no other.</summary>
-    private static void OpenPlugin(string id) {
+    internal static void OpenPlugin(string id) {
         try {
             if(InstalledPlugin(id) is not { IsLoaded: true } p) return;
             if(p.HasMainUi) p.OpenMainUi();
@@ -53,7 +53,7 @@ public sealed partial class Plugin {
         } catch(Exception ex) { Log.Warning($"[plugins] {id} couldn't be opened: {ex.Message}"); }
     }
 
-    private sealed partial class OptionsWindow {
+    internal sealed partial class OptionsWindow {
         private void Dependencies() {
             var width = ImGui.GetContentRegionAvail().X;
             var frame = ImGui.GetFrameHeight();

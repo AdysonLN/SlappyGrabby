@@ -11,7 +11,7 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     /// <summary>A point of the ghost: one of the mesh's, or part way (Cut) between two of them at the wrist.</summary>
     [StructLayout(LayoutKind.Sequential)]
-    private unsafe struct GhostSkinVertex {
+    internal unsafe struct GhostSkinVertex {
         public Vector3 RestA; public fixed byte BonesA[8]; public fixed float WeightsA[8];
         public Vector3 RestB; public fixed byte BonesB[8]; public fixed float WeightsB[8];
         public float Cut, Opacity;
@@ -19,7 +19,7 @@ public sealed partial class Plugin {
 
     /// <summary>One or two hands' mesh as it stays on the card. Bones: (which hand's, the bone, from the rest pose into the
     /// bone's own space). Middle / Reach: the box of the rest points each bone moves.</summary>
-    private sealed class GhostSkinMesh {
+    internal sealed class GhostSkinMesh {
         public GhostHandMesh[][] From = Array.Empty<GhostHandMesh[]>();
         public (int Hand, string Name, Matrix4x4 RestUndo)[] Bones = Array.Empty<(int, string, Matrix4x4)>();
         public int[] BonesKnown = Array.Empty<int>();   // (per hand: how many bones its pose had)
@@ -29,10 +29,10 @@ public sealed partial class Plugin {
         public float Fade;                              // (a band's: Opacity is how far along it, -1 to 1 - faded this steeply at its ends; 0: a hand's)
     }
 
-    private sealed record GhostSkinPose(GhostSkinMesh Mesh, Matrix4x4[] Bones);
+    internal sealed record GhostSkinPose(GhostSkinMesh Mesh, Matrix4x4[] Bones);
     private const int GhostSkinBones = 256, GhostSkinWeights = 8;
 
-    private static bool GhostSkinFits(GhostSkinMesh mesh, List<GhostSkin> skins) {
+    internal static bool GhostSkinFits(GhostSkinMesh mesh, List<GhostSkin> skins) {
         if(mesh.From.Length != skins.Count) return false;
         for(var h = 0; h < skins.Count; h++)
             if(!ReferenceEquals(mesh.From[h], skins[h].Meshes) || mesh.BonesKnown[h] != skins[h].Bones.Count) return false;
@@ -41,7 +41,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Each point's way out of the skin (points at the same place - a seam - all the same way: it stays shut).</summary>
-    private static Dictionary<Vector3, Vector3> GhostOutward(GhostHandMesh mesh) {
+    internal static Dictionary<Vector3, Vector3> GhostOutward(GhostHandMesh mesh) {
         var outward = new Dictionary<Vector3, Vector3>(mesh.Vertices.Length);
         for(var i = 0; i + 2 < mesh.Indices.Length; i += 3) {
             Vector3 a = mesh.Vertices[mesh.Indices[i]].Rest, b = mesh.Vertices[mesh.Indices[i + 1]].Rest, c = mesh.Vertices[mesh.Indices[i + 2]].Rest;
@@ -54,7 +54,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The ghost's mesh for these hands (grown this much past the skin, metres) - null: more than the card's side takes (the processor poses it then).</summary>
-    private static unsafe GhostSkinMesh? MakeGhostSkin(List<GhostSkin> skins, float grow = 0f) {
+    internal static unsafe GhostSkinMesh? MakeGhostSkin(List<GhostSkin> skins, float grow = 0f) {
         var bones = new List<(int, string, Matrix4x4)>();
         var least = new List<Vector3>();
         var most = new List<Vector3>();
@@ -151,7 +151,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The bones of a pose, each from the rest pose to the world round the anchor. False: not a number in it.</summary>
-    private static bool GhostSkinBonesOf(GhostSkinMesh mesh, List<GhostSkin> skins, Vector3 anchor, out Matrix4x4[] bones) {
+    internal static bool GhostSkinBonesOf(GhostSkinMesh mesh, List<GhostSkin> skins, Vector3 anchor, out Matrix4x4[] bones) {
         bones = new Matrix4x4[mesh.Bones.Length];
         Span<Matrix4x4> toWorld = stackalloc Matrix4x4[skins.Count];
         for(var h = 0; h < skins.Count; h++) {
@@ -170,7 +170,7 @@ public sealed partial class Plugin {
 
     /// <summary>The box the posed ghost is in (round the anchor): each bone's points can't be outside its own box, and a
     /// point moved by several is between them.</summary>
-    private static void GhostSkinBox(GhostSkinMesh mesh, Matrix4x4[] bones, out Vector3 min, out Vector3 max) {
+    internal static void GhostSkinBox(GhostSkinMesh mesh, Matrix4x4[] bones, out Vector3 min, out Vector3 max) {
         min = new Vector3(float.PositiveInfinity);
         max = new Vector3(float.NegativeInfinity);
         for(var b = 0; b < bones.Length; b++) {

@@ -7,7 +7,7 @@ using Dalamud.Interface;
 namespace GrabbySlappy;
 
 public sealed partial class Plugin {
-    private sealed partial class OptionsWindow {
+    internal sealed partial class OptionsWindow {
         private const string Repository = "https://github.com/CandyAppleUwU/SlappyGrabby";
         private double refreshOverview, copiedUntil, stateSince;
         private string? overviewState;

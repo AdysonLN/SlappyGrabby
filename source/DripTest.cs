@@ -21,9 +21,9 @@ public sealed partial class Plugin {
     private const float DripCapsuleLength = 0.02f;
     internal static float DripSeeThrough = 0.5f;     // (the game's fade on the drips' model: 1 solid - half way, either way round)   // (the model's: head ring at 0, tail ring there)
 
-    private enum DripStage { Idle, Out, Hang, Snap, Fall, Puddle, Sink }
+    internal enum DripStage { Idle, Out, Hang, Snap, Fall, Puddle, Sink }
 
-    private sealed class DripSet {
+    internal sealed class DripSet {
         public DripStage Stage;
         public double At;              // (when this stage began)
         public double Wait;            // (idle: when to go again)

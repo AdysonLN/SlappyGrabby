@@ -40,7 +40,7 @@ public sealed partial class Plugin {
         if(snapHidUi) SnapUi(false);
     }
 
-    private static unsafe void SnapUi(bool show) {
+    internal static unsafe void SnapUi(bool show) {
         var ui = FFXIVClientStructs.FFXIV.Client.UI.UIModule.Instance();
         if(ui == null) return;
         // (not its "shortcuts": with those off the game takes commands as unavailable)
@@ -235,7 +235,7 @@ public sealed partial class Plugin {
         return at.Y;
     }
 
-    private static void OpenPhotos() {
+    internal static void OpenPhotos() {
         try {
             Directory.CreateDirectory(SnapFolder);
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo { FileName = SnapFolder, UseShellExecute = true });

@@ -10,8 +10,8 @@ using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 namespace GrabbySlappy;
 
 public sealed partial class Plugin {
-    private readonly record struct GhostVertex(Vector3 At, float Opacity);
-    private sealed class GhostMesh {
+    internal readonly record struct GhostVertex(Vector3 At, float Opacity);
+    internal sealed class GhostMesh {
         public readonly List<GhostVertex> Vertices = new();
         public readonly List<int> Indices = new();
         public readonly List<GhostSkin> Skins = new();
@@ -30,7 +30,7 @@ public sealed partial class Plugin {
         }
     }
 
-    private sealed record HandPreviewRequest(nint Actor, Target Target, Target? Partner, int Vertex, int PreferredSide, Vector3 Contact, Vector2 Mouse, long At, bool OnlySide = false, SurfaceHit Hit = default) {
+    internal sealed record HandPreviewRequest(nint Actor, Target Target, Target? Partner, int Vertex, int PreferredSide, Vector3 Contact, Vector2 Mouse, long At, bool OnlySide = false, SurfaceHit Hit = default) {
         public bool SameSubject(HandPreviewRequest other) => Actor == other.Actor && Target.Actor == other.Target.Actor &&
             (Partner != null) == (other.Partner != null);
 
@@ -40,7 +40,7 @@ public sealed partial class Plugin {
             Vector3.Dot(Target.Outward, other.Target.Outward) > 0.99f;
     }
 
-    private sealed record HandPreviewResult(HandPreviewRequest Request, GhostMesh Mesh, int Sides, int SkinRead, Vector3 Anchor,
+    internal sealed record HandPreviewResult(HandPreviewRequest Request, GhostMesh Mesh, int Sides, int SkinRead, Vector3 Anchor,
         bool OutOfReach);
     private HandPreviewRequest? handPreviewRequest;
     private volatile HandPreviewResult? handPreviewResult;
@@ -168,7 +168,7 @@ public sealed partial class Plugin {
         Glide(ref handPreviewAnchor, ref handPreviewVelocity, goal, dt, response, MathF.Exp(-response * dt));
     }
 
-    private static void Glide(ref Vector3 at, ref Vector3 velocity, Vector3 goal, float dt, float response, float decay) {
+    internal static void Glide(ref Vector3 at, ref Vector3 velocity, Vector3 goal, float dt, float response, float decay) {
         var error = at - goal;
         var rate = velocity + error * response;
         at = goal + (error + rate * dt) * decay;
@@ -219,7 +219,7 @@ public sealed partial class Plugin {
 
     /// <summary>The ghost at a new spot, eased over from how it was drawn: its seat, the collarbone and the fingers' curl.
     /// Not its turn: the way it's in use is fallen back on where the arm comes straight at the skin (HandWay.OnSkin).</summary>
-    private static void EaseGhostFrom(HandHold hold, HandHold before) {
+    internal static void EaseGhostFrom(HandHold hold, HandHold before) {
         (hold.SeatLift, hold.SeatSlope, hold.Shoulder) = (before.SeatLift, before.SeatSlope, before.Shoulder);
         before.Curl.CopyTo(hold.Curl, 0);
         before.CurlGoal.CopyTo(hold.CurlGoal, 0);

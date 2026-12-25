@@ -9,7 +9,7 @@ namespace GrabbySlappy;
 // we leave them. Going back and forth (a move one way, then back the other way, over and over) is logged now and then
 // with what posed that character this frame - to find which part of the plugin fights which.
 public sealed partial class Plugin {
-    private sealed class FingerTrack {
+    internal sealed class FingerTrack {
         public readonly Vector3[] Last = new Vector3[6], Move = new Vector3[6];
         public readonly bool[] Known = new bool[6];
         public int Frames, Flips, FrozenFrames, FrozenAfterOthers, Cancelled;
@@ -23,7 +23,7 @@ public sealed partial class Plugin {
     private static int frozenAfterOthersNow;   // (the same, the bone changed after us last frame - Customize+ & co)
 
     // ---- (debug logging on) legs shaking, carrying or carried: the knees and ankles against the hips, frame to frame
-    private sealed class LegTrack {
+    internal sealed class LegTrack {
         public readonly Vector3[] Last = new Vector3[4], Move = new Vector3[4];
         public readonly bool[] Known = new bool[4];
         public readonly int[] FlipsOf = new int[4];

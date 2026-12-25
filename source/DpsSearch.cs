@@ -6,7 +6,7 @@ using Dalamud.Interface;
 namespace GrabbySlappy;
 
 public sealed partial class Plugin {
-    private sealed partial class OptionsWindow {
+    internal sealed partial class OptionsWindow {
         private string dpsQuery = "";
         private int dpsMatches, dpsResults;
         private bool modifiedDps, editingToy;

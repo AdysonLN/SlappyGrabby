@@ -14,7 +14,7 @@ namespace GrabbySlappy;
 // own face animations' (FacePoses.cs), put on each face as a change from its own rest pose - any race, any face.
 // Everyone in a DPS on your screen, by their own setting (sent); the mouth's lips and jaw left to the DPS when it's in it.
 public sealed partial class Plugin {
-    private sealed class FaceMood {
+    internal sealed class FaceMood {
         public float Arousal, Show, Strength = 1f, KissHide;
         public float GameFace;   // (0..1: the animation playing has an expression of its own - an idle face set to give way does)
         public bool GameFaceOn;   // (KissHide: kissing - the pucker's face, ours eased off)
@@ -39,7 +39,7 @@ public sealed partial class Plugin {
         public float StrokeRate, VoiceEnergy;
     }
     // (Drawn: the bones as drawn after our write - Customize+ & co on top - taken once the frame's rendered)
-    private sealed class FaceWrite {
+    internal sealed class FaceWrite {
         public hkQsTransformf[] Base = Array.Empty<hkQsTransformf>(), Result = Array.Empty<hkQsTransformf>(); public hkQsTransformf[]? Drawn;
         // (where the head is drawn against where we posed it - Customize+ moving the head (a lower head, say): the drool,
         // and the picking of its spot, go by the head as drawn. Measured on the head bone, after each frame's drawn)
@@ -169,10 +169,10 @@ public sealed partial class Plugin {
         return state;
     }
 
-    private static string DroolRestState(string key, Vector3 p) => ValidDroolRest(p)
+    internal static string DroolRestState(string key, Vector3 p) => ValidDroolRest(p)
         ? FormattableString.Invariant($",\"{key}\":[{p.X:0.########},{p.Y:0.########},{p.Z:0.########}]") : string.Empty;
 
-    private static Vector3 ReadDroolRest(JsonElement d, string key) {
+    internal static Vector3 ReadDroolRest(JsonElement d, string key) {
         if(!d.TryGetProperty(key, out var a) || a.ValueKind != JsonValueKind.Array || a.GetArrayLength() != 3 ||
            a[0].ValueKind != JsonValueKind.Number || !a[0].TryGetSingle(out var x) ||
            a[1].ValueKind != JsonValueKind.Number || !a[1].TryGetSingle(out var y) ||
@@ -181,7 +181,7 @@ public sealed partial class Plugin {
         return ValidDroolRest(p) ? p : default;
     }
 
-    private static void ReceiveFaceMood(RemotePlayer remote, JsonElement d) {
+    internal static void ReceiveFaceMood(RemotePlayer remote, JsonElement d) {
         remote.Faces = null;
         remote.FaceLipRest = remote.FaceTongueRest = default;
         remote.FaceTongueSide = d.TryGetProperty("fmts", out var tsd) && tsd.ValueKind == JsonValueKind.Number && tsd.TryGetSingle(out var swungTo) && float.IsFinite(swungTo)
@@ -399,7 +399,7 @@ public sealed partial class Plugin {
         }
     }
 
-    private static void Flash(FaceMood m, FaceDelta[] pose, float peak, double hold, double fade, double now) {
+    internal static void Flash(FaceMood m, FaceDelta[] pose, float peak, double hold, double fade, double now) {
         // (the one showing now: kept, fading from as strong as it is)
         var showing = m.Flash != null ? FlashEnvelope(m, now) * m.FlashPeak : 0f;
         var prevLeft = m.Prev != null ? m.PrevWeight * PrevFade(m, now) : 0f;
@@ -410,7 +410,7 @@ public sealed partial class Plugin {
     private const double FlashRise = 0.2;
 
     /// <summary>A reaction's strength now (0..1): eased in, held, eased out - smooth at both ends.</summary>
-    private static float FlashEnvelope(FaceMood m, double now) {
+    internal static float FlashEnvelope(FaceMood m, double now) {
         var t = now - m.FlashAt;
         double e = t < FlashRise ? t / FlashRise : t < FlashRise + m.FlashHold ? 1.0 : Math.Max(0.0, 1.0 - (t - FlashRise - m.FlashHold) / m.FlashFade);
         e = Math.Clamp(e, 0, 1);
@@ -418,7 +418,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>How much of the replaced reaction is left (over a third of a second, eased).</summary>
-    private static float PrevFade(FaceMood m, double now) {
+    internal static float PrevFade(FaceMood m, double now) {
         var x = Math.Clamp(1.0 - (now - m.PrevAt) / 0.35, 0, 1);
         return (float)(x * x * (3 - 2 * x));
     }
@@ -434,7 +434,7 @@ public sealed partial class Plugin {
         ("j_f_umlip_01", .07f), ("j_f_dmlip_01", .07f),
     };
 
-    private static unsafe bool DrawnAuRaFemale(nint actor) {
+    internal static unsafe bool DrawnAuRaFemale(nint actor) {
         if(actor == 0) return false;
         var character = (FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)actor;
         var draw = character->GameObject.DrawObject;
@@ -829,7 +829,7 @@ public sealed partial class Plugin {
     private readonly Dictionary<nint, (float Weight, double At)> eyesOnTarget = new();
 
     /// <summary>Eyes this expression rolls back (Eyes Rolling Back, Ahegao): they stay so - not on a target, nor a camera.</summary>
-    private static bool RollsEyes(FaceMood m) => m.Style?.Id is 14 or AhegaoStyle && (m.StyleParts & FaceUpper) != 0;
+    internal static bool RollsEyes(FaceMood m) => m.Style?.Id is 14 or AhegaoStyle && (m.StyleParts & FaceUpper) != 0;
 
     // (how far each one's eyes are rolled back now, as worn - eased, so a face changed for another doesn't snap them)
     private readonly Dictionary<nint, (float Weight, double At)> eyesRolled = new();
@@ -944,7 +944,7 @@ public sealed partial class Plugin {
 
     /// <summary>An idle face's styles: the eyes' expression and the parts it's worn on, and the mouth's own (combined).
     /// mouth: -1 not combined (the eyes' one all over), 0 combined with no mouth, else the mouth's expression.</summary>
-    private static (ExprStyle? Style, int Parts, ExprStyle? Mouth) IdleStyles(int eyes, int mouth) {
+    internal static (ExprStyle? Style, int Parts, ExprStyle? Mouth) IdleStyles(int eyes, int mouth) {
         var eyesLook = IdleLookFor(eyes);
         if(mouth < 0) return (eyesLook?.Style, FaceAll, null);
         var mouthLook = mouth > 0 ? IdleLookFor(mouth) : null;
@@ -953,23 +953,23 @@ public sealed partial class Plugin {
         if(mouthLook == null) return (eyesLook.Style, FaceAll, null);
         return (eyesLook.Style, FaceUpper, mouthLook.Style);
     }
-    private static int FacePartOf(string bone) =>
+    internal static int FacePartOf(string bone) =>
         IsIdleMouthBone(bone) ? FaceMouth : bone.Contains("hoho", StringComparison.Ordinal) ? FaceCheeks : FaceUpper;
 
-    private static bool IsIdleMouthBone(string bone) =>
+    internal static bool IsIdleMouthBone(string bone) =>
         bone is "j_ago" or "j_f_ago" or "j_f_dago" or "j_f_hagukiup" or "j_f_hagukidn" ||
         bone.Contains("lip",StringComparison.Ordinal) || bone.StartsWith("j_f_bero",StringComparison.Ordinal);
 
-    private static HashSet<string> MouthBoneSet() {
+    internal static HashSet<string> MouthBoneSet() {
         var set = new HashSet<string> { "j_ago", "j_f_ago", "j_f_dago", "j_f_bero_01", "j_f_bero_02", "j_f_bero_03", "j_f_hagukiup", "j_f_hagukidn" };
         foreach(var row in MouthShape) set.Add(row.Bone);
         return set;
     }
 
-    private static Vector3 V(FFXIVClientStructs.Havok.Common.Base.Math.Vector.hkVector4f v) => new(v.X, v.Y, v.Z);
-    private static Quaternion Q(FFXIVClientStructs.Havok.Common.Base.Math.Quaternion.hkQuaternionf q) => new(q.X, q.Y, q.Z, q.W);
+    internal static Vector3 V(FFXIVClientStructs.Havok.Common.Base.Math.Vector.hkVector4f v) => new(v.X, v.Y, v.Z);
+    internal static Quaternion Q(FFXIVClientStructs.Havok.Common.Base.Math.Quaternion.hkQuaternionf q) => new(q.X, q.Y, q.Z, q.W);
 
-    private static (Vector3 At, Quaternion Turn, Vector3 Size) Relative(hkQsTransformf parent, hkQsTransformf child) {
+    internal static (Vector3 At, Quaternion Turn, Vector3 Size) Relative(hkQsTransformf parent, hkQsTransformf child) {
         var pTurn = Quaternion.Conjugate(Q(parent.Rotation));
         var pSize = V(parent.Scale);
         var at = Vector3.Transform(V(child.Translation) - V(parent.Translation), pTurn);
@@ -978,7 +978,7 @@ public sealed partial class Plugin {
         return (at, Quaternion.Normalize(pTurn * Q(child.Rotation)), size);
     }
 
-    private static hkQsTransformf Compose(hkQsTransformf parent, (Vector3 At, Quaternion Turn, Vector3 Size) local) {
+    internal static hkQsTransformf Compose(hkQsTransformf parent, (Vector3 At, Quaternion Turn, Vector3 Size) local) {
         var pTurn = Q(parent.Rotation);
         var pSize = V(parent.Scale);
         var at = V(parent.Translation) + Vector3.Transform(local.At * pSize, pTurn);
@@ -1027,7 +1027,7 @@ public sealed partial class Plugin {
         return changed;
     }
 
-    private static void PickFaceStyle(int id, ref int selected, ref bool tongue) {
+    internal static void PickFaceStyle(int id, ref int selected, ref bool tongue) {
         selected = id;
         if(id == AhegaoStyle) tongue = true;
     }

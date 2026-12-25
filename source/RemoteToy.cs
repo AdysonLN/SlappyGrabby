@@ -65,7 +65,7 @@ public sealed partial class Plugin {
     // ---------------------------------------------------------------- what's going on
 
     /// <summary>Your remote, on whose toys: yours (a test), your test copy's (yours) or a pair's - asked first.</summary>
-    private sealed class RemoteSession {
+    internal sealed class RemoteSession {
         public nint Target;
         public string To = string.Empty;   // (their ident - empty: yours / your test copy's, nobody to ask)
         public double AskedAt = -1;
@@ -85,7 +85,7 @@ public sealed partial class Plugin {
     private int remoteBurstFrame = -1;   // (the frame the buzz button last said it's held: not drawn since - let go)
 
     /// <summary>A pair's side of it, as they tell it.</summary>
-    private sealed class RemoteToySide {
+    internal sealed class RemoteToySide {
         public readonly RemoteToyGear?[] Gear = new RemoteToyGear?[RemoteToyCount];   // their toys (null: not one of theirs)
         public bool GearSent;
         public float Shake = 1f;           // (how hard their body trembles with them - as they've set it)
@@ -100,7 +100,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A remote on someone's toys: its pattern, speed, each toy's level, the button.</summary>
-    private sealed class ToySource {
+    internal sealed class ToySource {
         public int Pattern;
         public float Speed = 1f;
         public readonly float[] Levels = new float[RemoteToyCount];
@@ -111,7 +111,7 @@ public sealed partial class Plugin {
 
     /// <summary>Someone's toys buzzing on your screen this frame - from every remote on them. Swapped whole each frame
     /// (UI), read by the bone update.</summary>
-    private sealed class ToyRun {
+    internal sealed class ToyRun {
         public nint Receiver;
         public bool Mine;                    // (your own body: your hands, your real toys)
         public RemoteToyGear?[] Gear = new RemoteToyGear?[RemoteToyCount];
@@ -560,7 +560,7 @@ public sealed partial class Plugin {
 
     // ---------------------------------------------------------------- the phone's screen
 
-    private sealed class RemotePhoneAt { public Vector3 At; public Quaternion Turn; public float Size; }
+    internal sealed class RemotePhoneAt { public Vector3 At; public Quaternion Turn; public float Size; }
     private volatile RemotePhoneAt? remotePhoneAt;   // (your phone this frame - from the bone update)
 
     /// <summary>(Your screen) the remote on your phone's screen, in your hand - the toys' levels on it.</summary>
@@ -623,7 +623,7 @@ public sealed partial class Plugin {
 
     // ---------------------------------------------------------------- the window
 
-    private sealed class RemoteToyWindow : Window {
+    internal sealed class RemoteToyWindow : Window {
         private readonly Plugin plugin;
 
         public RemoteToyWindow(Plugin plugin) : base("Toy remote###GrabbySlappyRemoteToy", ImGuiWindowFlags.NoCollapse) {
@@ -716,7 +716,7 @@ public sealed partial class Plugin {
         return changed;
     }
 
-    private static string RemoteToyLabel(int kind, RemoteToyGear g) =>
+    internal static string RemoteToyLabel(int kind, RemoteToyGear g) =>
         (kind == RemoteVibe ? $"{RemoteToyNames[kind]} ({RemoteSpotNames[Math.Clamp(g.Spot, 0, 1)].ToLowerInvariant()})" : RemoteToyNames[kind]) + (g.Own ? " - own item" : string.Empty);
 
     private bool DrawMyToysTab() {

@@ -19,7 +19,7 @@ public sealed partial class Plugin {
     /// off it's heard, and how many of its first variations go by speed (slowest first; 0: none do).</summary>
     internal sealed record DemoSound(string Id, string Label, int Section, DemoWhen When, int Where, float Far, int BySpeed = 0);
     /// <summary>A set's files, read: each take, its variation (0..) and which way it goes (0 either, 1 in, 2 out).</summary>
-    private sealed class DemoTakes {
+    internal sealed class DemoTakes {
         public string[] Sets = { string.Empty };
         public readonly List<(float[] Clip, int Set, int Way)> Takes = new();
         public int Last = -1;
@@ -95,7 +95,7 @@ public sealed partial class Plugin {
 
     // ---------------------------------------------------------------- what's happening (the bone update)
 
-    private sealed class DemoThrust {
+    internal sealed class DemoThrust {
         public float FarWas = float.NaN, Turned, InsideWas;
         public int Way;              // (1 going in, 2 coming back, 0 not yet known)
         public double PushedAt, Seen;
@@ -105,7 +105,7 @@ public sealed partial class Plugin {
     // (where a shaft was last in something - its throbs there, as it comes)
     private readonly Dictionary<nint, (Vector3 At, int Where, double When, nint On, int Which)> demoShaftAt = new();
 
-    private static int DemoWhereOfSpot(int which) => which switch { 2 => DemoMouth, DpsTits => DemoTits, DpsLeftHand or DpsRightHand => DemoHands, _ => DemoHoles };
+    internal static int DemoWhereOfSpot(int which) => which switch { 2 => DemoMouth, DpsTits => DemoTits, DpsLeftHand or DpsRightHand => DemoHands, _ => DemoHoles };
 
     /// <summary>(The bone update, each shaft in a spot, every frame) how far its base is from the opening against how long
     /// it is: going in, coming back, all the way out.</summary>
@@ -146,7 +146,7 @@ public sealed partial class Plugin {
         t.InsideWas = inside;
     }
 
-    private sealed class DemoStroke { public float GripWas = float.NaN, Turned; public int Way; public double Seen; }
+    internal sealed class DemoStroke { public float GripWas = float.NaN, Turned; public int Way; public double Seen; }
     private readonly Dictionary<HandHold, DemoStroke> demoStrokes = new();
 
     /// <summary>(The bone update, each stroking hand, every frame) up and down the shaft: each turn a stroke. Down to the

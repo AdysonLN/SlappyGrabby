@@ -45,8 +45,8 @@ public sealed partial class Plugin {
     private static readonly (int Slot, string Name)[] UndressPieceNames = { (3, "Head"), (4, "Body"), (5, "Hands"), (7, "Legs"), (8, "Feet") };
 
     /// <summary>The area whose undressing changes this slot (0: none - it stays on). As it comes: clothes with their own area, accessories stay on.</summary>
-    private static int UndressGoesWith(Settings config, int slot) => GoesWith(config.UndressWith, slot);
-    private static int GoesWith(Dictionary<int, int> with, int slot) =>
+    internal static int UndressGoesWith(Settings config, int slot) => GoesWith(config.UndressWith, slot);
+    internal static int GoesWith(Dictionary<int, int> with, int slot) =>
         with.TryGetValue(slot, out var picked) ? picked : UndressSlotKnown(slot) ? slot : 0;
 
     private Dictionary<int, List<(uint Id, string Name)>>? wearables;     // per slot, by name
@@ -54,7 +54,7 @@ public sealed partial class Plugin {
     private List<(byte Id, string Name, Vector4 Colour)>? dyes;
 
     private const string UndressSmallclothes = "Smallclothes (NPC)";
-    private static uint UndressSmallclothesId(int slot) => uint.MaxValue - 256u - (uint)slot;   // (as Glamourer numbers it)
+    internal static uint UndressSmallclothesId(int slot) => uint.MaxValue - 256u - (uint)slot;   // (as Glamourer numbers it)
 
     /// <summary>The game's clothes per slot and its dyes, read once.</summary>
     private void LoadWearables() {
@@ -107,7 +107,7 @@ public sealed partial class Plugin {
         dyes = dyeList;
     }
 
-    private sealed partial class OptionsWindow : Window {
+    internal sealed partial class OptionsWindow : Window {
         public override void PreDraw() => ImGui.PushStyleColor(ImGuiCol.ResizeGrip, Vector4.Zero);
         public override void PostDraw() => ImGui.PopStyleColor();
         private readonly Plugin plugin;

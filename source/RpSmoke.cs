@@ -9,10 +9,10 @@ namespace GrabbySlappy;
 // Smoke off a lit cigarette's tip, a drag blown out, a vape's cloud, the bubbles in a fizzy drink: puffs, each a flat picture of
 // smoke turned to the camera, let go of one after another and carried by the air. Drawn on the card (RpSmokeGpu.cs).
 public sealed partial class Plugin {
-    private struct Smoke { public Vector3 At, Go; public float Age, Life, From, To, Thick, Turn, Spin, Own, Stretch, Light, Rise, Drag, Sway, Grow; public int Tile, Hot; public Vector3 Along; public long Who; }   // (Along: a stretch of a thread drawn out by someone moving, half of it; Who: whose breath)
-    private struct Walk { public Vector3 Was, By, Head; public float Size; public bool Had; }   // (someone on the move: how fast; the middle of their head)
+    internal struct Smoke { public Vector3 At, Go; public float Age, Life, From, To, Thick, Turn, Spin, Own, Stretch, Light, Rise, Drag, Sway, Grow; public int Tile, Hot; public Vector3 Along; public long Who; }   // (Along: a stretch of a thread drawn out by someone moving, half of it; Who: whose breath)
+    internal struct Walk { public Vector3 Was, By, Head; public float Size; public bool Had; }   // (someone on the move: how fast; the middle of their head)
     private readonly Dictionary<long, Walk> rpWalks = new();
-    private sealed class Smoker { public Vector3 Was, Last; public bool Had; public float Owed, Bubbles, Struck, Lean, Fast; public Vector3 Went; public int Seen; public readonly List<(Vector3 At, float Age, float Life, float Size)> Fizz = new(); }
+    internal sealed class Smoker { public Vector3 Was, Last; public bool Had; public float Owed, Bubbles, Struck, Lean, Fast; public Vector3 Went; public int Seen; public readonly List<(Vector3 At, float Age, float Life, float Size)> Fizz = new(); }
 
     private readonly List<Smoke> rpSmoke = new();
     private readonly Dictionary<long, Smoker> rpSmokers = new();
@@ -81,7 +81,7 @@ public sealed partial class Plugin {
         if(rpWalks.Count > rpLips.Count) foreach(var gone in new List<long>(rpWalks.Keys)) if(!rpLips.ContainsKey((nint)gone)) rpWalks.Remove(gone);
     }
 
-    private static Walk RpWalkOn(Walk w, SlappyProps.Pose lips, float scale, float dt) {
+    internal static Walk RpWalkOn(Walk w, SlappyProps.Pose lips, float scale, float dt) {
         var by = w.Had && dt > 1e-4f ? (lips.At - w.Was) / dt : Vector3.Zero;
         // (put somewhere else: that's no walking)
         if(!float.IsFinite(by.LengthSquared()) || by.Length() > 25) by = w.By = Vector3.Zero;
@@ -156,7 +156,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Every puff a moment on: carried up, slowed, swayed by the same air as those by it, grown, gone.</summary>
-    private static void RpSmokeAge(List<Smoke> all, float dt, float time, Dictionary<long, Walk>? walks = null) {
+    internal static void RpSmokeAge(List<Smoke> all, float dt, float time, Dictionary<long, Walk>? walks = null) {
         var kept = 0;
         var drags = dt;
         for(var i = 0; i < all.Count; i++) {
@@ -193,7 +193,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>How a puff's turned to the camera and how long it is: a stretch of a drawn-out thread lies along it.</summary>
-    private static (float Turn, float Stretch) RpDrawnOut(in Smoke s, Vector3 camera, float size) {
+    internal static (float Turn, float Stretch) RpDrawnOut(in Smoke s, Vector3 camera, float size) {
         var own = 1 + (s.Stretch - 1) * MathF.Min(1, s.Age * 2);
         if(s.Along == Vector3.Zero) return (s.Turn, own);
         var view = SafeNormal(camera - s.At, Vector3.UnitZ);
@@ -204,12 +204,12 @@ public sealed partial class Plugin {
         return (half < 1e-5f ? s.Turn : SwingBetween(s.Turn, s.Turn + SwingHalf(MathF.Atan2(-x, y) - s.Turn), share), own + ((half * StretchOver + size) / size - own) * share);
     }
     private const float StretchOver = 1.6f;               // (each a little over into the one before it)
-    private static float StretchShare(float half, float wide) => Math.Clamp(half / wide * 1.6f - .4f, 0, 1);
+    internal static float StretchShare(float half, float wide) => Math.Clamp(half / wide * 1.6f - .4f, 0, 1);
     // (a stretch has no front: half a turn's none)
-    private static float SwingHalf(float a) => a - MathF.PI * MathF.Round(a / MathF.PI);
+    internal static float SwingHalf(float a) => a - MathF.PI * MathF.Round(a / MathF.PI);
 
     /// <summary>How big and how thick a puff is at its age.</summary>
-    private static (float Size, float Thick) RpPuffAt(in Smoke s) {
+    internal static (float Size, float Thick) RpPuffAt(in Smoke s) {
         var t = Math.Clamp(s.Age / s.Life, 0, 1);
         var size = s.From + (s.To - s.From) * MathF.Pow(t, s.Grow);
         var there = (s.Along == Vector3.Zero ? Math.Clamp(s.Age / .07f, 0, 1) : 1) * MathF.Pow(1 - t, 1.25f) * (1 - .45f * t);

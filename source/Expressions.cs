@@ -21,7 +21,7 @@ public sealed partial class Plugin {
     private ushort kissFace;         // (the pucker: the face pose the game's own kissing emote plays - worn while kissing, Kiss.cs; 0: not found)
     internal ushort myFace;          // (0: none held)
     private int myFacePlays;         // (+1 each "again" - pairs play it again too)
-    private sealed class FaceHold { public ushort Id; public int Plays; public ushort Seen = ushort.MaxValue; }
+    internal sealed class FaceHold { public ushort Id; public int Plays; public ushort Seen = ushort.MaxValue; }
     private readonly Dictionary<nint, FaceHold> faceHolds = new();
 
     /// <summary>The game's face poses: each "facial/pose/..." animation, named after the emote that plays it if one
@@ -68,7 +68,7 @@ public sealed partial class Plugin {
     // (ones that do nothing played on their own)
     private static readonly HashSet<string> NoFace = new(StringComparer.OrdinalIgnoreCase) { "Distress" };
 
-    private static string Pretty(string key) {
+    internal static string Pretty(string key) {
         var words = key.Replace('_', ' ').Trim();
         return words.Length == 0 ? key : char.ToUpperInvariant(words[0]) + words[1..];
     }

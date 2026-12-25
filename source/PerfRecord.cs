@@ -163,7 +163,7 @@ public sealed partial class Plugin {
 
     // ---------------------------------------------------------------- the report
 
-    private static string PerfReport(PerfRun run, string setup) {
+    internal static string PerfReport(PerfRun run, string setup) {
         var text = new StringBuilder();
         void Line(FormattableString line) => text.AppendLine(FormattableString.Invariant(line));
         Line($"SLAPPY & GRABBY PERFORMANCE REPORT - {PerfBuild}, {run.Began:yyyy-MM-dd HH:mm}{(run.Test.Length > 0 ? ", guided test" : "")}");
@@ -209,7 +209,7 @@ public sealed partial class Plugin {
         return text.ToString();
     }
 
-    private static void PerfCsv(PerfRun run, TextWriter csv) {
+    internal static void PerfCsv(PerfRun run, TextWriter csv) {
         csv.WriteLine("at_s,part,doing,frame_ms,ours_ms,ui_ms,bones_ms,update_ms,graphics_ms,measuring_ms,gc_pause_ms,our_compile_ms,main_compile_ms,gen0,gen1,gen2,our_kb,all_kb,main_busy,cause,top1,top1_ms,top2,top2_ms,top3,top3_ms");
         var at = 0;
         for(var i = 0; i < run.Frames.Count; i++) {

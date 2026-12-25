@@ -9,7 +9,7 @@ namespace GrabbySlappy;
 // where they should be, your hand lets go on your screen too - the copy goes, you see where they really are. Walk back to
 // them and the same hand takes the same hand again (for a couple of minutes, unless that hand takes something else).
 public sealed partial class Plugin {
-    private sealed class Retake {
+    internal sealed class Retake {
         public nint Real;
         public string Ident = string.Empty;
         public readonly List<(int Side, int Zone)> Holds = new();

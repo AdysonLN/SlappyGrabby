@@ -49,7 +49,7 @@ namespace GrabbySlappy {
         private readonly List<SkinVertex> rpRoomOf = new();
 
         /// <summary>Held ahead of them on a hand (-1), down at their side (1); neither: 0.</summary>
-        private static int RpBulky(PropRig rig) => rig.Box.Length != 6 ? 0 : rig.Kind switch { "box" or "ashtray" or "gift" => -1, "crate" => 1, _ => 0 };
+        internal static int RpBulky(PropRig rig) => rig.Box.Length != 6 ? 0 : rig.Kind switch { "box" or "ashtray" or "gift" => -1, "crate" => 1, _ => 0 };
 
         /// <summary>(The UI, every frame) everyone who holds something big, once a second.</summary>
         private void RpRoomsStep() {
@@ -93,7 +93,7 @@ namespace GrabbySlappy {
         }
 
         /// <summary>Half way between their shoulders (model).</summary>
-        private static unsafe Vector3 RpMidShoulders(Body body, hkaPose* pose, Vector3 one) =>
+        internal static unsafe Vector3 RpMidShoulders(Body body, hkaPose* pose, Vector3 one) =>
             Read(pose, BoneIndex(body, pose, "j_ude_a_l"), out var left, out _) && Read(pose, BoneIndex(body, pose, "j_ude_a_r"), out var right, out _) ? (left + right) / 2 : one with { X = 0 };
 
         /// <summary>Where one that's only held is held - off the shoulder, arm lengths, x to its own side - clear of them.</summary>

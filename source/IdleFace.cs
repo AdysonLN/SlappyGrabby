@@ -15,11 +15,11 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     internal Window idleFaceWindow = null!;
     private const float MinIdleStrength = .05f, MaxIdleStrength = 5f;
-    private static float ClampIdleStrength(float value) =>
+    internal static float ClampIdleStrength(float value) =>
         float.IsFinite(value) ? Math.Clamp(value, MinIdleStrength, MaxIdleStrength) : .8f;
 
     /// <summary>The idle face this actor wears now, if any: yours, or a pair's as they sent it.</summary>
-    private static float MouthStrength(float value) => float.IsFinite(value) ? Math.Clamp(value,0f,MaxIdleStrength) : .8f;
+    internal static float MouthStrength(float value) => float.IsFinite(value) ? Math.Clamp(value,0f,MaxIdleStrength) : .8f;
 
     private (int Style, float Strength, bool Tongue, bool Drool, float Mouth, float Cheeks, int MouthStyle, SignExpression Sign)? IdleFaceFor(nint actor) {
         if(!config.Enabled || actor == 0) return null;
@@ -51,8 +51,8 @@ public sealed partial class Plugin {
 
     /// <summary>Combined: the mouth's own expression - -1 not combined (the eyes' one all over, or both the same one),
     /// 0 combined with no mouth (left as it is), else the mouth's expression.</summary>
-    private static int CombinedMouth(Settings c) => CombinedMouth(c.IdleFaceCombine, c.IdleFace, c.IdleFaceMouth);
-    private static int CombinedMouth(bool combine, int eyes, int other) {
+    internal static int CombinedMouth(Settings c) => CombinedMouth(c.IdleFaceCombine, c.IdleFace, c.IdleFaceMouth);
+    internal static int CombinedMouth(bool combine, int eyes, int other) {
         if(!combine) return -1;
         var mouth = IdleLookFor(other) != null ? other : 0;
         return mouth > 0 && mouth == eyes ? -1 : mouth;
@@ -100,7 +100,7 @@ public sealed partial class Plugin {
         return state;
     }
 
-    private static void ReceiveIdleFace(RemotePlayer remote, JsonElement d) {
+    internal static void ReceiveIdleFace(RemotePlayer remote, JsonElement d) {
         remote.IdleFace = null;
         remote.IdleTongueLift = 0;
         remote.IdleFaceInEmotes = !(d.TryGetProperty("idfe", out var through) && through.NumInt32(out var over) && over == 0);
@@ -134,9 +134,9 @@ public sealed partial class Plugin {
     private static readonly Vector4 DroolBlue = new(0.6f, 0.72f, 0.86f, 1f);   // (greyish blue)
 
     /// <summary>An expression whose own animation is the tongue out (picking it puts the tongue out).</summary>
-    private static bool TongueStyleOn(Settings c) => c.IdleFace == 220 || (c.IdleFaceCombine && c.IdleFaceMouth == 220);
+    internal static bool TongueStyleOn(Settings c) => c.IdleFace == 220 || (c.IdleFaceCombine && c.IdleFaceMouth == 220);
 
-    private abstract class CharacterListWindow : ZoomWindow {
+    internal abstract class CharacterListWindow : ZoomWindow {
         protected float footerHeight, minHeight;
 
         protected CharacterListWindow(Plugin plugin, string name) : base(plugin, name,
@@ -180,7 +180,7 @@ public sealed partial class Plugin {
         }
     }
 
-    private sealed class IdleFaceWindow : CharacterListWindow {
+    internal sealed class IdleFaceWindow : CharacterListWindow {
         private string search = string.Empty;
         private string favoriteName = string.Empty;
         private bool blendOpen, tongueOpen;   // (the two sections below the list: folded to start with)

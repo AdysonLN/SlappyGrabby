@@ -11,7 +11,7 @@ namespace GrabbySlappy;
 // receiver's spasms fired with it); then slid to the shallowest frame to rest - barely rocking - and back at it.
 // Everything you and the partner play goes by it together, so the two stay in step. On your screen only.
 public sealed partial class Plugin {
-    private sealed class SeqPart {
+    internal sealed class SeqPart {
         public string Name = string.Empty;
         public double Length;
         public float From, To;        // (speed at its start and end - eased between)
@@ -98,7 +98,7 @@ public sealed partial class Plugin {
     /// <summary>The nearest frame ahead (from <paramref name="from"/>, going round) as deep as the deepest - or, shallow, as
     /// shallow as the shallowest.</summary>
     /// <summary>(Only within the next thrust - a loop of many thrusts isn't run through to find its deepest one.)</summary>
-    private static int SequenceFind(TimelineRecording? rec, int from, int frames, bool deep) {
+    internal static int SequenceFind(TimelineRecording? rec, int from, int frames, bool deep) {
         if(rec == null || rec.Depth.Length != frames) return from;
         // (how long a thrust is: the gap between the deep points - else a second's worth)
         var within = Math.Min(frames, SequenceThrust(rec, frames) + 2);
@@ -114,7 +114,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>How many frames one thrust takes (from the depth's ups and downs) - 30 if it can't tell.</summary>
-    private static int SequenceThrust(TimelineRecording rec, int frames) {
+    internal static int SequenceThrust(TimelineRecording rec, int frames) {
         float lo = float.MaxValue, hi = float.MinValue;
         for(var i = 0; i < frames; i++) if(rec.Seen[i]) { lo = MathF.Min(lo, rec.Depth[i]); hi = MathF.Max(hi, rec.Depth[i]); }
         if(hi - lo < 0.002f) return 30;

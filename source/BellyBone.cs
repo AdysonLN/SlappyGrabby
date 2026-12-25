@@ -47,7 +47,7 @@ public sealed partial class Plugin {
     /// <summary>(As the skin's read) whether the belly can bulge by its bone: the body or legs worn follow it - their skin,
     /// or a suit in its place - and so does what's right on them: clothes that don't, it would come out through; skin next
     /// to it that doesn't (the other half of the body), it would tear off at the waist.</summary>
-    private static bool BulgeBoneWorn(SkinCloud cloud, Dictionary<ZoneKind, Dictionary<string, List<SkinVertex>>> found, out string why) {
+    internal static bool BulgeBoneWorn(SkinCloud cloud, Dictionary<ZoneKind, Dictionary<string, List<SkinVertex>>> found, out string why) {
         const float cube = 0.025f, follows = 0.1f, bare = 0.02f;
         why = "nothing worn follows it";
         var slots = new HashSet<int>();   // (it, and the clothes' copies)

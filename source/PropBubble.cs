@@ -15,12 +15,12 @@ public sealed partial class Plugin {
     private static readonly Vector2[] BubbleWays = Array.ConvertAll(new[] { -150f, -90, -30, 150, 90, 30 }, a => { var (s, c) = MathF.SinCos(a * MathF.PI / 180); return new Vector2(c, s); });
     private static readonly Vector3[] BubbleHues = { new(1, .30f, .43f), new(1, .82f, .30f), new(.36f, .84f, .42f), new(.30f, .80f, 1), new(.61f, .43f, 1), new(1, .40f, .85f) };
     private static readonly string[] BubbleColours = { "Whisky", "Red wine", "Blue", "Melon", "Pink" };
-    private enum BubbleOut { None, Held, Colour, Tops }
+    internal enum BubbleOut { None, Held, Colour, Tops }
 
     /// <summary>One little one. Off: why it can't now. Out: what fans out of it.</summary>
-    private readonly record struct BubbleButton(string Name, FontAwesomeIcon Icon, string Glass = "cum_base", string Off = "", Action? Tap = null, Action? Hold = null, BubbleOut Out = BubbleOut.None, bool On = false, bool Cog = false);
+    internal readonly record struct BubbleButton(string Name, FontAwesomeIcon Icon, string Glass = "cum_base", string Off = "", Action? Tap = null, Action? Hold = null, BubbleOut Out = BubbleOut.None, bool On = false, bool Cog = false);
 
-    private sealed class PropBubble {
+    internal sealed class PropBubble {
         public long Id;
         public int Slot;                                   // (0 the left hand, 1 the lips, 2 the right hand)
         public string Type = string.Empty, Say = string.Empty;
@@ -33,7 +33,7 @@ public sealed partial class Plugin {
         public BubbleOut Out;
     }
     /// <summary>Something the mouse can be on.</summary>
-    private readonly record struct BubbleHit(PropBubble Of, int Kind, int Index, Vector2 At, float Reach, string Off, Action? Tap, Action? Hold);
+    internal readonly record struct BubbleHit(PropBubble Of, int Kind, int Index, Vector2 At, float Reach, string Off, Action? Tap, Action? Hold);
 
     private readonly List<PropBubble> bubbles = new();
     private readonly List<BubbleHit> bubbleHits = new();
@@ -45,19 +45,19 @@ public sealed partial class Plugin {
     private bool bubbleDragged, bubbleHolds, bubbleInput, bubblePicks, bubbleMenu;
     private (string Text, Vector2 At, int Side, bool Grey)? bubbleTip;
 
-    private static float BubbleEase(float x) => x * x * (3 - 2 * x);
-    private static float BubbleOf(int slot) => slot == 1 ? BubbleLips : BubbleSize;
+    internal static float BubbleEase(float x) => x * x * (3 - 2 * x);
+    internal static float BubbleOf(int slot) => slot == 1 ? BubbleLips : BubbleSize;
 
     // ---- what each does
 
     /// <summary>What you'd do most with it.</summary>
-    private static Use BubbleMain(Prop p) => p.Rig.Kind switch {
+    internal static Use BubbleMain(Prop p) => p.Rig.Kind switch {
         "drink" => p.Rig.Spout.Length == 3 && p.Fill > .001f ? Use.Pour : Use.Sip, "shaker" => Use.Shake, "smoke" or "vape" => Use.Puff, "lighter" => Use.Flick, "pack" => Use.TakeOne, "gift" => Use.Reveal, "rope" => Use.Tug, "camera" => Use.PutDown, "lipstick" => Use.Apply,
         "sweet" => Use.Taste, "match" => p.Lit ? Use.ShakeOut : p.Fill > .9f ? Use.Strike : Use.StubOut, "box" or "crate" or "matchbox" => Use.TakeFrom, "bong" or "hose" => Use.Puff, "spoon" => Use.Stir, "cutter" or "ashtray" or "hookah" => Use.PutDown,
         _ => p.Type switch { "rp_brush" => Use.Brush, "rp_mirror" => Use.CheckMirror, "rp_mic" or "rp_pressmic" => Use.Talk, _ => Use.Smell },
     };
 
-    private static bool BubbleGoesOn(Use use) => use is Use.Flick or Use.Talk or Use.Film;
+    internal static bool BubbleGoesOn(Use use) => use is Use.Flick or Use.Talk or Use.Film;
 
     private (string Name, string Hold, string Off, Action? Tap, Action? HoldOn) BubbleMainOf(PropBubble b) {
         var item = b.Item;
@@ -599,7 +599,7 @@ public sealed partial class Plugin {
     // ---- bits of drawing
 
     /// <summary>(About how long each takes, for the ring that runs out.)</summary>
-    private static float BubbleTakes(Use use) => use switch { Use.Puff => 3.6f, Use.Shake => 4.3f, Use.LightUp => 4.2f, Use.Photo => 1.8f, Use.Uncap or Use.Recap => 3.2f, Use.ToLips or Use.TakeOut => 1.4f, _ => 2.9f };
+    internal static float BubbleTakes(Use use) => use switch { Use.Puff => 3.6f, Use.Shake => 4.3f, Use.LightUp => 4.2f, Use.Photo => 1.8f, Use.Uncap or Use.Recap => 3.2f, Use.ToLips or Use.TakeOut => 1.4f, _ => 2.9f };
 
     /// <summary>A dark drink's ring: light enough to be seen at night.</summary>
     internal static Vector3 BubbleBright(Vector3 c) {
@@ -610,16 +610,16 @@ public sealed partial class Plugin {
         return light < .37f ? c + (Vector3.One - c) * ((.37f - light) / (1 - light)) : c;
     }
 
-    private static void BubbleGlow(ImDrawListPtr draw, Vector2 at, float size, float alpha, double now) {
+    internal static void BubbleGlow(ImDrawListPtr draw, Vector2 at, float size, float alpha, double now) {
         var much = (.75f + .2f * MathF.Sin((float)now * 7)) * alpha;
         for(var i = 6; i >= 1; i--) draw.AddCircleFilled(at, size * .24f * i / 6, ImGui.GetColorU32(new Vector4(1, .43f + .16f * (1 - i / 6f), .08f + .12f * (1 - i / 6f), much * .20f)), 20);
     }
 
-    private static void BubbleIcon(ImDrawListPtr draw, Vector2 at, FontAwesomeIcon icon, Vector4 colour, float size) => SettingsWindow.IconText(draw, at, icon, colour, size / MathF.Max(ImGui.GetFontSize(), 1));
+    internal static void BubbleIcon(ImDrawListPtr draw, Vector2 at, FontAwesomeIcon icon, Vector4 colour, float size) => SettingsWindow.IconText(draw, at, icon, colour, size / MathF.Max(ImGui.GetFontSize(), 1));
 
-    private static float BubbleWide(string text, float size) => ImGui.CalcTextSize(text).X * size / MathF.Max(ImGui.GetFontSize(), 1);
+    internal static float BubbleWide(string text, float size) => ImGui.CalcTextSize(text).X * size / MathF.Max(ImGui.GetFontSize(), 1);
 
-    private static void BubbleWords(string text, Vector2 at, float size, float grey, float alpha) {
+    internal static void BubbleWords(string text, Vector2 at, float size, float grey, float alpha) {
         var draw = ImGui.GetForegroundDrawList();
         var min = at - new Vector2(BubbleWide(text, size), size) / 2;
         min = new Vector2(MathF.Round(min.X), MathF.Round(min.Y));
@@ -630,7 +630,7 @@ public sealed partial class Plugin {
 
     /// <summary>Words in the heart's glass pill: side -1 to the left of there, 1 to the right, 0 about it. Of the pill's picture only the
     /// glass itself, its ends kept round.</summary>
-    private static void BubblePill(string text, Vector2 at, int side, float alpha, float k, bool grey) {
+    internal static void BubblePill(string text, Vector2 at, int side, float alpha, float k, bool grey) {
         var size = 13 * k;
         float wide = BubbleWide(text, size) + 24 * k, high = 25 * k;
         var min = new Vector2(side < 0 ? at.X - wide : side > 0 ? at.X : at.X - wide / 2, at.Y - high / 2);
@@ -652,5 +652,5 @@ public sealed partial class Plugin {
         draw.AddText(SharpFonts.For(size), size, new Vector2(MathF.Round(min.X + 12 * k), MathF.Round(min.Y + (high - size) / 2 - .5f * k)), ImGui.GetColorU32(new Vector4(ink, ink, ink, alpha)), text);
     }
 
-    private static ImTextureID BubblePicture(string name, float drawn) => HeartTexture(name, drawn).GetWrapOrEmpty().Handle;
+    internal static ImTextureID BubblePicture(string name, float drawn) => HeartTexture(name, drawn).GetWrapOrEmpty().Handle;
 }

@@ -16,7 +16,7 @@ public sealed partial class Plugin {
     private const float FilmSpeed = 1.4f;
     private const int FilmSlot = 4;
 
-    private sealed class DroolStrand {
+    internal sealed class DroolStrand {
         public readonly Vector3[] Offsets = new Vector3[DroolPoints];
         public readonly Vector3[] Bend = new Vector3[DroolPoints];
         public readonly Vector3[] BendRate = new Vector3[DroolPoints];
@@ -24,10 +24,10 @@ public sealed partial class Plugin {
         public float Seg, Mass, SnapAt, Pinch, Width, Lifetime;
         public double Start, BrokeAt;
     }
-    private sealed class DroolDrop { public bool On, Down; public Vector3 At, Speed; public float Size, Floor; public double Since; }
+    internal sealed class DroolDrop { public bool On, Down; public Vector3 At, Speed; public float Size, Floor; public double Since; }
 
     // Each face owns its simulation. Stand-ins are already keyed by (actor, slot).
-    private sealed class DroolRun {
+    internal sealed class DroolRun {
         public readonly DroolStrand[] Strands = MakeDroolStrands();
         public readonly DroolDrop[] Drops = MakeDroolDrops();
         public double LastAt, NextStrand, FloorAt, SimAt;
@@ -36,8 +36,8 @@ public sealed partial class Plugin {
     }
     private readonly Random droolRandom = new();
 
-    private static DroolStrand[] MakeDroolStrands() { var a = new DroolStrand[DroolStrands]; for(var i = 0; i < a.Length; i++) a[i] = new DroolStrand(); return a; }
-    private static DroolDrop[] MakeDroolDrops() { var a = new DroolDrop[DroolDrops]; for(var i = 0; i < a.Length; i++) a[i] = new DroolDrop(); return a; }
+    internal static DroolStrand[] MakeDroolStrands() { var a = new DroolStrand[DroolStrands]; for(var i = 0; i < a.Length; i++) a[i] = new DroolStrand(); return a; }
+    internal static DroolDrop[] MakeDroolDrops() { var a = new DroolDrop[DroolDrops]; for(var i = 0; i < a.Length; i++) a[i] = new DroolDrop(); return a; }
 
     /// <summary>(The bone update, after the faces) the strands and drops a frame on, onto the stand-in.</summary>
     private void ApplyDrool() {
@@ -142,7 +142,7 @@ public sealed partial class Plugin {
 
     // At the lip a broad attachment, then a thinning thread and a narrow neck just
     // above the bead. After separation the remnant contracts back to the attachment.
-    private static float DroolRadius(DroolStrand s, int k, double now) {
+    internal static float DroolRadius(DroolStrand s, int k, double now) {
         var growth = Math.Clamp((float)(now - s.Start) / .32f, .06f, 1f);
         var recoil = s.BrokeAt < 0 ? 0f : Math.Clamp((float)(now - s.BrokeAt) / .23f, 0, 1);
         var length = Math.Clamp(s.Seg * (DroolPoints - 1) / s.SnapAt, 0, 1);
@@ -160,7 +160,7 @@ public sealed partial class Plugin {
         return MathF.Max(.001f, s.Width * growth * scale * (1 - recoil * recoil));
     }
 
-    private static float DroolEndScale(DroolStrand s) => .74f + .26f * s.Mass;
+    internal static float DroolEndScale(DroolStrand s) => .74f + .26f * s.Mass;
 
     private void StartDroolStrand(DroolRun run, double time, float size) {
         var s = run.Strands[FilmSlot];
@@ -177,7 +177,7 @@ public sealed partial class Plugin {
         run.NextStrand = double.PositiveInfinity;
     }
 
-    private static void StretchDrool(DroolStrand s, double elapsed, float size) {
+    internal static void StretchDrool(DroolStrand s, double elapsed, float size) {
         var age = Math.Clamp((float)elapsed / s.Lifetime, 0f, 1f);
         var t = Math.Clamp((age - .025f) / .975f, 0f, 1f);
         var extension = .74f * (1f - (1f - t) * (1f - t) * (1f - t)) + .26f * t * t * t * t;
@@ -189,7 +189,7 @@ public sealed partial class Plugin {
 
     // Work in a translating frame with gravity still pointing down. Filter the
     // attachment velocity, then limit the acceleration passed to the film.
-    private static Vector3 DroolLoad(DroolRun run, Vector3 anchor, float size, float dt) {
+    internal static Vector3 DroolLoad(DroolRun run, Vector3 anchor, float size, float dt) {
         var velocity = (anchor - run.StepAnchor) / dt;
         run.StepAnchor = anchor;
         var limit = 1.5f * size;
@@ -205,7 +205,7 @@ public sealed partial class Plugin {
 
     // Damped slopes keep the film continuous. The heavier end responds later.
     // Vertical motion changes length slightly and cannot flip the strand over.
-    private static void BendDrool(DroolStrand s, Vector3 load, float clearance, float dt) {
+    internal static void BendDrool(DroolStrand s, Vector3 load, float clearance, float dt) {
         for(var i = 1; i < DroolPoints; i++) {
             var t = i / (DroolPoints - 1f);
             var frequency = 32f - 15f * t * s.Mass;
@@ -277,7 +277,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A strand bone: its ring (k along the model, every 1.25 cm along +Z) on the point - as PutFluidTubeBone.</summary>
-    private static unsafe void PutDroolBone(hkaPose* pose, int bone, Vector3 standAt, Quaternion toModel, float standScale, Vector3 point, Quaternion turn, float grow, int ring) {
+    internal static unsafe void PutDroolBone(hkaPose* pose, int bone, Vector3 standAt, Quaternion toModel, float standScale, Vector3 point, Quaternion turn, float grow, int ring) {
         var index = LeashBoneN(pose, bone);
         var b = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
         if(b == null) return;

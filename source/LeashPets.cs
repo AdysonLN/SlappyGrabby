@@ -15,7 +15,7 @@ namespace GrabbySlappy;
 // with whatever bone moves that part of it. The minion isn't walked about - it goes where it goes (yours follows you).
 // (Their models aren't people's: read here on their own - the bones and the skin as they are, nothing human about them.)
 public sealed partial class Plugin {
-    private sealed class CreatureCloud {
+    internal sealed class CreatureCloud {
         public readonly Dictionary<string, (Vector3 At, Quaternion Turn, Vector3 Scale)> Rest = new();
         public readonly List<string> Bones = new();
         public readonly List<(Vector3 Spot, Vector3 Normal, int[] Bones, float[] Weights)> Points = new();
@@ -31,11 +31,11 @@ public sealed partial class Plugin {
     private LeashLine? minionDragging;
     private bool minionMouseWas;
 
-    private static unsafe bool IsCompanion(nint actor) =>
+    internal static unsafe bool IsCompanion(nint actor) =>
         actor != 0 && ((GameObjectStruct*)actor)->ObjectKind == FFXIVClientStructs.FFXIV.Client.Game.Object.ObjectKind.Companion;
 
     /// <summary>This minion is yours (out with you).</summary>
-    private static unsafe bool MyMinion(nint self, nint minion) {
+    internal static unsafe bool MyMinion(nint self, nint minion) {
         var me = (FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)self;
         var it = (FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)minion;
         var id = ((GameObjectStruct*)self)->EntityId;

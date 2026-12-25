@@ -10,7 +10,7 @@ namespace GrabbySlappy;
 // moved till the shaft's bone is on the spot's, as the line-up does it for you. Measured once on the bones as they are
 // (the bone update), put there the frame after. The align nudge moves the same one from there.
 public sealed partial class Plugin {
-    private sealed class ScenePlace {
+    internal sealed class ScenePlace {
         public Vector3 At;        // (where auto align - or nothing - has it: the nudge is on top of this)
         public float Rotation;
         public Vector3 Nudge;     // (cm: +X left, +Y up, +Z forward - its own)

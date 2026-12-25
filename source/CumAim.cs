@@ -13,7 +13,7 @@ public sealed partial class Plugin {
     internal bool cumAiming;
     private bool cumAimMouseWas = true;
     // (each shooter's aim: yours as you clicked; a pair's as they sent it)
-    private sealed class CumAimed { public Vector3 At, Local; public nint Actor; public double From, Until; public float Speed = 3f; }
+    internal sealed class CumAimed { public Vector3 At, Local; public nint Actor; public double From, Until; public float Speed = 3f; }
     private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, CumAimed> cumAims = new();
     private int climaxAimCount = -1;                       // (which of your climaxes the aim's for - sent with it)
     private Vector3 climaxAimSentAt, climaxAimSentLocal;
@@ -110,7 +110,7 @@ public sealed partial class Plugin {
         $",\"cla\":[{climaxStartCount},{climaxAimSentAt.X:0.###},{climaxAimSentAt.Y:0.###},{climaxAimSentAt.Z:0.###},{climaxAimSentOn},{climaxAimSentLocal.X:0.####},{climaxAimSentLocal.Y:0.####},{climaxAimSentLocal.Z:0.####}]");
 
     /// <summary>A pair's aim, as sent: kept with which of their climaxes it's for.</summary>
-    private static void ReceiveCumAim(RemotePlayer remote, System.Text.Json.JsonElement d) {
+    internal static void ReceiveCumAim(RemotePlayer remote, System.Text.Json.JsonElement d) {
         remote.ClimaxAim = null;
         if(!d.TryGetProperty("cla", out var a) || a.ValueKind != System.Text.Json.JsonValueKind.Array || a.GetArrayLength() != 8) return;
         var v = new float[8];

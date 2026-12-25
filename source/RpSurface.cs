@@ -13,8 +13,8 @@ namespace GrabbySlappy;
 // DepthProbe), a small patch of it round the mouse; the game's collision only where that says nothing.
 public sealed partial class Plugin {
     /// <summary>What to look at. At: on the screen, 0 to 1 each way. Radius: how far round, as a share of the screen's height. Near: the world near there.</summary>
-    private sealed record SurfaceWish(Vector2 At, float Radius, Vector3 Near, long Asked) { public (Vector2 At, float Radius)? Wide { get; init; } }
-    private sealed record SurfaceSeen(DepthPatch Patch, long At);
+    internal sealed record SurfaceWish(Vector2 At, float Radius, Vector3 Near, long Asked) { public (Vector2 At, float Radius)? Wide { get; init; } }
+    internal sealed record SurfaceSeen(DepthPatch Patch, long At);
     private SurfaceWish? surfaceWish;
     private SurfaceSeen? surfaceSeen;
     private SurfaceWish? SurfaceWanted => PreviewsOn ? Volatile.Read(ref surfaceWish) : null;   // (whoever asks: with both previews off nothing's looked at)
@@ -68,7 +68,7 @@ public sealed partial class Plugin {
         return first;
     }
 
-    private static float? Height(Vector3?[] places, Vector3 at, float within, Func<Vector3, bool>? own) {
+    internal static float? Height(Vector3?[] places, Vector3 at, float within, Func<Vector3, bool>? own) {
         float? level = null;
         var least = within * within;
         foreach(var place in places) {
@@ -80,7 +80,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Which of them face up, by those round them: a cupboard's front isn't part of its top.</summary>
-    private static bool[] Level(Vector3?[] places, int side) {
+    internal static bool[] Level(Vector3?[] places, int side) {
         const int by = 3;
         var level = new bool[places.Length];
         for(var y = 0; y < side; y++) for(var x = 0; x < side; x++) {
@@ -92,7 +92,7 @@ public sealed partial class Plugin {
         return level;
     }
 
-    private static Spot Foot(Vector3?[] places, bool[] up, Vector3 at, float foot, Func<Vector3, bool>? own, Vector3 eye, out Vector3 on) {
+    internal static Spot Foot(Vector3?[] places, bool[] up, Vector3 at, float foot, Func<Vector3, bool>? own, Vector3 eye, out Vector3 on) {
         on = at;
         // the plane under it: least squares, of what's under its foot and near its height
         double n = 0, sx = 0, sz = 0, sy = 0, xx = 0, xz = 0, zz = 0, xy = 0, zy = 0;
@@ -148,14 +148,14 @@ public sealed partial class Plugin {
         return uneven > n * .12 ? Spot.NotFlat : Spot.Good;
     }
 
-    private static bool Behind(Vector3 place, Vector3 eye, Func<Vector3, bool> own) {
+    internal static bool Behind(Vector3 place, Vector3 eye, Func<Vector3, bool> own) {
         var way = SafeNormal(eye - place, Vector3.UnitY);
         for(var i = 1; i < 90; i++) if(own(place + way * (i * .006f))) return true;
         return false;
     }
 
     /// <summary>How far out from its middle a prop stands on something.</summary>
-    private static float RpFoot(PropRig rig, float size) {
+    internal static float RpFoot(PropRig rig, float size) {
         if(rig.Box.Length != 6) return .03f;
         var wide = MathF.Min(rig.Box[3] - rig.Box[0], rig.Lies ? rig.Box[5] - rig.Box[2] : rig.Box[4] - rig.Box[1]) / 2;
         return Math.Clamp(wide * size * .8f, .012f, .04f);
@@ -201,8 +201,8 @@ public sealed partial class Plugin {
         return flat;
     }
 
-    private static float RpWide(Prop p) => p.Rig.Box.Length == 6 ? MathF.Max(p.Rig.Box[3] - p.Rig.Box[0], p.Rig.Lies ? p.Rig.Box[5] - p.Rig.Box[2] : p.Rig.Box[4] - p.Rig.Box[1]) / 2 * p.Size : .05f;
-    private static float RpTall(Prop p) => p.Rig.Box.Length == 6 ? (p.Rig.Lies ? p.Rig.Box[4] - p.Rig.Box[1] : p.Rig.Box[5] - p.Rig.Box[2]) * p.Size : .2f;
+    internal static float RpWide(Prop p) => p.Rig.Box.Length == 6 ? MathF.Max(p.Rig.Box[3] - p.Rig.Box[0], p.Rig.Lies ? p.Rig.Box[5] - p.Rig.Box[2] : p.Rig.Box[4] - p.Rig.Box[1]) / 2 * p.Size : .05f;
+    internal static float RpTall(Prop p) => p.Rig.Box.Length == 6 ? (p.Rig.Lies ? p.Rig.Box[4] - p.Rig.Box[1] : p.Rig.Box[5] - p.Rig.Box[2]) * p.Size : .2f;
 
     /// <summary>On a player, an NPC, a pet: it'd hang in the air once they've gone.</summary>
     private bool RpOnSomeone(Vector3 spot) {
@@ -214,8 +214,8 @@ public sealed partial class Plugin {
     }
 
     /// <summary>That near a bone of theirs.</summary>
-    private static bool NearBones(nint who, Vector3 spot, float within) => NearBones(BonesOf(who), spot, within);
-    private static bool NearBones((Vector3 A, Vector3 B)[] bones, Vector3 spot, float within) {
+    internal static bool NearBones(nint who, Vector3 spot, float within) => NearBones(BonesOf(who), spot, within);
+    internal static bool NearBones((Vector3 A, Vector3 B)[] bones, Vector3 spot, float within) {
         foreach(var (a, b) in bones) {
             if(a.Y > spot.Y + within && b.Y > spot.Y + within || a.Y < spot.Y - within && b.Y < spot.Y - within) continue;
             if(SegmentTo(spot, a, b) <= within) return true;
@@ -223,7 +223,7 @@ public sealed partial class Plugin {
         return false;
     }
     /// <summary>Their bones where they are now, from each to the next.</summary>
-    private static unsafe (Vector3 A, Vector3 B)[] BonesOf(nint who) {
+    internal static unsafe (Vector3 A, Vector3 B)[] BonesOf(nint who) {
         var draw = ((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)who)->DrawObject;
         if(draw == null || draw->Object.GetObjectType() != ObjectType.CharacterBase || ModelPose((nint)draw, out var skeleton) is var pose && pose == null) return Array.Empty<(Vector3, Vector3)>();
         var root = skeleton->Transform;
@@ -240,7 +240,7 @@ public sealed partial class Plugin {
         return all.ToArray();
     }
 
-    private static float SegmentTo(Vector3 p, Vector3 a, Vector3 b) {
+    internal static float SegmentTo(Vector3 p, Vector3 a, Vector3 b) {
         var way = b - a;
         var t = way.LengthSquared() < 1e-10f ? 0 : Math.Clamp(Vector3.Dot(p - a, way) / way.LengthSquared(), 0, 1);
         return Vector3.Distance(p, a + way * t);

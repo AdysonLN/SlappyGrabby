@@ -7,7 +7,7 @@ namespace GrabbySlappy;
 
 public sealed partial class Plugin
 {
-    private static float[]? AccentShape(Gesture kind, int side) => kind switch
+    internal static float[]? AccentShape(Gesture kind, int side) => kind switch
     {
         Gesture.Beckon => GestureShape(Gesture.Hook, side),
         Gesture.Money => GestureShape(Gesture.Rub, side),
@@ -16,7 +16,7 @@ public sealed partial class Plugin
         _ => null
     };
 
-    private static SignTarget SocialTarget(SignChoice s, float time, float sway)
+    internal static SignTarget SocialTarget(SignChoice s, float time, float sway)
     {
         float Beat(float period, float rise, float hold, float fall)
         {
@@ -62,10 +62,10 @@ public sealed partial class Plugin
         return t with { Offset = t.Offset + new Vector3(s.Width, s.Height, s.Reach) * .01f, Tilt = t.Tilt + s.Tilt };
     }
 
-    private static bool AtFace(Gesture g) => g is Gesture.Salute or Gesture.CallMe or Gesture.Shush or Gesture.Thinking
+    internal static bool AtFace(Gesture g) => g is Gesture.Salute or Gesture.CallMe or Gesture.Shush or Gesture.Thinking
         or Gesture.Facepalm or Gesture.ChefKiss or Gesture.BlowKiss or Gesture.Watching or Gesture.Frame or Gesture.Gasp or Gesture.CheekHook;
 
-    private static (Vector3 Wrist, Vector3 Fingers, Vector3 Palm, Vector3 Contact) SocialContact(
+    internal static (Vector3 Wrist, Vector3 Fingers, Vector3 Palm, Vector3 Contact) SocialContact(
         SignArm arm, float hand, Vector3 lips, Quaternion head, Vector3? landmark = null, Vector3? digit = null)
     {
         var g = arm.Choice.Kind;
@@ -112,7 +112,7 @@ public sealed partial class Plugin
     }
     private string PointState(SignChoice s) => s.Kind == Gesture.Point && PointAim() is { } v && float.IsFinite(v.LengthSquared())
         ? FormattableString.Invariant($",\"hspa\":[{v.X:0.###},{v.Y:0.###},{v.Z:0.###}]") : "";
-    private static Vector3? ReadPoint(JsonElement d)
+    internal static Vector3? ReadPoint(JsonElement d)
     {
         if (d.TryGetProperty("hspa", out var a) && a.ValueKind == JsonValueKind.Array && a.GetArrayLength() == 3 &&
             a[0].NumSingle(out var x) && a[1].NumSingle(out var y) && a[2].NumSingle(out var z))
@@ -154,7 +154,7 @@ public sealed partial class Plugin
         return 0;
     }
 
-    private static int GestureLook(Gesture kind) => kind switch
+    internal static int GestureLook(Gesture kind) => kind switch
     {
         Gesture.Salute => 106,
         Gesture.FingerGuns => 205,

@@ -41,7 +41,7 @@ public sealed partial class Plugin : IDalamudPlugin {
 
     // the game's render call, after animation has posed the characters (the same place Customize+ edits bones)
     private const string RenderSignature = "E8 ?? ?? ?? ?? 48 81 C3 ?? ?? ?? ?? BF ?? ?? ?? ?? 33 ED";
-    private delegate nint RenderDelegate(nint a1, nint a2, nint a3, int a4);
+    internal delegate nint RenderDelegate(nint a1, nint a2, nint a3, int a4);
 
     // (yours - or, on the thread drawing the DPS window for a GPose actor, for just that while, theirs: GposeProfiles.cs.
     // Only that thread sees theirs - the bone update and everything else go on with yours)

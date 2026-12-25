@@ -43,11 +43,11 @@ public sealed partial class Plugin {
         _ => PatsOn(actor),
     };
 
-    private static float PatEase(float x) { x = Math.Clamp(x, 0f, 1f); return x * x * (3 - 2 * x); }
+    internal static float PatEase(float x) { x = Math.Clamp(x, 0f, 1f); return x * x * (3 - 2 * x); }
 
     /// <summary>The wrist through a tap (as the example): its angle (degrees, the fingers from straight down - + toward
     /// the body) and how far up the hand is (0..1). Harder: cocked back further.</summary>
-    private static (float Angle, float Lift) PatMotion(double phase, float hard) {
+    internal static (float Angle, float Lift) PatMotion(double phase, float hard) {
         var u = (float)(phase / (Math.PI * 2));
         u -= MathF.Floor(u);
         var cock = PatRestAngle + PatCockAngle * (0.4f + 1.2f * hard);
@@ -90,7 +90,7 @@ public sealed partial class Plugin {
 
     /// <summary>(Posing a tapping hand, its own model space) the palm's spot, facing and fingers from the wrist's spot,
     /// the body's front and up there. The shoulder: which side of the middle this hand keeps to.</summary>
-    private static void PatHandPose(HandHold hold, Vector3 wrist, Vector3 front, Vector3 up, Vector3 shoulder, float unit,
+    internal static void PatHandPose(HandHold hold, Vector3 wrist, Vector3 front, Vector3 up, Vector3 shoulder, float unit,
         out Vector3 palmAt, out Vector3 palmFace, out Vector3 fingers) {
         var size = Math.Clamp(hold.Size, 0.3f, 3f) * unit;
         var hard = Math.Clamp(hold.StrokeAmount, 0.1f, 1f);
@@ -140,7 +140,7 @@ public sealed partial class Plugin {
     // The shaft: its middle bone swung back toward the body ~16.5 degrees in 2 frames of the 30, back over 15. The balls:
     // from the hit, back and down most 8 frames on (frame 21), settled by frame 30.
     private const float PatShaftKick = 16.5f, PatBallsKick = 14f;
-    private sealed record PatKick(double At, double Period, float Hard);
+    internal sealed record PatKick(double At, double Period, float Hard);
     private readonly Dictionary<nint, PatKick> patKicks = new();
     private readonly Dictionary<nint, (float Shaft, float Balls, Vector3 ShaftEnd, Vector3 BallL)> patKicksWritten = new();
     private readonly HashSet<int> patTouched = new();

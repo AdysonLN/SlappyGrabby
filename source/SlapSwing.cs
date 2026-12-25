@@ -12,20 +12,20 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     /// <summary>Speed at the hit (m/s); from the click to it, the strike itself (s); the body turned away before (degrees); on the skin
     /// (s); the wrist kicked back (degrees); home (s); how far round from its own side it comes (degrees).</summary>
-    private readonly record struct SlapKind(float Speed, float Takes, float Strike, float Turn, float Stays, float Kick, float Back, float Round);
+    internal readonly record struct SlapKind(float Speed, float Takes, float Strike, float Turn, float Stays, float Kick, float Back, float Round);
     private static readonly SlapKind SlapLight = new(3, .30f, .10f, 4, .025f, 22, .45f, 7), SlapNormal = new(6, .36f, .11f, 8, .035f, 34, .55f, 11);
     private const float SlapAgainNormal = .24f, SlapAgainLight = .22f;   // (clicked again before the arm's home: from where it is)
     private const float SlapUpper = .46f, SlapElbow = .42f, SlapWrist = .13f;   // (who does how much of the speed)
     private const float SlapArmLength = .4604f;                              // (the arm it was worked out with, metres)
 
     /// <summary>Which one it is: by where it lands - so pairs have the same without being told.</summary>
-    private static SlapKind SlapKindFor(ZoneKind zone) => zone is ZoneKind.Penis or ZoneKind.Balls ? SlapLight : SlapNormal;
+    internal static SlapKind SlapKindFor(ZoneKind zone) => zone is ZoneKind.Penis or ZoneKind.Balls ? SlapLight : SlapNormal;
 
     /// <summary>The arm on the spot, in metres of the arm it was worked out with; its own side is +X.</summary>
-    private readonly record struct SlapArm(Vector3 Shoulder, Vector3 Elbow, Vector3 Wrist, Vector3 Fingers, Vector3 Palm, Vector3 PalmAt);
+    internal readonly record struct SlapArm(Vector3 Shoulder, Vector3 Elbow, Vector3 Wrist, Vector3 Fingers, Vector3 Palm, Vector3 PalmAt);
 
     /// <summary>One slap: its times, and how fast each joint goes at the hit.</summary>
-    private sealed class SlapSwing {
+    internal sealed class SlapSwing {
         private const float D = MathF.PI / 180;
         public SlapKind Kind;
         public float After;                                    // (since the hit)
@@ -96,13 +96,13 @@ public sealed partial class Plugin {
         public float Fingers(bool hit, float t) => !hit ? 20 * SmoothStep(Math.Clamp(t / .09f, 0, 1)) : t < .04f ? -7 * MathF.Sin(MathF.PI * t / .04f) : 14 * SmoothStep(Math.Clamp((t - .04f) / .2f, 0, 1));
     }
 
-    private static Vector3 SlapHinge(Vector3 upper, Vector3 fore, Vector3 out_) {
+    internal static Vector3 SlapHinge(Vector3 upper, Vector3 fore, Vector3 out_) {
         var hinge = Vector3.Cross(upper, fore);
         return hinge.Length() > .05f ? Vector3.Normalize(hinge) : SafeNormal(Vector3.Cross(upper, out_), Vector3.UnitX);
     }
 
     /// <summary>A slap's time on. True: this frame's the hit - drawn just there, whatever the frame rate.</summary>
-    private static bool SlapStep(HandHold hold, float dt) {
+    internal static bool SlapStep(HandHold hold, float dt) {
         var swing = hold.Swing ??= SlapSwing.For(SlapKindFor(ZoneDef.All[hold.Zone].Kind), hold.SlapGroup ? hold.SlapId - hold.Side : hold.SlapId, false);
         if(hold.SlapHit) {
             swing.After += dt;

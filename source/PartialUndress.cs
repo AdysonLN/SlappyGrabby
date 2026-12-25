@@ -36,7 +36,7 @@ public sealed partial class Plugin {
     private static readonly (string Equip, int Slot, char Letter)[] GearModels = { ("Head", 3, 'm'), ("Body", 4, 't'), ("Hands", 5, 'g'), ("Legs", 7, 'd'), ("Feet", 8, 's') };
     private static readonly Regex SkinMaterial = new(@"mt_c\d{4}b\d{4}", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
-    private sealed class PartialLookup {
+    internal sealed class PartialLookup {
         public DateTime AskedAt, StartedAt = DateTime.UtcNow;
         public int Slot;                               // (the slot asked for: what comes off when no part is found)
         public volatile bool Done;
@@ -47,22 +47,22 @@ public sealed partial class Plugin {
 
     /// <summary>A mod option that hides the piece under the hand: switched on (or off) as a temporary setting.</summary>
     /// Previous: a Single group's choice before (null: a Multi / IMC option switched on or off).
-    private sealed record PartialOption(int Slot, int Model, string Mod, string ModName, string Group, Guid GroupId, string Option, Guid OptionId, bool On, bool NamesSafe,
+    internal sealed record PartialOption(int Slot, int Model, string Mod, string ModName, string Group, Guid GroupId, string Option, Guid OptionId, bool On, bool NamesSafe,
         string Attribute, string File, string[] Attributes, string? Previous, Guid PreviousId);
 
     // the gear model as worn, to weigh a pick by: its attribute names, those on now, its clothing pieces (each submesh's
     // attributes; skin ones left out) other than the one under the hand, and its IMC attribute letter
-    private sealed record PartialModel(string[] Names, uint On, uint[] Pieces, char Letter);
+    internal sealed record PartialModel(string[] Names, uint On, uint[] Pieces, char Letter);
 
-    private readonly record struct PartialPiece(string Equip, int Id, int Variant, int Race);
+    internal readonly record struct PartialPiece(string Equip, int Id, int Variant, int Race);
 
     private readonly Dictionary<string, PartialLookup> partialLookups = new();   // pairs' asks: by their sync code
     private PartialLookup? partialSelf;                                           // your own undress key
     // the options switched (your collection may change before redress): whose setting each went into - ours, or
     // Glamourer's -, whether that setting inherited from the parent collections before, and the setting right after
-    private sealed record PartialSwitch(Guid Collection, string Mod, string ModName, Guid GroupId, string Group, Guid OptionId, string Option, bool On,
+    internal sealed record PartialSwitch(Guid Collection, string Mod, string ModName, Guid GroupId, string Group, Guid OptionId, string Option, bool On,
         string? Previous, Guid PreviousId, string Source, bool Inherit, TempSetting? After);
-    private enum PutBack { Nothing, SwitchBack, Tell }
+    internal enum PutBack { Nothing, SwitchBack, Tell }
     private readonly List<PartialSwitch> partialSwitches = new();
     private const string PartialSource = "Slappy & Grabby";                       // (the name Penumbra shows on our temporary settings)
     // whose temporary settings an option can be switched inside, by the name Penumbra shows: Penumbra never tells a
@@ -221,7 +221,7 @@ public sealed partial class Plugin {
 
     /// <summary>The model to weigh a pick by: its clothing pieces other than the one under the hand (each distinct set of
     /// submesh attributes that can be hidden; skin ones left out).</summary>
-    private static PartialModel WeighModel(MdlReader mdl, uint parts, uint on, char letter) {
+    internal static PartialModel WeighModel(MdlReader mdl, uint parts, uint on, char letter) {
         var pieces = new HashSet<uint>();
         foreach(var mesh in mdl.Meshes)
             if(!SkinMaterial.IsMatch(mesh.Material)) foreach(var other in mesh.Pieces) if(other != 0 && other != parts) pieces.Add(other);
@@ -239,7 +239,7 @@ public sealed partial class Plugin {
 
     /// <summary>An .imc file's attributes for one part (head 0 .. feet 4) and variant. Penumbra's ImcFile: the default
     /// block, then one per variant, an entry of 6 bytes per part; the attributes in the u16 at +2.</summary>
-    private static ushort? ImcMask(byte[]? data, int part, int variant) {
+    internal static ushort? ImcMask(byte[]? data, int part, int variant) {
         if(data == null || data.Length < 4 || part < 0 || variant < 0) return null;
         var count = BitConverter.ToUInt16(data, 0);
         var partMask = BitConverter.ToUInt16(data, 2);
@@ -309,7 +309,7 @@ public sealed partial class Plugin {
 
     /// <summary>A piece's attributes something can switch off: the gear's variant ones (atr_tv_a..j for a top) and
     /// Penumbra's atrx_ ones.</summary>
-    private static List<string> Switchable(MdlReader mdl, uint parts, char letter) {
+    internal static List<string> Switchable(MdlReader mdl, uint parts, char letter) {
         var switchable = new List<string>();
         for(var b = 0; b < mdl.Attributes.Length && b < 32; b++) {
             if((parts & (1u << b)) == 0) continue;
@@ -326,7 +326,7 @@ public sealed partial class Plugin {
     /// or swaps switched - a Multi / IMC one on or off, a Single group's choice to another such option - kept if the
     /// piece ends up hidden once the mods' priorities have had their say. The one hiding or showing the fewest other
     /// pieces of the model wins, then the one with the fewest other changes. Single groups: only with the model.</summary>
-    private static (string Mod, string ModName, string Group, Guid GroupId, string Option, Guid OptionId, bool On, bool NamesSafe, string Attribute, string? Previous, Guid PreviousId,
+    internal static (string Mod, string ModName, string Group, Guid GroupId, string Option, Guid OptionId, bool On, bool NamesSafe, string Attribute, string? Previous, Guid PreviousId,
         long Cost)? PickOption(Dictionary<string, (ModMeta Meta, int Priority, Dictionary<string, List<string>> Options, bool Temporary)> mods, PartialPiece piece,
         List<string> switchable, HashSet<string> locked, ushort? vanilla, PartialModel? model) {
         (string, string, string, Guid, string, Guid, bool, bool, string, string?, Guid, long)? pick = null;
@@ -394,7 +394,7 @@ public sealed partial class Plugin {
 
     /// <summary>How many of the model's other clothing pieces an option switch hides, and shows: its IMC attributes as
     /// the item's IMC entry changes, its atrx_ ones as the mods' say on each changes, everything else as it is now.</summary>
-    private static (int Hides, int Shows) OtherPiecesChanged(PartialModel model, PartialPiece piece, ModMeta meta, Func<MetaGroup, MetaOption, bool> on, string dir, int priority,
+    internal static (int Hides, int Shows) OtherPiecesChanged(PartialModel model, PartialPiece piece, ModMeta meta, Func<MetaGroup, MetaOption, bool> on, string dir, int priority,
         ushort? maskNow, ushort? maskAfter, ushort? vanilla, Func<string, Dictionary<string, (int Priority, ushort? Imc, bool?[] Atr)>> says) {
         var after = model.On;
         for(var k = 0; k < model.Names.Length && k < 32; k++) {
@@ -412,11 +412,11 @@ public sealed partial class Plugin {
         return (model.Pieces.Count(p => Drawn(p, model.On) && !Drawn(p, after)), model.Pieces.Count(p => !Drawn(p, model.On) && Drawn(p, after)));
     }
 
-    private static int BitCount(uint v) => System.Numerics.BitOperations.PopCount(v);
+    internal static int BitCount(uint v) => System.Numerics.BitOperations.PopCount(v);
 
     /// <summary>For the log when no option is found: the piece as looked up, each attribute's say now and every mod
     /// naming it (or the item at all) with how the lookup saw it.</summary>
-    private static string ExplainMiss(Dictionary<string, (ModMeta Meta, int Priority, Dictionary<string, List<string>> Options, bool Temporary)> mods,
+    internal static string ExplainMiss(Dictionary<string, (ModMeta Meta, int Priority, Dictionary<string, List<string>> Options, bool Temporary)> mods,
         PartialPiece piece, List<string> switchable, HashSet<string> locked, ushort? vanilla) {
         var parts = new List<string> { $"{piece.Equip} e{piece.Id:D4} v{piece.Variant} race {piece.Race}, {mods.Count} mods on, game's own IMC {vanilla?.ToString() ?? "-"}" };
         string Seen(string dir) {
@@ -447,7 +447,7 @@ public sealed partial class Plugin {
     /// then. Penumbra: an IMC entry goes to the mod with the highest priority (none: the game's own); atrx_ entries the
     /// same per how specific they are, the most specific one deciding (none: shown). Two mods of one priority saying
     /// different things: which one wins depends on the order Penumbra loaded them in - can't tell, not hidden.</summary>
-    private static (bool Hidden, ushort? Imc) Decide(Dictionary<string, (int Priority, ushort? Imc, bool?[] Atr)> says, string? swapped, int swappedPriority,
+    internal static (bool Hidden, ushort? Imc) Decide(Dictionary<string, (int Priority, ushort? Imc, bool?[] Atr)> says, string? swapped, int swappedPriority,
         ushort? swappedImc, bool?[] swappedAtr, int bit, ushort? vanilla) {
         ushort? imc = null;
         var imcPriority = int.MinValue;
@@ -476,7 +476,7 @@ public sealed partial class Plugin {
     /// <summary>One mod's own say on the piece with these options on: its IMC attributes for the item (null: none) and
     /// its entries for that atrx_ attribute by how specific they are (0 most). Penumbra's order inside a mod: groups by
     /// priority (the later first on a tie), options by priority, the mod's default part last; the first to name a thing has it.</summary>
-    private static (ushort? Imc, bool?[] Atr) ModSay(ModMeta meta, Func<MetaGroup, MetaOption, bool> on, PartialPiece piece, string attribute) {
+    internal static (ushort? Imc, bool?[] Atr) ModSay(ModMeta meta, Func<MetaGroup, MetaOption, bool> on, PartialPiece piece, string attribute) {
         ushort? imc = null;
         var atr = new bool?[6];
         void Take(MetaEdit e) {
@@ -513,13 +513,13 @@ public sealed partial class Plugin {
 
     /// <summary>How specific an atrx_ entry is for the piece (Penumbra's order: slot + item + race, slot + item, slot +
     /// race, race, slot, everything); -1: not for it.</summary>
-    private static int AtrRank(MetaEdit e, PartialPiece piece) {
+    internal static int AtrRank(MetaEdit e, PartialPiece piece) {
         bool slot = e.Slot.Length > 0, id = e.Id >= 0, race = e.GenderRace != 0;
         if(slot && e.Slot != piece.Equip || id && (!slot || e.Id != piece.Id) || race && e.GenderRace != piece.Race) return -1;
         return slot ? id ? race ? 0 : 1 : race ? 2 : 4 : race ? 3 : 5;
     }
 
-    private static bool IsOn(Dictionary<string, List<string>> options, MetaGroup group, MetaOption option) {
+    internal static bool IsOn(Dictionary<string, List<string>> options, MetaGroup group, MetaOption option) {
         foreach(var (name, on) in options)
             if(string.Equals(name, group.Name, StringComparison.OrdinalIgnoreCase)) return on.Contains(option.Name);
         return false;
@@ -655,27 +655,27 @@ public sealed partial class Plugin {
 
     /// <summary>Whether a mod's temporary setting is one an option can't be switched inside: Penumbra said no (a key
     /// above 0), its owner's key isn't known, or it's someone else's and Penumbra can't switch one option (no presets).</summary>
-    private static bool LeftAlone(int code, string holder, bool presets) =>
+    internal static bool LeftAlone(int code, string holder, bool presets) =>
         code != 0 || !PartialOwners.ContainsKey(holder) || !presets && holder != PartialSource;
 
     /// <summary>What redress does with one switched option, from the mod's temporary setting now: switch it back when
     /// that setting is still just as we left it (ours aside: they go with our key); tell when it has changed since with
     /// the option still switched, or Penumbra hides it from us (a key above 0); else nothing - the setting's gone, the
     /// option's back, or it inherits now (what's stored isn't in effect).</summary>
-    private static PutBack PutBackStep(int code, TempSetting? held, string holder, PartialSwitch s) {
+    internal static PutBack PutBackStep(int code, TempSetting? held, string holder, PartialSwitch s) {
         if(code == 19) return PutBack.Tell;
         if(code != 0 || held is not { } now || holder == PartialSource || now.Inherit || !IsSwitched(now.Options, s)) return PutBack.Nothing;
         return holder == s.Source && PartialOwners.ContainsKey(holder) && s.After is { } after && SameSetting(now, after) ? PutBack.SwitchBack : PutBack.Tell;
     }
 
     /// <summary>Whether that option is still as we switched it, in a temporary setting's options.</summary>
-    private static bool IsSwitched(Dictionary<string, List<string>> options, PartialSwitch s) {
+    internal static bool IsSwitched(Dictionary<string, List<string>> options, PartialSwitch s) {
         foreach(var (group, on) in options)
             if(string.Equals(group, s.Group, StringComparison.OrdinalIgnoreCase)) return on.Contains(s.Option) == s.On;
         return !s.On;
     }
 
-    private static bool SameSetting(TempSetting a, TempSetting b) {
+    internal static bool SameSetting(TempSetting a, TempSetting b) {
         if(a.Inherit != b.Inherit || a.Enabled != b.Enabled || a.Priority != b.Priority || a.Options.Count != b.Options.Count) return false;
         foreach(var (group, on) in a.Options)
             if(!b.Options.TryGetValue(group, out var other) || !on.ToHashSet().SetEquals(other)) return false;
@@ -709,7 +709,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Whether that attribute is off on that gear model now (null: the model there isn't that file any more).</summary>
-    private static unsafe bool? PieceHidden(nint actor, int modelSlot, string file, string[] attributes, string attribute) {
+    internal static unsafe bool? PieceHidden(nint actor, int modelSlot, string file, string[] attributes, string attribute) {
         var draw = ((GameCharacter*)actor)->GameObject.DrawObject;
         if(draw == null || draw->Object.GetObjectType() != ObjectType.CharacterBase) return null;
         var characterBase = (CharacterBase*)draw;
@@ -726,9 +726,9 @@ public sealed partial class Plugin {
 
     // ---------------------------------------------------------------- a mod's meta.json (what its options change)
 
-    private sealed record MetaEdit(bool Imc, string ObjectType, string Slot, int Id, int Variant, ushort Mask, string Attribute, int GenderRace, bool Shown);
+    internal sealed record MetaEdit(bool Imc, string ObjectType, string Slot, int Id, int Variant, ushort Mask, string Attribute, int GenderRace, bool Shown);
 
-    private sealed class MetaOption {
+    internal sealed class MetaOption {
         public string Name = string.Empty;
         public Guid Id;
         public int Priority, Index, Changes;          // (Changes: its meta edits, any kind)
@@ -738,7 +738,7 @@ public sealed partial class Plugin {
         public readonly List<MetaEdit> Edits = new();
     }
 
-    private sealed class MetaGroup {
+    internal sealed class MetaGroup {
         public string Name = string.Empty, Type = string.Empty;
         public Guid Id;
         public int Priority, Index;
@@ -754,7 +754,7 @@ public sealed partial class Plugin {
         public bool ImcFor(PartialPiece piece) => ImcType == "Equipment" && ImcSlot == piece.Equip && ImcId == piece.Id && (AllVariants || ImcVariant == piece.Variant);
     }
 
-    private sealed class ModMeta {
+    internal sealed class ModMeta {
         public string Name = string.Empty;
         public readonly List<MetaGroup> Groups = new();
         public readonly List<MetaEdit> Default = new();
@@ -770,7 +770,7 @@ public sealed partial class Plugin {
     private static readonly ConcurrentDictionary<string, (DateTime Written, ModMeta? Meta)> modMetas = new();
 
     /// <summary>A mod's groups, options and meta edits (its meta.json; an old mod's group_*.json too) - kept until a file changes.</summary>
-    private static ModMeta? ReadModMeta(string folder) {
+    internal static ModMeta? ReadModMeta(string folder) {
         var file = Path.Combine(folder, "meta.json");
         DateTime written;
         try {
@@ -849,14 +849,14 @@ public sealed partial class Plugin {
         return meta;
     }
 
-    private static JsonDocument ParseJson(string file) {
+    internal static JsonDocument ParseJson(string file) {
         var bytes = File.ReadAllBytes(file);
         var start = bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF ? 3 : 0;   // (a byte order mark)
         return JsonDocument.Parse(bytes.AsMemory(start), new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
     }
 
     /// <summary>A container's IMC and Atr edits (the others only counted).</summary>
-    private static void ReadEdits(JsonElement container, List<MetaEdit> into, out int count) {
+    internal static void ReadEdits(JsonElement container, List<MetaEdit> into, out int count) {
         count = 0;
         if(container.ValueKind != JsonValueKind.Object || !container.TryGetProperty("Manipulations", out var list) || list.ValueKind != JsonValueKind.Array) return;
         foreach(var m in list.EnumerateArray()) {
@@ -876,22 +876,22 @@ public sealed partial class Plugin {
         }
     }
 
-    private static string MetaStr(JsonElement e, string name) =>
+    internal static string MetaStr(JsonElement e, string name) =>
         e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? string.Empty : string.Empty;
 
-    private static int MetaNum(JsonElement e, string name, int fallback) {
+    internal static int MetaNum(JsonElement e, string name, int fallback) {
         if(e.ValueKind != JsonValueKind.Object || !e.TryGetProperty(name, out var v)) return fallback;
         if(v.ValueKind == JsonValueKind.Number && v.TryGetInt64(out var n)) return (int)n;
         if(v.ValueKind == JsonValueKind.String && int.TryParse(v.GetString(), out var s)) return s;   // (some writers put ids as text)
         return fallback;
     }
 
-    private static bool MetaFlag(JsonElement e, string name) => e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.True;
+    internal static bool MetaFlag(JsonElement e, string name) => e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.True;
 
-    private static bool MetaHas(JsonElement e, string name) =>
+    internal static bool MetaHas(JsonElement e, string name) =>
         e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind is not (JsonValueKind.Null or JsonValueKind.Undefined);
 
-    private static bool MetaNotEmpty(JsonElement e, string name) =>
+    internal static bool MetaNotEmpty(JsonElement e, string name) =>
         e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) &&
         (v.ValueKind == JsonValueKind.Object && v.EnumerateObject().Any() || v.ValueKind == JsonValueKind.Array && v.GetArrayLength() > 0);
 }

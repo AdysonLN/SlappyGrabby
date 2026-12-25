@@ -27,7 +27,7 @@ public sealed partial class Plugin {
 
     /// <summary>How far (degrees) a bone's turned past its range and <paramref name="room"/> - its twist or its bend,
     /// whichever's further out; 0 inside. For the hands: a reach that takes the shoulder past it is let go of for now.</summary>
-    private static unsafe float JointOver(Body body, hkaPose* pose, string name, float room) {
+    internal static unsafe float JointOver(Body body, hkaPose* pose, string name, float room) {
         var entry = Array.FindIndex(JointLimitTable, e => e.Bone == name);
         if(entry < 0 || pose == null || pose->Skeleton == null) return 0f;
         var index = BoneIndex(body, pose, name);
@@ -44,7 +44,7 @@ public sealed partial class Plugin {
 
     /// <summary>How near and far a wrist may be from its shoulder, for an arm of these two lengths (pose units): false for
     /// an arm read wrong - a skeleton mid-redraw reads bones kilometres long, and "nearest" came out past "furthest".</summary>
-    private static bool ArmRange(float upper, float fore, float reachShare, out float near, out float far) {
+    internal static bool ArmRange(float upper, float fore, float reachShare, out float near, out float far) {
         far = (upper + fore) * reachShare;
         near = 0f;
         if(!float.IsFinite(upper) || !float.IsFinite(fore) || upper < 0.02f || fore < 0.02f || upper > ArmBoneMost || fore > ArmBoneMost) return false;
@@ -55,7 +55,7 @@ public sealed partial class Plugin {
 
     /// <summary>The nearest a wrist may come to its shoulder: the elbow folded no further than the game's own arms ever
     /// fold it (138 degrees) and a little.</summary>
-    private static float ElbowNearest(float upper, float fore) {
+    internal static float ElbowNearest(float upper, float fore) {
         const float mostFold = (138f + 10f) * MathF.PI / 180f;
         var inside = MathF.PI - mostFold;   // (the angle between the two halves of the arm at the elbow)
         var near = MathF.Sqrt(MathF.Max(upper * upper + fore * fore - 2f * upper * fore * MathF.Cos(inside), 0f));

@@ -84,7 +84,7 @@ public sealed partial class Plugin {
 
     /// <summary>Every method of an assembly, and what it uses of generic ones made with structs (List&lt;Target&gt;.Add): no assembly has those compiled.</summary>
     /// <returns>With the types a generic one is made with.</returns>
-    private static List<(MethodBase Method, RuntimeTypeHandle[]? With)> WarmMethods(Assembly of) {
+    internal static List<(MethodBase Method, RuntimeTypeHandle[]? With)> WarmMethods(Assembly of) {
         var found = new List<(MethodBase Method, RuntimeTypeHandle[]? With, int Size)>();
         const BindingFlags all = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
         foreach(var type in of.GetTypes()) {

@@ -75,7 +75,7 @@ public sealed partial class Plugin {
         return real;
     }
 
-    private sealed class LedOne {
+    internal sealed class LedOne {
         public Vector3 At;              // where they're drawn (world)
         public Vector3 Moved;           // how they move (world, per second; eased)
         public float Apart;             // how far from you they stay (as when it started - closer with a big height gap)
@@ -668,7 +668,7 @@ public sealed partial class Plugin {
 
     /// <summary>The ground under a spot: the game's collision, straight down from a little above <paramref name="near"/>
     /// (a stair or two up) - null: none (a drop, a hole).</summary>
-    private static unsafe float? FloorUnder(Vector3 spot, float near) {
+    internal static unsafe float? FloorUnder(Vector3 spot, float near) {
         var origin = new Vector3(spot.X, near + 1.6f, spot.Z);
         if(!FFXIVClientStructs.FFXIV.Common.Component.BGCollision.BGCollisionModule.RaycastMaterialFilter(origin, new Vector3(0, -1, 0), out var hit, 6f)) return null;
         return float.IsFinite(hit.Point.Y) ? hit.Point.Y : null;
@@ -772,9 +772,9 @@ public sealed partial class Plugin {
         return false;
     }
 
-    private static Vector3 Horizontal(Vector3 v) => new(v.X, 0, v.Z);
+    internal static Vector3 Horizontal(Vector3 v) => new(v.X, 0, v.Z);
 
-    private static float TurnToward(float from, float to, float most) {
+    internal static float TurnToward(float from, float to, float most) {
         var d = to - from;
         while(d > MathF.PI) d -= 2 * MathF.PI;
         while(d < -MathF.PI) d += 2 * MathF.PI;
@@ -1040,7 +1040,7 @@ public sealed partial class Plugin {
         l.Written = write;
     }
 
-    private static float WrapAngle(float a) {
+    internal static float WrapAngle(float a) {
         // (no loops: a huge number (a pair's bad data) can't be brought in by subtracting turns - it would never end)
         if(!float.IsFinite(a)) return 0;
         return MathF.IEEERemainder(a, 2 * MathF.PI);
@@ -1064,7 +1064,7 @@ public sealed partial class Plugin {
         }
     }
 
-    private static unsafe string Playing(CharacterStruct* character) {
+    internal static unsafe string Playing(CharacterStruct* character) {
         var list = new List<string>();
         for(uint i = 0; i < 14; i++) { var t = character->Timeline.TimelineSequencer.GetSlotTimeline(i); if(t != 0) list.Add($"{i}:{t}"); }
         return string.Join(" ", list);
@@ -1096,12 +1096,12 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The animation slot playing that timeline (-1: none).</summary>
-    private static unsafe int SlotOf(CharacterStruct* character, ushort timeline) {
+    internal static unsafe int SlotOf(CharacterStruct* character, ushort timeline) {
         for(uint i = 0; i < 14; i++) if(character->Timeline.TimelineSequencer.GetSlotTimeline(i) == timeline) return (int)i;
         return -1;
     }
 
-    private static unsafe void LockAnim(CharacterStruct* character, LedOne l) {
+    internal static unsafe void LockAnim(CharacterStruct* character, LedOne l) {
         if(l.Locked) return;
         l.WasMode = character->Mode;
         l.WasParam = character->ModeParam;
@@ -1111,7 +1111,7 @@ public sealed partial class Plugin {
         l.Locked = true;
     }
 
-    private static unsafe void UnlockAnim(CharacterStruct* character, LedOne l) {
+    internal static unsafe void UnlockAnim(CharacterStruct* character, LedOne l) {
         if(!l.Locked) return;
         l.Locked = false;
         character->Timeline.BaseOverride = 0;
@@ -1140,7 +1140,7 @@ public sealed partial class Plugin {
     // An NPC you lead off is only drawn while you're near where it really is (the game drops it further away). So a
     // copy made on your side (its look as the game has it - vanilla, nothing to sync) takes over while you lead it:
     // the real one is hidden where it stands, the copy walks with you, and letting go puts the real one back.
-    private sealed class NpcClone {
+    internal sealed class NpcClone {
         public nint Original, Clone;
         public ushort Index;
         public uint EntityId, BaseId, Territory;
@@ -1173,7 +1173,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>An NPC's look, as the game has it (enough to make it again anywhere).</summary>
-    private sealed class NpcLook {
+    internal sealed class NpcLook {
         public int ModelChara, ModelSkeleton;
         public CustomizeData Customize;
         public readonly EquipmentModelId[] Equipment = new EquipmentModelId[10];
@@ -1181,7 +1181,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A copy you were holding by the hand through a teleport: made again on the other side.</summary>
-    private sealed class Travel {
+    internal sealed class Travel {
         public NpcLook Look = new();
         public int HandSide, HandZone;
         public float Side, Apart;
@@ -1191,7 +1191,7 @@ public sealed partial class Plugin {
     private readonly List<Travel> travelling = new();
     private bool wasSwimming;
 
-    private static unsafe NpcLook LookOf(CharacterStruct* source) {
+    internal static unsafe NpcLook LookOf(CharacterStruct* source) {
         var look = new NpcLook {
             ModelChara = source->ModelContainer.ModelCharaId, ModelSkeleton = source->ModelContainer.ModelSkeletonId,
             Customize = source->DrawData.CustomizeData,
@@ -1202,7 +1202,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The copy's look (body and gear) is the NPC's.</summary>
-    private static unsafe bool LooksRight(CharacterStruct* clone, NpcLook look) {
+    internal static unsafe bool LooksRight(CharacterStruct* clone, NpcLook look) {
         var wanted = look.Customize;
         var a = (byte*)&wanted;
         var b = (byte*)&clone->DrawData.CustomizeData;
@@ -1217,7 +1217,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Puts a look on a copy (before it's first drawn).</summary>
-    private static unsafe void ApplyLook(CharacterStruct* clone, NpcLook look) {
+    internal static unsafe void ApplyLook(CharacterStruct* clone, NpcLook look) {
         clone->ModelContainer.ModelCharaId = look.ModelChara;
         clone->ModelContainer.ModelSkeletonId = look.ModelSkeleton;
         clone->DrawData.CustomizeData = look.Customize;
@@ -1284,7 +1284,7 @@ public sealed partial class Plugin {
     private const int MadeSlots = 240;   // (the ones the game makes characters in)
 
     /// <summary>A new character of ours, in the first free slot past GPose's: its slot (0xFFFFFFFF: none free).</summary>
-    private static unsafe uint MakeCharacter(ClientObjectManager* com) {
+    internal static unsafe uint MakeCharacter(ClientObjectManager* com) {
         for(var slot = GposeSlots; slot < MadeSlots; slot++)
             if(com->BattleCharas[slot].ObjectKind == ObjectKind.None) {
                 CrashNote.Now?.Object("making a character");
@@ -1299,14 +1299,14 @@ public sealed partial class Plugin {
     // done with this frame - see OnRender)
     private volatile bool objectsGoing;
 
-    private static unsafe nint CharacterIn(ushort index) {
+    internal static unsafe nint CharacterIn(ushort index) {
         var com = ClientObjectManager.Instance();
         return com == null ? 0 : (nint)com->GetObjectByIndex(index);
     }
 
-    private static unsafe void HideCharacter(ushort index) => ClientObjectManager.Instance()->GetObjectByIndex(index)->DisableDraw();
+    internal static unsafe void HideCharacter(ushort index) => ClientObjectManager.Instance()->GetObjectByIndex(index)->DisableDraw();
 
-    private static unsafe void DeleteCharacter(ushort index) {
+    internal static unsafe void DeleteCharacter(ushort index) {
         CrashNote.Now?.Object("deleting a character");
         ClientObjectManager.Instance()->DeleteObjectByIndex(index, 0);
     }
@@ -1428,7 +1428,7 @@ public sealed partial class Plugin {
         return false;
     }
 
-    private static unsafe Vector3 BesideMe(Travel trip) {
+    internal static unsafe Vector3 BesideMe(Travel trip) {
         var me = Objects.LocalPlayer!;
         var yaw = Quaternion.CreateFromAxisAngle(Vector3.UnitY, me.Rotation);
         return me.Position + Vector3.Transform(Vector3.UnitX, yaw) * trip.Side * trip.Apart;
@@ -1679,7 +1679,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Runs a game text command (as if typed in the chat box).</summary>
-    private static unsafe void GameCommand(string command) {
+    internal static unsafe void GameCommand(string command) {
         var ui = UIModule.Instance();
         if(ui == null) return;
         var text = Utf8String.FromString(command);

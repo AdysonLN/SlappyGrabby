@@ -19,8 +19,8 @@ namespace GrabbySlappy;
 // The scene has a character's left hand at -X; here +X is their left. So the hands are swapped going in and out (RpHand,
 // RpSide): what it calls its right hand is the left one.
 public sealed partial class Plugin {
-    private static Hand RpHand(int side) => side == 0 ? Hand.Right : Hand.Left;
-    private static int RpSide(Hand hand) => hand == Hand.Right ? 0 : 1;
+    internal static Hand RpHand(int side) => side == 0 ? Hand.Right : Hand.Left;
+    internal static int RpSide(Hand hand) => hand == Hand.Right ? 0 : 1;
 
     // ---- the pack
 
@@ -60,7 +60,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The props' pack: beside the plugin. (Inside it, it was in memory all the time, twice while loading - or if it's still in there, that.)</summary>
-    private static Stream? RpPack() {
+    internal static Stream? RpPack() {
         var file = Path.Combine(Interface.AssemblyLocation.DirectoryName ?? string.Empty, "GrabbySlappy.RpProps.zip");
         return File.Exists(file) ? File.OpenRead(file) : typeof(Plugin).Assembly.GetManifestResourceStream("GrabbySlappy.RpProps.zip");
     }
@@ -89,9 +89,9 @@ public sealed partial class Plugin {
     private const int RpMost = 40;                         // (one character's at once: two in hand, the rest put down - a bar's worth)
     private const int RpSlotFirst = 100, RpSlots = 64;     // (their models: their "leashed" half a number of its own)
     private const int RpFlashSlot = 170;
-    private static bool RpSlot(nint leashed) => leashed is >= RpSlotFirst and < RpSlotFirst + RpSlots or RpFlashSlot;
+    internal static bool RpSlot(nint leashed) => leashed is >= RpSlotFirst and < RpSlotFirst + RpSlots or RpFlashSlot;
 
-    private sealed class RpItem {
+    internal sealed class RpItem {
         public required Prop P;
         public nint Slot;
         public string Look = string.Empty;
@@ -145,7 +145,7 @@ public sealed partial class Plugin {
     internal bool RpAnyMine { get { if(SelfActor() is { } me) foreach(var item in rpItems.Values) if(item.P.Owner == me.Address) return true; return false; } }
 
     /// <summary>One arm holding one, as it's posed: kept till it's down again.</summary>
-    private sealed class RpArm {
+    internal sealed class RpArm {
         public readonly PlacedHand Placed = new();
         public readonly PutArm Put = new();
         public readonly Dictionary<int, hkQsTransformf> Starts = new();
@@ -318,7 +318,7 @@ public sealed partial class Plugin {
 
     /// <summary>The model's look: the drink's own colour, or what it's been mixed to. A new look is a new model: only for one that isn't there
     /// yet, one whose colour can't be changed on it (RpColour.cs), or one that's to be seen through now, or not any more.</summary>
-    private static void RpLookOf(RpItem item, double now = -1) {
+    internal static void RpLookOf(RpItem item, double now = -1) {
         var p = item.P;
         Vector3? tint = null;
         if(p.Rig.Kind == "drink" && !p.Rig.Can && p.Fill > 0) {   // (a can: its drink's not to be seen)
@@ -512,7 +512,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A pack brought up and taken away, the hand that takes one out of it: how fast (a second). Null: as any.</summary>
-    private static float? RpPackRate(Prop p) => p.Brought ? p.Busy && !p.Leaving ? 2.4f : -1.35f : p.Pack != null ? p.Reaching ? 1.2f : -1.6f : p.Goal != null ? 1.2f : null;
+    internal static float? RpPackRate(Prop p) => p.Brought ? p.Busy && !p.Leaving ? 2.4f : -1.35f : p.Pack != null ? p.Reaching ? 1.2f : -1.6f : p.Goal != null ? 1.2f : null;
 
     /// <summary>Where someone is, for the scene: their lips, their shoulders, where each hand holds a thing by itself.
     /// <paramref name="posing"/>: the arms that hold one put back as the game had them, to be posed from there.</summary>
@@ -665,7 +665,7 @@ public sealed partial class Plugin {
 
     /// <summary>The hand turned round what it holds to where the arm has it easiest: a step either way from where it is, and now
     /// and then all the way round - taken only if it's clearly better, so it doesn't go back and forth.</summary>
-    private static float RpRollFor(HandPlaceArm arm, RpGripped hold, Vector3 grip, Vector3 axis, Vector3 side, float knuckles, float toTable, float roll, bool allRound) {
+    internal static float RpRollFor(HandPlaceArm arm, RpGripped hold, Vector3 grip, Vector3 axis, Vector3 side, float knuckles, float toTable, float roll, bool allRound) {
         axis = SafeNormal(axis, Vector3.UnitY);
         float Cost(float r) {
             var (w, f, n) = hold.Hand(grip, axis, Vector3.Transform(side, Quaternion.CreateFromAxisAngle(axis, r)), knuckles);
@@ -679,13 +679,13 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Which way round the hand is to a prop's up, by how a hand is there by itself.</summary>
-    private static Vector3 RpSideWay(RpGripped hold, Vector3 fingers, Vector3 palm) {
+    internal static Vector3 RpSideWay(RpGripped hold, Vector3 fingers, Vector3 palm) {
         var thumb = Vector3.Cross(palm, fingers);
         return fingers * hold.Side.X + palm * hold.Side.Y + thumb * hold.Side.Z;
     }
 
     /// <summary>Something for a hand to be on that isn't held in it.</summary>
-    private readonly record struct RpOn(Vector3 At, Vector3 Axis, RpHow How, string Type, float Size, Vector3? Toward, bool Theirs, float Open = 0);
+    internal readonly record struct RpOn(Vector3 At, Vector3 Axis, RpHow How, string Type, float Size, Vector3? Toward, bool Theirs, float Open = 0);
 
     /// <summary>A flame to be round; or (an empty hand) what's held in the other that this one's on too.</summary>
     private RpOn? RpHelped(nint who, int side, bool empty) {
@@ -999,7 +999,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The fingers as they are now: a lighter's thumb where it's got to, one hold on its way to another.</summary>
-    private static float[]? RpShapeNow(RpArm arm, RpGripped hold, float struck, float open = 0) {
+    internal static float[]? RpShapeNow(RpArm arm, RpGripped hold, float struck, float open = 0) {
         if(hold.Shape is not { } shape) return null;
         var after = hold.After is { } other && struck > .001f ? other : null;
         var was = arm.Turned < 1 ? arm.Was.Shape : null;
@@ -1016,7 +1016,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A cigarette's turn with its lit end that way.</summary>
-    private static Quaternion RpSmokeRest(Vector3 way) => FromTo(Vector3.UnitZ, way);
+    internal static Quaternion RpSmokeRest(Vector3 way) => FromTo(Vector3.UnitZ, way);
 
     /// <summary>The hand as a toy just had it: on from there.</summary>
     private unsafe void RpFromToy(nint who, int side, RpArm arm, float up) {
@@ -1104,7 +1104,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A frame from the fingers' way and the palm's.</summary>
-    private static Quaternion RpFrame(Vector3 fingers, Vector3 palm) {
+    internal static Quaternion RpFrame(Vector3 fingers, Vector3 palm) {
         var y = SafeNormal(palm, Vector3.UnitY);
         var z = SafeNormal(fingers - y * Vector3.Dot(fingers, y), SafeNormal(Vector3.Cross(y, Vector3.UnitX), Vector3.UnitZ));
         return Basis(Vector3.Cross(y, z), y, z);
@@ -1129,16 +1129,16 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The hand as it'll be drawn, from as it's posed.</summary>
-    private static (Vector3 Wrist, Quaternion Turn) RpHandDrawn(RpArm arm) =>
+    internal static (Vector3 Wrist, Quaternion Turn) RpHandDrawn(RpArm arm) =>
         (arm.HandAt + Vector3.Transform(arm.DrawnOff, arm.HandTurn), Quaternion.Normalize(arm.HandTurn * arm.DrawnBy));
 
     /// <summary>What's held, in a hand that's there: as it was to the hand it was worked out for.</summary>
-    private static (Vector3 At, Quaternion Turn) RpInHand(RpArm arm, Vector3 wrist, Quaternion hand, Quaternion prop) {
+    internal static (Vector3 At, Quaternion Turn) RpInHand(RpArm arm, Vector3 wrist, Quaternion hand, Quaternion prop) {
         var by = Quaternion.Normalize(hand * Quaternion.Inverse(RpFrame(arm.FingersWorld, arm.PalmWorld)));
         return (wrist + Vector3.Transform(arm.GripWorld - arm.WristWorld, by), Quaternion.Normalize(by * prop));
     }
 
-    private static void RpDrawn(RpArm arm, Vector3 wrist, Quaternion turn, float palm, Func<string, Vector3?> joint, RpHandForm? rest) {
+    internal static void RpDrawn(RpArm arm, Vector3 wrist, Quaternion turn, float palm, Func<string, Vector3?> joint, RpHandForm? rest) {
         var back = Quaternion.Inverse(arm.HandTurn);
         var off = Vector3.Transform(wrist - arm.HandAt, back);
         var by = Quaternion.Normalize(back * turn);
@@ -1154,7 +1154,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Put down, too far off for a model, and just as it was: nothing to do for it.</summary>
-    private static bool RpRests(RpItem item) =>
+    internal static bool RpRests(RpItem item) =>
         item is { Near: false, Shown: true, Spilling: false, Over: >= 1, WasMouth: false, WasIn: false, Was: null } && item.P is { Placed: true, Busy: false, Pack: null } p && p.Grip.At == item.DrawnAt && p.Grip.Turn == item.DrawnTurn;
 
     /// <summary>The prop put where it is: in the hand as that's ended up, or where it was put down.</summary>
@@ -1278,7 +1278,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>An open glass turned over (its mouth past level, downwards): out it all runs. A bottle's corked.</summary>
-    private static void RpTurnedOver(RpItem item, Quaternion turn, float dt) {
+    internal static void RpTurnedOver(RpItem item, Quaternion turn, float dt) {
         var p = item.P;
         item.Flipped = p.Rig.Kind == "drink" && (p.Rig.Cap.Length == 0 || p.Uncapped) && Vector3.Transform(Vector3.UnitZ, turn).Y < (item.Flipped ? -.10f : -.17f);
         item.Spilling = item.Flipped && !p.Busy && p.Fill > 0;
@@ -1310,7 +1310,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The bones a prop has in that skeleton, and where they are at rest.</summary>
-    private static unsafe bool RpKnowBones(RpItem kept, hkaPose* pose, int count) {
+    internal static unsafe bool RpKnowBones(RpItem kept, hkaPose* pose, int count) {
         if(kept.Skeleton == (nint)pose->Skeleton && kept.Bones.Length == count) return true;
         kept.Bones = new int[count];
         kept.Rest = new Part[count];
@@ -1324,7 +1324,7 @@ public sealed partial class Plugin {
         return true;
     }
 
-    private static unsafe void RpSetBones(RpItem kept, hkaPose* pose, FFXIVClientStructs.FFXIV.Client.Graphics.Render.Skeleton* skeleton, PropRig rig, Part[] parts, Vector3 grip, Quaternion turn, float size) {
+    internal static unsafe void RpSetBones(RpItem kept, hkaPose* pose, FFXIVClientStructs.FFXIV.Client.Graphics.Render.Skeleton* skeleton, PropRig rig, Part[] parts, Vector3 grip, Quaternion turn, float size) {
         var root = skeleton->Transform;
         Quaternion rootTurn = root.Rotation;
         var back = Quaternion.Inverse(rootTurn);

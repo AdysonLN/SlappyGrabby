@@ -15,10 +15,10 @@ public sealed partial class Plugin {
     // ---- the settings: yours, a pair's as sent
 
     /// <summary>One's settings for it, each in range.</summary>
-    private static OralSet OralSettingsOf(Settings c) =>
+    internal static OralSet OralSettingsOf(Settings c) =>
         OralClamped((c.OralBob, c.OralBobSpeed, c.OralBobFrom, c.OralBobTo, c.OralLick, c.OralLickSpeed, c.OralLickLength, c.OralTongue, c.OralLickVolume));
 
-    private static OralSet OralClamped(OralSet o) {
+    internal static OralSet OralClamped(OralSet o) {
         static float In(float v, float low, float high, float otherwise) => float.IsFinite(v) ? Math.Clamp(v, low, high) : otherwise;
         // (the depths: from 2% of it in to 95% - the deepest at least 2% past the shallowest)
         var from = In(o.BobFrom, 0.02f, 0.93f, 0.15f);
@@ -113,7 +113,7 @@ public sealed partial class Plugin {
 
     // ---- the bone update
 
-    private sealed class OralRun {
+    internal sealed class OralRun {
         public float Phase;           // (where in its bob / lick it is, radians - this screen's own)
         public float Weight;          // (how far into it: eased in, and out once it's over)
         public bool Lick, Rim;

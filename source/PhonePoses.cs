@@ -9,7 +9,7 @@ public sealed partial class Plugin {
     private volatile SignChoice phoneSign = new();
     private bool phoneVanilla;
 
-    private static bool PhoneGesture(Gesture kind) =>
+    internal static bool PhoneGesture(Gesture kind) =>
         (int)kind > 0 && (int)kind < GestureNames.Length && GestureNames[(int)kind].Length != 0 && !PairedSign(kind);
 
     private SignChoice PhoneSignChoice() {
@@ -77,7 +77,7 @@ public sealed partial class Plugin {
 
     // ---- by name: /slappy face <name>, /slappy sign | emote | pose <name>
 
-    private static string NameKey(string name) {
+    internal static string NameKey(string name) {
         var key = new System.Text.StringBuilder(name.Length);
         foreach(var c in name) if(char.IsLetterOrDigit(c)) key.Append(char.ToLowerInvariant(c));
         return key.ToString();

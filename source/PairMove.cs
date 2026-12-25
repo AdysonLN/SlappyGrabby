@@ -9,7 +9,7 @@ public sealed partial class Plugin {
     /// <summary>A sign's hand before its edit (the body's frame, metres): what its edit turns it round - the wrist, or what the
     /// sign touches -, the wrist off that, how far its animation has it off its place; its shoulder; its arm's length and how
     /// much of that it reaches; the turn the sign comes with.</summary>
-    private readonly record struct PairHand(Vector3 Round, Vector3 Wrist, Vector3 Moving, Vector3 Shoulder, float Length, float Most, Quaternion Usual) {
+    internal readonly record struct PairHand(Vector3 Round, Vector3 Wrist, Vector3 Moving, Vector3 Shoulder, float Length, float Most, Quaternion Usual) {
         /// <summary>How far the edit's turn alone takes the wrist: round what it touches, and its animation turned with it.</summary>
         public Vector3 Turned(Quaternion turn) {
             var own = Quaternion.Normalize(turn * Quaternion.Inverse(Usual));
@@ -22,7 +22,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Both hands of a sign carried and turned as one. An arm at its end stops the two of them - neither's left behind.</summary>
-    private static (SignEditData A, SignEditData B) MoveTogether(PairHand a, PairHand b, SignEditData ea, SignEditData eb, Vector3 move, Quaternion turn) {
+    internal static (SignEditData A, SignEditData B) MoveTogether(PairHand a, PairHand b, SignEditData ea, SignEditData eb, Vector3 move, Quaternion turn) {
         Vector3 atA = a.At(ea), atB = b.At(eb), middle = (atA + atB) / 2;
         atA = middle + move + Vector3.Transform(atA - middle, turn);
         atB = middle + move + Vector3.Transform(atB - middle, turn);

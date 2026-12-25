@@ -9,7 +9,7 @@ namespace GrabbySlappy;
 // - the shaft before it squeezing up, only creeping on - until it's pushed past by as much as set, then it pops in, all at
 // once. Pulled back out past it: out again.
 public sealed partial class Plugin {
-    private sealed class KnotHold { public bool In; public float Hold; }
+    internal sealed class KnotHold { public bool In; public float Hold; }
     private readonly Dictionary<(nint From, nint On), KnotHold> knots = new();
     private const float KnotPopSeconds = 0.12f;   // (the pop: this quick)
     private const float KnotCreep = 0.25f;        // (held: it still goes on this much of what it's pushed)
@@ -22,7 +22,7 @@ public sealed partial class Plugin {
     private string KnotState() => !config.DpsOn || SelfLalafell || !config.KnotOn ? string.Empty :
         FormattableString.Invariant($",\"kn\":[{Math.Clamp(config.KnotAtCm, 0f, 40f):0.#},{Math.Clamp(config.KnotGiveCm, 0.5f, 10f):0.#}]");
 
-    private static void ReceiveKnot(RemotePlayer remote, JsonElement d) {
+    internal static void ReceiveKnot(RemotePlayer remote, JsonElement d) {
         remote.Knot = null;
         if(!d.TryGetProperty("kn", out var k) || k.ValueKind != JsonValueKind.Array || k.GetArrayLength() != 2) return;
         if(k[0].ValueKind != JsonValueKind.Number || !k[0].TryGetSingle(out var at) || !float.IsFinite(at) ||

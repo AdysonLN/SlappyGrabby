@@ -11,7 +11,7 @@ public sealed partial class Plugin {
     internal Window statsWindow = null!;
     private bool? requestedStatsTab;
 
-    private sealed class StatsWindow : ZoomWindow {
+    internal sealed class StatsWindow : ZoomWindow {
 
         public StatsWindow(Plugin plugin) : base(plugin, "Slappy & Grabby - Stats###GrabbySlappyStats", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse) {
         }

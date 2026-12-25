@@ -11,7 +11,7 @@ namespace GrabbySlappy;
 // On the body (arms round each other): each hand lies on the other one's body instead - a spot kept against one of
 // their joints, in their own axes, in their arm lengths.
 public sealed partial class Plugin {
-    private sealed class HoldHand {
+    internal sealed class HoldHand {
         public int ASide, BSide;                       // which hand of each it was solved for (0 left, 1 right)
         public float Along, BelowA, BelowB, Forward;   // the meeting spot: how far along between the shoulders, how far below each (its own arms), how far forward
         public string AOnJoint = string.Empty, BOnJoint = string.Empty;   // on the body: the other one's joint each hand lies by (APalm / BPalm: from it)
@@ -21,7 +21,7 @@ public sealed partial class Plugin {
         public Quaternion[] AJoints = Array.Empty<Quaternion>(), BJoints = Array.Empty<Quaternion>();
     }
 
-    private sealed class HoldKind {
+    internal sealed class HoldKind {
         public string Name = string.Empty;
         public bool OnBody;                  // each hand on the other's body, not hand in hand
         public float ApartSame, ApartTall;   // how far apart they stand for it (centre to centre, the solved sizes) - 0: as ever

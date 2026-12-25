@@ -21,7 +21,7 @@ namespace GrabbySlappy;
 //  - the pairs are told the choices (GraspTold), and make the hand again on their own measure of the shaft or the opening.
 public sealed partial class Plugin {
     /// <summary>One hand of yours held this way.</summary>
-    private sealed class GraspHand(ArmScene scene, int side) {
+    internal sealed class GraspHand(ArmScene scene, int side) {
         public ArmScene Scene = scene;
         public readonly ArmGrasp Grasp = new(scene.Mine.Rigs[side]);
         public readonly ArmPath Way = new(scene.Mine.Rigs[side]);
@@ -48,7 +48,7 @@ public sealed partial class Plugin {
         !LalaGuard(actor) && !LalaGuard(hold.Actor);
 
     /// <summary>A pair's hand DPS to be made from the grasp they told.</summary>
-    private static bool GoesToldGrasp(HandHold hold, nint actor, bool afterKiss, bool grip, bool fingering) =>
+    internal static bool GoesToldGrasp(HandHold hold, nint actor, bool afterKiss, bool grip, bool fingering) =>
         !afterKiss && hold.GraspTold != null && !hold.Slap && !hold.Pat && (grip && hold.Stroking && !hold.Finger || fingering) && !LalaGuard(actor) && !LalaGuard(hold.Actor);
 
     private bool ArmBodyFresh(nint who, ArmBody made) => skins.TryGetValue(who, out var cloud) && cloud.Surface == made.Mesh;
@@ -231,7 +231,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A grasp as it's told, rounded as it's sent. Never changed: another one is another grasp.</summary>
-    private sealed class ToldGrasp {
+    internal sealed class ToldGrasp {
         public const int Count = 23;   // the five choices, the fingers in, five fingers' two bends, the hand's turn, its point; round a shaft one more: the share they were told at
         private readonly float[] n;
         public readonly GraspTold Value;

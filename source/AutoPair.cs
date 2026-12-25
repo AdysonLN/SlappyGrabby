@@ -35,7 +35,7 @@ public sealed partial class Plugin {
     // whenever it applies them again (new clothes, mods, undressing), kept as an auto pair through that)
     private readonly Dictionary<nint, (string Ident, DateTime At)> autoSeen = new();
     private const double AutoKeepSeconds = 30;
-    private sealed record AutoReport(List<string> Responded, List<string> Active, DateTime At);
+    internal sealed record AutoReport(List<string> Responded, List<string> Active, DateTime At);
     private volatile AutoReport autoReport = new(new(),new(),default);
     private DateTime autoQueriedAt;
 
@@ -238,8 +238,8 @@ public sealed partial class Plugin {
         p.HandsOk != config.DefHandsOk || p.LeashOk != config.DefLeashOk || p.CarryOk != config.DefCarryOk || p.KissOk != config.DefKissOk ||
         p.UndressOk != config.DefUndressOk || p.DpsOk != config.DefDpsOk || p.TouchOk != config.DefTouchOk;
 
-    private enum PairState { Online, Offline, Paused }
-    private readonly record struct PairRow(string Ident, string Name, nint Address, PairState Status, SyncPair? Direct = null, bool CustomPermissions = false) {
+    internal enum PairState { Online, Offline, Paused }
+    internal readonly record struct PairRow(string Ident, string Name, nint Address, PairState Status, SyncPair? Direct = null, bool CustomPermissions = false) {
         internal string AudioKey => Direct?.Uid ?? Ident;
     }
     private readonly List<PairRow> visiblePairs = new(), configuredPairs = new();
@@ -298,7 +298,7 @@ public sealed partial class Plugin {
         address != 0 && identCache.TryGetValue(address,out var known) && known.Ident == ident ? known.Name :
         autoNearby.TryGetValue(ident,out var near) ? near.Name : fallback;
 
-    private static bool DirectMatch(SyncPair pair,string find,string name) =>
+    internal static bool DirectMatch(SyncPair pair,string find,string name) =>
         name.Contains(find,StringComparison.OrdinalIgnoreCase) || pair.Note.Contains(find,StringComparison.OrdinalIgnoreCase) ||
         pair.Uid.Contains(find,StringComparison.OrdinalIgnoreCase) || FormatUid(pair.Uid).Contains(find,StringComparison.OrdinalIgnoreCase);
 

@@ -24,7 +24,7 @@ public sealed partial class Plugin {
         return expression;
     }
 
-    private readonly record struct SignExpression(Gesture Kind, float Weight, float Yaw, float Up,
+    internal readonly record struct SignExpression(Gesture Kind, float Weight, float Yaw, float Up,
         float Lids, float Smile, float Open, float Clearance, float Reach, float Curl, float Side) {
         public float PullLeft { get; init; }
         public float PullRight { get; init; }
@@ -80,7 +80,7 @@ public sealed partial class Plugin {
         }
     }
 
-    private static class SignFaceLayers {
+    internal static class SignFaceLayers {
         // Keep the game's gaze. Only the light lid accent and normal blinks
         // should move the eyelids, even at the strongest point in the gesture.
         private static FaceDelta[] Expression(FaceDelta[] pose) => Array.FindAll(pose,

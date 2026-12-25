@@ -6,7 +6,7 @@ using Dalamud.Interface;
 namespace GrabbySlappy;
 
 public sealed partial class Plugin {
-    private static FontAwesomeIcon PermissionIcon(string name) => name switch {
+    internal static FontAwesomeIcon PermissionIcon(string name) => name switch {
         "Hands" => FontAwesomeIcon.HandHoldingHeart,
         "Leash" => FontAwesomeIcon.Link,
         "Carry" => FontAwesomeIcon.PeopleCarry,

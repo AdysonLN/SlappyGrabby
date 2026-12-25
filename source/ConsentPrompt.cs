@@ -13,9 +13,9 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     [PluginService] public static INotificationManager Notifications { get; private set; } = null!;
 
-    private enum ConsentChoice { Pending, Once, Always, Deny }
+    internal enum ConsentChoice { Pending, Once, Always, Deny }
 
-    private sealed class ConsentToast(RemotePlayer player, string name, string message, bool fight, int token, Action? extra) {
+    internal sealed class ConsentToast(RemotePlayer player, string name, string message, bool fight, int token, Action? extra) {
         private readonly nint actor = player.BoundActor;
         private readonly IActiveNotification notification = Notifications.AddNotification(new Notification {
             Title = fight ? "Fight invitation" : "Permission request",
@@ -100,7 +100,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>One of the game's chat sounds, <se.1> to <se.16> - 0: none.</summary>
-    private static void PlayConsentSound(int sound) {
+    internal static void PlayConsentSound(int sound) {
         if(sound is < 1 or > 16) return;
         try { UIGlobals.PlayChatSoundEffect((uint)sound); }
         catch(Exception ex) { Log.Warning($"[consent] sound {sound}: {ex.Message}"); }
@@ -117,7 +117,7 @@ public sealed partial class Plugin {
         }
     }
 
-    private static ConsentChoice ConsentButtons(bool fight, bool toast) {
+    internal static ConsentChoice ConsentButtons(bool fight, bool toast) {
         var count = fight ? 2 : 3;
         var gap = ImGui.GetStyle().ItemSpacing.X;
         var available = ImGui.GetContentRegionAvail().X;

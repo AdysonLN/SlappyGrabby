@@ -5,7 +5,7 @@
 namespace GrabbySlappy;
 
 public sealed partial class Plugin {
-    private static class IdlePose {
+    internal static class IdlePose {
         // Smile (605)
         public static FaceDelta[] Smile() => [
             new("j_f_dhoho_l", new(0.00013f, 0.00054f, -0.00025f), new(-0.00368f, 0.00727f, 0.00562f, 0.99995f), new(1.00000f, 1.02435f, 1.00000f)),

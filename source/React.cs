@@ -15,7 +15,7 @@ public sealed partial class Plugin {
     /// <summary>A lean as a turn vector (axis times angle, radians, body space) on a spring - the torso's, and the neck
     /// and head's on top, looser. As a vector, one knock coming in on top of another the other way just adds to it: no
     /// jump. Each knock is fed in over several frames, so it reads as a shove, not a snap.</summary>
-    private sealed class ReactSpring {
+    internal sealed class ReactSpring {
         public Vector3 Torso, TorsoSpeed, Head, HeadSpeed;
         private readonly Vector3[] torsoIn = new Vector3[ReactSpreadFrames], headIn = new Vector3[ReactSpreadFrames];
         private int at;
@@ -64,7 +64,7 @@ public sealed partial class Plugin {
     private const float ReactWander = 40f;          // (each knock's way, off straight along the thrust: up to this, degrees)
 
     /// <summary>A turn vector as a turn (scaled by <paramref name="by"/>).</summary>
-    private static Quaternion ReactTurn(Vector3 v, float by) {
+    internal static Quaternion ReactTurn(Vector3 v, float by) {
         var angle = v.Length() * by;
         return angle < 1e-7f ? Quaternion.Identity : Quaternion.CreateFromAxisAngle(Vector3.Normalize(v), angle);
     }
@@ -83,14 +83,14 @@ public sealed partial class Plugin {
     private readonly Dictionary<int, hkQsTransformf> reactBefore = new();
 
     /// <summary>Your own: how strongly your body takes an impact (0: not at all).</summary>
-    private static float ReactSetting(Settings config) => config.ReactOn ? Math.Clamp(config.ReactStrength, 0f, 3f) : 0f;
+    internal static float ReactSetting(Settings config) => config.ReactOn ? Math.Clamp(config.ReactStrength, 0f, 3f) : 0f;
 
     private float ReactSettingOf(nint actor) {
         if(MineFor(actor)) return ReactSetting(config);
         return StyleFor(actor)?.React ?? ReactSetting(config);
     }
 
-    private static void ReceiveReact(RemotePlayer remote, JsonElement d) =>
+    internal static void ReceiveReact(RemotePlayer remote, JsonElement d) =>
         remote.React = d.TryGetProperty("jgr", out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetSingle(out var f) && float.IsFinite(f) ? Math.Clamp(f, 0f, 3f) : null;
 
     private string ReactState() => SelfLalafell ? string.Empty : FormattableString.Invariant($",\"jgr\":{ReactSetting(config):0.##}");   // (DPS off too: as the jiggle - Jiggle.cs)
@@ -189,7 +189,7 @@ public sealed partial class Plugin {
         if(touched.Count > 0) MoveHungSkeletons(actor, pose, reactBefore);
     }
 
-    private static unsafe void TurnSome(hkaPose* pose, int[] bones, HashSet<int> leftOut, Vector3 pivot, Quaternion turn, HashSet<int> touched) {
+    internal static unsafe void TurnSome(hkaPose* pose, int[] bones, HashSet<int> leftOut, Vector3 pivot, Quaternion turn, HashSet<int> touched) {
         if(!float.IsFinite(turn.W + turn.X)) return;
         foreach(var i in bones) {
             if(leftOut.Contains(i)) continue;

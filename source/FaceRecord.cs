@@ -156,7 +156,7 @@ public sealed partial class Plugin {
         }
     }
 
-    private static void AppendTransform(StringBuilder sb, Vector3 at, Quaternion turn, Vector3 size) {
+    internal static void AppendTransform(StringBuilder sb, Vector3 at, Quaternion turn, Vector3 size) {
         var c = CultureInfo.InvariantCulture;
         sb.Append('[').Append(at.X.ToString("0.#####", c)).Append(',').Append(at.Y.ToString("0.#####", c)).Append(',').Append(at.Z.ToString("0.#####", c)).Append(',')
           .Append(turn.X.ToString("0.#####", c)).Append(',').Append(turn.Y.ToString("0.#####", c)).Append(',').Append(turn.Z.ToString("0.#####", c)).Append(',').Append(turn.W.ToString("0.#####", c)).Append(',')
