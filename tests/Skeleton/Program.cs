@@ -209,6 +209,20 @@ internal static unsafe class Program {
             return (was == 2 && (int)Call("LeashBoneN", Ptr(p), 1)! == 1 && (int)Call("LeashBoneN", Ptr(p), 300)! == -1, was);
         });
 
+        Case("a stand-in's bone at rest: on top of its parents', the new one's, and nothing made for it again (P3)", () => {
+            var p = new Place(8).Make(new Bone("a", -1, Vector3.UnitY, Round(90)), new("b", 0, Vector3.UnitX, Round(0)));
+            Phase();
+            Vector3 Rest() => (((Vector3 At, Quaternion Turn))Call("DpsPropRest", Ptr(p), 1)!).At;
+            var was = Rest();
+            var kept = Headless.Field(Of("Rig"), "PropRests")!;
+            var list = kept.GetValue(Rig(p));
+            Phase();
+            var again = Rest() == was && kept.GetValue(Rig(p)) == list;
+            p.Make(new Bone("a", -1, Vector3.UnitY, Round(0)), new("b", 0, Vector3.UnitX, Round(0)));
+            Phase();
+            return (Vector3.Distance(was, new(0, 2, 0)) < 1e-5f && again && Vector3.Distance(Rest(), new(1, 1, 0)) < 1e-5f, $"{was} {again} {Rest()}");
+        });
+
         // ---- how many
         Case("more than there's room for: the ones not asked for the longest go, those of this phase stay", () => {
             var kept = new Place(2).Make(Chain(1, 0, "kept"));
