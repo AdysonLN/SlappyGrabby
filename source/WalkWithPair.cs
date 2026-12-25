@@ -41,7 +41,9 @@ public sealed partial class Plugin {
     private Hook<RmiWalkDelegate>? walkHook;
     private readonly HookOriginal<RmiWalkDelegate> walkOriginal = new();
     private RmiWalkIsInputEnabled? walkInput1, walkInput2;
-    private string walkProblem = string.Empty;
+    private readonly Retry walkRetry = new();   // (our part of it failed: left out for a while, your movement yours)
+    private string WalkProblem => walkHook is not { IsEnabled: true } ? "Couldn't find the game's movement input (a game update may have moved it) - walking with a pair is off."
+        : walkRetry.Rests(clock.Elapsed.TotalSeconds) ? "Walking with a pair failed - tried again in a moment. See /xllog." : string.Empty;
 
     private Vector3? walkTarget;        // where to walk to now (world) - null: nothing to do
     private bool walkTargetWalking;
@@ -124,7 +126,6 @@ public sealed partial class Plugin {
             unsafe { walkHook = Hooked(walkOriginal, Scanner.ScanText(RmiWalkSignature), WalkDetour); }
             walkHook.Enable();
         } catch(Exception ex) {
-            walkProblem = "Couldn't find the game's movement input (a game update may have moved it) - walking with a pair is off.";
             Log.Error(ex, "Movement input hook failed.");
         }
     }
@@ -139,7 +140,7 @@ public sealed partial class Plugin {
         // (the second, "additive" pass: what it adds - your both-mouse-buttons walk, it seems - is seen against what it had before)
         float preLeft = *sumLeft, preForward = *sumForward, preTurn = *sumTurnLeft;
         walkOriginal.Wait()?.Invoke(self, sumLeft, sumForward, sumTurnLeft, haveBackwardOrStrafe, a6, bAdditiveUnk);
-        if(!config.Enabled) return;
+        if(!config.Enabled || walkRetry.Rests(clock.Elapsed.TotalSeconds)) return;
         try {
             // (on a pair's leash: you don't move yourself - auto-run / the mouse walk's pass undone too)
             if(bAdditiveUnk != 0 && (leashedByPair || carriedLocked)) { *sumLeft = preLeft; *sumForward = preForward; *sumTurnLeft = preTurn; return; }
@@ -283,11 +284,9 @@ public sealed partial class Plugin {
             lastSteeredAt = DateTime.UtcNow;
             if(!steerSaid) { steerSaid = true; Log.Information($"[walk] steering: {distance:0.0} m to go, left {*sumLeft:0.00} forward {*sumForward:0.00} (legacy {LegacyMovement()})"); }
         } catch(Exception ex) {
-            Log.Error(ex, "Walking with a pair failed - off till reloaded.");
-            walkProblem = "Walking with a pair failed and was switched off - reload the plugin to try again. See /xllog.";
+            Log.Error(ex, $"Walking with a pair failed - left out for {walkRetry.Failed(clock.Elapsed.TotalSeconds):0} s.");
             walkTarget = null;
             leashedByPair = false;
-            walkHook?.Disable();
         }
     }
 

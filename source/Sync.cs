@@ -629,7 +629,7 @@ public sealed partial class Plugin {
     /// <summary>(Settings:) connecting, your code, your pairs.</summary>
     private bool DrawSyncSettings() {
         var changed = DrawSyncToolbar();
-        if(walkProblem.Length > 0) ImGui.TextWrapped(walkProblem);
+        if(WalkProblem is { Length: > 0 } walkProblem) ImGui.TextWrapped(walkProblem);
         if(!config.SyncEnabled) return changed;
         if(syncProblem.Length > 0) ImGui.TextWrapped(syncProblem);
 
