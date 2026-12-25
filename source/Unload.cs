@@ -150,18 +150,15 @@ public sealed partial class Plugin {
         new("posed DPS over ipc", () => dpsPoseByIpc.Clear(), LoggedOut),
         new("timing over ipc", () => externalTiming = false, LoggedOut),
         new("pairs' hands", DropAllRemotes, LoggedOut),
-        // (what's kept by address: after logging in again that could be somebody else)
-        new("bodies", () => bodies.Clear(), LoggedOut),   // (after the hands on them)
-        new("leash sizes", LeashScalesForget, LoggedOut),
-        new("clits", ClitsForget, LoggedOut),
+        // (by address: after logging in again that could be somebody else. What's made with ByAddress goes with "who was there")
         new("others' climaxes", OtherClimaxesForget, LoggedOut),
-        new("gpose settings", GposeProfilesForget, LoggedOut),
+        new("gpose settings", () => gposeEditing = 0, LoggedOut),   // (nobody's there with settings of their own. Yours from before GPose are kept: put back as it ends)
         new("gpose legs", GposeStanceForget, LoggedOut),
         new("windows", () => windows.RemoveAllWindows(), Unloaded),
         new("dev windows", () => devWindows.RemoveAllWindows(), Unloaded),
 
         // ---- last
-        new("who was there", () => Presence.Leave(why), Unloaded, TurnedOff, LoggedOut),   // (only counted and told for now)
+        new("who was there", () => Presence.Leave(why), Unloaded, TurnedOff, LoggedOut),   // (logged out: what's kept of them, ByAddress.cs - after the hands on them)
         new("settings written", () => store.Flush(), LoggedOut),
         new("crash note", CrashNote.Stop, Unloaded),   // (it tells how far unloading got)
     };

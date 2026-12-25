@@ -226,9 +226,6 @@ public sealed partial class Plugin {
     private readonly Dictionary<nint, (Vector3 By, int Frame)> clitNudges = ByAddress.Map<(Vector3 By, int Frame)>();
     private readonly HashSet<nint> clitPosed = ByAddress.Set();
 
-    /// <summary>(Logged out) nobody's there to put back.</summary>
-    private void ClitsForget() { clitNudges.Clear(); clitPosed.Clear(); }
-
     /// <summary>(From a lick) how far her clit is drawn this frame - world, metres. Part of the lick, whatever her
     /// pussy's opening is set to (that's for something in it).</summary>
     private void ClitNote(nint actor, Vector3 byWorld) {

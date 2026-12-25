@@ -94,7 +94,7 @@ internal static class Program {
         Before(LoggedOut, "character effects", "phone");                  // (it puts back the face from before it)
         Before(Unloaded, "tick", "settings store");
         Before(Unloaded, "walking", "settings store");                    // (what they change is still written)
-        Before(LoggedOut, "pairs' hands", "bodies");                      // (they let go of a part of one)
+        Before(LoggedOut, "pairs' hands", "who was there");               // (they let go of a part of one)
         Before(TurnedOff, "sequence", "DPS watch");                       // (it plays on whoever's in one)
         Check("unloading: the crash note goes last", stops.Last(s => s.For.Contains(Unloaded)).Name == "crash note");
         Check("logged out: the settings are written last", stops.Last(s => s.For.Contains(LoggedOut)).Name == "settings written");
