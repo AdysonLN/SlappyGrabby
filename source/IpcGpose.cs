@@ -373,7 +373,13 @@ public sealed partial class Plugin {
     private bool TimingIsTheirs => externalTiming && Client.IsGPosing;
 
     /// <summary>In a DPS posed in GPose, the timing the other plugin's: how fast and from where it plays isn't ours.</summary>
-    private bool TimedByIpc(nint actor) => AnimHeld(actor) || (TimingIsTheirs && dpsPose.Any(p => p.Giver == actor || p.Receiver == actor));
+    private bool PoseTimedByIpc(nint actor) => TimingIsTheirs && dpsPose.Any(p => p.Giver == actor || p.Receiver == actor);
+
+    /// <summary>...or held by an animation of its (AnimSync.cs): not started over here.</summary>
+    private bool TimedByIpc(nint actor) => AnimHeld(actor) || PoseTimedByIpc(actor);
+
+    /// <summary>...and how fast it plays its too: no DPS speed, no climax sequence on it.</summary>
+    private bool SpeedByIpc(nint actor) => (AnimHeld(actor) && !animHeldPaced) || PoseTimedByIpc(actor);
 
     // ---------------------------------------------------------------- told when something's changed
 

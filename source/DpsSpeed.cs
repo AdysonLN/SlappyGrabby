@@ -102,7 +102,7 @@ public sealed partial class Plugin {
             if(MathF.Abs(speed - 1f) <= 0.005f) return;
             if(sequenced != null && chain.Exists(sequenced.Contains)) return;
             foreach(var actor in chain) {
-                if(TimedByIpc(actor)) continue;   // (how fast it plays: the other plugin's)
+                if(SpeedByIpc(actor)) continue;   // (how fast it plays: the other plugin's)
                 var lead = TimelineBase(actor, out _, out var leadLength);
                 if(lead == null) continue;
                 foreach(var pointer in AnimationControls(actor)) {
@@ -148,15 +148,15 @@ public sealed partial class Plugin {
 
     /// <summary>(Timing just given to the other plugin - or a DPS posed while it has it) what the speed and the sequence have
     /// of their animations: at their own speed again now - not at the next frame, over what it's set by then. Nothing when
-    /// the timing's ours.</summary>
+    /// the timing's ours, or only how fast it plays is (Anim.HoldPlace).</summary>
     private unsafe void ReleaseTimedByIpc() {
         if(!TimingIsTheirs && animHeld.Length == 0) return;
         // (starting over, asked for and not done yet: not done)
         for(var n = animSyncs.Count; n > 0 && animSyncs.TryDequeue(out var sync); n--) if(!TimedByIpc(sync.A) && !TimedByIpc(sync.B)) animSyncs.Enqueue(sync);
-        foreach(var (pointer, whose) in dpsSpeedWhose.ToList()) if(TimedByIpc(whose.Actor)) ReleaseDpsControl(pointer);
+        foreach(var (pointer, whose) in dpsSpeedWhose.ToList()) if(SpeedByIpc(whose.Actor)) ReleaseDpsControl(pointer);
         if(seqSpeeds.Count == 0) return;
         foreach(var actor in dpsPose.SelectMany(p => new[] { p.Giver, p.Receiver }).Concat(animHeld).Distinct().ToList()) {
-            if(!TimedByIpc(actor) || !ObjectAlive(actor)) continue;
+            if(!SpeedByIpc(actor) || !ObjectAlive(actor)) continue;
             foreach(var pointer in AnimationControls(actor, includeEasedOut: true))
                 if(seqSpeeds.Remove(pointer, out var speed)) ((hkaDefaultAnimationControl*)pointer)->PlaybackSpeed = speed;
         }
