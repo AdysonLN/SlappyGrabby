@@ -2,6 +2,7 @@ using System;
 
 namespace GrabbySlappy;
 
+// Everything let go of: unloaded, turned off, logged out.
 public sealed partial class Plugin {
     public void Dispose() {
         using var noted = CrashNote.Now?.During(CrashNote.Phase.Unload);

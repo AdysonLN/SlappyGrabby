@@ -84,7 +84,7 @@ public sealed partial class Plugin {
         }
     }
 
-    private static int[] combosSet = System.Array.Empty<int>();   // (every key you've set - Plugin.cs keeps it up to date)
+    private static int[] combosSet = System.Array.Empty<int>();   // (every key you've set - Frame.cs keeps it up to date)
 
     private void NoteCombos() {
         var all = new[] { config.Key, config.GroupKey, config.HandLockKey, config.UpDownMirrorKey, config.HoldHandsKey, config.LetGoKey, config.UndressKey,
