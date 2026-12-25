@@ -975,7 +975,10 @@ public sealed partial class Plugin {
         leanLooks = now;
         var view = ImGui.GetMainViewport();
         if(!MouseRay(mouse, out var camera, out var way)) return null;
-        if(!surfaceBroken && !ImGui.GetIO().KeyShift && GhostHostReady(now) && view.Size.Y > 1 && RpViewNow() is { } through) {
+        var byCollision = ImGui.GetIO().KeyShift;
+        var looks = !byCollision && !SurfaceRests && GhostHostReady(now, PictureFor.Look);
+        if(!looks && !byCollision) leanOnHand = -1;   // (nobody looks any more: what the last look said of your hand doesn't go on)
+        if(looks && view.Size.Y > 1 && RpViewNow() is { } through) {
             var tall = new Vector3(through.M12, through.M22, through.M32).Length() / 2;
             var far = MathF.Max(sliding != null ? Vector3.Distance(camera, sliding.At) : surfaceFar, .4f);
             Volatile.Write(ref surfaceWish, new SurfaceWish((mouse - view.Pos) / view.Size, Math.Clamp(LeanRound * tall / far, .02f, .45f), near, now));
@@ -1063,7 +1066,7 @@ public sealed partial class Plugin {
 
     /// <summary>Is it something else that's under the mouse, not that skin next to it? By what's seen there.</summary>
     private bool LeanInstead(Vector2 mouse, nint actor, int vertex, Vector3 centre) {
-        if(!config.GrabObjects || !config.UseHands || surfaceBroken || leanSide >= 0 || SelfActor() is not { } me || !Root(me.Address, out var rootAt, out _, out _)) return false;
+        if(!config.GrabObjects || !config.UseHands || SurfaceRests || !PictureOn || !PreviewsOn || leanSide >= 0 || SelfActor() is not { } me || !Root(me.Address, out var rootAt, out _, out _)) return false;
         LeanUnder(mouse, rootAt, null, null);                    // (looked at, for the next frames)
         if(leanSeen.Patch is not { } seen || Volatile.Read(ref surfaceSeen) is not { } last || !ReferenceEquals(last.Patch, seen) || Environment.TickCount64 - last.At > 300 || leanSeen.Spot is not { } spot || Vector2.Distance(seen.Centre, SurfaceUv(mouse)) > .03f) return false;
         // (what's seen there: them, or something next to them - a hand on a table isn't the table round it)
@@ -1095,7 +1098,7 @@ public sealed partial class Plugin {
     private void LeanGhost() {
         var now = Environment.TickCount64;
         var wish = Volatile.Read(ref leanWish);
-        var on = wish != null && now - wish.At < 120 && config.ShowHandPreview && nativeGhostHost != null;
+        var on = wish != null && now - wish.At < 120 && config.ShowHandPreview && PictureOn && nativeGhostHost != null;
         var dt = Math.Clamp(lastDt, 0, .1f);
         // (one hand to the other: out first)
         if(on && wish!.Side != leanGhostSide) { if(leanGhostLit < .1f) { leanGhostSide = wish.Side; leanGhostLit = 0; } else on = false; }

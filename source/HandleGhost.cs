@@ -59,8 +59,8 @@ public sealed partial class Plugin {
         handleLit += (goal - handleLit) * (1 - MathF.Exp(-18f * dt));
         handleAt = now;
         if(handleLit < .02f) { handleLit = 0; if(handleGhostFrame != null) Volatile.Write(ref handleGhostFrame, null); }
-        else if(GhostHostReady(now) && nativeGhostHost is { } host && now - handleSince > 250 && Volatile.Read(ref handleGhostFrame) != null) {
-            if(now - host.LastDraw < 150) ghostTroubles = 0;
+        else if(GhostHostReady(now, PictureFor.Preview) && nativeGhostHost is { } host && now - handleSince > 250 && Volatile.Read(ref handleGhostFrame) != null) {
+            if(now - host.LastDraw < 150) picture.Drawn();
             if(NativeGhostTimedOut(now, Math.Max(host.LastDraw, host.LastReached)))
                 GhostTrouble("the moment to draw it in the game's picture never came (something else drawing over the game can do that).", now);
         }
@@ -70,7 +70,7 @@ public sealed partial class Plugin {
 
     /// <summary>Can this hand (this elbow) be lit itself: the preview's on, and its skin read (asked for, if not).</summary>
     private bool HandleReady(nint who, int side, PosePart part) {
-        if(!config.ShowPosePreview || Environment.TickCount64 < nativeGhostRetryAt) return false;
+        if(!config.ShowPosePreview || !PictureOn || picture.Rests(Environment.TickCount64)) return false;
         RequestSkin(who, ghostHand: true);
         return skins.TryGetValue(who, out var cloud) && cloud.Done && GhostOf(cloud, part)[side].Length > 0;
     }

@@ -10,10 +10,10 @@ public sealed partial class Plugin {
     private float moodDrunk, moodHigh, moodShut, moodFocus = 4;
     private double moodFrom;
     private (float Drunk, float High, float Time)? moodShown;
-    private volatile bool rpScreenBroken;
+    private bool RpScreenRests => picture.Screen.On(Environment.TickCount64);   // (it failed a moment ago: tried again in a while)
 
     private void UpdateMood(float dt) {
-        var off = !config.Enabled || tipsyOffNow || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas] || GameGui.GameUiHidden && InCutscene || rpScreenBroken;
+        var off = !config.Enabled || tipsyOffNow || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas] || GameGui.GameUiHidden && InCutscene || RpScreenRests;
         float drunk = off ? 0 : MathF.Min(tipsy.Drunk, 1) * Math.Clamp(config.RpScreenDrunk, 0, 1), high = off ? 0 : tipsy.High * Math.Clamp(config.RpScreenHigh, 0, 1);
         var k = 1 - MathF.Exp(-MathF.Min(dt, .1f) / (off ? .25f : 1.4f));
         moodDrunk += (drunk - moodDrunk) * k;
@@ -27,7 +27,7 @@ public sealed partial class Plugin {
             return;
         }
         var now = Environment.TickCount64;
-        if(!GhostHostReady(now)) return;
+        if(!GhostHostReady(now, PictureFor.Effect)) { moodShown = null; return; }   // (nothing bent on the screen: the mouse is where it is)
         var time = clock.Elapsed.TotalSeconds;
         if(moodShown == null) moodFrom = time;
         var t = (float)(time - moodFrom);

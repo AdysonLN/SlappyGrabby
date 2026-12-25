@@ -82,7 +82,7 @@ public sealed partial class Plugin {
     /// <summary>The ghost where the prop would be. False: it can't be drawn (yet) - a ring, then.</summary>
     private bool ShowRpGhost(Prop p, Pose at, bool can) {
         var now = Environment.TickCount64;
-        if(!(config.ShowPosePreview || config.ShowHandPreview) || !GhostHostReady(now) || RpGhostOf(p.Type) is not { } mesh) return false;
+        if(!(config.ShowPosePreview || config.ShowHandPreview) || !GhostHostReady(now, PictureFor.Preview) || RpGhostOf(p.Type) is not { } mesh) return false;
         if(rpGhostSince == 0) rpGhostSince = now;
         var bones = new[] { Matrix4x4.CreateTranslation(-p.Rig.Anchor) * Matrix4x4.CreateScale(p.Size) * Matrix4x4.CreateFromQuaternion(at.Turn) };
         var colour = can ? config.HandPreviewColor : new Vector3(1, .32f, .28f);

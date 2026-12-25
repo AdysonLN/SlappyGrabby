@@ -83,6 +83,7 @@ public sealed class Settings : IPluginConfiguration {
     public int RpHolds;                        // (RP props: whose own places are the new ones - an old move on one of those would come on top)
     public float RpLife = 1;                    // (RP props: how much a hand that only holds one moves by itself, 0 to 2)
     public bool ShowPosePreview = true;         // (a sign's or a toy's hand lit itself, to move it by - HandleGhost.cs; off: a circle)
+    public bool DrawInPicture = true;           // (all of ours that's drawn in the game's picture: previews, smoke, pours, the drunk screen - OverlayGate.cs)
     public System.Numerics.Vector3 HandPreviewColor = new(0.28f, 0.65f, 0.88f);      // (the preview's colour)
     public System.Numerics.Vector3 HandPreviewFarColor = new(0.95f, 0.24f, 0.2f);    // (...and out of your arm's reach)
     public bool MeshPick = true;               // pick parts on the body's real skin (circles only where it isn't known)
@@ -1348,6 +1349,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             });
         PresenceStart();
         CrashNote.Start(Interface.GetPluginConfigDirectory(), typeof(Plugin).Assembly.GetName().Version?.ToString() ?? string.Empty, line => Log.Warning(line));   // (before the first hook)
+        if(CrashNote.Now?.ClosedDrawing == true) picture.TurnOff("the game closed while Slappy was drawing in it, or had just begun to.");
         try {
             var address = Scanner.ScanText(RenderSignature);
             HookRender(address);

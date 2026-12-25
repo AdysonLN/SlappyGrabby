@@ -49,7 +49,7 @@ public sealed partial class Plugin {
             var lip = p.Rig.Spout.Length == 3 ? from.DrawnAt + Vector3.Transform((new Vector3(p.Rig.Spout) - p.Rig.Anchor) * p.Size, from.DrawnTurn) : p.Rig.Cap.Length > 0 || p.Rig.Inner.Length == 0 ? from.DrawnAt + Vector3.Transform((new Vector3(p.Rig.Kind == "shaker" ? new[] { 0, 0, .218f } : p.Rig.Rim) - p.Rig.Anchor) * p.Size, from.DrawnTurn) : RpLip(p.Rig, from.DrawnAt, from.DrawnTurn, p.Size);
             var glass = into.P;
             var middle = into.DrawnAt + Vector3.Transform((new Vector3(0, 0, glass.Rig.Surface(Math.Max(glass.Fill, .01f)).z) - glass.Rig.Anchor) * glass.Size, into.DrawnTurn);
-            if(rpScreenBroken || Vector3.Distance(camera, lip) > RpStripFar) { RpStrip(p, lip, Math.Clamp(lip.Y - middle.Y, .02f, .6f), .0056f * glass.Size, glass.Size, false); continue; }
+            if(RpScreenRests || Vector3.Distance(camera, lip) > RpStripFar) { RpStrip(p, lip, Math.Clamp(lip.Y - middle.Y, .02f, .6f), .0056f * glass.Size, glass.Size, false); continue; }
             var ground = Root((nint)glass.Owner, out var at, out _, out _) ? at.Y : middle.Y - 1.1f;
             RpRun(p, lip, from.DrawnTurn, pour.Rate, PropScene.LipWide(p.Rig) * p.Size, middle, glass.Rig.Surface(Math.Max(glass.Fill, .01f)).r * glass.Size, ground, glass.Size, dt,
                 into.DrawnAt + Vector3.Transform((new Vector3(glass.Rig.Rim) - glass.Rig.Anchor) * glass.Size, into.DrawnTurn), glass.Rig.Inner[^1][1] * glass.Size);
@@ -59,7 +59,7 @@ public sealed partial class Plugin {
             var p = item.P;
             var lip = RpLip(p.Rig, item.DrawnAt, item.DrawnTurn, p.Size);
             var ground = Root((nint)p.Owner, out var at, out _, out _) ? at.Y : lip.Y - 1.2f;
-            if(rpScreenBroken || Vector3.Distance(camera, lip) > RpStripFar) { RpStrip(p, lip, Math.Clamp(lip.Y - ground, .05f, 3), Math.Clamp(p.Rig.Inner[^1][1] * .48f, .008f, .020f) * p.Size, p.Size, true); continue; }
+            if(RpScreenRests || Vector3.Distance(camera, lip) > RpStripFar) { RpStrip(p, lip, Math.Clamp(lip.Y - ground, .05f, 3), Math.Clamp(p.Rig.Inner[^1][1] * .48f, .008f, .020f) * p.Size, p.Size, true); continue; }
             RpRun(p, lip, item.DrawnTurn, 170, PropScene.LipWide(p.Rig) * p.Size, lip with { Y = ground }, .09f, ground, p.Size, dt);
         }
         List<long>? done = null;
@@ -87,9 +87,9 @@ public sealed partial class Plugin {
 
     /// <summary>All of them as the card takes them: where they land, their pieces, their drops.</summary>
     private void RpRunsPublish() {
-        if(rpRuns.Count == 0 || rpScreenBroken) { if(pourFrame != null) Volatile.Write(ref pourFrame, null); return; }
+        if(rpRuns.Count == 0 || RpScreenRests) { if(pourFrame != null) Volatile.Write(ref pourFrame, null); return; }
         var now = Environment.TickCount64;
-        if(!GhostHostReady(now)) return;
+        if(!GhostHostReady(now, PictureFor.Effect)) return;
         var to = rpBits[rpBitsTurn = (rpBitsTurn + 1) % rpBits.Length];
         var n = 0;
         Vector3? anchor = null;

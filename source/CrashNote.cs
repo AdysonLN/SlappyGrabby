@@ -27,7 +27,7 @@ internal sealed class CrashNote : IDisposable {
     // the file's places
     internal const uint Magic = 0x544F4E43;   // "CNOT"
     internal const int Layout = 1;
-    internal const int MagicAt = 0, LayoutAt = 4, CleanAt = 8, BeatAt = 16, VersionAt = 24, PhasesAt = 48, SectionAt = 64, ObjectAt = 68, ObjectTimeAt = 72, NamesAt = 128;
+    internal const int MagicAt = 0, LayoutAt = 4, CleanAt = 8, BeatAt = 16, VersionAt = 24, PhasesAt = 48, SectionAt = 64, ObjectAt = 68, ObjectTimeAt = 72, DrawingAt = 80, NamesAt = 128;
     private const int VersionSize = 24, NameSize = 48;
     internal const int MostNames = 240;       // (steps, sections and object work together; past it: written without a name)
     internal const int Size = NamesAt + MostNames * NameSize;
@@ -43,12 +43,15 @@ internal sealed class CrashNote : IDisposable {
 
     /// <summary>What the note of a game that closed with us in it says, for the window. Empty: none.</summary>
     internal string Closed = string.Empty;
+    /// <summary>That game closed in our drawing in its picture, or soon after that began.</summary>
+    internal bool ClosedDrawing;
 
     internal static void Start(string folder, string version, Action<string> say) {
         var past = Past(folder);
         foreach(var one in past) say($"[crash note] {one.At:yyyy-MM-dd HH:mm:ss}, version {one.Version}: {one.Text}");
         Now = new CrashNote(folder, version);
         if(past.Count > 0) Now.Closed = past[^1].Text;
+        Now.ClosedDrawing = past.Exists(one => one.Drawing);
         if(!Now.Kept) say("[crash note] can't be kept this time: a crash won't say what was running");
         AppDomain.CurrentDomain.FirstChanceException += Now.OnFirstChance;
     }
@@ -108,6 +111,9 @@ internal sealed class CrashNote : IDisposable {
     /// <summary>What our drawing on the render thread is at now (null: out of it).</summary>
     internal void Section(string? name) => Write(SectionAt, name == null ? 0 : NumberOf(name));
 
+    /// <summary>Our drawing there is new, not proven yet (OverlayGate.Proving).</summary>
+    internal void Drawing(bool unproven) => Write(DrawingAt, unproven ? 1 : 0);
+
     /// <summary>An object of ours about to be made or taken away.</summary>
     internal void Object(string what) {
         Write(ObjectAt, NumberOf(what));
@@ -151,7 +157,7 @@ internal sealed class CrashNote : IDisposable {
 
     // ---------------------------------------------------------------- read at the next start
 
-    internal sealed record Left(DateTime At, string Version, string Text);
+    internal sealed record Left(DateTime At, string Version, string Text, bool Drawing);
 
     /// <summary>The notes of games that closed with us in them, the oldest first. Each is told once: read, it's deleted.</summary>
     internal static List<Left> Past(string folder) {
@@ -185,16 +191,18 @@ internal sealed class CrashNote : IDisposable {
         }
         var section = BitConverter.ToInt32(bytes, SectionAt);
         var work = BitConverter.ToInt32(bytes, ObjectAt);
-        if(section != 0 && !IsName(section) || work != 0 && !IsName(work)) return null;
+        var drawing = BitConverter.ToInt32(bytes, DrawingAt);
+        if(drawing is not (0 or 1) || section != 0 && !IsName(section) || work != 0 && !IsName(work)) return null;
         if(section != 0) running.Add($"drawing in the game's picture / {NameAt(section)}");
         // (not "nothing of ours was running": the smaller hooks, tasks and the drawing on the render thread have no phase)
         var text = running.Count > 0 ? $"The game closed while Slappy was in: {string.Join(" and ", running)}."
             : "The game closed without Slappy being unloaded. It was in none of its noted parts just then (frame update, bone update, windows).";
+        if(drawing != 0) text += " It had only just begun to draw in the game's picture.";
         if(work != 0) {
             var before = Math.Max(0, TimeSpan.FromTicks(beat - BitConverter.ToInt64(bytes, ObjectTimeAt)).TotalSeconds);
             if(before <= ObjectMatters) text += FormattableString.Invariant($" Just before ({before:0.0} s): {NameAt(work)}.");
         }
-        return new(new DateTime(beat, DateTimeKind.Utc).ToLocalTime(), Text(VersionAt, VersionSize), text);
+        return new(new DateTime(beat, DateTimeKind.Utc).ToLocalTime(), Text(VersionAt, VersionSize), text, drawing != 0 || section != 0);
 
         bool IsName(int number) => number is > 0 and <= MostNames && bytes[NamesAt + (number - 1) * NameSize] != 0;
         string NameAt(int number) => Text(NamesAt + (number - 1) * NameSize, NameSize);

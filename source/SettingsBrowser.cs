@@ -261,6 +261,7 @@ public sealed partial class Plugin {
                 }
                 if(cancel) resetPage = null;
             }
+            if(page == Page.Grab && !results) plugin.PictureOffNotice();
             if(page == Page.Consent && !results) ImGui.TextWrapped("Defaults for players without individual permissions. Deny declines requests silently.");
             visible.Clear();
             var count = searching ? matches.Count : Catalog.Length;

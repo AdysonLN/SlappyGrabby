@@ -1,0 +1,167 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Runtime.CompilerServices;
+using System.Text.RegularExpressions;
+using System.Threading;
+
+namespace GrabbySlappy.Tests;
+
+// When something may be drawn in the game's picture (source/OverlayGate.cs), how trouble turns that off, how new drawing is proven. And, by
+// the source's text, that all who draw there ask the gate, and that the graphics hooks call the game's own once whatever happens. No game needed.
+internal static class Program {
+    private static int failed;
+
+    private static void Check(string what, bool ok, object? saw = null) {
+        Console.WriteLine($"{(ok ? "ok  " : "FAIL")} {what}{(saw == null ? "" : $": {saw}")}");
+        if(!ok) failed++;
+    }
+
+    private static int Main() {
+        Asking();
+        Troubles();
+        Resting();
+        Proven();
+        Source();
+        Console.WriteLine(failed == 0 ? "all ok" : $"{failed} failed");
+        return failed == 0 ? 0 : 1;
+    }
+
+    private static void Asking() {
+        var gate = new OverlayGate();
+        // (every combination: yes only when nothing's against it, and a look also needs a preview)
+        var wrong = new List<string>();
+        foreach(var who in Enum.GetValues<PictureFor>())
+            for(var bits = 0; bits < 32; bits++) {
+                bool loaded = (bits & 1) != 0, setting = (bits & 2) != 0, previews = (bits & 4) != 0, off = (bits & 8) != 0, rests = (bits & 16) != 0;
+                gate.TryAgain();
+                if(off) gate.TurnOff("why");
+                if(rests) gate.RestTill(1001);
+                var may = loaded && setting && !off && !rests && (previews || who != PictureFor.Look);
+                if(gate.Ask(who, loaded, setting, previews, 1000) == OverlayGate.Answer.Yes != may) wrong.Add($"{who} {bits}");
+            }
+        Check("yes only when nothing's against it, all combinations", wrong.Count == 0, string.Join(", ", wrong));
+        gate.TryAgain();
+        Check("both previews off: no look, by the game's collision then", gate.Ask(PictureFor.Look, true, true, false, 0) == OverlayGate.Answer.PreviewsOff);
+        Check("...but smoke and pours", gate.Ask(PictureFor.Effect, true, true, false, 0) == OverlayGate.Answer.Yes);
+        Check("still loading: that first", gate.Ask(PictureFor.Preview, false, false, false, 0) == OverlayGate.Answer.Loading);
+    }
+
+    private static void Troubles() {
+        var gate = new OverlayGate();
+        long now = 1_000_000;
+        OverlayGate.Answer Ask() => gate.Ask(PictureFor.Effect, true, true, true, now);
+
+        Check("one trouble: not off", !gate.Trouble("a", now) && gate.Off == null);
+        Check("...a rest after it", Ask() == OverlayGate.Answer.Resting);
+        now += OverlayGate.RestFor;
+        Check("...then again", Ask() == OverlayGate.Answer.Yes);
+        for(var i = 0; i < OverlayGate.TroublesMost - 2; i++, now += OverlayGate.RestFor) gate.Trouble("b", now);
+        Check("one short of too many: still on", gate.Off == null && Ask() == OverlayGate.Answer.Yes);
+        Check("the last one turns it off, told once", gate.Trouble("c", now) && !gate.Trouble("d", now));
+        now += OverlayGate.OneRowFor * 10;
+        Check("...till the next start, with the reason", Ask() == OverlayGate.Answer.SessionOff && gate.Off == "c", gate.Off);
+        gate.Report("an old one");
+        gate.TryAgain();
+        Check("try again: on at once, nothing old counted", Ask() == OverlayGate.Answer.Yes && gate.Off == null && gate.Troubles == 0 && gate.TakeProblem() == null);
+
+        for(var i = 0; i < 50; i++, now += OverlayGate.RestFor) { gate.Trouble("e", now); if(i % 3 == 2) gate.Drawn(); }
+        Check("one drawn between: never off", gate.Off == null);
+        gate.TryAgain();
+        for(var i = 0; i < 50; i++, now += OverlayGate.OneRowFor + 1) gate.Trouble("f", now);
+        Check("one now and then: never off", gate.Off == null);
+        gate.TryAgain();
+        Check("one that won't change: off at once", gate.Trouble("g", now, true) && gate.Off == "g");
+
+        gate = new OverlayGate();
+        gate.Report("from the hook");
+        Check("what went wrong in the hook is taken once", gate.TakeProblem() == "from the hook." && gate.TakeProblem() == null);
+    }
+
+    private static void Resting() {
+        var rest = new OverlayGate.Rest();
+        Check("never failed: doesn't rest", !rest.On(0) && !rest.On(1));
+        rest.Start(1000);
+        Check("failed: rests, then it's tried again", rest.On(1000) && rest.On(1000 + OverlayGate.Rest.For - 1) && !rest.On(1000 + OverlayGate.Rest.For));
+        var gate = new OverlayGate();
+        gate.Looks.Start(1000);
+        Check("one that failed on its own leaves the rest alone", !gate.Screen.On(1000) && gate.Ask(PictureFor.Look, true, true, true, 1000) == OverlayGate.Answer.Yes);
+    }
+
+    private static void Proven() {
+        var marks = new List<bool>();
+        var proving = new OverlayGate.Proving(marks.Add);
+        void Frames(int n) { for(var i = 0; i < n; i++) proving.Frame(); }
+        Frames(10);
+        Check("nothing begun: nothing marked", marks.Count == 0);
+        proving.Begin();
+        Check("marked at once", marks.SequenceEqual(new[] { true }));
+        Frames(OverlayGate.Proving.Frames - 1);
+        Check("...still a frame before the last", marks.Count == 1);
+        proving.Begin();
+        Frames(OverlayGate.Proving.Frames - 1);
+        Check("a new one (or one that failed): all of them again", marks.SequenceEqual(new[] { true, true }));
+        Frames(1);
+        Check("...then it's taken off, once", marks.SequenceEqual(new[] { true, true, false }));
+        Frames(1000);
+        Check("...for good", marks.Count == 3);
+        proving.Begin();
+        proving.End();
+        Frames(1000);
+        Check("couldn't be put in place: taken off", marks.Skip(3).SequenceEqual(new[] { true, false }));
+
+        // (the hooks' threads: the mark never goes off while the last one begun has frames to go)
+        var on = false;
+        var early = 0;
+        var many = new OverlayGate.Proving(value => on = value);
+        var stop = false;
+        var others = Enumerable.Range(0, 3).Select(_ => new Thread(() => { while(!Volatile.Read(ref stop)) many.Frame(); })).ToArray();
+        foreach(var one in others) one.Start();
+        for(var i = 0; i < 2000; i++) { many.Begin(); if(i % 10 == 0) Thread.Yield(); }
+        Volatile.Write(ref stop, true);
+        foreach(var one in others) one.Join();
+        many.Begin();
+        for(var i = 0; i < OverlayGate.Proving.Frames - 1; i++) { many.Frame(); if(!on) early++; }
+        many.Frame();
+        Check("on several threads at once: right in the end", early == 0 && !on);
+    }
+
+    // ---------------------------------------------------------------- the source's text
+
+    private static string Read(string file, [CallerFilePath] string here = "") => File.ReadAllText(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", "source", file)).Replace("\r\n", "\n");
+
+    /// <summary>A method of the host's, from its name to its closing brace.</summary>
+    private static string Method(string text, string name) {
+        var from = Regex.Match(text, $@"\n        private \w+ {name}\(");
+        return from.Success ? text[from.Index..(text.IndexOf("\n        }\n", from.Index, StringComparison.Ordinal) + 11)] : string.Empty;
+    }
+
+    private static void Source() {
+        var native = Read("HandPreviewNative.cs");
+        Check("no trouble there saves or changes a setting", !Regex.IsMatch(native, @"\bSave\(|(?:config|mainConfig)\.\w+ = "));
+
+        var asks = new Dictionary<string, string> {
+            ["HandPreviewNative.cs"] = "Preview", ["HandleGhost.cs"] = "Preview", ["RpGhost.cs"] = "Preview",
+            ["RpSmoke.cs"] = "Effect", ["RpPour.cs"] = "Effect", ["RpMood.cs"] = "Effect", ["RpSurface.cs"] = "Look", ["SurfaceHands.cs"] = "Look",
+        };
+        var folder = Path.Combine(Path.GetDirectoryName(Here())!, "..", "..", "source");
+        var found = Directory.GetFiles(folder, "*.cs").SelectMany(path => Regex.Matches(File.ReadAllText(path), @"(?<!bool )GhostHostReady\((.*?)\)")
+            .Select(call => (File: Path.GetFileName(path), Asks: call.Groups[1].Value))).ToList();
+        Check("all who draw or look there ask, each for what it is", found.Count == asks.Count && found.All(one => asks.TryGetValue(one.File, out var who) && one.Asks == $"now, PictureFor.{who}"),
+            string.Join("; ", found.Select(one => $"{one.File} {one.Asks}")));
+        Check("only the gate makes the hooks", Directory.GetFiles(folder, "*.cs").Sum(path => Regex.Matches(File.ReadAllText(path), @"NativeGhostHost\.TryCreate\(").Count) == 1);
+
+        // (the game's own: called once, and not where an error of ours would pass it by)
+        foreach(var (name, call) in new[] { ("OnTargets", "original("), ("OnPresent", "present.Wait()?.Invoke(") }) {
+            var body = Method(native, name);
+            Check($"{name}: ours in a guard, the game's own once after it", Regex.Matches(body, Regex.Escape(call)).Count == 1 &&
+                Regex.Match(body, @"try \{ At\w+\(.*?\); \} catch\(Exception ex\) \{ Failed\(ex\); \}\n") is { Success: true } guard && body.IndexOf(call, StringComparison.Ordinal) > guard.Index + guard.Length);
+        }
+        var resize = Method(native, "OnResize");
+        Check("OnResize: ours in a guard, the game's own once on each of its two ways", Regex.Matches(resize, @"original\(chain").Count == 2 &&
+            resize.Contains("try { BeforeResize(); } catch(Exception ex) { Failed(ex); }\n            try { return original(") && Regex.IsMatch(resize, @"if\(\(nint\)chain != chainAddress\) return original\("));
+    }
+
+    private static string Here([CallerFilePath] string here = "") => here;
+}

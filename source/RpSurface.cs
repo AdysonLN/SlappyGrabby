@@ -17,9 +17,9 @@ public sealed partial class Plugin {
     private sealed record SurfaceSeen(DepthPatch Patch, long At);
     private SurfaceWish? surfaceWish;
     private SurfaceSeen? surfaceSeen;
-    private SurfaceWish? SurfaceWanted => Volatile.Read(ref surfaceWish);
+    private SurfaceWish? SurfaceWanted => PreviewsOn ? Volatile.Read(ref surfaceWish) : null;   // (whoever asks: with both previews off nothing's looked at)
     private (DepthPatch? Patch, long For, Spot How, Vector3 At) surfaceDone;
-    private volatile bool surfaceBroken;
+    private bool SurfaceRests => picture.Looks.On(Environment.TickCount64);   // (looking failed a moment ago: by the game's collision for a while)
     private float surfaceFar = 3;                                // (metres to what was seen last: how much of the screen a prop's foot is)
 
     internal enum Spot { Good, NotFlat, Edge, Crowded, Nothing }
@@ -168,7 +168,7 @@ public sealed partial class Plugin {
         var foot = RpFoot(p.Rig, p.Size);
         var now = Environment.TickCount64;
         // (Shift: by the game's collision, as for a glass table - what's seen there is what's behind it)
-        if(!surfaceBroken && !Dalamud.Bindings.ImGui.ImGui.GetIO().KeyShift && GhostHostReady(now) && view.Size.Y > 1 && RpViewNow() is { } through) {
+        if(!SurfaceRests && !Dalamud.Bindings.ImGui.ImGui.GetIO().KeyShift && GhostHostReady(now, PictureFor.Look) && view.Size.Y > 1 && RpViewNow() is { } through) {
             // (a prop's foot and twice that round it)
             var tall = new Vector3(through.M12, through.M22, through.M32).Length() / 2;
             Volatile.Write(ref surfaceWish, new SurfaceWish((mouse - view.Pos) / view.Size, Math.Clamp(foot * 2.6f * tall / MathF.Max(surfaceFar, .4f), .012f, .12f), rootAt, now));

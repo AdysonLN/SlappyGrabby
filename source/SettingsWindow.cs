@@ -173,6 +173,7 @@ public sealed partial class Plugin {
                 if(ImGui.IsItemClicked()) crash.Closed = string.Empty;
                 ImGui.Spacing();
             }
+            plugin.PictureOffNotice();
             // ---- the window: as wide as it's dragged - what fits shows more (icons; their names too; then Together
             // and Fun side by side), as tall as what's in it. The text: Dalamud's own size - and Ctrl + the wheel on top, kept
             // (none kept yet: the size last picked for any window, as the other windows open)

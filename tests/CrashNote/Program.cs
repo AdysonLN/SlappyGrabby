@@ -49,7 +49,8 @@ internal static class Program {
         if(how == "violation") RtlFillMemory(8, 4, 1);          // (in native code, as the game's own)
         if(how == "our violation") Marshal.WriteInt32(8, 1);    // (in ours: .NET makes an error of it)
         if(how == "clean") { phase.Dispose(); note.Dispose(); return 0; }
-        if(how == "kill") Process.GetCurrentProcess().Kill();
+        if(how == "draw") note.Drawing(true);
+        if(how is "kill" or "draw") Process.GetCurrentProcess().Kill();
         Console.WriteLine("ready");
         Thread.Sleep(60000);
         return 0;
@@ -143,6 +144,10 @@ internal static class Program {
         Check("nothing running", CrashNote.Read(With(CrashNote.PhasesAt, new byte[16]))!.Text.StartsWith("The game closed without Slappy being unloaded. It was in none of its noted parts just then", StringComparison.Ordinal));
         Check("two phases at once: both", CrashNote.Read(With(CrashNote.PhasesAt, BitConverter.GetBytes(-1)))!.Text.Contains("in: frame update and bone update / leashes."));
         Check("the render thread's section", CrashNote.Read(With(CrashNote.SectionAt, BitConverter.GetBytes(1)))!.Text.Contains("bone update / leashes and drawing in the game's picture / "));
+        Check("... in it: known as drawing", CrashNote.Read(With(CrashNote.SectionAt, BitConverter.GetBytes(1)))!.Drawing && !CrashNote.Read(whole)!.Drawing);
+        var begun = CrashNote.Read(With(CrashNote.DrawingAt, BitConverter.GetBytes(1)))!;
+        Check("drawing only just begun: known, and said", begun.Drawing && begun.Text == Expected.Replace("leashes.", "leashes. It had only just begun to draw in the game's picture."));
+        Check("a mark that can't be: ignored", CrashNote.Read(With(CrashNote.DrawingAt, BitConverter.GetBytes(7))) == null);
         Check("object work long before: not told", CrashNote.Read(With(CrashNote.ObjectTimeAt, BitConverter.GetBytes(1L)))!.Text == "The game closed while Slappy was in: bone update / leashes.");
     }
 
@@ -190,6 +195,7 @@ internal static class Program {
         using(var child = Run(next, "kill")) child.WaitForExit();
         said.Clear();
         CrashNote.Start(next, "1", said.Add);
+        Check("... not in our drawing: that stays on", !CrashNote.Now!.ClosedDrawing);
         Check("started after a crash: one line in the log, one for the window", said.Count == 1 && said[0].EndsWith(Expected, StringComparison.Ordinal) && CrashNote.Now!.Closed == Expected);
         CrashNote.Stop();
         said.Clear();
@@ -197,6 +203,19 @@ internal static class Program {
         CrashNote.Stop();
         CrashNote.Start(next, "1", said.Add);
         Check("loaded, unloaded, loaded: no message", said.Count == 0 && CrashNote.Now!.Closed.Length == 0);
+        CrashNote.Now!.Drawing(true);
+        CrashNote.Stop();
+        CrashNote.Start(next, "1", said.Add);
+        Check("unloaded while drawing was new: nothing found", !CrashNote.Now!.ClosedDrawing);
+        CrashNote.Stop();
+        // (it goes down in the first pictures; another one of the same folder later, not)
+        using(var child = Run(next, "draw")) child.WaitForExit();
+        using(var child = Run(next, "kill")) child.WaitForExit();
+        CrashNote.Start(next, "1", said.Add);
+        Check("gone down while drawing was new: found at the next start, whichever note it's in", CrashNote.Now!.ClosedDrawing);
+        CrashNote.Stop();
+        CrashNote.Start(next, "1", _ => { });
+        Check("... and only at that one", !CrashNote.Now!.ClosedDrawing);
         CrashNote.Stop();
     }
 

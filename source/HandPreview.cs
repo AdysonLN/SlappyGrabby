@@ -229,7 +229,7 @@ public sealed partial class Plugin {
     private unsafe void SolveHandPreview() {
         var now = Environment.TickCount64;
         if(Volatile.Read(ref handPreviewRequest) is not { } request) return;
-        if(!config.ShowHandPreview || now - request.At > 150) {
+        if(!config.ShowHandPreview || !PictureOn || now - request.At > 150) {
             if(ReferenceEquals(Interlocked.CompareExchange(ref handPreviewRequest, null, request), request))
                 handPreviewResult = null;
             return;
