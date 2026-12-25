@@ -298,36 +298,50 @@ public sealed partial class Plugin {
             var rate = device.AudioClient.MixFormat.SampleRate;
             ISampleProvider feed = soundMixer;
             if(rate > 0 && rate != SoundRate) feed = new WdlResamplingSampleProvider(feed, rate);
-            var wasapi = new WasapiOut(device, NAudio.CoreAudioApi.AudioClientShareMode.Shared, true, 30);
-            wasapi.PlaybackStopped += (_, _) => { if(ReferenceEquals(soundOut, wasapi)) soundOutStopped = true; };
-            wasapi.Init(feed);
-            wasapi.Play();
-            soundOut = wasapi;
-            soundOutFailedAt = -1;
+            StartOut(new WasapiOut(device, NAudio.CoreAudioApi.AudioClientShareMode.Shared, true, 30), feed);
             return true;
         } catch(Exception ex) {
             if(LoggingOn) Log.Warning($"[sound] low-delay output couldn't open ({ex.Message}) - the plain one used");
         }
         soundDeviceId = string.Empty;
-        var plain = new WaveOutEvent { DesiredLatency = 90, NumberOfBuffers = 3 };
         try {
-            plain.Init(soundMixer);
-            plain.Play();
+            StartOut(new WaveOutEvent { DesiredLatency = 90, NumberOfBuffers = 3 }, soundMixer);
+            return true;
         } catch(Exception ex) {
             if(soundOutFailedAt < 0) Log.Warning($"[sound] no output could be opened ({ex.Message}) - tried again every few seconds");
             soundOutFailedAt = clock.Elapsed.TotalSeconds;
-            try { plain.Dispose(); } catch(Exception) { }
             StopSounds();
             return false;
         }
-        soundOut = plain;
-        soundOutFailedAt = -1;
-        return true;
+    }
+
+    /// <summary>This output is ours from before it plays: one that stops by itself right away was missed, and stayed open and silent. (It stops
+    /// on a thread of its own.) Stopped within a few seconds: it's no good now, and left alone for as long as one that couldn't be opened.</summary>
+    private void StartOut(IWavePlayer player, ISampleProvider feed) {
+        var from = clock.Elapsed.TotalSeconds;
+        soundOutStopped = false;
+        soundOut = player;
+        player.PlaybackStopped += (_, _) => {
+            if(!ReferenceEquals(soundOut, player)) return;
+            var now = clock.Elapsed.TotalSeconds;
+            if(now - from < SoundAgainAfter) soundOutFailedAt = now;
+            soundOutStopped = true;
+        };
+        try {
+            player.Init(feed);
+            player.Play();
+        } catch(Exception) {
+            soundOut = null;
+            try { player.Dispose(); } catch(Exception) { }
+            throw;
+        }
+        if(!soundOutStopped) soundOutFailedAt = -1;
     }
 
     private void StopSounds() {
-        try { soundOut?.Stop(); soundOut?.Dispose(); } catch(Exception) { }
-        soundOut = null;
+        var player = soundOut;
+        soundOut = null;   // (first: stopped by us isn't stopped by itself)
+        try { player?.Stop(); player?.Dispose(); } catch(Exception) { }
         soundMixer = null;
         soundReverb = null;
     }
