@@ -25,9 +25,10 @@ internal sealed class WrittenFiles {
         }
     }
 
-    /// <summary>That into the file, in one go. One that has it already is left alone (the game may have it open).</summary>
+    /// <summary>That into the file, in one go. One that has it already is left alone (the game may have it open), only as new as today: another game
+    /// that starts would take one from days ago away (OldGone).</summary>
     internal static void Put(string file, byte[] bytes) {
-        if(Has(file, bytes)) return;
+        if(Has(file, bytes)) { try { File.SetLastWriteTimeUtc(file, DateTime.UtcNow); } catch(Exception) { } return; }
         var own = $"{file}.{Guid.NewGuid().ToString("N")[..8]}{Unfinished}";
         try {
             Directory.CreateDirectory(Path.GetDirectoryName(file)!);

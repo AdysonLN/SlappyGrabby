@@ -70,6 +70,12 @@ internal static class Written {
             check("...let go of: none of it left, the others there", Golds().SequenceEqual(others) && files.Materials().Count == 0);
         }
         {
+            File.WriteAllBytes(At("skin_used_1.mtrl"), [5]);
+            File.SetLastWriteTimeUtc(At("skin_used_1.mtrl"), DateTime.UtcNow.AddHours(-23));
+            new WrittenFiles().NextMaterial(folder, "used", [5]);
+            check("one from yesterday that is right: used, and as new as today", DateTime.UtcNow - File.GetLastWriteTimeUtc(At("skin_used_1.mtrl")) < TimeSpan.FromHours(1));
+        }
+        {
             Parallel.For(0, 24, i => WrittenFiles.Put(At("many"), right));
             check("two games at once: whole", File.ReadAllBytes(At("many")).SequenceEqual(right) && Clean());
         }
