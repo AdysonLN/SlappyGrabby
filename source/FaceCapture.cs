@@ -200,7 +200,6 @@ public sealed partial class Plugin {
         var list = Faces();
         if(index < 0 || index >= list.Count) return;
         var again = myFace == list[index].Id;
-        faceAt = index;
         myFace = list[index].Id;
         myFacePlays++;
         if(again) FaceCaptureEnd();   // (the slot keeps the same pose: begun anew next frame)

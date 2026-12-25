@@ -33,7 +33,6 @@ public sealed partial class Plugin {
     private static readonly double[] ClimaxPulses = { 0.3, 1.0, 1.68, 2.32, 2.95, 3.55 };   // (a little more time between the shots - each its own throb)
     private static readonly float[] ClimaxPulseStrength = { 1f, 0.85f, 0.62f, 0.42f, 0.28f, 0.16f };
     private int climaxPulseNext;
-    private Vector3 pulseAim;   // (this throb's aim off the tip's way - its drops go roughly that way too)
     private double climaxLastAt;
     private double cumShotUntil;
     private readonly Random climaxRandom = new();
@@ -928,20 +927,10 @@ public sealed partial class Plugin {
         }
     }
 
-    /// <summary>A piece free for the next shot - or, none free, the one that's lain on the floor the longest.</summary>
-    /// <summary>A live stand-in needed: the first always (while there's a shot); the second when the Amount wants more
-    /// blobs or strands than one holds, or some of its own are still out.</summary>
-    private bool LiveSlotUsed(int slot) {
-        if(slot == 0) return true;
-        if(ShotPiecesUsed > slot * ShotPerStandIn || StrandsUsed > slot * StrandTubes) return true;
-        for(var i = slot * ShotPerStandIn; i < Math.Min((slot + 1) * ShotPerStandIn, shotPieces.Length); i++) if(shotPieces[i].Stage is not (0 or 6)) return true;
-        for(var i = slot * StrandTubes; i < Math.Min((slot + 1) * StrandTubes, cumStrands.Length); i++) if(cumStrands[i].On) return true;
-        return false;
-    }
-
     /// <summary>How many of the stand-in's blobs a shot may use - by the Amount: the rest stay folded away, hidden.</summary>
     private int ShotPiecesUsed => Math.Clamp((int)MathF.Round(32f * CumAmountMost()), 12, CumShotPieces);
 
+    /// <summary>A piece free for the next shot - or, none free, the one that's lain on the floor the longest.</summary>
     private ShotPiece FreeShotPiece() {
         var oldest = -1;
         var kept = -1;

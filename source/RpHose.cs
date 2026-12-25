@@ -11,8 +11,6 @@ public sealed class HoseRope
     public const int Bones=248;
     readonly int n;readonly float long_,from;                    // (how many, how long it is, how far down the mouthpiece it starts)
     readonly Vector3[] at,was;readonly float[] floor,low;bool set;float left,still;int looks;
-    /// <summary>How far between its ends it goes at all (its own metres).</summary>
-    public float Longest=>long_*.985f;
     public ReadOnlySpan<Vector3> Points=>at;
     public HoseRope(PropRig rig){n=(int)rig.Chain[0];from=rig.Chain[1];long_=rig.Chain[2];at=new Vector3[n];was=new Vector3[n];floor=new float[n];low=new float[n];}
     public void Forget()=>set=false;

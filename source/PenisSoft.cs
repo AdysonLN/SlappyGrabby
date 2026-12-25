@@ -714,13 +714,6 @@ public sealed partial class Plugin {
         }
     }
 
-    internal static float ToSegment(Vector3 p, Vector3 a, Vector3 b) {
-        var ab = b - a;
-        var len = ab.LengthSquared();
-        var t = len < 1e-10f ? 0f : Math.Clamp(Vector3.Dot(p - a, ab) / len, 0f, 1f);
-        return Vector3.Distance(p, a + ab * t);
-    }
-
     private readonly Dictionary<(nint Skeleton, int K), int> softAxes = new();
 
     /// <summary>Which of a shaft bone's own axes runs along the shaft (to the next one) - as the skeleton rests.</summary>

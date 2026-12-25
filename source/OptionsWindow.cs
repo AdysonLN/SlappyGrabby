@@ -44,8 +44,6 @@ public sealed partial class Plugin {
     };
     private static readonly (int Slot, string Name)[] UndressPieceNames = { (3, "Head"), (4, "Body"), (5, "Hands"), (7, "Legs"), (8, "Feet") };
 
-    /// <summary>The area whose undressing changes this slot (0: none - it stays on). As it comes: clothes with their own area, accessories stay on.</summary>
-    internal static int UndressGoesWith(Settings config, int slot) => GoesWith(config.UndressWith, slot);
     internal static int GoesWith(Dictionary<int, int> with, int slot) =>
         with.TryGetValue(slot, out var picked) ? picked : UndressSlotKnown(slot) ? slot : 0;
 
@@ -910,17 +908,6 @@ public sealed partial class Plugin {
             }
             ImGui.TreePop();
             return changed;
-        }
-
-        /// <summary>A dropdown, lit while what it's about is going on.</summary>
-        private static bool LitHeader(string label, bool lit) {
-            if(lit) {
-                ImGui.PushStyleColor(ImGuiCol.Header, new Vector4(0.75f, 0.25f, 0.55f, 0.85f));
-                ImGui.PushStyleColor(ImGuiCol.HeaderHovered, new Vector4(0.85f, 0.32f, 0.63f, 0.9f));
-            }
-            var open = ImGui.CollapsingHeader(label);
-            if(lit) ImGui.PopStyleColor(2);
-            return open;
         }
 
         /// <summary>A spot's own dropdown: whether it opens round it, and how much - lit while something's in it.</summary>

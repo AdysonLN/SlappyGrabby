@@ -37,8 +37,6 @@ public sealed partial class Plugin {
         return quickFound[id] = found;
     }
 
-    private void QuickCatalogForget() => quickFound.Clear();
-
     internal static string? QuickRest(string id, string prefix) => id.StartsWith(prefix, StringComparison.Ordinal) ? id[prefix.Length..] : null;
 
     private static readonly QuickNow QuickOff = new(QuickState.Unavailable, "Slappy is switched off.");

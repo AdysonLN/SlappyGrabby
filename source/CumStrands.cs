@@ -21,7 +21,6 @@ public sealed partial class Plugin {
     private const int CumBones = ShotPerStandIn + StrandTubes * 5;
     private const int StrandPoints = 5, StrandsMost = 6;
     private const float StrandModelSpacing = 0.02f, StrandModelRadius = 0.0035f;
-    private string CumStrandLook => CumShotLook;
 
     internal sealed class StrandPoint {
         public int State;              // (0 not out yet, 1 flying, 2 on skin, 3 on the floor)

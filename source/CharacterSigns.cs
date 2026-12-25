@@ -32,7 +32,6 @@ public sealed partial class Plugin {
         or Gesture.Money or Gesture.HighFive or Gesture.CallMe or Gesture.Thinking;
     internal static bool DevOnlyDuo(DuoKind kind) => kind is DuoKind.HighFive or DuoKind.Double or DuoKind.Secret or DuoKind.Mirror
         or DuoKind.Clap or DuoKind.Thumb or DuoKind.Kiss or DuoKind.Forehead;
-    internal static readonly Vector4 DevOnlyRed = new(.62f, .14f, .16f, 1);
     internal static Dalamud.Interface.FontAwesomeIcon SignIcon(Gesture kind) => kind switch {
         Gesture.Wave => Dalamud.Interface.FontAwesomeIcon.HandPaper, Gesture.Peace => Dalamud.Interface.FontAwesomeIcon.HandPeace,
         Gesture.ThumbsUp => Dalamud.Interface.FontAwesomeIcon.ThumbsUp, Gesture.Horns => Dalamud.Interface.FontAwesomeIcon.Guitar,

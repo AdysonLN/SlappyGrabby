@@ -20,12 +20,6 @@ public sealed partial class Plugin {
     private const int DpsPropStrokesEach = 6;   // (strokes into each spot before the next, cycling)
     internal int dpsPropHole { get => config.DpsToyHole; set => config.DpsToyHole = value; }   // (saved: Settings)
     internal float DpsPropFar = -0.07f, DpsPropHigh = 0.406f, DpsPropSide, DpsPropTilt = -46f, DpsPropTurn = -180f, DpsPropSize = 1f;
-    // where it stands for each spot as it comes: in front / behind, height, left / right, tilt, turn, size
-    private static readonly float[][] DpsPropPlaces = {
-        new[] { 0.047f, 0.416f, 0f, -75f, 0f, 0.9f },      // pussy: under you, pointing up
-        new[] { -0.07f, 0.406f, 0f, -46f, -180f, 0.9f },   // butthole: behind you, pointing up and in
-        new[] { 0.105f, 0.982f, 0f, 0f, 0f, 0.8f },       // mouth: in front of your face
-    };
 
     /// <summary>A spot's own offset for the prop (right, up, forward - metres, in your body's directions).</summary>
     internal Vector3 DpsPropOffset(int hole) {
@@ -110,14 +104,6 @@ public sealed partial class Plugin {
     internal volatile float dpsPropTug;          // (what the hands pull it by now - set with their strokes)
     private float propBend, propBendSpeed;
     private double propBendAt;
-
-    /// <summary>The prop put where it stands, as it comes, for the spot picked.</summary>
-    internal void DpsPropPlaceFor(int hole) {
-        dpsPropHole = hole;
-        if(hole is < 0 or > 2) return;
-        var p = DpsPropPlaces[hole];
-        DpsPropFar = p[0]; DpsPropHigh = p[1]; DpsPropSide = p[2]; DpsPropTilt = p[3]; DpsPropTurn = p[4]; DpsPropSize = p[5];
-    }
 
     // (where the shaft's fifteen joints rest in the model - x left, y up, z forward: evenly along the line to the tip,
     // from just behind its base - and the tip, where the model's skin ends. j_leash_01..15 sit on them, j_leash_00 with the first)

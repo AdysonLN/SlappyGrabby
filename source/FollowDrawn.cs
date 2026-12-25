@@ -15,33 +15,6 @@ public sealed partial class Plugin {
     private bool selfShownNow, selfShownTouched, selfShownMapKnown;
     private int selfShownMode, selfShownVotes;
 
-    /// <summary>Draws you at your spot beside the one leading you (as they stand on your screen). Returns where that is.</summary>
-    private unsafe Vector3 ShowSelfInHand(nint self, LeadInfo lead, Vector3 leaderAt) {
-        var obj = (GameObjectStruct*)self;
-        var me = (Vector3)obj->Position;
-        var dt = Math.Clamp(Dalamud.Bindings.ImGui.ImGui.GetIO().DeltaTime, 0.001f, 0.1f);
-        selfShownNow = true;
-        // (what's written now is drawn next frame: where you and they will be by then)
-        var meStep = Horizontal(me - selfShownLastMe);
-        if(meStep.Length() > 0.6f) meStep = Vector3.Zero;
-        selfShownLastMe = me;
-        var leaderStep = Horizontal(leaderAt - selfShownLastLeader);
-        if(leaderStep.Length() > 0.6f) leaderStep = Vector3.Zero;
-        selfShownLastLeader = leaderAt;
-        // your spot against them: it comes ~10 times a second - eased, every frame
-        var beside = Horizontal(lead.Spot - lead.Leader);
-        if(selfShownBeside is not { } eased || Vector3.Distance(eased, beside) > 2f) eased = beside;
-        else eased = Vector3.Lerp(eased, beside, 1 - MathF.Exp(-dt * 8));
-        selfShownBeside = eased;
-        var wanted = Horizontal((leaderAt + leaderStep + eased) - (me + meStep));
-        // (far off - left well behind, catching up: shown where you are)
-        var far = wanted.Length() > 3f;
-        selfShownWeight = Math.Clamp(selfShownWeight + (far ? -dt : dt) / 0.3f, 0, 1);
-        if(!far) selfShown = wanted;
-        WriteSelfShown(obj, me, meStep.Length());
-        return me + selfShown * selfShownWeight;
-    }
-
     /// <summary>(Every frame.) Not shown in their hand this frame: eased back to where you are.</summary>
     private unsafe void SelfShownTick() {
         var was = selfShownNow;

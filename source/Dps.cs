@@ -118,8 +118,6 @@ public sealed partial class Plugin {
         return list;
     }
 
-    internal bool gposeShowDps;   // (the GPose window: open at its DPS tab, next frame)
-
     /// <summary>The DPS settings opened: the DPS window - in GPose, the GPose window at its DPS tab.</summary>
     internal void OpenDps(bool toggle = false) {
         // (GPose: the same window - its actors' panel has who gives and receives there)
@@ -1649,17 +1647,6 @@ public sealed partial class Plugin {
     private const float MouthThinBefore = 0.06f, MouthThinPast = 0.02f;
     private const float MouthThinLeast = 0.45f;   // (fitted to the mouth: never thinner across than this)
     private readonly Dictionary<nint, float> mouthFitThin = new();   // (by shaft owner: as thin as it's kept in a mouth, eased)
-
-    /// <summary>A bone and everything hanging off it moved (model space).</summary>
-    internal static unsafe void DpsSlide(Body body, hkaPose* pose, int root, Vector3 by, HashSet<int> touched) {
-        if(!float.IsFinite(by.X) || !float.IsFinite(by.Y) || !float.IsFinite(by.Z)) return;
-        foreach(var index in Subtree(body, pose, root)) {
-            var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
-            if(bone == null) continue;
-            touched.Add(index);
-            bone->Translation.X += by.X; bone->Translation.Y += by.Y; bone->Translation.Z += by.Z;
-        }
-    }
 
     // ---------------------------------------------------------------- setting a spot up (a click on yourself)
 

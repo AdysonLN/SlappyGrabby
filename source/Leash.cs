@@ -617,7 +617,6 @@ public sealed partial class Plugin {
     private readonly List<LeashLine> leashLines = new();
     private bool leashCarry;                          // a free leash in your hands (to clip on someone)
     private string leashCarrySkin = LeashSkinClassic; // (...its skin)
-    private bool leashOut => leashCarry || leashLines.Count > 0;
     private const int LeashesPerHand = 3;
     private readonly Dictionary<nint, float> carryWeight = new();   // (the carrying arms, eased in / out, per character)
     private bool leashMouseWas;
@@ -713,9 +712,6 @@ public sealed partial class Plugin {
 
     private const int LeashHandleSide = 1;
     private const float LeashClickRange = 12f;       // (how far off a throat can be clicked to clip the leash on)            // the handle's hand (the clip's in the other while carried)
-
-    /// <summary>Your leash is on someone now.</summary>
-    private bool LeashAttached() => leashLines.Count > 0;
 
     /// <summary>The spot (0..5: left hand's three, then the right's) - its angle round from behind (radians, toward that
     /// hand's side) and distance.</summary>

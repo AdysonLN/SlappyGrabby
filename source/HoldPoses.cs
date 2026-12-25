@@ -15,11 +15,6 @@ public sealed partial class Plugin {
     // yours or theirs, is the one
     private readonly Dictionary<nint, (int Step, double At)> myHoldPoses = new();
 
-    private int HoldStepOf(nint actor) {
-        if(SelfActor() is { } self && self.Address == actor) return holdPoseStep;
-        return RemoteFor(actor)?.HoldPoseStep ?? 0;   // (a pair - or their copy)
-    }
-
     /// <summary>What <paramref name="a"/> picked for holding <paramref name="b"/>'s hand (At 0: nothing picked).</summary>
     private (int Step, double At) HoldPickOf(nint a, nint b) {
         if(!sceneHoldPicks.IsEmpty && sceneHoldPicks.TryGetValue((a, b), out var posed)) return (posed, 1);   // (GPose: picked in the row)
@@ -74,8 +69,6 @@ public sealed partial class Plugin {
         remote.HoldPoses = got;
     }
 
-    /// <summary>These two hold each other with an arm round (a hand on the other's body), not hand in hand.</summary>
-    private bool HoldKindExact(nint a, nint b, bool facing) => HoldKindFor(a, b, facing) is var kind && kind >= 0 && HoldKinds[kind].Exact;
     private bool HoldKindOnBody(nint a, nint b) => HoldKindFor(a, b, false) is var kind && kind >= 0 && HoldKinds[kind].OnBody;
 
     /// <summary>The one whose hand you hold, or who holds yours (0: nobody).</summary>

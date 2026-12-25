@@ -31,7 +31,6 @@ public sealed partial class Plugin {
         public Vector3 ChainBase, ChainTip;
         public float GripT = 0.279f, StartT;        // how far along the shaft the hand is (0 base .. 1 tip) - stroking moves it
         public Vector3 BendWorld, StartBend;        // how far the hand has pulled the shaft sideways (world)
-        public bool GripFromRender;                 // the shaft's grip point / direction below come from the bone update
         public Vector3 GripPointWorld, ShaftDirWorld;
         public Vector3 RestDirWorld;                // the shaft's direction unbent (strokes are measured along it)
         public float ShaftScale = 1f;               // its bones' scale x the body's scale (Customize+, height): the tube grows with it
@@ -147,9 +146,6 @@ public sealed partial class Plugin {
         public int GripAroundThumb;
         public Vector3 StrokeAt, StrokeDir;  // (a stroking hand: where on the shaft, eased - in the shaft owner's own frame)
         public bool StrokeKnown;
-        public Vector3 RingAt, RingAxis;     // (a stroking hand: the shaft's cross-section round it, eased - its owner's model space)
-        public float RingRadius;
-        public bool RingKnown;
         public Vector2 StrokeNudge;
         public float FingerHigh;             // (a fingering hand: moved up her by its owner - metres; StrokeNudge its left and forward)
         public float StrokeThick;
@@ -219,41 +215,6 @@ public sealed partial class Plugin {
     /// <summary>How thick the tube is level with a point: tubeRadius at tubeAt, tapering as measured either way along it.</summary>
     private float TubeRadiusAt(Vector3 point) => tubeSlope == 0 ? tubeRadius
         : MathF.Max(0.002f, Math.Clamp(tubeRadius + tubeSlope * Vector3.Dot(point - tubeAt, tubeDir), tubeRadius - tubeBelow, tubeRadius + tubeAbove));
-
-    /// <summary>Wraps a finger joint round the tube: curls it until what hangs off it touches the surface, and opens it
-    /// if it would go in. <paramref name="ends"/>: the points further along that finger (next joint, fingertip).</summary>
-    private unsafe void WrapJoint(Body body, hkaPose* pose, int index, Vector3 at, Vector3 hinge, Vector3[] ends, HashSet<int> touched) {
-        if((!tubeOn && !contactOn) || ends.Length == 0 || hinge.LengthSquared() < 1e-10f) return;
-        // a finger only bends one way: round the hand's own hinge line (across the knuckles), never sideways
-        var axis = Vector3.Normalize(hinge);
-        // how far outside the surface (the real skin, else the tube) a point is, past a finger's thickness
-        float Gap(Vector3 p) => contactOn ? SkinGap(p) - fingerThickness : TubeDistance(p) - TubeRadiusAt(p) - fingerThickness;
-        // the knuckle itself is in (hand pressed too far in): nothing sensible to do - keep the grip
-        if(Gap(at) < -fingerThickness) return;
-        bool Clear(float degrees) {
-            var turn = Quaternion.CreateFromAxisAngle(axis, degrees * MathF.PI / 180);
-            foreach(var end in ends) if(Gap(at + Vector3.Transform(end - at, turn)) < 0) return false;
-            return true;
-        }
-        var most = contactOn ? 80f : 60f;
-        var angle = 0f;
-        if(!Clear(0)) {
-            // into it: open until it's out (a little at most - past that, leave the grip as it is)
-            if(!Clear(-35)) angle = 0;
-            else {
-                float inside = 0, outside = -35;
-                for(var i = 0; i < 7; i++) { var mid = (inside + outside) / 2; if(Clear(mid)) outside = mid; else inside = mid; }
-                angle = outside;
-            }
-        } else if(Clear(most)) angle = contactOn ? 0 : most;   // nothing to touch within a sensible bend: the skin - keep the pose
-        else {
-            // off it: curl in as far as it stays clear (it touches just past that)
-            float clear = 0, blocked = most;
-            for(var i = 0; i < 7; i++) { var mid = (clear + blocked) / 2; if(Clear(mid)) clear = mid; else blocked = mid; }
-            angle = clear;
-        }
-        if(angle != 0) RotateSubtree(body, pose, index, at, Quaternion.CreateFromAxisAngle(axis, angle * MathF.PI / 180), touched);
-    }
 
     // (your hands. Actor Hands on - Actors.cs: while the mouse's grabs are worked out, and while that actor's hands are
     // posed, "the hands" are the actor's own - on that thread, for that long, only. Everywhere else - what's sent to your
@@ -1098,7 +1059,6 @@ public sealed partial class Plugin {
         return true;
     }
 
-    private const float GripContact = 0.22f;
     private const float GripTopTurn = 45f;   // ("The top" / "Underneath": turned this far from the side grip at most)
     private const float ThumbOntoShaftBend = 45f;   // (the thumb's turn onto the shaft at a full curl - degrees)   // (the shaft this much of the hand's length nearer the knuckles than the palm's middle)
 
@@ -2173,17 +2133,6 @@ public sealed partial class Plugin {
 
     /// <summary>Puts a bone and everything under it back in the skeleton's own rest pose, hanging off its parent as it
     /// is now - so the hand and fingers ignore whatever the animation does with them.</summary>
-
-    /// <summary>Your Customize+ size on a hand (its own change, as measured), as one number; 1 if none.</summary>
-    private unsafe float HandGrowNow(nint actor, Body body, hkaPose* pose, int side) {
-        var local = BodyFor(actor).LocalDelta;
-        var index = BoneIndex(body, pose, $"j_te_{SideName[side]}");
-        if(local == null || index < 0 || index >= local.Length) return 1;
-        var m = local[index];
-        var size = new Vector3(new Vector3(m.M11, m.M12, m.M13).Length(), new Vector3(m.M21, m.M22, m.M23).Length(), new Vector3(m.M31, m.M32, m.M33).Length());
-        var grow = (size.X + size.Y + size.Z) / 3;
-        return float.IsFinite(grow) ? Math.Clamp(grow, 0.5f, 2f) : 1;
-    }
 
     /// <summary>A bone's turn at the skeleton's rest (model space): its parents' rest turns and its own, all the way up.</summary>
     internal static unsafe bool ReferenceModelTurn(hkaPose* pose, int index, out Quaternion turn) {

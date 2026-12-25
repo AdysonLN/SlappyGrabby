@@ -115,14 +115,6 @@ public sealed partial class Plugin {
         }
     }
 
-    /// <summary>Where a bone of any of the character's skeletons is (model space).</summary>
-    internal static unsafe bool AnyModelPoint(nint actor, string name, out Vector3 at) {
-        at = default;
-        if(!FindAnyBone(actor, name, out var pose, out var index) || !PeekModel(pose, index, out var bone)) return false;
-        at = new Vector3(bone.Translation.X, bone.Translation.Y, bone.Translation.Z);
-        return float.IsFinite(at.X);
-    }
-
     /// <summary>An ear / tail / the lock of hair being pulled as a line (model space), base to tip (see ChainLine).</summary>
     private unsafe bool LooseLine(nint actor, ZoneDef zone, List<Vector3> points) {
         points.Clear();

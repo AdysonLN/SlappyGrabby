@@ -42,7 +42,6 @@ public sealed partial class Plugin {
     private double seqCameAt = -1;
     private int seqBeatTaker, seqBeatGiver;
     private double seqStrainAt;
-    private readonly double[] seqThrobs = { 0.15, 0.85, 1.6, 2.4, 3.3, 4.3 };
 
     internal bool SequenceOn => seqAt >= 0;
     // (the bob's pace in it: how much faster than when it started (slower, resting) - and whose chain it plays; read by the

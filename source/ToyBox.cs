@@ -60,8 +60,6 @@ public sealed partial class Plugin {
     private const float ToyNear = 0.45f, ToyLetGo = 0.9f;   // (a spot this near the tip: gone for; this far: let go of)
     private const float SleeveInner = 0.0132f;   // (its tightest: the ribs and the openings)           // (the sleeve's channel, its ribs in: toy-model metres)
     private const float WandNeck = 0.216f;               // (the wand: past here it buzzes)
-    private const float ToyGripGap = 0.008f;             // (the fingers' thickness between the palm and the toy)
-    private const float ToyCupGap = 0.004f;              // (a cupped base off the palm)
     private const float ToyFreeArch = 2f;                // (Arch as sent: the toy goes just as the hand has it - an older plugin takes it for its most)
     private const float ToyRound = 105f * MathF.PI / 180f;   // (the hand comes at a spot from this far off its way in at most)
     private const float ToyShared = 45f * MathF.PI / 180f;   // (...further off than this the hand's turned out some)
@@ -210,12 +208,6 @@ public sealed partial class Plugin {
     /// <summary>Off the Toybox's list for now: the double and the sleeve (still listed while one's held).</summary>
     internal static bool ToyHidden(int kind) => Toys[kind].Form is ToyForm.Double or ToyForm.Sleeve;
     private const float ToyFlop = 2f;   // (how floppy they all are - no setting)
-
-    internal void SetToyClear(int kind, float clear) {
-        config.ToyClears = ToyArray(config.ToyClears, ToyClear);
-        config.ToyClears[kind] = Math.Clamp(clear, 0f, 0.85f);
-        if(kind < toyLookChangedAt.Length) toyLookChangedAt[kind] = clock.Elapsed.TotalSeconds;
-    }
 
     internal void SetToyColor(int kind, Vector3 color, bool accent) {
         if(accent) { config.ToyAccents = ToyArray(config.ToyAccents, k => Toys[k].Accent); config.ToyAccents[kind] = Vector3.Clamp(color, Vector3.Zero, Vector3.One); }

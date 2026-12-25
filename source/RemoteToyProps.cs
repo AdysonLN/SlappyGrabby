@@ -88,18 +88,6 @@ public sealed partial class Plugin {
     private Vector3 ToyBuzz(float felt, float size) =>
         new Vector3(toyRandom.NextSingle() * 2 - 1, toyRandom.NextSingle() * 2 - 1, toyRandom.NextSingle() * 2 - 1) * (0.0016f * Math.Clamp(felt, 0f, 1f) * size);
 
-    /// <summary>The leash skin nearest a colour (the metal of the plug, the ring, the clamps).</summary>
-    internal static string ToySkinFor(Vector3 colour) {
-        var best = "silver";
-        var far = float.MaxValue;
-        foreach(var (id, _, swatch) in LeashSkins) {
-            if(id == LeashSkinClassic) continue;
-            var d = Vector3.DistanceSquared(swatch, colour);
-            if(d < far) { far = d; best = id; }
-        }
-        return best;
-    }
-
     /// <summary>The toy's stand-in on this one - null pose until it's made and drawn.</summary>
     private unsafe nint ToyStandIn(nint actor, int kind, string look, out hkaPose* pose, out Skeleton* skeleton) {
         pose = null;

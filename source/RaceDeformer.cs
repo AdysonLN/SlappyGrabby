@@ -116,8 +116,6 @@ internal sealed class RaceDeformer {
         return result;
     }
 
-    private static readonly Regex RaceInPath = new(@"c(\d{4})", RegexOptions.IgnoreCase);
-
     /// <summary>The race a model is made for, from its file name (c0201... = Midlander woman); 0 if it doesn't say.</summary>
     public static ushort RaceOf(string file) {
         // a game-style name (c0201e0279_dwn.mdl: race, type letter, id), or a race folder (chara/human/c0201/...) -

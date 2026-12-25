@@ -61,13 +61,4 @@ public static class EffectCues
         var q=Quaternion.CreateFromAxisAngle(Vector3.UnitY,MathF.Atan2(-flat.Z,flat.X));
         return new(Folder+"vape.avfx",lips+.022f*size*flat,q,size);
     }
-    public static Cue HighballFizz(PropRig glass,Vector3 grip,Quaternion turn,float size,float fill)
-    {
-        if(glass.Kind!="drink" || !(fill>0))return default;
-        float h=glass.Surface(fill).z-glass.Bands[0][0];
-        if(h<.018f)return default;
-        var floor=Socket(glass,grip,turn,size,new Vector3(0,0,glass.Bands[0][0]));
-        return new(Folder+"bubbles.avfx",floor,Quaternion.Normalize(turn*
-            Quaternion.CreateFromAxisAngle(Vector3.UnitX,MathF.PI/2)),size*h/.12f);
-    }
 }

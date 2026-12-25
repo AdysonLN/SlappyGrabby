@@ -15,7 +15,6 @@ public sealed partial class Plugin {
     private const int FaceSlot = 2;   // (the timeline sequencer's facial slot)
     private List<(ushort Id, string Name)>? faces;
     private Dictionary<ushort, int>? faceIndex;
-    private int faceAt = -1;
     private ushort neutralFace;      // (the game's own straight face: what a pucker's taken off with, if clearing the slot doesn't)
     private readonly Dictionary<nint, int> faceResets = new();   // (a straight face put on to take a pucker off: frames till it's let go of itself)
     private ushort kissFace;         // (the pucker: the face pose the game's own kissing emote plays - worn while kissing, Kiss.cs; 0: not found)
@@ -74,14 +73,6 @@ public sealed partial class Plugin {
     }
 
     private bool IsFace(ushort id) { Faces(); return faceIndex != null && faceIndex.ContainsKey(id); }
-
-    private void StepFace(int step) {
-        var list = Faces();
-        if(list.Count == 0) return;
-        faceAt = faceAt < 0 ? (step >= 0 ? 0 : list.Count - 1) : ((faceAt + step) % list.Count + list.Count) % list.Count;
-        myFace = list[faceAt].Id;
-        myFacePlays++;
-    }
 
     private void StopFace() {
         if(myFace == 0) return;
@@ -185,46 +176,5 @@ public sealed partial class Plugin {
         }
         faceHolds.Clear();
         faceResets.Clear();
-    }
-
-    /// <summary>The expressions' bar: a small one above the signs' - back / the one held (again) / next / off.</summary>
-    private void DrawExpressionBar(Vector2 below, float rowWidth) {
-        var list = Faces();
-        if(list.Count == 0) return;
-        var scale = UiScale;
-        var height = 30 * scale;
-        var width = MathF.Min(rowWidth, 320 * scale);
-        ImGui.SetNextWindowPos(new Vector2(below.X + (rowWidth - width) / 2, below.Y - height - 6 * scale), ImGuiCond.Always);
-        ImGui.SetNextWindowSize(new Vector2(width, height), ImGuiCond.Always);
-        ImGui.SetNextWindowBgAlpha(0.35f);
-        var flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoFocusOnAppearing |
-                    ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoNav;
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding, 15 * scale);
-        ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 10 * scale);
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(6 * scale, 4 * scale));
-        if(ImGui.Begin("##slappyexpressions", flags)) {
-            var h = ImGui.GetContentRegionAvail().Y;
-            var small = new Vector2(h * 1.4f, h);
-            var gap = ImGui.GetStyle().ItemSpacing.X;
-            if(ImGui.Button("<##expback", small)) StepFace(-1);
-            if(ImGui.IsItemHovered()) PluginTip.Text("The face before.");
-            ImGui.SameLine();
-            var middle = ImGui.GetContentRegionAvail().X - small.X * 2 - gap * 2;
-            var held = myFace != 0 && faceIndex != null && faceIndex.TryGetValue(myFace, out var at) ? $"{list[at].Name}  ({at + 1}/{list.Count})" : $"Faces ({list.Count})";
-            if(ImGui.Button(held + "##expnow", new Vector2(middle, h))) {
-                if(myFace == 0) StepFace(faceAt < 0 ? 1 : 0); else myFacePlays++;
-            }
-            if(ImGui.IsItemHovered()) PluginTip.Show("Face poses", myFace == 0 ? null : "Held while selected.", (myFace == 0 ? "Start" : "Restart", "LMB"));
-            ImGui.SameLine();
-            if(ImGui.Button(">##expnext", small)) StepFace(1);
-            if(ImGui.IsItemHovered()) PluginTip.Text("The next face.");
-            ImGui.SameLine();
-            ImGui.BeginDisabled(myFace == 0);
-            if(ImGui.Button("x##expoff", small)) StopFace();
-            ImGui.EndDisabled();
-            if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("Let go - your own face back.");
-        }
-        ImGui.End();
-        ImGui.PopStyleVar(3);
     }
 }

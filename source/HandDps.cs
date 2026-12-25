@@ -55,9 +55,6 @@ public sealed partial class Plugin {
     /// <summary>For the words only (asked before the models are read): fingered - or, not known yet, a woman.</summary>
     private bool FingeredInWords(nint actor) => Fingered(actor) ?? (actor != 0 && DrawnFemale(actor) && !DrawnLalafell(actor));
 
-    /// <summary>Whether a DPS is in her pussy already (then no fingers in it too).</summary>
-    private bool PussyTaken(nint actor) => HoleTaken(actor, 0);
-
     /// <summary>A DPS into their pussy (0) or butthole (1) right now.</summary>
     private bool HoleTaken(nint actor, int hole) {
         foreach(var d in dpsNow) if(d.On == actor && d.Which == hole) return true;

@@ -1398,19 +1398,6 @@ public sealed partial class Plugin {
         /// <summary>The keys table's first column: wide enough for its longest label.</summary>
         private static float KeyLabelWidth => MathF.Max(120 * Scale, ImGui.CalcTextSize("Right Hand (Grab/Slap)").X + 8 * Scale);
 
-        private static void MouseRow(string label, string button) {
-            ImGui.TableNextRow();
-            ImGui.TableNextColumn();
-            ImGui.AlignTextToFramePadding();
-            ImGui.TextUnformatted(label);
-            ImGui.TableNextColumn();
-            ImGui.BeginDisabled();
-            ImGui.Button($"{button}##mouse{label}", new Vector2(-1, 0));
-            ImGui.EndDisabled();
-            ImGui.TableNextColumn();
-            ImGui.TableNextColumn();
-        }
-
         internal void UpdateKeyCapture(Settings config) {
             if(keysDrawnFrame == ImGui.GetFrameCount()) return;
             keysDrawnFrame = ImGui.GetFrameCount();
@@ -1632,14 +1619,6 @@ public sealed partial class Plugin {
 
         /// <summary>The DPS window's insides, at the width it has (DpsWindows.cs sizes and scales it).</summary>
         internal bool DrawDpsWindow(float width) => DpsWindowBody(width);
-
-        /// <summary>A section's name: small capitals, muted - and where its right end is, for what goes there.</summary>
-        private static void DpsSectionLabel(string text) {
-            var draw = ImGui.GetWindowDrawList();
-            var at = ImGui.GetCursorScreenPos();
-            BigText(draw, at, text, Muted, 0.78f);
-            ImGui.Dummy(new Vector2(1, ImGui.GetFontSize() * 0.78f + 3 * Scale));
-        }
 
         /// <summary>A small on / off switch with its words to its left.</summary>
         internal static bool DpsSwitch(string id, string label, ref bool value, Vector2 rightEnd) {

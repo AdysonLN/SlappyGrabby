@@ -203,7 +203,6 @@ public sealed partial class Plugin {
             for(int i = 0; i < faces.Count; ++i) {
                 var (id, name) = faces[i];
                 if(!ImGui.Selectable($"{name}##vanilla{id}", id == myFace)) continue;
-                faceAt = i;
                 UnlinkPhoneFace();
                 myFace = id;
                 myFacePlays++;

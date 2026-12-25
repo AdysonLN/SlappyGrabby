@@ -105,9 +105,6 @@ public sealed partial class Plugin {
 
     internal const float ThroatDeepest = 0.4f;
 
-    /// <summary>Whether something's in your mouth right now.</summary>
-    internal bool ReceivingMouth() => SelfActor() is { } me && dpsNow.Any(a => a.On == me.Address && a.Which == 2);   // (m: as deep as the throat's depth settings go)
-
     private (float From, float To) ThroatDepthsFor(nint actor) {
         var (from, to) = MineFor(actor) ? (config.ThroatDepthFrom, config.ThroatDepthTo) : StyleFor(actor)?.ThroatDepth ?? (config.ThroatDepthFrom, config.ThroatDepthTo);
         from = Math.Clamp(from, 0f, ThroatDeepest);

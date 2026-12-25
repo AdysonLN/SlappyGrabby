@@ -155,7 +155,6 @@ public sealed partial class Plugin {
     internal static string[] LineUpShaft(int which) => new[] { which == 2 ? "iv_ochinko_f" : "iv_ochinko_d" };
     internal static string[] LineUpHole(int which) => which switch { 0 => new[] { "iv_omanko" }, 1 => new[] { "iv_koumon" }, DpsTits => new[] { "j_mune_l", "j_mune_r" }, _ => LineUpLips };
 
-    internal bool LineUpBusy => lineUp != null;
     internal bool LineUpFor(nint actor) => lineUp is { } job && (actor == job.Partner || actor == (Objects.LocalPlayer?.Address ?? 0));
 
     internal static string HeelsSet(Vector3 offset, float degrees) => string.Create(System.Globalization.CultureInfo.InvariantCulture,

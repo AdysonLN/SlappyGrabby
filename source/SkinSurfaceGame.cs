@@ -1053,7 +1053,6 @@ public sealed partial class Plugin {
     private const float SeatTiltFrom = 0.005f;  // (m, in the world: only a hand that would sink is tilted - in full with a sample this far inside as posed)
     private const float SeatTiltMost = 15f;  // (degrees: tilted onto the skin no further than this - the lift takes the rest)
     private const float SeatReach = 0.03f;  // (m, in the world: how far round a sample the skin's looked for - none that near: out of it)
-    private static readonly string[] SeatBones = { "j_hito_a", "j_naka_a", "j_kusu_a", "j_ko_a" };
     // (each skeleton's hands, left and right: the five samples against the palm's middle, in the hand's own frame - along the
     // fingers, along the palm's facing, across - from the skeleton's reference pose, with its bone count then (another count:
     // another skeleton at that spot - read again) and FlipPalm as they're turned for; null: the bones weren't there, at TriedAt)

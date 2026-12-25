@@ -54,16 +54,6 @@ public sealed partial class Plugin {
             return text.Append(']').ToString();
     }
 
-    internal static List<RpSaid> ReadRpProps(JsonElement d) {
-        var all = new List<RpSaid>();
-        if(!d.TryGetProperty("rpp", out var list) || list.ValueKind != JsonValueKind.Array) return all;
-        foreach(var one in list.EnumerateArray()) {
-            if(all.Count >= RpMost) break;
-            if(ReadRpProp(one) is { } said) all.Add(said);
-        }
-        return all;
-    }
-
     internal static RpSaid? ReadRpProp(JsonElement one) {
             if(one.ValueKind != JsonValueKind.Array || one.GetArrayLength() < RpSentLength || one[1].ValueKind != JsonValueKind.String || one[1].GetString() is not { Length: > 3 and < 24 } type) return null;
             var v = new float[RpSentNow];

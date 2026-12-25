@@ -25,34 +25,6 @@ public sealed partial class Plugin {
         CloneSay("couldn't link the copy to them in Penumbra (Penumbra missing?) - it may show without their mods");
     }
 
-    private readonly System.Collections.Generic.Dictionary<nint, string> bodyScales = new();   // (a pair's profile, by the real one)
-
-    /// <summary>Customize+: the profile on them (Mare's) put on the copy too, for as long as it's there.</summary>
-    private unsafe void CopyBodyScale(int fromIndex, int toIndex, nint original) {
-        try {
-            var (code, id) = Interface.GetIpcSubscriber<ushort, (int, Guid?)>("CustomizePlus.Profile.GetActiveProfileIdOnCharacter").InvokeFunc((ushort)fromIndex);
-            if(id is not { } profile) { CloneSay($"Customize+: no profile on them (code {code})"); return; }
-            var (code2, json) = Interface.GetIpcSubscriber<Guid, (int, string?)>("CustomizePlus.Profile.GetByUniqueId").InvokeFunc(profile);
-            if(string.IsNullOrEmpty(json)) { CloneSay($"Customize+: their profile couldn't be read (code {code2})"); return; }
-            bodyScales[original] = json;
-            var (code3, _) = Interface.GetIpcSubscriber<ushort, string, (int, Guid?)>("CustomizePlus.Profile.SetTemporaryProfileOnCharacter").InvokeFunc((ushort)toIndex, json);
-            CloneSay($"Customize+: their profile on the copy (code {code3})");
-        } catch(Exception ex) {
-            CloneSay($"Customize+ not reachable ({ex.GetType().Name}) - the copy has no body scaling");
-        }
-    }
-
-    /// <summary>The copy gone: the real one's profile put back on it (Customize+ keeps one temporary profile per character
-    /// name - the copy shares the name, so the copy's taking it over took it off the real one).</summary>
-    private unsafe void RestoreBodyScale(nint original) {
-        if(!bodyScales.Remove(original, out var json) || original == 0) return;
-        try {
-            var (code, _) = Interface.GetIpcSubscriber<ushort, string, (int, Guid?)>("CustomizePlus.Profile.SetTemporaryProfileOnCharacter")
-                .InvokeFunc(((GameObjectStruct*)original)->ObjectIndex, json);
-            CloneSay($"Customize+: their profile back on the real one (code {code})");
-        } catch(Exception) { }
-    }
-
     // the real one out of sight, but still drawn (so the game and Mare treat them as ever - Mare keeps putting their
     // changes on them): shrunk to nothing and drawn right at the copy's head - targeting them, you look at the copy's
     // face, and the target arrow sits over the copy (their name plate is blanked: HideHiddenNamePlates)
@@ -304,16 +276,6 @@ public sealed partial class Plugin {
             targetArrowSaid = true;
             Log.Warning($"[NPC copy] target arrow: {(found.Count == 0 ? "no UI element found by the names tried (" + string.Join(", ", TargetArrowNames) + ")" : "hiding " + string.Join(", ", found))}");
         }
-    }
-
-    /// <summary>The Customize+ profile on someone now (null: none / can't tell).</summary>
-    private string? BodyScaleOf(int index) {
-        try {
-            var (_, id) = Interface.GetIpcSubscriber<ushort, (int, Guid?)>("CustomizePlus.Profile.GetActiveProfileIdOnCharacter").InvokeFunc((ushort)index);
-            if(id is not { } profile) return null;
-            var (_, json) = Interface.GetIpcSubscriber<Guid, (int, string?)>("CustomizePlus.Profile.GetByUniqueId").InvokeFunc(profile);
-            return json;
-        } catch(Exception) { return null; }
     }
 
     /// <summary>The copy of this pair walking with you (0: none) - their hands, their walking data go to it.</summary>

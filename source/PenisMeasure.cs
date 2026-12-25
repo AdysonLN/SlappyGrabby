@@ -211,10 +211,4 @@ public sealed partial class Plugin {
             measuring.TryRemove(actor, out _);
         }
     }
-
-    internal static float DistanceToPiece(Vector3 point, Vector3 from, Vector3 to) {
-        var line = to - from;
-        var t = line.LengthSquared() > 1e-10f ? Math.Clamp(Vector3.Dot(point - from, line) / line.LengthSquared(), 0, 1) : 0;
-        return Vector3.Distance(point, from + line * t);
-    }
 }

@@ -1700,22 +1700,6 @@ public sealed partial class Plugin {
         }
     }
 
-    /// <summary>Someone's hand as a target (to hold it): their palm, now.</summary>
-    private unsafe bool HandTarget(nint actor, int side, out Target target) {
-        target = default;
-        if(side < 0) return false;
-        var pose = Pose(actor, out _);
-        if(pose == null || !Root(actor, out var at, out var turn, out var scale)) return false;
-        var body = BodyFor(actor);
-        var s = side == 0 ? "l" : "r";
-        if(!Read(pose, BoneIndex(body, pose, $"j_te_{s}"), out var wrist, out _) || !Read(pose, BoneIndex(body, pose, $"j_naka_a_{s}"), out var middle, out _)) return false;
-        var world = at + Vector3.Transform(Vector3.Lerp(wrist, middle, 0.6f) * scale, turn);
-        if(!GameGui.WorldToScreen(world, out var screen)) return false;
-        target = new Target(actor, ZoneDef.HandZone(side), world, screen, 10 * UiScale,
-            Vector3.UnitZ, Vector3.UnitZ, 1f, turn, scale, Vector3.Zero, Vector3.UnitY);
-        return true;
-    }
-
     /// <summary>A spot on a character's skin as a target (the "anywhere on the body" zone): where it is now, its facing.</summary>
     private readonly Dictionary<(SkinCloud Cloud, int Side), int> wristSkin = new();
 

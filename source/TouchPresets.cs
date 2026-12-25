@@ -175,34 +175,6 @@ public sealed partial class Plugin {
         return null;
     }
 
-    /// <summary>The fingers' way at a skin point (the body's left / up / forward), mixed from the areas' own over the skin
-    /// round it (about 8 cm on an adult, nearer counting more) - so it turns bit by bit across a border. The share: how
-    /// much of that skin has a hand shape at all.</summary>
-    internal static bool PresetWayAround(SkinCloud cloud, int vertex, int approach, bool other, int handSide, out Vector3 way, out float share) {
-        way = default; share = 0;
-        var rest = cloud.Rest;
-        if(!rest.TryGetValue("j_kosi", out var kosi) || !rest.TryGetValue("j_kubi", out var kubi)) return false;
-        var radius = Vector3.Distance(kosi.At, kubi.At) * 0.2f;
-        if(radius < 1e-3f) return false;
-        var at = cloud.Vertices[vertex].Rest;
-        var sum = Vector3.Zero;
-        float shaped = 0, all = 0;
-        foreach(var v in cloud.Vertices) {
-            var d = Vector3.Distance(v.Rest, at);
-            if(d >= radius) continue;
-            var w = 1 - d / radius;
-            all += w;
-            if(PresetFor(cloud, v, approach, out var s, other, handSide) is not { } p) continue;
-            shaped += w;
-            sum += (s == 0 ? p.Dir : new Vector3(-p.Dir.X, p.Dir.Y, p.Dir.Z)) * w;
-        }
-        // (ways that cancel each other: no mix - the spot's own)
-        if(all <= 0 || shaped <= 0 || sum.Length() < shaped * 0.25f) return false;
-        way = Vector3.Normalize(sum);
-        share = shaped / all;
-        return true;
-    }
-
     /// <summary>The body's frame now (its left, up, forward; model space).</summary>
     private unsafe bool BodyFrameNow(nint actor, out Vector3 left, out Vector3 up, out Vector3 forward) {
         left = up = forward = default;

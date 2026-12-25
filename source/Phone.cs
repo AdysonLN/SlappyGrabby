@@ -61,7 +61,6 @@ public sealed partial class Plugin {
 
     /// <summary>How far out the phone's held (1: as set; less: the arm bent, the phone closer).</summary>
     internal static float PhoneFarOf(PhonePose p) => Math.Clamp(p.Distance, 0.3f, 1.5f);
-    private float PhoneFar => PhoneFarOf(MyPhonePose);
 
     /// <summary>"Me": where the phone's held (from the head) - brought in toward the face by the distance setting.</summary>
     private Vector3 MeSpot => SpotOf(config.PhoneMe);
@@ -371,10 +370,6 @@ public sealed partial class Plugin {
         reach = arm * Math.Clamp(MyPhonePose.ArmStretch * selfieFar, 0.3f, 1.05f);
         return reach > 0.05f;
     }
-
-    /// <summary>Selfie: the arm and phone moved off where the camera is (your body's frame: + to your left, up, forward) -
-    /// the camera stays put. Down: the phone held low, by your belly.</summary>
-    private Vector3 SelfieArmShift => new(config.PhoneArmSide, -config.PhoneArmDown, config.PhoneArmForward);
 
     /// <summary>Arm's length at this height: swung down low, the arm reaches further down (the phone by your belly,
     /// looking up at you) - up to "further when low" times at the lowest it goes.</summary>

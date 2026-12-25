@@ -1154,7 +1154,6 @@ public sealed partial class Plugin {
         public float Lift;                   // (a pair: how high the real one is drawn above where it stands - heels)
         public nint WatchedDraw;             // (a pair: the real one's draw object - a new one is Mare / Penumbra redrawing them)
         public NpcLook? WatchedLook;         // (their outfit / body as last carried over)
-        public string WatchedScale = string.Empty;   // (their Customize+ profile as last carried over)
         public float ChangedFor = -1;        // (something of theirs changed this long ago: carried over once it's settled)
         public float LookCheck;
         public int RedrawStage;              // (the copy being drawn again: 1 = hidden this frame, drawn the next)
@@ -1162,7 +1161,6 @@ public sealed partial class Plugin {
         public float RealScale = 1f;
         public Vector3 HideWritten;          // (the drawing offset last written for it)
         public float HideAngle;              // (which way an offset comes out for it, learned)
-        public bool HideAngleKnown;
         public int HideMode, HideVote, HideVotes;
         public Vector3 HideLastHead;         // (the copy's head last frame - aimed where it'll be)
         public float RealSpeed;              // (how fast the hidden real one goes)
@@ -1637,7 +1635,6 @@ public sealed partial class Plugin {
         DeleteCloneIndex(c.Index, c.Clone);
         if(c.Pair && originalAlive && c.Swapped) { ShowReal(c); NamePlates.RequestRedraw(); }
         else if(originalAlive && c.Swapped) ((GameObjectStruct*)c.Original)->EnableDraw();
-        if(c.Pair) bodyScales.Remove(c.Original);
     }
 
     // ---------------------------------------------------------------- being led (a pair holds your hand and walks off)

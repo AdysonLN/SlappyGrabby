@@ -90,14 +90,6 @@ public sealed partial class Plugin {
         return place;
     }
 
-    /// <summary>A thing's width for the tables: its diameter (model space) / this hand's length. False: no hand.</summary>
-    private unsafe bool GripWidth(Body body, hkaPose* pose, int side, float diameter, out float width) {
-        width = 0f;
-        if(!GripFrame(body, pose, side, false, out _, out _, out _, out _, out var palm)) return false;
-        width = Math.Clamp(diameter / (2.11f * palm), 0.02f, 6f);
-        return true;
-    }
-
     /// <summary>Where a thing of this diameter (model space) sits in the hand as posed now: a bar - its middle line's point
     /// in the grip and its way (toward the thumb's side); a cup - its flat end's middle and the way it stands out of the
     /// palm.</summary>

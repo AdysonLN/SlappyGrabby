@@ -413,30 +413,6 @@ public sealed partial class Plugin {
 
     // ---------------------------------------------------------------- the head kept
 
-    private unsafe bool TitsHeadRead(nint actor, out Quaternion neck, out Quaternion head) {
-        neck = head = Quaternion.Identity;
-        var pose = Pose(actor, out _);
-        if(pose == null || pose->ModelInSync == 0 || pose->Skeleton == null) return false;
-        var body = HandBody(actor);
-        int c = BoneIndex(body, pose, "j_sebo_c"), n = BoneIndex(body, pose, "j_kubi"), h = BoneIndex(body, pose, "j_kao");
-        if(!Read(pose, c, out _, out var ct) || !Read(pose, n, out _, out var nt) || !Read(pose, h, out _, out var ht)) return false;
-        neck = Quaternion.Normalize(Quaternion.Inverse(ct) * nt);
-        head = Quaternion.Normalize(Quaternion.Inverse(nt) * ht);
-        return float.IsFinite(neck.W) && float.IsFinite(head.W);
-    }
-
-    private unsafe void TitsHeadPut(nint actor, Quaternion neck, Quaternion head, float w) {
-        var pose = Pose(actor, out _);
-        if(pose == null || pose->ModelInSync == 0 || pose->Skeleton == null) return;
-        var body = HandBody(actor);
-        int c = BoneIndex(body, pose, "j_sebo_c"), n = BoneIndex(body, pose, "j_kubi"), h = BoneIndex(body, pose, "j_kao");
-        titsTouched.Clear();
-        if(!Read(pose, c, out _, out var ct) || !Read(pose, n, out var nAt, out var nt)) return;
-        RotateSubtree(body, pose, n, nAt, Quaternion.Slerp(Quaternion.Identity, Quaternion.Normalize(ct * neck * Quaternion.Inverse(nt)), w), titsTouched);
-        if(!Read(pose, n, out _, out nt) || !Read(pose, h, out var hAt, out var ht)) return;
-        RotateSubtree(body, pose, h, hAt, Quaternion.Slerp(Quaternion.Identity, Quaternion.Normalize(nt * head * Quaternion.Inverse(ht)), w), titsTouched);
-    }
-
     // ---------------------------------------------------------------- your hands on your own breasts (UI)
 
     /// <summary>(Every frame, UI) your breasts on a shaft: each hand takes hold of its breast (the grab system - as a
