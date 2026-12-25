@@ -26,6 +26,7 @@ internal static class Program {
         Said();
         Noted();
         MadeToFail();
+        Spread();
         Source(new Order(File.ReadAllText(source)), File.ReadAllLines(order));
         Console.WriteLine(failed == 0 ? "all passed" : $"{failed} FAILED");
         return failed == 0 ? 0 : 1;
@@ -179,6 +180,40 @@ internal static class Program {
         Check("again and again: it rests", b.List.Rests("hands"));
         for(var i = 0; i < 130; i++) b.Frame(100);
         Check("and comes back by itself", b.Frame() == "hands,deleting objects" && b.List.Resting.Length == 0);
+    }
+
+    /// <summary>Lists of one frame, each part taking so many ms the first time and none after.</summary>
+    private static void Spread() {
+        var clock = 0.0;
+        var firsts = new FirstRuns(() => clock);
+        var ran = new List<string>();
+        FrameSteps List(params (string Name, double Ms)[] parts) => new(CrashNote.Phase.Ui, false, () => { }, (_, run) => run(), (_, _) => { }, () => 1000,
+            parts.Select(p => new FrameSteps.Step(p.Name, () => {
+                if(!ran.Contains(p.Name)) clock += p.Ms;
+                ran.Add(p.Name);
+                if(p.Name == "c") throw new InvalidOperationException();
+            })).ToArray()) { Firsts = firsts };
+        string? told = null;
+        string Frame(params FrameSteps[] lists) {
+            var from = ran.Count;
+            told = firsts.Frame();
+            foreach(var list in lists) list.Run();
+            return string.Join(",", ran.Skip(from));
+        }
+        var first = List(("a", 3), ("b", 4), ("c", 30), ("d", 1));
+        var last = List(("x", 6), ("y", 0));
+        Check("first runs: a frame takes them till its time is up, the one that goes past it ends", Frame(first, last) == "a,b,c", string.Join(",", ran));
+        Check("...the next goes on from there: what ran runs again, one that threw had its first run", Frame(first, last) == "a,b,c,d,x,y", string.Join(",", ran));
+        Check("...nothing said while some wait", told == null, told);
+        Check("...then it's said how it went", Frame(first, last) == "a,b,c,d,x,y" && told == "6 parts of the frame run for the first time, over 2 frames: 37 ms at most in one, 'c' the slowest with 30", told);
+        Check("...once", Frame(first, last) == "a,b,c,d,x,y" && told == null, told);
+        var slow = List(("s", 50), ("t", 50), ("u", 50));
+        Check("however long they take: one a frame, and a list after it waits too", Frame(slow, List(("v", 0))) == "s" && Frame(slow) == "s,t" && Frame(slow) == "s,t,u");
+        var late = List(("on 1", 9), ("on 2", 0));
+        Check("a list that starts later: what ran before isn't held up by it", Frame(late, last) == "on 1,x,y" && Frame(late, last) == "on 1,on 2,x,y");
+        var all = 0;
+        new FrameSteps(CrashNote.Phase.Bones, true, () => { }, (_, run) => run(), (_, _) => { }, null, Enumerable.Range(0, 3).Select(n => new FrameSteps.Step($"{n}", () => { clock += 50; all++; })).ToArray()).Run();
+        Check("a list that isn't spread: all of it in the first frame", all == 3);
     }
 
     private static void Source(Order source, string[] kept) {

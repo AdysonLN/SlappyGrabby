@@ -12,6 +12,7 @@ namespace GrabbySlappy;
 // kiss, a cigarette...) again. The game's tables looked things up in are read in then too. Our part of the frame waits
 // until it's all there (a second or two). A plugin's code is compiled whole the first time, so what's made here is what
 // runs. Nothing is run, only compiled; one that can't be is left for its first use, as before. (By AdysonLN)
+// What the parts of the frame set up when they first run is spread over frames: FirstRuns, FrameSteps.cs.
 public sealed partial class Plugin {
     private volatile string warmNote = "not yet";
     private volatile bool warmStop, warmDone, librariesDone;

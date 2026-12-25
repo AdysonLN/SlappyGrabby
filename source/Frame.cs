@@ -11,6 +11,9 @@ public sealed partial class Plugin {
     internal sealed record FrameLists(FrameSteps Tick, FrameSteps Skins, FrameSteps Bones, FrameSteps Drawn, FrameSteps UiFirst, FrameSteps UiTurnOff, FrameSteps UiOff, FrameSteps UiOn, FrameSteps UiLast) {
         internal readonly FrameSteps[] All = { Tick, Skins, Bones, Drawn, UiFirst, UiTurnOff, UiOff, UiOn, UiLast };
 
+        /// <summary>The first runs on the windows' side, spread over frames. (Not turning off: that's done all at once.)</summary>
+        internal readonly FirstRuns Firsts = UiFirst.Firsts = UiOn.Firsts = UiLast.Firsts = new FirstRuns();
+
         /// <summary>The parts of the bone update left out for now after failing again and again. Empty: none.</summary>
         internal string Resting => Skins.Resting.Length + Bones.Resting.Length == 0 ? string.Empty : string.Join(", ", Skins.Resting.Concat(Bones.Resting));
     }
@@ -319,6 +322,7 @@ public sealed partial class Plugin {
     private void DrawFrame() {
         Presence.Begin("the windows");
         var lists = frameLists!;   // (there: CodeReady)
+        if(lists.Firsts.Frame() is { } told) Log.Warning($"[warm] {told}");
         using var allUi = Time("all: ui");
         lists.UiFirst.Run();
         // (the plugin turned off: everything lets go, the pairs told - then sync disconnects and nothing more runs)
