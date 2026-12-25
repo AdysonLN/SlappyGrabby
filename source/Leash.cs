@@ -628,7 +628,7 @@ public sealed partial class Plugin {
 
     /// <summary>Clipping the carried leash on someone: the clip hand reaches to their throat first, then it's on.</summary>
     private unsafe void StartLeashReach(nint who) {
-        if(who == 0 || (leashReachTo != 0 && !leashReachClipped)) return;
+        if(!ObjectAlive(who) || (leashReachTo != 0 && !leashReachClipped)) return;
         if(!leashCarryBalloon && DrawnLalafell(who)) return;   // (AttachLeash wouldn't clip it on)
         // (only someone right by you - within arm's reach, near enough)
         if(Objects.LocalPlayer is { } self && LeashApart(self.Position, who) > config.LeashReach) {
@@ -930,7 +930,7 @@ public sealed partial class Plugin {
     /// <summary>A leash clipped onto someone - its handle in the hand with the fewest leashes (the right, if even), or the
     /// one asked for.</summary>
     private unsafe void AttachLeash(nint who, int side = -1, string? skin = null, bool balloon = false) {
-        if(who == 0 || Objects.LocalPlayer is not { } self || LeashLineOf(who) != null) return;
+        if(!ObjectAlive(who) || Objects.LocalPlayer is not { } self || LeashLineOf(who) != null) return;
         // (a balloon: Lalafell too - who doesn't want a balloon Lalafell)
         if(!balloon && DrawnLalafell(who)) return;   // (left out - like grabs; a minion drawn as one too)
         if(!balloon && !IsCompanion(who) && SelfLalafell) { Say("[Slappy & Grabby] your leash only goes on a minion."); return; }
@@ -1068,6 +1068,10 @@ public sealed partial class Plugin {
             if(own != 0 && MinionPose(own, out _) is var ownPose && ownPose != null && LeashBone(ownPose, "j_leash_00") >= 0) return own;
             if(!LeashOwnFailed) return 0;   // (being made - a moment)
         }
+        // (either of them gone: no minion of theirs)
+        if(!ObjectAlive(holder)) holder = 0;
+        if(!ObjectAlive(leashed)) leashed = 0;
+        if(holder == 0 && leashed == 0) return 0;
         uint a = holder != 0 ? ((GameObjectStruct*)holder)->EntityId : 0, b = leashed != 0 ? ((GameObjectStruct*)leashed)->EntityId : 0;
         foreach(var obj in Objects) {
             if(obj.ObjectKind != ObjectKind.Companion) continue;
@@ -1283,7 +1287,7 @@ public sealed partial class Plugin {
         // (spots measured: every nipple chain's wearer - its clamps go by the skin on their default spot too,
         // MeasuredBody.cs: only the bones there, not all of theirs. GPose: the copy they're drawn on there)
         if(config.MeasuredSpots) {
-            void Clamped(nint who, LeashLine line) { if(who != 0 && line.Skin.StartsWith("nipple/", StringComparison.Ordinal) && !withLeash.Contains(who)) MeasuredRecord(who); }
+            void Clamped(nint who, LeashLine line) { if(ObjectAlive(who) && line.Skin.StartsWith("nipple/", StringComparison.Ordinal) && !withLeash.Contains(who)) MeasuredRecord(who); }
             foreach(var line in leashLines) Clamped(InGPose(line.Actor), line);
             if(Client.IsGPosing) foreach(var (_, line) in poseLeashesNow) Clamped(line.Actor, line);
             else foreach(var remote in remotes.Values) foreach(var line in remote.LeashLines) if(!LeashFar(remote.Owner, line.Actor)) Clamped(line.Actor, line);
@@ -1308,7 +1312,8 @@ public sealed partial class Plugin {
         lock(leashActorsLock)
             foreach(var a in leashActors.Values) {
                 if(a.Stage != 2 || posed.Contains(a.Address)) continue;
-                var unheld = (GameObjectStruct*)a.Address;
+                var unheld = ObjectAt(a.Address);
+                if(unheld == null) continue;   // (the game's taken it: UpdateLeashActors forgets it)
                 var hide = unheld->DrawObject;
                 if(hide != null && hide->IsVisible) hide->IsVisible = false;
                 var where = (Vector3)unheld->Position;

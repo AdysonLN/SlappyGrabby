@@ -636,7 +636,8 @@ public sealed partial class Plugin {
 
     private unsafe void FollowWithGame(nint leader, LeadInfo lead, IGameObject self) {
         var now = DateTime.UtcNow;
-        var them = (GameObjectStruct*)leader;
+        var them = ObjectAt(leader);
+        if(them == null) return;
         var off = FlatDistance((Vector3)them->Position, self.Position);
         if(Vector3.Distance(self.Position, gameFollowStillAt) > 0.3f) { gameFollowStillAt = self.Position; gameFollowStillSince = now; }
         // (you pressing a key just now: a moment before starting it again - on a leash; hand in hand that's you leading)
@@ -702,8 +703,9 @@ public sealed partial class Plugin {
             leaderMapKnown = false; leaderMode = 0; leaderVotes = 0;
         }
         if(who == 0 || lead == null || float.IsNaN(lead.Leader.X)) return;
+        var obj = ObjectAt(who);
+        if(obj == null) return;
         shownLeader = who;
-        var obj = (GameObjectStruct*)who;
         var real = (Vector3)obj->Position;
         var realDelta = Horizontal(real - leaderLastReal);
         if(realDelta.Length() > 0.6f) realDelta = Vector3.Zero;
@@ -752,6 +754,8 @@ public sealed partial class Plugin {
     private unsafe void LeaderCopy(nint owner, LeadInfo lead, Vector3 me) {
         if(float.IsNaN(lead.Leader.X)) return;
         var realLeader = PairOfCopy(owner) is var r and not 0 ? r : owner;
+        var obj = ObjectAt(realLeader);
+        if(obj == null) return;
         var dt = Math.Clamp(Dalamud.Bindings.ImGui.ImGui.GetIO().DeltaTime, 0.001f, 0.1f);
         // (what's set now is drawn next frame: where you'll be by then)
         var meStep = Horizontal(me - leaderCopyLastMe);
@@ -774,7 +778,6 @@ public sealed partial class Plugin {
         var want = me + meStep + eased;
         if(!led.TryGetValue(owner, out var l) && !led.TryGetValue(realLeader, out l)) {
             if(owner != realLeader) return;   // (a copy with nothing leading it: being let go of)
-            var obj = (GameObjectStruct*)realLeader;
             l = new LedOne {
                 External = true, Side = 1, Apart = 0.7f, BaseApart = 0.7f,
                 At = obj->Position, LastReal = obj->Position, Origin = obj->Position,
@@ -796,7 +799,7 @@ public sealed partial class Plugin {
             if((IsHumanizedPet(realLeader) || config.RealPairs) && HoldReal(realLeader)) l.UsePosition = true;
             else if(IsPetKind(realLeader)) { }   // (a pet: never a copy)
             else {
-                CloneSay($"being led by object {((GameObjectStruct*)realLeader)->ObjectIndex} - their copy was missing, making it again");
+                CloneSay($"being led by object {obj->ObjectIndex} - their copy was missing, making it again");
                 StartClone(realLeader, true);
             }
         }
@@ -836,6 +839,10 @@ public sealed partial class Plugin {
     private int ObjectPlace(nint address) => Presence.Place(address);
 
     private bool ObjectAlive(nint address) => Presence.Has(address);
+
+    /// <summary>Whoever's at an address kept from before - null: gone since, not to be read. (Somebody else may be there by now.)</summary>
+    private static unsafe GameObjectStruct* ObjectAt(nint address, [System.Runtime.CompilerServices.CallerMemberName] string reader = "") =>
+        Presence.Has(address, reader) ? (GameObjectStruct*)address : null;
 
     // ---- the game's walk toggle: on while holding hands (leading), matched to the leader's while following - and
     // yours, as it was before any of it, put back once it's all over (one remembered toggle for both: with two, going
@@ -1105,10 +1112,10 @@ public sealed partial class Plugin {
     }
 
     private readonly System.Collections.Generic.Dictionary<nint, string> leadWhyWas = new();
-    private unsafe void LeadWhy(nint who, string why) {
+    private void LeadWhy(nint who, string why) {
         if(leadWhyWas.TryGetValue(who, out var was) && was == why) return;
         leadWhyWas[who] = why;
-        Log.Warning($"[walk] leading object {((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)who)->ObjectIndex}: {why}");
+        Log.Warning($"[walk] leading object {ObjectPlace(who)}: {why}");   // (-1: gone since)
     }
 
     private static unsafe bool WalkToggleOn() {

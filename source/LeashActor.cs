@@ -315,7 +315,7 @@ public sealed partial class Plugin {
         if(Objects.LocalPlayer is not { } me) return;
         LooseHide(me.Address, 0);
         lock(leashActorsLock)
-            if(leashActors.TryGetValue((me.Address, 0), out var a) && a.Stage == 2 && ((GameObjectStruct*)a.Address)->DrawObject is var draw && draw != null)
+            if(leashActors.TryGetValue((me.Address, 0), out var a) && a.Stage == 2 && ObjectAt(a.Address) is var own && own != null && own->DrawObject is var draw && draw != null)
                 draw->IsVisible = false;
     }
 
@@ -327,9 +327,9 @@ public sealed partial class Plugin {
                 if(!CumType(TypePart(a.Skin))) continue;
                 made++;
                 if(KeptSlot(key.Leashed)) kept++;
-                if(a.Stage != 2 || a.Address == 0) continue;
+                if(a.Stage != 2 || ObjectAt(a.Address) is var own && own == null) continue;
                 ready++;
-                var draw = ((GameObjectStruct*)a.Address)->DrawObject;
+                var draw = own->DrawObject;
                 if(draw != null && draw->IsVisible) shown++;
             }
         lock(looseLock) foreach(var (key, one) in loose) if(CumType(TypePart(one.Look))) {
@@ -771,7 +771,8 @@ public sealed partial class Plugin {
     /// <summary>(Debug) a cum stand-in's model's bones as the game tied them to the skeleton, and which skeleton it has.</summary>
     private static unsafe void DumpStandIn(LeashActor a) {
         try {
-            var draw = ((GameObjectStruct*)a.Address)->DrawObject;
+            var own = ObjectAt(a.Address);
+            var draw = own != null ? own->DrawObject : null;
             if(draw == null) return;
             var cb = (FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase*)draw;
             var model = cb->SlotCount > 0 && cb->Models != null ? cb->Models[0] : null;
@@ -787,7 +788,8 @@ public sealed partial class Plugin {
     }
 
     private static unsafe string? LeashModelFile(nint actor) {
-        var draw = ((GameObjectStruct*)actor)->DrawObject;
+        var own = ObjectAt(actor);
+        var draw = own != null ? own->DrawObject : null;
         if(draw == null || draw->Object.GetObjectType() != FFXIVClientStructs.FFXIV.Client.Graphics.Scene.ObjectType.CharacterBase) return null;
         var characterBase = (FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase*)draw;
         if(characterBase->SlotCount <= 0 || characterBase->Models == null) return null;
@@ -799,7 +801,8 @@ public sealed partial class Plugin {
 
     /// <summary>The material its model is drawn with now (the file's name as the game holds it), if it has one loaded.</summary>
     private static unsafe string? LeashMaterialFile(nint actor) {
-        var draw = ((GameObjectStruct*)actor)->DrawObject;
+        var own = ObjectAt(actor);
+        var draw = own != null ? own->DrawObject : null;
         if(draw == null || draw->Object.GetObjectType() != FFXIVClientStructs.FFXIV.Client.Graphics.Scene.ObjectType.CharacterBase) return null;
         var characterBase = (FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase*)draw;
         if(characterBase->SlotCount <= 0 || characterBase->Models == null) return null;

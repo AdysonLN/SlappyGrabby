@@ -165,11 +165,14 @@ public sealed partial class Plugin {
         var realCharacter = (CharacterStruct*)c.Original;
         var targetId = (ulong)realCharacter->TargetId;
         if(targetId != 0)
-            foreach(var other in npcClones)
-                if(other.Pair && other.Swapped && other.Original != 0 && other != c && (ulong)((GameObjectStruct*)other.Original)->GetGameObjectId() == targetId) {
-                    targetId = (ulong)((GameObjectStruct*)other.Clone)->GetGameObjectId();
-                    break;
-                }
+            foreach(var other in npcClones) {
+                if(!other.Pair || !other.Swapped || other == c) continue;
+                // (either of them may be gone: this one's own turn to be looked at comes later)
+                GameObjectStruct* otherReal = ObjectAt(other.Original), otherCopy = ObjectAt(other.Clone);
+                if(otherReal == null || otherCopy == null || (ulong)otherReal->GetGameObjectId() != targetId) continue;
+                targetId = (ulong)otherCopy->GetGameObjectId();
+                break;
+            }
         var copyCharacter = (CharacterStruct*)c.Clone;
         if((ulong)copyCharacter->TargetId != targetId) {
             copyCharacter->TargetId = targetId;

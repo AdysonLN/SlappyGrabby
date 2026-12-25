@@ -183,7 +183,7 @@ public sealed partial class Plugin {
     /// <summary>An actor made your target where the usual way didn't take it.</summary>
     private unsafe void ActorTargetStraight(nint actor) {
         var system = FFXIVClientStructs.FFXIV.Client.Game.Control.TargetSystem.Instance();
-        if(system == null || actor == 0 || (nint)system->Target == actor) return;
+        if(system == null || !ObjectAlive(actor) || (nint)system->Target == actor) return;
         system->Target = (GameObjectStruct*)actor;
     }
 
@@ -298,7 +298,7 @@ public sealed partial class Plugin {
 
     /// <summary>A clone of you made you again, as you are now.</summary>
     private unsafe void ActorLookRenew(ActorOne actor) {
-        if(actor.Look is not { FromYou: true } || Objects.LocalPlayer is not { } self) return;
+        if(actor.Look is not { FromYou: true } || Objects.LocalPlayer is not { } self || !ObjectAlive(actor.Address)) return;
         if(LookOfYou() is not { } yours) { actor.Note = "Penumbra didn't say what you're drawn with - left as it is."; return; }
         // (off, what it had taken off - its collection, its sizes - and on again from the start, as a new one's is)
         ActorLookDrop(actor);
@@ -495,7 +495,7 @@ public sealed partial class Plugin {
     /// <summary>The actor locked into the animation you're in now - it stays in it whatever you do after, till it's let go.</summary>
     private unsafe void ActorCopyAnim(ActorOne actor) {
         // (GPose: the one you're in there - your own character as posed, not the one left outside)
-        if((Client.IsGPosing ? GposeSelfCopy() : Objects.LocalPlayer) is not { } self) return;
+        if((Client.IsGPosing ? GposeSelfCopy() : Objects.LocalPlayer) is not { } self || !ObjectAlive(actor.Address)) return;
         var mine = ((CharacterStruct*)self.Address)->Timeline.TimelineSequencer.GetSlotTimeline(0);
         if(mine == 0) mine = ((CharacterStruct*)self.Address)->Timeline.BaseOverride;   // (set there by a posing tool: that one)
         if(mine == 0) { actor.Note = "No animation of yours to copy."; return; }
@@ -647,6 +647,7 @@ public sealed partial class Plugin {
 
     /// <summary>The actor's animation started over: out of it for a moment (standing), then - UpdateActors - played anew.</summary>
     private unsafe void ActorAnimOver(ActorOne actor) {
+        if(!ObjectAlive(actor.Address)) return;   // (UpdateActors forgets it, a moment later)
         var chara = (CharacterStruct*)actor.Address;
         chara->Timeline.BaseOverride = 0;
         if(chara->Timeline.TimelineSequencer.GetSlotTimeline(0) == actor.Anim) chara->Timeline.TimelineSequencer.PlayTimeline(ActorIdle);
@@ -663,7 +664,7 @@ public sealed partial class Plugin {
         actor.AnimAsked.Clear();
         actor.Anim = 0;
         actor.AnimHold = 0;
-        ((CharacterStruct*)actor.Address)->Timeline.BaseOverride = 0;
+        if(ObjectAlive(actor.Address)) ((CharacterStruct*)actor.Address)->Timeline.BaseOverride = 0;
         ActorAnimWatch();
     }
 
@@ -673,7 +674,8 @@ public sealed partial class Plugin {
         if(shown.Length == 0) return;
         foreach(var a in shown) {
             if(!a.Drawn || (a.Offset == Vector3.Zero && a.Turn == 0f && a.Lift == 0f) || !IsActor(a.Address)) continue;
-            var copy = (GameObjectStruct*)a.Address;
+            var copy = ObjectAt(a.Address);   // (ours by the list, but the game may have taken it since: another zone, the plugin off a while)
+            if(copy == null) continue;
             var draw = copy->DrawObject;
             if(draw == null) continue;
             var pose = Pose(a.Address, out var skeleton);

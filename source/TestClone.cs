@@ -29,7 +29,8 @@ public sealed partial class Plugin {
     private unsafe void LayTestClone() {
         if(testClone == 0 || !testCloneDrawn) return;
         if(TestCloneLying == 0 && TestCloneOffset == Vector3.Zero && TestCloneTurn == Vector3.Zero) return;
-        var copy = (GameObjectStruct*)testClone;
+        var copy = ObjectAt(testClone);   // (the game may have taken it since the UI looked)
+        if(copy == null) return;
         var draw = copy->DrawObject;
         if(draw == null) return;
         var pose = Pose(testClone, out var skeleton);
@@ -65,7 +66,7 @@ public sealed partial class Plugin {
     /// <summary>The copy locked into the animation you're in now (standing, sat, an emote's loop...): it stays in it
     /// whatever you do after, till it's let go.</summary>
     internal unsafe void LockTestCloneAnim() {
-        if(testClone == 0 || Objects.LocalPlayer is not { } self) return;
+        if(!ObjectAlive(testClone) || Objects.LocalPlayer is not { } self) return;
         var mine = ((CharacterStruct*)self.Address)->Timeline.TimelineSequencer.GetSlotTimeline(0);
         if(mine == 0) { testCloneNote = "no animation of yours to copy"; return; }
         var copy = (CharacterStruct*)testClone;
@@ -77,7 +78,7 @@ public sealed partial class Plugin {
 
     internal unsafe void FreeTestCloneAnim() {
         testCloneAnim = 0;
-        if(testClone == 0) return;
+        if(!ObjectAlive(testClone)) return;
         ((CharacterStruct*)testClone)->Timeline.BaseOverride = 0;
         testCloneNote = "animation let go";
     }
@@ -107,8 +108,9 @@ public sealed partial class Plugin {
 
     /// <summary>The copy put where it's set to stand, from where you are now.</summary>
     internal unsafe void PlaceTestClone() {
-        if(testClone == 0 || Objects.LocalPlayer is not { } self) return;
-        var copy = (GameObjectStruct*)testClone;
+        if(Objects.LocalPlayer is not { } self) return;
+        var copy = ObjectAt(testClone);
+        if(copy == null) return;
         var turn = self.Rotation;
         var forward = new Vector3(MathF.Sin(turn), 0, MathF.Cos(turn));
         var left = new Vector3(forward.Z, 0, -forward.X);   // (the game: + rotation is to the left)
