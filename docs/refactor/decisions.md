@@ -82,6 +82,11 @@ Known gaps of the placed arm (way 2). None is a bug to patch around in a feature
 | Flip camera ("Camera follows flips", dev option, `PhoneFlipCamera.cs`) | stays | on `main` |
 | Remote phone | stays | on `main`; the remote's screen on the phone is still marked "off for now" in `RemoteToy.cs` |
 | Eyes on the phone through the game's own look-at (`PhoneEyesByGame`) | removed | fca19c7. It crashed the game for some characters and was off. The eyes are turned by `LookEyesAt`, as they were with the option off. The saved field stays, unread |
+| Your arm jumps as the phone goes out or away in Selfie (`[snap] j_te_l` in the debug log, 22.8 and 25.6 cm) | left as it is | By reading, not yet checked in the game. See below |
+
+**Why the jump is left:** the arm's way up and down is eased (`PhoneArmBlend`). After it, **Keep phone hand out of shot** (`PhoneHideHand`, on by default) moves your own arm out of the picture at full strength, on your screen only. `phonePivotKnown` switches that, and the same flag puts the camera on the phone, so arm and view should cut together. Easing it could bring the hand into the picture. The prop, the camera and what a pair gets use the true arm.
+
+**For you:** a `[snap] j_te_l` line as the phone goes out or away in Selfie isn't a fault by itself. Keep both on the one flag.
 
 ### 2.4 Nothing is dropped, nothing is reset
 

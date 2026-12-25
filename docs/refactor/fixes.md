@@ -378,7 +378,7 @@ Kept on purpose, though it looks unused: the flip camera, the remote phone in ha
 | What | What is known |
 |---|---|
 | Penumbra logs "Recalculating effective file list ... failed, no cache exists" | Five times while actors were deleted right after being made. Probably the temporary collection is deleted too early (`ActorLookDrop`, `Actors.cs`). Matched by time only. No effect seen |
-| `j_te_l` jumps 23 to 26 cm in one frame as the phone is taken out or put away | From the log, twice. Cause unknown. Not compared with an older build |
+| `j_te_l` jumps 23 to 26 cm in one frame as the phone is taken out or put away | From the log, twice. By reading it is meant, and nothing was changed: [decisions.md, 2.3](decisions.md#23-phone-features). It stays here until somebody has seen in the game that arm and view cut in the same frame. If they don't, it is a bug |
 | The first save after a load took 78 ms, the first phone 214 ms | Of that, 55 ms and 97 ms were compiling. Game 3, one occurrence each |
 
 ### Arms
@@ -388,6 +388,10 @@ What the placed arm can't do is listed in [decisions.md, 2.1](decisions.md#21-ap
 - A grip far across your own body can let go for the shoulder's range: from about 23 to 30 cm across, measured on the ArmReach rig in the review of `064c834`, with the default elbow way. Only on somebody else, and not once the elbow was swung by hand.
 - A hold whose arm can't be placed at all isn't let go of by distance meanwhile.
 - The elbow of a hand leaning on an object can be dragged past what the arm can do, as in 0.1.1885.
+
+### Phone
+
+- Changing the phone's mode to Me may leave the camera on the lens for one frame while your drawn arm is no longer kept out of the shot. The toolbar and the dev window change `phoneCam` after `UpdatePhone` has run, and the camera follows in the next one. By reading, not seen in the game.
 
 ### Drawing
 

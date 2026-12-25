@@ -242,7 +242,7 @@ Frame times from these sessions are in [performance.md](performance.md).
 | `/slappy step fail hands 30` | Passed. Only the hands stopped, and came back after 31 s |
 | The same for `leash`, `combo keys`, `faces as drawn`, `sync`, `windows` | Passed. One error line each, the rest went on |
 
-Seen and not explained: taking the phone out or putting it away, an arm bone jumped 22.8 cm and 25.6 cm in one frame. Not compared with an older build.
+Also seen: taking the phone out or putting it away, an arm bone jumped 22.8 cm and 25.6 cm in one frame. Not compared with an older build. By reading it is meant ([decisions.md, 2.3](decisions.md#23-phone-features)); the check is in section 9.
 
 ### Build `46ca094` (stage 2, up to who is gone and what is kept by address)
 
@@ -281,6 +281,7 @@ Offline only, or by reading:
 - Walking with a pair tried again after an error (`102aab8`). Following, on a leash, carried: as before, and no line about walking under sync in the settings.
 - The six steps of `9f80e9f`: `gpose`, `hold pose`, `hold hands window`, `parked hands`, `slap back`, `late hands`. `/slappy step fail gpose 5` while following a pair: the walking goes on.
 - The sound device looked for again (`a635051`). Change it in Windows, and for the game alone: ours goes along.
+- The arm as the phone goes out and away (nothing was changed). In Selfie, standing still, debug log on, the camera first behind you, then in front. With **Keep phone hand out of shot** off (dev window): no `[snap] j_te_l` line of 20 cm or more. With it on: the line comes, and the arm jumps in the same frame as the view cuts, not before or after. It is a saved setting: put it back.
 
 Kneeling (#111) and the changes around it are just after `46ca094` too.
 
