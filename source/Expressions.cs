@@ -16,12 +16,12 @@ public sealed partial class Plugin {
     private List<(ushort Id, string Name)>? faces;
     private Dictionary<ushort, int>? faceIndex;
     private ushort neutralFace;      // (the game's own straight face: what a pucker's taken off with, if clearing the slot doesn't)
-    private readonly Dictionary<nint, int> faceResets = new();   // (a straight face put on to take a pucker off: frames till it's let go of itself)
+    private readonly Dictionary<nint, int> faceResets = ByAddress.Map<int>();   // (a straight face put on to take a pucker off: frames till it's let go of itself)
     private ushort kissFace;         // (the pucker: the face pose the game's own kissing emote plays - worn while kissing, Kiss.cs; 0: not found)
     internal ushort myFace;          // (0: none held)
     private int myFacePlays;         // (+1 each "again" - pairs play it again too)
     internal sealed class FaceHold { public ushort Id; public int Plays; public ushort Seen = ushort.MaxValue; }
-    private readonly Dictionary<nint, FaceHold> faceHolds = new();
+    private readonly Dictionary<nint, FaceHold> faceHolds = ByAddress.Map<FaceHold>();
 
     /// <summary>The game's face poses: each "facial/pose/..." animation, named after the emote that plays it if one
     /// does (an expression's name first), else after its own key.</summary>

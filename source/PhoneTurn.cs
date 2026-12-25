@@ -9,8 +9,8 @@ namespace GrabbySlappy;
 // Turning to the phone's lens (PhoneHeadSolver.cs says how much of what): the hips with the feet left planted, the back,
 // the neck and the head.
 public sealed partial class Plugin {
-    private readonly Dictionary<nint, float> phoneHips = new();      // (each phone holder's hips turned toward the lens: radians, + to the left, eased)
-    private readonly Dictionary<nint, (float Yaw, float Pitch)> phoneFace = new();   // (...and their face, off the chest)
+    private readonly Dictionary<nint, float> phoneHips = ByAddress.Map<float>();      // (each phone holder's hips turned toward the lens: radians, + to the left, eased)
+    private readonly Dictionary<nint, (float Yaw, float Pitch)> phoneFace = ByAddress.Map<(float Yaw, float Pitch)>();   // (...and their face, off the chest)
 
     /// <summary>Standing there with the legs their own: free to turn the hips. Not sat, crouched, kissing, in a DPS, carried
     /// or carrying - those have the hips themselves.</summary>
@@ -53,7 +53,7 @@ public sealed partial class Plugin {
     }
 
     // (where the eyes are off the head's joint, at rest: each face's own)
-    private readonly Dictionary<nint, Vector3> phoneEyesAt = new();
+    private readonly Dictionary<nint, Vector3> phoneEyesAt = ByAddress.Map<Vector3>();
 
     private unsafe Vector3 PhoneEyes(nint actor) {
         var usual = new Vector3(0, .032f, .04f);

@@ -26,7 +26,7 @@ public sealed partial class Plugin {
     private DateTime lookAtFailedAt;
     // (whose eyes we aimed - once the phone's down, their target's cleared a few frames running: else the game kept our
     // last place and the eyes stayed looking off to the side till the character was redrawn)
-    private readonly Dictionary<nint, int> eyesAimed = new();
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, int> eyesAimed = ByAddress.Shared<int>();
 
     private unsafe void StartLookAtHook() {
         // (off: for some characters the game's own look-at, told where their eyes should look, wrote into the game's
@@ -58,7 +58,7 @@ public sealed partial class Plugin {
     }
 
     // (who was just found drawn and whole: aimed only once they've been so a little while - not the frame they appear)
-    private readonly Dictionary<nint, int> lookAtReadyFor = new();
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, int> lookAtReadyFor = ByAddress.Shared<int>();
     private const int LookAtReadyFrames = 30;
 
     private void StopLookAtHook() {
@@ -82,7 +82,7 @@ public sealed partial class Plugin {
                 if(lookAtReadyFor.Count > 256) lookAtReadyFor.Clear();
                 lookAtReadyFor[owner] = ready;
                 if(!safe || ready < LookAtReadyFrames) {
-                    eyesAimed.Remove(owner);
+                    eyesAimed.TryRemove(owner, out _);
                     return lookAtOriginal.Wait()?.Invoke(container) ?? 0;
                 }
             }
@@ -100,7 +100,7 @@ public sealed partial class Plugin {
                 var buffer = stackalloc byte[0x80];
                 for(var i = 0; i < 0x80; i++) buffer[i] = 0;
                 lookAtUpdate(&((GameCharacter*)owner)->LookAt.Controller, buffer + 0x30, 2, 0);
-                if(--left <= 0) eyesAimed.Remove(owner); else eyesAimed[owner] = left;
+                if(--left <= 0) eyesAimed.TryRemove(owner, out _); else eyesAimed[owner] = left;
             }
         } catch(Exception ex) {
             if((DateTime.UtcNow - lookAtFailedAt).TotalSeconds > 10) { lookAtFailedAt = DateTime.UtcNow; Log.Warning($"[phone] eye look-at failed ({ex.Message})"); }

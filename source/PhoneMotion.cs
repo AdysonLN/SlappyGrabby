@@ -25,7 +25,7 @@ public sealed partial class Plugin {
         public bool Up;
         public Vector3? Offset, Stick, Look;                                   // (where it last was, the stick's end, what was looked at: off the head, the body's way round - it's let down from there)
     }
-    private readonly Dictionary<nint, PhoneArm> phoneArms = new();
+    private readonly Dictionary<nint, PhoneArm> phoneArms = ByAddress.Map<PhoneArm>();
 
     /// <summary>(Once a frame) the clocks a moment on. A hand it's only just in: the other one's let down, this one comes up for it.</summary>
     internal static void PhoneArmStep(PhoneArm arm, int side, bool up, float dt) {

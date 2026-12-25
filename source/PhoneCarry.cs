@@ -52,7 +52,7 @@ public sealed partial class Plugin {
     // ---- what's tied to a hand
 
     private readonly List<(LeashRope Rope, nint Holder, int Side, nint Leashed, nint Minion, int Slot)> ropesNow = new();   // (this frame's leashes, their ends still to be tied)
-    private readonly Dictionary<(nint, int), (int Frame, Vector3 At)> fistsDrawn = new();   // (each leash hand as it was drawn, off where its owner stands)
+    private readonly Dictionary<(nint, int), (int Frame, Vector3 At)> fistsDrawn = ByAddress.Map<(nint, int), (int Frame, Vector3 At)>(k => k.Item1);   // (each leash hand as it was drawn, off where its owner stands)
 
     /// <summary>(Once every body's where it's going to be) the leashes put between the hands and whoever's on them.</summary>
     private unsafe void TieLeashes() {

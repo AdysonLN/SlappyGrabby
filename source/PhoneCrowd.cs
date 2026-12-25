@@ -46,7 +46,7 @@ public sealed partial class Plugin {
     }
     private const int CrowdMost = 24;
     private const float CrowdLeast = 1, CrowdFurthest = 25, CrowdUsual = 8;   // (how near you they have to be, as the slider goes)
-    private readonly Dictionary<nint, CrowdLook> crowd = new();
+    private readonly Dictionary<nint, CrowdLook> crowd = ByAddress.Map<CrowdLook>();
     private readonly Dictionary<(ulong, int), CrowdOne> crowdKnown = new();   // (UI) everyone listed since the phone came out
     private readonly List<CrowdOne> crowdShown = new();                       // (UI) ...and who's in range now
     private volatile CrowdOne[] crowdNow = Array.Empty<CrowdOne>();           // (...of them, who's looking: for the bone update)

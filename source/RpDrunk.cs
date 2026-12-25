@@ -30,7 +30,7 @@ public sealed partial class Plugin {
         public bool Leant;                                 // (gone up to something a hand's on, leant to it: SurfaceBody.cs)
         public bool Leg0;                                  // (the legs' pose has been ours: put back as it was once more)
     }
-    private readonly Dictionary<nint, Tipsy> tipsies = new();
+    private readonly Dictionary<nint, Tipsy> tipsies = ByAddress.Map<Tipsy>();
 
     /// <summary>Not shown for now. In a duty it always is, the fights too: that's the fun of it. (Not against other players.)</summary>
     internal static bool TipsyOff(bool fights, bool duty, bool pvp, bool elsewhere) => elsewhere || pvp || fights && !duty;

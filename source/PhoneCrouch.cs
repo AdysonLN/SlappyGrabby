@@ -13,7 +13,7 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     // (which bones a crouch, a kiss's legs or lean moved this frame: started from as they are now, not from what the game
     // had - an arm put back to that came off the lowered shoulder and stretched up to where it'd be standing)
-    private readonly Dictionary<nint, (int Frame, HashSet<int> Bones)> loweredNow = new();
+    private readonly Dictionary<nint, (int Frame, HashSet<int> Bones)> loweredNow = ByAddress.Map<(int Frame, HashSet<int> Bones)>();
 
     private void NoteLowered(nint actor, HashSet<int> moved) {
         if(!loweredNow.TryGetValue(actor, out var had)) {
@@ -45,7 +45,7 @@ public sealed partial class Plugin {
 
     private readonly HashSet<nint> phoneHolders = new();
     private readonly List<nint> phonesLate = new();                                 // (their phone's held after the kisses)
-    private readonly Dictionary<nint, float> phoneLookShare = new(), phoneBackShare = new();   // (how much of the head, of the back is the phone's: less, something else moving them)
+    private readonly Dictionary<nint, float> phoneLookShare = ByAddress.Map<float>(), phoneBackShare = ByAddress.Map<float>();   // (how much of the head, of the back is the phone's: less, something else moving them)
 
     /// <summary>A kiss, a mouth's DPS or a bob has their body: it moves them late in the frame.</summary>
     private bool PhoneBodyTaken(nint who) {

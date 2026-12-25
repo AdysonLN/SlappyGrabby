@@ -22,7 +22,7 @@ public sealed partial class Plugin {
     private readonly Dictionary<nint, (Vector3 End, Vector3 PhoneAt, Quaternion PhoneTurn)> stickEnds = new();
 
     // (each fist on a stick, and the stick's far end off it, as last moved on: sixty times a second, as the body it's on is)
-    private readonly Dictionary<nint, (int Frame, Vector3 Grip, Vector3 End, float Swing)> stickHeld = new();
+    private readonly Dictionary<nint, (int Frame, Vector3 Grip, Vector3 End, float Swing)> stickHeld = ByAddress.Map<(int Frame, Vector3 Grip, Vector3 End, float Swing)>();
 
     /// <summary>A stick's fist and far end (the body's frame) and its elbow's swing, moved on no more often than the game moves
     /// the body: smoother than that, the arm looked as if it slid about on it.</summary>
@@ -105,7 +105,7 @@ public sealed partial class Plugin {
         public double SwitchedAt = double.MinValue, SeenAt = double.MinValue;
         public Dictionary<int, Quaternion> From = new(), Shown = new();   // (each arm bone's turn, off the one it hangs on)
     }
-    private readonly Dictionary<nint, ArmSwitch> armSwitches = new();
+    private readonly Dictionary<nint, ArmSwitch> armSwitches = ByAddress.Map<ArmSwitch>();
     private const float ArmSwitchTime = .32f;
 
     /// <summary>The arm as posed for the phone or the stick, eased over from the other one just after a switch.

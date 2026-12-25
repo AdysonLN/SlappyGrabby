@@ -51,8 +51,8 @@ public sealed partial class Plugin {
         public int CornerFrame = -2;
     }
 
-    private readonly Dictionary<nint, FaceMood> faceMoods = new();
-    private readonly Dictionary<nint, FaceWrite> faceWrites = new();
+    private readonly Dictionary<nint, FaceMood> faceMoods = ByAddress.Map<FaceMood>();
+    private readonly Dictionary<nint, FaceWrite> faceWrites = ByAddress.Map<FaceWrite>();
     private readonly System.Collections.Concurrent.ConcurrentQueue<(nint Actor, float Speed)> faceImpacts = new();
     // (the timeline's sequence driving a face: how far gone at least (a minus: set to that - calming down), and a face to
     // show now - 1 coming, 2 the glow after, 3 about to)
@@ -425,7 +425,7 @@ public sealed partial class Plugin {
 
     /// <summary>The face as its mood has it: the steady face for how far gone, the reaction, the blink - each blended onto
     /// what the game has it doing, bone by bone; the bones hung on them moved along.</summary>
-    private readonly Dictionary<nint, (nint Skeleton, Vector3 TongueRoot, Vector3[] Offsets)> faceShapes = new();
+    private readonly Dictionary<nint, (nint Skeleton, Vector3 TongueRoot, Vector3[] Offsets)> faceShapes = ByAddress.Map<(nint Skeleton, Vector3 TongueRoot, Vector3[] Offsets)>();
 
     /// <summary>The lip bones spread for a female Au Ra's tongue out: the corners most, the middle of the lips less.</summary>
     private static readonly (string Bone, float Part)[] AuRaMouthWiden = {
@@ -826,13 +826,13 @@ public sealed partial class Plugin {
     }
 
     // (how far the eyes are left to the game's own look at a target - eased, not snapped)
-    private readonly Dictionary<nint, (float Weight, double At)> eyesOnTarget = new();
+    private readonly Dictionary<nint, (float Weight, double At)> eyesOnTarget = ByAddress.Map<(float Weight, double At)>();
 
     /// <summary>Eyes this expression rolls back (Eyes Rolling Back, Ahegao): they stay so - not on a target, nor a camera.</summary>
     internal static bool RollsEyes(FaceMood m) => m.Style?.Id is 14 or AhegaoStyle && (m.StyleParts & FaceUpper) != 0;
 
     // (how far each one's eyes are rolled back now, as worn - eased, so a face changed for another doesn't snap them)
-    private readonly Dictionary<nint, (float Weight, double At)> eyesRolled = new();
+    private readonly Dictionary<nint, (float Weight, double At)> eyesRolled = ByAddress.Map<(float Weight, double At)>();
 
     /// <summary>...how far, 0 to 1: as much of it as the face is showing.</summary>
     private float EyesRolledBack(nint actor) {

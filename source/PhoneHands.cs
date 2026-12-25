@@ -9,7 +9,7 @@ namespace GrabbySlappy;
 // was put where they'd be without the turn, and whoever held you had their hand there too. Those are put off till the
 // body's turned (as the kiss does with hands held), and what's picked with the mouse goes by the body as it's drawn.
 public sealed partial class Plugin {
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, int> phoneTurnedAt = new();   // (who a phone turned, and the frame it last did)
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, int> phoneTurnedAt = ByAddress.Shared<int>();   // (who a phone turned, and the frame it last did)
     private readonly Dictionary<nint, (HandHold?[] Set, bool Local, bool Cheap)> handsWithPhone = new();   // (on their own body, the phone in the other hand: in the phone's own pass)
     private readonly List<(nint Who, HandHold?[] Set, bool Local, bool Cheap)> handsAfterPhones = new();   // (on someone turned: once all the phones are done)
 

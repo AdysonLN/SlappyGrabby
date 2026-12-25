@@ -656,8 +656,8 @@ public sealed partial class Plugin {
         return config.RpEdits != null && config.RpEdits.TryGetValue($"{RpHoldType(item.P)}:{RpSide(hand)}", out var kept) && SignEditRead(kept) is { } e ? e : SignEditData.None;
     }
 
-    private readonly Dictionary<nint, (Vector3 Lips, Vector3 Seam, float Hang, int Frame, Vector3 LipsBy, Vector3 SeamBy)> rpLipsOff = new();   // (the drawn mouth, off the bones' - the face's frame)
-    private readonly Dictionary<nint, int> rpHeadKnown = new();   // (frames in a row the drawn head's been measured)
+    private readonly Dictionary<nint, (Vector3 Lips, Vector3 Seam, float Hang, int Frame, Vector3 LipsBy, Vector3 SeamBy)> rpLipsOff = ByAddress.Map<(Vector3 Lips, Vector3 Seam, float Hang, int Frame, Vector3 LipsBy, Vector3 SeamBy)>();   // (the drawn mouth, off the bones' - the face's frame)
+    private readonly Dictionary<nint, int> rpHeadKnown = ByAddress.Map<int>();   // (frames in a row the drawn head's been measured)
     private readonly Dictionary<long, RpEditSeen> rpEditsTheirs = new();
 
     private const float RpRollStep = 10 * MathF.PI / 180;

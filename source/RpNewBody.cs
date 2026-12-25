@@ -11,7 +11,7 @@ public sealed partial class Plugin {
     /// <summary>What body someone has: their race, and a few of its measures - the skeleton's own place in memory says nothing,
     /// the next one's often made where the last one was.</summary>
     internal readonly record struct RpBodyIs(ushort Race, int Bones, Vector3 Head, Vector3 Hand);
-    private readonly Dictionary<nint, RpBodyIs> rpBodies = new();
+    private readonly Dictionary<nint, RpBodyIs> rpBodies = ByAddress.Map<RpBodyIs>();
 
     /// <summary>(As they're looked at each frame) another body than last time: all that was measured on that one let go of.</summary>
     private unsafe bool RpNewBody(nint who, Body body, hkaPose* pose) {
@@ -71,8 +71,8 @@ public sealed partial class Plugin {
 
     // ---- the head as it's drawn
 
-    private readonly Dictionary<nint, (int Frame, int Bone, nint Skeleton, Matrix4x4 Posed)> rpHeadPosed = new();
-    private readonly Dictionary<nint, (int Frame, Matrix4x4 Shift)> rpHeadDrawn = new();   // (against the head itself)
+    private readonly Dictionary<nint, (int Frame, int Bone, nint Skeleton, Matrix4x4 Posed)> rpHeadPosed = ByAddress.Map<(int Frame, int Bone, nint Skeleton, Matrix4x4 Posed)>();
+    private readonly Dictionary<nint, (int Frame, Matrix4x4 Shift)> rpHeadDrawn = ByAddress.Map<(int Frame, Matrix4x4 Shift)>();   // (against the head itself)
 
     internal static unsafe Matrix4x4? BoneMatrix(hkaPose* pose, int index) {
         var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);

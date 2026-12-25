@@ -43,8 +43,8 @@ namespace SlappyProps {
 namespace GrabbySlappy {
     // What's big is held clear of whoever holds it, however they're built: their skin looked over now and then for how far it comes out.
     public sealed partial class Plugin {
-        private readonly ConcurrentDictionary<nint, BodyRoom> rpRooms = new();
-        private readonly Dictionary<nint, long> rpBulkAt = new();
+        private readonly ConcurrentDictionary<nint, BodyRoom> rpRooms = ByAddress.Shared<BodyRoom>();
+        private readonly Dictionary<nint, long> rpBulkAt = ByAddress.Map<long>();
         private readonly List<(Vector3 Model, Vector3 Normal, ZoneKind Kind)> rpRoomSkin = new();
         private readonly List<SkinVertex> rpRoomOf = new();
 

@@ -8,7 +8,7 @@ namespace GrabbySlappy;
 
 // A camera's flash: a model of its own, a stand-in as the props are. (Smoke, bubbles, a pour: RpSmoke.cs, RpPour.cs.)
 public sealed partial class Plugin {
-    private readonly Dictionary<(nint Who, nint Slot), RpItem> rpEffectStands = new();
+    private readonly Dictionary<(nint Who, nint Slot), RpItem> rpEffectStands = ByAddress.Map<(nint Who, nint Slot), RpItem>(k => k.Who);
     private readonly Part[] rpEffectParts = new Part[16];
 
     /// <summary>(The bone update) what the scene has going, shown.</summary>

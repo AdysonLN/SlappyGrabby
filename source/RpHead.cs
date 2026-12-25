@@ -12,8 +12,8 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     private const float RpNeckBack = 9, RpHeadBack = 14;   // (degrees, all the way back)
     private const float RpBackForLens = .25f;              // (as much of it with the face turned to a phone: that stays on the lens)
-    private readonly Dictionary<nint, (int Frame, HashSet<int> Bones)> phoneMoved = new();                          // (what someone's phone posed this frame)
-    private readonly Dictionary<nint, (int Frame, Vector3 At, float Weight, PhonePose Held)> lensAimed = new();     // (what their eyes were put on)
+    private readonly Dictionary<nint, (int Frame, HashSet<int> Bones)> phoneMoved = ByAddress.Map<(int Frame, HashSet<int> Bones)>();                          // (what someone's phone posed this frame)
+    private readonly Dictionary<nint, (int Frame, Vector3 At, float Weight, PhonePose Held)> lensAimed = ByAddress.Map<(int Frame, Vector3 At, float Weight, PhonePose Held)>();     // (what their eyes were put on)
 
     private bool PhoneMoved(nint who, int index) => phoneMoved.TryGetValue(who, out var had) && had.Frame == renderFrame && had.Bones.Contains(index);
 
@@ -30,8 +30,8 @@ public sealed partial class Plugin {
     private readonly Dictionary<nint, float> rpHeads = new();
 
     private const float RpLookShare = .52f, RpLookMost = 34 * MathF.PI / 180;   // (of the way to what's looked at, for the neck and head; the eyes do the rest)
-    private readonly Dictionary<nint, (float Much, Vector3 At, Vector3? World, float By, Vector3 On, Vector3 OnBy)> rpGazes = new();
-    private readonly Dictionary<nint, (Vector3 At, long Until)> rpLookTo = new();   // (a place their eyes are on for a moment: where something's set down, taken up, taken hold of)
+    private readonly Dictionary<nint, (float Much, Vector3 At, Vector3? World, float By, Vector3 On, Vector3 OnBy)> rpGazes = ByAddress.Map<(float Much, Vector3 At, Vector3? World, float By, Vector3 On, Vector3 OnBy)>();
+    private readonly Dictionary<nint, (Vector3 At, long Until)> rpLookTo = ByAddress.Map<(Vector3 At, long Until)>();   // (a place their eyes are on for a moment: where something's set down, taken up, taken hold of)
     private void RpLookTo(nint who, Vector3 at, float seconds) => rpLookTo[who] = (at, Environment.TickCount64 + (long)(seconds * 1000));
 
     private unsafe void RpTiltHead(nint who) {

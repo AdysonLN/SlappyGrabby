@@ -33,8 +33,8 @@ public sealed partial class Plugin {
     private Vector3 phoneOffset = new(0.10f, 0.05f, 0.42f);   // where the phone is: from your head (model space), eased
     private readonly PhoneSaid phoneSaid = new();
     private static double PhoneClock => System.Diagnostics.Stopwatch.GetTimestamp() / (double)System.Diagnostics.Stopwatch.Frequency;
-    private readonly Dictionary<nint, float> phoneWeight = new();
-    private readonly Dictionary<nint, int> phoneBone = new();
+    private readonly Dictionary<nint, float> phoneWeight = ByAddress.Map<float>();
+    private readonly Dictionary<nint, int> phoneBone = ByAddress.Map<int>();
     private Vector3? phoneCaseDraft;
     private Vector2? phoneBarDrag;   // (the bars being dragged: where they are now)
 
@@ -98,12 +98,12 @@ public sealed partial class Plugin {
     private bool PhoneHandCanSwap => !HandBusy(1 - PhoneHandSide);
 
     private const float PhoneLensUp = .066f;   // (the lens in the phone's screen: this far up from its middle)
-    private readonly Dictionary<nint, float> phoneSwing = new();   // (each phone holder's elbow swung out from hanging, radians, eased)
+    private readonly Dictionary<nint, float> phoneSwing = ByAddress.Map<float>();   // (each phone holder's elbow swung out from hanging, radians, eased)
     private Vector4? ownArmMove;               // (yours in your own shot: moved this much off where it really is - solved / as shown)
     private Vector4 ownArmShown;
     private int ownArmTurn;
     private long ownArmAt;
-    private readonly Dictionary<nint, float> phoneTwist = new();   // (each phone holder's back turned toward it: radians, + to the left, eased)
+    private readonly Dictionary<nint, float> phoneTwist = ByAddress.Map<float>();   // (each phone holder's back turned toward it: radians, + to the left, eased)
 
     private void FreePhoneHand() {
         var side = PhoneHandSide;
@@ -441,7 +441,7 @@ public sealed partial class Plugin {
     private bool myBodyYawKnown, selfieTurnStarted;
     private int cameraTurnSign = 1, cameraTurnVotes;
     private float selfieRound;   // (the camera's way round you, - or + past half a turn: which side it came round)
-    private readonly Dictionary<nint, float> phoneRound = new();   // (...each phone's, for how its holder's turned)
+    private readonly Dictionary<nint, float> phoneRound = ByAddress.Map<float>();   // (...each phone's, for how its holder's turned)
 
     /// <summary>An angle as the turn on from the last one: past half a turn it goes on, not over to the other side - till
     /// it's further than anyone turns.</summary>
@@ -840,7 +840,7 @@ public sealed partial class Plugin {
 
     internal static Quaternion Degrees(Vector3 axis, float degrees) => Quaternion.CreateFromAxisAngle(axis, degrees * MathF.PI / 180);
 
-    private readonly Dictionary<nint, PutArm> phonePuts = new(), selfieSignArms = new();   // (PosedArm.cs)
+    private readonly Dictionary<nint, PutArm> phonePuts = ByAddress.Map<PutArm>(), selfieSignArms = ByAddress.Map<PutArm>();   // (PosedArm.cs)
 
     // Both stock (A/B) and extended (A/B/C) finger rigs. Keep the four pads
     // against the back, curl the ends around the edge and oppose the thumb.

@@ -16,7 +16,7 @@ public sealed partial class Plugin {
 
     private readonly List<Smoke> rpSmoke = new();
     private readonly Dictionary<long, Smoker> rpSmokers = new();
-    private readonly Dictionary<nint, (SlappyProps.Pose Lips, float Scale)> rpLips = new();
+    private readonly Dictionary<nint, (SlappyProps.Pose Lips, float Scale)> rpLips = ByAddress.Map<(SlappyProps.Pose Lips, float Scale)>();
     private readonly Random rpAir = new();
     private readonly SmokePuff[][] rpSmokeSpare = { new SmokePuff[SmokeMost], new SmokePuff[SmokeMost], new SmokePuff[SmokeMost], new SmokePuff[SmokeMost] };
     private int rpSmokeTurn;

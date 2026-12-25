@@ -224,8 +224,8 @@ public sealed partial class Plugin {
         return styleSkipMouth;
     }
 
-    private readonly Dictionary<nint, FaceDelta[]> styleNow = new();
-    private readonly Dictionary<nint, FaceDelta[]> styleNowMouth = new();   // (a combined idle face's mouth: its own)
+    private readonly Dictionary<nint, FaceDelta[]> styleNow = ByAddress.Map<FaceDelta[]>();
+    private readonly Dictionary<nint, FaceDelta[]> styleNowMouth = ByAddress.Map<FaceDelta[]>();   // (a combined idle face's mouth: its own)
 
     /// <summary>The style as it is this frame: each bone's change scaled - built up by how far gone, the jaw and tongue
     /// swaying slowly, rolled eyes fluttering a little (further at the peak), a thrust's kick through the brows, lids and
