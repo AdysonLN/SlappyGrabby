@@ -580,8 +580,8 @@ public sealed partial class Plugin {
 
     /// <summary>A way the soft shaft and the balls move: how stiff (1/s²), how quickly it settles (0 bouncy - 1 no
     /// bounce), how much the body speeding up swings it, how far it hangs; the balls the same, and how far they go (m).</summary>
-    internal readonly record struct SwingProfile(string Name, float Stiff, float Ratio, float Inertia, float Hang, float BallStiff, float BallRatio, float BallInertia, float BallMost);
-    private static SwingProfile Swing => SwingProfiles[2];   // (bouncy: for everyone, for now)
+    internal readonly record struct SwingProfile(float Stiff, float Ratio, float Inertia, float Hang, float BallStiff, float BallRatio, float BallInertia, float BallMost);
+    private static readonly SwingProfile Swing = new(160f, 0.18f, 0.45f, 0.9f, 180f, 0.12f, 0.6f, 0.02f);   // (bouncy)
     /// <summary>Someone's balls: on, how far toward the ground (0..1), the most off where they'd hang (deg), how much
     /// lower when soft (m) - a pair's as they've set it, yours as you have.</summary>
     private (bool On, float Droop, float Most, float Lower) BallsOf(nint actor) {
@@ -589,14 +589,6 @@ public sealed partial class Plugin {
         if(!MineFor(actor) && PairSentNone(actor)) return (false, 0f, 0f, 0f);
         return (config.BallPhysics, Math.Clamp(config.BallDroop, 0f, 100f) / 100f, Math.Clamp(config.BallDroopMost, 0f, 120f), Math.Clamp(config.BallLower, 0f, 3f) / 100f);
     }
-    internal static readonly SwingProfile[] SwingProfiles = {
-        new("Natural", 90f, 0.45f, 0.35f, 1.0f, 120f, 0.3f, 0.5f, 0.02f),
-        new("Heavy", 60f, 0.6f, 0.5f, 1.0f, 80f, 0.45f, 0.7f, 0.025f),
-        new("Bouncy", 160f, 0.18f, 0.45f, 0.9f, 180f, 0.12f, 0.6f, 0.02f),
-        new("Tight", 260f, 0.7f, 0.15f, 0.75f, 300f, 0.6f, 0.25f, 0.01f),
-        new("Floppy", 45f, 0.3f, 0.7f, 1.0f, 60f, 0.25f, 0.8f, 0.03f),
-        new("Old (floaty)", 22.5f, 0.55f, 0.25f, 1.0f, 120f, 0.3f, 0.5f, 0.02f),
-    };
 
     /// <summary>How the hips are speeding up (world, smoothed and capped - a jump: started over), for the swings.</summary>
     private unsafe void HipsAccel(nint actor, SoftState s, float dt) {
