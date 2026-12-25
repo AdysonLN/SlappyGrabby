@@ -187,8 +187,9 @@ internal sealed class CrashNote : IDisposable {
         var work = BitConverter.ToInt32(bytes, ObjectAt);
         if(section != 0 && !IsName(section) || work != 0 && !IsName(work)) return null;
         if(section != 0) running.Add($"drawing in the game's picture / {NameAt(section)}");
+        // (not "nothing of ours was running": the smaller hooks, tasks and the drawing on the render thread have no phase)
         var text = running.Count > 0 ? $"The game closed while Slappy was in: {string.Join(" and ", running)}."
-            : "The game closed without Slappy being unloaded. Nothing of Slappy's was running just then.";
+            : "The game closed without Slappy being unloaded. It was in none of its noted parts just then (frame update, bone update, windows).";
         if(work != 0) {
             var before = Math.Max(0, TimeSpan.FromTicks(beat - BitConverter.ToInt64(bytes, ObjectTimeAt)).TotalSeconds);
             if(before <= ObjectMatters) text += FormattableString.Invariant($" Just before ({before:0.0} s): {NameAt(work)}.");

@@ -140,7 +140,7 @@ internal static class Program {
         File.WriteAllBytes(Path.Combine(folder, "crash_note_1.bin"), whole[..100]);
         File.WriteAllBytes(Path.Combine(folder, "crash_note_2.bin"), whole);
         Check("a torn one doesn't hide a whole one", CrashNote.Past(folder).Count == 1);
-        Check("nothing running", CrashNote.Read(With(CrashNote.PhasesAt, new byte[16]))!.Text.StartsWith("The game closed without Slappy being unloaded.", StringComparison.Ordinal));
+        Check("nothing running", CrashNote.Read(With(CrashNote.PhasesAt, new byte[16]))!.Text.StartsWith("The game closed without Slappy being unloaded. It was in none of its noted parts just then", StringComparison.Ordinal));
         Check("two phases at once: both", CrashNote.Read(With(CrashNote.PhasesAt, BitConverter.GetBytes(-1)))!.Text.Contains("in: frame update and bone update / leashes."));
         Check("the render thread's section", CrashNote.Read(With(CrashNote.SectionAt, BitConverter.GetBytes(1)))!.Text.Contains("bone update / leashes and drawing in the game's picture / "));
         Check("object work long before: not told", CrashNote.Read(With(CrashNote.ObjectTimeAt, BitConverter.GetBytes(1L)))!.Text == "The game closed while Slappy was in: bone update / leashes.");
