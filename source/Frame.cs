@@ -139,13 +139,15 @@ public sealed partial class Plugin {
                 new("finger watch", WatchFingers),
                 new("loose models unposed", LooseUnposed),   // (what nobody's put anywhere this frame: not seen - RpWeapon.cs)
                 new("first person head", ApplyPovHead),      // (a test: your head shrunk in first person - last, after everything that poses it)
-                new("fluid spots", FluidRecordPre)),         // (the liquids' spots: Customize+ measured against the body as we leave it)
+                new("fluid spots", FluidRecordPre),          // (the liquids' spots: Customize+ measured against the body as we leave it)
+                new("shafts as left", ShaftsLeft)),          // (the shafts' lengths: the same - ShaftsDrawn.cs)
             // (after the game's own part: the faces and mouths as drawn - Customize+ and all - before anything's taken away)
             Drawn: List(CrashNote.Phase.Bones, false,
                 new("faces as drawn", RecordFacesDrawn, ForgetFacesDrawn),
                 new("prop hands as drawn", () => { RecordRpHeads(); RecordRpHands(); }),
                 new("handle ghost", RecordHandleGhost, DropHandleGhost),
                 new("shafts as drawn", RecordShaftsDrawn, softDrawnNow.Clear),
+                new("shaft lengths as drawn", ShaftsAsDrawn, ForgetShaftsAsked),
                 new("pose record as drawn", () => PoseRecorder.Now?.Drawn()),
                 // (the copies / stand-ins let go of: taken away only now - after every plugin's done with this frame's bones.
                 // Taken away from the UI before, Customize+ still had them in its list for this frame and read the gone one's

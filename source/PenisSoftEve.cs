@@ -118,24 +118,22 @@ public sealed partial class Plugin {
         fit.Now = new (Vector3, Quaternion, Vector3)[bones.Count];
     }
 
-    private readonly List<Vector3> shaftUnder = new();              // (this frame's: those parts where they'll be drawn - in the shaft's own space)
-    private readonly float[] shaftUnderNeed = new float[ErectBones.Length];   // (...how far each joint's middle is kept off them, the same space)
+    private readonly List<Vector3> shaftUnder = new();              // (this frame's: those parts where they'll be drawn)
+    private readonly float[] shaftUnderNeed = new float[ErectBones.Length];   // (...how far each joint's middle is kept off them)
     private readonly float[] shaftUnderUp = new float[ErectBones.Length];     // (...and how far that middle is off the bones, toward its top side)
 
     /// <summary>Eve's soft shaft: the parts under it, from her model - where they'll be drawn this frame (the balls' own
-    /// swing as last frame, as big as Customize+ makes them), put in the shaft's own space (Customize+ makes it longer
-    /// about its base). False: not hers, or not read yet - the old guessed ball.</summary>
-    private unsafe bool ShaftUnder(nint actor, Body body, hkaPose* pose, SoftState s, Vector3 baseAt) {
+    /// swing as last frame, as big as Customize+ makes them). False: not hers, or not read yet - the old guessed ball.</summary>
+    private unsafe bool ShaftUnder(nint actor, Body body, hkaPose* pose, SoftState s) {
         shaftUnder.Clear();
         if(!WornParts(actor).EveShaft || !skins.TryGetValue(actor, out var cloud) || !cloud.Done || cloud.Fit is not { } fit) return false;
-        var longer = s.Long > 0.2f ? s.Long : 1f;
         for(var k = 0; k < shaftUnderNeed.Length; k++) {
             var thick = s.WideAt[k] > 0.05f ? s.WideAt[k] : s.Across;
             // (by the root the skin follows the body as much as these bones: as thick as its model, only Customize+ counts - measured)
             if(k == 0) thick /= s.Across + (1f - s.Across) * SoftBaseKeeps;
             else if(k == 1) thick /= s.Across;
-            shaftUnderNeed[k] = fit.Radius[k] * thick * SoftRoundFits / longer;
-            shaftUnderUp[k] = fit.Up[k] * thick / longer;
+            shaftUnderNeed[k] = fit.Radius[k] * thick * SoftRoundFits;
+            shaftUnderUp[k] = fit.Up[k] * thick;
         }
         for(var b = 0; b < fit.Bones.Length; b++) {
             var (name, slot) = fit.Bones[b];
@@ -162,7 +160,7 @@ public sealed partial class Plugin {
             }
             if(total < 0.5f) continue;
             at /= total;
-            if(float.IsFinite(at.X + at.Y + at.Z)) shaftUnder.Add(baseAt + (at - baseAt) / longer);
+            if(float.IsFinite(at.X + at.Y + at.Z)) shaftUnder.Add(at);
         }
         if(shaftUnder.Count == 0) return false;
         var middle = Vector3.Zero;
@@ -430,9 +428,7 @@ public sealed partial class Plugin {
             shape = Math.Clamp(shape, 0.3f, 3f);
             s.Shape = s.Shape > 0f ? s.Shape + (shape - s.Shape) * 0.1f : shape;
             static float Ease(float was, float now) => was > 0f ? was + (now - was) * 0.1f : now;
-            // (and for what it hangs over: how thick and how long it's drawn, how big each ball)
-            var longer = joints / rest.Length / length;
-            if(float.IsFinite(longer)) s.Long = Ease(s.Long, Math.Clamp(longer, 0.3f, 4f));
+            // (and for what it hangs over: how thick it's drawn, how big each ball)
             for(var k = 0; k < bones.Length && k < s.WideAt.Length; k++) {
                 var j = Math.Min(k, bones.Length - 2);   // (the last joint carries no skin: as thick as the one before)
                 if(bones[j] >= pose->ModelPose.Length) break;

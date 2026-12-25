@@ -33,8 +33,7 @@ public sealed partial class Plugin {
         public float HipsTook;   // (how long a frame's been taking, eased)
         public Vector3 Accel;                // (the hips speeding up this frame - world, capped)
         public float Soft = 1f, Hard, Stim, FirmAfter, Shrink, InBlend;   // (starts soft: hard once touched)
-        public float Long;                          // (Eve's: how much longer it's drawn than its model, and how thick round each joint, Customize+ and all - 0: not measured yet)
-        public readonly float[] WideAt = new float[ErectBones.Length];
+        public readonly float[] WideAt = new float[ErectBones.Length];   // (Eve's: how thick it's drawn round each joint, Customize+ and all - 0: not measured yet)
         public readonly int[] BallIndex = { -1, -1, -1, -1 };   // (...and each ball bone (BallBoneNames, side by side): its scale as we left it, how much bigger it's drawn)
         public readonly float[] BallLeft = new float[4], BallAfter = new float[4];
         public readonly Quaternion[] BallTurn = { Quaternion.Identity, Quaternion.Identity };   // (each ball's swing as last put on: turned, moved - model)
@@ -349,7 +348,47 @@ public sealed partial class Plugin {
         PhaseEnd(ref phase);
     }
 
-    private readonly List<Vector3> softGripPoints = new();
+    // ---- as it'll be drawn: Customize+ changes the bones after us (ShaftsDrawn.cs)
+
+    private readonly ShaftsDrawn shaftsDrawn = new();
+
+    /// <summary>A shaft's joints as they'll be drawn (world), from the pose as it is now: as many of <paramref name="names"/> as its skeleton has, in
+    /// order. Null: fewer than two. (Only in the bone update.)</summary>
+    private unsafe Vector3[]? ShaftJoints(nint actor, int chain, string[] names, Body body, hkaPose* pose, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale) {
+        if(ShaftPosed(body, pose, names, out var turn) is not { } joints) return null;
+        shaftsDrawn.Of(actor, chain, Skeletons.Of(pose), joints.Length).AsDrawn(joints, turn);
+        for(var i = 0; i < joints.Length; i++) joints[i] = rootAt + Vector3.Transform(joints[i] * rootScale, rootTurn);
+        return joints;
+    }
+
+    /// <summary>...as the pose has them (model space), and how its first bone's turned.</summary>
+    private static unsafe Vector3[]? ShaftPosed(Body body, hkaPose* pose, string[] names, out Quaternion turn) {
+        turn = Quaternion.Identity;
+        var joints = new Vector3[names.Length];
+        var n = 0;
+        for(; n < names.Length && Read(pose, BoneIndex(body, pose, names[n]), out joints[n], out var its); n++) if(n == 0) turn = Quaternion.Normalize(its);
+        return n < 2 ? null : n == names.Length ? joints : joints[..n];
+    }
+
+    /// <summary>(The bone update, once all of it is posed) the shafts asked for as we leave them...</summary>
+    private void ShaftsLeft() => EachShaft(static (shaft, joints, turn) => shaft.Leave(joints, turn));
+
+    /// <summary>...and, every plugin done with the bones, as they're drawn.</summary>
+    private void ShaftsAsDrawn() {
+        EachShaft(static (shaft, joints, _) => shaft.Draw(joints));
+        ForgetShaftsAsked();
+    }
+
+    private void ForgetShaftsAsked() => shaftsDrawn.Over();
+
+    private unsafe void EachShaft(Action<ShaftsDrawn.Shaft, Vector3[], Quaternion> each) {
+        if(shaftsDrawn.Now.Count == 0 || PenisZone < 0 || ZoneDef.All[PenisZone].Chains is not { } chains) return;
+        foreach(var shaft in shaftsDrawn.Now) {
+            var pose = Pose(shaft.Actor, out _);
+            if(pose == null || pose->ModelInSync == 0 || Skeletons.Of(pose) != shaft.Rig) continue;
+            if(ShaftPosed(HandBody(shaft.Actor), pose, chains[shaft.Chain], out var turn) is { } joints && joints.Length == shaft.Joints) each(shaft, joints, turn);
+        }
+    }
 
     /// <summary>Hands on a soft shaft: where they hold it taken from it as it hangs now (this frame, before the hands are
     /// put) - so a stroke runs along it, not along where it'd be hard.</summary>
@@ -357,25 +396,19 @@ public sealed partial class Plugin {
         if(PenisModeOf(actor) != PenisErect || PropShaftOf(actor) != null || !Root(actor, out var at, out var turn, out var scale)) return;
         var pose = Pose(actor, out _);
         if(pose == null || pose->ModelInSync == 0) return;
-        var body = HandBody(actor);
-        softGripPoints.Clear();
-        foreach(var name in ErectBones) {
-            var i = BoneIndex(body, pose, name);
-            if(i < 0 || !Read(pose, i, out var p, out _)) return;
-            softGripPoints.Add(at + Vector3.Transform(p * scale, turn));
-        }
+        if(ShaftJoints(actor, 0, ErectBones, HandBody(actor), pose, at, turn, scale) is not { } joints || joints.Length < ErectBones.Length) return;
         var total = 0f;
-        for(var i = 1; i < softGripPoints.Count; i++) total += Vector3.Distance(softGripPoints[i - 1], softGripPoints[i]);
+        for(var i = 1; i < joints.Length; i++) total += Vector3.Distance(joints[i - 1], joints[i]);
         if(total < 1e-4f) return;
         void Fit(HandHold? hold) {
             if(hold == null || hold.Actor != actor || hold.Finger || hold.Zone < 0 || hold.Zone >= ZoneDef.All.Length || ZoneDef.All[hold.Zone].Kind != ZoneKind.Penis) return;
-            if(!ShaftCurveAt(softGripPoints, hold.GripT, out var gripAt, out var gripDir)) return;
+            if(!ShaftCurveAt(joints, hold.GripT, out var gripAt, out var gripDir)) return;
             hold.GripPointWorld = gripAt;
             hold.ShaftDirWorld = gripDir;
-            hold.ChainBase = softGripPoints[0];
-            hold.ChainTip = softGripPoints[^1];
+            hold.ChainBase = joints[0];
+            hold.ChainTip = joints[^1];
             hold.ShaftLength = total;
-            hold.RestDirWorld = SafeNormal(softGripPoints[^1] - softGripPoints[0], gripDir);
+            hold.RestDirWorld = SafeNormal(joints[^1] - joints[0], gripDir);
             hold.HasChain = true;
         }
         foreach(var h in hands) Fit(h);
@@ -421,7 +454,7 @@ public sealed partial class Plugin {
             }
             // (hard or soft, it moves - hard: a little, stiffly - eased off while it's in someone)
             var physics = PenisPhysicsOf(actor);
-            if(free >= 0.01f && (physics || eased > 0.002f)) SoftSwing(actor, body, pose, state, eased, dt, free, physics);
+            if(free >= 0.01f && (physics || eased > 0.002f)) { if(Root(actor, out _, out var rootTurn, out _)) SoftSwing(actor, body, pose, state, eased, dt, free, rootTurn, physics); }
             else state.ChainOn = false;   // (not swung: started over from where it is, next time)
             var thin = 1f - 0.08f * soft;
             if(WornParts(actor).EveShaft) SoftThinEve(body, pose, state, soft >= 0.002f ? eased : 0f, soft >= 0.002f ? length : 1f, free);
@@ -462,13 +495,14 @@ public sealed partial class Plugin {
     private bool PenisPhysicsOf(nint actor) =>
         MineFor(actor) ? config.PenisPhysicsOn : StyleFor(actor) is { PenisPhysicsOn: { } theirs } ? theirs : !PairSentNone(actor) && config.PenisPhysicsOn;
 
-    private unsafe void SoftSwing(nint actor, Body body, hkaPose* pose, SoftState s, float eased, float dt, float free, bool physics = true) {
-        if(!Root(actor, out _, out var rootTurn, out _)) return;
+    private unsafe void SoftSwing(nint actor, Body body, hkaPose* pose, SoftState s, float eased, float dt, float free, Quaternion rootTurn, bool physics) {
         var toModel = Quaternion.Inverse(rootTurn);
         for(var j = 0; j < 6; j++) {
             swingBones[j] = BoneIndex(body, pose, ErectBones[j]);
             if(swingBones[j] < 0 || !Read(pose, swingBones[j], out swingPosed[j], out _)) { s.ChainOn = false; return; }
         }
+        // (as long as it'll be drawn, Customize+ and all: kept off the legs at its model's length, one made longer went through them)
+        var longer = shaftsDrawn.Of(actor, 0, Skeletons.Of(pose), swingPosed.Length).Longer;
         // (the body's own up: hips to chest, as posed now)
         int hips = BoneIndex(body, pose, "j_kosi"), chest = BoneIndex(body, pose, "j_sebo_b");
         var bodyUp = Vector3.UnitY;
@@ -487,7 +521,7 @@ public sealed partial class Plugin {
         var dampBy = 2f * (HardRatio + (profile.Ratio - HardRatio) * eased) * MathF.Sqrt(stiff);
         // (the body speeding up or slowing: swung the other way - as far as that would tip a weight hanging, scaled)
         var shove = -Vector3.Transform(s.Accel, toModel) * ((HardInertia + (profile.Inertia - HardInertia) * eased) * stiff / LimpGravity);
-        var under = clear && eased > 0.3f && ShaftUnder(actor, body, pose, s, swingPosed[0]);   // (Eve's: what's under it, as her model has it - PenisSoftEve.cs)
+        var under = clear && eased > 0.3f && ShaftUnder(actor, body, pose, s);   // (Eve's: what's under it, as her model has it - PenisSoftEve.cs)
         if(clear && eased > 0.3f) SoftObstacles(body, pose, ground, !under); else softObstacles.Clear();   // (hard: where the animation puts it)
         swingAt[0] = swingPosed[0];
         var arced = false;   // (Eve's: one even curve over what's under it - PenisSoftEve.cs)
@@ -495,7 +529,7 @@ public sealed partial class Plugin {
             for(var k = 0; k < 5; k++) {
                 var hard = swingPosed[k + 1] - swingPosed[k];
                 arcHard[k] = SafeNormal(hard, Vector3.UnitZ);
-                arcLength[k] = hard.Length();
+                arcLength[k] = hard.Length() * longer[k];
             }
             // (its root forward and down, the curve bending on from there, its end as far toward the ground as it hangs, off
             // its root's way so the same side of it. On her mesh the last joints carry most of it as one piece, so its end
@@ -508,7 +542,7 @@ public sealed partial class Plugin {
         if(!arced) s.ArcStart = float.NaN;
         for(var k = 0; k < 5; k++) {
             var hard = swingPosed[k + 1] - swingPosed[k];
-            var length = hard.Length();
+            var length = hard.Length() * longer[k];
             var e = SafeNormal(hard, Vector3.UnitZ);
             var want = SwingLimit(arced ? shaftArc[k] : Slerp(e, ground, hang * (0.8f + 0.05f * k), bodyUp), e, bodyUp, up, low, side);
             var d = s.Dir[k];

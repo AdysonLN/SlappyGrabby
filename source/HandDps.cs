@@ -530,7 +530,7 @@ public sealed partial class Plugin {
 
     /// <summary>A point that far along a chain of joints (0 the first, 1 the last; past 1: on out along the end) - on a
     /// smooth curve through them, not straight from joint to joint - and which way the curve runs there.</summary>
-    internal static bool ShaftCurveAt(List<Vector3> points, float t, out Vector3 at, out Vector3 dir) {
+    internal static bool ShaftCurveAt(IReadOnlyList<Vector3> points, float t, out Vector3 at, out Vector3 dir) {
         at = dir = default;
         var n = points.Count;
         if(n < 2) return false;
@@ -574,12 +574,7 @@ public sealed partial class Plugin {
         var body = HandBody(actor);
         for(var c = 0; c < chains.Length; c++) {
             if(chain >= 0 && c != chain) continue;
-            var points = new List<Vector3>();
-            foreach(var name in chains[c]) {
-                if(!Read(pose, BoneIndex(body, pose, name), out var p, out _)) break;
-                points.Add(rootAt + Vector3.Transform(p * rootScale, rootTurn));
-            }
-            if(ShaftCurveAt(points, grip, out at, out dir)) { used = c; return true; }
+            if(ShaftJoints(actor, c, chains[c], body, pose, rootAt, rootTurn, rootScale) is { } points && ShaftCurveAt(points, grip, out at, out dir)) { used = c; return true; }
         }
         return false;
     }

@@ -64,21 +64,24 @@ public sealed partial class Plugin {
             var chain = chains[link.Chain];
             var first = BoneIndex(body, pose, chain[0]);
             if(!Read(pose, first, out var pivot, out _) ||
-               !Read(pose, BoneIndex(body, pose, chain[^1]), out var tip, out _)) continue;
-            var length = Vector3.Distance(pivot, tip);
+               ShaftJoints(actor, link.Chain, chain, body, pose, root, turn, scale) is not { } joints || joints.Length < chain.Length) continue;
+            var back = Quaternion.Inverse(turn);
+            // (its base and tip as they'll be drawn, as the hands' points on it are)
+            var start = Vector3.Transform(joints[0] - root, back) / scale;
+            var way = Vector3.Transform(joints[^1] - root, back) / scale - start;
+            var length = way.Length();
             if(!(length > .01f)) continue;
-            var along = (tip - pivot) / length;
+            var along = way / length;
             var axis = Vector3.Cross(along, Vector3.UnitY);
             if(axis.LengthSquared() < 1e-6f) continue;
             axis = Vector3.Normalize(axis);
             var fit = new StrokeLift();
-            var back = Quaternion.Inverse(turn);
             foreach(var grip in strokeLinks) {
                 if(grip.Holder != actor || grip.Shaft != actor || grip.Chain != link.Chain) continue;
                 if(!Read(pose, BoneIndex(body, pose, ReceiverLimbs[grip.Side].End), out var wrist, out var handTurn) ||
                    !StrokeShaftNow(actor, grip.Chain, grip.T, out var point, out var direction, out _)) continue;
                 var carried = grip.CarriedPoint(root + Vector3.Transform(wrist * scale, turn), turn * handTurn);
-                var radius = Vector3.Transform(point - root, back) / scale - pivot;
+                var radius = Vector3.Transform(point - root, back) / scale - start;
                 var pull = Vector3.Transform(carried - point, back) / scale;
                 fit.Add(axis, radius, pull, grip.Weight);
                 // Near the base a rotation of the palm can matter more than

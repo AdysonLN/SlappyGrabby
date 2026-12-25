@@ -101,10 +101,12 @@ Bones | finger watch | WatchFingers
 Bones | loose models unposed | LooseUnposed
 Bones | first person head | ApplyPovHead
 Bones | fluid spots | FluidRecordPre
+Bones | shafts as left | ShaftsLeft
 Drawn | faces as drawn | RecordFacesDrawn | ForgetFacesDrawn
 Drawn | prop hands as drawn | () => { RecordRpHeads(); RecordRpHands(); }
 Drawn | handle ghost | RecordHandleGhost | DropHandleGhost
 Drawn | shafts as drawn | RecordShaftsDrawn | softDrawnNow.Clear
+Drawn | shaft lengths as drawn | ShaftsAsDrawn | ForgetShaftsAsked
 Drawn | pose record as drawn | () => PoseRecorder.Now?.Drawn()
 Drawn | deleting objects | DeleteQueuedObjects
 UiFirst | frame start | FrameStart
