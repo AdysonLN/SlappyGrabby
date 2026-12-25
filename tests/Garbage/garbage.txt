@@ -3,7 +3,7 @@
 alone | Bones | emote record | 24
 alone | Bones | crouch before hands | 96
 alone | Bones | soft | 280
-alone | Bones | leash | 592
+alone | Bones | leash | 368
 alone | Bones | climax pose | 96
 alone | Bones | faces | 96
 alone | Bones | fluids | 488
@@ -37,7 +37,7 @@ alone | UiOn | interaction | 128
 a pair | Bones | emote record | 24
 a pair | Bones | crouch before hands | 96
 a pair | Bones | soft | 568
-a pair | Bones | leash | 592
+a pair | Bones | leash | 368
 a pair | Bones | climax pose | 96
 a pair | Bones | faces | 96
 a pair | Bones | fluids | 488

@@ -48,6 +48,7 @@ public sealed partial class Plugin {
         public Vector3 A, B;              // (the chain's ends, as last posed)
         public Vector3 SampledA, SampledB;
         public float[]? Samples;          // (the ground's height at RopeGroundSamples points from A to B)
+        public float[]? Next;             // (...and the ones before those: written over for the next, while the bone update reads these)
         public DateTime SeenAt;
     }
     private readonly System.Collections.Concurrent.ConcurrentDictionary<(nint, nint), RopeGround> ropeGrounds = ByAddress.Shared<(nint, nint), RopeGround>(k => k.Item1, k => k.Item2);
@@ -74,7 +75,7 @@ public sealed partial class Plugin {
                 if(ground.Samples != null && Vector3.Distance(a, ground.SampledA) < 0.03f && Vector3.Distance(b, ground.SampledB) < 0.03f) continue;
                 var low = MathF.Min(a.Y, b.Y);
                 var high = MathF.Max(a.Y, b.Y);
-                var samples = new float[RopeGroundSamples];
+                var samples = ground.Next ?? new float[RopeGroundSamples];
                 var fallback = low - 1.2f;
                 for(var i = 0; i < samples.Length; i++) {
                     var spot = Vector3.Lerp(a, b, i / (float)(samples.Length - 1));
@@ -91,7 +92,7 @@ public sealed partial class Plugin {
                 }
                 ground.SampledA = a;
                 ground.SampledB = b;
-                ground.Samples = samples;
+                (ground.Next, ground.Samples) = (ground.Samples, samples);
             }
         }
     }
@@ -1124,7 +1125,7 @@ public sealed partial class Plugin {
         leashCancelled.Clear();
         leashFistPosed.Clear();
         ropesNow.Clear();
-        var posed = new HashSet<nint>();
+        using var lent1 = Spare.Set(out HashSet<nint> posed);
         void One(nint holder, int side, nint leashed, int slot = 0) {
             if(holder == 0) return;
             var minion = LeashMinion(holder, leashed);
@@ -1154,8 +1155,8 @@ public sealed partial class Plugin {
             rope.SeenAt = now;
             ropesNow.Add((rope, holder, side, leashed, minion, slot));
         }
-        var carrying = new List<nint>();
-        var fists = new List<(nint Who, bool Left, bool Right)>();
+        using var lent2 = Spare.List(out List<nint> carrying);
+        using var lent3 = Spare.List(out List<(nint Who, bool Left, bool Right)> fists);
         if(SelfActor() is { } self) {
             bool left = false, right = false;
             foreach(var line in leashLines) {
@@ -1190,7 +1191,8 @@ public sealed partial class Plugin {
             frontArmWeight[who] = w;
             LeashFists(who, left, right, SmoothStep(w), was > 0 && w <= 0);
         }
-        foreach(var who in new List<nint>(frontArmWeight.Keys)) {
+        using var lent4 = Spare.List(frontArmWeight.Keys, out var heldBefore);
+        foreach(var who in heldBefore) {
             var stillHeld = false;
             foreach(var f in fists) if(f.Who == who) stillHeld = true;
             if(!stillHeld) { if(frontArmWeight[who] > 0) LeashFists(who, true, true, 0, true, false); frontArmWeight.Remove(who); }
@@ -1212,7 +1214,8 @@ public sealed partial class Plugin {
         UpdateCuffs();
         // carried: both forearms out in front, the handle in one hand, the clip in the other
         foreach(var who in carrying) if(!carryWeight.ContainsKey(who)) carryWeight[who] = 0;
-        foreach(var who in new List<nint>(carryWeight.Keys)) {
+        using var lent5 = Spare.List(carryWeight.Keys, out var carriedBefore);
+        foreach(var who in carriedBefore) {
             var wanted = carrying.Contains(who);
             var w = Math.Clamp(carryWeight[who] + (wanted ? lastDt : -lastDt) / 0.35f, 0, 1);
             carryWeight[who] = w;
@@ -1253,7 +1256,7 @@ public sealed partial class Plugin {
             if(ObjectAlive(yank.Holder) && FistPoint(yank.Holder, yank.Side, out var yankHand, out _)) yank.Toward = yankHand;
         // the arms holding leashes: as we leave them, recorded - next frame, what Customize+ did to them is measured
         // against it (and undone)
-        var withLeash = new List<nint>();
+        using var lent6 = Spare.List(out List<nint> withLeash);
         foreach(var (who, _, _) in fists) withLeash.Add(who);
         foreach(var who in carryWeight.Keys) if(!withLeash.Contains(who)) withLeash.Add(who);
         // (and whoever has a clip / clamps on a spot of their skin: where that skin's drawn - after Customize+ & co have
@@ -1271,13 +1274,13 @@ public sealed partial class Plugin {
             else foreach(var remote in remotes.Values) foreach(var line in remote.LeashLines) if(!LeashFar(remote.Owner, line.Actor)) Clamped(line.Actor, line);
         }
         if(withLeash.Count > 0) {
-            var all = new List<nint>(deltaActors);
+            using var lent7 = Spare.List(deltaActors, out var all);
             foreach(var who in withLeash) {
                 if(!ObjectAlive(who)) continue;
                 RecordPre(who);
                 if(!all.Contains(who)) all.Add(who);
             }
-            deltaActors = all.ToArray();
+            deltaActors = Spare.Same(deltaActors, all);
         }
         ApplyPhones(posed);
         using(Time("phone: crowd")) ApplyCrowd();
@@ -1385,7 +1388,7 @@ public sealed partial class Plugin {
         if(pose == null || skeleton == null) return;
         if(Skeletons.Of(pose) is var rig && rope.Rig != rig) {
             rope.Rig = rig;
-            for(var i = 0; i < LeashBones; i++) rope.Index[i] = LeashBone(pose, $"j_leash_{i:00}");
+            for(var i = 0; i < LeashBones; i++) rope.Index[i] = LeashBoneN(pose, i);
         }
         foreach(var index in rope.Index) if(index < 0) return;
         var type = TypePart(LeashSkinOf(holder, leashed));
@@ -1393,9 +1396,9 @@ public sealed partial class Plugin {
         if(rope.Type != type) { rope.Type = type; rope.Started = false; }
         if(!FistPoint(holder, side, out var grip, out var strapWay)) return;
         // the ends: where each goes - and the way each faces ("up" for its bone), and for some their own way to point
-        var endAt = new Vector3[LeashBones];
-        var endFacing = new Vector3[LeashBones];
-        var endTurn = new Quaternion?[LeashBones];
+        using var lentAt = Spare.Array(LeashBones, out Vector3[] endAt);
+        using var lentFacing = Spare.Array(LeashBones, out Vector3[] endFacing);
+        using var lentTurn = Spare.Array(LeashBones, out Quaternion?[] endTurn);
         var collarFacing = Vector3.UnitZ;
         Vector3 collar;
         if(leashed == 0) {
@@ -1630,8 +1633,8 @@ public sealed partial class Plugin {
         Quaternion rootTurn = root.Rotation;
         var rootScale = MathF.Max(root.Scale.Y, 0.01f);
         var toModel = Quaternion.Inverse(rootTurn);
-        var turns = new Quaternion[LeashBones];
-        var done = new bool[LeashBones];
+        using var lentTurns = Spare.Array(LeashBones, out Quaternion[] turns);
+        using var lentDone = Spare.Array(LeashBones, out bool[] done);
         foreach(var run in topo.Runs) {
             Quaternion turn = default;
             var dir = Vector3.UnitZ;
