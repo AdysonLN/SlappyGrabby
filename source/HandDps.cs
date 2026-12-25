@@ -338,7 +338,7 @@ public sealed partial class Plugin {
                     handDps[key] = (from, hold);
                     // (the second hand on a shaft the first already strokes: a little behind it)
                     handDpsPhase[key] = handDps.TryGetValue((on, 1 - side), out var first) && first.From == from && handDpsPhase.TryGetValue((on, 1 - side), out var firstAt) ? firstAt - (PatsOn(from) ? Math.PI : 0.9) : 0;   // (tapping: the hands take turns)
-                    if(LoggingOn) Log.Trace("hand dps", finger ? $"{Who(on)}'s {new OurText(SideName[side])} hand fingers {Who(from)}" : $"{Who(on)}'s {new OurText(SideName[side])} hand takes {Who(from)}'s penis");
+                    if(LoggingOn) Log.Trace("hand dps", $"{Who(on)}'s {new OurText(SideName[side])} hand {(finger ? "fingers" : "takes the penis of")} {Who(from)}");
                 }
                 var going = handDps[key];
                 var stroke = HandStrokeOf(side, SettingsFor(on));

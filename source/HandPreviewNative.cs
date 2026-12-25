@@ -52,9 +52,10 @@ public sealed partial class Plugin {
 
     /// <summary>It couldn't be drawn, and why. A few times running (or something that won't change): it's off till the next start,
     /// and you're told - there's no other way it's drawn. No setting's touched.</summary>
-    private void GhostTrouble(string why, long now, bool forGood = false, Exception? ex = null) {
+    /// <param name="sent">What the support log has of it, if <paramref name="why"/> is what an error says.</param>
+    private void GhostTrouble(string why, long now, bool forGood = false, Exception? ex = null, string? sent = null) {
         HideNativeGhost();
-        var what = new OurText(why);
+        var what = new Instead(why, sent ?? why);
         if(ex != null) why = $"{why} ({ex.Message}).";
         var off = picture.Trouble(why, now, forGood);
         Log.Warning($"[overlay] trouble, {picture.Troubles} of {OverlayGate.TroublesMost}: {what} {ex}{(off ? " Off till the next start." : string.Empty)}");
@@ -77,7 +78,7 @@ public sealed partial class Plugin {
 
     /// <summary>The drawing in place, or put there. False: not for that, not now - or it's gone wrong, and that's been said.</summary>
     private bool GhostHostReady(long now, PictureFor who) {
-        if(picture.TakeProblem() is { } problem) { GhostTrouble(problem, now, problem == GhostNoSmoothing); return false; }
+        if(picture.TakeProblem() is { } problem) { GhostTrouble(problem, now, problem == GhostNoSmoothing, sent: problem == GhostNoSmoothing ? problem : "an error while drawing."); return false; }
         if(picture.Ask(who, frameLists != null, mainConfig.DrawInPicture, PreviewsOn, now) != OverlayGate.Answer.Yes) return false;
         if(nativeGhostHost != null) return true;
         try {
@@ -372,8 +373,7 @@ public sealed partial class Plugin {
                     Volatile.Write(ref lastDraw, now);
                     if(!logged) {
                         logged = true;
-                        Log.Information(gpu.HasSceneDepth ? "[hands] native preview drawing with scene depth" :
-                            "[hands] native preview drawing with hand depth only");
+                        Log.Information($"[hands] native preview drawing with {(gpu.HasSceneDepth ? "scene depth" : "hand depth only")}");
                     }
                 }
                 // (last: over all that's in the picture. Its own trouble is only its own)

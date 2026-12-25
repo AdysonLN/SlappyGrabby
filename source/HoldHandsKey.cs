@@ -117,8 +117,8 @@ public sealed partial class Plugin {
             if(leashCarry && pick != 0 && !MyLeashOn(pick)) { StartLeashReach(pick); return; }
             if(pick != 0 && RemoteFor(pick) is { } askedPair && !HandsAgreed(askedPair))
                 Say($"[Slappy & Grabby] asked {NameOf(pick)} to hold hands - waiting for them to accept.");
-            Log.Trace("hold hands", holdHandsWith == 0 ? "key held - nobody to hold hands with in 5 m"
-                : $"key held - holding hands with {Who(holdHandsWith)}");
+            if(holdHandsWith == 0) Log.Trace("hold hands", "key held - nobody to hold hands with in 5 m");
+            else Log.Trace("hold hands", $"key held - holding hands with {Who(holdHandsWith)}");
         }
         // (on toggle: nobody to hold hands with - gone, out of range - for 5 s: it goes off)
         var lost = holdHandsWith == 0 || !ObjectAlive(holdHandsWith) ||

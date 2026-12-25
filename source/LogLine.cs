@@ -45,6 +45,8 @@ internal readonly ref struct LogLine<TGate> where TGate : struct, ILogGate {
         shape = new int[1];
     }
 
+    /// <summary>Its gate was open as it was put together. Not asked again after: another thread may turn logging on meanwhile, and there's nothing in it.</summary>
+    internal bool Built => whole != null;
     internal string Whole => whole.ToString();
     internal string ForSupport => fit.ToString();
     /// <summary>The same for each line from this place in the source, whatever is put into it.</summary>

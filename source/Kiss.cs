@@ -881,9 +881,8 @@ public sealed partial class Plugin {
         }
         var ok = KissShareFind(kisser, target, mine, theirs, legs, out found, out var mineAt, out var theirsAt);
         kissShares[kisser] = (target, mineAt, theirsAt, renderFrame, legs, ok, found, renderFrame);
-        if(LoggingOn && (ok || had.Target != target || had.Ok)) Log.Trace("kiss", ok
-            ? $"lips shared: met {found.Fx:0.0} across, {found.Fy:0.00} up between {found.Low:0.00} and {found.High:0.00}; slope {found.Slope * 180f / MathF.PI:0}; tiptoes {found.Tiptoe}; their legs {found.TheirLegs}"
-            : "lips not shared (one of the two isn't standing): as before");
+        if(ok) Log.Trace("kiss", $"lips shared: met {found.Fx:0.0} across, {found.Fy:0.00} up between {found.Low:0.00} and {found.High:0.00}; slope {found.Slope * 180f / MathF.PI:0}; tiptoes {found.Tiptoe}; their legs {found.TheirLegs}");
+        else if(had.Target != target || had.Ok) Log.Trace("kiss", "lips not shared (one of the two isn't standing): as before");
         return ok;
     }
 

@@ -49,7 +49,7 @@ public sealed partial class Plugin {
                 foreach(var other in others) other.Join();
                 warmNote = FormattableString.Invariant($"{methods.Count} methods in {Stopwatch.GetElapsedTime(warmFrom).TotalMilliseconds:0} ms, on {others.Length + 1} other threads{(failed > 0 ? $" ({failed} left for later)" : "")}");
                 Log.Warning($"[warm] {new OurText(warmNote)}");
-            } catch(Exception ex) { warmNote = $"stopped ({ex.Message})"; }
+            } catch(Exception ex) { warmNote = $"stopped ({ex.GetType().Name})"; Log.Warning(ex, "[warm] stopped"); }
             finally { warmDone = true; }
             // (what comes with us - the drawing into the picture, the bodies' measuring: only that waits for it, on this one thread)
             try { WarmLibraries(); } catch(Exception ex) { Log.Warning($"[warm] the libraries left for later: {ex}"); }

@@ -67,7 +67,7 @@ public sealed class GatedLog {
 
     /// <summary>What's going on, nothing wrong with it - by what it's about. (A warning is for what didn't work. Not Debug: Dalamud leaves that out unless told.)</summary>
     internal void Trace(string area, LogLine<WhenLogging> line) {
-        if(!Plugin.LoggingOn) return;
+        if(!line.Built) return;
         raw().Information($"[{area}] {line.Whole}");
         Keep(SupportLog.Kind.Detail, line, area);
     }
@@ -77,7 +77,7 @@ public sealed class GatedLog {
         Keep(SupportLog.Kind.Detail, text, written, area: area);
     }
     internal void Information(LogLine<WhenLogging> line) {
-        if(!Plugin.LoggingOn) return;
+        if(!line.Built) return;
         raw().Information(line.Whole);
         Keep(SupportLog.Kind.Detail, line);
     }
@@ -87,7 +87,7 @@ public sealed class GatedLog {
         Keep(SupportLog.Kind.Detail, text, written);
     }
     internal void Debug(LogLine<WhenLogging> line) {
-        if(!Plugin.LoggingOn) return;
+        if(!line.Built) return;
         raw().Debug(line.Whole);
         Keep(SupportLog.Kind.Detail, line);
     }

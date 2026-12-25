@@ -159,6 +159,15 @@ internal static class Program {
         int Ask() => ++asked;
         new GatedLog(() => new HisLog()).Trace("x", $"{Ask()}");
         Check("with logging off, what's in a Trace isn't even asked for", asked == 0);
+        LogLine<WhenLogging> early = $"{asked}";
+        Plugin.LoggingOn = true;
+        var his = new HisLog();
+        var late = new GatedLog(() => his);
+        late.Trace("x", early);
+        late.Information(early);
+        late.Debug(early);
+        Check("logging turned on by another thread in between: left out, nothing thrown", his.Lines.Count == 0);
+        Plugin.LoggingOn = false;
     }
 
     // ---------------------------------------------------------------- the lists against the source
@@ -183,8 +192,13 @@ internal static class Program {
         var ours = 0;
         foreach(var path in Directory.GetFiles(Source(), "*.cs")) {
             var number = 0;
+            // (what's called ours by a name: neither may that name be given somebody's, or what an error says)
+            var called = Regex.Matches(File.ReadAllText(path), @"new OurText\((\w+)\)").Select(m => m.Groups[1].Value).Distinct().ToArray();
+            var given = called.Length == 0 ? null : new Regex($@"\b(?:{string.Join("|", called)}) \??\??= .*(?:NameOf|\.Uid|\.Message|\.Label)");
             foreach(var line in File.ReadLines(path)) {
                 number++;
+                if(given?.IsMatch(line) == true) wrong.Add($"{Path.GetFileName(path)}:{number} (called ours elsewhere)");
+                if(Regex.IsMatch(line, @"\bLog\.\w+\((?:""[^""]*"", )?[^""$(]+ \?(?: |$)")) wrong.Add($"{Path.GetFileName(path)}:{number} (one of two lines: hidden whole, choose inside it)");
                 foreach(Match m in Regex.Matches(line, @"new OurText\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)")) {
                     ours++;
                     if(Regex.IsMatch(m.Groups[1].Value, @"NameOf|Uid|Ident|\.Message|TextValue|Path|File|Label|ModName|\bargs?\b(?!\)\)?$)")) wrong.Add($"{Path.GetFileName(path)}:{number}");
