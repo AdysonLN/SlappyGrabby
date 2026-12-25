@@ -229,16 +229,9 @@ public sealed partial class Plugin {
     private static readonly string[] SideName = { "l", "r" };
 
     /// <summary>You - or in GPose, your GPose copy.</summary>
-    internal static IGameObject? SelfActor() {
-        if(selfScoped != null) return selfScoped;   // (Actor Hands: the actor, while its grabs are worked out or posed)
-        var self = Objects.LocalPlayer;
-        if(self == null || !Client.IsGPosing) return self;
-        // (your GPose target, while it does the grabbing - GPose.cs)
-        if(gposePuppet != 0) foreach(var obj in Objects) if(obj.Address == gposePuppet && obj is ICharacter) return obj;
-        foreach(var obj in Objects)
-            if(obj.ObjectIndex >= 200 && obj is ICharacter && obj.Name.TextValue == self.Name.TextValue) return obj;
-        return null;
-    }
+    /// (selfScoped: Actor Hands - the actor, while its grabs are worked out or posed. gposePuppet: your GPose target, while it does
+    /// the grabbing - GPose.cs)
+    internal static IGameObject? SelfActor() => selfScoped ?? Presence.You(gposePuppet);
 
     private readonly Dictionary<nint, Body> handBodies = new();
 

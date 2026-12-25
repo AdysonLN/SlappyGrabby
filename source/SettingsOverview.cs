@@ -214,7 +214,7 @@ public sealed partial class Plugin {
             foreach(var remote in plugin.remotes.Values) {
                 if(remote.Owner == 0) continue;
                 if(names.Length > 0) names.AppendLine();
-                names.Append(Presence.identCache.TryGetValue(remote.BoundActor,out var known) ? known.Name : plugin.NameOf(remote.Owner));
+                names.Append(Presence.NameAt(remote.BoundActor) ?? plugin.NameOf(remote.Owner));
             }
             nearbyNames = names.ToString();
             if(nearbyNames.Length > 0) PluginTip.Text(nearbyNames);

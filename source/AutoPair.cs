@@ -108,14 +108,14 @@ public sealed partial class Plugin {
             var here = new HashSet<nint>();
             foreach(var obj in Objects) {
                 if(obj.ObjectKind != ObjectKind.Pc || obj is not IPlayerCharacter pc) continue;
-                var ident = CharacterIdent(pc.Name.TextValue, pc.HomeWorld.RowId);
+                var (name, ident) = Presence.IdentOf(pc);
                 here.Add(obj.Address);
                 // (synced now: noted - not said for a while, or someone else there now: not kept)
                 if(fresh.Contains(obj.Address)) autoSeen[obj.Address] = (ident, seenNow);
                 else if(autoSeen.TryGetValue(obj.Address, out var seen) && (seen.Ident != ident || (seenNow - seen.At).TotalSeconds > AutoKeepSeconds)) autoSeen.Remove(obj.Address);
                 if(!autoSeen.ContainsKey(obj.Address)) continue;
                 if(idents.Count >= 100) continue;
-                autoNearby[ident] = (obj.Address, pc.Name.TextValue);
+                autoNearby[ident] = (obj.Address, name);
                 if(!paused.Contains(ident)) idents.Add(ident);   // (paused: not this way either)
             }
             // (not around you for a moment - a redraw takes them away and back: kept the same while, then dropped)
@@ -295,8 +295,7 @@ public sealed partial class Plugin {
     }
 
     private string NearbyName(string ident,nint address,string fallback) =>
-        address != 0 && Presence.identCache.TryGetValue(address,out var known) && known.Ident == ident ? known.Name :
-        autoNearby.TryGetValue(ident,out var near) ? near.Name : fallback;
+        Presence.NameAt(address,ident) ?? (autoNearby.TryGetValue(ident,out var near) ? near.Name : fallback);
 
     internal static bool DirectMatch(SyncPair pair,string find,string name) =>
         name.Contains(find,StringComparison.OrdinalIgnoreCase) || pair.Note.Contains(find,StringComparison.OrdinalIgnoreCase) ||

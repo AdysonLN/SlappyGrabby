@@ -260,32 +260,22 @@ public sealed partial class Plugin {
     // ------------------------------------------------------------------ who is who
 
     /// <summary>The players around, by their character hash (what pairs call each other by).</summary>
-    private unsafe void RefreshIdents() {
+    private void RefreshIdents() {
         byIdent.Clear();
         foreach(var obj in Objects) {
             if(obj.ObjectIndex >= 200 || obj.ObjectKind != ObjectKind.Pc || obj is not IPlayerCharacter pc) continue;
-            // (the name as the game gives it - where pc.Name gets it too: only read as text when that's changed, not for everyone every frame)
-            var raw = ((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)pc.Address)->GetName().AsSpan();
-            var world = pc.HomeWorld.RowId;
-            if(!Presence.identCache.TryGetValue(pc.Address, out var known) || known.World != world || !raw.SequenceEqual(known.Raw)) {
-                var name = pc.Name.TextValue;
-                Presence.identCache[pc.Address] = known = (name, world, CharacterIdent(name, world), raw.ToArray());
-            }
-            byIdent[known.Ident] = pc.Address;
+            byIdent[Presence.IdentOf(pc).Ident] = pc.Address;
         }
-        if(Presence.identCache.Count > 400) Presence.identCache.Clear();
     }
 
     private static string MyIdent() => Presence.MyIdent();
 
-    private unsafe string IdentOf(nint actor) {
+    private string IdentOf(nint actor) {
         if(PairOfCopy(actor) is var real and not 0) actor = real;   // (a pair's copy: who it's a copy of)
         if(ObjectPlace(actor) is >= 0 and var place && Objects[place] is { } obj && obj.Address == actor) {
             if(obj.ObjectIndex >= 200 || obj is not IPlayerCharacter pc) return string.Empty;   // (GPose copies, NPCs: not shared)
-            var world = pc.HomeWorld.RowId;
-            if(Presence.identCache.TryGetValue(actor, out var known) && known.World == world &&
-               ((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)actor)->GetName().AsSpan().SequenceEqual(known.Raw)) return known.Ident;
-            return CharacterIdent(pc.Name.TextValue, world);
+            return Presence.IdentOf(pc).Ident;
+
         }
         return string.Empty;
     }

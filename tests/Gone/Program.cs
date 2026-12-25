@@ -175,6 +175,35 @@ internal static class Program {
             return true;
         });
 
+        // ---- who's who
+        Case("you in GPose: the first there with your name, looked for once a phase - the puppet, while there's one", h => {
+            IPlayerCharacter first = Headless.Someone("Testa Probe", 201, default), second = Headless.Someone("Testa Probe", 205, default);
+            var looks = 0;
+            nint Who(params IPlayerCharacter[] people) {
+                Headless.Around([Me, Pal, .. people]);
+                var there = people.Prepend(Pal).Prepend(Me).ToArray();
+                Headless.Answer("IEnumerable`1.GetEnumerator", _ => { looks++; return ((IEnumerable<Dalamud.Game.ClientState.Objects.Types.IGameObject>)there).GetEnumerator(); });
+                nint you = 0;
+                for(var i = 0; i < 50; i++) you = ((IPlayerCharacter?)h.Call("SelfActor"))?.Address ?? 0;
+                return you;
+            }
+            if(Who(first, second) != Me.Address || looks != 0) return false;
+            Headless.Answer("IClientState.IsGPosing", _ => true);
+            try {
+                if(Who(first, second) != first.Address || Who(second) != second.Address || Who() != 0 || looks != 3) return false;
+                h["gposePuppet"] = Pal.Address;
+                return Who(first) == Pal.Address && looks == 4;
+            } finally { h["gposePuppet"] = (nint)0; Headless.Answer("IClientState.IsGPosing", _ => false); }
+        });
+        Case("who's who: full of people who've gone, they make room - who's there is still known", h => {
+            var all = (IDictionary)Headless.Dll.GetType("GrabbySlappy.Presence", true)!.GetField("idents", Headless.Any)!.GetValue(null)!;
+            all.Clear();
+            var ident = (string)h.Call("IdentOf", Me.Address)!;
+            for(var i = 0; all.Count < 400; i++) all[(nint)(0x100 + i)] = Activator.CreateInstance(all.GetType().GetGenericArguments()[1]);
+            h.Call("RefreshIdents");
+            return all.Count == 2 && all.Contains(Me.Address) && ident.Length == 24 && ident == (string)h.Call("MyIdent")! && ident == (string)h.Call("IdentOf", Me.Address)!;
+        });
+
         // ---- who has gone, noted (Presence.cs): nothing's let go of for it yet
         Case("who goes, who's somebody else, and everybody left behind: in the log, with logging on", h => {
             var told = Noted(h, () => {
