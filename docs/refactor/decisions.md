@@ -1,6 +1,6 @@
 # Decisions
 
-What was decided in the refactor, why, what was turned down, and what follows for your code. State: 2026-12-25, `main` at 701df35. Start with [README.md](README.md).
+What was decided in the refactor, why, what was turned down, and what follows for your code. State: 2026-12-26, `main` at ce84dee. Start with [README.md](README.md).
 
 Everything here is on `main` unless it stands under a heading that says "planned".
 
@@ -295,6 +295,7 @@ How sure each fix is stands in `fixes.md`. This table is about the rule that was
 | `tests/Garbage/garbage.txt` holds the most each step may leave behind | So it can't grow unseen | Run `-- write` in the same commit when you take a step out |
 | Files the game loads go through `WrittenFiles`: written beside, then renamed (a7eb5a9) | A crash left half a file that was then used for good | - |
 | Tracing goes to `Log.Trace(area, text)` as information, with logging on. `Log.Warning` is for what didn't work (e39aab4) | Real warnings were lost among tracing | Look for tracing at INF, not WRN |
+| What may leave the PC is decided where a line is written, by the type of each value (`LogLine`, aa62b09) | Taking names out of finished text misses the ones nobody thought of. This way something forgotten is hidden, not told | `(hidden)` in a support log means that a value wasn't marked. Mark it, if it may be told |
 
 ## 12. Removed code
 
@@ -316,8 +317,9 @@ Heads as read on 2026-12-25. If a pull request has a newer head, read what is ne
 | 95 | ginqueerjay | Customize+ spacing on a soft shaft (`PenisSoftTransfer`, off by default) | 4fb0444, b65a8cc (head bf3bcf59) | A class of its own (`SoftSpacing.cs`). Offsets go on before the shaft swings, so it is kept off legs and balls with them on. Taken off in the very last bone step; if that fails, the spacing pauses. Not part of presets. `pst` is also sent in GPose. The profile's text is read again when it is another one or every 5 s |
 | 114 | Nyotee | Slap fights: both hands at once, a click waits up to 0.6 s | 0773371 (head 12b546b7); 2531ca0, 5ba4b44 and 51dea60 fix what was found with it | See below |
 | 109, statuses only | AdysonLN | One of 14 fixed lines over your name, seen by your pairs | 42e9fb2 (head 3bf8fcac) | See below |
+| 115 | Nyotee | Support log: the last three sessions, one file to send | aa62b09, 65c922e (head 9ef4ae9c) | See below |
 
-All six are checked offline or by reading only, none has been seen in the game yet.
+All seven are checked offline or by reading only, none has been seen in the game yet.
 
 What is different in #114, and why:
 
@@ -341,11 +343,21 @@ What is different in #109, and why:
 - 18+ ones aren't for Lalafell: not picked, not shown, not sent.
 - Sync text: `"stl":n`, the place in `StatusLine.All`, only while one is on. 0.1.1885 ignores it. A number this version doesn't know is none. **The list may only grow at its end.**
 
+What is different in #115, and why. The maintainer took it on the condition that names are hidden. It was written anew on today's files.
+
+- **No names, codes or paths**, also not in error texts and in the lines that were there before. People are "you", "pair 1", "NPC 2", "actor 1": the same one within a session, maybe another in the next. How: [architecture.md, 5.13](architecture.md#513-the-support-log).
+- **Of an error only its kind and where it came from.** What it says may hold a path or a name. Dalamud's log has it whole, as before.
+- **The export replaces sending the settings file**, which has the sync key in it (see #19). So it says which settings differ from their defaults, by a list of 581 that may be told. No key, code, pair, folder or typed text is on the list. A new setting stays out until somebody adds it.
+- **Of a command only its first word**, and only if it is one of ours: what follows may be a name or a key. `/slappy mark` puts in a number, not the words typed after it.
+- **A class watches and tells what begins and ends**, in place of calls in every feature. No field for it in `Plugin`.
+- **On the disk within a second**, not five, so that a crash loses less. The crash note names the session's file.
+- **Freezes and slow steps are in it with logging off too.** Dalamud's log has them only with logging on, as before.
+- Not taken over: lines for quick bar presses, for permissions in a pair's context menu, for a refused kiss and for props in hand, and lines of their own for the start and end of a fight. The watch does say that you are in a fight.
+
 ### Will be taken (planned, not on `main`)
 
 | PR | Author | Topic | How |
 |---|---|---|---|
-| 115 | Nyotee | Support log | Always on, the last 3 sessions, one file to send. No character names, pair codes or identifying file names, also not in exception texts or older log lines; people are "you", "pair 1", "NPC 2". A class of its own beside `CrashNote`. Lines on the disk within about a second. A test feeds names and codes through |
 | 103 | arandommug | Hide NSFW options | Rebuilt, off by default. Adult options go out of sight; permissions, questions and stop buttons stay visible. While it is on, DPS, undress and toy requests are declined by themselves. How others are shown doesn't change. Comes with the windows (7.3), after `Consents` (5.4) |
 
 ### Waiting for a look in the game
@@ -362,7 +374,7 @@ Where no reason is given, none was recorded. "Useful to know" is from reading th
 |---|---|---|---|---|
 | 109, titles and hook notice | AdysonLN | Counts as Honorific title; notice for a failed hook | The maintainer wants the statuses only | - |
 | 16 | Kaori76Vale | Sync, auto-pair and touch off for new installs | New installs go on connecting and pairing by themselves | Two parts of the pull request already held here: with sync off, no auto-pair questions go out |
-| 19 | Kaori76Vale | How the sync and dev keys are stored | Not taken | It uses Windows DPAPI. As written, sync wouldn't work under Wine or Proton, and going back to 0.1.1885 would mean a new sync code |
+| 19 | Kaori76Vale | How the sync and dev keys are stored | Not taken | It uses Windows DPAPI. As written, sync wouldn't work under Wine or Proton, and going back to 0.1.1885 would mean a new sync code. With the support log (#115) nobody needs to send the settings file, key included, with a bug report |
 | 105 | arandommug | DPS presets per actor | Not taken | Loading a preset by itself also clears the posed pairs (`dpsPose`), so settings and pairs would have to be loaded separately |
 | 79 | xxv0idxx | DPS with somebody knocked out | Not taken | A beaten actor gets up after 5 s, in a DPS too. `FightSparring.Down` says who is lying |
 | 78 | xxv0idxx | Impact play in a DPS | Not taken | Permissions of a new feature will belong in `Consents` (5.4) |
@@ -385,7 +397,7 @@ The layers, the stages and their steps are in [architecture.md, section 14](arch
 
 | Stage | Decision |
 |---|---|
-| Before 3 | Pull request 115 comes first, 114 and 109 (statuses) have landed: 115 changes a line or two in very many files. 108 needs its look in the game before 3.3 |
+| Before 3 | Pull requests 114, 109 (statuses) and 115 have landed. 108 needs its look in the game before 3.3 |
 | `Presence.Acts` | Switched on only after a look in a crowd and through a zone change. Nothing in stage 3 may need it, and everything has to be right once it is on |
 | 3 | Each step is a move in place first, then the change. A class of layer 1 or 2 gets no `Plugin old`: what it needs comes in as functions |
 | 4 | No formula changes while cutting. The flags of `HandHold` stay flags, not one enum: they overlap (`TailDrag` and `Fondle` are set on existing holds) |

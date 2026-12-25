@@ -139,6 +139,7 @@ A change to the old arm has nowhere to go. Every arm is placed by APE (submodule
 | Bodies as drawn | `DrawnBone`, `LegsDrawn`, `ShaftsDrawn`, `SoftSpacing`, `SweptSpots`, `SoftLog` |
 | Parts of features | `StandardMovement`, `SharedClimax`, `FightSparring`, `SyncMessages`, `SlapQueue` |
 | Statuses over names (#109) | `CharacterStatus`, `StatusLine` |
+| Support log (#115) | `SupportLog`, `LogLine`, `ActionWatch`, `SupportSettings`, and `Doings`, a part of `Plugin` |
 | Less garbage, measuring | `Spare`, `PoseFile`, `PoseRecord` |
 
 What each does is in [architecture.md](architecture.md).
@@ -230,7 +231,7 @@ private unsafe void SetPositionDetour(GameObjectStruct* obj, float x, float y, f
 ```csharp
 private readonly Retry toyboxRest = new();
 if(... || toyboxRest.Rests(now)) { ... }     // left out for now
-Log.Warning($"[toybox] left out for {toyboxRest.Failed(now):0} s: {ex.Message}");
+Log.Warning($"[toybox] left out for {toyboxRest.Failed(now):0} s: {ex}");
 ```
 
 It rests 5 s, then twice as long each time, 60 s at most.
@@ -329,11 +330,26 @@ Lists that several places share are not to be changed by who reads them: those f
 
 A spot or turn that is no number leaves the arm as the game animated it.
 
-### Other
+### A log line
+
+`aa62b09` changed log lines in about 90 files, so a branch will conflict on them. Take today's line and put your change in. Each line also goes into a file that players send: [architecture.md, 5.13](architecture.md#513-the-support-log).
 
 | Before | Now |
 |---|---|
 | `Log.Warning("[actor] made ...")` for what goes on | `Log.Trace("actor", "made ...")`. `Log.Warning` is for what didn't work |
+| `{NameOf(actor)}` | `{Who(actor)}` |
+| `{remote.Uid}`, `{pref.Name}` | `{APair(uid)}`, `{Who(remote)}` |
+| `{actor.Label}` | `{AnActor(actor)}` |
+| `{ex.Message}` | `{ex}`: Dalamud's log still gets the message, the support log the error's type |
+| `{part.Name}`, a name out of our own code | `{new OurText(part.Name)}`. Never for something typed, saved, received, read from a file or taken from the game |
+| `FormattableString.Invariant($"...")` round the line | Just `$"..."`: numbers are written that way anyway |
+| `Log.Trace("x", on ? $"..." : "...")` | The choice inside the text, or two calls. Otherwise all of it is hidden |
+| `var line = $"..."; Log.Warning(line);` | `$"..."` right in the call |
+
+### Other
+
+| Before | Now |
+|---|---|
 | Switching legacy movement off yourself | A value in `StandardWhy` and its line in `StandardWhyNow` |
 | A shaft's joints by the model's length | `ShaftJoints(...)` (`PenisSoft.cs`): the length as drawn |
 | The pair's `cx` read as "everybody's climax" | `cx` is the climax of who sent it (`SharedClimax`) |
@@ -363,6 +379,9 @@ A spot or turn that is no number leaves the arm as the game animated it.
 | **Contracts**, **Gone** and others can't find a private member | They reach some by name (`Headless.cs`, `Wire.cs`) | Rename it there too |
 | **Gone** ends in the middle | A gone person's address was read. That ends the process; the last line printed names the case | Ask first |
 | **OverlayGate**, about the source's text | Drawing that doesn't ask the gate | `GhostHostReady(now, PictureFor...)` |
+| **SupportLog**: texts called ours | `OurText` said of a name, code, path or an error's words, or a line put together before the call | [A log line](#a-log-line). Don't loosen the check |
+| **SupportLog**: a command's first word | A new word in `Commands.cs` | Add it to `CommandWords` (`SupportSettings.cs`) |
+| **SupportLog**: settings that may be told | One was renamed or removed, or isn't a switch, number or choice | Put the setting back, or take it off the list if it holds text |
 
 Never regenerate `tests/Contracts/reference/1163ef5` or `03bfa75` from today's build. They are what the older versions do: `1163ef5` is upstream's 0.1.1885, `03bfa75` the first merge with Slappy.
 
@@ -388,7 +407,7 @@ Never regenerate `tests/Contracts/reference/1163ef5` or `03bfa75` from today's b
    | `UiTurnOff`, `UiOff` | As the plugin is turned off; while it is off |
    | `UiOn`, `UiLast` | While it is on; last |
 
-2. `new("name", Run, WhatToCleanUp)`. The name goes into the crash note: fixed text, 47 bytes at most, never a character's name. `FrameSteps` allows 210 steps in all lists together, and there are 209 now. The crash note has room for 240 names, and 30 are kept for other work. For more steps raise `CrashNote.MostNames` in a commit of its own, or call your part from a step that belongs to it.
+2. `new("name", Run, WhatToCleanUp)`. The name goes into the crash note: fixed text, 47 bytes at most, never a character's name. `FrameSteps` allows 210 steps in all lists together, and **all 210 are used**. The crash note has room for 240 names, and 30 are kept for other work. So call your part from a step that belongs to it, or raise `CrashNote.MostNames` in a commit of its own.
 3. Give a clean-up when something later in the frame reads what your step fills. Otherwise it reads the last frame's.
 4. Fixed places: `soft spacing off` is last in `Bones`, `deleting objects` last in `Drawn`.
 5. `tests/FrameSteps -- write`, then look at the diff of `order.txt`: one line. In `Tick`, `Skins`, `Bones`, `Drawn`, `UiFirst` or `UiOn` also `tests/Garbage -- write`: it counts how many steps ran.
@@ -408,6 +427,7 @@ Never regenerate `tests/Contracts/reference/1163ef5` or `03bfa75` from today's b
 5. Pairs have to know of it: also [a wire field](#a-wire-field).
 6. Never rename, remove or retype a saved field, and never move a saved type. The file holds some types by full name (`$type`), nesting included: `Plugin.LeashSkinLook`, `Settings.EmotePolicy`, `Settings.NoteWays`.
 7. Contracts counts a new field and doesn't fail.
+8. A switch, number or choice that would help with a bug report: its name into `SupportSettings.May` too. No suite reminds you. Never one with a key, code, name, folder or typed text.
 
 ### A prop
 

@@ -1,6 +1,6 @@
 # Performance: what was measured, how, and what wasn't
 
-Checked against `main` at 2f16f9b. Of what came after bffbd96, only first uses were measured (2.3).
+Checked against `main` at 2f16f9b. Of what came after bffbd96, only first uses (2.3) and the support log offline (2.5) were measured.
 Start with [README.md](README.md).
 
 ## 0. Read this first
@@ -323,6 +323,19 @@ What the first uses compile, outside the game, on the built Debug dll (`tests/Fi
 
 In a crowd in the game: **not measured**. Aim: under 15 µs on average.
 
+### 2.5 The support log
+
+It is always on, so its cost counts for everybody. Measured **offline only**, by `tests/SupportLog` in Debug, on ce84dee: four runs, the first right after all other suites.
+
+| | Time |
+|---|---|
+| 60 things going on, shown to `ActionWatch` in one frame | 5.3 to 5.4 µs in three runs, 12 µs in the first. Nothing allocated |
+| One line written (`Log.Act`), on the caller's thread | .54 to .58 µs |
+| One line held back, as its place says too much | .59 to .68 µs |
+| A `Log.Trace` with logging off | .018 µs |
+
+What `WatchActions` reads of the game for it isn't in these numbers. **Not measured in the game**: the step is called `action watch`.
+
 ## 3. What the refactor made cheaper
 
 Only what is on `main`. "Counted" means counted in the code, not timed.
@@ -445,7 +458,7 @@ With logging on (`/slappy debug`) the log has, without a run:
 
 | Line | Meaning |
 |---|---|
-| `[hitch] '<step>' took N ms` | one step took 40 ms or more |
+| `[hitch] '<step>' took N ms` | one step took 40 ms or more (in the support log also with logging off, as the next one) |
 | `[freeze] our drawing took N ms: compiling ..., garbage ...` | a long frame of ours, split by cause |
 | `[spike] ...` | a slow frame with its cause (timings on) |
 | `[warm] ...` | how the compiling ahead and the first runs went |
@@ -479,6 +492,7 @@ What a step may cost, as set for the refactor: median not over .05 ms worse than
 | Holds that go through `PlaceArm` | by eye and by pose recording | never compared |
 | Told arms with the present motion code, between two clients | | 1.8 is older than that code |
 | First hover, first stand-in, first phone, first save; a game's start with the plugin on | the log lines in 4.2, three fresh loads | moved off the frame, at least in part |
+| The step `action watch`, alone and in a crowd | `perf test`, `crowd` | always on, only measured offline (2.5) |
 | First look put on an actor, Penumbra's and Glamourer's calls apart | a timer round each in `UpdateActorLook` | open, 2.3 |
 
 Planned, not done: the cost of posing props (stage 6); the sound device opened off the game's

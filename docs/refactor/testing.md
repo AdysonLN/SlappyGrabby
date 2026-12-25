@@ -1,6 +1,6 @@
 # Testing
 
-Describes `main` at `701df35`. Where this page and the code differ, the code is right.
+Describes `main` at `ce84dee`. Where this page and the code differ, the code is right.
 
 Start with [README.md](README.md). Timings and memory numbers: [performance.md](performance.md). What to do when a suite fails after a change: [porting.md, section 7](porting.md#7-what-will-fail-a-suite-and-what-to-do).
 
@@ -19,8 +19,8 @@ Start with [README.md](README.md). Timings and memory numbers: [performance.md](
 
 ## 1. The state in short
 
-- 33 offline suites. All pass on `701df35`, in a Debug build with 14 warnings. Run the suites before you start.
-- `tests/Garbage/garbage.txt` says that 194 steps run (`701df35`). The suite only fails when fewer do, so write it again whenever you add one.
+- 34 offline suites. All pass on `ce84dee`, in a Debug build with 14 warnings. Run the suites before you start.
+- `tests/Garbage/garbage.txt` says that 195 steps run (`ce84dee`). The suite only fails when fewer do, so write it again whenever you add one.
 - Two builds were checked in the game, by script: `b897906` and `46ca094`. **After `46ca094` only the first uses after one load of `c4f2c2b` are recorded here** (section 8).
 - No check with a second player, a real pair or an older version on the other side has been made.
 - The maintainer looked at the arm and liked it. Nobody has judged by eye the scripted checks below.
@@ -164,6 +164,7 @@ What to do for each message: [porting.md, section 7](porting.md#7-what-will-fail
 | `FirstUse` | Built dll. The first save, the first sync file and the first phone after a load: the warm-up has done what would hold them up. Counts methods compiled, at most 20 each, and searches of the game's program; times are only printed |
 | `Counts` | The stats' file loses no number |
 | `SyncMessages` | Long messages from the sync server, over a real web socket without a network |
+| `SupportLog` | Lines with names, codes, keys, paths and typed text fed through: none is in the files or the export. The lists of settings and command words against the source. By the source's text, that `OurText` isn't said of a name or an error's words. Sessions, limits, a process that is killed, a folder that can't be written; the watch's beginnings and ends. Prints what it costs (#115) |
 
 ### Features
 
@@ -180,7 +181,7 @@ What to do for each message: [porting.md, section 7](porting.md#7-what-will-fail
 | `Sparring` | Built dll. A fight with your own actor (#62) |
 | `SlapQueue` | The queue by itself on a made-up clock: which click waits, goes or is dropped. Then the built dll: a slap refused or no longer meant doesn't go, the other hand's slap isn't let go of, which button is a slap, which of your arms are left out of picking (#114). Nobody has a skeleton there, so no hand really swings, and the mouse and the window aren't in it |
 | `Statuses` | The list of statuses with its order, and a line put on a text and taken off again. Then the built dll on made-up name plates: where the line goes, yours and a pair's, both switches, broken numbers, a pair's walking copy, off, another character, Lalafell, a plate that can't be written, and the lines taken out at unloading (#109). The game's own plates and texts aren't in it, nor the window |
-| `Fluids` | Built dll. Floods, sweeping, the sound output, reading sounds, a stand-in's own model, log lines |
+| `Fluids` | Built dll. Floods, sweeping, the sound output, reading sounds, a stand-in's own model, log lines, and what the built plugin puts first in an export of the support log |
 | `AnimPace` | An animation's own speed beside another plugin's |
 | `AnimStatus` | What "Right Now" says of a partner animation |
 | `ToyStrokes` | A stroker's strokes |
@@ -197,6 +198,7 @@ What to do for each message: [porting.md, section 7](porting.md#7-what-will-fail
 - What a step costs with bodies there. `Garbage` counts bytes, not time, and has no skeleton.
 - That `Frame.cs` gives its lists their `FirstRuns`.
 - That new static members of Plugin are `internal`.
+- That a text handed to a method and marked `OurText` there really is ours, and that who's who in the support log is right in the game.
 - How today's build says these words of the wire: `hso hsp hss hspa c ms ok dpt rpk cg`. That needs a skeleton, a skin or a camera. `Contracts` reads them from `reference/states.txt`, but doesn't say that they are never sent in it.
 
 ## 7. Tools for checking in the game
@@ -206,6 +208,7 @@ What to do for each message: [porting.md, section 7](porting.md#7-what-will-fail
 | Command | What |
 |---|---|
 | `/slappy debug` | Logging on. Search the log for `[presence]`, `[overlay]`, `[props]`, `[hook]`, `[crash note]`, `[stop]`, `[hitch]` |
+| `/slappy mark`, then Settings, Diagnostics, **Save support log** | A numbered mark, and one file with the last three sessions, without names. Works with logging off |
 | `/slappy step` | Names of the frame's steps |
 | `/slappy step fail <name> [seconds]` | Makes one throw: only that part may stop |
 | `/slappy perf test` | The guided timing test. Also `perf test crowd`, `perf test gpose`, `perf test props` |
@@ -300,6 +303,14 @@ Offline only, or by reading:
   - A pair with one: seen with **Show pairs' statuses** on, an 18+ one only with its own switch on. Their walking copy has it, the hidden one doesn't.
   - A pair on 0.1.1885: sees nothing of it, and everything else goes on.
   - How the window, the new button in the main window and the two rows in the settings look.
+- The support log (#115, `aa62b09`, `65c922e`):
+  - **First: play a while with a pair** (hands, a DPS, a kiss, a carry, leave and come back), then **Save support log**. The folder opens with the file. Search it for your own name, the pair's, both codes and the Windows user: nothing. The pair is the same "pair n" all through the session.
+  - What it tells of who did what fits what happened, beginnings and ends. No pile of lines while a hand slides over a body, or in GPose with several actors.
+  - What the step `action watch` takes a frame, alone and in a crowd.
+  - Logout and in with another character: a second file, numbers from 1 again. Three files are kept.
+  - `/slappy mark` says its number, and it is in the file. The game ended hard: the line at the next start names the file, and its last lines are there.
+  - A favourite face on the quick bar, if one fails: `facefav` in the file, not its name.
+  - How the Diagnostics page and its button in the settings' overview look.
 - A held hand kept through GPose (`793e3ce`). Hold a copy, an actor and a pair, go into GPose and out again: the hand is there within a few seconds each time. The same with a kiss, with the hand lock on, and going out within the first half second.
 - Walking with a pair tried again after an error (`102aab8`). Following, on a leash, carried: as before, and no line about walking under sync in the settings.
 - The six steps of `9f80e9f`: `gpose`, `hold pose`, `hold hands window`, `parked hands`, `slap back`, `late hands`. `/slappy step fail gpose 5` while following a pair: the walking goes on.

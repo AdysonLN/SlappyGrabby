@@ -1,6 +1,6 @@
 # Architecture after the refactor (stages 0 to 2)
 
-This describes `main` at **701df35**. Where this text and the code differ, the code is right.
+This describes `main` at **ce84dee**. Where this text and the code differ, the code is right.
 
 Start with [README.md](README.md). Not repeated here: why ([decisions.md](decisions.md)), each fix ([fixes.md](fixes.md)), numbers ([performance.md](performance.md)), bringing a branch over and how to add things ([porting.md](porting.md)), the suites and game checks ([testing.md](testing.md)).
 
@@ -27,7 +27,7 @@ Contents:
 - Merge `7997df4` brings in the last upstream commit, which only changed `repo.json`. Stages 0 and 1 landed **before** that merge (`1163ef5` came in with `183b102`, `e81d70f` with `8755657`). To see the refactor's own work, compare with both `e81d70f` and `4787f92`, not with `7997df4` alone.
 - Stage 0 (one arm, contract tests, test runner, pose recording) and stage 1 (crash safety) are done. The steps of stage 2 (the shared owners below) have landed; what landed after `46ca094` hasn't been checked in the game. Stages 3 to 7 are planned: see [section 14](#14-planned-not-on-main-the-target-structure).
 - Stage 2 was then read as a whole, from `7997df4` to `bffbd96`. No step was found to undo another. The five commits `102aab8` to `c4f2c2b` came out of that.
-- **`Plugin` is still one very large `partial class`**: 318 files, 2780 fields. The refactor so far gave it owners for the dangerous and shared things. It didn't yet split the features.
+- **`Plugin` is still one very large `partial class`**: 319 files, 2780 fields. The refactor so far gave it owners for the dangerous and shared things. It didn't yet split the features.
 - Most of stages 1 and 2 landed on the offline suites alone. `fixes.md` says per fix what was seen in the game.
 
 Work is done **in place**: a file becomes a class where it is, with the same file name and method order, so that a branch can still be compared. Moves and changes of behaviour are separate commits.
@@ -59,7 +59,7 @@ Work is done **in place**: a file becomes a class where it is, with the same fil
 | Write a file the game will load | `WrittenFiles` | `File.WriteAllBytes` on the final name |
 | Try something again after an error | `Retry`, `Retries<T>`, `ReadAgain<T>` | a `broken = true` flag |
 | Borrow a list for a block | `using var lent = Spare.List(out List<T> list)` | `new List<T>()` each frame |
-| Log | `Log.Trace(area, text)` for what is only told, `Log.Warning` for what didn't work | `Log.Information` every frame |
+| Log | `Log.Trace(area, $"...")` for what is only told, `Log.Warning` for what didn't work, `Log.Act` and `Log.Event` for what every support log should have. People as `Who(...)`, `APair(...)`, `AnActor(...)`: see 5.13 | `Log.Information` every frame; a name, code, path or `ex.Message` as a text |
 
 ## 3. Plugin.cs taken apart
 
@@ -278,7 +278,7 @@ It keeps a small memory-mapped file, `crash_note_<pid>.bin`, in the plugin's fol
 | `Object(what)` | Making or deleting an object |
 | `Drawing(unproven)` | The drawing gate's mark |
 
-It holds feature names only, never a character's name, and nothing is sent. At most 240 names, for steps, sections and object work together. The frame's steps may use 210 of them (`FrameSteps` checks it) and use 209 now. The bone phase only ends on a normal return, so a crash within the game's original is noted too. What it says shows what was running, not what the cause was.
+It holds feature names only, never a character's name, and nothing is sent. At most 240 names, for steps, sections and object work together. The frame's steps may use 210 of them (`FrameSteps` checks it) and use all 210 now. It also holds the name of the session's support log file (`LogIs`, `aa62b09`), and the line at the next start says it. The bone phase only ends on a normal return, so a crash within the game's original is noted too. What it says shows what was running, not what the cause was.
 
 ### 5.7 The drawing gate
 
@@ -338,7 +338,8 @@ File: `Skeletons.cs`. Commits `cd92091`, `68d9f00`, `9bbc637`, `beb28bf`, `cd1d7
 | `CharacterStatus`, `StatusLine` | same names (`42e9fb2`) | A status over a name: see 5.12 |
 | `DrawnBone`, `LegsDrawn`, `ShaftsDrawn`, `SoftSpacing`, `SweptSpots` | same names | Geometry without the game in it. For a shaft's joints as drawn, ask `ShaftJoints` |
 | `PoseRecorder`, `PoseFile` | `PoseRecord.cs`, `PoseFile.cs` | Pose recordings |
-| `GatedLog` | `GatedLog.cs` | `Log.Trace(area, text)` is only written with logging on |
+| `GatedLog` | `GatedLog.cs` | All log lines go through it, to Dalamud's log and to the support log: see 5.13. `Log.Trace(area, text)` is only written with logging on |
+| `SupportLog`, `LogLine`, `ActionWatch`, `SupportSettings` | same names (`aa62b09`) | The support log: see 5.13 |
 
 ### 5.11 A pair's state arriving
 
@@ -353,6 +354,47 @@ Files: `StatusLine.cs` (the list, and the bytes of a line; no game in it), `Char
 - `Write` puts the line before whatever comes first on the plate: a title over the name, else the online status icon, else the name. It takes an old line of ours off first, because the game doesn't write a plate's text anew each time. It is subscribed before `HideHiddenNamePlates`, so that a hidden character shows none.
 - When a copy walks in a pair's place, the line is over the copy.
 - Unloading (`Stop`) takes our lines out of the game's own name plate texts (`StringArrayType.NamePlate`). A redraw alone would leave them, as nobody of ours is called any more by then.
+
+### 5.13 The support log
+
+Always on. It keeps what happened in the last three sessions, so that a player can send one file with a bug report. Commits `aa62b09`, `65c922e`. Why it is made this way: [decisions.md, 13](decisions.md#13-open-upstream-pull-requests).
+
+| Class | File | What it does |
+|---|---|---|
+| `GatedLog` | `GatedLog.cs` | What `Log` is. Gives each line to Dalamud's log and to the support log |
+| `LogLine<TGate>` | `LogLine.cs` | Builds a line twice: whole, and fit to be sent. The compiler hands over the text in the source and the values apart, so nothing is searched for names afterwards |
+| `SupportLog` | `SupportLog.cs` | The files, the people's other names, the export. No game in it |
+| `ActionWatch` | `ActionWatch.cs` | Is shown each frame what is going on, and tells what begins and ends. No game in it |
+| `SupportSettings`, `CommandWords` | `SupportSettings.cs` | Which settings and command words may be told. Lists of what may, not of what may not |
+| part of `Plugin` | `Doings.cs` | Reads the game for them: who somebody is, what is going on (`WatchActions`), what an export says first |
+
+What gets where:
+
+| Call | Dalamud's log | Support log |
+|---|---|---|
+| `Log.Error(...)`, `Log.Warning(ex, ...)` | Always | Always |
+| `Log.Warning(...)` without an error | With logging on | Always |
+| `Log.Act(area, ...)`: somebody did something. `Log.Event(area, ...)`: the plugin did | With logging on | Always |
+| `Log.Trace`, `Information`, `Debug` | With logging on | With logging on |
+
+**What a value becomes in the support log:**
+
+| Value | There |
+|---|---|
+| Numbers up to 32 bits (not `uint`), `bool`, enums, vectors | As they are |
+| `Who(address)`, `APair(code)`, `AnActor(actor)` (a `Someone`) | "you", "pair 1", "NPC 2", "actor 1", the same one as long as the session lasts |
+| `new OurText(text)` | As it is. Only for text out of our own code |
+| `new Instead(whole, sent)` | The second one |
+| An error | Its type. Given as `ex`: also its inner errors and where they came from, without what they say |
+| A text in quotes in the call itself, as in `{(left ? "left" : "right")}` | As it is |
+| Anything else | `(hidden)` |
+
+- **Files:** `support_log/session-<time>_<pid>.log` in the plugin's folder, a new one with each load and each login after a logout, the newest three kept. The export is `SlappyGrabby-log-<time>.txt` beside them, a zip past 8 MB; the one before is deleted.
+- **Writing:** a thread of its own, within a second, at once for an error or a mark. That much is missing after a crash.
+- **Limits:** ten lines from one place in the source, then one in 10 s with how many were left out (`Act` isn't held back); 200 lines a second; past 4 MB a session only warnings and errors, past 5 MB nothing.
+- **The step `action watch`** (`WatchActions`) is near the end of `UiOn`. Something away for less than 0.3 s isn't over. A feature doesn't report to it: `WatchActions` reads the lists there are (`handsOwn`, `dpsNow`, `kissNow`, `carryNow` and others). A new kind of doing gets a line there.
+- **Ending:** `support log` is the last row of `Stops` but for the crash note, so what fails while unloading is in it.
+- **For players:** Settings, **Diagnostics**; `/slappy mark` puts a numbered mark in.
 
 ## 6. The arms now
 
@@ -393,6 +435,7 @@ This is the one list of rules; the other files point here. "Held by" names the t
 | 16 | One arm solver: APE. No second one to fill a gap | Reading only |
 | 17 | `Save()` only marks. What must be on the disk before you go on calls `store.Flush()` after it | Reading only |
 | 18 | New static methods and nested types of `Plugin` are `internal`. Some newer ones are `private` all the same (`LooseLinks`, `CollectionOf`, `AskOnFrame`); open them when you need them | Reading only |
+| 19 | What goes into a log line is a number, `Who`, `APair`, `AnActor`, or `OurText` if it is ours. `OurText` is never said of something typed, saved, received, read from a file or an error's message | `SupportLog` by how the line is written; what callers hand to a method that marks its parameter `OurText`: reading only |
 
 Adding a step or a stop on purpose: change the code, run the suite with `-- write`, commit the changed list in the same commit. Never run `-- write` only to make a suite pass.
 
@@ -402,13 +445,13 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 
 ### Structure and limits.txt
 
-`tests/Structure` reads the source and counts. **Numbers may only fall.** At the first count (`cd2f2c2`) and at 701df35:
+`tests/Structure` reads the source and counts. **Numbers may only fall.** At the first count (`cd2f2c2`) and at ce84dee:
 
 | Counted | First | Now |
 |---|---|---|
 | Fields of `Plugin` | 2909 | 2780 |
 | Fields of `Plugin` used in other files | 1036 | 1011 |
-| Partial files of `Plugin` | 320 | 318 |
+| Partial files of `Plugin` | 320 | 319 |
 | Partial files in `source/Forward` | 0 | 0 |
 | `HookFromAddress` | 7 | 1 |
 | `Task.Run` | 32 | 32 |
@@ -416,7 +459,7 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 | Uses of `old.` | 0 | 0 |
 
 - `source/Forward/` doesn't exist yet. `old.` counts classes that still reach back into `Plugin`. Both are for the planned stages.
-- If a number falls, lower the limit with `-- lower`. To raise one, use a commit of its own that says why. The last one: `0015eae`, both fields by one, for the field that holds `CharacterStatus`.
+- If a number falls, lower the limit with `-- lower`. To raise one, use a commit of its own that says why. The last ones: `0015eae`, both fields by one, for the field that holds `CharacterStatus`; `19ae5eb`, partial files by one, for `Doings.cs`, so that what the support log reads of the plugin's state is in one place.
 - Other modes: `-- report`, `-- keyed` (fields keyed by address), `-- moved [<commit> | <a> <b>]` (did a move change anything: exit code 0 no, 1 yes and shown, 2 not comparable).
 - Not counted: static uses of `Plugin.X`, and threads that aren't started with `Task.Run`.
 
@@ -441,7 +484,7 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 
 ### The other suites that guard a rule
 
-All 33 are listed with what each guards in [testing.md, section 5](testing.md#5-the-suites-and-what-each-guards). Three points that are easy to miss:
+All 34 are listed with what each guards in [testing.md, section 5](testing.md#5-the-suites-and-what-each-guards). Three points that are easy to miss:
 
 - `Presence` checks by the source's text that `Pose`, `MinionPose` and `FacePose` ask before they read. `Root` isn't checked.
 - `Garbage` fails when a step is removed, until `-- write`. An added step fails only if it leaves something. Write then too, so that the number of steps is right.
@@ -563,6 +606,8 @@ Limits of the structure. Open bugs are in `fixes.md`.
 - The hooks of the phone's camera and of the flip camera are still off until a reload after one failure to make them (`phoneCameraHookFailed`, `updateRenderHookFailed`). Planned with `GameHooks`, 3.1.
 - Two things have two owners still: how long a skin is kept (`TidySkins` and `ByAddress`), and whether one of our characters is there (`OwnCharacters` and each caller's own index and address). Planned: 3.7 and 3.4.
 - `byIdent` (who has which identity) is still in `Plugin`, not in `Presence`.
+- Another character logging in while the plugin is turned off gets their own support log file only once it is on. Until then lines go into the last character's file, with its numbers for people. No name gets out by that. By reading.
+- `SupportLog.Now` and `ActionWatch.Now` are static, as `CrashNote.Now` is: a line can come from any thread and from classes that don't know `Plugin`.
 - `Task.Run` is still called in 32 places.
 - How long it takes to make the settings' text wasn't measured.
 

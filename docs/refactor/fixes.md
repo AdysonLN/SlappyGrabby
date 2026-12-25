@@ -1,6 +1,6 @@
 # Fixes and improvements
 
-What the refactor fixed, improved, changed and removed, as of `main` at `701df35`: stages 0 and 1, the steps of stage 2, and what was fixed since. Start with [README.md](README.md). The full list of game checks still owed is in [testing.md](testing.md#9-not-checked-in-the-game-yet).
+What the refactor fixed, improved, changed and removed, as of `main` at `ce84dee`: stages 0 and 1, the steps of stage 2, and what was fixed since. Start with [README.md](README.md). The full list of game checks still owed is in [testing.md](testing.md#9-not-checked-in-the-game-yet).
 
 What Slappy (`e81d70f`) and upstream 0.1.1885 (`4787f92`) brought themselves is not listed here.
 
@@ -331,6 +331,15 @@ Step 2.6. These change nothing a player should see. **No time was measured for a
 | Ordinary events are no warnings any more. Tracing goes through `Log.Trace(area, text)`: information, only with logging on, same words. **Search for INF, not WRN.** A warning now means that something didn't work. Test: Fluids (`LogCases.cs`) | `1c89bfa`, `e39aab4`, `7db7e65` |
 | `/slappy pose record <label>` (dev): 60 frames of every bone, for `tests/PoseCompare`. `/slappy perf test crowd`, `gpose` and `props`. The report also has the median and frames over 40 ms | `5b2fbb5`, `dda963a` |
 | `/slappy step` lists the frame's steps, `/slappy step fail <name> [seconds]` (dev) makes one throw | `268c397` |
+| The support log (#115): the last three sessions, always kept, one file to send, without names. [architecture.md, 5.13](architecture.md#513-the-support-log). Test: SupportLog, Fluids (`LogCases.cs`), CrashNote. Not seen in the game | `aa62b09` |
+
+Found in the support log before it landed, by reading. All in `65c922e`:
+
+| What was wrong | Cause | Fix | How sure |
+|---|---|---|---|
+| Three texts could get into the file to send: what an error said that stopped the warm-up, what an error said while drawing in the picture, and the name you gave a favourite face on the quick bar | Marked as our own text (`OurText`) in a method that was handed them | The error's kind, "an error while drawing", "facefav". Dalamud's log has them whole | Test: SupportLog, for how such a line is written. **No test for the quick bar's**: by reading |
+| A null reference when another thread turned logging on while a line was being given | The line asked once whether to build itself, `GatedLog` asked again | The line knows whether it was built (`Built`) | Test: SupportLog |
+| Five lines came out whole as "(hidden)" | They chose between two texts outside the line | The choice is inside, or there are two calls | Test: SupportLog |
 
 ## Different behaviour a player will notice
 
@@ -352,6 +361,7 @@ Step 2.6. These change nothing a player should see. **No time was measured for a
 16. **A message in the chat** when an auto pair's choices are forgotten past 500 (`762e9f1`).
 17. **Both hands slap at once**, and a click too soon for its hand goes as that hand's last slap lands. The second button within 0.5 s of the first one's press slaps too, and doesn't take the first hand's elbow. After that it takes the elbow, as before (`0773371`).
 18. **A status over your name**, one of 14 fixed lines, by the main window's new Status button or `/slappy status`. Pairs on this version see it. Interface settings: **Show pairs' statuses** (on) and **Show 18+ statuses** (off) (`42e9fb2`).
+19. **A support log is always written**, a few files in the plugin's folder, and stays on your PC until you send it. Settings has a new page, **Diagnostics**: **Save support log** makes one file and shows it in its folder. The button **Diagnostics** in the settings' overview used to copy a summary; it opens that page now, and **Copy summary** is there. `/slappy mark` puts a mark in (`aa62b09`).
 
 For other plugins: DPS calls from another thread than the game's now do nothing (`13cbaa3`).
 
@@ -437,6 +447,8 @@ What the placed arm can't do is listed in [decisions.md, 2.1](decisions.md#21-ap
 - Unknown settings are kept at the top level only, not inside a saved pair or preset, nor in the sync file.
 - Two permission questions can show at once, for example undress and carry, or kiss and DPS. Each has its own list of what it waits for (planned, 5.4).
 - `crash_trace.txt` takes three stacks a second from all plugins together. If another plugin throws every frame, the one that matters can be missed. The crash note isn't affected.
+- What keeps names out of the support log are about 85 places that call a text ours (`OurText`). The suite checks how they are written, not what a caller hands to them.
+- A setting missing from the list in `SupportSettings.cs` isn't in the export, and no suite says so. A missing command word fails the suite.
 
 ### Planned, not done
 
@@ -453,5 +465,5 @@ These change no behaviour. They are listed so that every commit of the refactor 
 | Access and names only | `88ee0a3` (internal in place of private), `9992aa7` (`Globals.cs`) |
 | Comments only | `26851cd` |
 | Follow-up without a change in behaviour | `8a68b4d` (a wrong reason taken out of `StopAll`), `bc65ca7` (rows of `StopAll` that `ByAddress` made needless) |
-| Tests and checks | `cd2f2c2`, `c6037b1` (Structure, `run.ps1`), `b9bfdbd`, `691513d` (Contracts), `3b428c4` (Gone), `dc3782b` (address-keyed fields), `002d72f`, `bffbd96` (Garbage), `c4f2c2b` (a race in a FilesAhead check that failed once in a while), `701df35` (Garbage counts 194 parts; 187 was written down, so up to seven could have dropped out unseen) |
-| Limits in `tests/Structure/limits.txt` | `5f49583`, `7888df2`, `2960f60`, `2e71d38`, `e084251`, `7628086`, `72ed3ec`, `8c50a04`, `7c9a68b`, `8d60f98`, `39f1389`, `0015eae` (up by one, for the statuses) |
+| Tests and checks | `cd2f2c2`, `c6037b1` (Structure, `run.ps1`), `b9bfdbd`, `691513d` (Contracts), `3b428c4` (Gone), `dc3782b` (address-keyed fields), `002d72f`, `bffbd96` (Garbage), `c4f2c2b` (a race in a FilesAhead check that failed once in a while), `701df35` (Garbage counts 194 parts; 187 was written down, so up to seven could have dropped out unseen), `ce84dee` (195, with the support log's step) |
+| Limits in `tests/Structure/limits.txt` | `5f49583`, `7888df2`, `2960f60`, `2e71d38`, `e084251`, `7628086`, `72ed3ec`, `8c50a04`, `7c9a68b`, `8d60f98`, `39f1389`, `0015eae` (up by one, for the statuses), `19ae5eb` (partial files up by one, for the support log) |
