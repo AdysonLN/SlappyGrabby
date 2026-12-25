@@ -79,7 +79,7 @@ public sealed partial class Plugin {
 
     private (FluidRun Squirt, FluidRun Milk) OtherFluidsOf(nint who) {
         if(!otherFluids.TryGetValue(who, out var runs)) {
-            if(otherFluids.Count > 16) otherFluids.Clear();
+            ByAddress.MakeRoom(otherFluids, 16, who);
             otherFluids[who] = runs = (new FluidRun(SquirtType, SquirtSlot, 128, 12, who), new FluidRun(MilkType, MilkSlot, 108, 16, who));
         }
         return runs;
@@ -126,7 +126,7 @@ public sealed partial class Plugin {
     /// <summary>The puddle key for someone else's hole (yours: 0 pussy, 1 anus).</summary>
     private int RemotePoolKey(nint owner, int hole) {
         if(!poolOwners.TryGetValue(owner, out var n)) {
-            if(poolOwners.Count > 32) poolOwners.Clear();
+            ByAddress.MakeRoom(poolOwners, 32, owner);
             poolOwners[owner] = n = poolOwnersNext++;
         }
         return 100 + n * 2 + Math.Clamp(hole, 0, 1);

@@ -44,7 +44,7 @@ public sealed partial class Plugin {
 
     private Body CreatureBody(nint actor) {
         if(!creatureBodies.TryGetValue(actor, out var body)) {
-            if(creatureBodies.Count > 32) creatureBodies.Clear();
+            ByAddress.MakeRoom(creatureBodies, 32, actor);
             creatureBodies[actor] = body = new Body { Actor = actor };
         }
         return body;

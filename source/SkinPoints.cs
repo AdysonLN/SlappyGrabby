@@ -306,7 +306,7 @@ public sealed partial class Plugin {
         }
         var cloud = new SkinCloud { Signature = signature ?? Signature(actor), CheckedAt = now, IncludeGhostHand = ghostHand };
         if(beside) {
-            if(skinUpgrades.Count > 32) skinUpgrades.Clear();
+            ByAddress.MakeRoom(skinUpgrades, 32, actor);
             skinUpgrades[actor] = (old!, cloud);
         } else if(!skins.TryAdd(actor, cloud)) return;
         try {

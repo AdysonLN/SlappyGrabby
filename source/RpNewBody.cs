@@ -19,7 +19,7 @@ public sealed partial class Plugin {
         if(head < 0 || hand < 0) return false;
         var now = new RpBodyIs(DrawnRace(who, out _), pose->Skeleton->Bones.Length, RestTransform(pose, head).At, RestTransform(pose, hand).At);
         if(rpBodies.TryGetValue(who, out var was) && was == now) return false;
-        if(rpBodies.Count > 128) rpBodies.Clear();
+        ByAddress.MakeRoom(rpBodies, 128, who);
         rpBodies[who] = now;
         if(was == default) return false;
         if(LoggingOn) Log.Warning($"[props] {who:X}: another body ({was.Race:0000} to {now.Race:0000}), measured again");
@@ -80,7 +80,7 @@ public sealed partial class Plugin {
 
     /// <summary>(As the props go by it) a head as it is then: whatever moves it after - a knock on it, Customize+ - is measured from here.</summary>
     private unsafe void RpHeadIs(nint who, hkaPose* pose, int head) {
-        if(rpHeadPosed.Count > 128) rpHeadPosed.Clear();
+        ByAddress.MakeRoom(rpHeadPosed, 128, who);
         if(BoneMatrix(pose, head) is { } posed) rpHeadPosed[who] = (renderFrame, head, (nint)pose->Skeleton, posed);
     }
 

@@ -71,7 +71,7 @@ public sealed partial class Plugin {
             var (fingeredSince, dpsSince) = actorDripSince.TryGetValue(who, out var was) ? was : (-1.0, -1.0);
             fingeredSince = fingered ? (fingeredSince < 0 ? now : fingeredSince) : -1;
             dpsSince = inDps ? (dpsSince < 0 ? now : dpsSince) : -1;
-            if(actorDripSince.Count > 32) actorDripSince.Clear();
+            ByAddress.MakeRoom(actorDripSince, 32, who);
             actorDripSince[who] = (fingeredSince, dpsSince);
             if(!(titjob || inDps || fingered) && !otherFluids.ContainsKey(who)) continue;
             var runs = OtherFluidsOf(who);

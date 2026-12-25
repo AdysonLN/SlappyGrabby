@@ -114,10 +114,10 @@ public sealed partial class Plugin {
         if(!float.IsFinite(far) || !float.IsFinite(length) || length < 0.01f) return;
         var now = clock.Elapsed.TotalSeconds;
         var where = DemoWhereOfSpot(which);
-        if(demoShaftAt.Count > 32) demoShaftAt.Clear();
+        ByAddress.MakeRoom(demoShaftAt, 32, from);
         demoShaftAt[from] = (holeAt, where, now, on, which);
         if(!demoThrusts.TryGetValue((from, on), out var t) || now - t.Seen > 1.0) {
-            if(demoThrusts.Count > 32) demoThrusts.Clear();
+            ByAddress.MakeRoom(demoThrusts, 32, (from, on));
             demoThrusts[(from, on)] = t = new DemoThrust { FarWas = far, Turned = far, InsideWas = length - far, Seen = now };
             return;
         }
@@ -155,7 +155,7 @@ public sealed partial class Plugin {
     private void DemoStrokeNote(HandHold hold) {
         if(hold.Finger || !float.IsFinite(hold.GripT)) return;
         var now = clock.Elapsed.TotalSeconds;
-        if(demoShaftAt.Count > 32) demoShaftAt.Clear();
+        ByAddress.MakeRoom(demoShaftAt, 32, hold.Actor);
         demoShaftAt[hold.Actor] = (hold.GripPointWorld, DemoHands, now, 0, -1);
         if(!demoStrokes.TryGetValue(hold, out var s) || now - s.Seen > 1.0) {
             if(demoStrokes.Count > 16) demoStrokes.Clear();
@@ -230,7 +230,7 @@ public sealed partial class Plugin {
             if(now - o.At > ClimaxLength) continue;
             demoOtherThrobs.TryGetValue((o.Actor, o.At), out var done);
             Throbs(o.Actor, o.At, ref done);
-            if(demoOtherThrobs.Count > 16) demoOtherThrobs.Clear();
+            ByAddress.MakeRoom(demoOtherThrobs, 16, (o.Actor, o.At));
             demoOtherThrobs[(o.Actor, o.At)] = done;
         }
     }

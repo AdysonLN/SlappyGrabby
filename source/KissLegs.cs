@@ -357,7 +357,7 @@ public sealed partial class Plugin {
         // (where the game has them - not where they're drawn: a heels offset moves that, and isn't walking)
         if(ObjectAlive(actor)) {
             var rootNow = (Vector3)((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)actor)->Position;
-            if(kissMoves.Count > 64) kissMoves.Clear();
+            ByAddress.MakeRoom(kissMoves, 64, actor);
             kissMoves.TryGetValue(actor, out var move);
             if(move.Frame == renderFrame - 1 && Vector3.Distance(rootNow, move.At) > 0.004f) move.Moved = renderFrame;
             if(move.Frame != renderFrame) { move.At = rootNow; move.Frame = renderFrame; }
@@ -462,7 +462,7 @@ public sealed partial class Plugin {
         if(wasUp && measuredNow) {
             var stood = 0.5f * (DrawnLower(ankle[0]) + DrawnLower(ankle[1]));
             if(float.IsFinite(stood) && MathF.Abs(stood) < 0.3f) {
-                if(legStandDrop.Count > 64) legStandDrop.Clear();
+                ByAddress.MakeRoom(legStandDrop, 64, actor);
                 legStandDrop[actor] = standDrop = stood;
                 standKnown = true;
             }
@@ -844,7 +844,7 @@ public sealed partial class Plugin {
                 HandsBack(body, pose, count, sum / held, 0.9f * armLong, reachSide >= 0 ? reachSide : firstSide, SmoothStep(out_), kissHeadWas, SmoothStep(out_));   // (the head held up, too: only as much as the kiss isn't on)
                 // (noted: the kiss over and the hands asking for no bow of their own, it's let out from here - not dropped
                 // in a frame, the head snapping round with it)
-                if(handsBowLast.Count > 64) handsBowLast.Clear();
+                ByAddress.MakeRoom(handsBowLast, 64, actor);
                 handsBowLast[actor] = (sum / held, 0.9f * armLong, reachSide >= 0 ? reachSide : firstSide, 1f);
             }
             ArmsPutBack(body, pose, count, null);
@@ -886,7 +886,7 @@ public sealed partial class Plugin {
         var hasHead = head >= 0 && head < count && Read(pose, head, out _, out headWas);
         var asked = need || (stance != null && stance.To.Kneel);
         // (after a kiss: bowed to the hands again little by little - half a second of it)
-        if(handsBow.Count > 64) handsBow.Clear();
+        ByAddress.MakeRoom(handsBow, 64, actor);
         var bowBefore = handsBow.TryGetValue(actor, out var bowSeen) ? bowSeen : 1f;
         var bow = handsBow[actor] = MathF.Min(1f, (handsBow.TryGetValue(actor, out var bowWas) ? bowWas : 1f) + Math.Clamp(lastDt, 0.001f, 0.1f) / 0.5f);
         ArmsNote(body, pose, count);
@@ -902,7 +902,7 @@ public sealed partial class Plugin {
             // (the head held up with the bow as it comes back, not all at once: after a kiss it had none of it - straight
             // up in a frame, it snapped round)
             HandsBack(body, pose, count, goal, within, shoulderOf, bent * SmoothStep(bow), hasHead ? headWas : null, SmoothStep(bow));
-            if(handsBowLast.Count > 64) handsBowLast.Clear();
+            ByAddress.MakeRoom(handsBowLast, 64, actor);
             handsBowLast[actor] = (goal, within, shoulderOf, bent);
             handsBowFrame[actor] = renderFrame;
         }

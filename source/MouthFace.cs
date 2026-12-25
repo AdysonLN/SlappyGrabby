@@ -73,7 +73,7 @@ public sealed partial class Plugin {
         if(!float.IsFinite(inside)) return;
         var dt = Math.Clamp(lastDt, 0.001f, 0.1f);
         if(!mouthStates.TryGetValue(on, out var m)) {
-            MakeRoom(mouthStates, 16);
+            ByAddress.MakeRoom(mouthStates, 16, on);
             mouthStates[on] = m = new MouthState();
         }
         inside = MathF.Max(inside, 0f);
@@ -148,7 +148,7 @@ public sealed partial class Plugin {
                 if(lickName == licked.Last && lickTakes > 1) lickName = $"{lickFamily}_{random.Next(1, lickTakes + 1)}";
                 var lickLength = SoundClip(lickName) is { Length: > 0 } lickClip ? lickClip.Length / (double)SoundRate : 0.5;
                 mouthSounds[s.On] = (now + Math.Min(lickLength, 0.9) + 0.05, lickName);
-                if(mouthSounds.Count > 32) mouthSounds.Clear();
+                ByAddress.MakeRoom(mouthSounds, 32);
                 PlaySound(lickName, HeadWorld(s.On), Math.Clamp(lickVolume, 0f, 2f) * (0.85f + 0.3f * random.NextSingle()), fx: PlapSettingsOf(s.On).Echo, source: s.On, dps: true, far: HeardWithin(mainConfig.MouthFar, 10f));
                 continue;
             }
@@ -182,7 +182,7 @@ public sealed partial class Plugin {
             var length = SoundClip(name) is { Length: > 0 } clip ? clip.Length / (double)SoundRate : 0.5;
             // (a long one cut short of the next stroke: no more than most of a second over it)
             mouthSounds[s.On] = (now + Math.Min(length, 0.9) + 0.05, name);
-            if(mouthSounds.Count > 32) mouthSounds.Clear();
+            ByAddress.MakeRoom(mouthSounds, 32);
             PlaySound(name, HeadWorld(s.On), Math.Clamp(gag ? gagVolume : suckVolume, 0f, 2f) * (0.85f + 0.3f * random.NextSingle()), fx: PlapSettingsOf(s.On).Echo, source: s.On, far: HeardWithin(mainConfig.MouthFar, 10f));
         }
     }
@@ -531,7 +531,7 @@ public sealed partial class Plugin {
     /// <summary>(UI) Something's in this one's mouth: its room measured as their face is drawn now.</summary>
     private void MouthRoomNote(nint actor) {
         var room = MouthRoom(actor);
-        if(mouthRooms.Count > 32) mouthRooms.Clear();
+        ByAddress.MakeRoom(mouthRooms, 32, actor);
         if(room > 0f) mouthRooms[actor] = room;
         else mouthRooms.Remove(actor);
     }

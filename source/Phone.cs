@@ -1085,7 +1085,7 @@ public sealed partial class Plugin {
                 var off = Vector3.Transform(lookAt - twistFrom, Quaternion.Inverse(yawHeading));
                 var (wantHips, wantBack) = (0f, 0f);
                 if(off.X * off.X + off.Z * off.Z > 0.0025f) {
-                    if(phoneRound.Count > 64) phoneRound.Clear();
+                    ByAddress.MakeRoom(phoneRound, 64, actor);
                     var lensRound = phoneRound[actor] = RoundFrom(phoneRound.TryGetValue(actor, out var lensWas) ? lensWas : 0, MathF.Atan2(off.X, off.Z));
                     (wantHips, wantBack) = PhoneHeadSolver.Body(lensRound, hipsFree);
                     (wantHips, wantBack) = (wantHips * backShare, wantBack * backShare);
@@ -1095,8 +1095,8 @@ public sealed partial class Plugin {
                 var hipsNow = hipsHad + (wantHips - hipsHad) * turnShare;
                 var backHad = (phoneTwist.TryGetValue(actor, out var twistWas) ? twistWas : 0f) - hipsHad;
                 var backNow = backHad + (wantBack - backHad) * turnShare;
-                if(phoneTwist.Count > 64) phoneTwist.Clear();
-                if(phoneHips.Count > 64) phoneHips.Clear();
+                ByAddress.MakeRoom(phoneTwist, 64, actor);
+                ByAddress.MakeRoom(phoneHips, 64, actor);
                 var twistNow = hipsNow + backNow;   // (all of it: how far the chest's turned)
                 phoneTwist[actor] = twistNow;
                 phoneHips[actor] = hipsNow;
@@ -1311,7 +1311,7 @@ public sealed partial class Plugin {
             var swing = PhoneArmSolver.PhoneSwing(PhoneArmSolver.Shoulder + Own(wristGoes - swingFrom) * toOwn,
                 Own(gripTop), Own(gripPalm), Own(gripThumb), swingUpper * toOwn, swingFore * toOwn);
             if(phoneSwing.TryGetValue(actor, out var swungWas)) swing = swungWas + (swing - swungWas) * (1 - MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * 12));
-            if(phoneSwing.Count > 64) phoneSwing.Clear();
+            ByAddress.MakeRoom(phoneSwing, 64, actor);
             phoneSwing[actor] = swing;
             var elbowWay = PhoneArmSolver.ElbowWay(SafeNormal(Own(wristGoes - swingFrom), Vector3.UnitZ), swing);
             pole = lateral * elbowWay.X + armUp * elbowWay.Y + ahead * elbowWay.Z;
@@ -1453,7 +1453,7 @@ public sealed partial class Plugin {
             if(bone == null) continue;
             RememberAfterHands(body, actor, index, start, *bone, touched.Contains(index));
         }
-        if(phoneMoved.Count > 64) phoneMoved.Clear();
+        ByAddress.MakeRoom(phoneMoved, 64, actor);
         phoneMoved[actor] = (renderFrame, touched);
         // JointLimits rotates unclaimed shoulders again later in this frame.
         // Reserve only this solved chain, leaving the free arm for the sign.
@@ -1476,7 +1476,7 @@ public sealed partial class Plugin {
         if(draw == null || draw->Object.GetObjectType() != FFXIVClientStructs.FFXIV.Client.Graphics.Scene.ObjectType.CharacterBase) return;
         var skeleton = ((FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase*)draw)->Skeleton;
         if(skeleton == null || skeleton->PartialSkeletons == null) return;
-        if(lensAimed.Count > 64) lensAimed.Clear();
+        ByAddress.MakeRoom(lensAimed, 64, actor);
         lensAimed[actor] = (renderFrame, at, weight, held);
         TurnEyesTo(actor, at, weight, held.EyesMost, skull, restHead);
     }

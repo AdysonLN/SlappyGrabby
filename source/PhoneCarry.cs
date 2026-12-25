@@ -71,7 +71,7 @@ public sealed partial class Plugin {
             var turned = Quaternion.Normalize(handTurn * Quaternion.Inverse(was.HandTurn));
             leashFistPosed[key] = was with { At = handAt + Vector3.Transform(was.At - was.HandAt, turned), Strap = Vector3.Transform(was.Strap, turned), HandAt = handAt, HandTurn = handTurn };
         }
-        if(fistsDrawn.Count > 64) fistsDrawn.Clear();
+        ByAddress.MakeRoom(fistsDrawn, 64);
         foreach(var (rope, holder, side, leashed, minion, slot) in ropesNow) {
             if(!ObjectAlive(holder) || leashed != 0 && !ObjectAlive(leashed)) continue;
             if(leashed != 0) ForgetSkinNow(leashed);   // (a spot on their skin: as they are now)

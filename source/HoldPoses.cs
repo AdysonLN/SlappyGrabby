@@ -43,7 +43,7 @@ public sealed partial class Plugin {
 
     private void PickHoldStep(nint partner, int step) {
         var real = PairOfCopy(partner) is var r and not 0 ? r : partner;
-        if(myHoldPoses.Count > 16) myHoldPoses.Clear();
+        ByAddress.MakeRoom(myHoldPoses, 16, real);
         myHoldPoses[real] = (step, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0);
     }
 

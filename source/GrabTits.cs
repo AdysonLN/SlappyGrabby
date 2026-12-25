@@ -383,7 +383,7 @@ public sealed partial class Plugin {
         if(now - grabTitsHeartAt < SoloLength) return false;   // (theirs still going from the last press - a pair's too)
         grabTitsHeartAt = now;   // (the heart: beating, its ring running as they build up, the wait after - ClimaxHeart.cs)
         if(RemoteFor(on) != null) { grabTitsClimaxCount++; return true; }
-        if(soloRuns.Count > 32) soloRuns.Clear();
+        ByAddress.MakeRoom(soloRuns, 32, on);
         soloRuns[on] = new SoloRun { At = now };
         grabTitsComeDue.Add((on, now + SoloBuild));
         return true;

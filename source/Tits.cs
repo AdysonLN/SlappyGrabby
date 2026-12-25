@@ -148,7 +148,7 @@ public sealed partial class Plugin {
         foreach(var (from, on, which, _) in list) {
             if(which != DpsTits || from == 0 || on == 0 || from == on) continue;
             if(!titsRuns.TryGetValue(on, out var run)) {
-                if(titsRuns.Count > 16) titsRuns.Clear();
+                ByAddress.MakeRoom(titsRuns, 16, on);
                 titsRuns[on] = run = new TitsRun();
             }
             run.From = from;
@@ -573,7 +573,7 @@ public sealed partial class Plugin {
         foreach(var (_, on, which, _) in dpsNow) {
             if(which != DpsTits || on == 0) continue;
             if(titsCleavageWhen.TryGetValue(on, out var last) && now - last < 0.1) continue;
-            if(titsCleavageWhen.Count > 32) titsCleavageWhen.Clear();
+            ByAddress.MakeRoom(titsCleavageWhen, 32, on);
             titsCleavageWhen[on] = now;
             RequestSkin(on);
             if(!skins.TryGetValue(on, out var cloud) || !cloud.Done || !SkinNow(on, cloud, titsSkin, ZoneKind.Breasts) || titsSkin.Count < 20) continue;
@@ -636,7 +636,7 @@ public sealed partial class Plugin {
             var local = Vector3.Transform(middle + model - chestAt, Quaternion.Inverse(chestTurn));
             if(!float.IsFinite(local.X + local.Y + local.Z)) continue;
             var read = titsCleavageRead.TryGetValue(on, out var n) ? n + 1 : 1;
-            if(titsCleavageRead.Count > 32) titsCleavageRead.Clear();
+            ByAddress.MakeRoom(titsCleavageRead, 32, on);
             titsCleavageRead[on] = read;
             titsCleavage[on] = titsCleavage.TryGetValue(on, out var was) && read > 1 ? Vector3.Lerp(was, local, MathF.Max(1f / read, 0.03f)) : local;
             var found = titsFwd.Count;

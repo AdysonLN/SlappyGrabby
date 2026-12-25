@@ -66,7 +66,7 @@ public sealed partial class Plugin {
 
     /// <summary>(The bone update, first - with the line-ups) the pairs asked about: measured.</summary>
     private void IpcAlignRender() {
-        if(dpsBentAt.Count > 64) dpsBentAt.Clear();
+        ByAddress.MakeRoom(dpsBentAt, 64);
         if(ipcAlignJobs.IsEmpty) { if(!ipcAlignSeen.IsEmpty) ipcAlignSeen.Clear(); return; }
         foreach(var (key, job) in ipcAlignJobs) {
             if(renderFrame - job.Asked > AlignAskedFrames || !ObjectAlive(key.Doer) || !ObjectAlive(key.Other)) { ipcAlignJobs.TryRemove(key, out _); ipcAlignSeen.TryRemove(key, out _); continue; }

@@ -93,7 +93,7 @@ public sealed partial class Plugin {
             var k = 1 - MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * 14);
             want = (was.Yaw + (want.Yaw - was.Yaw) * k, was.Pitch + (want.Pitch - was.Pitch) * k);
         }
-        if(phoneFace.Count > 64) phoneFace.Clear();
+        ByAddress.MakeRoom(phoneFace, 64, actor);
         phoneFace[actor] = want;
         if(share <= .001f) return;   // (a kiss, a DPS has the head)
         Quaternion Some(Quaternion turn) => share >= .999f ? turn : Quaternion.Slerp(Quaternion.Identity, turn, share);

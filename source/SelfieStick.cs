@@ -28,7 +28,7 @@ public sealed partial class Plugin {
     /// the body: smoother than that, the arm looked as if it slid about on it.</summary>
     private (Vector3 Grip, Vector3 End, float Swing) StickAtPace(nint actor, Vector3 grip, Vector3 end, float swing) {
         if(!tick60 && stickHeld.TryGetValue(actor, out var held) && renderFrame - held.Frame <= 3) (grip, end, swing) = (held.Grip, held.End, held.Swing);
-        if(stickHeld.Count > 64) stickHeld.Clear();
+        ByAddress.MakeRoom(stickHeld, 64, actor);
         stickHeld[actor] = (renderFrame, grip, end, swing);
         return (grip, end, swing);
     }
@@ -113,7 +113,7 @@ public sealed partial class Plugin {
     private unsafe void EaseArmSwitch(nint actor, Body body, hkaPose* pose, int root, bool stick, HashSet<int> touched) {
         var now = PhoneClock;
         if(!armSwitches.TryGetValue(actor, out var arm)) {
-            if(armSwitches.Count > 64) armSwitches.Clear();
+            ByAddress.MakeRoom(armSwitches, 64, actor);
             armSwitches[actor] = arm = new ArmSwitch { Stick = stick };
         }
         if(now - arm.SeenAt > .3) { arm.Stick = stick; arm.SwitchedAt = double.MinValue; }   // (just out: straight there)

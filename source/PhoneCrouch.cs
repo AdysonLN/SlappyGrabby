@@ -17,7 +17,7 @@ public sealed partial class Plugin {
 
     private void NoteLowered(nint actor, HashSet<int> moved) {
         if(!loweredNow.TryGetValue(actor, out var had)) {
-            if(loweredNow.Count > 64) loweredNow.Clear();
+            ByAddress.MakeRoom(loweredNow, 64, actor);
             had = (0, new HashSet<int>());
         }
         if(had.Frame != renderFrame) had.Bones.Clear();

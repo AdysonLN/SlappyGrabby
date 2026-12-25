@@ -350,7 +350,7 @@ public sealed partial class Plugin {
 
     private (bool EveShaft, bool BulgeBone) WornParts(nint actor) {
         if(skins.TryGetValue(actor, out var cloud) && cloud.Done) {
-            if(wornParts.Count > 64) wornParts.Clear();
+            ByAddress.MakeRoom(wornParts, 64, actor);
             return wornParts[actor] = (cloud.EveShaft, cloud.BulgeBone);
         }
         return wornParts.TryGetValue(actor, out var was) ? was : default;

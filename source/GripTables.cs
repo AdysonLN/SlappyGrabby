@@ -145,8 +145,8 @@ public sealed partial class Plugin {
         var names = three ? GripBones3 : GripBones2;
         var rows = cup ? (three ? CupRows3 : CupRows2) : (three ? BarRows3 : BarRows2);
         var width = Math.Clamp(diameter / (2.11f * palm), 0.02f, 6f);
+        ByAddress.MakeRoom(gripStates, 64, (actor, side));
         if(!gripStates.TryGetValue((actor, side), out var st)) gripStates[(actor, side)] = st = new GripState();
-        if(gripStates.Count > 64) { gripStates.Clear(); gripStates[(actor, side)] = st; }
         var want = MathF.Log(width);
         st.LogWidth = !float.IsFinite(st.LogWidth) || dt <= 0f ? want : st.LogWidth + (want - st.LogWidth) * Math.Clamp(dt * 8f, 0f, 1f);
         var w = MathF.Exp(st.LogWidth);

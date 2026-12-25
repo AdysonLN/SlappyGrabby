@@ -81,7 +81,7 @@ public sealed partial class Plugin {
         if(GameGui.WorldToScreen(hit, out var dot)) { draw.AddCircleFilled(dot, 4 * UiScale, 0xE0FFFFFF); draw.AddCircle(dot, 4 * UiScale, 0xC0000000, 16, 1.5f); }
         if(pressed) {
             var now = clock.Elapsed.TotalSeconds;
-            if(cumAims.Count > 32) cumAims.Clear();
+            ByAddress.MakeRoom(cumAims, 32);
             // (an actor of yours controlled: its own, aimed there - nothing of yours, nothing sent)
             if(!Client.IsGPosing && HeartGposeActor() is var shooter and not 0 && shooter != me) {
                 cumAims[shooter] = new CumAimed { At = hit, Local = local, Actor = onActor, From = now, Until = now + TitsBuildFor + ClimaxLength + 1.5 };
@@ -131,7 +131,7 @@ public sealed partial class Plugin {
         // (only you, yours or a pair - as ShotTargets lands on - and never a Lalafell: anyone else's skin isn't read)
         if(on != 0 && (DrawnLalafell(on) || !(on == Objects.LocalPlayer?.Address || on == SelfActor()?.Address || LocalOne(on) || RemoteFor(on) != null))) on = 0;
         var now = clock.Elapsed.TotalSeconds;
-        if(cumAims.Count > 32) cumAims.Clear();
+        ByAddress.MakeRoom(cumAims, 32, remote.Owner);
         cumAims[remote.Owner] = new CumAimed { At = sent.At, Local = sent.Local, Actor = on, From = now, Until = now + ClimaxLength + 1.2 };
         if(on != 0) RequestSkin(on);
     }

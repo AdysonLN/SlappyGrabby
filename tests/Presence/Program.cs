@@ -36,6 +36,7 @@ internal static class Program {
     }
 
     private static int Main() {
+        MakingRoom();
         Fresh();
         table[4] = 0x100;
         table[818] = 0x200;
@@ -267,6 +268,32 @@ internal static class Program {
     private static readonly List<nint> gone = new();
     private static readonly List<LeftWhy> left = new();
     private static uint zone;
+    /// <summary>Full: only who isn't there any more goes, all of it only past what there can be.</summary>
+    private static void MakingRoom() {
+        Fresh();
+        for(var i = 0; i < 6; i++) table[i] = 0x100 * (i + 1);
+        Presence.Begin("the tick");
+        const nint Away = 0x9900;
+        var one = new Dictionary<nint, int> { [0x100] = 1, [0x200] = 2, [Away] = 3 };
+        ByAddress.MakeRoom(one, 4, 0x300);
+        Check("room for one more yet: nobody's let go of", one.Count == 3);
+        ByAddress.MakeRoom(one, 3, 0x200);
+        Check("...or they're in it already", one.Count == 3);
+        ByAddress.MakeRoom(one, 3, 0x300);
+        Check("full: who isn't there any more goes, the others stay", one.Count == 2 && one[0x100] == 1 && one[0x200] == 2);
+        ByAddress.MakeRoom(one, 2, 0x300);
+        Check("full of who's there: all stay, one more than was asked for", one.Count == 2);
+        var sides = new ConcurrentDictionary<(nint, int), int> { [(0x100, 0)] = 1, [(0x100, 1)] = 1, [(Away, 1)] = 1 };
+        ByAddress.MakeRoom(sides, 3);
+        Check("by somebody and a side", sides.Count == 2 && !sides.ContainsKey((Away, 1)));
+        var pairs = new Dictionary<(nint, nint), int> { [(0x100, 0x200)] = 1, [(0x100, Away)] = 1, [(Away, 0x100)] = 1 };
+        ByAddress.MakeRoom(pairs, 3, (0x300, 0x100));
+        Check("by two: either gone and it goes", pairs.Count == 1 && pairs.ContainsKey((0x100, 0x200)));
+        var wrong = Enumerable.Range(0, 1024).ToDictionary(i => ((nint)0x100, i), i => i);
+        ByAddress.MakeRoom(wrong, 16);
+        Check("more than there can be of who's there: all of it", wrong.Count == 0);
+    }
+
     private static long time;
     private static bool telling;
     private static readonly Dictionary<nint, string> called = new();

@@ -33,6 +33,26 @@ internal static class ByAddress {
         return false;
     }
 
+    // ---- how many
+
+    /// <summary>Room for one more, <paramref name="next"/>: with <paramref name="most"/> of them already, those who aren't here any more are let
+    /// go of. Never everyone: with more people about than there was room for, all of it was thrown away and made again, for each of them,
+    /// every frame - a hole snapped shut, a jiggle started over, a bend went on twice.</summary>
+    internal static void MakeRoom<T>(IDictionary<nint, T> kept, int most, nint next = 0) => MakeRoom(kept, most, next, who => Presence.Has(who));
+
+    internal static void MakeRoom<TOther, T>(IDictionary<(nint, TOther), T> kept, int most, (nint, TOther) next = default) =>
+        MakeRoom(kept, most, next, key => Presence.Has(key.Item1));
+
+    /// <summary>(Two people's: one of them gone, and it goes.)</summary>
+    internal static void MakeRoom<T>(IDictionary<(nint, nint), T> kept, int most, (nint, nint) next = default) =>
+        MakeRoom(kept, most, next, key => Presence.Has(key.Item1) && Presence.Has(key.Item2));
+
+    private static void MakeRoom<TKey, T>(IDictionary<TKey, T> kept, int most, TKey next, Func<TKey, bool> here) {
+        if(kept.Count < most || kept.ContainsKey(next)) return;
+        foreach(var key in new List<TKey>(kept.Keys)) if(!here(key)) kept.Remove(key);
+        if(kept.Count >= Math.Max(most * 4, 1024)) kept.Clear();   // (more than there can be: something's wrong with it)
+    }
+
     private static T Kept<T>(T map, Action<T, Func<nint, bool>> drop) where T : class {
         lock(all) all.Add((new(map), (one, gone) => drop((T)one, gone)));
         return map;

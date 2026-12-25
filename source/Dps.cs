@@ -1199,7 +1199,9 @@ public sealed partial class Plugin {
         var length = along[count - 1] + tip;
         if(length < 0.01f || !float.IsFinite(length)) return;
         // (how long it is, m - for the head bobbing on it: Oral.cs)
-        if(dpsShaftMetres.Count > 64) { dpsShaftMetres.Clear(); dpsShaftRaw.Clear(); dpsShaftSeen.Clear(); }
+        ByAddress.MakeRoom(dpsShaftMetres, 64, from);
+        ByAddress.MakeRoom(dpsShaftRaw, 64, from);
+        ByAddress.MakeRoom(dpsShaftSeen, 64, from);
         var metres = length * size;
         dpsShaftRaw[from] = metres;
         // (eased: the measure moves about from frame to frame - with how deep it is, the shaft's own bounce, Customize+ -
@@ -1257,7 +1259,7 @@ public sealed partial class Plugin {
                 var mouthRoom = radius > 0.002f && float.IsFinite(radius) && mouthRooms.TryGetValue(on, out var seenRoom) ? seenRoom : 0f;
                 var want = mouthRoom > 0f ? Math.Clamp(mouthRoom / radius, MouthThinLeast, 1f) : MouthThinUsual - MouthThinThick * Math.Clamp(girth - 1f, 0f, 1f);
                 thin = mouthFitThin.TryGetValue(from, out var thinWas) && float.IsFinite(thinWas) ? thinWas + (want - thinWas) * 0.2f : want;
-                if(mouthFitThin.Count > 64) mouthFitThin.Clear();
+                ByAddress.MakeRoom(mouthFitThin, 64, from);
                 mouthFitThin[from] = thin;
                 if(DpsLogging(from, on)) dpsLog!.Append("  mouth: shaft ").Append(LogN(radius * 200f)).Append(" cm across, room ").Append(LogN(mouthRoom * 200f)).Append(" cm, thin ").Append(LogN(thin)).Append('\n');
                 MouthNote(on, (length - far) * size, weight, girth * thin);
@@ -1465,7 +1467,7 @@ public sealed partial class Plugin {
             if(bone == null) return;
             joints[i] = *bone;
         }
-        if(dpsLeft.Count > 64) dpsLeft.Clear();
+        ByAddress.MakeRoom(dpsLeft, 64, from);
         dpsLeft[from] = (renderFrame, joints, kept);
     }
 
@@ -1491,7 +1493,7 @@ public sealed partial class Plugin {
         for(var k = 0; k < 3; k++) if(k != along) across += Ratio(k) * 0.5f;
         if(!float.IsFinite(across)) return;
         across = Math.Clamp(across, 0.3f, 5f);
-        if(dpsAcrossAfter.Count > 64) dpsAcrossAfter.Clear();
+        ByAddress.MakeRoom(dpsAcrossAfter, 64, actor);
         dpsAcrossAfter[actor] = dpsAcrossAfter.TryGetValue(actor, out var was) ? was + (across - was) * 0.2f : across;
     }
 
@@ -1576,7 +1578,7 @@ public sealed partial class Plugin {
                 }
                 m.Shift[i] = shift; m.Turn[i] = own; m.Grow[i] = grow; m.Lean[i] = lean; m.CarriedTurn[i] = carriedTurn;
             }
-            if(dpsAfter.Count > 64) dpsAfter.Clear();
+            ByAddress.MakeRoom(dpsAfter, 64, actor);
             dpsAfter[actor] = m;
         } catch(Exception ex) { Log.Warning($"[dps] measure: {ex.Message}"); }
     }
@@ -1634,7 +1636,7 @@ public sealed partial class Plugin {
         var past = new float[2];
         foreach(var v in cloud.Vertices)
             if(v.Kind == ZoneKind.Penis && v.Chain is >= 0 and < 2 && float.IsFinite(v.T) && v.T - 1 > past[v.Chain]) past[v.Chain] = MathF.Min(v.T - 1, 0.6f);
-        if(dpsTips.Count > 64) dpsTips.Clear();
+        ByAddress.MakeRoom(dpsTips, 64, actor);
         dpsTips[actor] = (cloud, past);
     }
 

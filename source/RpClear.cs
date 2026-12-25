@@ -58,7 +58,8 @@ namespace GrabbySlappy {
                 if(item.P.Side == null || item.P.Placed || RpBulky(item.P.Rig) == 0) continue;
                 var who = (nint)item.P.Owner;
                 if(now - rpBulkAt.GetValueOrDefault(who) < 1000 || !ObjectAlive(who)) continue;
-                if(rpBulkAt.Count > 64) { rpBulkAt.Clear(); rpRooms.Clear(); }
+                ByAddress.MakeRoom(rpBulkAt, 64, who);
+                ByAddress.MakeRoom(rpRooms, 64, who);
                 rpBulkAt[who] = now;
                 RequestSkin(who);
                 if(skins.TryGetValue(who, out var cloud) && cloud.Done) RpRoomOf(who, cloud);

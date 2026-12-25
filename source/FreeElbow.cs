@@ -74,7 +74,7 @@ public sealed partial class Plugin {
             if(ObjectAlive(who)) One(who);
             else othersSwing.TryRemove(who, out _);
         foreach(var remote in remotes.Values) One(remote.Owner);
-        if(freeArms.Count > 64) freeArms.Clear();
+        ByAddress.MakeRoom(freeArms, 64);
 
         void One(nint who) {
             if(who == 0 || !freeSwung.Add(who)) return;

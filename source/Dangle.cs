@@ -374,7 +374,7 @@ public sealed partial class Plugin {
         var count = Math.Min(pose->Skeleton->Bones.Length, pose->ModelPose.Length);
         if(count <= 0 || count > 4096) return;
         if(!looseRuns.TryGetValue(actor, out var run)) {
-            if(looseRuns.Count > 64) looseRuns.Clear();
+            ByAddress.MakeRoom(looseRuns, 64, actor);
             looseRuns[actor] = run = new LooseRun { Body = new Body { Actor = actor } };
         }
         // (other parts, or a moment away: everything hangs still to begin with)

@@ -61,7 +61,7 @@ public sealed partial class Plugin {
             // (an actor of yours: its own offset off - this is where it stands now)
             if(ActorOfMine(done.Mover) is { } mine) { mine.Offset = Vector3.Zero; mine.Turn = 0f; }
             var place = new ScenePlace { At = (Vector3)obj->Position + done.By, Rotation = obj->Rotation + done.Turn };
-            if(scenePlaces.Count > 64) scenePlaces.Clear();
+            ByAddress.MakeRoom(scenePlaces, 64, done.Mover);
             scenePlaces[done.Mover] = place;
             ScenePlaceApply(done.Mover, place);
         }

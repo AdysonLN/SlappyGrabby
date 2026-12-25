@@ -525,7 +525,7 @@ public sealed partial class Plugin {
         // while no face is being worn, and kept too - the expressions go on top of that face, not the game's plain one)
         var shape = saved.Offsets;
         if(changedRig || shape == null) {
-            if(faceShapes.Count > 64) faceShapes.Clear();
+            ByAddress.MakeRoom(faceShapes, 64, actor);
             // (no moves of its own learned off the face as it was then: that was whatever the face was doing - an emote's
             // smile, a face pose, last moment's expression - and it stayed under every expression after, a smirk at low
             // strength. Customize+'s moves go on after ours anyway; the face's sizes are still kept, below)
@@ -840,7 +840,7 @@ public sealed partial class Plugin {
         var want = faceMoods.TryGetValue(actor, out var m) && RollsEyes(m) ? Math.Clamp(m.Show * (1f - m.KissHide) * (m.Idle ? 1f - m.Sign.Weight : 1f) * (1f - m.GameFace), 0f, 1f) : 0f;
         if(!eyesRolled.TryGetValue(actor, out var was)) {
             if(want <= 0f) return 0f;
-            if(eyesRolled.Count > 64) eyesRolled.Clear();
+            ByAddress.MakeRoom(eyesRolled, 64, actor);
             was = (0f, now);
         }
         var step = (float)Math.Clamp(now - was.At, 0, 0.1) * 5f;
@@ -864,7 +864,7 @@ public sealed partial class Plugin {
         var (weight, at) = eyesOnTarget.TryGetValue(actor, out var was) ? was : (0f, now);
         var dt = (float)Math.Clamp(now - at, 0, 0.1);
         weight = Math.Clamp(weight + (on ? 1f : -1f) * dt * 4f, 0f, 1f);
-        if(eyesOnTarget.Count > 64) eyesOnTarget.Clear();
+        ByAddress.MakeRoom(eyesOnTarget, 64, actor);
         if(weight > 0f || on) eyesOnTarget[actor] = (weight, now); else eyesOnTarget.Remove(actor);
         return SmoothStep(weight);
     }

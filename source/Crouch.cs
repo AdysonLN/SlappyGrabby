@@ -224,7 +224,7 @@ public sealed partial class Plugin {
     private void NoteCrouchPosed(nint who, bool posed, bool more = false) {   // (more: on top of what it's been already this frame)
         if(!posed) return;   // (nothing put back or crouched: the hands start as ever)
         if(!crouchPosed.TryGetValue(who, out var had)) {
-            MakeRoom(crouchPosed, 32);
+            ByAddress.MakeRoom(crouchPosed, 32, who);
             had = (0, new HashSet<int>());
         }
         if(!more || had.Frame != renderFrame) had.Bones.Clear();
@@ -241,7 +241,7 @@ public sealed partial class Plugin {
     private unsafe void NoteCrouchShift(nint who, Body body, hkaPose* pose, float level) {
         if(level <= 0.001f) { crouchShift.Remove(who); return; }
         if(!crouchShift.TryGetValue(who, out var s)) {
-            MakeRoom(crouchShift, 32);
+            ByAddress.MakeRoom(crouchShift, 32, who);
             s = (0, new hkQsTransformf[3], new hkQsTransformf[3]);
         }
         for(var k = 0; k < 3; k++) {
@@ -286,7 +286,7 @@ public sealed partial class Plugin {
         // (actors of your own: as far down as their panel has them - GPose's wheel, there, if it's moved them)
         foreach(var a in actorsShown)
             if(ObjectAlive(a.Address) && !crouchedEarly.Contains(a.Address) && !(Client.IsGPosing && gposeCrouchLevels.ContainsKey(a.Address))) CrouchOne(a.Address, a.Crouch, now);
-        if(crouchSeen.Count > 64) crouchSeen.Clear();
+        ByAddress.MakeRoom(crouchSeen, 64);
     }
 
     /// <summary><paramref name="fromStart"/> (before the hands): every bone put back as the game had it first - a pose the

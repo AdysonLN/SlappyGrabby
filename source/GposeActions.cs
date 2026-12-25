@@ -106,7 +106,7 @@ public sealed partial class Plugin {
     private static string[]? sceneHoldNames;
     internal int SceneHoldPick(nint giver, nint receiver) => sceneHoldPicks.TryGetValue((giver, receiver), out var step) ? Math.Clamp(step, 0, SideKinds.Length - 1) : 0;
     internal void SceneHoldPickSet(nint giver, nint receiver, int step) {
-        if(sceneHoldPicks.Count > 32) sceneHoldPicks.Clear();
+        ByAddress.MakeRoom(sceneHoldPicks, 32, (giver, receiver));
         sceneHoldPicks[(giver, receiver)] = step;
     }
 

@@ -782,7 +782,7 @@ public sealed partial class Plugin {
                 var shared = KissLean(kisser, met, -(along * cos - Vector3.UnitY * sin), w, tilt + tipped, 1f, legs);
                 kissLegsTiptoe = share.Tiptoe == 2;
                 if(shared) {
-                    if(share.TheirLegs) { if(kissLegTargets.Count > 64) kissLegTargets.Clear(); kissLegTargets[target] = renderFrame; }
+                    if(share.TheirLegs) { ByAddress.MakeRoom(kissLegTargets, 64, target); kissLegTargets[target] = renderFrame; }
                     KissLean(target, met, -(-along * cos + Vector3.UnitY * sin), w, tipped + tilt, 1f, share.TheirLegs);
                 }
                 kissLegsTiptoe = false;
@@ -804,7 +804,7 @@ public sealed partial class Plugin {
         if(!SkinPointNow(BodyFor(target), tPose, cloud, cloud.Vertices[vertex], out var spot, out var normal)) return;
         // (the spot the lips go to: glided to - slid over the skin with the middle button, or moved to another, they travel
         // there; kept against the kissed one's own body, so it goes with them)
-        if(kissSpots.Count > 64) kissSpots.Clear();
+        ByAddress.MakeRoom(kissSpots, 64, kisser);
         if(kissSpots.TryGetValue(kisser, out var shown) && shown.Target == target && shown.Frame >= renderFrame - 2) {
             var k = 1f - MathF.Exp(-Math.Clamp(lastDt, 0.001f, 0.1f) * 9f);
             spot = shown.At + (spot - shown.At) * k;
@@ -868,7 +868,7 @@ public sealed partial class Plugin {
 
     private unsafe bool KissShare(nint kisser, nint target, Vector3 mine, Vector3 theirs, bool legs, out KissShared found) {
         found = default;
-        if(kissShares.Count > 64) kissShares.Clear();
+        ByAddress.MakeRoom(kissShares, 64, kisser);
         // (kept while the two stand where they stood: mouths move as they lean in - where they stand doesn't)
         if(kissShares.TryGetValue(kisser, out var had) && had.Target == target && had.Legs == legs && had.Frame >= renderFrame - 30 &&
            (!had.Ok || had.Found.TheirLegs == (KissCrouchOf(target) && CrouchLevelOf(target) <= 0.001f && !Seated(target) && !carryPosed.Contains(target) && !carryCarriers.Contains(target))) &&
@@ -988,7 +988,7 @@ public sealed partial class Plugin {
         // (not found this frame: as they were a moment ago - not the face's usual spot for a frame and back)
         if(read is not { } raw) return recent ? was.Local : guess;
         var local = recent && Vector3.Distance(was.Local, raw) < 0.1f * unit ? was.Local + (raw - was.Local) * MathF.Min(1f, Math.Clamp(lastDt, 0f, 0.1f) / KissLipsEase) : raw;
-        if(kissLipsSteady.Count > 64) kissLipsSteady.Clear();
+        ByAddress.MakeRoom(kissLipsSteady, 64, actor);
         kissLipsSteady[actor] = (renderFrame, local, raw);
         return local;
     }

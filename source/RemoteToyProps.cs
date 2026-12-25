@@ -313,7 +313,7 @@ public sealed partial class Plugin {
         if(!skins.TryGetValue(actor, out var cloud) || !cloud.Done) return false;
         var chain = mode == PenisFlaccid ? 1 : 0;
         if(!ringSkins.TryGetValue(actor, out var known) || known.Cloud != cloud || known.Chain != chain || MathF.Abs(known.At - along) > 0.002f) {
-            if(ringSkins.Count > 16) ringSkins.Clear();
+            ByAddress.MakeRoom(ringSkins, 16, actor);
             ringSkins[actor] = known = new RingSkin { Cloud = cloud, Chain = chain, At = along, Here = RingPoints(cloud, chain, along), On = RingPoints(cloud, chain, MathF.Min(along + 0.12f, 1f)) };
         }
         if(known.Here.Length < 8 || known.On.Length < 8) return false;
@@ -412,7 +412,7 @@ public sealed partial class Plugin {
     private void VibeSound((nint, int) key, Vector3 at, float strength, nint source) {
         var now = clock.Elapsed.TotalSeconds;
         if(vibeSoundNext.TryGetValue(key, out var next) && now < next) return;
-        if(vibeSoundNext.Count > 64) vibeSoundNext.Clear();
+        ByAddress.MakeRoom(vibeSoundNext, 64, key);
         vibeSoundNext[key] = (now - next < 0.1 ? next : now) + VibePieceGap;
         PlaySound($"vibe_{toyRandom.Next(1, VibePieces + 1)}", at, 0.2f + 0.7f * Math.Clamp(strength, 0f, 1f), source: source);
     }
@@ -430,7 +430,7 @@ public sealed partial class Plugin {
                 var rest = Vector3.Zero;
                 foreach(var v in cloud.Vertices)
                     if(v.Kind == ZoneKind.Breasts && v.PartBone.EndsWith("_l", StringComparison.Ordinal) && v.Rest.Z > best) { best = v.Rest.Z; rest = v.Rest; }
-                if(toyNippleRest.Count > 128) toyNippleRest.Clear();
+                ByAddress.MakeRoom(toyNippleRest, 128, actor);
                 toyNippleRest[actor] = known = (cloud, rest);
             }
             if(known.Tip != Vector3.Zero && NippleSpotNow(actor, known.Tip, side, out point, out outWay, 0.002f)) return true;

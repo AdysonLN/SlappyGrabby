@@ -67,7 +67,7 @@ public sealed partial class Plugin {
         ActorFluidsOnClimax(actor);   // (an actor of yours: its liquids)
         // (in their own climax, fingering themselves: its coming is this one - shown already, with the rest of it)
         if(soloRuns.TryGetValue(actor, out var going) && !going.SpasmOnly && clock.Elapsed.TotalSeconds - going.At < SoloLength) return;
-        if(soloRuns.Count > 32) soloRuns.Clear();
+        ByAddress.MakeRoom(soloRuns, 32, actor);
         soloRuns[actor] = new SoloRun { At = clock.Elapsed.TotalSeconds, SpasmOnly = true };
     }
 
@@ -165,7 +165,7 @@ public sealed partial class Plugin {
             // (a new one - or theirs already going as they came into view: from as far in as it is)
             if(count != remote.SoloSeqSeen && remote.Owner != 0) {
                 remote.SoloSeqSeen = count;
-                if(soloRuns.Count > 32) soloRuns.Clear();
+                ByAddress.MakeRoom(soloRuns, 32, remote.Owner);
                 soloRuns[remote.Owner] = new SoloRun { At = clock.Elapsed.TotalSeconds - Math.Clamp(elapsed, 0, SoloLength) };
             }
         } else if(remote.SoloSeqSeen != -1) {

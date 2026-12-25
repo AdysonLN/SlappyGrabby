@@ -55,7 +55,7 @@ public sealed partial class Plugin {
         if(from == 0) return false;
         if(!DpsChain(from, out _)) return true;
         var shown = PenisShown(from);
-        if(shown is { } now) { if(oralPenisWas.Count > 64) oralPenisWas.Clear(); oralPenisWas[from] = now; }
+        if(shown is { } now) { ByAddress.MakeRoom(oralPenisWas, 64, from); oralPenisWas[from] = now; }
         else if(oralPenisWas.TryGetValue(from, out var was)) shown = was;
         return DrawnFemale(from) && shown != true;
     }
@@ -209,7 +209,7 @@ public sealed partial class Plugin {
         foreach(var o in list) {
             if(o.From == 0 || o.On == 0 || o.From == o.On) continue;
             if(!oralRuns.TryGetValue((o.From, o.On), out var run) || run.Lick != o.Lick) {
-                if(oralRuns.Count > 32) oralRuns.Clear();
+                ByAddress.MakeRoom(oralRuns, 32, (o.From, o.On));
                 oralRuns[(o.From, o.On)] = run = new OralRun();
             }
             run.Lick = o.Lick; run.MouthHole = o.MouthHole; run.Set = o.Set; run.Frame = renderFrame;
@@ -320,7 +320,7 @@ public sealed partial class Plugin {
                     continue;
                 }
                 if(legs) {
-                    if(oralLegs.Count > 64) oralLegs.Clear();
+                    ByAddress.MakeRoom(oralLegs, 64, on);
                     oralLegs[on] = (renderFrame, w);
                 }
                 if(!run.Lick) {
@@ -343,7 +343,7 @@ public sealed partial class Plugin {
                 }
                 // the mouth: ajar, the tongue out the whole lick - waved down and up with each (MouthFace.cs)
                 if(!mouthStates.TryGetValue(on, out var m)) {
-                    MakeRoom(mouthStates, 16);
+                    ByAddress.MakeRoom(mouthStates, 16, on);
                     mouthStates[on] = m = new MouthState();
                 }
                 m.Want = 0.4f * w;   // (the lips about 2.4 cm apart, as a lick animation has them)

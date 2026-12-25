@@ -36,7 +36,7 @@ public sealed partial class Plugin {
         var (enabled, atCm, giveCm) = KnotSettingsOf(from);
         if(!enabled || atCm <= 0.05f || weight < 0.3f) { knots.Remove((from, on)); return (0f, 0f, 0f); }
         if(!knots.TryGetValue((from, on), out var s)) {
-            if(knots.Count > 32) knots.Clear();
+            ByAddress.MakeRoom(knots, 32, (from, on));
             // (already past it when it starts: in)
             knots[(from, on)] = s = new KnotHold { In = far < atCm / 100f / size };
         }

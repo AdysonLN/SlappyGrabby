@@ -25,7 +25,7 @@ public sealed partial class Plugin {
     private float HoleWetness((nint On, int Which) hole, double now, float add = 0f) {
         var (wet, at) = holeWet.TryGetValue(hole, out var known) ? known : (0f, now);
         wet = Math.Clamp(wet - (float)((now - at) / WetDriesIn) + add, 0f, 1f);
-        if(holeWet.Count > 32) holeWet.Clear();
+        ByAddress.MakeRoom(holeWet, 32, hole);
         holeWet[hole] = (wet, now);
         return wet;
     }

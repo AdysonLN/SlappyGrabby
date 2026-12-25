@@ -130,7 +130,7 @@ public sealed partial class Plugin {
     private unsafe void RpMouthWanted(nint who) {
         var now = Environment.TickCount64;
         if(!rpMouths.TryGetValue(who, out var mine)) {
-            if(rpMouths.Count > 64) rpMouths.Clear();
+            ByAddress.MakeRoom(rpMouths, 64, who);
             rpMouths[who] = mine = new RpMouthRead { Looked = now - 5000 };
         }
         if(now - mine.Looked < (mine.Shape == null ? 400 : 2000)) return;

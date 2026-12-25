@@ -483,7 +483,7 @@ public sealed partial class Plugin {
         if(known && (had.Skin || !LeanSkinKnown(who)) && (form == null || had.Form is { } was && was.Like(form))) return had.Sole;
         var under = LeanSkinUnder(who, side);
         if(under == null && form == null) return new LeanSole(.26f, .1f, .1f);
-        if(leanSoles.Count > 48) leanSoles.Clear();
+        ByAddress.MakeRoom(leanSoles, 48, (who, side));
         leanSoles[(who, side)] = had = (form, under != null || LeanSkinKnown(who), LeanSoleOf(under ?? LeanUnderOf(form!)));
         return had.Sole;
     }
@@ -882,7 +882,7 @@ public sealed partial class Plugin {
     /// <summary>Someone, as they stand there: from each bone to the next (the world's), and how thick round it.</summary>
     private (Vector3 A, Vector3 B, float Thick)[] LeanSkinOf(nint who) {
         if(!leanSkins.TryGetValue(who, out var its)) {
-            if(leanSkins.Count > 64) leanSkins.Clear();
+            ByAddress.MakeRoom(leanSkins, 64, who);
             leanSkins[who] = its = new LeanSkin();
         }
         if(its.Frame != renderFrame) (its.Frame, its.Skin) = (renderFrame, LeanSkinMade(who, its));

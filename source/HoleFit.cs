@@ -26,7 +26,7 @@ public sealed partial class Plugin {
     private void HoleFitNote(nint on, int which, float radius) {
         if(which is not (0 or 1) || !(radius > 0.002f) || !float.IsFinite(radius)) return;
         if(!holeFitted.TryGetValue((on, which), out var f)) {
-            if(holeFitted.Count > 128) holeFitted.Clear();
+            ByAddress.MakeRoom(holeFitted, 128, (on, which));
             holeFitted[(on, which)] = f = new HoleFitted { Radius = radius };
         }
         f.Radius += (radius - f.Radius) * 0.2f;

@@ -238,7 +238,7 @@ public sealed partial class Plugin {
     /// <summary>The record of what was written to a character's arms (yours, or a paired player's).</summary>
     private Body HandBody(nint actor) {
         if(!handBodies.TryGetValue(actor, out var body)) {
-            MakeRoom(handBodies, 128);
+            ByAddress.MakeRoom(handBodies, 128, actor);
             handBodies[actor] = body = new Body { Actor = actor };
         }
         return body;
@@ -1759,7 +1759,7 @@ public sealed partial class Plugin {
         if(on) foreach(var key in oralRuns.Keys) if(key.From == actor || key.On == actor) { on = false; break; }
         var look = twistLook.TryGetValue(actor, out var was) ? was : 0f;
         look = Math.Clamp(look + (on ? 1f : -1f) * Math.Clamp(dt, 0f, 0.1f) * 4f, 0f, 1f);
-        if(twistLook.Count > 64) twistLook.Clear();
+        ByAddress.MakeRoom(twistLook, 64, actor);
         if(look > 0f) twistLook[actor] = look; else twistLook.Remove(actor);
         return SmoothStep(look);
     }
@@ -1837,7 +1837,7 @@ public sealed partial class Plugin {
         // (eased toward it; on only as much as the hands are - let go, it comes back with the arm, never left behind)
         var had = handsTwist.TryGetValue(actor, out var was) ? was : 0f;
         var eased = had + (want - had) * (1 - MathF.Exp(-Math.Clamp(dt, 0f, 0.1f) * 5f));
-        if(handsTwist.Count > 64) handsTwist.Clear();
+        ByAddress.MakeRoom(handsTwist, 64, actor);
         handsTwist[actor] = eased;
         var now = eased * most;
         var lean = local && Objects.LocalPlayer?.Address == actor ? ArmTrunkNow(hands, actor, on, dt) : ToldLeanNow(hands, actor, on, dt);
@@ -1845,7 +1845,7 @@ public sealed partial class Plugin {
         // the spine as it is now: the game's (or the legs', this frame) - or, frozen since our turn last frame, as it was before it
         var root = BoneIndex(body, pose, TwistJoints[0]);
         if(root < 0) return false;
-        if(!twistWritten.TryGetValue(actor, out var written)) { if(twistWritten.Count > 64) twistWritten.Clear(); twistWritten[actor] = written = new(); }
+        if(!twistWritten.TryGetValue(actor, out var written)) { ByAddress.MakeRoom(twistWritten, 64, actor); twistWritten[actor] = written = new(); }
         var tree = Subtree(body, pose, root);
         var bases = new Dictionary<int, hkQsTransformf>(tree.Length);
         foreach(var index in tree) {
@@ -1927,7 +1927,7 @@ public sealed partial class Plugin {
         // (once a frame: posed again this frame - the held ones' arms, after - its put-back below would undo the bend, and
         // leave the fingering arm where the bend took it)
         if(bendFrame.TryGetValue(actor, out var ranIn) && ranIn == renderFrame) return false;
-        if(bendFrame.Count > 64) bendFrame.Clear();
+        ByAddress.MakeRoom(bendFrame, 64, actor);
         bendFrame[actor] = renderFrame;
         // a frozen pose still bent from last frame: put back first - everything below goes by the body unbent
         int[]? tree = spine[0] >= 0 ? Subtree(body, pose, spine[0]) : null;
@@ -1998,10 +1998,10 @@ public sealed partial class Plugin {
         eased += Math.Clamp((goal - eased) * (1 - MathF.Exp(-easeStep * 4f)), -BendSpeed * easeStep, BendSpeed * easeStep);
         var now = eased;
         if(most <= 0.001f && eased < 0.002f) fingerBend.Remove(actor);
-        else { if(!had && fingerBend.Count > 64) fingerBend.Clear(); fingerBend[actor] = (kept, eased); }
+        else { ByAddress.MakeRoom(fingerBend, 64, actor); fingerBend[actor] = (kept, eased); }
         if(now < 0.002f || tree == null) { bendWritten.Remove(actor); return false; }
         // the spine as it is now - the game's (or the crouch's, this frame), put back above if frozen since last frame's bend
-        if(written == null) { if(bendWritten.Count > 64) bendWritten.Clear(); bendWritten[actor] = written = new(); }
+        if(written == null) { ByAddress.MakeRoom(bendWritten, 64, actor); bendWritten[actor] = written = new(); }
         var bases = new Dictionary<int, hkQsTransformf>(tree.Length);
         foreach(var index in tree) {
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
