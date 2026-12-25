@@ -271,6 +271,7 @@ public sealed partial class Plugin {
         public SolvedArm Goal;
         public SolvedArm? From;     // the arm it goes over from, while it does
         public float Share;         // how far over it is
+        public bool Quick;          // ...for a click, not by itself: somebody waits for it
         public SolvedArm Shown;     // the arm as last drawn
         public float Weight;        // how far along its way the arm was last shown
         public float Hung = 1;      // how far the fingers have gone over to it from the animation
@@ -279,7 +280,7 @@ public sealed partial class Plugin {
 
         /// <summary>Over to another arm, from the one that's shown.</summary>
         public void Leave() {
-            (From, Share) = (Shown, 0);
+            (From, Share, Quick) = (Shown, 0, false);
             Over.Release();
             Aim.Release();
             Flow.Anew();
@@ -330,6 +331,7 @@ public sealed partial class Plugin {
         public ArmReach? Offer;     // ...so it can from the lean that's been found
         public Vector3 For;         // the spot the last question was for
         public (int Vertex, float For) Rests;   // where it's sent, and since when, seconds
+        public int Click;           // the vertex it was clicked to, till it's dragged from there: then -1
 
         public ArmWork Work => Scene.Work(side);
         /// <summary>It has an arm: its palm is held where one gets to, or its fingertips reach out.</summary>
@@ -392,6 +394,7 @@ public sealed partial class Plugin {
     private readonly ArmHand?[] armHands = new ArmHand?[2];
     private const float ArmReachTime = 0.4f;   // seconds to take hold this way: round the body it's further than straight over
     private const float ArmOverLeast = 0.15f, ArmOverMost = 1.25f;   // ...from one arm to another, at least and at most
+    private const float ArmHurry = 3, ArmClickFor = 0.5f;   // how many times harder a hand is pushed there for a click than when it goes over by itself, and seconds a click counts as that
     private const float ArmAstrayFor = 0.5f;   // ...a hand whose arm was lost goes on to where that was, while another is looked for: not back at once, and there again a moment later
     private const float ArmHangTime = 0.25f;   // ...and for its fingers to go over from the animation, on to another arm before it was there
     private readonly ArmTrunk armTrunk = new();
@@ -706,6 +709,7 @@ public sealed partial class Plugin {
             mine.Anew();
             (mine.Gone, mine.Tips) = (mine.Pose != null, null);
         }
+        if(mine.Hold != hold) mine.Click = hold.ClickedVertex;
         mine.Hold = hold;
         mine.Back = hold.Releasing;
         if(mine.Gone && hold.Weight <= 0 && mine.From == null) {
@@ -737,6 +741,7 @@ public sealed partial class Plugin {
         if(holds) {
             var (was, tips) = (mine.State, mine.Tips);
             mine.Ask = new(spot * rootScale, outward, fingers);
+            if(mine.Click != hold.ClickedVertex) mine.Click = -1;
             mine.Rests = (hold.ClickedVertex, mine.Rests.Vertex == hold.ClickedVertex ? mine.Rests.For + dt : 0);
             if(news.Holds) {
                 (mine.State, mine.Tips) = (news.State, news.Tips);
@@ -745,7 +750,10 @@ public sealed partial class Plugin {
                 mine.Halts = over && mine.Going.Moves;
                 if(mine.Halts) mine.Gone = true;
                 else if(mine.Has) {
-                    if(over && mine.Weight > 0) mine.Leave();
+                    if(over && mine.Weight > 0) {
+                        mine.Leave();
+                        mine.Quick = mine.Click >= 0 && mine.Rests.For < ArmClickFor;
+                    }
                     else if(over) {
                         mine.Aim.Release();
                         mine.Way.Release();
@@ -823,7 +831,7 @@ public sealed partial class Plugin {
             mine.Way.Keep(model);
             left.Write(rig, frame, model, metres);
             var start = rig.Read(model, metres);
-            if(mine.Over.Found) mine.Share = mine.Over.Go(mine.Share, halts ? 0 : 1, dt, start, model, metres, arm, ArmOverLeast, ArmOverMost);
+            if(mine.Over.Found) mine.Share = mine.Over.Go(mine.Share, halts ? 0 : 1, dt, start, model, metres, arm, ArmOverLeast, ArmOverMost, mine.Quick ? ArmHurry : 1);
             if(mine.Share > 0) shown = mine.Over.Write(mine.Share, start, arm, model, metres, mine.Flow, dt);
             else (shown = mine.Flow.Next(frame, left, dt)).Write(rig, frame, model, metres);
             // (it left with its fingers partly the animation's, still on its way there or back: the rest of the way from there)
@@ -831,11 +839,11 @@ public sealed partial class Plugin {
             if(mine.Hung < 1) mine.Way.Hang(mine.Hung, model);
             if(mine.Share >= 1) mine.From = null;
         } else if(lies) {
-            var came = mine.Way.Found || mine.Over.Found;   // (only just: it comes to a stand)
+            var came = mine.Way.Found ? mine.Way.Pushing : mine.Over.Found ? mine.Over.Pushing : 0;   // (only just: it comes to a stand)
             mine.Way.Release();
             mine.Over.Release();
             mine.Hung = 1;
-            (shown = mine.Flow.Next(frame, arm, dt, pushed: came ? ArmPath.Pushed : mine.Aim.Eases ? ArmFlow.Push : 0)).Write(rig, frame, model, metres);
+            (shown = mine.Flow.Next(frame, arm, dt, pushed: came > 0 ? came : mine.Aim.Eases ? ArmFlow.Push : 0)).Write(rig, frame, model, metres);
         } else {
             if(!mine.Way.Found) hold.Weight = mine.Weight;
             WayGoes(hold, mine.Way, mine.Weight, halts, dt, frame, model, metres, arm);
@@ -850,7 +858,7 @@ public sealed partial class Plugin {
     private static void WayGoes(HandHold hold, ArmPath way, float was, bool halts, float dt, in ArmFrame frame, Matrix4x4[] model, in Matrix4x4 metres, in SolvedArm to) {
         if(!way.Found) return;
         var back = hold.Releasing || hold.Away;
-        hold.Weight = way.Go(was, halts ? 0 : back ? -1 : 1, dt, frame, model, metres, to, back ? ReleaseTime : ArmOverLeast, ArmOverMost);
+        hold.Weight = way.Go(was, halts ? 0 : back ? -1 : 1, dt, frame, model, metres, to, back ? ReleaseTime : ArmOverLeast, ArmOverMost, back ? 1 : ArmHurry);
     }
 
     private const float ArmTwistStrain = 1.2f;   // (how far past easy a joint may go for an elbow swung by hand: what a pair's plugin still shows, ArmTold.cs)
