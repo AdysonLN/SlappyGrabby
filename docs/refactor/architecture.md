@@ -1,6 +1,6 @@
 # Architecture after the refactor (stages 0 to 2)
 
-This describes `main` at **2f16f9b**. Where this text and the code differ, the code is right.
+This describes `main` at **51dea60**. Where this text and the code differ, the code is right.
 
 Start with [README.md](README.md). Not repeated here: why ([decisions.md](decisions.md)), each fix ([fixes.md](fixes.md)), numbers ([performance.md](performance.md)), bringing a branch over and how to add things ([porting.md](porting.md)), the suites and game checks ([testing.md](testing.md)).
 
@@ -334,6 +334,7 @@ File: `Skeletons.cs`. Commits `cd92091`, `68d9f00`, `9bbc637`, `beb28bf`, `cd1d7
 | `SyncMessages` | `SyncMessages.cs` | Joins incoming messages. Longer than 128 KB: left out |
 | `StandardMovement` | `StandardMovement.cs` | The only switch between legacy and standard movement. Reasons: `StandardWhy`. `LegacyWasOnOf` remembers what to put back |
 | `SharedClimax`, `FightSparring` | same names | Rules without the game in them, tested offline |
+| `SlapQueue` | `SlapQueue.cs` (`0773371`) | Which click's slap goes when: each hand waits for its own last one, one click waits per hand. What may be slapped is asked in `Interaction.cs`: `GrabAllowed`, `SlapAllowed`, `SlapStillMeant`. Which of your own arms the mouse goes through: `ArmsNotThere`, for both ways of picking |
 | `DrawnBone`, `LegsDrawn`, `ShaftsDrawn`, `SoftSpacing`, `SweptSpots` | same names | Geometry without the game in it. For a shaft's joints as drawn, ask `ShaftJoints` |
 | `PoseRecorder`, `PoseFile` | `PoseRecord.cs`, `PoseFile.cs` | Pose recordings |
 | `GatedLog` | `GatedLog.cs` | `Log.Trace(area, text)` is only written with logging on |
@@ -390,7 +391,7 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 
 ### Structure and limits.txt
 
-`tests/Structure` reads the source and counts. **Numbers may only fall.** At the first count (`cd2f2c2`) and at c4f2c2b:
+`tests/Structure` reads the source and counts. **Numbers may only fall.** At the first count (`cd2f2c2`) and at 51dea60:
 
 | Counted | First | Now |
 |---|---|---|
@@ -429,7 +430,7 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 
 ### The other suites that guard a rule
 
-All 31 are listed with what each guards in [testing.md, section 5](testing.md#5-the-suites-and-what-each-guards). Three points that are easy to miss:
+All 32 are listed with what each guards in [testing.md, section 5](testing.md#5-the-suites-and-what-each-guards). Three points that are easy to miss:
 
 - `Presence` checks by the source's text that `Pose`, `MinionPose` and `FacePose` ask before they read. `Root` isn't checked.
 - `Garbage` fails when a step is removed, until `-- write`. An added step fails only if it leaves something. Write then too, so that the number of steps is right.
@@ -516,6 +517,7 @@ Whole files, what was in `Plugin.cs`, and methods that are gone: [porting.md](po
 | `HandPreviewNative.cs`: `ghostTroubles`, `nativeGhostRetryAt`, `ghostDrawProblem` | `OverlayGate.cs` |
 | `HandPreviewNative.cs`: swapping its renderer | `OverlaySwap.cs` |
 | `RenderOrder.cs`: `renderOrderAt` | `OrderLooks.cs` |
+| `Interaction.cs`: `slapNextAt`, `SlapGap`, `SlapUnderWay` | `SlapQueue.cs`, `SlapsSwinging` |
 | `WeaponFollow.cs`: `WeaponBearers`, `weaponOwners` | `WeaponsNoteOf`, `FirstTouch.cs` |
 | `toyboxBroken`, `remoteToyBroken`, `phoneLightFailed`, `soundBroken`, `soundDeviceWatchOff`, `walkProblem` | `Retry` and `Retries` |
 | `WalkWithPair.cs`: the calls of `GposeTick`, `HoldPoseTick`, `SlapBackTick` and three more in `UpdateWalkWithPair` | Steps of their own in `UiOn`, `Frame.cs` (`9f80e9f`) |

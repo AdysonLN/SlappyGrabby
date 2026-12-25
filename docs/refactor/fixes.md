@@ -1,6 +1,6 @@
 # Fixes and improvements
 
-What the refactor fixed, improved, changed and removed, as of `main` at `2f16f9b`: stages 0 and 1, the steps of stage 2, and what was fixed since. Start with [README.md](README.md). The full list of game checks still owed is in [testing.md](testing.md#9-not-checked-in-the-game-yet).
+What the refactor fixed, improved, changed and removed, as of `main` at `51dea60`: stages 0 and 1, the steps of stage 2, and what was fixed since. Start with [README.md](README.md). The full list of game checks still owed is in [testing.md](testing.md#9-not-checked-in-the-game-yet).
 
 What Slappy (`e81d70f`) and upstream 0.1.1885 (`4787f92`) brought themselves is not listed here.
 
@@ -140,6 +140,10 @@ Game 2 also resized the window and went in and out of GPose with a preview and s
 | A hand resting on a partner in a DPS never went back there after a slap | The slap counted as your own choice to leave | It rests again, 3 s after it set off at the earliest | `03bfa75` | Reading |
 | A hand laid on somebody kneeling lifted them by up to 12 cm. Kneeling yourself, any hand of yours did it to you | The knees are set on the floor by where the bones were left last frame. A second user of that record had overwritten it with the pose before the kneel | What the legs go by is kept apart (`LegsDrawn`). From PR #111 by CalandraH, unchanged | `18e2bb6` | Test: LegsDrawn. It proves the class, not its use in `KissLegsApply` |
 | A held body part, tail, ear or lock of hair was twisted when the skeleton changed (race, a mod's bones) | How its bones stood was kept by bone number, and those were other bones now | Kept with the skeleton. The part is taken again as the new one has it | `cd1d746` | Test: Skeleton, for the body. Tails, ears and hair: Reading |
+| A click held on somebody as their "no touching" arrived, or as combat or a duty began, still slapped them | Each of those lets go of the click, and letting go of a click is a slap | Asked as the button comes up (`SlapAllowed`): grabbing allowed now, them still there, their Touch, for hair their hair too. `GrabAllowed` is the part that doesn't depend on keys | `2531ca0` | Test: SlapQueue. Found by reading |
+| Letting go of a grab as the other hand set off for a slap: that slap never landed, and pairs weren't told of it any more | `ReleaseHands` let go of both hands. In its first frame a slap has weight 0, and at 0 a hand let go of is dropped | It leaves the other hand's slap alone until that has landed. Nor is that slap taken for a hand resting on the same spot | `5ba4b44` | Test: SlapQueue. Found by reading |
+| A click was lost while either hand's slap was still on its way | One time and one check for both hands | Each hand waits only for its own slap, and one click a hand is kept until that has landed, 0.6 s at most (`SlapQueue`). From PR #114 by Nyotee, with changes: [decisions.md, 13](decisions.md#13-open-upstream-pull-requests) | `0773371` | Test: SlapQueue, for which click goes when and what is asked before. Mouse and picking: Reading |
+| A hand hardly back from a slap, sent to another part, let go of the part it had slapped, even while the other hand held it: a cheek just grabbed lost its squeeze | `LetPartGo` didn't ask whether the hold was a slap. A slap pulls nothing | It leaves slaps out | `51dea60` | Test: SlapQueue, whose check failed before. Found by reading |
 
 The thumb's tip bending the wrong way on skin (#97) had got lost in an earlier merge. It was put back by hand in the merge `183b102`. Reading only.
 
@@ -346,6 +350,7 @@ Step 2.6. These change nothing a player should see. **No time was measured for a
 14. **Shots land on your own face** in first person (`a25f3c4`).
 15. **Keep Customize+ spacing** is a new option, off by default (`4fb0444`).
 16. **A message in the chat** when an auto pair's choices are forgotten past 500 (`762e9f1`).
+17. **Both hands slap at once**, and a click too soon for its hand goes as that hand's last slap lands. The second button within 0.5 s of the first one's press slaps too, and doesn't take the first hand's elbow. After that it takes the elbow, as before (`0773371`).
 
 For other plugins: DPS calls from another thread than the game's now do nothing (`13cbaa3`).
 
@@ -390,6 +395,9 @@ What the placed arm can't do is listed in [decisions.md, 2.1](decisions.md#21-ap
 - A grip far across your own body can let go for the shoulder's range: from about 23 to 30 cm across, measured on the ArmReach rig in the review of `064c834`, with the default elbow way. Only on somebody else, and not once the elbow was swung by hand.
 - A hold whose arm can't be placed at all isn't let go of by distance meanwhile.
 - The elbow of a hand leaning on an object can be dragged past what the arm can do, as in 0.1.1885.
+- The chest turns with a slap only while one hand is busy (`slapTurns`, `Hands.cs`). With both slapping it may jerk by up to 8 degrees as the second one sets off. By reading, not seen in the game.
+- A slap still swinging as the hand lock is let go, or as everything is let go of, ends without landing.
+- A pair hears at most 5 slap sounds a second from one person, as before. In a fast fight with both hands some slaps are silent for them.
 
 ### Phone
 

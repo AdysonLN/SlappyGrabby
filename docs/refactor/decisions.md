@@ -1,6 +1,6 @@
 # Decisions
 
-What was decided in the refactor, why, what was turned down, and what follows for your code. State: 2026-12-25, `main` at 2f16f9b. Start with [README.md](README.md).
+What was decided in the refactor, why, what was turned down, and what follows for your code. State: 2026-12-25, `main` at 51dea60. Start with [README.md](README.md).
 
 Everything here is on `main` unless it stands under a heading that says "planned".
 
@@ -315,14 +315,26 @@ Heads as read on 2026-12-25. If a pull request has a newer head, read what is ne
 | 62 | fakegoober | Leash and fight your own actors | 4daedb1 (leash), 907744f and aa43b20 (fight) (head fdfeb037) | Two parts. Leash: the same three places, carried over by hand. Fight: a class `FightSparring` in place of loose fields. One sparring partner at a time. One that is carried or in a DPS is refused, said in chat. The fight ends as its actor is taken away. A fight with pairs isn't won while an actor in it stands |
 | 95 | ginqueerjay | Customize+ spacing on a soft shaft (`PenisSoftTransfer`, off by default) | 4fb0444, b65a8cc (head bf3bcf59) | A class of its own (`SoftSpacing.cs`). Offsets go on before the shaft swings, so it is kept off legs and balls with them on. Taken off in the very last bone step; if that fails, the spacing pauses. Not part of presets. `pst` is also sent in GPose. The profile's text is read again when it is another one or every 5 s |
 
-All four are checked offline or by reading only, none has been seen in the game yet.
+| 114 | Nyotee | Slap fights: both hands at once, a click waits up to 0.6 s | 0773371 (head 12b546b7); 2531ca0, 5ba4b44 and 51dea60 fix what was found with it | See below |
+
+All five are checked offline or by reading only, none has been seen in the game yet.
+
+What is different in #114, and why:
+
+- **One slap at a time was a rule of upstream's owner.** The maintainer decided for two hands at once.
+- **The mouse still turns a click into a grab after 8 px**, not 24 as in the pull request. Decided by the maintainer.
+- The queue is a class of its own (`SlapQueue.cs`), in place of the field `slapNextAt`. It knows only which click goes when. What is asked before one goes is in `Interaction.cs` (`SlapAllowed`, `SlapStillMeant`).
+- **A click that waited is asked about again as it goes:** Touch, them still there, duty, GPose, combat, whose hands they are, and that hand taken meanwhile. As the pull request had it, the "no touching" check was skipped. It goes to where they are by then. Letting go of everything, turning off and unloading forget it.
+- A click keeps its exact spot, and a short touch that no hand can slap still does nothing.
+- Both ways of picking, points and surface, leave out your own arm in the middle of a slap, and the holding arm for the first half second of a grab (`ArmsNotThere`). By the letter the pull request would have hit your own arm.
+- A second hand's slap on hair takes the lock under the mouse, as a press does.
+- The sync text is unchanged: a slap was already sent for each hand.
 
 ### Will be taken (planned, not on `main`)
 
 | PR | Author | Topic | How |
 |---|---|---|---|
 | 115 | Nyotee | Support log | Always on, the last 3 sessions, one file to send. No character names, pair codes or identifying file names, also not in exception texts or older log lines; people are "you", "pair 1", "NPC 2". A class of its own beside `CrashNote`. Lines on the disk within about a second. A test feeds names and codes through |
-| 114 | Nyotee | Slap fights: both hands at once, a click waits up to 0.6 s | A queue class. A waiting slap asks again whether touching is allowed. Both ways of picking (points and surface) leave out an arm in the middle of a slap. The mouse still turns a click into a grab after 8 px, not 24 |
 | 109, statuses | AdysonLN | A status line over the head | With two switches for the viewer: `ShowStatuses` (on) and `ShowAdultStatuses` (off), and a note that a status is not consent |
 | 103 | arandommug | Hide NSFW options | Rebuilt, off by default. Adult options go out of sight; permissions, questions and stop buttons stay visible. While it is on, DPS, undress and toy requests are declined by themselves. How others are shown doesn't change. Comes with the windows (7.3), after `Consents` (5.4) |
 
@@ -363,7 +375,7 @@ The layers, the stages and their steps are in [architecture.md, section 14](arch
 
 | Stage | Decision |
 |---|---|
-| Before 3 | Pull requests 109 (statuses), 115 and 114 come first: 115 changes a line or two in very many files. 108 needs its look in the game before 3.3 |
+| Before 3 | Pull requests 109 (statuses) and 115 come first, 114 has landed: 115 changes a line or two in very many files. 108 needs its look in the game before 3.3 |
 | `Presence.Acts` | Switched on only after a look in a crowd and through a zone change. Nothing in stage 3 may need it, and everything has to be right once it is on |
 | 3 | Each step is a move in place first, then the change. A class of layer 1 or 2 gets no `Plugin old`: what it needs comes in as functions |
 | 4 | No formula changes while cutting. The flags of `HandHold` stay flags, not one enum: they overlap (`TailDrag` and `Fondle` are set on existing holds) |

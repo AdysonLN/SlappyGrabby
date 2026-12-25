@@ -1,6 +1,6 @@
 # Testing
 
-Describes `main` at `2f16f9b`. Where this page and the code differ, the code is right.
+Describes `main` at `51dea60`. Where this page and the code differ, the code is right.
 
 Start with [README.md](README.md). Timings and memory numbers: [performance.md](performance.md). What to do when a suite fails after a change: [porting.md, section 7](porting.md#7-what-will-fail-a-suite-and-what-to-do).
 
@@ -19,7 +19,7 @@ Start with [README.md](README.md). Timings and memory numbers: [performance.md](
 
 ## 1. The state in short
 
-- 31 offline suites. All pass on `2f16f9b`, in a Debug build with 14 warnings. Run the suites before you start.
+- 32 offline suites. All pass on `51dea60`, in a Debug build with 14 warnings. Run the suites before you start.
 - `tests/Garbage/garbage.txt` still says that 187 steps run. `9f80e9f` added six to `UiOn` without writing it again. Until that is done, a few steps could stop working without that suite noticing. Run it with `-- write` in your next change to the frame.
 - Two builds were checked in the game, by script: `b897906` and `46ca094`. **After `46ca094` only the first uses after one load of `c4f2c2b` are recorded here** (section 8).
 - No check with a second player, a real pair or an older version on the other side has been made.
@@ -91,7 +91,7 @@ These take a path to another `GrabbySlappy.dll`, for example one from before you
 dotnet run --project tests/Gone -- <path to GrabbySlappy.dll>
 ```
 
-`Contracts`, `FirstUse`, `Fluids`, `Gone`, `Movement`, `OverlayGate`, `OwnClimax`, `OwnObjects`, `SettingsStore`, `Sparring`, `StopAll`. `Garbage` has `-- show <dll>`, which prints instead of comparing. Use it to see that a new check fails on the old build.
+`Contracts`, `FirstUse`, `Fluids`, `Gone`, `Movement`, `OverlayGate`, `OwnClimax`, `OwnObjects`, `SettingsStore`, `SlapQueue`, `Sparring`, `StopAll`. `Garbage` has `-- show <dll>`, which prints instead of comparing. Use it to see that a new check fails on the old build.
 
 ### Commands that write
 
@@ -178,6 +178,7 @@ What to do for each message: [porting.md, section 7](porting.md#7-what-will-fail
 | `Movement` | Built dll. Legacy movement is switched and put back (#48) |
 | `OwnClimax` | Built dll. One person's climax starts nobody else's (#51) |
 | `Sparring` | Built dll. A fight with your own actor (#62) |
+| `SlapQueue` | The queue by itself on a made-up clock: which click waits, goes or is dropped. Then the built dll: a slap refused or no longer meant doesn't go, the other hand's slap isn't let go of, which button is a slap, which of your arms are left out of picking (#114). Nobody has a skeleton there, so no hand really swings, and the mouse and the window aren't in it |
 | `Fluids` | Built dll. Floods, sweeping, the sound output, reading sounds, a stand-in's own model, log lines |
 | `AnimPace` | An animation's own speed beside another plugin's |
 | `AnimStatus` | What "Right Now" says of a partner animation |
@@ -283,6 +284,14 @@ Offline only, or by reading:
 - Stand-ins shown only once their model is their own.
 - Fights and leashes with your own actors (#62), Customize+ spacing and length (#95, #113), cum by the body as drawn (#110).
 - `ShaftJoints`, sweeping, floods.
+- Slap fights (#114; `2531ca0`, `5ba4b44`, `0773371`, `51dea60`), logging on:
+  - Left, right, left, right as fast as it goes, on a copy's butt, face and thigh and on yourself: each lands, none on your own slapping arm. The same hand twice quickly: the second goes as the first lands.
+  - The second button within the first half second of a grab: a slap, and the first hand holds on. After it: the elbow. The grab let go of just as the other hand sets off: that slap still lands.
+  - Right slaps a cheek, left grabs that cheek at once, right slaps the other cheek within half a second: the first one stays squeezed in the left hand.
+  - Both hands at once: whether the chest jerks as the second one sets off.
+  - A short touch on a butt slaps, and does nothing where no hand reaches. With the hand lock on: slapped with that hand, then back on its hold. A hand with a phone or a prop in it doesn't slap.
+  - "No touching" from a pair, combat, letting go of everything, or an actor's hands unticked, each while clicking: no slap after it.
+  - A pair on 0.1.1885 watching: both hands swing there.
 - A held hand kept through GPose (`793e3ce`). Hold a copy, an actor and a pair, go into GPose and out again: the hand is there within a few seconds each time. The same with a kiss, with the hand lock on, and going out within the first half second.
 - Walking with a pair tried again after an error (`102aab8`). Following, on a leash, carried: as before, and no line about walking under sync in the settings.
 - The six steps of `9f80e9f`: `gpose`, `hold pose`, `hold hands window`, `parked hands`, `slap back`, `late hands`. `/slappy step fail gpose 5` while following a pair: the walking goes on.

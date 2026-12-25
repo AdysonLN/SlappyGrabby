@@ -1,6 +1,6 @@
 # The refactor of Slappy & Grabby: start here
 
-For contributors who know the plugin as it was, and for their coding agents. Read this page before you change anything. It describes `main` at `2f16f9b` (2026-12-25). Where a document and the code differ, the code is right.
+For contributors who know the plugin as it was, and for their coding agents. Read this page before you change anything. It describes `main` at `51dea60` (2026-12-25). Where a document and the code differ, the code is right.
 
 ## What it is and why
 
@@ -22,7 +22,7 @@ Don't compare with the merge `7997df4` alone: stages 0 and 1 landed before it.
 |---|---|---|
 | 0 | One arm (APE), contract tests, test runner, pose recording | Done |
 | 1 | Crash safety: guards, presence of characters, hooks, our own objects, the drawing gate, the crash note | Done |
-| 2 | Order: `Plugin.cs` split, frame lists, one table for ending things, settings store, state per person and per skeleton, less garbage, four pull requests | Its steps have landed and were read through as a whole. `Presence.Acts` is still off. Three more pull requests (109 in part, 114, 115) are to come before stage 3 |
+| 2 | Order: `Plugin.cs` split, frame lists, one table for ending things, settings store, state per person and per skeleton, less garbage, four pull requests | Its steps have landed and were read through as a whole. `Presence.Acts` is still off. Slap fights (#114) have landed since. Two more pull requests (109 in part, 115) are to come before stage 3 |
 | 3 to 7 | Owners for hooks, background work, drawing, sound, skins; hands; facts and sync; features one by one; windows, IPC, commands | **Planned. Nothing of it is on `main`** |
 
 So `Plugin` is still one `partial class` over 318 files with 2779 fields. Don't expect the features to be classes yet.
@@ -34,7 +34,7 @@ So `Plugin` is still one `partial class` over 318 files with 2779 fields. Don't 
 - No reported crash was reproduced. The crash fixes close paths found by reading.
 - The arm's numbers are from before the refactor. They are to be measured again on this build.
 - Whether the plugin is faster in the game isn't shown. The one comparison there is was made after stage 1 and is mixed.
-- 31 offline suites pass, in a Debug build with 14 warnings. What that is worth, and what no suite holds: [testing.md](testing.md).
+- 32 offline suites pass, in a Debug build with 14 warnings. What that is worth, and what no suite holds: [testing.md](testing.md).
 
 ## Ten things to know before you touch the code
 
