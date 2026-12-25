@@ -399,7 +399,8 @@ public sealed partial class Plugin {
         ipcWasPosing = posing;
         if(ipcSaveAt >= 0 && clock.Elapsed.TotalSeconds >= ipcSaveAt) { ipcSaveAt = -1; Save(); }
         var changed = false;
-        var scene = posing ? IpcSceneHash() : 0;
+        // (nobody listening: not looked through - whoever starts to is told if it's another by then)
+        var scene = !posing ? 0 : ipcChanged?.SubscriptionCount > 0 ? IpcSceneHash() : ipcSceneWas;
         if(scene != ipcSceneWas) { ipcSceneWas = scene; changed = true; }
         // (not before the first GPose: nobody's settings are asked for till then - told as it begins)
         if(ipcSettingsTouched && (posing || ipcSettingsWere != null)) {

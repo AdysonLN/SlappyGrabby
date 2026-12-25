@@ -81,7 +81,7 @@ public sealed partial class Plugin {
         if(config.Enabled)
             foreach(var uid in syncPeers.Keys) {
                 if(!TryGetAuthorizedOwner(uid, out var actor)) continue;
-                var index = AnimNear(actor) ? Objects.FirstOrDefault(o => o.Address == actor)?.ObjectIndex ?? -1 : -1;
+                var index = AnimNear(actor) ? Presence.At(actor)?.ObjectIndex ?? -1 : -1;
                 var side = remotes.TryGetValue(uid, out var r) ? r.Anim : null;
                 list.Add(new { uid, name = NameOf(actor), index, policy = AnimPolicy(uid).ToString().ToLowerInvariant(), ready = syncPeers[uid].AnimReady, token = side?.Told?.Token ?? 0 });
             }
@@ -160,7 +160,7 @@ public sealed partial class Plugin {
 
     // (by where they stand, not their body: a sync plugin putting them on anew takes that away for a moment, and they were "not here")
     private bool AnimNear(nint actor) => SelfActor() is { } me && actor != 0 && actor != me.Address &&
-        Objects.FirstOrDefault(o => o.Address == actor) is { } them && Vector3.DistanceSquared(them.Position, me.Position) < AnimReach * AnimReach;
+        Presence.At(actor) is { } them && Vector3.DistanceSquared(them.Position, me.Position) < AnimReach * AnimReach;
 
     /// <summary>What someone says about it to you, if they do.</summary>
     private AnimTold? AnimToMe(RemotePlayer r) => syncUid.Length > 0 && r.Anim.Told is { } told && told.To.Contains(syncUid) ? told : null;

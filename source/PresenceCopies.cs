@@ -34,6 +34,15 @@ internal static partial class Presence {
     /// <summary>Somebody's copy in GPose. Null: there's none.</summary>
     /// <param name="not">Who isn't one, whatever they're called.</param>
     internal static IGameObject? CopyOf(IGameObject who, Func<nint, bool>? not = null) {
+        // (looked through once a phase: it's every name there. One "not" is as good as another - there's only the one, your actors)
+        if(copiesAsOf != AsOf) { copies.Clear(); copiesAsOf = AsOf; }
+        if(copies.TryGetValue((who.Address, not != null), out var known)) return known;
+        return copies[(who.Address, not != null)] = LookedFor(who, not);
+    }
+    private static readonly Dictionary<(nint Who, bool Not), IGameObject?> copies = new();
+    private static int copiesAsOf = -1;
+
+    private static IGameObject? LookedFor(IGameObject who, Func<nint, bool>? not) {
         var name = who.Name.TextValue;
         if(name.Length == 0) return null;
         IGameObject? maybe = null;
