@@ -96,7 +96,10 @@ public sealed partial class Plugin {
     private void ReceiveHoleDrip(RemotePlayer remote, System.Text.Json.JsonElement d) {
         if(d.TryGetProperty("hd", out var hd) && hd.ValueKind == System.Text.Json.JsonValueKind.Array && hd.GetArrayLength() == 3 &&
            hd[0].NumInt32(out var count) && hd[1].NumInt32(out var hole) && hd[2].NumInt32(out var stringy)) {
-            if(remote.HoleDrips >= 0 && count > remote.HoleDrips && remote.Owner != 0) remoteHoleDrips.Enqueue((remote.Owner, Math.Clamp(hole, 0, 1), stringy != 0));
+            if(remote.HoleDrips >= 0 && count > remote.HoleDrips && remote.Owner != 0) {
+                while(remoteHoleDrips.Count >= 32) remoteHoleDrips.TryDequeue(out _);   // (nobody taking them: the oldest go)
+                remoteHoleDrips.Enqueue((remote.Owner, Math.Clamp(hole, 0, 1), stringy != 0));
+            }
             remote.HoleDrips = count;
         } else if(remote.HoleDrips < 0) remote.HoleDrips = 0;
     }

@@ -168,10 +168,10 @@ internal static class Wire {
     /// <summary>Someone who wants you for everything.</summary>
     private static string Asks { get { var me = Ident(Me); return $"{{\"v\":1,\"h\":[],\"dp\":[\"{me}\",0,0],\"dpm\":[[\"{me}\",0,0]],\"cys\":[[\"{me}\",0,0]],\"ks\":[\"{me}\",5],\"rtr\":[\"{me}\",0,1,0.5,0.5,0.5,0.5,0]}}"; } }
 
-    private static void Ready(Headless h) {
+    public static void Ready(Headless h) {
         for(var until = Environment.TickCount64 + 20_000; !(bool)h.Call("RpReady")! && Environment.TickCount64 < until;) System.Threading.Thread.Sleep(20);
     }
-    private static void Props(Headless h, params (int Side, string Type)[] each) {
+    public static void Props(Headless h, params (int Side, string Type)[] each) {
         foreach(var (side, type) in each) Equip(h, side, type);
         // (what they're called is made up anew each time)
         var n = 0;
@@ -188,6 +188,8 @@ internal static class Wire {
         items[prop.GetType().GetProperty("Id")!.GetValue(prop)!] = Headless.New("RpItem", ("P", prop));
     }
 
+    /// <summary>Your hands on a pair's.</summary>
+    public static void Wave(Headless h) => Hands(h, ("Actor", Pal.Address), ("Zone", Zone("Hand")));
     private static void Hands(Headless h, params (string, object?)[] fields) {
         var here = fields.Where(f => Headless.Field(Headless.Dll.GetType("GrabbySlappy.Plugin+HandHold")!, f.Item1) != null).ToArray();   // (upstream's has no told arm)
         h.Put("handsOwn|hands", Headless.New("HandHold", [("Side", 0), .. here]), Headless.New("HandHold", ("Side", 1), ("Actor", Other.Address), ("Zone", Zone("Hand"))));
@@ -211,7 +213,7 @@ internal static class Wire {
     private static string Ident(IPlayerCharacter who) => (string)Headless.PluginType.GetMethod("CharacterIdent", Headless.Any)!.Invoke(null, [who.Name.TextValue, 0u])!;
 
     /// <summary>You and two pairs around, everything else as on a first start.</summary>
-    private static Headless Start() {
+    public static Headless Start() {
         Headless.Around(Me, Pal, Other);
         var h = Headless.Start();
         foreach(var (uid, who) in new[] { (PalUid, Pal), (OtherUid, Other) }) {
@@ -247,7 +249,7 @@ internal static class Wire {
     }
 
     /// <summary>What's put in the way to the server by that.</summary>
-    private static string Sent(Headless h, string by) {
+    public static string Sent(Headless h, string by) {
         (h["sync"], h["syncUid"]) = (Headless.New("SyncClient"), "TESTASELF4");
         h.Call(by);
         return string.Join('\n', (IEnumerable<string>)Headless.Field(h.Get("sync")!.GetType(), "outbox")!.GetValue(h.Get("sync"))!);
@@ -255,7 +257,7 @@ internal static class Wire {
 
     // ---- theirs
 
-    private static void Hear(Headless h, string uid, string state) {
+    public static void Hear(Headless h, string uid, string state) {
         using var message = JsonDocument.Parse("{\"t\":\"state\",\"d\":" + state + "}");
         h.Call("ReceiveState", uid, (nint)0, message.RootElement);
     }

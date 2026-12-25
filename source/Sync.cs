@@ -82,6 +82,9 @@ public sealed partial class Plugin {
     private readonly Dictionary<string, int> pairSessions = new();   // (0: an older version, which has none)
     private bool hereAgain;
     private readonly HashSet<string> badStateSaid = new();
+    private void StateUnread(string uid, string part, Exception ex) {
+        if(badStateSaid.Add($"{uid} {part}")) Log.Warning(ex, $"[sync] pair {uid}: their {part} couldn't be read - the rest is taken");
+    }
 
     private sealed class PeerInfo {
         public bool Online;

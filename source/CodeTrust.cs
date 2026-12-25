@@ -100,13 +100,14 @@ public sealed partial class Plugin {
         p.HandsOk &= config.DefHandsOk; p.LeashOk &= config.DefLeashOk; p.CarryOk &= config.DefCarryOk; p.KissOk &= config.DefKissOk;
         p.UndressOk &= config.DefUndressOk; p.DpsOk &= config.DefDpsOk; p.TouchOk &= config.DefTouchOk;
         if(p.PairEmotes == Settings.EmotePolicy.Allow) p.PairEmotes = null;
+        if(p.AnimSync == Settings.EmotePolicy.Allow) p.AnimSync = null;
     }
 
     /// <summary>An auto pair's choices as they count for this code.</summary>
     private AutoPairPref AutoPrefAs(AutoPairPref pref, string uid) {
         if(pref.Uid == uid && uid.Length > 0) return pref;
         var other = new AutoPairPref {
-            Ident = pref.Ident, Name = pref.Name, Uid = uid, Paused = pref.Paused, PairEmotes = pref.PairEmotes, HandsOk = pref.HandsOk, LeashOk = pref.LeashOk,
+            Ident = pref.Ident, Name = pref.Name, Uid = uid, Paused = pref.Paused, PairEmotes = pref.PairEmotes, AnimSync = pref.AnimSync, HandsOk = pref.HandsOk, LeashOk = pref.LeashOk,
             CarryOk = pref.CarryOk, KissOk = pref.KissOk, UndressOk = pref.UndressOk, DpsOk = pref.DpsOk, TouchOk = pref.TouchOk,
         };
         OnlyRefusals(other);

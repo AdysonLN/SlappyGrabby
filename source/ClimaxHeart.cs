@@ -494,7 +494,10 @@ public sealed partial class Plugin {
 
     private void ReceiveCleanSync(RemotePlayer remote, System.Text.Json.JsonElement d) {
         var count = d.TryGetProperty("cc", out var c) && c.NumInt32(out var n) ? n : 0;
-        if(remote.CleanCount >= 0 && count > remote.CleanCount) cleanAsked.Enqueue(remote);
+        if(remote.CleanCount >= 0 && count > remote.CleanCount) {
+            while(cleanAsked.Count >= 32) cleanAsked.TryDequeue(out _);   // (nobody taking them: the oldest go)
+            cleanAsked.Enqueue(remote);
+        }
         remote.CleanCount = count;
     }
 }

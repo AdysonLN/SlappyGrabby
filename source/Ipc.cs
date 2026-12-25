@@ -34,16 +34,17 @@ public sealed partial class Plugin {
         ipcIsEnabled.RegisterFunc(() => IpcTry("is enabled", () => config.Enabled, false));
         ipcDpsIsOn.RegisterFunc(() => IpcTry("is on", () => config.DpsOn, false));
         ipcDpsTurnOn = Interface.GetIpcProvider<object>("GrabbySlappy.Dps.TurnOn");
-        // (DPS only - the whole plugin's switch stays the player's own)
-        ipcDpsTurnOn.RegisterAction(() => IpcTry("turn on", () => { config.DpsOn = true; Save(); }));
+        // (DPS only - the whole plugin's switch stays the player's own. From another thread than the game's: this and those below
+        // change nothing and have nothing to tell. The ones above read one value each: answered from any)
+        ipcDpsTurnOn.RegisterAction(() => IpcTry("turn on", () => { if(!Framework.IsInFrameworkUpdateThread) return; config.DpsOn = true; Save(); }));
         ipcDpsPosePairs = Interface.GetIpcProvider<List<(int Giver, int Receiver, int Spot)>>("GrabbySlappy.Dps.Pose.Pairs");
-        ipcDpsPosePairs.RegisterFunc(() => IpcTry("pairs", IpcDpsPosePairs, new List<(int Giver, int Receiver, int Spot)>()));
+        ipcDpsPosePairs.RegisterFunc(() => IpcTry("pairs", () => Framework.IsInFrameworkUpdateThread ? IpcDpsPosePairs() : new(), new List<(int Giver, int Receiver, int Spot)>()));
         ipcDpsPoseAdd = Interface.GetIpcProvider<int, int, int, bool>("GrabbySlappy.Dps.Pose.Add");
-        ipcDpsPoseAdd.RegisterFunc((giver, receiver, spot) => IpcTry("add", () => IpcDpsPoseAdd(giver, receiver, spot), false));
+        ipcDpsPoseAdd.RegisterFunc((giver, receiver, spot) => IpcTry("add", () => Framework.IsInFrameworkUpdateThread && IpcDpsPoseAdd(giver, receiver, spot), false));
         ipcDpsPoseRemove = Interface.GetIpcProvider<int, int, int, bool>("GrabbySlappy.Dps.Pose.Remove");
-        ipcDpsPoseRemove.RegisterFunc((giver, receiver, spot) => IpcTry("remove", () => IpcDpsPoseRemove(giver, receiver, spot), false));
+        ipcDpsPoseRemove.RegisterFunc((giver, receiver, spot) => IpcTry("remove", () => Framework.IsInFrameworkUpdateThread && IpcDpsPoseRemove(giver, receiver, spot), false));
         ipcDpsPoseClear = Interface.GetIpcProvider<object>("GrabbySlappy.Dps.Pose.Clear");
-        ipcDpsPoseClear.RegisterAction(() => IpcTry("clear", () => { dpsPose.Clear(); DpsPoseByIpcPrune(); }));
+        ipcDpsPoseClear.RegisterAction(() => IpcTry("clear", () => { if(!Framework.IsInFrameworkUpdateThread) return; dpsPose.Clear(); DpsPoseByIpcPrune(); }));
         RegisterGposeIpc();
         RegisterAnimIpc();
         RegisterLiveIpc();

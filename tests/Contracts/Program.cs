@@ -58,6 +58,7 @@ internal static class Program {
                 Check($"{of} {file}", wrong, $"{reference.Count - known} as they were, {known} explained, {added} new");
             }
         Check("nothing explained that isn't so any more", explained.Keys.Except(used).ToArray(), $"{explained.Count} lines");
+        Arrive.Run(Check);
         Tried();
         Console.WriteLine(failed == 0 ? "all as it was" : $"{failed} failed");
         return failed;
