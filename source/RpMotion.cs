@@ -39,12 +39,24 @@ internal readonly record struct RpHandGrip(Vector3 At, Vector3 Up, Vector3 Side)
 /// <summary>What of a prop goes to the lips: how far along its up from the held spot, and how far out from its middle there (a
 /// glass's rim).</summary>
 internal readonly record struct PropMouth(float Along, float Out) {
+    /// <summary>A glass that's drunk from: which way's down (none: it's the nearest of its rim that's at the lips). The lowest of it, where
+    /// the drink is - however the wrist has it rolled.</summary>
+    internal Vector3 Down { get; init; }
+    /// <summary>The way from the middle of its mouth to the spot on its rim that's at the lips.</summary>
+    internal Vector3 Edge(Vector3 up, Vector3 toLips) {
+        toLips -= up * Vector3.Dot(toLips, up);
+        var near = toLips.LengthSquared() < 1e-10f ? Vector3.Zero : Vector3.Normalize(toLips);
+        var low = Down - up * Vector3.Dot(Down, up);
+        var much = low.Length();                               // (how far over it is: upright, no side of it's the lowest)
+        if(much < .06f) return near;
+        var k = Math.Clamp((much - .06f) / .20f, 0, 1);
+        var way = Vector3.Lerp(near, low / much, k * k * (3 - 2 * k));
+        return way.LengthSquared() < 1e-8f ? near : Vector3.Normalize(way);
+    }
     internal Vector3 Of(Vector3 spot, Vector3 up, Vector3 lips) {
         var at = spot + up * Along;
         if(Out <= 0) return at;
-        var way = lips - at;
-        way -= up * Vector3.Dot(way, up);
-        return way.LengthSquared() < 1e-10f ? at : at + Vector3.Normalize(way) * Out;
+        return at + Edge(up, lips - at) * Out;
     }
 }
 
@@ -113,7 +125,7 @@ internal sealed class PropMotion {
 
     // ---- the motion
 
-    private readonly float[] hold = new float[N], lipsArm = new float[N], lips = new float[N], now = new float[N], shown = new float[N], part = new float[N], partFrom = new float[N];   // (part: how far there each joint is)
+    private readonly float[] hold = new float[N], lipsArm = new float[N], lips = new float[N], lipsFast = new float[N], now = new float[N], shown = new float[N], part = new float[N], partFrom = new float[N];   // (part: how far there each joint is)
     private bool known, there;
     private float travel;                                      // (0: held, 1: at the lips)
     private float goneFrom, goneFor, goneIn = 1, toward;       // (a way there or back: from how far, how long ago, how long it takes)
@@ -126,7 +138,7 @@ internal sealed class PropMotion {
     internal void Hold(ReadOnlySpan<float> arm) { arm.CopyTo(hold); if(!known) { arm.CopyTo(now); arm.CopyTo(shown); known = true; } }
 
     /// <summary>(As it sets off) the arm it has at the lips.</summary>
-    internal void ToLips(ReadOnlySpan<float> arm, float takes) { arm.CopyTo(lipsArm); if(!there) arm.CopyTo(lips); there = true; Go(1, takes); }
+    internal void ToLips(ReadOnlySpan<float> arm, float takes) { arm.CopyTo(lipsArm); if(!there) { arm.CopyTo(lips); Array.Clear(lipsFast); } there = true; Go(1, takes); }
     internal void Back(float takes) => Go(0, takes);
     private void Go(float to, float takes) { (goneFrom, goneFor, goneIn, toward) = (travel, 0, MathF.Max(takes, .1f), to); part.CopyTo(partFrom, 0); }
 
@@ -160,7 +172,7 @@ internal sealed class PropMotion {
             Span<float> tried = stackalloc float[N];
             for(var round = 0; round < 5; round++) {
                 var (wrist, f, n) = atLips.Hand(spot, w.Up, w.Side);
-                Put(lipsArm, wrist, f, n, round == 0 ? 6 * D : 0, tried);
+                Put(lipsArm, wrist, f, n, round == 0 && mouth.Down == Vector3.Zero ? 6 * D : 0, tried);   // (a glass: its elbow's right already, and kept or not it hopped)
                 var p = HandPlace.Pose(tried);
                 var had = atLips.In(p.Wrist, p.Fingers, p.Palm);
                 var miss = mouth.Of(w.Spot, w.Up, lipsAt) - mouth.Of(had.Spot, had.Up, lipsAt);
@@ -174,7 +186,15 @@ internal sealed class PropMotion {
             // (never a jump of it: eased on, but exactly there once it's to be)
             var k = 1 - MathF.Exp(-dt / .03f);
             // (nor faster than an arm goes: two ways to be there no hand changes between at once)
-            for(var i = 0; i < N; i++) lips[i] += Math.Clamp((q[i] - lips[i]) * MathF.Max(k, Smooth((travel - .8f) / .2f)), -6 * dt, 6 * dt);
+            for(var i = 0; i < N; i++) {
+                var by = (q[i] - lips[i]) * MathF.Max(k, Smooth((travel - .8f) / .2f));
+                var most = 6 * dt;
+                // (with a drink not from still to that in one go either: picking up speed takes a moment, stopping doesn't)
+                if(mouth.Down != Vector3.Zero) most = MathF.Min(most, (MathF.Max(0, lipsFast[i] * MathF.Sign(by)) + 45 * dt) * dt);
+                by = Math.Clamp(by, -most, most);
+                lipsFast[i] = dt > 0 ? by / dt : 0;
+                lips[i] += by;
+            }
         }
         // the arm hangs as the world pulls, not as the chest leans: turned at the shoulder - all of it with a glass, half without
         Span<float> held_ = stackalloc float[N];
@@ -211,7 +231,9 @@ internal sealed class PropMotion {
             var axis = Vector3.Cross(had.Up, up);
             var sin = axis.Length();
             if(sin > 1e-4f) {
-                var fix = Quaternion.CreateFromAxisAngle(axis / sin, MathF.Atan2(sin, Vector3.Dot(had.Up, up)));
+                // (less and less of it as it gets there: all of it till the last moment and then none was a hop, where the wrist
+                // doesn't get to what's asked)
+                var fix = Quaternion.CreateFromAxisAngle(axis / sin, MathF.Atan2(sin, Vector3.Dot(had.Up, up)) * (mouth.Down == Vector3.Zero ? 1 : 1 - Smooth((travel - .3f) / .7f)));
                 var (f, n) = (Vector3.Transform(p.Fingers, fix), Vector3.Transform(p.Palm, fix));
                 Put(now, had.Spot - grip.In(default, f, n).Spot, f, n, 0, level);
                 level.CopyTo(shown);

@@ -30,10 +30,12 @@ public sealed partial class Plugin {
     private readonly Dictionary<nint, float> rpHeads = new();
 
     private const float RpLookShare = .52f, RpLookMost = 34 * MathF.PI / 180;   // (of the way to what's looked at, for the neck and head; the eyes do the rest)
-    private readonly Dictionary<nint, (float Much, Vector3 At)> rpGazes = new();
+    private readonly Dictionary<nint, (float Much, Vector3 At, Vector3? World, float By, Vector3 On, Vector3 OnBy)> rpGazes = new();
+    private readonly Dictionary<nint, (Vector3 At, long Until)> rpLookTo = new();   // (a place their eyes are on for a moment: where something's set down, taken up, taken hold of)
+    private void RpLookTo(nint who, Vector3 at, float seconds) => rpLookTo[who] = (at, Environment.TickCount64 + (long)(seconds * 1000));
 
     private unsafe void RpTiltHead(nint who) {
-        var want = RpFaceOf(who) is { } cue && float.IsFinite(cue.Back) ? Math.Clamp(cue.Back, -.8f, 1) : 0;
+        var want = RpFaceOf(who) is { } cue && float.IsFinite(cue.Back) ? Math.Clamp(cue.Back, -.8f, 1.85f) : 0;
         // (a kiss, a mouth that's busy, someone being carried: the head's theirs)
         var busy = faceMoods.TryGetValue(who, out var mood) && (mood.In || mood.KissHide > .01f) || carryPosed.Contains(who);
         if(busy) want = 0;
@@ -42,8 +44,18 @@ public sealed partial class Plugin {
         // (what they've their eyes on - the lens, if there's one)
         var look = rpGazes.GetValueOrDefault(who);
         var much = RpFaceOf(who) is { Looks: > 0 } at && float.IsFinite(at.Look.LengthSquared()) && !looks && !busy ? Math.Clamp(at.Looks, 0, 1) : 0;
-        if(much > 0) look.At = RpFaceOf(who)!.Value.Look;
-        look.Much += (much - look.Much) * (1 - MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * 8));
+        if(much > 0) (look.At, look.World) = (RpFaceOf(who)!.Value.Look, null);
+        else if(rpLookTo.TryGetValue(who, out var there)) {
+            if(Environment.TickCount64 > there.Until) rpLookTo.Remove(who);
+            else if(!looks && !busy) { much = .8f; look.World = look.World is { } was ? Vector3.Lerp(was, there.At, 1 - MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * 9)) : there.At; }
+        }
+        // (a head on a spring: off softly, there softly. Straight after it, it set off with a jerk, and off what it looked at with another)
+        const float stiff = 7.5f;
+        var tick = Math.Clamp(lastDt, 0, .1f);
+        var gap = look.Much - much;
+        var push = (look.By + gap * stiff) * tick;
+        var left = MathF.Exp(-stiff * tick);
+        (look.Much, look.By) = (Math.Clamp(much + (gap + push) * left, 0, 1), (look.By - push * stiff) * left);
         if(much == 0 && look.Much < .004f) { look.Much = 0; rpGazes.Remove(who); } else rpGazes[who] = look;
         var had = rpHeads.TryGetValue(who, out var now);
         if(!had && want == 0 && look.Much == 0) return;
@@ -56,9 +68,21 @@ public sealed partial class Plugin {
         var over = want == 0 && MathF.Abs(now) < .004f && look.Much == 0;
         if(over) rpHeads.Remove(who); else rpHeads[who] = now;
         Vector3? on = null;
-        if(look.Much > 0 && Root(who, out _, out _, out var rootScale) && Read(pose, chest, out _, out var chestNow) &&
+        if(look.Much > 0 && look.World is { } world && Root(who, out var rootAt, out var rootTurn, out var size)) on = Vector3.Transform(world - rootAt, Quaternion.Inverse(rootTurn)) / size;
+        else if(look.Much > 0 && Root(who, out _, out _, out var rootScale) && Read(pose, chest, out _, out var chestNow) &&
            Read(pose, BoneIndex(body, pose, "j_ude_a_l"), out var leftArm, out _) && Read(pose, BoneIndex(body, pose, "j_ude_a_r"), out var rightArm, out _))
             on = (leftArm + rightArm) / 2 + Vector3.Transform(look.At / MathF.Max(rootScale.Y, .05f), Quaternion.Normalize(chestNow * Quaternion.Inverse(RestTurn(pose, chest))));
+        // (from one thing to another: over to it as a head goes, never there at once)
+        if(on is { } goes && float.IsFinite(goes.LengthSquared())) {
+            if(look.On == Vector3.Zero || look.Much < .02f) (look.On, look.OnBy) = (goes, Vector3.Zero);
+            else {
+                var lags = look.On - goes;
+                var shove = (look.OnBy + lags * stiff) * tick;
+                (look.On, look.OnBy) = (goes + (lags + shove) * left, (look.OnBy - shove * stiff) * left);
+            }
+            on = look.On;
+        } else (look.On, look.OnBy) = (Vector3.Zero, Vector3.Zero);
+        if(rpGazes.ContainsKey(who)) rpGazes[who] = look;
         var starts = RpLeanHead(who, body, pose, now, over, looks, on, look.Much);
         if(over || starts == null) return;
         MoveHungSkeletons(who, pose, starts);
@@ -99,6 +123,8 @@ public sealed partial class Plugin {
             var way = SafeNormal(to - headAt, face);
             var angle = MathF.Acos(Math.Clamp(Vector3.Dot(face, way), -1, 1));
             var axis = Vector3.Cross(face, way);
+            // (right behind them: no way round to it is the way - hardly at it, then)
+            much *= 1 - SmoothStep(Math.Clamp((angle * 180 / MathF.PI - 105) / 55, 0, 1));
             if(angle > .01f && axis.LengthSquared() > 1e-6f) {
                 axis = Vector3.Normalize(axis);
                 var by = MathF.Min(angle * RpLookShare, RpLookMost) * SmoothStep(Math.Clamp(much, 0, 1));

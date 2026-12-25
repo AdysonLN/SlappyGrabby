@@ -114,7 +114,7 @@ public sealed partial class Plugin {
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, int> rpMouthTries = new();
 
     /// <summary>What something for the lips goes by: where they meet - a glass by the lips as they are.</summary>
-    private SlappyProps.Pose RpLipsFor(nint who, SlappyProps.Prop p, SlappyProps.Pose lips) => p.Rig.Kind is "smoke" or "vape" && rpSeams.TryGetValue(who, out var seam) ? lips with { At = seam } : lips;
+    private SlappyProps.Pose RpLipsFor(nint who, SlappyProps.Prop p, SlappyProps.Pose lips) => p.Rig.Kind is "smoke" or "vape" or "sweet" or "hose" or "bong" && rpSeams.TryGetValue(who, out var seam) ? lips with { At = seam } : lips;
 
     private float RpHangOf(nint who, RpMouthRead mouth, RpMouthShape shape, float scale) {
         foreach(var item in rpItems.Values) {

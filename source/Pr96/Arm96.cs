@@ -61,7 +61,7 @@ public sealed partial class Plugin {
     private bool LetGoResting(HandHold?[] set, bool now) {
         var resting = false;
         for(var side = 0; side < set.Length; side++) {
-            if(set[side] is not { World: false } hold || ZoneDef.All[hold.Zone].Kind != ZoneKind.Skin) continue;
+            if(set[side] is not { } hold || ZoneDef.All[hold.Zone].Kind != ZoneKind.Skin) continue;
             if(!hold.Releasing) LetPartGo(hold);
             hold.Releasing = true;   // (the mouse may still have it)
             if(now) set[side] = null;

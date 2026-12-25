@@ -17,6 +17,7 @@ public sealed partial class Plugin {
 
     private unsafe delegate nint LookAtLoopDelegate(ContainerInterface* container);
     private Hook<LookAtLoopDelegate>? lookAtHook;
+    private readonly HookOriginal<LookAtLoopDelegate> lookAtOriginal = new();
     private unsafe delegate* unmanaged<CharacterLookAtController*, byte*, uint, nint, void> lookAtUpdate;
 
     // where each phone holder's eyes look (world) - this frame's and the next being filled (bone update -> game update)
@@ -34,7 +35,7 @@ public sealed partial class Plugin {
         if(!config.PhoneEyesByGame) { lookAtHook = null; return; }
         try {
             lookAtUpdate = (delegate* unmanaged<CharacterLookAtController*, byte*, uint, nint, void>)Scanner.ScanText(LookAtUpdateSignature);
-            lookAtHook = Interop.HookFromAddress<LookAtLoopDelegate>(Scanner.ScanText(LookAtLoopSignature), LookAtDetour);
+            lookAtHook = Hooked(lookAtOriginal, Scanner.ScanText(LookAtLoopSignature), LookAtDetour);
             lookAtHook.Enable();
         } catch(Exception ex) {
             lookAtHook = null;
@@ -82,7 +83,7 @@ public sealed partial class Plugin {
                 lookAtReadyFor[owner] = ready;
                 if(!safe || ready < LookAtReadyFrames) {
                     eyesAimed.Remove(owner);
-                    return lookAtHook!.Original(container);
+                    return lookAtOriginal.Wait()?.Invoke(container) ?? 0;
                 }
             }
             if(found && float.IsFinite(at.X)) {
@@ -104,6 +105,6 @@ public sealed partial class Plugin {
         } catch(Exception ex) {
             if((DateTime.UtcNow - lookAtFailedAt).TotalSeconds > 10) { lookAtFailedAt = DateTime.UtcNow; Log.Warning($"[phone] eye look-at failed ({ex.Message})"); }
         }
-        return lookAtHook!.Original(container);
+        return lookAtOriginal.Wait()?.Invoke(container) ?? 0;
     }
 }

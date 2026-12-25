@@ -24,7 +24,7 @@ public sealed partial class Plugin {
     private SmokeFrame? smokeFrame;
     private SmokeFrame? SmokeNow => Volatile.Read(ref smokeFrame);
 
-    private bool RpSmokeAny => rpSmoke.Count > 0 || rpFlows.Count > 0 || smokeFrame != null;
+    private bool RpSmokeAny => rpSmoke.Count > 0 || rpFlows.Count > 0 || rpRuns.Count > 0 || smokeFrame != null || pourFrame != null;
     private float Air(float from, float to) => from + (to - from) * rpAir.NextSingle();
 
     private void RpSmokeClear() {
@@ -35,7 +35,9 @@ public sealed partial class Plugin {
         rpSeams.Clear();
         rpFlows.Clear();
         rpStreams.Clear();
+        rpRuns.Clear();
         Volatile.Write(ref smokeFrame, null);
+        Volatile.Write(ref pourFrame, null);
     }
 
     /// <summary>(The bone update, the props where they are) a moment on.</summary>
@@ -48,19 +50,23 @@ public sealed partial class Plugin {
         RpPourStep(scene, dt);
         if(config.RpSmoke) foreach(var item in rpItems.Values) {
             var p = item.P;
-            if(!p.Lit && !p.Fizzy && p.Rig.Kind != "lighter" || !item.Shown) { rpSmokers.Remove(p.Id); continue; }
+            var steams = RpSteams(p);
+            if(!p.Lit && !p.Fizzy && steams <= 0 && p.Rig.Kind != "lighter" || !item.Shown) { rpSmokers.Remove(p.Id); continue; }
             if(!rpSmokers.TryGetValue(p.Id, out var from)) rpSmokers[p.Id] = from = new Smoker();
             from.Seen = renderFrame;
-            if(p.Lit) {
-                var tip = item.DrawnAt + Vector3.Transform((new Vector3(p.Rig.Tip) - p.Rig.Anchor) * p.Size, item.DrawnTurn);
-                RpSmoulder(from, tip, p.Size, dt);
+            // (coals give off next to none, a match none; a cigar's is thicker, off where it's got to)
+            if(p.Lit && p.Rig.Kind == "smoke" && !p.Spent) {
+                var tip = item.DrawnAt + Vector3.Transform((p.Tip - p.Rig.Anchor) * p.Size, item.DrawnTurn);
+                RpSmoulder(from, tip, p.Size * (p.Rig.Burns.Length == 3 ? 1.5f : 1), dt);
             }
             if(p.Fizzy) RpFizz(from, item, dt);
-            if(p.Rig.Kind == "lighter") RpBurn(from, item, dt);
+            if(steams > 0) RpSteam(from, item, steams, dt);
+            if(p.Rig.Kind == "lighter" && p.Rig.Jet.Length != 3) RpBurn(from, item, dt);
         }
+        (rpSteamWanted, rpSteamWants) = (rpSteamWants, 0);
         if(config.RpSmoke) foreach(var cue in scene.Faces) if(cue.Exhale > .03f && !RpUnseen((nint)cue.Actor) && rpLips.TryGetValue((nint)cue.Actor, out var mouth)) {
             bool vape = false, joint = false;
-            foreach(var p in scene.Props.Values) if(p.Owner == cue.Actor && p.Busy) { vape |= p.Rig.Kind == "vape"; joint |= p.Type == "rp_joint"; }
+            foreach(var p in scene.Props.Values) if(p.Owner == cue.Actor && p.Busy) { vape |= p.Rig.Kind is "vape" or "hose" or "bong"; joint |= p.Type == "rp_joint" || p.Rig.Burns.Length == 3; }
             RpBreathe(cue.Actor, mouth.Lips, mouth.Scale, cue.Exhale, vape, dt, joint);
         }
         RpSmokePublish();
@@ -234,11 +240,14 @@ public sealed partial class Plugin {
         }
     }
 
+    private static readonly float JetGlow = Aftertouch.Render.EffectSprite.Colour(new(.30f, .50f, 1)), JetHeart = Aftertouch.Render.EffectSprite.Colour(new(.75f, .90f, 1));
+
     /// <summary>All of it, the furthest first, to be drawn.</summary>
     private void RpSmokePublish() {
         var fizz = 0;
         foreach(var from in rpSmokers.Values) fizz += from.Fizz.Count;
         var alight = false;
+        PropScene.JetDrawn = config.RpSmoke;
         if(config.RpSmoke) foreach(var item in rpItems.Values) alight |= item.Shown && (item.P.Flame > .01f || item.P.Lit);
         if(rpSmoke.Count == 0 && rpStreams.Count == 0 && fizz == 0 && !alight || !CameraPosition(out var camera)) { if(smokeFrame != null) Volatile.Write(ref smokeFrame, null); return; }
         var now = Environment.TickCount64;
@@ -256,11 +265,20 @@ public sealed partial class Plugin {
         // (a flame, the light off it - and a cigarette's end, brighter on a drag)
         if(alight) foreach(var item in rpItems.Values) {
             var p = item.P;
-            if(!item.Shown || n > SmokeMost - 3 || p.Flame <= .01f && !p.Lit) continue;
+            if(!item.Shown || n > SmokeMost - 4 || p.Flame <= .01f && !p.Lit) continue;
             var tip = item.DrawnAt + Vector3.Transform((new Vector3(p.Rig.Tip) - p.Rig.Anchor) * p.Size, item.DrawnTurn);
             if(n == 0 && rpSmoke.Count == 0) anchor = tip;
             var view = SafeNormal(camera - tip, Vector3.UnitZ);
-            if(p.Flame > .01f) {
+            if(p.Flame > .01f && p.Rig.Jet.Length == 3) {
+                // (a torch: roaring out of its nozzle, blue, and its light on what's near)
+                var way = SafeNormal(Vector3.Transform(new Vector3(p.Rig.Jet), item.DrawnTurn), Vector3.UnitZ);
+                var (turn, picture) = Aftertouch.Render.EffectSprite.Aim(way);
+                var roar = 1 + .05f * MathF.Sin(rpSmokeTime * 47) + .04f * MathF.Sin(rpSmokeTime * 83);
+                var far = .085f * p.Size * (.25f + .75f * p.Flame);
+                puffs[n++] = new SmokePuff { At = tip - anchor, Size = .0135f * p.Size, Thick = MathF.Min(1, p.Flame * 1.4f), Turn = turn, Tile = picture, Own = p.Id % 50, Stretch = far * (1 + .3f * (roar - 1)), Light = 1, Hot = 6 };
+                puffs[n++] = new SmokePuff { At = tip + way * (far * .30f) + view * .010f - anchor, Size = .085f * p.Size, Thick = .55f * p.Flame * roar, Own = JetGlow, Stretch = 1, Light = 1, Hot = 2 };
+                puffs[n++] = new SmokePuff { At = tip + way * (far * .12f) + view * .006f - anchor, Size = .020f * p.Size, Thick = .9f * p.Flame * roar, Own = JetHeart, Stretch = 1, Light = 1, Hot = 2 };
+            } else if(p.Flame > .01f) {
                 var went = rpSmokers.TryGetValue(p.Id, out var burns) ? burns.Went : Vector3.Zero;
                 var across = SafeNormal(Vector3.Cross(Vector3.UnitY, view), Vector3.UnitX);
                 var flicker = 1 + .09f * MathF.Sin(rpSmokeTime * 23) + .07f * MathF.Sin(rpSmokeTime * 41 + 1);
@@ -277,6 +295,7 @@ public sealed partial class Plugin {
             puffs[n++] = new SmokePuff { At = s.At - anchor, Size = size, Thick = thick, Turn = turned, Tile = s.Tile, Own = s.Own, Stretch = stretch, Light = s.Light, Hot = s.Hot };
         }
         var view_ = SmokeView();
+        RpSmokeScreens = viewSize.X < 1 ? 8 : RpSmokeScreensFor(viewSize);
         if((view_ ?? RpViewNow()) is { } through) n = RpSmokeFits(puffs, n, anchor, through);
         var eye = camera - anchor;
         Array.Sort(puffs, 0, n, Comparer<SmokePuff>.Create((a, b) => Vector3.DistanceSquared(b.At, eye).CompareTo(Vector3.DistanceSquared(a.At, eye))));

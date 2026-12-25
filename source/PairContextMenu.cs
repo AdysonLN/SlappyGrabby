@@ -24,7 +24,7 @@ public sealed partial class Plugin {
         direct = null;
         auto = null;
         if(!config.Enabled || !config.SyncEnabled || config.SyncOwner != target.Owner ||
-           LocalCharacterId() != target.Owner || !config.CodePins.TryGetValue(target.Ident, out var pin) ||
+           LocalCharacterId() != target.Owner || !mainConfig.CodePins.TryGetValue(target.Ident, out var pin) ||
            pin.Uid != target.Uid || (DateTime.UtcNow - pin.Seen).TotalDays >= PinDays) return false;
 
         syncPeers.TryGetValue(target.Uid, out var peer);
@@ -41,7 +41,7 @@ public sealed partial class Plugin {
         if(args.Target is not MenuTargetDefault player || player.TargetName is not { Length: > 0 } name ||
            player.TargetHomeWorld.RowId == 0 || config.SyncOwner == 0) return;
         var ident = CharacterIdent(name, player.TargetHomeWorld.RowId);
-        if(ident == MyIdent() || !config.CodePins.TryGetValue(ident, out var pin) ||
+        if(ident == MyIdent() || !mainConfig.CodePins.TryGetValue(ident, out var pin) ||
            !ValidSyncUid(pin.Uid) || pin.Uid == syncUid) return;
         var target = new PairTarget(config.SyncOwner, name, ident, pin.Uid, config.SyncPairs.Any(p => p.Uid == pin.Uid));
         if(!ResolvePair(target, out var direct, out var auto)) return;

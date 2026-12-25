@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using SlappyProps;
-using GameObjectStruct = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
 
 namespace GrabbySlappy;
 
@@ -22,7 +21,7 @@ public sealed partial class Plugin {
         }
         foreach(var item in rpItems.Values) {
             var who = (nint)item.P.Owner;
-            if(LeashActorOf(who, RpFlashSlot) != 0) rpEffectStands.TryAdd((who, RpFlashSlot), new RpItem { P = null! });
+            if(RpModelOf(who, RpFlashSlot) != 0) rpEffectStands.TryAdd((who, RpFlashSlot), new RpItem { P = null! });
         }
         foreach(var (key, stand) in rpEffectStands.ToArray()) {
             if(!ObjectAlive(key.Who)) { rpEffectStands.Remove(key); continue; }
@@ -31,13 +30,13 @@ public sealed partial class Plugin {
     }
 
     private unsafe void RpMesh(nint holder, nint slot, string type, RpItem stand, Effect? effect) {
-        var actor = LeashActorOf(holder, slot);
-        if(actor == 0) return;
-        var draw = ((GameObjectStruct*)actor)->DrawObject;
+        var model = RpModelOf(holder, slot);
+        if(model == 0) return;
+        var draw = (FFXIVClientStructs.FFXIV.Client.Graphics.Scene.DrawObject*)model;
         if(effect is { } e && rpRigs is { } rigs && rigs.TryGetValue(type, out var rig)) {
-            if(rig.Sample(rpEffectParts, e.AgeSeconds) && RpPutBones(stand, actor, rig, rpEffectParts, e.Cue.Position, e.Cue.Turn, e.Cue.Scale)) return;
+            if(rig.Sample(rpEffectParts, e.AgeSeconds) && RpPutBones(stand, model, StandInOf(holder, slot), rig, rpEffectParts, e.Cue.Position, e.Cue.Turn, e.Cue.Scale)) return;
         }
-        if(draw != null && draw->IsVisible) draw->IsVisible = false;
+        draw->IsVisible = false;
     }
 
     private void RpEffectsClear() {

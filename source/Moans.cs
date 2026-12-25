@@ -168,7 +168,8 @@ public sealed partial class Plugin {
 
     private void UpdateMoans() {
         var now = clock.Elapsed.TotalSeconds;
-        if(statsUnsaved && (now - impactsSavedAt > 30 || dpsNow.Length == 0)) { statsUnsaved = false; impactsSavedAt = now; Save(); }
+        // (a hand's strokes are counted with no DPS on: not written for each)
+        if(statsUnsaved && now - impactsSavedAt > (dpsNow.Length == 0 ? 5 : 30) && WriteCounts()) impactsSavedAt = now;
         var inIt = new HashSet<nint>();
         // (the one with it in their mouth: no moans from that - their sucks and gags are its sounds)
         // (fingering her - or maybe, not known yet: from the fingers really in her, not the hand on its way - HandDps.cs)

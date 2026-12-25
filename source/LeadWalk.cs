@@ -150,6 +150,7 @@ public sealed partial class Plugin {
     private const float TailAcrossYou = 0.06f, TailAcrossBack = 0.04f;
     // (the ones you're dragging by the tail now - for the hands' posing (Hands.cs): a new set each frame, never changed)
     private volatile HashSet<nint> tailLedNow = new();
+    private readonly HashSet<nint> leadPresent = new();   // (UpdateLead's: who's in the game this frame - filled again each time)
     private readonly Dictionary<nint, LedOne> led = new();
     private Vector3 lastSelfAt;
     private bool hadSelfAt;
@@ -185,7 +186,8 @@ public sealed partial class Plugin {
         selfRunning = moving && control != null && !control->IsWalking;
         // a held character gone from the game (out of range - a player, say): the hand lets go of it at once (nothing of
         // it is left to hold - and it mustn't be read any more)
-        var present = new HashSet<nint>();
+        var present = leadPresent;
+        present.Clear();
         foreach(var obj in Objects) present.Add(obj.Address);
         for(var i = 0; i < hands.Length; i++)
             if(hands[i] is { } gone && gone.Actor != self.Address && !present.Contains(gone.Actor) && CloneOf(gone.Actor) == null) {

@@ -140,7 +140,8 @@ public sealed partial class Plugin {
         if(SelfActor()?.Address == actor ? FightActive || petW > 0 || hands[side] != null : RemoteFor(actor)?.Fight is { } fight && (fight.In || fight.Down)) return false;
         foreach(var d in dpsNow) if(d.From == actor || d.On == actor) return false;
         foreach(var t in toyboxNow) if(t.Actor == actor && t.Toy.Side == side) return false;
-        return true;
+        // (something in that hand, or it lies on a table, a wall: that's where it stays)
+        return !(rpArms.TryGetValue((actor, side), out var carries) && carries.Weight > 0) && (LeanArms(actor) >> side & 1) == 0;
     }
 
     /// <summary>The arm turned to where the hand on it is worked out: where it'll be, or as it's drawn if the hand goes along.

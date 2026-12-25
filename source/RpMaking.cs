@@ -1,0 +1,139 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using Dalamud.Bindings.ImGui;
+using SlappyProps;
+
+namespace GrabbySlappy;
+
+// A drink really made: the glass for it in one hand, or put down, and all that goes in it poured out of its own bottle by the other, one after
+// the other - then what goes on top.
+public sealed partial class Plugin {
+    internal enum RpMakeHow { InHand, Placed, Ready }
+
+    private sealed class RpMaking {
+        public required RpRecipes.Recipe R;
+        public long Glass;
+        public bool Placed, Dressed;
+        public int Stage, Tries;                             // (0: the glass there, 1: what's under it all, 2: poured, 3: on top)
+        public double Since;
+        public readonly Queue<Top> First = new(), Last = new();
+        public readonly Queue<(string Thing, float Upto)> Pours = new();   // (how much there's to be in it after that)
+        public string Doing = string.Empty;
+    }
+    private RpMaking? rpMaking;
+
+    /// <summary>Picked off the menu: a glass for it - in the hand it is, or the same kind that's there - and off it goes.</summary>
+    private void RpMakePicked(nint who, int hand, RpRecipes.Recipe r, RpMakeHow how) {
+        if(how == RpMakeHow.Ready) { RpMakingEnd(); RpMakeIt(who, hand, r); return; }
+        rpSaid = string.Empty;
+        if(how == RpMakeHow.InHand && !RpFreeHand(who, 1 - hand)) { rpSaid = "Your other hand has to be free: it pours."; return; }
+        var glass = RpHas(who, hand);
+        if(glass != null && (glass.P.Type != r.Glass || glass.P.Busy)) { RpRemove(glass.P.Id); glass = null; }
+        if(toyInHand[hand] >= 0) toyInHand[hand] = -1;
+        glass ??= RpEquip(who, hand, r.Glass, 0, out rpSaid);
+        if(glass == null) return;
+        RpMakeIn(glass, r, how == RpMakeHow.Placed);
+        if(how == RpMakeHow.Placed && rpMaking != null) (rpPlacing, rpPlaceYaw) = (glass.P.Id, 0);
+    }
+
+    /// <summary>Made in a glass there is: emptied first. place: once it's been put down.</summary>
+    private void RpMakeIn(RpItem glass, RpRecipes.Recipe r, bool place = false) {
+        RpMakingEnd();
+        if(rpScene is not { } scene || SelfActor() is not { } me || glass.P.Type != r.Glass || glass.P.Busy || glass.P.Placed && !RpAdopt(glass)) { rpSaid = "Finish what you're doing with it first."; return; }
+        var p = glass.P;
+        var made = RpRecipes.Make(r, p.Rig, p.Capacity);
+        scene.Stock(me.Address, p.Id, 0, RpRecipes.Middle(made.Mix));
+        p.IceOn = false;
+        scene.Dress(p.Id, Top.None, made.Dress with { Froth = 0, Art = Art.None });
+        var making = new RpMaking { R = r, Glass = p.Id, Placed = place, Since = clock.Elapsed.TotalSeconds };
+        // (at the bottom, or on the rim, before anything's in it)
+        const Top under = Top.Ice | Top.Pearls | Top.Salt;
+        foreach(var (top, _, _) in RpTopNames) if((made.Tops & top) != 0) ((under & top) != 0 ? making.First : making.Last).Enqueue(top);
+        var all = r.In().Sum(i => i.Ml);
+        var upto = 0f;
+        foreach(var (thing, ml) in r.In()) making.Pours.Enqueue((thing, upto += ml * made.Fill * p.Capacity / MathF.Max(all, 1)));
+        rpMaking = making;
+    }
+
+    /// <summary>Not gone on with: what's in it so far stays.</summary>
+    private void RpMakingEnd() {
+        if(rpMaking == null) return;
+        var glass = rpMaking.Glass;
+        rpMaking = null;
+        rpScene?.Make(glass, false);
+        if(rpWithNext is { Use: Use.Pour } next && next.With == glass) rpWithNext = null;
+        foreach(var lent in rpItems.Values.Where(i => i.Lent && i.From.Length == 0).ToArray()) { if(lent.P.Busy) rpScene?.Stop(lent.P.Owner, lent.P.Id); else RpLetGo(lent.P.Id); }
+    }
+
+    /// <summary>How it's getting on: "Mojito: white rum".</summary>
+    private string RpMakingSays => rpMaking is not { } m ? string.Empty : m.Placed && m.Stage == 0 ? $"{m.R.Name}: click where the glass goes." : m.Doing.Length > 0 ? $"{m.R.Name}: {m.Doing.ToLowerInvariant()}" : m.R.Name;
+
+    /// <summary>(The UI, every frame) one thing after the other, each once the last's done.</summary>
+    private void RpMakingOn() {
+        if(rpMaking is not { } m) return;
+        if(SelfActor() is not { } me || rpScene is not { } scene || !rpItems.TryGetValue(m.Glass, out var glass) || glass.Going || glass.From.Length > 0) { RpMakingEnd(); return; }
+        var p = glass.P;
+        var now = clock.Elapsed.TotalSeconds;
+        if(p.Placed && Root(me.Address, out var at, out _, out _) && new Vector2(p.Grip.At.X - at.X, p.Grip.At.Z - at.Z).Length() > 2.1f) { RpMakingEnd(); rpSaid = "Too far from the glass."; return; }
+        // (its foam, its straw's colour: from the first of it on)
+        if(!m.Dressed && m.Stage == 2 && p.Ml > 3) { m.Dressed = true; scene.Dress(p.Id, p.Tops, RpRecipes.Make(m.R, p.Rig, p.Capacity).Dress with { Art = Art.None }); }
+        var busy = p.Busy || rpWithNext != null || rpStep != null || rpAdds.Count > 0;
+        foreach(var item in rpItems.Values) busy |= item.From.Length == 0 && item.P.Owner == me.Address && (item.P.Busy || item.Lent && (!item.P.Kept || item.PutBy >= 0));
+        if(busy) { m.Since = now; return; }
+        if(now - m.Since < (m.Stage == 0 ? .5 : m.Stage == 2 ? 0 : .08)) return;
+        m.Since = now;
+        switch(m.Stage) {
+            case 0:
+                if(m.Placed ? !p.Placed : !p.Placed && glass.Over < 1) { if(m.Placed && rpPlacing != p.Id) RpMakingEnd(); return; }
+                m.Stage = 1;
+                scene.Make(p.Id, true);                      // (from here on it's held up before them, and looked at)
+                break;
+            case 1:
+                if(m.First.TryDequeue(out var under)) { m.Doing = RpTopName(under); RpDress(glass, under, true); } else m.Stage = 2;
+                break;
+            case 2:
+                // (what the last of it came out of: in the other hand still, at their back)
+                var had = rpItems.Values.FirstOrDefault(i => i.Lent && i.P.Kept && i.From.Length == 0 && !i.Going && i.P.Owner == me.Address);
+                while(m.Pours.TryPeek(out var done) && done.Upto - p.Ml < 1.2f) { m.Pours.Dequeue(); m.Tries = 0; }
+                if(!m.Pours.TryPeek(out var next)) {
+                    if(had != null) { RpLetGo(had.P.Id); break; }
+                    m.Stage = 3;
+                    scene.Finish(me.Address, p.Id, m.R);
+                    break;
+                }
+                var lacks = next.Upto - p.Ml;
+                m.Doing = RpRecipes.Things[next.Thing].Name;
+                // (something else next: that one's put by there, the next one's taken up. More of the same: poured on)
+                if(had != null && had.Has != next.Thing) { RpLetGo(had.P.Id); break; }
+                // (they don't get there from where they are, or it won't go in: it's in there all the same. A drink that's begun is made)
+                if(++m.Tries > 2) { if(had != null) RpLetGo(had.P.Id); scene.AddTo(me.Address, p.Id, next.Thing, lacks, m.R.Pour < .5f); }
+                else if(had != null) { rpPourMl = lacks; RpDo(had, Use.Pour, p.Id, fast: lacks > 90, ml: lacks); }
+                else RpPourSome(me.Address, scene, glass, next.Thing, lacks, m.R.Pour < .5f);
+                break;
+            default:
+                if(m.Last.TryDequeue(out var over)) { m.Doing = RpTopName(over); RpDress(glass, over, true); break; }
+                rpMaking = null;
+                scene.Make(p.Id, false);
+                rpSaid = $"{m.R.Name}: done.";
+                break;
+        }
+    }
+
+    private static string RpTopName(Top top) { foreach(var (its, word, _) in RpTopNames) if(its == top) return word; return string.Empty; }
+
+    /// <summary>What can be made in that glass: the one clicked.</summary>
+    private static RpRecipes.Recipe? RpDrawFor(string glass, float em) {
+        RpRecipes.Recipe? picked = null;
+        var n = RpRecipes.All.Count(r => r.Glass == glass);
+        if(ImGui.BeginChild("##rpfor", new Vector2(17 * em, MathF.Min(n, 12) * ImGui.GetTextLineHeightWithSpacing() + 4), false))
+            foreach(var r in RpRecipes.All) {
+                if(r.Glass != glass) continue;
+                if(ImGui.Selectable(r.Name + "##" + r.Id)) { picked = r; ImGui.CloseCurrentPopup(); }
+                if(ImGui.IsItemHovered()) PluginTip.Text(RpWhatIn(r));
+            }
+        ImGui.EndChild();
+        return picked;
+    }
+}

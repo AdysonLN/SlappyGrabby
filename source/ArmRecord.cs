@@ -287,7 +287,7 @@ public sealed partial class Plugin {
             var selfAt = self?.Address ?? 0;
             nint other0 = 0, other1 = 0;
             for(var side = 0; side < 2; side++)
-                if(p.hands[side] is { World: false } h && h.Actor != 0 && h.Actor != selfAt && h.Actor != other0 && p.ObjectAlive(h.Actor)) {
+                if(p.hands[side] is { } h && h.Actor != 0 && h.Actor != selfAt && h.Actor != other0 && p.ObjectAlive(h.Actor)) {
                     if(other0 == 0) other0 = h.Actor;
                     else other1 = h.Actor;
                 }
@@ -765,7 +765,7 @@ public sealed partial class Plugin {
             f.Hands[side] = h;
             handRecs.Add(h);
             bytes += HandBytesGuess;
-            var target = hold.World ? "world" : hold.Actor == 0 ? "none" : BodyOn(f, hold.Actor).Gen is { } tg ? tg.Role : "unrecorded";
+            var target = hold.Actor == 0 ? "none" : BodyOn(f, hold.Actor).Gen is { } tg ? tg.Role : "unrecorded";
             if(target is "self" or "other") h.TargetGen = current[hold.Actor].Id;
             // (a click's own side is the camera's - which way the triangle faced it - not the skin's: its facing taken as the mesh has it)
             h.AskedHit = (GenOf(hold.Actor, hold.ClickedHit.Mesh), hold.ClickedHit.Mesh != null ? hold.ClickedHit.Tri : -1, hold.ClickedHit.Bary, 1);
@@ -871,7 +871,7 @@ public sealed partial class Plugin {
             w.WriteBoolean("loose", hold.Loose);
             w.WriteBoolean("finger", hold.Finger);
             w.WriteBoolean("partner", hold.Partner);
-            w.WriteBoolean("world", hold.World);
+            w.WriteBoolean("world", false);
             w.WriteBoolean("stroking", hold.Stroking);
             w.WriteBoolean("ownBody", hold.OwnBody);
             w.WriteBoolean("hasTarget", hold.HasTarget);

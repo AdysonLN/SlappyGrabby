@@ -627,7 +627,7 @@ public sealed partial class Plugin {
     /// <summary>...what it goes by, for the hover preview's too.</summary>
     private unsafe bool NewArmCould(HandHold hold, nint actor, hkaPose* pose, bool afterKiss) {
         var plain = (config.ArmRebuild || hold.NewArm == true) && !afterKiss && ZoneDef.All[hold.Zone].Kind == ZoneKind.Skin && !Client.IsGPosing &&
-            !(hold.World || hold.Slap || hold.Pat || hold.Leash || hold.Finger || hold.Stroking || hold.Loose || hold.TailDrag || hold.Titjob || hold.Fondle || hold.Partner || hold.Test) &&
+            !(hold.Slap || hold.Pat || hold.Leash || hold.Finger || hold.Stroking || hold.Loose || hold.TailDrag || hold.Titjob || hold.Fondle || hold.Partner || hold.Test) &&
             (BodyFor(actor).KissPosedFrame is var kissed && kissed < renderFrame - 2 || kissed == handsLegsFrame && !kissWeight.ContainsKey(actor));   // (your legs taken to the grab: before the arms, so it's in the pose)
         return plain && (hold.NewArm == true || SceneFor(hold, actor, pose) is { } scene && Fresh(actor, scene.Mine) && (scene.Theirs == null || Fresh(hold.Actor, scene.Theirs) && !LalaGuard(hold.Actor)));
         bool Fresh(nint who, ArmBody made) => skins.TryGetValue(who, out var cloud) && cloud.Surface == made.Mesh;
@@ -978,7 +978,8 @@ public sealed partial class Plugin {
             any = true;
             held |= armHands[side]!.Has;
         }
-        trunk.On = on && any;
+        // (a hand of yours on a table, a wall: your body stays as it leans on that)
+        trunk.On = on && any && LeanArms(actor) == 0;
         if(!trunk.On) {
             trunk.GiveUp();
             foreach(var hand in armHands) if(hand != null) hand.Leant = null;

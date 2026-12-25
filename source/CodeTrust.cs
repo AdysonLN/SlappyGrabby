@@ -77,9 +77,10 @@ public sealed partial class Plugin {
         if(!yes) { trustRefused.Add(ask.Uid + ask.Ident); return; }
         if(KnownCodeActive(ask.Ident, ask.Known)) return;
         var now = DateTime.UtcNow;
-        config.CodePins[ask.Ident] = new CodePin { Uid = ask.Uid, Seen = now };
+        mainConfig.CodePins[ask.Ident] = new CodePin { Uid = ask.Uid, Seen = now };
         pinActive[ask.Ident] = (ask.Uid, now);
-        Save();
+        codesNew = true;
+        SaveKnownCodes(true);
         Log.Warning($"[sync] {ask.Uid} is that character now - you said so (before: {ask.Known})");
         if(ask.Here.Length > 0) TakeSync(ask.Here);
     }
@@ -91,7 +92,7 @@ public sealed partial class Plugin {
     /// <summary>The code a character goes by now: whoever's here as them, else the one they're known by.</summary>
     private string CodeOf(string ident) {
         foreach(var (uid, peer) in syncPeers) if(peer.Online && peer.Ident == ident) return uid;
-        return config.CodePins.TryGetValue(ident, out var pin) ? pin.Uid : string.Empty;
+        return mainConfig.CodePins.TryGetValue(ident, out var pin) ? pin.Uid : string.Empty;
     }
 
     /// <summary>Choices given to another code: what was allowed isn't, for this one (as everyone's) - what was refused still is.</summary>
@@ -118,7 +119,7 @@ public sealed partial class Plugin {
     /// <summary>(Once, from before codes were kept with them) each one's choices go to the code that character's known by.</summary>
     private void GiveAutoPrefsCodes() {
         if(config.AutoPrefsHaveCodes) return;
-        foreach(var pref in config.AutoPairPrefs) if(pref.Uid.Length == 0 && config.CodePins.TryGetValue(pref.Ident, out var pin)) pref.Uid = pin.Uid;
+        foreach(var pref in config.AutoPairPrefs) if(pref.Uid.Length == 0 && mainConfig.CodePins.TryGetValue(pref.Ident, out var pin)) pref.Uid = pin.Uid;
         config.AutoPrefsHaveCodes = true;
         Save();
     }

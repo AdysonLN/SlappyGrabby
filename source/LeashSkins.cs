@@ -65,10 +65,12 @@ public sealed partial class Plugin {
         DeleteSkinMaterials(id);
         var file = Path.Combine(folder, $"skin_{SkinFileName(id)}_{version}.mtrl");
         leashSkinFiles.Add(file);
-        if(TypePart(id) == DroolType) {
-            File.WriteAllBytes(file, BuildSkinMaterial(new LeashSkinLook(), seeThrough: true, drool: true));
-            return file;
-        }
+        File.WriteAllBytes(file, SkinMaterialBytes(id));
+        return file;
+    }
+
+    private byte[] SkinMaterialBytes(string id) {
+        if(TypePart(id) == DroolType) return BuildSkinMaterial(new LeashSkinLook(), seeThrough: true, drool: true);
         // (the handle a colour of its own: the leather that colour - picked as you see it, the table's is linear)
         var look = SkinLook(SkinPart(id)).Copy();
         if(HandlePart(id) is { } handle) look.Leather = new Vector3(MathF.Pow(handle.X, 2.2f), MathF.Pow(handle.Y, 2.2f), MathF.Pow(handle.Z, 2.2f));
@@ -106,8 +108,7 @@ public sealed partial class Plugin {
             look.LeatherRough = 0.08f;   // (the drips: wet - very shiny - and glowing in their colour as set)
             look.LeatherGlow = look.Leather * CumGlow * 2f;
         }
-        File.WriteAllBytes(file, BuildSkinMaterial(look, phone, CumType(TypePart(id)), clearNormal: toyClear));
-        return file;
+        return BuildSkinMaterial(look, phone, CumType(TypePart(id)), clearNormal: toyClear);
     }
 
     internal const string DripNormalPath = "chara/monster/m8146/obj/body/b0001/texture/v01_m8146b0001_drip_n.tex";
@@ -180,6 +181,8 @@ public sealed partial class Plugin {
     internal void RefreshSkin(string skin) {
         // (every look with this skin - each handle colour of it)
         foreach(var key in new List<string>(leashSkinCollections.Keys)) if(SkinPart(key) == skin) RefreshLook(key);
+        looseFiles?.Drop(look => SkinPart(look) == skin);        // (being written as it was: again)
+        foreach(var look in looseSlots.Select(s => s.Look).Where(l => l.Length > 0 && !RpType(TypePart(l)) && SkinPart(l) == skin).Distinct().ToArray()) LooseAgain(look);
     }
 
     private unsafe void RefreshLook(string id) {

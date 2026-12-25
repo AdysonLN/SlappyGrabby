@@ -183,7 +183,7 @@ public sealed partial class Plugin {
             var neckBone = BoneIndex(HandBody(actor), pose, "j_kubi");
             if(neckBone >= 0 && Read(pose, neckBone, out var neckModel, out _) && neckModel.Y > 0.2f && neckModel.Y < 3f) neckUp = neckModel.Y * size;
             if(!balloons.TryGetValue(actor, out var b)) {
-                if(balloons.Count > 16) balloons.Clear();
+                MakeRoom(balloons, 16);
                 balloons[actor] = b = new BalloonFloat { Phase = (actor.GetHashCode() & 0xFFFF) / 1000f };
             }
             // (on a leash, still floating: up - else back down, and gone once it's there)

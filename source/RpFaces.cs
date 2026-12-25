@@ -7,7 +7,7 @@ namespace GrabbySlappy;
 
 // The face with a prop: lips to a glass's rim and round a cigarette, cheeks drawn in on a drag, blown out after, the mouth
 // stretched for lipstick and pressed together when it's on, a smile over flowers. What the scene says each moment; worn as a
-// sign's face is, over the idle one (a DPS's own goes first).
+// sign's face is, over the idle one - and over a DPS's own: the mouth and the cheeks, the brows and the eyes stay that one's.
 public sealed partial class Plugin {
     private static class RpFaceLayers {
         public static readonly FaceDelta[] Pucker = Array.FindAll(IdlePose.PuckerUp(), d => PreviewRegion(d.Bone) == FaceRegion.Mouth);
@@ -26,6 +26,15 @@ public sealed partial class Plugin {
         FaceCue? most = null;
         foreach(var cue in scene.Faces) if(cue.Actor == actor && cue.Show > .001f && (most is not { } had || cue.Show > had.Show)) most = cue;
         return most;
+    }
+
+    private const float RpFaceTakes = .4f;                 // (shown so much, the mouth's all its own: one that only hangs there, too, has to be held)
+
+    /// <summary>...over a DPS's face: none with something else in the mouth, nor where a face is somebody else's to say.</summary>
+    private SignExpression RpFaceOver(nint actor, FaceMood m) {
+        if(m.Mouth || !config.Enabled || actor == exprDemoActor) return default;
+        if(SelfActor()?.Address == actor ? phoneUp && myFace != 0 || FaceCapturing : RemoteFor(actor) is { PhoneUp: true } remote && remote.Face != 0) return default;
+        return RpFaceFor(actor) ?? default;
     }
 
     private const float RpHollowMost = .3f;                // (a drag: the cheeks only a little in)

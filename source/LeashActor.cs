@@ -154,10 +154,11 @@ public sealed partial class Plugin {
     private string PickedLook() => KnownSkin(LookKey(KnownType(config.LeashType), SkinPart(KnownSkin(config.LeashSkin)), config.LeashHandleColor));
 
     /// <summary>The files a look's collection gets: the leash's, with its type's model and its skin's material.</summary>
-    private Dictionary<string, string> PathsFor(string key) {
+    private Dictionary<string, string> PathsFor(string key, string? material = null) {
         if(RpPaths(key) is { } props) return props;   // (an RP prop: RpProps.cs)
+        using var alone = lookFilesLock.EnterScope();
         var paths = new Dictionary<string, string>(leashPaths);
-        if(SkinPart(key) != LeashSkinClassic) paths[LeashMaterialPath] = WriteSkinMaterial(key);
+        if(SkinPart(key) != LeashSkinClassic) paths[LeashMaterialPath] = material ?? WriteSkinMaterial(key);
         var type = TypePart(key);
         if(type != LeashTypeChain) {
             var resource = $"m8146b0001_{type}.mdl";
@@ -187,6 +188,7 @@ public sealed partial class Plugin {
         }
         return paths;
     }
+    private readonly System.Threading.Lock lookFilesLock = new();   // (a look's files: written for a loose weapon off the game's thread, for a stand-in on it)
 
     private readonly HashSet<string> leashTypeWritten = new();
 
@@ -304,13 +306,14 @@ public sealed partial class Plugin {
     };
 
     /// <summary>(Bone update) this one needs a leash of their own - made (UI thread) if there isn't one.</summary>
-    private void WantLeashActor(nint holder, nint leashed, string skin) {
+    private void WantStandIn(nint holder, nint leashed, string skin) {
         lock(leashActorsLock) leashActorsWanted[(holder, leashed)] = skin;
     }
 
     /// <summary>Your leash hidden right now - before anything lets go of it (putting it away, let go of everything).</summary>
     private unsafe void HideMyLeashNow() {
         if(Objects.LocalPlayer is not { } me) return;
+        LooseHide(me.Address, 0);
         lock(leashActorsLock)
             if(leashActors.TryGetValue((me.Address, 0), out var a) && a.Stage == 2 && ((GameObjectStruct*)a.Address)->DrawObject is var draw && draw != null)
                 draw->IsVisible = false;
@@ -329,6 +332,13 @@ public sealed partial class Plugin {
                 var draw = ((GameObjectStruct*)a.Address)->DrawObject;
                 if(draw != null && draw->IsVisible) shown++;
             }
+        lock(looseLock) foreach(var (key, one) in loose) if(CumType(TypePart(one.Look))) {
+            made++;
+            if(KeptSlot(key.Slot)) kept++;
+            if(one.Now is not { Model: not 0 } now) continue;
+            ready++;
+            if(ModelShown(now.Model)) shown++;
+        }
         int flying = 0, settling = 0, strands = 0;
         foreach(var p in shotPieces) { if(p.Stage == 1) flying++; else if(p.Stage is 2 or 3 or 4 or 5) settling++; }
         foreach(var s in cumStrands) if(s.On) strands++;
@@ -336,13 +346,14 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Their own leash object, if it's made and drawn.</summary>
-    private nint LeashActorOf(nint holder, nint leashed) {
+    private nint StandInOf(nint holder, nint leashed) {
         lock(leashActorsLock) return leashActors.TryGetValue((holder, leashed), out var a) && a.Stage == 2 ? a.Address : 0;
     }
 
     /// <summary>A cum stand-in's model checked to be its own (one that took another's slot can come out with the other's
     /// files - blobs drawn as strands are long thin lines across the floor): only then is it shown.</summary>
     private bool StandInChecked(nint holder, nint leashed) {
+        if(RpIsLoose(holder, leashed)) return true;          // (looked at as it came: LooseArrives)
         lock(leashActorsLock) {
             if(!leashActors.TryGetValue((holder, leashed), out var a) || a.Stage != 2) return false;
             // (a cum stand-in's model looked at again and again, not just once: one checked fine and then drawn again with
@@ -394,6 +405,7 @@ public sealed partial class Plugin {
         if(com == null) return;
         if(penumbraStarted) {
             penumbraStarted = false;
+            looseAgain = true;                           // (the props' too: RpWeapon.cs)
             Log.Warning("[leash] Penumbra started again - every stand-in made again");
             RemoveAllLeashActors();
             LeashOwnFailed = false;
@@ -818,31 +830,49 @@ public sealed partial class Plugin {
         return pose != null && LeashBone(pose, "j_leash_00") >= 0;
     }
 
-    /// <summary>The leash's files written out (from the dll) and given to Penumbra - once.</summary>
+    private readonly FilesAhead filesAhead = new();
+    private AskedAhead<LeashFiles>? leashAsked;
+    /// <summary>The model a leash is drawn with, its files - or why there's none. Ms: how long that took.</summary>
+    private sealed record LeashFiles(uint Model, Dictionary<string, string> Paths, string? Problem, double Ms);
+
+    /// <summary>(Off the game's thread) the leash's files written out, from the dll.</summary>
+    private static LeashFiles WriteLeashFiles(uint model, string folder, HashSet<string> ours) {
+        var from = System.Diagnostics.Stopwatch.GetTimestamp();
+        var paths = new Dictionary<string, string>();
+        // the model it's drawn with: the Wind-Up Leviathan's (monster 8146, body 1)
+        if(model == 0) {
+            foreach(var row in Data.GetExcelSheet<Lumina.Excel.Sheets.ModelChara>())
+                if(row.Type == 3 && row.Model == 8146 && row.Base == 1) { model = row.RowId; if(row.Variant == 1) break; }
+            if(model == 0) return new(0, paths, "the Wind-Up Leviathan's model wasn't found", 0);
+        }
+        Directory.CreateDirectory(folder);
+        // (materials of looks from days before: nothing uses them - a day old, as another game running may have made one)
+        foreach(var old in Directory.GetFiles(folder, "skin_*.mtrl"))
+            try { if(File.GetLastWriteTimeUtc(old) < DateTime.UtcNow.AddDays(-1) && !ours.Contains(old)) File.Delete(old); } catch(Exception) { }
+        foreach(var (resource, gamePath) in LeashFileList) {
+            using var stream = typeof(Plugin).Assembly.GetManifestResourceStream($"GrabbySlappy.Leash.{resource}");
+            if(stream == null) return new(model, paths, $"{resource} missing from the plugin", 0);
+            var file = Path.Combine(folder, resource);
+            using(var output = File.Create(file)) stream.CopyTo(output);
+            paths[gamePath] = file;
+        }
+        return new(model, paths, null, System.Diagnostics.Stopwatch.GetElapsedTime(from).TotalMilliseconds);
+    }
+
+    /// <summary>The leash's files written out and given to Penumbra - once. False: not yet, or it can't be (LeashOwnFailed).</summary>
     private bool PrepareLeashFiles() {
         if(leashFilesReady) return true;
+        if(LeashOwnFailed) return false;                         // (tried again in a while, not every frame)
         try {
-            // the model it's drawn with: the Wind-Up Leviathan's (monster 8146, body 1)
-            if(leashModelChara == 0) {
-                var sheet = Data.GetExcelSheet<Lumina.Excel.Sheets.ModelChara>();
-                foreach(var row in sheet)
-                    if(row.Type == 3 && row.Model == 8146 && row.Base == 1) { leashModelChara = row.RowId; if(row.Variant == 1) break; }
-                if(leashModelChara == 0) { Log.Error("[leash] the Wind-Up Leviathan's model wasn't found"); LeashOwnFailed = true; return false; }
-            }
-            var folder = Path.Combine(Interface.GetPluginConfigDirectory(), "leash");
-            Directory.CreateDirectory(folder);
-            // (materials of looks from days before: nothing uses them - a day old, as another game running may have made one)
-            foreach(var old in Directory.GetFiles(folder, "skin_*.mtrl"))
-                try { if(File.GetLastWriteTimeUtc(old) < DateTime.UtcNow.AddDays(-1) && !leashSkinFiles.Contains(old)) File.Delete(old); } catch(Exception) { }
-            var paths = new Dictionary<string, string>();
-            foreach(var (resource, gamePath) in LeashFileList) {
-                using var stream = typeof(Plugin).Assembly.GetManifestResourceStream($"GrabbySlappy.Leash.{resource}");
-                if(stream == null) { Log.Error($"[leash] {resource} missing from the plugin"); LeashOwnFailed = true; return false; }
-                var file = Path.Combine(folder, resource);
-                using(var output = File.Create(file)) stream.CopyTo(output);
-                paths[gamePath] = file;
-            }
-            leashPaths = paths;
+            var written = (leashAsked ??= new(filesAhead)).Take(string.Empty, 0, () => {
+                var (model, folder, ours) = (leashModelChara, Path.Combine(Interface.GetPluginConfigDirectory(), "leash"), new HashSet<string>(leashSkinFiles));
+                return () => WriteLeashFiles(model, folder, ours);
+            });
+            if(written == null) return false;                    // (being written)
+            if(written.Model != 0) leashModelChara = written.Model;
+            if(written.Problem != null) { Log.Error($"[leash] {written.Problem}"); LeashOwnFailed = true; return false; }
+            var paths = leashPaths = written.Paths;
+            var from = System.Diagnostics.Stopwatch.GetTimestamp();
             var (made, collection) = PenumbraFunc<string, string, (int, Guid)>("Penumbra.CreateTemporaryCollection.V6", "GrabbySlappy", "Slappy Leash");
             if(made != 0 || collection == Guid.Empty) {
                 Log.Warning($"[leash] Penumbra didn't make a collection ({made}) - the leash goes on every Wind-Up Leviathan instead");
@@ -850,7 +880,7 @@ public sealed partial class Plugin {
             }
             leashCollection = collection;
             var added = PenumbraFunc<string, Guid, Dictionary<string, string>, string, int, int>("Penumbra.AddTemporaryMod.V5", LeashModTag, collection, paths, string.Empty, 99);
-            Log.Warning($"[leash] files ready, Penumbra collection {collection} ({added})");
+            Log.Warning(FormattableString.Invariant($"[leash] files ready, Penumbra collection {collection} ({added}): written in {written.Ms:0.0} ms off the game's thread, Penumbra's part {System.Diagnostics.Stopwatch.GetElapsedTime(from).TotalMilliseconds:0.0} ms on it"));
             leashFilesReady = added == 0;
             if(!leashFilesReady) LeashOwnFailed = true;
             return leashFilesReady;

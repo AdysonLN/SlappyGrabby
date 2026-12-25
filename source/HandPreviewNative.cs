@@ -41,11 +41,9 @@ public sealed partial class Plugin {
 
     // (turned off in any window: the hooks go too)
     private void DropUnusedNativeGhost() {
-        if(nativeGhostHost == null || config.ShowHandPreview || config.ShowPosePreview || SmokeNow != null) return;
+        if(nativeGhostHost == null || config.ShowHandPreview || config.ShowPosePreview || SmokeNow != null || PourNow != null || MoodNow != null || SurfaceWanted != null) return;
         HideNativeGhost();
         Volatile.Write(ref handleGhostFrame, null);
-        nativeGhostHost.Dispose();
-        nativeGhostHost = null;
         nativeGhostGeometry = null;
         nativeGhostQueued = null;
         nativeGhostRetryAt = 0;
@@ -185,6 +183,9 @@ public sealed partial class Plugin {
         private Hook<SetTargets>? targetHook;
         private Hook<Present>? presentHook;
         private Hook<Resize>? resizeHook;
+        private readonly HookOriginal<SetTargets> setTargets = new();
+        private readonly HookOriginal<Present> present = new();
+        private readonly HookOriginal<Resize> resize = new();
         private NativeGhostGpu? gpu;
         private readonly LatestJob<NativeGhostGpu> making = new(unwanted => unwanted.Dispose());   // (on another thread: shaders, textures, buffers - it held up a frame)
         private readonly ScenePasses passes = new();       // (the moment for it: the scene on the screen, the game's windows not yet)
@@ -214,9 +215,9 @@ public sealed partial class Plugin {
             var host = new NativeGhostHost(plugin, (nint)context, (nint)chain);
             try {
                 // omsetrendertargets, present and resizebuffers in the d3d11/dxgi interfaces
-                host.targetHook = Interop.HookFromAddress<SetTargets>((nint)context->lpVtbl[33], host.OnTargets);
-                host.presentHook = Interop.HookFromAddress<Present>((nint)chain->lpVtbl[8], host.OnPresent);
-                host.resizeHook = Interop.HookFromAddress<Resize>((nint)chain->lpVtbl[13], host.OnResize);
+                host.targetHook = Hooked(host.setTargets, (nint)context->lpVtbl[33], host.OnTargets);
+                host.presentHook = Hooked(host.present, (nint)chain->lpVtbl[8], host.OnPresent);
+                host.resizeHook = Hooked(host.resize, (nint)chain->lpVtbl[13], host.OnResize);
                 host.resizeHook.Enable();
                 host.presentHook.Enable();
                 host.targetHook.Enable();
@@ -228,14 +229,18 @@ public sealed partial class Plugin {
         }
 
         private void OnTargets(ID3D11DeviceContext* context, uint count, ID3D11RenderTargetView** targets, ID3D11DepthStencilView* depth) {
-            var original = targetHook!.Original;
+            var original = setTargets.Wait();
+            if(original == null) return;
             // (perf timings: how often this is called, and one call in 16 timed - every one timed would cost more than it does)
             var timed = 0L;
             if(plugin.perfOn && (Interlocked.Increment(ref plugin.targetCalls) & 15) == 0) timed = Stopwatch.GetTimestamp();
             var ran = false;
             var frame = plugin.GhostFrameNow;
             var smoke = plugin.SmokeNow;
-            if((nint)context == contextAddress && (frame != null || smoke != null) && passes.Wants(count, targets, depth)) {
+            var liquid = plugin.PourNow;
+            var mood = plugin.MoodNow;
+            var wish = plugin.SurfaceWanted;
+            if((nint)context == contextAddress && (frame != null || smoke != null || liquid != null || mood != null || wish != null) && passes.Wants(count, targets, depth)) {
                 lock(gate) {
                     // (drawing sets targets itself, and comes by here again: those let through)
                     if(!disposed && !resizing && !recording) {
@@ -246,13 +251,19 @@ public sealed partial class Plugin {
                             var scene = RenderTargetManager.Instance();
                             var solid = scene == null || scene->DepthStencil == null ? null : (ID3D11Texture2D*)scene->DepthStencil->D3D11Texture2D;
                             looked = true;
-                            if(backbuffer != null && passes.Next(count, targets, depth, solid, backbuffer)) {
+                            // (onto the picture the game's windows are drawn on, over the nameplates and under all the rest. None of those in this frame: onto the screen itself)
+                            ID3D11Texture2D* on = null;
+                            if(backbuffer != null && !passes.BeforeUi(context, count, targets, depth, solid, backbuffer, out on, overNames: true) && passes.Next(count, targets, depth, solid, backbuffer)) on = backbuffer;
+                            if(on != null) {
                                 var late = Environment.TickCount64 - 150;
                                 if(frame != null && frame.At <= late) frame = null;
                                 if(smoke != null && smoke.At <= late) smoke = null;
-                                if(frame != null || smoke != null) {
+                                if(liquid != null && liquid.At <= late) liquid = null;
+                                if(mood != null && mood.At <= late) mood = null;
+                                if(wish != null && wish.Asked <= late) wish = null;
+                                if(frame != null || smoke != null || liquid != null || mood != null || wish != null) {
                                     ran = true;   // (timed by itself)
-                                    Run(context, backbuffer, solid, scene, frame, smoke);
+                                    Run(context, on, solid, scene, frame, smoke, liquid, mood, wish);
                                 }
                             }
                         }
@@ -278,7 +289,7 @@ public sealed partial class Plugin {
         }
 
         private void Run(ID3D11DeviceContext* context, ID3D11Texture2D* backbuffer, ID3D11Texture2D* sceneDepth,
-            RenderTargetManager* scene, NativeGhostFrame? frame, SmokeFrame? smoke) {
+            RenderTargetManager* scene, NativeGhostFrame? frame, SmokeFrame? smoke, PourFrame? liquid, ScreenMood? mood, SurfaceWish? wish) {
             var now = Environment.TickCount64;
             if(now < retryAt || backbuffer == null) return;
             if(frame != null) Volatile.Write(ref lastReached, now);
@@ -297,6 +308,15 @@ public sealed partial class Plugin {
                     return;
                 }
                 var sceneSize = scene == null ? Vector2.Zero : new Vector2(scene->Resolution_Width, scene->Resolution_Height);
+                // (what's under the mouse, for a prop that's put down: RpSurface.cs)
+                if(wish != null && !plugin.surfaceBroken) try {
+                    if(gpu!.Probe(context, backbuffer, sceneDepth, sceneSize, wish) is { } patch) Volatile.Write(ref plugin.surfaceSeen, new SurfaceSeen(patch, now));
+                    if(gpu.Wide is { } wide) Volatile.Write(ref plugin.surfaceWide, new SurfaceSeen(wide, now));
+                    passes.Done();
+                } catch(Exception ex) {
+                    plugin.surfaceBroken = true;
+                    Log.Warning(ex, "[props] what's under the mouse can't be read here: by the game's collision instead");
+                }
                 if(smoke != null && gpu!.DrawSmoke(context, backbuffer, sceneDepth, sceneSize, smoke)) passes.Done();
                 if(frame != null && gpu!.Draw(context, backbuffer, sceneDepth, sceneSize, frame)) {
                     passes.Done();
@@ -314,6 +334,13 @@ public sealed partial class Plugin {
                             "[hands] native preview drawing with hand depth only");
                     }
                 }
+                // (last: over all that's in the picture. Its own trouble is only its own)
+                if((liquid != null || mood != null) && !plugin.rpScreenBroken) try {
+                    if(gpu!.DrawScreen(context, backbuffer, sceneDepth, sceneSize, liquid, mood)) passes.Done();
+                } catch(Exception ex) {
+                    plugin.rpScreenBroken = true;
+                    Log.Warning(ex, "[props] pours and the drunk screen can't be drawn here: left off");
+                }
             } catch(Exception ex) {
                 Log.Warning(ex, "[hands] native preview drawing failed");
                 Volatile.Write(ref plugin.ghostDrawProblem, ex.Message);
@@ -326,17 +353,18 @@ public sealed partial class Plugin {
 
         private int OnPresent(IDXGISwapChain* chain, uint sync, uint flags) {
             // Idle frames have no pass state to reset. Still finish a frame hidden mid-pass.
-            if((nint)chain == chainAddress && (plugin.GhostFrameNow != null || plugin.SmokeNow != null ||
+            if((nint)chain == chainAddress && (plugin.GhostFrameNow != null || plugin.SmokeNow != null || plugin.PourNow != null || plugin.MoodNow != null || plugin.SurfaceWanted != null ||
                 Volatile.Read(ref backbufferAddress) != 0 || looked)) lock(gate) {
                 backbufferAddress = 0;
                 passes.EndFrame();
                 looked = false;
             }
-            return presentHook!.Original(chain, sync, flags);
+            return present.Wait()?.Invoke(chain, sync, flags) ?? 0;
         }
 
         private int OnResize(IDXGISwapChain* chain, uint count, uint width, uint height, DXGI_FORMAT format, uint flags) {
-            var original = resizeHook!.Original;
+            var original = resize.Wait();
+            if(original == null) return 0;
             if((nint)chain != chainAddress) return original(chain, count, width, height, format, flags);
             lock(gate) {
                 resizing = true;

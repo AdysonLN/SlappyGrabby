@@ -30,6 +30,7 @@ public sealed partial class Plugin {
         public ExprStyle? Style;   // (an expression style held instead of the steady faces - kept till the face is gone)
         public bool Idle;          // (worn as an idle face - out of a DPS: IdleFace.cs)
         public SignExpression Sign;
+        public float PropOver;     // (a DPS's face, something held at its lips meanwhile: how far the mouth and cheeks are that's - RpFaces.cs)
         public float Kick, StyleMouth, ImpactStrength = 1f;
         public double StyleAt, StyleStart;
         public FaceMotion Motion = new();
@@ -310,12 +311,16 @@ public sealed partial class Plugin {
                 m.Kick = m.StyleMouth = 0;
                 m.EndedAt = -10;
             }
-            m.Sign = m.Idle ? idleFace?.Sign ?? default : default;
+            // (a drag, a sip and the rest while a DPS's face is on, or on its way out: over that one)
+            m.Sign = m.Idle ? idleFace?.Sign ?? default : RpFaceOver(actor, m);
+            // (the tongue in first, then the lips round it)
+            var propOver = m.Idle ? 0 : Math.Clamp(m.Sign.Weight / RpFaceTakes, 0, 1) * (1 - m.Motion.TongueMix);
+            m.PropOver = m.Idle ? 0 : m.PropOver + Math.Clamp(propOver - m.PropOver, -5 * dt, 5 * dt);
             m.IdleMouthStrength = idleFace?.Mouth ?? 0;
             m.IdleCheekStrength = idleFace?.Cheeks ?? 0;
             var (enabled, strength, styleId, tongue, drool) = m.Idle && idleFace is { } idle
                 ? (true, idle.Strength, idle.Style, idle.Tongue, idle.Drool) : FaceSettingsOf(actor, m.Giver);
-            m.TongueWanted = tongue && (enabled || actor == exprDemoActor) && !m.GameFaceOn;   // (given way to an animation's own expression: the tongue in too)
+            m.TongueWanted = tongue && (enabled || actor == exprDemoActor) && !m.GameFaceOn && (m.Idle || m.Sign.Weight < .02f);   // (given way to an animation's own expression: the tongue in too)
             m.DroolWanted = drool && (enabled || actor == exprDemoActor);
             m.Strength = enabled ? Math.Clamp(strength, 0f, m.Idle ? MaxIdleStrength : 1.5f) : 0f;
             if(actor == exprDemoActor) {
@@ -371,7 +376,7 @@ public sealed partial class Plugin {
             m.KissHide = Math.Clamp(m.KissHide + (kissing ? dt : -dt) / 0.25f, 0f, 1f);
             if(m.KissHide >= 0.999f) continue;
             // (it in their mouth: the mouth's its own face - none of these; far off: not posed)
-            if(actor != picking?.Actor && m.Strength > 0.001f && !m.Mouth && !FarFromCamera(actor)) WearFace(actor, m, now);
+            if(actor != picking?.Actor && (m.Strength > 0.001f || !m.Idle && (m.Sign.Weight > 0 || m.PropOver > 0)) && !m.Mouth && !FarFromCamera(actor)) WearFace(actor, m, now);
         }
         if(gone != null) foreach(var who in gone) { faceMoods.Remove(who); faceWrites.Remove(who); styleNow.Remove(who); styleNowMouth.Remove(who); }
         if(picking != null && !FarFromCamera(picking.Actor) &&
@@ -454,10 +459,15 @@ public sealed partial class Plugin {
         // (an idle face that gives way to an animation's own expression: off while one plays - as seen last frame, below)
         var givesWay = m.Idle && !IdleFaceThroughEmotes(actor) && !JustIdling(actor);
         if(!givesWay) { m.GameFace = 0; m.GameFaceOn = false; }
-        var baseShow = m.Show * (1f - m.KissHide) * (1 - sign.Weight) * (1f - m.GameFace);
+        // (a prop's face over a DPS's: the brows and the eyes stay the DPS's, the mouth and the cheeks are the prop's)
+        var layered = !m.Idle && (sign.Weight > 0 || m.PropOver > 0);
+        var faceShow = m.Strength > .001f ? m.Show * (1f - m.KissHide) * (1f - m.GameFace) : 0;
+        var baseShow = faceShow * (1 - sign.Weight);
         var show = baseShow + signAmount;
+        if(layered) baseShow = faceShow;
         var baseAmount = baseShow * MathF.Min(m.Strength, 1f);
-        var amount = baseAmount + signAmount;
+        var amount = baseAmount + (layered ? 0 : signAmount);
+        var mouthLeft = 1 - SmoothStep(m.PropOver);
         var over = MathF.Max(m.Strength - 1f, 0f);   // (past 100%: each pose pushed further than it goes)
         var previewing = !picking && actor == exprDemoActor && exprCycling;
         if(previewing) {
@@ -589,6 +599,8 @@ public sealed partial class Plugin {
         }
         // Only reactions should skip the style's eyelids. A blink needs the full lid pose.
         skip = beforeReactions;
+        var mouthKept = mouthLeft;
+        mouthLeft = 1;
         if(signAmount > 0 && sign.Prop) {
             Blend(RpFaceLayers.Smile, signAmount * sign.Smile, guide: true);
             Blend(RpFaceLayers.SmileLips, signAmount * sign.Smile, guide: true);
@@ -633,6 +645,7 @@ public sealed partial class Plugin {
                 }
             }
         }
+        mouthLeft = mouthKept;
         if(!previewing && !picking && !m.Idle) {
             // Shared by Automatic and every style. Preserve the style's individual expression
             // while letting the jaw, eyelids and brow react on different time scales.
@@ -658,8 +671,10 @@ public sealed partial class Plugin {
         // Captured styles include their own matched tongue and jaw deltas. For other styles
         // borrow the opening from the capture, with room for movement from the original lips.
         var tongue = m.Motion;
+        var mouthOpens = amount * mouthLeft;
+        mouthLeft = 1;
         if(tongue.MouthClearance > 0 && m.Style?.CapturedTongue != true) {
-            var opening = tongue.MouthClearance * Math.Clamp(amount * 1.65f, 0, 1);
+            var opening = tongue.MouthClearance * Math.Clamp(mouthOpens * 1.65f, 0, 1);
             // Recorded game expressions also rotate the jaw root. The capture only turns
             // the facial jaw, so remove that extra root turn as the mouth opens.
             if(names.TryGetValue("j_ago", out var jaw) && jaw < count) {
@@ -679,7 +694,7 @@ public sealed partial class Plugin {
                 var depth = d.Bone == "j_f_bero_01" ? .2f : d.Bone == "j_f_bero_02" ? .4f : .65f;
                 local[i].Turn = tongue.TurnTongue(local[i].Turn, depth * amount);
             }
-            RetargetTongue(pose, names, local, shape, amount * tongue.TongueReach, sign.Weight);
+            RetargetTongue(pose, names, local, shape, amount * tongue.TongueReach, layered ? 0 : sign.Weight);
         }
         // (the tongue tipped up or down as set - while it's out: bent along its length, most at its root)
         var lift = TongueLiftOf(actor, m.Idle);
@@ -694,7 +709,7 @@ public sealed partial class Plugin {
         }
         // female Au Ra: their mouth is narrower - the lips spread a little while the tongue's out, so it fits through
         if(tongue.MouthClearance > 0 && DrawnAuRaFemale(actor)) {
-            var widen = tongue.MouthClearance * Math.Clamp(amount * 1.65f, 0, 1);
+            var widen = tongue.MouthClearance * Math.Clamp(mouthOpens * 1.65f, 0, 1);
             if(widen > .001f) foreach(var (bone, part) in AuRaMouthWiden) {
                 if(!names.TryGetValue(bone + "_l", out var l) || !names.TryGetValue(bone + "_r", out var r) || l >= count || r >= count) continue;
                 if(parents[l] != parents[r]) continue;   // (apart along the line between the two sides, in their parent's space)
@@ -711,7 +726,7 @@ public sealed partial class Plugin {
             if(m.Motion.Wink > 0) Blend(upperLook.Gesture == IdleGesture.WinkLeft ? IdleLids.Left : IdleLids.Right, baseShow * m.Motion.Wink, guide: true);
         }
         var b = now - m.BlinkAt;
-        if(b >= 0 && b < 0.2 && (!styled || m.Style!.Blinks || sign.Weight > .5f))
+        if(b >= 0 && b < 0.2 && (!styled || m.Style!.Blinks || !layered && sign.Weight > .5f))
             Blend(FaceBlink, (float)(b < 0.08 ? b / 0.08 : 1.0 - (b - 0.08) / 0.12) *
                 MathF.Min(1f, MathF.Max(sign.Weight, m.Strength) + 0.3f) * (1f - m.KissHide), guide: m.Idle);
         // (back to the character's space: each from the one it hangs on - and written)
@@ -781,7 +796,8 @@ public sealed partial class Plugin {
                 if(!names.TryGetValue(d.Bone, out var i) || i >= count) continue;
                 var part = FacePartOf(d.Bone);
                 if((parts & part) == 0) continue;
-                var influence = weight;
+                var influence = part == FaceUpper ? weight : weight * mouthLeft;
+                if(influence <= .001f) continue;
                 var push = defaultPush;
                 if(splitMouth && part != FaceUpper) {
                     var partStrength = part == FaceMouth ? m.IdleMouthStrength : m.IdleCheekStrength;
@@ -821,7 +837,7 @@ public sealed partial class Plugin {
     /// <summary>...how far, 0 to 1: as much of it as the face is showing.</summary>
     private float EyesRolledBack(nint actor) {
         var now = clock.Elapsed.TotalSeconds;
-        var want = faceMoods.TryGetValue(actor, out var m) && RollsEyes(m) ? Math.Clamp(m.Show * (1f - m.KissHide) * (1f - m.Sign.Weight) * (1f - m.GameFace), 0f, 1f) : 0f;
+        var want = faceMoods.TryGetValue(actor, out var m) && RollsEyes(m) ? Math.Clamp(m.Show * (1f - m.KissHide) * (m.Idle ? 1f - m.Sign.Weight : 1f) * (1f - m.GameFace), 0f, 1f) : 0f;
         if(!eyesRolled.TryGetValue(actor, out var was)) {
             if(want <= 0f) return 0f;
             if(eyesRolled.Count > 64) eyesRolled.Clear();

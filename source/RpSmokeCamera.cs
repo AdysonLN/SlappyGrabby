@@ -23,7 +23,10 @@ public sealed partial class Plugin {
 
     private static unsafe Matrix4x4? RpViewNow() { var control = GameControl.Instance(); return control == null ? null : control->ViewProjectionMatrix; }
 
-    private const float RpSmokeScreens = 8;               // (the smoke of everyone together: the screen covered so many times over, about - and no more)
+    // (the smoke of everyone together: the screen covered so many times over, about - and no more. Bigger than 1440p: as many dots as there -
+    // on a 4K screen the same smoke was four times the work it is at 1080p)
+    private static float RpSmokeScreens = 8;
+    private static float RpSmokeScreensFor(Vector2 screen) => Math.Clamp(8 * (2560 * 1440) / MathF.Max(1, screen.X * screen.Y), 3, 8);
     private const float RpSmokeLeast = .2f, RpSmokeFade = .15f;   // (of the big ones, at least so many of them; each fading over so much of that)
 
     /// <summary>What smoke costs is how much of the screen it covers, one puff over another: near the camera a breath of it covers all
@@ -92,7 +95,7 @@ public sealed partial class Plugin {
         left = kept;
         all = 0;
         for(var i = 0; i < left; i++) if(puffs[i].Hot <= .5f) all += On(puffs[i], 1).Covers;
-        const float limit = RpSmokeScreens * 1.35f;
+        var limit = RpSmokeScreens * 1.35f;
         if(all <= limit) return left;
         (low, most) = (0, tallest);
         for(var step = 0; step < 12; step++) {

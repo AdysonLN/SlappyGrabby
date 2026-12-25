@@ -3,17 +3,26 @@ using System.Collections.Generic;
 using System.Numerics;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
 using FFXIVClientStructs.Havok.Animation.Rig;
-using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 using GameCharacter = FFXIVClientStructs.FFXIV.Client.Game.Character.Character;
 
 namespace GrabbySlappy;
 
-// A weapon goes with the limb it's on: the game puts it on its bone (in the hand, on the back, at the hip) before we
-// move that bone - a dangling arm would leave the sword hanging in the air. So after the dangle, each weapon's moved by
-// the same turn and shift as the bone it sits nearest to (of the arms' and back's bones that moved - hips, legs and
-// the penis left out: a weapon's held in the hands or carried on the back).
+// A weapon goes with the limb it's on: the game puts it on its bone (in the hand, on the back, at the hip) before we move
+// that bone, so it was left hanging where the hand had been. So: how each sits on its limb, noted before anything of ours
+// - and once all of ours is done, sat just so on that limb where it's ended up. Whatever moved it: a grab, a drink, a slap,
+// a carry, a lean; drawn or put away; yours and everyone's.
 public sealed partial class Plugin {
-    private readonly Dictionary<nint, (Vector3 At, Quaternion Turn, Vector3 BaseAt, Quaternion BaseTurn)> weaponWritten = new();
+    private sealed class WeaponSeat {
+        public nint Owner;
+        public int Bone = -1;                                // (the limb's)
+        public Vector3 At, LeftAt;                           // (on the limb: in its own frame, the world's metres. Left: where we last put it)
+        public Quaternion Turn = Quaternion.Identity, LeftTurn = Quaternion.Identity;
+        public bool Left;
+        public int Frame;
+    }
+    private readonly Dictionary<nint, WeaponSeat> weaponSeats = new();
+    private readonly List<nint> weaponOwners = new();
+    private readonly List<nint> weaponModels = new();
 
     // (NPCs being carried: their weapons out of sight - put back once they're down)
     private readonly HashSet<nint> weaponsHidden = new();
@@ -38,70 +47,119 @@ public sealed partial class Plugin {
             if(slot.Weapon != null) slot.Weapon->CharacterBase.DrawObject.IsVisible = shown;
     }
 
-    private static unsafe bool WeaponBone(hkaPose* pose, int index) {
-        if(index < 0 || index >= pose->Skeleton->Bones.Length) return false;
-        var name = pose->Skeleton->Bones[index].Name.String ?? string.Empty;
-        return name.StartsWith("j_te", StringComparison.Ordinal) || name.StartsWith("j_ude", StringComparison.Ordinal) ||
-               name.StartsWith("j_sebo", StringComparison.Ordinal) || (name.Contains("buki", StringComparison.Ordinal) && !name.Contains("kosi", StringComparison.Ordinal)) ||
-               name.StartsWith("j_sako", StringComparison.Ordinal) || name.StartsWith("j_kubi", StringComparison.Ordinal);
+    /// <summary>What's hung on them: the weapons in their slots, and whatever else is on their model the same way.</summary>
+    private static unsafe void WeaponsOf(nint actor, List<nint> models) {
+        models.Clear();
+        var character = (GameCharacter*)actor;
+        foreach(var slot in character->DrawData.WeaponData) if(slot.Weapon != null) models.Add((nint)(&slot.Weapon->CharacterBase));
+        if(character->GameObject.DrawObject == null) return;
+        var owner = &character->GameObject.DrawObject->Object;
+        var seen = 0;
+        foreach(var child in owner->ChildObjects) {
+            if(++seen > 32) break;
+            if(child->ParentObject == owner && child->GetObjectType() == ObjectType.CharacterBase && !models.Contains((nint)child)) models.Add((nint)child);
+        }
     }
 
-    private unsafe void WeaponsFollow(nint actor, hkaPose* pose, Dictionary<int, hkQsTransformf> before, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale) {
-        if(before.Count == 0) return;
-        var character = (GameCharacter*)actor;
-        // (the weapons: in their slots - and whatever else is hung on the character's model, the same way)
-        var models = new List<nint>();
-        foreach(var slot in character->DrawData.WeaponData) if(slot.Weapon != null) models.Add((nint)(&slot.Weapon->CharacterBase));
-        if(character->GameObject.DrawObject != null) {
-            var owner = &character->GameObject.DrawObject->Object;
-            var seen = 0;
-            foreach(var child in owner->ChildObjects) {
-                if(++seen > 32) break;
-                if(child->ParentObject == owner && child->GetObjectType() == ObjectType.CharacterBase && !models.Contains((nint)child)) models.Add((nint)child);
+    /// <summary>The limb it's on: the bone the game hung it on - or, that being one just for weapons, what that one's on.</summary>
+    private static unsafe int WeaponLimb(CharacterBase* model, FFXIVClientStructs.FFXIV.Client.Graphics.Render.Skeleton* owner, hkaPose* pose) {
+        ref var hung = ref model->Attach;
+        if(hung.ExecuteType == 0 || hung.OwnerSkeleton != owner || owner == null || hung.AttachmentCount is < 1 or > 8 || hung.SkeletonBoneAttachments == null) return -1;
+        var on = hung.SkeletonBoneAttachments[0].BoneIndexMask;
+        int bone = on.BoneIdx, count = Math.Min(pose->Skeleton->Bones.Length, pose->Skeleton->ParentIndices.Length);
+        if(on.PartialSkeletonIdx != 0 || bone >= count) return -1;
+        for(var k = 0; k < 4 && BoneName.Has(BoneText(pose, bone), "buki"); k++) {
+            int parent = pose->Skeleton->ParentIndices[bone];
+            if(parent < 0 || parent >= count) break;
+            bone = parent;
+        }
+        return bone;
+    }
+
+    private static readonly string[] WeaponLimbs = { "j_te_r", "j_te_l", "j_ude_b_r", "j_ude_b_l", "j_sebo_c", "j_kosi" };
+    private static unsafe byte* BoneText(hkaPose* pose, int bone) => (byte*)((nint)pose->Skeleton->Bones[bone].Name.StringAndFlag & ~1);
+
+    /// <summary>Which bones those are in that skeleton: looked for once, then only that they still are.</summary>
+    private unsafe int[] WeaponLimbsOf(hkaPose* pose) {
+        var (skeleton, count) = ((nint)pose->Skeleton, pose->Skeleton->Bones.Length);
+        if(weaponLimbsIn.TryGetValue(skeleton, out var known) && known.Count == count) {
+            var still = true;
+            foreach(var i in known.Limbs) still &= BoneName.IsOne(BoneText(pose, i), WeaponLimbs);
+            if(still) return known.Limbs;
+        }
+        if(weaponLimbsIn.Count > 1024) weaponLimbsIn.Clear();
+        var limbs = new List<int>();
+        for(var i = 0; i < count; i++) if(BoneName.IsOne(BoneText(pose, i), WeaponLimbs)) limbs.Add(i);
+        weaponLimbsIn[skeleton] = (count, limbs.ToArray());
+        return weaponLimbsIn[skeleton].Limbs;
+    }
+    private readonly Dictionary<nint, (int Count, int[] Limbs)> weaponLimbsIn = new();
+    private unsafe int WeaponNearest(nint actor, hkaPose* pose, Vector3 at) {
+        var (best, least) = (-1, .45f);
+        foreach(var i in WeaponLimbsOf(pose))
+            if(WeaponLimbAt(actor, pose, i, out var limb, out _) && Vector3.Distance(limb, at) is var far && far < least) (best, least) = (i, far);
+        return best;
+    }
+
+    /// <summary>Where that limb is (the world's).</summary>
+    private static unsafe bool WeaponLimbAt(nint actor, hkaPose* pose, int bone, out Vector3 at, out Quaternion turn) {
+        (at, turn) = (default, Quaternion.Identity);
+        if(!Root(actor, out var rootAt, out var rootTurn, out var rootScale) || !Read(pose, bone, out var own, out var ownTurn)) return false;
+        (at, turn) = (rootAt + Vector3.Transform(own * rootScale, rootTurn), Quaternion.Normalize(rootTurn * ownTurn));
+        return float.IsFinite(at.X + at.Y + at.Z) && float.IsFinite(turn.X + turn.Y + turn.Z + turn.W);
+    }
+
+    /// <summary>(Before anything of ours) how each weapon sits on its limb, as the game's put it.</summary>
+    private unsafe void WeaponsNote() {
+        WeaponBearers(weaponOwners);
+        foreach(var who in weaponOwners) {
+            var pose = Pose(who, out var skeleton);
+            if(pose == null || pose->ModelInSync == 0) continue;
+            WeaponsOf(who, weaponModels);
+            foreach(var pointer in weaponModels) {
+                var model = (CharacterBase*)pointer;
+                if(model->Skeleton == null) continue;
+                Vector3 at = model->Skeleton->Transform.Position;
+                Quaternion turn = model->Skeleton->Transform.Rotation;
+                var bone = WeaponLimb(model, skeleton, pose);
+                // (it doesn't say: the one it was on, left as we put it - or the nearest)
+                if(bone < 0) bone = weaponSeats.TryGetValue(pointer, out var was) && was.Owner == who && was.Left ? was.Bone : WeaponNearest(who, pose, at);
+                if(bone < 0 || !float.IsFinite(at.X + at.Y + at.Z + turn.W) || !WeaponLimbAt(who, pose, bone, out var limbAt, out var limbTurn)) { weaponSeats.Remove(pointer); continue; }
+                if(LoggingOn && !weaponSeats.ContainsKey(pointer)) Log.Warning($"[weapon] {pointer:X} on {pose->Skeleton->Bones[bone].Name.String}, {Vector3.Distance(at, limbAt):0.00} m from it (type {model->Attach.ExecuteType}, {model->Attach.AttachmentCount} bones)");
+                if(!weaponSeats.TryGetValue(pointer, out var seat) || seat.Owner != who || seat.Bone != bone) weaponSeats[pointer] = seat = new WeaponSeat { Owner = who, Bone = bone };
+                seat.Frame = renderFrame;
+                // (just as we left it: the game hasn't put it anywhere since. It sits as it sat)
+                if(seat.Left && Vector3.DistanceSquared(at, seat.LeftAt) < 1e-10f && MathF.Abs(Quaternion.Dot(turn, seat.LeftTurn)) > .999999f) continue;
+                var back = Quaternion.Inverse(limbTurn);
+                (seat.At, seat.Turn, seat.Left) = (Vector3.Transform(at - limbAt, back), Quaternion.Normalize(back * turn), false);
             }
         }
-        foreach(var pointer in models) {
+        // (put away, or whoever had it gone: only those let go of. All of them at once, past so many, and with more than that about nobody's
+        // weapon went with their hand any more)
+        if(weaponSeats.Count > 256) foreach(var (pointer, seat) in weaponSeats) if(seat.Frame != renderFrame) weaponSeats.Remove(pointer);
+    }
+
+    /// <summary>Everyone there is.</summary>
+    private void WeaponBearers(List<nint> all) { all.Clear(); foreach(var o in Objects) if(o is Dalamud.Game.ClientState.Objects.Types.ICharacter) all.Add(o.Address); }
+
+    /// <summary>(After all of ours) each sat on its limb as it was, where that is by now.</summary>
+    private unsafe void WeaponsFollow() {
+        foreach(var (pointer, seat) in weaponSeats) {
+            if(seat.Frame != renderFrame) continue;
+            var pose = Pose(seat.Owner, out _);
             var model = (CharacterBase*)pointer;
-            var skeleton = model->Skeleton;
-            if(skeleton == null) continue;
-            var key = (nint)model;
-            Vector3 at = skeleton->Transform.Position;
-            Quaternion turn = skeleton->Transform.Rotation;
-            // (still as we left it last frame - not put back by the game: from where it was)
-            if(weaponWritten.TryGetValue(key, out var w) && Vector3.DistanceSquared(at, w.At) < 1e-10f && MathF.Abs(Quaternion.Dot(turn, w.Turn)) > 0.999999f) { at = w.BaseAt; turn = w.BaseTurn; }
-            // (the moved bone it sits nearest to, where that bone was)
-            var best = -1;
-            var bestFar = 0.35f;
-            foreach(var (index, was) in before) {
-                // (held in the hands, or carried on the back: only the arms' and the back's bones - not the hips, legs, penis)
-                if(!WeaponBone(pose, index)) continue;
-                var wasWorld = rootAt + Vector3.Transform(new Vector3(was.Translation.X, was.Translation.Y, was.Translation.Z) * rootScale, rootTurn);
-                var far = Vector3.Distance(wasWorld, at);
-                if(far < bestFar) { bestFar = far; best = index; }
-            }
-            if(LoggingOn && renderFrame % 120 == 0) {
-                var nearest = float.MaxValue;
-                foreach(var (index, was) in before) nearest = MathF.Min(nearest, Vector3.Distance(rootAt + Vector3.Transform(new Vector3(was.Translation.X, was.Translation.Y, was.Translation.Z) * rootScale, rootTurn), at));
-                Log.Debug($"[weapon] model {pointer:X} type {model->GetModelType()} at {at} - follows {(best >= 0 ? pose->Skeleton->Bones[best].Name.String : "nothing")} ({bestFar:0.000} m; nearest moved bone {nearest:0.000} m)");
-            }
-            if(best < 0) continue;
-            var then = before[best];
-            var now = BoneAt(pose, best, hkaPose.PropagateOrNot.DontPropagate);
-            if(now == null) continue;
-            var thenAt = rootAt + Vector3.Transform(new Vector3(then.Translation.X, then.Translation.Y, then.Translation.Z) * rootScale, rootTurn);
-            var nowAt = rootAt + Vector3.Transform(new Vector3(now->Translation.X, now->Translation.Y, now->Translation.Z) * rootScale, rootTurn);
-            var thenTurn = Quaternion.Normalize(rootTurn * new Quaternion(then.Rotation.X, then.Rotation.Y, then.Rotation.Z, then.Rotation.W));
-            var nowTurn = Quaternion.Normalize(rootTurn * new Quaternion(now->Rotation.X, now->Rotation.Y, now->Rotation.Z, now->Rotation.W));
-            var delta = Quaternion.Normalize(nowTurn * Quaternion.Inverse(thenTurn));
-            if(!float.IsFinite(delta.W) || !float.IsFinite(nowAt.X)) continue;
-            var newAt = nowAt + Vector3.Transform(at - thenAt, delta);
-            var newTurn = Quaternion.Normalize(delta * turn);
-            skeleton->Transform.Position = newAt;
-            skeleton->Transform.Rotation = newTurn;
-            model->DrawObject.Object.Position = newAt;
-            model->DrawObject.Object.Rotation = newTurn;
-            weaponWritten[key] = (newAt, newTurn, at, turn);
+            if(pose == null || pose->ModelInSync == 0 || model->Skeleton == null || !WeaponLimbAt(seat.Owner, pose, seat.Bone, out var limbAt, out var limbTurn)) continue;
+            var at = limbAt + Vector3.Transform(seat.At, limbTurn);
+            var turn = Quaternion.Normalize(limbTurn * seat.Turn);
+            Vector3 isAt = model->Skeleton->Transform.Position;
+            Quaternion isTurn = model->Skeleton->Transform.Rotation;
+            // (nothing of ours moved that limb: left alone)
+            if(Vector3.DistanceSquared(at, isAt) < 1e-8f && MathF.Abs(Quaternion.Dot(turn, isTurn)) > .99999f) continue;
+            model->Skeleton->Transform.Position = at;
+            model->Skeleton->Transform.Rotation = turn;
+            model->DrawObject.Object.Position = at;
+            model->DrawObject.Object.Rotation = turn;
+            (seat.LeftAt, seat.LeftTurn, seat.Left) = (at, turn, true);
         }
-        if(weaponWritten.Count > 256) weaponWritten.Clear();
     }
 }

@@ -128,9 +128,10 @@ public sealed partial class Plugin {
         return draw != null && draw->IsVisible && Pose(who, out _) != null;
     }
 
-    private bool CrowdBusy(nint who) {
-        if(phoneWeight.ContainsKey(who) || kissWeight.ContainsKey(who) || kissStances.ContainsKey(who) || carryPosed.Contains(who) || carryCarriers.Contains(who)) return true;
-        foreach(var (from, on, _, _) in dpsNow) if(from == who || on == who) return true;
+    /// <summary>...crouched: the crouch key's legs don't count.</summary>
+    private bool CrowdBusy(nint who, bool crouched = false, bool handsToo = true) {
+        if(phoneWeight.ContainsKey(who) || kissWeight.ContainsKey(who) || !crouched && kissStances.ContainsKey(who) || carryPosed.Contains(who) || carryCarriers.Contains(who)) return true;
+        foreach(var (from, on, which, _) in dpsNow) if((from == who || on == who) && (handsToo || !DpsHand(which))) return true;
         foreach(var o in oralNow) if(o.On == who || o.From == who) return true;
         return false;
     }

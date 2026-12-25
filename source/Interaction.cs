@@ -200,7 +200,7 @@ public sealed partial class Plugin {
         if(!open) { ResetSlidePick(); StopHandPreview(); ImGui.End(); return; }
         // (the mouse on it, not on a window over it: the wheel and leash clicks are the world's only then)
         grabOverlayUp = ImGui.IsWindowHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem);
-        var mouse = ImGui.GetMousePos();
+        var mouse = MoodMouse(ImGui.GetMousePos());
         var draw = ImGui.GetWindowDrawList();
         // UpdatePetPick(mouse, draw);   // (minions: petted - off for now)
         // (an elbow of yours under the mouse, or in hand: the rest waits, held as it is)
@@ -381,6 +381,8 @@ public sealed partial class Plugin {
         } else ResetSlidePick();
         if(hovered >= 0 && TouchRefused(targets[hovered].Actor)) hovered = -1;
         if(hovered >= 0 && ZoneDef.All[targets[hovered].Zone].Kind == ZoneKind.Hand) hovered = -1;   // (hands: the hold hands key's only)
+        // (a table, a wall seen right next to them: that, if it's what the mouse is on - SurfaceHands.cs)
+        if(hovered >= 0 && press == null && grabOn && !group && !slideDown && LeanInstead(mouse, targets[hovered].Actor, meshVertex, targets[hovered].Centre)) (hovered, meshVertex) = (-1, -1);
         ImGui.InvisibleButton("##GrabbySlappyArea", viewport.Size, ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight);
         // group: the other cheek / breast of the same character goes with it (belly and thighs stay solo)
         var pair = -1;
@@ -388,12 +390,15 @@ public sealed partial class Plugin {
             var other = PartnerZone(targets[hovered].Zone);
             pair = targets.FindIndex(t => t.Actor == targets[hovered].Actor && t.Zone == other);
         }
+        // (something in one hand: the other one alone, not both on them)
+        if(pair >= 0 && config.UseHands && (RpHandFull(0) || RpHandFull(1))) pair = -1;
+        RpFullSay();
         var canAim = hovered >= 0 && press == null && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem);
         if(config.UseHands && config.ShowHandPreview && press == null &&
            !handDown[0] && !handDown[1] && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem))
             UpdateHandPreview(canAim ? targets[hovered] : null, pair >= 0 ? targets[pair] : null, meshVertex, meshHit);
         else StopHandPreview();
-        if(canAim && (handClicked[0] || handClicked[1])) {
+        if(canAim && (handClicked[0] || handClicked[1]) && !RpFullPress(handClicked[1] || (handDown[1] && !handDown[0]) ? 1 : 0)) {
             press = new Press {
                 Target = targets[hovered], StartMouse = mouse, SlidMouse = mouse, StartTime = now, Pair = pair >= 0 ? targets[pair] : null,
                 Button = handClicked[1] || (handDown[1] && !handDown[0])   // (which hand - kept as the mouse button it's by default)
@@ -403,15 +408,10 @@ public sealed partial class Plugin {
             // (hair: the lock under the mouse is the one slapped / pulled)
             if(press.Target.Lock is { } pressedLock) PickHair(press.Target.Actor, pressedLock);
         }
-        // nobody under the mouse: a hand on the world there (a wall, a table, the floor - the game's collision), if it reaches
-        if((handClicked[0] || handClicked[1]) && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem) && hovered < 0 && press == null &&
-           worldGrabSide < 0 && config.UseHands && grabOn && config.WorldGrabTest && IsDev())
-            WorldGrab(mouse, handClicked[1] && !handClicked[0] ? 1 : 0);
-        if(worldGrabSide >= 0 && !handDown[worldGrabSide]) {
-            // (the button let go: the hand comes away - hand lock: it stays till the lock's let go)
-            if(!handLock && hands[worldGrabSide] is { World: true, Releasing: false } onWorld) onWorld.Releasing = true;
-            worldGrabSide = -1;
-        }
+        // nobody under the mouse: a hand on whatever's there, if it reaches (SurfaceHands.cs)
+        if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem) && hovered < 0 && config.UseHands && (press == null || press is { Grabbing: true, Hands: true, Approaching: false, Pair: null } && handDown[press.Button == ImGuiMouseButton.Right ? 0 : 1]) && (grabOn || group) && !RpPlaceByGrab(mouse) && grabOn) LeanHover(mouse);
+        // (your other hand slid along something meanwhile: what this one holds stays as it's pulled)
+        if(press != null && leanSide >= 0 && ImGui.GetIO().MouseDelta is var slid && slid != Vector2.Zero) press.StartMouse += slid;
         // (who it's on gone - out of range, zoned: the press is over; their holds go in DropGoneHolds)
         if(press != null && !ObjectAlive(press.Target.Actor) && CloneOf(press.Target.Actor) == null && !IsStandIn(press.Target.Actor) && PropShaftOf(press.Target.Actor) == null) {
             Log.Warning("[hands] let go: who it was on is gone");
@@ -797,39 +797,6 @@ public sealed partial class Plugin {
         spring.TurnTarget = turn;
     }
 
-    private int worldGrabSide = -1;   // (the hand put on the world by the button held now)
-
-    /// <summary>The hand of this button flat on whatever's under the mouse (the collision there), within reach.</summary>
-    private void WorldGrab(Vector2 mouse, int side) {
-        if(SelfActor() is not { } self || !CameraPosition(out var camera)) return;
-        if(!GameGui.ScreenToWorld(mouse, out var hit, 30f)) return;
-        // (its facing: from two more points just beside it - toward the camera)
-        var normal = Vector3.Zero;
-        if(GameGui.ScreenToWorld(mouse + new Vector2(4, 0), out var right, 30f) && GameGui.ScreenToWorld(mouse + new Vector2(0, 4), out var down, 30f))
-            normal = Vector3.Cross(right - hit, down - hit);
-        if(normal.LengthSquared() < 1e-10f || !float.IsFinite(normal.X)) normal = camera - hit;
-        normal = Vector3.Normalize(normal);
-        if(Vector3.Dot(normal, camera - hit) < 0) normal = -normal;
-        var aimAt = hit + normal * (0.03f + config.HandDistance);
-        if(!HandReaches(self.Address, side, aimAt, out var reach, out var distance)) {
-            Log.Warning(FormattableString.Invariant($"[hands] the {SideName[side]} hand doesn't reach that ({distance:0.00} m, reaches {reach:0.00})"));
-            return;
-        }
-        // the fingers: up a wall; on a table / the floor, away from you
-        var up = MathF.Abs(normal.Y) > 0.7f ? SafeNormal(new Vector3(hit.X - self.Position.X, 0, hit.Z - self.Position.Z), Vector3.UnitZ) : Vector3.UnitY;
-        // (holding someone's hand with it: put aside till this one's let go - ParkedHandsTick)
-        if(hands[side] is { Releasing: false, Leash: false } holdingHand && ZoneDef.All[holdingHand.Zone].Kind == ZoneKind.Hand && holdingHand.Actor != self.Address)
-            parkedHands[side] = holdingHand;
-        else if(hands[side] is { } before) LetPartGo(before);
-        hands[side] = new HandHold {
-            Side = side, Actor = self.Address, Zone = ZoneDef.SkinZone, World = true, HasTarget = true, Size = 1,
-            SurfaceWorld = hit, OutwardWorld = normal, UpWorld = up, Weight = hands[side]?.Weight ?? 0,
-        };
-        worldGrabSide = side;
-        lastPreviewHand = side;
-        Log.Warning(FormattableString.Invariant($"[hands] {SideName[side]} hand on the world at {hit.X:0.00}/{hit.Y:0.00}/{hit.Z:0.00}, facing {normal.X:0.00}/{normal.Y:0.00}/{normal.Z:0.00}"));
-    }
-
     private void Release(double now) {
         if(press == null) return;
         var t = press.Target;
@@ -1013,16 +980,51 @@ public sealed partial class Plugin {
     /// <summary>Every stat back to 0 (yours - and the GPose actor's, if that's who's set).</summary>
     internal void ResetStats() {
         foreach(var settings in new[] { mainConfig, config })
-            foreach(var f in typeof(Settings).GetFields())
-                if(f.FieldType == typeof(int) && f.Name.StartsWith("Stat", StringComparison.Ordinal)) f.SetValue(settings, 0);
+            foreach(var f in CountFields) f.SetValue(settings, 0);
+        mainConfig.CountsReset++;
         Save();
+        (statsDirty, statsSavedAt) = (true, default);   // (in their file too, at once)
+    }
+
+    // ---- the stats' own file: CountsFile.cs
+    private static readonly System.Reflection.FieldInfo[] CountFields = Array.FindAll(typeof(Settings).GetFields(), f => f.FieldType == typeof(int) && f.Name.StartsWith("Stat", StringComparison.Ordinal));
+    private System.Threading.Tasks.Task countsWriting = System.Threading.Tasks.Task.CompletedTask;
+    private volatile bool countsFailed;
+    private bool countsAhead;                   // (the settings have fewer than their file)
+    private static string StatsFile => System.IO.Path.Combine(Interface.GetPluginConfigDirectory(), "stats.json");
+    private CountsFile.Kept CountsNow() {
+        var counts = new Dictionary<string, int>(CountFields.Length);
+        foreach(var f in CountFields) counts[f.Name] = (int)f.GetValue(mainConfig)!;
+        return new(mainConfig.CountsReset, counts);
+    }
+
+    /// <summary>(Loading) as many as the settings or the file have.</summary>
+    private void LoadCounts() {
+        var kept = CountsFile.Together(CountsNow(), CountsFile.Read(StatsFile));
+        mainConfig.CountsReset = kept.Resets;
+        foreach(var f in CountFields) f.SetValue(mainConfig, kept.Counts[f.Name]);
+    }
+
+    /// <summary>Written off this thread, as they are now. False: the last ones are still being written.</summary>
+    private bool WriteCounts(bool wait = false) {
+        if(!wait && !countsWriting.IsCompleted) return false;
+        statsDirty = statsUnsaved = false;
+        countsAhead = true;
+        statsSavedAt = DateTime.UtcNow;
+        var (path, counts) = (StatsFile, CountsNow());
+        countsWriting = countsWriting.ContinueWith(_ => {
+            try { CountsFile.Write(path, counts); }
+            catch(Exception ex) { countsFailed = true; Log.Warning($"[stats] couldn't be written, in the settings instead: {ex.Message}"); }
+        }, System.Threading.Tasks.TaskScheduler.Default);
+        if(wait && !countsWriting.Wait(TimeSpan.FromSeconds(5))) countsFailed = true;
+        return true;
     }
     /// <summary>Every frame: the counts saved now and then (not on every slap).</summary>
     private void SaveStats(bool now = false) {
-        if(!statsDirty || (!now && (DateTime.UtcNow - statsSavedAt).TotalSeconds < 60)) return;
-        statsDirty = false;
-        statsSavedAt = DateTime.UtcNow;
-        Save();
+        SaveKnownCodes(now, now);
+        if(now ? statsDirty || statsUnsaved || !countsWriting.IsCompleted : statsDirty && (DateTime.UtcNow - statsSavedAt).TotalSeconds >= 60) WriteCounts(now);
+        // (unloading: in the settings as well - an older version run next knows only those)
+        if(countsFailed || now && countsAhead) { countsFailed = countsAhead = false; Save(); }
     }
 
     private void SlapBoth(Target t, Target both, double now, float boost = 1f) {
@@ -1061,9 +1063,10 @@ public sealed partial class Plugin {
     private bool HandSlap(Target t, Target? pair, ImGuiMouseButton button, int vertex, Action hit, SurfaceHit clickedHit = default) {
         if(ZoneDef.All[t.Zone].Kind is not (ZoneKind.Breasts or ZoneKind.Butt or ZoneKind.Penis or ZoneKind.Skin or ZoneKind.Balls)) return false;
         int? side = pair == null ? (button == ImGuiMouseButton.Right ? 1 : 0) : null;
-        // (a hand busy holding something: not that one)
-        if(side is { } one ? hands[one] is { Releasing: false } : hands[0] is { Releasing: false } || hands[1] is { Releasing: false }) return false;
+        // (a hand that's holding on to something: off that for it, and back after - SlapBack.cs. Not a leash, a tail, what isn't by the mouse)
+        if(side is { } one ? !SlapMay(hands[one]) : !SlapMay(hands[0]) || !SlapMay(hands[1])) return false;
         var before = new[] { hands[0], hands[1] };
+        foreach(var on in before) SlapKeeps(on);
         if(!TryStartHands(t, pair, side, vertex, clickedHit: clickedHit)) return false;
         var first = true;
         for(var s = 0; s < 2; s++) {
@@ -1072,6 +1075,7 @@ public sealed partial class Plugin {
             swung.SlapId = ++slapCounter;   // (pairs see it too: RemoteHands.cs)
             swung.SlapGroup = pair != null;
             SlapAfter(swung, before[s]);
+            SlapLeaves(s, before[s]);
             if(first) { swung.SlapImpact = hit; first = false; }
             SlapShaftSide(swung);
         }
