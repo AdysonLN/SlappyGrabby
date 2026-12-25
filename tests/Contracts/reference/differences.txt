@@ -1,0 +1,13 @@
+# What today's build has other than the two it came from: "<which>/<file>/<name> = <what it is now, or gone>  # why".
+# 1163ef5 is upstream's 0.1.1885, 03bfa75 the local one. Written by hand from what the test prints: each line needs its why.
+
+1163ef5/wire-out/hand.skin/h = [{"s":0,"to":"03D53AEB5AC8B05B694EA920","z":10,"na":[],"w":0.001},{"s":1,"to":"C5433202E70A81688221FC30","z":11,"w":0.001}]  # a click on skin says "na", empty, until the measured arm has settled (4213bd5, 3c701b7); 1163ef5 leaves the word
+1163ef5/wire-out/hand.told/h = [{"s":0,"to":"03D53AEB5AC8B05B694EA920","z":2,"na":[0,0.031,0.063,0.094,0.125,0.156,0,0,0,1,0.313,0.344,0.375,0.406,0.43... 4CC54AEF1B9CA554  # the measured arm and the hand's grasp as told ("na", "nm", "ng"; 4213bd5): local only, 1163ef5 leaves the words
+1163ef5/wire-in/broken.h.gh: -7 = Wanted[0].FingerHigh=-0.3  # as far as a hand DPS's edit handles go (HandDpsEdit.cs, HandEditReach): 1163ef5 stops at 0.05
+1163ef5/wire-in/broken.h.gh: 1e30 = Wanted[0].FingerHigh=0.3  # as far as a hand DPS's edit handles go (HandDpsEdit.cs, HandEditReach): 1163ef5 stops at 0.05
+1163ef5/wire-in/broken.h.gk: 1e30 = Wanted[0].Thick=0.1  # as far as a hand DPS's edit handles go (HandDpsEdit.cs, HandEditThick): 1163ef5 stops at 0.04
+1163ef5/wire-in/broken.h.gn: far too little = Wanted[0].Nudge=(X=-0.3, Y=-0.3)  # as far as a hand DPS's edit handles go (HandDpsEdit.cs, HandEditReach): 1163ef5 stops at 0.1
+1163ef5/wire-in/broken.h.gn: far too much = Wanted[0].Nudge=(X=0.3, Y=0.3)  # as far as a hand DPS's edit handles go (HandDpsEdit.cs, HandEditReach): 1163ef5 stops at 0.1
+1163ef5/wire-in/broken.h.pt: [-1e30,1e30,-1e30] = Wanted[0].PatTurn=(X=-180, Y=180, Z=-180)  # as far as a hand DPS's edit handles go (HandDpsEdit.cs, HandEditTurn): 1163ef5 stops at 90, 60 and 90
+1163ef5/wire-in/broken.h.pt: far too little = Wanted[0].PatTurn=(X=-180, Y=-180, Z=-180)  # as far as a hand DPS's edit handles go (HandDpsEdit.cs, HandEditTurn): 1163ef5 stops at 90, 60 and 90
+1163ef5/wire-in/broken.h.pt: far too much = Wanted[0].PatTurn=(X=180, Y=180, Z=180)  # as far as a hand DPS's edit handles go (HandDpsEdit.cs, HandEditTurn): 1163ef5 stops at 90, 60 and 90

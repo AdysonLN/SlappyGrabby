@@ -1,0 +1,201 @@
+using System;
+using System.Collections;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Numerics;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Runtime.Loader;
+using Dalamud.Game.ClientState.Objects.Enums;
+using Dalamud.Game.ClientState.Objects.SubKinds;
+using Dalamud.Game.ClientState.Objects.Types;
+using Dalamud.IoC;
+
+namespace GrabbySlappy.Tests;
+
+/// <summary>The built plugin made outside the game: its own constructor, on stand-ins for Dalamud's services. No game
+/// memory is there: what's asked of the game itself (a skeleton, a hook) isn't answered.</summary>
+internal sealed class Headless {
+    public const BindingFlags Any = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+
+    public static Assembly Dll = null!;
+    public static Type PluginType = null!, SettingsType = null!;
+    private static string folder = string.Empty;
+    private static int made;
+
+    public object Plugin = null!;
+    public object Settings = null!;
+    public readonly ConcurrentQueue<string> Errors = new();
+    /// <summary>IPC: each name with its types, and what answers there (null: an event, nothing answers).</summary>
+    public readonly SortedDictionary<string, (Type[] Types, Delegate? Answers)> Ipc = new(StringComparer.Ordinal);
+
+    /// <summary>The plugin's libraries: beside it, or Dalamud's own.</summary>
+    public static void Load(string dll) {
+        dll = Path.GetFullPath(dll);
+        var folders = new[] { Path.GetDirectoryName(dll)!, Meta("Dalamud") };
+        AssemblyLoadContext.Default.Resolving += (context, name) =>
+            folders.Select(f => Path.Combine(f, name.Name + ".dll")).FirstOrDefault(File.Exists) is { } file ? context.LoadFromAssemblyPath(file) : null;
+        AssemblyLoadContext.Default.ResolvingUnmanagedDll += (_, name) => {
+            foreach(var f in folders)
+                foreach(var file in new[] { name, name + ".dll" })
+                    if(File.Exists(Path.Combine(f, file)) && NativeLibrary.TryLoad(Path.Combine(f, file), out var handle)) return handle;
+            return 0;
+        };
+        Dll = AssemblyLoadContext.Default.LoadFromAssemblyPath(dll);
+        PluginType = Dll.GetType("GrabbySlappy.Plugin", true)!;
+        SettingsType = Dll.GetType("GrabbySlappy.Settings", true)!;
+        folder = Path.Combine(Path.GetTempPath(), "slappy-contracts-" + Environment.ProcessId);
+        AppDomain.CurrentDomain.ProcessExit += (_, _) => { try { Directory.Delete(folder, true); } catch(Exception) { } };
+    }
+
+    public static string Meta(string key) => typeof(Headless).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().First(a => a.Key == key).Value!;
+
+    /// <summary>The plugin started with these settings (null: its first start ever) - in a folder of its own, nothing kept from the last.</summary>
+    public static Headless Start(object? settings = null) {
+        // (what the game itself is asked: the animation someone's in - none - and how you walk)
+        Asked(typeof(FFXIVClientStructs.FFXIV.Client.Game.Character.TimelineContainer).GetField("TimelineSequencer")!.FieldType, "GetSlotTimeline", Nothing);
+        Asked(typeof(FFXIVClientStructs.FFXIV.Client.Game.Control.Control), "Instance", Zeros);
+        var it = new Headless();
+        var here = Path.Combine(folder, (++made).ToString());
+        Directory.CreateDirectory(here);
+        Answer("IDalamudPluginInterface.GetPluginConfig", _ => settings);
+        Answer("IDalamudPluginInterface.GetPluginConfigDirectory", _ => here);
+        Answer("IDalamudPluginInterface.AssemblyLocation", _ => new FileInfo(Dll.Location));
+        Answer("IPluginLog.Error", args => { it.Errors.Enqueue(string.Join(" | ", args.Select(a => a?.ToString()))); return null; });
+        StandIn.Answers["IDalamudPluginInterface.GetIpcProvider"] = (method, args) => it.Gate((string)args[0]!, method);
+        foreach(var service in PluginType.GetProperties(Any))
+            if(service.GetCustomAttribute<PluginServiceAttribute>() != null) service.SetValue(null, StandIn.Make(service.PropertyType));
+        it.Plugin = Activator.CreateInstance(PluginType)!;
+        it.Set("warmStop", true);   // (nothing here is in a hurry)
+        it.Settings = it.Get("mainConfig")!;
+        return it;
+    }
+
+    private static void Asked(Type of, string what, nint answer) => ((InteropGenerator.Runtime.Address)of.GetNestedType("Addresses", Any)!.GetField(what, Any)!.GetValue(null)!).Value = answer;
+    private static readonly unsafe nint Zeros = (nint)NativeMemory.AllocZeroed(0x20000);
+
+    private object Gate(string name, MethodInfo asked) {
+        Ipc.TryAdd(name, (asked.GetGenericArguments(), null));
+        StandIn.Answer register = (_, args) => { Ipc[name] = (Ipc[name].Types, (Delegate)args[0]!); return null; };
+        return StandIn.Make(asked.ReturnType, new Dictionary<string, StandIn.Answer> { ["RegisterFunc"] = register, ["RegisterAction"] = register });
+    }
+
+    public static void Answer(string what, Func<object?[], object?> answer) => StandIn.Answers[what] = (_, args) => answer(args);
+
+    // ---- what's inside it, by name
+
+    public static FieldInfo? Field(Type type, string name) {
+        for(var t = type; t != null; t = t.BaseType) if(t.GetField(name, Any | BindingFlags.DeclaredOnly) is { } field) return field;
+        return null;
+    }
+    /// <summary>(More names with a | between: whichever there is.)</summary>
+    private static FieldInfo Known(Type type, string name) => name.Split('|').Select(n => Field(type, n)).FirstOrDefault(f => f != null) ?? throw new MissingFieldException(type.Name, name);
+    public object? Get(string field) => Missing(field) ? null : Known(PluginType, field).GetValue(Plugin);
+
+    private void Set(string field, object? value) { var f = Known(PluginType, field); f.SetValue(Plugin, Fit(value, f.FieldType)); }
+
+    /// <summary>Writing a reference: what that one has no field for is left out of a case, and listed.</summary>
+    public static bool Older;
+    public static readonly SortedSet<string> Lacks = new(StringComparer.Ordinal);
+    private static bool Missing(string name) => Older && !name.Split('|').Any(n => Field(PluginType, n) != null || Field(SettingsType, n) != null) && (Lacks.Add(name) || true);
+
+    /// <summary>One of its fields given a value - or a setting, by its name.</summary>
+    public object? this[string name] {
+        set {
+            if(Missing(name)) return;
+            if(name.Split('|').Any(n => Field(PluginType, n) != null)) Set(name, value); else Setting(name, value);
+        }
+    }
+
+    public void Setting(string name, object? value) { var f = Known(SettingsType, name); f.SetValue(Settings, Fit(value, f.FieldType)); }
+
+    /// <summary>One of its collections with these in it, and nothing else (a dictionary: key, value, key, value).</summary>
+    public void Put(string field, params object?[] value) {
+        if(Get(field) is not { } now) return;
+        if(now is Array) { Set(field, value); return; }
+        now.GetType().GetMethod("Clear")!.Invoke(now, null);
+        var types = now.GetType().GetGenericArguments();
+        var add = now.GetType().GetMethod("Add", types)!;
+        if(types.Length == 2) for(var i = 0; i < value.Length; i += 2) add.Invoke(now, [Fit(value[i], types[0]), Fit(value[i + 1], types[1])]);
+        else foreach(var one in value) add.Invoke(now, [Fit(one, types[0])]);
+    }
+
+    /// <summary>One of the plugin's own types, made without the game, with these fields.</summary>
+    public static object New(string type, params (string Name, object? Value)[] fields) {
+        var of = Dll.GetType("GrabbySlappy." + type) ?? Dll.GetType("GrabbySlappy.Plugin+" + type, true)!;
+        object made;
+        try { made = Activator.CreateInstance(of, true)!; }
+        catch(MissingMethodException) {   // (a record: by its longest constructor, each value by its name)
+            var by = of.GetConstructors(Any).Where(c => !c.IsStatic).MaxBy(c => c.GetParameters().Length)!;
+            made = by.Invoke(by.GetParameters().Select(p => fields.FirstOrDefault(f => f.Name == p.Name) is { Name: not null } given ? Fit(given.Value, p.ParameterType)
+                : p.HasDefaultValue && p.DefaultValue != null ? p.DefaultValue : p.ParameterType.IsValueType ? Activator.CreateInstance(p.ParameterType) : null).ToArray());
+            return made;
+        }
+        foreach(var (name, value) in fields) {
+            var f = Field(of, name) ?? Known(of, $"<{name}>k__BackingField");
+            f.SetValue(made, Fit(value, f.FieldType));
+        }
+        return made;
+    }
+
+    /// <summary>A value as that type wants it: a number for an enum, tuples and lists of anything into the real ones.</summary>
+    private static object? Fit(object? value, Type to) {
+        if(value == null || to.IsInstanceOfType(value)) return value;
+        to = Nullable.GetUnderlyingType(to) ?? to;
+        if(to.IsInstanceOfType(value)) return value;
+        if(to.IsEnum) return Enum.ToObject(to, value);
+        if(to == typeof(nint)) return (nint)Convert.ToInt64(value);
+        if(value is Array from && to.IsArray) {
+            var array = Array.CreateInstance(to.GetElementType()!, from.Length);
+            for(var i = 0; i < from.Length; i++) array.SetValue(Fit(from.GetValue(i), to.GetElementType()!), i);
+            return array;
+        }
+        if(value is Array items && typeof(IList).IsAssignableFrom(to)) {
+            var list = (IList)Activator.CreateInstance(to)!;
+            foreach(var one in items) list.Add(Fit(one, to.GetGenericArguments()[0]));
+            return list;
+        }
+        if(value is Array parts && to.FullName!.StartsWith("System.ValueTuple"))
+            return Activator.CreateInstance(to, to.GetGenericArguments().Select((t, i) => Fit(parts.GetValue(i), t)).ToArray());
+        return Convert.ChangeType(value, to);
+    }
+
+    public static void Set(object of, string field, object? value) { var f = Known(of.GetType(), field); f.SetValue(of, Fit(value, f.FieldType)); }
+
+    public object? Call(string method, params object?[] args) {
+        var one = PluginType.GetMethods(Any).Single(m => m.Name == method && m.GetParameters().Length == args.Length);
+        try { return one.Invoke(one.IsStatic ? null : Plugin, args); }
+        catch(TargetInvocationException ex) { throw new InvalidOperationException($"{method}: {ex.InnerException}", ex.InnerException); }
+    }
+
+    // ---- who's there
+
+    /// <summary>A made-up player: where the game would have them there's nothing but zeros, and every call of theirs answers 0.</summary>
+    public static unsafe IPlayerCharacter Someone(string name, int index, Vector3 at) {
+        const int Size = 0x10000;
+        var memory = (nint*)NativeMemory.AllocZeroed(Size * 2);   // (never freed: a handful, and the plugin may still look)
+        for(var i = 0; i < Size / sizeof(nint); i++) memory[Size / sizeof(nint) + i] = Nothing;
+        *memory = (nint)(memory + Size / sizeof(nint));
+        var address = (nint)memory;
+        return StandIn.Make<IPlayerCharacter>(new Dictionary<string, StandIn.Answer> {
+            ["Address"] = (_, _) => address, ["ObjectIndex"] = (_, _) => (ushort)index, ["EntityId"] = (_, _) => (uint)(0x1000 + index),
+            ["ObjectKind"] = (_, _) => ObjectKind.Pc, ["Position"] = (_, _) => at,
+            ["Name"] = (_, _) => (Dalamud.Game.Text.SeStringHandling.SeString)name,
+        });
+    }
+    [UnmanagedCallersOnly] private static nint Zero() => 0;
+    private static unsafe nint Nothing => (nint)(delegate* unmanaged<nint>)&Zero;
+
+    /// <summary>Who's around: the first of them you.</summary>
+    public static void Around(params IGameObject[] people) {
+        Answer("IObjectTable.LocalPlayer", _ => people.FirstOrDefault());
+        Answer("IObjectTable.Length", _ => people.Length);
+        Answer("IReadOnlyCollection`1.Count", _ => people.Length);
+        Answer("IObjectTable.Item", args => people.FirstOrDefault(p => p.ObjectIndex == (int)args[0]!));
+        Answer("IObjectTable.GetObjectAddress", args => people.FirstOrDefault(p => p.ObjectIndex == (int)args[0]!)?.Address ?? 0);
+        Answer("IEnumerable`1.GetEnumerator", _ => ((IEnumerable<IGameObject>)people).GetEnumerator());
+        Answer("IEnumerable.GetEnumerator", _ => people.GetEnumerator());
+    }
+}
