@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
 
@@ -21,6 +22,7 @@ internal sealed class SettingsStore {
     private readonly Func<Settings> toSave;
     private readonly Func<(string Path, string Text)?> syncFile;
     private readonly Action<string> say;
+    private string? asRead;   // (the file as it was read: for Warm)
 
     private readonly FilesAhead writer = new();
     private Task writing = Task.CompletedTask;
@@ -36,8 +38,14 @@ internal sealed class SettingsStore {
     internal SettingsStore(string path, Func<Settings> toSave, Func<(string Path, string Text)?> syncFile, Action<string> say) {
         (this.path, this.toSave, this.syncFile, this.say) = (path, toSave, syncFile, say);
         // (one that can't be read is thrown, and the plugin doesn't load: gone on with new ones, they'd be written over it)
-        Mine = File.Exists(path) ? JsonConvert.DeserializeObject<Settings>(File.ReadAllText(path)) ?? new Settings() : new Settings();
+        Mine = Of(asRead = File.Exists(path) ? File.ReadAllText(path) : null);
     }
+
+    private static Settings Of(string? text) => (text == null ? null : JsonConvert.DeserializeObject<Settings>(text)) ?? new Settings();
+
+    /// <summary>(As we load, beside the frames) all that's compiled when settings are first made into text, a getter for each of them: 50 ms in the first
+    /// save. On a copy, from the same file: yours may change meanwhile, and new ones haven't everything yours have in them.</summary>
+    internal void Warm() => TextOf(Of(Interlocked.Exchange(ref asRead, null)));
 
     /// <summary>As Dalamud writes them, to the byte.</summary>
     internal static string TextOf(Settings settings) => JsonConvert.SerializeObject(settings, Formatting.Indented,

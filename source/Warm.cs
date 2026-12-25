@@ -11,7 +11,8 @@ namespace GrabbySlappy;
 // left to that, the first frame froze the game for up to half a second, and the first use of anything else (a window, a
 // kiss, a cigarette...) again. The game's tables looked things up in are read in then too. Our part of the frame waits
 // until it's all there (a second or two). A plugin's code is compiled whole the first time, so what's made here is what
-// runs. Nothing is run, only compiled; one that can't be is left for its first use, as before. (By AdysonLN)
+// runs. Nothing is run, only compiled (but for the tables and the settings' text); one that can't be is left for its
+// first use, as before. (By AdysonLN)
 // What the parts of the frame set up when they first run is spread over frames: FirstRuns, FrameSteps.cs.
 public sealed partial class Plugin {
     private volatile string warmNote = "not yet";
@@ -43,6 +44,7 @@ public sealed partial class Plugin {
                 for(var i = 0; i < others.Length; i++) others[i] = Quiet(Compile);
                 HandPlace.Load();
                 WarmTables();
+                WarmSaving();
                 Compile();
                 foreach(var other in others) other.Join();
                 warmNote = FormattableString.Invariant($"{methods.Count} methods in {Stopwatch.GetElapsedTime(warmFrom).TotalMilliseconds:0} ms, on {others.Length + 1} other threads{(failed > 0 ? $" ({failed} left for later)" : "")}");
@@ -67,6 +69,15 @@ public sealed partial class Plugin {
         One(() => KeyJobs());
         One(LoadWearables);
         One(() => { if(mainConfig.Cages.Exists(c => c.On)) _ = invisibleModels.Value; });   // (the English names: read only for a cage)
+    }
+
+    /// <summary>The first save: what makes the texts writes code of its own as it first runs, so compiling ours isn't enough.</summary>
+    private void WarmSaving() {
+        if(warmStop) return;
+        try {
+            store.Warm();
+            System.Text.Json.JsonSerializer.Serialize(new CharacterSync { Pairs = { new SyncPair() } }, SyncFileJson);
+        } catch(Exception ex) { if(LoggingOn) Log.Warning($"[warm] saving left for later: {ex.Message}"); }
     }
 
     /// <summary>What of the measuring is run on the game's own thread, with ours.</summary>
