@@ -13,7 +13,7 @@ namespace GrabbySlappy.Tests;
 // Who's there (source/Presence.cs) on a made-up list of the game's: nobody gone is said to be there, nobody there is refused, and asking
 // after somebody gone all the time doesn't go through the list all the time. And that the pose getters ask it before they read. No game needed.
 internal static class Program {
-    private const int Size = 819, Slots = 240;
+    private const int Size = Presence.ListSize, Slots = 240;
     private static readonly nint[] table = new nint[Size], slots = new nint[Slots];
     private static readonly Dictionary<nint, bool> loose = new();
     private static readonly ConcurrentQueue<string> told = new();
@@ -132,6 +132,8 @@ internal static class Program {
         });
         Check("asked from several threads at once: right each time", wrong == 0, wrong);
 
+        ComeAndGo();
+
         // ---- the getters themselves: they ask before the first read
         var source = Path.Combine(Path.GetDirectoryName(Here())!, "..", "..", "source");
         foreach(var (file, getter) in new[] { ("Bodies.cs", "Pose"), ("Leash.cs", "MinionPose"), ("MouthFace.cs", "FacePose") }) {
@@ -142,6 +144,215 @@ internal static class Program {
 
         Console.WriteLine(failed == 0 ? "all ok" : $"{failed} failed");
         return failed == 0 ? 0 : 1;
+    }
+
+    // ---- who has gone
+
+    private static readonly uint[] ids = new uint[Size + Slots];
+    private static readonly List<nint> gone = new();
+    private static readonly List<LeftWhy> left = new();
+    private static uint zone;
+    private static long time;
+    private static bool telling;
+
+    private static void Watched() {
+        Fresh();
+        Array.Clear(ids);
+        gone.Clear();
+        left.Clear();
+        (zone, time, telling) = (130, 0, true);
+        Presence.Watch((who, id) => { table.CopyTo(who, 0); slots.CopyTo(who, Size); ids.CopyTo(id, 0); }, () => zone, () => telling, () => time);
+        Presence.Gone += gone.Add;
+        Presence.Left += left.Add;
+    }
+
+    /// <summary>A phase later: who was told gone.</summary>
+    private static string Next(int ms = 5) {
+        gone.Clear();
+        time += ms;
+        Presence.Begin("the tick");
+        return string.Join(",", gone.Select(g => $"{g:X}").Order());
+    }
+
+    private static void Put(int place, nint who, uint id = 0) => (table[place], ids[place]) = (who, id);
+    private static void PutSlot(int slot, nint who, uint id = 0) => (slots[slot], ids[Size + slot]) = (who, id);
+    private static bool Told(string what) => told.Any(t => t.Contains(what));
+
+    private static void ComeAndGo() {
+        const uint None = 0xE0000000;
+        Watched();
+        Put(4, 0x100, 0xA1);
+        Put(818, 0x200, None);
+        Check("who comes isn't gone, and has a number from the next phase on", Presence.Number(0x100) == 0 && Next() == "" && Presence.Number(0x100) != 0 && Presence.Number(0x100) != Presence.Number(0x200));
+        var number = Presence.Number(0x100);
+        Check("...nothing changes: the same number, nothing told", Next() == "" && Next() == "" && Presence.Number(0x100) == number && told.IsEmpty, string.Join(" / ", told));
+        Put(4, 0);
+        Check("taken away in the middle of a phase: no number at once, told as the next one starts, once", Presence.Number(0x100) == 0 && gone.Count == 0 && Next() == "100" && Next() == "" && Told("gone: object 4 (id A1, at 100)"), told.LastOrDefault());
+        Put(4, 0x100, 0xB2);
+        Check("somebody else there later: not gone again, another number", Next() == "" && Presence.Number(0x100) > number);
+        number = Presence.Number(0x100);
+        Put(4, 0x100, 0xC3);
+        Check("somebody else at once, never seen empty (another id): gone as the next phase starts, and another number", Next() == "100" && Presence.Number(0x100) > number && !told.Last().Contains("gone:") && Told("REPLACED, never seen empty: object 4 (id C3, at 100), was object 4 (id B2, at 100)"), told.LastOrDefault());
+        number = Presence.Number(0x100);
+        (table[4], table[9], ids[9]) = (0, 0x100, 0xC3);
+        Check("at another place of the list: another one", Next() == "100" && Presence.Number(0x100) != number && Presence.Number(0x100) != 0);
+        (table[9], table[4], ids[4]) = (0, 0x100, 0xC3);
+        Check("...to a lower place too", Next() == "100" && Presence.Number(0x100) != 0 && Next() == "");
+        Put(5, 0x300, 0xD4);
+        Next();
+        Put(4, 0x300, 0xD4);
+        Put(5, 0x100, 0xC3);
+        Check("two who swapped places: both", Next() == "100,300" && Next() == "" && Presence.Number(0x100) != 0 && Presence.Number(0x300) != 0);
+
+        Watched();
+        foreach(var none in new[] { 0u, None }) {
+            Put(4, 0x100, none);
+            Next();
+            number = Presence.Number(0x100);
+            Put(4, 0x100, 0xA1);
+            Check($"given its id later ({none:X}): the same one", Presence.Number(0x100) == number && Next() == "" && Presence.Number(0x100) == number);
+            Put(4, 0x100, None);
+            Check("...an id taken from it: not the same one", Next() == "100");
+        }
+
+        Watched();
+        PutSlot(30, 0x600, None);
+        Next();
+        number = Presence.Number(0x600);
+        Check("a copy that's only in its slot: has a number", number != 0 && Next() == "");
+        Put(230, 0x600, None);
+        Check("...then listed too: the same one", Next() == "" && Presence.Number(0x600) == number && Next() == "");
+        Put(230, 0);
+        Check("...not listed any more, still in its slot: the same one", Next() == "" && Presence.Number(0x600) == number && Next() == "");
+        Put(230, 0x600, None);
+        Next();
+        Put(230, 0);
+        PutSlot(30, 0);
+        Check("...taken away: gone, once", Presence.Number(0x600) == 0 && Next() == "600" && Next() == "");
+        PutSlot(30, 0x600, None);
+        Next();
+        PutSlot(30, 0x601, None);
+        Check("another in its slot: gone", Next() == "600" && Presence.Number(0x601) != 0);
+
+        Watched();
+        Put(4, 0x100, 0xA1);
+        Put(5, 0x200, None);
+        Put(6, 0x300, 0xC3);
+        Next();
+        Put(4, 0);
+        Put(5, 0);
+        Put(6, 0);
+        Next(16);
+        Put(4, 0x100, 0xA1);
+        Put(5, 0x200, None);
+        Next(16);
+        Check("missing for a moment and there again: told apart, sure with an id", Told("BACK after 16 ms, the same one: object 4") && Told("BACK after 16 ms, maybe the same one: object 5"), string.Join(" / ", told));
+        Put(6, 0x300, 0xC3);
+        Next(5000);
+        Check("...back after a while: left and came again", !told.Any(t => t.Contains("BACK") && t.Contains("object 6")));
+        Put(6, 0);
+        Next();
+        Put(7, 0x300, 0xE5);
+        Next(60_000);
+        Check("the sums, once a minute, when they've changed", told.Last().Contains("since loading: gone 4 (and 0 things), replaced without being seen empty 0, back within 2 s as the same one 1 (maybe 1 more, without an id), somebody else at a gone one's address 1,"), told.Last());
+        var lines = told.Count;
+        Next(60_000);
+        Check("...not when they haven't", told.Count == lines);
+
+        Watched();
+        for(var i = 0; i < 20; i++) Put(10 + i, 0x1000 + i, 0x50u + (uint)i);
+        Put(600, 0x9000);
+        Next();
+        for(var i = 0; i < 20; i++) Put(10 + i, 0);
+        Put(600, 0);
+        Next();
+        Check("a crowd gone at once: one line", told.Count == 1 && told.First().Contains("and 12 more"), told.FirstOrDefault());
+        Check("...each of them told to who listens, things too", gone.Count == 21, gone.Count);
+        Put(600, 0x9000);
+        Next();
+        Put(600, 0);
+        Next();
+        Check("...only a thing: counted, no line", told.Count == 1);
+        telling = false;
+        Put(10, 0x1000, 1);
+        Next();
+        Put(10, 0);
+        Check("logging off: told to who listens, nothing written", Next(100_000) == "1000" && told.Count == 1);
+
+        Watched();
+        Next();
+        zone = 0;
+        Next();
+        Check("between two zones: not left yet", left.Count == 0);
+        zone = 130;
+        Next();
+        Check("...the same one again: not left", left.Count == 0);
+        zone = 131;
+        Next();
+        Next();
+        Check("another zone: left, once", left.SequenceEqual([LeftWhy.Zone]) && Told("LEFT: Zone (130 to 131)"), string.Join(" / ", told));
+        Presence.Leave(LeftWhy.LoggedOut);
+        zone = 200;
+        Next();
+        Check("logged out: at once - logging in somewhere else isn't another zone", left.SequenceEqual([LeftWhy.Zone, LeftWhy.LoggedOut]));
+
+        Watched();
+        Put(4, 0x100, 1);
+        Put(5, 0x200, 2);
+        Next();
+        Presence.Gone -= gone.Add;
+        Presence.Gone += _ => throw new InvalidOperationException("invented");
+        Presence.Gone += gone.Add;
+        Presence.Left -= left.Add;
+        Presence.Left += _ => throw new InvalidOperationException("invented");
+        Presence.Left += left.Add;
+        (table[4], table[5]) = (0, 0);
+        Check("one who listens fails: the others are told all the same, and it's in the log once", Next() == "100,200" && told.Count(t => t.Contains("somebody gone failed")) == 1);
+        Presence.Leave(LeftWhy.TurnedOff);
+        Check("...leaving too", left.SequenceEqual([LeftWhy.TurnedOff]));
+
+        Watched();
+        Put(4, 0x100, 1);
+        Next();
+        Put(4, 0);
+        gone.Clear();
+        var elsewhere = new Thread(() => Presence.Begin("the bone update"));
+        elsewhere.Start();
+        elsewhere.Join();
+        Check("a phase on another thread: nobody's told there, but in the next one here", gone.Count == 0 && Next() == "100");
+
+        // (against a plain account of the same: whoever isn't where they were with the id they had is told, nobody else)
+        Watched();
+        var dice = new Random(7);
+        var was = new Dictionary<nint, (int Place, uint Id)>();
+        string? wrong = null;
+        for(var round = 0; round < 3000 && wrong == null; round++) {
+            for(var n = dice.Next(6); n > 0; n--) {
+                var place = dice.Next(12);
+                if(dice.Next(3) == 0) { Put(place, 0); continue; }
+                nint who = 0x100 + dice.Next(16);
+                if(Array.IndexOf(table, who) is >= 0 and var before) Put(before, 0);
+                Put(place, who, dice.Next(4) == 0 ? None : (uint)dice.Next(1, 4));
+            }
+            var now = Enumerable.Range(0, 12).Where(p => table[p] != 0).ToDictionary(p => table[p], p => (p, ids[p]));
+            var should = string.Join(",", was.Where(w => !now.TryGetValue(w.Key, out var n) || n.p != w.Value.Place || (w.Value.Id != None && n.Item2 != w.Value.Id)).Select(w => $"{w.Key:X}").Order());
+            if(Next() is var said && said != should) wrong = $"round {round}: {said}, not {should}";
+            if(now.Keys.Any(w => Presence.Number(w) == 0) || now.Keys.Select(Presence.Number).Distinct().Count() != now.Count) wrong ??= $"round {round}: numbers";
+            was = now;
+        }
+        Check("three thousand phases of coming, going, swapping: right each time", wrong == null, wrong);
+
+        // (how long a look takes, a full crowd standing still)
+        Watched();
+        for(var i = 0; i < 400; i++) Put(i, 0x10000 + i, (uint)i + 1);
+        Next();
+        for(var i = 0; i < 3; i++) { for(var n = 0; n < 2000; n++) Presence.Begin("the tick"); Thread.Sleep(150); }   // (compiled well first)
+        var bytesBefore = GC.GetAllocatedBytesForCurrentThread();
+        var from = System.Diagnostics.Stopwatch.GetTimestamp();
+        for(var i = 0; i < 2000; i++) Presence.Begin("the tick");
+        var us = System.Diagnostics.Stopwatch.GetElapsedTime(from).TotalMicroseconds / 2000;
+        var bytes = (GC.GetAllocatedBytesForCurrentThread() - bytesBefore) / 2000;
+        Check("nobody comes or goes: a look makes nothing", bytes == 0, $"{bytes} bytes, {us:0.0} us");
     }
 
     private static string Here([CallerFilePath] string path = "") => path;

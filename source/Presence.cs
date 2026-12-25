@@ -1,5 +1,8 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
 using System.Threading;
 
 namespace GrabbySlappy;
@@ -9,8 +12,9 @@ namespace GrabbySlappy;
 /// What's found is remembered by its place and looked at there again each time it's asked: one taken away in the middle of a frame
 /// is gone at once. What isn't found is gone through once a phase (Begin).
 /// Any thread may ask. No game in here: what it reads is given to it (WalkWithPair.cs), or made up: tests/Presence.</summary>
-internal static class Presence {
-    private const int Most = 2048;                                  // (remembered places: the game has 819)
+internal static partial class Presence {
+    internal const int ListSize = 819;                              // (the game's list)
+    private const int Most = 2048;                                  // (remembered places)
 
     private static Func<int, nint> table = _ => 0, slots = _ => 0;
     private static int tableSize, slotCount;
@@ -33,17 +37,86 @@ internal static class Presence {
         refused.Clear();
         otherThread.Clear();
         thread = 0;
+        occupants = null;
     }
 
     /// <summary>A phase of the frame starts (the tick, the bone update, the drawing of our windows): who wasn't there is looked for again.</summary>
     internal static void Begin(string phase) {
         Interlocked.CompareExchange(ref thread, Environment.CurrentManagedThreadId, 0);
         OnThread(phase);
-        looked.Clear();
+        Made();
+        if(Environment.CurrentManagedThreadId == thread) Look(phase);
     }
 
     /// <summary>A character was just made: it may be where one was missed a moment ago.</summary>
-    internal static void Made() => looked.Clear();
+    internal static void Made() {
+        looked.Clear();
+        Interlocked.Increment(ref asOf);
+    }
+
+    /// <summary>Another number: another phase, or somebody made in it. What's worked out from who's there holds for as long as it's the same.</summary>
+    internal static int AsOf => asOf;
+    private static int asOf;
+
+    // ---- who has gone (for now only counted and told: nobody listens yet)
+
+    private static Occupants? occupants;
+    private static PresenceNotes? notes;
+    private static Func<uint> zone = () => 0;
+    private static uint zoneNow;
+    private static readonly ConcurrentDictionary<string, bool> failed = new();
+
+    /// <summary>Whoever was at this address has gone, or somebody else is there now. Told as a phase starts, never in the middle of a step.</summary>
+    internal static event Action<nint>? Gone;
+    /// <summary>Everybody's left behind at once. Told when it happens.</summary>
+    internal static event Action<LeftWhy>? Left;
+
+    /// <summary>From now on who comes and goes is noted, on the frame's own thread. (After Use: the same places.)</summary>
+    /// <param name="read">Who's at every place, and their entity ids (0: nobody): the list's first, the slots' after them.</param>
+    /// <param name="zone">Which zone it is, 0: none.</param>
+    /// <param name="telling">Whether what's noted is written to the log.</param>
+    /// <param name="now">Milliseconds.</param>
+    internal static void Watch(Action<nint[], uint[]> read, Func<uint> zone, Func<bool> telling, Func<long> now) {
+        occupants = new(tableSize, slotCount, read);
+        notes = new(telling, Say, now);
+        (Presence.zone, zoneNow) = (zone, 0);
+        failed.Clear();
+        (Gone, Left) = (null, null);
+    }
+
+    /// <summary>Which one it is that's at an address, as this phase began: another number, another one, though the address is the same.
+    /// 0: nobody, or somebody who came since. (The frame's own thread only.)</summary>
+    internal static uint Number(nint address) => Has(address) ? occupants?.Number(address) ?? 0 : 0;
+
+    private static void Look(string phase) {
+        if(occupants is not { } here || notes is not { } note) return;
+        try {
+            var start = Stopwatch.GetTimestamp();
+            here.Look();
+            note.Looked(phase, here, Stopwatch.GetElapsedTime(start).TotalMicroseconds);
+            // (a zone's told once the next is known: none in between doesn't count, and the same one again isn't another)
+            var (was, now) = (zoneNow, zone());
+            if(now != 0) zoneNow = now;
+            if(was != 0 && now != 0 && was != now) Leave(LeftWhy.Zone, $"{was} to {now}");
+        } catch(Exception ex) { Failed("looking who's there", ex); }
+        if(Gone is not { } listeners || here.Gone.Count == 0) return;
+        foreach(var listener in listeners.GetInvocationList())
+            foreach(var address in here.Gone.Keys)
+                try { ((Action<nint>)listener)(address); } catch(Exception ex) { Failed($"{listener.Method.DeclaringType?.Name}.{listener.Method.Name}, somebody gone", ex); }
+    }
+
+    /// <summary>Everybody's left behind.</summary>
+    internal static void Leave(LeftWhy why, string more = "") {
+        if(why == LeftWhy.LoggedOut) zoneNow = 0;   // (logging in again isn't another zone)
+        notes?.Left(why, more, occupants?.Count ?? 0);
+        if(Left is not { } listeners) return;
+        foreach(var listener in listeners.GetInvocationList())
+            try { ((Action<LeftWhy>)listener)(why); } catch(Exception ex) { Failed($"{listener.Method.DeclaringType?.Name}.{listener.Method.Name}, left: {why}", ex); }
+    }
+
+    private static void Failed(string what, Exception ex) {
+        if(failed.Count < 50 && failed.TryAdd(what + ex.GetType().Name, true)) Say($"[presence] {what} failed (told once): {ex}");
+    }
 
     /// <summary>Is somebody there? With <paramref name="reader"/>, who's about to read them: told in the log when there isn't, once for each
     /// (till addresses are let go of by themselves: it shows a stale one, or somebody we pose that no list knows).</summary>
@@ -95,4 +168,154 @@ internal static class Presence {
     }
 
     private static void Say(string line) { try { say(line); } catch(Exception) { } }
+}
+
+/// <summary>Why everybody's left behind.</summary>
+internal enum LeftWhy { Zone, LoggedOut, TurnedOff, Unloaded }
+
+/// <summary>Who's at which place, from one look to the next: who has gone, who came. An address with somebody else at it by now counts as
+/// both. Somebody else is: it was missing in a look, or its place in the list or its entity id is another - what kind it is doesn't count
+/// (we change that ourselves, LeashActor.cs), nor an id that's only given to it later.
+/// What can't be told apart: two without an id (minions, copies), one after the other at the same place with no look in between.</summary>
+/// <param name="read">Who's at every place, and their entity ids: the list's first, the slots' after them.</param>
+internal sealed class Occupants(int listSize, int slotCount, Action<nint[], uint[]> read) {
+    /// <param name="Place">In the list - from its size on: only in a slot.</param>
+    internal readonly record struct One(int Place, uint Id, uint Number);
+
+    private nint[] seen = new nint[listSize + slotCount], seenLast = new nint[listSize + slotCount];   // (as read)
+    private uint[] seenIds = new uint[listSize + slotCount], seenIdsLast = new uint[listSize + slotCount];
+    private readonly nint[] at = new nint[listSize + slotCount];                                       // (those in the list not in their slots too)
+    private readonly uint[] ids = new uint[listSize + slotCount];
+    private readonly Dictionary<nint, One> there = new();
+    private readonly List<int> changed = new();
+    private uint last;
+
+    /// <summary>In the last look: who had gone since the one before, and who had come.</summary>
+    internal readonly Dictionary<nint, One> Gone = new();
+    internal readonly List<(nint Address, One Who)> Came = new();
+    internal int Count => there.Count;
+    internal bool Has(nint address) => there.ContainsKey(address);
+    internal int LateIds { get; private set; }
+
+    internal static bool NoId(uint id) => id is 0 or 0xE0000000;
+    private static bool Same(uint was, uint now) => was == now || NoId(was);
+
+    internal void Look() {
+        Gone.Clear();
+        Came.Clear();
+        (seen, seenLast, seenIds, seenIdsLast) = (seenLast, seen, seenIdsLast, seenIds);
+        read(seen, seenIds);
+        if(seen.AsSpan().SequenceEqual(seenLast) && seenIds.AsSpan().SequenceEqual(seenIdsLast)) return;   // (nearly always)
+        for(var i = 0; i < listSize; i++) See(i, seen[i]);
+        Arrive();
+        // (the slots after that: only who isn't in the list)
+        for(var i = listSize; i < seen.Length; i++) See(i, there.TryGetValue(seen[i], out var one) && one.Place < listSize ? 0 : seen[i]);
+        Arrive();
+    }
+
+    internal uint Number(nint address) => there.TryGetValue(address, out var one) ? one.Number : 0;
+
+    private void See(int place, nint who) {
+        var (was, now) = (at[place], who == 0 ? 0 : seenIds[place]);
+        if(who == was) {
+            if(now == ids[place]) return;
+            if(NoId(ids[place])) {
+                ids[place] = now;
+                if(there.TryGetValue(who, out var one) && one.Place == place) there[who] = one with { Id = now };
+                if(!NoId(now)) LateIds++;
+                return;
+            }
+        }
+        if(there.TryGetValue(was, out var old) && old.Place == place) { there.Remove(was); Gone[was] = old; }
+        (at[place], ids[place]) = (who, now);
+        if(who != 0) changed.Add(place);
+    }
+
+    private void Arrive() {
+        foreach(var place in changed) {
+            var (who, now, listed) = (at[place], ids[place], place < listSize);
+            if(there.TryGetValue(who, out var one)) {
+                if(!listed || one.Place < listSize) { at[place] = 0; continue; }   // (there twice: looked at again next time)
+                // (till now only in its slot: listed too, and the same one)
+                if(Same(one.Id, now)) { there[who] = one with { Place = place, Id = now }; continue; }
+                Gone[who] = one;
+            } else if(!listed && Gone.TryGetValue(who, out one) && Same(one.Id, now)) {   // (the other way round)
+                Gone.Remove(who);
+                there[who] = one with { Place = place, Id = now };
+                continue;
+            }
+            there[who] = one = new(place, now, ++last);
+            Came.Add((who, one));
+        }
+        changed.Clear();
+    }
+}
+
+/// <summary>What's to be known before anything's let go of because somebody's gone: is it ever said of one who's still there, and how often
+/// is somebody else at an address by then. Counted always, told in the log when that's on.</summary>
+internal sealed class PresenceNotes(Func<bool> telling, Action<string> say, Func<long> now) {
+    private const int People = 489;                                 // (the list's places from there on: things)
+    private const int Listed = 8, Remembered = 2000;
+    private const long Blink = 2000, Every = 60_000;                // (ms: gone for less, and the same one again - it hadn't really gone)
+
+    private readonly Dictionary<nint, (Occupants.One Who, long At)> before = new();
+    private readonly int[] left = new int[Enum.GetValues<LeftWhy>().Length];
+    private int gone, goneThings, replaced, back, maybeBack, others, looks, lateIds, there;
+    private double longest, took;
+    private long toldAt = now();
+    private string toldLast = string.Empty;
+
+    private static bool IsThing(Occupants.One one) => one.Place is >= People and < Presence.ListSize;
+    private static string Name(nint address, Occupants.One one) =>
+        $"{(one.Place < Presence.ListSize ? $"object {one.Place}" : $"slot {one.Place - Presence.ListSize}, not listed")} ({(Occupants.NoId(one.Id) ? "no id" : $"id {one.Id:X}")}, at {address:X})";
+
+    internal void Looked(string phase, Occupants here, double us) {
+        (looks, took, longest, lateIds, there) = (looks + 1, took + us, Math.Max(longest, us), here.LateIds, here.Count);
+        var (time, tell) = (now(), telling());
+        foreach(var (address, who) in here.Came) {
+            if(IsThing(who)) continue;
+            if(here.Gone.TryGetValue(address, out var was)) {
+                replaced++;
+                if(tell) say($"[presence] {phase}: REPLACED, never seen empty: {Name(address, who)}, was {Name(address, was)}");
+            } else if(before.Remove(address, out var earlier)) {
+                var ms = time - earlier.At;
+                if(who.Place != earlier.Who.Place || who.Id != earlier.Who.Id) others++;
+                else if(ms < Blink) {
+                    var sure = !Occupants.NoId(who.Id);
+                    if(sure) back++; else maybeBack++;
+                    if(tell) say($"[presence] {phase}: BACK after {ms} ms, {(sure ? "the same one" : "maybe the same one")}: {Name(address, who)}");
+                }
+            }
+        }
+        if(here.Gone.Count > 0) {
+            var people = 0;
+            foreach(var (address, who) in here.Gone) if(IsThing(who)) goneThings++; else if(!here.Has(address)) people++;
+            gone += people;
+            foreach(var (address, who) in here.Gone) before[address] = (who, time);
+            if(before.Count > Remembered) foreach(var old in before.OrderBy(b => b.Value.At).Take(before.Count - Remembered / 2).Select(b => b.Key).ToList()) before.Remove(old);
+            if(tell && people > 0) say($"[presence] {phase}: gone: {Names(here)}{(people > Listed ? $" and {people - Listed} more" : "")}");
+
+        }
+        if(time - toldAt < Every) return;
+        toldAt = time;
+        if(tell) Tell();
+    }
+
+    private static string Names(Occupants here) =>
+        string.Join(", ", here.Gone.Where(g => !IsThing(g.Value) && !here.Has(g.Key)).Take(Listed).Select(g => Name(g.Key, g.Value)));
+
+    internal void Left(LeftWhy why, string more, int were) {
+        left[(int)why]++;
+        if(!telling()) return;
+        say($"[presence] LEFT: {why}{(more.Length > 0 ? $" ({more})" : "")}, {were} there");
+        Tell();
+    }
+
+    private void Tell() {
+        var line = $"gone {gone} (and {goneThings} things), replaced without being seen empty {replaced}, back within {Blink / 1000} s as the same one {back} (maybe {maybeBack} more, without an id), " +
+            $"somebody else at a gone one's address {others}, ids given late {lateIds}, left {string.Join(", ", Enum.GetValues<LeftWhy>().Select(w => $"{w} {left[(int)w]}"))}";
+        if(line == toldLast) return;
+        toldLast = line;
+        say(FormattableString.Invariant($"[presence] since loading: {line}. There now {there}. A look: {took / Math.Max(1, looks):0.0} us, {longest:0} at most"));
+    }
 }

@@ -79,6 +79,7 @@ public sealed partial class Plugin {
         Step(() => { SequenceStop(); CaptureStop(); if(TimelinePausedNow) TimelinePause(false); });   // (an animation held on the timeline: played on)
         Step(() => windows.RemoveAllWindows());
         Step(() => devWindows.RemoveAllWindows());
+        Step(() => Presence.Leave(LeftWhy.Unloaded));   // (only counted and told for now, as the two below)
         Step(CrashNote.Stop);   // (last: it tells how far unloading got)
     }
 
@@ -141,6 +142,7 @@ public sealed partial class Plugin {
         Try(RemoveAllLeashActors);
         Try(ActorsRemoveAll);   // (nothing looks after them while it's off: the game may take them, and what's then in their slots isn't ours)
         Try(RemoveTestClone);
+        Try(() => Presence.Leave(LeftWhy.TurnedOff));
         Say("[Slappy & Grabby] turned off - everything stopped, sync disconnected.");
     }
 
@@ -172,6 +174,7 @@ public sealed partial class Plugin {
         externalTiming = false;
         Try(DropAllRemotes);
         Try(() => { if(phoneUp) PutPhoneAway(); });
+        Try(() => Presence.Leave(LeftWhy.LoggedOut));
         Try(store.Flush);
     }
 }

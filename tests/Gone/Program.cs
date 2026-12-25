@@ -1,10 +1,12 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Numerics;
 using System.Text.Json;
 using Dalamud.Game.ClientState.Objects.SubKinds;
+using Dalamud.Plugin.Services;
 
 namespace GrabbySlappy.Tests;
 
@@ -173,8 +175,45 @@ internal static class Program {
             return true;
         });
 
+        // ---- who has gone, noted (Presence.cs): nothing's let go of for it yet
+        Case("who goes, who's somebody else, and everybody left behind: in the log, with logging on", h => {
+            var told = Noted(h, () => {
+                Phase();
+                Headless.Around(Me);
+                Phase();
+                Headless.Around(Me, Pal);
+                IdOf(Pal, 0xA1);
+                Phase();
+                IdOf(Pal, 0xB2);
+                Phase();
+                Zone(131);
+                Phase();
+                h.Call("OnLogout", 0, 0);
+                h.Call("TurnOffEverything");
+            });
+            IdOf(Pal, 0);
+            string[] wanted = ["gone: object 2 (no id", "REPLACED, never seen empty: object 2 (id B2", "LEFT: Zone (130 to 131), 2 there", "LEFT: LoggedOut, 2 there", "LEFT: TurnedOff, 2 there"];
+            return wanted.FirstOrDefault(w => told.Count(t => t.Contains(w)) != 1) is not { } missing ? true : throw new InvalidOperationException($"not once: {missing} in {string.Join(" / ", told)}");
+        });
+        Case("...with it off: nothing", h => Noted(h, () => { Phase(); Headless.Around(Me); Phase(); }, false).Count == 0);
+
         Console.WriteLine(failed == 0 ? "all ok" : $"{failed} failed");
         return failed == 0 ? 0 : 1;
+    }
+
+    private static void Phase() => Headless.Dll.GetType("GrabbySlappy.Presence", true)!.GetMethod("Begin", Headless.Any)!.Invoke(null, ["the tick"]);
+    private static unsafe void IdOf(IPlayerCharacter who, uint id) => ((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)who.Address)->EntityId = id;
+    private static void Zone(int id) => Headless.Answer("IClientState.TerritoryType", _ => Convert.ChangeType(id, typeof(IClientState).GetProperty("TerritoryType")!.PropertyType));
+
+    /// <summary>What Presence writes to the log meanwhile.</summary>
+    private static List<string> Noted(Headless h, Action what, bool logging = true) {
+        var told = new List<string>();
+        Headless.Answer("IPluginLog.Warning", args => { if(args.OfType<string>().FirstOrDefault() is { } line && line.StartsWith("[presence]")) told.Add(line); return null; });
+        var on = Headless.PluginType.GetField("LoggingOn", Headless.Any)!;
+        on.SetValue(null, logging);
+        Zone(130);
+        try { what(); } finally { on.SetValue(null, false); Zone(0); }
+        return told;
     }
 
     private static string ZoneKind(int zone) {

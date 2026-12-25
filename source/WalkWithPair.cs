@@ -835,7 +835,21 @@ public sealed partial class Plugin {
             return com == null || com->BattleCharas[slot].ObjectKind == FFXIVClientStructs.FFXIV.Client.Game.Object.ObjectKind.None ? 0 : (nint)com->GetObjectByIndex((ushort)slot);
         }
         static bool? Loose(nint address) => IsLooseBody(address) ? ((GameObjectStruct*)address)->DrawObject != null : null;
-        Presence.Use(InTable, 819, InSlot, MadeSlots, Loose, line => Log.Warning(line));
+        // (every phase: in one go)
+        static void Everybody(nint[] who, uint[] ids) {
+            var list = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObjectManager.Instance()->Objects.IndexSorted;
+            for(var i = 0; i < Presence.ListSize; i++) {
+                var obj = list[i].Value;
+                (who[i], ids[i]) = ((nint)obj, obj == null ? 0 : obj->EntityId);
+            }
+            var com = FFXIVClientStructs.FFXIV.Client.Game.Object.ClientObjectManager.Instance();
+            for(var i = 0; i < MadeSlots; i++) {
+                var obj = com == null || com->BattleCharas[i].ObjectKind == FFXIVClientStructs.FFXIV.Client.Game.Object.ObjectKind.None ? null : com->GetObjectByIndex((ushort)i);
+                (who[Presence.ListSize + i], ids[Presence.ListSize + i]) = ((nint)obj, obj == null ? 0 : obj->EntityId);
+            }
+        }
+        Presence.Use(InTable, Presence.ListSize, InSlot, MadeSlots, Loose, line => Log.Warning(line));
+        Presence.Watch(Everybody, () => Client.TerritoryType, () => LoggingOn, () => Environment.TickCount64);
     }
 
     /// <summary>Where in the game's list it is right now. -1: nowhere.</summary>
