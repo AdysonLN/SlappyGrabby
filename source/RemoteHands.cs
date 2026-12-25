@@ -242,7 +242,6 @@ public sealed partial class Plugin {
     }
 
     private readonly Dictionary<string, RemotePlayer> remotes = new();
-    private readonly Dictionary<nint, (string Name, uint World, string Ident, byte[] Raw)> identCache = new();
     private readonly Dictionary<string, nint> byIdent = new();
     private string lastSentState = string.Empty;
     private const int MaxStateLength = 7900;   // (the relay takes 8 KB at most)
@@ -268,34 +267,23 @@ public sealed partial class Plugin {
             // (the name as the game gives it - where pc.Name gets it too: only read as text when that's changed, not for everyone every frame)
             var raw = ((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)pc.Address)->GetName().AsSpan();
             var world = pc.HomeWorld.RowId;
-            if(!identCache.TryGetValue(pc.Address, out var known) || known.World != world || !raw.SequenceEqual(known.Raw)) {
+            if(!Presence.identCache.TryGetValue(pc.Address, out var known) || known.World != world || !raw.SequenceEqual(known.Raw)) {
                 var name = pc.Name.TextValue;
-                identCache[pc.Address] = known = (name, world, CharacterIdent(name, world), raw.ToArray());
+                Presence.identCache[pc.Address] = known = (name, world, CharacterIdent(name, world), raw.ToArray());
             }
             byIdent[known.Ident] = pc.Address;
         }
-        if(identCache.Count > 400) identCache.Clear();
+        if(Presence.identCache.Count > 400) Presence.identCache.Clear();
     }
 
-    // (your own: asked for every frame - worked out once per character, not hashed each time)
-    private nint myIdentFor;
-    private uint myIdentEntity;
-    private string myIdent = string.Empty;
-    private string MyIdent() {
-        if(Objects.LocalPlayer is not { } me) return string.Empty;
-        if(me.Address == myIdentFor && me.EntityId == myIdentEntity && myIdent.Length > 0) return myIdent;
-        myIdent = CharacterIdent(me.Name.TextValue, me.HomeWorld.RowId);
-        myIdentFor = me.Address;
-        myIdentEntity = me.EntityId;
-        return myIdent;
-    }
+    private static string MyIdent() => Presence.MyIdent();
 
     private unsafe string IdentOf(nint actor) {
         if(PairOfCopy(actor) is var real and not 0) actor = real;   // (a pair's copy: who it's a copy of)
         if(ObjectPlace(actor) is >= 0 and var place && Objects[place] is { } obj && obj.Address == actor) {
             if(obj.ObjectIndex >= 200 || obj is not IPlayerCharacter pc) return string.Empty;   // (GPose copies, NPCs: not shared)
             var world = pc.HomeWorld.RowId;
-            if(identCache.TryGetValue(actor, out var known) && known.World == world &&
+            if(Presence.identCache.TryGetValue(actor, out var known) && known.World == world &&
                ((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)actor)->GetName().AsSpan().SequenceEqual(known.Raw)) return known.Ident;
             return CharacterIdent(pc.Name.TextValue, world);
         }

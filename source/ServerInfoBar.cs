@@ -48,7 +48,7 @@ public sealed partial class Plugin {
             foreach(var remote in remotes.Values) {
                 if(remote.Owner == 0) continue;
                 if(near == 0) players.Append("\n------------------");
-                var name = identCache.TryGetValue(remote.BoundActor, out var known) ? known.Name : NameOf(remote.Owner);
+                var name = Presence.identCache.TryGetValue(remote.BoundActor, out var known) ? known.Name : NameOf(remote.Owner);
                 players.Append($"\n{name} ({FormatUid(remote.Uid)})");
                 near++;
             }

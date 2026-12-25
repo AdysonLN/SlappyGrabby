@@ -769,7 +769,7 @@ public sealed partial class Plugin {
     // Reuse the identity index, never scan the object table for each row.
     private string DirectName(SyncPair pair) =>
         syncPeers.TryGetValue(pair.Uid, out var peer) && byIdent.TryGetValue(peer.Ident, out var address) &&
-        identCache.TryGetValue(address, out var known) && known.Ident == peer.Ident ? known.Name : string.Empty;
+        Presence.identCache.TryGetValue(address, out var known) && known.Ident == peer.Ident ? known.Name : string.Empty;
 
     private string pairNoteDraft = string.Empty;
 

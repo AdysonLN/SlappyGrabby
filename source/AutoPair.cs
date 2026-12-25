@@ -295,7 +295,7 @@ public sealed partial class Plugin {
     }
 
     private string NearbyName(string ident,nint address,string fallback) =>
-        address != 0 && identCache.TryGetValue(address,out var known) && known.Ident == ident ? known.Name :
+        address != 0 && Presence.identCache.TryGetValue(address,out var known) && known.Ident == ident ? known.Name :
         autoNearby.TryGetValue(ident,out var near) ? near.Name : fallback;
 
     internal static bool DirectMatch(SyncPair pair,string find,string name) =>
