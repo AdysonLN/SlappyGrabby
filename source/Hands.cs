@@ -2131,9 +2131,6 @@ public sealed partial class Plugin {
         return true;
     }
 
-    /// <summary>Puts a bone and everything under it back in the skeleton's own rest pose, hanging off its parent as it
-    /// is now - so the hand and fingers ignore whatever the animation does with them.</summary>
-
     /// <summary>A bone's turn at the skeleton's rest (model space): its parents' rest turns and its own, all the way up.</summary>
     internal static unsafe bool ReferenceModelTurn(hkaPose* pose, int index, out Quaternion turn) {
         turn = Quaternion.Identity;

@@ -109,7 +109,6 @@ public sealed partial class Plugin {
     internal bool GivingIn(int which) => SelfActor() is { } me && dpsNow.Any(a => a.From == me.Address && a.Which == which);
 
     /// <summary>Whether something's in that spot of yours right now (0 pussy, 1 butthole, 2 mouth).</summary>
-
     internal bool ReceivingIn(int which) => SelfActor() is { } me && dpsNow.Any(a => a.On == me.Address && a.Which == which);
 
     /// <summary>(Render, after the shafts are bent.) Each one with something in it - or just out - opened.</summary>

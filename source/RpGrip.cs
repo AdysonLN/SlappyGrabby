@@ -40,8 +40,6 @@ public sealed partial class Plugin {
         return p.Rig.Kind != "smoke" ? how : p.Pose is 2 or 4 ? how with { Kind = RpHoldKind.Dart, Pose = p.Pose } : how with { Pose = p.Pose };
     }
 
-    /// <summary>What an arm's hold goes by: the prop, and how it's posed.</summary>
-    /// <summary>A hand round its body, as round a pole that stands there (SurfaceHands.cs).</summary>
     /// <summary>A bottle that's long for the arm that has it - a Lalafell's, and the syrup's for anyone's: drunk from, it's held nearer its neck, by so much (the world's
     /// metres). Held as low as in the hand, no wrist that short of an arm had it over at the lips.</summary>
     internal static (RpHow How, float Up) RpNearNeck(Prop p, in RpHow how, float arm) {

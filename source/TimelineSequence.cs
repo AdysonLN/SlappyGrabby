@@ -95,8 +95,8 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The nearest frame ahead (from <paramref name="from"/>, going round) as deep as the deepest - or, shallow, as
-    /// shallow as the shallowest.</summary>
-    /// <summary>(Only within the next thrust - a loop of many thrusts isn't run through to find its deepest one.)</summary>
+    /// shallow as the shallowest. (Only within the next thrust - a loop of many thrusts isn't run through to find its
+    /// deepest one.)</summary>
     internal static int SequenceFind(TimelineRecording? rec, int from, int frames, bool deep) {
         if(rec == null || rec.Depth.Length != frames) return from;
         // (how long a thrust is: the gap between the deep points - else a second's worth)

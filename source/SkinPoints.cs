@@ -1700,7 +1700,6 @@ public sealed partial class Plugin {
         }
     }
 
-    /// <summary>A spot on a character's skin as a target (the "anywhere on the body" zone): where it is now, its facing.</summary>
     private readonly Dictionary<(SkinCloud Cloud, int Side), int> wristSkin = new();
 
     /// <summary>The skin point at someone's wrist (the hand's own skin isn't one a hand rests on): nearest the hand's
@@ -1719,6 +1718,7 @@ public sealed partial class Plugin {
         return wristSkin[(cloud, side)] = best;
     }
 
+    /// <summary>A spot on a character's skin as a target (the "anywhere on the body" zone): where it is now, its facing.</summary>
     private unsafe bool SkinTarget(nint actor, int vertex, out Target target) {
         target = default;
         if(!skins.TryGetValue(actor, out var cloud) || !cloud.Done || vertex < 0 || vertex >= cloud.Vertices.Count) return false;

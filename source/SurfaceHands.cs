@@ -1167,8 +1167,7 @@ public sealed partial class Plugin {
             new Vector4(wish.Far ? config.HandPreviewFarColor : config.HandPreviewColor, .66f * leanGhostLit * pulse), now));
     }
 
-    /// <summary>That hand of yours has nothing else to do.</summary>
-    /// <summary>...or it's on somebody, and can go from there straight to something else. (Not a leash, a hand that's held, what isn't by the mouse.)</summary>
+    /// <summary>A hand of yours with nothing else to do (LeanCan) - or it's on somebody, and can go from there straight to something else. (Not a leash, a hand that's held, what isn't by the mouse.)</summary>
     private bool LeanMay(nint me, int side) => LeanCan(me, side) || RpHeld(me, side) == null && toyInHand[side] < 0 && !(phoneUp && PhoneHandSide == side) && SlapMay(hands[side]) && hands[side] is { } on && ZoneDef.All[on.Zone].Kind != ZoneKind.Hand;
     /// <summary>What it held on somebody, let go of.</summary>
     private void LeanLeaves(int side) {
@@ -1177,6 +1176,7 @@ public sealed partial class Plugin {
         LetPartGo(on);
         on.Releasing = true;
     }
+    /// <summary>That hand of yours has nothing else to do.</summary>
     private bool LeanCan(nint me, int side) => RpHeld(me, side) == null && toyInHand[side] < 0 && !(phoneUp && PhoneHandSide == side) && !HandBusy(side);
 
     private nint leanMe;

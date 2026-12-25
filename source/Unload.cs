@@ -81,7 +81,6 @@ public sealed partial class Plugin {
         Step(CrashNote.Stop);   // (last: it tells how far unloading got)
     }
 
-    /// <summary>The plugin turned off: everything stops as STOP ALL does - hugs, the phone, a fight too.</summary>
     private void LowerSign() {
         duoState = null;
         characterSign = characterSign with { Kind = Gesture.None, Height = 0, Width = 0, Reach = 0, Tilt = 0 };

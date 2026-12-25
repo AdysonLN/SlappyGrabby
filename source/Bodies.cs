@@ -355,8 +355,6 @@ public sealed partial class Plugin {
 
     private int zoneScaleLogFrame;
 
-    /// <summary>Debug: a breast's size through the frame - as found, where it started, as written, as drawn after
-    /// Customize+ & co last frame, and what they were taken to do to it.</summary>
     /// <summary>The bones that go with a part's bone: its listed soft bones (the breasts' iv bones), any other bone named
     /// for it (a modded top's own breast bones - nf_shrt_j_mune_l, nf_bra_j_mune_l...: left behind, that top stayed put while
     /// the breast moved) and everything hanging under all of those. Worked out once per skeleton.</summary>
@@ -388,6 +386,8 @@ public sealed partial class Plugin {
         return body.Carried[zone.Bone] = list.ToArray();
     }
 
+    /// <summary>Debug: a breast's size through the frame - as found, where it started, as written, as drawn after
+    /// Customize+ & co last frame, and what they were taken to do to it.</summary>
     private void ZoneScaleLog(nint actor, string bone, Body body, int index, BoneSpring spring, hkQsTransformf found, bool frozen, hkQsTransformf start, hkQsTransformf written, float pin) {
         static string S(hkQsTransformf t) => FormattableString.Invariant($"{t.Scale.X:0.000}/{t.Scale.Y:0.000}/{t.Scale.Z:0.000}");
         var drawn = body.Drawn is { } d && index < d.Length ? S(d[index]) + FormattableString.Invariant($" at {d[index].Translation.X:0.000}/{d[index].Translation.Y:0.000}/{d[index].Translation.Z:0.000}") : "-";
@@ -599,10 +599,11 @@ public sealed partial class Plugin {
         return float.IsFinite(position.X) && float.IsFinite(position.Y) && float.IsFinite(position.Z);
     }
 
-    /// <summary>Lalafell are left out (they look like children) - as they're drawn: a Lalafell made another race with
-    /// Glamourer / Mare is drawn as that race (allowed); anyone made a Lalafell that way is drawn as one (left out).
-    /// Children of any race (NPCs, or anyone drawn with a child's body) are left out just the same: wherever a Lalafell's
-    /// spoken of here or asked about with these, a child is one too.</summary>
+    // Lalafell are left out (they look like children) - as they're drawn: a Lalafell made another race with
+    // Glamourer / Mare is drawn as that race (allowed); anyone made a Lalafell that way is drawn as one (left out).
+    // Children of any race (NPCs, or anyone drawn with a child's body) are left out just the same: wherever a Lalafell's
+    // spoken of here or asked about with these, a child is one too.
+
     /// <summary>You're drawn as a Lalafell: grabbing, slapping and hand holding only as LalaGuard allows; no leashing anyone - the phone and a
     /// leash on a minion only.</summary>
     private static bool SelfLalafell => Objects.LocalPlayer is { } me && DrawnLalafell(me.Address);
