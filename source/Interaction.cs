@@ -120,6 +120,11 @@ public sealed partial class Plugin {
         }
     }
 
+    /// <summary>Whether anyone's grabbed or slapped at all now, whatever's pressed.</summary>
+    private bool GrabAllowed() => config.Enabled && HandsRunning && Client.IsLoggedIn &&
+        !Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat] && !InPvPMatch &&   // never in combat / PvP
+        (config.InGpose || !Client.IsGPosing) && (config.InDuty || !InDuty || InCutscene);
+
     private void UpdateInteraction() {
         var now = clock.Elapsed.TotalSeconds;
         UpdateHandLock();
@@ -130,10 +135,7 @@ public sealed partial class Plugin {
         var grabOn = ComboDown(config.Key);
         var kissKey = CapturingKey == 0 && config.KissKey != 0 && ComboDown(config.KissKey);
         KissKeyPress(kissKey);
-        var held = config.Enabled && HandsRunning && CapturingKey == 0 &&
-            Client.IsLoggedIn && (grabOn || group || kissKey) && !(SelfLalafell && kissKey) &&
-            !Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat] && !InPvPMatch &&   // never in combat / PvP
-            (config.InGpose || !Client.IsGPosing) && (config.InDuty || !InDuty || InCutscene);
+        var held = GrabAllowed() && CapturingKey == 0 && (grabOn || group || kissKey) && !(SelfLalafell && kissKey);
         // (the kiss key held - or, kissing on, the group key: the mouse is the lips'; the grab key still grabs)
         {
             var lips = held && (kissKey || (kissMode && group));
@@ -808,8 +810,8 @@ public sealed partial class Plugin {
         else if(TailDragClicked(t, press.Button)) { press = null; return; }
         var brief = MeantAsSlap(press, now);
         if(!press.Grabbing || brief) {
-            // (your last one hasn't landed yet: not another on top of it - as soon as it touches)
-            if(SlapUnderWay(now)) { press = null; return; }
+            // (your last one hasn't landed yet: not another on top of it - as soon as it touches. Nor one that's not wanted, or not here)
+            if(SlapUnderWay(now) || !SlapAllowed(t)) { press = null; return; }
             // a click: a slap - with your hand, if it reaches (the part jolts when the hand gets there), else at once
             var pair = press.Pair;
             var vertex = press.Vertex;
@@ -830,6 +832,9 @@ public sealed partial class Plugin {
 
     /// <summary>Where a hand let go at once is meant as a slap: on someone else's butt.</summary>
     internal static bool SwungSlap(int zone, nint on, nint slapper) => ZoneDef.All[zone].Kind == ZoneKind.Butt && on != slapper;
+
+    /// <summary>Asked as it goes, not as it's clicked: fighting by now, them gone, or their Touch off for you since - not any more.</summary>
+    private bool SlapAllowed(Target t) => GrabAllowed() && ObjectAlive(t.Actor) && !TouchRefused(t.Actor) && !(ZoneDef.All[t.Zone].Kind == ZoneKind.Hair && HairRefused(t.Actor));
 
     private int slapCounter;
     private double slapNextAt;
