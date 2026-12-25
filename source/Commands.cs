@@ -10,8 +10,7 @@ public sealed partial class Plugin {
     private void OnCommand(string args) {
         var arg = args.Trim();
         // (the dev's tools: only for the dev's character)
-        if(arg.Equals("floor", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) StartFloorProbe(); }
-        else if(arg.Equals("tuning", StringComparison.OrdinalIgnoreCase)) { if(TuningAllowed()) tuningWindow.Toggle(); }
+        if(arg.Equals("tuning", StringComparison.OrdinalIgnoreCase)) { if(TuningAllowed()) tuningWindow.Toggle(); }
         else if(arg.Equals("freeze", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) ToggleFreezeTest(); }
         else if(arg.Equals("prop dev", StringComparison.OrdinalIgnoreCase) || arg.StartsWith("prop dev ", StringComparison.OrdinalIgnoreCase)) LooseCommand(arg[8..].Trim());
         else if(arg.Equals("cumactors", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) SayCumActors(); }

@@ -117,7 +117,6 @@ UiTurnOff | turn off | TurnOffEverything
 UiTurnOff | restore DPS speed | RestoreDpsSpeed
 UiOff | sync while off | () => { if((DateTime.UtcNow - offAt).TotalSeconds < 1.5) UpdateSync(); else if(sync != null) StopSync(); }
 UiOn | freeze test | UpdateFreezeTest
-UiOn | floor probe | UpdateFloorProbe
 UiOn | sync | UpdateSync
 UiOn | code trust | UpdateTrust
 UiOn | hand consent | UpdateHandConsent

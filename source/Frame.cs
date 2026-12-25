@@ -165,7 +165,6 @@ public sealed partial class Plugin {
                 new FrameSteps.Step("sync while off", () => { if((DateTime.UtcNow - offAt).TotalSeconds < 1.5) UpdateSync(); else if(sync != null) StopSync(); })),   // (the let go sent first)
             UiOn: List(CrashNote.Phase.Ui, false,
                 new("freeze test", UpdateFreezeTest),
-                new("floor probe", UpdateFloorProbe),
                 new("sync", UpdateSync),
                 new("code trust", UpdateTrust),
                 new("hand consent", UpdateHandConsent),
