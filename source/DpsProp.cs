@@ -193,14 +193,16 @@ public sealed partial class Plugin {
         dpsPropInto = -1;
         dpsPropShown = -1;
         dpsPropDeep = 0f;
-        if(!dpsPropOn || !config.DpsOn || SelfLalafell || SelfActor() is not { } self) { propShaft = null; dpsPropHandActor = 0; return; }
+        // (not there this frame, whyever: nothing for the hands to hold either - kept, they went on holding a toy that was gone)
+        void NoneInHands() { propShaft = null; dpsPropHandActor = 0; }
+        if(!dpsPropOn || !config.DpsOn || SelfLalafell || SelfActor() is not { } self) { NoneInHands(); return; }
         var rest = DpsPropJoints;
-        if(!Root(self.Address, out var at, out var turn, out var selfScale)) return;
+        if(!Root(self.Address, out var at, out var turn, out var selfScale)) { NoneInHands(); return; }
         WantLeashActor(self.Address, DpsPropSlot, DpsPropLook);
         var prop = LeashActorOf(self.Address, DpsPropSlot);
-        if(prop == 0) return;
+        if(prop == 0) { NoneInHands(); return; }
         var pose = MinionPose(prop, out var skeleton);
-        if(pose == null || skeleton == null) return;
+        if(pose == null || skeleton == null) { NoneInHands(); return; }
         const float deg = MathF.PI / 180;
         // (as big as a body's own: the model's one - grown with your own size, as a character's is)
         var size = Math.Clamp(MathF.Max(selfScale.Y, 0.3f) * Math.Clamp(config.DpsToySize, 0.3f, 3f), 0.2f, 4f);   // (and the size slider on top)
@@ -210,7 +212,7 @@ public sealed partial class Plugin {
         var baseTurn = Quaternion.Normalize(turn * Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI + DpsPropTurn * deg) * Quaternion.CreateFromAxisAngle(Vector3.UnitX, DpsPropTilt * deg));
         var into = dpsPropHole;
         var inHands = DpsPropInHands;
-        if(!inHands) { propShaft = null; dpsPropHandActor = 0; }
+        if(!inHands) NoneInHands();
         if(inHands) {
             // (in your hands: held up in front of your hips, standing up and leaning a little away - moved and turned as set;
             // going with your hips as you're animated, so the hands stay on it)
