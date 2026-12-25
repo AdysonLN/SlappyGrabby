@@ -7,11 +7,9 @@ using System.Threading.Tasks;
 using Aftertouch.Render;
 using Aftertouch.Scheduler;
 using Dalamud.Bindings.ImGui;
-using Dalamud.Hooking;
 using KernelDevice = FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.Device;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Render;
 using TerraFX.Interop.DirectX;
-using static GrabbySlappy.GameHooks;
 
 namespace GrabbySlappy;
 
@@ -194,12 +192,9 @@ public sealed partial class Plugin {
         private readonly Plugin plugin;
         private readonly nint contextAddress, chainAddress;
         private readonly object gate = new();
-        private Hook<SetTargets>? targetHook;
-        private Hook<Present>? presentHook;
-        private Hook<Resize>? resizeHook;
-        private readonly HookOriginal<SetTargets> setTargets = new();
-        private readonly HookOriginal<Present> present = new();
-        private readonly HookOriginal<Resize> resize = new();
+        private readonly GameHook<SetTargets> setTargets = new("the picture's targets");
+        private readonly GameHook<Present> present = new("the picture shown");
+        private readonly GameHook<Resize> resize = new("the picture resized");
         // (what it's drawn with. Done with: the game's own pictures are let go of at once - its resize fails while one's held - all else on another thread)
         private readonly OverlaySwap<NativeGhostGpu> renderer = new(gpu => gpu.ReleaseTargets(), gpu => gpu.Dispose(), ex => Log.Warning(ex, "[overlay] letting go of the drawing"));
         private readonly LatestJob<NativeGhostGpu> making = new(unwanted => unwanted.Dispose());   // (on another thread: shaders, textures, buffers - it held up a frame)
@@ -230,12 +225,12 @@ public sealed partial class Plugin {
             host.proving.Begin();   // (before the first: Dalamud turns each on for a moment while it makes it)
             try {
                 // omsetrendertargets, present and resizebuffers in the d3d11/dxgi interfaces
-                host.targetHook = Hooked(host.setTargets, (nint)context->lpVtbl[33], host.OnTargets);
-                host.presentHook = Hooked(host.present, (nint)chain->lpVtbl[8], host.OnPresent);
-                host.resizeHook = Hooked(host.resize, (nint)chain->lpVtbl[13], host.OnResize);
-                host.resizeHook.Enable();
-                host.presentHook.Enable();
-                host.targetHook.Enable();
+                host.setTargets.Make((nint)context->lpVtbl[33], host.OnTargets);
+                host.present.Make((nint)chain->lpVtbl[8], host.OnPresent);
+                host.resize.Make((nint)chain->lpVtbl[13], host.OnResize);
+                host.resize.On();
+                host.present.On();
+                host.setTargets.On();
                 return host;
             } catch {
                 host.proving.End();
@@ -247,7 +242,7 @@ public sealed partial class Plugin {
         // Each detour: all of ours in a guard, the game's own called once, outside it.
 
         private void OnTargets(ID3D11DeviceContext* context, uint count, ID3D11RenderTargetView** targets, ID3D11DepthStencilView* depth) {
-            var original = setTargets.Wait();
+            var original = setTargets.Original;
             if(original == null) return;
             try { AtTargets(context, count, targets, depth); } catch(Exception ex) { Failed(ex); }
             original(context, count, targets, depth);
@@ -398,7 +393,7 @@ public sealed partial class Plugin {
 
         private int OnPresent(IDXGISwapChain* chain, uint sync, uint flags) {
             try { AtPresent(chain); } catch(Exception ex) { Failed(ex); }
-            return present.Wait()?.Invoke(chain, sync, flags) ?? 0;
+            return present.Original?.Invoke(chain, sync, flags) ?? 0;
         }
 
         private void AtPresent(IDXGISwapChain* chain) {
@@ -413,7 +408,7 @@ public sealed partial class Plugin {
         }
 
         private int OnResize(IDXGISwapChain* chain, uint count, uint width, uint height, DXGI_FORMAT format, uint flags) {
-            var original = resize.Wait();
+            var original = resize.Original;
             if(original == null) return 0;
             if((nint)chain != chainAddress) return original(chain, count, width, height, format, flags);
             try { BeforeResize(); } catch(Exception ex) { Failed(ex); }
@@ -447,9 +442,9 @@ public sealed partial class Plugin {
                 if(disposed) return;
                 disposed = true;
             }
-            targetHook?.Dispose();
-            presentHook?.Dispose();
-            resizeHook?.Dispose();
+            setTargets.Off();
+            present.Off();
+            resize.Off();
             lock(gate) renderer.Retire();
             // (from here on nobody else comes by: waited for, outside the gate - the ones let go of, and one on its way. All together a little longer than one takes at most)
             var limit = new OverlayLimit(NativeGhostGpu.Patience + TimeSpan.FromSeconds(1));

@@ -39,7 +39,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     [PluginService] public static IAddonLifecycle AddonLifecycle { get; private set; } = null!;
 
     // the game's render call, after animation has posed the characters (the same place Customize+ edits bones)
-    private const string RenderSignature = "E8 ?? ?? ?? ?? 48 81 C3 ?? ?? ?? ?? BF ?? ?? ?? ?? 33 ED";
+    internal const string RenderSignature = "E8 ?? ?? ?? ?? 48 81 C3 ?? ?? ?? ?? BF ?? ?? ?? ?? 33 ED";
     internal delegate nint RenderDelegate(nint a1, nint a2, nint a3, int a4);
 
     // (yours - or, on the thread drawing the DPS window for a GPose actor, for just that while, theirs: GposeProfiles.cs.
@@ -57,7 +57,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     internal readonly Window tuningWindow;
     internal readonly CharacterStatus characterStatus;
     private readonly RenderOrder renderOrder;
-    private string hookProblem = string.Empty;
+    private string hookProblem => renderOrder.Hooked ? string.Empty : "Couldn't hook into the game's rendering (a game update may have moved it). Grabbing is off.";
 
     public Plugin() {
         renderOrder = new RenderOrder(OnRender);
@@ -156,13 +156,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Presence.Gone += who => { if(gposeEditing == who) gposeEditing = 0; };
         CrashNote.Start(Interface.GetPluginConfigDirectory(), typeof(Plugin).Assembly.GetName().Version?.ToString() ?? string.Empty, line => Log.Warning($"{new OurText(line)}"), SupportLog.Now?.File ?? string.Empty);   // (before the first hook)
         if(CrashNote.Now?.ClosedDrawing == true) picture.TurnOff("the game closed while Slappy was drawing in it, or had just begun to.");
-        try {
-            var address = Scanner.ScanText(RenderSignature);
-            renderOrder.HookRender(address);
-        } catch(Exception ex) {
-            hookProblem = "Couldn't hook into the game's rendering (a game update may have moved it). Grabbing is off.";
-            Log.Error(ex, "Render hook failed.");
-        }
+        renderOrder.HookRender(clock.Elapsed.TotalSeconds);
         StartWalkHook();
         StartIpc();
         NamePlates.OnNamePlateUpdate += characterStatus.Write;   // (first: a hidden one shows none)

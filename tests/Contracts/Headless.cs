@@ -87,6 +87,7 @@ internal sealed class Headless {
         Answer("IDalamudPluginInterface.GetPluginConfig", _ => settings);
         Answer("IDalamudPluginInterface.GetPluginConfigDirectory", _ => here);
         Answer("IDalamudPluginInterface.AssemblyLocation", _ => new FileInfo(Dll.Location));
+        Answer("ISigScanner.ScanText", _ => throw new KeyNotFoundException("there's no game to look in"));   // (as Dalamud's own when it finds nothing)
         Answer("IPluginLog.Error", args => { it.Errors.Enqueue(string.Join(" | ", args.Select(a => a?.ToString()))); return null; });
         StandIn.Answers["IDalamudPluginInterface.GetIpcProvider"] = (method, args) => it.Gate((string)args[0]!, method);
         foreach(var service in PluginType.GetProperties(Any))

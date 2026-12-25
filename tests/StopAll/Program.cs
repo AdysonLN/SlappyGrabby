@@ -84,6 +84,7 @@ internal static class Program {
             Check($"{why}: '{first}' before '{then}'", names.IndexOf(first) >= 0 && names.IndexOf(first) < names.IndexOf(then));
         }
         Before(Unloaded, "drawing in the picture", "picture hooks");      // (none made any more)
+        Before(Unloaded, "hooks made", "bone update");                    // (nor any other hook, once the first is given back)
         Before(Unloaded, "loose models", "tick");                         // (on the game's thread)
         Before(Unloaded, "bone update", "actors");                        // (nothing poses what goes)
         Before(Unloaded, "actors", "objects still waiting");

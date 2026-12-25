@@ -1314,7 +1314,7 @@ public sealed partial class Plugin {
     // the middle of being drawn on the game's own threads: it crashed)
     // (address: where it was made. Another one there: ours is gone, and that one's left alone - OwnObjects.cs)
     private void DeleteCloneIndex(ushort index, nint address) =>
-        ownCharacters.LetGo(index, address, clock.Elapsed.TotalSeconds, objectsGoing || renderOrder.renderHook == null);   // (no hook: nothing would ever empty the queue)
+        ownCharacters.LetGo(index, address, clock.Elapsed.TotalSeconds, objectsGoing || !renderOrder.Hooked);   // (no hook: nothing would ever empty the queue)
 
     /// <summary>One of ours let go of - hidden, and there a moment still.</summary>
     private bool ObjectGoing(nint obj) => ownCharacters.Going(obj);
@@ -1647,7 +1647,7 @@ public sealed partial class Plugin {
     private unsafe void UpdateBeingLed() {
         var self = Objects.LocalPlayer;
         // (walking with them by the game's movement input instead: no /follow)
-        if(self == null || !config.FollowWhenLed || Client.IsGPosing || NoFollowHere || VanillaFollowOn || (config.WalkWithPair && walkHook != null)) { leadFrom.Clear(); followingLeader = 0; if(self != null && (!config.WalkWithPair || walkHook == null)) PutTargetBack(); return; }
+        if(self == null || !config.FollowWhenLed || Client.IsGPosing || NoFollowHere || VanillaFollowOn || (config.WalkWithPair && walkHook.IsOn)) { leadFrom.Clear(); followingLeader = 0; if(self != null && (!config.WalkWithPair || !walkHook.IsOn)) PutTargetBack(); return; }
         var stillHeld = false;
         foreach(var (uid, remote) in remotes) {
             if(remote.Owner == 0) { leadFrom.Remove(uid); continue; }

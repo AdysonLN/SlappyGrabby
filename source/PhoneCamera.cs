@@ -1,7 +1,5 @@
 using System;
 using System.Numerics;
-using Dalamud.Hooking;
-using static GrabbySlappy.GameHooks;
 
 namespace GrabbySlappy;
 
@@ -12,9 +10,7 @@ namespace GrabbySlappy;
 // looking away from you the way you turn it. (Kept in third person meanwhile - close in, the game switched to first person.)
 public sealed partial class Plugin {
     internal unsafe delegate void GetCameraPositionDelegate(nint camera, nint target, Vector3* position, byte swapPerson);
-    private Hook<GetCameraPositionDelegate>? getCameraPositionHook;
-    private readonly HookOriginal<GetCameraPositionDelegate> getCameraPositionOriginal = new();
-    private bool phoneCameraHookFailed;
+    private readonly GameHook<GetCameraPositionDelegate> getCameraPositionHook = new("the phone's camera");
     private DateTime phoneCameraFailedAt;
 
     internal volatile int phoneCameraMode = -1;   // -1: the game's camera; 0: selfie; 1: back camera (set by the UI)
@@ -39,32 +35,22 @@ public sealed partial class Plugin {
 
     /// <summary>Hooked once - on the game's world camera (its virtual functions).</summary>
     private unsafe void EnsurePhoneCameraHook() {
-        if(getCameraPositionHook != null || phoneCameraHookFailed) return;
-        try {
+        var now = clock.Elapsed.TotalSeconds;
+        if(!getCameraPositionHook.Settled(now) && getCameraPositionHook.Ready(now, () => {
             var manager = FFXIVClientStructs.FFXIV.Client.Game.Control.CameraManager.Instance();
             var camera = manager != null ? manager->Camera : null;
-            if(camera == null) return;
-            var table = *(nint**)camera;
-            if(table == null || table[16] == 0) return;
-            getCameraPositionHook = Hooked(getCameraPositionOriginal, table[16], GetCameraPositionDetour);
-            getCameraPositionHook.Enable();
-            Log.Trace("phone", "camera hooked");
-        } catch(Exception ex) {
-            phoneCameraHookFailed = true;
-            getCameraPositionHook = null;
-            Log.Warning($"[phone] couldn't hook the camera ({ex}) - the phone camera's off");
-        }
+            var table = camera != null ? *(nint**)camera : null;
+            return table != null ? table[16] : 0;
+        }, GetCameraPositionDetour)) Log.Trace("phone", "camera hooked");
     }
 
     private void StopPhoneCameraHook() {
         RestoreLookAtLift();
-        getCameraPositionHook?.Disable();
-        getCameraPositionHook?.Dispose();
-        getCameraPositionHook = null;
+        getCameraPositionHook.Off();
     }
 
     private unsafe void GetCameraPositionDetour(nint camera, nint target, Vector3* position, byte swapPerson) {
-        var original = getCameraPositionOriginal.Wait();
+        var original = getCameraPositionHook.Original;
         original?.Invoke(camera, target, position, swapPerson);
         try {
             Presence.OnThread("the camera's position");

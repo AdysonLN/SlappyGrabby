@@ -35,6 +35,7 @@ public sealed partial class Plugin {
         // ---- nothing new begun, and what's in the middle of something done with
         new("warm up", () => warmStop = true, Unloaded),
         new("drawing in the picture", () => picture.TurnOff("it's being unloaded."), Unloaded),   // (the windows and the tick still run for a while: no graphics hooks made any more)
+        new("hooks made", GameHooks.Close, Unloaded),   // (the same: none anew, none back after it's been taken off)
         new("measuring", () => perfOn = false, Unloaded),
         new("unsaved options", () => { optionsWindow.FlushChanges(); (remoteToyWindow as RemoteToyWindow)?.FlushChanges(); }, Unloaded),
         new("holes seen through", HoleSeeThroughOff, Unloaded),
@@ -76,10 +77,10 @@ public sealed partial class Plugin {
         new("animation listener", ActorAnimsUnlisten, Unloaded),   // (Penumbra's file loads: not into code that's gone)
         new("penumbra listener", PenumbraStartUnlisten, Unloaded),
         new("undressed parts", () => PutPartsBack(), Unloaded),   // (partial undressing: our temporary mod settings don't outlive us)
-        new("walk hook", StopWalkHook, Unloaded),
+        new("walk hook", walkHook.Off, Unloaded),
         new("phone collision", () => PhoneCollision(false), Unloaded),
         new("phone camera hook", StopPhoneCameraHook, Unloaded),
-        new("flip camera hook", StopFlipCameraHook, Unloaded),
+        new("flip camera hook", updateRenderHook.Off, Unloaded),
         new("phone snap", StopPhoneSnap, Unloaded),
         new("phone mouse", StopPhoneMouse, Unloaded),
         new("drawing", () => Interface.UiBuilder.Draw -= OnDraw, Unloaded),

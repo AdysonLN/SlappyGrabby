@@ -162,7 +162,7 @@ internal static partial class Program {
         Check("unloading: turned off before the hooks go, so none are made after", unload > 0 && shut > unload && shut < plugin.IndexOf("nativeGhostHost?.Dispose()", unload, StringComparison.Ordinal));
 
         // (the game's own: called once, and not where an error of ours would pass it by)
-        foreach(var (name, call) in new[] { ("OnTargets", "original("), ("OnPresent", "present.Wait()?.Invoke(") }) {
+        foreach(var (name, call) in new[] { ("OnTargets", "original("), ("OnPresent", "present.Original?.Invoke(") }) {
             var body = Method(native, name);
             Check($"{name}: ours in a guard, the game's own once after it", Regex.Matches(body, Regex.Escape(call)).Count == 1 &&
                 Regex.Match(body, @"try \{ At\w+\(.*?\); \} catch\(Exception ex\) \{ Failed\(ex\); \}\n") is { Success: true } guard && body.IndexOf(call, StringComparison.Ordinal) > guard.Index + guard.Length);

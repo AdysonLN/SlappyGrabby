@@ -22,7 +22,7 @@ public sealed partial class Plugin {
     private const string HandsStep = "hands";
 
     /// <summary>Hands can be posed: we're on the bone update, and their part of it isn't left out for now.</summary>
-    private bool HandsRunning => renderOrder.renderHook != null && frameLists?.Bones.Rests(HandsStep) == false;
+    private bool HandsRunning => renderOrder.Hooked && frameLists?.Bones.Rests(HandsStep) == false;
 
     private FrameLists MakeFrameLists() {
         var clear = ClearScoped;
@@ -239,7 +239,7 @@ public sealed partial class Plugin {
                 new("sound demo", SoundDemoBeat),
                 new("sounds", UpdateSounds),
                 new("leash actors", UpdateLeashActors),
-                new("render order", renderOrder.KeepRenderOrder),
+                new("render order", () => renderOrder.KeepRenderOrder(clock.Elapsed.TotalSeconds)),
                 new("soft spacing profile", SoftProfileUpdate),
                 new("held faces", ApplyFaces),               // (the face poses held - yours and pairs')
                 new("test copy kept", UpdateTestClone),
@@ -395,15 +395,15 @@ public sealed partial class Plugin {
     /// <summary>The game's bone update. Nothing of ours gets out of here, and the game's own part runs once whatever happens to ours -
     /// outside every guard: an error of its own (or of another plugin's on it) isn't ours to swallow. The hook's never switched off:
     /// what's let go of is taken away in here (DeleteQueuedObjects).</summary>
-    private nint OnRender(nint a1, nint a2, nint a3, int a4) {
-        var hook = renderOrder.renderHook!;   // (the same all through: another may be put in front of it meanwhile - RenderOrder.cs)
-        if(!CodeReady || frameLists is not { } lists) return hook.Original(a1, a2, a3, a4);
+    /// <param name="hook">The one this is run by, the same all through: another may be put in front of it meanwhile (RenderOrder.cs).</param>
+    private nint OnRender(GameHook<RenderDelegate> hook, nint a1, nint a2, nint a3, int a4) {
+        if(!CodeReady || frameLists is not { } lists) return hook.Original!(a1, a2, a3, a4);
         var noted = CrashNote.Now?.During(CrashNote.Phase.Bones);
         inBoneUpdate = true;
         try {
             var watch = BonesBefore(lists);
             CrashNote.Now?.Step(CrashNote.Phase.Bones, "the game's own part");   // (other plugins' too)
-            var result = hook.Original(a1, a2, a3, a4);
+            var result = hook.Original!(a1, a2, a3, a4);
             BonesAfter(lists, watch);
             noted?.Dispose();   // (not after an error: one that gets out of here takes the game down, and the note has to say so)
             return result;

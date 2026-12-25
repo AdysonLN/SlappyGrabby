@@ -1,8 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
-using Dalamud.Hooking;
-using static GrabbySlappy.GameHooks;
 using GameObjectStruct = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
 
 namespace GrabbySlappy;
@@ -19,10 +17,8 @@ public sealed partial class Plugin {
     }
     internal unsafe delegate void SetPositionDelegate(GameObjectStruct* obj, float x, float y, float z);
     internal unsafe delegate void SetRotationDelegate(GameObjectStruct* obj, float value);
-    private Hook<SetPositionDelegate>? setPositionHook;
-    private Hook<SetRotationDelegate>? setRotationHook;
-    private readonly HookOriginal<SetPositionDelegate> setPositionOriginal = new();
-    private readonly HookOriginal<SetRotationDelegate> setRotationOriginal = new();
+    private readonly GameHook<SetPositionDelegate> setPositionHook = new("set position");
+    private readonly GameHook<SetRotationDelegate> setRotationHook = new("set rotation");
     private readonly Dictionary<nint, HeldOne> held = new();
     // (the game calls its set position / rotation on its own thread - our windows run on another: who's held is only
     // looked at / changed under this lock, or the dictionary breaks mid-change and the game crashes)
@@ -46,11 +42,9 @@ public sealed partial class Plugin {
     /// <summary>Hold another player's real character on your screen (we place and turn them from now).</summary>
     private unsafe bool HoldReal(nint real) {
         lock(heldLock) if(held.ContainsKey(real)) return true;
-        if(!EnsureHoldHooks()) return false;
+        if(!HoldHooksOn()) return false;   // (shown as a copy instead)
         var obj = (GameObjectStruct*)real;
         lock(heldLock) held[real] = new HeldOne { ServerAt = obj->Position, Facing = obj->Rotation, ServerFacing = obj->Rotation };
-        setPositionHook!.Enable();
-        setRotationHook!.Enable();
         CloneSay($"holding object {obj->ObjectIndex} - their real character, placed by us");
         return true;
     }
@@ -62,25 +56,22 @@ public sealed partial class Plugin {
         if(ObjectAlive(real)) {
             var obj = (GameObjectStruct*)real;
             var to = HeldTrueSpot(real, h);
-            setPositionOriginal.Wait()?.Invoke(obj, to.X, to.Y, to.Z);
-            setRotationOriginal.Wait()?.Invoke(obj, h.ServerFacing);
+            setPositionHook.Original?.Invoke(obj, to.X, to.Y, to.Z);
+            setRotationHook.Original?.Invoke(obj, h.ServerFacing);
         }
         int left;
         lock(heldLock) left = held.Count;
-        if(left == 0) { setPositionHook?.Disable(); setRotationHook?.Disable(); }
+        if(left == 0) { setPositionHook.Rest(); setRotationHook.Rest(); }
         CloneSay("let go of a held real character - the game has them again");
     }
 
-    /// <summary>The hooks on set position / rotation, made once. (Not turned on yet.)</summary>
-    private unsafe bool EnsureHoldHooks() {
-        try {
-            setPositionHook ??= Hooked(setPositionOriginal, (nint)GameObjectStruct.Addresses.SetPosition.Value, SetPositionDetour);
-            setRotationHook ??= Hooked(setRotationOriginal, (nint)GameObjectStruct.Addresses.SetRotation.Value, SetRotationDetour);
-            return true;
-        } catch(Exception ex) {
-            Log.Error(ex, "Couldn't hook set position / rotation - pairs shown as copies instead.");
-            return false;
-        }
+    /// <summary>The hooks on set position / rotation, on while somebody's held: both, or neither.</summary>
+    private unsafe bool HoldHooksOn() {
+        var now = clock.Elapsed.TotalSeconds;
+        if(setPositionHook.Ready(now, () => (nint)GameObjectStruct.Addresses.SetPosition.Value, SetPositionDetour) &&
+           setRotationHook.Ready(now, () => (nint)GameObjectStruct.Addresses.SetRotation.Value, SetRotationDetour)) return true;
+        setPositionHook.Rest();   // (nobody's held then: that takes both)
+        return false;
     }
 
     // (the game's own thread: an error of ours here would crash the game - caught, and the game's own done instead. That one
@@ -89,14 +80,14 @@ public sealed partial class Plugin {
         try {
             if(HeldSetPosition(obj, x, y, z)) return;
         } catch(Exception ex) { HookFailed("set position", ex); }
-        setPositionOriginal.Wait()?.Invoke(obj, x, y, z);
+        setPositionHook.Original?.Invoke(obj, x, y, z);
     }
 
     private unsafe void SetRotationDetour(GameObjectStruct* obj, float value) {
         try {
             if(HeldSetRotation(obj, value)) return;
         } catch(Exception ex) { HookFailed("set rotation", ex); }
-        setRotationOriginal.Wait()?.Invoke(obj, value);
+        setRotationHook.Original?.Invoke(obj, value);
     }
 
     private DateTime hookFailedSaidAt;
@@ -154,9 +145,6 @@ public sealed partial class Plugin {
 
     private void DisposeHoldHooks() {
         LetGoAllHeld();
-        setPositionHook?.Dispose();
-        setRotationHook?.Dispose();
-        setPositionHook = null;
-        setRotationHook = null;
+        try { setPositionHook.Off(); } finally { setRotationHook.Off(); }
     }
 }

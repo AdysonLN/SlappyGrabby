@@ -2,6 +2,7 @@
 # Written by "dotnet run --project tests/StopAll -- write", only when it's meant to change.
 Unloaded | warm up
 Unloaded | drawing in the picture
+Unloaded | hooks made
 Unloaded | measuring
 Unloaded | unsaved options
 Unloaded | holes seen through

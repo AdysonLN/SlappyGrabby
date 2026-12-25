@@ -41,7 +41,7 @@ internal sealed class Order {
 
     /// <summary>In OnRender: the first original is what the early return gives back; the other stands on its own in a try without a catch.</summary>
     internal bool OriginalAlwaysRuns(out string why) {
-        var calls = Node("OnRender").DescendantNodes().OfType<InvocationExpressionSyntax>().Where(i => i.Expression is MemberAccessExpressionSyntax { Name.Identifier.Text: "Original" }).ToList();
+        var calls = Node("OnRender").DescendantNodes().OfType<InvocationExpressionSyntax>().Where(i => (i.Expression is PostfixUnaryExpressionSyntax known ? known.Operand : i.Expression) is MemberAccessExpressionSyntax { Name.Identifier.Text: "Original" }).ToList();
         why = $"{calls.Count} calls of it";
         if(calls.Count != 2) return false;
         why = "the early way out doesn't return it";

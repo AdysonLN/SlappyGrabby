@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
-	<!-- Offline checks of the game's own function behind a hook that's still being made (source/HookOriginal.cs): dotnet run. No game. -->
+	<!-- Offline checks of our hooks: the game's own function behind one that's still being made (source/HookOriginal.cs), one made, failed and given back
+	     (GameHooks.cs), and our place on the bone update (RenderOrder.cs): dotnet run. No game: Game.cs stands in for it and for Dalamud. -->
 	<PropertyGroup>
 		<OutputType>Exe</OutputType>
 		<TargetFramework>net10.0</TargetFramework>
@@ -10,5 +11,11 @@
 	</PropertyGroup>
 	<ItemGroup>
 		<Compile Include="..\..\source\HookOriginal.cs" Link="HookOriginal.cs"/>
+		<Compile Include="..\..\source\GameHooks.cs" Link="GameHooks.cs"/>
+		<Compile Include="..\..\source\RenderOrder.cs" Link="RenderOrder.cs"/>
+		<Compile Include="..\..\source\OrderLooks.cs" Link="OrderLooks.cs"/>
+		<Compile Include="..\..\source\Retry.cs" Link="Retry.cs"/>
+		<Compile Include="..\..\source\LogLine.cs" Link="LogLine.cs"/>
+		<Compile Include="..\..\source\Globals.cs" Link="Globals.cs"/>
 	</ItemGroup>
 </Project>

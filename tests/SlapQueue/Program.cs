@@ -97,9 +97,7 @@ internal static class Program {
         h.Setting("Enabled", true);
         // (a bone update that runs, as far as anyone asks)
         var hook = Headless.Field(h.Get("renderOrder")!.GetType(), "renderHook")!;
-        var of = hook.FieldType.GetGenericArguments();
-        var real = hook.FieldType.Assembly.GetTypes().First(t => t is { IsAbstract: false, IsGenericTypeDefinition: true, BaseType: { IsGenericType: true } b } && b.GetGenericTypeDefinition() == hook.FieldType.GetGenericTypeDefinition());
-        hook.SetValue(h.Get("renderOrder"), RuntimeHelpers.GetUninitializedObject(real.MakeGenericType(of)));
+        hook.SetValue(h.Get("renderOrder"), RuntimeHelpers.GetUninitializedObject(hook.FieldType));
         pair = Headless.New("RemotePlayer", ("Uid", "PAIR1"), ("Owner", other.Address));
         ((IDictionary)h.Get("remotes")!).Add("PAIR1", pair);
     }

@@ -2,8 +2,6 @@ using System;
 using System.Linq;
 using System.Numerics;
 using System.Runtime.InteropServices;
-using Dalamud.Hooking;
-using static GrabbySlappy.GameHooks;
 using Dalamud.Game.ClientState.Objects.Types;
 using CharacterStruct = FFXIVClientStructs.FFXIV.Client.Game.Character.Character;
 using GameObjectStruct = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
@@ -39,11 +37,10 @@ public sealed partial class Plugin {
     private const string RmiWalkSignature = "E8 ?? ?? ?? ?? 80 7B 3E 00 48 8D 3D";
     private const string RmiInputEnabled1Signature = "E8 ?? ?? ?? ?? 84 C0 75 10 38 43 3C";
     private const string RmiInputEnabled2Signature = "E8 ?? ?? ?? ?? 84 C0 75 03 88 47 3F";
-    private Hook<RmiWalkDelegate>? walkHook;
-    private readonly HookOriginal<RmiWalkDelegate> walkOriginal = new();
+    private readonly GameHook<RmiWalkDelegate> walkHook = new("the movement input");
     private RmiWalkIsInputEnabled? walkInput1, walkInput2;
     private readonly Retry walkRetry = new();   // (our part of it failed: left out for a while, your movement yours)
-    private string WalkProblem => walkHook is not { IsEnabled: true } ? "Couldn't find the game's movement input (a game update may have moved it) - walking with a pair is off."
+    private string WalkProblem => !walkHook.IsOn ? "Couldn't find the game's movement input (a game update may have moved it) - walking with a pair is off."
         : walkRetry.Rests(clock.Elapsed.TotalSeconds) ? "Walking with a pair failed - tried again in a moment. See /xllog." : string.Empty;
 
     private Vector3? walkTarget;        // where to walk to now (world) - null: nothing to do
@@ -120,27 +117,20 @@ public sealed partial class Plugin {
         Log.Information($"[walk] running jump went {went:0.0} m - reach now {longJumpReach:0.0} m");
     }
 
-    private void StartWalkHook() {
-        try {
+    /// <summary>As we're loaded, and every frame while it isn't on: one that failed is tried again after a while.</summary>
+    private unsafe void StartWalkHook() {
+        var now = clock.Elapsed.TotalSeconds;
+        if(!walkHook.Settled(now)) walkHook.Ready(now, () => {
             walkInput1 = Marshal.GetDelegateForFunctionPointer<RmiWalkIsInputEnabled>(Scanner.ScanText(RmiInputEnabled1Signature));
             walkInput2 = Marshal.GetDelegateForFunctionPointer<RmiWalkIsInputEnabled>(Scanner.ScanText(RmiInputEnabled2Signature));
-            unsafe { walkHook = Hooked(walkOriginal, Scanner.ScanText(RmiWalkSignature), WalkDetour); }
-            walkHook.Enable();
-        } catch(Exception ex) {
-            Log.Error(ex, "Movement input hook failed.");
-        }
-    }
-
-    private void StopWalkHook() {
-        walkHook?.Disable();
-        walkHook?.Dispose();
-        walkHook = null;
+            return Scanner.ScanText(RmiWalkSignature);
+        }, WalkDetour);
     }
 
     private unsafe void WalkDetour(void* self, float* sumLeft, float* sumForward, float* sumTurnLeft, byte* haveBackwardOrStrafe, byte* a6, byte bAdditiveUnk) {
         // (the second, "additive" pass: what it adds - your both-mouse-buttons walk, it seems - is seen against what it had before)
         float preLeft = *sumLeft, preForward = *sumForward, preTurn = *sumTurnLeft;
-        walkOriginal.Wait()?.Invoke(self, sumLeft, sumForward, sumTurnLeft, haveBackwardOrStrafe, a6, bAdditiveUnk);
+        walkHook.Original?.Invoke(self, sumLeft, sumForward, sumTurnLeft, haveBackwardOrStrafe, a6, bAdditiveUnk);
         if(!config.Enabled || walkRetry.Rests(clock.Elapsed.TotalSeconds)) return;
         try {
             // (on a pair's leash: you don't move yourself - auto-run / the mouse walk's pass undone too)
@@ -418,6 +408,7 @@ public sealed partial class Plugin {
     private DateTime notWalkedSince;       // (on a leash or carried, but you can't be walked: since when)
 
     private unsafe void UpdateWalkWithPair() {
+        StartWalkHook();
         {
             // (a leash in free mode: you're on it, but it doesn't move you or take your keys - a balloon always does)
             bool onLeash = false, onAnyLeash = false;
@@ -479,8 +470,8 @@ public sealed partial class Plugin {
         }
         if(UpdateClickMove()) { StuckJump(true); return; }
         if(UpdateGrabApproach()) return;
-        if(!config.WalkWithPair || walkHook == null || Client.IsGPosing || SelfRiding() || Objects.LocalPlayer is not { } self) {
-            var whyNot = !config.WalkWithPair ? "off in settings" : walkHook == null ? "no movement hook" : "gpose / riding / not logged in";
+        if(!config.WalkWithPair || !walkHook.IsOn || Client.IsGPosing || SelfRiding() || Objects.LocalPlayer is not { } self) {
+            var whyNot = !config.WalkWithPair ? "off in settings" : !walkHook.IsOn ? "no movement hook" : "gpose / riding / not logged in";
             if(followingPair) EndFollowing(whyNot, slowWalk);
             WalkWhy(whyNot);
             return;
@@ -949,7 +940,7 @@ public sealed partial class Plugin {
 
     /// <summary>The click-to-move test: true while it's walking you somewhere.</summary>
     private bool UpdateClickMove() {
-        if(!config.ClickMoveTest || !IsDev() || walkHook == null || Objects.LocalPlayer is not { } me) { clickQueue.Clear(); return false; }
+        if(!config.ClickMoveTest || !IsDev() || !walkHook.IsOn || Objects.LocalPlayer is not { } me) { clickQueue.Clear(); return false; }
         var io = Dalamud.Bindings.ImGui.ImGui.GetIO();
         // (the game keeps clicks on the world to itself - ImGui never hears them: asked of Windows instead, for the game's window)
         var down = (GetAsyncKeyState(0x01) & 0x8000) != 0;
@@ -1002,7 +993,7 @@ public sealed partial class Plugin {
 
     private unsafe bool UpdateGrabApproach() {
         if(press is not { Grabbing: true, Approaching: true }) approachSaid = false;
-        if(press is not { Grabbing: true, Approaching: true } p || walkHook == null || Objects.LocalPlayer is not { } me || SelfRiding() || !ObjectAlive(p.Target.Actor)) return false;
+        if(press is not { Grabbing: true, Approaching: true } p || !walkHook.IsOn || Objects.LocalPlayer is not { } me || SelfRiding() || !ObjectAlive(p.Target.Actor)) return false;
         if(userMovedAt > p.ApproachAt.AddSeconds(0.15)) { p.Approaching = false; Log.Information("[hands] you moved yourself - not walking over any more"); return false; }
         if(!approachSaid) { approachSaid = true; Log.Information($"[hands] walking over to {Who(p.Target.Actor)} ({FlatDistance(ActorAt(p.Target.Actor), me.Position):0.0} m)"); }
         // where the part is now (moved on with them) - and the side of it your hand comes at it from: its outside (in

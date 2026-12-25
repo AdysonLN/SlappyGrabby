@@ -1,7 +1,6 @@
 using System;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
-using static GrabbySlappy.GameHooks;
 
 namespace GrabbySlappy;
 
@@ -18,30 +17,15 @@ public sealed partial class Plugin {
     // (written where the game builds the camera's view for the frame - the scene camera's "update render", its 5th
     // virtual function: our place / look / up go in before it, our matrix over what it made after)
     internal unsafe delegate void UpdateRenderDelegate(nint camera);
-    private Dalamud.Hooking.Hook<UpdateRenderDelegate>? updateRenderHook;
-    private readonly HookOriginal<UpdateRenderDelegate> updateRenderOriginal = new();
-    private bool updateRenderHookFailed;
+    private readonly GameHook<UpdateRenderDelegate> updateRenderHook = new("the flip camera");
 
     private unsafe void EnsureFlipCameraHook() {
-        if(updateRenderHook != null || updateRenderHookFailed || !config.PhoneFlipCamera) return;
-        try {
+        var now = clock.Elapsed.TotalSeconds;
+        if(config.PhoneFlipCamera && !updateRenderHook.Settled(now) && updateRenderHook.Ready(now, () => {
             var manager = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CameraManager.Instance();
-            if(manager == null || manager->CurrentCamera == null) return;
-            var table = *(nint**)manager->CurrentCamera;
-            if(table == null || table[4] == 0) return;
-            updateRenderHook = Hooked(updateRenderOriginal, table[4], UpdateRenderDetour);
-            updateRenderHook.Enable();
-            Log.Trace("phone", "flip camera hooked");
-        } catch(Exception ex) {
-            updateRenderHookFailed = true;
-            Log.Warning($"[phone] flip camera couldn't hook ({ex})");
-        }
-    }
-
-    private void StopFlipCameraHook() {
-        updateRenderHook?.Disable();
-        updateRenderHook?.Dispose();
-        updateRenderHook = null;
+            var table = manager != null && manager->CurrentCamera != null ? *(nint**)manager->CurrentCamera : null;
+            return table != null ? table[4] : 0;
+        }, UpdateRenderDetour)) Log.Trace("phone", "flip camera hooked");
     }
 
     private unsafe void UpdateRenderDetour(nint camera) {
@@ -49,7 +33,7 @@ public sealed partial class Plugin {
         Matrix4x4 matrix = default;
         try { ours = FlipCameraView(camera, out matrix); }
         catch(Exception ex) { Log.Warning($"[phone] flip camera: {ex}"); }
-        updateRenderOriginal.Wait()?.Invoke(camera);   // (not known: the view stays the last frame's)
+        updateRenderHook.Original?.Invoke(camera);   // (not known: the view stays the last frame's)
         if(!ours || flipCameraLogged >= 2) return;
         // (a couple of looks at what the game made of it - for working out its view)
         try {

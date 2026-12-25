@@ -105,6 +105,7 @@ internal static class Program {
             original.Set(() => 2);
             Check("...then the new one", new Call(original).Answer == 2);
         }
+        OneHook.Run(Check);
         Console.WriteLine(failed == 0 ? "all ok" : $"{failed} failed");
         return failed == 0 ? 0 : 1;
     }

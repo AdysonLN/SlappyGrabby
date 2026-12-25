@@ -230,6 +230,6 @@ internal static class Program {
         Check("the last thing as drawn is taking objects away", source.Lists.Single(l => l.Name == "Drawn").Steps[^1].Run == "DeleteQueuedObjects");
         Check("the step the grab key asks about is one of the bones'", source.Lists.Single(l => l.Name == "Bones").Steps.Any(s => s.Name == source.Const("HandsStep")));
         Check("the game's original: called on both ways through, outside every guard", source.OriginalAlwaysRuns(out var why), why);
-        Check("the bone update's hook is never switched off there", !source.Method("OnRender").Contains("Disable(") && !source.Method("BonesBefore").Contains("Disable("));
+        Check("the bone update's hook is never switched off there", new[] { "OnRender", "BonesBefore", "BonesAfter" }.All(m => new[] { "Disable(", ".Rest(", ".Off(" }.All(off => !source.Method(m).Contains(off))));
     }
 }

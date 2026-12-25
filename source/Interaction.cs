@@ -426,10 +426,10 @@ public sealed partial class Plugin {
                 if(press.Hands) HandsStarted(press);
                 if(!press.Hands && SelfActor() is { } why)
                     Log.Trace("hands", $"no hand on {Who(press.Target.Actor)}'s {new OurText(ZoneDef.All[press.Target.Zone].Name)}: hands {config.UseHands}, walk over {config.GrabApproach}, " +
-                        $"movement hook {(walkHook != null)}, hands grab it {HandsGrab(ZoneDef.All[press.Target.Zone])}, riding {SelfRiding()}, " +
+                        $"movement hook {walkHook.IsOn}, hands grab it {HandsGrab(ZoneDef.All[press.Target.Zone])}, riding {SelfRiding()}, " +
                         $"{FlatDistance(ActorAt(press.Target.Actor), why.Position):0.0} m away - {handsMissWhy}");
                 // too far for your hand (someone else - not far off): you walk over to them, and it's grabbed once in reach
-                if(!press.Hands && config.UseHands && config.GrabApproach && walkHook != null && SelfActor() is { } approacher && press.Target.Actor != approacher.Address &&
+                if(!press.Hands && config.UseHands && config.GrabApproach && walkHook.IsOn && SelfActor() is { } approacher && press.Target.Actor != approacher.Address &&
                         HandsGrab(ZoneDef.All[press.Target.Zone]) && !SelfRiding() &&
                         FlatDistance(ActorAt(press.Target.Actor), approacher.Position) < 12f) {
                     press.Approaching = true;
