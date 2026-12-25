@@ -54,10 +54,12 @@ internal static class Program {
             Check("another colour while it's written: that one", Till(asked, "dress", dye) == "blue");
         }
         {
-            asked.Take("left", 10, () => () => "left");
+            using var held = new ManualResetEventSlim();   // (written at once, the first Take would have it: nothing kept)
+            asked.Take("left", 10, () => () => { held.Wait(1000); return "left"; });
             asked.Tidy(11, 2);
             var still = asked.Count;
             asked.Tidy(13, 2);
+            held.Set();
             Check("whoever wanted it has gone: let go of", still == 1 && asked.Count == 0);
         }
         {
