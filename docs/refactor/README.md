@@ -1,6 +1,6 @@
 # The refactor of Slappy & Grabby: start here
 
-For contributors who know the plugin as it was, and for their coding agents. Read this page before you change anything. It describes `main` at `c4f2c2b` (2026-12-25). Where a document and the code differ, the code is right.
+For contributors who know the plugin as it was, and for their coding agents. Read this page before you change anything. It describes `main` at `2f16f9b` (2026-12-25). Where a document and the code differ, the code is right.
 
 ## What it is and why
 
@@ -29,12 +29,12 @@ So `Plugin` is still one `partial class` over 318 files with 2779 fields. Don't 
 
 ### What is not tested
 
-- **Nothing after `46ca094` has run in a recorded game check.** That is much of stage 2.
+- **Almost nothing after `46ca094` has a recorded game check.** That is much of stage 2. Recorded here are only the first uses after one load of `c4f2c2b`.
 - **Never checked at all:** a second player, a pair on 0.1.1885, a zone change, a teleport, a logout, a crowd.
 - No reported crash was reproduced. The crash fixes close paths found by reading.
 - The arm's numbers are from before the refactor. They are to be measured again on this build.
 - Whether the plugin is faster in the game isn't shown. The one comparison there is was made after stage 1 and is mixed.
-- 30 offline suites pass, in a Debug build with 14 warnings. What that is worth, and what no suite holds: [testing.md](testing.md).
+- 31 offline suites pass, in a Debug build with 14 warnings. What that is worth, and what no suite holds: [testing.md](testing.md).
 
 ## Ten things to know before you touch the code
 

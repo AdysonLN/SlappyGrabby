@@ -1,6 +1,6 @@
 # Decisions
 
-What was decided in the refactor, why, what was turned down, and what follows for your code. State: 2026-12-25, `main` at c4f2c2b. Start with [README.md](README.md).
+What was decided in the refactor, why, what was turned down, and what follows for your code. State: 2026-12-25, `main` at 2f16f9b. Start with [README.md](README.md).
 
 Everything here is on `main` unless it stands under a heading that says "planned".
 
@@ -286,6 +286,8 @@ How sure each fix is stands in `fixes.md`. This table is about the rule that was
 | Decision | Why | For you |
 |---|---|---|
 | First runs of the UI steps share 8 ms a frame (`FirstRuns`, a2ed58f) | They all landed in one frame | Order is kept. The tick, the bone update and turning off aren't spread |
+| The first save is warmed up by making the text once, off the frame, from a copy read from the file (f3fb6c8) | Newtonsoft writes a getter for every setting the first time it runs. Compiling our own methods ahead doesn't reach those | Not your live settings: the game's thread may change them meanwhile. Not new ones: types that are only in filled lists wouldn't be met |
+| The camera's collision is looked for as we load, not by the first phone (2f16f9b) | It is a search through the whole of the game's program | If a game update breaks the signature, its warning comes at every load, also for who never takes the phone out. The phone then works with the collision on, as before |
 | On hover only the Penumbra collection is asked on the game's thread, the files on a worker (`ModPaths`, 37b54c2) | It was asked file by file | Penumbra's calls by character read the character's memory, so they stay on the game's thread. They are the way back when the collection can't be asked |
 | Lists needed for a moment are lent (`Spare`) | Less garbage every frame | Never keep a lent one past its block. What `Rig.LooseLinks`, `HairChains` and `Spare.Same` hand out is shared: don't change it |
 | Weapons are noted when a body's pose is first asked for in the bone update (`FirstTouch`, 417fd82) | Everyone's were looked up every frame | A new step that moves a body before `Pose` was called for it must call `FirstTouch.Of` first |

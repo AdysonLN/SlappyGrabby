@@ -1,6 +1,6 @@
 # Performance: what was measured, how, and what wasn't
 
-Checked against `main` at c4f2c2b. Nothing was measured on the five commits after bffbd96: they fix faults and weren't meant to change a time.
+Checked against `main` at 2f16f9b. Of what came after bffbd96, only first uses were measured (2.3).
 Start with [README.md](README.md).
 
 ## 0. Read this first
@@ -12,7 +12,7 @@ Start with [README.md](README.md).
 | Is the refactored plugin faster in the game? | **Not shown.** There is one run of each of two builds, made after stage 1, and those builds differ by more than the refactor (2.1). The held hand was cheaper, props and idle were dearer. |
 | Has stage 2 been measured in the game? | Its frame times haven't. Load times and a few hitches of 46ca094 were read (2.3). |
 | What is certain? | Garbage of the frame steps without a skeleton, counted offline (3.1). |
-| Known and not fixed | First save after a load 78 ms, first phone 214 ms (2.3). Posing props about 1.1 ms a frame with eight out (2.1). |
+| Known and not fixed | First look put on an actor 121 to 214 ms (2.3). Posing props about 1.1 ms a frame with eight out (2.1). |
 
 Words used here:
 
@@ -161,7 +161,8 @@ The first click after a start stood still for **90 to 120 ms**. The cause was .N
   another (8.9 before). In the game, Debug, Slappy before fc608fe, runs not recorded.
 
 New code that first runs on a click gets this for free as long as it is a method of an assembly that is warmed. A new library has to be
-added to `WarmLibraries`.
+added to `WarmLibraries`. Code that a library writes while it runs (Newtonsoft's getters) isn't reached by that: it has to be run once
+(2.3).
 
 ### 1.8 The arm on another screen, and crowds
 
@@ -286,14 +287,30 @@ b897906, in the game, ten reloads in a row with an actor, a copy, a held hand, a
 
 | What | Measured | Build | State |
 |---|---|---|---|
-| First save after a load | 78 ms, 55 of it compiling | 46ca094, once | **open** |
-| First phone after a load | 214 ms, 97 of it compiling | 46ca094, once | **open** |
+| First save after a load | 78 ms, 55 of it compiling | 46ca094, once | taken off the frame since (f3fb6c8), below. Not measured again in the game |
+| First save after a load | 68 ms | c4f2c2b, once | the same, before the fix too |
+| First phone after a load | step `phone` 89 ms | 46ca094, once | partly taken off the frame since (2f16f9b), below. Not measured again in the game |
+| First phone after a load | 80 ms, .9 of the frame's compiling | c4f2c2b, once | the same, before the fix too |
 | First phone after a load | 63.2 ms frame, phone 24.2 ms | b897906, once | the same case, another build |
+| First look put on an actor | 214 ms, 97 of it compiling, then 98 ms .3 s later | 46ca094, once | **open**. Was listed here as the first phone, wrongly: that build's step `phone` also ran the actors ([fixes.md](fixes.md#seen-in-the-game)) |
+| First look put on an actor | 122 ms, 1 of it compiling | c4f2c2b, once | **open** |
 | Step `hair start` | 49 ms, once | 46ca094 | open, cause not looked for |
 | First frame of our windows after a load | over 100 ms 17 times in two logs; 133 and 157 ms at two starts of the game | builds before a2ed58f | spread since (3.3). **A game's start hasn't been measured since** |
 | First hover | step `interaction` 45 to 54 ms | builds before 37b54c2 | taken off the frame since. Not measured again |
 
-Both open ones are first uses: the fix would be to run them once beside the frame, as `WarmArm` does.
+What the first uses compile, outside the game, on the built Debug dll (`tests/FirstUse`, made for this):
+
+| First use | Before (c4f2c2b) | After (2f16f9b) |
+|---|---|---|
+| Settings made into text | 1040 to 1042 methods, 61 to 78 ms; 156 ms in one slower run | 1 method, about 1 ms |
+| Sync file made into text | 101 methods, 11 ms (one run) | 2 methods, about 1 ms |
+| Search for the camera's collision | 22 ms, in the first phone's frame | none in the frame |
+
+- The after values held in six more runs. The suite checks the methods, not the time.
+- The search was 22 ms offline and the first phone 80 and 89 ms in the game: **what the rest is isn't known.** The hook of the phone's
+  camera is made in that frame, before and after the fix.
+- The warm-up has that much more to do. Before, it took 871 to 1,365 ms; after, not measured.
+- A first save made in GPose also copies the settings (`SettingsToSave`). The suite doesn't measure that.
 
 ### 2.4 Looking who is there
 
@@ -377,7 +394,7 @@ The check itself is a new cost: each skeleton asked for, once a phase.
 
 | What | Before | Now | Measured? |
 |---|---|---|---|
-| Settings (`SettingsStore`, c7bc930) | every `Save()` wrote all settings and the sync file on the game's thread | text made at most once a second after a change (10 s at the latest while it keeps changing), written by a worker | written 1.06 s after a change, 10.1 s while it kept changing (46ca094, in the game). **How long making the text takes: not measured.** It is still on the game's thread; for the first save see 2.3 |
+| Settings (`SettingsStore`, c7bc930) | every `Save()` wrote all settings and the sync file on the game's thread | text made at most once a second after a change (10 s at the latest while it keeps changing), written by a worker | written 1.06 s after a change, 10.1 s while it kept changing (46ca094, in the game). Making the text is still on the game's thread: about 1 ms outside the game, with nearly empty settings; not measured with full ones. For the first save see 2.3 |
 | First runs of the windows' steps (`FirstRuns`, a2ed58f) | all in one frame | about 8 ms a frame, the rest waits | 2.2 |
 | First hover (`ModPaths`, 37b54c2) | Penumbra asked file by file, `human.pbd` read, in the frame | only the collection is asked for there; the rest by a worker | not measured |
 | A stand-in's look (`WrittenFiles`, 7c33e1d) | material, model and textures written in the frame | by a worker; the stand-in comes some frames later | not measured |
@@ -461,7 +478,8 @@ What a step may cost, as set for the refactor: median not over .05 ms worse than
 | A crowd of 40 or more, with somebody held | `perf test crowd` | `Presence`, `FirstTouch`, `Skeletons` go by the number of people |
 | Holds that go through `PlaceArm` | by eye and by pose recording | never compared |
 | Told arms with the present motion code, between two clients | | 1.8 is older than that code |
-| First hover, first stand-in, first phone, first save; a game's start with the plugin on | the log lines in 4.2 | moved off the frame, or still open |
+| First hover, first stand-in, first phone, first save; a game's start with the plugin on | the log lines in 4.2, three fresh loads | moved off the frame, at least in part |
+| First look put on an actor, Penumbra's and Glamourer's calls apart | a timer round each in `UpdateActorLook` | open, 2.3 |
 
-Planned, not done: warming up the first save and the first phone; the cost of posing props (stage 6); the sound device opened off the game's
+Planned, not done: the cost of posing props (stage 6); the sound device opened off the game's
 thread (stage 3). See [architecture.md](architecture.md).

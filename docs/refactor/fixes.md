@@ -1,6 +1,6 @@
 # Fixes and improvements
 
-What the refactor fixed, improved, changed and removed, as of `main` at `c4f2c2b`: stages 0 and 1, and the steps of stage 2. Start with [README.md](README.md). The full list of game checks still owed is in [testing.md](testing.md#9-not-checked-in-the-game-yet).
+What the refactor fixed, improved, changed and removed, as of `main` at `2f16f9b`: stages 0 and 1, the steps of stage 2, and what was fixed since. Start with [README.md](README.md). The full list of game checks still owed is in [testing.md](testing.md#9-not-checked-in-the-game-yet).
 
 What Slappy (`e81d70f`) and upstream 0.1.1885 (`4787f92`) brought themselves is not listed here.
 
@@ -44,7 +44,7 @@ Read this before relying on the list:
 
 - **No reported crash was reproduced.** The crash fixes close paths that were found by reading. None is proven to be the cause of a crash that a player reported.
 - "Game" means that the new behaviour was seen working. It does not mean that the old fault was seen first.
-- Nothing after `46ca094` has a game result. That includes all of steps 2.4, 2.6, 2.8, 2.9 and 2.10, and the five commits after `bffbd96`.
+- No fix after `46ca094` has a game result in here. That includes all of steps 2.4, 2.6, 2.8, 2.9 and 2.10, and everything after `bffbd96`.
 - Nothing has been checked with a second player, with a pair on 0.1.1885, on a zone change, a teleport or a logout.
 
 ## Crashes and hard failures
@@ -261,7 +261,8 @@ The wire format stays compatible with 0.1.1885. `tests/Contracts` compares it wi
 
 | Seen | Cause | Fix | Commit | Sure |
 |---|---|---|---|---|
-| A short hitch at each change of a setting | Every `Save()` wrote all settings and the sync file on the game's thread | `SettingsStore` writes a second after the last change, 10 s after the first at most, on a worker, to a file beside that is swapped in. At once on unload, logout, a change of character and a new sync code | `c7bc930` | Test: SettingsStore. Game 3: written after 1.06 s; kept through off, reload and unload. The first save after a load still took 78 ms |
+| A short hitch at each change of a setting | Every `Save()` wrote all settings and the sync file on the game's thread | `SettingsStore` writes a second after the last change, 10 s after the first at most, on a worker, to a file beside that is swapped in. At once on unload, logout, a change of character and a new sync code | `c7bc930` | Test: SettingsStore. Game 3: written after 1.06 s; kept through off, reload and unload. The first save after a load still took 78 ms: next row |
+| The first save after a load held a frame up for 57 to 78 ms | Newtonsoft makes a getter for every setting the first time settings are made into text, 1040 methods. The warm-up compiled only our own code | The warm-up makes the text of a copy of the settings, and of an empty sync file, beside the frames (`SettingsStore.Warm`, `WarmSaving`) | `f3fb6c8` | Test: FirstUse, which fails on the build before. Not seen in the game |
 | Settings of another version were lost at the first save | Unknown fields were dropped | Kept (`JsonExtensionData`), at the top level of the file | `c7bc930` | Test: SettingsStore. Game 3: a made-up field survived |
 | A failed copy of your settings in GPose could have written fresh ones over yours | The failure gave new settings, which were saved | Nothing is written then | `c7bc930` | Reading |
 | An old file was written up to about fifty times at its first start | Each migration step saved | Saved once. The file from before is kept as `settings_before_<version>.json`. A step that fails leaves the file alone | `3ced138` | Test: SettingsStore, Contracts |
@@ -294,6 +295,7 @@ If the order of stopping looks wrong in the game, `633bd16` is the commit to loo
 |---|---|---|---|---|
 | The first frame after a start took over 100 ms | Every part of the windows' side ran for the first time in one frame | `FirstRuns` spreads them, 8 ms a frame. Single slow parts still take as long as they take | `a2ed58f`, `b312329` | Test: FrameSteps. Game 3, five reloads: 78 parts, 2 to 3 ms at most in one. A game started with the plugin on was not tried |
 | A hitch at the first hover over somebody | Penumbra was asked file by file on the game's thread | Only the collection is asked for there. The files and `human.pbd` are read on the worker (`ModPaths`). A collection that can't be asked so goes the old way | `37b54c2` | Test: FilesAhead, Contracts (`Hover.cs`) |
+| The first phone after a load held a frame up, 23 to 89 ms | Part of it: where the camera's collision is turned off was looked for then, through the whole of the game's program (22 ms, measured outside the game). The rest isn't measured apart; the hook of the phone's camera is made in the same frame, and still is | Looked for while loading, beside the frames (`FindCameraSweep`, `Warm.cs`) | `2f16f9b` | Test: FirstUse. Not seen in the game |
 | Nothing showed that a part had stopped | - | The main window says "Paused after errors, tried again by itself: ..." | `268c397` | Reading |
 
 ## Less work each frame
@@ -379,7 +381,7 @@ Kept on purpose, though it looks unused: the flip camera, the remote phone in ha
 |---|---|
 | Penumbra logs "Recalculating effective file list ... failed, no cache exists" | Five times while actors were deleted right after being made. Probably the temporary collection is deleted too early (`ActorLookDrop`, `Actors.cs`). Matched by time only. No effect seen |
 | `j_te_l` jumps 23 to 26 cm in one frame as the phone is taken out or put away | From the log, twice. By reading it is meant, and nothing was changed: [decisions.md, 2.3](decisions.md#23-phone-features). It stays here until somebody has seen in the game that arm and view cut in the same frame. If they don't, it is a bug |
-| The first save after a load took 78 ms, the first phone 214 ms | Of that, 55 ms and 97 ms were compiling. Game 3, one occurrence each |
+| The first look put on an actor holds a frame up for 121 to 214 ms | On `46ca094` 214 ms, 97 of it compiling, and 98 ms more 0.3 s later. It was first put down to the phone, wrongly: that build's step `phone` also ran the actors, the log names the actor's look given to Penumbra 2 ms before the step's end, and the phone came out only two minutes later. On `c4f2c2b` the step `actors kept` took 121 ms, 1 of it compiling. Later looks were mostly under the 40 ms that are logged. The calls go to Penumbra and Glamourer (`UpdateActorLook`, `Actors.cs`); which one takes the time isn't measured. Next: time them apart |
 
 ### Arms
 

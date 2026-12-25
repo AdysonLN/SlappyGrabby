@@ -1,6 +1,6 @@
 # Architecture after the refactor (stages 0 to 2)
 
-This describes `main` at **c4f2c2b**. Where this text and the code differ, the code is right.
+This describes `main` at **2f16f9b**. Where this text and the code differ, the code is right.
 
 Start with [README.md](README.md). Not repeated here: why ([decisions.md](decisions.md)), each fix ([fixes.md](fixes.md)), numbers ([performance.md](performance.md)), bringing a branch over and how to add things ([porting.md](porting.md)), the suites and game checks ([testing.md](testing.md)).
 
@@ -156,6 +156,16 @@ The hook is never switched off by an error. `renderFrame` stands still between a
 | `/slappy pose record <label>` | Records 60 frames of bones, to compare two builds with `tests/PoseCompare` |
 
 All three only work where `TuningAllowed()` says so.
+
+### The warm-up
+
+`WarmUp` (`Warm.cs`) runs on quiet threads as the plugin loads. Our part of the frame waits for it, 20 s at most.
+
+- It compiles every method of the plugin. That runs nothing.
+- `WarmTables` really runs its entries: the game's tables that are gone through whole, and `FindCameraSweep` (`PhoneCollision.cs`, `2f16f9b`), which searches the game's program for the camera's collision. Each is guarded alone. One that fails is left for its first use, but `FindCameraSweep` catches its own error, logs a warning and isn't tried again until the next load.
+- `WarmSaving` (`f3fb6c8`) makes the settings' and the sync file's text once and throws it away.
+
+Something a first use would hold a frame up with goes in there, if it can run off the game's thread. It must not read what the game's thread changes: `SettingsStore.Warm` works on a copy of its own, read from the same file.
 
 ## 5. Who owns what
 
@@ -419,7 +429,7 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 
 ### The other suites that guard a rule
 
-All 30 are listed with what each guards in [testing.md, section 5](testing.md#5-the-suites-and-what-each-guards). Three points that are easy to miss:
+All 31 are listed with what each guards in [testing.md, section 5](testing.md#5-the-suites-and-what-each-guards). Three points that are easy to miss:
 
 - `Presence` checks by the source's text that `Pose`, `MinionPose` and `FacePose` ask before they read. `Root` isn't checked.
 - `Garbage` fails when a step is removed, until `-- write`. An added step fails only if it leaves something. Write then too, so that the number of steps is right.
