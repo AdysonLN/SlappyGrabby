@@ -35,33 +35,27 @@ public sealed partial class Plugin {
         };
     }
 
-    private BaseHandFile[] BaseHandFiles(ushort race, int objectIndex) {
-        if(race == 0) return Array.Empty<BaseHandFile>();
-        var races = EnsureRaceDeformer()?.Lineage(race) ?? new[] { race };
+    /// <summary>The race and the ones its models are made from, nearest first. (Reads a game file: not on the game's thread.)</summary>
+    private ushort[] BaseHandRaces(ushort race) => race == 0 ? [] : EnsureRaceDeformer()?.Lineage(race).ToArray() ?? [race];
+
+    /// <summary>The game's models with a bare hand in them, for each race: its gloves, its body's, its top, its body's.</summary>
+    internal static string[] BaseHandModels(ushort[] races) => Array.ConvertAll(races, race => {
+        var prefix = $"c{race:0000}";
+        var equipment = $"chara/equipment/e0000/model/{prefix}e0000";
+        var body = $"chara/human/{prefix}/obj/body/b0001/model/{prefix}b0001";
+        return new[] { equipment + "_glv.mdl", body + "_glv.mdl", equipment + "_top.mdl", body + "_top.mdl" };
+    }).SelectMany(models => models).ToArray();
+
+    /// <summary>In the order they're tried: a race's from mods (inPlace: what Penumbra has for each of its models), then the game's own gloves.</summary>
+    internal static BaseHandFile[] BaseHandFiles(ushort[] races, string[] models, string[] inPlace) {
         var files = new List<BaseHandFile>();
-        var resolve = Interface.GetIpcSubscriber<string, int, string>("Penumbra.ResolveGameObjectPath.V5");
-        var available = true;
-        foreach(var code in races) {
-            var prefix = $"c{code:0000}";
-            var equipment = $"chara/equipment/e0000/model/{prefix}e0000";
-            var body = $"chara/human/{prefix}/obj/body/b0001/model/{prefix}b0001";
-            AddMod(equipment + "_glv.mdl", code);
-            AddMod(body + "_glv.mdl", code);
-            AddMod(equipment + "_top.mdl", code);
-            AddMod(body + "_top.mdl", code);
-            files.Add(new BaseHandFile(equipment + "_glv.mdl", equipment + "_glv.mdl", code));
-            files.Add(new BaseHandFile(body + "_glv.mdl", body + "_glv.mdl", code));
+        for(var r = 0; r < races.Length; r++) {
+            for(var i = r * 4; i < r * 4 + 4; i++)
+                if(!string.IsNullOrEmpty(inPlace[i]) && !string.Equals(inPlace[i], models[i], StringComparison.OrdinalIgnoreCase))
+                    files.Add(new BaseHandFile(models[i], inPlace[i], races[r]));
+            for(var i = r * 4; i < r * 4 + 2; i++) files.Add(new BaseHandFile(models[i], models[i], races[r]));
         }
         return files.ToArray();
-
-        void AddMod(string path, ushort code) {
-            if(!available) return;
-            try {
-                var file = resolve.InvokeFunc(path, objectIndex);
-                if(!string.IsNullOrEmpty(file) && !string.Equals(file, path, StringComparison.OrdinalIgnoreCase))
-                    files.Add(new BaseHandFile(path, file, code));
-            } catch { available = false; }
-        }
     }
 
     internal static bool CompleteHand(IEnumerable<HandPoint> points, int side) {

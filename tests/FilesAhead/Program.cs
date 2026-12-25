@@ -77,6 +77,7 @@ internal static class Program {
             Check("unloading: what's begun ends, the next isn't", files.Stop(TimeSpan.FromSeconds(5)) && ended && !next);
         }
         TryAgain.Run(Check);
+        Paths.Run(Check);
         Console.WriteLine(failed == 0 ? "all right" : $"{failed} wrong");
         return failed == 0 ? 0 : 1;
     }

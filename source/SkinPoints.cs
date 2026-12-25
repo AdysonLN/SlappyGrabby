@@ -89,6 +89,7 @@ public sealed partial class Plugin {
         // (Vertices by RestGridSize cube at rest - made with them, so a look round a spot is a few cubes' points)
         public Dictionary<long, List<int>>? RestGrid;
         public readonly Dictionary<string, (uint Attributes, uint Shapes)> Masks = new();   // (each model's shapes / attributes on, as read)
+        public readonly Dictionary<string, string> GamePaths = new();   // (a mod's file -> the game file it stands in for, empty: not known. There with Done)
         // the skin in small patches, each following one bone: where its middle is against that bone (the bone's own
         // space, rest pose) and how far from it its furthest point is - to tell which of the skin is near the mouse
         // without working every point of it out
@@ -331,12 +332,9 @@ public sealed partial class Plugin {
                 cloud.Done = true;
                 return;
             }
-            // what game file each one stands in for (a mod / synced file can be named anything - a hash): its race and slot
-            var gamePaths = new Dictionary<string, string>();
             var objectIndex = ((GameCharacter*)actor)->GameObject.ObjectIndex;
-            foreach(var file in files) if(Path.IsPathRooted(file)) gamePaths[file] = GamePathOf(file, objectIndex);
-            var baseHands = ghostHand ? BaseHandFiles(cloud.Race, objectIndex) : Array.Empty<BaseHandFile>();
-            Task.Run(() => LoadSkin(cloud, files, gamePaths, baseHands));
+            var collection = ghostHand || files.Exists(Path.IsPathRooted) ? CollectionOf(objectIndex) : null;
+            Task.Run(() => ReadSkin(actor, objectIndex, collection, cloud, files, ghostHand));
         } catch(Exception ex) {
             Log.Warning(ex, "Couldn't start reading the skin.");
             cloud.Note = "Couldn't start reading the skin.";
@@ -344,15 +342,51 @@ public sealed partial class Plugin {
         }
     }
 
+    /// <summary>(In the background) what's asked of Penumbra about their files, then the models read.</summary>
+    private void ReadSkin(nint actor, int objectIndex, ModPaths.Collection? collection, SkinCloud cloud, List<string> files, bool ghostHand) {
+        var baseHands = Array.Empty<BaseHandFile>();
+        try {
+            // what game file each one stands in for (a mod / synced file can be named anything - a hash): its race and slot
+            var modFiles = files.Where(Path.IsPathRooted).ToArray();
+            var races = ghostHand ? BaseHandRaces(cloud.Race) : [];
+            var models = BaseHandModels(races);
+            var said = ModPaths.Ask(models, modFiles, collection, () => AskOnFrame(actor, objectIndex, models, modFiles));
+            if(said is { } known) for(var i = 0; i < modFiles.Length; i++) cloud.GamePaths[modFiles[i]] = known.For[i];
+            else cloud.Signature = string.Empty;   // (gone meanwhile. Asked for once more after all: read again)
+            baseHands = BaseHandFiles(races, models, said?.InPlace ?? models);
+        } catch(Exception ex) { Log.Warning(ex, "[skin] couldn't ask what their files stand in for"); }
+        LoadSkin(cloud, files, cloud.GamePaths, baseHands);
+    }
+
+    /// <summary>The Penumbra collection someone has, to be asked about files from any thread. Null: it doesn't say.</summary>
+    private static ModPaths.Collection? CollectionOf(int objectIndex) {
+        try {
+            var (there, _, (id, _)) = Interface.GetIpcSubscriber<int, (bool, bool, (Guid, string))>("Penumbra.GetCollectionForObject.V5").InvokeFunc(objectIndex);
+            if(!there) return null;
+            var paths = Interface.GetIpcSubscriber<Guid, string[], string[], (int, string[], string[][])>("Penumbra.ResolvePaths");
+            return (games, files) => paths.InvokeFunc(id, games, files);
+        } catch(Exception) { return null; }
+    }
+
+    /// <summary>(From the background: waits for the game's thread) the same asked by who they are, which reads them. Null: they're gone.</summary>
+    private static (string[] InPlace, string[] For)? AskOnFrame(nint actor, int objectIndex, string[] models, string[] files) {
+        unsafe (string[], string[])? Ask() {
+            if(!Presence.Has(actor) || ((GameCharacter*)actor)->GameObject.ObjectIndex != objectIndex) return null;
+            var inPlace = (string[])models.Clone();
+            try {
+                var resolve = Interface.GetIpcSubscriber<string, int, string>("Penumbra.ResolveGameObjectPath.V5");
+                for(var i = 0; i < models.Length; i++) inPlace[i] = resolve.InvokeFunc(models[i], objectIndex);
+            } catch(Exception) { }   // (no Penumbra: the game's own)
+            return (inPlace, Array.ConvertAll(files, file => GamePathOf(file, objectIndex)));
+        }
+        try { return Framework.RunOnFrameworkThread(Ask).GetAwaiter().GetResult(); } catch(Exception) { return null; }
+    }
+
     /// <summary>The game path a replaced file stands in for (asked of Penumbra); empty if it doesn't say.</summary>
     internal static string GamePathOf(string file, int objectIndex) {
         foreach(var label in new[] { "Penumbra.ReverseResolveGameObjectPath", "Penumbra.ReverseResolveGameObjectPath.V5" }) {
             try {
-                var paths = Interface.GetIpcSubscriber<string, int, string[]>(label).InvokeFunc(file, objectIndex);
-                foreach(var path in paths)
-                    if(path.EndsWith(".mdl", StringComparison.OrdinalIgnoreCase)) return path;
-                if(paths.Length > 0) return paths[0];
-                return string.Empty;
+                return ModPaths.Model(Interface.GetIpcSubscriber<string, int, string[]>(label).InvokeFunc(file, objectIndex));
             } catch {
                 // (that name not there: the other)
             }

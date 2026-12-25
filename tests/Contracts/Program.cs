@@ -60,6 +60,7 @@ internal static class Program {
         Check("nothing explained that isn't so any more", explained.Keys.Except(used).ToArray(), $"{explained.Count} lines");
         Arrive.Run(Check);
         Gone.Run(Check);
+        Hover.Run(Check);
         Tried();
         Console.WriteLine(failed == 0 ? "all as it was" : $"{failed} failed");
         return failed;

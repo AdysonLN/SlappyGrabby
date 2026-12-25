@@ -60,9 +60,6 @@ public sealed partial class Plugin {
             var masks = new Dictionary<string, (uint Attributes, uint Shapes)>();
             var files = ModelFiles(actor, masks);
             if(files.Count == 0) return;
-            var gamePaths = new Dictionary<string, string>();
-            var objectIndex = ((GameCharacter*)actor)->GameObject.ObjectIndex;
-            foreach(var file in files) if(Path.IsPathRooted(file)) gamePaths[file] = GamePathOf(file, objectIndex);
             // a second reading of the same models, with the real one's skeleton, race and masks - thrown away after
             var shadow = new SkinCloud { Signature = cloud.Signature, CheckedAt = now, Race = cloud.Race, RaceFrom = cloud.RaceFrom };
             foreach(var (name, rest) in cloud.Rest) shadow.Rest[name] = rest;
@@ -75,7 +72,7 @@ public sealed partial class Plugin {
             var clock = Stopwatch.StartNew();
             Task.Run(() => {
                 try {
-                    LoadSkin(shadow, files, gamePaths, Array.Empty<BaseHandFile>(), (cloud, clock));
+                    LoadSkin(shadow, files, cloud.GamePaths, Array.Empty<BaseHandFile>(), (cloud, clock));   // (the same files: what they stand in for is known)
                 } finally {
                     if(cloud.Surface == null) cloud.SurfaceFailedAt = Environment.TickCount64;
                     cloud.SurfaceBuilding = false;
