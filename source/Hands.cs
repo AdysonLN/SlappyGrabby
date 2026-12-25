@@ -3549,6 +3549,9 @@ public sealed partial class Plugin {
                     var palmAs = Vector3.Dot(SafeNormal(palmFacing, Vector3.UnitZ), SafeNormal(palmFace, Vector3.UnitZ));
                     Log.Trace("hands", FormattableString.Invariant($"loose: {(local ? "your" : "a pair's")} {(side == 0 ? "left" : "right")} hand on {(hold.Actor == actor ? "own" : "their")} {def.Name}{(hold.HairLock != null ? $" ({hold.HairLock})" : "")} at {hold.GripT:0.00}, fingers {(hold.LooseFingers >= 0 ? "+" : "-")}, palm as wanted {palmAs:0.00}, distance {distance:0.00} of {reach:0.00}{(hold.Away ? $", away: {hold.AwayWhy}" : "")}"));
                 }
+                // (what only the test views show - texts, the skin as dots - only while one's open: DrawHandDebug, DrawSkin)
+                var debugged = local && config.HandDebug;
+                if(debugged || local && ShowSkin) HandSkin(body, pose, actor, side, null, handPoints);
                 if(local) handDebug[side] = new HandDebug {
                     Valid = true, Shoulder = ToWorld(shoulder), Elbow = ToWorld(newElbow), Wrist = ToWorld(reached),
                     Target = ToWorld(palmTarget), Surface = ToWorld(surface), PalmCentre = ToWorld(palmAt),
@@ -3556,14 +3559,14 @@ public sealed partial class Plugin {
                     Reach = reach * rootScale.Y, Distance = distance * rootScale.Y, InReach = distance <= reach,
                     Tube = tubeOn, TubeAt = ToWorld(tubeAt), TubeDir = Vector3.Normalize(Vector3.Transform(tubeDir, rootTurn)),
                     TubeRadius = tubeRadius * rootScale.Y,
-                    SkinInfo = !config.SnapToSkin ? string.Empty : onSkin
+                    SkinInfo = !debugged || !config.SnapToSkin ? string.Empty : onSkin
                         ? string.Create(System.Globalization.CultureInfo.InvariantCulture,
                             $"skin: {(grip ? $"shaft {tubeRadius * rootScale.Y * 200:0.0} cm thick here" : $"{contactAt.Count} skin pts round the hand")}, palm skin {(measuredDepth > 0 ? $"{measuredDepth * rootScale.Y * 100:0.0} cm deep" : "unknown")}, Customize+ moves your hand {Vector3.Distance(palmAt, Vector3.Transform(palmAt, handDelta)) * rootScale.Y * 100:0.0} cm")
                         : "skin: not on it (not read yet / none near)",
-                    ContactPoints = DebugPoints(contactAt, 150, ToWorld),
-                    HandPoints = HandSkin(body, pose, actor, side, null, handPoints) > 0 ? DebugPoints(handPoints, 150, ToWorld) : null,
-                    DrawnHand = CaptureHand(handPoints, handDelta, ToWorld),
-                    TubeNote = tubeOn ? string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                    ContactPoints = debugged ? DebugPoints(contactAt, 150, ToWorld) : null,
+                    HandPoints = debugged && handPoints.Count > 0 ? DebugPoints(handPoints, 150, ToWorld) : null,
+                    DrawnHand = ShowSkin ? CaptureHand(handPoints, handDelta, ToWorld) : null,
+                    TubeNote = debugged && tubeOn ? string.Create(System.Globalization.CultureInfo.InvariantCulture,
                         $"tube {tubeRadius * rootScale.Y * 200:0.0} cm thick = {(MeasuredRadius(hold.Actor) > 0 ? $"measured {MeasuredRadius(hold.Actor) * 200:0.0} x fit {config.PenisFit:0.00}" : $"setting {config.PenisRadius * 200:0.0}")} x scale {hold.ShaftScale:0.00}{(tubeSlope != 0 ? $" - by its rings here, tapering {tubeSlope:0.00}" : string.Empty)}") +
                         (MeasuredRadius(hold.Actor) > 0 ? string.Empty : $"\n{(measuring.ContainsKey(hold.Actor) ? "measuring..." : measureNote)}") : string.Empty,
                 };
