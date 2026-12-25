@@ -204,13 +204,11 @@ public sealed partial class Plugin {
         private volatile bool looked;                      // (something of this frame noted)
         private long lastDraw, lastReached, retryAt;
         private nint backbufferAddress;
-        private volatile bool lastDepth;
         private bool logged;
         private readonly OverlayGate.Proving proving = new(on => CrashNote.Now?.Drawing(on));
 
         public long LastDraw => Volatile.Read(ref lastDraw);
         public long LastReached => Volatile.Read(ref lastReached);   // (when it last came to drawing one, drawn or not)
-        public bool LastDepth => lastDepth;
 
         private NativeGhostHost(Plugin plugin, nint contextAddress, nint chainAddress) {
             this.plugin = plugin;
@@ -369,11 +367,10 @@ public sealed partial class Plugin {
                         Interlocked.Add(ref plugin.previewSubmitTicks, elapsed);
                         Interlocked.Increment(ref plugin.previewSubmits);
                     }
-                    lastDepth = gpu.HasSceneDepth;
                     Volatile.Write(ref lastDraw, now);
                     if(!logged) {
                         logged = true;
-                        Log.Information(lastDepth ? "[hands] native preview drawing with scene depth" :
+                        Log.Information(gpu.HasSceneDepth ? "[hands] native preview drawing with scene depth" :
                             "[hands] native preview drawing with hand depth only");
                     }
                 }

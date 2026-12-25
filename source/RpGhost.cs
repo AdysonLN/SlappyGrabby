@@ -66,7 +66,7 @@ public sealed partial class Plugin {
             for(var i = 0; i < corners; i++) triangles.Add(from + BitConverter.ToUInt16(data, indices + 2 * (start + i)));
         }
         if(triangles.Count == 0 || !float.IsFinite(least.LengthSquared() + most.LengthSquared())) return null;
-        return new GhostSkinMesh { Bones = new[] { (0, "prop", Matrix4x4.Identity) }, BonesKnown = new[] { 1 }, Middle = new[] { (least + most) / 2 }, Reach = new[] { (most - least) / 2 },
+        return new GhostSkinMesh { Bones = new[] { (0, "prop", Matrix4x4.Identity) }, BonesKnown = new[] { 1 },
             Vertices = points.ToArray(), Indices = triangles.ToArray() };
     }
 

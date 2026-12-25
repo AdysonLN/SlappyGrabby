@@ -18,12 +18,11 @@ public sealed partial class Plugin {
     }
 
     /// <summary>One or two hands' mesh as it stays on the card. Bones: (which hand's, the bone, from the rest pose into the
-    /// bone's own space). Middle / Reach: the box of the rest points each bone moves.</summary>
+    /// bone's own space).</summary>
     internal sealed class GhostSkinMesh {
         public GhostHandMesh[][] From = Array.Empty<GhostHandMesh[]>();
         public (int Hand, string Name, Matrix4x4 RestUndo)[] Bones = Array.Empty<(int, string, Matrix4x4)>();
         public int[] BonesKnown = Array.Empty<int>();   // (per hand: how many bones its pose had)
-        public Vector3[] Middle = Array.Empty<Vector3>(), Reach = Array.Empty<Vector3>();
         public GhostSkinVertex[] Vertices = Array.Empty<GhostSkinVertex>();
         public int[] Indices = Array.Empty<int>();
         public float Fade;                              // (a band's: Opacity is how far along it, -1 to 1 - faded this steeply at its ends; 0: a hand's)
@@ -56,8 +55,6 @@ public sealed partial class Plugin {
     /// <summary>The ghost's mesh for these hands (grown this much past the skin, metres) - null: more than the card's side takes (the processor poses it then).</summary>
     internal static unsafe GhostSkinMesh? MakeGhostSkin(List<GhostSkin> skins, float grow = 0f) {
         var bones = new List<(int, string, Matrix4x4)>();
-        var least = new List<Vector3>();
-        var most = new List<Vector3>();
         var vertices = new List<GhostSkinVertex>();
         var indices = new List<int>();
         var known = new int[skins.Count];
@@ -73,8 +70,6 @@ public sealed partial class Plugin {
                     if(slots.ContainsKey(mesh.Bones[b]) || !skin.Bones.ContainsKey(mesh.Bones[b])) continue;
                     slots[mesh.Bones[b]] = bones.Count;
                     bones.Add((h, mesh.Bones[b], mesh.RestUndo[b]));
-                    least.Add(new Vector3(float.PositiveInfinity));
-                    most.Add(new Vector3(float.NegativeInfinity));
                 }
                 if(bones.Count > GhostSkinBones) return null;
                 // (each point's bones and weights, the ones not in the pose left out and the rest made whole again)
@@ -93,8 +88,6 @@ public sealed partial class Plugin {
                         made.BonesA[n] = (byte)slot;
                         made.WeightsA[n++] = point.Weights[k];
                         total += point.Weights[k];
-                        least[slot] = Vector3.Min(least[slot], made.RestA);
-                        most[slot] = Vector3.Max(most[slot], made.RestA);
                     }
                     if(total <= 0) continue;
                     for(var k = 0; k < n; k++) made.WeightsA[k] /= total;
@@ -139,14 +132,7 @@ public sealed partial class Plugin {
             }
         }
         if(indices.Count == 0) return null;
-        var middle = new Vector3[bones.Count];
-        var reach = new Vector3[bones.Count];
-        for(var b = 0; b < bones.Count; b++) {
-            var any = least[b].X <= most[b].X;
-            middle[b] = any ? (least[b] + most[b]) / 2 : Vector3.Zero;
-            reach[b] = any ? (most[b] - least[b]) / 2 : new Vector3(-1);   // (moves nothing)
-        }
-        return new GhostSkinMesh { From = from, Bones = bones.ToArray(), BonesKnown = known, Middle = middle, Reach = reach, Vertices = vertices.ToArray(), Indices = indices.ToArray(),
+        return new GhostSkinMesh { From = from, Bones = bones.ToArray(), BonesKnown = known, Vertices = vertices.ToArray(), Indices = indices.ToArray(),
             Fade = skins[0].Meshes[0].Along != null ? skins[0].Meshes[0].FadeLength : 0f };
     }
 
@@ -166,21 +152,5 @@ public sealed partial class Plugin {
             bones[b] = m;
         }
         return true;
-    }
-
-    /// <summary>The box the posed ghost is in (round the anchor): each bone's points can't be outside its own box, and a
-    /// point moved by several is between them.</summary>
-    internal static void GhostSkinBox(GhostSkinMesh mesh, Matrix4x4[] bones, out Vector3 min, out Vector3 max) {
-        min = new Vector3(float.PositiveInfinity);
-        max = new Vector3(float.NegativeInfinity);
-        for(var b = 0; b < bones.Length; b++) {
-            var reach = mesh.Reach[b];
-            if(reach.X < 0) continue;
-            ref var m = ref bones[b];
-            var at = Vector3.Transform(mesh.Middle[b], m);
-            var far = Vector3.Abs(new Vector3(m.M11, m.M12, m.M13)) * reach.X + Vector3.Abs(new Vector3(m.M21, m.M22, m.M23)) * reach.Y + Vector3.Abs(new Vector3(m.M31, m.M32, m.M33)) * reach.Z;
-            min = Vector3.Min(min, at - far);
-            max = Vector3.Max(max, at + far);
-        }
     }
 }
