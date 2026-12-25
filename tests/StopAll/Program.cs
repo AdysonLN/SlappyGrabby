@@ -91,7 +91,6 @@ internal static class Program {
         Before(Unloaded, "hold hooks", "led and copies");                 // (while someone's held, where they're put isn't taken)
         Before(TurnedOff, "held people", "led");
         Before(TurnedOff, "let go", "props");                             // (a hand on something is let go of first)
-        Before(TurnedOff, "phone", "camera zoom");
         Before(LoggedOut, "character effects", "phone");                  // (it puts back the face from before it)
         Before(Unloaded, "tick", "settings store");
         Before(Unloaded, "walking", "settings store");                    // (what they change is still written)
