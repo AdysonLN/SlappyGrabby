@@ -105,12 +105,14 @@ public sealed partial class Plugin {
     private bool fightBlockKey, fightBlockButton;
 
     private bool FightActive => fightOn || fightMe.Down || fightLeaveAt >= 0;
+    /// <summary>The keys are the fight's: somebody's in it with you, or you're down. (Asked, and nobody's said yes yet: still your hotbars'.)</summary>
+    private bool FightTakesKeys => fightMe.Down || fightLeaveAt >= 0 || (fightOn && (fightGroup.Count > 0 || fightDummyOn));
     private bool FightCantAct => fightMe.Down || fightLeaveAt >= 0 || clock.Elapsed.TotalSeconds < fightStaggerUntil;
 
     /// <summary>Every game tick, before the game reads its keys: the fight's keys read - and kept from the game (your
     /// hotbars don't fire); knocked down or staggered, the movement keys too.</summary>
     private void FightKeysTick() {
-        if(!FightActive || !config.Enabled) { fightBlockKey = false; Array.Clear(fightKeyWas); return; }
+        if(!FightTakesKeys || !config.Enabled) { fightBlockKey = false; Array.Clear(fightKeyWas); return; }
         if(typingNow || !GameInFront()) { fightBlockKey = false; return; }
         try {
             for(var i = 0; i < FightKeys.Length; i++) {

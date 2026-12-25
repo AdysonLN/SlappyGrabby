@@ -31,6 +31,7 @@ namespace GrabbySlappy.Tests {
             Characters();
             Built();
             Reasons();
+            FightKeys();
             Console.WriteLine(failed == 0 ? "all right" : $"{failed} failed");
             return failed;
         }
@@ -174,6 +175,26 @@ namespace GrabbySlappy.Tests {
             h["phoneUp"] = h["fightOn"] = h["followingPair"] = false;
             h.Put("carries", Headless.New("CarryOne", ("On", true)));
             Check("...carrying alone", Now() == "Carrying", Now());
+        }
+
+        /// <summary>1 to 5 and F are the fight's only once somebody's in it.</summary>
+        private static void FightKeys() {
+            var h = Headless.Start();
+            bool Taken() => (bool)h.Call("get_FightTakesKeys")!;
+            Check("no fight: the keys are the game's", !Taken());
+            h.Call("FightStart");
+            h.Put("fightInvited", "HERS", 0.0);
+            Check("somebody asked, nobody in it yet: still the game's", !Taken());
+            h.Put("fightGroup", "HERS", Headless.New("FightMember"));
+            Check("one in it: the fight's", Taken());
+            h.Call("FightEnd", "");
+            Check("over: the game's again", !Taken());
+            h.Call("FightStart");
+            h["fightDummyOn"] = true;
+            Check("your test copy: the fight's", Taken());
+            h.Call("FightEnd", "");
+            Headless.Set(h.Get("fightMe")!, "Down", true);
+            Check("knocked out: the fight's, till you're up", Taken());
         }
     }
 }
