@@ -402,18 +402,7 @@ public sealed partial class Plugin {
         UpdateRemoteFloods();   // (a pair's push-out: shown here too)
         while(remoteClimaxes.TryDequeue(out var came))
             if(came.Remote.Owner != 0 && ObjectAlive(came.Remote.Owner)) { if(!came.Inside) CumAimFor(came.Remote); OtherClimaxStart(came.Remote.Owner, came.Inside); }
-        while(climaxAsked.TryDequeue(out var asker))
-            if(asker.Owner != 0 && DpsSpeedGroup().Contains(asker.Owner) && !SequenceOn) {
-                Log.Warning("[climax] someone in the chain pressed the heart - the sequence");
-                SequenceStart();
-                climaxSyncCount++;   // (passed on: whoever's in the chain with you but not paired with them starts too - already going, it's not taken again)
-            }
-            // (a DPS near you that you're not in: theirs played here as they play it - not passed on, nobody here comes)
-            else if(asker.Owner != 0 && !SequenceOn && !Client.IsGPosing && DpsSpeedGroup().Count == 0 && DpsChainOf(asker.Owner, withSelf: false).Count > 0
-                    && !FarAway(asker.Owner, KissShownWithin * 2)) {
-                if(LoggingOn) Log.Warning($"[climax] {NameOf(asker.Owner)} pressed the heart near you - their sequence played here");
-                SequenceStart(asker.Owner);
-            }
+        TakeHeartsPressed();
         var inDps = DpsSpeedGroup().Count > 0;
         HeartWait(clock.Elapsed.TotalSeconds);
         if(heartPressed != 0) HeartPressesRun(self.Address, inDps);   // (pressed over IPC - IpcLive.cs)
@@ -428,6 +417,22 @@ public sealed partial class Plugin {
         if(!going && !heartForced && !gposeFluid && !bringsUp) return;
         // (hidden with the game's own UI; /slappy climax or a heart button: shown even with the Climax UI off)
         if((!GameGui.GameUiHidden || !config.HeartHideWithUi) && (config.ClimaxUi || heartForced || gposeFluid || bringsUp)) DrawClimaxHeart(self.Address, inDps, idle: !going && !controlling);
+    }
+
+    /// <summary>The heart pressed by pairs in a DPS since the last frame.</summary>
+    private void TakeHeartsPressed() {
+        while(climaxAsked.TryDequeue(out var asker))
+            if(asker.Owner != 0 && DpsSpeedGroup().Contains(asker.Owner) && !SequenceOn) {
+                Log.Warning("[climax] someone in the chain pressed the heart - the sequence");
+                SequenceStart();
+                climaxSyncCount++;   // (passed on: whoever's in the chain with you but not paired with them starts too - already going, it's not taken again)
+            }
+            // (a DPS near you that you're not in: theirs played here as they play it - not passed on, nobody here comes)
+            else if(asker.Owner != 0 && !SequenceOn && !Client.IsGPosing && DpsSpeedGroup().Count == 0 && DpsChainOf(asker.Owner, withSelf: false).Count > 0
+                    && !FarAway(asker.Owner, KissShownWithin * 2)) {
+                if(LoggingOn) Log.Warning($"[climax] {NameOf(asker.Owner)} pressed the heart near you - their sequence played here");
+                SequenceStart(asker.Owner);
+            }
     }
 
     /// <summary><paramref name="inside"/>: it's in a hole - it throbs, and what comes out stays in there (nothing shot).</summary>

@@ -21,10 +21,8 @@ public sealed partial class Plugin {
     private float heartAimOpen; private bool heartAimOver, heartMilkOver; private double heartAimKeep;   // (the aimed Cum's button: out beside Cum while that's hovered)
     private bool heartArmed;                // (the heart's been hovered and the mouse hasn't left round it since: the buttons out)
     private float heartGrow;                // (the heart itself, hovered: 0 - 1)
-    private double groupClimaxReadyAt;      // (the group climax again from then)
-    private int heartBindAsked, heartBindShown = 19, heartBindDrawnFrame = -10;   // (the popup last drawn: the UI's frame number)
-    private double heartCameFor = -1;   // (the climax whose coming the wait's been started from)   // (right-clicked: the heart 19, Cum 20, Aimed cum 21)
-    private bool sequenceWasOn;             // (your climax sequence playing last frame - its end starts the wait)
+    private readonly SharedClimax sharedClimax = new();   // (what of the sequence's climax is yours, and the wait after it)
+    private int heartBindAsked, heartBindShown = 19, heartBindDrawnFrame = -10;   // (right-clicked: the heart 19, Cum 20, Aimed cum 21; the popup last drawn: the UI's frame number)
     private readonly double[] soloBeats = new double[6];
     private int soloBeatNext = 6;
     private double soloAt;
@@ -102,7 +100,7 @@ public sealed partial class Plugin {
             var build = SequenceBuild();
             var sinceStart = now - seqAt;
             var building = SequenceOn && !SequenceWatching && sinceStart < build;
-            var cooling = inDps && now < groupClimaxReadyAt;
+            var cooling = inDps && now < sharedClimax.ReadyAt;
             var playing = SequenceOn || ClimaxOn;
             if(ImGui.IsItemDeactivated()) {
                 if(heartDragged) Save();
@@ -149,7 +147,7 @@ public sealed partial class Plugin {
                 draw.PathStroke(ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 0.95f)), ImDrawFlags.None, 3f * scale);
             }
             if(cooling) {
-                var left = (float)((groupClimaxReadyAt - now) / 15.0);
+                var left = (float)((sharedClimax.ReadyAt - now) / 15.0);
                 draw.PathArcTo(centre, heart * 0.52f, -MathF.PI / 2, -MathF.PI / 2 + MathF.Tau * left, 48);
                 draw.PathStroke(ImGui.GetColorU32(new Vector4(1f, 0.55f, 0.8f, 0.9f)), ImDrawFlags.None, 3f * scale);
             }
@@ -329,23 +327,15 @@ public sealed partial class Plugin {
         return build;
     }
 
-    /// <summary>(Every frame, the heart drawn or not) the wait: 15 seconds from when you came in the group climax, or from when
-    /// it was stopped before that - while it plays, nothing to click, nothing greyed. One only watched: not yours, no wait.</summary>
-    private void HeartWait(double now) {
-        var mine = SequenceOn && !SequenceWatching;
-        var build = SequenceBuild();
-        if(mine && now - seqAt >= build && heartCameFor != seqAt) { heartCameFor = seqAt; groupClimaxReadyAt = seqAt + build + 15; }
-        if(sequenceWasOn && !mine && heartCameFor < 0) groupClimaxReadyAt = now + 15;   // (stopped before coming)
-        if(!mine) heartCameFor = -1;
-        sequenceWasOn = mine;
-    }
+    /// <summary>(Every frame, the heart drawn or not) the wait after your climax in a DPS. One only watched: not yours, no wait.</summary>
+    private void HeartWait(double now) => sharedClimax.Wait(now, SequenceOn && !SequenceWatching, seqAt, SequenceBuild());
 
     /// <summary>The big heart pressed (or its key, or /slappy dps climax): in a DPS, the climax - everyone in it with you;
     /// otherwise you come.</summary>
     private void HeartClimax(bool inDps, double now) {
         // (an actor of yours controlled: it comes - or whoever's in it; nothing of yours started, nothing sent)
         if(!Client.IsGPosing && HeartGposeActor() is var controlled and not 0) { GposeActorClimax(controlled, SelfActor()?.Address ?? 0, now); return; }
-        if(inDps) { if(!SequenceOn && !ClimaxOn && now >= groupClimaxReadyAt) { SequenceStart(); climaxSyncCount++; } }
+        if(inDps) { if(!SequenceOn && !ClimaxOn && now >= sharedClimax.ReadyAt) { SequenceStart(); climaxSyncCount++; } }
         // (fingering or stroking yourself: built up to - SoloClimax.cs)
         // (your hands on someone else's breasts: they come - GrabTits.cs; theirs already coming: nothing - never yours instead)
         else if(GrabbingTits && grabTitsOf != (SelfActor()?.Address ?? 0)) GrabTitsClimax();
@@ -356,7 +346,7 @@ public sealed partial class Plugin {
     /// <summary>The big heart pressed now would start something - HeartClimax, one way after another.</summary>
     private bool HeartClimaxCan(bool inDps, double now) {
         if(!Client.IsGPosing && HeartGposeActor() != 0) return true;
-        if(inDps) return !SequenceOn && !ClimaxOn && now >= groupClimaxReadyAt;
+        if(inDps) return !SequenceOn && !ClimaxOn && now >= sharedClimax.ReadyAt;
         if(GrabbingTits && grabTitsOf != (SelfActor()?.Address ?? 0)) return !DrawnLalafell(grabTitsOf) && SoloT(grabTitsOf) < 0 && GrabTitsHeartT < 0;
         if(SoloSeqOn || OnYourself()) return !SoloSeqOn && !ClimaxOn && !ReceiverClimaxOn && !SequenceOn;
         return !ClimaxOn && MeHasPenis;
