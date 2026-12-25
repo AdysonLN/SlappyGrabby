@@ -66,11 +66,11 @@ public sealed partial class Plugin {
         }
         int left;
         lock(heldLock) left = held.Count;
-        if(left == 0 && frozen == 0) { setPositionHook?.Disable(); setRotationHook?.Disable(); }
+        if(left == 0) { setPositionHook?.Disable(); setRotationHook?.Disable(); }
         CloneSay("let go of a held real character - the game has them again");
     }
 
-    /// <summary>The hooks on set position / rotation, made once - for the held ones and the freeze test. (Not turned on yet.)</summary>
+    /// <summary>The hooks on set position / rotation, made once. (Not turned on yet.)</summary>
     private unsafe bool EnsureHoldHooks() {
         try {
             setPositionHook ??= Hooked(setPositionOriginal, (nint)GameObjectStruct.Addresses.SetPosition.Value, SetPositionDetour);
@@ -86,7 +86,6 @@ public sealed partial class Plugin {
     // not known: they stay where they are, till the game sets them again)
     private unsafe void SetPositionDetour(GameObjectStruct* obj, float x, float y, float z) {
         try {
-            if((nint)obj == frozen && frozen != 0) { blockedMoves++; blockedMovesAll++; return; }
             if(HeldSetPosition(obj, x, y, z)) return;
         } catch(Exception ex) { HookFailed("set position", ex); }
         setPositionOriginal.Wait()?.Invoke(obj, x, y, z);
@@ -94,7 +93,6 @@ public sealed partial class Plugin {
 
     private unsafe void SetRotationDetour(GameObjectStruct* obj, float value) {
         try {
-            if((nint)obj == frozen && frozen != 0) { blockedTurns++; blockedTurnsAll++; return; }
             if(HeldSetRotation(obj, value)) return;
         } catch(Exception ex) { HookFailed("set rotation", ex); }
         setRotationOriginal.Wait()?.Invoke(obj, value);
@@ -153,12 +151,11 @@ public sealed partial class Plugin {
         foreach(var real in new List<nint>(held.Keys)) LetGoReal(real);
     }
 
-    private void DisposeFreezeTest() {
+    private void DisposeHoldHooks() {
         LetGoAllHeld();
         setPositionHook?.Dispose();
         setRotationHook?.Dispose();
         setPositionHook = null;
         setRotationHook = null;
-        frozen = 0;
     }
 }

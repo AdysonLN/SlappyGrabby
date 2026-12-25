@@ -92,7 +92,6 @@ Bones | trace: climax | () => HeadTrace("climax")
 Bones | gpose export | GposeExportFrame
 Bones | snap watch | WatchSnaps
 Bones | trace: legs | () => LegTrace("dps")
-Bones | frozen facing | HoldFrozenFacing
 Bones | held facing | HoldHeldFacing
 Bones | trace: facing | () => HeadTrace("facing")
 Bones | weapons follow | WeaponsFollow
@@ -116,7 +115,6 @@ UiTurnOff | reset character effects | () => ResetCharacterEffects(false)
 UiTurnOff | turn off | TurnOffEverything
 UiTurnOff | restore DPS speed | RestoreDpsSpeed
 UiOff | sync while off | () => { if((DateTime.UtcNow - offAt).TotalSeconds < 1.5) UpdateSync(); else if(sync != null) StopSync(); }
-UiOn | freeze test | UpdateFreezeTest
 UiOn | sync | UpdateSync
 UiOn | code trust | UpdateTrust
 UiOn | hand consent | UpdateHandConsent

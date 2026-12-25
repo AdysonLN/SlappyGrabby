@@ -747,9 +747,6 @@ public sealed partial class Plugin {
             ImGui.Spacing();
             if(ImGui.Button("Tuning...")) plugin.tuningWindow.Toggle();
             if(ImGui.IsItemHovered()) PluginTip.Text("Every number of every part, to try values live (/slappy tuning).");
-            ImGui.SameLine();
-            if(ImGui.Button(plugin.frozen != 0 ? "Unfreeze target" : "Freeze target (test)")) plugin.ToggleFreezeTest();
-            if(ImGui.IsItemHovered()) PluginTip.Text("/slappy freeze: blocks the game moving your target (another player) on your screen - chat says if it works.");
             return changed;
         }
 

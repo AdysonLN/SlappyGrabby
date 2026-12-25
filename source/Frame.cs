@@ -131,7 +131,6 @@ public sealed partial class Plugin {
                 new("gpose export", GposeExportFrame),
                 new("snap watch", WatchSnaps),
                 new("trace: legs", () => LegTrace("dps")),
-                new("frozen facing", HoldFrozenFacing),
                 new("held facing", HoldHeldFacing),
                 new("trace: facing", () => HeadTrace("facing")),
                 new("weapons follow", WeaponsFollow),        // (last: the hands, the back, the hips as they've ended up)
@@ -164,7 +163,6 @@ public sealed partial class Plugin {
             UiOff: List(CrashNote.Phase.Ui, false,
                 new FrameSteps.Step("sync while off", () => { if((DateTime.UtcNow - offAt).TotalSeconds < 1.5) UpdateSync(); else if(sync != null) StopSync(); })),   // (the let go sent first)
             UiOn: List(CrashNote.Phase.Ui, false,
-                new("freeze test", UpdateFreezeTest),
                 new("sync", UpdateSync),
                 new("code trust", UpdateTrust),
                 new("hand consent", UpdateHandConsent),

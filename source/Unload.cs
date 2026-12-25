@@ -58,7 +58,7 @@ public sealed partial class Plugin {
         Step(() => SaveStats(true));
         Step(RestoreLegacyMovement);
         Step(RestoreWalkToggle);   // (your walk / run as it was)
-        Step(DisposeFreezeTest);
+        Step(DisposeHoldHooks);
         Step(() => NamePlates.OnNamePlateUpdate -= HideHiddenNamePlates);
         Step(() => NamePlates.OnPostDataUpdate -= HideHiddenPlateNodes);
         Step(() => AddonLifecycle.UnregisterListener(Dalamud.Game.Addon.Lifecycle.AddonEvent.PreDraw, new[] { "_TargetCursor", "_TargetCursorGround" }, TargetArrowPreDraw));
