@@ -31,7 +31,9 @@ internal static class Samples {
         }
         """;
 
-    private static Dictionary<string, int> Counts(params (string Path, string Text)[] files) {
+    private static Dictionary<string, int> Counts(params (string Path, string Text)[] files) => Counter.Count(Compiled(files)).ToDictionary(c => c.Name, c => c.Total);
+
+    private static Seen Compiled(params (string Path, string Text)[] files) {
         var here = Path.GetDirectoryName(typeof(object).Assembly.Location)!;
         MetadataReference[] system = [MetadataReference.CreateFromFile(typeof(object).Assembly.Location), MetadataReference.CreateFromFile(Path.Combine(here, "System.Runtime.dll"))];
         var options = new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, allowUnsafe: true, nullableContextOptions: NullableContextOptions.Enable);
@@ -39,14 +41,58 @@ internal static class Samples {
         var trees = files.Select(f => (f.Path, Tree: CSharpSyntaxTree.ParseText(f.Text, path: f.Path))).ToList();
         var all = CSharpCompilation.Create("sample", trees.Select(t => t.Tree), [.. system, game.ToMetadataReference()], options);
         foreach(var wrong in all.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error)) Program.Check("the sample compiles", false, wrong);
-        return Counter.Count(new(all, trees)).ToDictionary(c => c.Name, c => c.Total);
+        return new(all, trees);
     }
 
     private static string Said(Dictionary<string, int> counts) => string.Join(" ", counts.Values);
 
     public static void Run() {
         Count();
+        Kept();
         Move();
+    }
+
+    private static void Kept() {
+        const string made = """
+            using System;
+            using System.Collections.Generic;
+            namespace GrabbySlappy;
+            internal static class ByAddress {
+                internal static Dictionary<nint, T> Map<T>() => new();
+                internal static HashSet<T> Set<T>(params Func<T, nint>[] about) => new();
+            }
+            internal sealed class Own<T> { }
+            internal readonly record struct Hand(nint Who, int Side);
+            """;
+        const string kept = """
+            using System.Collections.Generic;
+            namespace GrabbySlappy;
+            public sealed partial class Plugin {
+                private readonly Dictionary<nint, int> made = ByAddress.Map<int>();
+                private readonly HashSet<(nint Who, int Side)> madeSet = ByAddress.Set<(nint Who, int Side)>(k => k.Who);
+                private readonly Dictionary<nint, int> plain = new(), second = new();
+                private Dictionary<nint, int> swapped = ByAddress.Map<int>();
+                private Dictionary<(int Side, nint Who), int>? late;
+                private readonly HashSet<Hand> hands = new();
+                private readonly Own<nint> own = new();
+                private readonly Dictionary<nint, int>[] many = [];
+                private static Dictionary<nint, int> Kept { get; } = new();
+                private Dictionary<nint, int> Asked => made;
+                private readonly Dictionary<string, nint> byName = new();
+                private readonly List<nint> list = new();
+                private nint one;
+                private sealed class Inner { public readonly Dictionary<nint, int> There = new(); }
+            }
+            """;
+        var fields = Keyed.All(Compiled(("ByAddress.cs", made), ("Kept.cs", kept)));
+        var open = string.Join(" ", fields.Where(f => !f.Made).Select(f => f.Name.Split('.')[1]));
+        Program.Check("what's kept by an address, and by nobody dropped: found", open == "plain second swapped late hands own many Kept There" && fields.Count(f => f.Made) == 2, open);
+        string Wrong(params string[] lines) => string.Join(", ", Keyed.Against(lines, fields).Where(c => !c.Ok && c.What != "what's kept by an address").Select(c => c.Saw));
+        string[] full = ["# a comment", "", "filled anew each frame:", "  Plugin.plain", "  Plugin.second", "  Plugin.swapped", "  Plugin.late", "  Plugin.hands", "", "by itself, after a while:", "  Plugin.own", "  Plugin.many", "  Plugin.Kept", "  Inner.There"];
+        Program.Check("...all of it listed with a reason: passes", Keyed.Against(full, fields).All(c => c.Ok), Wrong(full));
+        Program.Check("...one that isn't: said, and where", Wrong(full.Where(l => !l.Contains("late")).ToArray()) == "Kept.cs:8 Plugin.late", Wrong(full.Where(l => !l.Contains("late")).ToArray()));
+        Program.Check("...one listed that isn't there any more, one that's dropped anyway, one twice", Wrong([.. full, "  Plugin.gone", "  Plugin.made", "  Plugin.own"]) == "Plugin.gone, Plugin.made, Plugin.own", Wrong([.. full, "  Plugin.gone", "  Plugin.made", "  Plugin.own"]));
+        Program.Check("...under no reason: said", Wrong(["  Plugin.plain", .. full.Where(l => !l.Contains("plain"))]) == "Plugin.plain", Wrong(["  Plugin.plain", .. full.Where(l => !l.Contains("plain"))]));
     }
 
     private static void Count() {

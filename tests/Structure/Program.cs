@@ -8,9 +8,11 @@ using System.Runtime.CompilerServices;
 namespace GrabbySlappy.Tests;
 
 // How source is built up, held by numbers, and whether a move was only a move. No game needed.
-//   dotnet run --project tests/Structure                      its own checks, then source against limits.txt: fails when a number is above its limit
+//   dotnet run --project tests/Structure                      its own checks, then source against limits.txt: fails when a number is above its limit,
+//                                                             and against byaddress.txt: when something's kept by an address and nobody drops it
 //   dotnet run --project tests/Structure -- lower             writes the numbers that fell into limits.txt
 //   dotnet run --project tests/Structure -- report            the numbers file by file, the longest methods and files
+//   dotnet run --project tests/Structure -- keyed             what's kept by an address, and which of it is dropped with who was there
 //   dotnet run --project tests/Structure -- moved             what isn't committed, against the last commit
 //   dotnet run --project tests/Structure -- moved <commit>    that commit, against the one before it
 //   dotnet run --project tests/Structure -- moved <a> <b>     b against a
@@ -32,8 +34,10 @@ internal static class Program {
             switch(args) {
                 case []:
                     Samples.Run();
-                    var counts = Counter.Count(Counter.Source(root)).ToDictionary(c => c.Name, c => c.Total);
+                    var source = Counter.Source(root);
+                    var counts = Counter.Count(source).ToDictionary(c => c.Name, c => c.Total);
                     foreach(var (what, ok, saw) in Counter.Against(File.ReadAllLines(limits), counts)) Check(what, ok, saw);
+                    foreach(var (what, ok, saw) in Keyed.Against(File.ReadAllLines(Path.Combine(Here(), "byaddress.txt")), Keyed.All(source))) Check(what, ok, saw);
                     Console.WriteLine(failed == 0 ? "all ok" : $"{failed} failed");
                     return failed == 0 ? 0 : 1;
                 case ["lower"]:
@@ -42,11 +46,14 @@ internal static class Program {
                 case ["report"]:
                     Counter.Report(Counter.Source(root));
                     return 0;
+                case ["keyed"]:
+                    foreach(var k in Keyed.All(Counter.Source(root))) Console.WriteLine($"{(k.Made ? "dropped" : "       ")} {k.Path}:{k.Line} {k.Name} {k.Type}");
+                    return 0;
                 case ["moved"]: return Moves(root, "HEAD", null);
                 case ["moved", var commit]: return Moves(root, commit + "~1", commit);
                 case ["moved", var a, var b]: return Moves(root, a, b);
                 default:
-                    Console.Error.WriteLine("nothing, lower, report, moved, moved <commit> or moved <a> <b>");
+                    Console.Error.WriteLine("nothing, lower, report, keyed, moved, moved <commit> or moved <a> <b>");
                     return 2;
             }
         } catch(StructureException e) {

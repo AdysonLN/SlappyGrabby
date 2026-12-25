@@ -1,0 +1,162 @@
+# What's kept by an address and isn't made with ByAddress (source/ByAddress.cs), and why not.
+# Under each reason the fields it's for. A new field belongs here only when dropping the entry isn't enough, or comes too early.
+
+filled anew each frame, or each time it's worked out:
+  Plugin.stepAlive
+  Plugin.carryPosed
+  Plugin.carryCarriers
+  Plugin.carryFirstKinds
+  Plugin.carryTwoArmed
+  Plugin.carryArmsUsed
+  Plugin.carryBothArms
+  Plugin.carryAfterKissSeen
+  Plugin.shooterTips
+  Plugin.leftOutNow
+  Plugin.crouchedEarly
+  Plugin.offScreenNow
+  Plugin.deltaAlive
+  Plugin.freeSwung
+  Plugin.gposeOthersTaken
+  Plugin.handsPosedNow
+  Plugin.jointLimitActors
+  Plugin.kissSeen
+  Plugin.kissDone
+  Plugin.legMeasure
+  Plugin.leadPresent
+  Plugin.leashCancelled
+  Plugin.leashFistPosed
+  Plugin.measuredUsed
+  Plugin.oralPosedOn
+  Plugin.phonePlaced
+  Plugin.stickEnds
+  Plugin.phoneHolders
+  Plugin.handsWithPhone
+  Plugin.rpUnseen
+  Plugin.pairHasPart
+  Plugin.loosePosed
+  Plugin.climaxMoved
+  Plugin.strokeLifted
+  Plugin.strokeAdjusted
+  Plugin.titsBent
+  Plugin.titsOthers
+  Plugin.wandFelt
+  Plugin.watchedNow
+  Plugin.duoSigns
+  Plugin.soloPace
+  Plugin.moanStrokeRates
+
+another one takes its place each time, whole:
+  Plugin.autoHandledFound
+  Plugin.dpsAnal
+  Plugin.dpsFinger
+  Plugin.fingersInNow
+  Plugin.tailLedNow
+  Plugin.faceActivity
+
+filled anew each frame, only touched under its lock:
+  Plugin.eyeTargets
+  Plugin.eyeTargetsNext
+  Plugin.leashActorsWanted
+
+never anything in it:
+  Plugin.dpsFingerNone
+
+by skeleton, pose or bone: whose it was isn't known by it. Found again when the bones aren't as many, or emptied when it's full:
+  Plugin.carrySkeletons
+  Plugin.fightSkeletons
+  Plugin.faceKeptOf
+  Plugin.faceTellsOf
+  Plugin.faceBoneIndex
+  Plugin.restTurns
+  Plugin.gripBoneLocal
+  Plugin.jiggleBelow
+  Plugin.leashBoneCache
+  Plugin.mouthRows
+  Plugin.mouthLogged
+  Plugin.povHeadTrees
+  Plugin.softAxes
+  Plugin.softRests
+  Plugin.eyeBonesOf
+  Plugin.rpHandForms
+  Plugin.seatOffsets
+  Plugin.weaponLimbsIn
+  Plugin.holeFits
+
+by pose: what was last written there, good only while that's still what's on the bone:
+  Plugin.jiggleWritten
+  Plugin.looseWritten
+  Plugin.leashFaceWritten
+  Plugin.mouthWritten
+  Plugin.mouthWrittenNow
+  Plugin.mouthDrawn
+  Plugin.povWritten
+  Plugin.reactWritten
+  Plugin.ownToyWritten
+
+by what hangs on a leash, or its skeleton: only good in the frame it says:
+  Plugin.hungMovedFrame
+  Plugin.hungFollowed
+  Plugin.hungShifts
+  Plugin.phoneHung
+
+by a weapon's model, and forgotten when it wasn't there in a frame:
+  Plugin.weaponSeats
+
+by an animation's own control: whoever stopped it plays it on, those still there:
+  Plugin.lineUpFrozen
+  Plugin.timelinePaused
+  Plugin.seqSpeeds
+  Plugin.dpsSpeedOwn
+  Plugin.dpsSpeedWhose
+
+handed on by the one who had it, who's gone by then: out of GPose, or a copy that takes over (GposeStance.cs, Crouch.cs, SurfaceHands.cs, LeadWalk.cs). Sees itself that somebody isn't there:
+  Plugin.kissStances
+  Plugin.leanBodies
+  Plugin.oralLegs
+  Plugin.oralRuns
+  Plugin.gposeStanceMoved
+  Plugin.gposeCrouchLevels
+  Plugin.leans
+  Plugin.ropes
+  Plugin.balloons
+  Plugin.balloonAway
+
+from before GPose, for who's there in it: handed on once:
+  Plugin.dpsAnalBeforeGpose
+
+more than what's kept ends with them: the hold let go, the walk stopped, the copy, the model or the things in their hands taken away:
+  Plugin.held
+  Plugin.led
+  Plugin.handDps
+  Plugin.leashActors
+  Plugin.loose
+  Plugin.rpArms
+  Plugin.rpHeads
+
+ours for good: a body is another's after, and that's said when it's let go of (Presence.LetGo):
+  Plugin.looseBodies
+
+asked again each frame whether it's still them, drawn by the same model:
+  Plugin.measured
+
+what they shot is still on its way, or lies there, once they've gone:
+  Plugin.foreignShooters
+
+forgets by itself: left out for a while, no more:
+  Plugin.remoteToyRests
+  Plugin.rpRests
+
+who's there itself:
+  Presence.places
+  Presence.looked
+  Presence.idents
+  Occupants.there
+  Occupants.Gone
+  PresenceNotes.before
+  PresenceNotes.names
+
+by model: those let go of, till they aren't in the world any more:
+  RetiredModels.there
+
+only how many lately, in one voice that goes with whoever has it:
+  MoanVoice.partners
