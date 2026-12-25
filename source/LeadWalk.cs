@@ -1233,7 +1233,7 @@ public sealed partial class Plugin {
 
     private void CloneSay(string note) {
         cloneNote = note;
-        Log.Warning($"[NPC copy] {note}");
+        Log.Information($"[NPC copy] {note}");
     }
 
     private unsafe void StartClone(nint original, bool pair = false) {

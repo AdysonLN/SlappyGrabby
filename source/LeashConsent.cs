@@ -144,7 +144,7 @@ public sealed partial class Plugin {
                 if(remote.LeashAccepts.Count < 100 && e.ValueKind == JsonValueKind.String && e.GetString() is { Length: > 0 and <= 32 } one) remote.LeashAccepts.Add(one);
         var accepts = Lists(d, "lk", syncUid);
         if(accepts && !remote.LeashAcceptsMe) {
-            Log.Warning($"[leash] pair {remote.Uid} accepted your leash");
+            Log.Information($"[leash] pair {remote.Uid} accepted your leash");
             foreach(var line in leashLines)
                 if(remote.Owner != 0 && RemoteFor(line.Actor) == remote && leashWaitSaid.Remove(line.Actor))
                     Say($"[Slappy & Grabby] {NameOf(line.Actor)} accepted your leash.");
@@ -153,7 +153,7 @@ public sealed partial class Plugin {
         var denies = Lists(d, "ln", syncUid);
         if(denies && !remote.LeashDeniesMe && remote.Owner != 0) {
             // they said no: your leash comes off them
-            Log.Warning($"[leash] pair {remote.Uid} denied your leash - taking it off");
+            Log.Information($"[leash] pair {remote.Uid} denied your leash - taking it off");
             foreach(var line in leashLines.ToList())
                 if(RemoteFor(line.Actor) == remote) {
                     Say($"[Slappy & Grabby] {NameOf(line.Actor)} said no to your leash.");
@@ -201,7 +201,7 @@ public sealed partial class Plugin {
         var balloon = asked.Balloon;   // (a balloon: asked as carrying is - Carry's tick, Carry's auto-deny)
         if(balloon ? config.AutoDenyCarry && !config.DefCarryOk : config.AutoDenyLeash && !config.DefLeashOk) {
             leashDenied[leashAsking] = DateTime.UtcNow.AddSeconds(15);
-            if(LoggingOn) Log.Warning($"[leash] {name}: denied (auto)");
+            if(LoggingOn) Log.Information($"[leash] {name}: denied (auto)");
             leashAsking = string.Empty;
             return;
         }
@@ -214,18 +214,18 @@ public sealed partial class Plugin {
             else if(AutoPrefMakeForUid(leashAsking, name) is { } auto) { if(balloon) auto.CarryOk = true; else auto.LeashOk = true; }
             else (balloon ? balloonOnce : leashOnce).Add(leashAsking);
             Save();
-            Log.Warning($"[leash] {name}: accepted always");
+            Log.Information($"[leash] {name}: accepted always");
             leashAsking = string.Empty;
         }
         if(answer == ConsentChoice.Once) {
             (balloon ? balloonOnce : leashOnce).Add(leashAsking);
             (balloon ? balloonOnAt : leashOnAt)[leashAsking] = DateTime.UtcNow;
-            Log.Warning($"[leash] {name}: accepted once");
+            Log.Information($"[leash] {name}: accepted once");
             leashAsking = string.Empty;
         }
         if(answer == ConsentChoice.Deny) {
             leashDenied[leashAsking] = DateTime.UtcNow.AddSeconds(15);
-            Log.Warning($"[leash] {name}: denied");
+            Log.Information($"[leash] {name}: denied");
             leashAsking = string.Empty;
         }
     }

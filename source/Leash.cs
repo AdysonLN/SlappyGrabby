@@ -348,7 +348,7 @@ public sealed partial class Plugin {
             if(led.TryGetValue(LedKey(leashed), out var l)) l.YankPull = config.LeashYankStep;   // (only taken while you're walking)
             yankCount++;
             yankTo = leashed;
-            Log.Warning($"[leash] yank - {NameOf(leashed)}");
+            Log.Information($"[leash] yank - {NameOf(leashed)}");
         }
     }
 
@@ -375,7 +375,7 @@ public sealed partial class Plugin {
                 if(score >= 0 && (score < best || (score == best && key.Length < TimelineKey(yankAnimId).Length))) { best = score; yankAnimId = (ushort)id; }
             }
         }
-        Log.Warning($"[leash] yank animation: {(yankAnimId == 0 ? "none found" : $"{TimelineKey(yankAnimId)} ({yankAnimId})")}");
+        Log.Information($"[leash] yank animation: {(yankAnimId == 0 ? "none found" : $"{TimelineKey(yankAnimId)} ({yankAnimId})")}");
         return yankAnimId;
     }
 
@@ -440,7 +440,7 @@ public sealed partial class Plugin {
             if(wheel != 0) {
                 hit.Length = Math.Clamp(hit.Length + MathF.Sign(wheel) * 0.05f, LeashFree ? 0.1f : 0.3f, 1f);
                 hit.Relocating = true;
-                Log.Warning($"[leash] {NameOf(hit.Actor)}'s leash {hit.Length * 100:0}% (wheel {wheel})");
+                Log.Information($"[leash] {NameOf(hit.Actor)}'s leash {hit.Length * 100:0}% (wheel {wheel})");
                 if(leashLengthShown is { } now)
                     Dalamud.Bindings.ImGui.ImGui.GetForegroundDrawList().AddText(mouse + new Vector2(16, -18) * UiScale,
                         0xFFFFFFFF, $"{NameOf(now.Line.Actor)}'s leash: {now.Line.Length * 100:0}%  (Ctrl + wheel)");
@@ -650,7 +650,7 @@ public sealed partial class Plugin {
         if(config.LeashKneel && Objects.LocalPlayer is { } kneeler && selfVelocity.Length() < 0.4f &&
            ClipSpot(who, TypePart(leashCarrySkin), out var clipAt) && FistPoint(kneeler.Address, 1 - LeashHandleSide, out var handAt, out _) &&
            clipAt.Y < handAt.Y - config.LeashKneelBelow) {
-            Log.Warning($"[leash] kneeling to clip it on ({handAt.Y - clipAt.Y:0.00} m below the hand)");
+            Log.Information($"[leash] kneeling to clip it on ({handAt.Y - clipAt.Y:0.00} m below the hand)");
             GameCommand("/kneel");
         }
     }
@@ -742,13 +742,13 @@ public sealed partial class Plugin {
             Save();
             if(LeashFree) {
                 Say("[Slappy & Grabby] leash: free mode - nobody's walked along or slowed down.");
-                Log.Warning("[leash] mode free");
+                Log.Information("[leash] mode free");
                 return;
             }
             var cuffs = leashLines.Exists(l => TypePart(l.Skin) == "cuffs")
                 ? (LeashFront ? " (cuffed behind their back)" : " (cuffed in front)") : string.Empty;
             Say((LeashFront ? "[Slappy & Grabby] leash: you walk them in front of you." : "[Slappy & Grabby] leash: you pull them along behind you.") + cuffs);
-            Log.Warning($"[leash] mode {(LeashFront ? "in front" : "behind")}");
+            Log.Information($"[leash] mode {(LeashFront ? "in front" : "behind")}");
             return;
         }
         // holding hands: the next way of holding them (HoldPoses.cs)
@@ -824,7 +824,7 @@ public sealed partial class Plugin {
         RenumberLeashes();
         leashCarry = true;
         leashCarrySkin = line.Skin;
-        Log.Warning($"[leash] unclipped - {NameOf(actor)}");
+        Log.Information($"[leash] unclipped - {NameOf(actor)}");
     }
 
     /// <summary>Each leash on a spot of its own (spots can be left empty - one leash can be on a hand's 3rd): any on a
@@ -880,7 +880,7 @@ public sealed partial class Plugin {
             leashReachTo = 0;
             Say(leashLines.Count > 0 ? "[Slappy & Grabby] spare leash put away." : "[Slappy & Grabby] leash put away.");
             if(Chainy(TypePart(leashCarrySkin))) PlaySoundOf("chain_rattle", 2, self.Position + Vector3.UnitY, 0.7f);
-            Log.Warning("[leash] put away");
+            Log.Information("[leash] put away");
             return;
         }
         if(leashLines.Count >= LeashesPerHand * 2) { Say("[Slappy & Grabby] six leashes is all your hands can hold."); return; }
@@ -906,7 +906,7 @@ public sealed partial class Plugin {
         Say(leashLines.Count > 0 ? $"[Slappy & Grabby] another leash in hand ({leashLines.Count} on) - clip it on someone too."
             : "[Slappy & Grabby] leash in hand - hold the hold hands key, or Ctrl / Alt + click someone's throat, to clip it on.");
         SayIfNoLeashMinion(self.Address, 0);
-        Log.Warning("[leash] out - carried");
+        Log.Information("[leash] out - carried");
     }
 
     /// <summary>A leash clipped onto someone - its handle in the hand with the fewest leashes (the right, if even), or the
@@ -945,7 +945,7 @@ public sealed partial class Plugin {
         if(RemoteFor(who) != null && !LeashAcceptedBy(who)) SayLeashWaiting(who);   // (a pair: asked first - LeashConsent.cs)
         else Say($"[Slappy & Grabby] {NameOf(who)} is on your leash ({leashLines.Count} on) - /slappy leash for another one.");
         SayIfNoLeashMinion(self.Address, who);
-        Log.Warning($"[leash] clipped on - {NameOf(who)} ({(side == 0 ? "left" : "right")} hand)");
+        Log.Information($"[leash] clipped on - {NameOf(who)} ({(side == 0 ? "left" : "right")} hand)");
     }
 
     /// <summary>Every frame (UI): carrying the leash, Ctrl / Alt held - the throats in reach are marked; a click on one

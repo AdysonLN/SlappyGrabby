@@ -88,7 +88,7 @@ public sealed partial class Plugin {
         // (a sign already up that one hand can make: made with the phone's free hand, as it was)
         if(characterSign is { Kind: not Gesture.None, Duo: null } raised && PhoneGesture(raised.Kind) && SignShown(raised.Kind))
             phoneSign = phoneSign with { Kind = raised.Kind, Animate = raised.Animate, Face = raised.Face, Tongue = raised.Tongue };
-        Log.Warning("[phone] out");
+        Log.Information("[phone] out");
     }
 
     // ---- the phone's hand and the hands that hold: 0 left, 1 right
@@ -142,7 +142,7 @@ public sealed partial class Plugin {
         RemovePhoneLight();
         phoneCameraMode = -1;
         phonePivotKnown = false;
-        Log.Warning("[phone] put away");
+        Log.Information("[phone] put away");
     }
 
     // ------------------------------------------------------------------ the camera (UI thread)
@@ -204,8 +204,8 @@ public sealed partial class Plugin {
         if(phoneCam == 0) GlideSelfieDistance(turned, Math.Clamp(io.DeltaTime, 0, .1f));
         else GlidePhoneZoom(turned, Math.Clamp(io.DeltaTime, 0, .1f));
         phoneFovNow = Math.Clamp(phoneFovNow, PhoneFovLow, PhoneFovHigh);
-        if(notches != 0 || io.MouseWheel != 0)
-            Log.Warning(FormattableString.Invariant($"[phone] wheel {notches} (ImGui {io.MouseWheel}, ImGui has the mouse {io.WantCaptureMouse}) - view {fovBefore:0.###} -> {phoneFovNow:0.###}, least {CamFov(camera, 1):0.###} most {CamFov(camera, 2):0.###} added {CamFov(camera, 3):0.###}"));
+        if(LoggingOn && (notches != 0 || io.MouseWheel != 0))
+            Log.Debug(FormattableString.Invariant($"[phone] wheel {notches} (ImGui {io.MouseWheel}, ImGui has the mouse {io.WantCaptureMouse}) - view {fovBefore:0.###} -> {phoneFovNow:0.###}, least {CamFov(camera, 1):0.###} most {CamFov(camera, 2):0.###} added {CamFov(camera, 3):0.###}"));
         if(float.IsFinite(fovSet) && CamFov(camera, 1) != fovSet) fovMinWas = CamFov(camera, 1);   // (a camera profile changed it meanwhile)
         if(float.IsFinite(fovSet) && CamFov(camera, 2) != fovSet) fovMaxWas = CamFov(camera, 2);
         var fov = phoneFovNow;

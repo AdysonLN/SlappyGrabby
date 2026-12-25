@@ -129,7 +129,7 @@ public sealed partial class Plugin {
                     if(!slots.TryGetValue(name, out var slot)) { slot = slots[name] = cloud.Bones.Count; cloud.Bones.Add(name); }
                     cloud.Points.Add((rest.At, Vector3.UnitY, new[] { slot }, new[] { 1f }));
                 }
-            Log.Warning($"[leash] a minion's skin: {cloud.Points.Count} points from {all.Count} ({string.Join("; ", notes)})");
+            Log.Information($"[leash] a minion's skin: {cloud.Points.Count} points from {all.Count} ({string.Join("; ", notes)})");
         } catch(Exception ex) {
             Log.Warning($"[leash] reading a minion's skin failed ({ex.Message})");
         } finally {

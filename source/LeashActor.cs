@@ -390,7 +390,7 @@ public sealed partial class Plugin {
         if(penumbraStarted) {
             penumbraStarted = false;
             looseAgain = true;                           // (the props' too: RpWeapon.cs)
-            Log.Warning("[leash] Penumbra started again - every stand-in made again");
+            Log.Information("[leash] Penumbra started again - every stand-in made again");
             RemoveAllLeashActors();
             LeashOwnFailed = false;
             leashSkinsFailed.Clear();
@@ -462,7 +462,7 @@ public sealed partial class Plugin {
                     var collection = leashSkinCollections.TryGetValue(a.Skin, out var skinned) ? skinned : leashCollection;
                     var result = -1;   // (Penumbra not there: a try that failed, like any other)
                     try { result = PenumbraFunc<Guid, int, bool, int>("Penumbra.AssignTemporaryCollection.V5", collection, obj->ObjectIndex, true); } catch(Exception) { }
-                    Log.Warning($"[leash] object {obj->ObjectIndex}: Penumbra collection assigned ({result})");
+                    Log.Information($"[leash] object {obj->ObjectIndex}: Penumbra collection assigned ({result})");
                     // (not taken: asked again the next frames - a stand-in only just made isn't always one Penumbra can
                     // place yet - and only after that every Leviathan gets the files, for a while)
                     if(result is not 0 && ++a.AssignTries < 3) continue;
@@ -590,7 +590,7 @@ public sealed partial class Plugin {
         obj->SetPosition(at.X, at.Y + LeashActorLift, at.Z);
         lock(leashActorsLock)
             leashActors[key] = new LeashActor { Index = (ushort)index, Address = (nint)made, ObjectIndex = obj->ObjectIndex, Territory = territory, WantedAt = now, Skin = skin, Asked = asked, AskedAgainAt = now };
-        Log.Warning($"[leash] leash object made (object {obj->ObjectIndex}, kind {obj->ObjectKind}/{obj->SubKind}, model {leashModelChara}) for {NameOf(holder)}");
+        Log.Information($"[leash] leash object made (object {obj->ObjectIndex}, kind {obj->ObjectKind}/{obj->SubKind}, model {leashModelChara}) for {NameOf(holder)}");
         if(BrioHere()) KeepOutOfBrio(leashActors[key]);   // (only with Brio loaded: nobody else lists them)
     }
 
@@ -633,7 +633,7 @@ public sealed partial class Plugin {
         lock(leashActorsLock) leashActors.Remove(key);
         KindBack(a);   // (the game takes it away by its kind)
         DeleteCloneIndex(a.Index, a.Address);
-        Log.Warning($"[leash] leash object {a.ObjectIndex} taken away");
+        Log.Information($"[leash] leash object {a.ObjectIndex} taken away");
     }
 
     private void RemoveAllLeashActors() {
@@ -676,7 +676,7 @@ public sealed partial class Plugin {
             var added = PenumbraFunc<string, Guid, Dictionary<string, string>, string, int, int>("Penumbra.AddTemporaryMod.V5", LeashModTag, collection, paths, string.Empty, 99);
             if(added != 0) { Log.Warning($"[leash] skin {skin}: Penumbra didn't take its files ({added})"); LeashSkinFails(skin); DropLeashCollection(collection); return false; }
             leashSkinCollections[skin] = collection;
-            Log.Warning($"[leash] skin {skin}: Penumbra collection {collection}");
+            Log.Information($"[leash] skin {skin}: Penumbra collection {collection}");
             return true;
         } catch(Exception ex) {
             Log.Warning($"[leash] skin {skin} couldn't be made ({ex.Message})");
@@ -715,7 +715,7 @@ public sealed partial class Plugin {
         filesAhead.Later(() => { leashWritten.NoMaterials(folder, SkinFileName(oldest)); return true; });
         leashSkinCollections.Remove(oldest);
         leashSkinWantedAt.Remove(oldest);
-        Log.Warning($"[leash] skin {oldest}: not in use - let go of, to make room");
+        Log.Information($"[leash] skin {oldest}: not in use - let go of, to make room");
         return true;
     }
 
@@ -775,7 +775,7 @@ public sealed partial class Plugin {
             var list = new System.Text.StringBuilder();
             if(model != null && model->BoneList != null)
                 for(var i = 0; i < model->BoneCount; i++) list.Append(((ushort*)model->BoneList)[i]).Append(' ');
-            Log.Warning($"[leash] cum stand-in {a.Index}: skeleton {skFile} ({poseBones} bones in its pose, {(sk != null ? sk->PartialSkeletonCount : 0)} partials); model bones {(model != null ? model->BoneCount : -1)}: {list}");
+            Log.Information($"[leash] cum stand-in {a.Index}: skeleton {skFile} ({poseBones} bones in its pose, {(sk != null ? sk->PartialSkeletonCount : 0)} partials); model bones {(model != null ? model->BoneCount : -1)}: {list}");
         } catch(Exception e) { Log.Warning($"[leash] dump failed: {e.Message}"); }
     }
 
@@ -870,7 +870,7 @@ public sealed partial class Plugin {
             }
             leashCollection = collection;
             var added = PenumbraFunc<string, Guid, Dictionary<string, string>, string, int, int>("Penumbra.AddTemporaryMod.V5", LeashModTag, collection, paths, string.Empty, 99);
-            Log.Warning(FormattableString.Invariant($"[leash] files ready, Penumbra collection {collection} ({added}): written in {written.Ms:0.0} ms off the game's thread, Penumbra's part {System.Diagnostics.Stopwatch.GetElapsedTime(from).TotalMilliseconds:0.0} ms on it"));
+            Log.Information(FormattableString.Invariant($"[leash] files ready, Penumbra collection {collection} ({added}): written in {written.Ms:0.0} ms off the game's thread, Penumbra's part {System.Diagnostics.Stopwatch.GetElapsedTime(from).TotalMilliseconds:0.0} ms on it"));
             leashFilesReady = added == 0;
             if(!leashFilesReady) LeashOwnFailed = true;
             return leashFilesReady;
@@ -891,7 +891,7 @@ public sealed partial class Plugin {
         leashModAll = false;
         if(leashCollection == Guid.Empty) leashFilesReady = false;   // (no collection of its own was made then: tried again)
         foreach(var (key, a) in leashActors.ToList()) RemoveLeashActor(key, a);
-        Log.Warning("[leash] files off every Wind-Up Leviathan again - each stand-in its own");
+        Log.Information("[leash] files off every Wind-Up Leviathan again - each stand-in its own");
     }
 
     /// <summary>(The per-object collection refused:) the files for every Wind-Up Leviathan on your screen.</summary>

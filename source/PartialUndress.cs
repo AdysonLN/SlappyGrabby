@@ -193,12 +193,12 @@ public sealed partial class Plugin {
         Vector3 at, Vector3 facing, ushort race, Dictionary<string, string> parents,
         Dictionary<string, (bool Enabled, int Priority, Dictionary<string, List<string>> Options, bool Inherited, bool Temporary)> settings, string root, HashSet<string> locked,
         string why) {
-        if(FindPiece(models, at, facing, race, parents) is not var (index, parts, mdl)) { Log.Warning("[undress] partial: no gear under the hand - the whole slot"); return null; }
+        if(FindPiece(models, at, facing, race, parents) is not var (index, parts, mdl)) { Log.Information("[undress] partial: no gear under the hand - the whole slot"); return null; }
         var hit = models[index];
         var (equip, slot, letter) = GearModels[hit.Model];
         var switchable = Switchable(mdl, parts, letter);
         var where = $"{Path.GetFileName(hit.File)} {(switchable.Count > 0 ? string.Join("+", switchable) : "main piece")}";
-        if(switchable.Count == 0) { Log.Warning($"[undress] partial: hand on {where} - the whole slot"); return null; }
+        if(switchable.Count == 0) { Log.Information($"[undress] partial: hand on {where} - the whole slot"); return null; }
         var mods = new Dictionary<string, (ModMeta Meta, int Priority, Dictionary<string, List<string>> Options, bool Temporary)>();
         var unread = new List<string>();
         foreach(var (dir, s) in settings) {
@@ -209,11 +209,11 @@ public sealed partial class Plugin {
         var piece = new PartialPiece(equip, hit.Id, hit.Variant, race);
         var vanilla = VanillaImc(equip, hit.Id, hit.Variant);
         if(PickOption(mods, piece, switchable, locked, vanilla, WeighModel(mdl, parts, hit.Attributes, letter)) is not { } pick) {
-            Log.Warning($"[undress] partial: hand on {where} - no mod option hides it, the whole slot");
-            Log.Warning($"[undress] partial: why: {ExplainMiss(mods, piece, switchable, locked, vanilla)} | mods root '{root}', on but unreadable: {string.Join(", ", unread)} | {why}");
+            Log.Information($"[undress] partial: hand on {where} - no mod option hides it, the whole slot");
+            Log.Information($"[undress] partial: why: {ExplainMiss(mods, piece, switchable, locked, vanilla)} | mods root '{root}', on but unreadable: {string.Join(", ", unread)} | {why}");
             return null;
         }
-        Log.Warning($"[undress] partial: hand on {where} - {pick.ModName} / {pick.Group} / {pick.Option} {(pick.On ? "on" : "off")}{(pick.Previous != null ? $" (was {pick.Previous})" : "")} hides {pick.Attribute}" +
+        Log.Information($"[undress] partial: hand on {where} - {pick.ModName} / {pick.Group} / {pick.Option} {(pick.On ? "on" : "off")}{(pick.Previous != null ? $" (was {pick.Previous})" : "")} hides {pick.Attribute}" +
             $" ({(pick.Cost >= PieceCost ? $"{pick.Cost / PieceCost} other piece(s) with it" : "nothing else")})");
         return new PartialOption(slot, hit.Model, pick.Mod, pick.ModName, pick.Group, pick.GroupId, pick.Option, pick.OptionId, pick.On, pick.NamesSafe, pick.Attribute, hit.File,
             mdl.Attributes, pick.Previous, pick.PreviousId);
@@ -544,7 +544,7 @@ public sealed partial class Plugin {
             // (set that way meanwhile - a design applied while asking: nothing to switch, nothing to put back)
             if((current.Item3.FirstOrDefault(g => string.Equals(g.Key, part.Group, StringComparison.OrdinalIgnoreCase)).Value?.Contains(part.Option) ?? false) == part.On) {
                 Say($"[Slappy & Grabby] that part of your {UndressName(part.Slot)} is already off.");
-                Log.Warning($"[undress] partial: {part.ModName} / {part.Group} / {part.Option} already {(part.On ? "on" : "off")}");
+                Log.Information($"[undress] partial: {part.ModName} / {part.Group} / {part.Option} already {(part.On ? "on" : "off")}");
                 return true;
             }
             // whose setting the option goes into: none there - a new one of ours; ours, or Glamourer's - switched inside
@@ -608,7 +608,7 @@ public sealed partial class Plugin {
             partialWatch = (part.Model, part.Attribute, part.File, part.Attributes, DateTime.UtcNow.AddSeconds(5));
             Count(ref config.StatUndressed);
             Say($"[Slappy & Grabby] part of your {UndressName(part.Slot)} came off ({by}) - /slappy redress puts everything back.");
-            Log.Warning($"[undress] partial: {part.ModName} / {part.Group} / {part.Option} {(part.On ? "on" : "off")}{(part.Previous != null ? $" (was {part.Previous})" : "")} ({by}, in {owner}'s setting)");
+            Log.Information($"[undress] partial: {part.ModName} / {part.Group} / {part.Option} {(part.On ? "on" : "off")}{(part.Previous != null ? $" (was {part.Previous})" : "")} ({by}, in {owner}'s setting)");
         } catch(Exception ex) {
             Say("[Slappy & Grabby] partial undressing needs Penumbra - it isn't there (or is too old).");
             Log.Warning($"[undress] partial: Penumbra: {ex.Message}");
@@ -633,7 +633,7 @@ public sealed partial class Plugin {
                     if(step != PutBack.SwitchBack) continue;
                     var back = Undo(collection, s.Mod, s.GroupId, s.Group, s.OptionId, s.Option, s.On, s.Previous, s.PreviousId, s.Inherit, PartialOwners[holder], holder);
                     if(back != 0) takenOver.Add($"{s.ModName} ({holder})");
-                    Log.Warning($"[undress] partial: {s.ModName} / {s.Group} / {s.Option} back in {holder}'s setting (Penumbra {back})");
+                    Log.Information($"[undress] partial: {s.ModName} / {s.Group} / {s.Option} back in {holder}'s setting (Penumbra {back})");
                 } catch(Exception ex) {
                     Log.Warning($"[undress] partial: {s.ModName} not put back: {ex.Message}");
                 }
@@ -642,7 +642,7 @@ public sealed partial class Plugin {
                 // (only settings made with our key go; 1: none left - Penumbra drops them on a mod reload -, 2: collection gone)
                 var result = Interface.GetIpcSubscriber<Guid, int, int>("Penumbra.RemoveAllTemporaryModSettings.V5").InvokeFunc(collection, PartialKey);
                 if(result is 0 or 1 or 2) foreach(var s in switches) partialSwitches.Remove(s);
-                Log.Warning($"[undress] partial: mod options back (Penumbra {result})");
+                Log.Information($"[undress] partial: mod options back (Penumbra {result})");
             } catch(Exception ex) {
                 foreach(var s in switches) partialSwitches.Remove(s);   // (no Penumbra: its temporary settings went with it)
                 Log.Warning($"[undress] partial: Penumbra: {ex.Message}");

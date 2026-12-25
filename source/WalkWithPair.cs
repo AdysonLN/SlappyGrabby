@@ -114,7 +114,7 @@ public sealed partial class Plugin {
         var went = FlatDistance(me, from);
         if(went is < 1f or > 8f) return;
         longJumpReach = longJumpReach * 0.6f + went * 0.4f;
-        Log.Warning($"[walk] running jump went {went:0.0} m - reach now {longJumpReach:0.0} m");
+        Log.Information($"[walk] running jump went {went:0.0} m - reach now {longJumpReach:0.0} m");
     }
 
     private void StartWalkHook() {
@@ -147,7 +147,7 @@ public sealed partial class Plugin {
                 var added = *sumLeft != preLeft || *sumForward != preForward || *sumTurnLeft != preTurn;
                 if(added && (DateTime.UtcNow - additiveSaidAt).TotalSeconds > 2) {
                     additiveSaidAt = DateTime.UtcNow;
-                    Log.Warning($"[walk] additive pass: before (forward {preForward:0.00} left {preLeft:0.00} turn {preTurn:0.00}) after (forward {*sumForward:0.00} left {*sumLeft:0.00} turn {*sumTurnLeft:0.00}) - mouse walk {mouseWalk}, auto-run {autoRunning}");
+                    Log.Information($"[walk] additive pass: before (forward {preForward:0.00} left {preLeft:0.00} turn {preTurn:0.00}) after (forward {*sumForward:0.00} left {*sumLeft:0.00} turn {*sumTurnLeft:0.00}) - mouse walk {mouseWalk}, auto-run {autoRunning}");
                 }
                 // what this pass adds is yours too (auto-run comes through here - the game's own "is auto-running" didn't
                 // say so): turned on - you take the lead; on from before they took the lead - let go of while you follow
@@ -158,13 +158,13 @@ public sealed partial class Plugin {
                 if(addingOn && !additiveWas) {
                     additiveFrom = DateTime.UtcNow;
                     if(!onPairLeash) ClaimLead();
-                    if(followingPair) Log.Warning($"[lead] you started moving (auto-run / mouse: forward {*sumForward - preForward:0.00}) - you take the lead");
+                    if(followingPair) Log.Information($"[lead] you started moving (auto-run / mouse: forward {*sumForward - preForward:0.00}) - you take the lead");
                 }
                 additiveWas = addingOn;
                 var letGo = followingPair && ((addingOn && additiveFrom < followingSince) || (userInputWas && userInputFrom < followingSince));
                 if(followingPair && addsNow && (DateTime.UtcNow - additiveSaidAt).TotalSeconds > 1) {
                     additiveSaidAt = DateTime.UtcNow;
-                    Log.Warning($"[walk] following - the additive pass adds (forward {*sumForward - preForward:0.00} left {*sumLeft - preLeft:0.00}) - {(letGo ? "let go of" : "kept")}");
+                    Log.Information($"[walk] following - the additive pass adds (forward {*sumForward - preForward:0.00} left {*sumLeft - preLeft:0.00}) - {(letGo ? "let go of" : "kept")}");
                 }
                 if(addsNow && letGo) { *sumLeft = preLeft; *sumForward = preForward; *sumTurnLeft = preTurn; }
                 return;
@@ -182,7 +182,7 @@ public sealed partial class Plugin {
             var userInput = *sumLeft != 0 || *sumForward != 0 || (*sumTurnLeft != 0 && !approaching) || (mouseWalk && !approaching) || autoRunning;
             // on a pair's leash: your keys / stick / auto-run don't move you (they lead - let go of all frees you)
             if(leashedByPair || carriedLocked) {
-                if(userInput && !leashedSaid) { leashedSaid = true; Log.Warning("[leash] on a pair's leash - your movement is theirs (let go of all to slip off)"); }
+                if(userInput && !leashedSaid) { leashedSaid = true; Log.Information("[leash] on a pair's leash - your movement is theirs (let go of all to slip off)"); }
                 *sumLeft = 0; *sumForward = 0; *sumTurnLeft = 0;
                 userInput = false;
             } else leashedSaid = false;
@@ -190,7 +190,7 @@ public sealed partial class Plugin {
                 if(userInput && !userInputWas) {   // (a press: you take the lead - not on a leash)
                     userInputFrom = DateTime.UtcNow;
                     if(!onPairLeash) ClaimLead();
-                    if(followingPair) Log.Warning($"[lead] you pressed (forward {*sumForward:0.00} left {*sumLeft:0.00} turn {*sumTurnLeft:0.00}, both mouse buttons {mouseWalk}, auto-run {autoRunning}) - you take the lead");
+                    if(followingPair) Log.Information($"[lead] you pressed (forward {*sumForward:0.00} left {*sumLeft:0.00} turn {*sumTurnLeft:0.00}, both mouse buttons {mouseWalk}, auto-run {autoRunning}) - you take the lead");
                 }
                 userInputWas = userInput;
             }
@@ -198,14 +198,14 @@ public sealed partial class Plugin {
             else if(gameFollowStopFrames > 0) {
                 gameFollowStopFrames--;
                 *sumForward = 1f;
-                if(gameFollowStopFrames == 0) Log.Warning("[walk] a step taken - that stops the game's /follow");
+                if(gameFollowStopFrames == 0) Log.Information("[walk] a step taken - that stops the game's /follow");
                 return;
             }
             if(userInput) {
                 // following a pair, with keys / auto-run held from before they took the lead: let go of - you walk after them
                 if(followingPair && userInputFrom < followingSince) {
                     *sumLeft = 0; *sumForward = 0; *sumTurnLeft = 0;
-                    if(!heldSaid) { heldSaid = true; Log.Warning("[lead] they took the lead - your held movement is let go of (press again to lead)"); }
+                    if(!heldSaid) { heldSaid = true; Log.Information("[lead] they took the lead - your held movement is let go of (press again to lead)"); }
                 }
                 else { userMovedAt = DateTime.UtcNow; return; }
             }
@@ -213,12 +213,12 @@ public sealed partial class Plugin {
             // (your keys / stick just now: a moment before steering again - short, so after getting yourself unstuck you
             // set off with them at once)
             if(walkTarget is not { } target || (DateTime.UtcNow - userMovedAt).TotalSeconds < 0.5) {
-                if(approaching && (DateTime.UtcNow - approachWhyAt).TotalSeconds > 1) { approachWhyAt = DateTime.UtcNow; Log.Warning($"[hands] walking over: not steering ({(walkTarget == null ? "no target" : "you moved just now")})"); }
+                if(approaching && (DateTime.UtcNow - approachWhyAt).TotalSeconds > 1) { approachWhyAt = DateTime.UtcNow; Log.Information($"[hands] walking over: not steering ({(walkTarget == null ? "no target" : "you moved just now")})"); }
                 return;
             }
             // (only where the game itself would read movement input now)
             if(walkInput1 == null || walkInput2 == null || walkInput1(self) == 0 || walkInput2(self) == 0) {
-                if(!blockedSaid || (approaching && (DateTime.UtcNow - approachWhyAt).TotalSeconds > 1)) { blockedSaid = true; approachWhyAt = DateTime.UtcNow; Log.Warning("[walk] the game isn't taking movement input now"); }
+                if(!blockedSaid || (approaching && (DateTime.UtcNow - approachWhyAt).TotalSeconds > 1)) { blockedSaid = true; approachWhyAt = DateTime.UtcNow; Log.Information("[walk] the game isn't taking movement input now"); }
                 return;
             }
             blockedSaid = false;
@@ -239,7 +239,7 @@ public sealed partial class Plugin {
                         *sumTurnLeft = Math.Clamp(stand * 3f, -1f, 1f);
                         if((DateTime.UtcNow - facingSaidAt).TotalSeconds > 1) {
                             facingSaidAt = DateTime.UtcNow;
-                            Log.Warning($"[walk] turning on the spot: face {facing * 57.3f:0} now {me.Rotation * 57.3f:0} (turn {*sumTurnLeft:0.00})");
+                            Log.Information($"[walk] turning on the spot: face {facing * 57.3f:0} now {me.Rotation * 57.3f:0} (turn {*sumTurnLeft:0.00})");
                         }
                     }
                 }
@@ -267,7 +267,7 @@ public sealed partial class Plugin {
             if(!float.IsNaN(facing) && offFacing > 1.75f && distance > 1.2f) {
                 if((DateTime.UtcNow - facingSaidAt).TotalSeconds > 1) {
                     facingSaidAt = DateTime.UtcNow;
-                    Log.Warning($"[walk] {distance:0.0} m to go, {offFacing * 57.3f:0} off the facing - turning to go (not backpedalling)");
+                    Log.Information($"[walk] {distance:0.0} m to go, {offFacing * 57.3f:0} off the facing - turning to go (not backpedalling)");
                 }
             } else if(!float.IsNaN(facing)) {
                 var turn = WrapPi(facing - me.Rotation);
@@ -276,12 +276,12 @@ public sealed partial class Plugin {
                 if(MathF.Cos(relative) < 0.95f) *haveBackwardOrStrafe = 1;
                 if((DateTime.UtcNow - facingSaidAt).TotalSeconds > 1) {
                     facingSaidAt = DateTime.UtcNow;
-                    Log.Warning($"[walk] keep facing: face {facing * 57.3f:0} now {me.Rotation * 57.3f:0} (turn {*sumTurnLeft:0.00}), going {relative * 57.3f:0} off it, " +
+                    Log.Information($"[walk] keep facing: face {facing * 57.3f:0} now {me.Rotation * 57.3f:0} (turn {*sumTurnLeft:0.00}), going {relative * 57.3f:0} off it, " +
                         $"left {*sumLeft:0.00} forward {*sumForward:0.00} strafe/back {*haveBackwardOrStrafe}");
                 }
             }
             lastSteeredAt = DateTime.UtcNow;
-            if(!steerSaid) { steerSaid = true; Log.Warning($"[walk] steering: {distance:0.0} m to go, left {*sumLeft:0.00} forward {*sumForward:0.00} (legacy {LegacyMovement()})"); }
+            if(!steerSaid) { steerSaid = true; Log.Information($"[walk] steering: {distance:0.0} m to go, left {*sumLeft:0.00} forward {*sumForward:0.00} (legacy {LegacyMovement()})"); }
         } catch(Exception ex) {
             Log.Error(ex, "Walking with a pair failed - off till reloaded.");
             walkProblem = "Walking with a pair failed and was switched off - reload the plugin to try again. See /xllog.";
@@ -323,7 +323,7 @@ public sealed partial class Plugin {
             for(var mode = 1; mode <= 4; mode++) if(MathF.Abs(WrapPi(YawFromCamera(mode, dirH) - seen)) < 0.12f) { match = mode; break; }
             if(match != 0) {
                 if(match == cameraYawVote) cameraYawVotes++; else { cameraYawVote = match; cameraYawVotes = 1; }
-                if(cameraYawVotes >= 10 && cameraYawMode != match) { cameraYawMode = match; Log.Warning($"[walk] camera facing learned (way {match})"); }
+                if(cameraYawVotes >= 10 && cameraYawMode != match) { cameraYawMode = match; Log.Information($"[walk] camera facing learned (way {match})"); }
             }
             return seen;
         }
@@ -645,7 +645,7 @@ public sealed partial class Plugin {
         gameFollowAskedAt = DateTime.UtcNow;
         gameFollowStillSince = DateTime.UtcNow;
         gameFollowStopFrames = 0;
-        Log.Warning($"[walk] /follow - {why}");
+        Log.Information($"[walk] /follow - {why}");
     }
 
     private void StopGameFollow(string why) {
@@ -653,9 +653,9 @@ public sealed partial class Plugin {
         if(gameFollowing == 0) return;
         gameFollowing = 0;
         // (your keys stopped it already: nothing more)
-        if((DateTime.UtcNow - userMovedAt).TotalSeconds < 0.5) { Log.Warning($"[walk] /follow over ({why}) - you moved yourself"); return; }
+        if((DateTime.UtcNow - userMovedAt).TotalSeconds < 0.5) { Log.Information($"[walk] /follow over ({why}) - you moved yourself"); return; }
         gameFollowStopFrames = 1;
-        Log.Warning($"[walk] /follow over ({why}) - a step stops it");
+        Log.Information($"[walk] /follow over ({why}) - a step stops it");
     }
 
     /// <summary>(Every frame) The target /follow took: yours back a moment later.</summary>
@@ -875,7 +875,7 @@ public sealed partial class Plugin {
     private void WalkWhy(string why) {
         if(why == walkWhyWas) return;
         walkWhyWas = why;
-        Log.Warning($"[walk] with a pair: {why}");
+        Log.Information($"[walk] with a pair: {why}");
     }
 
     /// <summary>Walking somewhere but not getting anywhere (a ledge, a fence): jump - the game's own Jump.</summary>
@@ -1009,8 +1009,8 @@ public sealed partial class Plugin {
     private unsafe bool UpdateGrabApproach() {
         if(press is not { Grabbing: true, Approaching: true }) approachSaid = false;
         if(press is not { Grabbing: true, Approaching: true } p || walkHook == null || Objects.LocalPlayer is not { } me || SelfRiding() || !ObjectAlive(p.Target.Actor)) return false;
-        if(userMovedAt > p.ApproachAt.AddSeconds(0.15)) { p.Approaching = false; Log.Warning("[hands] you moved yourself - not walking over any more"); return false; }
-        if(!approachSaid) { approachSaid = true; Log.Warning($"[hands] walking over to {NameOf(p.Target.Actor)} ({FlatDistance(ActorAt(p.Target.Actor), me.Position):0.0} m)"); }
+        if(userMovedAt > p.ApproachAt.AddSeconds(0.15)) { p.Approaching = false; Log.Information("[hands] you moved yourself - not walking over any more"); return false; }
+        if(!approachSaid) { approachSaid = true; Log.Information($"[hands] walking over to {NameOf(p.Target.Actor)} ({FlatDistance(ActorAt(p.Target.Actor), me.Position):0.0} m)"); }
         // where the part is now (moved on with them) - and the side of it your hand comes at it from: its outside (in
         // front of a breast, behind a cheek); stood that far off it, facing it
         var part = p.Target.Centre + (ActorAt(p.Target.Actor) - p.ActorAtPress);
@@ -1109,7 +1109,7 @@ public sealed partial class Plugin {
     private void LeadWhy(nint who, string why) {
         if(leadWhyWas.TryGetValue(who, out var was) && was == why) return;
         leadWhyWas[who] = why;
-        Log.Warning($"[walk] leading object {ObjectPlace(who)}: {why}");   // (-1: gone since)
+        Log.Information($"[walk] leading object {ObjectPlace(who)}: {why}");   // (-1: gone since)
     }
 
     internal static unsafe bool WalkToggleOn() {
@@ -1122,7 +1122,7 @@ public sealed partial class Plugin {
         remote.Watching = null;
         if(!d.TryGetProperty("l", out var list) || list.ValueKind != System.Text.Json.JsonValueKind.Array || Objects.LocalPlayer is not { } self) { remote.Lead = null; return; }
         var mine = CharacterIdent(self.Name.TextValue, self.HomeWorld.RowId);
-        if(remote.Lead == null) Log.Warning($"[walk] a pair sends walking data ({list.GetArrayLength()} led) - for you: {list.EnumerateArray().Any(e => e.ValueKind == System.Text.Json.JsonValueKind.Object && Str(e, "to") == mine)}");
+        if(remote.Lead == null) Log.Information($"[walk] a pair sends walking data ({list.GetArrayLength()} led) - for you: {list.EnumerateArray().Any(e => e.ValueKind == System.Text.Json.JsonValueKind.Object && Str(e, "to") == mine)}");
         LeadInfo? forMe = null;
         foreach(var e in list.EnumerateArray()) {
             if(e.ValueKind != System.Text.Json.JsonValueKind.Object) continue;
