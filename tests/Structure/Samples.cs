@@ -1,0 +1,121 @@
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+
+namespace GrabbySlappy.Tests;
+
+/// <summary>The counter and the move check themselves, on made-up source: what's planted is found.</summary>
+internal static class Samples {
+    private const string Game = "namespace FFXIVClientStructs { public struct GameObject { public int Index; } }";
+    private const string Hands = """
+        namespace GrabbySlappy;
+        public sealed unsafe partial class Plugin {
+            private const int Most = 4;
+            private int holds;
+            private static float reach = 1f;
+            private int Kept { get; set; }
+            private int Asked => holds;
+            private event System.Action? Changed;
+            private void Grab(nint who) { holds++; Changed?.Invoke(); ((FFXIVClientStructs.GameObject*)who)->Index = Kept; }
+        }
+        """;
+    private const string Phone = """
+        using System.Threading.Tasks;
+        namespace GrabbySlappy;
+        public sealed unsafe partial class Plugin {
+            private void Call() { Task.Run(() => { }); Run(); reach = 2f; }
+            private void Run() { int own = 1; var bytes = (byte*)&own; }
+            private sealed class Window(Plugin plugin) { public int Holds => plugin.holds; }
+        }
+        """;
+
+    private static Dictionary<string, int> Counts(params (string Path, string Text)[] files) {
+        var here = Path.GetDirectoryName(typeof(object).Assembly.Location)!;
+        MetadataReference[] system = [MetadataReference.CreateFromFile(typeof(object).Assembly.Location), MetadataReference.CreateFromFile(Path.Combine(here, "System.Runtime.dll"))];
+        var options = new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, allowUnsafe: true, nullableContextOptions: NullableContextOptions.Enable);
+        var game = CSharpCompilation.Create("FFXIVClientStructs", [CSharpSyntaxTree.ParseText(Game)], system, options);
+        var trees = files.Select(f => (f.Path, Tree: CSharpSyntaxTree.ParseText(f.Text, path: f.Path))).ToList();
+        var all = CSharpCompilation.Create("sample", trees.Select(t => t.Tree), [.. system, game.ToMetadataReference()], options);
+        foreach(var wrong in all.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error)) Program.Check("the sample compiles", false, wrong);
+        return Counter.Count(new(all, trees)).ToDictionary(c => c.Name, c => c.Total);
+    }
+
+    private static string Said(Dictionary<string, int> counts) => string.Join(" ", counts.Values);
+
+    public static void Run() {
+        Count();
+        Move();
+    }
+
+    private static void Count() {
+        var counts = Counts(("Hands.cs", Hands), ("Phone.cs", Phone));
+        // (4 fields: holds, reach, Kept, Changed; 2 of them named in Phone.cs)
+        Program.Check("the numbers of the sample", Said(counts) == "4 2 2 0 0 1 1 0", Said(counts));
+        var limits = counts.Select(c => $"{c.Key}: {c.Value}").Prepend("# a comment: 3").ToList();
+        Program.Check("at its limits it passes", Counter.Against(limits, counts).All(c => c.Ok));
+
+        void Rises(string what, string name, params (string Path, string Text)[] files) {
+            var over = Counter.Against(limits, Counts(files)).Where(c => !c.Ok).Select(c => c.What).ToList();
+            Program.Check($"{what} fails", over.Contains(name), string.Join(", ", over));
+        }
+        (string, string) phone = ("Phone.cs", Phone);
+        Rises("a planted field", "Plugin fields", ("Hands.cs", Hands.Replace("private int holds;", "private int holds; private bool planted;")), phone);
+        Rises("a planted property that keeps something", "Plugin fields", ("Hands.cs", Hands.Replace("private int holds;", "private int holds; private bool Planted { get; set; }")), phone);
+        Rises("a field another file now uses too", "Plugin fields used in other files", ("Hands.cs", Hands), ("Phone.cs", Phone.Replace("reach = 2f;", "reach = 2f; Kept = 1;")));
+        Rises("another part of Plugin", "partial files", ("Hands.cs", Hands), phone, ("More.cs", "namespace GrabbySlappy; public sealed partial class Plugin { }"));
+        Rises("another part in Forward", "partial files in Forward", ("Hands.cs", Hands), phone, ("Forward/More.cs", "namespace GrabbySlappy; public sealed partial class Plugin { }"));
+        Rises("a hook made", "HookFromAddress", ("Hands.cs", Hands), phone, ("More.cs", "class Dalamud { public void HookFromAddress<T>(nint at) { } } class Hooks { void Make() => new Dalamud().HookFromAddress<int>(1); }"));
+        Rises("a task", "Task.Run", ("Hands.cs", Hands), phone, ("More.cs", "class More { void Work() => System.Threading.Tasks.Task.Run(() => { }); }"));
+        Rises("a cast of an address", "casts of an address", ("Hands.cs", Hands), phone, ("More.cs", "unsafe class More { int Of(nint who) => ((FFXIVClientStructs.GameObject*)(who + 8))->Index; }"));
+        // (its fields are private: internal ones, so another class can ask for them)
+        var open = Hands.Replace("private int holds", "internal int holds");
+        Rises("asking the old Plugin", "uses of old.", ("Hands.cs", open), phone, ("More.cs", "namespace GrabbySlappy; class More(Plugin old) { int Of() => old.holds; }"));
+        Rises("asking it under another name", "uses of old.", ("Hands.cs", open), phone, ("More.cs", "namespace GrabbySlappy; class More(Plugin plugin) { int Of() => plugin.holds; }"));
+
+        Program.Check("a number without a limit fails", Counter.Against(limits.Skip(2), counts).Any(c => !c.Ok));
+        Program.Check("a limit nothing counts fails", Counter.Against(limits.Append("Plugin feilds: 3"), counts).Any(c => !c.Ok));
+        var lowered = Counter.Lowered(["# a comment: 3", "Plugin fields: 9", "Task.Run: 0"], counts);
+        Program.Check("lower writes only what fell", lowered.SequenceEqual(["# a comment: 3", "Plugin fields: 4", "Task.Run: 0"]), string.Join(" / ", lowered));
+    }
+
+    private static Moved.Result Compare((string Path, string Text)[] before, params (string Path, string Text)[] after) => Moved.Compare(before.ToDictionary(f => f.Path, f => f.Text), after.ToDictionary(f => f.Path, f => f.Text));
+
+    private static void Move() {
+        const string step = """
+                // (a pat, not a slap)
+                private void Step(int by) {
+                    if(by > 0) at += by * 2;
+                    Tell("far  away");
+                }
+            """;
+        const string rest = """
+                private int at;
+                private void Tell(string what) { }
+                private static readonly float[] Turns = { 0.1f, 0.2f };
+            """;
+        string Part(params string[] members) => $"namespace GrabbySlappy;\npublic partial class Plugin {{\n{string.Join("\n", members)}\n}}\n";
+        string Class(string name, params string[] members) => $"namespace GrabbySlappy;\ninternal sealed class {name}(Plugin old) {{\n{string.Join("\n", members)}\n}}\n";
+        (string, string)[] before = [("source/Plugin.cs", Part(step, rest))];
+
+        void Shows(string what, Moved.Result result, int shown, params string[] lines) =>
+            Program.Check(what, result.Shown == shown && lines.All(l => result.Lines.Any(r => r.Contains(l))), string.Join(" / ", result.Lines));
+
+        Shows("moved to another file, spaces changed: nothing shown", Compare(before, ("source/Plugin.cs", Part(rest)), ("source/Step.cs", Part(step.Replace("    ", "\t").Replace(") {", ")\n{")))), 0, "in another file");
+        Shows("a planted line in a moved method", Compare(before, ("source/Plugin.cs", Part(rest)), ("source/Step.cs", Part(step.Replace("Tell(", "at--;\nTell(")))), 1, "changed  Plugin.Step", "    + at--;");
+        Shows("a changed number in a moved table", Compare(before, ("source/Plugin.cs", Part(step)), ("source/Data.cs", Part(rest.Replace("0.2f", "0.3f")))), 1, "changed  Plugin.Turns", "+ private static readonly float[] Turns = { 0.1f, 0.3f };");
+        Shows("spaces inside a text count", Compare(before, ("source/Plugin.cs", Part(step.Replace("far  away", "far away"), rest))), 1, "changed  Plugin.Step");
+        Shows("a comment lost on the way", Compare(before, ("source/Plugin.cs", Part(step.Replace("// (a pat, not a slap)", ""), rest))), 1, "- // (a pat, not a slap)");
+        Shows("a method lost on the way", Compare(before, ("source/Plugin.cs", Part(rest))), 1, "gone  Plugin.Step");
+        Shows("a method added", Compare(before, ("source/Plugin.cs", Part(step, rest, "private void More() { }"))), 1, "new  Plugin.More");
+        Shows("private made internal: named only", Compare(before, ("source/Plugin.cs", Part(step.Replace("private", "internal"), rest))), 0, "only the access keyword: 1  (Plugin.Step)");
+        Shows("into a class that asks old.: named, its class is new", Compare(before, ("source/Plugin.cs", Part(rest)), ("source/Step.cs", Class("Steps", step.Replace("Tell(", "old.Tell(")))), 1, "new  Steps  ", "only \"old.\", or that and the access keyword: 1  (Steps.Step)");
+        // (in Plugin itself "old" is only a variable's name, so there it's a change like any other)
+        Shows("old. inside Plugin is shown", Compare(before, ("source/Plugin.cs", Part(step.Replace("Tell(", "old.Tell("), rest))), 1, "changed  Plugin.Step");
+        (string, string)[] two = [("source/A.cs", Class("A", "void Draw() { One(); }")), ("source/B.cs", Class("B", "void Draw() { Two(); }"))];
+        Shows("two methods of one name that changed places", Compare(two, ("source/A.cs", Class("A", "void Draw() { Two(); }")), ("source/B.cs", Class("B", "void Draw() { One(); }"))), 2, "changed places  A.Draw");
+        Shows("one of two overloads changed", Compare([("source/A.cs", Class("A", "int Of(int a) => a;", "int Of(float a) => 1;"))], ("source/A.cs", Class("A", "int Of(float a) => 2;", "int Of(int a) => a;"))), 1, "- int Of(float a) => 1;", "+ int Of(float a) => 2;");
+        Shows("a class that got a base", Compare(two, ("source/A.cs", two[0].Item2.Replace("(Plugin old)", "(Plugin old) : Base")), two[1]), 1, "changed  A  ");
+    }
+}
