@@ -161,7 +161,8 @@ public sealed partial class Plugin {
                 new("server info bar", UpdateServerInfoBar),
                 new("toys", UpdateToys, StopToys),   // (on or off: toys off with the plugin)
                 new("measured bodies", UpdateMeasured, MeasuredDrop),   // (off: let go of; before anything that asks for one)
-                new("status notes", UpdateStatusNotes, () => { CloseNoteToasts(); RemoveNoteBars(); })),
+                new("status notes", UpdateStatusNotes, () => { CloseNoteToasts(); RemoveNoteBars(); }),
+                new("statuses", characterStatus.Tick)),   // (on or off: off the name plates with the plugin - CharacterStatus.cs)
             UiTurnOff: List(CrashNote.Phase.Ui, false,
                 new("reset character effects", () => ResetCharacterEffects(false)),
                 new("turn off", TurnOffEverything),

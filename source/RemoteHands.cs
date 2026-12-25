@@ -67,6 +67,7 @@ public sealed partial class Plugin {
         public readonly ToySent?[] Toybox = new ToySent?[2];      // (their Toybox toys, by hand - ToyBox.cs)
         public float Drunk, High;              // (how drunk, how high they are: RpDrunk.cs)
         public int TipsySeed = 1;
+        public int Status;                     // (what's over their name, 0: nothing - CharacterStatus.cs)
         public (Vector3 At, int Round)? Stood;            // (...and where they are themselves then, as they say)
         public LeanStood? Stance;                         // (where they've stepped to, no hand on it: SurfaceBody.cs)
         public LegPose[]? Legs;                           // (their legs put by hand there: LegHandle.cs)
@@ -397,6 +398,7 @@ public sealed partial class Plugin {
         text.Append(HoldNudgeState());
         text.Append(HoldChainState());   // (your hair: not to be grabbed)
         text.Append(DuoPacket());
+        text.Append(characterStatus.State());
         text.Append(AnimState());
         text.Append(",\"ses\":").Append(syncSession);
         if(!config.KissCrouch) text.Append(",\"kc\":0");   // (your legs take no part in a kiss on your lips)
@@ -547,6 +549,7 @@ public sealed partial class Plugin {
         Part("moans", static (_, r, d) => ReceiveMoan(r, d));
         Part("faces", static (_, r, d) => ReceiveFaceMood(r, d));
         Part("idle face", static (_, r, d) => ReceiveIdleFace(r, d));
+        Part("status", static (_, r, d) => r.Status = StatusLine.Known(Int(d, "stl", 0)));
         Part("DPS speed", static (_, r, d) => ReceiveDpsSpeed(r, d));
         Part("rates", static (_, r, d) => ReceiveRates(r, d));
         Part("climax", static (p, r, d) => p.ReceiveClimaxSync(r, d));

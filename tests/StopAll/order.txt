@@ -50,6 +50,7 @@ Unloaded | legacy movement
 Unloaded | walking
 Unloaded | settings store
 Unloaded | hold hooks
+Unloaded | statuses
 Unloaded | name plates hidden
 Unloaded | name plate parts hidden
 Unloaded | target arrow listener

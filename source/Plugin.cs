@@ -56,6 +56,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     internal readonly SettingsWindow settingsWindow;
     private readonly OptionsWindow optionsWindow;
     internal readonly Window tuningWindow;
+    internal readonly CharacterStatus characterStatus;
     private Hook<RenderDelegate>? renderHook;
     private string hookProblem = string.Empty;
 
@@ -119,6 +120,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         windows.AddWindow(idleFaceWindow);
         signsWindow = new SignsWindow(this);
         windows.AddWindow(signsWindow);
+        characterStatus = new CharacterStatus(mainConfig, remotes, RemoteFor, HiddenForClone);
+        windows.AddWindow(characterStatus.Window = new StatusWindow(this, mainConfig, characterStatus));
         windows.AddWindow(rpWindow = new RpPropsWindow(this));
         QuickBarStart();
         faceCaptureWindow = new FaceCaptureWindow(this);
@@ -161,6 +164,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         }
         StartWalkHook();
         StartIpc();
+        NamePlates.OnNamePlateUpdate += characterStatus.Write;   // (first: a hidden one shows none)
         NamePlates.OnNamePlateUpdate += HideHiddenNamePlates;
         NamePlates.OnPostDataUpdate += HideHiddenPlateNodes;
         AddonLifecycle.RegisterListener(Dalamud.Game.Addon.Lifecycle.AddonEvent.PreDraw, new[] { "_TargetCursor", "_TargetCursorGround" }, TargetArrowPreDraw);

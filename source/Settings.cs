@@ -519,6 +519,8 @@ public sealed class Settings : IPluginConfiguration {
     public bool LeashPlaceNow;                  // dev: the leashed ones put on their spots at once (standing too)
     public bool Sounds = true;                  // (no longer used: each kind of sound has its own switch below)
     public bool ServerInfoBar;                  // the server info bar (top right): pairs near you - an X while not connected / off
+    public bool ShowStatuses = true;            // pairs' statuses over their names (CharacterStatus.cs) - yours is there either way
+    public bool ShowAdultStatuses;              // ...their 18+ ones too
     public System.Numerics.Vector3 GrabTitsSpot;   // Grab Tits: where the left breast's hand lands (the skin's rest pose) - kept from a grab of yours taken over
     public System.Numerics.Vector3 GrabTitsSpotOff;
     public bool GrabTitsSpotSet;

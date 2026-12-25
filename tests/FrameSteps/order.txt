@@ -116,6 +116,7 @@ UiFirst | server info bar | UpdateServerInfoBar
 UiFirst | toys | UpdateToys | StopToys
 UiFirst | measured bodies | UpdateMeasured | MeasuredDrop
 UiFirst | status notes | UpdateStatusNotes | () => { CloseNoteToasts(); RemoveNoteBars(); }
+UiFirst | statuses | characterStatus.Tick
 UiTurnOff | reset character effects | () => ResetCharacterEffects(false)
 UiTurnOff | turn off | TurnOffEverything
 UiTurnOff | restore DPS speed | RestoreDpsSpeed

@@ -103,6 +103,7 @@ public sealed partial class Plugin {
         new("settings store", () => store.Stop(), Unloaded),   // (what these changed too: written. Whatever's saved after it: at once)
         new("held people", LetGoAllHeld, TurnedOff, LoggedOut),   // (before the led: while someone's held, where they're put isn't taken)
         new("hold hooks", DisposeHoldHooks, Unloaded),            // (the held people first)
+        new("statuses", characterStatus.Stop, Unloaded),   // (off the name plates)
         new("name plates hidden", () => NamePlates.OnNamePlateUpdate -= HideHiddenNamePlates, Unloaded),
         new("name plate parts hidden", () => NamePlates.OnPostDataUpdate -= HideHiddenPlateNodes, Unloaded),
         new("target arrow listener", () => AddonLifecycle.UnregisterListener(Dalamud.Game.Addon.Lifecycle.AddonEvent.PreDraw, new[] { "_TargetCursor", "_TargetCursorGround" }, TargetArrowPreDraw), Unloaded),
