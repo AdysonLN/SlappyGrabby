@@ -24,7 +24,16 @@ public class StandIn : DispatchProxy {
     }
     public static T Make<T>(IReadOnlyDictionary<string, Answer>? own = null) where T : class => (T)Make(typeof(T), own);
 
+    /// <summary>What answering has left for the garbage collector on this thread so far: none of it the plugin's (tests/Garbage).</summary>
+    [ThreadStatic] public static long Bytes;
+
     protected override object? Invoke(MethodInfo? method, object?[]? args) {
+        var from = GC.GetAllocatedBytesForCurrentThread();
+        try { return Answered(method, args); }
+        finally { Bytes += GC.GetAllocatedBytesForCurrentThread() - from + (args is { Length: > 0 } ? 24 + 32 * args.Length : 24); }
+    }
+
+    private object? Answered(MethodInfo? method, object?[]? args) {
         args ??= [];
         var name = method!.Name;
         if(method.IsSpecialName && name.Length > 4 && name[3] == '_') name = name[4..];   // (get_, set_)
