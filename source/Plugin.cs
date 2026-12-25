@@ -1357,6 +1357,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     public void Dispose() {
         warmStop = true;
         perfOn = false;
+        DropWaitingSkins(true);
         try { optionsWindow.FlushChanges(); (remoteToyWindow as RemoteToyWindow)?.FlushChanges(); } catch(Exception ex) { Log.Error(ex, "Saving pending settings failed."); }
         try { HoleSeeThroughOff(); } catch(Exception) { }
         try { lineUp = null; if(lineUpFrozen.Count > 0) LineUpRelease(); } catch(Exception) { }

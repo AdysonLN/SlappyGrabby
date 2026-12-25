@@ -114,6 +114,7 @@ public sealed partial class Plugin {
         public bool IncludeGhostHand;
         public string Note = string.Empty;
         public volatile bool Done;
+        public volatile bool First;               // (waiting: read before the others - SkinQueue.cs)
         public bool EveShaft;                     // (Eve's erect penis is worn - PenisSoftEve.cs)
         public bool BulgeBone;                    // (its belly can bulge by its own bone - BellyBone.cs)
         public bool HasTail;                      // (some of it follows the tail's bones - a tail drawn: set as it's read)
@@ -214,7 +215,7 @@ public sealed partial class Plugin {
         foreach(var (arm, drawn) in drawnArms) if(renderFrame - drawn.Frame > 3) drawnArms.Remove(arm);
     }
 
-    internal void ForgetSkins() { skins.Clear(); skinUpgrades.Clear(); tailKnown.Clear(); SkinNote = string.Empty; }
+    internal void ForgetSkins() { DropWaitingSkins(); gamePathsKnown.Clear(); skins.Clear(); skinUpgrades.Clear(); tailKnown.Clear(); SkinNote = string.Empty; }
 
     /// <summary>The bones whose skin we want: the butt, breast and penis parts and what they carry.</summary>
     private static Dictionary<string, ZoneKind> SkinBones() {
@@ -298,7 +299,10 @@ public sealed partial class Plugin {
         var beside = false;
         var now = Environment.TickCount64;
         if(skins.TryGetValue(actor, out var old)) {
-            if(!old.Done) return;
+            if(!old.Done) {
+                if(!old.First && SkinFirst(actor)) old.First = true;   // (waiting still, and now you turn to them)
+                return;
+            }
             if(skinUpgrades.TryGetValue(actor, out var coming)) {
                 if(!ReferenceEquals(coming.Old, old)) skinUpgrades.Remove(actor);
                 else if(coming.New.Done) {
@@ -321,7 +325,7 @@ public sealed partial class Plugin {
             if(upgrade && signature == old.Signature) beside = true;
             else if(!skins.TryRemove(new KeyValuePair<nint, SkinCloud>(actor, old))) return;
         }
-        var cloud = new SkinCloud { Signature = signature ?? Signature(actor), CheckedAt = now, IncludeGhostHand = ghostHand,
+        var cloud = new SkinCloud { Signature = signature ?? Signature(actor), CheckedAt = now, IncludeGhostHand = ghostHand, First = ghostHand || SkinFirst(actor),
             Mesh = actor == (SelfActor()?.Address ?? 0) ? new() : null };
         if(beside) {
             if(skinUpgrades.Count > 32) skinUpgrades.Clear();
@@ -352,9 +356,9 @@ public sealed partial class Plugin {
             // what game file each one stands in for (a mod / synced file can be named anything - a hash): its race and slot
             var gamePaths = new Dictionary<string, string>();
             var objectIndex = ((GameCharacter*)actor)->GameObject.ObjectIndex;
-            foreach(var file in files) if(Path.IsPathRooted(file)) gamePaths[file] = GamePathOf(file, objectIndex);
+            foreach(var file in files) if(Path.IsPathRooted(file)) gamePaths[file] = GamePathKnown(file, objectIndex, cloud.Race);
             var baseHands = ghostHand ? BaseHandFiles(cloud.Race, objectIndex) : Array.Empty<BaseHandFile>();
-            Task.Run(() => LoadSkin(cloud, files, gamePaths, baseHands));
+            QueueSkin(new(cloud, files, gamePaths, baseHands));
         } catch(Exception ex) {
             Log.Warning(ex, "Couldn't start reading the skin.");
             cloud.Note = "Couldn't start reading the skin.";
