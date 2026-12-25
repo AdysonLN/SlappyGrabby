@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 
 namespace GrabbySlappy;
 
@@ -34,6 +35,29 @@ internal sealed class Retries<T> where T : notnull {
         foreach(var old in failed.Where(f => f.Value.Forgotten(now)).Select(f => f.Key).ToArray()) failed.Remove(old);
         if(!failed.TryGetValue(one, out var its)) failed[one] = its = new Retry();
         return its.Failed(now);
+    }
+}
+
+/// <summary>Read beside the frames the first time it's asked for, and kept. One that can't be read, or isn't there, is asked for again after a while.</summary>
+internal sealed class ReadAgain<T>(Action<string, Exception?> bad) where T : class {
+    private readonly Dictionary<string, T> kept = new();
+    private readonly Dictionary<string, Task<T?>> reading = new();
+    private readonly Retries<string> failed = new();
+
+    /// <summary>Null: not yet. (From any thread; read: on another.)</summary>
+    internal T? Of(string name, double now, Func<T?> read) {
+        lock(kept) {
+            if(kept.TryGetValue(name, out var known)) return known;
+            if(reading.TryGetValue(name, out var work)) {
+                if(!work.IsCompleted) return null;
+                reading.Remove(name);
+                if(work.IsCompletedSuccessfully && work.Result is { } got) return kept[name] = got;
+                failed.Failed(name, now);
+                bad(name, work.Exception?.GetBaseException());
+            }
+            if(!failed.Rests(name, now)) reading[name] = Task.Run(read);
+            return null;
+        }
     }
 }
 

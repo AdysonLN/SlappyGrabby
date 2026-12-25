@@ -17,6 +17,7 @@
 	</PropertyGroup>
 	<ItemGroup>
 		<Compile Include="..\..\source\SweptSpots.cs" Link="SweptSpots.cs"/>
+		<Compile Include="..\..\source\Retry.cs" Link="Retry.cs"/>
 		<Compile Include="..\Contracts\Headless.cs" Link="Headless.cs"/>
 		<Compile Include="..\Contracts\StandIn.cs" Link="StandIn.cs"/>
 		<Reference Include="Dalamud"><HintPath>$(DalamudLibPath)Dalamud.dll</HintPath><Private>false</Private></Reference>

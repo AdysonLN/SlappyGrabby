@@ -3,7 +3,6 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Numerics;
-using System.Threading.Tasks;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Windowing;
 
@@ -26,44 +25,34 @@ public sealed partial class Plugin {
         public int Last = -1;
     }
 
-    private readonly ConcurrentDictionary<string, DemoTakes?> demoLoaded = new();   // (null: being read, or not there)
+    private readonly ReadAgain<DemoTakes> demoSets = new((id, ex) => Log.Warning($"[sound demo] {id}: {ex?.Message ?? "not there"}"));
     private readonly ConcurrentQueue<(float[] Clip, Vector3? At, float Volume, float Far, bool Fx, nint Source)> demoQueue = new();
     private readonly Random demoRandom = new();
     private readonly object demoPick = new();
 
     /// <summary>A set's files: read (in the background, the first time it's wanted) - null till they are, or if they aren't there.</summary>
-    private DemoTakes? DemoTakesOf(DemoSound sound) {
-        if(demoLoaded.TryGetValue(sound.Id, out var known)) return known;
-        demoLoaded[sound.Id] = null;
-        Task.Run(() => {
-            try {
-                float[] all;
-                string[] lines;
-                {
-                    // (the plugin's own: in the dll)
-                    if(!sound.Id.StartsWith("res:", StringComparison.Ordinal)) return;
-                    var name = sound.Id[4..];
-                    using var stream = typeof(Plugin).Assembly.GetManifestResourceStream($"GrabbySlappy.Sounds.{name}.ogg");
-                    using var listStream = typeof(Plugin).Assembly.GetManifestResourceStream($"GrabbySlappy.Sounds.{name}.txt");
-                    if(stream == null || listStream == null) return;
-                    all = OggSamples(stream);
-                    using var reader = new StreamReader(listStream);
-                    lines = reader.ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries);
-                }
-                var takes = new DemoTakes();
-                foreach(var raw in lines) {
-                    var line = raw.TrimEnd('\r');
-                    var parts = line.Split('\t');
-                    if(parts.Length >= 2 && parts[0] == "sets") { takes.Sets = parts[1..]; continue; }
-                    if(parts.Length < 4 || !int.TryParse(parts[0], out var start) || !int.TryParse(parts[1], out var length) ||
-                       !int.TryParse(parts[2], out var setIndex) || !int.TryParse(parts[3], out var way)) continue;
-                    if(start < 0 || length <= 0 || start + length > all.Length) continue;
-                    takes.Takes.Add((all[start..(start + length)], setIndex, way));
-                }
-                if(takes.Takes.Count > 0) demoLoaded[sound.Id] = takes;
-            } catch(Exception ex) { Log.Warning($"[sound demo] {sound.Id}: {ex.Message}"); }
-        });
-        return null;
+    private DemoTakes? DemoTakesOf(DemoSound sound) => demoSets.Of(sound.Id, clock.Elapsed.TotalSeconds, () => ReadDemo(sound.Id));
+
+    private static DemoTakes? ReadDemo(string id) {
+        // (the plugin's own: in the dll)
+        if(!id.StartsWith("res:", StringComparison.Ordinal)) return null;
+        var name = id[4..];
+        using var stream = typeof(Plugin).Assembly.GetManifestResourceStream($"GrabbySlappy.Sounds.{name}.ogg");
+        using var listStream = typeof(Plugin).Assembly.GetManifestResourceStream($"GrabbySlappy.Sounds.{name}.txt");
+        if(stream == null || listStream == null) return null;
+        var all = OggSamples(stream);
+        using var reader = new StreamReader(listStream);
+        var takes = new DemoTakes();
+        foreach(var raw in reader.ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries)) {
+            var line = raw.TrimEnd('\r');
+            var parts = line.Split('\t');
+            if(parts.Length >= 2 && parts[0] == "sets") { takes.Sets = parts[1..]; continue; }
+            if(parts.Length < 4 || !int.TryParse(parts[0], out var start) || !int.TryParse(parts[1], out var length) ||
+               !int.TryParse(parts[2], out var setIndex) || !int.TryParse(parts[3], out var way)) continue;
+            if(start < 0 || length <= 0 || start + length > all.Length) continue;
+            takes.Takes.Add((all[start..(start + length)], setIndex, way));
+        }
+        return takes.Takes.Count > 0 ? takes : null;
     }
 
     /// <summary>One of a set's takes, picked (null: not read yet).</summary>
