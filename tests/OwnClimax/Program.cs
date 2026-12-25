@@ -126,6 +126,20 @@ internal static class Program {
             Is(wrong, "you", Mine(h), "1 body, 1 shot, 1 counted");
             OthersDont(h, wrong);
         });
+        Case("your heart, your hand on them (nothing of yours in it): you come all the same, they don't", (h, wrong) => {
+            h["dpsNow"] = new[] { (object)new object[] { Pal.Address, Me.Address, 4, Headless.New("DpsHole") } };
+            Pair(h, Pal);
+            Heart(h);
+            h.Call("SequenceCome");
+            Is(wrong, "you", Mine(h), "0 body, 1 shot, 1 counted");
+            OthersDont(h, wrong);
+        });
+        Case("a pair's heart, your hand on them: you don't come", (h, wrong) => {
+            h["dpsNow"] = new[] { (object)new object[] { Pal.Address, Me.Address, 4, Headless.New("DpsHole") } };
+            Heard(h, Pair(h, Pal), "{\"cx\":6}");
+            h.Call("SequenceCome");
+            Is(wrong, "you", Mine(h), "0 body, 0 shot, 0 counted");
+        });
         Case("your heart in a DPS with your copy: the copy doesn't come with you", (h, wrong) => {
             h["testClone"] = Pal.Address;
             Dps(h, (Pal, Me));

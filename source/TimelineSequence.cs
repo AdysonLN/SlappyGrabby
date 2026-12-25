@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.Havok.Animation.Playback.Control.Default;
 
@@ -276,7 +277,14 @@ public sealed partial class Plugin {
         if(giving && PenisZone >= 0) ClimaxStart(inside: givingInHole);
         if(taking || FingeredNow(me)) ReceiverClimaxStart();   // (fingered: your body comes - nothing shot)
         if(taking && !giving && MeHasPenis) ClimaxStart();
-        if(!Client.IsGPosing) return;
+        if(!Client.IsGPosing) {
+            // (your hand, mouth or breasts on them - nothing of yours in it: your heart's still yours - as its Cum, SoloClimax)
+            if(!taking && !FingeredNow(me) && dpsNow.Any(d => d.From == me || d.On == me)) {
+                if(!MeHasPenis) ReceiverClimaxStart();
+                else if(!giving) ClimaxStart();
+            }
+            return;
+        }
         // (GPose: the whole scene's yours, and nobody else's plugin sees it - the big heart is everyone's posed in it)
         // (your copy - in a hole, throbbing; in a hand, shooting)
         // (no penis on it - fingered, licked: nothing shot - its body comes, as yours would)
