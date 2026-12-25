@@ -80,6 +80,11 @@ public sealed partial class Plugin {
         return false;
     }
 
+    /// <summary>The other hand's hold on a thing (a cap, a ring, a lid, a flame), known by now? As RpAim asks for it.</summary>
+    internal static bool RpHelpReady(in RpOn on, RpArm arm) =>
+        rpGripsAtOnce || arm.Form is not { } form || RpGripReady(on.How, form, arm.HandLength * arm.WorldScale, on.Size, RpHelpSpot(on));
+    internal static float RpHelpSpot(in RpOn on) => on.How.Kind == RpHoldKind.Cradle ? PropScene.ShakeSecond : 0;
+
     /// <summary>The ways a prop's held that are needed now. A cigarette's in every pose come along: held another way, that's there too.</summary>
     internal static bool RpGripsReady(RpItem item, RpArm arm, float scale) {
         if(rpGripsAtOnce || arm.Form is not { } form) return true;
