@@ -160,7 +160,6 @@ public sealed partial class Plugin : IDalamudPlugin {
             Log.Error(ex, "Render hook failed.");
         }
         StartWalkHook();
-        StartLookAtHook();
         StartIpc();
         NamePlates.OnNamePlateUpdate += HideHiddenNamePlates;
         NamePlates.OnPostDataUpdate += HideHiddenPlateNodes;

@@ -76,7 +76,6 @@ public sealed partial class Plugin {
         new("penumbra listener", PenumbraStartUnlisten, Unloaded),
         new("undressed parts", () => PutPartsBack(), Unloaded),   // (partial undressing: our temporary mod settings don't outlive us)
         new("walk hook", StopWalkHook, Unloaded),
-        new("look-at hook", StopLookAtHook, Unloaded),
         new("phone collision", () => PhoneCollision(false), Unloaded),
         new("phone camera hook", StopPhoneCameraHook, Unloaded),
         new("flip camera hook", StopFlipCameraHook, Unloaded),

@@ -1,10 +1,10 @@
 # What source may have at most (Counter.cs says what each one is). A number here only goes down.
 # Below it now: "dotnet run --project tests/Structure -- lower" writes the new one. A step that has to raise one does it in a commit of its own that says why.
-Plugin fields: 2820
-Plugin fields used in other files: 1019
-partial files: 319
+Plugin fields: 2811
+Plugin fields used in other files: 1015
+partial files: 318
 partial files in Forward: 0
 HookFromAddress: 1
 Task.Run: 33
-casts of an address: 320
+casts of an address: 317
 uses of old.: 0

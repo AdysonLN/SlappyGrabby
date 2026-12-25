@@ -742,7 +742,6 @@ public sealed partial class Plugin {
         foreach(var (who, _, _, _) in phonesWanted) if(!phoneWeight.ContainsKey(who)) phoneWeight[who] = 0;
         var recorded = new List<nint>();
         phonesLate.Clear();
-        lock(eyeTargetsLock) eyeTargetsNext.Clear();
         foreach(var who in new List<nint>(phoneWeight.Keys)) {
             if(!ObjectAlive(who) || !PhoneLate(who)) { ApplyPhone(who, recorded, posed); continue; }
             // (a kiss or a DPS moves them yet this frame: after it - what they hold not taken for left lying about)
@@ -751,7 +750,6 @@ public sealed partial class Plugin {
             if(LeashActorOf(who, StickSlot) is var rod and not 0 && StickVecOf(who) != null) posed.Add(rod);
             if(late.Show && LeashActorOf(who, PhoneSlot) is var phone and not 0) posed.Add(phone);
         }
-        lock(eyeTargetsLock) (eyeTargets, eyeTargetsNext) = (eyeTargetsNext, eyeTargets);
         RecordPhones(recorded);
     }
 
@@ -759,10 +757,8 @@ public sealed partial class Plugin {
     private void ApplyPhonesLate() {
         if(phonesLate.Count == 0) return;
         var recorded = new List<nint>();
-        lock(eyeTargetsLock) eyeTargetsNext.Clear();
         foreach(var who in phonesLate) ApplyPhone(who, recorded, new HashSet<nint>());
         phonesLate.Clear();
-        lock(eyeTargetsLock) foreach(var (who, at) in eyeTargetsNext) eyeTargets[who] = at;
         RecordPhones(recorded);
     }
 
@@ -1401,21 +1397,8 @@ public sealed partial class Plugin {
         // skeleton (the ears) turned, and the head stayed put
         MoveHungSkeletons(actor, pose, starts);
         // the eyes (on the face's skeleton) on the phone too - what the head didn't turn the rest of the way
-        if((p.Look && p.Eyes || filming) && lookShareNow > .5f) {
-            var aimed = lookAt;
-            // (the game aims the eyes before we turn the head - then the head's turn carries them on past the phone. So
-            // it's given the phone as it'd be with our head turn undone: once the head's turned, the eyes land on it)
-            if(starts.TryGetValue(headIndex, out var wasHead) && Read(pose, headIndex, out var headNowAt, out var headNowTurn)) {
-                wasHead = GameUnder(body, actor, headIndex, wasHead);   // (lowered since: it aimed them from where it had the head)
-                var wasTurn = Quaternion.Normalize(new Quaternion(wasHead.Rotation.X, wasHead.Rotation.Y, wasHead.Rotation.Z, wasHead.Rotation.W));
-                var headTurned = Quaternion.Normalize(headNowTurn * Quaternion.Inverse(wasTurn));
-                aimed = ToVector(wasHead.Translation) + Vector3.Transform(aimed - headNowAt, Quaternion.Inverse(headTurned));
-            }
-            var eyeAt = rootAt + Vector3.Transform(aimed * rootScale, rootTurn);
-            if(isSelf && lookAtHook != null) lock(eyeTargetsLock) eyeTargetsNext[actor] = eyeAt;
-            if((!isSelf || liveSelfie || lookAtHook == null) && Read(pose, headIndex, out _, out var skull))
-                LookEyesAt(actor, lookAt, weight, p, skull, RestTurn(pose, headIndex));
-        }
+        if((p.Look && p.Eyes || filming) && lookShareNow > .5f && Read(pose, headIndex, out _, out var skull))
+            LookEyesAt(actor, lookAt, weight, p, skull, RestTurn(pose, headIndex));
         PoseHandWithPhone(actor, body, pose, starts, touched);
         // (Customize+ & co's turns on the arm undone: it's drawn where it's posed - the phone with it)
         if(config.CancelArmChanges && BodyFor(actor).LocalDelta != null && CancelAfterUs(BodyFor(actor), body, pose, upper, hand, out _, fingers: false, share: weight))

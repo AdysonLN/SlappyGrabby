@@ -155,7 +155,7 @@ public sealed class Settings : IPluginConfiguration {
     public float LeadTrail = 0.05f;             // leading by the hand: how far they walk behind your shoulder, more the quicker you go (0 = level beside you)
     public float LeadStart = 0.4f;              // leading by the hand: the trail / drag they start with as you set off (eased to the sliders over the catch up time)
     public float LeadSettle = 1f;                // leading by the hand: how long (seconds) after setting off the trail / drag takes to ease to the sliders
-    public bool PhoneEyesByGame;                // (off - it crashed the game for some characters) the eyes aimed at the phone through the game's own look-at
+    public bool PhoneEyesByGame;                // (nothing reads it: the eyes aimed at the phone through the game's own look-at crashed the game for some characters, so it's gone. Kept, or the first save would take it out of people's files, for older versions too)
     public bool DelayedFollowDrawn;             // ...and on your own screen you're still drawn at your spot beside them
     public List<uint> KeybindJobs = new();      // the keys only work on these jobs (none: all of them)
     public int KeybindHuds;                     // ...only in these HUD layouts (a bit each, 1 to 4; none: any)
