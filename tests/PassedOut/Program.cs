@@ -268,12 +268,36 @@ internal static class Program {
             Check($"{why} while out: nothing's refused for it any more", was && !Out(Me) && !Out(Pal) && !Guarded(Me) && !Guarded(Pal) && Said() == "" && Stage == "Awake", $"{was} {Out(Me)} {Out(Pal)} {Stage} {Said()}");
         }
 
+        // ---- what ends is each on its own
+        Start();
+        Drunk();
+        var ends = (Array)Field("ends");
+        var tried = 0;
+        var fails = ends.GetType().GetElementType()!.GetConstructors(Headless.Any).First(c => c.GetParameters().Length == 2);
+        for(var i = 0; i < ends.Length; i++) ends.SetValue(fails.Invoke(["one", (Action<nint>)(_ => { tried++; throw new InvalidOperationException("made to fail"); })]), i);
+        Check("each of them fails: tried all the same, down they go, and pairs are told", Down() && tried == ends.Length && tried > 5 && Said().StartsWith(",\"rpo\":[1,", StringComparison.Ordinal), $"{tried} of {ends.Length}, {Stage} {Said()}");
+
+        // ---- every frame
+        Start();
+        Check("nobody out: nothing for the garbage collector", Leaves() == 0, $"{Leaves()} bytes a frame");
+        Hears("{\"v\":1,\"h\":[],\"rpo\":[2,1,0,10,0.2]}");
+        Check("...nor while a pair lies there", Leaves() == 0 && Out(Pal), $"{Leaves()} bytes a frame");
         Start();
         Drunk();
         h["RpPassOut"] = false;
         Check("not wanted: never", !Down(), Stage);
     }
 
+    private static object Field(string name) => (Its.GetType().GetFields(Headless.Any).FirstOrDefault(f => f.Name == name || f.Name.Contains($"<{name}>")) ?? throw new MissingFieldException(name)).GetValue(Its)!;
+    /// <summary>What a frame of it leaves, once it's going.</summary>
+    private static long Leaves() {
+        var update = Its.GetType().GetMethod("Update", Headless.Any)!.CreateDelegate<Action>(Its);
+        for(var i = 0; i < 50; i++) update();
+        // (what the game's made up answers leave isn't the plugin's)
+        long from = GC.GetAllocatedBytesForCurrentThread(), made = StandIn.Bytes;
+        for(var i = 0; i < 100; i++) update();
+        return (GC.GetAllocatedBytesForCurrentThread() - from - (StandIn.Bytes - made)) / 100;
+    }
     private static int Kind(string which) => (int)Headless.Dll.GetType("GrabbySlappy.CarryData")!.GetField(which, Headless.Any)!.GetValue(null)!;
     /// <summary>A pair's hand on you.</summary>
     private static void Hold(string kind) {
