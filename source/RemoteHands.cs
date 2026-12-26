@@ -102,7 +102,7 @@ internal sealed class RemotePlayer {
     public string Uid = string.Empty;                    // their sync code
     public string Ident = string.Empty;                  // (their character's hash)
     public nint BoundActor;                              // actual local actor, before any display copy
-    public nint Owner;                                   // their character here (0: not around)
+    public nint Owner { get; private set; }              // their character here (0: not around)
     public int Status;                     // (what's over their name, 0: nothing - CharacterStatus.cs)
     public readonly AnimSide Anim = new();               // another plugin's animations with them (AnimSync.cs)
     public readonly FightSide Fight = new();             // their side of a fight (Fight.cs)
@@ -139,6 +139,21 @@ internal sealed class RemotePlayer {
     internal PhoneSide Phone = new();
     internal SignsSide Signs = new();
     internal EmoteSide Emote = new();
+
+    internal static RemotePlayer ForStyle(nint actor) => new() { Owner = actor };
+
+    internal void ShowOn(nint actor, nint copy) {
+        BoundActor = actor;
+        Owner = copy != 0 ? copy : actor;   // (walking with you as a copy: their hands drawn on the copy)
+    }
+
+    // (a leash with nobody holding it is read as somebody's. Keep who they were and what they
+    // asked for: UpdateRemotes puts it back if the same one comes into sight again)
+    internal void ClearOwner() {
+        Hands.Clear();
+        if(Leashes.LeashLines.Count != 0) Leashes.LeashLines = new();
+        Owner = 0;
+    }
 
     internal struct GrabsSide {
         public GrabsSide() { }
@@ -963,7 +978,12 @@ public sealed partial class Plugin {
         if(dpsAsking == uid) dpsAsking = string.Empty;
         if(undressAsking?.Uid == uid) undressAsking = null;
         if(fightAsking == uid) fightAsking = string.Empty;
+        ReleaseRemoteHands(remote);
+    }
+
+    private void ReleaseRemoteHands(RemotePlayer remote) {
         foreach(var hold in remote.Hands) ReleaseRemoteHold(hold);
+        remote.ClearOwner();
     }
 
     /// <summary>Between two others: as far as you're told, one of them has said yes to the other's DPS.</summary>
@@ -1001,28 +1021,29 @@ public sealed partial class Plugin {
                 DropRemote(uid);
                 continue;
             }
-            TryGetAuthorizedOwner(uid, out var owner);
-            if(owner != 0 && remote.BoundActor != 0 && remote.BoundActor != owner) {
+            if(!TryGetAuthorizedOwner(uid, out var owner)) {
+                ReleaseRemoteHands(remote);
+                KeptSyncHandOver(remote, 0);
+                continue;
+            }
+            if(remote.BoundActor != 0 && remote.BoundActor != owner) {
                 DropRemote(uid);
                 continue;
             }
-            if(owner != 0) remote.BoundActor = owner;
-            remote.Owner = owner;
-            // (walking with you as a copy on your screen: their hands drawn on the copy)
-            if(remote.Owner != 0 && PairCopyOf(remote.Owner) is var copy and not 0) remote.Owner = copy;
+            remote.ShowOn(owner, PairCopyOf(owner));
             KeptSyncHandOver(remote, owner);   // (the cum on them as they sent it: for their own body here - CumKeepSync.cs)
             // their leashes: on whom, here
             var lines = remote.Leashes.WantedLeashes.Count == 0 && remote.Leashes.LeashLines.Count == 0 ? remote.Leashes.LeashLines : new List<LeashLine>();
             var self = Objects.LocalPlayer?.Address ?? 0;
-            if(remote.Owner != 0 && config.Enabled)
+            if(config.Enabled)
                 foreach(var w in remote.Leashes.WantedLeashes) {
                     // (their own minion: the real one's; you: only once you said yes; anyone else: once they did)
                     nint on;
-                    if(w.To == "mself") on = w.Minion != null && owner != 0 ? CompanionOf(owner) : 0;
+                    if(w.To == "mself") on = w.Minion != null ? CompanionOf(owner) : 0;
                     else if(w.To == "self") on = remote.Owner;
                     else on = byIdent.TryGetValue(w.To, out var found) ? found : 0;
                     if(on == 0 || on == remote.Owner) continue;
-                    if(!w.Balloon && (DrawnLalafell(on) || (w.To != "mself" && owner != 0 && DrawnLalafell(owner)))) continue;   // (left out - whatever their side sends; a balloon: Lalafell too)
+                    if(!w.Balloon && (DrawnLalafell(on) || (w.To != "mself" && DrawnLalafell(owner)))) continue;   // (left out - whatever their side sends; a balloon: Lalafell too)
                     if(w.To != "mself" && (on == self ? !IAcceptLeash(remote.Uid, w) : !LeashTakenBy(on, w, remote.Uid))) continue;
                     lines.Add(new LeashLine { Actor = on, Side = w.Side, Slot = w.Slot, Skin = w.Skin, CuffFront = w.CuffFront, Balloon = w.Balloon, NippleRest = w.Nipple, NippleOut = w.NippleOut, Length = w.Length, SpotRest = w.To == "mself" ? null : w.Spot, SpotOut = w.SpotOut,
                         Crotch = w.Crotch, MinionRest = w.To == "mself" ? w.Minion : null });
@@ -1030,7 +1051,7 @@ public sealed partial class Plugin {
             remote.Leashes.LeashLines = lines;
             for(var side = 0; side < 2; side++) {
                 var hold = remote.Hands[side];
-                var w = remote.Owner != 0 && config.Enabled ? remote.Grabs.Wanted[side] : null;
+                var w = config.Enabled ? remote.Grabs.Wanted[side] : null;
                 // (a new slap by hand: it goes, even with the last one's hand still on its way back)
                 var newSlap = w is { SlapId: not 0 } && hold?.Strike.SlapId != w.SlapId;
                 // (let go, and only kept till their body's back up: the next one goes on from there)
@@ -1040,14 +1061,11 @@ public sealed partial class Plugin {
                     if((landing.Strike.Swing?.Kind.Takes ?? SlapNormal.Takes) - landing.Strike.SlapT < .16f) continue;
                     SlapLandsNow(landing);
                 }
-                if(hold is { Releasing: true } && !newSlap) {
-                    if(remote.Owner == 0) remote.Hands.Drop(side);   // (their arm isn't here to blend back)
-                    continue;
-                }
+                if(hold is { Releasing: true } && !newSlap) continue;
                 nint target = 0;
                 if(w != null) target = w.To == "self" ? remote.Owner : byIdent.TryGetValue(w.To, out var found) ? found : 0;
                 // (a Lalafell - holding or held: not the breasts, butt, thighs, penis or balls - whatever their side sends)
-                if(target != 0 && w != null && LalaOff(ZoneDef.All[w.Zone].Kind) && (DrawnLalafell(target) || PassedOut.Is(target) || (owner != 0 && DrawnLalafell(owner)))) target = 0;
+                if(target != 0 && w != null && LalaOff(ZoneDef.All[w.Zone].Kind) && (DrawnLalafell(target) || PassedOut.Is(target) || DrawnLalafell(owner))) target = 0;
                 // (stroking or fingering you: a DPS like any other - only one you've said yes to)
                 if(target != 0 && w is { Stroking: true } && target != remote.Owner && (target == self ? !DpsOkFrom(remote) : !StrokeAgreed(remote, target))) target = 0;
                 // (a hand on a hand that's just been said no to)
@@ -1140,7 +1158,7 @@ public sealed partial class Plugin {
                 // the clicked spot: the nearest skin point of that part here (their skin and ours are the same models)
                 if(w.Clicked != hold.Spot.ClickedRest) { hold.Spot.ClickedRest = w.Clicked; hold.Spot.ClickedCloud = null; hold.Spot.ClickedVertex = -1; hold.Spot.ClickedHit = default; }
                 // (slid onto a breast or the butt, and one of them is a Lalafell now, or you: looked up again, on plain skin)
-                if(SlidOnto(hold) != ZoneKind.Skin && (LalaGuard(target) || owner != 0 && DrawnLalafell(owner))) {
+                if(SlidOnto(hold) != ZoneKind.Skin && (LalaGuard(target) || DrawnLalafell(owner))) {
                     hold.Spot.ClickedCloud = null;
                     hold.Spot.ClickedVertex = -1;
                     hold.Spot.ClickedHit = default;
@@ -1150,7 +1168,7 @@ public sealed partial class Plugin {
                     var sideOfPart = SideOf(hold.Zone);
                     var best = -1;
                     var bestDistance = float.MaxValue;
-                    var lalaSkin = DrawnLalafell(target) || (owner != 0 && DrawnLalafell(owner));
+                    var lalaSkin = DrawnLalafell(target) || DrawnLalafell(owner);
                     // (a rebuilt arm's hand may have slid onto a breast or the butt - where such an arm is shown at all: GoesTold)
                     var glides = hold.Arm.Told != null && !lalaSkin && !LalaGuard(target);
                     foreach(var v in cloud.Vertices) {

@@ -193,8 +193,7 @@ internal static class Program {
         Headless.Around(Me, Pal);
         h = Headless.Start();
         Hears("{\"v\":1,\"h\":[]}");
-        var remote = Remote;
-        remote.GetType().GetField("Owner")!.SetValue(remote, Pal.Address);
+        Headless.Set(Remote, "Owner", Pal.Address);
         h["lastDt"] = Dt;
     }
     private static object Remote => ((IDictionary)h.Get("remotes")!)[PalUid]!;

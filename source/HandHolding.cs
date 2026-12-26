@@ -249,9 +249,7 @@ internal sealed partial class Holds {
             }
         void Drop(Slots set) { for(var s = 0; s < set.Length; s++) if(set[s] is { } h && Gone(h.Actor)) set.Drop(s); }
         foreach(var remote in remotes.Values) {
-            // (their arm isn't here either. All of it together: a leash whose holder is nobody is read as somebody's.
-            // UpdateRemotes puts it all back, once they are)
-            if(Gone(remote.Owner)) { remote.Hands.Clear(); remote.Leashes.LeashLines = new(); remote.Owner = 0; continue; }
+            if(Gone(remote.Owner)) { remote.ClearOwner(); continue; }
             Drop(remote.Hands);
             var lost = false;
             foreach(var line in remote.Leashes.LeashLines) lost |= Gone(line.Actor);

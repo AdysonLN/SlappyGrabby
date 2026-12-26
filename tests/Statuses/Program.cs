@@ -133,7 +133,7 @@ internal static class Built {
         using var message = JsonDocument.Parse($"{{\"t\":\"state\",\"d\":{state}}}");
         h.Call("ReceiveState", PalUid, (nint)0, message.RootElement);
         var remote = ((IDictionary)h.Get("remotes")!)[PalUid]!;
-        remote.GetType().GetField("Owner")!.SetValue(remote, Pal.Address);
+        Headless.Set(remote, "Owner", Pal.Address);
     }
 
     private static int Id(string name) => Array.FindIndex(StatusLine.All, s => s.Name == name);

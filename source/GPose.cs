@@ -139,7 +139,7 @@ public sealed partial class Plugin {
         try {
             using var doc = JsonDocument.Parse(json);
             var d = doc.RootElement;
-            var style = new RemotePlayer { Owner = actor };
+            var style = RemotePlayer.ForStyle(actor);
             ReceiveDangle(style, d);
             JiggleSync.ReceiveJiggle(style, d);
             JiggleSync.ReceiveReact(style, d);

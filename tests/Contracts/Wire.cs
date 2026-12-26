@@ -257,7 +257,7 @@ internal static class Wire {
         foreach(var (uid, who) in new[] { (PalUid, Pal), (OtherUid, Other) }) {
             Hear(h, uid, "{\"v\":1,\"h\":[]}");
             var remote = ((IDictionary)h.Get("remotes")!)[uid]!;
-            remote.GetType().GetField("Owner")!.SetValue(remote, who.Address);
+            Headless.Set(remote, "Owner", who.Address);
         }
         (h["syncSession"], h["fightInviteCount"], h["tipsiness.seed|tipsySeed"]) = (31337, 1, 1);
         return h;
