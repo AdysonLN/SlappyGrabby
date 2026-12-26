@@ -198,7 +198,7 @@ public sealed partial class Plugin {
         }
         BuildDuos(self, local, recorded, Busy);
         SignChoice? Request(nint who, RemotePlayer? other) {
-            var sign = who == self ? selected : CrowdSign(who) ?? other?.RaisedSign;
+            var sign = who == self ? selected : phoneCrowd.PoseOf(who) is { } given && !CrowdBusy(who) ? given : other?.RaisedSign;
             if(HoldingPhone(who, other))
                 return sign != null && PhoneGesture(sign.Kind) && sign.ActiveSides == (1 << SignSideOf(who)) ? sign : null;
             return duoSigns.TryGetValue(who, out var active) ? active : sign;
@@ -208,7 +208,7 @@ public sealed partial class Plugin {
             if(local?.Preview is { Actor: var actor } && duoSigns.TryGetValue(actor.Address, out var pose))
                 Want(actor.Address, pose, null, actor);
             foreach(var r in remotes.Values) Want(r.Owner, Request(r.Owner,r), r);
-            foreach(var one in crowdNow) if(one.Sign.Kind != Gesture.None) { var pair = RemoteFor(one.Who); Want(one.Who, Request(one.Who, pair), pair); }
+            foreach(var one in phoneCrowd.Looking) if(one.Sign.Kind != Gesture.None) { var pair = RemoteFor(one.Who); Want(one.Who, Request(one.Who, pair), pair); }
         }
         if(signArms.Count == 0) return;
         signArmKeys.Clear();

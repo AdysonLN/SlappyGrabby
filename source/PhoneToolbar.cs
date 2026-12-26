@@ -76,7 +76,7 @@ public sealed partial class Plugin {
                 _ => "See yourself holding the phone."
             }, ("Next camera", "LMB"), ("Last camera", "RMB"));
             ImGui.SameLine();
-            if(PhoneLabelled("crowd", "Group", tab, crowdOpen || crowdNow.Length > 0, PhonePicture(FontAwesomeIcon.Users))) { crowdOpen = !crowdOpen; crowdLookedFor = default; }
+            if(PhoneLabelled("crowd", "Group", tab, phoneCrowd.Open || phoneCrowd.Looking.Length > 0, PhonePicture(FontAwesomeIcon.Users))) phoneCrowd.Toggle();
             crowdButtonAt = (ImGui.GetItemRectMin().X + ImGui.GetItemRectMax().X) / 2;
             if(ImGui.IsItemHovered()) PluginTip.Text("People around: have them look at the camera. Only you see it.");
             ImGui.SameLine();

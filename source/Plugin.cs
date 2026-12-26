@@ -103,6 +103,8 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly PhoneLight phoneLight;
     private readonly PhoneSnap phoneSnap;
     private readonly PhotoKey photoKey;
+    private readonly PhoneCrowd phoneCrowd;
+    private readonly CrowdLooks crowdLooks;
     private readonly Leaning leaning;
     private readonly Tipsiness tipsiness;
     private readonly TipsyScreen tipsyScreen;
@@ -207,6 +209,14 @@ public sealed partial class Plugin : IDalamudPlugin {
         phoneSnap = new PhoneSnap(() => phoneUp, PhoneShotOnScreen, phoneCaption, soundPlayer);
         photoKey = new PhotoKey(PhotoKeyOurs, PhotoKeyMayKeep, phoneSnap.Ask);
         unsafe { copyForTests = new TestCopy(ownObjects, ObjectAt, new((copy, source) => ApplyLook(copy, LookOf(source)), LinkCopy), SparringStillThere); }
+        phoneCrowd = new PhoneCrowd(mainConfig, IsStandIn);
+        unsafe {
+            crowdLooks = new CrowdLooks(phoneCrowd, scene, new() {
+                Busy = who => CrowdBusy(who), HipsFree = PhoneHipsFree, TurnHips = TurnHips, TurnFace = FaceLens, TurnEyes = LookEyesAt,
+                Turned = who => phoneTurnedAt[who] = renderFrame,   // (a hand on them: put on them as they're turned - PhoneHands.cs)
+                Forget = who => phoneFace.Remove(who),
+            });
+        }
         var penumbra = new ActorPenumbra();
         actorAnimations = new ActorAnimations(actors, penumbra);
         actorLooks = new ActorLooks(actors, actorAnimations, penumbra, ownObjects, () => clock.Elapsed.TotalSeconds, ActorsChanged);

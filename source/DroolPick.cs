@@ -9,7 +9,7 @@ public sealed partial class Plugin {
     internal const string TongueEnd = "j_f_bero_03";   // (the tongue's last bone)
 
     private Vector3 DroolRestOf(nint actor, bool tongue) {
-        if(CrowdOf(actor) is { } one && CrowdFace(one) != null) return tongue ? one.TongueRest : one.LipRest;   // (one in your shot: their own)
+        if(phoneCrowd.Of(actor) is { Face: not null } one) return one.DripsFrom(tongue);   // (one in your shot: their own)
         if(!MineFor(actor) && StyleFor(actor) is { } remote)
             return tongue ? remote.FaceTongueRest : remote.FaceLipRest;
         return tongue ? mainConfig.FaceTongueRest : mainConfig.FaceLipRest;
@@ -164,7 +164,7 @@ public sealed partial class Plugin {
 
     private bool UpdateDroolPick() {
         if(droolPick is not { } pick) return false;
-        var off = pick.One is { } theirs ? CrowdOf(pick.Actor) != theirs || CrowdFace(theirs) is not { Drool: true }
+        var off = pick.One is { } theirs ? phoneCrowd.Of(pick.Actor) != theirs || theirs.Face is not { Drool: true }
             : FluidPickWho() != pick.Actor || (pick.Idle ? !mainConfig.IdleFaceDrool : !EditingSettings.FacesOn || !EditingSettings.FaceDrool);
         if(!mainConfig.Enabled || off || renderFrame - droolPickShown > 4 || !ObjectAlive(pick.Actor) ||
            (!pick.Idle && LalaGuard(pick.Actor)) || KeyDown(VirtualKey.ESCAPE)) {
@@ -195,7 +195,7 @@ public sealed partial class Plugin {
         if(clicked) {
             var rest = hover.Hit.Rest(hover.Surface);
             if(pick.One is { } one) {
-                if(pick.Tongue) one.TongueRest = rest; else one.LipRest = rest;
+                one.DripFrom(pick.Tongue, rest);
                 droolPick = null;
                 return true;
             }

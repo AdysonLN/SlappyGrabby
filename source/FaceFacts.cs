@@ -140,7 +140,7 @@ public sealed partial class Plugin {
         if(SelfActor() is { } me) FactsOf(facts, me.Address).MayDemo = !SelfLalafell && !DrawnLalafell(me.Address);
         if(duoState?.Preview is { } preview && PreviewActorReady(preview.Actor)) Look(preview.Actor.Address);
         foreach(var remote in remotes.Values) Look(remote.Owner);
-        foreach(var one in crowdNow) if(one.Worn != null || one.Sign.Kind != Gesture.None) Look(one.Who);
+        foreach(var one in phoneCrowd.Looking) if(one.Given) Look(one.Who);
         if(props.Scene is { } said) foreach(var cue in said.Faces) Look((nint)cue.Actor);
         foreach(var who in tipsiness.Everyone) Look(who);
 
@@ -160,7 +160,7 @@ public sealed partial class Plugin {
         if(f.InDps && !f.Lalafell) {
             var (reactive, inEmotes) = (f.Dps.On, IdleFaceThroughEmotes(who));
             // (a pair's: only the switch turned off is told. Else it may be on, or theirs a version that doesn't know it - as ever, then: the DPS's)
-            if(inEmotes && SelfActor()?.Address != who && CrowdFace(CrowdOf(who)) == null && RemoteFor(who) != null) (reactive, inEmotes) = (true, false);
+            if(inEmotes && SelfActor()?.Address != who && phoneCrowd.FaceOf(who) == null && RemoteFor(who) != null) (reactive, inEmotes) = (true, false);
             if(!IdleFaces.ChosenWorn(true, reactive, f.Idle is { Chosen: true }, inEmotes, f.Mouth)) f.Idle = null;
         }
         f.GivesWay = f.Idle != null && !IdleFaceThroughEmotes(who) && !JustIdling(who);
@@ -168,7 +168,7 @@ public sealed partial class Plugin {
         f.Selfie = you && phoneUp && phoneCam == 0;
         // (a selfie - yours, or a pair's: on the camera. Looking at your camera, as you told them: on that)
         f.Lens = (you ? f.Selfie && config.PhoneSelfie.Look && config.PhoneSelfie.Eyes : RemoteFor(who) is { PhoneUp: true } && RemoteHeldShown(who) is { Look: true, Eyes: true }) ? 1
-            : crowd.TryGetValue(who, out var look) ? look.Weight : 0;
+            : crowdLooks.Weight(who);
         // (you: your target as the game's targeting has it - the character's own field isn't kept for you)
         f.Targets = you ? selfTargeting && !Client.IsGPosing : (ulong)((FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)who)->TargetId is not (0 or 0xE0000000UL);
     }
@@ -194,7 +194,7 @@ public sealed partial class Plugin {
                 c.IdleFaceLinked ? ClampIdleStrength(c.IdleFaceStrength) : MouthStrength(c.IdleMouthStrength),
                 c.IdleFaceLinked ? ClampIdleStrength(c.IdleFaceStrength) : MouthStrength(c.IdleCheekStrength),
                 CombinedMouth(c), default);
-        } else if(CrowdFace(CrowdOf(actor)) is { } given) {
+        } else if(phoneCrowd.FaceOf(actor) is { } given) {
             var strong = ClampIdleStrength(given.Strength);   // (one you gave them for the shot: PhoneCrowdUi.cs)
             face = new(given.Face, strong, given.Tongue, given.Drool, given.Linked ? strong : MouthStrength(given.MouthStrength),
                 given.Linked ? strong : MouthStrength(given.CheekStrength), CombinedMouth(given.Combine, given.Face, given.Mouth), default);
@@ -214,14 +214,14 @@ public sealed partial class Plugin {
     }
 
     private Vector2 IdleTongueOf(nint actor) {
-        if(CrowdFace(CrowdOf(actor)) is { } given) return new(TongueTurn(given.TongueLift), TongueTurn(given.TongueSide));
+        if(phoneCrowd.FaceOf(actor) is { } given) return new(TongueTurn(given.TongueLift), TongueTurn(given.TongueSide));
         if(!MineFor(actor) && StyleFor(actor) is { } remote) return new(TongueTurn(remote.IdleTongueLift), TongueTurn(remote.IdleTongueSide));
         return new(TongueTurn(mainConfig.IdleFaceTongueLift), TongueTurn(mainConfig.IdleFaceTongueSide));
     }
 
     /// <summary>Yours as set (the phone out: always); a pair's as they say; anyone else's: over it, as ever.</summary>
     private bool IdleFaceThroughEmotes(nint actor) =>
-        SelfActor() is { } me && me.Address == actor ? phoneUp || mainConfig.IdleFaceInEmotes : CrowdFace(CrowdOf(actor)) != null || RemoteFor(actor) is not { } remote || remote.IdleFaceInEmotes;
+        SelfActor() is { } me && me.Address == actor ? phoneUp || mainConfig.IdleFaceInEmotes : phoneCrowd.FaceOf(actor) != null || RemoteFor(actor) is not { } remote || remote.IdleFaceInEmotes;
 
     /// <summary>Just standing or sitting there - its idle (any of them), a sit - with nothing played on top: an idle's
     /// own look is no expression to give way to.</summary>

@@ -9,14 +9,11 @@ namespace GrabbySlappy;
 // The people around, dropped down from the phone's bar: who's listed (NPCs, players, how near), and each one's look at the
 // camera, hand sign and face. It stays open while you move the camera about - the bar's button shuts it.
 public sealed partial class Plugin {
-    private bool crowdOpen;
-    private CrowdOne? crowdPosing;      // (whose sign or face is open under their row)
-    private bool crowdPosingFace;
     private float crowdRowsTall;        // (the rows, as they came out last frame)
 
     /// <summary>Over its button, above the aim key's note and the capture button (no room there: under the bar).</summary>
     private void DrawCrowdList(Vector2 bar, Vector2 barSize, float top, ImGuiViewportPtr viewport, float pad, float height, float photoTop, bool zoomUnder) {
-        if(!crowdOpen) return;
+        if(!phoneCrowd.Open) return;
         var scale = UiScale;
         var gap = 5 * scale;
         var row = MathF.Ceiling(height * .9f);
@@ -55,16 +52,16 @@ public sealed partial class Plugin {
             if(ImGui.IsItemHovered()) PluginTip.Text("List players.");
             ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, new Vector2(gap, MathF.Max(1, (slider - ImGui.GetFontSize()) / 2)));
             ImGui.SetNextItemWidth(across);
-            var within = Math.Clamp(config.PhoneCrowdWithin, CrowdLeast, CrowdFurthest);
-            if(ImGui.SliderFloat("##phonecrowdwithin", ref within, CrowdLeast, CrowdFurthest, "Within %.0f m", ImGuiSliderFlags.NoInput)) {
+            var within = Math.Clamp(config.PhoneCrowdWithin, PhoneCrowd.Least, PhoneCrowd.Furthest);
+            if(ImGui.SliderFloat("##phonecrowdwithin", ref within, PhoneCrowd.Least, PhoneCrowd.Furthest, "Within %.0f m", ImGuiSliderFlags.NoInput)) {
                 config.PhoneCrowdWithin = MathF.Round(within);
-                crowdLookedFor = default;   // (seen at once)
+                phoneCrowd.LookAgain();   // (seen at once)
             }
             if(ImGui.IsItemDeactivatedAfterEdit()) changed = true;
-            if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { config.PhoneCrowdWithin = CrowdUsual; changed = true; }
+            if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { config.PhoneCrowdWithin = PhoneCrowd.Usual; changed = true; }
             if(ImGui.IsItemHovered()) PluginTip.Text("How near you they have to be. Right-click for 8 m.");
             ImGui.PopStyleVar();
-            if(changed) { Save(); crowdLookedFor = default; }
+            if(changed) { Save(); phoneCrowd.LookAgain(); }
             var line = ImGui.GetCursorScreenPos();
             ImGui.GetWindowDrawList().AddLine(line, line + new Vector2(across, 0), 0x33FFFFFF);
             ImGui.SetCursorPosY(ImGui.GetCursorPosY() + gap);
@@ -72,12 +69,12 @@ public sealed partial class Plugin {
             ImGui.PushStyleVar(ImGuiStyleVar.ScrollbarSize, 8 * scale);
             if(ImGui.BeginChild("##crowdrows", new Vector2(across, ImGui.GetContentRegionAvail().Y))) {
                 var from = ImGui.GetCursorPosY();
-                if(crowdShown.Count == 0) {
+                if(phoneCrowd.Near.Count == 0) {
                     ImGui.AlignTextToFramePadding();
                     ImGui.TextDisabled(config.PhoneCrowdNpc || config.PhoneCrowdPc ? "No one this near." : "Turn on NPC or PC.");
                 }
                 CrowdOne? pointed = null;
-                foreach(var one in crowdShown.ToArray()) if(CrowdRow(one, row, gap)) pointed = one;
+                foreach(var one in phoneCrowd.Near) if(CrowdRow(one, row, gap)) pointed = one;
                 crowdRowsTall = ImGui.GetCursorPosY() - from;
                 if(pointed != null) PointOut(pointed);
             }
@@ -106,18 +103,18 @@ public sealed partial class Plugin {
         ImGui.Dummy(new Vector2(MathF.Max(1, nameWide), row));
         if(ImGui.IsItemHovered()) PluginTip.Text(FormattableString.Invariant($"{one.Name}\n{(one.Pc ? "Player" : "NPC")}, {one.Far:0.#} m away"));
         if(tools > 0) {
-            var posing = crowdPosing == one;
+            var posing = phoneCrowd.Posing == one;
             ImGui.SameLine();
-            if(PhoneIcon(one.Sign.Kind != Gesture.None ? SignIcon(one.Sign.Kind) : FontAwesomeIcon.HandPeace, "crowdsign", row, one.Sign.Kind != Gesture.None || posing && !crowdPosingFace)) CrowdOpen(one, false);
+            if(PhoneIcon(one.Sign.Kind != Gesture.None ? SignIcon(one.Sign.Kind) : FontAwesomeIcon.HandPeace, "crowdsign", row, one.Sign.Kind != Gesture.None || posing && !phoneCrowd.PosingFace)) CrowdOpen(one, false);
             if(ImGui.IsItemHovered()) PluginTip.Text(one.Sign.Kind != Gesture.None ? "Hand sign: " + GestureNames[(int)one.Sign.Kind] : "Hand sign");
             ImGui.SameLine();
-            if(PhoneIcon(CrowdFace(one) is { } shown ? FavoriteIcon(shown) : FontAwesomeIcon.Smile, "crowdface", row, CrowdFace(one) != null || posing && crowdPosingFace)) CrowdOpen(one, true);
-            if(ImGui.IsItemHovered()) PluginTip.Text(CrowdFace(one) is { } worn ? "Face: " + worn.Name : "Face");
+            if(PhoneIcon(one.Face is { } shown ? FavoriteIcon(shown) : FontAwesomeIcon.Smile, "crowdface", row, one.Face != null || posing && phoneCrowd.PosingFace)) CrowdOpen(one, true);
+            if(ImGui.IsItemHovered()) PluginTip.Text(one.Face is { } worn ? "Face: " + worn.Name : "Face");
         }
         ImGui.SameLine();
-        if(PhoneButton("Look", new Vector2(lookWide, row), looks)) { one.Look = !looks; ShareCrowd(); }
+        if(PhoneButton("Look", new Vector2(lookWide, row), looks)) phoneCrowd.TurnLook(one);
         if(ImGui.IsItemHovered()) PluginTip.Text(looks ? "Looking at the camera. Click to let them go." : "Have them look at the camera.");
-        if(crowdPosing == one && one.Look) { if(crowdPosingFace) CrowdFaceRow(one, row, gap); else CrowdSignRow(one, row, gap); }
+        if(phoneCrowd.Posing == one && one.Look) { if(phoneCrowd.PosingFace) CrowdFaceRow(one, row, gap); else CrowdSignRow(one, row, gap); }
         var end = ImGui.GetCursorScreenPos();
         ImGui.PopID();
         return ImGui.IsWindowHovered(ImGuiHoveredFlags.ChildWindows | ImGuiHoveredFlags.AllowWhenBlockedByActiveItem) &&
@@ -125,15 +122,13 @@ public sealed partial class Plugin {
     }
 
     private void CrowdOpen(CrowdOne one, bool face) {
-        var shut = crowdPosing == one && crowdPosingFace == face;
         EndSignDrag();
-        crowdPosing = shut ? null : one;
-        crowdPosingFace = face;
+        phoneCrowd.Pose(one, face);
     }
 
     private void PickCrowdSign(CrowdOne one, Gesture kind) {
         EndSignDrag();
-        one.Sign = one.Sign with { Kind = kind };
+        one.Raise(kind);
     }
 
     private void CrowdSignRow(CrowdOne one, float row, float gap) {
@@ -149,11 +144,8 @@ public sealed partial class Plugin {
         PushPickStyle();
         if(BeginPick("##crowdsigns", sign.Kind != Gesture.None ? SignIcon(sign.Kind) : FontAwesomeIcon.HandPeace, sign.Kind == Gesture.None ? "No sign" : GestureNames[(int)sign.Kind],
             box, sign.Kind != Gesture.None)) {
-            if(SignOptions(ref sign, one.Edits.ContainsKey((sign.Kind, 0)) || one.Edits.ContainsKey((sign.Kind, 1)))) {
-                one.Edits.TryRemove((sign.Kind, 0), out _);
-                one.Edits.TryRemove((sign.Kind, 1), out _);
-            }
-            if(sign != one.Sign) one.Sign = sign;
+            if(SignOptions(ref sign, one.Edited(sign.Kind))) one.ForgetEdits(sign.Kind);
+            if(sign != one.Sign) one.Raise(sign);
             if(PickSignList(sign.Kind, kinds.Contains) is { } picked) PickCrowdSign(one, picked);
             ImGui.EndCombo();
         } else if(ImGui.IsItemHovered() && sign.Kind != Gesture.None) PluginTip.Text("Drag the circles on their hand and elbow to move them.");
@@ -164,7 +156,7 @@ public sealed partial class Plugin {
         ImGui.SameLine();
         ImGui.BeginDisabled(sign.Kind == Gesture.None || PairedSign(sign.Kind));
         // (theirs as you see them: 1 their left, 2 their right, 3 both)
-        if(PhoneButton((sign.ActiveSides switch { 1 => "L", 2 => "R", _ => "LR" }) + "##hand", new Vector2(row))) { EndSignDrag(); one.Sign = sign with { Sides = sign.Sides switch { 2 => 1, 1 => 3, _ => 2 } }; }
+        if(PhoneButton((sign.ActiveSides switch { 1 => "L", 2 => "R", _ => "LR" }) + "##hand", new Vector2(row))) { EndSignDrag(); one.Raise(sign with { Sides = sign.Sides switch { 2 => 1, 1 => 3, _ => 2 } }); }
         ImGui.EndDisabled();
         if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("Their hand: right, left or both.");
         ImGui.Unindent(2 * gap);
@@ -173,18 +165,10 @@ public sealed partial class Plugin {
     private void CrowdFaceRow(CrowdOne one, float row, float gap) {
         const string own = "Their own face";
         var faces = FacePicks(one.Small);
-        var worn = CrowdFace(one);
+        var worn = one.Face;
         var now = worn == null ? new FacePick(0) : one.Picked;
         var at = Math.Max(0, faces.IndexOf(now));
-        void Wear(FacePick pick) {
-            var none = pick.Saved == null && pick.Id == 0;
-            var strong = ClampIdleStrength(mainConfig.IdleFaceStrength);
-            one.Picked = pick;
-            one.Worn = none ? null : pick.Saved?.Copy() ?? new IdleFacePreset {
-                Name = IdleLookFor(pick.Id)?.Style.Name ?? string.Empty, Face = pick.Id, Linked = true, Strength = strong, MouthStrength = strong, CheekStrength = strong, Tongue = pick.Id == 220
-            };
-            if(one.Sign.Face != none) one.Sign = one.Sign with { Face = none };   // (a face of their own: not the sign's)
-        }
+        void Wear(FacePick pick) => one.Wear(pick, mainConfig.IdleFaceStrength);
         ImGui.Indent(2 * gap);
         var box = ImGui.GetContentRegionAvail().X - 2 * row;
         if(PickArrow(true, "back", row)) Wear(faces[(at + faces.Count - 1) % faces.Count]);

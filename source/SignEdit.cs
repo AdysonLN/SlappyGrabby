@@ -38,7 +38,7 @@ public sealed partial class Plugin {
         if(arm.Choice.Duo != null) return null;
         if(SelfActor() is { } me && me.Address == actor)
             return SignEditRead(MySignEdit(arm.Choice.Kind, arm.Side, phoneUp));
-        if(CrowdOf(actor) is { } one && one.Sign.Kind == arm.Choice.Kind) {
+        if(phoneCrowd.Of(actor) is { } one && one.Sign.Kind == arm.Choice.Kind) {
             arm.EditSeen = null;
             arm.EditFrame = renderFrame;   // (someone in your shot: as you've moved it - eased out of as it's lowered, below)
             return arm.EditShown = CrowdEdit(one, arm.Choice.Kind, arm.Side);
@@ -66,8 +66,8 @@ public sealed partial class Plugin {
     private void SetSignEdit(Gesture kind, int side, SignEditData edit, bool mirror) {
         if(SignEditClamp(edit) is not { } e) return;
         if(signGizmoOf is { } one) {
-            one.Edits[(kind, side)] = e;
-            if(mirror) one.Edits[(kind, 1 - side)] = e.Mirrored;
+            one.Edit(kind, side, e);
+            if(mirror) one.Edit(kind, 1 - side, e.Mirrored);
             return;
         }
         Store(side, e);
@@ -80,7 +80,7 @@ public sealed partial class Plugin {
 
     /// <summary>Someone in your shot: where you've put that hand of theirs, else where the sign has it.</summary>
     internal static SignEditData? CrowdEdit(CrowdOne one, Gesture kind, int side) =>
-        one.Edits.TryGetValue((kind, side), out var own) ? own : SignEditDefaults.TryGetValue(SignEditKey(kind, side), out var usual) ? SignEditRead(usual) : null;
+        one.EditOf(kind, side) is { } own ? own : SignEditDefaults.TryGetValue(SignEditKey(kind, side), out var usual) ? SignEditRead(usual) : null;
 
     private void ResetSignEdit(Gesture kind, bool phone = false) {
         var gone = config.SignEdits.Remove(SignEditKey(kind, 0, phone)) | config.SignEdits.Remove(SignEditKey(kind, 1, phone));
@@ -129,7 +129,7 @@ public sealed partial class Plugin {
         if(!editing || SelfActor() is not { } me) { EndSignDrag(); return; }
         // (yours - and those of whoever's sign is open in the list of people around)
         var held = choice.Kind != Gesture.None && SignHandles(me.Address, choice);
-        if(phoneUp && crowdPosing is { } one && !crowdPosingFace && one.Sign.Kind != Gesture.None && CrowdOf(one.Who) == one) {
+        if(phoneUp && phoneCrowd is { Posing: { } one, PosingFace: false } && one.Sign.Kind != Gesture.None && phoneCrowd.Of(one.Who) == one) {
             signGizmoOf = one;
             try { held |= SignHandles(one.Who, one.Sign); } finally { signGizmoOf = null; }
         }

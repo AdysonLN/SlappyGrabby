@@ -31,6 +31,8 @@ internal sealed unsafe class Figure {
         ("j_sako_l", "j_sebo_c", new(.03f, 1.36f, -.015f)), ("j_ude_a_l", "j_sako_l", new(.14f, 1.34f, -.03f)), ("j_ude_b_l", "j_ude_a_l", new(.27f, 1.12f, -.035f)), ("j_te_l", "j_ude_b_l", new(.35f, .92f, .02f)),
         ("j_hito_a_l", "j_te_l", new(.375f, .845f, .055f)), ("j_naka_a_l", "j_te_l", new(.38f, .84f, .035f)), ("j_ko_a_l", "j_te_l", new(.375f, .845f, -.005f)),
     ];
+    // (the shin's own bone, which the phone's turn takes for the knee: only with "whole")
+    private static readonly (string Name, string On, Vector3 At) Shin = ("j_asi_c_l", "j_asi_b_l", new(.0905f, .45f, .013f));
     // (the lips off the head's joint)
     private static readonly (string Name, Vector3 Off)[] Lips = [
         ("j_f_ulip_01_l", new(.008f, -.028f, .092f)), ("j_f_ulip_01_r", new(-.008f, -.028f, .092f)), ("j_f_dlip_01_l", new(.008f, -.04f, .088f)), ("j_f_dlip_01_r", new(-.008f, -.04f, .088f))];
@@ -42,6 +44,9 @@ internal sealed unsafe class Figure {
         foreach(var c in name) n = n * 31 + c;
         return Quaternion.Normalize(Quaternion.CreateFromYawPitchRoll(n % 7 * .3f, n % 5 * .25f, n % 3 * .4f));
     }
+
+    // (...and the eyes, only with "whole" too)
+    private static readonly (string Name, Vector3 Off)[] EyesOff = [("j_f_eye_l", new(.031f, .034f, .062f)), ("j_f_eye_r", new(-.031f, .034f, .062f))];
 
     private static T* Room<T>(int count) where T : unmanaged { var at = (T*)NativeMemory.AlignedAlloc((nuint)(sizeof(T) * count), 16); NativeMemory.Clear(at, (nuint)(sizeof(T) * count)); return at; }   // (never freed: the plugin may still look)
     private static hkQsTransformf Bone(Vector3 at, Quaternion turn) {
@@ -83,11 +88,13 @@ internal sealed unsafe class Figure {
 
     /// <param name="size">Against somebody as the table has them.</param>
     /// <param name="yaw">Which way they stand, degrees round from the world's +Z.</param>
-    internal Figure(IPlayerCharacter who, Vector3 at, float size = 1, float yaw = 0) {
+    /// <param name="whole">Shins and eyes too, and seen: the ones who turn to a camera need them.</param>
+    internal Figure(IPlayerCharacter who, Vector3 at, float size = 1, float yaw = 0, bool whole = false) {
         Address = who.Address;
         var all = new List<(string Name, int On, Vector3 At, Quaternion Turn)>();
         void Add(string name, string on, Vector3 spot) => all.Add((name, all.FindIndex(b => b.Name == on), spot * size, Turned(name)));
-        foreach(var (name, on, spot) in Table) {
+        foreach(var (name, hangs, spot) in whole ? [.. Table.TakeWhile(b => b.Name != "j_asi_d_l"), Shin, .. Table.SkipWhile(b => b.Name != "j_asi_d_l")] : Table) {
+            var on = whole && name == "j_asi_d_l" ? Shin.Name : hangs;
             Add(name, on, spot);
             if(!name.EndsWith("_l", StringComparison.Ordinal)) continue;
             Add(name[..^1] + "r", on.EndsWith("_l", StringComparison.Ordinal) ? on[..^1] + "r" : on, spot with { X = -spot.X });
@@ -96,7 +103,7 @@ internal sealed unsafe class Figure {
         (var made, stands) = Make(all);
         body = (hkaPose*)made;
         var head = all[all.FindIndex(b => b.Name == "j_kao")];
-        (made, faceStands) = Make([("j_kao", -1, head.At, head.Turn), .. Lips.Select(l => (l.Name, 0, head.At + l.Off * size, Turned(l.Name)))]);
+        (made, faceStands) = Make([("j_kao", -1, head.At, head.Turn), .. (whole ? [.. Lips, .. EyesOff] : Lips).Select(l => (l.Name, 0, head.At + l.Off * size, Turned(l.Name)))]);
         face = (hkaPose*)made;
 
         var parts = Room<PartialSkeleton>(2);
@@ -117,6 +124,7 @@ internal sealed unsafe class Figure {
         var drawn = (CharacterBase*)Room<Human>(1);
         *(nint**)drawn = calls;
         drawn->Skeleton = skeleton;
+        if(whole) ((DrawObject*)drawn)->IsVisible = true;
         ((GameObject*)Address)->DrawObject = (DrawObject*)drawn;
     }
 
@@ -145,16 +153,21 @@ internal sealed unsafe class Figure {
     }
 
     /// <summary>The mouth, moved on the face (m): the game's own animation of it.</summary>
-    internal void Mouth(Vector3 by) { for(var i = 1; i < faceStands.Length; i++) { ref var t = ref face->ModelPose.Data[i].Translation; (t.X, t.Y, t.Z) = (t.X + by.X, t.Y + by.Y, t.Z + by.Z); } }
+    internal void Mouth(Vector3 by) { for(var i = 1; i <= Lips.Length; i++) { ref var t = ref face->ModelPose.Data[i].Translation; (t.X, t.Y, t.Z) = (t.X + by.X, t.Y + by.Y, t.Z + by.Z); } }
 
     private Vector3 World(Vector3 model) => (Vector3)skeleton->Transform.Position + Vector3.Transform(model, skeleton->Transform.Rotation);
     /// <summary>Where a bone of theirs is, in the world.</summary>
     internal Vector3 At(string bone) { var t = body->ModelPose.Data[Array.IndexOf(names, bone)].Translation; return World(new(t.X, t.Y, t.Z)); }
+    /// <summary>Which way a bone of theirs faces: ahead, as they stand to start with.</summary>
+    internal Vector3 Faces(string bone) => Ahead(body->ModelPose.Data[Array.IndexOf(names, bone)], bone);
+    /// <summary>...and an eye ("whole": the left one).</summary>
+    internal Vector3 Gaze() => Ahead(face->ModelPose.Data[1 + Lips.Length], EyesOff[0].Name);
+    private Vector3 Ahead(hkQsTransformf t, string name) => Vector3.Transform(Vector3.Transform(Vector3.UnitZ, new Quaternion(t.Rotation.X, t.Rotation.Y, t.Rotation.Z, t.Rotation.W) * Quaternion.Inverse(Turned(name))), skeleton->Transform.Rotation);
     /// <summary>Where their mouth is: the middle of the lips.</summary>
     internal Vector3 Lip() {
         var sum = Vector3.Zero;
-        for(var i = 1; i < faceStands.Length; i++) { var t = face->ModelPose.Data[i].Translation; sum += new Vector3(t.X, t.Y, t.Z); }
-        return World(sum / (faceStands.Length - 1));
+        for(var i = 1; i <= Lips.Length; i++) { var t = face->ModelPose.Data[i].Translation; sum += new Vector3(t.X, t.Y, t.Z); }
+        return World(sum / Lips.Length);
     }
 
     /// <summary>All of them, to the bit.</summary>

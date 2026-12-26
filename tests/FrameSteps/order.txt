@@ -42,7 +42,7 @@ Bones | hands | ApplyHands
 Bones | trace: hands | () => { jitterWatch.LegTrace("hands"); headWatch.Trace("hands"); }
 Bones | leash | () => ApplyLeashes(held)
 Bones | phones | () => ApplyPhones(held)
-Bones | crowd | ApplyCrowd
+Bones | crowd | () => crowdLooks.Apply(phoneUp)
 Bones | hands after phones | HandsAfterPhones
 Bones | signs | ApplySigns
 Bones | stand-ins unheld | () => standIns.HideUnheld(held)
@@ -199,7 +199,7 @@ UiOn | soft spacing profile | SoftProfileUpdate
 UiOn | held faces | () => heldFaces.Apply(phoneUp || faceCaptureWindow.IsOpen)
 UiOn | test copy kept | copyForTests.Update
 UiOn | actors kept | UpdateActors
-UiOn | phone crowd | FindCrowd
+UiOn | phone crowd | () => phoneCrowd.Find(phoneUp)
 UiOn | scene align | () => sceneAligns.Update(TimingIsTheirs)
 UiOn | standard movement | StandardMovementTick
 UiOn | phone | UpdatePhone

@@ -262,10 +262,10 @@ public sealed partial class Plugin {
 
     /// <summary>...someone else's in your shot.</summary>
     private void CrowdFaceTuning(CrowdOne one) {
-        var had = CrowdFace(one);
+        var had = one.Face;
         var p = (had ?? new IdleFacePreset { Linked = true, Strength = SettingsDefaults.IdleFaceStrength }).Copy();
-        if(FaceTuning(p, had != null, one.Small, out _, out var pick, out var drop, droolPick != null) && had != null) one.Worn = p;
-        if(drop) { droolPick = null; if(p.Tongue) one.TongueRest = default; else one.LipRest = default; }
+        if(FaceTuning(p, had != null, one.Small, out _, out var pick, out var drop, droolPick != null) && had != null) one.Tune(p);
+        if(drop) { droolPick = null; one.DripFrom(p.Tongue, default); }
         if(pick) PickDroolSpot(one.Who, p.Tongue, one);
     }
 }

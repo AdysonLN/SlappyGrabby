@@ -275,7 +275,7 @@ public sealed partial class Plugin {
             }
             // (the hand's edit - moved in the body's frame, turned round the wrist: SignEdit.cs)
             var edit = SignEditOf(actor, raised);
-            var ours = actor == SelfActor()?.Address || CrowdOf(actor) != null;
+            var ours = actor == SelfActor()?.Address || phoneCrowd.Looks(actor);
             var bodyWay = Quaternion.Inverse(heading);
             var comesWith = UsualSignEdit(raised.Placed, raised.Choice.Kind, side, onPhone);
             if(raised.Choice.Duo == null) {

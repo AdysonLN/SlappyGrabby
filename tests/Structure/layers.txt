@@ -260,6 +260,8 @@
   CleanOf
   Contact
   Crouching
+  CrowdLooks
+  CrowdOne
   Cue
   CumFloors
   CumGroup
@@ -385,6 +387,7 @@
   PassedOutBubble
   PhoneArmSolver
   PhoneCamera
+  PhoneCrowd
   PhoneCaption
   PhoneCollision
   PhoneFlipCamera
@@ -642,7 +645,6 @@
   PhoneBack.cs
   PhoneCarry.cs
   PhoneCrouch.cs
-  PhoneCrowd.cs
   PhoneCrowdUi.cs
   PhoneFraming.cs
   PhoneGrip.cs
