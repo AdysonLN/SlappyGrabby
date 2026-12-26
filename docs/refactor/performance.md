@@ -326,6 +326,8 @@ are seen, within 3.5 m. So both builds were run back to back, three fresh loads 
 | Camera 6.65 m from the hand, fingers not wrapped | 1.09 / 1.01 / 1.05 | .99 / 1.01 / .95 |
 
 - The same cost within the scatter. Wrapping (`wrap: touch search`) is about .9 ms of it on both builds.
+- Since `f862c1ba` each hand has its own points for it (step 4.3). Offline, a Debug build on a busy PC, four made-up patches of skin, old and new by
+  turns, two runs each: the median of `WrapFingers` .24 to 1.04 ms before, .24 to 1.03 now, by patch. Not measured in the game.
 - **For whoever measures:** note how far the camera is from the hand. Wrapping runs every other frame, so the median flips between two
   values: compare means.
 

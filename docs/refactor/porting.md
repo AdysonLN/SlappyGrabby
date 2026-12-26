@@ -330,6 +330,12 @@ By name, for the refactor's own commits. If a name isn't here and isn't on `main
 | `lastSentState`, `lastStateAt`, `stateLookedAt`, `StateBytes` and what else `SendHands` kept | Inside `StateOut`; `Anew()`, `Again()`, `StateOut.Bytes` | `ac00ed40` |
 | `F(v)` in a writer | `text.Number(v)`: the same digits, no string made | `48c69c13` |
 | A place in the middle of `ApplyHandSet`; its locals `palmTarget`, `palmFace`, `fingerWay`, `grip`, `touch` and the like | One of its parts; `solve.PalmTarget`, `solve.PalmFace` and so on, and `set.BodyUp`, `set.Touched` for what goes for both hands: [architecture.md, 6](architecture.md#how-a-set-of-hands-is-posed) | `665a99ba` to `caef36f2` |
+| `tubeOn = true; tubeAt = ...; tubeDir = ...; tubeRadius = ...`; `TubeDistance(q)`, `TubeRadiusAt(q)` | `solve.Tube = new Tube(at, dir, radius)`; `tube.Distance(q)`, `tube.RadiusAt(q)` | `0bc1d773` |
+| `contactOn = true`; `contactAt.Add(...)`, `contactNormal.Add(...)`, `contactVersion++`; `SkinGap(q)`, `SurfaceAround(...)` | `solve.Contact`: `Touch()`; `Add(at, facing)`; `Gap(q)`, `Around(...)` | `6f0d68aa`, `f862c1ba` |
+| `wrapHold = null; tubeOn = contactOn = false;` before a fist or a grip of your own | Nothing: `GripFingersPose` and `PoseFingers` wrap only for the hand they are handed last | `485a5b03` |
+| `WrapFingers(body, pose, side, touched, hold)` with its `if` and its `Time` | `WrapFingers(solve)` | `485a5b03` |
+| `SurfaceAnchorNow(hold, toMine, turnToMine, ...)`, `AnchorNow(...)`; `SeatHand(hold, ...)` | `SurfaceAnchorNow(solve, ...)`, `AnchorNow(solve, ...)`; `SeatHand(solve.Contact, hold, ...)` | `f862c1ba` |
+| `ShaftRing(at, along, band, ...)` (`SkinPoints.cs`) | Nothing: nobody asked it. The leash's `ShaftRing` stays | `f862c1ba` |
 | `WantLeashActor`, `LeashActorOf`, `MinionPose`, `StandInChecked`, `IsVisible`, `SetTransparency`, `PlaceStandIn` and the root's place, turn and size, one after the other; `FloodStandIn` | `StandInFor(holder, slot, look, at, size, fade, out var stand)` | `e207ed9a` to `d476b759` |
 | `PutStrandBone(pose, bone, standAt, toModel, standScale, ...)`, `PutFluidTubeBone`, `PutDroolBone` | `PutTubeBone(stand, bone, spacing, ...)`. A strand's bone is `StrandBoneBase + bone` | `687a177d`, `ef8213ff` |
 | `PutShotBone`, `FoldBlobs`, `FoldTubes` with a pose, a place, a turn and a size | The same names with the `StandInFrame` | `ef8213ff` |
