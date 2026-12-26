@@ -195,6 +195,6 @@ public sealed partial class Plugin {
         new("carrying", _ => CarryStop(string.Empty)),
         new("the phone", _ => PutPhoneAway()),
         new("a sign", _ => mySign = 0),
-        new("props", RpPutAway),   // (what's in the hands: gone. With loose props it would fall)
+        new("props", props.PutAway),   // (what's in the hands: gone. With loose props it would fall)
     ];
 }

@@ -25,7 +25,7 @@ public sealed partial class Plugin {
         RpItem? first = null, next = null, last = null;
         var many = 0;
         var busy = false;
-        foreach(var item in rpItems.Values) {
+        foreach(var item in props.All) {
             if(item.P.Owner != who) continue;
             busy |= item.P.Busy;
             if(!item.Auto || item.Going || item.P.Placed || item.P.Pack != null) continue;
@@ -51,7 +51,7 @@ public sealed partial class Plugin {
             rpAutoSoon = false;
         }
         if(now < rpAutoAt) return null;
-        return rpItems.TryGetValue(rpAutoTo, out var to) && to.Auto && !to.Going && !to.P.Placed && to.P.Pack == null ? to : next;
+        return props.Find(rpAutoTo, out var to) && to.Auto && !to.Going && !to.P.Placed && to.P.Pack == null ? to : next;
     }
 
     /// <summary>(The UI, every frame) yours that puff by themselves.</summary>
@@ -60,7 +60,7 @@ public sealed partial class Plugin {
         var due = RpAutoNext(me, now, Random.Shared);
         if(rpAutoAsh is { } ash && now >= ash.At) {
             rpAutoAsh = null;
-            if(due == null && rpItems.TryGetValue(ash.Id, out var burnt) && RpAutoKnocks(me, burnt)) { rpAutoTaps = true; return; }
+            if(due == null && props.Find(ash.Id, out var burnt) && RpAutoKnocks(me, burnt)) { rpAutoTaps = true; return; }
         }
         if(due is not { } item) return;
         rpAutoAt = 0;
@@ -76,13 +76,13 @@ public sealed partial class Plugin {
         // (a bowl: a flame in the other hand, if that's free for it. Not now: a while later)
         if(item.P.Rig.Kind == "bong") { RpUseIt(item, Use.Puff, hand); if(rpSaid.Length > 0) { rpAutoAt = now + 8; rpAutoTo = item.P.Id; } return; }
         // (the hand's on someone: a little later)
-        if(item.P.Side != null && HandBusy(hand) || !rpScene!.Start(new Request(me, item.P.Id, Use.Puff, Drag: rpScene.PickDrag(item.P, rpAutoSort)))) { (rpAutoAt, rpAutoTo) = (now + 1.5 + 2 * Random.Shared.NextDouble(), item.P.Id); return; }
+        if(item.P.Side != null && HandBusy(hand) || !props.Scene!.Start(new Request(me, item.P.Id, Use.Puff, Drag: props.Scene.PickDrag(item.P, rpAutoSort)))) { (rpAutoAt, rpAutoTo) = (now + 1.5 + 2 * Random.Shared.NextDouble(), item.P.Id); return; }
         item.Said++;
     }
 
     /// <summary>Its ash knocked off: into a tray that's right there, or beside you. Nobody goes anywhere for it.</summary>
     private bool RpAutoKnocks(nint me, RpItem item) {
-        if(item.P is not { Side: { } side, Lit: true, Busy: false } || item.Going || rpScene is not { } scene || HandBusy(RpSide(side))) return false;
+        if(item.P is not { Side: { } side, Lit: true, Busy: false } || item.Going || props.Scene is not { } scene || HandBusy(RpSide(side))) return false;
         if(!(RpTrayNear(me) is { P.Busy: false } tray && scene.Start(new Request(me, item.P.Id, Use.Tap, tray.P.Id))) && !scene.Start(new Request(me, item.P.Id, Use.Tap))) return false;
         item.Said++;
         return true;
@@ -102,16 +102,17 @@ public sealed partial class Plugin {
     /// <summary>All you hold - props, toys - put away: the hands down with them, nothing puffed on by itself any more.</summary>
     internal void PutPropsAway(bool toysToo = true) {
         (rpPuffNext, rpAutoAt, rpAutoSoon, rpAutoAsh, rpPuffHold) = (0, 0, false, null, false);
-        (rpLightNext, rpKept) = (null, null);
-        if(SelfActor() is { } me) RpPutAway(me.Address);
+        rpLightNext = null;
+        propsFrame.KeepNone();
+        if(SelfActor() is { } me) props.PutAway(me.Address);
         if(toysToo) toyInHand[0] = toyInHand[1] = -1;
     }
 
     /// <summary>What you hold now, by name.</summary>
     internal string RpMineNamed() {
-        if(rpItems.Count == 0 || SelfActor() is not { } me) return string.Empty;
+        if(props.Count == 0 || SelfActor() is not { } me) return string.Empty;
         var names = new List<string>();
-        foreach(var item in rpItems.Values) if(item.P.Owner == me.Address && !item.Going && !item.Lent) names.Add(RpName(item.P.Type));
+        foreach(var item in props.All) if(item.P.Owner == me.Address && !item.Going && !item.Lent) names.Add(RpName(item.P.Type));
         return string.Join(", ", names);
     }
 
@@ -125,6 +126,6 @@ public sealed partial class Plugin {
         if(item.P.Busy) { (item.AutoLit, rpAutoLast) = (item.P.Lit, item.P.Id); return; }
         // (its turn, not the other one's again)
         rpAutoLast = 0;
-        foreach(var other in rpItems.Values) if(other.Auto && other != item && other.P.Owner == item.P.Owner && other.P.Id < item.P.Id) rpAutoLast = Math.Max(rpAutoLast, other.P.Id);
+        foreach(var other in props.All) if(other.Auto && other != item && other.P.Owner == item.P.Owner && other.P.Id < item.P.Id) rpAutoLast = Math.Max(rpAutoLast, other.P.Id);
     }
 }

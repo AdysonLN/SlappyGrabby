@@ -82,9 +82,9 @@ internal sealed class PropSounds(PropsSeen seen, SoundEngine sounds, PropSounds.
         void Goes(long id, string name, Vector3 at, float loud, float far, long source) { if(loud > .004f) going[(id, name)] = new(name, at, loud, far, (nint)source, now); }
         // (into the glass: that's where it's heard. Hot, it sounds duller)
         foreach(var pour in scene.Pours)
-            if(seen.Items.TryGetValue(pour.From, out var from) && seen.Items.TryGetValue(pour.To, out var into) && pour.Rate > 1)
+            if(seen.Props.Find(pour.From, out var from) && seen.Props.Find(pour.To, out var into) && pour.Rate > 1)
                 Goes(pour.From, from.P.Heat > .35f ? "rp_pour_hot_loop" : "rp_pour_loop", into.DrawnAt != default ? into.DrawnAt : into.P.Grip.At, .20f * Math.Clamp(.55f + pour.Rate / 90, .5f, 1), 7, from.P.Owner);
-        foreach(var item in seen.Items.Values) {
+        foreach(var item in seen.Props.All) {
             var p = item.P;
             if(!p.Busy || item.Hidden) continue;
             if(Slurps(p) is var much and > 0) Goes(p.Id, "rp_slurp_loop", item.DrawnAt != default ? item.DrawnAt : p.Grip.At, .20f * much, 6, p.Owner);

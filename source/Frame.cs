@@ -116,7 +116,7 @@ public sealed partial class Plugin {
                 new("dps prop", testToy.Apply),
                 new("remote toys: pose", () => toysOnBodies.PoseToys(ToysBuzzing, wandOn, clock.Elapsed.TotalSeconds)),
                 new("toybox: pose", ApplyToybox),
-                new("rp props: pose", ApplyRpProps),
+                new("rp props: pose", propsFrame.Pose),
                 new("free elbows seen", SeeFreeElbows),
                 new("trace: dps", () => HeadTrace("dps")),
                 new("belly", ApplyBellyFill),
@@ -274,7 +274,7 @@ public sealed partial class Plugin {
                 new("standard movement", StandardMovementTick),   // (legacy movement: standard while you follow, carry, fight or have the phone out - StandardMovement.cs)
                 new("phone", UpdatePhone),
                 new("toybox", UpdateToybox),
-                new("rp props", () => { UpdateRpPairs(); UpdateRpProps(); UpdateRpTest(); }, RpClear),
+                new("rp props", () => { UpdateRpPairs(); RpLetUp(); propsFrame.Update(); UpdateRpTest(); }, props.Clear),
                 new("rp tumble", UpdateRpTumble, RpTumbleClear),   // (on its own: one bad throw doesn't take everybody's props)
                 new("leans and tipsy", () => { UpdateLeans(); var dt = tipsiness.Update(); standing.Update(); tipsyScreen.Update(dt); UpdateEars(dt); }, () => { leans.Clear(); tipsiness.Forget(); standing.Clear(); }),
                 new("passed out", passedOut.Update, passedOut.Clear),

@@ -25,13 +25,13 @@ public sealed partial class Plugin {
         if(!leans.TryGetValue((me, side), out var on) || on.Going || on.Theirs || !Root(me, out var at, out _, out _)) return;
         var bar = rpBar is { Stage: 5 } its && its.Side == side ? its : null;
         if(on.Bar != 0 && bar == null) return;                   // (a cup that's on its way to the lips: that's seen to there)
-        leanWas[side] = new LeanWas(on, at, clock.Elapsed.TotalSeconds, bar, bar != null && rpItems.TryGetValue(bar.Id, out var cup) ? cup.P.AsGripped : null);
+        leanWas[side] = new LeanWas(on, at, clock.Elapsed.TotalSeconds, bar, bar != null && props.Find(bar.Id, out var cup) ? cup.P.AsGripped : null);
     }
 
     /// <summary>(The UI, every frame) hands of yours that are wanted elsewhere come off; those that are done come back.</summary>
     private void LeanAgain(nint me) {
         for(var side = 0; side < 2; side++) {
-            var held = RpHeld(me, side);
+            var held = props.Held(me, side);
             if(leans.TryGetValue((me, side), out var on) && !on.Going && !on.Theirs) {
                 // (put on something anew: that, then)
                 if(leanWas[side] is { } old && !ReferenceEquals(old.On, on)) leanWas[side] = null;
@@ -46,7 +46,7 @@ public sealed partial class Plugin {
             if(held != null || hands[side] != null || LeanWanted(me, side) || !LeanCan(me, side)) continue;
             leanWas[side] = null;
             if(was.Bar is { } bar) {
-                if(!rpItems.TryGetValue(bar.Id, out var cup) || !cup.P.Placed || cup.Going || Vector3.Distance(cup.P.PutAt, bar.At) > .02f || rpBar != null) continue;
+                if(!props.Find(bar.Id, out var cup) || !cup.P.Placed || cup.Going || Vector3.Distance(cup.P.PutAt, bar.At) > .02f || rpBar != null) continue;
                 cup.P.AsGripped = was.Grip;
                 (rpBar, bar.Stage, bar.Since, bar.Tries) = (bar, 5, clock.Elapsed.TotalSeconds, 0);
             }
@@ -59,9 +59,9 @@ public sealed partial class Plugin {
     /// <summary>What it's off for isn't done yet.</summary>
     private bool LeanWanted(nint me, int side) {
         if(rpLightNext != null || rpTakeNext != null || rpWithNext != null || rpStep != null || rpMaking != null || rpAdds.Count > 0 || rpCutNext != 0) return true;
-        if(rpScene is not { } scene) return false;
+        if(props.Scene is not { } scene) return false;
         if(scene.CapOf(me, RpHand(side)) != null || scene.AssistOf(me, RpHand(side)) != null) return true;
-        foreach(var item in rpItems.Values) if(item.P.Owner == me && (item.Lent || item.P.Brought || item.P.Busy && item.P.Placed)) return true;
+        foreach(var item in props.All) if(item.P.Owner == me && (item.Lent || item.P.Brought || item.P.Busy && item.P.Placed)) return true;
         return false;
     }
 }

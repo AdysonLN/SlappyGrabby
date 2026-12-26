@@ -125,7 +125,7 @@ public sealed partial class Plugin {
     }
 
     private void RpPlaceClick(nint me) {
-        if(rpScene is not { } scene || !scene.Props.TryGetValue(rpPlacing, out var p) || p.Placed || p.Owner != me) { rpPlacing = 0; DropRpGhost(); return; }
+        if(props.Scene is not { } scene || !scene.Props.TryGetValue(rpPlacing, out var p) || p.Placed || p.Owner != me) { rpPlacing = 0; DropRpGhost(); return; }
         var io = ImGui.GetIO();
         var mouse = RpPlaceMouse();
         if(mouse.Cancel || ImGui.IsKeyPressed(ImGuiKey.Escape)) { rpPlacing = 0; rpSaid = string.Empty; DropRpGhost(); return; }

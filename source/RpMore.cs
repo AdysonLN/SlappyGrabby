@@ -19,7 +19,7 @@ public sealed partial class Plugin {
     private long rpCutNext;                                // (a cigar to be lit and puffed on, once its end's off)
 
     private bool RpHeldAs(nint me, Func<Prop, bool> right, out RpItem item) {
-        for(var side = 1; side >= 0; side--) if(RpHas(me, side) is { } had && right(had.P)) { item = had; return true; }
+        for(var side = 1; side >= 0; side--) if(props.Has(me, side) is { } had && right(had.P)) { item = had; return true; }
         item = null!;
         return false;
     }
@@ -28,11 +28,11 @@ public sealed partial class Plugin {
 
     /// <summary>Done with that in the other hand: what's there already, or one lent for it.</summary>
     private bool RpWith(RpItem one, Use use, string lends, Func<Prop, bool> right) {
-        if(SelfActor() is not { } me || rpScene == null) return false;
+        if(SelfActor() is not { } me || props.Scene == null) return false;
         if(RpHeldAs(me.Address, p => p.Id != one.P.Id && right(p), out var had)) { RpDo(one, use, had.P.Id); return true; }
         foreach(var side in RpHandsBy(me.Address)) {
             if(!RpFreeHand(me.Address, side)) continue;
-            if(RpEquip(me.Address, side, lends, 0, out rpSaid) is not { } lent) return false;
+            if(props.Equip(me.Address, side, lends, 0, out rpSaid) is not { } lent) return false;
             lent.Lent = true;
             rpWithNext = (one.P.Id, lent.P.Id, use, true, clock.Elapsed.TotalSeconds);
             return true;
@@ -43,16 +43,16 @@ public sealed partial class Plugin {
 
     /// <summary>One taken out of what's in the other hand, or put down.</summary>
     private bool RpTakeFrom(RpItem from, int side) {
-        if(SelfActor() is not { } me || rpScene is not { } scene) return false;
+        if(SelfActor() is not { } me || props.Scene is not { } scene) return false;
         var rig = from.P.Rig;
         var hookah = rig.Kind == "hookah";
         var slot = hookah ? PropScene.FreePort(from.P) : 0;
         if(from.P.Busy) { rpSaid = "Finish this first."; return false; }
         if(hookah ? slot < 0 : from.P.Count <= 0) { rpSaid = hookah ? "Both hoses are taken." : "It's empty."; return false; }
         if(!RpFreeHand(me.Address, side)) { rpSaid = "Your hand is full."; return false; }
-        if(RpEquip(me.Address, side, hookah ? "rp_hose" : RpSmokeOf(rig.Gives), 1, out rpSaid) is not { } one) return false;
+        if(props.Equip(me.Address, side, hookah ? "rp_hose" : RpSmokeOf(rig.Gives), 1, out rpSaid) is not { } one) return false;
         // (seen in there first, then taken)
-        if(!scene.TuckIn(one.P.Id, from.P.Id, slot)) { RpRemove(one.P.Id); return false; }
+        if(!scene.TuckIn(one.P.Id, from.P.Id, slot)) { props.Remove(one.P.Id); return false; }
         rpWithNext = (one.P.Id, from.P.Id, Use.TakeFrom, false, clock.Elapsed.TotalSeconds);
         return true;
     }
@@ -62,7 +62,7 @@ public sealed partial class Plugin {
         if(!Root(me, out var at, out _, out _)) return null;
         RpItem? best = null;
         var near = 1.35f;
-        foreach(var item in rpItems.Values) {
+        foreach(var item in props.All) {
             if(!item.P.Placed || item.Going || !right(item.P)) continue;
             var off = item.P.Grip.At - at;
             var far = new Vector2(off.X, off.Z).Length();
@@ -75,7 +75,7 @@ public sealed partial class Plugin {
 
     /// <summary>(One of the new ones' buttons) true: seen to. <paramref name="hand"/>: which has what comes of it.</summary>
     private bool RpUseMore(RpItem held, Use use, ref int hand) {
-        if(SelfActor() is not { } me || rpScene is not { } scene) return false;
+        if(SelfActor() is not { } me || props.Scene is not { } scene) return false;
         var p = held.P;
         switch(use) {
             case Use.Eat when p.Rig.Kind == "bag": rpMunch = rpMunch == p.Id ? 0 : p.Id; return true;
@@ -106,7 +106,7 @@ public sealed partial class Plugin {
 
     /// <summary>Left burning in an ashtray that's put down.</summary>
     private void RpRest(RpItem held) {
-        if(SelfActor() is not { } me || rpScene is not { } scene) return;
+        if(SelfActor() is not { } me || props.Scene is not { } scene) return;
         if(RpPlacedNear(me.Address, q => q.Rig.Kind == "ashtray") is not { } tray) { rpSaid = "Put an ashtray down in reach."; return; }
         if(!scene.RestIn(me.Address, held.P.Id, tray.P.Id)) { rpSaid = scene.Reason; return; }
         held.Said++;
@@ -114,20 +114,20 @@ public sealed partial class Plugin {
 
     /// <summary>A drink stirred: with its straw, with a spoon there is or one lent for it - by itself, if there's no hand for that.</summary>
     private void RpStir(RpItem held) {
-        if(SelfActor() is not { } me || rpScene is not { } scene || held.P.Busy) return;
+        if(SelfActor() is not { } me || props.Scene is not { } scene || held.P.Busy) return;
         var side = held.P.Side is { } hand ? 1 - RpSide(hand) : RpHandFor(me.Address, held.P.Grip.At);
         if(RpHeldAs(me.Address, p => p.Rig.Kind == "spoon", out var spoon)) { RpDo(spoon, Use.Stir, held.P.Id); return; }
         if(side < 0 || !RpFreeHand(me.Address, side)) { scene.StirIt(me.Address, held.P.Id); rpSaid = "Stirred."; return; }
         if(held.P.ByStraw && held.P.Side != null) { RpDo(held, Use.Stir); return; }
         RpHandOff(me.Address, side);
-        if(RpEquip(me.Address, side, "rp_spoon", 0, out rpSaid) is not { } lent) return;
+        if(props.Equip(me.Address, side, "rp_spoon", 0, out rpSaid) is not { } lent) return;
         lent.Lent = true;
         rpWithNext = (lent.P.Id, held.P.Id, Use.Stir, true, clock.Elapsed.TotalSeconds);
     }
 
     /// <summary>Something put on it, taken off it: by the other hand, if that's free. It stands there: up to it first.</summary>
     private void RpDress(RpItem held, Top top, bool on) {
-        if(SelfActor() is not { } me || rpScene is not { } scene) return;
+        if(SelfActor() is not { } me || props.Scene is not { } scene) return;
         rpSaid = string.Empty;
         if(held.P.Placed && !RpAdopt(held)) return;
         // (ice as you had it last: so the next one comes)
@@ -147,40 +147,40 @@ public sealed partial class Plugin {
     private void RpMoreStep(float dt) {
         RpStepOn();
         RpSharingStep(dt);
-        if(rpScene != null) RpTossStep(rpScene);
+        if(props.Scene != null) RpTossStep(props.Scene);
         RpBarOn();
         RpAddOn(dt);
         RpMakingOn();
         if(rpWithNext is { } next) {
             var waited = clock.Elapsed.TotalSeconds - next.Since;
-            if(!rpItems.TryGetValue(next.One, out var one) || !rpItems.TryGetValue(next.With, out var with)) (rpWithNext, rpCutNext) = (null, 0);
+            if(!props.Find(next.One, out var one) || !props.Find(next.With, out var with)) (rpWithNext, rpCutNext) = (null, 0);
             else if(propModels.ModelOf((nint)with.P.Owner, with.Slot) != 0 && propModels.ModelOf((nint)one.P.Owner, one.Slot) != 0 && waited > .25 || waited > 3) {
                 rpWithNext = null;
                 var add = next.Use == Use.Pour && rpAddPours?.From == next.One ? rpAddPours : null;
                 RpDo(one, next.Use, next.With, fast: next.Use == Use.TakeFrom && rpSix.One == next.One || next.Use == Use.Pour && (add != null ? RpAddRuns(with.P, add.Slowly) > PropScene.Runs : rpPourMl > 90), hold: add != null, ml: next.Use == Use.Pour && add == null ? rpPourMl : 0);
-                if(!one.P.Busy && rpStep == null) { rpCutNext = 0; if(next.Use == Use.TakeFrom) RpRemove(next.One); }
+                if(!one.P.Busy && rpStep == null) { rpCutNext = 0; if(next.Use == Use.TakeFrom) props.Remove(next.One); }
             }
         }
         if(rpCutNext != 0 && rpWithNext == null) {
-            if(!rpItems.TryGetValue(rpCutNext, out var cigar) || cigar.Going) rpCutNext = 0;
+            if(!props.Find(rpCutNext, out var cigar) || cigar.Going) rpCutNext = 0;
             else if(!cigar.P.Busy) {
                 // (its cutter down first: a lighter's to go in that hand)
                 if(!cigar.P.Cut) rpCutNext = 0;
-                else if(SelfActor() is { } me && (RpCanLight(me.Address) || !rpItems.Values.Any(i => i.Lent))) { rpCutNext = 0; RpLightThenPuff(cigar); }
+                else if(SelfActor() is { } me && (RpCanLight(me.Address) || !props.All.Any(i => i.Lent))) { rpCutNext = 0; RpLightThenPuff(cigar); }
             }
         }
         RpMunchOn();
         RpSixesGone();
         // (stubbed out, burnt down, hung up again: nothing of it left)
-        foreach(var id in rpItems.Where(i => i.Value.From.Length == 0 && i.Value.P is { Spent: true, Busy: false }).Select(i => i.Key).ToArray()) RpRemove(id);
-        foreach(var hose in rpItems.Values.Where(i => i.From.Length == 0 && i.P is { Rig.Kind: "hose", Busy: false, Pack: null }).ToArray()) {
+        foreach(var id in props.All.Where(i => i.From.Length == 0 && i.P is { Spent: true, Busy: false }).Select(i => i.P.Id).ToArray()) props.Remove(id);
+        foreach(var hose in props.All.Where(i => i.From.Length == 0 && i.P is { Rig.Kind: "hose", Busy: false, Pack: null }).ToArray()) {
             // (no longer than it is: gone too far, it's back on its hook)
-            var pipe = hose.P.On != null && rpItems.TryGetValue(hose.P.On.Id, out var at) ? at : null;
+            var pipe = hose.P.On != null && props.Find(hose.P.On.Id, out var at) ? at : null;
             var far = pipe != null && Vector3.Distance(hose.DrawnAt, pipe.P.World(new Vector3(pipe.P.Rig.Ports[hose.P.Notch][0], pipe.P.Rig.Ports[hose.P.Notch][1], pipe.P.Rig.Ports[hose.P.Notch][2]))) > hose.P.Rig.Chain[2] * hose.P.Size;
             hose.Astray = pipe == null || far && hose.Shown ? hose.Astray + dt : 0;
             if(hose.Astray < (pipe == null ? 2f : .4f)) continue;
             rpSaid = pipe == null ? "The hookah is gone." : "Too far for the hose.";
-            RpLetGo(hose.P.Id);
+            props.LetGo(hose.P.Id);
         }
     }
 
@@ -209,7 +209,7 @@ public sealed partial class Plugin {
     private void RpKindle(RpItem pipe, int side) {
         if(SelfActor() is not { } me) return;
         if(RpHeldAs(me.Address, q => q.Rig.Kind == "lighter" || RpBurnsNow(q), out var flame)) { RpDo(flame, Use.Kindle, pipe.P.Id); return; }
-        if(RpEquip(me.Address, side, "rp_lighter", 0, out rpSaid) is not { } lent) return;
+        if(props.Equip(me.Address, side, "rp_lighter", 0, out rpSaid) is not { } lent) return;
         lent.Lent = true;
         rpWithNext = (lent.P.Id, pipe.P.Id, Use.Kindle, true, clock.Elapsed.TotalSeconds);
     }
@@ -223,11 +223,11 @@ public sealed partial class Plugin {
             case "hookah":
                 Line("Take a hose", free >= 0 && PropScene.FreePort(p) >= 0, () => RpTakeFrom(item, free));
                 if(!p.Lit) Line("Light the coals", free >= 0 || RpHeldAs(me, q => q.Rig.Kind == "lighter", out _), () => RpKindle(item, free));
-                else Line("Put the coals out", true, () => { if(RpAdopt(item)) rpScene?.SetLit(me, p.Id, false); });
+                else Line("Put the coals out", true, () => { if(RpAdopt(item)) props.Scene?.SetLit(me, p.Id, false); });
                 break;
             case "crate" or "box" or "matchbox" or "bag":
                 Line("Take one", free >= 0 && p.Count > 0, () => RpTakeFrom(item, free));
-                Line("Fill it up", p.Count < p.Rig.Holds, () => { if(RpAdopt(item)) rpScene?.Refill(p.Id); });
+                Line("Fill it up", p.Count < p.Rig.Holds, () => { if(RpAdopt(item)) props.Scene?.Refill(p.Id); });
                 break;
             case "drink": RpDrinkMore(item, me); break;
             case "hoop" or "dartboard": RpStandMenu(item, me); break;
@@ -235,7 +235,7 @@ public sealed partial class Plugin {
                 var smokes = RpHeldAs(me, q => q.Rig.Kind == "smoke", out var one);
                 Line("Rest it here", smokes, () => RpRest(one));
                 Line("Stub it out", smokes, () => RpDo(one, Use.StubOut, p.Id));
-                Line("Empty it", p.Fill > 0 || p.Ends.Length > 0, () => { if(RpAdopt(item)) rpScene?.EmptyTray(me, p.Id); });
+                Line("Empty it", p.Fill > 0 || p.Ends.Length > 0, () => { if(RpAdopt(item)) props.Scene?.EmptyTray(me, p.Id); });
                 break;
         }
     }
@@ -250,7 +250,7 @@ public sealed partial class Plugin {
         if(p.Rig.Kind == "book") return RpFanParts(item, at, turn);   // (its ribbon hangs as a fan's tassel does)
         if(p.Rig.Kind != "hose") return item.DrinkParts;
         var rope = item.Rope ??= new HoseRope(p.Rig);
-        if(p.On == null || p.Pack != null || !rpItems.TryGetValue(p.On.Id, out var pipe) || !pipe.Shown) return item.DrinkParts;
+        if(p.On == null || p.Pack != null || !props.Find(p.On.Id, out var pipe) || !pipe.Shown) return item.DrinkParts;
         var port = p.On.Rig.Ports[p.Notch];
         Vector3 World(Vector3 socket) => pipe.DrawnAt + Vector3.Transform((socket - p.On.Rig.Anchor) * p.On.Size, pipe.DrawnTurn);
         var end = at + Vector3.Transform((new Vector3(0, 0, p.Rig.Chain[1]) - p.Rig.Anchor) * p.Size, turn);
@@ -291,21 +291,21 @@ public sealed partial class Plugin {
         if(p.GoesBack && !p.Placed) Add('s', "1");           // (had up from where it stood, and back there)
         if(p.Making) Add('b', p.Kept ? "2" : "1");
         if(p.AsGripped is { } roll) Add('g', N(MathF.Round(roll * 100) / 100));
-        if(p.On != null && rpItems.TryGetValue(p.On.Id, out var on) && on.Key.Length > 0) Add('o', $"{on.Key}:{p.Notch}");
+        if(p.On != null && props.Find(p.On.Id, out var on) && on.Key.Length > 0) Add('o', $"{on.Key}:{p.Notch}");
         // (what's not yours has no number of yours: it's called what it's called everywhere)
-        if(target != 0 && rpItems.TryGetValue(target, out var at) && at.Key.Length > 0) Add('t', at.Key);
+        if(target != 0 && props.Find(target, out var at) && at.Key.Length > 0) Add('t', at.Key);
         // (light it, pour into it: they may; who it's done with - an ident)
         if(config.RpLetIn) Add('n', "1");
-        if(rpScene?.WithWhom(p.Id) is > 0 and var other && IdentOf((nint)other) is { Length: > 0 } whom) Add('u', whom);
+        if(props.Scene?.WithWhom(p.Id) is > 0 and var other && IdentOf((nint)other) is { Length: > 0 } whom) Add('u', whom);
         // (held to their lips: how many sips or puffs so far, how it's held)
-        if(rpScene?.FeedSaid(p.Id) is { } fed) Add('F', string.Create(CultureInfo.InvariantCulture, $"{fed.Goes}:{fed.Pick}"));
+        if(props.Scene?.FeedSaid(p.Id) is { } fed) Add('F', string.Create(CultureInfo.InvariantCulture, $"{fed.Goes}:{fed.Pick}"));
         // (what's poured, how much of it if that's settled, and whether slowly)
         if(p.Of.Length > 0) Add('h', p.Of);
         if(p.Of.Length > 0 && p.Gently) Add('l', "1");
-        if(rpScene?.PourMl(p.Id) is > 0 and var ml) Add('m', N(MathF.Round(ml)));
+        if(props.Scene?.PourMl(p.Id) is > 0 and var ml) Add('m', N(MathF.Round(ml)));
         // (a puff: how long it's drawn on - 0: as long as they hold it - and what the rest comes from)
-        if(rpScene?.DragOf(p.Id) is { Seed: > 0 } drag) Add('R', string.Create(CultureInfo.InvariantCulture, $"{(int)MathF.Round(drag.Pull * 100)}:{drag.Times}:{drag.Seed}"));
-        if(rpScene?.TopOf(p.Id) is { } top) Add('p', ((int)top).ToString(CultureInfo.InvariantCulture));
+        if(props.Scene?.DragOf(p.Id) is { Seed: > 0 } drag) Add('R', string.Create(CultureInfo.InvariantCulture, $"{(int)MathF.Round(drag.Pull * 100)}:{drag.Times}:{drag.Seed}"));
+        if(props.Scene?.TopOf(p.Id) is { } top) Add('p', ((int)top).ToString(CultureInfo.InvariantCulture));
         // (as big as whoever put it there has it: not as big as it'd be for whoever's it is now, or for how they look here)
         if(p.Placed && !PropScene.Fixture(p.Rig.Kind)) Add('S', N(p.Size));
         RpTumbleSay(item, Add);                              // (fallen: how it lies, how it got there)
@@ -361,14 +361,14 @@ public sealed partial class Plugin {
     }
 
     private long RpByKey(string key) {
-        if(key.Length > 0) foreach(var item in rpItems.Values) if(item.Key == key && !item.Going) return item.P.Id;
+        if(key.Length > 0) foreach(var item in props.All) if(item.Key == key && !item.Going) return item.P.Id;
         return 0;
     }
 
     /// <summary>A pair's, not at anything: as they've said it is.</summary>
     private void RpHearMore(RpItem item, string more, in RpMoreSaid said) {
         if(item.P.Rig.Zones.Length == 4) item.Dyes = said.Dyes;
-        if(rpScene is not { } scene || item.P.Busy) return;
+        if(props.Scene is not { } scene || item.P.Busy) return;
         if(said.Size > 0 && item.P.Placed && MathF.Abs(item.P.Size - said.Size) > .002f) item.P.Size = said.Size;
         // (only what's new: what's been seen done here since is ahead of what was said)
         if(item.SaidMore != more) {

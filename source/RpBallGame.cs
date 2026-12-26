@@ -14,9 +14,9 @@ public sealed partial class Plugin {
     // ---- a hoop, a board: put up in front of you, slid to where it's to stand. A board by a wall hangs on that
     private const float RpSetUpFar = 12;
     private void RpSetUp(string type) {
-        if(SelfActor() is not { } me || rpScene is null && !propPack.Ready() || !Root(me.Address, out var at, out var turn, out _)) return;
-        foreach(var had in rpItems.Values.Where(i => i.From.Length == 0 && !i.Going && i.P.Type == type && i.P.Placed).ToArray()) RpRemove(had.P.Id);   // (one of each)
-        if(RpEquip(me.Address, -1, type, 1, out rpSaid) is not { } item || rpScene is not { } scene) return;
+        if(SelfActor() is not { } me || props.Scene is null && !propPack.Ready() || !Root(me.Address, out var at, out var turn, out _)) return;
+        foreach(var had in props.All.Where(i => i.From.Length == 0 && !i.Going && i.P.Type == type && i.P.Placed).ToArray()) props.Remove(had.P.Id);   // (one of each)
+        if(props.Equip(me.Address, -1, type, 1, out rpSaid) is not { } item || props.Scene is not { } scene) return;
         var spot = at + Vector3.Transform(new Vector3(0, 0, type == "rp_hoop" ? 4.2f : 2.4f), turn);
         if(RpHits(at + Vector3.UnitY * 1.2f, SafeNormal(spot - at, Vector3.UnitZ), Vector3.Distance(at, spot) + .4f) is { } wall) spot = wall.At - SafeNormal(spot - at, Vector3.UnitZ) * .5f;
         if(RpHits(spot with { Y = at.Y + 1.5f }, -Vector3.UnitY, 4) is { } ground) spot = ground.At; else spot.Y = at.Y;
@@ -56,7 +56,7 @@ public sealed partial class Plugin {
     private void RpStandMenu(RpItem item, nint me) {
         var p = item.P;
         if(RpPlayWords(p.Type) is not { } words) return;
-        if(p.Rig.Kind == "hoop") for(var i = 0; i < words.Poses.Length; i++) if(ImGui.Selectable(words.Poses[i], p.Pose == i) && RpAdopt(item)) rpScene?.SetPose(me, p.Id, i);
+        if(p.Rig.Kind == "hoop") for(var i = 0; i < words.Poses.Length; i++) if(ImGui.Selectable(words.Poses[i], p.Pose == i) && RpAdopt(item)) props.Scene?.SetPose(me, p.Id, i);
         if(p.Rig.Kind == "dartboard" && ImGui.Selectable("Take my darts out")) RpDartsOut(me, RpHandFor(me, p.Grip.At));
         if(ImGui.BeginMenu("Colours")) {
             foreach(var (name, dyes) in words.Sets) if(ImGui.MenuItem(name, string.Empty, item.Dyes == dyes) && RpAdopt(item)) { item.Dyes = dyes; (config.RpDyes ??= new())[p.Type] = dyes; Save(); }
@@ -77,7 +77,7 @@ public sealed partial class Plugin {
     private RpGoal RpGoalUnder(Prop p, Vector2 mouse, nint them, bool hard) {
         // (on the screen, not by what's hit behind it: there may be nothing but sky there)
         bool On(Vector3 at, float wide) => GameGui.WorldToScreen(at, out var mid) && GameGui.WorldToScreen(at + Vector3.UnitY * wide, out var top, out _) && Vector2.Distance(mid, mouse) < MathF.Max(Vector2.Distance(mid, top), 14 * UiScale);
-        foreach(var item in rpItems.Values) {
+        foreach(var item in props.All) {
             if(!item.P.Placed || !item.Shown) continue;
             if(p.Rig.Kind == "ball" && item.P.Rig.Kind == "hoop" && On(RpRimOf(item.P) + Vector3.UnitY * .22f, .52f)) return new(RpAt.Hoop, RpRimOf(item.P), item.P.Id);
             if(p.Rig.Kind == "dart" && them == 0 && item.P.Rig.Kind == "dartboard" && RpOnBoard(item.P, mouse) is { } there) return new(RpAt.Board, there, item.P.Id);
@@ -101,7 +101,7 @@ public sealed partial class Plugin {
     private (Vector3 At, Vector3 Side, float Most) RpMarkOf(in RpGoal goal, Vector3 here) {
         var drunk = Math.Clamp((tipsiness.Drunk - .15f) / .85f, 0, 1); var flat = new Vector3(goal.At.X - here.X, 0, goal.At.Z - here.Z); var far = flat.Length();
         if(goal.What == RpAt.Hoop) { var side = Vector3.Cross(Vector3.UnitY, SafeNormal(flat, Vector3.UnitZ)); var (off, most) = RpHoopSlides(RpClock, far, drunk); return (goal.At + side * off, side, most); }
-        if(goal.What != RpAt.Board || !rpItems.TryGetValue(goal.Item, out var board)) return (goal.At, default, 0);
+        if(goal.What != RpAt.Board || !props.Find(goal.Item, out var board)) return (goal.At, default, 0);
         var by = RpDartWanders(RpClock, far, drunk); var turn = board.P.Grip.Turn;
         return (goal.At + Vector3.Transform(Vector3.UnitX, turn) * by.X + Vector3.Transform(Vector3.UnitZ, turn) * by.Y, default, 0);
     }
@@ -114,7 +114,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>One of your pairs, with a hand for it.</summary>
-    private bool RpCanCatch(nint who) => who != 0 && RemoteFor(who) != null && RpCanWith(who) && (RpHas(who, 0) == null || RpHas(who, 1) == null);
+    private bool RpCanCatch(nint who) => who != 0 && RemoteFor(who) != null && RpCanWith(who) && (props.Has(who, 0) == null || props.Has(who, 1) == null);
     private void RpPlayTip(Prop p, in RpGoal goal, nint them, string? why) {
         var name = RpName(p.Type);
         if(goal.What == RpAt.Someone) { if(TouchRefused(goal.Who)) PluginTip.Show(name, why, ($"Pass to {RpFirstName(goal.Who)}", "LMB"), ("Never mind", "RMB")); else PluginTip.Show(name, why, ($"Pass to {RpFirstName(goal.Who)}", "LMB"), ("At them", "Shift + LMB"), ("Never mind", "RMB")); }
@@ -165,32 +165,32 @@ public sealed partial class Plugin {
         }
     }
 
-    private bool RpGameOn() { if(rpBallsWere.Count > 0) return true; foreach(var i in rpItems.Values) if(i.Waits > 0 || i.Tells.Pass?.Length > 0) return true; return false; }
+    private bool RpGameOn() { if(rpBallsWere.Count > 0) return true; foreach(var i in props.All) if(i.Waits > 0 || i.Tells.Pass?.Length > 0) return true; return false; }
     /// <summary>(Every frame, after what's flying's been moved on) through a hoop, into a board, to a friend.</summary>
     private void RpGameStep(PropScene scene) {
         var now = RpClock;
         rpBallsGone.Clear();
         foreach(var id in rpBallsWere.Keys) if(!rpRun.Things.TryGetValue(id, out var gone) || !gone.Moving) rpBallsGone.Add(id);
-        foreach(var id in rpBallsGone) { rpBallsWere.Remove(id); if(rpItems.TryGetValue(id, out var lay)) { if(lay.From.Length == 0 && lay.Row != 0) { if(!rpInOf.ContainsKey(id)) rpRow = 0; lay.Row = 0; } if(rpDartsFly.Contains(id)) RpDartIn(lay); } rpInOf.Remove(id); rpDartsFly.Remove(id); }
+        foreach(var id in rpBallsGone) { rpBallsWere.Remove(id); if(props.Find(id, out var lay)) { if(lay.From.Length == 0 && lay.Row != 0) { if(!rpInOf.ContainsKey(id)) rpRow = 0; lay.Row = 0; } if(rpDartsFly.Contains(id)) RpDartIn(lay); } rpInOf.Remove(id); rpDartsFly.Remove(id); }
         List<(RpItem, nint)>? caught = null;
         foreach(var (id, t) in rpRun.Things) {
-            if(!t.Moving || t.B.Held || !rpItems.TryGetValue(id, out var item) || !PropScene.Plays(item.P)) continue;
+            if(!t.Moving || t.B.Held || !props.Find(id, out var item) || !PropScene.Plays(item.P)) continue;
             var had = rpBallsWere.TryGetValue(id, out var was); rpBallsWere[id] = t.At;
             if(item.P.Rig.Kind == "dart") { rpDartsFly.Add(id); continue; }
             if(!had) continue;
             // (well under it by now, not through: missed)
-            if(item.From.Length == 0 && item.Row != 0 && t.At.Y < was.Y && rpItems.TryGetValue(item.Row, out var aimed) && t.At.Y < RpRimOf(aimed.P).Y - 1.2f) { item.Row = 0; if(!rpInOf.ContainsKey(id)) rpRow = 0; }
+            if(item.From.Length == 0 && item.Row != 0 && t.At.Y < was.Y && props.Find(item.Row, out var aimed) && t.At.Y < RpRimOf(aimed.P).Y - 1.2f) { item.Row = 0; if(!rpInOf.ContainsKey(id)) rpRow = 0; }
             // (a pair's: in only if they say so - a hair's difference on the rim, and it'd count here and not there)
             if(item.From.Length > 0 && string.IsNullOrEmpty(item.Tells.Via)) continue;
-            foreach(var hoop in rpItems.Values) {
+            foreach(var hoop in props.All) {
                 if(hoop.P.Rig.Kind != "hoop" || !hoop.P.Placed || !hoop.Shown || !BallShapes.In(was, t.At, hoop.P.Grip.At, hoop.P.Grip.Turn, hoop.P.Pose, hoop.P.Size) || rpInOf.TryGetValue(id, out var once) && once == hoop.P.Id) continue;
                 rpInOf[id] = hoop.P.Id; RpScored(scene, item, hoop, t, was);
             }
         }
         // (to somebody: into their hand, if they've one for it)
-        foreach(var item in rpItems.Values) if(item.P.Rig.Kind == "ball" && item.P.Placed && item.Waits == 0 && (item.From.Length == 0 ? item.PassTo : item.Tells.Pass) is { Length: 8 } to && RpWhoIs(to) is var who and not 0 && Vector3.Distance(rpRun.Things.TryGetValue(item.P.Id, out var going) && going.Moving ? going.At : item.P.Grip.At, RpChestOf(who)) < .46f) (caught ??= new()).Add((item, who));
+        foreach(var item in props.All) if(item.P.Rig.Kind == "ball" && item.P.Placed && item.Waits == 0 && (item.From.Length == 0 ? item.PassTo : item.Tells.Pass) is { Length: 8 } to && RpWhoIs(to) is var who and not 0 && Vector3.Distance(rpRun.Things.TryGetValue(item.P.Id, out var going) && going.Moving ? going.At : item.P.Grip.At, RpChestOf(who)) < .46f) (caught ??= new()).Add((item, who));
         if(caught != null) foreach(var (item, who) in caught) RpCaught(scene, item, who);
-        foreach(var item in rpItems.Values) if(item.Waits > 0 && now - item.Waits > 1.1) { item.Waits = 0; item.PassTo = string.Empty; if(item.From.Length == 0 && item.P.Placed) RpDropThere(item); }
+        foreach(var item in props.All) if(item.Waits > 0 && now - item.Waits > 1.1) { item.Waits = 0; item.PassTo = string.Empty; if(item.From.Length == 0 && item.P.Placed) RpDropThere(item); }
     }
     private nint RpWhoIs(string start) {
         if(MyIdent().StartsWith(start, StringComparison.Ordinal)) return SelfActor()?.Address ?? 0;
@@ -236,7 +236,7 @@ public sealed partial class Plugin {
     private string RpViaSaid(RpItem item, TumbleRun.Flight one, Vector3 foot) {
         var t = one.Thing;
         if(item.P.Rig.Kind != "ball") return string.Empty;
-        for(var k = one.First + 1; k < t.Count; k++) foreach(var hoop in rpItems.Values) {
+        for(var k = one.First + 1; k < t.Count; k++) foreach(var hoop in props.All) {
             if(hoop.P.Rig.Kind != "hoop" || !hoop.P.Placed || !BallShapes.In(t.Path[k - 1].At, t.Path[k].At, hoop.P.Grip.At, hoop.P.Grip.Turn, hoop.P.Pose, hoop.P.Size)) continue;
             var f = t.Path[k]; return TumbleWords.Say(t.Hit < 0 || t.Hit >= k ? 1 : 0, k - one.First, f.At, f.Turn, f.Speed, f.Spin, foot);
         }
@@ -256,7 +256,7 @@ public sealed partial class Plugin {
         RpShoutAt(top + Vector3.UnitY * .22f, $"Total {round.Points.Sum()}", true); rpRounds.Remove(who);
     }
     private void RpDartIn(RpItem dart) {
-        foreach(var board in rpItems.Values) {
+        foreach(var board in props.All) {
             if(board.P.Rig.Kind != "dartboard" || !board.P.Placed || RpDartOn(dart, board) is not { } at) continue;
             var (points, says) = BallShapes.Worth(at.X, at.Y); dart.InBoard = RpClock;
             soundPlayer.Play("rp_dart_hit", dart.P.Grip.At, .30f * (.92f + .16f * random.NextSingle()), far: 10, source: (nint)dart.P.Owner);
@@ -265,23 +265,23 @@ public sealed partial class Plugin {
             return;
         }
         // (beside it: a miss, if there's a board it was meant for)
-        foreach(var board in rpItems.Values) if(board.P.Rig.Kind == "dartboard" && board.P.Placed && (dart.ForBoard == board.P.Id || Vector3.Distance(board.P.Grip.At with { Y = 0 }, dart.P.Grip.At with { Y = 0 }) < 3)) { var top = RpBullOf(board.P) + Vector3.UnitY * (.36f * board.P.Size); RpShoutAt(top, "Missed"); RpRound(dart, top, 0); return; }
+        foreach(var board in props.All) if(board.P.Rig.Kind == "dartboard" && board.P.Placed && (dart.ForBoard == board.P.Id || Vector3.Distance(board.P.Grip.At with { Y = 0 }, dart.P.Grip.At with { Y = 0 }) < 3)) { var top = RpBullOf(board.P) + Vector3.UnitY * (.36f * board.P.Size); RpShoutAt(top, "Missed"); RpRound(dart, top, 0); return; }
     }
     private Vector2? RpDartOn(RpItem dart, RpItem board) => RpShape(dart.P) is { } s ? BallShapes.OnBoard(RpMiddle(dart.P, s, dart.P.Grip), dart.P.Grip.Turn, s.Tip, board.P.Grip.At, board.P.Grip.Turn, board.P.Size) : null;
-    private int RpDartsOf(nint me) => rpItems.Values.Count(i => i.P.Rig.Kind == "dart" && !i.Going && i.From.Length == 0 && i.P.Owner == me && i.P.Placed);
+    private int RpDartsOf(nint me) => props.All.Count(i => i.P.Rig.Kind == "dart" && !i.Going && i.From.Length == 0 && i.P.Owner == me && i.P.Placed);
     private void RpDartNext(int side, string dyes) {
         if(SelfActor() is not { } me) return;
         if(RpClock - rpDartAt > 60) rpDartsThrown = 0;
         rpDartAt = RpClock;
         if(++rpDartsThrown >= 3) { (rpDartsThrown, rpAimsAt_, rpSaid) = (0, 0, "That was three. Click the board for the next ones."); return; }
-        if(RpHas(me.Address, side) != null || !RpFreeHand(me.Address, side) || RpEquip(me.Address, side, "rp_dart", 1, out rpSaid) is not { } one) { rpAimsAt_ = 0; return; }
+        if(props.Has(me.Address, side) != null || !RpFreeHand(me.Address, side) || props.Equip(me.Address, side, "rp_dart", 1, out rpSaid) is not { } one) { rpAimsAt_ = 0; return; }
         if(dyes.Length > 0) one.Dyes = dyes;
         if(rpAimsAt_ != 0) (rpAimsAt_, rpAimsSince) = (one.P.Id, RpClock);   // (still aiming: with that one)
     }
     private void RpDartsOut(nint me, int hand) {
         rpDartsThrown = 0; rpRounds.Remove(me);
-        foreach(var one in rpItems.Values.Where(i => i.P.Rig.Kind == "dart" && i.From.Length == 0 && i.P.Owner == me && i.P.Placed).ToArray()) RpRemove(one.P.Id);
-        if(hand >= 0 && RpHas(me, 0)?.P.Rig.Kind != "dart" && RpHas(me, 1)?.P.Rig.Kind != "dart") RpEquip(me, hand, "rp_dart", 1, out rpSaid);
+        foreach(var one in props.All.Where(i => i.P.Rig.Kind == "dart" && i.From.Length == 0 && i.P.Owner == me && i.P.Placed).ToArray()) props.Remove(one.P.Id);
+        if(hand >= 0 && props.Has(me, 0)?.P.Rig.Kind != "dart" && props.Has(me, 1)?.P.Rig.Kind != "dart") props.Equip(me, hand, "rp_dart", 1, out rpSaid);
     }
 
     /// <summary>Bounced on the floor: heard.</summary>

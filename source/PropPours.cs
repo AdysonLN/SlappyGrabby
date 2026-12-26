@@ -55,7 +55,7 @@ internal sealed class PropPours(PropsSeen seen, PropPicture picture, SmokeAir ai
         foreach(var run in runs.Values) (run.On, run.Ml) = (false, 0);
         CameraPosition(out var camera);
         foreach(var pour in scene.Pours) {
-            if(!seen.Items.TryGetValue(pour.From, out var from) || !seen.Items.TryGetValue(pour.To, out var into) || !from.Shown || !into.Shown) continue;
+            if(!seen.Props.Find(pour.From, out var from) || !seen.Props.Find(pour.To, out var into) || !from.Shown || !into.Shown) continue;
             var p = from.P;
             var lip = p.Rig.Spout.Length == 3 ? PropsSeen.On(from, new Vector3(p.Rig.Spout)) : p.Rig.Cap.Length > 0 || p.Rig.Inner.Length == 0 ? PropsSeen.On(from, p.Rig.Kind == "shaker" ? new Vector3(0, 0, .218f) : new Vector3(p.Rig.Rim)) : Lip(p.Rig, from.DrawnAt, from.DrawnTurn, p.Size);
             var glass = into.P;
@@ -65,7 +65,7 @@ internal sealed class PropPours(PropsSeen seen, PropPicture picture, SmokeAir ai
             Run(p, lip, from.DrawnTurn, pour.Rate, PropScene.LipWide(p.Rig) * p.Size, middle, glass.Rig.Surface(Math.Max(glass.Fill, .01f)).r * glass.Size, ground, glass.Size, dt,
                 PropsSeen.On(into, new Vector3(glass.Rig.Rim)), glass.Rig.Inner[^1][1] * glass.Size);
         }
-        foreach(var item in seen.Items.Values) {
+        foreach(var item in seen.Props.All) {
             if(!item.Spilling || !item.Shown) continue;
             var p = item.P;
             var lip = Lip(p.Rig, item.DrawnAt, item.DrawnTurn, p.Size);

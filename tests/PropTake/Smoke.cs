@@ -39,8 +39,8 @@ internal static unsafe class Smoke {
     [UnmanagedCallersOnly] private static nint Nothing(nint a, nint b, nint c, nint d) => 0;
 
     private static object Item(string name, string type, Vector3 at, float fill = 1) {
-        object?[] a = [me, -1, type, fill, null, true];
-        var item = Headless.PluginType.GetMethods(Headless.Any).Single(m => m.Name == "RpEquip").Invoke(h.Plugin, a) ?? throw new InvalidOperationException($"{type}: {a[4]}");
+        object?[] a = [me, -1, type, fill, null, (nint)Convert.ToInt64(h.Call("RpTestFree"))];
+        var item = h.Its("props").GetType().GetMethod("Equip", Headless.Any)!.Invoke(h.Its("props"), a) ?? throw new InvalidOperationException($"{type}: {a[4]}");
         Headless.Set(item, "Shown", true);
         Headless.Set(item, "DrawnAt", at);
         return items[name] = item;
@@ -66,7 +66,7 @@ internal static unsafe class Smoke {
         hooks.SetValue(overlay, RuntimeHelpers.GetUninitializedObject(hooks.FieldType));
         h["viewSize"] = new Vector2(2560, 1440);
         h.Call("RpTrack", me, false);
-        scene = h.Call("RpSceneNow")!;
+        scene = h.Call("props.SceneNow")!;
 
         Item("cigarette", "rp_cigarette", There);
         Headless.Set(P("cigarette"), "Lit", true);
@@ -160,7 +160,7 @@ internal static unsafe class Smoke {
             Say(((IDictionary)Its("sounds", "going")).Count);
             lines.Add(string.Join(' ', line));
         }
-        h.Call("RpClear");
+        h.Call("props.Clear");
         lines.Add($"let go of: {((ICollection)Its("air", "puffs")).Count} {((ICollection)Its("pours", "runs")).Count} {shown.Cast<object?>().Count(f => f != null)}");
         return lines;
     }
@@ -184,7 +184,7 @@ internal static unsafe class Smoke {
         void Steps(int n) { for(var i = 0; i < n; i++) Step(); }
         Steps(150);
         var was = (Many("smoke", "smokers"), Many("steam", "cups"));
-        foreach(var item in new[] { "soda", "tea" }) h.Call("RpRemove", Of(P(item), "Id")!);
+        foreach(var item in new[] { "soda", "tea" }) h.Call("props.Remove", Of(P(item), "Id")!);
         Steps(1);
         check(was == (1, 1) && Many("smoke", "smokers") + Many("steam", "cups") == 0, "a drink put away: nothing's kept of its bubbles or its steam");
         object? Pour() => ((IDictionary)Its("pours", "runs")).Values.Cast<object>().SingleOrDefault();
@@ -194,7 +194,7 @@ internal static unsafe class Smoke {
         Steps(1);
         check(floating > 0 && falling != null && Soap() == 0 && Pour() == falling, "smoke turned off: soap bubbles gone with it, even with nothing lit; a pour goes on as it was");
         Headless.Set(config, "RpSmoke", true);
-        h.Call("RpClear");
+        h.Call("props.Clear");
     }
 
     internal static void Look(Headless from, nint who, bool write, Action<bool, string> check) {

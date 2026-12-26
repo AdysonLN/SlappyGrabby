@@ -64,6 +64,7 @@
   PluginStarts
   Presence
   PresenceNotes
+  PropSlots
   QuickBarSettings
   ReadAgain
   RemoteToyGear
@@ -390,6 +391,8 @@
   Prop
   PropArms
   PropBaker
+  PropBones
+  PropCalm
   PropEffects
   PropFaces
   PropFiles
@@ -405,8 +408,14 @@
   PropPicture
   PropPours
   PropRig
+  PropRoom
+  Props
   PropScene
+  PropsDrawn
+  PropsFrame
   PropShaft
+  PropSight
+  PropsKept
   PropSmoke
   PropSoap
   PropSounds
@@ -433,6 +442,7 @@
   RpHearing
   RpHoldKind
   RpHow
+  RpItem
   RpMix
   RpOutData
   RpOutPose
@@ -630,6 +640,7 @@
   PropBubble.cs
   PropDoings.cs
   PropHands.cs
+  PropsMade.cs
   React.cs
   ReceiverClimax.cs
   RemoteToy.cs
@@ -641,7 +652,6 @@
   RpBookHold.cs
   RpBreaking.cs
   RpBringing.cs
-  RpCalm.cs
   RpCarry.cs
   RpClear.cs
   RpEars.cs
@@ -660,10 +670,8 @@
   RpPistol.cs
   RpPlaced.cs
   RpPropCount.cs
-  RpProps.cs
   RpPropTest.cs
   RpPurseHold.cs
-  RpRoom.cs
   RpSharing.cs
   RpSharingHold.cs
   RpShoulder.cs
@@ -673,7 +681,6 @@
   RpTold.cs
   RpTossing.cs
   RpTumble.cs
-  RpUnseen.cs
   SelfieStick.cs
   ShotHits.cs
   SignEdit.cs

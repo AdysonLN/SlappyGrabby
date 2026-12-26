@@ -6,7 +6,7 @@ using SlappyProps;
 namespace GrabbySlappy;
 
 /// <summary>The props there are and who's by them, as the effects are told of it: they ask nobody else.</summary>
-/// <param name="Items">By their number: where each is drawn, whether it's seen.</param>
+/// <param name="Props">Which there are: where each is drawn, whether it's seen.</param>
 /// <param name="LipsKnown">Whose lips are known.</param>
 /// <param name="LipsOf">Where someone's are, and how big they are. Null: not known.</param>
 /// <param name="Unseen">Too far off, or off the screen.</param>
@@ -14,7 +14,7 @@ namespace GrabbySlappy;
 /// <param name="Hand">Someone's hand that holds something, by its side: the wrist, which way the fingers go. Null: it holds nothing.</param>
 /// <param name="Under">How high what's under there is.</param>
 /// <param name="Hits">What's there of the world, from a spot that way, this far at most.</param>
-internal sealed record PropsSeen(Dictionary<long, RpItem> Items, Func<Dictionary<nint, (SlappyProps.Pose Lips, float Scale)>.KeyCollection> LipsKnown, Func<nint, (SlappyProps.Pose Lips, float Scale)?> LipsOf,
+internal sealed record PropsSeen(Props Props, Func<Dictionary<nint, (SlappyProps.Pose Lips, float Scale)>.KeyCollection> LipsKnown, Func<nint, (SlappyProps.Pose Lips, float Scale)?> LipsOf,
     Func<nint, bool> Unseen, Func<Prop, nint> Holder, Func<nint, int, (Vector3 Wrist, Vector3 Fingers)?> Hand, Func<RpItem, Vector3, float> Under, Func<Vector3, Vector3, float, (Vector3 At, Vector3 Normal)?> Hits) {
     /// <summary>A spot on a prop, its own axes', as it's drawn: the world's.</summary>
     internal static Vector3 On(RpItem item, Vector3 own) => item.DrawnAt + Vector3.Transform((own - item.P.Rig.Anchor) * item.P.Size, item.DrawnTurn);
@@ -59,8 +59,8 @@ internal sealed class PropEffects(PropsSeen seen, PropPicture picture, SmokeAir 
         pours.Step(scene, dt);
         if(on) {
             smoke.Gone();
-            steam.Gone(seen.Items);
-            foreach(var item in seen.Items.Values) {
+            steam.Gone(seen.Props);
+            foreach(var item in seen.Props.All) {
                 smoke.Step(item, dt);
                 steam.Step(item, dt);
             }

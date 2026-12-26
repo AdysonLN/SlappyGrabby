@@ -271,5 +271,5 @@ public sealed partial class Plugin {
         "dumbbell" => (RpDumbbellPoses, RpDumbbellTips, RpDumbbellDyes, RpDumbbellSets), "fan" => (RpFanPoses, RpFanTips, RpFanDyes, RpFanSets), "towel" => (RpTowelPoses, RpTowelTips, RpTowelDyes, RpTowelSets), _ => default,
     };
     /// <summary>What you've on: over a shoulder, round your neck.</summary>
-    private RpItem? RpWorn(nint who) => rpScene?.Wearing(who) is { } p && rpItems.TryGetValue(p.Id, out var item) && !item.Going ? item : null;
+    private RpItem? RpWorn(nint who) => props.Scene?.Wearing(who) is { } p && props.Find(p.Id, out var item) && !item.Going ? item : null;
 }

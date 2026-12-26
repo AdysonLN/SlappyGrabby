@@ -129,12 +129,12 @@ public sealed partial class Plugin {
     /// <summary>Into that hand: the glass for it, or the same glass over again.</summary>
     private void RpMakeIt(nint who, int hand, RpRecipes.Recipe r) {
         rpSaid = string.Empty;
-        if(rpScene is not { } scene) return;
-        if(RpHas(who, hand) is { } had) {
+        if(props.Scene is not { } scene) return;
+        if(props.Has(who, hand) is { } had) {
             if(had.P.Type == r.Glass) { if(!scene.Make(who, had.P.Id, r)) rpSaid = "Finish what you're doing with it first."; return; }
-            RpRemove(had.P.Id);
+            props.Remove(had.P.Id);
         }
         if(toyInHand[hand] >= 0) toyInHand[hand] = -1;
-        if(RpEquip(who, hand, r.Glass, 0, out rpSaid) is { } item) scene.Make(who, item.P.Id, r);
+        if(props.Equip(who, hand, r.Glass, 0, out rpSaid) is { } item) scene.Make(who, item.P.Id, r);
     }
 }

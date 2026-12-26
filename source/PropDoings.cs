@@ -13,13 +13,13 @@ public sealed partial class Plugin {
     /// <summary>A cigarette for this hand, out of a pack in the other one: that one's, or one brought for it. False: no hand for a pack.</summary>
     private bool RpTakeOne(nint who, int side) {
         var other = 1 - side;
-        var had = RpHas(who, other);
+        var had = props.Has(who, other);
         if(had != null ? had.P is not { Type: "rp_pack", Busy: false } : toyInHand[other] >= 0 || phoneUp && PhoneHandSide == other) return false;
-        if(RpCountOf(who) + (had == null ? 2 : 1) - (RpHas(who, side) != null ? 1 : 0) > RpMost) return false;
-        var pack = had ?? RpEquip(who, other, "rp_pack", 0, out rpSaid);
+        if(props.CountOf(who) + (had == null ? 2 : 1) - (props.Has(who, side) != null ? 1 : 0) > RpMost) return false;
+        var pack = had ?? props.Equip(who, other, "rp_pack", 0, out rpSaid);
         if(pack == null) return false;
         if(had == null) pack.Lent = pack.P.Brought = true;
-        if(RpEquip(who, side, RpSmokeOf("rp_cigarette"), 0, out rpSaid) is not { } one || !rpScene!.Tuck(one.P.Id, pack.P.Id)) { if(had == null) RpRemove(pack.P.Id); return false; }
+        if(props.Equip(who, side, RpSmokeOf("rp_cigarette"), 0, out rpSaid) is not { } one || !props.Scene!.Tuck(one.P.Id, pack.P.Id)) { if(had == null) props.Remove(pack.P.Id); return false; }
         rpTakeNext = (one.P.Id, pack.P.Id, clock.Elapsed.TotalSeconds);
         return true;
     }
@@ -28,7 +28,7 @@ public sealed partial class Plugin {
 
     /// <summary>(Whether there are any or not) the mouse let go of: what went on for as long as it was down is over.</summary>
     private void RpLetUp() {
-        if(rpHeldOn != 0 && !ImGui.IsMouseDown(ImGuiMouseButton.Left)) { rpScene?.Release(rpHeldOn); rpHeldOn = 0; }
+        if(rpHeldOn != 0 && !ImGui.IsMouseDown(ImGuiMouseButton.Left)) { props.Scene?.Release(rpHeldOn); rpHeldOn = 0; }
         if(rpPuffHold && !RpMouseDown) rpPuffHold = false;
     }
 
@@ -38,7 +38,7 @@ public sealed partial class Plugin {
         if(rpLightNext is { } next) {
             // (there to be seen first: a stand-in takes a moment)
             var waited = clock.Elapsed.TotalSeconds - next.Since;
-            if(!rpItems.TryGetValue(next.One, out var one) || !rpItems.TryGetValue(next.With, out var with)) rpLightNext = null;
+            if(!props.Find(next.One, out var one) || !props.Find(next.With, out var with)) rpLightNext = null;
             else if(propModels.ModelOf((nint)with.P.Owner, with.Slot) != 0 && waited > .25 || waited > 3) { rpLightNext = null; RpDo(one, Use.LightUp, next.With); }
         }
         RpMoreStep(Math.Clamp(lastDt, 0, .1f));
@@ -47,11 +47,11 @@ public sealed partial class Plugin {
         RpRoomsStep();
         if(rpTakeNext is { } take) {
             var waited = clock.Elapsed.TotalSeconds - take.Since;
-            if(!rpItems.TryGetValue(take.One, out var one) || !rpItems.TryGetValue(take.Pack, out var pack)) rpTakeNext = null;
+            if(!props.Find(take.One, out var one) || !props.Find(take.Pack, out var pack)) rpTakeNext = null;
             else if(propModels.ModelOf((nint)pack.P.Owner, pack.Slot) != 0 && propModels.ModelOf((nint)one.P.Owner, one.Slot) != 0 && waited > .25 || waited > 3) {
                 rpTakeNext = null;
                 RpDo(one, Use.TakeOne, take.Pack);
-                if(!one.P.Busy) rpScene?.Untuck(take.One);
+                if(!one.P.Busy) props.Scene?.Untuck(take.One);
             }
         }
     }

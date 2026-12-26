@@ -60,7 +60,7 @@ namespace GrabbySlappy {
         /// <summary>(The UI, every frame) everyone who holds something big, once a second.</summary>
         private void RpRoomsStep() {
             var now = Environment.TickCount64;
-            foreach(var item in rpItems.Values) {
+            foreach(var item in props.All) {
                 if(item.P.Placed || item.P.Side == null && item.P.Worn == 0 || RpBulky(item.P.Rig) == 0 && !RpBothHands(item.P)) continue;
                 var who = (nint)item.P.Owner;
                 if(now - rpBulkAt.GetValueOrDefault(who) < 1000 || !ObjectAlive(who)) continue;

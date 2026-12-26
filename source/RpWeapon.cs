@@ -50,6 +50,9 @@ internal sealed class PropModels(Settings config, OwnObjects ownObjects, LooseMo
     /// <summary>...and the one that's just been taken over from, a frame or two more.</summary>
     internal Posable Before(nint owner, nint slot) => new(looseModels.RpModelBefore(owner, slot));
 
+    /// <summary>The stand-in it's drawn with, where it can't be a loose weapon. 0: none.</summary>
+    internal nint StandInOf(nint owner, nint slot) => standInOf(owner, slot);
+
     internal bool IsLoose(nint owner, nint slot) => looseModels.LooseOf(owner, slot) != null;
 
     /// <summary>How many props there's room for: a stand-in's one of the few characters there can be.</summary>

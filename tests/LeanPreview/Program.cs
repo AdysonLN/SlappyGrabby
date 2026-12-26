@@ -59,7 +59,7 @@ internal static unsafe class Program {
         var rigs = Headless.Field(h.Its("propPack").GetType(), "rigs")!;
         rigs.SetValue(h.Its("propPack"), Activator.CreateInstance(rigs.FieldType.IsInterface ? typeof(Dictionary<,>).MakeGenericType(rigs.FieldType.GetGenericArguments()) : rigs.FieldType));
         h["grips"] = Activator.CreateInstance(Headless.Dll.GetType("GrabbySlappy.Grips", true)!, Headless.Any, null, [true], null);   // (each worked out where it's asked for)
-        h.Call("RpSceneNow");
+        h.Call("props.SceneNow");
         h.Call("RpTrack", me, false);
         h.Call("standing.LeanRead|LeanRead", me);
     }
@@ -89,7 +89,7 @@ internal static unsafe class Program {
         h["renderFrame"] = ++frame;
         Body.Stand();
         ((IDictionary)h.Get("handsPosedNow")!).Clear();
-        h.Call("PoseRpProps");
+        h.Call("propsFrame.Pose");
     }
 
     // ---- arms with nothing to do

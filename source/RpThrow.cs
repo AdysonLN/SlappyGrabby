@@ -42,7 +42,7 @@ public sealed partial class Plugin {
     /// <summary>It's out, and in the hand: aimed with.</summary>
     private void RpSixOn() {
         if(rpSix.One == 0) { if(rpAimsAt_ == 0 && rpSwings.Count == 0) rpSix = default; return; }
-        if(!rpItems.TryGetValue(rpSix.One, out var one) || one.Going) { rpSix = default; return; }
+        if(!props.Find(rpSix.One, out var one) || one.Going) { rpSix = default; return; }
         if(rpWithNext?.One == rpSix.One || one.P.Busy || one.P.Pack != null || one.P.Side == null) return;
         rpSix.One = 0;
         RpAimThrow(one);
@@ -63,7 +63,7 @@ public sealed partial class Plugin {
         (rpAimsAt_, rpAimsSince, rpSaid) = (held.P.Id, RpClock, string.Empty);
         // (bounced, tossed up till now: caught first. On a finger: into the hand first)
         rpAimsFrom = 0;
-        if(PropScene.Plays(held.P) && rpScene is { } scene) { if(held.P.Busy) { scene.Stop(held.P.Owner, held.P.Id); rpAimsFrom = RpClock + .1; } if(held.P is { Rig.Kind: "ball", Pose: 2 }) { scene.SetPose(held.P.Owner, held.P.Id, 1); rpAimsFrom = RpClock + .5; } }
+        if(PropScene.Plays(held.P) && props.Scene is { } scene) { if(held.P.Busy) { scene.Stop(held.P.Owner, held.P.Id); rpAimsFrom = RpClock + .1; } if(held.P is { Rig.Kind: "ball", Pose: 2 }) { scene.SetPose(held.P.Owner, held.P.Id, 1); rpAimsFrom = RpClock + .5; } }
         if(rpPlacing == held.P.Id) { rpPlacing = 0; DropRpGhost(); }
     }
 
@@ -78,8 +78,8 @@ public sealed partial class Plugin {
     private bool RpThrowAims() {
         if(rpSix.One != 0) { if(RpAimOff()) rpSix = default; return true; }
         if(rpAimsAt_ == 0) return false;
-        if(rpItems.TryGetValue(rpAimsAt_, out var plays_) && PropScene.Plays(plays_.P) && plays_.P is { Busy: true, Side: not null }) { if(RpAimOff()) rpAimsAt_ = 0; return true; }
-        if(rpScene is not { } scene || SelfActor() is not { } me || !rpItems.TryGetValue(rpAimsAt_, out var item) || item.Going || item.P is not { Side: { } hand, Busy: false, Mouth: false } p || !RpTumbles(p) || RpShape(p) is not { } shape
+        if(props.Find(rpAimsAt_, out var plays_) && PropScene.Plays(plays_.P) && plays_.P is { Busy: true, Side: not null }) { if(RpAimOff()) rpAimsAt_ = 0; return true; }
+        if(props.Scene is not { } scene || SelfActor() is not { } me || !props.Find(rpAimsAt_, out var item) || item.Going || item.P is not { Side: { } hand, Busy: false, Mouth: false } p || !RpTumbles(p) || RpShape(p) is not { } shape
            || PassedOut.Me || RpAimOff() || !Root(me.Address, out var at, out var turn, out _) || rpSwings.Any(s => s.Mine && !s.Let)) { if(!rpSwings.Any(s => s.Mine)) rpAimsAt_ = 0; return rpAimsAt_ != 0; }
         rpBreakSoon = p.Id;                                      // (its pieces fetched, in case)
         if(ImGui.IsWindowHovered(ImGuiHoveredFlags.AnyWindow | ImGuiHoveredFlags.AllowWhenBlockedByPopup)) return true;
@@ -91,7 +91,7 @@ public sealed partial class Plugin {
         var under = RpUnder(mouse);
         // (something of the props standing there: that, not what's behind it)
         RpItem? on = null; var near = 26f * UiScale;
-        foreach(var other in rpItems.Values) if(other.P is { Placed: true, Busy: false } && other != item && RpShape(other.P) is { } s && GameGui.WorldToScreen(RpMiddle(other.P, s, other.P.Grip), out var dot) && Vector2.Distance(dot, mouse) is var gap && gap < near) (near, on) = (gap, other);
+        foreach(var other in props.All) if(other.P is { Placed: true, Busy: false } && other != item && RpShape(other.P) is { } s && GameGui.WorldToScreen(RpMiddle(other.P, s, other.P.Grip), out var dot) && Vector2.Distance(dot, mouse) is var gap && gap < near) (near, on) = (gap, other);
         // (somebody under the mouse, nearer than what's behind them: at them, just there)
         var them = on == null && CameraPosition(out var eye) ? RpPersonUnder(me.Address, eye, SafeNormal(under.At - eye, Vector3.UnitZ), Vector3.Distance(eye, under.At), p.Rig.Kind == "ball") : default;
         var plays = PropScene.Plays(p); var goal = plays ? RpGoalUnder(p, mouse, them.Who, io.KeyShift) : default;
@@ -171,7 +171,7 @@ public sealed partial class Plugin {
     private void RpWinds(PropScene scene, float dt) {
         RpSixOn();
         // yours, back while it's aimed
-        foreach(var item in rpItems.Values) {
+        foreach(var item in props.All) {
             var p = item.P; var swings = rpSwings.Any(s => s.Id == p.Id && !s.Let);
             if(item.From.Length > 0) {
                 if(!item.Tells.Winds && p.Wind <= 0 || p.Wind <= 0 && !RpArmUp((nint)p.Owner, p)) continue;
@@ -187,7 +187,7 @@ public sealed partial class Plugin {
             }
         }
         for(var i = rpSwings.Count - 1; i >= 0; i--) {
-            var s = rpSwings[i]; var there = rpItems.TryGetValue(s.Id, out var item);
+            var s = rpSwings[i]; var there = props.Find(s.Id, out var item);
             // (put away, taken from them, in the lips: never mind)
             if(!s.Let && (!there || item!.P.Side == null || item.P.Busy || item.P.Mouth)) { if(!s.Mine && there && item!.P.Placed) { s.Let = true; s.Since = MathF.Max(s.Since, PropScene.SwingLets); } else { rpSwings.RemoveAt(i); continue; } }
             // (the arm's all the way back first)
@@ -215,13 +215,13 @@ public sealed partial class Plugin {
             if(s.Since < PropScene.SwingDone + (s.Again ? .10f : 0)) continue;
             rpSwings.RemoveAt(i);
             // (out of the six in the other hand: the next one)
-            if(s.Mine && RpHas(s.Who, 1 - s.Side) is { P: { Rig.Kind: "crate", Count: > 0 } } six && six.P.Rig.Gives == PropScene.LikeOf(s.Type) && RpHas(s.Who, s.Side) == null && RpSixNext(six)) { rpAimsAt_ = 0; continue; }
+            if(s.Mine && props.Has(s.Who, 1 - s.Side) is { P: { Rig.Kind: "crate", Count: > 0 } } six && six.P.Rig.Gives == PropScene.LikeOf(s.Type) && props.Has(s.Who, s.Side) == null && RpSixNext(six)) { rpAimsAt_ = 0; continue; }
             // (another of the same, still aiming)
             if(!s.Again) continue;
             if(s.Type == "rp_dart") { RpDartNext(s.Side, s.Dyes); continue; }
-            if(RpHas(s.Who, s.Side) == null && RpEquip(s.Who, s.Side, s.Type, s.Fill, out rpSaid) is { } next) { if(s.Dyes.Length > 0) { next.Dyes = s.Dyes; } (rpAimsAt_, rpAimsSince) = (next.P.Id, RpClock); } else rpAimsAt_ = 0;
+            if(props.Has(s.Who, s.Side) == null && props.Equip(s.Who, s.Side, s.Type, s.Fill, out rpSaid) is { } next) { if(s.Dyes.Length > 0) { next.Dyes = s.Dyes; } (rpAimsAt_, rpAimsSince) = (next.P.Id, RpClock); } else rpAimsAt_ = 0;
         }
-        if(rpAimsAt_ != 0 && !rpItems.ContainsKey(rpAimsAt_) && rpSwings.Count == 0) rpAimsAt_ = 0;
+        if(rpAimsAt_ != 0 && !props.Has(rpAimsAt_) && rpSwings.Count == 0) rpAimsAt_ = 0;
     }
 
     /// <summary>It's really in the hand by now: from there, then.</summary>

@@ -70,6 +70,10 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly Sounds soundPlayer;
     private readonly OwnObjects ownObjects;
     private readonly PropPack propPack;
+    private readonly Props props;
+    private readonly PropsFrame propsFrame;
+    private readonly PropEffects propEffects;
+    private readonly DrinkColour drinkColour;
     private readonly LooseModels looseModels;
     private readonly PropModels propModels;
     private readonly HeldPlayers heldPlayers;
@@ -182,7 +186,9 @@ public sealed partial class Plugin : IDalamudPlugin {
         holeFits = new HoleFits(() => config.HolesFit, measuredSpots, (actor, cloud, points, which, keep) => SkinPointsNow(actor, cloud, points, which: which, keep: keep));
         openHoles = new OpenHoles(whose, scene, holeFits);
         mouthSounds = new MouthSounds(whose, openMouths, voices, plaps, soundPlayer, tally, who => OralSetOf(who).LickVolume, ToyStandInActor, faces.Impact);
-        propFaces = new PropFaces(() => rpScene, () => rpItems.Count > 0, RpFaceElsewhere, new(StartAfterPhone, RememberAfterPhone, PosedByOthers, TurnEyesTo, EyesOnLensAgain), RpThroatOthers);
+        propPack = new PropPack(RpBakePaths, () => leashPaths, LeashResource);
+        props = MakeProps();
+        propFaces = new PropFaces(() => props.Scene, () => props.Count > 0, RpFaceElsewhere, new(StartAfterPhone, RememberAfterPhone, PosedByOthers, TurnEyesTo, EyesOnLensAgain), RpThroatOthers);
         propEffects = MakePropEffects();
         holeSpots = MakeHoleSpots();
         shaftNotes = new ShaftNotes(JiggleNote, openHoles, openMouths);
@@ -198,13 +204,14 @@ public sealed partial class Plugin : IDalamudPlugin {
         toysOnBodies = MakeToysOnBodies();
         surfaceLook = new SurfaceLook(overlay, picture, GhostHostReady, RpSpotUnder, IsStandIn);
         handleScreen = new HandleScreen(PhoneLensNow);
-        drinkColour = new DrinkColour(rpItems, () => clock.Elapsed.TotalSeconds, (owner, slot) => propModels!.ModelOf(owner, slot), () => propPack!.Folder);
-        propPack = new PropPack(RpBakePaths, () => leashPaths, LeashResource);
+        drinkColour = new DrinkColour(props, () => clock.Elapsed.TotalSeconds, (owner, slot) => propModels!.ModelOf(owner, slot), () => propPack.Folder);
         var looks = new LooseLooks(mainConfig, filesAhead, propPack, new(PrepareLeashFiles, LooksLeft, TakeLook, SkinMaterialBytes, PathsFor, () => leashPaths));
         looseModels = new LooseModels(ownObjects, () => clock.Elapsed.TotalSeconds, () => renderFrame,
             new(looks.LooseZone, looks.LooseMay, looks.LooseReady, looks.LooseDoubt, looks.LooseFilesGone, looks.LooseGiven, propPack.Has, (owner, slot) => StandInOf(owner, slot) != 0, drinkColour.Arrived, looks.LooseBack, () => rpTestN > 0, LooseLooks.LooseWrong));
         propModels = new PropModels(mainConfig, ownObjects, looseModels, looks, WantStandIn, StandInOf);
         tipsiness = new Tipsiness(mainConfig, remotes, new(() => SelfActor()?.Address ?? 0, TipsyPlace), new(who => standing!.SwayOf(who), who => passedOut!.Lids(who)), () => RpClock);
+        propsFrame = MakePropsFrame();
+        HearProps();
         unsafe {
             passedOut = new PassedOut(mainConfig, tipsiness, remotes, new(() => SelfActor()?.Address ?? 0, RemoteFor, () => tipsiness.Off || InDuty || Client.IsGPosing || fightMe.Down),
                 new(who => (Seated(who), standing!.Leant(who)), FightSkeletonOf, KissDone), EndsPassedOut(), () => RpClock);

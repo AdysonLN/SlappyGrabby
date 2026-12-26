@@ -148,10 +148,10 @@ internal static unsafe class Program {
         Body.Give(me, Stood);
         using(var zip = ZipFile.OpenRead(Path.Combine(Path.GetDirectoryName(Headless.Dll.Location)!, "GrabbySlappy.RpProps.zip"))) zip.GetEntry("catalog.json")!.ExtractToFile(Path.Combine(h.Folder, "catalog.json"), true);
         Headless.Set(h.Its("propPack"), "rigs", Headless.Dll.GetType("SlappyProps.PropRig")!.GetMethod("Load", Headless.Any)!.Invoke(null, [Path.Combine(h.Folder, "catalog.json")]));
-        var takes = Headless.PluginType.GetMethods(Headless.Any).Single(m => m.Name == "RpEquip");
-        object?[] a = [me, 0, "rp_cigarette", 1f, null, .. takes.GetParameters().Skip(5).Select(p => p.DefaultValue)];
-        if(takes.Invoke(h.Plugin, a) == null) throw new InvalidOperationException($"it couldn't be taken: {a[4]}");
-        pose = Headless.PluginType.GetMethod("PoseRpProps", Headless.Any)!.CreateDelegate<Action>(h.Plugin);
+        var takes = h.Its("props").GetType().GetMethod("Equip", Headless.Any)!;
+        object?[] a = [me, 0, "rp_cigarette", 1f, null, (nint)0];
+        if(takes.Invoke(h.Its("props"), a) == null) throw new InvalidOperationException($"it couldn't be taken: {a[4]}");
+        pose = h.Its("propsFrame").GetType().GetMethod("Pose", Headless.Any)!.CreateDelegate<Action>(h.Its("propsFrame"));
         drawn = Headless.PluginType.GetMethod("RecordRpHeads", Headless.Any)!.CreateDelegate<Action>(h.Plugin);
     }
     private static Action pose = null!, drawn = null!;
@@ -168,7 +168,7 @@ internal static unsafe class Program {
     /// <summary>One frame: the props' step, then what's put on the face for the next one, and the throat.</summary>
     /// <param name="after">What others do to the head once we're done.</param>
     private static void Frame(object? cue, object? throat = null, Vector3 after = default) {
-        var scene = h.Get("rpScene")!;
+        var scene = h.Get("props.scene")!;
         h["renderFrame"] = ++frame;
         h["lastDt"] = 1 / 60f;
         Body.Stand();
@@ -258,7 +258,7 @@ internal static unsafe class Program {
         Ask(Look, me, Stood + Vector3.UnitZ, 1000f);
         for(var i = 0; i < 5; i++) Frame(Cue(("Back", 1f)));
         Check(Those(false) == "", "a face with a prop is known", Those(false));
-        h.Call("RpForget", me);
+        h.Call("props.Forget", me);
         Check(Those(true) == "", "forgotten, there's nothing left of it", Those(true));
     }
 }

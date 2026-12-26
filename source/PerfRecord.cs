@@ -113,7 +113,7 @@ public sealed partial class Plugin {
         PerfEndPart(run);
         var about = string.Empty;
         try {
-            about = PerfScene(1) + $", props out {rpItems.Values.Count(i => !i.Going)}, toys out {toyboxNow.Length}" + (Client.IsGPosing ? $", GPose with {DpsPoseActors().Count} actors" : "");
+            about = PerfScene(1) + $", props out {props.All.Count(i => !i.Going)}, toys out {toyboxNow.Length}" + (Client.IsGPosing ? $", GPose with {DpsPoseActors().Count} actors" : "");
         } catch(Exception) { }
         run.Parts.Add(new PerfPart { Name = name, About = about, Counted = counted, From = run.Frames.Count, To = -1 });
         lock(perfGate) perf.Clear();

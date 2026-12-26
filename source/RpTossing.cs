@@ -22,7 +22,7 @@ public sealed partial class Plugin {
 
     /// <summary>Flicked away: to there, or a couple of steps ahead, off to that hand's side.</summary>
     private bool RpTossIt(RpItem held, Vector3? there = null) {
-        if(SelfActor() is not { } me || rpScene is not { } scene || held.P.Side is not { } hand || !Root(me.Address, out var at, out var turn, out _)) return false;
+        if(SelfActor() is not { } me || props.Scene is not { } scene || held.P.Side is not { } hand || !Root(me.Address, out var at, out var turn, out _)) return false;
         var side = hand == RpHand(0) ? 1 : -1;
         float Some(float most) => (Random.Shared.NextSingle() * 2 - 1) * most;
         var to = there ?? at + Vector3.Transform(new Vector3(side * (.75f + Some(.25f)), 0, 1.75f + Some(.35f)), turn);
@@ -44,9 +44,9 @@ public sealed partial class Plugin {
 
     /// <summary>(The UI, every frame)</summary>
     private void RpTossStep(PropScene scene) {
-        if(rpItems.Count == 0) { rpBurntAt.Clear(); return; }
+        if(props.Count == 0) { rpBurntAt.Clear(); return; }
         var now = RpClock;
-        foreach(var item in rpItems.Values) {
+        foreach(var item in props.All) {
             var p = item.P;
             if(!PropScene.BurnsDown(p)) continue;
             p.Told = item.From.Length > 0;
@@ -68,7 +68,7 @@ public sealed partial class Plugin {
     /// <summary>(Drawing) the way it'd go, to where the mouse is. A click: off it goes.</summary>
     private bool RpTossAims() {
         if(rpAims == 0) return false;
-        if(rpScene is not { } scene || SelfActor() is not { } me || !rpItems.TryGetValue(rpAims, out var item) || item.P is not { Side: { } hand, Busy: false } p || ImGui.IsMouseClicked(ImGuiMouseButton.Right) || ImGui.IsKeyPressed(ImGuiKey.Escape) || !Root(me.Address, out var at, out var turn, out _)) { rpAims = 0; return false; }
+        if(props.Scene is not { } scene || SelfActor() is not { } me || !props.Find(rpAims, out var item) || item.P is not { Side: { } hand, Busy: false } p || ImGui.IsMouseClicked(ImGuiMouseButton.Right) || ImGui.IsKeyPressed(ImGuiKey.Escape) || !Root(me.Address, out var at, out var turn, out _)) { rpAims = 0; return false; }
         if(ImGui.IsWindowHovered(ImGuiHoveredFlags.AnyWindow | ImGuiHoveredFlags.AllowWhenBlockedByPopup) || !RpSpotUnder(tipsyScreen.Mouse(ImGui.GetIO().MousePos), out var spot)) return true;
         ImGui.SetNextFrameWantCaptureMouse(true);
         signGizmoBusy = true;
@@ -100,7 +100,7 @@ public sealed partial class Plugin {
         string N(float v) => v.ToString("0.###", CultureInfo.InvariantCulture);
         string All(params float[] v) => string.Join(":", v.Select(N));
         if(MathF.Abs(config.RpBurnsFor - PropScene.LastsUsual) > .01f) add('d', N(config.RpBurnsFor));
-        if(rpScene?.Doing(p.Id) is { Action: Use.Toss }) { var (v, w, stays) = p.TossSaid; add('j', All(v.X, v.Y, v.Z, w.X, w.Y, w.Z, stays)); }
+        if(props.Scene?.Doing(p.Id) is { Action: Use.Toss }) { var (v, w, stays) = p.TossSaid; add('j', All(v.X, v.Y, v.Z, w.X, w.Y, w.Z, stays)); }
         else if(p is { Placed: true, Fly: { } fly }) { var q = fly.Ends.Turn; add('j', All(q.X, q.Y, q.Z, q.W)); }
     }
 

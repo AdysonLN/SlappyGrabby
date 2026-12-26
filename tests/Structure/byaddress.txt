@@ -38,7 +38,7 @@ filled anew each frame, or each time it's worked out:
   Plugin.stickEnds
   Plugin.phoneHolders
   Plugin.handsWithPhone
-  Plugin.rpUnseen
+  PropSight.unseen
   Plugin.pairHasPart
   LooseModels.loosePosed
   Plugin.leashActorsWanted
@@ -53,7 +53,7 @@ filled anew each frame, or each time it's worked out:
   Plugin.soloPace
   Plugin.moanStrokeRates
   FirstTouch.touched
-  Plugin.rpUnseenWas
+  PropSight.were
   RagAround.had
 
 another one takes its place each time, whole:
@@ -139,7 +139,7 @@ what they shot is still on its way, or lies there, once they've gone:
 
 forgets by itself: left out for a while, no more:
   ToysOnBodies.remoteToyRests
-  Plugin.rpRests
+  Props.rests
 
 who's there itself:
   Presence.places

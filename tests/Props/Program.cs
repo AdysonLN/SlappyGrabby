@@ -83,22 +83,18 @@ internal static unsafe class Program {
     // ---- by name, wherever it is
 
     private static object? Of(object on, string name) => (Headless.Field(on.GetType(), name) ?? throw new MissingFieldException(on.GetType().Name, name)).GetValue(on);
-    /// <summary>A method, by the names it has had: "RpEquip|props.Equip". What isn't given is as it is by default.</summary>
-    private static (object? Gave, object?[] With) Do(string names, params object?[] args) {
-        foreach(var name in names.Split('|')) {
-            var dot = name.LastIndexOf('.');
-            object? on = h.Plugin;
-            if(dot > 0) foreach(var part in name[..dot].Split('.')) on = on == null ? null : Headless.Field(on.GetType(), part)?.GetValue(on);
-            if(on?.GetType().GetMethods(Headless.Any).Where(m => m.Name == name[(dot + 1)..] && m.GetParameters().Length >= args.Length && m.GetParameters().Skip(args.Length).All(p => p.HasDefaultValue)).MinBy(m => m.GetParameters().Length) is not { } method) continue;
-            object?[] with = [.. args, .. method.GetParameters().Skip(args.Length).Select(p => p.DefaultValue)];
-            try { return (method.Invoke(method.IsStatic ? null : on, with), with); }
-            catch(TargetInvocationException ex) { throw new InvalidOperationException($"{name}: {ex.InnerException}", ex.InnerException); }
-        }
-        throw new MissingMethodException(names);
+    /// <summary>A method of the plugin's, or of a part of it: "props.Equip". What isn't given is as it is by default.</summary>
+    private static (object? Gave, object?[] With) Do(string name, params object?[] args) {
+        var dot = name.LastIndexOf('.');
+        var on = dot < 0 ? h.Plugin : h.Get(name[..dot])!;
+        var method = on.GetType().GetMethods(Headless.Any).Where(m => m.Name == name[(dot + 1)..] && m.GetParameters().Length >= args.Length && m.GetParameters().Skip(args.Length).All(p => p.HasDefaultValue)).MinBy(m => m.GetParameters().Length) ?? throw new MissingMethodException(name);
+        object?[] with = [.. args, .. method.GetParameters().Skip(args.Length).Select(p => p.DefaultValue)];
+        try { return (method.Invoke(method.IsStatic ? null : on, with), with); }
+        catch(TargetInvocationException ex) { throw new InvalidOperationException($"{name}: {ex.InnerException}", ex.InnerException); }
     }
 
-    private static object[] Items => ((IDictionary)h.Get("rpItems|props.items")!).Values.Cast<object>().OrderBy(Id).ToArray();
-    private static object Scene => h.Get("rpScene|props.scene")!;
+    private static object[] Items => ((IDictionary)h.Get("props.items")!).Values.Cast<object>().OrderBy(Id).ToArray();
+    private static object Scene => h.Get("props.scene")!;
     private static IDictionary Arms => (IDictionary)h.Get("rpArms")!;
     private static IDictionary Loose => (IDictionary)Of(h.Get("looseModels")!, "loose")!;
     private static object P(object item) => Of(item, "P")!;
@@ -111,7 +107,7 @@ internal static unsafe class Program {
     }
 
     private static object? Take(nint who, int side, string type, float fill = 1, bool test = false) {
-        var (item, with) = Do("RpEquip|props.Equip", who, side, type, fill, null, test);
+        var (item, with) = Do("props.Equip", who, side, type, fill, null, test ? (nint)Convert.ToInt64(h.Call("RpTestFree")) : 0);
         why = (string)with[4]!;
         return item;
     }
@@ -160,13 +156,10 @@ internal static unsafe class Program {
 
     private static readonly FieldInfo time = typeof(Stopwatch).GetField("_elapsed", Headless.Any)!;
     private static Action pose = null!, hands = null!, heads = null!, ui = null!;
-    private static Action Step(string names) {
-        foreach(var name in names.Split('|')) {
-            var dot = name.IndexOf('.');
-            var target = dot < 0 ? h.Plugin : Headless.Field(Headless.PluginType, name[..dot])?.GetValue(h.Plugin);
-            if(target?.GetType().GetMethod(name[(dot + 1)..], Headless.Any) is { } method) return method.CreateDelegate<Action>(target);
-        }
-        throw new MissingMethodException(names);
+    private static Action Step(string name) {
+        var dot = name.LastIndexOf('.');
+        var on = dot < 0 ? h.Plugin : h.Get(name[..dot])!;
+        return on.GetType().GetMethod(name[(dot + 1)..], Headless.Any)!.CreateDelegate<Action>(on);
     }
     private static void Clock(TimeSpan to) => time.SetValue(h.Get("clock"), (now = to).Ticks * (Stopwatch.Frequency / TimeSpan.TicksPerSecond));
     private static void Ready() {
@@ -194,7 +187,7 @@ internal static unsafe class Program {
             Thread.Sleep(1);
         }
     }
-    private static void Clear() { Do("RpClear|props.Clear"); ((IDictionary)Loose).Clear(); }
+    private static void Clear() { Do("props.Clear"); ((IDictionary)Loose).Clear(); }
 
     [UnmanagedCallersOnly] private static nint Nothing(nint a, nint b, nint c, nint d) => 0;
 
@@ -224,8 +217,8 @@ internal static unsafe class Program {
         myPose = Body.Pose;
         using(var zip = ZipFile.OpenRead(Path.Combine(Path.GetDirectoryName(Headless.Dll.Location)!, "GrabbySlappy.RpProps.zip"))) zip.GetEntry("catalog.json")!.ExtractToFile(Path.Combine(h.Folder, "catalog.json"), true);
         Headless.Set(h.Its("propPack"), "rigs", Headless.Dll.GetType("SlappyProps.PropRig")!.GetMethod("Load", Headless.Any)!.Invoke(null, [Path.Combine(h.Folder, "catalog.json")]));
-        pose = Step("PoseRpProps|propsFrame.Pose");
-        ui = Step("UpdateRpProps|propsFrame.Update");
+        pose = Step("propsFrame.Pose");
+        ui = Step("propsFrame.Update");
         (hands, heads) = (Step("RecordRpHands"), Step("RecordRpHeads"));
         var remote = Headless.New("RemotePlayer", ("Uid", "TESTAPAL22"), ("Owner", pal));
         ((IDictionary)h.Get("remotes")!)["TESTAPAL22"] = remote;
@@ -249,19 +242,19 @@ internal static unsafe class Program {
         Till("both up", () => Weight(me, 0) >= 1 && Weight(me, 1) >= 1);
         Frames(60);
         See("in the hands, both" + Held, $"{All()} {Drawn(Items[0])} {Drawn(Items[1])}");
-        See("in the hands, asked for", $"{Of(P(Do("RpHeld|props.Held", me, 0).Gave!), "Type")} {Of(P(Do("RpHas|props.Has", me, 1).Gave!), "Type")} {Do("RpHeld|props.Held", pal, 0).Gave == null} count {Do("RpCountOf|props.CountOf", me).Gave} {Do("RpCountOf|props.CountOf", pal).Gave}");
+        See("in the hands, asked for", $"{Of(P(Do("props.Held", me, 0).Gave!), "Type")} {Of(P(Do("props.Has", me, 1).Gave!), "Type")} {Do("props.Held", pal, 0).Gave == null} count {Do("props.CountOf", me).Gave} {Do("props.CountOf", pal).Gave}");
         h["rpPlacing"] = Id(Items[0]);
-        Do("RpLetGo|props.LetGo", Id(Items[0]));
-        See("in the hands, let go", $"{All()} had {Do("RpHas|props.Has", me, 0).Gave != null} held {Do("RpHeld|props.Held", me, 0).Gave != null}");
+        Do("props.LetGo", Id(Items[0]));
+        See("in the hands, let go", $"{All()} had {Do("props.Has", me, 0).Gave != null} held {Do("props.Held", me, 0).Gave != null}");
         Till("gone with its hand", () => Items.Length == 1);
         See("in the hands, gone", All());
         h["rpPlacing"] = Id(Items[0]);
-        Do("RpPutAway|props.PutAway", me);
+        Do("props.PutAway", me);
         See("in the hands, all put away", All());
         Till("all gone", () => Items.Length == 0 && Arms.Count == 0);
         See("in the hands, none", All());
         Taken(me, 0, "rp_lighter");
-        Do("RpRemove|props.Remove", Id(Items[0]));
+        Do("props.Remove", Id(Items[0]));
         See("in the hands, taken away at once", All());
         Clear();
     }
@@ -350,11 +343,11 @@ internal static unsafe class Program {
 
     private static void Many() {
         for(var i = 0; i < 40; i++) Down(Taken(me, -1, "rp_dart"), Stood + new Vector3(.1f * i - 2, 0, 1));
-        See("forty, there", $"{Items.Length} {Do("RpCountOf|props.CountOf", me).Gave} slots {Items.Min(i => (nint)Of(i, "Slot")!)} {Items.Max(i => (nint)Of(i, "Slot")!)}");
+        See("forty, there", $"{Items.Length} {Do("props.CountOf", me).Gave} slots {Items.Min(i => (nint)Of(i, "Slot")!)} {Items.Max(i => (nint)Of(i, "Slot")!)}");
         See("forty, one more", $"{Take(me, 0, "rp_wine") != null} '{why}'");
         See("forty, a pair's", $"{Take(pal, 0, "rp_wine") != null} '{why}' slot {Of(Items[^1], "Slot")}");
-        See("forty, one to try with", $"{Take(me, -1, "rp_wine", test: true) != null} '{why}' test {Of(Items[^1], "Test")} slot {(nint)Of(Items[^1], "Slot")! >= 1000} {Do("RpCountOf|props.CountOf", me).Gave} {Do("RpTests|props.Tests").Gave}");
-        Do("RpRemove|props.Remove", Id(Items[7]));
+        See("forty, one to try with", $"{Take(me, -1, "rp_wine", test: true) != null} '{why}' test {Of(Items[^1], "Test")} slot {(nint)Of(Items[^1], "Slot")! >= 1000} {Do("props.CountOf", me).Gave} {Do("props.Tests").Gave}");
+        Do("props.Remove", Id(Items[7]));
         See("forty, one gone", $"{Take(me, 0, "rp_wine") != null} '{why}' slot {Of(Items[^1], "Slot")}");
         // (all of them taken: every place there is)
         Clear();
@@ -383,9 +376,9 @@ internal static unsafe class Program {
         // (you, not theirs: yours are kept for when you're there again)
         Headless.Around(theirs);
         ui();
-        See("their owner gone, you", $"{All()} kept {((IList?)h.Get("rpKept|propsFrame.kept.mine"))?.Count}");
+        See("their owner gone, you", $"{All()} kept {((IList?)h.Get("propsFrame.kept.mine"))?.Count}");
         Headless.Around(mine, theirs);
-        h["rpKept|propsFrame.kept.mine"] = null;
+        h["propsFrame.kept.mine"] = null;
         Clear();
     }
 
@@ -404,8 +397,8 @@ internal static unsafe class Program {
         Till("it pours", () => (float)Of(P(glass), "Fill")! > had);
         See("cleared, while it's poured", $"{Of(P(from), "Busy")} {Items.Length} {(string)Of(P(bottle), "Type")!}");
         h["rpPlacing"] = Id(bottle);
-        Do("RpClear|props.Clear");
-        See("cleared, all gone", $"{All()} effects {(bool)Do("get_Any|propEffects.get_Any").Gave!} heads {((ICollection)Of(Of(h.Get("propFaces")!, "Heads")!, "backs")!).Count}");
+        Do("props.Clear");
+        See("cleared, all gone", $"{All()} effects {(bool)Do("propEffects.get_Any").Gave!} heads {((ICollection)Of(Of(h.Get("propFaces")!, "Heads")!, "backs")!).Count}");
         Frames(3);
         Taken(me, 0, "rp_wine");
         Till("one taken after", () => Weight(me, 0) >= 1);
@@ -453,7 +446,7 @@ internal static unsafe class Program {
     }
 
     private static void Room() {
-        var room = Headless.Dll.GetTypes().Where(t => t.FullName!.StartsWith("GrabbySlappy.")).SelectMany(t => t.GetMethods(Headless.Any | BindingFlags.DeclaredOnly)).Single(m => m.Name is "RpRoomLeft" or "Left" && m.IsStatic && m.GetParameters() is [{ ParameterType: var a }, { ParameterType: var b }, { ParameterType: var c }] && a == typeof(int) && b == typeof(int) && c == typeof(bool));
+        var room = Headless.Dll.GetType("GrabbySlappy.PropRoom")!.GetMethod("Left", Headless.Any)!;
         See("room for models, left", string.Join(' ', new[] { (3, 5, true), (3, 5, false), (0, 1, true), (40, 0, true) }.Select(c => room.Invoke(null, [c.Item1, c.Item2, c.Item3]))));
         // (stand-ins only: few of them)
         h.Setting("RpLoose", false);
@@ -464,13 +457,13 @@ internal static unsafe class Program {
         string Near() => string.Concat(Items.Select(i => (bool)Of(i, "Near")! ? 'y' : 'n'));
         ui();
         See("room for models, all but what's too far", Near());
-        const string Most = "rpModelsNow|propsFrame.Room.most";
-        foreach(var most in new[] { 9, 7, 6, 3, 1, 0, 11 }) { h[Most] = most; h["rpNoRoomAt|propsFrame.Room.fullAt"] = Environment.TickCount64; ui(); See($"room for models, {most}", Near()); }
+        const string Most = "propsFrame.Room.most";
+        foreach(var most in new[] { 9, 7, 6, 3, 1, 0, 11 }) { h[Most] = most; h["propsFrame.Room.fullAt"] = Environment.TickCount64; ui(); See($"room for models, {most}", Near()); }
         // (none for one of yours: as many as there are)
-        h["rpNoRoomAt|propsFrame.Room.fullAt"] = 0L;
-        Do("RpNoRoom|propsFrame.Room.None", me);
+        h["propsFrame.Room.fullAt"] = 0L;
+        Do("propsFrame.Room.None", me);
         See("room for models, none free for one of yours", $"{h.Get(Most)}");
-        Do("RpNoRoom|propsFrame.Room.None", pal);
+        Do("propsFrame.Room.None", pal);
         See("room for models, not twice at once", $"{h.Get(Most)}");
         ui();
         See("room for models, then", Near());

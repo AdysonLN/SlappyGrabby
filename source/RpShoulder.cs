@@ -116,7 +116,7 @@ namespace GrabbySlappy
             var s = side == 1 ? 1f : -1f;
             Vector3 Own(Vector3 v) => Vector3.Transform(v - body.Chest.At, Quaternion.Inverse(body.Chest.Turn)) / scale;
             Vector3 There(Vector3 v) => body.Chest.At + Vector3.Transform(v * scale, body.Chest.Turn);
-            var by = rpScene!.PosedBy(p);
+            var by = props.Scene!.PosedBy(p);
             if(!item.Shown || bag.Turn == default) (lies.Goes, lies.Behind) = (-1, over);
             var back = over && (by > .50f || lies.Behind);
             var under = bag.Still(hold.At - Vector3.UnitY * bag.Hang(p.Size), hold.Bar, p.Size);   // (as it hangs from that hand)

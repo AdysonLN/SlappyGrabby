@@ -60,9 +60,9 @@ public sealed partial class Plugin {
     /// <summary>(The UI, every frame) who's been standing for long enough.</summary>
     private void RpBakeStep() {
         RpBakeDone();
-        if(!rpPlainTry || rpBakeOff || !propModels.Loose || rpItems.Count == 0) { if(rpStands.Count > 0) rpStands.Clear(); return; }
+        if(!rpPlainTry || rpBakeOff || !propModels.Loose || props.Count == 0) { if(rpStands.Count > 0) rpStands.Clear(); return; }
         var now = clock.Elapsed.TotalSeconds;
-        foreach(var item in rpItems.Values) {
+        foreach(var item in props.All) {
             var p = item.P;
             if(!rpStands.TryGetValue(p.Id, out var s)) { if(!p.Placed) continue; rpStands[p.Id] = s = new RpStands { Since = now }; }
             if(!RpOnlyStands(item)) { s.Look = string.Empty; s.Since = now; continue; }
@@ -128,7 +128,7 @@ public sealed partial class Plugin {
     /// <summary>What nobody's wanted for a while: its file away.</summary>
     private void RpBakeTidy(double now) {
         List<long>? left = null;
-        foreach(var id in rpStands.Keys) if(!rpItems.ContainsKey(id)) (left ??= new()).Add(id);
+        foreach(var id in rpStands.Keys) if(!props.Has(id)) (left ??= new()).Add(id);
         if(left != null) foreach(var id in left) rpStands.Remove(id);
         List<string>? gone = null;
         foreach(var (look, bake) in rpBakes) if(bake.Work == null && now - bake.UsedAt > RpBakeKept && !rpStands.Values.Any(s => s.Look == look)) (gone ??= new()).Add(look);
@@ -165,6 +165,15 @@ public sealed partial class Plugin {
     }
 
     // ---------------------------------------------------------------- the bone update
+
+    private void RpPlainBegin() => (rpPlainWas, rpPlainNow) = (rpPlainNow, 0);
+
+    /// <summary>A plain one goes there as a whole - in a hand too, till its own model's there. False: it's none of those.</summary>
+    internal static unsafe bool RpPutPlain(Posable by, hkaPose* pose, Skeleton* skeleton, Vector3 grip, Quaternion turn, float size) {
+        if(!rpBakedModels.TryGetValue(by.Model, out var plain)) return false;
+        RpPlacePlain(plain, by, pose, skeleton, grip, turn, size);
+        return true;
+    }
 
     /// <summary>Put where it is: the model itself. (Its bone looked at for its first second.)</summary>
     private static unsafe void RpPlacePlain(RpPlain plain, Posable by, hkaPose* pose, Skeleton* skeleton, Vector3 grip, Quaternion turn, float size) {

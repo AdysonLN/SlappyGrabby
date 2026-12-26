@@ -28,9 +28,9 @@ public sealed partial class Plugin {
     }
 
     private void RpForgetBody(nint who) {
-        foreach(var item in rpItems.Values) {
+        foreach(var item in props.All) {
             if(item.P.Owner != who) continue;
-            if(item.P.Busy) rpScene?.Break(item.P.Id);
+            if(item.P.Busy) props.Scene?.Break(item.P.Id);
             item.P.Held = null;
             // (there again as the new hand's up with it)
             if(!item.P.Placed) (item.Shown, item.There, item.Over) = (false, 0, 1);

@@ -19,7 +19,7 @@ internal sealed class PropSmoke(PropsSeen seen, PropPicture picture, SmokeAir ai
     private readonly FarFirst farFirst = new();
 
     /// <summary>What's kept of those that are no more: let go of.</summary>
-    internal void Gone() { foreach(var id in smokers.Keys) if(!seen.Items.ContainsKey(id)) smokers.Remove(id); }
+    internal void Gone() { foreach(var id in smokers.Keys) if(!seen.Props.Has(id)) smokers.Remove(id); }
 
     internal void Forget(long who) => breath.Remove(who);
     internal void Clear() {
@@ -157,7 +157,7 @@ internal sealed class PropSmoke(PropsSeen seen, PropPicture picture, SmokeAir ai
         var alight = false;
         var rests = picture.SmokeRests();
         PropScene.JetDrawn = on && picture.Drawn() && !rests;   // (not drawn: the torch's own flame, on its model)
-        if(on) foreach(var item in seen.Items.Values) alight |= item.Shown && (item.P.Flame > .01f || item.P.Lit);
+        if(on) foreach(var item in seen.Props.All) alight |= item.Shown && (item.P.Flame > .01f || item.P.Lit);
         if(rests || air.Count == 0 && strips.Count == 0 && fizz == 0 && !alight && !soap.Any || !CameraPosition(out var camera)) { overlay.Hide(OverlayLayer.Smoke); return; }
         var now = Environment.TickCount64;
         if(!picture.GhostHostReady(now, PictureFor.Effect)) return;
@@ -165,13 +165,13 @@ internal sealed class PropSmoke(PropsSeen seen, PropPicture picture, SmokeAir ai
         var anchor = air.Count > 0 ? air.All[0].At : strips.Count > 0 ? strips[0].At : camera;
         var n = 0;
         foreach(var strip in strips) if(n < SmokeMost) puffs[n++] = strip with { At = strip.At - anchor };
-        foreach(var item in seen.Items.Values) if(smokers.TryGetValue(item.P.Id, out var from)) foreach(var b in from.Fizz) {
+        foreach(var item in seen.Props.All) if(smokers.TryGetValue(item.P.Id, out var from)) foreach(var b in from.Fizz) {
             if(n >= SmokeMost) break;
             var at = PropsSeen.On(item, b.At);
             if(n == 0 && air.Count == 0) anchor = at;
             puffs[n++] = new SmokePuff { At = at - anchor, Size = b.Size * item.P.Size, Thick = .9f * Math.Clamp(b.Age * 8, 0, 1), Tile = 15, Stretch = 1, Light = 1.25f };
         }
-        if(alight) foreach(var item in seen.Items.Values) {
+        if(alight) foreach(var item in seen.Props.All) {
             if(!item.Shown || n > SmokeMost - 4 || item.P.Flame <= .01f && !item.P.Lit) continue;
             // (where it burns: down to where a cigarette's got to, the coals of a hookah - that has no tip)
             var tip = PropsSeen.On(item, PropScene.CatchAt(item.P));

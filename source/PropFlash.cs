@@ -6,10 +6,10 @@ using SlappyProps;
 namespace GrabbySlappy;
 
 // A camera's flash: a model of its own, a stand-in as the props are.
-/// <param name="items">The props there are.</param>
+/// <param name="props">The props there are.</param>
 /// <param name="rigs">What each kind is made of, once it's read.</param>
 /// <param name="models">Where its model is, and its bones put.</param>
-internal sealed class PropFlash(Dictionary<long, RpItem> items, Func<Dictionary<string, PropRig>?> rigs, PropFlash.Models models) {
+internal sealed class PropFlash(Props props, Func<Dictionary<string, PropRig>?> rigs, PropFlash.Models models) {
     /// <param name="Of">Someone's: what it's posed by.</param>
     /// <param name="Alive">They're still there.</param>
     internal sealed record Models(Func<nint, Posable> Of, PutsBones PutBones, Func<nint, bool> Alive);
@@ -24,7 +24,7 @@ internal sealed class PropFlash(Dictionary<long, RpItem> items, Func<Dictionary<
     internal void Step(PropScene scene) {
         using var lent = Spare.Map(out Dictionary<nint, Effect> going);
         foreach(var effect in scene.Effects) if(effect.Key.Channel == "mesh" && scene.Props.TryGetValue(effect.Key.Item, out var prop) && prop.Owner != 0) going[(nint)prop.Owner] = effect;
-        foreach(var item in items.Values) if((nint)item.P.Owner is var who && !stands.ContainsKey(who) && models.Of(who).There) stands[who] = new RpItem { P = null! };
+        foreach(var item in props.All) if((nint)item.P.Owner is var who && !stands.ContainsKey(who) && models.Of(who).There) stands[who] = new RpItem { P = null! };
         foreach(var (who, stand) in stands) {
             if(!models.Alive(who)) stands.Remove(who);
             else Show(who, stand, going.TryGetValue(who, out var effect) ? effect : null);

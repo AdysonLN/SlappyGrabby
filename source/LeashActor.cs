@@ -409,7 +409,7 @@ public sealed partial class Plugin {
             var asked = skin;
             var ready = leashModAll ? true : PrepareLeashSkin(skin, key.Holder);
             if(ready == null) continue;   // (its files being written: a frame or a few)
-            if(ready == false) { if(RpSlot(key.Leashed) && !LeashSkinFailed(skin)) RpNoRoom(key.Holder); if(isPhone) continue; skin = LeashSkinClassic; }
+            if(ready == false) { if(RpSlot(key.Leashed) && !LeashSkinFailed(skin)) propsFrame.Room.None(key.Holder); if(isPhone) continue; skin = LeashSkinClassic; }
             MakeLeashActor(key, now, territory, skin, asked);
         }
         using var lent1 = Spare.List(leashActors, out var now1);
@@ -540,7 +540,7 @@ public sealed partial class Plugin {
         var holder = key.Holder;
         if(Objects.LocalPlayer is not { } you) return;   // (set up from you, below - logging out: no leash made)
         if(ownObjects.Make(out var made) is not { } own) {
-            if(RpSlot(key.Leashed)) RpNoRoom(holder); else Log.Warning("[leash] no free object slot for a leash");
+            if(RpSlot(key.Leashed)) propsFrame.Room.None(holder); else Log.Warning("[leash] no free object slot for a leash");
             return;
         }
         // (set up from you - not an NPC nearby: a copy of an NPC kept being that NPC to the game - its chat bubbles

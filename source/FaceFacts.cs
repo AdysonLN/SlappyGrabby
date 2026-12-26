@@ -141,7 +141,7 @@ public sealed partial class Plugin {
         if(duoState?.Preview is { } preview && PreviewActorReady(preview.Actor)) Look(preview.Actor.Address);
         foreach(var remote in remotes.Values) Look(remote.Owner);
         foreach(var one in crowdNow) if(one.Worn != null || one.Sign.Kind != Gesture.None) Look(one.Who);
-        if(rpScene is { } props) foreach(var cue in props.Faces) Look((nint)cue.Actor);
+        if(props.Scene is { } said) foreach(var cue in said.Faces) Look((nint)cue.Actor);
         foreach(var who in tipsiness.Everyone) Look(who);
 
         void Look(nint who) { if(who != 0) FactsOf(facts, who); }

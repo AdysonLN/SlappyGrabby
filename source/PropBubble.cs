@@ -95,7 +95,7 @@ public sealed partial class Plugin {
     /// <summary>Nothing in it: a drink made in a glass; a bottle's full again.</summary>
     private (string Name, string Hold, string Off, Action? Tap, Action? HoldOn) BubbleEmpty(Prop p) => PropScene.Open(p.Rig)
         ? ("Make a drink", string.Empty, string.Empty, () => (bubbleMakes, bubblePickFor) = (true, p.Id), null)
-        : ("Fill it up", string.Empty, string.Empty, () => rpScene?.Stock(p.Owner, p.Id, p.Capacity, p.Liquid), null);
+        : ("Fill it up", string.Empty, string.Empty, () => props.Scene?.Stock(p.Owner, p.Id, p.Capacity, p.Liquid), null);
 
     /// <summary>The little ones round it: its own on top - what the scene says can be done with it, each in its place, anything new in
     /// the first that's free - and the three that are always there.</summary>
@@ -130,12 +130,12 @@ public sealed partial class Plugin {
         }
         if(p.Capacity > 0 && !p.Rig.Can) Put(2, new("Colour", FontAwesomeIcon.Palette, Off: busy, Out: BubbleOut.Colour));
         if(p.Rig.Kind == "smoke") {
-            if(p.Lit) Put(0, new("Put out", FontAwesomeIcon.FireExtinguisher, Off: busy, Tap: () => { RpAutoSet(item, false); rpScene?.SetLit(p.Owner, p.Id, false); }));
+            if(p.Lit) Put(0, new("Put out", FontAwesomeIcon.FireExtinguisher, Off: busy, Tap: () => { RpAutoSet(item, false); props.Scene?.SetLit(p.Owner, p.Id, false); }));
             if(!p.Mouth && p.Pack == null) Put(2, new("How it's held", FontAwesomeIcon.HandPaper, Off: busy, Out: BubbleOut.Held));
         }
         if(p.Rig.Kind == "lighter") {
             var one = RpUnlit(me);
-            Put(1, new(one != null ? "Light " + RpName(one.P.Type).ToLowerInvariant() : "Light one", FontAwesomeIcon.Smoking, "heart_base", one == null ? "Nothing here to light." : p.Busy && rpScene?.Burning(p.Id) != true ? busy : string.Empty, one == null ? null : () => RpDo(one, Use.LightUp, p.Id)));
+            Put(1, new(one != null ? "Light " + RpName(one.P.Type).ToLowerInvariant() : "Light one", FontAwesomeIcon.Smoking, "heart_base", one == null ? "Nothing here to light." : p.Busy && props.Scene?.Burning(p.Id) != true ? busy : string.Empty, one == null ? null : () => RpDo(one, Use.LightUp, p.Id)));
         }
         foreach(var use in PropScene.Actions(p, true)) {
             if(use == main || use is Use.Finish or Use.Interview or Use.Sip or Use.Dress or Use.Film or Use.Photo || use == Use.StubOut && p.Lit) continue;
@@ -155,7 +155,7 @@ public sealed partial class Plugin {
         }
         if(RpPutsDown && p.Rig.Kind is not ("rope" or "hose") && !p.Mouth && p.Worn == 0 && main != Use.PutDown) to[3] = new("Put down", FontAwesomeIcon.ChevronCircleDown, Off: busy, Tap: () => { (rpPlacing, rpPlaceYaw, rpSaid) = (p.Id, 0, string.Empty); b.Armed = false; });
         to[4] = new("More", FontAwesomeIcon.Cog, "settings_base", Tap: () => RpShowWindow(b.Slot == 0 ? 0 : b.Slot == 1 ? 2 : 1), Cog: true);
-        to[5] = new("Put away", FontAwesomeIcon.Times, "settings_base", Tap: () => RpLetGo(p.Id));
+        to[5] = new("Put away", FontAwesomeIcon.Times, "settings_base", Tap: () => props.LetGo(p.Id));
     }
 
     /// <summary>What it'd be poured into: the open glass with room in your other hand. Null: none.</summary>
@@ -181,7 +181,7 @@ public sealed partial class Plugin {
     // ---- which there are, and where
 
     /// <summary>What that hand has: in it, or standing there with the hand on it - till that lets go.</summary>
-    private RpItem? BubbleHas(nint me, int side) => rpBar is { } bar && bar.Side == side && rpItems.TryGetValue(bar.Id, out var item) && !item.Going ? item : RpHas(me, side);
+    private RpItem? BubbleHas(nint me, int side) => rpBar is { } bar && bar.Side == side && props.Find(bar.Id, out var item) && !item.Going ? item : props.Has(me, side);
 
     private BarSip? BubbleAtBar(PropBubble b) => rpBar is { } bar && bar.Id == b.Id ? bar : null;
 
@@ -259,7 +259,7 @@ public sealed partial class Plugin {
 
     /// <summary>(The UI, every frame.)</summary>
     private void DrawPropBubbles() {
-        if(!config.Enabled || !config.RpBubble || GameGui.GameUiHidden || phoneUp || SelfActor() is not { } me || rpScene == null || rpItems.Count == 0 && bubbles.Count == 0) { bubbles.Clear(); bubblePress = null; bubbleInput = false; return; }
+        if(!config.Enabled || !config.RpBubble || GameGui.GameUiHidden || phoneUp || SelfActor() is not { } me || props.Scene == null || props.Count == 0 && bubbles.Count == 0) { bubbles.Clear(); bubblePress = null; bubbleInput = false; return; }
         var now = clock.Elapsed.TotalSeconds;
         BubbleGather(me.Address, now);
         if(bubbles.Count == 0) { bubblePress = null; bubbleInput = false; return; }
@@ -347,7 +347,7 @@ public sealed partial class Plugin {
             b.Open += ((b.Armed ? 1 : 0) - b.Open) * Follow(12);
             b.Grow += ((on ? 1 : 0) - b.Grow) * Follow(14);
             b.Dim += ((dims ? .45f : 1) - b.Dim) * Follow(12);
-            var doing = rpScene!.Doing(p.Id);
+            var doing = props.Scene!.Doing(p.Id);
             var goes = b.Item.Auto || BubbleAtBar(b) is { Goes: true } || rpMaking?.Glass == p.Id || doing is { } d && BubbleGoesOn(d.Action);
             if(on || b.Armed || p.Busy || goes || bubbleMenu && b.Id == bubblePickFor) b.Last = now;
             if(b.Id == bubblePickFor) bubbleMenuBy = (at, size);
@@ -376,7 +376,7 @@ public sealed partial class Plugin {
             }
             if(b.Fill >= 0) { Ring(1, new(1, 1, 1, .15f)); Ring(b.Fill, new(BubbleBright(b.Colour), 1)); }
             // (drawn on: how much of a breath that's been; otherwise what's left of it)
-            var drag = rpScene.DragGoes(p.Id);
+            var drag = props.Scene.DragGoes(p.Id);
             if(drag is { Held: true } holds) Ring(holds.Much, new(1, .69f, .40f, .95f));
             else if(goes) Ring(.28f, p.Rig.Kind == "smoke" ? new(1, .69f, .40f, .95f) : new(1, 1, 1, .95f), (float)(now * 2.6 % MathF.Tau));
             else if(drag is { } one) { if(b.Fill < 0) Ring(1 - one.Much, new(1, 1, 1, .95f)); }
@@ -481,7 +481,7 @@ public sealed partial class Plugin {
                 var colour = Vector3.Zero;
                 foreach(var (known, looks) in RpColours) if(known == name) colour = looks;
                 now_ = Vector3.Distance(colour, b.Colour) < .02f;
-                tap = () => rpScene?.SetColour(p.Id, RpLinear(colour));
+                tap = () => props.Scene?.SetColour(p.Id, RpLinear(colour));
                 draw.AddCircleFilled(spot, size * .40f, ImGui.GetColorU32(new Vector4(colour, out_)), 24);
                 Image(draw, "cum_base", spot, size, out_);
             } else {
@@ -523,7 +523,7 @@ public sealed partial class Plugin {
         var to = RpGiveTo();
         foreach(var b in bubbles) {
             var item = b.Item; var here = b.Gone < 0 && rpPlacing == 0 && !bubbleDragged;
-            var fed = here && item.From.Length == 0 && rpScene?.Fed(item.P.Id) != null;
+            var fed = here && item.From.Length == 0 && props.Scene?.Fed(item.P.Id) != null;
             var gives = here && to != null && RpGives(item); var feeds = fed || here && to != null && RpFeedable(item) && item.P.Side != null;
             b.Gives += ((gives ? 1 : 0) - b.Gives) * follow(12); b.Feeds += ((feeds ? 1 : 0) - b.Feeds) * follow(12);
             // (out to its own side, further out while the others are; two of them: one over the other)
@@ -588,7 +588,7 @@ public sealed partial class Plugin {
                 Did(done.Of, done.Tap);
             }
             // (clicked, what's meant to be held: a measure of it)
-            else if(done.Hold != null) { Did(done.Of, done.Hold); if(rpHeldOn != 0) { rpScene?.Release(rpHeldOn); rpHeldOn = 0; } }
+            else if(done.Hold != null) { Did(done.Of, done.Hold); if(rpHeldOn != 0) { props.Scene?.Release(rpHeldOn); rpHeldOn = 0; } }
         }
         bubblePress = null;
         (bubbleDragged, bubbleHolds) = (false, false);
@@ -610,7 +610,7 @@ public sealed partial class Plugin {
         ImGui.PushStyleVar(ImGuiStyleVar.Alpha, 1f);
         if(ImGui.IsPopupOpen("##bubblemake")) BubbleBeside();
         if(PluginTip.BeginPopup("##bubblemake")) {
-            if(rpItems.TryGetValue(bubblePickFor, out var item) && !item.Going) {
+            if(props.Find(bubblePickFor, out var item) && !item.Going) {
                 if(RpDrawFor(item.P.Type, ImGui.GetFontSize()) is { } made) {
                     if(item.P.Side is { } hand && !RpFreeHand((nint)item.P.Owner, 1 - RpSide(hand))) rpSaid = "Your other hand has to be free: it pours."; else RpMakeIn(item, made);
                     if(rpSaid.Length > 0 && bubbles.Find(b => b.Id == item.P.Id) is { } its) (its.Say, its.SayAt) = (rpSaid, clock.Elapsed.TotalSeconds);
@@ -626,7 +626,7 @@ public sealed partial class Plugin {
         ImGui.PushStyleVar(ImGuiStyleVar.Alpha, 1f);
         if(ImGui.IsPopupOpen("##bubblemore")) BubbleBeside();
         if(PluginTip.BeginPopup("##bubblemore")) {
-            if(rpItems.TryGetValue(bubblePickFor, out var item) && item.P.Placed && !item.Going) RpDrinkMore(item, me); else ImGui.CloseCurrentPopup();
+            if(props.Find(bubblePickFor, out var item) && item.P.Placed && !item.Going) RpDrinkMore(item, me); else ImGui.CloseCurrentPopup();
             PluginTip.EndPopup();
         }
         ImGui.PopStyleVar();
@@ -639,10 +639,10 @@ public sealed partial class Plugin {
         ImGui.PushStyleVar(ImGuiStyleVar.Alpha, 1f);
         if(ImGui.IsPopupOpen("##bubblecolour")) BubbleBeside();
         if(PluginTip.BeginPopup("##bubblecolour")) {
-            if(rpScene?.Props.TryGetValue(bubblePickFor, out var p) == true && p.Owner == me) {
+            if(props.Scene?.Props.TryGetValue(bubblePickFor, out var p) == true && p.Owner == me) {
                 var shown = RpShown(p.Liquid);
                 ImGui.SetNextItemWidth(13 * ImGui.GetFontSize());
-                if(ImGui.ColorPicker3("##any", ref shown, ImGuiColorEditFlags.NoSidePreview | ImGuiColorEditFlags.NoInputs | ImGuiColorEditFlags.NoLabel)) rpScene.SetColour(p.Id, RpLinear(shown));
+                if(ImGui.ColorPicker3("##any", ref shown, ImGuiColorEditFlags.NoSidePreview | ImGuiColorEditFlags.NoInputs | ImGuiColorEditFlags.NoLabel)) props.Scene.SetColour(p.Id, RpLinear(shown));
             } else ImGui.CloseCurrentPopup();
             PluginTip.EndPopup();
         }

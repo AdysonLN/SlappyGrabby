@@ -115,7 +115,7 @@ public sealed partial class Plugin {
         new("prop:" + type, type == "rp_rocks" ? name + " glass" : name /* (its bottle has the same name) */, QuickPropIcon(type) is { } use ? RpUse(use).Icon : group, SettingsWindow.Violet, SettingsWindow.VioletLit, () => QuickPropNow(type), () => QuickPropPress(type)) {
             Letter = name[..1],
             PressName = () => QuickPropPressName(type),
-            Stop = () => { if(SelfActor() is { } me && QuickHeld(me.Address, type) is { } item) { QuickLookAgain(); RpLetGo(item.P.Id); } },
+            Stop = () => { if(SelfActor() is { } me && QuickHeld(me.Address, type) is { } item) { QuickLookAgain(); props.LetGo(item.P.Id); } },
             StopName = "Put away",
             Other = () => QuickPropOtherPress(type),
             OtherName = () => QuickPropOther(type)?.Name,
@@ -132,7 +132,7 @@ public sealed partial class Plugin {
     private RpItem? QuickHeld(nint me, string type) {
         RpItem? best = null;
         var most = -1;
-        foreach(var item in rpItems.Values) {
+        foreach(var item in props.All) {
             if(item.P.Owner != me || item.P.Type != type || item.P.Placed || item.Going || item.Lent) continue;
             var rank = item.P.Side is { } hand ? 1 + RpSide(hand) : 0;
             if(rank > most) (best, most) = (item, rank);
@@ -160,7 +160,7 @@ public sealed partial class Plugin {
 
     private string QuickPropPressName(string type) {
         if(SelfActor() is not { } me || QuickHeld(me.Address, type) is not { } item) return "Hold";
-        if(rpScene?.Doing(item.P.Id) is { } doing) return QuickGoesOn(doing.Action) ? "Stop" : RpUse(doing.Action).Name;
+        if(props.Scene?.Doing(item.P.Id) is { } doing) return QuickGoesOn(doing.Action) ? "Stop" : RpUse(doing.Action).Name;
         return QuickMainUse(item.P) is { } use ? RpUse(use).Name : item.P.Capacity > 0 && !item.P.Busy ? "Refill" : RpName(type);
     }
 
@@ -172,14 +172,14 @@ public sealed partial class Plugin {
         else if(QuickHeld(me.Address, type) is { } item) QuickPropUse(me.Address, item);
         else if(QuickFreeHand(me.Address) is var hand and >= 0) {
             // (out of a pack, if there's a hand for one - not one that's holding someone)
-            if(type != "rp_cigarette" || HandBusy(1 - hand) || !RpTakeOne(me.Address, hand)) RpEquip(me.Address, hand, type, 1f, out rpSaid);
+            if(type != "rp_cigarette" || HandBusy(1 - hand) || !RpTakeOne(me.Address, hand)) props.Equip(me.Address, hand, type, 1f, out rpSaid);
         } else rpSaid = "Both hands are full.";
         // (their window's likely shut: said where it's seen)
         if(rpSaid.Length > 0) Say("[Slappy & Grabby] " + rpSaid);
     }
 
     private void QuickPropUse(nint me, RpItem item) {
-        if(rpScene is not { } scene) return;
+        if(props.Scene is not { } scene) return;
         var prop = item.P;
         if(scene.Doing(prop.Id) is { } doing) { if(QuickGoesOn(doing.Action)) scene.Stop(me, prop.Id); return; }
         // (poured into, still in its pack, about to be lit and puffed on: let be)
@@ -200,7 +200,7 @@ public sealed partial class Plugin {
     /// <summary>What else one of yours does, by how things are right now (Shift and a right click): its name and the doing of it.
     /// Null: nothing - none there, or it's in the middle of something.</summary>
     private (string Name, Action Do)? QuickPropOther(string type) {
-        if(SelfActor() is not { } self || rpScene is not { } scene) return null;
+        if(SelfActor() is not { } self || props.Scene is not { } scene) return null;
         var me = self.Address;
         // (one in the lips and one in a hand: the lips' one, or it could never be taken out)
         var item = RpInMouth(me) is { Going: false, Lent: false } lips && lips.P.Type == type ? lips : QuickHeld(me, type);
@@ -209,7 +209,7 @@ public sealed partial class Plugin {
         if(prop.Rig.Kind == "vape") return item.Auto ? ("Stop auto puff", () => RpAutoSet(item, false)) : ("Start auto puff", () => RpAutoStart(item));
         if(type == "rp_lighter") {
             if(!RpLighterReady(item)) return null;
-            foreach(var one in rpItems.Values)
+            foreach(var one in props.All)
                 if(one.P is { Rig.Kind: "smoke", Lit: false, Busy: false, Placed: false, Pack: null } && !one.Going && one.P.Owner == me)
                     return ("Light " + RpName(one.P.Type).ToLowerInvariant(), () => RpDo(one, Use.LightUp, prop.Id));
             return null;

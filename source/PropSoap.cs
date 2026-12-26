@@ -13,8 +13,8 @@ internal sealed class PropSoap(PropsSeen seen, SmokeAir air) {
 
     /// <summary>(With the smoke, every frame) blown, carried on, burst.</summary>
     internal void Step(float dt) {
-        foreach(var id in bubbles.Blowers.Keys) if(!seen.Items.TryGetValue(id, out var it) || !it.P.Busy) bubbles.Blowers.Remove(id);
-        foreach(var item in seen.Items.Values) {
+        foreach(var id in bubbles.Blowers.Keys) if(!seen.Props.Find(id, out var it) || !it.P.Busy) bubbles.Blowers.Remove(id);
+        foreach(var item in seen.Props.All) {
             var p = item.P;
             if(p.Rig.Kind != "bubbles" || !p.Busy || !p.WandOut || !item.Shown || p.Rig.Wand.Length != 4 || seen.LipsOf((nint)p.Owner) is not { } mouth) continue;
             var ring = PropsSeen.On(item, p.Wand.Apply(new Vector3(0, 0, p.Rig.Wand[0])));
@@ -34,7 +34,7 @@ internal sealed class PropSoap(PropsSeen seen, SmokeAir air) {
     private bool Hits(Vector3 from, Vector3 way) { var l = way.Length(); return l > 1e-5f && seen.Hits(from, way / l, l) != null; }
     /// <summary>Someone there: a body, a hand. Not who blew it, just yet.</summary>
     private bool Touched(Vector3 at, float r, float age, long who) {
-        long owner = seen.Items.TryGetValue(who, out var from) ? from.P.Owner : 0;
+        long owner = seen.Props.Find(who, out var from) ? from.P.Owner : 0;
         foreach(var actor in seen.LipsKnown()) {
             if(seen.LipsOf(actor) is not { } mouth || actor == owner && age < .9f || Vector3.DistanceSquared(mouth.Lips.At, at) > 4 || !Root(actor, out var foot, out _, out _)) continue;
             // (their head, what's under it)

@@ -14,8 +14,8 @@ internal static class Colour {
         var loose = (IDictionary)Of(h.Get("looseModels")!, "loose")!;
         void Do(string what, params object[] with) => colour.GetType().GetMethod(what, Headless.Any)!.Invoke(colour, with);
         object Taken(string type) {
-            object?[] a = [me, -1, type, 1f, null, true];
-            return Headless.PluginType.GetMethods(Headless.Any).Single(m => m.Name == "RpEquip").Invoke(h.Plugin, a) ?? throw new InvalidOperationException($"{type}: {a[4]}");
+            object?[] a = [me, -1, type, 1f, null, (nint)Convert.ToInt64(h.Call("RpTestFree"))];
+            return h.Its("props").GetType().GetMethod("Equip", Headless.Any)!.Invoke(h.Its("props"), a) ?? throw new InvalidOperationException($"{type}: {a[4]}");
         }
         void Arrives(object item) => loose[Activator.CreateInstance(typeof(ValueTuple<nint, nint>), me, Of(item, "Slot"))!] =
             Headless.New("LooseModels+Loose", ("Look", "glass"), ("Now", Headless.New("LooseModels+LooseModel", ("Model", model(16)), ("Look", "glass"))));
@@ -44,7 +44,7 @@ internal static class Colour {
         Do("Step", glass, false);
         Do("Look", glass, 3.0);
         check(!(bool)Of(its!, "Can")! && LookOf(glass) != second, "it couldn't be changed there for a while: a new look then");
-        h.Call("RpRemove", id);
+        h.Call("props.Remove", id);
         check(known.Count == 0, "put away: nothing's kept of it");
         foreach(var type in new[] { "rp_rocks", "rp_purse_baguette", "rp_can_cola" }.Where(t => ((IDictionary)h.Get("propPack.rigs")!).Contains(t))) {
             var item = Taken(type);
@@ -53,14 +53,14 @@ internal static class Colour {
             Do("Step", item, false);
         }
         var kept = known.Count;
-        h.Call("RpForget", me);
+        h.Call("props.Forget", me);
         check(kept > 0 && known.Count == 0, "whoever has them gone: nothing's kept of theirs");
         var last = Taken("rp_rocks");
         Headless.Set(last, "Shown", true);
         Arrives(last);
         Do("Step", last, false);
         kept = known.Count;
-        h.Call("RpClear");
+        h.Call("props.Clear");
         check(kept == 1 && known.Count == 0, "all put away: nothing's kept");
         loose.Clear();
     }

@@ -15,7 +15,7 @@ public sealed partial class Plugin {
     /// <summary>Which hand the phone comes out into, with your props about - null: no prop in a hand, it's as ever. The prop
     /// in that hand (both of them full) is on its way out by then.</summary>
     private int? PhoneSideWithProps(nint me) {
-        var held = new[] { RpHas(me, 0), RpHas(me, 1) };
+        var held = new[] { props.Has(me, 0), props.Has(me, 1) };
         if(held[0] == null && held[1] == null) return null;
         bool Taken(int side) => held[side] != null || HandBusy(side) || toyInHand[side] >= 0;
         if(!Taken(0) || !Taken(1)) return Taken(0) ? 1 : 0;
@@ -35,16 +35,16 @@ public sealed partial class Plugin {
 
     /// <summary>What you have in that hand put away for the phone, whatever it was doing.</summary>
     private void RpClearHand(nint me, int side) {
-        if(RpHas(me, side) is not { } item) return;
+        if(props.Has(me, side) is not { } item) return;
         var id = item.P.Id;
         rpPuffNext = 0;
         if(rpLightNext is { } light && (light.One == id || light.With == id)) rpLightNext = null;
         if(rpTakeNext is { } take && (take.One == id || take.Pack == id)) {
-            rpScene?.Untuck(take.One);
+            props.Scene?.Untuck(take.One);
             rpTakeNext = null;
         }
-        if(item.P.Busy) rpScene?.Break(id);
-        RpLetGo(id);
+        if(item.P.Busy) props.Scene?.Break(id);
+        props.LetGo(id);
     }
 
     /// <summary>The phone into the other hand; a prop there into the one the phone was in.</summary>
@@ -57,15 +57,15 @@ public sealed partial class Plugin {
 
     /// <summary>(The phone in your other hand now, not this one) what that had, into this one.</summary>
     private void RpOutOfPhonesWay(nint me, int free) {
-        if(RpHas(me, 1 - free) is { } item && (toyInHand[free] >= 0 || !RpToHand(item, free))) RpClearHand(me, 1 - free);
+        if(props.Has(me, 1 - free) is { } item && (toyInHand[free] >= 0 || !RpToHand(item, free))) RpClearHand(me, 1 - free);
     }
 
     /// <summary>A prop into its holder's other hand. What it was doing's over. False: it couldn't be.</summary>
     private bool RpToHand(RpItem item, int side) {
-        if(rpScene is not { } scene) return false;
+        if(props.Scene is not { } scene) return false;
         var p = item.P;
         // (one only just being put away there: gone, then)
-        if(RpHeld((nint)p.Owner, side) is { Going: true } old) RpRemove(old.P.Id);
+        if(props.Held((nint)p.Owner, side) is { Going: true } old) props.Remove(old.P.Id);
         rpPuffNext = 0;
         if(p.Busy) scene.Break(p.Id);
         return scene.ToHand(p.Owner, p.Id, RpHand(side));

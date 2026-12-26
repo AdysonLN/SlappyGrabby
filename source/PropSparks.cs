@@ -10,14 +10,14 @@ namespace GrabbySlappy;
 internal sealed class PropSparks(PropsSeen seen, SmokeAir air, Func<bool> smokes) {
     /// <summary>So much of it (0 to 1), off its end as it is now.</summary>
     internal void AshFalls(Prop p, float much) {
-        if(!smokes() || !seen.Items.TryGetValue(p.Id, out var item) || !item.Shown || seen.Unseen((nint)p.Owner)) return;
+        if(!smokes() || !seen.Props.Find(p.Id, out var item) || !item.Shown || seen.Unseen((nint)p.Owner)) return;
         var size = p.Size * (p.Rig.Thick > .007f ? 1.5f : 1);
         var at = PropsSeen.On(item, PropScene.TipOf(p));
         var share = SmokeFit.Share(at);
         if(share <= 0) return;
         // (how far down: into the tray it's over, or the ground)
         var floor = seen.Under(item, at);
-        foreach(var tray in seen.Items.Values) {
+        foreach(var tray in seen.Props.All) {
             if(tray.P.Rig.Kind != "ashtray" || !tray.Shown) continue;
             var off = at - tray.DrawnAt;
             if(new Vector2(off.X, off.Z).Length() < .07f * tray.P.Size && off.Y is > -.02f and < .30f) floor = MathF.Max(floor, tray.DrawnAt.Y + (tray.P.Rig.Floor - tray.P.Rig.Anchor.Z) * tray.P.Size);

@@ -33,7 +33,7 @@ public sealed partial class Plugin {
         var now = RpClock;
         rpTelling.Clear();
         rpAimedAt.Clear();
-        foreach(var item in rpItems.Values) if(item.P.Owner == mine && !item.Going && !item.Test && item.PutBy < 0) {
+        foreach(var item in props.All) if(item.P.Owner == mine && !item.Going && !item.Test && item.PutBy < 0) {
             rpTelling.Add(item);
             if((scene.Doing(item.P.Id)?.Target ?? item.P.Pack?.Id ?? 0) is var on and not 0) rpAimedAt.Add(on);
         }
@@ -68,7 +68,7 @@ public sealed partial class Plugin {
     private string RpTellSome(int room) {
         if(rpTelling.Count == 0) return string.Empty;
         // (someone who's just come has heard none of it)
-        if(RpSomeoneNew() | RpAskedFor()) foreach(var item in rpItems.Values) item.ToldTimes = 0;
+        if(RpSomeoneNew() | RpAskedFor()) foreach(var item in props.All) item.ToldTimes = 0;
         var now = RpClock;
         if(rpTellAt > now + RpTellRests) rpTellAt = now;
         if(now < rpTellAt) return string.Empty;

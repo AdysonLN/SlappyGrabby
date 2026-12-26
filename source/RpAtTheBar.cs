@@ -74,7 +74,7 @@ public sealed partial class Plugin {
     /// <summary>The hand off it.</summary>
     private void RpBarEnd() {
         if(rpBar is { } bar && SelfActor() is { } me && leans.TryGetValue((me.Address, bar.Side), out var lean) && lean.Bar == bar.Id) lean.Going = true;
-        if(rpBar is { } over && rpItems.TryGetValue(over.Id, out var item)) { item.P.GoesBack = false; if(item.P.Placed) item.P.AsGripped = null; }
+        if(rpBar is { } over && props.Find(over.Id, out var item)) { item.P.GoesBack = false; if(item.P.Placed) item.P.AsGripped = null; }
         rpBar = null;
     }
 
@@ -126,7 +126,7 @@ public sealed partial class Plugin {
     /// <summary>(The UI, every frame) one thing after the other.</summary>
     private void RpBarOn() {
         if(rpBar is not { } bar) return;
-        if(SelfActor() is not { } me || rpScene is not { } scene || !rpItems.TryGetValue(bar.Id, out var item) || item.Going || item.From.Length > 0) { RpBarEnd(); return; }
+        if(SelfActor() is not { } me || props.Scene is not { } scene || !props.Find(bar.Id, out var item) || item.Going || item.From.Length > 0) { RpBarEnd(); return; }
         var p = item.P;
         var now = clock.Elapsed.TotalSeconds;
         var waited = now - bar.Since;
@@ -207,7 +207,7 @@ public sealed partial class Plugin {
     };
 
     private void RpAdd(RpItem into, string thing, bool slowly) {
-        if(SelfActor() is not { } me || rpScene is not { } scene) return;
+        if(SelfActor() is not { } me || props.Scene is not { } scene) return;
         rpSaid = string.Empty;
         if(into.P.Fill >= .995f) { rpSaid = "It's full."; return; }
         // (no hand for it: it's in there all the same)
@@ -227,7 +227,7 @@ public sealed partial class Plugin {
     /// <summary>(The UI, every frame) the one that's pressed: more and more of it, how full that makes it by the mouse. Let go of: that much.</summary>
     private void RpAddHolds(nint me, PropScene scene, float dt) {
         if(rpAddNow is { } now) {
-            if(!rpItems.TryGetValue(now.Into, out var into) || into.Going) { rpAddNow = null; now.Pressed = false; return; }
+            if(!props.Find(now.Into, out var into) || into.Going) { rpAddNow = null; now.Pressed = false; return; }
             var p = into.P;
             now.Pressed = RpPressed;
             // (a click's a click)
@@ -242,7 +242,7 @@ public sealed partial class Plugin {
         }
         // (its bottle: poured till that much is in, however long it took to get there)
         if(rpAddPours is not { } pours || rpWithNext?.One == pours.From || rpStep != null) return;
-        if(rpItems.TryGetValue(pours.From, out var from) && !from.Going && scene.Doing(pours.From) is { Action: Use.Pour }) { scene.PourUpto(pours.From, pours.Pressed ? float.PositiveInfinity : pours.Ml); pours.In = scene.PouredMl(pours.From); return; }
+        if(props.Find(pours.From, out var from) && !from.Going && scene.Doing(pours.From) is { Action: Use.Pour }) { scene.PourUpto(pours.From, pours.Pressed ? float.PositiveInfinity : pours.Ml); pours.In = scene.PouredMl(pours.From); return; }
         rpAddPours = null;
         // (it ran out before that: another one)
         if(from is { P.Ml: < 1 } && pours.Ml - pours.In > 2) { pours.Ml -= pours.In; pours.Had += pours.In; pours.In = 0; pours.From = 0; rpAdds.Enqueue(pours); }
@@ -252,12 +252,12 @@ public sealed partial class Plugin {
 
     /// <summary>(The UI, every frame) the next of them, once the last's put away.</summary>
     private void RpAddOn(float dt) {
-        if(rpAddNow != null || rpAddPours != null) { if(SelfActor() is { } self && rpScene is { } on) RpAddHolds(self.Address, on, dt); else rpAddNow = rpAddPours = null; }
+        if(rpAddNow != null || rpAddPours != null) { if(SelfActor() is { } self && props.Scene is { } on) RpAddHolds(self.Address, on, dt); else rpAddNow = rpAddPours = null; }
         if(rpAdds.Count == 0 || rpWithNext != null || rpStep != null || rpAddPours != null) return;
-        if(SelfActor() is not { } me || rpScene is not { } scene) { rpAdds.Clear(); return; }
-        if(rpItems.Values.Any(i => i.Lent && i.P.Owner == me.Address)) return;
+        if(SelfActor() is not { } me || props.Scene is not { } scene) { rpAdds.Clear(); return; }
+        if(props.All.Any(i => i.Lent && i.P.Owner == me.Address)) return;
         var add = rpAdds.Peek();
-        if(!rpItems.TryGetValue(add.Into, out var into) || into.Going || into.P.Owner != me.Address && !into.P.Placed || into.P.Fill >= .995f) { rpAdds.Dequeue(); return; }
+        if(!props.Find(add.Into, out var into) || into.Going || into.P.Owner != me.Address && !into.P.Placed || into.P.Fill >= .995f) { rpAdds.Dequeue(); return; }
         if(into.P.Busy) return;
         rpAdds.Dequeue();
         RpPourSome(me.Address, scene, into, add.Thing, add.Ml, add.Slowly, add);
@@ -270,7 +270,7 @@ public sealed partial class Plugin {
         var side = RpAddHand(me, into);
         if(side < 0 || into.P.Placed && !RpAdopt(into)) { scene.AddTo(me, into.P.Id, thing, ml, slowly); return; }
         RpHandOff(me, side);
-        if(RpEquip(me, side, RpComesIn(thing), ml > 60 || add != null ? .95f : .7f, out rpSaid) is not { } from) { scene.AddTo(me, into.P.Id, thing, ml, slowly); return; }
+        if(props.Equip(me, side, RpComesIn(thing), ml > 60 || add != null ? .95f : .7f, out rpSaid) is not { } from) { scene.AddTo(me, into.P.Id, thing, ml, slowly); return; }
         from.Lent = true;
         from.Has = thing;
         scene.Holds(from.P.Id, thing, slowly);
@@ -286,7 +286,7 @@ public sealed partial class Plugin {
         var free = RpHandFor(me, p.Grip.At) >= 0 || rpBar?.Id == p.Id;
         void Line(string name, bool can, Action does) { ImGui.BeginDisabled(!can); if(ImGui.Selectable(name)) does(); ImGui.EndDisabled(); }
         var shut = p.Rig.Cap.Length > 0 || p.Rig.Tab.Length > 0;
-        if(shut && !p.Uncapped) Line("Open it", true, () => { if(RpAdopt(item)) rpScene?.SetCap(p.Id, true); });
+        if(shut && !p.Uncapped) Line("Open it", true, () => { if(RpAdopt(item)) props.Scene?.SetCap(p.Id, true); });
         if(p.Rig.Spout.Length == 0) {
             Line("Sip", free && RpSips(p), () => RpBarSip(item));
             if(rpBar is { Goes: true } bar && bar.Id == p.Id) Line("Stop sipping", true, () => bar.Goes = false);
@@ -301,7 +301,7 @@ public sealed partial class Plugin {
             else if(ImGui.BeginMenu("Make a drink")) { if(RpDrawFor(p.Type, ImGui.GetFontSize()) is { } made) RpMakeIn(item, made); ImGui.EndMenu(); }
         }
         // (nothing's poured into a bottle, a pot)
-        if(PropScene.PoursOut(p.Rig) && !p.Rig.Can) Line("Fill it up", p.Fill < .98f, () => { if(RpAdopt(item)) rpScene?.Stock(me, p.Id, p.Capacity, p.Liquid); });
+        if(PropScene.PoursOut(p.Rig) && !p.Rig.Can) Line("Fill it up", p.Fill < .98f, () => { if(RpAdopt(item)) props.Scene?.Stock(me, p.Id, p.Capacity, p.Liquid); });
         ImGui.Separator();
     }
 
@@ -311,8 +311,8 @@ public sealed partial class Plugin {
 
     /// <summary>(The grab key held, nobody under the mouse) what's in a hand shown where it'd stand; that hand's button: put there. False: nothing of the kind.</summary>
     private bool RpPlaceByGrab(Vector2 mouse) {
-        if(rpScene is not { } scene || rpPlacing != 0 || rpStep != null || SelfActor() is not { } me || !Root(me.Address, out var rootAt, out _, out _)) return false;
-        RpItem? In(int side) => RpHas(me.Address, side) is { Lent: false, P: { Busy: false, Pack: null } } item && item.P.Rig.Kind is not ("rope" or "hose") ? item : null;
+        if(props.Scene is not { } scene || rpPlacing != 0 || rpStep != null || SelfActor() is not { } me || !Root(me.Address, out var rootAt, out _, out _)) return false;
+        RpItem? In(int side) => props.Has(me.Address, side) is { Lent: false, P: { Busy: false, Pack: null } } item && item.P.Rig.Kind is not ("rope" or "hose") ? item : null;
         var clicked = handClicked[1] ? 1 : handClicked[0] ? 0 : -1;
         var item = clicked >= 0 ? In(clicked) : In(1) ?? In(0);
         if(item == null) return false;
@@ -335,7 +335,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>There's a prop in that hand of yours: it neither grabs nor slaps anyone.</summary>
-    private bool RpHandFull(int side) => rpScene != null && SelfActor() is { } me && RpHas(me.Address, side) != null;
+    private bool RpHandFull(int side) => props.Scene != null && SelfActor() is { } me && props.Has(me.Address, side) != null;
 
     private long rpFullAt;
     private int rpFullSide;

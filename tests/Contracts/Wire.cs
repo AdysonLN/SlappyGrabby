@@ -213,16 +213,16 @@ internal static class Wire {
         foreach(var (side, type) in each) Equip(h, side, type);
         // (what they're called is made up anew each time)
         var n = 0;
-        foreach(var item in ((IDictionary)h.Get("rpItems")!).Values) { Headless.Set(item, "Key", "invented" + ++n); Headless.Set(item, "Host", 4711); }
+        foreach(var item in ((IDictionary)h.Get("rpItems|props.items")!).Values) { Headless.Set(item, "Key", "invented" + ++n); Headless.Set(item, "Host", 4711); }
     }
-    /// <summary>(As RpEquip does, but for the model: nobody's body is there to hold it.)</summary>
+    /// <summary>(As Props.Equip does, but for the model: nobody's body is there to hold it.)</summary>
     private static void Equip(Headless h, int side, string type) {
-        var scene = h.Call("RpSceneNow")!;
+        var scene = h.Call("RpSceneNow|props.SceneNow")!;
         var actors = (IDictionary)Headless.Field(scene.GetType(), "actors")!.GetValue(scene)!;
         actors[(long)Me.Address] = Activator.CreateInstance(actors.GetType().GetGenericArguments()[1]);
-        object?[] args = side < 0 ? [(long)Me.Address, type, .75f, 1f] : [(long)Me.Address, h.Call("RpHand", side), type, .75f, 1f];
+        object?[] args = side < 0 ? [(long)Me.Address, type, .75f, 1f] : [(long)Me.Address, h.Call("RpHand|props.RpHand", side), type, .75f, 1f];
         var prop = scene.GetType().GetMethod(side < 0 ? "Arrive" : "Equip")!.Invoke(scene, args)!;
-        var items = (IDictionary)h.Get("rpItems")!;
+        var items = (IDictionary)h.Get("rpItems|props.items")!;
         items[prop.GetType().GetProperty("Id")!.GetValue(prop)!] = Headless.New("RpItem", ("P", prop));
     }
 

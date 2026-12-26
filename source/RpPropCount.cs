@@ -34,12 +34,12 @@ public sealed partial class Plugin {
 
     /// <summary>(Drawing) the counter: while there are test props, or asked for.</summary>
     private unsafe void RpCountDrawn() {
-        if(!rpCountOn && RpTests() == 0) { RpCountStop(); return; }
+        if(!rpCountOn && props.Tests() == 0) { RpCountStop(); return; }
         rpDrawFrame = renderFrame;
         if(rpDrawn.Count > 60000) rpDrawn.Clear();
         int all = 0, tests = 0, far = 0, loaded = 0, seen = 0, drawn = 0; nint any = 0;
         var screen = ImGui.GetMainViewport();
-        foreach(var item in rpItems.Values) {
+        foreach(var item in props.All) {
             if(item.Going) continue;
             all++; if(item.Test) tests++;
             if(!item.Near) { far++; continue; }
@@ -50,7 +50,7 @@ public sealed partial class Plugin {
             seen++; if(RpWasDrawn(model, renderFrame)) drawn++;
         }
         RpCountDraws(any);
-        if(LoggingOn && Environment.TickCount64 - rpCountSaid > 4000) { rpCountSaid = Environment.TickCount64; Log.Trace("props", $"count: {all} out, {far} too far, {loaded} loaded, {seen} in view, {(rpDrawHook.IsOn ? drawn : -1)} drawn, {rpStillWas} put back as they were, {looseModels.SkeletonsNow} of {LooseModels.SkeletonPlaces} skeletons (listed {LooseModels.SkeletonsListed() ?? -1}, sorted {LooseModels.SkeletonsSorted()}), {ImGui.GetIO().Framerate:0} fps"); }
+        if(LoggingOn && Environment.TickCount64 - rpCountSaid > 4000) { rpCountSaid = Environment.TickCount64; Log.Trace("props", $"count: {all} out, {far} too far, {loaded} loaded, {seen} in view, {(rpDrawHook.IsOn ? drawn : -1)} drawn, {propsFrame.LeftAlone} put back as they were, {looseModels.SkeletonsNow} of {LooseModels.SkeletonPlaces} skeletons (listed {LooseModels.SkeletonsListed() ?? -1}, sorted {LooseModels.SkeletonsSorted()}), {ImGui.GetIO().Framerate:0} fps"); }
         ImGui.SetNextWindowBgAlpha(.72f);
         ImGui.SetNextWindowPos(screen.Pos + new Vector2(24, 120) * UiScale, ImGuiCond.FirstUseEver);
         if(ImGui.Begin("Props##GrabbySlappyRpCount", ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav)) {

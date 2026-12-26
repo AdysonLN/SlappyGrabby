@@ -1,0 +1,73 @@
+using System;
+using System.Numerics;
+using SlappyProps;
+
+namespace GrabbySlappy;
+
+// The props put together: what they and what goes on with them ask of the rest of Plugin, and who hears what becomes of them.
+public sealed partial class Plugin {
+    private Props MakeProps() => new(propPack, mainConfig, new(() => SelfActor()?.Address ?? 0, who => RpTrack(who), RpSizeFor, RpArmWeight, RpSceneMade, rpHostName, said => rpSaid = said));
+
+    /// <summary>What the scene asks, and who hears of what happens in it.</summary>
+    private void RpSceneMade(PropScene scene) {
+        PropScene.Throwable = p => RpTumbles(p) && !PropScene.BurnsDown(p);
+        (scene.HandTaken, scene.Easiest) = ((who, hand) => SelfActor()?.Address == (nint)who ? !RpFreeHand((nint)who, RpSide(hand)) : RpStowed((nint)who, RpSide(hand)), RpEasiest);
+        scene.Permission = RpAllows;
+        scene.Caught += RpCaught;
+        scene.Ended += (r, why) => { if(why == PropScene.OutOfReach && SelfActor()?.Address == (nint)r.Actor) rpSaid = "Too far away. Step closer."; else if(why == PropScene.NoAnswer && SelfActor()?.Address == (nint)r.Actor) rpSaid = $"{RpFirstName((nint)r.Interviewee)} didn't say yes."; };
+        scene.Strain = RpStrain;
+        RpTossReady(scene);
+        scene.Drank += (p, ml) => { if(SelfActor()?.Address == props.Holder(p)) tipsiness.Drank(p, ml); };
+        scene.Dragged += p => { if(SelfActor()?.Address == props.Holder(p) && p.Like == "rp_joint") tipsiness.Dragged(p.Took, props.Find(p.Id, out var item) && item.Auto); };
+    }
+
+    /// <summary>Who keeps something by the prop, or by who has it.</summary>
+    private void HearProps() {
+        props.Taken += item => drinkColour.Look(item);
+        props.Leaves += item => { if(rpPlacing == item.P.Id) rpPlacing = 0; };
+        props.Gone += item => {
+            looseModels.LooseDrop((nint)item.P.Owner, item.Slot);
+            drinkColour.Forget(item.P.Id);
+            rpEditsTheirs.Remove(item.P.Id);
+            if(rpPlacing == item.P.Id) rpPlacing = 0;
+        };
+        props.Clearing += () => { RpTumbleStops(); RpWrecksClear(); };
+        props.Cleared += () => { rpArms.Clear(); leans.Clear(); rpPlacing = 0; propFaces.Clear(); propEffects.Clear(); };
+        props.Failed += RpArmsBack;
+        props.Forgot += who => { propEffects.Forget(who); propFaces.Forget(who); rpArms.Remove((who, 0)); rpArms.Remove((who, 1)); };
+    }
+
+    private PropsFrame MakePropsFrame() => new(props, mainConfig, propModels, looseModels, propFaces, propEffects, drinkColour,
+        new(RpArmsIdle, () => RpArmsAny, RpArmOwners, who => RpTrack(who, true), RpEditsStep, RpPoseArms, RpArmsPosed, RpArmWeight, RpStowed),
+        new(RpDoingsStep, RpComesOut, RpWaitedFor, RpPlacedLeft), new(RpPlainBegin, RpBakeStep, RpLookNow, RpStandsBaked), new(() => rpWrecks.Count > 0, RpPoseWrecks), new(RpHeadTaken, RpOnLens),
+        new(RpAtHand, RpArmWeight, RpManyParts, RpFanParts, RpBallDrawn, RpFallsOff), new(props, propPack, drinkColour, who => RpTrack(who), side => toyInHand[side] >= 0, RpAutoSet));
+
+    /// <summary>A ball where it's drawn: off its hand, down to the floor there.</summary>
+    private void RpBallDrawn(RpItem item, ref Vector3 at, ref Quaternion turn) =>
+        RpBallOff(item, ref at, ref turn, lastDtRp, item.P.AirAt > 0 ? RpUnder(item, at with { Y = at.Y - .1f }) is > -1e5f and var ground ? ground : null : null);
+
+    /// <summary>What's told of the props to what they do beside being there.</summary>
+    private PropEffects MakePropEffects() {
+        var seen = new PropsSeen(props, () => propFaces.Mouths.Known, propFaces.Mouths.LipsOf, who => propsFrame!.Sight.Unseen(who), props.Holder,
+            (who, side) => rpArms.TryGetValue((who, side), out var arm) && arm.Weight > .3f ? (arm.WristWorld, arm.FingersWorld) : null, RpUnder, RpHits);
+        var shown = new PropPicture(overlay, GhostHostReady, () => PictureOn, () => picture.Smoke.On(Environment.TickCount64), () => picture.Screen.On(Environment.TickCount64), () => viewSize);
+        var air = new SmokeAir(new Random());
+        var flash = new PropFlash(props, () => propPack.Rigs, new(who => propModels.By(who, RpFlashSlot), PropBones.Put, ObjectAlive));
+        var heard = new PropSounds(seen, sounds, new((name, at, volume, far, source) => soundPlayer.Play(name, at, volume, far: far, source: source), pairSounds.Allow, () => config.SoundVolume * soundPlayer.GameVolume(), soundPlayer.From, soundPlayer.Clip),
+            () => config.RpSounds, air.Chance);
+        return new PropEffects(seen, shown, air, flash, heard, () => config.RpSmoke);
+    }
+
+    /// <summary>A kiss, a mouth that's busy, someone being carried: the head's theirs.</summary>
+    private bool RpHeadTaken(nint who) => faces.Busy(who) || carryPosed.Contains(who);
+
+    /// <summary>A phone has turned them to its lens this frame.</summary>
+    private bool RpOnLens(nint who) => phoneTurnedAt.TryGetValue(who, out var turned) && turned == renderFrame;
+
+    /// <summary>Their face is somebody else's to say: a face picked for a phone, one that's captured or shown as an example.</summary>
+    private bool RpFaceElsewhere(nint who) => !config.Enabled || who == faces.Demo.Actor ||
+        (SelfActor()?.Address == who ? phoneUp && heldFaces.Mine != 0 || FaceCapturing : RemoteFor(who) is { PhoneUp: true } remote && remote.Face != 0);
+
+    /// <summary>What a swallow asks, and how the neck is written: as the mouth is.</summary>
+    private unsafe PropThroats.Others RpThroatOthers => new(openMouths.ThroatBusy, FarFromCamera, PosedBones.PutBack, PosedBones.Write);
+}

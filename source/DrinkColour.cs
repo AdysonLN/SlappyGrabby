@@ -12,11 +12,11 @@ namespace GrabbySlappy;
 // A drink's colour changed on the glass that's there, as it's poured into: its materials' table of colours made anew, the way
 // Penumbra's material editor shows a change. A bag's four colours the same way. Wherever anything about it isn't just as expected it's
 // left alone, and a new glass made instead once it's still (Look).
-/// <param name="items">The props there are.</param>
+/// <param name="props">The props there are.</param>
 /// <param name="clock">Seconds.</param>
 /// <param name="modelOf">What a prop's drawn with now, by whose it is and its slot. 0: nothing yet.</param>
 /// <param name="folder">Where the props' files are.</param>
-internal sealed class DrinkColour(IReadOnlyDictionary<long, RpItem> items, Func<double> clock, Func<nint, nint, nint> modelOf, Func<string> folder) {
+internal sealed class DrinkColour(Props props, Func<double> clock, Func<nint, nint, nint> modelOf, Func<string> folder) {
     internal static readonly (string Name, Vector3 Colour)[] RpColours = {
         ("Water", new(.83f, .90f, .93f)), ("Whisky", new(.64f, .38f, .06f)), ("Beer", new(.91f, .66f, .13f)), ("Champagne", new(.93f, .82f, .50f)), ("Red wine", new(.29f, .04f, .09f)), ("Cola", new(.17f, .06f, .03f)),
         ("Orange", new(.98f, .56f, .08f)), ("Pineapple", new(.98f, .84f, .25f)), ("Lime", new(.62f, .82f, .20f)), ("Melon", new(.35f, .80f, .30f)), ("Absinthe", new(.55f, .85f, .45f)), ("Blue", new(.05f, .42f, .85f)),
@@ -116,7 +116,7 @@ internal sealed class DrinkColour(IReadOnlyDictionary<long, RpItem> items, Func<
 
     /// <summary>(The game's tick) its model's just come, or come anew: in the colour it has by now before it's seen.</summary>
     internal void Arrived(nint owner, nint slot) {
-        foreach(var item in items.Values) if(item.P.Owner == owner && item.Slot == slot) Step(item, true);
+        foreach(var item in props.All) if(item.P.Owner == owner && item.Slot == slot) Step(item, true);
     }
 
     /// <summary>Whether a material's the one of ours that look has - and which: a drink's second is its surface, solid. Null: not ours.

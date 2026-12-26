@@ -121,15 +121,15 @@ public sealed partial class Plugin {
     private static readonly int[] RpPoseOrder = { 0, 1, 2, 4, 3 };
     private static readonly string[] RpPoseTips = { "Low, between two fingers.", "Up beside your face.", "Between thumb and fingertips.", "Deep between the fingers, the hand over your mouth for a drag.", "Up by your shoulder, pinched with the lit end pointing down." };
 
-    private RpItem? RpInMouth(nint who) => rpScene?.InMouth(who) is { } p && rpItems.TryGetValue(p.Id, out var item) ? item : null;
+    private RpItem? RpInMouth(nint who) => props.Scene?.InMouth(who) is { } p && props.Find(p.Id, out var item) ? item : null;
 
     /// <summary>A cigarette lit: by the lighter in a hand, or one that's only there for it. No hand for one: lit all the same.</summary>
     private void RpLight(RpItem item) {
-        if(rpScene is not { } scene || SelfActor() is not { } me) return;
-        for(var side = 1; side >= 0; side--) if(RpHas(me.Address, side) is { } had && had != item && RpLighterReady(had)) { RpDo(item, Use.LightUp, had.P.Id); return; }
+        if(props.Scene is not { } scene || SelfActor() is not { } me) return;
+        for(var side = 1; side >= 0; side--) if(props.Has(me.Address, side) is { } had && had != item && RpLighterReady(had)) { RpDo(item, Use.LightUp, had.P.Id); return; }
         foreach(var side in RpHandsBy(me.Address)) {
             if(!RpFreeHand(me.Address, side)) continue;
-            if(RpEquip(me.Address, side, "rp_lighter", 0, out rpSaid) is not { } lent) return;
+            if(props.Equip(me.Address, side, "rp_lighter", 0, out rpSaid) is not { } lent) return;
             lent.Lent = true;
             rpLightNext = (item.P.Id, lent.P.Id, clock.Elapsed.TotalSeconds);
             return;
@@ -138,16 +138,16 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Nothing in that hand of yours: no prop, no toy, no phone, nobody.</summary>
-    private bool RpFreeHand(nint me, int side) => RpHas(me, side) == null && toyInHand[side] < 0 && !(phoneUp && PhoneHandSide == side) && !HandBusy(side);
+    private bool RpFreeHand(nint me, int side) => props.Has(me, side) == null && toyInHand[side] < 0 && !(phoneUp && PhoneHandSide == side) && !HandBusy(side);
 
     /// <summary>There's a lighter in a hand to light one with, or a hand free for one.</summary>
     private bool RpCanLight(nint me) {
-        for(var side = 0; side < 2; side++) if(RpFreeHand(me, side) || RpHas(me, side) is { } had && RpLighterReady(had)) return true;
+        for(var side = 0; side < 2; side++) if(RpFreeHand(me, side) || props.Has(me, side) is { } had && RpLighterReady(had)) return true;
         return false;
     }
 
     /// <summary>A lighter one can be lit with: shut, or burning already.</summary>
-    private bool RpLighterReady(RpItem item) => item.P.Rig.Kind == "lighter" && (!item.P.Busy || rpScene?.Burning(item.P.Id) == true) || RpBurnsNow(item.P) && !item.P.Busy;
+    private bool RpLighterReady(RpItem item) => item.P.Rig.Kind == "lighter" && (!item.P.Busy || props.Scene?.Burning(item.P.Id) == true) || RpBurnsNow(item.P) && !item.P.Busy;
 
     private long rpPuffNext;                               // (one to be puffed on, once it's been lit)
 
@@ -156,7 +156,7 @@ public sealed partial class Plugin {
         rpPuffNext = 0;
         if(SelfActor() is { } me && RpCanLight(me.Address)) {
             RpLight(item);
-            if(rpLightNext?.One == item.P.Id || rpScene?.Doing(item.P.Id) is { Action: Use.LightUp }) rpPuffNext = item.P.Id;
+            if(rpLightNext?.One == item.P.Id || props.Scene?.Doing(item.P.Id) is { Action: Use.LightUp }) rpPuffNext = item.P.Id;
             return;
         }
         RpDo(item, Use.Puff);
@@ -165,7 +165,7 @@ public sealed partial class Plugin {
     /// <summary>The one to be puffed on now: lit, the lighter shut again. (Broken off before it was lit: none.)</summary>
     private RpItem? RpPuffDue() {
         if(rpPuffNext == 0) return null;
-        if(!rpItems.TryGetValue(rpPuffNext, out var item) || item.Going) { rpPuffNext = 0; return null; }
+        if(!props.Find(rpPuffNext, out var item) || item.Going) { rpPuffNext = 0; return null; }
         if(rpLightNext?.One == rpPuffNext || item.P.Busy) return null;
         rpPuffNext = 0;
         return item.P.Lit ? item : null;
@@ -176,7 +176,7 @@ public sealed partial class Plugin {
     private void RpDo(RpItem item, Use use, long target = 0, int side = 1, bool fast = false, bool hold = false, float ml = 0) {
         rpSaid = string.Empty;
         if(use == Use.Puff && rpPuffHold) (hold, rpPuffHold) = (RpMouseDown, false);
-        if(rpScene is not { } scene || SelfActor() is not { } me) return;
+        if(props.Scene is not { } scene || SelfActor() is not { } me) return;
         // (something a pair holds: up to them)
         if(target != 0 && RpUpToThem(item, use, target, () => RpDo(item, use, target, side, fast, hold && Dalamud.Bindings.ImGui.ImGui.IsMouseDown(Dalamud.Bindings.ImGui.ImGuiMouseButton.Left), ml))) return;
         // (something that stands there: up to it first, if it's further than an arm)
@@ -190,7 +190,7 @@ public sealed partial class Plugin {
         // (poured into an empty glass: that's the drink's colour from the start - a new colour's a new stand-in, made while there's nothing in it)
         if(use == Use.Pour && scene.Props.TryGetValue(target, out var into) && into.Fill <= .001f) {
             (into.Liquid, into.Strength, into.Wakes) = (item.P.Liquid, item.P.Strength, item.P.Wakes);
-            if(rpItems.TryGetValue(target, out var glass)) { into.Fill = .002f; drinkColour.Look(glass); }
+            if(props.Find(target, out var glass)) { into.Fill = .002f; drinkColour.Look(glass); }
         }
         if(!scene.Start(new Request(me.Address, item.P.Id, use, target, Into: RpHand(side), Ml: ml, Fast: fast, Hold: hold))) { rpSaid = scene.Reason; return; }
         item.Said++;
@@ -207,20 +207,20 @@ public sealed partial class Plugin {
             case Use.LightUp: RpLight(held); return hand;
             case Use.Puff when held.P.Rig.Kind == "smoke" && !held.P.Lit: RpLightThenPuff(held); return hand;
             case Use.TakeOne:
-                if(RpHas(me.Address, 1 - hand) != null) { rpSaid = "Your other hand is full."; return hand; }
+                if(props.Has(me.Address, 1 - hand) != null) { rpSaid = "Your other hand is full."; return hand; }
                 if(RpTakeOne(me.Address, 1 - hand)) return 1 - hand;
                 if(rpSaid.Length == 0) rpSaid = "Your other hand is busy.";
                 return hand;
             case Use.TakeOut or Use.TakeOff: {
                 var phone = phoneUp ? PhoneHandSide : -1;
-                var free = RpHeld(me.Address, 1) == null && phone != 1 ? 1 : RpHeld(me.Address, 0) == null && phone != 0 ? 0 : -1;
+                var free = props.Held(me.Address, 1) == null && phone != 1 ? 1 : props.Held(me.Address, 0) == null && phone != 0 ? 0 : -1;
                 if(free < 0) { rpSaid = "Both hands are full."; return hand; }
                 RpDo(held, use, 0, free);
                 return free;
             }
             case Use.Uncap or Use.Recap: RpDo(held, use, fast: !RpFreeHand(me.Address, 1 - hand)); return hand;
             // (a mirror in the other hand: looked in, putting on lipstick)
-            case Use.Apply: RpDo(held, use, RpHeld(me.Address, 1 - hand) is { } other && other.P.Type == "rp_mirror" && !other.P.Busy ? other.P.Id : 0); return hand;
+            case Use.Apply: RpDo(held, use, props.Held(me.Address, 1 - hand) is { } other && other.P.Type == "rp_mirror" && !other.P.Busy ? other.P.Id : 0); return hand;
             default: RpDo(held, use); return hand;
         }
     }
@@ -231,11 +231,11 @@ public sealed partial class Plugin {
         if(rpBar is { Goes: true } bar && bar.Id == held.P.Id) { bar.Goes = false; return; }
         if(held.Auto) RpAutoSet(held, false);
         rpPuffNext = 0;
-        rpScene?.Stop(held.P.Owner, held.P.Id);
+        props.Scene?.Stop(held.P.Owner, held.P.Id);
     }
 
     private void RpPoseSet(Prop prop, int pose) {
-        if(rpScene?.SetPose(prop.Owner, prop.Id, pose) != true) return;
+        if(props.Scene?.SetPose(prop.Owner, prop.Id, pose) != true) return;
         if(prop.Rig.Kind == "drink" && pose > 0) prop.AsGripped = null;   // (taken up some other way before: not any more)
         (config.RpPoses ??= new())[prop.Type] = pose;
         Save();
@@ -257,7 +257,7 @@ public sealed partial class Plugin {
 
     /// <summary>One of yours to be lit: in a hand, in your lips.</summary>
     private RpItem? RpUnlit(nint me) {
-        foreach(var one in rpItems.Values) if(one.P is { Rig.Kind: "smoke", Lit: false, Busy: false, Placed: false, Pack: null } && !one.Going && one.P.Owner == me) return one;
+        foreach(var one in props.All) if(one.P is { Rig.Kind: "smoke", Lit: false, Busy: false, Placed: false, Pack: null } && !one.Going && one.P.Owner == me) return one;
         return null;
     }
 
@@ -362,7 +362,7 @@ public sealed partial class Plugin {
             var lips = p.RpInMouth(me.Address);
             var worn = p.RpWorn(me.Address);
             if(hand == 2 && lips == null || hand == 3 && worn == null) hand = 1;
-            RpItem? InIt() => hand == 3 ? p.RpWorn(me.Address) : hand == 2 ? p.RpInMouth(me.Address) : p.RpHas(me.Address, hand);
+            RpItem? InIt() => hand == 3 ? p.RpWorn(me.Address) : hand == 2 ? p.RpInMouth(me.Address) : p.props.Has(me.Address, hand);
             var item = InIt();
             var phoneHand = p.phoneUp ? p.PhoneHandSide : -1;
             // (the phone come into the hand picked here: the other one, where what it held is)
@@ -377,11 +377,11 @@ public sealed partial class Plugin {
             for(var spot = 0; spot < spots; spot++) {
                 var side = spot == 2 && lips == null ? 3 : spot;
                 if(side > 0) ImGui.SameLine();
-                var held = side == 3 ? worn : side == 2 ? lips : p.RpHas(me.Address, side);
+                var held = side == 3 ? worn : side == 2 ? lips : p.props.Has(me.Address, side);
                 if(SettingsWindow.ActionButton(side == 0 ? "##rpleft" : side == 1 ? "##rpright" : side == 2 ? "##rplips" : "##rpworn", spots > 2 ? null : side == 0 ? FontAwesomeIcon.HandPointLeft : FontAwesomeIcon.HandPointRight,
                     $"{SideNames[side]}: {(held != null ? RpName(held.P.Type) : side == phoneHand ? "Phone" : "empty")}", big, hand == side, PanelAccent, PanelSelection)) { hand = side; seek = true; p.rpSaid = string.Empty; }
                 Outline(hand == side);
-                if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { if(held != null) p.RpLetGo(held.P.Id); else if(side == phoneHand) p.PutPhoneAway(); }
+                if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { if(held != null) p.props.LetGo(held.P.Id); else if(side == phoneHand) p.PutPhoneAway(); }
                 if(!ImGui.IsItemHovered()) continue;
                 if(side == 2) PluginTip.Show("Between your lips", null, ("Select", "LMB"), ("Put away", "RMB"));
                 else if(side == 3) PluginTip.Show(held?.P.Worn == 3 ? "Round your neck" : "Over your shoulder", null, ("Select", "LMB"), ("Put away", "RMB"));
@@ -411,7 +411,7 @@ public sealed partial class Plugin {
             if(bar && OptionsWindow.ToolButton("Make a drink", FontAwesomeIcon.Blender, width, PanelAccent, hint: "Cocktails, coffee, tea, hot chocolate, milkshakes, sodas: the right glass, and everything poured into it.")) { p.RpShelfFor(tab == RpTab.Cafe); ImGui.OpenPopup("##rpmake"); }
             if(bar) PanelOutline(false);
             if(PluginTip.BeginPopup("##rpmake")) {
-                if(p.RpDrawMenu(em) is { } made) { if(hand >= 2) hand = phoneHand >= 0 ? 1 - phoneHand : p.RpHas(me.Address, 1) == null ? 1 : 0; if(phoneHand != hand) p.RpMakePicked(me.Address, hand, made.R, made.How); }
+                if(p.RpDrawMenu(em) is { } made) { if(hand >= 2) hand = phoneHand >= 0 ? 1 - phoneHand : p.props.Has(me.Address, 1) == null ? 1 : 0; if(phoneHand != hand) p.RpMakePicked(me.Address, hand, made.R, made.How); }
                 PluginTip.EndPopup();
             }
 
@@ -459,7 +459,7 @@ public sealed partial class Plugin {
                         var vessel = p.propPack.Rigs!.TryGetValue(type, out var rig) && PropScene.Open(rig);
                         ImGui.BeginDisabled(phoneHand == hand);
                         if(SettingsWindow.ActionButton("##" + type, null, name, size, here || devOnly, accent, devOnly ? Vector4.Lerp(SettingsWindow.ActionBackground, accent, here ? .42f : .16f) : PanelSelection) && p.quickDrag == null) {
-                            if(here) p.RpLetGo(item!.P.Id); else Take(type, vessel ? 0f : 1f);
+                            if(here) p.props.LetGo(item!.P.Id); else Take(type, vessel ? 0f : 1f);
                         }
                         p.QuickDragSource("prop:" + type);
                         PanelOutline(here);
@@ -487,7 +487,7 @@ public sealed partial class Plugin {
             else Actions(item);
 
             // ---- the ones put down
-            var placed = p.rpItems.Values.Where(i => i.P.Owner == me.Address && i.P.Placed && !i.Test).ToArray();
+            var placed = p.props.All.Where(i => i.P.Owner == me.Address && i.P.Placed && !i.Test).ToArray();
             if(placed.Length > 0 && Section("Put down", FontAwesomeIcon.ChevronCircleDown, width, true, $"Put down ({placed.Length})")) {
                 // (a bar's worth: the last few, the others scrolled to)
                 var many = placed.Length > 5;
@@ -502,7 +502,7 @@ public sealed partial class Plugin {
                         p.RpTakeUp(down, hand);
                     ImGui.EndDisabled();
                     ImGui.SameLine();
-                    if(OptionsWindow.ToolButton("Remove", FontAwesomeIcon.Times, ImGui.GetFrameHeight(), SettingsWindow.Coral, true)) p.RpRemove(down.P.Id);
+                    if(OptionsWindow.ToolButton("Remove", FontAwesomeIcon.Times, ImGui.GetFrameHeight(), SettingsWindow.Coral, true)) p.props.Remove(down.P.Id);
                     ImGui.PopID();
                 }
                 if(many) ImGui.EndChild();
@@ -512,11 +512,11 @@ public sealed partial class Plugin {
 
             // ---- (its line's room kept, said or not)
             ImGui.TextDisabled(p.rpMaking != null ? p.RpMakingSays : p.rpSaid.Length > 0 ? p.rpSaid : p.rpPlacing != 0 ? "Click where. Wheel turns it, right-click cancels." : " ");
-            ImGui.BeginDisabled(!p.rpItems.Values.Any(i => i.P.Owner == me.Address));
+            ImGui.BeginDisabled(!p.props.All.Any(i => i.P.Owner == me.Address));
             if(OptionsWindow.ToolButton("Reset position", FontAwesomeIcon.Redo, half, PanelAccent, hint: "Put this hand back where it comes for this prop.") && item != null && config.RpEdits?.Remove($"{RpHoldType(item.P)}:{hand}") == true) p.Save();
             PanelOutline(false);
             ImGui.SameLine();
-            if(OptionsWindow.ToolButton("Put all away", FontAwesomeIcon.HandPaper, half, SettingsWindow.Coral)) p.RpPutAway(me.Address);
+            if(OptionsWindow.ToolButton("Put all away", FontAwesomeIcon.HandPaper, half, SettingsWindow.Coral)) p.props.PutAway(me.Address);
             PanelOutline(false);
             ImGui.EndDisabled();
             Measured(listTop, footerStart, all, least);
@@ -526,7 +526,7 @@ public sealed partial class Plugin {
                 PanelLabel("Colour");
                 var shown = RpShown(prop.Liquid);
                 ImGui.SetNextItemWidth(ImGui.GetFrameHeight());
-                if(ImGui.ColorEdit3("##rpcolour", ref shown, ImGuiColorEditFlags.NoInputs | ImGuiColorEditFlags.NoLabel)) p.rpScene!.SetColour(prop.Id, RpLinear(shown));
+                if(ImGui.ColorEdit3("##rpcolour", ref shown, ImGuiColorEditFlags.NoInputs | ImGuiColorEditFlags.NoLabel)) p.props.Scene!.SetColour(prop.Id, RpLinear(shown));
                 if(ImGui.IsItemHovered()) PluginTip.Text("Any colour for it.");
                 ImGui.SameLine();
                 var room = (width - (ImGui.GetCursorPosX() - ImGui.GetStyle().WindowPadding.X) - gap) / 2;
@@ -539,7 +539,7 @@ public sealed partial class Plugin {
                     var n = 0;
                     foreach(var (name, colour) in RpColours) {
                         if(n++ % 6 != 0) ImGui.SameLine();
-                        if(ImGui.ColorButton("##" + name, new Vector4(colour, 1), ImGuiColorEditFlags.NoTooltip, new Vector2(1.6f * em))) p.rpScene!.SetColour(prop.Id, RpLinear(colour));
+                        if(ImGui.ColorButton("##" + name, new Vector4(colour, 1), ImGuiColorEditFlags.NoTooltip, new Vector2(1.6f * em))) p.props.Scene!.SetColour(prop.Id, RpLinear(colour));
                         if(ImGui.IsItemHovered()) PluginTip.Text(name);
                     }
                     RpKeptMix? gone = null;
@@ -547,7 +547,7 @@ public sealed partial class Plugin {
                         ImGui.PushID(kept.Name);
                         ImGui.ColorButton("##of", new Vector4(kept.Colour, 1), ImGuiColorEditFlags.NoTooltip, new Vector2(1.2f * em));
                         ImGui.SameLine();
-                        if(ImGui.Selectable(kept.Name)) { p.rpScene!.SetColour(prop.Id, RpLinear(kept.Colour)); p.rpScene.SetStrength(prop.Id, kept.Strength, kept.Wakes); }
+                        if(ImGui.Selectable(kept.Name)) { p.props.Scene!.SetColour(prop.Id, RpLinear(kept.Colour)); p.props.Scene.SetStrength(prop.Id, kept.Strength, kept.Wakes); }
                         if(ImGui.IsItemHovered()) PluginTip.Show(kept.Name, FormattableString.Invariant($"{kept.Strength * 100:0.#}% alcohol"), ("Use", "LMB"), ("Remove", "RMB"));
                         if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) gone = kept;
                         ImGui.PopID();
@@ -611,7 +611,7 @@ public sealed partial class Plugin {
                 var said = MathF.Abs(aside) < .5f ? "0" : FormattableString.Invariant($"{MathF.Abs(aside):0} {(aside < 0 ? "left" : "right")}");
                 if(PanelSlider("In the lips", ref aside, -100, 100, 0, said, "Where it sits in your lips: 0 is the middle, then as far to your left or right as you like.", width, ref set)) {
                     if(MathF.Abs(aside) < 3) aside = 0;
-                    p.rpScene!.SetLips(prop.Owner, prop.Id, -aside / 100);
+                    p.props.Scene!.SetLips(prop.Owner, prop.Id, -aside / 100);
                     if(prop.Rig.Kind == "sweet") p.config.RpLollyAt = prop.Lips; else p.config.RpLipAt = prop.Lips;
                 }
                 if(set) p.Save();
@@ -725,19 +725,19 @@ public sealed partial class Plugin {
 
             // Water: into a hand that's free, to be drunk.
             void SoberUp() {
-                if(p.rpItems.Values.FirstOrDefault(i => i.P.Owner == me.Address && !i.Going && i.P is { Type: "rp_water", Side: not null } && i.P.Ml > 1) is { } had) { hand = RpSide(had.P.Side!.Value); p.rpSaid = "You have water already: drink it."; return; }
+                if(p.props.All.FirstOrDefault(i => i.P.Owner == me.Address && !i.Going && i.P is { Type: "rp_water", Side: not null } && i.P.Ml > 1) is { } had) { hand = RpSide(had.P.Side!.Value); p.rpSaid = "You have water already: drink it."; return; }
                 var to = hand < 2 && p.RpFreeHand(me.Address, hand) ? hand : p.RpFreeHand(me.Address, 1) ? 1 : p.RpFreeHand(me.Address, 0) ? 0 : -1;
                 if(to < 0) { p.rpSaid = "Your hands are full. Water needs one."; return; }
-                if(p.RpEquip(me.Address, to, "rp_water", 1, out p.rpSaid) == null) return;
+                if(p.props.Equip(me.Address, to, "rp_water", 1, out p.rpSaid) == null) return;
                 (hand, p.rpSaid) = (to, "Drink it: a few mouthfuls sober you up.");
             }
 
             void Take(string type, float fill) {
-                if(hand >= 2) hand = phoneHand >= 0 ? 1 - phoneHand : p.RpHas(me.Address, 1) == null ? 1 : 0;
+                if(hand >= 2) hand = phoneHand >= 0 ? 1 - phoneHand : p.props.Has(me.Address, 1) == null ? 1 : 0;
                 if(p.toyInHand[hand] >= 0) p.toyInHand[hand] = -1;   // (one thing in a hand)
                 if(type == "rp_cigarette" && fill > 0 && p.RpTakeOne(me.Address, hand)) return;
                 if(p.propPack.Rigs?.TryGetValue(type, out var stands) == true && PropScene.Fixture(stands.Kind)) { p.RpSetUp(type); return; }
-                p.RpEquip(me.Address, hand, type, fill, out p.rpSaid);
+                p.props.Equip(me.Address, hand, type, fill, out p.rpSaid);
             }
 
             // The button just drawn: at its right end, one of its own for puffing on by itself. True: the mouse is on that.
@@ -756,7 +756,7 @@ public sealed partial class Plugin {
             }
 
             void Actions(RpItem held) {
-                var scene = p.rpScene!;
+                var scene = p.props.Scene!;
                 var prop = held.P;
                 var third = (width - 2 * gap) / 3;
                 var n = 0;
@@ -963,7 +963,7 @@ public sealed partial class Plugin {
         if(overlay.Has(OverlayLayer.Prop) && rpPlacedOn == 0 && rpSliding == 0 && Environment.TickCount64 - rpGrabPlaceAt > 120) DropRpGhost();
         var anyHeld = false;
         for(var side = 0; side < 2; side++) {
-            if(RpHas(me.Address, side) is not { } item || !rpArms.TryGetValue((me.Address, side), out var arm) || renderFrame - arm.Joints.Frame > 3 || item.P.Busy && rpDrag != side) continue;
+            if(props.Has(me.Address, side) is not { } item || !rpArms.TryGetValue((me.Address, side), out var arm) || renderFrame - arm.Joints.Frame > 3 || item.P.Busy && rpDrag != side) continue;
             var world = rootAt + Vector3.Transform(arm.GizmoAt * rootScale, rootTurn);
             if(PoseHandle("prop", me.Address, side, world, rpDrag == side, ref rpDragTurning, out var move, out var turn, out var held)) {
                 var frame = Quaternion.Normalize(rootTurn * arm.Heading);
@@ -977,7 +977,7 @@ public sealed partial class Plugin {
         }
         if(!anyHeld) rpDrag = -1;
         for(var side = 0; side < 2; side++)
-            if(RpHeld(me.Address, side) is { } item && rpArms.TryGetValue((me.Address, side), out var arm)) {
+            if(props.Held(me.Address, side) is { } item && rpArms.TryGetValue((me.Address, side), out var arm)) {
                 var edit = RpEditOf(item);
                 if(ElbowHandle("prop", me.Address, side, arm.Joints, edit.Swing, false, out var swing)) SetRpEdit(item, side, edit with { Swing = swing });
             }

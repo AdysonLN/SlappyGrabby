@@ -278,7 +278,7 @@ internal static class Program {
             h.Setting("RpLoose", loose);
             Put("skeletonsNow", now);
             Put("skeletonsOurs", ours);
-            return $"{h.Call("RpRoomFor")}";
+            return $"{h.Call("propsFrame.Room.For")}";
         }
         Say("room for props", $"{Room(true, true, 200, 30)} {Room(true, true, 1500, 100)} {Room(true, true, 1990, 0)} {Room(false, true, 200, 30)} {Room(true, false, 200, 30)}");
     }

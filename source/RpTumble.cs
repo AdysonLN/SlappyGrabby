@@ -25,7 +25,7 @@ public sealed partial class Plugin {
     private bool RpTumbles(Prop p) => config.RpTumble && p.Rig.Kind is not ("hookah" or "hose" or "rope" or "hoop" or "dartboard") && p.On == null && p.Pack == null && RpShape(p) != null;
     private static Vector3 RpMiddle(Prop p, Tumble.Shape s, SlappyProps.Pose grip) => grip.At + Vector3.Transform(s.Middle - p.Rig.Anchor * p.Size, grip.Turn);
     private static SlappyProps.Pose RpGripOf(Prop p, Tumble.Shape s, Vector3 middle, Quaternion turn) => new(middle - Vector3.Transform(s.Middle - p.Rig.Anchor * p.Size, turn), turn);
-    private bool RpMayMove(RpItem item) => item.From.Length == 0 || item.Key.Length > 0 && rpItems.Values.Count(i => i.From.Length == 0 && !i.Going && !i.Test) < RpMost;
+    private bool RpMayMove(RpItem item) => item.From.Length == 0 || item.Key.Length > 0 && props.All.Count(i => i.From.Length == 0 && !i.Going && !i.Test) < RpMost;
 
     // ---------------------------------------------------------------- every frame
 
@@ -34,13 +34,13 @@ public sealed partial class Plugin {
     /// <summary>(Nothing moves them from here on) yours that are on their way: where they'd have come to lie, else on the floor under them - not left
     /// in the air. A pair's go where they're said to be by themselves.</summary>
     private void RpAllDown() {
-        if(rpScene is not { } scene || SelfActor() == null) return;
+        if(props.Scene is not { } scene || SelfActor() == null) return;
         foreach(var (id, t) in rpRun.Things) {
-            if(!t.Moving || !rpItems.TryGetValue(id, out var item) || item.From.Length > 0 || item.P is not { Placed: true, Smashed: false } p) continue;
+            if(!t.Moving || !props.Find(id, out var item) || item.From.Length > 0 || item.P is not { Placed: true, Smashed: false } p) continue;
             try {
                 if(TumbleRun.EndOf(t) is { } end) scene.Lie(id, RpGripOf(p, t.B.S, end.At, end.Turn), end.At - Vector3.UnitY * TumbleWords.Under(t.B.S, end.Turn));
                 else if(RpHits(t.At + Vector3.UnitY * .1f, -Vector3.UnitY, 25) is { } floor) scene.Put(id, floor.At, RpYawOf(t.Turn));
-                else RpRemove(id);   // (nothing under it: gone, as what falls out of the world is)
+                else props.Remove(id);   // (nothing under it: gone, as what falls out of the world is)
             } catch(Exception ex) { Log.Error(ex, "[props] one that was on its way isn't down"); }
         }
     }
@@ -49,13 +49,13 @@ public sealed partial class Plugin {
         rpRun.Clear(); rpFalls.Clear(); rpRunGone.Clear(); rpRunBroke.Clear();
         rpSwings.Clear(); rpBallsWere.Clear(); rpDartsFly.Clear(); rpInOf.Clear(); rpRounds.Clear();
         (rpAimsAt_, rpSix, rpLifted) = (0, default, 0);
-        foreach(var item in rpItems.Values) if(item.P.Wind > 0) rpScene?.Wind(item.P.Id, 0);
+        foreach(var item in props.All) if(item.P.Wind > 0) props.Scene?.Wind(item.P.Id, 0);
     }
 
     /// <summary>(The UI, every frame, after the props) what's on its way, a step on.</summary>
     private void UpdateRpTumble() {
         UpdateRpWrecks(Math.Clamp(lastDt, 0, .1f));
-        if(!config.Enabled || !config.RpTumble || rpScene is not { } scene || rpItems.Count == 0 || SelfActor() is not { } me) { if(rpRun.Things.Count > 0 || rpSwings.Count > 0 || rpItems.Values.Any(i => i.P.Wind > 0)) { RpAllDown(); RpTumbleStops(); } rpLifted = 0; return; }
+        if(!config.Enabled || !config.RpTumble || props.Scene is not { } scene || props.Count == 0 || SelfActor() is not { } me) { if(rpRun.Things.Count > 0 || rpSwings.Count > 0 || props.All.Any(i => i.P.Wind > 0)) { RpAllDown(); RpTumbleStops(); } rpLifted = 0; return; }
         if(!Root(me.Address, out var here, out _, out _)) return;   // (you're being drawn anew: all of it waits that long, and goes on - what flies, a throw, a round of darts)
         if(!rpRunReady) { rpRunReady = true; TumbleRun.Warm(); rpRun.Look = (world, at, reach) => {
             // (nothing of the kind near it: asked the other way what's under it. Nothing there either - over an edge: it falls on)
@@ -69,13 +69,13 @@ public sealed partial class Plugin {
         RpRunSet();
         rpRun.Step(dt);
         foreach(var (id, t) in rpRun.Things) {
-            if(!rpItems.TryGetValue(id, out var item)) { rpRunGone.Add(id); continue; }
+            if(!props.Find(id, out var item)) { rpRunGone.Add(id); continue; }
             var p = item.P;
             if(p.Smashed) { if(t.Told) rpRunBroke.Add(id); continue; }
             if(!p.Placed || p.Busy) { rpRunGone.Add(id); continue; }
             // (come to stand after all: standing, as if it had been put there)
             if(!t.Moving && p.Lies is { } lies && RpUpright(p, lies)) { var foot = t.At - Vector3.UnitY * TumbleWords.Under(t.B.S, t.Turn); scene.Put(id, foot, RpYawOf(lies)); if(item.From.Length == 0) rpFalls.Remove(id); continue; }
-            if(t.Lost) { rpRunGone.Add(id); if(item.From.Length == 0) RpRemove(id); continue; }
+            if(t.Lost) { rpRunGone.Add(id); if(item.From.Length == 0) props.Remove(id); continue; }
             if(t.At == RpMiddle(p, t.B.S, p.Grip) && t.Turn == p.Grip.Turn) continue;
             if(t.Moving || p.Lies != null) scene.Lie(id, RpGripOf(p, t.B.S, t.At, t.Turn), rpFalls.TryGetValue(id, out var f) && !t.B.Held ? f.Foot : t.At - Vector3.UnitY * TumbleWords.Under(t.B.S, t.Turn));
         }
@@ -96,10 +96,10 @@ public sealed partial class Plugin {
 
     /// <summary>What's standing about, told to it: only while something's going on.</summary>
     private void RpRunSet() {
-        foreach(var (id, item) in rpItems) {
+        foreach(var item in props.All) {
             var p = item.P;
             if(!p.Placed || p.Busy || item.Going || p.On != null || p.Pack != null || RpShape(p) is not { } s) continue;
-            var t = rpRun.Rest(id, s, RpMiddle(p, s, p.Grip), p.Grip.Turn, !RpTumbles(p) || !RpMayMove(item) || p.Rig.Kind == "dart");
+            var t = rpRun.Rest(p.Id, s, RpMiddle(p, s, p.Grip), p.Grip.Turn, !RpTumbles(p) || !RpMayMove(item) || p.Rig.Kind == "dart");
             if(item.From.Length == 0) t.B.Breaks = RpBreaksAt(item);
         }
     }
@@ -107,7 +107,7 @@ public sealed partial class Plugin {
     /// <summary>One of yours has come to its end - ahead of time: said now, how it went off and where that is.</summary>
     private void RpFellTo(TumbleRun.Flight one) {
         var id = one.Thing.B.Id;
-        if(!rpItems.TryGetValue(id, out var item) || rpScene is not { } scene) return;
+        if(!props.Find(id, out var item) || props.Scene is not { } scene) return;
         var fall = RpFallOf(id); fall.Pending = false;
         // (somebody else's you've knocked over: yours now)
         var flew = item.From.Length > 0 && item.Flew;
@@ -130,7 +130,7 @@ public sealed partial class Plugin {
     /// <summary>Out of a hand: like that, so fast.</summary>
     private bool RpLetFly(RpItem item, Vector3 speed, Vector3 spin, nint whom = 0, Tumble.Leg[]? meets = null, bool aimed = false) {
         var p = item.P;
-        if(rpScene is not { } scene || p.Placed || p.Busy || p.Mouth || item.From.Length > 0 || !RpTumbles(p) || RpShape(p) is not { } s) return false;
+        if(props.Scene is not { } scene || p.Placed || p.Busy || p.Mouth || item.From.Length > 0 || !RpTumbles(p) || RpShape(p) is not { } s) return false;
         var grip = item.Shown && item.DrawnAt != default ? new SlappyProps.Pose(item.DrawnAt, item.DrawnTurn) : p.Grip;
         var at = RpMiddle(p, s, grip); var foot = at - Vector3.UnitY * TumbleWords.Under(s, grip.Turn);
         if(!scene.Lie(p.Id, grip, foot)) return false;
@@ -156,11 +156,11 @@ public sealed partial class Plugin {
         return null;
     }
     /// <summary>/slappy drop: whatever's in your hands. (And as you pass out or go limp: RpTumbleLimp.cs)</summary>
-    internal void RpDropAll() { if(SelfActor() is { } me) for(var side = 0; side < 2; side++) if(RpHas(me.Address, side) is { } item) RpLetFly(item, RpGoing(me.Address), RpSomeSpin(1.5f)); }
+    internal void RpDropAll() { if(SelfActor() is { } me) for(var side = 0; side < 2; side++) if(props.Has(me.Address, side) is { } item) RpLetFly(item, RpGoing(me.Address), RpSomeSpin(1.5f)); }
     /// <summary>/slappy throw: aimed with the mouse, or off with it if that's being done already. With "target": at your target.</summary>
     internal void RpThrowNow(string at = "") {
         if(SelfActor() is not { } me) return;
-        var item = RpHas(me.Address, 1) is { } right && RpTumbles(right.P) ? right : RpHas(me.Address, 0);
+        var item = props.Has(me.Address, 1) is { } right && RpTumbles(right.P) ? right : props.Has(me.Address, 0);
         if(item == null || !RpTumbles(item.P)) { Say("[Slappy & Grabby] Nothing in your hands to throw."); return; }
         // (at their chest; at their feet, if they're not to be touched)
         if(at.Trim().StartsWith("target", StringComparison.OrdinalIgnoreCase) && Targets.Target is { } them && Root(them.Address, out var stand, out _, out _) && Root(me.Address, out var here, out _, out _)) {
@@ -178,7 +178,7 @@ public sealed partial class Plugin {
 
     /// <summary>(Putting something down, Shift held) thrown there instead: aimed from here on.</summary>
     private bool RpThrowAim(nint me, Prop p, bool click) {
-        if(!RpTumbles(p) || !rpItems.TryGetValue(p.Id, out var item)) return false;
+        if(!RpTumbles(p) || !props.Find(p.Id, out var item)) return false;
         rpPlacing = 0; DropRpGhost(); if(rpAimsAt_ != p.Id) RpAimThrow(item);
         return true;
     }
@@ -192,7 +192,7 @@ public sealed partial class Plugin {
         RpRunSet();
     }
     private void RpLiftStep(Vector3 rootAt, Vector3 camera, Vector2 mouse) {
-        var on = rpRun.Things.TryGetValue(rpLifted, out var t) && rpItems.TryGetValue(rpLifted, out _);
+        var on = rpRun.Things.TryGetValue(rpLifted, out var t) && props.Find(rpLifted, out _);
         if(!on || !ImGui.IsMouseDown(ImGuiMouseButton.Left) || !GameGui.ScreenToWorld(mouse, out var seen, 30f)) { if(on) { rpRun.LetGo(t!); var let = RpFallOf(rpLifted); (let.Pending, let.Said, let.Foot) = (true, string.Empty, t!.At - Vector3.UnitY * TumbleWords.Under(t.B.S, t.Turn)); } rpLifted = 0; return; }
         ImGui.SetNextFrameWantCaptureMouse(true); signGizmoBusy = true;
         rpLiftFar = Math.Clamp(rpLiftFar + ImGui.GetIO().MouseWheel * .25f, .8f, 14);
@@ -213,7 +213,7 @@ public sealed partial class Plugin {
         if(rpRun.T.Legs.Count > 0) return true;
         if(!RpKicks || rpFeetSpeed.LengthSquared() < .3f * .3f || Conditions[ConditionFlag.InCombat] || SelfRiding()) return false;
         var near = false;
-        foreach(var item in rpItems.Values) if(item.P is { Placed: true } && MathF.Abs(item.P.Grip.At.Y - here.Y) < .7f && Vector2.DistanceSquared(new(item.P.Grip.At.X, item.P.Grip.At.Z), new(here.X, here.Z)) < 1.1f) { near = true; break; }
+        foreach(var item in props.All) if(item.P is { Placed: true } && MathF.Abs(item.P.Grip.At.Y - here.Y) < .7f && Vector2.DistanceSquared(new(item.P.Grip.At.X, item.P.Grip.At.Z), new(here.X, here.Z)) < 1.1f) { near = true; break; }
         if(!near) return false;
         var pose = Pose(me, out _);
         if(pose == null || pose->Skeleton == null || !Root(me, out var at, out var turn, out var scale)) return false;
@@ -233,7 +233,7 @@ public sealed partial class Plugin {
     /// <summary>Something's hit something: heard, if it's glass or a ball, and not too often.</summary>
     private void RpKnocks(Tumble.Knock k) {
         var now = RpClock;
-        if(k.Speed < .6f || now - rpKnockAt < .05 && k.Speed < 2.5f || !rpItems.TryGetValue(k.Id, out var item) || RpShape(item.P) is not { Sounds: "glass" or "ball" } s) return;
+        if(k.Speed < .6f || now - rpKnockAt < .05 && k.Speed < 2.5f || !props.Find(k.Id, out var item) || RpShape(item.P) is not { Sounds: "glass" or "ball" } s) return;
         rpKnockAt = now;
         if(s.Sounds == "ball") soundPlayer.Play("rp_knock_basketball", k.At, Math.Clamp(k.Speed / 8, .06f, .45f), far: 11, source: (nint)item.P.Owner);
         else soundPlayer.Play("rp_knock_glass", k.At, Math.Clamp(k.Speed / 5, .08f, .7f), far: 14, source: (nint)item.P.Owner);
@@ -265,12 +265,12 @@ public sealed partial class Plugin {
         if(run && t!.Moving && t.B.Wakes) return true;            // (you've just set it going yourself: yours in a moment)
         // (stands again by now, over there: here it's still on the last of its way)
         if(run && t!.Moving && lies.Length == 0 && rpFalls.TryGetValue(id, out var last) && Vector3.Distance(last.Foot, at) < .3f) return true;
-        if(rpScene is not { } scene || lies.Length == 0 || RpShape(p) is not { } s || !TumbleWords.Read(lies, out var turn)) { if(run && t!.Moving) rpRun.Forget(id); rpFalls.Remove(id); return false; }
+        if(props.Scene is not { } scene || lies.Length == 0 || RpShape(p) is not { } s || !TumbleWords.Read(lies, out var turn)) { if(run && t!.Moving) rpRun.Forget(id); rpFalls.Remove(id); return false; }
         var end = at + Vector3.UnitY * TumbleWords.Under(s, turn); var fall = RpFallOf(id); fall.Foot = at;
         if(flies.Length > 0 && TumbleWords.Read(flies, at, out var word, out var after, out var from, out var fromTurn, out var speed, out var spin) && word != fall.Heard) {
             // (only just come, too far off, too much going on: there, without the way there)
             var see = fall.Heard >= 0 || item.Shown; fall.Heard = word; var flying = 0; foreach(var one in rpRun.Things.Values) if(one.Moving) flying++;
-            if(config.RpTumble && see && flying < rpRun.T.Most && CameraPosition(out var camera) && Vector3.Distance(camera, at) < RpFlewSeen) {
+            if(config.RpTumble && see && flying < rpRun.T.Most && CameraPosition(out var camera) && Vector3.Distance(camera, at) < PropRoom.FlewSeen) {
                 item.Flew = true;
                 if(!p.Placed && scene.Lie(id, RpGripOf(p, s, from, fromTurn), at)) (item.Was, item.WasMouth, item.Over) = (null, false, 1);   // (whoever takes it next: from where it is, not from the hand it was thrown from)
                 RpRunSet();

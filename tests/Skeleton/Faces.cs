@@ -181,15 +181,15 @@ internal static unsafe partial class Program {
         var list = (IList)Activator.CreateInstance(faces.FieldType)!;
         list.Add(make.Invoke(make.GetParameters().Select(p => said.TryGetValue(p.Name!, out var value) ? value : p.ParameterType.IsValueType ? Activator.CreateInstance(p.ParameterType) : null).ToArray()));
         faces.SetValue(scene, list);
-        h["rpScene"] = scene;
-        h.Put("rpItems", 1, null);
+        h["props.scene"] = scene;
+        h.Put("props.items", 1, null);
     }
 
     /// <summary>All that's in faces.txt, worked out now.</summary>
     private static List<string> FacesNow() {
         var lines = new List<string>();
         void Go(string what, Faced one, int frames, Action<int>? each, params (string, object)[] set) => lines.AddRange(Wears(what, one, frames, each, set));
-        Faced Begin(bool you) { Takes(null); h.Going("Kisses", ""); h.Put("remotes"); h.Put("signArms"); h.Put("tipsiness.people"); h.Put("standing.swaying"); h.Put("rpItems"); h["rpScene"] = null; (h["climaxAt"], h["receiverClimaxAt"]) = (-100.0, -100.0); At(Math.Floor(Now) + 200); Worn.Chance(5); return new Faced(you); }
+        Faced Begin(bool you) { Takes(null); h.Going("Kisses", ""); h.Put("remotes"); h.Put("signArms"); h.Put("tipsiness.people"); h.Put("standing.swaying"); h.Put("props.items"); h["props.scene"] = null; (h["climaxAt"], h["receiverClimaxAt"]) = (-100.0, -100.0); At(Math.Floor(Now) + 200); Worn.Chance(5); return new Faced(you); }
 
         // ---- in a DPS
         var one = Begin(true);

@@ -1078,7 +1078,7 @@ public sealed partial class Plugin {
     /// <summary>(The grab key held, nobody under the mouse) your hand there, as it'd be - the preview a body's grabbed with; clicked, it goes.</summary>
     private void LeanHover(Vector2 mouse) {
         if(!config.GrabObjects || leanSide >= 0 || SelfActor() is not { } me || !Root(me.Address, out var rootAt, out var rootTurn, out _) || !propPack.Ready()) return;
-        RpSceneNow();
+        props.SceneNow();
         RequestSkin(me.Address, ghostHand: true);
         var now = Environment.TickCount64;
         var under = LeanUnder(mouse, rootAt, null, null);
@@ -1280,7 +1280,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A hand of yours with nothing else to do (LeanCan) - or it's on somebody, and can go from there straight to something else. (Not a leash, a hand that's held, what isn't by the mouse.)</summary>
-    private bool LeanMay(nint me, int side) => LeanCan(me, side) || RpHeld(me, side) == null && toyInHand[side] < 0 && !(phoneUp && PhoneHandSide == side) && SlapMay(hands[side]) && hands[side] is { } on && ZoneDef.All[on.Zone].Kind != ZoneKind.Hand;
+    private bool LeanMay(nint me, int side) => LeanCan(me, side) || props.Held(me, side) == null && toyInHand[side] < 0 && !(phoneUp && PhoneHandSide == side) && SlapMay(hands[side]) && hands[side] is { } on && ZoneDef.All[on.Zone].Kind != ZoneKind.Hand;
     /// <summary>What it held on somebody, let go of.</summary>
     private void LeanLeaves(int side) {
         slapBack[side] = null;
@@ -1289,7 +1289,7 @@ public sealed partial class Plugin {
         on.Releasing = true;
     }
     /// <summary>That hand of yours has nothing else to do.</summary>
-    private bool LeanCan(nint me, int side) => RpHeld(me, side) == null && toyInHand[side] < 0 && !(phoneUp && PhoneHandSide == side) && !HandBusy(side);
+    private bool LeanCan(nint me, int side) => props.Held(me, side) == null && toyInHand[side] < 0 && !(phoneUp && PhoneHandSide == side) && !HandBusy(side);
 
     private nint leanMe;
     /// <summary>(The UI, every frame) yours slid along and let go of; pairs' as they've said.</summary>
@@ -1312,8 +1312,8 @@ public sealed partial class Plugin {
                 foreach(var one in remote.Leans ?? Array.Empty<LeanSaid>()) if(one.Side == side) said = one;
                 leans.TryGetValue((remote.Owner, side), out var has);
                 if(said == null) { if(has != null) has.Going = true; continue; }
-                if(!propPack.Ready() || RpLeftOut(remote.Owner)) continue;
-                RpSceneNow();
+                if(!propPack.Ready() || props.LeftOut(remote.Owner)) continue;
+                props.SceneNow();
                 if(has == null || has.Going) leans[(remote.Owner, side)] = has = new LeanHand { Theirs = true };
                 if(ReferenceEquals(has.Said, said)) continue;
                 has.Said = said;

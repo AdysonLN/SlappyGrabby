@@ -60,8 +60,8 @@ internal static unsafe class Program {
     /// <summary>A model's bones found by name: which they are, and what's made to find them.</summary>
     private static void Bones() {
         const int its = 22;
-        var know = Method("RpKnowBones");
-        var item = RuntimeHelpers.GetUninitializedObject(Headless.PluginType.GetNestedType("RpItem", Headless.Any)!);
+        var know = Headless.Dll.GetType("GrabbySlappy.PropBones")!.GetMethod("Know", Headless.Any)!;
+        var item = RuntimeHelpers.GetUninitializedObject(Headless.Kind("RpItem")!);
         (bool Known, long Kb) Know(nint model, int count) {
             var pose = Pointer.Box(PropModel.PoseOf(model), typeof(hkaPose*));
             var before = GC.GetAllocatedBytesForCurrentThread();
@@ -154,7 +154,7 @@ internal static unsafe class Program {
                 try { RuntimeHelpers.PrepareMethod(method.MethodHandle, with); } catch(Exception) { }
         Headless.Dll.GetType("GrabbySlappy.HandPlace")!.GetMethod("Load", Headless.Any)!.Invoke(null, null);
 
-        var pose = Headless.PluginType.GetMethod("PoseRpProps", Headless.Any)!.CreateDelegate<Action>(h.Plugin);
+        var pose = h.Its("propsFrame").GetType().GetMethod("Pose", Headless.Any)!.CreateDelegate<Action>(h.Its("propsFrame"));
         var hands = Headless.PluginType.GetMethod("RecordRpHands", Headless.Any)!.CreateDelegate<Action>(h.Plugin);
         var heads = Headless.PluginType.GetMethod("RecordRpHeads", Headless.Any)!.CreateDelegate<Action>(h.Plugin);
         var loose = (IDictionary)Of(h.Get("looseModels")!, "loose")!;
@@ -176,10 +176,10 @@ internal static unsafe class Program {
         var (held, shown) = (0, 0);
         var types = new[] { "rp_highball", "rp_cup", "rp_mug", "rp_lolly", "rp_cup", "rp_mug", "rp_lolly", "rp_highball", "rp_mug", "rp_cigarette", "rp_lolly", "rp_lighter", "rp_lolly" };
         foreach(var type in types) {
-            var takes = Headless.PluginType.GetMethods(Headless.Any).Single(m => m.Name == "RpEquip");
-            object?[] a = [me, 0, type, 1f, null, .. takes.GetParameters().Skip(5).Select(p => p.DefaultValue)];
+            var takes = h.Its("props").GetType().GetMethod("Equip", Headless.Any)!;
+            object?[] a = [me, 0, type, 1f, null, (nint)0];
             var w = Stopwatch.StartNew();
-            var item = takes.Invoke(h.Plugin, a) ?? throw new InvalidOperationException($"{type} couldn't be taken: {a[4]}");
+            var item = takes.Invoke(h.Its("props"), a) ?? throw new InvalidOperationException($"{type} couldn't be taken: {a[4]}");
             var equip = w.Elapsed.TotalMilliseconds;
             var key = Activator.CreateInstance(typeof(ValueTuple<nint, nint>), me, Of(item, "Slot"))!;
             object? now = null;

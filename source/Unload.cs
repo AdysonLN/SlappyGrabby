@@ -67,7 +67,7 @@ public sealed partial class Plugin {
         new("consents", ConsentsForget, Unloaded, TurnedOff, LoggedOut),   // (every "once", and what's kept of it: ConsentRules.cs)
         new("toys", StopToys, TurnedOff, LoggedOut),
         new("toys in hand", PutToysAway, TurnedOff),
-        new("props", RpClear, Unloaded, TurnedOff),
+        new("props", props.Clear, Unloaded, TurnedOff),
         new("passed out", passedOut.Clear, Unloaded, TurnedOff, LoggedOut),   // (nothing's refused for it any more either)
         new("hug", HugRelease, TurnedOff, LoggedOut),
         new("DPS", () => DpsStop(string.Empty), LoggedOut),

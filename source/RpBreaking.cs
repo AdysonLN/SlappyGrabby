@@ -11,7 +11,7 @@ namespace GrabbySlappy;
 // Glass that breaks, in the game: how hard it takes, its pieces' model fetched while it's still on its way, and then those instead of it - till they've
 // lain there long enough. Whoever threw it says that it broke, where and how; the pieces everybody's screen throws about by itself (Shatter.cs).
 public sealed partial class Plugin {
-    private const int RpWreckFirst = 200, RpWreckSlots = 24, RpWrecksMost = 12;
+    private const int RpWrecksMost = 12;
     private sealed class RpWreck {
         public required RpItem Stand; public required PropRig Rig; public nint Owner, Slot; public string Look = string.Empty; public Vector3 At, Anchor; public Quaternion Turn; public float Size; public long Of;
         public Shatter? S; public Func<Shatter>? Make; public double From; public readonly Part[] Parts = Enumerable.Repeat(Part.Identity, DrinkLevel.Bones).ToArray();
@@ -47,7 +47,7 @@ public sealed partial class Plugin {
 
     /// <summary>It's hit something, harder than it takes: seen there now.</summary>
     private void RpSmashes(TumbleRun.Thing t) {
-        if(rpScene is not { } scene || t.Breaks is not { } how || !rpItems.TryGetValue(t.B.Id, out var item) || item.P.Smashed) return;
+        if(props.Scene is not { } scene || t.Breaks is not { } how || !props.Find(t.B.Id, out var item) || item.P.Smashed) return;
         var p = item.P; var grip = RpGripOf(p, t.B.S, t.At, t.Turn); var hit = t.At + how.At;
         var anchor = p.Rig.Anchor; var (bits, size, fill, capped, ice) = (p.Rig.Bits, p.Size, p.Ml, p.Rig.Cap.Length > 0 && !p.Uncapped, p.IceOn && p.Fill > .02f);
         if(LoggingOn && item.From.Length == 0) Log.Trace("props", $"{p.Type} broke at {hit:0.00}, facing {how.Way:0.00}, {how.Hard:0.0} m/s, after {how.K}; its middle at {t.At:0.00}");
@@ -74,12 +74,13 @@ public sealed partial class Plugin {
     /// <summary>(The UI, every frame) what lies there in pieces: a moment on.</summary>
     private void UpdateRpWrecks(float dt) {
         // yours, that's been told for long enough; what may break soon, or will
-        if(rpItems.Count > 0) {
-            foreach(var (id, item) in rpItems) {
+        if(props.Count > 0) {
+            foreach(var item in props.All) {
+                var id = item.P.Id;
                 if(item.P.Smashed) { if(item.From.Length == 0 && (!rpFalls.TryGetValue(id, out var fall) || !fall.Pending && RpClock > fall.SaidTill)) rpRunBroke.Add(id); continue; }
                 if(id == rpBreakSoon && RpBreaksAt(item) > 0 || rpRun.Things.TryGetValue(id, out var t) && t is { Moving: true, Breaks: not null }) RpWreckOf(item);
             }
-            foreach(var id in rpRunBroke) { rpFalls.Remove(id); RpRemove(id); }
+            foreach(var id in rpRunBroke) { rpFalls.Remove(id); props.Remove(id); }
             rpRunBroke.Clear();
         }
         rpBreakSoon = 0;
@@ -112,7 +113,7 @@ public sealed partial class Plugin {
             var by = propModels.By(w.Owner, w.Slot);
             if(!by.There || w.S == null) continue;
             w.S.Pose(w.Parts, w.At, w.Turn, w.Anchor);
-            RpPutBones(w.Stand, by, w.Rig, w.Parts, w.At, w.Turn, w.Size);
+            PropBones.Put(w.Stand, by, w.Rig, w.Parts, w.At, w.Turn, w.Size);
         }
     }
 }

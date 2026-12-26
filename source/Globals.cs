@@ -60,3 +60,6 @@ global using static GrabbySlappy.ClimaxTimes;
 global using static GrabbySlappy.LookKeys;
 global using static GrabbySlappy.SignTables;
 global using static GrabbySlappy.SignText;
+global using static GrabbySlappy.Props;
+global using static GrabbySlappy.PropSlots;
+global using static GrabbySlappy.PropsFrame;

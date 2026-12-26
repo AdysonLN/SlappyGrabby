@@ -29,10 +29,10 @@ public sealed partial class Plugin {
         if(how == RpMakeHow.Ready) { RpMakingEnd(); RpMakeIt(who, hand, r); return; }
         rpSaid = string.Empty;
         if(how == RpMakeHow.InHand && !RpFreeHand(who, 1 - hand)) { rpSaid = "Your other hand has to be free: it pours."; return; }
-        var glass = RpHas(who, hand);
-        if(glass != null && (glass.P.Type != r.Glass || glass.P.Busy)) { RpRemove(glass.P.Id); glass = null; }
+        var glass = props.Has(who, hand);
+        if(glass != null && (glass.P.Type != r.Glass || glass.P.Busy)) { props.Remove(glass.P.Id); glass = null; }
         if(toyInHand[hand] >= 0) toyInHand[hand] = -1;
-        glass ??= RpEquip(who, hand, r.Glass, 0, out rpSaid);
+        glass ??= props.Equip(who, hand, r.Glass, 0, out rpSaid);
         if(glass == null) return;
         RpMakeIn(glass, r, how == RpMakeHow.Placed);
         if(how == RpMakeHow.Placed && rpMaking != null) (rpPlacing, rpPlaceYaw) = (glass.P.Id, 0);
@@ -41,7 +41,7 @@ public sealed partial class Plugin {
     /// <summary>Made in a glass there is: emptied first. place: once it's been put down.</summary>
     private void RpMakeIn(RpItem glass, RpRecipes.Recipe r, bool place = false) {
         RpMakingEnd();
-        if(rpScene is not { } scene || SelfActor() is not { } me || glass.P.Type != r.Glass || glass.P.Busy || glass.P.Placed && !RpAdopt(glass)) { rpSaid = "Finish what you're doing with it first."; return; }
+        if(props.Scene is not { } scene || SelfActor() is not { } me || glass.P.Type != r.Glass || glass.P.Busy || glass.P.Placed && !RpAdopt(glass)) { rpSaid = "Finish what you're doing with it first."; return; }
         var p = glass.P;
         var made = RpRecipes.Make(r, p.Rig, p.Capacity);
         scene.Stock(me.Address, p.Id, 0, RpRecipes.Middle(made.Mix));
@@ -62,9 +62,9 @@ public sealed partial class Plugin {
         if(rpMaking == null) return;
         var glass = rpMaking.Glass;
         rpMaking = null;
-        rpScene?.Make(glass, false);
+        props.Scene?.Make(glass, false);
         if(rpWithNext is { Use: Use.Pour } next && next.With == glass) rpWithNext = null;
-        foreach(var lent in rpItems.Values.Where(i => i.Lent && i.From.Length == 0).ToArray()) { if(lent.P.Busy) rpScene?.Stop(lent.P.Owner, lent.P.Id); else RpLetGo(lent.P.Id); }
+        foreach(var lent in props.All.Where(i => i.Lent && i.From.Length == 0).ToArray()) { if(lent.P.Busy) props.Scene?.Stop(lent.P.Owner, lent.P.Id); else props.LetGo(lent.P.Id); }
     }
 
     /// <summary>How it's getting on: "Mojito: white rum".</summary>
@@ -73,14 +73,14 @@ public sealed partial class Plugin {
     /// <summary>(The UI, every frame) one thing after the other, each once the last's done.</summary>
     private void RpMakingOn() {
         if(rpMaking is not { } m) return;
-        if(SelfActor() is not { } me || rpScene is not { } scene || !rpItems.TryGetValue(m.Glass, out var glass) || glass.Going || glass.From.Length > 0) { RpMakingEnd(); return; }
+        if(SelfActor() is not { } me || props.Scene is not { } scene || !props.Find(m.Glass, out var glass) || glass.Going || glass.From.Length > 0) { RpMakingEnd(); return; }
         var p = glass.P;
         var now = clock.Elapsed.TotalSeconds;
         if(p.Placed && Root(me.Address, out var at, out _, out _) && new Vector2(p.Grip.At.X - at.X, p.Grip.At.Z - at.Z).Length() > 2.1f) { RpMakingEnd(); rpSaid = "Too far from the glass."; return; }
         // (its foam, its straw's colour: from the first of it on)
         if(!m.Dressed && m.Stage == 2 && p.Ml > 3) { m.Dressed = true; scene.Dress(p.Id, p.Tops, RpRecipes.Make(m.R, p.Rig, p.Capacity).Dress with { Art = Art.None }); }
         var busy = p.Busy || rpWithNext != null || rpStep != null || rpAdds.Count > 0;
-        foreach(var item in rpItems.Values) busy |= item.From.Length == 0 && item.P.Owner == me.Address && (item.P.Busy || item.Lent && (!item.P.Kept || item.PutBy >= 0));
+        foreach(var item in props.All) busy |= item.From.Length == 0 && item.P.Owner == me.Address && (item.P.Busy || item.Lent && (!item.P.Kept || item.PutBy >= 0));
         if(busy) { m.Since = now; return; }
         if(now - m.Since < (m.Stage == 0 ? .5 : m.Stage == 2 ? 0 : .08)) return;
         m.Since = now;
@@ -95,10 +95,10 @@ public sealed partial class Plugin {
                 break;
             case 2:
                 // (what the last of it came out of: in the other hand still, at their back)
-                var had = rpItems.Values.FirstOrDefault(i => i.Lent && i.P.Kept && i.From.Length == 0 && !i.Going && i.P.Owner == me.Address);
+                var had = props.All.FirstOrDefault(i => i.Lent && i.P.Kept && i.From.Length == 0 && !i.Going && i.P.Owner == me.Address);
                 while(m.Pours.TryPeek(out var done) && done.Upto - p.Ml < 1.2f) { m.Pours.Dequeue(); m.Tries = 0; }
                 if(!m.Pours.TryPeek(out var next)) {
-                    if(had != null) { RpLetGo(had.P.Id); break; }
+                    if(had != null) { props.LetGo(had.P.Id); break; }
                     m.Stage = 3;
                     scene.Finish(me.Address, p.Id, m.R);
                     break;
@@ -106,9 +106,9 @@ public sealed partial class Plugin {
                 var lacks = next.Upto - p.Ml;
                 m.Doing = RpRecipes.Things[next.Thing].Name;
                 // (something else next: that one's put by there, the next one's taken up. More of the same: poured on)
-                if(had != null && had.Has != next.Thing) { RpLetGo(had.P.Id); break; }
+                if(had != null && had.Has != next.Thing) { props.LetGo(had.P.Id); break; }
                 // (they don't get there from where they are, or it won't go in: it's in there all the same. A drink that's begun is made)
-                if(++m.Tries > 2) { if(had != null) RpLetGo(had.P.Id); scene.AddTo(me.Address, p.Id, next.Thing, lacks, m.R.Pour < .5f); }
+                if(++m.Tries > 2) { if(had != null) props.LetGo(had.P.Id); scene.AddTo(me.Address, p.Id, next.Thing, lacks, m.R.Pour < .5f); }
                 else if(had != null) { rpPourMl = lacks; RpDo(had, Use.Pour, p.Id, fast: lacks > 90, ml: lacks); }
                 else RpPourSome(me.Address, scene, glass, next.Thing, lacks, m.R.Pour < .5f);
                 break;

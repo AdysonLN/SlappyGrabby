@@ -61,7 +61,7 @@ Bones | dps: pose | dpsBender.Apply
 Bones | dps prop | testToy.Apply
 Bones | remote toys: pose | () => toysOnBodies.PoseToys(ToysBuzzing, wandOn, clock.Elapsed.TotalSeconds)
 Bones | toybox: pose | ApplyToybox
-Bones | rp props: pose | ApplyRpProps
+Bones | rp props: pose | propsFrame.Pose
 Bones | free elbows seen | SeeFreeElbows
 Bones | trace: dps | () => HeadTrace("dps")
 Bones | belly | ApplyBellyFill
@@ -204,7 +204,7 @@ UiOn | scene align | () => sceneAligns.Update(TimingIsTheirs)
 UiOn | standard movement | StandardMovementTick
 UiOn | phone | UpdatePhone
 UiOn | toybox | UpdateToybox
-UiOn | rp props | () => { UpdateRpPairs(); UpdateRpProps(); UpdateRpTest(); } | RpClear
+UiOn | rp props | () => { UpdateRpPairs(); RpLetUp(); propsFrame.Update(); UpdateRpTest(); } | props.Clear
 UiOn | rp tumble | UpdateRpTumble | RpTumbleClear
 UiOn | leans and tipsy | () => { UpdateLeans(); var dt = tipsiness.Update(); standing.Update(); tipsyScreen.Update(dt); UpdateEars(dt); } | () => { leans.Clear(); tipsiness.Forget(); standing.Clear(); }
 UiOn | passed out | passedOut.Update | passedOut.Clear
