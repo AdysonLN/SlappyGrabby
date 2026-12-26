@@ -670,7 +670,7 @@ What a step may cost, as set for the refactor: median not over .05 ms worse than
 | The hand preview on floor, near wall, table's edge and rail, the mouse still and moving, beside `6aadc4c` | `/slappy perf`, grab key held, 10 s each | the aims in 2.7 are only worked out from parts |
 | A crowd of 40 or more, with somebody held | `perf test crowd` | `Presence`, `FirstTouch`, `Skeletons` go by the number of people. For 3.6 beside `fbec079` |
 | The first grab on somebody, alone and in a crowd: time until the hand lies there, `[hitch]` lines | beside `7f66ede`, logging on | 3.7 took a part of it off the frame, the landing is still in it. It was never timed |
-| The frame time in a DPS, alone and with a pair | beside `4210551`, the build before `Scene`: the median not over .05 ms worse | the questions of 5.1 were never timed |
+| The frame time in a DPS, alone and with a pair | beside `34dbfe8`, the build before `Scene`: the median not over .05 ms worse | the questions of 5.1 were never timed |
 | Memory with the mouse swept over a crowd, at its peak and 15 s later, and after half an hour in a city | beside `7f66ede`; `skins read` in the perf note | parsed models stay for 10 s now (3.4) |
 | Holds that go through `PlaceArm` | by eye and by pose recording | never compared |
 | Told arms with the present motion code, between two clients | | 1.8 is older than that code |

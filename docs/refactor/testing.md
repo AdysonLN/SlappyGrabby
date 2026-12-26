@@ -462,7 +462,7 @@ Offline only or by reading, but for what section 8 has under `c4f2c2b`, `36fe582
   - The hand's ghost with gloves on, on somebody with a saved and a temporary collection: the temporary one's bare hands.
   - Memory: [performance.md, 5](performance.md#5-still-to-be-measured).
   - A first grab just after loading.
-- `Scene` (5.1; `b2e9b68` to `68e74d5`), beside `4210551`, the build before:
+- `Scene` (5.1; `b2e9b68` to `68e74d5`), beside `34dbfe8`, the build before:
   - **First: turned off in the middle** of a DPS, a kiss, a lick, a stroke and a carry, then on again: nothing goes on by itself, no mouth, face or moan left over. The same with a logout. Does a kiss look or sound odd in the half second in which it eases out?
   - Turned off in a DPS, into GPose, on again there: no DPS on the actors. Not turned off: it is taken along as before, one on the butthole still there.
   - Pose recordings with everything held still: a DPS alone and with hands, a hand DPS (stroking, fingering), breasts, a mouth that bobs and one that licks, a kiss on the lips, on skin and kneeling, a carry, one with the phone. Equal. None was made yet.
