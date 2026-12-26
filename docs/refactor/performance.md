@@ -1,6 +1,6 @@
 # Performance: what was measured, how, and what wasn't
 
-Checked against `main` at adb698a, sound (2.6) at 205c700, the drawing's lines in 3.3 and 3.4 at 4578582 (by reading), the skins' in 3.3 and 3.4 at 292983a (by reading). In the game nothing after 36fe582 is in here but the hand preview's cost (2.7) and taking props (2.3) on 7a50d83, both before their fix; offline the first uses (an actor's first look at 1d188cc), a glass's ice and taking a prop (2.3), the support log (2.5), sound (2.6) and the hand preview (2.7).
+Checked against `main` at adb698a, sound (2.6) at 205c700, the drawing's lines in 3.3 and 3.4 at 4578582 (by reading), the skins' in 3.3 and 3.4 at 292983a (by reading). In the game nothing after 36fe582 is in here but the hand preview's cost (2.7) and taking props (2.3) on 7a50d83, both before their fix; offline the first uses (an actor's first look at 1d188cc), a glass's ice and taking a prop (2.3), a hold's new `ArmSlide` (1.5, 34dbfe8), the support log (2.5), sound (2.6) and the hand preview (2.7).
 Start with [README.md](README.md).
 
 ## 0. Read this first
@@ -116,6 +116,7 @@ rougher than APE's was (offline).
 | A click pushes three times harder than a hand-over by itself | `ArmHurry` (`ArmHold.cs`) | see 1.4 |
 | Changes of arm in a drag must pay: nearer by .3 of the way elbow or wrist go | `ArmSlide` | offline: way of the elbow by changes of arm .84 to .63 m for each metre of the spot, changes over 5 mm 150 to 132 of 18,628 frames. At rest they rose from 11 to 30 |
 | Resting hands: no step that lifts the palm or straightens the arm, looks in vain come ever more rarely, a new arm must gain 4 mm and half the elbow's swing | `ArmSlide`, `ArmSolver` | next table |
+| Each hold taken anew has an `ArmSlide` of its own, so nothing is left of the one before (34dbfe8) | `ArmWork` (`ArmHold.cs`) | outside the game, on the made-up body of `tests/Contracts/ArmAnew.cs`, 3 times 200, all cores busy: 1.6 MB each, .06 to .09 ms at the median, 14.6 ms at most. It's made beside the frame. What it does to garbage collections in the game isn't measured |
 
 Resting hands, offline (`sway` bench, both bodies swaying, right / left arm):
 

@@ -1,6 +1,6 @@
 # Decisions
 
-What was decided in the refactor, why, what was turned down, and what follows for your code. State: 2026-12-26, `main` at de17f87. Start with [README.md](README.md).
+What was decided in the refactor, why, what was turned down, and what follows for your code. State: 2026-12-26, `main` at 34dbfe8. Start with [README.md](README.md).
 
 Everything here is on `main` unless it stands under a heading that says "planned".
 
@@ -46,6 +46,8 @@ The rules that follow from the decisions, with the suite that holds each: [archi
 - **Turned down:** a permanent switch between old and new. That is how the arms came to exist side by side.
 - **For you:**
   - Don't add a second solver to fill a gap. How an arm decides is described in `Ape/docs/arm.md`.
+  - A hold that begins anew gets a new `ArmSlide` (34dbfe8). `Release` isn't enough: it leaves the count to the fingers' next look for skin, and the hold then ends by what the hand held before. Turned down: putting the count back from here, as it is APE's own; the submodule wasn't to be changed in this step.
+  - Which arm a hold finds still goes by the moment of the idle animation it is taken at, and the plugin doesn't work around that. A held arm stays with what it has while that is good enough, so that it doesn't hop as the body breathes. Always the same arm for the same spot would be a change of APE's search, and the maintainer hasn't been asked for it yet. Numbers: [fixes.md, open bugs](fixes.md#arms).
   - One exception is left: `TitsHandBy` (`Tits.cs`) still works out a two-bone arm by hand. Moving it to APE is planned (stage 4).
   - The old code is in `backup/old-arm` with a README, isn't built, and last ran at the tag `old-arm-last`.
   - The saved fields `ArmRebuild`, `AvoidBody`, `ElbowFlip` and `ArmClearance` stay in `Settings`, read by nothing (5e433b4).

@@ -1,6 +1,6 @@
 # Testing
 
-Describes `main` at `de17f87`. Where this page and the code differ, the code is right.
+Describes `main` at `34dbfe8`. Where this page and the code differ, the code is right.
 
 Start with [README.md](README.md). Timings and memory numbers: [performance.md](performance.md). What to do when a suite fails after a change: [porting.md, section 7](porting.md#7-what-will-fail-a-suite-and-what-to-do).
 
@@ -19,7 +19,7 @@ Start with [README.md](README.md). Timings and memory numbers: [performance.md](
 
 ## 1. The state in short
 
-- 42 offline suites. All pass on `de17f87`, in a Debug build with 14 warnings. Run the suites before you start.
+- 42 offline suites. All pass on `34dbfe8`, in a Debug build with 14 warnings. Run the suites before you start.
 - `tests/Garbage/garbage.txt` says that 195 steps run (`ce84dee`). The suite only fails when fewer do, so write it again whenever you add one.
 - Five builds were checked in the game, by script: `b897906`, `46ca094`, `c4f2c2b`, `36fe582` and, only for slaps and a part of 3.6, `6aadc4c` (section 8). **Nothing after `6aadc4c` was.**
 - No check with a second player, a real pair or an older version on the other side has been made.
@@ -127,7 +127,7 @@ FAILED  Structure
 - `below its limit` under a passing suite isn't a failure. A count fell; write it down with `-- lower`.
 - **A suite that ends without a summary** (`Gone`, `OwnObjects`, `Contracts`): the plugin read an address nothing can be read at. The game would have crashed there. The last line printed names the case.
 - **"build source in Debug first"** (`Structure`): files of the Debug build are missing. An old build isn't noticed.
-- **A private member can't be found**: `tests/Contracts/Headless.cs` and `Wire.cs` reach some by name. It was renamed or taken out.
+- **A private member can't be found**: `tests/Contracts/Headless.cs` and `Wire.cs` reach some by name, `ArmAnew.cs` those of the arm's work (`ArmScene`, `ArmWork`, `ArmBody`, `ArmQuestion`, `ArmAnswer`). It was renamed or taken out.
 - **`Contracts`** prints `<reference>/<file>/<name>` and what it is now. `1163ef5` is upstream's 0.1.1885, `03bfa75` the merge of that with Slappy. A difference that is meant is explained in `tests/Contracts/reference/differences.txt`. An explanation that fits nothing any more fails too.
 - **Timing.** Some checks in `Background`, `FilesAhead`, `Hooks`, `CrashNote` and `SettingsStore` wait for threads or files and can fail on a busy machine. Run that suite again alone, on an idle one, before you look for a bug.
 - **`FilesAhead`, "whoever wanted it has gone: let go of"** failed once in a while up to `a635051`. It was a race in the test, put right in `c4f2c2b`.
@@ -142,7 +142,7 @@ What to do for each message: [porting.md, section 7](porting.md#7-what-will-fail
 
 | Suite | Guards |
 |---|---|
-| `Contracts` | Built dll. Saved types with fields, types and defaults; lists sent by number; settings asked for by name; IPC names, types and answers; old settings files as they are migrated; what pairs are told; what is made of what they say, broken words included. Compared with `1163ef5` and `03bfa75`. Also: refusals arrive in a state that is too long, far too long or partly broken, and what pairs send over and over is limited, but for sets of cum (`Arrive`), people who are gone (`Gone`, `Hover`), your own actors (`OwnActor`), GPose copies of two people with one name (`Copies`), auto pairs' choices (`PairChoices`), sync ended (`SyncOff`), a stand-in's look (`Looks`), undressing (`Clothes`), trying again after an error (`Tried`) |
+| `Contracts` | Built dll. Saved types with fields, types and defaults; lists sent by number; settings asked for by name; IPC names, types and answers; old settings files as they are migrated; what pairs are told; what is made of what they say, broken words included. Compared with `1163ef5` and `03bfa75`. Also: refusals arrive in a state that is too long, far too long or partly broken, and what pairs send over and over is limited, but for sets of cum (`Arrive`), people who are gone (`Gone`, `Hover`), your own actors (`OwnActor`), GPose copies of two people with one name (`Copies`), auto pairs' choices (`PairChoices`), sync ended (`SyncOff`), a stand-in's look (`Looks`), undressing (`Clothes`), a hold on skin that ends the same whatever the hand held before, on a made-up body (`ArmAnew`; it needs the built `Ape.dll` too), trying again after an error (`Tried`) |
 | `Structure` | Counts in the source against `limits.txt`; what is kept by an address against `byaddress.txt`; and its own samples for `moved` |
 | `FrameSteps` | Each step on its own, rests after repeated errors, first runs spread over frames, and the order (`order.txt`) |
 | `StopAll` | Built dll. What ends on unload, off and logout, in which order (`order.txt`), and that one part that throws doesn't stop the rest |
@@ -230,7 +230,9 @@ Compare two builds in one scene:
 dotnet run --project tests/PoseCompare -- before.pose after.pose noise.pose
 ```
 
-`noise.pose` is the first build recorded a second time. Exit code 0: the same. 1: different. 2: not comparable. It lists bones that differ by more than 0.5 mm, 0.1 degrees or 0.005 in scale. No reference recordings were made during the refactor.
+`noise.pose` is the first build recorded a second time. Exit code 0: the same. 1: different. 2: not comparable. It lists bones that differ by more than 0.5 mm, 0.1 degrees or 0.005 in scale. No recordings are in the repository.
+
+A hand on your own skin finds its arm by the moment of the idle animation it is taken at. Before you record such a scene set the idle back to its start, or record all scenes in the same order both times. Otherwise two recordings of one build differ too.
 
 The plugin has the same internal name as the released one. Only one of them can be loaded, and both use the same settings file. Copy that file first.
 
@@ -333,6 +335,7 @@ Beside `fbec079`, the build before 3.6. No error line of ours in the log.
 | The first frames of a slap | **A flick.** The chest is off by up to about 5 degrees for one frame, with one hand alone too: largest step 0.9 to 5.0 degrees in 6 runs. On `fbec079` as well, and most likely what `36fe582` showed as 0.9 to 3.4. Changed since: `a7a4927` |
 | A hold with temporary Customize+ sizes on, clip held still | Passed. Largest step 0.30 mm, no drift; let go and sizes off: back to the start. The same on `fbec079` |
 | A sign alone, then off | Passed. Back to the start |
+| A hand on yourself, recorded | The same as on `fbec079` when all scenes were recorded in the same order: 0.89 mm and 0.49 degrees at most. **Recorded alone it wasn't**, on `fbec079` either: fingers up to 63 degrees and 34 mm off, and two such recordings of `6aadc4c` 24 degrees apart. A part of it is changed since: `34dbfe8` |
 
 ## 9. Not checked in the game yet
 
@@ -414,6 +417,10 @@ Offline only or by reading, but for what section 8 has under `c4f2c2b`, `36fe582
   - Both hands stroking, and one fingering: the same.
   - Letting go of everything, and the DPS ended: the hand lets go.
   - An actor's hand stroking, in GPose and outside with **Actor Hands** on: its other hand grabs and lets go, **Actor Hands** off. The stroking hand never jumps.
+- A hold on skin after another one (`34dbfe8`):
+  - A hand on yourself, recorded alone three times and once after other scenes, the idle set back to its start each time: within about 2 degrees of each other. If they are still 10 or more apart, the idle's moment isn't the rest of it, and [the open point](fixes.md#arms) has another cause.
+  - A hand on yourself, let go, elsewhere, and back to the first spot, a few times: it comes as quickly as before, no hitch (`/slappy perf`, `hands: rebuilt arm`).
+  - A hand dragged on where its arm is refused, for some seconds: no hitch. There a hold may begin anew every few frames, 1.6 MB each time. By reading.
 - Taking a prop (`76ea337`, `cf64ca6`):
   - **First: the scene with the long frames again,** `/slappy perf` on, 2.5 s apart: a cigarette, then highball, cup, mug, rose, cup, mug, rose, highball, mug, and a lighter. The worst frame of `rp props: pose` in each take: about 3 ms at most (on `7a50d83` 4.4 to 7.6). The first highball after a load by itself, with its compiling (13.1 ms, 7.6 of it).
   - By eye: each is in the hand as before, the same way round, and nothing jumps as one model takes over from the other.
