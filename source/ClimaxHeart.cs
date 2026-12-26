@@ -2,8 +2,6 @@ using System;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Textures;
-using Dalamud.IoC;
-using Dalamud.Plugin.Services;
 
 namespace GrabbySlappy;
 
@@ -15,8 +13,6 @@ namespace GrabbySlappy;
 // greyed till there's something for them - and Clean up out by itself the moment you've cum on you. Their names show
 // as you hover each. Drag the heart to move it; its size in the Cum settings.
 public sealed partial class Plugin {
-    [PluginService] public static ITextureProvider Textures { get; private set; } = null!;
-
     private bool fromHeartButtonNow;   // (the climax coming from the heart's Cum / Squirt / Aimed cum button - no milk with it)
     private double heartNoMilkUntil = -1;   // (...and a moment after: between the breasts, the climax comes a little later)
     private bool fromHeartButton {

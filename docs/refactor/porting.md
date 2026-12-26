@@ -725,6 +725,7 @@ A spot or turn that is no number leaves the arm as the game animated it.
 | The pair's `cx` read as "everybody's climax" | `cx` is the climax of who sent it (`SharedClimax`) |
 | `private static` in Plugin | `internal`. No suite checks it |
 | `Plugin.Log`, `Plugin.Clean(...)` from another class | `Log`, `Clean(...)`: `Globals.cs` |
+| A new `[PluginService]` in `Plugin` | A line in `Services.cs`; used by name alone. `Plugin.Chat`, `Plugin.Objects` and the like become `Chat`, `Objects` |
 
 ## 7. What will fail a suite, and what to do
 

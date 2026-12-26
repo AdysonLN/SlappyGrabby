@@ -94,14 +94,26 @@ internal sealed class Headless {
         Answer("ISigScanner.ScanText", _ => throw new KeyNotFoundException("there's no game to look in"));   // (as Dalamud's own when it finds nothing)
         Answer("IPluginLog.Error", args => { it.Errors.Enqueue(string.Join(" | ", args.Select(a => a?.ToString()))); return null; });
         StandIn.Answers["IDalamudPluginInterface.GetIpcProvider"] = (method, args) => it.Gate((string)args[0]!, method);
-        foreach(var service in PluginType.GetProperties(Any))
-            if(service.GetCustomAttribute<PluginServiceAttribute>() != null) service.SetValue(null, StandIn.Make(service.PropertyType));
+        var pluginInterface = StandIn.Make<Dalamud.Plugin.IDalamudPluginInterface>();
+        void Fill(Type type) {
+            foreach(var service in type.GetProperties(Any))
+                if(service.GetCustomAttribute<PluginServiceAttribute>() != null)
+                    service.SetValue(null, service.PropertyType == typeof(Dalamud.Plugin.IDalamudPluginInterface) ? pluginInterface : StandIn.Make(service.PropertyType));
+        }
+        StandIn.Answers["IDalamudPluginInterface.Create"] = (method, _) => {
+            var services = Activator.CreateInstance(method.ReturnType);
+            Fill(method.ReturnType);
+            return services;
+        };
+        // (older builds for the references have the services on Plugin itself)
+        var older = PluginType.GetConstructor(Type.EmptyTypes) != null;
+        if(older) Fill(PluginType);
         StopNote();
         // (static since the classes in Homes have them: the bodies and skins of the plugin before this one, as a load in the game never finds them)
         foreach(var name in (string[])["bodies", "handBodies", "tailKnown", "creatureSkins", "measured", "measuredRadius", "measuring", "measuredFrom", "penisShown", "penisAskedAt", "povWritten"])
             if(Has(name) is { } on && Field(on, name) is { IsStatic: true } bodies) ((IDictionary)bodies.GetValue(null)!).Clear();
         Dll.GetType("GrabbySlappy.SkinLibrary")?.GetMethod("ForgetSkins", Any)?.Invoke(null, null);
-        it.Plugin = Activator.CreateInstance(PluginType)!;
+        it.Plugin = older ? Activator.CreateInstance(PluginType)! : Activator.CreateInstance(PluginType, pluginInterface)!;
         it.Set("warmStop", true);   // (nothing here is in a hurry)
         // (no output of this PC's opened for it: there's no way to any)
         if(Field(PluginType, "sounds")?.GetValue(it.Plugin) is { } sounds && Field(sounds.GetType(), "ways") is { } ways) ways.SetValue(sounds, Array.CreateInstance(ways.FieldType.GetElementType()!, 0));
@@ -142,7 +154,7 @@ internal sealed class Headless {
     /// <summary>Whose it is by now: Plugin's or a class taken out of it (source/Globals.cs).
     /// Null: nobody's.</summary>
     private static Type? Has(string name) => Homes.FirstOrDefault(t => name.Split('|').Any(n => Field(t, n) != null));
-    private static IEnumerable<Type> Homes => new[] { "Plugin", "PresenceGame", "Skeletons", "SkinLibrary", "CreatureSkins", "SkinNow", "MeasuredBodies", "PenisMeasure", "PlainMath", "BoneMath", "FaceMath", "FaceBones", "FaceSaid", "BodyKind", "Unseen", "FrameTime", "DpsReset", "StandInBones", "HiddenHead", "SpotDefaults", "LegSolver", "BoneShape", "FingerShape", "LeanMath", "DuoRules", "Consents" }.Select(name => Dll.GetType("GrabbySlappy." + name)).OfType<Type>();
+    private static IEnumerable<Type> Homes => new[] { "Plugin", "Services", "Logging", "ChatLines", "PresenceGame", "Skeletons", "SkinLibrary", "CreatureSkins", "SkinNow", "MeasuredBodies", "PenisMeasure", "PlainMath", "BoneMath", "FaceMath", "FaceBones", "FaceSaid", "BodyKind", "Unseen", "FrameTime", "DpsReset", "StandInBones", "HiddenHead", "SpotDefaults", "LegSolver", "BoneShape", "FingerShape", "LeanMath", "DuoRules", "Consents" }.Select(name => Dll.GetType("GrabbySlappy." + name)).OfType<Type>();
     /// <summary>(More names with a | between: whichever there is.)</summary>
     private static FieldInfo Known(Type type, string name) => name.Split('|').Select(n => Field(type, n)).FirstOrDefault(f => f != null) ?? throw new MissingFieldException(type.Name, name);
     /// <summary>Where a name leads: its field, and what has it. "openHoles.clits": clits of what Plugin has as openHoles, as deep as it goes.

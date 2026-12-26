@@ -193,7 +193,7 @@ internal static class Titles {
         }
         var warnings = 0;
         Headless.Answer("IPluginLog.Warning", args => { if(args[0] is string line && line.StartsWith("[title]")) warnings++; return null; });
-        h["LoggingOn"] = true;
+        h["LoggingOn|loggingOn"] = true;
         refuse = true;
         Headless.Set(stats["Kills"]!, "Text", "Kills {count}");
         Tick();
@@ -278,7 +278,7 @@ internal static class Titles {
         refuseClear = true;
         On(false);
         refuseClear = false;
-        h["LoggingOn"] = false;
+        h["LoggingOn|loggingOn"] = false;
         h.Call("Dispose");
         Check("unloaded while resting: your title back and listener gone", Current() == own && ready == null, shown);
     }

@@ -13,6 +13,7 @@
   ByAddress
   CageSetup
   CharacterSync
+  ChatLines
   ClimaxTimes
   CodePin
   CountsFile
@@ -41,6 +42,7 @@
   LastJob
   LeftWhy
   LegSolver
+  Logging
   LogLine
   LookKeys
   LooseModels
@@ -79,6 +81,7 @@
   Retries
   Retry
   ScreenProjection
+  Services
   Settings
   SettingsStore
   Sided

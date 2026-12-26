@@ -89,7 +89,7 @@ internal static class Program {
         long signed = (long)id;
         var names = new List<string> { Name, Code };
         foreach(var on in new[] { false, true }) {
-            Plugin.LoggingOn = on;
+            Logging.LoggingOn = on;
             // every way there is, with what's put into lines today
             log.Warning($"[hands] {name}: denied");
             log.Warning($"[sync] {code} at {World} says {Typed}");
@@ -120,7 +120,7 @@ internal static class Program {
             log.Error($"{new Instead(line, "[settings] couldn't be saved")}");
             log.Error(new AggregateException(line, ex, ex), $"both");
         }
-        Plugin.LoggingOn = false;
+        Logging.LoggingOn = false;
         // (settings: what's typed or saved in them, under names that aren't on the list, and one that is but isn't a number any more)
         var mine = new OddSettings { SyncKey = Key, DevKey = Key, SyncServer = $"wss://{World}", Strength = Typed, MaxDistance = 7 };
         var header = $"summary\n{string.Join("\n", SupportSettings.Changed(mine, new OddSettings()))}";
@@ -157,20 +157,20 @@ internal static class Program {
         static int ShapeOf(LogLine<Always> line) => line.Shape;
         static int Shape(string who) => ShapeOf($"{who} is here");
         Check("a line's shape: the place, not what's in it", Shape("a") == Shape("b") && Shape("a") != ShapeOf($"{1} is there"));
-        Plugin.LoggingOn = false;
+        Logging.LoggingOn = false;
         var asked = 0;
         int Ask() => ++asked;
         new GatedLog(() => new HisLog()).Trace("x", $"{Ask()}");
         Check("with logging off, what's in a Trace isn't even asked for", asked == 0);
         LogLine<WhenLogging> early = $"{asked}";
-        Plugin.LoggingOn = true;
+        Logging.LoggingOn = true;
         var his = new HisLog();
         var late = new GatedLog(() => his);
         late.Trace("x", early);
         late.Information(early);
         late.Debug(early);
         Check("logging turned on by another thread in between: left out, nothing thrown", his.Lines.Count == 0);
-        Plugin.LoggingOn = false;
+        Logging.LoggingOn = false;
     }
 
     // ---------------------------------------------------------------- the lists against the source

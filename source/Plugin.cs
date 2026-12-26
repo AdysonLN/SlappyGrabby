@@ -3,9 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Dalamud.Game.Command;
 using Dalamud.Interface.Windowing;
-using Dalamud.IoC;
 using Dalamud.Plugin;
-using Dalamud.Plugin.Services;
 
 namespace GrabbySlappy;
 
@@ -14,34 +12,6 @@ namespace GrabbySlappy;
 /// It springs back with a jiggle. Only you see it, unless sync is on (then players you paired with do too).
 /// </summary>
 public sealed partial class Plugin : IDalamudPlugin {
-    [PluginService] public static IDalamudPluginInterface Interface { get; private set; } = null!;
-    [PluginService] public static ICommandManager Commands { get; private set; } = null!;
-    [PluginService] public static IObjectTable Objects { get; private set; } = null!;
-    [PluginService] public static IPluginLog RawLog { get; private set; } = null!;
-    [PluginService] public static INotificationManager Notifications { get; private set; } = null!;
-    [PluginService] public static IChatGui Chat { get; private set; } = null!;
-    public static readonly GatedLog Log = new(() => RawLog);
-    /// <summary>Logging on (Settings.DebugLog) - off, the plugin logs nothing but errors.</summary>
-    public static bool LoggingOn;
-    /// <summary>Settings.ChatMuted - the plugin's own chat lines (what a command did, and so on) not printed.</summary>
-    public static bool ChatQuiet;
-
-    /// <summary>A line in chat from the plugin - unless they're turned off (General tab).</summary>
-    internal static void Say(string text) { if(!ChatQuiet) Chat.Print(text); }
-    [PluginService] public static IGameGui GameGui { get; private set; } = null!;
-    [PluginService] public static IFramework Framework { get; private set; } = null!;
-    [PluginService] public static IKeyState Keys { get; private set; } = null!;
-    [PluginService] public static IGameInteropProvider Interop { get; private set; } = null!;
-    [PluginService] public static ISigScanner Scanner { get; private set; } = null!;
-    [PluginService] public static IClientState Client { get; private set; } = null!;
-    [PluginService] public static ICondition Conditions { get; private set; } = null!;
-    [PluginService] public static IDataManager Data { get; private set; } = null!;
-    [PluginService] public static ITargetManager Targets { get; private set; } = null!;
-    [PluginService] public static IGameConfig GameConfig { get; private set; } = null!;
-    [PluginService] public static INamePlateGui NamePlates { get; private set; } = null!;
-    [PluginService] public static IAddonLifecycle AddonLifecycle { get; private set; } = null!;
-    [PluginService] public static ITextureReadbackProvider Readback { get; private set; } = null!;
-
     // the game's render call, after animation has posed the characters (the same place Customize+ edits bones)
     internal const string RenderSignature = "E8 ?? ?? ?? ?? 48 81 C3 ?? ?? ?? ?? BF ?? ?? ?? ?? 33 ED";
     internal delegate nint RenderDelegate(nint a1, nint a2, nint a3, int a4);
@@ -195,7 +165,8 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly Knots knots;
     private string hookProblem => renderOrder.Hooked ? string.Empty : "Couldn't hook into the game's rendering.\nRestart the game to fix it. If this is still here after that, a game update may have moved it.";
 
-    public Plugin() {
+    public Plugin(IDalamudPluginInterface pluginInterface) {
+        if(pluginInterface.Create<Services>() == null) throw new InvalidOperationException("Couldn't load Dalamud's services.");
         Background.Failed = (name, ex) => Log.Error(ex, $"[background] '{new OurText(name)}' failed");
         store = new SettingsStore(Interface.ConfigFile.FullName, () => actorSettings!.ToSave(), SyncFileNow, line => Log.Error($"{new Instead(line, "[settings] couldn't be saved")}"));
         var kissStances = new Dictionary<nint, KissStance>();

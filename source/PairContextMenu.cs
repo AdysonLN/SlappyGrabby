@@ -5,13 +5,10 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Game.Gui.ContextMenu;
 using Dalamud.Interface;
 using Dalamud.Interface.Windowing;
-using Dalamud.IoC;
-using Dalamud.Plugin.Services;
 
 namespace GrabbySlappy;
 
 public sealed partial class Plugin {
-    [PluginService] public static IContextMenu ContextMenu { get; private set; } = null!;
     private readonly PairPermissionsWindow pairPermissions;
 
     // Keep only stable keys across menu clicks. A different target or a recycled
