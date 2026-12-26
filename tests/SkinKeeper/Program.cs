@@ -43,6 +43,7 @@ internal static class Program {
         HowLong();
         GhostHand();
         Turns();
+        Models.Run(Check);
         Console.WriteLine(failed == 0 ? "all fine" : $"{failed} failed");
         return failed == 0 ? 0 : 1;
     }

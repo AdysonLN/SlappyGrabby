@@ -125,13 +125,12 @@ internal static class PenisMeasure {
             foreach(var file in files) {
                 MdlReader mdl;
                 try {
-                    var bytes = Path.IsPathRooted(file) ? File.ReadAllBytes(file) : Data.GetFile(file)?.Data;
-                    if(bytes == null) {
+                    if(ReadModel(file, masks) is not { } read) {
                         Log.Warning($"[measure] couldn't find {file}");
                         if(firstProblem.Length == 0) firstProblem = $"not found: {file}";
                         continue;
                     }
-                    mdl = MdlReader.Read(bytes, shown: masks.TryGetValue(file, out var mask) ? mask : null);
+                    mdl = read;
                 } catch(Exception ex) {
                     Log.Warning($"[measure] couldn't read {file}: {new OurText(ex.GetType().Name)}: {ex}");
                     if(firstProblem.Length == 0) firstProblem = $"{Path.GetFileName(file)}: {ex.GetType().Name}: {ex.Message}";

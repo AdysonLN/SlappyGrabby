@@ -72,6 +72,16 @@ internal static unsafe partial class SkinLibrary {
 
     internal static byte[]? ReadModelBytes(string file) => Path.IsPathRooted(file) ? File.ReadAllBytes(file) : Data.GetFile(file)?.Data;
 
+    // (every mesh's triangles: the surface's made of them, a ghost's hands, the lips)
+    private static readonly ModelShelf models = new(worn => ReadModelBytes(worn.File) is { } bytes ? MdlReader.Read(bytes, worn.RigidToo, worn.Shown, _ => true) : null, () => Environment.TickCount64);
+
+    /// <summary>A model as it's drawn (null: no such file), kept a moment for whoever reads it next. (Not on the game's thread.)</summary>
+    internal static MdlReader? ReadModel(string file, Dictionary<string, (uint Attributes, uint Shapes)>? masks = null, bool rigidToo = false) =>
+        models.Take(new(file, masks != null && masks.TryGetValue(file, out var shown) ? shown : null, rigidToo));
+    private static void ModelsDone(List<string> files, Dictionary<string, (uint Attributes, uint Shapes)> masks) {
+        foreach(var file in files) models.Drop(new(file, masks.TryGetValue(file, out var shown) ? shown : null));
+    }
+
     /// <summary>(In the background) what's asked of Penumbra about their files, then the models read.</summary>
     internal static void ReadSkin(nint actor, int objectIndex, ModPaths.Collection? collection, SkinCloud cloud, List<string> files, bool ghostHand) {
         var baseHands = Array.Empty<BaseHandFile>();
@@ -220,13 +230,8 @@ internal static unsafe partial class SkinLibrary {
                 var legModel = cloud.IncludeGhostHand && (slot is "sho" or "dwn" or "top" or "body");
                 MdlReader mdl;
                 try {
-                    var bytes = ReadModelBytes(file);
-                    if(bytes == null) { report.Add($"{shortName}: not found ({file})"); continue; }
-                    // (for the surface: every mesh's triangles)
-                    if(forSurface) mdl = cloud.Masks.TryGetValue(file, out var drawn) ? MdlReader.Read(bytes, shown: drawn, keepTriangles: _ => true) : MdlReader.Read(bytes, keepTriangles: _ => true);
-                    else mdl = cloud.Masks.TryGetValue(file, out var mask)
-                        ? MdlReader.Read(bytes, shown: mask, keepTriangles: bone => IsDroolBone(bone) || (ghostModel && (handBones.ContainsKey(bone) || ElbowBone(bone))) || legModel && LegBone(bone))
-                        : MdlReader.Read(bytes, keepTriangles: ghostModel || legModel ? bone => ghostModel && (handBones.ContainsKey(bone) || ElbowBone(bone)) || legModel && LegBone(bone) : null);
+                    if(ReadModel(file, cloud.Masks) is not { } read) { report.Add($"{shortName}: not found ({file})"); continue; }
+                    mdl = read;
                 } catch(Exception ex) {
                     report.Add($"{shortName}: unreadable ({ex.GetType().Name}: {file})");
                     if(!forSurface) Log.Warning($"[skin] couldn't read {file}: {ex}");

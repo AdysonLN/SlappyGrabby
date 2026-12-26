@@ -62,6 +62,7 @@ internal static unsafe partial class SkinLibrary {
                     LoadSkin(shadow, files, cloud.GamePaths, Array.Empty<BaseHandFile>(), (cloud, clock));   // (the same files: what they stand in for is known)
                 } finally {
                     if(cloud.Surface == null) cloud.SurfaceFailedAt = Environment.TickCount64;
+                    ModelsDone(files, shadow.Masks);   // (the points and the surface: nobody wants them again soon)
                     cloud.SurfaceBuilding = false;
                     Interlocked.Decrement(ref surfaceBuilds);
                     TrimSurfaces(Environment.TickCount64, self);

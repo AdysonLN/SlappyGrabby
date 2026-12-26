@@ -39,7 +39,7 @@ internal static unsafe partial class SkinLibrary {
     internal static int SkinCount => skins.Count;
 
     /// <summary>Skins let go of, of those who've gone or are far off: some MB each. Wanted again, they're read again.</summary>
-    internal static void TidySkins() => skins.Tidy();
+    internal static void TidySkins() { skins.Tidy(); models.Tidy(); }
 
     /// <summary>They've gone.</summary>
     internal static void SkinGone(nint who) => skins.Gone(who);
@@ -53,7 +53,7 @@ internal static unsafe partial class SkinLibrary {
     /// <summary>A copy of ours, taken away: somebody else is at its address next.</summary>
     internal static void ForgetSkin(nint who) { skins.Forget(one => one == who); tailKnown.TryRemove(who, out _); }
 
-    internal static void ForgetSkins() { skins.Clear(); tailKnown.Clear(); }
+    internal static void ForgetSkins() { skins.Clear(); models.Clear(); tailKnown.Clear(); }
 
     /// <summary>Who's at an address, to know them by at another: a player by their hash, the others by the number the game has for them. Empty: neither.</summary>
     private static string IdentAt(nint who) => Presence.At(who) switch {

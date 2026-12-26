@@ -54,17 +54,16 @@ internal static unsafe partial class SkinLibrary {
             foreach(var file in files) {
                 MdlReader mdl;
                 try {
-                    var bytes = ReadModelBytes(file);
-                    if(bytes == null) continue;
-                    mdl = MdlReader.Read(bytes, rigidToo: true);
+                    if(ReadModel(file, rigidToo: true) is not { } read) continue;
+                    mdl = read;
                 } catch(Exception ex) { notes.Add($"{System.IO.Path.GetFileName(file)}: unreadable ({ex.GetType().Name})"); continue; }
-                var read = 0;
+                var points = 0;
                 var unknownBones = new HashSet<string>();
                 foreach(var mesh in mdl.Meshes) {
                     // (eyes and all: anywhere on a minion's a place for it)
                     if(mesh.Bones.Length == 0 && mesh.Vertices.Count > 0) { unknownBones.Add("(no bone table)"); continue; }
                     foreach(var (p, normal, indices, weights) in mesh.Vertices) {
-                        read++;
+                        points++;
                         var n = Math.Min(indices.Length, weights.Length);
                         var used = new List<int>();
                         var ws = new List<float>();
@@ -83,7 +82,7 @@ internal static unsafe partial class SkinLibrary {
                         all.Add((p, normal, used.ToArray(), ws.ToArray()));
                     }
                 }
-                notes.Add($"{System.IO.Path.GetFileName(file)}: {mdl.Meshes.Count} meshes, {read} points{(unknownBones.Count > 0 ? $", bones not in its skeleton: {string.Join(" ", unknownBones)}" : string.Empty)}");
+                notes.Add($"{System.IO.Path.GetFileName(file)}: {mdl.Meshes.Count} meshes, {points} points{(unknownBones.Count > 0 ? $", bones not in its skeleton: {string.Join(" ", unknownBones)}" : string.Empty)}");
             }
             // thinned out evenly by area: one point per small cube
             var taken = new HashSet<(int, int, int)>();
