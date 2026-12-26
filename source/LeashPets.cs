@@ -23,7 +23,7 @@ public sealed partial class Plugin {
         public long CheckedAt;
     }
 
-    private readonly ConcurrentDictionary<nint, CreatureCloud> creatureSkins = ByAddress.Shared<CreatureCloud>();
+    internal static readonly ConcurrentDictionary<nint, CreatureCloud> creatureSkins = ByAddress.Shared<CreatureCloud>();
     private readonly Dictionary<nint, Body> creatureBodies = ByAddress.Map<Body>();
     private readonly Dictionary<(nint Actor, Vector3 Spot), (CreatureCloud Cloud, int Point)> creatureSpotCache = ByAddress.Map<(nint Actor, Vector3 Spot), (CreatureCloud Cloud, int Point)>(k => k.Actor);
     private (nint Actor, Vector3 Spot)? minionPicked;   // (carrying a leash: the spot picked on the minion it's being clipped on)
@@ -50,7 +50,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A minion's skin read (once, in the background - again if its model changes).</summary>
-    private unsafe void RequestCreatureSkin(nint actor) {
+    internal static unsafe void RequestCreatureSkin(nint actor) {
         var now = Environment.TickCount64;
         if(creatureSkins.TryGetValue(actor, out var old)) {
             if(!old.Done || now - old.CheckedAt < 1000) return;
@@ -76,7 +76,7 @@ public sealed partial class Plugin {
         }
     }
 
-    private void LoadCreatureSkin(CreatureCloud cloud, List<string> files) {
+    internal static void LoadCreatureSkin(CreatureCloud cloud, List<string> files) {
         try {
             var slots = new Dictionary<string, int>();
             var notes = new List<string>();

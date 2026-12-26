@@ -95,7 +95,7 @@ internal sealed class Headless {
             if(service.GetCustomAttribute<PluginServiceAttribute>() != null) service.SetValue(null, StandIn.Make(service.PropertyType));
         StopNote();
         // (static since the classes in Homes have them: the bodies and skins of the plugin before this one, as a load in the game never finds them)
-        foreach(var name in (string[])["bodies", "handBodies", "skins", "skinUpgrades", "tailKnown", "measured", "measuredRadius", "measuring", "measuredFrom", "penisShown", "penisAskedAt", "povWritten"])
+        foreach(var name in (string[])["bodies", "handBodies", "skins", "skinUpgrades", "tailKnown", "creatureSkins", "measured", "measuredRadius", "measuring", "measuredFrom", "penisShown", "penisAskedAt", "povWritten"])
             if(Has(name) is { } on && Field(on, name) is { IsStatic: true } bodies) ((IDictionary)bodies.GetValue(null)!).Clear();
         it.Plugin = Activator.CreateInstance(PluginType)!;
         it.Set("warmStop", true);   // (nothing here is in a hurry)
