@@ -7,21 +7,21 @@ public sealed partial class Plugin {
     private bool carryKeyWas, leashKeyWas, hugKeyWas, climaxKeyWas, cumKeyWas, cumAimKeyWas, tailDragKeyWas;
 
     private void UpdateCommandKeys() {
-        var carry = config.CarryKey != 0 && CapturingKey == 0 && ComboDown(config.CarryKey);
-        var leash = config.LeashKey != 0 && CapturingKey == 0 && ComboDown(config.LeashKey);
-        var carryPressed = carry && !carryKeyWas;
-        var leashPressed = leash && !leashKeyWas;
-        var hug = config.HugKey != 0 && CapturingKey == 0 && ComboDown(config.HugKey);
-        var hugPressed = hug && !hugKeyWas;
-        hugKeyWas = hug;
-        carryKeyWas = carry;
-        leashKeyWas = leash;
-        bool Pressed(int combo, ref bool was) { var down = combo != 0 && CapturingKey == 0 && ComboDown(combo); var pressed = down && !was; was = down; return pressed; }
+        // Keep track even while typing or with keys off. A key still held afterwards isn't a new press.
+        bool Pressed(int combo, ref bool was) {
+            var down = CapturingKey == 0 && ComboHeld(combo, phoneAimClaim);
+            var pressed = down && !was;
+            was = down;
+            return pressed;
+        }
+        var carryPressed = Pressed(config.CarryKey, ref carryKeyWas);
+        var leashPressed = Pressed(config.LeashKey, ref leashKeyWas);
+        var hugPressed = Pressed(config.HugKey, ref hugKeyWas);
         var climaxPressed = Pressed(config.ClimaxKey, ref climaxKeyWas);
         var cumPressed = Pressed(config.CumKey, ref cumKeyWas);
         var cumAimPressed = Pressed(config.CumAimKey, ref cumAimKeyWas);
         var tailDragPressed = Pressed(config.TailDragKey, ref tailDragKeyWas);
-        if(!config.Enabled || Objects.LocalPlayer == null) return;
+        if(typingNow || keysOff || !config.Enabled || Objects.LocalPlayer == null) return;
         if(climaxPressed) ClimaxCommand();
         if(cumPressed) CumCommand();
         if(cumAimPressed) CumAimCommand();

@@ -172,7 +172,42 @@ internal static class Program {
         Headless.Set(link, "loop", leaving);
         h.Call("ownToys.ShutdownToys");
         Check("unloading waits for the link", leaving.IsCompletedSuccessfully && h.Get("ownToys.toyLink") == null, leaving.Status.ToString());
+        CommandKeys(h);
         StopKey(h);
+    }
+
+    private static void CommandKeys(Headless h) {
+        const int a = (int)Dalamud.Game.ClientState.Keys.VirtualKey.A;
+        const int ctrl = (int)Dalamud.Game.ClientState.Keys.VirtualKey.CONTROL;
+        const int shift = (int)Dalamud.Game.ClientState.Keys.VirtualKey.SHIFT;
+        h["CarryKey"] = a;
+        h["TailDragKey"] = ctrl;
+        h["GroupKey"] = 0x300;   // (Ctrl + Shift)
+        h.Call("NoteCombos");
+        var asked = 0;   // (with no target, both commands ask for one and stop)
+        Headless.Answer("ITargetManager.Target", _ => { asked++; return null; });
+        Headless.Answer("IKeyState.IsVirtualKeyValid", _ => true);
+        void Frame(params int[] held) {
+            Headless.Answer("IKeyState.Item", args => held.Contains(Convert.ToInt32(args[0])));
+            h.Call("UpdateCommandKeys");
+        }
+        foreach(var off in new[] { "typingNow", "keysOff" }) {
+            asked = 0;
+            h[off] = true;
+            Frame(a, ctrl);
+            h[off] = false;
+            Frame(a, ctrl);
+            Check($"held through {off}: no command", asked == 0, $"{asked}");
+            Frame();
+            Frame(a, ctrl);
+            Frame(a, ctrl);
+            Check("pressed again: both commands once", asked == 2, $"{asked}");
+            Frame();
+        }
+        asked = 0;
+        Frame(ctrl, shift);
+        Check("Ctrl + Shift leaves the command on Ctrl alone", asked == 0, $"{asked}");
+        StandIn.Answers.TryRemove("ITargetManager.Target", out _);
     }
 
     private static void StopKey(Headless h) {
