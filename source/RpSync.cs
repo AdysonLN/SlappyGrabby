@@ -116,7 +116,7 @@ public sealed partial class Plugin {
     private void UpdateRpPairs() {
         var any = false;
         foreach(var remote in remotes.Values) any |= remote.RpProps.Count > 0;
-        if(!any) foreach(var item in props.All) any |= item.From.Length > 0;
+        if(!any) foreach(var item in props.All) any |= item.From.Length > 0 || item.StillSay != null;
         if(!any) return;
         if(!propPack.Ready()) return;
         RpWhoseIsIt();

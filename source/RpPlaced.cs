@@ -35,8 +35,8 @@ public sealed partial class Plugin {
     /// <summary>(Before the pairs' are looked at) who has what: anything of yours someone's taken since is theirs now.</summary>
     private void RpWhoseIsIt() {
         foreach(var item in props.All) if(item.From.Length == 0) {
-            RpNote(item.Key, (item.Touched, item.Host));
             RpKeepInHand(item);
+            RpNote(item.Key, (item.Touched, item.Host));
         }
         foreach(var remote in remotes.Values) foreach(var said in remote.RpProps) RpNote(said.Key, (said.Touched, said.Host));
         RpPassedOn();
@@ -56,6 +56,7 @@ public sealed partial class Plugin {
         var slot = props.FreeSlot(me.Address);
         if(slot == 0 || !propHands.RpTrack(me.Address) || !scene.Adopt(item.P.Id, me.Address)) return false;
         propHands.RpForgetEdit(item.P.Id);
+        item.StillSay = RpWhoSays(item.Key);
         (item.From, item.Theirs, item.Said, item.Slot, item.Near) = (string.Empty, 0, 0, slot, true);
         (item.Touched, item.Host) = (item.Touched + 1, rpHostName);
         RpNote(item.Key, (item.Touched, item.Host));

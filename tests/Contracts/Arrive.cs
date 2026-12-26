@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using System.Reflection;
 using System.Text;
 using System.Text.Json;
@@ -277,6 +278,35 @@ internal static class Arrive {
         Headless.Set(remotes[Wire.OtherUid]!, "Owner", other.Address);
         Is(wrong, "a hand to give it to", h.Call("propHands.RpTrack", pal.Address, false), true);
 
+        void Nothing() {
+            Wire.Hear(h, Wire.PalUid, """{"v":1,"h":[]}""");
+            Wire.Hear(h, Wire.OtherUid, """{"v":1,"h":[]}""");
+            h.Call("UpdateRpPairs");
+        }
+        // (both at once, in their hand too: the same count, the lower host has it - put down, it stays whose it was)
+        void Both(string what, int count, int host, bool mine, bool had = false) {
+            h["RpLetIn"] = false;
+            var item = h.Call("propDoings.Equip", me.Address, 0, "rp_wine", .75f) ?? throw new InvalidOperationException($"No glass: {h.Get("propDoings.rpSaid")}");
+            Headless.Set(item, "Shown", true);
+            Headless.Set(item, "Touched", 2);
+            if(had) Headless.Set(item, "StillSay", new HashSet<string> { Wire.PalUid });
+            var row = JsonNode.Parse((string)h.Call("RpTell", h.Get("props.scene"), item)!)!.AsArray();
+            (row[2], row[31], row[32]) = (1, count, (int)Of(item, "Host")! + host);
+            Wire.Hear(h, Wire.PalUid, $$"""{"v":1,"h":[],"rpp":[{{row.ToJsonString()}}]}""");
+            h.Call("UpdateRpPairs");
+            Is(wrong, what, Of(item, "From"), mine ? "" : Wire.PalUid);
+            if(mine) {
+                var id = (long)Of(Of(item, "P"), "Id")!;
+                Is(wrong, $"{what}, its count", Of(item, "Touched"), count > 2 ? count + 1 : 2);
+                h.Call("props.scene.Put", id, new Vector3(100, 5, 80.5f), 0f);
+                h.Call("UpdateRpPairs");
+                Is(wrong, $"{what}, put down", Of(item, "From"), "");
+            }
+            Is(wrong, $"{what}, just one glass", ((IDictionary)h.Get("props.items")!).Count, 1);
+            h.Call("props.Remove", (long)Of(Of(item, "P"), "Id")!);
+            Nothing();
+        }
+
         void Glass(bool withdraw) {
             h["RpLetIn"] = false;
             var item = h.Call("propDoings.Equip", me.Address, 0, "rp_wine", .75f) ?? throw new InvalidOperationException($"No glass: {h.Get("propDoings.rpSaid")}");
@@ -298,25 +328,30 @@ internal static class Arrive {
             if(withdraw) {
                 Is(wrong, "called off", h.Call("props.scene.NotNow", id), true);
                 Claim("too late", Wire.PalUid, 9, me.Address);
+                Is(wrong, "too late: above theirs", Of(item, "Touched"), 10);
                 h["RpLetIn"] = true;
-                Claim("allowed without an offer", Wire.PalUid, 3, pal.Address);
+                Claim("allowed without an offer", Wire.PalUid, 11, pal.Address);
             } else {
                 Wire.Hear(h, Wire.PalUid, $$"""{"v":1,"h":[],"rps":[{{id}}]}""");
                 h.Call("UpdateRpPairs");
                 Is(wrong, "an old claim repeated by number", ReferenceEquals(h.Call("props.Held", me.Address, 0), item), true);
-                Claim("offered to someone else", Wire.OtherUid, 9, me.Address);
+                Is(wrong, "nothing asked for again", Of(remotes[Wire.PalUid], "RpMissesFrom"), 0L);
+                Claim("offered to someone else", Wire.OtherUid, 12, me.Address);
                 Claim("an older count", Wire.PalUid, 1, me.Address);
-                Claim("offered, newer count", Wire.PalUid, 3, pal.Address);
-                Claim("the same again", Wire.PalUid, 3, pal.Address);
-                Claim("between two others", Wire.OtherUid, 4, other.Address);
+                Claim("offered, newer count", Wire.PalUid, 14, pal.Address);
+                Claim("the same again", Wire.PalUid, 14, pal.Address);
+                Claim("between two others", Wire.OtherUid, 15, other.Address);
             }
             h.Call("props.Remove", id);
         }
         Glass(false);
-        Wire.Hear(h, Wire.PalUid, """{"v":1,"h":[]}""");
-        Wire.Hear(h, Wire.OtherUid, """{"v":1,"h":[]}""");
-        h.Call("UpdateRpPairs");
+        Nothing();
         Glass(true);
+        Nothing();
+        Both("both at once, their host first", 2, -1, false);
+        Both("both at once, yours first", 2, 1, true);
+        Both("a higher count", 5, -1, true);
+        Both("taken from them, and they keep it", 5, 1, false, had: true);
         check("a pair takes the same glass only while it's held out to them or allowed", wrong, "offers, counts and a third hand");
     }
 

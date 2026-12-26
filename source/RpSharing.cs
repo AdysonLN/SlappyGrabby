@@ -198,19 +198,29 @@ public sealed partial class Plugin {
         return true;
     }
 
-    /// <summary>Refuse a claim before their count replaces ours. Even without a handover that would take it out of our hand.</summary>
+    /// <summary>Which pairs say they have it.</summary>
+    private HashSet<string> RpWhoSays(string key) => remotes.Values.Where(r => r.RpProps.Exists(s => s.Key == key)).Select(r => r.Uid).ToHashSet();
+
+    /// <summary>A higher count for what's in your hand, from somebody it isn't held out to: refused. Yours goes above it, so that every
+    /// screen leaves it with you. (Equal counts, both at once: whose it is goes by the host, on all screens alike.)</summary>
     private void RpKeepInHand(RpItem item) {
+        // (you took it from them: theirs is them keeping it. Refused in turn, the counts would climb for ever)
+        if(item.StillSay is { } had) { had.IntersectWith(RpWhoSays(item.Key)); if(had.Count == 0) item.StillSay = null; }
         if(config.RpLetIn || item.P.Placed || item.Key.Length == 0) return;
         var to = props.Scene?.OutFor(item.P.Id)?.To;
+        var given = false;
+        foreach(var remote in remotes.Values) if(remote.Owner == to) foreach(var said in remote.RpProps) given |= said.Key == item.Key && RpNewer((said.Touched, said.Host), (item.Touched, item.Host));
+        var above = item.Touched;
         foreach(var remote in remotes.Values) {
-            if(remote.Owner == to) continue;
+            if(remote.Owner == to || item.StillSay?.Contains(remote.Uid) == true) continue;
             for(var i = remote.RpProps.Count - 1; i >= 0; i--) {
                 var said = remote.RpProps[i];
-                if(said.Key != item.Key || RpNewer((item.Touched, item.Host), (said.Touched, said.Host))) continue;
-                remote.RpProps.RemoveAt(i);
-                remote.RpKnown?.Remove(said.Number);   // (a later "rps" mustn't bring it back)
+                if(said.Key != item.Key || said.Touched <= item.Touched) continue;
+                // (taken by the one it's held out to in the same moment: theirs, and theirs to refuse this)
+                if(given) remote.RpProps.RemoveAt(i); else above = Math.Max(above, said.Touched);
             }
         }
+        if(above > item.Touched) (item.Touched, item.Host) = (above + 1, rpHostName);
     }
 
     /// <summary>(Before anything of theirs is looked at) something you have, or somebody else has, that's in a pair's hand now: over to that.</summary>
@@ -285,6 +295,7 @@ public sealed partial class Plugin {
             else if(scene.TakenFor(take.Id) >= PropScene.HasAt) {
                 rpTaking = null;
                 if(!RpPassOn(item, me.Address, take.Side)) { scene.LetBe(take.Id); propDoings.Say("That didn't work."); return; }
+                item.StillSay = RpWhoSays(item.Key);
                 (item.From, item.Theirs, item.Said, item.Touched, item.Host) = (string.Empty, 0, 0, item.Touched + 1, rpHostName);
                 RpNote(item.Key, (item.Touched, item.Host));
                 // (as you hold one)
