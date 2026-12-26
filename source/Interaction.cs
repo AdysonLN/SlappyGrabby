@@ -112,6 +112,8 @@ public sealed partial class Plugin {
                 ((handButton[0] && handOfButton[0] == side) || (handButton[1] && handOfButton[1] == side));
             handClicked[side] = handDown[side] && !handWas[side];
         }
+        // (an elbow lets go before this frame's clicks are tried)
+        if(mouseOwner.Dragging == MouseOwner.Kind.HoldElbow) mouseOwner.HandButtons(handDown[0], handDown[1]);
     }
 
     /// <summary>Whether anyone's grabbed or slapped at all now, whatever's pressed.</summary>
@@ -141,7 +143,7 @@ public sealed partial class Plugin {
         }
         grabOverlayUp = held;
         if(!held) {
-            holdElbow = null;
+            mouseOwner.End(MouseOwner.Kind.HoldElbow);
             ResetSlidePick();
             if(press != null) {
                 Log.Trace("hands", $"let go: the grab key's off / not allowed now (enabled {config.Enabled}, hands running {HandsRunning}, combat {Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat]}, duty {InDuty})");
@@ -203,7 +205,7 @@ public sealed partial class Plugin {
         // (slap fights: the other hand's button down before this click's let go of - this one slaps now, the other's a press of its own)
         if(press is { Grabbing: false } click && grabOverlayUp && ObjectAlive(click.Target.Actor) && SlapRolled(click, now)) Release(now);
         // (an elbow of yours under the mouse, or in hand: the rest waits, held as it is)
-        if(mouseOwner.Dragging != MouseOwner.Kind.Lean && UpdateHoldElbow(mouse, group, now, draw)) {
+        if(UpdateHoldElbow(mouse, group, now, draw)) {
             ResetSlidePick();
             StopHandPreview();
             ImGui.InvisibleButton("##GrabbySlappyArea", viewport.Size, ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight);
@@ -1264,6 +1266,7 @@ public sealed partial class Plugin {
     }
 
     private void EndGrab() {
+        mouseOwner.End(MouseOwner.Kind.HoldElbow);
         if(press == null) return;
         if(press.Hands) ReleaseHands();
         foreach(var one in press.Pair is { } both ? new[] { press.Target, both } : new[] { press.Target }) {

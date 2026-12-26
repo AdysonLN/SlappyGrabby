@@ -316,6 +316,12 @@ internal static class Program {
         Check("sliding by the handle ignores the hand buttons", mouse.TryTake(lean) && !mouse.ByHand && mouse.HandButtons(false, false) == null && mouse.Owns(lean));
         mouse.Buttons(false, true);
         Check("letting go of the handle frees the mouse", mouse.Dragging == null);
+
+        var holding = new MouseOwner.Handle(MouseOwner.Kind.HoldElbow, sign.Who, 0);
+        Check("the right button takes the left elbow and keeps the sign off it", mouse.TryTakeByHand(holding, 1) && mouse.Side(holding.Kind) == 0 && !mouse.Allows(sign));
+        Check("releasing the grab button leaves its elbow held", mouse.HandButtons(false, true) == null && mouse.Owns(holding));
+        Check("the button steering the elbow lets it go", mouse.HandButtons(true, false) == holding && mouse.Dragging == null);
+        Check("a free elbow uses its own hand's button", mouse.TryTakeByHand(holding, 0) && mouse.HandButtons(false, true) == holding);
     }
 
     private static int Main() {

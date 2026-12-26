@@ -13,7 +13,6 @@ public sealed partial class Plugin {
     private const float HoldElbowEase = 14f;               // (a second: a pair's, as told 10 times a second, and yours going back)
     private const float HoldElbowSpeed = 240f;             // (...and no quicker than this, degrees a second)
 
-    private (int Side, int Button)? holdElbow;             // (the one in hand: whose arm, by which hand's button)
     private readonly ElbowPulls holdElbowPulls = new();
     private Vector2 holdElbowMouse;                        // (the mouse a frame ago)
     private (int Side, double At, Vector2 Mouse) holdElbowTap = (-1, 0, default);
@@ -75,15 +74,17 @@ public sealed partial class Plugin {
 
     /// <summary>True: an elbow's under the mouse or in hand - the rest of the grabbing waits.</summary>
     private bool UpdateHoldElbow(Vector2 mouse, bool group, double now, ImDrawListPtr draw) {
+        const MouseOwner.Kind kind = MouseOwner.Kind.HoldElbow;
         holdElbowLight = null;
-        if(!config.UseHands || SelfActor() is not { } me || !Root(me.Address, out var rootAt, out var rootTurn, out var rootScale)) { holdElbow = null; return false; }
+        if(mouseOwner.Dragging is { } drag && drag != kind) return false;
+        if(!config.UseHands || SelfActor() is not { } me || !Root(me.Address, out var rootAt, out var rootTurn, out var rootScale)) { mouseOwner.End(kind); return false; }
         Vector3 World(Vector3 model) => rootAt + Vector3.Transform(model * rootScale, rootTurn);
         Vector2? Screen(Vector3 world) => GameGui.WorldToScreen(world, out var at) || handleScreen.PhoneHandleProjection(world, out at, out _, out _) ? at : null;
         var scale = UiScale;
         var radius = 17 * scale;
         var moved = mouse - holdElbowMouse;
         holdElbowMouse = mouse;
-        if(holdElbow is { } had && (!handDown[had.Button] || !ElbowJoints(had.Side, out _, out _))) holdElbow = null;
+        if(mouseOwner.Side(kind) is >= 0 and var had && (!mouseOwner.Owns(kind, me.Address, had) || !ElbowJoints(had, out _, out _))) mouseOwner.End(kind);
         // (a grab with its button still down: no elbow in its way - only the other button takes one. Not while the grab's only just begun: that
         // button's a slap then)
         var holding = press is { Grabbing: true, Hands: true } grab && !SlapRolled(grab, now) ? grab.Button == ImGuiMouseButton.Right ? 1 : 0 : -1;
@@ -96,13 +97,13 @@ public sealed partial class Plugin {
         for(var side = 0; side < 2; side++) {
             if(!ElbowJoints(side, out var arm, out var idle) || idle && holding >= 0) continue;
             if(!MouseOffElbow(me.Address, side, World(arm.Shoulder), World(arm.Elbow), World(arm.Wrist), mouse, radius, Screen, out at2[side], out var off, out lit[side], out var along) || off >= least) continue;
-            if(idle && holdElbow == null && (off > 0 || !MouseOnArm(side))) continue;
+            if(idle && mouseOwner.Dragging == null && (off > 0 || !MouseOnArm(side))) continue;
             least = off;
             near = off <= 50 * scale ? side : -1;
             over = off <= 0 && grabOverlayUp ? side : -1;
             (overIdle, overAlong) = (idle, along);
         }
-        if(holdElbow == null)
+        if(mouseOwner.Dragging == null)
             for(var button = 0; button < 2; button++) {
                 if(!handClicked[button] || !grabOverlayUp) continue;
                 if(overIdle && button != over) continue;   // (the other hand's: it grabs the arm)
@@ -118,20 +119,20 @@ public sealed partial class Plugin {
                     SetElbow(side, idle, 0, true, group);
                     return true;
                 }
+                if(!mouseOwner.TryTakeByHand(new(kind, me.Address, side), button)) break;
                 holdElbowTap = (side, now, mouse);
-                holdElbow = (side, button);
                 holdElbowPulls.Take(taken, side, along, mouse - takenAt);
                 moved = Vector2.Zero;
                 if(press != null) press.Touch = null;      // (a hand on the skin: it stays there now, not after the mouse any more)
                 break;
             }
-        if(holdElbow is { } mine && ElbowJoints(mine.Side, out var held, out var free)) {
+        if(mouseOwner.Side(kind) is >= 0 and var mine && ElbowJoints(mine, out var held, out var free)) {
             if(press != null) press.StartMouse += moved;   // (what's held: pulled no further by this)
             if(!free && held.Room == null) holdElbowPulls.Kept(held.Swing);
             if(holdElbowPulls.Goes(moved != Vector2.Zero))
-                SetElbow(mine.Side, free, holdElbowPulls.Pulled(held, mouse, at => Screen(World(at)), EyeIn(rootAt, rootTurn, rootScale), scale, ImGui.GetIO().DeltaTime), false, group);
-            holdElbowLight = (mine.Side, 0, true, true);
-            if(!lit[mine.Side] || !HandleSeen(me.Address, mine.Side, PosePart.Elbow)) Circle(at2[mine.Side], 2);
+                SetElbow(mine, free, holdElbowPulls.Pulled(held, mouse, at => Screen(World(at)), EyeIn(rootAt, rootTurn, rootScale), scale, ImGui.GetIO().DeltaTime), false, group);
+            holdElbowLight = (mine, 0, true, true);
+            if(!lit[mine] || !HandleSeen(me.Address, mine, PosePart.Elbow)) Circle(at2[mine], 2);
             return true;
         }
         if(holding >= 0 || near < 0 || !grabOverlayUp) return false;

@@ -52,6 +52,7 @@ public sealed partial class Plugin {
     }
 
     private void FreeElbowsLetGo() {
+        mouseOwner.End(MouseOwner.Kind.HoldElbow);
         freeSwing[0] = freeSwing[1] = 0;
         foreach(var set in othersSwing.Values) set[0] = set[1] = 0;
         preGposeSwing = default;
@@ -79,7 +80,7 @@ public sealed partial class Plugin {
         void One(nint who) {
             if(who == 0 || !freeSwung.Add(who)) return;
             for(var side = 0; side < 2; side++)
-                SwingFreeElbow(who, side, config.Enabled ? FreeSwingOf(who, you, side) : 0, who == mouse && (grabOverlayUp || holdElbow != null) && held?[side] == null);
+                SwingFreeElbow(who, side, config.Enabled ? FreeSwingOf(who, you, side) : 0, who == mouse && (grabOverlayUp || mouseOwner.Dragging == MouseOwner.Kind.HoldElbow) && held?[side] == null);
         }
     }
 
@@ -144,7 +145,7 @@ public sealed partial class Plugin {
 
     /// <summary>(After everything that poses arms) yours that nothing else took: where they are, for the mouse.</summary>
     private unsafe void SeeFreeElbows() {
-        if(!grabOverlayUp && holdElbow == null) return;
+        if(!grabOverlayUp && mouseOwner.Dragging != MouseOwner.Kind.HoldElbow) return;
         var me = FreeElbowMouse(out var held);
         if(me == 0) return;
         var pose = Pose(me, out _);
