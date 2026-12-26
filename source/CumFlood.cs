@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
-using GameObjectStruct = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
 
 namespace GrabbySlappy;
 
@@ -248,7 +247,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The stream onto its tubes (end to end, unbroken but where it paused), the pools onto their blobs.</summary>
-    private unsafe void DrawFlood(nint me, double now, Vector3 mouth, bool known) {
+    private void DrawFlood(nint me, double now, Vector3 mouth, bool known) {
         CameraPosition(out var camera);
         // the stream, newest (at the hole) first: runs between the pauses
         using var lentPoints = Spare.List(out List<(Vector3 At, float Width)> pts);   // (all the runs, one after another)
@@ -271,15 +270,14 @@ public sealed partial class Plugin {
         }
         var anchor = known ? mouth : (Root(me, out var meAt, out _, out _) ? meAt : camera);
         for(var slot = 0; slot < FloodStreamSlots.Length; slot++) {
-            var pose = FloodStandIn(me, FloodStreamSlots[slot], CumLookOf(me), anchor, out var standAt, out var toModel, out var standScale);
-            if(pose == null) continue;
-            FoldBlobs(pose, 0, standAt, toModel, standScale, anchor);   // (the one cum model: its blobs not used here)
+            if(!StandInFor(me, FloodStreamSlots[slot], CumLookOf(me), anchor, 4f, CumSolid, out var stand)) continue;
+            FoldBlobs(stand, 0, anchor);   // (the one cum model: its blobs not used here)
             for(var tube = 0; tube < StrandTubes; tube++) {
                 var index = slot * StrandTubes + tube;
                 var have = index < tubes.Count ? tubes[index] : default;
                 for(var k = 0; k < StrandPoints; k++) {
                     var bone = tube * 5 + k;
-                    if(have.Count == 0) { PutTubeBone(pose, StrandBoneBase + bone, StrandModelSpacing, standAt, toModel, standScale, anchor, Quaternion.Identity, 0.0001f, k); continue; }
+                    if(have.Count == 0) { PutTubeBone(stand, StrandBoneBase + bone, StrandModelSpacing, anchor, Quaternion.Identity, 0.0001f, k); continue; }
                     var last = have.Count - 1;
                     var n = Math.Min(k, last);
                     var (at, width) = pts[have.From + n];
@@ -287,44 +285,20 @@ public sealed partial class Plugin {
                     // (its wide side to the camera - a falling stream seen full on, not edge on)
                     var turn = TowardCamera(at, along, camera, Vector3.Cross(along, Vector3.UnitX));
                     var grow = k <= last ? MathF.Max(width, 0.0001f) : 0.0001f;
-                    PutTubeBone(pose, StrandBoneBase + bone, StrandModelSpacing, standAt, toModel, standScale, at, turn, grow, k);
+                    PutTubeBone(stand, StrandBoneBase + bone, StrandModelSpacing, at, turn, grow, k);
                 }
             }
         }
         // the pools
         var poolAt = floodPools.Count > 0 ? floodPools[0].At : anchor;
-        var poolPose = FloodStandIn(me, FloodPoolSlot, CumLookOf(me), poolAt, out var pStandAt, out var pToModel, out var pStandScale);
-        if(poolPose != null) FoldTubes(poolPose, 0, pStandAt, pToModel, pStandScale, poolAt);   // (its strands not used here)
-        if(poolPose != null)
-            for(var k = 0; k < ShotPerStandIn; k++) {
-                if(k >= floodPools.Count) { PutShotBone(poolPose, k, pStandAt, pToModel, pStandScale, poolAt, Quaternion.Identity, new Vector3(0.0001f)); continue; }
-                var pool = floodPools[k];
-                var w = PoolRadius(pool) * Math.Min(1f, 0.4f + (float)(now - pool.Born) / 0.3f);
-                PutShotBone(poolPose, k, pStandAt, pToModel, pStandScale, pool.At, Quaternion.CreateFromAxisAngle(Vector3.UnitY, pool.Turn),
-                    new Vector3(w, MathF.Min(w * 0.05f, 0.9f), w * pool.Streak));
-            }
-    }
-
-    /// <summary>A flood stand-in: wanted, shown once its model's checked, faded as the others, put by the stream.</summary>
-    private unsafe FFXIVClientStructs.Havok.Animation.Rig.hkaPose* FloodStandIn(nint me, nint slot, string look, Vector3 spot, out Vector3 standAt, out Quaternion toModel, out float standScale) {
-        standAt = default; toModel = Quaternion.Identity; standScale = 1f;
-        WantLeashActor(me, slot, look);
-        var actor = LeashActorOf(me, slot);
-        if(actor == 0) return null;
-        var pose = MinionPose(actor, out var skeleton);
-        if(pose == null || skeleton == null) return null;
-        var ready = StandInChecked(me, slot);
-        if(((GameObjectStruct*)actor)->DrawObject is var shown && shown != null) {
-            if(shown->IsVisible != ready) shown->IsVisible = ready;
-            var model = (FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase*)shown;
-            var fade = CumSolid;
-            if(MathF.Abs(model->GetTransparency() - fade) > 0.005f) model->SetTransparency(fade);
+        if(!StandInFor(me, FloodPoolSlot, CumLookOf(me), poolAt, 4f, CumSolid, out var pools)) return;
+        FoldTubes(pools, 0, poolAt);   // (its strands not used here)
+        for(var k = 0; k < ShotPerStandIn; k++) {
+            if(k >= floodPools.Count) { PutShotBone(pools, k, poolAt, Quaternion.Identity, new Vector3(0.0001f)); continue; }
+            var pool = floodPools[k];
+            var w = PoolRadius(pool) * Math.Min(1f, 0.4f + (float)(now - pool.Born) / 0.3f);
+            PutShotBone(pools, k, pool.At, Quaternion.CreateFromAxisAngle(Vector3.UnitY, pool.Turn),
+                new Vector3(w, MathF.Min(w * 0.05f, 0.9f), w * pool.Streak));
         }
-        PlaceStandIn(actor, skeleton, spot, 4f);
-        var root = skeleton->Transform;
-        standAt = (Vector3)root.Position;
-        toModel = Quaternion.Inverse(root.Rotation);
-        standScale = MathF.Max(root.Scale.Y, 0.01f);
-        return pose;
     }
 }
