@@ -87,7 +87,7 @@ public sealed partial class Plugin {
         if(gone) Save();
     }
 
-    /// <summary>The edit a sign comes with (SignEditDefaults.cs).</summary>
+    /// <summary>The edit a sign comes with (SignTables.cs).</summary>
     internal static SignEditData UsualSignEdit(PlacedHand placed, Gesture kind, int side, bool phone) {
         var key = SignEditKey(kind, side, phone);
         if(placed.UsualOf == key) return placed.Usual;
