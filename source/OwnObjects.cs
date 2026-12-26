@@ -47,6 +47,7 @@ internal sealed class OwnCharacters(Func<ushort, nint> at, Action<ushort> hide, 
 
     private readonly object gate = new();
     private readonly List<Own> made = new(), going = new();
+    private readonly List<(Own[] Of, Action Then)> after = new();
 
     internal int Count { get { lock(gate) return made.Count; } }
     internal Own[] All { get { lock(gate) return made.ToArray(); } }
@@ -82,6 +83,29 @@ internal sealed class OwnCharacters(Func<ushort, nint> at, Action<ushort> hide, 
     /// <summary>(Every bone update) who has gone by themselves noticed; those hidden long enough taken away - or all of them.</summary>
     internal void Step(double now, bool all) {
         while(Due(now, all) is { } own) Delete(own);
+        while(Told() is { } then) then();
+    }
+
+    /// <summary>Done once everyone let go of by now is gone (in Step) - at once if nobody's still going: what they were drawn with is taken
+    /// away after them.</summary>
+    internal void OnceGone(Action then) {
+        lock(gate) {
+            going.RemoveAll(static g => g.Is == OwnIs.Gone);
+            if(going.Count > 0) { after.Add((going.ToArray(), then)); return; }
+        }
+        then();
+    }
+
+    private Action? Told() {
+        lock(gate) {
+            for(var i = 0; i < after.Count; i++) {
+                var (of, then) = after[i];
+                if(!Array.TrueForAll(of, static o => o.Is == OwnIs.Gone)) continue;
+                after.RemoveAt(i);   // (first, as above)
+                return then;
+            }
+            return null;
+        }
     }
 
     private Own? Due(double now, bool all) {

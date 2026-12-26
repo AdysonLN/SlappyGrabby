@@ -160,6 +160,25 @@ internal static class Program {
         for(var t = 5.0; t < 7; t += .016) s.Own.Step(t, false);
         Check("thirty made and removed: thirty deleted, nothing left", s.Deleted.Distinct().Count() == 30 && s.Deleted.Count == 30 && s.In.Count == 0 && s.Own.Count == 0);
 
+        s = new(); one = s.Make(10, 1); var told = new List<string>();
+        s.Own.OnceGone(() => told.Add("nobody going"));
+        s.Own.LetGo(one, 5, false); s.Own.OnceGone(() => told.Add($"{s.Deleted.Count} deleted"));
+        next = s.Make(11, 2); s.Own.LetGo(next, 5.2, false);
+        s.Own.Step(5.2, false); var early = told.Count;
+        s.Own.Step(5.31, false); s.Own.Step(5.6, false);
+        Check("its collection: gone after it, not before, once, and not kept for one let go of later", early == 1 && told.SequenceEqual(["nobody going", "1 deleted"]));
+
+        s = new(); one = s.Make(10, 1); next = s.Make(11, 2); told.Clear();
+        s.Own.LetGo(one, 5, false); s.Own.LetGo(next, 5.2, false); s.Own.OnceGone(() => told.Add($"{s.Deleted.Count}"));
+        s.In.Remove(11); s.Own.Step(5.25, false); early = told.Count; s.Own.Step(5.31, false);
+        Check("...waits for all of them, one that went by itself too", early == 0 && told.SequenceEqual(["1"]));
+
+        s = new(); one = s.Make(10, 1); told.Clear();
+        s.Own.LetGo(one, 5, true); s.Own.OnceGone(() => told.Add("at once"));
+        one = s.Make(10, 1); s.Own.LetGo(one, 6, false); s.Own.OnceGone(() => { told.Add("fails"); throw new Exception("invented"); }); s.Own.OnceGone(() => told.Add("still waiting"));
+        for(var i = 0; i < 3; i++) try { s.Own.Step(6, true); } catch(Exception) { }
+        Check("...unloading: at once, or with those still waiting. One that fails: not again, the next still done", told.SequenceEqual(["at once", "fails", "still waiting"]));
+
         s = new(); s.Own.LetGo(Own.None, 5, false); s.Own.LetGo(Own.None, 5, true);
         Check("none made: gone, and nothing's done", Own.None is { Is: OwnIs.Gone, Address: 0 } && s.Hidden.Count == 0 && s.Deleted.Count == 0);
 
@@ -257,6 +276,41 @@ internal static class BuiltPlugin {
             (inSlot[10], inSlot[11]) = (Ours, Theirs);
             h.Call("StopLead");
             return deleted.SequenceEqual([10]);
+        });
+        void Penumbra(List<string> deletes) => Headless.Plugins(new() {
+            ["DeleteTemporaryCollection"] = args => { deletes.Add($"{((Guid)args[0]!).ToString()[..1]} with {string.Join(",", deleted)} deleted"); return 0; } });
+        object Collections(Headless h) {
+            var look = Headless.New("ActorLook", ("Collection", new Guid(0x10000000, 0, 0, new byte[8])));
+            var actor = Headless.New("ActorOne", ("Own", Made(h, 10, Ours)), ("Look", look), ("Drawn", true));
+            h.Put("actors", actor);
+            h.Put("leashActors", new object[] { Ours, 0 }, Headless.New("LeashActor", ("Own", Made(h, 12, Theirs)), ("Stage", 2)));
+            h["leashCollection"] = new Guid(0x20000000, 0, 0, new byte[8]);
+            h.Put("leashSkinCollections", "classic", new Guid(0x20000000, 0, 0, new byte[8]), "gold", new Guid(0x30000000, 0, 0, new byte[8]));
+            (inSlot[10], inSlot[12]) = (Ours, Theirs);
+            return Headless.Field(h.Get("ownObjects")!.GetType(), "characters")!.GetValue(h.Get("ownObjects"))!;
+        }
+        Case("no bone update: characters go at once, their Penumbra collections right after each", h => {
+            var deletes = new List<string>(); Penumbra(deletes);
+            try {
+                Collections(h);
+                h.Call("ActorRemove", Ours);
+                h.Call("RemoveAllLeashActors");
+                return deletes.Order().SequenceEqual(["1 with 10 deleted", "2 with 10,12 deleted", "3 with 10,12 deleted"]);
+            } finally { Headless.Plugins(null); }
+        });
+        Case("one still going: the collections wait for it, and go with it", h => {
+            var deletes = new List<string>(); Penumbra(deletes);
+            try {
+                var own = Collections(h);
+                // (one let go of while there was a bone update)
+                inSlot[11] = OursToo;
+                own.GetType().GetMethod("LetGo", Headless.Any)!.Invoke(own, [Made(h, 11, OursToo), 0d, false]);
+                h.Call("ActorRemove", Ours);
+                h.Call("RemoveAllLeashActors");
+                var before = deletes.Count;
+                own.GetType().GetMethod("Step", Headless.Any)!.Invoke(own, [1d, false]);
+                return before == 0 && deletes.Order().SequenceEqual(["1 with 10,12,11 deleted", "2 with 10,12,11 deleted", "3 with 10,12,11 deleted"]);
+            } finally { Headless.Plugins(null); }
         });
         Case("a copy whose slot somebody else has: gone, not followed, and they're not deleted", h => {
             var own = Made(h, 10, Gone);

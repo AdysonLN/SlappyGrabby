@@ -61,6 +61,10 @@ internal sealed class OwnObjects(Func<bool> hooked, Func<double> now) {
     internal void LetGo(Own own) =>
         characters.LetGo(own, now(), objectsGoing || !hooked());   // (no hook: nothing would ever empty the queue)
 
+    /// <summary>Done once all let go of by now are gone. Their Penumbra collections go this way: never while something's still drawn with
+    /// them - nor in the tick they were made in (Penumbra fills a new one in its next tick, and said "no cache exists" of one gone by then).</summary>
+    internal void OnceGone(Action then) => characters.OnceGone(then);
+
     /// <summary>One of ours let go of - hidden, and there a moment still.</summary>
     internal bool ObjectGoing(nint obj) => characters.Going(obj);
 

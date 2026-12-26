@@ -381,16 +381,18 @@ public sealed partial class Plugin {
         } catch(Exception ex) { Log.Warning($"[actor] no name for it: {ex}"); return false; }
     }
 
-    /// <summary>An actor's look from a file taken off again: its sizes and collection gone, its files deleted.</summary>
+    /// <summary>An actor's look from a file taken off again: its sizes gone - and, once an actor let go of before this is gone too, its
+    /// collection and its files.</summary>
     private void ActorLookDrop(ActorOne actor) {
         if(actor.Look is not { } look) return;
         actor.Look = null;
         if(look.Sizes != Guid.Empty)
             try { Interface.GetIpcSubscriber<Guid, int>("CustomizePlus.Profile.DeleteTemporaryProfileByUniqueId").InvokeFunc(look.Sizes); } catch(Exception) { }
-        if(look.Collection != Guid.Empty)
-            try { PenumbraFunc<Guid, int>("Penumbra.DeleteTemporaryCollection.V5", look.Collection); } catch(Exception) { }
-        var folder = look.Folder;
-        Background.Surely("actor's look deleted", () => McdfReader.DeleteFolder(folder), look.Reading);
+        ownObjects.OnceGone(() => {
+            if(look.Collection != Guid.Empty)
+                try { PenumbraFunc<Guid, int>("Penumbra.DeleteTemporaryCollection.V5", look.Collection); } catch(Exception) { }
+            Background.Surely("actor's look deleted", () => McdfReader.DeleteFolder(look.Folder), look.Reading);
+        });
     }
 
     /// <summary>What Glamourer keeps for a name of ours forgotten: an actor given that name later doesn't come up in it.</summary>
@@ -409,16 +411,16 @@ public sealed partial class Plugin {
         ActorHandsDrop(actor);
         gposeHands.Remove(actor.Address);
         othersSwing.TryRemove(actor.Address, out _);
+        ownObjects.LetGo(actor.Own);
         ActorLookDrop(actor);
         GlamourerForget(actor.Name);
         actors.Remove(actor);
         ActorsChanged();
-        ownObjects.LetGo(actor.Own);
     }
 
     /// <summary>(The plugin going or turned off, logged out) every actor gone, and what their looks took with them.</summary>
     private void ActorsRemoveAll() {
-        foreach(var actor in actors.ToArray()) { ActorLookDrop(actor); GlamourerForget(actor.Name); ownObjects.LetGo(actor.Own); }
+        foreach(var actor in actors.ToArray()) { ownObjects.LetGo(actor.Own); ActorLookDrop(actor); GlamourerForget(actor.Name); }
         actors.Clear();
         ActorsChanged();
     }
@@ -434,7 +436,7 @@ public sealed partial class Plugin {
             var a = actors[i];
             if(!a.Own.There) { ActorLookDrop(a); actors.RemoveAt(i); changed = true; continue; }
             var waits = UpdateActorLook(a);
-            if(a.Failed) { actorSaid = a.Note; ActorLookDrop(a); actors.RemoveAt(i); ownObjects.LetGo(a.Own); changed = true; continue; }
+            if(a.Failed) { actorSaid = a.Note; ownObjects.LetGo(a.Own); ActorLookDrop(a); actors.RemoveAt(i); changed = true; continue; }
             var obj = (GameObjectStruct*)a.Address;
             var chara = (CharacterStruct*)a.Address;
             if(!a.Drawn && !waits) { obj->EnableDraw(); a.Drawn = true; }
@@ -724,7 +726,7 @@ public sealed partial class Plugin {
                     look.Collection = collection;
                     var added = PenumbraFunc<string, Guid, Dictionary<string, string>, string, int, int>("Penumbra.AddTemporaryMod.V5", ActorModTag, collection, look.Read.Redirects, look.Read.Manipulations, 0);
                     var assigned = PenumbraFunc<Guid, int, bool, int>("Penumbra.AssignTemporaryCollection.V5", collection, index, true);
-                    Log.Warning($"[actor] {look.Read.Redirects.Count} files of the look given to Penumbra: mod {added}, collection {assigned} (0: taken)");
+                    Log.Warning($"[actor] {look.Read.Redirects.Count} files of the look given to Penumbra: mod {added}, collection {collection} {assigned} (0: taken)");
                     if(added != 0 || assigned != 0) actor.Note = $"Penumbra didn't take its mods ({added}/{assigned}).";
                     // (locked into your animation already - made you again: your animation mods on its new collection too)
                     actor.AnimsLent = false;

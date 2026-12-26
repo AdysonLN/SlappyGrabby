@@ -643,12 +643,9 @@ public sealed partial class Plugin {
 
     private void RemoveAllLeashActors() {
         foreach(var (key, a) in leashActors.ToList()) RemoveLeashActor(key, a);
-        try {
-            if(leashCollection != Guid.Empty) PenumbraFunc<Guid, int>("Penumbra.DeleteTemporaryCollection.V5", leashCollection);
-            foreach(var collection in leashSkinCollections.Values)   // (the classic skin's is leashCollection itself: gone already)
-                if(collection != leashCollection) PenumbraFunc<Guid, int>("Penumbra.DeleteTemporaryCollection.V5", collection);
-            if(leashModAll) PenumbraFunc<string, int, int>("Penumbra.RemoveTemporaryModAll.V5", LeashModTag, 99);
-        } catch(Exception) { }
+        var collections = leashSkinCollections.Values.Append(leashCollection).Distinct().ToArray();   // (the classic skin's is leashCollection itself)
+        ownObjects.OnceGone(() => { foreach(var collection in collections) DropLeashCollection(collection); });
+        try { if(leashModAll) PenumbraFunc<string, int, int>("Penumbra.RemoveTemporaryModAll.V5", LeashModTag, 99); } catch(Exception) { }
         leashModAll = false;
         leashCollection = Guid.Empty;
         leashSkinCollections.Clear();
