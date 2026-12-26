@@ -37,6 +37,7 @@ internal static class Program {
         if(write) File.WriteAllLines(file, said);
         var were = File.ReadAllLines(file);
         var failed = 0;
+        if(!FailuresExpire()) { Console.WriteLine("FAIL loose models: how long a failure stops a prop test"); failed++; }
         if(!PlainModels()) { Console.WriteLine("FAIL plain models: toggle, loading, retry or cleanup"); failed++; }
         for(var i = 0; i < Math.Max(were.Length, said.Count); i++) {
             var (was, now) = (were.ElementAtOrDefault(i), said.ElementAtOrDefault(i));
@@ -320,6 +321,21 @@ internal static class Program {
     private static unsafe void Drawn(nint actor, nint model) => ((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)actor)->DrawObject = (FFXIVClientStructs.FFXIV.Client.Graphics.Scene.DrawObject*)model;
     private static unsafe string At(nint model) { var its = ((FFXIVClientStructs.FFXIV.Client.Graphics.Scene.DrawObject*)model)->Object; return $"at {its.Position.X} {its.Position.Y} {its.Position.Z}, {its.Scale.X} times"; }
     private static unsafe object Skeleton(nint skeleton) => Pointer.Box((void*)skeleton, typeof(FFXIVClientStructs.FFXIV.Client.Graphics.Render.Skeleton*));
+
+    // ---- a later prop test, neither look asked for again
+
+    private static bool FailuresExpire() {
+        Start();
+        var now = 30d;
+        Headless.Set(h.Get("looseModels")!, "<clock>P", (Func<double>)(() => now));
+        Ask("LooseFails", "gold", 0d, "not loaded");
+        Ask("LooseFails", "silver", 1d, "not loaded");
+        Ask("UpdateLoose");
+        if((int)Ask("get_LooseFailures")! != 1 || !(bool)Ask("LooseFailed", "silver")!) return false;
+        now = 31;
+        Ask("UpdateLoose");
+        return (int)Ask("get_LooseFailures")! == 0;
+    }
 
     // ---- one bone while it stands there
 

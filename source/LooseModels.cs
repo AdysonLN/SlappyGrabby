@@ -188,6 +188,8 @@ internal sealed class LooseModels(OwnObjects own, Func<double> clock, Func<int> 
         if(own.AllGoing) return;                                 // (unloading: all of them go at once, none made any more - PropModels.End)
         var now = clock();
         try {
+            // (a later prop test counts these even if nobody's asked for that look again)
+            if(looseBad.Count > 0) foreach(var (look, till) in looseBad) if(now >= till) looseBad.Remove(look);
             own.CountSkeletons(this, looks.Tested);
             LooseGiveBack(now);
             if(loose.Count > 0) StepLoose(now);
