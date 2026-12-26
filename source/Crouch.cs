@@ -14,11 +14,10 @@ namespace GrabbySlappy;
 /// <param name="legs">Puts somebody's legs that far down, in the bone update. The last: every bone put back as the game had it first.</param>
 /// <param name="clock">Seconds.</param>
 internal sealed class Crouching(Crouching.People people, Action<nint, float, bool> legs, Func<double> clock) {
-    /// <param name="You">Your own character, not a copy.</param>
     /// <param name="Acting">Who you are now: in GPose, who you pose as.</param>
     /// <param name="Actors">Actors of your own.</param>
-    /// <param name="PairOf">Whose hands and legs somebody's are, if a pair's. A copy's: theirs.</param>
-    internal readonly record struct People(Func<nint> You, Func<nint> Acting, Func<bool> GPosing, Func<ActorOne[]> Actors, Dictionary<string, RemotePlayer> Pairs, Func<nint, RemotePlayer?> PairOf);
+    /// <param name="Pair">How far down a pair is, as they send it. A copy of one: as they are. Anybody else: 0.</param>
+    internal readonly record struct People(Func<nint> Acting, Func<ActorOne[]> Actors, Func<nint, float> Pair);
 
     // (0 to Squat: squatting, the feet flat - straight down, the knees bending, right down into a deep squat; to
     // Sat: down on the knees - as low as the squat left them, sat back onto the heels from there; to Most:
@@ -57,7 +56,7 @@ internal sealed class Crouching(Crouching.People people, Action<nint, float, boo
     private float yours;                 // (0: standing - 1: sat right back on the heels)
     // (GPose: each actor posed there keeps how far down it was put - the one you've picked is the one the wheel moves)
     private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, float> gposeLevels = new();
-    private nint wheelFor;
+    private nint self, wheelFor;     // (your own character, not a copy; and whose the wheel is)
     private bool wasGposing;
     private nint selfCopy;      // (GPose: your own copy there - its crouch is yours again on the way out)
     // (how far down your legs are when it isn't the crouch key that has them, as a level of its wheel - KissLegs.cs)
@@ -72,7 +71,8 @@ internal sealed class Crouching(Crouching.People people, Action<nint, float, boo
     /// <summary>(Every frame, the UI's, before the wheel) who it has: into GPose and out again, another one picked there. Each keeps how far down they are.</summary>
     /// <param name="self">Your own character, <paramref name="who"/>: who you pose as (0: nobody). <paramref name="copy"/>: your own copy in GPose, 0 while it isn't there.</param>
     internal void Whose(nint self, nint who, nint copy) {
-        var gposing = people.GPosing();
+        this.self = self;
+        var gposing = Client.IsGPosing;
         // (GPose, another actor picked: the one before stays down as it was - the wheel has this one's, from where it is)
         if(gposing) {
             // (just in: your actors as far down as their panel had them - GPose's wheel has them from there)
@@ -113,18 +113,18 @@ internal sealed class Crouching(Crouching.People people, Action<nint, float, boo
     /// <summary>Whose the wheel's level is: yours - in GPose, who you pose as (picked only just: still the one before's, till
     /// the crouch key's next looked at; just in: yours, going on as your own actor's).</summary>
     private nint WheelFor() =>
-        !people.GPosing() || wheelFor == 0 || wheelFor == people.You() ? people.Acting() : wheelFor;
+        !Client.IsGPosing || wheelFor == 0 || wheelFor == self ? people.Acting() : wheelFor;
 
     private ActorOne? ActorAt(nint who) { foreach(var a in people.Actors()) if(a.Address == who) return a; return null; }
 
     /// <summary>How far down somebody is by hand: you, a pair, an actor of yours, anyone posed in GPose.</summary>
     internal float Level(nint actor) =>
-        actor != 0 && WheelFor() == actor ? yours : people.GPosing() && gposeLevels.TryGetValue(actor, out var posed) ? posed :
-        actor == 0 ? 0f : ActorAt(actor) is { } mine ? mine.Crouch : people.PairOf(actor)?.Crouch ?? 0f;
+        actor != 0 && WheelFor() == actor ? yours : Client.IsGPosing && gposeLevels.TryGetValue(actor, out var posed) ? posed :
+        actor == 0 ? 0f : ActorAt(actor) is { } mine ? mine.Crouch : people.Pair(actor);
 
     /// <summary>How far down an actor of yours is - in GPose, as GPose has it (posed as: the wheel's own).</summary>
     internal float LevelOf(ActorOne a) =>
-        !people.GPosing() ? a.Crouch : WheelFor() == a.Address ? yours : gposeLevels.TryGetValue(a.Address, out var posed) ? posed : 0f;
+        !Client.IsGPosing ? a.Crouch : WheelFor() == a.Address ? yours : gposeLevels.TryGetValue(a.Address, out var posed) ? posed : 0f;
 
     /// <summary>In GPose, how far down one there is that the wheel doesn't have now. Null: standing.</summary>
     internal float? GposeLevel(nint actor) => gposeLevels.TryGetValue(actor, out var posed) ? posed : null;
@@ -133,7 +133,7 @@ internal sealed class Crouching(Crouching.People people, Action<nint, float, boo
     internal void Set(nint who, float level) {
         if(ActorAt(who) is { } mine) {
             mine.Crouch = level;
-            if(!people.GPosing()) return;
+            if(!Client.IsGPosing) return;
         }
         if(WheelFor() == who) yours = level;
         else if(level > 0.001f) gposeLevels[who] = level;
@@ -156,9 +156,9 @@ internal sealed class Crouching(Crouching.People people, Action<nint, float, boo
 
     internal string State() => yours > 0.001f ? FormattableString.Invariant($",\"cr\":{yours:0.##}") : string.Empty;
 
-    internal static void Receive(RemotePlayer remote, JsonElement d) {
-        remote.Crouch = d.TryGetProperty("cr", out var level) && level.ValueKind == JsonValueKind.Number && level.TryGetSingle(out var down) && float.IsFinite(down) ? Math.Clamp(down, 0f, Top) : 0f;
-    }
+    /// <summary>How far down a pair says they are.</summary>
+    internal static float Read(JsonElement d) =>
+        d.TryGetProperty("cr", out var level) && level.ValueKind == JsonValueKind.Number && level.TryGetSingle(out var down) && float.IsFinite(down) ? Math.Clamp(down, 0f, Top) : 0f;
 
     /// <summary>How far down, as legs: squatting lower and lower (the feet flat, the body straight down - not leant, not
     /// moved back) right down into a deep squat - then on both knees, as low as that, and sat back on the heels.</summary>
@@ -217,13 +217,21 @@ internal sealed class Crouching(Crouching.People people, Action<nint, float, boo
         early.Add(who);
     }
 
-    /// <summary>(After the kisses) everybody who hasn't been seen to yet.</summary>
-    internal void Apply() {
+    /// <summary>(After the kisses) you, if you haven't been seen to yet. The pairs next, then the others.</summary>
+    internal void ApplyYou() {
         var me = people.Acting();
         if(me != 0 && !early.Contains(me)) One(me, yours);
-        foreach(var remote in people.Pairs.Values)
-            if(remote.Owner != 0 && Presence.Has(remote.Owner) && !early.Contains(remote.Owner)) One(remote.Owner, remote.Crouch);
-        var gposing = people.GPosing();
+    }
+
+    /// <summary>...a pair.</summary>
+    internal void ApplyPair(nint who, float level) {
+        if(who != 0 && Presence.Has(who) && !early.Contains(who)) One(who, level);
+    }
+
+    /// <summary>...and whoever GPose or an actor's panel has down.</summary>
+    internal void ApplyOthers() {
+        var me = people.Acting();
+        var gposing = Client.IsGPosing;
         if(gposing)
             foreach(var (actor, level) in gposeLevels)
                 if(Presence.Has(actor) && !early.Contains(actor) && me != actor) One(actor, level);

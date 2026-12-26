@@ -27,26 +27,23 @@ internal static class Program {
     /// <summary>A crouching of its own, with whoever a case says is there.</summary>
     private sealed class Down {
         private readonly object it;
-        internal nint You = Me.Address, Acting = Me.Address;
-        internal bool GPosing;
+        internal nint Acting = Me.Address;
+        internal bool GPosing { set => Headless.Answer("IClientState.IsGPosing", _ => value); }
         internal double Now = 100;
-        internal readonly object Actor = Headless.New("ActorOne", ("Index", 5), ("Address", Mine.Address)), Pair = Headless.New("RemotePlayer", ("Uid", "TESTAPAL22"), ("Owner", Pal.Address));
+        internal float Pair;
+        internal readonly object Actor = Headless.New("ActorOne", ("Index", 5), ("Address", Mine.Address));
         /// <summary>Whose legs were put how far down, in that order: "+" from the start, before the hands.</summary>
         internal readonly List<string> Legs = [];
 
         internal Down() {
             var people = Its.GetNestedType("People", Headless.Any)!;
-            var made = people.GetConstructors(Headless.Any).Single(c => c.GetParameters().Length == 6);
-            var of = made.GetParameters().Select(p => p.ParameterType).ToArray();
-            var actors = Array.CreateInstance(of[3].GetGenericArguments()[0].GetElementType()!, 1);
+            var made = people.GetConstructors(Headless.Any).Single(c => c.GetParameters().Length == 3);
+            var ofActors = made.GetParameters()[1].ParameterType;
+            var actors = Array.CreateInstance(ofActors.GetGenericArguments()[0].GetElementType()!, 1);
             actors.SetValue(Actor, 0);
-            var pairs = (IDictionary)Activator.CreateInstance(of[4])!;
-            pairs["TESTAPAL22"] = Pair;
-            var who = Expression.Parameter(typeof(nint));
-            Func<nint, object?> pairOf = at => at == Pal.Address ? Pair : null;
+            GPosing = false;
             it = Its.GetConstructors(Headless.Any).Single(c => !c.IsStatic).Invoke([
-                made.Invoke([(Func<nint>)(() => You), (Func<nint>)(() => Acting), (Func<bool>)(() => GPosing), Expression.Lambda(of[3], Expression.Constant(actors)).Compile(), pairs,
-                    Expression.Lambda(of[5], Expression.Convert(Expression.Invoke(Expression.Constant(pairOf), who), of[5].GetGenericArguments()[1]), who).Compile()]),
+                made.Invoke([(Func<nint>)(() => Acting), Expression.Lambda(ofActors, Expression.Constant(actors)).Compile(), (Func<nint, float>)(at => at == Pal.Address ? Pair : 0)]),
                 (Action<nint, float, bool>)((at, level, first) => Legs.Add(FormattableString.Invariant($"{Name(at)} {level:0.##}{(first ? "+" : "")}"))), (Func<double>)(() => Now)]);
         }
 
@@ -57,15 +54,17 @@ internal static class Program {
         internal string All => string.Join(", ", ((IEnumerable)Do("All")!).Cast<(nint Actor, float Level)>().Select(o => FormattableString.Invariant($"{Name(o.Actor)} {o.Level:0.##}")).Order());
 
         /// <summary>A frame of the UI's: whose the wheel is.</summary>
-        internal void Frame(IPlayerCharacter acting, bool copy = false) { Acting = acting.Address; Do("Whose", You, Acting, copy ? Copy.Address : (nint)0); }
+        internal void Frame(IPlayerCharacter acting, bool copy = false) { Acting = acting.Address; Do("Whose", Me.Address, Acting, copy ? Copy.Address : (nint)0); }
         /// <summary>A bone update: these first, then everybody.</summary>
         internal string Bones(params IPlayerCharacter[] first) {
             Legs.Clear();
             Do("Begin");
             foreach(var who in first) Do("FirstIfDown", who.Address);
-            Do("Apply");
+            Rest();
             return string.Join(", ", Legs);
         }
+        /// <summary>(As CrouchAfterKisses in Frame.cs.)</summary>
+        internal void Rest() { Do("ApplyYou"); Do("ApplyPair", Pal.Address, Pair); Do("ApplyOthers"); }
     }
 
     private static string Name(nint at) => at == Me.Address ? "you" : at == Pal.Address ? "pair" : at == Copy.Address ? "copy" : at == Mine.Address ? "actor" : at == Posed.Address ? "posed" : at == 0 ? "nobody" : "?";
@@ -147,20 +146,17 @@ internal static class Program {
             d.Frame(Me);
             d.Do("Turn", -4f);
             d.Do("Set", Mine.Address, .7f);
-            using var said = JsonDocument.Parse("{\"cr\":1.25}");
-            Its.GetMethod("Receive", Headless.Any)!.Invoke(null, [d.Pair, said.RootElement]);
+            d.Pair = 1.25f;
             Is(wrong, "levels", (d.Level(Me), d.Level(Mine), d.Level(Pal), d.Level(Posed)), (.2f, .7f, 1.25f, 0f));
             Is(wrong, "their panel", d.Panel, .7f);
             Is(wrong, "sent", d.Do("State"), ",\"cr\":0.2");
             d.Do("Stand");
             Is(wrong, "stood up", (d.Level(Me), d.Level(Mine), (string)d.Do("State")!), (0f, .7f, ""));
         });
-        foreach(var (said, heard) in new[] { ("{}", 0f), ("{\"cr\":-3}", 0f), ("{\"cr\":99}", 2.26f), ("{\"cr\":\"1\"}", 0f), ("{\"cr\":1e99}", 0f) })
-            Case($"a pair sends {said}", (d, wrong) => {
-                Headless.Set(d.Pair, "Crouch", .5f);
+        foreach(var (said, heard) in new[] { ("{}", 0f), ("{\"cr\":1.25}", 1.25f), ("{\"cr\":-3}", 0f), ("{\"cr\":99}", 2.26f), ("{\"cr\":\"1\"}", 0f), ("{\"cr\":1e99}", 0f) })
+            Case($"a pair sends {said}", (_, wrong) => {
                 using var state = JsonDocument.Parse(said);
-                Its.GetMethod("Receive", Headless.Any)!.Invoke(null, [d.Pair, state.RootElement]);
-                Is(wrong, "level", MathF.Round((float)Of(d.Pair, "Crouch")!, 3), heard);
+                Is(wrong, "level", MathF.Round(Static<float>("Read", state.RootElement), 3), heard);
             });
 
         // ---- into GPose and out again
@@ -216,7 +212,7 @@ internal static class Program {
 
         // ---- the bone update
         Case("everybody who's down is posed once, whoever's asked for early first", (d, wrong) => {
-            Headless.Set(d.Pair, "Crouch", 1f);
+            d.Pair = 1;
             d.Panel = .7f;
             d.Do("Set", Me.Address, .5f);
             Is(wrong, "posed", d.Bones(), "you 0.5, pair 1, actor 0.7");
@@ -250,7 +246,7 @@ internal static class Program {
             d.Do("Begin");
             d.Do("DownOnce", Me.Address);
             d.Do("DownOnce", Me.Address);
-            d.Do("Apply");
+            d.Rest();
             Is(wrong, "posed", string.Join(", ", d.Legs), "you 0.5");
         });
 

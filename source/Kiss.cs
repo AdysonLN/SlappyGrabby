@@ -520,7 +520,7 @@ public sealed partial class Plugin {
     private void KissAfter() {
         using(Time("kiss: oral")) ApplyOral();
         HeadTrace("oral");
-        using(Time("kiss: crouch")) crouching.Apply();
+        using(Time("kiss: crouch")) CrouchAfterKisses();
         HeadTrace("crouch");
         using(Time("kiss: tits")) ApplyTits();   // (after the crouch: its bob on top of it - the crouch would set the back and head again)
         HeadTrace("tits");

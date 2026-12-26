@@ -561,7 +561,7 @@ public sealed partial class Plugin {
         Part("sign", static (p, r, d) => p.ReceiveSign(r, d));
         Part("elbows", static (_, r, d) => ReceiveFreeElbow(r, d));
         Part("face", static (p, r, d) => p.ReceiveFace(r, d));
-        Part("crouch", static (_, r, d) => Crouching.Receive(r, d));
+        Part("crouch", static (_, r, d) => r.Crouch = Crouching.Read(d));
         Part("dangle", static (_, r, d) => ReceiveDangle(r, d));
         Part("jiggle", static (_, r, d) => ReceiveJiggle(r, d));
         Part("react", static (_, r, d) => ReceiveReact(r, d));

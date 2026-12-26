@@ -499,4 +499,11 @@ public sealed partial class Plugin {
         foreach(var (who, t) in tipsies) if((t.Drunk > 0 || t.High > 0 || t.Top > 0) && !LeansOn(who)) crouching.FirstIfDown(who);   // (drunk: down first, then swaying from there - RpTipsyBody.cs)
         LowerPhoneHolders();   // (a phone out: held from where the crouch has them - PhoneCrouch.cs)
     }
+
+    /// <summary>(The bone update, after the kisses) everybody else who's down by hand.</summary>
+    private void CrouchAfterKisses() {
+        crouching.ApplyYou();
+        foreach(var remote in remotes.Values) crouching.ApplyPair(remote.Owner, remote.Crouch);
+        crouching.ApplyOthers();
+    }
 }
