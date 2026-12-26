@@ -275,7 +275,7 @@ public sealed partial class Plugin {
                 new("receiver shoot", UpdateReceiverShoot),
                 new("carry", UpdateCarry),
                 new("tail drag", UpdateTailDrag),
-                new("kiss", UpdateKiss),
+                new("kiss", () => kissControls.UpdateKiss(CapturingKey != 0, actorsShown)),
                 new("hug", hugging.Update),
                 new("dps rest hands", UpdateDpsRest),
                 new("crouch", UpdateCrouch),
@@ -324,7 +324,7 @@ public sealed partial class Plugin {
                 new("prop offers", DrawRpOffers),
                 new("passed out bubble", passedOutBubble.Draw),
                 new("face pose export", facePose.Update),
-                new("interaction", () => { selfTargeting = Targets.Target != null || Targets.SoftTarget != null; if(fightMe.Down || PassedOut.Me || drool.UpdateDroolPick() || signGizmoBusy) return; if(!UpdateDpsPick() && !UpdatePenisTipPick() && !fluidPick.UpdateFluidPick() && !UpdateLipsPick() && !cumAim.UpdateCumAim() && !UpdateNippleSpot() && !UpdateMinionSpot() && !UpdateLeashSpot() && !UpdateLeashClick() && !UpdateYankClick()) UpdateInteractionAs(); }, EndGrab),
+                new("interaction", () => { selfTargeting = Targets.Target != null || Targets.SoftTarget != null; if(fightMe.Down || PassedOut.Me || drool.UpdateDroolPick() || signGizmoBusy) return; if(!UpdateDpsPick() && !UpdatePenisTipPick() && !fluidPick.UpdateFluidPick() && !kissControls.UpdateLipsPick() && !cumAim.UpdateCumAim() && !UpdateNippleSpot() && !UpdateMinionSpot() && !UpdateLeashSpot() && !UpdateLeashClick() && !UpdateYankClick()) UpdateInteractionAs(); }, EndGrab),
                 new("zoom lock", UpdateZoomLock),
                 new("hand debug", DrawHandDebug),
                 new("action watch", WatchActions, () => ActionWatch.Now?.Forget()),   // (what goes on this frame, for the support log - Doings.cs)
@@ -587,7 +587,7 @@ public sealed partial class Plugin {
 
     /// <summary>The DPS mouth leans just like a kiss, so even without a kiss the rest still runs.</summary>
     private void ApplyKiss() {
-        if(PoseKisses()) headWatch.Trace("kiss");
+        if(kissing.PoseKisses(soundPlayer)) headWatch.Trace("kiss");
         using(Time("kiss: oral")) ApplyOral();
         headWatch.Trace("oral");
         using(Time("kiss: crouch")) CrouchAfterKisses();
@@ -598,15 +598,15 @@ public sealed partial class Plugin {
         headWatch.Trace("legs");
         using(Time("kiss: phones after")) ApplyPhonesLate();
         using(Time("kiss: hands after")) {
-            if(KissMoved.Count > 0 && scene.Carries.Count > 0) {
+            if(kissBones.Moved.Count > 0 && scene.Carries.Count > 0) {
                 using var lent = Spare.Set(out HashSet<nint> changed);
-                try { carryPoser.HandsAfterKiss(KissMoved, changed); }
-                finally { foreach(var who in changed) MarkDone(who); }   // (keep the ones done even if a later pair failed)
+                try { carryPoser.HandsAfterKiss(kissBones.Moved, changed); }
+                finally { foreach(var who in changed) kissBones.MarkDone(who); }   // (keep the ones done even if a later pair failed)
             }
             HandsAfterKiss();
         }
         headWatch.Trace("hands-after");
-        using(Time("kiss: record")) KissRecord();
+        using(Time("kiss: record")) kissBones.KissRecord();
     }
 
     /// <summary>(The bone update, after the kisses) everybody else who's down by hand.</summary>

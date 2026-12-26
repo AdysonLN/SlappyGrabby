@@ -25,8 +25,8 @@ filled anew each frame, or each time it's worked out:
   Plugin.gposeOthersTaken
   Plugin.handsPosedNow
   Plugin.jointLimitActors
-  Plugin.kissSeen
-  Plugin.kissDone
+  Kissing.kissSeen
+  KissBones.kissDone
   Stances.legMeasure
   Plugin.leadPresent
   Plugin.leashCancelled

@@ -289,17 +289,17 @@ internal static class Program {
         foreach(var (what, mine, theirs, legs) in new[] { ("two as tall as each other kiss", 1f, 1f, true), ("a tall one kisses a small one", 1.12f, .88f, true), ("a small one kisses a tall one", .88f, 1.12f, true), ("two kiss, no legs", 1f, .9f, false) }) {
             var two = new Two(mine, theirs);
             Through(what, two, t => {
-                h["kissPosed"] = false;
-                h.Call("KissPose", t.Mine.Address, t.Theirs.Address, -2, MathF.Min(1, t.Time * 3), new Vector2(4 * MathF.Sin(t.Frame * .1f), 0), legs);
-                t.Leant = (bool)h.Get("kissPosed")!;
+                h["kissing.kissPosed|kissPosed"] = false;
+                h.Call("kissing.KissPose|KissPose", t.Mine.Address, t.Theirs.Address, -2, MathF.Min(1, t.Time * 3), new Vector2(4 * MathF.Sin(t.Frame * .1f), 0), legs);
+                t.Leant = (bool)h.Get("kissing.kissPosed|kissPosed")!;
             }, then: w => Held($"{w}: their mouths meet", Vector3.Distance(two.Mine.Lip(), two.Theirs.Lip()) < .03f, $"{Vector3.Distance(two.Mine.Lip(), two.Theirs.Lip()) * 1000:0} mm apart"));
         }
 
         // (down only when the kiss starts, standing again in the very same place)
         var rise = new Two();
         rise.Theirs.Lower = .2f;
-        void Kiss(Two t) => h.Call("KissPose", t.Mine.Address, t.Theirs.Address, -2, 1f, Vector2.Zero, true);
-        float Across() => ((Vector3)h.Get("kissSpotWorld")!).Z - Here.Z;
+        void Kiss(Two t) => h.Call("kissing.KissPose|KissPose", t.Mine.Address, t.Theirs.Address, -2, 1f, Vector2.Zero, true);
+        float Across() => ((Vector3)h.Get("kissing.kissSpotWorld|kissSpotWorld")!).Z - Here.Z;
         rise.Go(1, Kiss);
         rise.Theirs.Lower = 0;
         rise.Go(19, Kiss);

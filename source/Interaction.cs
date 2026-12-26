@@ -131,13 +131,13 @@ public sealed partial class Plugin {
         var group = CapturingKey == 0 && ComboDown(config.GroupKey);
         var grabOn = ComboDown(config.Key);
         var kissKey = CapturingKey == 0 && config.KissKey != 0 && ComboDown(config.KissKey);
-        KissKeyPress(mouth, kissKey);
+        kissControls.KissKeyPress(mouth, kissKey);
         var held = GrabAllowed() && CapturingKey == 0 && (grabOn || group || kissKey) && !(SelfLalafell && kissKey);
         // (the kiss key held - or, kissing on, the group key: the mouse is the lips'; the grab key still grabs)
         {
-            var lips = held && (kissKey || (KissMode && group));
+            var lips = held && (kissKey || (kissControls.KissMode && group));
             if(lips || !(grabOn || group)) held = false;
-            UpdateKissInput(acting, mouth, lips);
+            kissControls.UpdateKissInput(acting, mouth, lips, handLock, handButtonClicked[1], handButton[0], slideDown);
         }
         grabOverlayUp = held;
         if(!held) {

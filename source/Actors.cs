@@ -114,7 +114,7 @@ public sealed partial class Plugin {
         if(actorHandsLast != null && actorHandsLast != a) { if(!handLock) ActorHandsDrop(actorHandsLast); actorHandsLast = null; }
         if(a == null || obj == null) {
             if(actorHandsShown != 0) { actorHandsShown = 0; actorHandsObject = null; }
-            UpdateInteraction(new(holds.Own), myLips);
+            UpdateInteraction(new(holds.Own), kissControls.Mine);
             return;
         }
         actorHandsObject = obj;

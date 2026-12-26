@@ -414,6 +414,8 @@
   KeptPoint
   KeptStore
   KeptStrand
+  KissBones
+  Kissing
   Knots
   Lean
   Leaning
@@ -691,7 +693,6 @@
   HolePresets.cs
   IdleFace.cs
   Interaction.cs
-  Kiss.cs
   LeadSwap.cs
   LeadWalk.cs
   LeanAgain.cs
@@ -791,6 +792,7 @@
   HiddenNamePlates
   IpcFields
   JiggleSync
+  KissControls
   PerfWindowView
   PhoneButtons
   PhonePoseBar

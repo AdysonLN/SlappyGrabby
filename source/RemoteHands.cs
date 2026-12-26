@@ -502,7 +502,7 @@ public sealed partial class Plugin {
         new("hands", HandsState),
         new("leashes", LeashesState),
         new("carrying", carrying.CarryState),
-        new("kiss", KissState),
+        new("kiss", kissControls.KissState),
         new("touch", consents.TouchState),
         new("hair", text => { if(config.HairOff) text.Append(",\"nh\":1"); }),   // (your hair: not to be grabbed)
         new("grabs turn you", text => { if(!config.GrabTwist) text.Append(",\"gtw\":0"); }),   // ("gtw": "gt" is Grab Tits' too - sent after this, it was the one read)
@@ -560,7 +560,7 @@ public sealed partial class Plugin {
         new("penis mode", PenisModeState),
         new("soft", text => PenisSoftState(text, config)),
         new("soft spacing", SoftSpacingState),
-        new("lips", () => LipsState(config), StateOut.Looks),
+        new("lips", () => KissControls.LipsState(config), StateOut.Looks),
         new("cleaning", CleanSyncState),
         new("cum kept", KeptSyncSaysState),
     ], json => sync?.Send(json), StateStamp, KeptSyncState, RpTellSome);
@@ -758,7 +758,7 @@ public sealed partial class Plugin {
         new("cum style", FluidLooks.Receive),
         new("penis mode", ReceivePenisMode),
         new("soft", ReceivePenisSoft),
-        new("lips", ReceiveLips),
+        new("lips", KissControls.ReceiveLips),
         new("cleaning", ReceiveCleanSync),
         new("cum kept", ReceiveKeptSync),
         new("undressing", ReceiveUndress),
@@ -774,7 +774,7 @@ public sealed partial class Plugin {
         new("stance", static (r, d) => { if(ReadStance(d) is var stood && stood != r.Standing.Stance) r.Standing.Stance = stood; }),
         new("legs", static (r, d) => { if(ReadLegs(d) is var legs && !(legs != null && r.Standing.Legs != null && legs[0] == r.Standing.Legs[0] && legs[1] == r.Standing.Legs[1])) r.Standing.Legs = legs; }),
         new("carrying", carrying.ReceiveCarry),
-        new("kiss", ReceiveKiss),
+        new("kiss", KissControls.ReceiveKiss),
         new("reach", static (r, d) => {
             r.Crouching.GrabCrouch = Int(d, "gc", 0) == 1;
             r.Grabs.Lean = ReadLean(d);

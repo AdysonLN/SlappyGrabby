@@ -228,7 +228,7 @@ public sealed partial class Plugin {
             if(BothUnseen(from, on)) { run.Weight = 0f; if(!going) oralRuns.Remove(key); continue; }
             // (kissing: the kiss has the head; a Lalafell: none of it; one mouth, one at a time - the first)
             run.Note = string.Empty;
-            var inKiss = KissInPose(on);
+            var inKiss = kissing.InPose(on);
             if(inKiss || DrawnLalafell(on) || DrawnLalafell(from) || oralPosedOn.Contains(on)) {
                 run.Note = inKiss ? "(let be: kissing)" : oralPosedOn.Contains(on) ? "(let be: the mouth's on another this frame)" : "(let be)";
                 // (let go meanwhile: eased back in after, not snapped back at full - a lick from nothing again, its lean's

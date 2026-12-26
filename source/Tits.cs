@@ -161,7 +161,7 @@ public sealed partial class Plugin {
             if(!ObjectAlive(on) || !ObjectAlive(run.From)) { titsRuns.TryRemove(on, out _); continue; }
             var ease = run.Kneel ? TitsKneelEase : TitsEase;
             // (a kiss or a mouth's bob has the body meanwhile; a Lalafell: none of it)
-            if(KissInPose(on) || oralPosedOn.Contains(on) || DrawnLalafell(on) || DrawnLalafell(run.From)) {
+            if(kissing.InPose(on) || oralPosedOn.Contains(on) || DrawnLalafell(on) || DrawnLalafell(run.From)) {
                 run.Weight = MathF.Max(0f, run.Weight - dt / ease);
                 if(!going) titsRuns.TryRemove(on, out _);
                 continue;

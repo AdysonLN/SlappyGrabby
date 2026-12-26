@@ -104,9 +104,9 @@ public sealed partial class Plugin {
                 case Verb.ChangePose: ChangePose(); return;
                 case Verb.Carry: carrying.CarryCommand(); return;
                 case Verb.Tail: TailDragCommand(); return;
-                case Verb.Kiss: KissCommand(); return;
+                case Verb.Kiss: kissControls.Start(); return;
                 case Verb.Sync: lineUps.SyncAll(); return;
-                case Verb.KissTarget: KissTargetCommand(); return;
+                case Verb.KissTarget: kissControls.Timed(); return;
                 case Verb.Hug: hugging.Start(); return;
                 case Verb.GrabTits: ToggleGrabTits(); return;
                 case Verb.Balloon: BalloonCommand(); return;

@@ -133,7 +133,7 @@ public sealed partial class Plugin {
         text.Append(dpsSpeeds.State(own));
         FluidLooks.State(text, own);
         PenisSoftState(text, own);
-        var json = text.Append(LipsState(own)).Append('}').ToString();
+        var json = text.Append(KissControls.LipsState(own)).Append('}').ToString();
         // (your own, mirrored: built again only when something's changed - what's going on it (how soft, how full) is kept)
         if(mirror && actorSettings.KeepMirror(actor, json)) return true;
         try {
@@ -151,7 +151,7 @@ public sealed partial class Plugin {
             DpsSpeeds.Receive(style, d);
             FluidLooks.Receive(style, d);
             ReceivePenisSoft(style, d);
-            ReceiveLips(style, d);
+            KissControls.ReceiveLips(style, d);
             // (yours, not settings: not theirs)
             style.Body.BellyFill = 0f;
             style.Soft.PenisSoftNow = null;
@@ -214,7 +214,7 @@ public sealed partial class Plugin {
         var now = SelfActor()?.Address ?? 0;
         holds.TakeTarget(now, hands);
         press = null;
-        if(now != was) myLips.End();   // (the same one still - your own actor, named as the target: its kiss stays)
+        if(now != was) kissControls.Mine.End();   // (the same one still - your own actor, named as the target: its kiss stays)
         Log.Trace("gpose", $"your hands are {(now == 0 ? "nobody's" : NameOf(now))} now");
     }
 
@@ -240,7 +240,7 @@ public sealed partial class Plugin {
 
     private void GposeSaveHands() {
         holds.GposeSaveHands(hands, gposeHandTaken);
-        preGposeLips.CopyFrom(myLips);
+        preGposeLips.CopyFrom(kissControls.Mine);
         gposeKissTaken = false;
         preGposeSwing = (freeSwing[0], freeSwing[1]);
         gposeOthersTaken.Clear();
@@ -282,7 +282,7 @@ public sealed partial class Plugin {
             if(onto == 0) continue;
             gposeHandTaken[s] = true;
             if(mine[s] == null) mine.Take(s, Taken(h, onto));
-            SetGposeCrouch(true);   // (as it was going: the legs down to it there too - Crouch to reach)
+            kissing.SetGposeCrouch(true);   // (as it was going: the legs down to it there too - Crouch to reach)
         }
         // your pairs'
         foreach(var remote in remotes.Values) {
@@ -307,8 +307,8 @@ public sealed partial class Plugin {
             if(onto != 0 && posedAs.Address != me.Address) missing = true;   // (posed as someone else just now: once it's you again)
             else if(onto != 0) {
                 gposeKissTaken = true;
-                myLips.CopyFrom(preGposeLips, onto);
-                SetGposeCrouch(true);
+                kissControls.Mine.CopyFrom(preGposeLips, onto);
+                kissing.SetGposeCrouch(true);
             }
         }
         if(!missing) Log.Event("gpose", "grabs, hands held and kisses going: taken into GPose");
@@ -376,7 +376,7 @@ public sealed partial class Plugin {
         gposeRetargeted.Clear();
         (freeSwing[0], freeSwing[1]) = preGposeSwing;
         // (the kiss you were in: back in it)
-        if(preGposeLips.Spot is { } kiss && ObjectAlive(kiss.Actor)) myLips.CopyFrom(preGposeLips);
+        if(preGposeLips.Spot is { } kiss && ObjectAlive(kiss.Actor)) kissControls.Mine.CopyFrom(preGposeLips);
         preGposeLips.ForgetSpot();
     }
 
@@ -540,8 +540,8 @@ public sealed partial class Plugin {
             }
             if(plugin.config.HandLockKey != 0) { ImGui.SameLine(); ImGui.TextDisabled($"({ComboLabel(plugin.config.HandLockKey)})"); }
             // (GPose only: the legs take them down to a grab or a kiss - off, anyone down gets back up)
-            var crouch = plugin.GposeCrouch;
-            if(UiToggle("Crouch to reach##gposecrouch", ref crouch)) plugin.SetGposeCrouch(crouch);
+            var crouch = plugin.kissing.GposeCrouch;
+            if(UiToggle("Crouch to reach##gposecrouch", ref crouch)) plugin.kissing.SetGposeCrouch(crouch);
             // (off: the DPS window isn't brought up going into GPose - up already, it stays; /slappy dps still brings it up)
             if(UiToggle("Auto Open in GPose##gposeautoopen", ref plugin.config.GposeAutoOpen)) plugin.Save();
             // letting go: each hand, the kiss, or all of it
@@ -550,11 +550,11 @@ public sealed partial class Plugin {
             ImGui.SameLine();
             if(ImGui.Button("Right hand##gposeletr")) hands[1]?.LetGo(HandRelease.GPose);
             ImGui.SameLine();
-            if(ImGui.Button("Kiss##gposeletk")) plugin.myLips.End(keepTilt: true);
+            if(ImGui.Button("Kiss##gposeletk")) plugin.kissControls.Mine.End(keepTilt: true);
             ImGui.SameLine();
             if(ImGui.Button("All##gposeleta")) {
                 foreach(var h in hands) h?.LetGo(HandRelease.GPose);
-                plugin.myLips.End(keepTilt: true);
+                plugin.kissControls.Mine.End(keepTilt: true);
             }
             ImGui.Separator();
             ImGui.TextUnformatted(me != null ? $"Grabbing and kissing as: {plugin.NameOf(me.Address)}" : "Target someone in GPose.");
