@@ -360,27 +360,28 @@ public sealed partial class Plugin {
     /// <summary>A shaft's joints as they'll be drawn (world), from the pose as it is now: as many of <paramref name="names"/> as its skeleton has, in
     /// order. Null: fewer than two. (Only in the bone update.)</summary>
     private unsafe Vector3[]? ShaftJoints(nint actor, int chain, string[] names, Body body, hkaPose* pose, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale) {
-        if(ShaftPosed(body, pose, names, out var turn) is not { } joints) return null;
-        shaftsDrawn.Of(actor, chain, Skeletons.Of(pose), joints.Length).AsDrawn(joints, turn);
+        Span<Quaternion> turns = stackalloc Quaternion[names.Length];
+        if(ShaftPosed(body, pose, names, turns) is not { } joints) return null;
+        shaftsDrawn.Of(actor, chain, Skeletons.Of(pose), joints.Length).AsDrawn(joints, turns);
         for(var i = 0; i < joints.Length; i++) joints[i] = rootAt + Vector3.Transform(joints[i] * rootScale, rootTurn);
         return joints;
     }
 
-    /// <summary>...as the pose has them (model space), and how its first bone's turned.</summary>
-    private static unsafe Vector3[]? ShaftPosed(Body body, hkaPose* pose, string[] names, out Quaternion turn) {
-        turn = Quaternion.Identity;
+    /// <summary>...as the pose has them (model space), and how each bone's turned.</summary>
+    private static unsafe Vector3[]? ShaftPosed(Body body, hkaPose* pose, string[] names, Span<Quaternion> turns) {
         var joints = new Vector3[names.Length];
         var n = 0;
-        for(; n < names.Length && Read(pose, BoneIndex(body, pose, names[n]), out joints[n], out var its); n++) if(n == 0) turn = Quaternion.Normalize(its);
+        for(; n < names.Length && Read(pose, BoneIndex(body, pose, names[n]), out joints[n], out var its); n++)
+            if(!turns.IsEmpty) turns[n] = its.LengthSquared() is > 0.99f and < 1.01f ? Quaternion.Normalize(its) : Quaternion.Identity;
         return n < 2 ? null : n == names.Length ? joints : joints[..n];
     }
 
     /// <summary>(The bone update, once all of it is posed) the shafts asked for as we leave them...</summary>
-    private void ShaftsLeft() => EachShaft(static (shaft, joints, turn) => shaft.Leave(joints, turn));
+    private void ShaftsLeft() => EachShaft(drawn: false);
 
     /// <summary>...and, every plugin done with the bones, as they're drawn.</summary>
     private void ShaftsAsDrawn() {
-        EachShaft(static (shaft, joints, _) => shaft.Draw(joints));
+        EachShaft(drawn: true);
         ForgetShaftsAsked();
     }
 
@@ -422,12 +423,17 @@ public sealed partial class Plugin {
     private void SoftSpacingAsDrawn() => Spacing.AsDrawn(renderFrame);
     private void SoftSpacingOver() => Spacing.Over();
 
-    private unsafe void EachShaft(Action<ShaftsDrawn.Shaft, Vector3[], Quaternion> each) {
+    private unsafe void EachShaft(bool drawn) {
         if(shaftsDrawn.Now.Count == 0 || PenisZone < 0 || ZoneDef.All[PenisZone].Chains is not { } chains) return;
+        var count = 0;
+        if(!drawn) foreach(var chain in chains) count = Math.Max(count, chain.Length);
+        Span<Quaternion> turns = stackalloc Quaternion[count];
         foreach(var shaft in shaftsDrawn.Now) {
             var pose = Pose(shaft.Actor, out _);
             if(pose == null || pose->ModelInSync == 0 || Skeletons.Of(pose) != shaft.Rig) continue;
-            if(ShaftPosed(HandBody(shaft.Actor), pose, chains[shaft.Chain], out var turn) is { } joints && joints.Length == shaft.Joints) each(shaft, joints, turn);
+            if(ShaftPosed(HandBody(shaft.Actor), pose, chains[shaft.Chain], turns) is not { } joints || joints.Length != shaft.Joints) continue;
+            if(drawn) shaft.Draw(joints);
+            else shaft.Leave(joints, turns[..joints.Length]);
         }
     }
 
