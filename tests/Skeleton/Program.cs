@@ -568,11 +568,12 @@ internal static unsafe class Program {
             MoveTo(p, 1);
             MoveTo(hung, 1);
             var (stood, down) = (At(default, Quaternion.Identity), At(new(5, 0, 0), Quaternion.Identity));
-            h.Put("crouchShift", who, new object[] { h.Get("renderFrame")!, new[] { stood, stood, stood }, new[] { down, stood, stood } });
+            var shifts = (IDictionary)Headless.Field(Of("Crouching"), "shifts")!.GetValue(h.Get("crouching"))!;
+            shifts[who] = Headless.Fit(new object[] { h.Get("renderFrame")!, new[] { stood, stood, stood }, new[] { down, stood, stood } }, shifts.GetType().GetGenericArguments()[1]);
             var there = (PointOn(who, p, skin, 0), PointOn(who, p, skin, 2));
             h["inBoneUpdate"] = false;
             var shown = (PointOn(who, p, skin, 0), PointOn(who, p, skin, 2));
-            h.Put("crouchShift");
+            shifts.Clear();
             return (there == (1, 1) && shown == (1, 6), $"{there} {shown}");
         });
         Case("what Customize+ does after us: how they're drawn against how we left them, put on the skin the frame after - not measured on a record from longer ago", () => {

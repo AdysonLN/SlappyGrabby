@@ -226,7 +226,7 @@ internal sealed class Headless {
     }
 
     /// <summary>A value as that type wants it: a number for an enum, tuples and lists of anything into the real ones.</summary>
-    private static object? Fit(object? value, Type to) {
+    public static object? Fit(object? value, Type to) {
         if(value == null || to.IsInstanceOfType(value)) return value;
         to = Nullable.GetUnderlyingType(to) ?? to;
         if(to.IsInstanceOfType(value)) return value;
