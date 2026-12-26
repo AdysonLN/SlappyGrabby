@@ -49,6 +49,10 @@ internal static class Arrive {
         void Take(string text) => h.Call("TakeSync", text);
         void Here() => Take($$"""{"t":"here","from":"{{uid}}","ident":"{{ident}}","zone":"0:0"}""");
         void State() => Take($$$"""{"t":"state","from":"{{{uid}}}","d":{"v":1,"h":[]}}""");
+        void Retry() {
+            h["autoWaitTriedAt"] = DateTime.MinValue;
+            h.Call("RetryAutoHeld");
+        }
         void Bound(string what, nint? expected) =>
             Is(wrong, what, remotes[uid] is { } remote ? Of(remote, "BoundActor") : null, expected);
 
@@ -60,19 +64,32 @@ internal static class Arrive {
         Bound("only the server knows them", null);
         h.Put("autoHandledFound", actor);
         h.Call("UpdateAutoPairs");
-        h.Call("RetryAutoHeld");
+        Retry();
         Bound("the sync plugin caught up", actor);
         h.Call("ForgetSyncPlugins");
         State();
         Bound("still nearby, no longer synced", null);
         h.Put("autoHandledFound", actor);
-        State();
+        Take($$$"""{"t":"state","from":"{{{uid}}}","d":{"v":1,"h":[],"nh":1}}""");
         Bound("synced again", actor);
+        Retry();
+        Is(wrong, "a newer state arrived before the retry", remotes[uid] is { } back ? Of(back, "HairOff") : null, true);
         Take("""{"t":"autopairs","uids":[]}""");
         Bound("off the server's list", null);
         Here();
         State();
         Bound("only the sync plugin knows them", null);
+
+        // (gone while both their character and their state were waiting)
+        h.Call("ForgetSyncPlugins");
+        Take($$"""{"t":"autopairs","uids":["{{uid}}"]}""");
+        Here();
+        State();
+        Take($$"""{"t":"gone","from":"{{uid}}"}""");
+        Take($$"""{"t":"autopairs","uids":["{{uid}}"]}""");
+        h.Put("autoHandledFound", actor);
+        Retry();
+        Bound("back on the list without a new presence", null);
 
         var pair = Headless.New("SyncPair", ("Uid", uid));
         h["SyncPairs"] = new[] { pair };

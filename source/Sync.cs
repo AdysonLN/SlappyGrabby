@@ -448,6 +448,7 @@ public sealed partial class Plugin {
                     if(syncPeers.ContainsKey(uid)) Log.Event("sync", $"{APair(uid)} went offline");
                     autoPairUids.Remove(uid);
                     autoPairSaid.Remove(uid);
+                    autoWaiting.Remove(uid);   // (if they come back, wait for their new character and state)
                     ForgetPeer(uid);
                     break;
                 }
@@ -455,6 +456,7 @@ public sealed partial class Plugin {
                     var uid = Str(root, "from");
                     if(!TryGetAuthorizedOwner(uid, out var owner)) { DropRemote(uid); AutoHold(uid, text, true); DirectHold(uid, text); break; }
                     directWaiting.Remove(uid);   // (this one's newer than any held)
+                    autoWaiting.Remove(uid);
                     // (they told you who they are before you saw them: gone by only now that you do - written down as theirs,
                     // or turned away if it's someone else's. Asked again now and then, not with every one of theirs)
                     if(syncPeers.TryGetValue(uid, out var from) &&
