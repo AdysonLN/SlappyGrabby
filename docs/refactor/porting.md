@@ -2,7 +2,7 @@
 
 For a contributor, or their agent, who has a branch or a habit from before the refactor.
 
-Describes `main` at `292983a`, what belongs to `Scene` at `68e74d5`, what 0.1.1933 changed at `0f41bd2`, actors' looks and animations at `650cb0d`, those held in place at `08af8d6`, what everybody borrows at `6467e85`, what props give off at `77fbec7`, the face with a prop at `4622569`, grips on props at `641d746`, where a skin is now at `e826fbd`, the faces' tables at `d5a4f2c`, and what sounds are heard at `27c249c7`. Where this page and the code differ, the code is right.
+Describes `main` at `292983a`, what belongs to `Scene` at `68e74d5`, what 0.1.1933 changed at `0f41bd2`, actors' looks and animations at `650cb0d`, those held in place at `08af8d6`, what everybody borrows at `6467e85`, what props give off at `77fbec7`, the face with a prop at `4622569`, grips on props at `641d746`, where a skin is now at `e826fbd`, the faces' tables at `d5a4f2c`, what sounds are heard at `27c249c7`, and crouching at `f3100855`. Where this page and the code differ, the code is right.
 
 Start with [README.md](README.md). The rules for new code: [architecture.md, section 7](architecture.md#7-rules-for-new-code). The members and caches that were replaced: [architecture.md, section 12](architecture.md#12-where-did-x-go).
 
@@ -172,6 +172,7 @@ Its other new files have their own names. They are listed in [architecture.md, 5
 | Mouth, head, throat and face with a prop | No new files: `RpFaces.cs`, `RpMouth.cs`, `RpHead.cs` and `RpThroat.cs` are the classes `PropFaces`, `PropMouths`, `PropHeads` and `PropThroats` now |
 | How fingers lie round a thing | No new files: `RpGrip.cs` and `RpTopHold.cs` are the static class `GripWork`, with the fingers' part of six other `Rp...` files, and `RpGripsKept.cs` is the class `Grips` |
 | The faces' tables | No new files: `FacePoses.cs`, `ExpressionPreviews.cs`, `IdleExpressions.cs`, `IdleFacePoses.cs` (`IdlePose`) and `TongueRig.cs` are static classes now, and `FaceMotion` is a class beside `Plugin` |
+| Crouching | No new file: `Crouch.cs` is the class `Crouching`. What it asks of other features went to `Frame.cs`, what it does to the legs to `KissLegs.cs` |
 | Measured bodies | `MeasuredBodies`, `MeasuredParts`, `MeasuredWhat` (the class `MeasuredBodies`), `MeasuredSpots` (part of `Plugin`). `PenisMeasure` is a class of its own now |
 | Drawing in the game's picture | `Overlay` (the hook and when it is drawn), `OverlaySlots` (what there is to draw), `OverlayGate` (whether it may), `OverlaySwap`, `GhostKept` (a hand's ghost) |
 | Files on disk | `WrittenFiles`, `PackFolder`, `ModPaths` |
@@ -242,6 +243,11 @@ By name, for the refactor's own commits. If a name isn't here and isn't on `main
 | `Plugin.FaceDelta`, `Plugin.FaceMoan` and the other poses; `Plugin.FacePreview`, `Plugin.IdleLook`, `Plugin.IdleLooks` | The same names in `FacePoses`, `ExpressionPreviews` and `IdleExpressions`, by name alone as before | `fe11a9c` |
 | `Plugin.FaceMotion`, `Plugin.IdlePose`, `Plugin.IdleLids` | Types of their own | `fe11a9c` |
 | `FaceAhegao`, `FacePart`, `MixFace` (`ExpressionStyles.cs`) | `FacePoses.cs` | `fe11a9c` |
+| `CrouchLevelOf(who)`; `crouchLevel`, `gposeCrouchLevels` or `ActorOne.Crouch` set by hand | `crouching.Level(who)`; `crouching.Set(who, level)`, `crouching.Stand()` for you | `9c150f2b` to `981be2ec` |
+| `CrouchLegs`, `CrouchWheel`, `CrouchState` and the constants `CrouchSquat`, `CrouchMost`, `CrouchStep` and the like | `Crouching.Legs`, `Crouching.Wheel`, `crouching.State`; `Crouching.Squat`, `Most`, `Step` | `139f42a1`, `981be2ec` |
+| `ReceiveCrouch(remote, json)` | `Crouching.Read(json)` gives the level | `8e237587` |
+| `CrouchedJustNow`, `NoteCrouchPosed`, `NoteCrouchShift`, `CrouchedLately`, `CrouchMoved`, `CrouchedHung` | `crouching`: `PosedNow`, `NotePosed`, `Shifted`, `Shifts`, `Moved`, `Hung` | `139f42a1`, `981be2ec` |
+| `CrouchOne`, `ApplyCrouch` | `LegsByHand` (`KissLegs.cs`) puts the legs down; `CrouchAfterKisses` (`Frame.cs`) goes through everybody. For one: `crouching.Down(who)` | `9c150f2b`, `c35003da`, `139f42a1` |
 | `RpHelpSpot(on)` | `on.Spot` | `b064ed9` |
 | `Plugin.RpHowOf` and the other statics of `RpGrip.cs` and `RpTopHold.cs` | The same names in `GripWork`, by name alone as before | `0075f30` |
 | `Plugin.RpHow`, `Plugin.RpHoldKind`, `Plugin.RpHandForm`, `Plugin.RpGripped` | Types of their own, `RpGrip.cs` | `0075f30` |
@@ -658,7 +664,7 @@ A copy of the settings from before is kept beside them, named `settings_before_<
 2. **Read** it in a part of its own in `ReceiveState`:
 
    ```csharp
-   Part("crouch", static (_, r, d) => ReceiveCrouch(r, d));
+   Part("crouch", static (_, r, d) => r.Crouch = Crouching.Read(d));
    ```
 
    Each part is guarded: one that can't be read costs itself only. Consent, touch, hair, letting go, animation and pair emote stay first.
@@ -721,6 +727,6 @@ A console project in `tests/<Name>/` that prints `ok  ...` or `FAIL ...` per che
 
 ## 10. Planned, not on main
 
-Stages 0 and 1 are done, the steps of stage 2 have landed, and so have 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`), 3.4 (`OwnObjects`, `LooseModels`), 3.5 (`SoundEngine`), 3.6 (`Skeletons`) and 3.7 (`SkinLibrary`). Of stage 4, 4.0 (`SkinNow`) has landed, of stage 5 5.1 (`Scene`), and of stage 6 6.1m (`Sounds`, `PairSounds`), 6.3c (`HeldPlayers`), 6.4b (`Grips`), 6.4c (`PropEffects`, `DrinkColour`), 6.4d (`PropFaces`), 6.5a (what everybody borrows), 6.5b (the faces' tables) and 6.7b (`ActorLooks`, `ActorAnimations`), and of stage 7 7.1a (the state's writers are handed their settings) and 7.4a (the test for the layers). The rest of stages 4 to 7 is planned. Don't build on these names yet: `Arms`, `HandPoser`, `Holds`, `Consents`, a codec for the state, features as classes of their own, a folder `source/Forward/`. The limits `partial files in Forward` and `uses of old.` are there for that time and are 0 now.
+Stages 0 and 1 are done, the steps of stage 2 have landed, and so have 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`), 3.4 (`OwnObjects`, `LooseModels`), 3.5 (`SoundEngine`), 3.6 (`Skeletons`) and 3.7 (`SkinLibrary`). Of stage 4, 4.0 (`SkinNow`) has landed, of stage 5 5.1 (`Scene`), and of stage 6 6.1m (`Sounds`, `PairSounds`), 6.3c (`HeldPlayers`), 6.4b (`Grips`), 6.4c (`PropEffects`, `DrinkColour`), 6.4d (`PropFaces`), 6.5a (what everybody borrows), 6.5b (the faces' tables), 6.6a (`Crouching`) and 6.7b (`ActorLooks`, `ActorAnimations`), and of stage 7 7.1a (the state's writers are handed their settings) and 7.4a (the test for the layers). The rest of stages 4 to 7 is planned. Don't build on these names yet: `Arms`, `HandPoser`, `Holds`, `Consents`, a codec for the state, features as classes of their own, a folder `source/Forward/`. The limits `partial files in Forward` and `uses of old.` are there for that time and are 0 now.
 
 What this means for a port: new state in a class of its own will move once. New state in Plugin will have to be taken out again. The stages are in [architecture.md, section 14](architecture.md#14-planned-not-on-main-the-target-structure), what is planned from open pull requests in [decisions.md, section 13](decisions.md#13-open-upstream-pull-requests).

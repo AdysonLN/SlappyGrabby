@@ -1,6 +1,6 @@
 # Testing
 
-Describes `main` at `0f41bd2`, with upstream's 0.1.1933 in it, `PluginStarts` at `650cb0d`, and `Skeleton`, `SkinKeeper`, `StopAll` and `Background` at `65404e9` (`Skeleton` with `SkinNow` at `9c25944`), `Structure` at `add12c1`, `PlainMath` at `6467e85`, `PropTake` at `77fbec7`, `PropFaces` at `4622569`, `Contracts` with `ActorsOwn` at `daa4f13`, `Gone` at `3be3df7`, `Grips` at `641d746`, `FaceTables` at `fe11a9c`, and `Sound` and `Fluids` with what sounds are heard at `80dd5e66`. Where this page and the code differ, the code is right.
+Describes `main` at `0f41bd2`, with upstream's 0.1.1933 in it, `PluginStarts` at `650cb0d`, and `Skeleton`, `SkinKeeper`, `StopAll` and `Background` at `65404e9` (`Skeleton` with `SkinNow` at `9c25944`), `Structure` at `add12c1`, `PlainMath` at `6467e85`, `PropTake` at `77fbec7`, `PropFaces` at `4622569`, `Contracts` with `ActorsOwn` at `daa4f13`, `Gone` at `3be3df7`, `Grips` at `641d746`, `FaceTables` at `fe11a9c`, `Sound` and `Fluids` with what sounds are heard at `80dd5e66`, and `Crouching` at `8e237587`. Where this page and the code differ, the code is right.
 
 Start with [README.md](README.md). Timings and memory numbers: [performance.md](performance.md). What to do when a suite fails after a change: [porting.md, section 7](porting.md#7-what-will-fail-a-suite-and-what-to-do).
 
@@ -19,7 +19,7 @@ Start with [README.md](README.md). Timings and memory numbers: [performance.md](
 
 ## 1. The state in short
 
-- 48 offline suites. On `d5a4f2c` all pass in a Debug build with 21 warnings, but for one check of `FilesAhead`: the frame that asks first was held up 99 ms, with every processor busy with other work. It passed on `641d746` and wasn't run again. Run the suites before you start.
+- 49 offline suites. On `f3100855` they pass in a Debug build with 21 warnings, but for two. One check of `FilesAhead`: the frame that asks first was held up 108 ms, on a busy machine; it passed on `641d746` and wasn't run again. And a case of `Skeleton`, which still set a field that had gone into `Crouching`: put right in `714ace72`, where that suite passes. Run the suites before you start.
 - `tests/Garbage/garbage.txt` says that 204 steps run. The suite only fails when fewer do, so write it again whenever you add one.
 - Five builds were checked in the game, by script: `b897906`, `46ca094`, `c4f2c2b`, `36fe582` and, only for slaps and a part of 3.6, `6aadc4c` (section 8). **Nothing after `6aadc4c` was, so nothing of 0.1.1933 either.**
 - No check with a second player, a real pair or an older version on the other side has been made.
@@ -191,6 +191,7 @@ What to do for each message: [porting.md, section 7](porting.md#7-what-will-fail
 | `SlapQueue` | The queue by itself on a made-up clock: which click waits, goes or is dropped. Then the built dll: a slap refused or no longer meant doesn't go, the other hand's slap isn't let go of, which button is a slap, which of your arms are left out of picking (#114). And how far the chest turns with a normal slap, at 60 frames a second (`6b82865`): with the other hand setting off 0.10, 0.17, 0.25 or 0.33 s after, no step in a frame is larger than one hand's own, 0.91 degrees. Largest steps before and now: 2.2 and 0.76, 4.9 and 0.91, 4.4 and 0.91, 0.96 and 0.91. One hand alone turns it 5.5 degrees at most, as before. Nobody has a skeleton there, so no hand really swings, and the mouse, the window and the order in which `Hands.cs` poses the arms aren't in it |
 | `HandDps` | Built dll, holds put in by hand. The mouse and a hand that strokes in a hand DPS: a grab let go of, the hand lock off, a press and a slap with that hand's button, both hands asked for, somebody else's stroking hand, an actor's hands, the DPS over, everything let go of (#116). Nobody has a skeleton there, so no hand really strokes. That walking over and the actor's turn ask these methods isn't covered. Also a posed DPS through `UpdateDps`: what `Scene` then says of the butthole and of fingering |
 | `Statuses` | The list of statuses with its order, and a line put on a text and taken off again. Then the built dll on made-up name plates: where the line goes, yours and a pair's, both switches, broken numbers, a pair's walking copy, off, another character, Lalafell, a plate that can't be written, and the lines taken out at unloading (#109). The game's own plates and texts aren't in it, nor the window |
+| `Crouching` | Built dll. `Crouching` by itself, with made-up people. The wheel's notches from standing right down and back up; who keeps how far down into GPose and out: you, your copy, an actor; who is crouched when in the frame; where a crouch has moved a point. The legs are a stand-in that writes down what it is asked: how they look isn't covered, nor the key and the mouse's wheel |
 | `Sound` | `SoundEngine` and what belongs to it, on made-up outputs: opened late, failing, stopping by itself, coming back, following the game's device, let go of while it opens, voices hushed and muted, a place that isn't a number. `PairSounds`: who is heard, muted one by one or by the group, stopped, promoted, swept, cleared. The reverb beside the old one (`ReverbBefore.cs`), to the sample, resting and woken. Prints what the reverb costs. `-- device` opens this PC's own output a few times, silent. Which device Windows says the game is on isn't in it |
 | `Fluids` | Built dll. Floods, sweeping, reading sounds, what `Sounds` says of the plugin as it is made (which kind is on, how loud a leash is, whose DPS is heard, whose pair somebody's sounds are, a frame, a logout), when our output moves to another device, a stand-in's own model, log lines, and what the built plugin puts first in an export of the support log |
 | `Ice` | A glass's ice (`IceInGlass`): nothing worked out until it is asked for, not settled in the frame, hidden until it is, then lying and moving as if it had been; taken out and back in, a glass turned over, one without ice, unloading. On a made-up glass. How it looks isn't in it |
@@ -450,6 +451,12 @@ Offline only or by reading, but for what section 8 has under `c4f2c2b`, `36fe582
   - Crouching, and turned by a phone: hair, ears and tail are clicked where they are seen, and a hand on them stays.
   - The ghost of a hand shown while real hands hold: they don't jerk.
   - Somebody held changes clothes: the hand stays on, then lies on the new skin.
+- Crouching as a class (6.6a; `504611f2` to `8e237587`):
+  - The key held, the wheel all the way down and up: squat, knees, heels, folded; up again: risen on the knees, then the feet. Let go of and walked: up at once. Held while walking: down.
+  - Into GPose crouched, with an actor crouched by its panel: both as far down. Pick the actor, turn the wheel, pick yourself: each keeps its own. Out: both as left there.
+  - Crouched with a hand DPS, with hair or a tail in a hand, with the phone out, drunk: hands and phone are where the crouched body is, nothing at standing height.
+  - A hand on a counter while crouched, then off: no jump. A kiss on the knees, then the wheel: it goes on from there.
+  - A pair sees you go down and up.
 - What sounds are heard, as classes (6.1m; `2a19a2e3` to `83adba56`):
   - A slap, a leash clipped on, a kiss and a DPS with moans: heard as before, quieter further off, from the side they are on. Each kind turned off in the settings: silent.
   - With a pair: heard; muted, it stops at once; heard again after. All pairs' sounds off and on: the same.

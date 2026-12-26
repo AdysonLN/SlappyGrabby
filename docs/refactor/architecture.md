@@ -1,6 +1,6 @@
 # Architecture after the refactor (stages 0 to 3)
 
-This describes `main` at **292983a**, `Scene` (5.17), rule 22 and what 0.1.1933 changed (5.18, the counts in section 8) at **0f41bd2**, actors' looks and animations (5.19) at **650cb0d**, what the review of stage 3 changed (5.16, 5.17) at **65404e9**, what everybody borrows (5.21) at **6467e85**, what props give off (5.22) at **77fbec7**, the face with a prop (5.23) at **4622569**, whose settings the state's writers take (5.24) at **daa4f13**, the layers at **add12c1**, grips on props (5.25) at **641d746**, where a skin is now (5.16) at **e826fbd**, the faces' tables (5.26) at **d5a4f2c**, and sounds (5.15) with the counts of section 8 at **27c249c7**. Where this text and the code differ, the code is right.
+This describes `main` at **292983a**, `Scene` (5.17), rule 22 and what 0.1.1933 changed (5.18, the counts in section 8) at **0f41bd2**, actors' looks and animations (5.19) at **650cb0d**, what the review of stage 3 changed (5.16, 5.17) at **65404e9**, what everybody borrows (5.21) at **6467e85**, what props give off (5.22) at **77fbec7**, the face with a prop (5.23) at **4622569**, whose settings the state's writers take (5.24) at **daa4f13**, the layers at **add12c1**, grips on props (5.25) at **641d746**, where a skin is now (5.16) at **e826fbd**, the faces' tables (5.26) at **d5a4f2c**, sounds (5.15) at **27c249c7**, and crouching (5.27) with the counts of section 8 at **f3100855**. Where this text and the code differ, the code is right.
 
 Start with [README.md](README.md). Not repeated here: why ([decisions.md](decisions.md)), each fix ([fixes.md](fixes.md)), numbers ([performance.md](performance.md)), bringing a branch over and how to add things ([porting.md](porting.md)), the suites and game checks ([testing.md](testing.md)).
 
@@ -26,9 +26,9 @@ Contents:
 - Two lines of work were merged: Slappy at `e81d70f` and upstream 0.1.1885 at `4787f92`. Their merge base is `ab69290`.
 - Merge `7997df4` brings in the last upstream commit, which only changed `repo.json`. Stages 0 and 1 landed **before** that merge (`1163ef5` came in with `183b102`, `e81d70f` with `8755657`). To see the refactor's own work, compare with both `e81d70f` and `4787f92`, not with `7997df4` alone.
 - Upstream's 0.1.1933 (`cc2c698`) was merged after stage 3 and step 5.1: `cdcb813`, and `0f41bd2` for what had landed here meanwhile. What came with it, and through which owners it goes: [5.18](#518-what-came-with-011933).
-- Stage 0 (one arm, contract tests, test runner, pose recording) and stage 1 (crash safety) are done. The steps of stage 2 (the shared owners below) have landed; part of them was looked at in the game. Of stage 3 it was 3.1, 3.2 and 3.6, each in part, and 3.3 to 3.5 not at all ([testing.md, 8 and 9](testing.md#8-checked-in-the-game)). All seven steps of stage 3 have landed: 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`), 3.4 (`OwnObjects`, `LooseModels`), 3.5 (`SoundEngine`), 3.6 (`Skeletons`) and 3.7 (`SkinLibrary`, nothing of it looked at in the game). Of stages 4 to 7 only `SkinNow` (step 4.0), `Scene` (step 5.1), `HeldPlayers` (step 6.3c), `Grips` (step 6.4b), what props give off (step 6.4c), `PropFaces` (step 6.4d), what everybody borrows (step 6.5a), the faces' tables (step 6.5b), what sounds are heard (step 6.1m), actors' looks and animations (step 6.7b) and the state's writers with their settings (step 7.1a) have landed, none looked at in the game, and the test for the layers (step 7.4a); the rest is planned: see [section 14](#14-planned-not-on-main-the-target-structure).
+- Stage 0 (one arm, contract tests, test runner, pose recording) and stage 1 (crash safety) are done. The steps of stage 2 (the shared owners below) have landed; part of them was looked at in the game. Of stage 3 it was 3.1, 3.2 and 3.6, each in part, and 3.3 to 3.5 not at all ([testing.md, 8 and 9](testing.md#8-checked-in-the-game)). All seven steps of stage 3 have landed: 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`), 3.4 (`OwnObjects`, `LooseModels`), 3.5 (`SoundEngine`), 3.6 (`Skeletons`) and 3.7 (`SkinLibrary`, nothing of it looked at in the game). Of stages 4 to 7 only `SkinNow` (step 4.0), `Scene` (step 5.1), `HeldPlayers` (step 6.3c), `Grips` (step 6.4b), what props give off (step 6.4c), `PropFaces` (step 6.4d), what everybody borrows (step 6.5a), the faces' tables (step 6.5b), what sounds are heard (step 6.1m), `Crouching` (step 6.6a), actors' looks and animations (step 6.7b) and the state's writers with their settings (step 7.1a) have landed, none looked at in the game, and the test for the layers (step 7.4a); the rest is planned: see [section 14](#14-planned-not-on-main-the-target-structure).
 - Stage 2 was then read as a whole, from `7997df4` to `bffbd96`. No step was found to undo another. The five commits `102aab8` to `c4f2c2b` came out of that.
-- **`Plugin` is still one very large `partial class`**: 319 files, 2753 fields; before 0.1.1933 it was 314 and 2643. The refactor so far gave it owners for the dangerous and shared things. Of the features only a part of the actors ([5.19](#519-actors-looks-and-animations)), those held in place ([5.20](#520-heldplayers-who-is-held-in-place)), what props give off ([5.22](#522-what-props-give-off-and-a-drinks-colour)), the face with a prop ([5.23](#523-propfaces-the-face-with-a-prop)) the grips on one ([5.25](#525-grips-how-fingers-lie-round-a-thing)) the faces' tables ([5.26](#526-the-faces-tables)) and the sounds ([5.15](#515-sound)) are split off.
+- **`Plugin` is still one very large `partial class`**: 318 files, 2741 fields; before 0.1.1933 it was 314 and 2643. The refactor so far gave it owners for the dangerous and shared things. Of the features only a part of the actors ([5.19](#519-actors-looks-and-animations)), those held in place ([5.20](#520-heldplayers-who-is-held-in-place)), what props give off ([5.22](#522-what-props-give-off-and-a-drinks-colour)), the face with a prop ([5.23](#523-propfaces-the-face-with-a-prop)) the grips on one ([5.25](#525-grips-how-fingers-lie-round-a-thing)) the faces' tables ([5.26](#526-the-faces-tables)), the sounds ([5.15](#515-sound)) and crouching ([5.27](#527-crouching)) are split off.
 - Most of stages 1 and 2 landed on the offline suites alone. `fixes.md` says per fix what was seen in the game.
 
 Work is done **in place**: a file becomes a class where it is, with the same file name and method order, so that a branch can still be compared. Moves and changes of behaviour are separate commits.
@@ -62,6 +62,7 @@ Work is done **in place**: a file becomes a class where it is, with the same fil
 | Read a character's model | `ReadModel(file, masks)`, off the game's thread. Change nothing in what you get | `MdlReader.Read` on the file |
 | Have a skeleton's bones at rest | `Skeletons.Of(pose).Rest`, by index | `RestTransform` for every bone by name |
 | Know who is in a DPS, stroked, kissing, licking or carried | a question to `scene.Dps`, `.Strokes`, `.Kisses`, `.Mouths` or `.Carries`: see 5.17 | a loop of your own, or a field that keeps one of them |
+| Know how far down somebody is crouched, or put them there | `crouching.Level(who)`, `crouching.Set(who, level)`: see 5.27 | a level of your own; `ActorOne.Crouch`, which isn't it in GPose |
 | Know whose legs are held, or which bones the hands have posed | `scene.Stances`, `scene.Posed`: as it is at that moment | `kissStances`, `handsPosedNow`, unless you change them |
 | Save settings | `Save()` | `Interface.SavePluginConfig` |
 | Have settings on disk now | `store.Flush()` | saving twice |
@@ -111,7 +112,7 @@ Step 2.1: `860ce2c` (move), `88ee0a3` (`private` to `internal`), `9992aa7` (`Glo
 
 **Order in the constructor.** It matters:
 
-1. `Background.Failed` is set. The store reads the settings. `Scene` and `SkinNow` are made, then `RenderOrder` (nothing hooked yet), `SoundEngine` (nothing opened yet), `PairSounds` and `Sounds`, which is handed your own settings, and the other owners. Then the support log starts, so that a failing migration is in it. Known codes and counts are loaded.
+1. `Background.Failed` is set. The store reads the settings. `Scene`, `Crouching` and `SkinNow`, which asks `Crouching`, are made, then `RenderOrder` (nothing hooked yet), `SoundEngine` (nothing opened yet), `PairSounds` and `Sounds`, which is handed your own settings, and the other owners. Then the support log starts, so that a failing migration is in it. Known codes and counts are loaded.
 2. `Migrations.Run`. If it changed something: a copy of the old file, `Save()`, `Flush()`.
 3. Windows, UI and tick events, warm-up, listeners, commands.
 4. `PresenceStart`, then `CrashNote.Start`.
@@ -667,7 +668,7 @@ Suite `tests/Scene`. Commits `b2e9b68` to `68e74d5`. Not tried in the game.
 - **One maker for each.** `Publish` is open to all of `Plugin`, and no test holds this.
 - **When it is made hasn't changed.** Whoever runs before a maker in a frame has the last frame's fact, and somebody in it can have gone since: `ObjectAlive` before you read them. Keep none past the frame. The one exception is `dpsBeforeGpose`, which takes a DPS along into GPose.
 - **Ask a question** instead of looking through it: `Has`, `HasOther`, `Between`, `With`, `Gives`, `Takes`, `Into`, `Anal`, `Finger` for a DPS, `Fingers`, `Fingered`, `OnSelf`, `By`, `Lips`, `Moves` and others for the rest. A question that is missing goes on the fact's class, with the plain loop it stands for in `tests/Scene`. A `foreach` is right where you do something for each.
-- **`scene.Stances` and `scene.Posed` aren't published.** They look into `kissStances` and `handsPosedNow` at the moment you ask, because both change while the bones are posed. What `Stances.Of` returns is to be read only. Who changes one takes it from the dictionary: `KissLegs`, `Crouch`, `GposeStance` and `SurfaceBody` the first, `Hands`, `HandPlaceArm` and `Phone` the second.
+- **`scene.Stances` and `scene.Posed` aren't published.** They look into `kissStances` and `handsPosedNow` at the moment you ask, because both change while the bones are posed. What `Stances.Of` returns is to be read only. Who changes one takes it from the dictionary: `KissLegs`, `GposeStance` and `SurfaceBody` the first, `Hands`, `HandPlaceArm` and `Phone` the second.
 - **Turned off or logged out**, the row `scene` in `Stops` empties all five, and `dpsBeforeGpose`. `Stances` and `Posed` are their makers' to empty. For the first that's the row `kneels` (`KissStancesLetGo`): logged out they are over at once, turned off nobody is held down any more, and what is left once the bones aren't posed (half a second later) is over too (`KissStancesOver`, called in `BonesBefore`). A crouch by the wheel is the row `crouch wheel`: your level and those kept in GPose go.
 
 Not in it: `carryPosed` and `carryCarriers`, whether GPose is on, who is an actor.
@@ -843,6 +844,27 @@ Suite `tests/FaceTables`. Commits `eb3c727` (the test, before), `fe11a9c` (move)
 - **What is put together from the poses is made when it is first asked for** (`IdleLooks`, `Previews`). Leave it so: a load would take longer otherwise.
 - `FaceMotion` keeps its open fields for now, and asks `Plugin` for the climax's times (`ClimaxLength`, `ClimaxPulses`, `ClimaxPulseStrength`, `ReceiverBuild`, `ReceiverPeak`). `ReactiveStyle` and `ExprStyle` are still in `ExpressionStyles.cs`. Planned: 6.5h, and 6.5p for the times.
 
+### 5.27 Crouching
+
+Suite `tests/Crouching`. Commits `504611f2`, `9c150f2b` (asked, not looked up in fields), `c35003da` (move), `139f42a1` (the class), `981be2ec` (names), `8e237587`. Not tried in the game.
+
+`Crouching` (`Crouch.cs`), an object `Plugin` has as `crouching`: how far down each one is, who has been crouched this frame, and what that did to their bones. It is handed who you are, your actors, how far down a pair is, and what puts the legs down (`LegsByHand`).
+
+| Member | Does |
+|---|---|
+| `Level(who)`, `Set(who, level)` | How far down somebody is by hand: you, a pair, an actor, anybody posed in GPose. 0 stands, 1 squats, 2 is folded forward on the knees (`Squat`, `Sat`, `Most`), above that risen on them |
+| `Yours`, `Stand()`, `Turn(notches)`, `LegsAt(level)` | The wheel's level: read, up, turned, and where it goes on from when a kiss has your legs |
+| `Whose(self, who, copy)` | Once a frame: the levels are taken into GPose and out, and from one picked there to the next |
+| `First`, `FirstIfDown`, `Down`, `DownOnce`, `ApplyYou`, `ApplyPair`, `ApplyOthers` | Crouched before the hands; in the middle of the frame, for what comes next; after the kisses, whoever is left |
+| `PosedEarly(who)`, `PosedNow(who)` | Crouched this frame already; which bones that moved |
+| `Shifts(who)`, `Moved(...)`, `Hung(who, bone)` | Whether a crouch has moved them, and where to: for whoever reads the game's pose outside the bone update. `SkinNow` is handed the first and the last |
+| `SeenDown(who)`, `Forget(who)` | Down, or on their way up; something else has their legs now |
+| `Over()`, `State()`, `Read(json)` | The row `crouch wheel` in `Stops`; what a pair is told and what one says, unchanged |
+
+- **What asks other features is still `Plugin`'s**, in `Frame.cs`: `UpdateCrouch` (key, wheel, leaning, walked off), `CrouchBeforeHands`, `CrouchAfterKisses`. The wheel is counted in `PhoneMouse.cs`.
+- **What it does to the legs** is in `KissLegs.cs`: `LegsByHand`, `LegsShifted`, `LegsPosed`, `HeelsLiftModel`, `CrouchLog`, `Seated`. Planned: 6.6e.
+- An actor's level outside GPose is still kept in `ActorOne.Crouch`. Set it through `Set`.
+
 ## 6. The arms now
 
 Every arm is worked out by the submodule `Ape`. There are two ways:
@@ -900,9 +922,9 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 
 | Counted | First | Before 0.1.1933 | Now |
 |---|---|---|---|
-| Fields of `Plugin` | 2909 | 2643 | 2753 (2852 with the merge) |
-| Fields of `Plugin` used in other files | 1036 | 961 | 974 |
-| Partial files of `Plugin` | 320 | 314 | 319 |
+| Fields of `Plugin` | 2909 | 2643 | 2741 (2852 with the merge) |
+| Fields of `Plugin` used in other files | 1036 | 961 | 965 |
+| Partial files of `Plugin` | 320 | 314 | 318 |
 | Partial files in `source/Forward` | 0 | 0 | 0 |
 | `HookFromAddress` | 7 | 1 | 1 |
 | `HookFromAddress` outside `GameHooks.cs` | not counted | 0 | 0 |
@@ -958,7 +980,7 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 
 ### The other suites that guard a rule
 
-All 48 are listed with what each guards in [testing.md, section 5](testing.md#5-the-suites-and-what-each-guards). Three points that are easy to miss:
+All 49 are listed with what each guards in [testing.md, section 5](testing.md#5-the-suites-and-what-each-guards). Three points that are easy to miss:
 
 - `Presence` checks by the source's text that `Pose`, `MinionPose` and `FacePose` ask before they read. `Root` isn't checked.
 - `Garbage` fails when a step is removed, until `-- write`. An added step fails only if it leaves something. Write then too, so that the number of steps is right.
@@ -1090,6 +1112,9 @@ Whole files, what was in `Plugin.cs`, and methods that are gone: [porting.md](po
 | `soundOut`, `soundMixer`, `soundReverb`, `soundOutStopped`, `soundOutFailedAt`, `soundDevice*` | Inside `SoundEngine` and `SoundOutput` |
 | `soundClips`, `slapTakes` | `sounds.Clips` (`SoundClips.cs`) |
 | `soundHush` | `sounds.Hush` |
+| `Crouch.cs`: `crouchLevel`, `gposeCrouchLevels`, `crouchFor`, `crouchWasGposing`, `crouchSelfCopy`, `selfLegsLevel` | Inside `Crouching`, `crouching`. Asked by `Level`, `Yours`, `GposeLevel`, told by `Set`, `LegsAt` (`9c150f2b`, `139f42a1`): 5.27 |
+| `Crouch.cs`: `crouchSeen`, `crouchedEarly`, `crouchPosed`, `crouchShift` | The same. `SeenDown`, `PosedEarly`, `PosedNow`, `Shifts` with `Moved` and `Hung` |
+| `Crouch.cs`: `kissLegsManual` | The argument `these` of `KissLegsApply` (`504611f2`) |
 | `Sounds.cs`: `soundQueue`; `SoundDemo.cs`: `demoQueue` | Inside `Sounds`: `asked`, `askedClips`. Asked for by `Play`, `PlayClip` (`2a19a2e3` to `80dd5e66`) |
 | `PairAudio.cs`: `pairChannels`, `nextAudioSweep`, `AudioPrefs` | Inside `PairSounds`; `pairSounds.Prefs` |
 | `Bodies.cs`: `Plugin.Body`, `Plugin.Written`, `bodies`; `SkinTrack.cs`: `renderFrame`; `Hands.cs`: `handBodies` | `SkeletonBodies.cs`. `Body` and `Written` are types of their own, `renderFrame` can't be set from outside |
@@ -1177,7 +1202,7 @@ A class uses its own layer and the ones below. Each class's layer, and what each
 | 3 Owners | 3.1 `GameHooks` (landed), 3.2 `Background` (landed), 3.3 `Overlay` (landed), 3.4 `OwnObjects` (landed), 3.5 `SoundEngine` (landed), 3.6 `Skeletons` (landed), 3.7 `SkinLibrary` (landed) |
 | 4 Hands and preview | 4.0 `SkinNow` (landed), 4.1 `Arms`, 4.2 `ApplyHandSet` cut up in place, 4.3 no shared scratch `Contact`, 4.4 `HandPoser`, 4.5 `Holds` and the parts of `HandHold` (its kinds stay flags), 4.6 `HandPreview`, grabbing, one owner of the mouse |
 | 5 Facts and sync | 5.1 `Scene` (landed), the state going out, the state coming in, `Consents` |
-| 6 Features | One at a time: 6.1 fight, undressing, toys, animation sync, perf (6.1m, `Sounds`, landed); 6.2 stand-ins and fluids; 6.3 movement, companions, leash (6.3c, `HeldPlayers`, landed); 6.4 props (6.4b, `Grips`, 6.4c, what they give off and a drink's colour, and 6.4d, `PropFaces`, landed); 6.5 soft parts, DPS, climax (6.5a, what everybody borrows, and 6.5b, the faces' tables, landed); 6.6 kiss, carry, phone; 6.7 GPose and actors (6.7b, looks and animations, landed); 6.8 signs |
+| 6 Features | One at a time: 6.1 fight, undressing, toys, animation sync, perf (6.1m, `Sounds`, landed); 6.2 stand-ins and fluids; 6.3 movement, companions, leash (6.3c, `HeldPlayers`, landed); 6.4 props (6.4b, `Grips`, 6.4c, what they give off and a drink's colour, and 6.4d, `PropFaces`, landed); 6.5 soft parts, DPS, climax (6.5a, what everybody borrows, and 6.5b, the faces' tables, landed); 6.6 kiss, carry, phone (6.6a, `Crouching`, landed); 6.7 GPose and actors (6.7b, looks and animations, landed); 6.8 signs |
 | 7 Edges | Settings passed in (7.1a, the state's writers, landed), a test for the layers (7.4a, landed), IPC as translation only, commands, keys and windows, `source/Forward/` empty, nothing reaches back into `Plugin` |
 
 Decided on the order: 3.1, then 3.2, then 3.3 to 3.5, then 3.6, then 3.7. `Scene` (the first step of stage 5) came right after 3.7 and before 4.1, because `Arms`, `HandPoser` and `Holds` all ask who is in a DPS, kissing or carrying. Stage 6 holds about two thirds of the code.
