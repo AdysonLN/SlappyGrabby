@@ -37,9 +37,6 @@ public sealed partial class Plugin {
     /// <summary>Hands can be posed: we're on the bone update, and their part of it isn't left out for now.</summary>
     private bool HandsRunning => renderOrder.Hooked && frameLists?.Bones.Rests(HandsStep) == false;
 
-    // (the parts of the kiss, until it has the watch of its own)
-    private void HeadTrace(string stage) => headWatch.Trace(stage);
-
     private void UpdateCarry() {
         var dt = Math.Clamp(Dalamud.Bindings.ImGui.ImGui.GetIO().DeltaTime, 0.001f, 0.1f);
         var now = clock.Elapsed.TotalSeconds;
@@ -586,6 +583,30 @@ public sealed partial class Plugin {
                 if(Stroking(held) && ObjectAlive(actor) && crouching.GposeLevel(actor) is { } level) crouching.First(actor, level);
         standing.CrouchFirst();   // (drunk: down first, then swaying from there - RpTipsyBody.cs)
         LowerPhoneHolders();   // (a phone out: held from where the crouch has them - PhoneCrouch.cs)
+    }
+
+    /// <summary>The DPS mouth leans just like a kiss, so even without a kiss the rest still runs.</summary>
+    private void ApplyKiss() {
+        if(PoseKisses()) headWatch.Trace("kiss");
+        using(Time("kiss: oral")) ApplyOral();
+        headWatch.Trace("oral");
+        using(Time("kiss: crouch")) CrouchAfterKisses();
+        headWatch.Trace("crouch");
+        using(Time("kiss: tits")) ApplyTits();   // (after the crouch: its bob on top of it - the crouch would set the back and head again)
+        headWatch.Trace("tits");
+        using(Time("kiss: stances held")) { stances.HandsBowsLeft(); stances.KissStancesHold(); }
+        headWatch.Trace("legs");
+        using(Time("kiss: phones after")) ApplyPhonesLate();
+        using(Time("kiss: hands after")) {
+            if(kissDone.Count > 0 && scene.Carries.Count > 0) {
+                using var lent = Spare.Set(out HashSet<nint> changed);
+                try { carryPoser.HandsAfterKiss(kissDone, changed); }
+                finally { foreach(var who in changed) kissDone.Add(who); }   // (keep the ones done even if a later pair failed)
+            }
+            HandsAfterKiss();
+        }
+        headWatch.Trace("hands-after");
+        using(Time("kiss: record")) KissRecord();
     }
 
     /// <summary>(The bone update, after the kisses) everybody else who's down by hand.</summary>

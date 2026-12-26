@@ -466,9 +466,10 @@ public sealed partial class Plugin {
     private readonly HashSet<nint> kissSeen = new();
     private readonly List<nint> kissScratch = new();
 
-    private unsafe void ApplyKiss() {
+    /// <summary>True when there was a kiss to follow, even one easing out.</summary>
+    private unsafe bool PoseKisses() {
         var pairs = scene.Kisses;
-        if(pairs.Count == 0 && kissWeight.Count == 0) { KissAfter(); return; }
+        if(pairs.Count == 0 && kissWeight.Count == 0) return false;
         var dt = Math.Clamp(lastDt, 0.001f, 0.1f);
         kissSeen.Clear();
         foreach(var k in pairs) {
@@ -522,32 +523,7 @@ public sealed partial class Plugin {
                 soundPlayer.PlayOf(pack.Family, pack.Takes, kissSpotWorld, 0.9f, who);
             }
         }
-        HeadTrace("kiss");
-        KissAfter();
-    }
-
-    /// <summary>After the kisses (or none): the DPS mouth's own leans - bobbing, licking: as a kiss's, all that comes after
-    /// a kiss goes for them too.</summary>
-    private void KissAfter() {
-        using(Time("kiss: oral")) ApplyOral();
-        HeadTrace("oral");
-        using(Time("kiss: crouch")) CrouchAfterKisses();
-        HeadTrace("crouch");
-        using(Time("kiss: tits")) ApplyTits();   // (after the crouch: its bob on top of it - the crouch would set the back and head again)
-        HeadTrace("tits");
-        using(Time("kiss: stances held")) { stances.HandsBowsLeft(); stances.KissStancesHold(); }
-        HeadTrace("legs");
-        using(Time("kiss: phones after")) ApplyPhonesLate();
-        using(Time("kiss: hands after")) {
-            if(kissDone.Count > 0 && scene.Carries.Count > 0) {
-                using var lent = Spare.Set(out HashSet<nint> changed);
-                try { carryPoser.HandsAfterKiss(kissDone, changed); }
-                finally { foreach(var who in changed) kissDone.Add(who); }   // (keep the ones done even if a later pair failed)
-            }
-            HandsAfterKiss();
-        }
-        HeadTrace("hands-after");
-        using(Time("kiss: record")) KissRecord();
+        return true;
     }
 
     private readonly HashSet<nint> kissDone = new();   // (whose bones a kiss - or its legs - changed this frame)
