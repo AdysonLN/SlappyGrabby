@@ -138,7 +138,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Nothing in that hand of yours: no prop, no toy, no phone, nobody.</summary>
-    private bool RpFreeHand(nint me, int side) => props.Has(me, side) == null && toyInHand[side] < 0 && !(phoneUp && PhoneHandSide == side) && !HandBusy(side);
+    private bool RpFreeHand(nint me, int side) => props.Has(me, side) == null && toybox.HeldIn(side) < 0 && !(phoneUp && PhoneHandSide == side) && !HandBusy(side);
 
     /// <summary>There's a lighter in a hand to light one with, or a hand free for one.</summary>
     private bool RpCanLight(nint me) {
@@ -737,7 +737,7 @@ public sealed partial class Plugin {
 
             void Take(string type, float fill) {
                 if(hand >= 2) hand = phoneHand >= 0 ? 1 - phoneHand : p.props.Has(me.Address, 1) == null ? 1 : 0;
-                if(p.toyInHand[hand] >= 0) p.toyInHand[hand] = -1;   // (one thing in a hand)
+                p.toybox.PutAway(hand);   // (one thing in a hand)
                 if(type == "rp_cigarette" && fill > 0 && p.RpTakeOne(me.Address, hand)) return;
                 if(p.propPack.Rigs?.TryGetValue(type, out var stands) == true && PropScene.Fixture(stands.Kind)) { p.RpSetUp(type); return; }
                 p.props.Equip(me.Address, hand, type, fill, out p.rpSaid);

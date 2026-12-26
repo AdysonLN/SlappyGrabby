@@ -31,7 +31,7 @@ public sealed partial class Plugin {
         if(how == RpMakeHow.InHand && !RpFreeHand(who, 1 - hand)) { rpSaid = "Your other hand has to be free: it pours."; return; }
         var glass = props.Has(who, hand);
         if(glass != null && (glass.P.Type != r.Glass || glass.P.Busy)) { props.Remove(glass.P.Id); glass = null; }
-        if(toyInHand[hand] >= 0) toyInHand[hand] = -1;
+        toybox.PutAway(hand);
         glass ??= props.Equip(who, hand, r.Glass, 0, out rpSaid);
         if(glass == null) return;
         RpMakeIn(glass, r, how == RpMakeHow.Placed);

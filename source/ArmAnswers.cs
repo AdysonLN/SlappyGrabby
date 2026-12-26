@@ -41,7 +41,7 @@ public sealed partial class Plugin {
            cuffs.ContainsKey(actor) || carryWeight.ContainsKey(actor) || leashFistPosed.ContainsKey((actor, side)) || frontArmWeight.GetValueOrDefault(actor) > 0) return false;
         if(SelfActor()?.Address == actor ? FightActive || hands[side] != null : RemoteFor(actor)?.Fight is { } fight && (fight.In || fight.Down)) return false;
         if(scene.Dps.Has(actor)) return false;
-        foreach(var t in toyboxNow) if(t.Actor == actor && t.Toy.Side == side) return false;
+        foreach(var t in toybox.Now) if(t.Actor == actor && t.Toy.Side == side) return false;
         // (something in that hand, or it lies on a table, a wall: that's where it stays)
         return !(rpArms.TryGetValue((actor, side), out var carries) && carries.Weight > 0) && (LeanArms(actor) >> side & 1) == 0;
     }

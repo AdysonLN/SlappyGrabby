@@ -60,8 +60,8 @@ internal sealed class ToysOnBodies(ToyPlaces places, ToyStands stands, SkinNow s
     private double toyStandInAskedAt = -10;
 
     /// <summary>(The bone update, with the DPS) every buzzing one's toys and how they take them.</summary>
-    /// <param name="others">Who has something else on them that's felt the same way, a wand (ToyBox.cs WandReactions): how they take it goes on.</param>
-    internal void PoseToys(ToyRun[] runs, HashSet<nint> others, double now) {
+    /// <param name="others">Who has something else on them that's felt the same way, a wand (ToyPosing.cs WandReactions): how they take it goes on.</param>
+    internal void PoseToys(ToyRun[] runs, IReadOnlySet<nint> others, double now) {
         foreach(var run in runs) {
             if(!Presence.Has(run.Receiver) || DrawnLalafell(run.Receiver)) continue;
             for(var i = 0; i < RemoteToyCount; i++) {

@@ -67,7 +67,7 @@ public sealed partial class Plugin {
         new("let go", () => LetGoOfEverything(why == LoggedOut ? "logged out" : "plugin turned off"), TurnedOff, LoggedOut),
         new("consents", ConsentsForget, Unloaded, TurnedOff, LoggedOut),   // (every "once", and what's kept of it: ConsentRules.cs)
         new("toys", ownToys.StopToys, TurnedOff, LoggedOut),
-        new("toys in hand", PutToysAway, TurnedOff),
+        new("toys in hand", toybox.TurnOff, TurnedOff),
         new("props", props.Clear, Unloaded, TurnedOff),
         new("passed out", passedOut.Clear, Unloaded, TurnedOff, LoggedOut),   // (nothing's refused for it any more either)
         new("hug", HugRelease, TurnedOff, LoggedOut),

@@ -42,7 +42,7 @@ public sealed partial class Plugin {
     private PropsFrame MakePropsFrame() => new(props, mainConfig, propModels, looseModels, propFaces, propEffects, drinkColour,
         new(RpArmsIdle, () => RpArmsAny, RpArmOwners, who => RpTrack(who, true), RpEditsStep, RpPoseArms, RpArmsPosed, RpArmWeight, RpStowed),
         new(RpDoingsStep, RpComesOut, RpWaitedFor, RpPlacedLeft), new(RpPlainBegin, RpBakeStep, RpLookNow, RpStandsBaked), new(() => rpWrecks.Count > 0, RpPoseWrecks), new(RpHeadTaken, RpOnLens),
-        new(RpAtHand, RpArmWeight, RpManyParts, RpFanParts, RpBallDrawn, RpFallsOff), new(props, propPack, drinkColour, who => RpTrack(who), side => toyInHand[side] >= 0, RpAutoSet));
+        new(RpAtHand, RpArmWeight, RpManyParts, RpFanParts, RpBallDrawn, RpFallsOff), new(props, propPack, drinkColour, who => RpTrack(who), side => toybox.HeldIn(side) >= 0, RpAutoSet));
 
     /// <summary>A ball where it's drawn: off its hand, down to the floor there.</summary>
     private void RpBallDrawn(RpItem item, ref Vector3 at, ref Quaternion turn) =>

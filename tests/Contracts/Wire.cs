@@ -163,11 +163,11 @@ internal static class Wire {
             h.Put("remoteToyDenied", PalUid, DateTime.UtcNow.AddHours(1));
         });
         yield return ("toybox", h => {
-            h.Put("toyInHand", 0, 1);
-            h["toyAskSent"] = Ident(Pal);
+            h.Put("toybox.toyInHand|toyInHand", 0, 1);
+            h["toybox.toyAskSent|toyAskSent"] = Ident(Pal);
             var edit = Headless.New("SignEditData", ("Move", new Vector3(.01f, 0, -.02f)), ("Turn", Quaternion.Identity), ("Elbow", Vector3.Zero), ("Swing", .3f));
-            h["toyboxNow"] = new object[] { new object?[] { Me.Address, true, Headless.New("ToyHeld", ("Kind", 1), ("Side", 1), ("Color", new Vector3(.8f, .2f, .4f)), ("Motion", true), ("Pattern", 2), ("Vibe", .5f), ("Edit", edit)) } };
-            h["myToyPick"] = new object[] { new object[] { 0, -1, 1, Vector3.Zero, Vector3.Zero }, new object[] { Pal.Address, 1, 1, new Vector3(.1f, 1, 0), Vector3.UnitZ } };
+            h["toybox.toyboxNow|toyboxNow"] = new object[] { new object?[] { Me.Address, true, Headless.New("ToyHeld", ("Kind", 1), ("Side", 1), ("Color", new Vector3(.8f, .2f, .4f)), ("Motion", true), ("Pattern", 2), ("Vibe", .5f), ("Edit", edit)) } };
+            h["toyPosing.myToyPick|myToyPick"] = new object[] { new object[] { 0, -1, 1, Vector3.Zero, Vector3.Zero }, new object[] { Pal.Address, 1, 1, new Vector3(.1f, 1, 0), Vector3.UnitZ } };
         });
         yield return ("anim", h => {
             (h["animPluginAt"], h["animMine"]) = (Environment.TickCount64, Headless.New("AnimTold", ("To", new[] { PalUid }), ("Token", 77), ("Title", "Invented dance"), ("Data", "{}")));

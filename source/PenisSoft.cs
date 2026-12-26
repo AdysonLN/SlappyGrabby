@@ -228,7 +228,7 @@ public sealed partial class Plugin {
         }
         foreach(var (from, on, _, _) in scene.Strokes) if(from != on) Arouse(from, ArouseGiving);   // (stroking, fingering someone)
         // (a toy: in them, or the wand on them anywhere - turned on; on the shaft or the balls - touched. A remote's toys buzzing on them: turned on)
-        foreach(var (toyOn, toySpot) in ToyboxTaken()) {
+        foreach(var (toyOn, toySpot) in toyPosing.Taken()) {
             if(toySpot == ToySpotShaft) touches[toyOn] = (touches.TryGetValue(toyOn, out var hadToy) ? hadToy : 0f) + ArouseToy * dt;
             else Arouse(toyOn, ArouseToy);
         }

@@ -99,6 +99,10 @@ public sealed partial class Plugin {
     /// <summary>How far up that hand is with what it has, 0 to 1. Null: it isn't one of these.</summary>
     private float? RpArmWeight(nint who, int side) => rpArms.TryGetValue((who, side), out var arm) ? arm.Weight : null;
 
+    private (float Weight, Vector3 WristOwn, Vector3 Fingers, Vector3 Palm)? RpHandForToy(nint actor, int side) =>
+        rpArms.TryGetValue((actor, side), out var had) && had.Frame >= renderFrame - 2 && had.Hold != null
+            ? (had.Weight, had.WristOwn, had.Fingers, had.Palm) : null;
+
     private void RpArmOwners(HashSet<nint> owners) {
         foreach(var key in rpArms.Keys) owners.Add(key.Who);
         foreach(var key in leans.Keys) owners.Add(key.Who);
@@ -141,7 +145,7 @@ public sealed partial class Plugin {
             var ready = unseen || arm.Length < .01f || arm.Form is not { } its || (helps is { } other ? grips.Ready(other.How, its, arm.HandLength * arm.WorldScale, other.Size, other.Spot)
                 : item == null || grips.Ready(item.P, its, arm.HandLength * arm.WorldScale, arm.Length * arm.WorldScale, arm.Weight >= 1));
             // (a toy just put away for it: on from where that has the hand)
-            if(ready && item is { Going: false } && arm.Weight <= 0 && toyboxRuns.Count > 0 && toyboxRuns.TryGetValue(key, out var toy) && toy.Leaving) RpFromToy(key.Who, key.Side, arm, toy.Rise.At);
+            if(ready && item is { Going: false } && arm.Weight <= 0 && toyPosing.Leaving(key.Who, key.Side) is { } rise) RpFromToy(key.Who, key.Side, arm, rise);
             if(!ready && arm.Weight <= 0) { RpArmBack(key.Who, arm); continue; }
             if(unseen) arm.Missed = MathF.Min(arm.Missed + Math.Clamp(lastDt, 0, .1f), 2);
             var past = item == null && helps == null && lean == null && !unseen ? RpFollows(key.Who, key.Side) : null;

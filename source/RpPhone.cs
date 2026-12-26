@@ -17,7 +17,7 @@ public sealed partial class Plugin {
     private int? PhoneSideWithProps(nint me) {
         var held = new[] { props.Has(me, 0), props.Has(me, 1) };
         if(held[0] == null && held[1] == null) return null;
-        bool Taken(int side) => held[side] != null || HandBusy(side) || toyInHand[side] >= 0;
+        bool Taken(int side) => held[side] != null || HandBusy(side) || toybox.HeldIn(side) >= 0;
         if(!Taken(0) || !Taken(1)) return Taken(0) ? 1 : 0;
         // (one that's only there for the other - a pack, a lighter lent - rather than what it's there for)
         var some = new List<int>();
@@ -57,7 +57,7 @@ public sealed partial class Plugin {
 
     /// <summary>(The phone in your other hand now, not this one) what that had, into this one.</summary>
     private void RpOutOfPhonesWay(nint me, int free) {
-        if(props.Has(me, 1 - free) is { } item && (toyInHand[free] >= 0 || !RpToHand(item, free))) RpClearHand(me, 1 - free);
+        if(props.Has(me, 1 - free) is { } item && (toybox.HeldIn(free) >= 0 || !RpToHand(item, free))) RpClearHand(me, 1 - free);
     }
 
     /// <summary>A prop into its holder's other hand. What it was doing's over. False: it couldn't be.</summary>

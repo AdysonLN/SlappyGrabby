@@ -103,6 +103,9 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly FacePoseExport facePose;
     internal readonly Faces faces;
     private readonly ToysOnBodies toysOnBodies;
+    private readonly ToyPosing toyPosing;
+    private readonly Toybox toybox;
+    private readonly ToyboxWindow toyboxWindow;
     private readonly OwnToys ownToys;
     private readonly FilesAhead filesAhead = new();
     private readonly Grips grips = new();
@@ -291,13 +294,13 @@ public sealed partial class Plugin : IDalamudPlugin {
         openMouths = new OpenMouths(whose);
         holeFits = new HoleFits(() => config.HolesFit, measuredSpots, (actor, cloud, points, which, keep) => SkinPointsNow(actor, cloud, points, which: which, keep: keep));
         openHoles = new OpenHoles(whose, scene, holeFits);
-        mouthSounds = new MouthSounds(whose, openMouths, voices, plaps, soundPlayer, tally, who => OralSetOf(who).LickVolume, ToyStandInActor, faces.Impact);
+        mouthSounds = new MouthSounds(whose, openMouths, voices, plaps, soundPlayer, tally, who => OralSetOf(who).LickVolume, actor => toyPosing!.IsStandIn(actor), faces.Impact);
         propPack = new PropPack(RpBakePaths, () => standInLooks!.BasePaths, name => standInLooks!.Resource(name));
         props = MakeProps();
         propFaces = new PropFaces(() => props.Scene, () => props.Count > 0, RpFaceElsewhere, new(StartAfterPhone, RememberAfterPhone, PosedByOthers, TurnEyesTo, EyesOnLensAgain), RpThroatOthers);
-        ownToys = new OwnToys(() => config, Save, ToyFrom);   // (before the jiggles: they tell it)
+        ownToys = new OwnToys(() => config, Save, from => toyPosing!.ToyFrom(from));   // (before the jiggles: they tell it)
         jiggles = new Jiggles(whose, new Reactions(whose, JiggleRandom), plaps, voices, tally, mouthSounds,
-            new(ownToys.ToyDepthNote, ownToys.ToyStrokeNote, ownToys.ToyHitNote), ToyStandInActor, who => WornParts(who).BulgeBone, CarryLooseWithin);
+            new(ownToys.ToyDepthNote, ownToys.ToyStrokeNote, ownToys.ToyHitNote), actor => toyPosing!.IsStandIn(actor), who => WornParts(who).BulgeBone, CarryLooseWithin);
         bellies = new Bellies(jiggles.JiggleFill);
         jiggleSync = new JiggleSync(bellies, OralMine);
         propEffects = MakePropEffects();
@@ -334,9 +337,28 @@ public sealed partial class Plugin : IDalamudPlugin {
             SettingsFor = SettingsFor, RemoteFor = RemoteFor, SceneMode = () => SceneMode, IsActor = IsActor,
             PosedPairOrSelf = who => actorSettings.IsPairCopy(who) || ReferenceEquals(actorSettings.Own(who), mainConfig),   // (a pair's copy, or your own character, posed as someone else)
             Grabs = () => grabTitsNow, GrabbedTitsNow = GrabbedTitsNow, FingeredInWords = FingeredInWords, HandFingers = HandFingers,
-            OralLickOf = OralLickOf, ToyboxTaken = ToyboxTaken, CageSquirtMode = cages.CageSquirtMode, CageOf = cages.CageOf, CageHole = cages.CageHole,
+            OralLickOf = OralLickOf, ToyboxTaken = () => toyPosing!.Taken(), CageSquirtMode = cages.CageSquirtMode, CageOf = cages.CageOf, CageHole = cages.CageHole,
             StandInFor = StandInFor, DevOpen = () => dpsDevWindow.IsOpen, PreviewMeasures = PreviewMeasures,
         });
+        toyPosing = new ToyPosing(scene, handPoser, placedHands, holeSpots, testToy, propModels, jiggles, openMouths, openHoles, toysOnBodies, new() {
+            Settings = () => config, RemoteFor = RemoteFor, PhoneUp = () => phoneUp, PhoneSideOf = PhoneSideOf,
+            FromProp = RpHandForToy, PropWeight = RpArmWeight, ShowStandIn = ShowStandIn,
+            StartAfterHands = StartAfterHands, RememberAfterHands = RememberAfterHands, RpClock = () => RpClock,
+            Fingered = Fingered, PenisModeOf = PenisModeOf, PenisZone = PenisZone,
+            Tip = who => PenisTipWorld(who, true, out var tip, out _, skinTip: true) ? tip : null,
+            BallBones = side => BallBoneNames[side], NipplePoint = leashPoints.NipplePoint,
+            SoloT = SoloT, SoloStrokeSpeed = SoloStrokeSpeed, RemoteRuns = () => toyRuns,
+            RemoteShake = uid => remoteToySides.TryGetValue(uid, out var their) ? their.Shake : 1f,
+        });
+        toybox = new Toybox(() => config, Save, remotes, scene, props, toyPosing, new(RemoteFor, IdentOf, LocalOne, Fingered, PenisModeOf),
+            new(DpsOkFrom, DpsToldNo, uid => dpsDenied[uid] = DateTime.UtcNow.AddSeconds(20), NameOf,
+                (remote, name) => ConsentPrompt("toy", remote, name, "wants to use a toy on you.", extra: AlwaysIsDps),
+                (uid, name) => {
+                    if(AutoPrefMakeForUid(uid, name) is not { } auto) return false;
+                    auto.DpsOk = true;
+                    auto.Own |= OwnDps;
+                    return true;
+                }));
         tipsiness = new Tipsiness(mainConfig, remotes, new(() => SelfActor()?.Address ?? 0, TipsyPlace), new(who => standing!.SwayOf(who), who => passedOut!.Lids(who)), () => RpClock);
         propsFrame = MakePropsFrame();
         HearProps();
@@ -392,7 +414,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         dpsDevWindow = new DpsDevWindow(this);
         windows.AddWindow(dpsDevWindow);
         dpsConfigWindow = new DpsConfigWindow(this);
-        toyboxWindow = new ToyboxWindow(this);
+        toyboxWindow = new ToyboxWindow(this, toybox, toyPosing, handleScreen,
+            new(HandleReady, HandleSeen, LightHandle, MouseOffHand, ElbowHandle, () => signGizmoBusy = true), NoteCombos);
         windows.AddWindow(toyboxWindow);
         windows.AddWindow(dpsConfigWindow);
         perfWindow = new PerfWindowView(this);
@@ -535,7 +558,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         foreach(var (from, _, _, finger) in scene.Strokes) if(!finger || fingersInNow.Contains(from)) inIt.Add(from);   // (a stroke this game wasn't told the DPS of: a pair on themselves)
         foreach(var (_, on) in grabTitsNow) inIt.Add(on);   // (their breasts played with: they moan)
         foreach(var run in toyRuns) if(run.Active) inIt.Add(run.Receiver);   // (their toys buzzing on a remote - RemoteToy.cs)
-        foreach(var (toyOn, toySpot) in ToyboxTaken()) if(toySpot != 2) inIt.Add(toyOn);   // (a Toybox toy in them, a sleeve or the wand on them)
+        foreach(var (toyOn, toySpot) in toyPosing.Taken()) if(toySpot != 2) inIt.Add(toyOn);   // (a Toybox toy in them, a sleeve or the wand on them)
         if(testToy.Working is 0 or 1 && SelfActor() is { } propOn) inIt.Add(propOn.Address);   // (the test prop in you)
         // (a mouth busy - a shaft in it, or licking: no moans out of it, whatever's done to them meanwhile - in a 69, say;
         // its sucks, gags and licks are its sounds)

@@ -47,7 +47,7 @@ filled anew each frame, or each time it's worked out:
   Plugin.strokeAdjusted
   Plugin.titsBent
   Plugin.titsOthers
-  Plugin.wandFelt
+  Wand.wandFelt
   Plugin.watchedNow
   PairEmotes.duoSigns
   Plugin.soloPace

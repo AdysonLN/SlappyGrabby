@@ -42,7 +42,7 @@ public sealed partial class Plugin {
             if(leanWas[side] is not { } was) continue;
             // (walked off, or it's been put to something else meanwhile)
             var stays = standing.There(me) && !standing.Walks(me);
-            if(!stays || standing.StayOff || !Root(me, out var at, out _, out _) || Vector3.Distance(at, was.At) > .25f || clock.Elapsed.TotalSeconds - was.Since > LeanWaits || hands[side] is { Slap: false, Releasing: false } || toyInHand[side] >= 0 || held is { Lent: false, Going: false, P.Brought: false }) { leanWas[side] = null; continue; }
+            if(!stays || standing.StayOff || !Root(me, out var at, out _, out _) || Vector3.Distance(at, was.At) > .25f || clock.Elapsed.TotalSeconds - was.Since > LeanWaits || hands[side] is { Slap: false, Releasing: false } || toybox.HeldIn(side) >= 0 || held is { Lent: false, Going: false, P.Brought: false }) { leanWas[side] = null; continue; }
             if(held != null || hands[side] != null || LeanWanted(me, side) || !LeanCan(me, side)) continue;
             leanWas[side] = null;
             if(was.Bar is { } bar) {

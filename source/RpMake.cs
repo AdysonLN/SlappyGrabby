@@ -134,7 +134,7 @@ public sealed partial class Plugin {
             if(had.P.Type == r.Glass) { if(!scene.Make(who, had.P.Id, r)) rpSaid = "Finish what you're doing with it first."; return; }
             props.Remove(had.P.Id);
         }
-        if(toyInHand[hand] >= 0) toyInHand[hand] = -1;
+        toybox.PutAway(hand);
         if(props.Equip(who, hand, r.Glass, 0, out rpSaid) is { } item) scene.Make(who, item.P.Id, r);
     }
 }

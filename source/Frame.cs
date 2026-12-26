@@ -129,15 +129,15 @@ public sealed partial class Plugin {
                 new("trace: dangle+limits", () => headWatch.Trace("dangle+limits")),
                 new("dps: pose", dpsBender.Apply),
                 new("dps prop", testToy.Apply),
-                new("remote toys: pose", () => toysOnBodies.PoseToys(ToysBuzzing, wandOn, clock.Elapsed.TotalSeconds)),
-                new("toybox: pose", ApplyToybox),
+                new("remote toys: pose", () => toysOnBodies.PoseToys(ToysBuzzing, toyPosing.WandOn, clock.Elapsed.TotalSeconds)),
+                new("toybox: pose", toybox.PoseHeld),
                 new("rp props: pose", propsFrame.Pose),
                 new("free elbows seen", SeeFreeElbows),
                 new("trace: dps", () => headWatch.Trace("dps")),
                 new("belly", ApplyBellyFill),
                 new("jiggle", () => {
                     // (the test prop and the toybox have strokes of their own, even outside a DPS)
-                    var strokesPossible = scene.Dps.Count != 0 || testToy.Actor != 0 || toyboxStandIns.Length != 0;
+                    var strokesPossible = scene.Dps.Count != 0 || testToy.Actor != 0 || toyPosing.HasStandIns;
                     jiggles.ApplyJiggle(slapsFelt, strokesPossible, carryCarriers.Count, carryPosed.Count);
                     MeasuredBodies.Jiggled();
                 }),
@@ -300,12 +300,12 @@ public sealed partial class Plugin {
                 new("scene align", () => sceneAligns.Update(TimingIsTheirs)),        // (the actors of your own - Actors.cs)
                 new("standard movement", StandardMovementTick),   // (legacy movement: standard while you follow, carry, fight or have the phone out - StandardMovement.cs)
                 new("phone", UpdatePhone),
-                new("toybox", UpdateToybox),
+                new("toybox", () => toybox.UpdateToybox(toyboxWindow.Dragging || elbowDrag != null)),
                 new("rp props", () => { UpdateRpPairs(); RpLetUp(); propsFrame.Update(); UpdateRpTest(); }, props.Clear),
                 new("rp tumble", UpdateRpTumble, RpTumbleClear),   // (on its own: one bad throw doesn't take everybody's props)
                 new("leans and tipsy", () => { UpdateLeans(); var dt = tipsiness.Update(); standing.Update(); tipsyScreen.Update(dt); ears.Update(dt, config, tipsiness, passedOut, tipsyScreen); }, () => { leans.Clear(); tipsiness.Forget(); standing.Clear(); }),
                 new("passed out", passedOut.Update, passedOut.Clear),
-                new("sign handles", () => { BeginHandles(); DrawSignGizmos(); DrawDpsHandGizmos(); DrawHandDemoWall(); DrawToyGizmos(); DrawRpHandles(); DrawLegHandles(); LightHoldElbow(); EndHandles(); }),
+                new("sign handles", () => { BeginHandles(); DrawSignGizmos(); DrawDpsHandGizmos(); DrawHandDemoWall(); toyboxWindow.DrawToyGizmos(); DrawRpHandles(); DrawLegHandles(); LightHoldElbow(); EndHandles(); }),
                 new("prop bubbles", DrawPropBubbles, () => bubbles.Clear()),
                 new("prop offers", DrawRpOffers),
                 new("passed out bubble", passedOutBubble.Draw),
@@ -442,7 +442,7 @@ public sealed partial class Plugin {
     }
 
     private void UpdateToys() => ownToys.Tick(new ToyInput(config.ToysOn && PanicKeyDown(config.ToysStopKey), CapturingKey != 0 || typingNow && !StopsWhileTyping(config.ToysStopKey, ModsDown()),
-        remoteToyFelt, System.Threading.Volatile.Read(ref wandToyTicks), wandToyTaken, wandToyGiven));
+        remoteToyFelt, toyPosing.WandTicks, toyPosing.WandTaken, toyPosing.WandGiven));
 
     private void FrameStart() {
         PerfFrame();

@@ -582,9 +582,11 @@
   TowelCloth
   TowelHold
   TowelOn
+  Toybox
   ToyChannel
   ToyGate
   ToyGlide
+  ToyHeld
   ToyHit
   ToyInput
   ToyKinds
@@ -592,6 +594,8 @@
   ToyMaths
   ToyMixer
   ToyPlaces
+  ToyPosing
+  ToySent
   ToysOnBodies
   ToyStands
   ToyStroke
@@ -756,7 +760,6 @@
   TipSync.cs
   Tits.cs
   TouchPresets.cs
-  ToyBox.cs
   Undress.cs
   WalkWithPair.cs
   Watchers.cs
@@ -790,6 +793,8 @@
   SupportSettings
   SyncMessages
   TargetCircle
+  ToyboxWindow
+  ToyPanel
   ToySettings
   Toggles
   UiTidy
@@ -846,7 +851,6 @@
   StatusNotes.cs
   Sync.cs
   SyncToolbar.cs
-  ToyWindow.cs
   TuningWindow.cs
 6 Plugin:
   Plugin
@@ -929,6 +933,8 @@ plain data, handed from one to another:
   ShotPiece
   StrandPoint
   StrapWay
+  ToyHeld
+  ToySent
   StringPhysics.StringBit
 plain data, kept by the one class it stands in, which nobody else sees:
   StandIns.StandIn

@@ -37,7 +37,7 @@ public sealed partial class Plugin {
         foreach(var carry in scene.Carries)
             watch.See(new("carry", carry.Carrier, carry.Carried, carry.Kind, carry.Drag ? 1 : 0), this, static (p, d) =>
                 $"{p.AsOf(d.Who)} carrying {p.AsOf(d.Whom)}: {CarryData.Names[Math.Clamp(d.What, 0, CarryData.Names.Length - 1)]}{(d.Side != 0 ? ", moved by hand" : "")}");
-        foreach(var (actor, _, toy) in toyboxNow)
+        foreach(var (actor, _, toy) in toybox.Now)
             watch.See(new("toy", actor, toy.Target, toy.Kind, toy.Side * 2 + (toy.Motion ? 1 : 0)), this, static (p, d) =>
                 $"{p.AsOf(d.Who)}, {WhichHand(d.Side / 2)}: {Toys[Math.Clamp(d.What, 0, ToyCount - 1)].Name}{((d.Side & 1) != 0 ? $", going in {p.AsOf(d.Whom)}" : "")}");
         watch.End();

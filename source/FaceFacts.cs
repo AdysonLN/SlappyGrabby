@@ -100,7 +100,7 @@ public sealed partial class Plugin {
         foreach(var (_, on) in grabTitsNow) Role(on, false);
         // (the test prop in one of your spots: your face as for a pair's)
         if(testToy.Working is >= 0 and <= 2 and var propSpot && SelfActor() is { } propOn) Role(propOn.Address, false, propSpot == 2);
-        foreach(var (toyOn, toySpot) in ToyboxTaken()) Role(toyOn, false, toySpot == 2);
+        foreach(var (toyOn, toySpot) in toyPosing.Taken()) Role(toyOn, false, toySpot == 2);
         FaceClimaxes(facts);
         foreach(var (owner, activity) in voices.Activity) {
             ref var f = ref CollectionsMarshal.GetValueRefOrNullRef(facts, owner);

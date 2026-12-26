@@ -63,6 +63,7 @@ global using static GrabbySlappy.WarmList;
 global using static GrabbySlappy.RemoteToyModels;
 global using static GrabbySlappy.ToyKinds;
 global using static GrabbySlappy.ToyMaths;
+global using static GrabbySlappy.ToyPanel;
 global using static GrabbySlappy.LegSolver;
 global using static GrabbySlappy.Leaning;
 global using static GrabbySlappy.ClimaxTimes;

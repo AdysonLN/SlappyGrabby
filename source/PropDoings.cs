@@ -14,7 +14,7 @@ public sealed partial class Plugin {
     private bool RpTakeOne(nint who, int side) {
         var other = 1 - side;
         var had = props.Has(who, other);
-        if(had != null ? had.P is not { Type: "rp_pack", Busy: false } : toyInHand[other] >= 0 || phoneUp && PhoneHandSide == other) return false;
+        if(had != null ? had.P is not { Type: "rp_pack", Busy: false } : toybox.HeldIn(other) >= 0 || phoneUp && PhoneHandSide == other) return false;
         if(props.CountOf(who) + (had == null ? 2 : 1) - (props.Has(who, side) != null ? 1 : 0) > RpMost) return false;
         var pack = had ?? props.Equip(who, other, "rp_pack", 0, out rpSaid);
         if(pack == null) return false;

@@ -300,10 +300,10 @@ internal static unsafe partial class Program {
         Check(Shown() == "----" && shakes.Count == 0, "none on anybody: nothing of it is", shakes.Count);
         // (a wand's on them: theirs stay)
         Go(RunOf(.5f, all));
-        ((ISet<nint>)h.Get("wandOn")!).Add(me);
+        ((ISet<nint>)h.Get("toyPosing.wand.wandOn")!).Add(me);
         Go();
         Check(shakes.Contains(me), "...but whoever a wand's on");
-        ((ISet<nint>)h.Get("wandOn")!).Clear();
+        ((ISet<nint>)h.Get("toyPosing.wand.wandOn")!).Clear();
         Go(RunOf(.5f, all));
         h["Enabled"] = false;
         Go(RunOf(.5f, all));

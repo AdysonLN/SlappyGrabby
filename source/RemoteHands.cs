@@ -335,7 +335,7 @@ public sealed partial class Plugin {
         new("fight", FightState),
         new("DPS", DpsState),
         new("remote toy", RemoteToyState),
-        new("toybox", ToyboxState),
+        new("toybox", toybox.State),
         new("props", (text, without) => text.Append(RpState(without))),
         new("tipsiness", () => tipsiness.State()),
         new("passing out", passedOut.State),
@@ -573,7 +573,7 @@ public sealed partial class Plugin {
         Part("hug", static (p, r, d) => p.ReceiveHug(r, d));
         Part("DPS", static (p, r, d) => p.ReceiveDps(r, d));
         Part("remote toy", static (p, r, d) => p.ReceiveRemoteToy(r, d));
-        Part("toybox", static (_, r, d) => ReceiveToybox(r, d));
+        Part("toybox", static (_, r, d) => Toybox.ReceiveToybox(r, d));
         Part("props", static (_, r, d) => ReceiveRpProps(r, d));
         Part("tipsiness", static (_, r, d) => Tipsiness.Receive(r, d));
         Part("passing out", static (p, r, d) => p.passedOut.Receive(r, d));

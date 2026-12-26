@@ -338,7 +338,7 @@ public sealed partial class Plugin {
                 var animShown = NowAnimation(animOn);
                 anything |= animOn;
                 if(plugin.RpMineNamed() is { Length: > 0 } props) { if(NowRow(FontAwesomeIcon.Smoking, "Props", props, null, "propsnow")) plugin.PutPropsAway(false); anything = true; }
-                if(plugin.HoldingToys) { if(NowRow(FontAwesomeIcon.HandHolding, "Toys", plugin.toyInHand[0] >= 0 && plugin.toyInHand[1] >= 0 ? "in both hands" : "in your hand", null, "toysnow")) plugin.toyInHand[0] = plugin.toyInHand[1] = -1; anything = true; }
+                if(plugin.toybox.Holds) { if(NowRow(FontAwesomeIcon.HandHolding, "Toys", plugin.toybox.HeldIn(0) >= 0 && plugin.toybox.HeldIn(1) >= 0 ? "in both hands" : "in your hand", null, "toysnow")) plugin.toybox.PutAway(); anything = true; }
                 var remoteRow = 0;
                 foreach(var (label, stop) in plugin.RemoteToyRows()) { if(NowRow(FontAwesomeIcon.Bolt, "Toy remote", label, null, $"remotenow{remoteRow++}")) stop(); anything = true; }
                 if((config.DangleParts & LooseAll) != 0) { if(NowRow(FontAwesomeIcon.Feather, "Dangle", "your limbs hang loose", null, "danglenow")) { config.DangleParts = 0; changed = true; } anything = true; }
@@ -1705,7 +1705,7 @@ public sealed partial class Plugin {
                 var toysSize = new Vector2(ImGui.CalcTextSize("Toys").X + 36 * Scale, segment.Y);
                 var toysAt = new Vector2(segAt.X + segmentWidth + 8 * Scale, segAt.Y);
                 ImGui.SetCursorScreenPos(toysAt);
-                if(ToyButton("dpstoybox", "Toys", toysSize, plugin.toyboxWindow?.IsOpen == true || plugin.HoldingToys)) plugin.toyboxWindow?.Toggle();
+                if(ToyButton("dpstoybox", "Toys", toysSize, plugin.toyboxWindow.IsOpen || plugin.toybox.Holds)) plugin.toyboxWindow.Toggle();
                 Tip("Toys to hold in either hand");
                 if(rows.Count > 0) {
                     // (Stop all: between the switch and Auto align - only while something's going on)

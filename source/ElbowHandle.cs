@@ -62,7 +62,7 @@ public sealed partial class Plugin {
     private bool ElbowHandle(string of, nint who, int side, in ArmJoints arm, float swing, bool mirrors, out float now, PosePart part = PosePart.Elbow) {
         now = swing;
         var mine = elbowDrag == (who, side, of);
-        if(renderFrame - arm.Frame > 3 || (signGizmoBusy || signGizmoDrag >= 0 || toyGizmoDrag >= 0 || elbowDrag != null) && !mine) return false;
+        if(renderFrame - arm.Frame > 3 || (signGizmoBusy || signGizmoDrag >= 0 || toyboxWindow.Dragging || elbowDrag != null) && !mine) return false;
         if(!Root(who, out var rootAt, out var rootTurn, out var rootScale)) return false;
         Vector3 World(Vector3 model) => rootAt + Vector3.Transform(model * rootScale, rootTurn);
         Vector2? Screen(Vector3 world) => GameGui.WorldToScreen(world, out var at) || handleScreen.PhoneHandleProjection(world, out at, out _, out _) ? at : null;

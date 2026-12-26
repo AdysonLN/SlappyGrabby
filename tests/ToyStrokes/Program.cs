@@ -121,8 +121,8 @@ internal static class Program {
         h.Call("ownToys.ToyDepthNote", pal, me, 0.2f);
         h.Call("ownToys.ToyStrokeNote", pal, me, 0, 0.05f);
         h["remoteToyFelt"] = 0.7f;
-        h["wandToyTaken"] = 0.9f;
-        h["wandToyTicks"] = clock.ElapsedTicks;
+        h["toyPosing.wand.wandToyTaken"] = 0.9f;
+        h["toyPosing.wand.wandToyTicks"] = clock.ElapsedTicks;
         h.Call("UpdateToys");
         Is("only the impact taken, at half speed", Level(impact: true), 0.27f);
         Is("the slap on its own", Level(slap: true), 0.14f);
@@ -131,10 +131,10 @@ internal static class Program {
         Is("the wand over the remote", Level(remote: true), 0.45f);
         Is("all together, the strongest", Level(true, true, true, true), 0.45f);
 
-        h["wandToyTicks"] = clock.ElapsedTicks - Stopwatch.Frequency;
+        h["toyPosing.wand.wandToyTicks"] = clock.ElapsedTicks - Stopwatch.Frequency;
         h["ToysDepthGiven"] = true;
         nint prop = 123;
-        var holders = (ConcurrentDictionary<nint, nint>)h.Get("toyPropHolders")!;
+        var holders = (ConcurrentDictionary<nint, nint>)h.Get("toyPosing.toyPropHolders")!;
         holders[prop] = me;
         h.Call("ownToys.ToyStrokeNote", prop, pal, 2, 0.09f);
         holders[prop] = pal;
@@ -147,8 +147,8 @@ internal static class Program {
         h.Call("ownToys.ToyDepthNote", prop, pal, 1f);
         holders[prop] = pal;
         h["ToysWandTaken"] = false;
-        h["wandToyGiven"] = 0.8f;
-        h["wandToyTicks"] = clock.ElapsedTicks;
+        h["toyPosing.wand.wandToyGiven"] = 0.8f;
+        h["toyPosing.wand.wandToyTicks"] = clock.ElapsedTicks;
         h.Call("UpdateToys");
         Is("the depth counts for the holder then too", Level(depth: true), 0.3f);
         Is("with both wand directions off, the remote alone", Level(remote: true), 0.35f);

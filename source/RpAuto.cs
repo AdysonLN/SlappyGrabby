@@ -105,7 +105,7 @@ public sealed partial class Plugin {
         rpLightNext = null;
         propsFrame.KeepNone();
         if(SelfActor() is { } me) props.PutAway(me.Address);
-        if(toysToo) toyInHand[0] = toyInHand[1] = -1;
+        if(toysToo) toybox.PutAway();
     }
 
     /// <summary>What you hold now, by name.</summary>

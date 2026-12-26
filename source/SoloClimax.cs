@@ -12,8 +12,8 @@ namespace GrabbySlappy;
 // (the body's own spasms: ReceiverClimax.cs), a shaft shooting if you have one; then slow, and back to how it was.
 // Pairs see all of it: it's run on their screens from when you started it.
 public sealed partial class Plugin {
-    private const double SoloBuild = 9.0;                              // (building up)
-    private const double SoloCome = ReceiverBuild + ReceiverPeak;      // (coming: tensing, then the waves)
+    internal const double SoloBuild = 9.0;                              // (building up)
+    internal const double SoloCome = ReceiverBuild + ReceiverPeak;      // (coming: tensing, then the waves)
     private const double SoloRest = 5.0, SoloBack = 2.5;               // (slow after - and back up to as it was)
     private const double SoloLength = SoloBuild + SoloCome + SoloRest + SoloBack;
     private const double ReceiverLength = ReceiverBuild + ReceiverPeak + ReceiverAfter;
@@ -46,7 +46,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Your own hand on you now - fingering or stroking: your climax is built up to.</summary>
-    internal bool OnYourself() => FingeringYourself() || StrokingYourself() || GrabbedTitsNow(SelfActor()?.Address ?? 0) || ToyOnMe();
+    internal bool OnYourself() => FingeringYourself() || StrokingYourself() || GrabbedTitsNow(SelfActor()?.Address ?? 0) || toyPosing.ToyOnMe();
 
     internal bool SoloSeqStart() {
         if(SelfLalafell || SelfActor() == null || SoloSeqOn || ClimaxOn || ReceiverClimaxOn || SequenceOn || Client.IsGPosing) return false;
@@ -116,7 +116,7 @@ public sealed partial class Plugin {
                     // (your breasts played with, nothing else: your body comes - and the milk, if it's on)
                     // (a toy on you: in you, on your pussy or breasts - your body comes; with a shaft, it shoots too - on the
                     // shaft or the balls only: just that)
-                    var toy = ToyOnMe(out var toyOnShaft, out var toyElsewhere);
+                    var toy = toyPosing.ToyOnMe(out var toyOnShaft, out var toyElsewhere);
                     var shaftWorked = StrokingYourself() || FingeringYourself() || toyOnShaft || (toy && MeHasPenis);
                     if(FingeringYourself() || !MeHasPenis || !shaftWorked || toyElsewhere) ReceiverClimaxStart();
                     if(MeHasPenis && shaftWorked) ClimaxStart();

@@ -59,13 +59,13 @@ Bones | tipsy late | standing.PoseLate
 Bones | trace: dangle+limits | () => headWatch.Trace("dangle+limits")
 Bones | dps: pose | dpsBender.Apply
 Bones | dps prop | testToy.Apply
-Bones | remote toys: pose | () => toysOnBodies.PoseToys(ToysBuzzing, wandOn, clock.Elapsed.TotalSeconds)
-Bones | toybox: pose | ApplyToybox
+Bones | remote toys: pose | () => toysOnBodies.PoseToys(ToysBuzzing, toyPosing.WandOn, clock.Elapsed.TotalSeconds)
+Bones | toybox: pose | toybox.PoseHeld
 Bones | rp props: pose | propsFrame.Pose
 Bones | free elbows seen | SeeFreeElbows
 Bones | trace: dps | () => headWatch.Trace("dps")
 Bones | belly | ApplyBellyFill
-Bones | jiggle | () => { var strokesPossible = scene.Dps.Count != 0 || testToy.Actor != 0 || toyboxStandIns.Length != 0; jiggles.ApplyJiggle(slapsFelt, strokesPossible, carryCarriers.Count, carryPosed.Count); MeasuredBodies.Jiggled(); }
+Bones | jiggle | () => { var strokesPossible = scene.Dps.Count != 0 || testToy.Actor != 0 || toyPosing.HasStandIns; jiggles.ApplyJiggle(slapsFelt, strokesPossible, carryCarriers.Count, carryPosed.Count); MeasuredBodies.Jiggled(); }
 Bones | remote clamps | () => toysOnBodies.PoseClamps(ToysBuzzing, clock.Elapsed.TotalSeconds)
 Bones | pat kicks | ApplyPatKicks
 Bones | trace: jiggle | () => headWatch.Trace("jiggle")
@@ -210,12 +210,12 @@ UiOn | phone crowd | () => phoneCrowd.Find(phoneUp)
 UiOn | scene align | () => sceneAligns.Update(TimingIsTheirs)
 UiOn | standard movement | StandardMovementTick
 UiOn | phone | UpdatePhone
-UiOn | toybox | UpdateToybox
+UiOn | toybox | () => toybox.UpdateToybox(toyboxWindow.Dragging || elbowDrag != null)
 UiOn | rp props | () => { UpdateRpPairs(); RpLetUp(); propsFrame.Update(); UpdateRpTest(); } | props.Clear
 UiOn | rp tumble | UpdateRpTumble | RpTumbleClear
 UiOn | leans and tipsy | () => { UpdateLeans(); var dt = tipsiness.Update(); standing.Update(); tipsyScreen.Update(dt); ears.Update(dt, config, tipsiness, passedOut, tipsyScreen); } | () => { leans.Clear(); tipsiness.Forget(); standing.Clear(); }
 UiOn | passed out | passedOut.Update | passedOut.Clear
-UiOn | sign handles | () => { BeginHandles(); DrawSignGizmos(); DrawDpsHandGizmos(); DrawHandDemoWall(); DrawToyGizmos(); DrawRpHandles(); DrawLegHandles(); LightHoldElbow(); EndHandles(); }
+UiOn | sign handles | () => { BeginHandles(); DrawSignGizmos(); DrawDpsHandGizmos(); DrawHandDemoWall(); toyboxWindow.DrawToyGizmos(); DrawRpHandles(); DrawLegHandles(); LightHoldElbow(); EndHandles(); }
 UiOn | prop bubbles | DrawPropBubbles | () => bubbles.Clear()
 UiOn | prop offers | DrawRpOffers
 UiOn | passed out bubble | passedOutBubble.Draw
