@@ -65,24 +65,32 @@ internal static class Titles {
         });
         Headless.Answer("IDalamudPluginInterface.InstalledPlugins", _ => new[] { plugin });
         Action? ready = null;
+        const string own = """{"Title":"Before","IsPrefix":false}""";
         var shown = "";
+        string Current() => shown.Length > 0 ? shown : own;
         var sets = 0;
         var refuse = false;
         var refused = 0;
+        var refuseClear = false;
+        var clears = 0;
         StandIn.Answers["IDalamudPluginInterface.GetIpcSubscriber"] = (method, args) => {
             var name = (string)args[0]!;
             if(!name.StartsWith("Honorific.")) return StandIn.Make(method.ReturnType);
             return StandIn.Make(method.ReturnType, new Dictionary<string, StandIn.Answer> {
                 ["Subscribe"] = (_, a) => { if(name == "Honorific.Ready") ready += (Action)a[0]!; return null; },
                 ["Unsubscribe"] = (_, a) => { if(name == "Honorific.Ready") ready -= (Action)a[0]!; return null; },
-                ["InvokeFunc"] = (_, a) => name == "Honorific.GetCharacterTitle" && a[0] is 0 ? shown : "",
+                ["InvokeFunc"] = (_, a) => name == "Honorific.GetCharacterTitle" && a[0] is 0 ? Current() : "",
                 ["InvokeAction"] = (_, a) => {
                     if(a[0] is 0 && name == "Honorific.SetCharacterTitle") {
                         if(refuse) { refused++; throw new InvalidOperationException("title refused"); }
                         shown = (string)a[1]!;
                         sets++;
                     }
-                    if(a[0] is 0 && name == "Honorific.ClearCharacterTitle") shown = "";
+                    if(a[0] is 0 && name == "Honorific.ClearCharacterTitle") {
+                        clears++;
+                        if(refuseClear) throw new InvalidOperationException("title kept");
+                        shown = "";
+                    }
                     return null;
                 },
             });
@@ -96,8 +104,7 @@ internal static class Titles {
             titles.GetType().GetMethod("UpdateHonorificTitle", Headless.Any)!.Invoke(titles, null);
         }
         string Text() {
-            if(shown.Length == 0) return "";
-            using var data = JsonDocument.Parse(shown);
+            using var data = JsonDocument.Parse(Current());
             return data.RootElement.GetProperty("Title").GetString()!;
         }
         var stats = (IDictionary)Headless.Field(Headless.SettingsType, "HonorificStats")!.GetValue(h.Settings)!;
@@ -207,8 +214,72 @@ internal static class Titles {
         ready?.Invoke();
         Tick();
         Check("Honorific started anew: no wait left", Text() == "Score 8", shown);
+
+        void On(bool on) { h["HonorificOn"] = on; Tick(); }
+        void Logout() => titles.GetType().GetMethod("Stop", Headless.Any)!.Invoke(titles,
+            [Enum.Parse(Headless.Dll.GetType("GrabbySlappy.LeftWhy", true)!, "LoggedOut")]);
+        void TryAgain() => Headless.Set(Headless.Field(titles.GetType(), "takeOffRetry")!.GetValue(titles)!, "till", 0d);
+
+        shown = """{"Title":"Score 8","IsPrefix":false}""";
+        On(false);
+        Check("same words below the name: left alone", Text() == "Score 8", shown);
+        On(true);
+        shown = """{"Title":"Score 8","IsPrefix":true,"IsOriginal":true}""";
+        Logout();
+        Check("the game's own with the same words: left alone", Text() == "Score 8", shown);
+        h["HonorificColourOn"] = true;
+        h["HonorificColour"] = Vector3.UnitX;
+        Tick();
+        shown = """{"Title":"Score 8","IsPrefix":true,"Color":{"X":0,"Y":1,"Z":0}}""";
+        On(false);
+        Check("same words in another colour: left alone", Text() == "Score 8", shown);
+        On(true);
+        shown = """{"IsOriginal":false,"Color":{"X":1.0,"Y":0.0,"Z":0.0},"IsPrefix":true,"Title":"Score 8"}""";
+        var sent = sets;
+        On(false);
+        Check("our colour as Honorific writes it: your title back without pinning it", Current() == own && sets == sent, shown);
+
+        On(true);
+        refuseClear = true;
+        var before = clears;
+        On(false);
+        Tick();
+        TryAgain();
+        Tick();
+        Check("taking it off failed twice: a pause and one warning", clears == before + 2 && warnings == 3 && Text() == "Score 8", warnings);
+        refuseClear = false;
+        shown = """{"Title":"Score 8","IsPrefix":true}""";
+        TryAgain();
+        Tick();
+        Check("changed during the pause: checked again and left alone", clears == before + 2 && Text() == "Score 8", shown);
+        On(true);
+        refuseClear = true;
+        On(false);
+        refuseClear = false;
+        TryAgain();
+        Tick();
+        Check("still turned off: your title back after the pause", Current() == own, shown);
+
+        On(true);
+        refuseClear = true;
+        On(false);
+        refuseClear = false;
+        Logout();
+        Check("logged out while resting: your title back", Current() == own, shown);
+        On(true);
+        before = clears;
+        refuseClear = true;
+        Logout();
+        refuseClear = false;
+        On(false);
+        Check("a failed last attempt doesn't follow the next character", clears == before + 1 && Text() == "Score 8" &&
+            Headless.Field(titles.GetType(), "takeOffRetry")!.GetValue(titles) == null, shown);
+        On(true);
+        refuseClear = true;
+        On(false);
+        refuseClear = false;
         h["LoggingOn"] = false;
         h.Call("Dispose");
-        Check("unloaded: title and listener gone", shown == "" && ready == null, shown);
+        Check("unloaded while resting: your title back and listener gone", Current() == own && ready == null, shown);
     }
 }

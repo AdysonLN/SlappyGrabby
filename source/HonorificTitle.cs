@@ -51,11 +51,11 @@ internal sealed class HonorificTitle(Settings mainConfig, Func<bool> honorificHe
     private readonly TitleTurns titleTurns = new();
     private readonly int[] titleCounts = new int[TitleStats.Length];
     private readonly bool[] titleReady = new bool[TitleStats.Length];
-    private string? titleSet;                 // (the one Honorific has from us; null: none)
-    private string titleSetData = string.Empty;
+    private string? titleSet;                 // (all of what Honorific has from us; null: none)
+    private bool sendAgain;
     private (int, string, bool, bool, Vector3, int, Vector3, Vector3, int, int, bool) titleSetLook;
     private long titleSetAt, titleLookedAt, titleTypedAt;
-    private Retry? titleRetry;
+    private Retry? titleRetry, takeOffRetry;
 
     internal static string TitleMessage(Settings c, in TitleStat stat) => c.HonorificStats.GetValueOrDefault(stat.Key)?.Text ?? stat.Message;
 
@@ -71,18 +71,18 @@ internal sealed class HonorificTitle(Settings mainConfig, Func<bool> honorificHe
     /// <summary>(Every frame, the plugin on or off) Honorific given your title when it's another - or taken back.</summary>
     internal void UpdateHonorificTitle() {
         var c = mainConfig;
+        if(PluginStarts.Honorific()) ForgetTitle();
         if(!c.Enabled || !c.HonorificOn) {
             titleTurns.Forget();
             TakeTitleOff();
             return;
         }
-        if(PluginStarts.Honorific()) { titleSetData = string.Empty; titleRetry = null; }
         // (it lets go of a title whose character isn't there - between two zones: given again after)
-        if(Objects.LocalPlayer == null || Conditions[ConditionFlag.BetweenAreas] || Conditions[ConditionFlag.BetweenAreas51]) { titleSetData = string.Empty; return; }
+        if(Objects.LocalPlayer == null || Conditions[ConditionFlag.BetweenAreas] || Conditions[ConditionFlag.BetweenAreas51]) { sendAgain = true; return; }
         var now = Environment.TickCount64;
         if(now - titleLookedAt < (c.HonorificAlways ? TitleLookEvery : TitleRiseLookEvery)) return;
         titleLookedAt = now;
-        if(!honorificHere()) { titleSet = null; titleSetData = string.Empty; titleRetry = null; return; }
+        if(!honorificHere()) { ForgetTitle(); return; }
 
         var lalafell = selfLalafell();
         for(var i = 0; i < TitleStats.Length; i++) {
@@ -100,7 +100,7 @@ internal sealed class HonorificTitle(Settings mainConfig, Func<bool> honorificHe
         var title = StatTitle.Made(message, titleCounts[which]).Text;
 
         var look = (which, message, c.HonorificUnder, c.HonorificColourOn, c.HonorificColour, c.HonorificGlowKind, c.HonorificGlow, c.HonorificGlow2, c.HonorificGradient, c.HonorificMotion, c.HonorificSupporter);
-        if(titleSetData.Length > 0 && look == titleSetLook && now - titleSetAt < (c.HonorificAlways ? TitleAlwaysEvery : TitleRiseEvery)) return;
+        if(!sendAgain && titleSet != null && look == titleSetLook && now - titleSetAt < (c.HonorificAlways ? TitleAlwaysEvery : TitleRiseEvery)) return;
         // (a gradient is Honorific's thanks to those who support it: only with that box ticked, as in Honorific)
         var gradient = c.HonorificGlowKind == GlowGradient && c.HonorificSupporter;
         var data = JsonSerializer.Serialize(new {
@@ -111,11 +111,12 @@ internal sealed class HonorificTitle(Settings mainConfig, Func<bool> honorificHe
             GradientColourSet = gradient ? c.HonorificGradient : (int?)null,
             GradientAnimationStyle = gradient ? c.HonorificMotion : (int?)null,
         });
-        if(data == titleSetData) { titleSetLook = look; return; }
+        if(!sendAgain && data == titleSet) { titleSetLook = look; return; }
         try {
             Interface.GetIpcSubscriber<int, string, object?>(Honorific + ".SetCharacterTitle").InvokeAction(0, data);
-            (titleSet, titleSetData, titleSetLook, titleSetAt) = (title, data, look, now);
-            titleRetry = null;
+            (titleSet, titleSetLook, titleSetAt) = (data, look, now);
+            sendAgain = false;
+            titleRetry = takeOffRetry = null;
         } catch(Exception ex) {
             var first = titleRetry == null;
             (titleRetry ??= new Retry()).Failed(now / 1000d);
@@ -125,17 +126,42 @@ internal sealed class HonorificTitle(Settings mainConfig, Func<bool> honorificHe
         static object Colour(Vector3 v) => new { v.X, v.Y, v.Z };
     }
 
-    /// <summary>Your own title back - unless it isn't ours that's shown: another plugin's stays.</summary>
-    internal void TakeTitleOff() {
-        if(titleSet is not { } ours) return;
+    private void ForgetTitle() {
         titleSet = null;
-        titleSetData = string.Empty;
+        titleRetry = takeOffRetry = null;
+        sendAgain = false;
+    }
+
+    internal void Stop(LeftWhy why) {
+        titleTurns.Forget();
+        var last = why != LeftWhy.TurnedOff;   // (no more frames for this character)
+        TakeTitleOff(last);
+        if(last) ForgetTitle();
+    }
+
+    // Honorific adds IsOriginal and writes colours its own way. Compare the values, down to the glow.
+    private readonly record struct TitleData(string? Title, bool? IsPrefix, bool IsOriginal, Vector3? Color, Vector3? Glow,
+        Vector3? Color3, int? GradientColourSet, int? GradientAnimationStyle);
+    private static readonly JsonSerializerOptions ReadTitle = new() { IncludeFields = true };
+
+    internal void TakeTitleOff() => TakeTitleOff(false);
+
+    /// <summary>Clearing our title lets Honorific choose yours again. Another plugin's stays.</summary>
+    private void TakeTitleOff(bool last) {
+        if(titleSet is not { } ours) return;
+        var now = Environment.TickCount64 / 1000d;
+        if(!last && (takeOffRetry?.Rests(now) == true || Objects.LocalPlayer == null)) return;
         try {
             var shown = Interface.GetIpcSubscriber<int, string>(Honorific + ".GetCharacterTitle").InvokeFunc(0);
-            if(string.IsNullOrEmpty(shown)) return;
-            using var read = JsonDocument.Parse(shown);
-            if(read.RootElement.TryGetProperty("Title", out var title) && title.GetString() == ours)
+            if(!string.IsNullOrEmpty(shown) && JsonSerializer.Deserialize<TitleData>(shown, ReadTitle) == JsonSerializer.Deserialize<TitleData>(ours, ReadTitle))
                 Interface.GetIpcSubscriber<int, object?>(Honorific + ".ClearCharacterTitle").InvokeAction(0);
-        } catch(Exception ex) { Log.Warning($"[title] couldn't be taken off: {ex}"); }
+            titleSet = null;
+            takeOffRetry = null;
+        } catch(Exception ex) {
+            sendAgain = true;
+            var first = takeOffRetry == null;
+            (takeOffRetry ??= new Retry()).Failed(now);
+            if(first) Log.Warning($"[title] couldn't be taken off: {ex}");
+        }
     }
 }

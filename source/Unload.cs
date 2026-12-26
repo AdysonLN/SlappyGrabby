@@ -111,7 +111,7 @@ public sealed partial class Plugin {
         new("held people", heldPlayers.LetGoAllHeld, TurnedOff, LoggedOut),   // (before the led: while someone's held, where they're put isn't taken)
         new("hold hooks", heldPlayers.DisposeHoldHooks, Unloaded),            // (the held people first)
         new("statuses", characterStatus.Stop, Unloaded),   // (off the name plates)
-        new("honorific title", honorificTitle.TakeTitleOff, Unloaded, TurnedOff, LoggedOut),   // (your own back)
+        new("honorific title", () => honorificTitle.Stop(why), Unloaded, TurnedOff, LoggedOut),   // (your own back)
         new("name plates hidden", () => NamePlates.OnNamePlateUpdate -= HideHiddenNamePlates, Unloaded),
         new("name plate parts hidden", () => NamePlates.OnPostDataUpdate -= HideHiddenPlateNodes, Unloaded),
         new("target arrow listener", () => AddonLifecycle.UnregisterListener(Dalamud.Game.Addon.Lifecycle.AddonEvent.PreDraw, new[] { "_TargetCursor", "_TargetCursorGround" }, TargetArrowPreDraw), Unloaded),
