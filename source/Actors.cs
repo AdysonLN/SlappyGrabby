@@ -186,8 +186,7 @@ public sealed partial class Plugin {
     private bool ActorLed(nint who) {
         if(who == 0) return false;
         if(IHoldHandOf(who) || MyLeashOn(who) || led.ContainsKey(LedKey(who))) return true;
-        foreach(var c in carries) if(c.On && c.Target == who) return true;
-        return false;
+        return CarryTarget(who);
     }
 
     /// <summary>A new actor: one of our own client characters, made from you - a clone of you (yours to the other plugins:

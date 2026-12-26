@@ -19,7 +19,7 @@ public sealed partial class Plugin {
         // (the rows' buttons: the Quick Bar reads them here too - one added to a row can go on it, nothing else to do)
         internal static (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] TogetherTiles(Plugin plugin) => new (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] {
             ("hold", FontAwesomeIcon.HandHoldingHeart, "Hands", plugin.AnyHandHeld(), plugin.HoldCommand, "Your target's hand taken (within 5 m) - their hand again: let go. Nobody targeted: let go of everyone.  (/slappy hold)"),
-            ("carry", FontAwesomeIcon.PeopleCarry, "Carry", plugin.carries.Exists(c => c.On), () => plugin.CarryCommand(), "Pick up your target (stand right by them) - a pair, who's asked first, or an NPC. Up to four at once.\nOn someone you carry: puts them down. Nobody targeted: the list of who you carry.  (/slappy carry)"),
+            ("carry", FontAwesomeIcon.PeopleCarry, "Carry", plugin.CarryingNow, () => plugin.CarryCommand(), "Pick up your target (stand right by them) - a pair, who's asked first, or an NPC. Up to four at once.\nOn someone you carry: puts them down. Nobody targeted: the list of who you carry.  (/slappy carry)"),
             // (Tail Drag: hidden from the main window for now - /slappy tail and its keybind still work)
             // ("tail", FontAwesomeIcon.Paw, "Tail Drag", plugin.tailDrag != null, plugin.TailDragCommand, "A hand takes your target's tail (stand right by them) - walking off, you drag them along behind you by it.\nA pair is asked first (as for carrying), an NPC isn't. On them again: let go. Nobody targeted: who you drag.  (/slappy tail)"),
             ("kiss", FontAwesomeIcon.Kiss, "Kiss", plugin.kissTimedOn != 0 && plugin.kissTimedEnd != DateTime.MaxValue, plugin.KissTargetCommand, "A short kiss on your target, right by you - a pair is asked first, unless they always allow you.  (/slappy kiss target)"),
@@ -43,7 +43,7 @@ public sealed partial class Plugin {
 
         /// <summary>A button as it is now: waiting for an answer - or missing a target.</summary>
         internal static (bool Waiting, bool Missing) TileNow(Plugin plugin, string id, bool lit) {
-            var waiting = id == "carry" && plugin.carries.Exists(c => !c.On && c.To.Length > 0) ||
+            var waiting = id == "carry" && plugin.CarryWaiting ||
                 id == "kiss" && plugin.kissTimedOn != 0 && plugin.kissTimedEnd == DateTime.MaxValue;
             var needsTarget = id == "kiss" && plugin.kissTimedOn == 0 || id is "hug" or "tail" && !lit;
             return (waiting, needsTarget && Targets.Target == null);
@@ -329,7 +329,7 @@ public sealed partial class Plugin {
                     anything = true;
                 } else if(plugin.KissingNow(out var kissed)) { if(NowRow(FontAwesomeIcon.Kiss, "Kiss", plugin.NameOf(kissed), null, "kissnow")) plugin.EndKissFromUi(); anything = true; }
                 if(plugin.hugOn != 0) { if(NowRow(FontAwesomeIcon.Heart, "Hug", plugin.NameOf(plugin.hugOn), null, "hugnow")) plugin.HugRelease(); anything = true; }
-                foreach(var c in plugin.carries.ToArray()) { if(NowRow(c.On ? FontAwesomeIcon.PeopleCarry : FontAwesomeIcon.Clock, c.On ? "Carrying" : "Carry", (c.On ? "" : "Waiting for ") + (c.Name.Length > 0 ? c.Name : plugin.NameOf(c.Target)), null, $"carry{c.Target:X}")) plugin.CarryStopOne(c, string.Empty); anything = true; }
+                foreach(var c in plugin.CarryRows()) { if(NowRow(c.On ? FontAwesomeIcon.PeopleCarry : FontAwesomeIcon.Clock, c.On ? "Carrying" : "Carry", (c.On ? "" : "Waiting for ") + (c.Name.Length > 0 ? c.Name : plugin.NameOf(c.Target)), null, $"carry{c.Target:X}")) plugin.StopCarryTarget(c.Target); anything = true; }
                 foreach(var l in plugin.leashLines.ToArray()) { if(NowRow(FontAwesomeIcon.Link, "Leash", $"on {plugin.NameOf(l.Actor)}", null, $"leash{l.Actor:X}{l.Slot}")) plugin.UnclipLeash(l.Actor); anything = true; }
                 if(plugin.leashLines.Count == 0 && plugin.leashCarry) { if(NowRow(FontAwesomeIcon.Link, "Leash", "in your hands", null, "leashcarry")) { plugin.HideMyLeashNow(); plugin.leashCarry = false; } anything = true; }
                 if(plugin.fightOn) { if(NowRow(FontAwesomeIcon.FistRaised, "Fight", "you're in one", null, "fightnow")) plugin.FightCommand("leave"); anything = true; }
@@ -1449,10 +1449,10 @@ public sealed partial class Plugin {
             // (the toy remote: yours on someone's toys, a pair's on yours - RemoteToy.cs)
             foreach(var (remoteLabel, remoteStop) in plugin.RemoteToyRows()) rows.Add((remoteLabel, DpsPink, -1, null, null, null, remoteStop, null, "Toy remote"));
             if(Client.IsGPosing) {
-                foreach(var carry in plugin.sceneCarries.ToArray()) {
-                    var (c, d, sc) = (carry.Carrier, carry.One.Target, carry);
+                foreach(var sc in plugin.SceneCarries) {
+                    var (c, d) = (sc.Carrier, sc.Carried);
                     // (the way of carrying: picked here - the carrier's own list isn't up for an actor)
-                    rowPicks[rows.Count] = (CarryData.CarryOrderNames, Math.Max(Array.IndexOf(CarryData.Order, sc.One.Kind), 0), to => sc.One.Kind = CarryData.Order[to]);
+                    rowPicks[rows.Count] = (CarryData.CarryOrderNames, sc.Way, to => sc.Way = to);
                     // (the cog: where the carried one is, off where that way has them - as the carry window's sliders)
                     rowCogs[rows.Count] = () => {
                         void Slide(string label, ref float value, float most, string format) {

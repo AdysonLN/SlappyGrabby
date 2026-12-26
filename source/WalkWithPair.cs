@@ -79,7 +79,7 @@ public sealed partial class Plugin {
             if(Objects.LocalPlayer is { } leashedMe)
                 foreach(var remote in remotes.Values)
                     if(remote.Owner != 0) foreach(var line in remote.LeashLines) if(line.Actor == leashedMe.Address) { onAnyLeash = true; if(remote.LeashMode != 2 || line.Balloon) onLeash = true; }
-            if(carriedByOwner != 0) onLeash = true;
+            if(CarriedBy != 0) onLeash = true;
             // (you can't be walked for a couple of seconds - they're too far off, you're mounted...: your keys are yours till
             // you can again, not both standing still. The one holding you only standing there sends no spot: you stay put)
             var stuck = false;
@@ -92,7 +92,7 @@ public sealed partial class Plugin {
             if(!stuck) notWalkedSince = default;
             else if(notWalkedSince == default) notWalkedSince = DateTime.UtcNow;
             var walkedByThem = config.WalkWithPair && (notWalkedSince == default || (DateTime.UtcNow - notWalkedSince).TotalSeconds < 2);
-            carryLocked = carriedByOwner != 0 && walkedByThem && config.Enabled && !Client.IsGPosing && !NoFollowHere;   // (carried: moved by the one carrying you, like on a leash - Carry.cs)
+            carryLocked = CarriedBy != 0 && walkedByThem && config.Enabled && !Client.IsGPosing && !NoFollowHere;   // (carried: moved by the one carrying you, like on a leash - Carry.cs)
             if(onAnyLeash && !statOnLeash) Count(ref config.StatTimesLeashed);
             statOnLeash = onAnyLeash;
             leashLocked = onLeash && walkedByThem && config.Enabled && !Client.IsGPosing && !VanillaFollowOn && !NoFollowHere;
@@ -506,7 +506,7 @@ public sealed partial class Plugin {
 
     /// <summary>The pair's trail: the spots they want you at, in order - walked through so turns aren't cut across.</summary>
     // (carried: always, at a second - Carry.cs)
-    private bool FollowLateOn(bool leashed) => carriedByOwner != 0 || (config.DelayedFollowing && !leashed);
+    private bool FollowLateOn(bool leashed) => CarriedBy != 0 || (config.DelayedFollowing && !leashed);
 
     private Vector3 FollowTrail(LeadInfo lead, Vector3 me) {
         void Add(Vector3 spot) {

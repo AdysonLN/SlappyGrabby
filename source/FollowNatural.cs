@@ -36,7 +36,7 @@ public sealed partial class Plugin {
             followLateSeen = lead.At;
             // how late: about what's set (from three quarters of it to one and a half times), another amount every few seconds
             // (carried: about half a second, whatever's set - each place round the carrier a little later than the last)
-            var set = carriedByOwner != 0 ? 0.5f + 0.15f * Math.Clamp(carriedSlot, 0, 3) : Math.Clamp(config.DelayedFollowSeconds, 0.05f, 1f);
+            var set = CarriedBy != 0 ? 0.5f + 0.15f * Math.Clamp(CarriedSlot, 0, 3) : Math.Clamp(config.DelayedFollowSeconds, 0.05f, 1f);
             if(now > followLagUntil) {
                 followLagTo = set * (0.75f + (float)followRandom.NextDouble() * 0.75f);
                 followLagUntil = now + 2 + followRandom.NextDouble() * 3;

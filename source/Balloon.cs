@@ -39,7 +39,7 @@ public sealed partial class Plugin {
                 Chat.Print($"[Slappy & Grabby] balloon: {NameOf(target)} {(line.Balloon ? "floats above your hand" : "comes back down")}.");
                 return;
             }
-            if(carries.Count > 0) { Chat.Print("[Slappy & Grabby] balloon: put who you carry down first."); return; }
+            if(CarryCount > 0) { Chat.Print("[Slappy & Grabby] balloon: put who you carry down first."); return; }
             if(leashCarry) { HideMyLeashNow(); leashCarry = false; leashReachTo = 0; }
             AttachLeash(target, -1, BalloonCord(PickedLook()), true);
             if(LeashLineOf(target) is { Balloon: true }) Chat.Print($"[Slappy & Grabby] balloon: {NameOf(target)} on your leash - up they go. /slappy balloon again on them: back down.");

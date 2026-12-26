@@ -352,7 +352,7 @@ public sealed partial class Plugin {
         IpcField<IpcLink> Slide(string key, string label, float most, float step, Func<SceneCarry, float> get, Action<SceneCarry, float> set) =>
             IpcNumber<IpcLink>(group, key, label, -most, most, step, l => get(l.Carry!), (l, v) => set(l.Carry!, v));
         return new[] {
-            IpcChoice<IpcLink>(group, "way", "Way", CarryData.CarryOrderNames, l => Math.Max(Array.IndexOf(CarryData.Order, l.Carry!.One.Kind), 0), (l, v) => l.Carry!.One.Kind = CarryData.Order[v]),
+            IpcChoice<IpcLink>(group, "way", "Way", CarryData.CarryOrderNames, l => l.Carry!.Way, (l, v) => l.Carry!.Way = v),
             Slide("nudgeLeft", "Left / right (m)", 2f, 0.001f, c => c.Nudge.X, (c, v) => c.Nudge.X = v),
             Slide("nudgeUp", "Up / down (m)", 2f, 0.001f, c => c.Nudge.Y, (c, v) => c.Nudge.Y = v),
             Slide("nudgeForward", "Forward / back (m)", 2f, 0.001f, c => c.Nudge.Z, (c, v) => c.Nudge.Z = v),

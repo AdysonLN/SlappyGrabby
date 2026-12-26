@@ -170,6 +170,19 @@ public sealed partial class Plugin {
     private const float CarryLooseWithin = 18f;   // (metres from the camera)
     private const float CarryPickUpWithin = 2f;   // (how close you have to stand to pick someone up)
 
+    private int CarryCount => carries.Count;   // (including the ones still asked about)
+    private bool CarryWaiting => carries.Exists(static c => !c.On && c.To.Length > 0);
+    private nint CarriedBy => carriedByOwner;
+    private int CarriedSlot => carriedSlot;
+    private void EndCarryFollow() => carriedByOwner = 0;
+
+    private bool CarryTarget(nint who, bool includeAsking = false) {
+        foreach(var c in carries) if(c.Target == who && (includeAsking || c.On)) return true;
+        return false;
+    }
+
+    private bool CarryInvolves(nint actor) => CarryOf(actor) != null;
+
     /// <summary>The one of yours this character is (them, or their copy).</summary>
     private CarryOne? CarryOf(nint actor) {
         if(actor == 0 || carries.Count == 0) return null;
@@ -233,7 +246,7 @@ public sealed partial class Plugin {
         if(!config.Enabled) { Say("[Slappy & Grabby] the plugin is off."); return; }
         if(NoFollowHere || Client.IsGPosing) { Say("[Slappy & Grabby] no carrying in a duty, PvP or GPose."); return; }
         if(SelfRiding()) { Say("[Slappy & Grabby] not from a mount."); return; }
-        if(Root(self.Address, out var here, out _, out _) && Root(who, out var there, out _, out _) && Vector3.Distance(here, there) > CarryPickUpWithin) {
+        if(Root(self, out var here, out _, out _) && Root(who, out var there, out _, out _) && Vector3.Distance(here, there) > CarryPickUpWithin) {
             Say("[Slappy & Grabby] too far away - stand right by them to pick them up.");
             return;
         }
@@ -276,6 +289,11 @@ public sealed partial class Plugin {
     private void CarryStopOne(CarryOne one, string why) {
         if(!carries.Remove(one)) return;
         if(why.Length > 0) Say($"[Slappy & Grabby] {one.Name}: {why}");
+    }
+
+    private void StopCarryTarget(nint who) {
+        foreach(var c in carries)
+            if(c.Target == who) { CarryStopOne(c, string.Empty); return; }
     }
 
     /// <summary>Everyone you carry: put down.</summary>
@@ -345,9 +363,35 @@ public sealed partial class Plugin {
     // (dragged by the tail: the same tick and no, its own yes once)
     private bool TailDragAccepted(string uid) => !(carryDenied.TryGetValue(uid, out var until) && until > DateTime.UtcNow) && (tailDragOnce.Contains(uid) || CarryWhitelisted(uid));
 
+    private (bool Carry, bool Tail) CarryOnceFor(string uid) => (carryOnce.Contains(uid), tailDragOnce.Contains(uid));
+
+    private void RestoreCarryOnce(string uid, bool carry, bool tail) {
+        if(carry) { carryOnce.Add(uid); OnceOn('c', uid, true); }
+        if(tail) { tailDragOnce.Add(uid); OnceOn('t', uid, true); }
+    }
+
+    private void ForgetCarry(string uid) {
+        carryOnce.Remove(uid);
+        tailDragOnce.Remove(uid);
+        if(carryAsking == uid) carryAsking = string.Empty;
+    }
+
     // ---------------------------------------------------------------- the list (/slappy carries)
 
-    internal Window carryWindow = null!;
+    private Window carryWindow = null!;
+    private Window MakeCarryWindow() => carryWindow = new CarryWindow(this);
+    private void ToggleCarryWindow() => carryWindow.Toggle();
+
+    // (a row can put someone down while the list is being drawn)
+    private (nint Target, string Name, bool On)[] CarryRows() {
+        if(carries.Count == 0) return [];
+        var rows = new (nint, string, bool)[carries.Count];
+        for(var i = 0; i < rows.Length; i++) {
+            var c = carries[i];
+            rows[i] = (c.Target, c.Name, c.On);
+        }
+        return rows;
+    }
 
     internal sealed class CarryWindow(Plugin plugin)
         : ZoomWindow("Carrying###GrabbySlappyCarry", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse) {
@@ -516,46 +560,58 @@ public sealed partial class Plugin {
         if(keep) CarryNudgesKeep();
     }
 
-    // ---------------------------------------------------------------- carried
+    // ---------------------------------------------------------------- GPose
 
     /// <summary>One actor carried by another: how (its own way of carrying, and where the hands go) and moved / turned off that.</summary>
-    internal sealed class SceneCarry {
-        public nint Carrier;
-        public CarryOne One = null!;        // (Target: the carried one)
+    internal sealed class SceneCarry(nint carrier, nint carried, int kind) {
+        internal nint Carrier => carrier;
+        internal nint Carried => One.Target;
+        internal CarryOne One { get; } = new() { Target = carried, Kind = kind, On = true };
+        // (the window and IPC pick by place in the list, the pose goes by kind)
+        internal int Way {
+            get => Math.Max(Array.IndexOf(CarryData.Order, One.Kind), 0);
+            set => One.Kind = CarryData.Order[value];
+        }
         public Vector3 Nudge, Turn;         // (left / up / forward, metres - tipped / turned / rolled, degrees: as the carry window's sliders)
     }
     private readonly List<SceneCarry> sceneCarries = new();
+    private ReadOnlySpan<SceneCarry> SceneCarries => System.Runtime.InteropServices.CollectionsMarshal.AsSpan(sceneCarries);
+    private bool SceneCarryFull => sceneCarries.Count >= 8;
 
-    internal void SceneCarryAdd(nint carrier, nint carried) {
+    internal void SceneCarryAdd(nint carrier, nint carried, int? way = null) {
         if(carrier == 0 || carried == 0 || carrier == carried) return;
-        sceneCarries.RemoveAll(c => c.One.Target == carried || (c.Carrier == carried && c.One.Target == carrier));   // (carried by one at a time - never by the one they carry)
-        if(sceneCarries.Count < 8) sceneCarries.Add(new SceneCarry { Carrier = carrier, One = new CarryOne { Target = carried, Kind = CarryFirstKind[0], On = true } });
+        sceneCarries.RemoveAll(c => c.Carried == carried || (c.Carrier == carried && c.Carried == carrier));   // (carried by one at a time - never by the one they carry)
+        if(!SceneCarryFull) sceneCarries.Add(new SceneCarry(carrier, carried, way is { } pick ? CarryData.Order[pick] : CarryFirstKind[0]));
     }
 
-    internal void SceneCarryRemove(nint carrier, nint carried) => sceneCarries.RemoveAll(c => c.Carrier == carrier && c.One.Target == carried);
+    internal void SceneCarryRemove(nint carrier, nint carried) => sceneCarries.RemoveAll(c => c.Carrier == carrier && c.Carried == carried);
+    private void ClearScene() => sceneCarries.Clear();
 
     // ---------------------------------------------------------------- every frame (UI)
 
-    private void UpdateCarry() {
-        var dt = Math.Clamp(ImGui.GetIO().DeltaTime, 0.001f, 0.1f);
-        var now = clock.Elapsed.TotalSeconds;
-        var active = new List<(nint Carrier, nint Carried, int Kind, CarryFit? Fit)>();
-        nint by = 0;
-        var bySlot = 0;
-        var asking = string.Empty;
-        var askingLewd = false;
-        if(Objects.LocalPlayer is not { } self) {
-            carriedByOwner = 0; carryAsking = string.Empty;
-            foreach(var c in carries) c.On = false;
-            scene.Publish(Carries.None); carryEase.Clear();
-            return;
-        }
-        var mine = MyIdent();
-        var off = !config.Enabled || NoFollowHere;   // (GPose: carried on, on the GPose actors - CarryShown)
-        if(off && carries.Count > 0) CarryStop("everyone put down.");
+    internal readonly record struct ActiveCarry(nint Carrier, nint Carried, int Kind, CarryFit? Fit);
+    internal readonly record struct CarryRequests(nint By, int Slot, string Asking, bool Lewd);
+
+    private void ClearCarryPoses() {
+        scene.Publish(Carries.None);
+        carryEase.Clear();
+    }
+
+    private void CarryWithoutPlayer() {
+        EndCarryFollow();
+        carryAsking = string.Empty;
+        foreach(var c in carries) c.On = false;
+        ClearCarryPoses();
+    }
+
+    private void FindMyCarries(nint self, string mine, bool off, double now, List<ActiveCarry> active) {
+        if(carries.Count == 0) return;
+        if(off) { CarryStop("everyone put down."); return; }
 
         // yours: each one - gone, or far off for a while: over; a pair: once they've said yes
-        foreach(var one in carries.OrderBy(c => c.Slot).ToArray()) {   // (by place: your arms hold the lowest-numbered one)
+        using var lent = Spare.List(carries, out var ordered);
+        ordered.Sort(static (a, b) => a.Slot.CompareTo(b.Slot));   // (by place: your arms hold the lowest-numbered one)
+        foreach(var one in ordered) {
             one.On = false;
             // (a pair gone for a moment - their clothes put on anew by another sync plugin, a dropped connection: waited for, as a DPS does)
             if(one.To.Length > 0 && !ObjectAlive(one.Target) && byIdent.TryGetValue(one.To, out var again) && again != 0) one.Target = again;
@@ -567,8 +623,8 @@ public sealed partial class Plugin {
             var wasGone = one.GoneSince >= 0;
             if(wasGone) { one.GoneSince = -1; one.BackAt = now; }
             // (on a mount - you, or them (the real one behind a copy): put down, as hand holding and leashes end - MountRelease.cs)
-            if(Mounted(self.Address) || Mounted(companions.RealOf(one.Target) is var copyOf and not 0 ? copyOf : one.Target)) { CarryStopOne(one, "on a mount - put down."); continue; }
-            if(Root(self.Address, out var here, out _, out _) && Root(one.Target, out var there, out _, out _)) {
+            if(Mounted(self) || Mounted(companions.RealOf(one.Target) is var copyOf and not 0 ? copyOf : one.Target)) { CarryStopOne(one, "on a mount - put down."); continue; }
+            if(Root(self, out var here, out _, out _) && Root(one.Target, out var there, out _, out _)) {
                 if(Vector3.Distance(here, there) > 20f) {
                     if(one.FarSince < 0) one.FarSince = now;
                     else if(now - one.FarSince > 2) { CarryStopOne(one, "too far apart - not carried any more."); continue; }
@@ -590,9 +646,15 @@ public sealed partial class Plugin {
                 if(!one.SaidNotSo) Say($"[Slappy & Grabby] asked {one.Name} about that way of carrying them - as a bride till they say yes.");
                 one.SaidNotSo = true;
             } else if(one.Kind != CarryData.UpsideDown) one.SaidNotSo = false;
-            if(one.On) active.Add((self.Address, one.Target, kindNow, one.Fit));
+            if(one.On) active.Add(new(self, one.Target, kindNow, one.Fit));
         }
+    }
 
+    private CarryRequests FindPairCarries(nint self, string mine, bool off, List<ActiveCarry> active) {
+        nint by = 0;
+        var bySlot = 0;
+        var asking = string.Empty;
+        var askingLewd = false;
         // the pairs': each one's carrying you (if you said yes) or other pairs (if those did)
         if(!off)
             foreach(var remote in remotes.Values) {
@@ -613,7 +675,7 @@ public sealed partial class Plugin {
                         bySlot = slot;
                         var lewd = kind == CarryData.UpsideDown && !LewdOk(remote.Uid);   // (the 18+ way: a yes of its own)
                         if(lewd && asking.Length == 0 && !(lewdDenied.TryGetValue(remote.Uid, out var lewdNo) && lewdNo > DateTime.UtcNow)) { asking = remote.Uid; askingLewd = true; }
-                        active.Add((remote.Owner, self.Address, lewd ? 0 : kind, theirFit));
+                        active.Add(new(remote.Owner, self, lewd ? 0 : kind, theirFit));
                         if(!side.Said) {
                             side.Said = true;
                             Say($"[Slappy & Grabby] {NameOf(remote.Owner)} carries you. /slappy carry gets you down.");
@@ -622,35 +684,47 @@ public sealed partial class Plugin {
                     }
                     if(!byIdent.TryGetValue(to, out var whom) || whom == 0) continue;
                     if(RemoteFor(whom) is not { } other || other == remote || other.Owner == 0 || IdentOf(remote.Owner) is not { Length: > 0 } from || !other.Carry.Accepts.Contains(from) || other.Carry.TailOnly.Contains(from)) continue;
-                    active.Add((remote.Owner, other.Owner, kind == CarryData.UpsideDown && other.Carry.NotThatWay.Contains(from) ? 0 : kind, theirFit));
+                    active.Add(new(remote.Owner, other.Owner, kind == CarryData.UpsideDown && other.Carry.NotThatWay.Contains(from) ? 0 : kind, theirFit));
                 }
                 if(!withMe) side.Said = false;
             }
-        // (GPose's own: one actor carried by another, picked there - GposeActions.cs)
-        if(sceneCarries.Count > 0) {
-            sceneCarries.RemoveAll(c => !Client.IsGPosing || !ObjectAlive(c.Carrier) || !ObjectAlive(c.One.Target));
-            foreach(var c in sceneCarries) active.Add((c.Carrier, c.One.Target, c.One.Kind, c.One.Fit));
-        }
+        return new(by, bySlot, asking, askingLewd);
+    }
+
+    private void FindSceneCarries(List<ActiveCarry> active) {
+        if(sceneCarries.Count == 0) return;
+        sceneCarries.RemoveAll(c => !Client.IsGPosing || !ObjectAlive(c.Carrier) || !ObjectAlive(c.Carried));
+        foreach(var c in sceneCarries) active.Add(new(c.Carrier, c.Carried, c.One.Kind, c.One.Fit));
+    }
+
+    private string TailDragAsking(nint self) {
         // (a pair's hand on your tail to drag you along by it - asked as carrying is: TailDrag.cs)
-        var askingByTail = false;
-        if(!off && asking.Length == 0)
-            foreach(var remote in remotes.Values)
-                if(remote.Owner != 0 && DragsMyTail(remote, self.Address, false) && !TailDragAccepted(remote.Uid) &&
-                   !(carryDenied.TryGetValue(remote.Uid, out var dragDeniedUntil) && dragDeniedUntil > DateTime.UtcNow)) { asking = remote.Uid; askingByTail = true; break; }
+        foreach(var remote in remotes.Values)
+            if(remote.Owner != 0 && DragsMyTail(remote, self, false) && !TailDragAccepted(remote.Uid) &&
+               !(carryDenied.TryGetValue(remote.Uid, out var dragDeniedUntil) && dragDeniedUntil > DateTime.UtcNow)) return remote.Uid;
+        return string.Empty;
+    }
+
+    private void CarryAnswers(nint self, string mine, CarryRequests pairs, string tail) {
+        if(carryOnce.Count > 0 || tailDragOnce.Count > 0) ExpireCarryOnce(self, mine);
+        carriedByOwner = pairs.By;
+        carriedSlot = pairs.Slot;
+        carryAskingByTail = tail.Length > 0;
+        carryAsking = carryAskingByTail ? tail : pairs.Asking;
+        carryAskingLewd = pairs.Lewd;
+        if(carryAsking.Length > 0) DrawCarryPrompt();
+    }
+
+    private void ExpireCarryOnce(nint self, string mine) {
         // (whoever stopped asking: their "yes" is used up)
         if(carryOnce.Count > 0) carryOnce.RemoveWhere(uid => !OnceOn('c', uid, remotes.TryGetValue(uid, out var r) && r.Carry.Has(mine)));
-        if(tailDragOnce.Count > 0) tailDragOnce.RemoveWhere(uid => !OnceOn('t', uid, remotes.TryGetValue(uid, out var r) && DragsMyTail(r, self.Address, false)));
-        carriedByOwner = by;
-        carriedSlot = bySlot;
-        carryAsking = asking;
-        carryAskingByTail = askingByTail;
-        carryAskingLewd = askingLewd;
-        if(carryAsking.Length > 0) DrawCarryPrompt();
-        if(kissAsking.Length > 0) DrawKissPrompt();
+        if(tailDragOnce.Count > 0) tailDragOnce.RemoveWhere(uid => !OnceOn('t', uid, remotes.TryGetValue(uid, out var r) && DragsMyTail(r, self, false)));
+    }
 
+    private void EaseCarries(nint self, double now, float dt, List<ActiveCarry> active) {
         // who's posed, and how far into it: eased in once they're close, out as it ends - one way of carrying eased out
         // before the next comes in
-        var next = new List<CarryPair>(active.Count);
+        using var lent = Spare.List(out List<CarryPair> next);
         foreach(var (carrier, carried, wantKind, fit) in active) {
             // (the 18+ way with a Lalafell either way round - from a pair, say: carried as a bride instead)
             var kind = CarryKindOk(wantKind, carrier, carried) ? wantKind : 0;
@@ -665,14 +739,22 @@ public sealed partial class Plugin {
             else e.W = Math.Clamp(e.W + (near ? dt / 0.45f : -dt / 0.3f), 0f, 1f);
             if(e.W > 0 && CarryMeasure(e, dt, out var made)) next.Add(made);
         }
-        if(carryEase.Count > active.Count)
-            foreach(var key in carryEase.Keys.ToArray()) {
+        if(carryEase.Count > active.Count) {
+            using var keys = Spare.List(carryEase.Keys, out var easing);
+            foreach(var key in easing) {
                 if(active.Any(x => x.Carrier == key.Item1 && x.Carried == key.Item2)) continue;
                 var e = carryEase[key];
                 e.W -= dt / 0.3f;
                 if(e.W <= 0 || !ObjectAlive(e.Carrier) || !ObjectAlive(e.Carried)) { carryEase.Remove(key); continue; }
                 if(CarryMeasure(e, dt, out var made)) next.Add(made);
             }
+        }
+        CarryReachLog(now);
+        CarryHandFits(self);
+        scene.Publish(Carries.Of(scene.Carries, next.Count > 1 ? OrderedCarries(next) : next));
+    }
+
+    private void CarryReachLog(double now) {
         // (for the log, while a carry's hands reach for spots: how far each had to go, every couple of seconds)
         if(scene.Carries.Count > 0 && now - carryLoggedAt > 2 && (carryReachOff[0] + carryReachOff[1] + carryReachOff[2] + carryReachOff[3] + carrySeatMoved) > 0) {
             carryLoggedAt = now;
@@ -680,36 +762,38 @@ public sealed partial class Plugin {
             Array.Clear(carryReachOff);
             carrySeatMoved = 0;
         }
+    }
+
+    private void CarryHandFits(nint self) {
         // (GPose's own: the same - and moved / turned as its row's sliders have it)
         foreach(var c in sceneCarries)
-            if(carryEase.TryGetValue((c.Carrier, c.One.Target), out var posedEase) && posedEase.W > 0) {
+            if(carryEase.TryGetValue((c.Carrier, c.Carried), out var posedEase) && posedEase.W > 0) {
                 CarryFitUpdate(c.One, posedEase);
                 if(c.One.Fit != null) { c.One.Fit.Nudge = c.Nudge; c.One.Fit.Turn = c.Turn; }
             }
         // (yours: where the holding hands go, worked out here - once - and sent along)
         foreach(var one in carries)
-            if(one.On && carryEase.TryGetValue((self.Address, one.Target), out var mineEase) && mineEase.W > 0) {
+            if(one.On && carryEase.TryGetValue((self, one.Target), out var mineEase) && mineEase.W > 0) {
                 CarryFitUpdate(one, mineEase);
                 if(one.Fit != null && CarryNudgeAt(one.Slot, one.Kind) is >= 0 and var nudgeAt) { one.Fit.Nudge = CarryNudges[nudgeAt]; one.Fit.Turn = CarryTurns[nudgeAt]; }
             }
             else if(!one.On) one.Fit = null;
+    }
+
+    private static List<CarryPair> OrderedCarries(List<CarryPair> next) {
         // (someone carried who carries someone else: posed as carried first - what they carry hangs on them as they end up)
-        if(next.Count > 1) {
-            int Depth(CarryPair pair) {
-                var depth = 0;
-                var who = pair.Carrier;
-                for(var n = 0; n < 4; n++) {
-                    var above = next.FindIndex(q => q.Carried == who);
-                    if(above < 0) break;
-                    depth++;
-                    who = next[above].Carrier;
-                }
-                return depth;
+        int Depth(CarryPair pair) {
+            var depth = 0;
+            var who = pair.Carrier;
+            for(var n = 0; n < 4; n++) {
+                var above = next.FindIndex(q => q.Carried == who);
+                if(above < 0) break;
+                depth++;
+                who = next[above].Carrier;
             }
-            var ordered = next.Select(pair => (pair, Depth(pair))).OrderBy(x => x.Item2).Select(x => x.pair).ToList();
-            next = ordered;
+            return depth;
         }
-        scene.Publish(Carries.Of(scene.Carries, next));
+        return next.OrderBy(Depth).ToList();
     }
 
     /// <summary>One pair as it's to be posed this frame: how much bigger the carrier is (between the two solved sizes), the

@@ -113,7 +113,7 @@ public sealed partial class Plugin {
             else if(DpsPoseRim(giver, receiver, hole)) Add(new IpcLink { Doer = receiver, Other = giver, Dps = one }, 6);
             else Add(new IpcLink { Doer = giver, Other = receiver, Dps = one }, 0, hole);
         }
-        foreach(var c in sceneCarries) Add(new IpcLink { Doer = c.Carrier, Other = c.One.Target, Carry = c, Kind = Math.Max(Array.IndexOf(CarryData.Order, c.One.Kind), 0) }, 2);
+        foreach(var c in SceneCarries) Add(new IpcLink { Doer = c.Carrier, Other = c.Carried, Carry = c, Kind = c.Way }, 2);
         // (a hand just asked for: there already - it's taken at the next bone update)
         foreach(var (giver, receiver) in GposeHandHolds().Select(h => (h.Giver, h.Receiver)).Concat(gposeHandAsks).Distinct().ToList())
             Add(new IpcLink { Doer = giver, Other = receiver, Kind = SceneHoldPick(giver, receiver) }, 3);
@@ -158,9 +158,8 @@ public sealed partial class Plugin {
                 full = dpsPose.Count >= 16;
                 break;
             case 2:
-                SceneCarryAdd(doer, other);
-                foreach(var c in sceneCarries) if(c.Carrier == doer && c.One.Target == other) c.One.Kind = CarryData.Order[kind];
-                full = sceneCarries.Count >= 8;
+                SceneCarryAdd(doer, other, kind);
+                full = SceneCarryFull;
                 break;
             case 3:
                 SceneHoldPickSet(doer, other, kind);

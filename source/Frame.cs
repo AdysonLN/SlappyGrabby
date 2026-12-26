@@ -39,6 +39,23 @@ public sealed partial class Plugin {
 
     // (the parts of the kiss, until it has the watch of its own)
     private void HeadTrace(string stage) => headWatch.Trace(stage);
+
+    private void UpdateCarry() {
+        var dt = Math.Clamp(Dalamud.Bindings.ImGui.ImGui.GetIO().DeltaTime, 0.001f, 0.1f);
+        var now = clock.Elapsed.TotalSeconds;
+        if(Objects.LocalPlayer is not { } self) { CarryWithoutPlayer(); return; }
+        var mine = MyIdent();
+        var off = !config.Enabled || NoFollowHere;   // (GPose: carried on, on the GPose actors - CarryShown)
+        using var lent = Spare.List(out List<ActiveCarry> active);
+        FindMyCarries(self.Address, mine, off, now, active);
+        var pairs = FindPairCarries(self.Address, mine, off, active);
+        FindSceneCarries(active);
+        var tail = !off && pairs.Asking.Length == 0 ? TailDragAsking(self.Address) : string.Empty;
+        CarryAnswers(self.Address, mine, pairs, tail);
+        if(kissAsking.Length > 0) DrawKissPrompt();
+        EaseCarries(self.Address, now, dt, active);
+    }
+
     /// <summary>(The bone update) the one clean-up there is: each of the liquids lets go of its own.</summary>
     /// <param name="who">Whose. 0: everybody's.</param>
     private void CleanFluids(nint who, CleanOf of) {

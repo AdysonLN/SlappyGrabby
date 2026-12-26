@@ -778,15 +778,13 @@ public sealed partial class Plugin {
         leashOnAt.Remove(uid);
         balloonOnce.Remove(uid);
         balloonOnAt.Remove(uid);
-        carryOnce.Remove(uid);
-        tailDragOnce.Remove(uid);
+        ForgetCarry(uid);
         kissOnce.Remove(uid);
         dpsOnce.Remove(uid);
         undressOnce.Remove(uid);
         leadFrom.Remove(uid);
         if(handsAsking == uid) handsAsking = string.Empty;
         if(leashAsking == uid) leashAsking = string.Empty;
-        if(carryAsking == uid) carryAsking = string.Empty;
         if(kissAsking == uid) kissAsking = string.Empty;
         if(dpsAsking == uid) dpsAsking = string.Empty;
         if(undressAsking?.Uid == uid) undressAsking = null;

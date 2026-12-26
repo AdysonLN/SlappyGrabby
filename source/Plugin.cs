@@ -403,8 +403,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         windows.AddWindow(leashWindow);
         balloonWindow = new LeashWindow(this, true);
         windows.AddWindow(balloonWindow);
-        carryWindow = new CarryWindow(this);
-        windows.AddWindow(carryWindow);
+        windows.AddWindow(MakeCarryWindow());
         gposeWindow = new GposeWindow(this);
         windows.AddWindow(gposeWindow);
         holdHandsWindow = new HoldHandsWindow(this);
@@ -533,7 +532,7 @@ public sealed partial class Plugin : IDalamudPlugin {
 
     /// <summary>Held or carried by you, or on a leash of yours (GPose: on any there).</summary>
     private MeasuredTie MeasuredTied(nint actor) {
-        if(press?.Target.Actor == actor || hands[0]?.Actor == actor || hands[1]?.Actor == actor || CarryOf(actor) != null) return MeasuredTie.Held;
+        if(press?.Target.Actor == actor || hands[0]?.Actor == actor || hands[1]?.Actor == actor || CarryInvolves(actor)) return MeasuredTie.Held;
         foreach(var (_, line) in poseLeashesNow) if(line.Actor == actor) return MeasuredTie.Leashed;
         return LeashLineOf(actor) != null ? MeasuredTie.Leashed : MeasuredTie.None;
     }

@@ -68,8 +68,9 @@ public sealed partial class Plugin {
 
     private void KeepOnce(string uid, RemotePlayer remote) {
         if(remote.Ident.Length == 0 || !config.Enabled || !Client.IsLoggedIn) return;   // (turned off, logged out: over)
+        var once = CarryOnceFor(uid);
         var kept = new OnceKept(remote.Ident, (ushort)Client.TerritoryType, clock.Elapsed.TotalSeconds, handsOnce.Contains(uid), leashOnce.Contains(uid), balloonOnce.Contains(uid),
-            carryOnce.Contains(uid), tailDragOnce.Contains(uid), dpsOnce.Contains(uid), kissOnce.TryGetValue(uid, out var till) ? till : null,
+            once.Carry, once.Tail, dpsOnce.Contains(uid), kissOnce.TryGetValue(uid, out var till) ? till : null,
             dpsOnceFor.Where(d => d.Uid == uid).Select(d => (d.Spot, d.Bottom)).ToArray(), lewdOnce.Contains(uid));
         if(kept is { Hands: false, Leash: false, Balloon: false, Carry: false, Tail: false, Dps: false, Kiss: null }) return;
         if(onceKept.Count > 32) onceKept.Clear();
@@ -93,8 +94,7 @@ public sealed partial class Plugin {
         if(had.Hands) { handsOnce.Add(uid); handsJoinedAt[uid] = now; }
         if(had.Leash) { leashOnce.Add(uid); leashOnAt[uid] = now; }
         if(had.Balloon) { balloonOnce.Add(uid); balloonOnAt[uid] = now; }
-        if(had.Carry) { carryOnce.Add(uid); OnceOn('c', uid, true); }
-        if(had.Tail) { tailDragOnce.Add(uid); OnceOn('t', uid, true); }
+        RestoreCarryOnce(uid, had.Carry, had.Tail);
         if(had.Dps) { dpsOnce.Add(uid); OnceOn('d', uid, true); foreach(var (spot, bottom) in had.DpsFor) dpsOnceFor.Add((uid, spot, bottom)); }
         if(had.Lewd && (had.Carry || had.Leash)) lewdOnce.Add(uid);
         if(had.Kiss is { } till) kissOnce[uid] = till;

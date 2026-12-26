@@ -242,7 +242,7 @@ public sealed partial class Plugin {
     }
 
     private void CarriesCommand() {
-        if(carries.Count > 0) carryWindow.Toggle();
+        if(CarryCount > 0) ToggleCarryWindow();
         else Say("[Slappy & Grabby] you aren't carrying anyone.");
     }
 

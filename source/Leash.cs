@@ -747,7 +747,7 @@ public sealed partial class Plugin {
     private void LeashCommand(string? skin) {
         // (GPose: the leashes window - who holds one and who's on it picked there)
         if(Client.IsGPosing) { leashWindow.IsOpen = true; return; }
-        if(carries.Count > 0 && !leashCarry) { Say("[Slappy & Grabby] no leash while you carry someone - put them down first (/slappy carry)."); return; }
+        if(CarryCount > 0 && !leashCarry) { Say("[Slappy & Grabby] no leash while you carry someone - put them down first (/slappy carry)."); return; }
         if(leashCarry) { ToggleLeash(null); return; }
         if(skin != null) {
             foreach(var (id, name, _) in LeashSkins)

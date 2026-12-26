@@ -50,8 +50,8 @@ public sealed partial class Plugin {
         if(NoFollowHere || Client.IsGPosing) { Say("[Slappy & Grabby] no dragging by the tail in a duty, PvP or GPose."); return; }
         if(SelfRiding()) { Say("[Slappy & Grabby] not from a mount."); return; }
         // (carrying, or asked to - your arms are the carry's - or carried; them on your leash, you on theirs: not this as well)
-        if(carries.Count > 0) { Say("[Slappy & Grabby] not while you carry someone (or have asked to) - put them down first."); return; }
-        if(carriedByOwner != 0) { Say("[Slappy & Grabby] not while you're carried."); return; }
+        if(CarryCount > 0) { Say("[Slappy & Grabby] not while you carry someone (or have asked to) - put them down first."); return; }
+        if(CarriedBy != 0) { Say("[Slappy & Grabby] not while you're carried."); return; }
         if(MyLeashOn(who)) { Say($"[Slappy & Grabby] {NameOf(who)} is on your leash - take it off first."); return; }
         if(LeashedBy(who)) { Say($"[Slappy & Grabby] you're on {NameOf(who)}'s leash."); return; }
         unsafe { if(IsMinion(who) || Pose(who, out _) == null) { Say("[Slappy & Grabby] only someone with a body like yours can be dragged by the tail."); return; } }
