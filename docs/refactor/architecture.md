@@ -249,7 +249,7 @@ Something a first use would hold a frame up with goes in there, if it can run of
 
 ### 5.1 Presence: who is there
 
-Files: `Presence.cs`, `PresenceIdents.cs`, `PresenceCopies.cs`; wired in `PresenceStart` (`WalkWithPair.cs`). Commits `9810042`, `5c4c5a9`, `7068666`, `685a63e`, `84e136e`, `f708bdc`, `bf1f48d`, `920aa5e`.
+Files: `Presence.cs`, `PresenceIdents.cs`, `PresenceCopies.cs`; wired in `PresenceStart` (`PresenceGame.cs`). Commits `9810042`, `5c4c5a9`, `7068666`, `685a63e`, `84e136e`, `f708bdc`, `bf1f48d`, `920aa5e`.
 
 A static class. It reads the game's own object table, since Dalamud's list is only for the main thread.
 
@@ -281,7 +281,7 @@ Mind these:
 | `Pose`, `Root` | `SkeletonBones.cs` |
 | `MinionPose` | `StandInBones.cs` |
 | `FacePose` | `SkeletonBones.cs` |
-| `ObjectAt`, `ObjectAlive`, `ObjectPlace` | `WalkWithPair.cs`. `ObjectAt` refuses a loose model's body too: 5.8 |
+| `ObjectAt`, `ObjectAlive`, `ObjectPlace`, `ActorAt` | `PresenceGame`, by name alone. `ObjectAt` refuses a loose model's body too: 5.8 |
 
 ### 5.2 ByAddress: what is kept per person
 
@@ -353,7 +353,7 @@ Each function hook has one `GameHook<T>` holding the hook, the game's own functi
 - **Unloading:** from the row `hooks made` on (`GameHooks.Close`) none is made any more. Each hook is still given back in its own row, because their order means something. `hooks left` gives back what is still there and logs its name. That should be none.
 - A detour may run before its hook is stored. `HookOriginal<T>` closes that gap: `Begin`, `Set`, `Fail`, `Wait`. `Wait` gives null on the thread that is making the hook. On another it waits, at most 2 s in all, then gives null and logs one line. Every detour needs an answer for null.
 - Ours goes in a guard. The game's original is called once, outside that guard.
-- Users: the bone update (`RenderOrder.cs`), the movement input (`WalkWithPair.cs`), two camera hooks (`PhoneCamera`, `PhoneFlipCamera`), set position and set rotation (`HeldPlayers`: both or neither), the graphics hook (`Overlay.cs`: one, on `OMSetRenderTargets`. Never on showing or resizing the picture: 5.7).
+- Users: the bone update (`RenderOrder.cs`), the movement input (`Walker.cs`), two camera hooks (`PhoneCamera`, `PhoneFlipCamera`), set position and set rotation (`HeldPlayers`: both or neither), the graphics hook (`Overlay.cs`: one, on `OMSetRenderTargets`. Never on showing or resizing the picture: 5.7).
 
 **The game's sound** uses a second kind of hook. On a checked game version, `Ears` in `RpEars.cs` finds the equalizers on the last two mixes. `RpGameSound` swaps each object's function table for a copy with two entries pointing into `SlappyEars.dll`. The sound thread stays in native code. `GameHooks.Closed` stops new swaps into place. The crash note is marked before a swap and cleared when the last seat is released.
 
@@ -819,7 +819,7 @@ Small things that nearly every feature uses. They were static members or fields 
 
 | Class | Has |
 |---|---|
-| `PlainMath` | Numbers, directions and turns, nothing of the game's in it: `SafeNormal`, `SmoothStep`, `AngleDelta`, `WrapDegrees`, `TurnToward`, `Pitch`, `FromTo`, `TurnFrame`, `Slerp`, `ScaleTurn`, `SwingWrap`, `SwingBetween`, `Degrees`, `WrapPi`, `WrapAngle`, `RayToBall`, `PhoneAxes`; as text for a recording `LogN`, `LogV`, `LogQ` |
+| `PlainMath` | Numbers, directions and turns, nothing of the game's in it: `SafeNormal`, `SmoothStep`, `AngleDelta`, `WrapDegrees`, `TurnToward`, `Pitch`, `FromTo`, `TurnFrame`, `Slerp`, `ScaleTurn`, `SwingWrap`, `SwingBetween`, `Degrees`, `WrapPi`, `DistanceToSegment`, `RayToBall`, `PhoneAxes`; as text for a recording `LogN`, `LogV`, `LogQ` |
 | `BoneMath` | One bone's place, turn and size as the game keeps them: `Relative`, `Compose`, `Blend`, `ToMatrix`. It reads no pose, that's `Skeletons`' |
 | `FaceMath` | A face against the one a shape was made on: `MouthFit`, `MouthTurnHere`, `M3` |
 | `BodyKind` | What kind a body is, as drawn: `DrawnLalafell`, `DrawnFemale` |
@@ -1282,7 +1282,7 @@ Suite `tests/Fluids` (`CleanCases.cs`, `KeptDrawCases.cs`, `StoreCases.cs`, `Hea
 - **Numbers go along with each piece.** `KeptStore` counts as one comes or goes. Before, all were counted again at each one that came.
 - **Full means the oldest goes,** not all: the groups' names and the puddles laid for each pair are in a `Newest`.
 - **Your hidden head.** `SkinNow` takes the bones of a head hidden in first person as posed, without what Customize+ did to them. The first measure after is taken as it is, not eased, and `Body.DeltaFrame` says how old a measure is. This holds for all that asks where your skin is, hands included.
-- **Still `Plugin`'s:** what goes to pairs and comes from them (`CumKeepSync.cs`), which has the pieces through `keptFluid.Store`, and is called through five functions in `KeptFluid.Needs` (planned: 6.2h). What flies, strands, shut eyes (planned: 6.2e). Flood, drips, string and rope (planned: 6.2g). Their clean-up methods go with them.
+- **Still `Plugin`'s:** what goes to pairs and comes from them (`CumKeepSync.cs`), which has the pieces through `keptFluid.Store`, and is called through five functions in `KeptFluid.Needs` (planned: 6.2h). What flies, comes out of somebody or runs down is in [5.65](#565-the-liquids-that-move).
 
 ### 5.46 Props: which there are, and a frame of them
 
@@ -1521,6 +1521,62 @@ Step 7.3c. Commit `ee7879cc`. Tests: `tests/SupportLog`; only compiled. Not trie
 
 - **A new command** is a `Verb`, a row, and a case in `OnCommand`. A longer one stands above a shorter one that would take it.
 - **`/slappy stop` does what the button Stop All does** (`SettingsWindow.StopAll`). That is more than before: [fixes.md](fixes.md#different-behaviour-a-player-will-notice).
+
+### 5.65 The liquids that move
+
+Steps 6.2e, 6.2g, 6.2f and 6.2b. Commits `f569f96f` to `92a60d49`, and `e3870ddf`, `edfd669a`. Suite: `tests/Fluids` (new: `JetCases.cs`, and cases in `FloodCases.cs`); only compiled. Not tried in the game.
+
+| Class | File | What |
+|---|---|---|
+| `Shots` (`shots`) | `Shots.cs`, `CumStrands.cs` | What flies as somebody comes, pieces and strands, and until when it settles (`Until`) |
+| `ShotHits` (`shotHits`) | `ShotHits.cs` | What it hits, and where on the skin that is |
+| `CumAim` (`cumAim`) | `CumAim.cs` | Where a shaft is aimed while it shoots |
+| `CumEyes` (`cumEyes`) | `CumEyes.cs` | Eyes shut by it |
+| `Flood` (`flood`) | `CumFlood.cs` | What runs out of a full hole, one after the other. The word `fd`, and who waits |
+| `PullOutRope` (`pullOutRope`) | `CumPullOut.cs` | The rope between two who part, how used a hole is |
+| `Strings` (`strings`) | `StringDrip.cs` | A string that hangs, stretches and falls |
+| `Drips` (`drips`) | `DripTest.cs` | Drops out of a hole, who is filled in GPose, the word `hd` |
+| `StringPhysics`, static | `StringDrip.cs` | What rope and strings share |
+| `Jets` (`jets`) | `FluidTest.cs`, `FluidActors.cs`, `FluidSync.cs` | Squirting and milk: yours, an actor's, a pair's. The word `lq` |
+| `FluidPick` (`fluidPick`) | `FluidPick.cs` | The spot they come out of, clicked on the body |
+| `Drool` (`drool`) | `Drool.cs`, `DroolPick.cs` | The thread off lip or tongue, and picking where it starts |
+| `DroolMesh`, static | `DroolMesh.cs` | Tongue and lip out of a face's skin |
+
+- **`Plugin` still decides when.** Who comes and in what rhythm (`Climax.cs`), the heart's button (`ClimaxHeart.cs`) and the key for milk by hand are planned: 6.5m and 6.5p. They call `shots`, `jets` and the others.
+- **Key 0 is you,** in `Jets`, `Strings` and `Drips`. In GPose whoever is targeted counts as you too, under their own address. Yours and theirs on the same body share one stand-in, so then only yours runs.
+- **Up to four people have a string and a drip at once,** you first, then the nearest (`Strings.MostRuns`, `MakeRoom`). There is still one flood and one rope.
+- **What is picked goes where its button stands.** `FluidPick.FluidYours(settings)`: these are yours, shown while an actor's are edited. `FluidPickWho(yours)` gives the body. Hand both pickers the settings the page is drawn with.
+- **Jets are five steps of the frame,** each failing alone: `fluids: starts`, `fluids`, `fluids: actors`, `fluids: others`, `fluids: who to measure`. Milk by hand, `clamp spots` and `spots used` are steps too.
+- `Drool` is told of a face by `Faces`, once it is posed, and when its mood is over. An open pick is dropped by a row of its own in `Unload.cs`.
+
+### 5.66 Walker: what moves you
+
+Steps 6.3d and 6.3e. Commits `30f2b7e2` to `114fae90`. Suites: `Movement`, `PlainMath`; only compiled. Not tried in the game.
+
+`Walker` (`Walker.cs`, `WalkJumps.cs`, `ClickMove.cs`), `walker`: the hook on the game's movement input, steering, jumps after a pair, walking to a click, the camera in first person, walk or run, legacy movement off and back.
+
+- **It gets one `WalkOrder` a frame:** where to, which way to face, the pace, since when, and whether a leash or being carried holds you. `UpdateWalkWithPair` (`WalkWithPair.cs`) works it out. Nobody else writes into the walking.
+- **`Stop` ends an order, `End` is for turning off:** it also forgets a jump that was planned.
+- `WalkDetour` is the list of what happens to one input: read it, a leash or being carried holds you, your keys, the game's `/follow` stopped, then steering. Its order matters: your own key ends following before anything is steered.
+- The fields that say you are held are `volatile`, since nobody has watched which thread the game asks its movement on. `Presence.OnThread` is there to find out.
+
+What went to others on the way: the game's half of `Presence` is `PresenceGame`; `BodyKind` knows pets (`Humanized.cs`); `WeaponFollow` (`weaponFollow`) keeps the weapons on a body that was moved.
+
+### 5.67 Companions: the copies that walk with you
+
+Step 6.3h. Commits `42dc8998` to `e6e70543`. Suites that ask it: `OwnObjects`, `Gone`, `PluginStarts`, `Statuses`, `Contracts`; only compiled. Not tried in the game.
+
+| Class | File | What |
+|---|---|---|
+| `Companions` (`companions`) | `Companions.cs`, `PairCopies.cs`, `FloorProbe.cs` | An NPC's or a pair's copy: made, taking over from the real one, along through a teleport, gone |
+| `CopyLooks`, static, and `NpcLook` | `CopyLooks.cs` | What a character looks like, put on another |
+| `DrawOffset` | `DrawOffset.cs` | How far a hidden real one is drawn from where it stands |
+| `HiddenNamePlates`, `TargetCircle` | `TargetCircle.cs` | The hidden one's name plate, circle and arrow not shown |
+
+- **A copy's record stays inside.** Others ask `IsCopy`, `HasCopy`, `CopyOf`, `RealOf`, `PairOfCopy`, `PairCopyOf`.
+- **It knows nothing of leading.** `Companions.Callbacks` tells `LeadWalk.cs` that a copy has taken over, has arrived or is gone; that is where hands, leash and place are passed on. Both sides' order is as before: the real one is let go of, the copy led, then what held the real one moves over.
+- A balloon let go of keeps its copy until it has floated off.
+- Who is led and how is still `Plugin`'s (planned: 6.3i, 6.3j).
 
 ## 6. The arms now
 
@@ -1924,6 +1980,19 @@ Whole files, what was in `Plugin.cs`, and methods that are gone: [porting.md](po
 | `Plugin.HandHold` and its fields | `HandHold`, in eight parts (`2d6509f0` to `731ac0ed`): 5.62 |
 | `WhoseSettings.cs`; `gposeSettings`, `gposeStyles`, `gposeEditing`; `configOverride` | Inside `ActorSettings`; the last is gone, the pages are handed their settings (`4a6033fb`, `360fd797`): 5.63 |
 | `SupportSettings.cs`: the list of words in `CommandWords`; the comparisons in `OnCommand` | `CommandTable` (`ee7879cc`): 5.64 |
+| `Climax.cs`, `CumStrands.cs`, `ShotHits.cs`, `CumAim.cs`, `CumEyes.cs`: `shotPieces`, `strands`, `CumSticksTo`, `ApplyCumAimShafts`, `ClearCumEyes` in `Plugin` | `Shots`, `ShotHits`, `CumAim`, `CumEyes`: 5.65 |
+| `StrandPoint`, `CumStrand`, `ShotPiece`, `OwnPoint` in `Plugin` | Types of their own, in the same files or `Shots.cs` |
+| `CumFlood.cs`, `CumPullOut.cs`, `StringDrip.cs`, `DripTest.cs` | `Flood`, `PullOutRope`, `Strings`, `Drips`: 5.65. The files kept their names |
+| `gposeFilled`, `fillDrips` | Inside `Drips`: `GposeActorFilled(who)`, `PushOutHole(who)`, `ForgetFills()` |
+| `FluidTest.cs`, `FluidActors.cs`, `FluidSync.cs` | `Jets`: 5.65 |
+| `fluidPicking`, `PickFluid`, `DrawFluidSpots` | `FluidPick`, `fluidPick` |
+| `droolPick`, `UpdateDroolPick`, `DroolForPhone` | Inside `Drool`: `Picking`, `PickSpot`, `StopPicking`, `ForPhone()`. `DrawDroolPick` is in `OptionsWindow.cs` |
+| `WalkWithPair.cs`: `walkTarget`, `walkFacing`, `WalkDetour`, the jumps, legacy movement; `ClickMove.cs` | `Walker`: 5.66 |
+| `WalkWithPair.cs`: `PresenceStart`, `ObjectAt`, `ObjectAlive`, `ObjectPlace` | `PresenceGame` |
+| `WeaponFollow.cs`: `WeaponsNote`, `WeaponsFollow`, `HideCarriedWeapons` | `WeaponFollow`: `Note`, `Follow`, `HideCarried` |
+| `WrapAngle` | `WrapPi`, which did the same |
+| `LeadWalk.cs`: `npcClones`, `StartClone`, `UpdateClones`, `ForgetClone`; `PairCopies.cs`, `FloorProbe.cs` | `Companions`: 5.67 |
+| `LookOf`, `LooksRight`, `ApplyLook`; `HideHiddenNamePlates`, `UpdateTargetCircle` | `CopyLooks`; `HiddenNamePlates`, `TargetCircle` |
 
 ### Caches now on Rig
 
@@ -1994,7 +2063,7 @@ A class uses its own layer and the ones below. Each class's layer, and what each
 | 3 Owners | 3.1 `GameHooks` (landed), 3.2 `Background` (landed), 3.3 `Overlay` (landed), 3.4 `OwnObjects` (landed), 3.5 `SoundEngine` (landed), 3.6 `Skeletons` (landed), 3.7 `SkinLibrary` (landed) |
 | 4 Hands and preview | 4.0 `SkinNow` (landed), 4.1 `Arms` (landed), 4.2 `ApplyHandSet` cut up in place (landed), 4.3 no shared scratch, `Contact` and `Tube` (landed), 4.4 `HandPoser` (landed), 4.5 `Holds` and the parts of `HandHold` (its kinds stay flags; landed), 4.6 `HandPreview`, grabbing, one owner of the mouse |
 | 5 Facts and sync | 5.1 `Scene` (landed), 5.2 `StateOut`, the state going out (landed), 5.3 the state coming in, 5.4 `Consents` |
-| 6 Features | One at a time: 6.1 fight, undressing, toys, animation sync, perf (6.1f, `ModMeta` and `ModOptions`, and 6.1m, `Sounds`, landed); 6.2 stand-ins and fluids (6.2a, `StandInFrame`, 6.2c, `FluidLooks`, `FluidSlots` and `CumGroup`, and 6.2d, `KeptFluid`, `Puddles` and `Sweeps`, landed); 6.3 movement, companions, leash (6.3a, phones, crowd and signs out of the leashes' step, 6.3b, the camera, 6.3c, `HeldPlayers`, 6.3f, `StandIns` and `StandInLooks`, and 6.3g, `LeashPoints`, landed); 6.4 props (6.4a, `PropModels` and `PropPack`, 6.4b, `Grips`, 6.4c, what they give off and a drink's colour, 6.4d, `PropFaces`, 6.4e, `SurfaceLook`, and 6.4f, `ToysOnBodies`, landed); 6.5 soft parts, DPS, climax (6.5a, what everybody borrows, 6.5b, the faces' tables, 6.5c, `Voices` and a DPS's sounds, 6.5e, `HairFalls` and `Dangles`, 6.5f, `Cages` and `Knots`, 6.5g, `OpenMouths` and `OpenHoles`, 6.5h, `Faces` and `HeldFaces`, 6.5i, `LineUps`, `DpsSpeeds` and `SceneAligns`, and 6.5j, `DpsBender` and `TestToy`, landed); 6.6 kiss, carry, phone (6.6a, `Crouching`, 6.6d, `LegSolver` and `Leaning`, 6.6h, the phone's camera, mouse and photo, and 6.6i, `PhoneCrowd` and `WornFace`, landed); 6.7 GPose and actors (6.7b, looks and animations, landed); 6.8 signs (6.8a, `HandleScreen`, `FingerShape` and `BoneShape`, 6.8b, `SignTables` and `SignText`, and 6.8c, `PairEmotes`, landed) |
+| 6 Features | One at a time: 6.1 fight, undressing, toys, animation sync, perf (6.1f, `ModMeta` and `ModOptions`, and 6.1m, `Sounds`, landed); 6.2 stand-ins and fluids (6.2a, `StandInFrame`, 6.2b, `Drool`, 6.2c, `FluidLooks`, `FluidSlots` and `CumGroup`, 6.2d, `KeptFluid`, `Puddles` and `Sweeps`, 6.2e, `Shots`, 6.2f, `Jets` and `FluidPick`, and 6.2g, `Flood`, `PullOutRope`, `Strings` and `Drips`, landed); 6.3 movement, companions, leash (6.3a, phones, crowd and signs out of the leashes' step, 6.3b, the camera, 6.3c, `HeldPlayers`, 6.3d, `PresenceGame` and `WeaponFollow`, 6.3e, `Walker`, 6.3f, `StandIns` and `StandInLooks`, 6.3g, `LeashPoints`, and 6.3h, `Companions`, landed); 6.4 props (6.4a, `PropModels` and `PropPack`, 6.4b, `Grips`, 6.4c, what they give off and a drink's colour, 6.4d, `PropFaces`, 6.4e, `SurfaceLook`, and 6.4f, `ToysOnBodies`, landed); 6.5 soft parts, DPS, climax (6.5a, what everybody borrows, 6.5b, the faces' tables, 6.5c, `Voices` and a DPS's sounds, 6.5e, `HairFalls` and `Dangles`, 6.5f, `Cages` and `Knots`, 6.5g, `OpenMouths` and `OpenHoles`, 6.5h, `Faces` and `HeldFaces`, 6.5i, `LineUps`, `DpsSpeeds` and `SceneAligns`, and 6.5j, `DpsBender` and `TestToy`, landed); 6.6 kiss, carry, phone (6.6a, `Crouching`, 6.6d, `LegSolver` and `Leaning`, 6.6h, the phone's camera, mouse and photo, and 6.6i, `PhoneCrowd` and `WornFace`, landed); 6.7 GPose and actors (6.7b, looks and animations, landed); 6.8 signs (6.8a, `HandleScreen`, `FingerShape` and `BoneShape`, 6.8b, `SignTables` and `SignText`, and 6.8c, `PairEmotes`, landed) |
 | 7 Edges | Settings passed in (7.1a, the state's writers, 7.1b, `ActorSettings`, 7.1c, the DPS pages, and 7.1d, settings named by `nameof`, landed), a test for the layers (7.4a, landed), the IPC's gates in one place (7.2a, landed), what the windows are drawn with (7.3b, landed), one table of commands (7.3c, landed), IPC as translation only, commands, keys and windows, `source/Forward/` empty, nothing reaches back into `Plugin` |
 
 Decided on the order: 3.1, then 3.2, then 3.3 to 3.5, then 3.6, then 3.7. `Scene` (the first step of stage 5) came right after 3.7 and before 4.1, because `Arms`, `HandPoser` and `Holds` all ask who is in a DPS, kissing or carrying. Stage 6 holds about two thirds of the code.
