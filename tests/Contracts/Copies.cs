@@ -41,7 +41,7 @@ internal static class Copies {
             }
             Is("your copy", h.Call("GposeSelfCopy"), mine);
             Is("you", h.Call("SelfActor"), mine);
-            Is("whose toy it is", h.Call("ToySelf"), mine);
+            Is("whose toy it is", h.Call("ownToys.ToySelf"), mine);
             Is("your copy by address", h.Call("GposeCopyOf", me.Address), mine);
             Is("theirs by address", h.Call("GposeCopyOf", pal.Address), theirs);
             if(from == null && called == name) return;
