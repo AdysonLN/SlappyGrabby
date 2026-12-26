@@ -12,7 +12,6 @@ namespace GrabbySlappy;
 // with Clean up, or (the copy's) when the test copy's taken away. On your screen only - but what's on your own body goes
 // to your pairs, and what's on theirs is shown here as they sent it (CumKeepSync.cs).
 public sealed partial class Plugin {
-    private static readonly nint[] KeptSlots = { 20, 21, 22, 23, 24, 25 };   // (each: 34 blobs and 6 strands - the one cum model)
     private const float KeptShowWithin = 25f, KeptHideBeyond = 35f, KeptFloorCell = 4f;
     private const int KeptBlobsMost = 600, KeptStrandsMost = 120;
     // (each one's own: past these, their oldest let go - however much they come, it never piles up past it)
@@ -104,9 +103,9 @@ public sealed partial class Plugin {
     private volatile Dictionary<uint, nint> keptOwnerAt = new();             // (UI → bone update: where they are)
     private readonly Dictionary<nint, double> keptSlotSince = new();
     private int keptMade;   // (how many of each kept stand-in are made - kept while any of it's near)
-    private readonly (string Look, int Part, nint Body)?[] keptSlotHolds = new (string, int, nint)?[KeptSlots.Length];   // (each kept stand-in's colour, which of that colour's stand-ins it is - and whose body it was given for)
-    private readonly double[] keptSlotHeldAt = new double[KeptSlots.Length];   // (when its colour was last wanted on it)
-    private readonly string?[] keptSlotLook = new string?[KeptSlots.Length];   // (the colour last asked of each - one asked for again isn't made again)
+    private readonly (string Look, int Part, nint Body)?[] keptSlotHolds = new (string, int, nint)?[FluidSlots.Kept.Length];   // (each kept stand-in's colour, which of that colour's stand-ins it is - and whose body it was given for)
+    private readonly double[] keptSlotHeldAt = new double[FluidSlots.Kept.Length];   // (when its colour was last wanted on it)
+    private readonly string?[] keptSlotLook = new string?[FluidSlots.Kept.Length];   // (the colour last asked of each - one asked for again isn't made again)
     private const int KeptMineFirst = 2;          // (your own colour: this many of its stand-ins before anyone else's)
     private const double KeptSlotRest = 0.5;      // (s: a colour gone from its stand-in - kept there, folded away, in case it's back)
 
@@ -116,8 +115,6 @@ public sealed partial class Plugin {
     private volatile bool keptOnMe;   // (some of it kept on your own body)
     private volatile bool keptCleanSelfAsked;
     private readonly System.Collections.Concurrent.ConcurrentQueue<nint> keptCleanActorsAsked = new();   // (an actor of yours wiped clean - the heart's Clean up while it's controlled; GPose's over IPC)
-
-    internal static bool KeptSlot(nint leashed) => leashed >= 20 && leashed <= 37;   // (the kept cum's - and the flood's, CumFlood.cs)
 
     /// <summary>The owner a body's kept by: the test copy one of its own, anyone else their game id. 0: nobody there (any more).</summary>
     private unsafe uint KeptOwnerOf(nint actor) {
@@ -528,7 +525,7 @@ public sealed partial class Plugin {
             if(CumStays && now < cumShotUntil && Root(self.Address, out var meAt0, out _, out _)) {
                 keptMade = 1;
                 keptSlotLook[0] = CumShotLook;
-                WarmKept(self.Address, KeptSlots[0], meAt0, now);
+                WarmKept(self.Address, FluidSlots.Kept[0], meAt0, now);
             }
             return;
         }
@@ -574,8 +571,8 @@ public sealed partial class Plugin {
         // together, and the same ones frame to frame: sorted by distance alone they swapped stand-ins as the camera moved)
         blobsNear.Sort((a, b) => a.Far.CompareTo(b.Far));
         strandsNear.Sort((a, b) => a.Far.CompareTo(b.Far));
-        if(blobsNear.Count > KeptSlots.Length * ShotPerStandIn) blobsNear.RemoveRange(KeptSlots.Length * ShotPerStandIn, blobsNear.Count - KeptSlots.Length * ShotPerStandIn);
-        if(strandsNear.Count > KeptSlots.Length * StrandTubes) strandsNear.RemoveRange(KeptSlots.Length * StrandTubes, strandsNear.Count - KeptSlots.Length * StrandTubes);
+        if(blobsNear.Count > FluidSlots.Kept.Length * ShotPerStandIn) blobsNear.RemoveRange(FluidSlots.Kept.Length * ShotPerStandIn, blobsNear.Count - FluidSlots.Kept.Length * ShotPerStandIn);
+        if(strandsNear.Count > FluidSlots.Kept.Length * StrandTubes) strandsNear.RemoveRange(FluidSlots.Kept.Length * StrandTubes, strandsNear.Count - FluidSlots.Kept.Length * StrandTubes);
         blobsNear.Sort((a, b) => a.G.Born != b.G.Born ? a.G.Born.CompareTo(b.G.Born) : a.B.Nth.CompareTo(b.B.Nth));
         strandsNear.Sort((a, b) => a.G.Born != b.G.Born ? a.G.Born.CompareTo(b.G.Born) : a.S.Nth.CompareTo(b.S.Nth));
         // (each look - whose colour - on stand-ins of its own, shared out fairly: yours first (a couple of its stand-ins),
@@ -617,7 +614,7 @@ public sealed partial class Plugin {
         using var lent9 = Spare.Map(out Dictionary<string, int> granted);
         using var lent10 = Spare.Map(out Dictionary<(string, int), nint> grantedFor);   // (each stand-in given: for whose body)
         using var lent11 = Spare.Map(out Dictionary<nint, int> perBody);
-        var free = KeptSlots.Length;
+        var free = FluidSlots.Kept.Length;
         if(lookNear.ContainsKey(myLook)) {
             // (yours: for your body if it's on it - else the nearest body it's on; your body counted only for what's on it)
             var onMe = bodyLooks.TryGetValue(self.Address, out var mineOn) && mineOn.Contains(myLook);
@@ -651,7 +648,7 @@ public sealed partial class Plugin {
             return (pick, part, body == self.Address ? float.MinValue : bodyNear[body] - (held.Contains((pick, part, body)) ? 3f : 0f));
         }
         using var lentWaiting = Spare.List(out List<(nint Body, float Key)> waiting);
-        for(var round = 1; free > 0 && round <= KeptSlots.Length + 1; round++) {
+        for(var round = 1; free > 0 && round <= FluidSlots.Kept.Length + 1; round++) {
             waiting.Clear();
             foreach(var body in bodyLooks.Keys)
                 if(perBody.GetValueOrDefault(body) < round && Next(body) is { } w) waiting.Add((body, w.Key));
@@ -688,14 +685,14 @@ public sealed partial class Plugin {
         // back - a body drawn again by a sync plugin; the rest where that colour was last, else the first free - while a
         // shot's going, not the spare one of yours)
         bool Wanted((string Look, int Part, nint Body) h) => granted.TryGetValue(h.Look, out var has) && h.Part < has;
-        for(var i = 0; i < KeptSlots.Length; i++) {
+        for(var i = 0; i < FluidSlots.Kept.Length; i++) {
             if(keptSlotHolds[i] is not { } h) continue;
             if(Wanted(h)) { keptSlotHeldAt[i] = now; keptSlotHolds[i] = (h.Look, h.Part, grantedFor.GetValueOrDefault((h.Look, h.Part))); }
             else if(now - keptSlotHeldAt[i] > KeptSlotRest) keptSlotHolds[i] = null;
         }
         int FreeSlot(string look) {
             int any = -1, mySpare = -1, resting = -1;
-            for(var i = 0; i < KeptSlots.Length; i++) {
+            for(var i = 0; i < FluidSlots.Kept.Length; i++) {
                 if(keptSlotHolds[i] is { } h) {
                     if(!Wanted(h) && resting < 0) resting = i;   // (a resting one: given up only when nothing else is free)
                     continue;
@@ -720,14 +717,14 @@ public sealed partial class Plugin {
             }
         var top = 0;
         var hasRoot = Root(self.Address, out var meAt, out _, out _);
-        for(var i = 0; i < KeptSlots.Length; i++) {
+        for(var i = 0; i < FluidSlots.Kept.Length; i++) {
             if(keptSlotHolds[i] is not { } h) continue;
             top = i + 1;
             keptSlotLook[i] = h.Look;
             if(Wanted(h))
-                DrawKept(self.Address, KeptSlots[i], Spare.Under(lookBlobs, h.Look), h.Part * ShotPerStandIn,
+                DrawKept(self.Address, FluidSlots.Kept[i], Spare.Under(lookBlobs, h.Look), h.Part * ShotPerStandIn,
                     Spare.Under(lookStrands, h.Look), h.Part * StrandTubes, now, h.Look);
-            else if(hasRoot) WarmKept(self.Address, KeptSlots[i], meAt, now, h.Look);   // (resting: kept, nothing on it)
+            else if(hasRoot) WarmKept(self.Address, FluidSlots.Kept[i], meAt, now, h.Look);   // (resting: kept, nothing on it)
         }
         // (while a shot's still going: a stand-in of yours made ahead, nothing on it - so what's kept next shows at once,
         // not after a gap while one's made)
@@ -738,7 +735,7 @@ public sealed partial class Plugin {
         // is made again for it (one made where another was just taken away can come out with the other's model); the
         // shot's own too, between shots)
         if(blobsNear.Count + strandsNear.Count > 0 || shooting || top > 0) {
-            keptMade = Math.Min(Math.Max(keptMade, top), KeptSlots.Length);
+            keptMade = Math.Min(Math.Max(keptMade, top), FluidSlots.Kept.Length);
             if(hasRoot) {
                 var mineSpare = !shooting;
                 for(var a = 0; a < keptMade; a++) if(keptSlotHolds[a] == null && keptSlotLook[a] == myLook) mineSpare = true;
@@ -747,13 +744,13 @@ public sealed partial class Plugin {
                     var look = keptSlotLook[a] ?? myLook;
                     if(!mineSpare) { look = myLook; mineSpare = true; }
                     keptSlotLook[a] = look;
-                    WarmKept(self.Address, KeptSlots[a], meAt, now, look);
+                    WarmKept(self.Address, FluidSlots.Kept[a], meAt, now, look);
                 }
-                if(now >= cumShotUntil) WarmKept(self.Address, CumShotSlots[0], meAt, now);
+                if(now >= cumShotUntil) WarmKept(self.Address, FluidSlots.Shots[0], meAt, now);
             }
         } else keptMade = 0;
-        for(var a = keptMade; a < KeptSlots.Length; a++)
-            if(keptSlotHolds[a] == null) { keptSlotSince.Remove(KeptSlots[a]); keptSlotLook[a] = null; }   // (let go: its colour forgotten)
+        for(var a = keptMade; a < FluidSlots.Kept.Length; a++)
+            if(keptSlotHolds[a] == null) { keptSlotSince.Remove(FluidSlots.Kept[a]); keptSlotLook[a] = null; }   // (let go: its colour forgotten)
     }
 
     /// <summary>Where a stand-in goes for these pieces (their middle) and how big (to take in the furthest, and then some).</summary>

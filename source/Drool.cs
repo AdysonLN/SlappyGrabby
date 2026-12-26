@@ -7,7 +7,6 @@ namespace GrabbySlappy;
 // geometry and simulate a single film strand on the tongue tip or lower lip.
 public sealed partial class Plugin {
     internal const string DroolType = "drool2";
-    private static readonly nint DroolSlot = 47;
     private const int DroolDrops = 16, DroolStrands = 6, DroolPoints = 8;
     private const string DroolLook = DroolType + "/clear";
     private const float FilmSpeed = 1.4f;
@@ -84,7 +83,7 @@ public sealed partial class Plugin {
         AdvanceDrool(run, now, stopping, tip, size);
 
         // onto the stand-in (material alpha alone renders solid in game: the original character fade for translucency)
-        if(!StandInFor(who, DroolSlot, DroolLook, tip, 2f, 0.70f, out var stand)) return;
+        if(!StandInFor(who, FluidSlots.Drool, DroolLook, tip, 2f, 0.70f, out var stand)) return;
         for(var k = 0; k < DroolDrops; k++) {
             var d = droolDrops[k];
             if(!d.On) { PutShotBone(stand, k, tip, Quaternion.Identity, new Vector3(0.0001f)); continue; }

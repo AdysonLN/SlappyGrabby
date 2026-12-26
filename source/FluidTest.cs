@@ -13,7 +13,6 @@ namespace GrabbySlappy;
 // fluid that left 0, 1, 2.. steps ago - so it grows out of the opening when it starts and comes away from it when it stops.
 public sealed partial class Plugin {
     internal const string SquirtType = "squirt", MilkType = "milk";
-    private static readonly nint SquirtSlot = 45, MilkSlot = 46;
 
     internal sealed class FluidDrop {
         public bool On, Down;
@@ -88,8 +87,8 @@ public sealed partial class Plugin {
 
     private const float FluidSeenWithin = 8f;   // (m: someone else's liquids shown only this near you)
 
-    private readonly FluidRun squirtRun = new(SquirtType, SquirtSlot, 128, 12);
-    private readonly FluidRun milkRun = new(MilkType, MilkSlot, 108, 16);
+    private readonly FluidRun squirtRun = new(SquirtType, FluidSlots.Squirt, 128, 12);
+    private readonly FluidRun milkRun = new(MilkType, FluidSlots.Milk, 108, 16);
     private readonly Random fluidRandom = new();
     private static readonly Vector3 SquirtColour = new(0.5f, 0.56f, 0.64f), MilkColour = new(1f, 1f, 0.98f);   // (squirting dark: its glow its colour - light, it glowed white)
 

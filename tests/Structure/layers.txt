@@ -120,6 +120,7 @@
   FaceFitted
   FingerShape
   FirstTouch
+  FluidSlots
   GameCamera
   GhostKept
   GrabRules

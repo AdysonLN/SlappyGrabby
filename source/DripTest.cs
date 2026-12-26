@@ -11,7 +11,6 @@ namespace GrabbySlappy;
 // and back inside, waiting. Nothing sticks to the skin yet: the test is the look - the pieces, the material, the motion.
 public sealed partial class Plugin {
     internal const string DripType = "drip";
-    private static readonly nint DripSlot = 7;
     private string DripLook => LookKey(DripType, "silver", config.CumColor);
 
     private const float DripCapsuleLength = 0.02f;
@@ -80,8 +79,8 @@ public sealed partial class Plugin {
         if(!config.Enabled || !CumOn || SelfActor() is not { } self) { DripTestStop(); return; }
         var who = dripActor != 0 ? dripActor : self.Address;
         if(dripActor != 0 ? !ObjectAlive(who) || DrawnLalafell(who) : SelfLalafell) { DripTestStop(); return; }
-        WantLeashActor(who, DripSlot, dripActor != 0 ? LookKey(DripType, "silver", fluidLooks.CumStyleOf(who).Color) : DripLook);   // (theirs: their colour)
-        if(!StandInFrame.Find(LeashActorOf(who, DripSlot), out var stand)) return;
+        WantLeashActor(who, FluidSlots.Drip, dripActor != 0 ? LookKey(DripType, "silver", fluidLooks.CumStyleOf(who).Color) : DripLook);   // (theirs: their colour)
+        if(!StandInFrame.Find(LeashActorOf(who, FluidSlots.Drip), out var stand)) return;
         if(!Root(who, out var rootAt, out var bodyTurn, out var bodyScale)) return;
         var size = Math.Clamp(MathF.Max(bodyScale.Y, 0.3f), 0.3f, 3f);
         // the spot: where it opens, which way is out
@@ -163,7 +162,7 @@ public sealed partial class Plugin {
         }
 
         // onto the stand-in's bones: each set's head (4k), tail (4k+1), drop (4k+2), puddle (4k+3); the rest away inside
-        stand.Show(StandInChecked(who, DripSlot));
+        stand.Show(StandInChecked(who, FluidSlots.Drip));
         stand.Fade(CumSolid);   // (the slider: 1 solid)
         stand.Place(rootAt, 2f);
         void Put(int bone, Vector3 at, Quaternion turn, float grow) => PutTubeBone(stand, bone, 0f, at, turn, MathF.Max(grow, 0.0001f), 0);

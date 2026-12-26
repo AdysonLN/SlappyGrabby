@@ -11,8 +11,6 @@ namespace GrabbySlappy;
 // stand-ins, six tubes end to end). The pool: blobs on the floor (the blobs' model - one stand-in), each growing as
 // the stream lands by it; staying, they're kept with the rest (CumKeep.cs). Sent: your pairs see yours, you see theirs.
 public sealed partial class Plugin {
-    private static readonly nint[] FloodStreamSlots = { 34, 35 };   // (6 tubes to one)
-    private static readonly nint FloodPoolSlot = 36;
     private const double FloodOpenFor = 0.6;     // (the hole opening, before it pours)
     private const float FloodEvery = 0.03f;      // (a point let out this often while it pours)
     private const int FloodMost = 40;            // (points falling at once)
@@ -265,12 +263,12 @@ public sealed partial class Plugin {
         using var lentTubes = Spare.List(out List<(int From, int Count)> tubes);
         for(var r = 0; r < runs.Count; r++) {
             var end = r + 1 < runs.Count ? runs[r + 1] : pts.Count;
-            for(var start = runs[r]; start < end - 1 && tubes.Count < FloodStreamSlots.Length * StrandTubes; start += StrandPoints - 1)
+            for(var start = runs[r]; start < end - 1 && tubes.Count < FluidSlots.FloodStreams.Length * StrandTubes; start += StrandPoints - 1)
                 tubes.Add((start, Math.Min(StrandPoints, end - start)));
         }
         var anchor = known ? mouth : (Root(me, out var meAt, out _, out _) ? meAt : camera);
-        for(var slot = 0; slot < FloodStreamSlots.Length; slot++) {
-            if(!StandInFor(me, FloodStreamSlots[slot], fluidLooks.CumLookOf(me), anchor, 4f, CumSolid, out var stand)) continue;
+        for(var slot = 0; slot < FluidSlots.FloodStreams.Length; slot++) {
+            if(!StandInFor(me, FluidSlots.FloodStreams[slot], fluidLooks.CumLookOf(me), anchor, 4f, CumSolid, out var stand)) continue;
             FoldBlobs(stand, 0, anchor);   // (the one cum model: its blobs not used here)
             for(var tube = 0; tube < StrandTubes; tube++) {
                 var index = slot * StrandTubes + tube;
@@ -291,7 +289,7 @@ public sealed partial class Plugin {
         }
         // the pools
         var poolAt = floodPools.Count > 0 ? floodPools[0].At : anchor;
-        if(!StandInFor(me, FloodPoolSlot, fluidLooks.CumLookOf(me), poolAt, 4f, CumSolid, out var pools)) return;
+        if(!StandInFor(me, FluidSlots.FloodPool, fluidLooks.CumLookOf(me), poolAt, 4f, CumSolid, out var pools)) return;
         FoldTubes(pools, 0, poolAt);   // (its strands not used here)
         for(var k = 0; k < ShotPerStandIn; k++) {
             if(k >= floodPools.Count) { PutShotBone(pools, k, poolAt, Quaternion.Identity, new Vector3(0.0001f)); continue; }

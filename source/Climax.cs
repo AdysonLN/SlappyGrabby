@@ -17,9 +17,6 @@ namespace GrabbySlappy;
 // in the Cum settings, with a marker to see it by), stretched along the way they fly, landing on the floor (the game's
 // own ground, as the chains find it), spreading flat there, then soaking away. On your screen only.
 public sealed partial class Plugin {
-    // (the live shot's stand-ins: each 128 blobs and 24 strands - the one cum model, four meshes of it (a mesh is skinned
-    // to 64 bones at most); the second only if more than one holds is out)
-    internal static readonly nint[] CumShotSlots = { 8, 9 };
     private const int CumShotPieces = ShotPerStandIn * 2;
     private string CumShotLook => LookKey(config.CumSplats ? CumSplatType : CumShotType, "silver", config.CumColor);
     internal static bool CumType(string type) => type == DripType || type == CumShotType || type == CumSplatType || type == CumStrandType || type == SquirtType || type == MilkType || type == DroolType;
@@ -584,7 +581,7 @@ public sealed partial class Plugin {
         foreach(var s in cumStrands)
             if(s.On && Array.Exists(s.P, x => x.State == 2 && Left(x.Actor))) { s.On = false; any = true; }
         if(!any || SelfActor() is not { } self) return;
-        foreach(var slot in CumShotSlots.Concat(OtherLiveSlots)) HideNow(self.Address, slot);
+        foreach(var slot in FluidSlots.Shots.Concat(FluidSlots.OthersShots)) HideNow(self.Address, slot);
 
         // (each body looked up once - gone already: not touched)
         bool Left(nint actor) {

@@ -574,7 +574,7 @@ public sealed partial class Plugin {
         if(any && cloud != null) {
             bool LookOk(string look) {
                 if(looksUsed.Contains(look)) return true;
-                if(looksUsed.Count >= KeptSlots.Length) return false;   // (more looks than stand-ins: not drawn anywhere)
+                if(looksUsed.Count >= FluidSlots.Kept.Length) return false;   // (more looks than stand-ins: not drawn anywhere)
                 looksUsed.Add(look);
                 return true;
             }

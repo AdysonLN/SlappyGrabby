@@ -7,7 +7,6 @@ namespace GrabbySlappy;
 // Each one's cum in their own colour: what's flying, landing and settling sorted by whose it is - each look on stand-ins
 // of its own (yours on the live ones you always had, each pair's on a few more kept for them while theirs is out).
 internal sealed partial class FluidLooks {
-    internal static readonly nint[] OtherLiveSlots = { 39, 40, 41, 42, 43, 44 };
     private readonly Dictionary<string, List<nint>> liveLookSlots = new();
 
     /// <summary>(The bone update) what's out now, by look - yours first (always: its stand-in kept ready), then the others'.</summary>
@@ -41,11 +40,11 @@ internal sealed partial class FluidLooks {
     /// <summary>The live stand-ins a look gets: yours, the two it always had; a pair's, its own from the spare ones (kept
     /// for it while it's out - as many as it needs, as there are).</summary>
     internal List<nint> LiveSlotsFor(string look, bool mine, int need) {
-        if(mine) return CumShotSlots.Take(Math.Clamp(need, 1, CumShotSlots.Length)).ToList();
+        if(mine) return FluidSlots.Shots.Take(Math.Clamp(need, 1, FluidSlots.Shots.Length)).ToList();
         if(!liveLookSlots.TryGetValue(look, out var slots)) liveLookSlots[look] = slots = new List<nint>();
         while(slots.Count > need) slots.RemoveAt(slots.Count - 1);
         while(slots.Count < need) {
-            var free = Array.Find(OtherLiveSlots, x => !liveLookSlots.Values.Any(l => l.Contains(x)));
+            var free = Array.Find(FluidSlots.OthersShots, x => !liveLookSlots.Values.Any(l => l.Contains(x)));
             if(free == 0) break;
             slots.Add(free);
         }
@@ -59,6 +58,4 @@ internal sealed partial class FluidLooks {
             if(liveLookSlots[look].Count == 0) liveLookSlots.Remove(look);
         }
     }
-
-    internal static bool OtherLiveSlot(nint leashed) => Array.IndexOf(OtherLiveSlots, leashed) >= 0;
 }

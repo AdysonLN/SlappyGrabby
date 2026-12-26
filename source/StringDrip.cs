@@ -10,7 +10,6 @@ namespace GrabbySlappy;
 // stays) and what's left springs back up to the opening to start again. A rope of nine points, the first held at the
 // opening, drawn as two of the strands' tubes end to end; the falling piece a third. Yours - and a pair's tip after they came.
 public sealed partial class Plugin {
-    private static readonly nint StringDripSlot = 37;
     private const int StringPoints = 9;
 
     internal sealed class StringBit { public Vector3 At, Was; }
@@ -179,7 +178,7 @@ public sealed partial class Plugin {
     /// <summary>The string as two tubes end to end (thick at the bead and the opening, thin where it's drawn out), the
     /// falling piece as a third.</summary>
     private void DrawString(nint me, Vector3 mouth) {
-        if(!StandInFor(me, StringDripSlot, fluidLooks.CumLookOf(me), mouth, 3f, CumSolid, out var stand)) return;   // (whose it is: their colour)
+        if(!StandInFor(me, FluidSlots.StringDrip, fluidLooks.CumLookOf(me), mouth, 3f, CumSolid, out var stand)) return;   // (whose it is: their colour)
         CameraPosition(out var camera);
         var thick = Math.Clamp(fluidLooks.CumStyleOf(me).Thickness, 0.4f, 2.5f);   // (and their thickness)
         // (how thin the middle's drawn: the longer it is, the thinner - never to nothing)

@@ -14,7 +14,6 @@ public sealed partial class Plugin {
     internal const string CumStrandType = "cumstrand";
     // (the strands are on the same stand-ins as the blobs - the one cum model: 128 blobs on j_leash_00..127, then 24 flat
     // tubes of five bones each on j_leash_128..247)
-    private static nint[] CumStrandSlots => CumShotSlots;
 
     internal sealed class StrandPoint {
         public int State;              // (0 not out yet, 1 flying, 2 on skin, 3 on the floor)
