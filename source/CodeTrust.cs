@@ -23,8 +23,8 @@ public sealed partial class Plugin {
     private const double TrustAskLasts = 75;                          // (s not heard from: gone - where they are comes every 30 s)
 
     /// <summary>The code a character's known by still speaks as them (or did a moment ago).</summary>
-    private bool KnownCodeActive(string ident, string known) =>
-        pinActive.TryGetValue(ident, out var active) && active.Uid == known && (DateTime.UtcNow - active.At).TotalSeconds < PinQuietSeconds;
+    private bool KnownCodeActive(string ident, string known, double seconds = PinQuietSeconds) =>
+        pinActive.TryGetValue(ident, out var active) && active.Uid == known && (DateTime.UtcNow - active.At).TotalSeconds < seconds;
 
     /// <summary>Another code says it's a character you know by <paramref name="known"/>, quiet now: you're asked - only about
     /// one around you.</summary>
@@ -51,11 +51,15 @@ public sealed partial class Plugin {
         trustAsks.RemoveAll(a => (now - a.HeardAt).TotalSeconds > TrustAskLasts || SenderAccess(a.Uid) == PairAccess.None || !byIdent.ContainsKey(a.Ident) || KnownCodeActive(a.Ident, a.Known));
         if(trustAsks.Count == 0 || !byIdent.TryGetValue(trustAsks[0].Ident, out var actor)) return;
         var ask = trustAsks[0];
+        if(DrawTrust(ask, actor) is { } yes && AnswerTrust(ask, yes) && ask.Here.Length > 0) TakeSync(ask.Here);
+    }
+
+    private bool? DrawTrust(TrustAsk ask, nint actor) {
         var viewport = ImGui.GetMainViewport();
         ImGui.SetNextWindowPos(viewport.Pos + viewport.Size * new Vector2(0.5f, 0.3f), ImGuiCond.Always, new Vector2(0.5f, 0.5f));
-        var answer = 0;
+        bool? answer = null;
         try {
-            if(!ImGui.Begin("##codetrust", ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoCollapse)) return;
+            if(!ImGui.Begin("##codetrust", ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoCollapse)) return null;
             ImGui.TextColored(new Vector4(1f, 0.6f, 0.85f, 1f), NameOf(actor));
             ImGui.SameLine(0, 4);
             ImGui.TextUnformatted("has a new sync code. Is it really them?");
@@ -64,25 +68,25 @@ public sealed partial class Plugin {
             ImGui.Spacing();
             var size = new Vector2(140 * UiScale, 0);
             ImGui.PushID(ask.Uid + ask.Ident);
-            if(ImGui.Button("Yes, it's them", size)) answer = 1;
+            if(ImGui.Button("Yes, it's them", size)) answer = true;
             ImGui.SameLine();
-            if(ImGui.Button("No", size)) answer = 2;
+            if(ImGui.Button("No", size)) answer = false;
             ImGui.PopID();
         } finally { ImGui.End(); }
-        if(answer != 0) AnswerTrust(ask, answer == 1);
+        return answer;
     }
 
-    private void AnswerTrust(TrustAsk ask, bool yes) {
+    private bool AnswerTrust(TrustAsk ask, bool yes) {
         trustAsks.Remove(ask);
-        if(!yes) { trustRefused.Add(ask.Uid + ask.Ident); return; }
-        if(KnownCodeActive(ask.Ident, ask.Known)) return;
+        if(!yes) { trustRefused.Add(ask.Uid + ask.Ident); return false; }
+        if(KnownCodeActive(ask.Ident, ask.Known)) return false;
         var now = DateTime.UtcNow;
         mainConfig.CodePins[ask.Ident] = new CodePin { Uid = ask.Uid, Seen = now };
         pinActive[ask.Ident] = (ask.Uid, now);
         codesNew = true;
         SaveKnownCodes(true);
         Log.Event("sync", $"{APair(ask.Uid)} is that character now - you said so (before: {ask.Known})");
-        if(ask.Here.Length > 0) TakeSync(ask.Here);
+        return true;
     }
 
     private string PairNote(string uid) => config.SyncPairs.FirstOrDefault(p => p.Uid == uid)?.Note ?? string.Empty;

@@ -91,8 +91,16 @@ public sealed partial class Plugin {
 
     /// <summary>Every couple of seconds: who the other sync plugins sync around you - sent to the server (their hashes).</summary>
     private void UpdateAutoPairs() {
-        if(sync == null || syncUid.Length == 0) return;
-        if((DateTime.UtcNow - autoAskedAt).TotalSeconds < 2) return;
+        if(sync == null || syncUid.Length == 0 || AutoIdents(syncPeers) is not { } idents) return;
+        var message = "{\"t\":\"auto\",\"idents\":[" + string.Join(',', idents.Select(i => $"\"{i}\"")) + "]}";
+        if(message == autoSent) return;
+        autoSent = message;
+        sync.Send(message);
+        Log.Trace("auto", $"{idents.Count} synced through {(autoFound.Count > 0 ? string.Join(" / ", autoFound) : "nothing")} around you - sent");
+    }
+
+    private SortedSet<string>? AutoIdents(IReadOnlyDictionary<string, PeerInfo> peers) {
+        if((DateTime.UtcNow - autoAskedAt).TotalSeconds < 2) return null;
         autoAskedAt = DateTime.UtcNow;
         autoFound.Clear();
         var fresh = new HashSet<nint>();
@@ -102,11 +110,13 @@ public sealed partial class Plugin {
         } else autoSeen.Clear();
         // their hashes (players only - the same as pairs find each other by)
         var idents = new SortedSet<string>(StringComparer.Ordinal);
-        var paused = config.SyncPairs.Where(p => p.Paused && syncPeers.TryGetValue(p.Uid, out var pp) && pp.Ident.Length > 0).Select(p => syncPeers[p.Uid].Ident).ToHashSet();
+        var paused = new HashSet<string>();
+        foreach(var pair in config.SyncPairs)
+            if(pair.Paused && peers.TryGetValue(pair.Uid, out var peer) && peer.Ident.Length > 0) paused.Add(peer.Ident);
         foreach(var pref in config.AutoPairPrefs) if(pref.Paused) paused.Add(pref.Ident);   // (auto pairs you paused)
         autoNearby.Clear();
-        var seenNow = DateTime.UtcNow;
         if(config.AutoPair && (fresh.Count > 0 || autoSeen.Count > 0)) {
+            var seenNow = DateTime.UtcNow;
             var here = new HashSet<nint>();
             foreach(var obj in Objects) {
                 if(obj.ObjectKind != ObjectKind.Pc || obj is not IPlayerCharacter pc) continue;
@@ -123,11 +133,7 @@ public sealed partial class Plugin {
             // (not around you for a moment - a redraw takes them away and back: kept the same while, then dropped)
             foreach(var gone in autoSeen.Where(e => !here.Contains(e.Key) && (seenNow - e.Value.At).TotalSeconds > AutoKeepSeconds).Select(e => e.Key).ToList()) autoSeen.Remove(gone);
         }
-        var message = "{\"t\":\"auto\",\"idents\":[" + string.Join(',', idents.Select(i => $"\"{i}\"")) + "]}";
-        if(message == autoSent) return;
-        autoSent = message;
-        sync.Send(message);
-        Log.Trace("auto", $"{idents.Count} synced through {(autoFound.Count > 0 ? string.Join(" / ", autoFound) : "nothing")} around you - sent");
+        return idents;
     }
 
     private void ReceiveAutoPairs(JsonElement root) {
@@ -194,18 +200,27 @@ public sealed partial class Plugin {
         return true;
     }
 
+    private void SetAutoPair(bool enabled) {
+        config.AutoPair = enabled;
+        SayAutoOff();
+    }
+
     private void SayAutoOff() {
         foreach(var uid in autoPairUids)
             if(!config.SyncPairs.Any(p => p.Uid == uid)) ForgetPeer(uid);
         autoPairUids.Clear();
         autoPairSaid.Clear();
         autoWaiting.Clear();
+        autoSent = string.Empty;
+        ResetDiscovery();
+    }
+
+    private void ResetDiscovery() {
         autoNearby.Clear();
         autoSeen.Clear();
         autoHandledFound = new();
         autoQueriedAt = default;
         autoReport = new(new(),new(),default);
-        autoSent = string.Empty;
         autoAskedAt = default;
     }
 
@@ -219,7 +234,16 @@ public sealed partial class Plugin {
             foreach(var uid in autoPairUids)
                 if(AutoOnly(uid) && syncPeers.TryGetValue(uid, out var peer) && peer.Ident == pref.Ident) { ForgetPeer(uid); consents.ForgetOnce(uid); }
         }
-        autoAskedAt = default;
+        AskAutoAgain();
+    }
+
+    private void AskAutoAgain() => autoAskedAt = default;
+
+    // (back to the defaults: their own settings forgotten - and not paused any more)
+    private void ResetAutoPair(string ident) {
+        pairSounds.Prefs.Set(ident, null);
+        config.AutoPairPrefs.RemoveAll(p => p.Ident == ident);
+        AskAutoAgain();
     }
 
     private AutoPairPref AutoPrefMake(string ident, string name) {
@@ -391,8 +415,7 @@ public sealed partial class Plugin {
         foreach(var (ident,name,address,status,direct,custom) in rows) {
             ImGui.PushID(ident);
             BeginPairRow(width);
-            if(PairName(name, labelX) && address != 0)
-                foreach(var obj in Objects) if(obj.Address == address) { Targets.Target = obj; break; }
+            if(PairName(name, labelX) && address != 0) TargetPair(address);
             if(ImGui.IsItemHovered() && address != 0) PluginTip.Action("Target player");
             if(direct != null) {
                 changed |= DirectPairControls(direct,ref remove);
@@ -418,14 +441,12 @@ public sealed partial class Plugin {
         }
         ImGui.EndTable();
         if(remove != null) { RemoveDirectPair(remove); changed = true; }
-        // (back to the defaults: their own settings forgotten - and not paused any more)
-        if(reset != null) {
-            pairSounds.Prefs.Set(reset, null);
-            config.AutoPairPrefs.RemoveAll(p => p.Ident == reset);
-            autoAskedAt = default;
-            changed = true;
-        }
+        if(reset != null) { ResetAutoPair(reset); changed = true; }
         if(changed) pairSounds.Refresh();
         return changed;
+    }
+
+    private static void TargetPair(nint address) {
+        foreach(var obj in Objects) if(obj.Address == address) { Targets.Target = obj; break; }
     }
 }

@@ -26,11 +26,8 @@ public sealed partial class Plugin {
         var syncWait = config.SyncEnabled ? 0 : (int)Math.Ceiling(Math.Max(0, syncReadyAt - now));
         ImGui.BeginDisabled(syncWait > 0);
         if(SyncTile("Sync", FontAwesomeIcon.PowerOff, size, config.SyncEnabled, wait: syncWait) && syncWait == 0) {
-            config.SyncEnabled = !config.SyncEnabled;
-            if(!config.SyncEnabled) {
-                syncReadyAt = now + ReenableDelay;
-                StopSync();
-            }
+            if(config.SyncEnabled) syncReadyAt = now + ReenableDelay;
+            SetSyncEnabled(!config.SyncEnabled);
             changed = true;
         }
         ImGui.EndDisabled();
@@ -44,9 +41,8 @@ public sealed partial class Plugin {
         var canToggleAuto = config.SyncEnabled && autoWait == 0;
         ImGui.BeginDisabled(!canToggleAuto);
         if(SyncTile("Auto-Pair", FontAwesomeIcon.Users, size, config.AutoPair, canToggleAuto, autoWait) && canToggleAuto) {
-            config.AutoPair = !config.AutoPair;
-            if(!config.AutoPair) autoPairReadyAt = now + ReenableDelay;
-            SayAutoOff();
+            if(config.AutoPair) autoPairReadyAt = now + ReenableDelay;
+            SetAutoPair(!config.AutoPair);
             changed = true;
         }
         if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) {

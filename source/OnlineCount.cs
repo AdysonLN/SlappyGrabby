@@ -9,6 +9,11 @@ public sealed partial class Plugin {
     internal volatile string onlineText = "...";
     private volatile bool onlineAsking;
 
+    private void ResetOnlineCount() {
+        onlineAskedAt = DateTime.MinValue;
+        onlineText = "...";
+    }
+
     /// <summary>(A window showing it, every frame:) asked again if it's been 30 s.</summary>
     internal void KeepOnlineCount() {
         if(!onlineAsking && (DateTime.UtcNow - onlineAskedAt).TotalSeconds > 30) AskOnline();

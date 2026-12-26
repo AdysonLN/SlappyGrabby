@@ -93,48 +93,45 @@ public sealed partial class Plugin {
 
     /// <summary>Every frame (UI thread): connect / disconnect as the setting says, handle what the server sent.</summary>
     private void UpdateSync() {
-        if(!config.SyncEnabled) {
-            if(sync != null) StopSync();
-            return;
-        }
+        if(ConnectSync() is not { } client) return;
+        ReadInbox(client);
+        UpdateAutoPairs();
+        RetryAutoHeld();
+        RetryDirectHeld();
+        UpdateRemotes();
+        SendHands();
+        SendHere(client);
+    }
+
+    private SyncClient? ConnectSync() {
         // (the code is the character's: none logged in - not connected; another one - their own code and pairs)
-        var character = LocalCharacterId();
-        if(character == 0) { if(sync != null) StopSync(); return; }
+        var character = config.SyncEnabled ? LocalCharacterId() : 0;
+        if(character == 0) { if(sync != null) StopSync(); return null; }
         if(SwitchSyncCharacter(character) && sync != null) StopSync();
-        if(character != syncFileFor) {
-            // (its own file first: written only by the game this character's logged in on - with the game open twice,
-            // the other one saving the shared settings can't take this one's code away)
-            // (there, but not to be read right now - a backup, a virus scanner has it: tried again in a second. Not gone on
-            // without it: an older or a new code would be written over it)
-            if((DateTime.UtcNow - syncFileBusyAt).TotalSeconds < 1) return;
-            var before = config.SyncKey;
-            var own = ReadSyncFile(character, out var busy);
-            if(busy) { syncFileBusyAt = DateTime.UtcNow; return; }
-            if(own is { Key.Length: > 0 }) { config.SyncKey = own.Key; config.SyncPairs = own.Pairs ?? new List<SyncPair>(); }
-            syncFileFor = character;
-            store.SyncFileRead();
-            if(sync != null && config.SyncKey != before) StopSync();
-        }
-        if(sync == null) {
-            var endpoint = syncEndpoint;
-            if(endpoint == null) return;
-            if(string.IsNullOrEmpty(config.SyncKey)) { config.SyncKey = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)); Save(); store.Flush(); }   // (at once: the server knows you by it from here on)
-            sync = new SyncClient();
-            sync.Start(endpoint, config.SyncKey);
-        }
-        var pending = Math.Min(200, sync.Inbox.Count);
+        var before = config.SyncKey;
+        if(!LoadSyncFile(character, ref syncProblem)) return null;
+        if(sync != null && config.SyncKey != before) StopSync();
+        if(sync != null) return sync;
+        var endpoint = syncEndpoint;
+        if(endpoint == null) return null;
+        var key = SyncKeyForConnection();
+        sync = new SyncClient();
+        sync.Start(endpoint, key);
+        return sync;
+    }
+
+    private void ReadInbox(SyncClient client) {
+        var pending = Math.Min(200, client.Pending);
         if(pending > 0 || remotes.Count > 0 || (DateTime.UtcNow - identsAt).TotalSeconds > 0.25) {
             identsAt = DateTime.UtcNow;
             RefreshIdents();
         }
         // (a pile of them, after a loading screen or with a crowd of pairs: over a few frames, not all in this one)
         var takingFrom = System.Diagnostics.Stopwatch.GetTimestamp();
-        while(pending-- > 0 && (sync.Inbox.Count > 400 || System.Diagnostics.Stopwatch.GetElapsedTime(takingFrom).TotalMilliseconds < 1.5) && sync.Inbox.TryDequeue(out var message)) TakeSync(message);
-        UpdateAutoPairs();
-        RetryAutoHeld();
-        RetryDirectHeld();
-        UpdateRemotes();
-        SendHands();
+        while(pending-- > 0 && (client.Pending > 400 || System.Diagnostics.Stopwatch.GetElapsedTime(takingFrom).TotalMilliseconds < 1.5) && client.Next() is { } message) TakeSync(message);
+    }
+
+    private void SendHere(SyncClient client) {
         // where we are: now and then, and whenever it changes
         // (and again every 30 s unchanged: the server takes zone / character changes only so often - one it didn't take
         // goes in then. Not while loading: you're still who / where you were)
@@ -148,7 +145,7 @@ public sealed partial class Plugin {
                 if(moved) Log.Trace("sync", $"you are here: {here}");
                 lastHere = here;
                 hereSentAt = DateTime.UtcNow;
-                sync.Send(here);
+                client.Send(here);
                 // (somewhere new: the server forgets what you'd sent for the old place - sent again, after this, so the
                 // pairs here have it without waiting for something of yours to change)
                 // (and with the 30 s repeat too: a zone change the server didn't take then takes now - and needs it again)
@@ -171,6 +168,34 @@ public sealed partial class Plugin {
     private DateTime syncFileBusyAt;
     private ulong syncFileBusySaid;
 
+    private bool LoadSyncFile(ulong character, ref string problem) {
+        if(character == syncFileFor) return true;
+        // (its own file first: written only by the game this character's logged in on - with the game open twice,
+        // the other one saving the shared settings can't take this one's code away)
+        // (there, but not to be read right now - a backup, a virus scanner has it: tried again in a second. Not gone on
+        // without it: an older or a new code would be written over it)
+        if((DateTime.UtcNow - syncFileBusyAt).TotalSeconds < 1) return false;
+        var own = ReadSyncFile(character, out var busy);
+        if(busy) {
+            problem = "This character's sync file can't be read right now - trying again.";
+            syncFileBusyAt = DateTime.UtcNow;
+            return false;
+        }
+        if(own is { Key.Length: > 0 }) { config.SyncKey = own.Key; config.SyncPairs = own.Pairs ?? new List<SyncPair>(); }
+        syncFileFor = character;
+        store.SyncFileRead();
+        return true;
+    }
+
+    private string SyncKeyForConnection() {
+        if(string.IsNullOrEmpty(config.SyncKey)) {
+            config.SyncKey = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+            Save();
+            store.Flush();   // (at once: the server knows you by it from here on)
+        }
+        return config.SyncKey;
+    }
+
     /// <summary>This character's own file (null: none, or damaged). <paramref name="busy"/>: it's there, but couldn't be
     /// opened now.</summary>
     private CharacterSync? ReadSyncFile(ulong character, out bool busy) {
@@ -181,7 +206,6 @@ public sealed partial class Plugin {
             return JsonSerializer.Deserialize<CharacterSync>(System.IO.File.ReadAllText(path), SyncFileJson);
         } catch(Exception ex) when(ex is System.IO.IOException or UnauthorizedAccessException) {
             busy = true;
-            syncProblem = "This character's sync file can't be read right now - trying again.";
             if(syncFileBusySaid != character) { syncFileBusySaid = character; Log.Warning($"[sync] this character's sync file can't be read right now - tried again till it can: {ex}"); }
             return null;
         } catch(Exception ex) {
@@ -276,6 +300,18 @@ public sealed partial class Plugin {
     private readonly HashSet<string> pinSaid = new();
     private const double PinQuietSeconds = 120;   // (the code a character's pinned to, last heard this long ago: another may take it over)
     private readonly Dictionary<string, (string Uid, DateTime At)> pinActive = new();   // (who last spoke as each character, and when - this session)
+
+    private void SetSyncEnabled(bool enabled) {
+        config.SyncEnabled = enabled;
+        if(!enabled) StopSync();
+    }
+
+    private void SetSyncServer(string server, SyncEndpoint endpoint) {
+        StopSync();
+        config.SyncServer = server;
+        syncEndpoint = endpoint;
+        syncProblem = string.Empty;
+    }
 
     private void StopSync() {
         sync?.Dispose();
@@ -389,93 +425,102 @@ public sealed partial class Plugin {
                     Log.Event("sync", "disconnected");
                     ResetSyncSession();
                     break;
-                case "welcome":
-                    ResetSyncSession();
-                    var localUid = Str(root, "uid");
-                    if(!ValidSyncUid(localUid)) break;
-                    syncUid = localUid;
-                    Log.Event("sync", $"connected as {new Someone(syncUid, "you")}");
-                    syncProblem = string.Empty;
-                    if(sync != null) sync.Status = "Connected";
-                    SendPairs();
-                    break;
-                case "pairs":
-                    if(root.TryGetProperty("pairs", out var pairs) && pairs.ValueKind == JsonValueKind.Array)
-                        foreach(var pair in pairs.EnumerateArray()) {
-                            if(pair.ValueKind != JsonValueKind.Object) continue;
-                            var uid = Str(pair, "uid");
-                            if(SenderAccess(uid) != PairAccess.Direct) continue;
-                            var online = pair.TryGetProperty("online", out var on) && on.ValueKind == JsonValueKind.True;
-                            if(online) Peer(uid).Online = true;
-                            else ForgetPeer(uid);
-                            Log.Event("sync", $"{APair(uid)}: {(online ? "online" : "offline")}");
-                        }
-                    break;
-                case "here": {
-                    var uid = Str(root, "from");
-                    var access = SenderAccess(uid);
-                    if(access == PairAccess.None) break;
-                    var ident = Str(root, "ident");
-                    var zone = Str(root, "zone");
-                    if(ident.Length != 24 || !ident.All(char.IsAsciiHexDigitUpper) ||
-                       (access == PairAccess.Auto && (!byIdent.TryGetValue(ident, out var actor) || !IsLocalAutoPair(ident, actor))) ||
-                       PinnedIdent(uid, ident).Length == 0) {
-                        ForgetPeer(uid);
-                        TrustHeard(uid, ident, text);
-                        if(ident.Length == 24 && ident.All(char.IsAsciiHexDigitUpper)) AutoHold(uid, text, false);
-                        break;
-                    }
-                    var peer = Peer(uid);
-                    // (an auto pair just come in: where you are sent again, so theirs has you too - had yours come too early)
-                    if(!peer.Online && access == PairAccess.Auto) hereAt = hereSentAt = DateTime.MinValue;
-                    if(ident != peer.Ident || zone != peer.Zone) {
-                        DropRemote(uid);
-                        directWaiting.Remove(uid);   // (what they had where they were: theirs from here comes after this)
-                        Log.Trace("sync", $"{APair(uid)} is here: zone {zone}, character {(byIdent.ContainsKey(ident) ? "around you" : "not around you")}");
-                    }
-                    peer.Online = true;
-                    if(peer.Ident != ident) peer.AnimReady = false;
-                    if(access == PairAccess.Direct && peer.Ident != ident && pairSounds.Prefs.Overrides.ContainsKey(ident)) {
-                        pairSounds.Promote(uid, ident);
-                        Save();
-                    }
-                    peer.Ident = ident;
-                    peer.Zone = zone;
-                    break;
-                }
-                case "gone": {
-                    var uid = Str(root, "from");
-                    if(syncPeers.ContainsKey(uid)) Log.Event("sync", $"{APair(uid)} went offline");
-                    autoPairUids.Remove(uid);
-                    autoPairSaid.Remove(uid);
-                    autoWaiting.Remove(uid);   // (if they come back, wait for their new character and state)
-                    ForgetPeer(uid);
-                    break;
-                }
-                case "state": {
-                    var uid = Str(root, "from");
-                    if(!TryGetAuthorizedOwner(uid, out var owner)) { DropRemote(uid); AutoHold(uid, text, true); DirectHold(uid, text); break; }
-                    directWaiting.Remove(uid);   // (this one's newer than any held)
-                    autoWaiting.Remove(uid);
-                    // (they told you who they are before you saw them: gone by only now that you do - written down as theirs,
-                    // or turned away if it's someone else's. Asked again now and then, not with every one of theirs)
-                    if(syncPeers.TryGetValue(uid, out var from) &&
-                       !(pinActive.TryGetValue(from.Ident, out var spoke) && spoke.Uid == uid && (DateTime.UtcNow - spoke.At).TotalSeconds < 30) &&
-                       PinnedIdent(uid, from.Ident).Length == 0) { ForgetPeer(uid); break; }
-                    try { ReceiveState(uid, owner, root); }
-                    catch(Exception ex) when(ex is InvalidOperationException or FormatException or ArgumentException or OverflowException or KeyNotFoundException) {
-                        stateIn.Skipped(uid, ex);
-                    }
-                    break;
-                }
-                case "autopairs":
-                    ReceiveAutoPairs(root);
-                    break;
+                case "welcome": ReceiveWelcome(root); break;
+                case "pairs": ReceivePairs(root); break;
+                case "here": ReceiveHere(root, text); break;
+                case "gone": ReceiveGone(root); break;
+                case "state": TakePairState(root, text); break;
+                case "autopairs": ReceiveAutoPairs(root); break;
                 case "error":
                     syncProblem = Str(root, "msg");
                     Log.Warning($"[sync] server says: {syncProblem}");
                     break;
             }
+        }
+    }
+
+    private void ReceiveWelcome(JsonElement root) {
+        ResetSyncSession();
+        var localUid = Str(root, "uid");
+        if(!ValidSyncUid(localUid)) return;
+        syncUid = localUid;
+        Log.Event("sync", $"connected as {new Someone(syncUid, "you")}");
+        syncProblem = string.Empty;
+        sync?.Connected();
+        SendPairs();
+    }
+
+    private void ReceivePairs(JsonElement root) {
+        if(!root.TryGetProperty("pairs", out var pairs) || pairs.ValueKind != JsonValueKind.Array) return;
+        foreach(var pair in pairs.EnumerateArray()) {
+            if(pair.ValueKind != JsonValueKind.Object) continue;
+            var uid = Str(pair, "uid");
+            if(SenderAccess(uid) != PairAccess.Direct) continue;
+            var online = pair.TryGetProperty("online", out var on) && on.ValueKind == JsonValueKind.True;
+            if(online) Peer(uid).Online = true;
+            else ForgetPeer(uid);
+            Log.Event("sync", $"{APair(uid)}: {(online ? "online" : "offline")}");
+        }
+    }
+
+    private void ReceiveHere(JsonElement root, string text) {
+        var uid = Str(root, "from");
+        var access = SenderAccess(uid);
+        if(access == PairAccess.None) return;
+        var ident = Str(root, "ident");
+        var zone = Str(root, "zone");
+        var valid = ident.Length == 24 && ident.All(char.IsAsciiHexDigitUpper);
+        if(!valid || (access == PairAccess.Auto && (!byIdent.TryGetValue(ident, out var actor) || !IsLocalAutoPair(ident, actor))) ||
+           PinnedIdent(uid, ident).Length == 0) {
+            ForgetPeer(uid);
+            TrustHeard(uid, ident, text);
+            if(valid) AutoHold(uid, text, false);
+            return;
+        }
+        var peer = Peer(uid);
+        // (an auto pair just come in: where you are sent again, so theirs has you too - had yours come too early)
+        if(!peer.Online && access == PairAccess.Auto) hereAt = hereSentAt = DateTime.MinValue;
+        if(ident != peer.Ident || zone != peer.Zone) {
+            DropRemote(uid);
+            directWaiting.Remove(uid);   // (what they had where they were: theirs from here comes after this)
+            Log.Trace("sync", $"{APair(uid)} is here: zone {zone}, character {(byIdent.ContainsKey(ident) ? "around you" : "not around you")}");
+        }
+        peer.Online = true;
+        if(peer.Ident != ident) peer.AnimReady = false;
+        if(access == PairAccess.Direct && peer.Ident != ident && pairSounds.Prefs.Overrides.ContainsKey(ident)) {
+            pairSounds.Promote(uid, ident);
+            Save();
+        }
+        peer.Ident = ident;
+        peer.Zone = zone;
+    }
+
+    private void ReceiveGone(JsonElement root) {
+        var uid = Str(root, "from");
+        if(syncPeers.ContainsKey(uid)) Log.Event("sync", $"{APair(uid)} went offline");
+        autoPairUids.Remove(uid);
+        autoPairSaid.Remove(uid);
+        autoWaiting.Remove(uid);   // (if they come back, wait for their new character and state)
+        ForgetPeer(uid);
+    }
+
+    private void TakePairState(JsonElement root, string text) {
+        var uid = Str(root, "from");
+        if(!TryGetAuthorizedOwner(uid, out var owner)) {
+            DropRemote(uid);
+            AutoHold(uid, text, true);
+            DirectHold(uid, text);
+            return;
+        }
+        directWaiting.Remove(uid);   // (this one's newer than any held)
+        autoWaiting.Remove(uid);
+        // (they told you who they are before you saw them: gone by only now that you do - written down as theirs,
+        // or turned away if it's someone else's. Asked again now and then, not with every one of theirs)
+        if(syncPeers.TryGetValue(uid, out var from) && !KnownCodeActive(from.Ident, uid, 30) &&
+           PinnedIdent(uid, from.Ident).Length == 0) { ForgetPeer(uid); return; }
+        try { ReceiveState(uid, owner, root); }
+        catch(Exception ex) when(ex is InvalidOperationException or FormatException or ArgumentException or OverflowException or KeyNotFoundException) {
+            stateIn.Skipped(uid, ex);
         }
     }
 
@@ -615,12 +660,8 @@ public sealed partial class Plugin {
         ImGui.TextWrapped("Leave empty for the default. Only use a relay you trust. It receives your sync key.");
         if(draftEndpoint == null) ImGui.TextWrapped(SyncEndpoint.InvalidServer);
         else if(ImGui.Button("Apply and reconnect")) {
-            StopSync();
-            config.SyncServer = syncServerDraft;
-            syncEndpoint = draftEndpoint;
-            syncProblem = string.Empty;
-            onlineAskedAt = DateTime.MinValue;
-            onlineText = "...";
+            SetSyncServer(syncServerDraft, draftEndpoint);
+            ResetOnlineCount();
             changed = true;
         }
         return changed;
@@ -634,21 +675,8 @@ public sealed partial class Plugin {
         if(syncProblem.Length > 0) ImGui.TextWrapped(syncProblem);
 
         if(DrawPairEntry(out var uid)) {
-            if(uid.Length == 0) addPairProblem = "That isn't a sync code (10 letters / digits).";
-            else if(uid == syncUid) addPairProblem = "That's your own code.";
-            else if(config.SyncPairs.Any(p => p.Uid == uid)) addPairProblem = "Already added.";
-            else if(config.SyncPairs.Count >= 200) addPairProblem = "That's the most pairs (200).";
-            else {
-                foreach(var (ident, pin) in mainConfig.CodePins)
-                    if(pin.Uid == uid && (DateTime.UtcNow - pin.Seen).TotalDays < PinDays) pairSounds.Promote(uid, ident);
-                if(autoPairUids.Remove(uid)) ForgetPeer(uid);
-                config.SyncPairs.Add(new SyncPair { Uid = uid, HandsOk = config.DefHandsOk, LeashOk = config.DefLeashOk, CarryOk = config.DefCarryOk, KissOk = config.DefKissOk, UndressOk = config.DefUndressOk, DpsOk = config.DefDpsOk, TouchOk = config.DefTouchOk });   // (starting from your defaults: the cog's Consent tab)
-                Log.Act("pairs", $"{APair(uid)} added");
-                consents.TakeAutoChoices(config.SyncPairs[^1]);   // (...or from what you'd set for them as an auto pair)
-                addPairText = addPairProblem = string.Empty;
-                changed = true;
-                SendPairs();
-            }
+            addPairProblem = AddDirectPair(uid);
+            if(addPairProblem.Length == 0) { addPairText = string.Empty; changed = true; }
         }
         if(addPairProblem.Length > 0) ImGui.TextColored(new Vector4(1f, 0.5f, 0.5f, 1f), addPairProblem);
 
@@ -730,6 +758,31 @@ public sealed partial class Plugin {
         } finally { ImGui.EndChild(); }
     }
 
+    private string AddDirectPair(string uid) {
+        if(uid.Length == 0) return "That isn't a sync code (10 letters / digits).";
+        if(uid == syncUid) return "That's your own code.";
+        if(config.SyncPairs.Any(p => p.Uid == uid)) return "Already added.";
+        if(config.SyncPairs.Count >= 200) return "That's the most pairs (200).";
+        foreach(var (ident, pin) in mainConfig.CodePins)
+            if(pin.Uid == uid && (DateTime.UtcNow - pin.Seen).TotalDays < PinDays) pairSounds.Promote(uid, ident);
+        if(autoPairUids.Remove(uid)) ForgetPeer(uid);
+        var pair = RegisterDirectPair(uid);
+        Log.Act("pairs", $"{APair(uid)} added");
+        consents.TakeAutoChoices(pair);   // (what you'd set for them as an auto pair)
+        SendPairs();
+        return string.Empty;
+    }
+
+    private SyncPair RegisterDirectPair(string uid) {
+        // (starting from your defaults: the cog's Consent tab)
+        var pair = new SyncPair {
+            Uid = uid, HandsOk = config.DefHandsOk, LeashOk = config.DefLeashOk, CarryOk = config.DefCarryOk, KissOk = config.DefKissOk,
+            UndressOk = config.DefUndressOk, DpsOk = config.DefDpsOk, TouchOk = config.DefTouchOk,
+        };
+        config.SyncPairs.Add(pair);
+        return pair;
+    }
+
     private void SetDirectPaused(SyncPair pair, bool paused) {
         if(pair.Paused == paused) return;
         pair.Paused = paused;
@@ -799,8 +852,12 @@ public sealed partial class Plugin {
         ImGui.SameLine();
         if(ImGui.Button("Cancel") || save) ImGui.CloseCurrentPopup();
         PluginTip.EndPopup();
-        if(!save || pair.Note == pairNoteDraft) return false;
-        pair.Note = pairNoteDraft;
+        return save && SetPairNote(pair, pairNoteDraft);
+    }
+
+    private static bool SetPairNote(SyncPair pair, string note) {
+        if(pair.Note == note) return false;
+        pair.Note = note;
         return true;
     }
 
@@ -873,14 +930,19 @@ public sealed partial class Plugin {
     // ------------------------------------------------------------------ the connection (its own thread)
 
     internal sealed class SyncClient : IDisposable {
-        public volatile string Status = "Connecting...";
-        public readonly ConcurrentQueue<string> Inbox = new();
+        private volatile string status = "Connecting...";
+        private readonly ConcurrentQueue<string> inbox = new();
         private readonly ConcurrentQueue<string> outbox = new();
         private readonly SemaphoreSlim wake = new(0);
         private readonly CancellationTokenSource cancel = new();
 
         private Task running = Task.CompletedTask;
         private bool over;
+
+        internal string Status => status;
+        internal void Connected() => status = "Connected";
+        internal int Pending => inbox.Count;
+        internal string? Next() => inbox.TryDequeue(out var text) ? text : null;
 
         public void Start(SyncEndpoint endpoint, string key) => running = Background.Run("sync", _ => Loop(endpoint, key, cancel.Token));   // (ends with StopSync, unloading too: the pairs see you gone)
 
@@ -895,7 +957,7 @@ public sealed partial class Plugin {
             if(over) return;
             over = true;
             cancel.Cancel();
-            Status = "Off";
+            status = "Off";
             running.ContinueWith(_ => { cancel.Dispose(); wake.Dispose(); }, TaskScheduler.Default);
         }
 
@@ -907,14 +969,14 @@ public sealed partial class Plugin {
                 using(var connection = CancellationTokenSource.CreateLinkedTokenSource(token)) {
                     socket.Options.KeepAliveInterval = TimeSpan.FromSeconds(20);
                     try {
-                        Status = "Connecting...";
+                        status = "Connecting...";
                         using(var timeout = CancellationTokenSource.CreateLinkedTokenSource(token)) {
                             timeout.CancelAfter(TimeSpan.FromSeconds(15));
                             await socket.ConnectAsync(endpoint.Socket, transport, timeout.Token);
                         }
                         var connectedAt = DateTime.UtcNow;
                         while(outbox.TryDequeue(out _)) { }          // anything queued while away is stale
-                        Status = "Signing in...";
+                        status = "Signing in...";
                         await SendText(socket, "{\"t\":\"hello\",\"v\":1,\"key\":\"" + key + "\"}", token);
                         var receiving = Receive(socket, connection.Token);
                         var sending = SendQueued(socket, connection.Token);
@@ -933,10 +995,10 @@ public sealed partial class Plugin {
                         Log.Debug($"Sync connection: {ex}");
                     }
                 }
-                Inbox.Enqueue("{\"t\":\"_closed\"}");
+                inbox.Enqueue("{\"t\":\"_closed\"}");
                 if(token.IsCancellationRequested) break;
                 var seconds = wait + Random.Shared.NextDouble() * wait;     // spread out, so everyone doesn't come back at once
-                Status = $"Not connected - trying again in {seconds:0} s";
+                status = $"Not connected - trying again in {seconds:0} s";
                 try { await Task.Delay(TimeSpan.FromSeconds(seconds), token); } catch(OperationCanceledException) { break; }
                 wait = Math.Min(wait * 2, 60);
             }
@@ -947,7 +1009,7 @@ public sealed partial class Plugin {
             while(socket.State == WebSocketState.Open && !token.IsCancellationRequested) {
                 if(await messages.Next(token) is not { } message) return;
                 if(message.Length == 0) Log.Debug("Sync: a message left out (too long, or no text)");
-                else if(Inbox.Count < 1000) Inbox.Enqueue(message);
+                else if(inbox.Count < 1000) inbox.Enqueue(message);
             }
         }
 
