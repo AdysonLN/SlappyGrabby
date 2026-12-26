@@ -7,13 +7,15 @@ namespace GrabbySlappy;
 /// <summary>Whose body cum is kept on: known by a number that stays theirs while the body comes and goes, and where that body is now.</summary>
 /// <param name="testCopy">Your test copy. 0: there's none.</param>
 internal sealed class KeptOwners(Func<nint> testCopy) {
-    internal const uint KeptCloneOwner = uint.MaxValue;
+    private const uint KeptCloneOwner = uint.MaxValue;
     private const uint KeptNoIdOwner = 0xF1000000;
 
     private volatile uint[] keptOwnersWanted = Array.Empty<uint>();          // (bone update → UI: whose bodies to look up)
     private volatile Dictionary<uint, nint> keptOwnerAt = new();             // (UI → bone update: where they are)
     private nint testClone => testCopy();
     internal bool TestCopyHere => testClone != 0;
+    /// <summary>The group of what's on it.</summary>
+    internal static string TestCopyGroup => KeptGroup.On(KeptCloneOwner);
     /// <summary>Whose bodies are around, and where.</summary>
     internal Dictionary<uint, nint> At => keptOwnerAt;
 

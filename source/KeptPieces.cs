@@ -52,12 +52,12 @@ internal sealed class KeptStrand : KeptPiece {
 }
 
 internal sealed class KeptGroup {
-    public uint Owner;                       // (0: the floor)
-    public Vector3 Anchor;
-    public readonly List<KeptBlob> Blobs = new();
-    public readonly List<KeptStrand> Strands = new();
-    public double Born;
-    public int SentVersion;                  // (what's on a pair as they sent it: which of theirs - CumKeepSync.cs)
+    internal required uint Owner { get; init; }          // (0: the floor)
+    internal required Vector3 Anchor { get; init; }
+    internal required double Born { get; init; }
+    internal List<KeptBlob> Blobs { get; } = new();
+    internal List<KeptStrand> Strands { get; } = new();
+    internal int SentVersion { get; set; }               // (what's on a pair as they sent it: which of theirs - CumKeepSync.cs)
     // (each numbered as it's added: their order's known from that - looking each up in its list for it, every frame,
     // took longer and longer as they piled up)
     private int added;

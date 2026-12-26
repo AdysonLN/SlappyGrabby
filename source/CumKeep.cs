@@ -202,7 +202,7 @@ internal sealed class KeptFluid(Settings mainConfig, KeptOwners keptOwners, Kept
             return;
         }
         // (the test copy gone: what was on it goes with it)
-        if(!keptOwners.TestCopyHere) store.TakeGroup(KeptGroup.On(KeptOwners.KeptCloneOwner));
+        if(!keptOwners.TestCopyHere) store.TakeGroup(TestCopyGroup);
         keptOwners.Want(store.Groups);
         drawing.DrawKeptCum(store.Groups, keptOwners.At, self.Address, camera, now);
     }

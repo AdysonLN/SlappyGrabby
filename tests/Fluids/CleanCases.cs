@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Linq;
 using System.Numerics;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
@@ -117,7 +118,7 @@ internal static unsafe class CleanCases {
     private static string Said() {
         int Many(string what) => ((ICollection)h.Get(what)!).Count;
         string Going(string what, bool on) => on ? what : "-";
-        var groups = ((IDictionary)h.Get("keptFluid.store.groups")!).Values.Cast<object>().Select(g => Of<uint>(g, "Owner")).OrderBy(o => o == 0 ? uint.MaxValue : o).ToArray();
+        var groups = ((IDictionary)h.Get("keptFluid.store.groups")!).Values.Cast<object>().Select(g => (uint)g.GetType().GetProperty("Owner", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(g)!).OrderBy(o => o == 0 ? uint.MaxValue : o).ToArray();
         var ordered = Many("keptFluid.store.order") == groups.Length ? "" : $" ({Many("keptFluid.store.order")} in order)";
         var eyes = new[] { me, pal, actor }.Where(w => ((IDictionary)h.Get("eyeCovers")!)[w] is { } c && Of<double>(c, "Until") != 0).Select(Name);
         var pieces = ((Array)h.Get("shotPieces")!).Cast<object>().Take(6).Select(p => $"{Name(Of<nint>(p, "OnActor"))}{Of<int>(p, "Stage")}/{Of<int>(p, "OnVertex")}");

@@ -19,6 +19,10 @@
 		<Compile Include="..\..\source\Background.cs" Link="Background.cs"/>
 		<Compile Include="..\..\source\SweptSpots.cs" Link="SweptSpots.cs"/>
 		<Compile Include="..\..\source\Retry.cs" Link="Retry.cs"/>
+		<Compile Include="..\..\source\Newest.cs" Link="Newest.cs"/>
+		<Compile Include="..\..\source\KeptStore.cs" Link="KeptStore.cs"/>
+		<Compile Include="..\..\source\KeptPieces.cs" Link="KeptPieces.cs"/>
+		<Compile Include="..\..\source\FrameTime.cs" Link="FrameTime.cs"/>
 		<Compile Include="..\Contracts\Headless.cs" Link="Headless.cs"/>
 		<Compile Include="..\Contracts\StandIn.cs" Link="StandIn.cs"/>
 		<Reference Include="Dalamud"><HintPath>$(DalamudLibPath)Dalamud.dll</HintPath><Private>false</Private></Reference>
