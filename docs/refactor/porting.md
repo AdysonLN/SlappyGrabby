@@ -2,7 +2,7 @@
 
 For a contributor, or their agent, who has a branch or a habit from before the refactor.
 
-Describes `main` at `292983a`, what belongs to `Scene` at `68e74d5`, what 0.1.1933 changed at `0f41bd2`, actors' looks and animations at `650cb0d`, those held in place at `08af8d6`, what everybody borrows at `6467e85`, what props give off at `77fbec7`, the face with a prop at `4622569`, grips on props at `641d746`, where a skin is now at `e826fbd`, and the faces' tables at `d5a4f2c`. Where this page and the code differ, the code is right.
+Describes `main` at `292983a`, what belongs to `Scene` at `68e74d5`, what 0.1.1933 changed at `0f41bd2`, actors' looks and animations at `650cb0d`, those held in place at `08af8d6`, what everybody borrows at `6467e85`, what props give off at `77fbec7`, the face with a prop at `4622569`, grips on props at `641d746`, where a skin is now at `e826fbd`, the faces' tables at `d5a4f2c`, and what sounds are heard at `27c249c7`. Where this page and the code differ, the code is right.
 
 Start with [README.md](README.md). The rules for new code: [architecture.md, section 7](architecture.md#7-rules-for-new-code). The members and caches that were replaced: [architecture.md, section 12](architecture.md#12-where-did-x-go).
 
@@ -175,7 +175,7 @@ Its other new files have their own names. They are listed in [architecture.md, 5
 | Measured bodies | `MeasuredBodies`, `MeasuredParts`, `MeasuredWhat` (the class `MeasuredBodies`), `MeasuredSpots` (part of `Plugin`). `PenisMeasure` is a class of its own now |
 | Drawing in the game's picture | `Overlay` (the hook and when it is drawn), `OverlaySlots` (what there is to draw), `OverlayGate` (whether it may), `OverlaySwap`, `GhostKept` (a hand's ghost) |
 | Files on disk | `WrittenFiles`, `PackFolder`, `ModPaths` |
-| Sound | `SoundEngine`, `SoundOutput`, `SoundClips`, `SoundReverb`. `AudioSessions` is a class of its own now |
+| Sound | `SoundEngine`, `SoundOutput`, `SoundClips`, `SoundReverb`. `AudioSessions` is a class of its own now, and so are `Sounds`, `SoundFx` and, in `PairAudio.cs`, `PairSounds` |
 | Bodies as drawn | `DrawnBone`, `LegsDrawn`, `ShaftsDrawn`, `SoftSpacing`, `SweptSpots`, `SoftLog` |
 | Parts of features | `StandardMovement`, `SharedClimax`, `FightSparring`, `SyncMessages`, `SlapQueue` |
 | Statuses over names (#109) | `CharacterStatus`, `StatusLine` |
@@ -207,7 +207,11 @@ By name, for the refactor's own commits. If a name isn't here and isn't on `main
 | `EnsureSoundOut`, `StartOut` | `sounds.Step` opens it by itself. Is there one: `sounds.Ready` | `e7d8442`, `bc858c3` |
 | `StopSounds` | `sounds.Stop` (unloading), `sounds.Failed` (playing threw) | `e7d8442`, `bc858c3` |
 | `SoundDeviceWatch` | `AudioSessions.WhereTo`, asked by `SoundEngine` | `e7d8442`, `bc858c3` |
-| `UpdateSoundReverb` | `ReverbAsSet` (`SoundFx.cs`), handed to `sounds.Step` | `e7d8442` |
+| `UpdateSoundReverb`, later `ReverbAsSet` | `SoundFx.Reverb(settings)`, handed to `sounds.Step` | `e7d8442`, `348289ba`, `80dd5e66` |
+| `PlaySound`, `PlaySoundOf`, `SoundClip`, `DpsSoundHeard`, `SoundFrom`, `GameSoundVolume`, `UpdateSounds` in `Plugin` | `soundPlayer`: `Play`, `PlayOf`, `Clip`, `DpsHeard`, `From`, `GameVolume`, `Tick` | `348289ba`, `80dd5e66` |
+| `demoQueue.Enqueue(...)` | `soundPlayer.PlayClip(...)` | `2a19a2e3`, `80dd5e66` |
+| `AllowSound`, `SetPairMute`, `StopPairAudio`, `ClearPairAudio`, `RefreshPairAudio`, `SweepPairAudio`, `PromoteAudio`, `AudioPrefs` in `Plugin` | `pairSounds`: `Allow`, `Mute`, `Stop`, `Clear`, `Refresh`, `Sweep`, `Promote`, `Prefs` | `348289ba`, `80dd5e66` |
+| `SoundRoom`, `DrawSoundFx()` | `SoundFx.Room(settings, distance)`, `SoundFx.Draw(settings, impact)` | `348289ba`, `80dd5e66` |
 | `SlapTakes`, `ReadClip`, `OggClip`, `OggSamples` in `Plugin` | The same names in `SoundClips`; the first as `sounds.Clips.SlapTakes()` | `e7d8442` |
 | `SoundVoice`, `SoundHush`, `PairChannel` in `Plugin` | Nested in `SoundEngine`. By name alone everywhere, as before | `e7d8442` |
 | `ReadOnce` | `ReadAgain<T>`, for clips `sounds.Clips.Of` | `bba1f67` |
@@ -717,6 +721,6 @@ A console project in `tests/<Name>/` that prints `ok  ...` or `FAIL ...` per che
 
 ## 10. Planned, not on main
 
-Stages 0 and 1 are done, the steps of stage 2 have landed, and so have 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`), 3.4 (`OwnObjects`, `LooseModels`), 3.5 (`SoundEngine`), 3.6 (`Skeletons`) and 3.7 (`SkinLibrary`). Of stage 4, 4.0 (`SkinNow`) has landed, of stage 5 5.1 (`Scene`), and of stage 6 6.3c (`HeldPlayers`), 6.4b (`Grips`), 6.4c (`PropEffects`, `DrinkColour`), 6.4d (`PropFaces`), 6.5a (what everybody borrows), 6.5b (the faces' tables) and 6.7b (`ActorLooks`, `ActorAnimations`), and of stage 7 7.1a (the state's writers are handed their settings) and 7.4a (the test for the layers). The rest of stages 4 to 7 is planned. Don't build on these names yet: `Arms`, `HandPoser`, `Holds`, `Consents`, a codec for the state, features as classes of their own, a folder `source/Forward/`. The limits `partial files in Forward` and `uses of old.` are there for that time and are 0 now.
+Stages 0 and 1 are done, the steps of stage 2 have landed, and so have 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`), 3.4 (`OwnObjects`, `LooseModels`), 3.5 (`SoundEngine`), 3.6 (`Skeletons`) and 3.7 (`SkinLibrary`). Of stage 4, 4.0 (`SkinNow`) has landed, of stage 5 5.1 (`Scene`), and of stage 6 6.1m (`Sounds`, `PairSounds`), 6.3c (`HeldPlayers`), 6.4b (`Grips`), 6.4c (`PropEffects`, `DrinkColour`), 6.4d (`PropFaces`), 6.5a (what everybody borrows), 6.5b (the faces' tables) and 6.7b (`ActorLooks`, `ActorAnimations`), and of stage 7 7.1a (the state's writers are handed their settings) and 7.4a (the test for the layers). The rest of stages 4 to 7 is planned. Don't build on these names yet: `Arms`, `HandPoser`, `Holds`, `Consents`, a codec for the state, features as classes of their own, a folder `source/Forward/`. The limits `partial files in Forward` and `uses of old.` are there for that time and are 0 now.
 
 What this means for a port: new state in a class of its own will move once. New state in Plugin will have to be taken out again. The stages are in [architecture.md, section 14](architecture.md#14-planned-not-on-main-the-target-structure), what is planned from open pull requests in [decisions.md, section 13](decisions.md#13-open-upstream-pull-requests).

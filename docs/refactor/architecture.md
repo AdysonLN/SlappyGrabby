@@ -1,6 +1,6 @@
 # Architecture after the refactor (stages 0 to 3)
 
-This describes `main` at **292983a**, `Scene` (5.17), rule 22 and what 0.1.1933 changed (5.18, the counts in section 8) at **0f41bd2**, actors' looks and animations (5.19) at **650cb0d**, what the review of stage 3 changed (5.16, 5.17) at **65404e9**, what everybody borrows (5.21) at **6467e85**, what props give off (5.22) at **77fbec7**, the face with a prop (5.23) at **4622569**, whose settings the state's writers take (5.24) at **daa4f13**, the layers at **add12c1**, grips on props (5.25) at **641d746**, where a skin is now (5.16) at **e826fbd**, and the faces' tables (5.26) with the counts of section 8 at **d5a4f2c**. Where this text and the code differ, the code is right.
+This describes `main` at **292983a**, `Scene` (5.17), rule 22 and what 0.1.1933 changed (5.18, the counts in section 8) at **0f41bd2**, actors' looks and animations (5.19) at **650cb0d**, what the review of stage 3 changed (5.16, 5.17) at **65404e9**, what everybody borrows (5.21) at **6467e85**, what props give off (5.22) at **77fbec7**, the face with a prop (5.23) at **4622569**, whose settings the state's writers take (5.24) at **daa4f13**, the layers at **add12c1**, grips on props (5.25) at **641d746**, where a skin is now (5.16) at **e826fbd**, the faces' tables (5.26) at **d5a4f2c**, and sounds (5.15) with the counts of section 8 at **27c249c7**. Where this text and the code differ, the code is right.
 
 Start with [README.md](README.md). Not repeated here: why ([decisions.md](decisions.md)), each fix ([fixes.md](fixes.md)), numbers ([performance.md](performance.md)), bringing a branch over and how to add things ([porting.md](porting.md)), the suites and game checks ([testing.md](testing.md)).
 
@@ -26,9 +26,9 @@ Contents:
 - Two lines of work were merged: Slappy at `e81d70f` and upstream 0.1.1885 at `4787f92`. Their merge base is `ab69290`.
 - Merge `7997df4` brings in the last upstream commit, which only changed `repo.json`. Stages 0 and 1 landed **before** that merge (`1163ef5` came in with `183b102`, `e81d70f` with `8755657`). To see the refactor's own work, compare with both `e81d70f` and `4787f92`, not with `7997df4` alone.
 - Upstream's 0.1.1933 (`cc2c698`) was merged after stage 3 and step 5.1: `cdcb813`, and `0f41bd2` for what had landed here meanwhile. What came with it, and through which owners it goes: [5.18](#518-what-came-with-011933).
-- Stage 0 (one arm, contract tests, test runner, pose recording) and stage 1 (crash safety) are done. The steps of stage 2 (the shared owners below) have landed; part of them was looked at in the game. Of stage 3 it was 3.1, 3.2 and 3.6, each in part, and 3.3 to 3.5 not at all ([testing.md, 8 and 9](testing.md#8-checked-in-the-game)). All seven steps of stage 3 have landed: 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`), 3.4 (`OwnObjects`, `LooseModels`), 3.5 (`SoundEngine`), 3.6 (`Skeletons`) and 3.7 (`SkinLibrary`, nothing of it looked at in the game). Of stages 4 to 7 only `SkinNow` (step 4.0), `Scene` (step 5.1), `HeldPlayers` (step 6.3c), `Grips` (step 6.4b), what props give off (step 6.4c), `PropFaces` (step 6.4d), what everybody borrows (step 6.5a), the faces' tables (step 6.5b), actors' looks and animations (step 6.7b) and the state's writers with their settings (step 7.1a) have landed, none looked at in the game, and the test for the layers (step 7.4a); the rest is planned: see [section 14](#14-planned-not-on-main-the-target-structure).
+- Stage 0 (one arm, contract tests, test runner, pose recording) and stage 1 (crash safety) are done. The steps of stage 2 (the shared owners below) have landed; part of them was looked at in the game. Of stage 3 it was 3.1, 3.2 and 3.6, each in part, and 3.3 to 3.5 not at all ([testing.md, 8 and 9](testing.md#8-checked-in-the-game)). All seven steps of stage 3 have landed: 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`), 3.4 (`OwnObjects`, `LooseModels`), 3.5 (`SoundEngine`), 3.6 (`Skeletons`) and 3.7 (`SkinLibrary`, nothing of it looked at in the game). Of stages 4 to 7 only `SkinNow` (step 4.0), `Scene` (step 5.1), `HeldPlayers` (step 6.3c), `Grips` (step 6.4b), what props give off (step 6.4c), `PropFaces` (step 6.4d), what everybody borrows (step 6.5a), the faces' tables (step 6.5b), what sounds are heard (step 6.1m), actors' looks and animations (step 6.7b) and the state's writers with their settings (step 7.1a) have landed, none looked at in the game, and the test for the layers (step 7.4a); the rest is planned: see [section 14](#14-planned-not-on-main-the-target-structure).
 - Stage 2 was then read as a whole, from `7997df4` to `bffbd96`. No step was found to undo another. The five commits `102aab8` to `c4f2c2b` came out of that.
-- **`Plugin` is still one very large `partial class`**: 322 files, 2755 fields; before 0.1.1933 it was 314 and 2643. The refactor so far gave it owners for the dangerous and shared things. Of the features only a part of the actors ([5.19](#519-actors-looks-and-animations)), those held in place ([5.20](#520-heldplayers-who-is-held-in-place)), what props give off ([5.22](#522-what-props-give-off-and-a-drinks-colour)), the face with a prop ([5.23](#523-propfaces-the-face-with-a-prop)) the grips on one ([5.25](#525-grips-how-fingers-lie-round-a-thing)) and the faces' tables ([5.26](#526-the-faces-tables)) are split off.
+- **`Plugin` is still one very large `partial class`**: 319 files, 2753 fields; before 0.1.1933 it was 314 and 2643. The refactor so far gave it owners for the dangerous and shared things. Of the features only a part of the actors ([5.19](#519-actors-looks-and-animations)), those held in place ([5.20](#520-heldplayers-who-is-held-in-place)), what props give off ([5.22](#522-what-props-give-off-and-a-drinks-colour)), the face with a prop ([5.23](#523-propfaces-the-face-with-a-prop)) the grips on one ([5.25](#525-grips-how-fingers-lie-round-a-thing)) the faces' tables ([5.26](#526-the-faces-tables)) and the sounds ([5.15](#515-sound)) are split off.
 - Most of stages 1 and 2 landed on the offline suites alone. `fixes.md` says per fix what was seen in the game.
 
 Work is done **in place**: a file becomes a class where it is, with the same file name and method order, so that a branch can still be compared. Moves and changes of behaviour are separate commits.
@@ -84,7 +84,7 @@ Work is done **in place**: a file becomes a class where it is, with the same fil
 | Work something out off the game's thread | `Background.Run(name, stopping => ...)`: see 5.14 | `Task.Run`, `ContinueWith`, a thread of your own |
 | The same for what somebody would miss, or what has to be put away | `Background.Surely(name, ...)` | `Run`, which is dropped when unloading begins |
 | Read or unpack a file in the background | `FilesAhead`, `AskedAhead<T>` | a new `Background.Run` that may meet another one at the same file |
-| Play a sound | `PlaySound(name, at, volume, ...)` or `PlaySoundOf` (`Sounds.cs`): see 5.15 | an output, a mixer or a clip of your own |
+| Play a sound | `soundPlayer.Play(name, at, volume, ...)` or `PlayOf` (`Sounds.cs`), with `source:` who it is from: see 5.15 | an output, a mixer or a clip of your own |
 | Write a file the game will load | `WrittenFiles` | `File.WriteAllBytes` on the final name |
 | Try something again after an error | `Retry`, `Retries<T>`, `ReadAgain<T>` | a `broken = true` flag |
 | Borrow a list for a block | `using var lent = Spare.List(out List<T> list)` | `new List<T>()` each frame |
@@ -111,7 +111,7 @@ Step 2.1: `860ce2c` (move), `88ee0a3` (`private` to `internal`), `9992aa7` (`Glo
 
 **Order in the constructor.** It matters:
 
-1. `Background.Failed` is set, `RenderOrder` made (nothing hooked yet) and `SoundEngine` (nothing opened yet). The store reads the settings, then the support log starts, so that a failing migration is in it. Known codes and counts are loaded.
+1. `Background.Failed` is set. The store reads the settings. `Scene` and `SkinNow` are made, then `RenderOrder` (nothing hooked yet), `SoundEngine` (nothing opened yet), `PairSounds` and `Sounds`, which is handed your own settings, and the other owners. Then the support log starts, so that a failing migration is in it. Known codes and counts are loaded.
 2. `Migrations.Run`. If it changed something: a copy of the old file, `Save()`, `Flush()`.
 3. Windows, UI and tick events, warm-up, listeners, commands.
 4. `PresenceStart`, then `CrashNote.Start`.
@@ -557,7 +557,7 @@ Not in it, on purpose: the warm-up's threads (`Warm.cs`, ended by `warm up`), th
 
 ### 5.15 Sound
 
-Suite `tests/Sound`. Commits `e7d8442` (move), `bba1f67`, `bc858c3`, `91f3515`, `90b9f9b`, `df4c52d`, `205c700`. The first four classes have nothing of `Plugin` and no game in them: the suite compiles them alone.
+Suite `tests/Sound`. Commits `e7d8442` (move), `bba1f67`, `bc858c3`, `91f3515`, `90b9f9b`, `df4c52d`, `205c700`; what is asked for, step 6.1m: `2a19a2e3` (questions first), `348289ba` (move), `80dd5e66`, `83adba56`. The first four classes and `PairSounds` have nothing of `Plugin` and no game in them: the suite compiles them alone. `tests/Fluids` asks `Sounds` in the built plugin. 6.1m wasn't tried in the game.
 
 | Class | File | What it does |
 |---|---|---|
@@ -566,9 +566,12 @@ Suite `tests/Sound`. Commits `e7d8442` (move), `bba1f67`, `bc858c3`, `91f3515`, 
 | `SoundClips` | `SoundClips.cs` | The clips out of the dll, read off the frame and kept |
 | `SoundReverb`, `SoundSend`, `ReverbSet` | `SoundReverb.cs` | The room echo. Not worked out while nothing is in it |
 | `AudioSessions` | `AudioSessions.cs` | Which device the game's sound is on, which ones are controllers, whether this is Wine. `From` decides whether ours moves |
-| part of `Plugin` | `Sounds.cs`, `SoundFx.cs`, `SoundDemo.cs`, `PairAudio.cs` | What is played, how loud, and whose settings those are |
+| `Sounds` (`soundPlayer`) | `Sounds.cs` | What is asked for: whether that kind is on, how loud, how far, from which side, through whose channel |
+| `PairSounds` (`pairSounds`) | `PairAudio.cs` | Whether a pair is heard, and through which channel. `PairAudioSettings`, beside it, is saved: its name and namespace stay |
+| `SoundFx`, static | `SoundFx.cs` | The room by distance, the reverb as set, the dev window's Sound FX tab |
+| part of `Plugin` | `SoundDemo.cs` | The plaps' and the heartbeat's pace |
 
-`Plugin` has one field for it, `sounds`:
+`Plugin` has three fields for it. `sounds` is the engine:
 
 | Member | Does |
 |---|---|
@@ -578,8 +581,22 @@ Suite `tests/Sound`. Commits `e7d8442` (move), `bba1f67`, `bc858c3`, `91f3515`, 
 | `Stop()` | Unloading, the row `sounds`. An output still opening is let go of once it is open; the row `background work` waits for it |
 | `Clips.Of(name)` | The clip, or null while it is read. `Known`: only if it is there. `Keep`: one made elsewhere. `Ahead`: read it now, off the frame |
 
+`soundPlayer` and `pairSounds`:
+
+| Member | Does |
+|---|---|
+| `soundPlayer.Play(name, at, volume, ..., source)`, `PlayOf(family, takes, ...)` | A sound, or one of several takes. `source`: the address of who it is from, so that a muted pair is silent. Put in a queue, played by `Tick` |
+| `PlayClip(clip, ...)` | A clip made by the caller |
+| `Clip(name)` | The clip, a take out of a voice's file included. Null while it is read |
+| `DpsHeard(owner)` | Whether sounds of that one's DPS are heard, by **Other people's DPS**. Asks `Scene` |
+| `From(...)`, `GameVolume(voice)` | How loud, from which side and through how much room a place is; the game's own volume |
+| `Tick()`, `Clear()` | The step `sounds`: plays what is in the queues. The row `pair voices`: nothing asked for is left |
+| `pairSounds.Allow(source, out channel)` | Whether it may be heard. Nobody of the pairs: yes, without a channel |
+| `Mute`, `Stop`, `Refresh`, `Promote`, `Sweep`, `HeardUntil`, `Prefs` | One pair muted or not, stopped at once; the settings changed; an auto pair that became a direct one; old channels dropped; when a pair was last heard; the saved choices |
+
 What follows for whoever uses it:
 
+- **Which kinds of sound are on, how loud and how far is always asked of your own settings**, also while an actor's settings stand in for yours.
 - **All its state is the game's thread's.** Opening, letting go, looking for the device and reading run in `Background`, and their answers are taken over in `Step` or `Of`. Only what the output's own thread reads is `volatile`.
 - **A sound asked for without an output, or before its clip is read, isn't played later either.** That is why the output is opened as the plugin loads and the short clips are read ahead. Voices and the DPS's sets (`dps_...`) are long and are read when somebody is first in it.
 - A new short sound in `source/Sounds/` is read ahead by itself. Its first use needs nothing.
@@ -883,9 +900,9 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 
 | Counted | First | Before 0.1.1933 | Now |
 |---|---|---|---|
-| Fields of `Plugin` | 2909 | 2643 | 2755 (2852 with the merge) |
-| Fields of `Plugin` used in other files | 1036 | 961 | 976 |
-| Partial files of `Plugin` | 320 | 314 | 322 |
+| Fields of `Plugin` | 2909 | 2643 | 2753 (2852 with the merge) |
+| Fields of `Plugin` used in other files | 1036 | 961 | 974 |
+| Partial files of `Plugin` | 320 | 314 | 319 |
 | Partial files in `source/Forward` | 0 | 0 | 0 |
 | `HookFromAddress` | 7 | 1 | 1 |
 | `HookFromAddress` outside `GameHooks.cs` | not counted | 0 | 0 |
@@ -895,14 +912,14 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 | Loose models and lights made or destroyed outside `OwnObjectsGame.cs` | not counted | 0 | 0 |
 | Casts of an address to a game type | 357 | 310 | 312 |
 | Uses of `old.` | 0 | 0 | 0 |
-| Static members of `Plugin` used outside it | not counted | not counted | 174 (162 at `add12c1`, 172 at `641d746`, 169 at `e826fbd`; 321 there with the log and Dalamud's services, which aren't counted any more) |
+| Static members of `Plugin` used outside it | not counted | not counted | 179 (162 at `add12c1`, 172 at `641d746`, 169 at `e826fbd`, 174 at `d5a4f2c`; 321 there with the log and Dalamud's services, which aren't counted any more) |
 | Uses of `Plugin` by the classes that stand in it, mostly a window's `plugin.` | not counted | not counted | 1308 |
 | Fields that aren't private, in classes out of `Plugin` | not counted | not counted | 530 |
 | Those of them another class uses | not counted | not counted | 426 |
 | Lines with a struct of the game's, a pointer or `unsafe` in windows and in layer 5 | not counted | not counted | 48 |
 | Methods over 300 lines | not counted | not counted | 14 |
 | Functions handed to a constructor beyond three | not counted | not counted | 28 |
-| Classes that name a higher layer, each pair once | not counted | not counted | 68 |
+| Classes that name a higher layer, each pair once | not counted | not counted | 70 |
 | Circles of two within the features | not counted | not counted | 5 |
 | `ThreadStatic` fields, each by its name | not counted | not counted | 13 |
 
@@ -914,7 +931,7 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 - Not seen: functions handed over in another way than a constructor's arguments, by a property or a method, and types that only pass through a `var`.
 
 - `source/Forward/` doesn't exist yet. `old.` counts classes that still reach back into `Plugin`. Both are for the planned stages.
-- If a number falls, lower the limit with `-- lower`. To raise one, use a commit of its own that says why. The last ones: `0015eae`, both fields by one, for the field that holds `CharacterStatus`; `19ae5eb`, partial files by one, for `Doings.cs`, so that what the support log reads of the plugin's state is in one place; `2368a8f`, for all that came with 0.1.1933, which the planned stages take down again; `77fbec7`, static members by seven, which were used before too but only count since `DrinkColour` and `PropEffects` aren't parts of `Plugin`. Steps 4.6, 6.3f, 6.4p, 6.4u and 7.3d take those down; `4622569`, static members by 15 more for the same reason, with the face with a prop. Steps 6.5b, 6.5k, 6.6f and 7.3d take those down; `641d746`, static members by ten, with the grips. Steps 4.4, 6.4l, 6.4n, 6.4o and 6.4u take those down; `e826fbd`, classes that name a higher layer by two, which `SkinNow` did before too, as a part of `Plugin`. Step 4.7 takes those down; `d5a4f2c`, static members by five, fields that aren't private by 34, those another class uses by 30 and circles by one, all but one of the static members `FaceMotion`'s, which had them as a part of `Plugin` too. Steps 6.5h and 6.5p take those down.
+- If a number falls, lower the limit with `-- lower`. To raise one, use a commit of its own that says why. The last ones: `0015eae`, both fields by one, for the field that holds `CharacterStatus`; `19ae5eb`, partial files by one, for `Doings.cs`, so that what the support log reads of the plugin's state is in one place; `2368a8f`, for all that came with 0.1.1933, which the planned stages take down again; `77fbec7`, static members by seven, which were used before too but only count since `DrinkColour` and `PropEffects` aren't parts of `Plugin`. Steps 4.6, 6.3f, 6.4p, 6.4u and 7.3d take those down; `4622569`, static members by 15 more for the same reason, with the face with a prop. Steps 6.5b, 6.5k, 6.6f and 7.3d take those down; `641d746`, static members by ten, with the grips. Steps 4.4, 6.4l, 6.4n, 6.4o and 6.4u take those down; `e826fbd`, classes that name a higher layer by two, which `SkinNow` did before too, as a part of `Plugin`. Step 4.7 takes those down; `d5a4f2c`, static members by five, fields that aren't private by 34, those another class uses by 30 and circles by one, all but one of the static members `FaceMotion`'s, which had them as a part of `Plugin` too. Steps 6.5h and 6.5p take those down; `27c249c7`, classes that name a higher layer by two and static members by five, with the sounds, which used them before too. Steps 7.3a, 7.3b and 7.4b take those down.
 - `add12c1` brought the layers and the numbers from `Uses of Plugin by the classes that stand in it` on; they began at what there was then. So nothing says how they were before.
 - Other modes: `-- report`, `-- keyed` (fields keyed by address), `-- moved [<commit> | <a> <b>]` (did a move change anything: exit code 0 no, 1 yes and shown, 2 not comparable).
 - **Static members of `Plugin` used outside it** are counted each time one is named, by the name alone too (`Globals.cs` lets every file do that): `SelfActor()`, a const. Types nested in `Plugin` aren't, nor are Dalamud's services, `Log`, `LoggingOn`, `Say` and `ChatQuiet`: nearly every class uses those until they have classes of their own. A class with 0 uses of `old.` can still hang on the plugin this way.
@@ -1073,6 +1090,8 @@ Whole files, what was in `Plugin.cs`, and methods that are gone: [porting.md](po
 | `soundOut`, `soundMixer`, `soundReverb`, `soundOutStopped`, `soundOutFailedAt`, `soundDevice*` | Inside `SoundEngine` and `SoundOutput` |
 | `soundClips`, `slapTakes` | `sounds.Clips` (`SoundClips.cs`) |
 | `soundHush` | `sounds.Hush` |
+| `Sounds.cs`: `soundQueue`; `SoundDemo.cs`: `demoQueue` | Inside `Sounds`: `asked`, `askedClips`. Asked for by `Play`, `PlayClip` (`2a19a2e3` to `80dd5e66`) |
+| `PairAudio.cs`: `pairChannels`, `nextAudioSweep`, `AudioPrefs` | Inside `PairSounds`; `pairSounds.Prefs` |
 | `Bodies.cs`: `Plugin.Body`, `Plugin.Written`, `bodies`; `SkinTrack.cs`: `renderFrame`; `Hands.cs`: `handBodies` | `SkeletonBodies.cs`. `Body` and `Written` are types of their own, `renderFrame` can't be set from outside |
 | `Leash.cs`: `hungMovedFrame`, `hungFollowed`, `leashFaceWritten`; `LooseChains.cs`: `looseWritten`, `anyBoneCache`, `anyBoneMissing` | `Skeletons` |
 | `Hands.cs`: `deltaActors`; `FluidTest.cs`: `fluidDeltaActors` | `Follow`, `Follows`, `Followed`, `FollowedLast` (`SkeletonBodies.cs`). Whom the liquids want measured: `fluidMeasured` |
@@ -1158,7 +1177,7 @@ A class uses its own layer and the ones below. Each class's layer, and what each
 | 3 Owners | 3.1 `GameHooks` (landed), 3.2 `Background` (landed), 3.3 `Overlay` (landed), 3.4 `OwnObjects` (landed), 3.5 `SoundEngine` (landed), 3.6 `Skeletons` (landed), 3.7 `SkinLibrary` (landed) |
 | 4 Hands and preview | 4.0 `SkinNow` (landed), 4.1 `Arms`, 4.2 `ApplyHandSet` cut up in place, 4.3 no shared scratch `Contact`, 4.4 `HandPoser`, 4.5 `Holds` and the parts of `HandHold` (its kinds stay flags), 4.6 `HandPreview`, grabbing, one owner of the mouse |
 | 5 Facts and sync | 5.1 `Scene` (landed), the state going out, the state coming in, `Consents` |
-| 6 Features | One at a time: 6.1 fight, undressing, toys, animation sync, perf; 6.2 stand-ins and fluids; 6.3 movement, companions, leash (6.3c, `HeldPlayers`, landed); 6.4 props (6.4b, `Grips`, 6.4c, what they give off and a drink's colour, and 6.4d, `PropFaces`, landed); 6.5 soft parts, DPS, climax (6.5a, what everybody borrows, and 6.5b, the faces' tables, landed); 6.6 kiss, carry, phone; 6.7 GPose and actors (6.7b, looks and animations, landed); 6.8 signs |
+| 6 Features | One at a time: 6.1 fight, undressing, toys, animation sync, perf (6.1m, `Sounds`, landed); 6.2 stand-ins and fluids; 6.3 movement, companions, leash (6.3c, `HeldPlayers`, landed); 6.4 props (6.4b, `Grips`, 6.4c, what they give off and a drink's colour, and 6.4d, `PropFaces`, landed); 6.5 soft parts, DPS, climax (6.5a, what everybody borrows, and 6.5b, the faces' tables, landed); 6.6 kiss, carry, phone; 6.7 GPose and actors (6.7b, looks and animations, landed); 6.8 signs |
 | 7 Edges | Settings passed in (7.1a, the state's writers, landed), a test for the layers (7.4a, landed), IPC as translation only, commands, keys and windows, `source/Forward/` empty, nothing reaches back into `Plugin` |
 
 Decided on the order: 3.1, then 3.2, then 3.3 to 3.5, then 3.6, then 3.7. `Scene` (the first step of stage 5) came right after 3.7 and before 4.1, because `Arms`, `HandPoser` and `Holds` all ask who is in a DPS, kissing or carrying. Stage 6 holds about two thirds of the code.

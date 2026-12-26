@@ -378,7 +378,7 @@ How sure each fix is stands in `fixes.md`. This table is about the rule that was
 | The place of Customize+ in the render order is looked at ten times, again when a plugin comes or goes, then once a minute (`OrderLooks`, e2fd464) | Once a second for ever was too much. Never again would miss a hook that is turned on later | - |
 | `tests/Garbage/garbage.txt` holds the most each step may leave behind | So it can't grow unseen | Run `-- write` in the same commit when you take a step out |
 | Files the game loads go through `WrittenFiles`: written beside, then renamed (a7eb5a9) | A crash left half a file that was then used for good | - |
-| The sound output is opened as the plugin loads, and again as soon as it is gone, not by the first sound (bc858c3) | It is opened off the frame now, and what is asked for meanwhile is dropped. So the first sound would always be lost. Playing it late was turned down: a slap that sounds after it was seen is worse than none | Nothing to do before `PlaySound` |
+| The sound output is opened as the plugin loads, and again as soon as it is gone, not by the first sound (bc858c3) | It is opened off the frame now, and what is asked for meanwhile is dropped. So the first sound would always be lost. Playing it late was turned down: a slap that sounds after it was seen is worse than none | Nothing to do before `soundPlayer.Play` |
 | The short clips are read as the plugin loads, the voices and the DPS's sets when somebody is first in it (bba1f67) | The same: each take of a slap or an impact has its own first time. The long ones would keep 143 MB in memory. The price of the short ones: [performance.md, 2.6](performance.md#26-sound) | A new short clip is read ahead by itself |
 | A clip that can't be read is tried again after a while (bba1f67). It was left out for the session before | An error never switches something off for good (rule 6) | `ReadOnce` is gone: use `ReadAgain<T>` |
 | Our output moves to another device at once the first time, then after 3 s, longer each time, up to a minute (df4c52d) | With sound of the game's process on two devices, ours is always on one of them, so the other one always looks like the place to go | - |
@@ -495,7 +495,7 @@ Where no reason is given, none was recorded. "Useful to know" is from reading th
 
 ## 14. Planned, not done
 
-**None of this is on `main`, but for `SkinNow` (4.0) of stage 4, `Scene` of stage 5, the state's writers that are handed their settings (7.1a) and the test for the layers (7.4a) of stage 7, and `HeldPlayers`, `ActorLooks`, `ActorAnimations`, what everybody borrows (6.5a), the faces' tables (6.5b), `Grips` (6.4b), what props give off (6.4c) and `PropFaces` (6.4d) of stage 6.** Names may change. Don't write code that expects these classes.
+**None of this is on `main`, but for `SkinNow` (4.0) of stage 4, `Scene` of stage 5, the state's writers that are handed their settings (7.1a) and the test for the layers (7.4a) of stage 7, and `HeldPlayers`, `ActorLooks`, `ActorAnimations`, what everybody borrows (6.5a), the faces' tables (6.5b), `Grips` (6.4b), what props give off (6.4c), `PropFaces` (6.4d) and `Sounds` (6.1m) of stage 6.** Names may change. Don't write code that expects these classes.
 
 The layers, the stages and their steps are in [architecture.md, section 14](architecture.md#14-planned-not-on-main-the-target-structure). Decided for them already:
 
