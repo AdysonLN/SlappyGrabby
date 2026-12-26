@@ -71,32 +71,8 @@ internal sealed partial class Walker(Settings mainConfig, Action save, Walker.In
         if(walkRetry.Rests(clock.Elapsed.TotalSeconds)) return;
         try {
             var since = walkFollowingSince;
-            // (on a pair's leash: you don't move yourself - auto-run / the mouse walk's pass undone too)
-            if(bAdditiveUnk != 0 && (leashedByPair || carriedLocked)) { *sumLeft = preLeft; *sumForward = preForward; *sumTurnLeft = preTurn; return; }
             if(bAdditiveUnk != 0) {
-                var added = *sumLeft != preLeft || *sumForward != preForward || *sumTurnLeft != preTurn;
-                if(added && (DateTime.UtcNow - additiveSaidAt).TotalSeconds > 2) {
-                    additiveSaidAt = DateTime.UtcNow;
-                    Log.Information($"[walk] additive pass: before (forward {preForward:0.00} left {preLeft:0.00} turn {preTurn:0.00}) after (forward {*sumForward:0.00} left {*sumLeft:0.00} turn {*sumTurnLeft:0.00}) - mouse walk {mouseWalk}, auto-run {autoRunning}");
-                }
-                // what this pass adds is yours too (auto-run comes through here - the game's own "is auto-running" didn't
-                // say so): turned on - you take the lead; on from before they took the lead - let go of while you follow
-                var addsNow = MathF.Abs(*sumLeft - preLeft) > 0.01f || MathF.Abs(*sumForward - preForward) > 0.01f || MathF.Abs(*sumTurnLeft - preTurn) > 0.01f;
-                if(addsNow) additiveLastAt = DateTime.UtcNow;
-                // (on: added in the last half second - it needn't add every frame)
-                var addingOn = (DateTime.UtcNow - additiveLastAt).TotalSeconds < 0.5;
-                if(addingOn && !additiveWas) {
-                    additiveFrom = DateTime.UtcNow;
-                    if(!onPairLeash) input.ClaimLead();
-                    if(since != null) Log.Information($"[lead] you started moving (auto-run / mouse: forward {*sumForward - preForward:0.00}) - you take the lead");
-                }
-                additiveWas = addingOn;
-                var letGo = since is { } start && ((addingOn && additiveFrom < start) || (userInputWas && userInputFrom < start));
-                if(since != null && addsNow && (DateTime.UtcNow - additiveSaidAt).TotalSeconds > 1) {
-                    additiveSaidAt = DateTime.UtcNow;
-                    Log.Information($"[walk] following - the additive pass adds (forward {*sumForward - preForward:0.00} left {*sumLeft - preLeft:0.00}) - {(letGo ? "let go of" : "kept")}");
-                }
-                if(addsNow && letGo) { *sumLeft = preLeft; *sumForward = preForward; *sumTurnLeft = preTurn; }
+                AdditivePass(sumLeft, sumForward, sumTurnLeft, preLeft, preForward, preTurn, since);
                 return;
             }
             // yours first: any key / stick of yours takes over
@@ -218,6 +194,34 @@ internal sealed partial class Walker(Settings mainConfig, Action save, Walker.In
             walkTarget = null;
             leashedByPair = false;
         }
+    }
+
+    private unsafe void AdditivePass(float* sumLeft, float* sumForward, float* sumTurnLeft, float preLeft, float preForward, float preTurn, DateTime? since) {
+        // (on a pair's leash: you don't move yourself - auto-run / the mouse walk's pass undone too)
+        if(leashedByPair || carriedLocked) { *sumLeft = preLeft; *sumForward = preForward; *sumTurnLeft = preTurn; return; }
+        var added = *sumLeft != preLeft || *sumForward != preForward || *sumTurnLeft != preTurn;
+        if(added && (DateTime.UtcNow - additiveSaidAt).TotalSeconds > 2) {
+            additiveSaidAt = DateTime.UtcNow;
+            Log.Information($"[walk] additive pass: before (forward {preForward:0.00} left {preLeft:0.00} turn {preTurn:0.00}) after (forward {*sumForward:0.00} left {*sumLeft:0.00} turn {*sumTurnLeft:0.00}) - mouse walk {mouseWalk}, auto-run {autoRunning}");
+        }
+        // what this pass adds is yours too (auto-run comes through here - the game's own "is auto-running" didn't
+        // say so): turned on - you take the lead; on from before they took the lead - let go of while you follow
+        var addsNow = MathF.Abs(*sumLeft - preLeft) > 0.01f || MathF.Abs(*sumForward - preForward) > 0.01f || MathF.Abs(*sumTurnLeft - preTurn) > 0.01f;
+        if(addsNow) additiveLastAt = DateTime.UtcNow;
+        // (on: added in the last half second - it needn't add every frame)
+        var addingOn = (DateTime.UtcNow - additiveLastAt).TotalSeconds < 0.5;
+        if(addingOn && !additiveWas) {
+            additiveFrom = DateTime.UtcNow;
+            if(!onPairLeash) input.ClaimLead();
+            if(since != null) Log.Information($"[lead] you started moving (auto-run / mouse: forward {*sumForward - preForward:0.00}) - you take the lead");
+        }
+        additiveWas = addingOn;
+        var letGo = since is { } start && ((addingOn && additiveFrom < start) || (userInputWas && userInputFrom < start));
+        if(since != null && addsNow && (DateTime.UtcNow - additiveSaidAt).TotalSeconds > 1) {
+            additiveSaidAt = DateTime.UtcNow;
+            Log.Information($"[walk] following - the additive pass adds (forward {*sumForward - preForward:0.00} left {*sumLeft - preLeft:0.00}) - {(letGo ? "let go of" : "kept")}");
+        }
+        if(addsNow && letGo) { *sumLeft = preLeft; *sumForward = preForward; *sumTurnLeft = preTurn; }
     }
 
     private readonly CameraWay cameraWay = new();
