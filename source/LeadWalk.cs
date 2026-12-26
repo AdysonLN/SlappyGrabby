@@ -1053,7 +1053,7 @@ public sealed partial class Plugin {
         if(cloneNote.Length > 0 || npcClones.Count > 0 || travelling.Count > 0) {
             var vp = Dalamud.Bindings.ImGui.ImGui.GetMainViewport();
             draw.AddText(vp.Pos + new Vector2(20, vp.Size.Y * 0.35f), 0xFF66FFFF,
-                $"NPC copies: {npcClones.Count} live, {ownCharacters.Count} made, {travelling.Count} travelling | last: {cloneNote}");
+                $"NPC copies: {npcClones.Count} live, {ownObjects.ownCharacters.Count} made, {travelling.Count} travelling | last: {cloneNote}");
         }
         foreach(var (who, l) in led) {
             if(!GameGui.WorldToScreen(l.At + Vector3.UnitY * 2.1f, out var at)) continue;
@@ -1121,7 +1121,7 @@ public sealed partial class Plugin {
     private void StopLead() {
         EndLed();
         StandInKindsBack();   // (the game takes them away by their kind)
-        foreach(var (index, address) in ownCharacters.All) DeleteCloneIndex(index, address);
+        foreach(var (index, address) in ownObjects.ownCharacters.All) ownObjects.DeleteCloneIndex(index, address);
     }
 
     /// <summary>Everyone led or held standing put back as they were, all at once - their copies gone. (Not actors of your own
@@ -1227,7 +1227,6 @@ public sealed partial class Plugin {
         Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas] ||
         Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas51];
     private readonly List<NpcClone> npcClones = new();
-    private readonly OwnCharacters ownCharacters = new(CharacterIn, HideCharacter, DeleteCharacter);   // every copy made (so none is ever left behind)
     private readonly HashSet<nint> cloneTried = ByAddress.Set();       // NPCs a copy was tried for while held (not again till let go)
     private string cloneNote = string.Empty;                 // (debug: what the copies last did)
 
@@ -1249,11 +1248,11 @@ public sealed partial class Plugin {
         if(!cloneTried.Add(original)) return;
         var com = ClientObjectManager.Instance();
         if(com == null) { CloneSay("no client object manager"); return; }
-        var index = MakeCharacter(com);
+        var index = OwnObjects.MakeCharacter(com);
         if(index == 0xFFFFFFFF) { CloneSay("no free slot for a copy"); return; }
         var clone = com->GetObjectByIndex((ushort)index);
         if(clone == null) { CloneSay($"copy #{index} made but not found"); return; }
-        ownCharacters.Made((ushort)index, (nint)clone);
+        ownObjects.ownCharacters.Made((ushort)index, (nint)clone);
         var source = (CharacterStruct*)original;
         clone->CharacterSetup.CopyFromCharacter(source, CharacterSetupContainer.CopyFlags.Position | CharacterSetupContainer.CopyFlags.Name);
         // the look, as the game has it for the NPC (its model, body, gear, weapons) - set before it's first drawn
@@ -1275,54 +1274,8 @@ public sealed partial class Plugin {
         CloneSay($"copy #{index} made (object {copy->ObjectIndex}, model {source->ModelContainer.ModelCharaId}, race {source->DrawData.CustomizeData.Race}{(pair ? $", a pair - lifted {made.Lift:0.00}" : "")})");
     }
 
-    // (GPose's own slots: it makes its characters in the first free ones - a hidden one (object 200), you (201), your mount,
-    // the others there. Never one of ours in them: one let go of as GPose opened left 200 free after the hidden one was made,
-    // and you ended up there - Brio doesn't list 200. And Penumbra, Glamourer and Customize+ take whatever's in 201 for you)
-    private const int GposeSlots = 10;
-    private const int MadeSlots = 240;   // (the ones the game makes characters in)
-
-    /// <summary>A new character of ours, in the first free slot past GPose's: its slot (0xFFFFFFFF: none free).</summary>
-    internal static unsafe uint MakeCharacter(ClientObjectManager* com) {
-        for(var slot = GposeSlots; slot < MadeSlots; slot++)
-            if(com->BattleCharas[slot].ObjectKind == ObjectKind.None) {
-                CrashNote.Now?.Object("making a character");
-                var made = com->CreateBattleCharacter((uint)slot);
-                Presence.Made();
-                return made;
-            }
-        return 0xFFFFFFFF;
-    }
-
-    // (objects of ours taken away: not at once from the UI - queued, and taken away in the bone update once every plugin's
-    // done with this frame - see OnRender)
-    private volatile bool objectsGoing;
-
-    internal static unsafe nint CharacterIn(ushort index) {
-        var com = ClientObjectManager.Instance();
-        return com == null ? 0 : (nint)com->GetObjectByIndex(index);
-    }
-
-    internal static unsafe void HideCharacter(ushort index) => ClientObjectManager.Instance()->GetObjectByIndex(index)->DisableDraw();
-
-    internal static unsafe void DeleteCharacter(ushort index) {
-        CrashNote.Now?.Object("deleting a character");
-        ClientObjectManager.Instance()->DeleteObjectByIndex(index, 0);
-    }
-
-    // (taken away in two steps: hidden at once - the game takes its model down, and what hangs on it: its gear's effects -
-    // and only a moment later deleted. Deleted outright, an effect on its gear - a headpiece's glow - could still be in
-    // the middle of being drawn on the game's own threads: it crashed)
-    // (address: where it was made. Another one there: ours is gone, and that one's left alone - OwnObjects.cs)
-    private void DeleteCloneIndex(ushort index, nint address) =>
-        ownCharacters.LetGo(index, address, clock.Elapsed.TotalSeconds, objectsGoing || !renderOrder.Hooked);   // (no hook: nothing would ever empty the queue)
-
-    /// <summary>One of ours let go of - hidden, and there a moment still.</summary>
-    private bool ObjectGoing(nint obj) => ownCharacters.Going(obj);
-
-    private void DeleteQueuedObjects() => ownCharacters.Step(clock.Elapsed.TotalSeconds, objectsGoing);
-
     /// <summary>The copy's still there. (Somebody else in its slot: it's gone - it doesn't move.)</summary>
-    private bool CloneAlive(NpcClone c) => ownCharacters.There(c.Index, c.Clone);
+    private bool CloneAlive(NpcClone c) => ownObjects.ownCharacters.There(c.Index, c.Clone);
 
     /// <summary>The real NPC is still there (the same one - not something else in its place).</summary>
     private unsafe bool OriginalAlive(NpcClone c) {
@@ -1435,11 +1388,11 @@ public sealed partial class Plugin {
     private unsafe void MakeArriving(Travel trip) {
         var com = ClientObjectManager.Instance();
         if(com == null) return;
-        var index = MakeCharacter(com);
+        var index = OwnObjects.MakeCharacter(com);
         if(index == 0xFFFFFFFF) { CloneSay("no free slot for the copy after the teleport"); return; }
         var clone = com->GetObjectByIndex((ushort)index);
         if(clone == null) return;
-        ownCharacters.Made((ushort)index, (nint)clone);
+        ownObjects.ownCharacters.Made((ushort)index, (nint)clone);
         // set up by the game as a copy of someone here (what makes it drawable at all), then given the NPC's look.
         // Someone: an NPC if there's one about - Penumbra / Glamourer treat a copy as the one it was copied from, so a
         // copy of you would get your mods and outfit put back on; only with no NPC about is it you (and Penumbra's link
@@ -1632,7 +1585,7 @@ public sealed partial class Plugin {
         skins.TryRemove(c.Clone, out _);
         tailKnown.TryRemove(c.Clone, out _);
         deltaActors = Array.FindAll(deltaActors, a => a != c.Clone);
-        DeleteCloneIndex(c.Index, c.Clone);
+        ownObjects.DeleteCloneIndex(c.Index, c.Clone);
         if(c.Pair && originalAlive && c.Swapped) { ShowReal(c); NamePlates.RequestRedraw(); }
         else if(originalAlive && c.Swapped) ((GameObjectStruct*)c.Original)->EnableDraw();
     }

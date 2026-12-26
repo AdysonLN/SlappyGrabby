@@ -88,11 +88,11 @@ public sealed partial class Plugin {
         if(Objects.LocalPlayer is not { } self) { testCloneNote = "no character"; return; }
         var com = ClientObjectManager.Instance();
         if(com == null) { testCloneNote = "no client object manager"; return; }
-        var index = MakeCharacter(com);
+        var index = OwnObjects.MakeCharacter(com);
         if(index == 0xFFFFFFFF) { testCloneNote = "no free slot for a copy"; return; }
         var clone = com->GetObjectByIndex((ushort)index);
         if(clone == null) { testCloneNote = $"copy #{index} made but not found"; return; }
-        ownCharacters.Made((ushort)index, (nint)clone);   // (taken away with every other copy of ours, whatever happens)
+        ownObjects.ownCharacters.Made((ushort)index, (nint)clone);   // (taken away with every other copy of ours, whatever happens)
         var source = (CharacterStruct*)self.Address;
         // (not your name: a copy of ours with your name is taken for your GPose self)
         clone->CharacterSetup.CopyFromCharacter(source, CharacterSetupContainer.CopyFlags.Position);
@@ -127,7 +127,7 @@ public sealed partial class Plugin {
     }
 
     internal void RemoveTestClone() {
-        if(testCloneIndex != ushort.MaxValue) DeleteCloneIndex(testCloneIndex, testClone);
+        if(testCloneIndex != ushort.MaxValue) ownObjects.DeleteCloneIndex(testCloneIndex, testClone);
         testClone = 0;
         testCloneIndex = ushort.MaxValue;
         testCloneAnim = 0;
@@ -140,7 +140,7 @@ public sealed partial class Plugin {
         if(testClone == 0) return;
         var com = ClientObjectManager.Instance();
         if(com == null || (nint)com->GetObjectByIndex(testCloneIndex) != testClone) {
-            if(com != null) ownCharacters.Forget(testCloneIndex, testClone);
+            if(com != null) ownObjects.ownCharacters.Forget(testCloneIndex, testClone);
             testClone = 0; testCloneIndex = ushort.MaxValue; testCloneAnim = 0; testCloneNote = "the copy's gone";
             SparringStillThere();
             return;

@@ -804,13 +804,13 @@ public sealed partial class Plugin {
                 (who[i], ids[i]) = ((nint)obj, obj == null ? 0 : obj->EntityId);
             }
             var com = FFXIVClientStructs.FFXIV.Client.Game.Object.ClientObjectManager.Instance();
-            for(var i = 0; i < MadeSlots; i++) {
+            for(var i = 0; i < OwnObjects.MadeSlots; i++) {
                 var obj = com == null || com->BattleCharas[i].ObjectKind == FFXIVClientStructs.FFXIV.Client.Game.Object.ObjectKind.None ? null : com->GetObjectByIndex((ushort)i);
                 (who[Presence.ListSize + i], ids[Presence.ListSize + i]) = ((nint)obj, obj == null ? 0 : obj->EntityId);
             }
         }
         static string Called(nint address) { var obj = ObjectAt(address); return obj == null ? string.Empty : $"{obj->ObjectKind} \"{obj->NameString}\""; }
-        Presence.Use(InTable, Presence.ListSize, InSlot, MadeSlots, Loose, line => Log.Warning($"{new Instead(line, "[presence] a line with names in it")}"));
+        Presence.Use(InTable, Presence.ListSize, InSlot, OwnObjects.MadeSlots, Loose, line => Log.Warning($"{new Instead(line, "[presence] a line with names in it")}"));
         Presence.Watch(Everybody, () => Client.IsLoggedIn ? Client.TerritoryType : 0u, () => LoggingOn, () => Environment.TickCount64, Called, line => Log.Error($"{new Instead(line, "[presence] a line with names in it")}"));
     }
 

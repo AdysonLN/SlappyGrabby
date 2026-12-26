@@ -155,7 +155,7 @@ public sealed partial class Plugin {
                 // (the copies / stand-ins let go of: taken away only now - after every plugin's done with this frame's bones.
                 // Taken away from the UI before, Customize+ still had them in its list for this frame and read the gone one's
                 // skeleton: the game crashed)
-                new("deleting objects", DeleteQueuedObjects)),
+                new("deleting objects", ownObjects.DeleteQueuedObjects)),
             UiFirst: List(CrashNote.Phase.Ui, false,
                 new("frame start", FrameStart),
                 new("server info bar", UpdateServerInfoBar),

@@ -6,7 +6,7 @@ using System.Threading;
 namespace GrabbySlappy;
 
 // When what's ours in the world is taken away: never while something may still be drawing it, never twice, and never what's somebody
-// else's by now. No game in here: what it asks of it is given to it (LeadWalk.cs, RpWeapon.cs), or made up: tests/OwnObjects.
+// else's by now. No game in here: what it asks of it is given to it (OwnObjectsGame.cs, RpWeapon.cs), or made up: tests/OwnObjects.
 
 /// <summary>The characters we made, each by its slot and where it was made. Another one in that slot isn't ours: ours is gone then, never
 /// "moved". (The game makes characters in a fixed store: somebody else's made in the same slot can be at the same address too. So one

@@ -274,7 +274,7 @@ public sealed partial class Plugin {
 
     /// <summary>(The game's tick, before its own update) made, swapped, taken away.</summary>
     private void UpdateLoose() {
-        if(objectsGoing) return;                             // (unloading: all of them go at once, none made any more - DisposeLoose)
+        if(ownObjects.objectsGoing) return;                             // (unloading: all of them go at once, none made any more - DisposeLoose)
         var now = clock.Elapsed.TotalSeconds;
         try { if(loose.Count > 0) StepLoose(now); } catch(Exception ex) {
             Log.Warning(ex, "[props] loose models: stand-ins instead");

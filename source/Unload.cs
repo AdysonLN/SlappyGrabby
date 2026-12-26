@@ -44,7 +44,7 @@ public sealed partial class Plugin {
         new("line up", () => { lineUp = null; if(lineUpFrozen.Count > 0) LineUpRelease(); }, Unloaded),
         new("face record", () => { var record = faceRecord; faceRecord = null; record?.Dispose(); }, Unloaded),
         new("face capture", () => faceCapture?.Dispose(), Unloaded),
-        new("objects at once", () => objectsGoing = true, Unloaded),   // (our objects go at once, not queued for a bone update that won't come)
+        new("objects at once", () => ownObjects.objectsGoing = true, Unloaded),   // (our objects go at once, not queued for a bone update that won't come)
         new("loose models", DisposeLoose, Unloaded),   // (while the game's thread still runs ours)
         new("bone update", renderOrder.UnhookRender, Unloaded),
         new("picture hooks", overlay.Dispose, Unloaded),
@@ -145,7 +145,7 @@ public sealed partial class Plugin {
         new("leash objects", RemoveAllLeashActors, Unloaded, TurnedOff, LoggedOut),
         new("test copy", RemoveTestClone, TurnedOff, LoggedOut),   // (unloading: gone with the other copies)
         new("loose bodies", LooseBodiesGone, Unloaded),
-        new("objects still waiting", DeleteQueuedObjects, Unloaded),   // (the bone update's off: they go at once)
+        new("objects still waiting", ownObjects.DeleteQueuedObjects, Unloaded),   // (the bone update's off: they go at once)
         new("capture", CaptureStop, Unloaded),
         new("timeline", () => { if(TimelinePausedNow) TimelinePause(false); }, Unloaded),   // (an animation held on it: played on)
         new("posed DPS", () => dpsPose.Clear(), LoggedOut),

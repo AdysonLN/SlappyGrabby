@@ -58,6 +58,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     internal readonly CharacterStatus characterStatus;
     private readonly RenderOrder renderOrder;
     private readonly SoundEngine sounds;
+    private readonly OwnObjects ownObjects;
     private string hookProblem => renderOrder.Hooked ? string.Empty : "Couldn't hook into the game's rendering (a game update may have moved it). Grabbing is off.";
 
     public Plugin() {
@@ -66,6 +67,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         sounds = new SoundEngine(() => clock.Elapsed.TotalSeconds, new SoundClips(() => clock.Elapsed.TotalSeconds, SoundClips.ReadClip, ClipBad), AudioSessions.WhereTo,
             (what, ex) => Log.Warning($"[sound] {new OurText(what)}: {ex}"), SoundOutput.LowDelay, SoundOutput.Plain);
         overlay = new Overlay(picture, () => PictureOn, () => PreviewsOn, () => perfOn);
+        ownObjects = new OwnObjects(() => renderOrder.Hooked, () => clock.Elapsed.TotalSeconds);
         store = new SettingsStore(Interface.ConfigFile.FullName, SettingsToSave, SyncFileNow, line => Log.Error($"{new Instead(line, "[settings] couldn't be saved")}"));
         StartSupportLog();
         LoadKnownCodes();

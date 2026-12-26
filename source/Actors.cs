@@ -230,11 +230,11 @@ public sealed partial class Plugin {
         if(actors.Count >= ActorsMost) { actorSaid = $"{ActorsMost} actors at most."; return null; }
         var com = ClientObjectManager.Instance();
         if(com == null) { actorSaid = "The game has no room for one right now."; return null; }
-        var index = MakeCharacter(com);
+        var index = OwnObjects.MakeCharacter(com);
         if(index == 0xFFFFFFFF) { actorSaid = "No free slot for an actor."; return null; }
         var clone = (GameObjectStruct*)com->GetObjectByIndex((ushort)index);
         if(clone == null) { actorSaid = "The game made no character."; return null; }
-        ownCharacters.Made((ushort)index, (nint)clone);   // (taken away with every other copy of ours, whatever happens)
+        ownObjects.ownCharacters.Made((ushort)index, (nint)clone);   // (taken away with every other copy of ours, whatever happens)
         var source = (CharacterStruct*)self.Address;
         var made = (CharacterStruct*)clone;
         var copy = (GameObjectStruct*)clone;
@@ -419,12 +419,12 @@ public sealed partial class Plugin {
         GlamourerForget(actor.Name);
         actors.Remove(actor);
         ActorsChanged();
-        if(actor.Index != ushort.MaxValue) DeleteCloneIndex(actor.Index, actor.Address);
+        if(actor.Index != ushort.MaxValue) ownObjects.DeleteCloneIndex(actor.Index, actor.Address);
     }
 
     /// <summary>(The plugin going or turned off, logged out) every actor gone, and what their looks took with them.</summary>
     private void ActorsRemoveAll() {
-        foreach(var actor in actors.ToArray()) { ActorLookDrop(actor); GlamourerForget(actor.Name); if(actor.Index != ushort.MaxValue) DeleteCloneIndex(actor.Index, actor.Address); }
+        foreach(var actor in actors.ToArray()) { ActorLookDrop(actor); GlamourerForget(actor.Name); if(actor.Index != ushort.MaxValue) ownObjects.DeleteCloneIndex(actor.Index, actor.Address); }
         actors.Clear();
         ActorsChanged();
     }
@@ -439,9 +439,9 @@ public sealed partial class Plugin {
         var changed = false;
         for(var i = actors.Count - 1; i >= 0; i--) {
             var a = actors[i];
-            if(com == null || (nint)com->GetObjectByIndex(a.Index) != a.Address) { ActorLookDrop(a); actors.RemoveAt(i); if(com != null) ownCharacters.Forget(a.Index, a.Address); changed = true; continue; }
+            if(com == null || (nint)com->GetObjectByIndex(a.Index) != a.Address) { ActorLookDrop(a); actors.RemoveAt(i); if(com != null) ownObjects.ownCharacters.Forget(a.Index, a.Address); changed = true; continue; }
             var waits = UpdateActorLook(a);
-            if(a.Failed) { actorSaid = a.Note; ActorLookDrop(a); actors.RemoveAt(i); DeleteCloneIndex(a.Index, a.Address); changed = true; continue; }
+            if(a.Failed) { actorSaid = a.Note; ActorLookDrop(a); actors.RemoveAt(i); ownObjects.DeleteCloneIndex(a.Index, a.Address); changed = true; continue; }
             var obj = (GameObjectStruct*)a.Address;
             var chara = (CharacterStruct*)a.Address;
             if(!a.Drawn && !waits) { obj->EnableDraw(); a.Drawn = true; }

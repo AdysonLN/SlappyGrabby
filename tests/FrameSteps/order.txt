@@ -110,7 +110,7 @@ Drawn | handle ghost | RecordHandleGhost | DropHandleGhost
 Drawn | shafts as drawn | RecordShaftsDrawn | softDrawnNow.Clear
 Drawn | shaft lengths as drawn | ShaftsAsDrawn | ForgetShaftsAsked
 Drawn | pose record as drawn | () => PoseRecorder.Now?.Drawn()
-Drawn | deleting objects | DeleteQueuedObjects
+Drawn | deleting objects | ownObjects.DeleteQueuedObjects
 UiFirst | frame start | FrameStart
 UiFirst | server info bar | UpdateServerInfoBar
 UiFirst | toys | UpdateToys | StopToys

@@ -195,7 +195,7 @@ internal static class BuiltPlugin {
         Program.Check(what + (why == null ? "" : ": " + why), why == null);
     }
     private static int Count(Headless h, string field) => ((ICollection)h.Get(field)!).Count;
-    private static void Made(Headless h, ushort index, nint address) { var own = h.Get("ownCharacters")!; own.GetType().GetMethod("Made", Headless.Any)!.Invoke(own, [index, address]); }
+    private static void Made(Headless h, ushort index, nint address) { var own = Headless.Field(h.Get("ownObjects")!.GetType(), "ownCharacters")!.GetValue(h.Get("ownObjects"))!; own.GetType().GetMethod("Made", Headless.Any)!.Invoke(own, [index, address]); }
 
     internal static unsafe void Run() {
         Asked(typeof(ClientObjects), "GetObjectByIndex", (nint)(delegate* unmanaged<nint, ushort, nint>)&ByIndex);
