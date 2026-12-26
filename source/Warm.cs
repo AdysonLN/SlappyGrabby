@@ -150,7 +150,7 @@ public sealed partial class Plugin {
                 if(member is MethodBase { IsAbstract: false, ContainsGenericParameters: false } method && method.GetMethodBody()?.GetILAsByteArray() is { } code)
                     found.Add((method, null, code.Length));
         }
-        static bool Struct(Type t) => t.IsValueType && !t.IsPrimitive && !t.IsEnum;
+        static bool Struct(Type t) => t.IsValueType;
         var generic = new HashSet<Type>();
         void Made(MethodBase method, Type? type) {
             Type[] with = [.. type is { IsConstructedGenericType: true } ? type.GetGenericArguments() : [], .. method.IsGenericMethod ? method.GetGenericArguments() : []];
