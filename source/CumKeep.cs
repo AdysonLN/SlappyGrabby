@@ -461,7 +461,6 @@ public sealed partial class Plugin {
         keptOwnerAt = found;
     }
 
-    /// <summary>(The bone update, after the climax) the kept cum drawn: the groups near the camera each given stand-ins.</summary>
     private bool cumWasOn = true;
     /// <summary>Cum shown at all (DPS > Cum, on unless turned off) - yours, the settings' own.</summary>
     private bool CumOn => mainConfig.CumOn;
@@ -473,7 +472,8 @@ public sealed partial class Plugin {
         if(keptGroups.Remove(theirs)) keptOrder.RemoveAll(e => e.Group == theirs);
     }
 
-    private unsafe void ApplyKeptCum() {
+    /// <summary>(The bone update, after the climax) what's asked to be cleaned gone, then what's kept drawn.</summary>
+    private void ApplyKeptCum() {
         KeptRemapFrame();
         // (whoever's gone since the UI looked them up: not around - nothing below asks again)
         foreach(var body in keptOwnerAt.Values)
@@ -507,14 +507,7 @@ public sealed partial class Plugin {
         KeptSyncFrame(now);
         if(keptGroups.Count == 0) {
             if(keptOwnersWanted.Length > 0) keptOwnersWanted = Array.Empty<uint>();
-            Array.Clear(keptSlotHolds);
-            Array.Clear(keptSlotLook);   // (their stand-ins let go: a colour coming back starts afresh)
-            keptMade = 0;
-            if(CumStays && now < cumShotUntil && Root(self.Address, out var meAt0, out _, out _)) {
-                keptMade = 1;
-                keptSlotLook[0] = CumShotLook;
-                WarmKept(self.Address, FluidSlots.Kept[0], meAt0, now);
-            }
+            DrawNothingKept(self.Address, now);
             return;
         }
         // (the test copy gone: what was on it goes with it)
@@ -525,13 +518,30 @@ public sealed partial class Plugin {
         var asked = owners.Count == keptOwnersWanted.Length;
         foreach(var owner in owners) asked &= Array.IndexOf(keptOwnersWanted, owner) >= 0;
         if(!asked) keptOwnersWanted = owners.ToArray();
-        var at = keptOwnerAt;
+        DrawKeptCum(keptGroups.Values, keptOwnerAt, self.Address, camera, now);
+    }
+
+    /// <summary>None kept: the stand-ins let go - but while a shot's going, one of yours is made ahead.</summary>
+    private void DrawNothingKept(nint me, double now) {
+        Array.Clear(keptSlotHolds);
+        Array.Clear(keptSlotLook);   // (their stand-ins let go: a colour coming back starts afresh)
+        keptMade = 0;
+        if(CumStays && now < cumShotUntil && Root(me, out var meAt, out _, out _)) {
+            keptMade = 1;
+            keptSlotLook[0] = CumShotLook;
+            WarmKept(me, FluidSlots.Kept[0], meAt, now);
+        }
+    }
+
+    /// <summary>The groups near the camera, each piece on a stand-in.</summary>
+    /// <param name="at">Whose bodies are around, and where they're known by.</param>
+    private void DrawKeptCum(Dictionary<string, KeptGroup>.ValueCollection groups, Dictionary<uint, nint> at, nint me, Vector3 camera, double now) {
         // every kept piece near the camera - the nearest first - packed onto as few stand-ins as can hold them (16 blobs to
         // one, 3 strands): only the ones needed are made, so nothing else is starved of the game's few object slots
         using var lent2 = Spare.List(out List<(KeptGroup G, KeptBlob B, nint Body, float Far)> blobsNear);
         using var lent3 = Spare.List(out List<(KeptGroup G, KeptStrand S, nint Body, float Far)> strandsNear);
         using var lent4 = Spare.List(out List<nint> bodiesNow);
-        foreach(var g in keptGroups.Values) {
+        foreach(var g in groups) {
             nint body = 0;
             var bodyAt = g.Anchor;
             if(g.Owner != 0) {
@@ -605,15 +615,15 @@ public sealed partial class Plugin {
         var free = FluidSlots.Kept.Length;
         if(lookNear.ContainsKey(myLook)) {
             // (yours: for your body if it's on it - else the nearest body it's on; your body counted only for what's on it)
-            var onMe = bodyLooks.TryGetValue(self.Address, out var mineOn) && mineOn.Contains(myLook);
-            var mineFor = onMe ? self.Address : 0;
+            var onMe = bodyLooks.TryGetValue(me, out var mineOn) && mineOn.Contains(myLook);
+            var mineFor = onMe ? me : 0;
             var nearest = float.PositiveInfinity;
             if(!onMe) foreach(var (body, on) in bodyLooks) if(on.Contains(myLook) && bodyNear[body] < nearest) { mineFor = body; nearest = bodyNear[body]; }
             var mine = Math.Min(Need(myLook), KeptMineFirst);
             granted[myLook] = mine;
             for(var part = 0; part < mine; part++) grantedFor[(myLook, part)] = mineFor;
             free -= mine;
-            if(onMe) perBody[self.Address] = 1;
+            if(onMe) perBody[me] = 1;
         }
         // (what a body would get next - and how near it counts for that: 3 m nearer for a stand-in it has already, so a
         // camera moving about doesn't swap the last ones back and forth)
@@ -633,7 +643,7 @@ public sealed partial class Plugin {
                         if(key < pickKey) { pick = look; part = has; pickKey = key; }
                     }
             if(pick == null) return null;
-            return (pick, part, body == self.Address ? float.MinValue : bodyNear[body] - (held.Contains((pick, part, body)) ? 3f : 0f));
+            return (pick, part, body == me ? float.MinValue : bodyNear[body] - (held.Contains((pick, part, body)) ? 3f : 0f));
         }
         using var lentWaiting = Spare.List(out List<(nint Body, float Key)> waiting);
         for(var round = 1; free > 0 && round <= FluidSlots.Kept.Length + 1; round++) {
@@ -704,15 +714,15 @@ public sealed partial class Plugin {
                 keptSlotHeldAt[i] = now;
             }
         var top = 0;
-        var hasRoot = Root(self.Address, out var meAt, out _, out _);
+        var hasRoot = Root(me, out var meAt, out _, out _);
         for(var i = 0; i < FluidSlots.Kept.Length; i++) {
             if(keptSlotHolds[i] is not { } h) continue;
             top = i + 1;
             keptSlotLook[i] = h.Look;
             if(Wanted(h))
-                DrawKept(self.Address, FluidSlots.Kept[i], Spare.Under(lookBlobs, h.Look), h.Part * ShotPerStandIn,
+                DrawKept(me, FluidSlots.Kept[i], Spare.Under(lookBlobs, h.Look), h.Part * ShotPerStandIn,
                     Spare.Under(lookStrands, h.Look), h.Part * StrandTubes, now, h.Look);
-            else if(hasRoot) WarmKept(self.Address, FluidSlots.Kept[i], meAt, now, h.Look);   // (resting: kept, nothing on it)
+            else if(hasRoot) WarmKept(me, FluidSlots.Kept[i], meAt, now, h.Look);   // (resting: kept, nothing on it)
         }
         // (while a shot's still going: a stand-in of yours made ahead, nothing on it - so what's kept next shows at once,
         // not after a gap while one's made)
@@ -732,9 +742,9 @@ public sealed partial class Plugin {
                     var look = keptSlotLook[a] ?? myLook;
                     if(!mineSpare) { look = myLook; mineSpare = true; }
                     keptSlotLook[a] = look;
-                    WarmKept(self.Address, FluidSlots.Kept[a], meAt, now, look);
+                    WarmKept(me, FluidSlots.Kept[a], meAt, now, look);
                 }
-                if(now >= cumShotUntil) WarmKept(self.Address, FluidSlots.Shots[0], meAt, now);
+                if(now >= cumShotUntil) WarmKept(me, FluidSlots.Shots[0], meAt, now);
             }
         } else keptMade = 0;
         for(var a = keptMade; a < FluidSlots.Kept.Length; a++)
