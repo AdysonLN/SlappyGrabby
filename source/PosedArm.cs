@@ -300,6 +300,19 @@ internal sealed partial class Arms {
     internal static ArmHang HangOf(in ArmTurns now, Quaternion collar) =>
         new(now.Chest, collar, now.Shoulder, Vector3.Distance(now.Shoulder, now.Elbow), Vector3.Distance(now.Elbow, now.Wrist));
 
+    /// <summary>Follow limits the drop along Y. For a phone that's the chest's Y, even lying down.</summary>
+    internal static Quaternion PhoneCollar(Quaternion chest, Vector3 shoulderWay, Vector3 goal, float share, float most, bool looking, bool sticking) {
+        var back = Quaternion.Inverse(chest);
+        var hang = new ArmHang { Shoulder = Vector3.Transform(shoulderWay, back) };
+        var toward = Vector3.Transform(goal, back);
+        if(looking) share *= 1 + .15f * Math.Clamp(SafeNormal(toward, hang.Shoulder).Y - hang.Shoulder.Y, 0, 1);
+        if(sticking) share *= .25f;   // (the arm hangs down by the body)
+        var rule = new CollarRule(Vector3.UnitY, Math.Clamp(share, 0, 1), .25f, Math.Clamp(most, 0, 60));
+        var turn = ArmPlacer.Follow(hang, Vector3.Zero, toward, rule, Quaternion.Identity, 1);
+        // An exact identity leaves the collar and its subtree untouched.
+        return turn == Quaternion.Identity ? turn : Quaternion.Normalize(chest * turn * back);
+    }
+
     /// <summary>Every turn of a worked out arm is a number: with one that isn't, none of it gets to the bones.</summary>
     private static bool ArmSound(in PlacedArm placed) => float.IsFinite(placed.Arm.Upper.LengthSquared() + placed.Arm.Fore.LengthSquared() + placed.Arm.Hand.LengthSquared() +
         placed.ShoulderHelper.LengthSquared() + placed.ElbowHelper.LengthSquared() + placed.WristHelper.LengthSquared());

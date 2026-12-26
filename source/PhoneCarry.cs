@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Ape.Posing;
 using FFXIVClientStructs.Havok.Animation.Rig;
 
 namespace GrabbySlappy;
@@ -18,7 +19,9 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A fist (model space) kept out of whoever's carrying them, or carried by them.</summary>
-    private unsafe Vector3 ClearOfCarry(nint actor, Vector3 grip, float scale, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, Vector3 outside) {
+    private unsafe Vector3 StickGripInCarry(nint actor, Vector3 grip, float scale, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, Vector3 outside) {
+        Span<Ape.Sweep> limbs = stackalloc Ape.Sweep[4];
+        var undo = Quaternion.Inverse(rootTurn);
         foreach(var c in scene.Carries) {
             if(c.Drag || c.Weight <= .001f || c.Carrier != actor && c.Carried != actor) continue;
             var other = c.Carrier == actor ? c.Carried : c.Carrier;
@@ -26,26 +29,22 @@ public sealed partial class Plugin {
             var pose = Pose(other, out _);
             if(pose == null || pose->ModelInSync == 0) continue;
             var body = HandBody(other);
-            var undo = Quaternion.Inverse(rootTurn);
-            bool Joint(string name, out Vector3 here) {
-                here = default;
-                if(!Read(pose, BoneIndex(body, pose, name), out var model, out _)) return false;
-                here = Vector3.Transform(at + Vector3.Transform(model * size, turn) - rootAt, undo) / rootScale;
-                return true;
+            // The radii already go by the holder's arm. Only the ends come from the other body.
+            Vector3 Here(Vector3 model) => Vector3.Transform(at + Vector3.Transform(model * size, turn) - rootAt, undo) / rootScale;
+            var count = StickThighs(body, pose, scale, limbs);
+            for(var i = 0; i < count; i++) {
+                var thigh = limbs[i];
+                limbs[i] = thigh with { A = Here(thigh.A), B = Here(thigh.B) };
             }
-            void Off(Vector3 from, Vector3 to, float r) {
-                var line = to - from;
-                var t = line.LengthSquared() > 1e-6f ? Math.Clamp(Vector3.Dot(grip - from, line) / line.LengthSquared(), 0, 1) : 0;
-                var away = grip - (from + line * t);
-                var far = away.Length();
-                if(far < r) grip = from + line * t + (far > 1e-3f ? away / far : outside) * r;
+            if(Read(pose, BoneIndex(body, pose, "j_kosi"), out var hips, out _) && Read(pose, BoneIndex(body, pose, "j_kubi"), out var neck, out _)) {
+                var top = Here(neck);
+                limbs[count++] = new(Here(hips), top, .22f * scale, .22f * scale);
+                if(Read(pose, BoneIndex(body, pose, "j_kao"), out var head, out _)) {
+                    var face = Here(head);
+                    limbs[count++] = new(top, face + (face - top) * .8f, .17f * scale, .17f * scale);
+                }
             }
-            for(var side = 0; side < 2; side++)
-                if(Joint("j_asi_a_" + SideName[side], out var thigh) && Joint("j_asi_b_" + SideName[side], out var knee)) Off(thigh, knee, .15f * scale);
-            if(Joint("j_kosi", out var hips) && Joint("j_kubi", out var neck)) {
-                Off(hips, neck, .22f * scale);
-                if(Joint("j_kao", out var head)) Off(neck, head + (head - neck) * .8f, .17f * scale);
-            }
+            grip = ArmPlacer.Outside(grip, outside, limbs[..count]);
         }
         return grip;
     }

@@ -83,6 +83,7 @@ internal static unsafe class Program {
         ShoulderRelease();
         LooseGrips();
         DirectedGrips();
+        PhoneArm();
         ArmObstacles();
         NothingShared();
         GhostKeepsOff();
@@ -223,6 +224,40 @@ internal static unsafe class Program {
         h.Errors.Clear();   // (what it doesn't find without a game)
         h.Call("PreparePlacedArms");
         h.Call("PrepareArmContact", people[1].Address);   // (these holds are given straight to the poser)
+    }
+
+    private static void PhoneArm() {
+        Begin(false);
+        Rest();
+        // Lying down, up along Z. A low phone takes the shoulder down a quarter as far before the turn.
+        var chest = Quaternion.CreateFromAxisAngle(Vector3.UnitX, MathF.PI / 2);
+        float Turn(Vector3 goal, bool onStick) {
+            var delta = (Quaternion)h.Call("arms.PhoneCollar", chest, Vector3.UnitX, goal, .4f, 31f, true, onStick)!;
+            var way = Vector3.Transform(Vector3.UnitX, delta);
+            return MathF.Atan2(way.Z, way.X);
+        }
+        var low = Turn(Vector3.UnitX - Vector3.UnitZ, false);
+        var high = Turn(Vector3.UnitZ, false);
+        var stick = Turn(Vector3.UnitZ, true);
+        Check("the phone follows the chest's drop, caps the lift and takes a quarter on the stick",
+            MathF.Abs(low + .4f * MathF.Atan(.25f)) < .0001f && MathF.Abs(high - 31 * MathF.PI / 180) < .0001f &&
+            MathF.Abs(stick - .4f * 1.15f * .25f * MathF.PI / 2) < .0001f, (low, high, stick));
+
+        int BoneAt(string name) => Array.FindIndex(rig, b => b.Name == name);
+        var hips = model[0][BoneAt("j_kosi")].Translation;
+        var grip = new Vector3(hips.X, hips.Y + .1f, hips.Z);
+        var own = (Vector3)h.Call("arms.StickGrip", h.Call("HandBody", people[0].Address), Pointer.Box(ghost, typeof(hkaPose*)), grip, .9f, -Vector3.UnitX)!;
+        Check("on the hip line the fist goes out to its own side, even without knees", Vector3.Distance(own, grip - .22f * .9f * Vector3.UnitX) < .0001f, own);
+
+        // The other faces us. The torso pushes the fist up past the end of the head, which pushes it up again.
+        foreach(var (name, y) in new[] { ("j_kosi", 1f), ("j_kubi", 1.3f), ("j_kao", 1.4f) }) {
+            ref var at = ref model[1][BoneAt(name)].Translation;
+            (at.X, at.Y, at.Z) = (.1f, y, .1f);
+        }
+        h.Going("Carries", "", [new object?[] { people[1].Address, people[0].Address, 0, 1f, 1f, 1f, false, Vector3.Zero, Quaternion.Identity, false, null }]);
+        var carried = (Vector3)h.Call("StickGripInCarry", people[0].Address, new Vector3(-.05f, 1.4f, .8f), 1f, MyPlace, MyTurn, new Vector3(2, 1, .5f), Vector3.UnitX)!;
+        Check("the fist clears the carrier's torso before the head in the holder's space", Vector3.Distance(carried, new(-.05f, 1.65f, .8f)) < .0001f, carried);
+        Rest();
     }
 
     /// <summary>The hand turns faster than 180 degrees a second while the wrist hardly moves.</summary>

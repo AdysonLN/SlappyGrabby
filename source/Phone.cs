@@ -908,8 +908,9 @@ public sealed partial class Plugin {
                     if(isSelf) myStickSwing = swing;
                     gripWay.X *= outward;
                     var gripAt = stickShoulder + Body(Vector3.Transform(gripWay, twistTurn)) * armLong;
-                    offset = StickClear(body, pose, gripAt, armLong / .46f, Body(new Vector3(outward, 0, 0))) - head;
-                    if(inCarry) offset = ClearOfCarry(actor, head + offset, armLong / .46f, rootAt, rootTurn, rootScale, Body(new Vector3(outward, 0, 0))) - head;
+                    var outside = Body(new Vector3(outward, 0, 0));
+                    offset = StickGrip(body, pose, gripAt, armLong / .46f, outside) - head;
+                    if(inCarry) offset = StickGripInCarry(actor, head + offset, armLong / .46f, rootAt, rootTurn, rootScale, outside) - head;
                 }
                 myLiveOffset = Vector3.Transform(offset, Quaternion.Inverse(heading));   // (in the body's frame)
                 if(isSelf) lastSelfieOffset = myLiveOffset;
@@ -1204,20 +1205,11 @@ public sealed partial class Plugin {
             pole = Vector3.Lerp(pole, lateral * 1.4f - armUp * .65f + ahead * .25f, near);
         }
         if(sticking) pole = stickPole;
-        // the shoulder goes with the arm: the collarbone turned part of the way toward where the hand's going (up / forward
-        // / across - hardly down: a collarbone barely drops) - then the arm does the rest
-        var collar = BoneIndex(body, pose, $"j_sako_{s}");
+        var collar = BoneIndex(body, pose, phoneSide == 0 ? "j_sako_l" : "j_sako_r");
         if(collar >= 0 && p.ShoulderShare > 0 && Read(pose, collar, out var collarAt, out _) && Read(pose, upper, out var shoulderNow, out _)) {
-            var nowWay = SafeNormal(shoulderNow - collarAt, Vector3.UnitX * outward);
-            var goWay = SafeNormal((liveSelfie || p.Look ? wristGoes : palmAt) - collarAt, nowWay);
-            var rise = Vector3.Dot(goWay - nowWay, armUp);
-            if(rise < 0) goWay = SafeNormal(goWay - armUp * rise * .75f, goWay);
-            var lift = (liveSelfie || p.Look) ? 1 + .15f * Math.Clamp(rise, 0, 1) : 1;
-            // (on the stick: the arm's down by the body - the shoulder hardly goes with it)
-            var shrug = Quaternion.Slerp(Quaternion.Identity, FromTo(nowWay, goWay), Math.Clamp(p.ShoulderShare * lift * (sticking ? .25f : 1), 0, 1));
-            var angle = 2 * MathF.Acos(Math.Clamp(MathF.Abs(shrug.W), 0, 1));
-            var most = Math.Clamp(p.ShoulderMost, 0, 60) * MathF.PI / 180;
-            if(angle > most && angle > 1e-4f) shrug = Quaternion.Slerp(Quaternion.Identity, shrug, most / angle);
+            var looking = liveSelfie || p.Look;
+            var shrug = PhoneCollar(armFrame, SafeNormal(shoulderNow - collarAt, Vector3.UnitX * outward),
+                (looking ? wristGoes : palmAt) - collarAt, p.ShoulderShare, p.ShoulderMost, looking, sticking);
             RotateSubtree(body, pose, collar, collarAt, shrug, touched);
         }
         // (the fitted hold: the elbow swung to where the wrist and the forearm are easiest, eased)
