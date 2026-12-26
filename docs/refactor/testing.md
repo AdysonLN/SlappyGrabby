@@ -1,6 +1,6 @@
 # Testing
 
-Describes `main` at `0f41bd2`, with upstream's 0.1.1933 in it, `PluginStarts` at `650cb0d`, and `Gone`, `Skeleton`, `SkinKeeper`, `StopAll`, `Background` and `Structure` at `65404e9`, `PlainMath` at `6467e85`, `PropTake` at `77fbec7`, and `PropFaces` at `4622569`. Where this page and the code differ, the code is right.
+Describes `main` at `0f41bd2`, with upstream's 0.1.1933 in it, `PluginStarts` at `650cb0d`, and `Gone`, `Skeleton`, `SkinKeeper`, `StopAll`, `Background` and `Structure` at `65404e9`, `PlainMath` at `6467e85`, `PropTake` at `77fbec7`, `PropFaces` at `4622569`, and `Contracts` with `ActorsOwn` at `daa4f13`. Where this page and the code differ, the code is right.
 
 Start with [README.md](README.md). Timings and memory numbers: [performance.md](performance.md). What to do when a suite fails after a change: [porting.md, section 7](porting.md#7-what-will-fail-a-suite-and-what-to-do).
 
@@ -146,7 +146,7 @@ What to do for each message: [porting.md, section 7](porting.md#7-what-will-fail
 
 | Suite | Guards |
 |---|---|
-| `Contracts` | Built dll. Saved types with fields, types and defaults; lists sent by number; settings asked for by name; IPC names, types and answers; old settings files as they are migrated; what pairs are told; what is made of what they say, broken words included. Compared with `1163ef5`, `03bfa75` and `cc2c698` (what only 0.1.1933 says is in `reference/states-1933.txt`). Also: refusals arrive in a state that is too long, far too long or partly broken, and what pairs send over and over is limited, but for sets of cum (`Arrive`), people who are gone (`Gone`, `Hover`), your own actors (`OwnActor`), GPose copies of two people with one name (`Copies`), auto pairs' choices (`PairChoices`), sync ended (`SyncOff`), a stand-in's look (`Looks`), undressing (`Clothes`), a hold on skin that ends the same whatever the hand held before, on a made-up body (`ArmAnew`; it needs the built `Ape.dll` too), trying again after an error (`Tried`) |
+| `Contracts` | Built dll. Saved types with fields, types and defaults; lists sent by number; settings asked for by name; IPC names, types and answers; old settings files as they are migrated; what pairs are told; what is made of what they say, broken words included. Compared with `1163ef5`, `03bfa75` and `cc2c698` (what only 0.1.1933 says is in `reference/states-1933.txt`). Also: refusals arrive in a state that is too long, far too long or partly broken, and what pairs send over and over is limited, but for sets of cum (`Arrive`), people who are gone (`Gone`, `Hover`), your own actors (`OwnActor`), an actor with settings of its own (`ActorsOwn`: every setting changed alone, in yours and in the actor's; the text has to be what yours would be with the same settings. The 114 that show in it are listed there), GPose copies of two people with one name (`Copies`), auto pairs' choices (`PairChoices`), sync ended (`SyncOff`), a stand-in's look (`Looks`), undressing (`Clothes`), a hold on skin that ends the same whatever the hand held before, on a made-up body (`ArmAnew`; it needs the built `Ape.dll` too), trying again after an error (`Tried`) |
 | `Structure` | Counts in the source against `limits.txt`, static members of `Plugin` used outside it among them; what is kept by an address against `byaddress.txt`; and its own samples for `moved` |
 | `FrameSteps` | Each step on its own, rests after repeated errors, first runs spread over frames, and the order (`order.txt`) |
 | `StopAll` | Built dll. What ends on unload, off and logout, in which order (`order.txt`), and that one part that throws doesn't stop the rest. Turned off or logged out with a DPS, a stroke, a kiss, a mouth and a carry going: none is left, nor a DPS kept for GPose. Kneeling, or crouched by the wheel: turned off nobody is held down and it is over once bones aren't posed, logged out at once |
@@ -439,6 +439,7 @@ Offline only or by reading, but for what section 8 has under `c4f2c2b`, `36fe582
   - A photo with the camera prop: one flash.
   - Soap bubbles blown: they float and burst on a wall, a body, a hand.
   - All props put away with smoke in the air: nothing left hanging, nothing heard.
+- An actor's own settings, handed over (7.1a; `1ba102f`, `daa4f13`): in GPose an actor with DPS settings of its own that differ from yours in moans, jiggle, mouth, cum and balls. It goes by its own, you by yours, also after one of them is changed.
 - Face, head and throat with a prop as classes (6.4d; `d484b8d` to `97d2abb`):
   - A drink standing and lying back: the head goes back with it, the glass stays at the lips, the throat moves with each swallow.
   - A cigarette with the phone's camera up: it stays between the lips, the face stays on the lens. Phone away: the head is as before.
