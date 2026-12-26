@@ -576,7 +576,7 @@ public sealed partial class Plugin {
     /// <summary>(The bone update, before any of it's stepped, kept or drawn) someone drawn as a Lalafell now: what's on them and
     /// not kept yet let go at once - and the stand-ins it was on hidden, not only once they're let go (the ones still used are
     /// shown again as they're drawn). What's kept on them: ApplyKeptCum.</summary>
-    private unsafe void DropLeftOut() {
+    private void DropLeftOut() {
         leftOutNow.Clear();
         var any = false;
         foreach(var p in shotPieces)
@@ -584,8 +584,7 @@ public sealed partial class Plugin {
         foreach(var s in cumStrands)
             if(s.On && Array.Exists(s.P, x => x.State == 2 && Left(x.Actor))) { s.On = false; any = true; }
         if(!any || SelfActor() is not { } self) return;
-        foreach(var slot in CumShotSlots.Concat(OtherLiveSlots))
-            if(LeashActorOf(self.Address, slot) is var actor and not 0 && ObjectAt(actor) is var standIn && standIn != null && standIn->DrawObject is var shown && shown != null) shown->IsVisible = false;
+        foreach(var slot in CumShotSlots.Concat(OtherLiveSlots)) HideNow(self.Address, slot);
 
         // (each body looked up once - gone already: not touched)
         bool Left(nint actor) {

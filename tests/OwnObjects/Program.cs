@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using ClientObjects = FFXIVClientStructs.FFXIV.Client.Game.Object.ClientObjectManager;
+using GameObject = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
 using SceneDraw = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.DrawObject;
 using SceneObject = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.Object;
 using SceneObjectType = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.ObjectType;
@@ -377,6 +378,24 @@ internal static class BuiltPlugin {
             Headless.Answer("IObjectTable.LocalPlayer", _ => null);   // (logged out)
             Call("UpdateLoose");
             return loose.Count == 0 && Retired(h) == 0;
+        });
+
+        Case("a loose model's body: there for its skeleton, not given as somebody", h => {
+            var model = InWorld(LightType - 1);
+            ((SceneDraw*)model)->Flags = 1;
+            var models = h.Get("looseModels")!;
+            object? Call(string method, params object?[] args) => models.GetType().GetMethod(method, Headless.Any)!.Invoke(models, args);
+            var one = Headless.New("LooseModels+Loose", ("Body", Call("LooseBody")), ("Look", "chain"), ("Now", Headless.New("LooseModels+LooseModel", ("Model", model), ("Look", "chain"))));
+            var body = (nint)Headless.Field(one.GetType(), "Body")!.GetValue(one)!;
+            ((GameObject*)body)->DrawObject = (SceneDraw*)model;
+            ((IDictionary)Headless.Field(models.GetType(), "loose")!.GetValue(models)!).Add((Ours, (nint)1), one);
+            var me = Headless.Someone("Testa Probe", 0, new(100, 5, 80));
+            Headless.Around(me);
+            nint At(nint who) => (nint)System.Reflection.Pointer.Unbox(h.Call("ObjectAt", who, "the test")!);
+            var known = (bool)h.Call("ObjectAlive", body)! && (nint)h.Call("LeashActorOf", Ours, (nint)1)! == body;
+            // (who has to hide it asks its owner)
+            h.Call("HideNow", Ours, (nint)1);
+            return known && At(body) == 0 && At(me.Address) == me.Address && (((SceneDraw*)model)->Flags & 1) == 0;
         });
 
         // ---- the phone's light, in a made-up world

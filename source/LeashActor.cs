@@ -293,12 +293,12 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Your leash hidden right now - before anything lets go of it (putting it away, let go of everything).</summary>
-    private unsafe void HideMyLeashNow() {
-        if(Objects.LocalPlayer is not { } me) return;
-        looseModels.LooseHide(me.Address, 0);
-        lock(leashActorsLock)
-            if(leashActors.TryGetValue((me.Address, 0), out var a) && a.Stage == 2 && ObjectAt(a.Address) is var own && own != null && own->DrawObject is var draw && draw != null)
-                draw->IsVisible = false;
+    private void HideMyLeashNow() { if(Objects.LocalPlayer is { } me) HideNow(me.Address, 0); }
+
+    /// <summary>What they have there hidden this moment: its loose model, its stand-in.</summary>
+    private unsafe void HideNow(nint owner, nint slot) {
+        looseModels.LooseHide(owner, slot);
+        if(ObjectAt(StandInOf(owner, slot)) is var own && own != null && own->DrawObject is var draw && draw != null) draw->IsVisible = false;
     }
 
     /// <summary>(Dev) how many stand-in actors the cum has on screen now - and how many pieces they carry.</summary>

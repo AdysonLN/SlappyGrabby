@@ -819,9 +819,9 @@ public sealed partial class Plugin {
 
     private bool ObjectAlive(nint address) => Presence.Has(address);
 
-    /// <summary>Whoever's at an address kept from before - null: gone since, not to be read. (Somebody else may be there by now.)</summary>
+    /// <summary>Whoever's at an address kept from before - null: gone since, not to be read, or only a loose model's body. (Somebody else may be there by now.)</summary>
     internal static unsafe GameObjectStruct* ObjectAt(nint address, [System.Runtime.CompilerServices.CallerMemberName] string reader = "") =>
-        Presence.Has(address, reader) ? (GameObjectStruct*)address : null;
+        Presence.Has(address, reader) && !LooseModels.Refuses(address, reader) ? (GameObjectStruct*)address : null;
 
     // ---- the game's walk toggle: on while holding hands (leading), matched to the leader's while following - and
     // yours, as it was before any of it, put back once it's all over (one remembered toggle for both: with two, going

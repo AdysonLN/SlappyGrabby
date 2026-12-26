@@ -83,6 +83,15 @@ internal sealed class LooseModels(OwnObjects own, Func<double> clock, Func<int> 
 
     internal static bool IsLooseBody(nint actor) => actor != 0 && looseBodies.ContainsKey(actor);
 
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> refused = new();
+    /// <summary>Asked for as a character or a thing of the game's: a loose model's body isn't one. It has a skeleton (Pose, Root,
+    /// Skeletons.Of) and nothing else. Who needs more has whose it is, and for what: HideNow, RpModelOf. Told once for each who asks.</summary>
+    internal static bool Refuses(nint actor, string reader) {
+        if(!IsLooseBody(actor)) return false;
+        if(refused.TryAdd(reader, true)) Log.Warning($"[own] {reader}: asked for more than the skeleton of a loose model - not given");
+        return true;
+    }
+
     /// <summary>(Held: looseLock) one not used for the longest while, or a new one.</summary>
     internal static unsafe nint LooseBody() {
         const int Size = 0x4000;                                 // (more than any character there is)
