@@ -20,7 +20,7 @@ namespace GrabbySlappy.Tests;
 // What's found out about a skeleton belongs to that one: another one made at the same address, with as many bones, is looked at itself
 // (source/Skeletons.cs). The built GrabbySlappy.dll, started outside the game (tests/Contracts/Headless.cs), on skeletons made up here.
 //   dotnet run            today's Debug build
-//   dotnet run -- write   mouths.txt anew (Mouths.cs)
+//   dotnet run -- write   mouths.txt and faces.txt anew (Mouths.cs, Faces.cs)
 internal static unsafe partial class Program {
     private static int failed;
     private static Headless h = null!;
@@ -121,7 +121,9 @@ internal static unsafe partial class Program {
     private static nint Drawn(Place body, Place hung, short on, out Dalamud.Game.ClientState.Objects.SubKinds.IPlayerCharacter one) {
         one = Headless.Someone("Testb Probe", 1, default);
         Headless.Around(Me, one);
-        var who = one.Address;
+        return Dressed(one.Address, body, hung, on);
+    }
+    private static nint Dressed(nint who, Place body, Place hung, short on) {
         var draw = (CharacterBase*)NativeMemory.AllocZeroed((nuint)sizeof(CharacterBase));
         var table = (SceneObject.ObjectVirtualTable*)NativeMemory.AllocZeroed((nuint)sizeof(CharacterBase.CharacterBaseVirtualTable));
         *(nint*)&table->GetObjectType = (nint)(delegate* unmanaged<nint, uint>)&IsCharacter;
@@ -702,6 +704,7 @@ internal static unsafe partial class Program {
 
         BoneAndFingerShapes();
         MouthsAndHoles(write);
+        FacesWorn(write);
 
         Console.WriteLine(failed == 0 ? "all passed" : $"{failed} failed");
         return failed == 0 ? 0 : 1;
