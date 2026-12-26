@@ -22,6 +22,7 @@ internal static class Arrive {
         Heard(check);
         Ipc(check);
         Queues(check);
+        Swaps(check);
     }
 
     private static void Is(List<string> wrong, string what, object? now, object? wanted) { if(!Equals(now, wanted)) wrong.Add($"{what}: {Show.Value(now)}, not {Show.Value(wanted)}"); }
@@ -291,5 +292,36 @@ internal static class Arrive {
         for(var n = 1; n <= 400; n++) Wire.Hear(h, Wire.PalUid, $"{{\"v\":1,\"h\":[],\"cc\":{n}}}");
         Is(wrong, "waiting", ((ICollection)h.Get("keptSyncGot")!).Count, 256);
         check("cleaned over and over, what was on them to be taken off: 256 wait", wrong, "so they do");
+    }
+
+    // ---- swapping places along a chain
+
+    /// <summary>One you hold hands with swaps places with somebody else, again and again: how often your hand goes along.</summary>
+    private static void Swaps(Action<string, IReadOnlyList<string>, string> check) {
+        var wrong = new List<string>();
+        var h = Wire.Start();
+        var remote = ((IDictionary)h.Get("remotes")!)[Wire.OtherUid]!;
+        var pal = (nint)Of(((IDictionary)h.Get("remotes")!)[Wire.PalUid], "Owner")!;
+        h.Put("byIdent", "invented", pal);
+        var n = 0;
+        bool Swap() {
+            Wire.Wave(h);   // (your hand on the pair's)
+            ((Array)h.Get("handsOwn|hands")!).SetValue(null, 1);
+            using var said = JsonDocument.Parse($"{{\"hswn\":{++n},\"hsw\":\"invented\"}}");
+            h.Call("ReceiveHoldChain", remote, said.RootElement);
+            Is(wrong, $"the count of theirs, {n}", Of(remote, "HoldChainCount"), n);
+            return (nint)Of(((Array)h.Get("handsOwn|hands")!).GetValue(0), "Actor")! != pal;
+        }
+        Headless.Set(remote, "HoldChainCount", 0);
+        // (one after the other as somebody clicks: each is taken)
+        for(var i = 0; i < 6; i++) {
+            if(i > 0) Headless.Set(remote, "HoldSwapsFrom", ((DateTime)Of(remote, "HoldSwapsFrom")!).AddSeconds(-.5));
+            if(!Swap()) wrong.Add($"swap {i + 1} at two a second isn't taken");
+        }
+        Headless.Set(remote, "HoldSwapsFrom", DateTime.MinValue);
+        Is(wrong, "of a hundred at once", Enumerable.Range(0, 100).Count(_ => Swap()), 3);
+        Headless.Set(remote, "HoldSwapsFrom", DateTime.MinValue);
+        if(!Swap()) wrong.Add("none is taken a second after");
+        check("swapping places in a chain over and over: three a second, each by itself as ever", wrong, "so it is");
     }
 }

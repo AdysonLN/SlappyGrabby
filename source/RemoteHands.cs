@@ -115,6 +115,8 @@ public sealed partial class Plugin {
         public double HoldPoseAt;                            // (when they last picked a way of holding hands)
         public Dictionary<string, (int Step, double At)>? HoldPoses;   // (...and per hand they hold: by whose)
         public int HoldChainCount = -1;                      // (their swaps of places along a chain: a new one acted on)
+        public DateTime HoldSwapsFrom;                       // (...those of this second - a few at most)
+        public int HoldSwaps;
         public bool AcceptsMe, DeniesMe;                     // hand holding: they accepted you / just denied you (HandConsent.cs)
         public bool AlwaysMe, HeardConsent;
         public bool AsksHands;                               // (their hold hands key on you, not agreed yet: you're asked)                  // (they whitelisted you; heard from them at least once)

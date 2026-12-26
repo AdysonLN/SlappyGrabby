@@ -258,6 +258,10 @@ public sealed partial class Plugin {
         if(was < 0 || count <= was || !d.TryGetProperty("hsw", out var to) || to.ValueKind != System.Text.Json.JsonValueKind.String) return;
         var swapper = remote.Owner;
         if(swapper == 0 || !byIdent.TryGetValue(to.GetString() ?? string.Empty, out var swapped) || swapped == 0 || SelfActor() is not { } me) return;
+        // (three a second: more than anyone clicks, and each takes seconds to walk - not a stream of them)
+        var now = DateTime.UtcNow;
+        if((now - remote.HoldSwapsFrom).TotalSeconds >= 1) (remote.HoldSwapsFrom, remote.HoldSwaps) = (now, 0);
+        if(++remote.HoldSwaps > 3) return;
         var swapperReal = PairOfCopy(swapper) is var sr and not 0 ? sr : swapper;
         Log.Trace("hands", $"{Who(swapper)} swaps places with {(swapped == me.Address ? "you" : NameOf(swapped))} (a chain)");
         if(swapped == me.Address) {
