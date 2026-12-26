@@ -12,17 +12,20 @@ internal static class Program {
     private sealed class World {
         internal long Now = 1_000_000;
         internal readonly Dictionary<nint, (string Ident, string Worn)> People = new();
+        internal readonly Dictionary<nint, uint> Numbers = new();   // (none: it can't be told whether it's another)
         internal readonly HashSet<nint> Far = new(), First = new();
         internal readonly List<(nint Who, Skin Skin)> Reads = new();
         internal readonly List<nint> Dropped = new(), Changed = new();
         internal readonly SkinKeeper<Skin> Keeper;
 
         internal World() => Keeper = new(new() {
-            Now = () => Now, Ident = who => People[who].Ident, Worn = who => People[who].Worn, Near = who => People.ContainsKey(who) && !Far.Contains(who),
+            Now = () => Now, Ident = who => People[who].Ident, Number = who => Numbers.GetValueOrDefault(who), Worn = who => People[who].Worn, Near = who => People.ContainsKey(who) && !Far.Contains(who),
             There = People.ContainsKey, First = First.Contains, Read = (who, skin) => { skin.Signature = People[who].Worn; Reads.Add((who, skin)); }, Changed = (who, _, _) => Changed.Add(who), Dropped = Dropped.Add,
         });
 
         internal void Come(nint who, string ident, string worn = "clothes") => People[who] = (ident, worn);
+        /// <summary>Whoever was there has gone, nobody said so, and this one's at the address.</summary>
+        internal void Replace(nint who, uint number, string ident, string worn = "clothes") { Numbers[who] = number; Come(who, ident, worn); }
         internal void Go(nint who) { People.Remove(who); Keeper.Gone(who); }
         internal Skin Read(nint who, bool ghostHand = false) {
             Keeper.Ask(who, ghostHand);
@@ -41,6 +44,7 @@ internal static class Program {
 
     private static int Main() {
         HowLong();
+        Replaced();
         GhostHand();
         Turns();
         Models.Run(Check);
@@ -128,6 +132,88 @@ internal static class Program {
         w.Come(3, "p3");
         w.Keeper.Ask(3);
         Check("told to forget all: those just gone too", w.Keeper.Count == 1 && w.Keeper.Of(3) == null, w.Keeper.Count);
+    }
+
+    /// <summary>Somebody else at an address, and nobody said that the one before had gone (Presence.Acts is off). What they wear is said as it was
+    /// last seen: the same.</summary>
+    private static void Replaced() {
+        var w = new World();
+        w.Replace(1, 5, "anna");
+        var annas = w.Read(1);
+        w.Replace(1, 6, "berta");
+        w.Keeper.Ask(1);
+        Check("somebody else at the address: the last one's skin isn't given out, theirs is read", w.Keeper.Of(1) == null && w.Reads.Count == 2 && w.Dropped.SequenceEqual([1]) && w.Changed.Count == 0, w.Whose);
+        w.End();
+        Check("...then theirs is", ReferenceEquals(w.Keeper.Of(1), w.Reads[1].Skin) && w.Keeper.Of(1)!.Ident == "berta", w.Keeper.Of(1)?.Ident);
+        w.Replace(2, 7, "anna");
+        w.Keeper.Ask(2);
+        Check("...and hers was kept: at another address by now, not read again", ReferenceEquals(w.Keeper.Of(2), annas) && w.Reads.Count == 2, w.Whose);
+        w.Replace(2, 8, "carla");
+        w.Keeper.Ask(2);
+        Check("...nor is it given to the next one there", w.Keeper.Of(2) == null && w.Reads.Count == 3, w.Whose);
+
+        w = new World();
+        w.Replace(1, 5, "anna");
+        var first = w.Read(1);
+        w.Replace(1, 6, "anna");
+        w.Keeper.Ask(1);
+        Check("the same person with another number (another zone): not read again", ReferenceEquals(w.Keeper.Of(1), first) && w.Reads.Count == 1 && w.Dropped.Count == 0, w.Whose);
+        w.Replace(1, 6, "berta");
+        w.Keeper.Ask(1);
+        Check("...the number noted: who they are isn't asked each time", ReferenceEquals(w.Keeper.Of(1), first), w.Whose);
+        w.Replace(1, 7, "berta");
+        w.Keeper.Ask(1);
+        Check("...another after that is another", w.Keeper.Of(1) == null && w.Reads.Count == 2, w.Whose);
+
+        w = new World();
+        w.Replace(1, 5, "");
+        w.Read(1);
+        w.Replace(1, 6, "");
+        w.Keeper.Ask(1);
+        Check("two that nobody can tell who they are: another", w.Keeper.Of(1) == null && w.Reads.Count == 2, w.Whose);
+
+        w = new World();
+        w.Replace(1, 5, "anna");
+        w.Read(1);
+        w.Replace(1, 0, "berta");
+        w.Keeper.Ask(1);
+        Check("no number: as if it were the same", w.Keeper.Of(1) != null && w.Reads.Count == 1, w.Whose);
+        w = new World();
+        w.Replace(1, 0, "anna");
+        w.Read(1);
+        w.Replace(1, 5, "anna");
+        w.Keeper.Ask(1);
+        w.Replace(1, 6, "berta");
+        w.Keeper.Ask(1);
+        Check("...had later: known by it from then on", w.Keeper.Of(1) == null && w.Reads.Count == 2, w.Whose);
+
+        w = new World();
+        w.Replace(1, 5, "anna");
+        w.Keeper.Ask(1, true);
+        w.Replace(1, 6, "berta");
+        w.Keeper.Ask(1);
+        w.Reads[0].Skin.Done = true;
+        Check("another while the first one's was being read: what comes of that isn't given out, and theirs is without her ghost's hand",
+            w.Keeper.Of(1) == null && w.Reads.Count == 2 && !w.Reads[1].Skin.IncludeGhostHand, w.Whose);
+
+        w = new World();
+        w.Replace(1, 5, "anna");
+        w.Read(1);
+        w.Keeper.Ask(1, true);
+        w.Replace(1, 6, "anna");
+        w.Keeper.Ask(1, true);
+        w.Reads[1].Skin.Done = true;
+        w.Keeper.Ask(1, true);
+        w.Keeper.Ask(1, true);
+        Check("the ghost's hand on its way, the same person with another number: put in place, read once", ReferenceEquals(w.Keeper.Of(1), w.Reads[1].Skin) && w.Reads.Count == 2, w.Whose);
+        w = new World();
+        w.Replace(1, 5, "anna");
+        w.Read(1);
+        w.Keeper.Ask(1, true);
+        w.Replace(1, 6, "berta");
+        w.Reads[1].Skin.Done = true;
+        w.Keeper.Ask(1);
+        Check("...somebody else: not put in place", w.Keeper.Of(1) == null && w.Reads.Count == 3, w.Whose);
     }
 
     private static void GhostHand() {

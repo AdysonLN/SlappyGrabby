@@ -24,11 +24,11 @@ internal static unsafe partial class SkinLibrary {
 
     private const float SkinKeptWithin = 15f;      // (nobody's asked for it in a while: let go of, once they're further from the camera than this)
     private static readonly SkinKeeper<SkinCloud> skins = new(new() {
-        Now = () => Environment.TickCount64, Ident = IdentAt, Worn = Worn, Near = who => Presence.Has(who) && !FarAway(who, SkinKeptWithin),
+        Now = () => Environment.TickCount64, Ident = IdentAt, Number = Presence.Number, Worn = Worn, Near = who => Presence.Has(who) && !FarAway(who, SkinKeptWithin),
         There = who => Presence.Has(who), First = who => heldBy(who) || who == (SelfActor()?.Address ?? 0),
         Read = BeginReading, Changed = SayWornChanged, Dropped = who => SkinDropped?.Invoke(who),
     });
-    private static readonly WornLooks looks = new(Signature, () => Environment.TickCount64, ByAddress.Map<(string Worn, long At)>());
+    private static readonly WornLooks looks = new(Signature, () => Environment.TickCount64, Presence.Number, ByAddress.Map<(string Worn, long At, uint Number)>());
     internal static int skinReads;   // (every reading of anyone's skin, counted - SkinCloud.Read)
 
     /// <summary>That one's skin as it was read. Null: none, or not through yet. (Any thread. Asked for with RequestSkin.)</summary>

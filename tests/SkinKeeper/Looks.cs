@@ -7,8 +7,8 @@ namespace GrabbySlappy.Tests;
 // Who's looked at when, for what they wear (source/WornLooks.cs).
 internal static class Looks {
     internal static void Run(Action<string, bool, object?> check) {
-        var (seen, now, clothes) = (new List<nint>(), 0L, "clothes");
-        WornLooks Make() { seen.Clear(); now = 0; return new(who => { seen.Add(who); return $"{clothes} {who}"; }, () => now, new()); }
+        var (seen, now, clothes, number) = (new List<nint>(), 0L, "clothes", 0u);
+        WornLooks Make() { seen.Clear(); now = 0; return new(who => { seen.Add(who); return $"{clothes} {who}"; }, () => now, _ => number, new()); }
         string Seen() { var said = string.Join(" ", seen); seen.Clear(); return said; }
 
         var looks = Make();
@@ -57,5 +57,36 @@ internal static class Looks {
         seen.Clear();
         clothes = "new";
         check("wanted as it is this moment: looked at, whenever that was last", looks.Look(7) == "new 7" && Seen() == "7", null);
+
+        // ---- somebody else at the address
+        looks = Make();
+        (number, clothes) = (5, "hers");
+        looks.Frame();
+        looks.Of(1);
+        now = 100;
+        (number, clothes) = (6, "his");
+        check("somebody else at the address: looked at, however short a time ago she was", looks.Of(1) == "his 1", looks.Of(1));
+        looks.Frame();
+        (number, clothes) = (7, "another's");
+        looks.Of(1);
+        looks.Frame();
+        looks.Of(2);
+        looks.Of(3);
+        (number, clothes) = (8, "a fourth's");
+        check("...no look left: can't be told yet, not what the one before wore", looks.Of(1) == null, looks.Of(1));
+        Seen();
+        looks.Frame();
+        check("...and looked at in the next frame", Seen() == "1" && looks.Of(1) == "a fourth's 1", looks.Of(1));
+        (number, clothes) = (0, "nobody's");
+        check("who it is can't be said: as it was", looks.Of(1) == "a fourth's 1", looks.Of(1));
+
+        looks = Make();
+        (number, clothes) = (0, "hers");
+        looks.Frame();
+        looks.Of(1);
+        number = 5;
+        check("said since: the same one", looks.Of(1) == "hers 1" && Seen() == "1", null);
+        (number, clothes) = (6, "his");
+        check("...and the next is another", looks.Of(1) == "his 1", looks.Of(1));
     }
 }

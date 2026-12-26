@@ -8,6 +8,7 @@ namespace GrabbySlappy;
 internal abstract class KeptSkin {
     public string Signature = string.Empty;   // race + model files it was read from (changes: read again. Empty: it couldn't be, whole)
     public string Ident = string.Empty;       // (who it's of, wherever they are. Empty: can't be told - not kept once they've gone)
+    public uint Number;                       // (which one was at the address as it was last asked for: another by now, and it isn't theirs. 0: couldn't be told)
     public long CheckedAt;                    // when it was last asked for (ms)
     public bool IncludeGhostHand;
     public volatile bool Done;
@@ -17,6 +18,7 @@ internal abstract class KeptSkin {
 internal sealed class SkinWorld<T> {
     internal required Func<long> Now { get; init; }                 // (ms)
     internal required Func<nint, string> Ident { get; init; }       // who's at an address, empty: can't be told
+    internal required Func<nint, uint> Number { get; init; }        // which one it is that's at an address: another number, another one. 0: can't be told
     internal required Func<nint, string?> Worn { get; init; }       // what they're drawn with. Null: can't be said in this frame
     internal required Func<nint, bool> Near { get; init; }          // there, and not far off
     internal required Func<nint, bool> There { get; init; }         // still to be read
@@ -57,9 +59,11 @@ internal sealed class SkinKeeper<T>(SkinWorld<T> world) where T : KeptSkin, new(
     /// <param name="ghostHand">With the mesh of the hands, for a ghost of them.</param>
     internal void Ask(nint who, bool ghostHand = false) {
         lock(gate) {
-            var now = world.Now();
+            var (now, number) = (world.Now(), world.Number(who));
             string? worn = null;
-            if(there.TryGetValue(who, out var old)) {
+            // (somebody else's: before it's asked what's worn, that may be said in a later frame only)
+            if(there.TryGetValue(who, out var old) && Another(who, old, number)) { Take(who); world.Dropped(who); }
+            else if(old != null) {
                 if(!old.Done) {
                     if(waiting.TryGetValue(who, out var turn)) { Wait(who, turn.Skin, now); old.IncludeGhostHand |= ghostHand; }
                     return;
@@ -80,7 +84,7 @@ internal sealed class SkinKeeper<T>(SkinWorld<T> world) where T : KeptSkin, new(
                 if(worn == old.Signature) {
                     // (only the ghost's hand to add: read beside the one in use, and put in its place once it's done - taken away
                     // first, everything on the skin was without it meanwhile)
-                    if(upgrade) Begin(who, upgrades[who] = new T { Signature = worn, Ident = old.Ident, CheckedAt = now, IncludeGhostHand = true });
+                    if(upgrade) Begin(who, upgrades[who] = new T { Signature = worn, Ident = old.Ident, Number = old.Number, CheckedAt = now, IncludeGhostHand = true });
                     return;
                 }
                 world.Changed(who, old, worn);
@@ -91,12 +95,22 @@ internal sealed class SkinKeeper<T>(SkinWorld<T> world) where T : KeptSkin, new(
             // (what they wear only matters here if something of theirs is kept: whoever's read is looked at then)
             if(KeptOf(ident)) worn ??= world.Worn(who);
             if(worn != null && Back(ident, worn, now) is { } back) {
-                back.CheckedAt = now;
+                (back.CheckedAt, back.Number) = (now, number);
                 there[who] = back;
                 return;
             }
-            Begin(who, there[who] = new T { Signature = worn ?? string.Empty, Ident = ident, CheckedAt = now, IncludeGhostHand = ghostHand });
+            Begin(who, there[who] = new T { Signature = worn ?? string.Empty, Ident = ident, Number = number, CheckedAt = now, IncludeGhostHand = ghostHand });
         }
+    }
+
+    /// <summary>Whether somebody else is at the address than when that skin was asked for. The same person with another number - they were gone for a
+    /// moment, or it's another zone: only noted, it's still theirs.</summary>
+    private bool Another(nint who, T old, uint number) {
+        if(number == 0 || number == old.Number) return false;
+        if(old.Number != 0 && (old.Ident.Length == 0 || old.Ident != world.Ident(who))) return true;
+        old.Number = number;
+        if(upgrades.TryGetValue(who, out var coming)) coming.Number = number;
+        return false;
     }
 
     private void Begin(nint who, T skin) { Wait(who, skin, world.Now()); Turns(); }
