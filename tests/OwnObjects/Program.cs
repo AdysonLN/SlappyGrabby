@@ -106,7 +106,7 @@ internal static class Program {
         public readonly List<nint> Hidden = new(), Deleted = new();
         public readonly OwnCharacters Own;
         public Slots() => Own = new(i => In.GetValueOrDefault(i), i => Hidden.Add(In[i]), i => { Deleted.Add(In[i]); In.Remove(i); });
-        public Own Make(ushort slot, nint who) { In[slot] = who; return Own.Made(slot, who, 0); }
+        public Own Make(ushort slot, nint who) { In[slot] = who; return Own.Made(slot, who); }
     }
 
     private static void Characters() {
@@ -188,7 +188,7 @@ internal static class Program {
 
         var tries = 0; s = new(); one = s.Make(10, 1); next = s.Make(11, 2);
         var fails = new OwnCharacters(i => s.In.GetValueOrDefault(i), _ => { }, _ => { tries++; throw new Exception("invented"); });
-        one = fails.Made(10, 1, 0); next = fails.Made(11, 2, 0);
+        one = fails.Made(10, 1); next = fails.Made(11, 2);
         fails.LetGo(one, 5, false); fails.LetGo(next, 5, false);
         for(var i = 0; i < 4; i++) try { fails.Step(6 + i, false); } catch(Exception) { }
         Check("deleting one fails: not tried again, the other still goes", tries == 2 && one.Is == OwnIs.Gone && next.Is == OwnIs.Gone);
@@ -256,7 +256,7 @@ internal static class BuiltPlugin {
     /// <summary>One of ours in that slot, as the plugin's own owner gives it out.</summary>
     private static object Made(Headless h, ushort index, nint address) {
         var own = Headless.Field(h.Get("ownObjects")!.GetType(), "characters")!.GetValue(h.Get("ownObjects"))!;
-        return own.GetType().GetMethod("Made", Headless.Any)!.Invoke(own, [index, address, 0d])!;
+        return own.GetType().GetMethod("Made", Headless.Any)!.Invoke(own, [index, address])!;
     }
 
     internal static unsafe void Run() {

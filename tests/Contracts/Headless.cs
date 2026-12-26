@@ -189,7 +189,7 @@ internal sealed class Headless {
     /// <summary>One of our characters as its owner gives it out - its slot asked of the game, as the plugin does.</summary>
     private static object Own(ushort index, nint address) {
         var at = Dll.GetType("GrabbySlappy.OwnObjects", true)!.GetMethod("CharacterIn", Any)!.CreateDelegate<Func<ushort, nint>>();
-        return Activator.CreateInstance(Dll.GetType("GrabbySlappy.Own", true)!, Any, null, [at, index, address, 0d], null)!;
+        return Activator.CreateInstance(Dll.GetType("GrabbySlappy.Own", true)!, Any, null, [at, index, address], null)!;
     }
 
     /// <summary>The test copy, at this address.</summary>

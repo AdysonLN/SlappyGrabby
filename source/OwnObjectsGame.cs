@@ -40,7 +40,7 @@ internal sealed class OwnObjects(Func<bool> hooked, Func<double> now) {
                 Presence.Made();
                 if(index == 0xFFFFFFFF) return null;
                 made = (CharacterStruct*)com->GetObjectByIndex((ushort)index);
-                if(made != null) return characters.Made((ushort)index, (nint)made, now());
+                if(made != null) return characters.Made((ushort)index, (nint)made);
                 Log.Warning($"[own] a character was made in slot {index}, and there's none in it");
                 return null;
             }

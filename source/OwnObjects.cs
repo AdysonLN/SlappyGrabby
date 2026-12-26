@@ -16,14 +16,12 @@ internal enum OwnIs { There, Going, Gone }
 /// there after. (The game makes characters in a fixed store: the next one in that slot is at the same address. One of ours made there is
 /// told apart always; somebody else's only if the slot was looked at in between - every bone update does.)</summary>
 /// <param name="at">Who's in a slot, 0: nobody.</param>
-/// <param name="madeAt">Seconds.</param>
-internal sealed class Own(Func<ushort, nint> at, ushort index, nint address, double madeAt) {
+internal sealed class Own(Func<ushort, nint> at, ushort index, nint address) {
     /// <summary>None made: gone from the start.</summary>
-    internal static readonly Own None = new(_ => 0, ushort.MaxValue, 0, 0);
+    internal static readonly Own None = new(_ => 0, ushort.MaxValue, 0);
 
     internal readonly ushort Index = index;
     internal readonly nint Address = address;   // (where it was made: it stays, to forget by what was kept of it)
-    internal readonly double MadeAt = madeAt;
     /// <summary>Hidden since then.</summary>
     internal double? HiddenAt;
     private volatile bool gone = address == 0;
@@ -45,15 +43,15 @@ internal sealed class Own(Func<ushort, nint> at, ushort index, nint address, dou
 internal sealed class OwnCharacters(Func<ushort, nint> at, Action<ushort> hide, Action<ushort> delete) {
     internal const double GoneAfter = .3;   // (seconds hidden before it's taken away)
 
-    private readonly object gate = new();
+    private readonly object gate = new();   // (unloading lets go of them on another thread than the frame's)
     private readonly List<Own> made = new(), going = new();
     private readonly List<(Own[] Of, Action Then)> after = new();
 
     internal int Count { get { lock(gate) return made.Count; } }
     internal Own[] All { get { lock(gate) return made.ToArray(); } }
 
-    internal Own Made(ushort index, nint address, double now) {
-        var own = new Own(at, index, address, now);
+    internal Own Made(ushort index, nint address) {
+        var own = new Own(at, index, address);
         lock(gate) {
             // (its slot was free: whoever of ours was in it has gone by itself)
             foreach(var old in made) if(old.Index == index) old.Over();
