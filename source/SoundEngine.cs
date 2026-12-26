@@ -158,7 +158,7 @@ internal sealed class SoundEngine(Func<double> now, SoundClips clips, Func<strin
             var on = (voice ? hush.Voice : hush.Se) ? 0f : 1f;
             var audible = false;
             for(var i = 0; i < frames; i++) {
-                var s = smooth >= 1f ? clip[at + i] : (low += (clip[at + i] - low) * smooth);
+                var s = smooth >= 1f ? clip[at + i] : (low = SoundReverb.Audible(low + (clip[at + i] - low) * smooth));
                 audible |= s != 0;
                 buffer[offset + i * 2] = s * left * on;
                 buffer[offset + i * 2 + 1] = s * right * on;

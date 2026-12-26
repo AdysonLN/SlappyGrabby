@@ -20,6 +20,7 @@ internal static class Program {
 
     private static int Main(string[] args) {
         if(args is ["device"]) { Device(); return 0; }
+        ReverbCases.Run();
         OutputCases.Run();
         Console.WriteLine(failed == 0 ? "all right" : $"{failed} failed");
         return failed;
