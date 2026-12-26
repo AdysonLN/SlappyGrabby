@@ -34,7 +34,7 @@ internal static unsafe class Thrown {
         *place = (nint)game;
         Headless.Asked(typeof(Framework), "Instance", (nint)place);
         Headless.Asked(typeof(BGCollisionModule), "RaycastMaterialFilter", (nint)(delegate* unmanaged<nint, RaycastHit*, Vector3*, Vector3*, float, int, int*, byte>)&Down);
-        h.Call("RpTrack", me, false);
+        h.Call("propHands.RpTrack", me, false);
         var scene = h.Call("props.SceneNow")!;
         var put = scene.GetType().GetMethod("Put", [typeof(long), typeof(Vector3), typeof(float)])!;
         var take = h.Its("props").GetType().GetMethod("Equip", Headless.Any)!;
@@ -59,14 +59,14 @@ internal static unsafe class Thrown {
         Headless.Set(mine, "Shown", true);
         Headless.Set(mine, "DrawnAt", stood + new Vector3(-.3f, .10f, 0));
         Headless.Set(mine, "DrawnTurn", Quaternion.Identity);
-        h["rpSaid"] = "";
+        h["propDoings.rpSaid"] = "";
         check(h.Call("RpLetFly", mine, new Vector3(3.5f, .3f, 0), Vector3.Zero, (nint)0, null, false) is true, "a can's thrown at two of a pair's");
 
         var (things, falls, items) = ((IDictionary)h.Get("rpRun.Things")!, (IDictionary)h.Get("rpFalls")!, (IDictionary)h.Get("props.items")!);
         var step = Headless.PluginType.GetMethod("UpdateRpTumble", Headless.Any)!.CreateDelegate<Action>(h.Plugin);
         object[] Theirs() => theirs.Where(t => ((string)Of(t, "From")).Length > 0).ToArray();
         var frames = 0;
-        for(; frames < 600 && ((string)h.Get("rpSaid")!).Length == 0; frames++) { h["lastDt"] = 1 / 60f; step(); }
+        for(; frames < 600 && ((string)h.Get("propDoings.rpSaid")!).Length == 0; frames++) { h["lastDt"] = 1 / 60f; step(); }
         var left = Theirs();
         check(frames < 600 && left.Length == 1 && items.Count == 41, $"...one of them's yours then, for the other there's no room ({frames} frames, {left.Length} still theirs)");
         if(left.Length != 1) return;

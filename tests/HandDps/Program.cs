@@ -100,7 +100,12 @@ internal static class Program {
     }
 
     /// <summary>Whether these would be taken by hand, were they in reach.</summary>
-    private static bool Planned(object first, object? pair, int? side) => (bool)h.Call("TryPlanHands", me, first, pair, side, -1, 1f, false, null, true)!;
+    private static bool Planned(object first, object? pair, int? side) {
+        object?[] asked = [me, first, pair, side, -1, 1f, false, null, true];
+        // (since step 4.4 how somebody stands is handed on too)
+        var takes = Headless.PluginType.GetMethods(Headless.Any).Single(m => m.Name == "TryPlanHands").GetParameters().Length;
+        return (bool)h.Call("TryPlanHands", takes > asked.Length ? [.. asked, null] : asked)!;
+    }
 
     private static void Taken() {
         Fresh();

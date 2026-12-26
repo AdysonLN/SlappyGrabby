@@ -34,7 +34,7 @@ internal static unsafe class HeadCases {
         var read = now.GetType().GetMethod("SkinBoneNow", Headless.Any)!;
         var frame = (int)h.Get("renderFrame")!;
         float Off(int slot, int bone) {
-            object?[] asked = [body, Pointer.Box(pose, typeof(hkaPose*)), skin, slot, null];
+            object?[] asked = [body, Headless.Fit(Pointer.Box(pose, typeof(hkaPose*)), read.GetParameters()[1].ParameterType), skin, slot, null];
             return (bool)read.Invoke(now, asked)! ? Vector3.Distance(((Matrix4x4)asked[4]!).Translation, Where(bone) + Moved) : float.NaN;
         }
         Vector3 Where(int bone) => new(bone * .1f, 1 + frame * .01f, 0);

@@ -90,8 +90,9 @@ internal static unsafe partial class Program {
         (bool Hidden, float X) Asked(hkaPose* pose, int bone) {
             var on = its ? Of("HiddenHead") : Of("Plugin");
             object ptr = Pointer.Box(pose, typeof(hkaPose*));
-            var t = (hkQsTransformf)on.GetMethod("PovUnhidden", Headless.Any)!.Invoke(null, [ptr, bone, pose->ModelPose.Data[bone]])!;
-            return ((bool)on.GetMethod("PovHidden", Headless.Any)!.Invoke(null, [ptr, bone])!, t.Translation.X);
+            // (the game's pose; the same question of a copy stands beside it)
+            object Ask(string name, params object[] with) => on.GetMethods(Headless.Any).Single(m => m.Name == name && m.GetParameters()[0].ParameterType == typeof(hkaPose*)).Invoke(null, with)!;
+            return ((bool)Ask("PovHidden", ptr, bone), ((hkQsTransformf)Ask("PovUnhidden", ptr, bone, pose->ModelPose.Data[bone])).Translation.X);
         }
 
         world->ControlMode = Behind;

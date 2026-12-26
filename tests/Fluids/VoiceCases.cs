@@ -124,6 +124,7 @@ internal static class VoiceCases {
 
         List<(float Volume, float Far, nint Source)> Beats(double from, int frames) {
             h["soloMine"] = Headless.New("SoloRun", ("At", Now - from));
+            h["dpsSounds.beatNext"] = 0.0;   // (when the next one was due by the climax before isn't always the same)
             Frames(frames, _ => Asks.Beat());
             return Clips();
         }

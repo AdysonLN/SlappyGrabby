@@ -600,7 +600,7 @@ internal static unsafe class Program {
 
         Rate("holding", 1, 1.55f);
         Rate("turned round on the way down", -1, -.35f);
-        var held = (Array)h.Get("handsOwn")!;
+        var held = (Array)h.Get(Headless.OwnHands)!;
         held.SetValue(Headless.New("HandHold"), 0);
         Rate("out of the way of a grab", -3, -7);
         held.SetValue(null, 0);
