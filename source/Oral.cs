@@ -243,106 +243,121 @@ public sealed partial class Plugin {
                 continue;
             }
             try {
-                // where it is in it: on by as many a minute as set - the top of each lick (halfway round) passed, heard
-                var speed = run.Lick ? run.Set.LickSpeed : run.Set.BobSpeed;
-                // (a bob in the climax's sequence: a little faster as it builds up to coming - some of the speeding up the
-                // rest of it does - and a little slower resting after)
-                if(!run.Lick) {
-                    var wanted = sequence?.For(from, on) is { } pace ? 1f + (pace - 1f) * OralSeqShare : 1f;
-                    run.Pace += (wanted - run.Pace) * MathF.Min(1f, dt / 0.3f);
-                    if(float.IsFinite(run.Pace)) speed *= run.Pace; else run.Pace = 1f;
-                }
-                // (a bob: the shaft's owner coming in the mouth - down to as deep as it's set to go, and held there while
-                // it lasts, the bob stopped; back to bobbing after)
-                if(!run.Lick) run.Come = Math.Clamp(run.Come + (ShaftComingInside(from) ? dt / OralComeDown : -dt / OralComeUp), 0f, 1f);
-                var held = run.Lick ? 0f : SmoothStep(run.Come);
-                var before = run.Phase / (2f * MathF.PI);
-                var after = before + dt * Math.Clamp(speed, 1f, 200f) / 60f * (1f - held);
-                var topped = MathF.Floor(after - 0.5f) > MathF.Floor(before - 0.5f);
-                after -= MathF.Floor(after);
-                run.Phase = float.IsFinite(after) ? after * 2f * MathF.PI : 0f;
-                // where the mouth goes
-                Vector3 goal, facing = Vector3.Zero;
-                bool found, inReach = true;
-                // (licking: the lips held on her clit - the head's nod moves them, a flick up her and back down each lick
-                // (a sine: 0 the bottom, 1 the top), a quarter of the lick's length from end to end, centred on it; the
-                // body rocks a little with it - Leaning.LickLean)
-                var nod = Vector3.Zero;
-                var along = Vector3.Zero;
-                var legsAt = Vector3.Zero;
-                var stroke = Vector3.Zero;
-                var sway = 0f;
-                var fresh = run.Weight <= 0f;   // (eased in again from nothing - a lick's reach for her too: Leaning)
-                OralCrouchOwner(from);
-                if(run.Lick) {
-                    var s = 0.5f - 0.5f * MathF.Cos(run.Phase);
-                    found = run.Rim ? OralRimGoal(from, run, out goal, out facing, out along) : OralLickGoal(from, run, out goal, out facing, out along);
-                    nod = along * ((s - 0.5f) * 0.25f * run.Set.LickLength);
-                    sway = (2f * s - 1f) * MathF.Min(KissLickSwayPerMetre * run.Set.LickLength, KissLickSwayMost);
-                } else {
-                    if(fresh) { run.DepthFix = 0f; run.Settled = 0f; }
-                    OralCrouchFirst(on);
-                    found = OralBobGoal(from, on, run, fresh, out goal, out inReach, out legsAt, out stroke, out facing);
-                }
-                // (eased in while it's going and in reach - out once it's over, or out of reach)
-                var want = going && found && inReach;
-                run.Found = found; run.InReach = inReach; run.Goal = goal; run.Leant = false;
-                if(!run.Lick && going && !(found && inReach)) OralBobLog(oralBobMiss);
-                run.Weight = Math.Clamp(run.Weight + (want ? 1f : -1f) * dt / (run.Lick || run.Kneel ? OralLickEase : OralEase), 0f, 1f);
-                if(run.Weight <= 0f && !going) { oralRuns.Remove(key); continue; }
-                if(!found || run.Weight <= 0.001f) continue;
-                var w = SmoothStep(run.Weight);
-                oralPosedOn.Add(on);
-                // (the legs: licking, always down to it as a kiss gets down - standing, she can't be licked without
-                // kneeling; still down on the knees from a kiss: kept there and leant from, not knelt again on top of the
-                // lean after)
-                // (a bob knelt down to it: likewise - the legs set for the middle of the bob, not bobbing along with it)
-                var legs = run.Lick || run.Kneel || scene.Stances.Has(on);
-                // (too far to lean to: nothing this frame - no tongue, no licks heard; eased in again from nothing once near)
-                // (a lick: the knees slid in, the body leant in the lick's shape; a bob: leant to its middle, the face down the shaft -
-                // the body rocked for the stroke, the head not nodded)
-                var leant = leaning.To(on, new(goal, facing, w, Legs: legs, Lick: run.Lick, LegsAt: run.Lick ? goal : run.Kneel ? legsAt : null, Paced: run.Lick || run.Kneel,
-                    Stroke: stroke, Nod: nod, Sway: sway, Fresh: run.Lick && fresh));
-                run.Leant = leant;
-                if(!leant) {
-                    if(!run.Lick && LoggingOn) OralBobLog($"the lean failed: {leaning.Miss}");
-                    run.Weight = 0f;
-                    continue;
-                }
-                if(legs) {
-                    ByAddress.MakeRoom(oralLegs, 64, on);
-                    oralLegs[on] = (renderFrame, w);
-                }
-                if(!run.Lick) {
-                    // (a bob: as deep as it's meant to be - the lean to its middle, the face turned down the shaft, leaves
-                    // the mouth a centimetre or so off it along the line: measured once it's been all the way in a moment,
-                    // and the middle moved along the line a little each frame to put it right - slowly: the stroke's own
-                    // wobble about the line evens out)
-                    // (measured where the shaft's bend will find it - not while the knees are still on the way down, and
-                    // from nothing again once crouched or sat otherwise: what was put right was for the body as it was)
-                    var level = crouching.Level(on);
-                    var sat = Seated(on);
-                    if(MathF.Abs(level - run.FixLevel) > 0.01f || sat != run.FixSat) { run.DepthFix = 0f; run.Settled = 0f; run.FixLevel = level; run.FixSat = sat; }
-                    var landed = scene.Stances.Of(on) is not { } stance || !stance.To.Kneel || stance.KneelShown * SmoothStep(Math.Clamp(stance.W, 0f, 1f)) >= 0.99f;
-                    run.Settled = run.Weight >= 1f && landed ? run.Settled + dt : 0f;
-                    if(run.Settled > OralBobFixAfter && DpsHoleWorld(on, 2, run.MouthHole, out var entryNow, out _)) {
-                        var off = Vector3.Dot(entryNow - run.Wanted, run.Along);
-                        if(float.IsFinite(off)) run.DepthFix = Math.Clamp(run.DepthFix - off * MathF.Min(1f, dt / OralBobFixTime), -OralBobFixMost, OralBobFixMost);
-                    }
-                    continue;
-                }
-                // the mouth: ajar, the tongue out the whole lick - waved down and up with each (MouthFace.cs)
-                openMouths.Lick(on, w, run.Set.Tongue, run.Phase);
-                // her clit: drawn a little up her and back down with each lick, a beat behind the lips, and pressed in a
-                // little each time the tongue goes over it (HoleOpen.cs: ApplyClits)
-                var lagged = run.Phase - OralClitLag;
-                var drag = -MathF.Cos(lagged) * MathF.Min(OralClitDragPerMetre * run.Set.LickLength, OralClitDragMost);
-                var press = MathF.Sin(lagged);
-                if(!run.Rim)   // (a rimjob: the mouth's behind - her clit's left alone)
-                    openHoles.LickClit(from, (along * drag - SafeNormal(facing, Vector3.UnitZ) * (press * press * OralClitPress * along.Length())) * w);
-                if(topped && w > 0.5f) mouthSounds.Lick(from, on, Math.Clamp(run.Set.LickSpeed / 100f, 0.2f, 1.5f));
+                PoseOral(key, run, going, dt, sequence);
             } catch(Exception ex) { Log.Warning($"[oral] {ex}"); }
         }
+    }
+
+    private bool AdvanceOral(nint from, nint on, OralRun run, float dt, OralPace? sequence) {
+        // where it is in it: on by as many a minute as set - the top of each lick (halfway round) passed, heard
+        var speed = run.Lick ? run.Set.LickSpeed : run.Set.BobSpeed;
+        // (a bob in the climax's sequence: a little faster as it builds up to coming - some of the speeding up the
+        // rest of it does - and a little slower resting after)
+        if(!run.Lick) {
+            var wanted = sequence?.For(from, on) is { } pace ? 1f + (pace - 1f) * OralSeqShare : 1f;
+            run.Pace += (wanted - run.Pace) * MathF.Min(1f, dt / 0.3f);
+            if(float.IsFinite(run.Pace)) speed *= run.Pace; else run.Pace = 1f;
+        }
+        // (a bob: the shaft's owner coming in the mouth - down to as deep as it's set to go, and held there while
+        // it lasts, the bob stopped; back to bobbing after)
+        if(!run.Lick) run.Come = Math.Clamp(run.Come + (ShaftComingInside(from) ? dt / OralComeDown : -dt / OralComeUp), 0f, 1f);
+        var held = run.Lick ? 0f : SmoothStep(run.Come);
+        var before = run.Phase / (2f * MathF.PI);
+        var after = before + dt * Math.Clamp(speed, 1f, 200f) / 60f * (1f - held);
+        var topped = MathF.Floor(after - 0.5f) > MathF.Floor(before - 0.5f);
+        after -= MathF.Floor(after);
+        run.Phase = float.IsFinite(after) ? after * 2f * MathF.PI : 0f;
+        return topped;
+    }
+
+    private void PoseOral((nint From, nint On) key, OralRun run, bool going, float dt, OralPace? sequence) {
+        var (from, on) = key;
+        var topped = AdvanceOral(from, on, run, dt, sequence);
+        // where the mouth goes
+        Vector3 goal, facing = Vector3.Zero;
+        bool found, inReach = true;
+        // (licking: the lips held on her clit - the head's nod moves them, a flick up her and back down each lick
+        // (a sine: 0 the bottom, 1 the top), a quarter of the lick's length from end to end, centred on it; the
+        // body rocks a little with it - Leaning.LickLean)
+        var nod = Vector3.Zero;
+        var along = Vector3.Zero;
+        var legsAt = Vector3.Zero;
+        var stroke = Vector3.Zero;
+        var sway = 0f;
+        var fresh = run.Weight <= 0f;   // (eased in again from nothing - a lick's reach for her too: Leaning)
+        OralCrouchOwner(from);
+        if(run.Lick) {
+            var s = 0.5f - 0.5f * MathF.Cos(run.Phase);
+            found = run.Rim ? OralRimGoal(from, run, out goal, out facing, out along) : OralLickGoal(from, run, out goal, out facing, out along);
+            nod = along * ((s - 0.5f) * 0.25f * run.Set.LickLength);
+            sway = (2f * s - 1f) * MathF.Min(KissLickSwayPerMetre * run.Set.LickLength, KissLickSwayMost);
+        } else {
+            if(fresh) { run.DepthFix = 0f; run.Settled = 0f; }
+            OralCrouchFirst(on);
+            found = OralBobGoal(from, on, run, fresh, out goal, out inReach, out legsAt, out stroke, out facing);
+        }
+        // (eased in while it's going and in reach - out once it's over, or out of reach)
+        var want = going && found && inReach;
+        run.Found = found; run.InReach = inReach; run.Goal = goal; run.Leant = false;
+        if(!run.Lick && going && !(found && inReach)) OralBobLog(oralBobMiss);
+        run.Weight = Math.Clamp(run.Weight + (want ? 1f : -1f) * dt / (run.Lick || run.Kneel ? OralLickEase : OralEase), 0f, 1f);
+        if(run.Weight <= 0f && !going) { oralRuns.Remove(key); return; }
+        if(!found || run.Weight <= 0.001f) return;
+        var w = SmoothStep(run.Weight);
+        oralPosedOn.Add(on);
+        // (the legs: licking, always down to it as a kiss gets down - standing, she can't be licked without
+        // kneeling; still down on the knees from a kiss: kept there and leant from, not knelt again on top of the
+        // lean after)
+        // (a bob knelt down to it: likewise - the legs set for the middle of the bob, not bobbing along with it)
+        var legs = run.Lick || run.Kneel || scene.Stances.Has(on);
+        // (too far to lean to: nothing this frame - no tongue, no licks heard; eased in again from nothing once near)
+        // (a lick: the knees slid in, the body leant in the lick's shape; a bob: leant to its middle, the face down the shaft -
+        // the body rocked for the stroke, the head not nodded)
+        var leant = leaning.To(on, new(goal, facing, w, Legs: legs, Lick: run.Lick, LegsAt: run.Lick ? goal : run.Kneel ? legsAt : null, Paced: run.Lick || run.Kneel,
+            Stroke: stroke, Nod: nod, Sway: sway, Fresh: run.Lick && fresh));
+        run.Leant = leant;
+        if(!leant) {
+            if(!run.Lick && LoggingOn) OralBobLog($"the lean failed: {leaning.Miss}");
+            run.Weight = 0f;
+            return;
+        }
+        if(legs) {
+            ByAddress.MakeRoom(oralLegs, 64, on);
+            oralLegs[on] = (renderFrame, w);
+        }
+        if(!run.Lick) OralBobDepth(on, run, dt);
+        else FinishOralLick(from, on, run, w, along, facing, topped);
+    }
+
+    private void OralBobDepth(nint on, OralRun run, float dt) {
+        // (a bob: as deep as it's meant to be - the lean to its middle, the face turned down the shaft, leaves
+        // the mouth a centimetre or so off it along the line: measured once it's been all the way in a moment,
+        // and the middle moved along the line a little each frame to put it right - slowly: the stroke's own
+        // wobble about the line evens out)
+        // (measured where the shaft's bend will find it - not while the knees are still on the way down, and
+        // from nothing again once crouched or sat otherwise: what was put right was for the body as it was)
+        var level = crouching.Level(on);
+        var sat = Seated(on);
+        if(MathF.Abs(level - run.FixLevel) > 0.01f || sat != run.FixSat) { run.DepthFix = 0f; run.Settled = 0f; run.FixLevel = level; run.FixSat = sat; }
+        var landed = scene.Stances.Of(on) is not { } stance || !stance.To.Kneel || stance.KneelShown * SmoothStep(Math.Clamp(stance.W, 0f, 1f)) >= 0.99f;
+        run.Settled = run.Weight >= 1f && landed ? run.Settled + dt : 0f;
+        if(run.Settled > OralBobFixAfter && DpsHoleWorld(on, 2, run.MouthHole, out var entryNow, out _)) {
+            var off = Vector3.Dot(entryNow - run.Wanted, run.Along);
+            if(float.IsFinite(off)) run.DepthFix = Math.Clamp(run.DepthFix - off * MathF.Min(1f, dt / OralBobFixTime), -OralBobFixMost, OralBobFixMost);
+        }
+    }
+
+    private void FinishOralLick(nint from, nint on, OralRun run, float w, Vector3 along, Vector3 facing, bool topped) {
+        // the mouth: ajar, the tongue out the whole lick - waved down and up with each (MouthFace.cs)
+        openMouths.Lick(on, w, run.Set.Tongue, run.Phase);
+        // her clit: drawn a little up her and back down with each lick, a beat behind the lips, and pressed in a
+        // little each time the tongue goes over it (HoleOpen.cs: ApplyClits)
+        var lagged = run.Phase - OralClitLag;
+        var drag = -MathF.Cos(lagged) * MathF.Min(OralClitDragPerMetre * run.Set.LickLength, OralClitDragMost);
+        var press = MathF.Sin(lagged);
+        if(!run.Rim)   // (a rimjob: the mouth's behind - her clit's left alone)
+            openHoles.LickClit(from, (along * drag - SafeNormal(facing, Vector3.UnitZ) * (press * press * OralClitPress * along.Length())) * w);
+        if(topped && w > 0.5f) mouthSounds.Lick(from, on, Math.Clamp(run.Set.LickSpeed / 100f, 0.2f, 1.5f));
     }
 
     /// <summary>Bobbing: where the lips go for the mouth to be halfway down the shaft between the bob's two depths - along
