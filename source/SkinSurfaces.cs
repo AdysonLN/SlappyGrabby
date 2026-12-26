@@ -38,7 +38,7 @@ internal static unsafe partial class SkinLibrary {
         DropIdleSurfaces(now);
         if(cloud.Surface != null || cloud.SurfaceBuilding || now - cloud.SurfaceFailedAt < SurfaceRetry) return;
         // (sweeping the mouse over a crowd: not a build for everyone at once)
-        var self = SelfActor()?.Address ?? 0;
+        var self = YourBody();
         if(Volatile.Read(ref surfaceBuilds) > 0 && actor != self && !heldBy(actor)) return;
         var started = false;
         try {
@@ -80,7 +80,7 @@ internal static unsafe partial class SkinLibrary {
     internal static void DropIdleSurfaces(long now) {
         if(now - surfaceDropAt < 1000) return;
         surfaceDropAt = now;
-        var self = SelfActor()?.Address ?? 0;
+        var self = YourBody();
         foreach(var (who, other) in skins.All) {
             if(who == self || other.Surface == null || now - other.SurfaceUsedAt < SurfaceIdle) continue;
             DropSurface(other, "surface: dropped (not asked for in two minutes)");
@@ -284,7 +284,7 @@ internal static unsafe partial class SkinLibrary {
 
     /// <summary>Your own skin's surface note (the dev window), empty while the skin isn't read.</summary>
     internal static string YourSurfaceNote() {
-        if(SelfActor() is not { } self || Skin(self.Address) is not { } cloud) return string.Empty;
+        if(Skin(YourBody()) is not { } cloud) return string.Empty;
         if(cloud.SurfaceNote.Length > 0) return cloud.SurfaceNote;
         return cloud.SurfaceBuilding ? "surface: being built" : "surface: not built yet (built when a hand or the mouse needs it)";
     }

@@ -13,11 +13,16 @@ internal static unsafe partial class SkinLibrary {
     // (what it's told by the rest)
     internal static Func<bool> surfacesOn = () => false;
     internal static Func<nint, bool> heldBy = _ => false;
+    private static Func<nint> yourBody = () => 0;
 
     /// <summary>Before any skin's asked for.</summary>
     /// <param name="surfaces">Whether the skin's wanted as a surface too.</param>
     /// <param name="held">Whether one of your hands holds them (or is reaching to).</param>
-    internal static void UseSkins(Func<bool> surfaces, Func<nint, bool> held) => (surfacesOn, heldBy) = (surfaces, held);
+    /// <param name="you">Who you are right now (in GPose, whoever you act as). 0: nobody.</param>
+    internal static void UseSkins(Func<bool> surfaces, Func<nint, bool> held, Func<nint> you) => (surfacesOn, heldBy, yourBody) = (surfaces, held, you);
+
+    /// <summary>Which body is yours, for the skins and what's measured. 0: none.</summary>
+    internal static nint YourBody() => yourBody();
 
     /// <summary>That one's skin has been let go of: what was made from it goes too, it would keep it.</summary>
     internal static event Action<nint>? SkinDropped;
@@ -25,7 +30,7 @@ internal static unsafe partial class SkinLibrary {
     private const float SkinKeptWithin = 15f;      // (nobody's asked for it in a while: let go of, once they're further from the camera than this)
     private static readonly SkinKeeper<SkinCloud> skins = new(new() {
         Now = () => Environment.TickCount64, Ident = IdentAt, Number = Presence.Number, Worn = Worn, Near = who => Presence.Has(who) && !FarAway(who, SkinKeptWithin),
-        There = who => Presence.Has(who), First = who => heldBy(who) || who == (SelfActor()?.Address ?? 0),
+        There = who => Presence.Has(who), First = who => heldBy(who) || who == YourBody(),
         Read = BeginReading, Changed = SayWornChanged, Dropped = SayDropped,
     });
     private static readonly WornLooks looks = new(Signature, () => Environment.TickCount64, Presence.Number, ByAddress.Map<(string Worn, long At, uint Number)>());
@@ -70,7 +75,7 @@ internal static unsafe partial class SkinLibrary {
     // (the tail too: whoever is there next hasn't one because the last one had)
     private static void SayDropped(nint who) { tailKnown.TryRemove(who, out _); SkinDropped?.Invoke(who); }
     private static void SayWornChanged(nint actor, SkinCloud old, string worn) {
-        if(LoggingOn && actor == (SelfActor()?.Address ?? 0)) Log.Trace("skin", $"yours read again - what's worn changed:\n  was {old.Signature}\n  now {worn}");
+        if(LoggingOn && actor == YourBody()) Log.Trace("skin", $"yours read again - what's worn changed:\n  was {old.Signature}\n  now {worn}");
     }
     /// <summary>The race the character is drawn as (its skeleton: 1801 = Viera woman...) - what the game reshapes models
     /// to. From the drawn body itself, not the character's settings (those can say another race: Glamourer, Mare...). 0: they've gone.</summary>

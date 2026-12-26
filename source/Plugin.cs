@@ -179,7 +179,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             });
         PresenceStart();
         Presence.Gone += who => { if(gposeEditing == who) gposeEditing = 0; };
-        UseSkins(() => config.SurfaceSkin, HeldBy);
+        UseSkins(() => config.SurfaceSkin, HeldBy, () => SelfActor()?.Address ?? 0);
         Presence.Gone += SkinGone;
         Presence.Left += SkinsLeft;
         UseMeasured(new() {

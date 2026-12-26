@@ -179,7 +179,7 @@ internal static unsafe partial class MeasuredBodies {
         measuredFrame++;
         // (yours and your target's: there before they're grabbed - of players, only those you could)
         var target = Client.IsGPosing ? Targets.GPoseTarget : Targets.Target;
-        (measuredSelf, measuredTarget) = (SelfActor()?.Address ?? 0, target?.Address ?? 0);
+        (measuredSelf, measuredTarget) = (YourBody(), target?.Address ?? 0);
         if(measuredSelf != 0) MeasuredAsk(measuredSelf);
         if(target is ICharacter && (target is not IPlayerCharacter || Client.IsGPosing || measuredTold.MayGrab(measuredTarget))) MeasuredAsk(measuredTarget);
         MeasuredAskShot();
@@ -419,9 +419,9 @@ internal static unsafe partial class MeasuredBodies {
     /// <summary>(The body view) how it's going with yours.</summary>
     internal static string MeasuredNote {
         get {
-            if(!measuredTold.Wanted() || SelfActor() is not { } me) return string.Empty;
-            if(!measured.TryGetValue(me.Address, out var m)) return "You: not measured";
-            var person = measuredCrowd?.Find(me.Address);
+            if(!measuredTold.Wanted() || YourBody() is not (var me and not 0)) return string.Empty;
+            if(!measured.TryGetValue(me, out var m)) return "You: not measured";
+            var person = measuredCrowd?.Find(me);
             if(person?.Failure is { } failure) return $"You: couldn't be read: {failure}";
             if(m.Waited > MeasuredWait) return "You: waiting, bones not in sync";
             if(!m.Good || m.Shape is not { } shape) return person is { Measures: null } ? "You: being measured" : "You: not measured";
