@@ -188,6 +188,14 @@ internal sealed partial class Leading(Settings config, Holds holds, HoldPoses ho
         selfJumping = ((CharacterStruct*)self.Address)->IsJumping();
         var control = Control.Instance();
         var moving = speed > 0.4f;
+        UpdateSelfGround(at);
+        selfVelocity = Vector3.Lerp(selfVelocity, selfMoved / dt, 1 - MathF.Exp(-dt * 10));
+        // running when you are: moving with walking off (the game's own walk toggle - not guessed from speed)
+        selfRunning = moving && control != null && !control->IsWalking;
+        return new(at, selfMoved, selfVelocity, moving, dt);
+    }
+
+    private void UpdateSelfGround(Vector3 at) {
         // your own ground (and how far above it you are: jumping - the ones with you go up as much)
         using(perf.Time("lead: ground")) {
             if(!selfGroundKnown || Horizontal(at - selfGroundFrom).Length() > 0.03f || MathF.Abs(at.Y - selfGroundFrom.Y) > 0.05f) {
@@ -197,10 +205,6 @@ internal sealed partial class Leading(Settings config, Holds holds, HoldPoses ho
             }
         }
         selfAboveGround = Math.Clamp(at.Y - selfGround, 0, 4);
-        selfVelocity = Vector3.Lerp(selfVelocity, selfMoved / dt, 1 - MathF.Exp(-dt * 10));
-        // running when you are: moving with walking off (the game's own walk toggle - not guessed from speed)
-        selfRunning = moving && control != null && !control->IsWalking;
-        return new(at, selfMoved, selfVelocity, moving, dt);
     }
 
     private HashSet<nint> ReleaseGone(IPlayerCharacter self) {
