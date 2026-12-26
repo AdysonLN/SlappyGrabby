@@ -48,7 +48,7 @@ internal static class Wire {
         });
         yield return ("follow", h => (h["followingPair"], h["followedOwner"], h["claimCount"], h["letGoCount"]) = (true, Pal.Address, 4, 9));
         yield return ("lead", h => h.Put("led", Pal.Address, Headless.New("LedOne")));
-        yield return ("carry", h => h.Put("carries", Headless.New("CarryOne", ("To", Ident(Pal)), ("Kind", 2), ("Slot", 1), ("Fit", Headless.New("CarryFit", ("Kind", 2), ("Near", true), ("Nudge", new Vector3(.1f, 0, -.05f)), ("Turn", new Vector3(5, -10, 2.5f))))), Headless.New("CarryOne", ("To", Ident(Other)), ("Kind", 12))));
+        yield return ("carry", h => h.Put("carries|carrying.carries", Headless.New("CarryOne", ("To", Ident(Pal)), ("Kind", 2), ("Slot", 1), ("Fit", Headless.New("CarryFit", ("Kind", 2), ("Near", true), ("Nudge", new Vector3(.1f, 0, -.05f)), ("Turn", new Vector3(5, -10, 2.5f))))), Headless.New("CarryOne", ("To", Ident(Other)), ("Kind", 12))));
         // ---- asked, agreed, refused
         yield return ("consent", h => {
             var later = DateTime.UtcNow.AddHours(1);
@@ -63,19 +63,19 @@ internal static class Wire {
         yield return ("asked.yes", h => { Every(h, f => f.FieldType == typeof(bool), _ => true); Hear(h, PalUid, Asks); });
         yield return ("asked.no", h => {
             Hear(h, PalUid, Asks);
-            foreach(var denied in new[] { "carryDenied", "kissDenied", "remoteToyDenied", "dpsDenied" }) h.Put(denied, PalUid, DateTime.UtcNow.AddHours(1));
+            foreach(var denied in new[] { "carryDenied|carrying.carryDenied", "kissDenied", "remoteToyDenied", "dpsDenied" }) h.Put(denied, PalUid, DateTime.UtcNow.AddHours(1));
         });
         // (two of theirs, one said yes to: which, on its own. The other way of being carried, and their tail in hand: so too)
         yield return ("asked.some", h => {
             var me = Ident(Me);
             Hear(h, PalUid, $"{{\"v\":1,\"h\":[],\"dp\":[\"{me}\",0,0],\"dpm\":[[\"{me}\",0,0],[\"{me}\",2,0]],\"cys\":[[\"{me}\",14,0]]}}");
-            foreach(var once in new[] { "dpsOnce", "carryOnce" }) h.Put(once, PalUid);
+            foreach(var once in new[] { "dpsOnce", "carryOnce|carrying.carryOnce" }) h.Put(once, PalUid);
             h.Put("dpsOnceFor", (object)new object[] { PalUid, 0, false });
         });
         yield return ("asked.tail", h => {
             var remote = ((IDictionary)h.Get("remotes")!)[PalUid]!;
             Headless.HandItems(remote).SetValue(Headless.New("HandHold", ("Side", 0), ("Actor", Me.Address), ("Zone", Zone("Tail")), ("TailDrag", true)), 0);
-            h.Put("tailDragOnce", PalUid);
+            h.Put("tailDragOnce|carrying.tailDragOnce", PalUid);
         });
         // (theirs where somebody else is already: one of a pair's two, and all of the other's)
         yield return ("asked.away", h => {

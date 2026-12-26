@@ -112,6 +112,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly FilesAhead filesAhead = new();
     private readonly Grips grips = new();
     private readonly Crouching crouching;
+    private readonly Carrying carrying;
     private readonly CameraZoom cameraZoom;
     private readonly PovHead povHead;
     private readonly PhoneMouse phoneMouse = new();
@@ -191,6 +192,11 @@ public sealed partial class Plugin : IDalamudPlugin {
         store = new SettingsStore(Interface.ConfigFile.FullName, () => actorSettings!.ToSave(), SyncFileNow, line => Log.Error($"{new Instead(line, "[settings] couldn't be saved")}"));
         scene = new Scene(kissStances, handsPosedNow);
         holds = new Holds(RemoteFor, who => led.Remove(who), hold => StartGrip(hold, hold.Part.SurfaceWorld));
+        carrying = new Carrying(mainConfig, scene, holds, remotes, byIdent,
+            new(RemoteFor, IdentOf, NameOf, PairUidHere, who => companions!.PairOfCopy(who), GposeCopyOf, who => companions!.RealOf(who), who => companions!.IsNpcCopy(who), who => companions!.CopyOf(who, swappedOnly: true), LedKey, LocalOne, IsPlayer, SelfRiding, () => NoFollowHere, () => tailDrag?.Name),
+            new(CarryWhitelisted, OnceOn, (remote, name, message) => ConsentPrompt("carry", remote, name, message), AutoPrefMakeForUid,
+                LewdOk, uid => lewdDenied.TryGetValue(uid, out var until) && until > DateTime.UtcNow, LewdAlways, uid => lewdOnce.Add(uid), (uid, until) => lewdDenied[uid] = until),
+            Save, CarryReachLog);
         actorSettings = new ActorSettings(mainConfig, scene, RemoteFor, RebuildStyle);
         weaponFollow = new WeaponFollow(scene, Time, ex => frameLists?.Bones.Say("weapons couldn't be noted", "weapons", ex));
         names = new Names(NameOf, actor => companions!.PairOfCopy(actor), LogActor, LogPair);
@@ -403,7 +409,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         windows.AddWindow(leashWindow);
         balloonWindow = new LeashWindow(this, true);
         windows.AddWindow(balloonWindow);
-        windows.AddWindow(MakeCarryWindow());
+        windows.AddWindow(carrying.MakeCarryWindow());
         gposeWindow = new GposeWindow(this);
         windows.AddWindow(gposeWindow);
         holdHandsWindow = new HoldHandsWindow(this);
@@ -532,7 +538,7 @@ public sealed partial class Plugin : IDalamudPlugin {
 
     /// <summary>Held or carried by you, or on a leash of yours (GPose: on any there).</summary>
     private MeasuredTie MeasuredTied(nint actor) {
-        if(press?.Target.Actor == actor || hands[0]?.Actor == actor || hands[1]?.Actor == actor || CarryInvolves(actor)) return MeasuredTie.Held;
+        if(press?.Target.Actor == actor || hands[0]?.Actor == actor || hands[1]?.Actor == actor || carrying.CarryInvolves(actor)) return MeasuredTie.Held;
         foreach(var (_, line) in poseLeashesNow) if(line.Actor == actor) return MeasuredTie.Leashed;
         return LeashLineOf(actor) != null ? MeasuredTie.Leashed : MeasuredTie.None;
     }

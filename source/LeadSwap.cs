@@ -94,8 +94,8 @@ public sealed partial class Plugin {
     /// <summary>You lead this pair (you pressed last - or nobody has and you're the one holding their hand).</summary>
     private bool ILead(RemotePlayer remote) {
         // (carrying: the one who carries leads - Carry.cs)
-        if(ICarry(remote)) return true;
-        if(CarriesMe(remote)) return false;
+        if(carrying.ICarry(remote)) return true;
+        if(carrying.CarriesMe(remote)) return false;
         // (a leash: the one holding it leads)
         // (each clipped one on the other at once: only the one that was taken - LeashCrossed; yours in free mode: theirs leads)
         if(remote.Owner != 0 && MyLeashOn(remote.Owner) && (!LeashedBy(remote.Owner) || LeashCrossed(remote.Uid))) return true;

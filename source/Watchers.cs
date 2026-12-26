@@ -160,7 +160,7 @@ public sealed partial class Plugin {
         EndKissFromUi();   // (a kiss kept on - the hand lock, a kiss key set to toggle - ends too)
         DpsStopAll();
         lineUps.Cancel(false);
-        CarryStopAll();
+        carrying.CarryStopAll();
         TailDragStop(string.Empty);   // (dragging someone by the tail: over - TailDrag.cs)
         holds.ReleaseAllHands(hands);
         handLock = false;
@@ -190,7 +190,7 @@ public sealed partial class Plugin {
         new("hands on something", _ => holds.ReleaseAllHands(hands)),
         new("leading somebody", _ => { foreach(var l in led.Values) if(!l.Watch) l.Releasing = true; }),
         new("holding hands", _ => (holdHandsMode.On, holdHandsCommand, holdHandsWith) = (false, false, 0)),
-        new("carrying", _ => CarryStop(string.Empty)),
+        new("carrying", _ => carrying.CarryStop(string.Empty)),
         new("the phone", _ => PutPhoneAway()),
         new("a sign", _ => mySign = 0),
         new("props", props.PutAway),   // (what's in the hands: gone. With loose props it would fall)

@@ -1225,7 +1225,7 @@ public sealed partial class Plugin {
                 switch(action.Type) {
                     case 0: plugin.DpsPoseAdd(poseGiver, poseReceiver, action.Hole); break;                      // (the giver's, into the receiver's spot)
                     case 1: plugin.DpsPoseAddHand(poseGiver, poseReceiver, action.Hole, action.Kind); break;      // (the giver's hand, on the receiver)
-                    case 2: plugin.SceneCarryAdd(poseGiver, poseReceiver); break;
+                    case 2: plugin.carrying.SceneCarryAdd(poseGiver, poseReceiver); break;
                     case 3: plugin.GposeHandHold(poseGiver, poseReceiver); break;
                     case 4: plugin.GposeLeashAdd(poseGiver, poseReceiver, false); break;
                     case 5: plugin.GposeLeashAdd(poseGiver, poseReceiver, true); break;

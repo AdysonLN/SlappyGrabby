@@ -8,6 +8,16 @@ using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 namespace GrabbySlappy;
 
 public sealed partial class Plugin {
+    private void CarryReachLog(double now) {
+        // (for the log, while a carry's hands reach for spots: how far each had to go, every couple of seconds)
+        if(scene.Carries.Count > 0 && now - carryLoggedAt > 2 && (carryReachOff[0] + carryReachOff[1] + carryReachOff[2] + carryReachOff[3] + carrySeatMoved) > 0) {
+            carryLoggedAt = now;
+            if(LoggingOn) Log.Debug($"[carry] reach: seat moved {carrySeatMoved:0.000}; carrier L {carryReachOff[0]:0.000} R {carryReachOff[1]:0.000}; carried L {carryReachOff[2]:0.000} R {carryReachOff[3]:0.000} (model units; over {CarryReachMost} of an arm: not reached for)");
+            Array.Clear(carryReachOff);
+            carrySeatMoved = 0;
+        }
+    }
+
     // ---------------------------------------------------------------- the poses (the render hook)
 
     internal sealed class CarrySkeleton {

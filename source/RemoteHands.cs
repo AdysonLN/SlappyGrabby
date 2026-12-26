@@ -63,6 +63,20 @@ public sealed partial class Plugin {
         public bool Balloon;
     }
 
+    internal sealed class CarrySide {
+        public readonly List<(string To, int Kind, int Slot, CarryFit? Fit)> Carries = new();   // whom they carry (each: that character's hash), how, and in which place round them
+        public bool Said;                                   // (you're one of them, and you've been told)
+        public readonly HashSet<string> Accepts = new();    // whose carrying they accept, right now
+        public readonly HashSet<string> Denies = new();
+        public readonly HashSet<string> NotThatWay = new();   // (whose 18+ way of carrying them they haven't said yes to: carried as a bride till they do)
+        public readonly HashSet<string> TailOnly = new(), CarryOnly = new();   // (...of those they accept: only to be dragged by the tail - only to be carried)
+
+        public bool Has(string ident) {
+            foreach(var c in Carries) if(c.To == ident) return true;
+            return false;
+        }
+    }
+
     internal sealed class RemotePlayer {
         public readonly ToySent?[] Toybox = new ToySent?[2];      // (their Toybox toys, by hand - ToyBox.cs)
         public float Drunk, High, Wired;       // (how drunk, how high they are, how much caffeine's in them: RpDrunk.cs)
@@ -127,7 +141,7 @@ public sealed partial class Plugin {
         public nint BoundActor;                              // actual local actor, before any display copy
         public nint Owner;                                   // their character here (0: not around)
         public readonly FightSide Fight = new();             // their side of a fight (Fight.cs)
-        public readonly CarrySide Carry = new();             // whom they carry, whose carrying they accept (Carry.cs)
+        public readonly CarrySide Carry = new();             // whom they carry, whose carrying they accept
         public readonly DpsSide Dps = new();                 // their spots, and whose theirs is in (Dps.cs)
         public readonly Holds.Slots Hands = new();
         public WantedHold?[] Wanted = new WantedHold?[2];
@@ -295,7 +309,7 @@ public sealed partial class Plugin {
     private StateOut MakeStateOut() => new([
         new("hands", HandsState),
         new("leashes", LeashesState),
-        new("carrying", CarryState),
+        new("carrying", carrying.CarryState),
         new("kiss", KissState),
         new("touch", TouchState),
         new("hair", text => { if(config.HairOff) text.Append(",\"nh\":1"); }),   // (your hair: not to be grabbed)
@@ -581,7 +595,7 @@ public sealed partial class Plugin {
         Part("leans", static (_, r, d) => ReceiveLeans(r, d));
         Part("stance", static (_, r, d) => { if(ReadStance(d) is var stood && stood != r.Stance) r.Stance = stood; });
         Part("legs", static (_, r, d) => { if(ReadLegs(d) is var legs && !(legs != null && r.Legs != null && legs[0] == r.Legs[0] && legs[1] == r.Legs[1])) r.Legs = legs; });
-        Part("carrying", static (p, r, d) => p.ReceiveCarry(r, d));
+        Part("carrying", static (p, r, d) => p.carrying.ReceiveCarry(r, d));
         Part("kiss", static (p, r, d) => p.ReceiveKiss(r, d));
         Part("reach", static (_, r, d) => {
             r.GrabCrouch = Int(d, "gc", 0) == 1;
@@ -778,7 +792,7 @@ public sealed partial class Plugin {
         leashOnAt.Remove(uid);
         balloonOnce.Remove(uid);
         balloonOnAt.Remove(uid);
-        ForgetCarry(uid);
+        carrying.ForgetCarry(uid);
         kissOnce.Remove(uid);
         dpsOnce.Remove(uid);
         undressOnce.Remove(uid);

@@ -8,6 +8,15 @@ namespace GrabbySlappy;
 // What every yes and no goes by, whatever it's about: one question at a time, a "once" that outlasts a blink, the defaults, whom
 // nothing lands on.
 public sealed partial class Plugin {
+    private bool CarryWhitelisted(string uid) => ConsentFor(uid, static p => p.CarryOk, static a => a.CarryOk, config.DefCarryOk);
+
+    /// <summary>What you've set for someone: a pair's own ticks - an auto pair's - and for anyone you've set nothing for
+    /// yet, your default (the cog's Consent tab).</summary>
+    private bool ConsentFor(string uid, Func<SyncPair, bool> pair, Func<AutoPairPref, bool> auto, bool unset) {
+        foreach(var p in config.SyncPairs) if(p.Uid == uid) return pair(p);
+        return AutoPrefForUid(uid) is { } known ? auto(known) : unset;
+    }
+
     // ---------------------------------------------------------------- one question at a time
 
     private sealed class ConsentWait {
@@ -68,7 +77,7 @@ public sealed partial class Plugin {
 
     private void KeepOnce(string uid, RemotePlayer remote) {
         if(remote.Ident.Length == 0 || !config.Enabled || !Client.IsLoggedIn) return;   // (turned off, logged out: over)
-        var once = CarryOnceFor(uid);
+        var once = carrying.CarryOnceFor(uid);
         var kept = new OnceKept(remote.Ident, (ushort)Client.TerritoryType, clock.Elapsed.TotalSeconds, handsOnce.Contains(uid), leashOnce.Contains(uid), balloonOnce.Contains(uid),
             once.Carry, once.Tail, dpsOnce.Contains(uid), kissOnce.TryGetValue(uid, out var till) ? till : null,
             dpsOnceFor.Where(d => d.Uid == uid).Select(d => (d.Spot, d.Bottom)).ToArray(), lewdOnce.Contains(uid));
@@ -94,7 +103,7 @@ public sealed partial class Plugin {
         if(had.Hands) { handsOnce.Add(uid); handsJoinedAt[uid] = now; }
         if(had.Leash) { leashOnce.Add(uid); leashOnAt[uid] = now; }
         if(had.Balloon) { balloonOnce.Add(uid); balloonOnAt[uid] = now; }
-        RestoreCarryOnce(uid, had.Carry, had.Tail);
+        carrying.RestoreCarryOnce(uid, had.Carry, had.Tail);
         if(had.Dps) { dpsOnce.Add(uid); OnceOn('d', uid, true); foreach(var (spot, bottom) in had.DpsFor) dpsOnceFor.Add((uid, spot, bottom)); }
         if(had.Lewd && (had.Carry || had.Leash)) lewdOnce.Add(uid);
         if(had.Kiss is { } till) kissOnce[uid] = till;
@@ -125,7 +134,8 @@ public sealed partial class Plugin {
 
     // ---------------------------------------------------------------- an auto pair's choices, and the defaults
 
-    private const int OwnHands = 1, OwnLeash = 2, OwnCarry = 4, OwnKiss = 8, OwnUndress = 16, OwnDps = 32, OwnTouch = 64;
+    private const int OwnHands = 1, OwnLeash = 2, OwnKiss = 8, OwnUndress = 16, OwnDps = 32, OwnTouch = 64;
+    internal const int OwnCarry = 4;
 
     private int DiffersFromDefaults(AutoPairPref p) {
         var c = mainConfig;

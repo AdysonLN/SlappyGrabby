@@ -616,7 +616,7 @@ public sealed partial class Plugin {
     /// in front of you.</summary>
     private void ChangePose() {
         // carrying (or carried): the next way of carrying (Carry.cs)
-        if(NextCarryPose()) return;
+        if(carrying.NextCarryPose()) return;
         // (handcuffs go with it: pulled along behind you - cuffed in front of them; walked in front of you - behind their back)
         if(leashLines.Count > 0 || leashCarry) {
             config.LeashMode = config.LeashMode switch { 0 => 1, 1 => 2, _ => 0 };
@@ -747,7 +747,7 @@ public sealed partial class Plugin {
     private void LeashCommand(string? skin) {
         // (GPose: the leashes window - who holds one and who's on it picked there)
         if(Client.IsGPosing) { leashWindow.IsOpen = true; return; }
-        if(CarryCount > 0 && !leashCarry) { Say("[Slappy & Grabby] no leash while you carry someone - put them down first (/slappy carry)."); return; }
+        if(carrying.CarryCount > 0 && !leashCarry) { Say("[Slappy & Grabby] no leash while you carry someone - put them down first (/slappy carry)."); return; }
         if(leashCarry) { ToggleLeash(null); return; }
         if(skin != null) {
             foreach(var (id, name, _) in LeashSkins)
@@ -890,7 +890,7 @@ public sealed partial class Plugin {
     /// <summary>This pair has you on one of their leashes.</summary>
     private bool LeashedBy(nint actor) {
         if(Objects.LocalPlayer is not { } self || RemoteFor(actor) is not { } remote) return false;
-        if(CarriesMe(remote)) return true;   // (carried by them: led just the same - Carry.cs)
+        if(carrying.CarriesMe(remote)) return true;   // (carried by them: led just the same - Carry.cs)
         foreach(var line in remote.LeashLines) if(line.Actor == self.Address && (remote.LeashMode != 2 || line.Balloon)) return true;   // (free mode: on it, but not led by it - a balloon always is)
         return false;
     }

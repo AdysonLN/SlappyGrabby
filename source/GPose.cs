@@ -188,7 +188,7 @@ public sealed partial class Plugin {
                 if(gposeOpenedDps) dpsWindow.IsOpen = false;   // (up only for GPose: away with it)
                 gposeOpenedDps = false;
                 heartForced = gposeHeartWas;
-                ClearScene();
+                carrying.ClearScene();
                 sceneHoldPicks.Clear();
                 gposeWindow.IsOpen = false; GposeClear(); handLock = gposeLockWas; GposeGiveHandsBack(); GposeSceneLeave();
             }

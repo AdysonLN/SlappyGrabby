@@ -265,6 +265,7 @@
   CameraZoom
   CammyFreeCam
   CarryData
+  Carrying
   CleanOf
   Companions
   Contact
@@ -625,7 +626,6 @@
   ArmAnswers.cs
   Balloon.cs
   BodyView.cs
-  Carry.cs
   CharacterSigns.cs
   Climax.cs
   ClimaxCapture.cs
@@ -909,6 +909,8 @@ plain data, what is known of a skeleton, a body or a skin (docs/refactor/archite
 plain data, handed from one to another:
   ActorLook
   BodyRoom
+  Carrying.CarryFit
+  Carrying.SceneCarry
   CumStrand
   DripPool
   FaceMood
@@ -935,4 +937,5 @@ plain data, handed from one to another:
   ToySent
   StringPhysics.StringBit
 plain data, kept by the one class it stands in, which nobody else sees:
+  Carrying.CarryOne
   StandIns.StandIn

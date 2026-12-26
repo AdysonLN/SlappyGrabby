@@ -219,7 +219,7 @@ internal static class Program {
         Hears("{\"v\":1,\"h\":[],\"rpo\":[2,1,0,10,0.2]}");
         Frame();
         Check("a pair says so: they're out, and only they're guarded", Out(Pal) && Guarded(Pal) && !Out(Me) && !Guarded(Me));
-        Check("...and nobody carries them the one way", !(bool)h.Call("CarryKindOk", Kind("UpsideDown"), Me.Address, Pal.Address)! && (bool)h.Call("CarryKindOk", 0, Me.Address, Pal.Address)!);
+        Check("...and nobody carries them the one way", !(bool)h.Call("CarryKindOk|carrying.CarryKindOk", Kind("UpsideDown"), Me.Address, Pal.Address)! && (bool)h.Call("CarryKindOk|carrying.CarryKindOk", 0, Me.Address, Pal.Address)!);
         Hears("{\"v\":1,\"h\":[],\"rpo\":[0,0.4]}");
         Frame();
         Check("...and up again", !Out(Pal) && !Guarded(Pal) && MathF.Abs((float)Headless.Field(Remote.GetType(), "OutWave")!.GetValue(Remote)! - .4f) < 1e-4f);
@@ -237,12 +237,12 @@ internal static class Program {
         Drunk();
         h.Put(Headless.OwnHands, Headless.New("HandHold", ("Side", 0), ("Actor", Pal.Address), ("Zone", 0)), Headless.New("HandHold", ("Side", 1), ("Actor", Pal.Address), ("Zone", 0)));
         (h["kissMine"], h["mySign"], h["phoneUp"], h["holdHandsCommand"]) = (new object[] { Pal.Address, 1234 }, 3, true, true);
-        h.Put("carries", Headless.New("CarryOne", ("To", "x"), ("Target", Pal.Address)));
+        h.Put("carries|carrying.carries", Headless.New("CarryOne", ("To", "x"), ("Target", Pal.Address)));
         h.Put("led", Pal.Address, Headless.New("LedOne"));
         Check("too drunk: down", Down(), Stage);
         Check("nothing's started by you any more, nor with anybody", Out(Me) && Guarded(Me) && Guarded(Pal) && !Out(Pal));
         Check("your hands are let go of", ((Array)h.Get(Headless.OwnHands)!).Cast<object?>().All(o => o == null || (bool)Headless.Field(o.GetType(), "Releasing")!.GetValue(o)!));
-        Check("no kiss, no sign, no phone, nobody carried or led", h.Get("kissMine") == null && (int)h.Get("mySign")! == 0 && !(bool)h.Get("phoneUp")! && ((ICollection)h.Get("carries")!).Count == 0
+        Check("no kiss, no sign, no phone, nobody carried or led", h.Get("kissMine") == null && (int)h.Get("mySign")! == 0 && !(bool)h.Get("phoneUp")! && ((ICollection)h.Get("carries|carrying.carries")!).Count == 0
             && !(bool)h.Get("holdHandsCommand")! && ((IDictionary)h.Get("led")!).Values.Cast<object>().All(l => (bool)Headless.Field(l.GetType(), "Releasing")!.GetValue(l)!));
         Check("pairs are told", Said().StartsWith(",\"rpo\":[1,", StringComparison.Ordinal), Said());
         Frame(300);

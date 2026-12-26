@@ -43,17 +43,17 @@ public sealed partial class Plugin {
     private void UpdateCarry() {
         var dt = Math.Clamp(Dalamud.Bindings.ImGui.ImGui.GetIO().DeltaTime, 0.001f, 0.1f);
         var now = clock.Elapsed.TotalSeconds;
-        if(Objects.LocalPlayer is not { } self) { CarryWithoutPlayer(); return; }
+        if(Objects.LocalPlayer is not { } self) { carrying.CarryWithoutPlayer(); return; }
         var mine = MyIdent();
         var off = !config.Enabled || NoFollowHere;   // (GPose: carried on, on the GPose actors - CarryShown)
         using var lent = Spare.List(out List<ActiveCarry> active);
-        FindMyCarries(self.Address, mine, off, now, active);
-        var pairs = FindPairCarries(self.Address, mine, off, active);
-        FindSceneCarries(active);
-        var tail = !off && pairs.Asking.Length == 0 ? TailDragAsking(self.Address) : string.Empty;
-        CarryAnswers(self.Address, mine, pairs, tail);
+        carrying.FindMyCarries(self.Address, mine, off, now, active);
+        var pairs = carrying.FindPairCarries(self.Address, mine, off, active);
+        carrying.FindSceneCarries(active);
+        var tail = !off && pairs.Asking.Length == 0 ? carrying.TailDragAsking(self.Address) : string.Empty;
+        carrying.CarryAnswers(self.Address, mine, pairs, tail);
         if(kissAsking.Length > 0) DrawKissPrompt();
-        EaseCarries(self.Address, now, dt, active);
+        carrying.EaseCarries(self.Address, now, dt, active);
     }
 
     /// <summary>(The bone update) the one clean-up there is: each of the liquids lets go of its own.</summary>

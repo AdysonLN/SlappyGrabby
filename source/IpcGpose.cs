@@ -113,7 +113,7 @@ public sealed partial class Plugin {
             else if(DpsPoseRim(giver, receiver, hole)) Add(new IpcLink { Doer = receiver, Other = giver, Dps = one }, 6);
             else Add(new IpcLink { Doer = giver, Other = receiver, Dps = one }, 0, hole);
         }
-        foreach(var c in SceneCarries) Add(new IpcLink { Doer = c.Carrier, Other = c.Carried, Carry = c, Kind = c.Way }, 2);
+        foreach(var c in carrying.SceneCarries) Add(new IpcLink { Doer = c.Carrier, Other = c.Carried, Carry = c, Kind = c.Way }, 2);
         // (a hand just asked for: there already - it's taken at the next bone update)
         foreach(var (giver, receiver) in GposeHandHolds().Select(h => (h.Giver, h.Receiver)).Concat(gposeHandAsks).Distinct().ToList())
             Add(new IpcLink { Doer = giver, Other = receiver, Kind = SceneHoldPick(giver, receiver) }, 3);
@@ -158,8 +158,8 @@ public sealed partial class Plugin {
                 full = dpsPose.Count >= 16;
                 break;
             case 2:
-                SceneCarryAdd(doer, other, kind);
-                full = SceneCarryFull;
+                carrying.SceneCarryAdd(doer, other, kind);
+                full = carrying.SceneCarryFull;
                 break;
             case 3:
                 SceneHoldPickSet(doer, other, kind);
@@ -190,7 +190,7 @@ public sealed partial class Plugin {
     private void IpcLinkEnd(IpcLink link) {
         switch(link.Type) {
             case 0 or 1 or 6: dpsPose.Remove(link.Dps); break;
-            case 2: SceneCarryRemove(link.Doer, link.Other); break;
+            case 2: carrying.SceneCarryRemove(link.Doer, link.Other); break;
             case 3:
                 // (asked for and not taken yet: not taken)
                 for(var n = gposeHandAsks.Count; n > 0 && gposeHandAsks.TryDequeue(out var ask); n--) if(ask != (link.Doer, link.Other)) gposeHandAsks.Enqueue(ask);

@@ -50,8 +50,8 @@ public sealed partial class Plugin {
         if(NoFollowHere || Client.IsGPosing) { Say("[Slappy & Grabby] no dragging by the tail in a duty, PvP or GPose."); return; }
         if(SelfRiding()) { Say("[Slappy & Grabby] not from a mount."); return; }
         // (carrying, or asked to - your arms are the carry's - or carried; them on your leash, you on theirs: not this as well)
-        if(CarryCount > 0) { Say("[Slappy & Grabby] not while you carry someone (or have asked to) - put them down first."); return; }
-        if(CarriedBy != 0) { Say("[Slappy & Grabby] not while you're carried."); return; }
+        if(carrying.CarryCount > 0) { Say("[Slappy & Grabby] not while you carry someone (or have asked to) - put them down first."); return; }
+        if(carrying.CarriedBy != 0) { Say("[Slappy & Grabby] not while you're carried."); return; }
         if(MyLeashOn(who)) { Say($"[Slappy & Grabby] {NameOf(who)} is on your leash - take it off first."); return; }
         if(LeashedBy(who)) { Say($"[Slappy & Grabby] you're on {NameOf(who)}'s leash."); return; }
         unsafe { if(IsMinion(who) || Pose(who, out _) == null) { Say("[Slappy & Grabby] only someone with a body like yours can be dragged by the tail."); return; } }
@@ -59,7 +59,7 @@ public sealed partial class Plugin {
         var pair = !LocalOne(who) && IsPlayer(who);
         if(pair && RemoteFor(who) is not { Owner: not 0 }) { Say("[Slappy & Grabby] other players: only your pairs can be dragged by the tail."); return; }
         if(TouchRefused(who)) { Say($"[Slappy & Grabby] {NameOf(who)} has Touch off for you - no hand of yours lands on them."); return; }
-        var shown = CarryShown(who);   // (the one drawn for them: a copy, if one stands in)
+        var shown = carrying.CarryShown(who);   // (the one drawn for them: a copy, if one stands in)
         if(!HasTailMesh(shown)) {
             // (their skin not read yet: nothing known of a tail - asked for just now)
             if(Skin(shown) == null && !tailKnown.ContainsKey(shown)) Say($"[Slappy & Grabby] can't see {NameOf(who)}'s tail yet - try again in a moment.");
@@ -141,7 +141,7 @@ public sealed partial class Plugin {
         }
         if(Objects.LocalPlayer is not { } self) { TailDragStop(string.Empty); return; }
         if(!config.Enabled || NoFollowHere) { TailDragStop("let go of their tail."); return; }
-        if(CarryingNow) { TailDragStop("you carry someone now - you let go of their tail."); return; }
+        if(carrying.CarryingNow) { TailDragStop("you carry someone now - you let go of their tail."); return; }
         var now = clock.Elapsed.TotalSeconds;
         if(Root(self.Address, out var here, out _, out _) && Root(hold.Actor, out var there, out _, out _)) {
             if(Vector3.Distance(here, there) > TailDragFar) {
@@ -169,7 +169,7 @@ public sealed partial class Plugin {
     private bool TailDragAgreed(RemotePlayer remote) {
         if(remote.Owner == 0 || Objects.LocalPlayer is not { } self) return false;
         if(MyTailDragOn(remote.Owner, false) != null && remote.Carry.Accepts.Contains(MyIdent()) && !remote.Carry.CarryOnly.Contains(MyIdent())) return true;
-        return DragsMyTail(remote, self.Address, false) && TailDragAccepted(remote.Uid);
+        return DragsMyTail(remote, self.Address, false) && carrying.TailDragAccepted(remote.Uid);
     }
 
     /// <summary>How far along their tail its D bone is (0 base .. 1 tip, as the hand's grip counts it: along the chain's

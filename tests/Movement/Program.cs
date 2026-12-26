@@ -174,7 +174,7 @@ namespace GrabbySlappy.Tests {
             h["followingPair"] = true;
             Check("...following and in a fight with it", Now() == "Following, Phone, Fight", Now());
             h["phoneUp"] = h["fightOn"] = h["followingPair"] = false;
-            h.Put("carries", Headless.New("CarryOne", ("On", true)));
+            h.Put("carries|carrying.carries", Headless.New("CarryOne", ("On", true)));
             Check("...carrying alone", Now() == "Carrying", Now());
         }
 

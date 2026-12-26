@@ -213,7 +213,7 @@ public sealed partial class Plugin {
         // (free mode: nobody on a leash is led - they go their own way, as you do)
         foreach(var line in leashLines) if(!FreeFor(line) && !IsCompanion(line.Actor)) holding.Add(LedKey(line.Actor));   // (a minion on the leash goes its own way)
         // (the pair you carry: at your feet, wherever you go - Carry.cs)
-        CarryLed(holding);
+        carrying.CarryLed(holding);
         // a synced pair: led by you only while you lead (whoever pressed a movement key last - LeadSwap.cs) - following
         // them, they're placed by what they send; and one who holds your hand is led by you too, while you lead
         // (a pair: walking hand in hand only once it's agreed - HandConsent.cs)
@@ -244,7 +244,7 @@ public sealed partial class Plugin {
             var onLeash = MyLeashOn(who);   // (on your leash: they walk behind you, off to the side - Leash.cs)
             // (carried by you: what's seen of them hangs on you - Carry.cs; their own character keeps just in front of
             // you, facing you: where they'll stand once put down, not inside you)
-            var carrySlot = CarrySlotOf(who);
+            var carrySlot = carrying.CarrySlotOf(who);
             var carriedNow = carrySlot >= 0;
             if(carriedNow) { natural = 0.75f; closer = 0.75f; }
             // (both hands picked just now - the window, /slappy cpose: face to face at once, standing too)
@@ -1183,7 +1183,7 @@ public sealed partial class Plugin {
 
     /// <summary>Hands on one character moved onto another (the NPC and its copy): the spot found again on the new one.</summary>
     private void Retarget(nint from, nint to) {
-        CarryRetarget(from, to);
+        carrying.CarryRetarget(from, to);
         foreach(var h in hands)
             if(h != null && h.Actor == from) {
                 h.Actor = to;

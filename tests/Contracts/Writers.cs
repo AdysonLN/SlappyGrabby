@@ -53,11 +53,11 @@ internal static class Writers {
 
         // ---- one that throws
         wrong = new();
-        h.Put("carries", Headless.New("CarryOne", ("To", "INVENTED"), ("Kind", 2), ("Slot", 1)));
+        h.Put("carries|carrying.carries", Headless.New("CarryOne", ("To", "INVENTED"), ("Kind", 2), ("Slot", 1)));
         var first = Next(h);
-        var carries = h.Get("carries");
+        var carries = h.Get("carries|carrying.carries");
         var before = h.Errors.Count;
-        (h["carries"], h["HairOff"]) = (null, true);
+        (h["carries|carrying.carries"], h["HairOff"]) = (null, true);
         var second = Next(h);
         h["letGoCount"] = 77;
         var third = Next(h);
@@ -65,15 +65,15 @@ internal static class Writers {
         if(second.GetValueOrDefault("cys") != first["cys"]) wrong.Add($"its words: {second.GetValueOrDefault("cys", "gone")}, not {first["cys"]}");
         if(second.GetValueOrDefault("nh") != "1" || third.GetValueOrDefault("lg") != "77") wrong.Add("what others say afterwards isn't there");
         if(h.Errors.Count - before != 1) wrong.Add($"said {h.Errors.Count - before} times");
-        h["carries"] = carries;
-        h.Put("carries");
+        h["carries|carrying.carries"] = carries;
+        h.Put("carries|carrying.carries");
         h["letGoCount"] = 78;
         if(Next(h).ContainsKey("cys")) wrong.Add("right again, and still what it was");
         // (somebody else by now: nothing of the last one's)
-        h.Put("carries", Headless.New("CarryOne", ("To", "INVENTED"), ("Kind", 2), ("Slot", 1)));
+        h.Put("carries|carrying.carries", Headless.New("CarryOne", ("To", "INVENTED"), ("Kind", 2), ("Slot", 1)));
         h["letGoCount"] = 79;
         if(!Next(h).ContainsKey("cys")) wrong.Add("nothing carried again");
-        h["carries"] = null;
+        h["carries|carrying.carries"] = null;
         h.Call("ResetSyncSession");
         if(h.Call("stateOut.Write", 0)!.ToString()!.Contains("INVENTED")) wrong.Add("another connection is told what the last one was");
         check("one that can't be put together stays as it last was, the rest goes on", wrong, "so it does");

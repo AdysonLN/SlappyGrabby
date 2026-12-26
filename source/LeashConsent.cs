@@ -41,7 +41,7 @@ public sealed partial class Plugin {
     /// agreed as carrying is: your Carry tick, not the leash's.</summary>
     private bool IAcceptLeash(string uid, bool balloon) {
         if(LeashSlipped(uid) || LeashCrossed(uid)) return false;
-        return balloon ? CarryAccepted(uid) || balloonOnce.Contains(uid) : LeashWhitelisted(uid) || leashOnce.Contains(uid);
+        return balloon ? carrying.CarryAccepted(uid) || balloonOnce.Contains(uid) : LeashWhitelisted(uid) || leashOnce.Contains(uid);
     }
 
     /// <summary>Each clipped a leash on the other at the same moment, and they took yours: theirs isn't taken, or neither
@@ -101,7 +101,7 @@ public sealed partial class Plugin {
     /// <summary>Walking together with this pair is agreed - hand in hand, or on a leash (theirs on you, or yours on them).</summary>
     private bool WalkAgreed(RemotePlayer remote) {
         if(HandsAgreed(remote)) return true;
-        if(ICarry(remote) || CarriesMe(remote)) return true;   // (carrying: said yes to - Carry.cs)
+        if(carrying.ICarry(remote) || carrying.CarriesMe(remote)) return true;   // (carrying: said yes to - Carry.cs)
         if(TailDragAgreed(remote)) return true;                 // (dragged by the tail: said yes to as carrying is - TailDrag.cs)
         if(remote.Owner == 0 || Objects.LocalPlayer is not { } self) return false;
         foreach(var line in remote.LeashLines) if(line.Actor == self.Address) return true;   // (only there once you accepted)

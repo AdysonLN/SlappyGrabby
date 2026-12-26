@@ -25,7 +25,7 @@ public sealed partial class Plugin {
         if(climaxPressed) ClimaxCommand();
         if(cumPressed) CumCommand();
         if(cumAimPressed) CumAimCommand();
-        if(carryPressed) CarryCommand();
+        if(carryPressed) carrying.CarryCommand();
         if(tailDragPressed) TailDragCommand();
         if(leashPressed) LeashCommand(null);
         if(hugPressed) HugCommand();

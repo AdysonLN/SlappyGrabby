@@ -85,3 +85,4 @@ global using static GrabbySlappy.PhoneButtons;
 global using static GrabbySlappy.DuoRules;
 global using static GrabbySlappy.Toggles;
 global using static GrabbySlappy.WindowScale;
+global using static GrabbySlappy.Carrying;

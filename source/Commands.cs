@@ -102,7 +102,7 @@ public sealed partial class Plugin {
                 case Verb.Leash: LeashCommand(rest.Length == 0 ? null : rest); return;
                 case Verb.Phone: PhoneCommand(); return;
                 case Verb.ChangePose: ChangePose(); return;
-                case Verb.Carry: CarryCommand(); return;
+                case Verb.Carry: carrying.CarryCommand(); return;
                 case Verb.Tail: TailDragCommand(); return;
                 case Verb.Kiss: KissCommand(); return;
                 case Verb.Sync: lineUps.SyncAll(); return;
@@ -242,7 +242,7 @@ public sealed partial class Plugin {
     }
 
     private void CarriesCommand() {
-        if(CarryCount > 0) ToggleCarryWindow();
+        if(carrying.CarryCount > 0) carrying.ToggleCarryWindow();
         else Say("[Slappy & Grabby] you aren't carrying anyone.");
     }
 
