@@ -202,7 +202,7 @@ internal sealed unsafe class SkinNow(SkinMoves moves) {
         var body = BodyFor(actor);
         var pre = body.PreTurns.Next(model->Length);
         for(var i = 0; i < pre.Length; i++) {
-            body.WasHidden(i, pre.Length, PovHidden(pose, i));
+            if(PovHidden(pose, i)) body.Hidden(i, pre.Length, renderFrame);
             var t = (*model)[i];
             pre[i] = ToMatrix(ToVector(t.Translation), new Quaternion(t.Rotation.X, t.Rotation.Y, t.Rotation.Z, t.Rotation.W), ToVector(t.Scale));
         }
@@ -278,6 +278,7 @@ internal sealed unsafe class SkinNow(SkinMoves moves) {
         if(old != null && old.Length == delta.Length)
             for(var i = 0; i < delta.Length; i++) if(!body.WasHidden(i)) delta[i] = Matrix4x4.Lerp(old[i], delta[i], 0.5f);
         body.Delta = delta;
+        body.DeltaFrame = renderFrame;
     }
 
     /// <summary>Cancels Customize+'s turns on an arm (each bone's own, carried down the chain) - only its turns: its

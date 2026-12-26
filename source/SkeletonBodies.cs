@@ -26,12 +26,13 @@ internal sealed partial class Body {
     public readonly Turns<hkQsTransformf> DrawnTurns = new();
     public Rig? PreRig;                        // (...and of which skeleton: another one can be at the same place by the time it's drawn)
     public int PreFrame = -10;                 // (the frame Pre was last taken)
-    private bool[] hiddenBefore = [];          // (...and which bones were your hidden head's as drawn the frame before)
-    /// <summary>What was measured last of that bone is of your head hidden in first person, down in the neck: nothing to ease a new measure out of.</summary>
-    public bool WasHidden(int bone) => bone < hiddenBefore.Length && hiddenBefore[bone];
-    public void WasHidden(int bone, int bones, bool hidden) {
-        if(hiddenBefore.Length != bones) hiddenBefore = new bool[bones];
-        hiddenBefore[bone] = hidden;
+    public int DeltaFrame = -10;               // (the frame Delta was last measured)
+    private int[] hiddenAt = [];               // (...and by bone, the frame it was last your hidden head's as Pre was taken)
+    /// <summary>What was measured last of that bone may be of your head hidden in first person, down in the neck: nothing to ease a new measure out of.</summary>
+    public bool WasHidden(int bone) => bone >= 0 && bone < hiddenAt.Length && DrawnBone.WasHidden(hiddenAt[bone], DeltaFrame);
+    public void Hidden(int bone, int bones, int frame) {
+        if(hiddenAt.Length != bones) System.Array.Fill(hiddenAt = new int[bones], int.MinValue);
+        hiddenAt[bone] = frame;
     }
     public readonly LegsDrawn Legs = new();    // (posed legs: as left at the very end of the bone update, as drawn - KissLegs.cs)
     public hkQsTransformf[]? Drawn;            // (the bones exactly as drawn last frame - after Customize+ & co)
@@ -171,6 +172,8 @@ internal static unsafe partial class Skeletons {
 
     internal static Matrix4x4 DeltaOf(Body body, int index) {
         var delta = body.Delta;
+        // (not measured since your head was hidden: down in the neck, long after it's seen again)
+        if(renderFrame - body.DeltaFrame > 1 && body.WasHidden(index)) return Matrix4x4.Identity;
         return delta != null && index >= 0 && index < delta.Length ? delta[index] : Matrix4x4.Identity;
     }
 }

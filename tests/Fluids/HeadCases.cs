@@ -71,6 +71,12 @@ internal static unsafe class HeadCases {
         var after = Enumerable.Range(0, 20).Select(_ => Frame(false)).ToArray();
         Check("...and doesn't slide out of the neck once it's seen again", after.All(f => f.Head < Moved.Y + .001f && f.Arm < .001f), string.Join(" ", after.Select(f => $"{f.Head:0.000}")));
         Check("...Customize+'s on it again a frame later", after.Skip(1).All(f => f.Head < .001f), string.Join(" ", after.Select(f => $"{f.Head:0.000}")));
+        // (nobody measured from in first person till long after: what was measured last is of the hidden head still)
+        for(var i = 0; i < 20; i++) Frame(true);
+        hidden.Clear();
+        h["renderFrame"] = frame += 50;
+        var later = Enumerable.Range(0, 20).Select(_ => Frame(false)).ToArray();
+        Check("...nor when it's asked for again only later", later.All(f => f.Head < Moved.Y + .001f && f.Arm < .001f) && later.Skip(1).All(f => f.Head < .001f), string.Join(" ", later.Select(f => $"{f.Head:0.000}")));
     }
 
     [UnmanagedCallersOnly] private static nint Synced(hkaPose* pose) => (nint)(&pose->ModelPose);
