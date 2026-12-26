@@ -1,6 +1,6 @@
 # Decisions
 
-What was decided in the refactor, why, what was turned down, and what follows for your code. State: 2026-12-26, `main` at 8e5f41e. Start with [README.md](README.md).
+What was decided in the refactor, why, what was turned down, and what follows for your code. State: 2026-12-26, `main` at 2d3d9c6. Start with [README.md](README.md).
 
 Everything here is on `main` unless it stands under a heading that says "planned".
 
@@ -233,6 +233,12 @@ Commits 6bc9518, bfb154e to 2a994e3, 61a405a to 3f23d2e, `OwnObjects.cs`, `OwnOb
 | Who makes a character gets an `Own`, not an index and an address (c298b00) | Each feature compared the two by itself, and in its own way. Now one place says there, going or gone |
 | Once seen gone, an `Own` stays gone | The next character in that slot is at the same address. Without this the old one would seem to be back |
 | A Penumbra collection and a look's files go only after the character (52bb42f) | It is still drawn with them for 0.3 s. And Penumbra fills a new collection in its next tick: one deleted before that gave "no cache exists" |
+| When Penumbra has started again an actor's look begins anew from its mods: collection, mods, lent animations, one redraw, then what Glamourer and Customize+ do (b3a947a) | Everything made in Penumbra for a while is gone with it. The way a look is first put on is there already and does it all in order. The price: all actors' mods are given in the one frame after Penumbra is back. How long that is with several isn't measured |
+| An actor then gets our collection even if somebody else had given it a temporary one (b3a947a) | That one is gone as ours is. One given to it for good is under ours, as it was |
+| After Glamourer or Customize+ only their part is put on again (0d0e7af) | Penumbra still has its own. A collection somebody gave the actor since is left on it |
+| The first look at whether an actor still has its collection is never skipped (2d3d9c6) | It is the only one that gives it back. Glamourer starting within about a second of Penumbra, as when both are updated, had left it out |
+| Copies are only linked again to whom they're a copy of, not redrawn (27ec39c) | Penumbra keeps that link in memory only. Whether they keep the mods shows at their next redraw |
+| Glamourer's and Customize+'s start is taken from Dalamud's list of plugins (0d0e7af) | Customize+ doesn't say it itself. One way does for both |
 | `OnceGone` waits for everybody let go of so far, not for one character | One collection can be on several stand-ins. It costs at most a moment more |
 | What is under a copy is written only on the game version it is known for (e85ac5b) | They are bare offsets. On another version they may be anything, and wrong footsteps are the smaller harm. Which version they were found on wasn't recorded, so it is the one of the day of the check, 2026.11.25.0000.0000. On it they lie inside the character's `MoveController`; what they mean there wasn't looked at again |
 

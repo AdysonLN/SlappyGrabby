@@ -1,6 +1,6 @@
 # Architecture after the refactor (stages 0 to 2, and 3.1 to 3.6)
 
-This describes `main` at **8e5f41e**. Where this text and the code differ, the code is right.
+This describes `main` at **2d3d9c6**. Where this text and the code differ, the code is right.
 
 Start with [README.md](README.md). Not repeated here: why ([decisions.md](decisions.md)), each fix ([fixes.md](fixes.md)), numbers ([performance.md](performance.md)), bringing a branch over and how to add things ([porting.md](porting.md)), the suites and game checks ([testing.md](testing.md)).
 
@@ -27,7 +27,7 @@ Contents:
 - Merge `7997df4` brings in the last upstream commit, which only changed `repo.json`. Stages 0 and 1 landed **before** that merge (`1163ef5` came in with `183b102`, `e81d70f` with `8755657`). To see the refactor's own work, compare with both `e81d70f` and `4787f92`, not with `7997df4` alone.
 - Stage 0 (one arm, contract tests, test runner, pose recording) and stage 1 (crash safety) are done. The steps of stage 2 (the shared owners below) have landed; part of them was looked at in the game, and nothing after `36fe582` was, so 3.1 and 3.2 in part and 3.3 to 3.6 not at all ([testing.md, 8 and 9](testing.md#8-checked-in-the-game)). Of stage 3 six steps have landed: 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`), 3.4 (`OwnObjects`, `LooseModels`), 3.5 (`SoundEngine`) and 3.6 (`Skeletons`). 3.7 and stages 4 to 7 are planned: see [section 14](#14-planned-not-on-main-the-target-structure).
 - Stage 2 was then read as a whole, from `7997df4` to `bffbd96`. No step was found to undo another. The five commits `102aab8` to `c4f2c2b` came out of that.
-- **`Plugin` is still one very large `partial class`**: 316 files, 2691 fields. The refactor so far gave it owners for the dangerous and shared things. It didn't yet split the features.
+- **`Plugin` is still one very large `partial class`**: 316 files, 2689 fields. The refactor so far gave it owners for the dangerous and shared things. It didn't yet split the features.
 - Most of stages 1 and 2 landed on the offline suites alone. `fixes.md` says per fix what was seen in the game.
 
 Work is done **in place**: a file becomes a class where it is, with the same file name and method order, so that a branch can still be compared. Moves and changes of behaviour are separate commits.
@@ -63,6 +63,7 @@ Work is done **in place**: a file becomes a class where it is, with the same fil
 | Make a light, take it away | `ownObjects.MakeLight`, `ownObjects.LetGoOfLight`; ask `OwnObjects.LightThere` before each write to it | `Light.Create`, or a look at its memory to see if it's still one |
 | Show a stand-in | `ShowStandIn(actor, holder, slot)` | `IsVisible = true` |
 | Ask Penumbra for a character's files | `ModPaths` / `AskOnFrame` | a call per file on the game's thread |
+| Know that Penumbra, Glamourer or Customize+ has started again, so what we made in it is gone | `PluginStarts`: see 5.10 | a subscription and a flag of your own |
 | Work something out off the game's thread | `Background.Run(name, stopping => ...)`: see 5.14 | `Task.Run`, `ContinueWith`, a thread of your own |
 | The same for what somebody would miss, or what has to be put away | `Background.Surely(name, ...)` | `Run`, which is dropped when unloading begins |
 | Read or unpack a file in the background | `FilesAhead`, `AskedAhead<T>` | a new `Background.Run` that may meet another one at the same file |
@@ -420,6 +421,7 @@ Files: `OwnObjectsGame.cs` (`OwnObjects`, the only one who calls the game to mak
 | `Spare` | `Spare.cs` | Lends lists, sets, maps and arrays for one block, per thread. Never for something that leaves the block: a field, a return value, a closure, a task. What `Spare.Same(was, now)` returns (`dpsNow`, `dpsHeld` and others) is shared: don't change it |
 | `FirstTouch` | `FirstTouch.cs`, `WeaponFollow.cs` (`417fd82`) | Notes a body's weapons when its `Pose` is first asked for in the bone update. A step that moves a body before asking `Pose` must call `FirstTouch.Of` first |
 | `ModPaths` | `ModPaths.cs` (`37b54c2`) | Asks Penumbra for all files at once, by collection, off the game's thread. Only if that can't say: by character, on the game's thread. `PartialUndress.cs` still asks file by file |
+| `PluginStarts` | `PluginStarts.cs` (`0d2df80`, `0d0e7af`) | Another plugin started again. Penumbra says so itself (`Penumbra.Initialized`); for Glamourer and Customize+ Dalamud does (`ActivePluginsChanged`). It is told on any thread and asked in `DrawFrame`'s list. `Penumbra()`, `Glamourer()` and `Customize()` each answer yes **once a start**, so each has one asker: the first the step `leash actors` (`UpdateLeashActors`), the other two `actors kept` (`UpdateActors`). What else has to be made again goes there, beside `ActorModsAgain` and `LinksAgain`, or `ActorLooksAgain`; a second asker would take the answer from the first. `Unlisten` is the row `penumbra listener` in `Stops`, for all three |
 | `FilesAhead`, `AskedAhead<T>` | `FilesAhead.cs` | A queue for background file work, one after another: two never at the same file. It runs on `Background` (`31648b4`). `Later` is dropped when unloading begins, `Surely` is written all the same. `Plugin` has one, which writes the stats and the known codes too (`79e2dc5`); `SettingsStore` has its own, so that settings don't wait behind a leash's texture. The class was upstream before |
 | `WrittenFiles` | `WrittenFiles.cs` (`a7eb5a9`, `96d56b6`) | Files the game loads are there whole or not at all |
 | `PackFolder` | `PackFolder.cs` (`9029b76`, `f7bae56`) | The unpacked props |
@@ -599,11 +601,11 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 
 ### Structure and limits.txt
 
-`tests/Structure` reads the source and counts. **Numbers may only fall.** At the first count (`cd2f2c2`) and at `4d7fb78`:
+`tests/Structure` reads the source and counts. **Numbers may only fall.** At the first count (`cd2f2c2`) and at `2d3d9c6`:
 
 | Counted | First | Now |
 |---|---|---|
-| Fields of `Plugin` | 2909 | 2691 |
+| Fields of `Plugin` | 2909 | 2689 |
 | Fields of `Plugin` used in other files | 1036 | 975 |
 | Partial files of `Plugin` | 320 | 316 |
 | Partial files in `source/Forward` | 0 | 0 |
@@ -642,7 +644,7 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 
 ### The other suites that guard a rule
 
-All 39 are listed with what each guards in [testing.md, section 5](testing.md#5-the-suites-and-what-each-guards). Three points that are easy to miss:
+All 40 are listed with what each guards in [testing.md, section 5](testing.md#5-the-suites-and-what-each-guards). Three points that are easy to miss:
 
 - `Presence` checks by the source's text that `Pose`, `MinionPose` and `FacePose` ask before they read. `Root` isn't checked.
 - `Garbage` fails when a step is removed, until `-- write`. An added step fails only if it leaves something. Write then too, so that the number of steps is right.
@@ -744,6 +746,7 @@ Whole files, what was in `Plugin.cs`, and methods that are gone: [porting.md](po
 | `previewSubmitTicks`, `previewSubmits`, `initTicks`, `firstDrawTicks`, `targetCalls`, `targetSampled`, `targetSampledTicks` | `overlay.Taken` |
 | `nativeSkinMesh`, `nativePlainMesh`, `handleMeshes`, `handleMeshWork`, `handleMeshNone`, `handleCapture`, `leanGhostMesh`, `leanGhostWork`, `leanGhostNone`, `leanGhostCapture` | Inside `GhostKept` |
 | `SurfaceHands.cs`: `leanRoomed`; the choice of the hand at the end of `LeanHover` | `leanAsk` (`LeanAsk`), `LeanChoose`, same file (`f7cfba5`) |
+| `LeashActor.cs`: `penumbraStart`, `penumbraStarted`, `OnPenumbraStart`, `PenumbraStartListen`, `PenumbraStartUnlisten` | `PluginStarts`: `Listen`, `Unlisten`, and `Penumbra()` in place of the flag (`0d2df80`) |
 | `RenderOrder.cs`: `renderOrderAt` | `OrderLooks.cs` |
 | `RenderOrder.cs`: `Hooked` | `GameHooks` in `GameHooks.cs` |
 | `renderHook`, `renderHooks`, `renderAddress`, `renderBehind`, `renderLooks`, `renderOnAt`, `CustomizeBeforeUs` | Class `RenderOrder`, same file. `Plugin` has `renderOrder` |

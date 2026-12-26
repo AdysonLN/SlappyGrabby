@@ -1,6 +1,6 @@
 # Testing
 
-Describes `main` at `8e5f41e`. Where this page and the code differ, the code is right.
+Describes `main` at `2d3d9c6`. Where this page and the code differ, the code is right.
 
 Start with [README.md](README.md). Timings and memory numbers: [performance.md](performance.md). What to do when a suite fails after a change: [porting.md, section 7](porting.md#7-what-will-fail-a-suite-and-what-to-do).
 
@@ -19,7 +19,7 @@ Start with [README.md](README.md). Timings and memory numbers: [performance.md](
 
 ## 1. The state in short
 
-- 39 offline suites. All pass on `8e5f41e`, in a Debug build with 14 warnings. Run the suites before you start.
+- 40 offline suites. All pass on `2d3d9c6`, in a Debug build with 14 warnings. Run the suites before you start.
 - `tests/Garbage/garbage.txt` says that 195 steps run (`ce84dee`). The suite only fails when fewer do, so write it again whenever you add one.
 - Four builds were checked in the game, by script: `b897906`, `46ca094`, `c4f2c2b` and `36fe582` (section 8). **Nothing after `36fe582` was.**
 - No check with a second player, a real pair or an older version on the other side has been made.
@@ -156,6 +156,7 @@ What to do for each message: [porting.md, section 7](porting.md#7-what-will-fail
 | `Gone` | Built dll. Nothing is read of people who have gone |
 | `Presence` | Who is there, on a made-up object list; by the source's text, that `Pose`, `MinionPose` and `FacePose` ask it; `ByAddress` |
 | `OwnObjects` | Built dll. Our characters and models: ended late enough, once, and only while they are ours; one that was seen gone stays gone; what a character is drawn with goes after it; a new model at the address of one let go of stays; the phone's light is asked of the world's list. Slots and world are made up, nothing of the game's is in it |
+| `PluginStarts` | Built dll, with Penumbra, Glamourer and Customize+ made up and what they are asked written down. Each started again with an actor or copies out: what was lost is given once more, in order and only once; an actor made while Penumbra was off, one with somebody else's collection, one locked into your animation; Glamourer right after Penumbra; all three at once; another plugin, or one unloaded: nothing; nobody listened to after unloading. What those plugins do with it isn't in it |
 | `Skeleton` | Built dll, on made-up skeletons. Another skeleton at the same address is looked at anew. Bones turned or moved by what isn't a number: none is changed, told once for each who asks. A hung skeleton moved twice in a frame goes as far as its bone, no further. Who is followed: twice is once, empty in the next bone update, known there as the last one's, and a body nothing pulls is kept by that. The hands, the liquids and GPose with nobody held aren't in it |
 | `Hooks` | The game's function behind a hook that is still being made: nobody waits for good. `GameHook` and `RenderOrder` on a made-up game (`Game.cs`): made twice, failed and made later, given back twice or while a call is in it, none made once unloading begins, none left at the end, off one function and on another (the picture's), ours in front of Customize+ |
 | `OverlayGate` | Built dll. When we may draw in the game's picture; what trouble does; a renderer that fails, and smoke that can't be set up, on Windows' software renderer; the layers by age and rank, hidden, without a camera, with the next picture's; another swapchain or device, on made-up addresses; and by the source's text, that all who draw there ask |
@@ -376,7 +377,13 @@ Offline only or by reading, but for what section 8 has under `c4f2c2b` and `36fe
   - A removed actor, and a leash put away, show no other look and no bare body in their last moment.
   - A copy led and let go, a teleport with a pair, the test copy, a leash: made, away, and made again at once. The new one stays.
   - A pair's copy walked into shallow water and out: its steps splash, then stop. No `[floor]` line on game version 2026.11.25.0000.0000.
-  - Penumbra off and on again with an actor and a leash out.
+  - Penumbra off and on again with an actor and a leash out: next point.
+- Other plugins started again (`b3a947a`, `8470bc6`, `0d0e7af`, `27ec39c`, `2d3d9c6`), a clone of you and an actor from a file out, logging on:
+  - **First: Penumbra off and on.** Within some seconds each actor is on `Slappy Actor` again (on `7a50d83` it stayed on `Default`), with one line `[actor] Penumbra started again` each, drawn again once, look and sizes as before. 20 s later no more lines. The same locked into your animation, and in GPose. How long is the longest frame as Penumbra comes back?
+  - Glamourer off and on, then Customize+ off and on: one line each. Then the actor redrawn: outfit, body, colours and sizes as before, and yours untouched.
+  - Penumbra off and on, and Glamourer right after it: still on `Slappy Actor` 20 s later.
+  - Penumbra off, an actor made, Penumbra on: it gets its mods.
+  - The test copy out, Penumbra off and on, the copy redrawn: still your mods and outfit. A pair's copy the same.
 - Loose models and the phone's light (3.4, second half; `c1505f0`, `86a0ab0`, `5dc8fd7`, `6a7d3b9`, `1e71ce5`). Each time: no `[own]`, no `[stop] ... failed` and no `[presence] ... runs on another thread`. `[own] ... weren't in the world any more` is expected after a zone change with a light, leash or props out, and a finding at any other time:
   - **First: the phone's light on and off twenty times** (each camera mode, the torch button, the phone put away). It goes out at once to the eye, and there are never two. If the world's list didn't hold lights after all, a new one would be made every frame and the old ones would stay.
   - The same through a teleport, a cutscene, GPose in and out and a logout. After a zone change with the camera up it comes back on.

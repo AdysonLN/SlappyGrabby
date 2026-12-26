@@ -2,7 +2,7 @@
 
 For a contributor, or their agent, who has a branch or a habit from before the refactor.
 
-Describes `main` at `8e5f41e`. Where this page and the code differ, the code is right.
+Describes `main` at `2d3d9c6`. Where this page and the code differ, the code is right.
 
 Start with [README.md](README.md). The rules for new code: [architecture.md, section 7](architecture.md#7-rules-for-new-code). The members and caches that were replaced: [architecture.md, section 12](architecture.md#12-where-did-x-go).
 
@@ -131,7 +131,7 @@ A change to the old arm has nowhere to go. Every arm is placed by APE (submodule
 
 | For | Files |
 |---|---|
-| Frame, unloading, errors | `Frame`, `FrameSteps`, `Unload`, `Retry`, `CrashNote`, `Commands`, `Globals`, `OrderLooks` (who runs before us on the bone update), `GameHooks` (every hook of ours) |
+| Frame, unloading, errors | `Frame`, `FrameSteps`, `Unload`, `Retry`, `CrashNote`, `Commands`, `Globals`, `OrderLooks` (who runs before us on the bone update), `GameHooks` (every hook of ours), `PluginStarts` (Penumbra, Glamourer or Customize+ started again) |
 | Settings | `Settings`, `SettingsStore`, `Migrations` |
 | Who is there, what is kept of them | `Presence`, `PresenceCopies`, `PresenceIdents`, `ByAddress`, `Skeletons`, `OwnObjects` (the rules), `OwnObjectsGame` (makes and deletes our characters, loose models and the phone's light), `LooseModels` (which loose models there are, taken out of `RpWeapon`), `FirstTouch` |
 | Bones | `SkeletonBones` (found and read), `SkeletonBodies` (each one's record, who is followed), `SkeletonMoves` (moved with all that hangs on them), all of the class `Skeletons` |
@@ -176,6 +176,7 @@ By name, for the refactor's own commits. If a name isn't here and isn't on `main
 | `GhostFrameNow`, `SmokeNow`, `PourNow`, `MoodNow`, `SurfaceWanted` | The layers of `overlay` | `53d648c` |
 | `SmokeViewSeen` and its log line "the camera was up to ... on" | Nothing: nothing is drawn with that later camera any more | `dcf294e` |
 | `Pose`, `Root`, `BoneAt`, `BoneIndex`, `BoneNames`, `PeekModel`, `Moved`, `BodyFor`, `StartOf` (`Bodies.cs`), `HandBody`, `Subtree`, `RotateSubtree`, `Read` (`Hands.cs`), `MoveSubtree` (`KissLegs.cs`), `MoveHungSkeletons` (`Leash.cs`), `RestTransform` (`SkinPoints.cs`), `FindAnyBone` (`LooseChains.cs`), `BoneText` (`WeaponFollow.cs`), `DeltaOf` (`SkinTrack.cs`) in `Plugin` | The same names in `Skeletons`. By name alone everywhere, as before; `Plugin.Pose` is `Skeletons.Pose` | `a6f12aa` |
+| `PenumbraStartListen`, `PenumbraStartUnlisten`, `OnPenumbraStart` | `PluginStarts.Listen`, `PluginStarts.Unlisten`, for Glamourer and Customize+ too | `0d2df80`, `0d0e7af` |
 | `MeasuredUnrecorded` | Nothing: it was there for people left over in the old list | `4d7fb78` |
 | `FightDummyStart`, `UpdateFightDummy` | A fight with an actor of yours: `FightSparring.cs` | `aa43b20` |
 | `UpdateClimaxBeat`, `HeartbeatPreview` | Nothing. The pace is in `SoundDemo.cs` (`7e7d97e`) | `57a0c8c` |
@@ -317,6 +318,7 @@ An address you looked up a moment ago in the same step needs none of this. One f
 | `com->GetObjectByIndex(index) == address` | `own.There` |
 | `DeleteCloneIndex(index)`, also with an address | `ownObjects.LetGo(own)`: another object in that slot is left alone |
 | Deleting a temporary Penumbra collection, or files, beside it | `ownObjects.OnceGone(() => ...)`, after `LetGo` |
+| `if(penumbraStarted) { penumbraStarted = false; ... }` | Not a second `PluginStarts.Penumbra()`: it answers once a start. Add yours where it is asked, in `UpdateLeashActors` |
 | Destroying a loose model yourself | Nothing: it goes when nobody asks for it. Sooner: `looseModels.LooseDrop(owner, slot)`, or `HideNow(owner, slot)` to have it out of sight |
 | `LooseWant`, `LooseOf`, `LooseHide`, `LooseDrop`, `LooseAgain`, `loose` in `Plugin` | The same names in `looseModels` |
 | `IsLooseBody`, `loosePosed` | `LooseModels.IsLooseBody`, `LooseModels.loosePosed` |

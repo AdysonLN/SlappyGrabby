@@ -649,6 +649,7 @@ What a step may cost, as set for the refactor: median not over .05 ms worse than
 | Told arms with the present motion code, between two clients | | 1.8 is older than that code |
 | First hover, first stand-in; a game's start with the plugin on | the log lines in 4.2, three fresh loads | moved off the frame, at least in part |
 | The step `action watch` in a crowd | `perf test`, `crowd` | always on, only measured with few people (2.5) |
+| The frame after Penumbra is back, with several actors out | `/slappy perf`, Penumbra off and on with one, three and six actors | since b3a947a all their mods are given in that one frame |
 | First look put on an actor, Penumbra's and Glamourer's calls apart | the times at the end of the two `[actor]` lines (1d188cc), after a fresh start of the game, first and second actor | open, 2.3 |
 
 Planned, not done: the cost of posing props (stage 6). See [architecture.md](architecture.md).
