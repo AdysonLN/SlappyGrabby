@@ -587,7 +587,9 @@
   ToyGlide
   ToyHit
   ToyInput
+  ToyKinds
   ToyLink
+  ToyMaths
   ToyMixer
   ToyPlaces
   ToysOnBodies

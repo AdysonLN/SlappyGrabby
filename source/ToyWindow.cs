@@ -50,9 +50,9 @@ public sealed partial class Plugin {
         private static readonly string[] SideNames = { "Left", "Right" };
         // (each hand's label: with nothing in it, then with each toy)
         private static readonly string[][] HandLabels = Array.ConvertAll(SideNames, side => {
-            var all = new string[ToyKinds + 1];
+            var all = new string[ToyCount + 1];
             all[0] = side + ": empty";
-            for(var k = 0; k < ToyKinds; k++) all[k + 1] = $"{side}: {Toys[k].Name}";
+            for(var k = 0; k < ToyCount; k++) all[k + 1] = $"{side}: {Toys[k].Name}";
             return all;
         });
 
@@ -91,7 +91,7 @@ public sealed partial class Plugin {
             Look.PanelHeading("Toys", FontAwesomeIcon.BoxOpen, width);
             var cell = new Vector2(column, ImGui.GetFrameHeight() * 1.14f);
             var shown = 0;
-            for(var k = 0; k < ToyKinds; k++) {
+            for(var k = 0; k < ToyCount; k++) {
                 bool inLeft = p.toyInHand[0] == k, inRight = p.toyInHand[1] == k;
                 if(ToyHidden(k) && !inLeft && !inRight) continue;
                 if(shown++ % 2 == 1) ImGui.SameLine();
@@ -119,7 +119,7 @@ public sealed partial class Plugin {
             }
 
             // ---- the one picked: its colours and size - the wand's buzz
-            var kind = Math.Clamp(p.toyPicked, 0, ToyKinds - 1);
+            var kind = Math.Clamp(p.toyPicked, 0, ToyCount - 1);
             if(ToyHidden(kind) && p.toyInHand[0] != kind && p.toyInHand[1] != kind) kind = p.toyPicked = 0;
             var picked = Toys[kind];
             var wand = picked.Form == ToyForm.Wand;
