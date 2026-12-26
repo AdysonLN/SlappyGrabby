@@ -1322,7 +1322,7 @@ public sealed partial class Plugin {
     private const float WandBall = 0.022f;   // (a ball's size round its bone)
 
     /// <summary>How far a point (world) is off a breast's surface, about: off the line from its bone out to its tip, less
-    /// how thick it is round that - measured: off the ball it is (MeasuredBody.cs). False: no breast bone.</summary>
+    /// how thick it is round that - measured: off the ball it is (MeasuredParts.cs). False: no breast bone.</summary>
     private unsafe bool BreastGap(nint actor, int side, Vector3 point, out float gap) {
         if(MeasuredBreastGap(actor, side, point, out gap)) return true;
         gap = float.MaxValue;

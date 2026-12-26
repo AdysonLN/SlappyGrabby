@@ -15,7 +15,7 @@ namespace GrabbySlappy;
 // both by the same spot. No tail skin read, or none near that spot: the bones' line and the thickness setting, as before.
 //   - The wheel's thickness setting (TailRadius) is then a change to what's measured: its usual 2.5 cm is none, more is
 //     thicker by that much, less thinner.
-//   - The whole body measured (MeasuredBody.cs): the same made from its tail's rings, not from the skin's points.
+//   - The whole body measured (MeasuredBodies.cs): the same made from its tail's rings, not from the skin's points.
 public sealed partial class Plugin {
     /// <summary>A tail's skin along its bones (rest pose): every few centimetres, its middle off the bones' line and how far
     /// out its skin is - each in the bone that spot moves with's own space.</summary>

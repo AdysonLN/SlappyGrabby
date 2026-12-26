@@ -469,7 +469,7 @@ public sealed partial class Plugin {
         var off = outward * ((run.Set.Tongue ? OralLickNear : OralLickNearBare) + run.Gap);
         Vector3 lips;
         var measured = true;
-        // (her body measured: off her clit's own skin - MeasuredBody.cs)
+        // (her body measured: off her clit's own skin - MeasuredSpots.cs)
         if(MeasuredAsk(from)?.Openings[0] is { } its && its.Clit != default) lips = its.Clit + off * (raceScale / 100f);
         else {
             // (none that tells: along her skin to where her pussy really is, as the fingers are - not out of it: how far the

@@ -18,7 +18,7 @@ internal static class PenisMeasure {
     internal static string measureNote = string.Empty;
 
     /// <summary>The measured radius for that character, if it has been measured (0 = not yet / nothing found). Its whole body
-    /// measured (MeasuredBody.cs): its shaft's from there.</summary>
+    /// measured (MeasuredParts.cs): its shaft's from there.</summary>
     internal static float MeasuredRadius(nint actor) {
         if(MeasuredShaft(actor, true) is { Radius: >= 0.004f and <= 0.1f } shaft) return shaft.Radius;   // (a big body's is over 5 cm, and it's no guess)
         return measuredRadius.TryGetValue(actor, out var r) ? r : 0;

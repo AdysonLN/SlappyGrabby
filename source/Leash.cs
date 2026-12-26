@@ -1225,7 +1225,7 @@ public sealed partial class Plugin {
         foreach(var remote in remotes.Values)
             foreach(var line in remote.LeashLines) if((line.SpotRest != null || line.NippleRest != null) && line.Actor != 0 && !withLeash.Contains(line.Actor) && !LeashFar(remote.Owner, line.Actor)) withLeash.Add(line.Actor);
         // (spots measured: every nipple chain's wearer - its clamps go by the skin on their default spot too,
-        // MeasuredBody.cs: only the bones there, not all of theirs. GPose: the copy they're drawn on there)
+        // MeasuredBodies.cs: only the bones there, not all of theirs. GPose: the copy they're drawn on there)
         if(config.MeasuredSpots) {
             void Clamped(nint who, LeashLine line) { if(ObjectAlive(who) && line.Skin.StartsWith("nipple/", StringComparison.Ordinal) && !withLeash.Contains(who)) MeasuredRecord(who); }
             foreach(var line in leashLines) Clamped(InGPose(line.Actor), line);
@@ -1782,7 +1782,7 @@ public sealed partial class Plugin {
 
     /// <summary>Where the penis ring goes (world) - on the erect shaft, a little way along from its base (or the flaccid
     /// one, or the crotch) - and the way along the shaft there. (With a <paramref name="tuned"/> that leaves how far along as it
-    /// comes, on a measured shaft: in its middle as measured - MeasuredBody.cs.)</summary>
+    /// comes, on a measured shaft: in its middle as measured - MeasuredParts.cs.)</summary>
     private unsafe bool ShaftRing(nint actor, out Vector3 point, out Vector3 shaft, LeashTune? tuned = null) {
         var tune = tuned ?? MyTune;
         point = shaft = default;
@@ -1805,7 +1805,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Where the plug sits (world), the way out of the body there, and the body's left. (Measured: in the butthole, the
-    /// way its canal runs - MeasuredBody.cs. Not one that's been <paramref name="moved"/> by hand, nor with its place tuned: that's
+    /// way its canal runs - MeasuredSpots.cs. Not one that's been <paramref name="moved"/> by hand, nor with its place tuned: that's
     /// from the hip joints.)</summary>
     private unsafe bool PlugPoint(nint actor, out Vector3 point, out Vector3 outWay, out Vector3 leftWay, bool moved = false) {
         point = outWay = leftWay = default;
@@ -1834,7 +1834,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A nipple (world: 0 left, 1 right) - the breast's tip bone if there is one, a little out on from it - and
-    /// the way out there. (Measured: the nipple on the skin instead, or with <paramref name="front"/> the breast's front there - MeasuredBody.cs.)</summary>
+    /// the way out there. (Measured: the nipple on the skin instead, or with <paramref name="front"/> the breast's front there - MeasuredParts.cs.)</summary>
     private unsafe bool NipplePoint(nint actor, int side, out Vector3 point, out Vector3 outWay, bool front = false) {
         if(MeasuredNipple(actor, side, config.LeashNippleSkinOut, out point, out outWay, front)) return true;
         point = outWay = default;

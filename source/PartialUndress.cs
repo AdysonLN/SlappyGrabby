@@ -264,7 +264,7 @@ public sealed partial class Plugin {
             MdlReader mdl;
             try { mdl = MdlReader.Read(bytes, shown: (gear.Attributes, gear.Shapes)); }
             catch(Exception ex) { Log.Warning($"[undress] partial: {System.IO.Path.GetFileName(gear.File)} unreadable ({ex.GetType().Name})"); continue; }
-            // made for another race: reshaped onto this skeleton first, as the skin is (SkinPoints.cs)
+            // made for another race: reshaped onto this skeleton first, as the skin is (SkinReading.cs)
             var named = RaceDeformer.RaceOf(gear.GamePath.Length > 0 ? gear.GamePath : gear.File);
             var reshape = named != 0 ? raceDeformer?.For(race, named) : null;
             var reshapeCache = new Dictionary<string, RaceDeformer.Affine>();

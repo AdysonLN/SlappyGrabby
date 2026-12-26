@@ -90,7 +90,7 @@ public sealed partial class Plugin {
         return true;
     }
 
-    /// <summary>About where a one-bone part's tip is (model space), its bone there: an ear's as measured (MeasuredBody.cs),
+    /// <summary>About where a one-bone part's tip is (model space), its bone there: an ear's as measured (MeasuredParts.cs),
     /// else up and out from its bone, as ears go; a lock of hair down, and out from the head (its parent) the way it sits on it.</summary>
     private unsafe Vector3 OneBoneTip(nint actor, hkaPose* pose, int bone, hkQsTransformf now, ZoneKind kind) {
         var at = ToVector(now.Translation);

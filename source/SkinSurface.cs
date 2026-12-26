@@ -4,7 +4,7 @@ using System.Numerics;
 
 namespace GrabbySlappy;
 
-// The skin as a surface of triangles, beside the points of SkinCloud (SkinPoints.cs): where the surface is, which side of
+// The skin as a surface of triangles, beside the points of SkinCloud (SkinCloud.cs): where the surface is, which side of
 // it is outside, what is under a spot on the screen, and which skin is round a spot along the surface. Pure: the models
 // are read and the bones posed in the plugin; tests/SkinSurface runs it on meshes made in code.
 //  - SurfaceSource.Decimate: fewer vertices first (a cell of a few millimetres), each layer and each mesh kept apart.

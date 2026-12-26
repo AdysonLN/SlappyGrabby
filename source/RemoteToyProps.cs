@@ -280,7 +280,7 @@ public sealed partial class Plugin {
         var body = MathF.Max(bodyScale.Y, 0.3f);
         var length = ShaftLineWorld(actor, out var line, out var lineRadius) ? LineLength(line) : 0f;
         var alongShaft = Math.Clamp(RemoteRingAlong + (length > 0.02f ? gear.Offset.Z * body / length : 0f), 0f, 0.92f);
-        // (measured, and not moved by hand: round it as measured - MeasuredBody.cs)
+        // (measured, and not moved by hand: round it as measured - MeasuredParts.cs)
         if(!(gear.Offset == Vector3.Zero && MeasuredShaftRing(actor, RemoteRingAlong, PenisModeOf(actor) == PenisFlaccid, out var centre, out var way, out var radius)) &&
            !ShaftSkinRing(actor, alongShaft, out centre, out way, out radius)) {
             if(length > 0.02f) { LineAt(line, alongShaft * length, out centre, out way); radius = lineRadius; }

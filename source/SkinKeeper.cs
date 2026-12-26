@@ -123,6 +123,7 @@ internal sealed class SkinKeeper<T>(SkinWorld<T> world) where T : KeptSkin, new(
         if(upgrades.TryGetValue(who, out var coming) && coming == skin) upgrades.Remove(who);
         else there.TryRemove(who, out _);
     }
+
     // (the first is the one kept longest)
     private void Expire(long now) { while(gone.Count > 0 && now - gone[0].At >= GoneMs) gone.RemoveAt(0); }
 

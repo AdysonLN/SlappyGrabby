@@ -66,7 +66,7 @@ public sealed partial class Plugin {
 
     /// <summary>How far the opening's edge stands off the way in, as drawn now (m): the skin its two side bones carry,
     /// near the spot - the nearest of each side, the two averaged. (Its body measured: its opening's sides as they were
-    /// found there - MeasuredBody.cs.)</summary>
+    /// found there - MeasuredParts.cs.)</summary>
     private bool HoleEdgeHalf(nint actor, int which, out float half) {
         half = 0f;
         if(MeasuredOpening(actor, which, out var m) is { } opening && MeasuredBones(actor, m!, m!.Outfit!.Holes[which]) is { } bones && HoleLine(actor, which, out var from, out var into, out var big) &&

@@ -400,7 +400,7 @@ public sealed partial class Plugin {
         if(seen.Frame < job.ReadyFrame) return;
         if(!seen.Ok) { Fail(job.Bottom ? $"{NameOf(job.Partner)}'s body has no shaft bones - or yours has no {DpsNames[job.Which]} bone." : $"your body has no shaft bones - or {NameOf(job.Partner)}'s has no {DpsNames[job.Which]} bone."); return; }
         if(!job.Zeroed) { job.Zeroed = true; job.ReadyFrame = seen.Frame + LineUpSettleFrames; return; }
-        // (a measured body: the spot's side moved as far as its own is off the usual one - MeasuredBody.cs HoleAt, MeasuredRests)
+        // (a measured body: the spot's side moved as far as its own is off the usual one - MeasuredSpots.cs HoleAt, MeasuredRests)
         if(job.Bottom) seen.From += LineUpShift(me.Address, job.Which);
         else seen.To += LineUpShift(job.Partner, job.Which);
 

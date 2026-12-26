@@ -1022,7 +1022,7 @@ public sealed partial class Plugin {
         if(which is 0 or 1 && HoleLeftAlone(hole, which) && MeasuredOpeningAt(actor, which, out _) && MeasuredHip(actor, out var hipAt, out var hipTurn)) (boneAt, boneTurn) = (hipAt, hipTurn);
         const float deg = MathF.PI / 180;
         var body = HandBody(actor);
-        // (a pussy's / butthole's left as it comes, on a measured body: its own opening - MeasuredBody.cs)
+        // (a pussy's / butthole's left as it comes, on a measured body: its own opening - MeasuredSpots.cs)
         var spot = boneAt + Vector3.Transform(HoleAt(actor, which, hole), boneTurn);
         // (the breasts: their cleavage as they are now - its bottom, where the shaft comes in under them; Tits.cs)
         if(which == DpsTits) {
@@ -1040,7 +1040,7 @@ public sealed partial class Plugin {
         }
         // (the mouth: the middle of it, as it opens round the shaft - found from its lips, wherever they are on this face)
         // (...on a measured face: of its lips as they're drawn - all but the start itself by where they are shut, so that the
-        // mouth opening doesn't move the rest - MeasuredBody.cs)
+        // mouth opening doesn't move the rest - MeasuredParts.cs)
         var mouth = which == 2 ? MeasuredMouth(actor) : null;
         var startBy = hole.StartBy;
         if(mouth != null) {
@@ -1085,7 +1085,7 @@ public sealed partial class Plugin {
         var deep = hasInside ? MathF.Max(Vector3.Distance(inside, spot), 0.03f) : which == DpsTits ? 0.35f : 0.12f;
         var modelInside = model + modelWay * deep;
         var toMid = modelWay * (deep * Math.Clamp(hole.MidAlong, 0.05f, 0.95f));
-        // (left as it comes, on a body with a canal of its own: as far in as ever, but along that - MeasuredBody.cs)
+        // (left as it comes, on a body with a canal of its own: as far in as ever, but along that - MeasuredSpots.cs)
         if(MeasuredCanal(actor, which, hole, out var canal))
             midBy = Vector3.Transform(Vector3.Transform(canal, boneTurn) * (toMid + Vector3.Transform(hole.Mid, lean)).Length() - toMid, Quaternion.Inverse(lean));
         // (a measured mouth: at the back of it)
@@ -1210,7 +1210,7 @@ public sealed partial class Plugin {
         for(var i = 1; i < count; i++) along[i] = along[i - 1] + Vector3.Distance(places[i], places[i - 1]);
         var tip = count > 1 ? along[count - 1] - along[count - 2] : 0.03f;
         // (the skin goes on past the last joint - the glans: as far as this body's own model does, where that's known)
-        // (measured: as that has it - MeasuredBody.cs)
+        // (measured: as that has it - MeasuredSpots.cs)
         var skinPast = MeasuredTipPast(from, whichChain) ?? (dpsTips.TryGetValue(from, out var tips) && whichChain < tips.Past.Length ? tips.Past[whichChain] : 0f);
         if(skinPast > 0) tip = MathF.Max(tip, skinPast * along[count - 1]);
         var length = along[count - 1] + tip;

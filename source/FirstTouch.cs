@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace GrabbySlappy;
 
 /// <summary>Told of each body as something of ours first asks for its pose in this bone update: before any of its bones is moved, and never of
-/// those nothing asks for - most, in a crowd. Whatever moves a bone has the pose from Plugin.Pose first. The bone update's own thread only.
+/// those nothing asks for - most, in a crowd. Whatever moves a bone has the pose from Skeletons.Pose first. The bone update's own thread only.
 /// No game in here: tests/Garbage.</summary>
 internal static class FirstTouch {
     private static readonly HashSet<nint> touched = new();

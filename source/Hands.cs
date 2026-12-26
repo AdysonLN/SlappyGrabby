@@ -2588,7 +2588,7 @@ public sealed partial class Plugin {
                 var herUnit = KissUnit(HandBody(hold.Actor), herPose, herCount);
                 var raceScale = herUnit > 0 && FingerShapeUnit > 0 ? herUnit / FingerShapeUnit : 1f;
                 // (her body measured: the shapes - posed round the pussy's spot as it comes - moved to where her opening
-                // really is, and the fingers beside each other as far apart as it's wide - MeasuredBody.cs)
+                // really is, and the fingers beside each other as far apart as it's wide - MeasuredSpots.cs)
                 var openingShift = MeasuredOpeningShift(hold.Actor, raceScale);
                 // (...measured against her hips as they're drawn: on them as they'll be drawn - Customize+ can have them moved by a
                 // cm. From behind only with her pussy's spot left as it comes: the hand's turned about that one, which DpsHoleWorld

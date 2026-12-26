@@ -928,7 +928,7 @@ public sealed partial class Plugin {
         return off == Vector3.Zero ? lips : lips + off * unit;
     }
 
-    /// <summary>The same as measured (MeasuredBody.cs) - as the lips rest: read as drawn, they'd have what the mouth did last
+    /// <summary>The same as measured (MeasuredParts.cs) - as the lips rest: read as drawn, they'd have what the mouth did last
     /// frame in them, and the head going by them would bob with it.</summary>
     private Vector3? KissLipsMeasured(nint actor, Quaternion restHead) => MeasuredMouth(actor) is { } mouth ? Vector3.Transform(mouth.Rest * mouth.Size, restHead) : null;
 

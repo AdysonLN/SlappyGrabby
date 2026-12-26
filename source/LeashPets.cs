@@ -12,9 +12,8 @@ namespace GrabbySlappy;
 // chain's clamps: Ctrl over a minion in reach while carrying one of those, a dot on its skin under the mouse; click, it's
 // clipped on there (hold and drag on it after to move it). The spot is a point of the minion's own model, so it moves
 // with whatever bone moves that part of it. The minion isn't walked about - it goes where it goes (yours follows you).
-// (Their models aren't people's: read here on their own - the bones and the skin as they are, nothing human about them.)
+// (Their models aren't people's: read on their own - SkinCreatures.cs.)
 public sealed partial class Plugin {
-
     private readonly Dictionary<nint, Body> creatureBodies = ByAddress.Map<Body>();
     private readonly Dictionary<(nint Actor, Vector3 Spot), (CreatureCloud Cloud, int Point)> creatureSpotCache = ByAddress.Map<(nint Actor, Vector3 Spot), (CreatureCloud Cloud, int Point)>(k => k.Actor);
     private (nint Actor, Vector3 Spot)? minionPicked;   // (carrying a leash: the spot picked on the minion it's being clipped on)

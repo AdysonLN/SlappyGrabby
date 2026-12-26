@@ -62,7 +62,7 @@ public sealed partial class Plugin {
         var forward = hasTip ? Vector3.Normalize(end - middle) : Vector3.UnitZ;
         var lip = Vector3.Lerp(Vector3.Lerp(left, outer, .42f), Vector3.Lerp(outer, corner, .48f), .44f) + .002f * forward;
         var tip = end + .8f * (end - middle);
-        // (measured: its very end, on that bone as it's posed now - MeasuredBody.cs. A spot picked, its skin still loading: as ever)
+        // (measured: its very end, on that bone as it's posed now - MeasuredBodies.cs. A spot picked, its skin still loading: as ever)
         if(tongue && hasTip && !ValidDroolRest(rest) && MeasuredAsk(actor)?.Rests?.Tongue is { } onEnd && PeekModel(pose, names[TongueEnd], out var last))
             tip = V(last.Translation) + Vector3.Transform(onEnd * V(last.Scale), new Quaternion(last.Rotation.X, last.Rotation.Y, last.Rotation.Z, last.Rotation.W));
         var reach = tongue && hasTip ? Math.Clamp(Vector3.Dot(tip - (left + right) * .5f - .002f * forward, forward) / .008f, 0f, 1f) : 0f;

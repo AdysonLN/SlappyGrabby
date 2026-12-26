@@ -243,7 +243,7 @@ public sealed partial class Plugin {
             if(legs && BodyFor(actor) is { Pre: { } left } body) body.Legs.Left(left, renderFrame);
         }
         // (spots measured: whoever has a remote's nipple clamps on - and whose measured spots something went by this frame -
-        // MeasuredBody.cs. Whoever took their bones earlier: these go on once the breasts have bounced)
+        // MeasuredBodies.cs. Whoever took their bones earlier: these go on once the breasts have bounced)
         if(config.MeasuredSpots)
             foreach(var run in toyRuns)
                 if(run.Gear[RemoteClamps] is { On: true, Own: false }) MeasuredRecord(run.Receiver);
@@ -299,7 +299,7 @@ public sealed partial class Plugin {
             dir = FluidAim(run, look, forward);
             return float.IsFinite(at.X + dir.X);
         }
-        // (milk, with no spot picked, on a measured body: out of the nipple, as out of a picked one - MeasuredBody.cs)
+        // (milk, with no spot picked, on a measured body: out of the nipple, as out of a picked one - MeasuredParts.cs)
         if(!look.MilkSet && MeasuredNipple(who, source, 0.003f, out var front, out var skinOut)) {
             measuredUsed.Add(who);
             at = front;

@@ -269,7 +269,7 @@ public sealed partial class Plugin {
             }
             dir = way;
             if(bare) { at = end; return float.IsFinite(at.X + at.Y + at.Z); }   // (the shaft's own end - no tip offsets)
-            var measured = MeasuredTip(actor, setUp, out var skinEnd);   // (left as it comes, on a measured body: where its skin ends - MeasuredBody.cs)
+            var measured = MeasuredTip(actor, setUp, out var skinEnd);   // (left as it comes, on a measured body: where its skin ends - MeasuredSpots.cs)
             if(skinTip) {
                 if(measured) { at = skinEnd; return true; }
                 // (clicked by its owner: right there)
