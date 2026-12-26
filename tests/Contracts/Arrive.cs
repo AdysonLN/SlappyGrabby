@@ -24,6 +24,7 @@ internal static class Arrive {
         Noes(check);
         AnimBack(check);
         Heard(check);
+        PropsByNumber(check);
         HandedOver(check);
         Back(check);
         PosedHands(check);
@@ -343,7 +344,26 @@ internal static class Arrive {
     }
     private static string Counts(object remote) => string.Join(", ", new[] { "LetGoCount", "ClaimCount", "CleanCount", "ClimaxCount", "YankCount", "UndressCount", "HoldChainCount", "HairOff" }.Select(f => $"{f} {Show.Value(Of(remote, f))}"));
 
-    // ---- what a pair says is in their hand
+    // ---- what a pair says they have
+
+    private static void PropsByNumber(Action<string, IReadOnlyList<string>, string> check) {
+        var wrong = new List<string>();
+        var h = Wire.Start();
+        var remote = ((IDictionary)h.Get("remotes")!)[Wire.PalUid]!;
+        void Hear(string words, int count, bool ask) {
+            Wire.Hear(h, Wire.PalUid, $$"""{"v":1,"h":[],{{words}}}""");
+            Is(wrong, words, ((IList)Of(remote, "RpProps")!).Count, count);
+            Is(wrong, $"asked again after {words}", h.Call("RpState", 0), ask ? ",\"rpa\":1" : "");
+        }
+        const string Glass = """[7,"rp_wine",-1,0.5,0,0,-1,0,0,0.4,0,0.1,101,5,80,0,0,0,0,0,0,0,0,0]""";
+        Hear($"\"rpp\":[{Glass}]", 1, false);
+        Hear("\"rpk\":1", 1, false);
+        Hear("\"rps\":[8]", 0, true);   // (7 gone, the description of 8 lost)
+        Hear("\"rps\":[7]", 0, true);   // (7 back by number alone: the old glass mustn't come with it)
+        Hear($"\"rps\":[7,7],\"rpd\":[{Glass}]", 1, false);
+        Hear("\"rps\":[7]", 1, false);
+        check("a pair's prop gone and back by number waits for its description again", wrong, "one glass");
+    }
 
     private static void HandedOver(Action<string, IReadOnlyList<string>, string> check) {
         var wrong = new List<string>();

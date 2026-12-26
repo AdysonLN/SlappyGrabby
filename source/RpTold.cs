@@ -135,7 +135,8 @@ public sealed partial class Plugin {
             for(var i = 0; i < rest.GetArrayLength() && all.Count < RpMost; i++)
                 if(rest[i].NumInt32(out var number) && there.Add(number)) { if(known.TryGetValue(number, out var it)) all.Add(it.Said); else misses = true; }   // (changed since: as it was till that's here. Not heard of yet: it's coming)
         remote.Props.RpMissesFrom = !misses ? 0 : remote.Props.RpMissesFrom != 0 ? remote.Props.RpMissesFrom : Environment.TickCount64;
-        if(known.Count > there.Count) foreach(var gone in known.Keys.Where(n => !there.Contains(n)).ToArray()) known.Remove(gone);
+        // (a number we don't know can take the place of one that's gone, leaving the count the same)
+        if(misses || known.Count > there.Count) foreach(var gone in known.Keys) if(!there.Contains(gone)) known.Remove(gone);
         return all;
     }
 }
