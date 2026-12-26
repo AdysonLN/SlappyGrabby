@@ -77,12 +77,7 @@ internal sealed partial class Walker(Settings mainConfig, Action save, Walker.In
             }
             // yours first: any key / stick of yours takes over
             var userInput = ReadWalkInput(sumLeft, sumForward, sumTurnLeft, out var approaching);
-            // on a pair's leash: your keys / stick / auto-run don't move you (they lead - let go of all frees you)
-            if(leashedByPair || carriedLocked) {
-                if(userInput && !leashedSaid) { leashedSaid = true; Log.Information("[leash] on a pair's leash - your movement is theirs (let go of all to slip off)"); }
-                *sumLeft = 0; *sumForward = 0; *sumTurnLeft = 0;
-                userInput = false;
-            } else leashedSaid = false;
+            ApplyWalkLock(ref userInput, sumLeft, sumForward, sumTurnLeft);
             NotePress(userInput, since, sumLeft, sumForward, sumTurnLeft);
             if(userInput) gameFollowStopFrames = 0;   // (you moved yourself: that stopped it anyway)
             else if(gameFollowStopFrames > 0) {
@@ -219,6 +214,15 @@ internal sealed partial class Walker(Settings mainConfig, Action save, Walker.In
         // Interaction runs after the walk order, so a grab can have started or ended since.
         approaching = input.Approaching();
         return *sumLeft != 0 || *sumForward != 0 || (*sumTurnLeft != 0 && !approaching) || (mouseWalk && !approaching) || autoRunning;
+    }
+
+    private unsafe void ApplyWalkLock(ref bool userInput, float* sumLeft, float* sumForward, float* sumTurnLeft) {
+        // on a pair's leash: your keys / stick / auto-run don't move you (they lead - let go of all frees you)
+        if(leashedByPair || carriedLocked) {
+            if(userInput && !leashedSaid) { leashedSaid = true; Log.Information("[leash] on a pair's leash - your movement is theirs (let go of all to slip off)"); }
+            *sumLeft = 0; *sumForward = 0; *sumTurnLeft = 0;
+            userInput = false;
+        } else leashedSaid = false;
     }
 
     private unsafe void NotePress(bool userInput, DateTime? since, float* sumLeft, float* sumForward, float* sumTurnLeft) {
