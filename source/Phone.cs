@@ -292,7 +292,7 @@ public sealed partial class Plugin {
             // Let the view turn around before following it. Otherwise the first
             // frame of Back turns the character to face the old selfie camera.
             // (only stood on your own feet: sat, asleep, in an emote you stay as you are)
-            if(phoneSettled && phoneTurnFree && phoneWalkSpeed < .4f && still && CameraLookYaw() is { } lookYaw)
+            if(phoneSettled && phoneTurnFree && phoneWalkSpeed < .4f && still && GameCamera.LookYaw() is { } lookYaw)
                 me->SetRotation(BackPhoneTurn(me->Rotation, lookYaw, dt));
             wanted = BackPhoneSpot();
         } else {

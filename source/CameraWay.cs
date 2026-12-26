@@ -15,8 +15,7 @@ public sealed partial class Plugin {
     };
 
     private unsafe float? CameraYaw(Vector3 me) {
-        var manager = FFXIVClientStructs.FFXIV.Client.Game.Control.CameraManager.Instance();
-        var gameCamera = manager != null ? manager->GetActiveCamera() : null;
+        var gameCamera = GameCamera.Active();
         float? fromPlace = null;
         if(CameraPosition(out var camera)) {
             var look = me - camera;

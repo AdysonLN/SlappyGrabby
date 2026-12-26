@@ -68,7 +68,7 @@ public sealed partial class Plugin {
     /// yours in first person.</summary>
     private bool DroolSeen(nint who, bool going) {
         // (yours, in first person: the camera's in your head - none)
-        if(!Client.IsGPosing && SelfActor()?.Address == who && FirstPersonCamera()) return false;
+        if(!Client.IsGPosing && SelfActor()?.Address == who && GameCamera.FirstPerson()) return false;
         if(!Root(who, out var at, out _, out var size) || !CameraPosition(out var camera)) return false;
         var head = at + Vector3.UnitY * (1.5f * Math.Clamp(size.Y, 0.3f, 3f));
         if(Vector3.Distance(camera, head) > (going ? DroolKeptWithin : DroolWithin)) return false;

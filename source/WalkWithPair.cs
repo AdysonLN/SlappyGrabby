@@ -243,7 +243,7 @@ public sealed partial class Plugin {
             // the way to go, against the way you face (or, with "legacy" movement, the way the camera looks)
             var heading = MathF.Atan2(to.X, to.Z);
             var reference = me.Rotation;
-            if((LegacyMovement() || FirstPersonCamera()) && (CameraLookYaw() ?? CameraYaw(me.Position)) is { } cameraYaw) reference = cameraYaw;
+            if((LegacyMovement() || GameCamera.FirstPerson()) && (GameCamera.LookYaw() ?? CameraYaw(me.Position)) is { } cameraYaw) reference = cameraYaw;
             var relative = heading - reference;
             // (walking pace: half the stick; running, or catching up from further off: all of it)
             var amount = 1f;   // (walk / run: the game's own walk toggle, matched to theirs)
@@ -267,7 +267,7 @@ public sealed partial class Plugin {
             } else if(!float.IsNaN(facing)) {
                 var turn = WrapPi(facing - me.Rotation);
                 // (first person: you face where the camera looks - it's the camera that's turned instead, below)
-                *sumTurnLeft = FirstPersonCamera() ? 0 : MathF.Abs(turn) > 0.03f ? Math.Clamp(turn * 3f, -1f, 1f) : 0;
+                *sumTurnLeft = GameCamera.FirstPerson() ? 0 : MathF.Abs(turn) > 0.03f ? Math.Clamp(turn * 3f, -1f, 1f) : 0;
                 if(MathF.Cos(relative) < 0.95f) *haveBackwardOrStrafe = 1;
                 if((DateTime.UtcNow - facingSaidAt).TotalSeconds > 1) {
                     facingSaidAt = DateTime.UtcNow;
@@ -289,12 +289,11 @@ public sealed partial class Plugin {
     private int firstPersonWay, firstPersonWayVote, firstPersonWayVotes;
 
     private unsafe void TurnFirstPersonCamera() {
-        if(!followingPair || walkTarget == null || float.IsNaN(walkFacing) || !FirstPersonCamera()) return;
+        if(!followingPair || walkTarget == null || float.IsNaN(walkFacing) || !GameCamera.FirstPerson()) return;
         if((DateTime.UtcNow - userMovedAt).TotalSeconds < 0.5) return;
         if((GetAsyncKeyState(0x01) & 0x8000) != 0 || (GetAsyncKeyState(0x02) & 0x8000) != 0) return;   // (you're turning it)
-        var manager = FFXIVClientStructs.FFXIV.Client.Game.Control.CameraManager.Instance();
-        var gameCamera = manager != null ? manager->GetActiveCamera() : null;
-        if(gameCamera == null || CameraLookYaw() is not { } look) return;
+        var gameCamera = GameCamera.Active();
+        if(gameCamera == null || GameCamera.LookYaw() is not { } look) return;
         // (which way round the camera's turn goes, here in first person: seen from where it looks)
         var match = 0;
         for(var way = 1; way <= 4; way++) if(MathF.Abs(WrapPi(YawFromCamera(way, gameCamera->DirH) - look)) < 0.1f) { match = way; break; }

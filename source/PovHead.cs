@@ -8,23 +8,9 @@ namespace GrabbySlappy;
 
 // POV (General tab): in first person your own head - hair, face, hat and all - shrunk and moved down into the neck, on
 // your screen only, so a first-person body view (POV+ and the like) sees the body and not the inside of the head. Nothing
-// sent. First person: the game's own - or a camera that close to your head (a plugin that puts it at your eyes).
+// sent.
 public sealed partial class Plugin {
     private bool povHeadShrunk;   // (shrinking now - for the log: said when it starts and stops)
-
-    /// <summary>The camera's in your head: the game's first person - or a camera put at your eyes.</summary>
-    internal static unsafe bool CameraInHead(nint me, hkaPose* pose, int head, float near, out string how) {
-        how = string.Empty;
-        var manager = FFXIVClientStructs.FFXIV.Client.Game.Control.CameraManager.Instance();
-        var camera = manager != null ? manager->Camera : null;
-        if(camera != null && camera->ControlMode is FFXIVClientStructs.FFXIV.Client.Game.CameraControlMode.FirstPerson
-               or FFXIVClientStructs.FFXIV.Client.Game.CameraControlMode.LockonFirstPerson
-               or FFXIVClientStructs.FFXIV.Client.Game.CameraControlMode.FirstPersonUnk) {
-            how = "the game's first person";
-            return true;
-        }
-        return false;   // (the game's first person only - a camera zoomed in close isn't it)
-    }
 
     internal static readonly System.Collections.Generic.Dictionary<(nint Pose, int Bone), (hkQsTransformf Base, hkQsTransformf Result)> povWritten = new();
     private nint povWrittenOn;   // (whose: in GPose "you" is another one, your copy there)
@@ -37,15 +23,14 @@ public sealed partial class Plugin {
         var me = SelfActor()?.Address ?? 0;
         if(povWritten.Count > 0 && me != povWrittenOn) PovHeadBack();
         var inHead = false;
-        var how = string.Empty;
         Skeleton* skeleton = null;
         hkaPose* body = null;
         var head = -1;
         if(mainConfig.PovHead && mainConfig.Enabled && SelfActor() is { } self && (body = Pose(self.Address, out skeleton)) != null) {
             head = BoneIndex(BodyFor(self.Address), body, "j_kao");
-            if(head >= 0 && head < body->ModelPose.Length) inHead = CameraInHead(self.Address, body, head, 0.3f, out how);
+            if(head >= 0 && head < body->ModelPose.Length) inHead = GameCamera.FirstPerson();   // (the game's own only - a camera zoomed in close isn't it)
         }
-        SayPovHead(inHead, how);
+        SayPovHead(inHead);
         if(!inHead || skeleton == null) { PovHeadBack(); return; }
         povWrittenOn = me;
         var done = new System.Collections.Generic.HashSet<(nint, int)>();
@@ -122,10 +107,10 @@ public sealed partial class Plugin {
         povWritten.Clear();
     }
 
-    private void SayPovHead(bool shrunk, string how) {
+    private void SayPovHead(bool shrunk) {
         if(shrunk == povHeadShrunk) return;
         povHeadShrunk = shrunk;
-        if(shrunk) Log.Trace("povhead", $"head shrunk ({how})");
+        if(shrunk) Log.Trace("povhead", "head shrunk (the game's first person)");
         else Log.Trace("povhead", "head back");
     }
 }
