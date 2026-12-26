@@ -1477,7 +1477,7 @@ public sealed partial class Plugin {
                     rowPicks[rows.Count] = (HoldPoses.SceneHoldNames, plugin.holdPoses.SceneHoldPick(g, r), to => plugin.holdPoses.SceneHoldPickSet(g, r, to));
                     rows.Add(($"{plugin.ShownNameOf(g)}  →  {plugin.ShownNameOf(r)}", Teal, -1, null, null, null, () => h.LetGo(HandRelease.GPose), null, "Hand hold"));
                 }
-                foreach(var (holder, line) in plugin.poseLeashes.ToArray()) {
+                foreach(var (holder, line) in plugin.leashes.PoseSnapshot()) {
                     var (h, l) = (holder, line.Actor);
                     var ln = line;
                     // (the cog: this leash's own - its length, the hand it's in, its look, its clip - and the chain's, all of them)
@@ -1485,15 +1485,15 @@ public sealed partial class Plugin {
                         var config = plugin.config;
                         var length = Math.Max((int)MathF.Round(ln.Length * 100), 10);
                         ImGui.SetNextItemWidth(150 * Scale);
-                        if(ImGui.SliderInt(ln.Balloon ? "String length##plen" : "Chain length##plen", ref length, 10, 100, "%d%%")) ln.Length = Math.Clamp(length / 100f, 0.1f, 1f);
-                        if(ImGui.Button($"{(ln.Side == 0 ? "Left hand" : "Right hand")}##pside")) { ln.Side = 1 - ln.Side; plugin.PoseLeashesChanged(); }
+                        if(ImGui.SliderInt(ln.Balloon ? "String length##plen" : "Chain length##plen", ref length, 10, 100, "%d%%")) Leashes.SetPoseLength(ln, Math.Clamp(length / 100f, 0.1f, 1f));
+                        if(ImGui.Button($"{(ln.Side == 0 ? "Left hand" : "Right hand")}##pside")) plugin.leashes.SetPoseHand(ln, 1 - ln.Side);
                         if(ImGui.IsItemHovered()) PluginTip.Action("Switch hands");
                         if(!ln.Balloon) {
                             ImGui.SetNextItemWidth(150 * Scale);
                             if(ImGui.BeginCombo("Look##plook", LeashSkinName(ln.Skin))) {
                                 foreach(var (skinId, skinName, _) in LeashSkins)
                                     if(ImGui.Selectable(skinName, skinId == SkinPart(ln.Skin)) && skinId != SkinPart(ln.Skin))
-                                        plugin.PoseLeashAdd(h, l, ln.Side, KnownSkin(LookKey(TypePart(ln.Skin), skinId, HandlePart(ln.Skin))));
+                                        plugin.leashes.PoseLeashAdd(h, l, ln.Side, KnownSkin(LookKey(TypePart(ln.Skin), skinId, HandlePart(ln.Skin))));
                                 ImGui.EndCombo();
                             }
                             if(ln.SpotRest != null && ImGui.Button("Clip back##pclip")) Leashes.ClipBack(ln);

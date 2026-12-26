@@ -365,11 +365,11 @@ public sealed partial class Plugin {
     private IpcField<IpcLink>[] MakeIpcLeashFields(bool balloon) {
         var group = balloon ? "Balloon" : "Leash";
         var list = new List<IpcField<IpcLink>> {
-            IpcNumber<IpcLink>(group, "length", balloon ? "String length" : "Chain length", 0.1f, 1f, 0.01f, l => l.Line!.Length, (l, v) => l.Line!.Length = v),
-            IpcChoice<IpcLink>(group, "hand", "Hand", new[] { "Left hand", "Right hand" }, l => l.Line!.Side, (l, v) => { if(l.Line!.Side != v) { l.Line.Side = v; PoseLeashesChanged(); } }),
+            IpcNumber<IpcLink>(group, "length", balloon ? "String length" : "Chain length", 0.1f, 1f, 0.01f, l => l.Line!.Length, (l, v) => Leashes.SetPoseLength(l.Line!, v)),
+            IpcChoice<IpcLink>(group, "hand", "Hand", new[] { "Left hand", "Right hand" }, l => l.Line!.Side, (l, v) => leashes.SetPoseHand(l.Line!, v)),
         };
         if(!balloon) {
-            list.Add(IpcChoice<IpcLink>(group, "look", "Look", IpcLeashLooks, l => IpcLeashLookOf(l.Line!), (l, v) => { if(IpcLeashLookOf(l.Line!) != v) l.Line!.Skin = IpcLeashLook(l.Line.Skin, v); }));
+            list.Add(IpcChoice<IpcLink>(group, "look", "Look", IpcLeashLooks, l => IpcLeashLookOf(l.Line!), (l, v) => { if(IpcLeashLookOf(l.Line!) != v) Leashes.SetPoseLook(l.Line!, IpcLeashLook(l.Line!.Skin, v)); }));
             // (where it's clipped is picked with the mouse, on the one on it: only taken back from here)
             list.Add(IpcFlag<IpcLink>(group, "clipMoved", "Clip on the spot picked (off: back)", l => l.Line!.SpotRest != null, (l, v) => { if(!v) Leashes.ClipBack(l.Line!); }));
         }

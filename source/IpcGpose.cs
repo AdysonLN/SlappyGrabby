@@ -117,7 +117,7 @@ public sealed partial class Plugin {
         // (a hand just asked for: there already - it's taken at the next bone update)
         foreach(var (giver, receiver) in GposeHandHolds().Select(h => (h.Giver, h.Receiver)).Concat(gposeHandAsks).Distinct().ToList())
             Add(new IpcLink { Doer = giver, Other = receiver, Kind = holdPoses.SceneHoldPick(giver, receiver) }, 3);
-        foreach(var (holder, line) in poseLeashes) Add(new IpcLink { Doer = holder, Other = line.Actor, Line = line, Kind = line.Balloon ? 0 : IpcLeashLookOf(line) }, line.Balloon ? 5 : 4);
+        foreach(var (holder, line) in leashes.Posed) Add(new IpcLink { Doer = holder, Other = line.Actor, Line = line, Kind = line.Balloon ? 0 : IpcLeashLookOf(line) }, line.Balloon ? 5 : 4);
         return links;
     }
 
@@ -167,8 +167,8 @@ public sealed partial class Plugin {
                 break;
             case 4 or 5:
                 GposeLeashAdd(doer, other, act.Type == 5);
-                foreach(var (holder, line) in poseLeashes) if(act.Type == 4 && holder == doer && line.Actor == other) line.Skin = IpcLeashLook(line.Skin, kind);
-                full = poseLeashes.Count >= 12;
+                foreach(var (holder, line) in leashes.Posed) if(act.Type == 4 && holder == doer && line.Actor == other) Leashes.SetPoseLook(line, IpcLeashLook(line.Skin, kind));
+                full = leashes.PoseFull;
                 break;
         }
         return IpcFind(doer, other, action) != null ? IpcOk : full ? IpcFull : IpcRuleRefused;

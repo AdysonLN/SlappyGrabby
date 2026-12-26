@@ -568,7 +568,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     /// <summary>Held or carried by you, or on a leash of yours (GPose: on any there).</summary>
     private MeasuredTie MeasuredTied(nint actor) {
         if(press?.Target.Actor == actor || hands[0]?.Actor == actor || hands[1]?.Actor == actor || carrying.CarryInvolves(actor)) return MeasuredTie.Held;
-        foreach(var (_, line) in poseLeashesNow) if(line.Actor == actor) return MeasuredTie.Leashed;
+        foreach(var (_, line) in leashes.PosedNow) if(line.Actor == actor) return MeasuredTie.Leashed;
         return leashes.LeashLineOf(actor) != null ? MeasuredTie.Leashed : MeasuredTie.None;
     }
 

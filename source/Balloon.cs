@@ -40,7 +40,7 @@ public sealed partial class Plugin {
             }
             if(carrying.CarryCount > 0) { Chat.Print("[Slappy & Grabby] balloon: put who you carry down first."); return; }
             if(leashes.Carrying) leashes.PutAway();
-            AttachLeash(target, -1, BalloonCord(leashes.PickedLook()), true);
+            AttachLeash(target, -1, Leashes.BalloonCord(leashes.PickedLook()), true);
             if(leashes.LeashLineOf(target) is { Balloon: true }) Chat.Print($"[Slappy & Grabby] balloon: {NameOf(target)} on your leash - up they go. /slappy balloon again on them: back down.");
             return;
         }
@@ -71,23 +71,16 @@ public sealed partial class Plugin {
         else Chat.Print("[Slappy & Grabby] balloon: target someone first.");
     }
 
-    /// <summary>A leash's look made a balloon's string: the retractable, in the same colours.</summary>
-    internal static string BalloonCord(string key) {
-        if(TypePart(key) == "retract") return key;
-        var slash = key.IndexOf('/');
-        return "retract/" + (slash >= 0 ? key[(slash + 1)..] : key);
-    }
-
     /// <summary>A leash's look as a balloon's: the retractable (a pair on an older plugin may send another).</summary>
     private string BalloonLeash(nint holder, nint leashed, string key) =>
-        leashed == 0 || LeashLineFor(holder, leashed) is not { Balloon: true } ? key : BalloonCord(key);
+        leashed == 0 || LeashLineFor(holder, leashed) is not { Balloon: true } ? key : Leashes.BalloonCord(key);
 
     /// <summary>The balloons: everyone on a leash made one - yours, your pairs' (you too, on theirs) - with whose hand.</summary>
     private void BalloonLines(List<(nint Floating, nint Holder, int Side, float Length)> into) {
         into.Clear();
         // (GPose: the leashes posed there - GposeActions.cs)
         if(Client.IsGPosing) {
-            foreach(var (holder, line) in poseLeashesNow) if(line.Balloon && line.Actor != 0 && line.Actor != holder) into.Add((line.Actor, holder, line.Side, line.Length));
+            foreach(var (holder, line) in leashes.PosedNow) if(line.Balloon && line.Actor != 0 && line.Actor != holder) into.Add((line.Actor, holder, line.Side, line.Length));
             return;
         }
         if(SelfActor() is { } me)

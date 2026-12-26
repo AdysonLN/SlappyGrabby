@@ -26,7 +26,7 @@ public sealed partial class Plugin {
         spotMouseWas = down;
         var lines = new List<LeashLine>();
         // (GPose: the ones put between two there - not your own from outside it)
-        if(Client.IsGPosing) { foreach(var (_, line) in poseLeashes) if(ThroatType(TypePart(line.Skin)) && ObjectAlive(line.Actor)) lines.Add(line); }
+        if(Client.IsGPosing) { foreach(var (_, line) in leashes.Posed) if(ThroatType(TypePart(line.Skin)) && ObjectAlive(line.Actor)) lines.Add(line); }
         else foreach(var line in leashes.Mine) if(ThroatType(TypePart(line.Skin)) && !IsCompanion(line.Actor) && ObjectAlive(line.Actor)) lines.Add(line);
         var io = ImGui.GetIO();
         var ctrl = io.KeyCtrl || (GetAsyncKeyState(0x11) & 0x8000) != 0;

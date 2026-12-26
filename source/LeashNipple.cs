@@ -19,7 +19,7 @@ public sealed partial class Plugin {
     /// <summary>The leash line of one holding someone - yours or a pair's (null: none, or the carried one).</summary>
     private LeashLine? LeashLineFor(nint holder, nint leashed) {
         if(leashed == 0) return null;
-        if(PoseLeashLine(holder, leashed) is { } posed) return posed;   // (GPose: one put between the two there)
+        if(leashes.PoseLeashLine(holder, leashed) is { } posed) return posed;   // (GPose: one put between the two there)
         if(SelfActor() is { } me && me.Address == holder) return leashes.LeashLineOf(leashed);
         if(RemoteFor(holder) is { } remote) foreach(var line in remote.Leashes.LeashLines) if(line.Actor == leashed) return line;
         return null;

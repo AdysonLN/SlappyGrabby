@@ -206,17 +206,17 @@ public sealed partial class Plugin {
                 }
                 var ok = poseHolder != 0 && poseLeashed != 0 && poseHolder != poseLeashed && NameOfActor(poseHolder) != "..." && NameOfActor(poseLeashed) != "...";
                 if(!ok) ImGui.BeginDisabled();
-                if(ImGui.Button("+ Add Leash##poseleash", new Vector2(140 * scale, 0))) plugin.PoseLeashAdd(poseHolder, poseLeashed, poseSide, poseSkin);
+                if(ImGui.Button("+ Add Leash##poseleash", new Vector2(140 * scale, 0))) plugin.leashes.PoseLeashAdd(poseHolder, poseLeashed, poseSide, poseSkin);
                 if(!ok) ImGui.EndDisabled();
                 if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("A leash from the leasher's hand to the leashed one. Between the same two again: that one changed to this.");
             }
             ImGui.Spacing();
             // (the same as outside GPose: every leash there)
-            if(plugin.poseLeashes.Count > 0) {
-                var length = Math.Max((int)MathF.Round(plugin.poseLeashes[0].Line.Length * 100), 10);
+            if(plugin.leashes.Posed.Count > 0) {
+                var length = Math.Max((int)MathF.Round(plugin.leashes.Posed[0].Line.Length * 100), 10);
                 ImGui.SetNextItemWidth(150 * scale);
                 if(ImGui.SliderInt("Chain Length", ref length, 10, 100, "%d%%"))
-                    foreach(var (_, line) in plugin.poseLeashes) line.Length = Math.Clamp(length / 100f, 0.1f, 1f);
+                    plugin.leashes.SetPoseLengths(length);
                 if(ImGui.IsItemHovered()) PluginTip.Text("How much of the chain hangs between them - the rest is taken up into the hand.");
             }
             {
@@ -232,11 +232,11 @@ public sealed partial class Plugin {
             // the leashes there: the hand each is in (a click swaps it), and an x to take it off
             var remove = -1;
             var changed = false;
-            for(var i = 0; i < plugin.poseLeashes.Count; i++) {
-                var (holder, line) = plugin.poseLeashes[i];
+            for(var i = 0; i < plugin.leashes.Posed.Count; i++) {
+                var (holder, line) = plugin.leashes.Posed[i];
                 if(ImGui.SmallButton($"x##poseleashx{i}")) remove = i;
                 ImGui.SameLine();
-                if(ImGui.SmallButton($"{(line.Side == 0 ? "Left" : "Right")}##poseleashside{i}")) { line.Side = 1 - line.Side; changed = true; }
+                if(ImGui.SmallButton($"{(line.Side == 0 ? "Left" : "Right")}##poseleashside{i}")) { Leashes.SwitchPoseHand(line); changed = true; }
                 if(ImGui.IsItemHovered()) PluginTip.Action("Switch hands");
                 ImGui.SameLine();
                 ImGui.TextUnformatted($"{NameOfActor(holder)}  ->  {NameOfActor(line.Actor)}  ({LeashTypeName(line.Skin)}{(line.Length < 0.995f ? $", {line.Length * 100:0}%" : string.Empty)})");
@@ -246,9 +246,8 @@ public sealed partial class Plugin {
                     if(ImGui.IsItemHovered()) PluginTip.Text("The clip's on a spot you picked - this puts it back where it goes.");
                 }
             }
-            if(remove >= 0) { plugin.poseLeashes.RemoveAt(remove); changed = true; }
-            if(changed) plugin.PoseLeashesChanged();
-            if(plugin.poseLeashes.Count > 0)
+            plugin.leashes.FinishPoseEdit(remove, changed);
+            if(plugin.leashes.Posed.Count > 0)
                 ImGui.TextDisabled("Ctrl + click / drag on the leashed one: where it's clipped on.\nCtrl + the mouse wheel: the clip out of their skin / in closer.");
         }
 
@@ -457,7 +456,7 @@ public sealed partial class Plugin {
 
     /// <summary>Every frame (UI): the leashes window opened when someone's first clipped on.</summary>
     private void UpdateLeashWindow() {
-        UpdatePoseLeashes();
+        leashes.UpdatePoseLeashes();
         var empty = !leashes.Mine.Any(l => !l.Balloon);
         if(!empty && leashWindowWasEmpty && config.LeashWindow) leashWindow.IsOpen = true;
         leashWindowWasEmpty = empty;

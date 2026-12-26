@@ -650,6 +650,13 @@ internal sealed partial class Leashes(Settings config, Companions companions, Ca
 
     internal static void EndRelocation(LeashLine line) => line.Relocating = false;
 
+    /// <summary>A leash's look made a balloon's string: the retractable, in the same colours.</summary>
+    internal static string BalloonCord(string key) {
+        if(TypePart(key) == "retract") return key;
+        var slash = key.IndexOf('/');
+        return "retract/" + (slash >= 0 ? key[(slash + 1)..] : key);
+    }
+
     internal static void SetBalloon(LeashLine line, bool up) {
         line.Balloon = up;
         if(up) line.Skin = BalloonCord(line.Skin);
@@ -1029,7 +1036,7 @@ public sealed partial class Plugin {
         foreach(var h in hands) if(h is { Releasing: false }) h.LetGo(HandRelease.OtherUse);
         balloon |= leashes.Carrying && leashes.CarryBalloon;   // (a balloon's string in your hand: clipped on, they float)
         var added = new LeashLine { Actor = who, Side = side, Slot = -1, Skin = skin ?? (leashes.Carrying ? leashes.CarrySkin : leashes.PickedLook()), Balloon = balloon };
-        if(balloon) { added.Skin = BalloonCord(added.Skin); balloonMoves.Enqueue((who, who)); companions.BalloonBack(who); }   // (-1: the hand's first free spot)
+        if(balloon) { added.Skin = Leashes.BalloonCord(added.Skin); balloonMoves.Enqueue((who, who)); companions.BalloonBack(who); }   // (-1: the hand's first free spot)
         // (a nipple chain whose clamps' spot was picked before clipping it on: there)
         if(nipplePicked is { } picked && picked.Actor == who && TypePart(added.Skin) == "nipple") added.NippleRest = picked.Spot;
         nipplePicked = null;
@@ -1097,7 +1104,7 @@ public sealed partial class Plugin {
     private string LeashSkinOf(nint holder, nint leashed) => BalloonLeash(holder, leashed, LeashSkinOfPicked(holder, leashed));
 
     private string LeashSkinOfPicked(nint holder, nint leashed) {
-        if(PoseLeashLine(holder, leashed) is { } posed) return posed.Skin;   // (GPose: one put between the two there)
+        if(leashes.PoseLeashLine(holder, leashed) is { } posed) return posed.Skin;   // (GPose: one put between the two there)
         if(SelfActor() is { } me && me.Address == holder)
             return leashed == 0 ? leashes.CarrySkin : leashes.LeashLineOf(leashed)?.Skin ?? leashes.PickedLook();
         if(RemoteFor(holder) is { } remote) {
@@ -1210,7 +1217,7 @@ public sealed partial class Plugin {
         }
         // (GPose: whoever holds one put between two there)
         if(Client.IsGPosing)
-            foreach(var (poser, line) in poseLeashesNow) {
+            foreach(var (poser, line) in leashes.PosedNow) {
                 if(!ObjectAlive(poser) || !ObjectAlive(line.Actor)) continue;
                 var held = fists.FindIndex(f => f.Who == poser);
                 if(held < 0) fists.Add((poser, line.Side == 0, line.Side == 1));
@@ -1271,7 +1278,7 @@ public sealed partial class Plugin {
             foreach(var line in mineNow) if(ObjectAlive(line.Actor) && leashes.InGPose(line.Actor) is var shownAs and not 0) One(me2.Address, line.Side, shownAs, line.Slot);
         // (GPose: the ones put between two there)
         if(Client.IsGPosing)
-            foreach(var (poser, line) in poseLeashesNow) if(ObjectAlive(poser) && ObjectAlive(line.Actor)) One(poser, line.Side, line.Actor, line.Slot);
+            foreach(var (poser, line) in leashes.PosedNow) if(ObjectAlive(poser) && ObjectAlive(line.Actor)) One(poser, line.Side, line.Actor, line.Slot);
         foreach(var remote in remotes.Values)
             if(remote.Owner != 0 && !Client.IsGPosing)   // (GPose: only your own leashes - the others' holders have no say there)
                 foreach(var line in remote.Leashes.LeashLines) {
@@ -1296,7 +1303,7 @@ public sealed partial class Plugin {
         // (and whoever has a clip / clamps on a spot of their skin: where that skin's drawn - after Customize+ & co have
         // sized them - is what the clip goes on, not where it was before that)
         foreach(var line in mineNow) if((line.SpotRest != null || line.NippleRest != null) && !withLeash.Contains(line.Actor)) withLeash.Add(line.Actor);
-        if(Client.IsGPosing) foreach(var (_, line) in poseLeashesNow) if(line.SpotRest != null && !withLeash.Contains(line.Actor)) withLeash.Add(line.Actor);
+        if(Client.IsGPosing) foreach(var (_, line) in leashes.PosedNow) if(line.SpotRest != null && !withLeash.Contains(line.Actor)) withLeash.Add(line.Actor);
         foreach(var remote in remotes.Values)
             foreach(var line in remote.Leashes.LeashLines) if((line.SpotRest != null || line.NippleRest != null) && line.Actor != 0 && !withLeash.Contains(line.Actor) && !LeashFar(remote.Owner, line.Actor)) withLeash.Add(line.Actor);
         // (spots measured: every nipple chain's wearer - its clamps go by the skin on their default spot too,
@@ -1304,7 +1311,7 @@ public sealed partial class Plugin {
         if(config.MeasuredSpots) {
             void Clamped(nint who, LeashLine line) { if(ObjectAlive(who) && line.Skin.StartsWith("nipple/", StringComparison.Ordinal) && !withLeash.Contains(who)) MeasuredRecord(who); }
             foreach(var line in mineNow) Clamped(leashes.InGPose(line.Actor), line);
-            if(Client.IsGPosing) foreach(var (_, line) in poseLeashesNow) Clamped(line.Actor, line);
+            if(Client.IsGPosing) foreach(var (_, line) in leashes.PosedNow) Clamped(line.Actor, line);
             else foreach(var remote in remotes.Values) foreach(var line in remote.Leashes.LeashLines) if(!LeashFar(remote.Owner, line.Actor)) Clamped(line.Actor, line);
         }
         foreach(var who in withLeash) {
