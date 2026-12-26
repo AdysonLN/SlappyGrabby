@@ -425,14 +425,14 @@ public sealed partial class Plugin {
         // on a back that's into the body, and the palm turned over for that frame)
         if(facing.Length() / n > 0.35f) hold.AnchorFacing = facing = Vector3.Normalize(facing);
         else facing = hold.AnchorFacing != Vector3.Zero ? hold.AnchorFacing : facing.LengthSquared() > 1e-10f ? Vector3.Normalize(facing) : Vector3.UnitZ;
-        contactAt.Clear();
-        contactNormal.Clear();
+        contact.contactAt.Clear();
+        contact.contactNormal.Clear();
         for(var k = 0; k < hold.Near.Length; k++) {
             if(!skinNow.SkinPointNow(body, pose, cloud, cloud.Vertices[hold.Near[k]], out var at, out var normal) || normal == Vector3.Zero) continue;
-            contactAt.Add(toMine(at));
-            contactNormal.Add(SafeNormal(turnToMine(normal * (hold.NearSign?[k] ?? 1)), Vector3.UnitZ));
+            contact.contactAt.Add(toMine(at));
+            contact.contactNormal.Add(SafeNormal(turnToMine(normal * (hold.NearSign?[k] ?? 1)), Vector3.UnitZ));
         }
-        contactVersion++;   // (the grid for finding the nearest of them is made again when next asked)
+        contact.contactVersion++;   // (the grid for finding the nearest of them is made again when next asked)
         return true;   // (the spot's found - few points round it for the fingers or not: that sent the hand off the skin)
     }
 

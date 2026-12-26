@@ -166,7 +166,7 @@ public sealed partial class Plugin {
 
     private unsafe void FightFist(Body body, hkaPose* pose, int side, HashSet<int> touched) {
         wrapHold = null;   // (no grab's finger wrapping carried over)
-        tubeOn = contactOn = false;
+        tubeOn = contact.contactOn = false;
         GripFingersPose(body, pose, side, touched, 0f);
     }
 

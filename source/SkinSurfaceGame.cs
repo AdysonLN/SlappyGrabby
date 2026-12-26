@@ -728,16 +728,16 @@ public sealed partial class Plugin {
         hold.SurfFacingNow = facing;
         var hit = hold.ClickedHit;
         hold.SurfHitNow = hit.Mesh == mesh && SurfaceSpotNow(body, pose, cloud, mesh, hit.Tri, hit.Bary, 1, out var hitAt, out _) ? hitAt : new Vector3(float.NaN);
-        contactAt.Clear();
-        contactNormal.Clear();
+        contact.contactAt.Clear();
+        contact.contactNormal.Clear();
         var sign = hold.SurfSign;   // (the flood is all of one piece: one way for all of it)
         foreach(var v in near) {
             if(!SurfaceVertexNow(body, pose, cloud, mesh, v, out var at, out var normal) || normal == Vector3.Zero) continue;
-            contactAt.Add(toMine(at));
-            contactNormal.Add(SafeNormal(turnToMine(normal * sign), Vector3.UnitZ));
+            contact.contactAt.Add(toMine(at));
+            contact.contactNormal.Add(SafeNormal(turnToMine(normal * sign), Vector3.UnitZ));
         }
-        contactVersion++;   // (the grid for finding the nearest of them is made again when next asked)
-        return contactAt.Count >= 8;
+        contact.contactVersion++;   // (the grid for finding the nearest of them is made again when next asked)
+        return contact.contactAt.Count >= 8;
     }
 
     /// <summary>
@@ -842,9 +842,9 @@ public sealed partial class Plugin {
         float grow, float palmDepth, float unit, float scale, float dt) {
         using var timing = Time("hands: seat");
         var offsets = SeatOffsets(body, pose, side);
-        if(offsets == null || contactAt.Count < 8) return;
-        var at = CollectionsMarshal.AsSpan(contactAt);
-        var facing = CollectionsMarshal.AsSpan(contactNormal);
+        if(offsets == null || contact.contactAt.Count < 8) return;
+        var at = CollectionsMarshal.AsSpan(contact.contactAt);
+        var facing = CollectionsMarshal.AsSpan(contact.contactNormal);
         var want = HandSeat.Seat(at, facing, palm, face, fingers, offsets, grow, palmDepth, way, SeatReach * unit, SeatTiltMost * MathF.PI / 180, SeatMost * unit, out var slope, SeatTiltFrom * unit);
         var step = 1 - MathF.Exp(-Math.Clamp(dt, 0, 0.1f) * SeatEase);
         hold.SeatLift += (want - hold.SeatLift) * step;

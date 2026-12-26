@@ -115,6 +115,7 @@
   BoneMath
   BoneShape
   BoneSpring
+  Contact
   DrawnBone
   DrawnNow
   FaceFitted
