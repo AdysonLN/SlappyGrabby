@@ -610,7 +610,7 @@ public sealed partial class Plugin {
             foreach(var (f, o, w, _) in scene.Dps) {
                 if(f != shaftOwner || w != 2 || o == 0 || OralOnPussy(f, o) || scene.Dps.Anal(f, o, 2)) continue;
                 // (how far in it is - the bend's, last frame; not known yet: about half)
-                var inside = mouthStates.TryGetValue(o, out var m) && m.LastIn >= 0 ? m.LastIn : length * 0.5f;
+                var inside = openMouths.Inside(o) ?? length * 0.5f;
                 var handHalf = Math.Clamp(0.05f / length, 0.06f, 0.3f);
                 top = Math.Clamp((length - inside) / length - handHalf, 0f, 1.08f);
                 break;

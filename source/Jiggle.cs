@@ -252,7 +252,7 @@ public sealed partial class Plugin {
             // (the mouth: each stroke back out - the sounds of it, and the one giving's moans)
             if(which == 2 && weight > 0.5f && t.Top - deepest > 0.01f && t.Fastest > 0.03f && now - t.LastImpact > 0.18) {
                 t.LastImpact = now;
-                MouthStroke(from, on, t.Fastest, length - deepest);
+                mouthSounds.Stroke(from, on, t.Fastest, length - deepest);
             }
             t.Top = far;
             t.Fastest = 0f;

@@ -113,7 +113,7 @@ public sealed partial class Plugin {
                 new("faces", ApplyFaceMoods),
                 new("hair", HairEnd),                        // (the heads as posed: their hair hung from them)
                 new("trace: faces", () => HeadTrace("faces")),
-                new("mouth", ApplyMouths),
+                new("mouth", openMouths.Apply),
                 new("throats", propFaces.Throats),
                 new("holes", ApplyHoles),
                 new("clits", ApplyClits),
@@ -237,7 +237,7 @@ public sealed partial class Plugin {
                 new("leash window", UpdateLeashWindow),
                 new("rope grounds", UpdateRopeGrounds),
                 new("moans", UpdateMoans),
-                new("mouth sounds", UpdateMouthSounds),
+                new("mouth sounds", mouthSounds.Update),
                 new("sound demo", SoundDemoBeat),
                 new("sounds", soundPlayer.Tick),
                 new("leash actors", UpdateLeashActors),

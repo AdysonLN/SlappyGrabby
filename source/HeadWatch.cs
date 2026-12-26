@@ -151,7 +151,7 @@ public sealed partial class Plugin {
             said.Append("; ");
         }
         if(kissLipsSteady.TryGetValue(actor, out var lips) && lips.Frame == renderFrame) said.Append("lips ").Append(Mm(lips.Local)).Append(" (read ").Append(Mm(lips.Raw)).Append("); ");
-        if(mouthStates.TryGetValue(actor, out var m)) said.Append(FormattableString.Invariant($"mouth open {m.Open:0.00} (wants {m.Want:0.00}), in {m.LastIn * 100f:0.0} cm; "));
+        if(openMouths.Now(actor) is { } m) said.Append(FormattableString.Invariant($"mouth open {m.Open:0.00} (wants {m.Wants:0.00}), in {m.In * 100f:0.0} cm; "));
         if(scene.Stances.Of(actor) is { } stance) said.Append(FormattableString.Invariant($"legs w {stance.W:0.00} knelt {stance.KneelShown:0.00}; "));
         said.Append(FormattableString.Invariant($"crouch {crouching.Level(actor):0.00}"));
         return said.ToString();

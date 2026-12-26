@@ -26,7 +26,7 @@ public sealed partial class Plugin {
     private const float KissWithin = 2.2f;      // (metres between the two of you)
 
     // (the kisses' sounds: which lot - picked in the little window that's up while kissing's on; 0: none)
-    private static readonly (string Name, string Family, int Takes)[] KissPacks = { ("Regular", "kiss_regular", 7), ("Wet", "kiss_wet", 14), ("Suckles", "kiss_suckle", 22) };
+    internal static readonly (string Name, string Family, int Takes)[] KissPacks = { ("Regular", "kiss_regular", 7), ("Wet", "kiss_wet", 14), ("Suckles", "kiss_suckle", 22) };
 
     private void DrawKissWindow() {
         // (the target lip kiss key, held: the same as the window's button - kissing mode on or not; or the short kiss going)

@@ -140,7 +140,13 @@ internal sealed class Headless {
     private static IEnumerable<Type> Homes => new[] { "Plugin", "Skeletons", "SkinLibrary", "SkinNow", "MeasuredBodies", "PenisMeasure", "PlainMath", "BoneMath", "FaceMath", "BodyKind", "Unseen", "FrameTime", "DpsReset" }.Select(name => Dll.GetType("GrabbySlappy." + name)).OfType<Type>();
     /// <summary>(More names with a | between: whichever there is.)</summary>
     private static FieldInfo Known(Type type, string name) => name.Split('|').Select(n => Field(type, n)).FirstOrDefault(f => f != null) ?? throw new MissingFieldException(type.Name, name);
-    public object? Get(string field) => Missing(field) ? null : Known(Has(field) ?? PluginType, field).GetValue(Plugin);
+    /// <summary>("openHoles.clits": what the class that Plugin has as openHoles calls so.)</summary>
+    private static bool Within(string name, out string owner, out string its) {
+        var dot = name.IndexOf('.');
+        (owner, its) = dot < 0 ? ("", name) : (name[..dot], name[(dot + 1)..]);
+        return dot >= 0;
+    }
+    public object? Get(string field) => Within(field, out var owner, out var its) ? Get(owner) is { } on ? Known(on.GetType(), its).GetValue(on) : null : Missing(field) ? null : Known(Has(field) ?? PluginType, field).GetValue(Plugin);
 
     /// <summary>The class that has a feature's state by now, by Plugin's field for it. A build from before that: the plugin itself.</summary>
     public object Its(string part) => Field(PluginType, part)?.GetValue(Plugin) ?? Plugin;
@@ -251,8 +257,9 @@ internal sealed class Headless {
 
     public object? Call(string method, params object?[] args) {
         bool Fits(MethodInfo m) => m.Name == method && m.GetParameters().Length == args.Length;
-        var one = Homes.SelectMany(t => t.GetMethods(Any)).Single(Fits);
-        try { return one.Invoke(one.IsStatic ? null : Plugin, args); }
+        var on = Within(method, out var owner, out method) ? Get(owner)! : Plugin;
+        var one = (owner == "" ? Homes : [on.GetType()]).SelectMany(t => t.GetMethods(Any)).Single(Fits);
+        try { return one.Invoke(one.IsStatic ? null : on, args); }
         catch(TargetInvocationException ex) { throw new InvalidOperationException($"{method}: {ex.InnerException}", ex.InnerException); }
     }
 

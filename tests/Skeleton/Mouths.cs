@@ -23,27 +23,18 @@ internal static unsafe partial class Program {
 
     /// <summary>What's asked of the two, whatever has it.</summary>
     private static class Asks {
-        internal static void In(nint on, float inside, float girth = 1f) => Call("MouthNote", on, inside, 1f, girth);
-        internal static void Lick(nint on, float phase) {
-            var all = (IDictionary)h.Get("mouthStates")!;
-            if(!all.Contains(on)) all[on] = Headless.New("MouthState");
-            foreach(var (name, value) in new (string, object)[] { ("Want", .4f), ("Deep", 0f), ("Throat", 0f), ("Tongue", 1f), ("TonguePhase", phase), ("Pull", 0f), ("Girth", 0f), ("LastIn", -1f), ("Seen", Now) })
-                Headless.Set(all[on]!, name, value);
-        }
-        internal static void Mouths() => Call("ApplyMouths");
+        internal static void In(nint on, float inside, float girth = 1f) => Call("openMouths.Note", on, inside, 1f, girth);
+        internal static void Lick(nint on, float phase) => Call("openMouths.Lick", on, 1f, true, phase);
+        internal static void Mouths() => Call("openMouths.Apply");
         internal static void Drawn() => Call("RecordFacesDrawn");
-        internal static Vector3? Middle(nint on) { object?[] args = [on, null]; return (bool)One("MouthMiddle").Invoke(h.Plugin, args)! ? (Vector3)args[1]! : null; }
-        internal static float Room(nint on) => (float)Call("MouthRoom", on)!;
+        internal static Vector3? Middle(nint on) { object?[] args = [on, null]; return (bool)h.Get("openMouths")!.GetType().GetMethod("Middle", Headless.Any)!.Invoke(h.Get("openMouths"), args)! ? (Vector3)args[1]! : null; }
+        internal static float Room(nint on) => (float)Call("openMouths.RoomNow", on)!;
         internal static void Hole(nint on, int which, float inside, float girth = 1f) => Call("HoleNote", on, which, inside, 1f, girth);
         internal static void Clit(nint on, Vector3 by) => Call("ClitNote", on, by);
         internal static void Holes() { Call("ApplyHoles"); Call("ApplyClits"); }
         internal static object? HoleOf(nint on, int which) => ((IDictionary)h.Get("holeStates")!)[(on, which)];
         internal static void Came(nint from) => h.Get("holeCameIn")!.GetType().GetMethod("Enqueue")!.Invoke(h.Get("holeCameIn"), [from]);
-
-        private static MethodInfo One(string name) => Headless.PluginType.GetMethods(Headless.Any).Single(m => m.Name == name);
     }
-
-    private static double Now => ((Stopwatch)h.Get("clock")!).Elapsed.TotalSeconds;
 
     /// <summary>A face the shape was made on, but bigger, turned, put elsewhere, or with its left and right swapped.</summary>
     private static Bone[] Face(float size, float degrees, bool mirrored) {
@@ -51,9 +42,9 @@ internal static unsafe partial class Program {
         Vector3 Here(Vector3 at) => new Vector3(0, 1.5f, .02f) + Vector3.Transform((mirrored ? at with { X = -at.X } : at) * size, turn);
         Quaternion Turned(int i) => Quaternion.Normalize(turn * Quaternion.CreateFromAxisAngle(Vector3.Normalize(new(1 + i % 3, i % 5, 1)), i * 7 * MathF.PI / 180));
         var bones = new List<Bone> { new("j_kao", -1, Here(new(0, -.03f, -.05f)), turn) };
-        foreach(ITuple mark in (IEnumerable)h.Get("MouthMarks")!) bones.Add(new((string)mark[0]!, 0, Here((Vector3)mark[1]!), turn));
+        foreach(ITuple mark in (IEnumerable)h.Get("openMouths.MouthMarks")!) bones.Add(new((string)mark[0]!, 0, Here((Vector3)mark[1]!), turn));
         // (lips in a ring, the rest behind them)
-        foreach(ITuple shape in (IEnumerable)h.Get("MouthShape")!) {
+        foreach(ITuple shape in (IEnumerable)h.Get("openMouths.MouthShape")!) {
             var (name, i) = ((string)shape[0]!, bones.Count);
             var round = i * .7f;
             var at = name.Contains("lip") ? new Vector3(.022f * MathF.Cos(round), -.014f + .006f * MathF.Sin(round), .07f - .004f * MathF.Abs(MathF.Cos(round))) : new Vector3(name.EndsWith("_l") ? .02f : name.EndsWith("_r") ? -.02f : 0, -.02f, .03f + .001f * (i % 7));

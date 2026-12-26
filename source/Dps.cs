@@ -546,7 +546,7 @@ public sealed partial class Plugin {
 
     /// <summary>How far in it is now (m) - where that's known.</summary>
     internal float? DpsInsideNow(nint from, nint on, int which) {
-        if(which == 2) return mouthStates.TryGetValue(on, out var m) && m.LastIn >= 0 ? m.LastIn : null;
+        if(which == 2) return openMouths.Inside(on);
         return holeStates.TryGetValue((on, which), out var h) ? h.Inside : null;
     }
 
@@ -790,7 +790,7 @@ public sealed partial class Plugin {
         TitsLeadsFind();
         if(!Client.IsGPosing) dpsBeforeGpose = scene.Dps;   // (what's going, should GPose come next - GposeScene.cs)
         DpsWindowFollow(self.Address);
-        foreach(var (shaft, on, which, _) in active) { DpsLearnTip(shaft); DpsMeasureAfter(shaft); if(which == 2) MouthRoomNote(on); }
+        foreach(var (shaft, on, which, _) in active) { DpsLearnTip(shaft); DpsMeasureAfter(shaft); if(which == 2) openMouths.MeasureRoom(on); }
         DpsLogTick();
         SoftLogTick();
         using var lentGoing = Spare.Set(out HashSet<nint> going);
@@ -1059,7 +1059,7 @@ public sealed partial class Plugin {
         if(mouth != null) {
             spot = boneAt + Vector3.Transform(mouth.Rest * mouth.Size, boneTurn);
             startBy -= dpsDefaults[2].StartBy;
-        } else if(which == 2 && MouthMiddle(actor, out var mouthMiddle) && Vector3.Distance(mouthMiddle, boneAt) < 0.3f) spot = mouthMiddle;
+        } else if(which == 2 && openMouths.Middle(actor, out var mouthMiddle) && Vector3.Distance(mouthMiddle, boneAt) < 0.3f) spot = mouthMiddle;
         // the way in: from the spot toward the middle of the body - a spine bone inside it (the belly's; the mouth: the
         // neck's), so the tip heads up inside along the spine instead of straight through. (No such bone: as clicked.)
         var modelWay = SafeNormal(Vector3.Transform(hole.Way, boneTurn), Vector3.UnitZ);
@@ -1286,13 +1286,13 @@ public sealed partial class Plugin {
                 // (the mouth: it goes in thin enough to fit the mouth it's in - its real thickness against how much room
                 // that face has inside (MouthRoom); not measured yet: a usual one a fifth thinner, a thick one up to two
                 // fifths. Eased: the bones' scale bounces. The mouth opens no wider round it than that)
-                var mouthRoom = radius > 0.002f && float.IsFinite(radius) && mouthRooms.TryGetValue(on, out var seenRoom) ? seenRoom : 0f;
+                var mouthRoom = radius > 0.002f && float.IsFinite(radius) ? openMouths.Room(on) : 0f;
                 var want = mouthRoom > 0f ? Math.Clamp(mouthRoom / radius, MouthThinLeast, 1f) : MouthThinUsual - MouthThinThick * Math.Clamp(girth - 1f, 0f, 1f);
                 thin = mouthFitThin.TryGetValue(from, out var thinWas) && float.IsFinite(thinWas) ? thinWas + (want - thinWas) * 0.2f : want;
                 ByAddress.MakeRoom(mouthFitThin, 64, from);
                 mouthFitThin[from] = thin;
                 if(DpsLogging(from, on)) dpsLog!.Append("  mouth: shaft ").Append(LogN(radius * 200f)).Append(" cm across, room ").Append(LogN(mouthRoom * 200f)).Append(" cm, thin ").Append(LogN(thin)).Append('\n');
-                MouthNote(on, (length - far) * size, weight, girth * thin);
+                openMouths.Note(on, (length - far) * size, weight, girth * thin);
             } else {
                 HoleNote(on, which, (length - far) * size, weight, girth);
                 // (the opening's made to fit how thick it really is - HoleFit.cs)

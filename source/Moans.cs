@@ -61,6 +61,12 @@ public sealed partial class Plugin {
         if(from == me.Address) { config.StatImpactsGiven++; statsUnsaved = true; }
         if(on == me.Address) { config.StatImpactsTaken++; statsUnsaved = true; }
     }
+    // (sucks: given - your mouth; received - into theirs)
+    private void CountSuck(nint from, nint on) {
+        if(SelfActor() is not { } me || !mainConfig.StatsOn) return;
+        if(on == me.Address) { config.StatSucksGiven++; statsUnsaved = true; }
+        if(from == me.Address) { config.StatSucksTaken++; statsUnsaved = true; }
+    }
 
     /// <summary>(The bone update) an impact on someone - giver or taken: maybe a moan from them.</summary>
     private void MoanImpact(nint actor, nint partner, float speed, float depth = .5f) {

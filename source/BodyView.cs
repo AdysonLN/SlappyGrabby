@@ -64,7 +64,7 @@ public sealed partial class Plugin {
     private string DpsAimNote(nint who, int which) {
         var hole = DpsHoleFor(who, which);
         if(!DpsHoleWorld(who, which, hole, out var aim, out _)) return "not found right now";
-        if(which == 2) return MeasuredMouth(who) != null ? "middle of the lips, measured" : MouthMiddle(who, out _) ? "middle of the lips" : "usual spot";
+        if(which == 2) return MeasuredMouth(who) != null ? "middle of the lips, measured" : openMouths.Middle(who, out _) ? "middle of the lips" : "usual spot";
         if(which == DpsTits) return "between the breasts";
         if(!HoleLeftAlone(hole, which))
             return MeasuredAim(who, which, hole) is { } at ? $"where it was put by hand, {Vector3.Distance(at, aim) * 100:0.0} cm from the measured spot" : "where it was put by hand";

@@ -332,19 +332,7 @@ public sealed partial class Plugin {
                     continue;
                 }
                 // the mouth: ajar, the tongue out the whole lick - waved down and up with each (MouthFace.cs)
-                if(!mouthStates.TryGetValue(on, out var m)) {
-                    ByAddress.MakeRoom(mouthStates, 16, on);
-                    mouthStates[on] = m = new MouthState();
-                }
-                m.Want = 0.4f * w;   // (the lips about 2.4 cm apart, as a lick animation has them)
-                m.Deep = 0f;
-                m.Throat = 0f;
-                m.Tongue = (run.Set.Tongue ? 1f : 0f) * w;
-                m.TonguePhase = run.Phase;
-                m.Pull = 0f;      // (nothing pulled out of it: no cheeks drawn in from a shaft before)
-                m.Girth = 0f;     // (...nor its lips' ring left as wide as a thick one had it)
-                m.LastIn = -1f;
-                m.Seen = clock.Elapsed.TotalSeconds;
+                openMouths.Lick(on, w, run.Set.Tongue, run.Phase);
                 // her clit: drawn a little up her and back down with each lick, a beat behind the lips, and pressed in a
                 // little each time the tongue goes over it (HoleOpen.cs: ApplyClits)
                 var lagged = run.Phase - OralClitLag;
@@ -352,8 +340,7 @@ public sealed partial class Plugin {
                 var press = MathF.Sin(lagged);
                 if(!run.Rim)   // (a rimjob: the mouth's behind - her clit's left alone)
                     ClitNote(from, (along * drag - SafeNormal(facing, Vector3.UnitZ) * (press * press * OralClitPress * along.Length())) * w);
-                // (inside NaN: a lick - MouthFace.cs)
-                if(topped && w > 0.5f) mouthStrokes.Enqueue((from, on, Math.Clamp(run.Set.LickSpeed / 100f, 0.2f, 1.5f), float.NaN));
+                if(topped && w > 0.5f) mouthSounds.Lick(from, on, Math.Clamp(run.Set.LickSpeed / 100f, 0.2f, 1.5f));
             } catch(Exception ex) { Log.Warning($"[oral] {ex}"); }
         }
     }

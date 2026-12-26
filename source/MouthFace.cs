@@ -14,8 +14,8 @@ namespace GrabbySlappy;
 // throat swells (wider front to back than side to side) and eases back as it comes out. The face's bones on its own
 // skeleton, the throat's on the body's - written over what the game has there each frame, gone once it's out. The one
 // receiving's own settings decide (DPS settings, Bulge: "Mouth opens", "Throat").
-public sealed partial class Plugin {
-    internal sealed class MouthState {
+internal sealed class OpenMouths(WhoseSettings whose) {
+    private sealed class MouthState {
         public float Want;           // (how open it wants to be, 0..1, as of the last bend)
         public float Open;           // (how open it is, eased)
         public float Hollow;         // (cheeks drawn in, eased)
@@ -28,22 +28,19 @@ public sealed partial class Plugin {
         public float Tongue, TongueShown;   // (the tongue out, licking - Oral.cs: how far, and as shown, eased)
         public float TonguePhase;    // (...where in its wave it is, radians: the lick's own)
     }
-    private readonly Dictionary<nint, MouthState> mouthStates = ByAddress.Map<MouthState>();
+    private readonly Dictionary<nint, MouthState> states = ByAddress.Map<MouthState>();
 
-    private const float MouthFull = 0.05f;   // (m in for the jaw to be open all the way)
+    private const float Full = 0.05f;   // (m in for the jaw to be open all the way)
 
     /// <summary>(From the shaft's bend, the mouth:) how far in it is now.</summary>
-    private void MouthNote(nint on, float inside, float weight, float girth = 1f) {
+    internal void Note(nint on, float inside, float weight, float girth = 1f) {
         if(!float.IsFinite(inside)) return;
         var dt = Math.Clamp(lastDt, 0.001f, 0.1f);
-        if(!mouthStates.TryGetValue(on, out var m)) {
-            ByAddress.MakeRoom(mouthStates, 16, on);
-            mouthStates[on] = m = new MouthState();
-        }
+        var m = Of(on);
         inside = MathF.Max(inside, 0f);
         var w = Math.Clamp(weight, 0f, 1f);
         // (open a little as soon as it's in - more the deeper; thick: wide open the whole time)
-        var deep = Math.Clamp(inside / MouthFull, 0f, 1f);
+        var deep = Math.Clamp(inside / Full, 0f, 1f);
         var thick = Math.Clamp((girth - 1.2f) / 0.8f, 0f, 1f);
         m.Want = (inside > 0.003f ? MathF.Max(0.75f + 0.25f * deep, thick) * Math.Clamp(inside / 0.015f, 0f, 1f) : 0f) * w;
         m.Deep = deep * w;
@@ -61,29 +58,61 @@ public sealed partial class Plugin {
         m.Seen = clock.Elapsed.TotalSeconds;
     }
 
-    private bool MouthOpensFor(nint actor) => MineFor(actor) ? config.MouthOpens : StyleFor(actor)?.MouthOpens ?? (!PairSentNone(actor) && config.MouthOpens);
+    /// <summary>(From a lick) the mouth ajar, the tongue out (or not) and waved, <paramref name="weight"/> of the way (0..1).</summary>
+    internal void Lick(nint on, float weight, bool tongue, float phase) {
+        var m = Of(on);
+        m.Want = 0.4f * weight;   // (the lips about 2.4 cm apart, as a lick animation has them)
+        m.Deep = 0f;
+        m.Throat = 0f;
+        m.Tongue = (tongue ? 1f : 0f) * weight;
+        m.TonguePhase = phase;
+        m.Pull = 0f;      // (nothing pulled out of it: no cheeks drawn in from a shaft before)
+        m.Girth = 0f;     // (...nor its lips' ring left as wide as a thick one had it)
+        m.LastIn = -1f;
+        m.Seen = clock.Elapsed.TotalSeconds;
+    }
+
+    private MouthState Of(nint on) {
+        if(states.TryGetValue(on, out var m)) return m;
+        ByAddress.MakeRoom(states, 16, on);
+        return states[on] = new MouthState();
+    }
+
+    /// <summary>How far in something is (m). Null: nothing is, or it's not known.</summary>
+    internal float? Inside(nint on) => states.TryGetValue(on, out var m) && m.LastIn >= 0 ? m.LastIn : null;
+
+    /// <summary>Something shows in the throat.</summary>
+    internal bool ThroatBusy(nint who) => states.TryGetValue(who, out var m) && m.ThroatShown > .01f;
+
+    /// <summary>How it is, for the log. Null: nothing's been in it lately.</summary>
+    internal (float Open, float Wants, float In)? Now(nint who) => states.TryGetValue(who, out var m) ? (m.Open, m.Want, m.LastIn) : null;
+
+    private bool OpensFor(nint actor) => whose.Mine(actor) ? whose.Yours().MouthOpens : whose.Style(actor)?.MouthOpens ?? (!whose.SentNone(actor) && whose.Yours().MouthOpens);
     private float ThroatFor(nint actor) {
-        if(MineFor(actor)) return config.ThroatOn ? Math.Clamp(config.ThroatStrength, 0f, 3f) : 0f;
-        return StyleFor(actor) is { Throat: { } theirs } ? theirs : !PairSentNone(actor) && config.ThroatOn ? Math.Clamp(config.ThroatStrength, 0f, 3f) : 0f;
+        if(whose.Mine(actor)) return Yours();
+        return whose.Style(actor) is { Throat: { } theirs } ? theirs : !whose.SentNone(actor) ? Yours() : 0f;
+        float Yours() => whose.Yours() is { ThroatOn: true } set ? Math.Clamp(set.ThroatStrength, 0f, 3f) : 0f;
     }
 
     internal const float ThroatDeepest = 0.4f;
 
-    private (float From, float To) ThroatDepthsFor(nint actor) {
-        var (from, to) = MineFor(actor) ? (config.ThroatDepthFrom, config.ThroatDepthTo) : StyleFor(actor)?.ThroatDepth ?? (config.ThroatDepthFrom, config.ThroatDepthTo);
+    /// <summary>How deep the throat starts, and how deep it's all the way (m).</summary>
+    internal (float From, float To) ThroatDepthsFor(nint actor) {
+        var yours = whose.Yours();
+        var (from, to) = (whose.Mine(actor) ? null : whose.Style(actor)?.ThroatDepth) ?? (yours.ThroatDepthFrom, yours.ThroatDepthTo);
         from = Math.Clamp(from, 0f, ThroatDeepest);
         return (from, MathF.Max(Math.Clamp(to, 0f, ThroatDeepest), from + 0.01f));
     }
 
-    private float MouthJawFor(nint actor) => MineFor(actor) ? config.MouthJaw : StyleFor(actor)?.MouthJaw ?? config.MouthJaw;
+    private float JawFor(nint actor) => (whose.Mine(actor) ? null : whose.Style(actor)?.MouthJaw) ?? whose.Yours().MouthJaw;
 
     /// <summary>(Render, after the shafts are bent.) Each mouth with something in it - or just out - posed.</summary>
-    private unsafe void ApplyMouths() {
-        if(mouthStates.Count == 0) return;
+    internal void Apply() {
+        if(states.Count == 0) return;
         var dt = Math.Clamp(lastDt, 0.001f, 0.1f);
         var now = clock.Elapsed.TotalSeconds;
         List<nint>? gone = null;
-        foreach(var (who, m) in mouthStates) {
+        foreach(var (who, m) in states) {
             var fresh = now - m.Seen < 0.2;
             var want = fresh ? m.Want : 0f;
             m.Open += (want - m.Open) * (1 - MathF.Exp(-dt * (want > m.Open ? 9f : 5f)));
@@ -94,24 +123,24 @@ public sealed partial class Plugin {
             var tongueWant = fresh ? m.Tongue : 0f;
             m.TongueShown += (tongueWant - m.TongueShown) * (1 - MathF.Exp(-dt * (tongueWant > m.TongueShown ? 10f : 5f)));
             if(!fresh && m.Open < 0.003f && m.Hollow < 0.003f && m.ThroatShown < 0.003f && m.TongueShown < 0.003f) { (gone ??= new()).Add(who); continue; }
-            if(!ObjectAlive(who)) { (gone ??= new()).Add(who); continue; }
+            if(!Presence.Has(who)) { (gone ??= new()).Add(who); continue; }
             try {
                 var thick = Math.Clamp((m.Girth - 1.2f) / 0.8f, 0f, 1f);
                 // (the tongue out with the mouth's own face off: the jaw only ajar for it)
-                var opens = MouthOpensFor(who);
+                var opens = OpensFor(who);
                 var tongue = Math.Clamp(m.TongueShown, 0f, 1f);
                 if((opens || tongue > 0.003f) && !FarFromCamera(who))
-                    MouthPose(who, opens ? SmoothStep(Math.Clamp(m.Open, 0f, 1f)) : 0.3f * tongue, SmoothStep(Math.Clamp(m.Hollow, 0f, 1f)), thick, tongue, m.TonguePhase);
-                if(ThroatFor(who) > 0f) ThroatPose(who, SmoothStep(Math.Clamp(m.ThroatShown, 0f, 1f)) * ThroatFor(who) * (1f + 0.5f * thick));
+                    PoseMouth(who, opens ? SmoothStep(Math.Clamp(m.Open, 0f, 1f)) : 0.3f * tongue, SmoothStep(Math.Clamp(m.Hollow, 0f, 1f)), thick, tongue, m.TonguePhase);
+                if(ThroatFor(who) is > 0f and var strength) PoseThroat(who, SmoothStep(Math.Clamp(m.ThroatShown, 0f, 1f)) * strength * (1f + 0.5f * thick));
             } catch(Exception ex) { Log.Warning($"[mouth] {ex}"); }
         }
-        if(gone != null) foreach(var who in gone) mouthStates.Remove(who);
+        if(gone != null) foreach(var who in gone) states.Remove(who);
     }
 
     // The mouth's shape, bone by bone (in the face's own directions: across to its left, up, out of the face - for a face
     // with its eyes 5 cm apart): where each bone goes and how it turns, opened round as wide as it goes - for the thickest.
     // A thinner one: the same shape, made smaller.
-    private static readonly (string Bone, Vector3 Move, Quaternion Turn, Vector3 Stretch, Vector3 Shear)[] MouthShape = {
+    internal static readonly (string Bone, Vector3 Move, Quaternion Turn, Vector3 Stretch, Vector3 Shear)[] MouthShape = {
         ("j_f_ago", new(0.0000f, -0.0228f, 0.0030f), new(0.1583f, 0.0000f, 0.0000f, 0.9874f), new(0.0000f, 0.0000f, 0.0000f), new(0.0000f, 0.0000f, -0.0000f)),
         ("j_f_bero_01", new(0.0000f, -0.0205f, -0.0070f), new(0.2554f, 0.0000f, 0.0000f, 0.9668f), new(-0.1154f, -0.0995f, 0.2619f), new(0.0000f, 0.0000f, -0.0774f)),
         ("j_f_bero_02", new(0.0000f, -0.0289f, -0.0025f), new(0.1573f, 0.0000f, 0.0000f, 0.9876f), new(-0.2131f, -0.1332f, 0.5351f), new(0.0000f, 0.0000f, -0.2446f)),
@@ -158,7 +187,7 @@ public sealed partial class Plugin {
 
     /// <summary>The throat swelled (the neck bone widened across - more front to back than side to side, as the animation
     /// has it), the skin there pushed out round what's in it.</summary>
-    private unsafe void ThroatPose(nint actor, float swell) {
+    private static unsafe void PoseThroat(nint actor, float swell) {
         if(swell < 0.002f) return;
         var pose = Pose(actor, out _);
         if(pose == null || pose->ModelInSync == 0) return;
@@ -182,20 +211,20 @@ public sealed partial class Plugin {
         PosedBones.Write(pose, neck, s, r);
     }
 
-    private double mouthRingLogAt;
+    private double ringLogAt;
 
-    private unsafe void MouthPose(nint actor, float open, float hollow, float thick = 0f, float tongue = 0f, float phase = float.NaN) => MouthPose(actor, open, hollow, thick, true, out _, tongue, phase);
+    private void PoseMouth(nint actor, float open, float hollow, float thick = 0f, float tongue = 0f, float phase = float.NaN) => PoseMouth(actor, open, hollow, thick, true, out _, tongue, phase);
 
     /// <summary>The middle of the mouth, opened as wide as it'll go round this one (model space) - where the shaft goes in.</summary>
-    private bool MouthMiddle(nint actor, out Vector3 middle) {
-        var thick = mouthStates.TryGetValue(actor, out var m) ? Math.Clamp((m.Girth - 1.2f) / 0.8f, 0f, 1f) : 0f;
-        return MouthPose(actor, 1f, 0f, thick, false, out middle);
+    internal bool Middle(nint actor, out Vector3 middle) {
+        var thick = states.TryGetValue(actor, out var m) ? Math.Clamp((m.Girth - 1.2f) / 0.8f, 0f, 1f) : 0f;
+        return PoseMouth(actor, 1f, 0f, thick, false, out middle);
     }
 
     /// <summary>The mouth posed (<paramref name="write"/>: false - only worked out); <paramref name="middle"/>: the middle
     /// of the lips as they'd be; <paramref name="tongue"/>: how far the tongue's out (licking, 0..1); <paramref name="phase"/>:
     /// where in its wave it is (radians - NaN: not waved).</summary>
-    private unsafe bool MouthPose(nint actor, float open, float hollow, float thick, bool write, out Vector3 middle, float tongue = 0f, float phase = float.NaN) {
+    private unsafe bool PoseMouth(nint actor, float open, float hollow, float thick, bool write, out Vector3 middle, float tongue = 0f, float phase = float.NaN) {
         middle = default;
         var pose = FacePose(actor);
         if(pose == null) return false;
@@ -241,13 +270,13 @@ public sealed partial class Plugin {
         var size = big;
         // (how far: as open as it is - by the receiving one's own "Jaw", 20 being the shape as made. How big: the shape as
         // made round the thickest; round a thinner one, the same ring of lips drawn in round its middle - still round)
-        var full = open * Math.Clamp(MouthJawFor(actor) / 20f, 0f, 2f);
+        var full = open * Math.Clamp(JawFor(actor) / 20f, 0f, 2f);
         var ring = 0.8f + 0.2f * thick;
         // (...the lips' ring drawn in only as far as it's open: shut, the lips as they are - not drawn in round nothing, a
         // fifth smaller the moment it starts and back the moment it ends)
         var lipRing = 1f + (ring - 1f) * Math.Clamp(open, 0f, 1f);
-        if(write && LoggingOn && clock.Elapsed.TotalSeconds - mouthRingLogAt > 1.0) {
-            mouthRingLogAt = clock.Elapsed.TotalSeconds;
+        if(write && LoggingOn && clock.Elapsed.TotalSeconds - ringLogAt > 1.0) {
+            ringLogAt = clock.Elapsed.TotalSeconds;
             Log.Trace("mouth", $"open {open:0.##}, thick {thick:0.##}, ring {ring:0.##}");
         }
         static bool IsLip(string bone) => bone.Contains("lip");
@@ -354,32 +383,35 @@ public sealed partial class Plugin {
 
     // (how much room a mouth has inside, opened round what's in it - m, half across, on the face the shape was made on;
     // a face bigger or smaller has as much more or less)
-    private const float MouthRoomRef = 0.018f;
+    private const float RoomRef = 0.018f;
 
     /// <summary>How thick something can be in this one's mouth without going through the cheeks - m, half across, as
     /// big as their face is and their body's scaled (0: no face found).</summary>
-    private unsafe float MouthRoom(nint actor) {
+    private static unsafe float RoomNow(nint actor) {
         var pose = FacePose(actor);
         if(pose == null || !Root(actor, out _, out _, out var scale)) return 0f;
         var count = Math.Min(pose->Skeleton->Bones.Length, pose->ModelPose.Length);
         var fit = new List<(Vector3 Here, Vector3 There)>(MouthMarks.Length);
         foreach(var (name, there) in MouthMarks) { var i = FaceBone(pose, name); if(i >= 0 && i < count) fit.Add((ToVector(pose->ModelPose[i].Translation), there)); }
         if(!MouthFit(fit, out _, out var big, out _)) return 0f;
-        var room = MouthRoomRef * big * MathF.Max(scale.Y, 0.01f);
+        var room = RoomRef * big * MathF.Max(scale.Y, 0.01f);
         return float.IsFinite(room) ? room : 0f;
     }
 
     // by character: the room in their mouth, measured on the UI side - the face as drawn, after Customize+ (the bend runs
     // before it, and would read a scaled head as it was)
-    private readonly Dictionary<nint, float> mouthRooms = ByAddress.Map<float>();
+    private readonly Dictionary<nint, float> rooms = ByAddress.Map<float>();
 
     /// <summary>(UI) Something's in this one's mouth: its room measured as their face is drawn now.</summary>
-    private void MouthRoomNote(nint actor) {
-        var room = MouthRoom(actor);
-        ByAddress.MakeRoom(mouthRooms, 32, actor);
-        if(room > 0f) mouthRooms[actor] = room;
-        else mouthRooms.Remove(actor);
+    internal void MeasureRoom(nint actor) {
+        var room = RoomNow(actor);
+        ByAddress.MakeRoom(rooms, 32, actor);
+        if(room > 0f) rooms[actor] = room;
+        else rooms.Remove(actor);
     }
+
+    /// <summary>...as last measured (0: not yet, or no face found).</summary>
+    internal float Room(nint actor) => rooms.TryGetValue(actor, out var room) ? room : 0f;
 
     private static readonly (string Bone, Vector3 At)[] MouthMarks = {
         ("j_f_eye_l", new(0.0250f, 0.0319f, 0.0390f)),

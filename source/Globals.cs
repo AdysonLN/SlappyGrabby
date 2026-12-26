@@ -23,3 +23,5 @@ global using static GrabbySlappy.FacePoses;
 global using static GrabbySlappy.ExpressionPreviews;
 global using static GrabbySlappy.IdleExpressions;
 global using static GrabbySlappy.TongueRig;
+global using static GrabbySlappy.OpenMouths;
+global using static GrabbySlappy.MouthSounds;

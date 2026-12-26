@@ -74,7 +74,7 @@ Bones | face capture | FaceCaptureFrame
 Bones | faces | ApplyFaceMoods
 Bones | hair | HairEnd
 Bones | trace: faces | () => HeadTrace("faces")
-Bones | mouth | ApplyMouths
+Bones | mouth | openMouths.Apply
 Bones | throats | propFaces.Throats
 Bones | holes | ApplyHoles
 Bones | clits | ApplyClits
@@ -185,7 +185,7 @@ UiOn | leash reach | UpdateLeashReach
 UiOn | leash window | UpdateLeashWindow
 UiOn | rope grounds | UpdateRopeGrounds
 UiOn | moans | UpdateMoans
-UiOn | mouth sounds | UpdateMouthSounds
+UiOn | mouth sounds | mouthSounds.Update
 UiOn | sound demo | SoundDemoBeat
 UiOn | sounds | soundPlayer.Tick
 UiOn | leash actors | UpdateLeashActors

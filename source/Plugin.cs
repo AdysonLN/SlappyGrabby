@@ -68,6 +68,8 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly PropFaces propFaces;
     private readonly Grips grips = new();
     private readonly Crouching crouching;
+    private readonly OpenMouths openMouths;
+    private readonly MouthSounds mouthSounds;
     private string hookProblem => renderOrder.Hooked ? string.Empty : "Couldn't hook into the game's rendering.\nRestart the game to fix it. If this is still here after that, a game update may have moved it.";
 
     public Plugin() {
@@ -87,6 +89,11 @@ public sealed partial class Plugin : IDalamudPlugin {
         actorAnimations = new ActorAnimations(actors, penumbra);
         actorLooks = new ActorLooks(actors, actorAnimations, penumbra, ownObjects, () => clock.Elapsed.TotalSeconds, ActorsChanged);
         heldPlayers = new HeldPlayers(() => clock.Elapsed.TotalSeconds, SaysWhere, led.ContainsKey, CloneSay);
+        var whose = new WhoseSettings(MineFor, StyleFor, PairSentNone, () => config);
+        openMouths = new OpenMouths(whose);
+        mouthSounds = new MouthSounds(whose, new(ToyStandInActor, MoanImpact, FaceImpact, CountSuck, who => OralSetOf(who).LickVolume, who => openMouths.ThroatDepthsFor(who).From, who => soundPlayer.DpsHeard(who), VoiceMaleOf,
+            who => PlapSettingsOf(who).Echo, HeadWorld, name => soundPlayer.Clip(name) is { Length: > 0 } clip ? clip.Length / (double)SoundRate : null,
+            (name, at, volume, fx, far, source, dps) => soundPlayer.Play(name, at, volume, fx: fx, source: source, dps: dps, far: far)));
         propFaces = new PropFaces(() => rpScene, () => rpItems.Count > 0, RpFaceElsewhere, new(StartAfterPhone, RememberAfterPhone, PosedByOthers, TurnEyesTo, EyesOnLensAgain), RpThroatOthers);
         propEffects = MakePropEffects();
         drinkColour = new DrinkColour(rpItems, () => clock.Elapsed.TotalSeconds, RpModelOf, () => rpFolder);
