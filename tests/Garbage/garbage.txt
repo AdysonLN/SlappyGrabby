@@ -2,7 +2,6 @@
 # Written by "dotnet run --project tests/Garbage -- write", once one leaves less. "parts": how many ran.
 alone | parts | 204
 a pair | parts | 204
-alone | Bones | crouch before hands | 96
 alone | Bones | soft | 56
 alone | Bones | leash | 368
 alone | Bones | climax pose | 96
@@ -35,7 +34,6 @@ alone | UiOn | leans and tipsy | 32
 alone | UiOn | sign handles | 24
 alone | UiOn | face pose export | 32
 alone | UiOn | interaction | 128
-a pair | Bones | crouch before hands | 96
 a pair | Bones | soft | 96
 a pair | Bones | leash | 368
 a pair | Bones | climax pose | 96
