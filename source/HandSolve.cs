@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Numerics;
 using FFXIVClientStructs.Havok.Animation.Rig;
@@ -31,6 +32,26 @@ internal sealed unsafe class HandSet {
     public Vector3 ToWorld(Vector3 model) => RootAt + Vector3.Transform(model * RootScale, RootTurn);
 }
 
+/// <summary>A shaft, an ear, a tail or a lock of hair as the hand round it takes it, in the hand's owner's model space.</summary>
+/// <param name="Radius">Its thickness at <paramref name="At"/>.</param>
+internal readonly record struct Tube(Vector3 At, Vector3 Dir, float Radius) {
+    /// <summary>A measured shaft (MeasuredShaftAt): how much thicker it gets toward its tip, m a metre, and how much thinner and thicker than
+    /// Radius it is anywhere: the taper goes no further.</summary>
+    public float Slope { get; init; }
+    public float Below { get; init; }
+    public float Above { get; init; }
+
+    /// <summary>How far a point is from its middle line.</summary>
+    public float Distance(Vector3 point) {
+        var off = point - At;
+        return (off - Dir * Vector3.Dot(off, Dir)).Length();
+    }
+
+    /// <summary>How thick it is level with a point: Radius at At, tapering as measured either way along it.</summary>
+    public float RadiusAt(Vector3 point) => Slope == 0 ? Radius
+        : MathF.Max(0.002f, Math.Clamp(Radius + Slope * Vector3.Dot(point - At, Dir), Radius - Below, Radius + Above));
+}
+
 /// <summary>One hand of a set on its way onto what it holds: what one part of the work finds out and a later one needs. All in its owner's
 /// model space. Emptied before each hand.</summary>
 internal sealed unsafe class HandSolve(HandSet set) {
@@ -61,6 +82,10 @@ internal sealed unsafe class HandSolve(HandSet set) {
     public int StrokeChain;
     public float StrokeT;
     public Vector3 StrokePoint, StrokeDir;
+    public Tube? Tube;               // (what the fingers close round, null: nothing like that)
+
+    // the fingers
+    public float FingerThick;        // (from their bones to their skin, where that isn't known)
 
     // fingering
     public bool Fingering;
@@ -103,9 +128,10 @@ internal sealed unsafe class HandSolve(HandSet set) {
         PartGrip = null;
         Tune = null;
         LandedAt = ElbowWay = null;
+        Tube = null;
         Side = Nth = Upper = Fore = Hand = StrokeChain = 0;
         Cancelling = Touch = OnSkin = Met = Carried = Grip = LooseGrip = ShaftArmGrip = Fingering = CrossingPart = Asked = OwnSteady = false;
-        HandGrow = HandDistance = Unit = Wheel = MeasuredDepth = PalmDepth = StrokeT = FingerDepth = FingerGraspDepth = FingerGraspDeepest = MirrorSide = Distance = Reach = 0;
+        HandGrow = HandDistance = Unit = Wheel = MeasuredDepth = PalmDepth = StrokeT = FingerThick = FingerDepth = FingerGraspDepth = FingerGraspDeepest = MirrorSide = Distance = Reach = 0;
         Shoulder = Surface = Outward = PalmTarget = PalmFace = FingerWay = PartUp = FacePosed = StrokePoint = StrokeDir = default;
         FingerTipWanted = FingerMiddleAt = FingerLastAt = FingerTipAt = FingerIndexBeside = FallbackShift = PartForward = default;
         HeldAt = HeldScale = LastPole = NewElbow = Reached = PalmFacing = PalmAt = default;

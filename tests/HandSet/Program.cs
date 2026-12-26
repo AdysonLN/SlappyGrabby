@@ -96,7 +96,7 @@ internal static unsafe class Program {
         var some = Activator.CreateInstance(of)!;
         if(of == typeof(bool)) return true;
         if(of.IsPrimitive) return Convert.ChangeType(1, of);
-        foreach(var f in of.GetFields(BindingFlags.Instance | BindingFlags.Public).Take(1)) f.SetValue(some, Something(f.FieldType));
+        foreach(var f in of.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic).Take(1)) f.SetValue(some, Something(f.FieldType));
         return some;
     }
 
