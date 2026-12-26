@@ -1,6 +1,6 @@
 # Performance: what was measured, how, and what wasn't
 
-Checked against `main` at adb698a, sound (2.6) at 205c700, the drawing's lines in 3.3 and 3.4 at 4578582 (by reading), the skins' in 3.3 and 3.4 at 292983a (by reading), `Scene`'s garbage (3.1) at 68e74d5. In the game nothing after 36fe582 is in here but the hand preview's cost (2.7) and taking props (2.3) on 7a50d83, both before their fix; offline the first uses (an actor's first look at 1d188cc), a glass's ice and taking a prop (2.3), a hold's new `ArmSlide` (1.5, 34dbfe8), the support log (2.5), sound (2.6) and the hand preview (2.7).
+Checked against `main` at adb698a, sound (2.6) at 205c700, the drawing's lines in 3.3 and 3.4 at 4578582 (by reading), the skins' in 3.3 and 3.4 at 292983a (by reading), `Scene`'s garbage (3.1) at 68e74d5. In the game nothing after 36fe582 is in here but the hand preview's cost (2.7) and taking props (2.3) on 7a50d83, both before their fix, and an actor's first look (2.3) on the same build; offline the first uses (an actor's first look at 1d188cc), a glass's ice and taking a prop (2.3), a hold's new `ArmSlide` (1.5, 34dbfe8), the support log (2.5), sound (2.6) and the hand preview (2.7).
 Start with [README.md](README.md).
 
 ## 0. Read this first
@@ -12,7 +12,7 @@ Start with [README.md](README.md).
 | Is the refactored plugin faster in the game? | **Not shown.** After stage 1 one run of each of two builds, on c4f2c2b three (2.1). Each time the held hand was cheaper and idle, props and phone mostly dearer, by up to .3 ms, and the builds differ by more than the refactor. From c4f2c2b to 36fe582, back to back, a held hand costs the same. |
 | Has stage 2 been measured in the game? | Yes, on c4f2c2b (2.1). No scene is clearly better or worse than after stage 1. |
 | What is certain? | Garbage of the frame steps without a skeleton, counted offline (3.1). |
-| Known and not fixed | First look put on an actor 121 to 214 ms (2.3). Posing props about 1.1 ms a frame with eight out (2.1). |
+| Known and not fixed | First look put on an actor 72 to 214 ms (2.3). Posing props about 1.1 ms a frame with eight out (2.1). |
 
 Words used here:
 
@@ -368,7 +368,8 @@ wait, not ours: a reload that Dalamud did by itself unloaded in 19 ms.
 | First phone after a load | 80 ms, .9 of the frame's compiling | c4f2c2b, once | the same, before the fix too |
 | First phone after a load | 63.2 ms frame, phone 24.2 ms | b897906, once | the same case, another build |
 | First look put on an actor | 214 ms, 97 of it compiling, then 98 ms .3 s later | 46ca094, once | **open**. Was listed here as the first phone, wrongly: that build's step `phone` also ran the actors ([fixes.md](fixes.md#seen-in-the-game)) |
-| First look put on an actor | 122 ms, 1 of it compiling | c4f2c2b, once | **open**. For both: 3d3457c takes about 3 to 4 ms off, below. Not measured again in the game |
+| First look put on an actor | 122 ms, 1 of it compiling | c4f2c2b, once | **open**. For both: 3d3457c takes about 3 to 4 ms off, below |
+| First look put on an actor | two frames of 72 ms; its calls below | 7a50d83, once, after a fresh start of the game | left: it is the other plugins' compiling |
 | A mug taken | step `rp props: pose` 11.0 to 13.6 ms | c4f2c2b, about twice in each of three runs | its ice is off the frame since (bbafef2), below |
 | A highball taken | the same step, 6.1 to 6.3 ms | c4f2c2b | the same |
 | Cup, mug, rose and a second highball taken | the same step, worst frame of each of eight takes 4.4 to 7.6 ms, 1 to 3 frames over 3 | 7a50d83, one run | cheaper since (76ea337), below. **Not measured again in the game** |
@@ -393,6 +394,15 @@ The first look put on an actor, the same way, through Dalamud's real gates with 
 | What it wears and its sizes | 61 methods | 26 methods |
 | Looked at again | 6 methods | 0 methods |
 | All three | about 9.4 ms, one run | about 6.0 and 4.5 ms, one run each |
+
+The calls themselves, in the game: 7a50d83 (Debug), one run after a fresh start of the game, from the log lines of 1d188cc. In brackets what of it was compiling, in ms:
+
+| Actor | Collection made | Mods taken | Given to it | Glamourer's look |
+|---|---|---|---|---|
+| First | 11.7 (10.9) | 49.3 (40.7) | 9.1 (8.9) | 47.6 (46.0) |
+| Second | .1 (0) | 7.6 (.2) | 0 (0) | .8 (0) |
+
+So 107 of the first one's 118 ms are compiling. What every look costs is Penumbra taking the mods. Customize+ isn't timed.
 
 - The after values of the first table held in six more runs. The suite checks the methods, not the time.
 - The search was 22 ms offline and the first phone 80 and 89 ms in the game. What the rest was isn't known, but it is gone too: the
@@ -677,6 +687,6 @@ What a step may cost, as set for the refactor: median not over .05 ms worse than
 | First hover, first stand-in; a game's start with the plugin on | the log lines in 4.2, three fresh loads | moved off the frame, at least in part |
 | The step `action watch` in a crowd | `perf test`, `crowd` | always on, only measured with few people (2.5) |
 | The frame after Penumbra is back, with several actors out | `/slappy perf`, Penumbra off and on with one, three and six actors | since b3a947a all their mods are given in that one frame |
-| First look put on an actor, Penumbra's and Glamourer's calls apart | the times at the end of the two `[actor]` lines (1d188cc), after a fresh start of the game, first and second actor | open, 2.3 |
+| First look put on an actor, Penumbra's and Glamourer's calls apart | the times at the end of the two `[actor]` lines (1d188cc), after a fresh start of the game, first and second actor | done once, on 7a50d83 (2.3); not since the looks are a class (650cb0d) |
 
 Planned, not done: the cost of posing props (stage 6). See [architecture.md](architecture.md).

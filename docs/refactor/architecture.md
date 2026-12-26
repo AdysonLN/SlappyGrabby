@@ -1,6 +1,6 @@
 # Architecture after the refactor (stages 0 to 3)
 
-This describes `main` at **292983a**, and `Scene` (5.17), rule 22 and what 0.1.1933 changed (5.18, the counts in section 8) at **0f41bd2**. Where this text and the code differ, the code is right.
+This describes `main` at **292983a**, `Scene` (5.17), rule 22 and what 0.1.1933 changed (5.18, the counts in section 8) at **0f41bd2**, and actors' looks and animations (5.19) at **650cb0d**. Where this text and the code differ, the code is right.
 
 Start with [README.md](README.md). Not repeated here: why ([decisions.md](decisions.md)), each fix ([fixes.md](fixes.md)), numbers ([performance.md](performance.md)), bringing a branch over and how to add things ([porting.md](porting.md)), the suites and game checks ([testing.md](testing.md)).
 
@@ -26,9 +26,9 @@ Contents:
 - Two lines of work were merged: Slappy at `e81d70f` and upstream 0.1.1885 at `4787f92`. Their merge base is `ab69290`.
 - Merge `7997df4` brings in the last upstream commit, which only changed `repo.json`. Stages 0 and 1 landed **before** that merge (`1163ef5` came in with `183b102`, `e81d70f` with `8755657`). To see the refactor's own work, compare with both `e81d70f` and `4787f92`, not with `7997df4` alone.
 - Upstream's 0.1.1933 (`cc2c698`) was merged after stage 3 and step 5.1: `cdcb813`, and `0f41bd2` for what had landed here meanwhile. What came with it, and through which owners it goes: [5.18](#518-what-came-with-011933).
-- Stage 0 (one arm, contract tests, test runner, pose recording) and stage 1 (crash safety) are done. The steps of stage 2 (the shared owners below) have landed; part of them was looked at in the game. Of stage 3 it was 3.1, 3.2 and 3.6, each in part, and 3.3 to 3.5 not at all ([testing.md, 8 and 9](testing.md#8-checked-in-the-game)). All seven steps of stage 3 have landed: 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`), 3.4 (`OwnObjects`, `LooseModels`), 3.5 (`SoundEngine`), 3.6 (`Skeletons`) and 3.7 (`SkinLibrary`, nothing of it looked at in the game). Of stages 4 to 7 only `Scene` (step 5.1, not looked at in the game either) has landed; the rest is planned: see [section 14](#14-planned-not-on-main-the-target-structure).
+- Stage 0 (one arm, contract tests, test runner, pose recording) and stage 1 (crash safety) are done. The steps of stage 2 (the shared owners below) have landed; part of them was looked at in the game. Of stage 3 it was 3.1, 3.2 and 3.6, each in part, and 3.3 to 3.5 not at all ([testing.md, 8 and 9](testing.md#8-checked-in-the-game)). All seven steps of stage 3 have landed: 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`), 3.4 (`OwnObjects`, `LooseModels`), 3.5 (`SoundEngine`), 3.6 (`Skeletons`) and 3.7 (`SkinLibrary`, nothing of it looked at in the game). Of stages 4 to 7 only `Scene` (step 5.1) and actors' looks and animations (step 6.7b) have landed, neither looked at in the game; the rest is planned: see [section 14](#14-planned-not-on-main-the-target-structure).
 - Stage 2 was then read as a whole, from `7997df4` to `bffbd96`. No step was found to undo another. The five commits `102aab8` to `c4f2c2b` came out of that.
-- **`Plugin` is still one very large `partial class`**: 347 files, 2852 fields; before 0.1.1933 it was 314 and 2643. The refactor so far gave it owners for the dangerous and shared things. It didn't yet split the features.
+- **`Plugin` is still one very large `partial class`**: 347 files, 2848 fields; before 0.1.1933 it was 314 and 2643. The refactor so far gave it owners for the dangerous and shared things. Of the features only a part of the actors is split off ([5.19](#519-actors-looks-and-animations)).
 - Most of stages 1 and 2 landed on the offline suites alone. `fixes.md` says per fix what was seen in the game.
 
 Work is done **in place**: a file becomes a class where it is, with the same file name and method order, so that a branch can still be compared. Moves and changes of behaviour are separate commits.
@@ -72,6 +72,7 @@ Work is done **in place**: a file becomes a class where it is, with the same fil
 | Show a stand-in | `ShowStandIn(actor, holder, slot)` | `IsVisible = true` |
 | Ask Penumbra for a character's files | `ModPaths` / `AskOnFrame` | a call per file on the game's thread |
 | Know that Penumbra, Glamourer or Customize+ has started again, so what we made in it is gone | `PluginStarts`: see 5.10 | a subscription and a flag of your own |
+| Put a look on an actor of yours, or take it off | `actorLooks.Put`, `actorLooks.Off`: see 5.19 | a call to Penumbra, Glamourer or Customize+ of your own |
 | Work something out off the game's thread | `Background.Run(name, stopping => ...)`: see 5.14 | `Task.Run`, `ContinueWith`, a thread of your own |
 | The same for what somebody would miss, or what has to be put away | `Background.Surely(name, ...)` | `Run`, which is dropped when unloading begins |
 | Read or unpack a file in the background | `FilesAhead`, `AskedAhead<T>` | a new `Background.Run` that may meet another one at the same file |
@@ -185,7 +186,7 @@ All three only work where `TuningAllowed()` says so.
 - It compiles every method of the plugin, and what generic types it uses need, also those made with plain numbers and addresses only (`cf64ca6`). That runs nothing.
 - `WarmTables` really runs its entries: the game's tables that are gone through whole, and `FindCameraSweep` (`PhoneCollision.cs`, `2f16f9b`), which searches the game's program for the camera's collision. Each is guarded alone. One that fails is left for its first use, but `FindCameraSweep` catches its own error, logs a warning and isn't tried again until the next load.
 - `WarmSaving` (`f3fb6c8`) makes the settings' and the sync file's text once and throws it away.
-- `WarmGates` (`3d3457c`) calls each set of types that putting a look on an actor needs, on the name `GrabbySlappy.Warm` with ourselves behind it. Dalamud makes a call to another plugin anew for each set of types, the first time it is called with them. No other plugin is asked for anything: Penumbra, Glamourer and Customize+ are called on the game's thread only, and what they compile in their first call stays there. If you change the types of a call in `UpdateActorLook` or add one, change `CallOurselves` too. The calls for a clone of you (`LookOfYou`) aren't in it.
+- `WarmGates` (`3d3457c`) calls each set of types that putting a look on an actor needs, on the name `GrabbySlappy.Warm` with ourselves behind it. Dalamud makes a call to another plugin anew for each set of types, the first time it is called with them. No other plugin is asked for anything: Penumbra, Glamourer and Customize+ are called on the game's thread only, and what they compile in their first call stays there. If you change the types of a call in `ActorPlugins.cs` that `ActorLooks.Update` or `MakeSure` makes, or add one, change `CallOurselves` too. The calls for a clone of you (`LookOfYou`) aren't in it.
 - `WarmSounds` (`bba1f67`) reads the short sounds, once our own code is compiled. The frame doesn't wait for it. The libraries' warm-up comes after it on the same thread.
 
 Something a first use would hold a frame up with goes in there, if it can run off the game's thread. It must not read what the game's thread changes: `SettingsStore.Warm` works on a copy of its own, read from the same file.
@@ -439,7 +440,7 @@ Files: `OwnObjectsGame.cs` (`OwnObjects`, the only one who calls the game to mak
 | `Spare` | `Spare.cs` | Lends lists, sets, maps and arrays for one block, per thread. Never for something that leaves the block: a field, a return value, a closure, a task. What `Spare.Same(was, now)` returns (`dpsHeld`, `toyTargetsNow` and others) is shared: don't change it |
 | `FirstTouch` | `FirstTouch.cs`, `WeaponFollow.cs` (`417fd82`) | Notes a body's weapons when its `Pose` is first asked for in the bone update. A step that moves a body before asking `Pose` must call `FirstTouch.Of` first |
 | `ModPaths` | `ModPaths.cs` (`37b54c2`) | Asks Penumbra for all files at once, by collection, off the game's thread. Only if that can't say: by character, on the game's thread. `PartialUndress.cs` still asks file by file |
-| `PluginStarts` | `PluginStarts.cs` (`0d2df80`, `0d0e7af`) | Another plugin started again. Penumbra says so itself (`Penumbra.Initialized`); for Glamourer and Customize+ Dalamud does (`ActivePluginsChanged`). It is told on any thread and asked in `DrawFrame`'s list. `Penumbra()`, `Glamourer()` and `Customize()` each answer yes **once a start**, so each has one asker: the first the step `leash actors` (`UpdateLeashActors`), the other two `actors kept` (`UpdateActors`). What else has to be made again goes there, beside `ActorModsAgain` and `LinksAgain`, or `ActorLooksAgain`; a second asker would take the answer from the first. `Unlisten` is the row `penumbra listener` in `Stops`, for all three |
+| `PluginStarts` | `PluginStarts.cs` (`0d2df80`, `0d0e7af`) | Another plugin started again. Penumbra says so itself (`Penumbra.Initialized`); for Glamourer and Customize+ Dalamud does (`ActivePluginsChanged`). It is told on any thread and asked in `DrawFrame`'s list. `Penumbra()`, `Glamourer()` and `Customize()` each answer yes **once a start**, so each has one asker: the first the step `leash actors` (`UpdateLeashActors`), the other two `actors kept` (`UpdateActors`). What else has to be made again goes there, beside `actorLooks.PenumbraStarted` and `LinksAgain`, or `actorLooks.OthersStarted`; a second asker would take the answer from the first. `Unlisten` is the row `penumbra listener` in `Stops`, for all three |
 | `FilesAhead`, `AskedAhead<T>` | `FilesAhead.cs` | A queue for background file work, one after another: two never at the same file. It runs on `Background` (`31648b4`). `Later` is dropped when unloading begins, `Surely` is written all the same. `Plugin` has one, which writes the stats and the known codes too (`79e2dc5`); `SettingsStore` has its own, so that settings don't wait behind a leash's texture. The class was upstream before |
 | `ModelShelf`, `WornLooks` | same names (`bab2e9a`, `e8afe73`) | Models just read, and what people wear: see 5.16. No game in them |
 | `WrittenFiles` | `WrittenFiles.cs` (`a7eb5a9`, `96d56b6`) | Files the game loads are there whole or not at all |
@@ -662,6 +663,25 @@ Where it goes through our owners, and what to keep to:
 - **Honorific** is asked through its own IPC and gets its title back on turning off, logging out and unloading.
 - **For developers:** `/slappy prop count` hooks what the game draws while its window is open, and rests with the plugin off; `/slappy prop test` puts many out at once.
 
+### 5.19 Actors: looks and animations
+
+Suites `tests/PluginStarts`, `tests/FirstUse`, `tests/Gone`. Commits `a5d220c` (move), `fad4c88`, `ee342ff`, `7b2559b`, `650cb0d`. Not tried in the game.
+
+| Class | File | What |
+|---|---|---|
+| `ActorLooks` (`actorLooks`) | `ActorLooks.cs` | What an actor of yours is drawn with that isn't yours: put on, looked at again, given again, taken off. `McdfLook` and `McdfReader`, which read a look's file, are in the same file |
+| `ActorAnimations` (`actorAnimations`) | `ActorAnimations.cs` | An actor locked into the animation you were in, and your animation mods' files lent to it |
+| `ActorPenumbra`, `ActorGlamourer`, `ActorCustomize` | `ActorPlugins.cs` | Every call the two make to another plugin, one class for each plugin |
+
+- **`actorLooks.Put(actor, look)`** or **`Put(actor, path)`** puts one on, over whatever there was. `Update` does the rest over some frames, called for each actor by `UpdateActors`. `Renew` makes a clone you again, as you are now.
+- **`actorLooks.Off(actor)`** is for whoever leaves, sent away or gone by itself: the sizes at once, the collection and the unpacked files once our characters are gone (`ownObjects.OnceGone`), and Glamourer forgets the name. Called twice, or with no look on, it asks nobody anything. Call it after `ownObjects.LetGo`.
+- **`actorAnimations.Copy`** and **`Free`** lock and let go, `Keep` holds it there each frame.
+- **Penumbra tells `ActorAnimations` of each file loaded, on any thread.** That method reads only `you` and `listened`, each put in place whole, and two concurrent collections. The row `animation listener` in `Stops` ends it.
+- **What another plugin throws is logged once** (`ActorPlugin.Failed`), then again only after that plugin has started again. Before, some of it was logged each time and some never.
+- Both are handed the list `actors` itself, to read. The list, making an actor and the drawer are still `Plugin`'s (`Actors.cs`), and so is the type `ActorOne`, which holds the look and six fields only `ActorAnimations` writes. Planned: 6.7.
+
+Leash stand-ins and props have their own calls to Penumbra (`LeashActor.cs`).
+
 ## 6. The arms now
 
 Every arm is worked out by the submodule `Ape`. There are two ways:
@@ -718,7 +738,7 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 
 | Counted | First | Before 0.1.1933 | Now |
 |---|---|---|---|
-| Fields of `Plugin` | 2909 | 2643 | 2852 |
+| Fields of `Plugin` | 2909 | 2643 | 2848 (2852 with the merge) |
 | Fields of `Plugin` used in other files | 1036 | 961 | 1030 |
 | Partial files of `Plugin` | 320 | 314 | 347 |
 | Partial files in `source/Forward` | 0 | 0 | 0 |
@@ -860,6 +880,7 @@ Whole files, what was in `Plugin.cs`, and methods that are gone: [porting.md](po
 | `nativeSkinMesh`, `nativePlainMesh`, `handleMeshes`, `handleMeshWork`, `handleMeshNone`, `handleCapture`, `leanGhostMesh`, `leanGhostWork`, `leanGhostNone`, `leanGhostCapture` | Inside `GhostKept` |
 | `SurfaceHands.cs`: `leanRoomed`; the choice of the hand at the end of `LeanHover` | `leanAsk` (`LeanAsk`), `LeanChoose`, same file (`f7cfba5`) |
 | `LeashActor.cs`: `penumbraStart`, `penumbraStarted`, `OnPenumbraStart`, `PenumbraStartListen`, `PenumbraStartUnlisten` | `PluginStarts`: `Listen`, `Unlisten`, and `Penumbra()` in place of the flag (`0d2df80`) |
+| `Actors.cs`: `animsMine`, `animsAsked`, `animSelf`, `animWatched`, `animListener`, `ActorLook`, `McdfLook`, `McdfReader` | `ActorAnimations`: `yours`, `missed`, `you`, `listened`; `ActorPenumbra`: `loading`; the last three in `ActorLooks.cs`, `ActorLook` no longer nested in `Plugin` |
 | `RenderOrder.cs`: `renderOrderAt` | `OrderLooks.cs` |
 | `RenderOrder.cs`: `Hooked` | `GameHooks` in `GameHooks.cs` |
 | `renderHook`, `renderHooks`, `renderAddress`, `renderBehind`, `renderLooks`, `renderOnAt`, `CustomizeBeforeUs` | Class `RenderOrder`, same file. `Plugin` has `renderOrder` |
@@ -953,7 +974,7 @@ A class uses its own layer and the ones below. `Plugin` makes them all and passe
 | 3 Owners | 3.1 `GameHooks` (landed), 3.2 `Background` (landed), 3.3 `Overlay` (landed), 3.4 `OwnObjects` (landed), 3.5 `SoundEngine` (landed), 3.6 `Skeletons` (landed), 3.7 `SkinLibrary` (landed) |
 | 4 Hands and preview | 4.1 `Arms`, 4.2 `ApplyHandSet` cut up in place, 4.3 no shared scratch `Contact`, 4.4 `HandPoser`, 4.5 `Holds` and the parts of `HandHold` (its kinds stay flags), 4.6 `HandPreview`, grabbing, one owner of the mouse |
 | 5 Facts and sync | 5.1 `Scene` (landed), the state going out, the state coming in, `Consents` |
-| 6 Features | One at a time: 6.1 fight, undressing, toys, animation sync, perf; 6.2 stand-ins and fluids; 6.3 movement, companions, leash; 6.4 props; 6.5 soft parts, DPS, climax; 6.6 kiss, carry, phone; 6.7 GPose; 6.8 signs |
+| 6 Features | One at a time: 6.1 fight, undressing, toys, animation sync, perf; 6.2 stand-ins and fluids; 6.3 movement, companions, leash; 6.4 props; 6.5 soft parts, DPS, climax; 6.6 kiss, carry, phone; 6.7 GPose and actors (6.7b, looks and animations, landed); 6.8 signs |
 | 7 Edges | Settings passed in, IPC as translation only, commands, keys and windows, `source/Forward/` empty, nothing reaches back into `Plugin` |
 
 Decided on the order: 3.1, then 3.2, then 3.3 to 3.5, then 3.6, then 3.7. `Scene` (the first step of stage 5) came right after 3.7 and before 4.1, because `Arms`, `HandPoser` and `Holds` all ask who is in a DPS, kissing or carrying. Stage 6 holds about two thirds of the code.

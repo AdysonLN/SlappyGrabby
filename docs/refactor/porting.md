@@ -2,7 +2,7 @@
 
 For a contributor, or their agent, who has a branch or a habit from before the refactor.
 
-Describes `main` at `292983a`, what belongs to `Scene` at `68e74d5`, and what 0.1.1933 changed at `0f41bd2`. Where this page and the code differ, the code is right.
+Describes `main` at `292983a`, what belongs to `Scene` at `68e74d5`, what 0.1.1933 changed at `0f41bd2`, and actors' looks and animations at `650cb0d`. Where this page and the code differ, the code is right.
 
 Start with [README.md](README.md). The rules for new code: [architecture.md, section 7](architecture.md#7-rules-for-new-code). The members and caches that were replaced: [architecture.md, section 12](architecture.md#12-where-did-x-go).
 
@@ -160,6 +160,7 @@ Its other new files have their own names. They are listed in [architecture.md, 5
 | Bones | `SkeletonBones` (found and read), `SkeletonBodies` (each one's record, who is followed), `SkeletonMoves` (moved with all that hangs on them), all of the class `Skeletons` |
 | Skins | `SkinLibrary`, `SkinReading`, `SkinSurfaces`, `SkinBaseHands`, `SkinCreatures` (all the class `SkinLibrary`), `SkinCloud`, `SkinKeeper` (how long, whose turn), `ModelShelf` (models just read), `WornLooks` (who is looked at when) |
 | Who is with whom | `Scene`, `DpsLinks` (every DPS going), `SceneFacts` (strokes, kisses, mouths, carries, whose legs are held, which bones the hands posed) |
+| Actors of yours | `ActorLooks` (with `McdfLook`, `McdfReader`), `ActorAnimations`, `ActorPlugins` (their calls to Penumbra, Glamourer and Customize+), all out of `Actors` |
 | Measured bodies | `MeasuredBodies`, `MeasuredParts`, `MeasuredWhat` (the class `MeasuredBodies`), `MeasuredSpots` (part of `Plugin`). `PenisMeasure` is a class of its own now |
 | Drawing in the game's picture | `Overlay` (the hooks and when it is drawn), `OverlaySlots` (what there is to draw), `OverlayGate` (whether it may), `OverlaySwap`, `GhostKept` (a hand's ghost) |
 | Files on disk | `WrittenFiles`, `PackFolder`, `ModPaths` |
@@ -203,6 +204,9 @@ By name, for the refactor's own commits. If a name isn't here and isn't on `main
 | `SmokeViewSeen` and its log line "the camera was up to ... on" | Nothing: nothing is drawn with that later camera any more | `dcf294e` |
 | `Pose`, `Root`, `BoneAt`, `BoneIndex`, `BoneNames`, `PeekModel`, `Moved`, `BodyFor`, `StartOf` (`Bodies.cs`), `HandBody`, `Subtree`, `RotateSubtree`, `Read` (`Hands.cs`), `MoveSubtree` (`KissLegs.cs`), `MoveHungSkeletons` (`Leash.cs`), `RestTransform` (`SkinPoints.cs`), `FindAnyBone` (`LooseChains.cs`), `BoneText` (`WeaponFollow.cs`), `DeltaOf` (`SkinTrack.cs`) in `Plugin` | The same names in `Skeletons`. By name alone everywhere, as before; `Plugin.Pose` is `Skeletons.Pose` | `a6f12aa` |
 | `PenumbraStartListen`, `PenumbraStartUnlisten`, `OnPenumbraStart` | `PluginStarts.Listen`, `PluginStarts.Unlisten`, for Glamourer and Customize+ too | `0d2df80`, `0d0e7af` |
+| `ActorLookRenew`, `UpdateActorLook`, `ActorLookCheck`, `ActorModsAgain`, `ActorLooksAgain`, `GlamourerForget`, `LookOfYou` in `Plugin` | `actorLooks`: `Renew`, `Update`, `MakeSure`, `PenumbraStarted`, `OthersStarted`, `Forget`, `LookOfYou` | `a5d220c`, `ee342ff` |
+| `ActorLookDrop` and `GlamourerForget` after it; `actor.Look = new ActorLook { ... }` | `actorLooks.Off(actor)`; `actorLooks.Put(actor, ...)` | `ee342ff`, `650cb0d` |
+| `ActorCopyAnim`, `ActorFreeAnim`, `ActorAnimOver`, `UpdateActorAnims`, `ActorAnimWatch`, `ActorAnimsListen`, `ActorAnimsUnlisten`, `ActorLendKnown`, `ActorLendApply`, `AnimsOfNow` | `actorAnimations`: `Copy`, `Free`, `StartOver`, `Update`, `Watch`, `Listen`, `Off`, `LendKnown`, `Lend`, `LoadedNow`; kept in it each frame: `Keep` | `a5d220c`, `ee342ff` |
 | `MeasuredUnrecorded` | Nothing: it was there for people left over in the old list | `4d7fb78` |
 | `skins`, `skinUpgrades` | `Skin(actor)`, `SkinBeingRead(actor)` | `52c578d`, `04a850f`, `1680c6b` |
 | `Signature(actor)` | `Worn(actor)`; null: not looked at yet | `e8afe73` |
