@@ -81,6 +81,7 @@ internal static unsafe class Program {
         PalmContact();
         ShoulderRelease();
         LooseGrips();
+        DirectedGrips();
         ArmObstacles();
         NothingShared();
         GhostKeepsOff();
@@ -256,6 +257,55 @@ internal static unsafe class Program {
             Check($"{kind}, hand {side}: a pair starts down and keeps either way", Wrap(0, false) == -1 && Wrap(1, false) == 1);
             set.SetValue(null, side);
         }
+    }
+
+    /// <summary>Placed strokes, even when the measured hand would still be waiting for its body.</summary>
+    private static void DirectedGrips() {
+        Begin(false);
+        var set = Array.CreateInstance(Headless.Kind("HandHold")!, 2);
+        Vector3 Pose(object hold, int side, bool local = true) {
+            Rest();
+            Headless.Kind("Presence")!.GetMethod("Begin", Headless.Any)!.Invoke(null, ["test"]);
+            h.Call("BoneUpdate");
+            h["lastDt"] = h["lastDtReal"] = 1 / 60f;
+            set.SetValue(hold, side);
+            h["inBoneUpdate"] = true;
+            h.Call("handPoser.ApplyHandSet", people[0].Address, set, local, new List<nint>(), false, false, false);
+            h["inBoneUpdate"] = false;
+            set.SetValue(null, side);
+            return (Vector3)Headless.HandValue(hold, "GripLastPalm")!;
+        }
+        object Grip(int side, Vector3 dir, int from, Vector3 point, bool flip = false) =>
+            Shaft(side, "Penis", dir, ("Test", true), ("Stroking", true), ("Weight", 1f), ("GripFrom", from),
+                ("ThumbToBase", flip), ("GripPointWorld", World(point)));
+
+        var (full, part, rightWay) = (0, 0, true);
+        foreach(var (dir, up) in new[] { (-Vector3.UnitZ, Vector3.UnitY), (Vector3.UnitY, Vector3.UnitZ) })
+        foreach(var side in new[] { 0, 1 }) foreach(var from in new[] { 1, 2 }) foreach(var flip in new[] { false, true })
+        foreach(var at in new Vector3[] { new(.12f, 1.04f, .22f), new(.26f, 1.22f, .3f), new(-.07f, 1.26f, .25f), new(.06f, 1.37f, .3f) }) {
+            var hold = Grip(side, dir, from, side == 0 ? at : at with { X = -at.X }, flip);
+            var face = Pose(hold, side);
+            var turned = (float)Headless.HandValue(hold, "GripTurn")!;
+            var wanted = from == 1 ? -up : up;
+            var left = MathF.Atan2(Vector3.Dot(dir, Vector3.Cross(face, wanted)), Vector3.Dot(face, wanted));
+            rightWay &= turned * left >= -.0001f && MathF.Abs(turned + left) <= MathF.PI + .0001f;
+            var fingers = (Vector3)Headless.HandValue(hold, "GripLastFingers")!;
+            rightWay &= Vector3.Dot(Vector3.Cross(fingers, face), dir) * (side == 1 ? 1 : -1) * (flip ? -1 : 1) > .85f;
+            if(MathF.Abs(left) < .001f && MathF.Abs(turned) > MathF.PI / 4) full++;
+            if(MathF.Abs(left) > .05f && MathF.Abs(turned) > .01f) part++;
+        }
+        Check("upright and horizontal, either thumb: all the way past 45 degrees where there's room, partway elsewhere",
+            rightWay && full > 0 && part > 0, (rightWay, full, part));
+        var point = new Vector3(.12f, 1.03f, .22f);
+        var one = Grip(0, -Vector3.UnitZ, 1, point);
+        var start = Pose(one, 0);
+        Headless.Set(one, "ThumbToBase", true);
+        Check("the thumb turns over from the grip just shown", Vector3.Dot(start, Pose(one, 0)) > .9999f && (bool)Headless.HandValue(one, "GripFlipping")!);
+        var pair = Pose(Grip(0, -Vector3.UnitZ, 1, point), 0, false);
+        var plain = Pose(Grip(0, -Vector3.UnitZ, 0, point), 0, false);
+        Check("a pair's placed grip still turns 45 degrees from the side", pair.Y < plain.Y && MathF.Abs(Vector3.Dot(pair, plain) - MathF.Sqrt(.5f)) < .001f);
+        float Turn(float sign) => (float)h.Call("handPoser.TurnToGrip", sign * (MathF.PI - .01f), 1f, sign * 2)!;
+        Check("a sway across half a turn keeps going the same way", Turn(1) > MathF.PI && Turn(-1) < -MathF.PI);
     }
 
     /// <summary>Only the shoulder takes the grip out of reach. The collar has turned with it.</summary>

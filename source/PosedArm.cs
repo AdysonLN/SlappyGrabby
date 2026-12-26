@@ -33,15 +33,17 @@ internal sealed partial class Arms {
             return ready;
         }
 
+        // A low reach mostly belongs to the arm. Above chest height the shoulder rises with it.
+        internal static CollarRule FollowRule(Vector3 up, float share) =>
+            new(up, share, DropShare: .2f, TurnMost: 10, RiseFrom: 60, RiseMost: 40);
+
         /// <summary>Turn the collar first so the elbow starts where the reach has taken it.</summary>
         public unsafe void FollowCollar(Body body, PoseView pose, int side, Vector3 goal, Vector3 up, float share, float blend, HashSet<int> touched) {
             nextCollar = collar;
             if(!(share > 0) || ArmBonesOf(body, pose, side) is not { } arm || !ReadArm(pose, arm, out var now, out var turn)) return;
             var root = ArmRoot(body, pose, side);
             if(!Read(pose, root, out var pivot, out _)) return;
-            // A low reach mostly belongs to the arm. Above chest height the shoulder rises with it.
-            var rule = new CollarRule(up, share, DropShare: .2f, TurnMost: 10, RiseFrom: 60, RiseMost: 40);
-            nextCollar = ArmPlacer.Follow(HangOf(now, turn), pivot, goal, rule, collar, blend);
+            nextCollar = ArmPlacer.Follow(HangOf(now, turn), pivot, goal, FollowRule(up, share), collar, blend);
             RotateSubtree(body, pose, root, pivot, nextCollar, touched);
         }
 

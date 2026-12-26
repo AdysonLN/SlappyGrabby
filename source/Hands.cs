@@ -237,6 +237,7 @@ internal struct ShaftGrip {
     internal DateTime GripAt;
     internal int GripFrom;                 // the penis grip, a hand DPS's (as its owner set it): 0 where the arm comes from, 1 over the top (palm down onto it), 2 from underneath (palm up)
     internal int GripAroundThumb;          // (the thumb's end GripFrom's way round was worked out for)
+    internal float GripTurn;               // (turn from the side grip before easing, signed so a half turn keeps its way)
     internal float GripTilt = float.NaN;   // (a pair's stroking hand: their own grip slant - the same on every screen; NaN: yours)
 
     internal Vector3 StrokeAt, StrokeDir;  // (a stroking hand: where on the shaft, eased - in the shaft owner's own frame)
