@@ -263,6 +263,99 @@ internal static class Wire {
         return h;
     }
 
+    public static void CarryConsent(Action<string, IReadOnlyList<string>, string> check) {
+        var wrong = new List<string>();
+        var data = Headless.Kind("CarryData")!;
+        var kinds = ((Array)data.GetField("Poses", Headless.Any)!.GetValue(null)!).Length;
+        var upsideDown = (int)data.GetField("UpsideDown", Headless.Any)!.GetRawConstantValue()!;
+        var carry = Headless.Kind("CarryPoser+ActiveCarry")!;
+        var active = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(carry))!;
+        var mine = Ident(Me);
+        var theirs = Ident(Pal);
+        for(var kind = 0; kind < kinds; kind++) {
+            var h = Start();
+            var pair = Headless.New("SyncPair", ("Uid", PalUid));
+            h["SyncPairs"] = new[] { pair };
+            h["ConsentNotifications"] = Enum.Parse(Headless.SettingsType.GetNestedType("ConsentDisplay")!, "DalamudToast");
+            h["ConsentSound"] = 0;
+            var remotes = (IDictionary)h.Get("remotes")!;
+            void HearCarry(object state, string uid = PalUid) => h.Call("carrying.ReceiveCarry", remotes[uid], JsonSerializer.SerializeToElement(state));
+            void Ask(string whom) => HearCarry(new { cys = new[] { new object[] { whom, kind, 0 } } });
+            void Frame(string step, int? expected = null) {
+                active.Clear();
+                h.Call("carrying.FindMyCarries", Me.Address, mine, false, 0d, active);
+                var requests = h.Call("carrying.FindPairCarries", Me.Address, mine, false, active);
+                h.Call("carrying.CarryAnswers", Me.Address, mine, requests, "");
+                if(active.Count != (expected.HasValue ? 1 : 0) || active.Count == 1 && !Equals(carry.GetProperty("Kind")!.GetValue(active[0]), expected))
+                    wrong.Add($"carry {kind}, {step}: expected {expected?.ToString() ?? "none"}, got {string.Join(", ", active.Cast<object>())}");
+            }
+            void Answer(string choice, int? before = null) {
+                Frame($"asked before {choice}", before);
+                if(((IDictionary)h.Get("consentToasts")!)["carry"] is not { } toast || !Equals(h.Get("carrying.carryAsking"), PalUid)) {
+                    wrong.Add($"carry {kind}: no question for {choice}");
+                    return;
+                }
+                Headless.Set(toast, "choice", Enum.Parse(Headless.Kind("ConsentChoice")!, choice));
+                Frame(choice, before);   // (the answer goes for the next frame)
+                h.Call("CloseConsentToasts", true);
+                h.Put("consentLine");   // (let the next question through without waiting)
+            }
+
+            void Replies(string uid, string from) {
+                Frame($"{uid} hasn't answered");
+                HearCarry(new { cyk = new[] { from }, cyd = new[] { from } }, uid);
+                Frame($"{uid} agreed to tail only");
+                if(kind == upsideDown) {
+                    HearCarry(new { cyk = new[] { from }, cyb = new[] { from } }, uid);
+                    Frame($"{uid} agreed to bridal only", 0);
+                }
+                HearCarry(new { cyk = new[] { from } }, uid);
+                Frame($"{uid} said yes", kind);
+                HearCarry(new { cyn = new[] { from } }, uid);
+                Frame($"{uid} said no");
+            }
+
+            Headless.Set(h.Call("carrying.CarryStart", Pal.Address, theirs, 0)!, "Kind", kind);
+            if(!Equals(h.Call("carrying.CarryState"), $",\"cys\":[[\"{theirs}\",{kind},0]]")) wrong.Add($"carry {kind}: wrong request");
+            Replies(PalUid, mine);
+            if(h.Call("carrying.CarryInvolves", Pal.Address) is true) wrong.Add($"carry {kind}: still asking after no");
+
+            h.Put("byIdent", Ident(Other), Other.Address);
+            Ask(Ident(Other));
+            Replies(OtherUid, theirs);   // (between two others: their yes counts just the same)
+
+            Ask(mine);
+            Answer("Deny");
+            Frame("refused");
+            if(!Equals(h.Get("carrying.carryAsking"), "")) wrong.Add($"carry {kind}: asked again after no");
+            h.Put("carrying.carryDenied");
+            Answer("Always");
+            Frame("allowed", kind == upsideDown ? 0 : kind);
+            if(!Equals(Headless.Field(pair.GetType(), "CarryOk")!.GetValue(pair), true)) wrong.Add($"carry {kind}: always forgotten");
+            if(kind == upsideDown) {
+                Answer("Deny", 0);
+                Frame("refused upside down", 0);
+                h.Put("lewdDenied");
+            }
+            Headless.Set(pair, "CarryOk", false);
+            Answer("Once");
+            if(kind == upsideDown) Answer("Once", 0);
+            Frame("allowed once", kind);
+            HearCarry(new { cys = Array.Empty<object>() });
+            h.Put("onceAt", ('c', PalUid), -10d, ('l', PalUid), -10d);
+            h.Call("UpdateLeashConsent");   // (the extra yes for upside down expires here)
+            Frame("put down");
+            Ask(mine);
+            Answer("Once");
+            if(kind == upsideDown) Answer("Once", 0);
+            Frame("asked again", kind);
+            h.Call("DropRemote", PalUid);
+            Frame("gone");
+            if(h.Call("carrying.CarryAccepted", PalUid) is true) wrong.Add($"carry {kind}: once kept after they left");
+        }
+        check("both sides have to agree to a carry", wrong, $"{kinds} kinds");
+    }
+
     /// <summary>What's said in each case, whole.</summary>
     public static SortedDictionary<string, string> Out() {
         var said = new SortedDictionary<string, string>(StringComparer.Ordinal);

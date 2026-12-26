@@ -79,6 +79,7 @@ internal static class Program {
         Copies.Run(Check);
         LogNames.Run(Check);
         PairChoices.Run(Check);
+        Wire.CarryConsent(Check);
         SyncOff.Run(Check);
         Looks.Run(Check);
         Clothes.Run(Check);
