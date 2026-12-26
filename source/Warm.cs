@@ -11,7 +11,7 @@ namespace GrabbySlappy;
 // left to that, the first frame froze the game for up to half a second, and the first use of anything else (a window, a
 // kiss, a cigarette...) again. The game's tables looked things up in are read in then too. Our part of the frame waits
 // until it's all there (a second or two). A plugin's code is compiled whole the first time, so what's made here is what
-// runs. Nothing is run, only compiled (but for the tables, the settings' text and the short sounds); one that can't be is left for its
+// runs. Nothing is run, only compiled (but for the tables, the settings' text, the gates to other plugins and the short sounds); one that can't be is left for its
 // first use, as before. (By AdysonLN)
 // What the parts of the frame set up when they first run is spread over frames: FirstRuns, FrameSteps.cs.
 public sealed partial class Plugin {
@@ -45,6 +45,7 @@ public sealed partial class Plugin {
                 HandPlace.Load();
                 WarmTables();
                 WarmSaving();
+                WarmGates();
                 Compile();
                 foreach(var other in others) other.Join();
                 warmNote = FormattableString.Invariant($"{methods.Count} methods in {Stopwatch.GetElapsedTime(warmFrom).TotalMilliseconds:0} ms, on {others.Length + 1} other threads{(failed > 0 ? $" ({failed} left for later)" : "")}");
@@ -80,6 +81,39 @@ public sealed partial class Plugin {
             store.Warm();
             System.Text.Json.JsonSerializer.Serialize(new CharacterSync { Pairs = { new SyncPair() } }, SyncFileJson);
         } catch(Exception ex) { Log.Warning($"[warm] saving left for later: {ex}"); }
+    }
+
+    /// <summary>The first look put on an actor (UpdateActorLook): Dalamud makes a call to another plugin anew for each set of types, the first time
+    /// it's called with them. Called here on a name of our own with ourselves behind it: no other plugin is asked for anything, theirs answer only
+    /// on the game's thread. What they compile of their own the first time is still theirs to do then.</summary>
+    private void WarmGates() {
+        if(warmStop) return;
+        try { CallOurselves("GrabbySlappy.Warm"); } catch(Exception ex) { Log.Warning($"[warm] the calls to other plugins left for later: {ex}"); }
+    }
+
+    /// <summary>Each set of types the look's calls have, called under this name.</summary>
+    private static void CallOurselves(string name) {
+        try {
+            for(var i = 0; i < 2; i++) {   // (the second call makes a quicker way in of its own)
+                // (Penumbra: a collection made, a mod added to it, given to somebody, whose somebody has)
+                Interface.GetIpcProvider<string, string, (int, Guid)>(name).RegisterFunc((_, _) => default);
+                PenumbraFunc<string, string, (int, Guid)>(name, "", "");
+                Interface.GetIpcProvider<string, Guid, Dictionary<string, string>, string, int, int>(name).RegisterFunc((_, _, _, _, _) => 0);
+                PenumbraFunc<string, Guid, Dictionary<string, string>, string, int, int>(name, "", default, [], "", 0);
+                Interface.GetIpcProvider<Guid, int, bool, int>(name).RegisterFunc((_, _, _) => 0);
+                PenumbraFunc<Guid, int, bool, int>(name, default, 0, true);
+                Interface.GetIpcProvider<int, (bool, bool, (Guid, string))>(name).RegisterFunc(_ => (false, false, (default, "")));
+                Interface.GetIpcSubscriber<int, (bool, bool, (Guid, string))>(name).InvokeFunc(0);
+                // (Glamourer: a look put on - a text, taken as an object: Dalamud puts it through JSON)
+                Interface.GetIpcProvider<object, int, uint, ulong, int>(name).RegisterFunc((_, _, _, _) => 0);
+                Interface.GetIpcSubscriber<object, int, uint, ulong, int>(name).InvokeFunc("look", 0, 0u, 0ul);
+                // (Customize+: sizes put on, and whose somebody has)
+                Interface.GetIpcProvider<ushort, string, (int, Guid?)>(name).RegisterFunc((_, _) => default);
+                Interface.GetIpcSubscriber<ushort, string, (int, Guid?)>(name).InvokeFunc(0, "");
+                Interface.GetIpcProvider<ushort, (int, Guid?)>(name).RegisterFunc(_ => default);
+                Interface.GetIpcSubscriber<ushort, (int, Guid?)>(name).InvokeFunc(0);
+            }
+        } finally { Interface.GetIpcProvider<int, int>(name).UnregisterFunc(); }   // (one gate behind the name, whatever the types)
     }
 
     /// <summary>The short sounds read: one that isn't there yet isn't heard, and each take has its own first time. (The voices and the DPS's sets
