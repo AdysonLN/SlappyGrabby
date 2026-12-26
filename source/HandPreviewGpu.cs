@@ -6,7 +6,6 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Aftertouch.Render;
 using Aftertouch.Scheduler;
-using GameControl = FFXIVClientStructs.FFXIV.Client.Game.Control.Control;
 using TerraFX.Interop.DirectX;
 
 namespace GrabbySlappy;
@@ -40,7 +39,6 @@ internal sealed unsafe class NativeGhostGpu : IDisposable {
     private readonly OverlayGate.Rest badSaid = new();
     private long uses;
     private NativeGhostFrame? shown;
-    public Action<Matrix4x4?, Matrix4x4>? Seen;
     public bool HasSceneDepth => overlay.HasSceneDepth;
 
     /// <summary>The device a context's on - to be let go of, by whoever's given it.</summary>
@@ -69,14 +67,9 @@ internal sealed unsafe class NativeGhostGpu : IDisposable {
 
     // ---- the ghost hands and highlights
 
+    // (each of these through the camera its frame came with; one that has none isn't drawn)
     public bool Draw(ID3D11DeviceContext* immediate, ID3D11Texture2D* backbuffer, ID3D11Texture2D* sceneDepth, Vector2 sceneSize, NativeGhostFrame frame) {
-        var control = GameControl.Instance();
-        if(control == null || !CameraPosition(out var camera)) return false;
-        return DrawFrom(immediate, backbuffer, sceneDepth, sceneSize, frame, control->ViewProjectionMatrix, camera, Stopwatch.GetTimestamp());
-    }
-
-    internal bool DrawFrom(ID3D11DeviceContext* immediate, ID3D11Texture2D* backbuffer, ID3D11Texture2D* sceneDepth, Vector2 sceneSize,
-        NativeGhostFrame frame, Matrix4x4 matrix, Vector3 camera, long time) {
+        if(frame.Through is not { } through) return false;
         D3D11_TEXTURE2D_DESC back;
         backbuffer->GetDesc(&back);
         if(back.SampleDesc.Count != 1) throw new InvalidOperationException(GhostNoSmoothing);
@@ -91,7 +84,7 @@ internal sealed unsafe class NativeGhostGpu : IDisposable {
         } else shown = frame;
         return overlay.Draw(immediate, backbuffer, sceneDepth, sceneSize, new OverlayFrame {
             Mesh = mesh, Bones = geometry.Skin.Bones, Generation = geometry.Generation, AtOnce = frame.AtOnce, Anchor = frame.Anchor, Tint = frame.Tint,
-            ViewProjection = matrix, Camera = camera, Time = time,
+            ViewProjection = through, Camera = frame.Eye, Time = Stopwatch.GetTimestamp(),
         });
     }
 
@@ -139,14 +132,7 @@ internal sealed unsafe class NativeGhostGpu : IDisposable {
     // ---- the props' smoke, flames and pours
 
     public bool DrawSmoke(ID3D11DeviceContext* immediate, ID3D11Texture2D* backbuffer, ID3D11Texture2D* sceneDepth, Vector2 sceneSize, SmokeFrame frame) {
-        var control = GameControl.Instance();
-        if(control == null) return false;
-        Seen?.Invoke(frame.Through, control->ViewProjectionMatrix);
-        return DrawSmokeFrom(immediate, backbuffer, sceneDepth, sceneSize, frame, frame.Through ?? control->ViewProjectionMatrix);
-    }
-
-    internal bool DrawSmokeFrom(ID3D11DeviceContext* immediate, ID3D11Texture2D* backbuffer, ID3D11Texture2D* sceneDepth, Vector2 sceneSize, SmokeFrame frame, Matrix4x4 matrix) {
-        if(frame.Count <= 0 || frame.Count > SmokeMost) return false;
+        if(frame.Through is not { } through || frame.Count <= 0 || frame.Count > SmokeMost) return false;
         if(effects == null && !makingEffects.TryTake(out effects)) {
             // (its pictures only just read: made now, on another thread)
             if(smokePictures is { } pictures) {
@@ -156,27 +142,22 @@ internal sealed unsafe class NativeGhostGpu : IDisposable {
             return false;
         }
         return effects!.Draw(immediate, backbuffer, sceneDepth, sceneSize, new EffectFrame {
-            Sprites = MemoryMarshal.Cast<SmokePuff, EffectSprite>(frame.Puffs.AsSpan(0, frame.Count)), Anchor = frame.Anchor, ViewProjection = matrix, Time = frame.Time,
+            Sprites = MemoryMarshal.Cast<SmokePuff, EffectSprite>(frame.Puffs.AsSpan(0, frame.Count)), Anchor = frame.Anchor, ViewProjection = through, Time = frame.Time,
         });
     }
 
     /// <summary>A drink on its way down, and what a few do to the screen (RpScreen.cs).</summary>
     public bool DrawScreen(ID3D11DeviceContext* immediate, ID3D11Texture2D* backbuffer, ID3D11Texture2D* sceneDepth, Vector2 sceneSize, PourFrame? liquid, ScreenMood? mood) {
-        var control = GameControl.Instance();
-        return control != null && DrawScreenFrom(immediate, backbuffer, sceneDepth, sceneSize, liquid, mood, control->ViewProjectionMatrix);
-    }
-
-    internal bool DrawScreenFrom(ID3D11DeviceContext* immediate, ID3D11Texture2D* backbuffer, ID3D11Texture2D* sceneDepth, Vector2 sceneSize, PourFrame? liquid, ScreenMood? mood, Matrix4x4 matrix) {
         if(screen == null && !makingScreen.TryTake(out screen)) {
             var on = (nint)device;
             makingScreen.TryStart(() => new ScreenRenderer((ID3D11Device*)on, LiquidMost));
             return false;
         }
-        var drew = liquid != null && screen!.Draw(immediate, backbuffer, sceneDepth, sceneSize, new LiquidFrame {
-            Pieces = liquid.Pieces.AsSpan(0, liquid.Count), Anchor = liquid.Anchor, ViewProjection = liquid.Through ?? matrix, Time = liquid.Time,
+        var drew = liquid is { Through: { } poured } && screen!.Draw(immediate, backbuffer, sceneDepth, sceneSize, new LiquidFrame {
+            Pieces = liquid.Pieces.AsSpan(0, liquid.Count), Anchor = liquid.Anchor, ViewProjection = poured, Time = liquid.Time,
         });
-        return mood != null && screen!.Draw(immediate, backbuffer, sceneDepth, sceneSize, new MoodFrame {
-            Drunk = mood.Drunk, High = mood.High, Time = mood.Time, Focus = mood.Focus, Near = mood.Near, ViewProjection = matrix, Eyelids = mood.Shut, Calm = mood.Calm,
+        return mood is { Through: { } bent } && screen!.Draw(immediate, backbuffer, sceneDepth, sceneSize, new MoodFrame {
+            Drunk = mood.Drunk, High = mood.High, Time = mood.Time, Focus = mood.Focus, Near = mood.Near, ViewProjection = bent, Eyelids = mood.Shut, Calm = mood.Calm,
         }) || drew;
     }
 
@@ -191,9 +172,8 @@ internal sealed unsafe class NativeGhostGpu : IDisposable {
         D3D11_TEXTURE2D_DESC back;
         backbuffer->GetDesc(&back);
         var size = new Vector2(back.Width, back.Height);
-        if(GameControl.Instance() is var control && control != null)
-            probe.Ask(immediate, sceneDepth, sceneSize, size, wish.At * size, wish.Radius * size.Y, wish.Near, control->ViewProjectionMatrix);
-        else return seen;
+        if(wish.Through is not { } through) return seen;
+        probe.Ask(immediate, sceneDepth, sceneSize, size, wish.At * size, wish.Radius * size.Y, wish.Near, through);
         Wide = null;
         if(wish.Wide is { } wide) {
             if(wideProbe == null && !makingWide.TryTake(out wideProbe)) {
@@ -202,7 +182,7 @@ internal sealed unsafe class NativeGhostGpu : IDisposable {
                 return seen;
             }
             Wide = wideProbe!.Read(immediate);
-            wideProbe.Ask(immediate, sceneDepth, sceneSize, size, wide.At * size, wide.Radius * size.Y, wish.Near, control->ViewProjectionMatrix);
+            wideProbe.Ask(immediate, sceneDepth, sceneSize, size, wide.At * size, wide.Radius * size.Y, wish.Near, through);
         }
         return seen;
     }

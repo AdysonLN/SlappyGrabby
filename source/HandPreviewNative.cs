@@ -8,7 +8,9 @@ namespace GrabbySlappy;
 
 public sealed partial class Plugin {
     internal sealed record NativeGhostGeometry(HandPreviewResult Pose, int Generation, GhostSkinPose Skin);
-    internal sealed record NativeGhostFrame(NativeGhostGeometry Geometry, Vector3 Anchor, Vector4 Tint, long At, bool AtOnce = false) : IOverlayFrame;
+    internal sealed record NativeGhostFrame(NativeGhostGeometry Geometry, Vector3 Anchor, Vector4 Tint, long At, Matrix4x4? Through, Vector3 Eye, bool AtOnce = false) : IOverlayFrame {
+        IOverlayFrame IOverlayFrame.Seen(Matrix4x4 through, Vector3 eye) => this with { Through = through, Eye = eye };
+    }
     private NativeGhostGeometry? nativeGhostGeometry;
     private Task<NativeGhostGeometry?>? nativeGhostWork;
     private HandPreviewResult? nativeGhostQueued;
@@ -107,7 +109,13 @@ public sealed partial class Plugin {
             GhostTrouble("the moment to draw it in the game's picture never came (something else drawing over the game can do that).", now);
             return;
         }
-        overlay.Show(OverlayLayer.Preview, new NativeGhostFrame(current, handPreviewAnchor, PreviewTint(current.Pose.OutOfReach, now), now));
+        ShowGhost(OverlayLayer.Preview, current, handPreviewAnchor, PreviewTint(current.Pose.OutOfReach, now), now);
+    }
+
+    /// <summary>That's the ghost there from now on, with the camera it's seen through.</summary>
+    private void ShowGhost(OverlayLayer layer, NativeGhostGeometry geometry, Vector3 anchor, Vector4 tint, long now, bool atOnce = false) {
+        if(CameraPosition(out var eye)) overlay.Show(layer, new NativeGhostFrame(geometry, anchor, tint, now, OverlayView(), eye, atOnce));
+        else overlay.Hide(layer);
     }
 
     internal const string GhostNoSmoothing = "the game's picture is drawn in a way it can't be put into (multisampled).";

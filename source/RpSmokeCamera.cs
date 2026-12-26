@@ -9,16 +9,22 @@ namespace GrabbySlappy;
 // The camera a moment of smoke belongs to. The card draws it while the game's already on to the next moment: with the camera as
 // it's then, whoever walks or runs left the glow on their cigarette a frame behind - ten centimetres, running.
 public sealed partial class Plugin {
-    private float smokeViewOff;                            // (how far the camera had gone on when it was last drawn: metres)
-    private long smokeViewSaid;
-
-    /// <summary>The camera's matrix as this moment's picture has it. Null: it can't be told - whatever's current when it's drawn.</summary>
+    /// <summary>The camera's matrix as this moment's picture has it. Null: it can't be told.</summary>
     internal static unsafe Matrix4x4? SmokeView() {
         var control = GameControl.Instance();
         var manager = SceneCameraManager.Instance();
         if(control == null || manager == null || manager->CurrentCamera == null) return null;
         var camera = manager->CurrentCamera;
         return ViewFrom(control->ViewProjectionMatrix, (Vector3)((SceneObject*)camera)->Position, (Vector3)camera->LookAtVector);
+    }
+
+    /// <summary>What anything shown in the game's picture now is seen through (IOverlayFrame.Through). Null: there's no camera, so nothing's drawn.</summary>
+    internal static Matrix4x4? OverlayView() => SmokeView() ?? RpViewNow();
+
+    /// <summary>(The end of the bone update) what the windows have shown since the last picture had that one's camera: turned fast, it hung behind the
+    /// scene it's drawn into.</summary>
+    private void SeenThroughNow() {
+        if(OverlayView() is { } through && CameraPosition(out var eye)) overlay.SeenThrough(through, eye);
     }
 
     internal static unsafe Matrix4x4? RpViewNow() { var control = GameControl.Instance(); return control == null ? null : control->ViewProjectionMatrix; }
@@ -141,14 +147,5 @@ public sealed partial class Plugin {
         if(!Matrix4x4.Invert(turn, out var back)) return null;
         var eye = Vector3.TransformNormal(-new Vector3(m.M41, m.M42, m.M44), back);
         return float.IsFinite(eye.LengthSquared()) ? eye : null;
-    }
-
-    /// <summary>(As it's drawn) how far the camera's got since: with the logging on, now and then.</summary>
-    private void SmokeViewSeen(Matrix4x4? then, Matrix4x4 now) {
-        if(!LoggingOn || then is not { } was || ViewEye(was) is not { } a || ViewEye(now) is not { } b) return;
-        smokeViewOff = MathF.Max(smokeViewOff * .98f, Vector3.Distance(a, b));
-        if(Environment.TickCount64 - smokeViewSaid < 5000) return;
-        smokeViewSaid = Environment.TickCount64;
-        Log.Warning($"[props] the camera was up to {smokeViewOff * 100:0.0} cm further on when the smoke was drawn");
     }
 }

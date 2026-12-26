@@ -1,4 +1,5 @@
 using System;
+using System.Numerics;
 using System.Threading;
 
 namespace GrabbySlappy;
@@ -13,6 +14,11 @@ internal enum OverlayLayer { Handle, Prop, Lean, Preview, Smoke, Pour, Mood, Sur
 internal interface IOverlayFrame {
     /// <summary>When it was shown (ms).</summary>
     long At { get; }
+    /// <summary>The camera it's seen through (its matrix), taken with it on the game's thread: by the time it's drawn the game may be on to the next.
+    /// Null: there was none, and it isn't drawn.</summary>
+    Matrix4x4? Through { get; }
+    /// <summary>The same moment through that camera.</summary>
+    IOverlayFrame Seen(Matrix4x4 through, Vector3 eye);
 }
 
 /// <summary>The newest moment of each layer. Shown and hidden by the game's thread, read by the graphics hooks.</summary>
@@ -27,8 +33,14 @@ internal sealed class OverlaySlots {
     /// <summary>What was shown there last, however old. Null: hidden since.</summary>
     internal IOverlayFrame? this[OverlayLayer layer] => Volatile.Read(ref shown[(int)layer]);
 
-    /// <summary>What's there to be drawn now. Null: nothing, or an old one.</summary>
-    internal IOverlayFrame? Fresh(OverlayLayer layer, long now) => this[layer] is { } frame && frame.At > now - FreshFor ? frame : null;
+    /// <summary>What's there to be drawn now. Null: nothing, an old one, or one that has no camera.</summary>
+    internal IOverlayFrame? Fresh(OverlayLayer layer, long now) => this[layer] is { Through: not null } frame && frame.At > now - FreshFor ? frame : null;
+
+    /// <summary>What's shown now is seen through this camera from here on. (What a window shows is drawn in the next picture: one camera later.)</summary>
+    internal void Seen(Matrix4x4 through, Vector3 eye, long now) {
+        for(var layer = OverlayLayer.Handle; layer <= OverlayLayer.Surface; layer++)
+            if(this[layer] is { } frame && frame.At > now - FreshFor && frame.Through != through) Show(layer, frame.Seen(through, eye));
+    }
 
     /// <summary>The ghost to be drawn now: the first that isn't old. One left behind from a while ago isn't in the way of the next.</summary>
     internal IOverlayFrame? Ghost(long now) {

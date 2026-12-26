@@ -11,8 +11,13 @@ namespace GrabbySlappy;
 // Where a prop can be put down: on whatever's seen under the mouse, walked into or not. From the scene's own depth (Aftertouch's
 // DepthProbe), a small patch of it round the mouse; the game's collision only where that says nothing.
 public sealed partial class Plugin {
-    /// <summary>What to look at. At: on the screen, 0 to 1 each way. Radius: how far round, as a share of the screen's height. Near: the world near there.</summary>
-    internal sealed record SurfaceWish(Vector2 At, float Radius, Vector3 Near, long Asked) : IOverlayFrame { long IOverlayFrame.At => Asked; public (Vector2 At, float Radius)? Wide { get; init; } }
+    /// <summary>What to look at. At: on the screen, 0 to 1 each way. Radius: how far round, as a share of the screen's height. Near: the world near there.
+    /// Through: what's seen is turned back into the world with it.</summary>
+    internal sealed record SurfaceWish(Vector2 At, float Radius, Vector3 Near, long Asked, Matrix4x4? Through) : IOverlayFrame {
+        public (Vector2 At, float Radius)? Wide { get; init; }
+        long IOverlayFrame.At => Asked;
+        IOverlayFrame IOverlayFrame.Seen(Matrix4x4 through, Vector3 eye) => this with { Through = through };
+    }
     internal sealed record SurfaceSeen(DepthPatch Patch, long At);
     private (DepthPatch? Patch, long For, Spot How, Vector3 At) surfaceDone;
     private bool SurfaceRests => picture.Looks.On(Environment.TickCount64);   // (looking failed a moment ago: by the game's collision for a while)
@@ -167,7 +172,7 @@ public sealed partial class Plugin {
         if(!SurfaceRests && !Dalamud.Bindings.ImGui.ImGui.GetIO().KeyShift && GhostHostReady(now, PictureFor.Look) && view.Size.Y > 1 && RpViewNow() is { } through) {
             // (a prop's foot and twice that round it)
             var tall = new Vector3(through.M12, through.M22, through.M32).Length() / 2;
-            overlay.Show(OverlayLayer.Surface, new SurfaceWish((mouse - view.Pos) / view.Size, Math.Clamp(foot * 2.6f * tall / MathF.Max(surfaceFar, .4f), .012f, .12f), rootAt, now));
+            overlay.Show(OverlayLayer.Surface, new SurfaceWish((mouse - view.Pos) / view.Size, Math.Clamp(foot * 2.6f * tall / MathF.Max(surfaceFar, .4f), .012f, .12f), rootAt, now, OverlayView()));
             if(overlay.Seen is { } seen && now - seen.At < 300 && CameraPosition(out var camera)) {
                 const int side = DepthProbe.Side;
                 var places = new Vector3?[side * side];

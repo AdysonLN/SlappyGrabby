@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Numerics;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Threading;
@@ -46,13 +47,15 @@ internal static partial class Program {
         Check("one limit for several waits: runs out once, never below nothing", began > TimeSpan.Zero && began <= TimeSpan.FromMilliseconds(60) && limit.Left == TimeSpan.Zero);
     }
 
-    private sealed record Layer(string Name, long At) : IOverlayFrame;
+    private sealed record Layer(string Name, long At, Matrix4x4? Through, Vector3 Eye = default) : IOverlayFrame {
+        IOverlayFrame IOverlayFrame.Seen(Matrix4x4 through, Vector3 eye) => this with { Through = through, Eye = eye };
+    }
 
     private static void Layers() {
         const long now = 10_000, old = now - OverlaySlots.FreshFor;
         static OverlaySlots With(params (OverlayLayer On, long At)[] all) {
             var slots = new OverlaySlots();
-            foreach(var (on, at) in all) slots.Show(on, new Layer(on.ToString(), at));
+            foreach(var (on, at) in all) slots.Show(on, new Layer(on.ToString(), at, Matrix4x4.Identity));
             return slots;
         }
         static string? Ghost(params (OverlayLayer On, long At)[] all) => ((Layer?)With(all).Ghost(now))?.Name;
@@ -75,6 +78,21 @@ internal static partial class Program {
         Check("each layer: wanted while it's shown, gone when it's hidden; a look only with a preview on", wrong.Count == 0, string.Join("; ", wrong));
         Check("a ghost nobody shows any more: nothing to do", !With((OverlayLayer.Lean, old)).Any(now, true));
         Check("smoke that rests a moment is still wanted (its host's trouble isn't forgotten)", With((OverlayLayer.Smoke, old)).Any(now, false));
+
+        // (the camera)
+        var blind = With((OverlayLayer.Preview, now));
+        blind.Show(OverlayLayer.Handle, new Layer("blind", now, null));
+        blind.Show(OverlayLayer.Smoke, new Layer("blind", now, null));
+        Check("one without a camera isn't drawn, nor in the way", blind.Fresh(OverlayLayer.Smoke, now) == null && ((Layer?)blind.Ghost(now))?.Name == "Preview");
+        var (turned, eye) = (Matrix4x4.CreateRotationY(.2f), new Vector3(1, 2, 3));
+        var turning = With((OverlayLayer.Preview, now), (OverlayLayer.Mood, now - 5), (OverlayLayer.Lean, old));
+        turning.Show(OverlayLayer.Smoke, new Layer("its own", now, turned));
+        var (preview, smoke, lean) = (turning[OverlayLayer.Preview], turning[OverlayLayer.Smoke], turning[OverlayLayer.Lean]);
+        turning.Seen(turned, eye, now);
+        Check("the next picture's camera: all that's shown is seen through it, and as old as it was",
+            turning[OverlayLayer.Preview] is Layer { Name: "Preview", At: now } a && a.Through == turned && a.Eye == eye && turning[OverlayLayer.Mood] is Layer { At: now - 5 } b && b.Through == turned);
+        Check("...the one that was read before is as it was", ((Layer)preview!).Through == Matrix4x4.Identity);
+        Check("...nothing made anew that has it already, or is old, or isn't there", ReferenceEquals(turning[OverlayLayer.Smoke], smoke) && ReferenceEquals(turning[OverlayLayer.Lean], lean) && turning[OverlayLayer.Pour] == null);
     }
 
     private static void SourceSoftly() {

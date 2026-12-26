@@ -150,6 +150,6 @@ public sealed partial class Plugin {
         if(!GhostSkinBonesOf(handleMesh, handleCapture.Skins, anchor, out var bones)) return;
         var geometry = new NativeGhostGeometry(HandlePose, -1, new GhostSkinPose(handleMesh, bones));
         var colour = handleHeld ? Vector3.Lerp(config.HandPreviewColor, Vector3.One, .3f) : config.HandPreviewColor;
-        overlay.Show(OverlayLayer.Handle, new NativeGhostFrame(geometry, anchor, new Vector4(colour, .6f * handleLit), now, AtOnce: true));
+        ShowGhost(OverlayLayer.Handle, geometry, anchor, new Vector4(colour, .6f * handleLit), now, atOnce: true);
     }
 }

@@ -981,7 +981,7 @@ public sealed partial class Plugin {
         if(looks && view.Size.Y > 1 && RpViewNow() is { } through) {
             var tall = new Vector3(through.M12, through.M22, through.M32).Length() / 2;
             var far = MathF.Max(sliding != null ? Vector3.Distance(camera, sliding.At) : surfaceFar, .4f);
-            overlay.Show(OverlayLayer.Surface, new SurfaceWish((mouse - view.Pos) / view.Size, Math.Clamp(LeanRound * tall / far, .02f, .45f), near, now));
+            overlay.Show(OverlayLayer.Surface, new SurfaceWish((mouse - view.Pos) / view.Size, Math.Clamp(LeanRound * tall / far, .02f, .45f), near, now, OverlayView()));
             if(overlay.Seen is { } seen && now - seen.At < 300) {
                 // (that look gone through already, a spot in it or none: with none, the game's collision, where the mouse is now)
                 if(ReferenceEquals(leanSeen.Patch, seen.Patch)) return leanSeen.Spot ?? LeanCollides(camera, way);
@@ -1162,8 +1162,8 @@ public sealed partial class Plugin {
         }
         if(!GhostSkinBonesOf(mesh, leanGhostCapture.Skins, plan.At, out var bones)) return;
         var pulse = wish.Far ? .45f + .55f * (.5f + .5f * MathF.Sin(now % 800 / 800f * MathF.Tau)) : 1f;
-        overlay.Show(OverlayLayer.Lean, new NativeGhostFrame(new NativeGhostGeometry(HandlePose, -2 - side, new GhostSkinPose(mesh, bones)), plan.At,
-            new Vector4(wish.Far ? config.HandPreviewFarColor : config.HandPreviewColor, .66f * leanGhostLit * pulse), now));
+        ShowGhost(OverlayLayer.Lean, new NativeGhostGeometry(HandlePose, -2 - side, new GhostSkinPose(mesh, bones)), plan.At,
+            new Vector4(wish.Far ? config.HandPreviewFarColor : config.HandPreviewColor, .66f * leanGhostLit * pulse), now);
     }
 
     /// <summary>A hand of yours with nothing else to do (LeanCan) - or it's on somebody, and can go from there straight to something else. (Not a leash, a hand that's held, what isn't by the mouse.)</summary>

@@ -164,6 +164,8 @@ internal static partial class Program {
         // (a new kind has one more slot, and nothing else to be told of it)
         Check("the hooks ask nothing of the plugin", !Regex.IsMatch(host + Read("HandPreviewGpu.cs") + Read("OverlaySlots.cs"), @"\bplugin\b\s*[.!?]|\bPlugin\s+\w+\s*[;,)=]"));
 
+        Check("nor the game's camera, drawing: it's on to the next by then", !Regex.IsMatch(host + Read("HandPreviewGpu.cs"), @"ViewProjectionMatrix|CameraPosition|SmokeView|RpViewNow"));
+
         // (the game's own: called once, and not where an error of ours would pass it by)
         foreach(var (name, call) in new[] { ("OnTargets", "original("), ("OnPresent", "present.Original?.Invoke(") }) {
             var body = Method(host, name);

@@ -107,7 +107,7 @@ public sealed partial class Plugin {
             }
             foreach(var drop in stream.Drops) { if(n >= LiquidMost) break; to[n++] = LiquidPiece.Drop(drop.At - from, drop.R, run.Tint, run.Cloud); }
         }
-        if(n == 0) overlay.Hide(OverlayLayer.Pour); else overlay.Show(OverlayLayer.Pour, new PourFrame(to, n, anchor!.Value, rpSmokeTime, now, SmokeView()));
+        if(n == 0) overlay.Hide(OverlayLayer.Pour); else overlay.Show(OverlayLayer.Pour, new PourFrame(to, n, anchor!.Value, rpSmokeTime, now, OverlayView()));
     }
 
     private void RpStrip(Prop from, Vector3 lip, float drop, float wide, float size, bool floor) {

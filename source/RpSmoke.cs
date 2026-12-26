@@ -299,9 +299,9 @@ public sealed partial class Plugin {
             var (turned, stretch) = RpDrawnOut(s, camera, size);
             puffs[n++] = new SmokePuff { At = s.At - anchor, Size = size, Thick = thick, Turn = turned, Tile = s.Tile, Own = s.Own, Stretch = stretch, Light = s.Light, Hot = s.Hot };
         }
-        var view_ = SmokeView();
+        var view_ = OverlayView();
         RpSmokeScreens = viewSize.X < 1 ? 8 : RpSmokeScreensFor(viewSize);
-        if((view_ ?? RpViewNow()) is { } through) n = RpSmokeFits(puffs, n, anchor, through);
+        if(view_ is { } through) n = RpSmokeFits(puffs, n, anchor, through);
         var eye = camera - anchor;
         Array.Sort(puffs, 0, n, SmokeFarFirst.From(eye));
         if(n == 0) overlay.Hide(OverlayLayer.Smoke); else overlay.Show(OverlayLayer.Smoke, new SmokeFrame(puffs, n, anchor, rpSmokeTime, now, view_));

@@ -34,7 +34,7 @@ public sealed partial class Plugin {
         leanLooks = Environment.TickCount64;                 // (the body's read, what stands there's looked at)
         if(step.Hand is { } to) rpReaches[(me.Address, step.Side)] = (to, Environment.TickCount64);
         if(!step.Went) {
-            if(GameGui.WorldToScreen(step.At, out var on)) { overlay.Show(OverlayLayer.Surface, new SurfaceWish(SurfaceUv(on), .05f, step.At, leanLooks)); LeanLookWide(me.Address, step.At); }
+            if(GameGui.WorldToScreen(step.At, out var on)) { overlay.Show(OverlayLayer.Surface, new SurfaceWish(SurfaceUv(on), .05f, step.At, leanLooks, OverlayView())); LeanLookWide(me.Address, step.At); }
             if(waited < .22 || !leanBodies.TryGetValue(me.Address, out var body) && waited < 1) return;
             if(body == null || !LeanFree(me.Address)) { rpStep = null; step.Does(); return; }
             var scale = MathF.Max(rootScale.Y, .05f);

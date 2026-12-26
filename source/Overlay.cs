@@ -16,8 +16,7 @@ namespace GrabbySlappy;
 /// <param name="on">May anything be drawn. (Any thread, this and the next two.)</param>
 /// <param name="previews">One of the two hand previews is on: without, what's under the mouse isn't looked at.</param>
 /// <param name="measured">Is what it takes measured (Perf.cs).</param>
-/// <param name="seen">Told, as smoke's drawn, its camera and the one there is by then.</param>
-internal sealed unsafe class Overlay(OverlayGate picture, Func<bool> on, Func<bool> previews, Func<bool> measured, Action<Matrix4x4?, Matrix4x4> seen) : IDisposable {
+internal sealed unsafe class Overlay(OverlayGate picture, Func<bool> on, Func<bool> previews, Func<bool> measured) : IDisposable {
     private delegate void SetTargets(ID3D11DeviceContext* context, uint count, ID3D11RenderTargetView** targets, ID3D11DepthStencilView* depth);
     private delegate int Present(IDXGISwapChain* chain, uint sync, uint flags);
     private delegate int Resize(IDXGISwapChain* chain, uint count, uint width, uint height, DXGI_FORMAT format, uint flags);
@@ -60,6 +59,8 @@ internal sealed unsafe class Overlay(OverlayGate picture, Func<bool> on, Func<bo
     internal void Show(OverlayLayer layer, IOverlayFrame frame) => slots.Show(layer, frame);
     internal void Hide(OverlayLayer layer) => slots.Hide(layer);
     internal bool Has(OverlayLayer layer) => slots[layer] != null;
+    /// <summary>(The bone update) this is the camera the next picture has.</summary>
+    internal void SeenThrough(Matrix4x4 through, Vector3 eye) => slots.Seen(through, eye, Environment.TickCount64);
     /// <summary>Is there anything to draw, or to look at.</summary>
     internal bool Wanted => slots.Any(Environment.TickCount64, previews());
 
@@ -205,7 +206,7 @@ internal sealed unsafe class Overlay(OverlayGate picture, Func<bool> on, Func<bo
                 var device = (nint)NativeGhostGpu.DeviceOf(context);
                 making.TryStart(() => {
                     var from = Stopwatch.GetTimestamp();
-                    var made = new NativeGhostGpu((ID3D11Device*)device) { Seen = seen };
+                    var made = new NativeGhostGpu((ID3D11Device*)device);
                     if(measured()) Interlocked.Add(ref Taken.InitTicks, Stopwatch.GetTimestamp() - from);
                     return made;
                 });
