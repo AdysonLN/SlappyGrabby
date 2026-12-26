@@ -21,6 +21,7 @@ internal static class Arrive {
         Full(check);
         Fuller(check);
         Noes(check);
+        AnimBack(check);
         Heard(check);
         HandedOver(check);
         Ipc(check);
@@ -195,6 +196,36 @@ internal static class Arrive {
         h["animPluginAt|animationSync.animPluginAt"] = Environment.TickCount64;
         Is(wrong, "said", h.Call("AnimState|animationSync.AnimState"), $",\"animOn\":1,\"animNo\":[[\"{Wire.OtherUid}\",5],[\"{Wire.PalUid}\",50]]");
         check("one asking for fifty animations: one no, to the last", wrong, "so it is");
+    }
+
+    // The no has stopped going out, but the pair can still come back with the same invitation or another one.
+    private static void AnimBack(Action<string, IReadOnlyList<string>, string> check) {
+        var wrong = new List<string>();
+        var h = Wire.Start();
+        h["syncUid"] = "TESTASELF4";
+        var remotes = (IDictionary)h.Get("remotes")!;
+        h.Call("animationSync.AnimDeny", remotes[Wire.PalUid], 5);
+        h.Put("animationSync.animNo", new object[] { Wire.PalUid, 5 }, -1L);
+        h.Put("animationSync.animMuted", Wire.PalUid, long.MaxValue, Wire.OtherUid, -1L);
+        h.Put("animationSync.animNames", Wire.PalUid, "away", Wire.OtherUid, "here");
+        remotes.Remove(Wire.PalUid);
+        var names = (IDictionary)h.Get("animationSync.animNames")!;
+        h["animationSync.animMine"] = Headless.New("AnimTold", ("To", new[] { Wire.PalUid }));
+        h["animationSync.animPluginAt"] = Environment.TickCount64;
+        h.Call("animationSync.UpdateAnimSync");
+        Is(wrong, "name while waiting for them", names[Wire.PalUid], "away");
+        h["animationSync.animMine"] = null;
+        h.Call("animationSync.UpdateAnimSync");
+        Is(wrong, "mutes still in force", ((IDictionary)h.Get("animationSync.animMuted")!).Count, 1);
+        Is(wrong, "name after it's over", names[Wire.PalUid], null);
+        Is(wrong, "other pair still here", names[Wire.OtherUid], "here");
+        foreach(var token in new[] { 5, 6 }) {
+            Wire.Hear(h, Wire.PalUid, $"{{\"h\":[],\"anim\":[[\"TESTASELF4\"],{token},\"Invented\",\"data\"]}}");
+            h["animationSync.animPluginAt"] = Environment.TickCount64;
+            h.Call("animationSync.UpdateAnimSync");
+            Is(wrong, $"answer to {token}", h.Call("animationSync.AnimState"), token == 5 ? ",\"animOn\":1" : $",\"animOn\":1,\"animNo\":[[\"{Wire.PalUid}\",6]]");
+        }
+        check("a muted pair back: no second answer to the same invitation, a no to the next", wrong, "so it is");
     }
 
     // ---- theirs

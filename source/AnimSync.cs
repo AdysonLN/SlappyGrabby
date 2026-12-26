@@ -53,10 +53,10 @@ internal sealed class AnimationSync(Settings config, Dictionary<string, PeerInfo
     private long animMineAt;                                           // (when that one began)
     private readonly HashSet<int> animTokens = new();                 // (yours this session: an answer that comes late isn't an invitation)
     private readonly Dictionary<string, (int Token, string Data, long LostAt)> animOpen = new();   // (whose words are handed on, the last of them, since when they're not here)
-    private readonly Dictionary<string, int> animAnswered = new();                    // (let in or refused: not asked about again)
+    private readonly Dictionary<string, int> animAnswered = new();                    // (a reconnect may repeat the invitation: don't ask twice)
     private readonly Dictionary<(string Uid, int Token), long> animNo = new();        // (refused: said for a moment)
     private readonly Dictionary<string, long> animMuted = new();                      // (said no to at the prompt: not asked by them again for a while)
-    private readonly HashSet<(string Uid, int Token)> animNoHeard = new();
+    private readonly HashSet<(string Uid, int Token)> animNoHeard = new();            // (their no may come again too: tell the plugin once)
     private ICallGateProvider<string, int, string, string, long, object>? ipcAnimReceived;
 
     private bool AnimPluginHere => Environment.TickCount64 - animPluginAt < AnimHereFor;
@@ -139,7 +139,9 @@ internal sealed class AnimationSync(Settings config, Dictionary<string, PeerInfo
         return text.ToString();
     }
 
-    internal string AnimStamp() => config.Enabled && AnimPluginHere && animMine != null ? FormattableString.Invariant($",\"animSent\":{DuoNow}") : string.Empty;
+    private static long AnimNow => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+
+    internal string AnimStamp() => config.Enabled && AnimPluginHere && animMine != null ? FormattableString.Invariant($",\"animSent\":{AnimNow}") : string.Empty;
 
     internal void ReceiveAnim(RemotePlayer r, JsonElement d, bool buffered) {
         var side = r.Anim;
@@ -148,7 +150,7 @@ internal sealed class AnimationSync(Settings config, Dictionary<string, PeerInfo
         // (a state kept from before: what it asks is old - unless it's about the one going on)
         if(buffered && !(told != null && (animMine?.Token == told.Token || (animOpen.TryGetValue(r.Uid, out var open) && open.Token == told.Token)))) return;
         side.Told = told;
-        side.Came = DuoNow;
+        side.Came = AnimNow;
         side.Sent = d.TryGetProperty("animSent", out var stamp) && stamp.ValueKind == JsonValueKind.Number && stamp.TryGetInt64(out var sent) ? sent : side.Came;
         side.No = Array.Empty<(string To, int Token)>();
         if(!d.TryGetProperty("animNo", out var no) || no.ValueKind != JsonValueKind.Array || no.GetArrayLength() > 32) return;
@@ -179,10 +181,21 @@ internal sealed class AnimationSync(Settings config, Dictionary<string, PeerInfo
     /// <summary>Every frame: who's let through is handed on, who asks is answered - by what you've set, or by you.</summary>
     internal void UpdateAnimSync() {
         var now = Environment.TickCount64;
-        foreach(var (key, until) in animNo.ToList()) if(now >= until) animNo.Remove(key);
-        if(!AnimPluginHere) { animMine = null; animOpen.Clear(); return; }
+        foreach(var (key, until) in animNo) if(now >= until) animNo.Remove(key);
+        foreach(var (uid, until) in animMuted) if(now >= until) animMuted.Remove(uid);
+        var running = AnimPluginHere;
+        if(!running) { animMine = null; animOpen.Clear(); }
+        // A redraw can take away the body. Even after disconnecting, their name may still be needed for how it ended.
+        lock(animNames) {
+            foreach(var (uid, _) in animNames)
+                if(!syncPeers.ContainsKey(uid) && !remotes.ContainsKey(uid) && !animOpen.ContainsKey(uid) && animMine?.To.Contains(uid) != true)
+                    animNames.Remove(uid);
+        }
+        if(!running || (animOpen.Count == 0 && remotes.Count == 0)) return;
 
-        foreach(var (uid, open) in animOpen.ToList()) {
+        // Telling the other plugin can change who's in it while we're going through them.
+        using var lentOpen = Spare.List(animOpen, out var playing);
+        foreach(var (uid, open) in playing) {
             var denied = AnimPolicy(uid) == Settings.EmotePolicy.Deny;
             var here = remotes.TryGetValue(uid, out var r);
             var told = here && !denied ? AnimToMe(r!) : null;
@@ -203,7 +216,8 @@ internal sealed class AnimationSync(Settings config, Dictionary<string, PeerInfo
 
         var asked = false;
         var joined = false;   // (one a frame: only by the next does Plappy say you're in it, and the others' would end it)
-        foreach(var r in remotes.Values.ToList()) {
+        using var lentPairs = Spare.List(remotes.Values, out var around);
+        foreach(var r in around) {
             foreach(var (to, token) in r.Anim.No)
                 if(to == syncUid && animMine is { } mine && mine.Token == token && mine.To.Contains(r.Uid) && animNoHeard.Add((r.Uid, token))) {
                     AnimNote($"{AnimName(r.Uid)} declined {AnimQuoted(mine.Title)}");
@@ -226,9 +240,7 @@ internal sealed class AnimationSync(Settings config, Dictionary<string, PeerInfo
             var message = $"wants to play \"{told.Title}\" with you.{(ends ? $" This ends {AnimQuoted(animMine!.Title)}." : string.Empty)}";
             switch(pairs.Ask("anim", r, name, message, told.Token == 0 ? 1 : told.Token)) {
                 case ConsentChoice.Always:
-                    if(config.SyncPairs.Find(p => p.Uid == r.Uid) is { } pair) pair.AnimSync = Settings.EmotePolicy.Allow;
-                    else if(pairs.MakeAutoPref(r.Uid, name) is { } pref) pref.AnimSync = Settings.EmotePolicy.Allow;
-                    pairs.Save();
+                    AnimAllow(r.Uid, name);
                     AnimPass(r, told);
                     joined = true;
                     break;
@@ -241,6 +253,12 @@ internal sealed class AnimationSync(Settings config, Dictionary<string, PeerInfo
                     break;
             }
         }
+    }
+
+    private void AnimAllow(string uid, string name) {
+        if(config.SyncPairs.Find(p => p.Uid == uid) is { } pair) pair.AnimSync = Settings.EmotePolicy.Allow;
+        else if(pairs.MakeAutoPref(uid, name) is { } pref) pref.AnimSync = Settings.EmotePolicy.Allow;
+        pairs.Save();
     }
 
     /// <summary>Your own no: they don't get to ask again for a while.</summary>
@@ -261,7 +279,7 @@ internal sealed class AnimationSync(Settings config, Dictionary<string, PeerInfo
         if(animMine?.Token == told.Token && AnimRead(told.Data) is { Host: false, Step: AnimStep.Failed } no)
             AnimNote($"{AnimQuoted(told.Title)} didn't start with {AnimName(r.Uid)}{(no.Why.Length > 0 ? $": {no.Why}" : string.Empty)}");
         // (when it was sent, by their clock - less however long it's waited here for your yes)
-        AnimTell(r.Uid, told.Token, "data", told.Data, r.Anim.Sent + (DuoNow - r.Anim.Came));
+        AnimTell(r.Uid, told.Token, "data", told.Data, r.Anim.Sent + (AnimNow - r.Anim.Came));
     }
 
     private void AnimTell(string uid, int token, string kind, string data = "", long sent = 0) {
@@ -330,8 +348,11 @@ internal sealed class AnimationSync(Settings config, Dictionary<string, PeerInfo
     }
 
     private string AnimName(string uid) {
-        if(pairs.Authorized(uid, out var actor)) animNames[uid] = pairs.NameOf(actor);
-        return animNames.GetValueOrDefault(uid, "your partner");
+        var name = pairs.Authorized(uid, out var actor) ? pairs.NameOf(actor) : null;
+        lock(animNames) {   // (Anim.Send can ask from another thread)
+            if(name != null) animNames[uid] = name;
+            return animNames.GetValueOrDefault(uid, "your partner");
+        }
     }
 
     internal static string AnimQuoted(string title) => title.Length > 0 ? $"\"{title}\"" : "the animation";

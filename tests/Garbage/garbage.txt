@@ -14,7 +14,6 @@ alone | UiFirst | frame start | 1440
 alone | UiFirst | toys | 1280
 alone | UiOn | code trust | 32
 alone | UiOn | pair emotes | 24
-alone | UiOn | animation sync | 32
 alone | UiOn | leash consent | 64
 alone | UiOn | fight | 24
 alone | UiOn | lineup | 40
@@ -43,7 +42,6 @@ a pair | UiFirst | frame start | 1440
 a pair | UiFirst | toys | 1280
 a pair | UiOn | code trust | 32
 a pair | UiOn | pair emotes | 24
-a pair | UiOn | animation sync | 32
 a pair | UiOn | leash consent | 64
 a pair | UiOn | fight | 24
 a pair | UiOn | lineup | 40
