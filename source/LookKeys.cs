@@ -46,4 +46,55 @@ internal static class LookKeys {
         var slash = name.LastIndexOf('\\');
         return slash >= 0 ? name[(slash + 1)..] : name;
     }
+
+    // ---- skins: the leash's material, one per skin (the metal: shiny - metalness from the colour table, as gold rings'
+    // in [Hanzo] Rings and Nails - on the Dawntrail character shader); each skin its own Penumbra collection
+    internal static readonly (string Id, string Name, Vector3 Swatch)[] LeashSkins = {
+        ("steel", "Steel", new(0.62f, 0.63f, 0.66f)),
+        ("silver", "Silver", new(0.95f, 0.95f, 0.97f)),
+        ("gold", "Gold", new(0.878f, 0.482f, 0.103f)),
+        ("rosegold", "Rose gold", new(0.90f, 0.50f, 0.40f)),
+        ("copper", "Copper", new(0.85f, 0.42f, 0.25f)),
+        ("black", "Black", new(0.10f, 0.10f, 0.11f)),
+        (LeashSkinClassic, "Default", new(0.30f, 0.30f, 0.32f)),
+    };
+
+    // ---- types: the leash's model (each its own .mdl on the same skeleton - LeashFiles/m8146b0001_<type>.mdl)
+    internal static readonly (string Id, string Name)[] LeashTypes = {
+        (LeashTypeChain, "Chain"),
+        ("thin", "Thin chain"),
+        ("leather", "Leather"),
+        ("retract", "Retractable"),
+        ("nipple", "Nipple chain"),
+        ("plug", "Plug"),
+        ("cuffs", "Handcuffs"),
+        ("cockring", "Penis ring"),
+    };
+
+    internal static string LeashTypeName(string key) {
+        var type = TypePart(key);
+        foreach(var (id, name) in LeashTypes) if(id == type) return name;
+        return type;
+    }
+
+    internal static string LeashSkinName(string id) {
+        var skin = SkinPart(id);
+        foreach(var (skinId, name, _) in LeashSkins) if(skinId == skin) return name;
+        return skin;
+    }
+
+    /// <summary>A look's key made sure of: a skin there is (else the classic), its handle colour kept if it reads.</summary>
+    internal static string KnownSkin(string? id) {
+        if(string.IsNullOrEmpty(id)) return LeashSkinClassic;
+        var type = KnownType(TypePart(id));
+        var skin = SkinPart(id);
+        foreach(var (skinId, _, _) in LeashSkins)
+            if(skinId == skin) return LookKey(type, skin, skin == LeashSkinClassic ? null : HandlePart(id));
+        return LookKey(type, LeashSkinClassic, null);
+    }
+
+    internal static string KnownType(string? type) {
+        foreach(var (id, _) in LeashTypes) if(id == type) return id;
+        return LeashTypeChain;
+    }
 }

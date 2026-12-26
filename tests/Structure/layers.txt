@@ -58,6 +58,7 @@
   OwnObjects
   PackFolder
   PairAudioSettings
+  PenumbraCalls
   PhonePose
   PlainLine
   PlainMath
@@ -360,6 +361,7 @@
   LeanMath
   LineUps
   LiveLook
+  LookMaterials
   LooseLooks
   McdfLook
   McdfReader

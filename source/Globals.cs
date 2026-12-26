@@ -58,6 +58,8 @@ global using static GrabbySlappy.LegSolver;
 global using static GrabbySlappy.Leaning;
 global using static GrabbySlappy.ClimaxTimes;
 global using static GrabbySlappy.LookKeys;
+global using static GrabbySlappy.LookMaterials;
+global using static GrabbySlappy.PenumbraCalls;
 global using static GrabbySlappy.SignTables;
 global using static GrabbySlappy.SignText;
 global using static GrabbySlappy.Props;

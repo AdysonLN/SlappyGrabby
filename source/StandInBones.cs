@@ -34,6 +34,13 @@ internal static class StandInBones {
         return pose;
     }
 
+    internal static unsafe int LeashBone(hkaPose* pose, string name) {
+        var bones = pose->Skeleton->Bones;
+        for(var i = 0; i < bones.Length; i++)
+            if(string.Equals(bones[i].Name.String, name, StringComparison.Ordinal)) return i;
+        return -1;
+    }
+
     // (the stand-ins' j_leash_NN bones by number, looked up once per skeleton - by name every frame it was a string made
     // for every bone it went past, and the cum stand-ins have 64 of them)
     internal static unsafe int LeashBoneN(hkaPose* pose, int k) {

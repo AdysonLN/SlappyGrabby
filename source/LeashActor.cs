@@ -35,36 +35,6 @@ public sealed partial class Plugin {
         public DateTime AskedAgainAt;            // (...and when that look was last tried again)
     }
 
-    // ---- skins: the leash's material, one per skin (the metal: shiny - metalness from the colour table, as gold rings'
-    // in [Hanzo] Rings and Nails - on the Dawntrail character shader); each skin its own Penumbra collection
-    internal static readonly (string Id, string Name, Vector3 Swatch)[] LeashSkins = {
-        ("steel", "Steel", new(0.62f, 0.63f, 0.66f)),
-        ("silver", "Silver", new(0.95f, 0.95f, 0.97f)),
-        ("gold", "Gold", new(0.878f, 0.482f, 0.103f)),
-        ("rosegold", "Rose gold", new(0.90f, 0.50f, 0.40f)),
-        ("copper", "Copper", new(0.85f, 0.42f, 0.25f)),
-        ("black", "Black", new(0.10f, 0.10f, 0.11f)),
-        (LeashSkinClassic, "Default", new(0.30f, 0.30f, 0.32f)),
-    };
-
-    // ---- types: the leash's model (each its own .mdl on the same skeleton - LeashFiles/m8146b0001_<type>.mdl)
-    internal static readonly (string Id, string Name)[] LeashTypes = {
-        (LeashTypeChain, "Chain"),
-        ("thin", "Thin chain"),
-        ("leather", "Leather"),
-        ("retract", "Retractable"),
-        ("nipple", "Nipple chain"),
-        ("plug", "Plug"),
-        ("cuffs", "Handcuffs"),
-        ("cockring", "Penis ring"),
-    };
-
-    internal static string LeashTypeName(string key) {
-        var type = TypePart(key);
-        foreach(var (id, name) in LeashTypes) if(id == type) return name;
-        return type;
-    }
-
     private readonly Dictionary<string, Guid> leashSkinCollections = new();
     // (a look whose collection couldn't be made: when - tried again a minute on. It was for the whole session: one failure
     // at login, Penumbra not up yet, and that look's liquid never showed again until a reload)
@@ -96,27 +66,6 @@ public sealed partial class Plugin {
 
     private void TakeLook(nint holder, string skin) {
         if(skin != LeashSkinClassic && !leashSkinCollections.ContainsKey(skin)) looksLeft[holder] = (LooksLeft(holder, skin) - 1, DateTime.UtcNow);
-    }
-
-    internal static string LeashSkinName(string id) {
-        var skin = SkinPart(id);
-        foreach(var (skinId, name, _) in LeashSkins) if(skinId == skin) return name;
-        return skin;
-    }
-
-    /// <summary>A look's key made sure of: a skin there is (else the classic), its handle colour kept if it reads.</summary>
-    internal static string KnownSkin(string? id) {
-        if(string.IsNullOrEmpty(id)) return LeashSkinClassic;
-        var type = KnownType(TypePart(id));
-        var skin = SkinPart(id);
-        foreach(var (skinId, _, _) in LeashSkins)
-            if(skinId == skin) return LookKey(type, skin, skin == LeashSkinClassic ? null : HandlePart(id));
-        return LookKey(type, LeashSkinClassic, null);
-    }
-
-    internal static string KnownType(string? type) {
-        foreach(var (id, _) in LeashTypes) if(id == type) return id;
-        return LeashTypeChain;
     }
 
     /// <summary>The look picked now: the type and skin picked last, with the handle colour picked (if any).</summary>
@@ -862,10 +811,4 @@ public sealed partial class Plugin {
             return leashModAll;
         } catch(Exception) { LeashOwnFailed = true; return false; }
     }
-
-    internal static TRet PenumbraFunc<T1, T2, TRet>(string label, T1 a, T2 b) => Interface.GetIpcSubscriber<T1, T2, TRet>(label).InvokeFunc(a, b);
-    internal static TRet PenumbraFunc<T1, T2, T3, TRet>(string label, T1 a, T2 b, T3 c) => Interface.GetIpcSubscriber<T1, T2, T3, TRet>(label).InvokeFunc(a, b, c);
-    internal static TRet PenumbraFunc<T1, T2, T3, T4, TRet>(string label, T1 a, T2 b, T3 c, T4 d) => Interface.GetIpcSubscriber<T1, T2, T3, T4, TRet>(label).InvokeFunc(a, b, c, d);
-    internal static TRet PenumbraFunc<T1, T2, T3, T4, T5, TRet>(string label, T1 a, T2 b, T3 c, T4 d, T5 e) => Interface.GetIpcSubscriber<T1, T2, T3, T4, T5, TRet>(label).InvokeFunc(a, b, c, d, e);
-    internal static TRet PenumbraFunc<T1, TRet>(string label, T1 a) => Interface.GetIpcSubscriber<T1, TRet>(label).InvokeFunc(a);
 }

@@ -967,13 +967,6 @@ public sealed partial class Plugin {
         return 0;
     }
 
-    internal static unsafe int LeashBone(hkaPose* pose, string name) {
-        var bones = pose->Skeleton->Bones;
-        for(var i = 0; i < bones.Length; i++)
-            if(string.Equals(bones[i].Name.String, name, StringComparison.Ordinal)) return i;
-        return -1;
-    }
-
     // ------------------------------------------------------------------ every frame (bone update)
 
     /// <summary>Every frame, after the hands: the arms holding leashes, and which leashes there are - they're tied on once
