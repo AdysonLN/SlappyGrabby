@@ -127,7 +127,7 @@ public sealed partial class Plugin {
         if(answer == ConsentChoice.Pending) return;
         dpsLiveAsks.RemoveAt(0);
         if(answer == ConsentChoice.Deny) return;
-        if(answer == ConsentChoice.Always) DpsAlways(uid, name);
+        if(answer == ConsentChoice.Always) RecordConsent(ConsentKind.Dps, answer, uid, name);
         if(DpsLiveBegin(RealActor(remote.Owner), spot, receive) is { Length: > 0 } why) Say($"[Slappy & Grabby] {why}");
     }
 }

@@ -375,7 +375,7 @@ public sealed partial class Plugin {
 
     /// <summary>A pair who may use their toys on you: allowed DPS with you, or said yes to once.</summary>
     private bool ToyOkFrom(RemotePlayer remote) =>
-        DpsOkFrom(remote) || (!PassedOut.Me && toyOnce.Contains(remote.Uid) && !(dpsDenied.TryGetValue(remote.Uid, out var until) && until > DateTime.UtcNow));
+        DpsOkFrom(remote) || (!PassedOut.Me && toyOnce.Contains(remote.Uid) && !DpsToldNo(remote.Uid));
 
     private void ToyAsks(Dalamud.Game.ClientState.Objects.Types.IGameObject? me, bool on) {
         // (yours: Motion on near a pair who hasn't let you)
@@ -400,7 +400,7 @@ public sealed partial class Plugin {
             foreach(var remote in remotes.Values) {
                 if(remote.Owner == 0) continue;
                 if(ToyOkFrom(remote)) continue;
-                if(asking.Length == 0 && remote.Toys.ToyAskTo == mine && !DrawnLalafell(remote.Owner) && !(dpsDenied.TryGetValue(remote.Uid, out var until) && until > DateTime.UtcNow)) asking = remote.Uid;
+                if(asking.Length == 0 && remote.Toys.ToyAskTo == mine && !DrawnLalafell(remote.Owner) && !DpsToldNo(remote.Uid)) asking = remote.Uid;
             }
         }
         toyAsking = asking;
@@ -409,18 +409,10 @@ public sealed partial class Plugin {
 
     private void DrawToyAskPrompt() {
         if(!remotes.TryGetValue(toyAsking, out var remote) || remote.Owner == 0) return;
-        if(PassedOut.Me || config.AutoDenyDps && !config.DefDpsOk) { dpsDenied[toyAsking] = DateTime.UtcNow.AddSeconds(20); return; }
+        if(PassedOut.Me || config.AutoDenyDps && !config.DefDpsOk) { DenyConsent(ConsentKind.Toy, toyAsking); return; }
         var name = NameOf(remote.Owner);
         var answer = ConsentPrompt("toy", remote, name, "wants to use a toy on you.", extra: AlwaysIsDps);
-        if(answer == ConsentChoice.Always) {
-            var pair = config.SyncPairs.Find(p => p.Uid == toyAsking);
-            if(pair != null) pair.DpsOk = true;
-            else if(AutoPrefMakeForUid(toyAsking, name) is { } auto) { auto.DpsOk = true; auto.Own |= OwnDps; }
-            else toyOnce.Add(toyAsking);
-            Save();
-        }
-        if(answer == ConsentChoice.Once) toyOnce.Add(toyAsking);
-        if(answer == ConsentChoice.Deny) dpsDenied[toyAsking] = DateTime.UtcNow.AddSeconds(20);
+        RecordConsent(ConsentKind.Toy, answer, toyAsking, name);
     }
 
     private void AddToyTargets(List<(nint, int)> targets, nint who) {

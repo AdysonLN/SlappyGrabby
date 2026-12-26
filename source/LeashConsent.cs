@@ -30,10 +30,7 @@ public sealed partial class Plugin {
     private readonly HashSet<nint> leashWaitSaid = ByAddress.Set();                   // (your leash on a pair: "waiting for them" said)
 
     /// <summary>This pair's grabs and slaps on you are taken (their Touch tick - on unless you took it off).</summary>
-    private bool PairTouchAllowed(string uid) {
-        foreach(var p in config.SyncPairs) if(p.Uid == uid) return p.TouchOk;
-        return AutoPrefForUid(uid)?.TouchOk ?? config.DefTouchOk;
-    }
+    private bool PairTouchAllowed(string uid) => ConsentFor(uid, static p => p.TouchOk, static a => a.TouchOk, config.DefTouchOk);
 
     private bool LeashWhitelisted(string uid) => ConsentFor(uid, static p => p.LeashOk, static a => a.LeashOk, config.DefLeashOk);
 
@@ -212,7 +209,7 @@ public sealed partial class Plugin {
         var what = LeashTypeName(asked.Skin).ToLowerInvariant();
         var balloon = asked.Balloon;   // (a balloon: asked as carrying is - Carry's tick, Carry's auto-deny)
         if((balloon ? config.AutoDenyCarry && !config.DefCarryOk : config.AutoDenyLeash && !config.DefLeashOk) || LeashLewd(asked) && config.AutoDenyDps && !config.DefDpsOk) {   // (18+: as carrying upside down)
-            leashDenied[leashAsking] = DateTime.UtcNow.AddSeconds(15);
+            DenyConsent(ConsentKind.Leash, leashAsking);
             if(LoggingOn) Log.Information($"[leash] {Who(remote)}: denied (auto)");
             leashAsking = string.Empty;
             return;
@@ -220,27 +217,13 @@ public sealed partial class Plugin {
         var message = balloon ? "wants to make you their balloon - floating above their hand on a string, walked along after them."
             : $"wants to put you on their {what} - on it they walk your character.";
         var answer = ConsentPrompt("leash", remote, name, message);
-        if(answer != ConsentChoice.Pending && LeashLewd(asked) && answer != ConsentChoice.Deny) { if(answer == ConsentChoice.Always) LewdAlways(leashAsking, name); else lewdOnce.Add(leashAsking); }
-        if(answer == ConsentChoice.Always) {
-            // (a pair: its Leash tick; an auto pair: theirs - in the Auto-Pairs list)
-            if(config.SyncPairs.FirstOrDefault(p => p.Uid == leashAsking) is { } pair) { if(balloon) pair.CarryOk = true; else pair.LeashOk = true; }
-            else if(AutoPrefMakeForUid(leashAsking, name) is { } auto) { if(balloon) { auto.CarryOk = true; auto.Own |= OwnCarry; } else { auto.LeashOk = true; auto.Own |= OwnLeash; } }
-            else (balloon ? balloonOnce : leashOnce).Add(leashAsking);
-            Save();
-            Log.Information($"[leash] {Who(remote)}: accepted always");
-            leashAsking = string.Empty;
-        }
-        if(answer == ConsentChoice.Once) {
-            (balloon ? balloonOnce : leashOnce).Add(leashAsking);
-            (balloon ? balloonOnAt : leashOnAt)[leashAsking] = DateTime.UtcNow;
-            Log.Information($"[leash] {Who(remote)}: accepted once");
-            leashAsking = string.Empty;
-        }
-        if(answer == ConsentChoice.Deny) {
-            leashDenied[leashAsking] = DateTime.UtcNow.AddSeconds(15);
-            Log.Information($"[leash] {Who(remote)}: denied");
-            leashAsking = string.Empty;
-        }
+        if(answer == ConsentChoice.Pending) return;
+        if(LeashLewd(asked) && answer != ConsentChoice.Deny) RecordConsent(ConsentKind.Lewd, answer, leashAsking, name);
+        RecordConsent(balloon ? ConsentKind.Balloon : ConsentKind.Leash, answer, leashAsking, name);
+        if(answer == ConsentChoice.Always) Log.Information($"[leash] {Who(remote)}: accepted always");
+        else if(answer == ConsentChoice.Once) Log.Information($"[leash] {Who(remote)}: accepted once");
+        else Log.Information($"[leash] {Who(remote)}: denied");
+        leashAsking = string.Empty;
     }
 
     /// <summary>Your leash just clipped on a pair who hasn't accepted yet: say so.</summary>

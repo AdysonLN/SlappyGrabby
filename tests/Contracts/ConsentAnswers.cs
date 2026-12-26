@@ -13,6 +13,7 @@ internal static class ConsentAnswers {
     public static void Run(Action<string, IReadOnlyList<string>, string> check) {
         var wrong = new List<string>();
         Ticks(wrong);
+        Always(wrong);
         Hands(wrong);
         Once(wrong);
         check("what each tick and each once lets a pair do", wrong, "only what was agreed");
@@ -88,9 +89,35 @@ internal static class ConsentAnswers {
             foreach(var method in new[] { "DpsOkFrom", "ToyOkFrom" })
                 Expect(wrong, method + " while out", h.Call(method, Pair(h)), false);
         } finally { cold.SetValue(null, awake); }
-        foreach(var no in new[] { "carryDenied", "kissDenied", "dpsDenied", "remoteToyDenied", "leashSlipped" })
-            h.Put(no, Uid, DateTime.UtcNow.AddHours(1));
+        foreach(var kind in new[] { "TailDrag", "Kiss", "Toy", "RemoteToy" }) Answer(h, kind, "Deny");
+        h.Put("leashSlipped", Uid, DateTime.UtcNow.AddHours(1));
         Expect(wrong, "just refused or slipped, even ticked", Allowed(h), "hands 18+ undress touch");
+    }
+
+    private static void Answer(Headless h, string kind, string choice) =>
+        h.Call("RecordConsent", Enum.Parse(Headless.Kind("ConsentKind")!, kind), Enum.Parse(Headless.Kind("ConsentChoice")!, choice), Uid, "here");
+
+    private static void Always(List<string> wrong) {
+        var h = Wire.Start();
+        h["syncUid"] = "TESTASELF4";
+        h.Put("autoPairUids", Uid);
+        h.Put("syncPeers", Uid, Headless.New("PeerInfo", ("Ident", "here"), ("Online", true)));
+        foreach(var (kind, tick, bit) in new (string, string, int)[] {
+            ("Hands", "HandsOk", 1), ("Leash", "LeashOk", 2), ("Balloon", "CarryOk", 4), ("Carry", "CarryOk", 4),
+            ("TailDrag", "CarryOk", 4), ("Kiss", "KissOk", 8), ("Undress", "UndressOk", 16), ("Lewd", "LewdOk", 0),
+            ("Dps", "DpsOk", 32), ("Toy", "DpsOk", 32), ("RemoteToy", "DpsOk", 32)
+        }) {
+            var auto = Headless.New("AutoPairPref", ("Ident", "here"), ("Uid", Uid), ("Own", 0));
+            h["AutoPairPrefs"] = new[] { auto };
+            h["SyncPairs"] = Array.Empty<object>();
+            Answer(h, kind, "Always");
+            Expect(wrong, kind + " auto pair", Headless.PairValue(auto, tick), true);
+            Expect(wrong, kind + " kept apart from defaults", Headless.PairValue(auto, "Own"), bit);
+            var pair = Headless.New("SyncPair", ("Uid", Uid));
+            h["SyncPairs"] = new[] { pair };
+            Answer(h, kind, "Always");
+            Expect(wrong, kind + " direct pair", Headless.PairValue(pair, tick), true);
+        }
     }
 
     private static void Hands(List<string> wrong) {
@@ -110,26 +137,29 @@ internal static class ConsentAnswers {
     private static void Once(List<string> wrong) {
         var h = Wire.Start();
         h["DefTouchOk"] = false;
-        foreach(var (once, allows) in new (string, string)[] {
-            ("handsOnce", "hands"), ("leashOnce", "leash"), ("balloonOnce", "balloon"),
-            ("carryOnce", "balloon carry"), ("tailDragOnce", "tail"), ("lewdOnce", "18+"),
-            ("toyOnce", "toy"), ("remoteToyOnce", "remote")
+        foreach(var (kind, once, allows) in new (string, string, string)[] {
+            ("Hands", "handsOnce", "hands"), ("Leash", "leashOnce", "leash"), ("Balloon", "balloonOnce", "balloon"),
+            ("Carry", "carryOnce", "balloon carry"), ("TailDrag", "tailDragOnce", "tail"), ("Lewd", "lewdOnce", "18+"),
+            ("Toy", "toyOnce", "toy"), ("RemoteToy", "remoteToyOnce", "remote")
         }) {
-            h.Put(once, Uid);
-            Expect(wrong, once, Allowed(h), allows);
-            h.Put(once);
+            // (neither a pair nor an auto pair left to save Always on)
+            foreach(var answer in new[] { "Once", "Always" }) {
+                Answer(h, kind, answer);
+                Expect(wrong, kind + " " + answer, Allowed(h), allows);
+                h.Put(once);
+            }
         }
         h.Put("leashOnce", Uid);
         h.Put("lewdOnce", Uid);
         Expect(wrong, "both yeses", Allowed(h), "leash leash18 18+");
         h.Call("SlipLeashes");
         Expect(wrong, "slipped", Allowed(h), "");
-        h.Put("kissOnce", Uid, DateTime.UtcNow.AddMinutes(10));
+        Answer(h, "Kiss", "Once");
         Expect(wrong, "kiss once, Touch off", Allowed(h), "");
         h["DefTouchOk"] = true;
         Expect(wrong, "kiss once", Allowed(h), "kiss touch");
         h.Put("kissOnce", Uid, DateTime.UtcNow.AddMinutes(-1));
-        h.Put("dpsOnce", Uid);
+        Answer(h, "Dps", "Once");
         h.Put("dpsOnceFor", (object)new object[] { Uid, 0, false });
         Expect(wrong, "kiss over, one spot agreed", Allowed(h), "DPS touch");
         Expect(wrong, "another spot", h.Call("DpsAcceptedFor", Pair(h), 1, false), false);
@@ -197,7 +227,7 @@ internal static class ConsentAnswers {
         var fight = Headless.PairValue(Pair(h, Wire.OtherUid), "Fight")!;
         Expect(wrong, "second invite waits", (double)Headless.PairValue(fight, "InvitedAt")! > 0, true);
 
-        h.Put("undressOnce", Uid);
+        Answer(h, "Undress", "Once");
         Headless.Set(Pair(h), "UndressWanted", 4);
         Headless.Set(Pair(h), "UndressAskedAt", DateTime.UtcNow.AddMinutes(-1));
         h.Call("UpdateUndressConsent");

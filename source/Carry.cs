@@ -219,7 +219,7 @@ public sealed partial class Plugin {
         unsafe { if(who != 0 && (IsMinion(who) || Pose(who, out _) == null)) { Say("[Slappy & Grabby] only someone with a body like yours can be carried."); return; } }
         var onCarrier = who != 0 && carriedByOwner != 0 && (who == carriedByOwner || RemoteFor(who) is { } aimed && aimed.Owner == carriedByOwner);
         if(carriedByOwner != 0 && (onCarrier || (who == 0 && carries.Count == 0)) && RemoteFor(carriedByOwner) is { } by) {
-            carryDenied[by.Uid] = DateTime.UtcNow.AddSeconds(20);
+            DenyConsent(ConsentKind.Carry, by.Uid);
             carryOnce.Remove(by.Uid);
             Say("[Slappy & Grabby] you got down - they can't pick you up again for 20 seconds.");
             return;
@@ -295,7 +295,7 @@ public sealed partial class Plugin {
         foreach(var remote in remotes.Values) {
             // (and dragged by the tail: you pull free - TailDrag.cs)
             if(!remote.Carry.Has(mine) && !(self != 0 && DragsMyTail(remote, self, false))) continue;
-            carryDenied[remote.Uid] = DateTime.UtcNow.AddSeconds(20);
+            DenyConsent(ConsentKind.Carry, remote.Uid);
             carryOnce.Remove(remote.Uid);
             tailDragOnce.Remove(remote.Uid);
         }
@@ -793,40 +793,25 @@ public sealed partial class Plugin {
         if(!remotes.TryGetValue(carryAsking, out var remote) || remote.Owner == 0) return;
         var name = NameOf(remote.Owner);
         if(config.AutoDenyCarry && !config.DefCarryOk) {
-            carryDenied[carryAsking] = DateTime.UtcNow.AddSeconds(20);
+            DenyConsent(ConsentKind.Carry, carryAsking);
             if(LoggingOn) Log.Information($"[carry] {APair(remote.Uid)}: denied (auto)");
             carryAsking = string.Empty;
             return;
         }
         if(carryAskingLewd) {
             var so = config.AutoDenyDps && !config.DefDpsOk ? ConsentChoice.Deny : ConsentPrompt("carry", remote, name, "wants to carry you upside down (18+).");
-            if(so == ConsentChoice.Always) LewdAlways(carryAsking, name);
-            if(so == ConsentChoice.Once) lewdOnce.Add(carryAsking);
-            if(so == ConsentChoice.Deny) lewdDenied[carryAsking] = DateTime.UtcNow.AddSeconds(60);
+            RecordConsent(ConsentKind.Lewd, so, carryAsking, name);
             if(so != ConsentChoice.Pending) carryAsking = string.Empty;
             return;
         }
         var message = carryAskingByTail ? "wants to drag you along by your tail." : "wants to pick you up and carry you.";
         var answer = ConsentPrompt("carry", remote, name, message);
-        if(answer == ConsentChoice.Always) {
-            // (a pair: its Carry tick; an auto pair: theirs - in the Auto-Pairs list)
-            if(config.SyncPairs.FirstOrDefault(p => p.Uid == carryAsking) is { } pair) pair.CarryOk = true;
-            else if(AutoPrefMakeForUid(carryAsking, name) is { } auto) { auto.CarryOk = true; auto.Own |= OwnCarry; }
-            else (carryAskingByTail ? tailDragOnce : carryOnce).Add(carryAsking);
-            Save();
-            Log.Information($"[carry] {APair(remote.Uid)}: accepted always");
-            carryAsking = string.Empty;
-        }
-        if(answer == ConsentChoice.Once) {
-            (carryAskingByTail ? tailDragOnce : carryOnce).Add(carryAsking);
-            Log.Information($"[carry] {APair(remote.Uid)}: accepted");
-            carryAsking = string.Empty;
-        }
-        if(answer == ConsentChoice.Deny) {
-            carryDenied[carryAsking] = DateTime.UtcNow.AddSeconds(20);
-            Log.Information($"[carry] {APair(remote.Uid)}: denied");
-            carryAsking = string.Empty;
-        }
+        if(answer == ConsentChoice.Pending) return;
+        RecordConsent(carryAskingByTail ? ConsentKind.TailDrag : ConsentKind.Carry, answer, carryAsking, name);
+        if(answer == ConsentChoice.Always) Log.Information($"[carry] {APair(remote.Uid)}: accepted always");
+        else if(answer == ConsentChoice.Once) Log.Information($"[carry] {APair(remote.Uid)}: accepted");
+        else Log.Information($"[carry] {APair(remote.Uid)}: denied");
+        carryAsking = string.Empty;
     }
 
     // ---------------------------------------------------------------- sync

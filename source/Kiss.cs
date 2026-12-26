@@ -382,18 +382,12 @@ public sealed partial class Plugin {
     private void DrawKissPrompt() {
         if(!remotes.TryGetValue(kissAsking, out var remote) || remote.Owner == 0) return;
         var name = NameOf(remote.Owner);
-        if(PassedOut.Me || config.AutoDenyKiss && !config.DefKissOk) { kissDenied[kissAsking] = DateTime.UtcNow.AddSeconds(20); kissAsking = string.Empty; return; }
+        if(PassedOut.Me || config.AutoDenyKiss && !config.DefKissOk) { DenyConsent(ConsentKind.Kiss, kissAsking); kissAsking = string.Empty; return; }
         var message = "wants to kiss you.";
         var answer = ConsentPrompt("kiss", remote, name, message);
-        if(answer == ConsentChoice.Always) {
-            if(config.SyncPairs.Find(p => p.Uid == kissAsking) is { } pair) pair.KissOk = true;
-            else if(AutoPrefMakeForUid(kissAsking, name) is { } auto) { auto.KissOk = true; auto.Own |= OwnKiss; }
-            else kissOnce[kissAsking] = DateTime.UtcNow.AddMinutes(10);
-            Save();
-            kissAsking = string.Empty;
-        }
-        if(answer == ConsentChoice.Once) { kissOnce[kissAsking] = DateTime.UtcNow.AddMinutes(10); kissAsking = string.Empty; }
-        if(answer == ConsentChoice.Deny) { kissDenied[kissAsking] = DateTime.UtcNow.AddSeconds(20); kissAsking = string.Empty; }
+        if(answer == ConsentChoice.Pending) return;
+        RecordConsent(ConsentKind.Kiss, answer, kissAsking, name);
+        kissAsking = string.Empty;
     }
 
     /// <summary>Added to your state: of the pairs whose lips are going for you now - whose kiss you take, whose you've refused.</summary>

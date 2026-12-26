@@ -116,11 +116,84 @@ public sealed partial class Plugin {
     private static bool LeashLewd(WantedLeash w) => !w.Balloon && (w.Crotch || TypePart(w.Skin) is "nipple" or "plug" or "cockring");
     private bool IAcceptLeash(string uid, WantedLeash w) => IAcceptLeash(uid, w.Balloon) && (!LeashLewd(w) || LewdOk(uid));
 
-    private void LewdAlways(string uid, string name) {
-        if(config.SyncPairs.Find(p => p.Uid == uid) is { } pair) pair.LewdOk = true;
-        else if(AutoPrefMakeForUid(uid, name) is { } auto) auto.LewdOk = true;
-        else lewdOnce.Add(uid);
-        Save();
+    private enum ConsentKind { Hands, Leash, Balloon, Carry, TailDrag, Lewd, Kiss, Undress, Dps, Toy, RemoteToy, Fight }
+
+    // (a balloon goes by Carry for a yes, but is a leash when you say no)
+    private void DenyConsent(ConsentKind kind, string uid) {
+        var now = DateTime.UtcNow;
+        switch(kind) {
+            case ConsentKind.Hands: handsDenied[uid] = now.AddSeconds(15); break;
+            case ConsentKind.Leash or ConsentKind.Balloon: leashDenied[uid] = now.AddSeconds(15); break;
+            case ConsentKind.Carry or ConsentKind.TailDrag: carryDenied[uid] = now.AddSeconds(20); break;
+            case ConsentKind.Lewd: lewdDenied[uid] = now.AddSeconds(60); break;
+            case ConsentKind.Kiss: kissDenied[uid] = now.AddSeconds(20); break;
+            case ConsentKind.Undress: undressDenied[uid] = now.AddSeconds(15); break;
+            case ConsentKind.Dps or ConsentKind.Toy: dpsDenied[uid] = now.AddSeconds(20); break;
+            case ConsentKind.RemoteToy: remoteToyDenied[uid] = now.AddSeconds(20); break;
+            case ConsentKind.Fight: fightDenied[uid] = now.AddSeconds(15); break;
+        }
+    }
+
+    // (Always sets their tick. With nowhere to keep it, only this once. A tick can cover
+    // several requests, but a once is for just the one they made.)
+    private void RecordConsent(ConsentKind kind, ConsentChoice answer, string uid, string name) {
+        if(answer == ConsentChoice.Pending) return;
+        if(answer == ConsentChoice.Deny) { DenyConsent(kind, uid); return; }
+        SyncPair? pair = null;
+        AutoPairPref? auto = null;
+        if(answer == ConsentChoice.Always) {
+            foreach(var p in config.SyncPairs) if(p.Uid == uid) { pair = p; break; }
+            if(pair == null) auto = AutoPrefMakeForUid(uid, name);
+        }
+        switch(kind) {
+            case ConsentKind.Hands:
+                if(pair != null) pair.HandsOk = true;
+                else if(auto != null) { auto.HandsOk = true; auto.Own |= OwnHands; }
+                else handsOnce.Add(uid);
+                if(answer == ConsentChoice.Once) handsJoinedAt[uid] = DateTime.UtcNow;
+                break;
+            case ConsentKind.Leash:
+                if(pair != null) pair.LeashOk = true;
+                else if(auto != null) { auto.LeashOk = true; auto.Own |= OwnLeash; }
+                else leashOnce.Add(uid);
+                if(answer == ConsentChoice.Once) leashOnAt[uid] = DateTime.UtcNow;
+                break;
+            case ConsentKind.Balloon:
+            case ConsentKind.Carry:
+            case ConsentKind.TailDrag:
+                if(pair != null) pair.CarryOk = true;
+                else if(auto != null) { auto.CarryOk = true; auto.Own |= OwnCarry; }
+                else if(kind == ConsentKind.Balloon) balloonOnce.Add(uid);
+                else if(kind == ConsentKind.TailDrag) tailDragOnce.Add(uid);
+                else carryOnce.Add(uid);
+                if(kind == ConsentKind.Balloon && answer == ConsentChoice.Once) balloonOnAt[uid] = DateTime.UtcNow;
+                break;
+            case ConsentKind.Lewd:
+                if(pair != null) pair.LewdOk = true;
+                else if(auto != null) auto.LewdOk = true;
+                else lewdOnce.Add(uid);
+                break;
+            case ConsentKind.Kiss:
+                if(pair != null) pair.KissOk = true;
+                else if(auto != null) { auto.KissOk = true; auto.Own |= OwnKiss; }
+                else kissOnce[uid] = DateTime.UtcNow.AddMinutes(10);
+                break;
+            case ConsentKind.Undress:
+                if(pair != null) pair.UndressOk = true;
+                else if(auto != null) { auto.UndressOk = true; auto.Own |= OwnUndress; }
+                else undressOnce.Add(uid);
+                break;
+            case ConsentKind.Dps:
+            case ConsentKind.Toy:
+            case ConsentKind.RemoteToy:
+                if(pair != null) pair.DpsOk = true;
+                else if(auto != null) { auto.DpsOk = true; auto.Own |= OwnDps; }
+                else if(kind == ConsentKind.Toy) toyOnce.Add(uid);
+                else if(kind == ConsentKind.RemoteToy) remoteToyOnce.Add(uid);
+                else dpsOnce.Add(uid);
+                break;
+        }
+        if(answer == ConsentChoice.Always) Save();
     }
 
     // ---------------------------------------------------------------- an auto pair's choices, and the defaults

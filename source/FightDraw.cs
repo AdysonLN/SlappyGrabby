@@ -204,7 +204,7 @@ public sealed partial class Plugin {
             fightAsking = string.Empty;
         }
         if(answer == ConsentChoice.Deny) {
-            fightDenied[fightAsking] = DateTime.UtcNow.AddSeconds(15);
+            DenyConsent(ConsentKind.Fight, fightAsking);
             fightAsking = string.Empty;
         }
     }

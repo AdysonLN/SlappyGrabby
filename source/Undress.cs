@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Numerics;
 using System.Text.Json;
 using Dalamud.Interface.Utility;
@@ -333,17 +332,14 @@ public sealed partial class Plugin {
         if(undressAsking != null) DrawUndressPrompt();
     }
 
-    private bool UndressWhitelisted(string uid) {
-        if(PassedOut.Me) return false;   // (passed out: nobody undresses you - RpPassOut.cs)
-        foreach(var p in config.SyncPairs) if(p.Uid == uid) return p.UndressOk;
-        return AutoPrefForUid(uid)?.UndressOk ?? config.DefUndressOk;
-    }
+    private bool UndressWhitelisted(string uid) =>
+        !PassedOut.Me && ConsentFor(uid, static p => p.UndressOk, static a => a.UndressOk, config.DefUndressOk);
 
     private void DrawUndressPrompt() {
         if(undressAsking is not { } asking || !remotes.TryGetValue(asking.Uid, out var remote) || remote.Owner == 0) return;
         var name = NameOf(remote.Owner);
         if(PassedOut.Me || config.AutoDenyUndress && !config.DefUndressOk) {
-            undressDenied[asking.Uid] = DateTime.UtcNow.AddSeconds(15);
+            DenyConsent(ConsentKind.Undress, asking.Uid);
             remote.Undress.UndressWanted = 0;
             if(LoggingOn) Log.Information($"[undress] {Who(remote)}: denied (auto)");
             undressAsking = null;
@@ -353,24 +349,13 @@ public sealed partial class Plugin {
             : PartialFor(remote) is { } part ? $"wants to take off PART OF your {UndressName(part.Slot)}."
             : $"wants to take off your {UndressName(asking.Slot)}.";
         var answer = ConsentPrompt("undress", remote, name, message);
-        if(answer == ConsentChoice.Always) {
-            if(config.SyncPairs.FirstOrDefault(p => p.Uid == asking.Uid) is { } pair) pair.UndressOk = true;
-            else if(AutoPrefMakeForUid(asking.Uid, name) is { } auto) { auto.UndressOk = true; auto.Own |= OwnUndress; }
-            else undressOnce.Add(asking.Uid);
-            Save();
-            Log.Information($"[undress] {Who(remote)}: accepted always");
-            undressAsking = null;
-        }
-        if(answer == ConsentChoice.Once) {
-            undressOnce.Add(asking.Uid);
-            Log.Information($"[undress] {Who(remote)}: accepted once");
-            undressAsking = null;
-        }
+        if(answer == ConsentChoice.Pending) return;
+        RecordConsent(ConsentKind.Undress, answer, asking.Uid, name);
         if(answer == ConsentChoice.Deny) {
-            undressDenied[asking.Uid] = DateTime.UtcNow.AddSeconds(15);
             remote.Undress.UndressWanted = 0;
             Log.Information($"[undress] {Who(remote)}: denied");
-            undressAsking = null;
-        }
+        } else if(answer == ConsentChoice.Always) Log.Information($"[undress] {Who(remote)}: accepted always");
+        else Log.Information($"[undress] {Who(remote)}: accepted once");
+        undressAsking = null;
     }
 }

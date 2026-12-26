@@ -212,9 +212,7 @@ public sealed partial class Plugin {
     private bool RemoteToyAccepted(string uid) {
         if(PassedOut.Me) return false;   // (passed out: none of it - RpPassOut.cs)
         if(remoteToyDenied.TryGetValue(uid, out var until) && until > DateTime.UtcNow) return false;
-        if(remoteToyOnce.Contains(uid)) return true;
-        foreach(var p in config.SyncPairs) if(p.Uid == uid) return p.DpsOk;
-        return AutoPrefForUid(uid)?.DpsOk ?? config.DefDpsOk;
+        return remoteToyOnce.Contains(uid) || DpsTicked(uid);
     }
 
     // ---------------------------------------------------------------- every frame (UI)
@@ -356,14 +354,7 @@ public sealed partial class Plugin {
         var name = NameOf(remote.Owner);
         var none = !Array.Exists(MyRemoteGear(), g => g.On);
         var answer = ConsentPrompt("remotetoy", remote, name, none ? "wants the remote for your toys (you have none set up: /slappy remote, My toys)." : "wants the remote for your toys.", extra: AlwaysIsDps);
-        if(answer == ConsentChoice.Always) {
-            if(config.SyncPairs.FirstOrDefault(p => p.Uid == remoteToyAsking) is { } pair) pair.DpsOk = true;
-            else if(AutoPrefMakeForUid(remoteToyAsking, name) is { } auto) { auto.DpsOk = true; auto.Own |= OwnDps; }
-            else remoteToyOnce.Add(remoteToyAsking);
-            Save();
-        }
-        if(answer == ConsentChoice.Once) remoteToyOnce.Add(remoteToyAsking);
-        if(answer == ConsentChoice.Deny) remoteToyDenied[remoteToyAsking] = DateTime.UtcNow.AddSeconds(20);
+        RecordConsent(ConsentKind.RemoteToy, answer, remoteToyAsking, name);
         if(answer is ConsentChoice.Always or ConsentChoice.Once) Say($"[Slappy & Grabby] {name} has the remote for your toys. /slappy remote, My toys: Stop ends it.");
     }
 

@@ -696,7 +696,7 @@ public sealed partial class Plugin {
         if(dpsEndedSoft.Count > 0)
             foreach(var uid in dpsEndedSoft) {
                 var still = remotes.TryGetValue(uid, out var r) && DpsLinked(r.Dps, mine);
-                var held = dpsDenied.TryGetValue(uid, out var till) && till > DateTime.UtcNow;
+                var held = DpsToldNo(uid);
                 if(!still || !held) { if(!still) dpsDenied.Remove(uid); dpsEndedSoft.Remove(uid); }
             }
         var asking = string.Empty;
@@ -714,7 +714,7 @@ public sealed partial class Plugin {
                         // asked; DpsState tells them)
                         if(DpsTurnedAway(occupied, remote, hole, bottom)) continue;
                         if(!DpsAcceptedFor(remote, hole, bottom)) {
-                            if(!(dpsDenied.TryGetValue(remote.Uid, out var until) && until > DateTime.UtcNow) && (asking.Length == 0 || (remote.Uid == dpsAsking && asking != dpsAsking))) { asking = remote.Uid; askingHole = hole; askingBottom = bottom; }
+                            if(!DpsToldNo(remote.Uid) && (asking.Length == 0 || (remote.Uid == dpsAsking && asking != dpsAsking))) { asking = remote.Uid; askingHole = hole; askingBottom = bottom; }
                             continue;
                         }
                         // (their "top": theirs into yours; their "bottom": yours into theirs)
@@ -811,24 +811,16 @@ public sealed partial class Plugin {
     private bool DpsOkFrom(RemotePlayer remote) {
         if(PassedOut.Me) return false;   // (passed out: none of it - RpPassOut.cs)
         if(remote.Owner == 0 || SelfActor() is not { } self) return false;
-        if(dpsDenied.TryGetValue(remote.Uid, out var until) && until > DateTime.UtcNow) return false;
-        if(scene.Dps.Between(remote.Owner, self.Address)) return true;
-        foreach(var p in config.SyncPairs) if(p.Uid == remote.Uid) return p.DpsOk;
-        return AutoPrefForUid(remote.Uid)?.DpsOk ?? config.DefDpsOk;
+        if(DpsToldNo(remote.Uid)) return false;
+        return scene.Dps.Between(remote.Owner, self.Address) || DpsTicked(remote.Uid);
     }
 
-    private bool DpsAccepted(string uid) {
-        if(PassedOut.Me) return false;
-        if(dpsDenied.TryGetValue(uid, out var until) && until > DateTime.UtcNow) return false;   // (said no / stopped it: for a while)
-        if(dpsOnce.Contains(uid)) return true;
-        foreach(var p in config.SyncPairs) if(p.Uid == uid) return p.DpsOk;
-        return AutoPrefForUid(uid)?.DpsOk ?? config.DefDpsOk;
-    }
+    private bool DpsAccepted(string uid) => !PassedOut.Me && !DpsToldNo(uid) && (dpsOnce.Contains(uid) || DpsTicked(uid));
 
     private void DrawDpsPrompt() {
         if(!remotes.TryGetValue(dpsAsking, out var remote) || remote.Owner == 0) return;
         var name = NameOf(remote.Owner);
-        if(PassedOut.Me || config.AutoDenyDps && !config.DefDpsOk) { dpsDenied[dpsAsking] = DateTime.UtcNow.AddSeconds(20); return; }
+        if(PassedOut.Me || config.AutoDenyDps && !config.DefDpsOk) { DenyConsent(ConsentKind.Dps, dpsAsking); return; }
         string message;
         var spotName = DpsNames[Math.Clamp(dpsAskingHole, 0, DpsNames.Length - 1)];
         // (the mouth, a hand on the butthole)
@@ -845,18 +837,10 @@ public sealed partial class Plugin {
             message = dpsAskingBottom ? $"wants to finger you with their {spotName}." : $"wants you to finger them with your {spotName}.";
         else message = dpsAskingBottom ? $"wants yours in their {spotName}." : $"wants to put theirs in your {spotName}.";
         var answer = ConsentPrompt("dps", remote, name, message);
-        if(answer == ConsentChoice.Always) DpsAlways(dpsAsking, name);
+        RecordConsent(ConsentKind.Dps, answer, dpsAsking, name);
         // (Always, and nowhere to keep it: this once - to what was asked)
-        if(answer == ConsentChoice.Once || answer == ConsentChoice.Always && dpsOnce.Contains(dpsAsking)) { dpsOnce.Add(dpsAsking); dpsOnceFor.Add((dpsAsking, DpsAskKey(remote, dpsAskingHole, dpsAskingBottom), dpsAskingBottom)); }
-        if(answer == ConsentChoice.Deny) dpsDenied[dpsAsking] = DateTime.UtcNow.AddSeconds(20);
-    }
-
-    /// <summary>(Always Accept) their DPS allowed from now on.</summary>
-    private void DpsAlways(string uid, string name) {
-        if(config.SyncPairs.FirstOrDefault(p => p.Uid == uid) is { } pair) pair.DpsOk = true;
-        else if(AutoPrefMakeForUid(uid, name) is { } auto) { auto.DpsOk = true; auto.Own |= OwnDps; }
-        else dpsOnce.Add(uid);
-        Save();
+        if(answer == ConsentChoice.Once || answer == ConsentChoice.Always && dpsOnce.Contains(dpsAsking))
+            dpsOnceFor.Add((dpsAsking, DpsAskKey(remote, dpsAskingHole, dpsAskingBottom), dpsAskingBottom));
     }
 
     // ---------------------------------------------------------------- sync
@@ -913,7 +897,7 @@ public sealed partial class Plugin {
         // (whom you've just said no to - or turned away: their game ends the ask)
         var no = new StateList(text, "dpn");
         foreach(var remote in remotes.Values)
-            if(remote.Owner != 0 && DpsAsksMe(remote, me) && (dpsDenied.TryGetValue(remote.Uid, out var till) && till > DateTime.UtcNow || AllAway(remote)) && IdentOf(remote.Owner) is { Length: > 0 } ident)
+            if(remote.Owner != 0 && DpsAsksMe(remote, me) && (DpsToldNo(remote.Uid) || AllAway(remote)) && IdentOf(remote.Owner) is { Length: > 0 } ident)
                 no.Name(ident);
         no.End();
         // (whom you've said yes to, of those asking now)

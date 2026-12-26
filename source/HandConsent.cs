@@ -245,7 +245,7 @@ public sealed partial class Plugin {
         var name = NameOf(remote.Owner);
         // (auto deny: said no to at once - nothing shown)
         if(config.AutoDenyHands && !config.DefHandsOk) {
-            handsDenied[handsAsking] = DateTime.UtcNow.AddSeconds(15);
+            DenyConsent(ConsentKind.Hands, handsAsking);
             ReleaseHandsOn(remote.Owner);
             if(LoggingOn) Log.Trace("hands", $"{Who(remote)}: denied (auto)");
             handsAsking = string.Empty;
@@ -253,27 +253,14 @@ public sealed partial class Plugin {
         }
         var message = "wants to hold hands with you.";
         var answer = ConsentPrompt("hands", remote, name, message);
-        if(answer == ConsentChoice.Always) {
-            // (a pair: its Hands tick; an auto pair: theirs - in the Auto-Pairs list)
-            if(config.SyncPairs.FirstOrDefault(p => p.Uid == handsAsking) is { } pair) pair.HandsOk = true;
-            else if(AutoPrefMakeForUid(handsAsking, name) is { } auto) { auto.HandsOk = true; auto.Own |= OwnHands; }
-            else handsOnce.Add(handsAsking);
-            Save();
-            Log.Trace("hands", $"{Who(remote)}: accepted always");
-            handsAsking = string.Empty;
-        }
-        if(answer == ConsentChoice.Once) {
-            handsOnce.Add(handsAsking);
-            handsJoinedAt[handsAsking] = DateTime.UtcNow;
-            Log.Trace("hands", $"{Who(remote)}: accepted once");
-            handsAsking = string.Empty;
-        }
+        if(answer == ConsentChoice.Pending) return;
+        RecordConsent(ConsentKind.Hands, answer, handsAsking, name);
         if(answer == ConsentChoice.Deny) {
-            handsDenied[handsAsking] = DateTime.UtcNow.AddSeconds(15);
             ReleaseHandsOn(remote.Owner);   // (and yours on theirs, if any)
             Log.Trace("hands", $"{Who(remote)}: denied");
-            handsAsking = string.Empty;
-        }
+        } else if(answer == ConsentChoice.Always) Log.Trace("hands", $"{Who(remote)}: accepted always");
+        else Log.Trace("hands", $"{Who(remote)}: accepted once");
+        handsAsking = string.Empty;
     }
 
     private string NameOf(nint actor) {
