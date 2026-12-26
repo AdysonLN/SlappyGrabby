@@ -34,8 +34,7 @@ public sealed partial class Plugin {
         var target = Targets.Target is Dalamud.Game.ClientState.Objects.Types.ICharacter t && t.Address != self ? t.Address : 0;
         if(target != 0) {
             if(leashes.LeashLineOf(target) is { } line) {
-                line.Balloon = !line.Balloon;
-                if(line.Balloon) line.Skin = BalloonCord(line.Skin);
+                Leashes.SetBalloon(line, !line.Balloon);
                 Chat.Print($"[Slappy & Grabby] balloon: {NameOf(target)} {(line.Balloon ? "floats above your hand" : "comes back down")}.");
                 return;
             }
@@ -47,7 +46,7 @@ public sealed partial class Plugin {
         }
         if(leashes.Count == 0) { Chat.Print("[Slappy & Grabby] balloon: target someone first - they go on your leash and float above your hand."); return; }
         var anyUp = leashes.HasBalloons;
-        foreach(var line in leashes.Mine) { line.Balloon = !anyUp; if(line.Balloon) line.Skin = BalloonCord(line.Skin); }
+        leashes.SetBalloons(!anyUp);
         Chat.Print(anyUp ? "[Slappy & Grabby] balloon: everyone on your leash comes back down." : "[Slappy & Grabby] balloon: everyone on your leash floats above your hand.");
     }
 

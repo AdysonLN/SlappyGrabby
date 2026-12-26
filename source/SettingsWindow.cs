@@ -1496,7 +1496,7 @@ public sealed partial class Plugin {
                                         plugin.PoseLeashAdd(h, l, ln.Side, KnownSkin(LookKey(TypePart(ln.Skin), skinId, HandlePart(ln.Skin))));
                                 ImGui.EndCombo();
                             }
-                            if(ln.SpotRest != null && ImGui.Button("Clip back##pclip")) { ln.SpotRest = null; ln.SpotOut = 0; }
+                            if(ln.SpotRest != null && ImGui.Button("Clip back##pclip")) Leashes.ClipBack(ln);
                         }
                         ImGui.Separator();
                         var size = (int)MathF.Round(Math.Clamp(config.LeashChainScale, 0.5f, 2f) * 100);

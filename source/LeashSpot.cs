@@ -49,7 +49,7 @@ public sealed partial class Plugin {
             spotWheelHover = true;   // (the camera's zoom kept by the leash's wheel code)
             if(io.MouseWheel == 0) cameraZoom.Keep();
             if(io.MouseWheel != 0) {
-                line.SpotOut = Math.Clamp(line.SpotOut + MathF.Sign(io.MouseWheel) * 0.01f, -0.3f, 0.3f);
+                Leashes.WheelClip(line, io.MouseWheel);
                 cameraZoom.Turned();
             }
             var label = $"{NameOf(line.Actor)}'s clip: {line.SpotOut * 100:0} cm out  (Ctrl + wheel)";
@@ -84,10 +84,7 @@ public sealed partial class Plugin {
             if(c.Depth <= nearest + 0.035f && c.Distance < best) { best = c.Distance; pick = (c.Line, c.V, c.World); }
         if(pick is not { } hit) return spotDragging != null;
         if(pressed) spotDragging = hit.Line;
-        if(spotDragging == hit.Line) {
-            hit.Line.SpotRest = hit.V.Rest;   // (dragged: the clip follows the dot)
-            hit.Line.Crotch = false;
-        }
+        if(spotDragging == hit.Line) Leashes.PlaceClip(hit.Line, hit.V.Rest);   // (dragged: the clip follows the dot)
         if(GameGui.WorldToScreen(hit.World, out var dot)) {
             var draw = ImGui.GetForegroundDrawList();
             var r = 4.5f * UiScale;

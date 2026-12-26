@@ -374,8 +374,7 @@ public sealed partial class Plugin {
             // (Ctrl over them: what the wheel does, shown - and it's theirs)
             leashLengthShown = (hit, DateTime.UtcNow);
             if(wheel != 0) {
-                hit.Length = Math.Clamp(hit.Length + MathF.Sign(wheel) * 0.05f, leashes.LeashFree ? 0.1f : 0.3f, 1f);
-                hit.Relocating = true;
+                leashes.WheelLength(hit, wheel);
                 Log.Information($"[leash] {Who(hit.Actor)}'s leash {hit.Length * 100:0}% (wheel {wheel})");
                 if(leashLengthShown is { } now)
                     Dalamud.Bindings.ImGui.ImGui.GetForegroundDrawList().AddText(mouse + new Vector2(16, -18) * UiScale,
@@ -625,6 +624,71 @@ internal sealed partial class Leashes(Settings config, Companions companions, Ca
     internal void Moved(nint from, nint to) {
         foreach(var line in leashLines) if(line.Actor == from) line.Actor = to;
     }
+
+    internal int LeastLengthPercent => LeashFree ? 10 : 30;
+
+    internal void SetChainLengths(int percent) {
+        var length = Math.Clamp(percent / 100f, LeastLengthPercent / 100f, 1f);
+        foreach(var line in leashLines) {
+            if(line.Balloon) continue;   // (a balloon's string is its own length)
+            line.Length = length;
+            if(!LeashFree) line.Relocating = true;
+        }
+    }
+
+    internal void WheelLength(LeashLine line, float wheel) =>
+        SetLength(line, Math.Clamp(line.Length + MathF.Sign(wheel) * 0.05f, LeastLengthPercent / 100f, 1f));
+
+    internal static void SetLength(LeashLine line, float length) {
+        line.Length = length;
+        line.Relocating = true;
+    }
+
+    internal void RelocateAll() {
+        foreach(var line in leashLines) line.Relocating = true;
+    }
+
+    internal static void EndRelocation(LeashLine line) => line.Relocating = false;
+
+    internal static void SetBalloon(LeashLine line, bool up) {
+        line.Balloon = up;
+        if(up) line.Skin = BalloonCord(line.Skin);
+    }
+
+    internal void SetBalloons(bool up) {
+        foreach(var line in leashLines) SetBalloon(line, up);
+    }
+
+    internal static void SetSkin(LeashLine line, string skin) =>
+        line.Skin = KnownSkin(LookKey(TypePart(line.Skin), skin, HandlePart(line.Skin)));
+
+    internal static void SetType(LeashLine line, string type) =>
+        line.Skin = KnownSkin(LookKey(type, SkinPart(line.Skin), HandlePart(line.Skin)));
+
+    internal static void SetHandle(LeashLine line, Vector3? colour) =>
+        line.Skin = KnownSkin(LookKey(TypePart(line.Skin), SkinPart(line.Skin), colour));
+
+    internal static void ClipBack(LeashLine line) {
+        line.SpotRest = null;
+        line.SpotOut = 0;
+    }
+
+    internal static void PlaceClip(LeashLine line, Vector3 rest) {
+        line.SpotRest = rest;
+        line.Crotch = false;
+    }
+
+    internal static void PlaceClamps(LeashLine line, Vector3 rest) => line.NippleRest = rest;
+    internal static void PlaceMinionClip(LeashLine line, Vector3 rest) => line.MinionRest = rest;
+
+    internal static void WheelClip(LeashLine line, float wheel) =>
+        line.SpotOut = Math.Clamp(line.SpotOut + MathF.Sign(wheel) * 0.01f, -0.3f, 0.3f);
+
+    internal static void WheelClamps(LeashLine line, float wheel) =>
+        line.NippleOut = Math.Clamp(line.NippleOut + MathF.Sign(wheel) * 0.002f, -0.03f, 0.06f);
+
+    // Pulled behind you, their hands are in front. Walked in front, they're behind their back.
+    internal void UpdateCuffs(LeashLine line) => line.CuffFront = !LeashFront;
 
     internal void ReleaseGone(Predicate<nint> gone) {
         // (on someone drawn as a Lalafell or a child since: off)
@@ -1173,7 +1237,7 @@ public sealed partial class Plugin {
         // handcuffs: the cuffed ones' hands behind their backs (or in front) - before the leashes go on their wrists
         if(SelfActor() is { } cuffer)
             foreach(var line in mineNow) {
-                line.CuffFront = !leashes.LeashFront;   // (pulled along behind you: cuffed in front - walked in front of you: behind their back)
+                leashes.UpdateCuffs(line);
                 if(ObjectAlive(line.Actor) && TypePart(line.Skin) == "cuffs") WantCuffs(line.Actor, line.CuffFront);
             }
         foreach(var remote in remotes.Values)

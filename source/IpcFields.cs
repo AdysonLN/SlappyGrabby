@@ -371,7 +371,7 @@ public sealed partial class Plugin {
         if(!balloon) {
             list.Add(IpcChoice<IpcLink>(group, "look", "Look", IpcLeashLooks, l => IpcLeashLookOf(l.Line!), (l, v) => { if(IpcLeashLookOf(l.Line!) != v) l.Line!.Skin = IpcLeashLook(l.Line.Skin, v); }));
             // (where it's clipped is picked with the mouse, on the one on it: only taken back from here)
-            list.Add(IpcFlag<IpcLink>(group, "clipMoved", "Clip on the spot picked (off: back)", l => l.Line!.SpotRest != null, (l, v) => { if(!v) { l.Line!.SpotRest = null; l.Line.SpotOut = 0; } }));
+            list.Add(IpcFlag<IpcLink>(group, "clipMoved", "Clip on the spot picked (off: back)", l => l.Line!.SpotRest != null, (l, v) => { if(!v) Leashes.ClipBack(l.Line!); }));
         }
         // (these two: every leash's - kept in your settings)
         list.Add(IpcNumber<IpcLink>(group, "chainScale", balloon ? "String scale, all of them" : "Chain scale, all of them", 0.5f, 2f, 0.01f, _ => mainConfig.LeashChainScale, (_, v) => { mainConfig.LeashChainScale = v; IpcSaveSoon(); }));

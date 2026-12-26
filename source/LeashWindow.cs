@@ -242,7 +242,7 @@ public sealed partial class Plugin {
                 ImGui.TextUnformatted($"{NameOfActor(holder)}  ->  {NameOfActor(line.Actor)}  ({LeashTypeName(line.Skin)}{(line.Length < 0.995f ? $", {line.Length * 100:0}%" : string.Empty)})");
                 if(line.SpotRest != null) {
                     ImGui.SameLine();
-                    if(ImGui.SmallButton($"Clip back##poseleashclip{i}")) { line.SpotRest = null; line.SpotOut = 0; }
+                    if(ImGui.SmallButton($"Clip back##poseleashclip{i}")) Leashes.ClipBack(line);
                     if(ImGui.IsItemHovered()) PluginTip.Text("The clip's on a spot you picked - this puts it back where it goes.");
                 }
             }
@@ -268,16 +268,11 @@ public sealed partial class Plugin {
             // wheel over it)
             // (every mode: walking them, they walk that much closer too - no shorter than 30% there, or they'd be in you)
             if(plugin.leashes.Mine.FirstOrDefault(l => !l.Balloon) is { } firstLeash) {
-                var free = config.LeashMode == 2;
-                var least = free ? 10 : 30;
+                var free = plugin.leashes.LeashFree;
+                var least = plugin.leashes.LeastLengthPercent;
                 var length = Math.Max((int)MathF.Round(firstLeash.Length * 100), least);
                 ImGui.SetNextItemWidth(150 * scale);
-                if(ImGui.SliderInt("Chain Length", ref length, least, 100, "%d%%"))
-                    foreach(var line in plugin.leashes.Mine) {
-                        if(line.Balloon) continue;   // (a balloon's string is its own length)
-                        line.Length = Math.Clamp(length / 100f, least / 100f, 1f);
-                        if(!free) line.Relocating = true;   // (they walk over to where that puts them)
-                    }
+                if(ImGui.SliderInt("Chain Length", ref length, least, 100, "%d%%")) plugin.leashes.SetChainLengths(length);
                 if(ImGui.IsItemHovered()) PluginTip.Text(free
                     ? "How much of the chain hangs between you - the rest is taken up into your hand.\nOne leash alone: the mouse wheel over them below."
                     : "How much of the chain hangs between you - the rest is taken up into your hand - and they walk that much closer.\nOne leash alone: the mouse wheel over them below.");
@@ -306,7 +301,7 @@ public sealed partial class Plugin {
                 if(ImGui.SliderInt("How far from you", ref percent, 40, 100, "%d%%")) config.LeashDistanceScale = percent / 100f;
                 if(ImGui.IsItemDeactivatedAfterEdit()) {
                     plugin.Save();
-                    foreach(var line in plugin.leashes.Mine) line.Relocating = true;
+                    plugin.leashes.RelocateAll();
                 }
                 if(ImGui.IsItemHovered()) PluginTip.Text("All their spots nearer to you (100%: as set up).");
             }
@@ -348,10 +343,8 @@ public sealed partial class Plugin {
                             // (held and dragged: picked up)
                             if(dragging == null && ImGui.IsItemActive() && ImGui.IsMouseDragging(ImGuiMouseButton.Left, 4)) dragging = line;
                             // (the mouse wheel over their name: their leash shorter / longer)
-                            if(!balloons && ImGui.IsItemHovered() && !ImGui.GetIO().KeyCtrl && ImGui.GetIO().MouseWheel is var turn and not 0) {
-                                line.Length = Math.Clamp(line.Length + MathF.Sign(turn) * 0.05f, config.LeashMode == 2 ? 0.1f : 0.3f, 1f);
-                                line.Relocating = true;
-                            }
+                            if(!balloons && ImGui.IsItemHovered() && !ImGui.GetIO().KeyCtrl && ImGui.GetIO().MouseWheel is var turn and not 0)
+                                plugin.leashes.WheelLength(line, turn);
                             // (a click - not a drag: a yank)
                             if(clicked && dragging == null && config.LeashYankOnClick) plugin.TriggerYank(Objects.LocalPlayer?.Address ?? 0, line.Actor);
                             if(ImGui.IsItemHovered() && dragging == null)
@@ -369,28 +362,28 @@ public sealed partial class Plugin {
                                 if(!balloons) {
                                     var length = (int)MathF.Round(line.Length * 100);
                                     ImGui.SetNextItemWidth(120 * scale);
-                                    if(ImGui.SliderInt("Leash##len", ref length, 30, 100, "%d%%")) { line.Length = length / 100f; line.Relocating = true; }
+                                    if(ImGui.SliderInt("Leash##len", ref length, 30, 100, "%d%%")) Leashes.SetLength(line, length / 100f);
                                     if(ImGui.IsItemHovered()) PluginTip.Show(null, "Adjust how far out the clip sits.", ("Adjust over player", "Ctrl + Wheel"));
                                 }
                                 if(ImGui.Selectable("Yank")) plugin.TriggerYank(Objects.LocalPlayer?.Address ?? 0, line.Actor);
-                                if(line.SpotRest != null && ImGui.Selectable("Clip back where it goes")) { line.SpotRest = null; line.SpotOut = 0; }
+                                if(line.SpotRest != null && ImGui.Selectable("Clip back where it goes")) Leashes.ClipBack(line);
                                 if(line.SpotRest != null && ImGui.IsItemHovered()) PluginTip.Show(null, "You selected a custom clip position.", ("Pick on player", "Ctrl + LMB"), ("Restore default here", "LMB"));
                                 if(ImGui.BeginMenu($"Leash: {LeashSkinName(line.Skin)}")) {
                                     foreach(var (skinId, skinName, _) in LeashSkins)
                                         if(ImGui.MenuItem(skinName, string.Empty, skinId == SkinPart(line.Skin)))
-                                            line.Skin = KnownSkin(LookKey(TypePart(line.Skin), skinId, HandlePart(line.Skin)));
+                                            Leashes.SetSkin(line, skinId);
                                     ImGui.EndMenu();
                                 }
                                 if(!balloons && ImGui.BeginMenu($"Type: {LeashTypeName(line.Skin)}")) {
                                     foreach(var (typeId, typeName) in LeashTypes)
                                         if(ImGui.MenuItem(typeName, string.Empty, typeId == TypePart(line.Skin)))
-                                            line.Skin = KnownSkin(LookKey(typeId, SkinPart(line.Skin), HandlePart(line.Skin)));
+                                            Leashes.SetType(line, typeId);
                                     ImGui.EndMenu();
                                 }
                                 if(ImGui.BeginMenu("Handle/Leather")) {
                                     foreach(var (handleName, handleColour) in HandleColors)
                                         if(ImGui.MenuItem(handleName, string.Empty, SameColour(HandlePart(line.Skin), handleColour)))
-                                            line.Skin = KnownSkin(LookKey(TypePart(line.Skin), SkinPart(line.Skin), handleColour));
+                                            Leashes.SetHandle(line, handleColour);
                                     ImGui.EndMenu();
                                 }
                                 if(ImGui.Selectable(balloons ? "Let go" : "Unclip")) takeOff = line;

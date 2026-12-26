@@ -70,7 +70,7 @@ public sealed partial class Plugin {
         var spot = hit.Cloud.Points[hit.Index].Spot;
         if(hit.Line != null) {
             if(pressed) minionDragging = hit.Line;
-            if(minionDragging == hit.Line) hit.Line.MinionRest = spot;
+            if(minionDragging == hit.Line) Leashes.PlaceMinionClip(hit.Line, spot);
         } else if(pressed) {
             minionPicked = (hit.Actor, spot);
             StartLeashReach(hit.Actor);

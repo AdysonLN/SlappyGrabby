@@ -106,12 +106,12 @@ public sealed partial class Plugin {
             if(io.MouseWheel == 0) cameraZoom.Keep();
             // Ctrl + the wheel: the clamps further out of the skin / in closer (this one's own - not the leash's length)
             if(io.MouseWheel != 0) {
-                hit.Line.NippleOut = Math.Clamp(hit.Line.NippleOut + MathF.Sign(io.MouseWheel) * 0.002f, -0.03f, 0.06f);
+                Leashes.WheelClamps(hit.Line, io.MouseWheel);
                 cameraZoom.Turned();
                 return true;
             }
             if(pressed) nippleDragging = hit.Line;
-            if(nippleDragging == hit.Line) hit.Line.NippleRest = rest;   // (dragged: the clamps follow the dot)
+            if(nippleDragging == hit.Line) Leashes.PlaceClamps(hit.Line, rest);   // (dragged: the clamps follow the dot)
         } else if(pressed) {
             // carried: this spot - and clipped on there (the hand reaching to their chest)
             nipplePicked = (hit.Actor, rest);

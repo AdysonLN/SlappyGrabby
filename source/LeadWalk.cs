@@ -451,11 +451,11 @@ internal sealed partial class Leading(Settings config, Holds holds, HoldPoses ho
         var isBalloon = leashLine is { Balloon: true };
         var wantWay = leashes.LeashSpotWay(self.Rotation, spotSide, spotSlot, isBalloon);
         var spotDistance = leashes.LeashSpot(spotSide, spotSlot, isBalloon).Distance * leashes.LeashBodyScaleKnown(who) * Math.Clamp(leashLine?.Length ?? 1, 0.3f, 1f);   // (smaller ones: a shorter leash, closer - free mode's goes shorter than a follow mode's does)
-        if(leashLine is { Relocating: true } && (moving || placeNow())) leashLine.Relocating = false;   // (walking: the usual takes them there)
+        if(leashLine is { Relocating: true } && (moving || placeNow())) Leashes.EndRelocation(leashLine);   // (walking: the usual takes them there)
         var walk = leashLine is { Relocating: true } ? LeashWalk.Relocate : placeNow() ? LeashWalk.PlaceNow
             : leashes.FreeFor(leashLine) ? LeashWalk.Free : leashes.FrontFor(leashLine) ? LeashWalk.Front : LeashWalk.Behind;
         var (walked, relocating) = PlaceOnLeash(l, lead, walk, wantWay, spotDistance, sideWay, spotSide, config);
-        if(walk == LeashWalk.Relocate && !relocating) leashLine!.Relocating = false;
+        if(walk == LeashWalk.Relocate && !relocating) Leashes.EndRelocation(leashLine!);
         l.At.Y = LedFeetY(l, dt);
         var leashStep = Horizontal(l.At - leashFrom) / dt;
         l.Moved = Vector3.Lerp(l.Moved, leashStep, 1 - MathF.Exp(-dt * 6));
