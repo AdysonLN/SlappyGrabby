@@ -17,7 +17,7 @@ internal static class StateTrim {
         "v", "h", "ses", "lg", "tx", "nh", "hn", "hx", "ln", "kyn", "cyn", "dpn", "dpt", "rtn", "animOn", "animNo", "rpk", "duo",
         "lc", "hswn", "yk", "ud", "cx", "cl", "cc", "rc", "fd", "hd", "kcr",
         // (what a yes doesn't go for: without it the yes would be to more. And being passed out, a no of its own)
-        "dpw", "cyb", "cyc", "cyd", "udn", "rpo", "rph", "rpa",
+        "dpw", "lx", "cyb", "cyc", "cyd", "udn", "rpo", "rph", "rpa",
     ];
     /// <summary>What you agree to: after all the rest (not there: not agreed, what's going on by it ends).</summary>
     private static readonly HashSet<string> Yes = ["hk", "ha", "lk", "kyk", "cyk", "dpk", "rtk", "tyk", "txo"];

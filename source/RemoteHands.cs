@@ -222,6 +222,7 @@ internal sealed class RemotePlayer {
         internal LeashTune? Tune;                              // (how their leashes sit - their tuning; null: not said - the defaults)
         internal bool LeashAcceptsMe, LeashDeniesMe;           // your leash on them: they accepted it / just denied it (LeashConsent.cs)
         internal readonly HashSet<string> LeashAccepts = new();   // (everyone whose leash they accept, by code)
+        internal (string Holder, int Side, int Slot)[] LeashExcept = [];
         internal string CarrySkin = LeashSkinClassic;          // (the free one they carry: its look)
         internal List<LeashLine> LeashLines = new();
         internal bool LeashFrontMode;
@@ -632,7 +633,7 @@ public sealed partial class Plugin {
                 if(line.CuffFront) text.Append(",\"cf\":1");
                 if(line.Balloon) text.Append(",\"bl\":1");
                 if(line.Length < 0.995f) text.Append(FormattableString.Invariant($",\"len\":{line.Length:0.##}"));
-                if(to != "mself" && consents.LeashAcceptedBy(line.Actor)) text.Append(",\"ok\":1");   // (they said yes: the others see it on them)
+                if(to != "mself" && consents.LeashAcceptedBy(line)) text.Append(",\"ok\":1");   // (they said yes: the others see it on them)
                 if(to == "mself" && line.MinionRest is { } ms)
                     text.Append(FormattableString.Invariant($",\"ms\":[{ms.X:0.#####},{ms.Y:0.#####},{ms.Z:0.#####}]"));
                 if(line.Crotch) text.Append(",\"cr\":1");
@@ -1335,7 +1336,7 @@ public sealed partial class Plugin {
         if(TailDragAgreed(remote)) return true;                 // (dragged by the tail: said yes to as carrying is - TailDrag.cs)
         if(remote.Owner == 0 || Objects.LocalPlayer is not { } self) return false;
         foreach(var line in remote.Leashes.LeashLines) if(line.Actor == self.Address) return true;   // (only there once you accepted)
-        if(remote.Leashes.LeashAcceptsMe) foreach(var line in leashLines) if(RemoteFor(line.Actor) == remote) return true;
+        foreach(var line in leashLines) if(RemoteFor(line.Actor) == remote && consents.LeashAcceptedBy(line)) return true;
         return false;
     }
 

@@ -95,7 +95,7 @@ public sealed partial class Plugin {
         }
         if(SelfActor() is { } me)
             foreach(var line in leashLines)
-                if(line.Balloon && line.Actor != 0 && (RemoteFor(line.Actor) == null || consents.LeashAcceptedBy(line.Actor))) into.Add((line.Actor, me.Address, line.Side, line.Length));   // (a pair: once they've said yes)
+                if(line.Balloon && line.Actor != 0 && (RemoteFor(line.Actor) == null || consents.LeashAcceptedBy(line))) into.Add((line.Actor, me.Address, line.Side, line.Length));   // (a pair: once they've said yes)
         foreach(var remote in remotes.Values) {
             if(remote.Owner == 0) continue;
             foreach(var line in remote.Leashes.LeashLines) if(line.Balloon && line.Actor != 0 && line.Actor != remote.Owner) into.Add((line.Actor, remote.Owner, line.Side, line.Length));

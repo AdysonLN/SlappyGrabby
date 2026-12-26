@@ -198,6 +198,7 @@ internal static class ConsentAnswers {
             Expect(wrong, kind + " at first", Headless.PairValue(Read(), "Lewd"), false);
             var me = (string)h.Call("MyIdent")!;
             Wire.Hear(h, Uid, $$"""{"v":1,"h":[],"cys":[["{{me}}",14,0]],"ll":[{"to":"{{me}}","cr":1}]}""");
+            if(!direct) Answer(h, "Lewd", "Once");   // (taking it back ends an earlier once too)
             foreach(var on in new[] { true, false }) {
                 var draft = Read();
                 Headless.Set(draft, "Lewd", on);
@@ -248,6 +249,14 @@ internal static class ConsentAnswers {
         Expect(wrong, "one spot in use", Allowed(h), "DPS");
         Answer(h, "Toy", "Once");
         Expect(wrong, "toy agreed separately", Allowed(h), "DPS toy");
+
+        var other = Pair(h, Wire.OtherUid);
+        var who = (string)h.Call("IdentOf", pal)!;
+        var target = (nint)Headless.PairValue(other, "Owner")!;
+        Wire.Hear(h, Wire.OtherUid, $$"""{"v":1,"h":[],"dpk":["{{who}}"]}""");
+        Expect(wrong, "another pair agreed to DPS", h.Call("ToyTargetAllowed", Pair(h), target), false);
+        Wire.Hear(h, Wire.OtherUid, $$"""{"v":1,"h":[],"tyk":["{{who}}"]}""");
+        Expect(wrong, "another pair agreed to toys", h.Call("ToyTargetAllowed", Pair(h), target), true);
     }
 
     private static void Back(List<string> wrong) {

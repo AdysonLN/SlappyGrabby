@@ -351,7 +351,7 @@ public sealed partial class Plugin {
         LeashLine? hit = null;
         var best = float.MaxValue;
         foreach(var line in leashLines) {
-            if(!ObjectAlive(line.Actor) || !TorsoLine(line.Actor, out var chest, out var hips, out _)) continue;
+            if(!ObjectAlive(line.Actor) || !consents.LeashAcceptedBy(line) || !TorsoLine(line.Actor, out var chest, out var hips, out _)) continue;
             if(!GameGui.WorldToScreen(hips, out var hipsOnScreen)) continue;
             var top = leashPoints.CollarPoint(line.Actor, out var neck, out _) ? neck : chest;
             if(!GameGui.WorldToScreen(top, out var topOnScreen)) continue;
@@ -504,7 +504,7 @@ public sealed partial class Plugin {
     private readonly List<LeashLine> leashLines = new();
     private bool leashCarry;                          // a free leash in your hands (to clip on someone)
     private string leashCarrySkin = LeashSkinClassic; // (...its skin)
-    private const int LeashesPerHand = 3;
+    internal const int LeashesPerHand = 3;
     private readonly Dictionary<nint, float> carryWeight = ByAddress.Map<float>();   // (the carrying arms, eased in / out, per character)
     private bool leashMouseWas;
     private nint leashReachTo;                        // clipping it on: the clip hand reaching to their throat
@@ -838,7 +838,7 @@ public sealed partial class Plugin {
         RenumberLeashes();
         leashCarry = false;
         leashCarryBalloon = false;
-        if(RemoteFor(who) != null && !consents.LeashAcceptedBy(who)) consents.SayLeashWaiting(who);   // (a pair: asked first - LeashConsent.cs)
+        if(RemoteFor(who) != null && !consents.LeashAcceptedBy(added)) consents.SayLeashWaiting(added);   // (a pair: asked first - LeashConsent.cs)
         else Say($"[Slappy & Grabby] {NameOf(who)} is on your leash ({leashLines.Count} on) - /slappy leash for another one.");
         SayIfNoLeashMinion(self.Address, who);
         Log.Information($"[leash] clipped on - {Who(who)} ({(side == 0 ? "left" : "right")} hand)");
@@ -1003,10 +1003,12 @@ public sealed partial class Plugin {
         }
         using var lent2 = Spare.List(out List<nint> carrying);
         using var lent3 = Spare.List(out List<(nint Who, bool Left, bool Right)> fists);
+        using var agreed = Spare.List(out List<LeashLine> mineNow);
         if(SelfActor() is { } self) {
             bool left = false, right = false;
             foreach(var line in leashLines) {
-                if(!ObjectAlive(line.Actor)) continue;
+                if(!ObjectAlive(line.Actor) || !consents.LeashAcceptedBy(line)) continue;
+                mineNow.Add(line);
                 if(line.Side == 0) left = true; else right = true;
             }
             if(leashCarry) carrying.Add(self.Address);
@@ -1048,7 +1050,7 @@ public sealed partial class Plugin {
         UpdateLeashBends();
         // handcuffs: the cuffed ones' hands behind their backs (or in front) - before the leashes go on their wrists
         if(SelfActor() is { } cuffer)
-            foreach(var line in leashLines) {
+            foreach(var line in mineNow) {
                 line.CuffFront = !LeashFront;   // (pulled along behind you: cuffed in front - walked in front of you: behind their back)
                 if(ObjectAlive(line.Actor) && TypePart(line.Skin) == "cuffs") WantCuffs(line.Actor, line.CuffFront);
             }
@@ -1080,7 +1082,7 @@ public sealed partial class Plugin {
         // the leashes on people (after the arms: the handles go where the fists ended up)
         if(SelfActor() is { } me2)
             // (GPose: between the GPose copies - yours and theirs: the ones drawn and posed there)
-            foreach(var line in leashLines) if(ObjectAlive(line.Actor) && InGPose(line.Actor) is var shownAs and not 0) One(me2.Address, line.Side, shownAs, line.Slot);
+            foreach(var line in mineNow) if(ObjectAlive(line.Actor) && InGPose(line.Actor) is var shownAs and not 0) One(me2.Address, line.Side, shownAs, line.Slot);
         // (GPose: the ones put between two there)
         if(Client.IsGPosing)
             foreach(var (poser, line) in poseLeashesNow) if(ObjectAlive(poser) && ObjectAlive(line.Actor)) One(poser, line.Side, line.Actor, line.Slot);
@@ -1107,7 +1109,7 @@ public sealed partial class Plugin {
         foreach(var who in carryWeight.Keys) if(!withLeash.Contains(who)) withLeash.Add(who);
         // (and whoever has a clip / clamps on a spot of their skin: where that skin's drawn - after Customize+ & co have
         // sized them - is what the clip goes on, not where it was before that)
-        foreach(var line in leashLines) if((line.SpotRest != null || line.NippleRest != null) && !withLeash.Contains(line.Actor)) withLeash.Add(line.Actor);
+        foreach(var line in mineNow) if((line.SpotRest != null || line.NippleRest != null) && !withLeash.Contains(line.Actor)) withLeash.Add(line.Actor);
         if(Client.IsGPosing) foreach(var (_, line) in poseLeashesNow) if(line.SpotRest != null && !withLeash.Contains(line.Actor)) withLeash.Add(line.Actor);
         foreach(var remote in remotes.Values)
             foreach(var line in remote.Leashes.LeashLines) if((line.SpotRest != null || line.NippleRest != null) && line.Actor != 0 && !withLeash.Contains(line.Actor) && !LeashFar(remote.Owner, line.Actor)) withLeash.Add(line.Actor);
@@ -1115,7 +1117,7 @@ public sealed partial class Plugin {
         // MeasuredBodies.cs: only the bones there, not all of theirs. GPose: the copy they're drawn on there)
         if(config.MeasuredSpots) {
             void Clamped(nint who, LeashLine line) { if(ObjectAlive(who) && line.Skin.StartsWith("nipple/", StringComparison.Ordinal) && !withLeash.Contains(who)) MeasuredRecord(who); }
-            foreach(var line in leashLines) Clamped(InGPose(line.Actor), line);
+            foreach(var line in mineNow) Clamped(InGPose(line.Actor), line);
             if(Client.IsGPosing) foreach(var (_, line) in poseLeashesNow) Clamped(line.Actor, line);
             else foreach(var remote in remotes.Values) foreach(var line in remote.Leashes.LeashLines) if(!LeashFar(remote.Owner, line.Actor)) Clamped(line.Actor, line);
         }

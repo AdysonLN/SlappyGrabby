@@ -174,10 +174,10 @@ public sealed partial class Plugin : IDalamudPlugin {
         holds = new Holds(RemoteFor, who => led.Remove(who), hold => StartGrip(hold, hold.Part.SurfaceWorld));
         actorSettings = new ActorSettings(mainConfig, scene, RemoteFor, RebuildStyle);
         names = new Names(NameOf, PairOfCopy, LogActor, LogPair);
-        consents = new Consents(mainConfig, scene, remotes,
+        consents = new Consents(mainConfig, remotes,
             new(() => syncUid, syncPeers, byIdent, PinDays, AutoPrefFor, AutoPrefMake, AutoPrefAs, AutoPrefForUid, AutoPrefMakeForUid),
             new(RemoteFor, PairOfCopy, NameOf, IdentOf, Who, IsPlayer, IsPair, LocalOne, () => StrangersTest, IAskHands, ReleaseHandsOn),
-            new(leashLines, LeashLineOf, FreeFor, line => TakeLeashOff(line, quiet: true), () => { leashedByPair = false; onPairLeash = false; }), Save);
+            new(leashLines, FreeFor, line => TakeLeashOff(line, quiet: true), () => { leashedByPair = false; onPairLeash = false; }), Save);
         hairFalls = new HairFalls(actor => looseSims.TryGetValue((actor, ZoneDef.All[HairZone].Name), out var pulled) ? (pulled.Pose, pulled.Under) : default);
         heldFaces = new HeldFaces(scene, remotes);
         facePose = new FacePoseExport(mainConfig, Save, () => PosesFolder);

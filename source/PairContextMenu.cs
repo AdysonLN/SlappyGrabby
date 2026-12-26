@@ -67,7 +67,7 @@ public sealed partial class Plugin {
     internal record struct PairChoices {
         public Settings.EmotePolicy? PairEmotes, AnimSync;
         public bool? Muted;
-        public bool Paused, Hands, Leash, Carry, Kiss, Undress, Dps, Touch;
+        public bool Paused, Hands, Leash, Carry, Lewd, Kiss, Undress, Dps, Touch;
     }
 
     private PairChoices ReadChoices(SyncPair? pair, AutoPairPref? pref) => new() {
@@ -77,6 +77,7 @@ public sealed partial class Plugin {
         Hands = pair?.HandsOk ?? pref?.HandsOk ?? config.DefHandsOk,
         Leash = pair?.LeashOk ?? pref?.LeashOk ?? config.DefLeashOk,
         Carry = pair?.CarryOk ?? pref?.CarryOk ?? config.DefCarryOk,
+        Lewd = pair?.LewdOk ?? pref?.LewdOk ?? false,
         Kiss = pair?.KissOk ?? pref?.KissOk ?? config.DefKissOk,
         Undress = pair?.UndressOk ?? pref?.UndressOk ?? config.DefUndressOk,
         Dps = pair?.DpsOk ?? pref?.DpsOk ?? config.DefDpsOk,
@@ -91,6 +92,7 @@ public sealed partial class Plugin {
 
     private void SetPermissions(SyncPair pair, PairChoices value) {
         if(pair.HandsOk && !value.Hands) consents.HandsUnticked(pair.Uid);
+        if(pair.LewdOk && !value.Lewd) consents.LewdUnticked(pair.Uid);
         pair.HandsOk = value.Hands;
         pair.LeashOk = value.Leash;
         pair.CarryOk = value.Carry;
@@ -100,10 +102,11 @@ public sealed partial class Plugin {
         pair.UndressOk = value.Undress;
         pair.DpsOk = value.Dps;
         pair.TouchOk = value.Touch;
-        if(!value.Leash && !value.Carry) pair.LewdOk = false;
+        pair.LewdOk = value.Lewd;
     }
 
-    internal static void SetPermissions(AutoPairPref pref, PairChoices value) {
+    private void SetPermissions(AutoPairPref pref, PairChoices value) {
+        if(pref.LewdOk && !value.Lewd) consents.LewdUnticked(pref.Uid);
         // (what you've changed here is theirs from now on, whatever the Consent tab says later)
         pref.Own = Math.Max(pref.Own, 0) | (pref.HandsOk != value.Hands ? OwnHands : 0) | (pref.LeashOk != value.Leash ? OwnLeash : 0) | (pref.CarryOk != value.Carry ? OwnCarry : 0) |
             (pref.KissOk != value.Kiss ? OwnKiss : 0) | (pref.UndressOk != value.Undress ? OwnUndress : 0) | (pref.DpsOk != value.Dps ? OwnDps : 0) | (pref.TouchOk != value.Touch ? OwnTouch : 0);
@@ -116,7 +119,7 @@ public sealed partial class Plugin {
         pref.UndressOk = value.Undress;
         pref.DpsOk = value.Dps;
         pref.TouchOk = value.Touch;
-        if(!value.Leash && !value.Carry) pref.LewdOk = false;
+        pref.LewdOk = value.Lewd;
     }
 
     private void ApplyChoices(PairTarget target, SyncPair? pair, PairChoices value) {
@@ -219,6 +222,8 @@ public sealed partial class Plugin {
             Option("Hands", ref draft.Hands);
             Option("Leash", ref draft.Leash);
             Option("Carry", ref draft.Carry);
+            PermissionCheck("Always allow 18+ carry and leashes", FontAwesomeIcon.Link, ref draft.Lewd);
+            if(ImGui.IsItemHovered()) PluginTip.Text("Allows upside-down carrying and crotch, nipple, plug and ring leashes without a second question.\nThey still need your permission for Carry or Leash. Allowing DPS also covers these 18+ options.");
             Option("Kiss", ref draft.Kiss);
             Option("Undress", ref draft.Undress);
             Option("DPS", ref draft.Dps);

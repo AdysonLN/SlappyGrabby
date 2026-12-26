@@ -351,14 +351,14 @@ public sealed partial class Plugin {
                 }
             }
         toyboxNow = list.Count == 0 ? Array.Empty<(nint, bool, ToyHeld)>() : list.ToArray();
-        // (the spots yours may go for: your own, pairs' who allow DPS with you, NPCs' and actors' about)
+        // (a yes to a DPS may be for just one spot. Their yes to toys comes in "tyk")
         using var lent3 = Spare.List(out List<(nint, int)> targets);
         if(on && HoldingToys) {
             AddToyTargets(targets, me!.Address);
             var mine = MyIdent();
             foreach(var remote in remotes.Values) {
                 if(remote.Owner == 0 || !ObjectAlive(remote.Owner) || DrawnLalafell(remote.Owner) || PassedOut.Is(remote.Owner)) continue;
-                if(remote.Toys.ToyboxOk.Contains(mine) || remote.Dps.Accepts.Contains(mine) || scene.Dps.Between(me.Address, remote.Owner)) AddToyTargets(targets, remote.Owner);
+                if(remote.Toys.ToyboxOk.Contains(mine)) AddToyTargets(targets, remote.Owner);
             }
             foreach(var (npc, npcAt) in npcs) if(Vector3.Distance(npcAt, me.Position) <= 4f) AddToyTargets(targets, npc);
         }
@@ -380,7 +380,7 @@ public sealed partial class Plugin {
             var best = 2.5f;
             foreach(var remote in remotes.Values) {
                 if(remote.Owner == 0 || !ObjectAlive(remote.Owner) || DrawnLalafell(remote.Owner) || !Root(remote.Owner, out var theirs, out _, out _)) continue;
-                if(remote.Toys.ToyboxOk.Contains(mine) || remote.Dps.Accepts.Contains(mine) || scene.Dps.Between(me.Address, remote.Owner)) continue;
+                if(remote.Toys.ToyboxOk.Contains(mine)) continue;
                 var far = remote.Owner == targeted ? 0f : Vector3.Distance(theirs, me.Position);
                 if(far < best && IdentOf(remote.Owner) is { Length: > 0 } ident) { best = far; ask = ident; }
             }
@@ -431,7 +431,7 @@ public sealed partial class Plugin {
         if(SelfActor() is { } me && target == me.Address) return consents.ToyOkFrom(giver);
         var giverIdent = IdentOf(giver.Owner);
         foreach(var remote in remotes.Values)
-            if(remote.Owner == target) return giverIdent.Length > 0 && (remote.Toys.ToyboxOk.Contains(giverIdent) || remote.Dps.Accepts.Contains(giverIdent) || scene.Dps.Between(giver.Owner, target));
+            if(remote.Owner == target) return giverIdent.Length > 0 && remote.Toys.ToyboxOk.Contains(giverIdent);
         return false;
     }
 

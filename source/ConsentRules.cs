@@ -16,20 +16,18 @@ internal sealed partial class Consents {
         Func<nint, string> IdentOf, Func<RemotePlayer, Someone> Who, Func<nint, bool> IsPlayer, Func<nint, bool> IsPair, Func<nint, bool> LocalOne,
         Func<bool> StrangersTest, Func<RemotePlayer, bool> IAskHands, Action<nint> ReleaseHandsOn);
 
-    internal sealed record LeashActions(List<LeashLine> Lines, Func<nint, LeashLine?> LeashLineOf, Func<LeashLine?, bool> FreeFor,
+    internal sealed record LeashActions(List<LeashLine> Lines, Func<LeashLine?, bool> FreeFor,
         Action<LeashLine> TakeOff, Action Slipped);
 
     private readonly Settings config;
-    private readonly Scene scene;
     private readonly Dictionary<string, RemotePlayer> remotes;
     private readonly PairSources pairs;
     private readonly Participants around;
     private readonly LeashActions leashes;
     private readonly Action save;
 
-    internal Consents(Settings config, Scene scene, Dictionary<string, RemotePlayer> remotes, PairSources pairs, Participants around, LeashActions leashes, Action save) {
+    internal Consents(Settings config, Dictionary<string, RemotePlayer> remotes, PairSources pairs, Participants around, LeashActions leashes, Action save) {
         this.config = config;
-        this.scene = scene;
         this.remotes = remotes;
         this.pairs = pairs;
         this.around = around;
@@ -171,6 +169,10 @@ internal sealed partial class Consents {
     private readonly Dictionary<string, DateTime> lewdDenied = new();
     internal bool LewdToldNo(string uid) => lewdDenied.TryGetValue(uid, out var until) && until > DateTime.UtcNow;
     internal bool LewdOk(string uid) => lewdOnce.Contains(uid) || DpsTicked(uid) || ConsentFor(uid, static p => p.LewdOk, static a => a.LewdOk, false);
+    internal void LewdUnticked(string uid) {
+        lewdOnce.Remove(uid);
+        if(onceKept.TryGetValue(uid, out var had)) onceKept[uid] = had with { Lewd = false };
+    }
     private static bool LeashLewd(WantedLeash w) => !w.Balloon && (w.Crotch || TypePart(w.Skin) is "nipple" or "plug" or "cockring");
     internal bool IAcceptLeash(string uid, WantedLeash w) => IAcceptLeash(uid, w.Balloon) && (!LeashLewd(w) || LewdOk(uid));
 
@@ -391,14 +393,9 @@ internal sealed partial class Consents {
         dpsAsking = asking;
     }
 
-    /// <summary>A pair allowed to do DPS things to you - milk you by hand, bring you to climax by Grab Tits: their
-    /// DPS allowed (always, or by default), or a DPS between you two going now (said yes to).</summary>
-    internal bool DpsOkFrom(RemotePlayer remote) {
-        if(PassedOut.Me) return false;   // (passed out: none of it - RpPassOut.cs)
-        if(remote.Owner == 0 || SelfActor() is not { } self) return false;
-        if(DpsToldNo(remote.Uid)) return false;
-        return scene.Dps.Between(remote.Owner, self.Address) || DpsTicked(remote.Uid);
-    }
+    /// <summary>Stroking and milking go by the DPS tick. A link going now may be agreed to for just one spot.</summary>
+    internal bool DpsOkFrom(RemotePlayer remote) =>
+        !PassedOut.Me && remote.Owner != 0 && SelfActor() != null && !DpsToldNo(remote.Uid) && DpsTicked(remote.Uid);
 
     internal bool DpsAccepted(string uid) => !PassedOut.Me && !DpsToldNo(uid) && (dpsOnce.Contains(uid) || DpsTicked(uid));
 
