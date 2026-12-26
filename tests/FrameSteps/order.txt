@@ -206,7 +206,7 @@ UiOn | phone | UpdatePhone
 UiOn | toybox | UpdateToybox
 UiOn | rp props | () => { UpdateRpPairs(); RpLetUp(); propsFrame.Update(); UpdateRpTest(); } | props.Clear
 UiOn | rp tumble | UpdateRpTumble | RpTumbleClear
-UiOn | leans and tipsy | () => { UpdateLeans(); var dt = tipsiness.Update(); standing.Update(); tipsyScreen.Update(dt); UpdateEars(dt); } | () => { leans.Clear(); tipsiness.Forget(); standing.Clear(); }
+UiOn | leans and tipsy | () => { UpdateLeans(); var dt = tipsiness.Update(); standing.Update(); tipsyScreen.Update(dt); ears.Update(dt, config, tipsiness, passedOut, tipsyScreen); } | () => { leans.Clear(); tipsiness.Forget(); standing.Clear(); }
 UiOn | passed out | passedOut.Update | passedOut.Clear
 UiOn | sign handles | () => { BeginHandles(); DrawSignGizmos(); DrawDpsHandGizmos(); DrawHandDemoWall(); DrawToyGizmos(); DrawRpHandles(); DrawLegHandles(); LightHoldElbow(); EndHandles(); }
 UiOn | prop bubbles | DrawPropBubbles | () => bubbles.Clear()

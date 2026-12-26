@@ -8,21 +8,6 @@ namespace GrabbySlappy;
 
 // Your own ears after a few drinks, or a joint: how it all sounds (RpHearing.cs). As the drunk screen: only yours, off by itself where that
 // is, nothing's sent to anyone.
-public sealed partial class Plugin {
-    private readonly Ears ears = new(() => System.IO.Path.Combine(Interface.AssemblyLocation.DirectoryName ?? ".", "SlappyEars.dll"));
-
-    /// <summary>(The UI, every frame, after TipsyScreen)</summary>
-    private void UpdateEars(float dt) {
-        // (through the phone's camera too: that has eyes of its own, but no ears)
-        var off = !config.Enabled || tipsiness.Off || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas] || !config.RpEarsOn || config.RpEars <= 0;
-        var much = off ? 0 : Math.Clamp(config.RpEars, 0, 1);
-        // (passed out: with how dark it gets)
-        var faint = MathF.Max(passedOut.Screen.Dark, passedOut.Screen.Shut) * Math.Clamp(config.RpScreenOut, 0, 1) * much;
-        var now = clock.Elapsed.TotalSeconds;
-        ears.Step(dt, off, MathF.Min(tipsiness.Drunk, 1) * much, tipsiness.High * much, faint, config.RpScreenCalm, now - tipsyScreen.From, now);      // (the second: the picture's)
-    }
-}
-
 /// <summary>The ears themselves: SlappyEars.dll loaded once there's something to hear, and what the plugin's own sounds go through (Behind). The game's
 /// sound is left alone for now: RpGameSound.cs and GameMixes are here, and nobody calls them yet.</summary>
 /// <param name="library">Where SlappyEars.dll is.</param>
@@ -35,8 +20,19 @@ internal sealed class Ears(Func<string> library) : IDisposable {
     private readonly Retry rest = new();                                      // (it couldn't be loaded: tried again after a while)
     private bool over;
 
+    /// <summary>(The UI, every frame, after TipsyScreen)</summary>
+    internal void Update(float dt, Settings config, Tipsiness tipsiness, PassedOut passedOut, TipsyScreen tipsyScreen) {
+        // (through the phone's camera too: that has eyes of its own, but no ears)
+        var off = !config.Enabled || tipsiness.Off || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas] || !config.RpEarsOn || config.RpEars <= 0;
+        var much = off ? 0 : Math.Clamp(config.RpEars, 0, 1);
+        // (passed out: with how dark it gets)
+        var faint = MathF.Max(passedOut.Screen.Dark, passedOut.Screen.Shut) * Math.Clamp(config.RpScreenOut, 0, 1) * much;
+        var now = clock.Elapsed.TotalSeconds;
+        Step(dt, off, MathF.Min(tipsiness.Drunk, 1) * much, tipsiness.High * much, faint, config.RpScreenCalm, now - tipsyScreen.From, now);      // (the second: the picture's)
+    }
+
     /// <summary>Every frame (the UI): how much there is to hear, 0 to 1 each, by the setting already.</summary>
-    internal void Step(float dt, bool off, float toDrunk, float toHigh, float faint, bool calm, double time, double now) {
+    private void Step(float dt, bool off, float toDrunk, float toHigh, float faint, bool calm, double time, double now) {
         if(over) return;
         var k = 1 - MathF.Exp(-MathF.Min(dt, .1f) / (off ? .25f : 1.4f));
         drunk = Go(drunk, toDrunk);

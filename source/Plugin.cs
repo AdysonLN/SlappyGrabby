@@ -78,6 +78,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly HandPoser handPoser, ghostPoser;   // (the hands you see; the ghost of the one under the mouse)
     private readonly PlacedHands placedHands;
     private readonly RenderOrder renderOrder;
+    private readonly Ears ears = new(() => System.IO.Path.Combine(Interface.AssemblyLocation.DirectoryName ?? ".", "SlappyEars.dll"));
     private readonly SoundEngine sounds;
     private readonly PairSounds pairSounds;
     private readonly Sounds soundPlayer;
