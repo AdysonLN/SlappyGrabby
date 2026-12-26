@@ -114,6 +114,28 @@ public sealed partial class Plugin {
         SceneAlignAsk(giver, receiver, hole);   // (auto align on: the one that can be moved, put there - SceneAlign.cs)
     }
 
+    // ---- where somebody's spot is (HoleSpots.cs)
+
+    private readonly HoleSpots holeSpots;
+    private unsafe HoleSpots MakeHoleSpots() => new(remotes, measuredSpots, openMouths, new(
+        // (GPose: an actor with settings of its own)
+        (who, which) => SceneMode && !gposeSettings.IsEmpty && gposeSettings.TryGetValue(who, out var own) ? HoleIn(own, which) : null, LocalOne, MyHole, NameOf,
+        TitsCleavageAt, who => TitsSetOf(TitsLeadFor(who)).Depth));
+
+    /// <summary>The bottom of their cleavage (model): off their skin, where it's been found on it - by the bones, else.</summary>
+    private unsafe bool TitsCleavageAt(nint actor, Body body, hkaPose* pose, Vector3 chestAt, Quaternion chestTurn, out Vector3 at) {
+        if(!titsCleavage.TryGetValue(actor, out var fromSkin)) return TitsCleavage(actor, body, pose, chestTurn, out at, out _);
+        at = chestAt + Vector3.Transform(fromSkin, chestTurn);
+        return true;
+    }
+
+    // (for the parts of Plugin that ask: each one's own class is handed holeSpots)
+    private DpsHole DpsHoleFor(nint actor, int which) => holeSpots.For(actor, which);
+    private bool DpsHoleWorld(nint actor, int which, DpsHole hole, out Vector3 at, out Vector3 way) => holeSpots.World(actor, which, hole, out at, out way);
+    private bool DpsHoleWorld(nint actor, int which, DpsHole hole, out Vector3 at, out Vector3 way, out Vector3 midAt, out Vector3 insideAt) => holeSpots.World(actor, which, hole, out at, out way, out midAt, out insideAt);
+    private bool DpsHoleWorld(nint actor, int which, DpsHole hole, out Vector3 at, out Vector3 way, out Vector3 midAt, out Vector3 insideAt, out Vector3 midBy, out Vector3 insideBy) =>
+        holeSpots.World(actor, which, hole, out at, out way, out midAt, out insideAt, out midBy, out insideBy);
+
     /// <summary>(The settings) which spots' markers to show: the ones whose settings are open there - told every frame
     /// they are, used the frame after.</summary>
     internal int dpsShowMask;

@@ -104,6 +104,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             (name, at, volume, fx, far, source, dps) => soundPlayer.Play(name, at, volume, fx: fx, source: source, dps: dps, far: far)));
         propFaces = new PropFaces(() => rpScene, () => rpItems.Count > 0, RpFaceElsewhere, new(StartAfterPhone, RememberAfterPhone, PosedByOthers, TurnEyesTo, EyesOnLensAgain), RpThroatOthers);
         propEffects = MakePropEffects();
+        holeSpots = MakeHoleSpots();
         drinkColour = new DrinkColour(rpItems, () => clock.Elapsed.TotalSeconds, RpModelOf, () => rpFolder);
         looseModels = new LooseModels(ownObjects, () => clock.Elapsed.TotalSeconds, () => renderFrame,
             new(LooseZone, LooseMay, LooseReady, LooseDoubt, LooseFilesGone, LooseGiven, RpType, (owner, slot) => StandInOf(owner, slot) != 0, drinkColour.Arrived, LooseBack, () => rpTestN > 0));

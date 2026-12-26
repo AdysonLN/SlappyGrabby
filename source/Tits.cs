@@ -16,7 +16,7 @@ public sealed partial class Plugin {
     internal const int DpsTits = DpsLink.Tits;
     // (the point between the spot and the inside one almost at the inside one: the shaft only bunches up past that - 30 cm and
     // more up the cleavage, never reached - so the tip goes on out the top as it is)
-    private static readonly DpsHole DpsTitsSpot = new() { Set = true, At = TitsData.SpotAt, Way = TitsData.SpotWay, MidAlong = 0.95f };
+    internal static readonly DpsHole DpsTitsSpot = new() { Set = true, At = TitsData.SpotAt, Way = TitsData.SpotWay, MidAlong = 0.95f };
 
     // (bobs a minute at 100% DPS speed; how far up the shaft the cleavage's bottom goes - from, to, of its length;
     // s to ease in and out, knelt: longer; the breasts' own push with each stroke, degrees)

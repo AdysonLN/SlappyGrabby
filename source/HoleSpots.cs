@@ -1,11 +1,20 @@
 using System;
+using System.Collections.Generic;
 using System.Numerics;
+using FFXIVClientStructs.Havok.Animation.Rig;
 
 namespace GrabbySlappy;
 
-// DPS: where somebody's spot is, as they're posed now, and the way in.
-public sealed partial class Plugin {
-    private static readonly DpsHole DpsHandSpot = new() { Set = true };
+/// <summary>DPS: where somebody's spot is, as they're posed now, and the way in. It only answers.</summary>
+internal sealed class HoleSpots(Dictionary<string, RemotePlayer> remotes, MeasuredSpots measuredSpots, OpenMouths openMouths, HoleSpots.Others others) {
+    /// <summary>What it asks: whose a spot is, and how their breasts are.</summary>
+    /// <param name="Own">One of an actor's with settings of its own. Null: it has none.</param>
+    /// <param name="AsYours">An actor of yours, or your copy.</param>
+    /// <param name="Depth">How much deeper in between the breasts their owner set it, m.</param>
+    internal sealed record Others(Func<nint, int, DpsHole?> Own, Func<nint, bool> AsYours, Func<int, DpsHole> Yours, Func<nint, string> Name, Cleavage Cleavage, Func<nint, float> Depth);
+    internal unsafe delegate bool Cleavage(nint actor, Body body, hkaPose* pose, Vector3 chestAt, Quaternion chestTurn, out Vector3 at);
+
+    internal static readonly DpsHole DpsHandSpot = new() { Set = true };
 
     internal static string DpsBone(int which) => which == 2 ? "j_kao" : which == DpsTits ? "j_sebo_c" : "j_kosi";
     /// <summary>The bone inside the body a spot's way in heads for: the mid spine's (as the animations' rigs have the
@@ -24,24 +33,22 @@ public sealed partial class Plugin {
 
     /// <summary>Whose spot that is: yours on your own character (and its GPose copy), a pair's as they've set theirs up,
     /// anyone else's as it comes.</summary>
-    private DpsHole DpsHoleFor(nint actor, int which) {
+    internal DpsHole For(nint actor, int which) {
         if(DpsHand(which)) return DpsHandSpot;
         if(which == DpsTits) return DpsTitsSpot;
         // (GPose: an actor with settings of its own - its own spots)
-        if(SceneMode && !gposeSettings.IsEmpty && gposeSettings.TryGetValue(actor, out var own)) return HoleIn(own, which);
-        if(LocalOne(actor)) return MyHole(which);   // (an actor of yours, your copy, with none of its own: as yours)
-        var name = NameOf(actor);
-        if(Objects.LocalPlayer is { } self && (actor == self.Address || name == self.Name.TextValue)) return MyHole(which);
+        if(others.Own(actor, which) is { } own) return own;
+        if(others.AsYours(actor)) return others.Yours(which);   // (an actor of yours, your copy, with none of its own: as yours)
+        var name = others.Name(actor);
+        if(Objects.LocalPlayer is { } self && (actor == self.Address || name == self.Name.TextValue)) return others.Yours(which);
         foreach(var remote in remotes.Values)
-            if(remote.Owner != 0 && remote.Dps.Holes[which] is { Set: true } theirs && NameOf(remote.Owner) == name) return theirs;
+            if(remote.Owner != 0 && remote.Dps.Holes[which] is { Set: true } theirs && others.Name(remote.Owner) == name) return theirs;
         return dpsDefaults[which];
     }
 
-    // ---------------------------------------------------------------- where a spot is
-
     /// <summary>A spot on someone as posed now: where it is and the way in (world).</summary>
-    private bool DpsHoleWorld(nint actor, int which, DpsHole hole, out Vector3 at, out Vector3 way) =>
-        DpsHoleWorld(actor, which, hole, out at, out way, out _, out _);
+    internal bool World(nint actor, int which, DpsHole hole, out Vector3 at, out Vector3 way) =>
+        World(actor, which, hole, out at, out way, out _, out _);
 
     // (where the way in heads for, against the spine bone: a little under and in front of it - as the animations' rigs
     // have the shaft's end; the mouth: the neck bone itself)
@@ -49,11 +56,11 @@ public sealed partial class Plugin {
 
     /// <summary>...and the two points it goes by after the spot (world): the one between, and the one inside (as far
     /// in as it goes).</summary>
-    private bool DpsHoleWorld(nint actor, int which, DpsHole hole, out Vector3 at, out Vector3 way, out Vector3 midAt, out Vector3 insideAt) =>
-        DpsHoleWorld(actor, which, hole, out at, out way, out midAt, out insideAt, out _, out _);
+    internal bool World(nint actor, int which, DpsHole hole, out Vector3 at, out Vector3 way, out Vector3 midAt, out Vector3 insideAt) =>
+        World(actor, which, hole, out at, out way, out midAt, out insideAt, out _, out _);
 
     /// <summary>...and how far the one between is moved off the line, the one inside off its bone (as DpsHole's Mid, Inside).</summary>
-    private unsafe bool DpsHoleWorld(nint actor, int which, DpsHole hole, out Vector3 at, out Vector3 way, out Vector3 midAt, out Vector3 insideAt, out Vector3 midBy, out Vector3 insideBy) {
+    internal unsafe bool World(nint actor, int which, DpsHole hole, out Vector3 at, out Vector3 way, out Vector3 midAt, out Vector3 insideAt, out Vector3 midBy, out Vector3 insideBy) {
         at = way = midAt = insideAt = default;
         (midBy, insideBy) = (hole.Mid, hole.Inside);
         var pose = Pose(actor, out _);
@@ -68,11 +75,10 @@ public sealed partial class Plugin {
         var spot = boneAt + Vector3.Transform(measuredSpots.At(actor, which, hole), boneTurn);
         // (the breasts: their cleavage as they are now - its bottom, where the shaft comes in under them; Tits.cs)
         if(which == DpsTits) {
-            if(titsCleavage.TryGetValue(actor, out var fromSkin)) spot = boneAt + Vector3.Transform(fromSkin, boneTurn);
-            else if(TitsCleavage(actor, body, pose, boneTurn, out var cleavage, out _)) spot = cleavage;
+            if(others.Cleavage(actor, body, pose, boneAt, boneTurn, out var cleavage)) spot = cleavage;
             // (deeper in between them, or further out, as its owner set it: along the chest's own front)
             // (several on the one shaft: as the first of them set it, for all)
-            var sunk = TitsSetOf(TitsLeadFor(actor)).Depth;
+            var sunk = others.Depth(actor);
             if(sunk != 0f) {
                 var up = SafeNormal(Vector3.Transform(hole.Way, boneTurn), Vector3.UnitY);
                 var front = spot - boneAt;
