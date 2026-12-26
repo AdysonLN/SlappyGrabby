@@ -399,6 +399,9 @@ public sealed partial class Plugin {
         lists.UiLast.Run();
     }
 
+    private void UpdateToys() => Tick(new ToyInput(config.ToysOn && PanicKeyDown(config.ToysStopKey), CapturingKey != 0,
+        remoteToyFelt, System.Threading.Volatile.Read(ref wandToyTicks), wandToyTaken, wandToyGiven));
+
     private void FrameStart() {
         PerfFrame();
         var view = Dalamud.Bindings.ImGui.ImGui.GetMainViewport();

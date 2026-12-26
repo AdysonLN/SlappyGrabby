@@ -352,6 +352,9 @@ public sealed partial class Plugin : IDalamudPlugin {
         frameLists = MakeFrameLists();   // (last: from here on the frame runs - CodeReady)
     }
 
+    // (a toy from the Toys window: whoever held it when the depth or stroke was noted)
+    private nint ToyFrom(nint from) => toyPropHolders.TryGetValue(from, out var holder) ? holder : from;
+
     private void OpenSettings() => settingsWindow.IsOpen = true;
     /// <summary>Your settings have changed: written in a moment (SettingsStore.cs).</summary>
     internal void Save() {

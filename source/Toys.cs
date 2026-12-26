@@ -7,6 +7,8 @@ using Dalamud.Bindings.ImGui;
 
 namespace GrabbySlappy;
 
+internal readonly record struct ToyInput(bool StopDown, bool Capturing, float Remote, long WandTicks, float WandTaken, float WandGiven);
+
 // Toys (18+): your own toys buzz with what happens to you - a DPS's impacts and how deep it is, slaps. Through Buttplug.io:
 // Intiface Central runs on this PC and talks to the toys over Bluetooth; ToyLink.cs talks to it, ToyMixer.cs works out
 // the level. Only what you give or take reaches your toy - never anyone else's - and nothing of it is sent anywhere.
@@ -50,7 +52,7 @@ public sealed partial class Plugin {
     /// <summary>(The bone update) how deep a shaft is in (0 to 1), noted if it's yours or in you.</summary>
     private void ToyDepthNote(nint from, nint on, float depth) {
         if(!config.ToysOn || ToySelf() is not { } me) return;
-        if(toyPropHolders.TryGetValue(from, out var holder)) from = holder;   // (a toy from the Toys window: its holder's)
+        from = ToyFrom(from);
         if(toyDepthFrame != renderFrame) { toyDepthFrame = renderFrame; toyDepthTakenNow = toyDepthGivenNow = 0f; }
         if(on == me.Address) toyDepthTakenNow = MathF.Max(toyDepthTakenNow, depth);
         if(from == me.Address) toyDepthGivenNow = MathF.Max(toyDepthGivenNow, depth);
@@ -62,8 +64,7 @@ public sealed partial class Plugin {
     /// <summary>(Anywhere) how far in an act's stroke is now (m) - sorted out on the UI side.</summary>
     private void ToyStrokeNote(nint from, nint on, int which, float metres) {
         if(!config.ToysOn) return;
-        if(toyPropHolders.TryGetValue(from, out var holder)) from = holder;   // (a toy from the Toys window: its holder's)
-        toyStrokesNoted[(from, on, which)] = (metres, clock.ElapsedTicks);
+        toyStrokesNoted[(ToyFrom(from), on, which)] = (metres, clock.ElapsedTicks);
     }
 
     /// <summary>What's being done with you now, as strokes (0 out to 1 deep): the one a stroker goes with - in a hole, then a
@@ -81,15 +82,15 @@ public sealed partial class Plugin {
                 continue;
             }
             var (from, on, which) = key;
-            var hand = DpsHand(which);
-            if(which == 2 ? !config.ToysDepthMouth : which == DpsTits ? !config.ToysDepthTits : hand && !config.ToysDepthHands) continue;
+            var hand = DpsLink.Hand(which);
+            if(which == DpsLink.Mouth ? !config.ToysDepthMouth : which == DpsLink.Tits ? !config.ToysDepthTits : hand && !config.ToysDepthHands) continue;
             // (a hand: only the one it's on feels it - done to them, with their shaft: either tick)
             var mine = hand ? from == me && (config.ToysDepthTaken || config.ToysDepthGiven) : on == me && config.ToysDepthTaken || from == me && config.ToysDepthGiven;
             if(!mine) continue;
             if(!toyStrokes.TryGetValue(key, out var run)) toyStrokes[key] = run = new ToyStroke(now);
             var at = run.Follow(note.In, now);
             if(!run.In) continue;   // (near, never in: not going)
-            var rank = hand ? 3 : which == DpsTits ? 2 : which == 2 ? 1 : 0;
+            var rank = hand ? 3 : which == DpsLink.Tits ? 2 : which == DpsLink.Mouth ? 1 : 0;
             if(rank > 0) level = MathF.Max(level, at);
             if(rank > best.Rank || rank == best.Rank && run.StartedAt >= best.Started) continue;
             best = (rank, run.StartedAt);
@@ -99,7 +100,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Every frame (UI, the plugin on or off): connected while toys are on, the level handed to the link.</summary>
-    private void UpdateToys() {
+    private void Tick(ToyInput input) {
         toyLinksClosing.RemoveAll(old => old.Closed);
         var on = config.Enabled && config.ToysOn;
         if(!on) {
@@ -109,9 +110,8 @@ public sealed partial class Plugin {
             toyStrokes.Clear();
         }
         // (even with the plugin off: keep the toys from starting up again with it)
-        var down = config.ToysOn && PanicKeyDown(config.ToysStopKey);
-        var pressed = down && !toyStopWas && CapturingKey == 0;
-        toyStopWas = !config.ToysOn || down || CapturingKey != 0;   // (held as toys come on or as it's set: not a press)
+        var pressed = input.StopDown && !toyStopWas && !input.Capturing;
+        toyStopWas = !config.ToysOn || input.StopDown || input.Capturing;   // (held as toys come on or as it's set: not a press)
         if(pressed) { ToysPanic("the stop key"); return; }
         if(!on) return;
         config.ToysDevicesOff ??= new();
@@ -142,9 +142,9 @@ public sealed partial class Plugin {
             if(config.ToysDepthGiven) depth = MathF.Max(depth, toyDepthGiven);
         }
         // (a pair's toy remote on yours - RemoteToy.cs - and the wand: on you, yours on someone - ToyBox.cs)
-        var remote = config.ToysRemoteTaken ? remoteToyFelt * Math.Clamp(config.ToysRemoteStrength, 0f, 1f) : 0f;
-        if((clock.ElapsedTicks - Volatile.Read(ref wandToyTicks)) / (double)Stopwatch.Frequency < ToyDepthFresh)
-            remote = MathF.Max(remote, MathF.Max(config.ToysWandTaken ? wandToyTaken : 0f, config.ToysWandGiven ? wandToyGiven : 0f) * Math.Clamp(config.ToysWandStrength, 0f, 1f));
+        var remote = config.ToysRemoteTaken ? input.Remote * Math.Clamp(config.ToysRemoteStrength, 0f, 1f) : 0f;
+        if((clock.ElapsedTicks - input.WandTicks) / (double)Stopwatch.Frequency < ToyDepthFresh)
+            remote = MathF.Max(remote, MathF.Max(config.ToysWandTaken ? input.WandTaken : 0f, config.ToysWandGiven ? input.WandGiven : 0f) * Math.Clamp(config.ToysWandStrength, 0f, 1f));
         toyLink.SetRemote(remote);
         var (stroke, level) = me != 0 ? ToyStrokesNow(me) : default;
         toyLink.SetSteady(MathF.Max(depth, level) * config.ToysDepthStrength, stroke);
@@ -201,6 +201,25 @@ public sealed partial class Plugin {
         return false;
     }
 
+    private (bool Connected, string Status) ToyStatus() {
+        if(toyLink is { Connected: true }) return (true, toyLink.Status);
+        return (false, config.ToysOn && config.Enabled ? toyLink?.Status ?? "Connecting..." : "Off");
+    }
+
+    private ReadOnlySpan<ToyLink.Device> ToyDevices => toyLink is { } link ? link.Devices : [];
+    private void ScanToys() => toyLink?.Scan();
+    private void TestToys() => toyLink?.Pulse(ToyChannel.Test, 1f, 0.5, 0.5);
+
+    private void SetToyDevice(string name, bool on) {
+        if(on) config.ToysDevicesOff.Remove(name); else config.ToysDevicesOff.Add(name);
+        toyLink?.SetDevicesOff(config.ToysDevicesOff);
+    }
+
+    private void SetToyRoute(string name, ToyRoute route) {
+        config.ToysRoutes[name] = route;
+        toyLink?.SetRoutes(config.ToysRoutes);
+    }
+
     /// <summary>The settings' Toys tab.</summary>
     internal bool DrawToys() {
         var changed = false;
@@ -219,13 +238,12 @@ public sealed partial class Plugin {
             changed = true;
         }
         if(ImGui.IsItemHovered()) PluginTip.Text($"Where Intiface Central's server is - as its Server tab shows it. Usually {DefaultToysUrl}");
-        var link = toyLink;
-        var connected = link is { Connected: true };
+        var (connected, status) = ToyStatus();
         ImGui.AlignTextToFramePadding();
         ImGui.TextDisabled("Status:");
         ImGui.SameLine();
-        if(link != null && connected) ImGui.TextColored(new Vector4(0.45f, 0.9f, 0.45f, 1f), link.Status);
-        else ImGui.TextUnformatted(config.ToysOn && config.Enabled ? link?.Status ?? "Connecting..." : "Off");
+        if(connected) ImGui.TextColored(new Vector4(0.45f, 0.9f, 0.45f, 1f), status);
+        else ImGui.TextUnformatted(status);
         ImGui.Spacing();
         // (stop: always there, and big)
         ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.7f, 0.12f, 0.12f, 1f));
@@ -236,21 +254,20 @@ public sealed partial class Plugin {
         if(ImGui.IsItemHovered()) PluginTip.Text("Every toy stops at once, and toys are turned off.\nAlso: the stop key (Keybinds), /slappy toys stop");
         ImGui.SameLine();
         ImGui.BeginDisabled(!connected);
-        if(ImGui.Button("Scan##toysscan")) link?.Scan();
+        if(ImGui.Button("Scan##toysscan")) ScanToys();
         if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("Look for toys again - turn yours on first.");
         ImGui.SameLine();
-        if(ImGui.Button("Test##toystest")) link?.Pulse(ToyChannel.Test, 1f, 0.5, 0.5);
+        if(ImGui.Button("Test##toystest")) TestToys();
         if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("Half a second at the max intensity - a stroker strokes once.");
         ImGui.EndDisabled();
         // (the toys found: each ticked unless you've unticked it)
-        if(link != null && connected) {
-            var devices = link.Devices;
+        if(connected) {
+            var devices = ToyDevices;
             if(devices.Length == 0) ImGui.TextDisabled("No toys found yet - turn yours on and press Scan.");
             foreach(var device in devices) {
                 var on = !config.ToysDevicesOff.Contains(device.Name);
                 if(UiToggle($"{device.Shown}##toydevice{device.Name}", ref on)) {
-                    if(on) config.ToysDevicesOff.Remove(device.Name); else config.ToysDevicesOff.Add(device.Name);
-                    link.SetDevicesOff(config.ToysDevicesOff);
+                    SetToyDevice(device.Name, on);
                     changed = true;
                 }
                 ImGui.SameLine();
@@ -282,8 +299,7 @@ public sealed partial class Plugin {
                 ImGui.EndDisabled();
                 ImGui.Unindent();
                 if(routeChanged) {
-                    config.ToysRoutes[device.Name] = route;
-                    link.SetRoutes(config.ToysRoutes);
+                    SetToyRoute(device.Name, route);
                     changed = true;
                 }
             }

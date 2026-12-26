@@ -91,7 +91,9 @@ internal static class Program {
         var link = h.Get("toyLink")!;
         object Of(string name) => Headless.Field(link.GetType(), name)!.GetValue(link)!;
         var loop = (Task)Of("loop");
-        Check("a bad address ends the loop quietly", loop.Wait(TimeSpan.FromSeconds(5)) && !(bool)Of("connected"), (string)Of("Status"));
+        var ended = loop.Wait(TimeSpan.FromSeconds(5));
+        var (connected, status) = ((bool, string))h.Call("ToyStatus")!;
+        Check("a bad address ends the loop quietly", ended && !connected && status.StartsWith("Not connected"), status);
 
         // (keep the notes fresh and the pulses at their first level, however long the checks take)
         var clock = (Stopwatch)h.Get("clock")!;
@@ -126,13 +128,31 @@ internal static class Program {
         h["wandToyTicks"] = clock.ElapsedTicks - Stopwatch.Frequency;
         h["ToysDepthGiven"] = true;
         nint prop = 123;
-        ((ConcurrentDictionary<nint, nint>)h.Get("toyPropHolders")!)[prop] = me;
+        var holders = (ConcurrentDictionary<nint, nint>)h.Get("toyPropHolders")!;
+        holders[prop] = me;
         h.Call("ToyStrokeNote", prop, pal, 2, 0.09f);
+        holders[prop] = pal;
         h.Call("UpdateToys");
         Is("the remote once the wand is quiet", Level(remote: true), 0.35f);
-        Is("the holder's stroke can raise the level", Level(depth: true), 0.27f);
+        Is("the stroke counts for whoever held the toy then", Level(depth: true), 0.27f);
         Is("the first spot still drives the stroker", Position(), 0.5f);
 
+        holders[prop] = me;
+        h.Call("ToyDepthNote", prop, pal, 1f);
+        holders[prop] = pal;
+        h["ToysWandTaken"] = false;
+        h["wandToyGiven"] = 0.8f;
+        h["wandToyTicks"] = clock.ElapsedTicks;
+        h.Call("UpdateToys");
+        Is("the depth counts for the holder then too", Level(depth: true), 0.3f);
+        Is("with both wand directions off, the remote alone", Level(remote: true), 0.35f);
+        h["ToysWandGiven"] = true;
+        h.Call("UpdateToys");
+        Is("only the wand given", Level(remote: true), 0.4f);
+
+        h.Call("TestToys");
+        Is("the test button reaches every route at the maximum", Level(), 0.5f);
+        Is("the test button drives the stroker too", Position(), 1f);
         h.Call("ToyHitNote", impact, pal, me, 1.5f);
         h.Call("StopToys");
         Is("stop clears the mixer", Level(true, true, true, true), 0f);
