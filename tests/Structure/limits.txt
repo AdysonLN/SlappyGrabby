@@ -1,8 +1,8 @@
 # What source may have at most (Counter.cs says what each one is). A number here only goes down.
 # Below it now: "dotnet run --project tests/Structure -- lower" writes the new one. A step that has to raise one does it in a commit of its own that says why.
-Plugin fields: 2323
-Plugin fields used in other files: 850
-partial files: 275
+Plugin fields: 2317
+Plugin fields used in other files: 846
+partial files: 274
 partial files in Forward: 1
 HookFromAddress: 1
 HookFromAddress outside GameHooks.cs: 0
@@ -13,14 +13,14 @@ characters made or deleted outside OwnObjectsGame.cs: 0
 things in the world made or destroyed outside OwnObjectsGame.cs: 0
 casts of an address: 301
 uses of old.: 0
-static members of Plugin used outside it: 205
+static members of Plugin used outside it: 204
 uses of Plugin by the classes in it: 1307
 fields that aren't private: 522
 fields used by another class: 412
 the game's structs in windows: 48
 methods over 300 lines: 10
 functions handed to a constructor beyond three: 39
-classes that name a higher layer: 77
+classes that name a higher layer: 76
 circles of two within the features: 5
 # Each thread its own, by name: a new one has to be written down here, "lower" takes off one that's gone.
 ThreadStatic CrashNote.inFirstChance: 1
