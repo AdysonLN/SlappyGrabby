@@ -321,6 +321,29 @@ internal static class BuiltPlugin {
             h.Call("ForgetClone", copy, true);
             return !there && (nint)Headless.Field(own.GetType(), "Address")!.GetValue(own)! == Gone && deleted.Count == 0 && Count(h, "npcClones") == 0;
         });
+        // (what's under a character: read and written at offsets nobody names)
+        var words = Headless.Dll.GetType("GrabbySlappy.FloorWords", true)!;
+        bool Known(string version) {
+            words.GetField("known", Headless.Any)!.SetValue(null, null);
+            return (bool)words.GetMethod("Known", Headless.Any)!.Invoke(null, [(Func<string>)(() => version.Length > 0 ? version : throw new Exception("invented"))])!;
+        }
+        var measured = (string)words.GetField("KnownOn", Headless.Any)!.GetValue(null)!;
+        Case("what's under you: known on the version it was seen on, on no other", _ => Known(measured) && !Known("2027.01.01.0000.0000") && !Known(""));
+        static uint Under(nint who, int offset) => *(uint*)(who + offset);
+        bool Floor(Headless h, bool there, string version) {
+            var me = Headless.Someone("Testa Probe", 0, new(100, 5, 80));
+            Headless.Around(me);
+            (*(uint*)(me.Address + 0x598), *(uint*)(me.Address + 0x5A8), *(uint*)(me.Address + 0x5AC)) = (0x3C0D, 7, 1);
+            foreach(var offset in new[] { 0x598, 0x5A8, 0x5AC }) *(uint*)(Ours + offset) = 0;
+            h.Put("npcClones", Headless.New("NpcClone", ("Own", Made(h, 10, there ? Ours : Gone))));
+            inSlot[10] = Ours;
+            Known(version);
+            h.Call("CopyFloorToCopies");
+            return Under(Ours, 0x598) == 0x3C0D && Under(Ours, 0x5A8) == 7 && Under(Ours, 0x5AC) == 1;
+        }
+        Case("...given to a copy that's there", h => Floor(h, true, measured));
+        Case("...not on another version", h => !Floor(h, true, "2027.01.01.0000.0000"));
+        Case("...and a copy that's gone isn't written to", h => !Floor(h, false, measured));
         Case("a stand-in whose slot somebody else has: forgotten, and they're not deleted", h => {
             h.Put("leashActors", new object[] { Ours, 0 }, Headless.New("LeashActor", ("Own", Made(h, 10, Gone)), ("Stage", 2)));
             inSlot[10] = Theirs;
