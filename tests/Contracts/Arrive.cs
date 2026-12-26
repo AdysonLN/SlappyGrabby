@@ -197,11 +197,23 @@ internal static class Arrive {
     private static void Queues(Action<string, IReadOnlyList<string>, string> check) {
         var wrong = new List<string>();
         var h = Wire.Start();
-        for(var n = 1; n <= 100; n++) Wire.Hear(h, Wire.PalUid, $"{{\"v\":1,\"h\":[],\"cc\":{n},\"hd\":[{n},{(n > 99 ? 1 : 0)},0]}}");
+        for(var n = 1; n <= 100; n++) Wire.Hear(h, Wire.PalUid, $"{{\"v\":1,\"h\":[],\"cc\":{n},\"hd\":[{n},{(n > 99 ? 1 : 0)},0],\"lq\":[{n},{(n > 99 ? 1 : 0)}{string.Concat(Enumerable.Repeat(",0", 18))}]}}");
         Is(wrong, "cleaned", ((ICollection)h.Get("cleanAsked")!).Count, 32);
         var drips = ((IEnumerable)h.Get("remoteHoleDrips")!).Cast<object>().ToArray();
         Is(wrong, "dripping", drips.Length, 32);
         if(drips.Length > 0) Is(wrong, "the last of them kept", ((System.Runtime.CompilerServices.ITuple)drips[^1])[1], 1);
-        check("cleaned and dripping over and over with nobody taking it: 32 wait, the newest", wrong, "so they do");
+        var starts = ((IEnumerable)h.Get("remoteFluidStarts")!).Cast<object>().ToArray();
+        Is(wrong, "started", starts.Length, 32);
+        if(starts.Length > 0) Is(wrong, "the last of them kept (milk)", ((System.Runtime.CompilerServices.ITuple)starts[^1])[1], true);
+        check("cleaned, dripping and starting over and over with nobody taking it: 32 wait, the newest", wrong, "so they do");
+
+        // (with what they had on them shown here: each clean takes it off)
+        wrong = new();
+        h = Wire.Start();
+        Wire.Hear(h, Wire.PalUid, "{\"v\":1,\"h\":[],\"cc\":0}");
+        Headless.Set(Of(((IDictionary)h.Get("remotes")!)[Wire.PalUid], "KeptIn")!, "HandedOwner", 5u);
+        for(var n = 1; n <= 400; n++) Wire.Hear(h, Wire.PalUid, $"{{\"v\":1,\"h\":[],\"cc\":{n}}}");
+        Is(wrong, "waiting", ((ICollection)h.Get("keptSyncGot")!).Count, 256);
+        check("cleaned over and over, what was on them to be taken off: 256 wait", wrong, "so they do");
     }
 }

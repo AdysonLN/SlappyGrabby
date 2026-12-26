@@ -813,7 +813,7 @@ public sealed partial class Plugin {
         k.AskSeen = asked;
         // (they cleaned themselves - "cc", read just before: theirs off them here, the bone update, before any set after it)
         if(k.CleanSeen >= 0 && remote.CleanCount > k.CleanSeen) {
-            if(k.HandedOwner != 0) keptSyncGot.Enqueue((0, k.HandedOwner, null));
+            if(k.HandedOwner != 0 && keptSyncGot.Count < 256) keptSyncGot.Enqueue((0, k.HandedOwner, null));   // (that many: nobody's taking them)
             k.Done = null;   // (what came in before it: from before the clean - not handed over after it)
             k.Got.Clear();
         }

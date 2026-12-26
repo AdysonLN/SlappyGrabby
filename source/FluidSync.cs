@@ -44,8 +44,13 @@ public sealed partial class Plugin {
             float At(int i) => lq[i].NumSingle(out var v) && float.IsFinite(v) ? v : 0f;
             var squirts = (int)At(0);
             var milks = (int)At(1);
-            if(remote.SquirtStarts >= 0 && squirts > remote.SquirtStarts && remote.Owner != 0) remoteFluidStarts.Enqueue((remote.Owner, false));
-            if(remote.MilkStarts >= 0 && milks > remote.MilkStarts && remote.Owner != 0) remoteFluidStarts.Enqueue((remote.Owner, true));
+            if(remote.SquirtStarts >= 0 && squirts > remote.SquirtStarts) Started(false);
+            if(remote.MilkStarts >= 0 && milks > remote.MilkStarts) Started(true);
+            void Started(bool milk) {
+                if(remote.Owner == 0) return;
+                while(remoteFluidStarts.Count >= 32) remoteFluidStarts.TryDequeue(out _);   // (nobody taking them: the oldest go)
+                remoteFluidStarts.Enqueue((remote.Owner, milk));
+            }
             remote.SquirtStarts = squirts;
             remote.MilkStarts = milks;
             remote.MilkDripping = At(2) != 0;
