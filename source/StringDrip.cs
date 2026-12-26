@@ -78,7 +78,9 @@ internal sealed class Strings(Settings mainConfig, ActorSettings whose, HoleSpot
     }
 
     private void UpdateRuns(nint me, double now) {
-        bool Allowed(nint actor) => actor == 0 ? !SelfLalafell : actor != me && Presence.Has(actor) && !DrawnLalafell(actor);
+        // (in GPose you're whoever is targeted: their own string goes on, unless yours hangs there too - one stand-in for both)
+        bool YoursToo(nint actor) => actor == me && (runs.ContainsKey(0) || asked.ContainsKey(0));
+        bool Allowed(nint actor) => actor == 0 ? !SelfLalafell : !YoursToo(actor) && Presence.Has(actor) && !DrawnLalafell(actor);
 
         foreach(var (actor, run) in runs) {
             if(actor == 0 && stringLoop) run.Until = now + 10;

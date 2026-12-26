@@ -68,6 +68,16 @@ internal static class FloodCases {
             h.Call("strings.CleanString");
             Step(24);
             Check("clean clears active and pending strings", !On(0) && !On(1) && !On(2));
+
+            void StepAs(int me, double now) => h.Call("strings.UpdateRuns", people[me].Address, now);
+            Ask(1); StepAs(0, 25); StepAs(1, 26);
+            Check("somebody's string goes on once you're them (targeted in GPose)", On(1));
+            Ask(2); StepAs(2, 27);
+            Check("...and one waiting on them starts", On(1) && On(2));
+            h.Call("strings.StringDripStart", 0);
+            StepAs(1, 28);
+            Check("...but gives way to yours on the same body", On(0) && !On(1) && On(2));
+            h.Call("strings.CleanString");
         } finally {
             foreach(var what in new[] { "IEnumerable`1.GetEnumerator", "IEnumerable.GetEnumerator" }) StandIn.Answers.TryRemove(what, out _);
         }
