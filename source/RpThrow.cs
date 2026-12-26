@@ -155,7 +155,7 @@ public sealed partial class Plugin {
     /// <summary>Where it'll leave that hand, thrown as it's aimed now.</summary>
     private Vector3 RpLetsGoAt(nint who, RpItem item) {
         var p = item.P;
-        if(p.Side is not { } hand || !rpArms.TryGetValue((who, RpSide(hand)), out var arm) || arm.Length < .01f || arm.FrameWorld == default) return item.Shown ? item.DrawnAt : p.Grip.At;
+        if(p.Side is not { } hand || RpArmOf(who, RpSide(hand)) is not { } arm || arm.Length < .01f || arm.FrameWorld == default) return item.Shown ? item.DrawnAt : p.Grip.At;
         var outward = RpSide(hand) == 0 ? 1f : -1f; var out_ = PropScene.ThrownArm(p, PropScene.SwingLets);
         return arm.ShoulderWorld + Vector3.Transform(PlacedHands.OwnSide(out_.Wrist * (arm.Length * arm.WorldScale) + (out_.Fingers * .085f + out_.Palm * .03f) * arm.WorldScale, outward), arm.FrameWorld);
     }
@@ -226,7 +226,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>It's really in the hand by now: from there, then.</summary>
-    private bool RpArmUp(nint who, Prop p) => p.Side is { } hand && rpArms.TryGetValue((who, RpSide(hand)), out var arm) && arm is { Weight: >= .95f, Hold: not null } && arm.Type == RpArmType(p);
+    private bool RpArmUp(nint who, Prop p) => p.Side is { } hand && RpArmWeight(who, RpSide(hand)) >= .95f && RpArmGrip(who, RpSide(hand), RpArmType(p)) != null;
 
     /// <summary>End over end, the way it goes: a bottle more than a glass that's pushed.</summary>
     private static Vector3 RpThrowSpin(Prop p, Vector3 speed) {

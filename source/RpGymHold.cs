@@ -48,19 +48,19 @@ public sealed partial class Plugin {
         arm.Off *= MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * 6);
         // (hanging down: some of the game's own swing in it, less with something heavy. Out far enough to be beside them)
         var wrist = at.Wrist;
-        if(p.Rig.Kind == "ball" && p.Pose == 0 && !p.Busy && p.Wind <= 0) wrist += Vector3.UnitX * RpBallClear(p, arm);
+        if(p.Rig.Kind == "ball" && p.Pose == 0 && !p.Busy && p.Wind <= 0) wrist += Vector3.UnitX * RpBallClear(p, arm.View);
         if(p.Pose == 0 && p.Rig.Kind is "dumbbell" or "towel" or "book" || p.Pose == 1 && p.Rig.Kind is "bubbles" or "dart") {
             var low = SmoothStep(Math.Clamp((-wrist.Y - .58f) / .34f, 0, 1));
             var sway = arm.Sway * (p.Rig.Kind == "dumbbell" ? .28f : .42f) * low;
             // (over to the side in a moment: it isn't pushed there)
-            var beside = RpGymClear(p, arm, scale, outward, wrist) * low;
+            var beside = RpGymClear(p, arm.View, scale, outward, wrist) * low;
             arm.Beside = arm.Weight <= 0 ? beside : arm.Beside + (beside - arm.Beside) * (1 - MathF.Exp(-9 * Math.Clamp(lastDt, 0, .1f)));
             wrist += sway + Vector3.UnitX * arm.Beside;
             if(wrist.Length() > .985f) wrist = Vector3.Normalize(wrist) * .985f;
         }
         if(p.Rig.Kind == "book") {
             // (against the chest: as far off as theirs is, whoever has it)
-            var close = p.Pose == 1 ? RpBookClose(p, arm, scale, wrist, hold) : 0;
+            var close = p.Pose == 1 ? RpBookClose(p, arm.View, scale, wrist, hold) : 0;
             arm.Ahead = arm.Weight <= 0 ? close : arm.Ahead + (close - arm.Ahead) * (1 - MathF.Exp(-9 * Math.Clamp(lastDt, 0, .1f)));
             wrist += Vector3.UnitZ * arm.Ahead;
             if(wrist.Length() > .985f) wrist = Vector3.Normalize(wrist) * .985f;
@@ -107,7 +107,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>How much further out to the side a hand that's down is to be, for what's in it to clear their leg (arm lengths).</summary>
-    private float RpGymClear(Prop p, RpArm arm, float scale, float outward, Vector3 wrist) {
+    private float RpGymClear(Prop p, in RpArmView arm, float scale, float outward, Vector3 wrist) {
         float wide = 0, y = arm.MidShoulder.Y + (wrist.Y - .14f) * arm.Length, half = p.Rig.Kind == "dumbbell" ? .050f : .020f;
         if(rpRooms.TryGetValue((nint)p.Owner, out var room))
             for(int i = Math.Max(0, BodyRoom.Bin(y + .06f)), to = Math.Min(BodyRoom.Bins - 1, BodyRoom.Bin(y - .06f)); i <= to; i++) wide = MathF.Max(wide, (outward > 0 ? room.Left : room.Right)[i]);
@@ -190,7 +190,7 @@ public sealed partial class Plugin {
             }
             hold.Lay = 1;
             if(p.Worn > 0 && p.Side == null) (hold.On, hold.Side, hold.From) = (p.Worn == 3 ? TowelOn.Neck : TowelOn.Shoulder, p.Worn, item.Crooked);
-            else if(p.Side is { } hand && rpArms.TryGetValue((who, RpSide(hand)), out var arm)) {
+            else if(p.Side is { } hand && RpArmOf(who, RpSide(hand)) is { } arm) {
                 // (the hand as it's drawn, from what's in it)
                 var by = Quaternion.Normalize(turn * Quaternion.Inverse(p.Grip.Turn));
                 Vector3 f = Vector3.Transform(arm.FingersWorld, by), n = Vector3.Transform(arm.PalmWorld, by), t = Vector3.Cross(n, f) * (RpSide(hand) == 0 ? 1 : -1);
@@ -227,7 +227,7 @@ public sealed partial class Plugin {
     /// <summary>An arm as it is (model): shoulder, elbow, wrist.</summary>
     private unsafe bool RpArmNow(nint who, int side, out Vector3 shoulder, out Vector3 elbow, out Vector3 wrist) {
         (shoulder, elbow, wrist) = (default, default, default);
-        if(rpArms.TryGetValue((who, side), out var arm) && renderFrame - arm.Joints.Frame <= 1) { (shoulder, elbow, wrist) = (arm.Shoulder, arm.Joints.Elbow, arm.Joints.Wrist); return true; }
+        if(RpArmOf(who, side) is { } arm && renderFrame - arm.Joints.Frame <= 1) { (shoulder, elbow, wrist) = (arm.Shoulder, arm.Joints.Elbow, arm.Joints.Wrist); return true; }
         var pose = Pose(who, out _);
         if(pose == null) return false;
         var body = HandBody(who);

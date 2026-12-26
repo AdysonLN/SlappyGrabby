@@ -93,7 +93,7 @@ public sealed partial class Plugin {
     partial void RpBallKnocks(RpItem item, Vector3 at, float speed);
 
     /// <summary>A ball at the hip: as far out as that is, clothes and all.</summary>
-    private float RpBallClear(Prop p, RpArm arm) {
+    private float RpBallClear(Prop p, in RpArmView arm) {
         if(!rpRooms.TryGetValue((nint)p.Owner, out var room)) return 0;
         float wide = 0, y = arm.MidShoulder.Y - .62f * arm.Length;
         for(int i = Math.Max(0, BodyRoom.Bin(y + .10f)), to = Math.Min(BodyRoom.Bins - 1, BodyRoom.Bin(y - .10f)); i <= to; i++) wide = MathF.Max(wide, (p.Side == Hand.Left ? room.Right : room.Left)[i]);

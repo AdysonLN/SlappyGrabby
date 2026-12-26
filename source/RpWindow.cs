@@ -966,7 +966,7 @@ public sealed partial class Plugin {
         if(overlay.Has(OverlayLayer.Prop) && rpPlacedOn == 0 && rpSliding == 0 && Environment.TickCount64 - rpGrabPlaceAt > 120) DropRpGhost();
         var anyHeld = false;
         for(var side = 0; side < 2; side++) {
-            if(props.Has(me.Address, side) is not { } item || !rpArms.TryGetValue((me.Address, side), out var arm) || renderFrame - arm.Joints.Frame > 3 || item.P.Busy && rpDrag != side) continue;
+            if(props.Has(me.Address, side) is not { } item || RpArmOf(me.Address, side) is not { } arm || renderFrame - arm.Joints.Frame > 3 || item.P.Busy && rpDrag != side) continue;
             var world = rootAt + Vector3.Transform(arm.GizmoAt * rootScale, rootTurn);
             if(PoseHandle("prop", me.Address, side, world, rpDrag == side, ref rpDragTurning, out var move, out var turn, out var held)) {
                 var frame = Quaternion.Normalize(rootTurn * arm.Heading);
@@ -980,7 +980,7 @@ public sealed partial class Plugin {
         }
         if(!anyHeld) rpDrag = -1;
         for(var side = 0; side < 2; side++)
-            if(props.Held(me.Address, side) is { } item && rpArms.TryGetValue((me.Address, side), out var arm)) {
+            if(props.Held(me.Address, side) is { } item && RpArmOf(me.Address, side) is { } arm) {
                 var edit = RpEditOf(item);
                 if(ElbowHandle("prop", me.Address, side, arm.Joints, edit.Swing, false, out var swing)) SetRpEdit(item, side, edit with { Swing = swing });
             }

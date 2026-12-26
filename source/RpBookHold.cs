@@ -48,7 +48,7 @@ public sealed partial class Plugin {
     private static Vector3 RpBookOff(Prop p) { var b = p.Rig.Book; return b.Length != 6 || p.Pose == 2 ? Vector3.Zero : new Vector3(0, -b[0] / 2, b[1] / 2 + b[5] - p.Rig.Anchor.Z); }
 
     /// <summary>How much further ahead a hand with a book against the chest is to be, for that to lie on it - a flat one, a full one (arm lengths).</summary>
-    private float RpBookClose(Prop p, RpArm arm, float scale, Vector3 wrist, RpGripped hold) {
+    private float RpBookClose(Prop p, in RpArmView arm, float scale, Vector3 wrist, RpGripped hold) {
         if(!rpRooms.TryGetValue((nint)p.Owner, out var room)) return 0;
         float front = 0, y = arm.MidShoulder.Y + wrist.Y * arm.Length, tall = p.Rig.Book[1] / 2 * p.Size / scale;
         for(int i = Math.Max(0, BodyRoom.Bin(y + tall)), to = Math.Min(BodyRoom.Bins - 1, BodyRoom.Bin(y - tall)); i <= to; i++) front = MathF.Max(front, room.Front[i]);

@@ -34,9 +34,9 @@ public sealed partial class Plugin {
             if(rpPlacing == item.P.Id) rpPlacing = 0;
         };
         props.Clearing += () => { RpTumbleStops(); RpWrecksClear(); };
-        props.Cleared += () => { RpBakeClear(); rpArms.Clear(); leans.Clear(); rpPlacing = 0; propFaces.Clear(); propEffects.Clear(); };
+        props.Cleared += () => { RpBakeClear(); RpArmsClear(); leans.Clear(); rpPlacing = 0; propFaces.Clear(); propEffects.Clear(); };
         props.Failed += RpArmsBack;
-        props.Forgot += who => { propEffects.Forget(who); propFaces.Forget(who); rpArms.Remove((who, 0)); rpArms.Remove((who, 1)); };
+        props.Forgot += who => { propEffects.Forget(who); propFaces.Forget(who); RpForgetArms(who); };
     }
 
     private PropsFrame MakePropsFrame() => new(props, mainConfig, propModels, looseModels, propFaces, propEffects, drinkColour,
@@ -51,7 +51,7 @@ public sealed partial class Plugin {
     /// <summary>What's told of the props to what they do beside being there.</summary>
     private PropEffects MakePropEffects() {
         var seen = new PropsSeen(props, () => propFaces.Mouths.Known, propFaces.Mouths.LipsOf, who => propsFrame!.Sight.Unseen(who), props.Holder,
-            (who, side) => rpArms.TryGetValue((who, side), out var arm) && arm.Weight > .3f ? (arm.WristWorld, arm.FingersWorld) : null, RpUnder, RpHits);
+            (who, side) => RpArmOf(who, side) is { } arm && arm.Weight > .3f ? (arm.WristWorld, arm.FingersWorld) : null, RpUnder, RpHits);
         var shown = new PropPicture(overlay, GhostHostReady, () => PictureOn, () => picture.Smoke.On(Environment.TickCount64), () => picture.Screen.On(Environment.TickCount64), () => viewSize);
         var air = new SmokeAir(new Random());
         var flash = new PropFlash(props, () => propPack.Rigs, new(who => propModels.By(who, RpFlashSlot), PropBones.Put, ObjectAlive));

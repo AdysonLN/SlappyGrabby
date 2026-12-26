@@ -115,7 +115,7 @@ internal static unsafe class Program {
         Arms.Clear();
         h.Call("RpTrack", me, false);
         var leans = (IDictionary)h.Get("leans")!;
-        leans[Key(1)] = h.Call("LeanPlan", me, 1, Arms[Key(1)], Spot(new(99.7f, 5.85f, 80.45f), Vector3.UnitY), 0f);
+        leans[Key(1)] = h.Call("LeanPlan", me, 1, h.Call("RpArmOf", me, 1), Spot(new(99.7f, 5.85f, 80.45f), Vector3.UnitY), 0f);
         Pose();
         Check(Arms.Contains(Key(1)) && !Arms.Contains(Key(0)), "a hand just put on something keeps its arm");
         leans.Clear();
@@ -192,7 +192,7 @@ internal static unsafe class Program {
             int first = Frame(spot, Stood), second = Frame(spot, Stood);
             var costs = new float[2];
             var planOf = new object[2];
-            for(var s = 0; s < 2; s++) costs[s] = (float)Of(planOf[s] = h.Call("LeanPlan", me, s, Arms[Key(s)], spot, 0f)!, "Cost") + ((float)Of(planOf[s], "Short") > .03f ? 200 : 0);
+            for(var s = 0; s < 2; s++) costs[s] = (float)Of(planOf[s] = h.Call("LeanPlan", me, s, h.Call("RpArmOf", me, s), spot, 0f)!, "Cost") + ((float)Of(planOf[s], "Short") > .03f ? 200 : 0);
             var side = costs[0] <= costs[1] ? 0 : 1;
             var wish = h.Get("leanWish");
             Check(first == 1 && second == 1 && wish != null, $"a hand a frame, shown after both ({x:0.00} aside)");
@@ -249,7 +249,9 @@ internal static unsafe class Program {
             for(var s = 0; s < 2; s++) {
                 h.Call("RpTrack", me, false);
                 object? plan = null;
-                times.Add(Ms(5, () => plan = h.Call("LeanPlan", me, s, Arms[Key(s)], spot, 0f)));
+                var arm = Arms[Key(s)]!;
+                var view = arm.GetType().GetProperty("View", Headless.Any)?.GetValue(arm) ?? arm;   // (also run against the older build)
+                times.Add(Ms(5, () => plan = h.Call("LeanPlan", me, s, view, spot, 0f)));
                 string Text(string f) => Of(plan!, f) is var v && v is float[] all ? string.Join(",", all) : v.ToString()!;
                 Console.WriteLine($"PLAN {what} {s}: {(plan == null ? "none" : string.Join(" ", new[] { "Short", "Cost", "At", "Along", "Fingers", "Wrist", "HandWay", "PalmWay", "Bends" }.Select(Text)))}");
             }

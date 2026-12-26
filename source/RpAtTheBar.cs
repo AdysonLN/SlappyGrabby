@@ -18,7 +18,7 @@ public sealed partial class Plugin {
 
     /// <summary>Does that hand get there from where you are?</summary>
     private bool RpArmGets(nint me, int side, Vector3 at, float share = .80f) =>
-        RpTrack(me) && rpArms.TryGetValue((me, side), out var arm) && LeanArm(me, side, arm) is { } b && Vector3.Distance(at, b.Shoulder) <= share * arm.Length * b.Scale;
+        RpTrack(me) && RpArmOf(me, side) is { } arm && LeanArm(me, side, arm) is { } b && Vector3.Distance(at, b.Shoulder) <= share * arm.Length * b.Scale;
 
     /// <summary>hand: where that wrist's to be for it, if that's not just over it (a bottle's beside the glass it's poured into, not above it).</summary>
     private void RpUpTo(Vector3 at, int side, Action does, Vector3? hand = null) {
@@ -97,7 +97,7 @@ public sealed partial class Plugin {
 
     /// <summary>A hand round what stands there. False: not yet, or it doesn't get there.</summary>
     private bool RpBarHand(nint me, RpItem item, int side) {
-        if(!RpTrack(me) || !rpArms.TryGetValue((me, side), out var arm) || !LeanCan(me, side) || !Root(me, out var rootAt, out var rootTurn, out _)) return false;
+        if(!RpTrack(me) || RpArmOf(me, side) is not { } arm || !LeanCan(me, side) || !Root(me, out var rootAt, out var rootTurn, out _)) return false;
         var p = item.P;
         var at = p.Grip.At;
         var out_ = SafeNormal(new Vector3(rootAt.X - at.X, 0, rootAt.Z - at.Z), Vector3.Transform(-Vector3.UnitZ, rootTurn));
@@ -134,10 +134,10 @@ public sealed partial class Plugin {
         void To(int stage) => (bar.Stage, bar.Since, bar.Tries) = (stage, now, 0);
         leans.TryGetValue((me.Address, bar.Side), out var lean);
         var on = lean is { Going: false } && lean.Bar == bar.Id;
-        var arm = rpArms.GetValueOrDefault((me.Address, bar.Side));
+        var arm = RpArmOf(me.Address, bar.Side);
         // (only had up for it: held from where it stands, and they stay leant to that)
         p.GoesBack = bar.Stage is 1 or 2 or 3 or 4;
-        if(on && arm != null && bar.Stage is 0 or 1 or 5) bar.Wrist = arm.WristWorld;
+        if(on && arm is { } up && bar.Stage is 0 or 1 or 5) bar.Wrist = up.WristWorld;
         if(bar.Stage is 1 or 2 or 3 or 4 && bar.Wrist != Vector3.Zero) standing.Reaches(me.Address, bar.Side, bar.Wrist);
         switch(bar.Stage) {
             case 0:                                          // the hand to it, and you
@@ -148,7 +148,7 @@ public sealed partial class Plugin {
             case 1:                                          // up with it
                 if(!p.Placed) { To(2); break; }
                 // (in the grip it's in: how, known by now - else as any is)
-                if(on && arm is { Form: { } form } && !grips.Ready(RpCupHow(p), form, arm.HandLength * arm.WorldScale, p.Size, p.Rig.Anchor.Z) && waited < 1.5) break;
+                if(on && arm is { Form: { } form } ready && !grips.Ready(RpCupHow(p), form, ready.HandLength * ready.WorldScale, p.Size, p.Rig.Anchor.Z) && waited < 1.5) break;
                 if(on) (bar.Hand, lean!.Going) = (lean, true);
                 if(on || waited > .05) { RpTakeUp(item, bar.Side, on); if(p.Placed && ++bar.Tries > 4) To(9); else if(!p.Placed) To(2); }
                 break;

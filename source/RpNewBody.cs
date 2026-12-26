@@ -45,7 +45,7 @@ public sealed partial class Plugin {
             if(!item.P.Placed) (item.Shown, item.There, item.Over) = (false, 0, 1);
             item.Resize = true;
         }
-        for(var side = 0; side < 2; side++) rpArms.Remove((who, side));
+        RpForgetArms(who);
         propEffects.Forget(who);
         propFaces.Forget(who);
         rpHeadDrawn.Remove(who);

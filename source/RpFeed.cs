@@ -117,7 +117,7 @@ public sealed partial class Plugin {
     /// <summary>(The scene asks) how hard the hand that has it would have it there so, with that side of it that way - leant over to it, if it's
     /// further than the arm goes. (What the table of arms says at once: near enough to choose by.)</summary>
     private (float Cost, Vector3 Wrist, Vector3 Fingers, Vector3 Palm)? RpStrain(Prop p, SlappyProps.Pose there, Vector3 way, bool rough) {
-        if(p.Side is not { } hand || !rpArms.TryGetValue(((nint)p.Owner, RpSide(hand)), out var arm) || arm.Form == null || arm.Length < .01f || !Root((nint)p.Owner, out var rootAt, out var rootTurn, out var rootScale)) return null;
+        if(p.Side is not { } hand || RpArmOf((nint)p.Owner, RpSide(hand)) is not { } arm || arm.Form == null || arm.Length < .01f || !Root((nint)p.Owner, out var rootAt, out var rootTurn, out var rootScale)) return null;
         var outward = RpSide(hand) == 0 ? 1f : -1f;
         var scale = MathF.Max(rootScale.Y, .05f);
         var frame = Quaternion.Normalize(rootTurn * arm.Heading);
@@ -139,7 +139,7 @@ public sealed partial class Plugin {
         var from = far > 1e-4f ? w * (1 - lean / far) : w;
         // (from how the arm is now: it goes over to what's near that, as RpBringing has it)
         Span<float> q = stackalloc float[HandPlace.Joints];
-        ReadOnlySpan<float> now = RpCarries(p) && arm.Carry is { } c ? c.Motion.Now : arm.Placed.Arm.Now;
+        var now = RpArmAngles((nint)p.Owner, RpSide(hand), RpCarries(p));
         var cost = PropMotion.Solve(HandPlace.Shoulder + from * toTable, f, n, now, .12f, q, rough);
         var bent = RpBringing.Folded(q, HandPlace.Shoulder + from * toTable, f);
         cost += RpBringing.FoldCost(bent) + MathF.Max(0, bent - 30) + 60 * lean;

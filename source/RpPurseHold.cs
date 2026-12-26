@@ -115,9 +115,9 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Where on the arm its strap's middle is: on top of it, near the elbow - or by the hand -, its front ahead.</summary>
-    private bool RpCrookAt(nint who, int side, RpArm arm, Prop p, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, out Vector3 at, out Quaternion turn) {
+    private bool RpCrookAt(nint who, int side, ArmJoints joints, Prop p, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, out Vector3 at, out Quaternion turn) {
         (at, turn) = (default, Quaternion.Identity);
-        if(!RpForearm(who, side, arm, out var elbowNow, out var wristNow)) return false;
+        if(!RpForearm(who, side, joints, out var elbowNow, out var wristNow)) return false;
         Vector3 World(Vector3 model) => rootAt + Vector3.Transform(model * rootScale, rootTurn);
         Vector3 elbow = World(elbowNow), wrist = World(wristNow);
         var way = wrist - elbow;
@@ -134,13 +134,13 @@ public sealed partial class Plugin {
     /// <summary>Half how thick the arm is there. Nobody's looked yet: as thick as an arm so long is.</summary>
     private float RpArmThick(nint who, int side, Prop p, float scale) {
         if(rpPurseBodies.TryGetValue(who, out var body)) return (RpOnWrist(p) ? body.Wrist : body.Fore)[side] * MathF.Max(scale, .05f);
-        return (RpOnWrist(p) ? RpPurseUsual.Wrist : RpPurseUsual.Fore)[side] * (rpArms.TryGetValue((who, side), out var arm) && arm.Length > .01f ? arm.Length * MathF.Max(scale, .05f) / HandPlace.Arm : 1);
+        return (RpOnWrist(p) ? RpPurseUsual.Wrist : RpPurseUsual.Fore)[side] * (RpArmOf(who, side) is { } arm && arm.Length > .01f ? arm.Length * MathF.Max(scale, .05f) / HandPlace.Arm : 1);
     }
 
     /// <summary>Their forearm, elbow to wrist (model): as it's been posed - or as something else has it just now.</summary>
-    private unsafe bool RpForearm(nint who, int side, RpArm arm, out Vector3 elbow, out Vector3 wrist) {
-        (elbow, wrist) = (arm.Joints.Elbow, arm.Joints.Wrist);
-        if(renderFrame - arm.Joints.Frame <= 1) return true;
+    private unsafe bool RpForearm(nint who, int side, ArmJoints joints, out Vector3 elbow, out Vector3 wrist) {
+        (elbow, wrist) = (joints.Elbow, joints.Wrist);
+        if(renderFrame - joints.Frame <= 1) return true;
         var pose = Pose(who, out _);
         if(pose == null) return false;
         var body = HandBody(who);

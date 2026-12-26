@@ -92,13 +92,13 @@ public sealed partial class Plugin {
 
     /// <summary>A hand of yours on something, and its elbow: the hand slid along what it's on, the elbow swung about it.</summary>
     private void LeanHandHandles(nint who, int side) {
-        if(!leans.TryGetValue((who, side), out var lean) || lean.Going || !rpArms.TryGetValue((who, side), out var arm) || renderFrame - arm.Joints.Frame > 3 || footDrag != null) return;
+        if(!leans.TryGetValue((who, side), out var lean) || lean.Going || RpArmOf(who, side) is not { } arm || renderFrame - arm.Joints.Frame > 3 || footDrag != null) return;
         if(elbowDrag == null && lean.Bar == 0) LeanHandHandle(who, side, lean, arm);
         if(leanSide >= 0) return;
         if(ElbowHandle("lean", who, side, arm.Joints with { Swing = lean.Elbow != 0 ? lean.Elbow : lean.Swing, Room = null }, lean.Elbow, false, out var swing)) lean.Elbow = swing;
     }
 
-    private void LeanHandHandle(nint who, int side, LeanHand lean, RpArm arm) {
+    private void LeanHandHandle(nint who, int side, LeanHand lean, in RpArmView arm) {
         if(signGizmoBusy) return;
         var world = arm.WristWorld + arm.FingersWorld * (.5f * arm.HandLength * arm.WorldScale);
         if(!GameGui.WorldToScreen(world, out var at)) return;

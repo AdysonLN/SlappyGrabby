@@ -331,7 +331,7 @@ public sealed partial class Plugin {
     private void RpDragStep(Vector3 camera, Vector3 way, float dt) {
         if(rpDragged is not { } drag) return;
         if(!props.Find(drag.Id, out var item) || SelfActor() is not { } me || item.P.Owner != me.Address || item.P.Side is not { } hand || RpSide(hand) != drag.Side ||
-           !rpArms.TryGetValue((me.Address, drag.Side), out var arm)) { rpDragged = null; return; }
+           RpArmOf(me.Address, drag.Side) is not { } arm) { rpDragged = null; return; }
         if(drag.Goes || !ImGui.IsMouseDown(ImGuiMouseButton.Left)) {
             // (back to where it's held, softly)
             var left = drag.Move * MathF.Exp(-dt * 7);

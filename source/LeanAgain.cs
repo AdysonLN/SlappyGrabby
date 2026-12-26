@@ -50,8 +50,9 @@ public sealed partial class Plugin {
                 cup.P.AsGripped = was.Grip;
                 (rpBar, bar.Stage, bar.Since, bar.Tries) = (bar, 5, clock.Elapsed.TotalSeconds, 0);
             }
-            (was.On.Going, was.On.GoneFor, was.On.FarFor, was.On.Loose) = (false, 0, 0, null);
-            if(!rpArms.TryGetValue((me, side), out var arm) || arm.Weight <= 0) was.On.Shown = false;   // (from beside it, onto it)
+            (was.On.Going, was.On.GoneFor, was.On.FarFor) = (false, 0, 0);
+            was.On.ForgetLift();
+            if(RpArmWeight(me, side) is null or <= 0) was.On.Shown = false;   // (from beside it, onto it)
             leans[(me, side)] = was.On;
         }
     }

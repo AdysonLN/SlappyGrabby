@@ -50,7 +50,7 @@ namespace SlappyProps {
 namespace GrabbySlappy {
     public sealed partial class Plugin {
         /// <summary>How hard an arm has a prop so, its hand round it whichever way is easiest; how far its wrist's bent then (degrees).</summary>
-        private float RpHardship(RpArm arm, Prop p, RpGripped hold, SlappyProps.Pose goal, Vector3 shoulder, Quaternion frame, float outward, float scale, int turns, out float bent, Span<float> best = default, bool rough = false) {
+        private float RpHardship(in RpArmView arm, Prop p, RpGripped hold, SlappyProps.Pose goal, Vector3 shoulder, Quaternion frame, float outward, float scale, int turns, out float bent, Span<float> best = default, bool rough = false) {
             var back = Quaternion.Inverse(frame);
             Vector3 Own(Vector3 way) => PlacedHands.OwnSide(Vector3.Transform(way, back), outward);
             var grip = Own(goal.At - shoulder);
@@ -88,10 +88,10 @@ namespace GrabbySlappy {
 
         /// <summary>(The scene's asking) which of these ways this one's hand has it easiest.</summary>
         private int RpEasiest(Prop p, SlappyProps.Pose[] ways) {
-            if(p.Side is not { } hand || !rpArms.TryGetValue(((nint)p.Owner, RpSide(hand)), out var arm) || arm.Form is not { } form || arm.Length < .01f || arm.ShoulderWorld == Vector3.Zero || !Root((nint)p.Owner, out _, out _, out var rootScale)) return -1;
+            if(p.Side is not { } hand || RpArmOf((nint)p.Owner, RpSide(hand)) is not { } arm || arm.Form is not { } form || arm.Length < .01f || arm.ShoulderWorld == Vector3.Zero || !Root((nint)p.Owner, out _, out _, out var rootScale)) return -1;
             var scale = MathF.Max(rootScale.Y, .05f);
             // (that hand's on something else still: as it'll have this)
-            var hold = arm.Hold is { } has && arm.Type == RpArmType(p) ? has : grips.WhenReady(RpHowOf(p), form, arm.HandLength * scale, p.Size, p.Rig.Anchor.Z);
+            var hold = RpArmGrip((nint)p.Owner, RpSide(hand), RpArmType(p)) ?? grips.WhenReady(RpHowOf(p), form, arm.HandLength * scale, p.Size, p.Rig.Anchor.Z);
             if(hold == null) return -1;
             var (best, least) = (0, float.MaxValue);
             for(var i = 0; i < ways.Length; i++) {

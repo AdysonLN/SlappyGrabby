@@ -77,7 +77,7 @@ public sealed partial class Plugin {
         bool Rests(int side) => leans.TryGetValue((me, side), out var on) && !on.Going;
         for(var side = 0; side < 2; side++) {
             if(!RpFreeHand(me, side) || Rests(side) && !Rests(1 - side) && RpFreeHand(me, 1 - side)) continue;
-            var from = rpArms.TryGetValue((me, side), out var arm) && arm.Length > .01f && Root(me, out var rootAt, out var rootTurn, out var rootScale) ? rootAt + Vector3.Transform(arm.Shoulder * rootScale, rootTurn)
+            var from = RpArmOf(me, side) is { } arm && arm.Length > .01f && Root(me, out var rootAt, out var rootTurn, out var rootScale) ? rootAt + Vector3.Transform(arm.Shoulder * rootScale, rootTurn)
                 : Root(me, out rootAt, out rootTurn, out _) ? rootAt + Vector3.Transform(new Vector3(side == 0 ? .2f : -.2f, 1.2f, 0), rootTurn) : at;
             var far = Vector3.Distance(from, at);
             if(far < near) (near, best) = (far, side);
