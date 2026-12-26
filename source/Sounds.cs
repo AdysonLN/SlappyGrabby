@@ -68,8 +68,7 @@ public sealed partial class Plugin {
 
     /// <summary>Every frame (UI): what was asked for, started.</summary>
     private void UpdateSounds() {
-        UpdateSoundReverb();
-        sounds.SoundDeviceWatch();
+        sounds.Step(ReverbAsSet());
         UpdateSoundHush();
         SweepPairAudio();
         while(soundQueue.TryDequeue(out var s)) {
@@ -77,20 +76,25 @@ public sealed partial class Plugin {
                 if(AllowSound(s.Source, out var channel))
                     StartSound(s.Name, s.At, s.Volume, s.Offset, s.Fx, s.Voice, s.Far, channel);
             }
-            catch(Exception ex) { sounds.SoundFailed(ex); }
+            catch(Exception ex) { SoundFailed(ex); }
         }
         while(demoQueue.TryDequeue(out var d)) {
-            if(sounds.soundHush.Se) continue;
+            if(sounds.Hush.Se) continue;
             try {
                 if(AllowSound(d.Source, out var channel))
                     StartClip(d.Clip, d.At, d.Volume, 0f, d.Fx, false, d.Far, channel);
             }
-            catch(Exception ex) { sounds.SoundFailed(ex); }
+            catch(Exception ex) { SoundFailed(ex); }
         }
     }
 
+    /// <summary>One couldn't be played: said once each time.</summary>
+    private void SoundFailed(Exception ex) {
+        if(sounds.Failed()) Log.Error(ex, "Sound playback failed - tried again in a few seconds.");
+    }
+
     private void StartSound(string name, Vector3? at, float volume, float offset, bool fx, bool voice, float? far, PairChannel? channel) {
-        if(voice ? sounds.soundHush.Voice : sounds.soundHush.Se) return;   // (tabbed out, and the game's quiet there too: not played at all)
+        if(voice ? sounds.Hush.Voice : sounds.Hush.Se) return;   // (tabbed out, and the game's quiet there too: not played at all)
         var clip = SoundClip(name);
         if(clip == null) return;
         StartClip(clip, at, volume, offset, fx, voice, far, channel);
@@ -98,8 +102,7 @@ public sealed partial class Plugin {
 
     /// <summary>A clip played: <paramref name="far"/> - heard up to this far from the camera (null: as set, Sound).</summary>
     private void StartClip(float[] clip, Vector3? at, float volume, float offset, bool fx, bool voice, float? far, PairChannel? channel) {
-        if(!sounds.EnsureSoundOut()) return;
-        UpdateSoundReverb();   // (one just opened: as set, before anything goes in)
+        if(!sounds.Ready) return;
         var gain = volume * config.SoundVolume * GameSoundVolume(voice);
         var pan = 0f;
         float? heard = null;
@@ -126,18 +129,17 @@ public sealed partial class Plugin {
         if(gain <= 0.001f) return;
         // (the room: duller and more reverb further off - the DPS impacts, or every sound)
         var (smooth, send) = fx || (config.SfxAll && config.RoomEcho) ? SoundRoom(heard) : (1f, 0f);
-        sounds.soundMixer!.AddMixerInput(new SoundVoice(clip, (int)(offset * SoundRate), gain, pan, sounds.soundHush, voice, smooth, channel));
-        if(send > 0f && sounds.soundReverb is { } reverb && reverb.Wet > 0f) reverb.Input.AddMixerInput(new SoundSend(clip, (int)(offset * SoundRate), gain * send, smooth, sounds.soundHush, voice, channel));
+        sounds.Play(clip, offset, gain, pan, voice, smooth, send, channel);
     }
 
     // ---- tabbed out: as the game's own sound does (System Configuration, Sound: play sounds while window is inactive)
     /// <summary>Every frame (UI): the game not in front, and it keeps its master or this kind of sound quiet when it isn't
     /// (its own boxes, ticked: played in the background) - ours quiet too, the ones already playing as well.</summary>
     private void UpdateSoundHush() {
-        if(GameInFront()) { sounds.soundHush.Se = sounds.soundHush.Voice = false; return; }
+        if(GameInFront()) { sounds.Hush.Se = sounds.Hush.Voice = false; return; }
         var master = GameSoundsAlways("IsSoundAlways");
-        sounds.soundHush.Se = !master || !GameSoundsAlways("IsSoundSeAlways");
-        sounds.soundHush.Voice = !master || !GameSoundsAlways("IsSoundVoiceAlways");
+        sounds.Hush.Se = !master || !GameSoundsAlways("IsSoundSeAlways");
+        sounds.Hush.Voice = !master || !GameSoundsAlways("IsSoundVoiceAlways");
     }
 
     /// <summary>One of the game's "play while inactive" boxes ticked - yes if it can't be read.</summary>

@@ -20,15 +20,9 @@ public sealed partial class Plugin {
         return (Math.Clamp(smooth, 0.01f, 1f), send);
     }
 
-    /// <summary>Every frame (UI): the reverb's settings as they're set now.</summary>
-    private void UpdateSoundReverb() {
-        if(sounds.soundReverb is not { } r) return;
-        r.Wet = Math.Clamp(config.SfxReverb, 0f, 1.5f);
-        r.Room = Math.Clamp(config.SfxRoom, 0f, 1f);
-        r.Damp = Math.Clamp(config.SfxDamp, 0f, 1f);
-        r.Width = Math.Clamp(config.SfxWidth, 0f, 1f);
-        r.PreDelay = (int)(Math.Clamp(config.SfxPreDelayMs, 0f, 100f) * SoundRate / 1000f);
-    }
+    /// <summary>The reverb as it's set now.</summary>
+    private ReverbSet ReverbAsSet() => new(Math.Clamp(config.SfxReverb, 0f, 1.5f), Math.Clamp(config.SfxRoom, 0f, 1f), Math.Clamp(config.SfxDamp, 0f, 1f),
+        Math.Clamp(config.SfxWidth, 0f, 1f), (int)(Math.Clamp(config.SfxPreDelayMs, 0f, 100f) * SoundRate / 1000f));
 
     /// <summary>The dev window's Sound FX tab.</summary>
     internal bool DrawSoundFx() {

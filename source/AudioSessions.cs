@@ -123,6 +123,21 @@ internal static class AudioSessions {
         return found ?? (oursActive ? ours : string.Empty);
     }
 
+    /// <summary>The device our sounds belong on, the game's own - empty: the Windows default - and whether they have to leave the one they're on
+    /// (empty: not known). Throws only if the devices can't be read at all.</summary>
+    internal static (string Device, bool Leave) WhereTo(string ours) {
+        // (Wine / Proton: its audio lacks what's needed to look - and Linux's own sound moves us with the game anyway)
+        if(RunningOnWine) return (string.Empty, false);
+        var controllers = ControllerSoundDevices();
+        var wanted = FindGameSoundDevice(ours, controllers);
+        if(ours.Length == 0) return (wanted, false);
+        // (playing on a controller already - an older build followed the game onto it: off it)
+        if(controllers.Contains(ours)) return (wanted, true);
+        if(wanted.Length == 0 || wanted == ours) return (wanted, false);
+        if(LoggingOn) Log.Debug("[sound] the game's sound moved to another device - following it");
+        return (wanted, true);
+    }
+
     // (a game controller's own audio - a DualSense's speaker and haptics, an Xbox pad's headset jack: the game plays
     // there too, but it's not where its sound is - never followed)
     private static readonly string[] ControllerWords = { "wireless controller", "dualsense", "dualshock", "controller", "xbox", "gamepad", "haptic" };

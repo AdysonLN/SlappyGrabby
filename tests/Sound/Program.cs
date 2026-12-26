@@ -1,0 +1,42 @@
+global using static GrabbySlappy.SoundEngine;   // (as source/Globals.cs has it)
+using System;
+using System.Diagnostics;
+using System.Threading;
+
+namespace GrabbySlappy.Tests;
+
+//   dotnet run              the checks
+//   dotnet run -- device    this PC's own output opened a few times, silent, and how long that takes
+internal static class Program {
+    private static int failed;
+
+    internal static void Check(string what, bool right, object? saw = null) {
+        Console.WriteLine($"{(right ? "ok  " : "FAIL")} {what}{(right || saw == null ? "" : $": {saw}")}");
+        if(!right) failed++;
+    }
+
+    /// <summary>Asked again till it's so (what's done on another thread): ten seconds at most.</summary>
+    internal static bool Soon(Func<bool> so) => SpinWait.SpinUntil(so, 10_000);
+
+    private static int Main(string[] args) {
+        if(args is ["device"]) { Device(); return 0; }
+        OutputCases.Run();
+        Console.WriteLine(failed == 0 ? "all right" : $"{failed} failed");
+        return failed;
+    }
+
+    private static void Device() {
+        for(var i = 0; i < 5; i++)
+            foreach(var (name, way) in new (string, SoundOutput.Way)[] { ("low delay", SoundOutput.LowDelay), ("plain", SoundOutput.Plain) }) {
+                var clock = Stopwatch.StartNew();
+                try {
+                    var output = new SoundOutput(way, string.Empty);
+                    var opened = clock.Elapsed.TotalMilliseconds;
+                    Thread.Sleep(200);
+                    clock.Restart();
+                    output.LetGo();
+                    Console.WriteLine(FormattableString.Invariant($"{name}: opened in {opened:0.0} ms, let go of in {clock.Elapsed.TotalMilliseconds:0.0} ms"));
+                } catch(Exception ex) { Console.WriteLine($"{name}: {ex.Message}"); }
+            }
+    }
+}

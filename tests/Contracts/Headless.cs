@@ -95,6 +95,8 @@ internal sealed class Headless {
         StopNote();
         it.Plugin = Activator.CreateInstance(PluginType)!;
         it.Set("warmStop", true);   // (nothing here is in a hurry)
+        // (no output of this PC's opened for it: there's no way to any)
+        if(Field(PluginType, "sounds")?.GetValue(it.Plugin) is { } sounds && Field(sounds.GetType(), "ways") is { } ways) ways.SetValue(sounds, Array.CreateInstance(ways.FieldType.GetElementType()!, 0));
         // (one from before SettingsStore.cs has them itself)
         it.Settings = Field(PluginType, "mainConfig") is { } own ? own.GetValue(it.Plugin)! : Field(Dll.GetType("GrabbySlappy.SettingsStore", true)!, "Mine")!.GetValue(it.Get("store"))!;
         return it;

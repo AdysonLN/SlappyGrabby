@@ -37,6 +37,8 @@ internal sealed class SoundReverb : ISampleProvider {
     public volatile float Wet, Room = 0.5f, Damp = 0.5f, Width = 1f;
     public volatile int PreDelay;
 
+    internal void Set(ReverbSet to) => (Wet, Room, Damp, Width, PreDelay) = to;
+
     private static readonly int[] CombTuning = { 1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617 };
     private static readonly int[] PassTuning = { 556, 441, 341, 225 };
     private const int Spread = 23;
@@ -103,3 +105,6 @@ internal sealed class SoundReverb : ISampleProvider {
         }
     }
 }
+
+/// <summary>How the reverb sounds: how much of it, how big the room, how dull its tail, how wide, and how long till it answers (samples).</summary>
+internal readonly record struct ReverbSet(float Wet, float Room, float Damp, float Width, int PreDelay);

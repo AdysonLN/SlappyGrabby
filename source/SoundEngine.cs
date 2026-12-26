@@ -1,143 +1,130 @@
 using System;
-using System.Diagnostics;
 using System.Threading;
+using System.Threading.Tasks;
 using NAudio.Wave;
-using NAudio.Wave.SampleProviders;
 
 namespace GrabbySlappy;
 
-/// <summary>What plays our sounds: the output, what's mixed into it, the clips. What is played, how loud and whose settings those are: Sounds.cs.</summary>
-internal sealed class SoundEngine(Stopwatch clock, SoundClips clips) {
-    internal readonly SoundClips Clips = clips;
-    private IWavePlayer? soundOut;
-    private volatile bool soundOutStopped;     // (the device changed or went away: opened again on the next sound)
-    private string soundDeviceId = string.Empty;          // (the device our sounds go to now - none: the plain output)
-    private volatile string soundDeviceWanted = string.Empty;   // (the device the game's sound is on, as last found)
-    private double soundDeviceCheckedAt = -10;
-    private volatile bool soundDeviceChecking;
-    private readonly Retry soundDeviceRest = new();   // (looking for the game's device failed: left alone for a while)
-    internal MixingSampleProvider? soundMixer;
-    internal SoundReverb? soundReverb;
+/// <summary>What plays our sounds: the output, what's mixed into it, the clips. What is played, how loud and whose settings those are: Sounds.cs.
+/// The output is looked for, opened and let go of beside the frames (it takes as long as the driver likes); all of this class is the game's
+/// thread's, and what's done elsewhere is handed over in Step. No game in here (tests/Sound).</summary>
+/// <param name="now">Seconds.</param>
+/// <param name="where">(Beside the frame) which device the game's sound is on, told the one ours is on (empty: none, or not known) - and whether ours has to leave that.</param>
+/// <param name="say">Something didn't work: what, and what was thrown. Any thread.</param>
+/// <param name="ways">The ways to an output, the best first.</param>
+internal sealed class SoundEngine(Func<double> now, SoundClips clips, Func<string, (string Device, bool Leave)> where, Action<string, Exception> say, params SoundOutput.Way[] ways) {
     internal const int SoundRate = 44100;
+    internal readonly SoundClips Clips = clips;
 
-    /// <summary>One couldn't be played: the output closed, and opened anew a few seconds on (EnsureSoundOut). Said once each time.</summary>
-    internal void SoundFailed(Exception ex) {
-        var now = clock.Elapsed.TotalSeconds;
-        if(soundOutFailedAt >= 0 && now - soundOutFailedAt < SoundAgainAfter) return;
-        soundOutFailedAt = now;
-        Log.Error(ex, $"Sound playback failed - tried again in {SoundAgainAfter} s.");
-        StopSounds();
-    }
-
-    internal readonly SoundHush soundHush = new();
+    private const double AgainAfter = 5, LookEvery = 3, WaitForLook = 1;   // (seconds)
+    private readonly SoundOutput.Way[] ways = ways;
+    private SoundOutput? output;   // (whole, or not there)
+    private Task<SoundOutput?>? opening;
+    private readonly Retry rest = new(AgainAfter, AgainAfter);   // (none could be opened, or it failed: left alone for a while)
+    private bool said;   // (that none could be opened: once, till one plays for a while)
+    private sealed record Found(string Ours, string Device, bool Leave, Exception? Failed = null);
+    private Task<Found>? looking;
+    private double lookedAt = double.NegativeInfinity;
+    private readonly Retry lookRest = new();
+    private string device = string.Empty;   // (the one the game's sound is on, as last found - empty: the default)
 
     /// <summary>Which sounds are silent right now - read by the sounds already playing too (on the output's thread).</summary>
+    internal readonly SoundHush Hush = new();
     internal sealed class SoundHush {
         public volatile bool Se, Voice;
     }
 
-    /// <summary>Every few seconds (off the game's thread): which output the game's own sound is on - our sounds go there
-    /// too. Moved since (the Windows default switched, or the game set to another device in Windows' per-app settings):
-    /// opened again there on the next sound.</summary>
-    internal void SoundDeviceWatch() {
-        // (Wine / Proton: its audio lacks what's needed to look - and Linux's own sound moves us with the game anyway)
-        if(AudioSessions.RunningOnWine) return;
-        var now = clock.Elapsed.TotalSeconds;
-        if(now - soundDeviceCheckedAt < 3 || soundDeviceChecking || soundDeviceRest.Rests(now)) return;
-        soundDeviceCheckedAt = now;
-        soundDeviceChecking = true;
-        var current = soundDeviceId;
-        Background.Run("game's sound device", _ => {
-            try {
-                var controllers = AudioSessions.ControllerSoundDevices();
-                var wanted = AudioSessions.FindGameSoundDevice(current, controllers);
-                soundDeviceWanted = wanted;
-                // (playing on a controller already - an older build followed the game onto it: off it)
-                if(soundOut != null && current.Length > 0 && controllers.Contains(current)) soundOutStopped = true;
-                else if(soundOut != null && current.Length > 0 && wanted.Length > 0 && wanted != current) {
-                    if(LoggingOn) Log.Debug($"[sound] the game's sound moved to another device - following it");
-                    soundOutStopped = true;
-                }
-            } catch(Exception ex) {
-                soundDeviceWanted = string.Empty;   // (the default device meanwhile)
-                Log.Warning($"[sound] couldn't look for the game's output ({ex}) - the default device for {soundDeviceRest.Failed(clock.Elapsed.TotalSeconds):0} s");
-            } finally { soundDeviceChecking = false; }
-        });
+    /// <summary>There's an output to play on. What's asked for while there's none isn't played later either.</summary>
+    internal bool Ready => output != null;
+
+    /// <summary>Every frame: an output open, and on the device the game's sound is on. (It's opened before anything is asked for: the first sound
+    /// would be lost to the opening.)</summary>
+    internal void Step(ReverbSet reverb) {
+        var at = now();
+        TakeFound(at);
+        if(looking == null && at - lookedAt >= LookEvery && !lookRest.Rests(at)) {
+            lookedAt = at;
+            looking = Look(output?.Device ?? string.Empty);
+        }
+        if(output is { Stopped: true } gone) {
+            // (the device went away. Within a few seconds of opening: it's no good now)
+            if(at - gone.Since < AgainAfter) rest.Failed(at);
+            Drop(at);
+        }
+        if(output == null) TakeOpened(at);
+        if(output == null && opening == null && !rest.Rests(at) && (looking == null || at - lookedAt > WaitForLook)) opening = Open(device, said);
+        output?.Reverb.Set(reverb);
     }
 
-    private const int SoundAgainAfter = 5;   // (seconds)
-    private double soundOutFailedAt = -1;   // (no output could be opened, or it failed, last: when - tried again a few seconds on)
+    private Task<Found> Look(string ours) => Background.Run("game's sound device", _ => {
+        try { var (to, leave) = where(ours); return new Found(ours, to, leave); }
+        catch(Exception ex) { return new Found(ours, string.Empty, false, ex); }   // (the default device meanwhile)
+    });
 
-    /// <summary>The output open - false: there's none to open now (headphones off, say).</summary>
-    internal bool EnsureSoundOut() {
-        if(soundOut != null && !soundOutStopped) return true;
-        if(soundOutFailedAt >= 0 && clock.Elapsed.TotalSeconds - soundOutFailedAt < SoundAgainAfter) return false;
-        if(soundOut != null) StopSounds();
-        soundOutStopped = false;
-        soundMixer = new MixingSampleProvider(WaveFormat.CreateIeeeFloatWaveFormat(SoundRate, 2)) { ReadFully = true };
-        soundReverb = new SoundReverb();
-        soundMixer.AddMixerInput(soundReverb);
-        // (the low-delay way: one shared stream on the default device, ~30 ms - the old output lagged a tenth of a second
-        // behind the hit. Mixed at the device's own rate, so Windows needn't convert it. Can't be opened: the old way)
-        // (on the device the game's sound is on - found every few seconds; not found yet: the Windows default)
-        try {
-            using var devices = new NAudio.CoreAudioApi.MMDeviceEnumerator();
-            NAudio.CoreAudioApi.MMDevice? device = null;
-            var wanted = soundDeviceWanted;
-            if(wanted.Length > 0) {
-                try { device = devices.GetDevice(wanted); if(device.State != NAudio.CoreAudioApi.DeviceState.Active) device = null; } catch(Exception) { device = null; }
-            }
-            device ??= devices.GetDefaultAudioEndpoint(NAudio.CoreAudioApi.DataFlow.Render, NAudio.CoreAudioApi.Role.Multimedia);
-            soundDeviceId = device.ID;
-            var rate = device.AudioClient.MixFormat.SampleRate;
-            ISampleProvider feed = soundMixer;
-            if(rate > 0 && rate != SoundRate) feed = new WdlResamplingSampleProvider(feed, rate);
-            StartOut(new WasapiOut(device, NAudio.CoreAudioApi.AudioClientShareMode.Shared, true, 30), feed);
-            return true;
-        } catch(Exception ex) {
-            Log.Warning($"[sound] low-delay output couldn't open ({ex}) - the plain one used");
-        }
-        soundDeviceId = string.Empty;
-        try {
-            StartOut(new WaveOutEvent { DesiredLatency = 90, NumberOfBuffers = 3 }, soundMixer);
-            return true;
-        } catch(Exception ex) {
-            if(soundOutFailedAt < 0) Log.Warning($"[sound] no output could be opened ({ex}) - tried again every few seconds");
-            soundOutFailedAt = clock.Elapsed.TotalSeconds;
-            StopSounds();
-            return false;
-        }
+    private void TakeFound(double at) {
+        if(looking is not { IsCompleted: true } done) return;
+        looking = null;
+        if(!done.IsCompletedSuccessfully) return;   // (unloading)
+        var found = done.Result;
+        device = found.Device;
+        if(found.Failed is { } ex) say(FormattableString.Invariant($"couldn't look for the game's output - the default device for {lookRest.Failed(at):0} s"), ex);
+        if(found.Leave && output?.Device == found.Ours) Drop(at);
     }
 
-    /// <summary>This output is ours from before it plays: one that stops by itself right away was missed, and stayed open and silent. (It stops
-    /// on a thread of its own.) Stopped within a few seconds: it's no good now, and left alone for as long as one that couldn't be opened.</summary>
-    private void StartOut(IWavePlayer player, ISampleProvider feed) {
-        var from = clock.Elapsed.TotalSeconds;
-        soundOutStopped = false;
-        soundOut = player;
-        player.PlaybackStopped += (_, _) => {
-            if(!ReferenceEquals(soundOut, player)) return;
-            var now = clock.Elapsed.TotalSeconds;
-            if(now - from < SoundAgainAfter) soundOutFailedAt = now;
-            soundOutStopped = true;
-        };
-        try {
-            player.Init(feed);
-            player.Play();
-        } catch(Exception) {
-            soundOut = null;
-            try { player.Dispose(); } catch(Exception) { }
-            throw;
+    private Task<SoundOutput?> Open(string to, bool quiet) => Background.Run("sound output", _ => {
+        foreach(var way in ways)
+            try { return new SoundOutput(way, to); }
+            catch(Exception ex) { if(!quiet) say(way == ways[^1] ? "no output could be opened - tried again every few seconds" : "low-delay output couldn't open - the plain one used", ex); }
+        return null;
+    });
+
+    private void TakeOpened(double at) {
+        if(opening is not { IsCompleted: true } done) return;
+        opening = null;
+        if(done.IsCompletedSuccessfully && done.Result is { } made) {
+            made.Since = at;
+            output = made;
+            return;
         }
-        if(!soundOutStopped) soundOutFailedAt = -1;
+        said = true;
+        rest.Failed(at);
     }
 
-    internal void StopSounds() {
-        var player = soundOut;
-        soundOut = null;   // (first: stopped by us isn't stopped by itself)
-        try { player?.Stop(); player?.Dispose(); } catch(Exception) { }
-        soundMixer = null;
-        soundReverb = null;
+    private void Drop(double at) {
+        if(output is not { } old) return;
+        output = null;
+        if(at - old.Since >= AgainAfter) said = false;
+        Background.Surely("sound output let go of", old.LetGo);
+    }
+
+    /// <summary>A clip played, from this many seconds into it.</summary>
+    /// <param name="smooth">How much of its highs are left (1: all).</param>
+    /// <param name="send">How much of it goes into the reverb.</param>
+    internal void Play(float[] clip, float from, float gain, float pan, bool voice, float smooth, float send, PairChannel? channel) {
+        if(output is not { } to) return;
+        var start = (int)(from * SoundRate);
+        to.Mixer.AddMixerInput(new SoundVoice(clip, start, gain, pan, Hush, voice, smooth, channel));
+        if(send > 0f && to.Reverb.Wet > 0f) to.Reverb.Input.AddMixerInput(new SoundSend(clip, start, gain * send, smooth, Hush, voice, channel));
+    }
+
+    /// <summary>Something couldn't be played: the output let go of, and opened anew a few seconds on. False: it's resting for that already.</summary>
+    internal bool Failed() {
+        var at = now();
+        if(rest.Rests(at)) return false;
+        rest.Failed(at);
+        Drop(at);
+        return true;
+    }
+
+    /// <summary>Unloading: the output let go of, and the one being opened as soon as it is.</summary>
+    internal void Stop() {
+        var (last, begun) = (output, opening);
+        output = null;
+        opening = null;
+        Background.Surely("sound output let go of", () => {
+            last?.LetGo();
+            if(begun is { IsCompletedSuccessfully: true }) begun.Result?.LetGo();
+        }, begun);
     }
 
     /// <summary>One clip playing: mono into stereo, with its loudness and pan.</summary>
