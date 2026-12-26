@@ -28,6 +28,20 @@ internal sealed class OverlaySwap<T>(Action<T> handsOff, Action<T> letGo, Action
     internal bool Gone(TimeSpan most) => going.Wait(most);
 }
 
+/// <summary>The game's picture the hooks are for: addresses, compared and never read. (A display mode or a tool that comes between can put another one in its place.)</summary>
+/// <param name="Context">The device's own drawing context: another one, another device.</param>
+/// <param name="More">The same chain as its newer kind (IDXGISwapChain3), which has one more way to be resized. 0: it's an older one.</param>
+/// <param name="Targets">From here on the functions hooked: many chains share theirs.</param>
+internal sealed record OverlayChain(nint Context, nint Chain, nint More, nint Targets, nint Shown, nint Resized, nint ResizedMore) {
+    internal static readonly OverlayChain None = new(0, 0, 0, 0, 0, 0, 0);
+
+    /// <summary>What was made for this one can't be drawn with on the other.</summary>
+    internal bool OtherDevice(OverlayChain than) => Context != than.Context;
+    /// <summary>The hooks on this one's functions aren't called by the other.</summary>
+    internal bool OtherFunctions(OverlayChain than) =>
+        (Targets, Shown, Resized, ResizedMore) != (than.Targets, than.Shown, than.Resized, than.ResizedMore);
+}
+
 /// <summary>One limit for several waits, one after another: what's left of it.</summary>
 internal readonly struct OverlayLimit(TimeSpan most) {
     private readonly long till = Environment.TickCount64 + (long)most.TotalMilliseconds;

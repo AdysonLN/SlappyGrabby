@@ -117,6 +117,14 @@ internal static class OneHook {
             on.Set();
             Check("given back while a call's in it: that one goes on to the game's own", game.Join(5000) && got == 7, got);
         }
+        {
+            // (the picture's: the game goes over to other functions - Overlay.cs)
+            var (one, next) = (new Ours(), new Ours());
+            one.Ready(0);
+            one.Hook.Off();
+            Check("off one function, a new one on another: each goes on to its own, a call still in the first too", next.Ready(0) && next.Call() == 107 && one.Call() == 7 && one.Detour() == 107);
+            next.Hook.Off();
+        }
         Order(Check);
         {
             // (last: from then on none is made any more)

@@ -97,7 +97,7 @@ internal static partial class Program {
 
     private static void SourceSoftly() {
         var host = Read("Overlay.cs");
-        foreach(var name in new[] { "AtTargets", "Run", "Failed", "AtPresent", "OnResize", "BeforeResize" }) {
+        foreach(var name in new[] { "AtTargets", "Run", "Failed", "AtPresent", "OnResize", "OnResizeMore", "BeforeResize", "AfterResize", "Follow" }) {
             var body = Method(host, name);
             Check($"{name}: no wait in it, nothing disposed", body.Length > 0 && !Regexed(body, @"\.(Dispose|Drain|Gone|Wait)\((?!\))") && !body.Contains(".Dispose()"));
         }
@@ -114,6 +114,7 @@ internal static partial class Program {
         var h = Headless.Start();
         Try("a mesh the card can't take", BadMesh);
         Try("smoke that can't be set up", BadSmoke);
+        Try("another picture of the game's", OtherPicture);
         Try("a grip that can't be worked out", () => BadGrip(h));
     }
 
@@ -194,6 +195,48 @@ internal static partial class Program {
             pictures.SetValue(null, before);
             Marshal.Release(device);
         }
+    }
+
+    /// <summary>The game puts another swapchain in place of the one the hooks are on.</summary>
+    private static unsafe void OtherPicture() {
+        var one = new OverlayChain(1, 2, 2, 33, 8, 13, 39);
+        Check("another chain of the same kind: same device, same functions", one with { Chain = 5, More = 5 } is var next && !next.OtherDevice(one) && !next.OtherFunctions(one));
+        Check("another device", (one with { Context = 5 }).OtherDevice(one));
+        Check("any one of its functions another", new[] { one with { Targets = 5 }, one with { Shown = 5 }, one with { Resized = 5 }, one with { ResizedMore = 0 } }.All(o => o.OtherFunctions(one) && !o.OtherDevice(one)));
+
+        const int warp = 5;
+        Marshal.ThrowExceptionForHR(D3D11CreateDevice(0, warp, 0, 0, 0, 0, 7, out var device, 0, 0));
+        Type Of(string name) => Headless.Dll.GetType($"GrabbySlappy.{name}", true)!;
+        var type = Of("Overlay");
+        Func<bool> yes = () => true;
+        var overlay = type.GetConstructors(Headless.Any).Single(c => !c.IsStatic).Invoke([Activator.CreateInstance(Of("OverlayGate"), true), yes, yes, yes]);
+        FieldInfo Field(string name) => type.GetField(name, Headless.Any) ?? throw new MissingFieldException(name);
+        object Chain(nint context, nint chain, nint shown) => Of("OverlayChain").GetConstructors(Headless.Any).Single(c => c.GetParameters().Length == 7).Invoke([context, chain, chain, (nint)33, shown, (nint)13, (nint)39]);
+        var follow = type.GetMethods(Headless.Any).Single(m => m.Name == "Follow" && m.GetParameters().Length == 1);
+        bool Up() => (bool)type.GetProperty("Up", Headless.Any)!.GetValue(overlay)!;
+        Marshal.AddRef(device);   // (the renderer's own)
+        var make = Of("NativeGhostGpu").GetConstructors(Headless.Any).Single(c => c.GetParameters() is [var p] && p.ParameterType.Name == "ID3D11Device*");
+        var gpu = make.Invoke([Pointer.Box((void*)device, make.GetParameters()[0].ParameterType)]);
+        var renderer = Field("renderer").GetValue(overlay)!;
+        var held = renderer.GetType().GetField("Now", Headless.Any)!;
+        held.SetValue(renderer, gpu);
+        var hooks = Activator.CreateInstance(type.GetNestedType("Hooks", Headless.Any)!, true);
+        Field("hooks").SetValue(overlay, hooks);
+        Field("at").SetValue(overlay, Chain(1, 2, 8));
+        Field("backbufferAddress").SetValue(overlay, (nint)77);
+
+        var second = Chain(1, 3, 8);
+        follow.Invoke(overlay, [second]);
+        Check("another chain: on to it with the same hooks and the same drawing, its old picture forgotten",
+            Up() && ReferenceEquals(Field("at").GetValue(overlay), second) && ReferenceEquals(held.GetValue(renderer), gpu) && (nint)Field("backbufferAddress").GetValue(overlay)! == 0);
+        follow.Invoke(overlay, [Chain(1, 4, 9)]);
+        Check("...one with other functions: those hooks given back, others made the next time", !Up() && ReferenceEquals(held.GetValue(renderer), gpu));
+        Field("hooks").SetValue(overlay, hooks);
+        follow.Invoke(overlay, [Chain(6, 4, 9)]);
+        Check("...another device: the drawing's made anew, the hooks stay", Up() && held.GetValue(renderer) == null);
+        ((IDisposable)overlay).Dispose();
+        Check("...then unloaded", !Up());
+        Marshal.Release(device);
     }
 
     private static object Mesh(int points) {

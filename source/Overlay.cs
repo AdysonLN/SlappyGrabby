@@ -20,26 +20,40 @@ internal sealed unsafe class Overlay(OverlayGate picture, Func<bool> on, Func<bo
     private delegate void SetTargets(ID3D11DeviceContext* context, uint count, ID3D11RenderTargetView** targets, ID3D11DepthStencilView* depth);
     private delegate int Present(IDXGISwapChain* chain, uint sync, uint flags);
     private delegate int Resize(IDXGISwapChain* chain, uint count, uint width, uint height, DXGI_FORMAT format, uint flags);
+    private delegate int ResizeMore(nint chain, uint count, uint width, uint height, DXGI_FORMAT format, uint flags, uint* nodes, void** queues);
 
     private static readonly Guid Texture2DIid = new("6f15aaf2-d208-4e89-9ab4-489535d34f9c");
+    private static readonly Guid SwapChain3Iid = new("94d99bdb-f1f8-4ab0-b236-7da0170edab1");
     private readonly OverlaySlots slots = new();
-    private nint contextAddress, chainAddress;
+    private volatile OverlayChain at = OverlayChain.None;   // (changed by the game's thread, under the gate)
     private readonly object gate = new();
-    private readonly GameHook<SetTargets> setTargets = new("the picture's targets");
-    private readonly GameHook<Present> present = new("the picture shown");
-    private readonly GameHook<Resize> resize = new("the picture resized");
+    private Hooks? hooks;                                   // (the game's thread's)
     // (what it's drawn with. Done with: the game's own pictures are let go of at once - its resize fails while one's held - all else on another thread)
     private readonly OverlaySwap<NativeGhostGpu> renderer = new(gpu => gpu.ReleaseTargets(), gpu => gpu.Dispose(), ex => Log.Warning(ex, "[overlay] letting go of the drawing"));
     private readonly LatestJob<NativeGhostGpu> making = new(unwanted => unwanted.Dispose());   // (on another thread: shaders, textures, buffers - it held up a frame)
     private readonly ScenePasses passes = new();       // (the moment for it: the scene on the screen, the game's windows not yet)
-    private bool disposed, resizing, recording;
+    private bool disposed, recording;
+    private int resizing;                              // (how many deep: one way to resize it may go through the other)
     private volatile bool looked;                      // (something of this frame noted)
     private long lastDraw, lastReached, retryAt;
     private nint backbufferAddress;
     private bool logged;
     private readonly OverlayGate.Proving proving = new(on => CrashNote.Now?.Drawing(on));
 
-    private bool up;
+    /// <summary>The hooks on one picture's functions, each with its own of the game's. For other functions others are made: a call still on its way
+    /// through an old one goes on to that one's own.</summary>
+    private sealed class Hooks {
+        internal readonly GameHook<SetTargets> Targets = new("the picture's targets");
+        internal readonly GameHook<Present> Shown = new("the picture shown");
+        internal readonly GameHook<Resize> Resized = new("the picture resized");
+        internal readonly GameHook<ResizeMore> ResizedMore = new("the picture resized, the newer way");
+
+        internal void Off() {
+            try { Targets.Off(); }
+            finally { try { Shown.Off(); } finally { try { Resized.Off(); } finally { ResizedMore.Off(); } } }
+        }
+    }
+
     private SurfaceSeen? surfaceSeen, surfaceWide;
 
     /// <summary>What it takes, while that's measured. The hooks add, Perf.cs takes.</summary>
@@ -78,45 +92,95 @@ internal sealed unsafe class Overlay(OverlayGate picture, Func<bool> on, Func<bo
 
     // ---- the hooks
 
-    /// <summary>The hooks are there. (They stay, once made: taking them off and on again crashed.)</summary>
-    internal bool Up => up;
+    /// <summary>The hooks are there. (They stay, once made: taking them off and on again crashed. But for another picture with other functions: Follow.)</summary>
+    internal bool Up => hooks != null;
 
     /// <summary>The hooks made. False: the game's own isn't ready yet. Throws if they can't be. (Asked for through the gate alone: Plugin.GhostHostReady.)</summary>
     internal bool Start() {
-        if(up) return true;
-        var device = KernelDevice.Instance();
-        if(device == null || device->D3D11DeviceContext == null || device->SwapChain == null ||
-           device->SwapChain->DXGISwapChain == null) return false;
-        var context = (ID3D11DeviceContext*)device->D3D11DeviceContext;
-        var chain = (IDXGISwapChain*)device->SwapChain->DXGISwapChain;
-        (contextAddress, chainAddress) = ((nint)context, (nint)chain);
+        if(hooks != null) return true;
+        if(!Picture(out var context, out var chain)) return false;
+        var now = Look(context, chain);
+        lock(gate) at = now;
+        var mine = new Hooks();
         proving.Begin();   // (before the first: Dalamud turns each on for a moment while it makes it)
         try {
-            // omsetrendertargets, present and resizebuffers in the d3d11/dxgi interfaces
-            setTargets.Make((nint)context->lpVtbl[33], OnTargets);
-            present.Make((nint)chain->lpVtbl[8], OnPresent);
-            resize.Make((nint)chain->lpVtbl[13], OnResize);
-            resize.On();
-            present.On();
-            setTargets.On();
-            return up = true;
+            mine.Targets.Make(now.Targets, (context, count, targets, depth) => OnTargets(mine, context, count, targets, depth));
+            mine.Shown.Make(now.Shown, (chain, sync, flags) => OnPresent(mine, chain, sync, flags));
+            mine.Resized.Make(now.Resized, (chain, count, width, height, format, flags) => OnResize(mine, chain, count, width, height, format, flags));
+            // (without this one all's drawn too: only a resize done this way would find ours held on to)
+            if(now.ResizedMore != 0) try {
+                mine.ResizedMore.Make(now.ResizedMore, (chain, count, width, height, format, flags, nodes, queues) => OnResizeMore(mine, chain, count, width, height, format, flags, nodes, queues));
+                mine.ResizedMore.On();
+            } catch(Exception ex) when(!GameHooks.Closed) {
+                Log.Warning(ex, "[overlay] the newer way to resize the picture can't be watched");
+                mine.ResizedMore.Off();
+            }
+            mine.Resized.On();
+            mine.Shown.On();
+            mine.Targets.On();
+            hooks = mine;
+            return true;
         } catch {
             proving.End();
-            HooksOff();
+            mine.Off();
             throw;
         }
     }
 
+    /// <summary>The game's picture as it is now. False: there's none right now.</summary>
+    private static bool Picture(out ID3D11DeviceContext* context, out IDXGISwapChain* chain) {
+        var device = KernelDevice.Instance();
+        context = device == null ? null : (ID3D11DeviceContext*)device->D3D11DeviceContext;
+        chain = device == null || device->SwapChain == null ? null : (IDXGISwapChain*)device->SwapChain->DXGISwapChain;
+        return context != null && chain != null;
+    }
+
+    private static OverlayChain Look(ID3D11DeviceContext* context, IDXGISwapChain* chain) {
+        void* newer = null;
+        var iid = SwapChain3Iid;
+        if(chain->QueryInterface(&iid, &newer).FAILED) newer = null;
+        // (omsetrendertargets, present, resizebuffers and resizebuffers1 in the d3d11/dxgi interfaces)
+        var made = new OverlayChain((nint)context, (nint)chain, (nint)newer, (nint)context->lpVtbl[33], (nint)chain->lpVtbl[8], (nint)chain->lpVtbl[13],
+            newer == null ? 0 : (nint)((IDXGISwapChain*)newer)->lpVtbl[39]);
+        if(newer != null) ((IDXGISwapChain*)newer)->Release();
+        return made;
+    }
+
+    /// <summary>(The game's thread, every frame) the game has another picture than the one we're on: on to that one. Nothing was drawn any more till the next start.</summary>
+    internal void Follow() {
+        if(hooks == null || GameHooks.Closed || !Picture(out var context, out var chain) || (nint)context == at.Context && (nint)chain == at.Chain) return;
+        Follow(Look(context, chain));
+    }
+
+    private void Follow(OverlayChain now) {
+        var was = at;
+        lock(gate) {
+            passes.EndFrame();
+            backbufferAddress = 0;
+            looked = logged = false;
+            Volatile.Write(ref lastDraw, 0);
+            if(now.OtherDevice(was)) {
+                making.Invalidate();
+                renderer.Retire();
+            } else try { renderer.Now?.ReleaseTargets(); } catch(Exception) { renderer.Retire(); }
+            at = now;
+        }
+        proving.Begin();
+        Log.Information($"[overlay] the game has another picture{(now.OtherDevice(was) ? ", on another device" : "")}{(now.OtherFunctions(was) ? ", with other functions: hooks made anew" : "")}");
+        // (those are made as the first were: the next time something's to be drawn, through the gate)
+        if(now.OtherFunctions(was)) HooksOff();
+    }
+
     private void HooksOff() {
-        up = false;
-        try { setTargets.Off(); }
-        finally { try { present.Off(); } finally { resize.Off(); } }
+        var mine = hooks;
+        hooks = null;
+        mine?.Off();
     }
 
     // Each detour: all of ours in a guard, the game's own called once, outside it.
 
-    private void OnTargets(ID3D11DeviceContext* context, uint count, ID3D11RenderTargetView** targets, ID3D11DepthStencilView* depth) {
-        var original = setTargets.Original;
+    private void OnTargets(Hooks mine, ID3D11DeviceContext* context, uint count, ID3D11RenderTargetView** targets, ID3D11DepthStencilView* depth) {
+        var original = mine.Targets.Original;
         if(original == null) return;
         try { AtTargets(context, count, targets, depth); } catch(Exception ex) { Failed(ex); }
         original(context, count, targets, depth);
@@ -139,13 +203,13 @@ internal sealed unsafe class Overlay(OverlayGate picture, Func<bool> on, Func<bo
         var timed = 0L;
         if(measured() && (Interlocked.Increment(ref Taken.Calls) & 15) == 0) timed = Stopwatch.GetTimestamp();
         var ran = false;
-        if((nint)context == contextAddress && Wanted && on() && passes.Wants(count, targets, depth)) {
+        if((nint)context == at.Context && Wanted && on() && passes.Wants(count, targets, depth)) {
             lock(gate) {
                 // (drawing sets targets itself, and comes by here again: those let through)
-                if(!disposed && !resizing && !recording && Environment.TickCount64 >= Volatile.Read(ref retryAt)) {
+                if(!disposed && resizing == 0 && !recording && (nint)context == at.Context && Environment.TickCount64 >= Volatile.Read(ref retryAt)) {
                     var device = KernelDevice.Instance();
                     if(device != null && device->RequestResolutionChange == 0 && device->SwapChain != null &&
-                       (nint)device->SwapChain->DXGISwapChain == chainAddress) {
+                       (nint)device->SwapChain->DXGISwapChain == at.Chain) {
                         var backbuffer = GetBackbuffer();
                         var scene = RenderTargetManager.Instance();
                         var solid = scene == null || scene->DepthStencil == null ? null : (ID3D11Texture2D*)scene->DepthStencil->D3D11Texture2D;
@@ -182,7 +246,7 @@ internal sealed unsafe class Overlay(OverlayGate picture, Func<bool> on, Func<bo
         if(backbufferAddress != 0) return (ID3D11Texture2D*)backbufferAddress;
         void* buffer = null;
         var iid = Texture2DIid;
-        if(((IDXGISwapChain*)chainAddress)->GetBuffer(0, &iid, &buffer).FAILED || buffer == null) return null;
+        if(((IDXGISwapChain*)at.Chain)->GetBuffer(0, &iid, &buffer).FAILED || buffer == null) return null;
         // the swapchain owns it; retain only the identity for this frame
         backbufferAddress = (nint)buffer;
         ((ID3D11Texture2D*)buffer)->Release();
@@ -269,38 +333,47 @@ internal sealed unsafe class Overlay(OverlayGate picture, Func<bool> on, Func<bo
         }
     }
 
-    private int OnPresent(IDXGISwapChain* chain, uint sync, uint flags) {
+    private int OnPresent(Hooks mine, IDXGISwapChain* chain, uint sync, uint flags) {
         try { AtPresent(chain); } catch(Exception ex) { Failed(ex); }
-        return present.Original?.Invoke(chain, sync, flags) ?? 0;
+        return mine.Shown.Original?.Invoke(chain, sync, flags) ?? 0;
     }
 
     private void AtPresent(IDXGISwapChain* chain) {
-        if((nint)chain == chainAddress) proving.Frame();
+        if((nint)chain == at.Chain) proving.Frame();
         // Idle frames have no pass state to reset. Still finish a frame hidden mid-pass.
-        if((nint)chain == chainAddress && (Volatile.Read(ref backbufferAddress) != 0 || looked || Wanted)) lock(gate) {
+        if((nint)chain == at.Chain && (Volatile.Read(ref backbufferAddress) != 0 || looked || Wanted)) lock(gate) {
             backbufferAddress = 0;
             passes.EndFrame();
             looked = false;
         }
     }
 
-    private int OnResize(IDXGISwapChain* chain, uint count, uint width, uint height, DXGI_FORMAT format, uint flags) {
-        var original = resize.Original;
+    private int OnResize(Hooks mine, IDXGISwapChain* chain, uint count, uint width, uint height, DXGI_FORMAT format, uint flags) {
+        var original = mine.Resized.Original;
         if(original == null) return 0;
-        if((nint)chain != chainAddress) return original(chain, count, width, height, format, flags);
+        if((nint)chain != at.Chain) return original(chain, count, width, height, format, flags);
         try { BeforeResize(); } catch(Exception ex) { Failed(ex); }
-        try { return original(chain, count, width, height, format, flags); }
-        finally {
-            lock(gate) {
-                resizing = false;
-                logged = false;
-            }
+        try { return original(chain, count, width, height, format, flags); } finally { AfterResize(); }
+    }
+
+    private int OnResizeMore(Hooks mine, nint chain, uint count, uint width, uint height, DXGI_FORMAT format, uint flags, uint* nodes, void** queues) {
+        var original = mine.ResizedMore.Original;
+        if(original == null) return 0;
+        if(chain != at.More) return original(chain, count, width, height, format, flags, nodes, queues);
+        try { BeforeResize(); } catch(Exception ex) { Failed(ex); }
+        try { return original(chain, count, width, height, format, flags, nodes, queues); } finally { AfterResize(); }
+    }
+
+    private void AfterResize() {
+        lock(gate) {
+            resizing--;
+            logged = false;
         }
     }
 
     private void BeforeResize() {
         lock(gate) {
-            resizing = true;
+            resizing++;
             backbufferAddress = 0;
             Volatile.Write(ref lastDraw, 0);
             try {

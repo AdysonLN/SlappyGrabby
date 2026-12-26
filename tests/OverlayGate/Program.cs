@@ -167,14 +167,16 @@ internal static partial class Program {
         Check("nor the game's camera, drawing: it's on to the next by then", !Regex.IsMatch(host + Read("HandPreviewGpu.cs"), @"ViewProjectionMatrix|CameraPosition|SmokeView|RpViewNow"));
 
         // (the game's own: called once, and not where an error of ours would pass it by)
-        foreach(var (name, call) in new[] { ("OnTargets", "original("), ("OnPresent", "present.Original?.Invoke(") }) {
+        foreach(var (name, call) in new[] { ("OnTargets", "original("), ("OnPresent", "mine.Shown.Original?.Invoke(") }) {
             var body = Method(host, name);
             Check($"{name}: ours in a guard, the game's own once after it", Regex.Matches(body, Regex.Escape(call)).Count == 1 &&
                 Regex.Match(body, @"try \{ At\w+\(.*?\); \} catch\(Exception ex\) \{ Failed\(ex\); \}\n") is { Success: true } guard && body.IndexOf(call, StringComparison.Ordinal) > guard.Index + guard.Length);
         }
-        var resize = Method(host, "OnResize");
-        Check("OnResize: ours in a guard, the game's own once on each of its two ways", Regex.Matches(resize, @"original\(chain").Count == 2 &&
-            resize.Contains("try { BeforeResize(); } catch(Exception ex) { Failed(ex); }\n        try { return original(") && Regex.IsMatch(resize, @"if\(\(nint\)chain != chainAddress\) return original\("));
+        foreach(var name in new[] { "OnResize", "OnResizeMore" }) {
+            var resize = Method(host, name);
+            Check($"{name}: ours in a guard, the game's own once on each of its two ways", Regex.Matches(resize, @"original\(chain").Count == 2 &&
+                resize.Contains("try { BeforeResize(); } catch(Exception ex) { Failed(ex); }\n        try { return original(") && Regex.IsMatch(resize, @"if\((\(nint\)chain != at\.Chain|chain != at\.More)\) return original\(") && resize.Contains("finally { AfterResize(); }"));
+        }
     }
 
     private static string Here([CallerFilePath] string here = "") => here;
