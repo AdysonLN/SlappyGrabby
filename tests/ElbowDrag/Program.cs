@@ -1,0 +1,236 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+
+namespace GrabbySlappy.Tests;
+
+// An elbow dragged with the mouse (source/ElbowPulls.cs), on a made-up arm that's drawn late, seen by a made-up camera: it goes with the mouse and
+// not past it, stops where the arm does and is back at once. No game needed.
+internal static class Program {
+    private const float Tick = 1 / 60f;
+    private static int failed;
+
+    private static void Check(string what, bool ok, object? saw = null) {
+        Console.WriteLine($"{(ok ? "ok  " : "FAIL")} {what}{(ok ? "" : $": {saw}")}");
+        if(!ok) failed++;
+    }
+
+    /// <summary>What an arm does with the angle it's asked for.</summary>
+    private enum Does {
+        Says,     // as a sign's, a toy's, a prop's: says how far it's really swung, and how far it could be
+        Refuses,  // as a hand's on measured skin: says what it's asked, drawn after that; asked for more than it can, it stays at what it last could
+    }
+
+    private sealed class Arm(int side, Does does) {
+        private static readonly Vector3 Shoulder = new(.15f, 1.35f, 0), Line = Vector3.Normalize(new(.3f, -.4f, 1)), Up = Vector3.Normalize(Vector3.Cross(Line, Vector3.UnitX));
+        public float Wide = .12f;
+        public float Own;              // (where the elbow goes by itself)
+        public Vector2 Room = new(-MathF.PI, MathF.PI);
+        public float Asked, Drawn;
+        public float Late = 10;        // (a second)
+
+        private Vector3 SpotAt(float swing, float along) =>
+            Vector3.Lerp(Shoulder + Line * .25f + Vector3.Transform(Up, Quaternion.CreateFromAxisAngle(Line, (Own + swing) * (side == 0 ? 1 : -1))) * Wide, Shoulder + Line * .45f, along);
+
+        public ArmJoints Seen => new(Shoulder, SpotAt(Drawn, 0), Shoulder + Line * .45f, default, 0, does == Does.Says ? Drawn : Asked, does == Does.Says ? Room : null);
+        public Vector2 On(Eye eye, float swing, float along) => eye.See(SpotAt(swing, along))!.Value;
+        public Vector3 Toward(float swing) => SpotAt(swing, 0) - (Shoulder + Line * .25f);
+        public static Vector3 Middle => Shoulder + Line * .25f;
+        public static Vector3 Ahead => Line;
+        public static Vector3 Beside => Up;
+
+        /// <summary>A frame of the bones.</summary>
+        public void Pose(float asked, float dt) {
+            if(does == Does.Says) Asked = Math.Clamp(asked, Room.X, Room.Y);
+            else if(asked >= Room.X && asked <= Room.Y) Asked = asked;
+            Drawn = SwingWrap(Drawn + SwingWrap(Asked - Drawn) * (1 - MathF.Exp(-dt * Late)));
+        }
+    }
+
+    private sealed record Eye(Vector3 At) {
+        private const float Pixels = 1200;
+        public Vector2? See(Vector3 spot) {
+            var ahead = Vector3.Normalize(Arm.Middle - At);
+            var right = Vector3.Normalize(Vector3.Cross(ahead, Vector3.UnitY));
+            var down = Vector3.Cross(ahead, right);
+            var off = spot - At;
+            var far = Vector3.Dot(off, ahead);
+            return far < .05f ? null : new Vector2(960, 540) + new Vector2(Vector3.Dot(off, right), Vector3.Dot(off, down)) * (Pixels / far);
+        }
+    }
+
+    // (down the arm but a little to the side: the way round is seen open. And square to it: one half behind the other)
+    private static readonly Eye Open = new(Arm.Middle + Vector3.Normalize(Arm.Ahead + Arm.Beside * .4f) * 1.6f), Flat = new(Arm.Middle + Arm.Beside * 1.6f);
+
+    private sealed class Drag {
+        public readonly ElbowPulls Pulls = new();
+        public readonly Arm Arm;
+        private readonly Eye eye;
+        private readonly float along, scale;
+        private readonly Vector2 grabbed = new(5, -3);   // (never taken quite in the middle)
+        private Vector2 mouse;
+
+        public Drag(Arm arm, Eye eye, int side, float along = 0, float scale = 1) {
+            (Arm, this.eye, this.along, this.scale) = (arm, eye, along, scale);
+            mouse = arm.On(eye, arm.Drawn, along) + grabbed;
+            Pulls.Take(arm.Seen, side, along, grabbed);
+        }
+
+        /// <summary>A frame: the mouse where the spot would be, swung so far. What's asked of the arm then.</summary>
+        public float To(float swing, float dt = Tick) => At(Arm.On(eye, swing, along) + grabbed, dt);
+        public float Rest(float dt = Tick) => At(mouse, dt);
+        private float At(Vector2 to, float dt) {
+            var moved = to != mouse;
+            mouse = to;
+            var seen = Arm.Seen;
+            if(seen.Room == null) Pulls.Kept(seen.Swing);
+            var asked = Pulls.Goes(moved) ? Pulls.Pulled(seen, mouse, eye.See, eye.At, scale, dt) : Arm.Asked;
+            Arm.Pose(asked, dt);
+            return asked;
+        }
+    }
+
+    private static float Off(float a, float b) => MathF.Abs(SwingWrap(a - b));
+
+    private static void Follows() {
+        foreach(var does in new[] { Does.Says, Does.Refuses })
+            foreach(var side in new[] { 0, 1 })
+                foreach(var along in new[] { 0f, .5f }) {
+                    var drag = new Drag(new Arm(side, does), Open, side, along);
+                    float worst = 0, mouse = 0;
+                    for(var k = 1; k <= 45; k++) worst = MathF.Max(worst, Off(drag.To(mouse = k * .04f), mouse));
+                    for(var k = 0; k < 30; k++) drag.Rest();
+                    for(var k = 1; k <= 90; k++) worst = MathF.Max(worst, Off(drag.To(mouse = 1.8f - k * .04f), mouse));
+                    for(var k = 0; k < 60; k++) drag.Rest();
+                    Check($"goes with the mouse, there and back, {does}, side {side}, {along} down the forearm", worst < .02f && Off(drag.Arm.Drawn, mouse) < .02f, $"{worst} off at worst, {drag.Arm.Drawn} at the end, not {mouse}");
+                }
+        // (how it was: from the arm as it's drawn, each time)
+        {
+            var arm = new Arm(0, Does.Refuses);
+            var drag = new Drag(arm, Open, 0);
+            float most = 0;
+            for(var k = 1; k <= 45; k++) { drag.Pulls.Take(arm.Seen, 0, 0, new(5, -3)); most = MathF.Max(most, drag.To(k * .04f) - k * .04f); }
+            Check("(the test sees it: gone by the drawn arm, it's asked to go far past)", most > .3f, most);
+        }
+    }
+
+    private static void Stops() {
+        foreach(var does in new[] { Does.Says, Does.Refuses })
+            foreach(var side in new[] { 0, 1 }) {
+                var arm = new Arm(side, does) { Room = new(-.5f, 1) };
+                var drag = new Drag(arm, Open, side);
+                float most = 0, back = 0;
+                for(var k = 1; k <= 60; k++) { drag.To(k * .03f); most = MathF.Max(most, arm.Asked); }
+                var stood = arm.Asked;
+                for(var k = 1; k <= 60; k++) {
+                    var mouse = 1.8f - k * .03f;
+                    drag.To(mouse);
+                    if(mouse < .95f) back = MathF.Max(back, Off(arm.Asked, mouse));
+                }
+                Check($"stops where the arm does, and comes back with the mouse at once, {does}, side {side}", most <= 1 && stood > .95f && back < .02f, $"{most} at most, {stood} there, {back} off on the way back");
+            }
+        {
+            var arm = new Arm(0, Does.Says) { Room = new(-1, 3.1f) };
+            var drag = new Drag(arm, Open, 0);
+            var least = 0f;
+            for(var k = 1; k <= 120; k++) least = MathF.Min(least, drag.To(k * .03f));
+            Check("a limit just short of half a turn: past it, it stays there, and isn't at the one across", least >= 0 && arm.Asked > 3.05f, $"{least}, {arm.Asked}");
+        }
+        {
+            var drag = new Drag(new Arm(1, Does.Says), Open, 1);
+            var worst = 0f;
+            for(var k = 1; k <= 240; k++) worst = MathF.Max(worst, Off(drag.To(k * .03f), k * .03f));
+            Check("with no limit it goes all the way round", worst < .03f, worst);
+        }
+    }
+
+    private static void Jumps() {
+        var times = new List<float>();
+        foreach(var fps in new[] { 30, 60, 144 }) {
+            var arm = new Arm(0, Does.Says) { Late = 1000 };
+            var drag = new Drag(arm, Open, 0);
+            float dt = 1f / fps, time = dt;
+            var step = Off(drag.To(2.8f, dt), 0);
+            while(time < 2 && drag.Pulls.Goes(false)) { drag.Rest(dt); time += dt; }
+            times.Add(time);
+            Check($"far round in one move: it's on its way over, then there, the mouse at rest, {fps} frames a second", step < 12.1f * dt && Off(arm.Asked, 2.8f) < .03f && time < .5f, $"{step} at first, {arm.Asked} after {time} s");
+        }
+        foreach(var swing in new[] { .8f, 1.1f, 1.6f, 2.2f }) {
+            var drag = new Drag(new Arm(1, Does.Says), Open, 1);
+            var asked = drag.To(swing);
+            for(var k = 0; k < 60; k++) asked = drag.Rest();
+            Check($"{swing} round in one move: there too, not some way short of it", Off(asked, swing) < .03f, asked);
+        }
+        Check("...as fast with any frame rate", times.Max() - times.Min() < .04f, string.Join(", ", times));
+        {
+            var arm = new Arm(0, Does.Refuses) { Room = new(-.3f, .3f) };
+            var drag = new Drag(arm, Open, 0);
+            drag.To(2.5f);
+            for(var k = 0; k < 10; k++) drag.Rest();
+            Check("one that can't get there isn't asked again and again", !drag.Pulls.Goes(false) && arm.Asked is >= -.3f and <= .3f, arm.Asked);
+        }
+        // (the mouse on the far half, some 45 pixels from the near one)
+        foreach(var (scale, over) in new[] { (1f, MathF.PI), (2f, 0f) }) {
+            var drag = new Drag(new Arm(0, Does.Says), new(Arm.Middle + Vector3.Normalize(Arm.Beside + Arm.Ahead * .25f) * 1.6f), 0, scale: scale);
+            var asked = drag.To(MathF.PI);
+            for(var k = 0; k < 60; k++) asked = drag.Rest();
+            Check($"how much nearer the other half has to be goes by the UI's size, at {scale}", Off(asked, over) < .1f, asked);
+        }
+    }
+
+    private static void Halves() {
+        foreach(var side in new[] { 0, 1 }) {
+            var arm = new Arm(side, Does.Says) { Drawn = -1.1f, Asked = -1.1f };
+            var drag = new Drag(arm, Flat, side);
+            var worst = 0f;
+            for(var k = 1; k <= 44; k++) worst = MathF.Max(worst, Off(drag.To(-1.1f + k * .05f), -1.1f + k * .05f));
+            Check($"seen square to the arm it stays on the half it's on, side {side}", worst < .08f, worst);
+        }
+        // (out to where the two halves meet, the mouse past that, and back: on the near one again)
+        foreach(var side in new[] { 0, 1 })
+            foreach(var way in new[] { 1, -1 }) {
+                var drag = new Drag(new Arm(side, Does.Says), Flat, side);
+                var asked = 0f;
+                for(var k = 1; k <= 36; k++) asked = drag.To(way * k * .05f);
+                for(var k = 35; k >= 6; k--) asked = drag.To(way * k * .05f);
+                Check($"out to the edge and back, it's on the half it came from, side {side}, {(way > 0 ? "outward" : "inward")}", Off(asked, way * .3f) < .05f, asked);
+            }
+    }
+
+    private static void Others() {
+        {
+            // (an old pull on the elbow goes as it's first dragged: it's somewhere else by itself then)
+            var arm = new Arm(0, Does.Says);
+            var drag = new Drag(arm, Open, 0);
+            var there = arm.Own + .3f;
+            drag.To(.1f);
+            arm.Own = .5f;
+            for(var k = 0; k < 120; k++) drag.To(there - arm.Own + (k % 2) * .002f);
+            Check("where it goes by itself changes meanwhile: it's under the mouse again soon", Off(arm.Own + arm.Drawn, there) < .02f, $"{arm.Own + arm.Drawn}, not {there}");
+        }
+        {
+            var arm = new Arm(0, Does.Says) { Wide = 1e-4f, Asked = .4f, Drawn = .4f };
+            var pulls = new ElbowPulls();
+            pulls.Take(arm.Seen, 0, 0, default);
+            Check("a straight arm stays as it is", pulls.Pulled(arm.Seen, new(100, 100), Open.See, Open.At, 1, Tick) == .4f && !pulls.Goes(false));
+        }
+        {
+            var arm = new Arm(0, Does.Says) { Asked = .4f, Drawn = .4f };
+            var pulls = new ElbowPulls();
+            pulls.Take(arm.Seen, 0, 0, default);
+            var now = pulls.Pulled(arm.Seen, new(100, 100), _ => null, null, 1, Tick);
+            Check("one that can't be seen stays as it is", Off(now, .4f) < 1e-3f && !pulls.Goes(false), now);
+        }
+    }
+
+    private static int Main() {
+        Follows();
+        Stops();
+        Jumps();
+        Halves();
+        Others();
+        Console.WriteLine(failed == 0 ? "all ok" : $"{failed} failed");
+        return failed == 0 ? 0 : 1;
+    }
+}

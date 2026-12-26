@@ -14,8 +14,7 @@ namespace GrabbySlappy;
 // hand moved after. Pairs are told the angle; an older plugin, about where that has the elbow.
 public sealed partial class Plugin {
     private (nint Who, int Side, string Of)? elbowDrag;   // (the one in hand: whose, which, the sign's or the toy's)
-    private Vector2 elbowGrabbed;                         // (the mouse off the spot on the arm as it was taken)
-    private float elbowAlong;                             // (that spot: how far down the forearm from the elbow)
+    private readonly ElbowPulls elbowPulls = new();
 
     /// <summary>The elbow's way swung round the arm's line (the same angle: outward on either side).</summary>
     internal static Vector3 ElbowSwung(Vector3 pole, Vector3 reach, float swing, float outward) =>
@@ -27,6 +26,10 @@ public sealed partial class Plugin {
         var steps = new Vector3(MathF.Round(way.X * 8), MathF.Round(way.Y * 8), MathF.Round(way.Z * 8));
         return SafeNormal(steps, -Vector3.UnitY) * 2.9f;
     }
+
+    /// <summary>Where the camera is in somebody's own axes.</summary>
+    private static Vector3? EyeIn(Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale) =>
+        CameraPosition(out var eye) ? Vector3.Transform(eye - rootAt, Quaternion.Inverse(rootTurn)) / rootScale : null;
 
     /// <summary>How far the mouse is off an elbow and the forearm below it (pixels; 0 or less: on it) - the band round it if that can be
     /// lit, else its circle. <paramref name="along"/>: how far down the forearm it is.</summary>
@@ -83,7 +86,7 @@ public sealed partial class Plugin {
             ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoScrollWithMouse)) {
             ImGui.InvisibleButton("##handle", new Vector2(radius * 2));
             hovered = ImGui.IsItemHovered();
-            if(ImGui.IsItemActivated()) { elbowDrag = (who, side, of); elbowAlong = along; elbowGrabbed = io.MousePos - (Screen(Vector3.Lerp(elbowW, wristW, along)) ?? screen); mine = true; }
+            if(ImGui.IsItemActivated()) { elbowDrag = (who, side, of); elbowPulls.Take(arm, side, along, io.MousePos - (Screen(Vector3.Lerp(elbowW, wristW, along)) ?? screen)); mine = true; }
             held = ImGui.IsItemActive() && mine;
             if(hovered || held) {
                 signGizmoBusy = true;
@@ -92,11 +95,10 @@ public sealed partial class Plugin {
                 else PluginTip.Show("Elbow", "The hand stays.", ("Swing", "LMB + drag"), ("Back to automatic", "Double-click"));
             }
             if(hovered && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left)) { changed = swing != 0 || part == PosePart.Knee; now = 0; }
-            else if(held && io.MouseDelta != Vector2.Zero) {
-                var by = ElbowPulls.ElbowToward(shoulderW, Vector3.Lerp(elbowW, wristW, elbowAlong), wristW, io.MousePos - elbowGrabbed, Screen);
+            else if(held && elbowPulls.Goes(io.MouseDelta != Vector2.Zero)) {
+                now = elbowPulls.Pulled(arm, io.MousePos, at => Screen(World(at)), EyeIn(rootAt, rootTurn, rootScale), scale, io.DeltaTime);
                 // (0 is "by itself": swung right back to it, a hair off)
-                now = ElbowPulls.ElbowDragged(arm, by * (side == 0 ? 1 : -1));
-                if(now == 0 && by != 0) now = 1e-3f;
+                if(now == 0 && swing != 0) now = 1e-3f;
                 changed = now != swing;
             }
         }
