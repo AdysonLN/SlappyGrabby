@@ -225,117 +225,7 @@ internal sealed partial class Leading(Settings config, Holds holds, HoldPoses ho
             if(remote.Owner != 0 && HoldsMyHand(remote, self.Address) && people.WalkAgreed(remote) && ILead(remote)) holding.Add(LedKey(remote.Owner));
         holding.RemoveWhere(who => !ObjectAlive(who));   // (whatever they're here for: each is read below)
         var tailLed = new HashSet<nint>();
-        foreach(var who in holding) {
-            var obj = (GameObjectStruct*)who;
-            var real = (Vector3)obj->Position;
-            // (swapped over in the window: walked round to the new side first - not swapped straight back for still being on the old one)
-            if(!(HoldSwapping && holdSwapSide.ContainsKey(who)))
-                SwapHandsIfCrossed(self.Address, at, self.Rotation, who, led.TryGetValue(who, out var crossing) ? crossing : null, real, obj->Rotation);
-            // a big height gap: they stand closer (so the smaller one's arm goes up to the hand, not out sideways)
-            var closer = float.MaxValue;
-            var natural = float.MaxValue;   // (and however far they stood when you took their hand: comfortably close)
-            foreach(var h in hands)
-                if(h is { Releasing: false } && h.Actor == who && ZoneDef.All[h.Zone].Kind == ZoneKind.Hand) {
-                    closer = CloserApart(self.Address, h.Side, who, ZoneDef.HandSideOf(h.Zone));
-                    natural = NaturalApart(self.Address, h.Side, who, ZoneDef.HandSideOf(h.Zone));
-                    break;
-                }
-            // both their hands in yours, moving off: face to face (your left in their right, your right in their left) -
-            // standing (an animation, say), the hands are just held where they are
-            var onLeash = leashes.MyLeashOn(who);   // (on your leash: they walk behind you, off to the side - Leash.cs)
-            // (carried by you: what's seen of them hangs on you - Carry.cs; their own character keeps just in front of
-            // you, facing you: where they'll stand once put down, not inside you)
-            var carrySlot = carrying.CarrySlotOf(who);
-            var carriedNow = carrySlot >= 0;
-            if(carriedNow) { natural = 0.75f; closer = 0.75f; }
-            // (both hands picked just now - the window, /slappy cpose: face to face at once, standing too)
-            var bothHeld = holds.HoldsBoth(self.Address, who) || holds.HoldsBoth(who, self.Address);
-            if(!bothHeld) bothFaceNow.Remove(who);
-            // (the further ways - by the neck, round the neck, on the shoulders - HoldPoses.cs: in place at once)
-            var exactKind = !onLeash && !carriedNow && holdPoses.KindFor(self.Address, who, bothHeld) is var ek && ek >= 0 && HoldKinds[ek].Exact ? ek : -1;
-            // (dragged by the tail - and nothing else of theirs: no hand held either way (that's walking hand in hand), not
-            // dragging you too, not on your leash, carried, or in a hold pose)
-            var tailHold = !onLeash && !carriedNow && exactKind < 0 && !IHoldHandOf(who) &&
-                !(people.RemoteFor(who) is { } tailRemote && (HoldsMyHandOnly(tailRemote, self.Address) || DragsMyTail(tailRemote, self.Address))) ? MyTailDragOn(who) : null;
-            var byTail = tailHold != null;
-            var faceToFace = !onLeash && (carriedNow || (bothHeld && (exactKind >= 0 || moving || bothFaceNow.Contains(who) || (led.TryGetValue(who, out var already) && already.FaceToFace))));
-            // an arm round each other (/slappy cpose - HoldPoses.cs): right at your side, standing too - no trailing, no
-            // drag, no falling back and catching up (the walking sliders are for a hand held at arm's length)
-            var tight = !onLeash && !faceToFace && natural < float.MaxValue && !holds.FacingPair(self.Address, who) && holdPoses.OnBody(self.Address, who);
-            if(tight) closer = MathF.Min(closer, natural);
-            // (the further ways - by the neck, round the neck, on the shoulders: no trailing or drag either, face to face too)
-            var noDrag = tight || exactKind >= 0;
-            if(faceToFace && hands[0] is { } leftHold && hands[1] is { } rightHold &&
-               (leftHold.Zone != ZoneDef.HandZone(1) || rightHold.Zone != ZoneDef.HandZone(0))) {
-                leftHold.Zone = ZoneDef.HandZone(1);
-                rightHold.Zone = ZoneDef.HandZone(0);
-                companions.CloneSay("holding both hands - face to face");
-            }
-            if(!led.TryGetValue(who, out var l)) {
-                // (it starts when you move off - standing, they stay where they are; unless they should come closer, or
-                // face you)
-                // (an NPC still without its copy: taken in hand now - the copy made at once, not only once you walk off: till
-                // then it was the real one held, carried, on the leash, and the copy taking over later left it behind)
-                var copyNow = config.KeepNpcsInView && obj->ObjectKind != ObjectKind.Pc && !people.IsPair(who) && !IsPetKind(who) && !companions.IsCopy(who) && !companions.CopyTried(who);
-                if(!copyNow && !moving && exactKind < 0 && !(onLeash && (placeNow() || leashes.LeashLineOf(who) is { Relocating: true })) && closer >= Horizontal(real - at).Length() - 0.05f &&
-                   (onLeash || byTail || carriedNow || (HoldNudgeFor(who, faceToFace) == Vector3.Zero && !HoldSwapping && !bothFaceNow.Contains(who)))) continue;
-                var startYaw = Quaternion.CreateFromAxisAngle(Vector3.UnitY, self.Rotation);
-                var startSide = Vector3.Dot(Horizontal(real - at), Vector3.Transform(Vector3.UnitX, startYaw)) >= 0 ? 1f : -1f;
-                led[who] = l = new LedOne {
-                    Side = startSide,
-                    At = real, LastReal = real, Origin = real, StartRotation = obj->Rotation, Facing = obj->Rotation,
-                    // NPCs and players who aren't your pairs: moved on your screen (the game keeps drawing them however
-                    // far you take them); pairs really follow you, so they're only nudged (a drawing offset)
-                    // (another player who isn't your pair: drawn somewhere else instead - where the game puts them is
-                    // put back every frame from what the server says, so moving them only drags them about)
-                    // (an actor of your own: yours to move - really moved, and left where you let it go)
-                    UsePosition = !people.IsPair(who) && (obj->ObjectKind != ObjectKind.Pc || people.LocalOne(who)),
-                    Apart = Math.Clamp(Horizontal(real - at).Length(), 0.45f, 0.95f),
-                };
-                l.BaseApart = l.Apart;
-                if(carriedNow) l.BaseApart = l.Apart = 0.75f;
-                // an NPC: a copy of it on your screen takes over, so it can't vanish when you take it out of range
-                companions.CloneSay($"leading object {obj->ObjectIndex} (kind {obj->ObjectKind}, moved on screen {l.UsePosition}, setting {config.KeepNpcsInView})");
-                // (a pet drawn as a person: no copy - the real one held and placed by us, the game's own moving of it,
-                // after its owner, swallowed: both writing each frame, it shook on the spot)
-                if(IsHumanizedPet(who) && !companions.IsCopy(who) && heldPlayers.HoldReal(who)) l.UsePosition = true;
-                else if(config.KeepNpcsInView && l.UsePosition && obj->ObjectKind != ObjectKind.Pc && !IsPetKind(who) && !companions.IsCopy(who)) companions.StartClone(who);
-                // a synced pair: a copy of them walks with you on your screen (their mods on it too) - the real one, hidden,
-                // really walks along underneath (what everyone else sees)
-                // (or - real pairs - their real character, held on your screen and placed by us: no copy at all)
-                else if(config.RealPairs && obj->ObjectKind == ObjectKind.Pc && people.IsPair(who) && !companions.IsCopy(who) && heldPlayers.HoldReal(who)) l.UsePosition = true;
-                else if(config.PairCopies && obj->ObjectKind == ObjectKind.Pc && people.IsPair(who) && !companions.IsCopy(who)) companions.StartClone(who, true);
-                // (test: another player who isn't synced - held and placed by us like a real pair, on your screen only)
-                // (never one of our own characters: nobody real under it to hold in place - held so, it only went back to where
-                // it stood when let go)
-                else if(people.StrangersTest() && obj->ObjectKind == ObjectKind.Pc && !people.IsPair(who) && !people.LocalOne(who) && !companions.IsCopy(who) && heldPlayers.HoldReal(who)) l.UsePosition = true;
-            }
-            l.Releasing = false;   // (walking, running, sprinting: they keep up)
-            if(HoldSwapping && holdSwapSide.TryGetValue(who, out var swappedTo)) l.Side = swappedTo;
-            if(l.External) {
-                // you took the lead from them: they stay on the side of you they're on now (their copy was placed by them,
-                // on the side their hand is - keeping it there keeps the arms uncrossed)
-                var yaw = Quaternion.CreateFromAxisAngle(Vector3.UnitY, self.Rotation);
-                var lateral = Vector3.Dot(Horizontal(l.At - at), Vector3.Transform(Vector3.UnitX, yaw));
-                if(MathF.Abs(lateral) > 0.05f) l.Side = lateral > 0 ? 1f : -1f;
-                companions.CloneSay($"you took the lead - they stay on your {(l.Side > 0 ? "left" : "right")}");
-            }
-            l.External = false;    // (you lead them now - not placed by what they send)
-            if(l.BaseApart <= 0) l.BaseApart = l.Apart;
-            if(carriedNow) l.BaseApart = 0.75f;
-            if(!byTail) { l.ByTail = false; l.TailPulled = false; }
-            if(tailHold != null) {
-                WalkByTail(self, who, l, new(at, selfMoved, selfVelocity, moving, dt), tailHold, tailLed);
-                continue;
-            }
-            if(onLeash) {
-                WalkOnLeash(self, who, l, new(at, selfMoved, selfVelocity, moving, dt));
-                continue;
-            }
-            var targetApart = onLeash ? l.Apart : tight ? natural : MathF.Min(MathF.Min(l.BaseApart, natural), closer);
-            WalkByHand(self, who, l, new(at, selfMoved, selfVelocity, moving, dt), exactKind,
-                new(targetApart, tight, noDrag, faceToFace, carrySlot));
-        }
+        foreach(var who in holding) LeadOne(self, who, new(at, selfMoved, selfVelocity, moving, dt), tailLed);
         tailLedNow = tailLed;
         KeepLeashedApart(self, holding, dt);
         ReleaseUnheld(holding, following);
@@ -347,6 +237,133 @@ internal sealed partial class Leading(Settings config, Holds holds, HoldPoses ho
     }
 
     private readonly record struct LeadStep(Vector3 At, Vector3 Moved, Vector3 Velocity, bool Moving, float Dt);
+
+    private unsafe void LeadOne(IPlayerCharacter self, nint who, LeadStep lead, HashSet<nint> tailLed) {
+        var (at, _, _, moving, _) = lead;
+        var obj = (GameObjectStruct*)who;
+        var real = (Vector3)obj->Position;
+        // (swapped over in the window: walked round to the new side first - not swapped straight back for still being on the old one)
+        if(!(HoldSwapping && holdSwapSide.ContainsKey(who)))
+            SwapHandsIfCrossed(self.Address, at, self.Rotation, who, led.TryGetValue(who, out var crossing) ? crossing : null, real, obj->Rotation);
+        var (closer, natural) = HandSpacing(self, who);
+        // both their hands in yours, moving off: face to face (your left in their right, your right in their left) -
+        // standing (an animation, say), the hands are just held where they are
+        var onLeash = leashes.MyLeashOn(who);   // (on your leash: they walk behind you, off to the side - Leash.cs)
+        // (carried by you: what's seen of them hangs on you - Carry.cs; their own character keeps just in front of
+        // you, facing you: where they'll stand once put down, not inside you)
+        var carrySlot = carrying.CarrySlotOf(who);
+        var carriedNow = carrySlot >= 0;
+        if(carriedNow) { natural = 0.75f; closer = 0.75f; }
+        // (both hands picked just now - the window, /slappy cpose: face to face at once, standing too)
+        var bothHeld = holds.HoldsBoth(self.Address, who) || holds.HoldsBoth(who, self.Address);
+        if(!bothHeld) bothFaceNow.Remove(who);
+        // (the further ways - by the neck, round the neck, on the shoulders - HoldPoses.cs: in place at once)
+        var exactKind = !onLeash && !carriedNow && holdPoses.KindFor(self.Address, who, bothHeld) is var ek && ek >= 0 && HoldKinds[ek].Exact ? ek : -1;
+        // (dragged by the tail - and nothing else of theirs: no hand held either way (that's walking hand in hand), not
+        // dragging you too, not on your leash, carried, or in a hold pose)
+        var tailHold = !onLeash && !carriedNow && exactKind < 0 && !IHoldHandOf(who) &&
+            !(people.RemoteFor(who) is { } tailRemote && (HoldsMyHandOnly(tailRemote, self.Address) || DragsMyTail(tailRemote, self.Address))) ? MyTailDragOn(who) : null;
+        var byTail = tailHold != null;
+        var faceToFace = !onLeash && (carriedNow || (bothHeld && (exactKind >= 0 || moving || bothFaceNow.Contains(who) || (led.TryGetValue(who, out var already) && already.FaceToFace))));
+        // an arm round each other (/slappy cpose - HoldPoses.cs): right at your side, standing too - no trailing, no
+        // drag, no falling back and catching up (the walking sliders are for a hand held at arm's length)
+        var tight = !onLeash && !faceToFace && natural < float.MaxValue && !holds.FacingPair(self.Address, who) && holdPoses.OnBody(self.Address, who);
+        if(tight) closer = MathF.Min(closer, natural);
+        // (the further ways - by the neck, round the neck, on the shoulders: no trailing or drag either, face to face too)
+        var noDrag = tight || exactKind >= 0;
+        if(faceToFace && hands[0] is { } leftHold && hands[1] is { } rightHold &&
+           (leftHold.Zone != ZoneDef.HandZone(1) || rightHold.Zone != ZoneDef.HandZone(0))) {
+            leftHold.Zone = ZoneDef.HandZone(1);
+            rightHold.Zone = ZoneDef.HandZone(0);
+            companions.CloneSay("holding both hands - face to face");
+        }
+        if(!led.TryGetValue(who, out var l)) {
+            // (it starts when you move off - standing, they stay where they are; unless they should come closer, or
+            // face you)
+            // (an NPC still without its copy: taken in hand now - the copy made at once, not only once you walk off: till
+            // then it was the real one held, carried, on the leash, and the copy taking over later left it behind)
+            var copyNow = config.KeepNpcsInView && obj->ObjectKind != ObjectKind.Pc && !people.IsPair(who) && !IsPetKind(who) && !companions.IsCopy(who) && !companions.CopyTried(who);
+            if(!copyNow && !moving && exactKind < 0 && !(onLeash && (placeNow() || leashes.LeashLineOf(who) is { Relocating: true })) && closer >= Horizontal(real - at).Length() - 0.05f &&
+               (onLeash || byTail || carriedNow || (HoldNudgeFor(who, faceToFace) == Vector3.Zero && !HoldSwapping && !bothFaceNow.Contains(who)))) return;
+            l = StartLeading(self, who, obj, real, at, carriedNow);
+        }
+        TakeLead(self, who, l, at, carriedNow, byTail);
+        if(tailHold != null) {
+            WalkByTail(self, who, l, lead, tailHold, tailLed);
+            return;
+        }
+        if(onLeash) {
+            WalkOnLeash(self, who, l, lead);
+            return;
+        }
+        var targetApart = onLeash ? l.Apart : tight ? natural : MathF.Min(MathF.Min(l.BaseApart, natural), closer);
+        WalkByHand(self, who, l, lead, exactKind,
+            new(targetApart, tight, noDrag, faceToFace, carrySlot));
+    }
+
+    private (float Closer, float Natural) HandSpacing(IPlayerCharacter self, nint who) {
+        // a big height gap: they stand closer (so the smaller one's arm goes up to the hand, not out sideways)
+        var closer = float.MaxValue;
+        var natural = float.MaxValue;   // (and however far they stood when you took their hand: comfortably close)
+        foreach(var h in hands)
+            if(h is { Releasing: false } && h.Actor == who && ZoneDef.All[h.Zone].Kind == ZoneKind.Hand) {
+                closer = CloserApart(self.Address, h.Side, who, ZoneDef.HandSideOf(h.Zone));
+                natural = NaturalApart(self.Address, h.Side, who, ZoneDef.HandSideOf(h.Zone));
+                break;
+            }
+        return (closer, natural);
+    }
+
+    private unsafe LedOne StartLeading(IPlayerCharacter self, nint who, GameObjectStruct* obj, Vector3 real, Vector3 at, bool carriedNow) {
+        var startYaw = Quaternion.CreateFromAxisAngle(Vector3.UnitY, self.Rotation);
+        var startSide = Vector3.Dot(Horizontal(real - at), Vector3.Transform(Vector3.UnitX, startYaw)) >= 0 ? 1f : -1f;
+        var l = led[who] = new LedOne {
+            Side = startSide,
+            At = real, LastReal = real, Origin = real, StartRotation = obj->Rotation, Facing = obj->Rotation,
+            // NPCs and players who aren't your pairs: moved on your screen (the game keeps drawing them however
+            // far you take them); pairs really follow you, so they're only nudged (a drawing offset)
+            // (another player who isn't your pair: drawn somewhere else instead - where the game puts them is
+            // put back every frame from what the server says, so moving them only drags them about)
+            // (an actor of your own: yours to move - really moved, and left where you let it go)
+            UsePosition = !people.IsPair(who) && (obj->ObjectKind != ObjectKind.Pc || people.LocalOne(who)),
+            Apart = Math.Clamp(Horizontal(real - at).Length(), 0.45f, 0.95f),
+        };
+        l.BaseApart = l.Apart;
+        if(carriedNow) l.BaseApart = l.Apart = 0.75f;
+        // an NPC: a copy of it on your screen takes over, so it can't vanish when you take it out of range
+        companions.CloneSay($"leading object {obj->ObjectIndex} (kind {obj->ObjectKind}, moved on screen {l.UsePosition}, setting {config.KeepNpcsInView})");
+        // (a pet drawn as a person: no copy - the real one held and placed by us, the game's own moving of it,
+        // after its owner, swallowed: both writing each frame, it shook on the spot)
+        if(IsHumanizedPet(who) && !companions.IsCopy(who) && heldPlayers.HoldReal(who)) l.UsePosition = true;
+        else if(config.KeepNpcsInView && l.UsePosition && obj->ObjectKind != ObjectKind.Pc && !IsPetKind(who) && !companions.IsCopy(who)) companions.StartClone(who);
+        // a synced pair: a copy of them walks with you on your screen (their mods on it too) - the real one, hidden,
+        // really walks along underneath (what everyone else sees)
+        // (or - real pairs - their real character, held on your screen and placed by us: no copy at all)
+        else if(config.RealPairs && obj->ObjectKind == ObjectKind.Pc && people.IsPair(who) && !companions.IsCopy(who) && heldPlayers.HoldReal(who)) l.UsePosition = true;
+        else if(config.PairCopies && obj->ObjectKind == ObjectKind.Pc && people.IsPair(who) && !companions.IsCopy(who)) companions.StartClone(who, true);
+        // (test: another player who isn't synced - held and placed by us like a real pair, on your screen only)
+        // (never one of our own characters: nobody real under it to hold in place - held so, it only went back to where
+        // it stood when let go)
+        else if(people.StrangersTest() && obj->ObjectKind == ObjectKind.Pc && !people.IsPair(who) && !people.LocalOne(who) && !companions.IsCopy(who) && heldPlayers.HoldReal(who)) l.UsePosition = true;
+        return l;
+    }
+
+    private void TakeLead(IPlayerCharacter self, nint who, LedOne l, Vector3 at, bool carriedNow, bool byTail) {
+        l.Releasing = false;   // (walking, running, sprinting: they keep up)
+        if(HoldSwapping && holdSwapSide.TryGetValue(who, out var swappedTo)) l.Side = swappedTo;
+        if(l.External) {
+            // you took the lead from them: they stay on the side of you they're on now (their copy was placed by them,
+            // on the side their hand is - keeping it there keeps the arms uncrossed)
+            var yaw = Quaternion.CreateFromAxisAngle(Vector3.UnitY, self.Rotation);
+            var lateral = Vector3.Dot(Horizontal(l.At - at), Vector3.Transform(Vector3.UnitX, yaw));
+            if(MathF.Abs(lateral) > 0.05f) l.Side = lateral > 0 ? 1f : -1f;
+            companions.CloneSay($"you took the lead - they stay on your {(l.Side > 0 ? "left" : "right")}");
+        }
+        l.External = false;    // (you lead them now - not placed by what they send)
+        if(l.BaseApart <= 0) l.BaseApart = l.Apart;
+        if(carriedNow) l.BaseApart = 0.75f;
+        if(!byTail) { l.ByTail = false; l.TailPulled = false; }
+    }
 
     private void WalkByTail(IPlayerCharacter self, nint who, LedOne l, LeadStep lead, HandHold tailHold, HashSet<nint> tailLed) {
         var (at, _, _, moving, dt) = lead;
