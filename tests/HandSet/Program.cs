@@ -404,6 +404,8 @@ internal static unsafe class Program {
         var hands = Array.CreateInstance(left.GetType(), 2);
         hands.SetValue(left, 0);
         hands.SetValue(Hold(1, "Belly"), 1);
+        var zones = (Array)Headless.Field(Headless.Kind("ZoneDef")!, "All")!.GetValue(null)!;
+        Headless.Set(solve, "Def", zones.GetValue(Zone("Belly")));
         Headless.Set(solve, "Hold", left);
         Headless.Set(solve, "Hand", Array.FindIndex(rig, b => b.Name == "j_te_l"));
         Headless.Set(set, "Hands", hands);
@@ -421,11 +423,16 @@ internal static unsafe class Program {
         static object Get(object on, string name) => on.GetType().GetProperty(name)!.GetValue(on)!;
         bool End(int who, Vector3 at) => ((Array)h.Get(path + "links")!).Cast<object>().Take((int)h.Get(path + "count")!).Any(link =>
             (int)Get(Get(link, "Part"), "Actor") == who && Vector3.Distance((Vector3)Get(Get(link, "Shape"), "B"), at) < 1e-5f);
+        Vector3 Wrist(int index) {
+            var p = model[1][index].Translation;
+            return new(-p.X / 2, p.Y, (.5f - p.Z) * 2);
+        }
         var hand = Array.FindIndex(rig, b => b.Name == "j_te_r");
-        var p = model[1][hand].Translation;
+        var free = Array.FindIndex(rig, b => b.Name == "j_te_l");
+        var before = Wrist(hand);
         var both = Gather();
         Check("the other person's wrist through both roots, even while our second arm waits",
-            (bool)h.Get(path + "pending")! && End(2, new(-p.X / 2, p.Y, (.5f - p.Z) * 2)));
+            (bool)h.Get(path + "pending")! && End(2, before));
         Headless.Set(solve, "Nth", 1);
         model[0][hand].Translation.X += .1f;
         var moved = model[0][hand].Translation;
@@ -435,6 +442,33 @@ internal static unsafe class Program {
             !(bool)h.Get(path + "pending")! && End(1, new(moved.X, moved.Y, moved.Z)));
         Headless.Around(people);
         Check("the body is back in the same hold", Gather() == both);
+
+        Headless.Kind("Presence")!.GetMethod("Begin", Headless.Any)!.Invoke(null, ["test"]);
+        h.Call("BoneUpdate");
+        h["lastDt"] = h["lastDtReal"] = 1 / 60f;
+        var pair = Headless.New("RemotePlayer", ("Owner", people[1].Address));
+        ((IDictionary)h.Get("remotes")!)["pair"] = pair;
+        var other = Headless.HandValue(pair, "Hands")!;
+        var right = Hold(1, "Belly", ("Actor", people[0].Address), ("Test", true), ("Weight", 1f));
+        other.GetType().GetMethod("Take", Headless.Any)!.Invoke(other, [1, right]);
+        h["inBoneUpdate"] = true;
+        h.Call("MarkWaitingArms");
+        Check("only the pair's right arm waits", Gather() == both - 3 && !End(2, before) && End(2, Wrist(free)));
+        h.Call("handPoser.ApplyHandSet", people[1].Address, other, false, new List<nint>(), false, false, false);
+        Check("the pair's arm comes back where it was posed", Gather() == both && Wrist(hand) != before && End(2, Wrist(hand)));
+        h["inBoneUpdate"] = false;
+
+        h.Call("BoneUpdate");
+        Headless.Set(right, "Leash", true);
+        h.Call("holds.handsOwn.Take", 0, Hold(0, "Hand"));
+        h.Call("MarkWaitingArms");
+        Check("the hand coming to meet yours waits from the first frame, the leash arm stays",
+            Gather() == both - 3 && !End(2, Wrist(free)) && End(2, Wrist(hand)));
+        h.Call("BoneUpdate");
+        Check("nothing stays marked into the next frame", Gather() == both);
+        Headless.Set(left, "Zone", Zone("Hand"));
+        Headless.Set(solve, "Def", zones.GetValue(Zone("Hand")));
+        Check("holding hands leaves the chosen elbow alone", Gather() == 0);
     }
 
     private static void ArmRedrawn() {

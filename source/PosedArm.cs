@@ -81,8 +81,11 @@ internal sealed partial class Arms {
             count = 0;
             held = hold.Actor == set.Actor ? Owner : Other;
             pending = solve.Nth == 0 && set.Hands[1 - solve.Side] is { Leash: false };
-            collar = follow ? ArmRoot(set.Body, set.Pose, solve.Side) : -1;
             drawnHand = Quaternion.Identity;
+            collar = -1;
+            // The two hands meet with their elbows already chosen for the pose.
+            if(solve.Def.Kind == ZoneKind.Hand) return;
+            if(follow) collar = ArmRoot(set.Body, set.Pose, solve.Side);
             Add(Owner, set.Actor, set.Pose, Matrix4x4.Identity, solve);
             if(count == 0 || held == Owner || hold.Actor == 0) return;
             var pose = Pose(hold.Actor, out _);
@@ -104,7 +107,10 @@ internal sealed partial class Arms {
             var bones = model.AsSpan(0, size);
             DrawnBones(who, rig, pose, bones, actor == Other);
             if(actor == Owner) drawnHand = RigidTurn(bones[solve.Hand]);
-            count += body.Pose(actor, bones, toMine, links.AsSpan(count));
+            var added = body.Pose(actor, bones, toMine, links.AsSpan(count));
+            if(actor == Other && handBodies.TryGetValue(who, out var other))
+                added = other.WithoutWaitingArms(links.AsSpan(count, added));
+            count += added;
         }
 
         // Compare both fully turned, with the same bodies and no head start from the arm last shown.
@@ -277,6 +283,25 @@ internal sealed partial class Arms {
 }
 
 internal sealed partial class Body {
+    private int leftWaiting = -1, rightWaiting = -1;
+
+    internal void ArmWaiting(int side, bool waiting) {
+        if(side == 0) leftWaiting = waiting ? renderFrame : -1;
+        else rightWaiting = waiting ? renderFrame : -1;
+    }
+
+    // The animation's arm can be right across the spot where the other person is reaching.
+    internal int WithoutWaitingArms(Span<BodyLink> links) {
+        if(leftWaiting != renderFrame && rightWaiting != renderFrame) return links.Length;
+        var kept = 0;
+        foreach(var link in links) {
+            if((link.Area is Ape.BodyArea.UpperArm or Ape.BodyArea.Forearm or Ape.BodyArea.Hand) &&
+                (link.Side == Ape.BodySide.Left ? leftWaiting : rightWaiting) == renderFrame) continue;
+            links[kept++] = link;
+        }
+        return kept;
+    }
+
     private (Rig.ArmPair Pair, Ape.BodyShape Shape, ObstacleBody Body)? measuredArms;
 
     internal int PrepareObstacles(Rig.ArmPair pair, Ape.BodyShape? shape) {

@@ -51,6 +51,30 @@ public sealed partial class Plugin {
         ghostPoser.PrepareObstacles(pair.Pose.Bones.Length, count);
     }
 
+    /// <summary>Before the first reach, leave room for the arms the hands will move later this frame.</summary>
+    private void MarkWaitingArms() {
+        if(AnyHand && SelfActor() is { } me) Mark(me.Address, hands);
+        foreach(var remote in remotes.Values) {
+            if(remote.Owner == 0 || remote.Hands[0] == null && remote.Hands[1] == null) continue;
+            remote.Hands.PairDetail = HandsDetail(remote.Owner, remote.Hands);
+            if(remote.Hands.PairDetail < 2) Mark(remote.Owner, remote.Hands);
+        }
+        foreach(var (who, set) in holds.Others) Mark(who, set);
+        // UpdatePartners can change whom they hold before their turn.
+        foreach(var (who, set) in holds.Partners) if(HandsDetail(who, set) < 2) Mark(who, set);
+
+        static void Mark(nint who, Holds.Slots set) {
+            handBodies.TryGetValue(who, out var owner);
+            for(var side = 0; side < 2; side++) {
+                if(set[side] is not { Leash: false } hold) continue;
+                owner?.ArmWaiting(side, true);
+                // On the first frame UpdatePartners hasn't made the answering hand yet.
+                if(!hold.Partner && !hold.Releasing && !hold.Away && ZoneDef.All[hold.Zone].Kind == ZoneKind.Hand &&
+                    handBodies.TryGetValue(hold.Actor, out var other)) other.ArmWaiting(ZoneDef.HandSideOf(hold.Zone), true);
+            }
+        }
+    }
+
     private void WantArmBodies(nint me) {
         // (one taken before they were ready goes the plain way to its end: made all the same, the next click has them)
         foreach(var hold in hands)

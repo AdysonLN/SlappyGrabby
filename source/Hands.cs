@@ -42,6 +42,7 @@ internal sealed partial class Holds {
     // (the same two slots follow an actor into the list of hands to pose)
     internal sealed class Slots {
         private readonly HandHold?[] items = new HandHold?[2];
+        internal int PairDetail { get; set; }   // (decided before the first hand reaches)
         internal HandHold? this[int side] => items[side];
         internal int Length => items.Length;
         public ReadOnlySpan<HandHold?>.Enumerator GetEnumerator() => ((ReadOnlySpan<HandHold?>)items).GetEnumerator();
@@ -1359,6 +1360,7 @@ public sealed partial class Plugin {
 
     private unsafe void ApplyHands() {
         if(!gposeHandAsks.IsEmpty) GposeHandAsksRun();   // (GPose's Action list: a hand held - GposeActions.cs)
+        MarkWaitingArms();
         for(var i = 0; i < 2; i++) handDebug[i].Valid = false;
         using var lent1 = Spare.List(out List<nint> followed);
         if(AnyHand) {
@@ -1373,7 +1375,8 @@ public sealed partial class Plugin {
         // (off the screen or far from the camera: not posed at all; some way off: posed, without the fine work - the
         // fingers wrapped, the hand stuck to the skin's own points. Anything with you in it: always in full)
         foreach(var remote in remotes.Values)
-            if(remote.Owner != 0 && (remote.Hands[0] != null || remote.Hands[1] != null) && HandsDetail(remote.Owner, remote.Hands) is var detail) {
+            if(remote.Owner != 0 && (remote.Hands[0] != null || remote.Hands[1] != null)) {
+                var detail = remote.Hands.PairDetail;
                 if(detail == 2) { HandsUnseen(remote.Owner, remote.Hands); continue; }
                 if(HandsAfterKissFor(remote.Owner, remote.Hands)) { handsAfterKiss.Add((remote.Owner, remote.Hands, false)); continue; }
                 if(HandsWaitForPhone(remote.Owner, remote.Hands, false, detail == 1)) continue;

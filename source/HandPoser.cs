@@ -120,6 +120,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
         set.MetArm = arms.MetArm(actor, hands, pose, local, preview, afterKiss, out var meetGoal);   // (your other arm, coming to meet the hand on it: ArmMeet.cs)
         for(var side = 0; side < 2; side++) {
             if(hands[side] == null && side != set.MetArm) continue;
+            if(!preview) body.ArmWaiting(side, false);
             var upper = BoneIndex(body, pose, Sided.Bone("j_ude_a_", SideName[side]));
             if(upper < 0) { hands.Drop(side); continue; }
             // (from the collarbone down - it's turned toward the reach too, so it eases back with the arm on letting go)
