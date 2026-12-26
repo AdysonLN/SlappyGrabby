@@ -213,18 +213,25 @@ internal static class Program {
         public override void Flush() => throw new IOException("disk full");
     }
 
+    private static object? FaceFile(Headless h) {
+        var recorder = h.Get("faceRecorder")!;
+        return Headless.Field(recorder.GetType(), "faceRecord")!.GetValue(recorder);
+    }
+
     private static void FaceRecording(Headless h) {
         using var disk = new FullDisk();
         var writer = new StreamWriter(disk);
         writer.WriteLine("one frame");
-        h["faceRecord"] = writer;
+        var recorder = h.Get("faceRecorder")!;
+        Headless.Set(recorder, "faceRecord", writer);
+        void Toggle() => recorder.GetType().GetMethod("FaceRecordCommand", Headless.Any)!.Invoke(recorder, null);
         var said = new List<string>();
         Headless.Answer("IChatGui.Print", args => { said.Add(args[0]!.ToString()!); return null; });
-        try { h.Call("FaceRecordCommand"); }
+        try { Toggle(); }
         finally { StandIn.Answers.TryRemove("IChatGui.Print", out _); }
-        Check("face record: the last flush failed, the file is closed all the same", !disk.CanWrite && h.Get("faceRecord") == null);
+        Check("face record: the last flush failed, the file is closed all the same", !disk.CanWrite && FaceFile(h) == null);
         Check("...the failure is said once", said.Count == 1 && said[0].Contains("writing failed - disk full"), string.Join(" / ", said));
-        h.Call("FaceRecordCommand");   // (started again, still recording when unloaded)
+        Toggle();   // (started again, still recording when unloaded)
     }
 
     /// <summary>With nothing going on, none of it fails: what a part goes by is there.</summary>
@@ -246,6 +253,6 @@ internal static class Program {
         Check("...the counts are written, behind a file that took its time", File.Exists(stats));
         using var face = File.Open(Path.Combine(h.Folder, "face_record.jsonl"), FileMode.Open, FileAccess.Read, FileShare.None);
         using var read = new StreamReader(face);
-        Check("...the next face recording is flushed and closed", read.ReadLine()?.StartsWith("{\"session\":") == true && h.Get("faceRecord") == null);
+        Check("...the next face recording is flushed and closed", read.ReadLine()?.StartsWith("{\"session\":") == true && FaceFile(h) == null);
     }
 }

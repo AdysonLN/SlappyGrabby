@@ -11,7 +11,7 @@ public sealed partial class Plugin {
     private void PoseRecordCommand(string label) {
         if(PoseRecorder.Now != null) { Chat.Print("[Slappy & Grabby] pose record: still at the last one."); return; }
         var clean = new string(label.Where(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_').Take(40).ToArray());
-        new PoseRecorder(clean.Length > 0 ? clean : "pose", scene, filesAhead, () => hands, () => DpsPoseActors().Select(a => a.Address)).Start();
+        new PoseRecorder(clean.Length > 0 ? clean : "pose", scene, filesAhead, SelfActor, () => hands, () => DpsPoseActors().Select(a => a.Address)).Start();
     }
 
     private void OnCommand(string args) {
@@ -141,12 +141,12 @@ public sealed partial class Plugin {
         else if(arg.StartsWith("sign ", StringComparison.OrdinalIgnoreCase)) SignByName(arg[5..].Trim());
         else if(arg.StartsWith("pose ", StringComparison.OrdinalIgnoreCase)) SignByName(arg[5..].Trim());
         else if(arg.StartsWith("emote ", StringComparison.OrdinalIgnoreCase) && !arg.Equals("emote record", StringComparison.OrdinalIgnoreCase)) SignByName(arg[6..].Trim());
-        else if(arg.Equals("emote record", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) EmoteRecordCommand(); }
+        else if(arg.Equals("emote record", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) emoteRecorder.EmoteRecordCommand(); }
         else if(arg.Equals("timeline", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) timelineWindow.Toggle(); }
         else if(arg.Equals("dps dev", StringComparison.OrdinalIgnoreCase)) dpsDevWindow.Toggle();
         else if(arg.Equals("capture", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) CaptureCommand(); }
-        else if(arg.Equals("skeletons", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) SkeletonFinderCommand(); }
-        else if(arg.Equals("face record", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) FaceRecordCommand(); }
+        else if(arg.Equals("skeletons", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) SkeletonFinder.SkeletonFinderCommand(); }
+        else if(arg.Equals("face record", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) faceRecorder.FaceRecordCommand(); }
         else if(arg.Equals("face capture", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) faceCaptureWindow.Toggle(); }
         else if(arg.Equals("hand demo", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) handDemoWindow.Toggle(); }
         else if(arg.Equals("redress", StringComparison.OrdinalIgnoreCase) || arg.Equals("dress", StringComparison.OrdinalIgnoreCase)) RedressCommand();

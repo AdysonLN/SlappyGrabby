@@ -3,6 +3,7 @@ using System.Globalization;
 using System.IO;
 using System.Numerics;
 using System.Text;
+using Dalamud.Game.ClientState.Objects.Types;
 using FFXIVClientStructs.Havok.Animation.Rig;
 
 namespace GrabbySlappy;
@@ -11,18 +12,18 @@ namespace GrabbySlappy;
 // (the same kind of pose the reactive faces are made of: a move, a turn on top of the rest turn, a size against the rest
 // size). Taken in the bone update, so it's the face as it's drawn; written to expressions/<name>.json in the plugin's
 // folder. Customize+ off for it: its sizes and moves would be taken as part of the expression.
-public sealed partial class Plugin {
+internal sealed class ExpressionCapture(Func<IGameObject?> selfActor, Func<nint, bool> facePosed) {
     private volatile string? expressionCaptureAsk;
     private string ExpressionFolder => Path.Combine(Interface.GetPluginConfigDirectory(), "expressions");
 
-    internal void ExpressionCapture(string name) => expressionCaptureAsk = string.IsNullOrWhiteSpace(name) ? "expression" : name.Trim();
+    internal void Ask(string name) => expressionCaptureAsk = string.IsNullOrWhiteSpace(name) ? "expression" : name.Trim();
 
     /// <summary>From the bone update: a capture asked for - taken now.</summary>
-    private unsafe void ExpressionCaptureNow() {
+    internal unsafe void ExpressionCaptureNow() {
         if(expressionCaptureAsk is not { } name) return;
         expressionCaptureAsk = null;
-        if(SelfActor() is not { } self) { Say("[Slappy & Grabby] capture: no character."); return; }
-        if(faces.Of(self.Address) != null) { Say("[Slappy & Grabby] capture: a DPS face is on you right now - stop the DPS first."); return; }
+        if(selfActor() is not { } self) { Say("[Slappy & Grabby] capture: no character."); return; }
+        if(facePosed(self.Address)) { Say("[Slappy & Grabby] capture: a DPS face is on you right now - stop the DPS first."); return; }
         var pose = FacePose(self.Address);
         if(pose == null || pose->Skeleton == null) { Say("[Slappy & Grabby] capture: no face found."); return; }
         var count = Math.Min(Math.Min(pose->Skeleton->Bones.Length, pose->ModelPose.Length), pose->Skeleton->ReferencePose.Length);

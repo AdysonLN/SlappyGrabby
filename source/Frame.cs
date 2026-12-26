@@ -65,9 +65,9 @@ public sealed partial class Plugin {
                 new FrameSteps.Step("tidy skins", TidySkins)),
             // (the bone update, before the game's own part. "trace: ..." only do something while one's written to the log)
             Bones: List(CrashNote.Phase.Bones, true,
-                new("emote record", EmoteRecordFrame),
+                new("emote record", emoteRecorder.EmoteRecordFrame),
                 new("timeline record", TimelineRecordFrame),
-                new("face record", FaceRecordFrame),
+                new("face record", faceRecorder.FaceRecordFrame),
                 new("weapons", WeaponsNote),                 // (first: how each sits where the game's put it)
                 new("trace: start", () => { LegTrace("start"); HeadTrace("start"); }),
                 new("hair start", HairStart),                // (first: the hair as the game left it)
@@ -136,7 +136,7 @@ public sealed partial class Plugin {
                 new("stroke grips", FollowStrokeGrips),
                 new("leash: tied", TieLeashes),              // (last: the hands and collars as they've ended up)
                 new("trace: finger-follow", () => HeadTrace("finger-follow")),
-                new("expression capture", ExpressionCaptureNow),   // (dev: your face as posed, taken before ours goes on it)
+                new("expression capture", expressionCapture.ExpressionCaptureNow),   // (dev: your face as posed, taken before ours goes on it)
                 new("face capture", FaceCaptureFrame),       // (dev: /slappy face capture - the game's expressions, one after another, named)
                 new("faces", ApplyFaceMoods),
                 new("hair", HairEnd),                        // (the heads as posed: their hair hung from them)

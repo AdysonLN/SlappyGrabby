@@ -280,14 +280,16 @@ internal static unsafe partial class Program {
             Drawn(new Place(2).Make(Chain(1, 0, "n_root", "j_kao")), new Place(2).Make(Chain(1, 0, "j_kao", "j_f_ago")), 1, self: true);
             Phase();
             using var writer = new FullAt(part);
-            h["faceRecord"] = writer;
-            h["faceRecordAt"] = -1d;
+            var recorder = h.Get("faceRecorder")!;
+            var type = recorder.GetType();
+            Headless.Set(recorder, "faceRecord", writer);
+            Headless.Set(recorder, "faceRecordAt", -1d);
             var said = new List<string>();
             Headless.Answer("IChatGui.Print", args => { said.Add(args[0]!.ToString()!); return null; });
-            try { Call("FaceRecordFrame"); }
+            try { type.GetMethod("FaceRecordFrame", Headless.Any)!.Invoke(recorder, null); }
             finally { StandIn.Answers.TryRemove("IChatGui.Print", out _); }
-            var frames = h.Get("faceRecordFrames");
-            return (h.Get("faceRecord") == null && frames is 0L && said.Count == 1 && said[0].Contains("writing failed - disk full"),
+            var frames = Headless.Field(type, "faceRecordFrames")!.GetValue(recorder);
+            return (Headless.Field(type, "faceRecord")!.GetValue(recorder) == null && frames is 0L && said.Count == 1 && said[0].Contains("writing failed - disk full"),
                 $"{frames} frames, {string.Join(" / ", said)}");
         });
         Case("pose record: the hand taken after the command but before the first frame is in both halves", () => {
@@ -295,7 +297,7 @@ internal static unsafe partial class Program {
             var who = Drawn(body, new Place(1).Make(Chain(1, 0, "j_f_ago")), 1);
             Phase();
             Call("PoseRecordCommand", "one");
-            var type = Of("Plugin+PoseRecorder");
+            var type = Of("PoseRecorder");
             var now = type.GetProperty("Now", Headless.Any)!;
             var recording = now.GetValue(null)!;
             var hands = (Array)h.Get("handsOwn")!;

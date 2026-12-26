@@ -130,6 +130,9 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly Sweeps sweeps;
     internal readonly LineUps lineUps;
     private readonly SceneAligns sceneAligns;
+    private readonly EmoteRecorder emoteRecorder;
+    private readonly FaceRecorder faceRecorder;
+    private readonly ExpressionCapture expressionCapture;
     private string hookProblem => renderOrder.Hooked ? string.Empty : "Couldn't hook into the game's rendering.\nRestart the game to fix it. If this is still here after that, a game update may have moved it.";
 
     public Plugin() {
@@ -151,6 +154,10 @@ public sealed partial class Plugin : IDalamudPlugin {
         ghostSkin = new SkinNow(moves);
         dpsSpeeds = new DpsSpeeds(scene, remotes, RemoteFor, StyleFor, AnimByOther);
         arms = new Arms(new() { Free = ArmFree, MayLean = ArmMayLean, Kissing = kissWeight.ContainsKey, Holding = ArmsHolding, Riding = SelfRiding }, skinNow);
+        emoteRecorder = new EmoteRecorder(scene, crouching, SelfActor, actor => AnyHand || kissWeight.ContainsKey(actor), () => (config.DangleParts & LooseAll) != 0);
+        faceRecorder = new FaceRecorder(scene, SelfActor);
+        expressionCapture = new ExpressionCapture(SelfActor, who => faces.Of(who) != null);
+        unsafe { skinNow = new SkinNow(new() { Crouched = crouching.Shifts, CrouchedHung = crouching.Hung, PhoneDrawn = PhoneDrawn, PhoneHung = PhoneHungShift }); }
         renderOrder = new RenderOrder(OnRender);
         cameraZoom = new CameraZoom(() => phoneCamera!.Held, () => clock.Elapsed.TotalSeconds);
         povHead = new PovHead(mainConfig, () => SelfActor()?.Address ?? 0);

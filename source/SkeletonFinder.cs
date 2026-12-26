@@ -9,8 +9,8 @@ namespace GrabbySlappy;
 // /slappy skeletons (dev): every monster skeleton in the game (minions among them) counted by its bones - the ones with
 // the most listed (skeleton_bones.txt in the plugin's folder, the top few in chat). For a stand-in that can carry far
 // more pieces than the leash's sixteen: its skeleton borrowed, not its look.
-public sealed partial class Plugin {
-    internal void SkeletonFinderCommand() {
+internal static class SkeletonFinder {
+    internal static void SkeletonFinderCommand() {
         Say("[Slappy & Grabby] counting every monster skeleton's bones - a moment...");
         Background.Run("skeletons counted", stopping => {
             try {

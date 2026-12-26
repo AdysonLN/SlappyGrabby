@@ -281,6 +281,8 @@
   Effect
   EffectCues
   ElbowPulls
+  EmoteRecorder
+  ExpressionCapture
   ExpressionPreviews
   ExpressionStyles
   ExprStyle
@@ -296,6 +298,7 @@
   FacePoseExport
   FacePoses
   FacePreview
+  FaceRecorder
   FaceRegion
   Faces
   FaceSaid
@@ -391,6 +394,7 @@
   Posable
   Pose
   PoseFile
+  PoseRecorder
   PourState
   PovHead
   Prop
@@ -467,6 +471,7 @@
   Shatter
   SignTables
   SignText
+  SkeletonFinder
   SlapQueue
   Slosh
   SmokeAir
@@ -549,11 +554,8 @@
   DroolMesh.cs
   DroolPick.cs
   ElbowHandle.cs
-  EmoteRecord.cs
-  ExpressionCapture.cs
   FaceCapture.cs
   FaceFacts.cs
-  FaceRecord.cs
   Fight.cs
   FightDraw.cs
   FightPose.cs
@@ -640,7 +642,6 @@
   PhoneStick.cs
   PhoneToolbar.cs
   PhoneTurn.cs
-  PoseRecord.cs
   PropBubble.cs
   PropDoings.cs
   PropHands.cs
@@ -688,7 +689,6 @@
   ShotHits.cs
   SignEdit.cs
   SignFaces.cs
-  SkeletonFinder.cs
   SlapBack.cs
   SlapSwing.cs
   SnapWatch.cs

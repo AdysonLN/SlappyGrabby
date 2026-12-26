@@ -12,9 +12,9 @@ Tick | ipc changes | IpcGposeTick
 Tick | ask sync plugins | AskSyncPlugins | ForgetSyncPlugins
 Tick | save settings | () => store.Tick(clock.Elapsed.TotalSeconds)
 Skins | tidy skins | TidySkins
-Bones | emote record | EmoteRecordFrame
+Bones | emote record | emoteRecorder.EmoteRecordFrame
 Bones | timeline record | TimelineRecordFrame
-Bones | face record | FaceRecordFrame
+Bones | face record | faceRecorder.FaceRecordFrame
 Bones | weapons | WeaponsNote
 Bones | trace: start | () => { LegTrace("start"); HeadTrace("start"); }
 Bones | hair start | HairStart
@@ -74,7 +74,7 @@ Bones | finger follow | ApplyFingerFollow
 Bones | stroke grips | FollowStrokeGrips
 Bones | leash: tied | TieLeashes
 Bones | trace: finger-follow | () => HeadTrace("finger-follow")
-Bones | expression capture | ExpressionCaptureNow
+Bones | expression capture | expressionCapture.ExpressionCaptureNow
 Bones | face capture | FaceCaptureFrame
 Bones | faces | ApplyFaceMoods
 Bones | hair | HairEnd

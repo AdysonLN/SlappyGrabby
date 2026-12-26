@@ -44,7 +44,7 @@ public sealed partial class Plugin {
             ImGui.SetNextItemWidth(140);
             ImGui.InputText("##exprname", ref expressionName, 40);
             ImGui.SameLine();
-            if(ImGui.Button("Capture my face##expr")) p.ExpressionCapture(expressionName);
+            if(ImGui.Button("Capture my face##expr")) p.expressionCapture.Ask(expressionName);
             if(ImGui.IsItemHovered()) PluginTip.Text("Customize+ off; saved to the plugin folder's expressions");
             ImGui.AlignTextToFramePadding();
             ImGui.TextUnformatted("Style");

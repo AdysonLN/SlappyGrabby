@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Numerics;
 using System.Text;
+using Dalamud.Game.ClientState.Objects.Types;
 using GameCharacter = FFXIVClientStructs.FFXIV.Client.Game.Character.Character;
 
 namespace GrabbySlappy;
@@ -13,7 +14,7 @@ namespace GrabbySlappy;
 // face bone against the one it hangs on (its local turn, place and size), a handful of body bones in the character's own
 // space, where each stands and faces, and the timelines playing on each slot (with their names). Read before anything
 // of ours touches the bones; anyone in a DPS is left out.
-public sealed partial class Plugin {
+internal sealed class FaceRecorder(Scene scene, Func<IGameObject?> selfActor) {
     private StreamWriter? faceRecord;
     private double faceRecordAt, faceRecordStarted;
     private long faceRecordFrames, faceRecordBytes;
@@ -39,7 +40,7 @@ public sealed partial class Plugin {
         FaceRecordStop($"{faceRecordFrames} frames written to face_record.jsonl in the plugin's folder.");
     }
 
-    private void CloseFaceRecord() {
+    internal void CloseFaceRecord() {
         var record = faceRecord;
         faceRecord = null;
         // (Dispose flushes too, and closes the file even when that fails)
@@ -60,8 +61,8 @@ public sealed partial class Plugin {
 
     /// <summary>The bone update, first thing: your face and body as the game has them - and your target's, if you've
     /// one - 20 times a second.</summary>
-    private unsafe void FaceRecordFrame() {
-        if(faceRecord == null || SelfActor() is not { } me) return;
+    internal unsafe void FaceRecordFrame() {
+        if(faceRecord == null || selfActor() is not { } me) return;
         var now = clock.Elapsed.TotalSeconds;
         if(now - faceRecordAt < 0.05) return;   // (20 a second)
         faceRecordAt = now;

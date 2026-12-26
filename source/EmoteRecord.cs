@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Numerics;
 using System.Text.Json;
+using Dalamud.Game.ClientState.Objects.Types;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 
 namespace GrabbySlappy;
@@ -13,7 +14,7 @@ namespace GrabbySlappy;
 // folder, added to what's there from before). What joint limits can be set from: each bone's turn off its rest pose,
 // against its parent, as a turn about X, Y and Z in its own rest axes (degrees) and the most it turned in all.
 // Only the game's animation is noted: a frame anything of ours poses you is skipped, and so is a bone still as we left it.
-public sealed partial class Plugin {
+internal sealed class EmoteRecorder(Scene scene, Crouching crouching, Func<IGameObject?> selfActor, Func<nint, bool> handsOrKiss, Func<bool> dangling) {
     private sealed class EmoteRange {
         public float[] Min = { float.MaxValue, float.MaxValue, float.MaxValue };
         public float[] Max = { float.MinValue, float.MinValue, float.MinValue };
@@ -52,13 +53,13 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The bone update, first thing (before anything of ours poses you): your bones as the game animated them.</summary>
-    private unsafe void EmoteRecordFrame() {
-        if(!emoteRecording || SelfActor() is not { } me) return;
+    internal unsafe void EmoteRecordFrame() {
+        if(!emoteRecording || selfActor() is not { } me) return;
         var actor = me.Address;
         // (anything of ours posing you now: not the game's animation - skipped)
-        if(hands[0] != null || hands[1] != null || kissWeight.ContainsKey(actor) || scene.Stances.Has(actor) ||
+        if(handsOrKiss(actor) || scene.Stances.Has(actor) ||
            scene.Carries.Has(actor) || scene.Dps.Has(actor) ||
-           (config.DangleParts & LooseAll) != 0 || crouching.Level(actor) > 0.001f) { emoteSkipped++; return; }
+           dangling() || crouching.Level(actor) > 0.001f) { emoteSkipped++; return; }
         var pose = Pose(actor, out _);
         if(pose == null || pose->ModelInSync == 0 || pose->Skeleton == null) return;
         var count = Math.Min(Math.Min(pose->Skeleton->Bones.Length, pose->ModelPose.Length), pose->Skeleton->ReferencePose.Length);
