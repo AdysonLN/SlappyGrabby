@@ -76,6 +76,16 @@ internal static unsafe class Program {
         Skins();
         OwnSkin();
         NothingShared();
+        GhostKeepsOff();
+        Around();
+        foreach(var (name, hands) in Cases().Where(c => !c.Name.StartsWith(Ghost))) WithGhost(name, hands);
+        Around(fingers: true);
+        foreach(var (name, hands) in SeenCases()) WithGhost(Seen + name, hands);
+        void WithGhost(string name, Func<object?[]> hands) {
+            var (alone, beside) = (now.First(n => n.Name == name).Lines, Posed(name, hands, beside: true));
+            var wrong = beside.Count != alone.Count ? $"{beside.Count} lines, {alone.Count} without" : beside.Zip(alone).Where(l => l.First != l.Second).Select(l => $"{l.First}   without: {l.Second}").FirstOrDefault();
+            Check($"a ghost worked out before the hands in every frame, and they're as without it: {name}", wrong == null, wrong);
+        }
         Console.WriteLine(failed == 0 ? "all right" : $"{failed} failed");
         return failed;
     }
@@ -317,8 +327,79 @@ internal static unsafe class Program {
         Check("no static field in what a hand is posed with", shared.Count == 0, string.Join(" ", shared));
     }
 
+    /// <summary>A ghost's hands as they are: on a copy of your pose, and every other time as if you stood somewhere else.</summary>
+    private static bool GhostBeside(bool shaft, int frame) {
+        var set = Array.CreateInstance(Headless.Kind("HandHold")!, 2);
+        set.SetValue(shaft ? Shaft(0, "Penis", new(0.1f, 1, -0.2f)) : Hold(0, "Breasts"), 0);
+        set.SetValue(Hold(1, "Hand"), 1);
+        var bones = Yours().ToArray();
+        var elsewhere = frame % 2 == 0 ? Headless.New("Stance", ("<Actor>k__BackingField", people[0].Address), ("<At>k__BackingField", World(new(0.4f, 0, -0.3f))), ("<Turn>k__BackingField", Quaternion.Identity)) : null;
+        fixed(hkQsTransformf* own = bones) {
+            var copy = *ghost;
+            copy.ModelPose.Data = own;
+            h.Call("ghostPoser.PoseGhost", Headless.View(Pointer.Box(&copy, typeof(hkaPose*)), copy: true, elsewhere), people[0].Address, set, new List<nint>(), Headless.New("GhostMesh"), 0.05f);
+        }
+        return !MemoryMarshal.AsBytes(bones.AsSpan()).SequenceEqual(MemoryMarshal.AsBytes(Yours()));
+    }
+
+    private static Span<hkQsTransformf> Yours() => new(model[0], rig.Length);
+
+    /// <summary>All that's known of somebody's real hands, to the last field, is the same after a ghost's been worked out.</summary>
+    private static void GhostKeepsOff() {
+        Begin(false);
+        var set = Array.CreateInstance(Headless.Kind("HandHold")!, 2);
+        set.SetValue(Shaft(0, "Penis", new(0.1f, 1, -0.2f), ("Stroking", true), ("StrokeSpeed", 60f), ("StrokeAmount", 0.5f)), 0);
+        set.SetValue(Hold(1, "Butt"), 1);
+        var shared = Headless.PluginType.GetFields(Headless.Any).Where(f => !f.IsStatic && f.FieldType.IsClass).Select(f => f.GetValue(h.Plugin)).Append(h.Plugin).OfType<object>().ToHashSet(ReferenceEqualityComparer.Instance);
+        string All(object of) { var said = new System.Text.StringBuilder(); Told(of, new(ReferenceEqualityComparer.Instance), shared, said, 0); return said.ToString(); }
+        object?[] Statics(string of) => [.. Headless.Kind(of)!.GetFields(Headless.Any).Where(f => f.IsStatic && !f.IsLiteral).Select(f => f.GetValue(null))];
+        string Bytes() => Convert.ToHexString(MemoryMarshal.AsBytes(Yours()));
+        var (worked, moved, own, wrong, size) = (true, 0, "", "", 0);
+        for(var frame = 1; frame <= 20; frame++) {
+            Rest();
+            Headless.Dll.GetType("GrabbySlappy.Presence", true)!.GetMethod("Begin", Headless.Any)!.Invoke(null, ["test"]);
+            h.Call("BoneUpdate");
+            h["lastDt"] = h["lastDtReal"] = 1 / 60f;
+            h["inBoneUpdate"] = true;
+            string[] Now() => [.. new[] { "handPoser", "skinNow", "placedHands", "strokeLinks", "crouching", "grips", "dpsSounds", "openHoles", "measuredSpots", "testToy" }.Select(n => All(h.Get(n)!)), All(Statics("MeasuredBodies")), All(set), All(h.Call("HandBody", people[0].Address)!), Bytes()];
+            h.Call("handPoser.ApplyHandSet", people[0].Address, set, true, new List<nint>(), false, false, false);
+            var (before, ghosts) = (Now(), All(h.Get("ghostPoser")!));
+            worked &= GhostBeside(true, frame);
+            var after = Now();
+            for(var i = 0; i < before.Length; i++) if(before[i] != after[i] && wrong == "") wrong = $"frame {frame}, {i}: {First(before[i], after[i])}";
+            if(ghosts != All(h.Get("ghostPoser")!)) moved++;
+            size = before[0].Length;
+            h["inBoneUpdate"] = false;
+        }
+        Check("a ghost worked out: nothing of the hands' own is another for it, nor the pose, the holds or what's known of the body", wrong == "", wrong);
+        Check("...and it was worked out, and what it keeps of it is its own", worked && moved > 0 && size > 1000 && h.Errors.IsEmpty, $"{worked} {moved} {size} {h.Errors.FirstOrDefault()}");
+        static string First(string a, string b) { var i = a.Zip(b).TakeWhile(x => x.First == x.Second).Count(); string Part(string s) => s[Math.Max(0, Math.Min(i, s.Length) - 60)..Math.Min(s.Length, i + 60)]; return $"{Part(a)} -> {Part(b)}"; }
+    }
+    private static void Told(object? of, HashSet<object> seen, HashSet<object> shared, System.Text.StringBuilder said, int deep) {
+        switch(of) {
+            case null: said.Append('-'); return;
+            case string or Delegate or Type: said.Append(of); return;
+            case Pointer p: said.Append((nint)Pointer.Unbox(p)); return;
+        }
+        var type = of.GetType();
+        if(type.IsPrimitive || type.IsEnum || type == typeof(nint)) { said.Append(Convert.ToString(of, CultureInfo.InvariantCulture)); return; }
+        if(!type.IsValueType && (deep > 0 && shared.Contains(of) || !seen.Add(of))) { said.Append('~'); return; }
+        if(type.Name == "Rig") return;   // (a skeleton's bones, for whoever asks: the same whenever it's asked)
+        if(deep > 12 || type.Namespace is { } where && (where.StartsWith("Dalamud") || where.StartsWith("System.Threading") || where.StartsWith("System.Reflection"))) return;
+        if(of is Array all) { foreach(var one in all) { Told(one, seen, shared, said, deep + 1); said.Append(','); } return; }
+        for(var t = type; t != null && t != typeof(object); t = t.BaseType)
+            foreach(var f in t.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)) {
+                if(type.Name == "HandSet" && f.Name is "Touched" or "Starts" or "BlendFrom") continue;   // (lent for the one solve, and whoever comes next has them)
+                if(f.Name == "AskedAt") continue;   // (when a body was last asked for, so that it stays measured: by a ghost on it too)
+                if(type.Name == "Body" && f.Name == "Subtrees") continue;   // (which bones hang on which: the same whoever asks first)
+                said.Append(f.Name).Append('=');
+                Told(f.GetValue(of), seen, shared, said, deep + 1);
+                said.Append(';');
+            }
+    }
+
     /// <summary>A second of it, frame by frame: where the arms are, and what the hands keep of it.</summary>
-    private static List<string> Posed(string name, Func<object?[]> hands) {
+    private static List<string> Posed(string name, Func<object?[]> hands, bool beside = false) {
         Begin(name.StartsWith(Seen));
         var said = new List<string>();
         var set = Array.CreateInstance(Headless.Kind("HandHold")!, 2);
@@ -334,6 +415,7 @@ internal static unsafe class Program {
             h.Call("BoneUpdate");
             h["lastDt"] = h["lastDtReal"] = 1 / 60f;
             h["inBoneUpdate"] = true;
+            if(beside) GhostBeside(name.Length % 2 == 0, frame);
             if(name.StartsWith(Ghost)) h.Call("ghostPoser.PoseGhost", Headless.View(Pointer.Box(ghost, typeof(hkaPose*)), copy: true), people[0].Address, set, followed, Headless.New("GhostMesh"), 1 / 60f);
             else h.Call("handPoser.ApplyHandSet", people[0].Address, set, true, followed, false, false, false);
             h["inBoneUpdate"] = false;
