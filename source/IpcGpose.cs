@@ -344,7 +344,7 @@ public sealed partial class Plugin {
         var actor = IpcActorToChange(index);
         if(actor == 0 || !float.IsFinite(level) || Seated(actor)) return false;
         level = Math.Clamp(level, 0f, CrouchTop);
-        if(ActorOfMine(actor) is { } mine) ActorCrouchPut(mine, level); else GposeCrouchPut(actor, level);
+        CrouchPut(actor, level);
         return true;
     }
 
@@ -420,10 +420,7 @@ public sealed partial class Plugin {
             hash.Add((l.Doer, l.Other, l.Action, l.Kind));
             foreach(var f in IpcLinkFields(l.Type)) hash.Add(f.Get(l));
         }
-        // (the wheel's in with the rest: another actor targeted, nothing's changed)
-        var crouches = gposeCrouchLevels.Select(c => (Actor: c.Key, Level: c.Value)).ToList();
-        if(crouchLevel > 0.001f) crouches.Add((CrouchWheelFor(), crouchLevel));
-        foreach(var one in crouches.OrderBy(c => c.Actor)) { any = true; hash.Add(one); }
+        foreach(var one in CrouchAll().OrderBy(c => c.Actor)) { any = true; hash.Add(one); }
         return any ? hash.ToHashCode() : 0;
     }
 

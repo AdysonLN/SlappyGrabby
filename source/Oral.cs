@@ -170,10 +170,7 @@ public sealed partial class Plugin {
 
     /// <summary>A mouth that bobs, down by hand (the crouch key, yours or a pair's): crouched now, before the bob measures
     /// it against the shaft - not at standing height, out of reach, with the crouch laid only after (ApplyCrouch).</summary>
-    private void OralCrouchFirst(nint on) {
-        var level = CrouchLevelOf(on);
-        if(level > 0.001f) CrouchOne(on, level, DateTime.UtcNow);
-    }
+    private void OralCrouchFirst(nint on) => CrouchDown(on);
 
     /// <summary>The one with the shaft (or the one licked), down by hand: crouched now, before the mouth's goal is measured
     /// from their body - not from where they'd be standing up. Once a frame (not again after, ApplyCrouch).</summary>
@@ -183,11 +180,7 @@ public sealed partial class Plugin {
         var busy = false;
         foreach(var (key, run) in oralRuns) if(key.On == from && run.Frame == renderFrame) { busy = true; break; }
         if(!busy) KissStanceHoldOne(from);
-        if(crouchedEarly.Contains(from)) return;
-        var level = CrouchLevelOf(from);
-        if(level <= 0.001f) return;
-        CrouchOne(from, level, DateTime.UtcNow);
-        crouchedEarly.Add(from);
+        CrouchDownOnce(from);
     }
 
     private const float OralEase = 0.4f;     // (s to ease in, and out)

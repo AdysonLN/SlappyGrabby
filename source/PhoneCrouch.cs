@@ -71,15 +71,15 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(The bone update, before the hands) everyone with a phone out: down already where they'll be this frame.</summary>
-    private unsafe void LowerPhoneHolders(Action<nint> crouch) {
+    private unsafe void LowerPhoneHolders() {
         phoneHolders.Clear();
         phoneHolders.UnionWith(phoneWeight.Keys);
         if(phoneUp && SelfActor() is { } me) phoneHolders.Add(me.Address);
         foreach(var remote in remotes.Values) if(remote.Owner != 0 && remote.PhoneUp) phoneHolders.Add(remote.Owner);
         foreach(var who in phoneHolders) {
             if(!ObjectAlive(who) || PhoneLate(who)) continue;
-            crouch(who);
-            if(crouchedEarly.Contains(who)) continue;
+            CrouchFirstIfDown(who);
+            if(CrouchedEarly(who)) continue;
             var bowing = handsBowLast.ContainsKey(who);
             if(!bowing && !scene.Stances.Has(who)) continue;
             if(HandsHaveLegs(who, SelfActor() is { } self && self.Address == who ? hands : RemoteFor(who)?.Hands)) continue;
@@ -89,7 +89,7 @@ public sealed partial class Plugin {
                 HandsBowOut(who, HandBody(who), pose, Math.Min(Math.Min(pose->Skeleton->Bones.Length, pose->ModelPose.Length), Math.Min(pose->LocalPose.Length, pose->Skeleton->ReferencePose.Length)));
             }
             KissStanceHoldOne(who);
-            NoteCrouchPosed(who, true);
+            LegsPosed(who);
         }
     }
 

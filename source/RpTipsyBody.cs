@@ -18,9 +18,9 @@ public sealed partial class Plugin {
             if(!ObjectAlive(who) || PassedOut(who)) { t.Weight = t.Top = 0; continue; }
             var dt = Math.Clamp(lastDt, 0, .1f);
             // (down by hand: crouched just now, before this. Seen to early for a hand that strokes, standing up: nothing's been done to them)
-            var crouched = CrouchLevelOf(who) > .001f || crouchSeen.ContainsKey(who);
-            var early = crouched && crouchedEarly.Contains(who);
-            if(!early) { LeanTakesLegs(who, t); LeanStep(who); crouched = CrouchLevelOf(who) > .001f || crouchSeen.ContainsKey(who); }
+            var crouched = CrouchLevelOf(who) > .001f || CrouchSeenDown(who);
+            var early = crouched && CrouchedEarly(who);
+            if(!early) { LeanTakesLegs(who, t); LeanStep(who); crouched = CrouchLevelOf(who) > .001f || CrouchSeenDown(who); }
             var leant = t.Leant = !early && leanBodies.TryGetValue(who, out var leaning) && leaning.On;
             var drink = t.Drunk > 0 || t.High > 0 || t.Wired > 0;
             var busy = CrowdBusy(who, handsToo: false);
@@ -45,7 +45,7 @@ public sealed partial class Plugin {
             var legs = t.Weight > 0 || t.Sat > 0 || t.Leg0;
             if(!legs && t.Top <= 0 && had <= 0) continue;
             t.Leg0 = t.Weight > 0 || t.Sat > 0;
-            if(TipsyBody(who, t, legs, early)) NoteCrouchPosed(who, true, early);
+            if(TipsyBody(who, t, legs, early)) LegsPosed(who, early);
         }
     }
 

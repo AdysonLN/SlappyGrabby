@@ -86,7 +86,7 @@ public sealed partial class Plugin {
             foreach(var d in scene.Dps) if(d.Which == DpsTits && d.On == me && d.From != me) { from = d.From; break; }
         if(from == 0) {
             // (over: up again - if it was this that took you down)
-            if(titsCrouchFrom != 0 && titsCrouchSet && crouchLevel > 0f) crouchLevel = 0f;
+            if(titsCrouchFrom != 0 && titsCrouchSet) CrouchStand();
             titsCrouchFrom = 0;
             titsCrouchSet = false;
             return;
@@ -95,11 +95,11 @@ public sealed partial class Plugin {
         if(titsCrouchFrom != from) { titsCrouchFrom = from; titsCrouchSet = false; titsCrouchDone = false; titsCrouchSince = now; }
         if(titsCrouchDone) return;
         // (off; down already - by hand, sat: as you are; the shaft not measured within a few seconds: left)
-        if(!config.TitsCrouch || crouchLevel > 0.001f || Seated(me) || now - titsCrouchSince > 4) { titsCrouchDone = true; return; }
+        if(!config.TitsCrouch || CrouchYours > 0.001f || Seated(me) || now - titsCrouchSince > 4) { titsCrouchDone = true; return; }
         if(TitsCrouchLevel(from, me) is not { } level) return;
         titsCrouchDone = true;
         if(level > 0.02f) {
-            crouchLevel = Math.Clamp(level, 0f, 1f);
+            CrouchPut(me, Math.Clamp(level, 0f, 1f));
             titsCrouchSet = true;
             Log.Event("tits", $"crouched to the shaft: level {level:0.00}");
         }

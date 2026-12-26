@@ -81,25 +81,6 @@ public sealed partial class Plugin {
 
     private ActorOne? ActorOfMine(nint who) { foreach(var a in actors) if(a.Address == who) return a; return null; }
 
-    /// <summary>How far down an actor of yours is - in GPose, as GPose has it (posed as: the wheel's own).</summary>
-    private float ActorCrouchNow(ActorOne a) =>
-        !Client.IsGPosing ? a.Crouch : CrouchWheelFor() == a.Address ? crouchLevel : gposeCrouchLevels.TryGetValue(a.Address, out var posed) ? posed : 0f;
-
-    private void ActorCrouchPut(ActorOne a, float level) {
-        a.Crouch = level;
-        if(Client.IsGPosing) GposeCrouchPut(a.Address, level);
-    }
-
-    /// <summary>(GPose) An actor there put this far down - the one the wheel has: the wheel's own.</summary>
-    private void GposeCrouchPut(nint actor, float level) {
-        if(CrouchWheelFor() == actor) crouchLevel = level;
-        else if(level > 0.001f) gposeCrouchLevels[actor] = level;
-        else gposeCrouchLevels.TryRemove(actor, out _);
-    }
-
-    /// <summary>How far down an actor of yours is crouched (any thread) - not one of yours: none.</summary>
-    private float ActorCrouchOf(nint who) { foreach(var a in actorsShown) if(a.Address == who) return a.Crouch; return 0f; }
-
     // (Actor Hands - for the bone update: whose, and the game's object for it)
     private volatile nint actorHandsShown;
     private volatile Dalamud.Game.ClientState.Objects.Types.IGameObject? actorHandsObject;
@@ -598,14 +579,14 @@ public sealed partial class Plugin {
                     Row("Left / right", "actorx", ref by.X, 0.1f, "%.1f cm");
                     Row("Turn", "actorturn", ref turn, 0.2f, "%.1f deg");
                     // (how far down - as the crouch key and wheel take you: knees bent, on the knees, sat back on the heels)
-                    var down = (picked != null ? ActorCrouchNow(picked) : 0f) / CrouchMost * 100f;
+                    var down = (picked != null ? CrouchOfActor(picked) : 0f) / CrouchMost * 100f;
                     ImGui.SetCursorPosX(x);
                     ImGui.SetNextItemWidth(sliderWidth);
                     // (only when moved here: risen on the knees - the wheel's - is past the slider's end, and stays as it is)
                     var crouchMoved = ImGui.SliderFloat("Crouch##actorcrouch", ref down, 0f, 100f, "%.0f%%");
                     if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { down = 0f; crouchMoved = true; }
                     if(ImGui.IsItemHovered()) PluginTip.Action("Return to standing", "RMB");
-                    if(crouchMoved && !ledNow && picked != null) ActorCrouchPut(picked, Math.Clamp(down, 0f, 100f) / 100f * CrouchMost);
+                    if(crouchMoved && !ledNow && picked != null) CrouchPut(picked.Address, Math.Clamp(down, 0f, 100f) / 100f * CrouchMost);
                     if(!ledNow && picked != null) {
                         picked.Offset = Vector3.Clamp(by, new Vector3(-300f), new Vector3(300f));
                         picked.Turn = WrapDegrees(turn);

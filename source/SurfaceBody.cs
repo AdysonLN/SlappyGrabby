@@ -357,7 +357,7 @@ public sealed partial class Plugin {
 
     /// <summary>The body's free to be leant: no kiss, no DPS, no phone, not carried, on a mount, sat. (Down by its key: once a hand's on something that's
     /// what this does.)</summary>
-    private bool LeanFree(nint who) => !CrowdBusy(who, crouchSeen.ContainsKey(who)) && (CrouchLevelOf(who) <= .001f || !LeansOn(who)) && !crouchedEarly.Contains(who) && !Mounted(who) && !Seated(who);
+    private bool LeanFree(nint who) => !CrowdBusy(who, CrouchSeenDown(who)) && (CrouchLevelOf(who) <= .001f || !LeansOn(who)) && !CrouchedEarly(who) && !Mounted(who) && !Seated(who);
 
     /// <summary>A hand of theirs is on something.</summary>
     private bool LeansOn(nint who) => leans.TryGetValue((who, 0), out var a) && !a.Going || leans.TryGetValue((who, 1), out var b) && !b.Going;
@@ -416,7 +416,7 @@ public sealed partial class Plugin {
     // ---- the crouch key, a hand on something: a crouch, there
 
     private volatile float leanLevel;                            // (as the crouch key's own)
-    private float LeanLevelOf(nint who) => SelfActor() is { } me && me.Address == who ? LeansOn(who) || LeanStays(who) ? leanLevel : LeanNoBow(crouchLevel)
+    private float LeanLevelOf(nint who) => SelfActor() is { } me && me.Address == who ? LeansOn(who) || LeanStays(who) ? leanLevel : LeanNoBow(CrouchYours)
         : !LeansOn(who) && RemoteFor(who)?.Stance is { } said ? said.Level
         : MathF.Max(leans.TryGetValue((who, 0), out var a) ? a.Level : 0, leans.TryGetValue((who, 1), out var b) ? b.Level : 0);
     /// <summary>Stood somewhere they stepped to, till they walk off.</summary>
@@ -431,13 +431,13 @@ public sealed partial class Plugin {
     }
     /// <summary>(A hand of yours just put on something) crouched: it stays so, by this from here on.</summary>
     private void LeanFromCrouch() {
-        if(crouchLevel <= .001f) return;
-        leanLevel = LeanNoBow(crouchLevel);
-        crouchLevel = 0;
+        if(CrouchYours <= .001f) return;
+        leanLevel = LeanNoBow(CrouchYours);
+        CrouchStand();
     }
     /// <summary>(The bone update) the legs taken over from the crouch as low as it has them: up from there, or on down.</summary>
     private void LeanTakesLegs(nint who, Tipsy t) {
-        if(!LeansOn(who) || CrouchLevelOf(who) > .001f || !crouchSeen.ContainsKey(who) || !LeanFree(who) || !leanBodies.TryGetValue(who, out var body)) return;
+        if(!LeansOn(who) || CrouchLevelOf(who) > .001f || !CrouchSeenDown(who) || !LeanFree(who) || !leanBodies.TryGetValue(who, out var body)) return;
         if(kissStances.Remove(who, out var stance)) {
             var w = SmoothStep(Math.Clamp(stance.W, 0, 1));
             var its = LeanCrouch(LeanLevelOf(who));
@@ -445,7 +445,7 @@ public sealed partial class Plugin {
             body.Aims = body.Bend;
             t.Weight = 1;
         }
-        crouchSeen.Remove(who);
+        CrouchForget(who);
     }
 
     /// <summary>(The bone update) where it's to be now: a step on, bent on.</summary>

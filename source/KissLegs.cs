@@ -533,8 +533,7 @@ public sealed partial class Plugin {
                     asLevel = CrouchSquat + Math.Clamp((sitNow - from) / MathF.Max(most - from, 0.01f), 0f, 1f) * (CrouchSat - CrouchSquat);
                 }
             }
-            selfLegsLevel = float.IsFinite(asLevel) ? (stance.W >= 0.5f ? Math.Clamp(asLevel, 0f, CrouchTop) : 0f) : 0f;
-            selfLegsLevelFrame = renderFrame;
+            CrouchLegsAt(float.IsFinite(asLevel) ? (stance.W >= 0.5f ? Math.Clamp(asLevel, 0f, CrouchTop) : 0f) : 0f);
         }
         var haraTo = forward * (hipsTo.X * unit) + Vector3.UnitY * (hipsTo.Y * unit - heelsDrop);
         stance.HaraShown += (haraTo - stance.HaraShown) * glide;
@@ -628,7 +627,6 @@ public sealed partial class Plugin {
     // (the arms as they hang, kept so while the legs tip the body under them - else they swing with the hips' lean, and
     // swing back the moment something else has the legs: ArmsNote before, ArmsPutBack after)
     private float armsHang = 1f;   // (how much of that: less, folded forward by hand - KissLegsApply says)
-    private const float CrouchBowMost = 80f * MathF.PI / 180f;
     private readonly Quaternion[] armsWere = new Quaternion[2];
     private readonly bool[] armsHad = new bool[2];
 
