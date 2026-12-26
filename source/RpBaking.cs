@@ -44,7 +44,7 @@ public sealed partial class Plugin {
 
     /// <summary>What a prop's drawn with just now: a plain model of itself, if it's been standing long enough and that's ready.</summary>
     private string RpLookNow(RpItem item) {
-        if(!rpStands.TryGetValue(item.P.Id, out var s) || s.Look.Length == 0 || s.Of != item.Look || s.Fill != item.P.Fill || !rpBakes.TryGetValue(s.Look, out var bake) || !bake.Ready || bake.Bad || !looseWorks || looseModels.looseBad.ContainsKey(s.Look)) return item.Look;
+        if(!rpStands.TryGetValue(item.P.Id, out var s) || s.Look.Length == 0 || s.Of != item.Look || s.Fill != item.P.Fill || !rpBakes.TryGetValue(s.Look, out var bake) || !bake.Ready || bake.Bad || !propModels.Works || looseModels.looseBad.ContainsKey(s.Look)) return item.Look;
         bake.UsedAt = clock.Elapsed.TotalSeconds;
         return s.Look;
     }
@@ -60,7 +60,7 @@ public sealed partial class Plugin {
     /// <summary>(The UI, every frame) who's been standing for long enough.</summary>
     private void RpBakeStep() {
         RpBakeDone();
-        if(!rpPlainTry || rpBakeOff || !looseWorks || !config.RpLoose || rpItems.Count == 0) { if(rpStands.Count > 0) rpStands.Clear(); return; }
+        if(!rpPlainTry || rpBakeOff || !propModels.Loose || rpItems.Count == 0) { if(rpStands.Count > 0) rpStands.Clear(); return; }
         var now = clock.Elapsed.TotalSeconds;
         foreach(var item in rpItems.Values) {
             var p = item.P;
@@ -113,8 +113,8 @@ public sealed partial class Plugin {
     }
 
     private RpBake RpBakeNew(string look, Prop p, Part[] parts, double now) {
-        var from = Path.Combine(rpFolder, "assets", p.Type, $"m8146b0001_{p.Type}.mdl");
-        var to = Path.Combine(rpLooks, $"plain_{p.Type}_{SkinPart(look)}_{System.Threading.Interlocked.Increment(ref rpBakeNumber)}.mdl");
+        var from = Path.Combine(propPack.Folder, "assets", p.Type, $"m8146b0001_{p.Type}.mdl");
+        var to = Path.Combine(propPack.Looks, $"plain_{p.Type}_{SkinPart(look)}_{System.Threading.Interlocked.Increment(ref rpBakeNumber)}.mdl");
         var (as_, many, anchor) = ((Part[])parts.Clone(), p.Rig.Kind == "drink" || p.Rig.Many != 0, p.Rig.Anchor);
         return new RpBake { Look = look, File = to, UsedAt = now, Work = Background.Run("a prop's plain model", _ => {
             var made = PropBaker.Bake(File.ReadAllBytes(from), as_, many, anchor);
@@ -145,7 +145,7 @@ public sealed partial class Plugin {
 
     /// <summary>(Off the game's thread) a plain model's files: the look's it was made of, with itself for the model - and few bones.</summary>
     private Dictionary<string, string>? RpBakePaths(string look) {
-        if(!rpBakeFiles.TryGetValue(look, out var file) || RpPaths(RpBakeOf(look)) is not { } paths) return null;
+        if(!rpBakeFiles.TryGetValue(look, out var file) || propPack.RpPaths(RpBakeOf(look)) is not { } paths) return null;
         paths[LeashModelPath] = file;
         paths[LeashSkeletonPath] = rpBakeFewBones ? WriteOneBone() : leashPaths[LeashSkeletonPath];
         return paths;

@@ -11,7 +11,6 @@ public sealed partial class Plugin {
     private const int RpCalmAfter = 60, RpLooksAgain = 64, RpHangsFor = 300;   // (frames as it is before it's left alone; gone through all the same every so often; for what hangs off it to come to rest)
     private const float RpHandsWithin = 60;                          // (metres: what's in a hand, and the arm that has it)
     private const float RpSeenLeast = 22, RpSeenMost = 60, RpSeenBy = 300;   // (put down: so many metres for each of its length - some 4 pixels of it at 1080)
-    private const int RpModelsEver = 400, RpModelsLeast = 60, RpModelsSpare = 150;   // (props with a model at once, everyone's; never fewer; what's left free for people to come)
 
     /// <summary>All of how it is that its own moving parts don't tell.</summary>
     internal readonly record struct RpAsIs(float Fill, float Size, float Show, float Swell, float Stands, float Straw, int Pose, int Tops, bool Ice, bool Dropped, SlappyProps.Pose Grip);

@@ -43,7 +43,7 @@ public sealed partial class Plugin {
             if(item.Going) continue;
             all++; if(item.Test) tests++;
             if(!item.Near) { far++; continue; }
-            var model = RpModelOf((nint)item.P.Owner, item.Slot);
+            var model = propModels.ModelOf((nint)item.P.Owner, item.Slot);
             if(model == 0) continue;
             loaded++; any = model;
             if(!item.Shown || !GameGui.WorldToScreen(item.DrawnAt == default ? item.P.Grip.At : item.DrawnAt, out var on) || on.X < screen.Pos.X || on.Y < screen.Pos.Y || on.X > screen.Pos.X + screen.Size.X || on.Y > screen.Pos.Y + screen.Size.Y) continue;

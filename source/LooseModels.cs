@@ -26,8 +26,9 @@ internal sealed class LooseModels(OwnObjects own, Func<double> clock, Func<int> 
     /// <param name="Arrived">A prop's model has come.</param>
     /// <param name="Back">A weapon's files taken back: it's the game's own again.</param>
     /// <param name="Tested">Whether there are test props: every tick counts then.</param>
+    /// <param name="Wrong">What's wrong with one that's done loading, or couldn't. Null: nothing.</param>
     internal sealed record Looks(Func<uint> Zone, Func<double, bool> May, Func<double, bool> Ready, Action<double> Doubt, Func<double, bool> Gone, Give Given,
-        Func<string, bool> IsProp, Func<nint, nint, bool> StandIn, Action<nint, nint> Arrived, Action<ushort> Back, Func<bool> Tested);
+        Func<string, bool> IsProp, Func<nint, nint, bool> StandIn, Action<nint, nint> Arrived, Action<ushort> Back, Func<bool> Tested, Func<LooseModel, byte, string?> Wrong);
     internal delegate bool Give(LooseSlot slot, string look, nint owner, double now, out string? why);
 
     // (no item's, no NPC's, no instrument, in no animation's hands - looked for in the game's own tables, in what each animation calls up and in the
@@ -36,7 +37,7 @@ internal sealed class LooseModels(OwnObjects own, Func<double> clock, Func<int> 
     // settled as it's loaded, so a weapon's only taken for that long, and given back right after)
     private static readonly ushort[] LooseWeapons = { 1951, 1914, 1707, 1301, 619, 551, 5461, 5521 };
     private const double LooseKeeps = .6;                        // (seconds after the last one's come: more of the same may be wanted)
-    private const double LooseAsks = 3;                          // (...while Penumbra's still waited for: longer than that takes to be called off - RpWeapon.cs, LooseGiven)
+    private const double LooseAsks = 3;                          // (...while Penumbra's still waited for: longer than that takes to be called off - LooseLooks.LooseGiven)
 
     /// <summary>A weapon lent to a look: its files are that look's.</summary>
     internal sealed class LooseSlot { public required ushort Weapon; public string Look = string.Empty, Model = string.Empty, File = string.Empty, Material = string.Empty; public double UsedAt, FiledAt; public int Loading; public bool Lent; }   // (Lent: its files are ours at the moment, whatever look they're of)
@@ -163,7 +164,7 @@ internal sealed class LooseModels(OwnObjects own, Func<double> clock, Func<int> 
 
     /// <summary>(The game's tick, before its own update) made, swapped, taken away.</summary>
     internal void UpdateLoose() {
-        if(own.AllGoing) return;                                 // (unloading: all of them go at once, none made any more - DisposeLoose)
+        if(own.AllGoing) return;                                 // (unloading: all of them go at once, none made any more - PropModels.End)
         var now = clock();
         try {
             CountSkeletons();
@@ -242,7 +243,7 @@ internal sealed class LooseModels(OwnObjects own, Func<double> clock, Func<int> 
         var state = OwnObjects.LooseState(next.Model);
         if(state != OwnObjects.LooseLoaded && state != OwnObjects.LooseFailed && now - next.MadeAt < RetiredModels.LoadsAtMost) return;
         if(next.Slot is { } slot) { slot.Loading--; slot.UsedAt = now; next.Slot = null; }
-        var why = LooseWrong(next, state);
+        var why = looks.Wrong(next, state);
         one.Next = null;
         if(why != null) { LooseAway(next); LooseFails(next.Look, now, why); return; }
         var had = one.Now;

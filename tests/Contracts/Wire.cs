@@ -207,7 +207,7 @@ internal static class Wire {
     private static string Asks { get { var me = Ident(Me); return $"{{\"v\":1,\"h\":[],\"dp\":[\"{me}\",0,0],\"dpm\":[[\"{me}\",0,0]],\"cys\":[[\"{me}\",0,0]],\"ks\":[\"{me}\",5],\"rtr\":[\"{me}\",0,1,0.5,0.5,0.5,0.5,0]}}"; } }
 
     public static void Ready(Headless h) {
-        for(var until = Environment.TickCount64 + 20_000; !(bool)h.Call("RpReady")! && Environment.TickCount64 < until;) System.Threading.Thread.Sleep(20);
+        for(var until = Environment.TickCount64 + 20_000; !(bool)h.Call("propPack.RpReady")! && Environment.TickCount64 < until;) System.Threading.Thread.Sleep(20);
     }
     public static void Props(Headless h, params (int Side, string Type)[] each) {
         foreach(var (side, type) in each) Equip(h, side, type);

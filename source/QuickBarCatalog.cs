@@ -145,7 +145,7 @@ public sealed partial class Plugin {
     private QuickNow QuickPropNow(string type) {
         if(!mainConfig.Enabled) return QuickOff;
         // (the first look starts them loading, as opening their window does - and again a while after that failed)
-        if(!RpReady()) return new(QuickState.Unavailable, rpProblem.Length > 0 ? "The props couldn't be loaded." : "Getting the props ready...");
+        if(!propPack.RpReady()) return new(QuickState.Unavailable, propPack.Problem.Length > 0 ? "The props couldn't be loaded." : "Getting the props ready...");
         if(SelfActor() is not { } me) return new(QuickState.Unavailable);
         if(QuickHeld(me.Address, type) != null) return new(QuickState.On);
         QuickLook();
@@ -165,10 +165,10 @@ public sealed partial class Plugin {
     }
 
     private void QuickPropPress(string type) {
-        if(!RpReady() || SelfActor() is not { } me) return;
+        if(!propPack.RpReady() || SelfActor() is not { } me) return;
         QuickLookAgain();
         rpSaid = string.Empty;
-        if(rpRigs?.TryGetValue(type, out var stands) == true && PropScene.Fixture(stands.Kind)) RpSetUp(type);
+        if(propPack.Rigs?.TryGetValue(type, out var stands) == true && PropScene.Fixture(stands.Kind)) RpSetUp(type);
         else if(QuickHeld(me.Address, type) is { } item) QuickPropUse(me.Address, item);
         else if(QuickFreeHand(me.Address) is var hand and >= 0) {
             // (out of a pack, if there's a hand for one - not one that's holding someone)

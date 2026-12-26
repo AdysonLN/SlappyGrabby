@@ -282,7 +282,7 @@ public sealed partial class Plugin {
 
         public RpPropsWindow(Plugin plugin) : base(plugin, "RP Props (Experimental)###GrabbySlappyRpProps") { }
 
-        public override void OnOpen() => plugin.RpReady();
+        public override void OnOpen() => plugin.propPack.RpReady();
 
         /// <summary>As tall as what's in it, never more: folded up it's small and stays so. With a section open it can be made shorter, what's
         /// open scrolling then under its heading - till another's opened or shut: that fits it again.</summary>
@@ -333,8 +333,8 @@ public sealed partial class Plugin {
             var p = plugin;
             var config = p.mainConfig;
             if(!config.Enabled) { ImGui.TextDisabled("Enable Slappy to hold a prop."); return; }
-            if(!p.RpReady()) {
-                ImGui.TextDisabled(p.rpProblem.Length > 0 ? "The props couldn't be loaded. See /xllog." : "Getting the props ready...");
+            if(!p.propPack.RpReady()) {
+                ImGui.TextDisabled(p.propPack.Problem.Length > 0 ? "The props couldn't be loaded. See /xllog." : "Getting the props ready...");
                 return;
             }
             if(SelfActor() is not { } me) return;
@@ -440,7 +440,7 @@ public sealed partial class Plugin {
                         if(shown++ % 2 == 1) ImGui.SameLine();
                         var accent = devOnly ? new Vector4(1, .4f, .4f, 1) : PanelAccent;
                         var here = item?.P.Type == type;
-                        var vessel = p.rpRigs!.TryGetValue(type, out var rig) && PropScene.Open(rig);
+                        var vessel = p.propPack.Rigs!.TryGetValue(type, out var rig) && PropScene.Open(rig);
                         ImGui.BeginDisabled(phoneHand == hand);
                         if(SettingsWindow.ActionButton("##" + type, null, name, size, here || devOnly, accent, devOnly ? Vector4.Lerp(SettingsWindow.ActionBackground, accent, here ? .42f : .16f) : PanelSelection) && p.quickDrag == null) {
                             if(here) p.RpLetGo(item!.P.Id); else Take(type, vessel ? 0f : 1f);
@@ -720,7 +720,7 @@ public sealed partial class Plugin {
                 if(hand >= 2) hand = phoneHand >= 0 ? 1 - phoneHand : p.RpHas(me.Address, 1) == null ? 1 : 0;
                 if(p.toyInHand[hand] >= 0) p.toyInHand[hand] = -1;   // (one thing in a hand)
                 if(type == "rp_cigarette" && fill > 0 && p.RpTakeOne(me.Address, hand)) return;
-                if(p.rpRigs?.TryGetValue(type, out var stands) == true && PropScene.Fixture(stands.Kind)) { p.RpSetUp(type); return; }
+                if(p.propPack.Rigs?.TryGetValue(type, out var stands) == true && PropScene.Fixture(stands.Kind)) { p.RpSetUp(type); return; }
                 p.RpEquip(me.Address, hand, type, fill, out p.rpSaid);
             }
 

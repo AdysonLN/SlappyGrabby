@@ -147,7 +147,7 @@ internal static unsafe class Program {
         Headless.Answer("IClientState.IsLoggedIn", _ => true);
         Body.Give(me, Stood);
         using(var zip = ZipFile.OpenRead(Path.Combine(Path.GetDirectoryName(Headless.Dll.Location)!, "GrabbySlappy.RpProps.zip"))) zip.GetEntry("catalog.json")!.ExtractToFile(Path.Combine(h.Folder, "catalog.json"), true);
-        h["rpRigs"] = Headless.Dll.GetType("SlappyProps.PropRig")!.GetMethod("Load", Headless.Any)!.Invoke(null, [Path.Combine(h.Folder, "catalog.json")]);
+        Headless.Set(h.Its("propPack"), "rpRigs", Headless.Dll.GetType("SlappyProps.PropRig")!.GetMethod("Load", Headless.Any)!.Invoke(null, [Path.Combine(h.Folder, "catalog.json")]));
         var takes = Headless.PluginType.GetMethods(Headless.Any).Single(m => m.Name == "RpEquip");
         object?[] a = [me, 0, "rp_cigarette", 1f, null, .. takes.GetParameters().Skip(5).Select(p => p.DefaultValue)];
         if(takes.Invoke(h.Plugin, a) == null) throw new InvalidOperationException($"it couldn't be taken: {a[4]}");

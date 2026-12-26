@@ -22,66 +22,7 @@ public sealed partial class Plugin {
     internal static Hand RpHand(int side) => side == 0 ? Hand.Right : Hand.Left;
     internal static int RpSide(Hand hand) => hand == Hand.Right ? 0 : 1;
 
-    // ---- the pack
-
-    private volatile Dictionary<string, PropRig>? rpRigs;
-    private Task<long>? rpLoading;                         // (when it was done with, ready or not)
-    private const long RpAgainAfter = 30_000;              // (ms: couldn't be made ready - tried again)
-    private volatile string rpProblem = string.Empty;
-    private string rpFolder = string.Empty, rpLooks = string.Empty;
-    private int rpLookVersion;
     private PropScene? rpScene;
-
-    /// <summary>The models unpacked (once a version) and read, off the game's thread. True: ready.</summary>
-    private bool RpReady() {
-        if(rpRigs != null) return true;
-        if(rpLoading is { } last && (!last.IsCompletedSuccessfully || Environment.TickCount64 - last.Result < RpAgainAfter)) return false;   // (it throws nothing: not done yet, or unloading)
-        rpProblem = string.Empty;
-        var root = Path.Combine(Interface.GetPluginConfigDirectory(), "rpprops");
-        rpLoading = Background.Run("props unpacked", stopping => {
-            try {
-                using var packed = RpPack() ?? throw new FileNotFoundException("the props are missing from the plugin");
-                var folder = PackFolder.Ready(packed, root, TimeSpan.FromSeconds(5), stopping);
-                // (each session's materials in a folder of their own; the ones from before let go of)
-                var looks = Path.Combine(root, "looks");
-                if(Directory.Exists(looks)) foreach(var old in Directory.GetDirectories(looks))
-                    try { if(Directory.GetLastWriteTimeUtc(old) < DateTime.UtcNow.AddDays(-1)) Directory.Delete(old, true); } catch(Exception) { }
-                rpLooks = Path.Combine(looks, $"{Environment.ProcessId}_{DateTime.UtcNow.Ticks:x}");
-                rpFolder = folder;
-                smokePictures = File.ReadAllBytes(Path.Combine(folder, "smoke", "atlas.r8"));
-                rpRigs = PropRig.Load(Path.Combine(folder, "catalog.json"));
-            } catch(Exception ex) {
-                rpProblem = ex.Message;
-                Log.Warning(ex, $"[props] couldn't be made ready - tried again in {RpAgainAfter / 1000} s");
-            }
-            return Environment.TickCount64;
-        });
-        return false;
-    }
-
-    /// <summary>The props' pack: beside the plugin. (Inside it, it was in memory all the time, twice while loading - or if it's still in there, that.)</summary>
-    internal static Stream? RpPack() {
-        var file = Path.Combine(Interface.AssemblyLocation.DirectoryName ?? string.Empty, "GrabbySlappy.RpProps.zip");
-        return File.Exists(file) ? File.OpenRead(file) : typeof(Plugin).Assembly.GetManifestResourceStream("GrabbySlappy.RpProps.zip");
-    }
-
-    /// <summary>(Off the game's thread, one after another: FilesAhead) the files a prop's stand-in's drawn with - null: not one of these.</summary>
-    private Dictionary<string, string>? RpPaths(string key) {
-        if(RpIsBake(key)) return RpBakePaths(key);
-        var type = TypePart(key);
-        if(rpRigs is not { } rigs || !RpType(type)) return null;
-        var paths = new Dictionary<string, string>(leashPaths);
-        Vector3? tint = HandlePart(key) is { } c ? new Vector3(MathF.Pow(c.X, 2.2f), MathF.Pow(c.Y, 2.2f), MathF.Pow(c.Z, 2.2f)) : null;
-        foreach(var (game, file) in PropFiles.Stage(rpFolder, rpLooks, key, ++rpLookVersion, rigs, tint)) paths[game] = file;
-        // (a drink's points are a bone each: on the fluids' skeleton, the leash's with many more)
-        if(rigs[type].Kind == "drink" || rigs[type].Many != 0 || SkinPart(key).EndsWith(PropFiles.InBits, StringComparison.Ordinal)) paths[LeashSkeletonPath] = LeashResource(CumSkeleton);
-        return paths;
-    }
-
-    /// <summary>A drink: on the fluids' skeleton.</summary>
-    private bool RpBigType(string type) => rpRigs is { } rigs && rigs.TryGetValue(type, out var rig) && (rig.Kind == "drink" || rig.Many != 0);
-
-    private bool RpType(string type) => rpRigs is { } rigs && type.StartsWith("rp_", StringComparison.Ordinal) && rigs.TryGetValue(type, out var rig) && rig.Kind != "fluid";
 
     // ---- the props
 
@@ -238,7 +179,7 @@ public sealed partial class Plugin {
     private PropScene RpSceneNow() {
         if(rpScene != null) return rpScene;
         PropScene.Throwable = p => RpTumbles(p) && !PropScene.BurnsDown(p);
-        rpScene = new PropScene(rpRigs!) { HandTaken = (who, hand) => SelfActor()?.Address == (nint)who ? !RpFreeHand((nint)who, RpSide(hand)) : RpStowed((nint)who, RpSide(hand)), Easiest = RpEasiest };
+        rpScene = new PropScene(propPack.Rigs!) { HandTaken = (who, hand) => SelfActor()?.Address == (nint)who ? !RpFreeHand((nint)who, RpSide(hand)) : RpStowed((nint)who, RpSide(hand)), Easiest = RpEasiest };
         rpScene.Permission = RpAllows;
         rpScene.Mine = p => rpItems.TryGetValue(p.Id, out var item) && (item.From.Length == 0 || item.LetsIn);
         rpScene.Caught += RpCaught;
@@ -262,9 +203,9 @@ public sealed partial class Plugin {
     /// <summary>A prop taken in a hand. Null: it couldn't be (said why).</summary>
     private unsafe RpItem? RpEquip(nint who, int side, string type, float fill, out string why, bool test = false) {
         why = string.Empty;
-        if(!RpReady()) { why = rpProblem.Length > 0 ? "The props couldn't be loaded." : "Still loading."; return null; }
+        if(!propPack.RpReady()) { why = propPack.Problem.Length > 0 ? "The props couldn't be loaded." : "Still loading."; return null; }
         if(RpLeftOut(who)) { why = "Something went wrong with the props. Try again in a moment."; return null; }
-        if(!RpType(type) || !test && RpCountOf(who) >= RpMost) { why = $"{RpMost} props at once at most."; return null; }
+        if(!propPack.RpType(type) || !test && RpCountOf(who) >= RpMost) { why = $"{RpMost} props at once at most."; return null; }
         var scene = RpSceneNow();
         if(!RpTrack(who)) { why = "Your character isn't ready."; return null; }
         // (side -1, 2 - a pair's: there already, put down or between the lips)
@@ -272,7 +213,7 @@ public sealed partial class Plugin {
         var slot = test ? RpTestFree() : RpFreeSlot(who);
         if(slot == 0) { why = "Too many props around."; return null; }
         try {
-            var size = PropScene.Fixture(rpRigs![type].Kind) ? 1 : RpSizeFor(who, side == 1 ? 1 : 0, rpRigs![type].Kind == "purse") * RpTypeSize(type);
+            var size = PropScene.Fixture(propPack.Rigs![type].Kind) ? 1 : RpSizeFor(who, side == 1 ? 1 : 0, propPack.Rigs![type].Kind == "purse") * RpTypeSize(type);
             var item = new RpItem { P = side is 0 or 1 ? scene.Equip(who, RpHand(side), type, fill, size) : scene.Arrive(who, type, fill, size), Slot = slot, Test = test };
             // (yours as you've last held one, or as they come; a pair's: as they say)
             if(SelfActor()?.Address == who && item.P.Rig.Zones.Length == 4) { scene.SetPose(who, item.P.Id, config.RpPoses?.GetValueOrDefault(type) ?? 0); if(config.RpDyes?.GetValueOrDefault(type) is { } dyes && RpDyesFit(dyes)) item.Dyes = dyes; }
@@ -376,7 +317,7 @@ public sealed partial class Plugin {
             // (there to be seen first: a stand-in takes a moment)
             var waited = clock.Elapsed.TotalSeconds - next.Since;
             if(!rpItems.TryGetValue(next.One, out var one) || !rpItems.TryGetValue(next.With, out var with)) rpLightNext = null;
-            else if(RpModelOf((nint)with.P.Owner, with.Slot) != 0 && waited > .25 || waited > 3) { rpLightNext = null; RpDo(one, Use.LightUp, next.With); }
+            else if(propModels.ModelOf((nint)with.P.Owner, with.Slot) != 0 && waited > .25 || waited > 3) { rpLightNext = null; RpDo(one, Use.LightUp, next.With); }
         }
         RpMoreStep(Math.Clamp(lastDt, 0, .1f));
         if(RpPuffDue() is { } puffed) RpDo(puffed, Use.Puff);
@@ -385,7 +326,7 @@ public sealed partial class Plugin {
         if(rpTakeNext is { } take) {
             var waited = clock.Elapsed.TotalSeconds - take.Since;
             if(!rpItems.TryGetValue(take.One, out var one) || !rpItems.TryGetValue(take.Pack, out var pack)) rpTakeNext = null;
-            else if(RpModelOf((nint)pack.P.Owner, pack.Slot) != 0 && RpModelOf((nint)one.P.Owner, one.Slot) != 0 && waited > .25 || waited > 3) {
+            else if(propModels.ModelOf((nint)pack.P.Owner, pack.Slot) != 0 && propModels.ModelOf((nint)one.P.Owner, one.Slot) != 0 && waited > .25 || waited > 3) {
                 rpTakeNext = null;
                 RpDo(one, Use.TakeOne, take.Pack);
                 if(!one.P.Busy) rpScene?.Untuck(take.One);
@@ -410,12 +351,12 @@ public sealed partial class Plugin {
                 drinkColour.Look(item, clock.Elapsed.TotalSeconds);
             }
             if(!item.Near) continue;
-            WantRpModel((nint)item.P.Owner, item.Slot, RpLookNow(item));
+            propModels.Want((nint)item.P.Owner, item.Slot, RpLookNow(item));
             if(item.P.Rig.Kind is "smoke" or "vape" or "sweet" or "hose" or "bong" or "food") propFaces.Mouths.Wanted((nint)item.P.Owner);
             // (the flash's own stand-in: ready before it's needed)
             var owner = (nint)item.P.Owner;
             if(item.P.Placed) continue;
-            if(item.P.Rig.Kind == "camera") WantRpModel(owner, RpFlashSlot, LookKey("rp_flash", LeashSkinClassic, null));
+            if(item.P.Rig.Kind == "camera") propModels.Want(owner, RpFlashSlot, LookKey("rp_flash", LeashSkinClassic, null));
         }
     }
 
@@ -558,7 +499,7 @@ public sealed partial class Plugin {
             (who, side) => rpArms.TryGetValue((who, side), out var arm) && arm.Weight > .3f ? (arm.WristWorld, arm.FingersWorld) : null, RpUnder, RpHits);
         var shown = new PropPicture(overlay, GhostHostReady, () => PictureOn, () => picture.Smoke.On(Environment.TickCount64), () => RpScreenRests, () => viewSize);
         var air = new SmokeAir(new Random());
-        var flash = new PropFlash(rpItems, () => rpRigs, new(who => RpModelOf(who, RpFlashSlot), who => StandInOf(who, RpFlashSlot), RpPutBones, ObjectAlive));
+        var flash = new PropFlash(rpItems, () => propPack.Rigs, new(who => propModels.ModelOf(who, RpFlashSlot), who => StandInOf(who, RpFlashSlot), RpPutBones, ObjectAlive));
         var heard = new PropSounds(seen, sounds, new((name, at, volume, far, source) => soundPlayer.Play(name, at, volume, far: far, source: source), pairSounds.Allow, () => config.SoundVolume * soundPlayer.GameVolume(), soundPlayer.From, soundPlayer.Clip),
             () => config.RpSounds, air.Chance);
         return new PropEffects(seen, shown, air, flash, heard, () => config.RpSmoke);
@@ -1327,7 +1268,7 @@ public sealed partial class Plugin {
         p.Seen = new SlappyProps.Pose(at, turn);
         RpTurnedOver(item, turn, lastDtRp, p.Side is { } lifts && !p.Busy && rpArms.TryGetValue((who, RpSide(lifts)), out var up) && up.Weight < .75f);
         var parts = RpDrink(item, at, turn);
-        var model = RpModelOf(who, item.Slot);
+        var model = propModels.ModelOf(who, item.Slot);
         if(model == 0) return;
         // (the one it takes over from: there too, till this one's been drawn)
         if(looseModels.RpModelBefore(who, item.Slot) is var before && before != 0) RpPutBones(item, before, 0, p.Rig, parts, at, turn, p.Size * RpSwell(item) * MathF.Max(p.Pack?.Show ?? p.Show, .0001f));

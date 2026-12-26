@@ -66,6 +66,9 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly PairSounds pairSounds;
     private readonly Sounds soundPlayer;
     private readonly OwnObjects ownObjects;
+    internal readonly PropPack propPack;
+    private readonly LooseModels looseModels;
+    private readonly PropModels propModels;
     private readonly HeldPlayers heldPlayers;
     private readonly PropFaces propFaces;
     private readonly ToysOnBodies toysOnBodies;
@@ -139,9 +142,12 @@ public sealed partial class Plugin : IDalamudPlugin {
         sceneAligns = new SceneAligns(spotShifts, IsActor, ActorOfMine);
         toysOnBodies = MakeToysOnBodies();
         surfaceLook = new SurfaceLook(overlay, picture, GhostHostReady, RpSpotUnder, IsStandIn);
-        drinkColour = new DrinkColour(rpItems, () => clock.Elapsed.TotalSeconds, RpModelOf, () => rpFolder);
+        drinkColour = new DrinkColour(rpItems, () => clock.Elapsed.TotalSeconds, (owner, slot) => propModels!.ModelOf(owner, slot), () => propPack!.Folder);
+        propPack = new PropPack(RpBakePaths, () => leashPaths, LeashResource);
+        var looks = new LooseLooks(mainConfig, filesAhead, propPack, new(PrepareLeashFiles, LooksLeft, TakeLook, SkinMaterialBytes, PathsFor, () => leashPaths));
         looseModels = new LooseModels(ownObjects, () => clock.Elapsed.TotalSeconds, () => renderFrame,
-            new(LooseZone, LooseMay, LooseReady, LooseDoubt, LooseFilesGone, LooseGiven, RpType, (owner, slot) => StandInOf(owner, slot) != 0, drinkColour.Arrived, LooseBack, () => rpTestN > 0));
+            new(looks.LooseZone, looks.LooseMay, looks.LooseReady, looks.LooseDoubt, looks.LooseFilesGone, looks.LooseGiven, propPack.RpType, (owner, slot) => StandInOf(owner, slot) != 0, drinkColour.Arrived, looks.LooseBack, () => rpTestN > 0, LooseLooks.LooseWrong));
+        propModels = new PropModels(mainConfig, ownObjects, looseModels, looks, WantStandIn, StandInOf);
         StartSupportLog();
         LoadKnownCodes();
         LoadCounts();

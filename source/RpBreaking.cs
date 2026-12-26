@@ -87,10 +87,10 @@ public sealed partial class Plugin {
             var w = rpWrecks[i]; var now = RpClock;
             // (nothing came of it; it's all gone again; whoever's it was isn't there any more)
             if(w.S == null && w.Make == null && now - w.From > 1.2 || w.S is { Gone: true } || !ObjectAlive(w.Owner)) { looseModels.LooseDrop(w.Owner, w.Slot); rpWrecks.RemoveAt(i); continue; }
-            if(config.RpLoose && looseWorks) WantRpModel(w.Owner, w.Slot, w.Look);
+            if(propModels.Loose) propModels.Want(w.Owner, w.Slot, w.Look);
             if(w.S == null && w.Make != null) {
                 // (its model not there yet: a moment's grace - it isn't to be thrown about unseen)
-                if(RpModelOf(w.Owner, w.Slot) == 0 && now - w.From < .5) continue;
+                if(propModels.ModelOf(w.Owner, w.Slot) == 0 && now - w.From < .5) continue;
                 w.S = w.Make(); w.Make = null; w.S.Stays -= (float)(now - w.From);
             }
             w.S?.Step(dt, RpHits);
@@ -109,7 +109,7 @@ public sealed partial class Plugin {
     }
     private void RpPutWrecks() {
         foreach(var w in rpWrecks) {
-            var model = RpModelOf(w.Owner, w.Slot);
+            var model = propModels.ModelOf(w.Owner, w.Slot);
             if(model == 0 || w.S == null) continue;
             w.S.Pose(w.Parts, w.At, w.Turn, w.Anchor);
             RpPutBones(w.Stand, model, 0, w.Rig, w.Parts, w.At, w.Turn, w.Size);

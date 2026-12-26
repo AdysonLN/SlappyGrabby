@@ -14,7 +14,7 @@ public sealed partial class Plugin {
     // ---- a hoop, a board: put up in front of you, slid to where it's to stand. A board by a wall hangs on that
     private const float RpSetUpFar = 12;
     private void RpSetUp(string type) {
-        if(SelfActor() is not { } me || rpScene is null && !RpReady() || !Root(me.Address, out var at, out var turn, out _)) return;
+        if(SelfActor() is not { } me || rpScene is null && !propPack.RpReady() || !Root(me.Address, out var at, out var turn, out _)) return;
         foreach(var had in rpItems.Values.Where(i => i.From.Length == 0 && !i.Going && i.P.Type == type && i.P.Placed).ToArray()) RpRemove(had.P.Id);   // (one of each)
         if(RpEquip(me.Address, -1, type, 1, out rpSaid) is not { } item || rpScene is not { } scene) return;
         var spot = at + Vector3.Transform(new Vector3(0, 0, type == "rp_hoop" ? 4.2f : 2.4f), turn);

@@ -125,7 +125,7 @@ public sealed partial class Plugin {
     /// <summary>(Off the game's thread, one after another: FilesAhead) the files a look's collection gets: the leash's, with its type's model and its
     /// skin's material - null: the leash's own.</summary>
     private Dictionary<string, string> PathsFor(string key, string? material) {
-        if(RpPaths(key) is { } props) return props;   // (an RP prop: RpProps.cs)
+        if(propPack.RpPaths(key) is { } props) return props;   // (an RP prop: PropPack.cs)
         var paths = new Dictionary<string, string>(leashPaths);
         if(material != null) paths[LeashMaterialPath] = material;
         var type = TypePart(key);
@@ -284,7 +284,7 @@ public sealed partial class Plugin {
     /// <summary>A cum stand-in's model checked to be its own (one that took another's slot can come out with the other's
     /// files - blobs drawn as strands are long thin lines across the floor): only then is it shown.</summary>
     private bool StandInChecked(nint holder, nint leashed) {
-        if(RpIsLoose(holder, leashed)) return true;          // (looked at as it came: LooseArrives)
+        if(propModels.IsLoose(holder, leashed)) return true;          // (looked at as it came: LooseArrives)
         if(!leashActors.TryGetValue((holder, leashed), out var a) || a.Stage != 2) return false;
         // (a cum stand-in's model looked at again and again, not just once: one checked fine and then drawn again with
         // the other look's model - the strands' tubes on the blobs' bones - drew lines from the pieces to the folded
@@ -309,7 +309,7 @@ public sealed partial class Plugin {
         }
         // (a blob or strand stand-in drawn with the leash's 16-bone skeleton - its files mixed up with another's: its
         // pieces past the 16th would sit where the model was built, in a heap. Hidden till it has them all)
-        if(!leashModAll && !config.LeashVanillaTest && (CumBigType(TypePart(a.Skin)) || RpBigType(TypePart(a.Skin)))) {
+        if(!leashModAll && !config.LeashVanillaTest && (CumBigType(TypePart(a.Skin)) || propPack.RpBigType(TypePart(a.Skin)))) {
             unsafe {
                 var pose = MinionPose(a.Address, out _);
                 if(pose == null || LeashBoneN(pose, CumBones - 1) < 0) return false;
@@ -355,7 +355,7 @@ public sealed partial class Plugin {
         // (Penumbra started again - updated, reloaded: the collections made in it are gone. All of them made again, the
         // stand-ins with them - else every one was given a collection that isn't there, till this plugin was loaded again)
         if(PluginStarts.Penumbra()) {
-            looseAgain = true;                           // (the props' too: RpWeapon.cs)
+            propModels.PenumbraStarted();                // (the props' too: RpWeapon.cs)
             Log.Information("[leash] Penumbra started again - every stand-in made again");
             actorLooks.PenumbraStarted();
             LinksAgain();

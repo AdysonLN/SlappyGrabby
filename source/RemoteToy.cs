@@ -343,7 +343,7 @@ public sealed partial class Plugin {
             Nipple = NipplePoint, Size = LeashBodyScale,
         },
         new() {
-            Of = LeashActorOf, Want = WantLeashActor, Show = ShowStandIn, Loose = () => looseWorks && config.RpLoose,
+            Of = LeashActorOf, Want = WantLeashActor, Show = ShowStandIn, Loose = () => propModels.Loose,
             PhoneComing = () => phoneUp && SelfActor() is { } me && LeashActorOf(me.Address, PhoneSlot) == 0,
         },
         new() { Body = JiggleRunOf, Flesh = JiggleImpact, Flinch = ReactImpact, Face = FaceDrive, Moan = (who, speed) => voices.Impact(who, 0, speed) },   // (no partner: a remote)

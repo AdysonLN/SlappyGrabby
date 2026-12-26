@@ -474,10 +474,10 @@ internal static class BuiltPlugin {
             object own = h.Get("ownObjects")!, models = h.Get("looseModels")!;
             int Wanted() => ((ICollection)Headless.Field(models.GetType(), "loose")!.GetValue(models)!).Count;
             h["RpLoose"] = true;
-            h.Call("WantRpModel", Ours, (nint)1, "chain");
+            h.Call("propModels.Want", Ours, (nint)1, "chain");
             var before = Wanted();
             own.GetType().GetMethod("AllGo", Headless.Any)!.Invoke(own, []);
-            h.Call("WantRpModel", Ours, (nint)2, "chain");
+            h.Call("propModels.Want", Ours, (nint)2, "chain");
             return before == 1 && Wanted() == 1 && Count(h, "leashActorsWanted") == 0;
         });
     }

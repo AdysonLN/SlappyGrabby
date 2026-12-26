@@ -118,7 +118,7 @@ public sealed partial class Plugin {
         foreach(var remote in remotes.Values) any |= remote.RpProps.Count > 0;
         if(!any) foreach(var item in rpItems.Values) any |= item.From.Length > 0;
         if(!any) return;
-        if(!RpReady()) return;
+        if(!propPack.RpReady()) return;
         RpWhoseIsIt();
         var scene = RpSceneNow();
         var now = RpClock;

@@ -46,7 +46,7 @@ internal static class Colour {
         check(!(bool)Of(its!, "Can")! && LookOf(glass) != second, "it couldn't be changed there for a while: a new look then");
         h.Call("RpRemove", id);
         check(known.Count == 0, "put away: nothing's kept of it");
-        foreach(var type in new[] { "rp_rocks", "rp_purse_baguette", "rp_can_cola" }.Where(t => ((IDictionary)h.Get("rpRigs")!).Contains(t))) {
+        foreach(var type in new[] { "rp_rocks", "rp_purse_baguette", "rp_can_cola" }.Where(t => ((IDictionary)h.Get("propPack.rpRigs")!).Contains(t))) {
             var item = Taken(type);
             Headless.Set(item, "Shown", true);
             Arrives(item);

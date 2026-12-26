@@ -2,6 +2,7 @@
 global using static GrabbySlappy.Plugin;
 global using static GrabbySlappy.Skeletons;
 global using static GrabbySlappy.DrawnNow;
+global using static GrabbySlappy.DrawnModel;
 global using static GrabbySlappy.LineUpBones;
 global using static GrabbySlappy.SkinLibrary;
 global using static GrabbySlappy.SkinNow;

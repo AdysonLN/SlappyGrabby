@@ -20,6 +20,7 @@
   DpsHole
   DpsPreset
   DpsPresetPair
+  DrawnModel
   FaceMath
   FilesAhead
   FirstRuns
@@ -281,6 +282,7 @@
   Lean
   Leaning
   LineUps
+  LooseLooks
   McdfLook
   McdfReader
   MeasuredSpots
@@ -308,10 +310,12 @@
   PropFlash
   PropHeads
   PropLife
+  PropModels
   PropMotion
   PropMouth
   PropMouths
   PropOver
+  PropPack
   PropPicture
   PropPours
   PropRig
@@ -460,6 +464,7 @@
   FluidSync.cs
   FluidTest.cs
   FollowNatural.cs
+  Forward/PropModels.cs
   FreeElbow.cs
   GPose.cs
   GposeActions.cs
@@ -600,7 +605,6 @@
   RpTossing.cs
   RpTumble.cs
   RpUnseen.cs
-  RpWeapon.cs
   SelfieStick.cs
   ShotHits.cs
   SignEdit.cs

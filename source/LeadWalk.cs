@@ -1214,7 +1214,7 @@ public sealed partial class Plugin {
         for(var slot = 0; slot < 2; slot++) clone->DrawData.Weapon((DrawDataContainer.WeaponSlot)slot).ModelId = look.Weapons[slot];
     }
 
-    private static bool BetweenAreas =>
+    internal static bool BetweenAreas =>
         Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas] ||
         Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas51];
     private readonly List<NpcClone> npcClones = new();

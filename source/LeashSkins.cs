@@ -49,7 +49,7 @@ public sealed partial class Plugin {
     private Dictionary<string, string>? StandInFilesOf(string look, nint pays = 0) => (standInFiles ??= new(filesAhead)).Take(look, clock.Elapsed.TotalSeconds, () => {
         if(pays != 0) TakeLook(pays, look);
         // (its colours by the settings, as they are now: made here)
-        var bytes = RpType(TypePart(look)) || SkinPart(look) == LeashSkinClassic ? null : SkinMaterialBytes(look);
+        var bytes = propPack.RpType(TypePart(look)) || SkinPart(look) == LeashSkinClassic ? null : SkinMaterialBytes(look);
         var folder = Path.Combine(Interface.GetPluginConfigDirectory(), "leash");
         return () => PathsFor(look, bytes == null ? null : leashWritten.NextMaterial(folder, SkinFileName(look), bytes));
     });
@@ -168,8 +168,7 @@ public sealed partial class Plugin {
         standInFiles?.Drop(look => SkinPart(look) == skin);      // (being written as it was: again)
         // (every look with this skin - each handle colour of it)
         foreach(var key in new List<string>(leashSkinCollections.Keys)) if(SkinPart(key) == skin) RefreshLook(key);
-        looseFiles?.Drop(look => SkinPart(look) == skin);        // (being written as it was: again)
-        foreach(var look in looseModels.looseSlots.Select(s => s.Look).Where(l => l.Length > 0 && !RpType(TypePart(l)) && SkinPart(l) == skin).Distinct().ToArray()) looseModels.LooseAgain(look);
+        propModels.SkinTuned(skin);
     }
 
     private unsafe void RefreshLook(string id) {

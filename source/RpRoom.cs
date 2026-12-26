@@ -20,6 +20,7 @@ public sealed partial class Plugin {
         for(var i = 0; i < pairs.Count; i++) pairs[i].Item.Near = i < room;
     }
 
+    private int RpRoomFor() => propModels.RoomFor(RpTests(), rpModelsNow);
     private readonly List<(RpItem, float)> rpSharing = new(), rpMineSharing = new();
 
     private void RpWhoHasModels() {
@@ -29,7 +30,7 @@ public sealed partial class Plugin {
         rpSharing.Clear();
         rpMineSharing.Clear();
         var mine = 0;
-        var isLoose = looseWorks && config.RpLoose;
+        var isLoose = propModels.Loose;
         var here = SelfActor() is { } me && Root(me.Address, out var at, out _, out _) ? at : (Vector3?)null;
         foreach(var item in rpItems.Values) {
             // (thrown: it goes on being seen, where it comes to lie too. In a hand again: as any other)
@@ -84,7 +85,7 @@ public sealed partial class Plugin {
     private void RpTakeKept() {
         if(rpKept is not { } kept) return;
         if(!Client.IsLoggedIn || Environment.TickCount64 - rpKeptAt > 180_000) { rpKept = null; return; }
-        if(SelfActor() is not { } me || !ObjectAlive(me.Address) || !RpReady() || !RpTrack(me.Address)) return;
+        if(SelfActor() is not { } me || !ObjectAlive(me.Address) || !propPack.RpReady() || !RpTrack(me.Address)) return;
         rpKept = null;
         // (the one between the lips first: it's taken in a hand to get there)
         foreach(var one in kept.OrderByDescending(k => k.Mouth || k.Worn > 0)) {

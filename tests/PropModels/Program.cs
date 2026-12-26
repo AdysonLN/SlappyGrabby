@@ -291,7 +291,7 @@ internal static class Program {
         // (its row in the list of what's to be ended)
         void End() {
             if(Method(Headless.PluginType, "DisposeLoose", 0) is { } own) own.Invoke(h.Plugin, null);
-            else Ask("End", (Func<bool>)(() => false), (Action)(() => { }));
+            else Ask("End", false, (Action)(() => { }));
         }
         End();
         Say("unloading with nothing given", $"told {Told()}");

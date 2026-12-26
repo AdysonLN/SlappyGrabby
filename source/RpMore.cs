@@ -154,7 +154,7 @@ public sealed partial class Plugin {
         if(rpWithNext is { } next) {
             var waited = clock.Elapsed.TotalSeconds - next.Since;
             if(!rpItems.TryGetValue(next.One, out var one) || !rpItems.TryGetValue(next.With, out var with)) (rpWithNext, rpCutNext) = (null, 0);
-            else if(RpModelOf((nint)with.P.Owner, with.Slot) != 0 && RpModelOf((nint)one.P.Owner, one.Slot) != 0 && waited > .25 || waited > 3) {
+            else if(propModels.ModelOf((nint)with.P.Owner, with.Slot) != 0 && propModels.ModelOf((nint)one.P.Owner, one.Slot) != 0 && waited > .25 || waited > 3) {
                 rpWithNext = null;
                 var add = next.Use == Use.Pour && rpAddPours?.From == next.One ? rpAddPours : null;
                 RpDo(one, next.Use, next.With, fast: next.Use == Use.TakeFrom && rpSix.One == next.One || next.Use == Use.Pour && (add != null ? RpAddRuns(with.P, add.Slowly) > PropScene.Runs : rpPourMl > 90), hold: add != null, ml: next.Use == Use.Pour && add == null ? rpPourMl : 0);

@@ -1056,7 +1056,7 @@ public sealed partial class Plugin {
 
     /// <summary>(The grab key held, nobody under the mouse) your hand there, as it'd be - the preview a body's grabbed with; clicked, it goes.</summary>
     private void LeanHover(Vector2 mouse) {
-        if(!config.GrabObjects || leanSide >= 0 || SelfActor() is not { } me || !Root(me.Address, out var rootAt, out var rootTurn, out _) || !RpReady()) return;
+        if(!config.GrabObjects || leanSide >= 0 || SelfActor() is not { } me || !Root(me.Address, out var rootAt, out var rootTurn, out _) || !propPack.RpReady()) return;
         RpSceneNow();
         RequestSkin(me.Address, ghostHand: true);
         var now = Environment.TickCount64;
@@ -1295,7 +1295,7 @@ public sealed partial class Plugin {
                 foreach(var one in remote.Leans ?? Array.Empty<LeanSaid>()) if(one.Side == side) said = one;
                 leans.TryGetValue((remote.Owner, side), out var has);
                 if(said == null) { if(has != null) has.Going = true; continue; }
-                if(!RpReady() || RpLeftOut(remote.Owner)) continue;
+                if(!propPack.RpReady() || RpLeftOut(remote.Owner)) continue;
                 RpSceneNow();
                 if(has == null || has.Going) leans[(remote.Owner, side)] = has = new LeanHand { Theirs = true };
                 if(ReferenceEquals(has.Said, said)) continue;

@@ -72,8 +72,8 @@ public sealed partial class Plugin {
     private GhostSkinMesh? RpGhostOf(string type, bool open = false) {
         var key = open ? type + ".open" : type;
         if(!rpGhosts.TryGetValue(key, out var work)) {
-            if(rpRigs is not { } rigs || !rigs.TryGetValue(type, out var rig)) return null;
-            var file = Path.Combine(rpFolder, "assets", type, $"m8146b0001_{type}.mdl");
+            if(propPack.Rigs is not { } rigs || !rigs.TryGetValue(type, out var rig)) return null;
+            var file = Path.Combine(propPack.Folder, "assets", type, $"m8146b0001_{type}.mdl");
             rpGhosts[key] = work = Background.Run("prop's ghost", _ => RpGhostFrom(File.ReadAllBytes(file), rig, open: open));
         }
         return work.IsCompletedSuccessfully ? work.Result : null;

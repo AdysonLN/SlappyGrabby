@@ -23,7 +23,7 @@ public sealed partial class Plugin {
     private unsafe void RpHide(RpItem item) {
         item.P.Seen = null;                                 // (what goes by how it's drawn doesn't wait for that)
         if(!item.Shown && item.Hidden) return;
-        var draw = (FFXIVClientStructs.FFXIV.Client.Graphics.Scene.DrawObject*)RpModelOf((nint)item.P.Owner, item.Slot);
+        var draw = (FFXIVClientStructs.FFXIV.Client.Graphics.Scene.DrawObject*)propModels.ModelOf((nint)item.P.Owner, item.Slot);
         if(draw == null) return;
         draw->IsVisible = false;
         (item.Shown, item.Hidden) = (false, true);

@@ -37,12 +37,12 @@ public sealed partial class Plugin {
         string[]? only = null; var called = string.Join(' ', words);
         if(called.Length > 0 && (only = RpTestNamed(called)).Length == 0) { Say($"[Slappy & Grabby] no prop called \"{called}\". Try /slappy prop test basketball 200"); return; }
         if(many <= 0) { Say("[Slappy & Grabby] /slappy prop test, /slappy prop test 300, /slappy prop test basketball 200, /slappy prop test clear"); return; }
-        if(SelfActor() is not { } me || !Root(me.Address, out var at, out _, out _) || !RpReady()) { Say("[Slappy & Grabby] the props aren't loaded yet, try again in a moment."); return; }
+        if(SelfActor() is not { } me || !Root(me.Address, out var at, out _, out _) || !propPack.RpReady()) { Say("[Slappy & Grabby] the props aren't loaded yet, try again in a moment."); return; }
         if(rpTestNext.Count > 0) { Say($"[Slappy & Grabby] {rpTestNext.Count} are still coming."); return; }
         var had = RpTests();
         many = Math.Min(many, RpTestMost - had);
         if(many <= 0) { Say($"[Slappy & Grabby] {had} test props are out already, that's the most. /slappy prop test clear"); return; }
-        foreach(var type in RpTestPick(rpRigs!, many, random, only)) rpTestNext.Enqueue(type);
+        foreach(var type in RpTestPick(propPack.Rigs!, many, random, only)) rpTestNext.Enqueue(type);
         // (as much floor as they need; more of them: round the ones there are)
         (rpTestAt, rpTestN, rpTestHad, rpTestMany, rpTestOut) = (at, 0, had, rpTestNext.Count, 0);
         rpTestWide = RpTestWide(had + many); rpTestSlow = 0;
@@ -88,7 +88,7 @@ public sealed partial class Plugin {
         // (the game takes no more of them; or it's on its knees)
         rpTestSlow = Framework.UpdateDelta.TotalSeconds > .16 ? rpTestSlow + Framework.UpdateDelta.TotalSeconds : 0;
         if(!LooseModels.SkeletonRoom(looseModels.skeletonsNow, looseModels.looseComing + 20)) { rpTestNext.Clear(); Say($"[Slappy & Grabby] stopped at {RpTests()} props. The game can animate {LooseModels.SkeletonPlaces} models at once, everyone's together, and crashes past that. {looseModels.skeletonsNow} are in use."); return; }
-        var refused = looseModels.looseBad.Count > 0 || !looseWorks && RpTests() > 40; if(refused || rpTestSlow > 2) { rpTestNext.Clear(); Say($"[Slappy & Grabby] stopped at {RpTests()} props: {(refused ? "the game takes no more models" : "under 6 FPS")}. /slappy prop test clear"); return; }
+        var refused = looseModels.looseBad.Count > 0 || !propModels.Works && RpTests() > 40; if(refused || rpTestSlow > 2) { rpTestNext.Clear(); Say($"[Slappy & Grabby] stopped at {RpTests()} props: {(refused ? "the game takes no more models" : "under 6 FPS")}. /slappy prop test clear"); return; }
         for(int k = 0, most = Math.Clamp(rpTestMany / 300, 3, 16); k < most && rpTestNext.Count > 0; k++) {
             var type = rpTestNext.Dequeue();
             // (those of a kind aren't to lie side by side: here and there in turn)
@@ -122,7 +122,7 @@ public sealed partial class Plugin {
     /// False: it's not as it was - another model, another place.</summary>
     private unsafe bool RpStillThere(RpItem item) {
         if(item.CalmModel == 0) return false;
-        var model = RpModelOf((nint)item.P.Owner, item.Slot); if(model != item.CalmModel || looseModels.RpModelBefore((nint)item.P.Owner, item.Slot) != 0) return false;
+        var model = propModels.ModelOf((nint)item.P.Owner, item.Slot); if(model != item.CalmModel || looseModels.RpModelBefore((nint)item.P.Owner, item.Slot) != 0) return false;
         var pose = ModelPose(model, out var skeleton); if(pose == null || skeleton == null || Skeletons.Of(pose) != item.Rig) return false;
         if((Vector3)skeleton->Transform.Position != item.CalmAt || !ModelShown(model) || item.CalmBones.Length != item.Bones.Length || item.Bones.Length == 0) return false;
         // (the first the way it's always done: the pose is up to date after that, and the rest go straight in)

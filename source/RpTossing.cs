@@ -18,7 +18,7 @@ public sealed partial class Plugin {
     private readonly Dictionary<long, double> rpBurntAt = new();
 
     /// <summary>One out of a pack, out of a box: the kind that burns down, if that's how you want them.</summary>
-    private string RpSmokeOf(string type) => config.RpRealSmokes && rpRigs?.ContainsKey("rp_burn_" + type[3..]) == true ? "rp_burn_" + type[3..] : type;
+    private string RpSmokeOf(string type) => config.RpRealSmokes && propPack.Rigs?.ContainsKey("rp_burn_" + type[3..]) == true ? "rp_burn_" + type[3..] : type;
 
     /// <summary>Flicked away: to there, or a couple of steps ahead, off to that hand's side.</summary>
     private bool RpTossIt(RpItem held, Vector3? there = null) {
