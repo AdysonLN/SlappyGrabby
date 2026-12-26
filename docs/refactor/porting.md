@@ -280,6 +280,12 @@ By name, for the refactor's own commits. If a name isn't here and isn't on `main
 | `RestoreDpsSpeed()`, `DpsSpeedState(of)`, `ReceiveDpsSpeed(...)` | `dpsSpeeds.Restore(mainConfig)`, `dpsSpeeds.State(of)`, `DpsSpeeds.Receive(...)` | `127d128a` |
 | `SequenceBase()`, `WatchedSpeed(who)` | `dpsSpeeds`: `Base(config)`, `Watched(who)` | `127d128a` |
 | `SceneAlignAsk(...)`, `ScenePlaceOf`, `ScenePlaceApply` | `sceneAligns.Ask(config, ...)`, `NudgeOf`, `Nudge` | `0353b9b8` |
+| `NewArmCould`, `PoseNewArm`, `PoseToldArm`, `PoseGrasp`, `MetArm`, `PreviewNewArm` and the arms' other methods in `Plugin` | The same names, on `arms`. The static ones (`PlaceArm` with the hand's turn, `BendArm`, `ReachArm`, `ArmAsAnimated`, `BlendArm`) by name alone as before | `5b08e684` |
+| `Plugin.PutArm`, `Plugin.ArmRise`, `Plugin.ToldArm` and the arms' other types | The same names in `Arms` | `5b08e684` |
+| `put.Frame = -100`, `put.Placed = ...`, `rise.At = ...`, `MoreArmExamples = ...` | `put.Afresh()`, `put.Asked()` and `Came(placed)`, `rise.To(...)`, `UseMoreArmExamples(...)` | `14a30e2e` |
+| Something else that poses an arm, asked about in `ArmFree` (`ArmMeet.cs`) | `ArmFree` in `ArmAnswers.cs` | `5b08e684` |
+| `Body.PreSkeleton`, compared by address | `Body.PreRig`, compared with `Skeletons.Of(pose)` | `e5a2e855` |
+| `WarmMethods` in `Warm.cs`; the sway of a hand held up in `HandSigns.cs` | `WarmList`; `HandLife` | `5b08e684` |
 | `RpHelpSpot(on)` | `on.Spot` | `b064ed9` |
 | `Plugin.RpHowOf` and the other statics of `RpGrip.cs` and `RpTopHold.cs` | The same names in `GripWork`, by name alone as before | `0075f30` |
 | `Plugin.RpHow`, `Plugin.RpHoldKind`, `Plugin.RpHandForm`, `Plugin.RpGripped` | Types of their own, `RpGrip.cs` | `0075f30` |
@@ -523,7 +529,7 @@ Lists that several places share are not to be changed by who reads them: those f
 |---|---|
 | The scored arm (`ArmReach.cs`, `ElbowSwing.cs`, `NaturalArm.cs`), the arm of pull request 96 | `PlaceArm(body, pose, side, wrist, hand, elbowWay, swing, keep, touched)` (`PosedArm.cs`) |
 | Fingers' and palm's way instead of a turn | The overload with `fingersWay, palmWay` |
-| A hold on measured skin | `ArmHold.cs`, `HandGrasp.cs` |
+| A hold on measured skin | `Arms`, in `ArmHold.cs` and `HandGrasp.cs` |
 | Joint limits of your own | `Ape.Posing.JointLimits.Angles` |
 | `HandPlace.Try(at, fingers, palm)` for every way there is, the cheapest kept | The same with the most it may cost as a fourth argument, the ways with the least against them first (`f7cfba5`; `LeanFingersFor` in `SurfaceHands.cs`). Below that cost the answer is the same, above it only "not less than that". Left out: as before |
 | `RpTrack` to ask where an arm would get to | Still so. It no longer has that arm posed: an arm that is down and has nothing to do is dropped before posing (`RpArmsIdle`, `RpProps.cs`). One that is to rise needs a held prop, a helping hand or an entry in `leans` in that bone update |
@@ -564,6 +570,7 @@ A spot or turn that is no number leaves the arm as the game animated it.
 | **Structure**: `HookFromAddress`, or the same `outside GameHooks.cs` | A hook made by hand | `GameHook<T>` |
 | **Structure**: `casts of an address` | A kept address read unasked | `ObjectAt`, `Presence.Has` |
 | **Structure**: `Task.Run`, or the same `outside Background.cs` | Background work begun by hand | `Background.Run` or `Surely`; for files `filesAhead` |
+| **Structure**: `work queued outside Background.cs` | Something queued on the thread pool by hand | `Background.Enter`, and `Leave` as the last thing it does |
 | A suite's project doesn't build: `Background` not found | It compiles `FilesAhead.cs`, `Retry.cs` or `OverlaySwap.cs` by itself | Add `Background.cs` beside it in the `.csproj` |
 | **Structure**: `partial files` | A new file with `partial class Plugin` | A class of its own |
 | **Structure**: `static members of Plugin used outside it` | A class outside `Plugin` names one of its statics or consts, `SelfActor()` too (not `Log` and `Say`, nor Dalamud's services) | Hand it what it needs, or use the owner's class |
@@ -759,6 +766,6 @@ A console project in `tests/<Name>/` that prints `ok  ...` or `FAIL ...` per che
 
 ## 10. Planned, not on main
 
-Stages 0 and 1 are done, the steps of stage 2 have landed, and so have 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`), 3.4 (`OwnObjects`, `LooseModels`), 3.5 (`SoundEngine`), 3.6 (`Skeletons`) and 3.7 (`SkinLibrary`). Of stage 4, 4.0 (`SkinNow`) has landed, of stage 5 5.1 (`Scene`), and of stage 6 6.1m (`Sounds`, `PairSounds`), 6.3c (`HeldPlayers`), 6.4b (`Grips`), 6.4c (`PropEffects`, `DrinkColour`), 6.4d (`PropFaces`), 6.4e (`SurfaceLook`), 6.5a (what everybody borrows), 6.5b (the faces' tables), 6.5g (`OpenMouths`, `OpenHoles`), 6.5i (`LineUps`, `DpsSpeeds`, `SceneAligns`), 6.5j (`HoleSpots`, `DpsBender`, `TestToy`), 6.6a (`Crouching`) and 6.7b (`ActorLooks`, `ActorAnimations`), and of stage 7 7.1a (the state's writers are handed their settings) and 7.4a (the test for the layers). The rest of stages 4 to 7 is planned. Don't build on these names yet: `Arms`, `HandPoser`, `Holds`, `Consents`, a codec for the state, features as classes of their own, a folder `source/Forward/`. The limits `partial files in Forward` and `uses of old.` are there for that time and are 0 now.
+Stages 0 and 1 are done, the steps of stage 2 have landed, and so have 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`), 3.4 (`OwnObjects`, `LooseModels`), 3.5 (`SoundEngine`), 3.6 (`Skeletons`) and 3.7 (`SkinLibrary`). Of stage 4, 4.0 (`SkinNow`) and 4.1 (`Arms`) have landed, of stage 5 5.1 (`Scene`), and of stage 6 6.1m (`Sounds`, `PairSounds`), 6.3c (`HeldPlayers`), 6.4b (`Grips`), 6.4c (`PropEffects`, `DrinkColour`), 6.4d (`PropFaces`), 6.4e (`SurfaceLook`), 6.5a (what everybody borrows), 6.5b (the faces' tables), 6.5g (`OpenMouths`, `OpenHoles`), 6.5i (`LineUps`, `DpsSpeeds`, `SceneAligns`), 6.5j (`HoleSpots`, `DpsBender`, `TestToy`), 6.6a (`Crouching`) and 6.7b (`ActorLooks`, `ActorAnimations`), and of stage 7 7.1a (the state's writers are handed their settings) and 7.4a (the test for the layers). The rest of stages 4 to 7 is planned. Don't build on these names yet: `HandPoser`, `Holds`, `Consents`, a codec for the state, features as classes of their own, a folder `source/Forward/`. The limits `partial files in Forward` and `uses of old.` are there for that time and are 0 now.
 
 What this means for a port: new state in a class of its own will move once. New state in Plugin will have to be taken out again. The stages are in [architecture.md, section 14](architecture.md#14-planned-not-on-main-the-target-structure), what is planned from open pull requests in [decisions.md, section 13](decisions.md#13-open-upstream-pull-requests).

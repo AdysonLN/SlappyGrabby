@@ -156,7 +156,7 @@ up to 1.25 s.
 
 The first click after a start stood still for **90 to 120 ms**. The cause was .NET compiling methods as they were first used.
 
-- `WarmMethods` (`Warm.cs`) compiles every method of an assembly ahead, generic ones made with structs too, plain numbers and addresses among them (cf64ca6): no assembly has those compiled.
+- `WarmMethods` (`WarmList.cs`) finds what `Warm.cs` compiles: it goes through every method of an assembly ahead, generic ones made with structs too, plain numbers and addresses among them (cf64ca6): no assembly has those compiled.
 - `WarmArm` (`ArmHold.cs`) does that for APE and then takes hold of the belly once on the resting body, unseen, in the background.
 - Taking hold once alone brought it to 25 ms. With everything compiled: first frames 1.3 ms on your own body (3.6 to 4.2 before), 5 ms on
   another (8.9 before). In the game, Debug, Slappy before fc608fe, runs not recorded.
