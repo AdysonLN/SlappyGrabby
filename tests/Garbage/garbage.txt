@@ -27,7 +27,6 @@ alone | UiOn | carry | 200
 alone | UiOn | kiss | 32
 alone | UiOn | dps rest hands | 48
 alone | UiOn | arm body | 240
-alone | UiOn | moans | 64
 alone | UiOn | sounds | 648
 alone | UiOn | held faces | 112
 alone | UiOn | leans and tipsy | 32
@@ -59,7 +58,6 @@ a pair | UiOn | carry | 200
 a pair | UiOn | kiss | 32
 a pair | UiOn | dps rest hands | 48
 a pair | UiOn | arm body | 240
-a pair | UiOn | moans | 64
 a pair | UiOn | sounds | 648
 a pair | UiOn | held faces | 112
 a pair | UiOn | leans and tipsy | 72
