@@ -1,6 +1,6 @@
 # Fixes and improvements
 
-What the refactor fixed, improved, changed and removed, as of `main` at `6976d59`: stages 0 and 1, the steps of stage 2, what was fixed since, and steps 3.1 and 3.2. Start with [README.md](README.md). The full list of game checks still owed is in [testing.md](testing.md#9-not-checked-in-the-game-yet).
+What the refactor fixed, improved, changed and removed, as of `main` at `f2b2e9e`: stages 0 and 1, the steps of stage 2, what was fixed since, and steps 3.1 and 3.2. Start with [README.md](README.md). The full list of game checks still owed is in [testing.md](testing.md#9-not-checked-in-the-game-yet).
 
 What Slappy (`e81d70f`) and upstream 0.1.1885 (`4787f92`) brought themselves is not listed here.
 
@@ -242,10 +242,14 @@ The wire format stays compatible with 0.1.1885. `tests/Contracts` compares it wi
 
 | Seen | Cause | Fix | Commit | Sure |
 |---|---|---|---|---|
-| With a lot going on, a pair kept seeing an old state | A state over the length limit wasn't sent at all, and it was counted in characters, not bytes | Counted in UTF-8 bytes. Too long, it leaves out props, then looks, then jiggle, mouth and holes. Consent, refusals, let go and hands stay in. A state that fits is the same to the byte | `13cbaa3` | Test: Contracts (`Arrive.cs`) |
+| With a lot going on, a pair kept seeing an old state | A state over the length limit wasn't sent at all, and it was counted in characters, not bytes | Counted in UTF-8 bytes. Too long, it leaves out props, then looks, then jiggle, mouth and holes. A state that fits is the same to the byte. What if that isn't enough: next row | `13cbaa3` | Test: Contracts (`Arrive.cs`) |
+| A state still too long after that wasn't sent at all, so a refusal or a "let go" in it didn't arrive | Nothing more could be left out | The longest other words go, then what you agree to. Hands, refusals, let go, counts and the no to a pair emote always stay (`StateTrim`): [decisions.md](decisions.md#what-a-state-leaves-out-when-it-is-too-long) | `eb09284`, `f2b2e9e` | Test: Contracts (`Arrive.cs`). What 0.1.1885 makes of it: Reading. Found by reading |
+| A pair asking for one animation after another got a no for each, a list that grew. Past 32 none is read | A no was kept for each request | One no for each pair, to what they asked last | `eb09284` | Test: Contracts (`Arrive.cs`). Found by reading |
 | One part of a pair's state that couldn't be read cost all parts after it, also a refusal or a let go | One run through the message without guards | Consent and let go are read first. Each part has a guard of its own and is logged once for each pair | `13cbaa3`, `d9c87c1` | Test: Contracts (`Arrive.cs`) |
 | Animation Sync's saved answers had a rule of their own | Two functions left them out | They go by the same rule as Pair Emotes' | `13cbaa3` | Test: Contracts (`Arrive.cs`) |
 | Two lists of what pairs had sent were only emptied by a step that might not run | - | Both keep the newest 32 | `13cbaa3` | Test: Contracts |
+| Three more had no limit: fluids started, cleans, and whole sets of cum | - | Starts: the newest 32. Cleans and sets share a queue of 256; a set waits until there is room | `2db9f39`, `f2b2e9e` | Test: Contracts (`Arrive.cs`), but for the sets: Reading. Found by reading |
+| A pair's swaps of places along a chain of hands were all acted on, however many came | No limit | Three a second from one pair | `693a88a` | Test: Contracts (`Arrive.cs`). Found by reading |
 | Another plugin could change the DPS state from its own thread | `Dps.TurnOn` and `Dps.Pose.Pairs/Add/Remove/Clear` didn't check | From another thread they change nothing and give the safe answer | `13cbaa3` | Test: Contracts |
 | A pair back from a reload got only your first eight put-down props | Who had been told wasn't forgotten for the new session | All are told again | `03bfa75` | Reading |
 | Past 500 auto-pair choices the oldest was forgotten, also a refusal | Dropped by age alone | Plain ones go first, then ones that refuse nothing, and the chat says whose. With only refusals left the list grows | `762e9f1` | Test: Contracts (`PairChoices.cs`) |
@@ -386,6 +390,7 @@ Found in the support log before it landed, by reading. All in `65c922e`:
 19. **A support log is always written**, a few files in the plugin's folder, and stays on your PC until you send it. Settings has a new page, **Diagnostics**: **Save support log** makes one file and shows it in its folder. The button **Diagnostics** in the settings' overview used to copy a summary; it opens that page now, and **Copy summary** is there. `/slappy mark` puts a mark in (`aa62b09`).
 
 20. **The mouse leaves a hand alone that strokes in a hand DPS.** Its button grabs without a hand and slaps without one, and nobody walks over for it (`441286c`).
+21. **With far too much going on at once**, something can end on a pair's side for a while: a leash, a carry, a DPS, an animation. Your no and your letting go still arrive. Before, nothing did (`eb09284`).
 
 For other plugins: DPS calls from another thread than the game's now do nothing (`13cbaa3`).
 

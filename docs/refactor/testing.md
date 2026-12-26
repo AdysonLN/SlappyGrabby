@@ -1,6 +1,6 @@
 # Testing
 
-Describes `main` at `6976d59`. Where this page and the code differ, the code is right.
+Describes `main` at `f2b2e9e`. Where this page and the code differ, the code is right.
 
 Start with [README.md](README.md). Timings and memory numbers: [performance.md](performance.md). What to do when a suite fails after a change: [porting.md, section 7](porting.md#7-what-will-fail-a-suite-and-what-to-do).
 
@@ -19,7 +19,7 @@ Start with [README.md](README.md). Timings and memory numbers: [performance.md](
 
 ## 1. The state in short
 
-- 36 offline suites. All pass on `6976d59`, in a Debug build with 14 warnings. Run the suites before you start.
+- 36 offline suites. All pass on `f2b2e9e`, in a Debug build with 14 warnings. Run the suites before you start.
 - `tests/Garbage/garbage.txt` says that 195 steps run (`ce84dee`). The suite only fails when fewer do, so write it again whenever you add one.
 - Three builds were checked in the game, by script: `b897906`, `46ca094` and `c4f2c2b` (section 8). **Nothing after `c4f2c2b` was.**
 - No check with a second player, a real pair or an older version on the other side has been made.
@@ -142,7 +142,7 @@ What to do for each message: [porting.md, section 7](porting.md#7-what-will-fail
 
 | Suite | Guards |
 |---|---|
-| `Contracts` | Built dll. Saved types with fields, types and defaults; lists sent by number; settings asked for by name; IPC names, types and answers; old settings files as they are migrated; what pairs are told; what is made of what they say, broken words included. Compared with `1163ef5` and `03bfa75`. Also: refusals arrive in a state that is too long or partly broken (`Arrive`), people who are gone (`Gone`, `Hover`), your own actors (`OwnActor`), GPose copies of two people with one name (`Copies`), auto pairs' choices (`PairChoices`), sync ended (`SyncOff`), a stand-in's look (`Looks`), undressing (`Clothes`), trying again after an error (`Tried`) |
+| `Contracts` | Built dll. Saved types with fields, types and defaults; lists sent by number; settings asked for by name; IPC names, types and answers; old settings files as they are migrated; what pairs are told; what is made of what they say, broken words included. Compared with `1163ef5` and `03bfa75`. Also: refusals arrive in a state that is too long, far too long or partly broken, and what pairs send over and over is limited, but for sets of cum (`Arrive`), people who are gone (`Gone`, `Hover`), your own actors (`OwnActor`), GPose copies of two people with one name (`Copies`), auto pairs' choices (`PairChoices`), sync ended (`SyncOff`), a stand-in's look (`Looks`), undressing (`Clothes`), trying again after an error (`Tried`) |
 | `Structure` | Counts in the source against `limits.txt`; what is kept by an address against `byaddress.txt`; and its own samples for `moved` |
 | `FrameSteps` | Each step on its own, rests after repeated errors, first runs spread over frames, and the order (`order.txt`) |
 | `StopAll` | Built dll. What ends on unload, off and logout, in which order (`order.txt`), and that one part that throws doesn't stop the rest |
@@ -346,6 +346,9 @@ Offline only or by reading, but for what section 8 has under `c4f2c2b`:
   - Both hands stroking, and one fingering: the same.
   - Letting go of everything, and the DPS ended: the hand lets go.
   - An actor's hand stroking, in GPose and outside with **Actor Hands** on: its other hand grabs and lets go, **Actor Hands** off. The stroking hand never jumps.
+- What pairs send and what must reach them (`eb09284`, `693a88a`, `f2b2e9e`). Needs others:
+  - A pair on an unchanged 0.1.1885, with so much going on that the log says `[sync] too much at once: ... nor the longest of the rest`: a no to holding hands, to a leash and to a pair emote, and letting go of everything, arrive at once. With less going on all is back, and no climax, clean, yank or undress request is done over again.
+  - Swapping places in a chain of three by hand, a few times, also clicked quickly: all three end up holding the hands they should.
 - A held hand kept through GPose (`793e3ce`): with a pair, with a kiss, and with the hand lock on.
 - Walking with a pair tried again after an error (`102aab8`). Following, on a leash, carried: as before, and no line about walking under sync in the settings.
 - The six steps of `9f80e9f`: `gpose`, `hold pose`, `hold hands window`, `parked hands`, `slap back`, `late hands`. `/slappy step fail gpose 5` while following a pair: the walking goes on.

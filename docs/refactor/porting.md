@@ -2,7 +2,7 @@
 
 For a contributor, or their agent, who has a branch or a habit from before the refactor.
 
-Describes `main` at `adb698a`. Where this page and the code differ, the code is right.
+Describes `main` at `f2b2e9e`. Where this page and the code differ, the code is right.
 
 Start with [README.md](README.md). The rules for new code: [architecture.md, section 7](architecture.md#7-rules-for-new-code). The members and caches that were replaced: [architecture.md, section 12](architecture.md#12-where-did-x-go).
 
@@ -518,9 +518,9 @@ A copy of the settings from before is kept beside them, named `settings_before_<
    ```
 
    Each part is guarded: one that can't be read costs itself only. Consent, touch, hair, letting go, animation and pair emote stay first.
-3. Clamp every number, refuse what isn't finite, limit every list. What arrives is from someone else's client.
+3. Clamp every number, refuse what isn't finite, limit every list and every queue it fills. What arrives is from someone else's client.
 4. **No word means "no" or "off".** 0.1.1885 never sends yours, and doesn't know it when you do. Decide what each side then sees.
-5. Decide whether it may be left out when a state is too long: props go first, then looks, then jiggle, mouth and holes. Consent, refusals, letting go and hands are never left out. Lengths are UTF-8 bytes.
+5. Decide whether it may be left out when a state is too long: props go first, then looks, then jiggle, mouth and holes. If that isn't enough, `StateTrim.cs` leaves out the longest other words, then what is agreed to. **A word that refuses or counts something, or asks with a count, goes into its list `Must`, one that agrees into `Yes`, a list of people refused into `Refused` too.** No suite notices a forgotten one. Lengths are UTF-8 bytes.
 6. A list sent by its number (gestures, toys, leash skins, statuses, ...) only grows at the end.
 7. Add a case to `tests/Contracts/Wire.cs`. Contracts only counts words the older versions don't have, so what a new one means needs a suite of its own, as `stl` has in `tests/Statuses`.
 

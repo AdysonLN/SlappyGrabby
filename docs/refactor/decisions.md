@@ -1,6 +1,6 @@
 # Decisions
 
-What was decided in the refactor, why, what was turned down, and what follows for your code. State: 2026-12-26, `main` at 6976d59. Start with [README.md](README.md).
+What was decided in the refactor, why, what was turned down, and what follows for your code. State: 2026-12-26, `main` at f2b2e9e. Start with [README.md](README.md).
 
 Everything here is on `main` unless it stands under a heading that says "planned".
 
@@ -128,17 +128,34 @@ Known gaps of the placed arm (way 2). None is a bug to patch around in a feature
 
 ### What a state leaves out when it is too long
 
-Commit 13cbaa3, `HandsState` and `SendHands` in `RemoteHands.cs`. Length is counted in UTF-8 bytes. A state that fits is unchanged to the byte. Otherwise these go, in this order, until it fits:
+Commits 13cbaa3, eb09284 and f2b2e9e, `HandsState` and `SendHands` in `RemoteHands.cs`, `StateTrim.cs`. Length is counted in UTF-8 bytes. A state that fits is unchanged to the byte. Otherwise these go, in this order, until it fits:
 
 1. props;
 2. how things of yours look: tip, cum style, plaps, react, lips, how leashes sit;
-3. jiggle, mouth and holes.
+3. jiggle, mouth and holes;
+4. whole words of the rest, the longest first, and after all of them what you agree to (`StateTrim.Fit`).
 
-Consent, refusals, "let go", hands and counts are never left out. For everything else a missing word already means "off", "no" or "over" on the other side. Don't add a part to the leave-out list without checking what its absence means in 0.1.1885.
+**Never left out:** hands, refusals, "let go", counts, and `duo`, which carries the no to a pair emote. If the refusals alone are too long, each list of them keeps its last 32, 16 or 8 people, mostly the newest.
+
+- **Why a fourth level:** before it, a state still too long wasn't sent at all, so a refusal or a "let go" in it didn't arrive. Those have to get out whatever else is going on.
+- **Why agreements may go, and last:** without the word nothing is agreed, so what goes on by it ends. That errs to the safe side, a lost refusal wouldn't.
+- **Why counts stay:** a count that is missing reads as 0, and once it is back everything counted would be done over again.
+- **What it costs:** while a state is that long, a leash, carry, DPS, lead, fight or animation can end on the pair's side, because its word is missing. It comes back once the state fits. The log says once which words were left out.
+- **The wire is as it was.** No word is new or changed. 0.1.1885's side was checked by reading only.
+
+The first three levels hold only what a pair keeps as it was, or has something of its own for. For everything else a missing word means "off", "no" or "over" on the other side. Don't add a part to them without checking what its absence means in 0.1.1885.
 
 When receiving, `ReceiveState` is a list of parts (`Part`). Consent, touch, hair and "let go" are read first. Each part has its own guard, so one broken part costs only that part.
 
-**For you:** a new word gets its own `Part`. Don't read it inside another feature's part.
+**For you:** a new word gets its own `Part`. Don't read it inside another feature's part. If it refuses, counts or agrees to something, put it into the lists in `StateTrim.cs`: otherwise it is left out like any other, and no suite notices.
+
+### What pairs send has a limit
+
+Commits 2db9f39, 693a88a and f2b2e9e. Whatever waits for a step that may not run is limited, and so is what one message sets off.
+
+- **Starts of fluids:** the newest 32 wait, as with drips and cleans.
+- **Sets of cum and their cleaning:** none is added past 256. A set is handed over later, once there is room.
+- **Swapping places along a chain of hands:** three a second from one pair. More than anybody clicks, and each swap takes seconds to walk. The ones past that are counted as seen, not kept for later.
 
 ## 4. Errors and crashes
 

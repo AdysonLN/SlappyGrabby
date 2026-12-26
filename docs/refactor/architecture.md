@@ -1,6 +1,6 @@
 # Architecture after the refactor (stages 0 to 2, 3.1 and 3.2)
 
-This describes `main` at **6976d59**. Where this text and the code differ, the code is right.
+This describes `main` at **f2b2e9e**. Where this text and the code differ, the code is right.
 
 Start with [README.md](README.md). Not repeated here: why ([decisions.md](decisions.md)), each fix ([fixes.md](fixes.md)), numbers ([performance.md](performance.md)), bringing a branch over and how to add things ([porting.md](porting.md)), the suites and game checks ([testing.md](testing.md)).
 
@@ -349,6 +349,7 @@ File: `Skeletons.cs`. Commits `cd92091`, `68d9f00`, `9bbc637`, `beb28bf`, `cd1d7
 | `PackFolder` | `PackFolder.cs` (`9029b76`, `f7bae56`) | The unpacked props |
 | `Retry`, `Retries<T>`, `ReadAgain<T>`, `ReadOnce` | `Retry.cs` | Something that failed rests and is tried again |
 | `SyncMessages` | `SyncMessages.cs` | Joins incoming messages. Longer than 128 KB: left out |
+| `StateTrim` | `StateTrim.cs` (`eb09284`, `f2b2e9e`) | What goes out of your own state when leaving out looks isn't enough: see 5.11. No game in it |
 | `StandardMovement` | `StandardMovement.cs` | The only switch between legacy and standard movement. Reasons: `StandardWhy`. `LegacyWasOnOf` remembers what to put back |
 | `SharedClimax`, `FightSparring` | same names | Rules without the game in them, tested offline |
 | `SlapQueue` | `SlapQueue.cs` (`0773371`) | Which click's slap goes when: each hand waits for its own last one, one click waits per hand. What may be slapped is asked in `Interaction.cs`: `GrabAllowed`, `SlapAllowed`, `SlapStillMeant`. Which of your own arms the mouse goes through: `ArmsNotThere`, for both ways of picking |
@@ -360,7 +361,11 @@ File: `Skeletons.cs`. Commits `cd92091`, `68d9f00`, `9bbc637`, `beb28bf`, `cd1d7
 
 ### 5.11 A pair's state arriving
 
-`ReceiveState` (`RemoteHands.cs`; `13cbaa3`, `d9c87c1`) is a list of parts, each guarded. Consent, touch, hair and letting go come first. A part that can't be read costs only itself. A new word gets its own `Part(…)`, after those. If your own state is too long for one message, props are left out first, then looks, then jiggle, mouth and holes. Everything else stays in, because its absence would mean "off" or "no" on the other side.
+`ReceiveState` (`RemoteHands.cs`; `13cbaa3`, `d9c87c1`) is a list of parts, each guarded. Consent, touch, hair and letting go come first. A part that can't be read costs only itself. A new word gets its own `Part(…)`, after those.
+
+If your own state is too long for one message, props are left out first, then looks, then jiggle, mouth and holes (`HandsState(without)`). Only if that isn't enough, `StateTrim.Fit` takes whole words out of the finished text, the longest first, and what you agree to last. Hands, refusals, "let go", counts and `duo` always stay. The lists `Must`, `Yes` and `Refused` in `StateTrim.cs` say which word is what. Why, and what it costs: [decisions.md](decisions.md#what-a-state-leaves-out-when-it-is-too-long).
+
+What pairs send and a later step takes waits in queues with a limit: starts of fluids, drips and cleans 32 each, the newest; sets of cum and their cleaning 256 together. Swaps along a chain of hands are taken three a second from one pair.
 
 ### 5.12 Statuses over names
 
@@ -487,7 +492,7 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 
 ### Structure and limits.txt
 
-`tests/Structure` reads the source and counts. **Numbers may only fall.** At the first count (`cd2f2c2`) and at `6976d59`:
+`tests/Structure` reads the source and counts. **Numbers may only fall.** At the first count (`cd2f2c2`) and at `f2b2e9e`:
 
 | Counted | First | Now |
 |---|---|---|
