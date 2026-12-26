@@ -386,7 +386,7 @@ internal sealed class Headless {
             var on = dot < 0 ? Plugin : Get(owner) ?? throw new InvalidOperationException($"{way}: nobody has it yet");
             var all = (dot < 0 ? Homes : [on.GetType()]).SelectMany(t => t.GetMethods(Any)).Where(m => m.Name == name && m.GetParameters().Length == args.Length).ToArray();
             if(all.Length == 0) continue;
-            var one = all.Single();
+            var one = all.Length == 1 ? all[0] : all.Single(m => m.DeclaringType == PluginType);
             if(dot < 0) on = Owner(one.DeclaringType);
             var takes = one.GetParameters();
             for(var i = 0; i < args.Length; i++)

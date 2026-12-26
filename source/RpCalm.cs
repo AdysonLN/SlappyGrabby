@@ -29,7 +29,7 @@ internal sealed class PropCalm(Props props, PropModels models, LooseModels loose
     /// <summary>As it was put, once: to know it again.</summary>
     internal unsafe void Keep(RpItem item, nint model) {
         item.CalmModel = 0;
-        if(item.Calm < 20 || item.Bones.Length < 1 || RpIsPlain(model)) return;
+        if(item.Calm < 20 || item.Bones.Length < 1 || PlainModels.RpIsPlain(model)) return;
         var pose = ModelPose(model, out var skeleton); if(pose == null || skeleton == null || pose->ModelInSync == 0) return;
         if(item.CalmBones.Length != item.Bones.Length) item.CalmBones = new FFXIVClientStructs.Havok.Common.Base.Math.QsTransform.hkQsTransformf[item.Bones.Length];
         for(var i = 0; i < item.Bones.Length; i++) { var at = item.Bones[i]; if(at < 0 || at >= pose->ModelPose.Length) return; item.CalmBones[i] = pose->ModelPose.Data[at]; }
@@ -50,7 +50,7 @@ internal sealed class PropCalm(Props props, PropModels models, LooseModels loose
         return true;
     }
 
-    private static RpItem.AsIs IsNow(RpItem i) => new(i.P.Fill, i.P.Size, i.P.Show, i.Swell, i.Stands, i.StrawBy + i.P.Turns, i.P.Pose, (int)i.P.Tops, i.P.IceOn, i.Dropped, i.P.Grip);
+    private RpItem.AsIs IsNow(RpItem i) => new(i.P.Fill, i.P.Size, i.P.Show, props.Exchanges.Swell(i.P), i.Stands, i.StrawBy + i.P.Turns, i.P.Pose, (int)i.P.Tops, i.P.IceOn, i.Dropped, i.P.Grip);
 
     /// <summary>(Before the scene goes on) a real one: how long it's been there with nothing about it changing.</summary>
     private void Calms(RpItem item) {

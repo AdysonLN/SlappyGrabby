@@ -31,7 +31,7 @@ public sealed partial class Plugin {
             switch(call) {
                 case Verb.Tuning: tuningWindow.Toggle(); return;
                 case Verb.Caffeine: CaffeineCommand(rest); return;
-                case Verb.Loose: LooseCommand(rest); return;
+                case Verb.Loose: propBench.LooseCommand(rest); return;
                 case Verb.CumActors: SayCumActors(); return;
                 case Verb.Perf: if(rest.Length == 0) perfWindow.Toggle(); else perf.PerfCommand(rest); return;
                 case Verb.Debug: DebugCommand(); return;
@@ -92,8 +92,8 @@ public sealed partial class Plugin {
                 case Verb.Dps: if(dpsCommands.DpsCommandText(rest)) return; continue;
                 case Verb.Fight: fight.FightCommand(rest); return;
                 case Verb.Drop: RpDropAll(); return;
-                case Verb.Count: RpCountCommand(); return;
-                case Verb.PropTest: RpPropTest(rest); return;
+                case Verb.Count: propBench.RpCountCommand(); return;
+                case Verb.PropTest: propBench.RpPropTest(rest); return;
                 case Verb.Throw: RpThrowNow(rest); return;
                 case Verb.Gpose: GposeCommand(); return;
                 case Verb.Hold: HoldCommand(); return;

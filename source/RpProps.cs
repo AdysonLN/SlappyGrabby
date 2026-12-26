@@ -53,6 +53,7 @@ internal sealed class Props(PropPack pack, Settings config, Props.Others others)
 
     /// <summary>What they do together: who drinks what, what's poured where. Null: none has ever been taken. (All that's done with one is asked of it.)</summary>
     internal PropScene? Scene => scene;
+    internal PropExchanges Exchanges { get; } = new();
     internal Dictionary<long, RpItem>.ValueCollection All => items.Values;
     internal int Count => items.Count;
     internal bool Has(long id) => items.ContainsKey(id);
@@ -80,7 +81,7 @@ internal sealed class Props(PropPack pack, Settings config, Props.Others others)
 
     internal PropScene SceneNow() {
         if(scene != null) return scene;
-        scene = new PropScene(pack.Rigs!) { Mine = p => items.TryGetValue(p.Id, out var item) && (item.From.Length == 0 || item.LetsIn) };
+        scene = new PropScene(pack.Rigs!) { Mine = p => items.TryGetValue(p.Id, out var item) && (item.From.Length == 0 || Exchanges.LetsIn(p.Id)) };
         others.Made(scene);
         return scene;
     }
@@ -112,14 +113,14 @@ internal sealed class Props(PropPack pack, Settings config, Props.Others others)
             var size = PropScene.Fixture(pack.Rigs![type].Kind) ? 1 : others.Hands().RpSizeFor(who, side == 1 ? 1 : 0, pack.Rigs![type].Kind == "purse") * RpTypeSize(type);
             var item = new RpItem { P = side is 0 or 1 ? scene.Equip(who, RpHand(side), type, fill, size) : scene.Arrive(who, type, fill, size), Slot = slot, Test = test != 0 };
             // (yours as you've last held one, or as they come; a pair's: as they say)
-            if(mine && item.P.Rig.Zones.Length == 4) { scene.SetPose(who, item.P.Id, config.RpPoses?.GetValueOrDefault(type) ?? 0); if(config.RpDyes?.GetValueOrDefault(type) is { } dyes && RpDyesFit(dyes)) item.Dyes = dyes; }
+            if(mine && item.P.Rig.Zones.Length == 4) { scene.SetPose(who, item.P.Id, config.RpPoses?.GetValueOrDefault(type) ?? 0); if(config.RpDyes?.GetValueOrDefault(type) is { } dyes && PropDyes.RpDyesFit(dyes)) item.Dyes = dyes; }
             if(mine && item.P.Rig.Kind == "drink") scene.SetPose(who, item.P.Id, config.RpPoses?.GetValueOrDefault(type) ?? 0);
             if(mine && item.P.Rig.Kind == "smoke") scene.SetPose(who, item.P.Id, config.RpPoses != null && config.RpPoses.TryGetValue(type, out var posed) ? posed : RpPoseFirst);
             if(mine) scene.SetLips(who, item.P.Id, item.P.Rig.Kind == "sweet" ? config.RpLollyAt : config.RpLipAt);
             if(mine && !config.RpIce || PropDoings.RpFluffy(item.P)) item.P.IceOn = false;   // (marshmallows: only when they're asked for)
             // (an empty one: nothing in it, nothing on it)
             if(fill <= 0 && PropScene.Open(item.P.Rig)) { item.P.IceOn = false; scene.Dress(item.P.Id, Top.None, item.P.Dress); }
-            if(mine) (item.Key, item.Host) = (RpNewKey(), others.Host);
+            if(mine) (item.Key, item.Host) = (PropKeys.RpNewKey(), others.Host);
             item.P.ByHand = PropArms.All.ContainsKey(item.P.Like);
             item.P.Turned = RpHowOf(type, item.P.Rig).Turned;
             Taken?.Invoke(item);
@@ -201,8 +202,9 @@ internal sealed class RpItem {
     public required Prop P;
     public nint Slot;
     public string Look = string.Empty;
-    public string From = string.Empty;                 // (a pair's: whose - their code - and their number for it)
-    public int Theirs, Said;                            // (Said: how many things have been done with it - told, a pair begins one as it changes: from 0, the first is 1)
+    internal string From { get; private set; } = string.Empty;
+    internal int Theirs { get; private set; }          // (their number also gives the hand its own movement)
+    internal void BelongsTo(string uid, int number) => (From, Theirs) = (uid, number);
     public Rig? Rig;                                   // (the stand-in's skeleton: its bones, where they are at rest)
     public int[] Bones = Array.Empty<int>();
     public Part[] Rest = Array.Empty<Part>();
@@ -217,7 +219,7 @@ internal sealed class RpItem {
     public Dictionary<string, int>? Refused;           // (how often each pair's claim on it was refused, while you have it and they're there)
     public float Left;                                 // (put down and walked away from: how long)
     public Part[]? DrinkParts;
-    public string PassTo = string.Empty, Via = string.Empty; public double Waits; public long Row;   // (a ball: who it's thrown to, since when it waits there for them; which hoop at - RpBallGame.cs)
+    public string Via = string.Empty; public long Row;   // (a ball: which hoop at - RpBallGame.cs)
     public int Calm; public nint CalmModel; public Vector3 CalmAt; public FFXIVClientStructs.Havok.Common.Base.Math.QsTransform.hkQsTransformf[] CalmBones = [];   // (one of a lot: how long it's lain there as it is; what it was drawn with, where)
     public Part[] CalmParts = []; public AsIs CalmAs; public int CalmFor;   // (...and how it was as that began: RpCalm.cs)
     public Vector3 LevelUp; public float LevelFill = -1;   // (which way up its drink was last levelled for, how full)
@@ -225,19 +227,13 @@ internal sealed class RpItem {
     public bool Thrown; public double Lain, InBoard; public long ForBoard; public int LainFor;   // (thrown, and since when nobody's done anything with it)
     public bool Flew;                                 // (thrown, fallen, kicked since it was last in a hand: seen further off than what's been put down)
     public BallAir? Air;                              // (a ball: off its hand, how it's rolled round)
-    public TowelCloth? Cloth; public FanTassel? Tassel;   // (a towel as it hangs; what dangles from a fan)
-    public PurseSwing? Purse; public float Crooked, Thick, Slung; public ShoulderStrap? Strap; public EvenHand? Even; public string Dyes = string.Empty;   // (a bag: how it hangs; how much of it's on the arm, how thick that is; its colours)
+    public EvenHand? Even;
+    public string Dyes = string.Empty;
     public HoseRope? Rope; public float Astray;        // (a hose: how it hangs; how long it's been too far, or its hookah gone)
     public readonly Dictionary<(int, int), (float Y, int At)> Under = new(); public int UnderAt, UnderN;   // (...and what's under it)
-    public string SaidMore = string.Empty;
     public readonly IceInGlass Ice = new();
     public float Stands, StrawBy;                      // (put down: its saucer in under it; which way round its straw is)
     public bool Flipped, Spilling, Dropped;            // (a glass turned over: its drink running out - and what floated in it gone too)
-    public float SaidFill = -1; public string SaidDrink = string.Empty;
-    public string? Split; public (string Drink, string More) Parted; public RpMoreSaid Tells;   // (what a pair says is in it, taken apart: once, not every frame)
-    public string Told = string.Empty; public int ToldTimes; public double ToldAt, ToldNew, ToldLast;   // (yours, as pairs are told of it: RpTold.cs)
-    public bool LetsIn; public float SwellFrom;         // (a pair's: they let you light it, pour into it; how big it was in the hand it's come from)
-    public bool Passed; public SlappyProps.Pose? Slid; public float Slides;   // (out of another hand just now: where it was in this one, how far on from that - RpSharingHold.cs)
     public bool Fresh;                                 // (just out of its pack, not lit yet)
     public string Has = string.Empty; public float PutBy = -1;   // (a lent one: what's in it; put by where it was got from - for so long, seconds)
     public bool Lent;                                  // (a lighter only there to light one with: put away after)
@@ -251,11 +247,7 @@ internal sealed class RpItem {
     public float There;                                // (there to be seen: from nothing as it's taken up, to nothing as it's put away)
     public float Idle = 1;                             // (not doing anything: turned as you've set it)
     public float Life = 1;                             // (a pair's: how much it moves by itself, as they've set it)
-    public double WaitsFrom, DoneFrom, TriesFrom; public float EmptyFor;   // (a pair's: something new waiting for the last to be over here; that over there; said to be empty, not turned over yet)
     public bool Resize;                                // (its holder's another body: as big as that has it)
-
-    /// <summary>As big as the hand that has it now is used to: over to that as it's taken hold of anew.</summary>
-    internal float Swell => Slid == null || SwellFrom <= 0 || P.Size <= 0 ? 1 : 1 + (SwellFrom / P.Size - 1) * (1 - SmoothStep(Math.Clamp(Slides, 0, 1)));
 
     /// <summary>All of how it is that its own moving parts don't tell.</summary>
     internal readonly record struct AsIs(float Fill, float Size, float Show, float Swell, float Stands, float Straw, int Pose, int Tops, bool Ice, bool Dropped, SlappyProps.Pose Grip);

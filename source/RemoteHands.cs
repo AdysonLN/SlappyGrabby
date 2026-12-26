@@ -554,7 +554,7 @@ public sealed partial class Plugin {
         new("DPS", text => dpsSync.State(text, config)),
         new("remote toy", text => ToyRemoteSync.Write(text, toyRemote, config, consents)),
         new("toybox", toybox.State),
-        new("props", (text, without) => text.Append(RpState(without))),
+        new("props", (text, without) => text.Append(propWords.RpState(without))),
         new("tipsiness", () => tipsiness.State()),
         new("passing out", passedOut.State),
         new("leans", LeanState),
@@ -579,7 +579,7 @@ public sealed partial class Plugin {
         new("lips", () => KissControls.LipsState(config), StateOut.Looks),
         new("cleaning", CleanSyncState),
         new("cum kept", keptFluidSync.KeptSyncSaysState),
-    ], json => serverLink.Send(json), StateStamp, keptFluidSync.KeptSyncState, RpTellSome);
+    ], json => serverLink.Send(json), StateStamp, keptFluidSync.KeptSyncState, propWords.RpTellSome);
 
     /// <summary>The moment it's sent, for whoever plays along with it.</summary>
     private string StateStamp() => (pairEmotes.CurrentDuo is { Preview: null } && config.Enabled ? FormattableString.Invariant($",\"duoSent\":{DuoNow}") : string.Empty) + animationSync.AnimStamp();
@@ -726,7 +726,7 @@ public sealed partial class Plugin {
     private void ReceiveState(string uid, nint owner, JsonElement root) {
         if(uid.Length == 0 || !root.TryGetProperty("d", out var d) || d.ValueKind != JsonValueKind.Object) return;
         if(!d.TryGetProperty("h", out var list) || list.ValueKind != JsonValueKind.Array) return;
-        if(serverLink.NotePairSession(uid, Int(d, "ses", 0))) rpToldTo.Remove(uid);   // (their new session needs the props again too)
+        if(serverLink.NotePairSession(uid, Int(d, "ses", 0))) propWords.NewSession(uid);   // (their new session needs the props again too)
         if(remotes.TryGetValue(uid, out var previous) && previous.BoundActor != 0 && previous.BoundActor != owner)
             DropRemote(uid);
         var back = !remotes.TryGetValue(uid, out var remote);
@@ -782,7 +782,7 @@ public sealed partial class Plugin {
         new("DPS", DpsSync.Receive),
         new("remote toy", toyRemote.ReceiveRemoteToy),
         new("toybox", Toybox.ReceiveToybox),
-        new("props", ReceiveRpProps),
+        new("props", PropWords.ReceiveRpProps),
         new("tipsiness", Tipsiness.Receive),
         new("passing out", passedOut.Receive),
         new("standing", static (r, d) => r.Standing.Stood = ReadStood(d)),

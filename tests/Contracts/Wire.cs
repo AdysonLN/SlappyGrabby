@@ -183,7 +183,7 @@ internal static class Wire {
         yield return ("props.many", h => { Ready(h); Props(h, [.. Enumerable.Range(0, 10).Select(i => (-1, i % 2 == 0 ? "rp_martini" : "rp_wine"))]); });   // (every other one was a rose till 0.1.1885: gone since)
         yield return ("props.newer", h => { Ready(h); Props(h, (0, "rp_burger"), (1, "rp_dumbbell"), (-1, "rp_basketball")); });
         yield return ("props.shared", h => {
-            h["rpShareSay"] = new object[] { "invented1", 2, 3, 1e9 };
+            h["rpShareSay|propSharing.rpShareSay"] = new object[] { "invented1", 2, 3, 1e9 };
             Headless.Set(((IDictionary)h.Get("remotes")!)[PalUid]!, "RpMissesFrom", Environment.TickCount64);
         });
         yield return ("props.toomuch", h => { Ready(h); Props(h, (0, "rp_wine")); (h["animPluginAt|animationSync.animPluginAt"], h["animMine|animationSync.animMine"], h["animMineText|animationSync.animMineText"]) = (Environment.TickCount64, Headless.New("AnimTold", ("To", new[] { PalUid })), $"[[\"{PalUid}\"],77,\"Invented\",\"{new string('x', 6700)}\"]"); });

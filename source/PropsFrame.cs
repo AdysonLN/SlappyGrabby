@@ -9,8 +9,6 @@ namespace GrabbySlappy;
 /// <summary>What goes on with the props in a frame, and in what order: in the UI's step who's gone, what's put away, whose have a model; in the
 /// bone update the heads, the arms, each prop in its hand, what they do beside being there. It decides nothing itself: each line is a call to whoever does.</summary>
 internal sealed class PropsFrame {
-    /// <summary>One that only stands there, drawn with a plain model of itself. (6.4v)</summary>
-    internal sealed record Plain(Action Begin, Action Step, Func<RpItem, string> Look, Func<RpItem, bool> Stands);
     /// <summary>What's left of one that broke. (6.4r)</summary>
     internal sealed record Wrecks(Func<bool> Any, Action Pose);
     /// <param name="Taken">A kiss, a mouth that's busy, someone being carried: the head's theirs.</param>
@@ -30,7 +28,7 @@ internal sealed class PropsFrame {
     private readonly PropDoings doings;
     private readonly Func<nint, int, bool> stowed;      // (that hand is on someone)
     private readonly Action<float> walkedFrom;          // (yours left behind)
-    private readonly Plain plain;
+    private readonly PlainModels plain;
     private readonly Wrecks wrecks;
     private readonly HeadsOf heads;
     private readonly PropCalm calm;
@@ -41,7 +39,7 @@ internal sealed class PropsFrame {
 
     internal PropsFrame(Props props, Settings config, PropModels models, LooseModels loose, PropFaces faces, PropEffects effects, DrinkColour colour,
         PropHands hands, PropDoings doings, Func<nint, int, bool> stowed, Action<float> walkedFrom,
-        Plain plain, Wrecks wrecks, HeadsOf heads, PropsDrawn.Others own, PropsKept kept) {
+        PlainModels plain, Wrecks wrecks, HeadsOf heads, PropsDrawn.Others own, PropsKept kept) {
         (this.props, this.config, this.models, this.faces, this.effects, this.colour) = (props, config, models, faces, effects, colour);
         (this.hands, this.doings, this.plain, this.wrecks, this.heads) = (hands, doings, plain, wrecks, heads);
         (this.stowed, this.walkedFrom) = (stowed, walkedFrom);

@@ -83,8 +83,8 @@ public sealed partial class Plugin {
         new("penumbra listener", PluginStarts.Unlisten, Unloaded),
         new("undressed parts", () => PutPartsBack(), Unloaded),   // (partial undressing: our temporary mod settings don't outlive us)
         new("walk hook", walker.StopHook, Unloaded),
-        new("draw count", RpCountGone, Unloaded),
-        new("draw count rested", RpCountStop, TurnedOff),   // (what's drawn isn't looked at while it's off: not noted for nothing)
+        new("draw count", propBench.RpCountGone, Unloaded),
+        new("draw count rested", propBench.RpCountStop, TurnedOff),   // (what's drawn isn't looked at while it's off: not noted for nothing)
         new("phone collision", phoneCollision.Off, Unloaded),
         new("phone camera hook", phoneCamera.Off, Unloaded),
         new("flip camera hook", phoneFlipCamera.Off, Unloaded),
