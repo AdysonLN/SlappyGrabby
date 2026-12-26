@@ -575,13 +575,6 @@ public sealed partial class Plugin {
         }
     }
 
-    // (licking: the body's shape for it, as a lick animation has it - degrees, each joint against the one below: the bottom
-    // of the back forward, the middle back, the top forward again, the body near upright; the neck and the head bent back,
-    // the face about 45 up into her; and how far the reach may move each joint of the back off that shape to put the lips on
-    // her - the bottom of the back most: the reach is made from the hips)
-    private static readonly float[] KissLickBow = { 14f, -16f, 19f };
-    private const float KissLickNeck = 16f, KissLickHead = 46f;
-    private static readonly float[] KissLickSlack = { 25f, 5f, 5f };
     private Vector3 kissLickNod;   // (the lean asked for next is a lick: how far its nod moves the lips off the spot, world - Oral.cs)
     private const float KissLickNodMost = 15f;                  // (...the neck's and the head's turn for it at most, degrees, each)
     private float kissLickSway;    // (...and how far its body rocks with it: degrees, + drawn back at the top of a lick, - in at the bottom)

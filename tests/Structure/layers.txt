@@ -37,6 +37,7 @@
   JsonNumbers
   LastJob
   LeftWhy
+  LegSolver
   LogLine
   LooseModels
   MainLayout
