@@ -39,7 +39,7 @@ public sealed partial class Plugin {
         ipcGates.Add<int, bool>("Gpose.Actor.PushOut", index => IpcActorToChange(index) is var actor and not 0 && GposeActorFilled(actor) && GposeActorPushOut(actor), false);
         ipcGates.Add<int, bool>("Gpose.Actor.CleanUp", index => {
             if(IpcActorToChange(index) is not (var actor and not 0)) return false;
-            keptCleanActorsAsked.Enqueue(actor);
+            AskClean(actor);
             return true;
         }, false);
         ipcGates.Add("Gpose.GroupClimax", IpcGroupClimax, false);

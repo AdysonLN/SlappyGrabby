@@ -244,6 +244,12 @@ public sealed partial class Plugin {
         KeepFloodPools();
     }
 
+    /// <summary>All of it gone, nothing kept.</summary>
+    private void CleanFlood() {
+        floodPools.Clear();
+        if(FloodOn) EndFlood();
+    }
+
     /// <summary>The stream onto its tubes (end to end, unbroken but where it paused), the pools onto their blobs.</summary>
     private void DrawFlood(nint me, double now, Vector3 mouth, bool known) {
         CameraPosition(out var camera);

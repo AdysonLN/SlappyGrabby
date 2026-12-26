@@ -131,7 +131,7 @@ public sealed partial class Plugin {
     private void UpdateGposeProfiles() {
         var posing = Client.IsGPosing;
         if(!posing) {
-            if(gposeProfilesWas) { CleanUpCum(); gposeFilled.Clear(); fillDrips.Clear(); }   // (out of GPose: the fluid there gone - it's not where it was)
+            if(gposeProfilesWas) { AskCleanAll(); gposeFilled.Clear(); fillDrips.Clear(); }   // (out of GPose: the fluid there gone - it's not where it was)
             // (an actor of your own out here keeps its own settings while it's there - Actors.cs; GPose's go with GPose)
             // (...an actor of yours keeps its own through GPose and out again - the rest are forgotten)
             if(!gposeSettings.IsEmpty)
@@ -145,7 +145,7 @@ public sealed partial class Plugin {
             gposeProfilesWas = false;
             return;
         }
-        if(!gposeProfilesWas) { gposeMineBefore = GposeMineSnapshot(); CleanUpCum(); gposeFilled.Clear(); fillDrips.Clear(); }   // (into GPose: yours kept as they are - and the fluid lying about gone: its stand-ins showed up there as nameless actors)
+        if(!gposeProfilesWas) { gposeMineBefore = GposeMineSnapshot(); AskCleanAll(); gposeFilled.Clear(); fillDrips.Clear(); }   // (into GPose: yours kept as they are - and the fluid lying about gone: its stand-ins showed up there as nameless actors)
         gposeProfilesWas = true;
         if(!gposeSettings.IsEmpty)
             foreach(var gone in gposeSettings.Keys.Where(a => !ObjectAlive(a)).ToList()) { gposeSettings.TryRemove(gone, out _); gposeStyles.TryRemove(gone, out _); if(gposeEditing == gone) gposeEditing = 0; }

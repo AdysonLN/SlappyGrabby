@@ -103,6 +103,12 @@ public sealed partial class Plugin {
         return true;
     }
 
+    /// <summary>The strands with a point on them gone. 0: every one.</summary>
+    private void CleanStrands(nint who) {
+        foreach(var s in cumStrands) if(s.On && (who == 0 || On(s, who))) s.On = false;
+        static bool On(CumStrand s, nint who) { foreach(var p in s.P) if(p.State == 2 && p.Actor == who) return true; return false; }
+    }
+
     /// <summary>(The bone update) every strand a frame on: out of the tip, flying, tied together, pinned where it touches.</summary>
     private void StepStrands(nint me, double now, float dt, nint[] targets) {
         if(dt <= 0) return;

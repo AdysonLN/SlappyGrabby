@@ -24,6 +24,34 @@ public sealed partial class Plugin {
     /// <summary>Hands can be posed: we're on the bone update, and their part of it isn't left out for now.</summary>
     private bool HandsRunning => renderOrder.Hooked && frameLists?.Bones.Rests(HandsStep) == false;
 
+    internal enum CleanOf {
+        /// <summary>Everything, everybody's: asked for, another zone, turned off.</summary>
+        All,
+        /// <summary>You cleaned yourself.</summary>
+        Self,
+        /// <summary>An actor of yours was asked for, you among them.</summary>
+        Actor,
+        /// <summary>A pair said they cleaned themselves.</summary>
+        Pair
+    }
+
+    /// <summary>(The bone update) the one clean-up there is: each of the liquids lets go of its own.</summary>
+    /// <param name="who">Whose. 0: everybody's.</param>
+    private void CleanFluids(nint who, CleanOf of) {
+        CleanKept(who);
+        ClearCumEyes(who);
+        if(of is CleanOf.All or CleanOf.Self) ClearHoleUse();
+        CleanShots(who);
+        if(of != CleanOf.Pair) CleanStrands(who);   // (a pair's goes on settling here: once it's kept it's off with their next set, or its time's up)
+        if(who != 0) return;
+        // (on nobody: on the floor, or still coming out of somebody)
+        dripPools.Clear();
+        CleanFlood();
+        CleanDrips();
+        CleanString();
+        CleanRope();
+    }
+
     private FrameLists MakeFrameLists() {
         var clear = ClearScoped;
         Action<string, Action> timed = RunStep, drawn = RunUiStep;

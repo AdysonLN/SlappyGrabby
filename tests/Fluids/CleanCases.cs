@@ -43,7 +43,7 @@ internal static unsafe class CleanCases {
             Full();
             Frame();
             Check("nothing asked: all of it stays", Said() == all, Said());
-            Is("all of it", () => Clean("CleanUpCum"), none);
+            Is("all of it", () => Clean("AskCleanAll"), none);
             Is("...another area: the same", () => area = 131, none);
             Is("...cum turned off: the same", () => h["CumOn"] = false, none);
             h["CumOn"] = true;
@@ -51,7 +51,7 @@ internal static unsafe class CleanCases {
             Is("...the plugin turned off: the same", () => h["Enabled"] = false, none);
             h["Enabled"] = true;
             Frame();
-            Is("yourself: what's on you and your holes, nothing else", () => Clean("CleanSelfCum"),
+            Is("yourself: what's on you and your holes, nothing else", () => Clean("AskCleanSelf"),
                 "pal,actor,floor | pal,actor | 0,0 | -0/-1,pal5/7,actor4/7,-0/-1,-1/7,-3/7 | pal,actor,- | 1 1 1 flood drips string rope");
             Is("an actor of yours: what's on it", () => CleanActor(actor),
                 "me,pal,floor | me,pal | 5,6 | me4/7,pal5/7,-0/-1,me6/7,-1/7,-3/7 | me,pal,- | 1 1 1 flood drips string rope");
@@ -74,8 +74,8 @@ internal static unsafe class CleanCases {
 
     private static void Frame() => h.Call("ApplyKeptCum");
     private static void Clean(string how) => h.Call(how);
-    private static void CleanActor(nint who) => ((System.Collections.Concurrent.ConcurrentQueue<nint>)h.Get("keptCleanActorsAsked")!).Enqueue(who);
-    private static void CleanPal() { var asked = h.Get("cleanAsked")!; asked.GetType().GetMethod("Enqueue")!.Invoke(asked, [pals]); }
+    private static void CleanActor(nint who) => h.Call("AskClean", who);
+    private static void CleanPal() => h.Call("PairCleaned", pals);
 
     /// <summary>Some of everything there is, on everybody.</summary>
     private static void Full() {

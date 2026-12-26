@@ -258,9 +258,9 @@ public sealed partial class Plugin {
 
     /// <summary>(The bone update) all the kept cum about to go - theirs on again after. A Clean up (not cum off, the plugin
     /// off, a new zone, GPose or a clean in it): only what's come on them since.</summary>
-    private void KeptSyncCleared() {
+    private void KeptSyncCleared(bool asked) {
         KeptSyncWiped();
-        var cleanedUp = keptClearAsked && CumOn && config.Enabled && !Client.IsGPosing && Client.TerritoryType == keptTerritory &&
+        var cleanedUp = asked && CumOn && config.Enabled && !Client.IsGPosing && Client.TerritoryType == keptTerritory &&
             !KeptSyncGposeJust(clock.Elapsed.TotalSeconds);
         foreach(var h in keptSyncHeld.Values) h.On = h.EmptyDone = false;
         if(!cleanedUp) return;
@@ -734,7 +734,7 @@ public sealed partial class Plugin {
         keptSyncSeen.IntersectWith(near);
         // (cum off - or you a Lalafell: nothing said, what your pairs have on you stays as it is. Just wiped: written out
         // again first)
-        if(!config.Enabled || !CumOn || SelfLalafell || keptSyncStale || keptCleanSelfAsked || keptClearAsked || keptSyncMine is not { } mine) return string.Empty;
+        if(!config.Enabled || !CumOn || SelfLalafell || keptSyncStale || CleanWaits || keptSyncMine is not { } mine) return string.Empty;
         if(mine.Territory != Client.TerritoryType) return string.Empty;   // (the zone before's: what's on you here once it's written out)
         var now = DateTime.UtcNow;
         var again = keptSyncAgain;

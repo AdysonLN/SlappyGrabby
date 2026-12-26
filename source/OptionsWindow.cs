@@ -786,7 +786,7 @@ public sealed partial class Plugin {
             changed |= ResetIcon(plugin.config, "CumEyeClose");
             ImGui.SameLine();
             ImGui.BeginDisabled(plugin.KeptCount == 0);
-            if(ImGui.Button("Clean up##cum")) plugin.CleanUpCum();
+            if(ImGui.Button("Clean up##cum")) plugin.AskCleanAll();
             ImGui.EndDisabled();
             ImGui.EndDisabled();
             return changed;

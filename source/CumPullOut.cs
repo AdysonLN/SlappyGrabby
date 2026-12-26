@@ -31,6 +31,8 @@ public sealed partial class Plugin {
     /// <summary>Your holes as full as they've been used (a clean, or a new zone: empty again).</summary>
     private void ClearHoleUse() { holeUsed[0] = holeUsed[1] = 0; }
 
+    private void CleanRope() => pullHole = -1;
+
     private bool HoleFull(int hole) => CumDripAfter > 0 && holeUsed[hole] >= CumDripAfter;
 
     /// <summary>(The bone update) your holes' use counted; full ones dripping; one pulled out of - the rope.</summary>

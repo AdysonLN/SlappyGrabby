@@ -565,6 +565,16 @@ public sealed partial class Plugin {
             if(strand.On) foreach(var p in strand.P) if(p.State == 2 && p.Actor != 0 && !here.Contains(p.Actor)) { strand.On = false; break; }
     }
 
+    /// <summary>What's lying on them, kept or not, gone. 0: every piece, those in the air and still to come with it.</summary>
+    private void CleanShots(nint who) {
+        if(who == 0) shotsDue.Clear();
+        foreach(var p in shotPieces) {
+            if(who == 0) p.OnAround = Array.Empty<int>();
+            else if(p.OnActor != who || p.Stage is not (4 or 5 or 6)) continue;
+            p.Stage = 0; p.OnActor = 0; p.OnVertex = -1;
+        }
+    }
+
     private readonly Dictionary<nint, bool> leftOutNow = new();
 
     /// <summary>(The bone update, before any of it's stepped, kept or drawn) someone drawn as a Lalafell now: what's on them and

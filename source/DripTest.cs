@@ -55,6 +55,8 @@ public sealed partial class Plugin {
         dripUntil = 0;
     }
 
+    private void CleanDrips() { if(DripTestBusy) DripTestStop(); }
+
     private nint dripActor;   // (whose hole: 0 yours - else a pair's, shown here as they drip)
 
     /// <summary>A pair's hole dripping: shown on theirs (yours going: not - yours first).</summary>

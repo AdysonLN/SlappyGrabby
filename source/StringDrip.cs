@@ -38,6 +38,7 @@ public sealed partial class Plugin {
     /// <summary>A pair's hole drips stringy: shown on theirs (yours going: not).</summary>
     private void StringDripFor(nint actor, int spot) { if(actor != 0 && stringSpot < 0 && stringAsk == -1) { stringActorAsk = actor; stringAsk = Math.Clamp(spot, 0, 1); } }
     internal void StringDripStop() { stringLoop = false; stringAsk = -2; }
+    private void CleanString() { if(StringDripOn) StringDripStop(); }
 
     /// <summary>(The bone update) the string a frame on and onto its stand-in.</summary>
     private unsafe void ApplyStringDrip() {

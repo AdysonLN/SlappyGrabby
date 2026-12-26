@@ -226,7 +226,7 @@ public sealed partial class Plugin {
                             over1.AddImage(allWrap.Handle, allPillAt - allPill / 2, allPillAt + allPill / 2, Vector2.Zero, Vector2.One, ImGui.GetColorU32(new Vector4(1, 1, 1, 0.9f)));
                             over1.AddText(allPillAt - allText / 2, ImGui.GetColorU32(anyFluid ? Vector4.One : new Vector4(0.69f, 0.69f, 0.69f, 1f)), allLabel);
                         }
-                        if(ImGui.IsItemClicked() && allEase > 0.8f && anyFluid) { CleanUpCum(); cleanSyncCount++; }   // (and you're clean on your pairs' screens too - the rest is your screen's only)
+                        if(ImGui.IsItemClicked() && allEase > 0.8f && anyFluid) { AskCleanAll(); cleanSyncCount++; }   // (and you're clean on your pairs' screens too - the rest is your screen's only)
                     }
                 }
                 // (Cum, hovered - yours, alone: a second button out beside it - aimed: click it, then where it's to go)
@@ -428,9 +428,9 @@ public sealed partial class Plugin {
                 break;
             case 1: OpenDps(true); break;
             case 2:
-                if(Client.IsGPosing) CleanUpCum();   // (GPose: every bit of it, everywhere)
-                else if(HeartGposeActor() is var cleaned and not 0) keptCleanActorsAsked.Enqueue(cleaned);   // (an actor of yours controlled: what's on it)
-                else { CleanSelfCum(); cleanSyncCount++; }
+                if(Client.IsGPosing) AskCleanAll();   // (GPose: every bit of it, everywhere)
+                else if(HeartGposeActor() is var cleaned and not 0) AskClean(cleaned);   // (an actor of yours controlled: what's on it)
+                else { AskCleanSelf(); cleanSyncCount++; }
                 break;
             case 3:
                 if(HeartGposeActor() is var pushed and not 0) { GposeActorPushOut(pushed); break; }
@@ -476,16 +476,11 @@ public sealed partial class Plugin {
 
     // ------------------------------------------------ cleaned up: sent, so the others clean you off their screens too
 
-    private readonly System.Collections.Concurrent.ConcurrentQueue<RemotePlayer> cleanAsked = new();
-
     private string CleanSyncState() => cleanSyncCount == 0 ? string.Empty : $",\"cc\":{cleanSyncCount}";
 
     private void ReceiveCleanSync(RemotePlayer remote, System.Text.Json.JsonElement d) {
         var count = d.TryGetProperty("cc", out var c) && c.NumInt32(out var n) ? n : 0;
-        if(remote.CleanCount >= 0 && count > remote.CleanCount) {
-            while(cleanAsked.Count >= 32) cleanAsked.TryDequeue(out _);   // (nobody taking them: the oldest go)
-            cleanAsked.Enqueue(remote);
-        }
+        if(remote.CleanCount >= 0 && count > remote.CleanCount) PairCleaned(remote);
         remote.CleanCount = count;
     }
 }

@@ -110,11 +110,26 @@ public sealed partial class Plugin {
     private const double KeptSlotRest = 0.5;      // (s: a colour gone from its stand-in - kept there, folded away, in case it's back)
 
     internal volatile int KeptCount;   // (for the settings: how many kept - counted by the bone update)
-    internal void CleanUpCum() => keptClearAsked = true;
-    internal void CleanSelfCum() => keptCleanSelfAsked = true;
+
+    // (a clean-up: asked for from anywhere - a window, a command, IPC - and done by the next bone update)
+    /// <summary>All of it, everywhere.</summary>
+    internal void AskCleanAll() => keptClearAsked = true;
+    /// <summary>What's on your own body, and your holes.</summary>
+    internal void AskCleanSelf() => keptCleanSelfAsked = true;
+    /// <summary>What's on an actor of yours: the heart's Clean up while it's controlled, GPose's over IPC.</summary>
+    internal void AskClean(nint actor) => keptCleanActorsAsked.Enqueue(actor);
+    /// <summary>A pair cleaned themselves: off them here too.</summary>
+    internal void PairCleaned(RemotePlayer pair) {
+        while(cleanAsked.Count >= 32) cleanAsked.TryDequeue(out _);   // (nobody taking them: the oldest go)
+        cleanAsked.Enqueue(pair);
+    }
+    /// <summary>One that takes what's on you is asked for, and not done yet.</summary>
+    internal bool CleanWaits => keptCleanSelfAsked || keptClearAsked;
+
     private volatile bool keptOnMe;   // (some of it kept on your own body)
     private volatile bool keptCleanSelfAsked;
-    private readonly System.Collections.Concurrent.ConcurrentQueue<nint> keptCleanActorsAsked = new();   // (an actor of yours wiped clean - the heart's Clean up while it's controlled; GPose's over IPC)
+    private readonly System.Collections.Concurrent.ConcurrentQueue<nint> keptCleanActorsAsked = new();
+    private readonly System.Collections.Concurrent.ConcurrentQueue<RemotePlayer> cleanAsked = new();
 
     /// <summary>The owner a body's kept by: the test copy one of its own, anyone else their game id. 0: nobody there (any more).</summary>
     private unsafe uint KeptOwnerOf(nint actor) {
@@ -451,6 +466,13 @@ public sealed partial class Plugin {
     /// <summary>Cum shown at all (DPS > Cum, on unless turned off) - yours, the settings' own.</summary>
     private bool CumOn => mainConfig.CumOn;
 
+    /// <summary>(The bone update) what's kept on them gone. 0: all of it.</summary>
+    private void CleanKept(nint who) {
+        if(who == 0) { keptGroups.Clear(); keptOrder.Clear(); return; }
+        var theirs = KeptGroup.On(KeptOwnerOf(who));
+        if(keptGroups.Remove(theirs)) keptOrder.RemoveAll(e => e.Group == theirs);
+    }
+
     private unsafe void ApplyKeptCum() {
         KeptRemapFrame();
         // (whoever's gone since the UI looked them up: not around - nothing below asks again)
@@ -461,24 +483,10 @@ public sealed partial class Plugin {
         if(cumWasOn && !CumOn) keptClearAsked = true;
         cumWasOn = CumOn;
         if(keptClearAsked || territory != keptTerritory || !config.Enabled) {
-            KeptSyncCleared();   // (yours going out done with; a pair's sent set put on again after - not after a Clean up: CumKeepSync.cs)
+            KeptSyncCleared(keptClearAsked);   // (yours going out done with; a pair's sent set put on again after - not after a Clean up: CumKeepSync.cs)
             keptClearAsked = false;
-            ClearCumEyes();
-            ClearHoleUse();
-            // (everything of it, not just what's kept: what's still flying or settling, the strands, the drips, the
-            // puddles, a flood, the rope, a stringy drip)
-            foreach(var p in shotPieces) { p.Stage = 0; p.OnActor = 0; p.OnVertex = -1; p.OnAround = Array.Empty<int>(); }
-            foreach(var s in cumStrands) s.On = false;
-            shotsDue.Clear();
-            dripPools.Clear();
-            floodPools.Clear();
-            if(floodHole >= 0) EndFlood();
-            if(DripTestBusy) DripTestStop();
-            if(StringDripOn) StringDripStop();
-            pullHole = -1;
-            if(territory != keptTerritory || !config.Enabled || keptGroups.Count > 0) { keptGroups.Clear(); keptOrder.Clear(); }
+            CleanFluids(0, CleanOf.All);
             keptTerritory = territory;
-            foreach(var p in shotPieces) if(p.Stage == 6) p.Stage = 0;
         }
         if(SelfActor() is not { } self || !CameraPosition(out var camera)) return;
         var now = clock.Elapsed.TotalSeconds;
@@ -486,35 +494,15 @@ public sealed partial class Plugin {
         UpdateSweeping(now);   // (the /sweep emote: the floor round whoever does it - SweepCum.cs)
         { var n = 0; foreach(var g in keptGroups.Values) n += g.Blobs.Count + g.Strands.Count; KeptCount = n; }
         // (someone cleaned themselves: off them here too)
-        while(cleanAsked.TryDequeue(out var cleaned)) {
-            if(!ObjectAlive(cleaned.Owner)) continue;
-            var theirs = KeptGroup.On(KeptOwnerOf(cleaned.Owner));
-            if(keptGroups.Remove(theirs)) keptOrder.RemoveAll(e => e.Group == theirs);
-            foreach(var p in shotPieces) if(p.OnActor == cleaned.Owner && p.Stage is 4 or 5 or 6) { p.Stage = 0; p.OnActor = 0; p.OnVertex = -1; }
-            ClearCumEyes(cleaned.Owner);
-        }
+        while(cleanAsked.TryDequeue(out var pair)) if(pair.Owner is var cleaned && ObjectAlive(cleaned)) CleanFluids(cleaned, CleanOf.Pair);
         keptOnMe = keptGroups.ContainsKey(KeptGroup.On(KeptOwnerOf(self.Address)));
         // (wiped clean: everything on your own body - kept, and still settling - gone)
         if(keptCleanSelfAsked) {
             KeptSyncWiped();   // (what of yours was going out to your pairs: done with - CumKeepSync.cs)
             keptCleanSelfAsked = false;
-            var mine = KeptGroup.On(KeptOwnerOf(self.Address));
-            ClearCumEyes(self.Address);
-            ClearHoleUse();
-            if(keptGroups.Remove(mine)) keptOrder.RemoveAll(e => e.Group == mine);
-            foreach(var p in shotPieces) if(p.OnActor == self.Address && p.Stage is 4 or 5 or 6) { p.Stage = 0; p.OnActor = 0; p.OnVertex = -1; }
-            var me = self.Address;   // (its own: a frame without this makes nothing for it)
-            foreach(var s in cumStrands) if(s.On && Array.Exists(s.P, x => x.State == 2 && x.Actor == me)) s.On = false;
+            CleanFluids(self.Address, CleanOf.Self);
         }
-        while(keptCleanActorsAsked.TryDequeue(out var whom)) {
-            if(ObjectAlive(whom)) {
-                var theirs = KeptGroup.On(KeptOwnerOf(whom));
-                ClearCumEyes(whom);
-                if(keptGroups.Remove(theirs)) keptOrder.RemoveAll(e => e.Group == theirs);
-                foreach(var p in shotPieces) if(p.OnActor == whom && p.Stage is 4 or 5 or 6) { p.Stage = 0; p.OnActor = 0; p.OnVertex = -1; }
-                foreach(var s in cumStrands) if(s.On && Array.Exists(s.P, x => x.State == 2 && x.Actor == whom)) s.On = false;
-            }
-        }
+        while(keptCleanActorsAsked.TryDequeue(out var whom)) if(ObjectAlive(whom)) CleanFluids(whom, CleanOf.Actor);
         // (what's on a pair as they sent it put on them - after any cleans this frame; yours written out to send: CumKeepSync.cs)
         KeptSyncFrame(now);
         if(keptGroups.Count == 0) {
