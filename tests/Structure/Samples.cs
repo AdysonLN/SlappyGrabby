@@ -98,7 +98,7 @@ internal static class Samples {
     private static void Count() {
         var counts = Counts(("Hands.cs", Hands), ("Phone.cs", Phone));
         // (4 fields: holds, reach, Kept, Changed; 2 of them named in Phone.cs)
-        Program.Check("the numbers of the sample", Said(counts) == "4 2 2 0 0 0 1 1 0 0 1 0", Said(counts));
+        Program.Check("the numbers of the sample", Said(counts) == "4 2 2 0 0 0 1 1 0 0 1 0 0", Said(counts));
         var limits = counts.Select(c => $"{c.Key}: {c.Value}").Prepend("# a comment: 3").ToList();
         Program.Check("at its limits it passes", Counter.Against(limits, counts).All(c => c.Ok));
 
@@ -124,6 +124,19 @@ internal static class Samples {
         var open = Hands.Replace("private int holds", "internal int holds");
         Rises("asking the old Plugin", "uses of old.", ("Hands.cs", open), phone, ("More.cs", "namespace GrabbySlappy; class More(Plugin old) { int Of() => old.holds; }"));
         Rises("asking it under another name", "uses of old.", ("Hands.cs", open), phone, ("More.cs", "namespace GrabbySlappy; class More(Plugin plugin) { int Of() => plugin.holds; }"));
+
+        var statics = Hands.Replace("private static float reach = 1f;", "internal static float reach = 1f; internal const int Best = 1; internal static int Far() => 2; internal enum Kind { One }");
+        foreach(var (what, use) in new[] { ("field", "reach"), ("const", "Best"), ("method", "Far()"), ("field, by its class", "Plugin.reach") })
+            Rises($"a static {what} of Plugin used by another class", "static members of Plugin used outside it", ("Hands.cs", statics), phone, ("More.cs", $"using static GrabbySlappy.Plugin; namespace GrabbySlappy; class More {{ float Of() => {use}; }}"));
+        int Asked(string more) => Counts(("Hands.cs", statics), phone, ("More.cs", more))["static members of Plugin used outside it"];
+        Program.Check("...twice is two", Asked("using static GrabbySlappy.Plugin; namespace GrabbySlappy; class More { float Of() => reach + reach; }") == 2);
+        Program.Check("...a type that stands in it, one's own of the same name and what's asked in Plugin itself: not", Asked("""
+            using static GrabbySlappy.Plugin;
+            namespace GrabbySlappy;
+            class More { Kind kind = Kind.One; int Of(int reach) => reach; }
+            class Own { static int Far() => 1; int Of() => Far(); }
+            public sealed partial class Plugin { class Inner { float Of() => reach + Best + Far(); } }
+            """) == 0);
 
         Program.Check("a number without a limit fails", Counter.Against(limits.Skip(2), counts).Any(c => !c.Ok));
         Program.Check("a limit nothing counts fails", Counter.Against(limits.Append("Plugin feilds: 3"), counts).Any(c => !c.Ok));

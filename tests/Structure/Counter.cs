@@ -27,8 +27,9 @@ internal sealed record Counted(string Name, IReadOnlyDictionary<string, int> Fil
 // - things in the world made or destroyed: the same for what has no character to it (a loose model, a light): Create, CleanupRender and
 //   Dtor of the game's Graphics.Scene
 // - casts of an address: a number, void* or byte* cast to a pointer to one of the game's own structs (FFXIVClientStructs)
-// - uses of old.: what a class taken out of Plugin still asks of it, under whatever name it has it. What it asks of the class
-//   itself (static, by the name Plugin) is not counted
+// - uses of old.: what a class taken out of Plugin still asks of it, under whatever name it has it
+// - static members of Plugin used outside it: what it asks of the class itself, each time it's named: a field, a property, a method, a const. By the
+//   name alone too (Globals.cs lets every file). Types that stand in Plugin aren't counted
 internal static class Counter {
     public static Seen Source(string root) {
         var dir = Path.Combine(root, "source");
@@ -62,8 +63,9 @@ internal static class Counter {
         var paths = seen.Own.ToDictionary(o => o.Tree, o => o.Path);
         string HomeOf(ISymbol s) => s.Locations[0].SourceTree is { } tree && paths.TryGetValue(tree, out var path) ? path : "(made by the compiler)";
         var names = kept.Select(k => k.Name).ToHashSet();
+        var statics = plugin.GetMembers().Where(m => m.IsStatic && m is not INamedTypeSymbol).Select(m => m.Name).ToHashSet();
         var shared = new HashSet<ISymbol>(SymbolEqualityComparer.Default);
-        Dictionary<string, int> parts = new(), forwards = new(), hooks = new(), tasks = new(), characters = new(), things = new(), casts = new(), old = new();
+        Dictionary<string, int> parts = new(), forwards = new(), hooks = new(), tasks = new(), characters = new(), things = new(), casts = new(), old = new(), asked = new();
 
         foreach(var (path, tree) in seen.Own) {
             var model = seen.All.GetSemanticModel(tree);
@@ -80,6 +82,8 @@ internal static class Counter {
                         if(text is "CreateBattleCharacter" or "DeleteObjectByIndex") Add(characters, path);
                         if(text is "Create" or "CleanupRender" or "Dtor" && model.GetSymbolInfo(name) is var thing && ((thing.Symbol ?? thing.CandidateSymbols.FirstOrDefault())?.ContainingNamespace?.ToDisplayString().EndsWith("Graphics.Scene") ?? false)) Add(things, path);
                         if(text == "Run" && model.GetSymbolInfo(name) is var run && (run.Symbol ?? run.CandidateSymbols.FirstOrDefault())?.ContainingType?.ToDisplayString() == "System.Threading.Tasks.Task") Add(tasks, path);
+                        if(statics.Contains(text) && !InPlugin(name) && model.GetSymbolInfo(name) is var its && (its.Symbol ?? its.CandidateSymbols.FirstOrDefault()) is { IsStatic: true } and not INamedTypeSymbol and var known
+                            && SymbolEqualityComparer.Default.Equals(known.ContainingType, plugin)) Add(asked, path);
                         if(!names.Contains(text)) break;
                         var info = model.GetSymbolInfo(name);
                         if((info.Symbol ?? info.CandidateSymbols.FirstOrDefault()) is { } used && kept.Contains(used) && HomeOf(used) != path) shared.Add(used);
@@ -102,6 +106,7 @@ internal static class Counter {
             new("things in the world made or destroyed outside OwnObjectsGame.cs", things.Where(t => t.Key != "OwnObjectsGame.cs").ToDictionary()),
             new("casts of an address", casts),
             new("uses of old.", old),
+            new("static members of Plugin used outside it", asked),
         ];
     }
 
