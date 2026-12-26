@@ -93,12 +93,16 @@ internal sealed partial class SkinCloud : KeptSkin {
     public TailFit? TailFit;                  // (its tail's middle and thickness along its bones - made when first held: TailFit.cs)
     public float[] ChainLength = Array.Empty<float>();   // penis chains' rest lengths
     public bool[]? GenitalBone;               // (per bone: a penis's - erect or flaccid - or a testicle's: cum slides off them)
+    /// <summary>Per bone: what takes the skin from how it rests into the bone's own space. (Made when first asked for, the skin read.)</summary>
+    public Matrix4x4[] RestUndo => restUndo ??= BoneNames.ConvertAll(name => Rest.TryGetValue(name, out var rest) &&
+        Matrix4x4.Invert(ToMatrix(rest.At, rest.Turn, rest.Scale), out var undo) ? undo : Matrix4x4.Identity).ToArray();
+    private Matrix4x4[]? restUndo;
     public Dictionary<string, int>? Slots;    // (the bone update's: each of BoneNames' place in it - made when first asked for: ShotHits.cs)
     public readonly float[] PalmDepth = { -1, -1 };
     public readonly int[] WristPoint = { -2, -2 };   // (by side: the point at the wrist, into Vertices - -1: none, -2: not looked for yet)
     // bone update: each skin bone's rest-to-now transform, cached for the frame
     public int[] FrameStamp = Array.Empty<int>();
-    public Matrix4x4[] FrameMats = Array.Empty<Matrix4x4>(), RestUndo = Array.Empty<Matrix4x4>();
+    public Matrix4x4[] FrameMats = Array.Empty<Matrix4x4>();
     public bool[] FrameOk = Array.Empty<bool>();
     // the skin as a surface of triangles (SkinSurfaceGame.cs): built when asked for (RequestSurface), dropped again
     // when not asked for a while - null: none now. Published last, after the kept points' Surf: read those only while it

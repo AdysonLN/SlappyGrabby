@@ -203,12 +203,7 @@ public sealed partial class Plugin {
             cloud.FrameStamp = new int[cloud.BoneNames.Count];
             cloud.FrameMats = new Matrix4x4[cloud.BoneNames.Count];
             cloud.FrameOk = new bool[cloud.BoneNames.Count];
-            cloud.RestUndo = new Matrix4x4[cloud.BoneNames.Count];
-            for(var b = 0; b < cloud.BoneNames.Count; b++) {
-                cloud.FrameStamp[b] = -1;
-                cloud.RestUndo[b] = cloud.Rest.TryGetValue(cloud.BoneNames[b], out var rest) &&
-                    Matrix4x4.Invert(ToMatrix(rest.At, rest.Turn, rest.Scale), out var undo) ? undo : Matrix4x4.Identity;
-            }
+            Array.Fill(cloud.FrameStamp, -1);
         }
         if(cloud.FrameStamp[slot] == renderFrame) { m = CrouchShownBone(body, pose, cloud, slot, cloud.FrameMats[slot]); return cloud.FrameOk[slot]; }
         cloud.FrameStamp[slot] = renderFrame;
