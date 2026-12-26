@@ -59,7 +59,7 @@ public sealed partial class Plugin {
 
     /// <summary>What it's off for isn't done yet.</summary>
     private bool LeanWanted(nint me, int side) {
-        if(rpLightNext != null || rpTakeNext != null || rpWithNext != null || rpStep != null || rpMaking != null || rpAdds.Count > 0 || rpCutNext != 0) return true;
+        if(propWaits.NeedsHand || rpStep != null || rpMaking != null || rpAdds.Count > 0) return true;
         if(props.Scene is not { } scene) return false;
         if(scene.CapOf(me, RpHand(side)) != null || scene.AssistOf(me, RpHand(side)) != null) return true;
         foreach(var item in props.All) if(item.P.Owner == me && (item.Lent || item.P.Brought || item.P.Busy && item.P.Placed)) return true;

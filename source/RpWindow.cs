@@ -131,7 +131,7 @@ public sealed partial class Plugin {
             if(!RpFreeHand(me.Address, side)) continue;
             if(props.Equip(me.Address, side, "rp_lighter", 0, out rpSaid) is not { } lent) return;
             lent.Lent = true;
-            rpLightNext = (item.P.Id, lent.P.Id, clock.Elapsed.TotalSeconds);
+            propWaits.Models(item.P.Id, Use.LightUp, lent.P.Id, clock.Elapsed.TotalSeconds);
             return;
         }
         scene.SetLit(me.Address, item.P.Id, true);
@@ -149,14 +149,12 @@ public sealed partial class Plugin {
     /// <summary>A lighter one can be lit with: shut, or burning already.</summary>
     private bool RpLighterReady(RpItem item) => item.P.Rig.Kind == "lighter" && (!item.P.Busy || props.Scene?.Burning(item.P.Id) == true) || RpBurnsNow(item.P) && !item.P.Busy;
 
-    private long rpPuffNext;                               // (one to be puffed on, once it's been lit)
-
     /// <summary>A puff on one that isn't lit: lit first, with a lighter - if there's a hand for it.</summary>
     private void RpLightThenPuff(RpItem item) {
-        rpPuffNext = 0;
+        propWaits.Cancel(PropWait.Lit);
         if(SelfActor() is { } me && RpCanLight(me.Address)) {
             RpLight(item);
-            if(rpLightNext?.One == item.P.Id || props.Scene?.Doing(item.P.Id) is { Action: Use.LightUp }) rpPuffNext = item.P.Id;
+            if(propWaits.ToLight(item.P.Id) || props.Scene?.Doing(item.P.Id) is { Action: Use.LightUp }) propWaits.AfterLight(item.P.Id);
             return;
         }
         RpDo(item, Use.Puff);
@@ -164,10 +162,8 @@ public sealed partial class Plugin {
 
     /// <summary>The one to be puffed on now: lit, the lighter shut again. (Broken off before it was lit: none.)</summary>
     private RpItem? RpPuffDue() {
-        if(rpPuffNext == 0) return null;
-        if(!props.Find(rpPuffNext, out var item) || item.Going) { rpPuffNext = 0; return null; }
-        if(rpLightNext?.One == rpPuffNext || item.P.Busy) return null;
-        rpPuffNext = 0;
+        if(propWaits.Idle(PropWait.Lit, props) is not { } item || propWaits.ToLight(item.P.Id)) return null;
+        propWaits.Cancel(PropWait.Lit);
         return item.P.Lit ? item : null;
     }
 
@@ -230,7 +226,7 @@ public sealed partial class Plugin {
         // (sip after sip of what stands there: this one's finished, the hand stays)
         if(rpBar is { Goes: true } bar && bar.Id == held.P.Id) { bar.Goes = false; return; }
         if(held.Auto) RpAutoSet(held, false);
-        rpPuffNext = 0;
+        propWaits.Cancel(PropWait.Lit);
         props.Scene?.Stop(held.P.Owner, held.P.Id);
     }
 

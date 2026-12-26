@@ -37,12 +37,7 @@ public sealed partial class Plugin {
     private void RpClearHand(nint me, int side) {
         if(props.Has(me, side) is not { } item) return;
         var id = item.P.Id;
-        rpPuffNext = 0;
-        if(rpLightNext is { } light && (light.One == id || light.With == id)) rpLightNext = null;
-        if(rpTakeNext is { } take && (take.One == id || take.Pack == id)) {
-            props.Scene?.Untuck(take.One);
-            rpTakeNext = null;
-        }
+        propWaits.MakeRoom(id, props.Scene);
         if(item.P.Busy) props.Scene?.Break(id);
         props.LetGo(id);
     }
@@ -66,7 +61,7 @@ public sealed partial class Plugin {
         var p = item.P;
         // (one only just being put away there: gone, then)
         if(props.Held((nint)p.Owner, side) is { Going: true } old) props.Remove(old.P.Id);
-        rpPuffNext = 0;
+        propWaits.Cancel(PropWait.Lit);
         if(p.Busy) scene.Break(p.Id);
         return scene.ToHand(p.Owner, p.Id, RpHand(side));
     }

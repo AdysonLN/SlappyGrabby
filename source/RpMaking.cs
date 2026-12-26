@@ -63,7 +63,7 @@ public sealed partial class Plugin {
         var glass = rpMaking.Glass;
         rpMaking = null;
         props.Scene?.Make(glass, false);
-        if(rpWithNext is { Use: Use.Pour } next && next.With == glass) rpWithNext = null;
+        propWaits.CancelPour(glass);
         foreach(var lent in props.All.Where(i => i.Lent && i.From.Length == 0).ToArray()) { if(lent.P.Busy) props.Scene?.Stop(lent.P.Owner, lent.P.Id); else props.LetGo(lent.P.Id); }
     }
 
@@ -79,7 +79,7 @@ public sealed partial class Plugin {
         if(p.Placed && Root(me.Address, out var at, out _, out _) && new Vector2(p.Grip.At.X - at.X, p.Grip.At.Z - at.Z).Length() > 2.1f) { RpMakingEnd(); rpSaid = "Too far from the glass."; return; }
         // (its foam, its straw's colour: from the first of it on)
         if(!m.Dressed && m.Stage == 2 && p.Ml > 3) { m.Dressed = true; scene.Dress(p.Id, p.Tops, RpRecipes.Make(m.R, p.Rig, p.Capacity).Dress with { Art = Art.None }); }
-        var busy = p.Busy || rpWithNext != null || rpStep != null || rpAdds.Count > 0;
+        var busy = p.Busy || propWaits.Together != null || rpStep != null || rpAdds.Count > 0;
         foreach(var item in props.All) busy |= item.From.Length == 0 && item.P.Owner == me.Address && (item.P.Busy || item.Lent && (!item.P.Kept || item.PutBy >= 0));
         if(busy) { m.Since = now; return; }
         if(now - m.Since < (m.Stage == 0 ? .5 : m.Stage == 2 ? 0 : .08)) return;

@@ -127,7 +127,7 @@ public sealed partial class Plugin {
             if(!RpFreeHand(me.Address, side)) continue;
             if(props.Equip(me.Address, side, "rp_lighter", 0, out rpSaid) is not { } lent) return;
             lent.Lent = true;
-            rpWithNext = (lent.P.Id, smoke.P.Id, Use.LightFor, true, clock.Elapsed.TotalSeconds);
+            propWaits.Models(lent.P.Id, Use.LightFor, smoke.P.Id, clock.Elapsed.TotalSeconds);
             return;
         }
         rpSaid = "Your hands are full.";
@@ -164,7 +164,7 @@ public sealed partial class Plugin {
         RpHandOff(me.Address, side);
         if(props.Equip(me.Address, side, RpSmokeOf(item.P.Rig.Kind == "pack" ? "rp_cigarette" : item.P.Rig.Gives), 1, out rpSaid) is not { } one) return;
         if(!scene.TuckIn(one.P.Id, item.P.Id, 0)) { props.Remove(one.P.Id); return; }
-        rpWithNext = (one.P.Id, item.P.Id, Use.TakeFrom, false, clock.Elapsed.TotalSeconds);
+        propWaits.Models(one.P.Id, Use.TakeFrom, item.P.Id, clock.Elapsed.TotalSeconds);
     }
 
     /// <summary>The hand across from theirs, if it's free; else the other. -1: neither is.</summary>

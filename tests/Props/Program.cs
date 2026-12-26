@@ -303,14 +303,19 @@ internal static unsafe class Program {
         Clear();
     }
 
+    // (kept waiting through however many frames the arm takes)
+    private static void WaitForModels(object one, string use, object with) =>
+        Do("propWaits.Models", Id(one), Enum.Parse(Headless.Dll.GetType("SlappyProps.Use")!, use), Id(with), 1e9);
+    private static void CancelWait(string kind) => Do("propWaits.Cancel", Enum.Parse(Headless.Kind("PropWait")!, kind));
+
     private static void Lent() {
         var lighter = Taken(me, 1, "rp_lighter");
         Headless.Set(lighter, "Lent", true);
         var smoke = Taken(me, 0, "rp_cigarette");
-        h["rpLightNext"] = new object[] { Id(smoke), Id(lighter), 1e9 };
+        WaitForModels(smoke, "LightUp", lighter);
         Till("both up", () => Weight(me, 0) >= 1 && Weight(me, 1) >= 1);
         See("lent, as long as something waits for it", All());
-        h["rpLightNext"] = null;
+        CancelWait("Lighter");
         ui();
         See("lent, nothing does any more", All());
         Till("gone", () => Items.Length == 1);
@@ -319,9 +324,9 @@ internal static unsafe class Program {
         var kept = Taken(me, 1, "rp_whiskey");
         Headless.Set(kept, "Lent", true);
         Headless.Set(P(kept), "Kept", true);
-        h["rpLightNext"] = new object[] { Id(smoke), Id(kept), 1e9 };
+        WaitForModels(smoke, "LightUp", kept);
         Till("up", () => Weight(me, 1) >= 1 && (float)Of(kept, "There")! >= 1);
-        h["rpLightNext"] = null;
+        CancelWait("Lighter");
         ui();
         See("lent, for a drink", $"{All()} {(float)Of(kept, "PutBy")! >= 0}");
         Frames(4);
@@ -334,10 +339,10 @@ internal static unsafe class Program {
     private static void Packs() {
         Do("RpTakeOne", me, 0);
         See("a pack, brought", All());
-        h["rpTakeNext"] = new object[] { Id(Items[1]), Id(Items[0]), 1e9 };
+        WaitForModels(Items[1], "TakeOne", Items[0]);
         Frames(20);
         See("a pack, one still in it", $"{Of(P(Items.Single(i => (string)Of(P(i), "Type")! != "rp_pack")), "Pack") != null} {Items.Length}");
-        h["rpTakeNext"] = null;
+        CancelWait("Pack");
         ui();
         See("a pack, never taken out", $"{Items.Length} {(Items.Length > 0 ? Of(P(Items[0]), "Type") : "")}");
         Till("the pack too", () => Items.Length == 0);

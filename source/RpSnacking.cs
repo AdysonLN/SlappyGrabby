@@ -18,7 +18,7 @@ public sealed partial class Plugin {
     private void RpMunchOn() {
         if(rpMunch == 0) return;
         if(SelfActor() is not { } me || !props.Find(rpMunch, out var bag) || bag.Going || bag.P.Side is not { } side || bag.P.Count <= 0) { rpMunch = 0; return; }
-        if(bag.P.Busy || rpWithNext != null) return;
+        if(bag.P.Busy || propWaits.Together != null) return;
         var free = 1 - RpSide(side);
         var had = props.All.FirstOrDefault(i => i.P.Owner == me.Address && i.P.Side is { } s && RpSide(s) == free);
         if(had != null) {

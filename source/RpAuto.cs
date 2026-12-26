@@ -17,7 +17,7 @@ public sealed partial class Plugin {
 
     private void RpAutoSet(RpItem item, bool on) {
         (item.Auto, item.AutoLit) = (on, false);
-        if(!on && rpPuffNext == item.P.Id) rpPuffNext = 0;
+        if(!on && propWaits.ToPuff(item.P.Id)) propWaits.Cancel(PropWait.Lit);
     }
 
     /// <summary>The one whose turn it is now, if it's time. (The wait starts once all of theirs are done with.)</summary>
@@ -34,7 +34,7 @@ public sealed partial class Plugin {
             if(first == null || item.P.Id < first.P.Id) first = item;
             if(item.P.Id > rpAutoLast && (next == null || item.P.Id < next.P.Id)) next = item;
         }
-        if(many == 0 || rpPuffNext != 0 || rpLightNext != null || rpWithNext != null) { (rpAutoAt, rpAutoAsh, rpAutoTaps) = (0, null, false); return null; }
+        if(many == 0 || propWaits.BeforeAuto) { (rpAutoAt, rpAutoAsh, rpAutoTaps) = (0, null, false); return null; }
         // (ash knocked off: that's in between, the wait goes on. Anything else: from its end)
         if(busy) { rpAutoAt = rpAutoTaps && rpAutoAt != 0 ? Math.Max(rpAutoAt, now + .4) : 0; if(!rpAutoTaps) rpAutoAsh = null; return null; }
         rpAutoTaps = false;
@@ -101,8 +101,9 @@ public sealed partial class Plugin {
 
     /// <summary>All you hold - props, toys - put away: the hands down with them, nothing puffed on by itself any more.</summary>
     internal void PutPropsAway(bool toysToo = true) {
-        (rpPuffNext, rpAutoAt, rpAutoSoon, rpAutoAsh, rpPuffHold) = (0, 0, false, null, false);
-        rpLightNext = null;
+        (rpAutoAt, rpAutoSoon, rpAutoAsh, rpPuffHold) = (0, false, null, false);
+        propWaits.Cancel(PropWait.Lit);
+        propWaits.Cancel(PropWait.Lighter);
         propsFrame.KeepNone();
         if(SelfActor() is { } me) props.PutAway(me.Address);
         if(toysToo) toybox.PutAway();

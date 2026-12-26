@@ -4,11 +4,73 @@ using SlappyProps;
 
 namespace GrabbySlappy;
 
+// One of each at a time. A second click replaces just that wait. The frame decides which gets its turn first.
+internal enum PropWait { Lighter, Both, Cut, Lit, Pack }
+
+internal sealed class PropWaits {
+    private readonly record struct Wait(long One, Use Use, long With, double Since) {
+        internal bool Has(long id) => One == id || With == id;
+    }
+    private readonly Wait?[] waits = new Wait?[Enum.GetValues<PropWait>().Length];
+    private Wait? this[PropWait kind] { get => waits[(int)kind]; set => waits[(int)kind] = value; }
+
+    internal void Models(long one, Use use, long with, double since) {
+        var kind = use switch { Use.LightUp => PropWait.Lighter, Use.TakeOne => PropWait.Pack, _ => PropWait.Both };
+        this[kind] = new Wait(one, use, with, since);
+    }
+    internal void AfterCut(long cigar) => this[PropWait.Cut] = new Wait(cigar, Use.LightUp, 0, 0);
+    internal void AfterLight(long one) => this[PropWait.Lit] = new Wait(one, Use.Puff, 0, 0);
+    internal void Cancel(PropWait kind) => this[kind] = null;
+
+    /// <summary>The one to act once both are there, e.g. the bottle to pour from.</summary>
+    internal long? Together => this[PropWait.Both]?.One;
+    internal bool ToLight(long id) => this[PropWait.Lighter]?.One == id;
+    internal bool ToPuff(long id) => this[PropWait.Lit]?.One == id;
+    internal bool BeforeAuto => this[PropWait.Lit] != null || this[PropWait.Lighter] != null || Together != null;
+    internal bool NeedsHand => this[PropWait.Lighter] != null || this[PropWait.Pack] != null || Together != null || this[PropWait.Cut] != null;
+    internal bool ComesOut(long id) => this[PropWait.Pack]?.One == id || Together == id;
+    internal bool Needs(long id) => this[PropWait.Lighter]?.With == id || this[PropWait.Pack]?.With == id || this[PropWait.Both]?.Has(id) == true;
+
+    internal void CancelPour(long glass) {
+        if(this[PropWait.Both] is { Use: Use.Pour } next && next.With == glass) Cancel(PropWait.Both);
+    }
+
+    internal void MakeRoom(long id, PropScene? scene) {
+        Cancel(PropWait.Lit);
+        if(this[PropWait.Lighter]?.Has(id) == true) Cancel(PropWait.Lighter);
+        if(this[PropWait.Pack] is { } take && take.Has(id)) {
+            scene?.Untuck(take.One);
+            Cancel(PropWait.Pack);
+        }
+    }
+
+    /// <summary>A stand-in takes a moment. For a light only the lighter has to be there.</summary>
+    internal (RpItem One, Use Use, RpItem With)? Ready(PropWait kind, Props props, PropModels models) {
+        if(this[kind] is not { } next) return null;
+        var waited = clock.Elapsed.TotalSeconds - next.Since;
+        if(!props.Find(next.One, out var one) || !props.Find(next.With, out var with)) {
+            Cancel(kind);
+            if(kind == PropWait.Both) Cancel(PropWait.Cut);
+            return null;
+        }
+        bool There(RpItem item) => models.ModelOf((nint)item.P.Owner, item.Slot) != 0;
+        var there = There(with) && (kind == PropWait.Lighter || There(one));
+        if(!(there && waited > .25 || waited > 3)) return null;
+        Cancel(kind);
+        return (one, next.Use, with);
+    }
+
+    /// <summary>A cut or a light has to finish first, however long it takes.</summary>
+    internal RpItem? Idle(PropWait kind, Props props) {
+        if(this[kind] is not { } next) return null;
+        if(!props.Find(next.One, out var item) || item.Going) { Cancel(kind); return null; }
+        return item.P.Busy ? null : item;
+    }
+}
+
 // What you've asked of a prop and waits its turn: one to be lit once the lighter's there, one out of its pack.
 public sealed partial class Plugin {
-    private (long One, long With, double Since)? rpLightNext;   // (one to be lit, as soon as the lighter lent for it is there)
-
-    private (long One, long Pack, double Since)? rpTakeNext;   // (one to be taken out of its pack, as soon as both are there)
+    private readonly PropWaits propWaits = new();
 
     /// <summary>A cigarette for this hand, out of a pack in the other one: that one's, or one brought for it. False: no hand for a pack.</summary>
     private bool RpTakeOne(nint who, int side) {
@@ -20,7 +82,7 @@ public sealed partial class Plugin {
         if(pack == null) return false;
         if(had == null) pack.Lent = pack.P.Brought = true;
         if(props.Equip(who, side, RpSmokeOf("rp_cigarette"), 0, out rpSaid) is not { } one || !props.Scene!.Tuck(one.P.Id, pack.P.Id)) { if(had == null) props.Remove(pack.P.Id); return false; }
-        rpTakeNext = (one.P.Id, pack.P.Id, clock.Elapsed.TotalSeconds);
+        propWaits.Models(one.P.Id, Use.TakeOne, pack.P.Id, clock.Elapsed.TotalSeconds);
         return true;
     }
 
@@ -34,31 +96,20 @@ public sealed partial class Plugin {
 
     /// <summary>What's waited for its turn, and what goes on by itself.</summary>
     private void RpDoingsStep() {
-        // (a lighter lent to light one with: done with)
-        if(rpLightNext is { } next) {
-            // (there to be seen first: a stand-in takes a moment)
-            var waited = clock.Elapsed.TotalSeconds - next.Since;
-            if(!props.Find(next.One, out var one) || !props.Find(next.With, out var with)) rpLightNext = null;
-            else if(propModels.ModelOf((nint)with.P.Owner, with.Slot) != 0 && waited > .25 || waited > 3) { rpLightNext = null; RpDo(one, Use.LightUp, next.With); }
-        }
+        if(propWaits.Ready(PropWait.Lighter, props, propModels) is { } light) RpDo(light.One, light.Use, light.With.P.Id);
         RpMoreStep(Math.Clamp(lastDt, 0, .1f));
         if(RpPuffDue() is { } puffed) RpDo(puffed, Use.Puff);
         if(SelfActor() is { } me) RpAutoPuffs(me.Address);
         propHands.RpRoomsStep();
-        if(rpTakeNext is { } take) {
-            var waited = clock.Elapsed.TotalSeconds - take.Since;
-            if(!props.Find(take.One, out var one) || !props.Find(take.Pack, out var pack)) rpTakeNext = null;
-            else if(propModels.ModelOf((nint)pack.P.Owner, pack.Slot) != 0 && propModels.ModelOf((nint)one.P.Owner, one.Slot) != 0 && waited > .25 || waited > 3) {
-                rpTakeNext = null;
-                RpDo(one, Use.TakeOne, take.Pack);
-                if(!one.P.Busy) props.Scene?.Untuck(take.One);
-            }
+        if(propWaits.Ready(PropWait.Pack, props, propModels) is { } take) {
+            RpDo(take.One, take.Use, take.With.P.Id);
+            if(!take.One.P.Busy) props.Scene?.Untuck(take.One.P.Id);
         }
     }
 
     /// <summary>One in a pack that's to be taken out of it yet.</summary>
-    private bool RpComesOut(long id) => rpTakeNext?.One == id || rpWithNext?.One == id;
+    private bool RpComesOut(long id) => propWaits.ComesOut(id);
 
     /// <summary>A lent one something still waits for: it isn't put away yet.</summary>
-    private bool RpWaitedFor(RpItem item) => item.P.Id is var id && (rpLightNext?.With == id || rpTakeNext?.Pack == id || rpWithNext?.With == id || rpWithNext?.One == id) || rpStep != null || rpMaking != null && item.P.Kept;
+    private bool RpWaitedFor(RpItem item) => propWaits.Needs(item.P.Id) || rpStep != null || rpMaking != null && item.P.Kept;
 }

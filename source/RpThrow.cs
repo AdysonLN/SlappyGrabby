@@ -36,14 +36,14 @@ public sealed partial class Plugin {
     /// <summary>One out of that six, to be thrown. False: none to be had, or no hand for it.</summary>
     private bool RpSixNext(RpItem six) {
         if(six.P is not { Rig.Kind: "crate", Count: > 0, Side: { } with } || SelfActor() is not { } me || !RpFreeHand(me.Address, 1 - RpSide(with))) return false;
-        rpSix = RpTakeFrom(six, 1 - RpSide(with)) && rpWithNext is { } next ? (six.P.Id, next.One) : default;
+        rpSix = RpTakeFrom(six, 1 - RpSide(with)) && propWaits.Together is { } next ? (six.P.Id, next) : default;
         return true;
     }
     /// <summary>It's out, and in the hand: aimed with.</summary>
     private void RpSixOn() {
         if(rpSix.One == 0) { if(rpAimsAt_ == 0 && rpSwings.Count == 0) rpSix = default; return; }
         if(!props.Find(rpSix.One, out var one) || one.Going) { rpSix = default; return; }
-        if(rpWithNext?.One == rpSix.One || one.P.Busy || one.P.Pack != null || one.P.Side == null) return;
+        if(propWaits.Together == rpSix.One || one.P.Busy || one.P.Pack != null || one.P.Side == null) return;
         rpSix.One = 0;
         RpAimThrow(one);
     }

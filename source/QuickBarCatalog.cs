@@ -183,7 +183,7 @@ public sealed partial class Plugin {
         var prop = item.P;
         if(scene.Doing(prop.Id) is { } doing) { if(QuickGoesOn(doing.Action)) scene.Stop(me, prop.Id); return; }
         // (poured into, still in its pack, about to be lit and puffed on: let be)
-        if(prop.Busy || prop.Pack != null || rpPuffNext == prop.Id) return;
+        if(prop.Busy || prop.Pack != null || propWaits.ToPuff(prop.Id)) return;
         switch(QuickMainUse(prop)) {
             // (an empty glass does nothing at all: filled again)
             case null: if(prop.Capacity > 0) scene.Stock(me, prop.Id, prop.Capacity, prop.Liquid); break;
@@ -215,7 +215,7 @@ public sealed partial class Plugin {
             return null;
         }
         // (still in its pack, about to be lit or puffed on: let be)
-        if(prop.Busy || prop.Pack != null || rpPuffNext == prop.Id || rpLightNext?.One == prop.Id) return null;
+        if(prop.Busy || prop.Pack != null || propWaits.ToPuff(prop.Id) || propWaits.ToLight(prop.Id)) return null;
         if(prop.Rig.Kind == "smoke") {
             if(!prop.Mouth) return ("Put in lips", () => RpDo(item, Use.ToLips));
             return ("Take out of lips", () => {

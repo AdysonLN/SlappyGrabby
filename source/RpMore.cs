@@ -15,9 +15,6 @@ namespace GrabbySlappy;
 // free hand for as long as it takes, one thing done after the other, what's put down used where it stands, and pairs told of it.
 public sealed partial class Plugin {
     // ---- something done with two of them, as soon as both are there to be seen
-    private (long One, long With, Use Use, bool Lent, double Since)? rpWithNext;
-    private long rpCutNext;                                // (a cigar to be lit and puffed on, once its end's off)
-
     private bool RpHeldAs(nint me, Func<Prop, bool> right, out RpItem item) {
         for(var side = 1; side >= 0; side--) if(props.Has(me, side) is { } had && right(had.P)) { item = had; return true; }
         item = null!;
@@ -34,7 +31,7 @@ public sealed partial class Plugin {
             if(!RpFreeHand(me.Address, side)) continue;
             if(props.Equip(me.Address, side, lends, 0, out rpSaid) is not { } lent) return false;
             lent.Lent = true;
-            rpWithNext = (one.P.Id, lent.P.Id, use, true, clock.Elapsed.TotalSeconds);
+            propWaits.Models(one.P.Id, use, lent.P.Id, clock.Elapsed.TotalSeconds);
             return true;
         }
         rpSaid = "Your other hand is full.";
@@ -53,7 +50,7 @@ public sealed partial class Plugin {
         if(props.Equip(me.Address, side, hookah ? "rp_hose" : RpSmokeOf(rig.Gives), 1, out rpSaid) is not { } one) return false;
         // (seen in there first, then taken)
         if(!scene.TuckIn(one.P.Id, from.P.Id, slot)) { props.Remove(one.P.Id); return false; }
-        rpWithNext = (one.P.Id, from.P.Id, Use.TakeFrom, false, clock.Elapsed.TotalSeconds);
+        propWaits.Models(one.P.Id, Use.TakeFrom, from.P.Id, clock.Elapsed.TotalSeconds);
         return true;
     }
 
@@ -83,7 +80,7 @@ public sealed partial class Plugin {
             case Use.Snip: RpWith(held, use, "rp_cutter", q => q.Rig.Kind == "cutter"); return true;
             case Use.Strike: RpWith(held, use, "rp_matchbox", q => q.Rig.Kind == "matchbox"); return true;
             // (a cigar with its end on: that off first, then a light, then a puff)
-            case Use.Puff when p.Rig.Burns.Length == 3 && !p.Cut: if(RpWith(held, Use.Snip, "rp_cutter", q => q.Rig.Kind == "cutter")) rpCutNext = p.Id; return true;
+            case Use.Puff when p.Rig.Burns.Length == 3 && !p.Cut: if(RpWith(held, Use.Snip, "rp_cutter", q => q.Rig.Kind == "cutter")) propWaits.AfterCut(p.Id); return true;
             case Use.Puff when p.Rig.Kind == "bong":
                 if(p.Rig.Quartz != 0) RpWith(held, use, "rp_torch", q => q.Rig.Jet.Length == 3);
                 else RpWith(held, use, "rp_lighter", q => q.Rig.Kind == "lighter" || RpBurnsNow(q));
@@ -122,7 +119,7 @@ public sealed partial class Plugin {
         RpHandOff(me.Address, side);
         if(props.Equip(me.Address, side, "rp_spoon", 0, out rpSaid) is not { } lent) return;
         lent.Lent = true;
-        rpWithNext = (lent.P.Id, held.P.Id, Use.Stir, true, clock.Elapsed.TotalSeconds);
+        propWaits.Models(lent.P.Id, Use.Stir, held.P.Id, clock.Elapsed.TotalSeconds);
     }
 
     /// <summary>Something put on it, taken off it: by the other hand, if that's free. It stands there: up to it first.</summary>
@@ -151,23 +148,17 @@ public sealed partial class Plugin {
         RpBarOn();
         RpAddOn(dt);
         RpMakingOn();
-        if(rpWithNext is { } next) {
-            var waited = clock.Elapsed.TotalSeconds - next.Since;
-            if(!props.Find(next.One, out var one) || !props.Find(next.With, out var with)) (rpWithNext, rpCutNext) = (null, 0);
-            else if(propModels.ModelOf((nint)with.P.Owner, with.Slot) != 0 && propModels.ModelOf((nint)one.P.Owner, one.Slot) != 0 && waited > .25 || waited > 3) {
-                rpWithNext = null;
-                var add = next.Use == Use.Pour && rpAddPours?.From == next.One ? rpAddPours : null;
-                RpDo(one, next.Use, next.With, fast: next.Use == Use.TakeFrom && rpSix.One == next.One || next.Use == Use.Pour && (add != null ? RpAddRuns(with.P, add.Slowly) > PropScene.Runs : rpPourMl > 90), hold: add != null, ml: next.Use == Use.Pour && add == null ? rpPourMl : 0);
-                if(!one.P.Busy && rpStep == null) { rpCutNext = 0; if(next.Use == Use.TakeFrom) props.Remove(next.One); }
-            }
+        if(propWaits.Ready(PropWait.Both, props, propModels) is { } next) {
+            var id = next.One.P.Id;
+            var add = next.Use == Use.Pour && rpAddPours?.From == id ? rpAddPours : null;
+            var fast = next.Use == Use.TakeFrom && rpSix.One == id || next.Use == Use.Pour && (add != null ? RpAddRuns(next.With.P, add.Slowly) > PropScene.Runs : rpPourMl > 90);
+            RpDo(next.One, next.Use, next.With.P.Id, fast: fast, hold: add != null, ml: next.Use == Use.Pour && add == null ? rpPourMl : 0);
+            if(!next.One.P.Busy && rpStep == null) { propWaits.Cancel(PropWait.Cut); if(next.Use == Use.TakeFrom) props.Remove(id); }
         }
-        if(rpCutNext != 0 && rpWithNext == null) {
-            if(!props.Find(rpCutNext, out var cigar) || cigar.Going) rpCutNext = 0;
-            else if(!cigar.P.Busy) {
-                // (its cutter down first: a lighter's to go in that hand)
-                if(!cigar.P.Cut) rpCutNext = 0;
-                else if(SelfActor() is { } me && (RpCanLight(me.Address) || !props.All.Any(i => i.Lent))) { rpCutNext = 0; RpLightThenPuff(cigar); }
-            }
+        if(propWaits.Together == null && propWaits.Idle(PropWait.Cut, props) is { } cigar) {
+            // (its cutter down first: a lighter's to go in that hand)
+            if(!cigar.P.Cut) propWaits.Cancel(PropWait.Cut);
+            else if(SelfActor() is { } me && (RpCanLight(me.Address) || !props.All.Any(i => i.Lent))) { propWaits.Cancel(PropWait.Cut); RpLightThenPuff(cigar); }
         }
         RpMunchOn();
         RpSixesGone();
@@ -211,7 +202,7 @@ public sealed partial class Plugin {
         if(RpHeldAs(me.Address, q => q.Rig.Kind == "lighter" || RpBurnsNow(q), out var flame)) { RpDo(flame, Use.Kindle, pipe.P.Id); return; }
         if(props.Equip(me.Address, side, "rp_lighter", 0, out rpSaid) is not { } lent) return;
         lent.Lent = true;
-        rpWithNext = (lent.P.Id, pipe.P.Id, Use.Kindle, true, clock.Elapsed.TotalSeconds);
+        propWaits.Models(lent.P.Id, Use.Kindle, pipe.P.Id, clock.Elapsed.TotalSeconds);
     }
 
     /// <summary>What else there is on its menu.</summary>

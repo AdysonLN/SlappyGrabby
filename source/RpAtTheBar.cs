@@ -241,7 +241,7 @@ public sealed partial class Plugin {
             else rpAddNow = null;
         }
         // (its bottle: poured till that much is in, however long it took to get there)
-        if(rpAddPours is not { } pours || rpWithNext?.One == pours.From || rpStep != null) return;
+        if(rpAddPours is not { } pours || propWaits.Together == pours.From || rpStep != null) return;
         if(props.Find(pours.From, out var from) && !from.Going && scene.Doing(pours.From) is { Action: Use.Pour }) { scene.PourUpto(pours.From, pours.Pressed ? float.PositiveInfinity : pours.Ml); pours.In = scene.PouredMl(pours.From); return; }
         rpAddPours = null;
         // (it ran out before that: another one)
@@ -253,7 +253,7 @@ public sealed partial class Plugin {
     /// <summary>(The UI, every frame) the next of them, once the last's put away.</summary>
     private void RpAddOn(float dt) {
         if(rpAddNow != null || rpAddPours != null) { if(SelfActor() is { } self && props.Scene is { } on) RpAddHolds(self.Address, on, dt); else rpAddNow = rpAddPours = null; }
-        if(rpAdds.Count == 0 || rpWithNext != null || rpStep != null || rpAddPours != null) return;
+        if(rpAdds.Count == 0 || propWaits.Together != null || rpStep != null || rpAddPours != null) return;
         if(SelfActor() is not { } me || props.Scene is not { } scene) { rpAdds.Clear(); return; }
         if(props.All.Any(i => i.Lent && i.P.Owner == me.Address)) return;
         var add = rpAdds.Peek();
@@ -277,7 +277,7 @@ public sealed partial class Plugin {
         scene.Make(from.P.Id, true, true);                   // (up from their back with it, not from nowhere)
         rpPourMl = ml;
         if(add != null) (add.From, rpAddPours) = (from.P.Id, add);
-        rpWithNext = (from.P.Id, into.P.Id, Use.Pour, true, clock.Elapsed.TotalSeconds);
+        propWaits.Models(from.P.Id, Use.Pour, into.P.Id, clock.Elapsed.TotalSeconds);
     }
 
     /// <summary>What's to be done with a drink that's put down (its menu).</summary>
