@@ -753,6 +753,7 @@
   Watchers.cs
   WeaponFollow.cs
 5 Edges:
+  ArmSync
   CageWindow
   CharacterListWindow
   CharacterStatus
@@ -772,6 +773,7 @@
   PluginTip
   SharpFonts
   SoundOptions
+  StateIn
   StateList
   StateOut
   StateText

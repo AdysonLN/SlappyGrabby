@@ -368,6 +368,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             Authorized = DuoAuthorized, AutoPref = AutoPrefForUid, MakeAutoPref = AutoPrefMakeForUid, Ask = ConsentPrompt, Save = Save
         });
         stateOut = MakeStateOut();
+        stateIn = MakeStateIn();
         windows.AddWindow(characterStatus.Window = new StatusWindow(mainConfig, characterStatus));
         honorificTitle = new HonorificTitle(mainConfig, () => PluginHere(Honorific).State == PluginState.Running, () => SelfLalafell);
         windows.AddWindow(rpWindow = new RpPropsWindow(this));

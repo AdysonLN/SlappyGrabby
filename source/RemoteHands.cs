@@ -11,6 +11,42 @@ using TrunkLean = Ape.TrunkLean;
 
 namespace GrabbySlappy;
 
+/// <summary>Each part of a pair's state is read on its own. A failure costs only that part, and is said once per pair and part.</summary>
+internal sealed class StateIn(StateIn.Part[] parts) {
+    internal readonly record struct Part(string Name, Action<RemotePlayer, JsonElement> Read);
+    private readonly HashSet<string> failedSaid = new();
+
+    internal void Read(RemotePlayer remote, JsonElement state) {
+        foreach(var part in parts) {
+            try { part.Read(remote, state); }
+            catch(Exception ex) {
+                if(failedSaid.Add($"{remote.Uid} {part.Name}")) Log.Warning(ex, $"[sync] {APair(remote.Uid)}: their {part.Name} couldn't be read - the rest is taken");
+            }
+        }
+    }
+
+    internal void Skipped(string uid, Exception ex) {
+        if(!failedSaid.Add(uid)) return;
+        if(uid.Length == 0) Log.Warning($"[sync] a message couldn't be read - skipped ({ex})");
+        else Log.Warning($"[sync] {APair(uid)} sent something unreadable - skipped ({ex})");
+    }
+}
+
+/// <summary>These words belong inside each hold. The lean goes once for both arms (ArmLeanState).</summary>
+internal static class ArmSync {
+    internal static void Write(StringBuilder text, HandHold hold) {
+        // (a click the measured arm may take: said before it's settled, or theirs would start with a plain one)
+        if((hold.Arm.NewArm == null && ZoneDef.All[hold.Zone].Kind == ZoneKind.Skin ? ToldArm.None : hold.Arm.Told) is { } arm) {
+            text.Append(",\"na\":"); arm.Write(text);
+            if(hold.Arm.Meet != default) text.Append(",\"nm\":[").Append(F(hold.Arm.Meet.X)).Append(',').Append(F(hold.Arm.Meet.Y)).Append(',').Append(F(hold.Arm.Meet.Z)).Append(']');   // (your other arm come to meet it: ArmMeet.cs)
+        }
+        if(hold is { Arm.Grasp: true, Arm.GraspTold: { } grasp }) { text.Append(",\"ng\":"); grasp.Write(text); }   // (a hand DPS held by its grasp: HandGrasp.cs)
+    }
+
+    internal static (ToldArm? Arm, Vector3 Meet, ToldGrasp? Grasp) Read(JsonElement hold) =>
+        (ToldArm.Read(hold), ReadMeet(hold), ToldGrasp.Read(hold));
+}
+
 // Sync, part 2: your hands go to your pairs, theirs come to you.
 //
 // Sent (in "state", about 10 times a second at most, only when something changed):
@@ -256,6 +292,7 @@ public sealed partial class Plugin {
     private readonly Dictionary<string, RemotePlayer> remotes = new();
     private readonly Dictionary<string, nint> byIdent = new();
     private readonly StateOut stateOut;
+    private readonly StateIn stateIn;
 
     private bool RemoteHolds(nint actor) {
         foreach(var remote in remotes.Values)
@@ -413,12 +450,7 @@ public sealed partial class Plugin {
                     var rest = cloud.Vertices[hold.Spot.ClickedVertex].Rest;
                     text.Append(",\"c\":[").Append(F(rest.X)).Append(',').Append(F(rest.Y)).Append(',').Append(F(rest.Z)).Append(']');
                 }
-                // (a click the measured arm may take: said before it's settled, or theirs would start with a plain one)
-                if((hold.Arm.NewArm == null && ZoneDef.All[hold.Zone].Kind == ZoneKind.Skin ? ToldArm.None : hold.Arm.Told) is { } arm) {
-                    text.Append(",\"na\":"); arm.Write(text);
-                    if(hold.Arm.Meet != default) text.Append(",\"nm\":[").Append(F(hold.Arm.Meet.X)).Append(',').Append(F(hold.Arm.Meet.Y)).Append(',').Append(F(hold.Arm.Meet.Z)).Append(']');   // (your other arm come to meet it: ArmMeet.cs)
-                }
-                if(hold is { Arm.Grasp: true, Arm.GraspTold: { } grasp }) { text.Append(",\"ng\":"); grasp.Write(text); }   // (a hand DPS held by its grasp: HandGrasp.cs)
+                ArmSync.Write(text, hold);
                 text.Append(",\"w\":").Append(F(HandDistanceLocked ? LockedHandDistance : config.HandDistance));
                 if(MathF.Round(float.IsNaN(hold.Arm.ElbowGoal) ? hold.Arm.ElbowTwist : hold.Arm.ElbowGoal) is var elbowAt and not 0) text.Append(",\"e\":").Append(F(elbowAt));
                 if(bodies.TryGetValue(hold.Actor, out var body) && body.Springs[hold.Zone] is { } spring && !hold.Away) {
@@ -521,82 +553,81 @@ public sealed partial class Plugin {
         remote!.BoundActor = owner;
         remote.Ident = IdentOf(owner);
         if(back) OnceAgain(uid, remote);   // (gone for a moment only: ConsentRules.cs)
-        // (each part on its own: one that can't be read costs that one, and is said once for each pair and part)
-        void Part(string what, Action<Plugin, RemotePlayer, JsonElement> read) {
-            try { read(this, remote, d); }
-            catch(Exception ex) { StateUnread(uid, what, ex); }
-        }
+        stateIn.Read(remote, d);
+    }
+
+    private StateIn MakeStateIn() => new([
         // (what they agree to, what they refuse and their letting go: before anything else)
-        Part("hands' consent", static (p, r, d) => p.ReceiveHandConsent(r, d));
-        Part("leashes' consent", static (p, r, d) => p.ReceiveLeashConsent(r, d));
-        Part("touch", static (p, r, d) => p.ReceiveTouch(r, d));
-        Part("hair", static (_, r, d) => r.HairOff = Int(d, "nh", 0) == 1);
-        Part("letting go", static (p, r, d) => p.ReceiveLetGo(r, d));
-        Part("animation", static (p, r, d) => p.ReceiveAnim(r, d, p.autoReplaying || p.directReplaying));   // (their no to yours is in it)
-        Part("pair emote", static (p, r, d) => {
-            r.Duo = ReceiveDuo(d, r.Duo, p.autoReplaying || p.directReplaying);
-            if(LoggingOn) p.pairEmotes.TraceDuoReceived(r, d);
-        });
-        Part("hands", static (p, r, d) => p.ReceiveHolds(r, d));
-        Part("leashes", static (_, r, d) => ReceiveLeashes(r, d));
-        Part("ways of holding hands", static (_, r, d) => {
+        new("hands' consent", ReceiveHandConsent),
+        new("leashes' consent", ReceiveLeashConsent),
+        new("touch", ReceiveTouch),
+        new("hair", static (r, d) => r.HairOff = Int(d, "nh", 0) == 1),
+        new("letting go", ReceiveLetGo),
+        new("animation", (r, d) => ReceiveAnim(r, d, autoReplaying || directReplaying)),   // (their no to yours is in it)
+        new("pair emote", (r, d) => {
+            r.Duo = ReceiveDuo(d, r.Duo, autoReplaying || directReplaying);
+            if(LoggingOn) pairEmotes.TraceDuoReceived(r, d);
+        }),
+        new("hands", ReceiveHolds),
+        new("leashes", ReceiveLeashes),
+        new("ways of holding hands", static (r, d) => {
             r.HoldPoseStep = Math.Clamp(Int(d, "hps", 0), 0, 1000);
             try { ReceiveHoldPoses(r, d); } catch(Exception) { r.HoldPoses = null; throw; }
-        });
-        Part("way of holding hands", static (_, r, d) => r.HoldPoseAt = d.TryGetProperty("hpa", out var hpa) && hpa.ValueKind == JsonValueKind.Number && hpa.NumDouble(out var hpaAt) && double.IsFinite(hpaAt) ? r.PickedAt("hpa", hpaAt) : 0);
-        Part("phone", static (p, r, d) => p.ReceivePhone(r, d));
-        Part("sign", static (p, r, d) => p.ReceiveSign(r, d));
-        Part("elbows", static (_, r, d) => ReceiveFreeElbow(r, d));
-        Part("face", static (p, r, d) => p.heldFaces.Receive(r, d));
-        Part("crouch", static (_, r, d) => r.Crouch = Crouching.Read(d));
-        Part("dangle", static (_, r, d) => ReceiveDangle(r, d));
-        Part("jiggle", static (_, r, d) => JiggleSync.ReceiveJiggle(r, d));
-        Part("react", static (_, r, d) => JiggleSync.ReceiveReact(r, d));
-        Part("plaps", static (_, r, d) => Plaps.Receive(r, d));
-        Part("knot", static (_, r, d) => Knots.ReceiveKnot(r, d));
-        Part("tip", static (_, r, d) => ReceiveTip(r, d));
-        Part("cage", static (_, r, d) => Cages.ReceiveCage(r, d));
-        Part("moans", static (_, r, d) => Voices.Receive(r, d));
-        Part("faces", static (_, r, d) => ReceiveFaceMood(r, d));
-        Part("idle face", static (_, r, d) => ReceiveIdleFace(r, d));
-        Part("status", static (_, r, d) => r.Status = StatusLine.Known(Int(d, "stl", 0)));
-        Part("DPS speed", static (_, r, d) => DpsSpeeds.Receive(r, d));
-        Part("rates", static (_, r, d) => ReceiveRates(r, d));
-        Part("climax", static (p, r, d) => p.ReceiveClimaxSync(r, d));
-        Part("cum style", static (_, r, d) => FluidLooks.Receive(r, d));
-        Part("penis mode", static (_, r, d) => ReceivePenisMode(r, d));
-        Part("soft", static (_, r, d) => ReceivePenisSoft(r, d));
-        Part("lips", static (_, r, d) => ReceiveLips(r, d));
-        Part("cleaning", static (p, r, d) => p.ReceiveCleanSync(r, d));
-        Part("cum kept", static (p, r, d) => p.ReceiveKeptSync(r, d));
-        Part("undressing", static (p, r, d) => p.ReceiveUndress(r, d));
-        Part("hug", static (p, r, d) => p.ReceiveHug(r, d));
-        Part("DPS", static (p, r, d) => p.ReceiveDps(r, d));
-        Part("remote toy", static (p, r, d) => p.ReceiveRemoteToy(r, d));
-        Part("toybox", static (_, r, d) => ReceiveToybox(r, d));
-        Part("props", static (_, r, d) => ReceiveRpProps(r, d));
-        Part("tipsiness", static (_, r, d) => Tipsiness.Receive(r, d));
-        Part("passing out", static (p, r, d) => p.passedOut.Receive(r, d));
-        Part("standing", static (_, r, d) => r.Stood = ReadStood(d));
-        Part("leans", static (_, r, d) => ReceiveLeans(r, d));
-        Part("stance", static (_, r, d) => { if(ReadStance(d) is var stood && stood != r.Stance) r.Stance = stood; });
-        Part("legs", static (_, r, d) => { if(ReadLegs(d) is var legs && !(legs != null && r.Legs != null && legs[0] == r.Legs[0] && legs[1] == r.Legs[1])) r.Legs = legs; });
-        Part("carrying", static (p, r, d) => p.ReceiveCarry(r, d));
-        Part("kiss", static (p, r, d) => p.ReceiveKiss(r, d));
-        Part("reach", static (_, r, d) => {
+        }),
+        new("way of holding hands", static (r, d) => r.HoldPoseAt = d.TryGetProperty("hpa", out var hpa) && hpa.ValueKind == JsonValueKind.Number && hpa.NumDouble(out var hpaAt) && double.IsFinite(hpaAt) ? r.PickedAt("hpa", hpaAt) : 0),
+        new("phone", ReceivePhone),
+        new("sign", ReceiveSign),
+        new("elbows", ReceiveFreeElbow),
+        new("face", heldFaces.Receive),
+        new("crouch", static (r, d) => r.Crouch = Crouching.Read(d)),
+        new("dangle", ReceiveDangle),
+        new("jiggle", JiggleSync.ReceiveJiggle),
+        new("react", JiggleSync.ReceiveReact),
+        new("plaps", Plaps.Receive),
+        new("knot", Knots.ReceiveKnot),
+        new("tip", ReceiveTip),
+        new("cage", Cages.ReceiveCage),
+        new("moans", Voices.Receive),
+        new("faces", ReceiveFaceMood),
+        new("idle face", ReceiveIdleFace),
+        new("status", static (r, d) => r.Status = StatusLine.Known(Int(d, "stl", 0))),
+        new("DPS speed", DpsSpeeds.Receive),
+        new("rates", ReceiveRates),
+        new("climax", ReceiveClimaxSync),
+        new("cum style", FluidLooks.Receive),
+        new("penis mode", ReceivePenisMode),
+        new("soft", ReceivePenisSoft),
+        new("lips", ReceiveLips),
+        new("cleaning", ReceiveCleanSync),
+        new("cum kept", ReceiveKeptSync),
+        new("undressing", ReceiveUndress),
+        new("hug", ReceiveHug),
+        new("DPS", ReceiveDps),
+        new("remote toy", ReceiveRemoteToy),
+        new("toybox", ReceiveToybox),
+        new("props", ReceiveRpProps),
+        new("tipsiness", Tipsiness.Receive),
+        new("passing out", passedOut.Receive),
+        new("standing", static (r, d) => r.Stood = ReadStood(d)),
+        new("leans", ReceiveLeans),
+        new("stance", static (r, d) => { if(ReadStance(d) is var stood && stood != r.Stance) r.Stance = stood; }),
+        new("legs", static (r, d) => { if(ReadLegs(d) is var legs && !(legs != null && r.Legs != null && legs[0] == r.Legs[0] && legs[1] == r.Legs[1])) r.Legs = legs; }),
+        new("carrying", ReceiveCarry),
+        new("kiss", ReceiveKiss),
+        new("reach", static (r, d) => {
             r.GrabCrouch = Int(d, "gc", 0) == 1;
             r.Lean = ReadLean(d);
             r.GrabTwist = Int(d, "gtw", Int(d, "gt", 1)) != 0;   // (an older version's "gt": a number - Grab Tits' is an array)
             r.KissCrouch = Int(d, "kc", 1) != 0;
-        });
-        Part("held hands' place", static (_, r, d) => ReceiveHoldNudge(r, d));
-        Part("chain swap", static (p, r, d) => p.ReceiveHoldChain(r, d));
-        Part("fight", static (p, r, d) => p.ReceiveFight(r, d));
-        Part("yank", static (p, r, d) => p.ReceiveYank(r, d));
-        Part("leash on you", static (p, r, _) => p.LeashedLetsGo(r));
-        Part("lead", static (p, r, d) => p.ReceiveLead(r, d));
-        Part("walk", static (_, r, d) => ReceiveWalk(r, d));
-    }
+        }),
+        new("held hands' place", ReceiveHoldNudge),
+        new("chain swap", ReceiveHoldChain),
+        new("fight", ReceiveFight),
+        new("yank", ReceiveYank),
+        new("leash on you", (r, _) => LeashedLetsGo(r)),
+        new("lead", ReceiveLead),
+        new("walk", ReceiveWalk),
+    ]);
 
     private void ReceiveHolds(RemotePlayer remote, JsonElement d) {
         var wanted = new WantedHold?[2];
@@ -642,9 +673,7 @@ public sealed partial class Plugin {
             w.TailDrag = Int(h, "td", 0) == 1 && ZoneDef.All[zone].Kind == ZoneKind.Tail;
             // (every number from a pair: finite and in range, or not taken - nothing they send can put a bone anywhere wild)
             if(h.TryGetProperty("c", out var c) && Vec(c, 0, 3) is { } clicked && clicked.Length() < 5) w.Clicked = clicked;
-            w.Arm = ToldArm.Read(h);
-            w.Meet = ReadMeet(h);
-            w.Grasp = ToldGrasp.Read(h);
+            (w.Arm, w.Meet, w.Grasp) = ArmSync.Read(h);
             if(Str(h, "hb") is { Length: > 0 and <= 64 } hairLock) w.HairLock = hairLock;
             if(h.TryGetProperty("hd", out var hd) && Vec(hd, 0, 3) is { } heldSpot && heldSpot.Length() < 5) w.HeldSpot = heldSpot;
             w.HasIt = Int(h, "hk", 0) == 1;

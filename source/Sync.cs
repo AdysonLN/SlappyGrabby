@@ -84,10 +84,6 @@ public sealed partial class Plugin {
     private int syncSession = NewSyncSession();
     private readonly Dictionary<string, int> pairSessions = new();   // (0: an older version, which has none)
     private bool hereAgain;
-    private readonly HashSet<string> badStateSaid = new();
-    private void StateUnread(string uid, string part, Exception ex) {
-        if(badStateSaid.Add($"{uid} {part}")) Log.Warning(ex, $"[sync] {APair(uid)}: their {part} couldn't be read - the rest is taken");
-    }
 
     internal sealed class PeerInfo {
         public bool Online;
@@ -378,7 +374,7 @@ public sealed partial class Plugin {
     private void TakeSync(string text) {
         try { HandleSync(text); }
         catch(Exception ex) when(ex is InvalidOperationException or FormatException or ArgumentException or OverflowException or KeyNotFoundException) {
-            if(badStateSaid.Add(string.Empty)) Log.Warning($"[sync] a message couldn't be read - skipped ({ex})");
+            stateIn.Skipped(string.Empty, ex);
         }
     }
 
@@ -466,7 +462,7 @@ public sealed partial class Plugin {
                        PinnedIdent(uid, from.Ident).Length == 0) { ForgetPeer(uid); break; }
                     try { ReceiveState(uid, owner, root); }
                     catch(Exception ex) when(ex is InvalidOperationException or FormatException or ArgumentException or OverflowException or KeyNotFoundException) {
-                        if(badStateSaid.Add(uid)) Log.Warning($"[sync] {APair(uid)} sent something unreadable - skipped ({ex})");
+                        stateIn.Skipped(uid, ex);
                     }
                     break;
                 }
