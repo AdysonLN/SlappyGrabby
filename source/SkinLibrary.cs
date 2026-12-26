@@ -115,13 +115,11 @@ internal static unsafe partial class SkinLibrary {
             var pose = Pose(actor, out _);
             var files = ModelFiles(actor, cloud.Masks);
             if(pose != null) {
-                var bones = pose->Skeleton->Bones;
-                var parents = pose->Skeleton->ParentIndices;
-                for(var i = 0; i < bones.Length; i++) {
-                    var name = bones[i].Name.String;
-                    if(string.IsNullOrEmpty(name)) continue;
-                    cloud.Rest[name] = RestTransform(pose, i);
-                    if(parents[i] >= 0 && parents[i] < bones.Length && bones[parents[i]].Name.String is { } parent) cloud.Parents[name] = parent;
+                var bones = Skeletons.Of(pose).Rest;
+                foreach(var bone in bones) {
+                    if(bone.Name.Length == 0) continue;
+                    cloud.Rest[bone.Name] = bone.Model;
+                    if(bone.Parent >= 0) cloud.Parents[bone.Name] = bones[bone.Parent].Name;
                 }
                 // (and the other skeletons' bones: the ears in the face's, the tail in its own)
                 AddOtherSkeletons(actor, cloud.Rest, cloud.Parents);

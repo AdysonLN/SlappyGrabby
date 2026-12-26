@@ -34,11 +34,7 @@ internal static unsafe partial class SkinLibrary {
             var pose = MinionPose(actor, out _);
             var files = ModelFiles(actor);
             if(pose == null || files.Count == 0) { cloud.Done = true; return; }
-            var bones = pose->Skeleton->Bones;
-            for(var i = 0; i < bones.Length; i++) {
-                var name = bones[i].Name.String;
-                if(!string.IsNullOrEmpty(name)) cloud.Rest[name] = RestTransform(pose, i);
-            }
+            foreach(var bone in Skeletons.Of(pose).Rest) if(bone.Name.Length > 0) cloud.Rest[bone.Name] = bone.Model;
             Background.Run("minion's skin", _ => LoadCreatureSkin(cloud, files));
         } catch(Exception ex) {
             Log.Warning($"[leash] couldn't read a minion's model ({ex})");

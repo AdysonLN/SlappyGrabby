@@ -108,13 +108,15 @@ internal static unsafe class Program {
 
     [UnmanagedCallersOnly] private static hkQsTransformf* ModelBone(hkaPose* pose, int bone, int propagate) => pose->ModelPose.Data + bone;
     [UnmanagedCallersOnly] private static uint IsCharacter(nint one) => (uint)SceneObjectType.CharacterBase;
+    [UnmanagedCallersOnly] private static uint IsHuman(nint one) => (uint)CharacterBase.ModelType.Human;
 
     /// <summary>Somebody drawn: a body, and what's hung on one of its bones.</summary>
     private static nint Drawn(Place body, Place hung, short on) {
         var who = Headless.Someone("Testb Probe", 1, default).Address;
         var draw = (CharacterBase*)NativeMemory.AllocZeroed((nuint)sizeof(CharacterBase));
-        var table = (SceneObject.ObjectVirtualTable*)NativeMemory.AllocZeroed((nuint)sizeof(SceneObject.ObjectVirtualTable));
+        var table = (SceneObject.ObjectVirtualTable*)NativeMemory.AllocZeroed((nuint)sizeof(CharacterBase.CharacterBaseVirtualTable));
         *(nint*)&table->GetObjectType = (nint)(delegate* unmanaged<nint, uint>)&IsCharacter;
+        *(nint*)&((CharacterBase.CharacterBaseVirtualTable*)table)->GetModelType = (nint)(delegate* unmanaged<nint, uint>)&IsHuman;
         ((SceneObject*)draw)->VirtualTable = table;
         var parts = (PartialSkeleton*)NativeMemory.AllocZeroed((nuint)(sizeof(PartialSkeleton) * 2));
         parts[0].HavokPoses[0] = (ulong)body.Pose;
@@ -297,6 +299,32 @@ internal static unsafe class Program {
             return (Vector3.Distance(was, new(0, 2, 0)) < 1e-5f && again && Vector3.Distance(Rest(), new(1, 1, 0)) < 1e-5f, $"{was} {again} {Rest()}");
         });
 
+        Case("all of a skeleton at rest, for the skins: worked out once, the new one's when it's another", () => {
+            var p = new Place(8).Make(new Bone("a", -1, Vector3.UnitY, Round(90)), new("b", 0, Vector3.UnitX, Round(0)));
+            Phase();
+            string Rest() => string.Join(" ", ((IEnumerable)Of("Rig").GetProperty("Rest", Headless.Any)!.GetValue(Rig(p))!).Cast<object>().Select(b => {
+                var at = (((Vector3 At, Quaternion Turn, Vector3 Scale))b.GetType().GetProperty("Model", Headless.Any)!.GetValue(b)!).At;
+                return $"{b.GetType().GetProperty("Name", Headless.Any)!.GetValue(b)}<{b.GetType().GetProperty("Parent", Headless.Any)!.GetValue(b)} {MathF.Round(at.X)},{MathF.Round(at.Y)}";
+            }));
+            object All() => Of("Rig").GetProperty("Rest", Headless.Any)!.GetValue(Rig(p))!;
+            var (was, list) = (Rest(), All());
+            Phase();
+            var again = All() == list;
+            p.Make(new Bone("a", -1, Vector3.UnitY, Round(0)), new("b", 0, Vector3.UnitX, Round(0)));
+            Phase();
+            return (was == "a<-1 0,1 b<0 0,2" && again && Rest() == "a<-1 0,1 b<0 1,1", $"{was} | {again} | {Rest()}");
+        });
+        Case("the bones of the other skeletons, hung on the body's at rest", () => {
+            var body = new Place(8).Make(new Bone("a", -1, Vector3.UnitY, Round(90)), new("head", 0, Vector3.UnitX, Round(0)));
+            var hung = new Place(8).Make(new Bone("head", -1, new(9, 9, 9), Round(0)), new("ear", 0, Vector3.UnitX, Round(0)), new("tip", 1, Vector3.UnitX, Round(0)));
+            var who = Drawn(body, hung, 1);
+            Phase();
+            var rest = new Dictionary<string, (Vector3 At, Quaternion Turn, Vector3 Scale)> { ["head"] = (new(0, 2, 0), Round(90), Vector3.One) };
+            var parents = new Dictionary<string, string>();
+            Call("AddOtherSkeletons", who, rest, parents);
+            return (rest.Count == 3 && Vector3.Distance(rest["ear"].At, new(0, 3, 0)) < 1e-5f && Vector3.Distance(rest["tip"].At, new(0, 4, 0)) < 1e-5f &&
+                parents["ear"] == "head" && parents["tip"] == "ear" && rest["head"].At.Y == 2, string.Join(" ", rest.Select(r => $"{r.Key} {r.Value.At}")));
+        });
         Case("what was written on a pose: there till another skeleton's is at its place (core-25)", () => {
             var p = new Place(8).Make(Chain(1, 0, "a", "b"));
             Phase();

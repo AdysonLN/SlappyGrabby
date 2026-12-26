@@ -26,32 +26,29 @@ public sealed partial class Plugin {
         var skeleton = characterBase->Skeleton;
         if(skeleton == null || skeleton->PartialSkeletons == null) return;
         var known = new Dictionary<string, (Vector3 At, Quaternion Turn, Vector3 Scale)>(rest);   // (the body's)
+        var chain = new List<int>();
         for(var p = 1; p < skeleton->PartialSkeletonCount; p++) {
             var partial = skeleton->PartialSkeletons[p].GetHavokPose(0);
             if(partial == null || partial->Skeleton == null) continue;
-            var bones = partial->Skeleton->Bones;
-            var parents = partial->Skeleton->ParentIndices;
-            var reference = partial->Skeleton->ReferencePose;
-            if(bones.Length > 4096) continue;
-            var names = new string[bones.Length];
-            for(var i = 0; i < bones.Length; i++) names[i] = bones[i].Name.String ?? string.Empty;
+            if(partial->Skeleton->Bones.Length > 4096) continue;
+            var bones = Skeletons.Of(partial).Rest;
             for(var i = 0; i < bones.Length; i++) {
-                var name = names[i];
-                if(string.IsNullOrEmpty(name) || rest.ContainsKey(name)) continue;
-                if(parents[i] >= 0 && parents[i] < bones.Length) parentsOut[name] = names[parents[i]];
+                var name = bones[i].Name;
+                if(name.Length == 0 || rest.ContainsKey(name)) continue;
+                if(bones[i].Parent >= 0) parentsOut[name] = bones[bones[i].Parent].Name;
                 // up to a bone the body has (or this skeleton's root), then down again by the rest pose
-                var chain = new List<int>();
+                chain.Clear();
                 (Vector3 At, Quaternion Turn, Vector3 Scale) from = (Vector3.Zero, Quaternion.Identity, Vector3.One);
-                for(var b = i; b >= 0 && b < bones.Length; b = parents[b]) {
-                    if(b != i && known.TryGetValue(names[b], out var anchor)) { from = anchor; break; }
+                for(var b = i; b >= 0; b = bones[b].Parent) {
+                    if(b != i && known.TryGetValue(bones[b].Name, out var anchor)) { from = anchor; break; }
                     chain.Add(b);
                 }
                 var (at, turn, scale) = from;
                 for(var k = chain.Count - 1; k >= 0; k--) {
-                    var local = reference[chain[k]];
-                    at += Vector3.Transform(ToVector(local.Translation) * scale, turn);
-                    turn = Quaternion.Normalize(turn * new Quaternion(local.Rotation.X, local.Rotation.Y, local.Rotation.Z, local.Rotation.W));
-                    scale *= ToVector(local.Scale);
+                    var local = bones[chain[k]].Local;
+                    at += Vector3.Transform(local.At * scale, turn);
+                    turn = Quaternion.Normalize(turn * local.Turn);
+                    scale *= local.Scale;
                 }
                 rest[name] = (at, turn, scale);
             }

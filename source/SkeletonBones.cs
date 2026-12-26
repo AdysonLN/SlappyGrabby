@@ -92,9 +92,10 @@ internal static unsafe partial class Skeletons {
     }
 
     /// <summary>A bone's rest transform (model space), from the skeleton's reference pose.</summary>
-    internal static unsafe (Vector3 At, Quaternion Turn, Vector3 Scale) RestTransform(hkaPose* pose, int index) {
-        var parents = pose->Skeleton->ParentIndices;
-        var reference = pose->Skeleton->ReferencePose;
+    internal static unsafe (Vector3 At, Quaternion Turn, Vector3 Scale) RestTransform(hkaPose* pose, int index) => RestTransform(pose->Skeleton, index);
+    internal static unsafe (Vector3 At, Quaternion Turn, Vector3 Scale) RestTransform(hkaSkeleton* skeleton, int index) {
+        var parents = skeleton->ParentIndices;
+        var reference = skeleton->ReferencePose;
         // (asked for fifty times a frame and arm: no list made for it. No skeleton goes a hundred bones deep)
         Span<int> chain = stackalloc int[128];
         var deep = 0;
@@ -217,4 +218,25 @@ internal static unsafe partial class Skeletons {
         a.Translation.X == b.Translation.X && a.Translation.Y == b.Translation.Y && a.Translation.Z == b.Translation.Z &&
         a.Rotation.X == b.Rotation.X && a.Rotation.Y == b.Rotation.Y && a.Rotation.Z == b.Rotation.Z && a.Rotation.W == b.Rotation.W &&
         a.Scale.X == b.Scale.X && a.Scale.Y == b.Scale.Y && a.Scale.Z == b.Scale.Z;
+}
+
+/// <summary>A bone at rest: its parent (an index, -1: none), where it is on the model, and how it sits on its parent.</summary>
+internal readonly record struct RestBone(string Name, int Parent, (Vector3 At, Quaternion Turn, Vector3 Scale) Model, (Vector3 At, Quaternion Turn, Vector3 Scale) Local);
+
+internal sealed unsafe partial class Rig {
+    private RestBone[]? rest;
+
+    /// <summary>All of its bones at rest, by index. (A name that isn't there: empty.)</summary>
+    internal RestBone[] Rest {
+        get {
+            if(rest is { } made) return made;
+            made = new RestBone[Math.Min(At->Bones.Length, Math.Min(At->ReferencePose.Length, At->ParentIndices.Length))];
+            for(var i = 0; i < made.Length; i++) {
+                var (local, parent) = (At->ReferencePose[i], (int)At->ParentIndices[i]);
+                made[i] = new(At->Bones[i].Name.String ?? string.Empty, parent < made.Length ? parent : -1, Skeletons.RestTransform(At, i),
+                    (Skeletons.ToVector(local.Translation), new Quaternion(local.Rotation.X, local.Rotation.Y, local.Rotation.Z, local.Rotation.W), Skeletons.ToVector(local.Scale)));
+            }
+            return rest = made;
+        }
+    }
 }

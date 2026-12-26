@@ -63,14 +63,14 @@ internal static class PenisMeasure {
             var pose = Pose(actor, out _);
             var chains = new List<(string[] Names, Vector3[] Points)>();
             if(pose != null) {
+                var rig = Skeletons.Of(pose);
                 var zone = Array.Find(ZoneDef.All, z => z.Kind == ZoneKind.Penis);
                 foreach(var chain in zone?.Chains ?? Array.Empty<string[]>()) {
                     var points = new List<Vector3>();
                     var names = new List<string>();
                     foreach(var bone in chain) {
-                        var index = FindBone(pose, bone);
-                        if(index < 0) break;
-                        points.Add(RestPosition(pose, index));
+                        if(!rig.Names.TryGetValue(bone, out var index)) break;
+                        points.Add(rig.Rest[index].Model.At);
                         names.Add(bone);
                     }
                     if(points.Count >= 2) chains.Add((names.ToArray(), points.ToArray()));
@@ -82,30 +82,6 @@ internal static class PenisMeasure {
             Log.Warning(ex, "Couldn't start measuring.");
             measuring.TryRemove(actor, out _);
         }
-    }
-
-    internal static unsafe int FindBone(hkaPose* pose, string name) {
-        var bones = pose->Skeleton->Bones;
-        for(var i = 0; i < bones.Length; i++) if(bones[i].Name.String == name) return i;
-        return -1;
-    }
-
-    /// <summary>A bone's position in the skeleton's rest pose (model space), from its parents' rest transforms.</summary>
-    internal static unsafe Vector3 RestPosition(hkaPose* pose, int index) {
-        var parents = pose->Skeleton->ParentIndices;
-        var reference = pose->Skeleton->ReferencePose;
-        var chain = new List<int>();
-        for(var i = index; i >= 0; i = parents[i]) chain.Add(i);
-        var at = Vector3.Zero;
-        var turn = Quaternion.Identity;
-        var scale = Vector3.One;
-        for(var k = chain.Count - 1; k >= 0; k--) {
-            var local = reference[chain[k]];
-            at += Vector3.Transform(ToVector(local.Translation) * scale, turn);
-            turn = Quaternion.Normalize(turn * new Quaternion(local.Rotation.X, local.Rotation.Y, local.Rotation.Z, local.Rotation.W));
-            scale *= ToVector(local.Scale);
-        }
-        return at;
     }
 
     internal static void Measure(nint actor, List<string> files, Dictionary<string, (uint Attributes, uint Shapes)> masks, List<(string[] Names, Vector3[] Points)> chains) {
