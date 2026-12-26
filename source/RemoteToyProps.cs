@@ -26,17 +26,8 @@ public sealed partial class Plugin {
     private double toyStandInAskedAt = -10;
 
     /// <summary>(The bone update, with the DPS) every buzzing one's toys and how they take them.</summary>
-    private void ApplyRemoteToys() {
-        // (your phone where your hand has it this frame - the remote's screen is drawn on it)
-        remotePhoneAt = SelfActor() is { } me && phonePlaced.TryGetValue(me.Address, out var phone) && Root(me.Address, out _, out _, out var meScale)
-            ? new RemotePhoneAt { At = phone.At, Turn = phone.Turn, Size = Math.Clamp(PhoneSizeOf(me.Address), 0.4f, 3f) * meScale.Y } : null;
-        var runs = toyRuns;
-        // (anyone no toy's on any more: their reactions' timers dropped - but not one a wand's on: ToyBox.cs WandReactions)
-        if(!config.Enabled || runs.Length == 0) {
-            if(toyShakes.Count > 0) foreach(var who in new List<nint>(toyShakes.Keys)) if(!wandOn.Contains(who)) toyShakes.Remove(who);
-            return;
-        }
-        var now = clock.Elapsed.TotalSeconds;
+    /// <param name="others">Who has something else on them that's felt the same way, a wand (ToyBox.cs WandReactions): how they take it goes on.</param>
+    private void ApplyRemoteToys(ToyRun[] runs, HashSet<nint> others, double now) {
         foreach(var run in runs) {
             if(!ObjectAlive(run.Receiver) || DrawnLalafell(run.Receiver)) continue;
             for(var i = 0; i < RemoteToyCount; i++) {
@@ -54,14 +45,12 @@ public sealed partial class Plugin {
             }
             ToyReactAlone(run, now);
         }
-        if(toyShakes.Count > 0) foreach(var who in new List<nint>(toyShakes.Keys)) if(!Array.Exists(runs, r => r.Receiver == who) && !wandOn.Contains(who)) toyShakes.Remove(who);
+        // (anyone no toy's on any more: their reactions' timers dropped)
+        if(toyShakes.Count > 0) foreach(var who in new List<nint>(toyShakes.Keys)) if(!Array.Exists(runs, r => r.Receiver == who) && !others.Contains(who)) toyShakes.Remove(who);
     }
 
     /// <summary>(The bone update, after the jiggle) the nipple clamps - on the nipples where the jiggle's left them.</summary>
-    private void ApplyRemoteClamps() {
-        var runs = toyRuns;
-        if(!config.Enabled || runs.Length == 0) return;
-        var now = clock.Elapsed.TotalSeconds;
+    private void ApplyRemoteClamps(ToyRun[] runs, double now) {
         foreach(var run in runs) {
             if(run.Gear[RemoteClamps] is not { On: true, Own: false } gear || remoteToyRests.Rests((run.Receiver, RemoteClamps), now) || !ObjectAlive(run.Receiver) || DrawnLalafell(run.Receiver)) continue;
             try { PlaceClampsToy(run.Receiver, gear, run.Felt[RemoteClamps]); } catch(Exception ex) { RemoteToyFailed(run.Receiver, RemoteClamps, ex); }
@@ -471,6 +460,9 @@ public sealed partial class Plugin {
     // ---- the body taking it
 
     private readonly Dictionary<nint, double> toyTrembleAt = ByAddress.Map<double>();   // (the bone update's: who last trembled with a toy, when)
+
+    /// <summary>They're trembling with a toy, or were just now.</summary>
+    private bool ToyTrembles(nint who, double now) => toyTrembleAt.TryGetValue(who, out var trembled) && now - trembled < 0.4;
 
     private void ToyReact(ToyRun run, double now) {
         var actor = run.Receiver;

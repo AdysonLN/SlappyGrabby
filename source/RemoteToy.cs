@@ -122,6 +122,8 @@ public sealed partial class Plugin {
         public readonly HashSet<string>?[] OwnBones = new HashSet<string>?[RemoteToyCount];   // (your own item's bones to shake - read from its model)
     }
     private volatile ToyRun[] toyRuns = Array.Empty<ToyRun>();
+    /// <summary>...as the bone update shows them: none while it's all off.</summary>
+    private ToyRun[] ToysBuzzing => config.Enabled ? toyRuns : [];
     internal volatile float remoteToyFelt;   // (your own toys, as strong as the strongest - your real toys take it: Toys.cs)
 
     private readonly HashSet<string> remoteToyOnce = new();
@@ -563,8 +565,9 @@ public sealed partial class Plugin {
 
     // ---------------------------------------------------------------- the phone's screen
 
-    internal sealed class RemotePhoneAt { public Vector3 At; public Quaternion Turn; public float Size; }
-    private volatile RemotePhoneAt? remotePhoneAt;   // (your phone this frame - from the bone update)
+    /// <summary>Your phone where your hand has it this frame. Null: it hasn't.</summary>
+    private (Vector3 At, Quaternion Turn, float Size)? RemotePhoneAt() => SelfActor() is { } me && phonePlaced.TryGetValue(me.Address, out var phone) && Root(me.Address, out _, out _, out var scale)
+        ? (phone.At, phone.Turn, Math.Clamp(PhoneSizeOf(me.Address), 0.4f, 3f) * scale.Y) : null;
 
     /// <summary>(Your screen) the remote on your phone's screen, in your hand - the toys' levels on it.</summary>
     private unsafe bool PhoneBehindBody(Vector3 camera, Vector3 phoneAt) {
@@ -586,7 +589,7 @@ public sealed partial class Plugin {
     }
 
     private void DrawRemotePhone() {
-        if(remoteSession is not { } s || !phoneUp || phoneCam != 2 || GameGui.GameUiHidden || remotePhoneAt is not { } phone || !CameraPosition(out var camera)) return;
+        if(remoteSession is not { } s || !phoneUp || phoneCam != 2 || GameGui.GameUiHidden || RemotePhoneAt() is not { } phone || !CameraPosition(out var camera)) return;
         var normal = Vector3.Transform(Vector3.UnitY, phone.Turn);
         if(Vector3.Dot(normal, camera - phone.At) <= 0) return;   // (its back to you)
         if(PhoneBehindBody(camera, phone.At)) return;   // (you behind them: the screen faces them, not through them to you)
