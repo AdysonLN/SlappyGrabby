@@ -78,9 +78,9 @@ public sealed partial class Plugin {
             if(frozen > 0) track.Frozen++;
             if(Vector3.Distance(rootAt, track.At) > 0.002f) track.Walking++;
             track.At = rootAt;
-            track.Posed = (carryCarriers.Contains(actor) ? "carrying " : "") + (carryPosed.Contains(actor) ? "carried " : "") + (kissStances.ContainsKey(actor) ? "legs-stance " : "") +
+            track.Posed = (carryCarriers.Contains(actor) ? "carrying " : "") + (carryPosed.Contains(actor) ? "carried " : "") + (scene.Stances.Has(actor) ? "legs-stance " : "") +
                 (kissWeight.ContainsKey(actor) ? "kissing " : "") + (handsBowLast.ContainsKey(actor) ? "hands-bow " : "") + (CrouchLevelOf(actor) > 0.001f ? "crouch-key " : "") +
-                (handsPosedNow.ContainsKey(actor) ? "hands " : "") + (phoneWeight.ContainsKey(actor) ? "phone " : "") + (BodyFor(actor).LocalDelta != null ? "C+ " : "");
+                (scene.Posed.Has(actor) ? "hands " : "") + (phoneWeight.ContainsKey(actor) ? "phone " : "") + (BodyFor(actor).LocalDelta != null ? "C+ " : "");
             var undo = Quaternion.Inverse(hipsTurn);
             for(var k = 0; k < WatchedLegs.Length; k++) {
                 if(!Read(pose, BoneIndex(body, pose, WatchedLegs[k]), out var at, out _)) { track.Known[k] = false; continue; }
@@ -125,7 +125,7 @@ public sealed partial class Plugin {
             if(frozen > 0) track.FrozenFrames++;
             if(frozenAfter > 0) track.FrozenAfterOthers++;
             if(leashCancelled.Contains(actor)) track.Cancelled++;
-            var posed = (handsPosedNow.ContainsKey(actor) ? "hands " : "") + (leashFistPosed.ContainsKey((actor, 0)) || leashFistPosed.ContainsKey((actor, 1)) ? "leash-fists " : "") +
+            var posed = (scene.Posed.Has(actor) ? "hands " : "") + (leashFistPosed.ContainsKey((actor, 0)) || leashFistPosed.ContainsKey((actor, 1)) ? "leash-fists " : "") +
                 (phoneWeight.ContainsKey(actor) ? "phone " : "") + (carryWeight.ContainsKey(actor) ? "carrying " : "");
             if(posed.Length > 0) track.Posed = posed;
             for(var side = 0; side < 2; side++) {

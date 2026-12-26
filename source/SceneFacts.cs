@@ -6,6 +6,23 @@ namespace GrabbySlappy;
 
 // What else is a fact of the frame (Scene.cs), beside the DPS (DpsLinks.cs). No game in here (tests/Scene).
 
+/// <summary>Whose legs are held for a kiss, a mouth or a grab, and how. Asked while the bones are posed: as it is then, not as it was when the frame
+/// began. Only its makers change it.</summary>
+internal readonly struct Stances(Dictionary<nint, KissStance> all) {
+    internal int Count => all.Count;
+    internal bool Has(nint who) => all.ContainsKey(who);
+    /// <summary>Null: the game has their legs.</summary>
+    internal KissStance? Of(nint who) => all.GetValueOrDefault(who);
+}
+
+/// <summary>Whom the hands have posed in this frame, and which bones of theirs. Asked while the bones are posed, as Stances: whoever asks before the
+/// hands' turn has the last frame's.</summary>
+internal readonly struct PosedHands(Dictionary<nint, HashSet<int>> all) {
+    internal Dictionary<nint, HashSet<int>>.KeyCollection Who => all.Keys;
+    internal bool Has(nint who) => all.ContainsKey(who);
+    internal bool Has(nint who, int bone) => all.TryGetValue(who, out var bones) && bones.Contains(bone);
+}
+
 /// <summary>A hand stroking a shaft, or fingering: whose shaft or hole, whose hand, which (as a DPS's).</summary>
 internal readonly record struct Stroke(nint From, nint On, int Which, bool Finger);
 

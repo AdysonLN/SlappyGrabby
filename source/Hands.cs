@@ -2179,7 +2179,7 @@ public sealed partial class Plugin {
     private readonly List<(nint Who, HandHold?[] Set, bool Local)> handsAfterKiss = new();
 
     private bool HandsAfterKissFor(nint actor, HandHold?[] set) {
-        var kissed = kissWeight.ContainsKey(actor) || kissStances.ContainsKey(actor);
+        var kissed = kissWeight.ContainsKey(actor) || scene.Stances.Has(actor);
         // (a mouth on a shaft or a pussy: crouched or kneeling for it after the hands - a hand on your own shaft or pussy
         // meanwhile reaches it where the body's gone down to, not where it stood)
         var mouth = scene.Mouths.Has(actor);
@@ -3458,7 +3458,8 @@ public sealed partial class Plugin {
                     if(def.Kind == ZoneKind.Hand && hold.MeetOnBody) turnedAway = 0;
                     // (crouched or knelt to it - KissLegs.cs: the body's been turned and bowed to the spot, its chest faces the floor;
                     // which way that points says nothing of whether they're turned away)
-                    if(kissStances.TryGetValue(actor, out var crouched) && crouched.W > 0.05f) turnedAway = 0;   // (an arm round them: behind them is where it goes)
+                    var crouched = scene.Stances.Of(actor);
+                    if(crouched != null && crouched.W > 0.05f) turnedAway = 0;   // (an arm round them: behind them is where it goes)
                     // (an ear / the tail / a lock of hair: never for the shoulder's range either, let go or taken again - the
                     // elbow swings round to whichever side of it the hand can take it from, often the shoulder's edge, and it
                     // bends to meet the hand: only the distance (and turning away) lets go)
@@ -3635,7 +3636,7 @@ public sealed partial class Plugin {
 
     private readonly Dictionary<nint, HashSet<int>> handsPosedNow = new();
 
-    private bool HandsPosed(nint actor, int index) => handsPosedNow.TryGetValue(actor, out var set) && set.Contains(index);
+    private bool HandsPosed(nint actor, int index) => scene.Posed.Has(actor, index);
 
     /// <summary>(Later in the frame than the hands) a bone's start: as the hands left it if they posed it this frame,
     /// else put back as the game had it.</summary>

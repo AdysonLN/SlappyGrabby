@@ -28,7 +28,7 @@ public sealed partial class Plugin {
             // legs are those'. Hands on them, anyone's: they go along, put there after it's swayed)
             var free = (leant || drink) && (!tipsyStill || leant) && !busy && !crouched && !Mounted(who) && !LeashedBy(who) && !(tipsySwims && SelfActor()?.Address == who);
             // (theirs at once, where they pose the same bones)
-            if(early || !TipsyLater(who) && kissStances.ContainsKey(who) || phoneWeight.ContainsKey(who)) (t.Weight, t.Leg0) = (0, false);
+            if(early || !TipsyLater(who) && scene.Stances.Has(who) || phoneWeight.ContainsKey(who)) (t.Weight, t.Leg0) = (0, false);
             else t.Weight = Math.Clamp(t.Weight + (free ? leant && !drink ? 8 : 1 : -1) * dt / .6f, 0, 1);
             // the rest of them, wherever they are: the back, the neck and the head
             var had = t.Top;

@@ -19,7 +19,7 @@ public sealed partial class Plugin {
     /// <summary>On their own feet: not sat, asleep, in an emote's loop, kissing, in a DPS, carried or carrying.</summary>
     private unsafe bool PhoneFeetFree(nint actor) {
         if(((FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)actor)->Mode != FFXIVClientStructs.FFXIV.Client.Game.Character.CharacterModes.Normal) return false;
-        if(kissWeight.ContainsKey(actor) || kissStances.ContainsKey(actor) || carryPosed.Contains(actor) || carryCarriers.Contains(actor)) return false;
+        if(kissWeight.ContainsKey(actor) || scene.Stances.Has(actor) || carryPosed.Contains(actor) || carryCarriers.Contains(actor)) return false;
         return !scene.Dps.Has(actor);
     }
 

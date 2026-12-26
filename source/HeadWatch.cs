@@ -152,7 +152,7 @@ public sealed partial class Plugin {
         }
         if(kissLipsSteady.TryGetValue(actor, out var lips) && lips.Frame == renderFrame) said.Append("lips ").Append(Mm(lips.Local)).Append(" (read ").Append(Mm(lips.Raw)).Append("); ");
         if(mouthStates.TryGetValue(actor, out var m)) said.Append(FormattableString.Invariant($"mouth open {m.Open:0.00} (wants {m.Want:0.00}), in {m.LastIn * 100f:0.0} cm; "));
-        if(kissStances.TryGetValue(actor, out var stance)) said.Append(FormattableString.Invariant($"legs w {stance.W:0.00} knelt {stance.KneelShown:0.00}; "));
+        if(scene.Stances.Of(actor) is { } stance) said.Append(FormattableString.Invariant($"legs w {stance.W:0.00} knelt {stance.KneelShown:0.00}; "));
         said.Append(FormattableString.Invariant($"crouch {CrouchLevelOf(actor):0.00}"));
         return said.ToString();
     }
@@ -160,7 +160,7 @@ public sealed partial class Plugin {
     private string HeadPosedBy(nint actor) {
         var dps = 0;
         foreach(var d in scene.Dps) if(d.From == actor || d.On == actor) dps++;
-        return ((handsPosedNow.ContainsKey(actor) ? "hands " : "") + (kissWeight.ContainsKey(actor) ? "kissing " : "") + (kissStances.ContainsKey(actor) ? "legs-stance " : "") +
+        return ((scene.Posed.Has(actor) ? "hands " : "") + (kissWeight.ContainsKey(actor) ? "kissing " : "") + (scene.Stances.Has(actor) ? "legs-stance " : "") +
             (carryWeight.ContainsKey(actor) ? "carrying " : "") + (carryPosed.Contains(actor) ? "carried " : "") + (CrouchLevelOf(actor) > 0.001f ? "crouch-key " : "") +
             (phoneWeight.ContainsKey(actor) ? "phone " : "") + (Seated(actor) ? "sat " : "") + (BodyFor(actor).LocalDelta != null ? "C+ " : "") +
             (dps > 0 ? $"dps x{dps} " : "")).Trim();

@@ -466,14 +466,14 @@ public sealed partial class Plugin {
             shown += (k.Tilt - shown) * (1 - MathF.Exp(-dt * 10f));
             kissLast[k.Kisser] = (k.Target, k.Vertex, k.Tilt, shown, k.Sounds);
             // (down on the knees takes longer than a lean)
-            var takes = kissStances.TryGetValue(k.Kisser, out var legsNow) && legsNow.To.Kneel ? 0.75f : 0.3f;
+            var takes = scene.Stances.Of(k.Kisser) is { } legsNow && legsNow.To.Kneel ? 0.75f : 0.3f;
             kissWeight[k.Kisser] = MathF.Min(1f, (kissWeight.TryGetValue(k.Kisser, out var had) ? had : 0f) + dt / takes);
         }
         kissScratch.Clear();
         foreach(var who in kissWeight.Keys) kissScratch.Add(who);
         foreach(var who in kissScratch) {
             if(!kissSeen.Contains(who)) {
-                var less = kissWeight[who] - dt / (kissStances.TryGetValue(who, out var legsWere) && legsWere.To.Kneel ? 0.75f : 0.3f);
+                var less = kissWeight[who] - dt / (scene.Stances.Of(who) is { } legsWere && legsWere.To.Kneel ? 0.75f : 0.3f);
                 if(less <= 0f) { kissWeight.Remove(who); kissLast.Remove(who); kissSound.Remove(who); continue; }
                 kissWeight[who] = less;
             }
@@ -667,7 +667,7 @@ public sealed partial class Plugin {
         // forward) undone as far as the lick's on; its roll and turn left as they are. Pitched now: the joint's turn against
         // what it'd be at its rest under its parent as that is now (model space: joint · rest⁻¹ · parent⁻¹), its twist about
         // the body's left. The hips' share less what the legs' hinge has tipped them already (that's eased in by itself)
-        var hinged = kissStances.TryGetValue(actor, out var down) && down.DoneFrame == renderFrame ? down.HingeDone / deg : 0f;
+        var hinged = scene.Stances.Of(actor) is { } down && down.DoneFrame == renderFrame ? down.HingeDone / deg : 0f;
         var parents = pose->Skeleton->ParentIndices;
         var reference = pose->Skeleton->ReferencePose;
         for(var j = 0; j < KissChain.Length; j++) {
@@ -1187,7 +1187,8 @@ public sealed partial class Plugin {
             finally { kissLegsManual = null; }
             armsKissHang = armsHang; armsHang = 1f;
             // (down on the knees the bottom of the back may bend further - that much more as they get down, not all at once)
-            if(kissStances.TryGetValue(actor, out var down)) kissFirstMost = KissMost[0] + 13f * down.KneelShown * SmoothStep(Math.Clamp(down.W, 0f, 1f));
+            var down = scene.Stances.Of(actor);
+            if(down != null) kissFirstMost = KissMost[0] + 13f * down.KneelShown * SmoothStep(Math.Clamp(down.W, 0f, 1f));
             // (a lick: its shape no further on than the hips have got down to the knees - not the face up into nothing, half
             // stood, while they get there; on the way out the lick's own ease takes it off as ever)
             // (...a bob knelt down to it too: its lean no further on than the knees are down)

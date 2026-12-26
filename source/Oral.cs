@@ -297,7 +297,7 @@ public sealed partial class Plugin {
                 // kneeling; still down on the knees from a kiss: kept there and leant from, not knelt again on top of the
                 // lean after)
                 // (a bob knelt down to it: likewise - the legs set for the middle of the bob, not bobbing along with it)
-                var legs = run.Lick || run.Kneel || kissStances.ContainsKey(on);
+                var legs = run.Lick || run.Kneel || scene.Stances.Has(on);
                 // (too far to lean to: nothing this frame - no tongue, no licks heard; eased in again from nothing once near)
                 bool leant;
                 try {
@@ -330,7 +330,7 @@ public sealed partial class Plugin {
                     var level = CrouchLevelOf(on);
                     var sat = Seated(on);
                     if(MathF.Abs(level - run.FixLevel) > 0.01f || sat != run.FixSat) { run.DepthFix = 0f; run.Settled = 0f; run.FixLevel = level; run.FixSat = sat; }
-                    var landed = !kissStances.TryGetValue(on, out var stance) || !stance.To.Kneel || stance.KneelShown * SmoothStep(Math.Clamp(stance.W, 0f, 1f)) >= 0.99f;
+                    var landed = scene.Stances.Of(on) is not { } stance || !stance.To.Kneel || stance.KneelShown * SmoothStep(Math.Clamp(stance.W, 0f, 1f)) >= 0.99f;
                     run.Settled = run.Weight >= 1f && landed ? run.Settled + dt : 0f;
                     if(run.Settled > OralBobFixAfter && DpsHoleWorld(on, 2, run.MouthHole, out var entryNow, out _)) {
                         var off = Vector3.Dot(entryNow - run.Wanted, run.Along);

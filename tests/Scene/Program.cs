@@ -11,6 +11,7 @@ namespace GrabbySlappy {
     /// <summary>(Carry.cs' own, as far as it's asked about.)</summary>
     internal static class Plugin {
         internal readonly record struct CarryPair(nint Carrier, nint Carried, float Weight);
+        internal sealed class KissStance { public float W; }
     }
 }
 
@@ -39,6 +40,7 @@ namespace GrabbySlappy.Tests {
             Carried();
             Published();
             OthersPublished();
+            UnderWay();
             Console.WriteLine(failed == 0 ? "all ok" : $"{failed} FAILED");
             return failed == 0 ? 0 : 1;
         }
@@ -218,7 +220,7 @@ namespace GrabbySlappy.Tests {
 
         /// <summary>Each of the others as the DPS (Published): the same stays, something else about one doesn't, no list and an empty one are none.</summary>
         private static void OthersPublished() {
-            var scene = new Scene();
+            var scene = new Scene(new(), new());
             void One<TFact, T>(string what, TFact none, Func<TFact, List<T>?, TFact> of, Func<TFact> now, Action<TFact> publish, T first, T second, params T[] others) where TFact : Fact<T> where T : IEquatable<T> {
                 Check($"{what}: none at first", ReferenceEquals(now(), none) && none.Count == 0);
                 List<T> going = [first, second];
@@ -250,10 +252,51 @@ namespace GrabbySlappy.Tests {
             One("carried", Carries.None, Carries.Of, () => scene.Carries, scene.Publish, new CarryPair(1, 2, 1f), new CarryPair(3, 4, .5f), new CarryPair(3, 4, .6f));
         }
 
+        /// <summary>What changes while the bones are posed: each question as it is at that moment, not as it was when somebody last looked.</summary>
+        private static void UnderWay() {
+            var random = new Random(56);
+            Dictionary<nint, KissStance> kissStances = new();
+            Dictionary<nint, HashSet<int>> handsPosedNow = new();
+            var scene = new Scene(kissStances, handsPosedNow);
+            var (stances, posed) = (scene.Stances, scene.Posed);   // (kept by whoever asked: no older for it)
+            var (wrong, asked, had) = (new List<string>(), 0, 0);
+            void Same<T>(string what, T was, T now) { asked++; if(!EqualityComparer<T>.Default.Equals(was, now)) wrong.Add(what); }
+            for(var i = 0; i < 2000; i++) {
+                var who = Somebody(random);
+                switch(random.Next(5)) {
+                    case 0: kissStances[who] = new() { W = random.NextSingle() }; break;
+                    case 1: kissStances.Remove(who); break;
+                    case 2: case 3:
+                        if(!handsPosedNow.TryGetValue(who, out var bones)) handsPosedNow[who] = bones = new();
+                        bones.Add(random.Next(4));
+                        break;
+                    default: if(random.Next(4) == 0) handsPosedNow.Clear(); break;
+                }
+                Same("how many stances", kissStances.Count, stances.Count);
+                Same("who's posed", string.Join(' ', handsPosedNow.Keys), string.Join(' ', posed.Who));
+                foreach(var one in People) {
+                    Same("has a stance", kissStances.ContainsKey(one), stances.Has(one));
+                    Same("the stance", kissStances.TryGetValue(one, out var stance) ? stance : null, stances.Of(one));
+                    Same("posed", handsPosedNow.ContainsKey(one), posed.Has(one));
+                    if(kissStances.ContainsKey(one)) had++;
+                    for(var bone = 0; bone < 4; bone++) Same("that bone posed", handsPosedNow.TryGetValue(one, out var set) && set.Contains(bone), posed.Has(one, bone));
+                }
+            }
+            Check($"legs held and bones posed, asked while they change ({asked} asked)", wrong.Count == 0 && had > 100, string.Join(", ", wrong.Distinct()));
+            long Left() {
+                var before = GC.GetAllocatedBytesForCurrentThread();
+                for(var i = 0; i < 100; i++) foreach(var one in scene.Posed.Who) if(scene.Stances.Has(one) && scene.Stances.Of(one) != null && scene.Posed.Has(one, 1)) had++;
+                return GC.GetAllocatedBytesForCurrentThread() - before;
+            }
+            Left();
+            var left = Left();
+            Check("...nothing left for the garbage collector", left == 0, $"{left} bytes");
+        }
+
         // ---- put in place
 
         private static void Published() {
-            var scene = new Scene();
+            var scene = new Scene(new(), new());
             Check("nothing going: none", scene.Dps == DpsLinks.None && scene.Dps.Count == 0 && !scene.Dps.Has(1));
             var going = new List<DpsLink> { new(1, 2, 0, Holes[0]), new(3, 2, 2, Holes[1], Anal: true) };
             scene.Publish(DpsLinks.Of(scene.Dps, going));

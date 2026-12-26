@@ -73,7 +73,7 @@ public sealed partial class Plugin {
         foreach(var a in Followed) jointLimitActors.Add(a);
         foreach(var a in carryPosed) jointLimitActors.Add(a);
         foreach(var a in carryCarriers) jointLimitActors.Add(a);
-        foreach(var a in handsPosedNow.Keys) jointLimitActors.Add(a);
+        foreach(var a in scene.Posed.Who) jointLimitActors.Add(a);
         if(SelfActor() is { } me) jointLimitActors.Add(me.Address);
         foreach(var actor in jointLimitActors) {
             if(actor == 0 || !ObjectAlive(actor)) continue;
@@ -108,7 +108,7 @@ public sealed partial class Plugin {
             // (an arm the hands reached with this frame: left to the reach - held back after, the hand was thrown off its
             // spot, reached for it again next frame and was held back again: it jumped about. Its elbow and wrist are held
             // in the reach itself)
-            if(handsPosedNow.TryGetValue(actor, out var handsPosed) && handsPosed.Contains(index)) continue;
+            if(scene.Posed.Has(actor, index)) continue;
             // (an elbow swung by hand, the arm left so since: within its own ranges already)
             if(ArmOrHandSide(name) is var armSide and >= 0 && SwungFree(actor, armSide, index) && FreeArmLeft(actor, armSide, hand, pose, out _)) continue;
             var turn = Quaternion.Normalize(new Quaternion(bone->Rotation.X, bone->Rotation.Y, bone->Rotation.Z, bone->Rotation.W));
