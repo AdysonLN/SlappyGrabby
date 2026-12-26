@@ -210,7 +210,7 @@ UiOn | phone crowd | () => phoneCrowd.Find(phoneUp)
 UiOn | scene align | () => sceneAligns.Update(TimingIsTheirs)
 UiOn | standard movement | StandardMovementTick
 UiOn | phone | UpdatePhone
-UiOn | toybox | () => toybox.UpdateToybox(toyboxWindow.Dragging || mouseOwner.Dragging == MouseOwner.Kind.Elbow)
+UiOn | toybox | () => toybox.UpdateToybox(mouseOwner.Dragging is MouseOwner.Kind.Toy or MouseOwner.Kind.Elbow)
 UiOn | rp props | () => { UpdateRpPairs(); propDoings.RpLetUp(); propsFrame.Update(); UpdateRpTest(); } | props.Clear
 UiOn | rp tumble | UpdateRpTumble | RpTumbleClear
 UiOn | leans and tipsy | () => { UpdateLeans(); var dt = tipsiness.Update(); standing.Update(); tipsyScreen.Update(dt); ears.Update(dt, config, tipsiness, passedOut, tipsyScreen); } | () => { leans.Clear(); tipsiness.Forget(); standing.Clear(); }

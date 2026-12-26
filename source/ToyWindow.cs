@@ -54,6 +54,7 @@ internal sealed class ToyboxWindow : ZoomWindow {
     private readonly Toybox box;
     private readonly ToyPosing posing;
     private readonly HandleScreen handleScreen;
+    private readonly MouseOwner mouseOwner;
     private readonly Handles handles;
     private readonly Action noteCombos;
     private int toyPicked;                          // (the Toybox: the toy whose colours and size are shown)
@@ -70,12 +71,13 @@ internal sealed class ToyboxWindow : ZoomWindow {
     private int hand = 1;             // (the one a picked toy goes in)
     private bool colourDirty;
 
-    internal ToyboxWindow(Plugin plugin, Toybox box, ToyPosing posing, HandleScreen handleScreen, Handles handles, Action noteCombos)
+    internal ToyboxWindow(Plugin plugin, Toybox box, ToyPosing posing, HandleScreen handleScreen, MouseOwner mouseOwner, Handles handles, Action noteCombos)
         : base("Toys (Experimental)###GrabbySlappyToybox", ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.AlwaysAutoResize) {
         this.plugin = plugin;
         this.box = box;
         this.posing = posing;
         this.handleScreen = handleScreen;
+        this.mouseOwner = mouseOwner;
         this.handles = handles;
         this.noteCombos = noteCombos;
     }
@@ -306,16 +308,11 @@ internal sealed class ToyboxWindow : ZoomWindow {
 
     // ---------------------------------------------------------------- the hand's handles (yours, while the Toybox is open - gone once Motion's on)
 
-    private int toyGizmoDrag = -1;      // (which hand's)
-    private bool toyGizmoFresh;         // (...just taken: not moved yet)
-    private bool toyGizmoTurning;
-    internal bool Dragging => toyGizmoDrag >= 0;
-
     internal void DrawToyGizmos() {
         var config = plugin.config;
         if(!IsOpen || GameGui.GameUiHidden || SelfActor() is not { } me ||
            !Root(me.Address, out var rootAt, out var rootTurn, out var rootScale)) {
-            toyGizmoDrag = -1;
+            mouseOwner.End(MouseOwner.Kind.Toy);
             return;
         }
         var io = ImGui.GetIO();
@@ -331,7 +328,8 @@ internal sealed class ToyboxWindow : ZoomWindow {
 
             bool Handle(int s, Vector3 world, float radius, uint lit) {
                 if(!GameGui.WorldToScreen(world, out var screen)) return false;
-                var mine = toyGizmoDrag == s;
+                var handle = new MouseOwner.Handle(MouseOwner.Kind.Toy, me.Address, s);
+                var mine = mouseOwner.Owns(handle);
                 // (the hand itself lit, the preview on - else a circle; either only while the mouse is near)
                 var off = Vector2.Distance(io.MousePos, screen) - radius;
                 var ownHand = handles.Ready(me.Address, s, PosePart.Hand) && handles.Off(me.Address, s, io.MousePos, out off);
@@ -349,10 +347,10 @@ internal sealed class ToyboxWindow : ZoomWindow {
                             ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoScrollWithMouse;
                 var held = false;
                 var hovered = false;
-                if(ImGui.Begin($"##toygizmo{s}", flags)) {
+                if(ImGui.Begin($"##toygizmo{s}", flags) && mouseOwner.Allows(handle)) {
                     ImGui.InvisibleButton("##handle", new Vector2(radius * 2), ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight);
                     hovered = ImGui.IsItemHovered();
-                    if(ImGui.IsItemActivated()) { toyGizmoDrag = s; toyGizmoFresh = true; toyGizmoTurning = ImGui.IsMouseDown(ImGuiMouseButton.Right); mine = true; }
+                    if(ImGui.IsItemActivated() && mouseOwner.TryTake(handle, ImGui.IsMouseDown(ImGuiMouseButton.Right))) mine = true;
                     held = ImGui.IsItemActive() && mine;
                     if(hovered || held) {
                         handles.Busy();
@@ -361,10 +359,9 @@ internal sealed class ToyboxWindow : ZoomWindow {
                     }
                     if(held && io.MouseDelta != Vector2.Zero) {
                         // (taken from where the hand really is, and the arm going by itself from now on)
-                        edit = edit with { Move = toyGizmoFresh ? posing.TakenMove(me.Address, s, edit.Move) : edit.Move, Elbow = Vector3.Zero };
-                        var first = toyGizmoFresh;
-                        toyGizmoFresh = false;
-                        if(!toyGizmoTurning) {
+                        var first = mouseOwner.TakeFirstMove(handle);
+                        edit = edit with { Move = first ? posing.TakenMove(me.Address, s, edit.Move) : edit.Move, Elbow = Vector3.Zero };
+                        if(!mouseOwner.Right) {
                             if(handleScreen.ScreenMove(world, io.MouseDelta, out var move)) MoveToyHand(run, kind, s, edit, move, rootTurn, rootScale, first);
                         } else if(handleScreen.ScreenWays(world, out var right, out var down)) {
                             var camRight = Vector3.Normalize(right);
@@ -392,7 +389,7 @@ internal sealed class ToyboxWindow : ZoomWindow {
                 return held;
             }
         }
-        if(!anyHeld) toyGizmoDrag = -1;
+        if(!anyHeld) mouseOwner.End(MouseOwner.Kind.Toy);
         // (the elbows: once no hand's under the mouse)
         for(var side = 0; side < 2; side++) {
             var kind = box.HeldIn(side);

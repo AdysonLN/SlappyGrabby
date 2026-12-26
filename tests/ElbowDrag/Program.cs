@@ -258,9 +258,10 @@ internal static class Program {
         Check("another handle on the same arm can't let go for it", mouse.Owns(sign) && !mouse.Owns(toy));
         Check("only that arm is being dragged", mouse.Owns(sign.Kind, sign.Who, 0) && !mouse.Owns(sign.Kind, sign.Who, 1));
         mouse.End(sign);
-        Check("let go, another handle can take it", mouse.TryTake(toy, right: true));
+        var toyHand = new MouseOwner.Handle(MouseOwner.Kind.Toy, toy.Who, toy.Side);
+        Check("turning a toy hand blocks its elbow", mouse.TryTake(toyHand, right: true) && mouse.Right && !mouse.Allows(toy));
         mouse.Buttons(false, true);
-        Check("the other button coming up leaves it held", mouse.Owns(toy));
+        Check("the other button coming up leaves it held", mouse.Owns(toyHand));
         mouse.Buttons(true, false);
         Check("a handle no longer drawn lets go with its button", mouse.Dragging == null && mouse.TryTake(sign));
         mouse.Buttons(false, true);

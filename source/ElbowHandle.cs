@@ -62,7 +62,7 @@ public sealed partial class Plugin {
         now = swing;
         var handle = new MouseOwner.Handle(MouseOwner.Kind.Elbow, who, side, of);
         var mine = mouseOwner.Owns(handle);
-        if(renderFrame - arm.Frame > 3 || (signGizmoBusy || toyboxWindow.Dragging || mouseOwner.Dragging != null) && !mine) return false;
+        if(renderFrame - arm.Frame > 3 || (signGizmoBusy || mouseOwner.Dragging != null) && !mine) return false;
         if(!Root(who, out var rootAt, out var rootTurn, out var rootScale)) return false;
         Vector3 World(Vector3 model) => rootAt + Vector3.Transform(model * rootScale, rootTurn);
         Vector2? Screen(Vector3 world) => GameGui.WorldToScreen(world, out var at) || handleScreen.PhoneHandleProjection(world, out at, out _, out _) ? at : null;
