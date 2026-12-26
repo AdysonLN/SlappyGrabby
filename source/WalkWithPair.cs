@@ -243,7 +243,7 @@ public sealed partial class Plugin {
             // the way to go, against the way you face (or, with "legacy" movement, the way the camera looks)
             var heading = MathF.Atan2(to.X, to.Z);
             var reference = me.Rotation;
-            if((LegacyMovement() || GameCamera.FirstPerson()) && (GameCamera.LookYaw() ?? CameraYaw(me.Position)) is { } cameraYaw) reference = cameraYaw;
+            if((LegacyMovement() || GameCamera.FirstPerson()) && (GameCamera.LookYaw() ?? cameraWay.Yaw(me.Position)) is { } cameraYaw) reference = cameraYaw;
             var relative = heading - reference;
             // (walking pace: half the stick; running, or catching up from further off: all of it)
             var amount = 1f;   // (walk / run: the game's own walk toggle, matched to theirs)
@@ -284,6 +284,8 @@ public sealed partial class Plugin {
         }
     }
 
+    private readonly CameraWay cameraWay = new();
+
     // ---- first person, following: you face where the camera looks, so to face the way the one leading you does, the
     // camera is turned there (gently - and not while you move it or yourself)
     private int firstPersonWay, firstPersonWayVote, firstPersonWayVotes;
@@ -296,7 +298,7 @@ public sealed partial class Plugin {
         if(gameCamera == null || GameCamera.LookYaw() is not { } look) return;
         // (which way round the camera's turn goes, here in first person: seen from where it looks)
         var match = 0;
-        for(var way = 1; way <= 4; way++) if(MathF.Abs(WrapPi(YawFromCamera(way, gameCamera->DirH) - look)) < 0.1f) { match = way; break; }
+        for(var way = 1; way <= 4; way++) if(MathF.Abs(WrapPi(CameraWay.Facing(way, gameCamera->DirH) - look)) < 0.1f) { match = way; break; }
         if(match != 0) {
             if(match == firstPersonWayVote) firstPersonWayVotes++; else { firstPersonWayVote = match; firstPersonWayVotes = 1; }
             if(firstPersonWayVotes >= 5) firstPersonWay = match;
