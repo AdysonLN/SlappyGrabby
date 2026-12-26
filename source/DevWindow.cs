@@ -870,7 +870,7 @@ public sealed partial class Plugin {
                 foreach(var (id, name, _) in LeashSkins) if(id != LeashSkinClassic && ImGui.Selectable(name, id == tuneSkin)) tuneSkin = id;
                 ImGui.EndCombo();
             }
-            var look = plugin.SkinLook(tuneSkin).Copy();
+            var look = plugin.standInLooks.SkinLook(tuneSkin).Copy();
             var edited = false;
             var apply = false;
             void Done() { if(ImGui.IsItemDeactivatedAfterEdit()) apply = true; }
@@ -897,10 +897,10 @@ public sealed partial class Plugin {
                 config.LeashSkinLooks[tuneSkin] = look;
                 changed = true;
             }
-            if(apply) plugin.RefreshSkin(tuneSkin);
+            if(apply) plugin.propModels.SkinTuned(tuneSkin);
             if(ImGui.Button("Back as it comes##skinreset")) {
                 config.LeashSkinLooks?.Remove(tuneSkin);
-                plugin.RefreshSkin(tuneSkin);
+                plugin.propModels.SkinTuned(tuneSkin);
                 changed = true;
             }
             ImGui.SameLine();

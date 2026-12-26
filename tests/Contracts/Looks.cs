@@ -27,22 +27,23 @@ internal static class Looks {
         void Is(string what, object? now, object? wanted) { if(!Equals(now, wanted)) wrong.Add($"{what}: {now ?? "nothing"}, not {wanted ?? "nothing"}"); }
         object? Till(Func<object?> ask) { for(var from = Stopwatch.StartNew(); from.ElapsedMilliseconds < 5000; Thread.Sleep(2)) if(ask() is { } there) return there; return null; }
         string? Name(string game) => given[^1].TryGetValue(game, out var file) ? Path.GetFileName(file) : null;
-        float Left() => (float)h.Call("LooksLeft", me.Address, "silver")!;
+        Func<string, bool> none = _ => false;   // (nothing's drawn with any)
+        float Left() => (float)h.Call("standInLooks.LooksLeft", me.Address, "silver")!;
 
-        Is("asked the first time", h.Call("PrepareLeashSkin", "leather/gold", me.Address), null);
+        Is("asked the first time", h.Call("standInLooks.PrepareLeashSkin", "leather/gold", none, me.Address), null);
         Is("...one new look less", MathF.Round(Left()), 7f);
-        Is("...there", Till(() => h.Call("PrepareLeashSkin", "leather/gold", me.Address)), true);
+        Is("...there", Till(() => h.Call("standInLooks.PrepareLeashSkin", "leather/gold", none, me.Address)), true);
         Is("...still one less", MathF.Round(Left()), 7f);
         Is("...given once", given.Count, 1);
         Is("...its material", Name(Material), "skin_leather_gold_1.mtrl");
         Is("...its model", Name(Model), "m8146b0001_leather.mdl");
         if(given[0].Values.Any(f => !File.Exists(f) || new FileInfo(f).Length == 0)) wrong.Add("a file that isn't there");
-        Is("asked again", h.Call("PrepareLeashSkin", "leather/gold", me.Address), true);
+        Is("asked again", h.Call("standInLooks.PrepareLeashSkin", "leather/gold", none, me.Address), true);
 
         for(var tuned = 2; tuned <= 3; tuned++) {
-            h.Call("RefreshSkin", "gold");
+            h.Call("propModels.SkinTuned", "gold");
             Is($"tuned, {tuned}: nothing given yet", given.Count, tuned - 1);
-            Till(() => { h.Call("RefreshLooks"); return given.Count == tuned ? true : null; });
+            Till(() => { h.Call("standInLooks.RefreshLooks", (Action<string>)(_ => { })); return given.Count == tuned ? true : null; });
             Is("...given", given.Count, tuned);
             Is("...by another name", Name(Material), $"skin_leather_gold_{tuned}.mtrl");
             Is("...the one before still there", File.Exists(given[^2][Material]), true);
@@ -50,8 +51,8 @@ internal static class Looks {
         Is("...the first gone", File.Exists(given[0][Material]), false);
 
         refuse = true;
-        Is("Penumbra doesn't take it", Till(() => h.Call("PrepareLeashSkin", "copper", (nint)0)), false);
-        Is("...asked again at once", h.Call("PrepareLeashSkin", "copper", (nint)0), false);
+        Is("Penumbra doesn't take it", Till(() => h.Call("standInLooks.PrepareLeashSkin", "copper", none, (nint)0)), false);
+        Is("...asked again at once", h.Call("standInLooks.PrepareLeashSkin", "copper", none, (nint)0), false);
         Headless.Plugins(null);
         check("a stand-in's look is written while the game goes on", wrong, "so it is");
     }

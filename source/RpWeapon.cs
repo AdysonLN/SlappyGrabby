@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Numerics;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
 using GameObjectStruct = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
 using SceneObject = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.Object;
@@ -9,14 +10,12 @@ using SceneObject = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.Object;
 namespace GrabbySlappy;
 
 // Everything of ours that's seen in the world - the props, the phone and its stick, toys, leashes, the liquids - as the game's own loose weapons: the ones that stand about as scenery: a model in the world with no character to it, so none of
-// the few character slots is taken. Its bones are ours to move, as a stand-in's (LeashActor.cs): that's what's fallen back on where this can't be.
+// the few character slots is taken. Its bones are ours to move, as a stand-in's (StandIns.cs): that's what's fallen back on where this can't be.
 // A model that's nobody's gets the files of Penumbra's default collection: so ours go to every collection, on weapons nothing in the
 // game uses. What poses them knows each by a body of its own (LooseBody): laid out as a character is, with nothing in it but where it is and
 // its model - ours, in none of the game's lists, never a character. Made and taken away as the game does with its own (CreatePrimary, DestroyPrimary): only in its own tick, on its main thread.
 /// <summary>What a prop, a leash, a toy, a liquid is drawn with, by whose it is and what for: a loose weapon, or a stand-in where that can't be.</summary>
-/// <param name="wantStandIn">(Every frame) a stand-in with that look wanted for them.</param>
-/// <param name="standInOf">Theirs, once it's there: its address. 0: none yet.</param>
-internal sealed class PropModels(Settings config, OwnObjects ownObjects, LooseModels looseModels, LooseLooks looks, Action<nint, nint, string> wantStandIn, Func<nint, nint, nint> standInOf) {
+internal sealed class PropModels(Settings config, OwnObjects ownObjects, LooseModels looseModels, LooseLooks looks, StandIns standIns) {
     private const int RpModelsEver = 400, RpModelsLeast = 60, RpModelsSpare = 150;   // (props with a model at once, everyone's; never fewer; what's left free for people to come)
 
     /// <summary>Loose weapons can be had: our files reach them.</summary>
@@ -29,29 +28,29 @@ internal sealed class PropModels(Settings config, OwnObjects ownObjects, LooseMo
     internal void Want(nint owner, nint slot, string look) {
         if(config.RpLoose && !config.LeashVanillaTest && looseModels.LooseWant(owner, slot, look)) return;
         if(slot is >= RpTestSlot and < RpTestSlot + RpTestMost + RpMost) return;   // (hundreds of characters for it: never)
-        wantStandIn(owner, slot, look);
+        standIns.WantStandIn(owner, slot, look);
     }
 
     /// <summary>What that's posed by, once it's there: a loose weapon's body, or its stand-in. 0: nothing yet.</summary>
     internal nint Of(nint holder, nint leashed) {
         if(looseModels.LooseOf(holder, leashed) is { } one) return LooseModels.LooseIsIt(one) ? one.Body : 0;
-        return standInOf(holder, leashed);
+        return standIns.StandInOf(holder, leashed);
     }
 
     /// <summary>What a prop's drawn with now: the loose weapon, or its stand-in's model. 0: nothing yet.</summary>
     internal unsafe nint ModelOf(nint owner, nint slot) {
         if(looseModels.LooseOf(owner, slot) is { } one) return LooseModels.LooseIsIt(one) ? one.Now!.Model : 0;
-        var actor = standInOf(owner, slot);
+        var actor = standIns.StandInOf(owner, slot);
         return actor == 0 ? 0 : (nint)((GameObjectStruct*)actor)->DrawObject;
     }
 
     /// <summary>...what it's posed by.</summary>
-    internal Posable By(nint owner, nint slot) => new(ModelOf(owner, slot), standInOf(owner, slot));
+    internal Posable By(nint owner, nint slot) => new(ModelOf(owner, slot), standIns.StandInOf(owner, slot));
     /// <summary>...and the one that's just been taken over from, a frame or two more.</summary>
     internal Posable Before(nint owner, nint slot) => new(looseModels.RpModelBefore(owner, slot));
 
     /// <summary>The stand-in it's drawn with, where it can't be a loose weapon. 0: none.</summary>
-    internal nint StandInOf(nint owner, nint slot) => standInOf(owner, slot);
+    internal nint StandInOf(nint owner, nint slot) => standIns.StandInOf(owner, slot);
 
     internal bool IsLoose(nint owner, nint slot) => looseModels.LooseOf(owner, slot) != null;
 
@@ -61,8 +60,39 @@ internal sealed class PropModels(Settings config, OwnObjects ownObjects, LooseMo
     /// <param name="standIns">...as stand-ins.</param>
     internal int RoomFor(int tests, int standIns) => Loose ? Math.Clamp(LooseModels.SkeletonsFull - RpModelsSpare - looseModels.SkeletonsOthers, RpModelsLeast, RpModelsEver) + tests : standIns;
 
+    /// <summary>What they have there hidden this moment: its loose model, its stand-in.</summary>
+    internal void HideNow(nint owner, nint slot) {
+        looseModels.LooseHide(owner, slot);
+        standIns.Hide(owner, slot);
+    }
+
+    /// <summary>What's drawn for them is what it should be: only then is it shown.</summary>
+    internal bool StandInChecked(nint holder, nint leashed) => IsLoose(holder, leashed) || standIns.StandInChecked(holder, leashed);   // (a loose one: looked at as it came, LooseWrong)
+
+    /// <summary>(Bone update) what's posed for these two seen - a stand-in only once its model's checked, hidden again while it's another's.</summary>
+    internal unsafe void ShowStandIn(nint actor, nint holder, nint leashed) {
+        var shown = ((GameObjectStruct*)actor)->DrawObject;
+        if(shown == null) return;
+        var ready = StandInChecked(holder, leashed);
+        if(shown->IsVisible != ready) shown->IsVisible = ready;
+    }
+
+    /// <summary>(Bone update) theirs with that look, asked for and put there as big as this: seen once its model's checked, ready for its bones.
+    /// False: it isn't there yet.</summary>
+    /// <param name="look">None: it's been asked for already.</param>
+    /// <param name="fade">How see-through. None: left as it is.</param>
+    internal bool StandInFor(nint holder, nint slot, string? look, Vector3 at, float size, float? fade, out StandInFrame stand, [System.Runtime.CompilerServices.CallerMemberName] string reader = "") {
+        if(look != null) Want(holder, slot, look);
+        if(!StandInFrame.Find(Of(holder, slot), out stand, reader)) return false;
+        stand.Show(StandInChecked(holder, slot));
+        if(fade is { } to) stand.Fade(to);
+        stand.Place(at, size);
+        return true;
+    }
+
     /// <summary>A skin tuned: what has it is made again.</summary>
     internal void SkinTuned(string skin) {
+        standIns.SkinTuned(skin);
         looks.Drop(look => SkinPart(look) == skin);              // (being written as it was: again)
         looseModels.LooseAgain(look => !looks.IsProp(look) && SkinPart(look) == skin);
     }
@@ -82,11 +112,23 @@ internal sealed class PropModels(Settings config, OwnObjects ownObjects, LooseMo
         if(!done.Wait(2000) && (job.CallOff() || !done.Wait(5000))) Log.Warning("[props] loose models and the phone's light couldn't be taken away");
     }
 
+    /// <summary>(Dev) how many models the liquids have: made, ready, shown now - and how many of them for what's kept.</summary>
+    internal (int Made, int Ready, int Shown, int Kept) Liquids() {
+        var (made, ready, shown, kept) = standIns.Liquids();
+        foreach(var (_, slot, look, model, _) in looseModels.LooseAll()) if(CumType(TypePart(look))) {
+            made++;
+            if(FluidSlots.Lying(slot)) kept++;
+            if(model == 0) continue;
+            ready++;
+            if(ModelShown(model)) shown++;
+        }
+        return (made, ready, shown, kept);
+    }
+
     /// <summary>(Dev) /slappy prop dev: what they're drawn with now.</summary>
-    /// <param name="stand">How many stand-ins there are.</param>
-    internal void Tell(int props, int stand) {
+    internal void Tell(int props) {
         var (weapons, coming) = looseModels.LooseCount();
-        Chat.Print($"[Slappy & Grabby] RP props: {props}. All of ours: weapon models {weapons}{(coming > 0 ? $" ({coming} coming)" : "")}, stand-in characters {stand}. {looseModels.LooseLent.Count()} of {looseModels.LooseWeaponsAll} weapons lent, {looseModels.LooseMade} made so far{(looseModels.LooseFailures > 0 ? $", {looseModels.LooseFailures} looks failed" : "")}. {(!config.RpLoose ? "Off." : Works ? "Penumbra gives our files." : "Not checked yet, or Penumbra's default collection is None.")}");
+        Chat.Print($"[Slappy & Grabby] RP props: {props}. All of ours: weapon models {weapons}{(coming > 0 ? $" ({coming} coming)" : "")}, stand-in characters {standIns.Count}. {looseModels.LooseLent.Count()} of {looseModels.LooseWeaponsAll} weapons lent, {looseModels.LooseMade} made so far{(looseModels.LooseFailures > 0 ? $", {looseModels.LooseFailures} looks failed" : "")}. {(!config.RpLoose ? "Off." : Works ? "Penumbra gives our files." : "Not checked yet, or Penumbra's default collection is None.")}");
         // (each by whose it is and what for: one that's left over is found by that)
         foreach(var (owner, slot, look, model, ago) in looseModels.LooseAll())
             Chat.Print($"  {Whose(owner)}, slot {(slot > 0xFFFF ? $"on {Whose(slot)}" : slot)}: {look}, {(model != 0 ? "there" : "coming")}, asked for {ago:0.0} s ago");
@@ -97,15 +139,7 @@ internal sealed class PropModels(Settings config, OwnObjects ownObjects, LooseMo
 /// <summary>What a look's files are for a loose weapon: written, given to Penumbra for everybody, taken back.</summary>
 /// <param name="pack">The props'.</param>
 /// <param name="leash">The leash's, which phones, toys and liquids are drawn with too.</param>
-internal sealed class LooseLooks(Settings config, FilesAhead filesAhead, PropPack pack, LooseLooks.Leash leash) {
-    /// <param name="Ready">Written out and given to Penumbra. False: not yet, or it can't be.</param>
-    /// <param name="Left">How many new looks that holder can have now.</param>
-    /// <param name="Take">...one less.</param>
-    /// <param name="Material">A look's material, made by the settings.</param>
-    /// <param name="Paths">(Off the game's thread) a look's files, with that material.</param>
-    /// <param name="Own">The leash's own files.</param>
-    internal sealed record Leash(Func<bool> Ready, Func<nint, string, float> Left, Action<nint, string> Take, Func<string, byte[]> Material, Func<string, string?, Dictionary<string, string>> Paths, Func<Dictionary<string, string>> Own);
-
+internal sealed class LooseLooks(Settings config, FilesAhead filesAhead, PropPack pack, StandInLooks leash) {
     private const string LooseTag = "SlappyProps", LooseSkinTag = "SlappyPropSkins";
     private bool looseTextures, looseWorks, looseAgain;
     private double looseTriedAt = -99, looseAddedAt;
@@ -175,11 +209,11 @@ internal sealed class LooseLooks(Settings config, FilesAhead filesAhead, PropPac
     /// <summary>A look's files, written off the game's thread. Null: not yet.</summary>
     private LookFiles? LooseFilesOf(string look, double now, nint owner = 0) => (looseFiles ??= new(filesAhead)).Take(look, now, () => {
         // (one of the new looks they can have at once, from here: someone going through colours had a file written for every one of them)
-        if(owner != 0 && !pack.Has(TypePart(look))) leash.Take(owner, look);
+        if(owner != 0 && !pack.Has(TypePart(look))) leash.TakeLook(owner, look);
         // (its colours by the settings, as they are now: made here)
         var prop = pack.Has(TypePart(look));
         var pictures = prop && !looseTextures;
-        var bytes = prop || SkinPart(look) == LeashSkinClassic ? null : leash.Material(look);
+        var bytes = prop || SkinPart(look) == LeashSkinClassic ? null : leash.SkinMaterialBytes(look);
         return () => {
             var from = System.Diagnostics.Stopwatch.GetTimestamp();
             var paths = LoosePaths(look, bytes);
@@ -196,10 +230,10 @@ internal sealed class LooseLooks(Settings config, FilesAhead filesAhead, PropPac
             looseOldGone = true;
             WrittenFiles.OldGone(folder, "loose_*.mtrl");
         }
-        var bytes = LooseRenamed(skin ?? File.ReadAllBytes(leash.Own()[LeashMaterialPath]));
+        var bytes = LooseRenamed(skin ?? File.ReadAllBytes(leash.BasePaths[LeashMaterialPath]));
         var material = Path.Combine(folder, $"loose_{Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes))[..16].ToLowerInvariant()}.mtrl");
         WrittenFiles.Put(material, bytes);
-        var paths = leash.Paths(look, material);
+        var paths = leash.PathsFor(look, material);
         paths[LeashMaterialPath] = material;
         return paths;
     }
@@ -235,7 +269,7 @@ internal sealed class LooseLooks(Settings config, FilesAhead filesAhead, PropPac
     internal bool LooseReady(double now) {
         if(looseWorks) return true;
         if(now - looseTriedAt < 10 && looseTriedAt >= 0) return false;
-        if(!leash.Ready()) return false;
+        if(!leash.PrepareLeashFiles()) return false;
         try {
             if(looseSkinPictures.Count == 0) {
                 if(LooseFilesOf(LeashSkinClassic, now) is not { } classic) return false;   // (being written)
@@ -273,7 +307,7 @@ internal sealed class LooseLooks(Settings config, FilesAhead filesAhead, PropPac
         if(slot.Look != look) {
             // (too many new looks at once - someone going through colours: what there is stays for now)
             var skin = !pack.Has(TypePart(look));
-            if(skin && looseFiles?.Has(look) != true && leash.Left(owner, look) < 1) return false;
+            if(skin && looseFiles?.Has(look) != true && leash.LooksLeft(owner, look) < 1) return false;
             // (written first, a frame or a few: asked for again as long as it's this one that's wanted)
             if(LooseFilesOf(look, now, owner) is not { } written) return false;
             var from = System.Diagnostics.Stopwatch.GetTimestamp();

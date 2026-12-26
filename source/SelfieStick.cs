@@ -11,7 +11,7 @@ namespace GrabbySlappy;
 // other along the bones' -Z - both turned the same way, it's straight and as long as they're apart.
 public sealed partial class Plugin {
     internal const string StickType = "stick";
-    private static readonly nint StickSlot = 3;
+    internal static readonly nint StickSlot = 3;
     private const float SelfieStickLeast = .2f, SelfieStickMost = 1.2f;
 
     private Vector3 myStickVec = new(0, .25f, .45f);   // (from the grip to the stick's far end, the body's frame - as last held)

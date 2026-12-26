@@ -82,14 +82,14 @@ internal static unsafe class StandInBonesCases {
     /// <summary>One found, shown, faded and put somewhere: the same for every liquid.</summary>
     private static void Frame(nint me) {
         var draw = (DrawObject*)((GameObjectStruct*)stand)->DrawObject;
-        void There(string look, bool its) => h.Put("leashActors", new object[] { me, Slot }, Headless.New("LeashActor", ("Address", stand), ("Stage", 2), ("Skin", look), ("DrawnAt", DateTime.UtcNow), ("FileChecked", its), ("ModelOk", its), ("Dumped", true), ("VerifiedAt", DateTime.UtcNow)));
+        void There(string look, bool its) => h.Put("standIns.leashActors", new object[] { me, Slot }, Headless.New("StandIns+LeashActor", ("Address", stand), ("Stage", 2), ("Skin", look), ("DrawnAt", DateTime.UtcNow), ("FileChecked", its), ("ModelOk", its), ("Dumped", true), ("VerifiedAt", DateTime.UtcNow)));
         (bool There, object Its) For(float? fade) {
             object?[] asked = [me, (nint)Slot, null, Stood, Size, fade, null, "test"];
             return ((bool)h.Call("StandInFor", asked)!, asked[6]!);
         }
         object? Of(object frame, string what) => frame.GetType().GetProperty(what, Headless.Any)!.GetValue(frame);
 
-        h.Put("leashActors");
+        h.Put("standIns.leashActors");
         var none = For(.5f);
         Check("a stand-in that isn't there: said so", !none.There && (nint)Of(none.Its, "Actor")! == 0);
 
@@ -120,7 +120,7 @@ internal static unsafe class StandInBonesCases {
         bool Kept(double now) => (bool)h.Call("keptFluid.drawing.KeptStandIn", me, (nint)Slot, "cumshot/silver", Stood, Size, now, null)!;
         bool Faded(float to) => MathF.Abs(solid - whole * to) < 1e-5f;
         since.Clear();
-        h.Put("leashActors");
+        h.Put("standIns.leashActors");
         Check("a kept one that isn't there: its fade begins when it is", !Kept(100) && since[Slot] == 100);
         There("cumshot/silver", true);
         solid = -1;

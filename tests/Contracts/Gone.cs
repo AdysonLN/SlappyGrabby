@@ -15,7 +15,7 @@ internal static class Gone {
             var now = (nint)h.Call("StandInOf", me.Address, (nint)slot)!;
             if(now != wanted) wrong.Add($"{what}: {(now == 0 ? "none" : now == stand.Address ? "its address" : "another address")}");
         }
-        void Stage(int stage) => h.Put("leashActors", new object[] { me.Address, (nint)slot }, Headless.New("LeashActor", ("Index", (ushort)40), ("Address", stand.Address), ("Stage", stage)));
+        void Stage(int stage) => h.Put("standIns.leashActors", new object[] { me.Address, (nint)slot }, Headless.New("StandIns+LeashActor", ("Index", (ushort)40), ("Address", stand.Address), ("Stage", stage)));
         Headless.Around(me, stand);
         Stage(1);
         Is("not drawn yet", 0);

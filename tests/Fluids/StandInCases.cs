@@ -20,8 +20,8 @@ internal static class StandInCases {
         ((GameObjectStruct*)stand.Address)->DrawObject = draw;
 
         bool Shown(string look, bool before, params (string, object?)[] with) {
-            var a = Headless.New("LeashActor", [("Address", stand.Address), ("Stage", 2), ("Skin", look), ("DrawnAt", DateTime.UtcNow), .. with]);
-            h.Put("leashActors", new object[] { me.Address, 7 }, a);
+            var a = Headless.New("StandIns+LeashActor", [("Address", stand.Address), ("Stage", 2), ("Skin", look), ("DrawnAt", DateTime.UtcNow), .. with]);
+            h.Put("standIns.leashActors", new object[] { me.Address, 7 }, a);
             draw->IsVisible = before;
             h.Call("ShowStandIn", stand.Address, me.Address, (nint)7);
             return draw->IsVisible;

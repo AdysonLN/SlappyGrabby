@@ -919,7 +919,7 @@ public sealed partial class Plugin {
     }
 
     private void SayIfNoLeashMinion(nint holder, nint leashed) {
-        if(!LeashOwnFailed) return;   // (the plugin brings its own leash)
+        if(!standInLooks.LeashOwnFailed) return;   // (the plugin brings its own leash)
         if(LeashMinion(holder, leashed) != 0) return;
         Say("[Slappy & Grabby] Penumbra isn't there to show the leash - one of you summons the Wind-Up Leviathan with the Slappy Leash mod on instead.");
     }
@@ -935,6 +935,26 @@ public sealed partial class Plugin {
     /// <summary>Your leash is on this one.</summary>
     private bool MyLeashOn(nint actor) => LeashLineOf(actor) != null;
 
+    /// <summary>The look picked now: the type and skin picked last, with the handle colour picked (if any).</summary>
+    private string PickedLook() => KnownSkin(LookKey(KnownType(config.LeashType), SkinPart(KnownSkin(config.LeashSkin)), config.LeashHandleColor));
+
+    /// <summary>Which skin this leash has: yours - the carried one's, or the one on them; a pair's - as they said.</summary>
+    private string LeashSkinOf(nint holder, nint leashed) => BalloonLeash(holder, leashed, LeashSkinOfPicked(holder, leashed));
+
+    private string LeashSkinOfPicked(nint holder, nint leashed) {
+        if(PoseLeashLine(holder, leashed) is { } posed) return posed.Skin;   // (GPose: one put between the two there)
+        if(SelfActor() is { } me && me.Address == holder)
+            return leashed == 0 ? leashCarrySkin : LeashLineOf(leashed)?.Skin ?? PickedLook();
+        if(RemoteFor(holder) is { } remote) {
+            if(leashed == 0) return remote.CarrySkin;
+            foreach(var line in remote.LeashLines) if(line.Actor == leashed) return line.Skin;
+        }
+        return LeashSkinClassic;
+    }
+
+    /// <summary>Your leash hidden right now - before anything lets go of it (putting it away, let go of everything).</summary>
+    private void HideMyLeashNow() { if(Objects.LocalPlayer is { } me) HideNow(me.Address, 0); }
+
     // ------------------------------------------------------------------ the minion
 
     /// <summary>The leash minion out with these two (either one's): a companion whose skeleton has the leash bones.</summary>
@@ -944,7 +964,7 @@ public sealed partial class Plugin {
             WantLeashActor(holder, leashed, LeashSkinOf(holder, leashed));
             var own = LeashActorOf(holder, leashed);
             if(own != 0 && MinionPose(own, out _) is var ownPose && ownPose != null && LeashBone(ownPose, "j_leash_00") >= 0) return own;
-            if(!LeashOwnFailed) return 0;   // (being made - a moment)
+            if(!standInLooks.LeashOwnFailed) return 0;   // (being made - a moment)
         }
         // (either of them gone: no minion of theirs)
         if(!ObjectAlive(holder)) holder = 0;
@@ -1140,27 +1160,6 @@ public sealed partial class Plugin {
             List<(nint, nint)>? old = null;
             foreach(var (key, rope) in ropes) if((now - rope.SeenAt).TotalSeconds > 2) (old ??= new()).Add(key);
             if(old != null) foreach(var key in old) ropes.Remove(key);
-        }
-    }
-
-    /// <summary>(Bone update, after the leashes and the phones) the stand-ins nobody holds this frame, not seen any more.</summary>
-    private unsafe void HideUnheldStandIns(HeldStandIns held) {
-        // the plugin's own leashes no longer held this frame: hidden at once (not dropped to lie as modelled for the
-        // moment till they're taken away)
-        // (and put far under the ground, tiny: hidden alone, a phone put away still showed for a moment - as modelled,
-        // out in front of whoever had it - before it was taken away)
-        foreach(var ((_, slot), a) in leashActors) {
-            var whose = slot == PhoneSlot || slot == StickSlot ? HeldStandIns.Whose.Phones : PropStandInSlot(slot) ? HeldStandIns.Whose.Others : HeldStandIns.Whose.Leashes;
-            if(a.Stage != 2 || !held.Unheld(a.Address, whose)) continue;
-            var unheld = ObjectAt(a.Address);
-            if(unheld == null) continue;   // (the game's taken it: UpdateLeashActors forgets it)
-            var hide = unheld->DrawObject;
-            if(hide != null && hide->IsVisible) hide->IsVisible = false;
-            var where = (Vector3)unheld->Position;
-            if(where.Y > -500f && float.IsFinite(where.X + where.Y + where.Z)) {
-                MinionPose(a.Address, out var under);
-                PlaceStandIn(a.Address, under, new Vector3(where.X, where.Y - 1000f, where.Z), 0.01f);
-            }
         }
     }
 
@@ -1978,14 +1977,6 @@ public sealed partial class Plugin {
         var length = d.Length();
         if(length >= r) return p;
         return c + (length > 1e-5f ? d / length : outward) * r;
-    }
-
-    /// <summary>One of the plugin's own stand-ins (a leash, a phone) - not a real minion.</summary>
-    private bool IsStandIn(nint obj) {
-        if(LooseModels.IsLooseBody(obj)) return true;
-        Presence.OnThread("whether it's a stand-in");
-        foreach(var a in leashActors.Values) if(a.Address == obj) return true;
-        return false;
     }
 
     internal static unsafe void PinMinion(nint minion, Vector3 at) {

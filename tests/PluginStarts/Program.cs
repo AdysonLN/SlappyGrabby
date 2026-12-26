@@ -102,7 +102,7 @@ internal static class Restarts {
     private static void Frame(Headless h) {
         foreach(var actor in (System.Collections.IEnumerable)h.Get("actors")!)
             if(Headless.Field(actor.GetType(), "Look")!.GetValue(actor) is { } look) Headless.Set(look, "Since", -10.0);
-        h.Call("UpdateLeashActors");
+        h.Call("UpdateStandIns");
         h.Call("UpdateActors");
     }
 

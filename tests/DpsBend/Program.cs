@@ -284,7 +284,7 @@ internal static unsafe class Program {
         if(stands) {
             Draw(toy.Address, its);
             var key = Activator.CreateInstance(typeof(ValueTuple<nint, nint>), Me, (nint)2)!;
-            ((IDictionary)h.Get("leashActors")!)[key] = Headless.New("LeashActor", ("Index", 0), ("Address", toy.Address), ("Stage", 2), ("FileChecked", true));
+            ((IDictionary)h.Get("standIns.leashActors")!)[key] = Headless.New("StandIns+LeashActor", ("Index", 0), ("Address", toy.Address), ("Stage", 2), ("FileChecked", true));
         }
         NextFrame();
         its.Animate();

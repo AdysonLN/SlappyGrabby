@@ -152,7 +152,7 @@ public sealed partial class Plugin {
         new("DPS watch", lineUps.ForgetWatch, TurnedOff, LoggedOut),
         // (nothing looks after them while it's off: the game may take them, and what's then in their slots isn't ours)
         new("actors", ActorsRemoveAll, Unloaded, TurnedOff, LoggedOut),   // (their collections, Customize+ profiles and Glamourer state with them)
-        new("leash objects", RemoveAllLeashActors, Unloaded, TurnedOff, LoggedOut),
+        new("leash objects", standIns.RemoveAllLeashActors, Unloaded, TurnedOff, LoggedOut),
         new("test copy", copyForTests.Stop, TurnedOff, LoggedOut),   // (unloading: gone with the other copies)
         new("loose bodies", LooseModels.LooseBodiesGone, Unloaded),
         new("objects still waiting", ownObjects.DeleteQueuedObjects, Unloaded),   // (the bone update's off: they go at once)

@@ -52,7 +52,7 @@ public sealed partial class Plugin {
         return new FrameLists(
             // (before the game's own update)
             Tick: List(CrashNote.Phase.Tick, false,
-                new("stand-in kinds", StandInKindsBack),     // (first: before the game's own update - LeashActor.cs)
+                new("stand-in kinds", standIns.StandInKindsBack),   // (first: before the game's own update - StandIns.cs)
                 new("loose models", looseModels.UpdateLoose),   // (the props' models: LooseModels.cs)
                 new("phone mouse", phoneMouse.On),           // (the selfie's right mouse button kept from the game: put on from the window's own thread)
                 new("passed out keys", () => passedOut.KeysTick(!typingNow && GameInFront()), passedOut.KeysFailed),   // (out: they don't walk off in their sleep - RpPassOut.cs)
@@ -102,7 +102,7 @@ public sealed partial class Plugin {
                 new("crowd", ApplyCrowd),
                 new("hands after phones", HandsAfterPhones),
                 new("signs", ApplySigns),                    // (after the phones: face contacts need the final head turn toward the lens)
-                new("stand-ins unheld", () => HideUnheldStandIns(held)),
+                new("stand-ins unheld", () => standIns.HideUnheldStandIns(held)),
                 new("fight: pose", ApplyFight),
                 new("trace: leash+fight", () => { jitterWatch.LegTrace("leash+fight"); headWatch.Trace("leash+fight"); }),
                 new("carry: pose", ApplyCarry),
@@ -270,7 +270,7 @@ public sealed partial class Plugin {
                 new("mouth sounds", mouthSounds.Update),
                 new("sound demo", SoundBeat),
                 new("sounds", soundPlayer.Tick),
-                new("leash actors", UpdateLeashActors),
+                new("leash actors", UpdateStandIns),
                 new("render order", () => renderOrder.KeepRenderOrder(clock.Elapsed.TotalSeconds)),
                 new("soft spacing profile", SoftProfileUpdate),
                 new("held faces", () => heldFaces.Apply(phoneUp || faceCaptureWindow.IsOpen)),               // (the face poses held - yours and pairs')
@@ -319,6 +319,18 @@ public sealed partial class Plugin {
             try { UiTidy.Back(open); } catch(Exception) { }
             throw;
         }
+    }
+
+    /// <summary>Every frame (UI): the stand-ins. Penumbra started again: whatever of ours it had is given to it again.</summary>
+    private void UpdateStandIns() {
+        if(PluginStarts.Penumbra()) {
+            propModels.PenumbraStarted();                // (the props' too: RpWeapon.cs)
+            Log.Information("[leash] Penumbra started again - every stand-in made again");
+            actorLooks.PenumbraStarted();
+            LinksAgain();
+            standIns.PenumbraStarted();
+        }
+        standIns.UpdateLeashActors();
     }
 
     /// <summary>What's set on a thread while someone else's hands or settings are worked on: nobody's (one that threw may have left it).</summary>

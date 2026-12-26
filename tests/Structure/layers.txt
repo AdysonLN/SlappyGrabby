@@ -491,6 +491,8 @@
   StandardMovement
   StandardWhy
   StandingBody
+  StandInLooks
+  StandIns
   StatTitle
   StrapWay
   SurfaceLook
@@ -612,7 +614,6 @@
   LeadWalk.cs
   LeanAgain.cs
   Leash.cs
-  LeashActor.cs
   LeashGPose.cs
   LeashNipple.cs
   LeashPets.cs
@@ -862,3 +863,5 @@ plain data, handed from one to another:
   MeasuredNeeds
   OutBody
   StrapWay
+plain data, kept by the one class it stands in, which nobody else sees:
+  StandIns.LeashActor

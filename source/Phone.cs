@@ -17,7 +17,7 @@ namespace GrabbySlappy;
 // see it in your hand.
 public sealed partial class Plugin {
     internal const string PhoneType = "phone";
-    private static readonly nint PhoneSlot = 1;   // (the phone's stand-in: kept with the leashes', its "leashed" half this)
+    internal static readonly nint PhoneSlot = 1;   // (the phone's stand-in: kept with the leashes', its "leashed" half this)
     // which hand holds the phone: the left (the right holds leash handles) - or the right, mirrored (yours: as set; a
     // pair's: as their plugin says)
     private int PhoneSideOf(nint actor) =>

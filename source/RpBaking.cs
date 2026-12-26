@@ -147,11 +147,11 @@ public sealed partial class Plugin {
     private Dictionary<string, string>? RpBakePaths(string look) {
         if(!rpBakeFiles.TryGetValue(look, out var file) || propPack.Paths(RpBakeOf(look)) is not { } paths) return null;
         paths[LeashModelPath] = file;
-        paths[LeashSkeletonPath] = rpBakeFewBones ? WriteOneBone() : leashPaths[LeashSkeletonPath];
+        paths[LeashSkeletonPath] = rpBakeFewBones ? WriteOneBone() : standInLooks.BasePaths[LeashSkeletonPath];
         return paths;
     }
     private string WriteOneBone() {
-        try { return LeashResource("skl_m8146b0001_one.sklb"); } catch(FileNotFoundException) { rpBakeFewBones = false; return leashPaths[LeashSkeletonPath]; }
+        try { return standInLooks.LeashResource("skl_m8146b0001_one.sklb"); } catch(FileNotFoundException) { rpBakeFewBones = false; return standInLooks.BasePaths[LeashSkeletonPath]; }
     }
 
     /// <summary>One didn't come out: its own model stays. Twice the skeleton's fault: the usual one. Too often: none of this any more.</summary>
