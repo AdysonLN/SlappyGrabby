@@ -49,7 +49,7 @@ filled anew each frame, or each time it's worked out:
   Plugin.titsOthers
   Plugin.wandFelt
   Plugin.watchedNow
-  Plugin.duoSigns
+  PairEmotes.duoSigns
   Plugin.soloPace
   Plugin.moanStrokeRates
   FirstTouch.touched

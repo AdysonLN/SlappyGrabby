@@ -303,7 +303,7 @@ public sealed partial class Plugin {
         new("lean", () => arms.ArmLeanState(hands)),
         new("held hands' place", HoldNudgeState),
         new("chain swap", HoldChainState),
-        new("pair emote", DuoPacket),
+        new("pair emote", pairEmotes.DuoPacket),
         new("status", characterStatus.State),
         new("animation", AnimState),
         new("session", text => text.Append(",\"ses\":").Append(syncSession)),
@@ -364,11 +364,11 @@ public sealed partial class Plugin {
     ], json => sync?.Send(json), StateStamp, KeptSyncState, RpTellSome);
 
     /// <summary>The moment it's sent, for whoever plays along with it.</summary>
-    private string StateStamp() => (CurrentDuo is { Preview: null } && config.Enabled ? FormattableString.Invariant($",\"duoSent\":{DuoNow}") : string.Empty) + AnimStamp();
+    private string StateStamp() => (pairEmotes.CurrentDuo is { Preview: null } && config.Enabled ? FormattableString.Invariant($",\"duoSent\":{DuoNow}") : string.Empty) + AnimStamp();
 
     private void SendHands() {
         if(sync == null || syncUid.Length == 0) return;
-        if(stateOut.Send((hands[0], hands[1], hands[0]?.Releasing, hands[1]?.Releasing)) && config.Enabled) TraceDuoSent();
+        if(stateOut.Send((hands[0], hands[1], hands[0]?.Releasing, hands[1]?.Releasing)) && config.Enabled) pairEmotes.TraceDuoSent();
     }
 
     /// <summary>What your hands hold (empty: nothing).</summary>
@@ -535,7 +535,7 @@ public sealed partial class Plugin {
         Part("animation", static (p, r, d) => p.ReceiveAnim(r, d, p.autoReplaying || p.directReplaying));   // (their no to yours is in it)
         Part("pair emote", static (p, r, d) => {
             r.Duo = ReceiveDuo(d, r.Duo, p.autoReplaying || p.directReplaying);
-            if(LoggingOn) p.TraceDuoReceived(r, d);
+            if(LoggingOn) p.pairEmotes.TraceDuoReceived(r, d);
         });
         Part("hands", static (p, r, d) => p.ReceiveHolds(r, d));
         Part("leashes", static (_, r, d) => ReceiveLeashes(r, d));

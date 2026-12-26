@@ -208,7 +208,7 @@ public sealed partial class Plugin {
                 new("sync", UpdateSync),
                 new("code trust", UpdateTrust),
                 new("hand consent", UpdateHandConsent),
-                new("pair emotes", UpdateDuo),
+                new("pair emotes", pairEmotes.UpdateDuo),
                 new("animation sync", UpdateAnimSync),
                 new("leash consent", UpdateLeashConsent),
                 new("balloons off", DespawnFloatedOff),
@@ -400,7 +400,7 @@ public sealed partial class Plugin {
         lists.UiFirst.Run();
         // (the plugin turned off: everything lets go, the pairs told - then sync disconnects and nothing more runs)
         if(!config.Enabled) {
-            StopDuo();
+            pairEmotes.Stop();
             if(offAt == default) {
                 offAt = DateTime.UtcNow;
                 lists.UiTurnOff.Run();

@@ -386,6 +386,7 @@
   OpenMouths
   OutBody
   OwnToys
+  PairEmotes
   PairSounds
   Part
   PartGrip
@@ -639,7 +640,6 @@
   Oral.cs
   PairBreak.cs
   PairCopies.cs
-  PairEmoteMotion.cs
   PairEmotes.cs
   PairMove.cs
   PartialUndress.cs

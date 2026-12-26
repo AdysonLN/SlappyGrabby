@@ -47,12 +47,12 @@ internal static class Program {
         Check("an expired invitation cannot win", !Yield(higher, invite, "A", 15000));
 
         var remote = Headless.New("RemotePlayer", ("Uid", "B"));
-        var refused = (Dictionary<string, long>)h.Get("duoRefused")!;
+        var refused = (Dictionary<string, long>)h.Get("pairEmotes.duoRefused")!;
         foreach(var join in new[] { true, false }) {
             var tick = Environment.TickCount64;
-            h.Call("ReplyDuo", remote, invite, join);
+            h.Call("pairEmotes.ReplyDuo", remote, invite, join);
             var after = Environment.TickCount64;
-            using var packet = JsonDocument.Parse("{\"v\":1" + h.Call("DuoPacket") + "}");
+            using var packet = JsonDocument.Parse("{\"v\":1" + h.Call("pairEmotes.DuoPacket") + "}");
             var reply = packet.RootElement.GetProperty("duo");
             Check(join ? "join" : "decline", reply[0].GetString() == "B" && reply[1].GetInt32() == 17 &&
                 reply[2].GetInt32() == 2 && reply[3].GetInt32() == (join ? 1 : 3));

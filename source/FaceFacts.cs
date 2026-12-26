@@ -138,7 +138,7 @@ public sealed partial class Plugin {
     /// <summary>Everyone who might have an idle face on.</summary>
     private void MayWearIdle(Dictionary<nint, FaceFacts> facts) {
         if(SelfActor() is { } me) FactsOf(facts, me.Address).MayDemo = !SelfLalafell && !DrawnLalafell(me.Address);
-        if(CurrentDuo?.Preview is { } preview && PreviewActorReady(preview.Actor)) Look(preview.Actor.Address);
+        if(pairEmotes.CurrentDuo?.Preview is { } preview && pairEmotes.PreviewActorReady(preview.Actor)) Look(preview.Actor.Address);
         foreach(var remote in remotes.Values) Look(remote.Owner);
         foreach(var one in phoneCrowd.Looking) if(one.Given) Look(one.Who);
         if(props.Scene is { } said) foreach(var cue in said.Faces) Look((nint)cue.Actor);

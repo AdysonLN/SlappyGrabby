@@ -134,7 +134,7 @@ UiOff | legacy movement back | LegacyMovementOff
 UiOn | sync | UpdateSync
 UiOn | code trust | UpdateTrust
 UiOn | hand consent | UpdateHandConsent
-UiOn | pair emotes | UpdateDuo
+UiOn | pair emotes | pairEmotes.UpdateDuo
 UiOn | animation sync | UpdateAnimSync
 UiOn | leash consent | UpdateLeashConsent
 UiOn | balloons off | DespawnFloatedOff

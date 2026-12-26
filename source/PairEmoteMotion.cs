@@ -11,12 +11,12 @@ internal sealed record DuoPose(int Sides, DuoGoal Left, DuoGoal Right, int Expre
     public DuoGoal Goal(int side) => side == 0 ? Left : Right;
 }
 
-public sealed partial class Plugin
+internal sealed partial class PairEmotes
 {
     private readonly Dictionary<nint, SignChoice> duoSigns = new();
-    private SignChoice? SignOf(nint who) => duoSigns.GetValueOrDefault(who);
+    internal SignChoice? SignOf(nint who) => duoSigns.GetValueOrDefault(who);
 
-    internal readonly record struct DuoRig(Vector3 Chest, Vector3 Mouth, float Arm, float Hand);
+    private readonly record struct DuoRig(Vector3 Chest, Vector3 Mouth, float Arm, float Hand);
     private unsafe bool DuoRigOf(nint who, bool needsMouth, out DuoRig rig)
     {
         rig = default;
@@ -40,15 +40,15 @@ public sealed partial class Plugin
         return rig.Arm is > .08f and < 3f && rig.Hand is > .01f and < .5f;
     }
 
-    private void BuildDuos(nint self, DuoState? local, List<nint> recorded, Func<nint, int, RemotePlayer?, bool> busy)
+    internal void BuildDuos(nint self, DuoState? local, List<nint> recorded, Func<nint, int, RemotePlayer?, bool> busy)
     {
         duoSigns.Clear();
-        if (!config.Enabled || self == 0) return;
+        if (!settings().Enabled || self == 0) return;
         if (local is { Stage: DuoStage.Playing, Preview: { } preview } && preview.Initiator == self &&
             preview.Actor.Address != self && PreviewActorReady(preview.Actor))
             PoseBoth(self, preview.Actor.Address, local, preview.Reply, null, null);
-        if (syncUid.Length == 0) return;
-        if (local is { Stage: DuoStage.Playing, Preview: null }) Play(self, syncUid, local, null);
+        if (people.Uid().Length == 0) return;
+        if (local is { Stage: DuoStage.Playing, Preview: null }) Play(self, people.Uid(), local, null);
         foreach (var remote in remotes.Values)
             if (remote.Duo is { Stage: DuoStage.Playing } state && remote.Owner != 0)
                 Play(remote.Owner, remote.Uid, state, remote);
@@ -56,7 +56,7 @@ public sealed partial class Plugin
         void Play(nint a, string uid, DuoState s, RemotePlayer? from)
         {
             RemotePlayer? to = null;
-            if (s.Peer != syncUid && !remotes.TryGetValue(s.Peer, out to)) return;
+            if (s.Peer != people.Uid() && !remotes.TryGetValue(s.Peer, out to)) return;
             var b = to?.Owner ?? self;
             var reply = to == null ? local : to.Duo;
             if (b == 0 || a == b || (a == self && from != null) || (b == self && to != null) ||
@@ -72,7 +72,7 @@ public sealed partial class Plugin
             if (s.Kind == DuoKind.Mirror)
             {
                 if (received) reply.MarkPosed();
-                var source = from == null ? characterSign : from.RaisedSign;
+                var source = from == null ? people.Sign() : from.RaisedSign;
                 if (source == null || source.Kind == Gesture.None || SuggestiveSign(source.Kind)) source = new(Gesture.Wave);
                 duoSigns[a] = source with { MirrorTime = t };
                 duoSigns[b] = source with { Sides = source.Sides switch { 1 => 2, 2 => 1, _ => 3 }, Face = reply.Face, MirrorTime = t };

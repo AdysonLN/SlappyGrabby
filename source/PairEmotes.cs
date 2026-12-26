@@ -35,21 +35,48 @@ public sealed partial class Plugin
     private bool DuoActorHeld(nint who) =>
         gposeHands.TryGetValue(who, out var held) && (held[0] != null || held[1] != null);
     private bool DuoAuthorized(RemotePlayer r) => TryGetAuthorizedOwner(r.Uid, out var owner) && owner == r.BoundActor;
+}
+
+internal sealed partial class PairEmotes(Leaning leaning, Dictionary<string, RemotePlayer> remotes, Func<Settings> settings,
+    PairEmotes.People people, PairEmotes.Consent consent)
+{
+    internal sealed class People
+    {
+        internal required Func<string> Uid { get; init; }
+        internal required Func<SignChoice> Sign { get; init; }
+        internal required Func<bool> Busy { get; init; }
+        internal required Func<bool> HandsBusy { get; init; }
+        internal required Func<nint, string> NameOf { get; init; }
+        internal required Func<ActorOne[]> Shown { get; init; }
+        internal required Func<nint, ActorOne?> OfMine { get; init; }
+        internal required Func<ActorOne?> Picked { get; init; }
+        internal required Func<nint, bool> ActorHeld { get; init; }
+    }
+
+    internal delegate ConsentChoice Prompt(string id, RemotePlayer remote, string name, string message, int token, Action? extra);
+    internal sealed class Consent
+    {
+        internal required Func<RemotePlayer, bool> Authorized { get; init; }
+        internal required Func<string, AutoPairPref?> AutoPref { get; init; }
+        internal required Func<string, string, AutoPairPref?> MakeAutoPref { get; init; }
+        internal required Prompt Ask { get; init; }
+        internal required Action Save { get; init; }
+    }
 
     private volatile DuoState? duoState;
     private (int Token, DuoStage Stage) lastDuoSent;
 
     // Keep the same invitation through the whole pose, even if the UI ends it meanwhile.
-    private DuoState? CurrentDuo => duoState;
-    private bool DuoOn => duoState != null;
-    private void StopDuo() => duoState = null;
+    internal DuoState? CurrentDuo => duoState;
+    internal bool DuoOn => duoState != null;
+    internal void Stop() => duoState = null;
 
     // State snapshots repeat. Trace only transitions addressed to this client,
     // including packets rejected before the consent prompt.
-    private void TraceDuoReceived(RemotePlayer remote, JsonElement data)
+    internal void TraceDuoReceived(RemotePlayer remote, JsonElement data)
     {
         if (!LoggingOn || !data.TryGetProperty("duo", out var a) || a.ValueKind != JsonValueKind.Array ||
-            a.GetArrayLength() != 7 || a[0].ValueKind != JsonValueKind.String || !a[0].ValueEquals(syncUid) ||
+            a.GetArrayLength() != 7 || a[0].ValueKind != JsonValueKind.String || !a[0].ValueEquals(people.Uid()) ||
             !a[1].NumInt32(out var token) || !a[3].NumInt32(out var stage) ||
             a[4].ValueKind != JsonValueKind.Number || !a[4].TryGetInt64(out var at)) return;
         var key = (token, (DuoStage)stage, remote.Duo != null);
@@ -58,7 +85,7 @@ public sealed partial class Plugin
         Log.Trace("duo-trace", $"#{token} received {(DuoStage)stage} parsed={remote.Duo != null} ageMs={DuoNow - at} local={duoState?.Stage}");
     }
 
-    private void TraceDuoSent()
+    internal void TraceDuoSent()
     {
         if (!LoggingOn || duoState is not { Preview: null } s || lastDuoSent == (s.Token, s.Stage)) return;
         lastDuoSent = (s.Token, s.Stage);
@@ -69,23 +96,23 @@ public sealed partial class Plugin
     private ActorOne? duoActor;
     private int rpsChoice;
     private string duoNote = "";
-    private string DuoNote => duoNote;
+    internal string DuoNote => duoNote;
     private int PickPlay() => rpsChoice == 0 ? Random.Shared.Next(3) : rpsChoice - 1;
-    private string DuoPacket()
+    internal string DuoPacket()
     {
-        if (!config.Enabled || duoState is not { Preview: null } s) return "";
+        if (!settings().Enabled || duoState is not { Preview: null } s) return "";
         var peer = JsonSerializer.Serialize(s.Peer);
         return FormattableString.Invariant($",\"duo\":[{peer},{s.Token},{(int)s.Kind},{(int)s.Stage},{s.At},{s.Play},{(s.Face ? 1 : 0)}]");
     }
     private bool NearDuo(RemotePlayer r) => SelfActor() is { } me && r.Owner != 0 && r.Owner != me.Address &&
         Presence.Has(r.Owner) && Root(r.Owner, out var at, out _, out _) && Vector3.DistanceSquared(at, me.Position) < 4;
-    private bool PreviewActorReady(ActorOne actor) =>
-        actor.Drawn && !actor.Failed && Array.IndexOf(actorsShown, actor) >= 0 && Presence.Has(actor.Address);
+    internal bool PreviewActorReady(ActorOne actor) =>
+        actor.Drawn && !actor.Failed && Array.IndexOf(people.Shown(), actor) >= 0 && Presence.Has(actor.Address);
     private string? PreviewProblem(nint self, ActorOne actor)
     {
         if (self == 0 || !PreviewActorReady(actor)) return "Waiting for the actor to load.";
         if (self == actor.Address) return "Select yourself in GPose first.";
-        if (actor.Hands[0] != null || actor.Hands[1] != null || DuoActorHeld(actor.Address))
+        if (actor.Hands[0] != null || actor.Hands[1] != null || people.ActorHeld(actor.Address))
             return "Free the actor's hands first.";
         // Use the rendered positions, including any offsets from the Actors panel.
         if (!Root(self, out var a, out _, out _) || !Root(actor.Address, out var b, out _, out _))
@@ -95,7 +122,7 @@ public sealed partial class Plugin
     private void StartPreview(ActorOne actor, DuoKind kind)
     {
         if (SelfActor() is not { } me || PreviewProblem(me.Address, actor) != null) return;
-        var start = new DuoState("", Random.Shared.Next(1, int.MaxValue), kind, DuoStage.Playing, DuoNow, PickPlay(), characterSign.Face);
+        var start = new DuoState("", Random.Shared.Next(1, int.MaxValue), kind, DuoStage.Playing, DuoNow, PickPlay(), people.Sign().Face);
         var reply = start with { Stage = DuoStage.Joined, Play = Random.Shared.Next(3) };
         duoState = start with { Preview = new(me.Address, actor, reply) };
     }
@@ -104,7 +131,7 @@ public sealed partial class Plugin
         r.AnsweredDuoToken = invite.Token;
         if (!join) duoRefused[r.Uid] = Environment.TickCount64 + DuoRefusedFor;
         duoState = new(r.Uid, invite.Token, invite.Kind, join ? DuoStage.Joined : DuoStage.Declined,
-            DuoNow, PickPlay(), characterSign.Face) { JoinedTick = Environment.TickCount64 };
+            DuoNow, PickPlay(), people.Sign().Face) { JoinedTick = Environment.TickCount64 };
         duoNote = "";
     }
     // (said no to: not asked again by them for a while - a new invitation each time would bring the prompt straight back)
@@ -112,41 +139,41 @@ public sealed partial class Plugin
     private const int DuoRefusedFor = 20000;
     private RemotePlayer? DuoOffer()
     {
-        if (DuoOn || syncUid.Length == 0 || !config.Enabled || DuoBusy()) return null;
+        if (DuoOn || people.Uid().Length == 0 || !settings().Enabled || people.Busy()) return null;
         foreach (var r in remotes.Values)
-            if (r.Duo is { Stage: DuoStage.Invite } invite && invite.Peer == syncUid &&
+            if (r.Duo is { Stage: DuoStage.Invite } invite && invite.Peer == people.Uid() &&
                 invite.Token != r.AnsweredDuoToken && DuoNow - invite.At < 15000 &&
                 !(duoRefused.TryGetValue(r.Uid, out var until) && Environment.TickCount64 < until) &&
-                DuoAuthorized(r) && NearDuo(r)) return r;
+                consent.Authorized(r) && NearDuo(r)) return r;
         return null;
     }
-    private void UpdateDuo()
+    internal void UpdateDuo()
     {
         if (duoState is not { } s)
         {
             if (DuoOffer() is not { Duo: { } ask } from) return;
-            var pair = config.SyncPairs.Find(p => p.Uid == from.Uid);
-            var policy = (pair != null ? pair.PairEmotes : AutoPrefForUid(from.Uid)?.PairEmotes) ?? config.PairEmotes;
+            var pair = settings().SyncPairs.Find(p => p.Uid == from.Uid);
+            var policy = (pair != null ? pair.PairEmotes : consent.AutoPref(from.Uid)?.PairEmotes) ?? settings().PairEmotes;
             if (policy == Settings.EmotePolicy.Deny)
             {
                 ReplyDuo(from, ask, false);
                 return;
             }
-            if (DuoHandsBusy()) return;
+            if (people.HandsBusy()) return;
             if (policy == Settings.EmotePolicy.Allow)
             {
                 ReplyDuo(from, ask, true);
                 return;
             }
-            var name = NameOf(from.BoundActor);
-            var answer = ConsentPrompt("duo", from, name, $"invites you to {DuoNames[(int)ask.Kind]}.",
+            var name = people.NameOf(from.BoundActor);
+            var answer = consent.Ask("duo", from, name, $"invites you to {DuoNames[(int)ask.Kind]}.",
                 ask.Token, ask.Kind == DuoKind.Rps ? PlayChoice : null);
             if (answer == ConsentChoice.Pending) return;
             if (answer == ConsentChoice.Always)
             {
                 if (pair != null) pair.PairEmotes = Settings.EmotePolicy.Allow;
-                else if (AutoPrefMakeForUid(from.Uid, name) is { } pref) pref.PairEmotes = Settings.EmotePolicy.Allow;
-                Save();
+                else if (consent.MakeAutoPref(from.Uid, name) is { } pref) pref.PairEmotes = Settings.EmotePolicy.Allow;
+                consent.Save();
             }
             ReplyDuo(from, ask, answer is ConsentChoice.Once or ConsentChoice.Always);
             return;
@@ -162,27 +189,27 @@ public sealed partial class Plugin
             if (LoggingOn && s.Preview == null && note.Length > 0)
                 Log.Event("duo-trace", $"#{s.Token} end {s.Stage} {note}");
             duoNote = note;
-            StopDuo();
+            Stop();
         }
         if (s.Preview is { } preview)
         {
-            if (SelfActor()?.Address != preview.Initiator || DuoBusy() || DuoHandsBusy())
+            if (SelfActor()?.Address != preview.Initiator || people.Busy() || people.HandsBusy())
                 End("Preview stopped.");
             else if (PreviewProblem(preview.Initiator, preview.Actor) is { } problem) End(problem);
             else if (now - s.At > Duration(s.Kind) * 1000) End("");
             return;
         }
-        if (!remotes.TryGetValue(s.Peer, out var peer) || !NearDuo(peer) || DuoBusy() || syncUid.Length == 0)
+        if (!remotes.TryGetValue(s.Peer, out var peer) || !NearDuo(peer) || people.Busy() || people.Uid().Length == 0)
         {
             End("Pair unavailable, out of range or busy."); return;
         }
         var other = peer.Duo;
-        var matched = SameDuo(s, other, syncUid);
+        var matched = SameDuo(s, other, people.Uid());
         switch (s.Stage)
         {
             case DuoStage.Invite:
                 if (now - s.At > 15000) End("Invitation expired.");
-                else if (YieldInvite(s, other, syncUid, now) && peer.AnsweredDuoToken != other!.Token) End("");
+                else if (YieldInvite(s, other, people.Uid(), now) && peer.AnsweredDuoToken != other!.Token) End("");
                 else if (matched && other!.Stage == DuoStage.Declined) End("Invitation declined.");
                 else if (matched && other!.Stage == DuoStage.Joined) duoState = s with { Stage = DuoStage.Playing, At = now + DuoStartDelay };
                 break;
@@ -217,16 +244,16 @@ public sealed partial class Plugin
         ImGui.SetNextItemWidth(ImGui.GetFontSize() * 10);
         ImGui.Combo("Throw", ref rpsChoice, Throws, Throws.Length);
     }
-    private void DuoStatus(float width, Vector2 stopSize, Vector4 selection)
+    internal void DuoStatus(float width, Vector2 stopSize, Vector4 selection)
     {
         var s = duoState;
-        if (s == null && DuoHandsBusy() && DuoOffer() != null)
+        if (s == null && people.HandsBusy() && DuoOffer() != null)
             ImGui.TextDisabled("Free your hands to respond to the invitation.");
         if (s != null && s.Stage != DuoStage.Declined)
         {
             var label = DuoNames[(int)s.Kind];
             var other = s.Preview?.Reply;
-            if (other == null && remotes.TryGetValue(s.Peer, out var r) && SameDuo(s, r.Duo, syncUid)) other = r.Duo;
+            if (other == null && remotes.TryGetValue(s.Peer, out var r) && SameDuo(s, r.Duo, people.Uid())) other = r.Duo;
             if (other != null)
             {
                 var start = s.Stage == DuoStage.Playing ? s : other;
@@ -259,15 +286,15 @@ public sealed partial class Plugin
             if (textSize.X + 1.8f * em > size.X && ImGui.IsItemHovered()) PluginTip.Text(text);
             ImGui.SameLine();
             if (SettingsWindow.ActionButton("Stop##duo", Dalamud.Interface.FontAwesomeIcon.Stop, "Stop",
-                stopSize, false, SettingsWindow.Coral, selection)) StopDuo();
+                stopSize, false, SettingsWindow.Coral, selection)) Stop();
             if (ImGui.IsItemHovered()) PluginTip.Action(waiting ? "Cancel invitation" : "Stop pair emote");
         }
     }
-    private void DrawDuoMenu(Vector2 size, string query, OptionsWindow options, Settings mine, bool dev)
+    internal void DrawDuoMenu(Vector2 size, string query, OptionsWindow options, Settings mine, bool dev)
     {
         PanelHeading("Invitations", Dalamud.Interface.FontAwesomeIcon.UserFriends, ImGui.GetContentRegionAvail().X);
-        if (options.EmoteSwitch(ref mine.PairEmotes, ImGui.GetContentRegionAvail().X)) Save();
-        var shown = actorsShown;
+        if (options.EmoteSwitch(ref mine.PairEmotes, ImGui.GetContentRegionAvail().X)) consent.Save();
+        var shown = people.Shown();
         if (duoActor != null && Array.IndexOf(shown, duoActor) < 0) duoActor = null;
         var actor = duoActor;
         RemotePlayer? partner = null;
@@ -275,9 +302,9 @@ public sealed partial class Plugin
             foreach (var r in remotes.Values)
                 if (NearDuo(r) && (r.Uid == duoPeer || (duoPeer == null && r.Owner == Targets.Target?.Address))) partner = r;
         if (duoPeer == null && actor == null && partner == null)
-            actor = ActorOfMine(Targets.Target?.Address ?? 0) ?? ActorPicked() ?? (shown.Length == 1 ? shown[0] : null);
+            actor = people.OfMine(Targets.Target?.Address ?? 0) ?? people.Picked() ?? (shown.Length == 1 ? shown[0] : null);
         ImGui.SetNextItemWidth(size.X * 2 + ImGui.GetStyle().ItemSpacing.X);
-        var name = actor != null ? "Actor • " + actor.Label : partner == null ? "Choose pair or actor" : NameOf(partner.Owner);
+        var name = actor != null ? "Actor • " + actor.Label : partner == null ? "Choose pair or actor" : people.NameOf(partner.Owner);
         if (ImGui.BeginCombo("##duowho", name))
         {
             foreach (var a in shown)
@@ -285,19 +312,19 @@ public sealed partial class Plugin
                 {
                     duoPeer = null; partner = null; duoActor = actor = a; duoNote = "";
                 }
-            foreach (var r in remotes.Values) if (NearDuo(r) && ImGui.Selectable(NameOf(r.Owner) + "##" + r.Uid, r == partner))
+            foreach (var r in remotes.Values) if (NearDuo(r) && ImGui.Selectable(people.NameOf(r.Owner) + "##" + r.Uid, r == partner))
             {
                 duoActor = actor = null; duoPeer = r.Uid; partner = r; duoNote = "";
             }
             ImGui.EndCombo();
         }
-        var occupied = DuoHandsBusy() || DuoBusy();
+        var occupied = people.HandsBusy() || people.Busy();
         var problem = actor == null ? null : PreviewProblem(SelfActor()?.Address ?? 0, actor);
         if (actor != null) ImGui.TextColored(SettingsWindow.Teal, "Local preview • no invite");
         ImGui.TextDisabled(occupied ? "Free your hands first." : problem ?? "Face each other within arm's reach.");
         PlayChoice();
         PanelHeading("Pair emotes", Dalamud.Interface.FontAwesomeIcon.Hands, ImGui.GetContentRegionAvail().X);
-        ImGui.BeginDisabled((partner == null && actor == null) || problem != null || DuoOn || !config.Enabled || occupied || DuoOffer() != null);
+        ImGui.BeginDisabled((partner == null && actor == null) || problem != null || DuoOn || !settings().Enabled || occupied || DuoOffer() != null);
         var duoColumn = 0;
         for (int i = 0; i < DuoNames.Length; i++)
         {
@@ -316,7 +343,7 @@ public sealed partial class Plugin
                 else if (partner != null)
                 {
                     duoRefused.Remove(partner.Uid);   // (you're asking them now: theirs, sent at the same moment, may come through)
-                    duoState = new(partner.Uid, Random.Shared.Next(1, int.MaxValue), (DuoKind)i, DuoStage.Invite, DuoNow, PickPlay(), characterSign.Face);
+                    duoState = new(partner.Uid, Random.Shared.Next(1, int.MaxValue), (DuoKind)i, DuoStage.Invite, DuoNow, PickPlay(), people.Sign().Face);
                 }
             }
         }

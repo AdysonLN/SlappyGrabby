@@ -172,7 +172,7 @@ public sealed partial class Plugin {
 
     private void ApplyCharacterSigns(List<nint> recorded, float dt) {
         var self = SelfActor()?.Address ?? 0;
-        var local = CurrentDuo;
+        var local = pairEmotes.CurrentDuo;
         var selected = phoneUp ? phoneFaces.Sign : characterSign;
         bool HoldingPhone(nint who, RemotePlayer? remote) => who == self ? phoneUp : remote?.PhoneUp == true;
         bool Busy(nint who, int side, RemotePlayer? remote) =>
@@ -196,16 +196,16 @@ public sealed partial class Plugin {
                 if((choice.ActiveSides & (1 << side)) != 0 && !signArms.ContainsKey((who, side)) && !Busy(who, side, remote))
                     signArms[(who, side)] = new SignArm(side, choice) { PreviewActor = actor };
         }
-        BuildDuos(self, local, recorded, Busy);
+        pairEmotes.BuildDuos(self, local, recorded, Busy);
         SignChoice? Request(nint who, RemotePlayer? other) {
             var sign = who == self ? selected : phoneCrowd.PoseOf(who) is { } given && !CrowdBusy(who) ? given : other?.RaisedSign;
             if(HoldingPhone(who, other))
                 return sign != null && PhoneGesture(sign.Kind) && sign.ActiveSides == (1 << SignSideOf(who)) ? sign : null;
-            return SignOf(who) ?? sign;
+            return pairEmotes.SignOf(who) ?? sign;
         }
         if(config.Enabled) {
             Want(self, Request(self,null), null);
-            if(local?.Preview is { Actor: var actor } && SignOf(actor.Address) is { } pose)
+            if(local?.Preview is { Actor: var actor } && pairEmotes.SignOf(actor.Address) is { } pose)
                 Want(actor.Address, pose, null, actor);
             foreach(var r in remotes.Values) Want(r.Owner, Request(r.Owner,r), r);
             foreach(var one in phoneCrowd.Looking) if(one.Sign.Kind != Gesture.None) { var pair = RemoteFor(one.Who); Want(one.Who, Request(one.Who, pair), pair); }
@@ -220,7 +220,7 @@ public sealed partial class Plugin {
             if(!ObjectAlive(who)) { signArms.Remove(key); continue; }
             var arm = signArms[key];
             // An actor slot can be reused while its previous gesture is fading out.
-            if(arm.PreviewActor is { } owner && !PreviewActorReady(owner)) { signArms.Remove(key); continue; }
+            if(arm.PreviewActor is { } owner && !pairEmotes.PreviewActorReady(owner)) { signArms.Remove(key); continue; }
             var request = Request(who, remote);
             // Another controller owns this hand. Don't ease over its writes.
             if(Busy(who, side, remote) || !SignAllowed(who, arm.Choice.Kind)) { signArms.Remove(key); continue; }
@@ -296,12 +296,12 @@ public sealed partial class Plugin {
             if(eyes != null || mouth != null)
                 ExpressionNotice(wide, eyes != null && mouth != null && eyes != mouth ? "Combined face active" : "Face active: " + (eyes ?? mouth)!.Style.Name,
                     "Lowering hands keeps your idle face.\nChoose None in Face to clear it.");
-            plugin.DuoStatus(wide, thin, PanelSelection);
+            plugin.pairEmotes.DuoStatus(wide, thin, PanelSelection);
             var tab = new Vector2(half, size.Y);
             if(Toggle("##gestures", FontAwesomeIcon.HandPaper, "Gestures", tab, !pairs)) pairs = false;
             ImGui.SameLine();
             if(Toggle("##pairemotes", FontAwesomeIcon.UserFriends, "Pair Emotes", tab, pairs)) pairs = true;
-            if(pairs && plugin.DuoNote is { Length: > 0 } note)
+            if(pairs && plugin.pairEmotes.DuoNote is { Length: > 0 } note)
                 ExpressionNotice(wide, "Pair Emotes", note);
             ImGui.SetNextItemWidth(wide);
             var filtered = pairs ? ImGui.InputTextWithHint("##pairsearch", "Search...", ref pairSearch, 64)
@@ -351,7 +351,7 @@ public sealed partial class Plugin {
             var listTop = ImGui.GetCursorPosY();
             if(ImGui.BeginChild(pairs ? "##pairlist" : "##signlist", new Vector2(wide, ListHeight()), false)) {
                 if(filtered) ImGui.SetScrollY(0);
-                if(pairs) plugin.DrawDuoMenu(size, query, plugin.optionsWindow, config, plugin.IsDev());
+                if(pairs) plugin.pairEmotes.DrawDuoMenu(size, query, plugin.optionsWindow, config, plugin.IsDev());
                 else {
                     Group("One hand", FontAwesomeIcon.HandPointer, Gesture.Wave, Gesture.MiddleFinger);
                     Group("Two hands", FontAwesomeIcon.Hands, Gesture.Heart, Gesture.Prayer);
@@ -383,9 +383,9 @@ public sealed partial class Plugin {
             PanelOutline(false);
             ImGui.EndDisabled();
             ImGui.SameLine();
-            ImGui.BeginDisabled(kind == Gesture.None && !plugin.DuoOn);
+            ImGui.BeginDisabled(kind == Gesture.None && !plugin.pairEmotes.DuoOn);
             if(OptionsWindow.ToolButton("Lower hands", FontAwesomeIcon.HandPaper, half, SettingsWindow.Coral)) {
-                plugin.StopDuo();
+                plugin.pairEmotes.Stop();
                 if(PairedSign(kind) || SuggestiveSign(kind)) height = width = reach = tilt = 0;
                 kind = Gesture.None;
             }

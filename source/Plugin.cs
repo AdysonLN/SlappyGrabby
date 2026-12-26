@@ -60,6 +60,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     internal readonly Window tuningWindow;
     internal readonly CharacterStatus characterStatus;
     private readonly HonorificTitle honorificTitle;
+    private readonly PairEmotes pairEmotes;
     internal readonly Scene scene;
     private readonly Names names;
     private readonly SkinNow skinNow, ghostSkin;
@@ -339,6 +340,12 @@ public sealed partial class Plugin : IDalamudPlugin {
         signsWindow = new SignsWindow(this);
         windows.AddWindow(signsWindow);
         characterStatus = new CharacterStatus(mainConfig, remotes, RemoteFor, HiddenForClone);
+        pairEmotes = new PairEmotes(leaning, remotes, () => config, new() {
+            Uid = () => syncUid, Sign = () => characterSign, Busy = DuoBusy, HandsBusy = DuoHandsBusy, NameOf = NameOf,
+            Shown = () => actorsShown, OfMine = ActorOfMine, Picked = ActorPicked, ActorHeld = DuoActorHeld
+        }, new() {
+            Authorized = DuoAuthorized, AutoPref = AutoPrefForUid, MakeAutoPref = AutoPrefMakeForUid, Ask = ConsentPrompt, Save = Save
+        });
         stateOut = MakeStateOut();
         windows.AddWindow(characterStatus.Window = new StatusWindow(this, mainConfig, characterStatus));
         honorificTitle = new HonorificTitle(mainConfig, () => PluginHere(Honorific).State == PluginState.Running, () => SelfLalafell);
