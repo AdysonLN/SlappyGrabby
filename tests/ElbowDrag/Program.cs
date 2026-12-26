@@ -267,6 +267,17 @@ internal static class Program {
         Check("the left button lets go even with the right still down", mouse.Dragging == null && mouse.TryTake(sign));
         mouse.Gone(sign.Who);
         Check("the drag ends when the actor goes away", mouse.Dragging == null);
+
+        var hand = new MouseOwner.Handle(MouseOwner.Kind.Sign, sign.Who, sign.Side);
+        var crowd = hand with { Who = 20 };
+        Check("turning a sign hand keeps its elbow free of edits", mouse.TryTake(hand, right: true) && !mouse.TryTake(sign) && mouse.Right);
+        Check("only that hand takes its starting pose, once", !mouse.TakeFirstMove(crowd) && mouse.TakeFirstMove(hand) && !mouse.TakeFirstMove(hand));
+        mouse.End(MouseOwner.Kind.Sign);
+        Check("changing signs starts the next hand afresh", mouse.TryTake(crowd) && !mouse.Right && mouse.TakeFirstMove(crowd));
+        mouse.End(MouseOwner.Kind.Sign);
+        mouse.TryTake(sign);
+        mouse.End(MouseOwner.Kind.Sign);
+        Check("closing the sign editor leaves an elbow drag alone", mouse.Owns(sign));
     }
 
     private static int Main() {
