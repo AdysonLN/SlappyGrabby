@@ -67,7 +67,7 @@ public sealed partial class Plugin {
         return rig.Carry = made;
     }
 
-    internal sealed class CarryScratch {
+    private sealed class CarryScratch {
         public hkQsTransformf[] Starts = Array.Empty<hkQsTransformf>();
         public Quaternion[] Rest = Array.Empty<Quaternion>(), StartTurn = Array.Empty<Quaternion>(), StartDelta = Array.Empty<Quaternion>(),
             NewDelta = Array.Empty<Quaternion>(), NewTurn = Array.Empty<Quaternion>(), PureDelta = Array.Empty<Quaternion>();
@@ -577,7 +577,7 @@ public sealed partial class Plugin {
                         var skin = d.NewAt[on] + Vector3.Transform(fit.At[side] + fit.Out[side] * (CarryPalmDeep * dUnit), d.NewDelta[on]);
                         var world = cAt + Vector3.Transform(skin * cScale, cTurn);
                         var faces = Vector3.Transform(Vector3.Transform(Vector3.Transform(fit.Out[side], d.NewDelta[on]), cTurn), toCarrier);   // (the skin's facing there, in the carrier's own axes)
-                        CarryReach(kPose, kBody, k, kInfo, kCount, side, Vector3.Transform(world - kAt, toCarrier) / kScale, faces, c.Weight, side);
+                        CarryReach(kPose, kBody, k.Touched, kInfo, kCount, side, Vector3.Transform(world - kAt, toCarrier) / kScale, faces, c.Weight, side);
                         reached = true;
                     }
                     if(reached) CarryFinish(c.Carrier, kPose, kBody, k, kCount, true);
@@ -592,7 +592,7 @@ public sealed partial class Plugin {
                         var world = kAt + Vector3.Transform(skin * kScale, kTurn);
                         var faces = Vector3.Transform(Vector3.Transform(Vector3.Transform(fit.Out[which], turned), kTurn), toModel);
                         // (onto the shoulders, a long way from where the pose has the arms - round the back: let to go all that way)
-                        CarryReach(dPose, dBody, d, dInfo, dCount, side, Vector3.Transform(world - cAt, toModel) / cScale, faces, c.Weight, which, CarryReachMost);
+                        CarryReach(dPose, dBody, d.Touched, dInfo, dCount, side, Vector3.Transform(world - cAt, toModel) / cScale, faces, c.Weight, which, CarryReachMost);
                     }
                 }
                 CarryFinish(c.Carried, dPose, dBody, d, dCount);
@@ -612,18 +612,19 @@ public sealed partial class Plugin {
     }
 
     private readonly HashSet<nint> carryAfterKissSeen = new();
+    private readonly HashSet<int> carryAfterKissTouched = new();
     private hkQsTransformf[] carryAfterKissWas = Array.Empty<hkQsTransformf>();
 
     /// <summary>After a kiss bent either of a carrying two (done after the carry in the frame): each holding hand reaches
     /// again for its spot on the other, as the bodies are now - the carried one's hands left on the air where the
     /// carrier's shoulder had been, the carrier's hand off their body.</summary>
-    private unsafe void CarryHandsAfterKiss(HashSet<nint> moved) {
-        if(moved.Count == 0 || scene.Carries.Count == 0) return;
+    private unsafe void CarryHandsAfterKiss(IReadOnlySet<nint> moved, HashSet<nint> changed) {
         carryAfterKissSeen.Clear();
         foreach(var c in scene.Carries) {
             if(c.Weight <= 0.001f || c.Drag || !c.Loose || c.Kind < 0 || c.Kind >= CarryData.Poses.Length || c.Carrier == c.Carried) continue;
             var first = carryAfterKissSeen.Add(c.Carrier);   // (carrying more than one: the hands are the first one's)
-            if(!moved.Contains(c.Carrier) && !moved.Contains(c.Carried)) continue;
+            // (one just moved can be carrying the next)
+            if(!moved.Contains(c.Carrier) && !moved.Contains(c.Carried) && !changed.Contains(c.Carrier) && !changed.Contains(c.Carried)) continue;
             var fit = c.Fit != null && c.Fit.Kind == c.Kind && CarryData.ByGrab[c.Kind] ? c.Fit : null;
             if(fit == null || !ObjectAlive(c.Carrier) || !ObjectAlive(c.Carried)) continue;
             if(!Root(c.Carrier, out var kAt, out var kTurn, out var kScale) || !Root(c.Carried, out var cAt, out var cTurn, out var cScale)) continue;
@@ -640,8 +641,6 @@ public sealed partial class Plugin {
             var toModel = Quaternion.Inverse(cTurn);
             // the carrier's, onto the carried one
             if(first) {
-                var s = carryScratchCarrier;
-                s.Touched.Clear();
                 Snapshot(kPose, kCount);
                 for(var side = 0; side < 2; side++) {
                     if(fit.Joint[side].Length == 0 || !dInfo.Named.TryGetValue(fit.Joint[side], out var on) || on >= dCount) continue;
@@ -651,14 +650,12 @@ public sealed partial class Plugin {
                     var skin = onAt + Vector3.Transform(fit.At[side] + fit.Out[side] * (CarryPalmDeep * dUnit), turned);
                     var world = cAt + Vector3.Transform(skin * cScale, cTurn);
                     var faces = Vector3.Transform(Vector3.Transform(Vector3.Transform(fit.Out[side], turned), cTurn), toCarrier);
-                    CarryReach(kPose, kBody, s, kInfo, kCount, side, Vector3.Transform(world - kAt, toCarrier) / kScale, faces, c.Weight);
+                    CarryReach(kPose, kBody, carryAfterKissTouched, kInfo, kCount, side, Vector3.Transform(world - kAt, toCarrier) / kScale, faces, c.Weight);
                 }
-                CarryAfterKissNote(c.Carrier, kPose, kBody, s, kCount);
+                if(CarryAfterKissNote(kPose, kBody, kCount)) changed.Add(c.Carrier);
             }
             // the carried one's, onto the carrier - as the carrier is now
             {
-                var s = carryScratchCarried;
-                s.Touched.Clear();
                 Snapshot(dPose, dCount);
                 for(var side = 0; side < 2; side++) {
                     var which = 2 + side;
@@ -669,13 +666,14 @@ public sealed partial class Plugin {
                     var skin = onAt + Vector3.Transform(fit.At[which] + fit.Out[which] * (CarryRestDeepOf(c.Kind) * c.Size), turned);
                     var world = kAt + Vector3.Transform(skin * kScale, kTurn);
                     var faces = Vector3.Transform(Vector3.Transform(Vector3.Transform(fit.Out[which], turned), kTurn), toModel);
-                    CarryReach(dPose, dBody, s, dInfo, dCount, side, Vector3.Transform(world - cAt, toModel) / cScale, faces, c.Weight, -1, CarryReachMost);
+                    CarryReach(dPose, dBody, carryAfterKissTouched, dInfo, dCount, side, Vector3.Transform(world - cAt, toModel) / cScale, faces, c.Weight, -1, CarryReachMost);
                 }
-                CarryAfterKissNote(c.Carried, dPose, dBody, s, dCount);
+                if(CarryAfterKissNote(dPose, dBody, dCount)) changed.Add(c.Carried);
             }
         }
 
         void Snapshot(hkaPose* pose, int count) {
+            carryAfterKissTouched.Clear();
             if(carryAfterKissWas.Length < count) carryAfterKissWas = new hkQsTransformf[count];
             for(var i = 0; i < count; i++) { var b = BoneAt(pose, i, hkaPose.PropagateOrNot.DontPropagate); if(b != null) carryAfterKissWas[i] = *b; }
         }
@@ -683,17 +681,16 @@ public sealed partial class Plugin {
 
     /// <summary>The arms moved again after the kiss: noted (what the game had stays what it was), and the kiss's note
     /// of these bones taken along, so its pose is measured from here next frame.</summary>
-    private unsafe void CarryAfterKissNote(nint actor, hkaPose* pose, Body body, CarryScratch s, int count) {
-        if(s.Touched.Count == 0) return;
-        foreach(var index in s.Touched) {
+    private unsafe bool CarryAfterKissNote(hkaPose* pose, Body body, int count) {
+        if(carryAfterKissTouched.Count == 0) return false;
+        foreach(var index in carryAfterKissTouched) {
             if(index < 0 || index >= count) continue;
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null) continue;
             var basis = body.Last.TryGetValue(index, out var had) && had.Valid && Same(carryAfterKissWas[index], had.Result) ? had.Base : carryAfterKissWas[index];
             body.Last[index] = new Written { Valid = true, Base = basis, Result = *bone };
         }
-        kissDone.Add(actor);
-        s.Touched.Clear();
+        return true;
     }
 
     private const float CarryPalmDeep = 0.018f;   // (how far off the skin the middle of a holding palm sits, metres of the pose's)
@@ -707,7 +704,7 @@ public sealed partial class Plugin {
     /// till the palm's middle is there, the hand turned so the palm lies on the skin (facing against the skin's own
     /// facing), and the palm put back on the spot. A hand only ever has a little way to go from where the pose has it -
     /// the body's been seated on the hands already: a spot a long way off is a wrong one, and that hand stays as it is.</summary>
-    private unsafe void CarryReach(hkaPose* pose, Body body, CarryScratch s, CarrySkeleton info, int count, int side, Vector3 palmTo, Vector3 skinOut, float w, int slot = -1, float most = CarryReachMost) {
+    private unsafe void CarryReach(hkaPose* pose, Body body, HashSet<int> touched, CarrySkeleton info, int count, int side, Vector3 palmTo, Vector3 skinOut, float w, int slot = -1, float most = CarryReachMost) {
         var n = SideName[side];
         if(!info.Named.TryGetValue("j_ude_a_" + n, out var upper) || !info.Named.TryGetValue("j_ude_b_" + n, out var fore) || !info.Named.TryGetValue("j_te_" + n, out var hand)) return;
         if(upper >= count || fore >= count || hand >= count) return;
@@ -719,7 +716,7 @@ public sealed partial class Plugin {
         if(!float.IsFinite(off.X) || !float.IsFinite(off.Y) || !float.IsFinite(off.Z) || arm < 0.05f || off.Length() > most * arm) return;
         w = Math.Clamp(w, 0f, 1f);
         var goal = palmNow + off * w;
-        CarryReachOnce(pose, body, s.Touched, upper, fore, hand, side, goal);
+        CarryReachOnce(pose, body, touched, upper, fore, hand, side, goal);
         // the palm turned onto the skin - never round by more than 75 degrees (a facing that far out is a wrong one)
         if(skinOut.LengthSquared() > 0.25f && handPoser.PalmNormal(body, pose, side, out var facing, out _, out _) && Read(pose, hand, out var wristNow, out _)) {
             var onto = -Vector3.Normalize(skinOut);
@@ -728,8 +725,8 @@ public sealed partial class Plugin {
             if(angle > 0.02f && float.IsFinite(angle)) {
                 var turn = Quaternion.Slerp(Quaternion.Identity, FromTo(facing, onto), w * MathF.Min(1f, mostTurn / angle));
                 if(float.IsFinite(turn.W) && float.IsFinite(turn.X)) {
-                    RotateSubtree(body, pose, hand, wristNow, turn, s.Touched);
-                    CarryReachOnce(pose, body, s.Touched, upper, fore, hand, side, goal);   // (...which took the palm's middle off its spot: back onto it)
+                    RotateSubtree(body, pose, hand, wristNow, turn, touched);
+                    CarryReachOnce(pose, body, touched, upper, fore, hand, side, goal);   // (...which took the palm's middle off its spot: back onto it)
                 }
             }
         }

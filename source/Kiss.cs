@@ -521,7 +521,14 @@ public sealed partial class Plugin {
         using(Time("kiss: stances held")) { HandsBowsLeft(); KissStancesHold(); }
         HeadTrace("legs");
         using(Time("kiss: phones after")) ApplyPhonesLate();
-        using(Time("kiss: hands after")) { CarryHandsAfterKiss(kissDone); HandsAfterKiss(); }
+        using(Time("kiss: hands after")) {
+            if(kissDone.Count > 0 && scene.Carries.Count > 0) {
+                using var lent = Spare.Set(out HashSet<nint> changed);
+                try { CarryHandsAfterKiss(kissDone, changed); }
+                finally { foreach(var who in changed) kissDone.Add(who); }   // (keep the ones done even if a later pair failed)
+            }
+            HandsAfterKiss();
+        }
         HeadTrace("hands-after");
         using(Time("kiss: record")) KissRecord();
     }
