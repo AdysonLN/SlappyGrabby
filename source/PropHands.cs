@@ -121,10 +121,10 @@ public sealed partial class Plugin {
         if(rpArms.Count == 0) return;
         using var lent = Spare.List(rpArms, out var now);
         foreach(var (key, arm) in now)
-            if(arm.Weight <= 0 && !leans.ContainsKey(key) && props.Held(key.Who, key.Side) == null && RpHelped(key.Who, key.Side, true) == null) rpArms.Remove(key);
+            if(arm.Weight <= 0 && LeanOf(key.Who, key.Side) == null && props.Held(key.Who, key.Side) == null && RpHelped(key.Who, key.Side, true) == null) rpArms.Remove(key);
     }
 
-    private bool RpArmsAny => rpArms.Count > 0 || leans.Count > 0;
+    private bool RpArmsAny => rpArms.Count > 0 || LeanAny;
 
     /// <summary>How far up that hand is with what it has, 0 to 1. Null: it isn't one of these.</summary>
     private float? RpArmWeight(nint who, int side) => rpArms.TryGetValue((who, side), out var arm) ? arm.Weight : null;
@@ -135,7 +135,7 @@ public sealed partial class Plugin {
 
     private void RpArmOwners(HashSet<nint> owners) {
         foreach(var key in rpArms.Keys) owners.Add(key.Who);
-        foreach(var key in leans.Keys) owners.Add(key.Who);
+        LeanOwners(owners);
     }
 
     /// <summary>Something went wrong with one's props: their arms are the game's again.</summary>
@@ -143,7 +143,7 @@ public sealed partial class Plugin {
         for(var side = 0; side < 2; side++) {
             // (made ready to be posed already: not left straight out to the side)
             if(rpArms.TryGetValue((who, side), out var arm)) try { RpArmBack(who, arm); } catch(Exception) { }
-            leans.Remove((who, side));
+            LeanForget(who, side);
         }
     }
 
@@ -154,28 +154,28 @@ public sealed partial class Plugin {
 
     /// <summary>(The bone update, the scene a moment on) every arm of these.</summary>
     /// <param name="posed">Who's had one posed.</param>
-    private void RpPoseArms(PropScene scene, List<nint> posed) {
+    private void RpPoseArms(PropScene scene, PropSight sight, List<nint> posed) {
         // (a hand over what stands there: down to it with them)
         foreach(var to in scene.Reaches) {
             standing.Reaches((nint)to.Actor, RpSide(to.Side), to.Wrist);
-            if(SelfActor()?.Address == (nint)to.Actor) leanLooks = Math.Max(leanLooks, Environment.TickCount64 - 250);
+            if(SelfActor()?.Address == (nint)to.Actor) LeanReached();
         }
         using var lent3 = Spare.List(rpArms, out var now3);
         foreach(var (key, arm) in now3) try {
             if(!rpArms.ContainsKey(key)) continue;         // (their other one failed: put away)
-            RpPoseWish(key, arm, RpWishFor(scene, key), posed);
+            RpPoseWish(key, arm, RpWishFor(scene, sight, key), posed);
         } catch(Exception ex) { props.PutOff(key.Who, ex); }
     }
 
-    private RpHandWish RpWishFor(PropScene scene, (nint Who, int Side) key) {
+    private RpHandWish RpWishFor(PropScene scene, PropSight sight, (nint Who, int Side) key) {
         var item = props.Held(key.Who, key.Side);
         // (that hand's on someone now: what it had is out of the way, and there again after)
         var stowed = item is { Going: false, P.Mouth: false } && RpStowed(key.Who, key.Side);
         if(stowed && item!.P.Busy) scene.Break(item.P.Id);
         // (round a flame, whatever's its own; else its own; else on what's in the other)
         var helps = RpHelped(key.Who, key.Side, item == null);
-        var lean = item == null && helps == null && leans.TryGetValue(key, out var onIt) ? onIt : null;
-        var unseen = propsFrame.Sight.Unseen(key.Who);
+        var lean = item == null && helps == null ? LeanOf(key.Who, key.Side) : null;
+        var unseen = sight.Unseen(key.Who);
         var past = item == null && helps == null && lean == null && !unseen ? RpFollows(key.Who, key.Side) : null;
         return new(item, helps, lean, past, stowed, unseen);
     }
@@ -268,7 +268,7 @@ public sealed partial class Plugin {
             var held = props.Held(who, side);
             if(!rpArms.TryGetValue((who, side), out var arm)) {
                 arm = new RpArm();
-                if(held != null || !posing || RpHelped(who, side, true) != null || leans.ContainsKey((who, side))) rpArms[(who, side)] = arm;
+                if(held != null || !posing || RpHelped(who, side, true) != null || LeanOf(who, side) != null) rpArms[(who, side)] = arm;
             }
             arm.Has = held != null;
             // (a hand doing something else - a sign, a grab, the phone: the prop stays in it, the arm's theirs)
@@ -296,7 +296,7 @@ public sealed partial class Plugin {
         var mouth = RpMeasureMouth(who, posing, body, pose, head, headAt, headTurn, drawn, out var corner);
         try {
             props.SceneNow().Track(who, new ActorPose(mouth.Lips, grips[1], grips[0], shoulders[1], shoulders[0], Math.Clamp(reach, .05f, 9f), Quaternion.Normalize(rootTurn * heading),
-                pockets[1], pockets[0], hips, mouth.Seam ?? default, mouth.Hang, corner, rpRooms.GetValueOrDefault(who), rootScale.Y));
+                pockets[1], pockets[0], hips, mouth.Seam ?? default, mouth.Hang, corner, RpRoomFor(who), rootScale.Y));
         } catch(ArgumentException) { return false; }
         return true;
     }
@@ -390,6 +390,14 @@ public sealed partial class Plugin {
     }
 
     private readonly Dictionary<long, RpEditSeen> rpEditsTheirs = new();
+
+    private void RpForgetEdit(long id) => rpEditsTheirs.Remove(id);
+
+    /// <summary>A new hold starts where they have it. After that the hand follows their changes.</summary>
+    private void RpEditFrom(long id, SignEditData edit) {
+        if(rpEditsTheirs.TryGetValue(id, out var seen)) seen.Goal = edit;
+        else rpEditsTheirs[id] = new RpEditSeen(edit);
+    }
 
     private const float RpRollStep = 10 * MathF.PI / 180;
     private const float RpTucked = 28 * MathF.PI / 180;

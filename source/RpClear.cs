@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Numerics;
+using System.Runtime.InteropServices;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using SlappyProps;
 
@@ -23,6 +24,9 @@ namespace SlappyProps {
 
         /// <summary>How far they come out ahead between those heights (metres, off the middle of the shoulders).</summary>
         internal float Ahead(float low, float high, float scale) => scale <= 0 ? 0 : Most(Front, low / scale, high / scale) * scale;
+
+        /// <summary>How far out to that side, in the model's own size.</summary>
+        internal float Wide(int side, float low, float high) => Most(side == 0 ? Left : Right, low, high);
 
         /// <summary>Where something held there is to be, to be clear of them (metres, off the middle of the shoulders). side: ahead of them
         /// (-1), or off their left (0) or right (1).</summary>
@@ -49,7 +53,8 @@ namespace GrabbySlappy {
         private readonly ConcurrentDictionary<nint, BodyRoom> rpRooms = ByAddress.Shared<BodyRoom>();
         private readonly Dictionary<nint, long> rpBulkAt = ByAddress.Map<long>();
         private readonly List<(Vector3 Model, Vector3 Normal, ZoneKind Kind)> rpRoomSkin = new();
-        private readonly List<SkinVertex> rpRoomOf = new();
+
+        private BodyRoom? RpRoomFor(nint who) => rpRooms.GetValueOrDefault(who);
 
         /// <summary>Held ahead of them on a hand (-1), down at their side (1); neither: 0.</summary>
         internal static int RpBulky(PropRig rig) => rig.Box.Length != 6 ? 0 : rig.Kind switch { "box" or "ashtray" or "gift" => -1, "crate" or "purse" or "dumbbell" or "towel" or "ball" => 1, _ => 0 };
@@ -73,20 +78,30 @@ namespace GrabbySlappy {
             }
         }
 
-        private void RpRoomOf(nint who, SkinCloud cloud) {
+        /// <summary>The points for one measure, good until the next. Both the room for a prop and the torso under a towel go by the chest.</summary>
+        private ReadOnlySpan<(Vector3 Model, Vector3 Normal, ZoneKind Kind)> RpRoomPoints(nint who, SkinCloud cloud, Func<SkinVertex, bool> keep, out Vector3 middle, out Quaternion back) {
+            middle = default;
+            back = default;
             var body = BodyFor(who);
             if(!CurrentTransform(who, body, "j_ude_a_l", out var left, out _, out _) || !CurrentTransform(who, body, "j_ude_a_r", out var right, out _, out _) ||
-               !CurrentTransform(who, body, "j_sebo_c", out _, out var chest, out _) || !cloud.Rest.TryGetValue("j_sebo_c", out var rest)) return;
+               !CurrentTransform(who, body, "j_sebo_c", out _, out var chest, out _) || !cloud.Rest.TryGetValue("j_sebo_c", out var rest) ||
+               !SkinPointsNow(who, cloud, rpRoomSkin, keep: keep)) return default;
+            back = Quaternion.Inverse(Quaternion.Normalize(chest * Quaternion.Inverse(rest.Turn)));
+            middle = (left + right) / 2;
+            return CollectionsMarshal.AsSpan(rpRoomSkin);
+        }
+
+        private void RpRoomOf(nint who, SkinCloud cloud) {
             static bool Leg(SkinVertex v) => v.PartBone.StartsWith("j_asi_a", StringComparison.Ordinal) || v.PartBone.StartsWith("j_asi_b", StringComparison.Ordinal) || v.PartBone.StartsWith("j_kosi", StringComparison.Ordinal) || v.Area is TouchArea.Hips or TouchArea.Legs;
-            if(!SkinPointsNow(who, cloud, rpRoomSkin, which: rpRoomOf, keep: v => v.Kind is ZoneKind.Breasts or ZoneKind.Belly or ZoneKind.Body or ZoneKind.Thighs or ZoneKind.Butt || v.Kind == ZoneKind.Skin && Leg(v))) return;
-            var back = Quaternion.Inverse(Quaternion.Normalize(chest * Quaternion.Inverse(rest.Turn)));
-            var middle = (left + right) / 2;
+            static bool Keep(SkinVertex v) => v.Kind is ZoneKind.Breasts or ZoneKind.Belly or ZoneKind.Body or ZoneKind.Thighs or ZoneKind.Butt || v.Kind == ZoneKind.Skin && Leg(v);
+            var points = RpRoomPoints(who, cloud, Keep, out var middle, out var back);
+            if(points.IsEmpty) return;
             var room = new BodyRoom();
-            for(var i = 0; i < rpRoomSkin.Count; i++) {
-                var at = Vector3.Transform(rpRoomSkin[i].Model - middle, back);
+            foreach(var point in points) {
+                var at = Vector3.Transform(point.Model - middle, back);
                 var bin = BodyRoom.Bin(at.Y);
                 if(bin is < 0 or >= BodyRoom.Bins || !float.IsFinite(at.X + at.Z)) continue;
-                if(rpRoomSkin[i].Kind is ZoneKind.Breasts or ZoneKind.Belly or ZoneKind.Body) room.Front[bin] = MathF.Max(room.Front[bin], at.Z);
+                if(point.Kind is ZoneKind.Breasts or ZoneKind.Belly or ZoneKind.Body) room.Front[bin] = MathF.Max(room.Front[bin], at.Z);
                 else if(MathF.Abs(at.Z) < .24f) {
                     room.Left[bin] = MathF.Max(room.Left[bin], at.X);
                     room.Right[bin] = MathF.Max(room.Right[bin], -at.X);

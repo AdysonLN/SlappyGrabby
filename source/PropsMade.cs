@@ -30,7 +30,7 @@ public sealed partial class Plugin {
             looseModels.LooseDrop((nint)item.P.Owner, item.Slot);
             drinkColour.Forget(item.P.Id);
             rpStands.Remove(item.P.Id);
-            rpEditsTheirs.Remove(item.P.Id);
+            RpForgetEdit(item.P.Id);
             if(rpPlacing == item.P.Id) rpPlacing = 0;
         };
         props.Clearing += () => { RpTumbleStops(); RpWrecksClear(); };

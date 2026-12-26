@@ -187,7 +187,7 @@ public sealed partial class Plugin {
         var (had, was) = ((nint)item.P.Owner, item.Slot);
         if(slot == 0 || !scene.PassOn(item.P.Id, to, RpHand(side))) return false;
         looseModels.LooseMoves((had, was), (to, slot));
-        rpEditsTheirs.Remove(item.P.Id);
+        RpForgetEdit(item.P.Id);
         if(rpHeldOn == item.P.Id) rpHeldOn = 0;
         if(rpPlacing == item.P.Id) rpPlacing = 0;
         (item.Slot, item.Near, item.Lent, item.Auto, item.Going, item.PutBy, item.Left) = (slot, true, false, false, false, -1, 0);
@@ -208,7 +208,7 @@ public sealed partial class Plugin {
                 if(item == null || item.From == remote.Uid || item.P.Type != said.Type || !item.Shown || !RpNewer((said.Touched, said.Host), (item.Touched, item.Host)) || !RpStill(said.Key, said.Touched, said.Host)) continue;
                 if(props.Held(remote.Owner, said.Side) != null || !RpPassOn(item, remote.Owner, said.Side)) continue;
                 (item.From, item.Theirs, item.Said, item.Touched, item.Host) = (remote.Uid, said.Number, said.Doing >= 0 ? said.Said - 1 : said.Said, said.Touched, said.Host);
-                rpEditsTheirs[item.P.Id] = new RpEditSeen(said.Edit);
+                RpEditFrom(item.P.Id, said.Edit);
                 rpTheirs[(remote.Uid, said.Number)] = item;
                 if(rpTaking?.Id == item.P.Id) rpTaking = null;
             }

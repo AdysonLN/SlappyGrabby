@@ -18,7 +18,7 @@ internal sealed class PropsFrame {
     /// <param name="Posed">...and what's in the hands too, now.</param>
     /// <param name="Up">How far up that hand is with what it has. Null: it isn't.</param>
     /// <param name="Stowed">That hand's on someone, what it had is out of the way.</param>
-    internal sealed record Hands(Action Idle, Func<bool> Any, Action<HashSet<nint>> Owners, Func<nint, bool> Track, Action Edits, Action<PropScene, List<nint>> Pose, Action<List<nint>> Posed, Func<nint, int, float?> Up, Func<nint, int, bool> Stowed);
+    internal sealed record Hands(Action Idle, Func<bool> Any, Action<HashSet<nint>> Owners, Func<nint, bool> Track, Action Edits, Action<PropScene, PropSight, List<nint>> Pose, Action<List<nint>> Posed, Func<nint, int, float?> Up, Func<nint, int, bool> Stowed);
     /// <summary>What you've asked of them. (6.4j; what was put down and walked away from 6.4o)</summary>
     /// <param name="Step">What waits its turn, a moment on.</param>
     /// <param name="ComesOut">One in a pack that's to be taken out of it yet.</param>
@@ -137,7 +137,7 @@ internal sealed class PropsFrame {
         hands.Edits();
         scene.Tick(clock.Elapsed.TotalSeconds);
         using var lent2 = Spare.List(out List<nint> posed);
-        hands.Pose(scene, posed);
+        hands.Pose(scene, Sight, posed);
         lastDtRp = Math.Clamp(lastDt, 0, .1f);
         // (a hand that's down again: what it had's put away)
         using var lentGone = Spare.List(out List<long> gone);

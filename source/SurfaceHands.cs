@@ -85,6 +85,12 @@ public sealed partial class Plugin {
     private long leanPutAt, leanTriedAt;
     private int leanTries = -1;                                  // (the hand whose button's down, not on anything yet)
 
+    private bool LeanAny => leans.Count > 0;
+    private LeanHand? LeanOf(nint who, int side) => leans.GetValueOrDefault((who, side));
+    private void LeanOwners(HashSet<nint> owners) { foreach(var key in leans.Keys) owners.Add(key.Who); }
+    private void LeanForget(nint who, int side) => leans.Remove((who, side));
+    private void LeanReached() => leanLooks = Math.Max(leanLooks, Environment.TickCount64 - 250);
+
     // ---- what's there
 
     /// <summary>Each place's facing, by those round it, toward the eye.</summary>

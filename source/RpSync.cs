@@ -128,7 +128,7 @@ public sealed partial class Plugin {
         foreach(var remote in remotes.Values) for(var i = 0; i < remote.RpProps.Count; i++) rpSaidOf.TryAdd((remote.Uid, remote.RpProps[i].Number), i);
         using var lentAll = Spare.List(props.All, out var all);
         foreach(var item in all)
-            if(item.From.Length > 0) if(!remotes.TryGetValue(item.From, out var from) || from.Owner != item.P.Owner || !rpSaidOf.TryGetValue((item.From, item.Theirs), out var on) || from.RpProps[on] is var s && !(s.Type == item.P.Type && RpStill(s.Key, s.Touched, s.Host))) { rpEditsTheirs.Remove(item.P.Id); props.LetGo(item.P.Id); }
+            if(item.From.Length > 0) if(!remotes.TryGetValue(item.From, out var from) || from.Owner != item.P.Owner || !rpSaidOf.TryGetValue((item.From, item.Theirs), out var on) || from.RpProps[on] is var s && !(s.Type == item.P.Type && RpStill(s.Key, s.Touched, s.Host))) { RpForgetEdit(item.P.Id); props.LetGo(item.P.Id); }
         rpTheirs.Clear();
         foreach(var one in props.All) if(one.From.Length > 0 && !one.Going) rpTheirs[(one.From, one.Theirs)] = one;
         foreach(var remote in remotes.Values) {
@@ -153,7 +153,7 @@ public sealed partial class Plugin {
                 p.GoesBack = tells.Back && p.AsGripped != null;
                 scene.Make(p.Id, tells.Made > 0, tells.Made > 1);
                 if(p.Rig.Kind == "pack") p.Brought = said.Lit;
-                if(rpEditsTheirs.TryGetValue(p.Id, out var edits)) edits.Goal = said.Edit; else rpEditsTheirs[p.Id] = new RpEditSeen(said.Edit);
+                RpEditFrom(p.Id, said.Edit);
                 item.Life = said.Life;
                 if(p.Lips != said.Lips) scene.SetLips(p.Owner, p.Id, said.Lips);
                 if(p.IceOn != said.Ice) scene.SetIce(p.Owner, p.Id, said.Ice);

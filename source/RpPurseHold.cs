@@ -64,9 +64,9 @@ public sealed partial class Plugin {
 
     /// <summary>Out to the side far enough for it to hang beside them, not in them.</summary>
     private Vector3 RpPurseClear(nint who, int side, Prop p, Vector3 put, float outward, float arm, float scale, Vector3 shoulder) {
-        if(RpCrooked(p) || !rpRooms.TryGetValue(who, out var room)) return put;
-        float size = p.Size / scale, at = shoulder.Y + put.Y * arm, wide = 0;
-        for(int i = Math.Max(0, BodyRoom.Bin(at + .02f)), to = Math.Min(BodyRoom.Bins - 1, BodyRoom.Bin(at - (p.Rig.Anchor.Z - p.Rig.Middle[2]) * size)); i <= to; i++) wide = MathF.Max(wide, (side == 0 ? room.Left : room.Right)[i]);
+        if(RpCrooked(p) || RpRoomFor(who) is not { } room) return put;
+        float size = p.Size / scale, at = shoulder.Y + put.Y * arm;
+        var wide = room.Wide(side, at - (p.Rig.Anchor.Z - p.Rig.Middle[2]) * size, at + .02f);
         var least = (wide + p.Rig.Half[1] * size * .85f - outward * shoulder.X) / arm;
         put.X = outward * Math.Clamp(MathF.Max(outward * put.X, least), 0, .42f);
         return put.Length() <= RpPurseReach ? put : put with { Y = -MathF.Sqrt(MathF.Max(.05f, RpPurseReach * RpPurseReach - put.X * put.X - put.Z * put.Z)) };

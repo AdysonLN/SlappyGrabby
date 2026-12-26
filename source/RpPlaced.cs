@@ -52,7 +52,7 @@ public sealed partial class Plugin {
         if(props.CountOf(me.Address) >= RpMost) { rpSaid = $"{RpMost} props at once at most."; return false; }
         var slot = props.FreeSlot(me.Address);
         if(slot == 0 || !RpTrack(me.Address) || !scene.Adopt(item.P.Id, me.Address)) return false;
-        rpEditsTheirs.Remove(item.P.Id);
+        RpForgetEdit(item.P.Id);
         (item.From, item.Theirs, item.Said, item.Slot, item.Near) = (string.Empty, 0, 0, slot, true);
         (item.Touched, item.Host) = (item.Touched + 1, rpHostName);
         RpNote(item.Key, (item.Touched, item.Host));

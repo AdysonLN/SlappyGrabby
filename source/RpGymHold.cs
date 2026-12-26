@@ -108,9 +108,8 @@ public sealed partial class Plugin {
 
     /// <summary>How much further out to the side a hand that's down is to be, for what's in it to clear their leg (arm lengths).</summary>
     private float RpGymClear(Prop p, in RpArmView arm, float scale, float outward, Vector3 wrist) {
-        float wide = 0, y = arm.MidShoulder.Y + (wrist.Y - .14f) * arm.Length, half = p.Rig.Kind == "dumbbell" ? .050f : .020f;
-        if(rpRooms.TryGetValue((nint)p.Owner, out var room))
-            for(int i = Math.Max(0, BodyRoom.Bin(y + .06f)), to = Math.Min(BodyRoom.Bins - 1, BodyRoom.Bin(y - .06f)); i <= to; i++) wide = MathF.Max(wide, (outward > 0 ? room.Left : room.Right)[i]);
+        float y = arm.MidShoulder.Y + (wrist.Y - .14f) * arm.Length, half = p.Rig.Kind == "dumbbell" ? .050f : .020f;
+        var wide = RpRoomFor((nint)p.Owner)?.Wide(outward > 0 ? 0 : 1, y - .06f, y + .06f) ?? 0;
         if(wide <= 0) return 0;
         var inner = outward * arm.MidShoulder.X + wrist.X * arm.Length - (.032f + half) * p.Size / scale;   // (its near side, off the middle of them)
         return Math.Clamp((wide + .006f - inner) / arm.Length, 0, .26f);
@@ -240,14 +239,11 @@ public sealed partial class Plugin {
 
     /// <summary>(Once a second, while they've a towel) how their upper body's shaped, clothes and all.</summary>
     private void RpTorsoOf(nint who, SkinCloud cloud) {
-        var body = BodyFor(who);
-        if(!CurrentTransform(who, body, "j_ude_a_l", out var left, out _, out _) || !CurrentTransform(who, body, "j_ude_a_r", out var right, out _, out _) || !CurrentTransform(who, body, "j_sebo_c", out _, out var chest, out _) || !cloud.Rest.TryGetValue("j_sebo_c", out var rest)) return;
         static bool Upper(SkinVertex v) => ArmOrHandSide(v.PartBone) < 0 && (v.PartBone.StartsWith("j_sebo", StringComparison.Ordinal) || v.PartBone.StartsWith("j_mune", StringComparison.Ordinal) || v.PartBone.StartsWith("j_sako", StringComparison.Ordinal) || v.PartBone.StartsWith("j_kubi", StringComparison.Ordinal) || v.PartBone.StartsWith("j_kosi", StringComparison.Ordinal) || v.Kind is ZoneKind.Breasts or ZoneKind.Belly);
-        if(!SkinPointsNow(who, cloud, rpRoomSkin, which: rpRoomOf, keep: Upper)) return;
-        var back = Quaternion.Inverse(Quaternion.Normalize(chest * Quaternion.Inverse(rest.Turn)));
-        var middle = (left + right) / 2;
+        var points = RpRoomPoints(who, cloud, Upper, out var middle, out var back);
+        if(points.IsEmpty) return;
         var torso = new TorsoShape();
-        for(var i = 0; i < rpRoomSkin.Count; i++) torso.Add(Vector3.Transform(rpRoomSkin[i].Model - middle, back));
+        foreach(var point in points) torso.Add(Vector3.Transform(point.Model - middle, back));
         ByAddress.MakeRoom(rpTorsos, 64, who);
         rpTorsos[who] = torso;
     }

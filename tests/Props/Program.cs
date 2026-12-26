@@ -519,7 +519,7 @@ internal static unsafe class Program {
         void Rate(string what, float from, float to, float weight = .5f, string last = "") {
             var arm = Headless.New("RpArm", ("Weight", weight), ("Rising", from), ("Type", last));
             Arms[(me, 0)] = arm;
-            Do("RpPoseArms", Scene, new List<nint>());
+            Do("RpPoseArms", Scene, h.Get("propsFrame.Sight"), new List<nint>());
             var (speed, up) = ((float)Of(arm, "Rising")!, (float)Of(arm, "Weight")!);
             Check(MathF.Abs(speed - to) < 1e-5f && MathF.Abs(up - (weight + dt * to)) < 1e-5f, $"arm, {what}, {from} to {to}", N(speed, up));
         }

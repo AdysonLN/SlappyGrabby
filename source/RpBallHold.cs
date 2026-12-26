@@ -94,9 +94,9 @@ public sealed partial class Plugin {
 
     /// <summary>A ball at the hip: as far out as that is, clothes and all.</summary>
     private float RpBallClear(Prop p, in RpArmView arm) {
-        if(!rpRooms.TryGetValue((nint)p.Owner, out var room)) return 0;
-        float wide = 0, y = arm.MidShoulder.Y - .62f * arm.Length;
-        for(int i = Math.Max(0, BodyRoom.Bin(y + .10f)), to = Math.Min(BodyRoom.Bins - 1, BodyRoom.Bin(y - .10f)); i <= to; i++) wide = MathF.Max(wide, (p.Side == Hand.Left ? room.Right : room.Left)[i]);
+        if(RpRoomFor((nint)p.Owner) is not { } room) return 0;
+        var y = arm.MidShoulder.Y - .62f * arm.Length;
+        var wide = room.Wide(p.Side == Hand.Left ? 1 : 0, y - .10f, y + .10f);
         return wide <= 0 ? 0 : Math.Clamp((wide - .168f) / arm.Length, -.06f, .24f);
     }
 
