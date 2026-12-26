@@ -18,7 +18,7 @@ uses of Plugin by the classes in it: 1308
 fields that aren't private: 530
 fields used by another class: 426
 the game's structs in windows: 48
-methods over 300 lines: 13
+methods over 300 lines: 12
 functions handed to a constructor beyond three: 36
 classes that name a higher layer: 71
 circles of two within the features: 5
