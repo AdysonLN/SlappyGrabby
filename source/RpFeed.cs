@@ -90,10 +90,13 @@ internal sealed partial class PropOffers {
 
 internal sealed partial class PropSharing {
     private readonly HashSet<long> rpFedSeen = new();       // (answered already, as it's set)
+
+    internal void ForgetFeed(long id) => rpFedSeen.Remove(id);
+
     /// <summary>(The UI, every frame) what's held to your lips: as you've set it - asked, let, never. And nobody's given anything who's out, or busy with their mouth.</summary>
     private void RpFedStep(PropScene scene, nint me) {
         foreach(var item in props.All.ToArray()) {
-            if(scene.Fed(item.P.Id) is not { } fed) { rpFedSeen.Remove(item.P.Id); continue; }
+            if(scene.Fed(item.P.Id) is not { } fed) { ForgetFeed(item.P.Id); continue; }
             if(RpAwayFrom((nint)fed.To) || !RpMouthFree((nint)fed.To)) { scene.NotNow(item.P.Id); if(fed.To == me) RpSayShare(item.Key, -1, 1.6); continue; }
             if(item.From.Length == 0 || fed.To != me || fed.Yes || config.RpFed == 0 || !rpFedSeen.Add(item.P.Id)) continue;
             if(config.RpFed == 1) RpYesPlease(item); else RpNoThanks(item);

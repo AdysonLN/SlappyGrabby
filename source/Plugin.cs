@@ -380,6 +380,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         standing = MakeStandingBody();
         tipsyScreen = new TipsyScreen(mainConfig, tipsiness, passedOut, dpsSounds, overlay, picture, new(() => SelfActor()?.Address ?? 0, () => phoneUp && phoneCam != 2, () => GameGui.GameUiHidden && InCutscene), GhostHostReady, () => RpClock);
         propOffers = new PropOffers(mainConfig, props, propDoings, propSharing, propHands, standing, tipsyScreen, flameDrag, () => signGizmoBusy = true, Image);
+        props.Gone += item => propOffers.ForgetOffer(item.P.Id);
         passedOutBubble = new PassedOutBubble(passedOut, mainConfig, Image);
         StartSupportLog();
         LoadKnownCodes();

@@ -507,6 +507,9 @@ internal sealed partial class PropOffers {
     // ---- held out to you: something to click where it is
     private readonly Dictionary<long, float> rpOffers = new();
     private readonly HashSet<long> rpAsksLips = new();     // (which of them are held to your lips, not out to your hand)
+
+    internal void ForgetOffer(long id) { rpOffers.Remove(id); rpAsksLips.Remove(id); }
+
     /// <summary>(The UI, every frame.)</summary>
     internal void DrawRpOffers() {
         if(props.Scene is not { } scene || !config.Enabled || GameGui.GameUiHidden || SelfActor() is not { } me || props.Count == 0) { rpOffers.Clear(); return; }
@@ -519,7 +522,7 @@ internal sealed partial class PropOffers {
             lips = rpAsksLips.Contains(item.P.Id);         // (what it was asked as, while it fades)
             var much = rpOffers.GetValueOrDefault(item.P.Id);
             much += ((out_ ? 1 : 0) - much) * (1 - MathF.Exp(-dt * 11));
-            if(much < .02f) { rpOffers.Remove(item.P.Id); rpAsksLips.Remove(item.P.Id); continue; }
+            if(much < .02f) { ForgetOffer(item.P.Id); continue; }
             rpOffers[item.P.Id] = much;
             if(!GameGui.WorldToScreen(item.DrawnAt + Vector3.UnitY * (.16f * item.P.Size), out var at)) continue;
             at -= new Vector2(0, BubbleSmall * .62f * k);

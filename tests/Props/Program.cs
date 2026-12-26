@@ -67,6 +67,7 @@ internal static unsafe class Program {
         BodyChanges();
         Waiting();
         ArmRates();
+        OffersGone();
         // (the one failure is made)
         foreach(var e in h.Errors.Where(e => e.Contains("props]") && !e.Contains("one's put away"))) Check(false, e[..Math.Min(e.Length, 1500)]);
         Console.WriteLine(failed == 0 ? "all passed" : $"{failed} failed");
@@ -657,6 +658,20 @@ internal static unsafe class Program {
         Headless.Set(lean, "Going", true);
         Rate("lean let go", -1.5f, -1.9f);
         Clear();
+    }
+
+    private static void OffersGone() {
+        var gone = Id(Theirs(0, "rp_wine", 1));
+        var left = Id(Theirs(1, "rp_cup", 2));
+        // (answered, with the buttons still fading when the prop goes)
+        var fed = (HashSet<long>)h.Get("propSharing.rpFedSeen")!;
+        var lips = (HashSet<long>)h.Get("propOffers.rpAsksLips")!;
+        var offers = (Dictionary<long, float>)h.Get("propOffers.rpOffers")!;
+        foreach(var id in new[] { gone, left }) { fed.Add(id); lips.Add(id); offers[id] = .5f; }
+        Do("props.Remove", gone);
+        Check(fed.SetEquals([left]) && lips.SetEquals([left]) && offers.Count == 1 && offers.GetValueOrDefault(left) == .5f, "offers, only the other glass stays");
+        Clear();
+        Check(fed.Count == 0 && lips.Count == 0 && offers.Count == 0, "offers, all gone without another frame");
     }
 
     // ---- how long it takes
