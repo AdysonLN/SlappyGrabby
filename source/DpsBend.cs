@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.Havok.Animation.Rig;
@@ -59,26 +60,22 @@ internal sealed class DpsBender(Scene scene, HoleSpots spots, DpsRecording recor
     internal static bool DpsChain(nint actor, out int[] chain) => DpsChain(actor, out chain, out _);
 
     internal static unsafe bool DpsChain(nint actor, out int[] chain, out int which) {
-        chain = Array.Empty<int>();
+        chain = [];
         which = 0;
         var pose = Pose(actor, out _);
         if(pose == null) return false;
-        var body = HandBody(actor);
-        foreach(var def in ZoneDef.All) {
-            if(def.Kind != ZoneKind.Penis || def.Chains == null) continue;
-            for(var c = 0; c < def.Chains.Length; c++) {
-                var names = def.Chains[c];
-                var found = new List<int>();
-                foreach(var name in names) { var index = BoneIndex(body, pose, name); if(index >= 0) found.Add(index); }
-                if(found.Count < 3) continue;
-                if(PeekModel(pose, found[0], out var first) && MathF.Abs(first.Scale.X) < 0.2f) continue;   // (not the one showing)
-                chain = found.ToArray();
-                which = c;
-                return true;
-            }
+        var names = BoneNames(HandBody(actor), pose);
+        var rig = Skeletons.Of(pose);
+        var chains = rig.ShaftChains ??= ShaftNames.Select(c => c.Where(names.ContainsKey).Select(n => names[n]).ToArray()).ToArray();
+        for(var c = 0; c < chains.Length; c++) {
+            if(chains[c].Length < 3) continue;
+            if(PeekModel(pose, chains[c][0], out var first) && MathF.Abs(first.Scale.X) < 0.2f) continue;   // (not the one showing)
+            (chain, which) = (chains[c], c);
+            return true;
         }
         return false;
     }
+    private static readonly string[][] ShaftNames = ZoneDef.All.First(z => z.Kind == ZoneKind.Penis).Chains!;
 
     // ---------------------------------------------------------------- the bend (render)
 
@@ -577,13 +574,14 @@ internal sealed class ShaftAfter(DpsRecording recording) {
     // by character: its shaft's joints as we left them this frame - and what's done to them after that, as measured
     private readonly Dictionary<nint, (int Frame, hkQsTransformf[] Joints)> left = ByAddress.Map<(int Frame, hkQsTransformf[] Joints)>();
     private readonly Dictionary<nint, Change> after = ByAddress.Map<Change>();
+    private Change? spare;
 
     /// <summary>(Bone update) Bent: as its joints are now, that's how we left them.</summary>
     internal unsafe void LeftAs(nint from, hkaPose* pose, int[] chain) {
-        var joints = new hkQsTransformf[chain.Length];
+        var joints = left.TryGetValue(from, out var before) && before.Joints.Length == chain.Length ? before.Joints : new hkQsTransformf[chain.Length];
         for(var i = 0; i < chain.Length; i++) {
             var bone = BoneAt(pose, chain[i], hkaPose.PropagateOrNot.DontPropagate);
-            if(bone == null) return;
+            if(bone == null) { left.Remove(from); return; }
             joints[i] = *bone;
         }
         ByAddress.MakeRoom(left, 64, from);
@@ -623,11 +621,11 @@ internal sealed class ShaftAfter(DpsRecording recording) {
             var pose = Pose(actor, out _);
             if(pose == null || pose->ModelInSync == 0 || !DpsChain(actor, out var chain) || chain.Length != ours.Joints.Length || chain.Length < 2) return;
             var count = chain.Length;
-            var at = new Vector3[count];
-            var turn = new Quaternion[count];
-            var drawnAt = new Vector3[count];
-            var drawnTurn = new Quaternion[count];
-            var drawnScale = new Vector3[count];
+            using var lentAt = Spare.Array(count, out Vector3[] at);
+            using var lentTurn = Spare.Array(count, out Quaternion[] turn);
+            using var lentDrawnAt = Spare.Array(count, out Vector3[] drawnAt);
+            using var lentDrawnTurn = Spare.Array(count, out Quaternion[] drawnTurn);
+            using var lentDrawnScale = Spare.Array(count, out Vector3[] drawnScale);
             var any = false;
             for(var i = 0; i < count; i++) {
                 if(!PeekModel(pose, chain[i], out var drawn)) return;
@@ -652,7 +650,9 @@ internal sealed class ShaftAfter(DpsRecording recording) {
             if(!any) { after.Remove(actor); return; }
             after.TryGetValue(actor, out var old);
             if(old != null && old.Shift.Length != count) old = null;
-            var m = new Change(count);
+            // (the one before last's, written over: made anew each frame, it was eight arrays for each)
+            var m = spare is { } one && one.Shift.Length == count ? one : new Change(count);
+            spare = null;
             for(var i = 0; i < count; i++) {
                 // on its own: how far it was moved and how it was turned, in its own space as we left it
                 var back = Quaternion.Inverse(turn[i]);
@@ -694,11 +694,12 @@ internal sealed class ShaftAfter(DpsRecording recording) {
                     m.Carried[i] = old.Carried[i];
                     if(i > 0 && !m.Carried[i] && m.ErrCarried[i] < 0.5f * m.ErrOwn[i] - 0.0003f) m.Carried[i] = true;
                     else if(m.Carried[i] && m.ErrOwn[i] < 0.5f * m.ErrCarried[i] - 0.0003f) m.Carried[i] = false;
-                }
+                } else (m.ErrOwn[i], m.ErrCarried[i], m.Carried[i]) = (0f, 0f, false);
                 m.Shift[i] = shift; m.Turn[i] = own; m.Grow[i] = grow; m.Lean[i] = lean; m.CarriedTurn[i] = carriedTurn;
             }
             ByAddress.MakeRoom(after, 64, actor);
             after[actor] = m;
+            spare = old;
         } catch(Exception ex) { Log.Warning($"[dps] measure: {ex}"); }
     }
 
@@ -757,4 +758,8 @@ internal sealed class DpsRecording(Scene scene) {
             Say($"[Slappy & Grabby] DPS: recorded ({text.Length / 1024} KB) - on the clipboard, and in {path}");
         } catch(Exception ex) { Say($"[Slappy & Grabby] DPS: the recording couldn't be saved - {ex.Message}"); }
     }
+}
+
+internal sealed partial class Rig {
+    internal int[][]? ShaftChains;                    // (DpsBender.DpsChain: the shaft's bones, the erect one's and the soft one's)
 }
