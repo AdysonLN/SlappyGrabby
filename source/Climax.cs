@@ -535,12 +535,11 @@ public sealed partial class Plugin {
             var me0 = SelfActor()?.Address ?? 0;
             var withYou = LocalOne(asked.Actor) || dpsSpeeds.Group().Contains(asked.Actor) || cumGroup.Has(asked.Actor) ||
                 (me0 != 0 && cumAims.TryGetValue(asked.Actor, out var atYou) && atYou.Actor == me0);   // (in your group; or aimed at you: you're shown it)
-            if(withYou) keptFluid.foreignShooters.Remove(asked.Actor);
+            if(withYou) keptFluid.ComesWithYou(asked.Actor);
             else {
                 if(me0 == 0) continue;   // (nobody of yours here - GPose without your copy: they're near nobody)
                 if(!Root(me0, out var meAt0, out _, out _) || !Root(asked.Actor, out var themAt0, out _, out _) || Vector3.Distance(meAt0, themAt0) > ForeignSeen) continue;
-                keptFluid.foreignShooters.Add(asked.Actor);
-                keptFluid.ShrinkForeign(asked.Actor, now);
+                keptFluid.ComesApart(asked.Actor, now);
             }
             otherClimaxes.RemoveAll(o => o.Actor == asked.Actor);
             otherClimaxes.Add(new OtherClimax { Actor = asked.Actor, At = now, Inside = asked.Inside });

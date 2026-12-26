@@ -43,7 +43,7 @@ internal sealed class Sweeps(Dictionary<string, RemotePlayer> remotes, Func<nint
     internal void UpdateSweeping(double now) {
         if(now - sweepCheckedAt < 0.25) return;
         sweepCheckedAt = now;
-        var who = new HashSet<nint>();
+        using var lent = Spare.Set(out HashSet<nint> who);
         if(SelfActor() is { } self) who.Add(self.Address);
         foreach(var remote in remotes.Values) if(remote.Owner != 0) who.Add(remote.Owner);
         foreach(var actor in actors()) who.Add(actor);
@@ -58,7 +58,7 @@ internal sealed class Sweeps(Dictionary<string, RemotePlayer> remotes, Func<nint
             if(reach < SweepReach) continue;
             sweptSpots.Add(at, now);
         }
-        foreach(var gone in new List<nint>(sweepingSince.Keys)) if(!who.Contains(gone)) sweepingSince.Remove(gone);
+        foreach(var gone in sweepingSince.Keys) if(!who.Contains(gone)) sweepingSince.Remove(gone);
     }
 
     /// <summary>Swept a little while ago (a pair's puddle sent for here: not put back).</summary>

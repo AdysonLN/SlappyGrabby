@@ -271,7 +271,7 @@ public sealed partial class Plugin {
         int flying = 0, settling = 0, strands = 0;
         foreach(var p in shotPieces) { if(p.Stage == 1) flying++; else if(p.Stage is 2 or 3 or 4 or 5) settling++; }
         foreach(var s in cumStrands) if(s.On) strands++;
-        Chat.Print($"[Slappy & Grabby] cum actors: {shown} shown ({ready} ready, {made} made - {kept} of them for what's kept). Pieces: {keptFluid.KeptCount} kept, {flying} flying, {settling} settling, {strands} strands.");
+        Chat.Print($"[Slappy & Grabby] cum actors: {shown} shown ({ready} ready, {made} made - {kept} of them for what's kept). Pieces: {keptFluid.Count} kept, {flying} flying, {settling} settling, {strands} strands.");
     }
 
     /// <summary>Their own leash object, if it's made and drawn - and there still: the game takes them too (a zone change), and that's only

@@ -228,12 +228,9 @@ public sealed partial class Plugin {
             foreach(var pool in floodPools) {
                 var w = PoolRadius(pool);
                 // (whose: a pair's kept in their look - and gone with theirs, as their shots are)
-                var b = new KeptBlob {
+                keptFluid.KeepOnFloor(new KeptBlob {
                     Look = fluidLooks.LookOf(floodActor), Shooter = ShooterOf(floodActor), Where = pool.At, Centre = pool.At, Turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, pool.Turn), Stretch = new Vector3(w, MathF.Min(w * 0.05f, 0.9f), w * pool.Streak),
-                };
-                var key = FloorKey(b.Centre);
-                keptFluid.KeptGroupFor(key, 0, b.Centre).Add(b);
-                keptFluid.KeptAdded(key, b);
+                });
             }
         floodPools.Clear();
     }

@@ -79,7 +79,7 @@ internal static unsafe class CleanCases {
 
     /// <summary>Some of everything there is, on everybody.</summary>
     private static void Full() {
-        foreach(var which in new[] { "keptFluid.keptGroups", "keptFluid.keptOrder", "eyeCovers" }) h.Put(which);
+        foreach(var which in new[] { "keptFluid.store.groups", "keptFluid.store.order", "eyeCovers" }) h.Put(which);
         foreach(var who in new[] { me, pal, actor }) {
             Keep($"b{((GameObjectStruct*)who)->EntityId}", ((GameObjectStruct*)who)->EntityId);
             ((IDictionary)h.Get("eyeCovers")!)[who] = Headless.New("EyeCover");
@@ -106,10 +106,7 @@ internal static unsafe class CleanCases {
     }
 
     private static void Keep(string key, uint owner) {
-        var blob = Headless.New("KeptBlob");
-        var group = h.Call("keptFluid.KeptGroupFor", key, owner, Vector3.Zero)!;
-        group.GetType().GetMethod("Add", [blob.GetType()])!.Invoke(group, [blob]);
-        h.Call("keptFluid.KeptAdded", key, blob);
+        h.Call("keptFluid.Keep", key, owner, Vector3.Zero, Headless.New("KeptBlob"));
     }
 
     private static object End(object strand) => ((Array)Headless.Field(strand.GetType(), "P")!.GetValue(strand)!).GetValue(4)!;
@@ -120,8 +117,8 @@ internal static unsafe class CleanCases {
     private static string Said() {
         int Many(string what) => ((ICollection)h.Get(what)!).Count;
         string Going(string what, bool on) => on ? what : "-";
-        var groups = ((IDictionary)h.Get("keptFluid.keptGroups")!).Values.Cast<object>().Select(g => Of<uint>(g, "Owner")).OrderBy(o => o == 0 ? uint.MaxValue : o).ToArray();
-        var ordered = Many("keptFluid.keptOrder") == groups.Length ? "" : $" ({Many("keptFluid.keptOrder")} in order)";
+        var groups = ((IDictionary)h.Get("keptFluid.store.groups")!).Values.Cast<object>().Select(g => Of<uint>(g, "Owner")).OrderBy(o => o == 0 ? uint.MaxValue : o).ToArray();
+        var ordered = Many("keptFluid.store.order") == groups.Length ? "" : $" ({Many("keptFluid.store.order")} in order)";
         var eyes = new[] { me, pal, actor }.Where(w => ((IDictionary)h.Get("eyeCovers")!)[w] is { } c && Of<double>(c, "Until") != 0).Select(Name);
         var pieces = ((Array)h.Get("shotPieces")!).Cast<object>().Take(6).Select(p => $"{Name(Of<nint>(p, "OnActor"))}{Of<int>(p, "Stage")}/{Of<int>(p, "OnVertex")}");
         var strands = ((Array)h.Get("cumStrands")!).Cast<object>().Take(4).Where(s => Of<bool>(s, "On")).Select(s => Name(Of<nint>(End(s), "Actor")));

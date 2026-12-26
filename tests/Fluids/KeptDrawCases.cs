@@ -88,7 +88,7 @@ internal static unsafe class KeptDrawCases {
                 var holds = ((IEnumerable)h.Get("keptFluid.drawing.keptSlotHolds")!).Cast<object?>().Select(x => x?.ToString() ?? "-").ToArray();
                 foreach(var hold in holds.Where(x => x != "-")) colours.Add(hold.Split(',')[0]);
                 slots.Add(holds.Count(x => x != "-"));
-                most = Math.Max(most, (int)h.Get("keptFluid.KeptCount")!);
+                most = Math.Max(most, (int)h.Get("keptFluid.keptCount")!);
                 said.Append(string.Join(" ", holds.Select(x => Named(x, who.Select(w => w.Address))))).Append('|').Append(string.Join(" ", ((string?[])h.Get("keptFluid.drawing.keptSlotLook")!).Select(x => x ?? "-"))).Append('|').Append(h.Get("keptFluid.drawing.keptMade"));
                 var wanted = ((IDictionary)h.Get("leashActorsWanted")!);
                 said.Append('|').Append(string.Join(" ", Slots.Select(s => wanted[(me, s)] ?? "-"))).Append('|');
@@ -117,8 +117,6 @@ internal static unsafe class KeptDrawCases {
     private static string Named(string hold, IEnumerable<nint> who) { var n = 0; foreach(var one in who) hold = hold.Replace(one.ToString(), $"body {n++}"); return hold; }
 
     internal static void Keep(string key, uint owner, Vector3 at, object piece) {
-        var group = h.Call("keptFluid.KeptGroupFor", key, owner, at)!;
-        group.GetType().GetMethod("Add", [piece.GetType()])!.Invoke(group, [piece]);
-        h.Call("keptFluid.KeptAdded", key, piece);
+        h.Call("keptFluid.Keep", key, owner, at, piece);
     }
 }

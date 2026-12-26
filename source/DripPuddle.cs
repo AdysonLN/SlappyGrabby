@@ -51,11 +51,10 @@ internal sealed class Puddles(Settings mainConfig, Dictionary<string, RemotePlay
         var now = clock.Elapsed.TotalSeconds;
         if(!dripPools.TryGetValue(hole, out var pool) || Vector3.Distance(new Vector3(pool.Centre.X, 0, pool.Centre.Z), new Vector3(at.X, 0, at.Z)) > 0.35f ||
            MathF.Abs(pool.Centre.Y - at.Y) > 0.2f || !KeptStillHas(pool)) {
-            pool = new DripPool { Centre = at, LastAt = now, Key = FloorKey(at) };
+            pool = new DripPool { Centre = at, LastAt = now };
             pool.Blob = new KeptBlob { Centre = at, Turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, (float)(dripRandom.NextDouble() * Math.PI * 2)), Stretch = new Vector3(0.0001f) };
             if(from != 0) { pool.Blob.Look = fluidLooks.LookOf(from); pool.Blob.Shooter = from; pool.Blob.Where = at; }
-            kept.KeptGroupFor(pool.Key, 0, at).Add(pool.Blob);
-            kept.KeptAdded(pool.Key, pool.Blob);
+            pool.Key = kept.KeepOnFloor(pool.Blob);
             dripPools[hole] = pool;
         }
         pool.Volume += amount;
@@ -68,11 +67,11 @@ internal sealed class Puddles(Settings mainConfig, Dictionary<string, RemotePlay
         // into - steadily, its widest after an hour of it, half that after half an hour)
         var most = CumPuddleMost;
         pool.Wants = MathF.Max(2.4f, MathF.Min(most, most * pool.DripFor / PuddleFullAfter));
-        if(LoggingOn) Log.Trace("puddle", $"{hole}: a drop at {at.X:0.00},{at.Y:0.00},{at.Z:0.00} - {pool.Volume:0.0} in it, {pool.Wants:0.0} cm wide (kept groups {kept.keptGroups.Count})");
+        if(LoggingOn) Log.Trace("puddle", $"{hole}: a drop at {at.X:0.00},{at.Y:0.00},{at.Z:0.00} - {pool.Volume:0.0} in it, {pool.Wants:0.0} cm wide (kept groups {kept.Groups})");
     }
 
     /// <summary>Still one of the kept blobs (not cleaned up, not past the most kept).</summary>
-    private bool KeptStillHas(DripPool pool) => kept.keptGroups.TryGetValue(pool.Key, out var g) && g.Blobs.Contains(pool.Blob);
+    private bool KeptStillHas(DripPool pool) => kept.StillHas(pool.Key, pool.Blob);
 
     /// <summary>(The bone update) staying off: a puddle let go a while after its dripping stopped.</summary>
     internal void TidyDripPools() {
@@ -99,7 +98,7 @@ internal sealed class Puddles(Settings mainConfig, Dictionary<string, RemotePlay
             pool.Blob.Centre += (pool.Centre - pool.Blob.Centre) * (1f - MathF.Exp(-dt / 0.6f));
             pool.Blob.Stretch = new Vector3(w, MathF.Min(0.25f + w * 0.03f, 0.9f), w * 1.12f);
         }
-        foreach(var (hole, pool) in new List<KeyValuePair<int, DripPool>>(dripPools)) {
+        foreach(var (hole, pool) in dripPools) {
             if(!KeptStillHas(pool)) { dripPools.Remove(hole); continue; }
             if(CumStays || now - pool.LastAt < 12) continue;
             TakePoolAway(pool);
@@ -107,12 +106,8 @@ internal sealed class Puddles(Settings mainConfig, Dictionary<string, RemotePlay
         }
     }
 
-    private void TakePoolAway(DripPool pool) {
-        if(!kept.keptGroups.TryGetValue(pool.Key, out var g)) return;
-        g.Blobs.Remove(pool.Blob);
-        kept.keptOrder.RemoveAll(e => e.Item == pool.Blob);
-        if(g.Blobs.Count == 0 && g.Strands.Count == 0) kept.keptGroups.Remove(pool.Key);
-    }
+    private void TakePoolAway(DripPool pool) => kept.Take(pool.Key, pool.Blob);
+
     internal void CleanPuddles() => dripPools.Clear();
 
     // ---------------------------------------------------------------- the puddles
@@ -170,10 +165,9 @@ internal sealed class Puddles(Settings mainConfig, Dictionary<string, RemotePlay
 
     // (theirs laid here, by hole: the last ones stay - one sent somewhere else each time would push out all else that's kept)
     private const int PuddlesOfTheirs = 24;
-    private readonly Dictionary<int, Queue<DripPool>> puddlesLaid = new();
+    private readonly Newest<int, Queue<DripPool>> puddlesLaid = new(64);
     private void PuddleLaid(int key, DripPool pool) {
-        if(puddlesLaid.Count > 64) puddlesLaid.Clear();
-        if(!puddlesLaid.TryGetValue(key, out var laid)) puddlesLaid[key] = laid = new();
+        var laid = puddlesLaid.Get(key, static _ => new());
         laid.Enqueue(pool);
         if(laid.Count > PuddlesOfTheirs) TakePoolAway(laid.Dequeue());
     }

@@ -41,6 +41,7 @@ global using static GrabbySlappy.ShaftPath;
 global using static GrabbySlappy.StandInBones;
 global using static GrabbySlappy.FluidLooks;
 global using static GrabbySlappy.KeptFluid;
+global using static GrabbySlappy.KeptStore;
 global using static GrabbySlappy.KeptOwners;
 global using static GrabbySlappy.KeptAnchors;
 global using static GrabbySlappy.CumFloors;

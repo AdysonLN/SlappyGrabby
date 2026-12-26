@@ -55,7 +55,7 @@ public sealed partial class Plugin {
     internal void HeartToggle() => heartForced = !heartForced;
 
     /// <summary>GPose, and fluid about - lying anywhere, on anyone, or still flying.</summary>
-    private bool GposeFluid => Client.IsGPosing && (keptFluid.KeptCount > 0 || clock.Elapsed.TotalSeconds < cumShotUntil);
+    private bool GposeFluid => Client.IsGPosing && (keptFluid.Count > 0 || clock.Elapsed.TotalSeconds < cumShotUntil);
 
     private void DrawClimaxHeart(nint me, bool inDps, bool idle = false) {
         var now = clock.Elapsed.TotalSeconds;
@@ -197,7 +197,7 @@ public sealed partial class Plugin {
                 if(b == 0 && ImGui.IsItemClicked(ImGuiMouseButton.Right)) heartBindAsked = 20;
                 // (Clean up, hovered: a second button out beside it - all of it on your screen, everyone's and the floor's)
                 if(b == 2 && !Client.IsGPosing) {
-                    var anyFluid = keptFluid.KeptCount > 0 || now < cumShotUntil;
+                    var anyFluid = keptFluid.Count > 0 || now < cumShotUntil;
                     if(over || heartAllOver) heartAllKeep = now + 0.45;
                     heartAllOpen += ((now < heartAllKeep && ease > 0.8f ? 1f : 0f) - heartAllOpen) * (1f - MathF.Exp(-dt * 14f));
                     heartAllOver = false;
@@ -370,7 +370,7 @@ public sealed partial class Plugin {
         StrokingYourself() || FingeringYourself() || ToyOnMe() || GrabbingTits || GrabbedTitsNow(SelfActor()?.Address ?? 0) || SoloSeqOn || inDps || cumGroup.Around.Length > 0 || ClimaxOn || SequenceYours;
 
     /// <summary>Something for Clean up (GPose: any fluid at all - all of it cleaned up).</summary>
-    private bool HeartDirty(nint me) => Client.IsGPosing ? GposeFluid : keptFluid.KeptCount > 0 && CumOnMe(me);
+    private bool HeartDirty(nint me) => Client.IsGPosing ? GposeFluid : keptFluid.Count > 0 && CumOnMe(me);
 
     /// <summary>Something for Push out.</summary>
     private bool HeartFilled(nint actor) => Client.IsGPosing ? GposeActorFilled(actor) : holeFilled[0] || holeFilled[1];
@@ -471,7 +471,7 @@ public sealed partial class Plugin {
     /// <summary>Some of the cum is on you - kept on your body, or still settling there.</summary>
     private bool CumOnMe(nint me) {
         foreach(var p in shotPieces) if(p.OnActor == me && p.Stage is 4 or 5) return true;
-        return keptFluid.keptOnMe;
+        return keptFluid.OnMe;
     }
 
     // ------------------------------------------------ cleaned up: sent, so the others clean you off their screens too

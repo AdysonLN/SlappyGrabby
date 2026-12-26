@@ -146,7 +146,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         keptOwners = new KeptOwners(() => testClone);
         var keptDrawing = new KeptDrawing(keptOwners, skinNow, new() { StandInFor = StandInFor, SkinSpotNow = SkinSpotNow, ShotLook = () => CumShotLook, ShotUntil = () => cumShotUntil });
         keptFluid = new KeptFluid(mainConfig, keptOwners, keptDrawing, fluidLooks, new() { Settings = () => config, ShooterOf = ShooterOf, CleanFluids = CleanFluids, UpdateSweeping = now => sweeps!.UpdateSweeping(now),
-            BlobLanded = KeptSyncLocal, StrandLanded = KeptSyncLocal, KeptSyncCleared = KeptSyncCleared, KeptSyncWiped = KeptSyncWiped, KeptSyncFrame = KeptSyncFrame });
+            Landed = KeptSyncLocal, KeptSyncCleared = KeptSyncCleared, KeptSyncWiped = KeptSyncWiped, KeptSyncFrame = KeptSyncFrame });
         sweeps = new Sweeps(remotes, () => actorAddresses, (at, reach) => keptFluid.SweepFloor(at, reach) | SweepFlood(at, reach));
         puddles = new Puddles(mainConfig, remotes, keptFluid, fluidLooks, sweeps.SweptHere);
         tally = new Tally(mainConfig);

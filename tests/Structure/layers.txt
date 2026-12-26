@@ -48,6 +48,7 @@
   MainSection
   Migrations
   ModPaths
+  Newest
   Occupants
   OrderLooks
   OurText
@@ -323,7 +324,9 @@
   KeptFluid
   KeptGroup
   KeptOwners
+  KeptPiece
   KeptPoint
+  KeptStore
   KeptStrand
   Lean
   Leaning
@@ -815,6 +818,7 @@ plain data, handed from one to another:
   HandSet
   HandSolve
   KeptBlob
+  KeptPiece
   KeptPoint
   KeptStrand
   MeasuredNeeds
