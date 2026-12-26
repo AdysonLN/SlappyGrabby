@@ -167,7 +167,7 @@ public sealed partial class Plugin {
         }
         scene.PublishActors(actors.Select(a => a.Address).ToArray());
         actorsShown = actors.ToArray();
-        SparringStillThere();
+        fight.SparringStillThere();
         actorAnimations.Watch();
     }
 

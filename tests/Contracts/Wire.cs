@@ -154,7 +154,7 @@ internal static class Wire {
             Headless.Set(h.Get("soloMine")!, "At", ((System.Diagnostics.Stopwatch)h.Get("clock")!).Elapsed.TotalSeconds);
         });
         yield return ("soft", h => (h["penisSoftSent"], h["penisHeldSoft"], h["penisHardCount"], h["PenisRests"]) = (2, 1, 3, true));
-        yield return ("kept", h => (h["keptSyncMine"], h["keptSyncAsk"]) = (Headless.New("KeptSyncOut", ("Version", 12), ("Race", 201), ("EyeLeft", 40), ("Pages", new[] { "AAEC" }), ("Looks", new[] { new[] { "invented" } })), 7));
+        yield return ("kept", h => (h["keptSyncMine|keptFluidSync.keptSyncMine"], h["keptSyncAsk|keptFluidSync.keptSyncAsk"]) = (Headless.New("KeptSyncOut", ("Version", 12), ("Race", 201), ("EyeLeft", 40), ("Pages", new[] { "AAEC" }), ("Looks", new[] { new[] { "invented" } })), 7));
         yield return ("cage", h => h["Cages"] = new[] { Headless.New("CageSetup", ("Id", "testcage"), ("Name", "Invented"), ("Pitch", 33f)) });
         yield return ("toys", h => {
             h["remoteSession"] = Headless.New("RemoteSession", ("To", Ident(Pal)), ("Target", Pal.Address));
@@ -249,7 +249,7 @@ internal static class Wire {
         for(var i = 0; i < all.Length; i++) if(all.GetValue(i)!.GetType().GetProperty("Kind")!.GetValue(all.GetValue(i))!.ToString() == kind) return i;
         throw new InvalidOperationException($"no zone {kind}");
     }
-    private static string Ident(IPlayerCharacter who) => (string)Headless.PluginType.GetMethod("CharacterIdent", Headless.Any)!.Invoke(null, [who.Name.TextValue, 0u])!;
+    private static string Ident(IPlayerCharacter who) => (string)(Headless.Kind("SyncCodes") ?? Headless.PluginType).GetMethod("CharacterIdent", Headless.Any)!.Invoke(null, [who.Name.TextValue, 0u])!;
 
     internal static void MixedLeashes(Headless h) {
         var me = Ident(Me);
@@ -405,10 +405,15 @@ internal static class Wire {
     /// <summary>What a pair is taken to be doing after saying that - what's not as if they'd said nothing.</summary>
     private static Dictionary<string, string> Heard(Headless h, string state) {
         var remotes = (IDictionary)h.Get("remotes")!;
+        var pages = h.Get("keptFluidSync.keptSyncIn") as IDictionary;
         // (what's kept of them elsewhere, by their code)
         var kept = Headless.PluginType.GetFields(Headless.Any).Where(f => !f.IsStatic && f.FieldType.IsGenericType && f.FieldType.GetGenericArguments() is [var key, _] && key == typeof(string) && f.Name != "remotes")
-            .Select(f => (f.Name, Of: f.GetValue(h.Plugin) as IDictionary)).Where(f => f.Of != null).ToArray();
+            .Select(f => (f.Name, Of: f.GetValue(h.Plugin) as IDictionary)).Where(f => f.Of != null).ToList();
+        if(h.Its("toyRemote") != h.Plugin) kept.Add(("remoteToySides", (IDictionary)h.Get("remoteToySides")!));
+        // (still Plugin.pairSessions in the recordings)
+        if(h.Its("serverLink") != h.Plugin) kept.Add(("pairSessions", (IDictionary)h.Get("pairSessions")!));
         remotes.Remove(PalUid);
+        pages?.Remove(PalUid);
         foreach(var (_, of) in kept) of!.Remove(PalUid);
         Hear(h, PalUid, state);
         var remote = remotes[PalUid];
@@ -420,6 +425,7 @@ internal static class Wire {
             var on = part.GetValue(remote);
             foreach(var f in Show.Fields(part.FieldType, true)) Show.Leaves(Show.Name(f), f.GetValue(on), heard);
         }
+        if(pages != null) Show.Leaves("KeptIn", pages[PalUid], heard);
         foreach(var (name, of) in kept) Show.Leaves("Plugin." + name, of![PalUid], heard);
         return heard;
     }

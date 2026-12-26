@@ -176,7 +176,7 @@ public sealed partial class Plugin {
         var selected = phoneUp ? phoneFaces.Sign : characterSign;
         bool HoldingPhone(nint who, RemotePlayer? remote) => who == self ? phoneUp : remote?.Phone.PhoneUp == true;
         bool Busy(nint who, int side, RemotePlayer? remote) =>
-            (who == self ? FightActive || hands[side] != null :
+            (who == self ? fight.Active || hands[side] != null :
                 remote?.Fight.In == true || remote?.Hands[side] != null)
             || (who != self && remote == null && holds.Others.TryGetValue(who, out var held) && held[side] != null)
             || (HoldingPhone(who, remote) ? side == PhoneSideOf(who) : phoneWeight.ContainsKey(who)) || signWeight.ContainsKey(who)

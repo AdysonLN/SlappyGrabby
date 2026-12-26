@@ -88,9 +88,9 @@ public sealed partial class Plugin {
                 case Verb.Redress: RedressCommand(); return;
                 case Verb.DressTarget: RedressTargetCommand(); return;
                 case Verb.Toys: if(ownToys.ToysCommand(rest)) return; continue;
-                case Verb.Remote: RemoteToyCommand(rest); return;
+                case Verb.Remote: remoteToyWindow.RemoteToyCommand(rest); return;
                 case Verb.Dps: if(DpsCommandText(rest)) return; continue;
-                case Verb.Fight: FightCommand(rest); return;
+                case Verb.Fight: fight.FightCommand(rest); return;
                 case Verb.Drop: RpDropAll(); return;
                 case Verb.Count: RpCountCommand(); return;
                 case Verb.PropTest: RpPropTest(rest); return;

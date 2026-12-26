@@ -912,7 +912,7 @@ public sealed partial class Plugin {
     private bool mirrorKeyWasDown;
 
     private void UpdateUpDownMirror() {
-        var down = config.UpDownMirrorKey != 0 && CapturingKey == 0 && ComboDown(config.UpDownMirrorKey);
+        var down = config.UpDownMirrorKey != 0 && CapturingKey == 0 && keys.Down(config.UpDownMirrorKey);
         var pressed = down && !mirrorKeyWasDown;
         mirrorKeyWasDown = down;
         if(pressed) upDownMirror = !upDownMirror;
@@ -925,7 +925,7 @@ public sealed partial class Plugin {
 
     /// <summary>The hand lock key: on (the hands holding now stay), or off again (they let go, the parts spring back).</summary>
     private void UpdateHandLock() {
-        var down = config.HandLockKey != 0 && CapturingKey == 0 && ComboDown(config.HandLockKey);
+        var down = config.HandLockKey != 0 && CapturingKey == 0 && keys.Down(config.HandLockKey);
         var pressed = down && !lockKeyWasDown;
         lockKeyWasDown = down;
         // never in combat / switched off: let go

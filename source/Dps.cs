@@ -574,8 +574,7 @@ public sealed partial class Plugin {
         }
         if(any) Say("[Slappy & Grabby] DPS stopped.");
         // (the toy remotes too: yours on someone, and a pair's on you - else their next level sets your toys going again)
-        if(remoteSession != null) RemoteStop("stopped.");
-        foreach(var (uid, side) in remoteToySides) if(side.To == mine && mine.Length > 0) consents.RemoteToyEndFor(uid);
+        toyRemote.StopAll(mine);
     }
 
     // ---------------------------------------------------------------- every frame (UI)

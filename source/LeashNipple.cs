@@ -57,7 +57,7 @@ public sealed partial class Plugin {
             nippleDragging = null;
             return down;   // (the button still down: not a grab starting under it)
         }
-        if((lines.Count == 0 && !carried) || !ctrl || typingNow || Client.IsGPosing || Objects.LocalPlayer is not { } self) return false;
+        if((lines.Count == 0 && !carried) || !ctrl || keys.Typing || Client.IsGPosing || Objects.LocalPlayer is not { } self) return false;
         if(io.WantCaptureMouse && !grabOverlayUp) return false;   // (over a window - not our own see-through one, up while Ctrl's held)
         if(!CameraPosition(out var camera)) return false;
         var mouse = ImGui.GetMousePos();

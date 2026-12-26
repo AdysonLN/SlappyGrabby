@@ -5,6 +5,49 @@ using System;
 namespace GrabbySlappy;
 
 public sealed partial class Plugin {
+    // (debug) the bone update should run once a game frame: twice (or none) and the hands, eased per run, could shake
+    private int renderFrameAtTick, oddTicks, oddTwice, oddNone;
+    private DateTime oddSaidAt;
+    private void CheckBoneUpdatesPerFrame() {
+        var runs = renderFrame - renderFrameAtTick;
+        renderFrameAtTick = renderFrame;
+        if(!LoggingOn) return;
+        if(runs > 1) { oddTicks++; oddTwice++; } else if(runs == 0) { oddTicks++; oddNone++; }
+        if(oddTicks > 0 && (DateTime.UtcNow - oddSaidAt).TotalSeconds > 10) {
+            oddSaidAt = DateTime.UtcNow;
+            Log.Warning($"[frames] bone update not once a frame in the last 10 s: {oddTwice} frames twice or more, {oddNone} frames none");
+            oddTicks = oddTwice = oddNone = 0;
+        }
+    }
+
+    private void OnFrameworkUpdate(Dalamud.Plugin.Services.IFramework framework) {
+        overlay.Ticked();
+        if(!CodeReady) return;   // (loading - Warm.cs)
+        using var noted = CrashNote.Now?.During(CrashNote.Phase.Tick);
+        Presence.Begin("the tick");
+        using var allUpdate = Time("all: update");
+        frameLists!.Tick.Run();   // (there: CodeReady)
+    }
+
+    private DateTime identsAt;
+
+    /// <summary>Every frame (UI thread): connect / disconnect as the setting says, handle what the server sent.</summary>
+    private void UpdateSync() {
+        if(serverLink.ConnectSync() is not { } client) return;
+        var pending = Math.Min(200, client.Pending);
+        if(pending > 0 || remotes.Count > 0 || (DateTime.UtcNow - identsAt).TotalSeconds > 0.25) {
+            identsAt = DateTime.UtcNow;
+            RefreshIdents();
+        }
+        serverLink.ReadInbox(client, pending);
+        serverLink.UpdateAutoPairs();
+        serverLink.RetryAutoHeld();
+        serverLink.RetryDirectHeld();
+        UpdateRemotes();
+        SendHands();
+        serverLink.SendHere(client);
+    }
+
     private void UpdateGposeProfiles() {
         var posing = Client.IsGPosing;
         if(posing != actorSettings.WasPosing) {
@@ -82,13 +125,13 @@ public sealed partial class Plugin {
                 new("stand-in kinds", standIns.KindsBack),   // (first: before the game's own update - StandIns.cs)
                 new("loose models", looseModels.UpdateLoose),   // (the props' models: LooseModels.cs)
                 new("phone mouse", phoneMouse.On),           // (the selfie's right mouse button kept from the game: put on from the window's own thread)
-                new("passed out keys", () => passedOut.KeysTick(!typingNow && GameInFront()), passedOut.KeysFailed),   // (out: they don't walk off in their sleep - RpPassOut.cs)
-                new("fight keys", FightKeysTick),            // (a fight's keys: read, and kept from the game, before it reads them)
+                new("passed out keys", () => passedOut.KeysTick(!keys.Typing && GameInFront()), passedOut.KeysFailed),   // (out: they don't walk off in their sleep - RpPassOut.cs)
+                new("fight keys", fight.FightKeysTick),            // (a fight's keys: read, and kept from the game, before it reads them)
                 new("photo key", photoKey.Tick),             // (the phone out: Space held - PhotoKey.cs)
-                new("combo keys", ComboKeysTick),            // (a key combo held: its key kept from the game - KeyCombos.cs)
+                new("combo keys", keys.ComboKeysTick),       // (a key combo held: its key kept from the game - KeyCombos.cs)
                 new("bone updates a frame", CheckBoneUpdatesPerFrame),
                 new("ipc changes", IpcGposeTick),
-                new("ask sync plugins", AskSyncPlugins, ForgetSyncPlugins),
+                new("ask sync plugins", () => autoPairs.AskSyncPlugins(serverLink.Active), autoPairs.ForgetSyncPlugins),
                 new("save settings", () => store.Tick(clock.Elapsed.TotalSeconds))),   // (on or off - SettingsStore.cs)
             Skins: List(CrashNote.Phase.Bones, true,
                 new FrameSteps.Step("tidy skins", TidySkins)),
@@ -130,7 +173,7 @@ public sealed partial class Plugin {
                 new("hands after phones", HandsAfterPhones),
                 new("signs", ApplySigns),                    // (after the phones: face contacts need the final head turn toward the lens)
                 new("stand-ins unheld", () => standIns.HideUnheld(held)),
-                new("fight: pose", ApplyFight),
+                new("fight: pose", fight.ApplyFight),
                 new("trace: leash+fight", () => { jitterWatch.LegTrace("leash+fight"); headWatch.Trace("leash+fight"); }),
                 new("carry: pose", carryPoser.ApplyCarry),
                 new("carried weapons", weaponFollow.HideCarried),
@@ -143,7 +186,7 @@ public sealed partial class Plugin {
                 new("trace: dangle+limits", () => headWatch.Trace("dangle+limits")),
                 new("dps: pose", dpsBender.Apply),
                 new("dps prop", testToy.Apply),
-                new("remote toys: pose", () => toysOnBodies.PoseToys(ToysBuzzing, toyPosing.WandOn, clock.Elapsed.TotalSeconds)),
+                new("remote toys: pose", () => { using var read = toyRemote.ReadRuns(buzzingOnly: true); toysOnBodies.PoseToys(read.Runs, toyPosing.WandOn, clock.Elapsed.TotalSeconds); }),
                 new("toybox: pose", toybox.PoseHeld),
                 new("rp props: pose", propsFrame.Pose),
                 new("free elbows seen", SeeFreeElbows),
@@ -155,7 +198,7 @@ public sealed partial class Plugin {
                     jiggles.ApplyJiggle(slapsFelt, strokesPossible, scene.CarrierCount, scene.CarriedCount);
                     MeasuredBodies.Jiggled();
                 }),
-                new("remote clamps", () => toysOnBodies.PoseClamps(ToysBuzzing, clock.Elapsed.TotalSeconds)),
+                new("remote clamps", () => { using var read = toyRemote.ReadRuns(buzzingOnly: true); toysOnBodies.PoseClamps(read.Runs, clock.Elapsed.TotalSeconds); }),
                 new("pat kicks", ApplyPatKicks),
                 new("trace: jiggle", () => headWatch.Trace("jiggle")),
                 // Finish this frame's body motion and shaft lift before sampling any
@@ -204,7 +247,7 @@ public sealed partial class Plugin {
                 new("loose models unposed", looseModels.LooseUnposed),   // (what nobody's put anywhere this frame: not seen - LooseModels.cs)
                 new("first person head", povHead.Apply),      // (a test: your head shrunk in first person - last, after everything that poses it)
                 new("fluid spots", jets.FluidRecordPre),          // (the liquids' spots: Customize+ measured against the body as we leave it)
-                new("clamp spots", () => { if(config.MeasuredSpots) ToysOnBodies.RecordClamps(toyRuns); }),
+                new("clamp spots", () => { if(config.MeasuredSpots) { using var read = toyRemote.ReadRuns(); ToysOnBodies.RecordClamps(read.Runs); } }),
                 new("spots used", MeasuredBodies.MeasuredRecordUsed),
                 new("shafts as left", ShaftsLeft),           // (the shafts' lengths: the same - ShaftsDrawn.cs)
                 // (last: what's measured above is against the shaft with its spacing on, as the hands had it. Taken off before, it'd count twice)
@@ -235,12 +278,12 @@ public sealed partial class Plugin {
                 new("turn off", TurnOffEverything),
                 new("restore DPS speed", () => dpsSpeeds.Restore(mainConfig))),
             UiOff: List(CrashNote.Phase.Ui, false,
-                new("sync while off", () => { if((DateTime.UtcNow - offAt).TotalSeconds < 1.5) UpdateSync(); else if(sync != null) StopSync(); }),   // (the let go sent first)
+                new("sync while off", () => { if((DateTime.UtcNow - offAt).TotalSeconds < 1.5) UpdateSync(); else if(serverLink.Active) serverLink.StopSync(); }),   // (the let go sent first)
                 new("gpose settings over", () => { if(!Client.IsGPosing) UpdateGposeProfiles(); }),   // (turned off in GPose: yours back coming out of it all the same)
                 new("legacy movement back", walker.LegacyMovementOff)),   // (turned off between areas: put back once you're there)
             UiOn: List(CrashNote.Phase.Ui, false,
                 new("sync", UpdateSync),
-                new("code trust", UpdateTrust),
+                new("code trust", () => { if(knownCodes.UpdateTrust() is { } here) serverLink.TakeSync(here); }),
                 new("hand consent", UpdateHandConsent),
                 new("pair emotes", pairEmotes.UpdateDuo),
                 new("animation sync", animationSync.UpdateAnimSync),
@@ -254,10 +297,10 @@ public sealed partial class Plugin {
                 new("being led", UpdateBeingLed),
                 new("let go key", UpdateLetGoKey),
                 new("undress", () => { UpdateUndressKey(); UpdateUndressConsent(); }),
-                new("fight", UpdateFight),
+                new("fight", fightWindow.UpdateFight),
                 new("lineup", () => lineUps.Update(config, SequencedActors(), WorldSteady(), !NoFollowHere)),
                 new("dps", UpdateDps),
-                new("remote toys", UpdateRemoteToys, () => { toyRuns = Array.Empty<ToyRun>(); remoteToyFelt = 0f; }),
+                new("remote toys", remoteToyWindow.UpdateRemoteToys, toyRemote.Forget),
                 new("oral", () => oral.UpdateOral(SelfActor()?.Address ?? 0)),
                 new("tits hands", () => { UpdateTitsCleavage(); UpdateTitsHands(); UpdateTitsCome(); UpdateGrabTits(); UpdateGrabTitsEveryone(); UpdateMilkKey(); }),
                 new("shots refused", consents.UpdateShotRefused, consents.ClearShotRefusals),
@@ -275,7 +318,7 @@ public sealed partial class Plugin {
                 new("receiver shoot", UpdateReceiverShoot),
                 new("carry", UpdateCarry),
                 new("tail drag", UpdateTailDrag),
-                new("kiss", () => kissControls.UpdateKiss(CapturingKey != 0, actorsShown)),
+                new("kiss", () => kissControls.UpdateKiss(actorsShown)),
                 new("hug", hugging.Update),
                 new("dps rest hands", UpdateDpsRest),
                 new("crouch", UpdateCrouch),
@@ -324,7 +367,7 @@ public sealed partial class Plugin {
                 new("prop offers", DrawRpOffers),
                 new("passed out bubble", passedOutBubble.Draw),
                 new("face pose export", facePose.Update),
-                new("interaction", () => { selfTargeting = Targets.Target != null || Targets.SoftTarget != null; if(fightMe.Down || PassedOut.Me || drool.UpdateDroolPick() || signGizmoBusy) return; if(!UpdateDpsPick() && !UpdatePenisTipPick() && !fluidPick.UpdateFluidPick() && !kissControls.UpdateLipsPick() && !cumAim.UpdateCumAim() && !UpdateNippleSpot() && !UpdateMinionSpot() && !UpdateLeashSpot() && !UpdateLeashClick() && !UpdateYankClick()) UpdateInteractionAs(); }, EndGrab),
+                new("interaction", () => { selfTargeting = Targets.Target != null || Targets.SoftTarget != null; if(fight.Down || PassedOut.Me || drool.UpdateDroolPick() || signGizmoBusy) return; if(!UpdateDpsPick() && !UpdatePenisTipPick() && !fluidPick.UpdateFluidPick() && !kissControls.UpdateLipsPick() && !cumAim.UpdateCumAim() && !UpdateNippleSpot() && !UpdateMinionSpot() && !UpdateLeashSpot() && !UpdateLeashClick() && !UpdateYankClick()) UpdateInteractionAs(); }, EndGrab),
                 new("zoom lock", UpdateZoomLock),
                 new("hand debug", DrawHandDebug),
                 new("action watch", WatchActions, () => ActionWatch.Now?.Forget()),   // (what goes on this frame, for the support log - Doings.cs)
@@ -455,23 +498,32 @@ public sealed partial class Plugin {
         lists.UiLast.Run();
     }
 
-    private void UpdateToys() => ownToys.Tick(new ToyInput(config.ToysOn && PanicKeyDown(config.ToysStopKey), CapturingKey != 0 || typingNow && !StopsWhileTyping(config.ToysStopKey, ModsDown()),
-        remoteToyFelt, toyPosing.WandTicks, toyPosing.WandTaken, toyPosing.WandGiven));
+    private void UpdateCommandKeys() {
+        var pressed = keys.ReadCommands();
+        if(pressed.Climax) ClimaxCommand();
+        if(pressed.Cum) CumCommand();
+        if(pressed.CumAim) CumAimCommand();
+        if(pressed.Carry) carrying.CarryCommand();
+        if(pressed.TailDrag) TailDragCommand();
+        if(pressed.Leash) LeashCommand(null);
+        if(pressed.Hug) hugging.Start();
+    }
+
+    private void UpdateToys() => ownToys.Tick(new ToyInput(config.ToysOn && keys.PanicKeyDown(config.ToysStopKey), keys.Capturing != 0 || keys.Typing && !StopsWhileTyping(config.ToysStopKey, ModsDown()),
+        toyRemote.Felt, toyPosing.WandTicks, toyPosing.WandTaken, toyPosing.WandGiven));
 
     private void FrameStart() {
         perf.PerfFrame(perfWindow.IsOpen);
         var view = Dalamud.Bindings.ImGui.ImGui.GetMainViewport();
         Unseen.Screen(view.Pos, view.Size);
-        UpdateTyping();   // (typing in the chat box: only the toys' stop key)
-        keysOff = !KeysAllowedNow();
-        NoteCombos();
+        keys.FrameStart();
         KeepDevWindowsClosed();
         // (every window with the keybinds in it closed while it waited for a key: not waiting any more - or no key of ours
         // works. The options window (/slappy settings) and the introduction show them too, without the main window up)
         // (nor with one set where there's no window: the phone bar's aim key, the climax heart's right-click popup)
-        var setElsewhere = CapturingKey == 18 ? phoneUp && !GameGui.GameUiHidden
-            : CapturingKey is >= 19 and <= 21 && Dalamud.Bindings.ImGui.ImGui.GetFrameCount() - heartBindDrawnFrame <= 1;
-        if(CapturingKey != 0 && !setElsewhere && !settingsWindow.IsOpen && !optionsWindow.IsOpen && !introWindow.IsOpen) CancelCapture();
+        var setElsewhere = keys.Capturing == 18 ? phoneUp && !GameGui.GameUiHidden
+            : keys.Capturing is >= 19 and <= 21 && Dalamud.Bindings.ImGui.ImGui.GetFrameCount() - heartBindDrawnFrame <= 1;
+        if(keys.Capturing != 0 && !setElsewhere && !settingsWindow.IsOpen && !optionsWindow.IsOpen && !introWindow.IsOpen) keys.Cancel();
         UseMoreArmExamples(config.MoreArmExamples);
     }
 
@@ -540,7 +592,7 @@ public sealed partial class Plugin {
         var who = SelfActor()?.Address ?? 0;
         crouching.Whose(self.Address, who, Client.IsGPosing ? GposeSelfCopy()?.Address ?? 0 : 0);
         // (the wheel: taken from the game's window itself while the key's held - never the camera's then)
-        var held = CapturingKey == 0 && config.CrouchKey != 0 && ComboDown(config.CrouchKey);
+        var held = keys.Capturing == 0 && config.CrouchKey != 0 && keys.Down(config.CrouchKey);
         phoneMouse.WheelForCrouch(held);
         var notches = phoneMouse.TakeCrouchWheel();
         if(!held) notches = 0f;

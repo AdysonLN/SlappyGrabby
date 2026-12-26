@@ -83,7 +83,7 @@ internal sealed class Lips {
 //   - Only someone right by you (the body leans - it doesn't step).
 //   - Not Lalafell, either side.
 //   - Pairs see it (which spot: sent along - "ks"); on you, only from pairs whose touch you take.
-internal sealed class KissControls(Settings config, Scene scene, Holds holds, Companions companions, HeldFaces heldFaces,
+internal sealed class KissControls(Settings config, Keys keys, Scene scene, Holds holds, Companions companions, HeldFaces heldFaces,
     Leaning leaning, Sounds soundPlayer, Consents consents, Consents.Participants people, Dictionary<string, RemotePlayer>.ValueCollection remotes,
     IReadOnlyDictionary<string, nint> byIdent, Func<bool> inPvPMatch, KissControls.PickSkin pick, Action save) {
     internal delegate bool PickSkin(Vector2 mouse, Vector3 camera, List<nint> actors, out nint actor, out int vertex);
@@ -96,9 +96,9 @@ internal sealed class KissControls(Settings config, Scene scene, Holds holds, Co
 
     private const float KissWithin = 2.2f;      // (metres between the two of you)
 
-    private void DrawKissWindow(bool capturingKey) {
+    private void DrawKissWindow() {
         // (the target lip kiss key, held: the same as the window's button - kissing mode on or not; or the short kiss going)
-        var lipKey = LipKissKeyHeld(capturingKey) || KissTimedHeld();
+        var lipKey = LipKissKeyHeld() || KissTimedHeld();
         if(!KissMode) { KissButton(lipKey); return; }
         var open = true;
         ImGui.SetNextWindowPos(ImGuiHelpers.MainViewport.Pos + new Vector2(60, 240) * UiScale, ImGuiCond.FirstUseEver);
@@ -147,8 +147,8 @@ internal sealed class KissControls(Settings config, Scene scene, Holds holds, Co
     private bool lipKissKeyWas, lipKissOn;   // (the target lip kiss key set to toggle: pressed once on, once off)
 
     /// <summary>The target lip kiss key: held - or, set to toggle, pressed once on and once off.</summary>
-    private bool LipKissKeyHeld(bool capturingKey) {
-        var down = !capturingKey && config.LipKissKey != 0 && config.Enabled && ComboDown(config.LipKissKey);
+    private bool LipKissKeyHeld() {
+        var down = keys.Capturing == 0 && config.LipKissKey != 0 && config.Enabled && keys.Down(config.LipKissKey);
         var pressed = down && !lipKissKeyWas;
         lipKissKeyWas = down;
         if(!config.LipKissToggle || !config.Enabled) { lipKissOn = false; return down; }
@@ -349,8 +349,8 @@ internal sealed class KissControls(Settings config, Scene scene, Holds holds, Co
     }
 
     /// <summary>Every frame (UI): who kisses whom where - you, and your pairs.</summary>
-    internal void UpdateKiss(bool capturingKey, ActorOne[] actorsShown) {
-        DrawKissWindow(capturingKey);
+    internal void UpdateKiss(ActorOne[] actorsShown) {
+        DrawKissWindow();
         if(Objects.LocalPlayer is not { } self || !config.Enabled || inPvPMatch()) {
             myLips.ForgetSpot();
             scene.Publish(Kisses.None);

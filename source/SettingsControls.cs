@@ -94,7 +94,7 @@ public sealed partial class Plugin {
         }
 
         private bool ControlFor(Option option, Settings c, float width) {
-            if(option.Kind == Control.Jobs) return plugin.JobPicker(width);
+            if(option.Kind == Control.Jobs) return plugin.keyConditions.JobPicker(width);
             if(option.Kind == Control.Colour) {
                 // (a swatch, in the middle of the switches' column)
                 ImGui.SetCursorPosX(ImGui.GetCursorPosX() + MathF.Max(0, (width - ImGui.GetFrameHeight()) / 2));
@@ -108,19 +108,20 @@ public sealed partial class Plugin {
             bool changed;
             switch(option.Kind) {
                 case Control.Binding:
-                    var clearable = option.Key is not (1 or 2 or 10 or 11 or 12) && value != 0;
+                    var binding = option.Key!;
+                    var clearable = binding.Clearable && value != 0;
                     var space = ImGui.GetStyle().ItemSpacing.X;
-                    plugin.settingsWindow.BindingButton(option.Key,(int)value,clearable ? width - ImGui.GetFrameHeight() - space : width);
+                    plugin.settingsWindow.BindingButton(binding.Number,(int)value,clearable ? width - ImGui.GetFrameHeight() - space : width);
                     if(!clearable) return false;
                     ImGui.SameLine();
                     changed = IconButton("##clearKey",FontAwesomeIcon.Times,"Clear shortcut");
                     if(changed) {
-                        plugin.CancelCapture();
+                        plugin.keys.Cancel();
                         value = 0;
                     }
                     break;
                 case Control.Huds:
-                    return plugin.HudPicker(width);
+                    return plugin.keyConditions.HudPicker(width);
                 case Control.Toggle:
                     var check = value != 0;
                     changed = UiToggle("##value", ref check);

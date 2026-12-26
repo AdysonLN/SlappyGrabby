@@ -35,9 +35,9 @@ public sealed partial class Plugin {
         }
         string text, tip;
         if(!config.Enabled) { text = $"{DtrIcon} {DtrCross}"; tip = "Slappy & Grabby: turned off"; }
-        else if(!config.SyncEnabled || sync == null || syncUid.Length == 0 || sync.Status != "Connected") {
+        else if(!config.SyncEnabled || !serverLink.Active || pairRoster.Uid.Length == 0 || serverLink.Status != "Connected") {
             text = $"{DtrIcon} {DtrCross}";
-            tip = !config.SyncEnabled ? "Slappy & Grabby: sync is off" : $"Slappy & Grabby: not connected ({sync?.Status ?? "waiting"})";
+            tip = !config.SyncEnabled ? "Slappy & Grabby: sync is off" : $"Slappy & Grabby: not connected ({serverLink.Status ?? "waiting"})";
         } else {
             var near = 0;
             var players = new StringBuilder();
