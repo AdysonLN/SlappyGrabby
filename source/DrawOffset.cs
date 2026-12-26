@@ -7,8 +7,11 @@ namespace GrabbySlappy;
 internal sealed class DrawOffset {
     private Vector3 lastWritten;
     private int mode, lastVote, votes;
+    private float mapAngle, noShowFor, writtenFacing;
+    private bool mapKnown;
 
     internal float WrittenY => lastWritten.Y;
+    internal int Mode => mode;   // 0 not known yet, 1 in world directions, 2 turned with them
 
     internal unsafe int? Learn(GameObjectStruct* obj, Vector3 real, bool still) {
         // which way an offset comes out for them: what the game drew against where they stand - both as of now (their
@@ -35,6 +38,40 @@ internal sealed class DrawOffset {
         var angle = mode == 2 ? obj->Rotation : 0;
         var write = Vector3.Transform(new Vector3(wanted.X, 0, wanted.Z), Quaternion.CreateFromAxisAngle(Vector3.UnitY, -angle));
         write.Y = wanted.Y;
+        obj->SetDrawOffset(write.X, write.Y, write.Z);
+        lastWritten = write;
+    }
+
+    /// <summary>True if the offset has stayed invisible long enough to move an NPC instead.</summary>
+    internal bool LearnLed(Vector3 shown, float realStep, float dt) {
+        var written = Horizontal(lastWritten);
+        if(written.Length() > 0.1f) {
+            if(realStep > 0.02f) {
+                // (their real spot moving under it: what's drawn and what's real don't line up this frame - nothing learned)
+            } else if(shown.Length() < written.Length() * 0.2f) {
+                noShowFor += dt;
+                return noShowFor > 0.4f;
+            } else if(mode == 0) {
+                noShowFor = 0;
+                var angle = WrapPi(MathF.Atan2(shown.X, shown.Z) - MathF.Atan2(written.X, written.Z));
+                mapAngle = mapKnown ? mapAngle + WrapPi(angle - mapAngle) * 0.3f : angle;
+                mapKnown = true;
+                // which it is: plain world directions, or turned with their facing (then it's followed exactly as
+                // they turn, not learned behind it)
+                if(mode == 0) {
+                    var vote = MathF.Abs(angle) < 0.35f ? 1 : MathF.Abs(WrapPi(angle - writtenFacing)) < 0.35f ? 2 : 0;
+                    if(vote != 0 && ++votes >= 3) mode = vote;
+                }
+            }
+        }
+        return false;
+    }
+
+    internal unsafe void WriteLed(GameObjectStruct* obj, Vector3 wanted, float facing, float swimDrop) {
+        var turnBack = mode == 1 ? 0 : mode == 2 ? facing : mapAngle;
+        var write = Vector3.Transform(Horizontal(wanted), Quaternion.CreateFromAxisAngle(Vector3.UnitY, -turnBack));
+        writtenFacing = facing;
+        write.Y = wanted.Y + swimDrop;
         obj->SetDrawOffset(write.X, write.Y, write.Z);
         lastWritten = write;
     }

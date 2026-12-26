@@ -1005,37 +1005,13 @@ internal sealed partial class Leading(Settings config, Holds holds, HoldPoses ho
         // where last frame's offset put them: learn which way an offset comes out (and whether it does anything)
         if(Root(who, out var drawnAt, out _, out _)) {
             var shown = Horizontal(drawnAt - real);
-            var written = Horizontal(l.Written);
-            if(written.Length() > 0.1f) {
-                if(l.RealStep > 0.02f) {
-                    // (their real spot moving under it: what's drawn and what's real don't line up this frame - nothing learned)
-                } else if(shown.Length() < written.Length() * 0.2f) {
-                    l.NoShowFor += dt;
-                    // (a player: their position is the server's - never moved instead)
-                    if(l.NoShowFor > 0.4f && obj->ObjectKind != ObjectKind.Pc) { l.UsePosition = true; PlaceLed(who, obj, l, real, dt); return; }
-                } else if(l.Mode == 0) {
-                    l.NoShowFor = 0;
-                    var angle = WrapPi(MathF.Atan2(shown.X, shown.Z) - MathF.Atan2(written.X, written.Z));
-                    l.MapAngle = l.MapKnown ? l.MapAngle + WrapPi(angle - l.MapAngle) * 0.3f : angle;
-                    l.MapKnown = true;
-                    // which it is: plain world directions, or turned with their facing (then it's followed exactly as
-                    // they turn, not learned behind it)
-                    if(l.Mode == 0) {
-                        var vote = MathF.Abs(angle) < 0.35f ? 1 : MathF.Abs(WrapPi(angle - l.WrittenFacing)) < 0.35f ? 2 : 0;
-                        if(vote != 0 && ++l.ModeVotes >= 3) l.Mode = vote;
-                    }
-                }
-            }
+            // (a player: their position is the server's - never moved instead)
+            if(l.Offset.LearnLed(shown, l.RealStep, dt) && obj->ObjectKind != ObjectKind.Pc) { l.UsePosition = true; PlaceLed(who, obj, l, real, dt); return; }
         }
         // (what's written now is drawn next frame - by then they've moved on (a pair really walking with you) and so
         // have you: aimed where both will be, or they jitter by a frame's step)
         var wanted = (l.At + selfStep) - (real + l.RealDelta);
-        var turnBack = l.Mode == 1 ? 0 : l.Mode == 2 ? l.Facing : l.MapAngle;
-        var write = Vector3.Transform(Horizontal(wanted), Quaternion.CreateFromAxisAngle(Vector3.UnitY, -turnBack));
-        l.WrittenFacing = l.Facing;
-        write.Y = wanted.Y + l.SwimDrop;
-        obj->SetDrawOffset(write.X, write.Y, write.Z);
-        l.Written = write;
+        l.Offset.WriteLed(obj, wanted, l.Facing, l.SwimDrop);
     }
 
     /// <summary>Debug (with the hand debug on): what each led one is doing.</summary>
@@ -1047,7 +1023,7 @@ internal sealed partial class Leading(Settings config, Holds holds, HoldPoses ho
             if(!GameGui.WorldToScreen(l.At + Vector3.UnitY * 2.1f, out var at)) continue;
             var name = l.Anim switch { WalkForward => "walk", WalkBack => "walk back", WalkLeft => "walk left", WalkRight => "walk right",
                 RunForward => "run", RunLeft => "run left", RunRight => "run right", JumpStart => "jump", JumpFalling => "air", JumpLanding => "land", 0 => "idle", _ => l.Anim.ToString() };
-            var text = $"{name} | ahead {l.Local.Z:0.0} left {l.Local.X:0.0} | facing {l.Facing * 180 / MathF.PI:0} you {(Objects.LocalPlayer?.Rotation ?? 0) * 180 / MathF.PI:0} | {(l.UsePosition ? "moved" : $"offset m{l.Mode}")}{(l.NoRun ? " | no run: quick walk" : "")} | playing {(ObjectAlive(who) ? LedAnimation.Playing((CharacterStruct*)who) : "gone")}";
+            var text = $"{name} | ahead {l.Local.Z:0.0} left {l.Local.X:0.0} | facing {l.Facing * 180 / MathF.PI:0} you {(Objects.LocalPlayer?.Rotation ?? 0) * 180 / MathF.PI:0} | {(l.UsePosition ? "moved" : $"offset m{l.Offset.Mode}")}{(l.NoRun ? " | no run: quick walk" : "")} | playing {(ObjectAlive(who) ? LedAnimation.Playing((CharacterStruct*)who) : "gone")}";
             draw.AddText(at, 0xFF66FFFF, text);
         }
     }
@@ -1130,11 +1106,8 @@ internal sealed class LedOne {
     public Vector3 LastReal;
     public Vector3 Origin;          // where they really stood when it started
     // how a drawing offset shows up (it may come out turned with the character): learned from where they're drawn
-    public Vector3 Written;
-    public float MapAngle, NoShowFor;
-    public bool MapKnown, UsePosition;   // (the offset does nothing for them: their position itself, on your screen)
-    public int Mode, ModeVotes;          // the offset: 0 not known yet, 1 in world directions, 2 turned with them
-    public float WrittenFacing;
+    public readonly DrawOffset Offset = new();
+    public bool UsePosition;            // (the offset does nothing for them: their position itself, on your screen)
     public float Side;
     public int JumpPhase;                // jumping with you: 1 taking off, 2 in the air, 3 landing
     public float JumpTime;
