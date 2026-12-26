@@ -59,6 +59,22 @@ public sealed partial class Plugin {
         if(float.IsFinite(to.LengthSquared()) && Read(pose, bone, out var at, out var now)) RotateSubtree(body, pose, bone, at, Quaternion.Normalize(to * Quaternion.Inverse(now)), touched);
     }
 
+    /// <summary>The palm's facing (model space), from the knuckles: out of the palm, the way the fingers curl.</summary>
+    internal static unsafe bool PalmOf(Body body, hkaPose* pose, int side, out Vector3 normal, out Vector3 fingers, out Vector3 palmCentre) {
+        normal = fingers = palmCentre = default;
+        var s = SideName[side];
+        if(!Read(pose, BoneIndex(body, pose, $"j_te_{s}"), out var wrist, out _) ||
+            !Read(pose, BoneIndex(body, pose, $"j_naka_a_{s}"), out var middle, out _) ||
+            !Read(pose, BoneIndex(body, pose, $"j_hito_a_{s}"), out var index, out _) ||
+            !Read(pose, BoneIndex(body, pose, $"j_ko_a_{s}"), out var little, out _)) return false;
+        fingers = middle - wrist;
+        var n = Vector3.Cross(fingers, index - little);
+        if(n.LengthSquared() < 1e-10f) return false;
+        normal = Vector3.Normalize(n) * (side == 0 ? 1 : -1);
+        palmCentre = Vector3.Lerp(wrist, middle, 0.6f);
+        return true;
+    }
+
     /// <summary>The arm to a hand that's put somewhere (model space): the wrist there, the fingers and the palm those ways, the elbow
     /// toward <paramref name="elbowWay"/> - and swung out from there by <paramref name="swing"/> (radians), as far as the shoulder and the
     /// wrist stay natural. Given back: the swing it really has, and how far it could go in and out.</summary>
@@ -69,7 +85,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>...the hand turned so (model space).</summary>
-    private unsafe (float Swing, Vector2 Room) PlaceArm(Body body, hkaPose* pose, int side, Vector3 wrist, Quaternion hand, Vector3 elbowWay, float swing, PutArm keep, HashSet<int> touched) {
+    internal static unsafe (float Swing, Vector2 Room) PlaceArm(Body body, hkaPose* pose, int side, Vector3 wrist, Quaternion hand, Vector3 elbowWay, float swing, PutArm keep, HashSet<int> touched) {
         keep.Placed = false;
         if(ArmBonesOf(body, pose, side) is not { } arm || !ReadArm(pose, arm, out var now, out var collar)) return default;
         if(renderFrame - keep.Frame is < 0 or > 5 || keep.Side != side) keep.State.Reset();

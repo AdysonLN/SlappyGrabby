@@ -97,25 +97,30 @@ public sealed partial class Plugin {
     private long armLookingSince;              // with nothing to show for it (0: there is)
     private long armWantedAt;                  // when a ghost last asked for the newest search
     private bool armRefusedOnce;               // the arm shown wasn't held any more, nor was there another: shown till that's so twice in a row
-    private bool armGhostWaits, armGhostFar;   // the ghost just made: none yet, it's still looked for; the plain one, but nothing holds it there
-    private Vector3? armGhostAt;               // ...it's of where the mouse was a moment ago: there (world)
+    /// <summary>The ghost just made: none yet, it's still looked for (Waits); the plain one, but nothing holds it there (Far); it's of where the mouse
+    /// was a moment ago: there, world (At).</summary>
+    internal readonly record struct ArmGhost(bool Waits, bool Far, Vector3? At);
+    internal ArmGhost GhostNow { get; private set; }
+    /// <summary>Another one's made.</summary>
+    internal void BeginArmGhost() => GhostNow = default;
     private const float ArmLookTick = 1 / 30f, ArmLookGoesOn = 0.1f, ArmLookGone = 0.025f, ArmLookStays = 0.1f, ArmShownNear = 0.01f;   // s, a tick and what a shown one's gone on by (the most a slide takes at once); m the mouse goes on for: a search to be stopped, a ghost not to stay behind; and a click to be where it was shown
     private const int ArmLookSettles = 30;     // so many ticks of holding it
     private const long ArmLookWait = 250, ArmLookAgain = 150, ArmRefusedFor = 2000, ArmShownWithin = 600, ArmUnwanted = 300;   // ms: till the plain ghost's shown; till an arm shown is made sure of again, one refused looked for again; how old one may be that's taken over by a click (which waits 180 before it's a grab); till a search no ghost asks for any more is stopped
 
     /// <summary>Every frame, after the ghost: what was made for bodies that are gone let go of. And a search
     /// no ghost asks for any more (the mouse off them, on a breast) - but not so soon that a press turning into a grab couldn't take it over.</summary>
-    private void DropArmLooks() {
+    /// <param name="clickTime">What of a press isn't a grab yet, seconds.</param>
+    internal void DropArmLooks(float clickTime) {
         for(var i = 0; i < 2; i++) {
             if(armLooks[i] is not { } look || armScenes.TryGetValue(look.Of.On, out var scene) && scene == look.Of) continue;
             armLooks[i] = null;
             if(armSeen?.Look == look || armAsked?.Look == look) ForgetArmFound();
         }
-        if(armAsked is { Found.IsCompleted: false } going && Environment.TickCount64 - armWantedAt > MathF.Max(ArmUnwanted, config.ClickTime * 1000 + 100)) going.Stop.Cancel();
+        if(armAsked is { Found.IsCompleted: false } going && Environment.TickCount64 - armWantedAt > MathF.Max(ArmUnwanted, clickTime * 1000 + 100)) going.Stop.Cancel();
     }
 
     /// <summary>The hover begins anew: what was found before is of a body that's moved on since.</summary>
-    private void ForgetArmFound() {
+    internal void ForgetArmFound() {
         armAsked?.Stop.Cancel();
         (armAsked, armSeen, armLookingSince, armRefusedOnce) = (null, null, 0, false);
     }
@@ -131,10 +136,11 @@ public sealed partial class Plugin {
 
     /// <summary>The arm for where the mouse is has just been found, or the first one: the ghost's made now, once for each,
     /// not when its turn comes.</summary>
-    private bool ArmGhostDue(HandPreviewRequest request, HandPreviewResult? previous) {
+    /// <param name="shown">There's a ghost already.</param>
+    internal bool ArmGhostDue(Vector3 contact, bool shown) {
         if(armAsked is not { Seen: false, Found.IsCompleted: true } asked) return false;
         asked.Seen = true;
-        return asked.From == null && (previous is not { Mesh.Count: > 0 } || Vector3.Distance(asked.Contact, request.Contact) < PreviewSameSpot);
+        return asked.From == null && (!shown || Vector3.Distance(asked.Contact, contact) < PreviewSameSpot);
     }
 
     /// <summary>Where on the skin at rest a hold is.</summary>
@@ -151,14 +157,17 @@ public sealed partial class Plugin {
 
     /// <summary>
     /// The ghost of a hand that goes the rebuilt way: asked for as <see cref="PoseNewArm"/> will (spot, outward and fingers as
-    /// there), and the last arm found put on the preview's own pose and captured. True: that's done, or it's still being looked
-    /// for (armGhostWaits). False: the plain ghost - none holds it there (armGhostFar: nor would leaning), or it takes too long.
+    /// there), and the last arm found put on the preview's own pose. True: that's done, or it's still being looked
+    /// for (GhostNow.Waits). False: the plain ghost - none holds it there (Far: nor would leaning), or it takes too long.
     /// </summary>
-    private unsafe bool PreviewNewArm(HandHold hold, int side, nint actor, Body body, hkaPose* pose, Vector3 spot, Vector3 outward, Vector3 fingers,
-        Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, Dictionary<int, hkQsTransformf> blendFrom, GhostMesh mesh) {
+    /// <param name="other">Your other hand.</param>
+    /// <param name="posed">It's the first: the hand's there to be captured.</param>
+    internal unsafe bool PreviewNewArm(HandHold hold, int side, HandHold? other, nint actor, Body body, hkaPose* pose, Vector3 spot, Vector3 outward, Vector3 fingers,
+        Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, Dictionary<int, hkQsTransformf> blendFrom, out bool posed) {
+        posed = false;
         if(outward == Vector3.Zero || RestSpot(hold) is not { } rest || SceneFor(hold, actor, pose) is not { } scene) return false;
         var mineToo = scene.Theirs == null;
-        var leans = ArmMayLean(actor) && ArmStays(hold, actor, scene.Mine);
+        var leans = needs.MayLean(actor) && ArmStays(hold, actor, scene.Mine);
         ref var kept = ref armLooks[mineToo ? 0 : 1];
         if(kept?.Of != scene) {
             if(kept != null && (armSeen?.Look == kept || armAsked?.Look == kept)) ForgetArmFound();
@@ -176,7 +185,6 @@ public sealed partial class Plugin {
         var metres = Matrix4x4.CreateScale(rootScale);
         var rig = made.Rigs[side];
         // (your other hand: where it's held, and not minded if it's posed after this one - as it'll be with the click)
-        var other = hands[1 - side];
         if(other != null && armHands[1 - side] is { Pose: not null, Weight: > 0 } held && held.Frame >= renderFrame - 2 && held.Scene.Mine == scene.Mine && held.Shown.Reaches)
             held.Shown.Write(made.Rigs[1 - side], made.Rigs[1 - side].Read(made.Model, metres), made.Model, metres);
         var leftLast = other != null && OnRightArm(side == 0 ? hold : other);
@@ -210,10 +218,11 @@ public sealed partial class Plugin {
 
         if(found == null) {
             if(armLookingSince == 0) armLookingSince = now;
-            return armGhostWaits = now - armLookingSince < ArmLookWait;
+            GhostNow = GhostNow with { Waits = now - armLookingSince < ArmLookWait };
+            return GhostNow.Waits;
         }
         armLookingSince = 0;
-        if(!found.Held) { armGhostFar = !leans; return false; }
+        if(!found.Held) { GhostNow = GhostNow with { Far = !leans }; return false; }
         // (made again on the body as it is now, along with the skin it's on)
         var arm = rig.Build(frame, here ? found.Arm with { Wrist = found.Arm.Wrist + ask.Spot - shown!.Ask.Spot } : found.Arm, out _);
         if(!arm.Reaches) return false;
@@ -227,10 +236,9 @@ public sealed partial class Plugin {
             bone->Rotation.X = turn.X; bone->Rotation.Y = turn.Y; bone->Rotation.Z = turn.Z; bone->Rotation.W = turn.W;
             bone->Scale.X = size.X; bone->Scale.Y = size.Y; bone->Scale.Z = size.Z;
         }
-        if(PalmNormal(body, pose, side, out _, out _, out var palm)) hold.IntendedPalm = rootAt + Vector3.Transform(palm * rootScale, rootTurn);
-        if(!here) armGhostAt = hold.PreviewFrom + Vector3.Transform(shown!.Ask.Spot - ask.Spot, rootTurn);   // (on from where the mouse is: the spot itself may be on your other arm, come forward)
-        CaptureGhostHand(mesh, body, pose, side, rootAt, rootTurn, rootScale, Matrix4x4.Identity, true);
-        return true;
+        if(PalmOf(body, pose, side, out _, out _, out var palm)) hold.IntendedPalm = rootAt + Vector3.Transform(palm * rootScale, rootTurn);
+        if(!here) GhostNow = GhostNow with { At = hold.PreviewFrom + Vector3.Transform(shown!.Ask.Spot - ask.Spot, rootTurn) };   // (on from where the mouse is: the spot itself may be on your other arm, come forward)
+        return posed = true;
 
         // (then the right one's posed first: ApplyHandSet)
         bool OnRightArm(HandHold left) => left is { Releasing: false } && left.Actor == actor && left.ClickedCloud is { } cloud &&

@@ -388,7 +388,8 @@ public sealed partial class Plugin {
     private Task? armMaking;   // (one thing at a time)
     private static bool armWarm;
     // A body is about 12 MB, and a second's work on half the cores to make.
-    private const long ArmBodyIdle = 60_000, ArmPointIdle = 1000, ArmPointFor = 250;   // ms: dropped when not asked for so long; the mouse was on them so lately, and for so long
+    internal const long ArmPointIdle = 1000;
+    private const long ArmBodyIdle = 60_000, ArmPointFor = 250;   // ms: dropped when not asked for so long; the mouse was on them so lately (ArmPointIdle), and for so long
     private const int ArmBodiesKept = 3;   // others' at once: those your hands are on, and the one the mouse is on
     private (nint Who, long Since) armPointed;
     private int armHandsFrame;             // the last frame an arm was worked out in
@@ -418,36 +419,23 @@ public sealed partial class Plugin {
 
     /// <summary>UI thread: keeps your body prepared, and those you hold or rest the mouse on - so
     /// they're there when you click. Not everyone the mouse passes: in a crowd that was a body after the other.</summary>
-    private void UpdateArmBody() {
+    /// <param name="me">You - 0: nobody's now.</param>
+    /// <param name="wanted">Whose besides, the first of them first - and whether their skin's asked for here too.</param>
+    /// <param name="pointed">Who the mouse is on, or was a moment ago.</param>
+    internal void UpdateArmBodies(nint me, List<(nint Who, bool Skin)> wanted, nint pointed) {
         if(armHandsFrame < renderFrame - 60) DropArmHands();
-        if(armMaking is { IsCompleted: false }) return;
-        if(Client.IsGPosing || Objects.LocalPlayer?.Address is not { } me) return;
+        if(armMaking is { IsCompleted: false } || me == 0) return;
         RequestSkin(me);
         RequestSurface(me);
         if(PrepareArm(me, me)) return;
-        // (one taken before they were ready goes the plain way to its end: made all the same, the next click has them)
-        foreach(var hold in hands)
-            if(hold is { Releasing: false } && (hold.NewArm != false || ZoneDef.All[hold.Zone].Kind == ZoneKind.Skin) && hold.Actor != me && PrepareArm(me, hold.Actor)) return;
-        // (a hand DPS on them that may go by its grasp - HandGrasp.cs: their skin too, it's what the arm keeps out of)
-        if(config.MeasuredSpots)
-            foreach(var hold in hands)
-                if(hold is { Releasing: false, Grasp: not false } && (hold.Stroking || hold.Finger) && hold.Actor != me) {
-                    RequestSkin(hold.Actor);
-                    RequestSurface(hold.Actor);
-                    if(PrepareArm(me, hold.Actor)) return;
-                }
-        // (who your hands rest on in a DPS - DpsRestHands.cs: ready before it starts, from the line-up on)
-        if(DpsRestWanted) {
-            var resting = DpsRestPartner(me);
-            if(resting == 0 && lineUps.Partner is var lining and not 0 && ObjectAlive(lining)) resting = lining;
-            if(resting != 0 && resting != me) {
-                RequestSkin(resting);
-                RequestSurface(resting);
-                if(PrepareArm(me, resting)) return;
+        foreach(var (who, skin) in wanted) {
+            if(skin) {
+                RequestSkin(who);
+                RequestSurface(who);
             }
+            if(PrepareArm(me, who)) return;
         }
         var now = Environment.TickCount64;
-        var pointed = lastPick is { } pick && (DateTime.UtcNow - lastPickAt).TotalMilliseconds < ArmPointIdle ? pick.Actor : 0;
         if(pointed != armPointed.Who) armPointed = (pointed, now);
         if(pointed != 0 && pointed != me && now - armPointed.Since >= ArmPointFor && PrepareArm(me, pointed)) return;
         nint oldest = 0;
@@ -471,7 +459,7 @@ public sealed partial class Plugin {
     /// <summary>Starts making what's missing for a hand of yours on this character: their body, then the two of you
     /// together. False: nothing to do, or not yet.</summary>
     private unsafe bool PrepareArm(nint me, nint who) {
-        if(Skin(who) is not { } cloud || cloud.Surface is not { } mesh || !ObjectAlive(who) || (who != me && LalaOnly(who))) return false;
+        if(Skin(who) is not { } cloud || cloud.Surface is not { } mesh || !Presence.Has(who) || (who != me && LalaOnly(who))) return false;
         var pose = Pose(who, out var skeleton);
         if(pose == null) return false;
         var main = pose->Skeleton->Bones.Length;
@@ -614,7 +602,7 @@ public sealed partial class Plugin {
     /// <summary>Whether this hold goes the new way: settled on its first frame - the bodies prepared by then - and kept,
     /// so an arm never changes from one way to the other while it's held (but for a kiss or the like, which only the plain
     /// way knows).</summary>
-    private unsafe bool NewArmFor(HandHold hold, nint actor, hkaPose* pose, bool local, bool afterKiss) {
+    internal unsafe bool NewArmFor(HandHold hold, nint actor, hkaPose* pose, bool local, bool afterKiss) {
         if(hold.NewArm == false) return false;
         hold.NewArm = local && NewArmCould(hold, actor, pose, afterKiss);
         if(hold.NewArm != true) hold.Told = null;
@@ -622,21 +610,27 @@ public sealed partial class Plugin {
     }
 
     /// <summary>...what it goes by, for the hover preview's too.</summary>
-    private unsafe bool NewArmCould(HandHold hold, nint actor, hkaPose* pose, bool afterKiss) {
+    internal unsafe bool NewArmCould(HandHold hold, nint actor, hkaPose* pose, bool afterKiss) {
         var plain = !afterKiss && ZoneDef.All[hold.Zone].Kind == ZoneKind.Skin && !Client.IsGPosing &&
             !(hold.Slap || hold.Pat || hold.Leash || hold.Finger || hold.Stroking || hold.Loose || hold.TailDrag || hold.Titjob || hold.Fondle || hold.Partner || hold.Test) &&
-            (BodyFor(actor).KissPosedFrame is var kissed && kissed < renderFrame - 2 || kissed == handsLegsFrame && !kissWeight.ContainsKey(actor));   // (your legs taken to the grab: before the arms, so it's in the pose)
+            (BodyFor(actor).KissPosedFrame is var kissed && kissed < renderFrame - 2 || kissed == handsLegsFrame && !needs.Kissing(actor));   // (your legs taken to the grab: before the arms, so it's in the pose)
         return plain && (hold.NewArm == true || SceneFor(hold, actor, pose) is { } scene && Fresh(actor, scene.Mine) && (scene.Theirs == null || Fresh(hold.Actor, scene.Theirs) && !LalaOnly(hold.Actor)));
         bool Fresh(nint who, ArmBody made) => Skin(who) is { } cloud && cloud.Surface == made.Mesh;
     }
 
+    /// <summary>Your legs have just taken you to a grab (HandsLegs): a kiss's way of posing them, and yet none.</summary>
+    internal void ArmLegsTook() => handsLegsFrame = renderFrame;
+
+    /// <summary>They and you are prepared for a hand of yours on them, both as you're dressed now.</summary>
+    internal bool ArmReadyFor(nint me, nint them) => armScenes.TryGetValue(them, out var scene) && scene.Theirs is { } theirs && ArmBodyFresh(them, theirs) && ArmBodyFresh(me, scene.Mine);
+
     /// <summary>The bodies prepared for this hold, if they're still the ones there. (Riding: nobody else's - the plain way lets go.)</summary>
     private unsafe ArmScene? SceneFor(HandHold hold, nint actor, hkaPose* pose) =>
-        (hold.Actor == actor || !SelfRiding()) && armScenes.TryGetValue(hold.Actor, out var scene) && (scene.Theirs == null) == (hold.Actor == actor) && SkeletonOf(scene.Mine, pose) && (scene.Theirs is not { } theirs || PoseOfThem(hold.Actor, theirs) != null) ? scene : null;
+        (hold.Actor == actor || !needs.Riding()) && armScenes.TryGetValue(hold.Actor, out var scene) && (scene.Theirs == null) == (hold.Actor == actor) && SkeletonOf(scene.Mine, pose) && (scene.Theirs is not { } theirs || PoseOfThem(hold.Actor, theirs) != null) ? scene : null;
 
     /// <summary>Someone else's pose - null once they're gone or drawn with another skeleton than the one prepared.</summary>
     private unsafe hkaPose* PoseOfThem(nint who, ArmBody theirs) {
-        if(!ObjectAlive(who)) return null;
+        if(!Presence.Has(who)) return null;
         var pose = Pose(who, out _);
         return pose != null && SkeletonOf(theirs, pose) ? pose : null;
     }
@@ -649,14 +643,14 @@ public sealed partial class Plugin {
     /// there and the way the fingers point: your model space, as drawn. The hand needn't be on that spot: see NewArmSpot. Without a way it faces (not known this frame) the
     /// arm stays as it is. False: your skeleton was made anew, the plain way takes over.
     /// </summary>
-    private unsafe bool PoseNewArm(HandHold hold, int side, bool otherToCome, nint actor, Body body, hkaPose* pose, Vector3 spot, Vector3 outward, Vector3 fingers, Vector3 rootScale,
+    internal unsafe bool PoseNewArm(HandHold hold, int side, bool otherToCome, nint actor, Body body, hkaPose* pose, Vector3 spot, Vector3 outward, Vector3 fingers, Vector3 rootScale,
         Dictionary<int, hkQsTransformf> blendFrom, HashSet<int> touched, float dt) {
         var mine = armHands[side];
         var ready = SceneFor(hold, actor, pose);
         if(mine == null || mine.Frame < renderFrame - 1 || !SkeletonOf(mine.Scene.Mine, pose)) {
             if(ready == null) {
                 // (they're being redrawn, and your hand's back already: it waits for them)
-                if(hold.NewArm == true && hold.Actor != actor && hold.Weight <= 0 && !hold.Releasing && ObjectAlive(hold.Actor)) {
+                if(hold.NewArm == true && hold.Actor != actor && hold.Weight <= 0 && !hold.Releasing && Presence.Has(hold.Actor)) {
                     (hold.Away, hold.AwayWhy) = (true, "no arm for it (they're not drawn)");
                     hold.Told = ToldArm.None;
                     return true;
@@ -732,7 +726,7 @@ public sealed partial class Plugin {
         if(rests && bound) work.Read(scene.Input, mine.Ahead ? mine.Later : null);
         mine.Since += dt;
         // (further round it: at once with no lean to wait for, or held already: left behind, it goes on meanwhile. Refused nearer by, it's looked for on from there)
-        var alone = mine.Wide || scene.Lean == null || !ArmStays(hold, actor, made) || !ArmMayLean(actor);
+        var alone = mine.Wide || scene.Lean == null || !ArmStays(hold, actor, made) || !needs.MayLean(actor);
         var reach = alone || mine.State == ArmState.Held ? ArmFar : ArmNear;
         mine.Stuck = false;
         if(holds) {
@@ -954,7 +948,7 @@ public sealed partial class Plugin {
     /// <summary>Whether the skin a hand of yours is on stays where it is as your upper body leans: someone else's, or your hips' and legs'.</summary>
     private bool ArmStays(HandHold hold, nint actor, ArmBody mine) {
         if(hold.Actor != actor) return true;
-        if(SelfRiding() || hold.ClickedCloud is not { } cloud || (uint)hold.ClickedVertex >= (uint)cloud.Vertices.Count) return false;
+        if(needs.Riding() || hold.ClickedCloud is not { } cloud || (uint)hold.ClickedVertex >= (uint)cloud.Vertices.Count) return false;
         var spot = cloud.Vertices[hold.ClickedVertex];
         var goes = 0f;
         for(var k = 0; k < spot.Bones.Length; k++) if(mine.Goes(cloud.BoneNames[spot.Bones[k]])) goes += spot.Weights[k];
@@ -962,14 +956,15 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A hold whose arm is worked out this way now - or one just clicked with a hand that was, which isn't settled till it's posed.</summary>
-    private bool NewArmLive(HandHold hold, int side) => hold.NewArm != false && armHands[side] is { } hand && hand.Frame >= renderFrame - 2;
+    internal bool NewArmLive(HandHold hold, int side) => hold.NewArm != false && armHands[side] is { } hand && hand.Frame >= renderFrame - 2;
 
     /// <summary>Whether you may lean for a hand: as HandsTwist asks for it.</summary>
     private bool ArmMayLean(nint actor) => config.GrabTwist && !carryPosed.Contains(actor) && !carryCarriers.Contains(actor) && !kissWeight.ContainsKey(actor) &&
         !(hands[0] is { Stroking: true, Releasing: false } || hands[1] is { Stroking: true, Releasing: false });
 
     /// <summary>How your upper body is leant this frame for your hands on someone, or on your own legs; back up once none is.</summary>
-    private TrunkLean ArmTrunkNow(HandHold?[] set, nint actor, bool on, float dt) {
+    /// <param name="on">It may. (A hand of yours on a table, a wall: not then, your body stays as it leans on that.)</param>
+    internal TrunkLean ArmTrunkNow(HandHold?[] set, nint actor, bool on, float dt) {
         var trunk = armTrunk;
         if(trunk.Frame < renderFrame - 2) {   // (a kiss, GPose: not posed here meanwhile)
             trunk.GiveUp();
@@ -982,8 +977,7 @@ public sealed partial class Plugin {
             any = true;
             held |= armHands[side]!.Has;
         }
-        // (a hand of yours on a table, a wall: your body stays as it leans on that)
-        trunk.On = on && any && LeanArms(actor) == 0;
+        trunk.On = on && any;
         if(!trunk.On) {
             trunk.GiveUp();
             foreach(var hand in armHands) if(hand != null) hand.Leant = null;
@@ -1020,8 +1014,12 @@ public sealed partial class Plugin {
         return trunk.Now;
     }
 
+    /// <summary>Your upper body is leant for a hand - on the way back up from it too; ...and that it's on now.</summary>
+    internal bool ArmLeant => armTrunk.Now != default;
+    internal bool ArmLeansBack => armTrunk.Returning;
+
     /// <summary>Where this way holds the hand (your model space), which needn't be where it was asked to: else that.</summary>
-    private Vector3 NewArmSpot(int side, Vector3 asked, Vector3 rootScale) =>
+    internal Vector3 NewArmSpot(int side, Vector3 asked, Vector3 rootScale) =>
         armHands[side] is { Has: true } mine ? mine.Spot / rootScale : asked;
 
     /// <summary>Someone else's body as drawn, and where it is from yours. False: not there any more.</summary>
@@ -1062,8 +1060,7 @@ public sealed partial class Plugin {
         var other = only < 0 && actor != Objects.LocalPlayer?.Address;
         var last = other && same && record.KissPosedFrame >= renderFrame - 2 && record.Drawn?.Length == made.Main &&
             record.ClimaxPosedFrame != renderFrame ? record.Drawn : null;
-        var holding = other && drawn != null && (RemoteFor(actor)?.Hands is { } theirHands && (theirHands[0] != null || theirHands[1] != null) ||
-            partners.TryGetValue(actor, out var held) && (held[0] != null || held[1] != null));
+        var holding = other && drawn != null && needs.Holding(actor);
         var parents = pose->Skeleton->ParentIndices;
         int first = 0, end = made.Main;
         if(only >= 0) end = (first = parents[ArmRoot(body, pose, only)]) + 1;
@@ -1126,4 +1123,33 @@ public sealed partial class Plugin {
 
     internal static Vector3 SizeOf(in Matrix4x4 m) =>
         new(new Vector3(m.M11, m.M12, m.M13).Length(), new Vector3(m.M21, m.M22, m.M23).Length(), new Vector3(m.M31, m.M32, m.M33).Length());
+
+    private readonly List<(nint Who, bool Skin)> armBodiesWanted = new();   // (made anew every frame)
+
+    /// <summary>(Every frame, UI) the arms' bodies.</summary>
+    private void UpdateArmBody() {
+        var me = Client.IsGPosing ? 0 : Objects.LocalPlayer?.Address ?? 0;
+        armBodiesWanted.Clear();
+        if(me != 0) WantArmBodies(me);
+        UpdateArmBodies(me, armBodiesWanted, lastPick is { } pick && (DateTime.UtcNow - lastPickAt).TotalMilliseconds < ArmPointIdle ? pick.Actor : 0);
+    }
+
+    private void WantArmBodies(nint me) {
+        // (one taken before they were ready goes the plain way to its end: made all the same, the next click has them)
+        foreach(var hold in hands)
+            if(hold is { Releasing: false } && (hold.NewArm != false || ZoneDef.All[hold.Zone].Kind == ZoneKind.Skin) && hold.Actor != me) armBodiesWanted.Add((hold.Actor, false));
+        // (a hand DPS on them that may go by its grasp - HandGrasp.cs: their skin too, it's what the arm keeps out of)
+        if(config.MeasuredSpots)
+            foreach(var hold in hands)
+                if(hold is { Releasing: false, Grasp: not false } && (hold.Stroking || hold.Finger) && hold.Actor != me) armBodiesWanted.Add((hold.Actor, true));
+        // (who your hands rest on in a DPS - DpsRestHands.cs: ready before it starts, from the line-up on)
+        if(!DpsRestWanted) return;
+        var resting = DpsRestPartner(me);
+        if(resting == 0 && lineUps.Partner is var lining and not 0 && ObjectAlive(lining)) resting = lining;
+        if(resting != 0 && resting != me) armBodiesWanted.Add((resting, true));
+    }
+
+    /// <summary>A pair's hands are on something, or somebody's have hold of theirs.</summary>
+    private bool ArmsHolding(nint actor) => RemoteFor(actor)?.Hands is { } theirs && (theirs[0] != null || theirs[1] != null) ||
+        partners.TryGetValue(actor, out var held) && (held[0] != null || held[1] != null);
 }

@@ -58,7 +58,8 @@ public sealed partial class Plugin {
     /// looked for, or the bodies are made, the arm stays as animated (the hand comes in from there once it's held). False: the plain
     /// way poses it - refused, lost, waited for too long (then for the rest of the hold), or letting go of one never held.
     /// </summary>
-    private unsafe bool PoseGrasp(HandHold hold, int side, bool otherToCome, nint actor, Body body, hkaPose* pose, bool fingering, float depth, float deepest,
+    /// <param name="fit">How close round a shaft it goes (the PenisFit setting).</param>
+    internal unsafe bool PoseGrasp(HandHold hold, int side, bool otherToCome, nint actor, Body body, hkaPose* pose, bool fingering, float depth, float deepest, float fit,
         Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, Dictionary<int, hkQsTransformf> blendFrom, HashSet<int> touched, float dt) {
         var tree = Subtree(body, pose, ArmRoot(body, pose, side));
         var scene = SceneFor(hold, actor, pose);
@@ -98,7 +99,7 @@ public sealed partial class Plugin {
             if(fingering) {
                 if(asked = MeasuredGraspOpening(hold.Actor, hold.FingerWhich, rootAt, rootTurn, out var opening))
                     state = mine.Grasp.Finger(frame, opening, depth, deepest, GraspFingers, scene.Surface, left[..own], dt);
-            } else if(asked = MeasuredShaftTube(hold.Actor, mine.Tube, rootAt, rootTurn, config.PenisFit, hold.StrokeThick, hold.GripPointWorld, out var share))
+            } else if(asked = MeasuredShaftTube(hold.Actor, mine.Tube, rootAt, rootTurn, fit, hold.StrokeThick, hold.GripPointWorld, out var share))
                 state = mine.Grasp.Tube(frame, mine.Tube, share, !hold.ThumbToBase, scene.Surface, left[..own], left[own..], dt);
             // (not measured this frame: the held arm stays as it was)
             if(!asked && mine.Pose == null) return GraspWaits(hold, side, pose, tree, blendFrom, dt, fingering ? "her opening isn't measured" : "the shaft isn't measured", false);
@@ -174,7 +175,7 @@ public sealed partial class Plugin {
     /// opening and the stroke as it runs here. False: not this way this frame (not measured here, their bones not ready, or no arm
     /// comes of it here) - the plain way shows it.
     /// </summary>
-    private unsafe bool PoseToldGrasp(HandHold hold, int side, nint actor, Body body, hkaPose* pose, bool fingering, float depth, float deepest,
+    internal unsafe bool PoseToldGrasp(HandHold hold, int side, nint actor, Body body, hkaPose* pose, bool fingering, float depth, float deepest, float fit,
         Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, Dictionary<int, hkQsTransformf> blendFrom, HashSet<int> touched, float dt) {
         if(hold.GraspTold is not { } told || ToldBody(actor, pose, out _) is not var (made, sides)) return false;
         var arm = sides[side];
@@ -200,7 +201,7 @@ public sealed partial class Plugin {
             SolvedArm here = default;
             if(fingering) {
                 if(MeasuredGraspOpening(hold.Actor, hold.FingerWhich, rootAt, rootTurn, out var opening)) here = ArmGrasp.Build(rig, frame, opening, depth, deepest, value, before, dt);
-            } else if(MeasuredShaftTube(hold.Actor, arm.Tube, rootAt, rootTurn, config.PenisFit, hold.StrokeThick, hold.GripPointWorld, out var share))
+            } else if(MeasuredShaftTube(hold.Actor, arm.Tube, rootAt, rootTurn, fit, hold.StrokeThick, hold.GripPointWorld, out var share))
                 here = ArmGrasp.Build(rig, frame, arm.Tube, share, value, before, dt);
             // (they stand or are built otherwise here: an arm past what may be kept isn't shown - taken again only well inside it)
             arm.Off = !here.Reaches || !(ArmLimits.Keep(here.Angles).Most < (arm.Off ? 1.2f : 1.35f));

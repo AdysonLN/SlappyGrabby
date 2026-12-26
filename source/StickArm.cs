@@ -67,7 +67,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The fist off your own hips and thighs as they are now - sat, leaning, a hip out (model space).</summary>
-    private unsafe Vector3 StickClear(Body body, hkaPose* pose, Vector3 grip, float scale, Vector3 outside) {
+    internal static unsafe Vector3 StickClear(Body body, hkaPose* pose, Vector3 grip, float scale, Vector3 outside) {
         if(!Read(pose, BoneIndex(body, pose, "j_kosi"), out var hips, out _)) return grip;
         Vector3 Off(Vector3 p, Vector3 from, Vector3 to, float r) {
             var line = to - from;

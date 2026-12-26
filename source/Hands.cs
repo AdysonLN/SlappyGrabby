@@ -1795,7 +1795,7 @@ public sealed partial class Plugin {
         ByAddress.MakeRoom(handsTwist, 64, actor);
         handsTwist[actor] = eased;
         var now = eased * most;
-        var lean = local && Objects.LocalPlayer?.Address == actor ? ArmTrunkNow(hands, actor, on, dt) : ToldLeanNow(hands, actor, on, dt);
+        var lean = local && Objects.LocalPlayer?.Address == actor ? ArmTrunkNow(hands, actor, on && LeanArms(actor) == 0, dt) : ToldLeanNow(hands, actor, RemoteFor(actor)?.Lean ?? default, on, dt);
         if(MathF.Abs(now) < 0.002f && lean == default) { if(most <= 0.001f) { handsTwist.Remove(actor); twistWritten.Remove(actor); } return false; }
         // the spine as it is now: the game's (or the legs', this frame) - or, frozen since our turn last frame, as it was before it
         var root = BoneIndex(body, pose, TwistJoints[0]);
@@ -2010,19 +2010,10 @@ public sealed partial class Plugin {
         return SafeNormal(Vector3.Transform(armWay, Quaternion.CreateFromAxisAngle(palmAxis, apart * sure)), fingerWay);
     }
 
-    /// <summary>The palm's facing (model space), from the knuckles: out of the palm, the way the fingers curl.</summary>
+    /// <summary>The palm's facing (PalmOf) - the other way, if that's how you've set it.</summary>
     private unsafe bool PalmNormal(Body body, hkaPose* pose, int side, out Vector3 normal, out Vector3 fingers, out Vector3 palmCentre) {
-        normal = fingers = palmCentre = default;
-        var s = SideName[side];
-        if(!Read(pose, BoneIndex(body, pose, $"j_te_{s}"), out var wrist, out _) ||
-            !Read(pose, BoneIndex(body, pose, $"j_naka_a_{s}"), out var middle, out _) ||
-            !Read(pose, BoneIndex(body, pose, $"j_hito_a_{s}"), out var index, out _) ||
-            !Read(pose, BoneIndex(body, pose, $"j_ko_a_{s}"), out var little, out _)) return false;
-        fingers = middle - wrist;
-        var n = Vector3.Cross(fingers, index - little);
-        if(n.LengthSquared() < 1e-10f) return false;
-        normal = Vector3.Normalize(n) * (side == 0 ? 1 : -1) * (config.FlipPalm ? -1 : 1);
-        palmCentre = Vector3.Lerp(wrist, middle, 0.6f);
+        if(!PalmOf(body, pose, side, out normal, out fingers, out palmCentre)) return false;
+        if(config.FlipPalm) normal = -normal;
         return true;
     }
 
@@ -2241,13 +2232,13 @@ public sealed partial class Plugin {
         if(legs) {
             var kissedWas = BodyFor(actor).KissPosedFrame;
             HandsLegs(actor, body, pose, hands, rootAt, rootTurn, rootScale);
-            if(local && kissedWas != renderFrame && BodyFor(actor).KissPosedFrame == renderFrame) handsLegsFrame = renderFrame;
+            if(local && kissedWas != renderFrame && BodyFor(actor).KissPosedFrame == renderFrame) ArmLegsTook();
         }
         // (what a hand blends in from / out to: the arm as the body now has it - crouched, bowed. From the arm as it was
         // before the legs moved the body, a hand reaching from a crouch - or let go in one - jumped half a metre: to where
         // the arm would be standing up)
         // (leant for the rebuilt arm as a hand DPS starts: back up from it, not dropped at once)
-        var leant = !afterKiss && (local ? armTrunk.Now != default && Objects.LocalPlayer?.Address == actor : ToldLeant(actor));
+        var leant = !afterKiss && (local ? ArmLeant && Objects.LocalPlayer?.Address == actor : ToldLeant(actor));
         var twisted = (legs || leant) && HandsTwist(actor, body, pose, hands, rootAt, rootTurn, rootScale, dt, local, legs);
         // (fingering out of the arm's reach - no legs for a hand DPS: bent forward at the lower back to it)
         // (not for the ghost: it's worked out before the hands are, and this goes once a frame - the real bend was lost)
@@ -2334,7 +2325,7 @@ public sealed partial class Plugin {
             if(ToldArmFor(hold, actor, local, afterKiss)) {
                 using(Time("hands: told arm"))
                     if(PoseToldArm(hold, side, actor, body, pose, rootAt, rootTurn, rootScale, blendFrom, touched, dt)) {
-                        if(hold.Releasing && hold.Weight <= 0 && !(ToldLeant(actor) && toldPeople[actor].Trunk.Returning) && !MeetReturning(actor, side)) hands[side] = null;   // (their body back up first, their other arm back down)
+                        if(hold.Releasing && hold.Weight <= 0 && !ToldLeansBack(actor) && !MeetReturning(actor, side)) hands[side] = null;   // (their body back up first, their other arm back down)
                         continue;
                     }
             }
@@ -2982,8 +2973,8 @@ public sealed partial class Plugin {
             var grasped = false;
             if(local ? GraspFor(hold, actor, afterKiss, grip, fingering) : GoesToldGrasp(hold, actor, afterKiss, grip, fingering))
                 using(Time("hands: grasp"))
-                    grasped = local ? PoseGrasp(hold, side, nth == 0 && hands[1 - side] != null, actor, body, pose, fingering, fingerGraspDepth, fingerGraspDeepest, rootAt, rootTurn, rootScale, blendFrom, touched, dt)
-                        : PoseToldGrasp(hold, side, actor, body, pose, fingering, fingerGraspDepth, fingerGraspDeepest, rootAt, rootTurn, rootScale, blendFrom, touched, dt);
+                    grasped = local ? PoseGrasp(hold, side, nth == 0 && hands[1 - side] != null, actor, body, pose, fingering, fingerGraspDepth, fingerGraspDeepest, config.PenisFit, rootAt, rootTurn, rootScale, blendFrom, touched, dt)
+                        : PoseToldGrasp(hold, side, actor, body, pose, fingering, fingerGraspDepth, fingerGraspDeepest, config.PenisFit, rootAt, rootTurn, rootScale, blendFrom, touched, dt);
             if(local && !grasped) hold.GraspTold = null;   // (placed as any other hand here, below: the pairs aren't told otherwise)
             if(grasped) {
                 hold.HasWantedHand = false;
@@ -3004,7 +2995,8 @@ public sealed partial class Plugin {
             if(preview) {
                 if(previewStance == null && NewArmCould(hold, actor, pose, afterKiss)) {
                     using(Time("preview: rebuilt arm"))
-                        if(PreviewNewArm(hold, side, actor, body, pose, landedAt ?? surface, onSkin ? -facePosed : Vector3.Zero, fingerWay, rootAt, rootTurn, rootScale, blendFrom, previewMesh!)) {
+                        if(PreviewNewArm(hold, side, hands[1 - side], actor, body, pose, landedAt ?? surface, onSkin ? -facePosed : Vector3.Zero, fingerWay, rootAt, rootTurn, rootScale, blendFrom, out var posed)) {
+                            if(posed) CaptureGhostHand(previewMesh!, body, pose, side, rootAt, rootTurn, rootScale, Matrix4x4.Identity, true);
                             (hold.SmoothFace, hold.SmoothFingers) = (palmFace, fingerWay);
                             continue;
                         }
@@ -3019,7 +3011,7 @@ public sealed partial class Plugin {
                         if(PalmNormal(body, pose, side, out _, out _, out var newPalm)) hold.IntendedPalm = ToWorld(newPalm);
                         hold.TargetWorld = ToWorld(NewArmSpot(side, surface, rootScale));
                         hold.TargetFrame = renderFrame;
-                        if(hold.Releasing && hold.Weight <= 0 && !(hold.NewArm == true && (armTrunk.Returning || MeetReturning(actor, side)))) hands[side] = null;   // (your body back up first, your other arm back down)
+                        if(hold.Releasing && hold.Weight <= 0 && !(hold.NewArm == true && (ArmLeansBack || MeetReturning(actor, side)))) hands[side] = null;   // (your body back up first, your other arm back down)
                         continue;
                     }
             }

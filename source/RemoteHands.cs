@@ -407,7 +407,7 @@ public sealed partial class Plugin {
         text.Append(TouchState());
         if(config.HairOff) text.Append(",\"nh\":1");
         if(!config.GrabTwist) text.Append(",\"gtw\":0");   // ("gtw": "gt" is Grab Tits' too - sent after this, it was the one read)
-        text.Append(ArmLeanState());
+        text.Append(ArmLeanState(hands));
         text.Append(HoldNudgeState());
         text.Append(HoldChainState());   // (your hair: not to be grabbed)
         text.Append(DuoPacket());

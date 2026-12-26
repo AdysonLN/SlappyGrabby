@@ -68,7 +68,7 @@ public sealed partial class Plugin {
 
     /// <summary>The arm that comes to a hand on it, and how (<paramref name="goal"/>) - or is on its way back from that (none). -1: neither.
     /// Yours: noted with the hold, for the pairs.</summary>
-    private unsafe int MetArm(nint actor, HandHold?[] set, hkaPose* pose, bool local, bool preview, bool afterKiss, out Vector3 goal) {
+    internal unsafe int MetArm(nint actor, HandHold?[] set, hkaPose* pose, bool local, bool preview, bool afterKiss, out Vector3 goal) {
         goal = default;
         var met = -1;
         if(!preview && metArms.Count > 0)
@@ -86,10 +86,10 @@ public sealed partial class Plugin {
         return met;
 
         Vector3 Goal(HandHold hold, int side) {
-            if(!local && !preview) return hold.Meet != default && GoesTold(hold, actor) && ArmFree(actor, 1 - side) ? hold.Meet : default;
+            if(!local && !preview) return hold.Meet != default && GoesTold(hold, actor) && needs.Free(actor, 1 - side) ? hold.Meet : default;
             if(!OnOtherArm(hold, side, out var cloud, out var spot)) return default;
             var to = MeetAt(cloud, spot, 1 - side);
-            if(to == default || !Rebuilt(hold) || !ArmFree(actor, 1 - side)) return default;
+            if(to == default || !Rebuilt(hold) || !needs.Free(actor, 1 - side)) return default;
             if(preview) return to;
             if(hold.MeetNot == spot.Rest) return default;
             // (come to it, and there's no arm for the hand even so: not for this spot)
@@ -146,7 +146,7 @@ public sealed partial class Plugin {
 
     /// <summary>The arm turned to where the hand on it is worked out: where it'll be, or as it's drawn if the hand goes along.
     /// Gives what's to be put back for drawing (MeetDrawn) - null: it's drawn as it is now.</summary>
-    private unsafe MeetBack? MeetHand(nint actor, Body body, hkaPose* pose, HandHold?[] set, int met, Vector3 goal, bool local, bool preview, Vector3 rootScale, float dt, HashSet<int> touched) {
+    internal unsafe MeetBack? MeetHand(nint actor, Body body, hkaPose* pose, HandHold?[] set, int met, Vector3 goal, bool local, bool preview, Vector3 rootScale, float dt, HashSet<int> touched) {
         var s = SideName[met];
         if(!Read(pose, BoneIndex(body, pose, $"j_ude_a_{s}"), out var shoulder, out _) || !Read(pose, BoneIndex(body, pose, $"j_ude_b_{s}"), out var elbow, out _) ||
            !Read(pose, BoneIndex(body, pose, $"j_te_{s}"), out var wrist, out _) || !MeetAxis(body, pose, out var up, out var front, out var axis)) return null;
@@ -221,10 +221,10 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Whether the arm this hand was on is still on its way back (posed this frame): the hold's kept till it is.</summary>
-    private bool MeetReturning(nint actor, int side) => metArms.TryGetValue((actor, 1 - side), out var met) && met.Frame == renderFrame;
+    internal bool MeetReturning(nint actor, int side) => metArms.TryGetValue((actor, 1 - side), out var met) && met.Frame == renderFrame;
 
     /// <summary>The hand's arm posed: this one as far as it's got.</summary>
-    private unsafe void MeetDrawn(nint actor, Body body, hkaPose* pose, int met, in MeetBack back, HashSet<int> touched) {
+    internal unsafe void MeetDrawn(nint actor, Body body, hkaPose* pose, int met, in MeetBack back, HashSet<int> touched) {
         MeetTurn(body, pose, met, back.Axis, back.UpperWay, back.Turn, back.Drawn, touched);
         MetSkin(actor, pose, met);
     }

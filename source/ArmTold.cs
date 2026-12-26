@@ -175,7 +175,8 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The way your upper body leans for a hand, for the "state" message.</summary>
-    private string ArmLeanState() =>
+    /// <param name="hands">Yours.</param>
+    internal string ArmLeanState(HandHold?[] hands) =>
         armTrunk.To is var lean && lean != default && (hands[0] is { Releasing: false, Told: not null } || hands[1] is { Releasing: false, Told: not null })
             ? FormattableString.Invariant($",\"nl\":[{lean.Pitch:0},{lean.Yaw:0},{lean.Roll:0}]") : string.Empty;
 
@@ -187,7 +188,7 @@ public sealed partial class Plugin {
     private unsafe bool SkinOf(nint who, out SkinCloud cloud, out Body body, out hkaPose* pose) {
         body = null!;
         pose = null;
-        if((cloud = Skin(who)!) == null || cloud.Vertices.Count == 0 || !ObjectAlive(who)) return false;
+        if((cloud = Skin(who)!) == null || cloud.Vertices.Count == 0 || !Presence.Has(who)) return false;
         pose = Pose(who, out _);
         body = BodyFor(who);
         return pose != null;
@@ -279,7 +280,7 @@ public sealed partial class Plugin {
     /// A pair's hand on skin: its arm as they told it, put on their bones here. Told there's none, or it's none here, their arm is left
     /// as animated. False: it can't be shown this way, the plain one takes over.
     /// </summary>
-    private unsafe bool PoseToldArm(HandHold hold, int side, nint actor, Body body, hkaPose* pose, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale,
+    internal unsafe bool PoseToldArm(HandHold hold, int side, nint actor, Body body, hkaPose* pose, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale,
         Dictionary<int, hkQsTransformf> blendFrom, HashSet<int> touched, float dt) {
         var ready = ToldBody(actor, pose, out var person);
         var skin = SkinOf(hold.Actor, out var cloud, out var theirBody, out var theirPose);
@@ -408,7 +409,7 @@ public sealed partial class Plugin {
             WriteArmBones(made, pose, tree, touched);
         }
         arm.Weight = hold.Weight;
-        if(PalmNormal(body, pose, side, out _, out _, out var palm)) hold.IntendedPalm = rootAt + Vector3.Transform(palm * rootScale, rootTurn);
+        if(PalmOf(body, pose, side, out _, out _, out var palm)) hold.IntendedPalm = rootAt + Vector3.Transform(palm * rootScale, rootTurn);
         return true;
     }
 
@@ -423,18 +424,21 @@ public sealed partial class Plugin {
     }
 
     /// <summary>How a pair's upper body leans this frame for the arms they told of.</summary>
-    private TrunkLean ToldLeanNow(HandHold?[] set, nint actor, bool on, float dt) {
+    /// <param name="told">How they lean for them, as told.</param>
+    internal TrunkLean ToldLeanNow(HandHold?[] set, nint actor, TrunkLean told, bool on, float dt) {
         if(!toldPeople.TryGetValue(actor, out var person)) return default;
         var trunk = person.Trunk;
         if(trunk.Frame < renderFrame - 2) (trunk.To, trunk.Now, trunk.Share) = (default, default, 1);
         trunk.Frame = renderFrame;
         on &= set[0] is { } l && !l.Releasing && GoesTold(l, actor) || set[1] is { } r && !r.Releasing && GoesTold(r, actor);
-        trunk.Go(on ? RemoteFor(actor)?.Lean ?? default : default, false);
+        trunk.Go(on ? told : default, false);
         return trunk.Step(dt);
     }
 
     /// <summary>Leant for a told arm, on the way back up from it too.</summary>
-    private bool ToldLeant(nint actor) => toldPeople.TryGetValue(actor, out var person) && person.Trunk.Now != default && person.Trunk.Frame >= renderFrame - 2;
+    internal bool ToldLeant(nint actor) => toldPeople.TryGetValue(actor, out var person) && person.Trunk.Now != default && person.Trunk.Frame >= renderFrame - 2;
+    /// <summary>...only on the way back up.</summary>
+    internal bool ToldLeansBack(nint actor) => ToldLeant(actor) && toldPeople[actor].Trunk.Returning;
 
     internal static float Apart(Quaternion a, Quaternion b) => 2 * MathF.Acos(MathF.Min(1, MathF.Abs(Quaternion.Dot(a, b)))) * 180 / MathF.PI;
 

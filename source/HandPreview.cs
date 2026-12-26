@@ -176,7 +176,7 @@ public sealed partial class Plugin {
     }
 
     private void DrawHandPreviewRender() {
-        if(Volatile.Read(ref handPreviewRequest) == null) { DropArmLooks(); return; }
+        if(Volatile.Read(ref handPreviewRequest) == null) { DropArmLooks(config.ClickTime); return; }
         try {
             SolveHandPreview();
         } catch(Exception ex) {
@@ -188,7 +188,7 @@ public sealed partial class Plugin {
                 Log.Error(ex, "Slappy & Grabby: hand preview failed.");
             }
         }
-        DropArmLooks();
+        DropArmLooks(config.ClickTime);
     }
 
     private const float PreviewSameSpot = 0.008f;   // (m: the mouse as good as still - as Near has it)
@@ -221,7 +221,7 @@ public sealed partial class Plugin {
         var previous = handPreviewResult;
         // expensive grips leave more time between solves; the display keeps gliding between them
         var interval = Math.Clamp(handPreviewSolveMs * (request.Partner == null ? 12.0 : 30.0), 90.0, 230.0);
-        if(!ArmGhostDue(request, previous) && (now - handPreviewSolvedAt < interval ||
+        if(!ArmGhostDue(request.Contact, previous is { Mesh.Count: > 0 }) && (now - handPreviewSolvedAt < interval ||
            previous != null && now - handPreviewSolvedAt < 200 && request.Near(previous.Request)) ||
            !ObjectAlive(request.Actor) || !ObjectAlive(request.Target.Actor) || request.Partner is { } other && !ObjectAlive(other.Actor)) return;
         var step = Math.Clamp((now - handPreviewSolvedAt) * 0.001f, 0.016f, 0.1f);
@@ -297,7 +297,7 @@ public sealed partial class Plugin {
                 // use private model transforms; native bone access can dirty the live pose's other arrays
                 handPreviewPose = scratchPose;
                 previewLandingCloud = null;
-                (armGhostWaits, armGhostFar, armGhostAt) = (false, false, null);
+                BeginArmGhost();
                 try {
                     using(Time("preview: apply"))
                         ApplyHandSet(request.Actor, holds, false, followed, false, false, scratchPose, mesh, step);
@@ -307,7 +307,7 @@ public sealed partial class Plugin {
                     wrapHold = null;
                     tubeOn = contactOn = false;
                 }
-                if(mesh.Count == start && !armGhostWaits) return false;
+                if(mesh.Count == start && !GhostNow.Waits) return false;
                 for(var i = 0; i < plan.Sides.Length; i++) {
                     var hand = plan.Sides[i];
                     sideMask |= 1 << hand;
@@ -351,10 +351,11 @@ public sealed partial class Plugin {
             anchors++;
         }
         // (its arm's still being looked for - ArmPreview.cs: the last ghost of that hand on them meanwhile, or none yet)
-        handPreviewResult = armGhostWaits && previous is { Mesh.Count: > 0 } last && last.Sides == sideMask && request.SameSubject(last.Request)
+        var ghost = GhostNow;
+        handPreviewResult = ghost.Waits && previous is { Mesh.Count: > 0 } last && last.Sides == sideMask && request.SameSubject(last.Request)
             ? last with { Request = last.Request with { At = request.At } }
-            : new HandPreviewResult(armGhostAt is { } at ? request with { Contact = at } : request, mesh, sideMask, skinRead,
-                anchors > 0 ? anchor / anchors : request.Target.Centre, far || armGhostFar);
+            : new HandPreviewResult(ghost.At is { } at ? request with { Contact = at } : request, mesh, sideMask, skinRead,
+                anchors > 0 ? anchor / anchors : request.Target.Centre, far || ghost.Far);
         var elapsed = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
         handPreviewSolveMs += (elapsed - handPreviewSolveMs) * 0.35;
     }

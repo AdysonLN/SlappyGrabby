@@ -29,7 +29,7 @@ public sealed partial class Plugin {
     internal static Vector3 ElbowSwung(Vector3 pole, Vector3 reach, float swing, float outward) =>
         swing == 0 ? pole : Vector3.Transform(pole, Quaternion.CreateFromAxisAngle(SafeNormal(reach, Vector3.UnitZ), swing * outward));
 
-    private unsafe ArmJoints ArmJointsOf(hkaPose* pose, int upper, int fore, int hand, Quaternion heading, (float Swing, Vector2 Room)? swung = null) {
+    internal static unsafe ArmJoints ArmJointsOf(hkaPose* pose, int upper, int fore, int hand, Quaternion heading, (float Swing, Vector2 Room)? swung = null) {
         if(!Read(pose, upper, out var a, out _) || !Read(pose, fore, out var b, out _) || !Read(pose, hand, out var c, out _)) return default;
         var dir = SafeNormal(c - a, Vector3.UnitZ);
         var off = b - a;
