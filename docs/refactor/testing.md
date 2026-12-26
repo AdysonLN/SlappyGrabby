@@ -1,6 +1,6 @@
 # Testing
 
-Describes `main` at `2d3d9c6`. Where this page and the code differ, the code is right.
+Describes `main` at `a7a4927`. Where this page and the code differ, the code is right.
 
 Start with [README.md](README.md). Timings and memory numbers: [performance.md](performance.md). What to do when a suite fails after a change: [porting.md, section 7](porting.md#7-what-will-fail-a-suite-and-what-to-do).
 
@@ -19,9 +19,9 @@ Start with [README.md](README.md). Timings and memory numbers: [performance.md](
 
 ## 1. The state in short
 
-- 40 offline suites. All pass on `2d3d9c6`, in a Debug build with 14 warnings. Run the suites before you start.
+- 40 offline suites. All pass on `a7a4927`, in a Debug build with 14 warnings. Run the suites before you start.
 - `tests/Garbage/garbage.txt` says that 195 steps run (`ce84dee`). The suite only fails when fewer do, so write it again whenever you add one.
-- Four builds were checked in the game, by script: `b897906`, `46ca094`, `c4f2c2b` and `36fe582` (section 8). **Nothing after `36fe582` was.**
+- Five builds were checked in the game, by script: `b897906`, `46ca094`, `c4f2c2b`, `36fe582` and, only for slaps and a part of 3.6, `6aadc4c` (section 8). **Nothing after `6aadc4c` was.**
 - No check with a second player, a real pair or an older version on the other side has been made.
 - The maintainer looked at the arm and liked it. Nobody has judged by eye the scripted checks below.
 - No CI runs the suites. `.github/workflows/publish.yml` only publishes. Run them yourself.
@@ -157,7 +157,7 @@ What to do for each message: [porting.md, section 7](porting.md#7-what-will-fail
 | `Presence` | Who is there, on a made-up object list; by the source's text, that `Pose`, `MinionPose` and `FacePose` ask it; `ByAddress` |
 | `OwnObjects` | Built dll. Our characters and models: ended late enough, once, and only while they are ours; one that was seen gone stays gone; what a character is drawn with goes after it; a new model at the address of one let go of stays; the phone's light is asked of the world's list. Slots and world are made up, nothing of the game's is in it |
 | `PluginStarts` | Built dll, with Penumbra, Glamourer and Customize+ made up and what they are asked written down. Each started again with an actor or copies out: what was lost is given once more, in order and only once; an actor made while Penumbra was off, one with somebody else's collection, one locked into your animation; Glamourer right after Penumbra; all three at once; another plugin, or one unloaded: nothing; nobody listened to after unloading. What those plugins do with it isn't in it |
-| `Skeleton` | Built dll, on made-up skeletons. Another skeleton at the same address is looked at anew. Bones turned or moved by what isn't a number: none is changed, told once for each who asks. A hung skeleton moved twice in a frame goes as far as its bone, no further. Who is followed: twice is once, empty in the next bone update, known there as the last one's, and a body nothing pulls is kept by that. The hands, the liquids and GPose with nobody held aren't in it |
+| `Skeleton` | Built dll, on made-up skeletons. Another skeleton at the same address is looked at anew. Bones turned or moved by what isn't a number: none is changed, told once for each who asks. A hung skeleton moved twice in a frame goes as far as its bone, no further. Who is followed: twice is once, empty in the next bone update, known there as the last one's, and a body nothing pulls is kept by that. Where a bone starts from (`a7a4927`): two slaps of one arm on a body with a made-up sway of 5 mm, the collarbones taken to be 6 cm apart: under 0.5 degrees in a frame as the second begins (2.33 before, 0.33 now); and a bone the game hasn't posed again, one frame and 60 frames after our change. The hands, the liquids and GPose with nobody held aren't in it |
 | `Hooks` | The game's function behind a hook that is still being made: nobody waits for good. `GameHook` and `RenderOrder` on a made-up game (`Game.cs`): made twice, failed and made later, given back twice or while a call is in it, none made once unloading begins, none left at the end, off one function and on another (the picture's), ours in front of Customize+ |
 | `OverlayGate` | Built dll. When we may draw in the game's picture; what trouble does; a renderer that fails, and smoke that can't be set up, on Windows' software renderer; the layers by age and rank, hidden, without a camera, with the next picture's; another swapchain or device, on made-up addresses; and by the source's text, that all who draw there ask |
 | `Background` | Work off the game's thread: what it gives and throws (said once a name), one after another. Unloading: what waits with the token is let go, nothing new begins, what is done `Surely` is done all the same and in its turn, one limit for all together, and who is still at it is named. The plugin's own work isn't in it |
@@ -320,11 +320,23 @@ No error line of ours in the log, but for the photo's below. Things were done by
 | Step `action watch` | 0.01 to 0.02 ms a frame, no crowd |
 | Frame times, and a held hand beside `c4f2c2b` | The same cost: [performance.md, 2.1](performance.md#21-frame-times) |
 
+### Build `6aadc4c` (3.6, the chest's turn with a slap)
+
+Beside `fbec079`, the build before 3.6. No error line of ours in the log.
+
+| Check | Result |
+|---|---|
+| The chest as the second hand sets off, 14 cases, three runs each | Passed. Largest step in a frame 0.55 degrees at 0.10 s after the first, 0.69 at 0.17, 0.91 at 0.25 and 0.33, 0.16 at 0.70, and 0.70 with a grab instead of a slap at 0.17. One hand alone turns it 4.8 to 5.5 degrees |
+| The first palm at the hit | Passed. 0.0 to 1.4 cm from where it hits alone |
+| The first frames of a slap | **A flick.** The chest is off by up to about 5 degrees for one frame, with one hand alone too: largest step 0.9 to 5.0 degrees in 6 runs. On `fbec079` as well, and most likely what `36fe582` showed as 0.9 to 3.4. Changed since: `a7a4927` |
+| A hold with temporary Customize+ sizes on, clip held still | Passed. Largest step 0.30 mm, no drift; let go and sizes off: back to the start. The same on `fbec079` |
+| A sign alone, then off | Passed. Back to the start |
+
 ## 9. Not checked in the game yet
 
 ### Changes after `46ca094`
 
-Offline only or by reading, but for what section 8 has under `c4f2c2b` and `36fe582`:
+Offline only or by reading, but for what section 8 has under `c4f2c2b`, `36fe582` and `6aadc4c`:
 
 - What is kept of a skeleton, and what was last written on bones (stage 2.4): paused poses, faces, tails, ears and hair, a crowd.
 - Less garbage per frame (stage 2.6), and whether frame times or hitches changed.
@@ -336,7 +348,9 @@ Offline only or by reading, but for what section 8 has under `c4f2c2b` and `36fe
   - Left, right, left, right as fast as it goes, on a copy's butt, face and thigh and on yourself: each lands, none on your own slapping arm. The same hand twice quickly: the second goes as the first lands.
   - The second button within the first half second of a grab: a slap, and the first hand holds on. After it: the elbow. The grab let go of just as the other hand sets off: that slap still lands.
   - Right slaps a cheek, left grabs that cheek at once, right slaps the other cheek within half a second: the first one stays squeezed in the left hand.
-  - **The chest's turn** (`6b82865`), measured as in section 8, three runs each: the second hand 0.10, 0.17, 0.25 and 0.33 s after the first, each side first; both at once; one hand alone; a second slap about 0.7 s after the first, the first hand still on its way home. No step of the chest larger than one hand's own in the same run. One hand 4 to 6 degrees, as before. Both palms on their spots at the hit, neither arm off its shoulder or jumping as the second sets off. Then the second hand grabbing instead of slapping, 0.17 s after.
+  - The chest's turn (`6b82865`) was measured on `6aadc4c`. Left: does the second arm jump at its shoulder as it sets off?
+  - **An arm taken up again** (`a7a4927`), standing idle: one hand, each side, at least four slaps in a row a second or two apart. No step of the chest over 1.5 degrees in the first three frames after the click, the turn and the palm at the hit as on `6aadc4c`. If the cause is right, on `6aadc4c` the first slap of an arm after a load has no flick and the later ones do. The slapping arm's wrist and elbow in those frames too.
+  - Then a grab let go of and taken again a second later, and a hold in a paused GPose with Customize+ on, let go of and taken again: the arm no different from the first time.
   - A short touch on a butt slaps, and does nothing where no hand reaches. With the hand lock on: slapped with that hand, then back on its hold. A hand with a phone or a prop in it doesn't slap.
   - "No touching" from a pair, combat, letting go of everything, or an actor's hands unticked, each while clicking: no slap after it.
   - A pair on 0.1.1885 watching: both hands swing there.

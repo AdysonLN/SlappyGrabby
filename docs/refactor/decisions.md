@@ -1,6 +1,6 @@
 # Decisions
 
-What was decided in the refactor, why, what was turned down, and what follows for your code. State: 2026-12-26, `main` at 2d3d9c6. Start with [README.md](README.md).
+What was decided in the refactor, why, what was turned down, and what follows for your code. State: 2026-12-26, `main` at a7a4927. Start with [README.md](README.md).
 
 Everything here is on `main` unless it stands under a heading that says "planned".
 
@@ -202,6 +202,7 @@ For you:
 | What runs before the hands asks for the last bone update's set, `FollowedLast` (4d7fb78) | On this one's they would find nobody: every body without a spring would be dropped each frame, and what was measured of Customize+ with it | Keeping the set over the beginning of the bone update, which was the fault |
 | `bodies` and `handBodies` stay two records (looked at for 3.6) | They don't hold the same. `Last` is what the springs wrote in the one and what the hands wrote in the other, the joints' limits ask both, and a body of the first goes when nothing pulls it | Making them one, as first planned |
 | A move of bones that isn't a number is refused whole, for all three ways to move them (14547e4) | Some bones moved and some not would tear the body apart | Checking each bone by itself |
+| How a bone was drawn counts only for a record of ours from the frame before, and the frame's number is in the record itself (a7a4927) | An older one says nothing about how it is drawn now. A body that only breathes is always near how it was drawn, so an arm taken up again began where the last hold had left it | Changing the slap's turn: it wasn't the cause. Everything that starts from `StartOf` goes by this, grabs, kisses, crouches and springs too |
 | A full cache drops only who has gone (beb28bf) | Emptied whole, live state was lost in a crowd | `Clear()` when full. It stays for lists that only live for a frame, for spots on a skin and for `timelineResolved` |
 | In GPose, who a copy was made from is asked of Penumbra (920aa5e) | Two people with one name got each other's settings, hands and DPS | Comparing home worlds: a GPose copy has none (65535). Without Penumbra it still goes by name |
 

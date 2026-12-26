@@ -1,6 +1,6 @@
 # Architecture after the refactor (stages 0 to 2, and 3.1 to 3.6)
 
-This describes `main` at **2d3d9c6**. Where this text and the code differ, the code is right.
+This describes `main` at **a7a4927**. Where this text and the code differ, the code is right.
 
 Start with [README.md](README.md). Not repeated here: why ([decisions.md](decisions.md)), each fix ([fixes.md](fixes.md)), numbers ([performance.md](performance.md)), bringing a branch over and how to add things ([porting.md](porting.md)), the suites and game checks ([testing.md](testing.md)).
 
@@ -25,7 +25,7 @@ Contents:
 
 - Two lines of work were merged: Slappy at `e81d70f` and upstream 0.1.1885 at `4787f92`. Their merge base is `ab69290`.
 - Merge `7997df4` brings in the last upstream commit, which only changed `repo.json`. Stages 0 and 1 landed **before** that merge (`1163ef5` came in with `183b102`, `e81d70f` with `8755657`). To see the refactor's own work, compare with both `e81d70f` and `4787f92`, not with `7997df4` alone.
-- Stage 0 (one arm, contract tests, test runner, pose recording) and stage 1 (crash safety) are done. The steps of stage 2 (the shared owners below) have landed; part of them was looked at in the game, and nothing after `36fe582` was, so 3.1 and 3.2 in part and 3.3 to 3.6 not at all ([testing.md, 8 and 9](testing.md#8-checked-in-the-game)). Of stage 3 six steps have landed: 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`), 3.4 (`OwnObjects`, `LooseModels`), 3.5 (`SoundEngine`) and 3.6 (`Skeletons`). 3.7 and stages 4 to 7 are planned: see [section 14](#14-planned-not-on-main-the-target-structure).
+- Stage 0 (one arm, contract tests, test runner, pose recording) and stage 1 (crash safety) are done. The steps of stage 2 (the shared owners below) have landed; part of them was looked at in the game. Of stage 3 it was 3.1, 3.2 and 3.6, each in part, and 3.3 to 3.5 not at all ([testing.md, 8 and 9](testing.md#8-checked-in-the-game)). Of stage 3 six steps have landed: 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`), 3.4 (`OwnObjects`, `LooseModels`), 3.5 (`SoundEngine`) and 3.6 (`Skeletons`). 3.7 and stages 4 to 7 are planned: see [section 14](#14-planned-not-on-main-the-target-structure).
 - Stage 2 was then read as a whole, from `7997df4` to `bffbd96`. No step was found to undo another. The five commits `102aab8` to `c4f2c2b` came out of that.
 - **`Plugin` is still one very large `partial class`**: 316 files, 2689 fields. The refactor so far gave it owners for the dangerous and shared things. It didn't yet split the features.
 - Most of stages 1 and 2 landed on the offline suites alone. `fixes.md` says per fix what was seen in the game.
@@ -409,6 +409,15 @@ Files: `OwnObjectsGame.cs` (`OwnObjects`, the only one who calls the game to mak
 - **What runs before the step `hands` asks `FollowedLast`.** Nobody has said anything yet by then. Today these are the springs (`StepAndApply`), which drop a body that nobody follows and nothing pulls, and the pose record.
 - `FluidRecordPre` follows the liquids' people at the very end, so the joints' limits and the finger watch don't have them.
 - `RecordPre`, `UpdateDelta` and `DeltaDue` are still in `Plugin` (`SkinTrack.cs`, `Frame.cs`). Planned: 3.7.
+
+**Where a bone starts from.** `StartOf(body, bone, now)` gives the bone as the game posed it. If the game hasn't posed it again since our last change, it gives what was under that change, so that the change isn't added twice. It compares the bone with the record in `Body.Last` (`Written`):
+
+| The bone is | Counts | Why |
+|---|---|---|
+| as we left it (`Same`, `Near`) | however old the record is | A paused pose stays as we left it |
+| as it was drawn the frame before (`Body.Drawn`) | only if the record was written in this bone update or the one before (`Written.Frame`, commit `a7a4927`) | Customize+ and others change it after us. Without a change of ours in it, a bone as drawn is only an animation that moves slowly |
+
+- A record stays after a hand has gone home. Whatever poses a bone notes it in every frame it does so, with a **new** `Written`: that is what sets `Frame`.
 
 **Moves that aren't numbers.** Commit `14547e4`. `RotateSubtree`, `MoveSubtree` and `MoveHungSkeletons` refuse a move that isn't finite, and a turn of all zeros. None of the bones is moved then, and the log says `[bones] <who>: moves bones by what isn't a number` once for each caller. A bone that already holds such a number from the game isn't looked at.
 

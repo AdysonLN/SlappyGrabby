@@ -1,6 +1,6 @@
 # The refactor of Slappy & Grabby: start here
 
-For contributors who know the plugin as it was, and for their coding agents. Read this page before you change anything. It describes `main` at `2d3d9c6` (2026-12-26). Where a document and the code differ, the code is right.
+For contributors who know the plugin as it was, and for their coding agents. Read this page before you change anything. It describes `main` at `a7a4927` (2026-12-26). Where a document and the code differ, the code is right.
 
 ## What it is and why
 
@@ -22,7 +22,7 @@ Don't compare with the merge `7997df4` alone: stages 0 and 1 landed before it.
 |---|---|---|
 | 0 | One arm (APE), contract tests, test runner, pose recording | Done |
 | 1 | Crash safety: guards, presence of characters, hooks, our own objects, the drawing gate, the crash note | Done |
-| 2 | Order: `Plugin.cs` split, frame lists, one table for ending things, settings store, state per person and per skeleton, less garbage, four pull requests | Its steps have landed and were read through as a whole. `Presence.Acts` is still off. Slap fights (#114), statuses (part of #109), the support log (#115), a hand DPS that keeps its hand (part of #116), refusals that go out however long a state is (`eb09284`) a glass's ice settled beside the frame (`bbafef2`), the chest's turn with a slap (`6b82865`), a cheaper hand preview on objects (`f7cfba5`) and what actors and copies lost when Penumbra, Glamourer or Customize+ started again (`b3a947a` to `2d3d9c6`) have landed since |
+| 2 | Order: `Plugin.cs` split, frame lists, one table for ending things, settings store, state per person and per skeleton, less garbage, four pull requests | Its steps have landed and were read through as a whole. `Presence.Acts` is still off. Slap fights (#114), statuses (part of #109), the support log (#115), a hand DPS that keeps its hand (part of #116), refusals that go out however long a state is (`eb09284`) a glass's ice settled beside the frame (`bbafef2`), the chest's turn with a slap (`6b82865`), a cheaper hand preview on objects (`f7cfba5`), what actors and copies lost when Penumbra, Glamourer or Customize+ started again (`b3a947a` to `2d3d9c6`) and where an arm taken up again starts from (`a7a4927`) have landed since |
 | 3 | Owners for hooks, background work, drawing, our own objects, sound, skeletons, skins | **Begun.** Hooks (`GameHooks`, step 3.1), background work (`Background`, step 3.2), drawing (`Overlay`, step 3.3), what we put into the world (`OwnObjects` and `LooseModels`, step 3.4), sound (`SoundEngine`, step 3.5) and bones (`Skeletons`, step 3.6) have theirs. 3.3 to 3.5 were read through as a whole afterwards: no fault of theirs was found. Skins (3.7) are planned |
 | 4 to 7 | Hands; facts and sync; features one by one; windows, IPC, commands | **Planned. Nothing of it is on `main`** |
 
@@ -30,7 +30,7 @@ So `Plugin` is still one `partial class` over 316 files with 2689 fields. Don't 
 
 ### What is not tested
 
-- **Nothing after `36fe582` has a recorded game check:** 3.3 to 3.6, a hand DPS keeping its hand, a state that is far too long, a glass's ice, the calls warmed up for an actor's first look, the chest's turn with a slap, the cheaper hand preview on objects and other plugins started again with an actor or a copy out. Of stage 2 (`c4f2c2b`), and of 3.1, 3.2, slap fights, statuses, the support log and the first uses after a load (`36fe582`) only a part was looked at, by script: [testing.md, sections 8 and 9](testing.md#8-checked-in-the-game).
+- **After `36fe582` only two things have a recorded game check,** both on `6aadc4c`: the chest's turn with a slap, and a part of 3.6. None has: 3.3 to 3.5, a hand DPS keeping its hand, a state that is far too long, a glass's ice, the calls warmed up for an actor's first look, the cheaper hand preview on objects, other plugins started again with an actor or a copy out, and where an arm taken up again starts from. Of stage 2 (`c4f2c2b`), and of 3.1, 3.2, slap fights, statuses, the support log and the first uses after a load (`36fe582`) only a part was looked at, by script: [testing.md, sections 8 and 9](testing.md#8-checked-in-the-game).
 - **Never checked at all:** a second player, a pair on 0.1.1885, a zone change, a teleport, a logout, a crowd.
 - No reported crash was reproduced. The crash fixes close paths found by reading.
 - The arm was measured again on `c4f2c2b`: the same as before the refactor, within the scatter. Only hands on a few neutral spots; no grips or other placed arms.

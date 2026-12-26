@@ -2,7 +2,7 @@
 
 For a contributor, or their agent, who has a branch or a habit from before the refactor.
 
-Describes `main` at `2d3d9c6`. Where this page and the code differ, the code is right.
+Describes `main` at `a7a4927`. Where this page and the code differ, the code is right.
 
 Start with [README.md](README.md). The rules for new code: [architecture.md, section 7](architecture.md#7-rules-for-new-code). The members and caches that were replaced: [architecture.md, section 12](architecture.md#12-where-did-x-go).
 
@@ -280,6 +280,7 @@ new("ipc", StopIpc, Unloaded),
 | `if(balloons.Count > 16) balloons.Clear();` | `ByAddress.MakeRoom(balloons, 16, actor);` lets go only of who isn't there. The map may grow past 16; it is emptied only at 1024 (four times the limit, if that is more) |
 | A dictionary keyed by a skeleton's address | A field in `partial class Rig`, through `Skeletons.Of(pose)` |
 | "Last written on this bone", by the pose's address | `WrittenOn<T>` (`Skeletons.cs`) |
+| `body.Last[bone] = ...` with an old `Written` changed and put back | `new Written { Valid = true, Base = ..., Result = ... }` in every frame you pose the bone: the record knows its frame (`a7a4927`), and an old one no longer counts for a bone that others changed after us |
 | `RecordPre(who);` and `who` put into `deltaActors` | `RecordPre(who); Follow(who);` |
 | `Array.IndexOf(deltaActors, who) >= 0`, the same with `fluidDeltaActors` | `Follows(who)`. In a step before `hands`: `FollowedLast.Contains(who)` |
 
