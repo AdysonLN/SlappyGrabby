@@ -74,14 +74,14 @@ public sealed partial class Plugin {
         foreach(var actor in actorAddresses) list.Add(actor);
         // (GPose, posing as someone else: yourself there can be landed on too)
         if(Client.IsGPosing && GposeSelfCopy() is { } yourself && !list.Contains(yourself.Address)) list.Add(yourself.Address);
-        foreach(var (from, on, _, _) in dpsNow) {
+        foreach(var (from, on, _, _) in scene.Dps) {
             if(from != me && on != me) continue;
             if(from != 0 && !list.Contains(from)) list.Add(from);
             if(on != 0 && !list.Contains(on)) list.Add(on);
         }
         foreach(var o in otherClimaxes) if(!list.Contains(o.Actor)) list.Add(o.Actor);
         // (a hand stroking you, or yours stroking them: them too)
-        foreach(var (from, on, _, _) in handStrokesNow) {
+        foreach(var (from, on, _, _) in scene.Strokes) {
             if(from != me && on != me) continue;
             if(from != 0 && !list.Contains(from)) list.Add(from);
             if(on != 0 && !list.Contains(on)) list.Add(on);
@@ -360,8 +360,7 @@ public sealed partial class Plugin {
     private bool StrokingYourself() {
         var me = SelfActor()?.Address ?? 0;
         if(me == 0) return false;
-        foreach(var (from, on, _, finger) in handStrokesNow) if(from == me && on == me && !finger) return true;
-        return false;
+        return scene.Strokes.OnSelf(me, finger: false);
     }
 
     /// <summary>Every frame (UI): the heart while you stroke yourself (or it's going) - and, asked for, a marker at the tip.</summary>
@@ -488,7 +487,7 @@ public sealed partial class Plugin {
         // (coming inside your pussy or anus: it's full - push out)
         if(inside && !Client.IsGPosing && SelfActor() is { } me) {   // (GPose: kept by actor - GposeHeart.cs)
             var filledMe = false;
-            foreach(var (from, on, which, _) in dpsNow) {
+            foreach(var (from, on, which, _) in scene.Dps) {
                 if(from != actor || on != me.Address || which is not (0 or 1 or 2)) continue;
                 filledMe = true;
                 if(which is 0 or 1) { holeFilled[which] = true; FillDripStart(me.Address, which); if(which == 1) BellyFillAdd(); }   // (and it drips out a while)

@@ -52,8 +52,6 @@ filled anew each frame, or each time it's worked out:
 
 another one takes its place each time, whole:
   Plugin.autoHandledFound
-  Plugin.dpsAnal
-  Plugin.dpsFinger
   Plugin.fingersInNow
   Plugin.tailLedNow
   Plugin.faceActivity
@@ -71,9 +69,6 @@ a reading still going on in the background, which takes it out itself. Dropped b
 
 not an address, the number of a stand-in's place:
   Plugin.keptSlotSince
-
-never anything in it:
-  Plugin.dpsFingerNone
 
 by skeleton, looked at again each phase whether it's still that one, and the only one that is: the rest is kept on its Rig (source/Skeletons.cs):
   Skeletons.known
@@ -112,9 +107,6 @@ handed on by the one who had it, who's gone by then: out of GPose, or a copy tha
   Plugin.ropes
   Plugin.balloons
   Plugin.balloonAway
-
-from before GPose, for who's there in it: handed on once:
-  Plugin.dpsAnalBeforeGpose
 
 more than what's kept ends with them: the hold let go, the walk stopped, the copy, the model or the things in their hands taken away:
   Plugin.held

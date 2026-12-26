@@ -50,11 +50,10 @@ public sealed partial class Plugin {
     /// <summary>A kiss, a mouth's DPS or a bob has their body: it moves them late in the frame.</summary>
     private bool PhoneBodyTaken(nint who) {
         if(kissWeight.ContainsKey(who) || titsRuns.ContainsKey(who)) return true;
-        foreach(var k in kissNow) if(k.Kisser == who) return true;
-        foreach(var o in oralNow) if(o.On == who) return true;
+        if(scene.Kisses.By(who) || scene.Mouths.By(who)) return true;
         foreach(var key in oralRuns.Keys) if(key.On == who) return true;
-        foreach(var (_, on, which, _) in dpsNow) if(which == DpsTits && on == who) return true;
-        return kissStances.ContainsKey(who) && kissLegTargets.TryGetValue(who, out var at) && at >= renderFrame - 1;
+        if(scene.Dps.Takes(who, DpsTits)) return true;
+        return scene.Stances.Has(who) && kissLegTargets.TryGetValue(who, out var at) && at >= renderFrame - 1;
     }
 
     private bool PhoneLate(nint who) => InCarry(who) || PhoneBodyTaken(who);
@@ -82,7 +81,7 @@ public sealed partial class Plugin {
             crouch(who);
             if(crouchedEarly.Contains(who)) continue;
             var bowing = handsBowLast.ContainsKey(who);
-            if(!bowing && !kissStances.ContainsKey(who)) continue;
+            if(!bowing && !scene.Stances.Has(who)) continue;
             if(HandsHaveLegs(who, SelfActor() is { } self && self.Address == who ? hands : RemoteFor(who)?.Hands)) continue;
             if(!PutBackForLegs(who)) continue;
             if(bowing) {

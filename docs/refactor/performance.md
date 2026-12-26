@@ -1,6 +1,6 @@
 # Performance: what was measured, how, and what wasn't
 
-Checked against `main` at adb698a, sound (2.6) at 205c700, the drawing's lines in 3.3 and 3.4 at 4578582 (by reading), the skins' in 3.3 and 3.4 at 292983a (by reading). In the game nothing after 36fe582 is in here but the hand preview's cost on 7a50d83 (2.7), before its fix; offline the first uses (an actor's first look at 1d188cc) and a glass's ice (2.3), the support log (2.5), sound (2.6) and the hand preview (2.7).
+Checked against `main` at adb698a, sound (2.6) at 205c700, the drawing's lines in 3.3 and 3.4 at 4578582 (by reading), the skins' in 3.3 and 3.4 at 292983a (by reading), `Scene`'s garbage (3.1) at 68e74d5. In the game nothing after 36fe582 is in here but the hand preview's cost (2.7) and taking props (2.3) on 7a50d83, both before their fix; offline the first uses (an actor's first look at 1d188cc), a glass's ice and taking a prop (2.3), a hold's new `ArmSlide` (1.5, 34dbfe8), the support log (2.5), sound (2.6) and the hand preview (2.7).
 Start with [README.md](README.md).
 
 ## 0. Read this first
@@ -116,6 +116,7 @@ rougher than APE's was (offline).
 | A click pushes three times harder than a hand-over by itself | `ArmHurry` (`ArmHold.cs`) | see 1.4 |
 | Changes of arm in a drag must pay: nearer by .3 of the way elbow or wrist go | `ArmSlide` | offline: way of the elbow by changes of arm .84 to .63 m for each metre of the spot, changes over 5 mm 150 to 132 of 18,628 frames. At rest they rose from 11 to 30 |
 | Resting hands: no step that lifts the palm or straightens the arm, looks in vain come ever more rarely, a new arm must gain 4 mm and half the elbow's swing | `ArmSlide`, `ArmSolver` | next table |
+| Each hold taken anew has an `ArmSlide` of its own, so nothing is left of the one before (34dbfe8) | `ArmWork` (`ArmHold.cs`) | outside the game, on the made-up body of `tests/Contracts/ArmAnew.cs`, 3 times 200, all cores busy: 1.6 MB each, .06 to .09 ms at the median, 14.6 ms at most. It's made beside the frame. What it does to garbage collections in the game isn't measured |
 
 Resting hands, offline (`sway` bench, both bodies swaying, right / left arm):
 
@@ -155,7 +156,7 @@ up to 1.25 s.
 
 The first click after a start stood still for **90 to 120 ms**. The cause was .NET compiling methods as they were first used.
 
-- `WarmMethods` (`Warm.cs`) compiles every method of an assembly ahead, generic ones made with structs too: no assembly has those compiled.
+- `WarmMethods` (`Warm.cs`) compiles every method of an assembly ahead, generic ones made with structs too, plain numbers and addresses among them (cf64ca6): no assembly has those compiled.
 - `WarmArm` (`ArmHold.cs`) does that for APE and then takes hold of the belly once on the resting body, unseen, in the background.
 - Taking hold once alone brought it to 25 ms. With everything compiled: first frames 1.3 ms on your own body (3.6 to 4.2 before), 5 ms on
   another (8.9 before). In the game, Debug, Slappy before fc608fe, runs not recorded.
@@ -368,8 +369,10 @@ wait, not ours: a reload that Dalamud did by itself unloaded in 19 ms.
 | First phone after a load | 63.2 ms frame, phone 24.2 ms | b897906, once | the same case, another build |
 | First look put on an actor | 214 ms, 97 of it compiling, then 98 ms .3 s later | 46ca094, once | **open**. Was listed here as the first phone, wrongly: that build's step `phone` also ran the actors ([fixes.md](fixes.md#seen-in-the-game)) |
 | First look put on an actor | 122 ms, 1 of it compiling | c4f2c2b, once | **open**. For both: 3d3457c takes about 3 to 4 ms off, below. Not measured again in the game |
-| A mug taken | step `rp props: pose` 11.0 to 13.6 ms | c4f2c2b, about twice in each of three runs | taken off the frame since (bbafef2), below. Not measured again in the game |
+| A mug taken | step `rp props: pose` 11.0 to 13.6 ms | c4f2c2b, about twice in each of three runs | its ice is off the frame since (bbafef2), below |
 | A highball taken | the same step, 6.1 to 6.3 ms | c4f2c2b | the same |
+| Cup, mug, rose and a second highball taken | the same step, worst frame of each of eight takes 4.4 to 7.6 ms, 1 to 3 frames over 3 | 7a50d83, one run | cheaper since (76ea337), below. **Not measured again in the game** |
+| The first highball after a load | the same step, 13.1 ms, 7.6 of it compiling | 7a50d83, once | partly (cf64ca6), below. **Not measured again in the game** |
 | Step `hair start` | 49 ms, once | 46ca094 | open, cause not looked for |
 | First frame of our windows after a load | over 100 ms 17 times in two logs; 133 and 157 ms at two starts of the game | builds before a2ed58f | spread since (3.3). **A game's start hasn't been measured since** |
 | First hover | step `interaction` 45 to 54 ms | builds before 37b54c2 | taken off the frame since. Not measured again |
@@ -409,6 +412,20 @@ A glass's ice (`GlassIce`), outside the game, Debug, by a timer made for it that
 - Since bbafef2 the settling is on another thread, and only for ice that is asked for. `tests/Ice` checks that it isn't done in the frame,
   not the time.
 - The last row is still in the frame, as before.
+
+Taking a prop, outside the game, Debug, by `tests/PropTake` with `-- times <dll>`: the worst frame of `rp props: pose` in a take, cdd3213 against 76ea337 with cf64ca6 (measured before the rebase, the same changes). Timed twice, both builds each time; the ranges are over both:
+
+| | Before | After |
+|---|---|---|
+| Mug, and a cup but for the first | 2.1 to 4.3 ms | .6 to .9 ms |
+| The first cup | not noted apart | 1.5 ms, in one of the two |
+| Rose, lighter | 3.1 to 4.2 ms | 2.0 to 3.0 ms |
+| First highball, compiling in its first two frames | 16.2 ms | 10.9 ms, in one of the two |
+| First highball, its first frame | not noted apart | 9.2 to 9.9 ms, 6.9 to 7.5 of it compiling |
+
+- The rose took 4.5 to 7.6 ms in the game where it took 3.1 to 4.2 outside with the old code. So it may still go over 3 ms there.
+- Outside the game nothing else of ours has run before the first highball. How much of its compiling is left in the game isn't known.
+- The warm-up compiles 35419 methods in place of 30250, 4.6 s in place of 4.9 on one thread, one run each outside the game: no slower. Loading and memory in the game weren't measured.
 
 ### 2.4 Looking who is there
 
@@ -509,7 +526,7 @@ a skeleton there, and there's no prop, toy or leash: so this is the plugin with 
 | `carried weapons` | 64 | 0 | 52d661e |
 | `balloon` | 32 | 0 | 52d661e |
 
-Since then, counted the same way: `deleting objects` 184 to 0 (c298b00).
+Since then, counted the same way: `deleting objects` 184 to 0 (c298b00), `emote record` 24 to 0, alone and with a pair (`Scene`, b2e9b68 to 2bc0a36).
 
 Set against the 20 to 87 KB a frame of ours in the game (2.1) these are small. The larger savings should be where something is going on,
 and those were only counted:
@@ -648,10 +665,12 @@ What a step may cost, as set for the refactor: median not over .05 ms worse than
 | Frame times of `main` now against c4f2c2b, e81d70f and 4787f92, same configuration, three runs | `perf test`, `crowd`, `gpose`, `props` | 2.1 mixes the refactor with upstream's changes, and nothing since 36fe582 is in it. The same camera each time |
 | How long unloading takes right after a photo | five photos, each unloaded in the same second | 6 s before 9528fe0 |
 | Why loading takes .3 to .5 s longer than on c4f2c2b | both builds in turn, the same scene | 2.2 compares different scenes |
-| `rp props: pose` as a mug and a highball are taken | the scene of 2.1 again | since bbafef2 no frame should be over about 3 ms, 2.3 |
+| `rp props: pose` as cup, mug, rose, lighter and highball are taken, the first highball after a load by itself | the takes in [testing.md, 9](testing.md#9-not-checked-in-the-game-yet) | the aim is about 3 ms at most. On 7a50d83 it was over; not measured since 76ea337, 2.3 |
+| The warm-up's time, and memory after a load | the `[warm]` line, both builds in turn | since cf64ca6 it compiles more |
 | The hand preview on floor, near wall, table's edge and rail, the mouse still and moving, beside `6aadc4c` | `/slappy perf`, grab key held, 10 s each | the aims in 2.7 are only worked out from parts |
 | A crowd of 40 or more, with somebody held | `perf test crowd` | `Presence`, `FirstTouch`, `Skeletons` go by the number of people. For 3.6 beside `fbec079` |
 | The first grab on somebody, alone and in a crowd: time until the hand lies there, `[hitch]` lines | beside `7f66ede`, logging on | 3.7 took a part of it off the frame, the landing is still in it. It was never timed |
+| The frame time in a DPS, alone and with a pair | beside `34dbfe8`, the build before `Scene`: the median not over .05 ms worse | the questions of 5.1 were never timed |
 | Memory with the mouse swept over a crowd, at its peak and 15 s later, and after half an hour in a city | beside `7f66ede`; `skins read` in the perf note | parsed models stay for 10 s now (3.4) |
 | Holds that go through `PlaceArm` | by eye and by pose recording | never compared |
 | Told arms with the present motion code, between two clients | | 1.8 is older than that code |

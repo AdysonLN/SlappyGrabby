@@ -750,14 +750,15 @@ public sealed partial class Plugin {
     /// and then all the way round - taken only if it's clearly better, so it doesn't go back and forth.</summary>
     internal static float RpRollFor(HandPlaceArm arm, RpGripped hold, Vector3 grip, Vector3 axis, Vector3 side, float knuckles, float toTable, float roll, bool allRound) {
         axis = SafeNormal(axis, Vector3.UnitY);
-        float Cost(float r) {
+        // (atMost: a way that costs as much or more isn't taken - how much more needn't be known)
+        float Cost(float r, float atMost = 1e30f) {
             var (w, f, n) = hold.Hand(grip, axis, Vector3.Transform(side, Quaternion.CreateFromAxisAngle(axis, r)), knuckles);
-            return arm.Try(GripOf(HandPlace.Shoulder + w * toTable, f, n), f, n);
+            return arm.Try(GripOf(HandPlace.Shoulder + w * toTable, f, n), f, n, atMost);
         }
         var best = roll;
         var least = Cost(roll);
-        if(allRound) for(var k = -5; k <= 6; k++) { var r = k * MathF.PI / 6; var c = Cost(r); if(c < least * .75f - 1) { least = c; best = r; } }
-        for(var way = -1; way <= 1; way += 2) { var c = Cost(best + way * RpRollStep); if(c < least - .15f) { least = c; best += way * RpRollStep; break; } }
+        if(allRound) for(var k = -5; k <= 6; k++) { var r = k * MathF.PI / 6; var c = Cost(r, least * .75f - 1); if(c < least * .75f - 1) { least = c; best = r; } }
+        for(var way = -1; way <= 1; way += 2) { var c = Cost(best + way * RpRollStep, least - .15f); if(c < least - .15f) { least = c; best += way * RpRollStep; break; } }
         return best;
     }
 
@@ -1437,7 +1438,7 @@ public sealed partial class Plugin {
         kept.Bones = new int[count];
         kept.Rest = new Part[count];
         for(var i = 0; i < count; i++) {
-            kept.Bones[i] = LeashBone(pose, $"j_leash_{i:00}");
+            kept.Bones[i] = LeashBoneN(pose, i);
             if(kept.Bones[i] < 0) { kept.Rig = null; kept.Bones = Array.Empty<int>(); return false; }
             var rest = RestTransform(pose, kept.Bones[i]);
             kept.Rest[i] = new Part(rest.At, rest.Turn, rest.Scale);

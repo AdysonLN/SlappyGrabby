@@ -2,7 +2,6 @@
 # Written by "dotnet run --project tests/Garbage -- write", once one leaves less. "parts": how many ran.
 alone | parts | 204
 a pair | parts | 204
-alone | Bones | emote record | 24
 alone | Bones | crouch before hands | 96
 alone | Bones | soft | 56
 alone | Bones | leash | 368
@@ -20,7 +19,7 @@ alone | UiOn | fight | 24
 alone | UiOn | lineup | 88
 alone | UiOn | dps | 104
 alone | UiOn | remote toys | 280
-alone | UiOn | tits hands | 336
+alone | UiOn | tits hands | 208
 alone | UiOn | dps rates | 32
 alone | UiOn | climax | 2032
 alone | UiOn | solo climax | 64
@@ -36,7 +35,6 @@ alone | UiOn | leans and tipsy | 32
 alone | UiOn | sign handles | 24
 alone | UiOn | face pose export | 32
 alone | UiOn | interaction | 128
-a pair | Bones | emote record | 24
 a pair | Bones | crouch before hands | 96
 a pair | Bones | soft | 96
 a pair | Bones | leash | 368
@@ -54,7 +52,7 @@ a pair | UiOn | fight | 24
 a pair | UiOn | lineup | 88
 a pair | UiOn | dps | 104
 a pair | UiOn | remote toys | 280
-a pair | UiOn | tits hands | 336
+a pair | UiOn | tits hands | 208
 a pair | UiOn | dps rates | 32
 a pair | UiOn | climax | 2032
 a pair | UiOn | solo climax | 64

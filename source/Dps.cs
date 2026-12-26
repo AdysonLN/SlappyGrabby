@@ -37,7 +37,7 @@ public sealed class DpsHole {
 // Never with a Lalafell on either side; never NPCs or players who aren't pairs (your own test copy: yes).
 public sealed partial class Plugin {
     internal static readonly string[] DpsNames = { "pussy", "butthole", "mouth", "left hand", "right hand", "breasts" };
-    internal const int DpsLeftHand = 3, DpsRightHand = 4;
+    internal const int DpsLeftHand = DpsLink.LeftHand, DpsRightHand = DpsLink.RightHand;
     /// <summary>A hand (HandDps.cs): no spot to set up or bend into - the hand holds it and strokes.</summary>
     internal static bool DpsHand(int which) => which is DpsLeftHand or DpsRightHand;
     private static readonly DpsHole DpsHandSpot = new() { Set = true };
@@ -204,12 +204,6 @@ public sealed partial class Plugin {
     internal static int ShaftKey(int hole) => DpsShaft - hole;
     private int dpsAskingHole;
     private bool dpsAskingBottom;
-    // (this frame: whose shaft goes where - worked out on the UI side, posed on the render side)
-    private (nint From, nint On, int Which, DpsHole Hole)[] dpsNow = Array.Empty<(nint, nint, int, DpsHole)>();
-    // (of those: the mouth or a hand on the butthole instead - made with dpsNow, never changed after)
-    private HashSet<(nint From, nint On, int Which)> dpsAnal = new();
-    private static readonly HashSet<(nint From, nint On, int Which)> dpsFingerNone = new();
-    internal bool DpsAnal(nint from, nint on, int which) => dpsAnal.Contains((from, on, which));
     private readonly Dictionary<nint, float> dpsWeight = ByAddress.Map<float>();
     private readonly Dictionary<nint, float> dpsShaftMetres = ByAddress.Map<float>();   // (render: each shaft's length as last bent, m - eased)
     private readonly Dictionary<nint, float> dpsShaftRaw = ByAddress.Map<float>();      // (...as measured, not eased - debug logging)
@@ -467,7 +461,7 @@ public sealed partial class Plugin {
             return !mineThere || RemoteFor(who) is { } theirs && theirs.Dps.Links.Contains((MyIdent(), which, false));
         }
         on = RealActor(on);
-        foreach(var (from, at, spot, _) in dpsNow)
+        foreach(var (from, at, spot, _) in scene.Dps)
             if(spot == which && RealActor(at) == on && RealActor(from) != giver) { holder = from; return true; }
         return false;
     }
@@ -608,7 +602,7 @@ public sealed partial class Plugin {
 
     private void UpdateDps() {
         var now = clock.Elapsed.TotalSeconds;
-        if(Objects.LocalPlayer is not { } self) { dpsNow = Array.Empty<(nint, nint, int, DpsHole)>(); dpsAsking = string.Empty; dpsHeld.Clear(); return; }
+        if(Objects.LocalPlayer is not { } self) { scene.Publish(DpsLinks.None); dpsAsking = string.Empty; dpsHeld.Clear(); return; }
         var mine = MyIdent();
         using var lent3 = Spare.List(out List<(nint, nint, int, DpsHole)> active);
         using var lent4 = Spare.Set(out HashSet<(nint From, nint On, int Which)> analNow);
@@ -781,13 +775,14 @@ public sealed partial class Plugin {
         if(dpsPoseKinds.Count > 0) foreach(var key in dpsPoseKinds.Keys.ToList()) if(!dpsPose.Contains(key)) dpsPoseKinds.Remove(key);
         DpsPoseByIpcPrune();   // (whatever's left GPose's list - gone, taken off, cleared: no longer the other plugin's)
         // (the same one twice - both sides started it: once)
-        using var lentOnce = Spare.List(out List<(nint, nint, int, DpsHole)> once);
-        foreach(var one in active) if(!once.Contains(one)) once.Add(one);
-        dpsNow = Spare.Same(dpsNow, once);
-        dpsAnal = Spare.Same(dpsAnal, analNow);
-        dpsFinger = fingerNow ?? dpsFingerNone;
+        using var lentOnce = Spare.List(out List<DpsLink> once);
+        foreach(var (from, on, which, hole) in active) {
+            var one = new DpsLink(from, on, which, hole, analNow.Contains((from, on, which)), fingerNow?.Contains((from, on, which)) == true);
+            if(!once.Contains(one)) once.Add(one);
+        }
+        scene.Publish(DpsLinks.Of(scene.Dps, once));
         TitsLeadsFind();
-        if(!Client.IsGPosing) { dpsBeforeGpose = dpsNow; dpsAnalBeforeGpose = dpsAnal; }   // (what's going, should GPose come next - GposeScene.cs)
+        if(!Client.IsGPosing) dpsBeforeGpose = scene.Dps;   // (what's going, should GPose come next - GposeScene.cs)
         DpsWindowFollow(self.Address);
         foreach(var (shaft, on, which, _) in active) { DpsLearnTip(shaft); DpsMeasureAfter(shaft); if(which == 2) MouthRoomNote(on); }
         DpsLogTick();
@@ -818,8 +813,7 @@ public sealed partial class Plugin {
         if(outColdMe) return false;   // (passed out: none of it - RpPassOut.cs)
         if(remote.Owner == 0 || SelfActor() is not { } self) return false;
         if(dpsDenied.TryGetValue(remote.Uid, out var until) && until > DateTime.UtcNow) return false;
-        foreach(var (from, on, _, _) in dpsNow)
-            if((from == remote.Owner && on == self.Address) || (from == self.Address && on == remote.Owner)) return true;
+        if(scene.Dps.Between(remote.Owner, self.Address)) return true;
         foreach(var p in config.SyncPairs) if(p.Uid == remote.Uid) return p.DpsOk;
         return AutoPrefForUid(remote.Uid)?.DpsOk ?? config.DefDpsOk;
     }
@@ -1139,8 +1133,8 @@ public sealed partial class Plugin {
     // ---------------------------------------------------------------- the bend (render)
 
     private unsafe void ApplyDps() {
-        var list = dpsNow;
-        if(list.Length == 0) return;
+        var list = scene.Dps;
+        if(list.Count == 0) return;
         foreach(var (from, on, which, hole) in list) {
             if(from == 0 || on == 0 || DpsHand(which)) continue;   // (a hand: held and stroked - HandDps.cs)
             if(!ObjectAlive(from) || !ObjectAlive(on)) continue;   // (the list's the last frame's: gone since)
@@ -1557,7 +1551,7 @@ public sealed partial class Plugin {
                 if(!float.IsFinite(drawnAt[i].X + drawnAt[i].Y + drawnAt[i].Z) || !float.IsFinite(drawnTurn[i].W) || Vector3.Distance(drawnAt[i], at[i]) > 3f) { dpsAfter.Remove(actor); return; }
                 any |= Vector3.Distance(drawnAt[i], at[i]) > 0.0005f || DpsAngle(turn[i], drawnTurn[i]) > 0.01f;
             }
-            if(dpsLog != null && dpsLog.Length < 2_000_000 && (dpsLogWho == 0 || dpsNow.Any(a => a.Item1 == actor && (a.Item1 == dpsLogWho || a.Item2 == dpsLogWho)))) {
+            if(dpsLog != null && dpsLog.Length < 2_000_000 && (dpsLogWho == 0 || DpsLogGives(actor))) {
                 dpsLog.Append("U f=").Append(renderFrame).Append(" left f=").Append(left.Frame).Append('\n');
                 for(var i = 0; i < count; i++)
                     dpsLog.Append("  j").Append(i).Append(" drawn=").Append(LogV(drawnAt[i])).Append(LogQ(drawnTurn[i])).Append(" scale=").Append(LogV(drawnScale[i]))
@@ -1629,14 +1623,20 @@ public sealed partial class Plugin {
 
     private bool DpsLogging(nint from, nint on) => dpsLog != null && dpsLog.Length < 2_000_000 && (dpsLogWho == 0 || from == dpsLogWho || on == dpsLogWho);
 
+    /// <summary>Theirs is in the one that's recorded, or they are that one.</summary>
+    private bool DpsLogGives(nint actor) {
+        foreach(var d in scene.Dps) if(d.From == actor && d.Has(dpsLogWho)) return true;
+        return false;
+    }
+
     /// <summary>(/slappy dps log [seconds]) What the bend does, frame by frame, for a few seconds - with your target
     /// (or everyone it's going on with, without one): into a file and onto the clipboard.</summary>
     private void DpsLogStart(float seconds) {
         if(dpsLog != null) { Say("[Slappy & Grabby] DPS: already recording."); return; }
-        if(dpsNow.Length == 0) { Say("[Slappy & Grabby] DPS: nothing's going on to record - start it first."); return; }
+        if(scene.Dps.Count == 0) { Say("[Slappy & Grabby] DPS: nothing's going on to record - start it first."); return; }
         seconds = float.IsFinite(seconds) ? Math.Clamp(seconds, 0.5f, 10f) : 3f;
         dpsLogWho = Targets.Target?.Address ?? 0;
-        if(dpsLogWho != 0 && !dpsNow.Any(a => a.Item1 == dpsLogWho || a.Item2 == dpsLogWho)) dpsLogWho = 0;
+        if(dpsLogWho != 0 && !scene.Dps.Has(dpsLogWho)) dpsLogWho = 0;
         dpsLog = new System.Text.StringBuilder();
         dpsLog.Append("dps log ").Append(typeof(Plugin).Assembly.GetName().Version).Append(" - R: the bend (render), then each joint as it was / as left; U: the same joints as drawn (after everything else)\n");
         dpsLogUntil = Environment.TickCount64 + (long)(seconds * 1000);

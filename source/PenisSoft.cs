@@ -165,7 +165,7 @@ public sealed partial class Plugin {
         // (a hole's DPS - mouth, anus, pussy - starting with theirs, or lining up for one: hard at once, as it'll be
         // lined up and go in by its hard shape. A hand's starts as it is)
         using var lent1 = Spare.Set(out HashSet<nint> inHoleNow);
-        foreach(var (from, on, which, _) in dpsNow) if(!DpsHand(which) && !OralLicked(from, on, which)) inHoleNow.Add(from);   // (licked: no shaft there)
+        foreach(var (from, on, which, _) in scene.Dps) if(!DpsHand(which) && !OralLicked(from, on, which)) inHoleNow.Add(from);   // (licked: no shaft there)
         foreach(var a in inHoleNow) if(!softInHoleWas.Contains(a)) softSnapHard.Enqueue(a);
         softInHoleWas.Clear(); softInHoleWas.UnionWith(inHoleNow);
         while(softSnapHard.TryDequeue(out var snap)) {
@@ -211,17 +211,17 @@ public sealed partial class Plugin {
         foreach(var set in gposeHands.Values) foreach(var h in set) Hand(h);
         if(softHands.Count > 16) foreach(var old in softHands.Keys) if(old.Releasing) softHands.Remove(old);
         if(softHands.Count > 48) softHands.Clear();
-        foreach(var (_, on, _, finger) in handStrokesNow) if(!finger) touches[on] = (touches.TryGetValue(on, out var t) ? t : 0f) + 0.05f * dt * FirmByStrokes;
+        foreach(var (_, on, _, finger) in scene.Strokes) if(!finger) touches[on] = (touches.TryGetValue(on, out var t) ? t : 0f) + 0.05f * dt * FirmByStrokes;
         // (turned on: their own holes or mouth in use, or their hand on someone else - it firms up too, a bit slower than touched)
         using var lent3 = Spare.Map(out Dictionary<nint, float> aroused);
         void Arouse(nint a, float rate) { if(a != 0) aroused[a] = (aroused.TryGetValue(a, out var t) ? t : 0f) + rate * dt; }
-        foreach(var (from, on, which, _) in dpsNow) {
+        foreach(var (from, on, which, _) in scene.Dps) {
             if(from == on) continue;
             if(DpsHand(which)) Arouse(on, ArouseGiving);                                       // (their hand on a shaft)
             else if(OralLicked(from, on, which)) { Arouse(from, ArouseTaking); Arouse(on, ArouseGiving); }   // (licked / licking)
             else Arouse(on, ArouseTaking);                                                     // (a hole or the mouth in use)
         }
-        foreach(var (from, on, _, _) in handStrokesNow) if(from != on) Arouse(from, ArouseGiving);   // (stroking, fingering someone)
+        foreach(var (from, on, _, _) in scene.Strokes) if(from != on) Arouse(from, ArouseGiving);   // (stroking, fingering someone)
         // (a toy: in them, or the wand on them anywhere - turned on; on the shaft or the balls - touched. A remote's toys buzzing on them: turned on)
         foreach(var (toyOn, toySpot) in ToyboxTaken()) {
             if(toySpot == ToySpotShaft) touches[toyOn] = (touches.TryGetValue(toyOn, out var hadToy) ? hadToy : 0f) + ArouseToy * dt;
@@ -262,7 +262,7 @@ public sealed partial class Plugin {
             var spentFor = (float)(now - s.SpentAt - ClimaxLength);
             var inside = false;
             var inUse = false;
-            foreach(var (from, on, which, _) in dpsNow)
+            foreach(var (from, on, which, _) in scene.Dps)
                 if(from == actor) {
                     inUse = true;
                     if(which == 2 || (holeStates.TryGetValue((on, which), out var h) && now - h.Seen < 0.2 && h.Want > 0.05f)) inside = true;

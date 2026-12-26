@@ -69,8 +69,6 @@ public sealed partial class Plugin {
     // (the mouths licking a butthole - made on the UI's side, read by the bone update)
     private (nint From, nint On)[] oralRims = Array.Empty<(nint, nint)>();
 
-    // (made on the UI's side, read by the bone update - never changed once made)
-    internal (nint From, nint On, bool Lick, DpsHole MouthHole, OralSet Set)[] oralNow = Array.Empty<(nint, nint, bool, DpsHole, OralSet)>();
     // (every mouth on a pussy, licking or not: no shaft bent into it - IVCS has the bones always; Dps.cs)
     private (nint From, nint On)[] oralOnPussy = Array.Empty<(nint, nint)>();
     private bool oralLickingMe;
@@ -80,25 +78,24 @@ public sealed partial class Plugin {
 
     private void UpdateOral() {
         var self = SelfActor()?.Address ?? 0;
-        List<(nint, nint, bool, DpsHole, OralSet)>? now = null;
+        List<OralLink>? now = null;
         List<(nint, nint)>? onPussy = null;
         var licking = false;
         List<(nint, nint)>? rims = null;
-        foreach(var (from, on, which, hole) in dpsNow) {
+        foreach(var (from, on, which, hole) in scene.Dps) {
             if(which != 2 || from == 0 || on == 0 || from == on) continue;
             // (a rimjob: the butthole licked - whatever they have in front; as it was started)
-            var rim = DpsAnal(from, on, 2);
+            var rim = scene.Dps.Anal(from, on, 2);
             var lick = rim || OralLickOf(from);
             if(rim) (rims ??= new()).Add((from, on));
             if(lick) (onPussy ??= new()).Add((from, on));
             if(lick && on == self && self != 0) licking = true;
             var set = OralSetOf(on);
             if(lick ? !set.Lick : !set.Bob) continue;   // (that one's off)
-            (now ??= new()).Add((from, on, lick, hole, set));
+            (now ??= new()).Add(new(from, on, lick, hole, set));
         }
         oralLickingMe = licking;
-        if(now != null) oralNow = now.ToArray();
-        else if(oralNow.Length > 0) oralNow = Array.Empty<(nint, nint, bool, DpsHole, OralSet)>();
+        scene.Publish(Mouths.Of(scene.Mouths, now));
         if(rims != null) oralRims = rims.ToArray();
         else if(oralRims.Length > 0) oralRims = Array.Empty<(nint, nint)>();
         if(onPussy != null) oralOnPussy = onPussy.ToArray();
@@ -202,8 +199,8 @@ public sealed partial class Plugin {
     /// <summary>(Render, in the kiss's place - before the shafts are bent: they bend to where the mouth's gone.) Each
     /// mouth's bob or lick, leant to.</summary>
     private void ApplyOral() {
-        var list = oralNow;
-        if(list.Length == 0 && oralRuns.Count == 0) return;
+        var list = scene.Mouths;
+        if(list.Count == 0 && oralRuns.Count == 0) return;
         var dt = Math.Clamp(lastDt, 0f, 0.1f);
         // (the ones going: their latest - a new one, or one turned from a bob to a lick or back, starts from nothing)
         foreach(var o in list) {
@@ -300,7 +297,7 @@ public sealed partial class Plugin {
                 // kneeling; still down on the knees from a kiss: kept there and leant from, not knelt again on top of the
                 // lean after)
                 // (a bob knelt down to it: likewise - the legs set for the middle of the bob, not bobbing along with it)
-                var legs = run.Lick || run.Kneel || kissStances.ContainsKey(on);
+                var legs = run.Lick || run.Kneel || scene.Stances.Has(on);
                 // (too far to lean to: nothing this frame - no tongue, no licks heard; eased in again from nothing once near)
                 bool leant;
                 try {
@@ -333,7 +330,7 @@ public sealed partial class Plugin {
                     var level = CrouchLevelOf(on);
                     var sat = Seated(on);
                     if(MathF.Abs(level - run.FixLevel) > 0.01f || sat != run.FixSat) { run.DepthFix = 0f; run.Settled = 0f; run.FixLevel = level; run.FixSat = sat; }
-                    var landed = !kissStances.TryGetValue(on, out var stance) || !stance.To.Kneel || stance.KneelShown * SmoothStep(Math.Clamp(stance.W, 0f, 1f)) >= 0.99f;
+                    var landed = scene.Stances.Of(on) is not { } stance || !stance.To.Kneel || stance.KneelShown * SmoothStep(Math.Clamp(stance.W, 0f, 1f)) >= 0.99f;
                     run.Settled = run.Weight >= 1f && landed ? run.Settled + dt : 0f;
                     if(run.Settled > OralBobFixAfter && DpsHoleWorld(on, 2, run.MouthHole, out var entryNow, out _)) {
                         var off = Vector3.Dot(entryNow - run.Wanted, run.Along);

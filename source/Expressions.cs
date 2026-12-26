@@ -100,7 +100,7 @@ public sealed partial class Plugin {
             if(remote.Owner != 0 && remote.PhoneUp && remote.Face != 0 && ObjectAlive(remote.Owner)) wanted[remote.Owner] = (remote.Face, remote.FacePlays);
         // (kissing: puckered up - unless a face of their own is held)
         if(kissFace != 0)
-            foreach(var k in kissNow) {
+            foreach(var k in scene.Kisses) {
                 if(!wanted.ContainsKey(k.Kisser) && ObjectAlive(k.Kisser)) wanted[k.Kisser] = (kissFace, 0);
                 // (mouth to mouth: the one who's kissed puckers up too)
                 if(k.Vertex == KissLipsVertex && !wanted.ContainsKey(k.Target) && ObjectAlive(k.Target)) wanted[k.Target] = (kissFace, 0);

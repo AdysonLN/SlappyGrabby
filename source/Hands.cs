@@ -796,7 +796,7 @@ public sealed partial class Plugin {
         if(side is < 0 or > 1 || hands[side] is not { } hold) return;
         var me = SelfActor()?.Address ?? 0;
         var which = side == 0 ? DpsLeftHand : DpsRightHand;
-        foreach(var (from, on, w, _) in dpsNow) if(on == me && w == which) DpsEnd(from, on, w);
+        foreach(var (from, on, w, _) in scene.Dps) if(on == me && w == which) DpsEnd(from, on, w);
         if(hold.Actor == dpsPropHandActor && dpsPropHandActor != 0) {
             if(config.DpsToyHole == DpsPropBothHands) config.DpsToyHole = side == 0 ? DpsPropRightHand : DpsPropLeftHand;
             else dpsPropOn = false;
@@ -1913,7 +1913,7 @@ public sealed partial class Plugin {
         using var timing = Time("hands: reach bend");
         var on = !Seated(actor) && !carryPosed.Contains(actor) && !carryCarriers.Contains(actor) && !kissWeight.ContainsKey(actor);
         // (their mouth on someone: the body's where the mouth needs it - a bend would take the head off it)
-        foreach(var o in oralNow) if(o.On == actor) { on = false; break; }
+        if(scene.Mouths.By(actor)) on = false;
         using var lentSpine = Spare.Array(3, out int[] spine);
         for(var j = 0; j < 3; j++) { spine[j] = BoneIndex(body, pose, TwistJoints[j]); if(spine[j] < 0) on = false; }
         float most = 0;
@@ -1977,11 +1977,7 @@ public sealed partial class Plugin {
         }
         // (only their own butthole: leant forward some - the hand's behind them)
         // (not in a DPS with someone: the body's where that needs it)
-        if(ownBehind && !ownFront) {
-            var withSomeone = false;
-            foreach(var d in dpsNow) if((d.From == actor || d.On == actor) && d.From != d.On) { withSomeone = true; break; }
-            if(!withSomeone) solved = MathF.Max(solved, BendBehind);
-        }
+        if(ownBehind && !ownFront && !scene.Dps.HasOther(actor, actor)) solved = MathF.Max(solved, BendBehind);
         // (kept: a new one only once it's clearly different - and none, only once well in reach unbent; nothing reaching: none)
         var kept = had ? state.Kept : 0f;
         if(!on || !reaching) kept = 0f;
@@ -2186,11 +2182,10 @@ public sealed partial class Plugin {
     private readonly List<(nint Who, HandHold?[] Set, bool Local)> handsAfterKiss = new();
 
     private bool HandsAfterKissFor(nint actor, HandHold?[] set) {
-        var kissed = kissWeight.ContainsKey(actor) || kissStances.ContainsKey(actor);
+        var kissed = kissWeight.ContainsKey(actor) || scene.Stances.Has(actor);
         // (a mouth on a shaft or a pussy: crouched or kneeling for it after the hands - a hand on your own shaft or pussy
         // meanwhile reaches it where the body's gone down to, not where it stood)
-        var mouth = false;
-        foreach(var o in oralNow) if(o.On == actor || o.From == actor) { mouth = true; break; }
+        var mouth = scene.Mouths.Has(actor);
         if(!kissed && !mouth) return false;
         foreach(var h in set) {
             if(h is not { Leash: false }) continue;
@@ -3468,7 +3463,8 @@ public sealed partial class Plugin {
                     if(def.Kind == ZoneKind.Hand && hold.MeetOnBody) turnedAway = 0;
                     // (crouched or knelt to it - KissLegs.cs: the body's been turned and bowed to the spot, its chest faces the floor;
                     // which way that points says nothing of whether they're turned away)
-                    if(kissStances.TryGetValue(actor, out var crouched) && crouched.W > 0.05f) turnedAway = 0;   // (an arm round them: behind them is where it goes)
+                    var crouched = scene.Stances.Of(actor);
+                    if(crouched != null && crouched.W > 0.05f) turnedAway = 0;   // (an arm round them: behind them is where it goes)
                     // (an ear / the tail / a lock of hair: never for the shoulder's range either, let go or taken again - the
                     // elbow swings round to whichever side of it the hand can take it from, often the shoulder's edge, and it
                     // bends to meet the hand: only the distance (and turning away) lets go)
@@ -3645,7 +3641,7 @@ public sealed partial class Plugin {
 
     private readonly Dictionary<nint, HashSet<int>> handsPosedNow = new();
 
-    private bool HandsPosed(nint actor, int index) => handsPosedNow.TryGetValue(actor, out var set) && set.Contains(index);
+    private bool HandsPosed(nint actor, int index) => scene.Posed.Has(actor, index);
 
     /// <summary>(Later in the frame than the hands) a bone's start: as the hands left it if they posed it this frame,
     /// else put back as the game had it.</summary>

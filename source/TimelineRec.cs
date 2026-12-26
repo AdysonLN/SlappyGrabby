@@ -115,8 +115,7 @@ public sealed partial class Plugin {
     /// <summary>Who they're paired with for the timeline: your copy if it's out - else whoever's in a DPS with them.</summary>
     private nint TimelinePartner(nint who) {
         if(testClone != 0 && who != testClone && ObjectAlive(testClone)) return testClone;
-        foreach(var (from, on, _, _) in dpsNow) { if(from == who) return on; if(on == who) return from; }
-        return 0;
+        return scene.Dps.With(who);
     }
 
     // ---------------------------------------------------------------- the partner copy (the test copy, playing an animation)
@@ -301,7 +300,7 @@ public sealed partial class Plugin {
         var deepest = 0f;
         foreach(var (k, h) in holeStates) {
             var involved = k.Actor == who;
-            foreach(var (from, on, _, _) in dpsNow) if(on == k.Actor && (from == who || on == who)) involved = true;
+            foreach(var (from, on, _, _) in scene.Dps) if(on == k.Actor && (from == who || on == who)) involved = true;
             if(involved && clock.Elapsed.TotalSeconds - h.Seen < 0.2) deepest = MathF.Max(deepest, h.Inside);
         }
         rec.Depth[frame] = deepest;

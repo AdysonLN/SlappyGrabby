@@ -166,21 +166,17 @@ public sealed partial class Plugin {
     private double pussyFingeredSince = -1, dpsMilkSince = -1;
 
     /// <summary>Your mouth, anus or pussy in use - or your penis.</summary>
-    private bool InOwnDps(nint me) {
-        foreach(var (from, on, which, _) in dpsNow) if(from == me || (on == me && which is 0 or 1 or 2)) return true;
-        return false;
-    }
+    private bool InOwnDps(nint me) => scene.Dps.Gives(me) || scene.Dps.Takes(me, 0) || scene.Dps.Takes(me, 1) || scene.Dps.Takes(me, 2);
 
     /// <summary>A shaft between your breasts.</summary>
     private bool TakingTits(nint me) {
         if(GrabbedTitsNow(me)) return true;   // (hands on them by Grab Tits: as a titjob)
-        foreach(var (_, on, which, _) in dpsNow) if(on == me && which == DpsTits) return true;
-        return false;
+        return scene.Dps.Takes(me, DpsTits);
     }
 
     /// <summary>Fingers in your pussy - anyone's, yours.</summary>
     private bool PussyFingered(nint me) {
-        foreach(var (from, on, which, _) in dpsNow) if(from == me && DpsHand(which) && HandFingers(from, on, which) && !DpsAnal(from, on, which)) return true;
+        foreach(var (from, on, which, _) in scene.Dps) if(from == me && DpsHand(which) && HandFingers(from, on, which) && !scene.Dps.Anal(from, on, which)) return true;
         return false;
     }
 
@@ -326,10 +322,10 @@ public sealed partial class Plugin {
     private bool PussyBusy(nint me) {
         if(me == (SelfActor()?.Address ?? 0) && dpsPropOn && dpsPropShown == 0) return true;
         foreach(var (on, spot) in ToyboxTaken()) if(on == me && spot == 0) return true;   // (a toy in it - the wand on it: it bursts out, no stream)
-        foreach(var (from, on, which, _) in dpsNow) {
+        foreach(var (from, on, which, _) in scene.Dps) {
             if(on == me && which == 0) return true;
-            if(from == me && DpsHand(which) && HandFingers(from, on, which) && !DpsAnal(from, on, which)) return true;
-            if(from == me && which == 2 && OralLickOf(me) && !DpsAnal(from, on, which)) return true;
+            if(from == me && DpsHand(which) && HandFingers(from, on, which) && !scene.Dps.Anal(from, on, which)) return true;
+            if(from == me && which == 2 && OralLickOf(me) && !scene.Dps.Anal(from, on, which)) return true;
         }
         return false;
     }

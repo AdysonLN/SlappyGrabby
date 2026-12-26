@@ -40,9 +40,6 @@ public sealed partial class Plugin {
     }
     // (every hand on a shaft in a hand DPS - yours or a pair's: where along it last frame, and which way it went)
     private readonly Dictionary<(nint From, nint On, int Which), (float Grip, int Way, float Speed, double MovedAt)> handStrokeSeen = ByAddress.Map<(nint From, nint On, int Which), (float Grip, int Way, float Speed, double MovedAt)>(k => k.From, k => k.On);
-    // (every hand stroking a shaft now - the DPS here and pairs' strokes this game wasn't told of: moans and faces go by it;
-    // Finger: fingering her)
-    internal (nint From, nint On, int Which, bool Finger)[] handStrokesNow = Array.Empty<(nint, nint, int, bool)>();
     // (whoever has fingers really in her now - her moans wait for them)
     private HashSet<nint> fingersInNow = new();
 
@@ -61,22 +58,16 @@ public sealed partial class Plugin {
     }
 
     /// <summary>That hand DPS fingers (not strokes): on the butthole - or no penis there.</summary>
-    private bool HandFingers(nint from, nint on, int which) => DpsHand(which) && (DpsAnal(from, on, which) || dpsFinger.Contains((from, on, which)) || Fingered(from) == true);
+    private bool HandFingers(nint from, nint on, int which) => DpsHand(which) && (scene.Dps.Anal(from, on, which) || scene.Dps.Finger(from, on, which) || Fingered(from) == true);
 
     /// <summary>For the words only (asked before the models are read): fingered - or, not known yet, a woman.</summary>
     private bool FingeredInWords(nint actor) => Fingered(actor) ?? (actor != 0 && DrawnFemale(actor) && !DrawnLalafell(actor));
 
     /// <summary>A DPS into their pussy (0) or butthole (1) right now.</summary>
-    private bool HoleTaken(nint actor, int hole) {
-        foreach(var d in dpsNow) if(d.On == actor && d.Which == hole) return true;
-        return false;
-    }
+    private bool HoleTaken(nint actor, int hole) => scene.Dps.Takes(actor, hole);
 
     /// <summary>(The DPS window) whether that hand DPS is fingering her.</summary>
-    internal bool FingeringNow(nint from, nint on, int which) {
-        foreach(var s in handStrokesNow) if(s.Finger && s.From == from && s.On == on && s.Which == which) return true;
-        return false;
-    }
+    internal bool FingeringNow(nint from, nint on, int which) => scene.Strokes.Fingers(from, on, which);
 
     // (how much her pussy opens round two fingers: as a DPS's weight - HoleOpen.cs; at most half way)
     private const float FingerOpen = 0.5f;
@@ -247,11 +238,11 @@ public sealed partial class Plugin {
         using var lent1 = Spare.Map(out Dictionary<nint, nint[]> wanted);
         using var lent2 = Spare.Set(out HashSet<(nint On, int Side)> wantedAnal);   // (those on the butthole: fingering it, whatever's in front)
         if(me != 0 && config.Enabled && PenisZone >= 0)
-            foreach(var (from, on, which, _) in dpsNow) {
+            foreach(var (from, on, which, _) in scene.Dps) {
                 if(!DpsHand(which) || on == 0 || (on != me && !Client.IsGPosing && !LocalOrPet(on))) continue;
                 if(!wanted.TryGetValue(on, out var both)) wanted[on] = both = new nint[2];
                 both[which == DpsLeftHand ? 0 : 1] = from;
-                if(DpsAnal(from, on, which)) wantedAnal.Add((on, which == DpsLeftHand ? 0 : 1));
+                if(scene.Dps.Anal(from, on, which)) wantedAnal.Add((on, which == DpsLeftHand ? 0 : 1));
             }
         // (the test toy in your hands: your own hands on it, as on a pair's - the one picked, or both)
         var toyActor = dpsPropHandActor;
@@ -433,7 +424,7 @@ public sealed partial class Plugin {
         using var lent4 = Spare.Set(out HashSet<(nint, nint, int)> seen);
         // (the DPS here - and pairs' stroking hands this game doesn't know the DPS of: on themselves, say)
         using var lent5 = Spare.List(out List<(nint From, nint On, int Which)> strokes);
-        foreach(var (from, on, which, _) in dpsNow) if(DpsHand(which)) strokes.Add((from, on, which));
+        foreach(var (from, on, which, _) in scene.Dps) if(DpsHand(which)) strokes.Add((from, on, which));
         foreach(var remote in remotes.Values) {
             if(remote.Owner == 0) continue;
             foreach(var h in remote.Hands)
@@ -531,9 +522,9 @@ public sealed partial class Plugin {
                 handStrokeSeen[key] = (grip, way, eased, movedAt);
             } else handStrokeSeen[key] = (grip, 0, 0f, -1);
         }
-        using var lentNow = Spare.List(out List<(nint From, nint On, int Which, bool Finger)> now);
-        for(var i = 0; i < counted; i++) now.Add((strokes[i].From, strokes[i].On, strokes[i].Which, fingering.Contains(strokes[i])));
-        handStrokesNow = Spare.Same(handStrokesNow, now);
+        using var lentNow = Spare.List(out List<Stroke> now);
+        for(var i = 0; i < counted; i++) now.Add(new(strokes[i].From, strokes[i].On, strokes[i].Which, fingering.Contains(strokes[i])));
+        scene.Publish(Strokes.Of(scene.Strokes, now));
         if(!fingersInNow.SetEquals(fingersIn)) fingersInNow = new(fingersIn);
         dpsPropTug = toyTug;
         if(handStrokeSeen.Count > seen.Count) foreach(var k in handStrokeSeen.Keys) if(!seen.Contains(k)) handStrokeSeen.Remove(k);
@@ -616,8 +607,8 @@ public sealed partial class Plugin {
         var length = MathF.Max(hold.ShaftLength, 0.05f);
         var top = float.NaN;
         try {
-            foreach(var (f, o, w, _) in dpsNow) {
-                if(f != shaftOwner || w != 2 || o == 0 || OralOnPussy(f, o) || DpsAnal(f, o, 2)) continue;
+            foreach(var (f, o, w, _) in scene.Dps) {
+                if(f != shaftOwner || w != 2 || o == 0 || OralOnPussy(f, o) || scene.Dps.Anal(f, o, 2)) continue;
                 // (how far in it is - the bend's, last frame; not known yet: about half)
                 var inside = mouthStates.TryGetValue(o, out var m) && m.LastIn >= 0 ? m.LastIn : length * 0.5f;
                 var handHalf = Math.Clamp(0.05f / length, 0.06f, 0.3f);

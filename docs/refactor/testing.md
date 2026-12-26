@@ -1,6 +1,6 @@
 # Testing
 
-Describes `main` at `292983a`. Where this page and the code differ, the code is right.
+Describes `main` at `68e74d5`. Where this page and the code differ, the code is right.
 
 Start with [README.md](README.md). Timings and memory numbers: [performance.md](performance.md). What to do when a suite fails after a change: [porting.md, section 7](porting.md#7-what-will-fail-a-suite-and-what-to-do).
 
@@ -19,7 +19,7 @@ Start with [README.md](README.md). Timings and memory numbers: [performance.md](
 
 ## 1. The state in short
 
-- 41 offline suites. All pass on `292983a`, in a Debug build with 14 warnings. Run the suites before you start.
+- 43 offline suites. All pass on `68e74d5`, in a Debug build with 14 warnings. Run the suites before you start.
 - `tests/Garbage/garbage.txt` says that 195 steps run (`ce84dee`). The suite only fails when fewer do, so write it again whenever you add one.
 - Five builds were checked in the game, by script: `b897906`, `46ca094`, `c4f2c2b`, `36fe582` and, only for slaps and a part of 3.6, `6aadc4c` (section 8). **Nothing after `6aadc4c` was.**
 - No check with a second player, a real pair or an older version on the other side has been made.
@@ -127,9 +127,10 @@ FAILED  Structure
 - `below its limit` under a passing suite isn't a failure. A count fell; write it down with `-- lower`.
 - **A suite that ends without a summary** (`Gone`, `OwnObjects`, `Contracts`): the plugin read an address nothing can be read at. The game would have crashed there. The last line printed names the case.
 - **"build source in Debug first"** (`Structure`): files of the Debug build are missing. An old build isn't noticed.
-- **A private member can't be found**: `tests/Contracts/Headless.cs` and `Wire.cs` reach some by name. It was renamed or taken out.
+- **A private member can't be found**: `tests/Contracts/Headless.cs` and `Wire.cs` reach some by name, `ArmAnew.cs` those of the arm's work (`ArmScene`, `ArmWork`, `ArmBody`, `ArmQuestion`, `ArmAnswer`). It was renamed or taken out.
 - **`Contracts`** prints `<reference>/<file>/<name>` and what it is now. `1163ef5` is upstream's 0.1.1885, `03bfa75` the merge of that with Slappy. A difference that is meant is explained in `tests/Contracts/reference/differences.txt`. An explanation that fits nothing any more fails too.
 - **Timing.** Some checks in `Background`, `FilesAhead`, `Hooks`, `CrashNote` and `SettingsStore` wait for threads or files and can fail on a busy machine. Run that suite again alone, on an idle one, before you look for a bug.
+- **`Background`, the checks on unloading**: three checks of the suite failed in one run at 88 to 99 % processor load, and passed in the next. By reading, the test closes without waiting until its first file has begun. Not put right yet.
 - **`FilesAhead`, "whoever wanted it has gone: let go of"** failed once in a while up to `a635051`. It was a race in the test, put right in `c4f2c2b`.
 
 What to do for each message: [porting.md, section 7](porting.md#7-what-will-fail-a-suite-and-what-to-do).
@@ -142,10 +143,10 @@ What to do for each message: [porting.md, section 7](porting.md#7-what-will-fail
 
 | Suite | Guards |
 |---|---|
-| `Contracts` | Built dll. Saved types with fields, types and defaults; lists sent by number; settings asked for by name; IPC names, types and answers; old settings files as they are migrated; what pairs are told; what is made of what they say, broken words included. Compared with `1163ef5` and `03bfa75`. Also: refusals arrive in a state that is too long, far too long or partly broken, and what pairs send over and over is limited, but for sets of cum (`Arrive`), people who are gone (`Gone`, `Hover`), your own actors (`OwnActor`), GPose copies of two people with one name (`Copies`), auto pairs' choices (`PairChoices`), sync ended (`SyncOff`), a stand-in's look (`Looks`), undressing (`Clothes`), trying again after an error (`Tried`) |
+| `Contracts` | Built dll. Saved types with fields, types and defaults; lists sent by number; settings asked for by name; IPC names, types and answers; old settings files as they are migrated; what pairs are told; what is made of what they say, broken words included. Compared with `1163ef5` and `03bfa75`. Also: refusals arrive in a state that is too long, far too long or partly broken, and what pairs send over and over is limited, but for sets of cum (`Arrive`), people who are gone (`Gone`, `Hover`), your own actors (`OwnActor`), GPose copies of two people with one name (`Copies`), auto pairs' choices (`PairChoices`), sync ended (`SyncOff`), a stand-in's look (`Looks`), undressing (`Clothes`), a hold on skin that ends the same whatever the hand held before, on a made-up body (`ArmAnew`; it needs the built `Ape.dll` too), trying again after an error (`Tried`) |
 | `Structure` | Counts in the source against `limits.txt`; what is kept by an address against `byaddress.txt`; and its own samples for `moved` |
 | `FrameSteps` | Each step on its own, rests after repeated errors, first runs spread over frames, and the order (`order.txt`) |
-| `StopAll` | Built dll. What ends on unload, off and logout, in which order (`order.txt`), and that one part that throws doesn't stop the rest |
+| `StopAll` | Built dll. What ends on unload, off and logout, in which order (`order.txt`), and that one part that throws doesn't stop the rest. Turned off or logged out with a DPS, a stroke, a kiss, a mouth and a carry going: none is left, nor a DPS kept for GPose |
 | `Garbage` | Built dll. Bytes each step leaves per frame, against `garbage.txt`, alone and with a pair, and how many steps ran. Only the lists `Tick`, `Skins`, `Bones`, `Drawn`, `UiFirst`, `UiOn`. A step that throws without the game isn't counted. No skeleton, prop, toy or leash is in it |
 
 ### Crashes and life times
@@ -183,12 +184,14 @@ What to do for each message: [porting.md, section 7](porting.md#7-what-will-fail
 | `OwnClimax` | Built dll. One person's climax starts nobody else's (#51) |
 | `Sparring` | Built dll. A fight with your own actor (#62) |
 | `SlapQueue` | The queue by itself on a made-up clock: which click waits, goes or is dropped. Then the built dll: a slap refused or no longer meant doesn't go, the other hand's slap isn't let go of, which button is a slap, which of your arms are left out of picking (#114). And how far the chest turns with a normal slap, at 60 frames a second (`6b82865`): with the other hand setting off 0.10, 0.17, 0.25 or 0.33 s after, no step in a frame is larger than one hand's own, 0.91 degrees. Largest steps before and now: 2.2 and 0.76, 4.9 and 0.91, 4.4 and 0.91, 0.96 and 0.91. One hand alone turns it 5.5 degrees at most, as before. Nobody has a skeleton there, so no hand really swings, and the mouse, the window and the order in which `Hands.cs` poses the arms aren't in it |
-| `HandDps` | Built dll, holds put in by hand. The mouse and a hand that strokes in a hand DPS: a grab let go of, the hand lock off, a press and a slap with that hand's button, both hands asked for, somebody else's stroking hand, an actor's hands, the DPS over, everything let go of (#116). Nobody has a skeleton there, so no hand really strokes. That walking over and the actor's turn ask these methods isn't covered |
+| `HandDps` | Built dll, holds put in by hand. The mouse and a hand that strokes in a hand DPS: a grab let go of, the hand lock off, a press and a slap with that hand's button, both hands asked for, somebody else's stroking hand, an actor's hands, the DPS over, everything let go of (#116). Nobody has a skeleton there, so no hand really strokes. That walking over and the actor's turn ask these methods isn't covered. Also a posed DPS through `UpdateDps`: what `Scene` then says of the butthole and of fingering |
 | `Statuses` | The list of statuses with its order, and a line put on a text and taken off again. Then the built dll on made-up name plates: where the line goes, yours and a pair's, both switches, broken numbers, a pair's walking copy, off, another character, Lalafell, a plate that can't be written, and the lines taken out at unloading (#109). The game's own plates and texts aren't in it, nor the window |
 | `Sound` | `SoundEngine` and what belongs to it, on made-up outputs: opened late, failing, stopping by itself, coming back, following the game's device, let go of while it opens, voices hushed and muted, a place that isn't a number. The reverb beside the old one (`ReverbBefore.cs`), to the sample, resting and woken. Prints what the reverb costs. `-- device` opens this PC's own output a few times, silent. Which device Windows says the game is on isn't in it |
 | `Fluids` | Built dll. Floods, sweeping, reading sounds, when our output moves to another device, a stand-in's own model, log lines, and what the built plugin puts first in an export of the support log |
 | `Ice` | A glass's ice (`IceInGlass`): nothing worked out until it is asked for, not settled in the frame, hidden until it is, then lying and moving as if it had been; taken out and back in, a glass turned over, one without ice, unloading. On a made-up glass. How it looks isn't in it |
 | `LeanPreview` | Built dll, on a made-up body and made-up looks. The preview of a hand on an object: arms with nothing to do aren't posed, one on its way down or just put on something is; an arm tried up to a cost; when a look or a spot counts as the same; one hand a frame, the easier one shown, planned anew when you, the mouse or the spot move and hardly at all when nothing does; looked away between the two hands. `-- plans <dll>` prints every plan and the times, to hold two builds against each other. How much a look wavers in the game, clicks and sliding aren't in it |
+| `PropTake` | Built dll, on a made-up body and made-up models. A prop taken in hand: a model's bones found by number, also with two models by turns, without strings made for it; the way round a hand has a thing the same as with every way worked out to its end, 300 made-up holds; the warm-up has tables of plain numbers; 13 takes one after another end in the hand with their model, no frame leaving over 200 KB behind. It holds no times: `-- times <dll>` prints each take's slow frames with what was compiled in them, to hold two builds against each other. It finds `RpKnowBones`, `RpRollFor`, `RpGripped`, `RpHow`, `WarmMethods` and `HandPlaceArm.Try` by name |
+| `Scene` | `Scene`, `DpsLinks` and `SceneFacts` by themselves, no built plugin. Every question against the loop it replaced, on 400 made-up scenes each. What is published isn't changed by what its maker does next, stays the same object while nothing changes, and leaves nothing for the garbage collector then. Stances and posed bones answered as they are at that moment. All five over at once. That each has one maker, and when in the frame it is made, isn't covered |
 | `AnimPace` | An animation's own speed beside another plugin's |
 | `AnimStatus` | What "Right Now" says of a partner animation |
 | `ToyStrokes` | A stroker's strokes |
@@ -229,7 +232,9 @@ Compare two builds in one scene:
 dotnet run --project tests/PoseCompare -- before.pose after.pose noise.pose
 ```
 
-`noise.pose` is the first build recorded a second time. Exit code 0: the same. 1: different. 2: not comparable. It lists bones that differ by more than 0.5 mm, 0.1 degrees or 0.005 in scale. No reference recordings were made during the refactor.
+`noise.pose` is the first build recorded a second time. Exit code 0: the same. 1: different. 2: not comparable. It lists bones that differ by more than 0.5 mm, 0.1 degrees or 0.005 in scale. No recordings are in the repository.
+
+A hand on your own skin finds its arm by the moment of the idle animation it is taken at. Before you record such a scene set the idle back to its start, or record all scenes in the same order both times. Otherwise two recordings of one build differ too.
 
 The plugin has the same internal name as the released one. Only one of them can be loaded, and both use the same settings file. Copy that file first.
 
@@ -332,6 +337,7 @@ Beside `fbec079`, the build before 3.6. No error line of ours in the log.
 | The first frames of a slap | **A flick.** The chest is off by up to about 5 degrees for one frame, with one hand alone too: largest step 0.9 to 5.0 degrees in 6 runs. On `fbec079` as well, and most likely what `36fe582` showed as 0.9 to 3.4. Changed since: `a7a4927` |
 | A hold with temporary Customize+ sizes on, clip held still | Passed. Largest step 0.30 mm, no drift; let go and sizes off: back to the start. The same on `fbec079` |
 | A sign alone, then off | Passed. Back to the start |
+| A hand on yourself, recorded | The same as on `fbec079` when all scenes were recorded in the same order: 0.89 mm and 0.49 degrees at most. **Recorded alone it wasn't**, on `fbec079` either: fingers up to 63 degrees and 34 mm off, and two such recordings of `6aadc4c` 24 degrees apart. A part of it is changed since: `34dbfe8` |
 
 ## 9. Not checked in the game yet
 
@@ -413,8 +419,15 @@ Offline only or by reading, but for what section 8 has under `c4f2c2b`, `36fe582
   - Both hands stroking, and one fingering: the same.
   - Letting go of everything, and the DPS ended: the hand lets go.
   - An actor's hand stroking, in GPose and outside with **Actor Hands** on: its other hand grabs and lets go, **Actor Hands** off. The stroking hand never jumps.
-- A glass's ice (`bbafef2`):
-  - **First: the scene with the long frames again,** `/slappy perf` on: a cigarette and a highball, then cup, mug, rose, cup, mug, rose. No frame with `rp props: pose` over about 3 ms as a mug or the highball is taken.
+- A hold on skin after another one (`34dbfe8`):
+  - A hand on yourself, recorded alone three times and once after other scenes, the idle set back to its start each time: within about 2 degrees of each other. If they are still 10 or more apart, the idle's moment isn't the rest of it, and [the open point](fixes.md#arms) has another cause.
+  - A hand on yourself, let go, elsewhere, and back to the first spot, a few times: it comes as quickly as before, no hitch (`/slappy perf`, `hands: rebuilt arm`).
+  - A hand dragged on where its arm is refused, for some seconds: no hitch. There a hold may begin anew every few frames, 1.6 MB each time. By reading.
+- Taking a prop (`76ea337`, `cf64ca6`):
+  - **First: the scene with the long frames again,** `/slappy perf` on, 2.5 s apart: a cigarette, then highball, cup, mug, rose, cup, mug, rose, highball, mug, and a lighter. The worst frame of `rp props: pose` in each take: about 3 ms at most (on `7a50d83` 4.4 to 7.6). The first highball after a load by itself, with its compiling (13.1 ms, 7.6 of it).
+  - By eye: each is in the hand as before, the same way round, and nothing jumps as one model takes over from the other.
+  - The line `[warm] N methods in M ms` after a load, beside the build before: some more methods, about the same time.
+- A glass's ice (`bbafef2`). On `7a50d83`, by script: the first highball after a load was there one frame before its ice, the second had it at once, and a mug had none until asked:
   - A highball, a rocks glass and an iced coffee taken in the hand: the ice is there with the glass, lying as before, none popping in or jumping. Turned over, refilled, ice off and on. Switched on for the first time in a glass already held: how long until it shows.
   - A mug: no marshmallows until they are asked for. Then they float on the drink at once, in a full one and in an empty one being filled. A pair's glass with ice.
 - The hand preview on objects (`f7cfba5`, `8e5f41e`), grab key held, no prop out, `/slappy perf` on, beside `6aadc4c`:
@@ -449,6 +462,13 @@ Offline only or by reading, but for what section 8 has under `c4f2c2b`, `36fe582
   - The hand's ghost with gloves on, on somebody with a saved and a temporary collection: the temporary one's bare hands.
   - Memory: [performance.md, 5](performance.md#5-still-to-be-measured).
   - A first grab just after loading.
+- `Scene` (5.1; `b2e9b68` to `68e74d5`), beside `34dbfe8`, the build before:
+  - **First: turned off in the middle** of a DPS, a kiss, a lick, a stroke and a carry, then on again: nothing goes on by itself, no mouth, face or moan left over. The same with a logout. Does a kiss look or sound odd in the half second in which it eases out?
+  - Turned off in a DPS, into GPose, on again there: no DPS on the actors. Not turned off: it is taken along as before, one on the butthole still there.
+  - Pose recordings with everything held still: a DPS alone and with hands, a hand DPS (stroking, fingering), breasts, a mouth that bobs and one that licks, a kiss on the lips, on skin and kneeling, a carry, one with the phone. Equal. None was made yet.
+  - A DPS with a pair, seen from both sides: who is in it, moans, faces, sounds, the climax heart, the DPS window's line on whether the mouth moves.
+  - In GPose: a posed hand said to finger does, an actor's own kiss and DPS.
+  - Lining up while a DPS goes, then ended: nobody jumps.
 - A held hand kept through GPose (`793e3ce`): with a pair, with a kiss, and with the hand lock on.
 - Walking with a pair tried again after an error (`102aab8`). Following, on a leash, carried: as before, and no line about walking under sync in the settings.
 - The six steps of `9f80e9f`: `gpose`, `hold pose`, `hold hands window`, `parked hands`, `slap back`, `late hands`. `/slappy step fail gpose 5` while following a pair: the walking goes on.

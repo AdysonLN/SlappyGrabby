@@ -12,8 +12,7 @@ namespace GrabbySlappy;
 // a pair is left as it is for them, and goes on when you come out. A scene with your own actors comes back out as GPose
 // left it.
 public sealed partial class Plugin {
-    private (nint From, nint On, int Which, DpsHole Hole)[] dpsBeforeGpose = Array.Empty<(nint, nint, int, DpsHole)>();
-    private HashSet<(nint From, nint On, int Which)> dpsAnalBeforeGpose = new();   // (...and which of it was on the butthole: a mouth, a hand)
+    private DpsLinks dpsBeforeGpose = DpsLinks.None;
     private (nint From, nint On, int Which)[] gposeSceneIn = Array.Empty<(nint, nint, int)>();   // (what was going, going in)
     private float gposeSceneFor;                                                               // (s left to find everyone in it there)
     private readonly List<(nint Giver, nint Receiver, int Hole)> gposeSceneLast = new();        // (GPose's list, as it was last there)
@@ -25,7 +24,9 @@ public sealed partial class Plugin {
     private void GposeSceneEnter() {
         var real = Objects.LocalPlayer?.Address ?? 0;
         // (yours, and your actors': not what other pairs near you have with each other)
-        gposeSceneIn = dpsBeforeGpose.Where(d => d.From == real || d.On == real || IsActor(d.From) || IsActor(d.On)).Select(d => (d.From, d.On, d.Which)).Distinct().ToArray();
+        var going = new List<(nint, nint, int)>();
+        foreach(var d in dpsBeforeGpose) if(d.Has(real) || IsActor(d.From) || IsActor(d.On)) going.Add((d.From, d.On, d.Which));
+        gposeSceneIn = going.Distinct().ToArray();
         gposeSceneFor = gposeSceneIn.Length > 0 ? 4f : 0f;
         gposeSceneLast.Clear();
         gposeSelfLast = 0;
@@ -67,7 +68,7 @@ public sealed partial class Plugin {
             var receiver = There(on);
             if(giver != 0 && receiver != 0 && !there.Contains((giver, receiver, which))) {
                 there.Add((giver, receiver, which));
-                if(dpsAnalBeforeGpose.Contains((from, on, which))) behind.Add((giver, receiver, which));
+                if(dpsBeforeGpose.Anal(from, on, which)) behind.Add((giver, receiver, which));   // (on the butthole: a mouth, a hand)
             }
         }
         if(missing) return false;

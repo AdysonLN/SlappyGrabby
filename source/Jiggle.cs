@@ -359,7 +359,7 @@ public sealed partial class Plugin {
             run.Depth = -1f;
         }
         if(gone != null) foreach(var who in gone) jiggleRuns.Remove(who);
-        if(jiggleThrusts.Count > 0 && dpsNow.Length == 0 && dpsPropActor == 0 && toyboxStandIns.Length == 0) jiggleThrusts.Clear();   // (the test prop's too: its strokes are told apart by them)
+        if(jiggleThrusts.Count > 0 && scene.Dps.Count == 0 && dpsPropActor == 0 && toyboxStandIns.Length == 0) jiggleThrusts.Clear();   // (the test prop's too: its strokes are told apart by them)
     }
 
     private unsafe void JiggleOne(nint actor, JiggleRun run, float dt) {

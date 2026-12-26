@@ -370,10 +370,7 @@ public sealed partial class Plugin {
                 if((config.DangleParts & LooseAll) != 0) { if(NowRow(FontAwesomeIcon.Feather, "Dangle", "your limbs hang loose", null, "danglenow")) { config.DangleParts = 0; changed = true; } anything = true; }
                 if(!anything) {
                     var dps = plugin.GrabbingTits;
-                    if(plugin.dpsNow.Length > 0 && SelfActor() is { } me) {
-                        foreach(var pair in plugin.dpsNow)
-                            if(pair.From == me.Address || pair.On == me.Address) { dps = true; break; }
-                    }
+                    if(plugin.scene.Dps.Count > 0 && SelfActor() is { } me && plugin.scene.Dps.Has(me.Address)) dps = true;
                     if(dps || !animShown) {
                         ImGui.AlignTextToFramePadding();
                         ImGui.TextColored(dps ? Amber : Muted, dps ? "DPS active" : "No active interactions");
@@ -1769,7 +1766,7 @@ public sealed partial class Plugin {
             float closeAtX(Vector2 rowAt, float rowWidth) => rowAt.X + rowWidth - 20 * Scale - 6 * Scale;
             var rows = new List<(string Who, Vector4 Edge, int Which, Action<int>? Switch, string? Rate, float? Deep, Action? End, (nint Owner, int Kind)? Slide, string Word)>();
             if(SelfActor() is { } me) {
-                foreach(var (from, on, which, _) in plugin.dpsNow) {
+                foreach(var (from, on, which, _) in plugin.scene.Dps) {
                     // (GPose: every one posed there - whoever's in it)
                     var posed = Client.IsGPosing;
                     if(!posed && from != me.Address && on != me.Address) continue;
@@ -1792,7 +1789,7 @@ public sealed partial class Plugin {
                     } else if(which == 2) {
                         // (the mouth, moved by its owner's settings: its speed - licking: nothing's in anything, no depth)
                         var moved = false; var licks = false;
-                        foreach(var oral in plugin.oralNow) if(oral.From == from && oral.On == on) { moved = true; licks = oral.Lick; break; }
+                        if(plugin.scene.Mouths.Between(from, on) is { } oral) { moved = true; licks = oral.Lick; }
                         if(!moved) licks = plugin.OralLicked(from, on, which);
                         var kind = licks ? Plugin.RateLick : Plugin.RateBob;
                         rows.Add((who, giving ? Amber : DpsPink, which, sw, licks ? "licking" : null, licks ? null : plugin.DpsInsideNow(from, on, which) ?? 0f, () => plugin.DpsEnd(f, o, w),

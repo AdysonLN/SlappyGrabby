@@ -13,7 +13,7 @@ namespace GrabbySlappy;
 // the cleavage - found from the breasts' skin as it's drawn - and runs up between them (Dps.cs). A second one on the
 // same shaft: from the other side, the shaft bent into the first one's.
 public sealed partial class Plugin {
-    internal const int DpsTits = 5;
+    internal const int DpsTits = DpsLink.Tits;
     // (the point between the spot and the inside one almost at the inside one: the shaft only bunches up past that - 30 cm and
     // more up the cleavage, never reached - so the tip goes on out the top as it is)
     private static readonly DpsHole DpsTitsSpot = new() { Set = true, At = TitsData.SpotAt, Way = TitsData.SpotWay, MidAlong = 0.95f };
@@ -49,7 +49,7 @@ public sealed partial class Plugin {
 
     /// <summary>(Every frame, UI - after what's going is worked out) each shaft's first pair of breasts kept, while it's still on it.</summary>
     private void TitsLeadsFind() {
-        var list = dpsNow;
+        var list = scene.Dps;
         foreach(var (from, was) in titsLead) {
             var still = false;
             foreach(var d in list) if(d.Which == DpsTits && d.From == from && d.On == was) { still = true; break; }
@@ -61,7 +61,7 @@ public sealed partial class Plugin {
     /// <summary>The one whose settings a pair of breasts on a shaft goes by: the first on that shaft - alone on it, or on none: their own.</summary>
     private nint TitsLeadFor(nint on) {
         if(titsLead.IsEmpty) return on;
-        foreach(var d in dpsNow) if(d.Which == DpsTits && d.On == on) return titsLead.TryGetValue(d.From, out var lead) ? lead : on;
+        foreach(var d in scene.Dps) if(d.Which == DpsTits && d.On == on) return titsLead.TryGetValue(d.From, out var lead) ? lead : on;
         return on;
     }
     private string titsMiss = "";
@@ -83,7 +83,7 @@ public sealed partial class Plugin {
         var me = SelfActor()?.Address ?? 0;
         nint from = 0;
         if(me != 0 && config.Enabled && !Client.IsGPosing && !SelfLalafell)
-            foreach(var d in dpsNow) if(d.Which == DpsTits && d.On == me && d.From != me) { from = d.From; break; }
+            foreach(var d in scene.Dps) if(d.Which == DpsTits && d.On == me && d.From != me) { from = d.From; break; }
         if(from == 0) {
             // (over: up again - if it was this that took you down)
             if(titsCrouchFrom != 0 && titsCrouchSet && crouchLevel > 0f) crouchLevel = 0f;
@@ -142,8 +142,8 @@ public sealed partial class Plugin {
     /// <summary>(Render, with the kisses' leans - before the shafts are bent: they bend to where the cleavage's gone.)</summary>
     private void ApplyTits() {
         titsBent.Clear();
-        var list = dpsNow;
-        if(titsRuns.Count == 0 && !list.Any(d => d.Which == DpsTits)) return;
+        var list = scene.Dps;
+        if(titsRuns.Count == 0 && !list.Into(DpsTits)) return;
         var dt = Math.Clamp(lastDt, 0f, 0.1f);
         foreach(var (from, on, which, _) in list) {
             if(which != DpsTits || from == 0 || on == 0 || from == on) continue;
@@ -424,7 +424,7 @@ public sealed partial class Plugin {
         // (your copy, a GPose actor - no game of their own to grab for them: theirs kept with the other actors' grabs, and
         // posed with those. A pair's: their own game grabs, as synced)
         titsOthers.Clear();
-        foreach(var (_, on, which, _) in dpsNow) if(which == DpsTits && on != me && on != 0 && RemoteFor(on) == null && ObjectAlive(on)) titsOthers.Add(on);
+        foreach(var (_, on, which, _) in scene.Dps) if(which == DpsTits && on != me && on != 0 && RemoteFor(on) == null && ObjectAlive(on)) titsOthers.Add(on);
         foreach(var on in titsOthers) {
             if(!gposeHands.TryGetValue(on, out var set)) gposeHands[on] = set = new HandHold?[2];
             TitsHandsFor(on, set, false);
@@ -487,7 +487,7 @@ public sealed partial class Plugin {
 
     private void TitsHandsFor(nint me, HandHold?[] hands, bool mine) {
         TitsRun? run = null;
-        var on = me != 0 && config.Enabled && (!mine || (config.UseHands && !SelfLalafell)) && dpsNow.Any(d => d.Which == DpsTits && d.On == me) &&
+        var on = me != 0 && config.Enabled && (!mine || (config.UseHands && !SelfLalafell)) && scene.Dps.Takes(me, DpsTits) &&
             titsRuns.TryGetValue(me, out run) && run.Weight > 0.05f;
         for(var side = 0; side < 2; side++) {
             var hold = hands[side];
@@ -570,7 +570,7 @@ public sealed partial class Plugin {
 
     private unsafe void UpdateTitsCleavage() {
         var now = clock.Elapsed.TotalSeconds;
-        foreach(var (_, on, which, _) in dpsNow) {
+        foreach(var (_, on, which, _) in scene.Dps) {
             if(which != DpsTits || on == 0) continue;
             if(titsCleavageWhen.TryGetValue(on, out var last) && now - last < 0.1) continue;
             ByAddress.MakeRoom(titsCleavageWhen, 32, on);
@@ -642,7 +642,7 @@ public sealed partial class Plugin {
             var found = titsFwd.Count;
             if(LoggingOn) Log.Trace("tits", $"cleavage: {found} skin points round the middle, between {back * 100:0.0} and {front * 100:0.0} cm in front, bottom {bottom * 100:0.0} cm down");
         }
-        if(titsCleavage.Count > 0) foreach(var key in titsCleavage.Keys) if(!dpsNow.Any(d => d.Which == DpsTits && d.On == key)) { titsCleavage.TryRemove(key, out _); titsCleavageRead.Remove(key); titsSides.TryRemove((key, 0), out _); titsSides.TryRemove((key, 1), out _); }
+        if(titsCleavage.Count > 0) foreach(var key in titsCleavage.Keys) if(!scene.Dps.Takes(key, DpsTits)) { titsCleavage.TryRemove(key, out _); titsCleavageRead.Remove(key); titsSides.TryRemove((key, 0), out _); titsSides.TryRemove((key, 1), out _); }
     }
 
     /// <summary>The skin point on the outside of a breast at its middle (a little to the front): where that hand grabs it.</summary>

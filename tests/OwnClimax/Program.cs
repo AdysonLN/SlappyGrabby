@@ -37,7 +37,7 @@ internal static class Program {
     /// <summary>Who's in whom.</summary>
     private static void Dps(Headless h, params (IPlayerCharacter From, IPlayerCharacter On)[] pairs) {
         var spot = Headless.New("DpsHole");
-        h["dpsNow"] = pairs.Select(p => (object)new object[] { p.From.Address, p.On.Address, Pussy, spot }).ToArray();
+        h.Going("Dps", "dpsNow", pairs.Select(p => (object)new object[] { p.From.Address, p.On.Address, Pussy, spot }).ToArray());
     }
 
     private static object Pair(Headless h, IPlayerCharacter who, string uid = "TESTAPAL22") {
@@ -127,7 +127,7 @@ internal static class Program {
             OthersDont(h, wrong);
         });
         Case("your heart, your hand on them (nothing of yours in it): you come all the same, they don't", (h, wrong) => {
-            h["dpsNow"] = new[] { (object)new object[] { Pal.Address, Me.Address, 4, Headless.New("DpsHole") } };
+            h.Going("Dps", "dpsNow", [new object[] { Pal.Address, Me.Address, 4, Headless.New("DpsHole") }]);
             Pair(h, Pal);
             Heart(h);
             h.Call("SequenceCome");
@@ -135,7 +135,7 @@ internal static class Program {
             OthersDont(h, wrong);
         });
         Case("a pair's heart, your hand on them: you don't come", (h, wrong) => {
-            h["dpsNow"] = new[] { (object)new object[] { Pal.Address, Me.Address, 4, Headless.New("DpsHole") } };
+            h.Going("Dps", "dpsNow", [new object[] { Pal.Address, Me.Address, 4, Headless.New("DpsHole") }]);
             Heard(h, Pair(h, Pal), "{\"cx\":6}");
             h.Call("SequenceCome");
             Is(wrong, "you", Mine(h), "0 body, 0 shot, 0 counted");

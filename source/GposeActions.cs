@@ -12,7 +12,6 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     // (a posed hand: 1 - fingering her pussy whatever the body has; 2 - the butthole. None: a stroke - or, no shaft there, fingering)
     private readonly Dictionary<(nint Giver, nint Receiver, int Hole), int> dpsPoseKinds = ByAddress.Map<(nint Giver, nint Receiver, int Hole), int>(k => k.Giver, k => k.Receiver);
-    private HashSet<(nint From, nint On, int Which)> dpsFinger = new();
 
     /// <summary>A hand's: the doer's hand (left 0 / right 1) on the other one - kind 0 a stroke, 1 fingering her pussy, 2 the butthole.</summary>
     internal void DpsPoseAddHand(nint doer, nint other, int side, int kind) {

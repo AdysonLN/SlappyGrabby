@@ -125,7 +125,7 @@ public sealed partial class Plugin {
         if(!Read(pose, hip, out var hipAt, out _) || !Read(pose, knee, out var kneeAt, out _) || !Read(pose, ankle, out var ankleAt, out _) || !Read(pose, toe, out var toeAt, out _)) return;
         var legs = CrouchLegs(level);
         var line = new System.Text.StringBuilder(FormattableString.Invariant($"level {level:0.00} {(legs.Kneel ? "on the knees" : "squatting")} (drop {legs.Drop:0.000}), heels lift {HeelsLiftModel(who) * 1000f:0} mm"));
-        if(kissStances.TryGetValue(who, out var st))
+        if(scene.Stances.Of(who) is { } st)
             line.Append(FormattableString.Invariant($", put right for how it's drawn: down {st.CompShown * 1000f:0.0} mm (squat {st.CompSquat * 1000f:0.0}, knees {st.CompKneel * 1000f:0.0}; standing the feet are drawn {(legStandDrop.TryGetValue(who, out var sd) ? sd * 1000f : float.NaN):0.0})"));
         line.Append(" | left leg: hip ").Append(Mm(hipAt)).Append(" knee ").Append(Mm(kneeAt)).Append(" (wanted ").Append(Mm(kissLegKnee[0])).Append(')')
             .Append(" ankle ").Append(Mm(ankleAt)).Append(" (wanted ").Append(Mm(kissLegAnkle[0])).Append(", the game's ").Append(Mm(ankleGame)).Append(')')
@@ -297,7 +297,7 @@ public sealed partial class Plugin {
         else if(!crouchSeen.TryGetValue(who, out var last)) return false;
         else if((now - last).TotalSeconds > 2.0) { crouchSeen.Remove(who); return false; }
         if(carryPosed.Contains(who) || carryCarriers.Contains(who)) return false;
-        if(kissStances.TryGetValue(who, out var stance) && stance.DoneFrame == renderFrame) {
+        if(kissStances.TryGetValue(who, out var stance) && stance.DoneFrame == renderFrame) {   // (theirs to change, below: not asked of the scene)
             // (the legs were put where they are already this frame - under a kiss, a grab: where the wheel has them, for the next)
             if(level > 0.001f) { stance.From = stance.To = CrouchLegs(level); stance.KissedFrame = renderFrame; stance.Held = false; }
             return false;

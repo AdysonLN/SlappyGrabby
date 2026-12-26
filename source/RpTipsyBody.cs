@@ -28,10 +28,10 @@ public sealed partial class Plugin {
             // on a chair or the ground: the legs are those'. Hands on them, anyone's: they go along, put there after it's swayed)
             var free = (leant || drink) && (!tipsyStill || leant) && !busy && !crouched && !Mounted(who) && !Seated(who) && !LeashedBy(who) && !(tipsySwims && SelfActor()?.Address == who);
             // (theirs at once, where they pose the same bones)
-            if(early || !TipsyLater(who) && kissStances.ContainsKey(who) || phoneWeight.ContainsKey(who)) (t.Weight, t.Leg0) = (0, false);
+            if(early || !TipsyLater(who) && scene.Stances.Has(who) || phoneWeight.ContainsKey(who)) (t.Weight, t.Leg0) = (0, false);
             else t.Weight = Math.Clamp(t.Weight + (free ? leant && !drink ? 8 : 1 : -1) * dt / .6f, 0, 1);
             // (sat down with too much caffeine: a knee that won't keep still - the hips stay where they're sat)
-            var sits = t.Wired > 0 && !tipsyStill && !busy && !crouched && !early && Seated(who) && !Mounted(who) && !LeashedBy(who) && !kissStances.ContainsKey(who) && !phoneWeight.ContainsKey(who);
+            var sits = t.Wired > 0 && !tipsyStill && !busy && !crouched && !early && Seated(who) && !Mounted(who) && !LeashedBy(who) && !scene.Stances.Has(who) && !phoneWeight.ContainsKey(who);
             t.Sat = Math.Clamp(t.Sat + (sits ? 1 : -1) * dt / .6f, 0, 1);
             t.Near += (RpAtLips(who) - t.Near) * (1 - MathF.Exp(-dt * 12));
             // the rest of them, wherever they are: the back, the neck and the head
@@ -63,9 +63,9 @@ public sealed partial class Plugin {
     private (bool Back, bool Held) TipsyFree(nint who) {
         if(kissWeight.ContainsKey(who)) return (true, true);
         if(carryPosed.Contains(who) || carryCarriers.Contains(who)) return (false, false);
-        foreach(var (_, on, which, _) in dpsNow) if(on == who && which == 2) return (true, true);
-        foreach(var o in oralNow) if(o.On == who) return (true, true);
-        foreach(var (_, on, which, _) in dpsNow) if(on == who && which == DpsTits) return (false, false);
+        if(scene.Dps.Takes(who, 2)) return (true, true);
+        if(scene.Mouths.By(who)) return (true, true);
+        if(scene.Dps.Takes(who, DpsTits)) return (false, false);
         return (true, false);
     }
 

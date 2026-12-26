@@ -67,6 +67,7 @@ internal static class Program {
         SyncOff.Run(Check);
         Looks.Run(Check);
         Clothes.Run(Check);
+        ArmAnew.Run(Check);
         Tried();
         Console.WriteLine(failed == 0 ? "all as it was" : $"{failed} failed");
         return failed;

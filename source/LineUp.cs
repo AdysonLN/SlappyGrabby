@@ -48,7 +48,6 @@ public sealed partial class Plugin {
     private readonly System.Collections.Concurrent.ConcurrentQueue<(nint A, nint B)> animSyncs = new();
 
     private void ClearDpsWatch() {
-        dpsNow = [];
         dpsWereOn.Clear();
         dpsDraws.Clear();
         dpsRedrawSyncAt.Clear();
@@ -65,7 +64,7 @@ public sealed partial class Plugin {
         var fresh = new List<nint>();
         var alignOpen = false;
         var at = clock.Elapsed.TotalSeconds;
-        foreach(var (from, on, which, _) in dpsNow) {
+        foreach(var (from, on, which, _) in scene.Dps) {
             if(!now.Add((from, on))) continue;
             var seen = dpsWereOn.TryGetValue((from, on), out var last) && at - last < 2;
             dpsWereOn[(from, on)] = at;
@@ -128,7 +127,7 @@ public sealed partial class Plugin {
     /// <summary>(/slappy sync) everyone in a DPS around you: their animations started over together - on your screen.</summary>
     internal void AnimSyncCommand() {
         var who = new HashSet<nint>();
-        foreach(var (from, on, _, _) in dpsNow) { who.Add(from); who.Add(on); }
+        foreach(var (from, on, _, _) in scene.Dps) { who.Add(from); who.Add(on); }
         if(who.Count == 0) { Say("[Slappy & Grabby] nobody around you is in a DPS."); return; }
         who.RemoveWhere(TimedByIpc);
         if(who.Count == 0) { Say("[Slappy & Grabby] not synced: another plugin plays their animations now."); return; }
@@ -196,8 +195,7 @@ public sealed partial class Plugin {
         CancelLineUp(false);
         // (auto align off - or already in a DPS with someone else, lined up for them: straight to it, the offset left as it is)
         var me = Objects.LocalPlayer?.Address ?? 0;
-        var another = false;
-        foreach(var (from, on, _, _) in dpsNow) if((from == me && on != who) || (on == me && from != who)) { another = true; break; }
+        var another = scene.Dps.HasOther(me, who);
         // (a hand: the arm reaches it - nothing to line up; the mouth, the breasts: the body goes to it itself - the head
         // leans in, you crouch to it - so neither's moved)
         // (another plugin's animation on either of you: placed by it - AnimSync.cs)
@@ -266,7 +264,7 @@ public sealed partial class Plugin {
     private void WatchAlignNudge() {
         if(Client.IsGPosing) return;   // (left as it is, for after)
         var me = SelfActor()?.Address ?? 0;
-        if(me != 0) foreach(var (from, on, _, _) in dpsNow) if(from == me || on == me) { alignDpsSeenAt = clock.Elapsed.TotalSeconds; break; }
+        if(me != 0 && scene.Dps.Has(me)) alignDpsSeenAt = clock.Elapsed.TotalSeconds;
         var inDps = AlignInDps || lineUp != null;
         if(inDps && !alignInDpsWas && linedUpFor == null) { alignNudge = Vector3.Zero; alignNudgeTurn = 0f; alignLeft = HeelsLeft(); }
         if(!inDps && alignInDpsWas) {

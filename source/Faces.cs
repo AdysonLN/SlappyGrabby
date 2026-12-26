@@ -223,14 +223,14 @@ public sealed partial class Plugin {
             m.StrokeRate = m.VoiceEnergy = 0;
         }
         if(config.Enabled)
-            foreach(var (from, on, which, _) in dpsNow) {
+            foreach(var (from, on, which, _) in scene.Dps) {
                 if(!DpsHand(which)) Mood(on, false, which == 2);   // (a hand's owner: no face for it)
                 // (a hand on a pussy: she's the one taking it - whether or not the fingers are in her yet)
                 // (...or fingering the butthole, whatever's in front)
-                Mood(from, !(DpsHand(which) && (DpsAnal(from, on, which) || Fingered(from) == true)), false);
+                Mood(from, !(DpsHand(which) && (scene.Dps.Anal(from, on, which) || Fingered(from) == true)), false);
             }
         // (strokes this game wasn't told the DPS of - a pair on themselves: their face too; fingered: hers is the taking face)
-        if(config.Enabled) foreach(var (from, _, _, finger) in handStrokesNow) Mood(from, !finger, false);
+        if(config.Enabled) foreach(var (from, _, _, finger) in scene.Strokes) Mood(from, !finger, false);
         // (their breasts played with by Grab Tits: the taking face)
         if(config.Enabled) foreach(var (_, on) in grabTitsNow) Mood(on, false, false);
         // (the test prop in one of your spots: your face as for a pair's)
@@ -371,8 +371,7 @@ public sealed partial class Plugin {
             }
             if(now > m.NextBlink) { m.BlinkAt = now; m.NextBlink = now + 2.5 + faceRandom.NextDouble() * 4; }
             // (kissing - or kissed on the lips: the game's pucker shows, ours eased off till it's over)
-            var kissing = false;
-            foreach(var k in kissNow) if(k.Kisser == actor || (k.Target == actor && k.Vertex == KissLipsVertex)) { kissing = true; break; }
+            var kissing = scene.Kisses.Lips(actor);
             m.KissHide = Math.Clamp(m.KissHide + (kissing ? dt : -dt) / 0.25f, 0f, 1f);
             if(m.KissHide >= 0.999f) continue;
             // (it in their mouth: the mouth's its own face - none of these; far off: not posed)

@@ -166,7 +166,6 @@ public sealed partial class Plugin {
     private bool carryAskingByTail;           // (...to drag you along by your tail, not to carry you - TailDrag.cs)
 
     internal readonly record struct CarryPair(nint Carrier, nint Carried, int Kind, float Weight, float T, float Size, bool Drag, Vector3 DragAt, Quaternion DragTurn, bool Loose, CarryFit? Fit);
-    private CarryPair[] carryNow = Array.Empty<CarryPair>();
     internal sealed class CarryEase { public int Kind; public float W, DragFloor, DragYaw, T, KUnit, DUnit; public nint Carrier, Carried; public bool DragOn, DragYawOn; public Vector3 DragAt; public CarryFit? Fit; }
     private readonly Dictionary<(nint, nint), CarryEase> carryEase = ByAddress.Map<(nint, nint), CarryEase>(k => k.Item1, k => k.Item2);
 
@@ -535,7 +534,7 @@ public sealed partial class Plugin {
         if(Objects.LocalPlayer is not { } self) {
             carriedByOwner = 0; carryAsking = string.Empty;
             foreach(var c in carries) c.On = false;
-            carryNow = Array.Empty<CarryPair>(); carryEase.Clear();
+            scene.Publish(Carries.None); carryEase.Clear();
             return;
         }
         var mine = MyIdent();
@@ -662,7 +661,7 @@ public sealed partial class Plugin {
                 if(CarryMeasure(e, dt, out var made)) next.Add(made);
             }
         // (for the log, while a carry's hands reach for spots: how far each had to go, every couple of seconds)
-        if(carryNow.Length > 0 && now - carryLoggedAt > 2 && (carryReachOff[0] + carryReachOff[1] + carryReachOff[2] + carryReachOff[3] + carrySeatMoved) > 0) {
+        if(scene.Carries.Count > 0 && now - carryLoggedAt > 2 && (carryReachOff[0] + carryReachOff[1] + carryReachOff[2] + carryReachOff[3] + carrySeatMoved) > 0) {
             carryLoggedAt = now;
             if(LoggingOn) Log.Debug($"[carry] reach: seat moved {carrySeatMoved:0.000}; carrier L {carryReachOff[0]:0.000} R {carryReachOff[1]:0.000}; carried L {carryReachOff[2]:0.000} R {carryReachOff[3]:0.000} (model units; over {CarryReachMost} of an arm: not reached for)");
             Array.Clear(carryReachOff);
@@ -697,7 +696,7 @@ public sealed partial class Plugin {
             var ordered = next.Select(pair => (pair, Depth(pair))).OrderBy(x => x.Item2).Select(x => x.pair).ToList();
             next = ordered;
         }
-        carryNow = next.Count > 0 ? next.ToArray() : Array.Empty<CarryPair>();
+        scene.Publish(Carries.Of(scene.Carries, next));
     }
 
     /// <summary>One pair as it's to be posed this frame: how much bigger the carrier is (between the two solved sizes), the
@@ -1260,7 +1259,7 @@ public sealed partial class Plugin {
     }
 
     private unsafe void ApplyCarry() {
-        var pairs = carryNow;
+        var pairs = scene.Carries;
         carryPosed.Clear();
         carryCarriers.Clear();
         carryFirstKinds.Clear();
@@ -1549,9 +1548,9 @@ public sealed partial class Plugin {
     /// again for its spot on the other, as the bodies are now - the carried one's hands left on the air where the
     /// carrier's shoulder had been, the carrier's hand off their body.</summary>
     private unsafe void CarryHandsAfterKiss(HashSet<nint> moved) {
-        if(moved.Count == 0 || carryNow.Length == 0) return;
+        if(moved.Count == 0 || scene.Carries.Count == 0) return;
         carryAfterKissSeen.Clear();
-        foreach(var c in carryNow) {
+        foreach(var c in scene.Carries) {
             if(c.Weight <= 0.001f || c.Drag || !c.Loose || c.Kind < 0 || c.Kind >= CarryData.Poses.Length || c.Carrier == c.Carried) continue;
             var first = carryAfterKissSeen.Add(c.Carrier);   // (carrying more than one: the hands are the first one's)
             if(!moved.Contains(c.Carrier) && !moved.Contains(c.Carried)) continue;

@@ -89,7 +89,7 @@ public sealed partial class Plugin {
         var list = new List<(int Giver, int Receiver, int Spot, bool Mine)>();
         if(!IpcDpsLiveReady || Objects.LocalPlayer?.Address is not (var me and not 0)) return list;
         Dictionary<nint, int>? index = null;
-        foreach(var (shownFrom, shownOn, which, _) in dpsNow) {
+        foreach(var (shownFrom, shownOn, which, _) in scene.Dps) {
             if(shownFrom != me && shownOn != me) continue;
             // (a pair walking with you as a copy: them, not the copy)
             var (from, on) = (RealActor(shownFrom), RealActor(shownOn));
@@ -105,11 +105,11 @@ public sealed partial class Plugin {
     /// (<paramref name="receive"/>), or yours into theirs. False: that one isn't going.</summary>
     private bool IpcDpsLiveEnd(int partner, int spot, bool receive) {
         if(!IpcDpsLiveReady || Objects.LocalPlayer?.Address is not (var me and not 0) || RealActor(IpcActorAt(partner)) is not (var who and not 0)) return false;
-        foreach(var one in dpsNow) {
+        foreach(var one in scene.Dps) {
             if(one.Which != spot || (receive ? one.On != me || RealActor(one.From) != who : one.From != me || RealActor(one.On) != who)) continue;
             DpsEnd(one.From, one.On, one.Which);
             // (gone from what's going right away: asked again before the next frame, it would be theirs that's refused)
-            dpsNow = dpsNow.Where(d => d != one).ToArray();
+            scene.Publish(scene.Dps.Without(one));
             return true;
         }
         return false;

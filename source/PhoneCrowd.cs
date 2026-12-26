@@ -130,10 +130,9 @@ public sealed partial class Plugin {
 
     /// <summary>...crouched: the crouch key's legs don't count.</summary>
     private bool CrowdBusy(nint who, bool crouched = false, bool handsToo = true) {
-        if(phoneWeight.ContainsKey(who) || kissWeight.ContainsKey(who) || !crouched && kissStances.ContainsKey(who) || carryPosed.Contains(who) || carryCarriers.Contains(who)) return true;
-        foreach(var (from, on, which, _) in dpsNow) if((from == who || on == who) && (handsToo || !DpsHand(which))) return true;
-        foreach(var o in oralNow) if(o.On == who || o.From == who) return true;
-        return false;
+        if(phoneWeight.ContainsKey(who) || kissWeight.ContainsKey(who) || !crouched && scene.Stances.Has(who) || carryPosed.Contains(who) || carryCarriers.Contains(who)) return true;
+        if(scene.Dps.Has(who, handsToo)) return true;
+        return scene.Mouths.Has(who);
     }
 
     /// <summary>The sign you gave them, while they're looking.</summary>
@@ -175,7 +174,7 @@ public sealed partial class Plugin {
         int hips = BoneIndex(body, pose, "n_hara"), spine = BoneIndex(body, pose, TwistJoints[0]), chest = BoneIndex(body, pose, "j_sebo_c"), neck = BoneIndex(body, pose, "j_kubi"), head = BoneIndex(body, pose, "j_kao");
         if(spine < 0 || chest < 0 || neck < 0 || head < 0) return false;
         // (hands posed on them already: the body's left alone - it'd take the hands off what they hold)
-        var headOnly = handsPosedNow.ContainsKey(who);
+        var headOnly = scene.Posed.Has(who);
         // (not animated again since: as it was before our turn, not turned a second time)
         bool Still(int index) {
             if(index < 0 || !look.Written.TryGetValue(index, out var had)) return false;

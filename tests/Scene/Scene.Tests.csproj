@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<!-- Offline checks of what's going on in a frame and what's asked of it (source/Scene.cs, source/DpsLinks.cs, source/SceneFacts.cs), against the loops that asked it before: dotnet run. No game. -->
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<TargetFramework>net10.0</TargetFramework>
+		<Nullable>enable</Nullable>
+		<LangVersion>latest</LangVersion>
+		<RootNamespace>GrabbySlappy.Tests</RootNamespace>
+		<AssemblyName>Scene.Tests</AssemblyName>
+	</PropertyGroup>
+	<ItemGroup>
+		<Compile Include="..\..\source\Scene.cs" Link="Scene.cs"/>
+		<Compile Include="..\..\source\DpsLinks.cs" Link="DpsLinks.cs"/>
+		<Compile Include="..\..\source\SceneFacts.cs" Link="SceneFacts.cs"/>
+	</ItemGroup>
+</Project>

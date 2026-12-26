@@ -130,7 +130,7 @@ public sealed partial class Plugin {
     private void UpdateRates() {
         var me = SelfActor()?.Address ?? 0;
         var used = new bool[4];
-        foreach(var (from, on, which, _) in dpsNow) {
+        foreach(var (from, on, which, _) in scene.Dps) {
             if(on == me && DpsHand(which)) used[which == DpsLeftHand ? RateLeftHand : RateRightHand] = true;
             if(which == 2 && (on == me || LocalOne(on))) used[RateBob] = used[RateLick] = true;
         }
@@ -141,7 +141,7 @@ public sealed partial class Plugin {
             List<(string, int)>? over = null;
             foreach(var key in rateWishes.Keys) {
                 var going = false;
-                foreach(var (from, on, which, _) in dpsNow) if(from == me && on != me && RateFits(key.Kind, which) && IdentOf(on) == key.To) { going = true; break; }
+                foreach(var (from, on, which, _) in scene.Dps) if(from == me && on != me && RateFits(key.Kind, which) && IdentOf(on) == key.To) { going = true; break; }
                 if(!going) (over ??= new()).Add(key);
             }
             if(over != null) { foreach(var key in over) rateWishes.Remove(key); RateWishesChanged(); }
@@ -155,7 +155,7 @@ public sealed partial class Plugin {
                 foreach(var wish in wishes) {
                     if(wish.To != mine) continue;
                     var with = false;
-                    foreach(var (from, on, which, _) in dpsNow) if(on == me && from == remote.Owner && RateFits(wish.Kind, which)) { with = true; break; }
+                    foreach(var (from, on, which, _) in scene.Dps) if(on == me && from == remote.Owner && RateFits(wish.Kind, which)) { with = true; break; }
                     if(!with) continue;
                     var key = (remote.Uid, wish.Kind);
                     (heard ??= new()).Add(key);

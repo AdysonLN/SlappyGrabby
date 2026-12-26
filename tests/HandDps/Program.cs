@@ -31,6 +31,7 @@ internal static class Program {
         Slapped();
         OfAnActor();
         Over();
+        Posed();
         Console.WriteLine(failed == 0 ? "all right" : $"{failed} failed");
         return failed;
     }
@@ -164,5 +165,31 @@ internal static class Program {
         h["handLock"] = true;
         h.Call("LetGoOfEverything", "test");
         Check("...with the hand lock on: too", Going(stroking));
+    }
+
+    /// <summary>What GPose's list puts there, as it's published for everybody (source/Scene.cs): a mouth and a hand said to be on the butthole, one said
+    /// to finger, a shaft.</summary>
+    private static void Posed() {
+        if(Headless.Dll.GetType("GrabbySlappy.Scene") == null) return;   // (a build from before it)
+        Fresh();
+        Headless.Answer("IClientState.IsGPosing", _ => true);
+        try {
+            object?[] One(int which) => [me.Address, other.Address, which];
+            h.Put("dpsPose", One(2), One(3), One(4), One(0));
+            h.Put("dpsPoseKinds", One(2), 2, One(3), 2, One(4), 1);
+            object Now() { h.Call("UpdateDps"); return Headless.Field(h.Get("scene")!.GetType(), "Dps")!.GetValue(h.Get("scene"))!; }
+            object? Asked(object of, string what, params object[] args) => of.GetType().GetMethod(what, Headless.Any, args.Select(a => a.GetType()).ToArray())!.Invoke(of, args);
+            var now = Now();
+            string Which(string what) => string.Join(' ', Enumerable.Range(0, 6).Where(w => (bool)Asked(now, what, me.Address, other.Address, w)!));
+            Check("a DPS posed: all of it there", string.Join(' ', Enumerable.Range(0, 6).Where(w => (bool)Asked(now, "Takes", other.Address, w)!)) == "0 2 3 4");
+            Check("...a mouth and a hand on the butthole", Which("Anal") == "2 3", Which("Anal"));
+            Check("...a hand that fingers", Which("Finger") == "4", Which("Finger"));
+            Check("...the next frame, nothing changed: the same", ReferenceEquals(Now(), now));
+            h.Put("dpsPoseKinds");
+            now = Now();
+            Check("...nothing said of them any more: strokes, and a mouth on what's in front", Which("Anal") == "" && Which("Finger") == "" && (int)now.GetType().GetProperty("Count", Headless.Any)!.GetValue(now)! == 4);
+            h.Get("scene")!.GetType().GetMethod("Over", Headless.Any)!.Invoke(h.Get("scene"), null);
+            Check("...over", !(bool)Asked(Headless.Field(h.Get("scene")!.GetType(), "Dps")!.GetValue(h.Get("scene"))!, "Takes", other.Address, 0)!);
+        } finally { Headless.Answer("IClientState.IsGPosing", _ => false); }
     }
 }

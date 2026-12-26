@@ -56,8 +56,8 @@ public sealed partial class Plugin {
         if(!emoteRecording || SelfActor() is not { } me) return;
         var actor = me.Address;
         // (anything of ours posing you now: not the game's animation - skipped)
-        if(hands[0] != null || hands[1] != null || kissWeight.ContainsKey(actor) || kissStances.ContainsKey(actor) ||
-           carryNow.Any(c => c.Carrier == actor || c.Carried == actor) || dpsNow.Any(d => d.From == actor || d.On == actor) ||
+        if(hands[0] != null || hands[1] != null || kissWeight.ContainsKey(actor) || scene.Stances.Has(actor) ||
+           scene.Carries.Has(actor) || scene.Dps.Has(actor) ||
            (config.DangleParts & LooseAll) != 0 || CrouchLevelOf(actor) > 0.001f) { emoteSkipped++; return; }
         var pose = Pose(actor, out _);
         if(pose == null || pose->ModelInSync == 0 || pose->Skeleton == null) return;

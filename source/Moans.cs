@@ -161,22 +161,22 @@ public sealed partial class Plugin {
     private void UpdateMoans() {
         var now = clock.Elapsed.TotalSeconds;
         // (a hand's strokes are counted with no DPS on: not written for each)
-        if(statsUnsaved && now - impactsSavedAt > (dpsNow.Length == 0 ? 5 : 30) && WriteCounts()) impactsSavedAt = now;
+        if(statsUnsaved && now - impactsSavedAt > (scene.Dps.Count == 0 ? 5 : 30) && WriteCounts()) impactsSavedAt = now;
         var inIt = new HashSet<nint>();
         // (the one with it in their mouth: no moans from that - their sucks and gags are its sounds)
         // (fingering her - or maybe, not known yet: from the fingers really in her, not the hand on its way - HandDps.cs)
-        foreach(var (from, on, which, _) in dpsNow) {
-            if(!DpsHand(which) || (Fingered(from) == false && !DpsAnal(from, on, which)) || fingersInNow.Contains(from)) inIt.Add(from);
+        foreach(var (from, on, which, _) in scene.Dps) {
+            if(!DpsHand(which) || (Fingered(from) == false && !scene.Dps.Anal(from, on, which)) || fingersInNow.Contains(from)) inIt.Add(from);
             if(which is not (2 or DpsLeftHand or DpsRightHand or DpsTits)) inIt.Add(on);
         }
-        foreach(var (from, _, _, finger) in handStrokesNow) if(!finger || fingersInNow.Contains(from)) inIt.Add(from);
+        foreach(var (from, _, _, finger) in scene.Strokes) if(!finger || fingersInNow.Contains(from)) inIt.Add(from);
         foreach(var (_, on) in grabTitsNow) inIt.Add(on);   // (their breasts played with: they moan)
         foreach(var run in toyRuns) if(run.Active) inIt.Add(run.Receiver);   // (their toys buzzing on a remote - RemoteToy.cs)
         foreach(var (toyOn, toySpot) in ToyboxTaken()) if(toySpot != 2) inIt.Add(toyOn);   // (a Toybox toy in them, a sleeve or the wand on them)
         if(DpsPropWorking() is 0 or 1 && SelfActor() is { } propOn) inIt.Add(propOn.Address);   // (the test prop in you)   // (a stroke this game wasn't told the DPS of: a pair on themselves)
         // (a mouth busy - a shaft in it, or licking: no moans out of it, whatever's done to them meanwhile - in a 69, say;
         // its sucks, gags and licks are its sounds)
-        foreach(var (from, on, which, _) in dpsNow) if(which == 2 && from != on && on != 0) inIt.Remove(on);
+        foreach(var (from, on, which, _) in scene.Dps) if(which == 2 && from != on && on != 0) inIt.Remove(on);
         // Keep only the playback lock if a contact drops out briefly. A change
         // of partner must not restart a voice that's already audible.
         List<nint>? gone = null;

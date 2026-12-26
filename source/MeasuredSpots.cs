@@ -128,7 +128,7 @@ public sealed partial class Plugin {
     /// <summary>(UI) whoever a shot in the air could land on, and everyone in a DPS with you (before the first one).</summary>
     private nint[] MeasuredShotAt() {
         var shot = shotPeople;
-        if(shot.Length == 0 && dpsNow.Length == 0) return [];
+        if(shot.Length == 0 && scene.Dps.Count == 0) return [];
         var group = DpsSpeedGroup();
         if(group.Count > 0) group.Add(SelfActor()?.Address ?? 0);
         return shot.Concat(group).Distinct().Where(a => a != 0 && ObjectAlive(a)).ToArray();
