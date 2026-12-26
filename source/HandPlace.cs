@@ -153,8 +153,9 @@ internal static partial class HandPlace {
 
     private static float Sq(float x) => x * x;
 
-    /// <summary>How uneasy an arm is (a few: easy; over 25: something's at its end), and how deep it's in the body (metres).</summary>
-    private static (float Cost, float Deep) Uneasy(ReadOnlySpan<float> q, in Posed p, ReadOnlySpan<Vector3> ends) {
+    /// <summary>How uneasy an arm is (a few: easy; over 25: something's at its end), and how deep it's in the body (metres).
+    /// atMost: with its joints alone past that, the body isn't looked at (it only adds to it).</summary>
+    private static (float Cost, float Deep) Uneasy(ReadOnlySpan<float> q, in Posed p, ReadOnlySpan<Vector3> ends, float atMost = float.MaxValue) {
         var c = Sq(q[Twist] / D * .045f) + Sq(q[Lean] / D * .075f) + Sq(q[Side] / D * .085f)
             + Strain(q[Twist], -45 * D, 45 * D, -25 * D, 25 * D) + Strain(q[Lean], -12 * D, 40 * D, -4 * D, 15 * D) + Strain(q[Side], -20 * D, 20 * D, -8 * D, 8 * D);
         var (lift, forward) = Rhythm(p.Raise, p.Plane);
@@ -169,6 +170,7 @@ internal static partial class HandPlace {
         c += Sq((q[Turn] - 15 * D) / D * .012f) + Strain(q[Turn], lo, hi, -25 * D, 50 * D) + Strain(q[Elbow], 2 * D, 148 * D, 12 * D, 115 * D) + Sq((q[Elbow] - 70 * D) / D * .003f)
             + Sq((q[Pronate] - 10 * D) / D * .012f) + Strain(q[Pronate], -85 * D, 80 * D, -45 * D, 50 * D) + Sq(q[Bend] / D * .022f) + Strain(q[Bend], -65 * D, 68 * D, -32 * D, 35 * D)
             + Sq(q[Sideways] / D * .035f) + Strain(q[Sideways], -33 * D, 20 * D, -15 * D, 9 * D);
+        if(c > atMost) return (c, 0);
         var middle = p.Shoulder + (p.Elbow - p.Shoulder) * .5f;
         var tips = p.Wrist + p.Fingers * .10f;
         var least = 0f;
@@ -234,8 +236,9 @@ internal static partial class HandPlace {
 
     /// <summary>The arm put with what it holds at a place: the body's and the collarbone's turn, the elbow's way and the hand's
     /// turn given - the elbow swung up to so far either way of that, to where it's easiest. The wrist stops at its ends, and what's
-    /// held turns with it by as little as that takes. Returns how far it swung; the cost out.</summary>
-    internal static float Give(Vector3 at, ReadOnlySpan<float> row, Vector3 fingers, Vector3 palm, float swing, float was, float keep, Span<float> best, out float bestCost) {
+    /// held turns with it by as little as that takes. Returns how far it swung; the cost out. atMost: what costs as much isn't
+    /// looked for (nothing below it: best is left as it is, and that's the cost).</summary>
+    internal static float Give(Vector3 at, ReadOnlySpan<float> row, Vector3 fingers, Vector3 palm, float swing, float was, float keep, Span<float> best, out float bestCost, float atMost = 1e30f) {
         Span<float> q = stackalloc float[Joints];
         row[..5].CopyTo(q);
         var torso = Torso(q);
@@ -247,7 +250,7 @@ internal static partial class HandPlace {
         // (3 degrees apart; all the way round: 8 apart, then closer in round the easiest)
         var n = swing <= 0 ? 0 : swing > 90 * D ? 22 : 12;
         var closer = n > 12 ? 4 : 0;
-        var easiest = 1e30f;
+        var easiest = atMost;
         float swung = 0f, middle = 0f;
         for(var i = -n; i <= n + closer; i++) {
             if(i == n + 1) middle = swung;
@@ -276,7 +279,7 @@ internal static partial class HandPlace {
             var turned = (Angle(Vector3.Dot(f0, posed.Fingers)) + Angle(Vector3.Dot(n0, posed.Palm))) / D;
             var cost = Sq(s / D * .03f) + Sq((s - was) / D * keep) + Sq(turned * .04f) + Sq(300 * Vector3.Distance(posed.Grip, at)) * .3f;
             if(cost >= easiest) continue;
-            cost += Uneasy(q, posed, ends).Cost;
+            cost += Uneasy(q, posed, ends, easiest - cost + .01f).Cost;
             if(cost >= easiest) continue;
             easiest = cost;
             swung = s;
@@ -413,12 +416,13 @@ internal sealed class HandPlaceArm {
         return (new Vector3(row[8], row[9], row[10]), new Vector3(row[11], row[12], row[13]));
     }
 
-    /// <summary>How uneasy a hand turned so would be at a place (a few: easy) - without moving there.</summary>
-    internal float Try(Vector3 at, Vector3 fingers, Vector3 palm) {
+    /// <summary>How uneasy a hand turned so would be at a place (a few: easy) - without moving there. atMost: as much as that or more, it needn't be known how much.</summary>
+    internal float Try(Vector3 at, Vector3 fingers, Vector3 palm, float atMost = 1e30f) {
         Span<float> row = stackalloc float[HandPlace.Columns], q = stackalloc float[N];
         var table = side >= 0 && HandPlace.Near(side, at) ? side : HandPlace.Near(0, at) ? 0 : 1;
         HandPlace.Look(table, at, null, row);
-        HandPlace.Give(at, row, fingers, palm, 60 * D, 0, 0, q, out var cost);
+        HandPlace.Give(at, row, fingers, palm, 60 * D, 0, 0, q, out var cost, atMost);
+        if(cost >= atMost) return cost;
         // (what the wrist can't do counts for more here than where it's put: that's to be chosen)
         var p = HandPlace.Pose(q);
         var off = MathF.Acos(Math.Clamp(Vector3.Dot(Vector3.Normalize(fingers), p.Fingers), -1, 1)) + MathF.Acos(Math.Clamp(Vector3.Dot(Vector3.Normalize(palm), p.Palm), -1, 1));

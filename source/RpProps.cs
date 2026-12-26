@@ -425,6 +425,7 @@ public sealed partial class Plugin {
     }
 
     private void PoseRpProps() {
+        RpArmsIdle();
         if(rpScene is not { } scene || rpItems.Count == 0 && rpArms.Count == 0 && rpHeads.Count == 0 && leans.Count == 0 && !RpSmokeAny) return;
         try { StepRpProps(scene); } catch(Exception ex) {
             // (never the whole bone update with it: these put away, and that's that)
@@ -432,6 +433,15 @@ public sealed partial class Plugin {
             rpSaid = "Something went wrong. See /xllog.";
             RpClear();
         }
+    }
+
+    /// <summary>Arms that are down with nothing to do, let go of: known for where they'd get to (a hand looked for on a table asks each frame), never
+    /// posed. (Each was worked out from nothing, every frame, to be put on at a weight of 0 - 8 ms for two.)</summary>
+    private void RpArmsIdle() {
+        if(rpArms.Count == 0) return;
+        using var lent = Spare.List(rpArms, out var now);
+        foreach(var (key, arm) in now)
+            if(arm.Weight <= 0 && !leans.ContainsKey(key) && RpHeld(key.Who, key.Side) == null && RpHelped(key.Who, key.Side, true) == null) rpArms.Remove(key);
     }
 
     private unsafe void StepRpProps(PropScene scene) {
