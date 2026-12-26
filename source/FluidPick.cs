@@ -11,6 +11,15 @@ namespace GrabbySlappy;
 // however the body moves. Not set: the pussy's hole (Configure Holes) / the breasts' tips.
 public sealed partial class Plugin {
     internal int fluidPicking;   // (0 not, 1 squirting, 2 milk)
+    private bool fluidPickYours;   // (asked for from the general settings, which show yours while an actor's are edited)
+
+    /// <summary>These are yours, shown while an actor's own are edited: their spots are on your own body.</summary>
+    internal bool FluidYours(Settings shown) => ReferenceEquals(shown, mainConfig) && !ReferenceEquals(EditingSettings, mainConfig);
+
+    internal void PickFluid(int kind, Settings shown) {
+        fluidPickYours = FluidYours(shown);
+        fluidPicking = fluidPicking == kind ? 0 : kind;
+    }
     private bool fluidPickMouseWas = true;
     private readonly List<(Vector3 Model, Vector3 Normal, ZoneKind Kind)> fluidScratch = new();
     private readonly List<SkinVertex> fluidWhich = new();
@@ -72,9 +81,9 @@ public sealed partial class Plugin {
         var down = (GetAsyncKeyState(0x01) & 0x8000) != 0;
         var pressed = down && !fluidPickMouseWas;
         fluidPickMouseWas = down;
-        var me = FluidPickWho();
+        var me = FluidPickWho(fluidPickYours);
         if(me == 0 || KeyDown(VirtualKey.ESCAPE) || DrawnLalafell(me)) { fluidPicking = 0; return false; }
-        var set = EditingSettings;   // (yours - or the actor's being edited)
+        var set = fluidPickYours ? mainConfig : EditingSettings;   // (yours - or the actor's being edited)
         var draw = ImGui.GetForegroundDrawList();
         var mouse = ImGui.GetMousePos();
         var hint = fluidPicking == 1 ? "Click where squirting comes out (Esc: cancel)" : "Click where milk comes out - a nipple (Esc: cancel)";
@@ -131,9 +140,12 @@ public sealed partial class Plugin {
     /// <summary>Whose spots are picked and shown: the actor being edited - or you.</summary>
     private nint FluidPickWho() => EditingAnActor ? actorSettings.EditedActor : SelfActor()?.Address ?? 0;
 
+    /// <summary>...or you, though an actor is: in GPose your own copy, not the one posed as you.</summary>
+    private nint FluidPickWho(bool yours) => !yours ? FluidPickWho() : Client.IsGPosing ? GposeSelfCopy()?.Address ?? 0 : SelfActor()?.Address ?? 0;
+
     internal void DrawFluidSpots(Settings set) {
         fluidSpotsShownFrame = renderFrame;
-        var who = FluidPickWho();
+        var who = FluidPickWho(FluidYours(set));
         if(who == 0) return;
         var draw = ImGui.GetForegroundDrawList();
         void Dot(Vector3 at) {
