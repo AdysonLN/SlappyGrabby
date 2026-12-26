@@ -78,6 +78,7 @@ internal static unsafe class Program {
         CopiedFingers();
         CopiedDepths();
         CopiedCollar();
+        PalmContact();
         NothingShared();
         GhostKeepsOff();
         ArmRedrawn();
@@ -394,6 +395,42 @@ internal static unsafe class Program {
         h.Setting("ShoulderHelp", 0f);
         var rest = rig[BoneAt("j_sako_l")].Model.Rotation;
         Check("a failed placement or no shoulder help leaves the collar alone", first != missed && missed == new Quaternion(rest.X, rest.Y, rest.Z, rest.W) && Pose(hold) == missed);
+    }
+
+    /// <summary>The hand as drawn is longer than at rest. The wrist can't turn far enough, but it can move.</summary>
+    private static void PalmContact() {
+        Begin(false);
+        h.Setting("ElbowBack", 0f);
+        int BoneAt(string name) => Array.FindIndex(rig, b => b.Name == name);
+        Vector3 Point(int i) { var p = model[0][i].Translation; return new(p.X, p.Y, p.Z); }
+        var (upper, fore, hand, middle) = (BoneAt("j_ude_a_l"), BoneAt("j_ude_b_l"), BoneAt("j_te_l"), BoneAt("j_naka_a_l"));
+        foreach(var finger in new[] { false, true }) {
+            Rest();
+            var along = (Point(middle) - Point(hand)) * 1.2f;
+            var end = Point(hand) + along;
+            ref var knuckle = ref model[0][middle].Translation;
+            (knuckle.X, knuckle.Y, knuckle.Z) = (end.X, end.Y, end.Z);
+            var palm = Vector3.Normalize(Vector3.Cross(along, Point(BoneAt("j_hito_a_l")) - Point(BoneAt("j_ko_a_l"))));
+            var q = model[0][hand].Rotation;
+            var turn = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, 75 * MathF.PI / 180) * Quaternion.Inverse(new Quaternion(q.X, q.Y, q.Z, q.W));
+            var way = Vector3.Transform(along, turn);
+            var goal = Point(upper) + .32f * Vector3.UnitX + way * (finger ? 1 : .6f);
+            var solve = Solve();
+            var set = Headless.Field(solve.GetType(), "Set")!.GetValue(solve)!;
+            Headless.Set(set, "Actor", people[0].Address);
+            Headless.Set(set, "Body", h.Call("HandBody", people[0].Address));
+            Headless.Set(set, "Pose", Pointer.Box(ghost, typeof(hkaPose*)));
+            Headless.Set(set, "Touched", new HashSet<int>());
+            Headless.Set(set, "BlendFrom", new Dictionary<int, hkQsTransformf>());
+            foreach(var (field, value) in new (string, object)[] { ("Hold", Hold(0, "Hand")), ("Upper", upper), ("Fore", fore), ("Hand", hand),
+                ("Asked", true), ("Grip", !finger), ("Fingering", finger), ("ChestTurn", new Quaternion(1, 0, 0, 0)),
+                ("PalmTarget", goal), ("PalmFace", Vector3.Transform(palm, turn)), ("FingerWay", Vector3.Normalize(way)) }) Headless.Set(solve, field, value);
+            var placed = (bool)h.Call("handPoser.SolveArm", solve)!;
+            var asked = (float)Headless.Field(solve.GetType(), "Distance")!.GetValue(solve)!;
+            var miss = Vector3.Distance(goal, finger ? Point(middle) : Vector3.Lerp(Point(hand), Point(middle), .6f));
+            Check($"the {(finger ? "knuckle" : "palm")} reaches its spot, letting go still goes by the first wrist",
+                placed && miss < .002f && MathF.Abs(asked - .32f) < 1e-4f && MathF.Abs(Vector3.Distance(Point(upper), Point(hand)) - asked) > .01f, (miss, asked));
+        }
     }
 
     /// <summary>Nothing of a hand being posed lies about in Plugin, or anywhere for everybody.</summary>

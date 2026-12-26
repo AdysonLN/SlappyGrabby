@@ -315,7 +315,7 @@ internal struct ArmRun {
 
     internal Vector3 Pole;                // which way the elbow bends (eased)
     internal Vector3 ChestPole;           // the same, against your upper body at rest (steady elbows: kept there as you lean / turn)
-    internal PutArm Put = new();                 // (its arm from frame to frame, as APE places it: PosedArm.cs)
+    internal PutPalm Put = new();         // (its arm from frame to frame, as APE places it: PosedArm.cs)
     internal float ElbowTwist;            // (the elbow swung round by its owner, degrees off where it goes by itself - HoldElbow.cs)
     internal float ElbowGoal = float.NaN; // (...on its way there: a pair's as last told, yours going back to by itself; NaN: it's there)
     internal int ElbowEased;              // (...the frame it was last moved on)

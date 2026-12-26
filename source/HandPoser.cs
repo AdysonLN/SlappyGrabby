@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Ape.Posing;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 
@@ -32,7 +33,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
     /// toward <paramref name="elbowWay"/> - and swung out from there by <paramref name="swing"/> (radians), as far as the shoulder and the
     /// wrist stay natural. Given back: the swing it really has, and how far it could go in and out.</summary>
     internal unsafe (float Swing, Vector2 Room) PlaceArm(Body body, hkaPose* pose, int side, Vector3 wrist, Vector3 fingersWay, Vector3 palmWay, Vector3 elbowWay, float swing, PutArm keep, HashSet<int> touched) {
-        if(!Read(pose, BoneIndex(body, pose, $"j_te_{SideName[side]}"), out _, out var hand)) return default;
+        if(!Read(pose, BoneIndex(body, pose, side == 0 ? PinChains.HandL : PinChains.HandR), out _, out var hand)) return default;
         if(PalmNormal(body, pose, side, out var palm, out var fingers, out _) && TurnFrame(fingers, palm, fingersWay, palmWay) is var turn && float.IsFinite(turn.LengthSquared())) hand = Quaternion.Normalize(turn * hand);
         return Arms.PlaceArm(body, pose, side, wrist, hand, elbowWay, swing, keep, touched);
     }
@@ -466,28 +467,29 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
         var set = solve.Set;
         var (actor, hands, body, preview, dt, touched) = (set.Actor, set.Hands, set.Body, set.Preview, set.Dt, set.Touched);
         var pose = set.Pose;
-        var (hold, side, upper, fore, hand, def) = (solve.Hold, solve.Side, solve.Upper, solve.Fore, solve.Hand, solve.Def);
+        var (hold, side, fore, hand, def) = (solve.Hold, solve.Side, solve.Fore, solve.Hand, solve.Def);
         // (not posed last frame - a pair too far off to pose, a hold parked for GPose - or a ghost: its elbow straight to its way)
-        if(preview || hold.Arm.TargetFrame < renderFrame - 1) hold.Arm.Put.Afresh();
-        // the hand's turn as wanted, off the skeleton's rest (none of the animation's), and with it where the palm sits on the
-        // hand (fingering: the middle knuckle, that's what's put on the spot): so where the wrist goes. The arm to there is APE's
-        // (PosedArm.cs) - what's here is only which way the elbow would go
+        var fresh = preview || hold.Arm.TargetFrame < renderFrame - 1;
         solve.Swung = default;
-        hold.Arm.Put.Asked();
         ResetToReference(body, pose, hand, touched);
-        if(solve.Asked && PalmNormal(body, pose, side, out var restNormal, out var restFingers, out _) && Read(pose, upper, out solve.Shoulder, out _) && Read(pose, fore, out var elbow, out _) &&
-           Read(pose, hand, out var wrist, out var restHand)) {
+        if(solve.Asked && ArmBonesOf(body, pose, side) is { } arm && ReadArm(pose, arm, out var now, out var collar) &&
+           PalmNormal(body, pose, side, out var restNormal, out var restFingers, out var centre)) {
+            // The hand's own axes, with its size as drawn. Fingering puts the middle knuckle on the spot.
             var turnHand = TurnFrame(restFingers, restNormal, solve.FingerWay, solve.PalmFace);
-            var wristTarget = solve.PalmTarget - Vector3.Transform(solve.Fingering ? restFingers : PalmCentre(body, pose, side, wrist) - wrist, turnHand);
+            var inHand = Vector3.Transform(solve.Fingering ? restFingers : centre - now.Wrist, Quaternion.Inverse(now.Hand));
+            // (the owner's swing in degrees: APE counts outward, the hold the other way)
+            var goal = new PalmGoal(solve.PalmTarget, Quaternion.Normalize(turnHand * now.Hand), inHand, default, -hold.Arm.ElbowTwist);
+            var wristTarget = ArmPlacer.Wrist(goal);
+            var hang = HangOf(now, collar);
+            solve.Shoulder = hang.Shoulder;
+            solve.Reach = hang.Upper + hang.Fore;
             var toTarget = wristTarget - solve.Shoulder;
-            solve.Distance = toTarget.Length();
-            solve.Reach = Vector3.Distance(solve.Shoulder, elbow) + Vector3.Distance(elbow, wrist);
             var dir = SafeNormal(toTarget, -Vector3.UnitY);
             // keep the elbow on the side it bends now, a bit lower (steady, on your own body: where it was)
             Vector3 pole;
             if(solve.OwnSteady) pole = SafeNormal(solve.LastPole - dir * Vector3.Dot(solve.LastPole, dir), SafeNormal(Vector3.Cross(dir, Vector3.UnitX), -set.BodyUp));
             else {
-                pole = elbow - solve.Shoulder;
+                pole = now.Elbow - solve.Shoulder;
                 pole -= dir * Vector3.Dot(pole, dir);
                 pole -= set.BodyUp * config.ElbowDrop * MathF.Max(pole.Length(), 0.05f);
                 pole -= dir * Vector3.Dot(pole, dir);
@@ -530,27 +532,28 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
             if(solve.Tune != null && solve.Tune[8] != 0) pole = Vector3.Transform(pole, Quaternion.CreateFromAxisAngle(dir, solve.Tune[8] * MathF.PI / 180 * solve.MirrorSide));
             // eased between frames, so the elbow never flips over
             if(solve.LastPole != Vector3.Zero) pole = SafeNormal(Vector3.Lerp(solve.LastPole, pole, 1 - MathF.Exp(-Math.Clamp(dt, 0, 0.1f) * config.ElbowEase)), pole);
-            hold.Arm.Pole = pole;
-            hold.Arm.ChestPole = Vector3.Transform(pole, Quaternion.Inverse(solve.ChestTurn));
-            // (swung round by its owner: on top of wherever it goes by itself. APE's swing is outward, the hold's the other way)
-            solve.Swung = Arms.PlaceArm(body, pose, side, wristTarget, Quaternion.Normalize(turnHand * restHand), pole, -hold.Arm.ElbowTwist * MathF.PI / 180, hold.Arm.Put, touched);
-            Read(pose, fore, out solve.NewElbow, out _);
-            Read(pose, hand, out solve.Reached, out _);
+            var got = hold.Arm.Put.Place(body, pose, arm, hang, goal with { Elbow = pole }, fresh, touched);
+            if(got.Pose.Found) {
+                hold.Arm.Pole = pole;
+                hold.Arm.ChestPole = Vector3.Transform(pole, Quaternion.Inverse(solve.ChestTurn));
+                solve.Distance = got.AskedDistance;   // (letting go goes by the first reach, before the wrist made up any miss)
+                solve.Swung = SwingOf(got.Pose);
+                Read(pose, fore, out solve.NewElbow, out _);
+                Read(pose, hand, out solve.Reached, out _);
+                return true;
+            }
         }
         // (no arm to it - a skeleton read wrong mid-redraw, one without such an arm, a number gone wrong: left as animated)
-        if(!hold.Arm.Put.Placed) {
-            ArmAsAnimated(body, pose, side, set.BlendFrom);
-            hold.Arm.HasWantedHand = false;
-            // (what's eased from frame to frame starts afresh: eased on from no number, it stayed none for good)
-            hold.Arm.SmoothFace = hold.Arm.SmoothFingers = hold.Spot.FacingFrom = hold.Spot.SpotLag = hold.Spot.SpotLagSpeed = Vector3.Zero;
-            (hold.Spot.SeatLift, hold.Spot.SeatSlope, hold.Grip.GripAroundKnown) = (0, Vector2.Zero, false);
-            if(!preview && hold.Releasing && hold.Weight <= 0) {
-                hands.Drop(side);
-                if(hold.Zone == HairZone) old.ForgetHairIfFree(hold.Actor);
-            }
-            return false;
+        ArmAsAnimated(body, pose, side, set.BlendFrom);
+        hold.Arm.HasWantedHand = false;
+        // (what's eased from frame to frame starts afresh: eased on from no number, it stayed none for good)
+        hold.Arm.SmoothFace = hold.Arm.SmoothFingers = hold.Spot.FacingFrom = hold.Spot.SpotLag = hold.Spot.SpotLagSpeed = Vector3.Zero;
+        (hold.Spot.SeatLift, hold.Spot.SeatSlope, hold.Grip.GripAroundKnown) = (0, Vector2.Zero, false);
+        if(!preview && hold.Releasing && hold.Weight <= 0) {
+            hands.Drop(side);
+            if(hold.Zone == HairZone) old.ForgetHairIfFree(hold.Actor);
         }
-        return true;
+        return false;
     }
 
     /// <summary>The fingers on what the hand holds, by its kind. Then whether it can go on holding it.</summary>
@@ -737,10 +740,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
 
     /// <summary>Where an arm's posed from: the collarbone (it's turned toward a far reach), else the upper arm.</summary>
     internal unsafe int ArmTop(Body body, PoseView pose, int side, int upper) {
-        var collar = BoneIndex(body, pose, $"j_sako_{SideName[side]}");
+        var collar = BoneIndex(body, pose, side == 0 ? "j_sako_l" : "j_sako_r");
         return collar >= 0 ? collar : upper;
     }
-
-    private unsafe Vector3 PalmCentre(Body body, PoseView pose, int side, Vector3 wrist) =>
-        Read(pose, BoneIndex(body, pose, $"j_naka_a_{SideName[side]}"), out var middle, out _) ? Vector3.Lerp(wrist, middle, 0.6f) : wrist;
 }

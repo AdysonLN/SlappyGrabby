@@ -12,22 +12,16 @@ namespace GrabbySlappy;
 // of anything that isn't skin (Hands.cs) - and a limb bent to a spot. What's worked out is all APE's; here the live pose's
 // bones are only read and turned. (A hand on the skin: ArmHold.cs, APE's too - one it doesn't take is placed by this.)
 internal sealed partial class Arms {
-    /// <summary>What an arm for a put hand keeps from frame to frame: left alone for a while, it starts afresh.</summary>
-    internal sealed class PutArm {
-        private readonly ArmPlaceState state = new();
+    /// <summary>A hold goes on from the arm last shown. Only that one advances the elbow and wrist.</summary>
+    internal struct PutPalm {
+        public PutPalm() { }
+        private ArmPlaceHistory history;
+        private ArmBones? shown;
+        private int frame = -100;
         private Quaternion collar = Quaternion.Identity, nextCollar = Quaternion.Identity;
-        private int side, frame = -100;
-        /// <summary>The last one asked for was: false, and the arm's as it was.</summary>
-        public bool Placed { get; private set; }
-        /// <summary>One's asked for, and not placed yet; ...and what came of it.</summary>
-        public void Asked() => Placed = false;
-        public void Came(bool placed) {
-            Placed = placed;
-            if(placed) collar = nextCollar;
-        }
 
         /// <summary>A fresh placement, eased from the collar alone. The elbow and wrist find their own way.</summary>
-        public void EaseCollarFrom(PutArm before) => collar = before.collar;
+        public void EaseCollarFrom(in PutPalm before) => collar = before.collar;
 
         /// <summary>Turn the collar first so the elbow starts where the reach has taken it.</summary>
         public unsafe void FollowCollar(Body body, PoseView pose, int side, Vector3 goal, Vector3 up, float share, float blend, HashSet<int> touched) {
@@ -41,18 +35,30 @@ internal sealed partial class Arms {
             RotateSubtree(body, pose, root, pivot, nextCollar, touched);
         }
 
-        /// <summary>The next one starts afresh, however soon it's asked for.</summary>
-        public void Afresh() => frame = -100;
+        public unsafe PalmPlacement Place(Body body, PoseView pose, ArmBones arm, in ArmHang hang, in PalmGoal goal, bool fresh, HashSet<int> touched) {
+            // (another side, or another skeleton at the same address: its own arm)
+            var before = fresh || shown != arm || renderFrame - frame is < 0 or > 5 ? default : history;
+            var placed = ArmPlacer.Trial(arm, hang, goal, before, frame == renderFrame ? 0 : lastDt, out var next);
+            if(!WriteArm(body, pose, arm, placed.Pose, touched)) return default;
+            (history, shown, frame, collar) = (next, arm, renderFrame, nextCollar);
+            return placed;
+        }
+    }
+
+    /// <summary>A sign, toy, phone or prop gives the wrist itself. Keep its swing and roll as long as it's up.</summary>
+    internal sealed class PutArm {
+        private readonly ArmPlaceState state = new();
+        private ArmBones? shown;
+        private int frame = -100;
 
         /// <summary>What it had is forgotten: the elbow goes straight where it's asked, not at its own pace.</summary>
         public void Reset() => state.Reset();
 
-        /// <summary>What this frame's goes on from, and the seconds since the last.</summary>
-        public ArmPlaceState Next(int of, out float seconds) {
-            if(renderFrame - frame is < 0 or > 5 || side != of) state.Reset();
-            seconds = frame == renderFrame ? 0 : lastDt;
-            (frame, side) = (renderFrame, of);
-            return state;
+        public PlacedArm Solve(ArmBones arm, in ArmHang hang, in ArmAsked asked) {
+            if(renderFrame - frame is < 0 or > 5 || shown != arm) state.Reset();
+            var seconds = frame == renderFrame ? 0 : lastDt;
+            (frame, shown) = (renderFrame, arm);
+            return ArmPlacer.Solve(arm, hang, asked, state, seconds);
         }
     }
 
@@ -98,11 +104,10 @@ internal sealed partial class Arms {
     /// <summary>The palm's facing (model space), from the knuckles: out of the palm, the way the fingers curl.</summary>
     internal static unsafe bool PalmOf(Body body, PoseView pose, int side, out Vector3 normal, out Vector3 fingers, out Vector3 palmCentre) {
         normal = fingers = palmCentre = default;
-        var s = SideName[side];
-        if(!Read(pose, BoneIndex(body, pose, $"j_te_{s}"), out var wrist, out _) ||
-            !Read(pose, BoneIndex(body, pose, $"j_naka_a_{s}"), out var middle, out _) ||
-            !Read(pose, BoneIndex(body, pose, $"j_hito_a_{s}"), out var index, out _) ||
-            !Read(pose, BoneIndex(body, pose, $"j_ko_a_{s}"), out var little, out _)) return false;
+        if(!Read(pose, BoneIndex(body, pose, side == 0 ? PinChains.HandL : PinChains.HandR), out var wrist, out _) ||
+            !Read(pose, BoneIndex(body, pose, side == 0 ? "j_naka_a_l" : "j_naka_a_r"), out var middle, out _) ||
+            !Read(pose, BoneIndex(body, pose, side == 0 ? "j_hito_a_l" : "j_hito_a_r"), out var index, out _) ||
+            !Read(pose, BoneIndex(body, pose, side == 0 ? "j_ko_a_l" : "j_ko_a_r"), out var little, out _)) return false;
         fingers = middle - wrist;
         var n = Vector3.Cross(fingers, index - little);
         if(n.LengthSquared() < 1e-10f) return false;
@@ -113,13 +118,14 @@ internal sealed partial class Arms {
 
     /// <summary>...the hand turned so (model space).</summary>
     internal static unsafe (float Swing, Vector2 Room) PlaceArm(Body body, PoseView pose, int side, Vector3 wrist, Quaternion hand, Vector3 elbowWay, float swing, PutArm keep, HashSet<int> touched) {
-        keep.Asked();
         if(ArmBonesOf(body, pose, side) is not { } arm || !ReadArm(pose, arm, out var now, out var collar)) return default;
+        var placed = keep.Solve(arm, HangOf(now, collar), new ArmAsked(wrist, hand, elbowWay, swing / (MathF.PI / 180)));
+        return WriteArm(body, pose, arm, placed, touched) ? SwingOf(placed) : default;
+    }
+
+    internal static (float Swing, Vector2 Room) SwingOf(in PlacedArm placed) {
         const float rad = MathF.PI / 180;
-        var state = keep.Next(side, out var seconds);
-        var placed = ArmPlacer.Solve(arm, HangOf(now, collar), new ArmAsked(wrist, hand, elbowWay, swing / rad), state, seconds);
-        keep.Came(WriteArm(body, pose, arm, placed, touched));
-        return !keep.Placed ? default : (placed.Swing * rad, new Vector2(placed.Room.In, placed.Room.Out) * rad);
+        return (placed.Swing * rad, new Vector2(placed.Room.In, placed.Room.Out) * rad);
     }
 
     internal static unsafe ArmJoints ArmJointsOf(PoseView pose, int upper, int fore, int hand, Quaternion heading, (float Swing, Vector2 Room)? swung = null) {
