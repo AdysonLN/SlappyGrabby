@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Numerics;
 using SlappyProps;
 
 namespace GrabbySlappy;
@@ -67,7 +69,45 @@ internal sealed class PropWaits {
     }
 }
 
-internal sealed partial class PropDoings(Props props, Toybox toybox, PropWaits propWaits, Func<int, bool> phoneIn, Func<int, bool> handBusy) {
+public sealed partial class Plugin {
+    private readonly PropWaits propWaits = new();
+}
+
+internal sealed partial class PropDoings {
+    // Props on a surface (6.4o), and the hands that rest there (6.4n).
+    internal sealed record Placed(Func<RpItem, bool> Adopt, Func<nint, Vector3, int> HandFor, Action<RpItem, int, bool> TakeUp,
+        Action<long> StartPlacing, Func<long, bool> IsPlacing);
+    internal sealed record Surfaces(Func<StandingBody> Body, Func<nint, IEnumerable<int>> HandsBy, PropHands.ArmForLean Arm,
+        Action Look, Action<nint, Vector3, Vector2> LookWide, Action<long> LookedAt, Func<nint, int, LeanHand?> On,
+        Action<nint, int, LeanHand> Rest, Action<nint, int> Remember, Func<nint, int, bool> Can, Func<nint, int, RpArmView, LeanHand, LeanSpot, bool> Put);
+    internal sealed record Others(Func<bool> PhoneUp, Func<int> PhoneSide, Func<int, bool> HandBusy, Action KeepNone,
+        Func<string, string> SmokeOf, Action<RpItem> Toss, Action<RpItem> AimThrow, Action<PropScene> TossStep, Func<long, bool> FromSix,
+        Func<RpItem, Use, long, Action, bool> UpToThem, Action<float> SharingStep);
+
+    private readonly Props props;
+    private readonly Toybox toybox;
+    private readonly PropWaits propWaits;
+    private readonly PropModels propModels;
+    private readonly PropHands propHands;
+    private readonly DrinkColour drinkColour;
+    private readonly Func<Settings> settings;
+    private readonly Action Save;
+    private readonly Placed placed;
+    private readonly Surfaces surfaces;
+    private readonly Others others;
+    private Settings config => settings();
+    private StandingBody standing => surfaces.Body();
+    internal BarSips Sips { get; }
+    internal Bartending Drinks { get; }
+
+    internal PropDoings(Props props, Toybox toybox, PropWaits propWaits, PropModels propModels, PropHands propHands, DrinkColour drinkColour,
+        Grips grips, Func<Settings> settings, Action Save, Placed placed, Surfaces surfaces, Others others) {
+        (this.props, this.toybox, this.propWaits, this.propModels, this.propHands, this.drinkColour) = (props, toybox, propWaits, propModels, propHands, drinkColour);
+        (this.settings, this.Save, this.placed, this.surfaces, this.others) = (settings, Save, placed, surfaces, others);
+        Sips = new(this, props, propHands, grips, placed, surfaces);
+        Drinks = new(this, props, toybox, propWaits, placed);
+    }
+
     private string rpSaid = string.Empty;       // (why the last thing couldn't be done)
     internal string Said => rpSaid;
     internal void Say(string why) => rpSaid = why;
@@ -88,24 +128,20 @@ internal sealed partial class PropDoings(Props props, Toybox toybox, PropWaits p
     internal bool FreeHand(nint me, int side) => FreeHand(me, side, out _);
     internal bool FreeHand(nint me, int side, out RpItem? held) {
         held = props.Has(me, side);
-        return held == null && toybox.HeldIn(side) < 0 && !phoneIn(side) && !handBusy(side);
+        return held == null && toybox.HeldIn(side) < 0 && !(others.PhoneUp() && others.PhoneSide() == side) && !others.HandBusy(side);
     }
-}
 
-// What you've asked of a prop and waits its turn: one to be lit once the lighter's there, one out of its pack.
-public sealed partial class Plugin {
-    private readonly PropWaits propWaits = new();
-
+    // What you've asked of a prop and waits its turn: one to be lit once the lighter's there, one out of its pack.
     /// <summary>A cigarette for this hand, out of a pack in the other one: that one's, or one brought for it. False: no hand for a pack.</summary>
-    private bool RpTakeOne(nint who, int side) {
+    internal bool RpTakeOne(nint who, int side) {
         var other = 1 - side;
         var had = props.Has(who, other);
-        if(had != null ? had.P is not { Type: "rp_pack", Busy: false } : toybox.HeldIn(other) >= 0 || phoneUp && PhoneHandSide == other) return false;
+        if(had != null ? had.P is not { Type: "rp_pack", Busy: false } : toybox.HeldIn(other) >= 0 || others.PhoneUp() && others.PhoneSide() == other) return false;
         if(props.CountOf(who) + (had == null ? 2 : 1) - (props.Has(who, side) != null ? 1 : 0) > RpMost) return false;
-        var pack = had ?? propDoings.Equip(who, other, "rp_pack", 0);
+        var pack = had ?? Equip(who, other, "rp_pack", 0);
         if(pack == null) return false;
         if(had == null) pack.Lent = pack.P.Brought = true;
-        if(propDoings.Equip(who, side, RpSmokeOf("rp_cigarette"), 0) is not { } one || !props.Scene!.Tuck(one.P.Id, pack.P.Id)) { if(had == null) props.Remove(pack.P.Id); return false; }
+        if(Equip(who, side, others.SmokeOf("rp_cigarette"), 0) is not { } one || !props.Scene!.Tuck(one.P.Id, pack.P.Id)) { if(had == null) props.Remove(pack.P.Id); return false; }
         propWaits.Models(one.P.Id, Use.TakeOne, pack.P.Id, clock.Elapsed.TotalSeconds);
         return true;
     }
@@ -113,13 +149,13 @@ public sealed partial class Plugin {
     // ---------------------------------------------------------------- the UI, every frame
 
     /// <summary>(Whether there are any or not) the mouse let go of: what went on for as long as it was down is over.</summary>
-    private void RpLetUp() {
-        if(propDoings.Pressing && !RpMouseDown) propDoings.ReleasePress();
+    internal void RpLetUp() {
+        if(Pressing && !RpMouseDown) ReleasePress();
         if(rpPuffHold && !RpMouseDown) rpPuffHold = false;
     }
 
     /// <summary>What's waited for its turn, and what goes on by itself.</summary>
-    private void RpDoingsStep() {
+    internal void RpDoingsStep() {
         if(propWaits.Ready(PropWait.Lighter, props, propModels) is { } light) RpDo(light.One, light.Use, light.With.P.Id);
         RpMoreStep(Math.Clamp(lastDt, 0, .1f));
         if(RpPuffDue() is { } puffed) RpDo(puffed, Use.Puff);
@@ -132,8 +168,8 @@ public sealed partial class Plugin {
     }
 
     /// <summary>One in a pack that's to be taken out of it yet.</summary>
-    private bool RpComesOut(long id) => propWaits.ComesOut(id);
+    internal bool RpComesOut(long id) => propWaits.ComesOut(id);
 
     /// <summary>A lent one something still waits for: it isn't put away yet.</summary>
-    private bool RpWaitedFor(RpItem item) => propWaits.Needs(item.P.Id) || RpOnWay || RpMakingDrink && item.P.Kept;
+    internal bool RpWaitedFor(RpItem item) => propWaits.Needs(item.P.Id) || RpOnWay || Drinks.RpMakingDrink && item.P.Kept;
 }

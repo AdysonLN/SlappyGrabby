@@ -61,7 +61,7 @@ public sealed partial class Plugin {
 
     private void RpTakeUp(RpItem item, int side, bool asGripped = false) {
         // (your hand's on it already: that one)
-        if(!asGripped && RpBarAt(item.P.Id) is { Resting: true }) { RpBarTake(item); return; }
+        if(!asGripped && propDoings.Sips.RpBarAt(item.P.Id) is { Resting: true }) { propDoings.Sips.RpBarTake(item); return; }
         if(SelfActor() is not { } me || props.Scene is not { } scene) return;
         if(!propDoings.FreeHand(me.Address, side)) { propDoings.Say("Your hands are full."); return; }
         if(!RpAdopt(item)) return;
@@ -158,7 +158,7 @@ public sealed partial class Plugin {
         else PluginTip.Show(name, hand < 0 ? "Your hands are full." : null, ("Take", "LMB"), ("Slide", "LMB + drag"), ("Lift", "Shift + drag"), ("More", "RMB"));
         if(ImGui.IsMouseClicked(ImGuiMouseButton.Right)) { rpMenuFor = here.P.Id; rpMenuOpens = true; return; }
         if(ImGui.IsMouseClicked(ImGuiMouseButton.Left)) {
-            if(pours != null) { if(RpAdopt(here)) RpDo(pours, Use.Pour, here.P.Id, fast: io.KeyShift, hold: true); return; }
+            if(pours != null) { if(RpAdopt(here)) propDoings.RpDo(pours, Use.Pour, here.P.Id, fast: io.KeyShift, hold: true); return; }
             (rpPressed, rpPressedAt) = (here.P.Id, io.MousePos);
         }
         if(rpPressed != here.P.Id) return;

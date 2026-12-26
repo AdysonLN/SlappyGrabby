@@ -33,7 +33,7 @@ public sealed partial class Plugin {
             held.Said++;
             if(hold) propDoings.Press(held.P.Id);
         }
-        if(propHands.RpTrack(me.Address) && propHands.RpTrack(who) && scene.FeedReach(held.P.Id, who) is { } spot) RpUpTo(spot, RpSide(with), Now, spot); else Now();
+        if(propHands.RpTrack(me.Address) && propHands.RpTrack(who) && scene.FeedReach(held.P.Id, who) is { } spot) propDoings.RpUpTo(spot, RpSide(with), Now, spot); else Now();
     }
 
     /// <summary>Another sip, another puff: one of them, or for as long as the mouse is held down.</summary>
@@ -57,7 +57,7 @@ public sealed partial class Plugin {
         if(fed.Yes) PluginTip.Show(RpName(item.P.Type), null, (drink ? "Tip it" : "Another puff", "Hold LMB"), ("Enough", "RMB"));
         else PluginTip.Show(RpName(item.P.Type), $"Waiting for {RpFirstName((nint)fed.To)} to say yes.", ("Never mind", "RMB"));
         if(ImGui.IsMouseClicked(ImGuiMouseButton.Left)) RpFeedMore(item, true);
-        else if(ImGui.IsMouseClicked(ImGuiMouseButton.Right)) RpStopIt(item);
+        else if(ImGui.IsMouseClicked(ImGuiMouseButton.Right)) propDoings.RpStopIt(item);
     }
 
     // ---- had

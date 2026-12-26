@@ -24,7 +24,7 @@ internal sealed class PropSteam(SmokeAir air) {
 
     /// <summary>How much something steams, 0 to 1.</summary>
     private static float Steams(Prop p) {
-        if(p.Heat <= .3f || p.Rig.Kind != "drink" || p.Fill < .03f || p.IceOn && !RpFluffy(p)) return 0;
+        if(p.Heat <= .3f || p.Rig.Kind != "drink" || p.Fill < .03f || p.IceOn && !PropDoings.RpFluffy(p)) return 0;
         var much = Math.Clamp((p.Heat - .3f) / .5f, 0, 1);
         if(p.Rig.Spout.Length == 3) return much * .55f;
         // (cream keeps it in, a lid most of it, froth some)

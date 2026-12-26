@@ -21,8 +21,8 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The menu: its shelves, and what's on the one that's picked. The one clicked, and how it's to be made.</summary>
-    private (RpRecipes.Recipe R, RpMakeHow How)? RpDrawMenu(float em) {
-        (RpRecipes.Recipe R, RpMakeHow How)? picked = null;
+    private (RpRecipes.Recipe R, Bartending.RpMakeHow How)? RpDrawMenu(float em) {
+        (RpRecipes.Recipe R, Bartending.RpMakeHow How)? picked = null;
         var wide = 9.4f * em;
         ImGui.SetNextItemWidth(4 * wide);
         ImGui.InputTextWithHint("##rplook", "Search all drinks", ref rpLooksFor, 32);
@@ -45,11 +45,11 @@ public sealed partial class Plugin {
                 if(ImGui.IsItemHovered()) PluginTip.Text(RpWhatIn(r));
             }
             if(PluginTip.BeginPopup("##rphow")) {
-                void One(string name, RpMakeHow how, string tip) { if(ImGui.Selectable(name, false, ImGuiSelectableFlags.None, new Vector2(11 * em, 0))) picked = (rpPicked!, how); if(ImGui.IsItemHovered()) PluginTip.Text(tip); }
+                void One(string name, Bartending.RpMakeHow how, string tip) { if(ImGui.Selectable(name, false, ImGuiSelectableFlags.None, new Vector2(11 * em, 0))) picked = (rpPicked!, how); if(ImGui.IsItemHovered()) PluginTip.Text(tip); }
                 if(rpPicked != null) {
-                    One("Make in hand", RpMakeHow.InHand, "The glass in one hand, your other hand pours everything in.");
-                    One("Place and make", RpMakeHow.Placed, "Click where the glass goes, then everything's poured in there.");
-                    One("Already made", RpMakeHow.Ready, "The finished drink in your hand.");
+                    One("Make in hand", Bartending.RpMakeHow.InHand, "The glass in one hand, your other hand pours everything in.");
+                    One("Place and make", Bartending.RpMakeHow.Placed, "Click where the glass goes, then everything's poured in there.");
+                    One("Already made", Bartending.RpMakeHow.Ready, "The finished drink in your hand.");
                 }
                 PluginTip.EndPopup();
             }
@@ -139,32 +139,32 @@ public sealed partial class Plugin {
     /// <summary>All it can have on it, each on or off.</summary>
     private void RpDrawTops(RpItem item) {
         var (can, on) = (GlassTops.Can(item.P.Rig), RpTopsOn(item.P));
-        foreach(var (top, word, _) in RpTopNames) {
+        foreach(var (top, word, _) in Bartending.RpTopNames) {
             if((can & top) == 0) continue;
             var has = (on & top) != 0;
-            if(UiToggle(word, ref has)) RpDress(item, top, has);
+            if(UiToggle(word, ref has)) propDoings.RpDress(item, top, has);
         }
     }
 
     /// <summary>What's to be done with a drink that's put down (its menu).</summary>
     private void RpDrinkMore(RpItem item, nint me) {
         var p = item.P;
-        var free = RpHandFor(me, p.Grip.At) >= 0 || RpBarAt(p.Id) != null;
+        var free = RpHandFor(me, p.Grip.At) >= 0 || propDoings.Sips.RpBarAt(p.Id) != null;
         void Line(string name, bool can, Action does) { ImGui.BeginDisabled(!can); if(ImGui.Selectable(name)) does(); ImGui.EndDisabled(); }
         var shut = p.Rig.Cap.Length > 0 || p.Rig.Tab.Length > 0;
         if(shut && !p.Uncapped) Line("Open it", true, () => { if(RpAdopt(item)) props.Scene?.SetCap(p.Id, true); });
         if(p.Rig.Spout.Length == 0) {
-            Line("Sip", free && RpSips(p), () => RpBarSip(item));
-            if(RpBarAt(p.Id) is { Goes: true }) Line("Stop sipping", true, () => RpStopSipping(p.Id));
-            else Line("Keep sipping", free && RpSips(p), () => RpBarSip(item, true));
+            Line("Sip", free && BarSips.RpSips(p), () => propDoings.Sips.RpBarSip(item));
+            if(propDoings.Sips.RpBarAt(p.Id) is { Goes: true }) Line("Stop sipping", true, () => propDoings.Sips.RpStopSipping(p.Id));
+            else Line("Keep sipping", free && BarSips.RpSips(p), () => propDoings.Sips.RpBarSip(item, true));
         }
-        if(RpBarAt(p.Id) != null) Line("Hand off it", true, RpBarEnd); else Line("Hand on it", free, () => RpBarSip(item, only: true));
+        if(propDoings.Sips.RpBarAt(p.Id) != null) Line("Hand off it", true, propDoings.Sips.RpBarEnd); else Line("Hand on it", free, () => propDoings.Sips.RpBarSip(item, only: true));
         if(!p.Rig.Can && !shut && p.Rig.Spout.Length == 0) {
-            Line("Stir it", p.Fill > 0, () => { if(RpAdopt(item)) RpStir(item); });
-            if(ImGui.BeginMenu("Add")) { if(RpDrawAdd(ImGui.GetFontSize(), out var slowly, true) is { } thing && RpAdopt(item)) RpAdd(item, thing, slowly); ImGui.EndMenu(); }
+            Line("Stir it", p.Fill > 0, () => { if(RpAdopt(item)) propDoings.RpStir(item); });
+            if(ImGui.BeginMenu("Add")) { if(RpDrawAdd(ImGui.GetFontSize(), out var slowly, true) is { } thing && RpAdopt(item)) propDoings.Drinks.RpAdd(item, thing, slowly); ImGui.EndMenu(); }
             if(GlassTops.Can(p.Rig) != 0 && ImGui.BeginMenu("Toppings")) { RpDrawTops(item); ImGui.EndMenu(); }
-            if(RpMakingFor(p.Id)) Line("Stop making it", true, RpMakingEnd);
-            else if(ImGui.BeginMenu("Make a drink")) { if(RpDrawFor(p.Type, ImGui.GetFontSize()) is { } made) RpMakeIn(item, made); ImGui.EndMenu(); }
+            if(propDoings.Drinks.RpMakingFor(p.Id)) Line("Stop making it", true, propDoings.Drinks.RpMakingEnd);
+            else if(ImGui.BeginMenu("Make a drink")) { if(RpDrawFor(p.Type, ImGui.GetFontSize()) is { } made) propDoings.Drinks.RpMakeIn(item, made); ImGui.EndMenu(); }
         }
         // (nothing's poured into a bottle, a pot)
         if(PropScene.PoursOut(p.Rig) && !p.Rig.Can) Line("Fill it up", p.Fill < .98f, () => { if(RpAdopt(item)) props.Scene?.Stock(me, p.Id, p.Capacity, p.Liquid); });

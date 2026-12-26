@@ -379,14 +379,14 @@ public sealed partial class Plugin {
             pair = targets.FindIndex(t => t.Actor == targets[hovered].Actor && t.Zone == other);
         }
         // (something in one hand: the other one alone, not both on them)
-        if(pair >= 0 && config.UseHands && (RpHandFull(0) || RpHandFull(1))) pair = -1;
-        RpFullSay();
+        if(pair >= 0 && config.UseHands && (propDoings.RpHandFull(0) || propDoings.RpHandFull(1))) pair = -1;
+        propDoings.RpFullSay();
         var canAim = hovered >= 0 && press == null && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem);
         if(config.UseHands && config.ShowHandPreview && press == null &&
            !handDown[0] && !handDown[1] && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem))
             UpdateHandPreview(canAim ? targets[hovered] : null, pair >= 0 ? targets[pair] : null, meshVertex, meshHit);
         else StopHandPreview();
-        if(canAim && (handClicked[0] || handClicked[1]) && !RpFullPress(handClicked[1] || (handDown[1] && !handDown[0]) ? 1 : 0)) {
+        if(canAim && (handClicked[0] || handClicked[1]) && !propDoings.RpFullPress(handClicked[1] || (handDown[1] && !handDown[0]) ? 1 : 0)) {
             press = new Press {
                 Target = targets[hovered], StartMouse = mouse, StartTime = now, Pair = pair >= 0 ? targets[pair] : null,
                 Button = handClicked[1] || (handDown[1] && !handDown[0])   // (which hand - kept as the mouse button it's by default)
@@ -844,7 +844,7 @@ public sealed partial class Plugin {
     /// <summary>(A grab only just begun) the other hand slaps what's under the mouse, this one holds on.</summary>
     private void SlapOther(Press p, Target t, int vertex, SurfaceHit hit, double now) {
         var button = SlapSide(p.Button) == 1 ? ImGuiMouseButton.Left : ImGuiMouseButton.Right;
-        if(!RpFullPress(SlapSide(button)) && !TailDragClicked(t, button)) SlapClicked(t, null, button, vertex, hit, false, now);
+        if(!propDoings.RpFullPress(SlapSide(button)) && !TailDragClicked(t, button)) SlapClicked(t, null, button, vertex, hit, false, now);
     }
 
     /// <summary>A click: a slap - now, or as soon as that hand's last one has landed.</summary>
@@ -883,7 +883,7 @@ public sealed partial class Plugin {
     private bool SlapStillMeant(SlapQueue.Click click) {
         if(!SlapAllowed(click.Target) || click.By != (SelfActor()?.Address ?? 0)) return false;
         for(var side = 0; side < 2; side++)
-            if(click.Needs(side) && (press is { Grabbing: true } p && (p.Pair != null || SlapSide(p.Button) == side) || RpHandFull(side) || phoneUp && PhoneHandSide == side ||
+            if(click.Needs(side) && (press is { Grabbing: true } p && (p.Pair != null || SlapSide(p.Button) == side) || propDoings.RpHandFull(side) || phoneUp && PhoneHandSide == side ||
                hands[side] is { Slap: false, Releasing: false } holds && holds != click.Had(side))) return false;
         return true;
     }

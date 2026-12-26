@@ -10,18 +10,18 @@ namespace GrabbySlappy;
 
 // At a bar: up to what stands there before something's done with it, a sip and back down on its spot with the hand left on it, more of
 // something poured in out of its own bottle, and what's in a hand set down where you click with the grab key.
-public sealed partial class Plugin {
+internal sealed partial class PropDoings {
     // ---- up to it first (the steps are SurfaceBody.cs's: only how it's drawn, and you stay there till you walk off)
 
     private (Vector3 At, int Side, Action Does, double Since, bool Went, Vector3? Hand)? rpStep;
-    private bool RpOnWay => rpStep != null;
+    internal bool RpOnWay => rpStep != null;
 
     /// <summary>Does that hand get there from where you are?</summary>
     private bool RpArmGets(nint me, int side, Vector3 at, float share = .80f) =>
-        propHands.RpTrack(me) && propHands.RpArmOf(me, side) is { } arm && LeanArm(me, side, arm) is { } b && Vector3.Distance(at, b.Shoulder) <= share * arm.Length * b.Scale;
+        propHands.RpTrack(me) && propHands.RpArmOf(me, side) is { } arm && surfaces.Arm(me, side, arm) is { } b && Vector3.Distance(at, b.Shoulder) <= share * arm.Length * b.Scale;
 
     /// <summary>hand: where that wrist's to be for it, if that's not just over it (a bottle's beside the glass it's poured into, not above it).</summary>
-    private void RpUpTo(Vector3 at, int side, Action does, Vector3? hand = null) {
+    internal void RpUpTo(Vector3 at, int side, Action does, Vector3? hand = null) {
         if(SelfActor() is not { } me || !config.GrabObjects || standing.StayOff || side is not (0 or 1) || (hand is { } there ? RpArmGets(me.Address, side, there, .90f) : RpArmGets(me.Address, side, at + Vector3.UnitY * .18f))) { rpStep = null; does(); return; }
         rpStep = (at, side, does, clock.Elapsed.TotalSeconds, false, hand);
     }
@@ -31,10 +31,10 @@ public sealed partial class Plugin {
         if(rpStep is not { } step) return;
         if(SelfActor() is not { } me || !Root(me.Address, out var rootAt, out var rootTurn, out var rootScale)) { rpStep = null; return; }
         var waited = clock.Elapsed.TotalSeconds - step.Since;
-        leanLooks = Environment.TickCount64;                 // (the body's read, what stands there's looked at)
+        surfaces.Look();                 // (the body's read, what stands there's looked at)
         if(step.Hand is { } to) standing.Reaches(me.Address, step.Side, to);
         if(!step.Went) {
-            if(GameGui.WorldToScreen(step.At, out var on)) { overlay.Show(OverlayLayer.Surface, new SurfaceWish(SurfaceUv(on), .05f, step.At, leanLooks, OverlayView())); LeanLookWide(me.Address, step.At); }
+            if(GameGui.WorldToScreen(step.At, out var on)) surfaces.LookWide(me.Address, step.At, on);
             var known = standing.Known(me.Address);
             if(waited < .22 || !known && waited < 1) return;
             if(!known || !standing.Free(me.Address)) { rpStep = null; step.Does(); return; }
@@ -50,17 +50,20 @@ public sealed partial class Plugin {
         rpStep = null;
         step.Does();
     }
+}
 
+internal sealed class BarSips(PropDoings propDoings, Props props, PropHands propHands, Grips grips, PropDoings.Placed placed, PropDoings.Surfaces surfaces) {
+    private StandingBody standing => surfaces.Body();
     // ---- a sip of what stands there: taken up, drunk from, down again on the same spot, the hand left round it
 
     private sealed class BarSip { public long Id; public int Side, Stage, Tries; public Vector3 At; public float Yaw; public double Since, Next; public bool Goes, Only; public LeanHand? Hand; public Vector3 Wrist; }
     private BarSip? rpBar;
 
-    private (bool Resting, bool Goes)? RpBarAt(long id) => rpBar is { } bar && bar.Id == id ? (bar.Stage == 5, bar.Goes) : null;
-    private RpItem? RpBarHeld(int side) => rpBar is { } bar && bar.Side == side && props.Find(bar.Id, out var item) && !item.Going ? item : null;
+    internal (bool Resting, bool Goes)? RpBarAt(long id) => rpBar is { } bar && bar.Id == id ? (bar.Stage == 5, bar.Goes) : null;
+    internal RpItem? RpBarHeld(int side) => rpBar is { } bar && bar.Side == side && props.Find(bar.Id, out var item) && !item.Going ? item : null;
 
     /// <summary>The hand may come back to this grip, if the glass is still there and nothing else has taken its place.</summary>
-    private Func<bool>? RpBarReturn(int side) {
+    internal Func<bool>? RpBarReturn(int side) {
         if(rpBar is not { Stage: 5 } bar || bar.Side != side) return null;
         var grip = props.Find(bar.Id, out var held) ? held.P.AsGripped : null;
         return () => {
@@ -72,7 +75,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Finish this sip and leave the hand on the glass.</summary>
-    private bool RpStopSipping(long id) {
+    internal bool RpStopSipping(long id) {
         if(rpBar is not { Goes: true } bar || bar.Id != id) return false;
         bar.Goes = false;
         return true;
@@ -81,61 +84,61 @@ public sealed partial class Plugin {
     internal static bool RpSips(Prop p) => p.Rig.Kind == "drink" && p.Rig.Spout.Length == 0 && p.Fill > .001f;
 
     /// <summary>goes: one sip after another by itself, now and then. only: just the hand on it.</summary>
-    private void RpBarSip(RpItem item, bool goes = false, bool only = false) {
+    internal void RpBarSip(RpItem item, bool goes = false, bool only = false) {
         if(SelfActor() is not { } me) return;
         propDoings.Say(string.Empty);
         // (the hand that's on it already: that one)
         if(rpBar is { } had && had.Id == item.P.Id && had.Stage == 5) { (had.Goes, had.Next) = (goes, 0); if(!only) (had.Stage, had.Since) = (1, clock.Elapsed.TotalSeconds); return; }
-        var side = RpHandFor(me.Address, item.P.Grip.At);
+        var side = placed.HandFor(me.Address, item.P.Grip.At);
         if(side < 0) { propDoings.Say("Your hands are full."); return; }
-        if(!RpAdopt(item)) return;
+        if(!placed.Adopt(item)) return;
         RpBarEnd();
         rpBar = new BarSip { Id = item.P.Id, Side = side, At = item.P.PutAt, Yaw = item.P.PutYaw, Since = clock.Elapsed.TotalSeconds, Goes = goes, Only = only };
     }
 
     /// <summary>The hand off it.</summary>
-    private void RpBarEnd() {
-        if(rpBar is { } bar && SelfActor() is { } me && leans.TryGetValue((me.Address, bar.Side), out var lean) && lean.Bar == bar.Id) lean.Going = true;
+    internal void RpBarEnd() {
+        if(rpBar is { } bar && SelfActor() is { } me && surfaces.On(me.Address, bar.Side) is { } lean && lean.Bar == bar.Id) lean.Going = true;
         if(rpBar is { } over && props.Find(over.Id, out var item)) { item.P.GoesBack = false; if(item.P.Placed) item.P.AsGripped = null; }
         rpBar = null;
     }
 
     /// <summary>A hand wanted for something else: off what it's on.</summary>
-    private void RpHandOff(nint me, int side) {
-        LeanRemember(me, side);
-        if(leans.TryGetValue((me, side), out var lean)) lean.Going = true;
+    internal void RpHandOff(nint me, int side) {
+        surfaces.Remember(me, side);
+        if(surfaces.On(me, side) is { } lean) lean.Going = true;
         if(rpBar is { } bar && bar.Side == side) RpBarEnd();
     }
 
     /// <summary>A click on an old bubble doesn't take up a glass the hand has since let go of.</summary>
-    private Action RpBarPickup(RpItem item) {
+    internal Action RpBarPickup(RpItem item) {
         var then = rpBar;
         return () => { if(rpBar == then) RpBarTake(item); };
     }
 
     /// <summary>Taken up for good, in the grip it's in.</summary>
-    private void RpBarTake(RpItem item) {
+    internal void RpBarTake(RpItem item) {
         if(rpBar is not { } bar || bar.Id != item.P.Id || !item.P.Placed) return;
-        RpTakeUp(item, bar.Side, true);
+        placed.TakeUp(item, bar.Side, true);
         if(item.P.Placed) return;
         item.P.GoesBack = false;
-        if(leans.TryGetValue(((nint)item.P.Owner, bar.Side), out var lean) && lean.Bar == bar.Id) lean.Going = true;
+        if(surfaces.On((nint)item.P.Owner, bar.Side) is { } lean && lean.Bar == bar.Id) lean.Going = true;
         rpBar = null;
     }
 
     /// <summary>A hand round what stands there. False: not yet, or it doesn't get there.</summary>
     private bool RpBarHand(nint me, RpItem item, int side) {
-        if(!propHands.RpTrack(me) || propHands.RpArmOf(me, side) is not { } arm || !LeanCan(me, side) || !Root(me, out var rootAt, out var rootTurn, out _)) return false;
+        if(!propHands.RpTrack(me) || propHands.RpArmOf(me, side) is not { } arm || !surfaces.Can(me, side) || !Root(me, out var rootAt, out var rootTurn, out _)) return false;
         var p = item.P;
         var at = p.Grip.At;
         var out_ = SafeNormal(new Vector3(rootAt.X - at.X, 0, rootAt.Z - at.Z), Vector3.Transform(-Vector3.UnitZ, rootTurn));
         var spot = new LeanSpot(at, out_, Array.Empty<Vector3>(), Array.Empty<Vector3>(), RpRound(p), Vector3.UnitY) { Seen = at, Keep = standing.Keep(me, at), Upright = true };
         var lean = new LeanHand { Bar = p.Id };
-        if(!LeanPut(me, side, arm, lean, spot)) return false;
+        if(!surfaces.Put(me, side, arm, lean, spot)) return false;
         // (which way round it is in that hand: taken up, it's to stay so)
         p.AsGripped = RpRollIn(lean.Fingers, p.Grip.Turn);
         grips.Ready(RpCupHow(p), arm.Form!, arm.HandLength * arm.WorldScale, p.Size, p.Rig.Anchor.Z);
-        leans[(me, side)] = lean;
+        surfaces.Rest(me, side, lean);
         return true;
     }
 
@@ -152,15 +155,15 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(The UI, every frame) one thing after the other.</summary>
-    private void RpBarOn() {
+    internal void RpBarOn() {
         if(rpBar is not { } bar) return;
         if(SelfActor() is not { } me || props.Scene is not { } scene || !props.Find(bar.Id, out var item) || item.Going || item.From.Length > 0) { RpBarEnd(); return; }
         var p = item.P;
         var now = clock.Elapsed.TotalSeconds;
         var waited = now - bar.Since;
-        leanLooks = Math.Max(leanLooks, Environment.TickCount64 - (bar.Stage is 0 or 4 ? 0 : 1000));
+        surfaces.LookedAt(Environment.TickCount64 - (bar.Stage is 0 or 4 ? 0 : 1000));
         void To(int stage) => (bar.Stage, bar.Since, bar.Tries) = (stage, now, 0);
-        leans.TryGetValue((me.Address, bar.Side), out var lean);
+        var lean = surfaces.On(me.Address, bar.Side);
         var on = lean is { Going: false } && lean.Bar == bar.Id;
         var arm = propHands.RpArmOf(me.Address, bar.Side);
         // (only had up for it: held from where it stands, and they stay leant to that)
@@ -178,11 +181,11 @@ public sealed partial class Plugin {
                 // (in the grip it's in: how, known by now - else as any is)
                 if(on && arm is { Form: { } form } ready && !grips.Ready(RpCupHow(p), form, ready.HandLength * ready.WorldScale, p.Size, p.Rig.Anchor.Z) && waited < 1.5) break;
                 if(on) (bar.Hand, lean!.Going) = (lean, true);
-                if(on || waited > .05) { RpTakeUp(item, bar.Side, on); if(p.Placed && ++bar.Tries > 4) To(9); else if(!p.Placed) To(2); }
+                if(on || waited > .05) { placed.TakeUp(item, bar.Side, on); if(p.Placed && ++bar.Tries > 4) To(9); else if(!p.Placed) To(2); }
                 break;
             case 2:                                          // drunk from
                 if(p.Side == null) { To(9); break; }
-                if(!p.Busy && item.Way.Over >= 1 && arm is { Weight: > .9f } || waited > 2) { RpDo(item, Use.Sip); To(3); }
+                if(!p.Busy && item.Way.Over >= 1 && arm is { Weight: > .9f } || waited > 2) { propDoings.RpDo(item, Use.Sip); To(3); }
                 break;
             case 3:                                          // down again
                 if(p.Busy || waited < .1) break;
@@ -193,7 +196,7 @@ public sealed partial class Plugin {
             case 4:                                          // and the hand stays
                 if(!p.Placed) { if(waited > 4) To(9); break; }
                 // (the very same grip as before, not another found for it)
-                if(!on && bar.Hand is { } same && p.AsGripped != null && LeanCan(me.Address, bar.Side)) { (same.Going, same.GoneFor, same.FarFor) = (false, 0, 0); leans[(me.Address, bar.Side)] = same; bar.Hand = null; on = true; }
+                if(!on && bar.Hand is { } same && p.AsGripped != null && surfaces.Can(me.Address, bar.Side)) { (same.Going, same.GoneFor, same.FarFor) = (false, 0, 0); surfaces.Rest(me.Address, bar.Side, same); bar.Hand = null; on = true; }
                 if(on || RpBarHand(me.Address, item, bar.Side)) { To(5); bar.Next = now + 9 + 16 * Random.Shared.NextDouble(); }
                 else if(waited > 2.2) To(9);
                 break;
@@ -205,7 +208,9 @@ public sealed partial class Plugin {
             default: RpBarEnd(); break;
         }
     }
+}
 
+internal sealed partial class Bartending {
     // ---- some more of something: out of its bottle, by the other hand
 
     /// <summary>Something to go in a glass: for as long as it was pressed, that much of it.</summary>
@@ -234,7 +239,7 @@ public sealed partial class Plugin {
         _ => "rp_juice",
     };
 
-    private void RpAdd(RpItem into, string thing, bool slowly) {
+    internal void RpAdd(RpItem into, string thing, bool slowly) {
         if(SelfActor() is not { } me || props.Scene is not { } scene) return;
         propDoings.Say(string.Empty);
         if(into.P.Fill >= .995f) { propDoings.Say("It's full."); return; }
@@ -269,19 +274,19 @@ public sealed partial class Plugin {
             else rpAddNow = null;
         }
         // (its bottle: poured till that much is in, however long it took to get there)
-        if(rpAddPours is not { } pours || propWaits.Together == pours.From || RpOnWay) return;
+        if(rpAddPours is not { } pours || propWaits.Together == pours.From || propDoings.RpOnWay) return;
         if(props.Find(pours.From, out var from) && !from.Going && scene.Doing(pours.From) is { Action: Use.Pour }) { scene.PourUpto(pours.From, pours.Pressed ? float.PositiveInfinity : pours.Ml); pours.In = scene.PouredMl(pours.From); return; }
         rpAddPours = null;
         // (it ran out before that: another one)
         if(from is { P.Ml: < 1 } && pours.Ml - pours.In > 2) { pours.Ml -= pours.In; pours.Had += pours.In; pours.In = 0; pours.From = 0; rpAdds.Enqueue(pours); }
     }
     internal static void RpAddSays(string much, string what) => PluginTip.Show(much, what);
-    private int RpAddHand(nint me, RpItem into) => into.P.Side is { } hand ? propDoings.FreeHand(me, 1 - RpSide(hand)) ? 1 - RpSide(hand) : -1 : RpHandFor(me, into.P.Grip.At);
+    private int RpAddHand(nint me, RpItem into) => into.P.Side is { } hand ? propDoings.FreeHand(me, 1 - RpSide(hand)) ? 1 - RpSide(hand) : -1 : placed.HandFor(me, into.P.Grip.At);
 
     /// <summary>(The UI, every frame) the next of them, once the last's put away.</summary>
-    private void RpAddOn(float dt) {
+    internal void RpAddOn(float dt) {
         if(rpAddNow != null || rpAddPours != null) { if(SelfActor() is { } self && props.Scene is { } on) RpAddHolds(self.Address, on, dt); else rpAddNow = rpAddPours = null; }
-        if(rpAdds.Count == 0 || propWaits.Together != null || RpOnWay || rpAddPours != null) return;
+        if(rpAdds.Count == 0 || propWaits.Together != null || propDoings.RpOnWay || rpAddPours != null) return;
         if(SelfActor() is not { } me || props.Scene is not { } scene) { rpAdds.Clear(); return; }
         if(props.All.Any(i => i.Lent && i.P.Owner == me.Address)) return;
         var add = rpAdds.Peek();
@@ -293,17 +298,17 @@ public sealed partial class Plugin {
 
     private float rpPourMl;                                  // (how much of it the next one lent pours)
 
-    private bool RpAddingFrom(long id) => rpAddPours?.From == id;
+    internal bool RpAddingFrom(long id) => rpAddPours?.From == id;
 
     /// <summary>A bottle lent for a recipe pours a set amount. For a press, how much is decided as it goes.</summary>
-    private (bool Fast, bool Hold, float Ml) RpPourFor(long from, Prop into) =>
+    internal (bool Fast, bool Hold, float Ml) RpPourFor(long from, Prop into) =>
         rpAddPours is { } add && add.From == from ? (RpAddRuns(into, add.Slowly) > PropScene.Runs, true, 0f) : (rpPourMl > 90, false, rpPourMl);
 
     /// <summary>So much of something out of its bottle, by the hand that's free. add: as much as it's pressed for. No hand for it: it's in there all the same.</summary>
     private void RpPourSome(nint me, PropScene scene, RpItem into, string thing, float ml, bool slowly, RpAdding? add = null) {
         var side = RpAddHand(me, into);
-        if(side < 0 || into.P.Placed && !RpAdopt(into)) { scene.AddTo(me, into.P.Id, thing, ml, slowly); return; }
-        RpHandOff(me, side);
+        if(side < 0 || into.P.Placed && !placed.Adopt(into)) { scene.AddTo(me, into.P.Id, thing, ml, slowly); return; }
+        propDoings.Sips.RpHandOff(me, side);
         if(propDoings.Equip(me, side, RpComesIn(thing), ml > 60 || add != null ? .95f : .7f) is not { } from) { scene.AddTo(me, into.P.Id, thing, ml, slowly); return; }
         from.Lent = true;
         from.Has = thing;
@@ -313,14 +318,16 @@ public sealed partial class Plugin {
         if(add != null) (add.From, rpAddPours) = (from.P.Id, add);
         propWaits.Models(from.P.Id, Use.Pour, into.P.Id, clock.Elapsed.TotalSeconds);
     }
+}
 
+public sealed partial class Plugin {
     // ---- the grab key, and a click where it's to stand
 
     private long rpGrabPlaceAt;                              // (being shown there now)
 
     /// <summary>(The grab key held, nobody under the mouse) what's in a hand shown where it'd stand; that hand's button: put there. False: nothing of the kind.</summary>
     private bool RpPlaceByGrab(Vector2 mouse) {
-        if(props.Scene is not { } scene || rpPlacing != 0 || RpOnWay || SelfActor() is not { } me || !Root(me.Address, out var rootAt, out _, out _)) return false;
+        if(props.Scene is not { } scene || rpPlacing != 0 || propDoings.RpOnWay || SelfActor() is not { } me || !Root(me.Address, out var rootAt, out _, out _)) return false;
         RpItem? In(int side) => props.Has(me.Address, side) is { Lent: false, P: { Busy: false, Pack: null } } item && item.P.Rig.Kind is not ("rope" or "hose") ? item : null;
         var clicked = handClicked[1] ? 1 : handClicked[0] ? 0 : -1;
         var item = clicked >= 0 ? In(clicked) : In(1) ?? In(0);
@@ -339,27 +346,31 @@ public sealed partial class Plugin {
         if(clicked < 0) return true;
         if(!near) { propDoings.Say("Too far away. Step closer."); return true; }
         propDoings.Say(string.Empty);
-        RpUpTo(spot, clicked, () => { if(!scene.Place(me.Address, p.Id, spot, yaw)) propDoings.Say(scene.Reason); });
+        propDoings.RpUpTo(spot, clicked, () => { if(!scene.Place(me.Address, p.Id, spot, yaw)) propDoings.Say(scene.Reason); });
         return true;
     }
+}
 
+internal sealed partial class PropDoings {
     /// <summary>There's a prop in that hand of yours: it neither grabs nor slaps anyone.</summary>
-    private bool RpHandFull(int side) => props.Scene != null && SelfActor() is { } me && props.Has(me.Address, side) != null;
+    internal bool RpHandFull(int side) => props.Scene != null && SelfActor() is { } me && props.Has(me.Address, side) != null;
 
     private long rpFullAt;
     private int rpFullSide;
 
     /// <summary>(As a press begins) whether that hand can't for what's in it: said by the mouse for a moment.</summary>
-    private bool RpFullPress(int side) {
+    internal bool RpFullPress(int side) {
         if(!config.UseHands || !RpHandFull(side)) return false;
         (rpFullAt, rpFullSide) = (Environment.TickCount64, side);
         return true;
     }
 
-    private void RpFullSay() {
+    internal void RpFullSay() {
         if(Environment.TickCount64 - rpFullAt < 1600) PluginTip.Text($"Your {(rpFullSide == 0 ? "left" : "right")} hand is full.");
     }
+}
 
+public sealed partial class Plugin {
     /// <summary>That hand's on someone: what's in it is out of the way till it's back.</summary>
     private bool RpStowed(nint who, int side) {
         var held = SelfActor()?.Address == who ? hands : RemoteFor(who)?.Hands;

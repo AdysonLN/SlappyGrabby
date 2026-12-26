@@ -337,7 +337,7 @@ internal static unsafe class Program {
     }
 
     private static void Packs() {
-        Do("RpTakeOne", me, 0);
+        Do("propDoings.RpTakeOne", me, 0);
         See("a pack, brought", All());
         WaitForModels(Items[1], "TakeOne", Items[0]);
         Frames(20);
@@ -447,7 +447,7 @@ internal static unsafe class Program {
         Taken(me, 0, "rp_cup");
         on.Add(ConditionFlag.BetweenAreas);
         ui();
-        Do("PutPropsAway", true);
+        Do("propDoings.PutPropsAway", true);
         on.Clear();
         ui();
         See("between zones, put away on the way", All());
@@ -511,7 +511,7 @@ internal static unsafe class Program {
         static (string? Action, long Target) Doing(object item) =>
             Tell<ITuple?>("Doing", Id(item)) is { } job ? (job[0]?.ToString(), (long)job[2]!) : default;
 
-        Do("RpTakeOne", me, 0);
+        Do("propDoings.RpTakeOne", me, 0);
         if(Items is not [var pack, var one]) { Check(false, "pack, a cigarette in it", All()); Clear(); return; }
         Model(pack, 248);
         After(.5);
@@ -521,13 +521,13 @@ internal static unsafe class Program {
         Check(Doing(one) == ("TakeOne", Id(pack)), "pack, both there");
         Clear();
 
-        Do("RpTakeOne", me, 0);
-        Do("RpClearHand", me, 1);
+        Do("propDoings.RpTakeOne", me, 0);
+        Do("propDoings.RpClearHand", me, 1);
         Check(Items is [var left] && Of(P(left), "Pack") == null && Do("LeanWanted", me, 1).Gave is false, "phone takes the pack's hand, no wait left");
         Clear();
 
         var cigar = Taken(me, 0, "rp_cigar");
-        Do("RpUseIt", cigar, puff, 0);
+        Do("propDoings.RpUseIt", cigar, puff, 0);
         if(Items is not [_, var cutter]) { Check(false, "cigar, a cutter lent", All()); Clear(); return; }
         Model(cutter, 248);
         After(3);
@@ -550,13 +550,13 @@ internal static unsafe class Program {
         Clear();
 
         var smoke = Taken(me, 0, "rp_cigarette");
-        Do("RpUseIt", smoke, puff, 0);
+        Do("propDoings.RpUseIt", smoke, puff, 0);
         After(3);
         Check(Doing(smoke).Action == null, "lighter, still waiting without a model");
         After(.5);
         Check(Doing(smoke).Action == "LightUp", "lighter, starts after three seconds");
         After(2.5);
-        Do("RpStopIt", smoke);
+        Do("propDoings.RpStopIt", smoke);
         After(5);
         Check((bool)Of(P(smoke), "Lit")! && Doing(smoke).Action == null, "stopped after lighting, no puff");
         Clear();

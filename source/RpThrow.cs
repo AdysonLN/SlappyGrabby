@@ -36,7 +36,7 @@ public sealed partial class Plugin {
     /// <summary>One out of that six, to be thrown. False: none to be had, or no hand for it.</summary>
     private bool RpSixNext(RpItem six) {
         if(six.P is not { Rig.Kind: "crate", Count: > 0, Side: { } with } || SelfActor() is not { } me || !propDoings.FreeHand(me.Address, 1 - RpSide(with))) return false;
-        rpSix = RpTakeFrom(six, 1 - RpSide(with)) && propWaits.Together is { } next ? (six.P.Id, next) : default;
+        rpSix = propDoings.RpTakeFrom(six, 1 - RpSide(with)) && propWaits.Together is { } next ? (six.P.Id, next) : default;
         return true;
     }
     /// <summary>It's out, and in the hand: aimed with.</summary>

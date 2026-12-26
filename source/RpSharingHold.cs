@@ -30,7 +30,7 @@ public sealed partial class Plugin {
                 // (a stem: round the bowl over it. A neck: the neck. A handle: the cup, on its other side. Anything else: as high as it goes)
                 var high = held.Kind == RpHoldKind.Pinch && held.OverX == 0 && rig.Cap.Length == 0 ? MathF.Max(at.Z, rig.Rim[2] - .032f) : rig.Cap.Length > 0 ? MathF.Min(at.Z + .105f, rig.Rim[2] - .035f) : MathF.Min(at.Z + .030f, MathF.Max(at.Z, rig.Rim[2] - .036f));
                 at.Z = high;
-                return (at, Vector3.UnitZ, new RpHow(RpHoldKind.Wrap, Math.Clamp(RpRound(p, high) / p.Size, .010f, .044f), Second: true));
+                return (at, Vector3.UnitZ, new RpHow(RpHoldKind.Wrap, Math.Clamp(BarSips.RpRound(p, high) / p.Size, .010f, .044f), Second: true));
             }
             case "crate": at.X -= .040f; return (at, Vector3.UnitX, how);
         }

@@ -13,9 +13,9 @@ namespace GrabbySlappy;
 
 // Beer, cigars, matches, sweets, a hookah, a bong - what's asked of the plugin for them: the thing that's needed for another put in the
 // free hand for as long as it takes, one thing done after the other, what's put down used where it stands, and pairs told of it.
-public sealed partial class Plugin {
+internal sealed partial class PropDoings {
     // ---- something done with two of them, as soon as both are there to be seen
-    private bool RpHeldAs(nint me, Func<Prop, bool> right, out RpItem item) {
+    internal bool RpHeldAs(nint me, Func<Prop, bool> right, out RpItem item) {
         for(var side = 1; side >= 0; side--) if(props.Has(me, side) is { } had && right(had.P)) { item = had; return true; }
         item = null!;
         return false;
@@ -27,27 +27,27 @@ public sealed partial class Plugin {
     private bool RpWith(RpItem one, Use use, string lends, Func<Prop, bool> right) {
         if(SelfActor() is not { } me || props.Scene == null) return false;
         if(RpHeldAs(me.Address, p => p.Id != one.P.Id && right(p), out var had)) { RpDo(one, use, had.P.Id); return true; }
-        foreach(var side in RpHandsBy(me.Address)) {
-            if(!propDoings.FreeHand(me.Address, side)) continue;
-            if(propDoings.Equip(me.Address, side, lends, 0) is not { } lent) return false;
+        foreach(var side in surfaces.HandsBy(me.Address)) {
+            if(!FreeHand(me.Address, side)) continue;
+            if(Equip(me.Address, side, lends, 0) is not { } lent) return false;
             lent.Lent = true;
             propWaits.Models(one.P.Id, use, lent.P.Id, clock.Elapsed.TotalSeconds);
             return true;
         }
-        propDoings.Say("Your other hand is full.");
+        Say("Your other hand is full.");
         return false;
     }
 
     /// <summary>One taken out of what's in the other hand, or put down.</summary>
-    private bool RpTakeFrom(RpItem from, int side) {
+    internal bool RpTakeFrom(RpItem from, int side) {
         if(SelfActor() is not { } me || props.Scene is not { } scene) return false;
         var rig = from.P.Rig;
         var hookah = rig.Kind == "hookah";
         var slot = hookah ? PropScene.FreePort(from.P) : 0;
-        if(from.P.Busy) { propDoings.Say("Finish this first."); return false; }
-        if(hookah ? slot < 0 : from.P.Count <= 0) { propDoings.Say(hookah ? "Both hoses are taken." : "It's empty."); return false; }
-        if(!propDoings.FreeHand(me.Address, side)) { propDoings.Say("Your hand is full."); return false; }
-        if(propDoings.Equip(me.Address, side, hookah ? "rp_hose" : RpSmokeOf(rig.Gives), 1) is not { } one) return false;
+        if(from.P.Busy) { Say("Finish this first."); return false; }
+        if(hookah ? slot < 0 : from.P.Count <= 0) { Say(hookah ? "Both hoses are taken." : "It's empty."); return false; }
+        if(!FreeHand(me.Address, side)) { Say("Your hand is full."); return false; }
+        if(Equip(me.Address, side, hookah ? "rp_hose" : others.SmokeOf(rig.Gives), 1) is not { } one) return false;
         // (seen in there first, then taken)
         if(!scene.TuckIn(one.P.Id, from.P.Id, slot)) { props.Remove(one.P.Id); return false; }
         propWaits.Models(one.P.Id, Use.TakeFrom, from.P.Id, clock.Elapsed.TotalSeconds);
@@ -55,7 +55,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The nearest one put down that a hand gets to. Null: none.</summary>
-    private RpItem? RpPlacedNear(nint me, Func<Prop, bool> right) {
+    internal RpItem? RpPlacedNear(nint me, Func<Prop, bool> right) {
         if(!Root(me, out var at, out _, out _)) return null;
         RpItem? best = null;
         var near = 1.35f;
@@ -85,14 +85,14 @@ public sealed partial class Plugin {
                 if(p.Rig.Quartz != 0) RpWith(held, use, "rp_torch", q => q.Rig.Jet.Length == 3);
                 else RpWith(held, use, "rp_lighter", q => q.Rig.Kind == "lighter" || RpBurnsNow(q));
                 return true;
-            case Use.Kindle: if(RpPlacedNear(me.Address, q => q.Rig.Kind == "hookah" && !q.Lit) is { } pipe) RpDo(held, use, pipe.P.Id); else propDoings.Say("Put a hookah down in reach."); return true;
+            case Use.Kindle: if(RpPlacedNear(me.Address, q => q.Rig.Kind == "hookah" && !q.Lit) is { } pipe) RpDo(held, use, pipe.P.Id); else Say("Put a hookah down in reach."); return true;
             case Use.Tap: RpDo(held, use, RpTrayNear(me.Address)?.P.Id ?? 0); return true;
-            case Use.StubOut: if(RpTrayNear(me.Address) is { } tray) RpDo(held, use, tray.P.Id); else { propDoings.Say("No ashtray in reach."); if(p.Rig.Kind == "smoke") scene.SetLit(me.Address, p.Id, false); } return true;
+            case Use.StubOut: if(RpTrayNear(me.Address) is { } tray) RpDo(held, use, tray.P.Id); else { Say("No ashtray in reach."); if(p.Rig.Kind == "smoke") scene.SetLit(me.Address, p.Id, false); } return true;
             case Use.RestOn: RpRest(held); return true;
-            case Use.Toss: RpTossIt(held); return true;
-            case Use.Throw: RpAimThrow(held); return true;
+            case Use.Toss: others.Toss(held); return true;
+            case Use.Throw: others.AimThrow(held); return true;
             case Use.Stir when p.Rig.Kind == "spoon":
-                if(RpHeldAs(me.Address, RpStirs, out var glass) || RpPlacedNear(me.Address, RpStirs) is { } there && (glass = there) != null) RpDo(held, use, glass.P.Id); else propDoings.Say("Hold a drink in the other hand.");
+                if(RpHeldAs(me.Address, RpStirs, out var glass) || RpPlacedNear(me.Address, RpStirs) is { } there && (glass = there) != null) RpDo(held, use, glass.P.Id); else Say("Hold a drink in the other hand.");
                 return true;
             case Use.Stir: RpStir(held); return true;
             default: return false;
@@ -102,39 +102,39 @@ public sealed partial class Plugin {
     internal static bool RpStirs(Prop p) => p.Rig.Kind == "drink" && p.Rig.Cap.Length == 0 && !p.Rig.Can && p.Fill > 0;
 
     /// <summary>Left burning in an ashtray that's put down.</summary>
-    private void RpRest(RpItem held) {
+    internal void RpRest(RpItem held) {
         if(SelfActor() is not { } me || props.Scene is not { } scene) return;
-        if(RpPlacedNear(me.Address, q => q.Rig.Kind == "ashtray") is not { } tray) { propDoings.Say("Put an ashtray down in reach."); return; }
-        if(!scene.RestIn(me.Address, held.P.Id, tray.P.Id)) { propDoings.Say(scene.Reason); return; }
+        if(RpPlacedNear(me.Address, q => q.Rig.Kind == "ashtray") is not { } tray) { Say("Put an ashtray down in reach."); return; }
+        if(!scene.RestIn(me.Address, held.P.Id, tray.P.Id)) { Say(scene.Reason); return; }
         held.Said++;
     }
 
     /// <summary>A drink stirred: with its straw, with a spoon there is or one lent for it - by itself, if there's no hand for that.</summary>
-    private void RpStir(RpItem held) {
+    internal void RpStir(RpItem held) {
         if(SelfActor() is not { } me || props.Scene is not { } scene || held.P.Busy) return;
-        var side = held.P.Side is { } hand ? 1 - RpSide(hand) : RpHandFor(me.Address, held.P.Grip.At);
+        var side = held.P.Side is { } hand ? 1 - RpSide(hand) : placed.HandFor(me.Address, held.P.Grip.At);
         if(RpHeldAs(me.Address, p => p.Rig.Kind == "spoon", out var spoon)) { RpDo(spoon, Use.Stir, held.P.Id); return; }
-        if(side < 0 || !propDoings.FreeHand(me.Address, side)) { scene.StirIt(me.Address, held.P.Id); propDoings.Say("Stirred."); return; }
+        if(side < 0 || !FreeHand(me.Address, side)) { scene.StirIt(me.Address, held.P.Id); Say("Stirred."); return; }
         if(held.P.ByStraw && held.P.Side != null) { RpDo(held, Use.Stir); return; }
-        RpHandOff(me.Address, side);
-        if(propDoings.Equip(me.Address, side, "rp_spoon", 0) is not { } lent) return;
+        Sips.RpHandOff(me.Address, side);
+        if(Equip(me.Address, side, "rp_spoon", 0) is not { } lent) return;
         lent.Lent = true;
         propWaits.Models(lent.P.Id, Use.Stir, held.P.Id, clock.Elapsed.TotalSeconds);
     }
 
     /// <summary>Something put on it, taken off it: by the other hand, if that's free. It stands there: up to it first.</summary>
-    private void RpDress(RpItem held, Top top, bool on) {
+    internal void RpDress(RpItem held, Top top, bool on) {
         if(SelfActor() is not { } me || props.Scene is not { } scene) return;
-        propDoings.Say(string.Empty);
-        if(held.P.Placed && !RpAdopt(held)) return;
+        Say(string.Empty);
+        if(held.P.Placed && !placed.Adopt(held)) return;
         // (ice as you had it last: so the next one comes)
-        if(top == Top.Ice && !RpMakingDrink && config.RpIce != on) { config.RpIce = on; Save(); }
-        var side = held.P.Side is { } hand ? 1 - RpSide(hand) : RpHandFor(me.Address, held.P.Grip.At);
-        if(!on || side < 0 || held.P.Busy || !propDoings.FreeHand(me.Address, side)) { scene.SetTop(me.Address, held.P.Id, top, on); return; }
+        if(top == Top.Ice && !Drinks.RpMakingDrink && config.RpIce != on) { config.RpIce = on; Save(); }
+        var side = held.P.Side is { } hand ? 1 - RpSide(hand) : placed.HandFor(me.Address, held.P.Grip.At);
+        if(!on || side < 0 || held.P.Busy || !FreeHand(me.Address, side)) { scene.SetTop(me.Address, held.P.Id, top, on); return; }
         void Now() {
             if(!scene.Props.ContainsKey(held.P.Id)) return;
-            if(held.P.Placed) RpHandOff(me.Address, side);
-            if(!scene.Start(new Request(me.Address, held.P.Id, Use.Dress, Into: RpHand(side), Top: top, Hold: true))) { if(held.P.Placed) propDoings.Say(scene.Reason); else scene.SetTop(me.Address, held.P.Id, top, true); return; }
+            if(held.P.Placed) Sips.RpHandOff(me.Address, side);
+            if(!scene.Start(new Request(me.Address, held.P.Id, Use.Dress, Into: RpHand(side), Top: top, Hold: true))) { if(held.P.Placed) Say(scene.Reason); else scene.SetTop(me.Address, held.P.Id, top, true); return; }
             held.Said++;
         }
         if(held.P.Placed) RpUpTo(held.P.Grip.At, side, Now); else Now();
@@ -143,15 +143,15 @@ public sealed partial class Plugin {
     /// <summary>What's left hanging on a cigarette burns down with it: a moment on, every frame (the UI).</summary>
     private void RpMoreStep(float dt) {
         RpStepOn();
-        RpSharingStep(dt);
-        if(props.Scene != null) RpTossStep(props.Scene);
-        RpBarOn();
-        RpAddOn(dt);
-        RpMakingOn();
+        others.SharingStep(dt);
+        if(props.Scene != null) others.TossStep(props.Scene);
+        Sips.RpBarOn();
+        Drinks.RpAddOn(dt);
+        Drinks.RpMakingOn();
         if(propWaits.Ready(PropWait.Both, props, propModels) is { } next) {
             var id = next.One.P.Id;
-            var pour = next.Use == Use.Pour ? RpPourFor(id, next.With.P) : default;
-            RpDo(next.One, next.Use, next.With.P.Id, fast: pour.Fast || next.Use == Use.TakeFrom && rpSix.One == id, hold: pour.Hold, ml: pour.Ml);
+            var pour = next.Use == Use.Pour ? Drinks.RpPourFor(id, next.With.P) : default;
+            RpDo(next.One, next.Use, next.With.P.Id, fast: pour.Fast || next.Use == Use.TakeFrom && others.FromSix(id), hold: pour.Hold, ml: pour.Ml);
             if(!next.One.P.Busy && !RpOnWay) { propWaits.Cancel(PropWait.Cut); if(next.Use == Use.TakeFrom) props.Remove(id); }
         }
         if(propWaits.Together == null && propWaits.Idle(PropWait.Cut, props) is { } cigar) {
@@ -173,11 +173,13 @@ public sealed partial class Plugin {
             var far = pipe != null && Vector3.Distance(hose.DrawnAt, pipe.P.World(new Vector3(pipe.P.Rig.Ports[hose.P.Notch][0], pipe.P.Rig.Ports[hose.P.Notch][1], pipe.P.Rig.Ports[hose.P.Notch][2]))) > hose.P.Rig.Chain[2] * hose.P.Size;
             hose.Astray = pipe == null || far && hose.Shown ? hose.Astray + dt : 0;
             if(hose.Astray < (pipe == null ? 2f : .4f)) continue;
-            propDoings.Say(pipe == null ? "The hookah is gone." : "Too far for the hose.");
+            Say(pipe == null ? "The hookah is gone." : "Too far for the hose.");
             props.LetGo(hose.P.Id);
         }
     }
+}
 
+public sealed partial class Plugin {
     // ---- what's put down, used where it is
     /// <summary>What a click on it does, before it's just taken up. Null: only that.</summary>
     private (string Name, Action Does)? RpPlacedFirst(RpItem item, nint me, int free) {
@@ -186,28 +188,32 @@ public sealed partial class Plugin {
         if(p.Rig.Kind == "dartboard") return RpDartsOf(me) > 0 ? ("Take the darts out", () => RpDartsOut(me, free)) : null;
         switch(p.Rig.Kind) {
             case "hookah":
-                if(!p.Lit && RpHeldAs(me, q => q.Rig.Kind == "lighter" || RpBurnsNow(q), out var flame)) return ("Light it", () => RpDo(flame, Use.Kindle, p.Id));
-                if(!p.Lit && free >= 0) return ("Light it", () => RpKindle(item, free));
-                return free >= 0 ? ("Take a hose", () => RpTakeFrom(item, free)) : null;
-            case "crate" or "box" or "matchbox" or "bag": return free >= 0 && p.Count > 0 ? ("Take one", () => RpTakeFrom(item, free)) : null;
+                if(!p.Lit && propDoings.RpHeldAs(me, q => q.Rig.Kind == "lighter" || PropDoings.RpBurnsNow(q), out var flame)) return ("Light it", () => propDoings.RpDo(flame, Use.Kindle, p.Id));
+                if(!p.Lit && free >= 0) return ("Light it", () => propDoings.RpKindle(item, free));
+                return free >= 0 ? ("Take a hose", () => propDoings.RpTakeFrom(item, free)) : null;
+            case "crate" or "box" or "matchbox" or "bag": return free >= 0 && p.Count > 0 ? ("Take one", () => propDoings.RpTakeFrom(item, free)) : null;
             case "ashtray":
-                if(RpHeldAs(me, q => q is { Rig.Kind: "smoke", Lit: true }, out var lit)) return ("Tap the ash off", () => RpDo(lit, Use.Tap, p.Id));
-                if(RpHeldAs(me, q => q.Rig.Kind == "match" && q.Fill < .9f, out var match)) return ("Put it in", () => RpDo(match, Use.StubOut, p.Id));
+                if(propDoings.RpHeldAs(me, q => q is { Rig.Kind: "smoke", Lit: true }, out var lit)) return ("Tap the ash off", () => propDoings.RpDo(lit, Use.Tap, p.Id));
+                if(propDoings.RpHeldAs(me, q => q.Rig.Kind == "match" && q.Fill < .9f, out var match)) return ("Put it in", () => propDoings.RpDo(match, Use.StubOut, p.Id));
                 return null;
-            case "drink" when RpStirs(p) && RpHeldAs(me, q => q.Rig.Kind == "spoon", out var spoon): return ("Stir it", () => RpDo(spoon, Use.Stir, p.Id));
+            case "drink" when PropDoings.RpStirs(p) && propDoings.RpHeldAs(me, q => q.Rig.Kind == "spoon", out var spoon): return ("Stir it", () => propDoings.RpDo(spoon, Use.Stir, p.Id));
             default: return null;
         }
     }
+}
 
+internal sealed partial class PropDoings {
     /// <summary>A hookah's coals lit: a lighter lent for it.</summary>
-    private void RpKindle(RpItem pipe, int side) {
+    internal void RpKindle(RpItem pipe, int side) {
         if(SelfActor() is not { } me) return;
         if(RpHeldAs(me.Address, q => q.Rig.Kind == "lighter" || RpBurnsNow(q), out var flame)) { RpDo(flame, Use.Kindle, pipe.P.Id); return; }
-        if(propDoings.Equip(me.Address, side, "rp_lighter", 0) is not { } lent) return;
+        if(Equip(me.Address, side, "rp_lighter", 0) is not { } lent) return;
         lent.Lent = true;
         propWaits.Models(lent.P.Id, Use.Kindle, pipe.P.Id, clock.Elapsed.TotalSeconds);
     }
+}
 
+public sealed partial class Plugin {
     /// <summary>What else there is on its menu.</summary>
     private void RpPlacedMore(RpItem item, nint me) {
         var p = item.P;
@@ -215,20 +221,20 @@ public sealed partial class Plugin {
         void Line(string name, bool can, Action does) { ImGui.BeginDisabled(!can); if(ImGui.Selectable(name)) does(); ImGui.EndDisabled(); }
         switch(p.Rig.Kind) {
             case "hookah":
-                Line("Take a hose", free >= 0 && PropScene.FreePort(p) >= 0, () => RpTakeFrom(item, free));
-                if(!p.Lit) Line("Light the coals", free >= 0 || RpHeldAs(me, q => q.Rig.Kind == "lighter", out _), () => RpKindle(item, free));
+                Line("Take a hose", free >= 0 && PropScene.FreePort(p) >= 0, () => propDoings.RpTakeFrom(item, free));
+                if(!p.Lit) Line("Light the coals", free >= 0 || propDoings.RpHeldAs(me, q => q.Rig.Kind == "lighter", out _), () => propDoings.RpKindle(item, free));
                 else Line("Put the coals out", true, () => { if(RpAdopt(item)) props.Scene?.SetLit(me, p.Id, false); });
                 break;
             case "crate" or "box" or "matchbox" or "bag":
-                Line("Take one", free >= 0 && p.Count > 0, () => RpTakeFrom(item, free));
+                Line("Take one", free >= 0 && p.Count > 0, () => propDoings.RpTakeFrom(item, free));
                 Line("Fill it up", p.Count < p.Rig.Holds, () => { if(RpAdopt(item)) props.Scene?.Refill(p.Id); });
                 break;
             case "drink": RpDrinkMore(item, me); break;
             case "hoop" or "dartboard": RpStandMenu(item, me); break;
             case "ashtray":
-                var smokes = RpHeldAs(me, q => q.Rig.Kind == "smoke", out var one);
-                Line("Rest it here", smokes, () => RpRest(one));
-                Line("Stub it out", smokes, () => RpDo(one, Use.StubOut, p.Id));
+                var smokes = propDoings.RpHeldAs(me, q => q.Rig.Kind == "smoke", out var one);
+                Line("Rest it here", smokes, () => propDoings.RpRest(one));
+                Line("Stub it out", smokes, () => propDoings.RpDo(one, Use.StubOut, p.Id));
                 Line("Empty it", p.Fill > 0 || p.Ends.Length > 0, () => { if(RpAdopt(item)) props.Scene?.EmptyTray(me, p.Id); });
                 break;
         }

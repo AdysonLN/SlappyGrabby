@@ -4,7 +4,7 @@ using SlappyProps;
 namespace GrabbySlappy;
 
 // One crisp after another, until the bag's empty or it's clicked again.
-public sealed partial class Plugin {
+internal sealed partial class PropDoings {
     /// <summary>A six pack with nothing left in it: away with it, once the last one's out.</summary>
     private void RpSixesGone() {
         if(props.Count == 0) return;

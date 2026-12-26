@@ -172,7 +172,7 @@ public sealed partial class Plugin {
         else if(QuickHeld(me.Address, type) is { } item) QuickPropUse(me.Address, item);
         else if(QuickFreeHand(me.Address) is var hand and >= 0) {
             // (out of a pack, if there's a hand for one - not one that's holding someone)
-            if(type != "rp_cigarette" || HandBusy(1 - hand) || !RpTakeOne(me.Address, hand)) propDoings.Equip(me.Address, hand, type, 1f);
+            if(type != "rp_cigarette" || HandBusy(1 - hand) || !propDoings.RpTakeOne(me.Address, hand)) propDoings.Equip(me.Address, hand, type, 1f);
         } else propDoings.Say("Both hands are full.");
         // (their window's likely shut: said where it's seen)
         if(propDoings.Said.Length > 0) Say("[Slappy & Grabby] " + propDoings.Said);
@@ -188,12 +188,12 @@ public sealed partial class Plugin {
             // (an empty glass does nothing at all: filled again)
             case null: if(prop.Capacity > 0) scene.Stock(me, prop.Id, prop.Capacity, prop.Liquid); break;
             case Use.Pour:
-                foreach(var glass in scene.PourTargets(me, prop.Id)) if(glass.Owner == me) { RpDo(item, Use.Pour, glass.Id); return; }
+                foreach(var glass in scene.PourTargets(me, prop.Id)) if(glass.Owner == me) { propDoings.RpDo(item, Use.Pour, glass.Id); return; }
                 propDoings.Say("Hold an open glass with room in your other hand, or put one down in reach.");
                 break;
             case Use.PutDown: RpTogglePlacing(prop.Id); break;
             // (the rest as their window's buttons and their bubble have it: lit first, a cutter, a match's box in the other hand)
-            case { } use: RpUseIt(item, use, prop.Side is { } hand ? RpSide(hand) : 1); break;
+            case { } use: propDoings.RpUseIt(item, use, prop.Side is { } hand ? RpSide(hand) : 1); break;
         }
     }
 
@@ -203,30 +203,30 @@ public sealed partial class Plugin {
         if(SelfActor() is not { } self || props.Scene is not { } scene) return null;
         var me = self.Address;
         // (one in the lips and one in a hand: the lips' one, or it could never be taken out)
-        var item = RpInMouth(me) is { Going: false, Lent: false } lips && lips.P.Type == type ? lips : QuickHeld(me, type);
+        var item = propDoings.RpInMouth(me) is { Going: false, Lent: false } lips && lips.P.Type == type ? lips : QuickHeld(me, type);
         if(item == null) return null;
         var prop = item.P;
-        if(prop.Rig.Kind == "vape") return propDoings.Auto(item) ? ("Stop auto puff", () => propDoings.AutoSet(item, false)) : ("Start auto puff", () => RpAutoStart(item));
+        if(prop.Rig.Kind == "vape") return propDoings.Auto(item) ? ("Stop auto puff", () => propDoings.AutoSet(item, false)) : ("Start auto puff", () => propDoings.RpAutoStart(item));
         if(type == "rp_lighter") {
-            if(!RpLighterReady(item)) return null;
+            if(!propDoings.RpLighterReady(item)) return null;
             foreach(var one in props.All)
                 if(one.P is { Rig.Kind: "smoke", Lit: false, Busy: false, Placed: false, Pack: null } && !one.Going && one.P.Owner == me)
-                    return ("Light " + RpName(one.P.Type).ToLowerInvariant(), () => RpDo(one, Use.LightUp, prop.Id));
+                    return ("Light " + RpName(one.P.Type).ToLowerInvariant(), () => propDoings.RpDo(one, Use.LightUp, prop.Id));
             return null;
         }
         // (still in its pack, about to be lit or puffed on: let be)
         if(prop.Busy || prop.Pack != null || propWaits.ToPuff(prop.Id) || propWaits.ToLight(prop.Id)) return null;
         if(prop.Rig.Kind == "smoke") {
-            if(!prop.Mouth) return ("Put in lips", () => RpDo(item, Use.ToLips));
+            if(!prop.Mouth) return ("Put in lips", () => propDoings.RpDo(item, Use.ToLips));
             return ("Take out of lips", () => {
-                if(QuickFreeHand(me) is var hand and >= 0) RpDo(item, Use.TakeOut, 0, hand);
+                if(QuickFreeHand(me) is var hand and >= 0) propDoings.RpDo(item, Use.TakeOut, 0, hand);
                 else propDoings.Say("Both hands are full.");
             });
         }
         if(PropScene.PoursOut(prop.Rig))
             foreach(var glass in scene.PourTargets(me, prop.Id))
-                if(glass.Owner == me) return (RpUse(Use.Pour).Name, () => RpDo(item, Use.Pour, glass.Id));
-        foreach(var use in PropScene.Actions(prop)) if(use is Use.Finish or Use.Present) return (RpUse(use).Name, () => RpDo(item, use));
+                if(glass.Owner == me) return (RpUse(Use.Pour).Name, () => propDoings.RpDo(item, Use.Pour, glass.Id));
+        foreach(var use in PropScene.Actions(prop)) if(use is Use.Finish or Use.Present) return (RpUse(use).Name, () => propDoings.RpDo(item, use));
         return null;
     }
 

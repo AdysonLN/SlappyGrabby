@@ -11,7 +11,7 @@ public sealed partial class Plugin {
     /// <summary>What the scene asks, and who hears of what happens in it.</summary>
     private void RpSceneMade(PropScene scene) {
         PropScene.Throwable = p => RpTumbles(p) && !PropScene.BurnsDown(p);
-        (scene.HandTaken, scene.Easiest) = ((who, hand) => SelfActor()?.Address == (nint)who ? !propDoings.FreeHand((nint)who, RpSide(hand)) : RpStowed((nint)who, RpSide(hand)), RpEasiest);
+        (scene.HandTaken, scene.Easiest) = ((who, hand) => SelfActor()?.Address == (nint)who ? !propDoings.FreeHand((nint)who, RpSide(hand)) : RpStowed((nint)who, RpSide(hand)), propHands.RpEasiest);
         scene.FeedReady = RpFeedReady;
         scene.Permission = RpAllows;
         scene.Caught += RpCaught;
@@ -45,8 +45,17 @@ public sealed partial class Plugin {
         new(RpStowed, RpDraggedBy, PhoneIn, RpCarryPhone, StartAfterPhone, RememberAfterPhone, HandsPosed, PoseSignFingers, CurrentTransform,
             (who, cloud, points, keep) => SkinPointsNow(who, cloud, points, keep: keep)));
 
+    private PropDoings MakePropDoings() => new(props, toybox, propWaits, propModels, propHands, drinkColour, grips, () => config, Save,
+        new(RpAdopt, RpHandFor, RpTakeUp, RpStartPlacing, RpIsPlacing),
+        new(() => standing, RpHandsBy, LeanArm, () => leanLooks = Environment.TickCount64,
+            (me, at, on) => { overlay.Show(OverlayLayer.Surface, new SurfaceWish(SurfaceUv(on), .05f, at, leanLooks, OverlayView())); LeanLookWide(me, at); },
+            at => leanLooks = Math.Max(leanLooks, at), LeanOf, (me, side, lean) => leans[(me, side)] = lean, LeanRemember, LeanCan,
+            (me, side, arm, lean, spot) => LeanPut(me, side, arm, lean, spot)),
+        new(() => phoneUp, () => PhoneHandSide, HandBusy, () => propsFrame.KeepNone(), RpSmokeOf, item => RpTossIt(item), RpAimThrow, RpTossStep,
+            id => rpSix.One == id, RpUpToThem, RpSharingStep));
+
     private PropsFrame MakePropsFrame() => new(props, mainConfig, propModels, looseModels, propFaces, propEffects, drinkColour,
-        propHands, new(RpStowed, RpDoingsStep, RpComesOut, RpWaitedFor, RpPlacedLeft), new(RpPlainBegin, RpBakeStep, RpLookNow, RpStandsBaked), new(() => rpWrecks.Count > 0, RpPoseWrecks), new(RpHeadTaken, RpOnLens),
+        propHands, propDoings, RpStowed, RpPlacedLeft, new(RpPlainBegin, RpBakeStep, RpLookNow, RpStandsBaked), new(() => rpWrecks.Count > 0, RpPoseWrecks), new(RpHeadTaken, RpOnLens),
         new(RpManyParts, RpFanParts, RpBallDrawn), new(props, propPack, drinkColour, who => propHands.RpTrack(who), side => toybox.HeldIn(side) >= 0, propDoings));
 
     /// <summary>A ball where it's drawn: off its hand, down to the floor there.</summary>

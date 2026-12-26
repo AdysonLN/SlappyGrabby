@@ -11,12 +11,14 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     /// <summary>The phone's in that hand - yours, a pair's.</summary>
     private bool PhoneIn(nint who, int side) => phoneWeight.TryGetValue(who, out var up) && up > 0 && PhoneSideOf(who) == side;
+}
 
+internal sealed partial class PropDoings {
     /// <summary>Which hand the phone comes out into, with your props about - null: no prop in a hand, it's as ever. The prop
     /// in that hand (both of them full) is on its way out by then.</summary>
     private int? PhoneSideWithProps(nint me) {
-        var left = propDoings.FreeHand(me, 0, out var inLeft);
-        var right = propDoings.FreeHand(me, 1, out var inRight);
+        var left = FreeHand(me, 0, out var inLeft);
+        var right = FreeHand(me, 1, out var inRight);
         if(inLeft == null && inRight == null) return null;
         if(left || right) return left ? 0 : 1;
         var held = new[] { inLeft, inRight };
@@ -28,7 +30,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The phone coming out: its hand chosen, nothing else left in it.</summary>
-    private void PhoneMakeRoom() {
+    internal void PhoneMakeRoom() {
         if(SelfActor() is not { } me || PhoneSideWithProps(me.Address) is not { } side) return;
         config.PhoneRightHand = side == 1;
         RpClearHand(me.Address, side);
@@ -44,8 +46,8 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The phone into the other hand; a prop there into the one the phone was in.</summary>
-    private void SwapPhoneHand() {
-        var was = PhoneHandSide;
+    internal void SwapPhoneHand() {
+        var was = others.PhoneSide();
         config.PhoneRightHand = !config.PhoneRightHand;
         Save();
         if(SelfActor() is { } me) RpOutOfPhonesWay(me.Address, was);
@@ -66,7 +68,9 @@ public sealed partial class Plugin {
         if(p.Busy) scene.Break(p.Id);
         return scene.ToHand(p.Owner, p.Id, RpHand(side));
     }
+}
 
+public sealed partial class Plugin {
     /// <summary>(The props posed) the phone kept in its hand, while that's still on its way over from what it held.</summary>
     private unsafe void RpCarryPhone(nint who, int side) {
         if(!PhoneIn(who, side) || !phonePlaced.TryGetValue(who, out var placed) || stickEnds.ContainsKey(who)) return;

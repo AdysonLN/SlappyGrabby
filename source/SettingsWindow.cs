@@ -337,7 +337,7 @@ public sealed partial class Plugin {
                 var animOn = plugin.AnimOn;
                 var animShown = NowAnimation(animOn);
                 anything |= animOn;
-                if(plugin.RpMineNamed() is { Length: > 0 } props) { if(NowRow(FontAwesomeIcon.Smoking, "Props", props, null, "propsnow")) plugin.PutPropsAway(false); anything = true; }
+                if(plugin.propDoings.RpMineNamed() is { Length: > 0 } props) { if(NowRow(FontAwesomeIcon.Smoking, "Props", props, null, "propsnow")) plugin.propDoings.PutPropsAway(false); anything = true; }
                 if(plugin.toybox.Holds) { if(NowRow(FontAwesomeIcon.HandHolding, "Toys", plugin.toybox.HeldIn(0) >= 0 && plugin.toybox.HeldIn(1) >= 0 ? "in both hands" : "in your hand", null, "toysnow")) plugin.toybox.PutAway(); anything = true; }
                 var remoteRow = 0;
                 foreach(var (label, stop) in plugin.RemoteToyRows()) { if(NowRow(FontAwesomeIcon.Bolt, "Toy remote", label, null, $"remotenow{remoteRow++}")) stop(); anything = true; }
@@ -437,7 +437,7 @@ public sealed partial class Plugin {
         internal void StopAll(string why) {
             plugin.LetGoOfEverything(why);
             if(plugin.phoneUp) plugin.PutPhoneAway();
-            plugin.PutPropsAway();
+            plugin.propDoings.PutPropsAway();
             // (your sign and your face too - unless they're set to be kept)
             if(!plugin.mainConfig.PreserveSign) plugin.LowerSign();
             if(!plugin.mainConfig.PreserveEmotion && (plugin.mainConfig.IdleFace != 0 || plugin.mainConfig.IdleFaceMouth != 0)) {

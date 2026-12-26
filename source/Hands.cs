@@ -679,7 +679,7 @@ public sealed partial class Plugin {
                 return false;
             }
         // (a hand that has something in it takes hold of nobody)
-        for(var i = 0; i < pick.Count; i++) if(RpHandFull(sides[i])) return false;
+        for(var i = 0; i < pick.Count; i++) if(propDoings.RpHandFull(sides[i])) return false;
         // Automatic selection and explicit fallback can resolve to the same arm.
         // Skip duplicate reach checks and IK only after applying all side overrides.
         if(preview && pick.Count == 1) {

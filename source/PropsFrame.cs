@@ -9,13 +9,6 @@ namespace GrabbySlappy;
 /// <summary>What goes on with the props in a frame, and in what order: in the UI's step who's gone, what's put away, whose have a model; in the
 /// bone update the heads, the arms, each prop in its hand, what they do beside being there. It decides nothing itself: each line is a call to whoever does.</summary>
 internal sealed class PropsFrame {
-    /// <summary>What you've asked of them. (6.4j; what was put down and walked away from 6.4o)</summary>
-    /// <param name="Stowed">That hand's on someone, what it had is out of the way.</param>
-    /// <param name="Step">What waits its turn, a moment on.</param>
-    /// <param name="ComesOut">One in a pack that's to be taken out of it yet.</param>
-    /// <param name="WaitedFor">A lent one something still waits for.</param>
-    /// <param name="WalkedFrom">Yours that you've walked away from.</param>
-    internal sealed record Doings(Func<nint, int, bool> Stowed, Action Step, Func<long, bool> ComesOut, Func<RpItem, bool> WaitedFor, Action<float> WalkedFrom);
     /// <summary>One that only stands there, drawn with a plain model of itself. (6.4v)</summary>
     internal sealed record Plain(Action Begin, Action Step, Func<RpItem, string> Look, Func<RpItem, bool> Stands);
     /// <summary>What's left of one that broke. (6.4r)</summary>
@@ -34,7 +27,9 @@ internal sealed class PropsFrame {
     private readonly PropEffects effects;
     private readonly DrinkColour colour;
     private readonly PropHands hands;
-    private readonly Doings doings;
+    private readonly PropDoings doings;
+    private readonly Func<nint, int, bool> stowed;      // (that hand is on someone)
+    private readonly Action<float> walkedFrom;          // (yours left behind)
     private readonly Plain plain;
     private readonly Wrecks wrecks;
     private readonly HeadsOf heads;
@@ -45,9 +40,11 @@ internal sealed class PropsFrame {
     internal readonly PropSight Sight = new();
 
     internal PropsFrame(Props props, Settings config, PropModels models, LooseModels loose, PropFaces faces, PropEffects effects, DrinkColour colour,
-        PropHands hands, Doings doings, Plain plain, Wrecks wrecks, HeadsOf heads, PropsDrawn.Others own, PropsKept kept) {
+        PropHands hands, PropDoings doings, Func<nint, int, bool> stowed, Action<float> walkedFrom,
+        Plain plain, Wrecks wrecks, HeadsOf heads, PropsDrawn.Others own, PropsKept kept) {
         (this.props, this.config, this.models, this.faces, this.effects, this.colour) = (props, config, models, faces, effects, colour);
         (this.hands, this.doings, this.plain, this.wrecks, this.heads) = (hands, doings, plain, wrecks, heads);
+        (this.stowed, this.walkedFrom) = (stowed, walkedFrom);
         this.kept = kept;
         calm = new(props, models, loose);
         drawn = new(props, models, faces, calm, hands, own);
@@ -72,18 +69,18 @@ internal sealed class PropsFrame {
         foreach(var i in props.All) if(!Presence.Has((nint)i.P.Owner)) { ends.Add(i.P.Id); mineGone |= i.From.Length == 0; }
         if(mineGone) kept.Keep();
         foreach(var id in ends) props.Remove(id);
-        doings.Step();
+        doings.RpDoingsStep();
         // (never taken out: gone with its pack)
         ends.Clear();
-        foreach(var i in props.All) if(i.From.Length == 0 && i.P is { Pack: not null, Busy: false } && !doings.ComesOut(i.P.Id)) ends.Add(i.P.Id);
+        foreach(var i in props.All) if(i.From.Length == 0 && i.P is { Pack: not null, Busy: false } && !doings.RpComesOut(i.P.Id)) ends.Add(i.P.Id);
         foreach(var id in ends) props.Remove(id);
         ends.Clear();
-        foreach(var i in props.All) if(i.Lent && !i.P.Busy && !doings.WaitedFor(i)) ends.Add(i.P.Id);
+        foreach(var i in props.All) if(i.Lent && !i.P.Busy && !doings.RpWaitedFor(i)) ends.Add(i.P.Id);
         foreach(var id in ends) props.LetGo(id);
         ends.Clear();
         foreach(var by in props.All) if(by.PutBy >= 0 && (by.PutBy += Math.Clamp(lastDt, 0, .1f)) > .15f) ends.Add(by.P.Id);
         foreach(var id in ends) props.Remove(id);
-        doings.WalkedFrom(Math.Clamp(lastDt, 0, .1f));
+        walkedFrom(Math.Clamp(lastDt, 0, .1f));
         Room.Step();
         plain.Step();
         foreach(var item in props.All) {
@@ -135,7 +132,7 @@ internal sealed class PropsFrame {
         foreach(var i in props.All) if(i.Going && (i.P.Side is not { } was || hands.RpArmWeight((nint)i.P.Owner, RpSide(was)) is not > 0)) gone.Add(i.P.Id);
         foreach(var id in gone) props.Remove(id);
         foreach(var item in props.All) {
-            var most = (item.Going || item.P.Side is { } on && !item.P.Mouth && doings.Stowed((nint)item.P.Owner, RpSide(on))) && item.P.Side is { } side && hands.RpArmWeight((nint)item.P.Owner, RpSide(side)) is { } held ? Math.Clamp((held - .04f) / .30f, 0, 1) : 1;
+            var most = (item.Going || item.P.Side is { } on && !item.P.Mouth && stowed((nint)item.P.Owner, RpSide(on))) && item.P.Side is { } side && hands.RpArmWeight((nint)item.P.Owner, RpSide(side)) is { } held ? Math.Clamp((held - .04f) / .30f, 0, 1) : 1;
             if(item.PutBy >= 0) most = MathF.Min(most, 1 - Math.Clamp(item.PutBy / .14f, 0, 1));
             item.There = item.Hidden ? most : item.Shown ? MathF.Min(most, item.There + lastDtRp / .22f) : item.There;
         }

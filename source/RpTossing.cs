@@ -57,7 +57,7 @@ public sealed partial class Plugin {
             if(!rpBurntAt.TryGetValue(p.Id, out var since)) { rpBurntAt[p.Id] = now; continue; }
             if(now - since < 1.6) continue;
             rpBurntAt[p.Id] = now;
-            if(p.Mouth) { var free = RpHandFor((nint)p.Owner, p.Grip.At); if(free >= 0) RpDo(item, Use.TakeOut, 0, free); }
+            if(p.Mouth) { var free = RpHandFor((nint)p.Owner, p.Grip.At); if(free >= 0) propDoings.RpDo(item, Use.TakeOut, 0, free); }
             else if(p.Side != null) RpTossIt(item);
         }
     }

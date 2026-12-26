@@ -23,7 +23,7 @@ public sealed partial class Plugin {
     /// <summary>A hand of yours goes off what it's on for something that's soon done: remembered.</summary>
     private void LeanRemember(nint me, int side) {
         if(!leans.TryGetValue((me, side), out var on) || on.Going || on.Theirs || !Root(me, out var at, out _, out _)) return;
-        var back = RpBarReturn(side);
+        var back = propDoings.Sips.RpBarReturn(side);
         if(on.Bar != 0 && back == null) return;                   // (a cup that's on its way to the lips: that's seen to there)
         leanWas[side] = new LeanWas(on, at, clock.Elapsed.TotalSeconds, back);
     }
@@ -55,7 +55,7 @@ public sealed partial class Plugin {
 
     /// <summary>What it's off for isn't done yet.</summary>
     private bool LeanWanted(nint me, int side) {
-        if(propWaits.NeedsHand || RpOnWay || RpDrinkNeedsHand) return true;
+        if(propWaits.NeedsHand || propDoings.RpOnWay || propDoings.Drinks.RpDrinkNeedsHand) return true;
         if(props.Scene is not { } scene) return false;
         if(scene.CapOf(me, RpHand(side)) != null || scene.AssistOf(me, RpHand(side)) != null) return true;
         foreach(var item in props.All) if(item.P.Owner == me && (item.Lent || item.P.Brought || item.P.Busy && item.P.Placed)) return true;

@@ -363,7 +363,7 @@ public sealed partial class Plugin : IDalamudPlugin {
                 }));
         tipsiness = new Tipsiness(mainConfig, remotes, new(() => SelfActor()?.Address ?? 0, TipsyPlace), new(who => standing!.SwayOf(who), who => passedOut!.Lids(who)), () => RpClock);
         propHands = MakePropHands();
-        propDoings = new PropDoings(props, toybox, propWaits, side => phoneUp && PhoneHandSide == side, HandBusy);
+        propDoings = MakePropDoings();
         propsFrame = MakePropsFrame();
         HearProps();
         unsafe {
