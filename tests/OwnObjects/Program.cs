@@ -425,6 +425,7 @@ internal static class BuiltPlugin {
 
         // ---- the phone's light, in a made-up world
         static int Retired(Headless h) => (int)h.Get("ownObjects")!.GetType().GetProperty("Retired", Headless.Any)!.GetValue(h.Get("ownObjects"))!;
+        static void Lit(Headless h, nint light) { var phone = h.Get("phoneLight")!; Headless.Field(phone.GetType(), "made")!.SetValue(phone, light); }
         static void Tick(Headless h) { var models = h.Get("looseModels")!; models.GetType().GetMethod("UpdateLoose", Headless.Any)!.Invoke(models, []); }
         var there = Headless.Dll.GetType("GrabbySlappy.OwnObjects", true)!.GetMethod("LightThere", Headless.Any)!;
         bool There(nint light) => (bool)there.Invoke(null, [light])!;
@@ -444,7 +445,7 @@ internal static class BuiltPlugin {
         Case("the light turned off: hidden in the next tick, destroyed a moment later, once", h => {
             Holds(thing, light);
             ((SceneDraw*)light)->Flags = 1;
-            h["phoneLight.made"] = light;
+            Lit(h, light);
             h.Call("phoneLight.Off");
             var atOnce = gone.Count == 0 && (nint)h.Get("phoneLight.made")! == 0 && ((SceneDraw*)light)->Flags == 1;
             Tick(h);
@@ -456,14 +457,14 @@ internal static class BuiltPlugin {
         });
         Case("...the game took it first: forgotten, never looked at", h => {
             Holds(thing);
-            h["phoneLight.made"] = Gone;
+            Lit(h, Gone);
             h.Call("phoneLight.Off");
             Tick(h);
             return gone.Count == 0 && Retired(h) == 0;
         });
         Case("unloading: the light goes at once, and none's made any more", h => {
             Holds(light, thing);
-            h["phoneLight.made"] = light;
+            Lit(h, light);
             h.Call("phoneLight.Off");
             var own = h.Get("ownObjects")!;
             own.GetType().GetMethod("AllGo", Headless.Any)!.Invoke(own, []);
