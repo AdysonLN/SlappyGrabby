@@ -3131,90 +3131,7 @@ public sealed partial class Plugin {
             // (on your own body: the elbow's way where it was, not the animation's elbow - once it has one)
             solve.OwnSteady = steadyOn && hold.Actor == actor && def.Kind != ZoneKind.Hand && !hold.Slap && solve.LastPole != Vector3.Zero;
             Phase(ref phase, "set: 5 arm solve");
-            // (not posed last frame - a pair too far off to pose, a hold parked for GPose - or a ghost: its elbow straight to its way)
-            if(preview || hold.TargetFrame < renderFrame - 1) hold.Put.Afresh();
-            // the hand's turn as wanted, off the skeleton's rest (none of the animation's), and with it where the palm sits on the
-            // hand (fingering: the middle knuckle, that's what's put on the spot): so where the wrist goes. The arm to there is APE's
-            // (PosedArm.cs) - what's here is only which way the elbow would go
-            solve.Swung = default;
-            hold.Put.Asked();
-            ResetToReference(body, pose, hand, touched);
-            if(solve.Asked && PalmNormal(body, pose, side, out var restNormal, out var restFingers, out _) && Read(pose, upper, out solve.Shoulder, out _) && Read(pose, fore, out var elbow, out _) &&
-               Read(pose, hand, out var wrist, out var restHand)) {
-                var turnHand = TurnFrame(restFingers, restNormal, solve.FingerWay, solve.PalmFace);
-                var wristTarget = solve.PalmTarget - Vector3.Transform(solve.Fingering ? restFingers : PalmCentre(body, pose, side, wrist) - wrist, turnHand);
-                var toTarget = wristTarget - solve.Shoulder;
-                solve.Distance = toTarget.Length();
-                solve.Reach = Vector3.Distance(solve.Shoulder, elbow) + Vector3.Distance(elbow, wrist);
-                var dir = SafeNormal(toTarget, -Vector3.UnitY);
-                // keep the elbow on the side it bends now, a bit lower (steady, on your own body: where it was)
-                Vector3 pole;
-                if(solve.OwnSteady) pole = SafeNormal(solve.LastPole - dir * Vector3.Dot(solve.LastPole, dir), SafeNormal(Vector3.Cross(dir, Vector3.UnitX), -set.BodyUp));
-                else {
-                    pole = elbow - solve.Shoulder;
-                    pole -= dir * Vector3.Dot(pole, dir);
-                    pole -= set.BodyUp * config.ElbowDrop * MathF.Max(pole.Length(), 0.05f);
-                    pole -= dir * Vector3.Dot(pole, dir);
-                    pole = SafeNormal(pole, SafeNormal(Vector3.Cross(dir, Vector3.UnitX), -set.BodyUp));
-                }
-                // the example pose's elbow, where there is one
-                if(solve.ElbowWay is { } way) pole = SafeNormal(way - dir * Vector3.Dot(way, dir), pole);
-                // the example poses' elbows (ArmPoses.cs): a hand on someone else (hugging them, round their back, their
-                // breasts from behind...) or reaching across yourself to your other side - the elbow out round the body
-                // as posed there, by how near an example the reach is; your own same-side grips keep theirs (above)
-                var acrossAt = InBodyFrame(wristTarget).X;
-                var crossing = hold.Actor == actor && (side == 0 ? acrossAt < -0.02f : acrossAt > 0.02f);
-                if(!solve.Grip && !solve.LooseGrip && !solve.Fingering && def.Kind != ZoneKind.Hand && (hold.Actor != actor || crossing)) {
-                    var examplePole = Vector3.Transform(ArmExamplePole(OffBody(wristTarget - solve.Shoulder), side, hold.Actor == actor, out var sure), handsBodyTurn);
-                    if(sure > 0 && examplePole != Vector3.Zero)
-                        pole = SafeNormal(Vector3.Lerp(pole, SafeNormal(examplePole - dir * Vector3.Dot(examplePole, dir), pole), sure), pole);
-                }
-                // the penis grip (and fingering): the elbow out to the side, a bit down and back (steady - not wherever the
-                // animation had it)
-                if(solve.Grip || solve.Fingering) {
-                    var outSide = side == 0 ? Vector3.UnitX : -Vector3.UnitX;
-                    var steady = Vector3.Transform(outSide * config.ElbowOut - Vector3.UnitY * config.ElbowDown - Vector3.UnitZ * config.ElbowBack, solve.ChestTurn);
-                    pole = SafeNormal(steady - dir * Vector3.Dot(steady, dir), pole);
-                    if(config.ElbowTurn != 0)
-                        pole = Vector3.Transform(pole, Quaternion.CreateFromAxisAngle(dir, config.ElbowTurn * MathF.PI / 180 * (side == 0 ? 1 : -1)));
-                }
-                // (your own back - the hand round behind your waist, on its own side: the elbow out and back, more the further
-                // behind. The example poses don't take it there: it stayed out at the side and the wrist bent sharply to get the
-                // hand round)
-                if(hold.Actor == actor && !solve.Grip && !solve.LooseGrip && !solve.Fingering && def.Kind != ZoneKind.Hand) {
-                    var inChest = Vector3.Transform(wristTarget - solve.Shoulder, Quaternion.Inverse(solve.ChestTurn));
-                    var behind = SmoothStep(Math.Clamp((-inChest.Z - 0.03f) / 0.12f, 0f, 1f));
-                    if(behind > 0f) {
-                        var outSideBack = side == 0 ? Vector3.UnitX : -Vector3.UnitX;
-                        var rear = Vector3.Transform(outSideBack * 0.75f - Vector3.UnitZ * 1f - Vector3.UnitY * 0.15f, solve.ChestTurn);
-                        rear = SafeNormal(rear - dir * Vector3.Dot(rear, dir), pole);
-                        pole = SafeNormal(Vector3.Lerp(pole, rear, behind * 0.85f), pole);
-                    }
-                }
-                if(solve.Tune != null && solve.Tune[8] != 0) pole = Vector3.Transform(pole, Quaternion.CreateFromAxisAngle(dir, solve.Tune[8] * MathF.PI / 180 * solve.MirrorSide));
-                // eased between frames, so the elbow never flips over
-                if(solve.LastPole != Vector3.Zero) pole = SafeNormal(Vector3.Lerp(solve.LastPole, pole, 1 - MathF.Exp(-Math.Clamp(dt, 0, 0.1f) * config.ElbowEase)), pole);
-                hold.Pole = pole;
-                hold.ChestPole = Vector3.Transform(pole, Quaternion.Inverse(solve.ChestTurn));
-                // (swung round by its owner: on top of wherever it goes by itself. APE's swing is outward, the hold's the other way)
-                solve.Swung = Arms.PlaceArm(body, pose, side, wristTarget, Quaternion.Normalize(turnHand * restHand), pole, -hold.ElbowTwist * MathF.PI / 180, hold.Put, touched);
-                Read(pose, fore, out solve.NewElbow, out _);
-                Read(pose, hand, out solve.Reached, out _);
-            }
-            // (no arm to it - a skeleton read wrong mid-redraw, one without such an arm, a number gone wrong: left as animated)
-            if(!hold.Put.Placed) {
-                ArmAsAnimated(body, pose, side, set.BlendFrom);
-                hold.HasWantedHand = false;
-                // (what's eased from frame to frame starts afresh: eased on from no number, it stayed none for good)
-                hold.SmoothFace = hold.SmoothFingers = hold.FacingFrom = hold.SpotLag = hold.SpotLagSpeed = Vector3.Zero;
-                (hold.SeatLift, hold.SeatSlope, hold.GripAroundKnown) = (0, Vector2.Zero, false);
-                tubeOn = contactOn = false;
-                if(!preview && hold.Releasing && hold.Weight <= 0) {
-                    hands[side] = null;
-                    if(hold.Zone == HairZone) ForgetHairIfFree(hold.Actor);
-                }
-                continue;
-            }
+            if(!SolveArm(solve)) continue;
             Phase(ref phase, "set: 6 fingers, after");
             BendFingers(solve);
             FinishHand(solve);
@@ -3222,6 +3139,99 @@ public sealed partial class Plugin {
         if(set.MetBack is { } goesBack) arms.MeetDrawn(actor, body, pose, set.MetArm, goesBack, touched);
         PhaseEnd(ref phase);
         LeaveBody(set, followed);
+    }
+
+    /// <summary>The arm to where the palm goes, its elbow by the kind of hold. False: there's none to it, the arm's left as animated.</summary>
+    private unsafe bool SolveArm(HandSolve solve) {
+        var set = solve.Set;
+        var (actor, hands, body, preview, dt, touched) = (set.Actor, set.Hands, set.Body, set.Preview, set.Dt, set.Touched);
+        var pose = set.Pose;
+        var (hold, side, upper, fore, hand, def) = (solve.Hold, solve.Side, solve.Upper, solve.Fore, solve.Hand, solve.Def);
+        // (not posed last frame - a pair too far off to pose, a hold parked for GPose - or a ghost: its elbow straight to its way)
+        if(preview || hold.TargetFrame < renderFrame - 1) hold.Put.Afresh();
+        // the hand's turn as wanted, off the skeleton's rest (none of the animation's), and with it where the palm sits on the
+        // hand (fingering: the middle knuckle, that's what's put on the spot): so where the wrist goes. The arm to there is APE's
+        // (PosedArm.cs) - what's here is only which way the elbow would go
+        solve.Swung = default;
+        hold.Put.Asked();
+        ResetToReference(body, pose, hand, touched);
+        if(solve.Asked && PalmNormal(body, pose, side, out var restNormal, out var restFingers, out _) && Read(pose, upper, out solve.Shoulder, out _) && Read(pose, fore, out var elbow, out _) &&
+           Read(pose, hand, out var wrist, out var restHand)) {
+            var turnHand = TurnFrame(restFingers, restNormal, solve.FingerWay, solve.PalmFace);
+            var wristTarget = solve.PalmTarget - Vector3.Transform(solve.Fingering ? restFingers : PalmCentre(body, pose, side, wrist) - wrist, turnHand);
+            var toTarget = wristTarget - solve.Shoulder;
+            solve.Distance = toTarget.Length();
+            solve.Reach = Vector3.Distance(solve.Shoulder, elbow) + Vector3.Distance(elbow, wrist);
+            var dir = SafeNormal(toTarget, -Vector3.UnitY);
+            // keep the elbow on the side it bends now, a bit lower (steady, on your own body: where it was)
+            Vector3 pole;
+            if(solve.OwnSteady) pole = SafeNormal(solve.LastPole - dir * Vector3.Dot(solve.LastPole, dir), SafeNormal(Vector3.Cross(dir, Vector3.UnitX), -set.BodyUp));
+            else {
+                pole = elbow - solve.Shoulder;
+                pole -= dir * Vector3.Dot(pole, dir);
+                pole -= set.BodyUp * config.ElbowDrop * MathF.Max(pole.Length(), 0.05f);
+                pole -= dir * Vector3.Dot(pole, dir);
+                pole = SafeNormal(pole, SafeNormal(Vector3.Cross(dir, Vector3.UnitX), -set.BodyUp));
+            }
+            // the example pose's elbow, where there is one
+            if(solve.ElbowWay is { } way) pole = SafeNormal(way - dir * Vector3.Dot(way, dir), pole);
+            // the example poses' elbows (ArmPoses.cs): a hand on someone else (hugging them, round their back, their
+            // breasts from behind...) or reaching across yourself to your other side - the elbow out round the body
+            // as posed there, by how near an example the reach is; your own same-side grips keep theirs (above)
+            var acrossAt = InBodyFrame(wristTarget).X;
+            var crossing = hold.Actor == actor && (side == 0 ? acrossAt < -0.02f : acrossAt > 0.02f);
+            if(!solve.Grip && !solve.LooseGrip && !solve.Fingering && def.Kind != ZoneKind.Hand && (hold.Actor != actor || crossing)) {
+                var examplePole = Vector3.Transform(ArmExamplePole(OffBody(wristTarget - solve.Shoulder), side, hold.Actor == actor, out var sure), handsBodyTurn);
+                if(sure > 0 && examplePole != Vector3.Zero)
+                    pole = SafeNormal(Vector3.Lerp(pole, SafeNormal(examplePole - dir * Vector3.Dot(examplePole, dir), pole), sure), pole);
+            }
+            // the penis grip (and fingering): the elbow out to the side, a bit down and back (steady - not wherever the
+            // animation had it)
+            if(solve.Grip || solve.Fingering) {
+                var outSide = side == 0 ? Vector3.UnitX : -Vector3.UnitX;
+                var steady = Vector3.Transform(outSide * config.ElbowOut - Vector3.UnitY * config.ElbowDown - Vector3.UnitZ * config.ElbowBack, solve.ChestTurn);
+                pole = SafeNormal(steady - dir * Vector3.Dot(steady, dir), pole);
+                if(config.ElbowTurn != 0)
+                    pole = Vector3.Transform(pole, Quaternion.CreateFromAxisAngle(dir, config.ElbowTurn * MathF.PI / 180 * (side == 0 ? 1 : -1)));
+            }
+            // (your own back - the hand round behind your waist, on its own side: the elbow out and back, more the further
+            // behind. The example poses don't take it there: it stayed out at the side and the wrist bent sharply to get the
+            // hand round)
+            if(hold.Actor == actor && !solve.Grip && !solve.LooseGrip && !solve.Fingering && def.Kind != ZoneKind.Hand) {
+                var inChest = Vector3.Transform(wristTarget - solve.Shoulder, Quaternion.Inverse(solve.ChestTurn));
+                var behind = SmoothStep(Math.Clamp((-inChest.Z - 0.03f) / 0.12f, 0f, 1f));
+                if(behind > 0f) {
+                    var outSideBack = side == 0 ? Vector3.UnitX : -Vector3.UnitX;
+                    var rear = Vector3.Transform(outSideBack * 0.75f - Vector3.UnitZ * 1f - Vector3.UnitY * 0.15f, solve.ChestTurn);
+                    rear = SafeNormal(rear - dir * Vector3.Dot(rear, dir), pole);
+                    pole = SafeNormal(Vector3.Lerp(pole, rear, behind * 0.85f), pole);
+                }
+            }
+            if(solve.Tune != null && solve.Tune[8] != 0) pole = Vector3.Transform(pole, Quaternion.CreateFromAxisAngle(dir, solve.Tune[8] * MathF.PI / 180 * solve.MirrorSide));
+            // eased between frames, so the elbow never flips over
+            if(solve.LastPole != Vector3.Zero) pole = SafeNormal(Vector3.Lerp(solve.LastPole, pole, 1 - MathF.Exp(-Math.Clamp(dt, 0, 0.1f) * config.ElbowEase)), pole);
+            hold.Pole = pole;
+            hold.ChestPole = Vector3.Transform(pole, Quaternion.Inverse(solve.ChestTurn));
+            // (swung round by its owner: on top of wherever it goes by itself. APE's swing is outward, the hold's the other way)
+            solve.Swung = Arms.PlaceArm(body, pose, side, wristTarget, Quaternion.Normalize(turnHand * restHand), pole, -hold.ElbowTwist * MathF.PI / 180, hold.Put, touched);
+            Read(pose, fore, out solve.NewElbow, out _);
+            Read(pose, hand, out solve.Reached, out _);
+        }
+        // (no arm to it - a skeleton read wrong mid-redraw, one without such an arm, a number gone wrong: left as animated)
+        if(!hold.Put.Placed) {
+            ArmAsAnimated(body, pose, side, set.BlendFrom);
+            hold.HasWantedHand = false;
+            // (what's eased from frame to frame starts afresh: eased on from no number, it stayed none for good)
+            hold.SmoothFace = hold.SmoothFingers = hold.FacingFrom = hold.SpotLag = hold.SpotLagSpeed = Vector3.Zero;
+            (hold.SeatLift, hold.SeatSlope, hold.GripAroundKnown) = (0, Vector2.Zero, false);
+            tubeOn = contactOn = false;
+            if(!preview && hold.Releasing && hold.Weight <= 0) {
+                hands[side] = null;
+                if(hold.Zone == HairZone) ForgetHairIfFree(hold.Actor);
+            }
+            return false;
+        }
+        return true;
     }
 
     /// <summary>The fingers on what the hand holds, by its kind. Then whether it can go on holding it.</summary>
