@@ -11,11 +11,12 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     /// <summary>The arm for it: through a straw it's held lower.</summary>
     internal static PropArms.Row RpArmRow(Prop p) {
+        if(p.Grasp > 0) return PropArms.All[p.Type] with { Held = RpTopArms[p.Grasp - 1] };
         // (gripped round its body: one by its handle's held as a glass of its kind is)
-        var type = p.AsGripped == null ? RpHoldType(p) : RpHowOf(p.Type, p.Rig) is { Turned: not null } ? "rp_highball" : p.Type;
+        var type = p.AsGripped == null ? RpKeptType(p) : RpHowOf(p.Type, p.Rig) is { Turned: not null } ? "rp_highball" : p.Type;
         return p.ByStraw && PropArms.All.TryGetValue(type + ".straw", out var by) ? by : PropArms.All[type];
     }
-    internal static bool RpCarries(Prop p) => p.Side != null && p.ByHand && (p.AsGripped != null || PropArms.All.ContainsKey(RpHoldType(p)));
+    internal static bool RpCarries(Prop p) => p.Side != null && p.ByHand && (p.AsGripped != null || PropArms.All.ContainsKey(p.Grasp > 0 ? p.Type : RpKeptType(p)));
 
     /// <summary>An arm carrying something, this moment: the body it's on and what's asked of it.</summary>
     internal readonly record struct RpBodyNow(Vector3 Shoulder, Quaternion Chest, float Outward, float ToTable, SlappyProps.Pose Lips, Vector3 Arm, double Time, SlappyProps.Pose? Stand = null);   // (Stand: where it's to go back to, the world's)
@@ -24,8 +25,11 @@ public sealed partial class Plugin {
         private const float D = MathF.PI / 180;
         internal readonly PropMotion Motion = new();
         private PropLife? life;
+        /// <summary>What the hand shakes by just now (RpJittery.cs).</summary>
+        internal Vector3 Shakes;
         private string type = string.Empty;
         private (float Palm, float Size, RpHandForm? Form) worked;
+        private int pushed;
         internal RpGripped? HeldBy, LipsBy;
         private RpHandGrip held, atLips;
         private SlappyProps.Pose standAt;
@@ -69,18 +73,21 @@ public sealed partial class Plugin {
             Vector3 Own(Vector3 world) => OwnSide(Vector3.Transform(world, back), o);
 
             // how it's held, in this hand
-            var other = type != RpHoldType(p);
+            var other = type != RpKeptType(p);
             var takes = p.Goal != null || taking && Motion.Travel > 0;
-            var again = other || straw != p.ByStraw || lid != ((p.Tops & Top.Lid) != 0) || takes != taking || worked.Size != p.Size || worked.Form != form || MathF.Abs(palm - worked.Palm) > .01f * palm;
+            // (one that\'s burning down: a millimetre further on in the fingers)
+            var further = (int)(p.Pushed * 1000) != pushed;
+            pushed = (int)(p.Pushed * 1000);
+            var again = other || further || straw != p.ByStraw || lid != ((p.Tops & Top.Lid) != 0) || takes != taking || worked.Size != p.Size || worked.Form != form || MathF.Abs(palm - worked.Palm) > .01f * palm;
             taking = takes;
             straw = p.ByStraw;
             lid = (p.Tops & Top.Lid) != 0;
             if(again) {
-                var how = RpHowOf(p);
-                var (inHand_, atMouth) = smoke ? RpSmokeHolds(how, p.Pose) : (how, how);
+                var how = RpKeptHow(p);
+                var (inHand_, atMouth) = smoke ? RpSmokeHolds(how, p.Pose) : p.Grasp > 0 ? (how, RpHowOf(p.Type, p.Rig)) : (how, how);
                 HeldBy = RpGripFor(inHand_, form, palm, p.Size, p.Rig.Anchor.Z);
                 LipsBy = taking ? RpGripFor(RpPluckOf(RpHowOf(p.Type, p.Rig)), form, palm, p.Size, p.Rig.Anchor.Z) : atMouth == inHand_ ? HeldBy : RpGripFor(atMouth, form, palm, p.Size, p.Rig.Anchor.Z);
-                if(glass && !taking && RpNearNeck(p, how, HandPlace.Arm / toTable) is { Up: > 0 } neck) {
+                if(glass && !taking && RpNearNeck(p, atMouth, HandPlace.Arm / toTable) is { Up: > 0 } neck) {
                     var by = RpGripFor(neck.How, form, palm, p.Size, p.Rig.Anchor.Z);
                     LipsBy = by with { At = by.At - by.Axis * (neck.Up / palm) };
                 }
@@ -88,8 +95,8 @@ public sealed partial class Plugin {
                 (held, atLips) = (Of(HeldBy), Of(LipsBy));
                 var size = p.Size * b.ToTable;
                 // (a glass: its rim, the nearest of it. A bottle: the lips over its opening - off one edge of a neck so narrow it flipped to the other)
-                mouth = taking ? default : straw ? new(GlassTops.StrawMouth(p.Rig, p.Tops).Along * size, GlassTops.StrawMouth(p.Rig, p.Tops).Out * size) : glass ? new((p.Rig.Rim[2] - p.Rig.Anchor.Z) * size, p.Rig.Cap.Length > 0 ? 0 : p.Rig.Wall[^1][1] * size) : new((p.Rig.Mouth.Length == 3 ? p.Rig.Mouth[2] - p.Rig.Anchor.Z : 0) * size, 0);
-                (type, worked) = (RpHoldType(p), (palm, p.Size, form));
+                mouth = taking ? default : straw ? new(GlassTops.StrawMouth(p.Rig, p.Tops).Along * size, GlassTops.StrawMouth(p.Rig, p.Tops).Out * size) : glass ? new((p.Rig.Rim[2] - p.Rig.Anchor.Z) * size, p.Rig.Cap.Length > 0 ? 0 : p.Rig.Wall[^1][1] * size) : new((p.Rig.Mouth.Length == 3 ? p.Rig.Mouth[2] + p.Pushed - p.Rig.Anchor.Z : 0) * size, 0);
+                (type, worked) = (RpKeptType(p), (palm, p.Size, form));
             }
             if(other) life = new PropLife(seed, smoke ? PropLife.Kind.Smoke : glass ? PropLife.Kind.Glass : PropLife.Kind.Other);
             // the arm it's held with: once - and as you've moved it, just there
@@ -203,6 +210,7 @@ public sealed partial class Plugin {
                 life.Much = Math.Clamp(much, 0, 2);
                 life.Calm = p.Busy && !p.Lipped || p.Mouth || settles > 0;
                 life.Lit = p.Lit;
+                life.Shakes = Shakes;
             }
             Motion.Step(dt, held, atLips, mouth, want, lips, Own(Vector3.UnitY), glass, heldUp, life, new PropLife.Body(b.Shoulder * b.ToTable, b.Chest, b.Arm, b.Time, p.Fill, o));
 

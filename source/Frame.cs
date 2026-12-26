@@ -26,15 +26,16 @@ public sealed partial class Plugin {
 
     private FrameLists MakeFrameLists() {
         var clear = ClearScoped;
-        Action<string, Action> timed = RunStep;
+        Action<string, Action> timed = RunStep, drawn = RunUiStep;
         Action<string, Exception> say = (line, ex) => Log.Error(ex, $"Slappy & Grabby: {new OurText(line)}.");
-        FrameSteps List(CrashNote.Phase phase, bool rests, params FrameSteps.Step[] steps) => new(phase, rests, clear, timed, say, null, steps);
+        FrameSteps List(CrashNote.Phase phase, bool rests, params FrameSteps.Step[] steps) => new(phase, rests, clear, phase == CrashNote.Phase.Ui ? drawn : timed, say, null, steps);
         return new FrameLists(
             // (before the game's own update)
             Tick: List(CrashNote.Phase.Tick, false,
                 new("stand-in kinds", StandInKindsBack),     // (first: before the game's own update - LeashActor.cs)
                 new("loose models", looseModels.UpdateLoose),   // (the props' models: LooseModels.cs)
                 new("phone mouse", EnsurePhoneMouse),        // (the selfie's right mouse button kept from the game: put on from the window's own thread)
+                new("passed out keys", PassOutKeysTick, () => outKey = false),   // (out: they don't walk off in their sleep - RpPassOut.cs)
                 new("fight keys", FightKeysTick),            // (a fight's keys: read, and kept from the game, before it reads them)
                 new("photo key", PhotoKeyTick),              // (the phone out: Space held - PhoneSnap.cs)
                 new("combo keys", ComboKeysTick),            // (a key combo held: its key kept from the game - KeyCombos.cs)
@@ -62,6 +63,7 @@ public sealed partial class Plugin {
                 new("trace: physics", () => { LegTrace("physics"); HeadTrace("physics"); }),
                 new("crouch before hands", CrouchBeforeHands),
                 new("tipsy", TipsyBodies),
+                new("passed out bodies", OutBodies),
                 new("trace: crouch-first", () => HeadTrace("crouch-first")),
                 new("free elbows", SwingFreeElbows),         // (before the hands: whatever poses an arm starts from it - FreeElbow.cs)
                 // (the test toy in your hands: placed first - the hands hold it where it is this frame)
@@ -162,7 +164,8 @@ public sealed partial class Plugin {
                 new("toys", UpdateToys, StopToys),   // (on or off: toys off with the plugin)
                 new("measured bodies", UpdateMeasured, MeasuredDrop),   // (off: let go of; before anything that asks for one)
                 new("status notes", UpdateStatusNotes, () => { CloseNoteToasts(); RemoveNoteBars(); }),
-                new("statuses", characterStatus.Tick)),   // (on or off: off the name plates with the plugin - CharacterStatus.cs)
+                new("statuses", characterStatus.Tick),   // (on or off: off the name plates with the plugin - CharacterStatus.cs)
+                new("honorific title", UpdateHonorificTitle, TakeTitleOff)),   // (so too - HonorificTitle.cs)
             UiTurnOff: List(CrashNote.Phase.Ui, false,
                 new("reset character effects", () => ResetCharacterEffects(false)),
                 new("turn off", TurnOffEverything),
@@ -195,6 +198,7 @@ public sealed partial class Plugin {
                 new("remote toys", UpdateRemoteToys, () => { toyRuns = Array.Empty<ToyRun>(); remoteToyFelt = 0f; }),
                 new("oral", UpdateOral),
                 new("tits hands", () => { UpdateTitsCleavage(); UpdateTitsHands(); UpdateTitsCome(); UpdateGrabTits(); UpdateGrabTitsEveryone(); UpdateMilkKey(); }),
+                new("shots refused", UpdateShotRefused, () => shotRefused = new()),
                 new("group", UpdateCumGroup),
                 new("hole fit", UpdateHoleFits),
                 new("dps rates", UpdateRates),
@@ -249,11 +253,16 @@ public sealed partial class Plugin {
                 new("standard movement", StandardMovementTick),   // (legacy movement: standard while you follow, carry, fight or have the phone out - StandardMovement.cs)
                 new("phone", UpdatePhone),
                 new("toybox", UpdateToybox),
-                new("rp props", () => { UpdateRpPairs(); UpdateRpProps(); UpdateLeans(); UpdateTipsy(); }, () => { RpClear(); leans.Clear(); tipsies.Clear(); }),
+                new("rp props", () => { UpdateRpPairs(); UpdateRpProps(); UpdateRpTest(); }, RpClear),
+                new("rp tumble", UpdateRpTumble, RpTumbleClear),   // (on its own: one bad throw doesn't take everybody's props)
+                new("leans and tipsy", () => { UpdateLeans(); UpdateTipsy(); }, () => { leans.Clear(); tipsies.Clear(); }),
+                new("passed out", UpdatePassOut, PassOutClear),
                 new("sign handles", () => { BeginHandles(); DrawSignGizmos(); DrawDpsHandGizmos(); DrawHandDemoWall(); DrawToyGizmos(); DrawRpHandles(); DrawLegHandles(); LightHoldElbow(); EndHandles(); }),
                 new("prop bubbles", DrawPropBubbles, () => bubbles.Clear()),
+                new("prop offers", DrawRpOffers),
+                new("passed out bubble", DrawOutBubble),
                 new("face pose export", UpdateFacePoseExport),
-                new("interaction", () => { selfTargeting = Targets.Target != null || Targets.SoftTarget != null; if(fightMe.Down || UpdateDroolPick() || signGizmoBusy) return; if(!UpdateDpsPick() && !UpdatePenisTipPick() && !UpdateFluidPick() && !UpdateLipsPick() && !UpdateCumAim() && !UpdateNippleSpot() && !UpdateMinionSpot() && !UpdateLeashSpot() && !UpdateLeashClick() && !UpdateYankClick()) UpdateInteractionAs(); }, EndGrab),
+                new("interaction", () => { selfTargeting = Targets.Target != null || Targets.SoftTarget != null; if(fightMe.Down || OutNow || UpdateDroolPick() || signGizmoBusy) return; if(!UpdateDpsPick() && !UpdatePenisTipPick() && !UpdateFluidPick() && !UpdateLipsPick() && !UpdateCumAim() && !UpdateNippleSpot() && !UpdateMinionSpot() && !UpdateLeashSpot() && !UpdateLeashClick() && !UpdateYankClick()) UpdateInteractionAs(); }, EndGrab),
                 new("zoom lock", UpdateZoomLock),
                 new("hand debug", DrawHandDebug),
                 new("action watch", WatchActions, () => ActionWatch.Now?.Forget()),   // (what goes on this frame, for the support log - Doings.cs)
@@ -272,6 +281,16 @@ public sealed partial class Plugin {
         var start = System.Diagnostics.Stopwatch.GetTimestamp();
         try { using(Time(name)) step(); }
         finally { SlowStep(name, start); }
+    }
+
+    /// <summary>One that draws: it threw, and what it had open and pushed is shut and taken back, or the rest of the UI is drawn into it.</summary>
+    private void RunUiStep(string name, Action step) {
+        var open = UiTidy.Now();
+        try { RunStep(name, step); }
+        catch(Exception) {
+            try { UiTidy.Back(open); } catch(Exception) { }
+            throw;
+        }
     }
 
     /// <summary>What's set on a thread while someone else's hands or settings are worked on: nobody's (one that threw may have left it).</summary>

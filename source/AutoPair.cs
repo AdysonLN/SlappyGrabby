@@ -25,6 +25,7 @@ public sealed partial class Plugin {
     };
 
     private readonly HashSet<string> autoPairUids = new();       // auto pairs now (the server says)
+    private readonly HashSet<string> autoPairSaid = new();       // (...with those who are direct pairs as well)
     private readonly List<string> autoFound = new();             // which sync plugins answered
     private readonly Dictionary<string, (nint Address, string Name)> autoNearby = new();   // synced around you: hash -> who
     private DateTime autoAskedAt;
@@ -130,9 +131,11 @@ public sealed partial class Plugin {
 
     private void ReceiveAutoPairs(JsonElement root) {
         var next = new HashSet<string>(StringComparer.Ordinal);
+        autoPairSaid.Clear();
         if(config.AutoPair && syncUid.Length > 0 && root.TryGetProperty("uids", out var uids) && uids.ValueKind == JsonValueKind.Array)
             foreach(var u in uids.EnumerateArray()) {
                 if(u.ValueKind != JsonValueKind.String || u.GetString() is not { } uid || !ValidSyncUid(uid) || uid == syncUid) continue;
+                autoPairSaid.Add(uid);
                 if(!config.SyncPairs.Any(p => p.Uid == uid)) next.Add(uid);
             }
         // Each roster replaces the last. Revoke before handling the next queued message.
@@ -194,6 +197,7 @@ public sealed partial class Plugin {
         foreach(var uid in autoPairUids)
             if(!config.SyncPairs.Any(p => p.Uid == uid)) ForgetPeer(uid);
         autoPairUids.Clear();
+        autoPairSaid.Clear();
         autoWaiting.Clear();
         autoNearby.Clear();
         autoSeen.Clear();
@@ -212,7 +216,7 @@ public sealed partial class Plugin {
         Log.Act("pairs", $"an auto-pair {(paused ? "paused" : "resumed")}");
         if(paused) {
             foreach(var uid in autoPairUids)
-                if(AutoOnly(uid) && syncPeers.TryGetValue(uid, out var peer) && peer.Ident == pref.Ident) ForgetPeer(uid);
+                if(AutoOnly(uid) && syncPeers.TryGetValue(uid, out var peer) && peer.Ident == pref.Ident) { ForgetPeer(uid); onceKept.Remove(uid); }
         }
         autoAskedAt = default;
     }
@@ -221,7 +225,7 @@ public sealed partial class Plugin {
         var pref = AutoPrefFor(ident);
         if(pref == null) {
             AutoPrefsRoom();
-            config.AutoPairPrefs.Add(pref = new AutoPairPref { Ident = ident, HandsOk = config.DefHandsOk, LeashOk = config.DefLeashOk, CarryOk = config.DefCarryOk, KissOk = config.DefKissOk, UndressOk = config.DefUndressOk, DpsOk = config.DefDpsOk, TouchOk = config.DefTouchOk });
+            config.AutoPairPrefs.Add(pref = new AutoPairPref { Ident = ident, HandsOk = config.DefHandsOk, LeashOk = config.DefLeashOk, CarryOk = config.DefCarryOk, KissOk = config.DefKissOk, UndressOk = config.DefUndressOk, DpsOk = config.DefDpsOk, TouchOk = config.DefTouchOk, Own = 0 });
         }
         if(name.Length > 0) pref.Name = name;
         if(CodeOf(ident) is { Length: > 0 } code && pref.Uid != code) { OnlyRefusals(pref); pref.Uid = code; }   // (given to another code: not this one's)
@@ -247,7 +251,9 @@ public sealed partial class Plugin {
     private bool AutoPrefRefuses(AutoPairPref p) =>
         p.Paused || p.PairEmotes is not (null or Settings.EmotePolicy.Allow) || p.AnimSync is not (null or Settings.EmotePolicy.Allow) || !p.TouchOk ||
         !p.HandsOk && config.DefHandsOk || !p.LeashOk && config.DefLeashOk || !p.CarryOk && config.DefCarryOk || !p.KissOk && config.DefKissOk ||
-        !p.UndressOk && config.DefUndressOk || !p.DpsOk && config.DefDpsOk;
+        !p.UndressOk && config.DefUndressOk || !p.DpsOk && config.DefDpsOk ||
+        p.Own > 0 && ((p.Own & OwnHands) != 0 && !p.HandsOk || (p.Own & OwnLeash) != 0 && !p.LeashOk || (p.Own & OwnCarry) != 0 && !p.CarryOk || (p.Own & OwnKiss) != 0 && !p.KissOk ||
+            (p.Own & OwnUndress) != 0 && !p.UndressOk || (p.Own & OwnDps) != 0 && !p.DpsOk);
 
     /// <summary>An auto pair's own choices (their character's), if they're one - null otherwise.</summary>
     private AutoPairPref? AutoPrefForUid(string uid) =>
@@ -259,7 +265,7 @@ public sealed partial class Plugin {
 
     /// <summary>Anything set for them that isn't what everyone gets (the Consent tab's defaults).</summary>
     private bool AutoPrefSet(AutoPairPref p) =>
-        p.PairEmotes.HasValue || p.AnimSync.HasValue ||
+        p.PairEmotes.HasValue || p.AnimSync.HasValue || p.Own > 0 || p.LewdOk ||
         p.HandsOk != config.DefHandsOk || p.LeashOk != config.DefLeashOk || p.CarryOk != config.DefCarryOk || p.KissOk != config.DefKissOk ||
         p.UndressOk != config.DefUndressOk || p.DpsOk != config.DefDpsOk || p.TouchOk != config.DefTouchOk;
 

@@ -471,7 +471,7 @@ public sealed partial class Plugin {
     /// <summary>Starts making what's missing for a hand of yours on this character: their body, then the two of you
     /// together. False: nothing to do, or not yet.</summary>
     private unsafe bool PrepareArm(nint me, nint who) {
-        if(Skin(who) is not { } cloud || cloud.Surface is not { } mesh || !ObjectAlive(who) || (who != me && LalaGuard(who))) return false;
+        if(Skin(who) is not { } cloud || cloud.Surface is not { } mesh || !ObjectAlive(who) || (who != me && LalaOnly(who))) return false;
         var pose = Pose(who, out var skeleton);
         if(pose == null) return false;
         var main = pose->Skeleton->Bones.Length;
@@ -626,7 +626,7 @@ public sealed partial class Plugin {
         var plain = !afterKiss && ZoneDef.All[hold.Zone].Kind == ZoneKind.Skin && !Client.IsGPosing &&
             !(hold.Slap || hold.Pat || hold.Leash || hold.Finger || hold.Stroking || hold.Loose || hold.TailDrag || hold.Titjob || hold.Fondle || hold.Partner || hold.Test) &&
             (BodyFor(actor).KissPosedFrame is var kissed && kissed < renderFrame - 2 || kissed == handsLegsFrame && !kissWeight.ContainsKey(actor));   // (your legs taken to the grab: before the arms, so it's in the pose)
-        return plain && (hold.NewArm == true || SceneFor(hold, actor, pose) is { } scene && Fresh(actor, scene.Mine) && (scene.Theirs == null || Fresh(hold.Actor, scene.Theirs) && !LalaGuard(hold.Actor)));
+        return plain && (hold.NewArm == true || SceneFor(hold, actor, pose) is { } scene && Fresh(actor, scene.Mine) && (scene.Theirs == null || Fresh(hold.Actor, scene.Theirs) && !LalaOnly(hold.Actor)));
         bool Fresh(nint who, ArmBody made) => Skin(who) is { } cloud && cloud.Surface == made.Mesh;
     }
 
@@ -791,7 +791,7 @@ public sealed partial class Plugin {
         if(!hold.Releasing && (hold.Away || frame.IsValid)) hold.Told = hold.Away ? ToldArm.None : TellArm(hold, actor, rig, posed!.Value.Tell(there), mine.Spot, hold.Told);
         if(mine.Pose == null) hold.Weight = 0;   // (one it took over from the hold before: this arm comes in from nothing)
         if(hold.Releasing && mine.Since > ArmWaysFor) mine.Weight = hold.Weight;   // (nobody to ask for its way - a body that can't be read: straight back)
-        if(posed is { } arm && frame.IsValid && (hold.Weight > 0 || !hold.Releasing && !hold.Away && mine.Way.Found)) {
+        if(posed is { } arm && frame.IsValid && (hold.Weight > 0 || !hold.GoesBack && mine.Way.Found)) {
             ShowNewArm(hold, mine, arm, Lies(), halts, frame, made.Model, metres, dt);
             WriteArmBones(made, pose, tree, touched);
             mine.Elbow = PlacedOf(made.Model[BoneIndex(body, pose, $"j_ude_b_{SideName[side]}")]);
@@ -802,7 +802,7 @@ public sealed partial class Plugin {
         } else mine.Out();
         mine.Weight = hold.Weight;
 
-        var wants = mine.Pose == null || Lies() || mine.Going.Found || hold.Weight <= 0 && (hold.Releasing || hold.Away) ? ArmWays.None : mine.From != null ? ArmWays.Over : ArmWays.There;
+        var wants = mine.Pose == null || Lies() || mine.Going.Found || hold.Weight <= 0 && hold.GoesBack ? ArmWays.None : mine.From != null ? ArmWays.Over : ArmWays.There;
         if(!rests || !bound || !holds && wants == ArmWays.None) return true;
         work.Ask(new() {
             Holds = holds, Start = mine.Start, Ask = mine.Ask, Reach = reach, Seconds = MathF.Min(mine.Since, ArmWorkMost), Own = (otherToCome ? ArmOwnBoth : ArmOwn)[side],
@@ -814,7 +814,7 @@ public sealed partial class Plugin {
         return true;
 
         // (there: the way back is looked for when it lets go)
-        bool Lies() => hold.Weight >= 1 && !hold.Releasing && mine.From == null && (!mine.Gone || astray);
+        bool Lies() => hold.Weight >= 1 && !hold.Releasing && !hold.OwnerOut && mine.From == null && (!mine.Gone || astray);
     }
 
     /// <summary>The arm as far as it's got this frame, put on the body: held, on its way there or back, or over from another one. The hand stands still
@@ -854,7 +854,7 @@ public sealed partial class Plugin {
     /// <param name="was">How far it was.</param>
     internal static void WayGoes(HandHold hold, ArmPath way, float was, bool halts, float dt, in ArmFrame frame, Matrix4x4[] model, in Matrix4x4 metres, in SolvedArm to) {
         if(!way.Found) return;
-        var back = hold.Releasing || hold.Away;
+        var back = hold.GoesBack;
         hold.Weight = way.Go(was, halts ? 0 : back ? -1 : 1, dt, frame, model, metres, to, back ? ReleaseTime : ArmOverLeast, ArmOverMost, back ? 1 : ArmHurry);
     }
 

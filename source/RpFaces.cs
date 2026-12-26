@@ -10,6 +10,7 @@ namespace GrabbySlappy;
 // sign's face is, over the idle one - and over a DPS's own: the mouth and the cheeks, the brows and the eyes stay that one's.
 public sealed partial class Plugin {
     internal static class RpFaceLayers {
+        public static readonly FaceDelta[] LidLeft = Array.FindAll(FaceBlink, d => d.Bone.EndsWith("_l", StringComparison.Ordinal)), LidRight = Array.FindAll(FaceBlink, d => d.Bone.EndsWith("_r", StringComparison.Ordinal));
         public static readonly FaceDelta[] Pucker = Array.FindAll(IdlePose.PuckerUp(), d => PreviewRegion(d.Bone) == FaceRegion.Mouth);
         public static readonly FaceDelta[] Smile = Array.FindAll(FaceSmile, d => PreviewRegion(d.Bone) is FaceRegion.Cheeks or FaceRegion.Brows);
         public static readonly FaceDelta[] SmileLips = IdleLips(.85f, .95f);

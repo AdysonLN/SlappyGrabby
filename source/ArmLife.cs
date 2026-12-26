@@ -25,7 +25,7 @@ public sealed partial class Plugin {
 
     /// <summary>The arm part way up, joint by joint: the same way back down.</summary>
     internal static unsafe void BlendArmRise(hkaPose* pose, int[] tree, int fore, int hand, System.Collections.Generic.Dictionary<int, FFXIVClientStructs.Havok.Common.Base.Math.QsTransform.hkQsTransformf> starts,
-        System.Collections.Generic.HashSet<int> touched, float at) {
+        System.Collections.Generic.HashSet<int> touched, float at, System.Func<int, Quaternion, Quaternion>? then = null) {
         var parents = pose->Skeleton->ParentIndices;
         float upper = ArmSmooth(at / .94f), forearm = ArmSmooth((at - .03f) / .94f), wrist = ArmSmooth((at - .12f) / .88f), fingers = ArmSmooth((at - .08f) / .90f);
         BlendArm(pose, tree, starts, touched, upper, index => {
@@ -34,7 +34,7 @@ public sealed partial class Plugin {
                 if(i == fore) return forearm;
             }
             return upper;
-        });
+        }, then: then);
     }
 
     /// <summary>Something said a few times a second, gone after smoothly every frame.</summary>

@@ -28,7 +28,7 @@ internal sealed class CharacterStatus(Settings settings, Dictionary<string, Remo
 
     private static nint Me => Objects.LocalPlayer?.Address ?? 0;
 
-    internal static bool Fits(nint actor, int id) => !StatusLine.All[id].Adult || !LalaGuard(actor);
+    internal static bool Fits(nint actor, int id) => !StatusLine.All[id].Adult || !LalaOnly(actor);
 
     internal void Pick(int id) => Mine = id;
 

@@ -61,24 +61,37 @@ public sealed class Settings : IPluginConfiguration {
     public bool ShowCircles;
     public bool ShowHandPreview = true;         // (a ghost of your hand where a grab or slap would land)
     public Dictionary<string, float[]>? RpEdits;   // (RP props: how you've moved the hand that holds each - by prop and hand)
+    public Dictionary<string, string>? RpDyes;   // (RP props: a bag's four colours, by its kind)
     public Dictionary<string, int>? RpPoses;      // (RP props: how a cigarette, a joint are held)
     public float RpHead = 1, RpWears = 1;         // (a drink: how fast it goes to your head, how fast it wears off - 0: never)
+    public bool RpBreaks = true; public float RpShards = 25;   // (glass that's thrown breaks; how long its pieces lie there, seconds. RpBreaking.cs)
+    public bool RpTumble = true, RpKick = true, RpCatch = true;  // (props have weight: dropped, thrown, lifted; walked into, they go flying. RpTumble.cs)
+    public bool RpPassOut = true;                // (too much, and you pass out: RpPassOut.cs)
+    public float RpSleepFor = 45, RpScreenOut = 1;   // (the first: not asked any more, it's a minute. How dark it gets)
     public bool RpTipsyBody = true, RpTipsyWalk = true;   // (drunk, high: the body shows it, the walk too)
     public float RpScreenDrunk = 1, RpScreenHigh = 1;     // (...and your own screen: how much)
     public bool RpScreen = true;                  // (...once a switch for both: read over into them as it loads)
     public int RpTab;                             // (the RP Props window: which tab)
     public Dictionary<string, bool> RpSections = new();   // (...which of its sections are open, by their names)
+    public bool RpCaffeineBody = true;            // (too much caffeine: the body jitters. RpJittery.cs)
+    public float RpScreenCaffeine = 1; public int RpCaffeineLooks = 127;   // (...and your own screen: how much, and which of its looks)
     public bool RpScreenCalm;                     // (...without anything on it moving about)
+    public bool RpEarsOn = true, RpEarsAll = true; public float RpEars = 1;   // (...and your own ears: at all, the game's sounds too; how much. RpEars.cs. All: "RpEarsGame" in 0.1.1931, off there as it came)
     public List<Plugin.RpKeptMix> RpMixes = new();        // (drinks of your own: mixed and kept)
+    public int RpFed;                             // (a sip, a puff out of a pair's hand: 0 you're asked, 1 they may, 2 never. RpFeed.cs)
+    public bool RpLetIn = true;                   // (what you smoke, the glass you hold: your pairs may light it, pour into it. RpSharing.cs)
+    public float RpBurnsFor = 6, RpTossStays = 6;  // (smokes that burn down: how long, in minutes; how long a tossed one lies there. RpTossing.cs)
+    public bool RpTossSpent, RpRealSmokes;         // (...tossed by itself once it's burnt down; the ones out of a pack too)
     public bool RpShare = true;                   // (what you put down: your pairs may take it up)
     public bool RpBubble = true;                  // (the little bubble for what you hold: PropBubble.cs)
     public bool RpLoose = true;                                  // (the props' models with no character to them: RpWeapon.cs)
     public float RpBubbleScale = 1, RpBubbleOpacity = 1;
     public System.Numerics.Vector2 RpBubbleAt = new(-1, -1);      // (...where it was left; -1: not placed yet)
     public bool RpIce = true;                     // (a glass taken out that comes with ice: with it)
-    public float RpLipAt;                         // (...and where in the lips: 0 their middle, 1 the left corner, -1 the right)
+    public float RpLipAt, RpLollyAt;              // (...and where in the lips: 0 their middle, 1 the left corner, -1 the right. The other: a lollipop)
     public bool RpSmoke = true;                 // (RP props: smoke off a cigarette, blown out, a vape's - and a fizzy drink's bubbles: RpSmoke.cs)
     public int RpHolds;                        // (RP props: whose own places are the new ones - an old move on one of those would come on top)
+    public float RpPuffs = 1;                   // (RP props: how often one that's puffed on by itself is: 1 as it is, 2 twice as often)
     public float RpLife = 1;                    // (RP props: how much a hand that only holds one moves by itself, 0 to 2)
     public bool ShowPosePreview = true;         // (a sign's or a toy's hand lit itself, to move it by - HandleGhost.cs; off: a circle)
     public bool DrawInPicture = true;           // (all of ours that's drawn in the game's picture: previews, smoke, pours, the drunk screen - OverlayGate.cs)
@@ -479,12 +492,19 @@ public sealed class Settings : IPluginConfiguration {
     public string SignFile = string.Empty;                      // (dev: the Blender export to try signs from)
     // (below: the phone's settings from before each mode had its own - read once, into the three above; the camera's,
     // the limits, the guides, the size and the case are still used from here)
-    // (counted on your own game only - never sent)
+    // (counted on your own game only - never sent, but for what you put in your Honorific title)
     public bool StatsOn = true;                 // (counting your stats - off: nothing counted)
     public int StatSlapsGiven, StatSlapsTaken, StatHandsHeld, StatLeashesClipped, StatTimesLeashed, StatKissesGiven, StatKissesTaken;
     public int StatImpactsGiven, StatImpactsTaken;
     public int StatFilled, StatCame, StatClimaxes;   // (filled up by a pair; came yourself (shot); climaxes of any kind)
     public int StatSucksGiven, StatSucksTaken, StatUndressed, StatKills, StatDeaths, StatHugsGiven, StatHugsTaken, StatStrokesGiven, StatStrokesTaken;   // (DPS impacts - saved now and then, not on each one)
+    public bool HonorificOn, HonorificUnder, HonorificColourOn, HonorificSupporter;   // (your stats as your title: HonorificTitle.cs)
+    public Dictionary<string, HonorificStat> HonorificStats = new();
+    public string HonorificLast = string.Empty;   // (the stat last shown)
+    public bool HonorificAlways;                  // (one after another all the time - off: only what just went up, this many seconds)
+    public int HonorificSeconds = 5;
+    public System.Numerics.Vector3 HonorificColour = new(1f, 1f, 1f), HonorificGlow = new(1f, 0.45f, 0.7f), HonorificGlow2 = new(0.45f, 0.72f, 1f);
+    public int HonorificGlowKind, HonorificGradient, HonorificMotion = 1;   // (the glow: none, one colour, a gradient - which: -1 two colours of your own; how it moves: StatTitle.cs)
     public int CountsReset;                     // (how often they've been put back to 0: CountsFile.cs)
     public bool PhoneGrid = true, PhonePortrait, PhoneSquare;   // (the last two: from before there were more shapes - read once, into the one below)
     public string PhoneShape = "16:9";          // (the shot's shape - PhoneCaption.cs)
@@ -529,7 +549,7 @@ public sealed class Settings : IPluginConfiguration {
     public bool PovHead;                        // POV (General tab): your head shrunk and moved down in first person - only on your screen
     public float PovHeadSink = 15f;             // ...moved down this far (cm)
     public float PovHeadSize = 1f;              // ...shrunk to this (% of its size)
-    public bool RpSounds = true;                // props: a lighter, smoke breathed out
+    public bool RpSounds = true;                // props: what they're heard doing (RpSounds.cs)
     public bool SoundLeash = true, SoundSlaps = true, SoundKiss = true, SoundDps = true;   // leash / chain, slaps, kisses, DPS (moans, impacts, sucks, gags)
     public bool SoundChainMoving = true;        // the leash's chain clinking while it swings (walking, dancing) - off: only its clicks, pops, rattles and yanks
     public float SoundLeashVolume = 1f;         // the leash's sounds this loud (on top of the volume; 1: as they come)

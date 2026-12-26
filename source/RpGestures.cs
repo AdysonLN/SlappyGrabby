@@ -27,6 +27,24 @@ public sealed partial class PropScene
         var off=to-from;float far=off.Length(),free=.82f*reach,rest=.12f*reach;
         return far<=free?to:from+off*((free+rest*(1-MathF.Exp(-(far-free)/rest)))/far);
     }
+    // Its lid in the other hand: down over the bow, up and off to that hand's side, back on. A ring's box is small enough to flick open
+    void LidHeld(Prop p,ActorPose a,float age,float after)
+    {
+        var other=Other(p.Side.Value);p.LidBy=0;
+        if(p.Rig.Box.Length!=6||p.Rig.Lid[2]<.06f||Held(p.Owner,other)!=null||HandTaken?.Invoke(p.Owner,other)==true)return;
+        p.LidBy=-(int)Sign(p.Side);
+        if(age<.12f||after>.15f)return;
+        var f=FrontOf(a,p.Side);var at=new Vector3(0,0,p.Rig.Box[5]-.006f)+LidOff(p);
+        caps[(p.Owner,other)]=new(p.Id,p.World(at),-p.Grip.Axis(Z),f.Way(Unit(new(.866f,0,.5f),Z)),p.Size){Local=at};
+    }
+    // A camera's eyepiece, where it's held under its lens; from the lips to the right eye
+    static readonly Vector3 Eyepiece=new(-.040f,.204f,.206f),Lens=new(-.002f,-.128f,.142f),EyeOff=new(-.031f,.064f,.002f);
+    void LensHeld(Prop p)
+    {
+        var other=Other(p.Side.Value);
+        if(Held(p.Owner,other)!=null||HandTaken?.Invoke(p.Owner,other)==true)return;
+        caps[(p.Owner,other)]=new(p.Id,p.World(Lens),p.Grip.Axis(Y),p.Grip.Axis(new Vector3(-Sign(other)*.95f,0,-.70f)),p.Size){Local=Lens,How="lens"};
+    }
     bool Gesture(Job j,ActorPose actor,float time,float age,float window,float gate,bool active)
     {
         var p=j.P;var m=actor.Lips;
@@ -48,7 +66,7 @@ public sealed partial class PropScene
                 // (both hands: lying in them, its cap back at the face, its bottom out ahead. One: stood up more, further out)
                 var along=p.Second?Unit(-outward*.56f+Y*(-.06f+.26f*thrown)-forward*.70f,Y):Unit(-outward*.55f+Y*(.62f+.24f*thrown)-forward*.12f,Y);
                 // (not so far ahead up there: an arm's only so long)
-                var middle=m.At+(forward*(.125f+(.205f-.060f*high)*thrown)+outward*((p.Second?.105f:.165f)+.018f*thrown)+Y*(-.110f+.225f*high))*big;
+                var middle=m.At+(forward*(.125f+(.205f-.060f*high)*thrown)+outward*((p.Second?.165f:.185f)+.018f*thrown)+Y*(-.110f+.225f*high))*big;
                 goal=AtSocket(p,new Vector3(0,0,ShakeMiddle),middle,Aimed(along,-forward));
                 if(p.Second)
                 {
@@ -67,12 +85,18 @@ public sealed partial class PropScene
                 break;
             case Use.Present:case Use.Reveal:
                 // (a box lies on the open hand: lower, where that turns up easily)
-                goal=p.Rig.Kind=="gift"?new(m.At+forward*.27f+outward*.10f-Y*.44f,turn*Upright):new(ahead+forward*.12f+outward*.055f,turn*Upright);
+                goal=p.Rig.Kind=="gift"?new(m.At+forward*.29f+outward*.09f-Y*.33f,turn*Upright):
+                    // (its screen out, the arm behind it: its other end in the hand, let turn round in that on the way up)
+                    p.Rig.Kind=="console"?new(m.At+forward*.24f+outward*.03f-Y*.27f,turn*Rot(X,-.17f)*Upright):
+                    p.Rig.Kind=="purse"&&p.Rig.Lugs.Length==1?new(m.At+forward*.25f-outward*.02f-Y*.27f,turn*Rot(X,-.17f)*Upright):new(ahead+forward*.12f+outward*.055f,turn*Upright);
                 faces.Add(new(p.Owner,j.R.Action,0,0,0,0,0,0,.70f,window));
+                // (a flat bag: by its end while it's shown, no hand over the front of it)
+                p.Offered=p.Rig.Kind=="purse"&&p.Rig.Lugs.Length==1&&age>.12f&&u<j.Hold+.45f;
                 if(j.R.Action==Use.Reveal)
                 {
                     p.Open=Ease(time/.44f)*(1-Ease((time-1.19f)/.36f));
                     p.Action=Ease((time-.41f)/.29f)*(1-Ease((time-.9f)/.24f));
+                    LidHeld(p,actor,age,u-j.Hold);
                 }
                 break;
             case Use.Smell:
@@ -92,7 +116,10 @@ public sealed partial class PropScene
                 break;
             case Use.Film:case Use.Photo:
                 p.Open=gate;p.Action=active?1:0;
-                goal=new(m.At+forward*.24f+outward*.15f-Y*.20f,m.Turn*Upright);
+                // (its eyepiece at the eye: the grip's under that and ahead of it)
+                goal=AtSocket(p,Eyepiece,m.At+m.Axis(EyeOff)*(actor.Reach/.524f),m.Turn*Upright);
+                // (and the other hand under its lens, if there's nothing in that)
+                if(window>.05f)LensHeld(p);
                 if(active&&j.R.Action==Use.Photo&&time>=.12f)
                 {
                     var light=EffectCues.Socket(p.Rig,goal.At,goal.Turn,p.Size,new Vector3(p.Rig.Light));
@@ -100,9 +127,9 @@ public sealed partial class PropScene
                 }
                 break;
             case Use.Brush:
-                float cycle=time/.74f%1;
-                float stroke=cycle<.73f?Ease(cycle/.73f):1-Ease((cycle-.73f)/.27f);
-                float clear=cycle<.73f?0:.075f*MathF.Sin((cycle-.73f)/.27f*MathF.PI);
+                float cycle=time/.92f%1;
+                float stroke=cycle<.62f?Smooth(cycle/.62f):1-Smooth((cycle-.62f)/.38f);
+                float clear=cycle<.62f?0:.0375f*(1-MathF.Cos((cycle-.62f)/.38f*MathF.Tau));
                 var cheek=m.At+outward*(.117f+clear)+Y*(.16f-.225f*stroke)-forward*(.065f+.045f*stroke);
                 // (the handle across the hand, forward and down off the hair; the bristles to the head)
                 goal=AtSocket(p,new(0,-.039f,.17f),cheek,Aimed(-forward*.62f+Y*.78f,outward));
@@ -130,6 +157,8 @@ public sealed partial class PropScene
             var from=actor.Shoulder(p.Side.Value);var off=goal.At-from;
             if(off.Length()>.94f*actor.Reach)goal=goal with {At=from+Unit(off,Z)*(.94f*actor.Reach)};
         }
+        // (what's held out, or up to the eye: the arm over to that joint by joint)
+        if(j.R.Action is Use.Present or Use.Reveal or Use.Film or Use.Photo&&p.Rig.Kind!="drink"){Bring(p,goal,null,window,false);return true;}
         return Move(p,goal,window,active);
     }
 }

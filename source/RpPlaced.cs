@@ -13,9 +13,9 @@ namespace GrabbySlappy;
 // hand it's poured into. Whoever touched one last has it: it's theirs to tell the others of, and goes when they do. Nobody's asked and
 // nothing's waited for - two at once are told apart by a count every screen compares the same way.
 public sealed partial class Plugin {
-    private const float RpPlacedWithin = 30, RpPlacedGrace = 15;     // (metres from whose it is, seconds: further, longer, and it's gone)
+    private const float RpPlacedWithin = 60, RpPlacedGrace = 15;     // (metres from whose it is, seconds: further, longer, and it's gone)
     private const float RpPlacedFar = 2 * RpPlacedWithin;            // (...at once)
-    private const float RpPlacedSeen = 20, RpPlacedSeenStand = 7;    // (metres from you: a model for it - a loose one, a stand-in; let go of an eighth further off)
+    private const float RpPlacedSeenStand = 7, RpFlewSeen = 60;    // (metres from you: a model for it, a stand-in; one that's been thrown. A loose one: RpSeenTo; let go of an eighth further off)
     private readonly int rpHostName = Random.Shared.Next(1, 999_000);   // (who touched it last, for this: a number of the day, nobody's code)
     private readonly Dictionary<string, (int Touched, int Host)> rpNewest = new();   // (what each was last heard to be at - gone ones too: a late word brings none back)
     private long rpPlacedOn, rpSliding, rpPressed;
@@ -37,6 +37,7 @@ public sealed partial class Plugin {
     private void RpWhoseIsIt() {
         foreach(var item in rpItems.Values) if(item.From.Length == 0) RpNote(item.Key, (item.Touched, item.Host));
         foreach(var remote in remotes.Values) foreach(var said in remote.RpProps) RpNote(said.Key, (said.Touched, said.Host));
+        RpPassedOn();
         foreach(var item in rpItems.Values.Where(i => i.From.Length == 0 && !RpStill(i.Key, i.Touched, i.Host)).ToArray()) {
             // (there with them, from where it was: no two of it for a moment)
             if(rpHeldOn == item.P.Id) rpHeldOn = 0;
@@ -49,7 +50,7 @@ public sealed partial class Plugin {
         if(SelfActor() is not { } me || rpScene is not { } scene) return false;
         if(item.From.Length == 0) { item.Touched++; item.Host = rpHostName; RpNote(item.Key, (item.Touched, item.Host)); return true; }
         if(item.Key.Length == 0) { rpSaid = "That one's not to be shared."; return false; }
-        if(rpItems.Values.Count(i => i.P.Owner == me.Address && !i.Going) >= RpMost) { rpSaid = $"{RpMost} props at once at most."; return false; }
+        if(RpCountOf(me.Address) >= RpMost) { rpSaid = $"{RpMost} props at once at most."; return false; }
         var slot = RpFreeSlot(me.Address);
         if(slot == 0 || !RpTrack(me.Address) || !scene.Adopt(item.P.Id, me.Address)) return false;
         rpEditsTheirs.Remove(item.P.Id);
@@ -65,7 +66,7 @@ public sealed partial class Plugin {
         if(SelfActor() is not { } me || rpScene is not { } scene) return;
         if(!RpFreeHand(me.Address, side)) { rpSaid = "Your hands are full."; return; }
         if(!RpAdopt(item)) return;
-        if(!asGripped) item.P.AsGripped = null;
+        if(!asGripped || item.P.Rig.Kind == "drink" && item.P.Pose > 0) item.P.AsGripped = null;
         rpSaid = scene.PickUp(me.Address, item.P.Id, RpHand(side)) ? string.Empty : scene.Reason;
         item.Resize = !asGripped;
     }
@@ -90,9 +91,21 @@ public sealed partial class Plugin {
         if(SelfActor() is not { } me || !Root(me.Address, out var here, out _, out _)) return;
         foreach(var item in rpItems.Values.Where(i => i.From.Length == 0 && i.P.Placed).ToArray()) {
             var far = Vector3.Distance(here, item.P.PutAt);
-            item.Left = far > (item.Left > 0 ? RpPlacedWithin - 2 : RpPlacedWithin) ? item.Left + dt : 0;
+            if(item.Test) continue;
+            if(item.Thrown && RpLeftLying(item)) { RpRemove(item.P.Id); continue; }
+            var within = item.Flew ? RpFlewSeen : RpPlacedWithin;
+            item.Left = far > (item.Left > 0 ? within - 2 : within) ? item.Left + dt : 0;
             if(item.Left > RpPlacedGrace || far > RpPlacedFar) RpRemove(item.P.Id);
         }
+    }
+
+    private const double RpLiesFor = 15;                    // (seconds)
+    /// <summary>One that was thrown and nobody's touched since, for so long: it goes. Drunk from, moved, knocked about - from the start again.</summary>
+    private bool RpLeftLying(RpItem item) {
+        var now = RpClock; var id = item.P.Id;
+        if(item.P.Busy || rpLifted == id || rpSliding == id || item.Touched != item.LainFor || rpRun.Things.TryGetValue(id, out var t) && t.Moving) (item.Lain, item.LainFor) = (now, item.Touched);
+        // (in a board: not that long)
+        return item.InBoard > 0 && rpLifted != id ? now - item.InBoard > RpInBoard : now - item.Lain > RpLiesFor;
     }
 
     /// <summary>(Drawing) the one the mouse is on.</summary>
@@ -106,10 +119,12 @@ public sealed partial class Plugin {
         ImGui.End();
         var io = ImGui.GetIO();
         var mouse = MoodMouse(io.MousePos);
+        if(rpLifted != 0) { RpLiftStep(rootAt, camera, mouse); return; }
         // (being slid along)
         if(rpSliding != 0) {
             if(!rpItems.TryGetValue(rpSliding, out var slid) || !slid.P.Placed || !ImGui.IsMouseDown(ImGuiMouseButton.Left)) { rpSliding = 0; DropSurface(); return; }
             ImGui.SetNextFrameWantCaptureMouse(true);
+            if(PropScene.Fixture(slid.P.Rig.Kind)) { RpSlideStand(scene, slid, mouse, rootAt); ShowRpGhost(slid.P, slid.P.Grip, true); RpLookTo(me.Address, slid.P.PutAt, .25f); return; }
             var flat = RpSpotFor(mouse, rootAt, slid.P, true, out var spot, out _);
             var can = flat && Vector3.Distance(spot, rootAt) < PropScene.PutReach - .6f && MathF.Abs(spot.Y - slid.P.PutAt.Y) < .12f;
             if(can) scene.Put(slid.P.Id, Vector3.Lerp(slid.P.PutAt, spot, 1 - MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * 16)), slid.P.PutYaw + io.MouseWheel * 15 * MathF.PI / 180);
@@ -121,7 +136,7 @@ public sealed partial class Plugin {
         var way = SafeNormal(seen - camera, Vector3.UnitZ);
         var all = new List<RpItem>();
         foreach(var item in rpItems.Values)
-            if(item.P is { Placed: true, Busy: false } && item.Shown && RpModelOf((nint)item.P.Owner, item.Slot) != 0 && (item.From.Length == 0 || item.Key.Length > 0) && Vector3.Distance(item.P.Grip.At, rootAt) < PropScene.PutReach) all.Add(item);
+            if(item.P is { Placed: true, Busy: false, Fly: null } && item.Shown && RpModelOf((nint)item.P.Owner, item.Slot) != 0 && (item.From.Length == 0 || item.Key.Length > 0) && Vector3.Distance(item.P.Grip.At, rootAt) < (PropScene.Fixture(item.P.Rig.Kind) ? RpSetUpFar : PropScene.PutReach)) all.Add(item);
         var boxes = all.Select(i => new RpPlacedPick.Box(i.P.Grip.At - Vector3.Transform(i.P.Rig.Anchor * i.P.Size, i.P.Grip.Turn), i.P.Grip.Turn,
             new Vector3(i.P.Rig.Box[0], i.P.Rig.Box[1], i.P.Rig.Box[2]) * i.P.Size, new Vector3(i.P.Rig.Box[3], i.P.Rig.Box[4], i.P.Rig.Box[5]) * i.P.Size)).ToArray();
         var on = RpPlacedPick.On(camera, way, .82f / MathF.Max(ImGui.GetMainViewport().Size.Y, 1), boxes);
@@ -132,7 +147,7 @@ public sealed partial class Plugin {
         ImGui.SetNextFrameWantCaptureMouse(true);
         // (with something to pour in a hand, into an open glass)
         RpItem? pours = null;
-        if(here.P.Rig.Kind == "drink" && here.P.Rig.Cap.Length == 0 && !here.P.Rig.Can && here.P.Fill < 1)
+        if(here.P.Lies == null && here.P.Rig.Kind == "drink" && here.P.Rig.Cap.Length == 0 && !here.P.Rig.Can && here.P.Fill < 1)
             for(var side = 0; side < 2; side++) if(RpHas(me.Address, side) is { P: { Busy: false } } held && PropScene.Actions(held.P).Contains(Use.Pour)) pours = held;
         var hand = RpHandFor(me.Address, here.P.Grip.At);
         ShowRpGhost(here.P, here.P.Grip, pours != null || hand >= 0 || RpPlacedFirst(here, me.Address, hand) != null);
@@ -140,7 +155,8 @@ public sealed partial class Plugin {
         var first = pours == null ? RpPlacedFirst(here, me.Address, hand) : null;
         if(pours != null) PluginTip.Show(name, null, ("Pour into it", "Hold LMB"), ("More", "RMB"));
         else if(first is { } does) PluginTip.Show(name, null, (does.Name, "LMB"), ("Slide", "LMB + drag"), ("More", "RMB"));
-        else PluginTip.Show(name, hand < 0 ? "Your hands are full." : null, ("Take", "LMB"), ("Slide", "LMB + drag"), ("More", "RMB"));
+        else if(PropScene.Fixture(here.P.Rig.Kind)) PluginTip.Show(name, null, ("Move", "LMB + drag"), ("Turn", "Wheel while moving"), ("More", "RMB"));
+        else PluginTip.Show(name, hand < 0 ? "Your hands are full." : null, ("Take", "LMB"), ("Slide", "LMB + drag"), ("Lift", "Shift + drag"), ("More", "RMB"));
         if(ImGui.IsMouseClicked(ImGuiMouseButton.Right)) { rpMenuFor = here.P.Id; rpMenuOpens = true; return; }
         if(ImGui.IsMouseClicked(ImGuiMouseButton.Left)) {
             if(pours != null) { if(RpAdopt(here)) RpDo(pours, Use.Pour, here.P.Id, fast: io.KeyShift, hold: true); return; }
@@ -148,11 +164,11 @@ public sealed partial class Plugin {
         }
         if(rpPressed != here.P.Id) return;
         if(ImGui.IsMouseDown(ImGuiMouseButton.Left)) {
-            if(Vector2.Distance(io.MousePos, rpPressedAt) > 6 * UiScale) { rpPressed = 0; if(RpAdopt(here)) rpSliding = here.P.Id; }
+            if(Vector2.Distance(io.MousePos, rpPressedAt) > 6 * UiScale) { rpPressed = 0; if(RpAdopt(here)) { if(io.KeyShift && RpTumbles(here.P)) RpLift(here, camera, way); else rpSliding = here.P.Id; } }
             return;
         }
         rpPressed = 0;
-        if(first is { } now) now.Does(); else if(hand < 0) rpSaid = "Your hands are full."; else RpTakeUp(here, hand);
+        if(first is { } now) now.Does(); else if(PropScene.Fixture(here.P.Rig.Kind)) { } else if(hand < 0) rpSaid = "Your hands are full."; else RpTakeUp(here, hand);
     }
 
     private void RpPlacedNone() {
@@ -176,7 +192,7 @@ public sealed partial class Plugin {
         if(rpItems.TryGetValue(rpMenuFor, out var item) && item.P is { Placed: true, Busy: false }) {
             ImGui.TextDisabled(RpName(item.P.Type));
             RpPlacedMore(item, me);
-            for(var side = 0; side < 2; side++) {
+            if(!PropScene.Fixture(item.P.Rig.Kind)) for(var side = 0; side < 2; side++) {
                 ImGui.BeginDisabled(!RpFreeHand(me, side));
                 if(ImGui.Selectable(side == 0 ? "Take in left hand" : "Take in right hand")) RpTakeUp(item, side);
                 ImGui.EndDisabled();

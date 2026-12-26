@@ -160,9 +160,9 @@ internal static unsafe partial class MeasuredBodies {
         }
     }
 
-    /// <summary>A person, drawn - no Lalafell (nor you one: LalaGuard), and no child (NPCs' bodies: 0104, 0204...).</summary>
+    /// <summary>A person, drawn - no Lalafell (nor you one: LalaOnly), and no child (NPCs' bodies: 0104, 0204...).</summary>
     internal static unsafe bool MeasuredAllowed(nint actor) {
-        if(Pose(actor, out _) == null || LalaGuard(actor)) return false;
+        if(Pose(actor, out _) == null || LalaOnly(actor)) return false;
         return ((CharacterBase*)((GameCharacter*)actor)->GameObject.DrawObject)->GetModelType() == CharacterBase.ModelType.Human;
     }
 

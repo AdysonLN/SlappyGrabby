@@ -606,7 +606,10 @@ public sealed partial class Plugin {
             Blend(RpFaceLayers.SmileLips, signAmount * sign.Smile, guide: true);
             Blend(FaceLayers.Open, signAmount * sign.Open, guide: true);
             Blend(RpFaceLayers.Pucker, signAmount * sign.Pucker, guide: true);
+            if(sign.Wide > 0) Blend(FaceLayers.Wide, signAmount * sign.Wide, guide: true);
             Blend(FaceBlink, signAmount * sign.Lids, guide: true);
+            if(sign.LidLeft > 0) Blend(RpFaceLayers.LidLeft, signAmount * sign.LidLeft * (1 - sign.Lids), guide: true);
+            if(sign.LidRight > 0) Blend(RpFaceLayers.LidRight, signAmount * sign.LidRight * (1 - sign.Lids), guide: true);
             // (the cheeks drawn in; a swallow: the chin up a moment)
             void Shift(string bone, Vector3 by) { if(names.TryGetValue(bone, out var index) && index < count) local[index].At += by * signAmount; }
             foreach(var (side, inward) in new[] { ("l", 1f), ("r", -1f) }) {

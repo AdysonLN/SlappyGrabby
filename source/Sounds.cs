@@ -78,6 +78,7 @@ public sealed partial class Plugin {
             }
             catch(Exception ex) { SoundFailed(ex); }
         }
+        try { UpdateRpLoops(); } catch(Exception ex) { SoundFailed(ex); }
         while(demoQueue.TryDequeue(out var d)) {
             if(sounds.Hush.Se) continue;
             try {
@@ -103,9 +104,18 @@ public sealed partial class Plugin {
     /// <summary>A clip played: <paramref name="far"/> - heard up to this far from the camera (null: as set, Sound).</summary>
     private void StartClip(float[] clip, Vector3? at, float volume, float offset, bool fx, bool voice, float? far, PairChannel? channel) {
         if(!sounds.Ready) return;
-        var gain = volume * config.SoundVolume * GameSoundVolume(voice);
-        var pan = 0f;
-        float? heard = null;
+        var gain = volume * config.SoundVolume * GameSoundVolume(voice) * SoundFrom(at, far, out var pan, out var heard);
+        if(gain <= 0.001f) return;
+        // (the room: duller and more reverb further off - the DPS impacts, or every sound)
+        var (smooth, send) = fx || (config.SfxAll && config.RoomEcho) ? SoundRoom(heard) : (1f, 0f);
+        sounds.Play(clip, offset, gain, pan, voice, smooth, send, channel);
+    }
+
+    /// <summary>How much of it there is from here, on which side, how far off it is.</summary>
+    private float SoundFrom(Vector3? at, float? far, out float pan, out float? heard) {
+        var gain = 1f;
+        pan = 0f;
+        heard = null;
         if(at is { } spot && CameraPosition(out var camera)) {
             // (quieter with distance: full within a tenth of the set distance, nothing past it - 1.5 m and 15 m by default)
             var distance = Vector3.Distance(camera, spot);
@@ -126,10 +136,7 @@ public sealed partial class Plugin {
                 if(width > 0) pan = Math.Clamp((onScreen.X / width) * 2 - 1, -1, 1) * Math.Clamp(config.SfxPan, 0f, 1f);
             }
         }
-        if(gain <= 0.001f) return;
-        // (the room: duller and more reverb further off - the DPS impacts, or every sound)
-        var (smooth, send) = fx || (config.SfxAll && config.RoomEcho) ? SoundRoom(heard) : (1f, 0f);
-        sounds.Play(clip, offset, gain, pan, voice, smooth, send, channel);
+        return gain;
     }
 
     // ---- tabbed out: as the game's own sound does (System Configuration, Sound: play sounds while window is inactive)

@@ -26,18 +26,19 @@ public sealed partial class Plugin {
     }
 
     /// <summary>In a hand, between the lips, at something or used for it, slid along: told of each time.</summary>
-    private bool RpTellNow(PropScene scene, RpItem item) => !item.P.Placed || item.P.Busy || item.Spilling || rpSliding == item.P.Id || scene.Doing(item.P.Id) != null || rpAimedAt.Contains(item.P.Id);
+    private bool RpTellNow(PropScene scene, RpItem item) => !item.P.Placed || item.P.Busy || item.Spilling || rpSliding == item.P.Id || rpLifted == item.P.Id || scene.Doing(item.P.Id) != null || rpAimedAt.Contains(item.P.Id);
     private readonly HashSet<long> rpAimedAt = new();
 
     private string RpTellAll(PropScene scene, nint mine) {
         var now = RpClock;
         rpTelling.Clear();
         rpAimedAt.Clear();
-        foreach(var item in rpItems.Values) if(item.P.Owner == mine && !item.Going && item.PutBy < 0) {
+        foreach(var item in rpItems.Values) if(item.P.Owner == mine && !item.Going && !item.Test && item.PutBy < 0) {
             rpTelling.Add(item);
             if((scene.Doing(item.P.Id)?.Target ?? item.P.Pack?.Id ?? 0) is var on and not 0) rpAimedAt.Add(on);
         }
         foreach(var item in rpTelling) {
+            if(RpTumbleWaits(item)) continue;
             if(item.Told.Length > 0 && now >= item.ToldAt && now - item.ToldAt < RpToldAgain && !RpTellNow(scene, item)) continue;
             item.ToldAt = now;
             var told = RpTell(scene, item);
@@ -67,7 +68,7 @@ public sealed partial class Plugin {
     private string RpTellSome(int room) {
         if(rpTelling.Count == 0) return string.Empty;
         // (someone who's just come has heard none of it)
-        if(RpSomeoneNew()) foreach(var item in rpItems.Values) item.ToldTimes = 0;
+        if(RpSomeoneNew() | RpAskedFor()) foreach(var item in rpItems.Values) item.ToldTimes = 0;
         var now = RpClock;
         if(rpTellAt > now + RpTellRests) rpTellAt = now;
         if(now < rpTellAt) return string.Empty;
@@ -94,6 +95,15 @@ public sealed partial class Plugin {
         return text.Append(']').ToString();
     }
 
+    /// <summary>Somebody's not heard what some of yours are - they were still loading in as that was told: once more, now.</summary>
+    private bool RpAskedFor() {
+        var any = false; var now = Environment.TickCount64;
+        foreach(var remote in remotes.Values) if(remote.RpAsks && remote.Owner != 0 && now - remote.RpAskedAt > 2500) { remote.RpAskedAt = now; any = true; }
+        return any;
+    }
+    /// <summary>,"rpa":1 - there's one of a pair's here that I don't know what it is. For a while: if it never comes, it's not to be had.</summary>
+    private string RpAskFor() { foreach(var remote in remotes.Values) if(remote.RpMissesFrom != 0 && remote.Owner != 0 && Environment.TickCount64 - remote.RpMissesFrom < 15000) return ",\"rpa\":1"; return string.Empty; }
+
     private bool RpSomeoneNew() {
         var any = false;
         foreach(var uid in syncPeers.Keys) if(TryGetAuthorizedOwner(uid, out _)) any |= rpToldTo.Add(uid); else rpToldTo.Remove(uid);
@@ -104,6 +114,7 @@ public sealed partial class Plugin {
     /// <summary>All a pair has, from one word of theirs: what's in it, and the others as last heard of.</summary>
     internal static List<RpSaid> RpHearAll(RemotePlayer remote, JsonElement d) {
         var known = remote.RpKnown ??= new();
+        var misses = false;
         void Hear(string name, List<RpSaid>? into) {
             if(!d.TryGetProperty(name, out var list) || list.ValueKind != JsonValueKind.Array) return;
             foreach(var one in list.EnumerateArray()) {
@@ -122,7 +133,8 @@ public sealed partial class Plugin {
         var there = new HashSet<int>(all.Select(s => s.Number));
         if(d.TryGetProperty("rps", out var rest) && rest.ValueKind == JsonValueKind.Array)
             for(var i = 0; i < rest.GetArrayLength() && all.Count < RpMost; i++)
-                if(rest[i].NumInt32(out var number) && there.Add(number) && known.TryGetValue(number, out var it)) all.Add(it.Said);   // (changed since: as it was till that's here. Not heard of yet: it's coming)
+                if(rest[i].NumInt32(out var number) && there.Add(number)) { if(known.TryGetValue(number, out var it)) all.Add(it.Said); else misses = true; }   // (changed since: as it was till that's here. Not heard of yet: it's coming)
+        remote.RpMissesFrom = !misses ? 0 : remote.RpMissesFrom != 0 ? remote.RpMissesFrom : Environment.TickCount64;
         if(known.Count > there.Count) foreach(var gone in known.Keys.Where(n => !there.Contains(n)).ToArray()) known.Remove(gone);
         return all;
     }

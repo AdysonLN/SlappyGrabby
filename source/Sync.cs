@@ -30,6 +30,8 @@ public sealed class AutoPairPref {
     public bool TouchOk = true;          // their grabs and slaps on you are shown (off: not - their hand holding / leash asks as ever)
     public bool UndressOk;               // they can take your clothes off (the undress key) without you being asked
     public bool DpsOk;                   // DPS with you (their /slappy pussy | butthole | mouth) without you being asked
+    public bool LewdOk;                  // (carrying you, their leashes: the 18+ ways too, no asking)
+    public int Own = -1;                 // which of those you set for them yourself (the rest go by the Consent tab, as it is) - -1: from before that was kept (ConsentRules.cs)
 }
 
 /// <summary>One of your characters' sync: its own secret (its own code) and its own pairs.</summary>
@@ -52,6 +54,7 @@ public sealed class SyncPair {
     public string Note = string.Empty;
     public bool HandsOk;                 // whitelisted for walking hand in hand (your yes - they still give theirs)
     public bool LeashOk;
+    public bool LewdOk;                  // (carrying you, their leashes: the 18+ ways too, no asking - ConsentRules.cs)
     public bool KissOk;                  // whitelisted to kiss you (no asking)
     public bool CarryOk;                 // whitelisted to pick you up and carry you (no asking)
     public bool TouchOk = true;          // their grabs and slaps on you are shown (off: not)
@@ -447,6 +450,7 @@ public sealed partial class Plugin {
                     var uid = Str(root, "from");
                     if(syncPeers.ContainsKey(uid)) Log.Event("sync", $"{APair(uid)} went offline");
                     autoPairUids.Remove(uid);
+                    autoPairSaid.Remove(uid);
                     ForgetPeer(uid);
                     break;
                 }
@@ -644,6 +648,7 @@ public sealed partial class Plugin {
                 if(autoPairUids.Remove(uid)) ForgetPeer(uid);
                 config.SyncPairs.Add(new SyncPair { Uid = uid, HandsOk = config.DefHandsOk, LeashOk = config.DefLeashOk, CarryOk = config.DefCarryOk, KissOk = config.DefKissOk, UndressOk = config.DefUndressOk, DpsOk = config.DefDpsOk, TouchOk = config.DefTouchOk });   // (starting from your defaults: the cog's Consent tab)
                 Log.Act("pairs", $"{APair(uid)} added");
+                TakeAutoChoices(config.SyncPairs[^1]);   // (...or from what you'd set for them as an auto pair)
                 addPairText = addPairProblem = string.Empty;
                 changed = true;
                 SendPairs();
@@ -733,9 +738,11 @@ public sealed partial class Plugin {
         if(pair.Paused == paused) return;
         pair.Paused = paused;
         Log.Act("pairs", $"{APair(pair.Uid)} {(paused ? "paused" : "resumed")}");
+        onceKept.Remove(pair.Uid);
         if(paused) {
             autoPairUids.Remove(pair.Uid);
             DropRemote(pair.Uid);
+            onceKept.Remove(pair.Uid);   // (nothing you'd said yes to once outlasts that)
             if(syncPeers.TryGetValue(pair.Uid, out var peer)) peer.Online = false;
         } else ForgetPeer(pair.Uid);   // resume needs a fresh presence
         SendPairs();
@@ -836,10 +843,14 @@ public sealed partial class Plugin {
     private void RemoveDirectPair(SyncPair pair) {
         AudioPrefs.Set(pair.Uid, null);
         StopPairAudio(pair.Uid);
+        LeaveRefusals(pair);
         config.SyncPairs.Remove(pair);
         Log.Act("pairs", $"{APair(pair.Uid)} removed");
         autoPairUids.Remove(pair.Uid);
         ForgetPeer(pair.Uid);
+        onceKept.Remove(pair.Uid);
+        // (an auto pair all along: one again - the server only says so when that changes)
+        if(config.AutoPair && autoPairSaid.Contains(pair.Uid)) { autoPairUids.Add(pair.Uid); hereAt = hereSentAt = DateTime.MinValue; }
         SendPairs();
     }
 

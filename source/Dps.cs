@@ -82,6 +82,7 @@ public sealed partial class Plugin {
         private static readonly string[] saidNames = Enumerable.Range(0, 16).Select(i => $"{i / 2}{(i % 2 == 1 ? 'b' : 't')}").ToArray();
         public DpsHole?[] Holes = new DpsHole?[3];
         public readonly HashSet<string> Accepts = new();   // whom they've said yes to, right now
+        public readonly HashSet<(string Who, int Hole, bool Bottom)> Waits = new();   // (of whom they've said yes to: what they're still being asked about)
         public readonly HashSet<string> Denies = new();    // whom they've just said no to (their ask over)
         public readonly HashSet<(string Who, int Hole, bool Bottom)> Taken = new();   // whose links they've turned away (as that one sent them): another's in that spot of theirs - or has their shaft
         public double AskedAt = -100;
@@ -672,11 +673,12 @@ public sealed partial class Plugin {
                     continue;
                 }
                 // (not said yes to: told no - or no answer for a while; the ask's over, not asked again and again)
-                if(!m.WasOn && !theirs.Dps.Accepts.Contains(mine)) {
+                var yes = theirs.Dps.Accepts.Contains(mine) && !theirs.Dps.Waits.Contains((mine, m.Hole, m.Bottom));
+                if(!m.WasOn && !yes) {
                     if(theirs.Dps.Denies.Contains(mine)) { DpsStop(m, $"- {NameOf(m.Target)} said no."); continue; }
                     if(m.AskedAt >= 0 && now - m.AskedAt > 40) { DpsStop(m, $"- no answer from {NameOf(m.Target)}."); continue; }
                 }
-                if(theirs.Dps.Accepts.Contains(mine)) {
+                if(yes) {
                     // (theirs into your spot, or yours into theirs - someone else in it, or with yours, first: over; theirs
                     // not set up - DPS off there: nothing of yours in it, nothing held)
                     var theirSpot = m.Bottom ? null : TheirHole(theirs, m.Hole);
@@ -717,8 +719,8 @@ public sealed partial class Plugin {
                         // (theirs into your spot, or yours into theirs - someone else in it, or with yours: turned away, not
                         // asked; DpsState tells them)
                         if(DpsTurnedAway(occupied, remote, hole, bottom)) continue;
-                        if(!DpsAccepted(remote.Uid)) {
-                            if(!(dpsDenied.TryGetValue(remote.Uid, out var until) && until > DateTime.UtcNow) && asking.Length == 0) { asking = remote.Uid; askingHole = hole; askingBottom = bottom; }
+                        if(!DpsAcceptedFor(remote, hole, bottom)) {
+                            if(!(dpsDenied.TryGetValue(remote.Uid, out var until) && until > DateTime.UtcNow) && (asking.Length == 0 || (remote.Uid == dpsAsking && asking != dpsAsking))) { asking = remote.Uid; askingHole = hole; askingBottom = bottom; }
                             continue;
                         }
                         // (their "top": theirs into yours; their "bottom": yours into theirs)
@@ -751,7 +753,7 @@ public sealed partial class Plugin {
                         continue;
                     }
                     if(!byIdent.TryGetValue(to, out var onWhom) || onWhom == 0 || DrawnLalafell(onWhom)) continue;
-                    if(RemoteFor(onWhom) is not { } other || other == remote || IdentOf(remote.Owner) is not { Length: > 0 } fromIdent || !other.Dps.Accepts.Contains(fromIdent)) continue;
+                    if(RemoteFor(onWhom) is not { } other || other == remote || IdentOf(remote.Owner) is not { Length: > 0 } fromIdent || !other.Dps.Accepts.Contains(fromIdent) || other.Dps.Waits.Contains((fromIdent, hole, bottom))) continue;
                     var otherWas = active.Count;
                     if(!bottom) { if(!other.Dps.Taken.Contains((fromIdent, hole, false)) && TheirHole(other, hole) is { Set: true } theirHole) active.Add((remote.Owner, other.Owner, hole, theirHole)); }
                     else if(!other.Dps.Taken.Contains((fromIdent, hole, true)) && TheirHole(remote, hole) is { Set: true } ownHole) active.Add((other.Owner, remote.Owner, hole, ownHole));
@@ -795,14 +797,14 @@ public sealed partial class Plugin {
         foreach(var key in dpsLeft.Keys) if(!going.Contains(key)) { dpsLeft.Remove(key); dpsAfter.Remove(key); dpsAcrossAfter.Remove(key); }
         foreach(var key in dpsWeight.Keys) if(!going.Contains(key)) dpsWeight.Remove(key);
         // (whoever stopped asking: their "once" is used up)
-        foreach(var uid in dpsOnce) if(!remotes.TryGetValue(uid, out var r) || !DpsLinked(r.Dps, mine)) dpsOnce.Remove(uid);
+        foreach(var uid in dpsOnce) if(!OnceOn('d', uid, remotes.TryGetValue(uid, out var r) && DpsLinked(r.Dps, mine))) dpsOnce.Remove(uid);
+        if(dpsOnceFor.Count > 0) dpsOnceFor.RemoveWhere(d => !dpsOnce.Contains(d.Uid));
 
         dpsAsking = asking;
         dpsHeld = Spare.Same(dpsHeld, occupied);
         dpsAskingHole = askingHole;
         dpsAskingBottom = askingBottom;
-        // (one question at a time: hands, the leash, undressing, a fight - then this)
-        if(dpsAsking.Length > 0 && handsAsking.Length == 0 && leashAsking.Length == 0 && undressAsking == null && fightAsking.Length == 0) DrawDpsPrompt();
+        if(dpsAsking.Length > 0) DrawDpsPrompt();
         if(dpsLiveAsks.Count > 0) UpdateDpsLiveAsks();
         // (your spots' markers: only while their settings are open in the DPS tab - or one's being clicked)
         var show = small ? 0 : dpsShowMask | (dpsPicking is >= 0 and <= 2 ? 1 << dpsPicking : 0);
@@ -813,6 +815,7 @@ public sealed partial class Plugin {
     /// <summary>A pair allowed to do DPS things to you - milk you by hand, bring you to climax by Grab Tits: their
     /// DPS allowed (always, or by default), or a DPS between you two going now (said yes to).</summary>
     private bool DpsOkFrom(RemotePlayer remote) {
+        if(outColdMe) return false;   // (passed out: none of it - RpPassOut.cs)
         if(remote.Owner == 0 || SelfActor() is not { } self) return false;
         if(dpsDenied.TryGetValue(remote.Uid, out var until) && until > DateTime.UtcNow) return false;
         foreach(var (from, on, _, _) in dpsNow)
@@ -822,6 +825,7 @@ public sealed partial class Plugin {
     }
 
     private bool DpsAccepted(string uid) {
+        if(outColdMe) return false;
         if(dpsDenied.TryGetValue(uid, out var until) && until > DateTime.UtcNow) return false;   // (said no / stopped it: for a while)
         if(dpsOnce.Contains(uid)) return true;
         foreach(var p in config.SyncPairs) if(p.Uid == uid) return p.DpsOk;
@@ -831,7 +835,7 @@ public sealed partial class Plugin {
     private void DrawDpsPrompt() {
         if(!remotes.TryGetValue(dpsAsking, out var remote) || remote.Owner == 0) return;
         var name = NameOf(remote.Owner);
-        if(config.AutoDenyDps && !config.DefDpsOk) { dpsDenied[dpsAsking] = DateTime.UtcNow.AddSeconds(20); return; }
+        if(outColdMe || config.AutoDenyDps && !config.DefDpsOk) { dpsDenied[dpsAsking] = DateTime.UtcNow.AddSeconds(20); return; }
         string message;
         var spotName = DpsNames[Math.Clamp(dpsAskingHole, 0, DpsNames.Length - 1)];
         // (the mouth, a hand on the butthole)
@@ -849,14 +853,15 @@ public sealed partial class Plugin {
         else message = dpsAskingBottom ? $"wants yours in their {spotName}." : $"wants to put theirs in your {spotName}.";
         var answer = ConsentPrompt("dps", remote, name, message);
         if(answer == ConsentChoice.Always) DpsAlways(dpsAsking, name);
-        if(answer == ConsentChoice.Once) dpsOnce.Add(dpsAsking);
+        // (Always, and nowhere to keep it: this once - to what was asked)
+        if(answer == ConsentChoice.Once || answer == ConsentChoice.Always && dpsOnce.Contains(dpsAsking)) { dpsOnce.Add(dpsAsking); dpsOnceFor.Add((dpsAsking, DpsAskKey(remote, dpsAskingHole, dpsAskingBottom), dpsAskingBottom)); }
         if(answer == ConsentChoice.Deny) dpsDenied[dpsAsking] = DateTime.UtcNow.AddSeconds(20);
     }
 
     /// <summary>(Always Accept) their DPS allowed from now on.</summary>
     private void DpsAlways(string uid, string name) {
         if(config.SyncPairs.FirstOrDefault(p => p.Uid == uid) is { } pair) pair.DpsOk = true;
-        else if(AutoPrefMakeForUid(uid, name) is { } auto) auto.DpsOk = true;
+        else if(AutoPrefMakeForUid(uid, name) is { } auto) { auto.DpsOk = true; auto.Own |= OwnDps; }
         else dpsOnce.Add(uid);
         Save();
     }
@@ -934,13 +939,18 @@ public sealed partial class Plugin {
         if(!firstNo) text.Append(']');
         // (whom you've said yes to, of those asking now)
         var first = true;
+        var waits = new StringBuilder();
         foreach(var remote in remotes.Values) {
-            if(remote.Owner == 0 || !remote.Dps.Links.Any(l => l.To == MyIdent()) || !DpsAccepted(remote.Uid) || allAway.Contains(remote.Uid)) continue;
+            if(remote.Owner == 0 || !remote.Dps.Links.Any(l => l.To == MyIdent() && DpsAcceptedFor(remote, l.Hole, l.Bottom)) || allAway.Contains(remote.Uid)) continue;
             if(IdentOf(remote.Owner) is not { Length: > 0 } ident) continue;
+            // (...and what of theirs you're still being asked about)
+            foreach(var (to, hole, bottom) in remote.Dps.Links)
+                if(to == MyIdent() && !DpsAcceptedFor(remote, hole, bottom)) waits.Append(waits.Length == 0 ? "[\"" : ",[\"").Append(ident).Append("\",").Append(hole).Append(bottom ? ",1]" : "]");
             text.Append(first ? ",\"dpk\":[\"" : ",\"").Append(ident).Append('"');
             first = false;
         }
         if(!first) text.Append(']');
+        if(waits.Length > 0) text.Append(",\"dpw\":[").Append(waits).Append(']');
         if(away.Length > 0) text.Append(",\"dpt\":[").Append(away).Append(']');
         return text.ToString();
     }
@@ -951,6 +961,7 @@ public sealed partial class Plugin {
         side.Accepts.Clear();
         side.Denies.Clear();
         side.Taken.Clear();
+        side.Waits.Clear();
         for(var i = 0; i < 3; i++) side.Holes[i] = null;
         if(d.TryGetProperty("dph", out var holes) && holes.ValueKind == JsonValueKind.Array && holes.GetArrayLength() == 3)
             for(var i = 0; i < 3; i++) {
@@ -988,6 +999,8 @@ public sealed partial class Plugin {
         if(d.TryGetProperty("dpk", out var ok) && ok.ValueKind == JsonValueKind.Array)
             foreach(var one in ok.EnumerateArray())
                 if(one.ValueKind == JsonValueKind.String && one.GetString() is { Length: > 0 and <= 96 } ident && side.Accepts.Count < 8) side.Accepts.Add(ident);
+        if(d.TryGetProperty("dpw", out var waiting) && waiting.ValueKind == JsonValueKind.Array)
+            foreach(var one in waiting.EnumerateArray()) if(side.Waits.Count < 32 && Link(one, out var still)) side.Waits.Add(still);
         if(d.TryGetProperty("dpt", out var turned) && turned.ValueKind == JsonValueKind.Array)
             foreach(var one in turned.EnumerateArray())
                 if(one.ValueKind == JsonValueKind.Array && one.GetArrayLength() is 2 or 3 && one[0].ValueKind == JsonValueKind.String && one[0].GetString() is { Length: > 0 and <= 96 } awayWho &&

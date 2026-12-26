@@ -15,6 +15,9 @@ internal static class SupportSettings {
         PairEmotes AnimSync AutoDenyHands AutoDenyLeash AutoDenyCarry AutoDenyKiss AutoDenyUndress AutoDenyDps ConsentNotifications ConsentSound
         MaxDistance Strength PullLimit Bounce Butt Breasts Belly Thighs Penis Balls Ears Tail Hair Self Others RueBelly ThighJiggleBones ShowCircles
         ShowHandPreview RpHead RpWears RpTipsyBody RpTipsyWalk RpScreenDrunk RpScreenHigh RpScreen RpTab RpScreenCalm RpShare RpBubble RpLoose
+        RpBreaks RpShards RpTumble RpKick RpCatch RpPassOut RpSleepFor RpScreenOut RpCaffeineBody RpScreenCaffeine RpCaffeineLooks RpEarsOn RpEarsAll
+        RpEars RpFed RpLetIn RpBurnsFor RpTossStays RpTossSpent RpRealSmokes RpLollyAt RpPuffs HonorificOn HonorificUnder HonorificColourOn
+        HonorificSupporter HonorificAlways HonorificSeconds HonorificGlowKind HonorificGradient HonorificMotion
         RpBubbleScale RpBubbleOpacity RpIce RpLipAt RpSmoke RpHolds RpLife ShowPosePreview DrawInPicture MeshPick SurfaceSkin ArmRebuild MeasuredSpots
         DpsRestHands PickDistance UseHands GrabApproach GposePuppet GposeWindowOpens GrabObjects GrabTwist HairOff HandSlaps HandDistance FingerCurl
         ThumbCurl PalmTurn ElbowDrop ElbowOut ElbowDown ElbowBack ElbowTurn AvoidBody ElbowFlip FlipHeightButt FlipHeightBreasts FlipBlend LetGoPast
@@ -94,10 +97,10 @@ internal static class SupportSettings {
 /// <summary>What's told of a command: its first word, if it's one of ours. What follows may be a name, or the dev key.</summary>
 internal static class CommandWords {
     internal static readonly HashSet<string> All = new("""
-        aim animationsync animsync balloon bar bot capture carries carry clean climax config cpose cum cumactors dangle debug dev devkey dps dress emote
+        aim animationsync animsync balloon bar bot caffeine capture carries carry clean climax config cpose cum cumactors dangle debug dev devkey dps dress drop emote
         face faces fight flood fluids gpose grab grabtits group hand handhold hard hold hug intro introduction kiss lactate leash leashes let letgo letgoall mark
         milk move off on penis perf phone photo pose prop props redress remote settings sign signs skeletons soft squirt status step stop sync tail test timeline
-        toggle top toys tuning unleash yank
+        throw toggle top toys tuning unleash yank
         """.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries), StringComparer.OrdinalIgnoreCase);
 
     internal static string Known(string args) {

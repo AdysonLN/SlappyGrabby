@@ -7,19 +7,22 @@ using System.Text.Json;
 namespace GrabbySlappy;
 
 /// <summary>Your state, still too long with all left out of it that a pair keeps as it was (Plugin.HandsState): what goes then, so that
-/// your no and your letting go arrive whatever else is going on. Words are left out whole, none is changed or added: to every version a
-/// word that isn't there is "off", "none" or "no". No game in here (tests/Contracts).</summary>
+/// your no and your letting go arrive whatever else is going on. Words are left out whole, none is changed or added (but for the lists of
+/// people you refuse, if even they are too long): to every version a word that isn't there is "off", "none" or "no". No game in here
+/// (tests/Contracts).</summary>
 internal static class StateTrim {
     /// <summary>Never left out: your hands, what you refuse ("duo" too: the no to a pair emote is in it), letting go -
     /// and what's counted, or asked with a count: not there it's 0, and once it's back it would be done over again.</summary>
     private static readonly HashSet<string> Must = [
         "v", "h", "ses", "lg", "tx", "nh", "hn", "hx", "ln", "kyn", "cyn", "dpn", "dpt", "rtn", "animOn", "animNo", "rpk", "duo",
         "lc", "hswn", "yk", "ud", "cx", "cl", "cc", "rc", "fd", "hd", "kcr",
+        // (what a yes doesn't go for: without it the yes would be to more. And being passed out, a no of its own)
+        "dpw", "cyb", "cyc", "cyd", "udn", "rpo", "rph", "rpa",
     ];
     /// <summary>What you agree to: after all the rest (not there: not agreed, what's going on by it ends).</summary>
-    private static readonly HashSet<string> Yes = ["hk", "ha", "lk", "kyk", "cyk", "dpk", "rtk", "tyk"];
+    private static readonly HashSet<string> Yes = ["hk", "ha", "lk", "kyk", "cyk", "dpk", "rtk", "tyk", "txo"];
     /// <summary>Lists of people you refuse: if even they are too long, fewer of them - the last ones, mostly the newest.</summary>
-    private static readonly HashSet<string> Refused = ["hn", "hx", "ln", "kyn", "cyn", "dpn", "dpt", "rtn", "animNo"];
+    private static readonly HashSet<string> Refused = ["hn", "hx", "ln", "kyn", "cyn", "dpn", "dpt", "rtn", "animNo", "udn"];
 
     /// <summary>It with as few words left out as it takes, the longest first.</summary>
     /// <param name="most">Bytes it may have.</param>
@@ -46,6 +49,8 @@ internal static class StateTrim {
             for(var i = 0; i < words.Count; i++) if(Refused.Contains(words[i].Name)) words[i] = (words[i].Name, Last(words[i].Text, people));
             size = words.Sum(Size) + 1;
         }
+        // (whose hands you refuse is never fewer: still too long, it's everyone's)
+        if(size > most) for(var i = 0; i < words.Count; i++) if(words[i].Name is "tx") words[i] = ("tx", "[\"*\"]");
         return "{" + string.Join(',', words.Select(w => $"\"{w.Name}\":{w.Text}")) + "}";
     }
 

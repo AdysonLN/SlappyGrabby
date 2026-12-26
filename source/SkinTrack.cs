@@ -34,6 +34,7 @@ public sealed partial class Plugin {
         }
         body.PreSkeleton = (nint)pose->Skeleton;
         body.Pre = pre;
+        body.PreFrame = renderFrame;
         MeasuredRecorded(actor);
     }
 
@@ -58,6 +59,9 @@ public sealed partial class Plugin {
         for(var i = 0; i < drawnRaw.Length; i++) drawnRaw[i] = (*model)[i];
         body.Drawn = drawnRaw;
         if(handBodies.TryGetValue(actor, out var handBody)) handBody.Drawn = drawnRaw;
+        // (left so some frames ago - the hands off them since: against how they stand now, that'd be their own moving about taken for Customize+'s. What
+        // was measured last stays: with every hand off, the preview went further off the body the more its pose changed, till the next slap)
+        if(renderFrame - body.PreFrame > 1) return;
         var delta = body.DeltaTurns.Next(pre.Length);
         var posts = body.PostTurns.Next(pre.Length);
         if(turnsLeft.Length < pre.Length) (turnsLeft, turnsDrawn) = (new Quaternion[pre.Length], new Quaternion[pre.Length]);

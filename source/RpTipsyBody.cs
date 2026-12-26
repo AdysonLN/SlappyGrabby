@@ -15,21 +15,25 @@ public sealed partial class Plugin {
         foreach(var who in leanBodies.Keys) if(!tipsies.ContainsKey(who) && (leanBodies[who].On || leanBodies[who].Stays || RemoteFor(who) is { } pair && (pair.Stance != null || pair.Legs != null) || leans.ContainsKey((who, 0)) || leans.ContainsKey((who, 1)))) tipsies[who] = new Tipsy { OnlyLeans = true, Weight = leanBodies[who].On ? 1 : 0 };
         if(tipsies.Count == 0) return;
         foreach(var (who, t) in tipsies) {
-            if(!ObjectAlive(who)) { t.Weight = t.Top = 0; continue; }
+            if(!ObjectAlive(who) || PassedOut(who)) { t.Weight = t.Top = 0; continue; }
             var dt = Math.Clamp(lastDt, 0, .1f);
             // (down by hand: crouched just now, before this. Seen to early for a hand that strokes, standing up: nothing's been done to them)
             var crouched = CrouchLevelOf(who) > .001f || crouchSeen.ContainsKey(who);
             var early = crouched && crouchedEarly.Contains(who);
             if(!early) { LeanTakesLegs(who, t); LeanStep(who); crouched = CrouchLevelOf(who) > .001f || crouchSeen.ContainsKey(who); }
             var leant = t.Leant = !early && leanBodies.TryGetValue(who, out var leaning) && leaning.On;
-            var drink = t.Drunk > 0 || t.High > 0;
+            var drink = t.Drunk > 0 || t.High > 0 || t.Wired > 0;
             var busy = CrowdBusy(who, handsToo: false);
-            // all of them: the hips and the legs too. (Someone's lips or a leash on them, a mount, a DPS that joins them, down by hand: the
-            // legs are those'. Hands on them, anyone's: they go along, put there after it's swayed)
-            var free = (leant || drink) && (!tipsyStill || leant) && !busy && !crouched && !Mounted(who) && !LeashedBy(who) && !(tipsySwims && SelfActor()?.Address == who);
+            // all of them: the hips and the legs too. (Someone's lips or a leash on them, a mount, a DPS that joins them, down by hand, sat
+            // on a chair or the ground: the legs are those'. Hands on them, anyone's: they go along, put there after it's swayed)
+            var free = (leant || drink) && (!tipsyStill || leant) && !busy && !crouched && !Mounted(who) && !Seated(who) && !LeashedBy(who) && !(tipsySwims && SelfActor()?.Address == who);
             // (theirs at once, where they pose the same bones)
             if(early || !TipsyLater(who) && kissStances.ContainsKey(who) || phoneWeight.ContainsKey(who)) (t.Weight, t.Leg0) = (0, false);
             else t.Weight = Math.Clamp(t.Weight + (free ? leant && !drink ? 8 : 1 : -1) * dt / .6f, 0, 1);
+            // (sat down with too much caffeine: a knee that won't keep still - the hips stay where they're sat)
+            var sits = t.Wired > 0 && !tipsyStill && !busy && !crouched && !early && Seated(who) && !Mounted(who) && !LeashedBy(who) && !kissStances.ContainsKey(who) && !phoneWeight.ContainsKey(who);
+            t.Sat = Math.Clamp(t.Sat + (sits ? 1 : -1) * dt / .6f, 0, 1);
+            t.Near += (RpAtLips(who) - t.Near) * (1 - MathF.Exp(-dt * 12));
             // the rest of them, wherever they are: the back, the neck and the head
             var had = t.Top;
             t.Top = Math.Clamp(t.Top + (drink && !tipsyStill ? 1 : -1) * dt / .6f, 0, 1);
@@ -38,9 +42,9 @@ public sealed partial class Plugin {
             t.Back += Math.Clamp((back ? 1 : 0) - t.Back, -dt / .4f, dt / .4f);
             t.Held += Math.Clamp((held ? 1 : 0) - t.Held, -dt / .4f, dt / .4f);
             if(TipsyLater(who) || FarFromCamera(who)) continue;
-            var legs = t.Weight > 0 || t.Leg0;
+            var legs = t.Weight > 0 || t.Sat > 0 || t.Leg0;
             if(!legs && t.Top <= 0 && had <= 0) continue;
-            t.Leg0 = t.Weight > 0;
+            t.Leg0 = t.Weight > 0 || t.Sat > 0;
             if(TipsyBody(who, t, legs, early)) NoteCrouchPosed(who, true, early);
         }
     }
@@ -117,6 +121,19 @@ public sealed partial class Plugin {
         walk.Step(Math.Clamp(lastDt, .0005f, .1f), now, seed, t.Walks ? t.Drunk * w : 0, rootAt, rootTurn, feet[0] * scale, feet[1] * scale, hips * scale, upright, scale * unit);
         var sway = RpTipsy.Body(now, seed, t.Drunk, t.High);
         t.Lids = sway.Lids;
+        // (too much of it: the knees give, the head drops - and up again. RpSleepy.cs)
+        var fades = OutWave(who);
+        if(fades > 0) {
+            sway = sway with { Hips = sway.Hips - Vector3.UnitY * (.055f * fades), Waist = sway.Waist + new Vector3(5 * fades, 0, 0), Chest = sway.Chest + new Vector3(6 * fades, 0, 0), Neck = sway.Neck + new Vector3(9 * fades, 0, 0), Head = sway.Head + new Vector3(12 * fades, 0, 4 * fades) };
+            t.Lids = MathF.Max(t.Lids, fades);
+        }
+        // (too much caffeine: on top of whatever there's to drink. RpCaffeine.cs)
+        var wired = CaffeineBody(t);
+        if(t.Wired > 0) {
+            t.Stands += ((legs && (t.Sat > 0 || walk.Now == RpTipsyWalk.Gait.Still) ? 1 : 0) - t.Stands) * (1 - MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * 7));
+            var turns = 1 - .85f * SmoothStep(t.Near);
+            sway = sway with { Hips = sway.Hips + wired.Hips * t.Stands, Chest = sway.Chest + wired.Chest * turns, Neck = sway.Neck + wired.Neck * turns, Head = sway.Head + wired.Head * turns };
+        }
         // (lying, bent right over: the head, still)
         float low = walk.HipShare * w, top = walk.TopShare * v * SmoothStep(t.Back) * (1 - .5f * held), nod = MathF.Max(walk.TopShare, .6f) * v * (1 - held);
         var toModel = Quaternion.Inverse(rootTurn);
@@ -154,6 +171,13 @@ public sealed partial class Plugin {
             var there = true;
             for(var side = 0; side < 2; side++) { there &= Read(pose, thigh[side], out var hip, out _); joints[side] = hip + by; }
             if(there) LeanLegs(lean, faces, unit, -HeelsLiftModel(who), joints, to, toes, kneeWay, Vector3.Distance(hipAt[0], knees[0]), Vector3.Distance(knees[0], feet[0]));
+        }
+        // (a heel that won't stay down)
+        Span<Quaternion> heels = stackalloc Quaternion[2];
+        heels[0] = heels[1] = Quaternion.Identity;
+        if(legs && t.Wired > 0 && leant == null) for(var side = 0; side < 2; side++) {
+            heels[side] = HeelUp(body, pose, side, knees[side], feet[side], unit, (side == 0 ? wired.Heels.X : wired.Heels.Y) * MathF.Max(w, SmoothStep(t.Sat)) * t.Stands, out var up2);
+            to[side] += up2;
         }
         // (never further than the legs give: down a little for it)
         var down = 0f;
@@ -209,8 +233,12 @@ public sealed partial class Plugin {
             if(!Read(pose, knee[side], out bent, out _) || !Read(pose, ankle[side], out var foot, out _)) continue;
             RotateSubtree(body, pose, knee[side], bent, FromTo(foot - bent, hip + along * far - bent), kissTouched);
             // (the foot as flat on the floor as it was)
-            if(Read(pose, ankle[side], out foot, out var turned)) RotateSubtree(body, pose, ankle[side], foot, Quaternion.Normalize(Heads(side) * LegTurns(side) * LeanX(toes[side]) * feetTurn[side] * Quaternion.Inverse(turned)), kissTouched);
+            if(Read(pose, ankle[side], out foot, out var turned)) RotateSubtree(body, pose, ankle[side], foot, Quaternion.Normalize(heels[side] * Heads(side) * LegTurns(side) * LeanX(toes[side]) * feetTurn[side] * Quaternion.Inverse(turned)), kissTouched);
         }
+        // (the toes flat again under it)
+        for(var side = 0; side < 2; side++) if(heels[side] != Quaternion.Identity && BoneIndex(body, pose, BallOfFoot[side]) is >= 0 and var ball) At(ball, Quaternion.Inverse(heels[side]));
+        // (not over a kiss or a carry: the arms are where those want them by now)
+        if(t.Wired > 0 && !TipsyLater(who)) JitterArms(body, pose, wired, now, v * (1 - .7f * held));
         if(kissTouched.Count > 0) KissDone(who, body, pose, count);
         return true;
     }

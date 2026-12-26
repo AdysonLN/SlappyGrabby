@@ -42,11 +42,11 @@ internal static class Migrations {
             config.RpHolds = 1;
         }
         // (no switches for these any more: a hand's own little motion, smoke and all - always, as they come)
-        (config.RpLife, config.RpSmoke) = (1, true);
+        (config.RpLife, config.RpSmoke, config.RpPuffs) = (1, true, 1);
         // (once: a cigarette, a joint start out held Reversed - what was picked before that's let go of)
         if(config.RpHolds < 2) {
             config.RpPoses = null;
-            config.RpLipAt = 0;
+            config.RpLipAt = config.RpLollyAt = 0;
             config.RpHolds = 2;
         }
         // (the leash skins: no glow - any tuned with some had it put to 0, once)

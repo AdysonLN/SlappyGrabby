@@ -51,6 +51,7 @@ public sealed partial class Plugin {
         public double FlinchAt = -100;
         public float FlinchSize;
         public int InviteCount = -1;
+        public double InvitedAt = -100;  // (their invite of you, while another one's being asked about)
         public int StrikeCount = -1;     // (theirs: the swings of theirs that hit someone)
         public double StruckAt = -100;
         public int ShownHits;            // (hits of yours on them shown as they landed - their own word of each isn't shown again)
@@ -392,6 +393,16 @@ public sealed partial class Plugin {
         // up again: the fight's over for you
         if(fightLeaveAt >= 0 && now >= fightLeaveAt) FightEnd("you're back on your feet - the fight's over for you.");
 
+        // (the next who's invited you, once the one before is answered)
+        if(fightAsking.Length == 0 && !fightMe.Down && fightLeaveAt < 0)
+            foreach(var remote in remotes.Values)
+                if(remote.Fight.InvitedAt > 0) {
+                    var late = now - remote.Fight.InvitedAt > 30 || !remote.Fight.In || remote.Owner == 0 || (IdentOf(remote.Owner) is { Length: > 0 } them && fightGroup.ContainsKey(them));
+                    remote.Fight.InvitedAt = -100;
+                    if(late) continue;
+                    (fightAsking, fightAskedAt) = (remote.Uid, now);
+                    break;
+                }
         UpdateFightAsk(now);
         if(fightNumbers.Count > 0) fightNumbers.RemoveAll(n => now - n.At > 1.1);
         DrawFight(now);
@@ -607,9 +618,8 @@ public sealed partial class Plugin {
             var to = inv[1].GetString() ?? string.Empty;
             if(invites != f.InviteCount && to.Length > 0 && to == mine && !inMine && !fightMe.Down && fightLeaveAt < 0 &&
                !(fightDenied.TryGetValue(remote.Uid, out var until) && until > DateTime.UtcNow) &&
-               !NoFollowHere && !Client.IsGPosing && fightAsking.Length == 0) {
-                fightAsking = remote.Uid;
-                fightAskedAt = now;
+               !NoFollowHere && !Client.IsGPosing) {
+                if(fightAsking.Length == 0) { fightAsking = remote.Uid; fightAskedAt = now; } else if(fightAsking != remote.Uid) f.InvitedAt = now;
             }
             f.InviteCount = invites;
         }

@@ -74,9 +74,10 @@ public sealed partial class PropScene
             if(p.Side!=null&&p.Rig.Kind=="drink"&&p.Mouth==false)
             {
                 up=p.Making&&!p.Kept;
-                foreach(var j in jobs)if(j.Flow!=null&&j.T==p&&j.P.Owner==p.Owner&&j.Flow.LeftAt<0)up=true;
+                foreach(var j in jobs)if(j.Flow!=null&&j.T==p&&j.Flow.LeftAt<0){up=true;p.Guest=j.P.Owner==p.Owner?0:j.P.Owner;}
             }
             p.Raised=Math.Clamp(p.Raised+(up?dt/PourThere:-dt/.90f),0,1);
+            if(!up&&p.Raised<=0)p.Guest=0;
         }
     }
     void HoldUp(Prop p,ActorPose a)
@@ -84,7 +85,7 @@ public sealed partial class PropScene
         if(p.Side==null||p.Pack!=null)return;
         if(p.Kept){var b=FromBack(p,a,0,default,HandleOf(p) is {} at?AtTheirBack with {Side=(p.Side==Hand.Left?180-at:at)+360}:AtTheirBack);p.Placing=true;p.Away=1;p.ToBe=b.At;p.Grip=b.At;p.HandWay=b.Way;return;}
         if(p.Raised<=0)return;
-        float near=Smooth(p.Raised);var up=HeldUp(a,p);p.Up=up;
+        float near=Smooth(p.Raised);var up=GlassUp(a,p);p.Up=up;
         p.Placing=true;p.Away=near;p.ToBe=up;p.Grip=Pose.Blend(p.Grip,up,near);p.HandWay=FrontOf(a,p.Side).Way(GlassSide);
     }
     // Which way a neck points as it's poured from, and which side of the bottle its hand's on: the easiest there is for the arm, looked for
@@ -176,11 +177,12 @@ public sealed partial class PropScene
         bool there=age>=PourThere-.06f,still=f.Off<.50f&&f.Moves<.12f||age>PourThere+2.2f&&f.Off<.80f;
         // the way it's held, over the rim: that first, then over with it
         var rim=RimOf(t);
-        float neckTo=t.Placed?Across(p):NeckNow(a,p,rim);
+        bool theirs=!t.Placed&&t.Owner!=p.Owner,far=t.Placed||theirs;   // (somebody else's, held out: as if it stood there)
+        float neckTo=far?theirs&&p.Rig.Spout.Length==3?PotRound:Across(p):NeckNow(a,p,rim);
         if(float.IsNaN(f.Neck)){f.Neck=neckTo;f.Over=LipOver*t.Size;}
         f.Neck+=(neckTo-f.Neck)*(1-MathF.Exp(-dt*5));
         Vector3 neck;
-        if(t.Placed){var ahead=Unit(Flat(rim-(a.LeftShoulder+a.RightShoulder)/2),Z);neck=Vector3.Transform(ahead,Rot(Y,-Sign(p.Side)*f.Neck));}
+        if(far){var ahead=Unit(Flat(rim-(a.LeftShoulder+a.RightShoulder)/2),Z);neck=Vector3.Transform(ahead,Rot(Y,-Sign(p.Side)*f.Neck));}
         else neck=NeckOf(a,p,t,f.Neck);
         // the tilt: over till it runs as it should, back to stop it
         float first=TiltOf(p,1,p.Fill)-.32f,back=MathF.Max(.4f,TiltOf(p,1,p.Fill)-.45f);
@@ -211,7 +213,7 @@ public sealed partial class PropScene
         // (it can't be got over there: let be, not poured beside it)
         if(f.LeftAt<0&&f.Sent<=0&&age>PourThere+3.2f){f.Ends=true;j.Missed=true;}
         if(f.Ends&&f.Falling.Count==0&&f.LeftAt<0&&f.Tilt<=back+.22f)f.LeftAt=age;
-        p.Open=p.Uncapped?1:Ease(age/.25f)*(f.LeftAt<0?1:1-Ease((age-f.LeftAt-.35f)/.22f));if(!p.Uncapped&&there&&(p.Rig.Tab.Length>0||Crowned(p)))p.Uncapped=true;
+        p.Open=p.Uncapped?1:Ease(age/.45f)*(f.LeftAt<0?1:1-Ease((age-f.LeftAt-.35f)/.22f));if(!p.Uncapped&&there&&(p.Rig.Tab.Length>0||Crowned(p)))p.Uncapped=true;
         float near=Smooth(age/PourThere)*(f.LeftAt<0?1:1-Smooth((age-f.LeftAt)/PourBack));
         // (a hand's breadth higher on its way there and off again: over the edge, not through it)
         f.Lip+=(MathF.Max(f.Rate,8)-f.Lip)*(1-MathF.Exp(-dt*14));float rate=f.Lip,over=f.Over+.030f*p.Size*(1-near);
@@ -236,6 +238,8 @@ public sealed partial class PropScene
         }
         else Bring(p,goal,side,near,false);
         if(t.Placed&&f.LeftAt<0){t.Wants=new(p.Owner,p.Side.Value,PourHand(p,t,a,p.Side.Value));reaches.Add(t.Wants.Value);}
+        else if(theirs&&f.LeftAt<0){Leans(p.Owner,p.Side.Value,PourHand(p,t,a,p.Side.Value),a);if(actors.TryGetValue(t.Owner,out var b))Leans(t.Owner,t.Side.Value,HeldOutTo(b,t,a).At,b,.09f);}
+        if(theirs)Watches(t.Owner,Use.Pour,rim,.75f*Ease((age-.15f)/.4f)*(f.LeftAt<0?1:1-Ease((age-f.LeftAt)/.45f)));
         // the eyes with it, and on the glass
         // (a drink that's being made: on the glass all along, not off to each new bottle at their back and round again)
         var looks=t.Making?rim:Vector3.Lerp(p.World(LipAt(p.Rig,p.Grip.Turn)),rim,Smooth(age/(PourThere*.8f)));
@@ -257,7 +261,7 @@ public sealed partial class PropScene
         t.Liquid=t.Mixed=RpRecipes.Middle(mix);t.Recipe="";
         if(t.Dress.Art!=Art.None)t.Dress=t.Dress with {Art=Art.None};
         t.Heated(had,ml,from.Heat);
-        t.Strength=RpStrength.Mixed(had,t.Strength,ml,from.Strength);
+        t.Strength=RpStrength.Mixed(had,t.Strength,ml,from.Strength);t.Wakes=RpStrength.Mixed(had,t.Wakes,ml,from.Wakes);
         t.Fill=Math.Clamp(t.Fill+ml/t.Capacity,0,1);
     }
 
@@ -271,14 +275,15 @@ public sealed partial class PropScene
     }
     readonly Dictionary<(long,Hand),CapHand> caps=new();
     internal CapHand? CapOf(long actor,Hand hand)=>caps.TryGetValue((actor,hand),out var c)?c:null;
-    static bool Screws(string type)=>type is "rp_bottle" or "rp_juice" or "rp_vodka" or "rp_liqueur" or "rp_water";
+    internal static bool ScrewsOff(string type)=>Screws(type);
+    static bool Screws(string type)=>type is "rp_bottle" or "rp_sake" or "rp_juice" or "rp_vodka" or "rp_liqueur" or "rp_water";
     static float Turn(float t,float from,float to)=>Ease((t-from)/(to-from));
     // Off: up to the chest, two turns (a stopper: straight out), up and away with it. On: the same, the other way about.
     string RunCap(Job j,ActorPose a,float age)
     {
         var p=j.P;bool off=j.R.Action!=Use.Recap,screws=Screws(p.Type);
         // (no hand for it: the thumb flicks it)
-        if(j.Quick){float t=Ease(age/.45f);p.Open=off?t:1-t;p.CapUp=0;if(age<.5f)return null;p.Uncapped=off;return "complete";}
+        if(j.Quick){float t=Ease(age/.45f);if(off)Hear(j,3,age-.06f,"flick",p.World(new Vector3(p.Rig.Cap)));p.Open=off?t:1-t;p.CapUp=0;if(age<.5f)return null;p.Uncapped=off;return "complete";}
         float ends=screws?2.35f:1.55f, whole=ends+.85f;
         float at=off?age:whole-age;                       // (putting it back: backwards)
         float near=Turn(age,0,.75f)*(1-Turn(age,whole-.75f,whole));
@@ -287,12 +292,19 @@ public sealed partial class PropScene
         Vector3 Own(float x,float y,float z)=>Vector3.Transform(new Vector3(x*side,y,z),chest);
         var middle=(a.LeftShoulder+a.RightShoulder)/2;
         // (held up in front of them, leant a little to the hand that's coming and ahead)
-        var up=Unit(Own(-.2077f,.9559f,.2077f),Y);
+        var up=Unit(Own(-.36f,.93f,.11f),Y);
         var turn=p.Grip.Turn;var now=p.Grip.Axis(Z);
         var over=Quaternion.Normalize(Between(now,up)*turn);
         var tall=(new Vector3(p.Rig.Rim)-p.Rig.Anchor).Z*p.Size;
         // (the cap's about where both hands reach: the bottle held that much lower)
-        var goal=new Pose(middle+Own(.02f,-.03f,.255f)*size-up*tall,over);
+        var lid=middle+Own(.03f,-.20f,.28f)*size;              // (low enough for a hand to lie flat over it, the elbow down)
+        // (a bottle as long as their arm, a Lalafell's: brought in to where the one hand gets to it and the other over it)
+        if(!Reach(a,p.Side.Value,lid-up*tall))
+        {
+            Vector3 In(Vector3 at,Vector3 from,float most){var d=at-from;return d.Length()<=most?at:from+Unit(d,Z)*most;}
+            for(int i=0;i<12;i++){lid=In(lid,a.Shoulder(Other(p.Side.Value)),.86f*a.Reach);lid=In(lid-up*tall,a.Shoulder(p.Side.Value),.93f*a.Reach)+up*tall;}
+        }
+        var goal=new Pose(lid-up*tall,over);
         p.Placing=true;p.Away=near;p.Lipped=false;
         if(!Move(p,goal,near,false))return "out of reach";
         // the cap: how far round, how far off
@@ -300,6 +312,7 @@ public sealed partial class PropScene
         float round=screws?(first+second)*70:0, back=screws?70*(Turn(at,1.40f,1.70f)):0;
         float lift=screws?Turn(at,2.05f,ends):Turn(at,1.0f,ends);
         p.CapTurn=round*MathF.PI/180;p.CapUp=lift*.075f;
+        if(off){var top=p.World(new Vector3(p.Rig.Cap));if(screws){Hear(j,3,age-1.03f,"unscrew",top);Hear(j,4,age-1.68f,"unscrewed",top);}else Hear(j,3,age-1.08f,"uncork",top);}
         // (away with the hand: out of sight in it)
         float gone=Turn(at,ends,ends+.30f);
         p.Open=gone;p.CapHeld=true;
@@ -308,7 +321,7 @@ public sealed partial class PropScene
             var way=p.Grip.Axis(Z);
             // (over it from its own side, the fingers on across and ahead: half a turn either way of that is as far as a wrist goes)
             var spin=Rot(way,(round-back-(screws?35:0))*MathF.PI/180);
-            var toward=Vector3.Transform(Unit(Own(.64f,.25f,.73f),Z),spin);
+            var toward=Vector3.Transform(Unit(Own(.866f,0,.5f),Z),spin);
             caps[(p.Owner,Other(p.Side.Value))]=new(p.Id,p.World(new Vector3(p.Rig.Cap)+Z*(.014f+p.CapUp)),-way,toward,p.Size);
         }
         if(age<whole)return null;

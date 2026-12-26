@@ -124,7 +124,7 @@ public sealed partial class Plugin {
         internal static (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] CharacterTiles(Plugin plugin) => new (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] {
             ("face", FontAwesomeIcon.Smile, "Face", plugin.mainConfig.IdleFace != 0, plugin.idleFaceWindow.Toggle, "Pick an idle face - worn out of a DPS. Pairs near you see it too.  (/slappy faces - or /slappy face <name>)"),
             ("signs", FontAwesomeIcon.HandPaper, "Signs", plugin.characterSign.Kind != Gesture.None, plugin.signsWindow.Toggle, "Raise either hand or both and make a sign.  (/slappy signs - or /slappy sign <name>)"),
-            ("props", FontAwesomeIcon.GlassMartiniAlt, "RP Props", plugin.RpAnyMine, plugin.rpWindow.Toggle, "Drinks, smokes, flowers, a microphone, a camera: hold them and use them.  (/slappy props)"),
+            ("props", FontAwesomeIcon.GlassMartiniAlt, "RP Props", plugin.RpAnyMine, plugin.rpWindow.Toggle, "Drinks, smokes, a news camera: hold them and use them.  (/slappy props)"),
             ("status", FontAwesomeIcon.CommentDots, "Status", plugin.characterStatus.Mine != 0, plugin.characterStatus.Window.Toggle, "Show a status over your name: AFK, Chilling and more. Pairs near you see it too.  (/slappy status - or /slappy status <name>)"),
         };
 
@@ -153,10 +153,6 @@ public sealed partial class Plugin {
             var config = plugin.config;
             var changed = false;
             var style = ImGui.GetStyle();
-            if(!string.IsNullOrEmpty(plugin.hookProblem)) {
-                ImGui.TextColored(new Vector4(1f, 0.4f, 0.4f, 1f), plugin.hookProblem);
-                ImGui.Spacing();
-            }
             // (parts of the bone update that keep failing: left out for up to a minute, then tried again - FrameSteps.cs)
             if(plugin.frameLists?.Resting is { Length: > 0 } resting) {
                 ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(1f, 0.75f, 0.4f, 1f));
@@ -209,6 +205,10 @@ public sealed partial class Plugin {
             var sideWide = MathF.Max(togetherWide + BlockGap + funWide, least);
             var layout = Math.Clamp(size.X - padding.X * 2, least, sideWide);
             plugin.layoutLeft = left;
+            if(!string.IsNullOrEmpty(plugin.hookProblem)) {
+                ExpressionNotice(layout, "Grabbing is off", plugin.hookProblem);
+                ImGui.Spacing();
+            }
             // (a key being set from a button's right-click: caught here, the keybinds tab not open - and a mouse button just
             // set let go of: till then no key's button takes a click)
             if(plugin.CapturingKey != 0 || plugin.CaptureMouseGuard > 0) UpdateKeyCapture(config);
@@ -1338,6 +1338,9 @@ public sealed partial class Plugin {
         internal static void IconText(ImDrawListPtr draw, Vector2 centre, FontAwesomeIcon icon, Vector4 colour, float scale) {
             if(icon == BalloonIcon) { DrawBalloonIcon(draw, centre, colour, scale); return; }
             SharpFonts.PushIcon();
+            try { IconDrawn(draw, centre, icon, colour, scale); } finally { ImGui.PopFont(); }
+        }
+        private static void IconDrawn(ImDrawListPtr draw, Vector2 centre, FontAwesomeIcon icon, Vector4 colour, float scale) {
             var text = icon.ToIconString();
             var fontSize = ImGui.GetFontSize() * scale;
             var font = SharpFonts.For(fontSize, true);
@@ -1351,7 +1354,6 @@ public sealed partial class Plugin {
                 }
             }
             draw.AddText(font, fontSize, at, ImGui.GetColorU32(colour), text);
-            ImGui.PopFont();
         }
 
         internal static void Tip(string text) { if(ImGui.IsItemHovered()) PluginTip.Text(text); }

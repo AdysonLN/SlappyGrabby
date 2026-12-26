@@ -236,7 +236,9 @@ public sealed partial class Plugin {
     /// <summary>A pair's hand to be shown by the arm they told.</summary>
     internal static bool GoesTold(HandHold hold, nint actor) =>
         hold.Told != null && hold.NewArm != false && ZoneDef.All[hold.Zone].Kind == ZoneKind.Skin &&
-        !(hold.Slap || hold.Pat || hold.Leash || hold.Finger || hold.Stroking || hold.Loose || hold.TailDrag) && !LalaGuard(hold.Actor) && !LalaGuard(actor);
+        !(hold.Slap || hold.Pat || hold.Leash || hold.Finger || hold.Stroking || hold.Loose || hold.TailDrag) && !LalaOnly(hold.Actor) && !LalaOnly(actor) &&
+        // (passed out: a hand on them stays as it is, but not on a breast or the butt)
+        !(LalaGuard(hold.Actor) && hold.Told is { Cloud: { } skin, Vertex: >= 0 } told && told.Vertex < skin.Vertices.Count && ZoneDef.GlidesOver(skin.Vertices[told.Vertex].Kind));
 
     internal static bool ToldArmFor(HandHold hold, nint actor, bool local, bool afterKiss) {
         if(local) return false;

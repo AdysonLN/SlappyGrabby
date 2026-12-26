@@ -136,7 +136,7 @@ public sealed partial class Plugin {
                 if(aim.Partner == null && aim.Target.Zone == result.Request.Target.Zone && aim.Target.Lock == result.Request.Target.Lock) {
                     var lead = aim.Contact - result.Request.Contact;
                     var leadLength = lead.Length();
-                    if(leadLength > 0.04f) lead *= 0.04f / leadLength;
+                    if(leadLength > 0.08f) lead *= 0.08f / leadLength;
                     goal += lead;
                 }
                 if(newHand) {
@@ -224,6 +224,14 @@ public sealed partial class Plugin {
         before.Curl.CopyTo(hold.Curl, 0);
         before.CurlGoal.CopyTo(hold.CurlGoal, 0);
         (hold.PreviewWrappedAt, hold.PreviewWrapContact) = (before.PreviewWrappedAt, before.PreviewWrapContact);
+    }
+
+    /// <summary>Whoever the preview's hand is on, and whose it is: Customize+ measured on them as with a real hand on them - without, the preview was put on a
+    /// body without it (or, after a hand, on one from another pose).</summary>
+    private void PreviewMeasures(List<nint> measured) {
+        if(!config.ShowHandPreview || !PictureOn || Volatile.Read(ref handPreviewRequest) is not { } request || Environment.TickCount64 - request.At > 500) return;
+        if(!measured.Contains(request.Actor) && ObjectAlive(request.Actor)) measured.Add(request.Actor);
+        if(!measured.Contains(request.Target.Actor) && ObjectAlive(request.Target.Actor)) measured.Add(request.Target.Actor);
     }
 
     private unsafe void SolveHandPreview() {

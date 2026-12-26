@@ -209,6 +209,7 @@ public sealed partial class Plugin {
     }
 
     private bool RemoteToyAccepted(string uid) {
+        if(outColdMe) return false;   // (passed out: none of it - RpPassOut.cs)
         if(remoteToyDenied.TryGetValue(uid, out var until) && until > DateTime.UtcNow) return false;
         if(remoteToyOnce.Contains(uid)) return true;
         foreach(var p in config.SyncPairs) if(p.Uid == uid) return p.DpsOk;
@@ -262,7 +263,7 @@ public sealed partial class Plugin {
         foreach(var (uid, side) in remoteToySides)
             if(side.To == mine && remotes.TryGetValue(uid, out var r) && r.Owner != 0 && !RemoteToyAccepted(uid) && !remoteToyDenied.ContainsKey(uid)) { asking = uid; break; }
         remoteToyAsking = asking;
-        if(asking.Length > 0 && handsAsking.Length == 0 && leashAsking.Length == 0 && undressAsking == null && fightAsking.Length == 0 && dpsAsking.Length == 0) DrawRemoteToyPrompt();
+        if(asking.Length > 0) DrawRemoteToyPrompt();
 
         // who's buzzing on your screen: your remote's one, pairs' remotes on you, pairs' on each other
         var runs = new Dictionary<nint, ToyRun>();
@@ -323,15 +324,17 @@ public sealed partial class Plugin {
     /// <summary>The one drawn for this one: a pair walking with you is their copy.</summary>
     private nint DrawnAs(nint who) => PairCopyOf(who) is var copy and not 0 ? copy : who;
 
+    private static readonly Action AlwaysIsDps = () => ImGui.TextDisabled("Always Accept: all their DPS, not only this.");
+
     private void DrawRemoteToyPrompt() {
         if(!remotes.TryGetValue(remoteToyAsking, out var remote) || remote.Owner == 0) return;
-        if(config.AutoDenyDps && !config.DefDpsOk) { RemoteToyEndFor(remoteToyAsking); return; }
+        if(outColdMe || config.AutoDenyDps && !config.DefDpsOk) { RemoteToyEndFor(remoteToyAsking); return; }
         var name = NameOf(remote.Owner);
         var none = !Array.Exists(MyRemoteGear(), g => g.On);
-        var answer = ConsentPrompt("remotetoy", remote, name, none ? "wants the remote for your toys (you have none set up: /slappy remote, My toys)." : "wants the remote for your toys.");
+        var answer = ConsentPrompt("remotetoy", remote, name, none ? "wants the remote for your toys (you have none set up: /slappy remote, My toys)." : "wants the remote for your toys.", extra: AlwaysIsDps);
         if(answer == ConsentChoice.Always) {
             if(config.SyncPairs.FirstOrDefault(p => p.Uid == remoteToyAsking) is { } pair) pair.DpsOk = true;
-            else if(AutoPrefMakeForUid(remoteToyAsking, name) is { } auto) auto.DpsOk = true;
+            else if(AutoPrefMakeForUid(remoteToyAsking, name) is { } auto) { auto.DpsOk = true; auto.Own |= OwnDps; }
             else remoteToyOnce.Add(remoteToyAsking);
             Save();
         }

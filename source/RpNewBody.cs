@@ -59,14 +59,15 @@ public sealed partial class Plugin {
     }
 
     /// <summary>How big a prop is for someone: by their arm, as it's drawn.</summary>
-    private float RpSizeFor(nint who, int side) =>
-        Root(who, out _, out _, out var scale) && rpArms.TryGetValue((who, side), out var arm) && arm.Length > .01f ? RpSizeBy(who, scale.Y * arm.Length) : 1f;
+    private float RpSizeFor(nint who, int side, bool bag = false) =>
+        Root(who, out _, out _, out var scale) && rpArms.TryGetValue((who, side), out var arm) && arm.Length > .01f ? RpSizeBy(who, scale.Y * arm.Length, bag) : 1f;
 
     /// <summary>...for an arm so long. A Lalafell's things are everyone's: small people in a big people's world.</summary>
-    internal static float RpSizeBy(nint who, float arm) => DrawnLalafell(who) ? 1 : Math.Clamp(arm / .46f, .5f, 1.6f);
+    /// (But a bag: theirs. One of ours'd be on the ground with every step.)
+    internal static float RpSizeBy(nint who, float arm, bool bag = false) => DrawnLalafell(who) && !bag ? 1 : Math.Clamp(arm / .46f, bag ? .35f : .5f, 1.6f);
 
     /// <summary>(What the models are against how big it looks right in a hand and in the lips: true to life, a cigarette was a cigar on them)</summary>
-    internal static float RpTypeSize(string type) => type switch { "rp_cigarette" => .66f, "rp_joint" => .72f, "rp_pack" => .72f, _ => 1 };
+    internal static float RpTypeSize(string type) => SlappyProps.PropScene.LikeOf(type) switch { "rp_cigarette" => .66f, "rp_joint" => .72f, "rp_pack" => .72f, _ => 1 };
 
     // ---- the head as it's drawn
 

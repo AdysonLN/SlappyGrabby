@@ -59,17 +59,17 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly RenderOrder renderOrder;
     private readonly SoundEngine sounds;
     private readonly OwnObjects ownObjects;
-    private string hookProblem => renderOrder.Hooked ? string.Empty : "Couldn't hook into the game's rendering (a game update may have moved it). Grabbing is off.";
+    private string hookProblem => renderOrder.Hooked ? string.Empty : "Couldn't hook into the game's rendering.\nRestart the game to fix it. If this is still here after that, a game update may have moved it.";
 
     public Plugin() {
         Background.Failed = (name, ex) => Log.Error(ex, $"[background] '{new OurText(name)}' failed");
         renderOrder = new RenderOrder(OnRender);
         sounds = new SoundEngine(() => clock.Elapsed.TotalSeconds, new SoundClips(() => clock.Elapsed.TotalSeconds, SoundClips.ReadClip, ClipBad), AudioSessions.WhereTo,
-            (what, ex) => Log.Warning($"[sound] {new OurText(what)}: {ex}"), SoundOutput.LowDelay, SoundOutput.Plain);
+            (what, ex) => Log.Warning($"[sound] {new OurText(what)}: {ex}"), SoundOutput.LowDelay, SoundOutput.Plain) { Last = ears.Behind };
         overlay = new Overlay(picture, () => PictureOn, () => PreviewsOn, () => perfOn);
         ownObjects = new OwnObjects(() => renderOrder.Hooked, () => clock.Elapsed.TotalSeconds);
         looseModels = new LooseModels(ownObjects, () => clock.Elapsed.TotalSeconds, () => renderFrame,
-            new(LooseZone, LooseMay, LooseReady, LooseDoubt, LooseFilesGone, LooseGiven, RpType, (owner, slot) => StandInOf(owner, slot) != 0, RpArrived));
+            new(LooseZone, LooseMay, LooseReady, LooseDoubt, LooseFilesGone, LooseGiven, RpType, (owner, slot) => StandInOf(owner, slot) != 0, RpArrived, LooseBack, () => rpTestN > 0));
         store = new SettingsStore(Interface.ConfigFile.FullName, SettingsToSave, SyncFileNow, line => Log.Error($"{new Instead(line, "[settings] couldn't be saved")}"));
         StartSupportLog();
         LoadKnownCodes();
@@ -87,6 +87,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Log.Event("NPC copy", $"Slappy & Grabby {typeof(Plugin).Assembly.GetName().Version} loaded (keep NPCs in view: {config.KeepNpcsInView})");
         if(!ArmFewCores()) Log.Warning("[arm] APE's own number of cores kept");
         GiveAutoPrefsCodes();
+        AutoPrefsFollow();
         settingsWindow = new SettingsWindow(this);
         windows.AddWindow(settingsWindow);
         windows.AddWindow(pairPermissions = new PairPermissionsWindow(this));
@@ -152,6 +153,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         WarmUp();   // (all our code compiled ahead - Warm.cs)
         ActorAnimsListen();   // (your animation mods, as they're loaded - for an actor copying your animation, Actors.cs)
         PluginStarts.Listen();
+        HonorificListen();
         Client.Logout += OnLogout;
         ContextMenu.OnMenuOpened += OnPairMenuOpened;
         Interface.UiBuilder.OpenMainUi += OpenSettings;
@@ -191,6 +193,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private void OpenSettings() => settingsWindow.IsOpen = true;
     /// <summary>Your settings have changed: written in a moment (SettingsStore.cs).</summary>
     internal void Save() {
+        AutoPrefsFollow();   // (a default changed: the auto pairs it wasn't changed for go along - ConsentRules.cs)
         ipcSettingsTouched = true;   // (IPC: whether they're other than they were, told - IpcGpose.cs)
         store.Changed();
     }

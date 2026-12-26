@@ -45,11 +45,11 @@ public sealed partial class Plugin {
     private bool GraspFor(HandHold hold, nint actor, bool afterKiss, bool grip, bool fingering) =>
         hold.Grasp != false && config.MeasuredSpots && !afterKiss && !Client.IsGPosing && !hold.Test && !hold.Slap && !hold.Pat &&
         (grip && hold.Stroking && !hold.Finger && PropShaftOf(hold.Actor) == null || fingering && hold.FingerHole is { } hole && HoleLeftAlone(hole, hold.FingerWhich)) &&
-        !LalaGuard(actor) && !LalaGuard(hold.Actor);
+        !LalaOnly(actor) && !LalaOnly(hold.Actor);
 
     /// <summary>A pair's hand DPS to be made from the grasp they told.</summary>
     internal static bool GoesToldGrasp(HandHold hold, nint actor, bool afterKiss, bool grip, bool fingering) =>
-        !afterKiss && hold.GraspTold != null && !hold.Slap && !hold.Pat && (grip && hold.Stroking && !hold.Finger || fingering) && !LalaGuard(actor) && !LalaGuard(hold.Actor);
+        !afterKiss && hold.GraspTold != null && !hold.Slap && !hold.Pat && (grip && hold.Stroking && !hold.Finger || fingering) && !LalaOnly(actor) && !LalaOnly(hold.Actor);
 
     private bool ArmBodyFresh(nint who, ArmBody made) => Skin(who) is { } cloud && cloud.Surface == made.Mesh;
 

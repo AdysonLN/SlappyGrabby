@@ -16,30 +16,31 @@ public sealed partial class Plugin {
     private long rpPlacing;                     // (the one being put down: the next click's where)
 
     // (which of its tabs each is on: RpTabs)
-    internal enum RpTab { Bar, Cafe, Smokes, Gifts, More }
+    internal enum RpTab { Bar, Cafe, Snacks, Smokes, More = 5 }   // (4 was the gifts': the numbers are kept in the settings)
     private static readonly (RpTab Tab, string Name, FontAwesomeIcon Icon)[] RpTabs = {
-        (RpTab.Bar, "Bar", FontAwesomeIcon.GlassMartini), (RpTab.Cafe, "Cafe", FontAwesomeIcon.Coffee), (RpTab.Smokes, "Smokes", FontAwesomeIcon.Smoking), (RpTab.Gifts, "Gifts", FontAwesomeIcon.Gift), (RpTab.More, "More", FontAwesomeIcon.EllipsisH),
+        (RpTab.Bar, "Bar", FontAwesomeIcon.GlassMartini), (RpTab.Cafe, "Cafe", FontAwesomeIcon.Coffee), (RpTab.Snacks, "Snacks", FontAwesomeIcon.Hamburger), (RpTab.Smokes, "Smokes", FontAwesomeIcon.Smoking), (RpTab.More, "More", FontAwesomeIcon.EllipsisH),
     };
     private static readonly (RpTab Tab, string Title, FontAwesomeIcon Icon, (string Type, string Name)[] Props)[] RpGroups = {
         (RpTab.Bar, "Glasses", FontAwesomeIcon.GlassMartini, new[] { ("rp_rocks", "Whiskey"), ("rp_shot", "Shot"), ("rp_highball", "Highball"), ("rp_martini", "Martini"), ("rp_coupe", "Coupe"), ("rp_wine", "Wine"), ("rp_soda", "Tall glass") }),
-        (RpTab.Bar, "Bottles", FontAwesomeIcon.WineBottle, new[] { ("rp_bottle", "Bourbon"), ("rp_decanter", "Decanter"), ("rp_vodka", "Vodka"), ("rp_whiskey", "Whiskey"), ("rp_liqueur", "Herbal liqueur"), ("rp_winebottle", "Red wine"), ("rp_champagne", "Champagne"), ("rp_syrup", "Syrup"), ("rp_juice", "Juice"), ("rp_shaker", "Shaker") }),
+        (RpTab.Bar, "Bottles", FontAwesomeIcon.WineBottle, new[] { ("rp_bottle", "Bourbon"), ("rp_decanter", "Decanter"), ("rp_vodka", "Vodka"), ("rp_whiskey", "Whiskey"), ("rp_liqueur", "Herbal liqueur"), ("rp_winebottle", "Red wine"), ("rp_champagne", "Champagne"), ("rp_sake", "Sake"), ("rp_syrup", "Syrup"), ("rp_juice", "Juice"), ("rp_shaker", "Shaker") }),
         (RpTab.Bar, "Beer", FontAwesomeIcon.Beer, new[] { ("rp_beer_amber", "Amber ale"), ("rp_beer_lager", "Lager"), ("rp_can_dry", "Dry lager can"), ("rp_can_stout", "Stout can"), ("rp_six_amber", "Six ales"), ("rp_six_lager", "Six lagers"), ("rp_six_dry", "Six lager cans"), ("rp_six_stout", "Six stout cans") }),
         (RpTab.Cafe, "Cups", FontAwesomeIcon.Coffee, new[] { ("rp_mug", "Mug"), ("rp_cup", "Coffee cup"), ("rp_espresso", "Espresso cup"), ("rp_teacup", "Teacup"), ("rp_latte", "Latte glass"), ("rp_togo", "Paper cup"), ("rp_iced", "Iced cup"), ("rp_shake", "Milkshake glass") }),
         (RpTab.Cafe, "Pots", FontAwesomeIcon.FillDrip, new[] { ("rp_coffeepot", "Coffee pot"), ("rp_teapot", "Teapot"), ("rp_milkjug", "Creamer") }),
         (RpTab.Cafe, "Soft drinks", FontAwesomeIcon.Tint, new[] { ("rp_can_cola", "Cola"), ("rp_can_citrus", "Citrus soda"), ("rp_can_energy", "Energy drink"), ("rp_water", "Water") }),
-        (RpTab.Smokes, "Smoking", FontAwesomeIcon.Smoking, new[] { ("rp_cigarette", "Cigarette"), ("rp_joint", "Joint"), ("rp_lighter", "Lighter"), ("rp_pack", "Cigarette pack"), ("rp_vape", "Pod vape"), ("rp_vapepen", "Vape pen") }),
+        (RpTab.Snacks, "Food", FontAwesomeIcon.Hamburger, new[] { ("rp_sandwich", "Club sandwich"), ("rp_burger", "Burger"), ("rp_pizza", "Pizza slice"), ("rp_hotdog", "Hot dog"), ("rp_taco", "Taco"), ("rp_onigiri", "Rice ball"), ("rp_apple", "Apple") }),
+        (RpTab.Snacks, "Sweet", FontAwesomeIcon.IceCream, new[] { ("rp_lolly", "Lollipop"), ("rp_donut", "Donut"), ("rp_cookie", "Cookie"), ("rp_icecream", "Ice cream"), ("rp_chocolate", "Chocolate bar") }),
+        (RpTab.Snacks, "To share", FontAwesomeIcon.ShoppingBag, new[] { ("rp_crisps", "Bag of crisps"), ("rp_popcorn", "Popcorn"), ("rp_fries", "Fries"), ("rp_pizzabox", "Pizza box") }),
+        (RpTab.Smokes, "Smoking", FontAwesomeIcon.Smoking, new[] { ("rp_cigarette", "Cigarette"), ("rp_joint", "Joint"), ("rp_lighter", "Lighter"), ("rp_torch", "Blowtorch"), ("rp_pack", "Cigarette pack"), ("rp_vape", "Pod vape"), ("rp_vapepen", "Vape pen") }),
+        (RpTab.Smokes, "They burn down", FontAwesomeIcon.Burn, new[] { ("rp_burn_cigarette", "Burning cigarette"), ("rp_burn_joint", "Burning joint"), ("rp_burn_cigar", "Burning cigar") }),
         (RpTab.Smokes, "Cigars", FontAwesomeIcon.Fire, new[] { ("rp_cigar", "Cigar"), ("rp_cigarbox", "Cigar box"), ("rp_cutter", "Cigar cutter"), ("rp_matchbox", "Matches"), ("rp_ashtray", "Glass ashtray"), ("rp_ashtray_big", "Marble ashtray") }),
-        (RpTab.Smokes, "Hookah and glass", FontAwesomeIcon.Burn, new[] { ("rp_hookah", "Hookah"), ("rp_bong", "Bong"), ("rp_rig", "Dab rig"), ("rp_torch", "Blowtorch") }),
-        (RpTab.Gifts, "Sweets", FontAwesomeIcon.Cookie, new[] { ("rp_lolly", "Lollipop"), ("rp_lolly_swirl", "Swirl lollipop") }),
-        (RpTab.Gifts, "Flowers and gifts", FontAwesomeIcon.Gift, new[] { ("rp_rose", "Rose"), ("rp_bouquet", "Rose bouquet"), ("rp_flowers", "Daisies"), ("rp_gift", "Gift"), ("rp_ringbox", "Ring box") }),
         (RpTab.More, "Stage and camera", FontAwesomeIcon.Microphone, new[] { ("rp_mic", "Microphone"), ("rp_pressmic", "News mic"), ("rp_newscam", "News camera") }),
-        (RpTab.More, "Dressing table", FontAwesomeIcon.Magic, new[] { ("rp_lipstick", "Lipstick"), ("rp_brush", "Hairbrush"), ("rp_mirror", "Hand mirror") }),
-        (RpTab.Gifts, "Party", FontAwesomeIcon.BirthdayCake, new[] { ("rp_balloon", "Balloon") }),
+        (RpTab.More, "Games", FontAwesomeIcon.BasketballBall, new[] { ("rp_basketball", "Basketball"), ("rp_hoop", "Hoop"), ("rp_volleyball", "Volleyball"), ("rp_dart", "Dart"), ("rp_dartboard", "Dart board") }),
+        (RpTab.More, "Gym", FontAwesomeIcon.Dumbbell, new[] { ("rp_dumbbell", "Dumbbell"), ("rp_towel", "Towel") }),
+        (RpTab.More, "Little things", FontAwesomeIcon.Magic, new[] { ("rp_lipstick", "Lipstick"), ("rp_fan", "Hand fan"), ("rp_bubbles", "Soap bubbles"), ("rp_pistol", "Pistol") }),
     };
 
-    // (what's ready for everyone: all that's drunk, smoked or tasted, and what goes with it. The rest's for the dev till it is)
-    internal static bool RpDevOnly(string type) => type is "rp_rose" or "rp_bouquet" or "rp_flowers" or "rp_gift" or "rp_ringbox" or "rp_mic"
-        or "rp_lipstick" or "rp_brush" or "rp_mirror" or "rp_balloon" or "rp_hookah" or "rp_bong" or "rp_rig" or "rp_torch" or "rp_lolly" or "rp_lolly_swirl" or "rp_vape";
+    // (what only the dev would see till it's ready: nothing, just now)
+    internal static bool RpDevOnly(string type) => false;
     private const bool RpPutsDown = true;                  // (putting things down)
 
     /// <summary>The tab something's on.</summary>
@@ -50,7 +51,7 @@ public sealed partial class Plugin {
 
     internal static string RpName(string type) {
         foreach(var group in RpGroups) foreach(var (id, name) in group.Props) if(id == type) return name;
-        return type switch { "rp_match" => "Match", "rp_hose" => "Hookah hose", "rp_spoon" => "Bar spoon", _ => type };
+        return type switch { "rp_match" => "Match", "rp_spoon" => "Bar spoon", "rp_crisp" => "Crisp", "rp_popcorn_bit" => "Popcorn", "rp_fry" => "Fry", _ => type };
     }
 
     internal static (string Name, FontAwesomeIcon Icon, string Tip) RpUse(Use use) => use switch {
@@ -59,7 +60,7 @@ public sealed partial class Plugin {
         Use.Finish => ("Drink", FontAwesomeIcon.GlassCheers, "Click: a sip. Hold: keep drinking, Shift for faster."),
         Use.Uncap => ("Take cap off", FontAwesomeIcon.WineBottle, "With your other hand, if that's free. It stays off."),
         Use.Recap => ("Put cap on", FontAwesomeIcon.WineBottle, "Back on it."),
-        Use.Puff => ("Puff", FontAwesomeIcon.Wind, "A drag, then breathed out."),
+        Use.Puff => ("Puff", FontAwesomeIcon.Wind, "Click: one puff. Hold: for as long as you hold."),
         Use.Shake => ("Shake", FontAwesomeIcon.Blender, "With both hands, if the other one's empty."),
         Use.LightUp => ("Light", FontAwesomeIcon.Fire, "In your lips, a lighter under it. Needs your other hand empty, or a lighter in it."),
         Use.ToLips => ("To lips", FontAwesomeIcon.Kiss, "Left between your lips, your hands free."),
@@ -73,11 +74,33 @@ public sealed partial class Plugin {
         Use.Tap => ("Tap ash", FontAwesomeIcon.ArrowDown, "Into an ashtray in reach, or off to the side."),
         Use.StubOut => ("Stub out", FontAwesomeIcon.FireExtinguisher, "In an ashtray in reach. It stays in there."),
         Use.RestOn => ("Rest it", FontAwesomeIcon.ChevronCircleDown, "Left burning in the rim of an ashtray in reach."),
+        Use.Throw => ("Throw", FontAwesomeIcon.LocationArrow, "Aim at a spot or at someone, then click. Glass breaks. Or right-click its bubble. Of a six pack, one bottle after another."),
+        Use.Toss => ("Toss", FontAwesomeIcon.Share, "Flicked away. It\'s gone a few seconds after it lands."),
         Use.Taste => ("Taste", FontAwesomeIcon.Cookie, string.Empty),
+        Use.Bite => ("Bite", FontAwesomeIcon.Utensils, "One bite."),
+        Use.Eat => ("Eat it", FontAwesomeIcon.Hamburger, "Bite after bite, until it's gone or you stop."),
+        Use.Play => ("Play", FontAwesomeIcon.Gamepad, "In both hands, until you stop."),
         Use.Kindle => ("Light hookah", FontAwesomeIcon.Fire, "The coals of one put down in reach."),
         Use.HangUp => ("Hang up", FontAwesomeIcon.Undo, "Back on its hook."),
         Use.Stir => ("Stir", FontAwesomeIcon.UtensilSpoon, "The drink in your other hand, or one in reach."),
         Use.PutDown => ("Put down", FontAwesomeIcon.ChevronCircleDown, string.Empty),
+        Use.Dribble => ("Dribble", FontAwesomeIcon.ArrowsAltV, "Bounced on the floor until you stop. You can walk with it."),
+        Use.Juggle => ("Toss it up", FontAwesomeIcon.ArrowUp, "Up and caught again, until you stop."),
+        Use.Curl => ("Curls", FontAwesomeIcon.Dumbbell, "Up and down until you stop. One in each hand takes turns."),
+        Use.Press => ("Overhead", FontAwesomeIcon.ArrowUp, "Pressed up over your head until you stop."),
+        Use.Read => ("Read", FontAwesomeIcon.BookReader, "Page after page, until you stop."),
+        Use.Leaf => ("Next page", FontAwesomeIcon.ChevronRight, string.Empty),
+        Use.LeafBack => ("Page back", FontAwesomeIcon.ChevronLeft, string.Empty),
+        Use.Blow => ("Blow bubbles", FontAwesomeIcon.Soap, "With your other hand, until you stop."),
+        Use.Fan => ("Fan yourself", FontAwesomeIcon.Fan, "Until you stop."),
+        Use.Wipe => ("Wipe face", FontAwesomeIcon.Tint, "Across your brow, down your cheek and neck."),
+        Use.Sling => ("On shoulder", FontAwesomeIcon.LevelUpAlt, "Over your shoulder, your hand's free again."),
+        Use.Scarf => ("Round neck", FontAwesomeIcon.User, "Round your neck, your hand's free again."),
+        Use.TakeOff => ("Take it off", FontAwesomeIcon.HandHolding, "Into a free hand."),
+        Use.HandOver => ("Holding it out", FontAwesomeIcon.HandHolding, "Till they take it."),
+        Use.LightFor => ("Giving a light", FontAwesomeIcon.Fire, string.Empty),
+        Use.Feed => ("Held to their lips", FontAwesomeIcon.HandHolding, "Till they've had enough, or you have."),
+        Use.Catch => ("Lit", FontAwesomeIcon.Fire, string.Empty),
         Use.Present => ("Offer", FontAwesomeIcon.HandHolding, "Held out to someone."),
         Use.Reveal => ("Open", FontAwesomeIcon.BoxOpen, "The lid lifted, then closed again."),
         Use.Smell => ("Smell", FontAwesomeIcon.Seedling, "Brought up to your nose."),
@@ -149,7 +172,10 @@ public sealed partial class Plugin {
     private long rpHeldOn;                                 // (the one drunk or poured from for as long as the mouse is down)
     private void RpDo(RpItem item, Use use, long target = 0, int side = 1, bool fast = false, bool hold = false, float ml = 0) {
         rpSaid = string.Empty;
+        if(use == Use.Puff && rpPuffHold) (hold, rpPuffHold) = (RpMouseDown, false);
         if(rpScene is not { } scene || SelfActor() is not { } me) return;
+        // (something a pair holds: up to them)
+        if(target != 0 && RpUpToThem(item, use, target, () => RpDo(item, use, target, side, fast, hold && Dalamud.Bindings.ImGui.ImGui.IsMouseDown(Dalamud.Bindings.ImGui.ImGuiMouseButton.Left), ml))) return;
         // (something that stands there: up to it first, if it's further than an arm)
         if(!rpArrived && use is Use.Pour or Use.Stir or Use.Tap or Use.StubOut or Use.Kindle && target != 0 && scene.Props.TryGetValue(target, out var stands) && stands.Placed && item.P.Side is { } with) {
             RpUpTo(stands.Grip.At, RpSide(with), () => {
@@ -160,7 +186,7 @@ public sealed partial class Plugin {
         }
         // (poured into an empty glass: that's the drink's colour from the start - a new colour's a new stand-in, made while there's nothing in it)
         if(use == Use.Pour && scene.Props.TryGetValue(target, out var into) && into.Fill <= .001f) {
-            (into.Liquid, into.Strength) = (item.P.Liquid, item.P.Strength);
+            (into.Liquid, into.Strength, into.Wakes) = (item.P.Liquid, item.P.Strength, item.P.Wakes);
             if(rpItems.TryGetValue(target, out var glass)) { into.Fill = .002f; RpLookOf(glass); }
         }
         if(!scene.Start(new Request(me.Address, item.P.Id, use, target, Into: RpHand(side), Ml: ml, Fast: fast, Hold: hold))) { rpSaid = scene.Reason; return; }
@@ -182,7 +208,7 @@ public sealed partial class Plugin {
                 if(RpTakeOne(me.Address, 1 - hand)) return 1 - hand;
                 if(rpSaid.Length == 0) rpSaid = "Your other hand is busy.";
                 return hand;
-            case Use.TakeOut: {
+            case Use.TakeOut or Use.TakeOff: {
                 var phone = phoneUp ? PhoneHandSide : -1;
                 var free = RpHeld(me.Address, 1) == null && phone != 1 ? 1 : RpHeld(me.Address, 0) == null && phone != 0 ? 0 : -1;
                 if(free < 0) { rpSaid = "Both hands are full."; return hand; }
@@ -207,6 +233,7 @@ public sealed partial class Plugin {
 
     private void RpPoseSet(Prop prop, int pose) {
         if(rpScene?.SetPose(prop.Owner, prop.Id, pose) != true) return;
+        if(prop.Rig.Kind == "drink" && pose > 0) prop.AsGripped = null;   // (taken up some other way before: not any more)
         (config.RpPoses ??= new())[prop.Type] = pose;
         Save();
     }
@@ -242,7 +269,7 @@ public sealed partial class Plugin {
         internal void Show(int which) { hand = which; seek = true; }
         private bool seek = true;                              // (its tab: that of what's in the hand picked)
 
-        private static readonly string[] SideNames = { "Left", "Right", "Lips" };
+        private static readonly string[] SideNames = { "Left", "Right", "Lips", "Worn" };
         private int hand = 1, phoneWas = -1;
         // (as tall as all of it, with little of what's open; the size it has, was given, has been dragged to: 0 - it fits)
         private float allTall, leastTall, tall, given, made;
@@ -314,8 +341,9 @@ public sealed partial class Plugin {
             var width = column * 2 + ImGui.GetStyle().ScrollbarSize + gap * 2;
             var half = (width - gap) / 2;
             var lips = p.RpInMouth(me.Address);
-            if(hand == 2 && lips == null) hand = 1;
-            RpItem? InIt() => hand == 2 ? p.RpInMouth(me.Address) : p.RpHas(me.Address, hand);
+            var worn = p.RpWorn(me.Address);
+            if(hand == 2 && lips == null || hand == 3 && worn == null) hand = 1;
+            RpItem? InIt() => hand == 3 ? p.RpWorn(me.Address) : hand == 2 ? p.RpInMouth(me.Address) : p.RpHas(me.Address, hand);
             var item = InIt();
             var phoneHand = p.phoneUp ? p.PhoneHandSide : -1;
             // (the phone come into the hand picked here: the other one, where what it held is)
@@ -325,17 +353,19 @@ public sealed partial class Plugin {
             }
 
             // ---- the hands
-            var spots = lips == null ? 2 : 3;
+            var spots = 2 + (lips == null ? 0 : 1) + (worn == null ? 0 : 1);
             var big = new Vector2((width - (spots - 1) * gap) / spots, ImGui.GetFrameHeight() * 1.6f);
-            for(var side = 0; side < spots; side++) {
+            for(var spot = 0; spot < spots; spot++) {
+                var side = spot == 2 && lips == null ? 3 : spot;
                 if(side > 0) ImGui.SameLine();
-                var held = side == 2 ? lips : p.RpHas(me.Address, side);
-                if(SettingsWindow.ActionButton(side == 0 ? "##rpleft" : side == 1 ? "##rpright" : "##rplips", spots == 3 ? null : side == 0 ? FontAwesomeIcon.HandPointLeft : FontAwesomeIcon.HandPointRight,
+                var held = side == 3 ? worn : side == 2 ? lips : p.RpHas(me.Address, side);
+                if(SettingsWindow.ActionButton(side == 0 ? "##rpleft" : side == 1 ? "##rpright" : side == 2 ? "##rplips" : "##rpworn", spots > 2 ? null : side == 0 ? FontAwesomeIcon.HandPointLeft : FontAwesomeIcon.HandPointRight,
                     $"{SideNames[side]}: {(held != null ? RpName(held.P.Type) : side == phoneHand ? "Phone" : "empty")}", big, hand == side, PanelAccent, PanelSelection)) { hand = side; seek = true; p.rpSaid = string.Empty; }
                 Outline(hand == side);
                 if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { if(held != null) p.RpLetGo(held.P.Id); else if(side == phoneHand) p.PutPhoneAway(); }
                 if(!ImGui.IsItemHovered()) continue;
                 if(side == 2) PluginTip.Show("Between your lips", null, ("Select", "LMB"), ("Put away", "RMB"));
+                else if(side == 3) PluginTip.Show(held?.P.Worn == 3 ? "Round your neck" : "Over your shoulder", null, ("Select", "LMB"), ("Put away", "RMB"));
                 else if(held == null && side == phoneHand) PluginTip.Show(ToyHandNames[side], "Your phone is in this hand.", ("Select hand", "LMB"), ("Put away", "RMB"));
                 else if(held == null) PluginTip.Show(ToyHandNames[side], "Pick a prop for it below.", ("Select hand", "LMB"));
                 else PluginTip.Show(ToyHandNames[side], "Drag the hand to move it.", ("Select hand", "LMB"), ("Put away", "RMB"));
@@ -362,7 +392,7 @@ public sealed partial class Plugin {
             if(bar && OptionsWindow.ToolButton("Make a drink", FontAwesomeIcon.Blender, width, PanelAccent, hint: "Cocktails, coffee, tea, hot chocolate, milkshakes, sodas: the right glass, and everything poured into it.")) { p.RpShelfFor(tab == RpTab.Cafe); ImGui.OpenPopup("##rpmake"); }
             if(bar) PanelOutline(false);
             if(PluginTip.BeginPopup("##rpmake")) {
-                if(p.RpDrawMenu(em) is { } made) { if(hand == 2) hand = phoneHand >= 0 ? 1 - phoneHand : p.RpHas(me.Address, 1) == null ? 1 : 0; if(phoneHand != hand) p.RpMakePicked(me.Address, hand, made.R, made.How); }
+                if(p.RpDrawMenu(em) is { } made) { if(hand >= 2) hand = phoneHand >= 0 ? 1 - phoneHand : p.RpHas(me.Address, 1) == null ? 1 : 0; if(phoneHand != hand) p.RpMakePicked(me.Address, hand, made.R, made.How); }
                 PluginTip.EndPopup();
             }
 
@@ -438,7 +468,7 @@ public sealed partial class Plugin {
             else Actions(item);
 
             // ---- the ones put down
-            var placed = p.rpItems.Values.Where(i => i.P.Owner == me.Address && i.P.Placed).ToArray();
+            var placed = p.rpItems.Values.Where(i => i.P.Owner == me.Address && i.P.Placed && !i.Test).ToArray();
             if(placed.Length > 0 && Section("Put down", FontAwesomeIcon.ChevronCircleDown, width, true, $"Put down ({placed.Length})")) {
                 // (a bar's worth: the last few, the others scrolled to)
                 var many = placed.Length > 5;
@@ -448,7 +478,7 @@ public sealed partial class Plugin {
                     ImGui.AlignTextToFramePadding();
                     ImGui.TextUnformatted(down.P.Capacity > 0 ? $"{RpName(down.P.Type)}, {down.P.Fill * 100:0}%" : RpName(down.P.Type));
                     ImGui.SameLine(width - 2 * (ImGui.GetFrameHeight() + gap) + (many ? -ImGui.GetStyle().ScrollbarSize : ImGui.GetStyle().WindowPadding.X));
-                    ImGui.BeginDisabled(item != null || down.P.Busy || hand == 2);
+                    ImGui.BeginDisabled(item != null || down.P.Busy || hand >= 2);
                     if(OptionsWindow.ToolButton("Pick up", FontAwesomeIcon.HandHolding, ImGui.GetFrameHeight(), PanelAccent, true, item != null ? "That hand is full" : "Pick up"))
                         p.RpTakeUp(down, hand);
                     ImGui.EndDisabled();
@@ -498,7 +528,7 @@ public sealed partial class Plugin {
                         ImGui.PushID(kept.Name);
                         ImGui.ColorButton("##of", new Vector4(kept.Colour, 1), ImGuiColorEditFlags.NoTooltip, new Vector2(1.2f * em));
                         ImGui.SameLine();
-                        if(ImGui.Selectable(kept.Name)) { p.rpScene!.SetColour(prop.Id, RpLinear(kept.Colour)); p.rpScene.SetStrength(prop.Id, kept.Strength); }
+                        if(ImGui.Selectable(kept.Name)) { p.rpScene!.SetColour(prop.Id, RpLinear(kept.Colour)); p.rpScene.SetStrength(prop.Id, kept.Strength, kept.Wakes); }
                         if(ImGui.IsItemHovered()) PluginTip.Show(kept.Name, FormattableString.Invariant($"{kept.Strength * 100:0.#}% alcohol"), ("Use", "LMB"), ("Remove", "RMB"));
                         if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) gone = kept;
                         ImGui.PopID();
@@ -513,7 +543,7 @@ public sealed partial class Plugin {
                     done |= ImGui.Button("Keep");
                     if(done && mixName.Trim().Length > 0) {
                         p.mainConfig.RpMixes.RemoveAll(m => m.Name == mixName.Trim());
-                        if(p.mainConfig.RpMixes.Count < 40) p.mainConfig.RpMixes.Add(new RpKeptMix { Name = mixName.Trim(), Colour = shown, Strength = prop.Strength });
+                        if(p.mainConfig.RpMixes.Count < 40) p.mainConfig.RpMixes.Add(new RpKeptMix { Name = mixName.Trim(), Colour = shown, Strength = prop.Strength, Wakes = prop.Wakes });
                         p.Save();
                         ImGui.CloseCurrentPopup();
                     }
@@ -521,11 +551,103 @@ public sealed partial class Plugin {
                 }
             }
 
+            // A bag: where it is, its four colours.
+            void Bag(RpItem held) {
+                var prop = held.P;
+                Gap();
+                var wrist = RpOnWrist(prop);
+                if(prop.Worn == 0) for(var i = 0; i < PropScene.BagPoses(prop.Rig); i++) {
+                    var (name, icon, tip) = i switch {
+                        0 => ("In the hand", FontAwesomeIcon.HandHolding, wrist ? "Held flat along your fingers." : "Down at your side."),
+                        1 => wrist ? ("On the wrist", FontAwesomeIcon.ShoppingBag, "By its loop, your hand free to look at.") : ("Bend of the arm", FontAwesomeIcon.ShoppingBag, "Your forearm up, the bag swinging from it."),
+                        2 => ("Over the shoulder", FontAwesomeIcon.LevelUpAlt, "Your hand up at your shoulder, the bag down your back."),
+                        _ => ("Hand on the strap", FontAwesomeIcon.GripLines, "On your shoulder, your hand on its strap. \"On shoulder\" leaves your hands free."),
+                    };
+                    if(i % 2 == 1) ImGui.SameLine();
+                    if(PanelChoice(name, half, prop.Pose == i, icon)) p.RpPoseSet(prop, i);
+                    PanelOutline(prop.Pose == i);
+                    if(ImGui.IsItemHovered()) PluginTip.Text(tip);
+                }
+                Dyes(held, RpDyeNames, RpDyeSets);
+            }
+
+            // A dumbbell, a fan, a towel, a book, bubbles: how it's held, its four colours.
+            void Gym(RpItem held) {
+                var prop = held.P;
+                var (poses, tips, dyes, sets) = RpShelfWords(prop.Type) ?? RpPlayWords(prop.Type) ?? RpGymWords(prop.Rig.Kind);
+                Gap();
+                if(prop.Worn == 0) for(var i = 0; i < poses.Length; i++) {
+                    if(i > 0) ImGui.SameLine();
+                    if(PanelChoice(poses[i], (width - (poses.Length - 1) * gap) / poses.Length, prop.Pose == i)) p.RpPoseSet(prop, i);
+                    PanelOutline(prop.Pose == i);
+                    if(ImGui.IsItemHovered()) PluginTip.Text(tips[i]);
+                }
+                Dyes(held, dyes, sets);
+            }
+
+            // (where in the lips: its left the left of them)
+            void InLips(Prop prop) {
+                var aside = -prop.Lips * 100;
+                var set = false;
+                var said = MathF.Abs(aside) < .5f ? "0" : FormattableString.Invariant($"{MathF.Abs(aside):0} {(aside < 0 ? "left" : "right")}");
+                if(PanelSlider("In the lips", ref aside, -100, 100, 0, said, "Where it sits in your lips: 0 is the middle, then as far to your left or right as you like.", width, ref set)) {
+                    if(MathF.Abs(aside) < 3) aside = 0;
+                    p.rpScene!.SetLips(prop.Owner, prop.Id, -aside / 100);
+                    if(prop.Rig.Kind == "sweet") p.config.RpLollyAt = prop.Lips; else p.config.RpLipAt = prop.Lips;
+                }
+                if(set) p.Save();
+            }
+
+            // A pistol: how it's held, its four colours.
+            void Pistol(RpItem held) {
+                var prop = held.P;
+                Gap();
+                for(var i = 0; i < RpPistolPoses.Length; i++) {
+                    if(i % 2 == 1) ImGui.SameLine();
+                    if(PanelChoice(RpPistolPoses[i], half, prop.Pose == i)) p.RpPoseSet(prop, i);
+                    PanelOutline(prop.Pose == i);
+                    if(ImGui.IsItemHovered()) PluginTip.Text(RpPistolPoseTips[i]);
+                }
+                Dyes(held, RpPistolDyes, RpPistolSets);
+            }
+
+            void Dyes(RpItem held, string[] names, (string Name, string Dyes)[] sets) {
+                var prop = held.P;
+                Gap();
+                PanelLabel("Colours");
+                var dyes = RpDyesOf(held);
+                for(var zone = 0; zone < names.Length; zone++) {   // (as many as it has: the rest of the four go unused)
+                    if(zone > 0) ImGui.SameLine();
+                    var shown = RpDyeAt(dyes, zone);
+                    ImGui.SetNextItemWidth(ImGui.GetFrameHeight());
+                    if(ImGui.ColorEdit3("##rpdye" + zone, ref shown, ImGuiColorEditFlags.NoInputs | ImGuiColorEditFlags.NoLabel)) p.RpDye(held, RpDyeWith(dyes, zone, shown));
+                    if(ImGui.IsItemDeactivatedAfterEdit()) p.Save();
+                    if(ImGui.IsItemHovered()) PluginTip.Text(names[zone]);
+                }
+                ImGui.SameLine();
+                if(OptionsWindow.ToolButton("Ready ones", FontAwesomeIcon.Palette, width - (ImGui.GetCursorPosX() - ImGui.GetStyle().WindowPadding.X), PanelAccent, hint: "Colours that go together, and how it comes.")) ImGui.OpenPopup("##rpdyes");
+                PanelOutline(false);
+                if(!PluginTip.BeginPopup("##rpdyes")) return;
+                bool Set(string name, string of) {
+                    ImGui.PushID(name);
+                    for(var zone = 0; zone < names.Length; zone++) {
+                        ImGui.ColorButton("##z" + zone, new Vector4(RpDyeAt(of, zone), 1), ImGuiColorEditFlags.NoTooltip | ImGuiColorEditFlags.NoDragDrop, new Vector2(1.1f * em));
+                        ImGui.SameLine(0, zone < names.Length - 1 ? 1 : gap);
+                    }
+                    var picked = ImGui.Selectable(name, dyes == of);
+                    ImGui.PopID();
+                    return picked;
+                }
+                if(Set("As it comes", string.Concat(prop.Rig.Zones))) { p.RpDye(held, string.Concat(prop.Rig.Zones)); p.Save(); }
+                foreach(var (name, of) in sets) if(Set(name, of)) { p.RpDye(held, of); p.Save(); }
+                PluginTip.EndPopup();
+            }
+
             // How it's gone to your head: by what you drink and smoke.
             void Feeling() {
                 if(!Section("Drunk and high", FontAwesomeIcon.Dizzy, width, true)) return;
-                ImGui.TextDisabled(RpTipsy.Feels(p.tipsy.Drunk, p.tipsy.High));
-                if(OptionsWindow.ToolButton("Sober up", FontAwesomeIcon.Tint, half, PanelAccent, hint: "A bottle of water in your hand. The more you drink of it, the more sober you are.")) SoberUp();
+                ImGui.TextDisabled(p.CaffeineFeels());
+                if(OptionsWindow.ToolButton("Sober up", FontAwesomeIcon.Tint, half, PanelAccent, hint: "A bottle of water in your hand. A few mouthfuls and you're sober.")) SoberUp();
                 PanelOutline(false);
                 ImGui.SameLine();
                 if(OptionsWindow.ToolButton("Effects", FontAwesomeIcon.SlidersH, half, PanelAccent, hint: "What it does to you and your screen.")) ImGui.OpenPopup("##rpeffects");
@@ -542,19 +664,42 @@ public sealed partial class Plugin {
                 if(PanelSlider("Drunk screen", ref seen, 0, 100, 100, seen < .5f ? "off" : "%.0f%%", "Your own screen only. Off by itself in cutscenes, PvP, and fights outside duties.", wide, ref save)) p.mainConfig.RpScreenDrunk = seen / 100;
                 seen = p.mainConfig.RpScreenHigh * 100;
                 if(PanelSlider("High screen", ref seen, 0, 100, 100, seen < .5f ? "off" : "%.0f%%", "Your own screen only. Off by itself in cutscenes, PvP, and fights outside duties.", wide, ref save)) p.mainConfig.RpScreenHigh = seen / 100;
-                ImGui.BeginDisabled(p.mainConfig.RpScreenDrunk <= 0 && p.mainConfig.RpScreenHigh <= 0);
+                p.CaffeineSettings(wide, em, ref save);
+                ImGui.BeginDisabled(p.mainConfig.RpScreenDrunk <= 0 && p.mainConfig.RpScreenHigh <= 0 && p.mainConfig.RpScreenCaffeine <= 0 && (!p.mainConfig.RpEarsOn || p.mainConfig.RpEars <= 0));
                 save |= UiToggle("Less motion on screen", ref p.mainConfig.RpScreenCalm);
                 ImGui.EndDisabled();
-                if(ImGui.IsItemHovered()) PluginTip.Text("Only the colours and the blur: nothing swims, doubles or trails.");
+                if(ImGui.IsItemHovered()) PluginTip.Text("Only the colours and the blur: nothing swims, doubles or trails. The sound doesn't waver either.");
+                Gap();
+                save |= UiToggle("Drunk sound", ref p.mainConfig.RpEarsOn);
+                if(ImGui.IsItemHovered()) PluginTip.Text("Drunk or high, sounds go dull, waver and echo. Only you hear it.");
+                ImGui.BeginDisabled(!p.mainConfig.RpEarsOn);
+                var heard = p.mainConfig.RpEars * 100;
+                if(PanelSlider("How strong", ref heard, 5, 100, 100, "%.0f%%", "How much of it you hear.", wide, ref save)) p.mainConfig.RpEars = heard / 100;
+                save |= UiToggle("Game sounds too", ref p.mainConfig.RpEarsAll);
+                ImGui.EndDisabled();
+                if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("Music, steps, voices. Turn it off if the game ever crashes while you're drunk.");
+                Gap();
+                save |= UiToggle("Pass out", ref p.mainConfig.RpPassOut);
+                if(ImGui.IsItemHovered()) PluginTip.Text("Way too much, and you're out for a minute. Then a click on the bubble gets you up.");
+                ImGui.BeginDisabled(!p.mainConfig.RpPassOut);
+                var dark = p.mainConfig.RpScreenOut * 100;
+                if(PanelSlider("Blackout", ref dark, 0, 100, 100, dark < .5f ? "off" : "%.0f%%", "How dark and blurry your screen gets.", wide, ref save)) p.mainConfig.RpScreenOut = dark / 100;
+                ImGui.EndDisabled();
                 Gap();
                 save |= UiToggle("Sway and heavy eyes", ref p.mainConfig.RpTipsyBody);
                 if(ImGui.IsItemHovered()) PluginTip.Text("Pairs see it too.");
+                save |= UiToggle("Caffeine jitters", ref p.mainConfig.RpCaffeineBody);
+                if(ImGui.IsItemHovered()) PluginTip.Text("Shaky hands, a knee that won't keep still. Pairs see it too.");
                 ImGui.BeginDisabled(!p.mainConfig.RpTipsyBody);
                 save |= UiToggle("Drunk walk", ref p.mainConfig.RpTipsyWalk);
                 ImGui.EndDisabled();
                 if(ImGui.IsItemHovered()) PluginTip.Text("Only how you're drawn: you still go exactly where you steer.");
                 Gap();
                 save |= UiToggle("Pairs can take what I put down", ref p.mainConfig.RpShare);
+                save |= UiToggle("Pairs can light and pour for me", ref p.mainConfig.RpLetIn);
+                if(ImGui.IsItemHovered()) PluginTip.Text("A light for what you smoke, more in the glass you hold.");
+                save |= UiToggle("Catch balls thrown to me", ref p.mainConfig.RpCatch);
+                save |= p.RpFedChoice();
                 if(save) p.Save();
                 PluginTip.EndPopup();
             }
@@ -565,13 +710,14 @@ public sealed partial class Plugin {
                 var to = hand < 2 && p.RpFreeHand(me.Address, hand) ? hand : p.RpFreeHand(me.Address, 1) ? 1 : p.RpFreeHand(me.Address, 0) ? 0 : -1;
                 if(to < 0) { p.rpSaid = "Your hands are full. Water needs one."; return; }
                 if(p.RpEquip(me.Address, to, "rp_water", 1, out p.rpSaid) == null) return;
-                (hand, p.rpSaid) = (to, "Drink it: water sobers you up.");
+                (hand, p.rpSaid) = (to, "Drink it: a few mouthfuls sober you up.");
             }
 
             void Take(string type, float fill) {
-                if(hand == 2) hand = phoneHand >= 0 ? 1 - phoneHand : p.RpHas(me.Address, 1) == null ? 1 : 0;
+                if(hand >= 2) hand = phoneHand >= 0 ? 1 - phoneHand : p.RpHas(me.Address, 1) == null ? 1 : 0;
                 if(p.toyInHand[hand] >= 0) p.toyInHand[hand] = -1;   // (one thing in a hand)
                 if(type == "rp_cigarette" && fill > 0 && p.RpTakeOne(me.Address, hand)) return;
+                if(p.rpRigs?.TryGetValue(type, out var stands) == true && PropScene.Fixture(stands.Kind)) { p.RpSetUp(type); return; }
                 p.RpEquip(me.Address, hand, type, fill, out p.rpSaid);
             }
 
@@ -586,7 +732,7 @@ public sealed partial class Plugin {
                 SettingsWindow.IconText(draw, (from + high) / 2, FontAwesomeIcon.SyncAlt, held.Auto ? new Vector4(1) : new Vector4(1, 1, 1, over ? .9f : .45f), .72f);
                 if(!over) return false;
                 if(pressed) { if(held.Auto) p.RpAutoSet(held, false); else p.RpAutoStart(held); }
-                PluginTip.Text(held.Auto ? "Auto puff is on. Click to stop it." : "Auto puff: a drag now and then, by itself. One in each hand takes turns.");
+                PluginTip.Text(held.Auto ? "Auto puff is on. Click to stop it." : "Auto puff: by itself, now a few in a row, now none for a while.");
                 return true;
             }
 
@@ -629,6 +775,8 @@ public sealed partial class Plugin {
                         if(sip && !chosen) p.RpDo(held, Use.Sip);
                         var fast = holds && ImGui.GetIO().KeyShift;
                         var loop = use == Use.Puff && Loop(held, chosen);
+                        // (held down: drawn on till it's let go of)
+                        if(use == Use.Puff && !loop && ImGui.IsItemActive() && RpMouseDown && ImGui.GetIO().MouseDownDuration[0] > .25f) p.RpPuffHeld(held, hand);
                         if(chosen && !loop) {
                             if(use == Use.Finish) p.RpDo(held, use, fast: fast, hold: true);
                             else if(use != Use.Pour) hand = p.RpUseIt(held, use, hand);
@@ -647,17 +795,57 @@ public sealed partial class Plugin {
                             if(ImGui.Selectable($"{RpName(glass.Type)}, {glass.Fill * 100:0}% ({(glass.Side is { } at ? ToyHandNames[RpSide(at)].ToLowerInvariant() : "put down")})##{glass.Id}")) p.RpDo(held, Use.Pour, glass.Id);
                         PluginTip.EndPopup();
                     }
-                    if(RpPutsDown && prop.Rig.Kind is not ("rope" or "hose") && !prop.Mouth) {
+                    if(RpPutsDown && prop.Rig.Kind is not ("rope" or "hose") && !prop.Mouth && prop.Worn == 0) {
                         Next();
                         if(PanelChoice("Put down", third, p.rpPlacing == prop.Id, FontAwesomeIcon.ChevronCircleDown)) { p.rpPlacing = p.rpPlacing == prop.Id ? 0 : prop.Id; p.rpPlaceYaw = 0; p.rpSaid = string.Empty; }
                         PanelOutline(p.rpPlacing == prop.Id);
                         if(ImGui.IsItemHovered()) PluginTip.Text("On a table, a counter or the ground near you.");
+                    }
+                    // (somebody near: for them)
+                    foreach(var (forThem, says, sign, tap, held_) in p.RpForThem(held)) {
+                        Next();
+                        var pressed = PanelChoice(forThem, third, false, sign);
+                        if(held_ != null ? ImGui.IsItemActivated() : pressed) (held_ ?? tap)!();
+                        PanelOutline(false);
+                        if(ImGui.IsItemHovered()) PluginTip.Text(says);
                     }
                     if(prop.Rig.Kind == "smoke" && prop.Lit && !prop.Mouth) {
                         Next();
                         if(PanelChoice("Rest it", third, false, FontAwesomeIcon.ChevronCircleDown)) p.RpUseIt(held, Use.RestOn, hand);
                         PanelOutline(false);
                         if(ImGui.IsItemHovered()) PluginTip.Text(RpUse(Use.RestOn).Tip);
+                    }
+                    if(held.Auto) {
+                        Gap();
+                        var often = p.config.RpPuffs * 100;
+                        var done = false;
+                        if(PanelSlider("How often", ref often, 40, 250, 100, "%.0f%%", "Auto puff. Real smokers are at about 50.", width, ref done)) p.config.RpPuffs = often / 100;
+                        if(done) p.Save();
+                        n = 0;
+                    }
+                    if(prop.Rig.Kind == "purse") Bag(held);
+                    if(prop.Rig.Kind == "pistol") Pistol(held);
+                    if(prop.Rig.Kind is "vape" or "bong" && prop.Rig.Zones.Length == 4) { var (parts, looks) = RpGlassWords(prop.Type); Dyes(held, parts, looks); }
+                    if(PropScene.Gym(prop) || prop.Type == "rp_lolly") Gym(held);
+                    if(prop.Rig.Kind == "sweet" && prop.Lipping) { Gap(); InLips(prop); }
+                    if(PropScene.BurnsDown(prop) && !prop.Mouth) {
+                        Next();
+                        if(PanelChoice("Toss there", third, p.rpAims == prop.Id, FontAwesomeIcon.Crosshairs)) p.RpAimToss(held);
+                        PanelOutline(p.rpAims == prop.Id);
+                        if(ImGui.IsItemHovered()) PluginTip.Text("Pick where with the mouse.");
+                    }
+                    // (a glass: how it's held)
+                    if(prop.Rig.Kind == "drink" && TopHold.Of(prop.Type, prop.Rig) != null) {
+                        Gap();
+                        var each = (width - 2 * gap) / 3;
+                        ImGui.BeginDisabled(prop.ByStraw);
+                        for(var i = 0; i < 3; i++) {
+                            if(i > 0) ImGui.SameLine();
+                            if(PanelChoice(RpTopNames_[i], each, prop.Pose == i)) p.RpPoseSet(prop, i);
+                            PanelOutline(prop.Pose == i);
+                            if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text(prop.ByStraw ? "Not with a straw in it." : RpTopTips[i]);
+                        }
+                        ImGui.EndDisabled();
                     }
                     if(prop.Rig.Kind == "smoke") {
                         if(prop.Lit) {
@@ -676,16 +864,8 @@ public sealed partial class Plugin {
                                 if(ImGui.IsItemHovered()) PluginTip.Text(RpPoseTips[i]);
                             }
                         }
-                        // (where in the lips: its left the left of them)
-                        var aside = -prop.Lips * 100;
-                        var set = false;
-                        var said = MathF.Abs(aside) < .5f ? "0" : FormattableString.Invariant($"{MathF.Abs(aside):0} {(aside < 0 ? "left" : "right")}");
-                        if(PanelSlider("In the lips", ref aside, -100, 100, 0, said, "Where it sits in your lips: 0 is the middle, then as far to your left or right as you like.", width, ref set)) {
-                            if(MathF.Abs(aside) < 3) aside = 0;
-                            scene.SetLips(me.Address, prop.Id, -aside / 100);
-                            p.config.RpLipAt = prop.Lips;
-                        }
-                        if(set) p.Save();
+                        InLips(prop);
+                        if(PropScene.BurnsDown(prop)) p.RpBurnSettings(width, gap);
                     }
                     if(unlit != null) {
                         Next();
@@ -726,6 +906,7 @@ public sealed partial class Plugin {
                         if(ImGui.IsItemHovered()) PluginTip.Text("Bubbles in it.");
                     }
                 }
+                if(p.RpTumbles(prop)) p.RpBreakSettings(width, prop.Rig.Bits.Length > 0);
                 if(prop.Capacity <= 0) return;
                 if(prop.Rig.Kind == "drink") {
                     // (what it is, apart from what's done with it)
@@ -733,7 +914,7 @@ public sealed partial class Plugin {
                     if(!prop.Rig.Can) Colours(prop);
                     // (how much, how strong: by what's poured into it)
                     ImGui.PushStyleColor(ImGuiCol.Text, ImGui.GetColorU32(ImGuiCol.TextDisabled));
-                    ImGui.TextUnformatted(prop.Fill <= .001f ? "Empty" : prop.Strength < .005f ? FormattableString.Invariant($"{prop.Fill * 100:0}% full, no alcohol") : FormattableString.Invariant($"{prop.Fill * 100:0}% full, {RpStrength.Name(prop.Strength).ToLowerInvariant()}, {prop.Strength * 100:0.#}% alcohol"));
+                    ImGui.TextUnformatted(prop.Fill <= .001f ? "Empty" : prop.Strength < .005f ? FormattableString.Invariant($"{prop.Fill * 100:0}% full, no alcohol") : FormattableString.Invariant($"{prop.Fill * 100:0}% full, {RpStrength.Name(prop.Strength).ToLowerInvariant()}, {prop.Strength * 100:0.#}% alcohol") + (prop.Wakes * prop.Ml < 1 ? string.Empty : FormattableString.Invariant($", {prop.Wakes * prop.Ml:0} mg caffeine")));
                     ImGui.PopStyleColor();
                 }
             }
@@ -752,7 +933,9 @@ public sealed partial class Plugin {
     }
 
     private void DrawRpHandles() {
-        RpPlacedHover();
+        RpShoutsDrawn();
+        RpCountDrawn();
+        if(RpTossAims() || RpThrowAims() || RpTheirsHover()) RpPlacedNone(); else RpPlacedHover();
         if(rpEditDirty && rpDrag < 0 && elbowDrag == null) { rpEditDirty = false; Save(); }
         // (being put down: from the bubble too, the window shut)
         if(rpPlacing != 0 && !GameGui.GameUiHidden && SelfActor() is { } placer) { rpDrag = -1; RpPlaceClick(placer.Address); return; }

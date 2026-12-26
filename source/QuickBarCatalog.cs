@@ -124,7 +124,7 @@ public sealed partial class Plugin {
     // (told apart by what they're for, where the group's own icon is another prop's; one not here has the group's)
     internal static Use? QuickPropIcon(string type) => type switch {
         "rp_wine" => Use.Sip, "rp_shaker" => Use.Shake, "rp_lighter" => Use.Flick, "rp_pack" => Use.TakeOne, "rp_vape" or "rp_vapepen" => Use.Puff,
-        "rp_newscam" => Use.Film, "rp_mirror" => Use.CheckMirror, _ => null
+        "rp_newscam" => Use.Film, _ => null
     };
 
     /// <summary>The one of this sort you have: in the right hand first, then the left, then the lips. (Not a lighter or a pack
@@ -156,7 +156,7 @@ public sealed partial class Plugin {
     internal static Use? QuickMainUse(Prop prop) => prop.Rig.Kind == "drink" && prop.Fill <= .001f ? null : BubbleMain(prop) is var use && use is Use.Film or Use.Photo or Use.Interview ? null : use;
 
     // (those that go on until they're stopped; the rest are soon over by themselves)
-    internal static bool QuickGoesOn(Use use) => use is Use.Film or Use.Talk or Use.Interview or Use.Flick;
+    internal static bool QuickGoesOn(Use use) => use is Use.Dribble or Use.Juggle or Use.Read or Use.Blow or Use.Curl or Use.Press or Use.Fan or Use.Film or Use.Talk or Use.Interview or Use.Flick or Use.Play;
 
     private string QuickPropPressName(string type) {
         if(SelfActor() is not { } me || QuickHeld(me.Address, type) is not { } item) return "Hold";
@@ -168,7 +168,8 @@ public sealed partial class Plugin {
         if(!RpReady() || SelfActor() is not { } me) return;
         QuickLookAgain();
         rpSaid = string.Empty;
-        if(QuickHeld(me.Address, type) is { } item) QuickPropUse(me.Address, item);
+        if(rpRigs?.TryGetValue(type, out var stands) == true && PropScene.Fixture(stands.Kind)) RpSetUp(type);
+        else if(QuickHeld(me.Address, type) is { } item) QuickPropUse(me.Address, item);
         else if(QuickFreeHand(me.Address) is var hand and >= 0) {
             // (out of a pack, if there's a hand for one - not one that's holding someone)
             if(type != "rp_cigarette" || HandBusy(1 - hand) || !RpTakeOne(me.Address, hand)) RpEquip(me.Address, hand, type, 1f, out rpSaid);

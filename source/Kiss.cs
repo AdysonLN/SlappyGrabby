@@ -311,6 +311,7 @@ public sealed partial class Plugin {
             return;
         }
         if(kissMine is { } gone && !ObjectAlive(gone.Actor)) kissMine = null;
+        if(kissMine is { } asleep && (PassedOut(asleep.Actor) || PassedOut(self.Address))) EndKissFromUi();   // (passed out: nobody's kissed)
         if(faces == null && (kissMode || kissNow.Length > 0)) Faces();   // (the pucker: looked up once - Expressions.cs)
         List<(nint, nint, int, Vector2, int)>? all = null;
         var mine = MyIdent();
@@ -320,8 +321,10 @@ public sealed partial class Plugin {
         if(kissMine is { } mineNow && !LalaGuard(mineNow.Actor) && !DrawnLalafell(kisser)) {
             // (a pair: only once they've said yes - asked on their side as your lips go for them; said no: off, and not
             // tried again for a while. An NPC, your test copy: nobody to ask)
-            if(RemoteFor(mineNow.Actor) is not { } theirs) (all ??= new()).Add((kisser, mineNow.Actor, mineNow.Vertex, kissTilt, KissHow));
-            else if(theirs.KissDenies.Contains(mine)) {
+            if(RemoteFor(mineNow.Actor) is not { } theirs) {
+                // (a player you've heard nothing of yet, or nothing any more: not a yes either)
+                if(!IsPlayer(mineNow.Actor) || LocalOne(mineNow.Actor) || StrangersTest || Client.IsGPosing) (all ??= new()).Add((kisser, mineNow.Actor, mineNow.Vertex, kissTilt, KissHow));
+            } else if(theirs.KissDenies.Contains(mine)) {
                 kissNoFrom[theirs.Uid] = now.AddSeconds(20);
                 kissMine = null; kissLocked = false; kissByButton = false; kissTilt = default; kissTimedOn = 0; lipKissOn = false;
                 Say($"[Slappy & Grabby] {NameOf(mineNow.Actor)} said no to the kiss.");
@@ -338,10 +341,10 @@ public sealed partial class Plugin {
             if(remote.Owner == 0 || remote.KissTo.Length == 0 || (remote.KissVertex < 0 && remote.KissVertex != KissLipsVertex) || DrawnLalafell(remote.Owner)) continue;
             nint whom;
             if(remote.KissTo == mine) {
-                if(SelfLalafell || !PairTouchAllowed(remote.Uid)) continue;
+                if(SelfLalafell || KissOff(remote.Uid) || PassedOut(self.Address)) continue;
                 // (asked first - unless they're one you always allow, or you said yes a little while ago)
                 if(!KissAccepted(remote.Uid)) {
-                    if(!(kissDenied.TryGetValue(remote.Uid, out var until) && until > now) && asking.Length == 0) asking = remote.Uid;
+                    if(!(kissDenied.TryGetValue(remote.Uid, out var until) && until > now) && (asking.Length == 0 || remote.Uid == kissAsking)) asking = remote.Uid;   // (the one already asked about stays)
                     continue;
                 }
                 if(kissOnce.ContainsKey(remote.Uid)) kissOnce[remote.Uid] = now.AddMinutes(10);   // (a "once": good for as long as the kisses keep coming)
@@ -349,7 +352,7 @@ public sealed partial class Plugin {
             } else {
                 if(!byIdent.TryGetValue(remote.KissTo, out whom) || whom == 0 || whom == remote.Owner || DrawnLalafell(whom)) continue;
                 // (someone else kissed: only if that one's said yes - a pair of yours; anyone else: not known, not shown)
-                if(RemoteFor(whom) is not { } other || IdentOf(remote.Owner) is not { Length: > 0 } from || !other.KissAccepts.Contains(from)) continue;
+                if(RemoteFor(whom) is not { } other || PassedOut(whom) || IdentOf(remote.Owner) is not { Length: > 0 } from || !other.KissAccepts.Contains(from)) continue;
             }
             // (both far off - past 16 m from the camera, not you nor anyone near you: not shown, eased off)
             if(whom != self.Address && FarFromCamera(remote.Owner, KissShownWithin) && FarFromCamera(whom, KissShownWithin)) continue;
@@ -373,18 +376,20 @@ public sealed partial class Plugin {
     private DateTime kissAskTill;
 
     private bool KissWhitelisted(string uid) => ConsentFor(uid, static p => p.KissOk, static a => a.KissOk, config.DefKissOk);
-    private bool KissAccepted(string uid) => !(kissDenied.TryGetValue(uid, out var until) && until > DateTime.UtcNow) &&
+    /// <summary>Their Touch off: no kiss either, and nobody's asked - unless you've ticked their kisses all the same.</summary>
+    private bool KissOff(string uid) => !PairTouchAllowed(uid) && !KissWhitelisted(uid);
+    private bool KissAccepted(string uid) => !outColdMe && !(kissDenied.TryGetValue(uid, out var until) && until > DateTime.UtcNow) &&
         (KissWhitelisted(uid) || (kissOnce.TryGetValue(uid, out var good) && good > DateTime.UtcNow));
 
     private void DrawKissPrompt() {
         if(!remotes.TryGetValue(kissAsking, out var remote) || remote.Owner == 0) return;
         var name = NameOf(remote.Owner);
-        if(config.AutoDenyKiss && !config.DefKissOk) { kissDenied[kissAsking] = DateTime.UtcNow.AddSeconds(20); kissAsking = string.Empty; return; }
+        if(outColdMe || config.AutoDenyKiss && !config.DefKissOk) { kissDenied[kissAsking] = DateTime.UtcNow.AddSeconds(20); kissAsking = string.Empty; return; }
         var message = "wants to kiss you.";
         var answer = ConsentPrompt("kiss", remote, name, message);
         if(answer == ConsentChoice.Always) {
             if(config.SyncPairs.Find(p => p.Uid == kissAsking) is { } pair) pair.KissOk = true;
-            else if(AutoPrefMakeForUid(kissAsking, name) is { } auto) auto.KissOk = true;
+            else if(AutoPrefMakeForUid(kissAsking, name) is { } auto) { auto.KissOk = true; auto.Own |= OwnKiss; }
             else kissOnce[kissAsking] = DateTime.UtcNow.AddMinutes(10);
             Save();
             kissAsking = string.Empty;
@@ -400,8 +405,8 @@ public sealed partial class Plugin {
         List<string>? yes = null, no = null;
         foreach(var remote in remotes.Values) {
             if(remote.Owner == 0 || remote.KissTo != mine || mine.Length == 0 || IdentOf(remote.Owner) is not { Length: > 0 } ident) continue;
-            if(KissAccepted(remote.Uid) && PairTouchAllowed(remote.Uid) && !SelfLalafell) (yes ??= new()).Add(ident);
-            else if(kissDenied.TryGetValue(remote.Uid, out var until) && until > now) (no ??= new()).Add(ident);
+            if(KissAccepted(remote.Uid) && !KissOff(remote.Uid) && !SelfLalafell) (yes ??= new()).Add(ident);
+            else if(KissOff(remote.Uid) || outColdMe || kissDenied.TryGetValue(remote.Uid, out var until) && until > now) (no ??= new()).Add(ident);
         }
         var text = string.Empty;
         if(yes != null) text += ",\"kyk\":[" + string.Join(',', yes.ConvertAll(i => $"\"{i}\"")) + "]";

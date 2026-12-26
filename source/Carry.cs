@@ -49,6 +49,8 @@ public sealed partial class Plugin {
         public bool Said;                                   // (you're one of them, and you've been told)
         public readonly HashSet<string> Accepts = new();    // whose carrying they accept, right now
         public readonly HashSet<string> Denies = new();
+        public readonly HashSet<string> NotThatWay = new();   // (whose 18+ way of carrying them they haven't said yes to: carried as a bride till they do)
+        public readonly HashSet<string> TailOnly = new(), CarryOnly = new();   // (...of those they accept: only to be dragged by the tail - only to be carried)
 
         public bool Has(string ident) {
             foreach(var c in Carries) if(c.To == ident) return true;
@@ -142,12 +144,15 @@ public sealed partial class Plugin {
         public string To = string.Empty;     // (a pair: their character's hash - empty: an NPC, your test copy)
         public string Name = string.Empty;
         public int Kind, Slot;               // (Slot: their place round you - where their own character keeps, and how late it follows)
+        public bool SaidNotSo;               // (that way of carrying them isn't said yes to - you've been told)
+        public double BackAt = -100;         // (when they were taken up, or last back after being gone)
         public bool WasOn, On;               // (WasOn: they'd said yes - their yes gone again is them getting down)
-        public double FarSince = -1;
+        public double FarSince = -1, GoneSince = -1;   // (GoneSince: not there, or not a pair just now)
         public CarryFit? Fit;                // (where the holding hands go - CarryFitUpdate)
     }
 
     private const int CarryMost = 4;
+    private const double CarryGrace = 6;     // (s: gone, or their yes only missing, for a moment)
     // (the way each next one is carried to begin with: all four fit on one carrier, more or less)
     private static readonly int[] CarryFirstKind = { 0, 1, 3, 4 };
     private readonly List<CarryOne> carries = new();
@@ -157,6 +162,7 @@ public sealed partial class Plugin {
     private readonly HashSet<string> tailDragOnce = new();   // (a yes once to being dragged by the tail: its own - not one to being carried)
     private readonly Dictionary<string, DateTime> carryDenied = new();
     private string carryAsking = string.Empty;
+    private bool carryAskingLewd;             // (...said yes to, but not to the 18+ way of it)
     private bool carryAskingByTail;           // (...to drag you along by your tail, not to carry you - TailDrag.cs)
 
     internal readonly record struct CarryPair(nint Carrier, nint Carried, int Kind, float Weight, float T, float Size, bool Drag, Vector3 DragAt, Quaternion DragTurn, bool Loose, CarryFit? Fit);
@@ -262,7 +268,7 @@ public sealed partial class Plugin {
         var slot = 0;
         while(slot < CarryMost - 1 && carries.Any(c => c.Slot == slot)) slot++;
         if(wantSlot >= 0 && wantSlot < CarryMost && !carries.Any(c => c.Slot == wantSlot)) slot = wantSlot;   // (the place clicked in the list)
-        var one = new CarryOne { Target = who, To = ident, Name = NameOf(who), Slot = slot, Kind = CarryFirstKind[Math.Clamp(slot, 0, CarryFirstKind.Length - 1)] };
+        var one = new CarryOne { Target = who, To = ident, Name = NameOf(who), Slot = slot, BackAt = clock.Elapsed.TotalSeconds, Kind = CarryFirstKind[Math.Clamp(slot, 0, CarryFirstKind.Length - 1)] };
         carries.Add(one);
         // (a hand of yours on them: let go - your arms are the carry's)
         foreach(var h in hands) if(h is { Releasing: false } && (h.Actor == who || PairOfCopy(h.Actor) == who)) h.Releasing = true;
@@ -316,7 +322,7 @@ public sealed partial class Plugin {
 
     /// <summary>A way of carrying these two may be posed in: the 18+ one never with a Lalafell, whichever way round.</summary>
     internal static bool CarryKindOk(int kind, nint carrier, nint carried) =>
-        kind != CarryData.UpsideDown || (carrier != 0 && carried != 0 && !DrawnLalafell(carrier) && !DrawnLalafell(carried));
+        kind != CarryData.UpsideDown || (carrier != 0 && carried != 0 && !DrawnLalafell(carrier) && !DrawnLalafell(carried) && !outCold.Contains(carrier) && !outCold.Contains(carried));
 
     /// <summary>/slappy cpose, carrying: the next way of carrying - the one of yours you've targeted, else the first.
     /// False: no carrying going on.</summary>
@@ -525,6 +531,7 @@ public sealed partial class Plugin {
         nint by = 0;
         var bySlot = 0;
         var asking = string.Empty;
+        var askingLewd = false;
         if(Objects.LocalPlayer is not { } self) {
             carriedByOwner = 0; carryAsking = string.Empty;
             foreach(var c in carries) c.On = false;
@@ -538,7 +545,15 @@ public sealed partial class Plugin {
         // yours: each one - gone, or far off for a while: over; a pair: once they've said yes
         foreach(var one in carries.OrderBy(c => c.Slot).ToArray()) {   // (by place: your arms hold the lowest-numbered one)
             one.On = false;
-            if(!ObjectAlive(one.Target) || (one.To.Length > 0 && RemoteFor(one.Target) == null)) { CarryStopOne(one, "gone - not carried any more."); continue; }
+            // (a pair gone for a moment - their clothes put on anew by another sync plugin, a dropped connection: waited for, as a DPS does)
+            if(one.To.Length > 0 && !ObjectAlive(one.Target) && byIdent.TryGetValue(one.To, out var again) && again != 0) one.Target = again;
+            if(!ObjectAlive(one.Target) || (one.To.Length > 0 && RemoteFor(one.Target) == null)) {
+                if(one.To.Length > 0 && one.GoneSince < 0) one.GoneSince = now;
+                if(one.To.Length == 0 || now - one.GoneSince > CarryGrace) CarryStopOne(one, "gone - not carried any more.");
+                continue;
+            }
+            var wasGone = one.GoneSince >= 0;
+            if(wasGone) { one.GoneSince = -1; one.BackAt = now; }
             // (on a mount - you, or them (the real one behind a copy): put down, as hand holding and leashes end - MountRelease.cs)
             if(Mounted(self.Address) || Mounted(CloneOf(one.Target) is { Original: not 0 } copyOf ? copyOf.Original : one.Target)) { CarryStopOne(one, "on a mount - put down."); continue; }
             if(Root(self.Address, out var here, out _, out _) && Root(one.Target, out var there, out _, out _)) {
@@ -549,14 +564,21 @@ public sealed partial class Plugin {
             }
             if(one.To.Length == 0) one.On = true;   // (an NPC, your test copy: nobody to ask)
             else if(RemoteFor(one.Target) is { } theirs) {
-                if(theirs.Carry.Accepts.Contains(mine)) {
+                if(theirs.Carry.Accepts.Contains(mine) && !theirs.Carry.TailOnly.Contains(mine)) {
                     if(!one.WasOn) Say($"[Slappy & Grabby] {one.Name} said yes - you carry them: {CarryData.Names[one.Kind]}. /slappy cpose (them targeted) or their name in /slappy carries: another way.");
                     one.WasOn = true;
                     one.On = true;
-                } else if(one.WasOn) { CarryStopOne(one, "got down."); continue; }
+                } else if(one.WasOn && !theirs.Carry.Denies.Contains(mine) && now - one.BackAt < CarryGrace) { }   // (just taken up again, just back: their yes from before went, the one to this is on its way)
+                else if(one.WasOn) { CarryStopOne(one, "got down."); continue; }
                 else if(theirs.Carry.Denies.Contains(mine)) { CarryStopOne(one, "said no."); continue; }
             }
-            if(one.On) active.Add((self.Address, one.Target, one.Kind, one.Fit));
+            var kindNow = one.Kind;
+            if(one.On && kindNow == CarryData.UpsideDown && RemoteFor(one.Target) is { } asked && asked.Carry.NotThatWay.Contains(mine)) {
+                kindNow = 0;
+                if(!one.SaidNotSo) Say($"[Slappy & Grabby] asked {one.Name} about that way of carrying them - as a bride till they say yes.");
+                one.SaidNotSo = true;
+            } else if(one.Kind != CarryData.UpsideDown) one.SaidNotSo = false;
+            if(one.On) active.Add((self.Address, one.Target, kindNow, one.Fit));
         }
 
         // the pairs': each one's carrying you (if you said yes) or other pairs (if those did)
@@ -571,13 +593,15 @@ public sealed partial class Plugin {
                         withMe = true;
                         if(CarryOf(remote.Owner) != null) continue;   // (one you carry: not carrying you at the same time)
                         if(!CarryAccepted(remote.Uid)) {
-                            if(!(carryDenied.TryGetValue(remote.Uid, out var until) && until > DateTime.UtcNow) && asking.Length == 0) asking = remote.Uid;
+                            if(!(carryDenied.TryGetValue(remote.Uid, out var until) && until > DateTime.UtcNow) && (asking.Length == 0 || remote.Uid == carryAsking)) asking = remote.Uid;   // (the one already asked about stays)
                             continue;
                         }
                         if(by != 0) continue;   // (carried by one at a time)
                         by = remote.Owner;
                         bySlot = slot;
-                        active.Add((remote.Owner, self.Address, kind, theirFit));
+                        var lewd = kind == CarryData.UpsideDown && !LewdOk(remote.Uid);   // (the 18+ way: a yes of its own)
+                        if(lewd && asking.Length == 0 && !(lewdDenied.TryGetValue(remote.Uid, out var lewdNo) && lewdNo > DateTime.UtcNow)) { asking = remote.Uid; askingLewd = true; }
+                        active.Add((remote.Owner, self.Address, lewd ? 0 : kind, theirFit));
                         if(!side.Said) {
                             side.Said = true;
                             Say($"[Slappy & Grabby] {NameOf(remote.Owner)} carries you. /slappy carry gets you down.");
@@ -585,8 +609,8 @@ public sealed partial class Plugin {
                         continue;
                     }
                     if(!byIdent.TryGetValue(to, out var whom) || whom == 0) continue;
-                    if(RemoteFor(whom) is not { } other || other == remote || other.Owner == 0 || IdentOf(remote.Owner) is not { Length: > 0 } from || !other.Carry.Accepts.Contains(from)) continue;
-                    active.Add((remote.Owner, other.Owner, kind, theirFit));
+                    if(RemoteFor(whom) is not { } other || other == remote || other.Owner == 0 || IdentOf(remote.Owner) is not { Length: > 0 } from || !other.Carry.Accepts.Contains(from) || other.Carry.TailOnly.Contains(from)) continue;
+                    active.Add((remote.Owner, other.Owner, kind == CarryData.UpsideDown && other.Carry.NotThatWay.Contains(from) ? 0 : kind, theirFit));
                 }
                 if(!withMe) side.Said = false;
             }
@@ -602,14 +626,15 @@ public sealed partial class Plugin {
                 if(remote.Owner != 0 && DragsMyTail(remote, self.Address, false) && !TailDragAccepted(remote.Uid) &&
                    !(carryDenied.TryGetValue(remote.Uid, out var dragDeniedUntil) && dragDeniedUntil > DateTime.UtcNow)) { asking = remote.Uid; askingByTail = true; break; }
         // (whoever stopped asking: their "yes" is used up)
-        if(carryOnce.Count > 0) carryOnce.RemoveWhere(uid => !remotes.TryGetValue(uid, out var r) || !r.Carry.Has(mine));
-        if(tailDragOnce.Count > 0) tailDragOnce.RemoveWhere(uid => !remotes.TryGetValue(uid, out var r) || !DragsMyTail(r, self.Address, false));
+        if(carryOnce.Count > 0) carryOnce.RemoveWhere(uid => !OnceOn('c', uid, remotes.TryGetValue(uid, out var r) && r.Carry.Has(mine)));
+        if(tailDragOnce.Count > 0) tailDragOnce.RemoveWhere(uid => !OnceOn('t', uid, remotes.TryGetValue(uid, out var r) && DragsMyTail(r, self.Address, false)));
         carriedByOwner = by;
         carriedSlot = bySlot;
         carryAsking = asking;
         carryAskingByTail = askingByTail;
-        if(carryAsking.Length > 0 && handsAsking.Length == 0 && leashAsking.Length == 0) DrawCarryPrompt();
-        else if(kissAsking.Length > 0 && carryAsking.Length == 0 && handsAsking.Length == 0 && leashAsking.Length == 0) DrawKissPrompt();
+        carryAskingLewd = askingLewd;
+        if(carryAsking.Length > 0) DrawCarryPrompt();
+        if(kissAsking.Length > 0) DrawKissPrompt();
 
         // who's posed, and how far into it: eased in once they're close, out as it ends - one way of carrying eased out
         // before the next comes in
@@ -777,12 +802,20 @@ public sealed partial class Plugin {
             carryAsking = string.Empty;
             return;
         }
+        if(carryAskingLewd) {
+            var so = config.AutoDenyDps && !config.DefDpsOk ? ConsentChoice.Deny : ConsentPrompt("carry", remote, name, "wants to carry you upside down (18+).");
+            if(so == ConsentChoice.Always) LewdAlways(carryAsking, name);
+            if(so == ConsentChoice.Once) lewdOnce.Add(carryAsking);
+            if(so == ConsentChoice.Deny) lewdDenied[carryAsking] = DateTime.UtcNow.AddSeconds(60);
+            if(so != ConsentChoice.Pending) carryAsking = string.Empty;
+            return;
+        }
         var message = carryAskingByTail ? "wants to drag you along by your tail." : "wants to pick you up and carry you.";
         var answer = ConsentPrompt("carry", remote, name, message);
         if(answer == ConsentChoice.Always) {
             // (a pair: its Carry tick; an auto pair: theirs - in the Auto-Pairs list)
             if(config.SyncPairs.FirstOrDefault(p => p.Uid == carryAsking) is { } pair) pair.CarryOk = true;
-            else if(AutoPrefMakeForUid(carryAsking, name) is { } auto) auto.CarryOk = true;
+            else if(AutoPrefMakeForUid(carryAsking, name) is { } auto) { auto.CarryOk = true; auto.Own |= OwnCarry; }
             else (carryAskingByTail ? tailDragOnce : carryOnce).Add(carryAsking);
             Save();
             Log.Information($"[carry] {APair(remote.Uid)}: accepted always");
@@ -836,16 +869,24 @@ public sealed partial class Plugin {
         var mine = MyIdent();
         var now = DateTime.UtcNow;
         var self = Objects.LocalPlayer?.Address ?? 0;
-        List<string>? yes = null, no = null;
+        List<string>? yes = null, no = null, tailOnly = null, carryOnly = null;
         foreach(var remote in remotes.Values) {
             // (dragging you by the tail: the same yes / no - TailDrag.cs)
             if(remote.Owner == 0 || !(remote.Carry.Has(mine) || (self != 0 && DragsMyTail(remote, self, false))) || IdentOf(remote.Owner) is not { Length: > 0 } ident) continue;
             var carryYes = remote.Carry.Has(mine) && CarryAccepted(remote.Uid) && CarryOf(remote.Owner) == null;
             var dragYes = self != 0 && DragsMyTail(remote, self, false) && TailDragAccepted(remote.Uid);
             if(carryYes || dragYes) (yes ??= new()).Add(ident);
+            // (a yes to the one isn't a yes to the other: which it is, on its own - an older version takes it for both)
+            if(carryYes != dragYes) (carryYes ? carryOnly ??= new() : tailOnly ??= new()).Add(ident);
             else if(carryDenied.TryGetValue(remote.Uid, out var until) && until > now) (no ??= new()).Add(ident);
         }
         if(yes != null) text.Append(",\"cyk\":[").Append(string.Join(',', yes.Select(i => $"\"{i}\""))).Append(']');
+        if(tailOnly != null) text.Append(",\"cyd\":[").Append(string.Join(',', tailOnly.Select(i => $"\"{i}\""))).Append(']');
+        if(carryOnly != null) text.Append(",\"cyc\":[").Append(string.Join(',', carryOnly.Select(i => $"\"{i}\""))).Append(']');
+        List<string>? notSo = null;
+        foreach(var remote in remotes.Values)
+            if(remote.Owner != 0 && remote.Carry.Carries.Exists(c => c.To == mine && c.Kind == CarryData.UpsideDown) && !LewdOk(remote.Uid) && IdentOf(remote.Owner) is { Length: > 0 } ident) (notSo ??= new()).Add(ident);
+        if(notSo != null) text.Append(",\"cyb\":[").Append(string.Join(',', notSo.Select(i => $"\"{i}\""))).Append(']');
         if(no != null) text.Append(",\"cyn\":[").Append(string.Join(',', no.Select(i => $"\"{i}\""))).Append(']');
         return text.ToString();
     }
@@ -855,6 +896,9 @@ public sealed partial class Plugin {
         side.Carries.Clear();
         side.Accepts.Clear();
         side.Denies.Clear();
+        side.TailOnly.Clear();
+        side.CarryOnly.Clear();
+        side.NotThatWay.Clear();
         if(d.TryGetProperty("cys", out var list) && list.ValueKind == JsonValueKind.Array)
             foreach(var cy in list.EnumerateArray()) {
                 if(side.Carries.Count >= CarryMost) break;
@@ -897,6 +941,9 @@ public sealed partial class Plugin {
             }
         Idents(d, "cyk", side.Accepts);
         Idents(d, "cyn", side.Denies);
+        Idents(d, "cyd", side.TailOnly);
+        Idents(d, "cyc", side.CarryOnly);
+        Idents(d, "cyb", side.NotThatWay);
     }
 
     // ---------------------------------------------------------------- the poses (the render hook)

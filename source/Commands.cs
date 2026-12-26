@@ -12,6 +12,7 @@ public sealed partial class Plugin {
         Log.Act("command", $"/slappy {new OurText(CommandWords.Known(arg))}");
         // (the dev's tools: only for the dev's character)
         if(arg.Equals("tuning", StringComparison.OrdinalIgnoreCase)) { if(TuningAllowed()) tuningWindow.Toggle(); }
+        else if(arg.Equals("caffeine", StringComparison.OrdinalIgnoreCase) || arg.StartsWith("caffeine ", StringComparison.OrdinalIgnoreCase)) CaffeineCommand(arg[8..].Trim());
         else if(arg.Equals("prop dev", StringComparison.OrdinalIgnoreCase) || arg.StartsWith("prop dev ", StringComparison.OrdinalIgnoreCase)) LooseCommand(arg[8..].Trim());
         else if(arg.Equals("cumactors", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) SayCumActors(); }
         else if(arg.Equals("perf", StringComparison.OrdinalIgnoreCase) || arg.StartsWith("perf ", StringComparison.OrdinalIgnoreCase)) PerfCommand(arg[4..].Trim());
@@ -148,6 +149,10 @@ public sealed partial class Plugin {
         else if(arg.StartsWith("remote ", StringComparison.OrdinalIgnoreCase)) RemoteToyCommand(arg[7..].Trim());
         else if(DpsCommandText(arg)) { }
         else if(arg.Equals("fight", StringComparison.OrdinalIgnoreCase)) FightCommand(string.Empty);
+        else if(arg.Equals("drop", StringComparison.OrdinalIgnoreCase)) RpDropAll();
+        else if(arg.Equals("prop count", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) RpCountCommand(); }
+        else if(arg.StartsWith("prop test", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) RpPropTest(arg[9..]); }
+        else if(arg.StartsWith("throw", StringComparison.OrdinalIgnoreCase)) RpThrowNow(arg[5..]);
         else if(arg.StartsWith("fight ", StringComparison.OrdinalIgnoreCase)) FightCommand(arg[6..].Trim());
         else if(arg.Equals("gpose", StringComparison.OrdinalIgnoreCase)) { dpsWindow.IsOpen = true; gposeDrawerOpen = true; }
         else if(arg.Equals("hold", StringComparison.OrdinalIgnoreCase) || arg.Equals("handhold", StringComparison.OrdinalIgnoreCase)) HoldCommand();

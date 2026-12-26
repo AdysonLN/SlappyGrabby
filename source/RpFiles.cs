@@ -14,12 +14,14 @@ namespace SlappyProps;
 public static class PropFiles
 {
     const string Root = "chara/monster/m8146/obj/body/b0001/";
+    /// <summary>A look's ending for the same thing broken.</summary>
+    public const string InBits = "bits";
     public static Dictionary<string,string> Stage(string pack, string cache, string look, int version,
         IReadOnlyDictionary<string,PropRig> catalog, Vector3? liquid=null)
     {
         string id=look.Split('/')[0];
         if(!Regex.IsMatch(look, @"\A[a-z0-9_]+/[A-Za-z0-9_-]+(?:\|[a-fA-F0-9]{6})?\z")
-            || version<1 || !catalog.TryGetValue(id,out var rig) || rig.Paths.Count!=(rig.Kind=="drink"||rig.Paths.Count==9&&rig.Many!=0?9:5))
+            || version<1 || !catalog.TryGetValue(id,out var rig) || (rig.Kind=="drink"?rig.Paths.Count!=9:rig.Paths.Count is not (5 or 9)))   // (nine: something of it's glass)
             throw new ArgumentException("Unknown prop or invalid look");
         var paths=new Dictionary<string,string>();
         string Add(string game,string name)
@@ -30,7 +32,15 @@ public static class PropFiles
             if(!File.Exists(source)) throw new FileNotFoundException(source);
             return paths[game]=source;
         }
-        Add(Root+"model/m8146b0001.mdl","m8146b0001_"+id+".mdl");
+        // (in pieces: the same pictures and materials, on a model of its own that's beside the whole one)
+        bool bits=look.Split('/','|')[1].EndsWith(InBits,StringComparison.Ordinal);
+        if(bits)
+        {
+            var broken=Path.GetFullPath(Path.Combine(pack,"assets",id,"m8146b0001_"+id+"_bits.mdl"));
+            if(rig.Bits.Length==0||!File.Exists(broken))throw new FileNotFoundException(broken);
+            paths[Root+"model/m8146b0001.mdl"]=broken;
+        }
+        else Add(Root+"model/m8146b0001.mdl","m8146b0001_"+id+".mdl");
         foreach(string suffix in new[]{"n","m","id"})
         {
             var name=$"rp_{id}_{suffix}.tex";
@@ -38,7 +48,7 @@ public static class PropFiles
         }
         // (milky, or dark as coffee: the same glass with a drink you can't see through)
         bool cloudy=false;
-        if(look.Split('/','|')[1]=="milky"&&rig.Strips!=0)
+        if(look.Split('/','|')[1].StartsWith("milky",StringComparison.Ordinal)&&rig.Strips!=0)
         {
             var thick=Path.GetFullPath(Path.Combine(pack,"assets",id,$"rp_{id}_c_n.tex"));
             if(File.Exists(thick)){cloudy=true;paths[Root+$"texture/rp_{id}_k.tex"]=thick;}   // (by a name of its own: a loose weapon's pictures are filed once for all of them)

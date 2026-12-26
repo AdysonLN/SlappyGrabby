@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using System.Text;
 using System.Text.Json;
 using Dalamud.Bindings.ImGui;
@@ -13,7 +14,7 @@ namespace GrabbySlappy;
 // Each side sends who it accepts ("hk") and who it just denied ("hn") with its hands.
 public sealed partial class Plugin {
     private static readonly Dictionary<string, string> consentTips = new() {
-        ["Hands"] = "Hand holding.\nTicked: they can take your hand and walk with you without asking.\nUnticked: you get asked each time.\nBoth of you need it ticked for it to skip the question.",
+        ["Hands"] = "Hand holding.\nTicked: they can take your hand and walk with you without asking.\nUnticked: you get asked each time.",
         ["Leash"] = "Leash.\nTicked: they can put you on their leash without asking.\nUnticked: you get asked each time.",
         ["Carry"] = "Carry - and being dragged along by your tail.\nTicked: they can pick you up and carry you, or drag you along by your tail, without asking.\nUnticked: you get asked each time.",
         ["Kiss"] = "Kissing.\nTicked: they can kiss you without asking.\nUnticked: you get asked first - Accept Once, Always Accept or Deny.",
@@ -55,10 +56,15 @@ public sealed partial class Plugin {
 
     private bool HandsAgreedWith(nint actor) => RemoteFor(actor) is { } remote && HandsAgreed(remote);
 
+    // (far too many people about for all of it to fit into one message: only what's about those right by you - or nothing went at all, a no neither)
+    private bool consentShort;
+    // (whoever has you on their leash: always - not said, it would come off you)
+    private bool ConsentSaid(RemotePlayer remote) => !consentShort || (Objects.LocalPlayer is { } self && remote.LeashLines.Exists(l => l.Actor == self.Address)) || (SelfActor() is { } me && Root(me.Address, out var here, out _, out _) && Root(remote.Owner, out var there, out _, out _) && Vector3.DistanceSquared(here, there) < 64);
+
     /// <summary>Added to your hands' state: who you accept, who you just denied (pairs around only - it's kept short).</summary>
     private string HandConsentState() {
         var text = new StringBuilder();
-        var accepted = remotes.Values.Where(r => r.Owner != 0 && IAcceptHands(r.Uid)).Select(r => r.Uid).ToList();
+        var accepted = remotes.Values.Where(r => r.Owner != 0 && IAcceptHands(r.Uid) && ConsentSaid(r)).Select(r => r.Uid).ToList();
         // (your whitelisted pairs here - the ones who get this; not being in it is unticking. Not the rest: who else you
         // whitelisted isn't theirs to know)
         var zone = lastHere.Length > 0 && Objects.LocalPlayer is { } me ? $"{me.CurrentWorld.RowId}:{Client.TerritoryType}" : string.Empty;
@@ -77,8 +83,6 @@ public sealed partial class Plugin {
         return text.ToString();
     }
 
-    private readonly HashSet<string> handsUntickTaken = new();   // (whose unticking of you was taken already - each of your characters by itself)
-
     private void ReceiveHandConsent(RemotePlayer remote, JsonElement d) {
         static bool Lists(JsonElement d, string name, string uid) {
             if(uid.Length == 0 || !d.TryGetProperty(name, out var list) || list.ValueKind != JsonValueKind.Array) return false;
@@ -88,16 +92,9 @@ public sealed partial class Plugin {
         var accepts = Lists(d, "hk", syncUid);
         if(accepts && !remote.AcceptsMe) Log.Event("hands", $"{APair(remote.Uid)} accepted holding hands with you");
         remote.AcceptsMe = accepts;
-        // they tick you (Always Accept): that's their yes only - yours is still asked (the prompt). They untick you:
-        // unticked on yours too
+        // they tick you (Always Accept): that's their yes only - yours is still asked (the prompt). They untick you: theirs only
+        // as well - what you've ticked for them is yours to untick
         var always = Lists(d, "ha", syncUid);
-        var pair = config.SyncPairs.FirstOrDefault(p => p.Uid == remote.Uid);
-        // (once for each unticking: they go on saying it for a while - a tick you've put back since stays)
-        var unticked = Lists(d, "hx", syncUid);
-        if(!unticked) handsUntickTaken.Remove(syncUid + remote.Uid);
-        else if(handsUntickTaken.Add(syncUid + remote.Uid) && pair is { HandsOk: true }) {
-            pair.HandsOk = false; Save(); Log.Event("hands", $"{APair(remote.Uid)} took you off their whitelist - off yours too");
-        }
         remote.AlwaysMe = always;
         remote.HeardConsent = true;
         var denies = Lists(d, "hn", syncUid);
@@ -112,6 +109,9 @@ public sealed partial class Plugin {
             }
         }
         remote.DeniesMe = denies;
+        remote.HandDenies.Clear();
+        if(d.TryGetProperty("hn", out var no) && no.ValueKind == JsonValueKind.Array)
+            foreach(var e in no.EnumerateArray()) if(remote.HandDenies.Count < 100 && e.ValueKind == JsonValueKind.String && e.GetString() is { Length: > 0 and <= 32 } one) remote.HandDenies.Add(one);
         remote.AsksHands = Lists(d, "hq", syncUid);   // (their hold hands key on you)
     }
 
@@ -119,7 +119,7 @@ public sealed partial class Plugin {
     // anyone's (hand holding has its own asking). Sent: whom you've got it off for ("tx").
     private bool TouchRefused(nint actor) {
         var real = PairOfCopy(actor) is var r and not 0 ? r : actor;
-        return RemoteFor(real) is { } theirs && MyIdent() is { Length: > 0 } mine && theirs.TouchDenies.Contains(mine);
+        return RemoteFor(real) is { } theirs && MyIdent() is { Length: > 0 } mine && theirs.Refuses(mine);
     }
 
     /// <summary>Their hair (or yours) set not to be grabbed: no hand lands on it.</summary>
@@ -138,25 +138,48 @@ public sealed partial class Plugin {
         return RemoteFor(real) is { HairOff: true };
     }
 
+    // ("*": everyone, but those in "txo" - when that's the shorter list. An older version reads the first 16 names: whose hand is on you, first)
     private string TouchState() {
-        List<string>? no = null;
+        List<(bool On, string Ident)>? no = null;
+        List<string>? yes = null;
+        var self = SelfActor()?.Address ?? 0;
         foreach(var remote in remotes.Values) {
-            if(remote.Owner == 0 || PairTouchAllowed(remote.Uid) || IdentOf(remote.Owner) is not { Length: > 0 } ident) continue;
-            if((no ??= new()).Count < 16) no.Add(ident);
+            if(remote.Owner == 0 || IdentOf(remote.Owner) is not { Length: > 0 } ident) continue;
+            if(PairTouchAllowed(remote.Uid)) { (yes ??= new()).Add(ident); continue; }
+            var mine = MyIdent();
+            (no ??= new()).Add((self != 0 && Array.Exists(remote.Wanted, w => w != null && w.To == mine), ident));
         }
-        return no == null ? string.Empty : ",\"tx\":[" + string.Join(',', no.ConvertAll(i => $"\"{i}\"")) + "]";
+        if(no == null) return string.Empty;
+        no.Sort((a, b) => a.On != b.On ? b.On.CompareTo(a.On) : string.CompareOrdinal(a.Ident, b.Ident));
+        static string List(IEnumerable<string> names) => string.Join(',', names.Select(i => $"\"{i}\""));
+        if(no.Count <= 16 || no.Count <= (yes?.Count ?? 0) + 16) return ",\"tx\":[" + List(no.Select(n => n.Ident).Take(TouchNames)) + "]";
+        yes?.Sort(string.CompareOrdinal);
+        return ",\"tx\":[" + List(no.Select(n => n.Ident).Take(15).Append("*")) + "]" + (yes == null ? string.Empty : ",\"txo\":[" + List(yes.Take(TouchNames)) + "]");
     }
+    private const int TouchNames = 120;
 
     private void ReceiveTouch(RemotePlayer remote, JsonElement d) {
-        remote.TouchDenies.Clear();
-        if(d.TryGetProperty("tx", out var list) && list.ValueKind == JsonValueKind.Array)
+        static void Names(JsonElement d, string name, HashSet<string> into) {
+            into.Clear();
+            if(!d.TryGetProperty(name, out var list) || list.ValueKind != JsonValueKind.Array) return;
             foreach(var one in list.EnumerateArray())
-                if(one.ValueKind == JsonValueKind.String && one.GetString() is { Length: > 0 and <= 96 } who && remote.TouchDenies.Count < 16) remote.TouchDenies.Add(who);
+                if(one.ValueKind == JsonValueKind.String && one.GetString() is { Length: > 0 and <= 96 } who && into.Count < TouchNames) into.Add(who);
+        }
+        Names(d, "tx", remote.TouchDenies);
+        Names(d, "txo", remote.TouchAllows);
     }
 
-    /// <summary>A hand of yours on someone who's turned it off meanwhile (or their hair, set not to be grabbed): let go.</summary>
+    /// <summary>A hand of yours on someone who's turned it off meanwhile (or their hair, set not to be grabbed): let go. The same with someone who's passed
+    /// out, where nobody's hand goes then - and with someone who isn't a pair of yours any more.</summary>
     private void UpdateTouchRefused() {
-        bool Refused(nint actor, int zone) => TouchRefused(actor) || (ZoneDef.All[zone].Kind == ZoneKind.Hair && HairRefused(actor));
+        bool Refused(nint actor, int zone) => TouchRefused(actor) || (ZoneDef.All[zone].Kind == ZoneKind.Hair && HairRefused(actor)) || (LalaOff(ZoneDef.All[zone].Kind) && PassedOut(actor));
+        if(!Client.IsGPosing && !StrangersTest)
+            foreach(var hold in hands) {
+                if(hold is not { Releasing: false }) continue;
+                if(hold.Actor == (SelfActor()?.Address ?? 0) || LocalOne(hold.Actor) || !IsPlayer(hold.Actor) || IsPair(hold.Actor)) { hold.Unpaired = -1; continue; }
+                if(hold.Unpaired < 0) hold.Unpaired = clock.Elapsed.TotalSeconds;
+                else if(clock.Elapsed.TotalSeconds - hold.Unpaired > 8) { LetPartGo(hold); hold.Releasing = true; }
+            }
         foreach(var hold in hands) {
             if(hold is not { Releasing: false } || ZoneDef.All[hold.Zone].Kind == ZoneKind.Hand || !Refused(hold.Actor, hold.Zone)) continue;
             LetPartGo(hold);
@@ -165,6 +188,7 @@ public sealed partial class Plugin {
         if(press is { } pressed && ZoneDef.All[pressed.Target.Zone].Kind != ZoneKind.Hand && Refused(pressed.Target.Actor, pressed.Target.Zone)) Release(clock.Elapsed.TotalSeconds);
     }
 
+    private double handNoSaidAt = -100;
     private void ReleaseHandsOn(nint actor) {
         var real = PairOfCopy(actor) is var r and not 0 ? r : actor;
         var copy = PairCopyOf(real);
@@ -182,6 +206,14 @@ public sealed partial class Plugin {
         string? asking = null;
         foreach(var remote in remotes.Values) {
             if(remote.Owner == 0) continue;
+            // (they've just said no, and your hand's on theirs again: off again)
+            if(remote.DeniesMe && IHoldHandOf(remote.Owner)) {
+                ReleaseHandsOn(remote.Owner);
+                // (the key still held: not taken again and again, and told once)
+                if(RemoteFor(holdHandsWith) == remote) { holdHandsMode.On = false; holdHandsWith = 0; }
+                if(clock.Elapsed.TotalSeconds - handNoSaidAt > 5) Say($"[Slappy & Grabby] {NameOf(remote.Owner)} said no to holding hands a moment ago.");
+                handNoSaidAt = clock.Elapsed.TotalSeconds;
+            }
             var theirsOnMine = HoldsMyHandOnly(remote, self.Address);   // (a hand - their leash on you is asked about on its own: LeashConsent.cs)
             if(theirsOnMine || IHoldHandOf(remote.Owner)) handsJoinedAt[remote.Uid] = now;
             // (accepted once: over once the hands have been apart a couple of seconds)
@@ -212,7 +244,7 @@ public sealed partial class Plugin {
         if(answer == ConsentChoice.Always) {
             // (a pair: its Hands tick; an auto pair: theirs - in the Auto-Pairs list)
             if(config.SyncPairs.FirstOrDefault(p => p.Uid == handsAsking) is { } pair) pair.HandsOk = true;
-            else if(AutoPrefMakeForUid(handsAsking, name) is { } auto) auto.HandsOk = true;
+            else if(AutoPrefMakeForUid(handsAsking, name) is { } auto) { auto.HandsOk = true; auto.Own |= OwnHands; }
             else handsOnce.Add(handsAsking);
             Save();
             Log.Trace("hands", $"{Who(remote)}: accepted always");

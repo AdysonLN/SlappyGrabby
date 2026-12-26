@@ -225,6 +225,7 @@ public sealed partial class Plugin {
         if((fluidPicking != 0 || renderFrame - fluidSpotsShownFrame < 10) && EditingAnActor && gposeEditing is var edited and not 0 && ObjectAlive(edited)) measured.Add(edited);
         // (whoever's legs are posed - crouched, knelt: measured too - where their feet and knees are really drawn, KissLegs.cs)
         foreach(var legs in legMeasure) if(!measured.Contains(legs) && ObjectAlive(legs)) measured.Add(legs);
+        PreviewMeasures(measured);
         fluidMeasured = Spare.Same(fluidMeasured, measured);
     }
 

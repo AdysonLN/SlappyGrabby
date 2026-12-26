@@ -25,6 +25,7 @@ public sealed partial class Plugin {
     /// <summary>(The UI, every frame) that look wanted for them: a loose weapon, or a stand-in where that can't be.</summary>
     private void WantRpModel(nint owner, nint slot, string look) {
         if(config.RpLoose && !config.LeashVanillaTest && looseModels.LooseWant(owner, slot, look)) return;
+        if(slot is >= RpTestSlot and < RpTestSlot + RpTestMost + RpMost) return;   // (hundreds of characters for it: never)
         WantStandIn(owner, slot, look);
     }
 
@@ -53,7 +54,8 @@ public sealed partial class Plugin {
     private bool RpIsLoose(nint owner, nint slot) => looseModels.LooseOf(owner, slot) != null;
 
     /// <summary>How many props there's room for: a stand-in's one of the few characters there can be.</summary>
-    private int RpRoomFor() => looseWorks && config.RpLoose ? 200 : rpModelsNow;
+    /// (A loose one: as many as there's use for, while the game's list has places - LooseModels.cs. Ours are in what's counted there)
+    private int RpRoomFor() => looseWorks && config.RpLoose ? Math.Clamp(LooseModels.SkeletonsFull - RpModelsSpare - (looseModels.skeletonsNow - looseModels.skeletonsOurs), RpModelsLeast, RpModelsEver) + RpTests() : rpModelsNow;
 
     internal static Dictionary<string, string> LooseFiles(Dictionary<string, string> files, ushort weapon) {
         var root = $"chara/weapon/w{weapon:0000}/";
@@ -156,6 +158,9 @@ public sealed partial class Plugin {
         return looseSkinsIn;
     }
 
+    /// <summary>A weapon's files taken back: it's its own again, for whoever holds one.</summary>
+    private void LooseBack(ushort weapon) => PenumbraFunc<string, int, int>("Penumbra.RemoveTemporaryModAll.V5", $"{LooseTag}{weapon}", 99);
+
     private bool LooseGives(string game, string file) =>
         string.Equals(PenumbraFunc<string, string>("Penumbra.ResolveDefaultPath", game).Replace('/', '\\'), file.Replace('/', '\\'), StringComparison.OrdinalIgnoreCase);
 
@@ -213,6 +218,7 @@ public sealed partial class Plugin {
             slot.Look = string.Empty;
             var added = PenumbraFunc<string, Dictionary<string, string>, string, int, int>("Penumbra.AddTemporaryModAll.V5", $"{LooseTag}{slot.Weapon}", files, string.Empty, 99);
             if(added != 0) { why = $"Penumbra didn't take its files ({added})"; return false; }
+            slot.Lent = true;
             (slot.Look, slot.Model, slot.UsedAt, slot.FiledAt) = (look, files[LooseModelPath(slot.Weapon)], now, now);
             Log.Event("props", $"{look}: files in {written.Ms:0.0} ms off the game's thread, Penumbra's part {System.Diagnostics.Stopwatch.GetElapsedTime(from).TotalMilliseconds:0.0} ms on it");
         }
@@ -230,7 +236,7 @@ public sealed partial class Plugin {
         return state != OwnObjects.LooseLoaded ? $"not loaded ({state})"
             : file == null || !FileNameOf(file).Equals(next.File, StringComparison.OrdinalIgnoreCase) ? $"came as {(file == null ? "nothing" : FileNameOf(file))}"
             : next.Material.Length > 0 && LooseMaterialFile(next.Model) is { } material && !FileNameOf(material).Equals(next.Material, StringComparison.OrdinalIgnoreCase) ? $"came in {FileNameOf(material)}"
-            : ModelPose(next.Model, out _) is var pose && (pose == null || LeashBone(pose, "j_leash_00") < 0 || CumBigType(TypePart(next.Look)) && LeashBoneN(pose, CumBones - 1) < 0) ? "none of our bones" : null;
+            : ModelPose(next.Model, out _) is var pose && (pose == null || LeashBone(pose, "j_leash_00") < 0 || CumBigType(TypePart(next.Look)) && !RpIsBake(next.Look) && LeashBoneN(pose, CumBones - 1) < 0) ? "none of our bones" : null;
     }
 
     internal static unsafe hkaPose* ModelPose(nint model, out Skeleton* skeleton) {
@@ -287,7 +293,7 @@ public sealed partial class Plugin {
             ownObjects.StepRetired(true);
             if(!looseTextures && !looseSkinsIn) return;
             looseTextures = looseSkinsIn = false;
-            foreach(var tag in looseModels.looseSlots.Where(s => s.Look.Length > 0).Select(s => $"{LooseTag}{s.Weapon}").Append(LooseTag).Append(LooseSkinTag))
+            foreach(var tag in looseModels.looseSlots.Where(s => s.Lent).Select(s => $"{LooseTag}{s.Weapon}").Append(LooseTag).Append(LooseSkinTag))
                 try { PenumbraFunc<string, int, int>("Penumbra.RemoveTemporaryModAll.V5", tag, 99); } catch(Exception) { }
         }
         var job = new LastJob(Gone);
@@ -302,7 +308,7 @@ public sealed partial class Plugin {
         if(arg.Equals("old", StringComparison.OrdinalIgnoreCase)) { config.RpLoose = !config.RpLoose; Save(); Chat.Print($"[Slappy & Grabby] props, toys, leashes, liquids as {(config.RpLoose ? "weapon models" : "stand-in characters")}"); return; }
         var (weapons, coming) = looseModels.LooseCount();
         var stand = leashActors.Count;
-        Chat.Print($"[Slappy & Grabby] RP props: {rpItems.Count}. All of ours: weapon models {weapons}{(coming > 0 ? $" ({coming} coming)" : "")}, stand-in characters {stand}. {looseModels.looseSlots.Count(s => s.Look.Length > 0)} of {looseModels.looseSlots.Length} weapons lent, {looseModels.looseMade} made so far{(looseModels.looseBad.Count > 0 ? $", {looseModels.looseBad.Count} looks failed" : "")}. {(!config.RpLoose ? "Off." : looseWorks ? "Penumbra gives our files." : "Not checked yet, or Penumbra's default collection is None.")}");
+        Chat.Print($"[Slappy & Grabby] RP props: {rpItems.Count}. All of ours: weapon models {weapons}{(coming > 0 ? $" ({coming} coming)" : "")}, stand-in characters {stand}. {looseModels.looseSlots.Count(s => s.Lent)} of {looseModels.looseSlots.Length} weapons lent, {looseModels.looseMade} made so far{(looseModels.looseBad.Count > 0 ? $", {looseModels.looseBad.Count} looks failed" : "")}. {(!config.RpLoose ? "Off." : looseWorks ? "Penumbra gives our files." : "Not checked yet, or Penumbra's default collection is None.")}");
         // (each by whose it is and what for: one that's left over is found by that)
         foreach(var ((owner, slot), one) in looseModels.loose)
             Chat.Print($"  {Whose(owner)}, slot {(slot > 0xFFFF ? $"on {Whose(slot)}" : slot)}: {one.Look}, {(one.Now != null ? "there" : "coming")}, asked for {clock.Elapsed.TotalSeconds - one.WantedAt:0.0} s ago");

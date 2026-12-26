@@ -8,14 +8,15 @@ namespace GrabbySlappy;
 // A pair whose props nobody sees now: too far off, or off the screen. What they're doing goes on - it's where it should be when
 // they're back in sight - but no arm's posed for it, no finger, no drink's level, no smoke.
 public sealed partial class Plugin {
-    private readonly HashSet<nint> rpUnseen = new();
-    private const float RpModelsWithin = 55, RpModelsUntil = 70;   // (m: a prop's model kept loaded)
+    private readonly HashSet<nint> rpUnseen = new(), rpUnseenWas = new();
+    private const float RpModelsWithin = 66, RpModelsUntil = 80;   // (m: a prop's model kept loaded)
 
     private bool RpUnseen(nint who) => rpUnseen.Contains(who);
 
     private void RpLookWho(HashSet<nint> owners) {
-        rpUnseen.Clear();
-        foreach(var who in owners) if(FarFromCamera(who, HandsOffBeyond)) rpUnseen.Add(who);
+        // (further than hands are posed that hold nothing of these. Gone out of sight, they're back a little nearer)
+        rpUnseenWas.Clear(); rpUnseenWas.UnionWith(rpUnseen); rpUnseen.Clear();
+        foreach(var who in owners) if(FarFromCamera(who, rpUnseenWas.Contains(who) ? RpHandsWithin * .94f : RpHandsWithin)) rpUnseen.Add(who);
     }
 
     /// <summary>A prop out of sight: its stand-in not shown.</summary>

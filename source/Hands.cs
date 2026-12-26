@@ -41,6 +41,7 @@ public sealed partial class Plugin {
         public float Weight;                // 0..1: blends in when grabbing, out when letting go
         public bool Releasing;
         public bool Test;                   // held from the Tuning window, not the mouse
+        public double Unpaired = -1;        // (since when whose it is hasn't been a pair of yours any more)
         public bool Titjob;                 // on your own breast for a titjob (Tits.cs): only that ending lets go of it
         public bool Fondle;                 // on a pair of breasts for Grab Tits (GrabTits.cs): only that ending lets go of it
         public readonly float[] CurlGoal = { float.NaN, float.NaN, float.NaN, float.NaN, float.NaN };   // (where each finger was last worked out to touch)
@@ -52,6 +53,8 @@ public sealed partial class Plugin {
         public Vector3 PreviewFrom;         // (the ghost: the contact this hold was made for)
         public int ChainIndex = -1;         // penis: the chain the hand is on
         public bool Away;                   // out of reach for now (let go; takes hold again when back in reach)
+        internal bool OwnerOut;             // (whose hand it is has passed out: it holds nothing till they wake - set as it's posed, not the ghost's)
+        internal bool GoesBack => Releasing || Away || OwnerOut;
         public float FarFor;                // how long it's been out of reach (s)
         public Vector3 KeptOffset, KeptTurn;   // the part's pull while away, to put back
         public float KeptBulge;
@@ -2240,7 +2243,7 @@ public sealed partial class Plugin {
         // fingers wrapped, the hand stuck to the skin's own points. Anything with you in it: always in full)
         foreach(var remote in remotes.Values)
             if(remote.Owner != 0 && (remote.Hands[0] != null || remote.Hands[1] != null) && HandsDetail(remote.Owner, remote.Hands) is var detail) {
-                if(detail == 2) { HandsUnseen(remote.Hands); continue; }
+                if(detail == 2) { HandsUnseen(remote.Owner, remote.Hands); continue; }
                 if(HandsAfterKissFor(remote.Owner, remote.Hands)) { handsAfterKiss.Add((remote.Owner, remote.Hands, false)); continue; }
                 if(HandsWaitForPhone(remote.Owner, remote.Hands, false, detail == 1)) continue;
                 if(detail == 1) perfPairsCheap++; else perfPairsFull++;
@@ -2255,7 +2258,7 @@ public sealed partial class Plugin {
         using(Time("hands: partners find")) UpdatePartners();
         foreach(var (who, set) in partners)
             if((set[0] != null || set[1] != null) && HandsDetail(who, set) is var detail) {
-                if(detail == 2) { HandsUnseen(set); continue; }
+                if(detail == 2) { HandsUnseen(who, set); continue; }
                 if(HandsAfterKissFor(who, set)) { handsAfterKiss.Add((who, set, false)); continue; }
                 using(Time("hands: held ones' arms")) {
                     handsCheapNow = detail == 1;
@@ -2272,11 +2275,12 @@ public sealed partial class Plugin {
 
     /// <summary>A pair's hands not posed this frame (off the screen, far off): only their time goes on - a slap that's over
     /// by then is over, not played once you look; one let go of is gone once it would be.</summary>
-    private void HandsUnseen(HandHold?[] set) {
+    private void HandsUnseen(nint owner, HandHold?[] set) {
         for(var side = 0; side < 2; side++) {
             if(set[side] is not { } hold) continue;
+            hold.OwnerOut = PassedOut(owner);
             if(hold.Slap) { if(SlapStep(hold, lastDt)) hold.SlapImpact = null; }
-            else hold.Weight = Math.Clamp(hold.Weight + (hold.Releasing || hold.Away ? -lastDt / ReleaseTime : lastDt / ReachTime), 0, 1);
+            else hold.Weight = Math.Clamp(hold.Weight + (hold.GoesBack ? -lastDt / ReleaseTime : lastDt / ReachTime), 0, 1);
             if(!hold.Releasing || hold.Weight > 0) continue;
             set[side] = null;
             if(hold.Zone == HairZone) ForgetHairIfFree(hold.Actor);
@@ -2399,7 +2403,8 @@ public sealed partial class Plugin {
         var leftLast = slapTurns == 1 || hands[0] is { Releasing: false } onArm && hands[1] != null && onArm.Actor == actor && ZoneDef.All[onArm.Zone].Kind == ZoneKind.Skin &&
             onArm.ClickedCloud is { } armCloud && onArm.ClickedVertex >= 0 && onArm.ClickedVertex < armCloud.Vertices.Count &&
             ArmOrHandSide(armCloud.Vertices[onArm.ClickedVertex].PartBone) == 1;
-        if(!preview) foreach(var one in hands) if(one != null) EaseElbow(one, dt, renderFrame);
+        // (someone passed out holds nothing: their arm goes down with them)
+        if(!preview) foreach(var one in hands) if(one != null) { one.OwnerOut = PassedOut(actor); EaseElbow(one, dt, renderFrame); }
         for(var nth = 0; nth < 2; nth++) {
             var side = leftLast ? 1 - nth : nth;
             Phase(ref phase, "set: 1 hold, grip");
@@ -2416,7 +2421,7 @@ public sealed partial class Plugin {
             if(hold.Loose && !hold.Releasing && ObjectAlive(hold.Actor)) LooseGripFromPose(hold);
             // a slap: swung back and in, the hit, and home (SlapSwing.cs)
             var slapHits = hold.Slap && SlapStep(hold, dt);
-            if(!hold.Slap) hold.Weight = Math.Clamp(hold.Weight + (hold.Releasing || hold.Away ? -dt / ReleaseTime : dt / (hold.NewArm == true ? ArmReachTime : ReachTime)), 0, 1);   // (eased: see the blend)
+            if(!hold.Slap) hold.Weight = Math.Clamp(hold.Weight + (hold.GoesBack ? -dt / ReleaseTime : dt / (hold.NewArm == true ? ArmReachTime : ReachTime)), 0, 1);   // (eased: see the blend)
             // (held by the neck: the one held does nothing with that hand - left as the game has it. Its weight none too: let
             // go, or held another way, it starts from there - not from a hold it was never drawn in)
             if(!hold.Releasing && hold.Actor != actor && ZoneDef.All[hold.Zone].Kind == ZoneKind.Hand && ObjectAlive(hold.Actor) &&
@@ -3686,7 +3691,8 @@ public sealed partial class Plugin {
     /// and offset against its parent blended, then carried down the blended parent. Bone by bone in model space (as it
     /// was), every bone took its own straight line - the arm coming back from a reach fell out of joint on the way: bones
     /// pulled apart and squashed together, their turns not matching where they were, the skin warped.</summary>
-    internal static unsafe void BlendArm(hkaPose* pose, int[] tree, Dictionary<int, hkQsTransformf> blendFrom, HashSet<int> touched, float all, Func<int, float>? each = null) {
+    internal static unsafe void BlendArm(hkaPose* pose, int[] tree, Dictionary<int, hkQsTransformf> blendFrom, HashSet<int> touched, float all, Func<int, float>? each = null,
+        Func<int, Quaternion, Quaternion>? then = null) {
         var parents = pose->Skeleton->ParentIndices;
         var ours = new Dictionary<int, hkQsTransformf>(tree.Length);
         foreach(var index in tree) {
@@ -3714,6 +3720,7 @@ public sealed partial class Plugin {
                 if(!touched.Contains(index)) { fromAt = toAt; fromTurn = toTurn; }   // (not ours: it just rides along)
                 var at = Vector3.Lerp(fromAt, toAt, w);
                 var turn = Quaternion.Slerp(fromTurn, toTurn, w);
+                if(then != null) turn = then(index, turn);
                 var parentTurn = Quaternion.Normalize(TurnOf(parentNow));
                 result = to;
                 var modelAt = ToVector(parentNow.Translation) + Vector3.Transform(at, parentTurn);

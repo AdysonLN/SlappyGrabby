@@ -59,6 +59,7 @@ public sealed partial class Plugin {
         undressCount++;
         undressTo = ident;
         undressSlot = slot;
+        undressAskedAt = DateTime.UtcNow;
         Say($"[Slappy & Grabby] asked {NameOf(who)} to take off their {UndressName(slot)}.");
         Log.Information($"[undress] asked {APair(pair.Uid)}: {new OurText(UndressName(slot))}");
     }
@@ -77,6 +78,7 @@ public sealed partial class Plugin {
         undressCount++;
         undressTo = ident;
         undressSlot = UndressRedress;
+        undressAskedAt = DateTime.UtcNow;
         Say($"[Slappy & Grabby] asked {NameOf(who)} to get dressed again.");
         Log.Information($"[undress] asked {APair(pair.Uid)}: redress");
     }
@@ -256,11 +258,25 @@ public sealed partial class Plugin {
 
     // ---------------------------------------------------------------- sync
 
-    private string UndressState() =>
-        undressCount > 0 && undressTo.Length > 0 ? $",\"ud\":[{undressCount},\"{undressTo}\",{undressSlot}]" : string.Empty;
+    // ("udn": whom you've just said no to - they're told, as with everything else)
+    private string UndressState() {
+        List<string>? no = null;
+        if(undressDenied.Count > 0)
+            foreach(var (uid, until) in undressDenied) if(until > DateTime.UtcNow && remotes.TryGetValue(uid, out var r) && r.Owner != 0 && IdentOf(r.Owner) is { Length: > 0 } ident) (no ??= new()).Add($"\"{ident}\"");
+        return (undressCount > 0 && undressTo.Length > 0 ? $",\"ud\":[{undressCount},\"{undressTo}\",{undressSlot}]" : string.Empty) + (no == null ? string.Empty : $",\"udn\":[{string.Join(',', no)}]");
+    }
+    private DateTime undressAskedAt;
 
     /// <summary>(A pair's state:) their ask to undress - a new one, for you, with their hand on you: you're asked.</summary>
     private void ReceiveUndress(RemotePlayer remote, JsonElement d) {
+        var said = false;
+        if(d.TryGetProperty("udn", out var no) && no.ValueKind == JsonValueKind.Array) {
+            var me = MyIdent();
+            foreach(var one in no.EnumerateArray()) said |= me.Length > 0 && one.ValueKind == JsonValueKind.String && one.GetString() == me;
+        }
+        if(said && !remote.UndressSaidNo && remote.Owner != 0 && undressTo == IdentOf(remote.Owner) && (DateTime.UtcNow - undressAskedAt).TotalSeconds < 45)
+            Say($"[Slappy & Grabby] {NameOf(remote.Owner)} said no{(undressSlot == UndressRedress ? "." : $" to taking off their {UndressName(undressSlot)}.")}");
+        remote.UndressSaidNo = said;
         var count = 0;
         var to = string.Empty;
         var slot = 0;
@@ -294,6 +310,7 @@ public sealed partial class Plugin {
             if(remote.Owner == 0 || !handOnMe || (now - remote.UndressAskedAt).TotalSeconds > 30) {
                 if(undressAsking is { } was && was.Uid == remote.Uid) undressAsking = null;
                 remote.UndressWanted = 0;
+                undressOnce.Remove(remote.Uid);   // (said yes to just as it was over: that yes isn't for the next one)
                 continue;
             }
             if(undressDenied.TryGetValue(remote.Uid, out var until) && until > now) { remote.UndressWanted = 0; continue; }
@@ -313,11 +330,11 @@ public sealed partial class Plugin {
                 undressAsking = (remote.Uid, remote.UndressWanted);
         }
         if(undressAsking is { } asking && (!remotes.TryGetValue(asking.Uid, out var asker) || asker.UndressWanted == 0)) undressAsking = null;
-        // (one question at a time: hands, the leash, then this)
-        if(undressAsking != null && handsAsking.Length == 0 && leashAsking.Length == 0) DrawUndressPrompt();
+        if(undressAsking != null) DrawUndressPrompt();
     }
 
     private bool UndressWhitelisted(string uid) {
+        if(outColdMe) return false;   // (passed out: nobody undresses you - RpPassOut.cs)
         foreach(var p in config.SyncPairs) if(p.Uid == uid) return p.UndressOk;
         return AutoPrefForUid(uid)?.UndressOk ?? config.DefUndressOk;
     }
@@ -325,7 +342,7 @@ public sealed partial class Plugin {
     private void DrawUndressPrompt() {
         if(undressAsking is not { } asking || !remotes.TryGetValue(asking.Uid, out var remote) || remote.Owner == 0) return;
         var name = NameOf(remote.Owner);
-        if(config.AutoDenyUndress && !config.DefUndressOk) {
+        if(outColdMe || config.AutoDenyUndress && !config.DefUndressOk) {
             undressDenied[asking.Uid] = DateTime.UtcNow.AddSeconds(15);
             remote.UndressWanted = 0;
             if(LoggingOn) Log.Information($"[undress] {Who(remote)}: denied (auto)");
@@ -338,7 +355,7 @@ public sealed partial class Plugin {
         var answer = ConsentPrompt("undress", remote, name, message);
         if(answer == ConsentChoice.Always) {
             if(config.SyncPairs.FirstOrDefault(p => p.Uid == asking.Uid) is { } pair) pair.UndressOk = true;
-            else if(AutoPrefMakeForUid(asking.Uid, name) is { } auto) auto.UndressOk = true;
+            else if(AutoPrefMakeForUid(asking.Uid, name) is { } auto) { auto.UndressOk = true; auto.Own |= OwnUndress; }
             else undressOnce.Add(asking.Uid);
             Save();
             Log.Information($"[undress] {Who(remote)}: accepted always");

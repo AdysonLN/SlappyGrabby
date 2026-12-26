@@ -14,9 +14,10 @@ public sealed partial class PropScene
     /// <summary>Put in there, to be taken out of it.</summary>
     public bool TuckIn(long id,long from,int slot)
     {
-        if(!items.TryGetValue(id,out var p)||!items.TryGetValue(from,out var t)||p.Busy||p.Side==null||t.Rig.Gives!=p.Type&&!(t.Rig.Kind=="hookah"&&p.Rig.Kind=="hose"))return false;
+        if(!items.TryGetValue(id,out var p)||!items.TryGetValue(from,out var t)||p.Busy||p.Side==null||t.Rig.Gives!=p.Like&&!(t.Rig.Kind=="hookah"&&p.Rig.Kind=="hose")&&!(t.Rig.Kind=="pack"&&p.Like=="rp_cigarette"))return false;
         if(t.Rig.Kind=="hookah"){if(slot<0||slot>1||p.On!=t&&(t.Taken>>slot&1)!=0)return false;}
-        else{if(t.Count<=0)return false;slot=t.Rig.Slots.Length>0?t.Count-1:0;}
+        else if(t.Rig.Kind=="pack")slot=0;
+        else{if(t.Count<=0)return false;slot=Round(t)?Nearest(t,p):t.Rig.Kind=="crate"?FromSix(t,p,null):t.Rig.Slots.Length>0?t.Count-1:0;}
         p.Pack=t;p.Slot=slot;p.On=t.Rig.Kind=="hookah"?t:null;p.Notch=slot;Rest(p);return true;
     }
     public static int FreePort(Prop hookah)=>(hookah.Taken&1)==0?0:(hookah.Taken&2)==0?1:-1;
@@ -24,6 +25,8 @@ public sealed partial class PropScene
     static Pose InSlot(Prop p,Prop t,Pose at)
     {
         var r=t.Rig;Quaternion own;Vector3 spot;
+        // (somebody's pack: as it stands in there, one pushed up a little)
+        if(r.Kind=="pack"){var was=p.Pack;p.Pack=t;var stands=InPack(p,at);p.Pack=was;return stands with {At=stands.At+at.Axis(Z)*(.030f*t.Size*t.Open)};}
         switch(r.Kind)
         {
             case "hookah":
@@ -31,61 +34,165 @@ public sealed partial class PropScene
                 var h=r.Hooks[Math.Clamp(p.Slot,0,1)];var way=new Vector3(h[3],h[4],h[5]);
                 own=Between(Z,-way);spot=new Vector3(h[0],h[1],h[2])+way*p.Rig.Chain[1];break;
             }
-            case "box":own=Rot(X,-MathF.PI/2);spot=new(r.Slots[p.Slot]);break;
+            // (a slice of a round: turned as it lies there)
+            case "box":{var s=r.Slots[p.Slot];own=Rot(X,-MathF.PI/2);if(s.Length>3)own=Quaternion.Normalize(Rot(Z,s[3])*own);spot=new(s[0],s[1],s[2]);break;}
             case "matchbox":own=Quaternion.Identity;spot=new Vector3(.004f,.0024f,.0026f+r.Slide*Ease(t.Open));break;
+            case "bag":{var s=r.Slots[p.Slot%Math.Max(1,r.Slots.Length)];own=s.Length>8?AsThere(s,Sign(p.Side)):InBag(Sign(p.Side));spot=new(s[0],s[1],s[2]);break;}   // (its near end up, leant to the hand that comes for it)
             default:own=Quaternion.Identity;spot=new(r.Slots[p.Slot]);break;
         }
         var turn=Quaternion.Normalize(at.Turn*own);
         return new(at.At+at.Axis((spot-r.Anchor)*t.Size)+Vector3.Transform(p.Rig.Anchor*p.Size,turn),turn);
     }
+    // (one that's seen in there, a chip: just as that stands, a flat side of it to the fingers - where that is, which way it goes, one of its sides)
+    static Quaternion AsThere(float[] s,float side)
+    {
+        Vector3 way=Unit(new(s[3],s[4],s[5]),-Z),flat=Unit(new(s[6],s[7],s[8]),X),like=Vector3.Transform(-Y,InBag(side));var best=flat;
+        for(int i=0;i<4;i++,flat=Vector3.Cross(way,flat))if(Vector3.Dot(flat,like)>Vector3.Dot(best,like))best=flat;
+        return Onto(Z,-Y,way,best);
+    }
+    static Vector3 WayOut(Prop p,Prop t){if(t.Rig.Kind=="bag"){var s=t.Rig.Slots[p.Slot%Math.Max(1,t.Rig.Slots.Length)];if(s.Length>8)return Unit(-new Vector3(s[3],s[4],s[5]),Z);}return Round(t)?SliceOut(t,p.Slot):OutOf(t).Way;}
     // (which way out of there, how far till it's clear)
-    static (Vector3 Way,float Far) OutOf(Prop t)=>t.Rig.Kind switch{"crate"=>t.Rig.Neck>0?(Z,.150f):(-Z,.075f),"box"=>(Z,.055f),"matchbox"=>(Z,.050f),_=>(new Vector3(0,-.6f,.8f),.045f)};
+    static (Vector3 Way,float Far) OutOf(Prop t)=>t.Rig.Kind switch{"pack"=>(Z,.075f),"crate"=>t.Rig.Neck>0?(Z,.150f):(-Z,.060f),"box"=>(Z,.055f),"matchbox"=>(Z,.050f),"bag"=>(Z,.085f),_=>(new Vector3(0,-.6f,.8f),.045f)};
+    // ---- a round of slices, as wide as a forearm: it stays where it's held, and the one that's had is the one that lies to the hand that
+    // comes for it - its crust that way. What's left lies on from there, round: moved up by one while its lid's down, when nobody sees.
+    static int Slice(PropRig r,int round){int n=r.Slots.Length;round=(round%n+n)%n;for(int i=0;i<n;i++)if(((int)MathF.Round(r.Slots[i][3]/(MathF.Tau/n))%n+n)%n==round)return i;return 0;}
+    // (where a hand has it as it's taken: a slice by its crust, that lifted off the bottom first - the way it's put down again. Lying flat there's no getting a thumb under it)
+    static Pose Hadby(Prop p,Prop t)=>Round(t)?Tipped(p,InSlot(p,t,t.Grip),SliceUp):InSlot(p,t,t.Grip);
+    const float InReach=.050f;
+    const float SliceUp=52*MathF.PI/180;
+    int Nearest(Prop t,Prop p)
+    {
+        if(actors.TryGetValue(p.Owner,out var a)&&t.Open<.02f)
+        {
+            Vector3 Own(Vector3 v)=>Vector3.Transform(v,Quaternion.Inverse(t.Grip.Turn));
+            var to=Own(a.Shoulder(p.Side.Value)-t.Grip.At);var across=Own(a.Shoulder(p.Side.Value)-a.Shoulder(Other(p.Side.Value)));
+            int n=t.Rig.Slots.Length;t.Ring=((int)MathF.Round(MathF.Atan2(to.X,-to.Y)/(MathF.Tau/n))%n+n)%n;t.RingBy=across.X<0?-1:1;t.Hole=false;
+        }
+        // (of those round it, the one that hand gets hold of easiest)
+        if(t.Open<.02f&&Easiest!=null)
+        {
+            int all=t.Rig.Slots.Length,was=p.Slot;var ways=new Pose[all];
+            for(int i=0;i<all;i++){p.Slot=i;ways[i]=Hadby(p,t);}
+            int best=Easiest(p,ways);p.Slot=was;
+            if(best>=0){t.Ring=((int)MathF.Round(t.Rig.Slots[best][3]/(MathF.Tau/all))%all+all)%all;t.Hole=false;}
+        }
+        return Slice(t.Rig,t.Ring);
+    }
+    // (which places are empty, by how many there still are: nobody said, the last ones)
+    static int Emptied(Prop t){int all=t.Rig.Holds,gone=Math.Clamp(all-t.Count,0,all);if(System.Numerics.BitOperations.PopCount((uint)t.Empty)!=gone||t.Empty>>all!=0)t.Empty=((1<<gone)-1)<<(all-gone);return t.Empty;}
+    // (the one of a six that hand has it easiest to: held, the furthest over to its own side, and ahead of the rest. Put down, the nearest)
+    int FromSix(Prop t,Prop p,Quaternion? held)
+    {
+        int none=Emptied(t),best=-1;float most=float.MinValue;if(!actors.TryGetValue(p.Owner,out var a))return Math.Max(0,t.Count-1);
+        for(int i=0;i<t.Rig.Slots.Length;i++)
+        {
+            if((none>>i&1)!=0)continue;
+            float good=held is {} turn?Handy(a,p,turn,t.Rig.Slots[i]):-Vector3.Distance(t.World(new(t.Rig.Slots[i][0],t.Rig.Slots[i][1],t.Rig.Neck)),a.Shoulder(p.Side.Value));
+            if(good>most+.001f){most=good;best=i;}
+        }
+        return best<0?0:best;
+    }
+    static float Handy(ActorPose a,Prop p,Quaternion turn,float[] slot){var f=FrontOf(a,p.Side);var off=Vector3.Transform(new Vector3(slot[0],slot[1],0),turn);return Vector3.Dot(off,f.Way(X))+.4f*Vector3.Dot(off,f.Way(Z));}
+    // (up, and out over its edge)
+    static Vector3 SliceOut(Prop t,int slot){var s=t.Rig.Slots[slot];return Unit(Unit(new(s[0],s[1],0),-Y)*.45f+Z,Z);}
+    static void SlicesLeft(Prop p,int first)
+    {
+        if(p.Open<.001f)p.Hole=false;
+        int n=p.Rig.Slots.Length,from=p.Hole?1:0;
+        for(int o=0;o<n;o++){int i=Slice(p.Rig,p.Ring+p.RingBy*o);if(o<from||o>=from+p.Count)p.Parts[first+i]=Gone(new(p.Rig.Slots[i][0],p.Rig.Slots[i][1],p.Rig.Slots[i][2]));}
+    }
+    /// <summary>Something small in the one hand, a box as wide as that in the other: held beside it, up, the arm clear of it.</summary>
+    internal static readonly Vector3 BesideIt=new(.150f,-.150f,.480f);
+    internal Vector3 Beside(Prop p,Vector3 rest,float outward,float dt)
+    {
+        bool wide=false;
+        if(rest.Y<-.18f&&p.Rig.Kind is not("purse" or "pistol" or "rope" or "gift" or "box" or "ashtray" or "crate" or "hookah" or "towel" or "dumbbell" or "book"))
+            foreach(var q in items.Values)wide|=q.Owner==p.Owner&&q.Side!=null&&q.Side!=p.Side&&Round(q);
+        p.ByIt=Math.Clamp(p.ByIt+(wide?dt:-dt)*1.7f,0,1);
+        return p.ByIt<=0?rest:Vector3.Lerp(rest,BesideIt with {X=BesideIt.X*outward},Smooth(p.ByIt));
+    }
+    /// <summary>A box as wide as an arm, slices in it: never turned round, held low.</summary>
+    static bool Round(Prop t)=>t.Rig.Kind=="box"&&t.Rig.Slots.Length>0&&t.Rig.Slots[0].Length>3;
+    internal const float SixAlong=1;
+    internal const float TakeFast=1.6f;                          // (one to throw, and the next: that much quicker)
     internal const float HadAt=1.42f;
+    // (a lid lifted before it's had: a big one takes a while)
+    internal static float LidTime(Prop t)=>t==null||t.Rig.Kind!="box"?0:Round(t)?1.05f:.80f;
     string RunTakeFrom(Job j,ActorPose a,float age)
     {
         var p=j.P;var t=j.T;if(t==null||!items.ContainsKey(t.Id))return "gone";
-        bool lid=t.Rig.Kind=="box",held=t.Side!=null,slides=t.Rig.Kind=="matchbox";
+        // (its lid still down: which one it'll be, now the hand that takes it is known)
+        if(Round(t)&&p.Pack==t&&t.Open<.02f&&age<.6f)p.Slot=Nearest(t,p);
+        bool lid=t.Rig.Kind=="box",held=t.Side!=null&&t.Owner==p.Owner,slides=t.Rig.Kind=="matchbox";
         // (called off before it's had: put back. A lid's opened first)
-        float end=j.Hold;bool stop=age>=end;float v=stop?end:age,opens=0;if(lid){opens=v;const float more=.60f;age=age<more?0:age-more;end-=more;v=stop?MathF.Max(end,0):age;}
+        float end=j.Hold;bool stop=age>=end;float v=stop?end:age,opens=0;if(lid){opens=v;float more=LidTime(t);age=age<more?0:age-more;end-=more;v=stop?MathF.Max(end,0):age;}
         const float reach=.72f,outBy=.62f,home=.85f;float clear=HadAt+outBy,done=clear+home;
         float gone=stop?age-end:0;
         var f=FrontOf(a,p.Side);var hand=Other(t.Side??p.Side.Value);
         Vector3? side=null;
-        if(held)
+        if(held&&!Round(t))
         {
             // up before them, to where both hands have it easy
-            var m=t.Rig.Kind switch{"crate"=>t.Rig.Neck>0?TwoHands.FromSix:TwoHands.FromCans,"box"=>TwoHands.FromBox,_=>TwoHands.FromMatches};
+            var m=t.Rig.Kind switch{"crate"=>t.Rig.Neck>0?TwoHands.FromSix:TwoHands.FromCans,"box"=>TwoHands.FromBox,"bag"=>TwoHands.FromBag,_=>TwoHands.FromMatches};
             var o=FrontOf(a,t.Side);float near=Smooth((lid?opens:v)/.85f)*(1-Smooth((stop?gone:age-clear+.10f)/.85f));
             // (clear of their chest, however much of it there is)
             var there=o.At(m.At);var turned=o.Turn(m.One);
+            // (the box moved along, if the one that's to be had lies on the side that hand comes from: right in front of its own elbow no wrist takes it up)
+            if(lid&&p.Slot>=0&&p.Slot<t.Rig.Slots.Length)
+            {
+                float its=-Sign(t.Side),at=t.Rig.Slots[p.Slot][0]*its;
+                if(at<InReach)there+=Vector3.Transform(X,turned)*((InReach-at)*its*t.Size);
+            }
+            // (a six moved along by where the one that's had stands in it: that hand goes about to the same spot each time)
+            if(t.Rig.Kind=="crate")
+            {
+                var as_=t.Round?Quaternion.Normalize(turned*Rot(Z,MathF.PI)):turned;if(p.Pack==t&&age<.45f)p.Slot=FromSix(t,p,as_);
+                Vector3 Off(float[] s)=>Vector3.Transform(new Vector3(s[0],s[1],0),as_);int first=0;for(int i=1;i<t.Rig.Slots.Length;i++)if(Handy(a,p,as_,t.Rig.Slots[i])>Handy(a,p,as_,t.Rig.Slots[first])+.001f)first=i;
+                if(p.Slot>=0&&p.Slot<t.Rig.Slots.Length)there+=Flat(Off(t.Rig.Slots[first])-Off(t.Rig.Slots[p.Slot]))*(SixAlong*t.Size);
+            }
             if(a.Room!=null&&!slides){var off=Vector3.Transform(there-o.Middle,Quaternion.Inverse(o.Chest));there=o.Middle+Vector3.Transform(a.Room.Clear(t.Rig,t.Size,Quaternion.Normalize(Quaternion.Inverse(o.Chest)*turned),off,a.RoomScale,-1),o.Chest);}
             Bring(t,new(there,turned),o.Way(m.OneSide),near);side=o.Way(m.TwoSide);
         }
-        t.Open=lid?Turn(opens,.72f,1.12f)*(1-Smooth((stop?gone:age-clear)/.45f)):slides?Turn(v,.55f,.85f)*(1-Ease((stop?gone:age-clear-.05f)/.22f)):0;
-        if(lid&&opens>.05f&&opens<1.14f&&!stop)
+        if(t.Rig.Kind!="pack")t.Open=lid?(Round(t)?Smooth((opens-.70f)/.85f):Smooth((opens-.80f)/.62f))*(1-Smooth((stop?gone:age-clear-(Round(t)?.26f:0))/(Round(t)?.60f:.45f))):slides?Turn(v,.55f,.85f)*(1-Ease((stop?gone:age-clear-.05f)/.22f)):0;
+        // (its lid, heard as it comes up)
+        if(lid&&!stop&&opens>=.82f&&(j.Heard&8)==0){j.Heard|=8;if(opens<1.15f)heard.Add(new(p.Owner,"lid",t.Grip.At,t.Type));}
+        if(lid&&opens>.05f&&opens<(Round(t)?1.32f:1.36f)&&!stop)
         {
             // (its lid lifted first, by its front edge)
             var pin=new Vector3(t.Rig.Hinge);var edge=new Vector3(0,-t.Rig.Hinge[1]-.004f,t.Rig.Hinge[2]+.006f);
             var at=pin+Vector3.Transform(edge-pin,Rot(X,-1.80f*Ease(t.Open)));
-            caps[(p.Owner,p.Side.Value)]=new(t.Id,t.World(at),t.Grip.Axis(Vector3.Transform(X,Quaternion.Identity)),f.Way(Unit(new(-.3f,-.35f,.9f),Z)),t.Size){Local=at,How="lid"};
+            caps[(p.Owner,p.Side.Value)]=new(t.Id,t.World(at),t.Grip.Axis(X*Sign(p.Side)),f.Way(Unit(new(-.3f,-.35f,.9f),Z)),t.Size){Local=at,How="lid"};
         }
+        // (a cigarette out of somebody's pack: by the end that shows, from over it)
+        if(!held&&p.Rig.Kind=="smoke"&&(stop||age<clear+.05f))p.Out=t.Rig.Kind=="pack"?2:1;
+        // (a bottle: by its neck, from over it - till it's out)
+        p.ByTop=t.Rig.Kind=="crate"&&t.Rig.Neck>0&&(stop||age<clear-.10f);
         p.Reaching=!stop&&(lid?opens>.05f:v>reach-.42f);p.Placing=true;if(side is {} sd)p.HandWay=sd;p.HoldOpen=1-Ease((v-HadAt+.24f)/.22f);
         if(!stop&&age>=HadAt)
         {
             if(p.Pack!=null)
             {
                 // (from here on where that was, by the chest: what it came out of goes back down)
-                var was=InSlot(p,t,t.Grip);j.Out=new(Vector3.Transform(was.At-f.Middle,Quaternion.Inverse(f.Chest)),Quaternion.Normalize(Quaternion.Inverse(f.Chest)*was.Turn));j.OutWay=Vector3.Transform(t.Grip.Axis(OutOf(t).Way),Quaternion.Inverse(f.Chest));
-                p.Pack=null;if(t.Rig.Kind=="hookah")t.Taken|=1<<p.Slot;else t.Count=Math.Max(0,t.Count-1);
+                var was=Hadby(p,t);j.Out=new(Vector3.Transform(was.At-f.Middle,Quaternion.Inverse(f.Chest)),Quaternion.Normalize(Quaternion.Inverse(f.Chest)*was.Turn));j.OutWay=Vector3.Transform(t.Grip.Axis(WayOut(p,t)),Quaternion.Inverse(f.Chest));
+                p.Pack=null;if(t.Rig.Kind=="hookah")t.Taken|=1<<p.Slot;else if(t.Rig.Kind!="pack"){if(t.Rig.Kind=="crate")t.Empty=Emptied(t)|1<<Math.Clamp(p.Slot,0,29);t.Count=Math.Max(0,t.Count-1);t.Hole=Round(t);}
                 Hear(j,1,0,"take",p.Grip.At);
             }
             // clear of it, then to where it's held
-            var own=new Pose(f.Middle+Vector3.Transform(j.Out.At,f.Chest),Quaternion.Normalize(f.Chest*j.Out.Turn));var far=OutOf(t).Far;
+            var own=new Pose(f.Middle+Vector3.Transform(j.Out.At,f.Chest),Quaternion.Normalize(f.Chest*j.Out.Turn));var far=Round(t)?.110f:OutOf(t).Far;
             var up=Vector3.Transform(j.OutWay,f.Chest)*(far*t.Size*Smooth((age-HadAt)/outBy));
             float back=Smooth((age-clear+.22f)/(home+.22f));
+            if(p.Rig.Small!=0)
+            {
+                // (small enough to go straight in, a crisp: from there to the mouth, not down first)
+                float t0=age-clear+.34f;string eaten=t0>0?RunBite(j,a,t0):null;
+                if(t0<BiteThere){var mouth=t0>0?p.ToBe.Value:own;p.ToBe=Pose.Blend(own with {At=own.At+up},mouth,Smooth(t0/BiteThere));p.Grip=p.ToBe.Value;p.Away=1;p.HoldOpen=0;}
+                p.HandWay=p.ToBe?.Axis(-Y);
+                if(t0<=.1f)Watches(p.Owner,Use.TakeFrom,t.Grip.At+Y*.08f,1-Ease(t0/.1f));
+                return eaten;
+            }
             p.ToBe=own with {At=own.At+up};p.Grip=Pose.Blend(p.ToBe.Value,p.Grip,back);p.Away=1-back;p.HoldOpen=0;
         }
-        else {p.Pack=t;p.Grip=InSlot(p,t,t.Grip);p.ToBe=p.Grip;p.Away=1;}
+        else {p.Pack=t;p.Grip=Hadby(p,t);p.ToBe=p.Grip;p.Away=1;if(p.Rig.Small!=0)p.HandWay=p.Grip.Axis(-Y);}
         Watches(p.Owner,Use.TakeFrom,t.Grip.At+Y*.08f,Ease((lid?opens:v)/.5f)*(1-Ease((stop?gone:age-clear)/.5f)));
         if(stop)return gone>.95f?"put back":null;
         return age>=done?"complete":null;
@@ -137,15 +244,15 @@ public sealed partial class PropScene
     string RunDraw(Job j,ActorPose a,float age)
     {
         var p=j.P;if(p.On==null||!items.ContainsKey(p.On.Id))return "gone";
-        const float stays=2.5f,out_=3.15f;float come=p.ByHand?SmokeThere:Approach,go=p.ByHand?SmokeBack:Return,u=age-come;
+        float come=p.ByHand?SmokeThere:Approach,go=p.ByHand?SmokeBack:Return,u=age-come;var d=j.Drag;j.LipsAt=come;d.Step(u);j.Held=d.Held;float stays=d.Leaves,out_=d.OutAt;
         p.AtLips=p.ByHand&&u<stays;p.Lipped=p.ByHand;p.Away=Ease(age/come)*(1-Ease((u-stays)/go));
         if(!p.ByHand&&!Move(p,DragPose(p,a.Lips,a.Lips.Axis(Z)),p.Away,false))return "lost mouth contact";
-        p.Action=p.On.Lit?Ease((u-.05f)/.35f)*(1-Ease((u-stays+.35f)/.30f)):.35f*Ease((u-.05f)/.35f)*(1-Ease((u-stays+.35f)/.30f));
-        float lips=Ease((age-come+.35f)/.35f)*(1-Ease((u-stays)/.3f)),kept=Ease((u-stays+.1f)/.25f)*(1-Ease((u-out_+.05f)/.12f)),breath=Ease((u-out_)/.18f)*(1-Ease((u-out_-1.55f)/.60f));
-        if(!p.On.Lit)breath*=.0f;
-        Hear(j,0,u-out_+.05f,"breath",a.Lips.At);if(u>stays&&(j.Heard&32)==0){j.Heard|=32;Dragged?.Invoke(p);}
-        faces.Add(new(p.Owner,Use.Puff,.03f*lips+.34f*breath,.40f*lips+.60f*breath+.10f*kept,0,p.Action,breath,.32f*p.Action+.45f*kept+.25f*breath,0,MathF.Max(MathF.Max(lips,breath),Ease((age-come+.35f)/.35f)*(1-Ease((u-out_-1.55f)/.6f))),.45f*breath,Round:Parted(p,come-age,u-stays)*(1-breath)));
-        return u>=MathF.Max(stays+go,out_+2.2f)?"complete":null;
+        p.Action=d.Flow(u)*(p.On.Lit?1:.35f);
+        float lips=Ease((age-come+.35f)/.35f)*(1-Ease((u-stays)/.3f)),kept=Ease((u-stays+.1f)/.25f)*(1-Ease((u-out_+.05f)/.12f)),breath;(float smoke,breath)=d.Breath(u);
+        if(!p.On.Lit)smoke=breath=0;
+        Hear(j,0,u-out_+.05f,"breath",a.Lips.At);if(u>stays&&(j.Heard&32)==0){j.Heard|=32;p.Took=d.Much;Dragged?.Invoke(p);}
+        faces.Add(new(p.Owner,Use.Puff,.03f*lips+.34f*breath,.40f*lips+.60f*breath+.10f*kept,0,p.Action,smoke,.32f*p.Action+.45f*kept+.25f*breath,0,MathF.Max(MathF.Max(lips,breath),Ease((age-come+.35f)/.35f)*(1-Ease((u-out_-d.Out+.1f)/.6f))),.45f*breath,Round:Parted(p,come-age,u-stays)*(1-breath)));
+        return u>=MathF.Max(stays+go,out_+d.Out+.5f)?"complete":null;
     }
 
     // ---- stirred; a thing put on it

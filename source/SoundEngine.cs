@@ -15,6 +15,8 @@ namespace GrabbySlappy;
 internal sealed class SoundEngine(Func<double> now, SoundClips clips, Func<string, (string Device, bool Leave)> where, Action<string, Exception> say, params SoundOutput.Way[] ways) {
     internal const int SoundRate = 44100;
     internal readonly SoundClips Clips = clips;
+    /// <summary>What all of it goes through at the end, given the mix: called beside the frame, for each output anew.</summary>
+    internal Func<ISampleProvider, ISampleProvider>? Last { get; init; }
 
     private const double AgainAfter = 5, LookEvery = 3, WaitForLook = 1;   // (seconds)
     private readonly SoundOutput.Way[] ways = ways;
@@ -76,7 +78,7 @@ internal sealed class SoundEngine(Func<double> now, SoundClips clips, Func<strin
 
     private Task<SoundOutput?> Open(string to, bool quiet) => Background.Run("sound output", _ => {
         foreach(var way in ways)
-            try { return new SoundOutput(way, to); }
+            try { return new SoundOutput(way, to, Last); }
             catch(Exception ex) { if(!quiet) say(way == ways[^1] ? "no output could be opened - tried again every few seconds" : "low-delay output couldn't open - the plain one used", ex); }
         return null;
     });
@@ -109,6 +111,18 @@ internal sealed class SoundEngine(Func<double> now, SoundClips clips, Func<strin
         to.Mixer.AddMixerInput(new SoundVoice(clip, start, gain, pan, Hush, voice, smooth, channel));
         if(send > 0f && to.Reverb.Wet > 0f) to.Reverb.Input.AddMixerInput(new SoundSend(clip, start, gain * send, smooth, Hush, voice, channel));
     }
+
+    /// <summary>One that goes round till it's let go of, begun this many samples into it. Null: there's no output to begin it on, or its place isn't one.</summary>
+    internal SoundLoop? Begin(float[] clip, int start, float gain, float pan, PairChannel? channel) {
+        if(output is not { } to || !float.IsFinite(gain) || !float.IsFinite(pan)) return null;
+        var loop = new SoundLoop(clip, start, channel, to);
+        loop.Is(gain, pan);
+        to.Mixer.AddMixerInput(loop);
+        return loop;
+    }
+
+    /// <summary>It's still to be heard: not over, and the output it was begun on is still the one there is.</summary>
+    internal bool Goes(SoundLoop loop) => !loop.Over && ReferenceEquals(loop.On, output);
 
     /// <summary>Something couldn't be played: the output let go of, and opened anew a few seconds on. False: it's resting for that already.</summary>
     internal bool Failed() {
@@ -169,6 +183,45 @@ internal sealed class SoundEngine(Func<double> now, SoundClips clips, Func<strin
             if(channel != null && audible && on > 0) channel.Heard(frames);
             at += frames;
             return frames * 2;   // (0 once done: the mixer drops it)
+        }
+    }
+
+    /// <summary>One going round till it's let go of: never a click, louder and softer bit by bit.</summary>
+    internal sealed class SoundLoop : ISampleProvider {
+        private readonly float[] clip;
+        private readonly PairChannel? channel;
+        private int at;
+        private float left, right;
+        private volatile float toLeft, toRight;
+        private volatile bool ends;
+        private long seen = Environment.TickCount64;
+        public WaveFormat WaveFormat { get; } = WaveFormat.CreateIeeeFloatWaveFormat(SoundRate, 2);
+        internal readonly SoundOutput On;
+        internal bool Over { get; private set; }
+        internal SoundLoop(float[] clip, int start, PairChannel? channel, SoundOutput on) { this.clip = clip; this.channel = channel; On = on; at = clip.Length > 0 ? start % clip.Length : 0; }
+        internal void Is(float gain, float pan) {
+            if(!float.IsFinite(gain) || !float.IsFinite(pan)) (gain, pan) = (0, 0);   // (its place isn't one: silent meanwhile. It would never get over it)
+            var angle = (pan + 1) * MathF.PI / 4;
+            (toLeft, toRight) = (gain * MathF.Cos(angle), gain * MathF.Sin(angle));
+            Volatile.Write(ref seen, Environment.TickCount64);
+        }
+        internal void End() => ends = true;
+        public int Read(float[] buffer, int offset, int count) {
+            if(Over || clip.Length == 0 || channel?.Stopped == true) { Over = true; return 0; }
+            // (nobody's said anything of it for a while - the game stands still, loads: not on and on)
+            if(Environment.TickCount64 - Volatile.Read(ref seen) > 500) ends = true;
+            var (l, r) = ends ? (0f, 0f) : (toLeft, toRight);
+            var k = ends ? 1f / (.035f * SoundRate) : 1f / (.05f * SoundRate);
+            for(var i = 0; i < count / 2; i++) {
+                left += (l - left) * k; right += (r - right) * k;
+                var s = clip[at];
+                if(++at >= clip.Length) at = 0;
+                buffer[offset + i * 2] = s * left;
+                buffer[offset + i * 2 + 1] = s * right;
+            }
+            if(ends && left + right < 3e-4f) Over = true;
+            if(left + right > 1e-3f) channel?.Heard(count / 2);
+            return count / 2 * 2;
         }
     }
 

@@ -163,7 +163,8 @@ internal sealed unsafe class NativeGhostGpu : IDisposable {
             Pieces = liquid.Pieces.AsSpan(0, liquid.Count), Anchor = liquid.Anchor, ViewProjection = poured, Time = liquid.Time,
         });
         return mood is { Through: { } bent } && screen!.Draw(immediate, backbuffer, sceneDepth, sceneSize, new MoodFrame {
-            Drunk = mood.Drunk, High = mood.High, Time = mood.Time, Focus = mood.Focus, Near = mood.Near, ViewProjection = bent, Eyelids = mood.Shut, Calm = mood.Calm,
+            Drunk = mood.Drunk, High = mood.High, Time = mood.Time, Focus = mood.Focus, Near = mood.Near, ViewProjection = bent, Eyelids = mood.Shut, Calm = mood.Calm, Blur = mood.Blur, Dark = mood.Dark,
+            Sharp = mood.Wired.Sharp, Eyes = mood.Wired.Eyes, Dart = mood.Wired.Dart, Smear = mood.Wired.Smear, Ring = mood.Wired.Ring, Thump = mood.Wired.Thump, Rays = mood.Wired.Rays, Scrawl = mood.Wired.Scrawl, Twitch = mood.Wired.Twitch, Quake = mood.Wired.Shiver,
         }) || drew;
     }
 

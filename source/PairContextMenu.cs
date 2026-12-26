@@ -100,9 +100,13 @@ public sealed partial class Plugin {
         pair.UndressOk = value.Undress;
         pair.DpsOk = value.Dps;
         pair.TouchOk = value.Touch;
+        if(!value.Leash && !value.Carry) pair.LewdOk = false;
     }
 
     internal static void SetPermissions(AutoPairPref pref, PairChoices value) {
+        // (what you've changed here is theirs from now on, whatever the Consent tab says later)
+        pref.Own = Math.Max(pref.Own, 0) | (pref.HandsOk != value.Hands ? OwnHands : 0) | (pref.LeashOk != value.Leash ? OwnLeash : 0) | (pref.CarryOk != value.Carry ? OwnCarry : 0) |
+            (pref.KissOk != value.Kiss ? OwnKiss : 0) | (pref.UndressOk != value.Undress ? OwnUndress : 0) | (pref.DpsOk != value.Dps ? OwnDps : 0) | (pref.TouchOk != value.Touch ? OwnTouch : 0);
         pref.HandsOk = value.Hands;
         pref.LeashOk = value.Leash;
         pref.CarryOk = value.Carry;
@@ -112,6 +116,7 @@ public sealed partial class Plugin {
         pref.UndressOk = value.Undress;
         pref.DpsOk = value.Dps;
         pref.TouchOk = value.Touch;
+        if(!value.Leash && !value.Carry) pref.LewdOk = false;
     }
 
     private void ApplyChoices(PairTarget target, SyncPair? pair, PairChoices value) {

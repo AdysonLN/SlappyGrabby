@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
 using GameObjectStruct = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
+using Skeleton = FFXIVClientStructs.FFXIV.Client.Graphics.Render.Skeleton;
 
 namespace GrabbySlappy;
 
@@ -22,16 +23,22 @@ internal sealed class LooseModels(OwnObjects own, Func<double> clock, Func<int> 
     /// <param name="IsProp">Whether that type's a prop.</param>
     /// <param name="StandIn">Whether there's a stand-in for them.</param>
     /// <param name="Arrived">A prop's model has come.</param>
+    /// <param name="Back">A weapon's files taken back: it's the game's own again.</param>
+    /// <param name="Tested">Whether there are test props: every tick counts then.</param>
     internal sealed record Looks(Func<uint> Zone, Func<double, bool> May, Func<double, bool> Ready, Action<double> Doubt, Func<double, bool> Gone, Give Given,
-        Func<string, bool> IsProp, Func<nint, nint, bool> StandIn, Action<nint, nint> Arrived);
+        Func<string, bool> IsProp, Func<nint, nint, bool> StandIn, Action<nint, nint> Arrived, Action<ushort> Back, Func<bool> Tested);
     internal delegate bool Give(LooseSlot slot, string look, nint owner, double now, out string? why);
 
-    // (no item's, no NPC's, in no zone's scenery; one material, no animation or physics of their own. Lent to one look after another: whose
-    // files a model has is settled as it's loaded, so a weapon's only taken for that long)
-    private static readonly ushort[] LooseWeapons = { 1964, 1965, 1966, 1968, 1970, 1972, 1975, 1976, 1960, 1961, 1951, 1948, 1945, 1933, 1925, 1921, 1919, 1916, 1914, 1910, 1907, 1799, 1707, 509, 619, 690, 693, 1301, 5461, 5521, 551, 1908, 1917, 1918, 1944 };
+    // (no item's, no NPC's, no instrument, in no animation's hands - looked for in the game's own tables, in what each animation calls up and in the
+    // animations of people themselves, 25 December 2026: most of those there used to be are what an emote holds, a tomestone, a book, a bouquet, and
+    // that was one of ours then. One material, no animation or physics of their own. Lent to one look after another: whose files a model has is
+    // settled as it's loaded, so a weapon's only taken for that long, and given back right after)
+    private static readonly ushort[] LooseWeapons = { 1951, 1914, 1707, 1301, 619, 551, 5461, 5521 };
+    private const double LooseKeeps = .6;                        // (seconds after the last one's come: more of the same may be wanted)
+    private const double LooseAsks = 3;                          // (...while Penumbra's still waited for: longer than that takes to be called off - RpWeapon.cs, LooseGiven)
 
     /// <summary>A weapon lent to a look: its files are that look's.</summary>
-    internal sealed class LooseSlot { public required ushort Weapon; public string Look = string.Empty, Model = string.Empty, File = string.Empty, Material = string.Empty; public double UsedAt, FiledAt; public int Loading; }
+    internal sealed class LooseSlot { public required ushort Weapon; public string Look = string.Empty, Model = string.Empty, File = string.Empty, Material = string.Empty; public double UsedAt, FiledAt; public int Loading; public bool Lent; }   // (Lent: its files are ours at the moment, whatever look they're of)
 
     internal sealed class LooseModel {
         public required string Look;
@@ -141,11 +148,27 @@ internal sealed class LooseModels(OwnObjects own, Func<double> clock, Func<int> 
         return oldest;
     }
 
+    /// <summary>Whether a weapon's done with: all that were made from it are there.</summary>
+    internal static bool LooseDone(LooseSlot slot, double now) => slot.Lent && slot.Loading == 0 && now - Math.Max(slot.UsedAt, slot.FiledAt) > (slot.Model.Length > 0 ? LooseAsks : LooseKeeps);
+    /// <summary>Given back: from here on that weapon's its own again, for whoever holds one. What's been made keeps the files it came with.</summary>
+    private void LooseGiveBack(double now) {
+        foreach(var slot in looseSlots) {
+            if(!LooseDone(slot, now)) continue;
+            try { looks.Back(slot.Weapon); } catch(Exception ex) { slot.UsedAt = now + 5; Log.Warning($"[props] weapon {slot.Weapon} couldn't be given back: {ex.Message}"); continue; }
+            slot.Lent = false;
+            (slot.Look, slot.Model, slot.File, slot.Material) = (string.Empty, string.Empty, string.Empty, string.Empty);
+        }
+    }
+
     /// <summary>(The game's tick, before its own update) made, swapped, taken away.</summary>
     internal void UpdateLoose() {
         if(own.AllGoing) return;                                 // (unloading: all of them go at once, none made any more - DisposeLoose)
         var now = clock();
-        try { if(loose.Count > 0) StepLoose(now); } catch(Exception ex) {
+        try {
+            CountSkeletons();
+            LooseGiveBack(now);
+            if(loose.Count > 0) StepLoose(now);
+        } catch(Exception ex) {
             Log.Warning(ex, "[props] loose models: stand-ins instead");
             LooseNone();
             looks.Doubt(now);
@@ -159,10 +182,14 @@ internal sealed class LooseModels(OwnObjects own, Func<double> clock, Func<int> 
         if(looseIn != zone) { LooseNone(); looseIn = zone; return; }
         if(looks.Gone(now)) LooseForget();
         var all = loose.ToArray();
+        looseComing = 0;
+        foreach(var (_, one) in all) if(one.Next != null) looseComing++;
+        var left = 200;                                          // (of a great many: not all in one go)
         foreach(var (key, one) in all) {
             if(one.Before != null && frame() >= one.BeforeTill) LooseBeforeAway(one);
             // (on someone: gone with them)
             if(now - one.WantedAt > .3 || !Presence.Has(key.Owner) || key.Slot > 0xFFFF && !Presence.Has(key.Slot)) {
+                if(key.Slot is >= RpTestSlot and < RpTestSlot + RpTestMost + RpMost && left-- <= 0) continue;
                 loose.Remove(key);
                 var (had, coming) = (one.Now, one.Next);
                 LooseLeaves(one);
@@ -185,7 +212,9 @@ internal sealed class LooseModels(OwnObjects own, Func<double> clock, Func<int> 
             // (not wanted any more, only not gone yet: nothing made for it)
             if(one.Next == null && one.WantedIn < frame() - 2) continue;
             if(!looks.Ready(now)) continue;
-            if(one.Next == null) LooseMake(key.Owner, one, now);
+            // (the game has no place for more)
+            if(one.Next == null && !SkeletonRoom(skeletonsNow, looseComing)) continue;
+            if(one.Next == null) { LooseMake(key.Owner, one, now); if(one.Next != null) looseComing++; }
             else {
                 LooseArrives(one, one.Next, now);
                 if(one.Next == null && one.Now != null && RpSlot(key.Slot)) looks.Arrived(key.Owner, key.Slot);
@@ -211,7 +240,7 @@ internal sealed class LooseModels(OwnObjects own, Func<double> clock, Func<int> 
     private void LooseArrives(Loose one, LooseModel next, double now) {
         var state = OwnObjects.LooseState(next.Model);
         if(state != OwnObjects.LooseLoaded && state != OwnObjects.LooseFailed && now - next.MadeAt < RetiredModels.LoadsAtMost) return;
-        if(next.Slot is { } slot) { slot.Loading--; next.Slot = null; }
+        if(next.Slot is { } slot) { slot.Loading--; slot.UsedAt = now; next.Slot = null; }
         var why = LooseWrong(next, state);
         one.Next = null;
         if(why != null) { LooseAway(next); LooseFails(next.Look, now, why); return; }
@@ -250,7 +279,7 @@ internal sealed class LooseModels(OwnObjects own, Func<double> clock, Func<int> 
 
     /// <summary>Penumbra's started again: it has none of our files any more.</summary>
     private void LooseForget() {
-        foreach(var slot in looseSlots) slot.Look = string.Empty;
+        foreach(var slot in looseSlots) (slot.Look, slot.Lent) = (string.Empty, false);
         looseBad.Clear();
     }
 
@@ -284,6 +313,58 @@ internal sealed class LooseModels(OwnObjects own, Func<double> clock, Func<int> 
 
     /// <summary>Put away: its model goes in the game's next tick.</summary>
     internal void LooseDrop(nint owner, nint slot) { if(loose.TryGetValue((owner, slot), out var one)) one.WantedAt = -99; }
+
+    /// <summary>What a prop's drawn with goes along to its new owner's: not a new one made, that takes a moment.</summary>
+    internal void LooseMoves((nint Owner, nint Slot) from, (nint Owner, nint Slot) to) {
+        Presence.OnThread("a loose model handed on");
+        if(!loose.Remove(from, out var one)) return;
+        // (one that's on its way out there still: it goes where this was)
+        if(loose.Remove(to, out var other)) loose[from] = other;
+        loose[to] = one;
+        (one.WantedAt, one.WantedIn) = (clock(), frame());
+    }
+
+    // ---- how many there's room for. The game goes through every skeleton there is each frame - everyone's body, clothes, weapons, mounts, and
+    // each loose model of ours - and has a list for them with 2048 places. One more, and it crashes (seen at 2051, 25 December 2026). So they're
+    // counted, and none of ours is made once there's hardly any room left: what the zone itself brings comes first.
+
+    internal const int SkeletonPlaces = 2048;
+    internal const int SkeletonsFull = 1900, SkeletonsShed = 1985;   // (no more of ours from here on; from here on some of the test props go)
+    internal int skeletonsNow, skeletonsOurs, looseComing;
+    internal long skeletonsAt;
+
+    /// <summary>(The game's tick) how many there are. Not to be told just now - logged out, nobody there: as many others as there were.</summary>
+    private void CountSkeletons() {
+        var now = Environment.TickCount64;
+        if(now - skeletonsAt < (skeletonsNow > 1200 || looks.Tested() ? 0 : 500)) return;
+        skeletonsAt = now;
+        // (ours are known in any case, each has one: never fewer than those and a few people)
+        var ours = 0;
+        foreach(var one in loose.Values) { if(one.Now != null) ours++; if(one.Before != null) ours++; }
+        (skeletonsNow, skeletonsOurs) = (Math.Max(ours + 60, SkeletonsListed() ?? skeletonsNow - skeletonsOurs + ours), ours);
+    }
+
+    /// <summary>Gone along the list they're in, from your own. Stopped a little past what fits. Null: yours isn't there.</summary>
+    internal static unsafe int? SkeletonsListed() {
+        if(Objects.LocalPlayer is not { } me || ObjectAt(me.Address) is var who && who == null) return null;
+        var draw = who->DrawObject;
+        if(draw == null || draw->Object.GetObjectType() != ObjectType.CharacterBase) return null;
+        var mine = ((CharacterBase*)draw)->Skeleton;
+        if(mine == null) return null;
+        // (what's in it is told by its kind: anything else is the list's end)
+        var kind = (nint)mine->VirtualTable; var n = 1; const int most = SkeletonPlaces + 64;
+        var s = mine->LinkedListNext;
+        for(; s != null && s != mine && (nint)s->VirtualTable == kind && n < most; s = s->LinkedListNext) n++;
+        if(s == mine) return n;                                  // (once round: all of them)
+        for(s = mine->LinkedListPrevious; s != null && s != mine && (nint)s->VirtualTable == kind && n < most; s = s->LinkedListPrevious) n++;
+        return n;
+    }
+
+    /// <summary>As the game had it last (minus: not just now), to compare.</summary>
+    internal static unsafe int SkeletonsSorted() { try { var n = Skeleton.SortedSkeletonCount(); return n == null ? -2 : *n; } catch(Exception) { return -3; } }
+
+    /// <summary>Whether there's room for that many more, those still loading counted in.</summary>
+    internal static bool SkeletonRoom(int there, int coming) => there + coming < SkeletonsFull;
 
     internal (int There, int Coming) LooseCount() {
         int weapons = 0, coming = 0;

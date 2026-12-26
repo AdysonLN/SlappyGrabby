@@ -37,6 +37,7 @@ public sealed partial class Plugin {
         new("drawing in the picture", () => picture.TurnOff("it's being unloaded."), Unloaded),   // (the windows and the tick still run for a while: no graphics hooks made any more)
         new("hooks made", GameHooks.Close, Unloaded),   // (the same: none anew, none back after it's been taken off)
         new("background work stopped", Background.Close, Unloaded),   // (none begun any more but what has to be done; waited for near the end, all of it at once)
+        new("ears given back", ears.GiveBack, Unloaded, TurnedOff, LoggedOut),   // (what's heard fades back to how it is: RpEars.cs)
         new("measuring", () => perfOn = false, Unloaded),
         new("unsaved options", () => { optionsWindow.FlushChanges(); (remoteToyWindow as RemoteToyWindow)?.FlushChanges(); }, Unloaded),
         new("holes seen through", HoleSeeThroughOff, Unloaded),
@@ -61,9 +62,11 @@ public sealed partial class Plugin {
 
         // ---- everyone and everything let go of (the pairs told)
         new("let go", () => LetGoOfEverything(why == LoggedOut ? "logged out" : "plugin turned off"), TurnedOff, LoggedOut),
+        new("consents", ConsentsForget, Unloaded, TurnedOff, LoggedOut),   // (every "once", and what's kept of it: ConsentRules.cs)
         new("toys", StopToys, TurnedOff, LoggedOut),
         new("toys in hand", PutToysAway, TurnedOff),
         new("props", RpClear, Unloaded, TurnedOff),
+        new("passed out", PassOutClear, Unloaded, TurnedOff, LoggedOut),   // (nothing's refused for it any more either)
         new("hug", HugRelease, TurnedOff, LoggedOut),
         new("DPS", () => DpsStop(string.Empty), LoggedOut),
         new("toy remote", () => RemoteStop(null), TurnedOff, LoggedOut),
@@ -77,6 +80,7 @@ public sealed partial class Plugin {
         new("penumbra listener", PluginStarts.Unlisten, Unloaded),
         new("undressed parts", () => PutPartsBack(), Unloaded),   // (partial undressing: our temporary mod settings don't outlive us)
         new("walk hook", walkHook.Off, Unloaded),
+        new("draw count", RpCountGone, Unloaded),
         new("phone collision", () => PhoneCollision(false), Unloaded),
         new("phone camera hook", StopPhoneCameraHook, Unloaded),
         new("flip camera hook", updateRenderHook.Off, Unloaded),
@@ -104,6 +108,8 @@ public sealed partial class Plugin {
         new("held people", LetGoAllHeld, TurnedOff, LoggedOut),   // (before the led: while someone's held, where they're put isn't taken)
         new("hold hooks", DisposeHoldHooks, Unloaded),            // (the held people first)
         new("statuses", characterStatus.Stop, Unloaded),   // (off the name plates)
+        new("honorific title", TakeTitleOff, TurnedOff, LoggedOut),   // (your own back)
+        new("honorific listener", HonorificStop, Unloaded),           // (the same, and Honorific not listened to any more)
         new("name plates hidden", () => NamePlates.OnNamePlateUpdate -= HideHiddenNamePlates, Unloaded),
         new("name plate parts hidden", () => NamePlates.OnPostDataUpdate -= HideHiddenPlateNodes, Unloaded),
         new("target arrow listener", () => AddonLifecycle.UnregisterListener(Dalamud.Game.Addon.Lifecycle.AddonEvent.PreDraw, new[] { "_TargetCursor", "_TargetCursorGround" }, TargetArrowPreDraw), Unloaded),
@@ -133,7 +139,7 @@ public sealed partial class Plugin {
 
         // ---- what's remembered of who was there, and what's ours in the world
         new("hands", () => { for(var s = 0; s < 2; s++) { hands[s] = null; parkedHands[s] = null; preGposeHands[s] = null; } }, LoggedOut),
-        new("tipsy", () => { tipsy.Sober(); tipsies.Clear(); }, LoggedOut),
+        new("tipsy", () => { tipsy.Sober(); caffeine.Clear(); tipsies.Clear(); }, LoggedOut),
         new("partners", () => partners.Clear(), LoggedOut),
         new("gpose hands", () => gposeHands.Clear(), LoggedOut),
         // (the listener stays on - it's never started again on login; what it learned about this character goes)
@@ -165,6 +171,7 @@ public sealed partial class Plugin {
         new("support log's session", () => { if(SupportLog.Now is { } log) log.LoggedOut = true; }, LoggedOut),   // (the next character: another - Doings.cs)
         new("settings written", () => store.Flush(), LoggedOut),
         new("background work", BackgroundEnds, Unloaded),   // (after the last that begins any: files deleted, counts written)
+        new("ears", ears.Dispose, Unloaded),   // (after it: the sounds end in the background, and go through them till then)
         new("hooks left", GameHooks.GiveBackLeft, Unloaded),   // (none should be: said if there is one)
         new("support log", StopSupportLog, Unloaded),   // (what failed above is in it)
         new("crash note", CrashNote.Stop, Unloaded),   // (it tells how far unloading got)

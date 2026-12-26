@@ -374,7 +374,7 @@ public sealed partial class Plugin {
         if(hovered >= 0 && TouchRefused(targets[hovered].Actor)) hovered = -1;
         if(hovered >= 0 && ZoneDef.All[targets[hovered].Zone].Kind == ZoneKind.Hand) hovered = -1;   // (hands: the hold hands key's only)
         // (a table, a wall seen right next to them: that, if it's what the mouse is on - SurfaceHands.cs)
-        if(hovered >= 0 && press == null && grabOn && !group && !slideDown && LeanInstead(mouse, targets[hovered].Actor, meshVertex, targets[hovered].Centre)) (hovered, meshVertex) = (-1, -1);
+        if(hovered >= 0 && press == null && grabOn && !group && !slideDown && LeanInstead(mouse, targets[hovered], meshVertex)) (hovered, meshVertex) = (-1, -1);
         ImGui.InvisibleButton("##GrabbySlappyArea", viewport.Size, ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight);
         // group: the other cheek / breast of the same character goes with it (belly and thighs stay solo)
         var pair = -1;

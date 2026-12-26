@@ -33,6 +33,9 @@ public sealed partial class Plugin {
         public float Pucker { get; init; }
         public float Hollow { get; init; }
         public float Swallow { get; init; }
+        public float Wide { get; init; }                   // (eyes wide open; a lid down, each its own: RpJittery.cs)
+        public float LidLeft { get; init; }
+        public float LidRight { get; init; }
         public float Round { get; init; }                  // (the lips round something so thick - half of it, metres)
         public static SignExpression Sample(SignArm arm) {
             static float Ramp(float x) => SmoothStep(Math.Clamp(x, 0, 1));

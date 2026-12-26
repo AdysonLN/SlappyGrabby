@@ -750,7 +750,6 @@ public sealed partial class Plugin {
         var type = bar ? "lean round" : "lean";
         // (put somewhere anew while it still comes off where it was: over there from here, too)
         if(arm.Type != type || anew && arm.Weight > .05f) {
-            if(arm.Weight > (anew ? .05f : .2f) && arm.Hold != null) { arm.Was = (arm.WristOwn, RpFrame(arm.Fingers, arm.Palm), arm.ShapeNow ?? arm.Hold.Shape); arm.Turned = 0; }
             arm.Placed.Arm.Reset();
             arm.Placed.Solved = false;
             (arm.NaturalPalm, arm.WasAway, arm.Off) = (Vector3.Zero, 0, Vector3.Zero);
@@ -760,7 +759,6 @@ public sealed partial class Plugin {
         arm.WristOwn = OwnSide(wrist, b.Outward) / (arm.Length * b.Scale);
         arm.Fingers = OwnSide(f, b.Outward);
         arm.Palm = OwnSide(n, b.Outward);
-        RpOverTo(arm);
         arm.ShapeNow = RpShapeNow(arm, hold, 0);
         arm.GripWorld = spot;
         (arm.WristWorld, arm.FingersWorld, arm.PalmWorld) = (b.Shoulder + World(wrist), World(f), World(n));
@@ -1135,20 +1133,63 @@ public sealed partial class Plugin {
     /// <summary>Which of someone's hands are on something: 1 the left, 2 the right.</summary>
     private int LeanArms(nint who) => (leans.TryGetValue((who, 0), out var a) && !a.Going ? 1 : 0) | (leans.TryGetValue((who, 1), out var b) && !b.Going ? 2 : 0);
 
-    /// <summary>Is it something else that's under the mouse, not that skin next to it? By what's seen there.</summary>
-    private bool LeanInstead(Vector2 mouse, nint actor, int vertex, Vector3 centre) {
+    /// <summary>Is it something else that's under the mouse, not that skin next to it? By what's seen there: a look's some frames old, so it's asked for the
+    /// place the mouse is at now, not for where it was then. Not known: the body stays.</summary>
+    private bool LeanInstead(Vector2 mouse, in Target target, int vertex) {
+        var actor = target.Actor;
         if(!config.GrabObjects || !config.UseHands || SurfaceRests || !PictureOn || !PreviewsOn || leanSide >= 0 || SelfActor() is not { } me || !Root(me.Address, out var rootAt, out _, out _)) return false;
         LeanUnder(mouse, rootAt, null, null);                    // (looked at, for the next frames)
-        if(leanSeen.Patch is not { } seen || overlay.Seen is not { } last || !ReferenceEquals(last.Patch, seen) || Environment.TickCount64 - last.At > 300 || leanSeen.Spot is not { } spot || Vector2.Distance(seen.Centre, SurfaceUv(mouse)) > .03f) return false;
-        // (what's seen there: them, or something next to them - a hand on a table isn't the table round it)
-        const int middle = DepthProbe.Side / 2;
-        if(seen[middle, middle] is not { } there) return false;
+        var now = Environment.TickCount64;
+        if(leanSeen.Patch is not { } seen || overlay.Seen is not { } last || !ReferenceEquals(last.Patch, seen) || now - last.At > 300 || leanSeen.Spot == null || !MouseRay(mouse, out var camera, out var way)) return false;
         var resting = actor == me.Address ? LeanArms(actor) : 0;
-        if(resting != 0 && leanOnHand >= 0) return true;
-        foreach(var (a, b, thick) in LeanSkinOf(actor)) if(SegmentTo(there, a, b) < thick + .012f && !(resting != 0 && LeanArmHas(actor, resting, there))) return false;
-        // (a skirt, a cape: what hangs on them, near that bit of it)
-        var near = vertex >= 0 && SkinTarget(actor, vertex, out var skin) ? Vector3.Distance(skin.Centre, spot.Seen) < .05f : Vector3.Distance(centre, spot.Seen) < .12f;
-        return !near && !LeanOnSomeone(spot.Seen);
+        if(resting != 0 && leanOnHand >= 0 && LeanSeenAt(seen, camera, way) != null) return true;
+        // (it was something else till now: on that body, or not on any)
+        var still = now - leanOver.At < 150 && leanOver.Actor == actor;
+        if(!still) leanBesideAt = 0;
+        var was = still ? leanOver.Off : leanWish is { } shown && now - shown.At < 150;
+        var skinAt = vertex >= 0 && SkinTarget(actor, vertex, out var skin) ? (At: skin.Centre, On: skin.Screen, Near: .05f) : (At: target.Centre, On: target.Screen, Near: .12f);
+        var beside = Vector2.Distance(mouse, skinAt.On);
+        var there = LeanSeenAt(seen, camera, way);
+        var flesh = false;
+        if(there is { } at) foreach(var (a, b, thick) in LeanSkinOf(actor)) if(SegmentTo(at, a, b) < thick + .012f && !(resting != 0 && LeanArmHas(actor, resting, at))) { flesh = true; break; }
+        // (in front of them: only what's there to bump into - not a sword on their back, a bag, a strand of hair)
+        var before = there is { } front && !flesh && Vector3.Distance(camera, skinAt.At) - Vector3.Distance(camera, front) > (was ? .02f : .04f) &&
+            BGCollisionModule.RaycastMaterialFilter(camera, way, out var hit, 30f) && MathF.Abs(Vector3.Distance(camera, hit.Point) - Vector3.Distance(camera, front)) < .12f;
+        var off = LeanTakes(was, there != null, flesh || there is { } spot && Vector3.Distance(skinAt.At, spot) < skinAt.Near, before, beside,
+            Vector3.Cross(skinAt.At - camera, way).Length(), PickUnderCursor * UiScale, Math.Clamp(config.PickDistance, 2f, 200f) * UiScale, ref leanBesideAt, now);
+        if(off && there is { } on && LeanOnSomeone(on)) off = false;
+        leanOver = (actor, off, now);
+        return off;
+    }
+    private (nint Actor, bool Off, long At) leanOver;            // (the mouse by someone's body: is it on something else?)
+
+    private long leanBesideAt;                                   // (since when it's been next to them)
+
+    /// <summary>...decided: with skin right under the mouse it's the body, unless something's in front of it. Next to it: the body to a good way off (up close
+    /// its points are that far apart themselves) and till the mouse has stayed there, and back on it only nearer - not on and off along its edge.</summary>
+    /// <param name="off">As beside (pixels), but metres.</param>
+    internal static bool LeanTakes(bool was, bool known, bool body, bool before, float beside, float off, float under, float wide, ref long since, long now) {
+        if(!known) return was && beside > under;
+        if(before && !body) return true;
+        if(body || off < LeanBeside || beside <= MathF.Max(under, wide * (was ? .5f : .75f))) { since = 0; return false; }
+        if(since == 0) since = now;
+        return was || now - since >= LeanBesideFor;
+    }
+    private const float LeanBeside = .03f;
+    private const long LeanBesideFor = 120;
+
+    /// <summary>What a look saw where the mouse points now. Null: it's not in it.</summary>
+    internal static Vector3? LeanSeenAt(DepthPatch seen, Vector3 camera, Vector3 way) {
+        const int side = DepthProbe.Side;
+        var (best, x, y) = (.9f, -1, -1);
+        for(var j = 0; j < side; j++) for(var i = 0; i < side; i++)
+            if(seen[i, j] is { } p && Vector3.Dot(Vector3.Normalize(p - camera), way) is var near && near > best) (best, x, y) = (near, i, j);
+        if(x < 0) return null;
+        // (no further from it than one place is from the next)
+        var (at, apart) = (seen[x, y]!.Value, .003f);
+        foreach(var (i, j) in new[] { (x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1) })
+            if(i >= 0 && j >= 0 && i < side && j < side && seen[i, j] is { } next) apart = MathF.Max(apart, Vector3.Distance(Vector3.Normalize(next - camera), Vector3.Normalize(at - camera)));
+        return Vector3.Distance(Vector3.Normalize(at - camera), way) <= apart * 1.1f ? at : null;
     }
     internal static Vector2 SurfaceUv(Vector2 mouse) { var view = ImGui.GetMainViewport(); return (mouse - view.Pos) / view.Size; }
 

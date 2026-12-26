@@ -6,6 +6,7 @@ namespace GrabbySlappy;
 // How drunk, how high: what it's made of, how it comes on and goes off, and how a body stands with that much in it.
 internal sealed class RpTipsy {
     internal const float Most = 10;                            // (drinks in you: past that it's no stronger, and it's not all night going)
+    private const float Further = 48, Deep = 60;               // (so many more on top, and there's no further; the most that's still to come on)
     private float glass, blood, smoke, lungs, past;            // (past: over "Wasted" - drunk on, with all there is in you already)
     internal float Drinks => blood;                            // (as many as you feel now)
     internal float Drunk => past > 0 ? 1 + past : Level(blood);
@@ -20,7 +21,7 @@ internal sealed class RpTipsy {
         return drunk < .06f && smoked != null ? char.ToUpperInvariant(smoked[0]) + smoked[1..] : Name(drunk) + (smoked != null ? ", " + smoked : string.Empty);
     }
 
-    internal void Drank(float share, float drinksInIt) => glass = MathF.Min(glass + share * drinksInIt, Most);
+    internal void Drank(float share, float drinksInIt) => glass = MathF.Min(glass + share * drinksInIt, Deep);
     internal void Drag(float strength = .14f) => smoke = MathF.Min(smoke + strength, 1.4f);
     /// <summary>Water: a little off.</summary>
     internal void Sobers(float drinks) { past = MathF.Max(0, past - drinks * .15f); glass = MathF.Max(0, glass - drinks * .5f); blood = MathF.Max(0, blood - drinks); }
@@ -29,7 +30,7 @@ internal sealed class RpTipsy {
         var left = MathF.Max(0, bottle) * 1.25f;
         lungs = MathF.Max(0, lungs - left); smoke = MathF.Max(0, smoke - left * 1.4f);
         var first = MathF.Min(past, left * 2.5f); past -= first; left -= first / 2.5f;
-        glass = MathF.Max(0, glass - left * Most * 1.25f); blood = MathF.Max(0, blood - left * Most * 1.25f);
+        glass = MathF.Max(0, glass - left * Deep * 1.25f); blood = MathF.Max(0, blood - left * Most * 1.25f);
     }
     internal void Sober() => glass = blood = smoke = lungs = past = 0;
     /// <summary>As drunk, as high as that, now.</summary>
@@ -39,12 +40,12 @@ internal sealed class RpTipsy {
     /// <param name="off">How fast it goes: 1 - one drink gone in about a quarter of an hour; 0 - never.</param>
     internal void Step(float dt, float on, float off) {
         var more = glass * (1 - MathF.Exp(-dt * on / 35)); glass -= more;
-        // (drinking on, past what goes in: five more, and there's no further)
-        past = MathF.Min(1, past + MathF.Max(0, blood + more - Most) / 5);
+        // (drinking on, past what goes in: a long way to the end of that)
+        past = MathF.Min(1, past + MathF.Max(0, blood + more - Most) / Further);
         blood = MathF.Min(Most, blood + more);
         blood = MathF.Max(0, blood - dt * off * (1 / 1000f + blood / 4000f));
         var up = smoke * (1 - MathF.Exp(-dt * on / 18)); smoke -= up;
-        past = MathF.Max(0, past - dt * off / 1500);
+        if(glass < .2f) past = MathF.Max(0, past - dt * off / 6000);   // (not while there's more coming)
         lungs = MathF.Min(1, lungs + up); lungs *= MathF.Exp(-dt * off / 420);
         if(lungs < .01f && smoke < .005f) lungs = 0;
     }

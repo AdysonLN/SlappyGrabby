@@ -9,7 +9,8 @@ internal sealed class RpGulp {
     internal enum Pace { Sip, Gulps, Chug }
     /// <summary>Ml: a mouthful. Every: from one to the next (s). Fills: how long the glass runs for it. Swallow: how long after that starts.</summary>
     internal readonly record struct Way(float Ml, float Every, float Fills, float Swallow);
-    internal static Way Of(Pace pace, float strong) => pace switch {
+    /// <param name="strong">How strong it is; under 0: water, drunk by the mouthful by someone who needs it.</param>
+    internal static Way Of(Pace pace, float strong) => strong < 0 ? pace switch { Pace.Sip => new(42, 1.35f, .66f, .70f), Pace.Gulps => new(55, .88f, .62f, .48f), _ => new(70, .78f, .66f, .42f) } : pace switch {
         // (spirits: smaller mouthfuls of it. Real ones: 16 ml unwatched, 20 to 25 asked to; people drink through at 14 ml a second)
         Pace.Sip => new(strong > .3f ? 9 : 17, 1.7f, .60f, .80f),
         Pace.Gulps => new(strong > .3f ? 14 : 22, 1.15f, .62f, .60f),

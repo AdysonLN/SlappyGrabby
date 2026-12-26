@@ -53,7 +53,7 @@ public sealed partial class Plugin {
         if(NoFollowHere || Client.IsGPosing) return "not in a duty, PvP or GPose.";
         var who = RealActor(IpcActorAt(partner));
         if(who == 0 || who == (Objects.LocalPlayer?.Address ?? 0) || RemoteFor(who) is not { } remote) return "only with your pairs.";
-        if(!ask || DpsAccepted(remote.Uid)) return DpsLiveBegin(who, spot, receive);
+        if(!ask || DpsAcceptedFor(remote, spot, !receive)) return DpsLiveBegin(who, spot, receive);
         if((config.AutoDenyDps && !config.DefDpsOk) || DpsToldNo(remote.Uid)) return $"you don't allow it with {NameOf(who)}.";
         if(!dpsLiveAsks.Any(a => a.Uid == remote.Uid && a.Spot == spot && a.Receive == receive)) dpsLiveAsks.Add((remote.Uid, spot, receive, clock.Elapsed.TotalSeconds));
         return string.Empty;
@@ -139,11 +139,10 @@ public sealed partial class Plugin {
         var now = clock.Elapsed.TotalSeconds;
         var (uid, spot, receive, at) = dpsLiveAsks[0];
         if(now - at > DpsLiveAskSeconds || !config.DpsOn || DpsToldNo(uid) || !remotes.TryGetValue(uid, out var remote) || remote.Owner == 0) { dpsLiveAsks.RemoveAt(0); return; }
-        // (any other question up now: after it - two windows in the same place, and a click meant for one lands on the other)
-        if(phoneUp || Client.IsGPosing || consentHeard.Any(h => h.Key != id && now - h.Value.At < 0.5)) return;
+        if(phoneUp || Client.IsGPosing) return;
         var name = NameOf(remote.Owner);
         var where = $"{(spot == DpsTits ? "between" : "in")} {(receive ? "your" : "their")} {DpsNames[spot]}";
-        var answer = DpsAccepted(uid) ? ConsentChoice.Once : ConsentPrompt(id, remote, name, $"- the animation puts {(receive ? "theirs" : "yours")} {where}.");
+        var answer = DpsAcceptedFor(remote, spot, !receive) ? ConsentChoice.Once : ConsentPrompt(id, remote, name, $"- the animation puts {(receive ? "theirs" : "yours")} {where}.");
         if(answer == ConsentChoice.Pending) return;
         dpsLiveAsks.RemoveAt(0);
         if(answer == ConsentChoice.Deny) return;

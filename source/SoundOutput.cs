@@ -22,9 +22,10 @@ internal sealed class SoundOutput {
     /// <summary>It has stopped by itself: the device changed, or went away. (Or by us, but then nobody asks any more.)</summary>
     internal bool Stopped => stopped;
 
-    internal SoundOutput(Way way, string wanted) {
+    /// <param name="last">What all of it goes through at the end, given the mix. Null: nothing.</param>
+    internal SoundOutput(Way way, string wanted, Func<ISampleProvider, ISampleProvider>? last = null) {
         Mixer.AddMixerInput(Reverb);
-        (player, var feed, Device) = way(wanted, Mixer);
+        (player, var feed, Device) = way(wanted, last == null ? Mixer : last(Mixer));
         player.PlaybackStopped += (_, _) => stopped = true;   // (before it plays: one that stops right away would be missed, and stay open and silent)
         try {
             player.Init(feed);

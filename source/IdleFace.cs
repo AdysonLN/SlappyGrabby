@@ -39,7 +39,7 @@ public sealed partial class Plugin {
         } else if(RemoteFor(actor) is { } remote) {
             if(remote.PhoneUp && remote.Face != 0) return null;
             face = remote.IdleFace ?? default;
-        } else if(IsActor(actor) || signArms.ContainsKey((actor, 0)) || signArms.ContainsKey((actor, 1)) || RpFaceOf(actor) != null || TipsyLids(actor) >= .02f) {
+        } else if(IsActor(actor) || signArms.ContainsKey((actor, 0)) || signArms.ContainsKey((actor, 1)) || RpFaceOf(actor) != null || TipsyLids(actor) >= .02f || tipsies.TryGetValue(actor, out var t) && t.Wired > .02f) {
             face = (0, 0, false, false, 0, 0, -1);
         } else return null;
         if(MatchingLook(actor) is var match && match > 0) return (match, 1f, false, false, 1f, 1f, -1, default);

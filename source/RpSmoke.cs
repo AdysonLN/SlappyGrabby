@@ -27,6 +27,7 @@ public sealed partial class Plugin {
 
     private void RpSmokeClear() {
         rpSmoke.Clear();
+        rpSoap.Clear();
         rpSmokers.Clear();
         rpWalks.Clear();
         rpLips.Clear();
@@ -55,16 +56,17 @@ public sealed partial class Plugin {
             // (coals give off next to none, a match none; a cigar's is thicker, off where it's got to)
             if(p.Lit && p.Rig.Kind == "smoke" && !p.Spent) {
                 var tip = item.DrawnAt + Vector3.Transform((p.Tip - p.Rig.Anchor) * p.Size, item.DrawnTurn);
-                RpSmoulder(from, tip, p.Size * (p.Rig.Burns.Length == 3 ? 1.5f : 1), dt);
+                RpSmoulder(from, tip, p.Size * (p.Rig.Thick > .007f ? 1.5f : 1), dt);
             }
             if(p.Fizzy) RpFizz(from, item, dt);
             if(steams > 0) RpSteam(from, item, steams, dt);
             if(p.Rig.Kind == "lighter" && p.Rig.Jet.Length != 3) RpBurn(from, item, dt);
         }
+        if(config.RpSmoke) RpSoapStep(scene, dt);
         (rpSteamWanted, rpSteamWants) = (rpSteamWants, 0);
         if(config.RpSmoke) foreach(var cue in scene.Faces) if(cue.Exhale > .03f && !RpUnseen((nint)cue.Actor) && rpLips.TryGetValue((nint)cue.Actor, out var mouth)) {
             bool vape = false, joint = false;
-            foreach(var p in scene.Props.Values) if(p.Owner == cue.Actor && p.Busy) { vape |= p.Rig.Kind is "vape" or "hose" or "bong"; joint |= p.Type == "rp_joint" || p.Rig.Burns.Length == 3; }
+            foreach(var p in scene.Props.Values) if(p.Busy && RpWhoHas(p) == (nint)cue.Actor) { vape |= p.Rig.Kind is "vape" or "hose" or "bong"; joint |= p.Like == "rp_joint" || p.Rig.Thick > .007f; }
             RpBreathe(cue.Actor, mouth.Lips, mouth.Scale, cue.Exhale, vape, dt, joint);
         }
         RpSmokePublish();
@@ -255,13 +257,13 @@ public sealed partial class Plugin {
         var rests = picture.Smoke.On(Environment.TickCount64);   // (it couldn't be drawn a moment ago: tried again in a while)
         PropScene.JetDrawn = config.RpSmoke && PictureOn && !rests;   // (not drawn: the torch's own flame, on its model)
         if(config.RpSmoke) foreach(var item in rpItems.Values) alight |= item.Shown && (item.P.Flame > .01f || item.P.Lit);
-        if(rests || rpSmoke.Count == 0 && rpStreams.Count == 0 && fizz == 0 && !alight || !CameraPosition(out var camera)) { overlay.Hide(OverlayLayer.Smoke); return; }
+        if(rests || rpSmoke.Count == 0 && rpStreams.Count == 0 && fizz == 0 && !alight && !RpSoapAny || !CameraPosition(out var camera)) { overlay.Hide(OverlayLayer.Smoke); return; }
         var now = Environment.TickCount64;
         if(!GhostHostReady(now, PictureFor.Effect)) return;
         var puffs = rpSmokeSpare[rpSmokeTurn = (rpSmokeTurn + 1) % rpSmokeSpare.Length];
         var anchor = rpSmoke.Count > 0 ? rpSmoke[0].At : rpStreams.Count > 0 ? rpStreams[0].At : camera;
         var n = 0;
-        foreach(var stream in rpStreams) puffs[n++] = stream with { At = stream.At - anchor };
+        foreach(var stream in rpStreams) if(n < SmokeMost) puffs[n++] = stream with { At = stream.At - anchor };
         foreach(var item in rpItems.Values) if(rpSmokers.TryGetValue(item.P.Id, out var from)) foreach(var b in from.Fizz) {
             if(n >= SmokeMost) break;
             var at = item.DrawnAt + Vector3.Transform((b.At - item.P.Rig.Anchor) * item.P.Size, item.DrawnTurn);
@@ -272,7 +274,8 @@ public sealed partial class Plugin {
         if(alight) foreach(var item in rpItems.Values) {
             var p = item.P;
             if(!item.Shown || n > SmokeMost - 4 || p.Flame <= .01f && !p.Lit) continue;
-            var tip = item.DrawnAt + Vector3.Transform((new Vector3(p.Rig.Tip) - p.Rig.Anchor) * p.Size, item.DrawnTurn);
+            // (where it burns: down to where a cigarette's got to, the coals of a hookah - that has no tip)
+            var tip = item.DrawnAt + Vector3.Transform((PropScene.CatchAt(p) - p.Rig.Anchor) * p.Size, item.DrawnTurn);
             if(n == 0 && rpSmoke.Count == 0) anchor = tip;
             var view = SafeNormal(camera - tip, Vector3.UnitZ);
             if(p.Flame > .01f && p.Rig.Jet.Length == 3) {
@@ -291,7 +294,7 @@ public sealed partial class Plugin {
                 puffs[n++] = new SmokePuff { At = tip - anchor, Size = .0165f * p.Size * (.55f + .45f * p.Flame) * (1 + .04f * MathF.Sin(rpSmokeTime * 17)), Thick = p.Flame, Turn = Math.Clamp(-1.6f * Vector3.Dot(went, across), -.9f, .9f), Own = p.Id % 50, Stretch = 1, Light = 1, Hot = 1 };
                 puffs[n++] = new SmokePuff { At = tip + Vector3.UnitY * (.018f * p.Size) + view * .012f - anchor, Size = .135f * p.Size, Thick = .50f * p.Flame * flicker, Stretch = 1, Light = 1, Hot = 2 };
             }
-            if(p.Lit) puffs[n++] = new SmokePuff { At = tip + view * (.004f * p.Size) - anchor, Size = .010f * p.Size, Thick = (.34f + .32f * p.Action) * (1 + .10f * MathF.Sin(rpSmokeTime * 5 + p.Id)), Stretch = 1, Light = 1, Hot = 2 };
+            if(p.Lit) puffs[n++] = new SmokePuff { At = tip + view * (.004f * p.Size) - anchor, Size = (p.Rig.Kind == "hookah" ? .026f : .010f) * p.Size, Thick = (.34f + .32f * p.Action) * (1 + .10f * MathF.Sin(rpSmokeTime * 5 + p.Id)), Stretch = 1, Light = 1, Hot = 2 };
         }
         foreach(ref var s in System.Runtime.InteropServices.CollectionsMarshal.AsSpan(rpSmoke)) {
             if(n >= SmokeMost) break;
@@ -300,6 +303,7 @@ public sealed partial class Plugin {
             var (turned, stretch) = RpDrawnOut(s, camera, size);
             puffs[n++] = new SmokePuff { At = s.At - anchor, Size = size, Thick = thick, Turn = turned, Tile = s.Tile, Own = s.Own, Stretch = stretch, Light = s.Light, Hot = s.Hot };
         }
+        if(config.RpSmoke) n = RpSoapDrawn(puffs, n, anchor);
         var view_ = OverlayView();
         RpSmokeScreens = viewSize.X < 1 ? 8 : RpSmokeScreensFor(viewSize);
         if(view_ is { } through) n = RpSmokeFits(puffs, n, anchor, through);

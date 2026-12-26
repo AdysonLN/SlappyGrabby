@@ -131,7 +131,10 @@ public sealed partial class Plugin {
         // (the second, "additive" pass: what it adds - your both-mouse-buttons walk, it seems - is seen against what it had before)
         float preLeft = *sumLeft, preForward = *sumForward, preTurn = *sumTurnLeft;
         walkHook.Original?.Invoke(self, sumLeft, sumForward, sumTurnLeft, haveBackwardOrStrafe, a6, bAdditiveUnk);
-        if(!config.Enabled || walkRetry.Rests(clock.Elapsed.TotalSeconds)) return;
+        if(!config.Enabled) return;
+        // (passed out: nobody walks, whatever it is they press)
+        if(OutNow) { *sumLeft = 0; *sumForward = 0; *sumTurnLeft = 0; return; }
+        if(walkRetry.Rests(clock.Elapsed.TotalSeconds)) return;
         try {
             // (on a pair's leash: you don't move yourself - auto-run / the mouse walk's pass undone too)
             if(bAdditiveUnk != 0 && (leashedByPair || carriedLocked)) { *sumLeft = preLeft; *sumForward = preForward; *sumTurnLeft = preTurn; return; }

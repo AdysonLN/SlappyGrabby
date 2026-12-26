@@ -192,8 +192,6 @@ public sealed partial class Plugin {
     private void UpdateFightAsk(double now) {
         if(fightAsking.Length == 0) return;
         if(!remotes.TryGetValue(fightAsking, out var remote) || remote.Owner == 0 || now - fightAskedAt > 30 || !remote.Fight.In) { fightAsking = string.Empty; return; }
-        // (one question at a time: hands, the leash, undressing - then this)
-        if(handsAsking.Length > 0 || leashAsking.Length > 0 || undressAsking != null) return;
         var name = NameOf(remote.Owner);
         var message = "wants to fight you.";
         var answer = ConsentPrompt("fight", remote, name, message);

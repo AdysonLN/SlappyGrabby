@@ -5,7 +5,7 @@
 		<Authors>CandyApple</Authors>
 		<Product>Slappy &amp; Grabby</Product>
 		<Title>Slappy &amp; Grabby</Title>
-		<Version>0.1.1885</Version>
+		<Version>0.1.1933</Version>
 		<VersionComponents>3</VersionComponents>
 
 		<TargetFramework>net10.0-windows</TargetFramework>
@@ -80,6 +80,8 @@
 		<EmbeddedResource Include="LeashFiles\*" LogicalName="GrabbySlappy.Leash.%(Filename)%(Extension)"/>
 		<!-- (beside the dll, not in it: what's in it is in memory all the time) -->
 		<None Include="RpProps\*.zip" Link="GrabbySlappy.RpProps.zip" CopyToOutputDirectory="PreserveNewest"/>
+		<!-- (what drink does to the sound, native: the game's own sound can't wait for .NET. RpHearing.cs, Ears\SlappyEars.c) -->
+		<None Include="Ears\SlappyEars.dll" Link="SlappyEars.dll" CopyToOutputDirectory="PreserveNewest"/>
 		<EmbeddedResource Include="PropUi\*.png" LogicalName="GrabbySlappy.Ui.%(Filename).png"/>
 		<EmbeddedResource Include="HeartUi\*.png" LogicalName="GrabbySlappy.Ui.%(Filename).png"/>
 	</ItemGroup>

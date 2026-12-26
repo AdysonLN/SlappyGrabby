@@ -19,7 +19,9 @@ public sealed partial class PropScene
 
     public bool SetPose(long actor,long id,int pose)
     {
-        if(!items.TryGetValue(id,out var p)||p.Owner!=actor||p.Rig.Kind!="smoke"||pose<0||pose>=SmokePoses)return false;
+        if(!items.TryGetValue(id,out var p)||p.Owner!=actor||p.Rig.Kind is not ("smoke" or "purse" or "pistol" or "dumbbell" or "fan" or "towel" or "book" or "bubbles" or "ball" or "dart" or "hoop" or "dartboard" or "drink")||pose<0||pose>=(p.Rig.Kind=="purse"?BagPoses(p.Rig):p.Rig.Kind=="pistol"?PistolPoses.Length:Fixture(p.Rig.Kind)?PlayPoses(p.Rig.Kind):Gym(p)?GymPoses(p.Rig.Kind):SmokePoses))return false;
+        if(Gym(p)&&p.Pose!=pose)GymPosed(p);else if(p.Rig.Kind=="purse"&&p.Pose!=pose){if(pose==OnStrap&&!Slings(p.Rig))return false;BagPosed(p,pose);}
+        if(p.Rig.Kind=="drink"&&pose>0&&(pose>2||TopHold.Of(p.Type,p.Rig)==null))return false;
         p.Pose=pose;return true;
     }
     public bool SetLips(long actor,long id,float lips)
@@ -62,7 +64,7 @@ public sealed partial class PropScene
     }
     // One in the lips, turned so: through the middle of them, its end a little further in.
     Pose Between(Prop p,Pose m,Quaternion q,Vector3 over=default)=>
-        AtSocket(p,new Vector3(p.Rig.Mouth),(actors[p.Owner].Seam is var seam&&seam!=default?seam:m.At)+over-m.Axis(Z)*(LipsIn*p.Size)-Vector3.Transform(Z,q)*(LipsDeep*p.Size),q);
+        AtSocket(p,MouthOf(p),(actors[p.Owner].Seam is var seam&&seam!=default?seam:m.At)+over-m.Axis(Z)*(LipsIn*p.Size)-Vector3.Transform(Z,q)*(LipsDeep*p.Size),q);
     // Lips parting for one on its way, closing on it; open again as it's taken from them. (in: how long till it's there; out: since it's leaving)
     static float Parted(Prop p,float till,float leaving)=>
         p.Thick*(Ease((.42f-till)/.24f)*(1.30f-.30f*Ease((.06f-till)/.16f)))*(1+.40f*Ease(leaving/.12f))*(1-Ease((leaving-.16f)/.26f));
@@ -239,7 +241,7 @@ public sealed partial class PropScene
                 float bring=p.ByHand?SmokeThere:.62f;const float over=3.75f;
                 float v=age-(lips?0:bring);
                 // (a cigar takes its time: turned in the flame, drawn on again and again. A match: the flame it's got)
-                bool cigar=p.Rig.Burns.Length==3,match=t.Rig.Kind=="match";float glows=1;
+                bool cigar=Fat(p.Rig),match=t.Rig.Kind=="match";float glows=1;
                 if(cigar&&v>1.72f){float more=MathF.Min(v-1.72f,2.1f);glows=1-.62f*(.5f-.5f*MathF.Cos(more*2*MathF.PI/1.05f));v-=more;}
                 var held=p.Grip;
                 p.Lipped=p.ByHand&&p.Side!=null;p.AtLips=p.Lipped&&v<2.55f;

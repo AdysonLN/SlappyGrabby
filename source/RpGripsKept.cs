@@ -66,6 +66,11 @@ public sealed partial class Plugin {
     internal static RpGripped RpGripPlain(in RpHow how, RpHandForm hand, float palm, float size, float spot) {
         if(how.Kind is RpHoldKind.Cup or RpHoldKind.Palm or RpHoldKind.Cradle) return RpOnPalm(how, hand, spot * size / palm);
         var radius = how.Radius * size / palm;
+        // (a ball, a book: against the open hand)
+        if(how.Kind is RpHoldKind.Ball or RpHoldKind.Tip or RpHoldKind.Book) {
+            var open = how is { Kind: RpHoldKind.Book, Pose: 2 };
+            return RpOnPalm(how, hand, 0) with { At = new Vector3(.9f, .155f + radius, 0), Axis = open ? Vector3.UnitX : Vector3.UnitZ, Side = open ? Vector3.UnitZ : Vector3.UnitY };
+        }
         var place = GripPlaceAt(false, Math.Clamp(2 * radius / 2.11f, .03f, 4f));   // (as RpWrap's)
         var axis = how.Upended ? -Vector3.UnitZ : Vector3.UnitZ;
         return RpShield(how, size / palm) with { At = new Vector3(place[0], place[1] + radius, 0), Axis = axis, Side = RpAcross(axis, Vector3.UnitY, Vector3.UnitX) };
@@ -92,9 +97,17 @@ public sealed partial class Plugin {
         var palm = arm.HandLength * scale;
         var spot = p.Rig.Anchor.Z;
         bool Has(RpHow how) => RpGripReady(how, form, palm, p.Size, spot);
-        if(p.Rig.Kind != "smoke") return Has(RpHowOf(p)) & Has(RpNearNeck(p, RpHowOf(p), arm.Length * scale).How);
+        if(p.Rig.Kind != "smoke") {
+            var round = p.Grasp > 0 || p.Pose > 0 ? RpHowOf(p.Type, p.Rig) : RpHowOf(p);
+            var all = Has(RpHowOf(p)) & Has(round) & Has(RpNearNeck(p, round, arm.Length * scale).How);
+            // (by its top: there too, once it's in the hand)
+            if(all && arm.Weight >= 1 && p.Rig.Kind == "drink" && p.AsGripped == null && TopHold.Of(p.Type, p.Rig) != null) for(var pose = 1; pose < 3; pose++) if(pose != p.Grasp) Has(RpTopHow(p) with { Pose = pose });
+            // (still in its six: by its neck first)
+            if(p.Pack != null && RpNeckHow(p) is { } neck) all &= Has(neck);
+            return all;
+        }
         var plain = RpHowOf(p.Type, p.Rig);
-        var ready = true;
+        var ready = p.Out == 0 || Has(RpOutHow(p));
         void Pose(int pose) {
             var how = pose is 2 or 4 ? plain with { Kind = RpHoldKind.Dart, Pose = pose } : plain with { Pose = pose };
             var (held, lips) = RpSmokeHolds(how, pose);
@@ -105,6 +118,7 @@ public sealed partial class Plugin {
         if(p.Pack != null || p.Goal != null) ready &= Has(RpPluckOf(plain));
         // (the rest once it's in the hand)
         if(ready && arm.Weight >= 1) for(var pose = 0; pose < PropScene.SmokePoses; pose++) if(pose != p.Pose) Pose(pose);
+        if(ready && arm.Weight >= 1) Has(RpOutHow(p));      // (and to be handed over)
         return ready;
     }
 
@@ -113,6 +127,8 @@ public sealed partial class Plugin {
     /// <summary>How one's held, and how it's held at the lips.</summary>
     internal static (RpHow Held, RpHow Lips) RpSmokeHolds(RpHow how, int pose) {
         var held = pose < 2 ? how with { Pose = 5 + pose } : how;
+        // (deep between them: easy as it's only held, the hand flat to the face once it's there)
+        if(pose == 3) return (how with { Pose = 9 }, held);
         return (held, pose is < 2 or 4 ? how with { Pose = pose == 4 ? 7 : 4 } : held);
     }
     internal static RpHow RpPluckOf(RpHow how) => how with { Kind = RpHoldKind.Dart, Pose = 8 };

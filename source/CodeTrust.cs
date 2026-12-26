@@ -99,6 +99,7 @@ public sealed partial class Plugin {
     private void OnlyRefusals(AutoPairPref p) {
         p.HandsOk &= config.DefHandsOk; p.LeashOk &= config.DefLeashOk; p.CarryOk &= config.DefCarryOk; p.KissOk &= config.DefKissOk;
         p.UndressOk &= config.DefUndressOk; p.DpsOk &= config.DefDpsOk; p.TouchOk &= config.DefTouchOk;
+        p.LewdOk = false;
         if(p.PairEmotes == Settings.EmotePolicy.Allow) p.PairEmotes = null;
         if(p.AnimSync == Settings.EmotePolicy.Allow) p.AnimSync = null;
     }
@@ -108,7 +109,7 @@ public sealed partial class Plugin {
         if(pref.Uid == uid && uid.Length > 0) return pref;
         var other = new AutoPairPref {
             Ident = pref.Ident, Name = pref.Name, Uid = uid, Paused = pref.Paused, PairEmotes = pref.PairEmotes, AnimSync = pref.AnimSync, HandsOk = pref.HandsOk, LeashOk = pref.LeashOk,
-            CarryOk = pref.CarryOk, KissOk = pref.KissOk, UndressOk = pref.UndressOk, DpsOk = pref.DpsOk, TouchOk = pref.TouchOk,
+            CarryOk = pref.CarryOk, KissOk = pref.KissOk, UndressOk = pref.UndressOk, DpsOk = pref.DpsOk, TouchOk = pref.TouchOk, Own = pref.Own, LewdOk = pref.LewdOk,
         };
         OnlyRefusals(other);
         return other;
