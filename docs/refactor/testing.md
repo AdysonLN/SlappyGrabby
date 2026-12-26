@@ -1,6 +1,6 @@
 # Testing
 
-Describes `main` at `0f41bd2`, with upstream's 0.1.1933 in it, `PluginStarts` at `650cb0d`, and `Gone`, `Skeleton`, `SkinKeeper`, `StopAll`, `Background` and `Structure` at `65404e9`, and `PlainMath` at `6467e85`. Where this page and the code differ, the code is right.
+Describes `main` at `0f41bd2`, with upstream's 0.1.1933 in it, `PluginStarts` at `650cb0d`, and `Gone`, `Skeleton`, `SkinKeeper`, `StopAll`, `Background` and `Structure` at `65404e9`, `PlainMath` at `6467e85`, and `PropTake` at `77fbec7`. Where this page and the code differ, the code is right.
 
 Start with [README.md](README.md). Timings and memory numbers: [performance.md](performance.md). What to do when a suite fails after a change: [porting.md, section 7](porting.md#7-what-will-fail-a-suite-and-what-to-do).
 
@@ -19,7 +19,7 @@ Start with [README.md](README.md). Timings and memory numbers: [performance.md](
 
 ## 1. The state in short
 
-- 45 offline suites. All pass on `6467e85`, in a Debug build with 23 warnings; 9 of them came with 0.1.1933. Run the suites before you start.
+- 45 offline suites. All pass on `77fbec7`, in a Debug build with 22 warnings. Run the suites before you start.
 - `tests/Garbage/garbage.txt` says that 204 steps run. The suite only fails when fewer do, so write it again whenever you add one.
 - Five builds were checked in the game, by script: `b897906`, `46ca094`, `c4f2c2b`, `36fe582` and, only for slaps and a part of 3.6, `6aadc4c` (section 8). **Nothing after `6aadc4c` was, so nothing of 0.1.1933 either.**
 - No check with a second player, a real pair or an older version on the other side has been made.
@@ -193,7 +193,7 @@ What to do for each message: [porting.md, section 7](porting.md#7-what-will-fail
 | `Fluids` | Built dll. Floods, sweeping, reading sounds, when our output moves to another device, a stand-in's own model, log lines, and what the built plugin puts first in an export of the support log |
 | `Ice` | A glass's ice (`IceInGlass`): nothing worked out until it is asked for, not settled in the frame, hidden until it is, then lying and moving as if it had been; taken out and back in, a glass turned over, one without ice, unloading. On a made-up glass. How it looks isn't in it |
 | `LeanPreview` | Built dll, on a made-up body and made-up looks. The preview of a hand on an object: arms with nothing to do aren't posed, one on its way down or just put on something is; an arm tried up to a cost; when a look or a spot counts as the same; one hand a frame, the easier one shown, planned anew when you, the mouse or the spot move and hardly at all when nothing does; looked away between the two hands. `-- plans <dll>` prints every plan and the times, to hold two builds against each other. How much a look wavers in the game, clicks and sliding aren't in it |
-| `PropTake` | Built dll, on a made-up body and made-up models. A prop taken in hand: a model's bones found by number, also with two models by turns, without strings made for it; the way round a hand has a thing the same as with every way worked out to its end, 300 made-up holds; the warm-up has tables of plain numbers; 13 takes one after another end in the hand with their model, no frame leaving over 200 KB behind. It holds no times: `-- times <dll>` prints each take's slow frames with what was compiled in them, to hold two builds against each other. It finds `RpKnowBones`, `RpRollFor`, `RpGripped`, `RpHow`, `WarmMethods` and `HandPlaceArm.Try` by name |
+| `PropTake` | Built dll, on a made-up body and made-up models. A prop taken in hand: a model's bones found by number, also with two models by turns, without strings made for it; the way round a hand has a thing the same as with every way worked out to its end, 300 made-up holds; the warm-up has tables of plain numbers; 13 takes one after another end in the hand with their model, no frame leaving over 200 KB behind. It holds no times: `-- times <dll>` prints each take's slow frames with what was compiled in them, to hold two builds against each other. Also what props give off (`Smoke.cs`): ten seconds of smoke, steam, flames, bubbles and pours with chance beginning the same each time, every half second against `smoke.txt`, which the build before the move wrote (`ec566ae`; `-- smoke` writes it anew); smoke turned off; and a drink's colour (`Colour.cs`): what is kept of a prop and that it goes, when a glass gets a new look. Nothing is drawn or heard there, and no colour is put on a real model. It finds `RpKnowBones`, `RpRollFor`, `RpGripped`, `RpHow`, `WarmMethods` and `HandPlaceArm.Try` by name |
 | `Scene` | `Scene`, `DpsLinks` and `SceneFacts` by themselves, no built plugin. Every question against the loop it replaced, on 400 made-up scenes each. What is published isn't changed by what its maker does next, stays the same object while nothing changes, and leaves nothing for the garbage collector then. Stances and posed bones answered as they are at that moment. All five over at once. That each has one maker, and when in the frame it is made, isn't covered |
 | `PlainMath` | Built dll. What the maths everybody calls gives, against `numbers.txt`, which the build before the move wrote (`a46ff31`): angles over a half turn, straight opposite directions, a face turned and mirrored. The reset buttons: those shown are put back, the other's stay, and what is yours alone isn't touched from an actor's. `BodyKind`, `GameCamera`, `Unseen` and the frame's time need the game and aren't in it |
 | `Tumble` | What falls, by itself on a made-up floor and table: a glass pushed off a table ends on the floor, a pair's where they said it does; where something in the air would come to rest; `TumbleWords` there and back, wrong letters and lengths refused |
@@ -432,6 +432,12 @@ Offline only or by reading, but for what section 8 has under `c4f2c2b`, `36fe582
   - It starts; hands, a DPS and faces move at their usual pace, since the frame's time is kept elsewhere.
   - DPS settings, yours and in GPose an actor's: an arrow and a dropdown's **Reset** put back the ones shown, the other's stay. How far a sound is heard (yours alone) isn't touched from an actor's.
   - Somebody behind the camera, then turned to: posed again at once.
+- What props give off, and a drink's colour (6.4c; `27768bf` to `cf6f7e9`):
+  - A cigarette lit, a drag blown out, standing and walking; ash tapped off; a hot cup: thread, breath, sparks and steam as before. No `[props]` warning in the log.
+  - A coloured drink poured into a glass, near and from over 8 m: the stream falls, it is heard, the glass takes the colour as it fills and doesn't blink. A cocktail with layers, and a bag with its four colours changed: the same.
+  - A photo with the camera prop: one flash.
+  - Soap bubbles blown: they float and burst on a wall, a body, a hand.
+  - All props put away with smoke in the air: nothing left hanging, nothing heard.
 - Actors' looks and animations as classes (6.7b; `a5d220c` to `650cb0d`), logging on:
   - **First: a clone of you and an actor from a file:** mods, clothes, body and sizes as before. **Update Look** on the clone after you changed clothes: the new look, no second collection of ours left in Penumbra.
   - **Set Anim** in a modded animation on both, **Free Anim**, set again. **Update Look** while it is set: still in it, with your mod.
