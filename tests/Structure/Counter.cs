@@ -12,9 +12,13 @@ namespace GrabbySlappy.Tests;
 /// <summary>Source as the compiler sees it: its own files (their paths from the source folder on), and all of it together.</summary>
 internal sealed record Seen(CSharpCompilation All, IReadOnlyList<(string Path, SyntaxTree Tree)> Own);
 
+/// <summary>One thing that counts: for which number, whose it is (a class, or a file of Plugin), and where.</summary>
+internal sealed record Place(string Number, string Owner, string Path, int Line, string What);
+
 /// <summary>One number, and which files it comes from.</summary>
-internal sealed record Counted(string Name, IReadOnlyDictionary<string, int> Files) {
-    public int Total => Files.Values.Sum();
+internal sealed record Counted(string Name, IReadOnlyList<Place> Places) {
+    public int Total => Places.Count;
+    public Dictionary<string, int> Files => Places.GroupBy(p => p.Path).ToDictionary(g => g.Key, g => g.Count());
 }
 
 // The numbers that may only fall:
@@ -29,7 +33,16 @@ internal sealed record Counted(string Name, IReadOnlyDictionary<string, int> Fil
 // - casts of an address: a number, void* or byte* cast to a pointer to one of the game's own structs (FFXIVClientStructs)
 // - uses of old.: what a class taken out of Plugin still asks of it, under whatever name it has it
 // - static members of Plugin used outside it: what it asks of the class itself, each time it's named: a field, a property, a method, a const. By the
-//   name alone too (Globals.cs lets every file). Types that stand in Plugin aren't counted
+//   name alone too (Globals.cs lets every file). Types that stand in Plugin aren't counted, nor are Dalamud's services ([PluginService]), the log and the chat line
+// - uses of Plugin by the classes in it: what a window (or another class that stands in Plugin) asks of the plugin it was handed, mostly as "plugin."
+// - fields that aren't private: of a class out of Plugin that keeps something, properties others can set too; what's made once for all (static
+//   readonly) and set only while it's made (init) not. Plain data is on a list in layers.txt
+// - fields used by another class: those of them another class than their own names
+// - the game's structs in windows: lines with one, with a pointer or with "unsafe", in the files and classes of layer 5 and in every window
+// - methods over 300 lines
+// - functions handed to a constructor beyond three: for each constructor those above
+// - ThreadStatic <field>: each by its name, so a new one has to be written down
+// - classes that name a higher layer, circles of two within the features: Layers.cs
 internal static class Counter {
     public static Seen Source(string root) {
         var dir = Path.Combine(root, "source");
@@ -52,65 +65,138 @@ internal static class Counter {
         return new(all, trees.Where(t => !t.Path.StartsWith("obj/") && !t.Path.StartsWith("../")).ToList());
     }
 
-    public static List<Counted> Count(Seen seen) {
-        var plugin = seen.All.GetTypeByMetadataName("GrabbySlappy.Plugin") ?? throw new StructureException("no class GrabbySlappy.Plugin");
-        // (an automatic property's field isn't written anywhere: the property stands for it)
-        var kept = new HashSet<ISymbol>(plugin.GetMembers().Select(ISymbol? (m) => m switch {
-            IFieldSymbol { IsConst: false } f => f.AssociatedSymbol ?? f,
-            IEventSymbol { AddMethod.IsImplicitlyDeclared: true } e => e,
-            _ => null,
-        }).OfType<ISymbol>(), SymbolEqualityComparer.Default);
-        var paths = seen.Own.ToDictionary(o => o.Tree, o => o.Path);
-        string HomeOf(ISymbol s) => s.Locations[0].SourceTree is { } tree && paths.TryGetValue(tree, out var path) ? path : "(made by the compiler)";
-        var names = kept.Select(k => k.Name).ToHashSet();
-        var statics = plugin.GetMembers().Where(m => m.IsStatic && m is not INamedTypeSymbol).Select(m => m.Name).ToHashSet();
-        var shared = new HashSet<ISymbol>(SymbolEqualityComparer.Default);
-        Dictionary<string, int> parts = new(), forwards = new(), hooks = new(), tasks = new(), characters = new(), things = new(), casts = new(), old = new(), asked = new();
+    internal const string OneThread = "ThreadStatic ";
+    internal const int LongMethod = 300, Handed = 3;
 
-        foreach(var (path, tree) in seen.Own) {
-            var model = seen.All.GetSemanticModel(tree);
-            bool part = false;
-            foreach(var node in tree.GetRoot().DescendantNodes()) {
-                switch(node) {
-                    case ClassDeclarationSyntax c when !part && SymbolEqualityComparer.Default.Equals(model.GetDeclaredSymbol(c), plugin): part = true; break;
-                    case CastExpressionSyntax { Type: PointerTypeSyntax } cast when AddressCast(model, cast): Add(casts, path); break;
-                    case MemberAccessExpressionSyntax member when AsksPlugin(model, member.Expression, plugin): Add(old, path); break;
-                    case ConditionalAccessExpressionSyntax member when AsksPlugin(model, member.Expression, plugin): Add(old, path); break;
-                    case SimpleNameSyntax name:
-                        var text = name.Identifier.Text;
-                        if(text.StartsWith("HookFrom")) Add(hooks, path);
-                        if(text is "CreateBattleCharacter" or "DeleteObjectByIndex") Add(characters, path);
-                        if(text is "Create" or "CleanupRender" or "Dtor" && model.GetSymbolInfo(name) is var thing && ((thing.Symbol ?? thing.CandidateSymbols.FirstOrDefault())?.ContainingNamespace?.ToDisplayString().EndsWith("Graphics.Scene") ?? false)) Add(things, path);
-                        if(text == "Run" && model.GetSymbolInfo(name) is var run && (run.Symbol ?? run.CandidateSymbols.FirstOrDefault())?.ContainingType?.ToDisplayString() == "System.Threading.Tasks.Task") Add(tasks, path);
-                        if(statics.Contains(text) && !InPlugin(name) && model.GetSymbolInfo(name) is var its && (its.Symbol ?? its.CandidateSymbols.FirstOrDefault()) is { IsStatic: true } and not INamedTypeSymbol and var known
-                            && SymbolEqualityComparer.Default.Equals(known.ContainingType, plugin)) Add(asked, path);
-                        if(!names.Contains(text)) break;
-                        var info = model.GetSymbolInfo(name);
-                        if((info.Symbol ?? info.CandidateSymbols.FirstOrDefault()) is { } used && kept.Contains(used) && HomeOf(used) != path) shared.Add(used);
-                        break;
-                }
-            }
-            if(part) Add(path.StartsWith("Forward/") ? forwards : parts, path);
-        }
-        Dictionary<string, int> ByHome(IEnumerable<ISymbol> symbols) => symbols.GroupBy(HomeOf).ToDictionary(g => g.Key, g => g.Count());
-        return [
-            new("Plugin fields", ByHome(kept)),
-            new("Plugin fields used in other files", ByHome(shared)),
-            new("partial files", parts),
-            new("partial files in Forward", forwards),
-            new("HookFromAddress", hooks),
-            new("HookFromAddress outside GameHooks.cs", hooks.Where(h => h.Key != "GameHooks.cs").ToDictionary()),
-            new("Task.Run", tasks),
-            new("Task.Run outside Background.cs", tasks.Where(t => t.Key != "Background.cs").ToDictionary()),
-            new("characters made or deleted outside OwnObjectsGame.cs", characters.Where(c => c.Key != "OwnObjectsGame.cs").ToDictionary()),
-            new("things in the world made or destroyed outside OwnObjectsGame.cs", things.Where(t => t.Key != "OwnObjectsGame.cs").ToDictionary()),
-            new("casts of an address", casts),
-            new("uses of old.", old),
-            new("static members of Plugin used outside it", asked),
-        ];
+    private static readonly string[] Numbers = [
+        "Plugin fields", "Plugin fields used in other files", "partial files", "partial files in Forward", "HookFromAddress", "HookFromAddress outside GameHooks.cs", "Task.Run", "Task.Run outside Background.cs",
+        "characters made or deleted outside OwnObjectsGame.cs", "things in the world made or destroyed outside OwnObjectsGame.cs", "casts of an address", "uses of old.", "static members of Plugin used outside it",
+        "uses of Plugin by the classes in it", "fields that aren't private", "fields used by another class", "the game's structs in windows", "methods over 300 lines", "functions handed to a constructor beyond three",
+        Layers.Up, Layers.Circles];
+
+    public static List<Counted> Count(Seen seen, Layers layers) {
+        var plugin = PluginOf(seen);
+        var kept = new HashSet<ISymbol>(plugin.GetMembers().Select(Keeps).OfType<ISymbol>(), SymbolEqualityComparer.Default);
+        var asked = new Asked(seen, layers, plugin, seen.Own.ToDictionary(o => o.Tree, o => o.Path), kept, kept.Select(k => k.Name).ToHashSet(),
+            plugin.GetMembers().Where(m => m.IsStatic && m is not INamedTypeSymbol && !IsService(m)).Select(m => m.Name).ToHashSet());
+        var places = seen.Own.AsParallel().AsOrdered().SelectMany(o => In(asked, o.Path, o.Tree)).ToList();
+        // (a field is counted once, however often it's named)
+        var once = places.ToLookup(p => p.Number is "Plugin fields used in other files" or "fields used by another class");
+        places = [.. once[false], .. once[true].DistinctBy(p => (p.Number, p.What))];
+        places.AddRange(layers.Places(Layers.Uses(seen)));
+        var by = places.ToLookup(p => p.Number);
+        return Numbers.Concat(by.Select(g => g.Key).Where(n => n.StartsWith(OneThread)).Order()).Select(n => new Counted(n, by[n].ToList())).ToList();
     }
 
-    private static void Add(Dictionary<string, int> to, string path) => to[path] = to.GetValueOrDefault(path) + 1;
+    internal static INamedTypeSymbol PluginOf(Seen seen) => seen.All.GetTypeByMetadataName("GrabbySlappy.Plugin") ?? throw new StructureException("no class GrabbySlappy.Plugin");
+    internal static int LineOf(SyntaxNode node) => node.SyntaxTree.GetLineSpan(node.Span).StartLinePosition.Line + 1;
+
+    /// <summary>Whose a place in source is: the outermost class around it, or the file while that's Plugin. Empty: nobody's (a using).</summary>
+    internal static string OwnerOf(SyntaxNode node, string path) => node.AncestorsAndSelf().LastOrDefault(n => n is BaseTypeDeclarationSyntax or DelegateDeclarationSyntax) switch {
+        BaseTypeDeclarationSyntax { Identifier.Text: "Plugin" } => path,
+        BaseTypeDeclarationSyntax type => type.Identifier.Text,
+        DelegateDeclarationSyntax type => type.Identifier.Text,
+        _ => string.Empty,
+    };
+
+    // (an automatic property's field isn't written anywhere: the property stands for it)
+    private static ISymbol? Keeps(ISymbol member) => member switch {
+        IFieldSymbol { IsConst: false } f => f.AssociatedSymbol ?? (f.IsImplicitlyDeclared ? null : f),
+        IEventSymbol { AddMethod.IsImplicitlyDeclared: true } e => e,
+        _ => null,
+    };
+
+    private static bool Private(ISymbol symbol) => symbol.DeclaredAccessibility is Accessibility.Private or Accessibility.NotApplicable;
+
+    /// <summary>Kept by a class out of Plugin, and open to others: a field, or a property they can set.</summary>
+    private static bool Open(ISymbol symbol, INamedTypeSymbol plugin, Layers layers) {
+        if(symbol.ContainingType is not { TypeKind: TypeKind.Class } type || Outermost(type).Equals(plugin, SymbolEqualityComparer.Default) || Private(symbol) || layers.Plain.Contains(FullName(type)) || Hidden(type)) return false;
+        return symbol switch {
+            IFieldSymbol f => !f.IsConst && !f.IsImplicitlyDeclared && !(f.IsStatic && f.IsReadOnly),
+            IPropertySymbol { SetMethod: { IsInitOnly: false } set } p => !Private(set) && type.GetMembers().OfType<IFieldSymbol>().Any(f => SymbolEqualityComparer.Default.Equals(f.AssociatedSymbol, p)),
+            _ => false,
+        };
+    }
+
+    // (inside a private class only the one around it sees them)
+    private static bool Hidden(INamedTypeSymbol type) => type.ContainingType is { } outer && (Private(type) || Hidden(outer));
+
+    internal static INamedTypeSymbol Outermost(INamedTypeSymbol type) { while(type.ContainingType is { } outer) type = outer; return type; }
+    internal static string FullName(INamedTypeSymbol type) => type.ContainingType is { } outer ? $"{FullName(outer)}.{type.Name}" : type.Name;
+
+    /// <summary>What every file is asked with: Plugin, what it keeps, and the names of that and of its statics.</summary>
+    private sealed record Asked(Seen Seen, Layers Layers, INamedTypeSymbol Plugin, IReadOnlyDictionary<SyntaxTree, string> Paths, HashSet<ISymbol> Kept, HashSet<string> Names, HashSet<string> Statics);
+
+    private static List<Place> In(Asked asked, string path, SyntaxTree tree) {
+        var (seen, layers, plugin, paths, kept, names, statics) = asked;
+        var model = seen.All.GetSemanticModel(tree);
+        var places = new List<Place>();
+        void Add(string number, SyntaxNode node, string? what = null) => places.Add(new(number, OwnerOf(node, path), path, LineOf(node), what ?? node.ToString()));
+        // (where it stands, not where it's named)
+        void AddField(string number, ISymbol field) {
+            var at = field.Locations[0];
+            if(at.SourceTree != null && paths.TryGetValue(at.SourceTree, out var home)) places.Add(new(number, OwnerOf(at.SourceTree.GetRoot().FindNode(at.SourceSpan), home), home, at.GetLineSpan().StartLinePosition.Line + 1, $"{FullName(field.ContainingType)}.{field.Name}"));
+        }
+        var windows = new Dictionary<SyntaxNode, bool>();
+        bool InWindow(SyntaxNode node) => layers.Of(OwnerOf(node, path)) == Layers.Edges || node.Ancestors().OfType<ClassDeclarationSyntax>().Any(c => {
+            if(windows.TryGetValue(c, out var known)) return known;
+            for(var type = model.GetDeclaredSymbol(c); type != null; type = type.BaseType) if(type.Name == "Window") return windows[c] = true;
+            return windows[c] = false;
+        });
+        var structs = new HashSet<int>();
+        void Struct(SyntaxNode node) { if(InWindow(node) && structs.Add(LineOf(node))) Add("the game's structs in windows", node); }
+        void Declared(ISymbol? symbol, SyntaxNode node) {
+            if(symbol == null) return;
+            if(SymbolEqualityComparer.Default.Equals(symbol.ContainingType, plugin) && kept.Contains(symbol)) Add("Plugin fields", node, symbol.Name);
+            if(Open(symbol, plugin, layers)) Add("fields that aren't private", node, $"{FullName(symbol.ContainingType)}.{symbol.Name}");
+            if(symbol is IFieldSymbol && symbol.GetAttributes().Any(a => a.AttributeClass?.Name == "ThreadStaticAttribute")) Add($"{OneThread}{FullName(symbol.ContainingType)}.{symbol.Name}", node, symbol.Name);
+        }
+        bool part = false;
+        foreach(var node in tree.GetRoot().DescendantNodes()) {
+            switch(node) {
+                case VariableDeclaratorSyntax { Parent.Parent: BaseFieldDeclarationSyntax }: Declared(model.GetDeclaredSymbol(node), node); break;
+                case PropertyDeclarationSyntax: Declared(model.GetDeclaredSymbol(node), node); break;
+            }
+            if(node is BaseMethodDeclarationSyntax or LocalFunctionStatementSyntax && Lines(node) > LongMethod) Add("methods over 300 lines", node, $"{MethodName(node)}, {Lines(node)} lines");
+            if(node is ParameterListSyntax { Parent: ConstructorDeclarationSyntax or TypeDeclarationSyntax } list)
+                foreach(var one in list.Parameters.Where(p => p.Type != null && model.GetTypeInfo(p.Type).Type is { TypeKind: TypeKind.Delegate }).Skip(Handed)) Add("functions handed to a constructor beyond three", one);
+            if(node is PointerTypeSyntax or UnsafeStatementSyntax || node is MemberAccessExpressionSyntax { RawKind: (int)SyntaxKind.PointerMemberAccessExpression }
+                || node is MemberDeclarationSyntax { Modifiers: var modifiers } and not ClassDeclarationSyntax { Identifier.Text: "Plugin" } && modifiers.Any(SyntaxKind.UnsafeKeyword)) Struct(node);
+            switch(node) {
+                case ClassDeclarationSyntax c when !part && SymbolEqualityComparer.Default.Equals(model.GetDeclaredSymbol(c), plugin): part = true; Add(path.StartsWith("Forward/") ? "partial files in Forward" : "partial files", node, path); break;
+                case CastExpressionSyntax { Type: PointerTypeSyntax } cast when AddressCast(model, cast): Add("casts of an address", node); break;
+                case MemberAccessExpressionSyntax member when AsksPlugin(model, member.Expression, plugin): Add(FromIn(member.Expression) ? "uses of Plugin by the classes in it" : "uses of old.", node); break;
+                case ConditionalAccessExpressionSyntax member when AsksPlugin(model, member.Expression, plugin): Add(FromIn(member.Expression) ? "uses of Plugin by the classes in it" : "uses of old.", node); break;
+                case SimpleNameSyntax name:
+                    var text = name.Identifier.Text;
+                    if(text.StartsWith("HookFrom")) { Add("HookFromAddress", node); if(path != "GameHooks.cs") Add("HookFromAddress outside GameHooks.cs", node); }
+                    if(text is "CreateBattleCharacter" or "DeleteObjectByIndex" && path != "OwnObjectsGame.cs") Add("characters made or deleted outside OwnObjectsGame.cs", node);
+                    if(name.Parent is UsingDirectiveSyntax || name.Ancestors().Any(a => a is UsingDirectiveSyntax)) break;
+                    var info = model.GetSymbolInfo(name);
+                    var used = info.Symbol ?? info.CandidateSymbols.FirstOrDefault();
+                    if(used == null) break;
+                    if(text is "Create" or "CleanupRender" or "Dtor" && path != "OwnObjectsGame.cs" && (used.ContainingNamespace?.ToDisplayString().EndsWith("Graphics.Scene") ?? false)) Add("things in the world made or destroyed outside OwnObjectsGame.cs", node);
+                    if(text == "Run" && used.ContainingType?.ToDisplayString() == "System.Threading.Tasks.Task") { Add("Task.Run", node); if(path != "Background.cs") Add("Task.Run outside Background.cs", node); }
+                    if(used is INamedTypeSymbol or IFieldSymbol or IPropertySymbol or IMethodSymbol && used.ContainingAssembly?.Name == "FFXIVClientStructs") Struct(node);
+                    if(statics.Contains(text) && used is { IsStatic: true } and not INamedTypeSymbol && SymbolEqualityComparer.Default.Equals(used.ContainingType, plugin) && !InPlugin(name)) Add("static members of Plugin used outside it", node);
+                    if(names.Contains(text) && kept.Contains(used) && used.Locations[0].SourceTree != tree) AddField("Plugin fields used in other files", used);
+                    if(used is IFieldSymbol or IPropertySymbol && used.OriginalDefinition is var open && Open(open, plugin, layers) && open.Locations[0].IsInSource
+                        && OwnerOf(name, path) is var here && here != Outermost(open.ContainingType).Name) AddField("fields used by another class", open);
+                    break;
+            }
+        }
+        return places;
+    }
+
+    // (the log and the chat line stand beside Dalamud's in Plugin.cs and are used like them, by nearly every class. Once they have a class of their own the names go from here)
+    private static readonly HashSet<string> LikeServices = ["Log", "LoggingOn", "Say", "ChatQuiet"];
+    internal static bool IsService(ISymbol member) => member.GetAttributes().Any(a => a.AttributeClass?.Name == "PluginServiceAttribute")
+        || member is { IsStatic: true, ContainingType.Name: "Plugin" } && LikeServices.Contains(member.Name);
+
+    private static int Lines(SyntaxNode node) => node.SyntaxTree.GetLineSpan(node.Span) is var span ? span.EndLinePosition.Line - span.StartLinePosition.Line + 1 : 0;
+    private static string MethodName(SyntaxNode node) => node switch {
+        MethodDeclarationSyntax m => m.Identifier.Text, LocalFunctionStatementSyntax l => l.Identifier.Text + " (local)", ConstructorDeclarationSyntax c => c.Identifier.Text + " (constructor)", _ => node.Kind().ToString(),
+    };
 
     private static bool AddressCast(SemanticModel model, CastExpressionSyntax cast) {
         if(model.GetTypeInfo(cast.Type).Type is not IPointerTypeSymbol to) return false;
@@ -124,12 +210,15 @@ internal static class Counter {
         };
     }
 
-    // (inside Plugin its windows hold it as "plugin": they're still a part of it, so those don't count until they're taken out)
     private static bool AsksPlugin(SemanticModel model, ExpressionSyntax asked, INamedTypeSymbol plugin) {
         while(asked is ParenthesizedExpressionSyntax or PostfixUnaryExpressionSyntax) asked = asked is ParenthesizedExpressionSyntax p ? p.Expression : ((PostfixUnaryExpressionSyntax)asked).Operand;
-        if(asked is ThisExpressionSyntax || (asked is not IdentifierNameSyntax { Identifier.Text: "old" } && InPlugin(asked))) return false;
+        // (Plugin's own code asking itself isn't asking)
+        if(asked is ThisExpressionSyntax || (asked is not IdentifierNameSyntax { Identifier.Text: "old" } && InPlugin(asked) && !FromIn(asked))) return false;
         return model.GetSymbolInfo(asked).Symbol is not INamedTypeSymbol && SymbolEqualityComparer.Default.Equals(model.GetTypeInfo(asked).Type, plugin);
     }
+
+    // (a class that stands in Plugin asks it: that's its own number, until it's taken out. As "old" it counts with those that are out already)
+    private static bool FromIn(ExpressionSyntax asked) => asked is not IdentifierNameSyntax { Identifier.Text: "old" } && InPlugin(asked) && asked.Ancestors().OfType<BaseTypeDeclarationSyntax>().Count() > 1;
 
     internal static bool InPlugin(SyntaxNode node) => node.AncestorsAndSelf().OfType<BaseTypeDeclarationSyntax>().LastOrDefault()?.Identifier.Text == "Plugin";
 
@@ -143,26 +232,42 @@ internal static class Counter {
         foreach(var (name, count) in counts)
             yield return !limits.TryGetValue(name, out var limit) ? (name, false, $"{count}, but limits.txt has no number for it")
                 : (name, count <= limit, count > limit ? $"{count}, {count - limit} more than the {limit} it may have" : count < limit ? $"{count}, below its limit of {limit}: write it down with \"lower\"" : $"{count}");
-        foreach(var name in limits.Keys.Where(n => !counts.ContainsKey(n))) yield return (name, false, "in limits.txt, but nothing counts it");
+        foreach(var name in limits.Keys.Where(n => !counts.ContainsKey(n)))
+            yield return name.StartsWith(OneThread) ? (name, true, "gone, below its limit: take it off with \"lower\"") : (name, false, "in limits.txt, but nothing counts it");
     }
 
     public static List<string> Lowered(IEnumerable<string> lines, IReadOnlyDictionary<string, int> counts) =>
-        lines.Select(line => LimitIn(line) is { } l && counts.TryGetValue(l.Name, out var count) && count < l.Limit ? $"{l.Name}: {count}" : line).ToList();
+        lines.Where(line => !(LimitIn(line) is { } gone && gone.Name.StartsWith(OneThread) && !counts.ContainsKey(gone.Name)))
+            .Select(line => LimitIn(line) is { } l && counts.TryGetValue(l.Name, out var count) && count < l.Limit ? $"{l.Name}: {count}" : line).ToList();
 
-    public static void Report(Seen seen) {
+    public static void Report(Seen seen, Layers layers) {
         Console.WriteLine($"{seen.Own.Count} files, {seen.Own.Sum(o => o.Tree.GetText().Lines.Count)} lines");
-        foreach(var counted in Count(seen)) {
-            Console.WriteLine($"\n{counted.Name}: {counted.Total} in {counted.Files.Count} files");
-            foreach(var (path, count) in counted.Files.OrderByDescending(f => f.Value).ThenBy(f => f.Key).Take(20)) Console.WriteLine($"  {count,5}  {path}");
+        var counts = Count(seen, layers);
+        foreach(var counted in counts) {
+            var files = counted.Files;
+            Console.WriteLine($"\n{counted.Name}: {counted.Total} in {files.Count} files");
+            foreach(var (path, count) in files.OrderByDescending(f => f.Value).ThenBy(f => f.Key).Take(20)) Console.WriteLine($"  {count,5}  {path}");
         }
-        var methods = seen.Own.SelectMany(o => o.Tree.GetRoot().DescendantNodes().Where(n => n is BaseMethodDeclarationSyntax or LocalFunctionStatementSyntax).Select(n => {
-            var span = o.Tree.GetLineSpan(n.Span);
-            var name = n switch { MethodDeclarationSyntax m => m.Identifier.Text, LocalFunctionStatementSyntax l => l.Identifier.Text + " (local)", ConstructorDeclarationSyntax c => c.Identifier.Text + " (constructor)", _ => n.Kind().ToString() };
-            return (Name: name, At: $"{o.Path}:{span.StartLinePosition.Line + 1}", Lines: span.EndLinePosition.Line - span.StartLinePosition.Line + 1);
-        })).OrderByDescending(m => m.Lines).ToList();
-        Console.WriteLine($"\n{methods.Count} methods, {methods.Count(m => m.Lines > 100)} over 100 lines, {methods.Count(m => m.Lines > 200)} over 200, {methods.Count(m => m.Lines > 300)} over 300");
+        Console.WriteLine("\nby class, or by file while it's a part of Plugin (\"report <name>\" shows where)");
+        foreach(var owner in counts.SelectMany(c => c.Places).GroupBy(p => p.Owner).OrderBy(g => g.Key))
+            Console.WriteLine($"  {owner.Key}: {string.Join(", ", owner.GroupBy(p => p.Number).Select(g => $"{g.Key} {g.Count()}"))}");
+        layers.Report(Layers.Uses(seen));
+        var methods = seen.Own.SelectMany(o => o.Tree.GetRoot().DescendantNodes().Where(n => n is BaseMethodDeclarationSyntax or LocalFunctionStatementSyntax)
+            .Select(n => (Name: MethodName(n), At: $"{o.Path}:{LineOf(n)}", Lines: Lines(n)))).OrderByDescending(m => m.Lines).ToList();
+        Console.WriteLine($"\n{methods.Count} methods, {methods.Count(m => m.Lines > 100)} over 100 lines, {methods.Count(m => m.Lines > 200)} over 200, {methods.Count(m => m.Lines > LongMethod)} over {LongMethod}");
         foreach(var m in methods.Take(40)) Console.WriteLine($"  {m.Lines,5}  {m.Name}  {m.At}");
         Console.WriteLine("\nlongest files");
         foreach(var (path, tree) in seen.Own.OrderByDescending(o => o.Tree.GetText().Lines.Count).Take(10)) Console.WriteLine($"  {tree.GetText().Lines.Count,5}  {path}");
+    }
+
+    /// <summary>All of one class, or of one file with everything in it.</summary>
+    public static bool ReportOf(Seen seen, Layers layers, string name) {
+        var owners = seen.Own.Where(o => o.Path == name || o.Path == name + ".cs").SelectMany(o => o.Tree.GetRoot().DescendantNodes().OfType<BaseTypeDeclarationSyntax>().Select(t => OwnerOf(t, o.Path))).Append(name).ToHashSet();
+        var mine = Count(seen, layers).Select(c => (c.Name, Places: c.Places.Where(p => owners.Contains(p.Owner)).ToList())).Where(c => c.Places.Count > 0).ToList();
+        foreach(var (number, places) in mine) {
+            Console.WriteLine($"\n{number}: {places.Count}");
+            foreach(var p in places) Console.WriteLine($"  {p.Path}:{p.Line}  {p.What.Split('\n')[0].Trim()}");
+        }
+        return layers.ReportOf(Layers.Uses(seen), owners) || mine.Count > 0;
     }
 }

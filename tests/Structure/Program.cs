@@ -9,9 +9,11 @@ namespace GrabbySlappy.Tests;
 
 // How source is built up, held by numbers, and whether a move was only a move. No game needed.
 //   dotnet run --project tests/Structure                      its own checks, then source against limits.txt: fails when a number is above its limit,
+//                                                             against layers.txt: when a class has no layer in it,
 //                                                             and against byaddress.txt: when something's kept by an address and nobody drops it
 //   dotnet run --project tests/Structure -- lower             writes the numbers that fell into limits.txt
-//   dotnet run --project tests/Structure -- report            the numbers file by file, the longest methods and files
+//   dotnet run --project tests/Structure -- report            the numbers file by file and class by class, who names whom, the longest methods and files
+//   dotnet run --project tests/Structure -- report <name>     one class's, or one file's, and where: what's left to do there
 //   dotnet run --project tests/Structure -- keyed             what's kept by an address, and which of it is dropped with who was there
 //   dotnet run --project tests/Structure -- moved             what isn't committed, against the last commit
 //   dotnet run --project tests/Structure -- moved <commit>    that commit, against the one before it
@@ -31,21 +33,27 @@ internal static class Program {
         var limits = Path.Combine(Here(), "limits.txt");
         var root = Path.GetFullPath(Path.Combine(Here(), "..", ".."));
         try {
+            var layers = Layers.Read(File.ReadAllLines(Path.Combine(Here(), "layers.txt")));
             switch(args) {
                 case []:
                     Samples.Run();
                     var source = Counter.Source(root);
-                    var counts = Counter.Count(source).ToDictionary(c => c.Name, c => c.Total);
+                    foreach(var (what, ok, saw) in layers.Against(source)) Check(what, ok, saw);
+                    var counts = Counter.Count(source, layers).ToDictionary(c => c.Name, c => c.Total);
                     foreach(var (what, ok, saw) in Counter.Against(File.ReadAllLines(limits), counts)) Check(what, ok, saw);
                     foreach(var (what, ok, saw) in Keyed.Against(File.ReadAllLines(Path.Combine(Here(), "byaddress.txt")), Keyed.All(source))) Check(what, ok, saw);
                     Console.WriteLine(failed == 0 ? "all ok" : $"{failed} failed");
                     return failed == 0 ? 0 : 1;
                 case ["lower"]:
-                    File.WriteAllLines(limits, Counter.Lowered(File.ReadAllLines(limits), Counter.Count(Counter.Source(root)).ToDictionary(c => c.Name, c => c.Total)));
+                    File.WriteAllLines(limits, Counter.Lowered(File.ReadAllLines(limits), Counter.Count(Counter.Source(root), layers).ToDictionary(c => c.Name, c => c.Total)));
                     return 0;
                 case ["report"]:
-                    Counter.Report(Counter.Source(root));
+                    Counter.Report(Counter.Source(root), layers);
                     return 0;
+                case ["report", var name]:
+                    if(Counter.ReportOf(Counter.Source(root), layers, name)) return 0;
+                    Console.Error.WriteLine($"nothing is counted of {name}, and layers.txt doesn't know it");
+                    return 2;
                 case ["keyed"]:
                     foreach(var k in Keyed.All(Counter.Source(root))) Console.WriteLine($"{(k.Made ? "dropped" : "       ")} {k.Path}:{k.Line} {k.Name} {k.Type}");
                     return 0;
@@ -53,7 +61,7 @@ internal static class Program {
                 case ["moved", var commit]: return Moves(root, commit + "~1", commit);
                 case ["moved", var a, var b]: return Moves(root, a, b);
                 default:
-                    Console.Error.WriteLine("nothing, lower, report, keyed, moved, moved <commit> or moved <a> <b>");
+                    Console.Error.WriteLine("nothing, lower, report, report <name>, keyed, moved, moved <commit> or moved <a> <b>");
                     return 2;
             }
         } catch(StructureException e) {

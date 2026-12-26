@@ -31,7 +31,8 @@ internal static class Samples {
         }
         """;
 
-    private static Dictionary<string, int> Counts(params (string Path, string Text)[] files) => Counter.Count(Compiled(files)).ToDictionary(c => c.Name, c => c.Total);
+    private static Dictionary<string, int> Counts(params (string Path, string Text)[] files) => In([], files);
+    private static Dictionary<string, int> In(string[] layers, params (string Path, string Text)[] files) => Counter.Count(Compiled(files), Layers.Read(layers)).ToDictionary(c => c.Name, c => c.Total);
 
     private static Seen Compiled(params (string Path, string Text)[] files) {
         var here = Path.GetDirectoryName(typeof(object).Assembly.Location)!;
@@ -48,8 +49,93 @@ internal static class Samples {
 
     public static void Run() {
         Count();
+        Owners();
+        Layered();
         Kept();
         Move();
+    }
+
+    // (each rule: what breaks it, and beside it what looks alike and doesn't)
+    private static void Owners() {
+        void Is(string what, string number, int count, string text, params string[] layers) {
+            var saw = In(layers, ("More.cs", "using System; namespace GrabbySlappy; public sealed partial class Plugin { internal int holds; private int Asked() => this.holds + holds; }\n" + text)).GetValueOrDefault(number);
+            Program.Check($"{what}: {count}", saw == count, saw);
+        }
+        const string within = "uses of Plugin by the classes in it", open = "fields that aren't private", other = "fields used by another class", structs = "the game's structs in windows", handed = "functions handed to a constructor beyond three";
+        Is("a window in Plugin that asks it, by \"plugin.\" and by \"?.\"", within, 2, "public sealed partial class Plugin { class Window(Plugin plugin) { int A => plugin.holds; int? B => plugin?.holds; } }");
+        Is("...Plugin asking itself, and a class that's out", within, 0, "class Out(Plugin plugin) { int A => plugin.holds; }");
+        Is("...that one is a use of old.", "uses of old.", 1, "class Out(Plugin plugin) { int A => plugin.holds; }");
+
+        Is("a service of Dalamud's and the log aren't what's meant by a static of Plugin's", "static members of Plugin used outside it", 1, """
+            class PluginServiceAttribute : Attribute { }
+            public sealed partial class Plugin { [PluginService] internal static string Chat { get; set; } = ""; internal static int Log; internal static int Far() => 1; }
+            class Out { int A => Plugin.Chat.Length + Plugin.Log + Plugin.Far(); }
+            """);
+
+        Is("fields and properties others can set", open, 4, "class Out { internal int A; public readonly int B; protected int C; internal int D { get; set; } }");
+        Is("...private ones, consts, what's made once for all, what's only asked or set once", open, 0,
+            "class Out { private int a; int b; internal const int C = 1; internal static readonly int D = 1; internal int E { get; private set; } internal int F => a + b; internal int G { get; init; } internal int H { get => a; set => a = value; } } struct Data { internal int A; }");
+        Is("...in Plugin, in a class only its own can see", open, 0, "public sealed partial class Plugin { internal class In { internal int A; } } class Out { private class In { internal int A; } }");
+        Is("...on the list of plain data", open, 1, "class Data { internal int A; internal class In { internal int B; } }", "plain data, for a test:", "  Data");
+
+        Is("a field another class uses, twice: once", other, 1, "class Out { internal int A, B; int C => B; } class More { int Of(Out o) => o.A + o.A; }");
+        Is("...Plugin using it", other, 1, "class Out { internal int A; } public sealed partial class Plugin { int Of(Out o) => o.A; }");
+        Is("...a class in it using it, and what's only asked", other, 0, "class Out { internal int A; internal int B => A; class In { int Of(Out o) => o.A; } } class More { int Of(Out o) => o.B; }");
+
+        Is("one kept for each thread, by its name", "ThreadStatic Out.one", 1, "class Out { [ThreadStatic] private static int one; }");
+        Is("...one for all of them isn't", "ThreadStatic Out.one", 0, "class Out { private static int one; }");
+
+        const string game = "{ unsafe int Of(nint who) { var one = (FFXIVClientStructs.GameObject*)who;\n return one->Index; } }";
+        Is("the game's structs in a window, by lines", structs, 2, "class Window { } class Out : Window " + game);
+        Is("...in a class of layer 5", structs, 2, "class Out " + game, "5 Edges:", "  Out");
+        Is("...in a file of it that's still a part of Plugin", structs, 2, "public sealed unsafe partial class Plugin " + game, "5 Edges, not yet:", "  More.cs");
+        Is("...in a feature, and a window without them", structs, 0, "class Window { } class Pane : Window { int Of() => 1; } class Out " + game, "4 Features:", "  Out");
+
+        string Long(int lines) => $"class Out {{ void Of() {{{new string('\n', lines - 1)}}} }}";
+        Is("a method of 301 lines", "methods over 300 lines", 1, Long(301));
+        Is("...of 300", "methods over 300 lines", 0, Long(300));
+
+        Is("five functions handed to a constructor, in both ways to write one", handed, 4, "class Out(Action a, Action b, Func<int> c, Action d, Func<int> e); class Old { Old(Action a, Action b, Func<int> c, Action d, Action<int> e) { } }");
+        Is("...three, others beside them, and a method's five", handed, 0, "class Out(Action a, int x, Action b, Func<int> c, string y) { void Of(Action a, Action b, Action c, Action d, Action e) { } }");
+
+        string[] limits = ["ThreadStatic Out.one: 1", "ThreadStatic Out.gone: 1"];
+        var counts = new Dictionary<string, int> { ["ThreadStatic Out.one"] = 1, ["ThreadStatic Out.two"] = 1 };
+        Program.Check("a new one by its name fails, one that's gone doesn't", string.Join(" ", Counter.Against(limits, counts).Where(c => !c.Ok).Select(c => c.What)) == "ThreadStatic Out.two");
+        Program.Check("...lower takes that one off", Counter.Lowered(limits, counts).SequenceEqual(["ThreadStatic Out.one: 1"]));
+    }
+
+    private static void Layered() {
+        const string source = """
+            namespace GrabbySlappy;
+            class Low { internal static int Of() => 1; }
+            class Middle { int A => Low.Of(); }
+            class One { internal static int Of() => 1; Two? two; int A => Low.Of(); }
+            class Two { int A => One.Of(); }
+            class Three { int A => One.Of(); }
+            """;
+        const string part = "namespace GrabbySlappy; public sealed partial class Plugin { internal static int Far() => 1; internal enum Kind { A } }";
+        string[] list = ["# a comment", "1 Base:", "  Low", "3 Body:", "  Middle", "4 Features:", "  One Two", "  Three", "4 Features, not yet:", "  Hands.cs", "6 Plugin:", "  Plugin"];
+        string Up(string more) => string.Join(" / ", Counter.Count(Compiled(("Hands.cs", part), ("More.cs", source + more)), Layers.Read([.. list, "3 Body:", "  New"])).Single(c => c.Name == Layers.Up).Places.Select(p => p.What));
+        void Says(string what, string more, string says) => Program.Check(what, Up(more) == says, Up(more));
+        Says("names of the same layer and of lower ones: nothing", "class New { Middle? m; int A => Low.Of(); }", "");
+        Says("a type of a higher one, twice: once", "class New { One? a, b; One? c; }", "New (3) names One (4): One");
+        Says("...a method, by the class's own name", "class New { int A => One.Of(); }", "New (3) names One (4): One, Of");
+        Says("...an argument that's called like one", "class New { int A(int One) => One; }", "");
+        Says("...a type that stands in Plugin: its file's layer", "class New { Plugin.Kind kind; }", "New (3) names Hands.cs (4): Kind");
+        Says("...a static of Plugin's", "class New { int A => Plugin.Far(); }", "New (3) names Hands.cs (4): Far");
+        Says("...Plugin itself", "class New { Plugin? old; }", "New (3) names Plugin (6): Plugin");
+        Says("what's still in Plugin has nothing to keep yet", "class New { } public sealed partial class Plugin { Plugin? itself; }", "");
+
+        var circles = Counter.Count(Compiled(("Hands.cs", part), ("More.cs", source)), Layers.Read(list)).Single(c => c.Name == Layers.Circles).Places;
+        Program.Check("two features that name each other are a circle, one that only names isn't", circles.Count == 1 && circles[0].What.StartsWith("One (4) names Two (4)"), string.Join(" / ", circles.Select(c => c.What)));
+
+        string Wrong(params string[] lines) => string.Join(" / ", Layers.Read(lines).Against(Compiled(("Hands.cs", part), ("More.cs", source))).Where(c => !c.Ok && c.What != "every class has its layer").Select(c => c.Saw));
+        void Listed(string what, string says, params string[] lines) => Program.Check(what, Wrong(lines) == says, Wrong(lines));
+        Listed("all of them listed: passes", "", list);
+        Listed("a class without a layer: said", "Low (More.cs)", [.. list.Where(l => !l.Contains("Low"))]);
+        Listed("a file of Plugin's without one: said", "Hands.cs", [.. list.Where(l => !l.Contains("Hands"))]);
+        Listed("a class that's gone, a file that's no part of Plugin any more, plain data that's gone", "Gone / More.cs / Data", [.. list, "4 Features, not yet:", "  More.cs", "1 Base:", "  Gone", "plain data, saved:", "  Data"]);
+        Listed("one listed twice, a class among the files, a layer there isn't", "Low / Stray / 7 Sky: / Stray", [.. list, "2 Scene:", "  Low", "4 Features, not yet:", "  Stray", "7 Sky:"]);
     }
 
     private static void Kept() {
@@ -97,8 +183,8 @@ internal static class Samples {
 
     private static void Count() {
         var counts = Counts(("Hands.cs", Hands), ("Phone.cs", Phone));
-        // (4 fields: holds, reach, Kept, Changed; 2 of them named in Phone.cs)
-        Program.Check("the numbers of the sample", Said(counts) == "4 2 2 0 0 0 1 1 0 0 1 0 0", Said(counts));
+        // (4 fields: holds, reach, Kept, Changed; 2 of them named in Phone.cs. The window there asks Plugin once)
+        Program.Check("the numbers of the sample", Said(counts) == "4 2 2 0 0 0 1 1 0 0 1 0 0 1 0 0 0 0 0 0 0", Said(counts));
         var limits = counts.Select(c => $"{c.Key}: {c.Value}").Prepend("# a comment: 3").ToList();
         Program.Check("at its limits it passes", Counter.Against(limits, counts).All(c => c.Ok));
 

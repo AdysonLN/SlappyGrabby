@@ -12,4 +12,26 @@ characters made or deleted outside OwnObjectsGame.cs: 0
 things in the world made or destroyed outside OwnObjectsGame.cs: 0
 casts of an address: 312
 uses of old.: 0
-static members of Plugin used outside it: 321
+static members of Plugin used outside it: 162
+uses of Plugin by the classes in it: 1308
+fields that aren't private: 496
+fields used by another class: 396
+the game's structs in windows: 48
+methods over 300 lines: 14
+functions handed to a constructor beyond three: 28
+classes that name a higher layer: 67
+circles of two within the features: 4
+# Each thread its own, by name: a new one has to be written down here, "lower" takes off one that's gone.
+ThreadStatic CrashNote.inFirstChance: 1
+ThreadStatic Plugin.configOverride: 1
+ThreadStatic Plugin.handPreviewPose: 1
+ThreadStatic Plugin.handsScoped: 1
+ThreadStatic Plugin.inBoneUpdate: 1
+ThreadStatic Plugin.perfBytesAt: 1
+ThreadStatic Plugin.perfDepth: 1
+ThreadStatic Plugin.perfJitAt: 1
+ThreadStatic Plugin.perfStack: 1
+ThreadStatic Plugin.previewStance: 1
+ThreadStatic Plugin.selfScoped: 1
+ThreadStatic Spare.Arrays.free: 1
+ThreadStatic Spare.Pool.free: 1
