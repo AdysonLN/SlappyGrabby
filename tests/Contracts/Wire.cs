@@ -154,7 +154,7 @@ internal static class Wire {
             Headless.Set(h.Get("soloMine")!, "At", ((System.Diagnostics.Stopwatch)h.Get("clock")!).Elapsed.TotalSeconds);
         });
         yield return ("soft", h => (h["penisSoftSent"], h["penisHeldSoft"], h["penisHardCount"], h["PenisRests"]) = (2, 1, 3, true));
-        yield return ("kept", h => (h["keptSyncMine"], h["keptSyncAsk"]) = (Headless.New("KeptSyncOut", ("Version", 12), ("Race", 201), ("EyeLeft", 40), ("Pages", new[] { "AAEC" }), ("Looks", new[] { new[] { "invented" } })), 7));
+        yield return ("kept", h => (h["keptSyncMine|keptFluidSync.keptSyncMine"], h["keptSyncAsk|keptFluidSync.keptSyncAsk"]) = (Headless.New("KeptSyncOut", ("Version", 12), ("Race", 201), ("EyeLeft", 40), ("Pages", new[] { "AAEC" }), ("Looks", new[] { new[] { "invented" } })), 7));
         yield return ("cage", h => h["Cages"] = new[] { Headless.New("CageSetup", ("Id", "testcage"), ("Name", "Invented"), ("Pitch", 33f)) });
         yield return ("toys", h => {
             h["remoteSession"] = Headless.New("RemoteSession", ("To", Ident(Pal)), ("Target", Pal.Address));

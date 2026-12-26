@@ -150,6 +150,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly FluidPick fluidPick;
     private readonly Drool drool;
     internal readonly KeptFluid keptFluid;
+    private readonly KeptFluidSync keptFluidSync;
     internal readonly Puddles puddles;
     private readonly Sweeps sweeps;
     internal readonly LineUps lineUps;
@@ -237,14 +238,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         keptOwners = new KeptOwners(() => copyForTests!.Address);
         shotHits = new ShotHits(skinNow, () => config.MeasuredSpots, () => consents.ShotRefusals);
         cumEyes = new CumEyes(() => config);
-        cumEyes.Touched += KeptSyncTouched;
-        cumEyes.EyeHit += KeptSyncEyeHit;
         var keptDrawing = new KeptDrawing(keptOwners, skinNow, new() { StandInFor = StandInFor, SkinSpotNow = shotHits.SkinSpotNow, ShotLook = () => CumShotLook, ShotUntil = () => shots!.Until });
         keptFluid = new KeptFluid(mainConfig, keptOwners, keptDrawing, fluidLooks, new() { Settings = () => config, ShooterOf = ShotHits.ShooterOf, CleanFluids = CleanFluids, UpdateSweeping = now => sweeps!.UpdateSweeping(now) });
-        keptFluid.Landed += KeptSyncLocal;
-        keptFluid.Clearing += KeptSyncCleared;
-        keptFluid.WipingSelf += KeptSyncWiped;
-        keptFluid.BeforeDraw += KeptSyncFrame;
         sweeps = new Sweeps(remotes, scene, (at, reach) => keptFluid.SweepFloor(at, reach) | flood!.SweepFlood(at, reach));
         puddles = new Puddles(mainConfig, remotes, keptFluid, fluidLooks, sweeps.SweptHere);
         tally = new Tally(mainConfig);
@@ -293,6 +288,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             Tip = ShotTip, SelfCopy = () => GposeSelfCopy()?.Address, AddComing = AddComing,
             CumOn = () => CumOn, CageSquirtMode = cages.CageSquirtMode, Caged = who => cages.CageOf(who) != null, HideNow = HideNow, StandInFor = StandInFor,
         });
+        keptFluidSync = new KeptFluidSync(mainConfig, keptFluid, keptOwners, cumEyes, shots, companions, names, syncPeers.Keys, remotes, TryGetAuthorizedOwner, () => CumShotLook);
         var penumbra = new ActorPenumbra();
         actorAnimations = new ActorAnimations(actors, penumbra);
         actorLooks = new ActorLooks(actors, actorAnimations, penumbra, ownObjects, () => clock.Elapsed.TotalSeconds, ActorsChanged);

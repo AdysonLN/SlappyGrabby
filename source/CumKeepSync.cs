@@ -10,6 +10,37 @@ using static GrabbySlappy.KeptSyncBytes;
 
 namespace GrabbySlappy;
 
+/// <summary>A pair's whole set as it came - each page's looks and pieces - and how much is in it.</summary>
+internal sealed class KeptSyncSet {
+    public int Version;
+    public ushort Race;
+    public float EyeLeft, EyeRight;
+    public uint Territory;                         // (the zone it came in)
+    public double CameAt;                          // (this screen's clock: its first page came - what lands after can't be in it)
+    public (string[] Looks, byte[] Data)[] Pages = Array.Empty<(string[], byte[])>();
+    public List<(Vector3, Vector3, float, int)> BlobsAre = new(), StrandsAre = new();   // (each piece of it: KeptSyncPiece)
+    public int Blobs => BlobsAre.Count;
+    public int Strands => StrandsAre.Count;
+}
+
+/// <summary>(UI, on the pair) their pages as they come in, the last whole set and whom it was handed over for - and
+/// how often they've asked for yours, and you for theirs.</summary>
+internal sealed class KeptSyncIn {
+    public int Version, Pages;
+    public uint Territory;
+    public readonly Dictionary<int, (string[] Looks, byte[] Data)> Got = new();
+    public KeptSyncSet? Done;
+    public nint HandedTo;
+    public int HandedVersion;
+    public uint HandedOwner;                       // (whose body here it was handed over for - their game id)
+    public int CleanSeen = -1;                     // (how often they've cleaned themselves, as last seen)
+    public double FirstAt;                         // (this screen's clock: the first page of the one coming in)
+    public int Theirs;                             // (the set they say they have now - 0: they don't say)
+    public int Unreadable;                         // (a set of theirs that didn't read here: not asked for)
+    public int AskSeen = -1, Asks, AskedFor;
+    public DateTime WantSince;
+}
+
 // Kept cum on a pair, the same for everyone: what's on your own body, as your screen shows it, goes to your pairs - each
 // piece by where it sits on your body at rest (the same in any outfit - CumKeep.cs), its size and way, whose colour it is,
 // and how shut your eyes are by it - and what's on them is shown here as they sent it, in place of what this screen worked
@@ -25,7 +56,47 @@ namespace GrabbySlappy;
 //  - Gone here with everything else (cum off, the plugin off, GPose): on again after. Cleaned off (Clean up, or they
 //    cleaned themselves): not again - only what's come on them since.
 //  - What lands on them here meanwhile: shown at once, and gone after half a minute unless their next one has it too.
-public sealed partial class Plugin {
+internal sealed class KeptFluidSync {
+    internal delegate bool AuthorizedOwner(string uid, out nint owner);
+
+    private readonly Settings config;
+    private readonly KeptFluid keptFluid;
+    private readonly KeptOwners keptOwners;
+    private readonly CumEyes cumEyes;
+    private readonly Shots shots;
+    private readonly Companions companions;
+    private readonly Names names;
+    private readonly IReadOnlyCollection<string> peerCodes;
+    private readonly Dictionary<string, RemotePlayer> remotes;
+    private readonly AuthorizedOwner authorized;
+    private readonly Func<string> shotLook;
+
+    internal KeptFluidSync(Settings config, KeptFluid keptFluid, KeptOwners keptOwners, CumEyes cumEyes, Shots shots,
+        Companions companions, Names names, IReadOnlyCollection<string> peerCodes, Dictionary<string, RemotePlayer> remotes,
+        AuthorizedOwner authorized, Func<string> shotLook) {
+        this.config = config;
+        this.keptFluid = keptFluid;
+        this.keptOwners = keptOwners;
+        this.cumEyes = cumEyes;
+        this.shots = shots;
+        this.companions = companions;
+        this.names = names;
+        this.peerCodes = peerCodes;
+        this.remotes = remotes;
+        this.authorized = authorized;
+        this.shotLook = shotLook;
+        cumEyes.Touched += KeptSyncTouched;
+        cumEyes.EyeHit += KeptSyncEyeHit;
+        keptFluid.Landed += KeptSyncLocal;
+        keptFluid.Clearing += KeptSyncCleared;
+        keptFluid.WipingSelf += KeptSyncWiped;
+        keptFluid.BeforeDraw += KeptSyncFrame;
+    }
+
+    private bool CumOn => config.CumOn;
+    private Someone Who(nint actor) => names.Who(actor);
+    private Someone Who(RemotePlayer remote) => names.Who(remote.Owner != 0 ? remote.Owner : remote.BoundActor, remote.Uid);
+
     private const double KeptSyncPageEvery = 1.5;      // (s: the next page)
     private const double KeptSyncPageGiveUp = 6;       // (s: a page with no room beside what you hold all that while - on without it)
     private const int KeptSyncRounds = 2;              // (all the pages this many times round - then it rests)
@@ -42,7 +113,7 @@ public sealed partial class Plugin {
 
     // ---------------------------------------------------------------- yours
 
-    internal sealed class KeptSyncOut {
+    private sealed class KeptSyncOut {
         public int Version;
         public ushort Race;                            // (the race your body was read as: their spots at rest are that body's)
         public int EyeLeft, EyeRight;                  // (how shut it has your eyes: 0-100)
@@ -72,39 +143,8 @@ public sealed partial class Plugin {
 
     // ---------------------------------------------------------------- theirs
 
-    /// <summary>A pair's whole set as it came - each page's looks and pieces - and how much is in it.</summary>
-    internal sealed class KeptSyncSet {
-        public int Version;
-        public ushort Race;
-        public float EyeLeft, EyeRight;
-        public uint Territory;                         // (the zone it came in)
-        public double CameAt;                          // (this screen's clock: its first page came - what lands after can't be in it)
-        public (string[] Looks, byte[] Data)[] Pages = Array.Empty<(string[], byte[])>();
-        public List<(Vector3, Vector3, float, int)> BlobsAre = new(), StrandsAre = new();   // (each piece of it: KeptSyncPiece)
-        public int Blobs => BlobsAre.Count;
-        public int Strands => StrandsAre.Count;
-    }
-
-    /// <summary>(UI, on the pair) their pages as they come in, the last whole set and whom it was handed over for - and
-    /// how often they've asked for yours, and you for theirs.</summary>
-    internal sealed class KeptSyncIn {
-        public int Version, Pages;
-        public uint Territory;
-        public readonly Dictionary<int, (string[] Looks, byte[] Data)> Got = new();
-        public KeptSyncSet? Done;
-        public nint HandedTo;
-        public int HandedVersion;
-        public uint HandedOwner;                       // (whose body here it was handed over for - their game id)
-        public int CleanSeen = -1;                     // (how often they've cleaned themselves, as last seen)
-        public double FirstAt;                         // (this screen's clock: the first page of the one coming in)
-        public int Theirs;                             // (the set they say they have now - 0: they don't say)
-        public int Unreadable;                         // (a set of theirs that didn't read here: not asked for)
-        public int AskSeen = -1, Asks, AskedFor;
-        public DateTime WantSince;
-    }
-
     /// <summary>(The bone update) a pair's newest set: on them now or not, cleaned off here.</summary>
-    internal sealed class KeptSyncHeld {
+    private sealed class KeptSyncHeld {
         public nint Actor;                             // (0: not here now - handed over again once they are)
         public KeptSyncSet Set = null!;
         public bool On, Here, Cleaned, RaceOff, RaceSaid, EmptyDone, EyesDue;
@@ -217,7 +257,7 @@ public sealed partial class Plugin {
 
     /// <summary>(The bone update) cleaned off them here: what they have now isn't put on them again, with their next sets
     /// neither - nor what was on them before and is under something worn now, once that's off.</summary>
-    internal static void KeptSyncWipe(KeptSyncHeld h, double at) {
+    private static void KeptSyncWipe(KeptSyncHeld h, double at) {
         h.WipedAt = at;
         if(h.Wiped is { Count: > KeptSyncSeenMost }) h.Wiped.Clear();
         (h.Wiped ??= new()).UnionWith(h.Set.BlobsAre);
@@ -239,9 +279,9 @@ public sealed partial class Plugin {
 
     /// <summary>Each piece of a set, by where it is and its sizes (a strand: every point's - two on the same spots differ in
     /// those) - the same one again whatever its colour is by then, or what's worn over it.</summary>
-    internal static (Vector3, Vector3, float, int) KeptSyncPiece(KeptBlob b) => (b.Anchor.Rest, b.Lay, b.Size, b.Streak.GetHashCode());
+    private static (Vector3, Vector3, float, int) KeptSyncPiece(KeptBlob b) => (b.Anchor.Rest, b.Lay, b.Size, b.Streak.GetHashCode());
 
-    internal static (Vector3, Vector3, float, int) KeptSyncPiece(KeptStrand s) {
+    private static (Vector3, Vector3, float, int) KeptSyncPiece(KeptStrand s) {
         static Vector3 Spot(KeptPoint p) => p.State == 2 ? p.Anchor.Rest : p.At;
         var points = new HashCode();
         foreach(var p in s.P) { points.Add(p.State); points.Add(Spot(p)); points.Add(p.Width); }
@@ -249,7 +289,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(s: how long before its first page came a set can have been written)</summary>
-    internal static double KeptSyncSlack(KeptSyncSet set) => 2 + KeptSyncPageEvery * Math.Max(set.Pages.Length, 1);
+    private static double KeptSyncSlack(KeptSyncSet set) => 2 + KeptSyncPageEvery * Math.Max(set.Pages.Length, 1);
 
     /// <summary>(The bone update) all the kept cum about to go - theirs on again after. A Clean up (not cum off, the plugin
     /// off, a new zone, GPose or a clean in it): only what's come on them since.</summary>
@@ -318,7 +358,7 @@ public sealed partial class Plugin {
     }
 
     // (only while they send - cum off there, GPose: their next set isn't coming)
-    internal static bool KeptSyncLocalGoes(KeptSyncHeld h) => h.Here && h.Says != 0 && !h.RaceOff && (h.On || h.Cleaned || h.Set.Blobs + h.Set.Strands == 0);
+    private static bool KeptSyncLocalGoes(KeptSyncHeld h) => h.Here && h.Says != 0 && !h.RaceOff && (h.On || h.Cleaned || h.Set.Blobs + h.Set.Strands == 0);
 
     /// <summary>(The bone update) a held set's body somewhere else now (or not here): the eyes it shut on the one before let go.</summary>
     private void KeptSyncMoved(KeptSyncHeld h, nint to) {
@@ -588,17 +628,19 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A piece's look as it's sent - one of the cum's (none: yours) - null: not one of them.</summary>
-    private string? KeptSyncLookOut(string? look) => KeptSyncLookIn(look ?? CumShotLook);
+    private string? KeptSyncLookOut(string? look) => KeptSyncLookIn(look ?? shotLook());
 
     // ---------------------------------------------------------------- the UI
+
+    internal void Forget(string uid) => keptSyncSeen.Remove(uid);
 
     /// <summary>(UI, with what you hold) the page of yours that's due now - nothing while it rests, or with no
     /// <paramref name="room"/> for it beside what you hold (tried again a moment later). Not one of the state's writers: a page isn't a
     /// change of what you hold (StateOut.cs).</summary>
-    private string KeptSyncState(int room) {
+    internal string KeptSyncState(int room) {
         // (someone new near you - a pair here now, as the pairs list has it: round again - the one who just came has none of it)
         var near = new HashSet<string>();
-        foreach(var uid in syncPeers.Keys) if(TryGetAuthorizedOwner(uid, out _)) near.Add(uid);
+        foreach(var uid in peerCodes) if(authorized(uid, out _)) near.Add(uid);
         foreach(var uid in near) if(keptSyncSeen.Add(uid)) { keptSyncAgain = true; keptSyncAgainWhy = "someone new near"; }
         keptSyncSeen.IntersectWith(near);
         // (cum off - or you a Lalafell: nothing said, what your pairs have on you stays as it is. Just wiped: written out
@@ -665,7 +707,7 @@ public sealed partial class Plugin {
 
     /// <summary>(UI, with what you hold) which set of yours you have now (while it may go out) - and how often you've asked
     /// for theirs: each new one, your pairs near send theirs again.</summary>
-    private string KeptSyncSaysState() {
+    internal string KeptSyncSaysState() {
         var text = string.Empty;
         if(config.Enabled && CumOn && !SelfLalafell && !keptSyncStale && keptSyncMine is { } mine && mine.Territory == Client.TerritoryType)
             text = $",\"kcv\":[{KeptSyncLayout},{(keptSyncSending is { } going && going.Wipe == mine.Wipe && going.Territory == mine.Territory ? going.Version : mine.Version)}]";
@@ -674,7 +716,7 @@ public sealed partial class Plugin {
 
     /// <summary>(UI, a pair's state) a page of what's on them: kept till all of them are here - the whole set then kept on
     /// the pair, to be handed over (KeptSyncHandOver). Not sent: what's here stays as it is. They asked: yours again.</summary>
-    private void ReceiveKeptSync(RemotePlayer remote, JsonElement d) {
+    internal void ReceiveKeptSync(RemotePlayer remote, JsonElement d) {
         var k = remote.Liquids.KeptIn ??= new KeptSyncIn();
         var asked = d.TryGetProperty("kcr", out var a) && a.NumInt32(out var count) ? count : 0;
         if(k.AskSeen >= 0 && asked != k.AskSeen) { keptSyncAgain = true; keptSyncAgainWhy = "asked"; }
@@ -747,7 +789,7 @@ public sealed partial class Plugin {
     /// <summary>(UI, every frame, each pair - <paramref name="real"/> their own body here, 0: not here) their last whole set
     /// handed to the bone update - again each time they're back in sight. Here a while with nothing whole of theirs (or a
     /// newer one stuck partway): asked for, a few times.</summary>
-    private void KeptSyncHandOver(RemotePlayer remote, nint real) {
+    internal void KeptSyncHandOver(RemotePlayer remote, nint real) {
         var k = remote.Liquids.KeptIn;
         if(real == 0) {
             if(k != null) { k.HandedTo = 0; k.WantSince = default; }
@@ -783,11 +825,11 @@ public sealed partial class Plugin {
 
     /// <summary>(UI, every frame) whose bodies here are a pair's now, as the pairs list has it (not only who's sent a state
     /// lately) - their own, not a copy walking with you - for the bone update: anyone else's set taken off them.</summary>
-    private void KeptSyncHere() {
+    internal void KeptSyncHere() {
         var owners = new List<(uint Owner, nint Actor, int Says)>();
         // (walking with you as a copy: listed, but with no body of theirs to put it on - their own's hidden under the copy)
-        foreach(var uid in syncPeers.Keys) {
-            if(!TryGetAuthorizedOwner(uid, out var owner) || !ObjectAlive(owner)) continue;
+        foreach(var uid in peerCodes) {
+            if(!authorized(uid, out var owner) || !ObjectAlive(owner)) continue;
             var says = remotes.TryGetValue(uid, out var remote) && remote.Liquids.KeptIn is { } k ? k.Theirs : 0;
             owners.Add((keptOwners.KeptOwnerOf(owner), companions.PairCopyOf(owner) == 0 ? owner : 0, says));
         }

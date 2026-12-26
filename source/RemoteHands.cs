@@ -562,8 +562,8 @@ public sealed partial class Plugin {
         new("soft spacing", SoftSpacingState),
         new("lips", () => LipsState(config), StateOut.Looks),
         new("cleaning", CleanSyncState),
-        new("cum kept", KeptSyncSaysState),
-    ], json => sync?.Send(json), StateStamp, KeptSyncState, RpTellSome);
+        new("cum kept", keptFluidSync.KeptSyncSaysState),
+    ], json => sync?.Send(json), StateStamp, keptFluidSync.KeptSyncState, RpTellSome);
 
     /// <summary>The moment it's sent, for whoever plays along with it.</summary>
     private string StateStamp() => (pairEmotes.CurrentDuo is { Preview: null } && config.Enabled ? FormattableString.Invariant($",\"duoSent\":{DuoNow}") : string.Empty) + animationSync.AnimStamp();
@@ -760,7 +760,7 @@ public sealed partial class Plugin {
         new("soft", ReceivePenisSoft),
         new("lips", ReceiveLips),
         new("cleaning", ReceiveCleanSync),
-        new("cum kept", ReceiveKeptSync),
+        new("cum kept", keptFluidSync.ReceiveKeptSync),
         new("undressing", ReceiveUndress),
         new("hug", ReceiveHug),
         new("DPS", ReceiveDps),
@@ -961,7 +961,7 @@ public sealed partial class Plugin {
         if(!remotes.Remove(uid, out var remote)) return;
         consents.DropConsent(uid, remote);
         remote.Soft.PenisSoftTransfer = false;   // (their copy in GPose still goes by this one)
-        keptSyncSeen.Remove(uid);   // (gone and back between two sends - a reconnect, a new body: new to you all the same - CumKeepSync.cs)
+        keptFluidSync.Forget(uid);   // (gone and back between two sends - a reconnect, a new body: new to you all the same - CumKeepSync.cs)
         leadFrom.Remove(uid);
         foreach(var item in props.All) item.Refused?.Remove(uid);
         ReleaseRemoteHands(remote);
@@ -999,7 +999,7 @@ public sealed partial class Plugin {
 
     /// <summary>Every frame (UI thread): each pair's hands onto what they hold, as they said.</summary>
     private void UpdateRemotes() {
-        KeptSyncHere();   // (whose bodies are a pair's here: for the cum on them as they sent it - CumKeepSync.cs)
+        keptFluidSync.KeptSyncHere();   // (whose bodies are a pair's here: for the cum on them as they sent it - CumKeepSync.cs)
         pairHasPart.Clear();
         if(remotes.Count == 0) return;
         foreach(var (uid, remote) in remotes) {
@@ -1009,7 +1009,7 @@ public sealed partial class Plugin {
             }
             if(!TryGetAuthorizedOwner(uid, out var owner)) {
                 ReleaseRemoteHands(remote);
-                KeptSyncHandOver(remote, 0);
+                keptFluidSync.KeptSyncHandOver(remote, 0);
                 continue;
             }
             if(remote.BoundActor != 0 && remote.BoundActor != owner) {
@@ -1017,7 +1017,7 @@ public sealed partial class Plugin {
                 continue;
             }
             remote.ShowOn(owner, companions.PairCopyOf(owner));
-            KeptSyncHandOver(remote, owner);   // (the cum on them as they sent it: for their own body here - CumKeepSync.cs)
+            keptFluidSync.KeptSyncHandOver(remote, owner);   // (the cum on them as they sent it: for their own body here - CumKeepSync.cs)
             // their leashes: on whom, here
             var lines = remote.Leashes.WantedLeashes.Count == 0 && remote.Leashes.LeashLines.Count == 0 ? remote.Leashes.LeashLines : new List<LeashLine>();
             var self = Objects.LocalPlayer?.Address ?? 0;

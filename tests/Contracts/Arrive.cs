@@ -572,7 +572,7 @@ internal static class Arrive {
         Wire.Hear(h, Wire.PalUid, "{\"v\":1,\"h\":[],\"cc\":0}");
         Headless.Set(Of(((IDictionary)h.Get("remotes")!)[Wire.PalUid], "KeptIn")!, "HandedOwner", 5u);
         for(var n = 1; n <= 400; n++) Wire.Hear(h, Wire.PalUid, $"{{\"v\":1,\"h\":[],\"cc\":{n}}}");
-        Is(wrong, "waiting", ((ICollection)h.Get("keptSyncGot")!).Count, 256);
+        Is(wrong, "waiting", ((ICollection)h.Get("keptSyncGot|keptFluidSync.keptSyncGot")!).Count, 256);
         check("cleaned over and over, what was on them to be taken off: 256 wait", wrong, "so they do");
     }
 

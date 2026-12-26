@@ -407,6 +407,7 @@
   KeptBlob
   KeptDrawing
   KeptFluid
+  KeptFluidSync
   KeptGroup
   KeptOwners
   KeptPiece
@@ -414,6 +415,8 @@
   KeptStore
   KeptStrand
   KeptSyncBytes
+  KeptSyncIn
+  KeptSyncSet
   Keys
   Knots
   Lean
@@ -653,7 +656,6 @@
   Climax.cs
   ClimaxCapture.cs
   ClimaxHeart.cs
-  CumKeepSync.cs
   Doings.cs
   Dps.cs
   DpsPresets.cs
@@ -944,6 +946,8 @@ plain data, handed from one to another:
   KeptPiece
   KeptPoint
   KeptStrand
+  KeptSyncIn
+  KeptSyncSet
   KissStance
   MeasuredNeeds
   NpcLook
