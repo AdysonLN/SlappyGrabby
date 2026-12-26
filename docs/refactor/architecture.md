@@ -1,6 +1,6 @@
 # Architecture after the refactor (stages 0 to 3)
 
-This describes `main` at **292983a**, and `Scene` (5.17), rule 22 and the counts in section 8 at **68e74d5**. Where this text and the code differ, the code is right.
+This describes `main` at **292983a**, and `Scene` (5.17), rule 22 and what 0.1.1933 changed (5.18, the counts in section 8) at **0f41bd2**. Where this text and the code differ, the code is right.
 
 Start with [README.md](README.md). Not repeated here: why ([decisions.md](decisions.md)), each fix ([fixes.md](fixes.md)), numbers ([performance.md](performance.md)), bringing a branch over and how to add things ([porting.md](porting.md)), the suites and game checks ([testing.md](testing.md)).
 
@@ -25,9 +25,10 @@ Contents:
 
 - Two lines of work were merged: Slappy at `e81d70f` and upstream 0.1.1885 at `4787f92`. Their merge base is `ab69290`.
 - Merge `7997df4` brings in the last upstream commit, which only changed `repo.json`. Stages 0 and 1 landed **before** that merge (`1163ef5` came in with `183b102`, `e81d70f` with `8755657`). To see the refactor's own work, compare with both `e81d70f` and `4787f92`, not with `7997df4` alone.
+- Upstream's 0.1.1933 (`cc2c698`) was merged after stage 3 and step 5.1: `cdcb813`, and `0f41bd2` for what had landed here meanwhile. What came with it, and through which owners it goes: [5.18](#518-what-came-with-011933).
 - Stage 0 (one arm, contract tests, test runner, pose recording) and stage 1 (crash safety) are done. The steps of stage 2 (the shared owners below) have landed; part of them was looked at in the game. Of stage 3 it was 3.1, 3.2 and 3.6, each in part, and 3.3 to 3.5 not at all ([testing.md, 8 and 9](testing.md#8-checked-in-the-game)). All seven steps of stage 3 have landed: 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`), 3.4 (`OwnObjects`, `LooseModels`), 3.5 (`SoundEngine`), 3.6 (`Skeletons`) and 3.7 (`SkinLibrary`, nothing of it looked at in the game). Of stages 4 to 7 only `Scene` (step 5.1, not looked at in the game either) has landed; the rest is planned: see [section 14](#14-planned-not-on-main-the-target-structure).
 - Stage 2 was then read as a whole, from `7997df4` to `bffbd96`. No step was found to undo another. The five commits `102aab8` to `c4f2c2b` came out of that.
-- **`Plugin` is still one very large `partial class`**: 314 files, 2643 fields. The refactor so far gave it owners for the dangerous and shared things. It didn't yet split the features.
+- **`Plugin` is still one very large `partial class`**: 347 files, 2852 fields; before 0.1.1933 it was 314 and 2643. The refactor so far gave it owners for the dangerous and shared things. It didn't yet split the features.
 - Most of stages 1 and 2 landed on the offline suites alone. `fixes.md` says per fix what was seen in the game.
 
 Work is done **in place**: a file becomes a class where it is, with the same file name and method order, so that a branch can still be compared. Moves and changes of behaviour are separate commits.
@@ -259,6 +260,7 @@ Order that must hold when unloading (kept by `tests/StopAll/order.txt`):
 7. `background work`, the one wait for all of it, comes after the last row that begins any (files deleted, counts written) and before `hooks left`.
 8. `hooks left` comes after every hook's own row and before the support log is closed.
 9. The crash note goes last.
+10. `ears given back` (what sound goes through after a few drinks) comes after `background work stopped`, `ears` (its library let go of) after `background work`.
 
 **Not every part has a row for logout.** A fight, props, held faces, zoom, the sequence, the target circle and whoever is led end by themselves in the next frames, because each looks for its person. That only works as long as `UiOn` runs with nobody logged in. Whoever makes it run "only while logged in" has to add rows for them.
 
@@ -633,6 +635,33 @@ Suite `tests/Scene`. Commits `b2e9b68` to `68e74d5`. Not tried in the game.
 
 Not in it: `carryPosed` and `carryCarriers`, whether GPose is on, who is an actor.
 
+### 5.18 What came with 0.1.1933
+
+Merge `cdcb813`, with main as it was by then `0f41bd2`; after review `c0f1446`, `53429c1`, `e700a23`, `d78cbd7`. Not tried in the game. Most of it is still written as parts of `Plugin`, with plain classes beside them that work without the game.
+
+| What | Parts of `Plugin` | Plain classes |
+|---|---|---|
+| Dropped, thrown, kicked, broken | `RpTumble`, `RpThrow`, `RpHitThem`, `RpBreaking`, `RpTossing` | `Tumble`, `TumbleRun`, `TumbleShapes`, `TumbleWords`, `RagAround`, `RagWorld`, `Shatter`, `RpToss`, `RpWindUp` |
+| Balls, hoop, darts | `RpBallGame`, `RpBallHold` | `TumbleBalls`, `BallShapes`, `RpBalls` |
+| Handed over, lit for, fed, caught | `RpSharing`, `RpSharingHold`, `RpFeed` | `RpTogether`, `RpFeeding` |
+| Food, smokes that burn down, soap bubbles | `RpEasy`, `RpSnacking`, `RpAsh`, `RpBubbles` | `RpSnack`, `RpHabit`, `RpDrag`, `RpBurning`, `SoapBubbles` |
+| Dumbbell, fan, towel, bag, book, pistol | `RpGymHold`, `RpShoulder`, `RpPurseHold`, `RpBookHold`, `RpPistol` | `RpGym`, `RpTowel`, `RpPurse`, `RpBooks` |
+| Passing out, caffeine | `RpPassOut`, `RpOutBubble`, `RpJittery` | `RpSleepy`, `RpOutPose`, `RpOutData`, `RpCaffeine` |
+| A title in Honorific | `HonorificTitle` | `StatTitle` |
+| Who may do what | `ConsentRules` | - |
+
+Where it goes through our owners, and what to keep to:
+
+- **The frame.** Nine new steps: `passed out keys` (tick), `passed out bodies` (bones), and in the windows' lists `honorific title`, `shots refused`, `rp tumble`, `leans and tipsy`, `passed out`, `prop offers`, `passed out bubble`. A failing throw is `rp tumble`'s alone: everybody's props stay. `interaction` rests while you're passed out. The lists that draw windows are wrapped in `UiTidy`, which puts ImGui's stacks back after a part that threw.
+- **What moves waits, or lies.** While your character has no skeleton for a moment (drawn anew), `UpdateRpTumble` does nothing and what's in the air goes on afterwards. Stopped for good (`RpTumbleClear`, or props with weight turned off), `RpAllDown` puts yours where they would have come to rest (`TumbleRun.EndOf`), or on the floor under them.
+- **Arms.** All through APE: what is held level, the arm drawn back for a throw and the elbow of what is held are done with `PlaceArm`. A throw clears the pace of the arm's placement, not what it has learned. Upstream's changes to the old arm aren't in.
+- **Loose models.** Upstream's `SkeletonLimit.cs` is part of `LooseModels`: `SkeletonRoom` says whether one more may be made, and a weapon lent from the game is given back once nothing is loading any more. The last count is kept while you have no body.
+- **Sound.** `sounds.Begin(clip, start, gain, pan, channel)` starts a loop, `sounds.Goes(loop)` says whether it still plays; one whose output has gone is over. `Ears` is a last stage of `SoundOutput`, for the plugin's own sound.
+- **Asleep:** `RpGameSound` (the same for the game's own sound) is here and nobody calls it, nor `RpBaking`'s plain models. Don't call them before they've had their own step.
+- **Consent.** Each question is asked by itself: nobody waits until nobody else is asked about. `ConsentRules.cs` has what counts as a yes. A "once" ends with letting go, turning off and logging out (`consents` in `Stops`).
+- **Honorific** is asked through its own IPC and gets its title back on turning off, logging out and unloading.
+- **For developers:** `/slappy prop count` hooks what the game draws while its window is open, and rests with the plugin off; `/slappy prop test` puts many out at once.
+
 ## 6. The arms now
 
 Every arm is worked out by the submodule `Ape`. There are two ways:
@@ -685,31 +714,31 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 
 ### Structure and limits.txt
 
-`tests/Structure` reads the source and counts. **Numbers may only fall.** At the first count (`cd2f2c2`) and at `68e74d5`:
+`tests/Structure` reads the source and counts. **Numbers may only fall.** At the first count (`cd2f2c2`), at `68e74d5`, and with 0.1.1933 (`0f41bd2`):
 
-| Counted | First | Now |
-|---|---|---|
-| Fields of `Plugin` | 2909 | 2643 |
-| Fields of `Plugin` used in other files | 1036 | 961 |
-| Partial files of `Plugin` | 320 | 314 |
-| Partial files in `source/Forward` | 0 | 0 |
-| `HookFromAddress` | 7 | 1 |
-| `HookFromAddress` outside `GameHooks.cs` | not counted | 0 |
-| `Task.Run` | 32 | 1 |
-| `Task.Run` outside `Background.cs` | not counted | 0 |
-| Characters made or deleted outside `OwnObjectsGame.cs` | not counted | 0 |
-| Loose models and lights made or destroyed outside `OwnObjectsGame.cs` | not counted | 0 |
-| Casts of an address to a game type | 357 | 310 |
-| Uses of `old.` | 0 | 0 |
+| Counted | First | Before 0.1.1933 | Now |
+|---|---|---|---|
+| Fields of `Plugin` | 2909 | 2643 | 2852 |
+| Fields of `Plugin` used in other files | 1036 | 961 | 1030 |
+| Partial files of `Plugin` | 320 | 314 | 347 |
+| Partial files in `source/Forward` | 0 | 0 | 0 |
+| `HookFromAddress` | 7 | 1 | 1 |
+| `HookFromAddress` outside `GameHooks.cs` | not counted | 0 | 0 |
+| `Task.Run` | 32 | 1 | 1 |
+| `Task.Run` outside `Background.cs` | not counted | 0 | 0 |
+| Characters made or deleted outside `OwnObjectsGame.cs` | not counted | 0 | 0 |
+| Loose models and lights made or destroyed outside `OwnObjectsGame.cs` | not counted | 0 | 0 |
+| Casts of an address to a game type | 357 | 310 | 312 |
+| Uses of `old.` | 0 | 0 | 0 |
 
 - `source/Forward/` doesn't exist yet. `old.` counts classes that still reach back into `Plugin`. Both are for the planned stages.
-- If a number falls, lower the limit with `-- lower`. To raise one, use a commit of its own that says why. The last ones: `0015eae`, both fields by one, for the field that holds `CharacterStatus`; `19ae5eb`, partial files by one, for `Doings.cs`, so that what the support log reads of the plugin's state is in one place.
+- If a number falls, lower the limit with `-- lower`. To raise one, use a commit of its own that says why. The last ones: `0015eae`, both fields by one, for the field that holds `CharacterStatus`; `19ae5eb`, partial files by one, for `Doings.cs`, so that what the support log reads of the plugin's state is in one place; `2368a8f`, for all that came with 0.1.1933, which the planned stages take down again.
 - Other modes: `-- report`, `-- keyed` (fields keyed by address), `-- moved [<commit> | <a> <b>]` (did a move change anything: exit code 0 no, 1 yes and shown, 2 not comparable).
 - Not counted: static uses of `Plugin.X`, and threads that aren't started with `Task.Run`.
 
 ### Contracts
 
-`tests/Contracts` runs the built Debug dll outside the game, on stand-ins. It compares what the plugin has promised others with recordings from two builds: `reference/1163ef5` (upstream 0.1.1885) and `reference/03bfa75`.
+`tests/Contracts` runs the built Debug dll outside the game, on stand-ins. It compares what the plugin has promised others with recordings from three builds: `reference/1163ef5` (upstream 0.1.1885), `reference/03bfa75` (the first merge with Slappy) and `reference/cc2c698` (upstream 0.1.1933, written by upstream's own build).
 
 | File | Holds |
 |---|---|
@@ -720,7 +749,7 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 | `migrations.txt` | What old settings become |
 | `wire-out.txt`, `wire-in.txt` | The sync text as sent, and what arriving text does |
 
-- `differences.txt` explains each intended difference. Against 1163ef5 there are 12 lines, all about the measured arm: the words `na`, `nm`, `ng`, and wider limits for `gh`, `gk`, `gn`, `pt`. Against 03bfa75 there are none.
+- `differences.txt` explains each intended difference. Against 1163ef5 and cc2c698 there are 12 lines each about the measured arm: the words `na`, `nm`, `ng`, and wider limits for `gh`, `gk`, `gn`, `pt`. Against 1163ef5 and 03bfa75 there are 13 each about what 0.1.1933 changed: a fifth number for caffeine in `rpt`, everybody's no to a hand (`hn`), props asked for when nobody has told of them, `~n1` at the end of a prop's look, and a rose in the test that is a glass of wine now. Against cc2c698 there is nothing else.
 - New words and settings are only counted. A known one that means something else or is missing fails.
 - **Never make a reference from today's build.** It would then agree with any mistake.
 - The suite finds private members of `Plugin` by name (`Wire.cs`, `Headless.cs`). If you move one, update it there. `Headless` also looks in `Skeletons`, and empties `bodies` and `handBodies` before it starts a plugin: they are static, and a suite starts several.
@@ -728,7 +757,7 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 
 ### The other suites that guard a rule
 
-All 43 are listed with what each guards in [testing.md, section 5](testing.md#5-the-suites-and-what-each-guards). Three points that are easy to miss:
+All 44 are listed with what each guards in [testing.md, section 5](testing.md#5-the-suites-and-what-each-guards). Three points that are easy to miss:
 
 - `Presence` checks by the source's text that `Pose`, `MinionPose` and `FacePose` ask before they read. `Root` isn't checked.
 - `Garbage` fails when a step is removed, until `-- write`. An added step fails only if it leaves something. Write then too, so that the number of steps is right.
@@ -867,6 +896,7 @@ These fields of `Plugin` are gone. What they held is a field of `Rig`, at the en
 | You know | New to you, but **not** made by the refactor |
 |---|---|
 | Upstream (`4787f92`) | From Slappy: `ArmHold`, `ArmPreview`, `ArmTold`, `HandGrasp`, `PosedArm`, `HandWay`, `FreeElbow`, `BodyView`, `AnimPace`, `DpsRestHands`, `SkinSurfaceGame` |
+| Anything before 0.1.1933 | From upstream's 0.1.1933: the files of [5.18](#518-what-came-with-011933) |
 | Slappy (`e81d70f`) | From upstream: `QuickBar*`, additions to `Rp*`, `SurfaceHands`, `SurfaceBody`, `KnownCodes`, `CountsFile`, `LegHandle`, `ArmCores`, `BoneName`, `FilesAhead`, `HookOriginal`, `LeanAgain`, `LipRest`, `PropBubble`, `PropOver`, `SlapBack` |
 
 Upstream's files `ArmComfort*`, `ArmHelper*`, `ArmNatural*`, `ArmOutline`, `BlendArc`, `ElbowSwing`, `HandPreviewKeep`, `NaturalArm`, `PoseReads`, `ReachRound`, `SkinMesh` and `ArmJitter` are in `backup/old-arm/`, some of them under `Pr96/`.

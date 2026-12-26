@@ -1,8 +1,8 @@
 # Fixes and improvements
 
-What the refactor fixed, improved, changed and removed, as of `main` at `68e74d5`: stages 0 and 1, the steps of stage 2, what was fixed since, stage 3 and the first step of stage 5. Start with [README.md](README.md). The full list of game checks still owed is in [testing.md](testing.md#9-not-checked-in-the-game-yet).
+What the refactor fixed, improved, changed and removed, as of `main` at `68e74d5`: stages 0 and 1, the steps of stage 2, what was fixed since, stage 3 and the first step of stage 5; and what was put right with upstream's 0.1.1933, up to `0f41bd2`. Start with [README.md](README.md). The full list of game checks still owed is in [testing.md](testing.md#9-not-checked-in-the-game-yet).
 
-What Slappy (`e81d70f`) and upstream 0.1.1885 (`4787f92`) brought themselves is not listed here.
+What Slappy (`e81d70f`) and upstream (0.1.1885, `4787f92`, and 0.1.1933, `cc2c698`) brought themselves is not listed here.
 
 ## Contents
 
@@ -233,6 +233,17 @@ Also in this area:
 
 Game 2: cup, glass, rose, mug and cigarette were out, in hands and changing colour.
 
+**Faults of upstream's 0.1.1933, put right as it was merged.** All found by reading; none seen in the game.
+
+| Seen, or possible | Cause | Fix | Commit | Sure |
+|---|---|---|---|---|
+| An error in one throw took everybody's props away | Falling and flying were in the same guard as the props | A frame step of its own, `rp tumble` | `cdcb813` | Test: FrameSteps (the order). The rest: Reading |
+| Drawn anew (clothes, a redraw) while something was in the air: it was let go of where it was, metres up, and a round of darts or an aim was over | No skeleton for a moment was taken for the end | It waits, and goes on | `e700a23` | Reading |
+| Things left hanging in the air after an error there, or as props with weight were turned off | What flew was forgotten, not put down | Yours lie where they would have come to rest, or stand on the floor under them | `e700a23` | Test: Tumble, for where they come to rest. The rest: Reading |
+| The shapes of what falls were kept in a table that two threads filled | - | One that allows it | `cdcb813` | Reading |
+| Without a body of your own for a moment, the count of skeletons fell to nearly nothing, just when there may be no room | The count began at your own body | The last count is kept | `cdcb813` | Test: OwnObjects, for the rule on room only |
+| The prop counter (developers) went on noting all the game drew, without a limit, with the plugin off | Its hook was only let go of as its window was drawn | It rests as the plugin is turned off (`draw count rested`) | `d78cbd7` | Test: StopAll (the order) |
+
 ## Phone
 
 | Seen | Cause | Fix | Commit | Sure |
@@ -286,6 +297,9 @@ The wire format stays compatible with 0.1.1885. `tests/Contracts` compares it wi
 | Past 500 auto-pair choices the oldest was forgotten, also a refusal | Dropped by age alone | Plain ones go first, then ones that refuse nothing, and the chat says whose. With only refusals left the list grows | `762e9f1` | Test: Contracts (`PairChoices.cs`) |
 | The connection ended on a server message over 16 KB | It was taken for the end | `SyncMessages` reads up to 128 KB. A longer one is read to its end and left out | `18c7524` | Test: SyncMessages |
 | The connection's token source and semaphore were never let go of | No dispose | They go once the loop has ended | `ee24da8` | Test: Contracts (`SyncOff.cs`) |
+| 0.1.1933: what somebody was allowed as an auto pair counted again after you had added them by code and taken them off again, although the default for it is off | The old answers were still kept, and only refusals were carried over | A yes taken back stays taken back | `53429c1` | Test: Contracts (`PairChoices.cs`), which fails without it. Found by reading |
+| 0.1.1933: with two pairs wanting to carry you at once, one plainly and one in an 18+ way, the question named one and was about the other's way | Who is asked about and for what were set apart from each other | Both are set together | `c0f1446` | Reading. No test: asking needs the drawn window |
+| The merge itself: 0.1.1933's new words for a no weren't known to what shortens a state that is too long | They are new | They are never left out | `07a7407` | Test: Contracts (`Arrive.cs`) |
 
 ## Fluids, climax and shaft
 
@@ -344,6 +358,8 @@ The wire format stays compatible with 0.1.1885. `tests/Contracts` compares it wi
 | Unloading would have waited for work nobody needs any more | APE's warm-up, a skin's reading and the undressing's lookup ran to their end | They stop between methods, models and mods | `4cbfb97` | Reading |
 | Unloading in the same second as a photo froze the game for 5 s | Dalamud reads the picture off the card as a frame is drawn, and none is while we unload. We waited for it | The wait goes with the token. Dalamud writes the file with the next frame, after we are gone | `9528fe0` | The fault: Game 6, 6.05 and 6.04 s in 2 of 3, and the files whole although no frame came until we were gone. The fix: Reading. No offline suite draws a frame |
 | Kisses, moving mouths and stroking hands still counted as going on after turning off, and after a logout those and who is carried. Nobody reported it | Turning off emptied the DPS and the carries, a logout the DPS only. The others stayed until their makers ran again | One row in `Stops`, `scene`, empties all five | `2bc0a36` | The fault: Reading. Test: StopAll, one of each going at both ends |
+
+With 0.1.1933: turned off while passed out, hands, DPS and kisses with you were refused until a reload, as nothing cleared who was out. The row `passed out` in `Stops` does (`cdcb813`). By reading; StopAll holds the order.
 
 If the order of stopping looks wrong in the game, `633bd16` is the commit to look at, for the wait for background work `96ba63e`.
 
@@ -441,6 +457,12 @@ Found in the support log before it landed, by reading. All in `65c922e`:
 23. **The preview of a hand on an object** moves in steps of up to about 7 mm with a slow mouse, and while you stand still it follows changes in your pose only every half second (`f7cfba5`).
 24. **In a crowd, hands on somebody new** may have to wait until their skin has had its turn: two are read at once. You and whoever you hold go first (`c836f9f`).
 25. **Turned off, everything between people is over at once**, kisses, licking and stroking hands too, and nothing of it is left when you turn it on again (`2bc0a36`, `68e74d5`).
+
+What 0.1.1933 brings is upstream's to tell. Where this differs from 0.1.1933 beyond the list above:
+
+- Pairs' 18+ statuses are hidden until **Show 18+ statuses** is on.
+- The drunk sound is on the plugin's own sounds only, not on the game's.
+- Coming from 0.1.1885, the props window may open on another tab once: its tabs have other numbers now.
 
 For other plugins: DPS calls from another thread than the game's now do nothing (`13cbaa3`).
 
@@ -545,6 +567,12 @@ What the placed arm can't do is listed in [decisions.md, 2.1](decisions.md#21-ap
 - What keeps names out of the support log are about 85 places that call a text ours (`OurText`). The suite checks how they are written, not what a caller hands to them.
 - A setting missing from the list in `SupportSettings.cs` isn't in the export, and no suite says so. A missing command word fails the suite.
 
+### With 0.1.1933
+
+- The first time some of the new things are put down, fed or lifted, how a hand holds them is worked out in the frame. By reading.
+- With many props out some work is done each frame although nothing moves. By reading, not measured.
+- Drawing after a change of the window's size still goes by our own hooks. Upstream goes by Dalamud's events since 0.1.1933, because of RivaTuner. Planned here too.
+
 ### Planned, not done
 
 Of stages 3 to 7 only stage 3 and `Scene`, the first step of stage 5, are on `main`. Of the faults found by reading, this waits there: the arm's own work on the thread pool, which unloading doesn't wait for (`ArmWork`, stage 4). The stages are described in `architecture.md`.
@@ -555,7 +583,7 @@ These change no behaviour. They are listed so that every commit of the refactor 
 
 | Kind | Commits |
 |---|---|
-| Step for the merge only | `c09b662`. The helpers `4fac0c4` and `b407c4a` and the merges `183b102`, `8755657` and `7997df4` are merge commits |
+| Step for the merge only | `c09b662`. The helpers `4fac0c4` and `b407c4a` and the merges `183b102`, `8755657`, `7997df4`, `cdcb813` (0.1.1933) and `0f41bd2` are merge commits |
 | Moved or renamed | `9029b76` (`PackFolder.cs`), `860ce2c` and `f5d67a1` (`Plugin.cs` apart), `69ac20e` (`ShaftCollide.cs` is `SoftLog.cs`), `ef94366` (`WrapPi`), `d5d6948` (position and rotation hooks), `7e7d97e` (heartbeat's pace), `20771e8` (`Migrations`), `685a63e` (who's who), `28b6c3a` (`SharedClimax`), `620b76e` (`GameHooks`, `RenderOrder`), `56d9357` (`HandForTheirs`, out of `TryPlanHands`), `e7d8442` (`SoundEngine`, `SoundOutput`'s parts, `SoundClips`, `SoundReverb`, `AudioSessions`), `0ba9726` (`Overlay`, `NativeGhostGpu`), `bfb154e` (`OwnObjects`), `61a405a` and `93bcf64` (`LooseModels`), `a6f12aa` (`Skeletons`: bones, bodies, moves), `0d2df80` (`PluginStarts`) |
 | A new way inside, nothing meant to be seen | `53d648c` (the slots of `Overlay`), `6a7d3b9` (no locks around loose models and stand-ins), `11a650a` (`Own.MadeAt` out), `0e0de10` (the bodies, `renderFrame` and what hangs on a body are static), `b2e9b68`, `54b4d35`, `285539f`, `d2d5ec4`, `67d31e5` (`Scene`: who is with whom) |
 | Log and tests | `ba7f3e2` (`/slappy prop dev`), `3ee52a7` (loose models and lights counted by `Structure`) |
@@ -563,5 +591,5 @@ These change no behaviour. They are listed so that every commit of the refactor 
 | Access and names only | `88ee0a3` (internal in place of private), `9992aa7` (`Globals.cs`) |
 | Comments only | `26851cd`, `3f23d2e` (unloading is on the game's thread; the messages of `c1505f0` and `6a7d3b9` say otherwise, and are wrong there) |
 | Follow-up without a change in behaviour | `8a68b4d` (a wrong reason taken out of `StopAll`), `bc65ca7` (rows of `StopAll` that `ByAddress` made needless) |
-| Tests and checks | `cd2f2c2`, `c6037b1` (Structure, `run.ps1`), `b9bfdbd`, `691513d` (Contracts), `3b428c4` (Gone), `dc3782b` (address-keyed fields), `002d72f`, `bffbd96` (Garbage), `c4f2c2b` (a race in a FilesAhead check that failed once in a while), `701df35` (Garbage counts 194 parts; 187 was written down, so up to seven could have dropped out unseen), `ce84dee` (195, with the support log's step), `2a994e3` (Structure: who makes and deletes characters), `de17f87` (PropTake: what the warm-up has), `691eb31` (the crash note has room for 280 names, was 240; one written by the version before isn't read after the update) |
-| Limits in `tests/Structure/limits.txt` | `5f49583`, `7888df2`, `2960f60`, `2e71d38`, `e084251`, `7628086`, `72ed3ec`, `8c50a04`, `7c9a68b`, `8d60f98`, `39f1389`, `0015eae` (up by one, for the statuses), `19ae5eb` (partial files up by one, for the support log), `73b73be` |
+| Tests and checks | `a0bf347` (order and garbage with 0.1.1933), `07a7407` (Contracts beside 0.1.1933), `180eba8` (Tumble; loops, the last stage, room for skeletons), `cd2f2c2`, `c6037b1` (Structure, `run.ps1`), `b9bfdbd`, `691513d` (Contracts), `3b428c4` (Gone), `dc3782b` (address-keyed fields), `002d72f`, `bffbd96` (Garbage), `c4f2c2b` (a race in a FilesAhead check that failed once in a while), `701df35` (Garbage counts 194 parts; 187 was written down, so up to seven could have dropped out unseen), `ce84dee` (195, with the support log's step), `2a994e3` (Structure: who makes and deletes characters), `de17f87` (PropTake: what the warm-up has), `691eb31` (the crash note has room for 280 names, was 240; one written by the version before isn't read after the update) |
+| Limits in `tests/Structure/limits.txt` | `2368a8f` (up, for all that came with 0.1.1933), `5f49583`, `7888df2`, `2960f60`, `2e71d38`, `e084251`, `7628086`, `72ed3ec`, `8c50a04`, `7c9a68b`, `8d60f98`, `39f1389`, `0015eae` (up by one, for the statuses), `19ae5eb` (partial files up by one, for the support log), `73b73be` |

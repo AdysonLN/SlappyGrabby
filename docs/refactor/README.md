@@ -1,6 +1,6 @@
 # The refactor of Slappy & Grabby: start here
 
-For contributors who know the plugin as it was, and for their coding agents. Read this page before you change anything. It describes `main` at `68e74d5` (2026-12-26). Where a document and the code differ, the code is right.
+For contributors who know the plugin as it was, and for their coding agents. Read this page before you change anything. It describes `main` at `68e74d5` (2026-12-26), and what upstream's 0.1.1933 changed in it at `0f41bd2`. Where a document and the code differ, the code is right.
 
 ## What it is and why
 
@@ -8,10 +8,10 @@ The plugin had grown into one very large class. Any part could change any other 
 
 The refactor gives each dangerous or shared thing one owner, step by step, in place. It isn't a rewrite. Apart from the listed fixes and the arm, players should see and feel the same as before. Saved settings, the sync text and IPC stay compatible with 0.1.1885.
 
-It starts from two lines of work, merged: Slappy `e81d70f` and upstream 0.1.1885 (`4787f92`). Its own commits:
+It starts from two lines of work, merged: Slappy `e81d70f` and upstream 0.1.1885 (`4787f92`). Upstream's 0.1.1933 (`cc2c698`) was merged after stage 3 and `Scene`. The refactor's own commits:
 
 ```
-git log --oneline main ^e81d70f ^4787f92
+git log --oneline main ^e81d70f ^cc2c698
 ```
 
 Don't compare with the merge `7997df4` alone: stages 0 and 1 landed before it.
@@ -26,16 +26,19 @@ Don't compare with the merge `7997df4` alone: stages 0 and 1 landed before it.
 | 3 | Owners for hooks, background work, drawing, our own objects, sound, skeletons, skins | **Its steps have landed.** Hooks (`GameHooks`, step 3.1), background work (`Background`, step 3.2), drawing (`Overlay`, step 3.3), what we put into the world (`OwnObjects` and `LooseModels`, step 3.4), sound (`SoundEngine`, step 3.5), bones (`Skeletons`, step 3.6) and skins (`SkinLibrary`, with `MeasuredBodies` and `PenisMeasure`, step 3.7) have theirs. 3.3 to 3.5 were read through as a whole afterwards: no fault of theirs was found. 3.6 and 3.7 weren't yet. A first grab on somebody is still partly worked out in the frame |
 | 4 to 7 | Hands; facts and sync; features one by one; windows, IPC, commands | **Planned, but for the first step of stage 5, which has landed:** `Scene` (step 5.1), who is with whom in this frame. Nothing else of it is on `main` |
 
-So `Plugin` is still one `partial class` over 314 files with 2643 fields. Don't expect the features to be classes yet.
+So `Plugin` is still one `partial class` over 347 files with 2852 fields: 33 files and about 200 fields came with 0.1.1933. Don't expect the features to be classes yet.
+
+**Upstream 0.1.1933 is in** (`cdcb813`, `0f41bd2`): props that are thrown, dropped, kicked and broken, balls and darts, food, a gym, things handed over, passing out, a title of your own in Honorific, new consent questions, and how it all sounds after a few drinks. Its features are as upstream made them. Arms, drawing, sound, hooks and loose models go through our owners. What was decided for it, and the two parts that are there but asleep: [decisions.md, 2.6](decisions.md#26-one-more-merge-from-upstream-then-none-until-the-end).
 
 ### What is not tested
 
+- **Nothing of 0.1.1933 has been looked at in the game on this build:** [testing.md, section 9](testing.md#9-not-checked-in-the-game-yet).
 - **After `36fe582` only little has a recorded game check:** on `6aadc4c` the chest's turn with a slap and a part of 3.6, on `7a50d83` a glass's ice in part and what taking props cost before `76ea337`. None has: taking a prop since then, 3.3 to 3.5, 3.7 (skins), a hand DPS keeping its hand, a state that is far too long, the calls warmed up for an actor's first look, the cheaper hand preview on objects, other plugins started again with an actor or a copy out, where an arm taken up again starts from, a hold on skin taken after another one, and `Scene` (5.1). Of stage 2 (`c4f2c2b`), and of 3.1, 3.2, slap fights, statuses, the support log and the first uses after a load (`36fe582`) only a part was looked at, by script: [testing.md, sections 8 and 9](testing.md#8-checked-in-the-game).
-- **Never checked at all:** a second player, a pair on 0.1.1885, a zone change, a teleport, a logout, a crowd.
+- **Never checked at all:** a second player, a pair on 0.1.1885 or 0.1.1933, a zone change, a teleport, a logout, a crowd.
 - No reported crash was reproduced. The crash fixes close paths found by reading.
 - The arm was measured again on `c4f2c2b`: the same as before the refactor, within the scatter. Only hands on a few neutral spots; no grips or other placed arms.
 - Whether the plugin is faster in the game isn't shown. Against the builds before the refactor the comparisons, after stage 1 and on `c4f2c2b`, are mixed. From `c4f2c2b` to `36fe582` a held hand costs the same.
-- 43 offline suites pass, in a Debug build with 14 warnings. What that is worth, and what no suite holds: [testing.md](testing.md).
+- 44 offline suites pass, in a Debug build with 23 warnings (14 before 0.1.1933). What that is worth, and what no suite holds: [testing.md](testing.md).
 
 ## Twelve things to know before you touch the code
 

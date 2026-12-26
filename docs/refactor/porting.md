@@ -2,7 +2,7 @@
 
 For a contributor, or their agent, who has a branch or a habit from before the refactor.
 
-Describes `main` at `292983a`, and what belongs to `Scene` at `68e74d5`. Where this page and the code differ, the code is right.
+Describes `main` at `292983a`, what belongs to `Scene` at `68e74d5`, and what 0.1.1933 changed at `0f41bd2`. Where this page and the code differ, the code is right.
 
 Start with [README.md](README.md). The rules for new code: [architecture.md, section 7](architecture.md#7-rules-for-new-code). The members and caches that were replaced: [architecture.md, section 12](architecture.md#12-where-did-x-go).
 
@@ -31,27 +31,29 @@ Start with [README.md](README.md). The rules for new code: [architecture.md, sec
 
 | Commit | What it is |
 |---|---|
-| `4787f92` | Upstream (CandyAppleUwU/SlappyGrabby) at 0.1.1885, the newest upstream commit that was merged |
+| `cc2c698` | Upstream (CandyAppleUwU/SlappyGrabby) at 0.1.1933, the newest upstream commit that was merged |
+| `4787f92` | Upstream at 0.1.1885, which the refactor began from |
 | `e81d70f` | Slappy, the local line, the newest commit that was merged |
 | `7997df4` | The last merge of the two, before `Plugin.cs` was split |
 | `860ce2c` | `Plugin.cs` split into files, code moved only |
 | `88ee0a3` | `private` to `internal` for Plugin's own types and static methods |
 | `9992aa7` | `Globals.cs`: Plugin's static members usable by name alone in every file |
 | `064c834` | The old arm out of the build, into `backup/old-arm/` |
+| `cdcb813`, `0f41bd2` | Upstream's 0.1.1933 merged; then main, which had moved meanwhile, merged into that |
 
 The refactor's own commits:
 
 ```
-git log --oneline main ^e81d70f ^4787f92
+git log --oneline main ^e81d70f ^cc2c698
 ```
 
 Everything else in `main` is somebody's earlier work that came with the merge.
 
-No more merges from upstream or Slappy are made until the end of the refactor. What changes there meanwhile is ported by hand, from `4787f92` and `e81d70f` on. See [decisions.md](decisions.md).
+No more merges from upstream or Slappy are made until the end of the refactor. What changes there meanwhile is ported by hand, from `cc2c698` and `e81d70f` on. See [decisions.md](decisions.md).
 
 ## 3. Port a branch, step by step
 
-1. **Find your base.** `git merge-base <your branch> 4787f92` for work on upstream, `e81d70f` for work on Slappy.
+1. **Find your base.** `git merge-base <your branch> cc2c698` for work on upstream, `e81d70f` for work on Slappy.
 2. **Take your own diff.** `git diff <base>..<your branch> -- source`. Don't diff against `main`: that shows the whole refactor.
 3. **List the members you changed.** One line per method, field or type. That list is the work, not the files.
 4. **Find each one on main.**
@@ -128,6 +130,25 @@ It had 1851 lines in `4787f92` and has 184 now.
 | `ArmReach.cs`, `ElbowSwing.cs`, `NaturalArm.cs`, `BodyCapsules.cs`, `ArmJitter.cs`, `ArmRecord.cs`, `ReachRound.cs` and the rest of the old arms | `backup/old-arm/`, not built. Its `README.md` says which file is which | `064c834` |
 
 A change to the old arm has nowhere to go. Every arm is placed by APE (submodule `Ape`), asked in `PosedArm.cs`. If your change fixed something you could see, check whether it still happens and fix it there.
+
+### Upstream's 0.1.1933: what is elsewhere here
+
+Its other new files have their own names. They are listed in [architecture.md, 5.18](architecture.md#518-what-came-with-011933).
+
+| In `cc2c698` | Here |
+|---|---|
+| `SkeletonLimit.cs` | `LooseModels`: `SkeletonRoom`, `SkeletonPlaces` and the count |
+| Weapons lent and given back, in `RpWeapon.cs` | `LooseModels` |
+| `CharacterStatus.cs`, `StatusLine.cs` | Ours, of the same names. They read the same word `stl`; pairs' 18+ statuses are hidden here until they are switched on |
+| `RpTakeReady` | `RpHelpReady`, for every kind of help |
+| `WristLimited`, `LimitedHandTurn`, `EvenWrist`, `ElbowSwung`, `arm.Pulled` | Nothing: APE has the joints' limits, `PlaceArm` the swing |
+| New lines in `Plugin.cs`'s frame, and in what turning off and unloading do | Steps in `Frame.cs`, rows in `Unload.cs` |
+| `soundMixer`, `soundBroken`, the loops in `RpSounds.cs` | `sounds.Ready`, `sounds.Begin`, `sounds.Goes` (`SoundEngine`) |
+| The ears in the output | `SoundOutput`'s last stage, class `Ears` (`RpEars.cs`) |
+| `moodFrame` | `overlay.Show` with the mood's layer |
+| `Task.Run`, a hook made by hand, a dictionary by address | `Background`, `GameHook<T>`, `ByAddress` |
+
+**Mind what git doesn't tell you.** A line upstream adds beside code that now lives elsewhere merges without a conflict. After a merge or a port search for the old names of [section 5](#5-methods-that-are-gone), and for reads of `kissStances` and `handsPosedNow` that should ask `scene`. One such line came with 0.1.1933 (`RpTipsyBody.cs`). A test that calls a private method by name notices a new parameter only as it runs.
 
 ### New files of the refactor
 
@@ -474,7 +495,7 @@ A spot or turn that is no number leaves the arm as the game animated it.
 | **SupportLog**: a command's first word | A new word in `Commands.cs` | Add it to `CommandWords` (`SupportSettings.cs`) |
 | **SupportLog**: settings that may be told | One was renamed or removed, or isn't a switch, number or choice | Put the setting back, or take it off the list if it holds text |
 
-Never regenerate `tests/Contracts/reference/1163ef5` or `03bfa75` from today's build. They are what the older versions do: `1163ef5` is upstream's 0.1.1885, `03bfa75` the first merge with Slappy.
+Never regenerate `tests/Contracts/reference/1163ef5`, `03bfa75` or `cc2c698` from today's build. They are what other versions do: `1163ef5` is upstream's 0.1.1885, `03bfa75` the first merge with Slappy, `cc2c698` upstream's 0.1.1933.
 
 ## 8. How to add something
 

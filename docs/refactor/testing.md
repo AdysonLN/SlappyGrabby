@@ -1,6 +1,6 @@
 # Testing
 
-Describes `main` at `68e74d5`. Where this page and the code differ, the code is right.
+Describes `main` at `0f41bd2`, with upstream's 0.1.1933 in it. Where this page and the code differ, the code is right.
 
 Start with [README.md](README.md). Timings and memory numbers: [performance.md](performance.md). What to do when a suite fails after a change: [porting.md, section 7](porting.md#7-what-will-fail-a-suite-and-what-to-do).
 
@@ -19,9 +19,9 @@ Start with [README.md](README.md). Timings and memory numbers: [performance.md](
 
 ## 1. The state in short
 
-- 43 offline suites. All pass on `68e74d5`, in a Debug build with 14 warnings. Run the suites before you start.
-- `tests/Garbage/garbage.txt` says that 195 steps run (`ce84dee`). The suite only fails when fewer do, so write it again whenever you add one.
-- Five builds were checked in the game, by script: `b897906`, `46ca094`, `c4f2c2b`, `36fe582` and, only for slaps and a part of 3.6, `6aadc4c` (section 8). **Nothing after `6aadc4c` was.**
+- 44 offline suites. All pass on `0f41bd2`, in a Debug build with 23 warnings; 9 of them came with 0.1.1933. Run the suites before you start.
+- `tests/Garbage/garbage.txt` says that 204 steps run. The suite only fails when fewer do, so write it again whenever you add one.
+- Five builds were checked in the game, by script: `b897906`, `46ca094`, `c4f2c2b`, `36fe582` and, only for slaps and a part of 3.6, `6aadc4c` (section 8). **Nothing after `6aadc4c` was, so nothing of 0.1.1933 either.**
 - No check with a second player, a real pair or an older version on the other side has been made.
 - The maintainer looked at the arm and liked it. Nobody has judged by eye the scripted checks below.
 - No CI runs the suites. `.github/workflows/publish.yml` only publishes. Run them yourself.
@@ -34,7 +34,7 @@ Start with [README.md](README.md). Timings and memory numbers: [performance.md](
 | .NET 10 SDK | `Structure` and `FrameSteps` read the source with the compiler that comes with it |
 | PowerShell 7 | For `tests/run.ps1` |
 | Dalamud's dev files | `%appdata%\XIVLauncher\addon\Hooks\dev\`, or where the variable `DALAMUD_HOME` points |
-| The submodules | `git submodule update --init --recursive`: `Ape` at `6b96f6c`, `Aftertouch` at `0fa4df3` |
+| The submodules | `git submodule update --init --recursive`: `Ape` at `6b96f6c`, `Aftertouch` at `ca58f0c` |
 | The untracked assets | See below |
 
 The game doesn't have to run, and isn't touched.
@@ -43,7 +43,7 @@ The game doesn't have to run, and isn't touched.
 
 ### Assets that aren't in the repository
 
-They belong in `source/`. They weren't in upstream's repository either; ask the maintainer for them. Two of them are also in `latest.zip` at the repository's root, the released 0.1.1885: `GrabbySlappy.RpProps.zip` (the same file as `RpProps/RpProps.zip`, compared by hash) and a `GrabbySlappy.json` (the packager's output, with a version in it).
+They belong in `source/`. They weren't in upstream's repository either; ask the maintainer for them. Two of them are also in `latest.zip` at the repository's root, the released 0.1.1933: `GrabbySlappy.RpProps.zip` (the same file as `RpProps/RpProps.zip`, compared by hash) and a `GrabbySlappy.json` (the packager's output, with a version in it).
 
 | Path in `source/` | What | Without it |
 |---|---|---|
@@ -53,6 +53,8 @@ They belong in `source/`. They weren't in upstream's repository either; ask the 
 | `RpProps/` | One zip, copied beside the dll as `GrabbySlappy.RpProps.zip` | Builds; no props. Cases in `Contracts` that wait for the props fail |
 | `GrabbySlappy.json` | The packager's manifest | Needed for packaging |
 
+- **0.1.1933 needs newer ones:** another prop pack (94 props: 32 new ones, 13 gone, most of the others changed), 48 more files in `Sounds/`, and `LeashFiles/skl_m8146b0001_one.sklb`. With the pack of 0.1.1885 the plugin builds and the new props are missing. `PropTake` and `Contracts` then test another pack than the one released.
+- `source/Ears/SlappyEars.dll` is in git, with its source and the script that builds it. No suite loads it.
 - **The build says nothing about a missing folder.** They are wildcards in the project file. Look at the folders before you trust a build.
 - `LeashFiles/m8146b0001_dpsprop.mdl` has to be the one upstream released. Another version of it has been around.
 - `CanUnloadAsync` in `GrabbySlappy.json` stays `false`: `OnRender` relies on unloading happening on the game's thread.
@@ -118,7 +120,7 @@ They change what a suite compares with. Run one only when the change is meant, a
 `run.ps1` prints one line per suite, and the failing lines under one that failed:
 
 ```
-ok      Debug build, 14 warnings
+ok      Debug build, 23 warnings
 ok      Counts, N checks
 FAILED  Structure
         FAIL ...
@@ -128,7 +130,7 @@ FAILED  Structure
 - **A suite that ends without a summary** (`Gone`, `OwnObjects`, `Contracts`): the plugin read an address nothing can be read at. The game would have crashed there. The last line printed names the case.
 - **"build source in Debug first"** (`Structure`): files of the Debug build are missing. An old build isn't noticed.
 - **A private member can't be found**: `tests/Contracts/Headless.cs` and `Wire.cs` reach some by name, `ArmAnew.cs` those of the arm's work (`ArmScene`, `ArmWork`, `ArmBody`, `ArmQuestion`, `ArmAnswer`). It was renamed or taken out.
-- **`Contracts`** prints `<reference>/<file>/<name>` and what it is now. `1163ef5` is upstream's 0.1.1885, `03bfa75` the merge of that with Slappy. A difference that is meant is explained in `tests/Contracts/reference/differences.txt`. An explanation that fits nothing any more fails too.
+- **`Contracts`** prints `<reference>/<file>/<name>` and what it is now. `1163ef5` is upstream's 0.1.1885, `03bfa75` the merge of that with Slappy, `cc2c698` upstream's 0.1.1933. A difference that is meant is explained in `tests/Contracts/reference/differences.txt`. An explanation that fits nothing any more fails too.
 - **Timing.** Some checks in `Background`, `FilesAhead`, `Hooks`, `CrashNote` and `SettingsStore` wait for threads or files and can fail on a busy machine. Run that suite again alone, on an idle one, before you look for a bug.
 - **`Background`, the checks on unloading**: three checks of the suite failed in one run at 88 to 99 % processor load, and passed in the next. By reading, the test closes without waiting until its first file has begun. Not put right yet.
 - **`FilesAhead`, "whoever wanted it has gone: let go of"** failed once in a while up to `a635051`. It was a race in the test, put right in `c4f2c2b`.
@@ -143,7 +145,7 @@ What to do for each message: [porting.md, section 7](porting.md#7-what-will-fail
 
 | Suite | Guards |
 |---|---|
-| `Contracts` | Built dll. Saved types with fields, types and defaults; lists sent by number; settings asked for by name; IPC names, types and answers; old settings files as they are migrated; what pairs are told; what is made of what they say, broken words included. Compared with `1163ef5` and `03bfa75`. Also: refusals arrive in a state that is too long, far too long or partly broken, and what pairs send over and over is limited, but for sets of cum (`Arrive`), people who are gone (`Gone`, `Hover`), your own actors (`OwnActor`), GPose copies of two people with one name (`Copies`), auto pairs' choices (`PairChoices`), sync ended (`SyncOff`), a stand-in's look (`Looks`), undressing (`Clothes`), a hold on skin that ends the same whatever the hand held before, on a made-up body (`ArmAnew`; it needs the built `Ape.dll` too), trying again after an error (`Tried`) |
+| `Contracts` | Built dll. Saved types with fields, types and defaults; lists sent by number; settings asked for by name; IPC names, types and answers; old settings files as they are migrated; what pairs are told; what is made of what they say, broken words included. Compared with `1163ef5`, `03bfa75` and `cc2c698` (what only 0.1.1933 says is in `reference/states-1933.txt`). Also: refusals arrive in a state that is too long, far too long or partly broken, and what pairs send over and over is limited, but for sets of cum (`Arrive`), people who are gone (`Gone`, `Hover`), your own actors (`OwnActor`), GPose copies of two people with one name (`Copies`), auto pairs' choices (`PairChoices`), sync ended (`SyncOff`), a stand-in's look (`Looks`), undressing (`Clothes`), a hold on skin that ends the same whatever the hand held before, on a made-up body (`ArmAnew`; it needs the built `Ape.dll` too), trying again after an error (`Tried`) |
 | `Structure` | Counts in the source against `limits.txt`; what is kept by an address against `byaddress.txt`; and its own samples for `moved` |
 | `FrameSteps` | Each step on its own, rests after repeated errors, first runs spread over frames, and the order (`order.txt`) |
 | `StopAll` | Built dll. What ends on unload, off and logout, in which order (`order.txt`), and that one part that throws doesn't stop the rest. Turned off or logged out with a DPS, a stroke, a kiss, a mouth and a carry going: none is left, nor a DPS kept for GPose |
@@ -192,6 +194,7 @@ What to do for each message: [porting.md, section 7](porting.md#7-what-will-fail
 | `LeanPreview` | Built dll, on a made-up body and made-up looks. The preview of a hand on an object: arms with nothing to do aren't posed, one on its way down or just put on something is; an arm tried up to a cost; when a look or a spot counts as the same; one hand a frame, the easier one shown, planned anew when you, the mouse or the spot move and hardly at all when nothing does; looked away between the two hands. `-- plans <dll>` prints every plan and the times, to hold two builds against each other. How much a look wavers in the game, clicks and sliding aren't in it |
 | `PropTake` | Built dll, on a made-up body and made-up models. A prop taken in hand: a model's bones found by number, also with two models by turns, without strings made for it; the way round a hand has a thing the same as with every way worked out to its end, 300 made-up holds; the warm-up has tables of plain numbers; 13 takes one after another end in the hand with their model, no frame leaving over 200 KB behind. It holds no times: `-- times <dll>` prints each take's slow frames with what was compiled in them, to hold two builds against each other. It finds `RpKnowBones`, `RpRollFor`, `RpGripped`, `RpHow`, `WarmMethods` and `HandPlaceArm.Try` by name |
 | `Scene` | `Scene`, `DpsLinks` and `SceneFacts` by themselves, no built plugin. Every question against the loop it replaced, on 400 made-up scenes each. What is published isn't changed by what its maker does next, stays the same object while nothing changes, and leaves nothing for the garbage collector then. Stances and posed bones answered as they are at that moment. All five over at once. That each has one maker, and when in the frame it is made, isn't covered |
+| `Tumble` | What falls, by itself on a made-up floor and table: a glass pushed off a table ends on the floor, a pair's where they said it does; where something in the air would come to rest; `TumbleWords` there and back, wrong letters and lengths refused |
 | `AnimPace` | An animation's own speed beside another plugin's |
 | `AnimStatus` | What "Right Now" says of a partner animation |
 | `ToyStrokes` | A stroker's strokes |
@@ -207,6 +210,7 @@ What to do for each message: [porting.md, section 7](porting.md#7-what-will-fail
 - The real sync server, a real sound device.
 - Penumbra, Glamourer, Customize+, Brio, other sync plugins. Their answers are made up.
 - What a step costs with bodies there. `Garbage` counts bytes, not time, and has no skeleton.
+- Of 0.1.1933: throwing, catching, sharing, eating, the gym, passing out and the title as they run in the plugin. Only the falling, the words on the wire, the order of steps and rows, loops and the last stage of our sound are tested.
 - That `Frame.cs` gives its lists their `FirstRuns`.
 - That new static members of Plugin are `internal`.
 - That a text handed to a method and marked `OurText` there really is ours, and that who's who in the support log is right in the game.
@@ -469,6 +473,20 @@ Offline only or by reading, but for what section 8 has under `c4f2c2b`, `36fe582
   - A DPS with a pair, seen from both sides: who is in it, moans, faces, sounds, the climax heart, the DPS window's line on whether the mouth moves.
   - In GPose: a posed hand said to finger does, an actor's own kiss and DPS.
   - Lining up while a DPS goes, then ended: nobody jumps.
+- **What came with 0.1.1933** (`cdcb813`, `0f41bd2`, `e700a23`). None of it was looked at on this build. The log after each:
+  - **First: load, unload, load again,** also with a glass in the air at that moment: no error, nothing of ours left in the world.
+  - A glass and a bottle thrown, left and right hand, on foot and sitting: the arm swings and lets go where the hand is, and the elbow doesn't jump. At a wall, off a table, kicked: it breaks or lies, nothing floats.
+  - Your clothes changed, or a redraw, with something in the air: it flies on. **Props with weight** turned off with something in the air: it lies on the floor.
+  - A book or tomestone emote beside a full bar: the emote's own thing is in the hand, not one of ours.
+  - `rp props: pose` with 8 props out, beside the build before.
+  - A cigarette flicked away, one burning down; ball, hoop and darts; crisps, a burger, ice cream: flight, points, bites, crumbs, sound.
+  - Dumbbell, fan, towel, soap bubbles, pistol, a tray on the palm: held as a hand holds them, the wrist not bent, the tray level.
+  - Coffee until jittery. Drinking until passed out, standing up by the bubble, turned off while out: on the floor and not in it, and nothing is refused afterwards.
+  - The preview, a hand on a table's edge, the window resized, GPose, a cutscene; the sound device switched with a loop going.
+  - Honorific: the title on, off, unloaded. Your own title is back.
+  - With a pair on 0.1.1933: hand over, take, light, pour, feed, catch; a throw at them; both new kinds of question, two at once; passed out and woken. With one on 0.1.1885: nothing breaks, new props just aren't there for them.
+  - A full venue, a zone change and a logout with things in the hands and in the air.
+  - By ear: the plugin's sounds after a few drinks.
 - A held hand kept through GPose (`793e3ce`): with a pair, with a kiss, and with the hand lock on.
 - Walking with a pair tried again after an error (`102aab8`). Following, on a leash, carried: as before, and no line about walking under sync in the settings.
 - The six steps of `9f80e9f`: `gpose`, `hold pose`, `hold hands window`, `parked hands`, `slap back`, `late hands`. `/slappy step fail gpose 5` while following a pair: the walking goes on.
@@ -482,6 +500,7 @@ Offline only or by reading, but for what section 8 has under `c4f2c2b`, `36fe582
 | Area | What |
 |---|---|
 | A pair on 0.1.1885 | Refuse, allow, let go, leash, "always" after a code was changed, a state that is too long, whose climax it is |
+| A pair on 0.1.1933 | The same, and all that is shared between two |
 | A pair on the same build | The same, and the measured hand on skin |
 | Moving about | Zone change, teleport, logout, another character, with props, toys, a leash and actors out |
 | Others | Players passing by, NPCs, minions, mounts, a crowd |

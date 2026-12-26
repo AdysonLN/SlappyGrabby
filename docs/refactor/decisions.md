@@ -1,6 +1,6 @@
 # Decisions
 
-What was decided in the refactor, why, what was turned down, and what follows for your code. State: 2026-12-26, `main` at 68e74d5. Start with [README.md](README.md).
+What was decided in the refactor, why, what was turned down, and what follows for your code. State: 2026-12-26, `main` at 0f41bd2. Start with [README.md](README.md).
 
 Everything here is on `main` unless it stands under a heading that says "planned".
 
@@ -102,11 +102,29 @@ Known gaps of the placed arm (way 2). None is a bug to patch around in a feature
 - In a commit of their own, never mixed into a move, with an offline test where one is possible.
 - The cause gets fixed. Where the cause is only a guess, the code isn't changed on it.
 
-### 2.6 No merges from upstream until the end
+### 2.6 One more merge from upstream, then none until the end
 
-- **Decided:** 7997df4 was the last merge. Everything that lands in Slappy or upstream after that is ported by hand when the stages are done.
+- **Decided first:** 7997df4 was to be the last merge. **Changed for 0.1.1933** (cc2c698), which was merged after stage 3 and `Scene`, before stages 4 to 7: cdcb813, 0f41bd2. Nearly all of it is props, and those stages take the props' files apart; porting it afterwards would mean doing that twice.
+- Everything that lands in Slappy or upstream after that is ported by hand when the stages are done.
 - **Why:** waiting for all contributors to finish would stop the refactor. Porting afterwards is an accepted risk.
-- **Bases for the port:** upstream 4787f92, Slappy e81d70f.
+- **Bases for the port:** upstream cc2c698, Slappy e81d70f.
+
+What was decided for 0.1.1933:
+
+| Topic | Decision | Why |
+|---|---|---|
+| Features and fixes | Both sides' stay | Nothing is dropped (2.4) |
+| Arms | APE's only. What upstream changed in the old arm isn't taken; holding level, a throw's swing and the elbow of what is held are done with `PlaceArm` | 2.1 |
+| Consent when two want something at once | Upstream's rule, each is asked by itself, in our code | Waiting until nobody else is asked about could leave somebody without a question |
+| "Always" and "once" for 18+ carrying and leashes | As upstream has them. **Planned:** a tick in the permissions window, so that an "always" is seen and can be taken back | - |
+| Pairs' 18+ statuses | Hidden until switched on, as here before. Upstream shows them | A pair's status shouldn't put 18+ text on your screen unasked |
+| The 13 props upstream took out (balloon, bong, bouquet, brush, flowers, gift, hookah, hose, lolly swirl, mirror, rig, ring box, rose) | Gone here too. The code for them stays | Only developers could pick them, and they would have to be put back into upstream's pack at each update |
+| `RpTab`'s new numbers | Settings aren't migrated for them | A file 0.1.1933 has written would be moved twice. Coming from 0.1.1885, the props window may open on another tab once |
+| How it sounds after a few drinks | On the plugin's own sound. The same for the game's own sound (`RpGameSound`) is in the source and **isn't called**. Planned: only on a version of the game it was looked at on, off after each game patch until then | It writes into the game's sound engine |
+| `SlappyEars.dll` | Upstream's, as it came. Planned: built by us from the source beside it | So that what is shipped can be made again |
+| Plain models for many props at once (`RpBaking`) | In the source, asleep | For developers; it waits for a step of its own |
+| Titles in Honorific | In, as upstream's release has them, although pull request 109's title wasn't taken earlier (section 13) | No feature of upstream's is removed |
+| The sound `rp_pop` | Not called | No such sound exists |
 - **For you:** a branch from before 88ee0a3 (`private` to `internal`) conflicts in nearly every file. Porting is described in `porting.md`.
 
 ### 2.7 The way out (planned)
@@ -124,7 +142,7 @@ Known gaps of the placed arm (way 2). None is a bug to patch around in a feature
 | Every saved field stays, even if nothing reads it | A field missing from the class used to vanish from the file at the first save, and somebody going back to 0.1.1885 would lose it | Take out the code, leave the field with a comment. List in section 12 |
 | Saved type names are part of the file format | The file stores names like `GrabbySlappy.AutoPairPref, GrabbySlappy` | Types may move to another file, not to another namespace, class or name. Nested ones stay nested: `Plugin.LeashSkinLook`, `Settings.EmotePolicy`, `Settings.NoteWays` |
 | Wire text stays compatible with 0.1.1885 | Pairs on both versions must work together | New words are added, and sent only while they're needed. Old versions ignore them. The new words so far are `pst` (section 13, #95) and `stl` (#109) |
-| References of the contract tests are built from the two old commits | Made from today's build, they would call a lost field correct | `tests/Contracts/reference/1163ef5` (0.1.1885) and `reference/03bfa75` (the local version). Never regenerate them from today's build |
+| References of the contract tests are built from the versions themselves | Made from today's build, they would call a lost field correct | `tests/Contracts/reference/1163ef5` (0.1.1885), `reference/03bfa75` (the local version) and `reference/cc2c698` (0.1.1933). Never regenerate them from today's build |
 | A meant contract change is written down | So that the reason is found later | Add the line the test prints, with its why, to `tests/Contracts/reference/differences.txt` |
 | `Settings` stays one class, the wire text stays built by hand | The field names are the file, the presets and part of the IPC. Splitting shows no gain | - |
 
