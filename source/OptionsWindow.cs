@@ -111,14 +111,15 @@ public sealed partial class Plugin {
     }
 
     private bool DrawDroolPick(Settings config, bool tongue) {
-        var who = fluidPick.FluidPickWho();
+        var yours = fluidPick.FluidYours(config);
+        var who = fluidPick.FluidPickWho(yours);
         var active = drool.PickingSpot(who, tongue);
         var label = tongue ? "Pick tongue" : "Pick lip";
         ImGui.PushID(label);
         ImGui.BeginDisabled(who == 0 || !config.Enabled || LalaGuard(who));
         if(Look.ToolButton(active ? "Cancel" : label,active ? Dalamud.Interface.FontAwesomeIcon.Times : Dalamud.Interface.FontAwesomeIcon.Crosshairs,
             ImGui.GetFontSize()*8.5f,Look.PanelAccent,active:active)) {
-            if(active) drool.StopPicking(); else drool.PickSpot(who, tongue);
+            if(active) drool.StopPicking(); else drool.PickSpot(who, tongue, yours);
         }
         if(ImGui.IsItemHovered()) PluginTip.Show(label,"The point follows the skin as it moves.",(active ? "Cancel picking" : "Choose a point","LMB"));
         var reset = ResetIcon(config, tongue ? nameof(Settings.FaceTongueRest) : nameof(Settings.FaceLipRest));

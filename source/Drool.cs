@@ -7,7 +7,7 @@ namespace GrabbySlappy;
 // The existing model reserves slots 4 and 5 for Thin film. Hide all unused
 // geometry and simulate a single film strand on the tongue tip or lower lip.
 internal sealed partial class Drool(Settings mainConfig, ActorSettings whose, Faces faces, FluidPick fluidPick,
-    KeptDrawing.Needs.StandIn standInFor, Func<nint, CrowdOne?> crowdOf, Func<Settings> editingSettings, Func<bool> grabOverlayUp, Action<nint> saveSpot) {
+    KeptDrawing.Needs.StandIn standInFor, Func<nint, CrowdOne?> crowdOf, Func<Settings> editingSettings, Func<bool> grabOverlayUp, Action<nint, bool> saveSpot) {
     internal const string DroolType = "drool2";
     private const int DroolDrops = 16, DroolStrands = 6, DroolPoints = 8;
     private const string DroolLook = DroolType + "/clear";

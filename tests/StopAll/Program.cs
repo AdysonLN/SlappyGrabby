@@ -146,7 +146,7 @@ internal static class Program {
             h["dpsBeforeGpose"] = Headless.Field(h.Get("scene")!.GetType(), "Dps")!.GetValue(h.Get("scene"));
             int BeforeGpose() => (int)h.Get("dpsBeforeGpose")!.GetType().GetProperty("Count", Headless.Any)!.GetValue(h.Get("dpsBeforeGpose"))!;
             var (before, kept) = (Going(), BeforeGpose());
-            if(!Headless.Older) h.Call("drool.PickIdleDrool", Me.Address, false);
+            if(!Headless.Older) h.Call("drool.PickIdleDrool", Me.Address, false, false);
             var picking = !Headless.Older && (bool)h.Call("drool.PickingOn", Me.Address)!;
             var told = Failing(() => call(h));
             if(!Headless.Older) Check($"{why}: the drool pick ends even without the UI reset", picking && !(bool)h.Call("drool.PickingOn", Me.Address)!);

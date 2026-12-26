@@ -384,7 +384,8 @@ public sealed partial class Plugin {
         /// <summary>The drool, its spot picked from the button's right end.</summary>
         private void Drool(Vector2 big) {
             var droolOn = config.IdleFaceDrool;
-            var who = plugin.fluidPick.FluidPickWho();
+            var yours = plugin.fluidPick.FluidYours(config);
+            var who = plugin.fluidPick.FluidPickWho(yours);
             var pickTongue = config.IdleFaceTongue;   // (the tongue out: its tip - else the lip)
             var picking = plugin.drool.PickingOn(who);
             var pickSize = new Vector2(big.Y, big.Y);
@@ -400,7 +401,7 @@ public sealed partial class Plugin {
                 ImGui.SameLine(0, 0);
                 ImGui.BeginDisabled(who == 0);
                 if(Look.ActionButton("##idledroolpick", picking ? FontAwesomeIcon.Times : FontAwesomeIcon.Crosshairs, null, pickSize, picking, DroolBlue, droolFill))
-                    plugin.drool.PickIdleDrool(who, pickTongue);
+                    plugin.drool.PickIdleDrool(who, pickTongue, yours);
                 if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) {
                     // (the spot back to as it comes)
                     if(pickTongue) config.FaceTongueRest = SettingsDefaults.FaceTongueRest; else config.FaceLipRest = SettingsDefaults.FaceLipRest;

@@ -148,7 +148,7 @@ internal sealed class FluidPick(SkinNow skinNow, ActorSettings whose, Action sav
     internal nint FluidPickWho() => Edited is var actor and not 0 ? actor : SelfActor()?.Address ?? 0;
 
     /// <summary>...or you, though an actor is: in GPose your own copy, not the one posed as you.</summary>
-    private nint FluidPickWho(bool yours) => !yours ? FluidPickWho() : Client.IsGPosing ? whose.GposeSelfCopy()?.Address ?? 0 : SelfActor()?.Address ?? 0;
+    internal nint FluidPickWho(bool yours) => !yours ? FluidPickWho() : Client.IsGPosing ? whose.GposeSelfCopy()?.Address ?? 0 : SelfActor()?.Address ?? 0;
 
     internal void DrawFluidSpots(Settings set) {
         fluidSpotsShownFrame = renderFrame;

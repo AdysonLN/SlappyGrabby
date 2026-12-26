@@ -84,6 +84,7 @@ internal sealed partial class Drool {
     private sealed class DroolPick {
         public required nint Actor;
         public required bool Tongue;
+        public bool Yours;   // (asked for where yours are shown, while an actor's are edited: on your own face)
         public bool Idle;   // (the idle face's drool - the Face window: a Lalafell's too)
         public bool OnPhone;   // (picked from the phone's faces - PhonePick.cs)
         public CrowdOne? One;  // (...someone else's in the shot)
@@ -101,13 +102,13 @@ internal sealed partial class Drool {
     internal bool Picking => droolPick != null;
     internal bool PickingOn(nint who) => droolPick?.Actor == who;
     internal bool PickingSpot(nint who, bool tongue) => droolPick is { } current && current.Tongue == tongue && current.Actor == who;
-    internal void PickSpot(nint who, bool tongue) => droolPick = new DroolPick { Actor = who, Tongue = tongue };
+    internal void PickSpot(nint who, bool tongue, bool yours) => droolPick = new DroolPick { Actor = who, Tongue = tongue, Yours = yours };
     internal void StopPicking() => droolPick = null;
     internal void Shown() => droolPickShown = renderFrame;
     internal void PhonePickShown() { if(droolPick is { OnPhone: true }) Shown(); }
 
-    internal void PickIdleDrool(nint who, bool tongue) {
-        droolPick = PickingOn(who) ? null : new DroolPick { Actor = who, Tongue = tongue, Idle = true };
+    internal void PickIdleDrool(nint who, bool tongue, bool yours) {
+        droolPick = PickingOn(who) ? null : new DroolPick { Actor = who, Tongue = tongue, Yours = yours, Idle = true };
     }
 
     internal void PickPhoneDrool(nint who, bool tongue, CrowdOne? one) {
@@ -173,8 +174,9 @@ internal sealed partial class Drool {
 
     internal bool UpdateDroolPick() {
         if(droolPick is not { } pick) return false;
+        var target = pick.Yours ? whose.Yours() : editingSettings();   // (yours - or the actor's being edited)
         var off = pick.One is { } theirs ? crowdOf(pick.Actor) != theirs || theirs.Face is not { Drool: true }
-            : fluidPick.FluidPickWho() != pick.Actor || (pick.Idle ? !mainConfig.IdleFaceDrool : !editingSettings().FacesOn || !editingSettings().FaceDrool);
+            : fluidPick.FluidPickWho(pick.Yours) != pick.Actor || (pick.Idle ? !mainConfig.IdleFaceDrool : !target.FacesOn || !target.FaceDrool);
         if(!mainConfig.Enabled || off || renderFrame - droolPickShown > 4 || !Presence.Has(pick.Actor) ||
            (!pick.Idle && LalaGuard(pick.Actor)) || KeyDown(VirtualKey.ESCAPE)) {
             droolPick = null;
@@ -208,11 +210,10 @@ internal sealed partial class Drool {
                 droolPick = null;
                 return true;
             }
-            var target = editingSettings();
             if(pick.Tongue) target.FaceTongueRest = rest;
             else target.FaceLipRest = rest;
             droolPick = null;
-            saveSpot(pick.Actor);
+            saveSpot(pick.Actor, pick.Yours);
         }
         return true;
     }

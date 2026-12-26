@@ -265,7 +265,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         }
         fluidPick = new FluidPick(skinNow, whose, Save, SkinPointsNow);
         drool = new Drool(mainConfig, whose, faces, fluidPick, StandInFor, phoneCrowd.Of, () => EditingSettings, () => grabOverlayUp,
-            who => { if(EditingAnActor) RebuildStyle(who); else Save(); });
+            (who, yours) => { if(!yours && EditingAnActor) RebuildStyle(who); else Save(); });
         var (lists, droolSpots) = (new PickList(), drool.ForPhone());
         wornFace = new WornFace(mainConfig, Save, droolSpots.Drop);
         phoneFaces = new PhoneFaces(mainConfig, wornFace, heldFaces, SignShown, Save, () => { EndSignDrag(); mySign = 0; });
