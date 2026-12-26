@@ -1,6 +1,6 @@
 # Architecture after the refactor (stages 0 to 3)
 
-This describes `main` at **292983a**, `Scene` (5.17), rule 22 and what 0.1.1933 changed (5.18, the counts in section 8) at **0f41bd2**, actors' looks and animations (5.19) at **650cb0d**, what the review of stage 3 changed (5.16, 5.17) at **65404e9**, what everybody borrows (5.21) at **6467e85**, what props give off (5.22) at **77fbec7**, the face with a prop (5.23) at **4622569**, whose settings the state's writers take (5.24) at **daa4f13**, the layers at **add12c1**, grips on props (5.25) at **641d746**, where a skin is now (5.16) at **e826fbd**, the faces' tables (5.26) at **d5a4f2c**, sounds (5.15) at **27c249c7**, crouching (5.27) at **f3100855**, mouths and holes (5.28) at **0e3d9193**, and a DPS's bend and the test toy (5.29) at **8486a6a4**, and what lies under the mouse (5.30) with the counts of section 8 at **23ac2dfc**. Where this text and the code differ, the code is right.
+This describes `main` at **292983a**, `Scene` (5.17), rule 22 and what 0.1.1933 changed (5.18, the counts in section 8) at **0f41bd2**, actors' looks and animations (5.19) at **650cb0d**, what the review of stage 3 changed (5.16, 5.17) at **65404e9**, what everybody borrows (5.21) at **6467e85**, what props give off (5.22) at **77fbec7**, the face with a prop (5.23) at **4622569**, whose settings the state's writers take (5.24) at **daa4f13**, the layers at **add12c1**, grips on props (5.25) at **641d746**, where a skin is now (5.16) at **e826fbd**, the faces' tables (5.26) at **d5a4f2c**, sounds (5.15) at **27c249c7**, crouching (5.27) at **f3100855**, mouths and holes (5.28) at **0e3d9193**, a DPS's bend and the test toy (5.29) at **8486a6a4**, what lies under the mouse (5.30) at **23ac2dfc**, and lining up and a DPS's speed (5.31) with the counts of section 8 at **ef476dd0**. Where this text and the code differ, the code is right.
 
 Start with [README.md](README.md). Not repeated here: why ([decisions.md](decisions.md)), each fix ([fixes.md](fixes.md)), numbers ([performance.md](performance.md)), bringing a branch over and how to add things ([porting.md](porting.md)), the suites and game checks ([testing.md](testing.md)).
 
@@ -26,9 +26,9 @@ Contents:
 - Two lines of work were merged: Slappy at `e81d70f` and upstream 0.1.1885 at `4787f92`. Their merge base is `ab69290`.
 - Merge `7997df4` brings in the last upstream commit, which only changed `repo.json`. Stages 0 and 1 landed **before** that merge (`1163ef5` came in with `183b102`, `e81d70f` with `8755657`). To see the refactor's own work, compare with both `e81d70f` and `4787f92`, not with `7997df4` alone.
 - Upstream's 0.1.1933 (`cc2c698`) was merged after stage 3 and step 5.1: `cdcb813`, and `0f41bd2` for what had landed here meanwhile. What came with it, and through which owners it goes: [5.18](#518-what-came-with-011933).
-- Stage 0 (one arm, contract tests, test runner, pose recording) and stage 1 (crash safety) are done. The steps of stage 2 (the shared owners below) have landed; part of them was looked at in the game. Of stage 3 it was 3.1, 3.2 and 3.6, each in part, and 3.3 to 3.5 not at all ([testing.md, 8 and 9](testing.md#8-checked-in-the-game)). All seven steps of stage 3 have landed: 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`), 3.4 (`OwnObjects`, `LooseModels`), 3.5 (`SoundEngine`), 3.6 (`Skeletons`) and 3.7 (`SkinLibrary`, nothing of it looked at in the game). Of stages 4 to 7 only `SkinNow` (step 4.0), `Scene` (step 5.1), `HeldPlayers` (step 6.3c), `Grips` (step 6.4b), `SurfaceLook` (step 6.4e), what props give off (step 6.4c), `PropFaces` (step 6.4d), what everybody borrows (step 6.5a), the faces' tables (step 6.5b), mouths and holes (step 6.5g), a DPS's bend and the test toy (step 6.5j), what sounds are heard (step 6.1m), `Crouching` (step 6.6a), actors' looks and animations (step 6.7b) and the state's writers with their settings (step 7.1a) have landed, none looked at in the game, and the test for the layers (step 7.4a); the rest is planned: see [section 14](#14-planned-not-on-main-the-target-structure).
+- Stage 0 (one arm, contract tests, test runner, pose recording) and stage 1 (crash safety) are done. The steps of stage 2 (the shared owners below) have landed; part of them was looked at in the game. Of stage 3 it was 3.1, 3.2 and 3.6, each in part, and 3.3 to 3.5 not at all ([testing.md, 8 and 9](testing.md#8-checked-in-the-game)). All seven steps of stage 3 have landed: 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`), 3.4 (`OwnObjects`, `LooseModels`), 3.5 (`SoundEngine`), 3.6 (`Skeletons`) and 3.7 (`SkinLibrary`, nothing of it looked at in the game). Of stages 4 to 7 only `SkinNow` (step 4.0), `Scene` (step 5.1), `HeldPlayers` (step 6.3c), `Grips` (step 6.4b), `SurfaceLook` (step 6.4e), what props give off (step 6.4c), `PropFaces` (step 6.4d), what everybody borrows (step 6.5a), the faces' tables (step 6.5b), mouths and holes (step 6.5g), lining up and a DPS's speed (step 6.5i), a DPS's bend and the test toy (step 6.5j), what sounds are heard (step 6.1m), `Crouching` (step 6.6a), actors' looks and animations (step 6.7b) and the state's writers with their settings (step 7.1a) have landed, none looked at in the game, and the test for the layers (step 7.4a); the rest is planned: see [section 14](#14-planned-not-on-main-the-target-structure).
 - Stage 2 was then read as a whole, from `7997df4` to `bffbd96`. No step was found to undo another. The five commits `102aab8` to `c4f2c2b` came out of that.
-- **`Plugin` is still one very large `partial class`**: 312 files, 2678 fields; before 0.1.1933 it was 314 and 2643. The refactor so far gave it owners for the dangerous and shared things. Of the features only a part of the actors ([5.19](#519-actors-looks-and-animations)), those held in place ([5.20](#520-heldplayers-who-is-held-in-place)), what props give off ([5.22](#522-what-props-give-off-and-a-drinks-colour)), the face with a prop ([5.23](#523-propfaces-the-face-with-a-prop)) the grips on one ([5.25](#525-grips-how-fingers-lie-round-a-thing)) the faces' tables ([5.26](#526-the-faces-tables)), the sounds ([5.15](#515-sound)), crouching ([5.27](#527-crouching)), mouths and holes ([5.28](#528-mouths-holes-and-what-goes-by-a-measured-body)), a DPS's bend and the test toy ([5.29](#529-a-spot-the-shaft-bent-into-it-and-the-test-toy)), and what lies under the mouse ([5.30](#530-what-lies-under-the-mouse)) are split off.
+- **`Plugin` is still one very large `partial class`**: 309 files, 2650 fields; before 0.1.1933 it was 314 and 2643. The refactor so far gave it owners for the dangerous and shared things. Of the features only a part of the actors ([5.19](#519-actors-looks-and-animations)), those held in place ([5.20](#520-heldplayers-who-is-held-in-place)), what props give off ([5.22](#522-what-props-give-off-and-a-drinks-colour)), the face with a prop ([5.23](#523-propfaces-the-face-with-a-prop)) the grips on one ([5.25](#525-grips-how-fingers-lie-round-a-thing)) the faces' tables ([5.26](#526-the-faces-tables)), the sounds ([5.15](#515-sound)), crouching ([5.27](#527-crouching)), mouths and holes ([5.28](#528-mouths-holes-and-what-goes-by-a-measured-body)), a DPS's bend and the test toy ([5.29](#529-a-spot-the-shaft-bent-into-it-and-the-test-toy)), what lies under the mouse ([5.30](#530-what-lies-under-the-mouse)), and lining up with a DPS's speed ([5.31](#531-lining-up-how-fast-a-dps-goes-a-scene-lined-up)) are split off.
 - Most of stages 1 and 2 landed on the offline suites alone. `fixes.md` says per fix what was seen in the game.
 
 Work is done **in place**: a file becomes a class where it is, with the same file name and method order, so that a branch can still be compared. Moves and changes of behaviour are separate commits.
@@ -68,6 +68,11 @@ Work is done **in place**: a file becomes a class where it is, with the same fil
 | Know where somebody's spot is, or how long a shaft is | `holeSpots.For(who, which)` and `holeSpots.World(...)`, `dpsBender.Metres(who, out ...)`: see 5.29 | reading the bones yourself |
 | Know whether a prop can stand under the mouse, and where | `surfaceLook.SpotFor(...)`; `surfaceLook.Drop()` when you are done: see 5.30 | a look of your own, or a second user of `OverlayLayer.Surface` |
 | Bend something along a spot's way in | `ShaftPath.Follow` with a `ShaftRoute`: see 5.29 | a copy of the bend |
+| Know whether you are being lined up, or drawn off where you stand by it | `lineUps.Going`, `.Partner`, `.Has(who)`, `.Placed`: see 5.31 | a field of your own |
+| Start animations over together | `lineUps.SyncSoon(who, with)`: done in the next bone update | writing `LocalTime` yourself |
+| Know who is in a DPS chain, or an animation's own speed under ours | `dpsSpeeds.ChainOf(who, withSelf)`, `.Group()`, `.OwnSpeed(control, now)`: see 5.31 | `PlaybackSpeed` alone: ours may be on it |
+| Read the animations on somebody, or where their bones are as the game posed them | `AnimationControls`, `TimelineBase`, `BonesCenter`, `DrawOf` (`DrawnNow`), by name alone | walking the skeleton yourself |
+| Know what of somebody's animation is another plugin's now | `AnimByOther(who)`, one `AnimBy` with all of it | two or three questions put together |
 | Know whose legs are held, or which bones the hands have posed | `scene.Stances`, `scene.Posed`: as it is at that moment | `kissStances`, `handsPosedNow`, unless you change them |
 | Save settings | `Save()` | `Interface.SavePluginConfig` |
 | Have settings on disk now | `store.Flush()` | saving twice |
@@ -927,6 +932,27 @@ All in `RpSurface.cs`. `SurfaceLook` asks `Overlay` for a look at the scene's de
 - The leaning hands (`SurfaceHands.cs`) share the look: they ask `HowFar` and `Rests`, and tell what they saw with `Saw`. Planned: 6.4n.
 - Each frame still makes one `SurfaceWish`, which is handed to the graphics hook.
 
+### 5.31 Lining up, how fast a DPS goes, a scene lined up
+
+Suite `tests/LineUps`. Commits `c4bc2d4d` (the test, before), `b6f3d6fd` (move), `127d128a`, `13bdb127`, `0353b9b8`. Not tried in the game.
+
+| Class | File | What |
+|---|---|---|
+| `LineUps` | `LineUp.cs` | Before a DPS you are put where the two meet, by SimpleHeels, both held still meanwhile; your nudge on top; everyone in a DPS chain started over together |
+| `DpsSpeeds` | `DpsSpeed.cs` | How fast each DPS on your screen goes, each animation's own speed under it, the words `dsp` and `dsq` |
+| `SceneAligns` | `SceneAlign.cs` | Actors of a scene put where they meet, by their own place |
+| `SpotShifts` | `SpotShifts.cs` | How far a measured body's spots are from the usual ones, for both and for the IPC's points. It only answers |
+| `AnimBy` | `AnimBy.cs` | What of somebody's animation is another plugin's just now, in one answer: held, timed, paced, posed. Made by `AnimByOther` (`AnimSync.cs`) |
+| `DrawnNow`, `LineUpBones`, static | A file each | Somebody's model, animations and bones as drawn; the bones two are lined up by. In the body's layer, by name alone |
+
+- **Settings are handed in** with each call (`Update`, `Begin`, `Ask`, `Restore`), none is kept. `DpsSpeeds.Update` sets the speed back to 100% as a DPS starts or ends and says so; the frame's step saves.
+- **What a line-up does to others is three functions** (`LineUps.Actions`): `Begin` and `MakeWay` are `Dps.cs`'s, `HardAtOnce` is the shaft's (`PenisSoft.cs`). Planned: 6.5n, 6.5l.
+- **Told to `LineUps`**: `Begin`, `Cancel`, `Switched` when a DPS goes on in another spot, `Put` for the window's nudge, `ResetOffset`, `ForgetWatch`. Asked: `Going`, `GoingFor`, `Partner`, `Has`, `Placed`, `NudgeReady`.
+- **Another plugin takes the timing**: `ReleaseTimedByIpc` (`AnimSync.cs`) has the line-ups, the speeds and the climax sequence each let go of their own, at once.
+- **The speed is given back in one method**, `DpsSpeeds.Restore`: turned off (a step of the frame), logged out and unloaded (rows of `Stops`), in the order they had.
+- `LineUps.Render` and `SceneAligns.Render` run first in the bone update, on bones that nothing of ours has moved yet. What they saw is taken over in the next `Update`.
+- In the align drawer (`DpsWindows.cs`) the branch for GPose can't be reached: `posing` is always false there, as before the step. So `SceneAligns.NudgeFor`, `NudgeOf` and `Nudge` are never called. Planned: 6.5q decides.
+
 ## 6. The arms now
 
 Every arm is worked out by the submodule `Ape`. There are two ways:
@@ -984,9 +1010,9 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 
 | Counted | First | Before 0.1.1933 | Now |
 |---|---|---|---|
-| Fields of `Plugin` | 2909 | 2643 | 2678 (2852 with the merge) |
-| Fields of `Plugin` used in other files | 1036 | 961 | 951 |
-| Partial files of `Plugin` | 320 | 314 | 312 |
+| Fields of `Plugin` | 2909 | 2643 | 2650 (2852 with the merge) |
+| Fields of `Plugin` used in other files | 1036 | 961 | 944 |
+| Partial files of `Plugin` | 320 | 314 | 309 |
 | Partial files in `source/Forward` | 0 | 0 | 0 |
 | `HookFromAddress` | 7 | 1 | 1 |
 | `HookFromAddress` outside `GameHooks.cs` | not counted | 0 | 0 |
@@ -996,7 +1022,7 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 | Loose models and lights made or destroyed outside `OwnObjectsGame.cs` | not counted | 0 | 0 |
 | Casts of an address to a game type | 357 | 310 | 312 |
 | Uses of `old.` | 0 | 0 | 0 |
-| Static members of `Plugin` used outside it | not counted | not counted | 187 (162 at `add12c1`, 172 at `641d746`, 169 at `e826fbd`, 174 at `d5a4f2c`, 179 at `27c249c7`, 198 at `0e3d9193`, 186 at `8486a6a4`; 321 at `add12c1` with the log and Dalamud's services, which aren't counted any more) |
+| Static members of `Plugin` used outside it | not counted | not counted | 188 (162 at `add12c1`, 172 at `641d746`, 169 at `e826fbd`, 174 at `d5a4f2c`, 179 at `27c249c7`, 198 at `0e3d9193`, 186 at `8486a6a4`, 187 at `23ac2dfc`; 321 at `add12c1` with the log and Dalamud's services, which aren't counted any more) |
 | Uses of `Plugin` by the classes that stand in it, mostly a window's `plugin.` | not counted | not counted | 1308 |
 | Fields that aren't private, in classes out of `Plugin` | not counted | not counted | 530 |
 | Those of them another class uses | not counted | not counted | 426 |
@@ -1015,7 +1041,7 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 - Not seen: functions handed over in another way than a constructor's arguments, by a property or a method, and types that only pass through a `var`.
 
 - `source/Forward/` doesn't exist yet. `old.` counts classes that still reach back into `Plugin`. Both are for the planned stages.
-- If a number falls, lower the limit with `-- lower`. To raise one, use a commit of its own that says why. The last ones: `0015eae`, both fields by one, for the field that holds `CharacterStatus`; `19ae5eb`, partial files by one, for `Doings.cs`, so that what the support log reads of the plugin's state is in one place; `2368a8f`, for all that came with 0.1.1933, which the planned stages take down again; `77fbec7`, static members by seven, which were used before too but only count since `DrinkColour` and `PropEffects` aren't parts of `Plugin`. Steps 4.6, 6.3f, 6.4p, 6.4u and 7.3d take those down; `4622569`, static members by 15 more for the same reason, with the face with a prop. Steps 6.5b, 6.5k, 6.6f and 7.3d take those down; `641d746`, static members by ten, with the grips. Steps 4.4, 6.4l, 6.4n, 6.4o and 6.4u take those down; `e826fbd`, classes that name a higher layer by two, which `SkinNow` did before too, as a part of `Plugin`. Step 4.7 takes those down; `d5a4f2c`, static members by five, fields that aren't private by 34, those another class uses by 30 and circles by one, all but one of the static members `FaceMotion`'s, which had them as a part of `Plugin` too. Steps 6.5h and 6.5p take those down; `27c249c7`, classes that name a higher layer by two and static members by five, with the sounds, which used them before too. Steps 7.3a, 7.3b and 7.4b take those down; `0e3d9193`, static members by 19, classes that name a higher layer by three and functions handed to a constructor by three, with mouths and holes, which used all that before too. Steps 6.5c, 6.5j, 6.5l, 6.6f, 7.1b and those of the hands take those down; `8486a6a4`, functions handed to a constructor by seven, with a DPS's spots, bend and test toy, which ask parts of `Plugin`. Steps 6.2a, 6.3f and 6.5l to 6.5n take those down; `23ac2dfc`, static members by one, `ModelPose`, which `SurfaceLook` used before too, as a part of `Plugin`. Step 6.4a takes it down.
+- If a number falls, lower the limit with `-- lower`. To raise one, use a commit of its own that says why. The last ones: `0015eae`, both fields by one, for the field that holds `CharacterStatus`; `19ae5eb`, partial files by one, for `Doings.cs`, so that what the support log reads of the plugin's state is in one place; `2368a8f`, for all that came with 0.1.1933, which the planned stages take down again; `77fbec7`, static members by seven, which were used before too but only count since `DrinkColour` and `PropEffects` aren't parts of `Plugin`. Steps 4.6, 6.3f, 6.4p, 6.4u and 7.3d take those down; `4622569`, static members by 15 more for the same reason, with the face with a prop. Steps 6.5b, 6.5k, 6.6f and 7.3d take those down; `641d746`, static members by ten, with the grips. Steps 4.4, 6.4l, 6.4n, 6.4o and 6.4u take those down; `e826fbd`, classes that name a higher layer by two, which `SkinNow` did before too, as a part of `Plugin`. Step 4.7 takes those down; `d5a4f2c`, static members by five, fields that aren't private by 34, those another class uses by 30 and circles by one, all but one of the static members `FaceMotion`'s, which had them as a part of `Plugin` too. Steps 6.5h and 6.5p take those down; `27c249c7`, classes that name a higher layer by two and static members by five, with the sounds, which used them before too. Steps 7.3a, 7.3b and 7.4b take those down; `0e3d9193`, static members by 19, classes that name a higher layer by three and functions handed to a constructor by three, with mouths and holes, which used all that before too. Steps 6.5c, 6.5j, 6.5l, 6.6f, 7.1b and those of the hands take those down; `8486a6a4`, functions handed to a constructor by seven, with a DPS's spots, bend and test toy, which ask parts of `Plugin`. Steps 6.2a, 6.3f and 6.5l to 6.5n take those down; `23ac2dfc`, static members by one, `ModelPose`, which `SurfaceLook` used before too, as a part of `Plugin`. Step 6.4a takes it down; `ef476dd0`, static members by one: `SelfActor` in two classes and `DpsNames` in one are seen now, two others are gone. Step 6.5n takes `DpsNames` down.
 - `add12c1` brought the layers and the numbers from `Uses of Plugin by the classes that stand in it` on; they began at what there was then. So nothing says how they were before.
 - Other modes: `-- report`, `-- keyed` (fields keyed by address), `-- moved [<commit> | <a> <b>]` (did a move change anything: exit code 0 no, 1 yes and shown, 2 not comparable).
 - **Static members of `Plugin` used outside it** are counted each time one is named, by the name alone too (`Globals.cs` lets every file do that): `SelfActor()`, a const. Types nested in `Plugin` aren't, nor are Dalamud's services, `Log`, `LoggingOn`, `Say` and `ChatQuiet`: nearly every class uses those until they have classes of their own. A class with 0 uses of `old.` can still hang on the plugin this way.
@@ -1042,7 +1068,7 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 
 ### The other suites that guard a rule
 
-All 49 are listed with what each guards in [testing.md, section 5](testing.md#5-the-suites-and-what-each-guards). Three points that are easy to miss:
+All 52 are listed with what each guards in [testing.md, section 5](testing.md#5-the-suites-and-what-each-guards). Three points that are easy to miss:
 
 - `Presence` checks by the source's text that `Pose`, `MinionPose` and `FacePose` ask before they read. `Root` isn't checked.
 - `Garbage` fails when a step is removed, until `-- write`. An added step fails only if it leaves something. Write then too, so that the number of steps is right.
@@ -1206,6 +1232,12 @@ Whole files, what was in `Plugin.cs`, and methods that are gone: [porting.md](po
 | `Dps.cs`: `dpsLeft`, `dpsAfter`, `dpsAcrossAfter`; the recording's | Inside `ShaftAfter`; `DpsRecording` (`d4fe7836`) |
 | `Dps.cs`: `dpsDefaults` | `SpotDefaults`, by name alone as before (`d03fe27a`) |
 | `DpsProp.cs`: `dpsPropOn` and the other sixteen | Inside `TestToy`, `testToy` (`55617d6a`) |
+| `LineUp.cs`: `lineUp`, `linedUpFor`, `lineUpSeen`, `lineUpFrozen`, `dpsWereOn`, `dpsDraws`, `heelsLast`, `alignBase` and the rest | Inside `LineUps`, `lineUps` (`13bdb127`): 5.31 |
+| `LineUp.cs`: `animSyncs` | Inside `LineUps`. Asked for by `SyncSoon` |
+| `LineUp.cs`: `alignNudge`, `alignNudgeTurn`, `alignDrawerOpen` | `lineUps.Nudge`, `NudgeTurn`, `DrawerOpen`, to read. Told by `Put`, `Drawer` |
+| `DpsSpeed.cs`: `dpsSpeedOwn`, `dpsSpeedWhose`, `dpsSpeedSeq`, `dpsSpeedSeen`, `dpsSpeedInGroup`; `AnimSync.cs`: `animPacing` | Inside `DpsSpeeds`, `dpsSpeeds`. Asked by `OwnSpeed`, `Paces` (`127d128a`) |
+| `Dps.cs`: `DpsGraceSeconds` | `DpsLinks.GraceSeconds` (`127d128a`) |
+| `SceneAlign.cs`: `ScenePlace`, `scenePlaces`, `sceneAlignAsked`, `sceneAlignDone` | Inside `SceneAligns`, `sceneAligns` (`0353b9b8`) |
 
 ### Caches now on Rig
 
@@ -1275,7 +1307,7 @@ A class uses its own layer and the ones below. Each class's layer, and what each
 | 3 Owners | 3.1 `GameHooks` (landed), 3.2 `Background` (landed), 3.3 `Overlay` (landed), 3.4 `OwnObjects` (landed), 3.5 `SoundEngine` (landed), 3.6 `Skeletons` (landed), 3.7 `SkinLibrary` (landed) |
 | 4 Hands and preview | 4.0 `SkinNow` (landed), 4.1 `Arms`, 4.2 `ApplyHandSet` cut up in place, 4.3 no shared scratch `Contact`, 4.4 `HandPoser`, 4.5 `Holds` and the parts of `HandHold` (its kinds stay flags), 4.6 `HandPreview`, grabbing, one owner of the mouse |
 | 5 Facts and sync | 5.1 `Scene` (landed), the state going out, the state coming in, `Consents` |
-| 6 Features | One at a time: 6.1 fight, undressing, toys, animation sync, perf (6.1m, `Sounds`, landed); 6.2 stand-ins and fluids; 6.3 movement, companions, leash (6.3c, `HeldPlayers`, landed); 6.4 props (6.4b, `Grips`, 6.4c, what they give off and a drink's colour, 6.4d, `PropFaces`, and 6.4e, `SurfaceLook`, landed); 6.5 soft parts, DPS, climax (6.5a, what everybody borrows, 6.5b, the faces' tables, 6.5g, `OpenMouths` and `OpenHoles`, and 6.5j, `DpsBender` and `TestToy`, landed); 6.6 kiss, carry, phone (6.6a, `Crouching`, landed); 6.7 GPose and actors (6.7b, looks and animations, landed); 6.8 signs |
+| 6 Features | One at a time: 6.1 fight, undressing, toys, animation sync, perf (6.1m, `Sounds`, landed); 6.2 stand-ins and fluids; 6.3 movement, companions, leash (6.3c, `HeldPlayers`, landed); 6.4 props (6.4b, `Grips`, 6.4c, what they give off and a drink's colour, 6.4d, `PropFaces`, and 6.4e, `SurfaceLook`, landed); 6.5 soft parts, DPS, climax (6.5a, what everybody borrows, 6.5b, the faces' tables, 6.5g, `OpenMouths` and `OpenHoles`, 6.5i, `LineUps`, `DpsSpeeds` and `SceneAligns`, and 6.5j, `DpsBender` and `TestToy`, landed); 6.6 kiss, carry, phone (6.6a, `Crouching`, landed); 6.7 GPose and actors (6.7b, looks and animations, landed); 6.8 signs |
 | 7 Edges | Settings passed in (7.1a, the state's writers, landed), a test for the layers (7.4a, landed), IPC as translation only, commands, keys and windows, `source/Forward/` empty, nothing reaches back into `Plugin` |
 
 Decided on the order: 3.1, then 3.2, then 3.3 to 3.5, then 3.6, then 3.7. `Scene` (the first step of stage 5) came right after 3.7 and before 4.1, because `Arms`, `HandPoser` and `Holds` all ask who is in a DPS, kissing or carrying. Stage 6 holds about two thirds of the code.

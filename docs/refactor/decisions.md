@@ -495,7 +495,7 @@ Where no reason is given, none was recorded. "Useful to know" is from reading th
 
 ## 14. Planned, not done
 
-**None of this is on `main`, but for `SkinNow` (4.0) of stage 4, `Scene` of stage 5, the state's writers that are handed their settings (7.1a) and the test for the layers (7.4a) of stage 7, and `HeldPlayers`, `ActorLooks`, `ActorAnimations`, what everybody borrows (6.5a), the faces' tables (6.5b), `Grips` (6.4b), what props give off (6.4c), `PropFaces` (6.4d), `SurfaceLook` (6.4e), `Sounds` (6.1m), `Crouching` (6.6a), `OpenMouths` and `OpenHoles` (6.5g), and `HoleSpots`, `DpsBender` and `TestToy` (6.5j) of stage 6.** Names may change. Don't write code that expects these classes.
+**None of this is on `main`, but for `SkinNow` (4.0) of stage 4, `Scene` of stage 5, the state's writers that are handed their settings (7.1a) and the test for the layers (7.4a) of stage 7, and `HeldPlayers`, `ActorLooks`, `ActorAnimations`, what everybody borrows (6.5a), the faces' tables (6.5b), `Grips` (6.4b), what props give off (6.4c), `PropFaces` (6.4d), `SurfaceLook` (6.4e), `Sounds` (6.1m), `Crouching` (6.6a), `OpenMouths` and `OpenHoles` (6.5g), `LineUps`, `DpsSpeeds` and `SceneAligns` (6.5i), and `HoleSpots`, `DpsBender` and `TestToy` (6.5j) of stage 6.** Names may change. Don't write code that expects these classes.
 
 The layers, the stages and their steps are in [architecture.md, section 14](architecture.md#14-planned-not-on-main-the-target-structure). Decided for them already:
 
