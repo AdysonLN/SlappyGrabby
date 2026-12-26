@@ -108,8 +108,9 @@ public sealed partial class Plugin {
         float Off(Vector2 a, Vector2 b) => DistanceToSegment(mouse, a, b);
     }
 
-    /// <summary>(The bones as drawn, Customize+ and all) the ghost put on the hand that's lit.</summary>
+    /// <summary>(The bones as drawn, Customize+ and all) the ghost put on the hand that's lit. (And what the windows show, by this picture's camera.)</summary>
     private unsafe void RecordHandleGhost() {
+        SeenThroughNow();
         var now = Environment.TickCount64;
         if(handleLit < .02f || now - handleAt > 150 || !config.ShowPosePreview || !overlay.Up || !ObjectAlive(handleShown.Who)) {
             overlay.Hide(OverlayLayer.Handle);

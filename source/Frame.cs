@@ -148,7 +148,7 @@ public sealed partial class Plugin {
                 new("soft spacing as drawn", SoftSpacingAsDrawn, SoftSpacingOver),
                 new("faces as drawn", RecordFacesDrawn, ForgetFacesDrawn),
                 new("prop hands as drawn", () => { RecordRpHeads(); RecordRpHands(); }),
-                new("handle ghost", () => { RecordHandleGhost(); SeenThroughNow(); }, DropHandleGhost),
+                new("handle ghost", RecordHandleGhost, DropHandleGhost),
                 new("shafts as drawn", RecordShaftsDrawn, softDrawnNow.Clear),
                 new("shaft lengths as drawn", ShaftsAsDrawn, ForgetShaftsAsked),
                 new("pose record as drawn", () => PoseRecorder.Now?.Drawn()),

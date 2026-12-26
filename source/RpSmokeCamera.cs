@@ -24,7 +24,7 @@ public sealed partial class Plugin {
     /// <summary>(The end of the bone update) what the windows have shown since the last picture had that one's camera: turned fast, it hung behind the
     /// scene it's drawn into.</summary>
     private void SeenThroughNow() {
-        if(OverlayView() is { } through && CameraPosition(out var eye)) overlay.SeenThrough(through, eye);
+        if(overlay.Up && overlay.Wanted && OverlayView() is { } through &&CameraPosition(out var eye)) overlay.SeenThrough(through, eye);
     }
 
     internal static unsafe Matrix4x4? RpViewNow() { var control = GameControl.Instance(); return control == null ? null : control->ViewProjectionMatrix; }
