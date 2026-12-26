@@ -56,23 +56,6 @@ internal sealed class HonorificTitle(Settings mainConfig, Func<bool> honorificHe
     private (int, string, bool, bool, Vector3, int, Vector3, Vector3, int, int, bool) titleSetLook;
     private long titleSetAt, titleLookedAt, titleTypedAt;
     private bool titleFailed;
-    private volatile bool honorificStarted;
-    private Dalamud.Plugin.Ipc.ICallGateSubscriber<object?>? honorificStart;
-
-    private void OnHonorificStart() => honorificStarted = true;
-
-    internal void HonorificListen() {
-        try {
-            honorificStart = Interface.GetIpcSubscriber<object?>(Honorific + ".Ready");
-            honorificStart.Subscribe(OnHonorificStart);
-        } catch(Exception ex) { honorificStart = null; Log.Warning($"[title] Honorific starting can't be listened to: {ex}"); }
-    }
-
-    internal void HonorificStop() {
-        try { honorificStart?.Unsubscribe(OnHonorificStart); } catch(Exception) { }
-        honorificStart = null;
-        TakeTitleOff();
-    }
 
     internal static string TitleMessage(Settings c, in TitleStat stat) => c.HonorificStats.GetValueOrDefault(stat.Key)?.Text ?? stat.Message;
 
@@ -93,7 +76,7 @@ internal sealed class HonorificTitle(Settings mainConfig, Func<bool> honorificHe
             TakeTitleOff();
             return;
         }
-        if(honorificStarted) { honorificStarted = false; titleSetData = string.Empty; titleFailed = false; }
+        if(PluginStarts.Honorific()) { titleSetData = string.Empty; titleFailed = false; }
         // (it lets go of a title whose character isn't there - between two zones: given again after)
         if(Objects.LocalPlayer == null || Conditions[ConditionFlag.BetweenAreas] || Conditions[ConditionFlag.BetweenAreas51]) { titleSetData = string.Empty; return; }
         var now = Environment.TickCount64;

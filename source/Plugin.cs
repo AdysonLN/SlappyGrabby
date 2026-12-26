@@ -308,7 +308,6 @@ public sealed partial class Plugin : IDalamudPlugin {
         WarmUp();   // (all our code compiled ahead - Warm.cs)
         actorAnimations.Listen();   // (your animation mods, as they're loaded - for an actor copying your animation)
         PluginStarts.Listen();
-        honorificTitle.HonorificListen();
         Client.Logout += OnLogout;
         ContextMenu.OnMenuOpened += OnPairMenuOpened;
         Interface.UiBuilder.OpenMainUi += OpenSettings;

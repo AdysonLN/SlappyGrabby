@@ -98,7 +98,7 @@ internal static class Titles {
         h["Enabled"] = h["HonorificOn"] = h["HonorificAlways"] = true;
         stats["Kills"] = Headless.New("HonorificStat", ("On", true));
         Tick();
-        Check("Honorific isn't running: nothing sent", sets == 0 && ready != null);
+        Check("Honorific isn't running: listening once, nothing sent", sets == 0 && ready?.GetInvocationList().Length == 1);
         var store = h.Get("store")!;
         store.GetType().GetMethod("Flush", Headless.Any)!.Invoke(store, null);
         running = true;
@@ -111,8 +111,11 @@ internal static class Titles {
         Check("unchanged: left alone", sets == 1);
         shown = "";
         ready?.Invoke();
+        Check("Honorific ready again: nothing sent till the frame", sets == 1 && shown == "", shown);
         Tick();
         Check("Honorific started again: given the same title again", sets == 2 && Text() == "0 kills", shown);
+        Tick();
+        Check("the next frame: the same start isn't acted on twice", sets == 2, sets);
         running = false;
         shown = "";
         Tick();

@@ -57,7 +57,7 @@ Unloaded | walking
 Unloaded | settings store
 Unloaded | hold hooks
 Unloaded | statuses
-Unloaded | honorific listener
+Unloaded | honorific title
 Unloaded | name plates hidden
 Unloaded | name plate parts hidden
 Unloaded | target arrow listener
