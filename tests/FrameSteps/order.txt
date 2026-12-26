@@ -1,6 +1,6 @@
 # What we do in a frame, in order: list | step | what it runs | what cleans up when that threw.
 # Written by "dotnet run --project tests/FrameSteps -- write", only when the order is meant to change.
-Tick | stand-in kinds | standIns.StandInKindsBack
+Tick | stand-in kinds | standIns.KindsBack
 Tick | loose models | looseModels.UpdateLoose
 Tick | phone mouse | phoneMouse.On
 Tick | passed out keys | () => passedOut.KeysTick(! typingNow && GameInFront()) | passedOut.KeysFailed
@@ -45,7 +45,7 @@ Bones | phones | () => ApplyPhones(held)
 Bones | crowd | ApplyCrowd
 Bones | hands after phones | HandsAfterPhones
 Bones | signs | ApplySigns
-Bones | stand-ins unheld | () => standIns.HideUnheldStandIns(held)
+Bones | stand-ins unheld | () => standIns.HideUnheld(held)
 Bones | fight: pose | ApplyFight
 Bones | trace: leash+fight | () => { jitterWatch.LegTrace("leash+fight"); headWatch.Trace("leash+fight"); }
 Bones | carry: pose | ApplyCarry

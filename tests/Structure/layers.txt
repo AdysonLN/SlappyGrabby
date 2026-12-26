@@ -864,4 +864,4 @@ plain data, handed from one to another:
   OutBody
   StrapWay
 plain data, kept by the one class it stands in, which nobody else sees:
-  StandIns.LeashActor
+  StandIns.StandIn

@@ -52,7 +52,7 @@ public sealed partial class Plugin {
         return new FrameLists(
             // (before the game's own update)
             Tick: List(CrashNote.Phase.Tick, false,
-                new("stand-in kinds", standIns.StandInKindsBack),   // (first: before the game's own update - StandIns.cs)
+                new("stand-in kinds", standIns.KindsBack),   // (first: before the game's own update - StandIns.cs)
                 new("loose models", looseModels.UpdateLoose),   // (the props' models: LooseModels.cs)
                 new("phone mouse", phoneMouse.On),           // (the selfie's right mouse button kept from the game: put on from the window's own thread)
                 new("passed out keys", () => passedOut.KeysTick(!typingNow && GameInFront()), passedOut.KeysFailed),   // (out: they don't walk off in their sleep - RpPassOut.cs)
@@ -102,7 +102,7 @@ public sealed partial class Plugin {
                 new("crowd", ApplyCrowd),
                 new("hands after phones", HandsAfterPhones),
                 new("signs", ApplySigns),                    // (after the phones: face contacts need the final head turn toward the lens)
-                new("stand-ins unheld", () => standIns.HideUnheldStandIns(held)),
+                new("stand-ins unheld", () => standIns.HideUnheld(held)),
                 new("fight: pose", ApplyFight),
                 new("trace: leash+fight", () => { jitterWatch.LegTrace("leash+fight"); headWatch.Trace("leash+fight"); }),
                 new("carry: pose", ApplyCarry),
@@ -330,7 +330,7 @@ public sealed partial class Plugin {
             LinksAgain();
             standIns.PenumbraStarted();
         }
-        standIns.UpdateLeashActors();
+        standIns.Update();
     }
 
     /// <summary>What's set on a thread while someone else's hands or settings are worked on: nobody's (one that threw may have left it).</summary>

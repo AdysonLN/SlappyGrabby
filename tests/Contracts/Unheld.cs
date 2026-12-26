@@ -17,7 +17,7 @@ internal static class Unheld {
         var slots = new (string Name, nint Slot)[] { ("leash", pal.Address), ("phone", (nint)Headless.Field(Headless.PluginType, "PhoneSlot")!.GetValue(null)!), ("stick", (nint)Headless.Field(Headless.PluginType, "StickSlot")!.GetValue(null)!), ("toy", 2) };
         var stands = slots.Select((s, i) => Headless.Someone("", 240 + i, default)).ToArray();
         Headless.Around([me, pal, .. stands]);
-        h.Put("standIns.leashActors", slots.SelectMany((s, i) => new object[] { new object[] { me.Address, s.Slot }, Headless.New("StandIns+LeashActor", ("Index", (ushort)(40 + i)), ("Address", stands[i].Address), ("Stage", 2)) }).ToArray());
+        h.Put("standIns.ours", slots.SelectMany((s, i) => new object[] { new object[] { me.Address, s.Slot }, Headless.New("StandIns+StandIn", ("Index", (ushort)(40 + i)), ("Address", stands[i].Address), ("Stage", 2)) }).ToArray());
 
         var lists = h.Get("frameLists")!;
         var bones = lists.GetType().GetProperty("Bones", Headless.Any)!.GetValue(lists)!;

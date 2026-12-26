@@ -919,7 +919,7 @@ public sealed partial class Plugin {
     }
 
     private void SayIfNoLeashMinion(nint holder, nint leashed) {
-        if(!standInLooks.LeashOwnFailed) return;   // (the plugin brings its own leash)
+        if(!standInLooks.OwnFailed) return;   // (the plugin brings its own leash)
         if(LeashMinion(holder, leashed) != 0) return;
         Say("[Slappy & Grabby] Penumbra isn't there to show the leash - one of you summons the Wind-Up Leviathan with the Slappy Leash mod on instead.");
     }
@@ -964,7 +964,7 @@ public sealed partial class Plugin {
             WantLeashActor(holder, leashed, LeashSkinOf(holder, leashed));
             var own = LeashActorOf(holder, leashed);
             if(own != 0 && MinionPose(own, out _) is var ownPose && ownPose != null && LeashBone(ownPose, "j_leash_00") >= 0) return own;
-            if(!standInLooks.LeashOwnFailed) return 0;   // (being made - a moment)
+            if(!standInLooks.OwnFailed) return 0;   // (being made - a moment)
         }
         // (either of them gone: no minion of theirs)
         if(!ObjectAlive(holder)) holder = 0;

@@ -151,7 +151,7 @@ public sealed partial class Plugin {
         return paths;
     }
     private string WriteOneBone() {
-        try { return standInLooks.LeashResource("skl_m8146b0001_one.sklb"); } catch(FileNotFoundException) { rpBakeFewBones = false; return standInLooks.BasePaths[LeashSkeletonPath]; }
+        try { return standInLooks.Resource("skl_m8146b0001_one.sklb"); } catch(FileNotFoundException) { rpBakeFewBones = false; return standInLooks.BasePaths[LeashSkeletonPath]; }
     }
 
     /// <summary>One didn't come out: its own model stays. Twice the skeleton's fault: the usual one. Too often: none of this any more.</summary>

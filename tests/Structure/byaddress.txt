@@ -41,7 +41,7 @@ filled anew each frame, or each time it's worked out:
   PropSight.unseen
   Plugin.pairHasPart
   LooseModels.loosePosed
-  StandIns.leashActorsWanted
+  StandIns.wants
   Plugin.climaxMoved
   Plugin.strokeLifted
   Plugin.strokeAdjusted
@@ -118,7 +118,7 @@ more than what's kept ends with them: the hold let go, the walk stopped, the cop
   HeldPlayers.held
   Plugin.led
   Plugin.handDps
-  StandIns.leashActors
+  StandIns.ours
   LooseModels.loose
   Plugin.rpArms
   PropHeads.backs

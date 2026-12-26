@@ -1103,7 +1103,7 @@ public sealed partial class Plugin {
 
     private void StopLead() {
         EndLed();
-        standIns.StandInKindsBack();   // (the game takes them away by their kind)
+        standIns.KindsBack();   // (the game takes them away by their kind)
         foreach(var own in ownObjects.All) ownObjects.LetGo(own);
     }
 

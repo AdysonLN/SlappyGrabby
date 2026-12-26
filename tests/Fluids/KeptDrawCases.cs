@@ -45,9 +45,9 @@ internal static unsafe class KeptDrawCases {
         for(var i = 0; i < 6; i++) {
             StandInBonesCases.Make(stands[i].Address, out bones[i], out _);
             made.Add(new object[] { me, Slots[i] });
-            made.Add(Headless.New("StandIns+LeashActor", ("Address", stands[i].Address), ("Stage", 2), ("Skin", "cumshot/silver"), ("DrawnAt", DateTime.UtcNow), ("FileChecked", true), ("ModelOk", true), ("Dumped", true), ("VerifiedAt", DateTime.MaxValue)));
+            made.Add(Headless.New("StandIns+StandIn", ("Address", stands[i].Address), ("Stage", 2), ("Skin", "cumshot/silver"), ("DrawnAt", DateTime.UtcNow), ("FileChecked", true), ("ModelOk", true), ("Dumped", true), ("VerifiedAt", DateTime.MaxValue)));
         }
-        h.Put("standIns.leashActors", [.. made]);
+        h.Put("standIns.ours", [.. made]);
         h.Put("keptOwners.keptOwnerAt", [.. who.SelectMany(w => new object?[] { ((GameObjectStruct*)w.Address)->EntityId, w.Address })]);
 
         // (the clock stood still, and put on by the frame)
@@ -90,7 +90,7 @@ internal static unsafe class KeptDrawCases {
                 slots.Add(holds.Count(x => x != "-"));
                 most = Math.Max(most, (int)h.Get("keptFluid.keptCount")!);
                 said.Append(string.Join(" ", holds.Select(x => Named(x, who.Select(w => w.Address))))).Append('|').Append(string.Join(" ", ((string?[])h.Get("keptFluid.drawing.keptSlotLook")!).Select(x => x ?? "-"))).Append('|').Append(h.Get("keptFluid.drawing.keptMade"));
-                var wanted = ((IDictionary)h.Get("standIns.leashActorsWanted")!);
+                var wanted = ((IDictionary)h.Get("standIns.wants")!);
                 said.Append('|').Append(string.Join(" ", Slots.Select(s => wanted[(me, s)] ?? "-"))).Append('|');
                 wanted.Clear();
                 for(var i = 0; i < 6; i++) {

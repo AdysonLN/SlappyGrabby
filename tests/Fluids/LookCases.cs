@@ -167,6 +167,6 @@ internal static class LookCases {
         Check("...what's kept, the flood and the strings: lying there", string.Join(" ", Those(n => Asks("Lying", n))) == "20 21 22 23 24 25 34 35 36 37");
         // (the phone 1, the test toy 2, the selfie stick 3, the remote's toys 50 to 53, toys in the hands 56 and 57, the props' from 100 on)
         nint[] others = [1, 2, 3, 50, 51, 52, 53, 56, 57, .. Enumerable.Range(100, 64).Select(n => (nint)n), 170, .. Enumerable.Range(200, 24).Select(n => (nint)n)];
-        Check("a stand-in that's a thing, not a leash on somebody: these and the others'", Those(n => (bool)h.Call("standIns.PropStandInSlot", n)!).SequenceEqual(all.Concat(others).Order()));
+        Check("a stand-in that's a thing, not a leash on somebody: these and the others'", Those(n => (bool)h.Call("standIns.IsThing", n)!).SequenceEqual(all.Concat(others).Order()));
     }
 }

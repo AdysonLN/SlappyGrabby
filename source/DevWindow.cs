@@ -870,7 +870,7 @@ public sealed partial class Plugin {
                 foreach(var (id, name, _) in LeashSkins) if(id != LeashSkinClassic && ImGui.Selectable(name, id == tuneSkin)) tuneSkin = id;
                 ImGui.EndCombo();
             }
-            var look = plugin.standInLooks.SkinLook(tuneSkin).Copy();
+            var look = plugin.standInLooks.Look(tuneSkin).Copy();
             var edited = false;
             var apply = false;
             void Done() { if(ImGui.IsItemDeactivatedAfterEdit()) apply = true; }

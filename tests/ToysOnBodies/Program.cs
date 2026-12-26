@@ -170,8 +170,8 @@ internal static unsafe partial class Program {
         Headless.Around([who, .. toys.Select(t => t.Who)]);
         h["Enabled"] = true;
         h["RpLoose"] = false;
-        h.Put("standIns.leashActors", toys.SelectMany((t, i) => new object[] { new object[] { me, Slots + i },
-            Headless.New("StandIns+LeashActor", ("Address", t.Who.Address), ("Stage", 2), ("FileChecked", true), ("DrawnAt", DateTime.UtcNow)) }).ToArray());
+        h.Put("standIns.ours", toys.SelectMany((t, i) => new object[] { new object[] { me, Slots + i },
+            Headless.New("StandIns+StandIn", ("Address", t.Who.Address), ("Stage", 2), ("FileChecked", true), ("DrawnAt", DateTime.UtcNow)) }).ToArray());
         ((IDictionary)h.Get("penisShown")!)[me] = true;
         ((IDictionary)h.Get("measuring")!)[me] = (byte)0;   // (its models aren't looked for: there are none)
         Phase();
@@ -262,7 +262,7 @@ internal static unsafe partial class Program {
         Put("with no skin read", Ring, 0);
         Put("with no skin read", Clamps, 0);
         Headless.Set(skin, "Done", true);
-        var asked = ((IDictionary)h.Get("standIns.leashActorsWanted")!).Values.Cast<string>().Order().ToArray();
+        var asked = ((IDictionary)h.Get("standIns.wants")!).Values.Cast<string>().Order().ToArray();
         Check(asked.Length == 4 && asked.All(a => a.StartsWith('r')), "each is asked for with a look of its own", string.Join(' ', asked));
         See("what's asked for, their looks", asked.SelectMany(a => a).Select(c => (int)c));
     }

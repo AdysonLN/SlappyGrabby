@@ -291,10 +291,10 @@ internal static class BuiltPlugin {
         });
         Case("logged out with those and a leash's stand-in out: all taken away", h => {
             ActorAndCopy(h);
-            h.Put("standIns.leashActors", new object[] { Ours, 0 }, Headless.New("StandIns+LeashActor", ("Own", Made(h, 12, Theirs)), ("Stage", 2)));
+            h.Put("standIns.ours", new object[] { Ours, 0 }, Headless.New("StandIns+StandIn", ("Own", Made(h, 12, Theirs)), ("Stage", 2)));
             (inSlot[10], inSlot[11], inSlot[12]) = (Ours, OursToo, Theirs);
             h.Call("OnLogout", 0, 0);
-            return deleted.Order().SequenceEqual([10, 11, 12]) && Count(h, "actors") == 0 && Count(h, "standIns.leashActors") == 0 && h.TestCopy == 0;
+            return deleted.Order().SequenceEqual([10, 11, 12]) && Count(h, "actors") == 0 && Count(h, "standIns.ours") == 0 && h.TestCopy == 0;
         });
         Case("unloading: every copy of ours there still is, nobody else's", h => {
             Made(h, 10, Ours); Made(h, 11, OursToo); Made(h, 12, Gone);
@@ -308,9 +308,9 @@ internal static class BuiltPlugin {
             var look = Headless.New("ActorLook", ("Collection", new Guid(0x10000000, 0, 0, new byte[8])));
             var actor = Headless.New("ActorOne", ("Own", Made(h, 10, Ours)), ("Look", look), ("Drawn", true));
             h.Put("actors", actor);
-            h.Put("standIns.leashActors", new object[] { Ours, 0 }, Headless.New("StandIns+LeashActor", ("Own", Made(h, 12, Theirs)), ("Stage", 2)));
-            h["standInLooks.leashCollection"] = new Guid(0x20000000, 0, 0, new byte[8]);
-            h.Put("standInLooks.leashSkinCollections", "classic", new Guid(0x20000000, 0, 0, new byte[8]), "gold", new Guid(0x30000000, 0, 0, new byte[8]));
+            h.Put("standIns.ours", new object[] { Ours, 0 }, Headless.New("StandIns+StandIn", ("Own", Made(h, 12, Theirs)), ("Stage", 2)));
+            h["standInLooks.ownCollection"] = new Guid(0x20000000, 0, 0, new byte[8]);
+            h.Put("standInLooks.collections", "classic", new Guid(0x20000000, 0, 0, new byte[8]), "gold", new Guid(0x30000000, 0, 0, new byte[8]));
             (inSlot[10], inSlot[12]) = (Ours, Theirs);
             return Headless.Field(h.Get("ownObjects")!.GetType(), "characters")!.GetValue(h.Get("ownObjects"))!;
         }
@@ -319,7 +319,7 @@ internal static class BuiltPlugin {
             try {
                 Collections(h);
                 h.Call("ActorRemove", Ours);
-                h.Call("standIns.RemoveAllLeashActors");
+                h.Call("standIns.RemoveAll");
                 return deletes.Order().SequenceEqual(["1 with 10 deleted", "2 with 10,12 deleted", "3 with 10,12 deleted"]);
             } finally { Headless.Plugins(null); }
         });
@@ -331,7 +331,7 @@ internal static class BuiltPlugin {
                 inSlot[11] = OursToo;
                 own.GetType().GetMethod("LetGo", Headless.Any)!.Invoke(own, [Made(h, 11, OursToo), 0d, false]);
                 h.Call("ActorRemove", Ours);
-                h.Call("standIns.RemoveAllLeashActors");
+                h.Call("standIns.RemoveAll");
                 var before = deletes.Count;
                 own.GetType().GetMethod("Step", Headless.Any)!.Invoke(own, [1d, false]);
                 return before == 0 && deletes.Order().SequenceEqual(["1 with 10,12,11 deleted", "2 with 10,12,11 deleted", "3 with 10,12,11 deleted"]);
@@ -370,10 +370,10 @@ internal static class BuiltPlugin {
         Case("...not on another version", h => !Floor(h, true, "2027.01.01.0000.0000"));
         Case("...and a copy that's gone isn't written to", h => !Floor(h, false, measured));
         Case("a stand-in whose slot somebody else has: forgotten, and they're not deleted", h => {
-            h.Put("standIns.leashActors", new object[] { Ours, 0 }, Headless.New("StandIns+LeashActor", ("Own", Made(h, 10, Gone)), ("Stage", 2)));
+            h.Put("standIns.ours", new object[] { Ours, 0 }, Headless.New("StandIns+StandIn", ("Own", Made(h, 10, Gone)), ("Stage", 2)));
             inSlot[10] = Theirs;
             h.Call("UpdateStandIns");
-            return Count(h, "standIns.leashActors") == 0 && deleted.Count == 0;
+            return Count(h, "standIns.ours") == 0 && deleted.Count == 0;
         });
         Case("loose models, and no world any more: let go of without a look at them", h => {
             Asked(typeof(World), "Instance", (nint)NativeMemory.AllocZeroed(0x1000));   // (where it's kept: nothing)
@@ -479,7 +479,7 @@ internal static class BuiltPlugin {
             var before = Wanted();
             own.GetType().GetMethod("AllGo", Headless.Any)!.Invoke(own, []);
             h.Call("propModels.Want", Ours, (nint)2, "chain");
-            return before == 1 && Wanted() == 1 && Count(h, "standIns.leashActorsWanted") == 0;
+            return before == 1 && Wanted() == 1 && Count(h, "standIns.wants") == 0;
         });
     }
 }

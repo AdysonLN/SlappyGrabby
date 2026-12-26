@@ -113,7 +113,7 @@ internal static class Program {
         Headless.Around(you, they);
         Headless.Answer("IClientState.IsLoggedIn", _ => true);
         Headless.Answer("IClientState.TerritoryType", _ => 129u);
-        h["standInLooks.leashModelChara"] = 4321u;                            // (looked for in the game's own tables else)
+        h["standInLooks.ownModel"] = 4321u;                            // (looked for in the game's own tables else)
     }
     /// <summary>What Penumbra's been told since the last time.</summary>
     private static string Told() {
@@ -141,7 +141,7 @@ internal static class Program {
         Say("...its smoke's pictures", ((byte[])Headless.Dll.GetType("GrabbySlappy.PictureFrames")!.GetField("smokePictures", Headless.Any)!.GetValue(null)!).Length);
         foreach(var type in new[] { "rp_rocks", "rp_cigarette", "rp_flash", "rp_can_cola", "rp_purse_baguette", "rp_smoke", "rp_nothing", "rocks", "chain", "phone", "" })
             Say($"is '{type}' a prop, and one with many bones", $"{Ask("RpType|Has", type)} {Ask("RpBigType|Big", type)}");
-        Till(() => (bool)h.Call("standInLooks.PrepareLeashFiles")!, r => r);
+        Till(() => (bool)h.Call("standInLooks.Ready")!, r => r);
         foreach(var look in new[] { "rp_rocks/silver", "rp_rocks/silver|5a1020", "rp_rocks/milky", "rp_cigarette/silver", "chain/gold", "gold", "phone/silver" })
             Say($"the files of {look}", Files(Ask("RpPaths|Paths", look)));
         var pictures = (IDictionary)Plain("LoosePictures", Kept("rpFolder|folder"), Kept("rpRigs|rigs"))!;
@@ -231,7 +231,7 @@ internal static class Program {
     private static void Chosen() {
         Start();
         IDictionary Loose() => (IDictionary)Kept("loose")!;
-        IDictionary Wanted() => (IDictionary)h.Get("standIns.leashActorsWanted")!;
+        IDictionary Wanted() => (IDictionary)h.Get("standIns.wants")!;
         void Want(nint owner, nint slot, string look) => Ask("WantRpModel|Want", owner, slot, look);
         string Names(object key) { var (owner, slot) = ((nint, nint))key; return $"({(owner == me ? "me" : "other")} {slot})"; }
         string Now() {
@@ -270,7 +270,7 @@ internal static class Program {
         // (a stand-in there)
         var stand = Headless.Someone("", 240, default);
         Headless.Around(Headless.Someone("Testa Probe", 0, default), stand);
-        h.Put("standIns.leashActors", new object[] { me, (nint)1 }, Headless.New("StandIns+LeashActor", ("Index", (ushort)240), ("Address", stand.Address), ("Stage", 2)));
+        h.Put("standIns.ours", new object[] { me, (nint)1 }, Headless.New("StandIns+StandIn", ("Index", (ushort)240), ("Address", stand.Address), ("Stage", 2)));
         Say("a stand-in there", $"{(nint)Ask("LeashActorOf|Of", me, (nint)1)! == stand.Address} {(nint)Ask("RpModelOf|ModelOf", me, (nint)1)!:x} {Ask("RpIsLoose|IsLoose", me, (nint)1)}");
         // (how many there's room for)
         string Room(bool works, bool loose, int now, int ours) {

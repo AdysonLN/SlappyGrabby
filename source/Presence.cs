@@ -207,7 +207,7 @@ internal enum LeftWhy { Zone, LoggedOut, TurnedOff, Unloaded }
 
 /// <summary>Who's at which place, from one look to the next: who has gone, who came. An address with somebody else at it by now counts as
 /// both. Somebody else is: it was missing in a look, or its place in the list or its entity id is another - what kind it is doesn't count
-/// (we change that ourselves, LeashActor.cs), nor an id that's only given to it later.
+/// (we change that ourselves, StandIns.cs), nor an id that's only given to it later.
 /// What can't be told apart: two without an id (minions, copies), one after the other at the same place with no look in between.</summary>
 /// <param name="read">Who's at every place, and their entity ids: the list's first, the slots' after them.</param>
 internal sealed class Occupants(int listSize, int slotCount, Action<nint[], uint[]> read) {

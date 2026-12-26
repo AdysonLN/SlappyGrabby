@@ -13,7 +13,7 @@ namespace GrabbySlappy;
 // The selfie phone (/slappy phone): a phone in your left hand, held up. Selfie: the camera is the phone - it looks back
 // at you from your hand (turn the camera as usual: the arm follows it round). Back camera: the phone held out in front
 // of your face, the camera looking out the way you look. "Look at me": the camera's yours again - you see yourself
-// holding it. The phone is drawn by a leash stand-in (LeashActor.cs) with the phone's model on its first bone; pairs
+// holding it. The phone is drawn by a leash stand-in (StandIns.cs) with the phone's model on its first bone; pairs
 // see it in your hand.
 public sealed partial class Plugin {
     internal const string PhoneType = "phone";

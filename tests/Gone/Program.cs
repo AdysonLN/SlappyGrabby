@@ -119,10 +119,10 @@ internal static class Program {
             return (nint)h.Get("shownLeader")! == 0 && (nint)h.Get("gameFollowing")! == 0 && Count(h, "led") == 0;
         });
         Case("somebody led gone: said without reading them", h => { h.Call("LeadWhy", Gone, "invented"); return true; });
-        Case("no minion of two who are gone", h => { h["standInLooks.leashFailedUntil"] = DateTime.MaxValue; return (nint)h.Call("LeashMinion", Gone, GoneToo)! == 0; });
-        Case("a stand-in of ours the game took away: no files of it to look at", h => h.Call("standIns.LeashModelFile", Gone) == null && h.Call("standIns.LeashMaterialFile", Gone) == null);
+        Case("no minion of two who are gone", h => { h["standInLooks.failedUntil"] = DateTime.MaxValue; return (nint)h.Call("LeashMinion", Gone, GoneToo)! == 0; });
+        Case("a stand-in of ours the game took away: no files of it to look at", h => h.Call("standIns.ModelFile", Gone) == null && h.Call("standIns.MaterialFile", Gone) == null);
         Case("your leash hidden, its stand-in gone", h => {
-            h.Put("standIns.leashActors", new object[] { Me.Address, 0 }, Headless.New("StandIns+LeashActor", ("Address", Gone), ("Stage", 2)));
+            h.Put("standIns.ours", new object[] { Me.Address, 0 }, Headless.New("StandIns+StandIn", ("Address", Gone), ("Stage", 2)));
             h.Call("HideMyLeashNow");
             h.Call("SayCumActors");
             return true;
