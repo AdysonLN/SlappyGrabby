@@ -58,12 +58,12 @@ internal static partial class Program {
     }
 
     private static void SourceSoftly() {
-        var native = Read("HandPreviewNative.cs");
+        var host = Read("Overlay.cs");
         foreach(var name in new[] { "AtTargets", "Run", "Failed", "AtPresent", "OnResize", "BeforeResize" }) {
-            var body = Method(native, name);
+            var body = Method(host, name);
             Check($"{name}: no wait in it, nothing disposed", body.Length > 0 && !Regexed(body, @"\.(Dispose|Drain|Gone|Wait)\((?!\))") && !body.Contains(".Dispose()"));
         }
-        Check("a renderer that failed is let go of beside the frame", Method(native, "Run").Contains("renderer.Retire();") && Method(native, "BeforeResize").Contains("renderer.Retire();"));
+        Check("a renderer that failed is let go of beside the frame", Method(host, "Run").Contains("renderer.Retire();") && Method(host, "BeforeResize").Contains("renderer.Retire();"));
         Check("a lost device still takes the whole renderer", Read("HandPreviewGpu.cs").Contains("catch(Exception ex) when(device->GetDeviceRemovedReason().SUCCEEDED)"));
     }
 
@@ -96,7 +96,7 @@ internal static partial class Program {
         int Count() { Marshal.AddRef(device); return Marshal.Release(device); }
         var before = Count();
         Marshal.AddRef(device);   // (the renderer's own)
-        var type = Headless.PluginType.GetNestedType("NativeGhostGpu", Headless.Any)!;
+        var type = Headless.Dll.GetType("GrabbySlappy.NativeGhostGpu", true)!;
         var make = type.GetConstructors(Headless.Any).Single(c => c.GetParameters() is [var one] && one.ParameterType.Name == "ID3D11Device*");
         var gpu = make.Invoke([Pointer.Box((void*)device, make.GetParameters()[0].ParameterType)]);
         object? OnCard(object mesh) => type.GetMethod("OnCard", Headless.Any)!.Invoke(gpu, [mesh]);

@@ -15,5 +15,5 @@ public sealed partial class Plugin {
     private ScreenMood? moodFrame;
     private PourFrame? PourNow => Volatile.Read(ref pourFrame);
     private ScreenMood? MoodNow => Volatile.Read(ref moodFrame);
-    private const int LiquidMost = 900;
+    internal const int LiquidMost = 900;
 }

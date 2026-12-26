@@ -142,8 +142,8 @@ internal static partial class Program {
     }
 
     private static void Source() {
-        var native = Read("HandPreviewNative.cs");
-        Check("no trouble there saves or changes a setting", !Regex.IsMatch(native, @"\bSave\(|(?:config|mainConfig)\.\w+ = "));
+        var host = Read("Overlay.cs");
+        Check("no trouble there saves or changes a setting", !Regex.IsMatch(Read("HandPreviewNative.cs") + host, @"\bSave\(|(?:config|mainConfig)\.\w+ = "));
 
         var asks = new Dictionary<string, string> {
             ["HandPreviewNative.cs"] = "Preview", ["HandleGhost.cs"] = "Preview", ["RpGhost.cs"] = "Preview",
@@ -154,7 +154,7 @@ internal static partial class Program {
             .Select(call => (File: Path.GetFileName(path), Asks: call.Groups[1].Value))).ToList();
         Check("all who draw or look there ask, each for what it is", found.Count == asks.Count && found.All(one => asks.TryGetValue(one.File, out var who) && one.Asks == $"now, PictureFor.{who}"),
             string.Join("; ", found.Select(one => $"{one.File} {one.Asks}")));
-        Check("only the gate makes the hooks", Directory.GetFiles(folder, "*.cs").Sum(path => Regex.Matches(File.ReadAllText(path), @"NativeGhostHost\.TryCreate\(").Count) == 1);
+        Check("only the gate makes the hooks", Directory.GetFiles(folder, "*.cs").Sum(path => Regex.Matches(File.ReadAllText(path), @"\bOverlay\.TryCreate\(").Count) == 1);
 
         var plugin = Read("Unload.cs");
         var unload = plugin.IndexOf("    public void Dispose() {", StringComparison.Ordinal);
@@ -163,11 +163,11 @@ internal static partial class Program {
 
         // (the game's own: called once, and not where an error of ours would pass it by)
         foreach(var (name, call) in new[] { ("OnTargets", "original("), ("OnPresent", "present.Original?.Invoke(") }) {
-            var body = Method(native, name);
+            var body = Method(host, name);
             Check($"{name}: ours in a guard, the game's own once after it", Regex.Matches(body, Regex.Escape(call)).Count == 1 &&
                 Regex.Match(body, @"try \{ At\w+\(.*?\); \} catch\(Exception ex\) \{ Failed\(ex\); \}\n") is { Success: true } guard && body.IndexOf(call, StringComparison.Ordinal) > guard.Index + guard.Length);
         }
-        var resize = Method(native, "OnResize");
+        var resize = Method(host, "OnResize");
         Check("OnResize: ours in a guard, the game's own once on each of its two ways", Regex.Matches(resize, @"original\(chain").Count == 2 &&
             resize.Contains("try { BeforeResize(); } catch(Exception ex) { Failed(ex); }\n            try { return original(") && Regex.IsMatch(resize, @"if\(\(nint\)chain != chainAddress\) return original\("));
     }
