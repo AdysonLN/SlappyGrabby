@@ -63,7 +63,7 @@ internal sealed class ToysOnBodies(ToyPlaces places, ToyStands stands, ToyFeelin
     private readonly Retries<(nint Who, int Toy)> remoteToyRests = new();   // (one toy that failed: left out for a while, the others go on. RemoteToyCount: how they take them)
     private readonly Random toyRandom = new();      // (the bone update's own)
 
-    internal sealed class ToyShake { public double NextQuiver, NextTremble, NextMoan, NextFace; public float MostWas; }
+    private sealed class ToyShake { public double NextQuiver, NextTremble, NextMoan, NextFace; public float MostWas; }
     private readonly Dictionary<nint, ToyShake> toyShakes = ByAddress.Map<ToyShake>();
     private readonly WrittenOn<Written> ownToyWritten = new();
     private readonly HashSet<(nint Actor, nint Slot)> toyStandInsAsked = ByAddress.Set<(nint Actor, nint Slot)>(k => k.Actor);   // (asked for, not drawn yet)
@@ -90,7 +90,15 @@ internal sealed class ToysOnBodies(ToyPlaces places, ToyStands stands, ToyFeelin
             React(run, now);
         }
         // (anyone no toy's on any more: their reactions' timers dropped)
-        if(toyShakes.Count > 0) foreach(var who in new List<nint>(toyShakes.Keys)) if(!Array.Exists(runs, r => r.Receiver == who) && !others.Contains(who)) toyShakes.Remove(who);
+        if(toyShakes.Count == 0) return;
+        using var lent = Spare.List(out List<nint> over);
+        foreach(var who in toyShakes.Keys) if(!On(runs, who) && !others.Contains(who)) over.Add(who);
+        foreach(var who in over) toyShakes.Remove(who);
+    }
+
+    private static bool On(ToyRun[] runs, nint who) {
+        foreach(var run in runs) if(run.Receiver == who) return true;
+        return false;
     }
 
     /// <summary>(The bone update, after the jiggle) the nipple clamps - on the nipples where the jiggle's left them.</summary>
@@ -119,6 +127,13 @@ internal sealed class ToysOnBodies(ToyPlaces places, ToyStands stands, ToyFeelin
     /// <summary>A buzz: a little way off where it sits, a different way each frame.</summary>
     private Vector3 ToyBuzz(float felt, float size) =>
         new Vector3(toyRandom.NextSingle() * 2 - 1, toyRandom.NextSingle() * 2 - 1, toyRandom.NextSingle() * 2 - 1) * (0.0016f * Math.Clamp(felt, 0f, 1f) * size);
+
+    private readonly Dictionary<(int Kind, Vector3 Colour), string> looks = new();   // (asked for each frame)
+    private string LookOf(int kind, Vector3 colour) {
+        if(looks.TryGetValue((kind, colour), out var look)) return look;
+        if(looks.Count >= 64) looks.Clear();   // (a colour being dragged)
+        return looks[(kind, colour)] = RemoteLook(kind, colour);
+    }
 
     /// <summary>The toy's stand-in on this one - null pose until it's made and drawn.</summary>
     private unsafe nint ToyStandIn(nint actor, int kind, string look, out hkaPose* pose, out Skeleton* skeleton) {
@@ -158,7 +173,7 @@ internal sealed class ToysOnBodies(ToyPlaces places, ToyStands stands, ToyFeelin
         if(!Root(actor, out _, out var bodyTurn, out var bodyScale)) return;
         var which = Math.Clamp(gear.Spot, 0, 1);
         if(!places.Opening(actor, which, out var entry, out var way, out var midAt, out var insideAt)) return;
-        var prop = ToyStandIn(actor, RemoteVibe, RemoteLook(RemoteVibe, gear.Color), out var pose, out var skeleton);
+        var prop = ToyStandIn(actor, RemoteVibe, LookOf(RemoteVibe, gear.Color), out var pose, out var skeleton);
         if(prop == 0) return;
         var body = MathF.Max(bodyScale.Y, 0.3f);
         var size = Math.Clamp(body * Math.Clamp(gear.Size, 0.3f, 3f) * 0.85f, 0.2f, 4f);
@@ -176,13 +191,13 @@ internal sealed class ToysOnBodies(ToyPlaces places, ToyStands stands, ToyFeelin
         var baseTurn = Quaternion.Normalize(Quaternion.CreateFromAxisAngle(way, (toyRandom.NextSingle() * 2 - 1) * 0.05f * felt) * lie);
         var depth = -0.005f * size + Math.Clamp(gear.Depth, 0f, 1f) * RemoteVibeIn * size + gear.Offset.Z * body;
         var baseAt = entry + way * depth + ToyBuzz(felt, size) - Vector3.Transform(new Vector3(0f, 0f, RemoteVibeTip.Z) * size, baseTurn);
-        var points = new Vector3[J];
-        var turns = new Quaternion[J];
-        var shrink = new float[J];
+        using var lentPoints = Spare.Array(J, out Vector3[] points);
+        using var lentTurns = Spare.Array(J, out Quaternion[] turns);
+        using var lentShrink = Spare.Array(J, out float[] shrink);
         for(var i = 0; i < J; i++) { points[i] = baseAt + Vector3.Transform(rest[i] * size, baseTurn); turns[i] = baseTurn; shrink[i] = 1; }
         var tipAt = baseAt + Vector3.Transform(RemoteVibeTip * size, baseTurn);
         // the bend: as the test toy's (DpsProp.cs) - along the way in, what's past the point pushed into itself
-        var along = new float[J];
+        using var lentAlong = Spare.Array(J, out float[] along);
         for(var i = 1; i < J; i++) along[i] = along[i - 1] + Vector3.Distance(points[i], points[i - 1]);
         var tip = Vector3.Distance(tipAt, points[J - 1]);
         var length = along[J - 1] + tip;
@@ -190,7 +205,8 @@ internal sealed class ToysOnBodies(ToyPlaces places, ToyStands stands, ToyFeelin
         if(length > 0.01f && far > 1e-4f && float.IsFinite(far)) {
             var weight = SmoothStep(Math.Clamp((2.2f * length - far) / (0.95f * length), 0f, 1f));
             places.Filled(actor, which, length - far, weight, 1f);
-            var line = new[] { points[0], entry, midAt, insideAt };
+            using var lentLine = Spare.Array(4, out Vector3[] line);
+            (line[0], line[1], line[2], line[3]) = (points[0], entry, midAt, insideAt);
             var room = far + Vector3.Distance(midAt, entry);
             float Pushed(float s) => s <= room ? s : s + (room + (s - room) * DpsPastStop - s) * weight;
             for(var i = 0; i < J && weight > 0.001f; i++) {
@@ -231,7 +247,7 @@ internal sealed class ToysOnBodies(ToyPlaces places, ToyStands stands, ToyFeelin
 
     private unsafe void PlacePlugToy(nint actor, RemoteToyGear gear, float felt) {
         if(!places.Plug(actor, out var point, out var outWay, out var leftWay, moved: gear.Offset != Vector3.Zero)) return;
-        var prop = ToyStandIn(actor, RemotePlug, RemoteLook(RemotePlug, gear.Color), out var pose, out var skeleton);
+        var prop = ToyStandIn(actor, RemotePlug, LookOf(RemotePlug, gear.Color), out var pose, out var skeleton);
         if(prop == 0) return;
         var body = places.Size(actor);
         var size = Math.Clamp(body * Math.Clamp(gear.Size, 0.3f, 3f), 0.1f, 4f);
@@ -264,7 +280,7 @@ internal sealed class ToysOnBodies(ToyPlaces places, ToyStands stands, ToyFeelin
             else if(places.ShaftRing(actor, out centre, out way)) radius = places.UsualRadius() * body;
             else return;
         }
-        var prop = ToyStandIn(actor, RemoteRing, RemoteLook(RemoteRing, gear.Color), out var pose, out var skeleton);
+        var prop = ToyStandIn(actor, RemoteRing, LookOf(RemoteRing, gear.Color), out var pose, out var skeleton);
         if(prop == 0) return;
         var size = Math.Clamp(radius * 1.04f / RemoteRingInner * Math.Clamp(gear.Size, 0.3f, 3f), 0.1f, 4f);
         var up = Vector3.Transform(Vector3.UnitY, bodyTurn);
@@ -276,7 +292,8 @@ internal sealed class ToysOnBodies(ToyPlaces places, ToyStands stands, ToyFeelin
         HideToyBones(pose, skeleton, 1, at, turn);
     }
 
-    internal sealed class RingSkin { public SkinCloud Cloud = null!; public int Chain; public float At; public int[] Here = Array.Empty<int>(), On = Array.Empty<int>(); }
+    /// <summary>The skin points at a place along a shaft, and those a bit further on: from this skin, for this chain and place.</summary>
+    private sealed record RingSkin(SkinCloud Cloud, int Chain, float At, int[] Here, int[] On);
     private readonly Dictionary<nint, RingSkin> ringSkins = ByAddress.Map<RingSkin>();
 
     /// <summary>The shaft's cross-section <paramref name="along"/> it (0 base, 1 its last joint) where its skin is drawn now
@@ -291,13 +308,13 @@ internal sealed class ToysOnBodies(ToyPlaces places, ToyStands stands, ToyFeelin
         var chain = mode == PenisFlaccid ? 1 : 0;
         if(!ringSkins.TryGetValue(actor, out var known) || known.Cloud != cloud || known.Chain != chain || MathF.Abs(known.At - along) > 0.002f) {
             ByAddress.MakeRoom(ringSkins, 16, actor);
-            ringSkins[actor] = known = new RingSkin { Cloud = cloud, Chain = chain, At = along, Here = RingPoints(cloud, chain, along), On = RingPoints(cloud, chain, MathF.Min(along + 0.12f, 1f)) };
+            ringSkins[actor] = known = new RingSkin(cloud, chain, along, RingPoints(cloud, chain, along), RingPoints(cloud, chain, MathF.Min(along + 0.12f, 1f)));
         }
         if(known.Here.Length < 8 || known.On.Length < 8) return false;
         var pose = Pose(actor, out _);
         if(pose == null || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return false;
         var body = BodyFor(actor);
-        var here = new List<Vector3>(known.Here.Length);
+        using var lentHere = Spare.List(out List<Vector3> here);
         bool Middle(int[] picked, out Vector3 middle, List<Vector3>? keep) {
             middle = Vector3.Zero;
             var n = 0;
@@ -313,7 +330,7 @@ internal sealed class ToysOnBodies(ToyPlaces places, ToyStands stands, ToyFeelin
         }
         if(!Middle(known.Here, out var a, here) || !Middle(known.On, out var b, null) || (b - a).LengthSquared() < 1e-8f) return false;
         var wayModel = Vector3.Normalize(b - a);
-        var radii = new List<float>(here.Count);
+        using var lentRadii = Spare.List(out List<float> radii);
         foreach(var p in here) { var off = p - a; radii.Add((off - wayModel * Vector3.Dot(off, wayModel)).Length()); }
         radii.Sort();
         radius = radii[radii.Count / 2] * rootScale.Y;
@@ -323,7 +340,7 @@ internal sealed class ToysOnBodies(ToyPlaces places, ToyStands stands, ToyFeelin
     }
 
     /// <summary>The shaft's skin points round it at a place along it (up to 64, spread out).</summary>
-    internal static int[] RingPoints(SkinCloud cloud, int chain, float along) {
+    private static int[] RingPoints(SkinCloud cloud, int chain, float along) {
         var list = new List<int>();
         for(var band = 0.025f; band <= 0.1f && list.Count < 16; band += 0.025f) {
             list.Clear();
@@ -346,7 +363,7 @@ internal sealed class ToysOnBodies(ToyPlaces places, ToyStands stands, ToyFeelin
     private unsafe void PlaceClampsToy(nint actor, RemoteToyGear gear, float felt) {
         var nudged = gear.Offset != Vector3.Zero;   // (off the breast's front, where that was done)
         if(!ToyNipple(actor, 0, out var left, out var leftOut, nudged) || !ToyNipple(actor, 1, out var right, out var rightOut, nudged) || !Root(actor, out _, out var bodyTurn, out _)) return;
-        var prop = ToyStandIn(actor, RemoteClamps, RemoteLook(RemoteClamps, gear.Color), out var pose, out var skeleton);
+        var prop = ToyStandIn(actor, RemoteClamps, LookOf(RemoteClamps, gear.Color), out var pose, out var skeleton);
         if(prop == 0) return;
         var body = places.Size(actor);
         var size = Math.Clamp(body * Math.Clamp(gear.Size, 0.3f, 3f), 0.1f, 4f);
@@ -354,7 +371,7 @@ internal sealed class ToysOnBodies(ToyPlaces places, ToyStands stands, ToyFeelin
         var front = Vector3.Transform(Vector3.UnitZ, bodyTurn);
         var bodyLeft = Vector3.Transform(Vector3.UnitX, bodyTurn);
         PlaceStandIn(prop, skeleton, (left + right) * 0.5f, 2f);
-        var ends = new Vector3[2];
+        using var lentEnds = Spare.Array(2, out Vector3[] ends);
         for(var s = 0; s < 2; s++) {
             var outWay = s == 0 ? leftOut : rightOut;
             var frame = ToyFrame(outWay, up, 0f);
@@ -367,7 +384,7 @@ internal sealed class ToysOnBodies(ToyPlaces places, ToyStands stands, ToyFeelin
         // (the cord hanging between the bullets)
         var span = Vector3.Distance(ends[0], ends[1]);
         var sag = 0.25f * span + 0.012f * size;
-        var pts = new Vector3[ClampCordJoints];
+        using var lentPts = Spare.Array(ClampCordJoints, out Vector3[] pts);
         for(var k = 0; k < ClampCordJoints; k++) {
             var u = k / (float)(ClampCordJoints - 1);
             var bow = 4f * u * (1f - u);

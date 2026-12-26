@@ -48,8 +48,11 @@ internal static unsafe partial class Program {
         Start();
         Places();
         Frames();
+        Leaves();
         Takes();
         Own();
+        Fails();
+        Forgets();
         var file = Path.Combine(Headless.Meta("Here"), "numbers.txt");
         if(write) File.WriteAllLines(file, seen.Select(s => $"{s.Name}: {string.Join(' ', s.Numbers.Select(n => n.ToString("0.######", CultureInfo.InvariantCulture)))}"));
         var were = File.ReadAllLines(file).Select(l => l.Split(": ")).ToDictionary(l => l[0], l => l[1].Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(n => double.Parse(n, CultureInfo.InvariantCulture)).ToArray());
@@ -58,7 +61,7 @@ internal static unsafe partial class Program {
             var off = part.Where(s => !were.TryGetValue(s.Name, out var was) || was.Length != s.Numbers.Length || was.Zip(s.Numbers).Any(p => !(Math.Abs(p.First - p.Second) < 2e-5))).Select(s => s.Name).ToList();
             Check(off.Count == 0, $"{part.Key}: the numbers it gave, {part.Count()} times", string.Join("; ", off.Take(5)));
         }
-        foreach(var e in h.Errors.Where(e => e.Contains("toy"))) Check(false, e[..Math.Min(e.Length, 1500)]);
+        foreach(var e in h.Errors.Where(e => e.Contains("toy") && !e.Contains(OnPurpose))) Check(false, e[..Math.Min(e.Length, 1500)]);
         Console.WriteLine(failed == 0 ? "all passed" : $"{failed} failed");
         return failed == 0 ? 0 : 1;
     }
@@ -306,6 +309,33 @@ internal static unsafe partial class Program {
         h["Enabled"] = true;
     }
 
+    // ---- what a frame leaves for the garbage collector
+
+    private static void Leaves() {
+        var (pose, clamps) = (Step("remote toys: pose"), Step("remote clamps"));
+        long Of(params (int, object)[] on) {
+            Buzzing(RunOf(.5f, on));
+            var each = new long[41];
+            for(var i = -20; i < each.Length; i++) {
+                NextFrame();
+                var (from, others) = (GC.GetAllocatedBytesForCurrentThread(), StandIn.Bytes);
+                pose();
+                clamps();
+                if(i >= 0) each[i] = GC.GetAllocatedBytesForCurrentThread() - from - (StandIn.Bytes - others);
+            }
+            Array.Sort(each);
+            return each[each.Length / 2];
+        }
+        // (what the game's stand-ins take to answer is taken off, a bit more than it is: below nothing is right, and a small array wouldn't show.
+        // The ring: the shaft's line, a new list each time it's asked for)
+        for(var kind = 0; kind < 4; kind++) {
+            var bytes = Of((kind, Gear()));
+            Check(bytes <= (kind == Ring ? 64 : 0), $"{Named[kind]} leaves nothing for the garbage collector", bytes);
+        }
+        var none = Of();
+        Check(none <= 0, "...nor does somebody none's on", none);
+    }
+
     // ---- how a body takes it
 
     private const string Shakes = "toyShakes";
@@ -355,5 +385,39 @@ internal static unsafe partial class Program {
             See($"an item of their own, shaken {i}", new[] { charm, hips }.SelectMany(b => new[] { b.Translation.X, b.Translation.Y, b.Translation.Z }));
         }
     }
+
+    // ---- one that fails, and a skin that's gone
+
+    private static void Fails() {
+        var places = Kept("<places>P")!;
+        var taken = places.GetType().GetProperty("Taken", Headless.Any)!;
+        var was = taken.GetValue(places);
+        var (pose, clamps) = (Step("remote toys: pose"), Step("remote clamps"));
+        string Go() {
+            NextFrame();
+            Buzzing(RunOf(.5f, (Vibe, Gear()), (Plug, Gear()), (Ring, Gear()), (Clamps, Gear())));
+            pose();
+            clamps();
+            return string.Concat(toys.Select(t => t.Posed ? 'x' : '-'));
+        }
+        ((IDictionary)Kept(Shakes)!).Clear();
+        taken.SetValue(places, (Func<nint, int, bool>)((_, which) => which == 1 ? throw new InvalidOperationException(OnPurpose) : false));
+        var shown = Go();
+        Check(shown == "x-xx" && ((IDictionary)Kept(Shakes)!).Contains(me), "a plug that fails: the others are posed, and felt", shown);
+        taken.SetValue(places, was);
+        shown = Go();
+        Check(shown == "x-xx", "...and it's left out for a while", shown);
+        Check(h.Errors.Count(e => e.Contains(OnPurpose)) == 1, "...said once");
+    }
+    private const string OnPurpose = "made to fail";
+
+    private static void Forgets() {
+        string[] from = ["ringSkins", "toyNippleRest"];
+        bool Any() => from.Any(f => ((IDictionary)Kept(f)!).Contains(me));
+        Check(from.All(f => ((IDictionary)Kept(f)!).Contains(me)), "what's made from their skin is kept");
+        Headless.Dll.GetType("GrabbySlappy.SkinLibrary")!.GetMethod("SayDropped", Headless.Any)!.Invoke(null, [me]);
+        Check(!Any(), "...and goes with it");
+    }
+
     private static hkQsTransformf Bone(string name) { for(var i = 0; i < Body.Pose->Skeleton->Bones.Length; i++) if(Body.Pose->Skeleton->Bones[i].Name.String == name) return Body.Pose->ModelPose[i]; throw new KeyNotFoundException(name); }
 }
