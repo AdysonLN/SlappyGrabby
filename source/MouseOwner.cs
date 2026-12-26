@@ -2,7 +2,7 @@ namespace GrabbySlappy;
 
 /// <summary>One handle at a time. The button lets go even if the handle isn't drawn again.</summary>
 internal sealed class MouseOwner {
-    internal enum Kind { Elbow, Sign, HandDps, Toy, PropHand }
+    internal enum Kind { Elbow, Sign, HandDps, Toy, PropHand, Foot }
     internal readonly record struct Handle(Kind Kind, nint Who, int Side, string? Of = null);
 
     private Handle? held;
@@ -22,7 +22,9 @@ internal sealed class MouseOwner {
         return true;
     }
 
-    // A hand starts from where it was drawn when the mouse first moves.
+    // The starting pose belongs to this drag, even if the same handle is taken again.
+    internal bool HasMoved(Handle handle) => !fresh && Owns(handle);
+
     internal bool TakeFirstMove(Handle handle) {
         if(!fresh || !Owns(handle)) return false;
         fresh = false;

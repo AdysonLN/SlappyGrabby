@@ -294,6 +294,14 @@ internal static class Program {
         var prop = new MouseOwner.Handle(MouseOwner.Kind.PropHand, sign.Who, sign.Side);
         Check("a busy prop can't start a drag", !mouse.Allows(prop, busy: true));
         Check("a prop becoming busy keeps its drag", mouse.TryTake(prop) && mouse.Allows(prop, busy: true) && !mouse.Allows(prop with { Side = 1 }));
+
+        mouse.End(prop);
+        var foot = new MouseOwner.Handle(MouseOwner.Kind.Foot, sign.Who, sign.Side);
+        var knee = sign with { Of = "leg" };
+        Check("a foot keeps its knee and the other foot out", mouse.TryTake(foot) && !mouse.Allows(knee) && !mouse.Allows(foot with { Side = 1 }));
+        Check("only the held foot has a starting point", !mouse.HasMoved(foot) && mouse.TakeFirstMove(foot) && mouse.HasMoved(foot) && !mouse.HasMoved(knee));
+        mouse.Buttons(false, false);
+        Check("taking the same foot again needs a new starting point", !mouse.HasMoved(foot) && mouse.TryTake(foot) && !mouse.HasMoved(foot) && mouse.TakeFirstMove(foot));
     }
 
     private static int Main() {
