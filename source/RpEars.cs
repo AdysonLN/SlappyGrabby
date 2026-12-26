@@ -77,9 +77,12 @@ internal sealed class Ears(Func<string> library) : IDisposable {
         }
     }
 
+    private static bool? gameKnown;
+
     /// <summary>The game's last mixes: the one your headphones get, and the one that's all round (added to it). In each the equalizer, second in the row.
     /// Read the careful way: the game makes them anew when the device changes, and it doesn't ask us.</summary>
     internal static unsafe int GameMixes(Span<RpGameSound.Mix> into) {
+        if(!(gameKnown ??= RpGameSound.Known(() => Data.GameData.Repositories["ffxiv"].Version))) return 0;
         var all = CoreMasterVoice.Instances();
         var known = (nint)Equalizer4Band.StaticVirtualTablePointer;
         var n = 0;

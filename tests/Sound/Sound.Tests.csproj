@@ -6,6 +6,7 @@
 		<TargetFramework>net10.0-windows</TargetFramework>
 		<Nullable>enable</Nullable>
 		<LangVersion>latest</LangVersion>
+		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 		<InvariantGlobalization>true</InvariantGlobalization>
 		<RootNamespace>GrabbySlappy.Tests</RootNamespace>
 		<AssemblyName>Sound.Tests</AssemblyName>
@@ -13,6 +14,8 @@
 	<ItemGroup>
 		<Compile Include="..\..\source\Background.cs" Link="Background.cs"/>
 		<Compile Include="..\..\source\Retry.cs" Link="Retry.cs"/>
+		<Compile Include="..\..\source\CrashNote.cs" Link="CrashNote.cs"/>
+		<Compile Include="..\..\source\RpGameSound.cs" Link="RpGameSound.cs"/>
 		<Compile Include="..\..\source\SoundEngine.cs" Link="SoundEngine.cs"/>
 		<Compile Include="..\..\source\SoundOutput.cs" Link="SoundOutput.cs"/>
 		<Compile Include="..\..\source\SoundClips.cs" Link="SoundClips.cs"/>

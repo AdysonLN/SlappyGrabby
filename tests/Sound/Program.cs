@@ -25,6 +25,7 @@ internal static class Program {
         OutputCases.Run();
         PairCases.Run();
         MoanCases.Run();
+        GameSoundCases.Run();
         Console.WriteLine(failed == 0 ? "all right" : $"{failed} failed");
         return failed;
     }

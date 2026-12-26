@@ -27,7 +27,7 @@ internal sealed class CrashNote : IDisposable {
     // the file's places
     internal const uint Magic = 0x544F4E43;   // "CNOT"
     internal const int Layout = 1;
-    internal const int MagicAt = 0, LayoutAt = 4, CleanAt = 8, BeatAt = 16, VersionAt = 24, PhasesAt = 48, SectionAt = 64, ObjectAt = 68, ObjectTimeAt = 72, DrawingAt = 80, LogAt = 84, NamesAt = 128;
+    internal const int MagicAt = 0, LayoutAt = 4, CleanAt = 8, SoundAt = 12, BeatAt = 16, VersionAt = 24, PhasesAt = 48, SectionAt = 64, ObjectAt = 68, ObjectTimeAt = 72, DrawingAt = 80, LogAt = 84, NamesAt = 128;
     private const int VersionSize = 24, LogSize = 44, NameSize = 48;
     internal const int MostNames = 280;       // (steps, sections and object work together; past it: written without a name)
     internal const int Size = NamesAt + MostNames * NameSize;
@@ -115,6 +115,9 @@ internal sealed class CrashNote : IDisposable {
     /// <summary>Our drawing there is new, not proven yet (OverlayGate.Proving).</summary>
     internal void Drawing(bool unproven) => Write(DrawingAt, unproven ? 1 : 0);
 
+    /// <summary>The game's sound thread can call us even between frames. (These four bytes were zero in older notes.)</summary>
+    internal void GameSound(bool there) => Write(SoundAt, there ? 1 : 0);
+
     /// <summary>An object of ours about to be made or taken away.</summary>
     internal void Object(string what) {
         Write(ObjectAt, NumberOf(what));
@@ -196,12 +199,14 @@ internal sealed class CrashNote : IDisposable {
         var section = BitConverter.ToInt32(bytes, SectionAt);
         var work = BitConverter.ToInt32(bytes, ObjectAt);
         var drawing = BitConverter.ToInt32(bytes, DrawingAt);
-        if(drawing is not (0 or 1) || section != 0 && !IsName(section) || work != 0 && !IsName(work)) return null;
+        var sound = BitConverter.ToInt32(bytes, SoundAt);
+        if(sound is not (0 or 1) || drawing is not (0 or 1) || section != 0 && !IsName(section) || work != 0 && !IsName(work)) return null;
         if(section != 0) running.Add($"drawing in the game's picture / {NameAt(section)}");
         // (not "nothing of ours was running": the smaller hooks, tasks and the drawing on the render thread have no phase)
         var text = running.Count > 0 ? $"The game closed while Slappy was in: {string.Join(" and ", running)}."
             : "The game closed without Slappy being unloaded. It was in none of its noted parts just then (frame update, bone update, windows).";
         if(drawing != 0) text += " It had only just begun to draw in the game's picture.";
+        if(sound != 0) text += " The game's sound could still go through Slappy.";
         if(work != 0) {
             var before = Math.Max(0, TimeSpan.FromTicks(beat - BitConverter.ToInt64(bytes, ObjectTimeAt)).TotalSeconds);
             if(before <= ObjectMatters) text += FormattableString.Invariant($" Just before ({before:0.0} s): {NameAt(work)}.");
