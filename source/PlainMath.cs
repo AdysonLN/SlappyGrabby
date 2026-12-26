@@ -131,4 +131,23 @@ internal static class PlainMath {
     internal static string LogN(float v) => v.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture);
     internal static string LogV(Vector3 v) => $"[{LogN(v.X)},{LogN(v.Y)},{LogN(v.Z)}]";
     internal static string LogQ(Quaternion q) => $"[{LogN(q.X)},{LogN(q.Y)},{LogN(q.Z)},{LogN(q.W)}]";
+
+    /// <summary>How far along the ray from <paramref name="from"/> (way: unit) it meets the ball round <paramref name="centre"/>
+    /// - the far side; missing it, the nearest the ray gets.</summary>
+    internal static float RayToBall(Vector3 from, Vector3 way, Vector3 centre, float radius) {
+        var b = Vector3.Dot(way, from - centre);
+        var c = (from - centre).LengthSquared() - radius * radius;
+        var disc = b * b - c;
+        return disc < 0 ? -b : -b + MathF.Sqrt(disc);
+    }
+
+    // Keep an orthonormal image plane, including steep shots where the
+    // projection of the vertical axis is very short.
+    internal static (Vector3 Right, Vector3 Up) PhoneAxes(Vector3 view, Vector3 vertical) {
+        var right = Vector3.Cross(view, vertical);
+        if(right.LengthSquared() < 1e-8f)
+            right = Vector3.Cross(view, MathF.Abs(view.Z) < .9f ? Vector3.UnitZ : Vector3.UnitX);
+        right = SafeNormal(right, Vector3.UnitX);
+        return (right, SafeNormal(Vector3.Cross(right, view), vertical));
+    }
 }

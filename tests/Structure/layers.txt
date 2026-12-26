@@ -566,10 +566,12 @@
   PhoneMouse.cs
   PhonePick.cs
   PhonePoses.cs
+  PhoneShape.cs
   PhoneSnap.cs
   PhoneStick.cs
   PhoneToolbar.cs
   PhoneTurn.cs
+  PhotoKey.cs
   PoseRecord.cs
   PropBubble.cs
   React.cs
@@ -700,6 +702,7 @@
   PairContextMenu.cs
   PairSettingsMenu.cs
   PerfWindow.cs
+  PhoneBarParts.cs
   PluginLinks.cs
   QuickBar.cs
   QuickBarCatalog.cs

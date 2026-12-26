@@ -10,16 +10,6 @@ public sealed partial class Plugin {
     private float phoneViewDistance = 1;
     private bool phoneLockDistance = true;
 
-    // Keep an orthonormal image plane, including steep shots where the
-    // projection of the vertical axis is very short.
-    internal static (Vector3 Right, Vector3 Up) PhoneAxes(Vector3 view, Vector3 vertical) {
-        var right = Vector3.Cross(view, vertical);
-        if(right.LengthSquared() < 1e-8f)
-            right = Vector3.Cross(view, MathF.Abs(view.Z) < .9f ? Vector3.UnitZ : Vector3.UnitX);
-        right = SafeNormal(right, Vector3.UnitX);
-        return (right, SafeNormal(Vector3.Cross(right, view), vertical));
-    }
-
     /// <summary>The lens of the phone you hold up, while what you see is its picture. Null: it isn't.</summary>
     private HandleLens? PhoneLensNow() {
         if(!phoneUp || phoneCam != 0 || !phonePivotKnown ||

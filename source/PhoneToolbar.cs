@@ -45,14 +45,6 @@ public sealed partial class Plugin {
         ImGui.PopFont();
     };
 
-    /// <summary>The shot's shape, as wide and tall as it is.</summary>
-    private void ShapePicture(ImDrawListPtr draw, Vector2 centre, float em) {
-        var aspect = PhoneShapes[PhoneShapeNow].Aspect;
-        if(aspect == 0) aspect = Math.Clamp(phoneAspect, .3f, 4);
-        var half = (aspect >= 1 ? new Vector2(em, em / aspect) : new Vector2(em * aspect, em)) / 2;
-        draw.AddRect(centre - half, centre + half, ImGui.GetColorU32(ImGuiCol.Text), 1.5f * UiScale, ImDrawFlags.None, 1.4f * UiScale);
-    }
-
     /// <summary>Noughts and crosses' lines.</summary>
     internal static void GridPicture(ImDrawListPtr draw, Vector2 centre, float em) {
         var colour = ImGui.GetColorU32(ImGuiCol.Text);

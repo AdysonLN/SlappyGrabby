@@ -39,6 +39,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     [PluginService] public static IGameConfig GameConfig { get; private set; } = null!;
     [PluginService] public static INamePlateGui NamePlates { get; private set; } = null!;
     [PluginService] public static IAddonLifecycle AddonLifecycle { get; private set; } = null!;
+    [PluginService] public static ITextureReadbackProvider Readback { get; private set; } = null!;
 
     // the game's render call, after animation has posed the characters (the same place Customize+ edits bones)
     internal const string RenderSignature = "E8 ?? ?? ?? ?? 48 81 C3 ?? ?? ?? ?? BF ?? ?? ?? ?? 33 ED";

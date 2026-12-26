@@ -20,66 +20,6 @@ public sealed partial class Plugin {
     private float phoneTextOff;                 // (...and how far that was from the bar's middle, or the edge)
     private bool phoneTextMoved;
 
-    // the shot's shapes: the whole screen (0), wide ones, then square and tall ones
-    private static readonly (string Name, float Aspect)[] PhoneShapes = {
-        ("Full", 0), ("16:9", 16f / 9), ("3:2", 3f / 2), ("4:3", 4f / 3), ("5:4", 5f / 4),
-        ("1:1", 1), ("9:16", 9f / 16), ("2:3", 2f / 3), ("3:4", 3f / 4), ("4:5", 4f / 5),
-    };
-    private const int PhoneShapesAcross = 5;
-
-    private int PhoneShapeNow => Array.FindIndex(PhoneShapes, shape => shape.Name == config.PhoneShape) is >= 0 and var at ? at : PhoneShapeUsual;
-    private const int PhoneShapeUsual = 1;   // (16:9)
-    private string PhoneShapeName => PhoneShapes[PhoneShapeNow].Name;
-
-    /// <summary>The shot's shape, width to height. 16:9 on a screen that's about that (a window's title bar and the
-    /// taskbar take some of its height): the whole screen, no thin black edges.</summary>
-    private float PhoneShotAspect => PhoneShapeNow switch {
-        0 => phoneAspect,
-        PhoneShapeUsual when phoneAspect is > 1.68f and < 1.97f => phoneAspect,
-        var shape => PhoneShapes[shape].Aspect,
-    };
-
-    /// <summary>The shapes to pick from: each drawn as it is, its name under it.</summary>
-    private void PhoneShapeButton(Vector2 size) {
-        if(PhoneLabelled("shape", PhoneShapeName, size, PhoneShapeNow != PhoneShapeUsual, ShapePicture)) ImGui.OpenPopup("##phoneshapes");
-        if(ImGui.IsItemHovered()) PluginTip.Text("The shot's shape");
-        if(!PluginTip.BeginPopup("##phoneshapes")) return;
-        var scale = UiScale;
-        var line = ImGui.GetTextLineHeight();
-        var box = 26 * scale;
-        var tile = new Vector2(MathF.Max(46 * scale, ImGui.CalcTextSize("16:9").X + 14 * scale), box + line + 18 * scale);
-        for(var i = 0; i < PhoneShapes.Length; i++) {
-            var (name, aspect) = PhoneShapes[i];
-            if(aspect == 0) aspect = Math.Clamp(phoneAspect, .3f, 4);
-            if(i % PhoneShapesAcross != 0) ImGui.SameLine(0, 5 * scale);
-            if(PhoneButton("##shape" + name, tile, i == PhoneShapeNow)) {
-                config.PhoneShape = name;
-                Save();
-                ImGui.CloseCurrentPopup();
-            }
-            var draw = ImGui.GetWindowDrawList();
-            var at = ImGui.GetItemRectMin();
-            var half = (aspect >= 1 ? new Vector2(box, box / aspect) : new Vector2(box * aspect, box)) / 2;
-            var middle = at + new Vector2(tile.X / 2, 7 * scale + box / 2);
-            if(i == 0) draw.AddRectFilled(middle - half, middle + half, 0x55FFFFFF, 2 * scale);
-            draw.AddRect(middle - half, middle + half, 0xFFFFFFFF, 2 * scale, ImDrawFlags.None, 1.5f * scale);
-            draw.AddText(at + new Vector2((tile.X - ImGui.CalcTextSize(name).X) / 2, tile.Y - line - 5 * scale), 0xFFFFFFFF, name);
-        }
-        PluginTip.EndPopup();
-    }
-
-    /// <summary>Where the shot is on the screen ("Me": all of it).</summary>
-    private (Vector2 Min, Vector2 Max) PhoneShotOnScreen() {
-        var viewport = ImGui.GetMainViewport();
-        var size = viewport.Size;
-        if(phoneCam is not (0 or 1)) return (viewport.Pos, viewport.Pos + size);
-        var aspect = PhoneShotAspect;
-        var w = MathF.Min(size.X, size.Y * aspect);
-        var shot = new Vector2(w, w / aspect);
-        var min = viewport.Pos + (size - shot) / 2;
-        return (min, min + shot);
-    }
-
     private void PhoneTextButton(Vector2 size) {
         if(PhoneLabelled("text", "Text", size, phoneTextOn, PhonePicture(FontAwesomeIcon.Font))) {
             // (pressed while an empty one was being typed: that press ended it - it isn't started again)

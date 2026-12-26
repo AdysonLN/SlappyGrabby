@@ -52,6 +52,28 @@ internal static class GameCamera {
         return camera != null && camera->ControlMode is CameraControlMode.FirstPerson or CameraControlMode.LockonFirstPerson or CameraControlMode.FirstPersonUnk;
     }
 
+    /// <summary>The camera's place round what it looks at, as it is now (world): the way out to it, and that point.</summary>
+    internal static unsafe bool CameraOrbit(out Vector3 way, out Vector3 target) {
+        way = default; target = default;
+        var manager = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CameraManager.Instance();
+        if(manager == null || manager->CurrentCamera == null) return false;
+        var camera = manager->CurrentCamera;
+        var from = (Vector3)((FFXIVClientStructs.FFXIV.Client.Graphics.Scene.Object*)camera)->Position;
+        target = camera->LookAtVector;
+        var o = from - target;
+        if(o.LengthSquared() < 1e-8f || !float.IsFinite(o.X)) return false;
+        way = Vector3.Normalize(o);
+        return true;
+    }
+
+    internal static unsafe Vector3 CameraLookDirection() {
+        var manager = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CameraManager.Instance();
+        if(manager == null || manager->CurrentCamera == null) return Vector3.UnitZ;
+        var camera = manager->CurrentCamera;
+        var from = (Vector3)((FFXIVClientStructs.FFXIV.Client.Graphics.Scene.Object*)camera)->Position;
+        return SafeNormal((Vector3)camera->LookAtVector - from, Vector3.UnitZ);
+    }
+
     /// <summary>The camera's field of view (0: now, 1: least, 2: most, 3: added by the game's setting) - radians, where
     /// Cammy finds them (ClientStructs' own "FoV" isn't the one the game zooms).</summary>
     internal static unsafe ref float CamFov(Camera* camera, int which) =>

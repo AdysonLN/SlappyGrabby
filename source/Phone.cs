@@ -147,97 +147,13 @@ public sealed partial class Plugin {
 
     // ------------------------------------------------------------------ the camera (UI thread)
 
-    private bool phoneCamHeld;
-    private nint phoneCamera;
-    private float camMinWas, camMaxWas, camDistanceWas, camTiltWas, camYawWas, camPitchWas;
-    private bool phoneWasFirstPerson;
     // the phone's zoom: its own field of view (the wheel zooms it), the game's put back after
-    private float fovWas, fovMinWas, fovMaxWas, fovAddedWas, fovSet = float.NaN, phoneFovNow;
+    private float phoneFovNow;
 
     // (kept well under 3.14 in all: past that the game lags / crashes in some weather - as Cammy warns)
     // (and as far as the zoom strip goes each way: 10x in, 0.5x out)
     private float PhoneFovLow => Math.Clamp(MathF.Min(MathF.Min(config.PhoneFovLeast, config.PhoneFovMost), PhoneZoomFov(PhoneZoomMost)), 0.05f, 2.5f);
     private float PhoneFovHigh => Math.Clamp(MathF.Max(MathF.Max(config.PhoneFovLeast, config.PhoneFovMost), PhoneZoomFov(PhoneZoomLeast)), 0.05f, 2.5f);
-
-    private unsafe void HoldPhoneCamera(float distance) {
-        var manager = FFXIVClientStructs.FFXIV.Client.Game.Control.CameraManager.Instance();
-        var camera = manager != null ? manager->GetActiveCamera() : null;
-        if(camera == null) return;
-        if(!phoneCamHeld || phoneCamera != (nint)camera) {
-            if(phoneCamHeld) ReleasePhoneCamera();
-            cameraZoom.LetGo();   // (the leash's zoom hold first: what's kept is your own camera's)
-            camMinWas = camera->MinDistance; camMaxWas = camera->MaxDistance; camDistanceWas = camera->Distance;
-            camTiltWas = camera->TiltOffset;
-            camYawWas = camera->DirH;
-            camPitchWas = camera->DirV;
-            phoneWasFirstPerson = *(int*)&camera->ZoomMode == 0;
-            fovWas = CamFov(camera, 0); fovMinWas = CamFov(camera, 1); fovMaxWas = CamFov(camera, 2); fovAddedWas = CamFov(camera, 3);
-            phoneFovNow = Math.Clamp(config.PhoneFovStart, PhoneFovLow, PhoneFovHigh);   // (each time it comes out: the default)
-            phoneCamera = (nint)camera;
-            phoneCamHeld = true;
-            TakePhoneWheel();   // (nothing from before it came out)
-            phoneWheelWanted = true;
-        } else {
-            // (something else changed them meanwhile - a camera plugin's profile (Cammy's), the game's own setting:
-            // that's what's put back after, not what it was when the phone came out)
-            if(camera->MinDistance != camMinSet) camMinWas = camera->MinDistance;
-            if(camera->MaxDistance != camMaxSet) camMaxWas = camera->MaxDistance;
-            if(camera->TiltOffset != 0) camTiltWas = camera->TiltOffset;
-        }
-        camera->MinDistance = camera->MaxDistance = distance;
-        camera->Distance = camera->InterpDistance = distance;
-        camMinSet = camera->MinDistance; camMaxSet = camera->MaxDistance;
-        // the zoom: the wheel narrows (in) / widens (out) the phone's view, between the least and most set
-        // (the wheel as the game's window got it - see PhoneMouse.cs: ImGui's own wheel never came while it was the
-        // game's mouse; ImGui's when a plugin window has the mouse: that window scrolls, not the zoom)
-        var io = ImGui.GetIO();
-        var notches = TakePhoneWheel();
-        var fovBefore = CamFov(camera, 0);
-        // (Selfie: the wheel's the arm - the phone brought closer to your face / held further out, the arm bent to it;
-        // the view's angle: its own slider by the bar. The rear lens: the wheel's still its zoom)
-        var turned = io.WantCaptureMouse ? 0 : notches;
-        if(phoneCam == 0) GlideSelfieDistance(turned, Math.Clamp(io.DeltaTime, 0, .1f));
-        else GlidePhoneZoom(turned, Math.Clamp(io.DeltaTime, 0, .1f));
-        phoneFovNow = Math.Clamp(phoneFovNow, PhoneFovLow, PhoneFovHigh);
-        if(LoggingOn && (notches != 0 || io.MouseWheel != 0))
-            Log.Debug($"[phone] wheel {notches} (ImGui {io.MouseWheel}, ImGui has the mouse {io.WantCaptureMouse}) - view {fovBefore:0.###} -> {phoneFovNow:0.###}, least {CamFov(camera, 1):0.###} most {CamFov(camera, 2):0.###} added {CamFov(camera, 3):0.###}");
-        if(float.IsFinite(fovSet) && CamFov(camera, 1) != fovSet) fovMinWas = CamFov(camera, 1);   // (a camera profile changed it meanwhile)
-        if(float.IsFinite(fovSet) && CamFov(camera, 2) != fovSet) fovMaxWas = CamFov(camera, 2);
-        var fov = phoneFovNow;
-        CamFov(camera, 1) = CamFov(camera, 2) = CamFov(camera, 0) = fov;
-        if(CamFov(camera, 3) != 0) { fovAddedWas = CamFov(camera, 3); CamFov(camera, 3) = 0; }   // (the game's "field of view" setting: not on top)
-        fovSet = fov;
-        // (the game's "3rd Person Camera Angle" setting tips the view up / down off what it orbits: none while it's the
-        // phone - it looks straight back at you, and where it sits is worked out from what it looks at)
-        camera->TiltOffset = 0;
-    }
-    private float camMinSet, camMaxSet;
-
-    private unsafe void ReleasePhoneCamera() {
-        if(!phoneCamHeld) return;
-        phoneCamHeld = false;
-        phoneWheelWanted = false;
-        // (the camera it was held on - another one in front since, a cutscene's: that one still, as in CameraZoom.cs)
-        var camera = (FFXIVClientStructs.FFXIV.Client.Game.Camera*)phoneCamera;
-        if(camera == null) return;
-        // (put back only what's still ours - changed by something else since (a camera profile), it's left as that is)
-        if(camera->MinDistance == camMinSet) camera->MinDistance = camMinWas;
-        if(camera->MaxDistance == camMaxSet) camera->MaxDistance = camMaxWas;
-        camera->Distance = camera->InterpDistance = Math.Clamp(camDistanceWas, camera->MinDistance, MathF.Max(camera->MinDistance, camera->MaxDistance));
-        if(camera->TiltOffset == 0) camera->TiltOffset = camTiltWas;
-        if(float.IsFinite(camYawWas)) camera->DirH = camYawWas;
-        if(float.IsFinite(camPitchWas) && camera->DirVMin <= camera->DirVMax)
-            camera->DirV = Math.Clamp(camPitchWas, camera->DirVMin, camera->DirVMax);
-        if(phoneWasFirstPerson && *(int*)&camera->ZoomMode == 1) *(int*)&camera->ZoomMode = 0;
-        // (the view put back - what's still ours)
-        if(float.IsFinite(fovSet)) {
-            if(CamFov(camera, 1) == fovSet) CamFov(camera, 1) = fovMinWas;
-            if(CamFov(camera, 2) == fovSet) CamFov(camera, 2) = fovMaxWas;
-            if(CamFov(camera, 3) == 0) CamFov(camera, 3) = fovAddedWas;
-            if(CamFov(camera, 0) == fovSet) CamFov(camera, 0) = Math.Clamp(fovWas, MathF.Min(CamFov(camera, 1), CamFov(camera, 2)), MathF.Max(CamFov(camera, 1), CamFov(camera, 2)));
-            fovSet = float.NaN;
-        }
-    }
 
     /// <summary>Every frame (UI): the camera held as the phone's, where the phone is, you turned to it.</summary>
     private unsafe void UpdatePhone() {
@@ -315,29 +231,6 @@ public sealed partial class Plugin {
     private Vector3 myPhoneAt, myFaceAt;
     private float myBodyScale = 1;
     private bool myPhoneKnown;
-
-    /// <summary>The camera's place round what it looks at, as it is now (world): the way out to it, and that point.</summary>
-    internal static unsafe bool CameraOrbit(out Vector3 way, out Vector3 target) {
-        way = default; target = default;
-        var manager = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CameraManager.Instance();
-        if(manager == null || manager->CurrentCamera == null) return false;
-        var camera = manager->CurrentCamera;
-        var from = (Vector3)((FFXIVClientStructs.FFXIV.Client.Graphics.Scene.Object*)camera)->Position;
-        target = camera->LookAtVector;
-        var o = from - target;
-        if(o.LengthSquared() < 1e-8f || !float.IsFinite(o.X)) return false;
-        way = Vector3.Normalize(o);
-        return true;
-    }
-
-    /// <summary>How far along the ray from <paramref name="from"/> (way: unit) it meets the ball round <paramref name="centre"/>
-    /// - the far side; missing it, the nearest the ray gets.</summary>
-    internal static float RayToBall(Vector3 from, Vector3 way, Vector3 centre, float radius) {
-        var b = Vector3.Dot(way, from - centre);
-        var c = (from - centre).LengthSquared() - radius * radius;
-        var disc = b * b - c;
-        return disc < 0 ? -b : -b + MathF.Sqrt(disc);
-    }
 
     // the selfie, as phone games do it: the phone held out in front of your face ("Me"'s distance), the camera ON the
     // phone looking at you (PhoneCamera.cs puts it there). You turn the game's camera as always - its way round you is
@@ -585,14 +478,6 @@ public sealed partial class Plugin {
         if(camera->DirVMin == -selfieUpSet) camera->DirVMin = selfieVMinWas;
         if(camera->DirVMax == selfieDownSet) camera->DirVMax = selfieVMaxWas;
         if(camera->DirVMin <= camera->DirVMax) camera->DirV = Math.Clamp(camera->DirV, camera->DirVMin, camera->DirVMax);
-    }
-
-    internal static unsafe Vector3 CameraLookDirection() {
-        var manager = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CameraManager.Instance();
-        if(manager == null || manager->CurrentCamera == null) return Vector3.UnitZ;
-        var camera = manager->CurrentCamera;
-        var from = (Vector3)((FFXIVClientStructs.FFXIV.Client.Graphics.Scene.Object*)camera)->Position;
-        return SafeNormal((Vector3)camera->LookAtVector - from, Vector3.UnitZ);
     }
 
     /// <summary>Added to your state: your phone out, where it is (from your head), its look.</summary>
