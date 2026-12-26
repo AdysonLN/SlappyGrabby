@@ -1,6 +1,6 @@
 # Performance: what was measured, how, and what wasn't
 
-Checked against `main` at adb698a, sound (2.6) at 205c700, the drawing's lines in 3.3 and 3.4 at 4578582 (by reading). In the game nothing after c4f2c2b was measured; offline the first uses (an actor's first look at 1d188cc) and a glass's ice (2.3), the support log (2.5) and sound (2.6).
+Checked against `main` at adb698a, sound (2.6) at 205c700, the drawing's lines in 3.3 and 3.4 at 4578582 (by reading). In the game nothing after 36fe582 was measured; offline the first uses (an actor's first look at 1d188cc) and a glass's ice (2.3), the support log (2.5) and sound (2.6).
 Start with [README.md](README.md).
 
 ## 0. Read this first
@@ -9,7 +9,7 @@ Start with [README.md](README.md).
 |---|---|
 | Is APE's arm better than PR 96's? | In most of what was measured, not in all of it. Section 1.3 lists where PR 96's arm was better. |
 | Was that measured on the refactored build? | **Yes, on c4f2c2b (1.9).** It is as good as before the refactor, within the scatter. All else in section 1 is from Slappy before the refactor. |
-| Is the refactored plugin faster in the game? | **Not shown.** After stage 1 one run of each of two builds, on c4f2c2b three (2.1). Each time the held hand was cheaper and idle, props and phone mostly dearer, by up to .3 ms, and the builds differ by more than the refactor. |
+| Is the refactored plugin faster in the game? | **Not shown.** After stage 1 one run of each of two builds, on c4f2c2b three (2.1). Each time the held hand was cheaper and idle, props and phone mostly dearer, by up to .3 ms, and the builds differ by more than the refactor. From c4f2c2b to 36fe582, back to back, a held hand costs the same. |
 | Has stage 2 been measured in the game? | Yes, on c4f2c2b (2.1). No scene is clearly better or worse than after stage 1. |
 | What is certain? | Garbage of the frame steps without a skeleton, counted offline (3.1). |
 | Known and not fixed | First look put on an actor 121 to 214 ms (2.3). Posing props about 1.1 ms a frame with eight out (2.1). |
@@ -306,6 +306,28 @@ development build of that day (0.1.1824). Ours, ms a frame. The game's usual fra
 - The other long frames were garbage collections, and the first save (2.3).
 - `/slappy perf test` ran through its seven parts by itself, with nobody at the mouse: ours .37 median.
 
+**On 36fe582, three runs.** 2026-12-26, the same scenes, 60 fps cap, Debug, the PC 12 to 58% busy with other work.
+
+| Part | Median | p99 | Mean |
+|---|---|---|---|
+| Idle | .44 / .41 / .64 | 3.88 / 3.31 / 3.59 | .79 / .73 / .92 |
+| One hand held on the copy | 2.08 / 2.37 / 2.57 | 4.00 / 4.08 / 4.06 | 2.28 / 2.16 / 2.31 |
+| ... with a smoking cigarette and a glass | 3.07 / 3.03 / 3.16 | 4.66 / 4.75 / 4.79 | 2.86 / 2.88 / 3.00 |
+| ... with eight props | 2.14 / 2.18 / 2.26 | 4.73 / 5.09 / 4.63 | 2.32 / 2.37 / 2.40 |
+| Phone in the hand | 1.19 / 1.18 / 1.16 | 1.50 / 1.39 / 1.40 | 1.21 / 1.20 / 1.17 |
+
+The held hand looks about 1 ms dearer than on c4f2c2b above. **It isn't:** the camera was nearer. Fingers are only wrapped where they
+are seen, within 3.5 m. So both builds were run back to back, three fresh loads each in turn, 12 s, the same camera:
+
+| Held hand, mean | c4f2c2b | 36fe582 |
+|---|---|---|
+| Camera 2.0 m from the hand | 1.99 / 1.98 / 2.04 | 1.98 / 2.04 / 1.94 |
+| Camera 6.65 m from the hand, fingers not wrapped | 1.09 / 1.01 / 1.05 | .99 / 1.01 / .95 |
+
+- The same cost within the scatter. Wrapping (`wrap: touch search`) is about .9 ms of it on both builds.
+- **For whoever measures:** note how far the camera is from the hand. Wrapping runs every other frame, so the median flips between two
+  values: compare means.
+
 A crowd, GPose with posed actors, a DPS, a leash, kept fluids and a real pair were **not measured** on any build.
 
 ### 2.2 Loading and unloading
@@ -313,8 +335,13 @@ A crowd, GPose with posed actors, a DPS, a leash, kept fluids and a real pair we
 b897906, in the game, ten reloads in a row with an actor, a copy, a held hand, a leash and smoke out: loading .89 to 1.55 s, unloading
 1.02 to 1.05 s.
 
-c4f2c2b, ten reloads with an actor, a leash and five props out: loading 1.20 to 1.32 s, unloading 1.03 to 1.15 s. **Unloading wasn't timed
-since 3.2.**
+c4f2c2b, ten reloads with an actor, a leash and five props out: loading 1.20 to 1.32 s, unloading 1.03 to 1.15 s.
+
+36fe582 (with 3.2's one wait), ten reloads with an actor, a leash, a copy, three props and the phone out: loading 1.50 to 1.80 s,
+unloading 1.04 to 1.06 s. With a hand on the copy 1.02 to 1.03 s, right after loading 1.03 to 1.06 s, while a skin's surface was built
+1.03 to 1.58 s. Loading is .3 to .5 s longer than on c4f2c2b; the scenes differ, and nobody looked for the cause. Unloaded right after a photo it was 6.05 and 6.04 s
+in two of three: a wait for a frame that couldn't come, taken out in 9528fe0 and not timed since. About 1 s of each unload is probably Dalamud's own
+wait, not ours: a reload that Dalamud did by itself unloaded in 19 ms.
 
 46ca094, five loads with logging on:
 
@@ -334,9 +361,9 @@ since 3.2.**
 
 | What | Measured | Build | State |
 |---|---|---|---|
-| First save after a load | 78 ms, 55 of it compiling | 46ca094, once | taken off the frame since (f3fb6c8), below. Not measured again in the game |
+| First save after a load | 78 ms, 55 of it compiling | 46ca094, once | **gone** (f3fb6c8): on 36fe582 no hitch, longest frame 20 to 31 ms after three loads |
 | First save after a load | 68 ms; 77 ms, 72 of it compiling | c4f2c2b, twice | the same, before the fix too |
-| First phone after a load | step `phone` 89 ms | 46ca094, once | partly taken off the frame since (2f16f9b), below. Not measured again in the game |
+| First phone after a load | step `phone` 89 ms | 46ca094, once | **gone** (2f16f9b): on 36fe582 step `phone` .50 to .97 ms after three loads |
 | First phone after a load | 80 ms, .9 of the frame's compiling | c4f2c2b, once | the same, before the fix too |
 | First phone after a load | 63.2 ms frame, phone 24.2 ms | b897906, once | the same case, another build |
 | First look put on an actor | 214 ms, 97 of it compiling, then 98 ms .3 s later | 46ca094, once | **open**. Was listed here as the first phone, wrongly: that build's step `phone` also ran the actors ([fixes.md](fixes.md#seen-in-the-game)) |
@@ -365,9 +392,9 @@ The first look put on an actor, the same way, through Dalamud's real gates with 
 | All three | about 9.4 ms, one run | about 6.0 and 4.5 ms, one run each |
 
 - The after values of the first table held in six more runs. The suite checks the methods, not the time.
-- The search was 22 ms offline and the first phone 80 and 89 ms in the game: **what the rest is isn't known.** The hook of the phone's
-  camera is made in that frame, before and after the fix.
-- The warm-up has that much more to do. Before, it took 871 to 1,365 ms; after, not measured.
+- The search was 22 ms offline and the first phone 80 and 89 ms in the game. What the rest was isn't known, but it is gone too: the
+  step took under 1 ms on 36fe582. The hook of the phone's camera is still made in that frame.
+- The warm-up has that much more to do. Before, it took 871 to 1,365 ms; on 36fe582 973 to 1,114 ms for 22069 methods.
 - A first save made in GPose also copies the settings (`SettingsToSave`). The suite doesn't measure that.
 
 A glass's ice (`GlassIce`), outside the game, Debug, by a timer made for it that isn't in the repository:
@@ -396,7 +423,7 @@ In a crowd in the game: **not measured**. Aim: under 15 µs on average.
 
 ### 2.5 The support log
 
-It is always on, so its cost counts for everybody. Measured **offline only**, by `tests/SupportLog` in Debug, on ce84dee: four runs, the first right after all other suites.
+It is always on, so its cost counts for everybody. Measured offline, by `tests/SupportLog` in Debug, on ce84dee: four runs, the first right after all other suites.
 
 | | Time |
 |---|---|
@@ -405,7 +432,7 @@ It is always on, so its cost counts for everybody. Measured **offline only**, by
 | One line held back, as its place says too much | .59 to .68 µs |
 | A `Log.Trace` with logging off | .018 µs |
 
-What `WatchActions` reads of the game for it isn't in these numbers. **Not measured in the game**: the step is called `action watch`.
+What `WatchActions` reads of the game for it isn't in these numbers. In the game, on 36fe582 and without a crowd, the whole step `action watch` took .01 to .02 ms a frame.
 
 ### 2.6 Sound
 
@@ -582,14 +609,15 @@ What a step may cost, as set for the refactor: median not over .05 ms worse than
 | What | How | Why |
 |---|---|---|
 | The arm at 65 cm and over the rest of the body | 1.9 | 1.9 has neutral spots at 45 cm only |
-| Frame times of `main` now against c4f2c2b, e81d70f and 4787f92, same configuration, three runs | `perf test`, `crowd`, `gpose`, `props` | 2.1 mixes the refactor with upstream's changes, and nothing since c4f2c2b is in it |
-| How long unloading takes since 3.2 | reloads with things out, as in 2.2 | one wait of 5 s at most is new |
+| Frame times of `main` now against c4f2c2b, e81d70f and 4787f92, same configuration, three runs | `perf test`, `crowd`, `gpose`, `props` | 2.1 mixes the refactor with upstream's changes, and nothing since 36fe582 is in it. The same camera each time |
+| How long unloading takes right after a photo | five photos, each unloaded in the same second | 6 s before 9528fe0 |
+| Why loading takes .3 to .5 s longer than on c4f2c2b | both builds in turn, the same scene | 2.2 compares different scenes |
 | `rp props: pose` as a mug and a highball are taken | the scene of 2.1 again | since bbafef2 no frame should be over about 3 ms, 2.3 |
 | A crowd of 40 or more, with somebody held | `perf test crowd` | `Presence`, `FirstTouch`, `Skeletons` go by the number of people |
 | Holds that go through `PlaceArm` | by eye and by pose recording | never compared |
 | Told arms with the present motion code, between two clients | | 1.8 is older than that code |
-| First hover, first stand-in, first phone, first save; a game's start with the plugin on | the log lines in 4.2, three fresh loads | moved off the frame, at least in part |
-| The step `action watch`, alone and in a crowd | `perf test`, `crowd` | always on, only measured offline (2.5) |
+| First hover, first stand-in; a game's start with the plugin on | the log lines in 4.2, three fresh loads | moved off the frame, at least in part |
+| The step `action watch` in a crowd | `perf test`, `crowd` | always on, only measured with few people (2.5) |
 | First look put on an actor, Penumbra's and Glamourer's calls apart | the times at the end of the two `[actor]` lines (1d188cc), after a fresh start of the game, first and second actor | open, 2.3 |
 
 Planned, not done: the cost of posing props (stage 6). See [architecture.md](architecture.md).

@@ -2,7 +2,7 @@
 
 For a contributor, or their agent, who has a branch or a habit from before the refactor.
 
-Describes `main` at `1d188cc`. Where this page and the code differ, the code is right.
+Describes `main` at `9528fe0`. Where this page and the code differ, the code is right.
 
 Start with [README.md](README.md). The rules for new code: [architecture.md, section 7](architecture.md#7-rules-for-new-code). The members and caches that were replaced: [architecture.md, section 12](architecture.md#12-where-did-x-go).
 
@@ -602,6 +602,6 @@ A console project in `tests/<Name>/` that prints `ok  ...` or `FAIL ...` per che
 
 ## 10. Planned, not on main
 
-Stages 0 and 1 are done, the steps of stage 2 have landed, and so have 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`) and 3.5 (`SoundEngine`). The rest of stage 3 and stages 4 to 7 are planned. Don't build on these names yet: `SkinLibrary`, `Arms`, `HandPoser`, `Holds`, `Scene`, `Consents`, a codec for the state, features as classes of their own, a folder `source/Forward/`. The limits `partial files in Forward` and `uses of old.` are there for that time and are 0 now.
+Stages 0 and 1 are done, the steps of stage 2 have landed, and so have 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`), 3.4 (`OwnObjects`, `LooseModels`) and 3.5 (`SoundEngine`). The rest of stage 3 and stages 4 to 7 are planned. Don't build on these names yet: `SkinLibrary`, `Arms`, `HandPoser`, `Holds`, `Scene`, `Consents`, a codec for the state, features as classes of their own, a folder `source/Forward/`. The limits `partial files in Forward` and `uses of old.` are there for that time and are 0 now.
 
 What this means for a port: new state in a class of its own will move once. New state in Plugin will have to be taken out again. The stages are in [architecture.md, section 14](architecture.md#14-planned-not-on-main-the-target-structure), what is planned from open pull requests in [decisions.md, section 13](decisions.md#13-open-upstream-pull-requests).

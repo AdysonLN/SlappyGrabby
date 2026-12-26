@@ -1,6 +1,6 @@
 # Fixes and improvements
 
-What the refactor fixed, improved, changed and removed, as of `main` at `1d188cc`: stages 0 and 1, the steps of stage 2, what was fixed since, and steps 3.1 to 3.5. Start with [README.md](README.md). The full list of game checks still owed is in [testing.md](testing.md#9-not-checked-in-the-game-yet).
+What the refactor fixed, improved, changed and removed, as of `main` at `9528fe0`: stages 0 and 1, the steps of stage 2, what was fixed since, and steps 3.1 to 3.5. Start with [README.md](README.md). The full list of game checks still owed is in [testing.md](testing.md#9-not-checked-in-the-game-yet).
 
 What Slappy (`e81d70f`) and upstream 0.1.1885 (`4787f92`) brought themselves is not listed here.
 
@@ -36,7 +36,7 @@ Each entry has one or more of these marks:
 
 | Mark | Meaning |
 |---|---|
-| **Game** | Seen in the running game. **Game 2** is build `b897906`, **Game 3** is build `46ca094`, **Game 5** is build `c4f2c2b`, all on 2026-12-25 and the night after it. One character indoors, sync off, no pair, neutral props only. |
+| **Game** | Seen in the running game. **Game 2** is build `b897906`, **Game 3** is build `46ca094`, **Game 5** is build `c4f2c2b`, **Game 6** is build `36fe582`, all on 2026-12-25 and 2026-12-26. One character indoors, sync off, no pair, neutral props only. |
 | **Test: X** | An offline suite, `tests/X`, covers it. It runs without the game. |
 | **Reading** | Only traced in the code. Nobody has seen the fault or the fix at work. |
 
@@ -44,7 +44,7 @@ Read this before relying on the list:
 
 - **No reported crash was reproduced.** The crash fixes close paths that were found by reading. None is proven to be the cause of a crash that a player reported.
 - "Game" means that the new behaviour was seen working. It does not mean that the old fault was seen first.
-- Of the fixes after `46ca094` only those marked Game 5 have a game result. Nothing after `c4f2c2b` has one. What was looked at, and how often: [testing.md, section 8](testing.md#8-checked-in-the-game).
+- Of the fixes after `46ca094` only those marked Game 5 or Game 6 have a game result. Nothing after `36fe582` has one. What was looked at, and how often: [testing.md, section 8](testing.md#8-checked-in-the-game).
 - Nothing has been checked with a second player, with a pair on 0.1.1885, on a zone change, a teleport or a logout.
 
 ## Crashes and hard failures
@@ -305,7 +305,7 @@ The wire format stays compatible with 0.1.1885. `tests/Contracts` compares it wi
 | Seen | Cause | Fix | Commit | Sure |
 |---|---|---|---|---|
 | A short hitch at each change of a setting | Every `Save()` wrote all settings and the sync file on the game's thread | `SettingsStore` writes a second after the last change, 10 s after the first at most, on a worker, to a file beside that is swapped in. At once on unload, logout, a change of character and a new sync code | `c7bc930` | Test: SettingsStore. Game 3: written after 1.06 s; kept through off, reload and unload. The first save after a load still took 78 ms: next row |
-| The first save after a load held a frame up for 57 to 78 ms | Newtonsoft makes a getter for every setting the first time settings are made into text, 1040 methods. The warm-up compiled only our own code | The warm-up makes the text of a copy of the settings, and of an empty sync file, beside the frames (`SettingsStore.Warm`, `WarmSaving`) | `f3fb6c8` | Test: FirstUse, which fails on the build before. Not seen in the game |
+| The first save after a load held a frame up for 57 to 78 ms | Newtonsoft makes a getter for every setting the first time settings are made into text, 1040 methods. The warm-up compiled only our own code | The warm-up makes the text of a copy of the settings, and of an empty sync file, beside the frames (`SettingsStore.Warm`, `WarmSaving`) | `f3fb6c8` | Test: FirstUse, which fails on the build before. Game 6: no hitch, longest frame 20 to 31 ms, three loads |
 | Settings of another version were lost at the first save | Unknown fields were dropped | Kept (`JsonExtensionData`), at the top level of the file | `c7bc930` | Test: SettingsStore. Game 3: a made-up field survived |
 | A failed copy of your settings in GPose could have written fresh ones over yours | The failure gave new settings, which were saved | Nothing is written then | `c7bc930` | Reading |
 | An old file was written up to about fifty times at its first start | Each migration step saved | Saved once. The file from before is kept as `settings_before_<version>.json`. A step that fails leaves the file alone | `3ced138` | Test: SettingsStore, Contracts |
@@ -321,16 +321,17 @@ The wire format stays compatible with 0.1.1885. `tests/Contracts` compares it wi
 |---|---|---|---|---|
 | An error in the first parts of turning off or logging out left out the rest | Three separate lists, partly without guards | One table, `StopAll(why)` in `Unload.cs`. Each part is guarded and says at which of the three it ends. Failures are logged as `[stop] TurnedOff: 'hug' failed` | `bfae7e8` | Test: StopAll. Game 3: off, on, stop, unload and reload without an error |
 | Camera zoom, walking, the movement setting or the target circle could stay changed after turning off | Only unloading put them back | Turning off does too. Some parts moved, as each now has one place | `633bd16` | Test: StopAll. Game 3: the walk mode was as before |
-| Background work could still run after unloading, in code that was gone | 32 places began work with `Task.Run`, and unloading waited for five things only | All of it goes through `Background`: told to stop first, waited for near the end | `31648b4`, `96ba63e` | The fault: Reading, no crash was traced to it. Test: Background, StopAll (the order). Not seen in the game |
+| Background work could still run after unloading, in code that was gone | 32 places began work with `Task.Run`, and unloading waited for five things only | All of it goes through `Background`: told to stop first, waited for near the end | `31648b4`, `96ba63e` | The fault: Reading, no crash was traced to it. Test: Background, StopAll (the order). Game 6: no thread of ours left after ten reloads |
 | Unloading could hold the game up for far longer than 5 s | The hand's ghost, two lots of files, the stats and the known codes were waited for one after another, up to 5 s each | One wait for all of it, 5 s at most, and the log names who is still at it. The loose models keep their own wait | `79e2dc5`, `96ba63e` | Test: Background for the limit. Reading for the rest |
 | Work that waits for the game's thread would have held that one wait up to its end | Unloading has the game's thread | The skin's question to Penumbra, a photo's copy and the props' folder wait with the token. A message for the chat isn't queued any more by then | `5f3c80c` | Test: Background, for such a wait. Its use in the plugin: Reading |
 | A question about a skin, queued for the game's thread, still asked Penumbra after we had gone | Its turn came later | It answers nothing then | `4cbfb97` | Reading |
 | APE's thread that measures bodies went on after unloading: to the end of the body it was at, then 2 s waiting for the next | `Dispose` was only called when it was off or the zone changed, and it isn't counted as work of ours | It is told to end. It isn't waited for | `adb698a` | Reading. Test: StopAll (the order) |
 | Unloading would have waited for work nobody needs any more | APE's warm-up, a skin's reading and the undressing's lookup ran to their end | They stop between methods, models and mods | `4cbfb97` | Reading |
+| Unloading in the same second as a photo froze the game for 5 s | Dalamud reads the picture off the card as a frame is drawn, and none is while we unload. We waited for it | The wait goes with the token. Dalamud writes the file with the next frame, after we are gone | `9528fe0` | The fault: Game 6, 6.05 and 6.04 s in 2 of 3, and the files whole although no frame came until we were gone. The fix: Reading. No offline suite draws a frame |
 
 If the order of stopping looks wrong in the game, `633bd16` is the commit to look at, for the wait for background work `96ba63e`.
 
-**Still so:** a photo whose picture hasn't been read yet, a frame or two after the shutter, holds unloading up for the whole 5 s, and the log names `photo saved`. Building an arm's body and unpacking the props can't be cut short once begun. Sync's connection closes on unload without saying that you let go, as before.
+**Still so:** building an arm's body and unpacking the props can't be cut short once begun. Sync's connection closes on unload without saying that you let go, as before.
 
 ## GPose
 
@@ -346,7 +347,7 @@ If the order of stopping looks wrong in the game, `633bd16` is the commit to loo
 |---|---|---|---|---|
 | The first frame after a start took over 100 ms | Every part of the windows' side ran for the first time in one frame | `FirstRuns` spreads them, 8 ms a frame. Single slow parts still take as long as they take | `a2ed58f`, `b312329` | Test: FrameSteps. Game 3, five reloads: 78 parts, 2 to 3 ms at most in one. A game started with the plugin on was not tried |
 | A hitch at the first hover over somebody | Penumbra was asked file by file on the game's thread | Only the collection is asked for there. The files and `human.pbd` are read on the worker (`ModPaths`). A collection that can't be asked so goes the old way | `37b54c2` | Test: FilesAhead, Contracts (`Hover.cs`) |
-| The first phone after a load held a frame up, 23 to 89 ms | Part of it: where the camera's collision is turned off was looked for then, through the whole of the game's program (22 ms, measured outside the game). The rest isn't measured apart; the hook of the phone's camera is made in the same frame, and still is | Looked for while loading, beside the frames (`FindCameraSweep`, `Warm.cs`) | `2f16f9b` | Test: FirstUse. Not seen in the game |
+| The first phone after a load held a frame up, 23 to 89 ms | Part of it: where the camera's collision is turned off was looked for then, through the whole of the game's program (22 ms, measured outside the game). The rest isn't measured apart; the hook of the phone's camera is made in the same frame, and still is | Looked for while loading, beside the frames (`FindCameraSweep`, `Warm.cs`) | `2f16f9b` | Test: FirstUse. Game 6: step `phone` 0.5 to 1.0 ms, three loads |
 | The first look put on an actor holds a frame up. **Only a small part is fixed**, the bug is [still open](#seen-in-the-game) | Dalamud makes a call to another plugin anew for each set of types. The rest is in the other plugins' own first calls | Dalamud's side is made ready while loading, beside the frames (`WarmGates`, `Warm.cs`) | `3d3457c` | Test: FirstUse, whose three checks for it fail without `WarmGates`. About 3 to 4 ms less, outside the game. Not seen in the game |
 | Nothing showed that a part had stopped | - | The main window says "Paused after errors, tried again by itself: ..." | `268c397` | Reading |
 
@@ -380,7 +381,7 @@ Step 2.6. These change nothing a player should see. **No time was measured for a
 | Ordinary events are no warnings any more. Tracing goes through `Log.Trace(area, text)`: information, only with logging on, same words. **Search for INF, not WRN.** A warning now means that something didn't work. Test: Fluids (`LogCases.cs`) | `1c89bfa`, `e39aab4`, `7db7e65` |
 | `/slappy pose record <label>` (dev): 60 frames of every bone, for `tests/PoseCompare`. `/slappy perf test crowd`, `gpose` and `props`. The report also has the median and frames over 40 ms | `5b2fbb5`, `dda963a` |
 | `/slappy step` lists the frame's steps, `/slappy step fail <name> [seconds]` (dev) makes one throw | `268c397` |
-| The support log (#115): the last three sessions, always kept, one file to send, without names. [architecture.md, 5.13](architecture.md#513-the-support-log). Test: SupportLog, Fluids (`LogCases.cs`), CrashNote. Not seen in the game | `aa62b09` |
+| The support log (#115): the last three sessions, always kept, one file to send, without names. [architecture.md, 5.13](architecture.md#513-the-support-log). Test: SupportLog, Fluids (`LogCases.cs`), CrashNote. Game 6: written, marked and exported, nothing that names the player in it. No pair was there | `aa62b09` |
 | A look put on an actor: the two `[actor]` lines, for Penumbra and for Glamourer, end with how long each call took and how much of that was compiling. Customize+ isn't timed. Not seen in the game | `1d188cc` |
 
 Found in the support log before it landed, by reading. All in `65c922e`:
@@ -451,7 +452,7 @@ Kept on purpose, though it looks unused: the flip camera, the remote phone in ha
 |---|---|
 | After props, a leash and an actor are put away, one entry stays in the list of loose models (`loose`, `LooseModels.cs`) | On `c4f2c2b`, 2 of 2 runs, five seconds after. Gone on reload. Probably meant, by reading: the actor was still on your leash, so the leash goes back into your hands and is drawn there. Not confirmed. `/slappy prop dev` lists each entry since `ba7f3e2`: it should say "you, slot 0", and be gone once that leash is put away. Anything else is a bug |
 | A forearm dragged back on somebody else can jerk by 16 to 22 mm in one frame | On `c4f2c2b`, at about 27 fps, in some runs. Slappy's own build does it too (17.7 mm), so it is the arm's, not the refactor's. At 29 fps it didn't show in 6 runs |
-| `j_te_l` jumps 23 to 26 cm in one frame as the phone is taken out or put away | From the log, twice. By reading it is meant, and nothing was changed: [decisions.md, 2.3](decisions.md#23-phone-features). It stays here until somebody has seen in the game that arm and view cut in the same frame. If they don't, it is a bug |
+| The chest snaps back by 3.3 to 4.7 degrees in one frame as a second hand sets off for a slap 0.17 to 0.25 s after the first | On `36fe582`, 6 of 6 runs. After 0.10 s it is 1.3 to 1.5 degrees, after 0.33 s nothing. The chest turns with a slap only while one hand is busy (`slapTurns`, `Hands.cs`), and the turn is dropped at once when the second hand gets busy. Planned as a small step of its own before stage 4 takes `ApplyHandSet` apart: the turn eased out |
 | The first look put on an actor holds a frame up for 121 to 214 ms | On `46ca094` 214 ms, 97 of it compiling, and 98 ms more 0.3 s later. It was first put down to the phone, wrongly: that build's step `phone` also ran the actors, the log names the actor's look given to Penumbra 2 ms before the step's end, and the phone came out only two minutes later. On `c4f2c2b` the step `actors kept` took 121 ms, 1 of it compiling, so compiling isn't all of it. Later looks were mostly under the 40 ms that are logged. The calls go to Penumbra and Glamourer (`UpdateActorLook`, `Actors.cs`); which one takes the time isn't measured. Dalamud's side of the calls is ready before them since `3d3457c`, which is only about 3 to 4 ms; most of the freeze is expected to stay. Since `1d188cc` the log times each call. Next: read it after a fresh start of the game ([testing.md, 9](testing.md#9-not-checked-in-the-game-yet)) |
 
 ### Arms
@@ -461,7 +462,6 @@ What the placed arm can't do is listed in [decisions.md, 2.1](decisions.md#21-ap
 - A grip far across your own body can let go for the shoulder's range: from about 23 to 30 cm across, measured on the ArmReach rig in the review of `064c834`, with the default elbow way. Only on somebody else, and not once the elbow was swung by hand.
 - A hold whose arm can't be placed at all isn't let go of by distance meanwhile.
 - The elbow of a hand leaning on an object can be dragged past what the arm can do, as in 0.1.1885.
-- The chest turns with a slap only while one hand is busy (`slapTurns`, `Hands.cs`). With both slapping it may jerk by up to 8 degrees as the second one sets off. By reading, not seen in the game.
 - A slap still swinging as the hand lock is let go, or as everything is let go of, ends without landing.
 - The "Let go" buttons of the GPose window still drop a hand that strokes in a hand DPS, which then takes it again from weight 0. By reading.
 - A pair hears at most 5 slap sounds a second from one person, as before. In a fast fight with both hands some slaps are silent for them.

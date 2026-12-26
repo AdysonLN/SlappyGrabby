@@ -1,6 +1,6 @@
 # Architecture after the refactor (stages 0 to 2, and 3.1 to 3.5)
 
-This describes `main` at **1d188cc**. Where this text and the code differ, the code is right.
+This describes `main` at **9528fe0**. Where this text and the code differ, the code is right.
 
 Start with [README.md](README.md). Not repeated here: why ([decisions.md](decisions.md)), each fix ([fixes.md](fixes.md)), numbers ([performance.md](performance.md)), bringing a branch over and how to add things ([porting.md](porting.md)), the suites and game checks ([testing.md](testing.md)).
 
@@ -25,7 +25,7 @@ Contents:
 
 - Two lines of work were merged: Slappy at `e81d70f` and upstream 0.1.1885 at `4787f92`. Their merge base is `ab69290`.
 - Merge `7997df4` brings in the last upstream commit, which only changed `repo.json`. Stages 0 and 1 landed **before** that merge (`1163ef5` came in with `183b102`, `e81d70f` with `8755657`). To see the refactor's own work, compare with both `e81d70f` and `4787f92`, not with `7997df4` alone.
-- Stage 0 (one arm, contract tests, test runner, pose recording) and stage 1 (crash safety) are done. The steps of stage 2 (the shared owners below) have landed; part of them was looked at in the game, and nothing after `c4f2c2b` was ([testing.md, 8 and 9](testing.md#8-checked-in-the-game)). Of stage 3 five steps have landed: 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`), 3.4 (`OwnObjects`, `LooseModels`) and 3.5 (`SoundEngine`). The rest of it and stages 4 to 7 are planned: see [section 14](#14-planned-not-on-main-the-target-structure).
+- Stage 0 (one arm, contract tests, test runner, pose recording) and stage 1 (crash safety) are done. The steps of stage 2 (the shared owners below) have landed; part of them was looked at in the game, and nothing after `36fe582` was, so 3.1 and 3.2 in part and 3.3 to 3.5 not at all ([testing.md, 8 and 9](testing.md#8-checked-in-the-game)). Of stage 3 five steps have landed: 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`), 3.4 (`OwnObjects`, `LooseModels`) and 3.5 (`SoundEngine`). The rest of it and stages 4 to 7 are planned: see [section 14](#14-planned-not-on-main-the-target-structure).
 - Stage 2 was then read as a whole, from `7997df4` to `bffbd96`. No step was found to undo another. The five commits `102aab8` to `c4f2c2b` came out of that.
 - **`Plugin` is still one very large `partial class`**: 316 files, 2705 fields. The refactor so far gave it owners for the dangerous and shared things. It didn't yet split the features.
 - Most of stages 1 and 2 landed on the offline suites alone. `fixes.md` says per fix what was seen in the game.
@@ -481,7 +481,7 @@ A static class without the game in it, because half of its callers are static. I
 
 What follows for whoever uses it:
 
-- **Unloading waits on the game's thread, and no frame is drawn meanwhile.** Whatever waits for that thread (`RunOnFrameworkThread`) or for a frame (reading a picture off the card) waits with the token, `WaitAsync(Background.Stopping)`, or it holds the unload up for the whole 5 s. A job queued for the game's thread may still come up after we have gone: it asks `Stopping` first and then touches nothing (`AskOnFrame`).
+- **Unloading waits on the game's thread, and no frame is drawn meanwhile.** Whatever waits for that thread (`RunOnFrameworkThread`) or for a frame (reading a picture off the card) waits with the token, `WaitAsync(Background.Stopping)`, or it holds the unload up for the whole 5 s. A photo's file did until `9528fe0`; Dalamud writes it once we are gone. A job queued for the game's thread may still come up after we have gone: it asks `Stopping` first and then touches nothing (`AskOnFrame`).
 - **A long piece of work looks at the token now and then.** An actor's look, a skin's models, APE's warm-up, the undressing's lookup and the skeleton finder do. Building an arm's body and unpacking the props don't, once begun: unloading waits for them.
 - **A reader asks `IsCompletedSuccessfully`** before `Result`. A cancelled task isn't an error and isn't logged.
 - The name goes into the log and the support log: words of ours, nobody's name.
@@ -568,7 +568,7 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 
 ### Structure and limits.txt
 
-`tests/Structure` reads the source and counts. **Numbers may only fall.** At the first count (`cd2f2c2`) and at `1d188cc`:
+`tests/Structure` reads the source and counts. **Numbers may only fall.** At the first count (`cd2f2c2`) and at `9528fe0`:
 
 | Counted | First | Now |
 |---|---|---|
@@ -758,7 +758,7 @@ Limits of the structure. Open bugs are in `fixes.md`.
 - `byIdent` (who has which identity) is still in `Plugin`, not in `Presence`.
 - Another character logging in while the plugin is turned off gets their own support log file only once it is on. Until then lines go into the last character's file, with its numbers for people. No name gets out by that. By reading.
 - `SupportLog.Now` and `ActionWatch.Now` are static, as `CrashNote.Now` is: a line can come from any thread and from classes that don't know `Plugin`.
-- Unloading can take up to 5 s longer when something in the background can't be cut short: 5.14 says what. How long it takes in the game wasn't measured since 3.2.
+- Unloading can take up to 5 s longer when something in the background can't be cut short: 5.14 says what. On `36fe582` it took 1.0 to 1.6 s: [performance.md, 2.2](performance.md#22-loading-and-unloading).
 - How long it takes to make the settings' text wasn't measured.
 - `Overlay`, `GhostKept` and the renderer (`NativeGhostGpu`) are classes of their own but still use types and static helpers nested in `Plugin`: `NativeGhostFrame`, `SmokeFrame`, `smokePictures`, `CaptureGhostSkin` and others. They ask nothing of the plugin's instance.
 

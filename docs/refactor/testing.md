@@ -1,6 +1,6 @@
 # Testing
 
-Describes `main` at `1d188cc`. Where this page and the code differ, the code is right.
+Describes `main` at `9528fe0`. Where this page and the code differ, the code is right.
 
 Start with [README.md](README.md). Timings and memory numbers: [performance.md](performance.md). What to do when a suite fails after a change: [porting.md, section 7](porting.md#7-what-will-fail-a-suite-and-what-to-do).
 
@@ -19,9 +19,9 @@ Start with [README.md](README.md). Timings and memory numbers: [performance.md](
 
 ## 1. The state in short
 
-- 38 offline suites. All pass on `1d188cc`, in a Debug build with 14 warnings. Run the suites before you start.
+- 38 offline suites. All pass on `9528fe0`, in a Debug build with 14 warnings. Run the suites before you start.
 - `tests/Garbage/garbage.txt` says that 195 steps run (`ce84dee`). The suite only fails when fewer do, so write it again whenever you add one.
-- Three builds were checked in the game, by script: `b897906`, `46ca094` and `c4f2c2b` (section 8). **Nothing after `c4f2c2b` was.**
+- Four builds were checked in the game, by script: `b897906`, `46ca094`, `c4f2c2b` and `36fe582` (section 8). **Nothing after `36fe582` was.**
 - No check with a second player, a real pair or an older version on the other side has been made.
 - The maintainer looked at the arm and liked it. Nobody has judged by eye the scripted checks below.
 - No CI runs the suites. `.github/workflows/publish.yml` only publishes. Run them yourself.
@@ -254,7 +254,7 @@ Frame times from these sessions are in [performance.md](performance.md).
 | `/slappy step fail hands 30` | Passed. Only the hands stopped, and came back after 31 s |
 | The same for `leash`, `combo keys`, `faces as drawn`, `sync`, `windows` | Passed. One error line each, the rest went on |
 
-Also seen: taking the phone out or putting it away, an arm bone jumped 22.8 cm and 25.6 cm in one frame. Not compared with an older build. By reading it is meant ([decisions.md, 2.3](decisions.md#23-phone-features)); the check is in section 9.
+Also seen: taking the phone out or putting it away, an arm bone jumped 22.8 cm and 25.6 cm in one frame. Not compared with an older build. It is meant ([decisions.md, 2.3](decisions.md#23-phone-features)): on `36fe582` arm and view were seen to cut in the same frame.
 
 ### Build `46ca094` (stage 2, up to who is gone and what is kept by address)
 
@@ -296,11 +296,33 @@ No error line and no failed stop in the log in any of these.
 | The arm, beside Slappy and PR 96's | The same as before the refactor: [performance.md, 1.9](performance.md#19-repeated-on-the-refactored-build) |
 | Frame times, three runs | [performance.md, 2.1](performance.md#21-frame-times) |
 
+### Build `36fe582` (3.1, 3.2, slap fights, statuses, the support log)
+
+No error line of ours in the log, but for the photo's below. Things were done by calling the plugin's own methods, not with the mouse on its windows.
+
+| Check | Result |
+|---|---|
+| Three fresh loads, compiling ahead | Passed. 22069 methods in 973, 980 and 1114 ms, 93 first runs with 6 to 7 ms at most in one frame |
+| First save after a load | Passed, 3 of 3. Longest frame 20 to 31 ms, no hitch logged |
+| First phone after a load | Passed, 3 of 3. Step `phone` 0.5 to 1.0 ms, longest frame 21 to 31 ms |
+| 10 reloads with an actor, a leash, a copy, three props and the phone out | Passed. Unload 1.04 to 1.06 s, load 1.50 to 1.80 s, no object and no thread of ours left. Customize+ loaded anew before two of them: `now after` once each |
+| 3 reloads with a hand on the copy | Passed. 1.02 to 1.03 s |
+| Unloaded 0, 0.1, 0.4 and 0.8 s after loading | Passed. 1.03 to 1.06 s |
+| Unloaded while a skin's surface is built | Passed. 1.03, 1.44 and 1.58 s |
+| Unloaded right after a photo | **Failed 2 of 3.** 6.05 and 6.04 s with `photo saved` still at work, once 1.26 s. One second after the photo 1.07 s. All files whole. Changed since: `9528fe0` |
+| Somebody led, held and let go | Passed |
+| The arm as the phone goes out and away, Selfie | Passed, 8 of 8. The wrist jumps in the same frame as the view cuts: 26 cm with **Keep phone hand out of shot** on, 3 cm with it off |
+| Your own status over your plate | Passed. On, another one, off, and unloaded with it on: the line is gone. No online icon, no title, no Honorific |
+| Slaps on a copy, how far the chest turns | One hand 4.1 to 5.8 degrees, smoothly. Both at once 0.9 to 1.3. **A second hand 0.17 to 0.25 s after the first: it snaps back by 3.3 to 4.7 in one frame.** After 0.10 s 1.3 to 1.5, after 0.33 s not at all. Three runs each. The same hand twice: the second goes after 0.38 to 0.42 s. See [fixes.md](fixes.md#arms) |
+| The support log | A mark is in the file after 4 to 5 ms, an ordinary line after about 1 s. The export, 668 lines and 83 KB, was searched for the player's name, world, sync key, Windows user, paths and content ids: none. No pair was there |
+| Step `action watch` | 0.01 to 0.02 ms a frame, no crowd |
+| Frame times, and a held hand beside `c4f2c2b` | The same cost: [performance.md, 2.1](performance.md#21-frame-times) |
+
 ## 9. Not checked in the game yet
 
 ### Changes after `46ca094`
 
-Offline only or by reading, but for what section 8 has under `c4f2c2b`:
+Offline only or by reading, but for what section 8 has under `c4f2c2b` and `36fe582`:
 
 - What is kept of a skeleton, and what was last written on bones (stage 2.4): paused poses, faces, tails, ears and hair, a crowd.
 - Less garbage per frame (stage 2.6), and whether frame times or hitches changed.
@@ -312,13 +334,12 @@ Offline only or by reading, but for what section 8 has under `c4f2c2b`:
   - Left, right, left, right as fast as it goes, on a copy's butt, face and thigh and on yourself: each lands, none on your own slapping arm. The same hand twice quickly: the second goes as the first lands.
   - The second button within the first half second of a grab: a slap, and the first hand holds on. After it: the elbow. The grab let go of just as the other hand sets off: that slap still lands.
   - Right slaps a cheek, left grabs that cheek at once, right slaps the other cheek within half a second: the first one stays squeezed in the left hand.
-  - Both hands at once: whether the chest jerks as the second one sets off.
+  - With the mouse, on your own character's screen: how much of the chest's snap is seen as the second hand sets off a fifth of a second after the first. It is measured (section 8), and open.
   - A short touch on a butt slaps, and does nothing where no hand reaches. With the hand lock on: slapped with that hand, then back on its hold. A hand with a phone or a prop in it doesn't slap.
   - "No touching" from a pair, combat, letting go of everything, or an actor's hands unticked, each while clicking: no slap after it.
   - A pair on 0.1.1885 watching: both hands swing there.
 - Statuses over names (#109, `42e9fb2`), your own nameplate shown by the game:
-  - **First: one on, then unload and load again.** The line is gone from the plate after unloading, nothing is left on others' plates, and the log has no error. Taking it out of the game's texts was only tried on a made-up array.
-  - On, another one, off; the plugin off and on; another character: none.
+  - The plugin off and on; another character: none. Nothing is left on others' plates after unloading.
   - With a title over the name, under it, none, and an online status icon. Together with a title from Honorific.
   - A pair with one: seen with **Show pairs' statuses** on, an 18+ one only with its own switch on. Their walking copy has it, the hidden one doesn't.
   - A pair on 0.1.1885: sees nothing of it, and everything else goes on.
@@ -326,21 +347,18 @@ Offline only or by reading, but for what section 8 has under `c4f2c2b`:
 - The support log (#115, `aa62b09`, `65c922e`):
   - **First: play a while with a pair** (hands, a DPS, a kiss, a carry, leave and come back), then **Save support log**. The folder opens with the file. Search it for your own name, the pair's, both codes and the Windows user: nothing. The pair is the same "pair n" all through the session.
   - What it tells of who did what fits what happened, beginnings and ends. No pile of lines while a hand slides over a body, or in GPose with several actors.
-  - What the step `action watch` takes a frame, alone and in a crowd.
+  - What the step `action watch` takes a frame in a crowd.
   - Logout and in with another character: a second file, numbers from 1 again. Three files are kept.
-  - `/slappy mark` says its number, and it is in the file. The game ended hard: the line at the next start names the file, and its last lines are there.
+  - The game ended hard: the line at the next start names the file, and its last lines are there.
   - A favourite face on the quick bar, if one fails: `facefav` in the file, not its name.
   - How the Diagnostics page and its button in the settings' overview look.
 - Hooks (3.1; `620b76e`, `4805d35`, `44494b8`, `0787103`):
-  - **First: load, unload and load again ten times**, half of them with the phone out, some with somebody held and led, Customize+ loaded before us and after us. No line with `was still there at the end of unloading`, `couldn't be hooked` or `[stop]`.
-  - Customize+ loaded after us: `Customize+ ran before us - now after` once, and sizes are right after it.
-  - The phone out and away twice: the camera is on it each time.
-  - Somebody held and led, let go, held again: placed by us, then by the game again.
+  - Customize+ loaded after us: whether the sizes are right after it. (The line comes once: section 8.)
   - Walking with a pair, and walking over to somebody you grab from a few metres off.
   - Hand previews and smoke, and the window resized while one shows.
-- Background work (3.2; `31648b4`, `79e2dc5`, `5f3c80c`, `96ba63e`, `4cbfb97`). Each time: how long the unload takes, which should be well under 5 s, and no line with `[background]` or `[stop]`:
-  - **First: unload** while a skin loads (right after pointing at somebody new, and in a crowd), in the first seconds after loading, with a ghost showing, and with sync and a toy connected. The pair sees you gone.
-  - A photo taken and unloaded a second later: it is in the folder, whole. Taken and left alone: saved and in the clipboard, and the message comes once.
+- Background work (3.2; `31648b4`, `79e2dc5`, `5f3c80c`, `96ba63e`, `4cbfb97`). Each time: how long the unload takes, which should be about 1 s, and no line with `[background]` or `[stop]`:
+  - **First: a photo, and unloaded in the same second** (`9528fe0`), five times: about 1 s, no `photo saved` in the log, and all five files whole. Taken and left alone: saved and in the clipboard, and the message comes once.
+  - Unloaded in a crowd while skins load, with a ghost showing, and with sync and a toy connected. The pair sees you gone.
   - An actor with a look from a file made, removed, and unloaded while it still reads: no `actor_...` folder of this game is left in the temp folder.
   - A slap or two, a new known code, unload, load: the stats are as they were. A setting changed in the last second before unloading: kept.
   - Partial undressing, props in hand, DPS sounds, the body view and the `/slappy perf` report: as before.
@@ -389,11 +407,10 @@ Offline only or by reading, but for what section 8 has under `c4f2c2b`:
 - A held hand kept through GPose (`793e3ce`): with a pair, with a kiss, and with the hand lock on.
 - Walking with a pair tried again after an error (`102aab8`). Following, on a leash, carried: as before, and no line about walking under sync in the settings.
 - The six steps of `9f80e9f`: `gpose`, `hold pose`, `hold hands window`, `parked hands`, `slap back`, `late hands`. `/slappy step fail gpose 5` while following a pair: the walking goes on.
-- The first uses warmed up (`f3fb6c8`, `2f16f9b`). Three fresh loads, logging and `/slappy perf` on, a character with a sync code. The first setting changed: no `[hitch] 'save settings'`. The first phone out: how long `phone` still takes (80 and 89 ms before). `[warm] N methods in N ms`: not much more than the 871 to 1365 ms before, and no new `left for later`.
+- The first save and the first phone (`f3fb6c8`, `2f16f9b`) after a start of the **game** with the plugin on. After a reload both are gone: section 8.
 - The first look put on an actor (`3d3457c`, `1d188cc`). Logging on, after a fresh start of the **game**; a reload may not show it. A clone of you, then a second actor. Note any `[hitch] 'actors kept'`, and the times at the end of `[actor] N files of the look given to Penumbra` (`collection`, `mod`, `given to it`) and `[actor] Glamourer answered` (`its look`), each with its compiling. A call that is slow without compiling is what is left to explain. If they don't add up to the hitch, look at Customize+, which isn't timed. The look is on as before: mods, clothes, body, sizes. No `[warm] the calls to other plugins left for later`.
 - The phone out against a wall: the camera goes through it, and not any more once it is put away. The same with Cammy's own switch on.
 - The sound device looked for again (`a635051`). Change it in Windows, and for the game alone: ours goes along.
-- The arm as the phone goes out and away (nothing was changed). In Selfie, standing still, debug log on, the camera first behind you, then in front. With **Keep phone hand out of shot** off (dev window): no `[snap] j_te_l` line of 20 cm or more. With it on: the line comes, and the arm jumps in the same frame as the view cuts, not before or after. It is a saved setting: put it back.
 
 ### Never checked at all
 

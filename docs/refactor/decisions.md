@@ -1,6 +1,6 @@
 # Decisions
 
-What was decided in the refactor, why, what was turned down, and what follows for your code. State: 2026-12-26, `main` at 1d188cc. Start with [README.md](README.md).
+What was decided in the refactor, why, what was turned down, and what follows for your code. State: 2026-12-26, `main` at 9528fe0. Start with [README.md](README.md).
 
 Everything here is on `main` unless it stands under a heading that says "planned".
 
@@ -82,9 +82,9 @@ Known gaps of the placed arm (way 2). None is a bug to patch around in a feature
 | Flip camera ("Camera follows flips", dev option, `PhoneFlipCamera.cs`) | stays | on `main`, but its hook is never made: `EnsureFlipCameraHook` has no caller, so the option turns no camera. Left for the phone's own step (6.6) |
 | Remote phone | stays | on `main`; the remote's screen on the phone is still marked "off for now" in `RemoteToy.cs` |
 | Eyes on the phone through the game's own look-at (`PhoneEyesByGame`) | removed | fca19c7. It crashed the game for some characters and was off. The eyes are turned by `LookEyesAt`, as they were with the option off. The saved field stays, unread |
-| Your arm jumps as the phone goes out or away in Selfie (`[snap] j_te_l` in the debug log, 22.8 and 25.6 cm) | left as it is | By reading, not yet checked in the game. See below |
+| Your arm jumps as the phone goes out or away in Selfie (`[snap] j_te_l` in the debug log, 22.8 and 25.6 cm) | left as it is | Checked on 36fe582, 8 of 8: the arm jumps in the frame the view cuts in. See below |
 
-**Why the jump is left:** the arm's way up and down is eased (`PhoneArmBlend`). After it, **Keep phone hand out of shot** (`PhoneHideHand`, on by default) moves your own arm out of the picture at full strength, on your screen only. `phonePivotKnown` switches that, and the same flag puts the camera on the phone, so arm and view should cut together. Easing it could bring the hand into the picture. The prop, the camera and what a pair gets use the true arm.
+**Why the jump is left:** the arm's way up and down is eased (`PhoneArmBlend`). After it, **Keep phone hand out of shot** (`PhoneHideHand`, on by default) moves your own arm out of the picture at full strength, on your screen only. `phonePivotKnown` switches that, and the same flag puts the camera on the phone, so arm and view cut together. Easing it could bring the hand into the picture. The prop, the camera and what a pair gets use the true arm.
 
 **For you:** a `[snap] j_te_l` line as the phone goes out or away in Selfie isn't a fault by itself. Keep both on the one flag.
 
@@ -341,6 +341,7 @@ How sure each fix is stands in `fixes.md`. This table is about the rule that was
 | The reverb rests once its tail has been below -90 dB for as long as anything takes through its delays (91f3515) | It was worked out for every sample as long as there was an output | What is heard stays the same to the sample, and `tests/Sound` holds it to that |
 | A glass's ice is settled on another thread, begun when it is first asked for, and hidden until that is done (bbafef2) | Settling is 360 steps at once and held the frame up. Where it lies and how it moves stays as it was. The price: ice switched on in a glass already in the hand comes a frame or more later. In one just taken that falls into the 0.22 s it grows in | A prop's ice is only there once `Settling` has completed. After unloading has begun it never is |
 | A photo is saved first and copied to the clipboard after (5f3c80c) | Both are read off the card while a frame is drawn, and none is drawn while we unload: the copy's wait would have held the file's up | The clipboard has it a little after the file |
+| Unloading waits for neither of the two (9528fe0) | The wait could only run out: Dalamud writes the file with the next frame, after we are gone. The plugin's word that the photo was saved is lost then, the photo isn't | The picture isn't disposed of in that case, since Dalamud still reads it |
 | The settings' writer writes `Surely` (31648b4) | A save begun between `background work stopped` and the row `settings store` would have been dropped, and nobody would have written it again | - |
 | Tracing goes to `Log.Trace(area, text)` as information, with logging on. `Log.Warning` is for what didn't work (e39aab4) | Real warnings were lost among tracing | Look for tracing at INF, not WRN |
 | What may leave the PC is decided where a line is written, by the type of each value (`LogLine`, aa62b09) | Taking names out of finished text misses the ones nobody thought of. This way something forgotten is hidden, not told | `(hidden)` in a support log means that a value wasn't marked. Mark it, if it may be told |
