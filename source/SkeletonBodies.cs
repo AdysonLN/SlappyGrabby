@@ -35,6 +35,8 @@ internal sealed partial class Body {
 internal struct Written {
     public bool Valid;
     public hkQsTransformf Base, Result;
+    public readonly int Frame = Skeletons.renderFrame;   // (the bone update it was written in)
+    public Written() { }
 }
 
 // Each one's record: what was written on their bones, and what was there before.
@@ -132,7 +134,9 @@ internal static unsafe partial class Skeletons {
             // (not posed again by the game since, but changed after us - Customize+ & co: still last frame's bone, as it
             // was drawn. Taken as a new pose from the game, our change went on twice every other frame - the fingers
             // (posed on top of what they're given) shook)
-            var drawn = body.Drawn;
+            // (written last frame only: drawn since without our change, that's just the animation going slowly - and an arm taken up again a
+            // second later began a frame where it had been then: the shoulder flicked as a slap set off)
+            var drawn = renderFrame - last.Frame <= 1 ? body.Drawn : null;
             if(drawn != null && index < drawn.Length && Near(current, drawn[index])) { frozenAfterOthersNow++; return last.Base; }
         }
         return current;

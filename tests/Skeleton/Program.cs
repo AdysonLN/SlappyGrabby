@@ -140,6 +140,17 @@ internal static unsafe class Program {
         return told;
     }
 
+    private static hkQsTransformf StartOf(object body, int bone, hkQsTransformf now) => (hkQsTransformf)Call("StartOf", body, bone, now)!;
+    private static bool SameTurn(hkQsTransformf a, hkQsTransformf b) =>
+        Same(new Quaternion(a.Rotation.X, a.Rotation.Y, a.Rotation.Z, a.Rotation.W), new Quaternion(b.Rotation.X, b.Rotation.Y, b.Rotation.Z, b.Rotation.W));
+    /// <summary>Noted as written on a bone in this frame.</summary>
+    private static void Note(object body, int bone, hkQsTransformf under, hkQsTransformf result) {
+        var written = Activator.CreateInstance(Of("Written"))!;
+        foreach(var (name, value) in new (string, object)[] { ("Valid", true), ("Base", under), ("Result", result) }) Headless.Field(written.GetType(), name)!.SetValue(written, value);
+        ((IDictionary)Headless.Field(body.GetType(), "Last")!.GetValue(body)!)[bone] = written;
+    }
+    private static void DrawnAs(object body, params hkQsTransformf[] bones) => Headless.Field(body.GetType(), "Drawn")!.SetValue(body, bones);
+
     private static int Main() {
         Headless.Load(Path.Combine(Headless.Meta("Here"), "..", "..", "source", "bin", "Debug", "GrabbySlappy.dll"));
         return Run();
@@ -404,6 +415,44 @@ internal static unsafe class Program {
             Call("BoneUpdate");
             Call("StepAndApply");
             return (kept && !bodies.Contains(there), kept);
+        });
+
+        // ---- where a bone starts from
+        Case("a slap, the arm home, another one: the second doesn't begin with the collarbone where the first left it (BUG-flick)", () => {
+            // (what ApplyHandSet does with the slapping arm's collarbone, at 60 frames a second: put back to its start, moved with the slap, noted. The
+            // body sways as it stands, 5 mm to each side in 4 s; the collarbones are taken to be 6 cm apart)
+            var body = BodyOf();
+            var (most, was) = (0f, 0f);
+            for(var frame = 0; frame < 200; frame++) {
+                h["renderFrame"] = 1000 + frame;
+                var sway = .005f * MathF.Sin(frame / 60f * MathF.Tau / 4);
+                var bone = At(new(.03f, 1.3f, sway), Quaternion.Identity);
+                var since = frame % 100;
+                if(since < 55) {
+                    var start = StartOf(body, 0, bone);
+                    bone = start;
+                    bone.Translation.Z += .004f * MathF.Sin(MathF.PI * since / 54);
+                    Note(body, 0, start, bone);
+                }
+                DrawnAs(body, bone);
+                // (the other one's as animated)
+                var line = MathF.Atan2(bone.Translation.Z - sway, .06f) * 180 / MathF.PI;
+                if(frame >= 100 && since < 3) most = MathF.Max(most, MathF.Abs(line - was));
+                was = line;
+            }
+            return (most < .5f, $"{most:0.00} degrees in a frame");
+        });
+        Case("a bone not posed again by the game: from what was under our change - however long ago as we left it, only the frame after as others changed it", () => {
+            var body = BodyOf();
+            var (under, ours, drawn) = (At(Vector3.UnitY, Round(0)), At(Vector3.UnitY, Round(20)), At(Vector3.UnitY, Round(25)));
+            bool Under(int frame, hkQsTransformf now) { h["renderFrame"] = frame; return SameTurn(StartOf(body, 0, now), under); }
+            h["renderFrame"] = 2000;
+            Note(body, 0, under, ours);
+            DrawnAs(body, drawn);
+            var next = Under(2001, ours) && Under(2001, drawn);
+            var later = Under(2060, ours) && !Under(2060, drawn);
+            var posed = !Under(2001, At(Vector3.UnitY, Round(40)));
+            return (next && later && posed, $"{next} {later} {posed}");
         });
 
         // ---- how many
