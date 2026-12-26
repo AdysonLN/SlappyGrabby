@@ -100,14 +100,16 @@ internal sealed class Strings(Settings mainConfig, ActorSettings whose, HoleSpot
     }
 
     // (a stand-in each: keep yours and the nearest others, keeping the one going on a tie)
+    internal const int MostRuns = 4;
+
     internal static bool MakeRoom<T>(Dictionary<nint, T> active, nint actor, nint me) {
-        if(active.Count < 4 || active.ContainsKey(actor)) return true;
+        if(active.Count < MostRuns || active.ContainsKey(actor)) return true;
         var here = Root(me, out var origin, out _, out _);
         float Distance(nint who) => here && Root(who, out var at, out _, out _) ? Vector3.DistanceSquared(origin, at) : float.PositiveInfinity;
-        var far = actor == 0 ? -1f : Distance(actor);
+        var far = actor == 0 || actor == me ? -1f : Distance(actor);
         nint drop = 0;
         foreach(var (who, _) in active) {
-            if(who == 0) continue;
+            if(who == 0 || who == me) continue;
             var distance = Distance(who);
             if(distance > far) { far = distance; drop = who; }
         }

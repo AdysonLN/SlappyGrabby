@@ -6,7 +6,7 @@ using static GrabbySlappy.Tests.Program;
 
 namespace GrabbySlappy.Tests;
 
-/// <summary>Who can push out, how much of a falling stream is kept, and whose strings drip together.</summary>
+/// <summary>Who can push out, how much of a falling stream is kept, and whose drips run together.</summary>
 internal static class FloodCases {
     private static void Run() {
         var h = Headless.Start();
@@ -27,14 +27,16 @@ internal static class FloodCases {
         for(var i = 1; i <= 100; i++) h.Call("flood.FloodOut", stream, Headless.New("Flood+FloodPoint", ("Width", (float)i)));
         var left = stream.Cast<object>().Select(p => (float)Headless.Field(of, "Width")!.GetValue(p)!).ToArray();
         Check("a flood falling a long way: the newest 40 points are left, in their order", left.SequenceEqual(Enumerable.Range(61, 40).Select(i => (float)i)), string.Join(" ", left));
-        Strings(h);
+        Dripping(h);
     }
 
-    private static unsafe void Strings(Headless h) {
+    private static unsafe void Dripping(Headless h) {
         var people = Enumerable.Range(0, 6).Select(i => Headless.Someone($"Actor {i}", i * 2, new(i, 0, 0))).ToArray();
         foreach(var p in people) GroupCases.Drawn(p.Address, p.Position);
         Headless.Around(people);
         try {
+            Drips(h, people.Select(p => p.Address).ToArray());
+
             void Ask(int i) => h.Call("strings.StringDripFor", people[i].Address, 1);
             void Step(double now) => h.Call("strings.UpdateRuns", people[0].Address, now);
             bool On(int i) => (bool)h.Call("strings.On", i == 0 ? (nint)0 : people[i].Address)!;
@@ -69,5 +71,26 @@ internal static class FloodCases {
         } finally {
             foreach(var what in new[] { "IEnumerable`1.GetEnumerator", "IEnumerable.GetEnumerator" }) StandIn.Answers.TryRemove(what, out _);
         }
+    }
+
+    private static void Drips(Headless h, nint[] who) {
+        void Ask(int i) => h.Call("drips.DripStartFor", who[i], 1);
+        bool On(int i) => (bool)h.Call("drips.Busy", who[i])!;
+        var runs = (IDictionary)h.Get("drips.runs")!;
+
+        Ask(2); Ask(5);
+        Check("two people drip together", On(2) && On(5) && !On(0));
+        Ask(4); Ask(3); Ask(1);
+        Check("the nearest four drip", runs.Count == 4 && On(1) && On(2) && On(3) && On(4) && !On(5));
+        h.Call("drips.DripTestStart", 0);
+        Ask(5);
+        Check("yours takes priority", runs.Count == 4 && On(0) && On(1) && On(2) && On(3) && !On(4) && !On(5));
+        Headless.Set(runs[who[1]]!, "Starts", 0);
+        Ask(5);
+        Check("an idle stand-in gives way before an active one", !runs.Contains(who[1]) && On(3) && On(5));
+        h.Call("drips.DripTestStop");
+        Check("Stop leaves the others dripping", !On(0) && On(2) && On(3) && On(5));
+        h.Call("drips.CleanDrips");
+        Check("clean ends all drips", runs.Count == 0);
     }
 }

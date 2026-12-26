@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Numerics;
 
 namespace GrabbySlappy;
@@ -33,12 +34,19 @@ internal sealed class Drips(Settings mainConfig, ActorSettings whose, HoleSpots 
         public float Size = 1f;
     }
 
-    private readonly DripSet[] dripSets = { new(), new(), new() };
-    private int dripSpot;                  // (0 pussy, 1 anus)
-    private bool dripLoop;                 // (keeps dripping, set after set)
-    private double dripUntil;              // (the stand-in kept till then)
-    private int dripStarts;                // (drips asked for, still to start)
-    private double dripNextStart;
+    private sealed class Run {
+        public readonly DripSet[] Sets = { new(), new(), new() };
+        public bool Yours;   // (in GPose even your own actor can drip with its own look and puddle)
+        public int Spot;
+        public double Until;   // (the stand-in kept till then)
+        public int Starts;
+        public double NextStart;
+        public bool Busy => Starts > 0 || Array.Exists(Sets, s => s.Stage != DripStage.Idle);
+    }
+
+    private readonly Dictionary<nint, Run> runs = ByAddress.Map<Run>();
+    private int dripSpot;   // (the last spot picked, for Keep dripping on its own)
+    private bool dripLoop;
     private double dripLastAt;
     private readonly Random dripRandom = new();
 
@@ -46,64 +54,91 @@ internal sealed class Drips(Settings mainConfig, ActorSettings whose, HoleSpots 
     internal void LoopDrips(bool on) => dripLoop = on;
 
     /// <summary>The button: a few drips out of the spot, one after another.</summary>
-    internal void DripTestStart(int spot) {
-        dripActor = 0;
-        dripSpot = Math.Clamp(spot, 0, 1);
-        dripStarts = 3;
-        dripNextStart = clock.Elapsed.TotalSeconds;
-        dripUntil = clock.Elapsed.TotalSeconds + 15;
-    }
+    internal void DripTestStart(int spot) => DripStartFor(0, spot);
 
     internal void DripTestStop() {
         dripLoop = false;
-        dripStarts = 0;
-        foreach(var s in dripSets) s.Stage = DripStage.Idle;
-        dripUntil = 0;
+        if(SelfActor() is { } self) runs.Remove(self.Address);
     }
 
-    internal void CleanDrips() { if(DripTestBusy) DripTestStop(); }
+    internal void CleanDrips() {
+        dripLoop = false;
+        runs.Clear();
+    }
 
-    private nint dripActor;   // (whose hole: 0 yours - else a pair's, shown here as they drip)
+    private bool Busy(nint who) => runs.TryGetValue(who, out var run) && run.Busy;
+    internal bool DripTestBusy => dripLoop || (runs.Count != 0 && SelfActor() is { } self && Busy(self.Address));
 
-    /// <summary>A pair's hole dripping: shown on theirs (yours going: not - yours first).</summary>
+    // (an idle stand-in kept for the next drops gives way before anybody still dripping)
+    private Run? RunFor(nint who, nint me) {
+        if(runs.TryGetValue(who, out var run)) return run;
+        if(runs.Count >= Strings.MostRuns) {
+            foreach(var (actor, other) in runs) {
+                if(other.Busy || (actor == me && dripLoop)) continue;
+                runs.Remove(actor);
+                break;
+            }
+            if(!Strings.MakeRoom(runs, who, me)) return null;
+        }
+        return runs[who] = new Run();
+    }
+
     private void DripStartFor(nint actor, int spot) {
-        if(actor == 0 || DripTestBusy) return;
-        dripActor = actor;
-        dripSpot = Math.Clamp(spot, 0, 1);
-        dripStarts = 3;
-        dripNextStart = clock.Elapsed.TotalSeconds;
-        dripUntil = clock.Elapsed.TotalSeconds + 15;
+        if(SelfActor() is not { } self) return;
+        var me = self.Address;
+        var who = actor == 0 ? me : actor;
+        if(actor != 0 && (Busy(who) || (who == me && dripLoop))) return;
+        if(RunFor(who, me) is not { } run) return;
+        run.Yours = actor == 0;
+        run.Spot = Math.Clamp(spot, 0, 1);
+        if(run.Yours) dripSpot = run.Spot;
+        run.Starts = 3;
+        run.NextStart = clock.Elapsed.TotalSeconds;
+        run.Until = run.NextStart + 15;
     }
 
-    internal bool DripTestBusy => dripLoop || dripStarts > 0 || Array.Exists(dripSets, s => s.Stage != DripStage.Idle);
-
-    /// <summary>(The bone update, after the DPS) the drips moved on a frame and put on the stand-in's bones.</summary>
+    /// <summary>(The bone update, after the DPS) the drips moved on a frame and put on each stand-in's bones.</summary>
     internal void ApplyDripTest() {
         var now = clock.Elapsed.TotalSeconds;
         var dt = (float)Math.Clamp(dripLastAt > 0 ? now - dripLastAt : 0, 0, 0.05);
         dripLastAt = now;
-        if(dripLoop) dripUntil = now + 10;
-        if(now > dripUntil && !DripTestBusy) return;
-        if(!whose.Yours().Enabled || !mainConfig.CumOn || SelfActor() is not { } self) { DripTestStop(); return; }
-        var who = dripActor != 0 ? dripActor : self.Address;
-        if(dripActor != 0 ? !Presence.Has(who) || DrawnLalafell(who) : SelfLalafell) { DripTestStop(); return; }
-        propModels.Want(who, FluidSlots.Drip, dripActor != 0 ? LookKey(DripType, "silver", fluidLooks.StyleOf(who).Color) : DripLook);   // (theirs: their colour)
+        if(runs.Count == 0 && !dripLoop) return;
+        if(!whose.Yours().Enabled || !mainConfig.CumOn || SelfActor() is not { } self) { CleanDrips(); return; }
+        var me = self.Address;
+        if(dripLoop && !runs.ContainsKey(me) && RunFor(me, me) is { } mine) {
+            mine.Yours = true;
+            mine.Spot = dripSpot;
+        }
+        foreach(var (who, run) in runs) {
+            var loop = who == me && dripLoop;
+            if(loop) run.Until = now + 10;
+            if((now > run.Until && !run.Busy) || !Presence.Has(who) || (run.Yours ? who != me || SelfLalafell : DrawnLalafell(who))) {
+                if(loop) dripLoop = false;
+                runs.Remove(who);
+                continue;
+            }
+            Step(run, who, loop, now, dt);
+        }
+    }
+
+    private void Step(Run run, nint who, bool loop, double now, float dt) {
+        propModels.Want(who, FluidSlots.Drip, run.Yours ? DripLook : LookKey(DripType, "silver", fluidLooks.StyleOf(who).Color));   // (theirs: their colour)
         if(!StandInFrame.Find(propModels.Of(who, FluidSlots.Drip), out var stand)) return;
         if(!Root(who, out var rootAt, out var bodyTurn, out var bodyScale)) return;
         var size = Math.Clamp(MathF.Max(bodyScale.Y, 0.3f), 0.3f, 3f);
         // the spot: where it opens, which way is out
-        if((dripActor != 0 ? holeSpots.For(who, dripSpot) : HoleIn(whose.Yours(), dripSpot)) is not { Set: true } hole || !holeSpots.World(who, dripSpot, hole, out var opening, out var way)) return;
+        if((run.Yours ? HoleIn(whose.Yours(), run.Spot) : holeSpots.For(who, run.Spot)) is not { Set: true } hole || !holeSpots.World(who, run.Spot, hole, out var opening, out var way)) return;
         var outward = SafeNormal(-way, -Vector3.UnitY);
         var mouth = opening + outward * 0.004f * size;
         var tucked = opening - outward * 0.01f * size;
         var gravity = new Vector3(0, -9.8f, 0);
 
         // (new drips: started one after another, a little apart - or, kept going, whenever a set's free and its wait's over)
-        foreach(var s in dripSets) {
+        foreach(var s in run.Sets) {
             if(s.Stage != DripStage.Idle) continue;
             var go = false;
-            if(dripStarts > 0 && now >= dripNextStart) { go = true; dripStarts--; dripNextStart = now + 0.5 + dripRandom.NextDouble() * 0.6; }
-            else if(dripLoop && dripStarts == 0 && now >= s.Wait) go = true;
+            if(run.Starts > 0 && now >= run.NextStart) { go = true; run.Starts--; run.NextStart = now + 0.5 + dripRandom.NextDouble() * 0.6; }
+            else if(loop && run.Starts == 0 && now >= s.Wait) go = true;
             if(!go) continue;
             s.Stage = DripStage.Out;
             s.At = now;
@@ -115,7 +150,7 @@ internal sealed class Drips(Settings mainConfig, ActorSettings whose, HoleSpots 
             s.TailSpeed = Vector3.Zero;
         }
 
-        foreach(var s in dripSets) {
+        foreach(var s in run.Sets) {
             var t = (float)(now - s.At);
             switch(s.Stage) {
                 case DripStage.Out:
@@ -147,11 +182,11 @@ internal sealed class Drips(Settings mainConfig, ActorSettings whose, HoleSpots 
                     // (the drip back up into the opening and gone; the drop already falling)
                     s.Length = MathF.Max(0f, s.Length * (1f - dt * 10f));
                     s.Tail = mouth + SafeNormal(s.Tail - mouth, outward) * s.Length;
-                    StepDrop(s, gravity, dt, now);
+                    StepDrop(s, run.Yours ? 0 : who, run.Spot, gravity, dt, now);
                     if(t > 0.3f && s.Stage == DripStage.Snap) s.Stage = DripStage.Fall;
                     break;
                 case DripStage.Fall:
-                    StepDrop(s, gravity, dt, now);
+                    StepDrop(s, run.Yours ? 0 : who, run.Spot, gravity, dt, now);
                     break;
                 case DripStage.Puddle:
                     // (on the floor: spreads out, then lies there a moment)
@@ -175,7 +210,7 @@ internal sealed class Drips(Settings mainConfig, ActorSettings whose, HoleSpots 
         stand.Place(rootAt, 2f);
         void Put(int bone, Vector3 at, Quaternion turn, float grow) => PutTubeBone(stand, bone, 0f, at, turn, MathF.Max(grow, 0.0001f), 0);
         for(var k = 0; k < 3; k++) {
-            var s = dripSets[k];
+            var s = run.Sets[k];
             var drip = s.Stage is DripStage.Out or DripStage.Hang or DripStage.Snap && s.Length > 1e-4f;
             if(drip) {
                 // (the capsule's z from head to tail: the head bone at the opening, the tail bone placed so its ring is on the tail)
@@ -205,12 +240,12 @@ internal sealed class Drips(Settings mainConfig, ActorSettings whose, HoleSpots 
     }
 
     /// <summary>A falling drop a frame on: gravity - and the floor under it reached, a puddle there.</summary>
-    private void StepDrop(DripSet s, Vector3 gravity, float dt, double now) {
+    private void StepDrop(DripSet s, nint actor, int spot, Vector3 gravity, float dt, double now) {
         s.DropSpeed += gravity * dt;
         s.Drop += s.DropSpeed * dt;
         if(s.Drop.Y > s.Floor + 0.001f) return;
         s.Puddle = new Vector3(s.Drop.X, s.Floor + 0.0015f, s.Drop.Z);
-        puddles.DripIntoPool(dripActor != 0 ? puddles.RemotePoolKey(dripActor, dripSpot) : dripSpot, new Vector3(s.Drop.X, s.Floor + 0.0012f, s.Drop.Z), 0.3f * s.Size, dripActor);   // (into the puddle under you)
+        puddles.DripIntoPool(actor != 0 ? puddles.RemotePoolKey(actor, spot) : spot, new Vector3(s.Drop.X, s.Floor + 0.0012f, s.Drop.Z), 0.3f * s.Size, actor);
         s.PuddleSize = 0.35f * s.Size;
         s.PuddleSink = 0;
         s.Stage = DripStage.Puddle;
@@ -291,13 +326,13 @@ internal sealed class Drips(Settings mainConfig, ActorSettings whose, HoleSpots 
 
     internal void FillDripStop(nint actor, int hole) => fillDrips.TryRemove((actor, hole), out _);
 
-    /// <summary>(The bone update) the filled holes dripping - one drip going at a time, so one started a frame.</summary>
+    /// <summary>(The bone update) the filled holes dripping, one at a time per person.</summary>
     internal void StepFillDrips(double now, bool flooding, int ropeHole) {
         if(fillDrips.IsEmpty) return;
         var me = SelfActor()?.Address ?? 0;
         foreach(var (key, (until, next)) in fillDrips) {
             if(now > until || !whose.Yours().Enabled || (key.Actor != me && !Presence.Has(key.Actor))) { fillDrips.TryRemove(key, out _); continue; }
-            if(now < next || DripTestBusy || strings.On(key.Actor == me ? 0 : key.Actor) || flooding || (key.Actor == me && ropeHole == key.Hole)) continue;
+            if(now < next || Busy(key.Actor) || (key.Actor == me && dripLoop) || strings.On(key.Actor == me ? 0 : key.Actor) || flooding || (key.Actor == me && ropeHole == key.Hole)) continue;
             if(key.Actor == me && !Client.IsGPosing) {
                 if(SelfLalafell || HoleIn(whose.Yours(), key.Hole) is not { Set: true }) { fillDrips.TryRemove(key, out _); continue; }
                 DripTestStart(key.Hole);
@@ -307,7 +342,6 @@ internal sealed class Drips(Settings mainConfig, ActorSettings whose, HoleSpots 
                 DripStartFor(key.Actor, key.Hole);
             }
             fillDrips[key] = (until, now + 4 + fillRandom.NextDouble() * 4);
-            break;
         }
     }
 }

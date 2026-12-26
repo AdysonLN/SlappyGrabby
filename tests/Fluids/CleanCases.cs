@@ -104,7 +104,8 @@ internal static unsafe class CleanCases {
         h.Put("puddles.dripPools", 0, Headless.New("DripPool", ("Blob", Headless.New("KeptBlob"))));
         h.Put("flood.floodPools", Headless.New("Flood+FloodPool"));
         h.Put("strings.runs", (nint)0, Headless.New("Strings+Run", ("Spot", 1)));
-        (h["flood.floodHole"], h["drips.dripStarts"], h["pullOutRope.pullHole"]) = (1, 2, 1);
+        h.Call("drips.DripTestStart", 1);
+        (h["flood.floodHole"], h["pullOutRope.pullHole"]) = (1, 1);
     }
 
     private static void Keep(string key, uint owner) {
@@ -125,7 +126,7 @@ internal static unsafe class CleanCases {
         var pieces = ((Array)h.Get("shots.shotPieces")!).Cast<object>().Take(6).Select(p => $"{Name(Of<nint>(p, "OnActor"))}{Of<int>(p, "Stage")}/{Of<int>(p, "OnVertex")}");
         var strands = ((Array)h.Get("shots.cumStrands")!).Cast<object>().Take(4).Where(s => Of<bool>(s, "On")).Select(s => Name(Of<nint>(End(s), "Actor")));
         return $"{string.Join(",", groups.Select(Name))}{ordered} | {string.Join(",", eyes)} | {string.Join(",", ((Array)h.Get("pullOutRope.holeUsed")!).Cast<object>())} | {string.Join(",", pieces)} | {string.Join(",", strands)}"
-            + $" | {Many("shots.shotsDue")} {Many("puddles.dripPools")} {Many("flood.floodPools")} {Going("flood", (int)h.Get("flood.floodHole")! >= 0)} {Going("drips", (int)h.Get("drips.dripStarts")! > 0)}"
+            + $" | {Many("shots.shotsDue")} {Many("puddles.dripPools")} {Many("flood.floodPools")} {Going("flood", (int)h.Get("flood.floodHole")! >= 0)} {Going("drips", Many("drips.runs") > 0)}"
             + $" {Going("string", Many("strings.runs") > 0)} {Going("rope", (int)h.Get("pullOutRope.pullHole")! >= 0)}";
     }
 }
