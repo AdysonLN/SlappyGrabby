@@ -297,7 +297,7 @@ internal sealed class Drips(Settings mainConfig, ActorSettings whose, HoleSpots 
         var me = SelfActor()?.Address ?? 0;
         foreach(var (key, (until, next)) in fillDrips) {
             if(now > until || !whose.Yours().Enabled || (key.Actor != me && !Presence.Has(key.Actor))) { fillDrips.TryRemove(key, out _); continue; }
-            if(now < next || DripTestBusy || strings.StringDripOn || flooding || (key.Actor == me && ropeHole == key.Hole)) continue;
+            if(now < next || DripTestBusy || strings.On(key.Actor == me ? 0 : key.Actor) || flooding || (key.Actor == me && ropeHole == key.Hole)) continue;
             if(key.Actor == me && !Client.IsGPosing) {
                 if(SelfLalafell || HoleIn(whose.Yours(), key.Hole) is not { Set: true }) { fillDrips.TryRemove(key, out _); continue; }
                 DripTestStart(key.Hole);

@@ -203,8 +203,7 @@ public sealed partial class Plugin {
         // (yours kept read - looked at twice a second, read again only when what's worn changes: a penis put on or taken
         // off shows at once, not at the next DPS)
         if(config.DpsOn || stroking || ClimaxOn) RequestSkin(self.Address);
-        if(strings.TipDripping) dpsBender.LearnTip(self.Address);   // (the drip off the tip: where its skin ends)
-        if(strings.RemoteDrippingTip is var who and not 0) dpsBender.LearnTip(who);
+        strings.LearnTips(self.Address, dpsBender);   // (the drip off each tip: where its skin ends)
         // (in a DPS: yours and theirs read - and read again as gear changes - which penis each wears)
         foreach(var a in dpsSpeeds.Group()) RequestSkin(a);
         // (in a DPS - giving or taking: the heart plays the climax sequence for everyone in it - and theirs, a pair pressing it)
@@ -267,7 +266,7 @@ public sealed partial class Plugin {
         climaxStartInside = inside;
         if(SelfActor() is { } aimer && !inside) cumAim.CumAimStarted(aimer.Address, climaxStartCount);
         if(SelfActor() is { } self) { PenisCame(self.Address); if(inside) { openHoles.CameIn(self.Address); drips.MarkGposeFilled(self.Address); } }
-        if(!inside && !caged) strings.TipDripAfter(clock.Elapsed.TotalSeconds + ClimaxLength);   // (after: the tip drips stringy, 30 to 60 seconds)
+        if(!inside && !caged) strings.TipDripAfter(0, clock.Elapsed.TotalSeconds + ClimaxLength);   // (after: the tip drips stringy, 30 to 60 seconds)
         climaxAt = clock.Elapsed.TotalSeconds;
         climaxPulseNext = 0;
         shots.ClimaxStarted(climaxAt, mine: true);
@@ -304,7 +303,7 @@ public sealed partial class Plugin {
         }
         if(inside) drips.MarkGposeFilled(actor);   // (GPose: the actor it's in - full, to push out)
         if(inside) openHoles.CameIn(actor);   // (whoever's it's in: it stays open a while after - HoleOpen.cs)
-        else if(cages.CageSquirtMode(actor) == 0) strings.RemoteTipDripAfter(actor, clock.Elapsed.TotalSeconds + ClimaxLength);   // (not inside: their tip drips after, as yours does)
+        else if(cages.CageSquirtMode(actor) == 0) strings.TipDripAfter(actor, clock.Elapsed.TotalSeconds + ClimaxLength);   // (not inside: their tip drips after, as yours does)
         PenisCame(actor);   // (and theirs goes soft after - PenisSoft.cs)
         RequestSkin(actor);
         foreach(var target in shots.ShotTargets()) if(target != 0) RequestSkin(target);
