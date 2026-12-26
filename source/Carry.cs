@@ -593,7 +593,7 @@ public sealed partial class Plugin {
                         withMe = true;
                         if(CarryOf(remote.Owner) != null) continue;   // (one you carry: not carrying you at the same time)
                         if(!CarryAccepted(remote.Uid)) {
-                            if(!(carryDenied.TryGetValue(remote.Uid, out var until) && until > DateTime.UtcNow) && (asking.Length == 0 || remote.Uid == carryAsking)) asking = remote.Uid;   // (the one already asked about stays)
+                            if(!(carryDenied.TryGetValue(remote.Uid, out var until) && until > DateTime.UtcNow) && (asking.Length == 0 || remote.Uid == carryAsking)) (asking, askingLewd) = (remote.Uid, false);   // (the one already asked about stays. Asked for this, not for the 18+ way someone before them wants)
                             continue;
                         }
                         if(by != 0) continue;   // (carried by one at a time)
