@@ -40,7 +40,7 @@ public sealed partial class Plugin {
            MathF.Abs(pool.Centre.Y - at.Y) > 0.2f || !KeptStillHas(pool)) {
             pool = new DripPool { Centre = at, LastAt = now, Key = FloorKey(at) };
             pool.Blob = new KeptBlob { Centre = at, Turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, (float)(dripRandom.NextDouble() * Math.PI * 2)), Stretch = new Vector3(0.0001f) };
-            if(from != 0) { pool.Blob.Look = CumLookOf(from); pool.Blob.Shooter = from; pool.Blob.Where = at; }
+            if(from != 0) { pool.Blob.Look = fluidLooks.CumLookOf(from); pool.Blob.Shooter = from; pool.Blob.Where = at; }
             KeptGroupFor(pool.Key, 0, at).Add(pool.Blob);
             KeptAdded(pool.Key, pool.Blob);
             dripPools[hole] = pool;

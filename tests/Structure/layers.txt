@@ -236,6 +236,8 @@
   CarryData
   Crouching
   Cue
+  CumGroup
+  CumStyle
   DpsBender
   DpsRecording
   DpsSounds
@@ -261,6 +263,7 @@
   FightData
   FightSparring
   FloorWords
+  FluidLooks
   FxKey
   GlassIce
   GlassTops
@@ -435,13 +438,10 @@
   CumAim.cs
   CumEyes.cs
   CumFlood.cs
-  CumGroup.cs
   CumKeep.cs
   CumKeepSync.cs
-  CumLooks.cs
   CumPullOut.cs
   CumStrands.cs
-  CumStyle.cs
   Dangle.cs
   Doings.cs
   Dps.cs

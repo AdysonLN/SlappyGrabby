@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -8,10 +9,15 @@ namespace GrabbySlappy;
 // Each one comes their own way: how thick, how much, how far, how thick the ropes, drops or ropes only, how scattered -
 // your Cum settings for yours, sent along so the others' plugins shoot yours the same; theirs, as they sent them, for
 // theirs (your copy - no plugin of its own - comes as you've set it).
-public sealed partial class Plugin {
-    internal sealed record CumStyle(float Thickness, float Amount, float DistanceMin, float DistanceMax, float RopeMin, float RopeMax, bool Droplets, float Spread, System.Numerics.Vector3 Color, float Solid, bool Splats = false);
+internal sealed record CumStyle(float Thickness, float Amount, float DistanceMin, float DistanceMax, float RopeMin, float RopeMax, bool Droplets, float Spread, System.Numerics.Vector3 Color, float Solid, bool Splats = false);
 
-    private CumStyle MyCumStyle(Settings config) => new(
+internal sealed partial class FluidLooks(Func<Settings> yours, Func<nint, bool> MineFor, Func<nint, RemotePlayer?> StyleFor, List<Plugin.OtherClimax> otherClimaxes, Plugin.ShotPiece[] shotPieces,
+    Plugin.CumStrand[] cumStrands) {
+    private Settings config => yours();
+    internal const string CumShotType = "cumshot";
+    internal const string CumSplatType = "cumsplat";   // (the other look: gobs with fingers, thrown-off droplets, uneven ropes - the same bones)
+
+    internal static CumStyle MyCumStyle(Settings config) => new(
         Math.Clamp(config.CumThickness, 0.4f, 2f), Math.Clamp(config.CumAmount, 0.25f, 3f),
         Math.Clamp(MathF.Min(config.CumDistanceMin, config.CumDistanceMax), 0.1f, 1.5f), Math.Clamp(MathF.Max(config.CumDistanceMin, config.CumDistanceMax), 0.1f, 1.5f),
         Math.Clamp(MathF.Min(config.CumRopeThickMin, config.CumRopeThickMax), 0.3f, 1f), Math.Clamp(MathF.Max(config.CumRopeThickMin, config.CumRopeThickMax), 0.3f, 1f),
@@ -21,7 +27,7 @@ public sealed partial class Plugin {
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, float> cumLookSolid = new();
 
     /// <summary>Whose cum it is - its look (its own colour, its own Penumbra collection): yours, or theirs as they set it.</summary>
-    private string CumLookOf(nint from) {
+    internal string CumLookOf(nint from) {
         var style = CumStyleOf(from);
         var look = LookKey(style.Splats ? CumSplatType : CumShotType, "silver", style.Color);
         cumLookSolid[look] = style.Solid;
@@ -29,29 +35,29 @@ public sealed partial class Plugin {
     }
 
     /// <summary>How solid a look is drawn: its owner's Solid (yours if unknown).</summary>
-    private float CumSolidOf(string? look) => CumSolid;   // (the same for everyone - see CumSolid)
+    internal float CumSolidOf(string? look) => CumSolid;   // (the same for everyone - see CumSolid)
 
     // (how it looks - the same for everyone, not a setting: a little glow of its own, a little see-through)
-    private const float CumGlow = 0.10f, CumSolid = 0.60f;
+    internal const float CumGlow = 0.10f, CumSolid = 0.60f;
     // (the same for everyone too: the puddle's biggest (cm); how long a hole's used before it drips (s); it always stays -
     // who sees it how long: the keep rules)
-    private const float CumPuddleMost = 120f, CumDripAfter = 120f;
-    private const bool CumStays = true;
+    internal const float CumPuddleMost = 120f, CumDripAfter = 120f;
+    internal const bool CumStays = true;
 
     /// <summary>How this one comes: yours as you set it - a pair's as they sent it (not sent: as you set yours).</summary>
-    private CumStyle CumStyleOf(nint from) {
+    internal CumStyle CumStyleOf(nint from) {
         if(from != 0 && !MineFor(from) && StyleFor(from)?.CumStyle is { } theirs) return theirs;
         return MyCumStyle(config);
     }
 
     /// <summary>The most anyone coming now wants (how many of the stand-ins' pieces may be used).</summary>
-    private float CumAmountMost() {
+    internal float CumAmountMost() {
         var most = Math.Clamp(config.CumAmount, 0.25f, 3f);
         foreach(var o in otherClimaxes) most = MathF.Max(most, CumStyleOf(o.Actor).Amount);
         return most;
     }
 
-    private void CumStyleState(StringBuilder text, Settings config) {
+    internal static void CumStyleState(StringBuilder text, Settings config) {
         // (sent with your DPS switched off too: you can still come - the heart, a pair's hand - and your pairs drew it in
         // their own look then, not yours)
         if(SelfLalafell) return;

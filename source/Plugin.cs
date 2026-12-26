@@ -92,6 +92,8 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly HandleScreen handleScreen;
     private readonly DpsSpeeds dpsSpeeds;
     private readonly SpotShifts spotShifts;
+    private readonly CumGroup cumGroup;
+    private readonly FluidLooks fluidLooks;
     internal readonly LineUps lineUps;
     private readonly SceneAligns sceneAligns;
     private string hookProblem => renderOrder.Hooked ? string.Empty : "Couldn't hook into the game's rendering.\nRestart the game to fix it. If this is still here after that, a game update may have moved it.";
@@ -115,6 +117,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         var voiceTakes = new VoiceTakes(sounds.Clips);
         soundPlayer = new Sounds(mainConfig, sounds, scene, pairSounds, voiceTakes, () => propEffects!.Loops());
         var whose = new WhoseSettings(MineFor, StyleFor, PairSentNone, () => config);
+        cumGroup = new CumGroup(mainConfig, remotes, RemoteFor, TouchRefused, PairTouchAllowed, IdentOf, NameOf, ObjectAlive, () => NoFollowHere);
+        fluidLooks = new FluidLooks(() => config, MineFor, StyleFor, otherClimaxes, shotPieces, cumStrands);
         tally = new Tally(mainConfig);
         plaps = new Plaps(whose, soundPlayer);
         voices = new Voices(whose, voiceTakes, soundPlayer, plaps, FaceImpact, FaceVoice);

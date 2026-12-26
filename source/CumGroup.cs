@@ -8,9 +8,10 @@ namespace GrabbySlappy;
 // A group without a DPS: pairs you've added (or who added you) - nothing in anything, just together: each one's shots
 // land on the others, however far (within sight), each one's climax shown to the others. Till it's cleared, or you
 // leave the area. Sent: who you added.
-public sealed partial class Plugin {
+internal sealed class CumGroup(Settings config, Dictionary<string, RemotePlayer> remotes, Func<nint, RemotePlayer?> RemoteFor, Func<nint, bool> TouchRefused, Func<string, bool> PairTouchAllowed,
+    Func<nint, string> IdentOf, Func<nint, string> NameOf, Func<nint, bool> ObjectAlive, Func<bool> notHere) {
     internal readonly HashSet<string> cumGroup = new();   // (the pairs you added: by who they are)
-    private volatile nint[] cumGroupActors = Array.Empty<nint>();   // (everyone grouped with you who's around now - the UI's, read by the bone update)
+    internal volatile nint[] cumGroupActors = Array.Empty<nint>();   // (everyone grouped with you who's around now - the UI's, read by the bone update)
     private ushort cumGroupTerritory;
     private const float CumGroupWithin = 30f;
 
@@ -19,7 +20,7 @@ public sealed partial class Plugin {
 
     /// <summary>Your target into the group - or out of it again.</summary>
     internal void CumGroupToggle() {
-        if(SelfLalafell || NoFollowHere) { Say("[Slappy & Grabby] not here."); return; }
+        if(SelfLalafell || notHere()) { Say("[Slappy & Grabby] not here."); return; }
         if(Targets.Target is not { } target || RemoteFor(target.Address) is not { } remote || remote.Owner == 0) { Say("[Slappy & Grabby] target a pair first."); return; }
         if(DrawnLalafell(remote.Owner)) return;
         var ident = IdentOf(remote.Owner);
@@ -36,12 +37,12 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(Every frame, UI) who's grouped with you and around: the ones you added, the ones who added you.</summary>
-    private void UpdateCumGroup() {
+    internal void UpdateCumGroup() {
         var territory = (ushort)Client.TerritoryType;
         if(territory != cumGroupTerritory) { cumGroupTerritory = territory; cumGroup.Clear(); }
         if(SelfActor() is not { } self || SelfLalafell || !config.Enabled || !Root(self.Address, out var mine, out _, out _)) { if(cumGroupActors.Length > 0) cumGroupActors = Array.Empty<nint>(); return; }
         List<nint>? now = null;
-        var me = MyIdent();
+        var me = Presence.MyIdent();
         foreach(var remote in remotes.Values) {
             if(remote.Owner == 0 || !ObjectAlive(remote.Owner)) continue;
             if(TouchRefused(remote.Owner) || !PairTouchAllowed(remote.Uid)) continue;   // (Touch off, either way: not together)
@@ -56,7 +57,7 @@ public sealed partial class Plugin {
         else if(!now.SequenceEqual(cumGroupActors)) cumGroupActors = now.ToArray();
     }
 
-    private string CumGroupState() {
+    internal string CumGroupState() {
         if(cumGroup.Count == 0 || SelfLalafell) return string.Empty;
         var safe = cumGroup.Where(i => i.Length is > 0 and <= 128 && i.All(c => char.IsLetterOrDigit(c) || c is '-' or '_' or '+' or '/' or '=')).Take(16).ToArray();
         // ("cgr": "cg" is the cage's too - a group of 8 or 9 read as a cage threw, and the rest of the message was lost)

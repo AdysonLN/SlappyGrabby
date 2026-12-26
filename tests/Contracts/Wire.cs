@@ -148,7 +148,7 @@ internal static class Wire {
             (h["squirtSent"], h["milkSent"], h["puddleState"], h["soloSeqCount"]) = (4, 6, ",\"pdl\":[1,2]", 2);
             h["milkHands"] = new object[] { new object[] { Pal.Address, 3 } };
             (h["grabTitsOf"], h["grabTitsClimaxCount"]) = (Pal.Address, 2);
-            h.Put("cumGroup", Ident(Pal));
+            h.Put("cumGroup.cumGroup", Ident(Pal));
             Headless.Set(h.Get("soloMine")!, "At", ((System.Diagnostics.Stopwatch)h.Get("clock")!).Elapsed.TotalSeconds);
         });
         yield return ("soft", h => (h["penisSoftSent"], h["penisHeldSoft"], h["penisHardCount"], h["PenisRests"]) = (2, 1, 3, true));

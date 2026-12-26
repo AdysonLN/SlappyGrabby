@@ -17,11 +17,9 @@ namespace GrabbySlappy;
 // in the Cum settings, with a marker to see it by), stretched along the way they fly, landing on the floor (the game's
 // own ground, as the chains find it), spreading flat there, then soaking away. On your screen only.
 public sealed partial class Plugin {
-    internal const string CumShotType = "cumshot";
     // (the live shot's stand-ins: each 128 blobs and 24 strands - the one cum model, four meshes of it (a mesh is skinned
     // to 64 bones at most); the second only if more than one holds is out)
-    private static readonly nint[] CumShotSlots = { 8, 9 };
-    internal const string CumSplatType = "cumsplat";   // (the other look: gobs with fingers, thrown-off droplets, uneven ropes - the same bones)
+    internal static readonly nint[] CumShotSlots = { 8, 9 };
     private const int CumShotPieces = ShotPerStandIn * 2;
     private string CumShotLook => LookKey(config.CumSplats ? CumSplatType : CumShotType, "silver", config.CumColor);
     internal static bool CumType(string type) => type == DripType || type == CumShotType || type == CumSplatType || type == CumStrandType || type == SquirtType || type == MilkType || type == DroolType;
@@ -88,7 +86,7 @@ public sealed partial class Plugin {
                 if(remote.Owner != 0 && !list.Contains(remote.Owner) && ObjectAlive(remote.Owner) && Root(remote.Owner, out var theirs, out _, out _) && Vector3.Distance(mine, theirs) <= CumPairsWithin)
                     list.Add(remote.Owner);
         // (your group - no DPS needed - and whoever a shot's aimed at: you, your copy, a pair)
-        foreach(var grouped in cumGroupActors) if(grouped != 0 && !list.Contains(grouped)) list.Add(grouped);
+        foreach(var grouped in cumGroup.cumGroupActors) if(grouped != 0 && !list.Contains(grouped)) list.Add(grouped);
         if(!cumAims.IsEmpty)
             foreach(var aim in cumAims.Values)
                 if(aim.Actor != 0 && !list.Contains(aim.Actor) && ObjectAlive(aim.Actor) && (LocalOne(aim.Actor) || RemoteFor(aim.Actor) != null)) list.Add(aim.Actor);
@@ -335,7 +333,7 @@ public sealed partial class Plugin {
         if(climaxSyncCount != 0) text.Append(",\"cx\":").Append(climaxSyncCount);
         if(climaxStartCount != 0 && !SelfLalafell) text.Append(",\"cl\":[").Append(climaxStartCount).Append(climaxStartInside ? ",1]" : ",0]");
         if(!SelfLalafell) text.Append(CumAimState());
-        text.Append(CumGroupState()).Append(SoloSeqState()).Append(ReceiverState());
+        text.Append(cumGroup.CumGroupState()).Append(SoloSeqState()).Append(ReceiverState());
     }
 
     private void ReceiveClimaxSync(RemotePlayer remote, System.Text.Json.JsonElement d) {
@@ -345,7 +343,7 @@ public sealed partial class Plugin {
         ReceiveGrabTits(remote, d);
         ReceiveMilkKey(remote, d);
         ReceiveCumAim(remote, d);
-        ReceiveCumGroup(remote, d);
+        CumGroup.ReceiveCumGroup(remote, d);
         ReceiveSoloSeq(remote, d);
         ReceiveReceiver(remote, d);   // (after theirs fingering themselves: that one has its own coming in it)
         var count = d.TryGetProperty("cx", out var cx) && cx.NumInt32(out var n) ? n : 0;
@@ -539,7 +537,7 @@ public sealed partial class Plugin {
             if(!ObjectAlive(asked.Actor)) continue;   // (gone since they were asked for)
             // (someone not in a DPS with you: seen only if you're close - and what's left of their last shrinks)
             var me0 = SelfActor()?.Address ?? 0;
-            var withYou = LocalOne(asked.Actor) || dpsSpeeds.Group().Contains(asked.Actor) || CumGroupHas(asked.Actor) ||
+            var withYou = LocalOne(asked.Actor) || dpsSpeeds.Group().Contains(asked.Actor) || cumGroup.CumGroupHas(asked.Actor) ||
                 (me0 != 0 && cumAims.TryGetValue(asked.Actor, out var atYou) && atYou.Actor == me0);   // (in your group; or aimed at you: you're shown it)
             if(withYou) foreignShooters.Remove(asked.Actor);
             else {
@@ -641,7 +639,7 @@ public sealed partial class Plugin {
                 if(now < due.At) { i++; continue; }
                 if(!ShooterTip(due.From, me, out var tip, out var tipDir)) { if(!ObjectAlive(due.From)) shotsDue.RemoveAt(i); else i++; continue; }
                 shotsDue.RemoveAt(i);
-                var style = CumStyleOf(due.From);
+                var style = fluidLooks.CumStyleOf(due.From);
                 var thick = style.Thickness * (0.85f + 0.15f * style.Amount);
                 var floorHere = CumFloor(tip, due.From != 0 ? due.From : me);
                 var piece = FreeShotPiece();
@@ -745,15 +743,15 @@ public sealed partial class Plugin {
         if(!Root(me, out var standFrom, out _, out _)) return;
         // onto the stand-ins: each one's cum on stand-ins of its own look (its owner's colour) - yours on yours, a pair's
         // on theirs - 34 blobs and 6 strands to one
-        var groups = LiveLookGroups(me);
+        var groups = fluidLooks.LiveLookGroups(me);
         using var lent2 = Spare.Set(out HashSet<nint> usedSlots);
         foreach(var (look, blobs, strands, mine) in groups) {
             var need = Math.Max(Math.Max((blobs.Count + ShotPerStandIn - 1) / ShotPerStandIn, (strands.Count + StrandTubes - 1) / StrandTubes), mine ? 1 : 0);
-            var slots = LiveSlotsFor(look, mine, need);
+            var slots = fluidLooks.LiveSlotsFor(look, mine, need);
             for(var a = 0; a < slots.Count; a++) {
                 var slot = slots[a];
                 usedSlots.Add(slot);
-                if(!StandInFor(me, slot, look, standFrom, 2f, CumSolidOf(look), out var stand)) continue;
+                if(!StandInFor(me, slot, look, standFrom, 2f, fluidLooks.CumSolidOf(look), out var stand)) continue;
                 for(var k = 0; k < ShotPerStandIn; k++) {
                     var i = a * ShotPerStandIn + k;
                     if(i >= blobs.Count) { PutShotBone(stand, k, standFrom, Quaternion.Identity, new Vector3(0.0001f)); continue; }
@@ -763,7 +761,7 @@ public sealed partial class Plugin {
                 DrawStrandTubes(me, stand, strands, a * StrandTubes, now, standFrom);
             }
         }
-        ReleaseLiveSlots(usedSlots);
+        fluidLooks.ReleaseLiveSlots(usedSlots);
 
         void PieceBone(ShotPiece p, out Vector3 centre, out Quaternion turn, out Vector3 stretch) {
             switch(p.Stage) {
@@ -828,7 +826,7 @@ public sealed partial class Plugin {
     private void EmitPulse(nint from, int pulse, double now) {
         if(!CumOn) return;   // (cum off: the throbs, nothing out)
         if(CageSquirtMode(ShooterOf(from)) != 0) return;   // (in a cage set to squirt: no cum - it squirts instead, FluidTest.cs)
-        var style = CumStyleOf(from);
+        var style = fluidLooks.CumStyleOf(from);
         var strength = ClimaxPulseStrength[pulse];
         var strandLength = ClimaxPulseStrand[pulse];
         var baseSpeed = (1.5f + 2.5f * strength) * ShotDistance(style);
@@ -929,7 +927,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>How many of the stand-in's blobs a shot may use - by the Amount: the rest stay folded away, hidden.</summary>
-    private int ShotPiecesUsed => Math.Clamp((int)MathF.Round(32f * CumAmountMost()), 12, CumShotPieces);
+    private int ShotPiecesUsed => Math.Clamp((int)MathF.Round(32f * fluidLooks.CumAmountMost()), 12, CumShotPieces);
 
     /// <summary>A piece free for the next shot - or, none free, the one that's lain on the floor the longest.</summary>
     private ShotPiece FreeShotPiece() {

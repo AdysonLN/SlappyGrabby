@@ -33,8 +33,8 @@ public sealed partial class Plugin {
         else if(arg.Equals("climax", StringComparison.OrdinalIgnoreCase)) HeartToggle();
         else if(arg.Equals("dps climax", StringComparison.OrdinalIgnoreCase)) ClimaxCommand();
         else if(arg.Equals("cum aim", StringComparison.OrdinalIgnoreCase) || arg.Equals("aim cum", StringComparison.OrdinalIgnoreCase)) CumAimCommand();
-        else if(arg.Equals("group", StringComparison.OrdinalIgnoreCase)) CumGroupToggle();
-        else if(arg.Equals("group clear", StringComparison.OrdinalIgnoreCase)) CumGroupClear();
+        else if(arg.Equals("group", StringComparison.OrdinalIgnoreCase)) cumGroup.CumGroupToggle();
+        else if(arg.Equals("group clear", StringComparison.OrdinalIgnoreCase)) cumGroup.CumGroupClear();
         else if(arg.Equals("cum", StringComparison.OrdinalIgnoreCase)) {
             // (the heart's Cum button)
             if(SelfActor() is not { } meCum) Chat.Print("[Slappy & Grabby] not in the world right now");

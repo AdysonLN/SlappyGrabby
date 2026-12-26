@@ -80,7 +80,7 @@ public sealed partial class Plugin {
         if(!config.Enabled || !CumOn || SelfActor() is not { } self) { DripTestStop(); return; }
         var who = dripActor != 0 ? dripActor : self.Address;
         if(dripActor != 0 ? !ObjectAlive(who) || DrawnLalafell(who) : SelfLalafell) { DripTestStop(); return; }
-        WantLeashActor(who, DripSlot, dripActor != 0 ? LookKey(DripType, "silver", CumStyleOf(who).Color) : DripLook);   // (theirs: their colour)
+        WantLeashActor(who, DripSlot, dripActor != 0 ? LookKey(DripType, "silver", fluidLooks.CumStyleOf(who).Color) : DripLook);   // (theirs: their colour)
         if(!StandInFrame.Find(LeashActorOf(who, DripSlot), out var stand)) return;
         if(!Root(who, out var rootAt, out var bodyTurn, out var bodyScale)) return;
         var size = Math.Clamp(MathF.Max(bodyScale.Y, 0.3f), 0.3f, 3f);
@@ -100,7 +100,7 @@ public sealed partial class Plugin {
             if(!go) continue;
             s.Stage = DripStage.Out;
             s.At = now;
-            s.Size = (0.8f + (float)dripRandom.NextDouble() * 0.5f) * Math.Clamp(CumStyleOf(who).Thickness, 0.4f, 2.5f);
+            s.Size = (0.8f + (float)dripRandom.NextDouble() * 0.5f) * Math.Clamp(fluidLooks.CumStyleOf(who).Thickness, 0.4f, 2.5f);
             s.Most = (0.035f + (float)dripRandom.NextDouble() * 0.035f) * size * s.Size;
             s.Length = 0;
             s.Width = 1f;

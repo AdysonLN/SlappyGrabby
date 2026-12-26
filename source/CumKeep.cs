@@ -196,7 +196,7 @@ public sealed partial class Plugin {
     private void KeepFloorBlob(ShotPiece p) {
         var w = p.Size * 2.5f;
         var b = new KeptBlob {
-            Look = CumLookOf(p.From), Shooter = ShooterOf(p.From), Where = p.At, Centre = p.At,
+            Look = fluidLooks.CumLookOf(p.From), Shooter = ShooterOf(p.From), Where = p.At, Centre = p.At,
             Turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.Atan2(p.Lay.X, p.Lay.Z)), Stretch = new Vector3(w, p.Size * 0.1f, w * p.Streak),
         };
         var key = FloorKey(b.Centre);
@@ -210,7 +210,7 @@ public sealed partial class Plugin {
         // (the body read again since it landed: its point is a number in the reading before - not kept)
         if(owner == 0 || Skin(p.OnActor) is not { } cloud || p.OnRead != cloud.Read) return false;
         var b = new KeptBlob {
-            Look = CumLookOf(p.From), Shooter = ShooterOf(p.From), Where = p.At,
+            Look = fluidLooks.CumLookOf(p.From), Shooter = ShooterOf(p.From), Where = p.At,
             OnSkin = true, Vertex = p.OnVertex, Around = p.OnAround, Lay = p.OnLay, Size = p.Size, Streak = p.Streak, Points = cloud.Vertices.Count,
             Anchor = p.OnAnchor.Known ? p.OnAnchor : KeptAnchorOf(cloud, p.OnVertex), Own = p.OnOwn, Read = cloud.Read, Race = cloud.Race,
         };
@@ -240,7 +240,7 @@ public sealed partial class Plugin {
         var rootTurn = Quaternion.Identity;
         var size = 1f;
         if(body != 0 && Root(body, out _, out var turnNow, out var scaleNow)) { hasRoot = true; rootTurn = turnNow; size = MathF.Max(scaleNow.Y, 0.01f); }
-        var k = new KeptStrand { Look = CumLookOf(s.From), Shooter = ShooterOf(s.From), Where = s.P[0].At, Spacing = s.Spacing, Count = last + 1, P = new KeptPoint[last + 1], Drawn = new (Vector3, Vector3, Vector3)[last + 1], DrawnAt = clock.Elapsed.TotalSeconds, Points = cloud?.Vertices.Count ?? 0, Read = cloud?.Read ?? 0, Race = cloud?.Race ?? 0 };
+        var k = new KeptStrand { Look = fluidLooks.CumLookOf(s.From), Shooter = ShooterOf(s.From), Where = s.P[0].At, Spacing = s.Spacing, Count = last + 1, P = new KeptPoint[last + 1], Drawn = new (Vector3, Vector3, Vector3)[last + 1], DrawnAt = clock.Elapsed.TotalSeconds, Points = cloud?.Vertices.Count ?? 0, Read = cloud?.Read ?? 0, Race = cloud?.Race ?? 0 };
         for(var i = 0; i <= last; i++) {
             var p = s.P[i];
             var kp = new KeptPoint { Width = p.Width, Normal = p.Normal, At = p.At, State = 3 };
@@ -828,7 +828,7 @@ public sealed partial class Plugin {
     private bool KeptStandIn(nint me, nint slot, string look, Vector3 spot, float size, double now, out StandInFrame stand) {
         var there = StandInFor(me, slot, look, spot, size, null, out stand);
         if(stand.Actor == 0 || there && !stand.Shown || !keptSlotSince.ContainsKey(slot)) keptSlotSince[slot] = now;   // (fading in from when it's there, and shown)
-        if(there) stand.Fade(CumSolidOf(look) * (float)Math.Clamp((now - keptSlotSince[slot]) / 0.5, 0.02, 1));
+        if(there) stand.Fade(fluidLooks.CumSolidOf(look) * (float)Math.Clamp((now - keptSlotSince[slot]) / 0.5, 0.02, 1));
         return there;
     }
 

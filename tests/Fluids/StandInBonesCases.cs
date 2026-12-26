@@ -116,7 +116,7 @@ internal static unsafe class StandInBonesCases {
 
         // what's kept: faded in over half a second, from when it's there and shown
         var since = (Dictionary<nint, double>)h.Get("keptSlotSince")!;
-        var whole = (float)h.Call("CumSolidOf", "cumshot/silver")!;
+        var whole = (float)h.Call("fluidLooks.CumSolidOf", "cumshot/silver")!;
         bool Kept(double now) => (bool)h.Call("KeptStandIn", me, (nint)Slot, "cumshot/silver", Stood, Size, now, null)!;
         bool Faded(float to) => MathF.Abs(solid - whole * to) < 1e-5f;
         since.Clear();

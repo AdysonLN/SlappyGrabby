@@ -34,6 +34,7 @@ global using static GrabbySlappy.SpotDefaults;
 global using static GrabbySlappy.ShaftBones;
 global using static GrabbySlappy.ShaftPath;
 global using static GrabbySlappy.StandInBones;
+global using static GrabbySlappy.FluidLooks;
 global using static GrabbySlappy.Arms;
 global using static GrabbySlappy.Sided;
 global using static GrabbySlappy.JsonNumbers;

@@ -125,7 +125,7 @@ public sealed partial class Plugin {
             floodActor = pendingFloodActor;
             floodAt = now;
             floodExtreme = floodExtremeNext;
-            var amount = Math.Sqrt(Math.Clamp(CumStyleOf(floodActor).Amount, 0.25f, 3f));   // (whose it is: their amount)
+            var amount = Math.Sqrt(Math.Clamp(fluidLooks.CumStyleOf(floodActor).Amount, 0.25f, 3f));   // (whose it is: their amount)
             floodLength = floodExtreme ? 3.2 + 1.6 * amount : 1.4 + 0.8 * amount;
             floodPoints.Clear();
             floodPaused = true;
@@ -158,7 +158,7 @@ public sealed partial class Plugin {
             }
         }
         // let out: a point every so often while it pours - slow, out of the hole and falling
-        var floodStyle = CumStyleOf(me);   // (whose it is: their thickness, amount, colour)
+        var floodStyle = fluidLooks.CumStyleOf(me);   // (whose it is: their thickness, amount, colour)
         var thick = Math.Clamp(floodStyle.Thickness, 0.4f, 2.5f) * (0.85f + 0.15f * Math.Clamp(floodStyle.Amount, 0.25f, 3f));
         if(known && flow > 0.06f && CumOn) {
             if(now - floodLastPoint >= FloodEvery) {
@@ -231,7 +231,7 @@ public sealed partial class Plugin {
                 var w = PoolRadius(pool);
                 // (whose: a pair's kept in their look - and gone with theirs, as their shots are)
                 var b = new KeptBlob {
-                    Look = CumLookOf(floodActor), Shooter = ShooterOf(floodActor), Where = pool.At, Centre = pool.At, Turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, pool.Turn), Stretch = new Vector3(w, MathF.Min(w * 0.05f, 0.9f), w * pool.Streak),
+                    Look = fluidLooks.CumLookOf(floodActor), Shooter = ShooterOf(floodActor), Where = pool.At, Centre = pool.At, Turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, pool.Turn), Stretch = new Vector3(w, MathF.Min(w * 0.05f, 0.9f), w * pool.Streak),
                 };
                 var key = FloorKey(b.Centre);
                 KeptGroupFor(key, 0, b.Centre).Add(b);
@@ -270,7 +270,7 @@ public sealed partial class Plugin {
         }
         var anchor = known ? mouth : (Root(me, out var meAt, out _, out _) ? meAt : camera);
         for(var slot = 0; slot < FloodStreamSlots.Length; slot++) {
-            if(!StandInFor(me, FloodStreamSlots[slot], CumLookOf(me), anchor, 4f, CumSolid, out var stand)) continue;
+            if(!StandInFor(me, FloodStreamSlots[slot], fluidLooks.CumLookOf(me), anchor, 4f, CumSolid, out var stand)) continue;
             FoldBlobs(stand, 0, anchor);   // (the one cum model: its blobs not used here)
             for(var tube = 0; tube < StrandTubes; tube++) {
                 var index = slot * StrandTubes + tube;
@@ -291,7 +291,7 @@ public sealed partial class Plugin {
         }
         // the pools
         var poolAt = floodPools.Count > 0 ? floodPools[0].At : anchor;
-        if(!StandInFor(me, FloodPoolSlot, CumLookOf(me), poolAt, 4f, CumSolid, out var pools)) return;
+        if(!StandInFor(me, FloodPoolSlot, fluidLooks.CumLookOf(me), poolAt, 4f, CumSolid, out var pools)) return;
         FoldTubes(pools, 0, poolAt);   // (its strands not used here)
         for(var k = 0; k < ShotPerStandIn; k++) {
             if(k >= floodPools.Count) { PutShotBone(pools, k, poolAt, Quaternion.Identity, new Vector3(0.0001f)); continue; }
