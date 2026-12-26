@@ -25,6 +25,7 @@ internal static unsafe partial class SkinLibrary {
     private const float SkinKeptWithin = 15f;      // (nobody's asked for it in a while: let go of, once they're further from the camera than this)
     private static readonly SkinKeeper<SkinCloud> skins = new(new() {
         Now = () => Environment.TickCount64, Ident = IdentAt, Worn = Signature, Near = who => Presence.Has(who) && !FarAway(who, SkinKeptWithin),
+        There = who => Presence.Has(who), First = who => heldBy(who) || who == (SelfActor()?.Address ?? 0),
         Read = BeginReading, Changed = SayWornChanged, Dropped = who => SkinDropped?.Invoke(who),
     });
     internal static int skinReads;   // (every reading of anyone's skin, counted - SkinCloud.Read)
@@ -32,7 +33,7 @@ internal static unsafe partial class SkinLibrary {
     /// <summary>That one's skin as it was read. Null: none, or not through yet. (Any thread. Asked for with RequestSkin.)</summary>
     internal static SkinCloud? Skin(nint actor) => skins.Of(actor);
 
-    /// <summary>Whether that one's skin is being read right now: there's none till it's through.</summary>
+    /// <summary>Whether that one's skin is being read right now, or waits for its turn: there's none till it's through.</summary>
     internal static bool SkinBeingRead(nint actor) => skins.BeingRead(actor);
 
     internal static int SkinCount => skins.Count;
@@ -110,6 +111,7 @@ internal static unsafe partial class SkinLibrary {
     /// <summary>The skeleton's rest pose here, the models in the background.</summary>
     private static unsafe void BeginReading(nint actor, SkinCloud cloud) {
         try {
+            cloud.Signature = Signature(actor);   // (it may have waited for its turn)
             var pose = Pose(actor, out _);
             var files = ModelFiles(actor, cloud.Masks);
             if(pose != null) {

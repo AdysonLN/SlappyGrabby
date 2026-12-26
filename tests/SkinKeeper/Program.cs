@@ -12,23 +12,24 @@ internal static class Program {
     private sealed class World {
         internal long Now = 1_000_000;
         internal readonly Dictionary<nint, (string Ident, string Worn)> People = new();
-        internal readonly HashSet<nint> Far = new();
+        internal readonly HashSet<nint> Far = new(), First = new();
         internal readonly List<(nint Who, Skin Skin)> Reads = new();
         internal readonly List<nint> Dropped = new(), Changed = new();
         internal readonly SkinKeeper<Skin> Keeper;
 
         internal World() => Keeper = new(new() {
             Now = () => Now, Ident = who => People[who].Ident, Worn = who => People[who].Worn, Near = who => People.ContainsKey(who) && !Far.Contains(who),
-            Read = (who, skin) => Reads.Add((who, skin)), Changed = (who, _, _) => Changed.Add(who), Dropped = Dropped.Add,
+            There = People.ContainsKey, First = First.Contains, Read = (who, skin) => { skin.Signature = People[who].Worn; Reads.Add((who, skin)); }, Changed = (who, _, _) => Changed.Add(who), Dropped = Dropped.Add,
         });
 
         internal void Come(nint who, string ident, string worn = "clothes") => People[who] = (ident, worn);
         internal void Go(nint who) { People.Remove(who); Keeper.Gone(who); }
         internal Skin Read(nint who, bool ghostHand = false) {
             Keeper.Ask(who, ghostHand);
-            foreach(var (_, skin) in Reads) skin.Done = true;
+            End();
             return Keeper.Of(who)!;
         }
+        internal void End() { foreach(var (_, skin) in Reads) skin.Done = true; }
         internal string Whose => string.Join(" ", Reads.Select(r => r.Who));
     }
 
@@ -41,6 +42,7 @@ internal static class Program {
     private static int Main() {
         HowLong();
         GhostHand();
+        Turns();
         Console.WriteLine(failed == 0 ? "all fine" : $"{failed} failed");
         return failed == 0 ? 0 : 1;
     }
@@ -104,8 +106,8 @@ internal static class Program {
         w = new World();
         for(nint who = 1; who <= 40; who++) { w.Come(who, $"p{who}"); w.Read(who); }
         for(nint who = 1; who <= 40; who++) w.Go(who);
-        for(nint who = 1; who <= 40; who++) { w.Come(who, $"p{who}"); w.Keeper.Ask(who); }
-        Check("a crowd gone at once: only the last 16 are kept", w.Reads.Count == 40 + 24 && w.Keeper.Of(40) != null && w.Keeper.Of(24) == null, w.Reads.Count);
+        for(nint who = 1; who <= 40; who++) { w.Come(who, $"p{who}"); w.Keeper.Ask(who); w.End(); }
+        Check("a crowd gone at once: only the last 16 are kept", w.Reads.Count == 40 + 24 && w.Reads.Skip(40).Select(r => r.Who).SequenceEqual(Enumerable.Range(1, 24).Select(i => (nint)i)), w.Reads.Count);
 
         w = new World();
         foreach(nint who in new nint[] { 1, 2, 3 }) { w.Come(who, $"p{who}"); w.Read(who); }
@@ -152,5 +154,67 @@ internal static class Program {
         w.Reads[1].Skin.Done = true;
         w.Keeper.Ask(1);
         Check("other clothes while the hand's being read: what comes of that isn't put in", w.Keeper.Of(1) == null && w.Reads.Count == 3 && w.Reads[2].Skin.Signature == "others", w.Whose);
+    }
+
+    private static void Turns() {
+        static World Crowd(int count) { var w = new World(); for(nint who = 1; who <= count; who++) w.Come(who, $"p{who}", $"clothes {who}"); return w; }
+        var w = Crowd(3);
+        foreach(nint who in new nint[] { 1, 2, 3 }) w.Keeper.Ask(who);
+        Check("three asked for: two are read, the third waits", w.Whose == "1 2" && w.Keeper.BeingRead(3), w.Whose);
+        w.Keeper.Tidy();
+        Check("...as long as those two take", w.Whose == "1 2", w.Whose);
+        w.Reads[0].Skin.Done = true;
+        w.Keeper.Tidy();
+        Check("...and has its turn when one is through", w.Whose == "1 2 3" && w.Reads[2].Skin.Signature == "clothes 3", w.Whose);
+
+        w = Crowd(6);
+        w.First.Add(3);
+        foreach(nint who in new nint[] { 1, 2, 3, 4, 5, 6, 4 }) w.Keeper.Ask(who);
+        for(var i = 0; i < 4; i++) { w.End(); w.Keeper.Tidy(); }
+        Check("the one held first, then the one asked for last", w.Whose == "1 2 3 4 6 5", w.Whose);
+
+        w = Crowd(4);
+        foreach(nint who in new nint[] { 1, 2, 3, 4 }) w.Keeper.Ask(who);
+        w.Now += 6_000;
+        w.Keeper.Ask(3);
+        w.Now += 6_000;
+        w.End();
+        w.Keeper.Tidy();
+        Check("nobody asked for it again in 10 s: forgotten, the others not", w.Whose == "1 2 3" && !w.Keeper.BeingRead(4) && w.Keeper.Count == 3, w.Whose);
+
+        w = Crowd(4);
+        foreach(nint who in new nint[] { 1, 2, 3, 4 }) w.Keeper.Ask(who);
+        w.People.Remove(3);   // (nobody has said so yet)
+        w.Go(4);
+        w.End();
+        w.Keeper.Tidy();
+        Check("gone while they waited: no turn, nothing's read at their address", w.Whose == "1 2" && w.Keeper.Count == 2, w.Whose);
+
+        w = Crowd(3);
+        foreach(nint who in new nint[] { 1, 2, 3 }) w.Keeper.Ask(who);
+        w.Come(3, "p3", "others");
+        w.Keeper.Ask(3, true);
+        w.End();
+        w.Keeper.Tidy();
+        Check("changed while they waited, and the ghost's hand wanted by then: read once, as they are now, with it",
+            w.Whose == "1 2 3" && w.Reads[2].Skin is { Signature: "others", IncludeGhostHand: true }, w.Whose);
+
+        w = Crowd(3);
+        w.Read(3);
+        foreach(nint who in new nint[] { 1, 2 }) w.Keeper.Ask(who);
+        w.Keeper.Ask(3, true);
+        Check("the hand waits for a turn too, what's there is given out meanwhile", w.Whose == "3 1 2" && w.Keeper.Of(3) != null, w.Whose);
+        w.Now += 12_000;
+        w.Keeper.Tidy();
+        w.Keeper.Ask(1);
+        w.End();
+        w.Keeper.Ask(3, true);
+        Check("...forgotten as the others are, and asked for again", w.Whose == "3 1 2 3" && w.Reads[3].Skin.IncludeGhostHand, w.Whose);
+
+        w = Crowd(4);
+        foreach(nint who in new nint[] { 1, 2 }) w.Keeper.Ask(who);
+        w.Go(1);
+        w.Keeper.Ask(3);
+        Check("gone while it's read: it still counts as one of the two till it's over", w.Whose == "1 2", w.Whose);
     }
 }
