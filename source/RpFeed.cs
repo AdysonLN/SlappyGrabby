@@ -111,7 +111,7 @@ public sealed partial class Plugin {
 
     // ---- which way a hand has it easiest there
     // (no hand to measure: the scene can still pick its usual way. A grip on its way: wait for it)
-    private bool RpFeedReady(Prop p) => p.Side is not { } hand || !rpArms.TryGetValue(((nint)p.Owner, RpSide(hand)), out var arm) || arm.Form is not { } form || arm.Length < .01f
+    private bool RpFeedReady(Prop p) => p.Side is not { } hand || propHands.RpArmOf((nint)p.Owner, RpSide(hand)) is not { Form: { } form } arm || arm.Length < .01f
         || grips.Ready(RpOutHow(p), form, arm.HandLength * arm.WorldScale, p.Size, p.Rig.Anchor.Z);
 
     /// <summary>(The scene asks) how hard the hand that has it would have it there so, with that side of it that way - leant over to it, if it's
