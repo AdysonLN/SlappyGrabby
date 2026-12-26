@@ -1,6 +1,6 @@
 # Performance: what was measured, how, and what wasn't
 
-Checked against `main` at adb698a, sound (2.6) at 205c700. In the game nothing after c4f2c2b was measured; offline the first uses (2.3), the support log (2.5) and sound (2.6).
+Checked against `main` at adb698a, sound (2.6) at 205c700, the drawing's lines in 3.3 and 3.4 at 4578582 (by reading). In the game nothing after c4f2c2b was measured; offline the first uses (2.3), the support log (2.5) and sound (2.6).
 Start with [README.md](README.md).
 
 ## 0. Read this first
@@ -475,6 +475,7 @@ The check itself is a new cost: each skeleton asked for, once a phase.
 | First hover (`ModPaths`, 37b54c2) | Penumbra asked file by file, `human.pbd` read, in the frame | only the collection is asked for there; the rest by a worker | not measured |
 | A stand-in's look (`WrittenFiles`, 7c33e1d) | material, model and textures written in the frame | by a worker; the stand-in comes some frames later | not measured |
 | Letting go of a failed renderer (`OverlaySwap`, 1c3ccec) | in the frame | by a worker | not measured |
+| The bones of a pose's lit handle and of the leaning hand (`GhostKept`, 7a95bbd) | a new map each frame | one that is kept | not measured |
 | Undressing (63d930c) | Glamourer's state read twice | once | not measured |
 | The sound output and the clips (bc858c3, bba1f67) | opened, stopped and read in the frame | in `Background`; short clips as the plugin loads | offline: 2.6 |
 
@@ -484,6 +485,8 @@ None of these was timed in the game against the build before it.
 
 - `Presence`: three looks a frame (2.4).
 - `FrameSteps`: each step has a guard and a note in the crash file.
+- `Overlay` (3.3): the swapchain's and the context's address are compared every frame once the hooks are there. While something is shown the
+  camera is looked up once more, and each fresh frame is copied with it.
 - Hits by the body as drawn (bca6342, PR 110): bones of everybody a shot could land on are asked for in every frame of it. The pull
   request's author measured .03 ms for two people; not measured here.
 - Stand-ins are looked at .6 s after they are drawn at the earliest (7744302, d0f706f), so with loose models off, phone, toys and leashes

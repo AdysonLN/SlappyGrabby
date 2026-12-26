@@ -2,7 +2,7 @@
 
 For a contributor, or their agent, who has a branch or a habit from before the refactor.
 
-Describes `main` at `205c700`. Where this page and the code differ, the code is right.
+Describes `main` at `4578582`. Where this page and the code differ, the code is right.
 
 Start with [README.md](README.md). The rules for new code: [architecture.md, section 7](architecture.md#7-rules-for-new-code). The members and caches that were replaced: [architecture.md, section 12](architecture.md#12-where-did-x-go).
 
@@ -134,7 +134,7 @@ A change to the old arm has nowhere to go. Every arm is placed by APE (submodule
 | Frame, unloading, errors | `Frame`, `FrameSteps`, `Unload`, `Retry`, `CrashNote`, `Commands`, `Globals`, `OrderLooks` (who runs before us on the bone update), `GameHooks` (every hook of ours) |
 | Settings | `Settings`, `SettingsStore`, `Migrations` |
 | Who is there, what is kept of them | `Presence`, `PresenceCopies`, `PresenceIdents`, `ByAddress`, `Skeletons`, `OwnObjects`, `FirstTouch` |
-| Drawing in the game's picture | `OverlayGate`, `OverlaySwap` |
+| Drawing in the game's picture | `Overlay` (the hooks and when it is drawn), `OverlaySlots` (what there is to draw), `OverlayGate` (whether it may), `OverlaySwap`, `GhostKept` (a hand's ghost) |
 | Files on disk | `WrittenFiles`, `PackFolder`, `ModPaths` |
 | Sound | `SoundEngine`, `SoundOutput`, `SoundClips`, `SoundReverb`. `AudioSessions` is a class of its own now |
 | Bodies as drawn | `DrawnBone`, `LegsDrawn`, `ShaftsDrawn`, `SoftSpacing`, `SweptSpots`, `SoftLog` |
@@ -171,6 +171,9 @@ By name, for the refactor's own commits. If a name isn't here and isn't on `main
 | `SlapTakes`, `ReadClip`, `OggClip`, `OggSamples` in `Plugin` | The same names in `SoundClips`; the first as `sounds.Clips.SlapTakes()` | `e7d8442` |
 | `SoundVoice`, `SoundHush`, `PairChannel` in `Plugin` | Nested in `SoundEngine`. By name alone everywhere, as before | `e7d8442` |
 | `ReadOnce` | `ReadAgain<T>`, for clips `sounds.Clips.Of` | `bba1f67` |
+| `NativeGhostHost.TryCreate`, `NativeGhostHost` | `overlay.Start()`, class `Overlay`. Ask `GhostHostReady`, which calls it | `0ba9726`, `53d648c` |
+| `GhostFrameNow`, `SmokeNow`, `PourNow`, `MoodNow`, `SurfaceWanted` | The layers of `overlay` | `53d648c` |
+| `SmokeViewSeen` and its log line "the camera was up to ... on" | Nothing: nothing is drawn with that later camera any more | `dcf294e` |
 | `FightDummyStart`, `UpdateFightDummy` | A fight with an actor of yours: `FightSparring.cs` | `aa43b20` |
 | `UpdateClimaxBeat`, `HeartbeatPreview` | Nothing. The pace is in `SoundDemo.cs` (`7e7d97e`) | `57a0c8c` |
 | `StopPet`, `MinionHover`, `UpdatePetPick`, `ApplyPet` | Nothing: petting minions was commented out at its only call | `823be19`, `31cd34c` |
@@ -316,6 +319,12 @@ An address you looked up a moment ago in the same step needs none of this. One f
 |---|---|
 | `GhostHostReady(now)` | `GhostHostReady(now, PictureFor.Preview)`, or `Effect`, or `Look` |
 | Turning a preview setting off after an error | Never change a setting. Report the trouble; `OverlayGate` decides |
+| `Volatile.Write(ref smokeFrame, new SmokeFrame(...))` | `overlay.Show(OverlayLayer.Smoke, new SmokeFrame(..., now, OverlayView()))`. The last argument is the camera: without one it isn't drawn |
+| `Volatile.Write(ref smokeFrame, null)` | `overlay.Hide(OverlayLayer.Smoke)` |
+| `nativeGhostHost != null`, `nativeGhostHost.LastDraw` | `overlay.Up`, `overlay.LastDraw` |
+| `surfaceWish = ...`, `surfaceSeen` | `overlay.Show(OverlayLayer.Surface, ...)`, `overlay.Seen` |
+| `ViewProjectionMatrix` read while drawing | `frame.Through` |
+| A mesh made by hand from `CaptureGhostSkin` and `MakeGhostSkin` | A `GhostKept`: `Capture(...)`, then `Posed(anchor)` |
 
 ### Files
 
@@ -411,7 +420,7 @@ A spot or turn that is no number leaves the arm as the game animated it.
 | **Contracts**: an explanation that fits nothing any more | The difference has gone | Take the line out |
 | **Contracts**, **Gone** and others can't find a private member | They reach some by name (`Headless.cs`, `Wire.cs`) | Rename it there too |
 | **Gone** ends in the middle | A gone person's address was read. That ends the process; the last line printed names the case | Ask first |
-| **OverlayGate**, about the source's text | Drawing that doesn't ask the gate | `GhostHostReady(now, PictureFor...)` |
+| **OverlayGate**, about the source's text | Drawing that doesn't ask the gate, or `plugin.` in the drawing itself | `GhostHostReady(now, PictureFor...)`; what the drawing needs comes with its frame |
 | **SupportLog**: texts called ours | `OurText` said of a name, code, path or an error's words, or a line put together before the call | [A log line](#a-log-line). Don't loosen the check |
 | **SupportLog**: a command's first word | A new word in `Commands.cs` | Add it to `CommandWords` (`SupportSettings.cs`) |
 | **SupportLog**: settings that may be told | One was renamed or removed, or isn't a switch, number or choice | Put the setting back, or take it off the list if it holds text |
@@ -585,6 +594,6 @@ A console project in `tests/<Name>/` that prints `ok  ...` or `FAIL ...` per che
 
 ## 10. Planned, not on main
 
-Stages 0 and 1 are done, the steps of stage 2 have landed, and so have 3.1 (`GameHooks`), 3.2 (`Background`) and 3.5 (`SoundEngine`). The rest of stage 3 and stages 4 to 7 are planned. Don't build on these names yet: `Overlay`, `SkinLibrary`, `Arms`, `HandPoser`, `Holds`, `Scene`, `Consents`, a codec for the state, features as classes of their own, a folder `source/Forward/`. The limits `partial files in Forward` and `uses of old.` are there for that time and are 0 now.
+Stages 0 and 1 are done, the steps of stage 2 have landed, and so have 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`) and 3.5 (`SoundEngine`). The rest of stage 3 and stages 4 to 7 are planned. Don't build on these names yet: `SkinLibrary`, `Arms`, `HandPoser`, `Holds`, `Scene`, `Consents`, a codec for the state, features as classes of their own, a folder `source/Forward/`. The limits `partial files in Forward` and `uses of old.` are there for that time and are 0 now.
 
 What this means for a port: new state in a class of its own will move once. New state in Plugin will have to be taken out again. The stages are in [architecture.md, section 14](architecture.md#14-planned-not-on-main-the-target-structure), what is planned from open pull requests in [decisions.md, section 13](decisions.md#13-open-upstream-pull-requests).

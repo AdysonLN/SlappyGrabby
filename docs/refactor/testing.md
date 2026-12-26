@@ -1,6 +1,6 @@
 # Testing
 
-Describes `main` at `205c700`. Where this page and the code differ, the code is right.
+Describes `main` at `4578582`. Where this page and the code differ, the code is right.
 
 Start with [README.md](README.md). Timings and memory numbers: [performance.md](performance.md). What to do when a suite fails after a change: [porting.md, section 7](porting.md#7-what-will-fail-a-suite-and-what-to-do).
 
@@ -19,7 +19,7 @@ Start with [README.md](README.md). Timings and memory numbers: [performance.md](
 
 ## 1. The state in short
 
-- 37 offline suites. All pass on `205c700`, in a Debug build with 14 warnings. Run the suites before you start.
+- 37 offline suites. All pass on `4578582`, in a Debug build with 14 warnings. Run the suites before you start.
 - `tests/Garbage/garbage.txt` says that 195 steps run (`ce84dee`). The suite only fails when fewer do, so write it again whenever you add one.
 - Three builds were checked in the game, by script: `b897906`, `46ca094` and `c4f2c2b` (section 8). **Nothing after `c4f2c2b` was.**
 - No check with a second player, a real pair or an older version on the other side has been made.
@@ -157,8 +157,8 @@ What to do for each message: [porting.md, section 7](porting.md#7-what-will-fail
 | `Presence` | Who is there, on a made-up object list; by the source's text, that `Pose`, `MinionPose` and `FacePose` ask it; `ByAddress` |
 | `OwnObjects` | Built dll. Our characters and models: ended late enough, once, and only while they are ours |
 | `Skeleton` | Built dll. Another skeleton at the same address is looked at anew |
-| `Hooks` | The game's function behind a hook that is still being made: nobody waits for good. `GameHook` and `RenderOrder` on a made-up game (`Game.cs`): made twice, failed and made later, given back twice or while a call is in it, none made once unloading begins, none left at the end, ours in front of Customize+ |
-| `OverlayGate` | Built dll. When we may draw in the game's picture; what trouble does; a renderer that fails, on Windows' software renderer; and by the source's text, that all who draw there ask |
+| `Hooks` | The game's function behind a hook that is still being made: nobody waits for good. `GameHook` and `RenderOrder` on a made-up game (`Game.cs`): made twice, failed and made later, given back twice or while a call is in it, none made once unloading begins, none left at the end, off one function and on another (the picture's), ours in front of Customize+ |
+| `OverlayGate` | Built dll. When we may draw in the game's picture; what trouble does; a renderer that fails, and smoke that can't be set up, on Windows' software renderer; the layers by age and rank, hidden, without a camera, with the next picture's; another swapchain or device, on made-up addresses; and by the source's text, that all who draw there ask |
 | `Background` | Work off the game's thread: what it gives and throws (said once a name), one after another. Unloading: what waits with the token is let go, nothing new begins, what is done `Surely` is done all the same and in its turn, one limit for all together, and who is still at it is named. The plugin's own work isn't in it |
 | `FilesAhead` | Files written off the game's thread; the props' pack; whole files only; `Retry` |
 | `SettingsStore` | Built dll. When settings are written, whole, with unknown fields kept, the same bytes as Dalamud writes, a copy before a migration, and a change saved after unloading has begun |
@@ -194,7 +194,8 @@ What to do for each message: [porting.md, section 7](porting.md#7-what-will-fail
 
 - Whether something looks right.
 - Real skeletons, real body meshes and other races, but for the one rig in `ArmReach`.
-- The game's Direct3D: resize, a lost device, upscaling, another overlay.
+- The game's Direct3D: resize, a new swapchain, a lost device, upscaling, another overlay.
+- That a ghost stands still in the scene while the camera turns.
 - The hooks themselves, and that their addresses are right.
 - The real sync server, a real sound device.
 - Penumbra, Glamourer, Customize+, Brio, other sync plugins. Their answers are made up.
@@ -341,6 +342,13 @@ Offline only or by reading, but for what section 8 has under `c4f2c2b`:
   - An actor with a look from a file made, removed, and unloaded while it still reads: no `actor_...` folder of this game is left in the temp folder.
   - A slap or two, a new known code, unload, load: the stats are as they were. A setting changed in the last second before unloading: kept.
   - Partial undressing, props in hand, DPS sounds, the body view and the `/slappy perf` report: as before.
+- Drawing in the game's picture (3.3; `53d648c`, `dcf294e`, `3ca0ed4`, `41f3aaa`, `a0ab073`, `7a95bbd`, `85ee318`, `4578582`). Each time: no `[overlay] trouble` and no `can't be drawn here` in the log:
+  - **First: turn the camera fast** with each of these up: the hand preview, a lit handle, a prop being put down, a hand on a table, smoke, a pour, the drunk screen. Nothing swims or trails behind, and a click on a table lands where the ghost was.
+  - Resolution, window mode (window, borderless, fullscreen) and GPose in and out with a ghost and smoke up: drawn again within a second. Is there ever a line `[overlay] the game has another picture`? What does it say, and does all go on?
+  - Load, unload and reload with a ghost and smoke showing: one line `drawing hooks made` a load.
+  - From hand to hand, elbow, foot and knee of a pose: each lights up as before, no circle left standing. The leaning hand's ghost on both sides.
+  - A cigarette's smoke and a torch's flame as before, also right after loading.
+  - The frame time with a ghost, with smoke and with nothing shown, beside the build before: the median not over 0.05 ms worse.
 - A hand DPS keeps its hand (#116; `441286c`, `6976d59`):
   - **First: a hand DPS into the right hand,** then grab and let go with the left ten times, another part and the same shaft: the right one strokes on without a jump. The hand lock on, a grab, off: the same.
   - The right button held on a butt, from near and from a few metres off: the normal grab, no hand, no walking over, and the ghost hand shown is the left. A click: a slap at once, no hand. Both cheeks: no hand.

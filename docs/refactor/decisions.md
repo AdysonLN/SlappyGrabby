@@ -1,6 +1,6 @@
 # Decisions
 
-What was decided in the refactor, why, what was turned down, and what follows for your code. State: 2026-12-26, `main` at 205c700. Start with [README.md](README.md).
+What was decided in the refactor, why, what was turned down, and what follows for your code. State: 2026-12-26, `main` at 4578582. Start with [README.md](README.md).
 
 Everything here is on `main` unless it stands under a heading that says "planned".
 
@@ -233,7 +233,7 @@ For you: `LooseAway` is the only way out for a loose model, `DeleteCloneIndex(in
 
 ## 7. Drawing in the game's picture
 
-Commits a231244, 2fba1f8, 1c3ccec, 1ec35e3. `OverlayGate.cs`, `OverlaySwap.cs`, suite `tests/OverlayGate`.
+Commits a231244, 2fba1f8, 1c3ccec, 1ec35e3, and step 3.3 (0ba9726 to 4578582). `OverlayGate.cs`, `OverlaySwap.cs`, `Overlay.cs`, `OverlaySlots.cs`, suite `tests/OverlayGate`. How it works: [architecture.md, 5.7](architecture.md#57-the-drawing-gate).
 
 | Decision | Why | Turned down |
 |---|---|---|
@@ -242,9 +242,14 @@ Commits a231244, 2fba1f8, 1c3ccec, 1ec35e3. `OverlayGate.cs`, `OverlaySwap.cs`, 
 | With both previews off, hands on objects and prop placing use the game's collision | They work without graphics hooks, a little less exactly | - |
 | Four failures in a row turn drawing off until the next start or "Try again". A setting is never written | It used to switch the two preview settings off and save that | - |
 | If the game closed while we drew, or within 300 frames of new drawing, the next start has it off once | A driver can fall over some frames after the call that caused it | - |
-| The graphics hooks are made once and stay until unload | Taking them off while running brought an earlier crash back | Removing them when idle; counting calls in flight |
+| The graphics hooks are made once and stay until unload. One exception (a0ab073): the game has another swapchain whose functions are others | Taking them off while running brought an earlier crash back. In the exception the old hooks are never called by the new picture, so staying would mean that nothing is drawn until the next start | Removing them when idle; counting calls in flight |
 | A failed renderer is taken out at once and disposed of on a worker | No waiting inside a frame | - |
 | A mesh the card can't take stays out for as long as it exists. The rest goes on | One bad mesh should cost one mesh | Trying it again every frame |
+| Smoke that can't be set up rests alone for 30 s (41f3aaa) | It took all drawing with it, and after four times drawing was off until the next start | - |
+| A slot for each kind of thing drawn, and one method that says whether anything is wanted (53d648c) | The hooks named 18 members of `Plugin`, and "is there anything" was written out three times: a kind left out of one was never drawn, or never went | - |
+| Each frame brings the camera it is seen through, taken on the game's thread. One without isn't drawn (dcf294e) | The graphics thread read the game's camera while the game was already on to the next moment | Reading it in the hook |
+| Another swapchain is looked for in a step there is, every frame, by comparing addresses (a0ab073) | It costs two compared addresses, and all 210 step names are used | A step of its own |
+| The new `GhostMesh` for each solve of the hand preview stays | It is published and held by several readers, so it can't be lent and filled again | `Spare`. To be looked at with the preview, 4.6 |
 
 Previews the old version switched off by itself can't be told from the user's own choice. They stay off until switched on by hand.
 

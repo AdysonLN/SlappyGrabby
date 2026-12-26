@@ -1,6 +1,6 @@
 # Fixes and improvements
 
-What the refactor fixed, improved, changed and removed, as of `main` at `205c700`: stages 0 and 1, the steps of stage 2, what was fixed since, and steps 3.1, 3.2 and 3.5. Start with [README.md](README.md). The full list of game checks still owed is in [testing.md](testing.md#9-not-checked-in-the-game-yet).
+What the refactor fixed, improved, changed and removed, as of `main` at `4578582`: stages 0 and 1, the steps of stage 2, what was fixed since, and steps 3.1, 3.2, 3.3 and 3.5. Start with [README.md](README.md). The full list of game checks still owed is in [testing.md](testing.md#9-not-checked-in-the-game-yet).
 
 What Slappy (`e81d70f`) and upstream 0.1.1885 (`4787f92`) brought themselves is not listed here.
 
@@ -131,6 +131,12 @@ Two more were made and fixed within this step, so no earlier build has them: a h
 | A ghost could blank the one after it | The first layer was taken even when it was old | A frame older than 150 ms isn't in the way | `1c3ccec` | Test: OverlayGate |
 | A hand's ghost on an object was made anew every frame when it couldn't be made | The failure wasn't remembered | Remembered | `1c3ccec` | Reading |
 | A prop's grip that couldn't be worked out was tried again in the frame, and could take the prop step down | `Failed` counted as ready | It gets a plain grip | `1c3ccec` | Test: OverlayGate |
+| A ghost, the drunk screen and the look under the mouse could be a frame off while the camera turned | They were drawn with whatever camera the game had by then, read by the graphics thread while the game writes it | Each brings the camera it is seen through, as smoke and pours did. What a window shows gets the camera of the picture it is drawn in | `dcf294e`, `85ee318` | Test: OverlayGate, for a frame without a camera and for the camera handed on. The swimming itself: by reading, not looked at in the game |
+| Smoke that couldn't be set up took the hand previews and everything else drawn with it, and after four times drawing was off until the next start | Its part was made together with the whole renderer, and its error went up to it | It is made on its own and rests alone for 30 s. A lost device still takes the renderer | `41f3aaa` | Test: OverlayGate. Not seen in the game |
+| Nothing would be drawn until the next start if the game, or a tool in between, put another swapchain in place | The hooks and their swapchain were settled once | It is looked at every frame and gone along with; the hooks and the drawing are made anew only if they have to be. `[overlay] the game has another picture` in the log | `a0ab073`, `4578582` | Test: OverlayGate and Hooks, with made-up addresses. Whether the game ever does it isn't known |
+| A resize by `ResizeBuffers1` would have failed while we hold the game's picture | Only `ResizeBuffers` was watched | Both are, where the swapchain has the newer one | `a0ab073` | Reading. Which one the game uses wasn't looked at |
+| The scene's depth texture could go while we draw with it | Nobody held it | Held for the draw. The moment between reading its address and taking hold of it stays | `3ca0ed4` | Reading |
+| A hand preview whose mesh couldn't be made was tried again for every pose, without a word | The failure wasn't remembered | Remembered, and an error is logged (`GhostKept`) | `7a95bbd` | Test: OverlayGate, for the remembering |
 
 Game 2 also resized the window and went in and out of GPose with a preview and smoke showing: drawing went on, without trouble in the log. Fullscreen change and Alt-tab were not tried.
 
@@ -461,10 +467,10 @@ What the placed arm can't do is listed in [decisions.md, 2.1](decisions.md#21-ap
 - After a crash in the drawing it is off for one start only. A crash that repeats comes back every second start until the setting is turned off.
 - A game that closes for another reason within 300 frames of our first drawing also starts with it off.
 - A driver that goes down some frames after smoke or screen effects are first made isn't noted.
-- A new swapchain isn't followed (planned, step 3.3).
-- A ghost can be a frame off while the camera turns: matrix and camera aren't taken together (planned, 3.3). By reading.
+- A new swapchain made at the very address of the old one isn't noticed. By reading.
+- After the game has made a new swapchain, our views of the old picture are let go of only in the next frame. Whether the game ever makes one, and minds that, isn't known.
+- If `ResizeBuffers1` can't be hooked, that is only logged, and a resize done that way may fail while something is drawn.
 - Effects are drawn after the nameplates and before the rest of the game's UI. If that moment is missed they go onto the screen itself. PR #108 reports that they cover the UI. In Game 5 the drunk screen didn't, either way: [decisions.md, 13](decisions.md#13-open-upstream-pull-requests). Not tried: upscaling, other resolutions.
-- Smoke whose part on the graphics card can't be made takes the whole renderer with it, ghosts included (planned, 3.3). By reading.
 
 ### State, copies, objects
 
@@ -498,7 +504,7 @@ What the placed arm can't do is listed in [decisions.md, 2.1](decisions.md#21-ap
 
 ### Planned, not done
 
-Of stages 3 to 7 only 3.1, 3.2 and 3.5 are on `main`. Of the faults found by reading, these wait there: the arm's own work on the thread pool, which unloading doesn't wait for (`ArmWork`, stage 4), a check for numbers gone wrong in the shared bone writers (3.6), and skins and models asked for over several frames in a crowd (3.7). The stages are described in `architecture.md`.
+Of stages 3 to 7 only 3.1, 3.2, 3.3 and 3.5 are on `main`. Of the faults found by reading, these wait there: the arm's own work on the thread pool, which unloading doesn't wait for (`ArmWork`, stage 4), a check for numbers gone wrong in the shared bone writers (3.6), and skins and models asked for over several frames in a crowd (3.7). The stages are described in `architecture.md`.
 
 ## Every other commit
 
@@ -507,10 +513,11 @@ These change no behaviour. They are listed so that every commit of the refactor 
 | Kind | Commits |
 |---|---|
 | Step for the merge only | `c09b662`. The helpers `4fac0c4` and `b407c4a` and the merges `183b102`, `8755657` and `7997df4` are merge commits |
-| Moved or renamed | `9029b76` (`PackFolder.cs`), `860ce2c` and `f5d67a1` (`Plugin.cs` apart), `69ac20e` (`ShaftCollide.cs` is `SoftLog.cs`), `ef94366` (`WrapPi`), `d5d6948` (position and rotation hooks), `7e7d97e` (heartbeat's pace), `20771e8` (`Migrations`), `685a63e` (who's who), `28b6c3a` (`SharedClimax`), `620b76e` (`GameHooks`, `RenderOrder`), `56d9357` (`HandForTheirs`, out of `TryPlanHands`), `e7d8442` (`SoundEngine`, `SoundOutput`'s parts, `SoundClips`, `SoundReverb`, `AudioSessions`) |
-| Put right before anybody used it | `205c700` (`SoundClips.Known` didn't know clips read when asked for) |
+| Moved or renamed | `9029b76` (`PackFolder.cs`), `860ce2c` and `f5d67a1` (`Plugin.cs` apart), `69ac20e` (`ShaftCollide.cs` is `SoftLog.cs`), `ef94366` (`WrapPi`), `d5d6948` (position and rotation hooks), `7e7d97e` (heartbeat's pace), `20771e8` (`Migrations`), `685a63e` (who's who), `28b6c3a` (`SharedClimax`), `620b76e` (`GameHooks`, `RenderOrder`), `56d9357` (`HandForTheirs`, out of `TryPlanHands`), `e7d8442` (`SoundEngine`, `SoundOutput`'s parts, `SoundClips`, `SoundReverb`, `AudioSessions`), `0ba9726` (`Overlay`, `NativeGhostGpu`) |
+| A new way inside, nothing meant to be seen | `53d648c` (the slots of `Overlay`) |
+| Put right before anybody used it | `205c700` (`SoundClips.Known` didn't know clips read when asked for), `4578582` (hooks made again on another device kept the last one's drawing; a renderer still being made at that moment was waited for in the frame) |
 | Access and names only | `88ee0a3` (internal in place of private), `9992aa7` (`Globals.cs`) |
 | Comments only | `26851cd` |
 | Follow-up without a change in behaviour | `8a68b4d` (a wrong reason taken out of `StopAll`), `bc65ca7` (rows of `StopAll` that `ByAddress` made needless) |
 | Tests and checks | `cd2f2c2`, `c6037b1` (Structure, `run.ps1`), `b9bfdbd`, `691513d` (Contracts), `3b428c4` (Gone), `dc3782b` (address-keyed fields), `002d72f`, `bffbd96` (Garbage), `c4f2c2b` (a race in a FilesAhead check that failed once in a while), `701df35` (Garbage counts 194 parts; 187 was written down, so up to seven could have dropped out unseen), `ce84dee` (195, with the support log's step) |
-| Limits in `tests/Structure/limits.txt` | `5f49583`, `7888df2`, `2960f60`, `2e71d38`, `e084251`, `7628086`, `72ed3ec`, `8c50a04`, `7c9a68b`, `8d60f98`, `39f1389`, `0015eae` (up by one, for the statuses), `19ae5eb` (partial files up by one, for the support log) |
+| Limits in `tests/Structure/limits.txt` | `5f49583`, `7888df2`, `2960f60`, `2e71d38`, `e084251`, `7628086`, `72ed3ec`, `8c50a04`, `7c9a68b`, `8d60f98`, `39f1389`, `0015eae` (up by one, for the statuses), `19ae5eb` (partial files up by one, for the support log), `73b73be` |

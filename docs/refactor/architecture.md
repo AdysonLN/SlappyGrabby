@@ -1,6 +1,6 @@
-# Architecture after the refactor (stages 0 to 2, 3.1, 3.2 and 3.5)
+# Architecture after the refactor (stages 0 to 2, 3.1, 3.2, 3.3 and 3.5)
 
-This describes `main` at **205c700**. Where this text and the code differ, the code is right.
+This describes `main` at **4578582**. Where this text and the code differ, the code is right.
 
 Start with [README.md](README.md). Not repeated here: why ([decisions.md](decisions.md)), each fix ([fixes.md](fixes.md)), numbers ([performance.md](performance.md)), bringing a branch over and how to add things ([porting.md](porting.md)), the suites and game checks ([testing.md](testing.md)).
 
@@ -25,9 +25,9 @@ Contents:
 
 - Two lines of work were merged: Slappy at `e81d70f` and upstream 0.1.1885 at `4787f92`. Their merge base is `ab69290`.
 - Merge `7997df4` brings in the last upstream commit, which only changed `repo.json`. Stages 0 and 1 landed **before** that merge (`1163ef5` came in with `183b102`, `e81d70f` with `8755657`). To see the refactor's own work, compare with both `e81d70f` and `4787f92`, not with `7997df4` alone.
-- Stage 0 (one arm, contract tests, test runner, pose recording) and stage 1 (crash safety) are done. The steps of stage 2 (the shared owners below) have landed; part of them was looked at in the game, and nothing after `c4f2c2b` was ([testing.md, 8 and 9](testing.md#8-checked-in-the-game)). Of stage 3 three steps have landed: 3.1 (`GameHooks`), 3.2 (`Background`) and 3.5 (`SoundEngine`). The rest of it and stages 4 to 7 are planned: see [section 14](#14-planned-not-on-main-the-target-structure).
+- Stage 0 (one arm, contract tests, test runner, pose recording) and stage 1 (crash safety) are done. The steps of stage 2 (the shared owners below) have landed; part of them was looked at in the game, and nothing after `c4f2c2b` was ([testing.md, 8 and 9](testing.md#8-checked-in-the-game)). Of stage 3 four steps have landed: 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`) and 3.5 (`SoundEngine`). The rest of it and stages 4 to 7 are planned: see [section 14](#14-planned-not-on-main-the-target-structure).
 - Stage 2 was then read as a whole, from `7997df4` to `bffbd96`. No step was found to undo another. The five commits `102aab8` to `c4f2c2b` came out of that.
-- **`Plugin` is still one very large `partial class`**: 317 files, 2747 fields. The refactor so far gave it owners for the dangerous and shared things. It didn't yet split the features.
+- **`Plugin` is still one very large `partial class`**: 316 files, 2720 fields. The refactor so far gave it owners for the dangerous and shared things. It didn't yet split the features.
 - Most of stages 1 and 2 landed on the offline suites alone. `fixes.md` says per fix what was seen in the game.
 
 Work is done **in place**: a file becomes a class where it is, with the same file name and method order, so that a branch can still be compared. Moves and changes of behaviour are separate commits.
@@ -49,7 +49,8 @@ Work is done **in place**: a file becomes a class where it is, with the same fil
 | Have settings on disk now | `store.Flush()` | saving twice |
 | Add a one-time settings change | a named entry in `Migrations.Named` | a higher `Version` |
 | Hook a function | `GameHook<T>`: `Ready` when it's wanted, `Off` in a row of `Stops` | `Interop.HookFromAddress`, or a `Hook<T>?` field |
-| Draw in the game's picture | ask `GhostHostReady(now, PictureFor.…)` first | the renderer directly |
+| Draw in the game's picture | ask `GhostHostReady(now, PictureFor.…)` first, then `overlay.Show(layer, frame)` every frame and `overlay.Hide(layer)` at the end: see 5.7 | the renderer directly, or a field that the graphics hooks read |
+| Show the ghost of a hand | a `GhostKept`: `Capture`, then `Posed` | a mesh, a task and a "can't be made" of your own |
 | Make a character | `MakeCharacter(com)` | `CreateBattleCharacter` |
 | Take one away | `DeleteCloneIndex(index, address)` | `DeleteObjectByIndex` |
 | Take a loose weapon model away | `LooseAway` | `CleanupRender` and `Dtor` |
@@ -279,7 +280,7 @@ Each hook of ours is one `GameHook<T>`: the hook, the game's own function, wheth
 - **Unloading:** from the row `hooks made` on (`GameHooks.Close`) none is made any more. Each hook is still given back in its own row, because their order means something. `hooks left` gives back what is still there and logs its name. That should be none.
 - A detour may run before its hook is stored. `HookOriginal<T>` closes that gap: `Begin`, `Set`, `Fail`, `Wait`. `Wait` gives null on the thread that is making the hook. On another it waits, at most 2 s in all, then gives null and logs one line. Every detour needs an answer for null.
 - Ours goes in a guard. The game's original is called once, outside that guard.
-- Users: the bone update (`RenderOrder.cs`), the movement input (`WalkWithPair.cs`), two camera hooks (`PhoneCamera.cs`, `PhoneFlipCamera.cs`), set position and set rotation (`HoldHooksOn` in `HeldPlayers.cs`: both or neither), three graphics hooks (`HandPreviewNative.cs`).
+- Users: the bone update (`RenderOrder.cs`), the movement input (`WalkWithPair.cs`), two camera hooks (`PhoneCamera.cs`, `PhoneFlipCamera.cs`), set position and set rotation (`HoldHooksOn` in `HeldPlayers.cs`: both or neither), the graphics hooks (`Overlay.cs`: three, and a fourth where the swapchain has `ResizeBuffers1`).
 
 **Render order** (`RenderOrder.cs`, `OrderLooks.cs`; `e2fd464`, `b65a8cc`, `620b76e`). `RenderOrder` is a class of its own with the hooks on the bone update. It calls `OnRender` with the hook it is run by. If the bone update can't be hooked as we load, it is tried again from the tick (`KeepRenderOrder`). Customize+ must run after us. If it is seen running before us, another hook of ours is put on top. There are 12 of our hooks at most, the first included. It is looked at ten times, a second apart, again when a plugin changes, and otherwise once a minute. If the new one can't be put on, it is still known that Customize+ runs before us, and it is tried again.
 
@@ -301,7 +302,9 @@ It holds feature names only, never a character's name, and nothing is sent. At m
 
 ### 5.7 The drawing gate
 
-Files: `OverlayGate.cs`, `OverlaySwap.cs`, `HandPreviewNative.cs`. Commits `a231244`, `2fba1f8`, `1c3ccec`, `1ec35e3`.
+Files: `OverlayGate.cs`, `OverlaySwap.cs`, `Overlay.cs`, `OverlaySlots.cs`, `HandPreviewGpu.cs`, `GhostKept.cs`. Commits `a231244`, `2fba1f8`, `1c3ccec`, `1ec35e3`; step 3.3: `0ba9726` (move), `53d648c`, `dcf294e`, `3ca0ed4`, `41f3aaa`, `a0ab073`, `7a95bbd`, `85ee318`, `4578582`.
+
+**The gate.**
 
 Everything drawn in the game's picture first asks `GhostHostReady(now, PictureFor.…)`:
 
@@ -313,9 +316,30 @@ Everything drawn in the game's picture first asks `GhostHostReady(now, PictureFo
 
 - Setting `DrawInPicture` (on by default) turns all of it off.
 - After a trouble it rests 5 s. Four in a row (nothing drawn between them, none more than 10 minutes after the one before) turn it off **for the session**. One that waiting can't change turns it off at once. That never changes a setting. The settings offer "Try again".
-- Reading the depth and drawing on the screen, when they fail on their own, rest 30 s on their own.
+- Reading the depth, smoke, and drawing on the screen (pours, the drunk screen), when they fail on their own, rest 30 s on their own (`Looks`, `Smoke`, `Screen`). If the device itself is lost, all of the drawing is made anew.
 - If the game ended while our drawing code was running, or while drawing was still unproven (its first 300 frames), it stays off for the next start.
 - A failed renderer is disposed on a worker (`OverlaySwap`). One bad mesh is left out alone.
+
+**What is drawn, and the hooks.** `Overlay` is a class of its own, `Plugin` has one field for it, `overlay`. It is given the gate and three questions (is drawing on, is a preview on, is it being measured) and asks nothing else of `Plugin`.
+
+| Member | Does |
+|---|---|
+| `Show(layer, frame)`, `Hide(layer)`, `Has(layer)` | The game's thread: the newest moment of one `OverlayLayer`. Show it anew every frame: after 150 ms it counts as old and isn't drawn |
+| `Wanted` | Whether the hooks have anything to do. The one place that says so |
+| `Start()`, `Up` | The hooks made; whether they are there. Only `GhostHostReady` calls `Start` |
+| `Follow()` | Every frame (`DropUnusedNativeGhost`): goes along if the game has another swapchain or device |
+| `SeenThrough(matrix, eye)` | The camera of the next picture, for all that is shown |
+| `Seen`, `SeenWide`, `Wish`, `StopLooking()` | What was seen under the mouse, what is asked, and the end of asking |
+| `LastDraw`, `LastReached`, `Taken` | When a ghost was last drawn or tried; what it takes, for `Perf.cs` |
+
+- **Layers:** four ghosts by rank (`Handle`, `Prop`, `Lean`, `Preview`: the first that isn't old is drawn, alone), `Smoke`, `Pour`, `Mood` (the drunk screen) and `Surface` (nothing drawn: the depth is read, and only while a preview is on).
+- **A frame** is an `IOverlayFrame`: whole, never changed once shown, with the time and the camera it is seen through (`Through`, from `OverlayView()`, taken on the game's thread). One without a camera isn't drawn. The graphics hooks never read the game's camera.
+- What a window shows is drawn in the **next** picture. So at the end of the step `handle ghost` all fresh frames get that picture's camera (`SeenThroughNow`).
+- The scene's depth texture is held (`AddRef`) while it is drawn with. Between reading its address and taking hold of it there is still a moment in which it may go.
+- **Another swapchain** (`OverlayChain`: addresses that are compared, never read). The views of the old one are let go of. For another device the renderer is made anew. If its functions are others, the hooks are given back and made again, each set (`Hooks`) with the originals it was made for, so a call still in an old one goes on rightly. This is the only time hooks are taken off before unloading.
+- **`GhostKept`** makes the mesh of a hand, elbow, foot or knee once, off the frame, puts it on the bones, and remembers one that can't be made. Used by the preview, a pose's lit handle and the leaning hand. A prop's ghost comes from its file and has a task for each kind of prop (`RpGhost.cs`).
+
+**A new thing to draw:** one more `OverlayLayer`, a record that is an `IOverlayFrame`, a line in `Overlay.AtTargets` and one in `Overlay.Run`, with its own rest if it can fail alone. It must stand before `Surface`, and before `Smoke` only if it is a ghost.
 
 ### 5.8 Our own objects
 
@@ -497,7 +521,7 @@ This is the one list of rules; the other files point here. "Held by" names the t
 | # | Rule | Held by |
 |---|---|---|
 | 1 | No new field in `Plugin`. A new class keeps its fields private | `Structure` (`Plugin fields`, `used in other files`); private fields of other classes: reading only |
-| 2 | Dangerous calls only in their owner: hooks, characters, model clean-up, background work, the graphics host | `Structure` (`HookFromAddress` in `GameHooks.cs` only, `Task.Run` in `Background.cs` only), `OverlayGate` (graphics host); `CreateBattleCharacter`, `DeleteObjectByIndex`, `CleanupRender`, `Dtor` and threads made another way: reading only |
+| 2 | Dangerous calls only in their owner: hooks, characters, model clean-up, background work, the graphics host | `Structure` (`HookFromAddress` in `GameHooks.cs` only, `Task.Run` in `Background.cs` only), `OverlayGate` (`Overlay.Start`); `CreateBattleCharacter`, `DeleteObjectByIndex`, `CleanupRender`, `Dtor` and threads made another way: reading only |
 | 3 | No exception leaves a detour. The original runs exactly once, outside our guard | `FrameSteps` (render), `OverlayGate` (graphics), `Hooks` |
 | 4 | A stored address is read only through the getters, `ObjectAt` or after `Presence.Has`. What is kept by address is made with `ByAddress` | `Structure` (casts, `byaddress.txt`), `Presence`, `Gone` |
 | 5 | No game memory off the main thread. Tasks and the graphics hook get copies. A task that waits for the game's thread or a frame waits with `Background.Stopping` | Reading only |
@@ -524,13 +548,13 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 
 ### Structure and limits.txt
 
-`tests/Structure` reads the source and counts. **Numbers may only fall.** At the first count (`cd2f2c2`) and at `205c700`:
+`tests/Structure` reads the source and counts. **Numbers may only fall.** At the first count (`cd2f2c2`) and at `73b73be`:
 
 | Counted | First | Now |
 |---|---|---|
-| Fields of `Plugin` | 2909 | 2747 |
-| Fields of `Plugin` used in other files | 1036 | 1009 |
-| Partial files of `Plugin` | 320 | 317 |
+| Fields of `Plugin` | 2909 | 2720 |
+| Fields of `Plugin` used in other files | 1036 | 993 |
+| Partial files of `Plugin` | 320 | 316 |
 | Partial files in `source/Forward` | 0 | 0 |
 | `HookFromAddress` | 7 | 1 |
 | `HookFromAddress` outside `GameHooks.cs` | not counted | 0 |
@@ -651,6 +675,12 @@ Whole files, what was in `Plugin.cs`, and methods that are gone: [porting.md](po
 | `LeashActor.cs`: `lookFilesLock`, `leashTypeWritten`, `WriteCumSkeleton` | `WrittenFiles.cs`, `standInFiles`, `CumSkeleton` |
 | `HandPreviewNative.cs`: `ghostTroubles`, `nativeGhostRetryAt`, `ghostDrawProblem` | `OverlayGate.cs` |
 | `HandPreviewNative.cs`: swapping its renderer | `OverlaySwap.cs` |
+| `HandPreviewNative.cs`: `NativeGhostHost`, `nativeGhostHost` | Class `Overlay` in `Overlay.cs`, `overlay` |
+| `nativeGhostFrame`, `handleGhostFrame`, `rpGhostFrame`, `leanGhostFrame`, `smokeFrame`, `pourFrame`, `moodFrame`, `surfaceWish` | Layers of `overlay` (`OverlaySlots.cs`): `Show`, `Hide`, `Has` |
+| `GhostFrameNow`, `SmokeNow`, `PourNow`, `MoodNow`, `SurfaceWanted`, `OverlayLayers.First` | `OverlaySlots`: `Ghost`, `Fresh`, `Any` |
+| `surfaceSeen`, `surfaceWide` | `overlay.Seen`, `overlay.SeenWide` |
+| `previewSubmitTicks`, `previewSubmits`, `initTicks`, `firstDrawTicks`, `targetCalls`, `targetSampled`, `targetSampledTicks` | `overlay.Taken` |
+| `nativeSkinMesh`, `nativePlainMesh`, `handleMeshes`, `handleMeshWork`, `handleMeshNone`, `handleCapture`, `leanGhostMesh`, `leanGhostWork`, `leanGhostNone`, `leanGhostCapture` | Inside `GhostKept` |
 | `RenderOrder.cs`: `renderOrderAt` | `OrderLooks.cs` |
 | `RenderOrder.cs`: `Hooked` | `GameHooks` in `GameHooks.cs` |
 | `renderHook`, `renderHooks`, `renderAddress`, `renderBehind`, `renderLooks`, `renderOnAt`, `CustomizeBeforeUs` | Class `RenderOrder`, same file. `Plugin` has `renderOrder` |
@@ -698,6 +728,7 @@ Limits of the structure. Open bugs are in `fixes.md`.
 - `SupportLog.Now` and `ActionWatch.Now` are static, as `CrashNote.Now` is: a line can come from any thread and from classes that don't know `Plugin`.
 - Unloading can take up to 5 s longer when something in the background can't be cut short: 5.14 says what. How long it takes in the game wasn't measured since 3.2.
 - How long it takes to make the settings' text wasn't measured.
+- `Overlay`, `GhostKept` and the renderer (`NativeGhostGpu`) are classes of their own but still use types and static helpers nested in `Plugin`: `NativeGhostFrame`, `SmokeFrame`, `smokePictures`, `CaptureGhostSkin` and others. They ask nothing of the plugin's instance.
 
 ## 14. PLANNED, not on main: the target structure
 
@@ -710,7 +741,7 @@ A class uses its own layer and the ones below. `Plugin` makes them all and passe
 | Layer | Planned classes |
 |---|---|
 | 1 Base | `CrashNote`\*, `FrameSteps`\*, `GameHooks`\*, `Presence`\*, `OwnObjects`, `SettingsStore`\*, `Background`\* |
-| 2 Body | `Skeletons`\*, `SkinLibrary`, `Overlay`, `Arms`, `SoundEngine`\* |
+| 2 Body | `Skeletons`\*, `SkinLibrary`, `Overlay`\*, `Arms`, `SoundEngine`\* |
 | 3 Scene | The facts of the frame, in one place: who is with whom (`dpsNow` as `DpsLinks`, `kissStances`, `carryNow`, `oralNow`, `handsPosedNow`) |
 | 4 Features | `Holds`, `HandPoser` (one instance for the real hands, one for the ghost), `HandPreview`, then the others |
 | 5 Edges | `StateCodec`, `Consents`, `Pairs`, IPC, windows, commands, keys |
@@ -722,7 +753,7 @@ A class uses its own layer and the ones below. `Plugin` makes them all and passe
 
 | Stage | Planned |
 |---|---|
-| 3 Owners | 3.1 `GameHooks` (landed), 3.2 `Background` (landed), 3.3 `Overlay`, 3.4 `OwnObjects`, 3.5 `SoundEngine` (landed), 3.6 `Skeletons`, 3.7 `SkinLibrary` |
+| 3 Owners | 3.1 `GameHooks` (landed), 3.2 `Background` (landed), 3.3 `Overlay` (landed), 3.4 `OwnObjects`, 3.5 `SoundEngine` (landed), 3.6 `Skeletons`, 3.7 `SkinLibrary` |
 | 4 Hands and preview | 4.1 `Arms`, 4.2 `ApplyHandSet` cut up in place, 4.3 no shared scratch `Contact`, 4.4 `HandPoser`, 4.5 `Holds` and the parts of `HandHold` (its kinds stay flags), 4.6 `HandPreview`, grabbing, one owner of the mouse |
 | 5 Facts and sync | `Scene`, the state going out, the state coming in, `Consents` |
 | 6 Features | One at a time: 6.1 fight, undressing, toys, animation sync, perf; 6.2 stand-ins and fluids; 6.3 movement, companions, leash; 6.4 props; 6.5 soft parts, DPS, climax; 6.6 kiss, carry, phone; 6.7 GPose; 6.8 signs |
