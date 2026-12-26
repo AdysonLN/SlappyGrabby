@@ -10,37 +10,6 @@ using static GrabbySlappy.KeptSyncBytes;
 
 namespace GrabbySlappy;
 
-/// <summary>A pair's whole set as it came - each page's looks and pieces - and how much is in it.</summary>
-internal sealed class KeptSyncSet {
-    public int Version;
-    public ushort Race;
-    public float EyeLeft, EyeRight;
-    public uint Territory;                         // (the zone it came in)
-    public double CameAt;                          // (this screen's clock: its first page came - what lands after can't be in it)
-    public (string[] Looks, byte[] Data)[] Pages = Array.Empty<(string[], byte[])>();
-    public List<(Vector3, Vector3, float, int)> BlobsAre = new(), StrandsAre = new();   // (each piece of it: KeptSyncPiece)
-    public int Blobs => BlobsAre.Count;
-    public int Strands => StrandsAre.Count;
-}
-
-/// <summary>(UI, by pair) their pages as they come in, the last whole set and whom it was handed over for - and
-/// how often they've asked for yours, and you for theirs.</summary>
-internal sealed class KeptSyncIn {
-    public int Version, Pages;
-    public uint Territory;
-    public readonly Dictionary<int, (string[] Looks, byte[] Data)> Got = new();
-    public KeptSyncSet? Done;
-    public nint HandedTo;
-    public int HandedVersion;
-    public uint HandedOwner;                       // (whose body here it was handed over for - their game id)
-    public int CleanSeen = -1;                     // (how often they've cleaned themselves, as last seen)
-    public double FirstAt;                         // (this screen's clock: the first page of the one coming in)
-    public int Theirs;                             // (the set they say they have now - 0: they don't say)
-    public int Unreadable;                         // (a set of theirs that didn't read here: not asked for)
-    public int AskSeen = -1, Asks, AskedFor;
-    public DateTime WantSince;
-}
-
 // Kept cum on a pair, the same for everyone: what's on your own body, as your screen shows it, goes to your pairs - each
 // piece by where it sits on your body at rest (the same in any outfit - CumKeep.cs), its size and way, whose colour it is,
 // and how shut your eyes are by it - and what's on them is shown here as they sent it, in place of what this screen worked
@@ -140,6 +109,37 @@ internal sealed class KeptFluidSync {
     private readonly HashSet<string> keptSyncSeen = new();
 
     // ---------------------------------------------------------------- theirs
+
+    /// <summary>A pair's whole set as it came - each page's looks and pieces - and how much is in it.</summary>
+    private sealed class KeptSyncSet {
+        public int Version;
+        public ushort Race;
+        public float EyeLeft, EyeRight;
+        public uint Territory;                         // (the zone it came in)
+        public double CameAt;                          // (this screen's clock: its first page came - what lands after can't be in it)
+        public (string[] Looks, byte[] Data)[] Pages = Array.Empty<(string[], byte[])>();
+        public List<(Vector3, Vector3, float, int)> BlobsAre = new(), StrandsAre = new();   // (each piece of it: KeptSyncPiece)
+        public int Blobs => BlobsAre.Count;
+        public int Strands => StrandsAre.Count;
+    }
+
+    /// <summary>(UI, by pair) their pages as they come in, the last whole set and whom it was handed over for - and
+    /// how often they've asked for yours, and you for theirs.</summary>
+    private sealed class KeptSyncIn {
+        public int Version, Pages;
+        public uint Territory;
+        public readonly Dictionary<int, (string[] Looks, byte[] Data)> Got = new();
+        public KeptSyncSet? Done;
+        public nint HandedTo;
+        public int HandedVersion;
+        public uint HandedOwner;                       // (whose body here it was handed over for - their game id)
+        public int CleanSeen = -1;                     // (how often they've cleaned themselves, as last seen)
+        public double FirstAt;                         // (this screen's clock: the first page of the one coming in)
+        public int Theirs;                             // (the set they say they have now - 0: they don't say)
+        public int Unreadable;                         // (a set of theirs that didn't read here: not asked for)
+        public int AskSeen = -1, Asks, AskedFor;
+        public DateTime WantSince;
+    }
 
     private readonly Dictionary<string, KeptSyncIn> keptSyncIn = new();
 

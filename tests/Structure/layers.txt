@@ -415,8 +415,6 @@
   KeptStore
   KeptStrand
   KeptSyncBytes
-  KeptSyncIn
-  KeptSyncSet
   Keys
   Knots
   Lean
@@ -946,8 +944,6 @@ plain data, handed from one to another:
   KeptPiece
   KeptPoint
   KeptStrand
-  KeptSyncIn
-  KeptSyncSet
   KissStance
   MeasuredNeeds
   NpcLook
