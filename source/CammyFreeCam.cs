@@ -17,6 +17,11 @@ internal sealed class CammyFreeCam(Func<double> time) {
 
     /// <summary>On, and not locked (taking your movement keys). (Read from Cammy itself, if loaded.)</summary>
     private bool TakingKeys() {
+        // (reloaded or updated: the one found is the old one, gone from the loaded but still in memory)
+        if(enabled != null && time() - lookedAt >= 10) {
+            lookedAt = time();
+            if(!AssemblyLoadContext.All.Contains(AssemblyLoadContext.GetLoadContext(enabled.Module.Assembly))) (enabled, missing) = (null, false);
+        }
         if(enabled == null) {
             // (looked for now and then - Cammy may load after us)
             if(missing && time() - lookedAt < 10) return false;

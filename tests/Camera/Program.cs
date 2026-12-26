@@ -9,7 +9,7 @@ using GameCamera = FFXIVClientStructs.FFXIV.Client.Game.Camera;
 
 namespace GrabbySlappy.Tests;
 
-// What's read of the game's camera and written to it (source/GameCamera.cs, CameraZoom.cs, CameraWay.cs), and your head hidden in first person
+// What's read of the game's camera and written to it (source/GameCamera.cs, CameraZoom.cs, CameraWay.cs), Cammy's free cam (CammyFreeCam.cs: FreeCam.cs here), and your head hidden in first person
 // (PovHead.cs, HiddenHead.cs: Head.cs here): the built GrabbySlappy.dll outside the game (tests/Contracts/Headless.cs), on cameras made up here.
 //   dotnet run            today's Debug build
 //   dotnet run -- <dll>   another one: only the head, which one from before it was a class has too
@@ -31,6 +31,7 @@ internal static unsafe partial class Program {
             Held();
             PutBack();
             Way();
+            FreeCam();
         }
         Head();
         Console.WriteLine(failed == 0 ? "all ok" : $"{failed} failed");
