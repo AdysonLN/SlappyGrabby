@@ -124,7 +124,7 @@ internal static unsafe partial class Program {
         return Dressed(one.Address, body, hung, on);
     }
     private static nint Dressed(nint who, Place body, Place hung, short on) {
-        var draw = (CharacterBase*)NativeMemory.AllocZeroed((nuint)sizeof(CharacterBase));
+        var draw = (CharacterBase*)NativeMemory.AllocZeroed((nuint)sizeof(FFXIVClientStructs.FFXIV.Client.Graphics.Scene.Human));   // (a whole one: race and body are read past the end of a CharacterBase, and what lay there made a Lalafell of somebody now and then)
         var table = (SceneObject.ObjectVirtualTable*)NativeMemory.AllocZeroed((nuint)sizeof(CharacterBase.CharacterBaseVirtualTable));
         *(nint*)&table->GetObjectType = (nint)(delegate* unmanaged<nint, uint>)&IsCharacter;
         *(nint*)&((CharacterBase.CharacterBaseVirtualTable*)table)->GetModelType = (nint)(delegate* unmanaged<nint, uint>)&IsHuman;
