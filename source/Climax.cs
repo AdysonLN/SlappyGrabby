@@ -6,7 +6,6 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
-using GameObjectStruct = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
 
 namespace GrabbySlappy;
 
@@ -746,30 +745,14 @@ public sealed partial class Plugin {
             for(var a = 0; a < slots.Count; a++) {
                 var slot = slots[a];
                 usedSlots.Add(slot);
-                WantLeashActor(me, slot, look);
-                var actor = LeashActorOf(me, slot);
-                if(actor == 0) continue;
-                var pose = MinionPose(actor, out var skeleton);
-                if(pose == null || skeleton == null) continue;
-                var ready = StandInChecked(me, slot);
-                if(((GameObjectStruct*)actor)->DrawObject is var shown && shown != null) {
-                    if(shown->IsVisible != ready) shown->IsVisible = ready;
-                    var model = (FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase*)shown;
-                    var fade = CumSolidOf(look);
-                    if(MathF.Abs(model->GetTransparency() - fade) > 0.005f) model->SetTransparency(fade);
-                }
-                PlaceStandIn(actor, skeleton, standFrom, 2f);
-                var root = skeleton->Transform;
-                var standAt = (Vector3)root.Position;
-                var toModel = Quaternion.Inverse(root.Rotation);
-                var standScale = MathF.Max(root.Scale.Y, 0.01f);
+                if(!StandInFor(me, slot, look, standFrom, 2f, CumSolidOf(look), out var stand)) continue;
                 for(var k = 0; k < ShotPerStandIn; k++) {
                     var i = a * ShotPerStandIn + k;
-                    if(i >= blobs.Count) { PutShotBone(pose, k, standAt, toModel, standScale, standFrom, Quaternion.Identity, new Vector3(0.0001f)); continue; }
+                    if(i >= blobs.Count) { PutShotBone(stand, k, standFrom, Quaternion.Identity, new Vector3(0.0001f)); continue; }
                     PieceBone(blobs[i], out var centre, out var turn, out var stretch);
-                    PutShotBone(pose, k, standAt, toModel, standScale, centre, turn, stretch);
+                    PutShotBone(stand, k, centre, turn, stretch);
                 }
-                DrawStrandTubes(me, pose, standAt, toModel, standScale, strands, a * StrandTubes, now, standFrom);
+                DrawStrandTubes(me, stand, strands, a * StrandTubes, now, standFrom);
             }
         }
         ReleaseLiveSlots(usedSlots);

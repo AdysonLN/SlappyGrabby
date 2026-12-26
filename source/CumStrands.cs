@@ -1,8 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
-using FFXIVClientStructs.Havok.Animation.Rig;
-using GameObjectStruct = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
 
 namespace GrabbySlappy;
 
@@ -231,12 +229,11 @@ public sealed partial class Plugin {
 
     /// <summary>(The bone update) these strands (from <paramref name="first"/> on - six of them) onto a stand-in's tubes:
     /// each bone on its point, turned along the strand; the tubes with none folded away at <paramref name="foldAt"/>.</summary>
-    private unsafe void DrawStrandTubes(nint me, FFXIVClientStructs.Havok.Animation.Rig.hkaPose* pose, Vector3 standAt, Quaternion toModel, float standScale,
-                                        List<CumStrand> strands, int first, double now, Vector3 foldAt) {
+    private void DrawStrandTubes(nint me, in StandInFrame stand, List<CumStrand> strands, int first, double now, Vector3 foldAt) {
         for(var tube = 0; tube < StrandTubes; tube++) {
             var index = first + tube;
             var s = index < strands.Count ? strands[index] : null;
-            if(s == null || !s.On) { for(var k = 0; k < StrandPoints; k++) PutTubeBone(pose, StrandBoneBase + tube * 5 + k, StrandModelSpacing, standAt, toModel, standScale, foldAt, Quaternion.Identity, 0.0001f, k); continue; }
+            if(s == null || !s.On) { for(var k = 0; k < StrandPoints; k++) PutTubeBone(stand, StrandBoneBase + tube * 5 + k, StrandModelSpacing, foldAt, Quaternion.Identity, 0.0001f, k); continue; }
             ShooterTip(s.From != 0 ? s.From : me, me, out var tip, out var tipDir);
             var age = now - s.Born;
             var fade = age > 9 ? Math.Max(0f, 1f - (float)(age - 9) / 2f) : 1f;
@@ -245,7 +242,7 @@ public sealed partial class Plugin {
             for(var i = 0; i < s.Count; i++) if(s.P[i].State != 0) last = i;
             for(var k = 0; k < StrandPoints; k++) {
                 var bone = tube * 5 + k;
-                if(last < 0) { PutTubeBone(pose, StrandBoneBase + bone, StrandModelSpacing, standAt, toModel, standScale, tip, Quaternion.Identity, 0.0001f, k); continue; }
+                if(last < 0) { PutTubeBone(stand, StrandBoneBase + bone, StrandModelSpacing, tip, Quaternion.Identity, 0.0001f, k); continue; }
                 var i = Math.Min(k, last);
                 var p = s.P[i];
                 var isOut = k <= last;
@@ -262,7 +259,7 @@ public sealed partial class Plugin {
                 var across = Vector3.Cross(up, along);
                 var turn = Quaternion.CreateFromRotationMatrix(new Matrix4x4(across.X, across.Y, across.Z, 0, up.X, up.Y, up.Z, 0, along.X, along.Y, along.Z, 0, 0, 0, 0, 1));
                 var grow = isOut ? MathF.Max(p.Width * fade, 0.0001f) : 0.0001f;
-                PutTubeBone(pose, StrandBoneBase + bone, StrandModelSpacing, standAt, toModel, standScale, p.At, turn, grow, k);
+                PutTubeBone(stand, StrandBoneBase + bone, StrandModelSpacing, p.At, turn, grow, k);
             }
         }
     }
