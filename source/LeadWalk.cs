@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using Dalamud.Game.ClientState.Objects.SubKinds;
 using FFXIVClientStructs.FFXIV.Client.Game.Control;
 using FFXIVClientStructs.FFXIV.Client.Game.Object;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
@@ -548,6 +549,16 @@ internal sealed partial class Leading(Settings config, Holds holds, HoldPoses ho
             if(companions.FromTeleport(who)) { l.Origin = l.At; l.StartRotation = l.Facing; }
         }
         tailLedNow = tailLed;
+        KeepLeashedApart(self, holding, dt);
+        ReleaseUnheld(holding, following);
+        BreakIfStuck(dt);
+        RetakeHands();
+        companions.ClearCopyTries(holding, following);
+        UpdateHeldIdle(holding, present);
+        StepLed(dt);
+    }
+
+    private void KeepLeashedApart(IPlayerCharacter self, HashSet<nint> holding, float dt) {
         // the ones on your leashes: apart from each other - each pair pushed apart, half each (a while to settle, not
         // snapped - two in the very same spot go their own leash's way)
         if(leashLines.Count > 1) {
@@ -568,12 +579,6 @@ internal sealed partial class Leading(Settings config, Holds holds, HoldPoses ho
                         on[j].L.At -= push;
                     }
         }
-        ReleaseUnheld(holding, following);
-        BreakIfStuck(dt);
-        RetakeHands();
-        companions.ClearCopyTries(holding, following);
-        UpdateHeldIdle(holding, present);
-        StepLed(dt);
     }
 
     private void ReleaseUnheld(HashSet<nint> holding, HashSet<nint> following) {
