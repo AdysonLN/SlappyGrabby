@@ -40,5 +40,5 @@ public sealed partial class Plugin {
         actor != 0 && (((GameCharacter*)actor)->GameObject.ObjectKind == ObjectKind.Pc || IsHumanizedPet(actor));
 
     /// <summary>We're leading it - placed by us, or held standing.</summary>
-    private bool LedByUs(nint actor) => held.ContainsKey(actor) || idled.ContainsKey(actor);
+    private bool LedByUs(nint actor) => Holds(actor) || idled.ContainsKey(actor);
 }

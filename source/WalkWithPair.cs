@@ -396,10 +396,14 @@ public sealed partial class Plugin {
     private unsafe Vector3? LeaderReallyAt(nint owner) {
         var real = PairOfCopy(owner) is var r and not 0 ? r : owner;
         if(real == 0 || !ObjectAlive(real)) return null;
-        lock(heldLock) if(held.TryGetValue(real, out var h)) return h.ServerAt;
+        if(ServerSpot(real) is { } held) return held;
         var at = (Vector3)((GameObjectStruct*)real)->Position;
         return float.IsFinite(at.X) && float.IsFinite(at.Y) && float.IsFinite(at.Z) ? at : null;
     }
+
+    /// <summary>Where a pair says they really are (sent while they follow someone). Null: they don't, or not lately.</summary>
+    private Vector3? SaysWhere(nint who) =>
+        RemoteFor(who) is { SaysAt: { } says } remote && (DateTime.UtcNow - remote.SaysAtTime).TotalSeconds < 2 ? says : null;
 
     private bool VanillaFollowOn => config.VanillaFollow && IsDev();
     private bool LeashPlaceNowOn => config.LeashPlaceNow && IsDev();
@@ -758,7 +762,7 @@ public sealed partial class Plugin {
         l.External = true;
         l.Releasing = false;
         // (their copy gone - let go of in a lead swap, a zone, Mare redrawing them: made again)
-        var hasCopy = held.ContainsKey(realLeader);
+        var hasCopy = Holds(realLeader);
         foreach(var c in npcClones) if(c.Original == realLeader) { hasCopy = true; break; }
         if(!hasCopy && DateTime.UtcNow > copyRetryAt) {
             copyRetryAt = DateTime.UtcNow.AddSeconds(1);

@@ -20,8 +20,9 @@ public sealed partial class Plugin {
     private readonly GameHook<SetPositionDelegate> setPositionHook = new("set position");
     private readonly GameHook<SetRotationDelegate> setRotationHook = new("set rotation");
     private readonly Dictionary<nint, HeldOne> held = new();
-    // (the game calls its set position / rotation on its own thread - our windows run on another: who's held is only
-    // looked at / changed under this lock, or the dictionary breaks mid-change and the game crashes)
+    // (who's held is only changed on the frame's own thread. The game's set position / rotation ought to come on it too, and
+    // Presence.OnThread tells when they don't. Till that has stayed quiet while somebody was held: under this lock, or the
+    // dictionary could break mid-change and the game crash)
     private readonly object heldLock = new();
     private bool heldWriting;        // (our own placing / turning: let through)
 
@@ -33,11 +34,16 @@ public sealed partial class Plugin {
         return $",\"me\":[{R(self.Position.X)},{R(self.Position.Y)},{R(self.Position.Z)}]";
     }
 
-    /// <summary>Where a held one really is: what they say (sent while they follow), else what the game would have had.</summary>
-    private Vector3 HeldTrueSpot(nint real, HeldOne h) {
-        if(RemoteFor(real) is { SaysAt: { } says } remote && (DateTime.UtcNow - remote.SaysAtTime).TotalSeconds < 2) return says;
-        return h.ServerAt;
+    /// <summary>Held on your screen: placed by us.</summary>
+    private bool Holds(nint real) => held.ContainsKey(real);
+
+    /// <summary>Where the game would have a held one: where the server says. Null: not held.</summary>
+    private Vector3? ServerSpot(nint real) {
+        lock(heldLock) return held.TryGetValue(real, out var h) ? h.ServerAt : null;
     }
+
+    /// <summary>Where a held one really is: what they say (sent while they follow), else what the game would have had. Null: not held.</summary>
+    private Vector3? TrueSpot(nint real) => ServerSpot(real) is { } server ? SaysWhere(real) ?? server : null;
 
     /// <summary>Hold another player's real character on your screen (we place and turn them from now).</summary>
     private unsafe bool HoldReal(nint real) {
@@ -53,9 +59,9 @@ public sealed partial class Plugin {
     private unsafe void LetGoReal(nint real) {
         HeldOne? h;
         lock(heldLock) if(!held.Remove(real, out h)) return;
-        if(ObjectAlive(real)) {
+        if(Presence.Has(real)) {
             var obj = (GameObjectStruct*)real;
-            var to = HeldTrueSpot(real, h);
+            var to = SaysWhere(real) ?? h.ServerAt;
             setPositionHook.Original?.Invoke(obj, to.X, to.Y, to.Z);
             setRotationHook.Original?.Invoke(obj, h.ServerFacing);
         }
@@ -125,7 +131,7 @@ public sealed partial class Plugin {
         KeyValuePair<nint, HeldOne>[] now;
         lock(heldLock) { if(held.Count == 0) return; now = new KeyValuePair<nint, HeldOne>[held.Count]; ((ICollection<KeyValuePair<nint, HeldOne>>)held).CopyTo(now, 0); }
         foreach(var (real, h) in now) {
-            if(!ObjectAlive(real)) continue;   // (gone this frame - TidyHeld lets go of them on the UI's side)
+            if(!Presence.Has(real)) continue;   // (gone this frame - TidyHeld lets go of them on the UI's side)
             var obj = (GameObjectStruct*)real;
             if(obj->Rotation != h.Facing) obj->Rotation = h.Facing;
             var model = (FFXIVClientStructs.FFXIV.Client.Graphics.Scene.Object*)obj->DrawObject;
@@ -137,7 +143,7 @@ public sealed partial class Plugin {
     private void TidyHeld() {
         if(held.Count == 0) return;
         List<nint>? gone = null;
-        foreach(var real in held.Keys) if(!ObjectAlive(real) || !led.ContainsKey(real)) (gone ??= new()).Add(real);
+        foreach(var real in held.Keys) if(!Presence.Has(real) || !led.ContainsKey(real)) (gone ??= new()).Add(real);
         if(gone != null) foreach(var real in gone) LetGoReal(real);
     }
 

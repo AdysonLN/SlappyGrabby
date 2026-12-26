@@ -111,7 +111,7 @@ public sealed partial class Plugin {
         l.Watch = true;
         l.External = true;
         l.Releasing = false;
-        var hasCopy = held.ContainsKey(real);
+        var hasCopy = Holds(real);
         foreach(var c in npcClones) if(c.Original == real) { hasCopy = true; break; }
         if(!hasCopy && DateTime.UtcNow > l.WatchRetryAt) {
             l.WatchRetryAt = DateTime.UtcNow.AddSeconds(1);

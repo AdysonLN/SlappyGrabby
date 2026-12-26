@@ -759,7 +759,7 @@ public sealed partial class Plugin {
 
     /// <summary>A paired player (sync) - they follow you for real.</summary>
     /// <summary>Walked along with your own walking animation: a pair - or (test) a player who isn't, held by us.</summary>
-    private bool WalksLikePair(nint actor) => IsPair(actor) || LocalOne(actor) || (StrangersTest && held.ContainsKey(actor)) || (IsHumanizedPet(actor) && LedByUs(actor));
+    private bool WalksLikePair(nint actor) => IsPair(actor) || LocalOne(actor) || (StrangersTest && Holds(actor)) || (IsHumanizedPet(actor) && LedByUs(actor));
 
     private bool IsPair(nint actor) {
         if(PairOfCopy(actor) is var real and not 0) actor = real;   // (a pair's copy: who it's a copy of)
@@ -794,7 +794,7 @@ public sealed partial class Plugin {
                 HideReal(pairCopy, l.At);
             }
             // (a held real one: where the server has them is what they go back to)
-            if(held.TryGetValue(who, out var heldOne)) l.Origin = HeldTrueSpot(who, heldOne);
+            if(TrueSpot(who) is { } theirs) l.Origin = theirs;
             // (an actor of your own, let go of: it stays where it is, facing as it does - nowhere to go back to)
             if(LocalOne(who) && l.Releasing && l.UsePosition) { l.Origin = l.At; l.StartRotation = l.Facing; }
             var real = l.UsePosition ? l.Origin : (Vector3)obj->Position;
