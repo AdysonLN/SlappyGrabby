@@ -200,15 +200,17 @@ internal static class Restarts {
             for(var i = 0; i < 10; i++) Frame(h);
             Looks(h, "Put", One(h), Read());
         }, [.. put, .. off, .. put]);
-        Case("...taken off, and once more: nothing left to take", h => Actor(h), h => { var one = One(h); Looks(h, "Off", one); Looks(h, "Off", one); asked.Add(Left(one)); }, [.. off, "nothing left"]);
+        Case("...taken off, and once more: nothing left to take", h => Actor(h), h => { var one = One(h); Looks(h, "Off", one); Looks(h, "Off", one); asked.Add(Left(one)); }, [.. off, "forget Slappy Actor", "nothing left"]);
         Case("...off with none on: nobody's asked", h => Actor(h, look: false), h => { Looks(h, "Off", One(h)); asked.Add(Left(One(h))); }, "nothing left");
         Case("...Customize+ not saying whose sizes are whose after it took them: taken off with the look all the same", h => { sizesUnsaid = true; Actor(h, look: false); }, h => {
             Looks(h, "Put", One(h), Read());
             for(var i = 0; i < 10; i++) Frame(h);
             Looks(h, "Off", One(h));
-        }, [.. put, .. off]);
+        }, [.. put, .. off, "forget Slappy Actor"]);
         Case("an actor sent away: its look with it, and what Glamourer kept for its name", h => Actor(h), h => h.Call("ActorRemove", inSlot[10]), [.. off, "forget Slappy Actor"]);
         Case("...all of them, turned off", h => Actor(h), h => h.Call("ActorsRemoveAll"), [.. off, "forget Slappy Actor"]);
+
+        Case("...gone by itself, another zone: the same", h => Actor(h), _ => inSlot[10] = 0, [.. off, "forget Slappy Actor"]);
 
         // ---- your animation
         Case("your animation set twice: your mods' files lent once over the other; let go twice: taken back once", Lender, h => {

@@ -99,8 +99,12 @@ internal sealed class ActorLooks(IReadOnlyList<ActorOne> actors, ActorAnimations
         return look;
     }
 
-    /// <summary>An actor let go of, or gone by itself: nothing left of its look. (None on it: nothing's asked.)</summary>
-    internal void Off(ActorOne actor) => TakeOff(actor);
+    /// <summary>An actor let go of, or gone by itself: nothing left of its look, nor of what Glamourer keeps for its name. (None on it: nothing's asked.)</summary>
+    internal void Off(ActorOne actor) {
+        if(actor.Look == null) return;
+        TakeOff(actor);
+        glamourer.Forget(actor.Name);
+    }
 
     /// <summary>Its look taken off again: its sizes gone - and, once an actor let go of before this is gone too, its collection, with your
     /// animation mods lent to it, and its files.</summary>

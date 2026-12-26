@@ -312,14 +312,13 @@ public sealed partial class Plugin {
         othersSwing.TryRemove(actor.Address, out _);
         ownObjects.LetGo(actor.Own);
         actorLooks.Off(actor);
-        actorLooks.Forget(actor.Name);
         actors.Remove(actor);
         ActorsChanged();
     }
 
     /// <summary>(The plugin going or turned off, logged out) every actor gone, and what their looks took with them.</summary>
     private void ActorsRemoveAll() {
-        foreach(var actor in actors.ToArray()) { ownObjects.LetGo(actor.Own); actorLooks.Off(actor); actorLooks.Forget(actor.Name); }
+        foreach(var actor in actors.ToArray()) { ownObjects.LetGo(actor.Own); actorLooks.Off(actor); }
         actors.Clear();
         ActorsChanged();
     }
