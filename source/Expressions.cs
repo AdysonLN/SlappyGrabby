@@ -98,7 +98,7 @@ internal sealed class HeldFaces(Scene scene, Dictionary<string, RemotePlayer> re
     /// taken over since (an emote, talking); let go of: the face put back to the game.</summary>
     /// <param name="mine">Yours is worn: the phone's up, or the window that writes faces down is open (FaceCapture.cs).</param>
     internal unsafe void Apply(bool mine) {
-        var wanted = new Dictionary<nint, (ushort Id, int Plays)>();
+        using var lentWanted = Spare.Map(out Dictionary<nint, (ushort Id, int Plays)> wanted);
         if(SelfActor() is { } self && mine && myFace != 0) wanted[self.Address] = (myFace, myFacePlays);
         foreach(var remote in remotes.Values)
             if(remote.Owner != 0 && remote.PhoneUp && remote.Face != 0 && Presence.Has(remote.Owner)) wanted[remote.Owner] = (remote.Face, remote.FacePlays);
@@ -109,7 +109,8 @@ internal sealed class HeldFaces(Scene scene, Dictionary<string, RemotePlayer> re
                 // (mouth to mouth: the one who's kissed puckers up too)
                 if(k.Vertex == KissLink.Lips && !wanted.ContainsKey(k.Target) && Presence.Has(k.Target)) wanted[k.Target] = (kissFace, 0);
             }
-        foreach(var who in new List<nint>(faceHolds.Keys)) {
+        using var lentHeld = Spare.List(faceHolds.Keys, out var held);
+        foreach(var who in held) {
             if(wanted.ContainsKey(who)) continue;
             // (let go: the face slot cleared - the game's own face back)
             if(Presence.Has(who) && ((GameObjectStruct*)who)->ObjectKind == FFXIVClientStructs.FFXIV.Client.Game.Object.ObjectKind.Pc) {
@@ -135,8 +136,9 @@ internal sealed class HeldFaces(Scene scene, Dictionary<string, RemotePlayer> re
             faceHolds.Remove(who);
         }
         // (straight faces put on to take a pucker off: let go of after half a second - the game's own face back)
-        if(faceResets.Count > 0)
-            foreach(var who in new List<nint>(faceResets.Keys)) {
+        if(faceResets.Count > 0) {
+            using var lentStraight = Spare.List(faceResets.Keys, out var straight);
+            foreach(var who in straight) {
                 if(wanted.ContainsKey(who) || !Presence.Has(who)) { faceResets.Remove(who); continue; }
                 var left = faceResets[who] - 1;
                 if(left > 0) { faceResets[who] = left; continue; }
@@ -147,6 +149,7 @@ internal sealed class HeldFaces(Scene scene, Dictionary<string, RemotePlayer> re
                 for(var s = 0; s < ids.Length; s++) if(ids[s] != 0 && ids[s] == neutralFace) seq->SetSlotTimeline((uint)s, 0);
                 seq->SetSlotTimeline(FaceSlot, 0);
             }
+        }
         foreach(var (who, (id, plays)) in wanted) {
             if(((GameObjectStruct*)who)->ObjectKind != FFXIVClientStructs.FFXIV.Client.Game.Object.ObjectKind.Pc) continue;
             var seq = &((GameCharacter*)who)->Timeline.TimelineSequencer;
