@@ -18,7 +18,7 @@ public sealed partial class Plugin {
         private double fadeStart = -1;
         private string? pendingReset;
         private readonly Dictionary<int,bool> detailChanges = new();
-        private bool savePending, dpsUnavailable;
+        private bool savePending, dpsUnavailable, honorificRuns;
         private readonly ToySettings toySettings = new();
 
         internal void FlushChanges() {
@@ -234,7 +234,7 @@ public sealed partial class Plugin {
 
         private bool Content(Settings c) {
             var page = Current;
-            honorificRuns = plugin.PluginHere(Honorific).State == PluginState.Running;
+            honorificRuns = plugin.honorificTitle.Running;
             var searching = search.Length != 0;
             var results = searching || modified || page == Page.Favorites;
             var changed = false;
@@ -348,6 +348,7 @@ public sealed partial class Plugin {
             var disabled = !c.Enabled && o.Page is not (Page.General or Page.Interface or Page.Notifications or Page.Stats or Page.Dependencies or Page.Diagnostics)
                 || !c.Enabled && o.Id is "InGpose" or "InDuty";
             var reason = disabled ? "Enable the plugin in General." : o.Requires?.Invoke(c);
+            if(!disabled && o.Page == Page.Honorific && !honorificRuns) reason = "Needs the Honorific plugin. See Dependencies.";
             if(o.Page == Page.DPS && dpsUnavailable) reason = "DPS is unavailable for this character.";
             var top = ImGui.GetCursorScreenPos();
             var width = ImGui.GetContentRegionAvail().X;
@@ -463,7 +464,8 @@ public sealed partial class Plugin {
             switch(o.Id) {
                 case "Layers": return Undress(c);
                 case "Devices": return toySettings.DrawToys(c, plugin.ownToys, UiScale, UiToggle);
-                case "HonorificStats": return HonorificEditor(c);
+                case "HonorificStats": return HonorificEditor(c, plugin.honorificTitle, ref showAdultStats,
+                    PageColour(Page.Walking), PageColour(Page.DPS), statNumbers.AsSpan(^TitleStats.Length));
                 case "Stats":
                     if(search.Length != 0 || modified || Current == Page.Favorites)
                         if(ToolButton("Open in separate window",FontAwesomeIcon.ExternalLinkAlt,ImGui.GetContentRegionAvail().X,PageColour(Page.Stats))) OpenStats();

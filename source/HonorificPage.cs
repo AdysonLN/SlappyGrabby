@@ -9,24 +9,23 @@ namespace GrabbySlappy;
 
 public sealed partial class Plugin {
     internal sealed partial class OptionsWindow {
-        private static bool honorificRuns;   // (as last looked: Content)
-        private static string? HonorificRequired(Settings c) => honorificRuns ? null : "Needs the Honorific plugin. See Dependencies.";
-        private static string? TitleRequired(Settings c) => HonorificRequired(c) ?? (c.HonorificOn ? null : "Enable Show stats as your title.");
+        private static string? TitleRequired(Settings c) => c.HonorificOn ? null : "Enable Show stats as your title.";
         private static string? GradientRequired(Settings c) => TitleRequired(c) ?? (c.HonorificSupporter ? null : "Enable Honorific supporter.");
         private static bool ShowsGradient(Settings c) => c.HonorificGlowKind == GlowGradient;
         private static bool ShowsTwoColours(Settings c) => ShowsGradient(c) && c.HonorificGradient < 0;
 
         /// <summary>The stats, each with its switch - and, on, its own message - under the title as it's now.</summary>
-        private bool HonorificEditor(Settings c) {
+        private static bool HonorificEditor(Settings c, HonorificTitle title, ref bool showAdultStats,
+            Vector4 sfw, Vector4 nsfw, Span<(int Value, string? Text)> numbers) {
             var changed = false;
             var width = ImGui.GetContentRegionAvail().X;
             var half = (width - ImGui.GetStyle().ItemSpacing.X) / 2;
-            TitlePreview(c, width);
+            TitlePreview(c, title, width);
             var adult = showAdultStats && !SelfLalafell;
             if(!SelfLalafell) {
-                if(ToolButton("SFW", FontAwesomeIcon.HandHoldingHeart, half, PageColour(Page.Walking), active: !adult)) showAdultStats = false;
+                if(ToolButton("SFW", FontAwesomeIcon.HandHoldingHeart, half, sfw, active: !adult)) showAdultStats = false;
                 ImGui.SameLine();
-                if(ToolButton("NSFW", FontAwesomeIcon.Fire, half, PageColour(Page.DPS), active: adult)) showAdultStats = true;
+                if(ToolButton("NSFW", FontAwesomeIcon.Fire, half, nsfw, active: adult)) showAdultStats = true;
             }
             // (a title goes out by whatever sync plugin there is, to people who've never had this one)
             if(adult) {
@@ -35,14 +34,14 @@ public sealed partial class Plugin {
                 ImGui.PopTextWrapPos();
             }
             for(var i = 0; i < TitleStats.Length; i++)
-                if(TitleStats[i].Adult == adult) changed |= TitleRow(c, i, width);
+                if(TitleStats[i].Adult == adult) changed |= TitleRow(c, title, i, width, ref numbers[i]);
             ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + width);
-            ImGui.TextColored(Secondary, "{count} is the stat's number.");
+            ImGui.TextColored(ImGui.GetStyle().Colors[(int)ImGuiCol.TextDisabled], "{count} is the stat's number.");
             ImGui.PopTextWrapPos();
             return changed;
         }
 
-        private bool TitleRow(Settings c, int which, float width) {
+        private static bool TitleRow(Settings c, HonorificTitle title, int which, float width, ref (int Value, string? Text) shown) {
             var changed = false;
             ref readonly var stat = ref TitleStats[which];
             var (icon, colour) = stat.Group switch {
@@ -73,22 +72,25 @@ public sealed partial class Plugin {
             // (the whole line turns it on and off, as a permission's)
             var clicked = ImGui.InvisibleButton("##on", new Vector2(width, head));
             var over = ImGui.IsItemHovered();
-            draw.AddRectFilled(top, top + size, ImGui.GetColorU32(Theme(over ? ImGuiCol.HeaderHovered : ImGuiCol.FrameBg) with { W = over ? 0.40f : 0.32f }), 0.35f * Em);
+            var colours = ImGui.GetStyle().Colors;
+            var secondary = colours[(int)ImGuiCol.TextDisabled];
+            var textColour = colours[(int)ImGuiCol.Text];
+            draw.AddRectFilled(top, top + size, ImGui.GetColorU32(colours[(int)(over ? ImGuiCol.HeaderHovered : ImGuiCol.FrameBg)] with { W = over ? 0.40f : 0.32f }), 0.35f * Em);
             if(on) draw.AddRectFilled(top, top + new Vector2(0.18f * Em, size.Y), ImGui.GetColorU32(colour), 0.35f * Em, ImDrawFlags.RoundCornersLeft);
             if(clicked) {
                 if(has == null) c.HonorificStats[stat.Key] = has = new HonorificStat();
                 has.On = !on;
-                if(has.On) plugin.honorificTitle.TitlePicked(which);
+                if(has.On) title.TitlePicked(which);
                 changed = true;
             }
             DrawToggleTrack("##on", has?.On == true, clicked, top + new Vector2(width - pad - ToggleWidth, pad), ToggleWidth, frame);
             if(over) PluginTip.Action(on ? "Turn it off" : "Show it as your title");
-            Look.IconText(draw, top + new Vector2(1.3f * Em, head / 2), icon, on || over ? colour : Vector4.Lerp(colour, Secondary, 0.5f), 1f);
+            Look.IconText(draw, top + new Vector2(1.3f * Em, head / 2), icon, on || over ? colour : Vector4.Lerp(colour, secondary, 0.5f), 1f);
             var line = (head - Em) / 2;
-            draw.AddText(top + new Vector2(left, line), ImGui.GetColorU32(on || over ? TextColour : Vector4.Lerp(TextColour, Secondary, 0.45f)), stat.Name);
-            var number = stat.Read(plugin.mainConfig);
-            var shown = StatNumber(statNumbers.Length - TitleStats.Length + which, number);
-            draw.AddText(top + new Vector2(width - 2 * pad - ToggleWidth - ImGui.CalcTextSize(shown).X, line), ImGui.GetColorU32(Secondary), shown);
+            draw.AddText(top + new Vector2(left, line), ImGui.GetColorU32(on || over ? textColour : Vector4.Lerp(textColour, secondary, 0.45f)), stat.Name);
+            var number = title.Count(stat);
+            if(shown.Text == null || shown.Value != number) shown = (number, number.ToString("N0"));
+            draw.AddText(top + new Vector2(width - 2 * pad - ToggleWidth - ImGui.CalcTextSize(shown.Text).X, line), ImGui.GetColorU32(secondary), shown.Text);
             if(on && has != null) {
                 var typed = has.Text ?? stat.Message;
                 var room = width - left - 2 * pad - frame;
@@ -96,13 +98,13 @@ public sealed partial class Plugin {
                 ImGui.SetNextItemWidth(room);
                 if(ImGui.InputTextWithHint("##message", stat.Message, ref typed, 96)) {
                     has.Text = typed == stat.Message ? null : typed;
-                    plugin.honorificTitle.TitleTyped(which);
+                    title.TitleTyped(which);
                 }
                 // (saved once it's typed, not at each letter)
                 changed |= ImGui.IsItemDeactivatedAfterEdit();
                 if(has.Text != null) {
                     ImGui.SetCursorScreenPos(top + new Vector2(width - pad - frame, head));
-                    if(IconButton("##back", FontAwesomeIcon.Redo, "Restore its own message")) { has.Text = null; changed = true; }
+                    if(ToolButton("##back", FontAwesomeIcon.Redo, frame, Look.Soft, iconOnly: true, hint: "Restore its own message")) { has.Text = null; changed = true; }
                 }
                 var (text, problem) = StatTitle.Made(typed, number);
                 var under = top + new Vector2(left, head + frame + 0.3f * Em);
@@ -111,8 +113,8 @@ public sealed partial class Plugin {
                     draw.AddText(under + new Vector2(1.4f * Em, 0), ImGui.GetColorU32(Look.Amber), problem);
                 } else {
                     var length = $"{text.Length} / {StatTitle.Longest}";
-                    draw.AddText(under, ImGui.GetColorU32(Secondary), text);
-                    draw.AddText(under + new Vector2(room - ImGui.CalcTextSize(length).X, 0), ImGui.GetColorU32(Secondary), length);
+                    draw.AddText(under, ImGui.GetColorU32(secondary), text);
+                    draw.AddText(under + new Vector2(room - ImGui.CalcTextSize(length).X, 0), ImGui.GetColorU32(secondary), length);
                 }
             }
             ImGui.PopID();
@@ -122,13 +124,13 @@ public sealed partial class Plugin {
         }
 
         /// <summary>What the last one shown says - or the first that's on.</summary>
-        private string PreviewText(Settings c) {
+        private static string PreviewText(Settings c, HonorificTitle title) {
             var text = string.Empty;
             foreach(ref readonly var stat in TitleStats) {
                 if(c.HonorificStats.GetValueOrDefault(stat.Key) is not { On: true } || stat.Adult && SelfLalafell) continue;
                 var last = stat.Key == c.HonorificLast;
                 if(!last && text.Length > 0) continue;
-                var made = StatTitle.Made(TitleMessage(c, stat), stat.Read(plugin.mainConfig)).Text;
+                var made = StatTitle.Made(TitleMessage(c, stat), title.Count(stat)).Text;
                 if(made.Length > 0) text = made;
                 if(last && made.Length > 0) break;
             }
@@ -136,24 +138,27 @@ public sealed partial class Plugin {
         }
 
         /// <summary>The title with the name, as it's on the plate: its colour, its glow - a gradient roughly as Honorific moves it.</summary>
-        private void TitlePreview(Settings c, float width) {
+        private static void TitlePreview(Settings c, HonorificTitle title, float width) {
             var size = new Vector2(width, 3.6f * Em);
             var at = ImGui.GetCursorScreenPos();
             var draw = ImGui.GetWindowDrawList();
-            var text = PreviewText(c);
-            draw.AddRectFilled(at, at + size, ImGui.GetColorU32(Theme(ImGuiCol.FrameBg) with { W = 0.32f }), 0.35f * Em);
+            var text = PreviewText(c, title);
+            var colours = ImGui.GetStyle().Colors;
+            var secondary = colours[(int)ImGuiCol.TextDisabled];
+            var textColour = colours[(int)ImGuiCol.Text];
+            draw.AddRectFilled(at, at + size, ImGui.GetColorU32(colours[(int)ImGuiCol.FrameBg] with { W = 0.32f }), 0.35f * Em);
             draw.PushClipRect(at, at + size, true);
             var high = at.Y + 0.6f * Em;
             var low = at.Y + 1.9f * Em;
             const string name = "Your name";
-            draw.AddText(new Vector2(at.X + (width - ImGui.CalcTextSize(name).X) / 2, text.Length > 0 && c.HonorificUnder ? high : low), ImGui.GetColorU32(Secondary), name);
+            draw.AddText(new Vector2(at.X + (width - ImGui.CalcTextSize(name).X) / 2, text.Length > 0 && c.HonorificUnder ? high : low), ImGui.GetColorU32(secondary), name);
             if(text.Length == 0) {
                 const string none = "Turn on a stat below.";
-                draw.AddText(new Vector2(at.X + (width - ImGui.CalcTextSize(none).X) / 2, high), ImGui.GetColorU32(TextColour), none);
+                draw.AddText(new Vector2(at.X + (width - ImGui.CalcTextSize(none).X) / 2, high), ImGui.GetColorU32(textColour), none);
             } else {
                 var gradient = ShowsGradient(c) && c.HonorificSupporter;
                 var spot = new Vector2(at.X + MathF.Max(0.6f * Em, (width - ImGui.CalcTextSize(text).X) / 2), c.HonorificUnder ? low : high);
-                var ink = c.HonorificColourOn ? new Vector4(c.HonorificColour, 1) : TextColour;
+                var ink = c.HonorificColourOn ? new Vector4(c.HonorificColour, 1) : textColour;
                 if(gradient) {
                     var x = spot;
                     for(var i = 0; i < text.Length; i++) {

@@ -235,7 +235,7 @@ public sealed partial class Plugin {
                 "Turning this off stops counting and keeps your existing statistics."),
             new(Page.Stats,"Activity","Stats","Interaction counts","","history counters reset stats statistics sfw nsfw",Kind:Control.Editor),
             Toggle(Page.Honorific,"Title","HonorificOn","Show stats as your title","Honorific shows the stats you pick on your nameplate.", "honorific nameplate stats statistics counter",c=>ref c.HonorificOn,
-                "", "Everyone synced with you can see it, by any sync plugin, even without Slappy & Grabby. It takes the place of your own Honorific title while it shows.", HonorificRequired),
+                "", "Everyone synced with you can see it, by any sync plugin, even without Slappy & Grabby. It takes the place of your own Honorific title while it shows."),
             new(Page.Honorific,"Title","HonorificAlways","When to show","Always gives each stat 10 seconds in turn.","honorific title trigger always rotate counter",c=>c.HonorificAlways ? 1 : 0,(c,v)=>c.HonorificAlways=v!=0,
                 Control.Choice,Requires:TitleRequired,Choices:new[]{"When a count goes up","Always, one after another"}),
             new(Page.Honorific,"Title","HonorificSeconds","Show for","Counted from the last time it went up.","honorific title trigger seconds time duration",c=>c.HonorificSeconds,(c,v)=>c.HonorificSeconds=(int)MathF.Round(v),
