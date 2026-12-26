@@ -134,7 +134,7 @@ public sealed partial class Plugin {
             new(Page.Keybinds,"Availability","Keys","Jobs","Choose which jobs can use shortcuts.", "hotkeys jobs conditions", Kind:Control.Jobs),
             new(Page.Keybinds,"Availability","KeybindHuds","HUD layouts","No selection allows every layout.", "hotkeys conditions hud", c=>c.KeybindHuds,(c,v)=>c.KeybindHuds=(int)v,Control.Huds),
             Toggle(Page.Keybinds,"Availability","KeybindNoWeapon","Require a sheathed weapon","Disable shortcuts when your weapon is drawn.","hotkeys",c=>ref c.KeybindNoWeapon),
-            Toggle(Page.Keybinds,"Availability","OverrideGameKeybinds","Override game keybinds","Keep assigned keys from triggering game actions.","modifier conflict shortcuts",c=>ref c.OverrideGameKeybinds,OverrideGameKeybindsTip),
+            Toggle(Page.Keybinds,"Availability","OverrideGameKeybinds","Override game keybinds","Keep assigned keys from triggering game actions.","modifier conflict shortcuts",c=>ref c.OverrideGameKeybinds,KeyConditions.OverrideGameKeybindsTip),
             Binding(KeyList.LeftHand,"Hands","Left hand","Use with the grab key."),
             Binding(KeyList.RightHand,"Hands","Right hand","Use with the grab key."),
             Binding(KeyList.Slide,"Hands","Slide","Move your hand or mouth along the skin."),

@@ -85,10 +85,10 @@ public sealed partial class Plugin {
                 new("stand-in kinds", standIns.KindsBack),   // (first: before the game's own update - StandIns.cs)
                 new("loose models", looseModels.UpdateLoose),   // (the props' models: LooseModels.cs)
                 new("phone mouse", phoneMouse.On),           // (the selfie's right mouse button kept from the game: put on from the window's own thread)
-                new("passed out keys", () => passedOut.KeysTick(!typingNow && GameInFront()), passedOut.KeysFailed),   // (out: they don't walk off in their sleep - RpPassOut.cs)
+                new("passed out keys", () => passedOut.KeysTick(!keys.Typing && GameInFront()), passedOut.KeysFailed),   // (out: they don't walk off in their sleep - RpPassOut.cs)
                 new("fight keys", FightKeysTick),            // (a fight's keys: read, and kept from the game, before it reads them)
                 new("photo key", photoKey.Tick),             // (the phone out: Space held - PhotoKey.cs)
-                new("combo keys", ComboKeysTick),            // (a key combo held: its key kept from the game - KeyCombos.cs)
+                new("combo keys", keys.ComboKeysTick),       // (a key combo held: its key kept from the game - KeyCombos.cs)
                 new("bone updates a frame", CheckBoneUpdatesPerFrame),
                 new("ipc changes", IpcGposeTick),
                 new("ask sync plugins", AskSyncPlugins, ForgetSyncPlugins),
@@ -458,23 +458,21 @@ public sealed partial class Plugin {
         lists.UiLast.Run();
     }
 
-    private void UpdateToys() => ownToys.Tick(new ToyInput(config.ToysOn && PanicKeyDown(config.ToysStopKey), CapturingKey != 0 || typingNow && !StopsWhileTyping(config.ToysStopKey, ModsDown()),
+    private void UpdateToys() => ownToys.Tick(new ToyInput(config.ToysOn && keys.PanicKeyDown(config.ToysStopKey), keys.Capturing != 0 || keys.Typing && !StopsWhileTyping(config.ToysStopKey, ModsDown()),
         remoteToyFelt, toyPosing.WandTicks, toyPosing.WandTaken, toyPosing.WandGiven));
 
     private void FrameStart() {
         perf.PerfFrame(perfWindow.IsOpen);
         var view = Dalamud.Bindings.ImGui.ImGui.GetMainViewport();
         Unseen.Screen(view.Pos, view.Size);
-        UpdateTyping();   // (typing in the chat box: only the toys' stop key)
-        keysOff = !KeysAllowedNow();
-        NoteCombos();
+        keys.FrameStart();
         KeepDevWindowsClosed();
         // (every window with the keybinds in it closed while it waited for a key: not waiting any more - or no key of ours
         // works. The options window (/slappy settings) and the introduction show them too, without the main window up)
         // (nor with one set where there's no window: the phone bar's aim key, the climax heart's right-click popup)
-        var setElsewhere = CapturingKey == 18 ? phoneUp && !GameGui.GameUiHidden
-            : CapturingKey is >= 19 and <= 21 && Dalamud.Bindings.ImGui.ImGui.GetFrameCount() - heartBindDrawnFrame <= 1;
-        if(CapturingKey != 0 && !setElsewhere && !settingsWindow.IsOpen && !optionsWindow.IsOpen && !introWindow.IsOpen) CancelCapture();
+        var setElsewhere = keys.Capturing == 18 ? phoneUp && !GameGui.GameUiHidden
+            : keys.Capturing is >= 19 and <= 21 && Dalamud.Bindings.ImGui.ImGui.GetFrameCount() - heartBindDrawnFrame <= 1;
+        if(keys.Capturing != 0 && !setElsewhere && !settingsWindow.IsOpen && !optionsWindow.IsOpen && !introWindow.IsOpen) keys.Cancel();
         UseMoreArmExamples(config.MoreArmExamples);
     }
 
@@ -543,7 +541,7 @@ public sealed partial class Plugin {
         var who = SelfActor()?.Address ?? 0;
         crouching.Whose(self.Address, who, Client.IsGPosing ? GposeSelfCopy()?.Address ?? 0 : 0);
         // (the wheel: taken from the game's window itself while the key's held - never the camera's then)
-        var held = CapturingKey == 0 && config.CrouchKey != 0 && ComboDown(config.CrouchKey);
+        var held = keys.Capturing == 0 && config.CrouchKey != 0 && keys.Down(config.CrouchKey);
         phoneMouse.WheelForCrouch(held);
         var notches = phoneMouse.TakeCrouchWheel();
         if(!held) notches = 0f;

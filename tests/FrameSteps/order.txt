@@ -3,10 +3,10 @@
 Tick | stand-in kinds | standIns.KindsBack
 Tick | loose models | looseModels.UpdateLoose
 Tick | phone mouse | phoneMouse.On
-Tick | passed out keys | () => passedOut.KeysTick(! typingNow && GameInFront()) | passedOut.KeysFailed
+Tick | passed out keys | () => passedOut.KeysTick(! keys.Typing && GameInFront()) | passedOut.KeysFailed
 Tick | fight keys | FightKeysTick
 Tick | photo key | photoKey.Tick
-Tick | combo keys | ComboKeysTick
+Tick | combo keys | keys.ComboKeysTick
 Tick | bone updates a frame | CheckBoneUpdatesPerFrame
 Tick | ipc changes | IpcGposeTick
 Tick | ask sync plugins | AskSyncPlugins | ForgetSyncPlugins

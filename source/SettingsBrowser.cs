@@ -73,7 +73,7 @@ public sealed partial class Plugin {
 
         private void DrawSettings() {
             var c = plugin.config;
-            if(plugin.CapturingKey != 0 || plugin.CaptureMouseGuard > 0) plugin.settingsWindow.UpdateKeyCapture(c);
+            if(plugin.keys.Capturing != 0 || plugin.keys.CaptureMouseGuard > 0) plugin.settingsWindow.UpdateKeyCapture(c);
             var changed = false;
             var frame = ImGui.GetFrameHeight();
             var gap = ImGui.GetStyle().ItemSpacing.X;

@@ -413,6 +413,7 @@
   KeptPoint
   KeptStore
   KeptStrand
+  Keys
   Knots
   Lean
   Leaning
@@ -794,6 +795,7 @@
   PhoneButtons
   PhonePoseBar
   PickList
+  KeyConditions
   KnotRows
   Look
   PluginTip
@@ -835,8 +837,6 @@
   IpcFields.cs
   IpcGpose.cs
   IpcLive.cs
-  KeyCombos.cs
-  KeyConditions.cs
   KnownCodes.cs
   LeashWindow.cs
   OnlineCount.cs

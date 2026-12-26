@@ -144,7 +144,7 @@ public sealed partial class Plugin {
 
     /// <summary>The let go key: every hand lets go, nobody led, no walking with anyone - and pairs holding yours let go too.</summary>
     private void UpdateLetGoKey() {
-        var down = config.LetGoKey != 0 && CapturingKey == 0 && ComboDown(config.LetGoKey);
+        var down = config.LetGoKey != 0 && keys.Capturing == 0 && keys.Down(config.LetGoKey);
         var pressed = down && !letGoWas;
         letGoWas = down;
         if(pressed) LetGoOfEverything("let go key");

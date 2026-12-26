@@ -9,7 +9,7 @@ public sealed partial class Plugin {
     private void UpdateCommandKeys() {
         // Keep track even while typing or with keys off. A key still held afterwards isn't a new press.
         bool Pressed(int combo, ref bool was) {
-            var down = CapturingKey == 0 && ComboHeld(combo, phoneAimClaim);
+            var down = keys.Capturing == 0 && keys.Held(combo);
             var pressed = down && !was;
             was = down;
             return pressed;
@@ -21,7 +21,7 @@ public sealed partial class Plugin {
         var cumPressed = Pressed(config.CumKey, ref cumKeyWas);
         var cumAimPressed = Pressed(config.CumAimKey, ref cumAimKeyWas);
         var tailDragPressed = Pressed(config.TailDragKey, ref tailDragKeyWas);
-        if(typingNow || keysOff || !config.Enabled || Objects.LocalPlayer == null) return;
+        if(keys.Typing || !keys.Allowed || !config.Enabled || Objects.LocalPlayer == null) return;
         if(climaxPressed) ClimaxCommand();
         if(cumPressed) CumCommand();
         if(cumAimPressed) CumAimCommand();

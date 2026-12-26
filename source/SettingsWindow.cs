@@ -187,7 +187,7 @@ public sealed partial class Plugin {
             }
             // (a key being set from a button's right-click: caught here, the keybinds tab not open - and a mouse button just
             // set let go of: till then no key's button takes a click)
-            if(plugin.CapturingKey != 0 || plugin.CaptureMouseGuard > 0) UpdateKeyCapture(config);
+            if(plugin.keys.Capturing != 0 || plugin.keys.CaptureMouseGuard > 0) UpdateKeyCapture(config);
 
             if(!MainLayout.Valid(config.SectionOrder)) config.SectionOrder = MainLayout.Default();
             if(draftOrder != null) changed |= EditBar(layout);
@@ -661,7 +661,7 @@ public sealed partial class Plugin {
                     var heading = target == null ? t.Label : $"{t.Label} - Target: {target.Name.TextValue}";
                     var detail = waiting ? "Waiting for a response.\n" + t.Tip : missing ? "Select a target first.\n" + t.Tip : t.Tip;
                     var menu = binding == null ? "Command" : "Keybind and command";
-                    if(key != 0) PluginTip.Show(heading, detail, (t.Label, "LMB"), ("Keybind", Plugin.ComboLabel(key)), (menu, "RMB"));
+                    if(key != 0) PluginTip.Show(heading, detail, (t.Label, "LMB"), ("Keybind", ComboLabel(key)), (menu, "RMB"));
                     else PluginTip.Show(heading, detail, (t.Label, "LMB"), (menu, "RMB"));
                 }
                 BindPopup(t.Id, t.Label, binding, TileCommand(t.Id));
@@ -821,7 +821,7 @@ public sealed partial class Plugin {
             var (name, command) = which switch { 20 => ("Cum", CommandTable.Text(Verb.Cum)), 21 => ("Aimed cum", CommandTable.Text(Verb.Aim)), _ => ("Climax", CommandTable.Text(Verb.Climax)) };
             ImGui.TextColored(Soft, name);
             ImGui.Separator();
-            if(plugin.CapturingKey != 0 || plugin.CaptureMouseGuard > 0) UpdateKeyCapture(config);
+            if(plugin.keys.Capturing != 0 || plugin.keys.CaptureMouseGuard > 0) UpdateKeyCapture(config);
             if(ImGui.BeginTable("##heartbindtable", 4, ImGuiTableFlags.SizingFixedFit)) {
                 ImGui.TableSetupColumn("what", ImGuiTableColumnFlags.WidthFixed, 70 * Scale);
                 ImGui.TableSetupColumn("key", ImGuiTableColumnFlags.WidthFixed, 170 * Scale);
@@ -1133,19 +1133,19 @@ public sealed partial class Plugin {
         internal void UpdateKeyCapture(Settings config) {
             if(keysDrawnFrame == ImGui.GetFrameCount()) return;
             keysDrawnFrame = ImGui.GetFrameCount();
-            plugin.CaptureGuardTick();
-            if(plugin.CapturingKey != 0) CaptureKey(config);
+            plugin.keys.CaptureGuardTick();
+            if(plugin.keys.Capturing != 0) CaptureKey(config);
         }
 
         private readonly Dictionary<int,(int Combo, string Label)> bindingLabels = new();
 
         internal void BindingButton(int which, int key, float width) {
-            var capturing = plugin.CapturingKey == which;
+            var capturing = plugin.keys.Capturing == which;
             if(!bindingLabels.TryGetValue(which,out var cached) || cached.Combo != key)
-                bindingLabels[which] = cached = (key, Plugin.ComboLabel(key) + $"###Key{which}");
-            var shown = capturing ? (capturingSoFar != 0 ? Plugin.ComboLabel(capturingSoFar) + " + ..." : "Press keys... (Esc: cancel)") + $"###Key{which}" : cached.Label;
-            if(ImGui.Button(shown, new Vector2(width, 0)) && plugin.CaptureMouseGuard <= 0)
-                plugin.CapturingKey = capturing ? 0 : which;
+                bindingLabels[which] = cached = (key, ComboLabel(key) + $"###Key{which}");
+            var shown = capturing ? (capturingSoFar != 0 ? ComboLabel(capturingSoFar) + " + ..." : "Press keys... (Esc: cancel)") + $"###Key{which}" : cached.Label;
+            if(ImGui.Button(shown, new Vector2(width, 0)) && plugin.keys.CaptureMouseGuard <= 0)
+                plugin.keys.Capture(capturing ? 0 : which);
         }
 
         internal bool DrawKeys(Settings config) {
@@ -1173,7 +1173,7 @@ public sealed partial class Plugin {
                 }
                 ImGui.Spacing();
             }
-            changed |= plugin.DrawKeyConditions(Scale);
+            changed |= plugin.keyConditions.DrawKeyConditions(Scale);
             bool Group(string title, string id) {
                 ImGui.Spacing();
                 ImGui.TextColored(new Vector4(0.95f, 0.55f, 0.85f, 1f), title);
@@ -1267,7 +1267,7 @@ public sealed partial class Plugin {
                 ImGui.TextUnformatted("+");
                 ImGui.SameLine();
                 ImGui.BeginDisabled();
-                ImGui.Button((binding.With == Extra.Wheel ? "Scroll Wheel" : Plugin.ComboLabel(config.LeftHandKey)) + $"###with{which}", new Vector2(-1, 0));
+                ImGui.Button((binding.With == Extra.Wheel ? "Scroll Wheel" : ComboLabel(config.LeftHandKey)) + $"###with{which}", new Vector2(-1, 0));
                 ImGui.EndDisabled();
             }
             ImGui.TableNextColumn();
@@ -1295,16 +1295,16 @@ public sealed partial class Plugin {
         }
 
         private void CaptureKey(Settings config) {
-            var (done, cancelled, combo) = plugin.CaptureCombo();
+            var (done, cancelled, combo) = plugin.keys.CaptureCombo();
             capturingSoFar = combo;
             if(!done) return;
-            var which = plugin.CapturingKey;
-            plugin.CapturingKey = 0;
+            var which = plugin.keys.Capturing;
+            plugin.keys.Capture(0);
             capturingSoFar = 0;
             if(cancelled) return;
             var binding = KeyList.For(which);
             binding.Field(config) = combo;
-            if(binding == KeyList.ToyMotion) plugin.NoteCombos();
+            if(binding == KeyList.ToyMotion) plugin.keys.NoteCombos();
             plugin.Save();
         }
 

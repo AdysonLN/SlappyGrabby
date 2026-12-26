@@ -68,7 +68,7 @@ public sealed partial class Plugin {
         One(() => TimelineKey(0));
         One(() => sweeps.SweepTimelines());
         One(() => heldFaces.All());
-        One(() => KeyJobs());
+        One(keyConditions.Warm);
         One(LoadWearables);
         One(() => { if(mainConfig.Cages.Exists(c => c.On)) Cages.Warm(); });   // (the English names: read only for a cage)
         One(phoneCollision.Find);   // (not a table: where the phone turns the camera's collision off)

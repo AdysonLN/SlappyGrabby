@@ -109,18 +109,18 @@ public sealed partial class Plugin {
     /// hotbars don't fire); knocked down or staggered, the movement keys too.</summary>
     private void FightKeysTick() {
         if(!FightTakesKeys || !config.Enabled) { fightBlockKey = false; Array.Clear(fightKeyWas); return; }
-        if(typingNow || !GameInFront()) { fightBlockKey = false; return; }
+        if(keys.Typing || !GameInFront()) { fightBlockKey = false; return; }
         try {
             for(var i = 0; i < FightKeys.Length; i++) {
                 var down = (GetAsyncKeyState((int)FightKeys[i]) & 0x8000) != 0;
                 if(down && !fightKeyWas[i]) fightKeyPressed[i] = true;
                 fightKeyWas[i] = down;
                 if(i == FightBlock) fightBlockKey = down;
-                if(Keys.IsVirtualKeyValid(FightKeys[i]) && Keys[FightKeys[i]]) Keys[FightKeys[i]] = false;
+                if(Services.Keys.IsVirtualKeyValid(FightKeys[i]) && Services.Keys[FightKeys[i]]) Services.Keys[FightKeys[i]] = false;
             }
             if(FightCantAct)
                 foreach(var key in FightMoveKeys)
-                    if(Keys.IsVirtualKeyValid(key) && Keys[key]) Keys[key] = false;
+                    if(Services.Keys.IsVirtualKeyValid(key) && Services.Keys[key]) Services.Keys[key] = false;
         } catch(Exception ex) {
             Log.Warning($"[fight] keys: {ex}");
         }
