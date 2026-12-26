@@ -34,7 +34,7 @@ Start with [README.md](README.md). Timings and memory numbers: [performance.md](
 | .NET 10 SDK | `Structure` and `FrameSteps` read the source with the compiler that comes with it |
 | PowerShell 7 | For `tests/run.ps1` |
 | Dalamud's dev files | `%appdata%\XIVLauncher\addon\Hooks\dev\`, or where the variable `DALAMUD_HOME` points |
-| The submodules | `git submodule update --init --recursive`: `Ape` at `6b96f6c`, `Aftertouch` at `ca58f0c` |
+| The submodules | `git submodule update --init --recursive`: `Ape` at `ee9eb54`, `Aftertouch` at `ca58f0c` |
 | The untracked assets | See below |
 
 The game doesn't have to run, and isn't touched.

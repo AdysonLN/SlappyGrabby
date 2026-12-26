@@ -152,6 +152,7 @@ Game 2 also resized the window and went in and out of GPose with a preview and s
 
 | Seen | Cause | Fix | Commit | Sure |
 |---|---|---|---|---|
+| A placed hand could end about 29 degrees off with its forearm rolled the other way, for as long as it was held | APE's `ArmPlacer` kept the side a roll near a half turn was on even when the other side could have the roll asked for. The first frames of a hold decided it | A side is only kept while the other can't have it either. An arm begun on the wrong side goes round once, in about half a second | Ape `ee9eb54` | Test: Ape.Tests `elbowtests`. Seen in the game before, not checked there since |
 | Three different arm solvers took turns, depending on the kind of hold, the body and a setting | They had grown beside each other | APE poses every arm. On measured skin its solver works on the meshes (`ArmHold.cs`, `HandGrasp.cs`, `ArmTold.cs`), otherwise `ArmPlacer` works from the skeleton alone (`PosedArm.cs`). What APE can't do yet is under [known limits](#arms) | `064c834` | Test: ArmReach. Game 2: a hand held on a copy and on an actor. Other holds were not judged there |
 | An arm could be written with a number gone wrong | No check at one place | Checked at the three places that write an arm (`WriteArm`, `BendArm`, `WriteArmBones`). The arm stays as the game animated it | `064c834` | Test: ArmReach |
 | After one bad frame an arm hung as animated until the hold was let go | The hold kept its eased values, and one that is no number stays none | They start afresh | `7f139fd` | Reading |

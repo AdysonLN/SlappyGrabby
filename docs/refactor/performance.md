@@ -29,7 +29,7 @@ Words used here:
 |---|---|---|
 | What | `ArmSolver`, `ArmSlide`, `ArmWay`, `ArmEase`, `ArmFlow`, `ArmLean`, `ArmToward` in the submodule `Ape`; used by `source/ArmHold.cs` | pull request 96, upstream d4ec561 |
 | Final state measured | Slappy 37b5aec with Ape 4adf1a2 | the "off" side of the switch "New arm movement", added by ece6623 |
-| On `main` now | the only live arm. `Ape` is at 6b96f6c, one commit after 4adf1a2 (elbow drag, arms placed from the skeleton) | not built. Source in `backup/old-arm/Pr96`. Last commit where it ran: tag `old-arm-last` (03bfa75) |
+| On `main` now | the only live arm. `Ape` is at ee9eb54: after 4adf1a2 came the elbow drag with arms placed from the skeleton (6b96f6c) and the side a roll past a half turn is kept on | not built. Source in `backup/old-arm/Pr96`. Last commit where it ran: tag `old-arm-last` (03bfa75) |
 
 The numbers cover **hands resting on measured skin** (`ArmHold.cs`). They don't cover the holds that go through `PlaceArm`
 (`PosedArm.cs`): grips, breasts, butt, tail, ears, hair, holding hands, slaps, GPose, anyone without a measured mesh. 064c834 moved
