@@ -11,8 +11,10 @@ namespace GrabbySlappy;
 internal sealed partial class Arms {
     /// <summary>How far up an arm is: a clock from 0 to 1 that sets off and turns back softly.</summary>
     internal sealed class ArmRise {
-        public float At;
+        public float At { get; private set; }
         private float speed;
+        /// <summary>That far up at once: it goes by another's clock, or comes in the place of something that was up.</summary>
+        public void To(float at) => At = at;
         public void Step(float dt, bool up, float takes) {
             speed += ((up ? 1 : -1) / takes - speed) * (1 - MathF.Exp(-dt * 11));
             At += speed * dt;

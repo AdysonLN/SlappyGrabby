@@ -14,9 +14,27 @@ namespace GrabbySlappy;
 internal sealed partial class Arms {
     /// <summary>What an arm for a put hand keeps from frame to frame: left alone for a while, it starts afresh.</summary>
     internal sealed class PutArm {
-        public readonly ArmPlaceState State = new();
-        public int Side, Frame = -100;
-        public bool Placed;   // (the last one asked for was: false, and the arm's as it was)
+        private readonly ArmPlaceState state = new();
+        private int side, frame = -100;
+        /// <summary>The last one asked for was: false, and the arm's as it was.</summary>
+        public bool Placed { get; private set; }
+        /// <summary>One's asked for, and not placed yet; ...and what came of it.</summary>
+        public void Asked() => Placed = false;
+        public void Came(bool placed) => Placed = placed;
+
+        /// <summary>The next one starts afresh, however soon it's asked for.</summary>
+        public void Afresh() => frame = -100;
+
+        /// <summary>What it had is forgotten: the elbow goes straight where it's asked, not at its own pace.</summary>
+        public void Reset() => state.Reset();
+
+        /// <summary>What this frame's goes on from, and the seconds since the last.</summary>
+        public ArmPlaceState Next(int of, out float seconds) {
+            if(renderFrame - frame is < 0 or > 5 || side != of) state.Reset();
+            seconds = frame == renderFrame ? 0 : lastDt;
+            (frame, side) = (renderFrame, of);
+            return state;
+        }
     }
 
     internal static PutArm PutArmOf(Dictionary<nint, PutArm> kept, nint actor) {
@@ -79,14 +97,12 @@ internal sealed partial class Arms {
 
     /// <summary>...the hand turned so (model space).</summary>
     internal static unsafe (float Swing, Vector2 Room) PlaceArm(Body body, hkaPose* pose, int side, Vector3 wrist, Quaternion hand, Vector3 elbowWay, float swing, PutArm keep, HashSet<int> touched) {
-        keep.Placed = false;
+        keep.Asked();
         if(ArmBonesOf(body, pose, side) is not { } arm || !ReadArm(pose, arm, out var now, out var collar)) return default;
-        if(renderFrame - keep.Frame is < 0 or > 5 || keep.Side != side) keep.State.Reset();
-        var seconds = keep.Frame == renderFrame ? 0 : lastDt;
-        (keep.Frame, keep.Side) = (renderFrame, side);
         const float rad = MathF.PI / 180;
-        var placed = ArmPlacer.Solve(arm, HangOf(now, collar), new ArmAsked(wrist, hand, elbowWay, swing / rad), keep.State, seconds);
-        keep.Placed = WriteArm(body, pose, arm, placed, touched);
+        var state = keep.Next(side, out var seconds);
+        var placed = ArmPlacer.Solve(arm, HangOf(now, collar), new ArmAsked(wrist, hand, elbowWay, swing / rad), state, seconds);
+        keep.Came(WriteArm(body, pose, arm, placed, touched));
         return !keep.Placed ? default : (placed.Swing * rad, new Vector2(placed.Room.In, placed.Room.Out) * rad);
     }
 

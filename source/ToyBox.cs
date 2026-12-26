@@ -474,7 +474,10 @@ public sealed partial class Plugin {
                     {
                         toyboxRuns[(actor, toy.Side)] = run = new ToyboxRun();
                         // (in the place of a prop: the arm's up already)
-                        if(rpArms.TryGetValue((actor, toy.Side), out var had) && had.Frame >= renderFrame - 2 && had.Hold != null) (run.Rise.At, run.From, run.Over) = (had.Weight, (had.WristOwn, RpFrame(had.Fingers, had.Palm)), 0);
+                        if(rpArms.TryGetValue((actor, toy.Side), out var had) && had.Frame >= renderFrame - 2 && had.Hold != null) {
+                            run.Rise.To(had.Weight);
+                            (run.From, run.Over) = ((had.WristOwn, RpFrame(had.Fingers, had.Palm)), 0);
+                        }
                     }
                     (run.Last, run.Mine, run.Leaving) = (toy, mine, false);
                     try {
@@ -533,7 +536,7 @@ public sealed partial class Plugin {
         if(pose == null || pose->ModelInSync == 0) return false;
         // (the phone in this hand: no toy in it)
         var onPhone = mine ? phoneUp : RemoteFor(actor)?.PhoneUp == true;
-        if(onPhone && side == PhoneSideOf(actor)) { run.Rise.At = 0; return false; }
+        if(onPhone && side == PhoneSideOf(actor)) { run.Rise.To(0); return false; }
         var body = HandBody(actor);
         var s = SideName[side];
         int upper = BoneIndex(body, pose, Sided.Bone("j_ude_a_", s)), fore = BoneIndex(body, pose, Sided.Bone("j_ude_b_", s)), hand = BoneIndex(body, pose, Sided.Bone("j_te_", s));

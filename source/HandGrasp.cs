@@ -230,7 +230,7 @@ internal sealed partial class Arms {
     internal sealed class ToldGrasp {
         public const int Count = 23;   // the five choices, the fingers in, five fingers' two bends, the hand's turn, its point; round a shaft one more: the share they were told at
         private readonly float[] n;
-        public readonly GraspTold Value;
+        public GraspTold Value { get; }
 
         private ToldGrasp(float[] numbers) {
             n = numbers;

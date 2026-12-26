@@ -517,7 +517,7 @@ public sealed partial class Plugin {
         public void Step(float dt, bool lowering, bool other = false) {
             var first = Weight == 0;
             // (one with a pair: both of them by the same clock)
-            if(Choice.Duo != null) { Weight = Math.Clamp(Weight + dt * (lowering ? -3.4f : 2.35f), 0, 1); Rise.At = Weight; }
+            if(Choice.Duo != null) { Weight = Math.Clamp(Weight + dt * (lowering ? -3.4f : 2.35f), 0, 1); Rise.To(Weight); }
             else {
                 // (down for another sign: quicker)
                 Rise.Step(dt, !lowering, lowering ? other ? .30f : .50f : .54f);

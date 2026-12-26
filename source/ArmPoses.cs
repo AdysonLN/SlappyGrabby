@@ -61,7 +61,8 @@ internal sealed partial class Arms {
 
     private static readonly ArmExample[] ArmExamplesAll = System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Concat(ArmExamples, ArmExamplesSolved));
     /// <summary>The worked-out examples used too (the settings' "More elbow examples") - off: only the posed ones.</summary>
-    internal static bool MoreArmExamples = true;
+    internal static void UseMoreArmExamples(bool on) => moreArmExamples = on;
+    private static bool moreArmExamples = true;
 
     /// <summary>The elbow's way (round the shoulder-to-wrist line, model space) the examples give for a reach this way
     /// (<paramref name="reach"/>: shoulder to wrist) - the nearest few, blended; and how sure (0: no example near).
@@ -69,7 +70,7 @@ internal sealed partial class Arms {
     internal static Vector3 ArmExamplePole(Vector3 reach, int side, bool self, out float sure) {
         sure = 0;
         if(reach.LengthSquared() < 1e-8f) return Vector3.Zero;
-        var examples = MoreArmExamples ? ArmExamplesAll : ArmExamples;
+        var examples = moreArmExamples ? ArmExamplesAll : ArmExamples;
         var mirror = side == 0 ? new Vector3(1, 1, 1) : new Vector3(-1, 1, 1);
         var way = Vector3.Normalize(reach * mirror);
         // (the three nearest by angle)

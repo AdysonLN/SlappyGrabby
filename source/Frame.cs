@@ -387,7 +387,7 @@ public sealed partial class Plugin {
         var setElsewhere = CapturingKey == 18 ? phoneUp && !GameGui.GameUiHidden
             : CapturingKey is >= 19 and <= 21 && Dalamud.Bindings.ImGui.ImGui.GetFrameCount() - heartBindDrawnFrame <= 1;
         if(CapturingKey != 0 && !setElsewhere && !settingsWindow.IsOpen && !optionsWindow.IsOpen && !introWindow.IsOpen) CancelCapture();
-        MoreArmExamples = config.MoreArmExamples;
+        UseMoreArmExamples(config.MoreArmExamples);
     }
 
     // (the list is made on the render side: a character in it may have gone since - only ones still there are read,

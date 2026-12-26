@@ -3127,12 +3127,12 @@ public sealed partial class Plugin {
             var ownSteady = steadyOn && hold.Actor == actor && def.Kind != ZoneKind.Hand && !hold.Slap && lastPole != Vector3.Zero;
             Phase(ref phase, "set: 5 arm solve");
             // (not posed last frame - a pair too far off to pose, a hold parked for GPose - or a ghost: its elbow straight to its way)
-            if(preview || hold.TargetFrame < renderFrame - 1) hold.Put.Frame = -100;
+            if(preview || hold.TargetFrame < renderFrame - 1) hold.Put.Afresh();
             // the hand's turn as wanted, off the skeleton's rest (none of the animation's), and with it where the palm sits on the
             // hand (fingering: the middle knuckle, that's what's put on the spot): so where the wrist goes. The arm to there is APE's
             // (PosedArm.cs) - what's here is only which way the elbow would go
             (float Swing, Vector2 Room) swung = default;
-            hold.Put.Placed = false;
+            hold.Put.Asked();
             ResetToReference(body, pose, hand, touched);
             if(asked && PalmNormal(body, pose, side, out var restNormal, out var restFingers, out _) && Read(pose, upper, out shoulder, out _) && Read(pose, fore, out var elbow, out _) &&
                Read(pose, hand, out var wrist, out var restHand)) {

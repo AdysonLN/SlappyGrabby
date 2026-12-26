@@ -1157,7 +1157,7 @@ public sealed partial class Plugin {
         if(item == null) pole = LeanElbow(who, side, arm, shoulder, spot, pole, outward);
         if(!arm.Type.StartsWith("lean", StringComparison.Ordinal)) pole = RpElbowOut(arm, shoulder, spot, pole);
         // (thrown: it goes as fast as the throw has it, not as an elbow's let go by itself)
-        if(arm.Throwing) arm.Put.State.Reset();
+        if(arm.Throwing) arm.Put.Reset();
         var swung = PlaceArm(body, pose, side, spot, fingersWay, palmWay, pole, item != null ? RpEditOf(item).Swing : 0, arm.Put, touched);
         // (round it by its thickness, from the grip tables - a cigarette between the fingers, a box on the open hand: as curled)
         if((arm.ShapeNow ?? arm.Hold?.Shape) is { } shape) PoseSignFingers(body, pose, side, shape, touched);

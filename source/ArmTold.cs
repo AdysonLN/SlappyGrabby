@@ -42,8 +42,9 @@ internal sealed partial class Arms {
             }
         }
         // the skin point it goes with, found once for a reading of their skin
-        public SkinCloud? Cloud;
-        public int Vertex = -1;
+        public SkinCloud? Cloud { get; private set; }
+        public int Vertex { get; private set; } = -1;
+        public void On(SkinCloud cloud, int vertex) => (Cloud, Vertex) = (cloud, vertex);
 
         public static ToldArm Of(Vector3 spot, Vector3 wrist, Quaternion hand, float swing, float raise, float forward, in Grip fingers) {
             var n = new float[Count];
@@ -170,7 +171,7 @@ internal sealed partial class Arms {
         if(!(rest.Length() < 5) || !(Vector3.Distance(wrist, there) < 0.5f)) return ToldArm.None;
         var still = Quaternion.Conjugate(lies);
         var told = ToldArm.Of(rest, Vector3.Transform(wrist - there, still), Quaternion.Normalize(still * hand), arm.Swing, arm.Raise, arm.Forward, arm.Grip);
-        (told.Cloud, told.Vertex) = (cloud, vertex);
+        told.On(cloud, vertex);
         return told;
     }
 
@@ -338,7 +339,7 @@ internal sealed partial class Arms {
             var undo = Quaternion.Inverse(rootTurn);
             var to = Quaternion.Normalize(undo * theirTurn);
             var shift = Vector3.Transform(theirAt - rootAt, undo);
-            if(told.Cloud != cloud) (told.Cloud, told.Vertex) = (cloud, SkinNearest(cloud, told.Spot, new ArmTold(default, told.Hand, 0, 0, 0, default).Outward(rig)));
+            if(told.Cloud != cloud) told.On(cloud, SkinNearest(cloud, told.Spot, new ArmTold(default, told.Hand, 0, 0, 0, default).Outward(rig)));
             if(SkinAt(theirBody, theirPose, cloud, told, theirScale, out var spot, out var lies)) {
                 // another arm, or shown again: gone to at once, as on their screen (Aim) - or over to it, not through them. On its way still, from where it comes to a stand on that
                 var news = arm.Told != told;
