@@ -5,6 +5,11 @@ using OralSet = (bool Bob, float BobSpeed, float BobFrom, float BobTo, bool Lick
 
 namespace GrabbySlappy;
 
+// The sequence makes a fresh group each time. Keep it with its pace until the bone update has finished with both.
+internal sealed class OralPace(List<nint> group, float pace) {
+    internal float? For(nint from, nint on) => group.Contains(from) || group.Contains(on) ? pace : null;
+}
+
 // DPS into the mouth, the mouth's own part of it - as the one whose mouth it is has it set (their settings, sent to their
 // pairs). On a penis (one showing): the head bobs back and forth along it by itself, between two depths - the bend
 // (Dps.cs) and the mouth (MouthFace.cs) make the rest from how deep it goes: the sucks, gags, moans, the throat. No penis
@@ -193,7 +198,7 @@ public sealed partial class Plugin {
 
     /// <summary>(Render, in the kiss's place - before the shafts are bent: they bend to where the mouth's gone.) Each
     /// mouth's bob or lick, leant to.</summary>
-    private void ApplyOral() {
+    private void ApplyOral(OralPace? sequence) {
         var list = scene.Mouths;
         if(list.Count == 0 && oralRuns.Count == 0) return;
         var dt = Math.Clamp(lastDt, 0f, 0.1f);
@@ -243,8 +248,7 @@ public sealed partial class Plugin {
                 // (a bob in the climax's sequence: a little faster as it builds up to coming - some of the speeding up the
                 // rest of it does - and a little slower resting after)
                 if(!run.Lick) {
-                    var sequenced = seqOralGroup;
-                    var wanted = Array.IndexOf(sequenced, from) >= 0 || Array.IndexOf(sequenced, on) >= 0 ? 1f + (seqOralPace - 1f) * OralSeqShare : 1f;
+                    var wanted = sequence?.For(from, on) is { } pace ? 1f + (pace - 1f) * OralSeqShare : 1f;
                     run.Pace += (wanted - run.Pace) * MathF.Min(1f, dt / 0.3f);
                     if(float.IsFinite(run.Pace)) speed *= run.Pace; else run.Pace = 1f;
                 }
