@@ -110,6 +110,9 @@ internal static class Program {
         Check("logged out: the settings are written last", stops.Last(s => s.For.Contains(LoggedOut)).Name == "settings written");
     }
 
+    /// <summary>The DPS going, as the line-ups have them (source/LineUp.cs). A build from before that: the plugin.</summary>
+    private static IDictionary WereOn(Headless h) => (IDictionary)(Headless.Field(h.Its("lineUps").GetType(), "wereOn") ?? Headless.Field(Headless.PluginType, "dpsWereOn"))!.GetValue(h.Its("lineUps"))!;
+
     /// <summary>One that throws: said, with its name - and all after it done.</summary>
     private static void OnItsOwn() {
         foreach(var (why, call) in new (string, Action<Headless>)[] { (TurnedOff, h => h.Call("TurnOffEverything")), (LoggedOut, h => h.Call("OnLogout", 0, 0)) }) {
@@ -118,12 +121,12 @@ internal static class Program {
             var on = Headless.Dll.GetType("GrabbySlappy.Presence", true)!.GetEvent("Left", Headless.Any)!;
             var listener = Delegate.CreateDelegate(on.EventHandlerType!, left, typeof(Program).GetMethod(nameof(Note), Headless.Any)!.MakeGenericMethod(on.EventHandlerType!.GetGenericArguments()));
             on.GetAddMethod(true)!.Invoke(null, [listener]);
-            h.Put("dpsWereOn", ((nint)0x10, (nint)0x20), 1.0);
+            WereOn(h).Add(((nint)0x10, (nint)0x20), 1.0);
             h["hugHands"] = null;
             var told = Failing(() => call(h));
             on.GetRemoveMethod(true)!.Invoke(null, [listener]);
             Check($"{why}, one part throws: named in the log, it alone", told.Count == 1 && told[0].StartsWith($"[stop] {why}: 'hug' failed"), string.Join(" / ", told));
-            Check("...those after it are done, the last one too", ((ICollection)h.Get("dpsWereOn")!).Count == 0 && left.SequenceEqual([why]), string.Join(", ", left));
+            Check("...those after it are done, the last one too", WereOn(h).Count == 0 && left.SequenceEqual([why]), string.Join(", ", left));
         }
     }
 

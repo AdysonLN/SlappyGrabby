@@ -439,7 +439,7 @@ public sealed partial class Plugin {
         // (who your hands rest on in a DPS - DpsRestHands.cs: ready before it starts, from the line-up on)
         if(DpsRestWanted) {
             var resting = DpsRestPartner(me);
-            if(resting == 0 && lineUp?.Partner is { } lining && ObjectAlive(lining)) resting = lining;
+            if(resting == 0 && lineUps.Partner is var lining and not 0 && ObjectAlive(lining)) resting = lining;
             if(resting != 0 && resting != me) {
                 RequestSkin(resting);
                 RequestSurface(resting);

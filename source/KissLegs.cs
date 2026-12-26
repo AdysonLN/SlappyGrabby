@@ -1052,7 +1052,7 @@ public sealed partial class Plugin {
         if(actor == 0 || !Root(actor, out _, out _, out var scale)) return 0f;
         var obj = (FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)actor;
         if(obj->DrawObject == null) return 0f;
-        if(SelfActor() is { } me && me.Address == actor && (SelfSwim() != 0 || lineUp != null || linedUpFor != null)) return 0f;
+        if(SelfActor() is { } me && me.Address == actor && (SelfSwim() != 0 || lineUps.Placed)) return 0f;
         var lift = obj->DrawObject->Object.Position.Y - obj->Position.Y;
         if(!float.IsFinite(lift) || lift <= 0.002f || lift > HeelsDropMost) return 0f;
         return lift / MathF.Max(scale.Y, 0.05f);

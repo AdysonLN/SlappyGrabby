@@ -375,6 +375,9 @@ public sealed partial class Plugin {
     /// <summary>In a DPS posed in GPose, the timing the other plugin's: how fast and from where it plays isn't ours.</summary>
     private bool PoseTimedByIpc(nint actor) => TimingIsTheirs && dpsPose.Any(p => p.Giver == actor || p.Receiver == actor);
 
+    /// <summary>In a DPS the other plugin posed itself, whoever has the timing.</summary>
+    private bool PosedByIpc(nint actor) => dpsPoseByIpc.Any(k => k.Giver == actor || k.Receiver == actor);
+
     /// <summary>...or held by an animation of its (AnimSync.cs): not started over here.</summary>
     private bool TimedByIpc(nint actor) => AnimHeld(actor) || PoseTimedByIpc(actor);
 

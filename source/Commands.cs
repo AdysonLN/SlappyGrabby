@@ -167,7 +167,7 @@ public sealed partial class Plugin {
         else if(arg.Equals("carry", StringComparison.OrdinalIgnoreCase)) CarryCommand();
         else if(arg.Equals("tail", StringComparison.OrdinalIgnoreCase)) TailDragCommand();
         else if(arg.Equals("kiss", StringComparison.OrdinalIgnoreCase)) KissCommand();
-        else if(arg.Equals("sync", StringComparison.OrdinalIgnoreCase) || arg.Equals("animsync", StringComparison.OrdinalIgnoreCase) || arg.Equals("animationsync", StringComparison.OrdinalIgnoreCase)) AnimSyncCommand();
+        else if(arg.Equals("sync", StringComparison.OrdinalIgnoreCase) || arg.Equals("animsync", StringComparison.OrdinalIgnoreCase) || arg.Equals("animationsync", StringComparison.OrdinalIgnoreCase)) lineUps.SyncAll();
         else if(arg.Equals("kiss target", StringComparison.OrdinalIgnoreCase)) KissTargetCommand();
         else if(arg.Equals("hug", StringComparison.OrdinalIgnoreCase) || arg.Equals("hug target", StringComparison.OrdinalIgnoreCase)) HugCommand();
         else if(arg.Equals("grabtits", StringComparison.OrdinalIgnoreCase) || arg.Equals("grab tits", StringComparison.OrdinalIgnoreCase)) ToggleGrabTits();

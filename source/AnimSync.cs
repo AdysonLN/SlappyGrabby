@@ -281,7 +281,7 @@ public sealed partial class Plugin {
     private AnimBy AnimByOther(nint actor) {
         var held = AnimHeld(actor);
         var posed = TimingIsTheirs && PoseTimedByIpc(actor);
-        return new(held, held || posed, (held && !animHeldPaced) || posed, AnimPaceOf(actor));
+        return new(held, held || posed, (held && !animHeldPaced) || posed, dpsPoseByIpc.Count > 0 && PosedByIpc(actor), AnimPaceOf(actor));
     }
 
     /// <summary>(Timing just given to the other plugin - or a DPS posed while it has it) what the line-ups, the speed and the sequence
@@ -289,8 +289,7 @@ public sealed partial class Plugin {
     /// or only how fast it plays is (Anim.HoldPlace).</summary>
     private void ReleaseTimedByIpc() {
         if(!TimingIsTheirs && animHeld.Length == 0) return;
-        // (starting over, asked for and not done yet: not done)
-        for(var n = animSyncs.Count; n > 0 && animSyncs.TryDequeue(out var sync); n--) if(!TimedByIpc(sync.A) && !TimedByIpc(sync.B)) animSyncs.Enqueue(sync);
+        lineUps.ForgetTimed();
         dpsSpeeds.ReleaseTimed();
         SequenceReleaseTimed();
     }
@@ -376,7 +375,7 @@ public sealed partial class Plugin {
         if(indexes.Length == 0) animPaceAt = -AnimHereFor;   // (let go of: its rate too - not the next ones' it holds)
         if(held.Length > 0) ReleaseTimedByIpc();
         // (your place is the other plugin's as well: no offset of a line-up under it)
-        if(taken) { CancelLineUp(false); ResetLineUpOffset(); }
+        if(taken) { lineUps.Cancel(false); lineUps.ResetOffset(); }
     }
 
     private void IpcAnimPace((int[] Indexes, float Rate) told) {

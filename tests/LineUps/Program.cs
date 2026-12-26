@@ -198,7 +198,10 @@ internal static unsafe class Program {
     private static float Speed(Headless h) => (float)Headless.Field(Headless.SettingsType, "DpsSpeed")!.GetValue(h.Settings)!;
     private static int Paced(Headless h) => ((Array)(Headless.Field(SpeedsOf(h).GetType(), "pacing") ?? Headless.Field(SpeedsOf(h).GetType(), "animPacing"))!.GetValue(SpeedsOf(h))!).Length;
     private static int Mine(Headless h) => ((ICollection)h.Get("myDps")!).Count;
-    private static void Begin(Headless h, Drawn who, int which, bool bottom) => Do(LinesOf(h), "Begin|LineUpThenDps", who.At, "", which, bottom);
+    private static void Begin(Headless h, Drawn who, int which, bool bottom) {
+        if(LinesOf(h) == h.Plugin) Do(h.Plugin, "LineUpThenDps", who.At, "", which, bottom);
+        else Do(LinesOf(h), "Begin", h.Settings, who.At, "", which, bottom);
+    }
 
     private static void Dps(Headless h, params (Drawn From, Drawn On, int Which)[] pairs) {
         var spot = Headless.New("DpsHole");

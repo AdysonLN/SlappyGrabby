@@ -156,7 +156,7 @@ public sealed partial class Plugin {
     /// <summary>The two started over together - from the first frame, at the same moment.</summary>
     internal void TimelineSync() {
         var who = TimelineWho();
-        animSyncs.Enqueue((who, TimelinePartner(who)));
+        lineUps.SyncSoon(who, TimelinePartner(who));
     }
 
     internal bool TimelinePausedNow => timelinePaused.Count > 0;
@@ -225,7 +225,7 @@ public sealed partial class Plugin {
             }
         }
         if(TimelinePausedNow) TimelinePause(false);
-        animSyncs.Enqueue((who, partner));
+        lineUps.SyncSoon(who, partner);
         timelineRecordingWho = who;
         timelineRecordingNow = rec;
         Say(partner != 0 ? "[Slappy & Grabby] recording you both (started over together): let it play once all the way through."

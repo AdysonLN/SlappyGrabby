@@ -242,7 +242,7 @@ public sealed partial class Plugin {
         if(scene.Carries.Has(who)) return true;
         foreach(var m in myDps) if(m.Target == who) return true;
         if(scene.Dps.Has(who)) return true;
-        return lineUp?.Partner == who;
+        return lineUps.Going && lineUps.Partner == who;
     }
 
     /// <summary>Your actors or the test copy have changed: is the one you fight still one of them? (Told there and then: by the next frame

@@ -47,7 +47,7 @@ public sealed partial class Plugin {
         foreach(var which in DpsAims) {
             var hole = DpsHoleFor(who, which);
             DrawDpsMarker(list, who, which, hole);
-            var shift = LineUpHoleShift(who, which);
+            var shift = spotShifts.Hole(who, which);
             var other = shift != Vector3.Zero && DpsHoleWorld(who, which, hole, out var at, out _) ? at - shift : MeasuredAim(who, which, hole);
             if(other is not { } ring || !GameGui.WorldToScreen(ring, out var seen)) continue;
             list.AddCircle(seen, 5 * UiScale, 0xFFC0C0C0, 16, 2f);
@@ -70,7 +70,7 @@ public sealed partial class Plugin {
             return MeasuredAim(who, which, hole) is { } at ? $"where it was put by hand, {Vector3.Distance(at, aim) * 100:0.0} cm from the measured spot" : "where it was put by hand";
         if(!config.MeasuredSpots) return "usual spot (Fit to each body is off)";
         return MeasuredAsk(who)?.Openings[which] == null ? "usual spot (not measured)" :
-            $"measured, {LineUpHoleShift(who, which).Length() * 100:0.0} cm from the usual spot{(measuredSpots.Canal(who, which, hole, out _) ? ", the middle along its canal" : string.Empty)}";
+            $"measured, {spotShifts.Hole(who, which).Length() * 100:0.0} cm from the usual spot{(measuredSpots.Canal(who, which, hole, out _) ? ", the middle along its canal" : string.Empty)}";
     }
 
     internal sealed unsafe class BodyView(Plugin plugin) {

@@ -359,7 +359,7 @@ public sealed partial class Plugin {
             // (a hand stroking it - a pair's on their own, say, a DPS not known here: it's the stroke's then too)
             if(PenisZone >= 0 && AnyHandOn(actor, PenisZone) is { Stroking: true }) mask &= ~LoosePenis;
             // (being lined up: the shaft as the animation has it)
-            if(LineUpFor(actor)) mask &= ~LoosePenis;
+            if(lineUps.Has(actor)) mask &= ~LoosePenis;
         }
         // (a hand on it - yours or a pair's: it stays just as it hung, still, and the grab moves it from there; let go: it swings on)
         var penisHeld = (mask & LoosePenis) != 0 && PenisZone >= 0 && AnyHandOn(actor, PenisZone) != null;

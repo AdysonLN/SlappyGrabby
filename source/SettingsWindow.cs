@@ -2140,7 +2140,7 @@ public sealed partial class Plugin {
                         var compact = to - from < syncSize.X;
                         if(compact) syncSize.X = barHeight;
                         ImGui.SetCursorScreenPos(new Vector2(from + (to - from - syncSize.X) / 2, barAt.Y));
-                        if(ActionButton("##dpssyncanims", FontAwesomeIcon.Sync, compact ? null : syncLabel, syncSize, false, Sky, TileBg)) plugin.AnimSyncCommand();
+                        if(ActionButton("##dpssyncanims", FontAwesomeIcon.Sync, compact ? null : syncLabel, syncSize, false, Sky, TileBg)) plugin.lineUps.SyncAll();
                         Tip("Start everyone's DPS animations around you over together - on your screen");
                     }
                 }

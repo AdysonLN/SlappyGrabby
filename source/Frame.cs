@@ -57,7 +57,7 @@ public sealed partial class Plugin {
                 new("actors", LayActors),
                 new("trace: lay", () => HeadTrace("lay")),
                 new("balloon", ApplyBalloons),               // (first: everything after poses the body where it's drawn)
-                new("lineup: bodies", () => { LineUpRender(); SceneAlignRender(); IpcAlignRender(); }),
+                new("lineup: bodies", () => { lineUps.Render(); SceneAlignRender(); IpcAlignRender(); }),
                 new("dangle: penis", () => ApplyDangle(true)),
                 new("physics", StepAndApply),
                 new("trace: physics", () => { LegTrace("physics"); HeadTrace("physics"); }),
@@ -191,7 +191,7 @@ public sealed partial class Plugin {
                 new("let go key", UpdateLetGoKey),
                 new("undress", () => { UpdateUndressKey(); UpdateUndressConsent(); }),
                 new("fight", UpdateFight),
-                new("lineup", UpdateLineUp),
+                new("lineup", () => lineUps.Update(config, SequencedActors(), WorldSteady(), !NoFollowHere)),
                 new("dps", UpdateDps),
                 new("remote toys", UpdateRemoteToys, () => { toyRuns = Array.Empty<ToyRun>(); remoteToyFelt = 0f; }),
                 new("oral", UpdateOral),

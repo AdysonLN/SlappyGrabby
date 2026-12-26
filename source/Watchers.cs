@@ -160,7 +160,7 @@ public sealed partial class Plugin {
         AnimStop();        // (a partner animation - and the DPS it brought - AnimSync.cs)
         EndKissFromUi();   // (a kiss kept on - the hand lock, a kiss key set to toggle - ends too)
         DpsStopAll();
-        CancelLineUp(false);
+        lineUps.Cancel(false);
         CarryStopAll();
         TailDragStop(string.Empty);   // (dragging someone by the tail: over - TailDrag.cs)
         foreach(var h in hands) if(h != null) h.Releasing = true;

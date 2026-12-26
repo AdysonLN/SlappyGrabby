@@ -42,7 +42,7 @@ public sealed partial class Plugin {
         new("unsaved options", () => { optionsWindow.FlushChanges(); (remoteToyWindow as RemoteToyWindow)?.FlushChanges(); }, Unloaded),
         new("holes seen through", HoleSeeThroughOff, Unloaded),
         new("slaps waiting", SlapsForget, Unloaded),
-        new("line up", () => { lineUp = null; if(lineUpFrozen.Count > 0) LineUpRelease(); }, Unloaded),
+        new("line up", lineUps.Over, Unloaded),
         new("face record", () => { var record = faceRecord; faceRecord = null; record?.Dispose(); }, Unloaded),
         new("face capture", () => faceCapture?.Dispose(), Unloaded),
         new("objects at once", ownObjects.AllGo, Unloaded),   // (our objects go at once, not queued for a bone update that won't come)
@@ -149,7 +149,7 @@ public sealed partial class Plugin {
         new("animation files", actorAnimations.Forget, LoggedOut),
         new("scene", () => { scene.Over(); dpsBeforeGpose = DpsLinks.None; }, TurnedOff, LoggedOut),   // (nor taken into GPose, if it's only turned on again in there)
         new("kneels", () => KissStancesLetGo(why), TurnedOff, LoggedOut),
-        new("DPS watch", ClearDpsWatch, TurnedOff, LoggedOut),
+        new("DPS watch", lineUps.ForgetWatch, TurnedOff, LoggedOut),
         // (nothing looks after them while it's off: the game may take them, and what's then in their slots isn't ours)
         new("actors", ActorsRemoveAll, Unloaded, TurnedOff, LoggedOut),   // (their collections, Customize+ profiles and Glamourer state with them)
         new("leash objects", RemoveAllLeashActors, Unloaded, TurnedOff, LoggedOut),

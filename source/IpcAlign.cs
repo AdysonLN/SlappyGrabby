@@ -96,19 +96,19 @@ public sealed partial class Plugin {
                 // (as the line-up: the body's own bone for it - moved as far as this one's spot was moved from where it comes, and
                 // that from where it is on the usual body. No such bone: the spot itself)
                 if(AlignBone(actor, body, pose, LineUpHole(spot)[0], Crouching.ShiftHips, false, out model, out _, out _))
-                    model += Vector3.Transform(InModel(clicked + LineUpHoleShift(actor, spot, dpsDefaults[spot])) - InModel(usual), turned);
+                    model += Vector3.Transform(InModel(clicked + spotShifts.Hole(actor, spot, dpsDefaults[spot])) - InModel(usual), turned);
                 else model = hips + Vector3.Transform(InModel(clicked) - hipsNow, turned);
                 break;
             case AlignPart.Mouth:
                 // (the face's own skeleton: the lips against the head, put on the head where it's drawn)
                 if(!BonesCenter(actor, LineUpLips, out var lips, out _) || !AlignBone(actor, body, pose, "j_kao", Crouching.ShiftHead, false, out var head, out var headNow, out var headTurned)) return false;
-                lips += LineUpShift(actor, 2);
+                lips += spotShifts.Of(actor, 2);
                 model = head + Vector3.Transform(Vector3.Transform(lips - rootAt, Quaternion.Inverse(rootTurn)) / rootScale - headNow, headTurned);
                 break;
             case AlignPart.Breasts:
                 if(!AlignBone(actor, body, pose, "j_mune_l", Crouching.ShiftChest, false, out var left, out _, out _) || !AlignBone(actor, body, pose, "j_mune_r", Crouching.ShiftChest, false, out var right, out _, out _)) return false;
                 model = (left + right) / 2;
-                if(LineUpShift(actor, DpsTits) is var by && by != Vector3.Zero && AlignBone(actor, body, pose, DpsBone(DpsTits), Crouching.ShiftChest, false, out _, out _, out var chestTurned))
+                if(spotShifts.Of(actor, DpsTits) is var by && by != Vector3.Zero && AlignBone(actor, body, pose, DpsBone(DpsTits), Crouching.ShiftChest, false, out _, out _, out var chestTurned))
                     model += Vector3.Transform(Vector3.Transform(by, Quaternion.Inverse(rootTurn)) / rootScale, chestTurned);
                 break;
             default:

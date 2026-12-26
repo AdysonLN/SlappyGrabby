@@ -258,7 +258,7 @@ public sealed partial class Plugin {
     /// <summary>How high you're drawn above where you stand right now (a heels plugin's offset for your shoes): a clone of
     /// you is drawn as high. Not while you're swimming or lined up for a DPS (that's moved you too).</summary>
     private unsafe float LiftOfYou() {
-        if(Objects.LocalPlayer is not { } self || SelfSwim() != 0 || lineUp != null || linedUpFor != null) return 0f;
+        if(Objects.LocalPlayer is not { } self || SelfSwim() != 0 || lineUps.Placed) return 0f;
         var me = (GameObjectStruct*)self.Address;
         if(me->DrawObject == null) return 0f;
         var lift = me->DrawObject->Object.Position.Y - me->Position.Y;

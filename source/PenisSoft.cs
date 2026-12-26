@@ -98,6 +98,9 @@ public sealed partial class Plugin {
     internal void PenisGoSoft() { penisHeldSoft = false; if(SelfActor() is { } me) softSoft.Enqueue(me.Address); }
     private readonly System.Collections.Concurrent.ConcurrentQueue<nint> softSoft = new();
 
+    /// <summary>Theirs hard at once, no easing: it's lined up and goes in by its hard shape.</summary>
+    private void HardAtOnce(nint actor) => softSnapHard.Enqueue(actor);
+
     /// <summary>/slappy penis X: yours this hard now (0 soft - 1 hard) - touched, left alone, it goes on from there.</summary>
     internal void PenisSetHard(float hard) { penisHeldSoft = false; if(SelfActor() is { } me) softSet.Enqueue((me.Address, Math.Clamp(hard, 0f, 1f))); }
     private readonly System.Collections.Concurrent.ConcurrentQueue<(nint Actor, float Hard)> softSet = new();
@@ -166,7 +169,7 @@ public sealed partial class Plugin {
         // lined up and go in by its hard shape. A hand's starts as it is)
         using var lent1 = Spare.Set(out HashSet<nint> inHoleNow);
         foreach(var (from, on, which, _) in scene.Dps) if(!DpsHand(which) && !OralLicked(from, on, which)) inHoleNow.Add(from);   // (licked: no shaft there)
-        foreach(var a in inHoleNow) if(!softInHoleWas.Contains(a)) softSnapHard.Enqueue(a);
+        foreach(var a in inHoleNow) if(!softInHoleWas.Contains(a)) HardAtOnce(a);
         softInHoleWas.Clear(); softInHoleWas.UnionWith(inHoleNow);
         while(softSnapHard.TryDequeue(out var snap)) {
             var f = SoftStateOf(snap, now);

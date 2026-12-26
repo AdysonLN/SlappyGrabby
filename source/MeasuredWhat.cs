@@ -95,7 +95,7 @@ internal sealed class MeasuredRests {
     public readonly bool TipSoft;           // (...of the flaccid one)
     public readonly float? TipPast;         // (how far its shaft's skin goes on past the last joint, as a share of its joints' length: DpsBender.TipPast...)
     public readonly float ShaftJoints;      // (...and that length, as a share of how far the skin goes)
-    public readonly Vector3? LipsBy;        // (LineUpShift: the lips' middle from where their joints have it, against the head's bone...)
+    public readonly Vector3? LipsBy;        // (SpotShifts: the lips' middle from where their joints have it, against the head's bone...)
     public readonly Vector3? BreastsBy;     // (...and the breasts' from where TitsBreasts has the usual one's, against the chest's)
     public readonly Vector3? Tongue;        // (its tongue's very end, against its last bone's: DroolAnchor)
 

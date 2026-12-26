@@ -8,7 +8,8 @@ namespace GrabbySlappy;
 internal readonly record struct DpsLink(nint From, nint On, int Which, DpsHole Hole, bool Anal = false, bool Finger = false) {
     internal const int Pussy = 0, Butthole = 1, Mouth = 2, LeftHand = 3, RightHand = 4, Tits = 5;
 
-    internal bool ByHand => Which is LeftHand or RightHand;
+    internal bool ByHand => Hand(Which);
+    internal static bool Hand(int which) => which is LeftHand or RightHand;
     internal bool Has(nint who) => From == who || On == who;
     internal void Deconstruct(out nint from, out nint on, out int which, out DpsHole hole) => (from, on, which, hole) = (From, On, Which, Hole);
 }

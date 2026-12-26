@@ -274,7 +274,7 @@ public sealed partial class Plugin {
     internal void DpsCommand(int which, bool bottom) {
         if(Objects.LocalPlayer is not { } self) return;
         // (being lined up: pressed again - stopped)
-        if(lineUp != null) { CancelLineUp(); return; }
+        if(lineUps.Going) { lineUps.Cancel(); return; }
         if(!config.DpsOn) { config.DpsOn = true; Save(); }   // (used: on)
         if(NoFollowHere || Client.IsGPosing) { Say("[Slappy & Grabby] not in a duty, PvP or GPose."); return; }
         if(SelfLalafell) return;
@@ -297,7 +297,13 @@ public sealed partial class Plugin {
         if(DpsWhyNot(self.Address, who, which, bottom, out var ident) is { } whyNot) { Say($"[Slappy & Grabby] {whyNot}"); return; }
         // (you're lined up with them first - SimpleHeels moves you: the shaft's bone on the spot's - then it starts)
         lineUpAnal = dpsAnalNext;
-        LineUpThenDps(who, ident, which, bottom);
+        lineUps.Begin(config, who, ident, which, bottom);
+    }
+
+    /// <summary>Lining up with them for one (LineUp.cs): what would bend the shaft or the spot meanwhile is over.</summary>
+    private void DpsMakeWay(nint who, int which, bool bottom) {
+        foreach(var old in myDps.ToArray())
+            if((!bottom && !old.Bottom) || (bottom && old.Bottom && old.Hole == which) || old.Target == who) DpsStop(old, string.Empty);
     }
 
     /// <summary>Why one with them can't start now, in words for the chat - or null, and <paramref name="ident"/> whose game
@@ -418,7 +424,7 @@ public sealed partial class Plugin {
         // (your shaft: one place - from both their hands on it to somewhere else, the other hand lets go)
         if(!m.Bottom && !DpsHand(hole)) foreach(var old in myDps.ToArray()) if(old != m && !old.Bottom) DpsStop(old, string.Empty);
         if(hole == 2 && m.Bottom) Targets.Target = null;   // (in your mouth: no target turning your head)
-        if(linedUpFor is { } lined && lined.Partner == m.Target && lined.Which == m.Hole && lined.Bottom == m.Bottom) linedUpFor = (lined.Partner, hole, lined.Bottom);
+        lineUps.Switched(m.Target, m.Hole, m.Bottom, hole);
         m.Hole = hole;
     }
 
@@ -558,10 +564,10 @@ public sealed partial class Plugin {
     /// <summary>All of it over (/slappy stop, let go of all): yours - and whoever has theirs going with you is told no
     /// for a while (their game ends it).</summary>
     internal void DpsStopAll() {
-        var any = myDps.Count > 0 || lineUp != null || ToyMotionOn || dpsLiveAsks.Count > 0;
+        var any = myDps.Count > 0 || lineUps.Going || ToyMotionOn || dpsLiveAsks.Count > 0;
         dpsLiveAsks.Clear();   // (an animation's you haven't answered: not asked any more)
         toyMotionLatched = false;   // (the Toybox: yours stops going - it stays in your hand)
-        CancelLineUp(false);   // (being lined up for one: it doesn't start after all)
+        lineUps.Cancel(false);   // (being lined up for one: it doesn't start after all)
         if(grabTitsOf != 0) StopGrabTits("stopped.");   // (Grab Tits too)
         DpsStop(string.Empty);
         var mine = MyIdent();

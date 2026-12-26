@@ -60,9 +60,9 @@ another one takes its place each time, whole:
 
 kept a little while after they've gone, on purpose: back from a redraw they're still the same. Forgets by itself, autoSeen knows them by their hash too:
   Plugin.autoSeen
-  Plugin.dpsWereOn
-  Plugin.dpsDraws
-  Plugin.dpsRedrawSyncAt
+  LineUps.wereOn
+  LineUps.draws
+  LineUps.redrawSyncAt
 
 a reading still going on in the background, which takes it out itself. Dropped before, a second one could be overtaken by the first:
   PenisMeasure.measuring
@@ -90,7 +90,7 @@ by a weapon's model, and forgotten when it wasn't there in a frame:
   Plugin.weaponSeats
 
 by an animation's own control: whoever stopped it plays it on, those still there:
-  Plugin.lineUpFrozen
+  LineUps.frozen
   Plugin.timelinePaused
   Plugin.seqSpeeds
   DpsSpeeds.ownSpeeds

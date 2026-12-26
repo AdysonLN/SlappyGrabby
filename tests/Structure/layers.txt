@@ -275,6 +275,7 @@
   IdleExpressions
   IdleLids
   IdlePose
+  LineUps
   McdfLook
   McdfReader
   MeasuredSpots
@@ -355,6 +356,7 @@
   SoundDemoSet
   SoundFx
   Sounds
+  SpotShifts
   StandardMovement
   StandardWhy
   StatTitle
@@ -492,7 +494,6 @@
   LeashSkins.cs
   LeashSpot.cs
   LegHandle.cs
-  LineUp.cs
   MilkKey.cs
   MoanCues.cs
   MoanDynamics.cs

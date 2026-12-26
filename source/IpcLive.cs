@@ -67,7 +67,7 @@ public sealed partial class Plugin {
         // (going already, by your own hand: left alone - and not ended with the animation)
         if(myDps.Any(m => m.Target == who && m.Hole == spot && m.Bottom == receive)) return string.Empty;
         if(DpsWhyNot(self.Address, who, spot, receive, out var ident) is { } why) return why;
-        CancelLineUp(false);
+        lineUps.Cancel(false);
         if(spot == 2 && receive) Targets.Target = null;   // (in your mouth: no target turning your head)
         DpsBegin(who, ident, spot, receive, live: true);
         return string.Empty;

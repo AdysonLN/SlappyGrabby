@@ -349,7 +349,7 @@ public sealed partial class Plugin {
                 if(!mainConfig.Enabled) return QuickOff;
                 if(!config.DpsOn) return new(QuickState.Unavailable, "DPS is switched off.");
                 if(NoFollowHere || Client.IsGPosing) return new(QuickState.Unavailable, "Not in a duty, PvP or GPose.");
-                if(lineUp is { } going && going.Which == which && going.Bottom == bottom) return new(QuickState.Waiting);
+                if(lineUps.GoingFor(which, bottom)) return new(QuickState.Waiting);
                 QuickLook();
                 if(quickDpsLit[which * 2 + (bottom ? 1 : 0)]) return new(QuickState.On);
                 if(quickDpsAsked[which * 2 + (bottom ? 1 : 0)]) return new(QuickState.Waiting);

@@ -27,7 +27,7 @@ public sealed partial class Plugin {
         }
 
         // (closed - even mid DPS: the align nudge in again; opened again it starts in)
-        public override void OnClose() { plugin.alignDrawerOpen = false; plugin.alignDrawerShown = 0f; plugin.actorDrawerOpen = false; plugin.actorDrawerShown = 0f; }
+        public override void OnClose() { plugin.lineUps.Drawer(false); plugin.alignDrawerShown = 0f; plugin.actorDrawerOpen = false; plugin.actorDrawerShown = 0f; }
 
         public override void Draw() {
             var was = UiZoom;
@@ -168,7 +168,7 @@ public sealed partial class Plugin {
         var scale = Dalamud.Interface.Utility.ImGuiHelpers.GlobalScale;
         var style = ImGui.GetStyle();
         var dt = Math.Clamp(ImGui.GetIO().DeltaTime, 0f, 0.1f);
-        alignDrawerShown = Math.Clamp(alignDrawerShown + (alignDrawerOpen ? dt : -dt) / 0.18f, 0f, 1f);
+        alignDrawerShown = Math.Clamp(alignDrawerShown + (lineUps.DrawerOpen ? dt : -dt) / 0.18f, 0f, 1f);
         var t = alignDrawerShown * alignDrawerShown * (3f - 2f * alignDrawerShown);   // (eased in and out)
         // (sized to what's in it: a title row, four sliders - the labels' width and a slider each)
         var pad = 8f * scale;
@@ -209,7 +209,7 @@ public sealed partial class Plugin {
             if(style.WindowBorderSize > 0) draw.AddRect(panelAt, panelEnd, ImGui.GetColorU32(ImGuiCol.Border), rounding, outerCorners, style.WindowBorderSize);
             // (its content slides with it: out from under the DPS window)
             var x = right ? tab + pad - panel * (1f - t) : pad - panel * (1f - t);
-            var ready = posing ? subject != 0 : AlignNudgeReady;
+            var ready = posing ? subject != 0 : lineUps.NudgeReady;
             var place = posing ? ScenePlaceOf(subject, false) : null;
             ImGui.SetCursorPos(new Vector2(x, pad));
             ImGui.AlignTextToFramePadding();
@@ -217,8 +217,8 @@ public sealed partial class Plugin {
             if(ImGui.IsItemHovered()) PluginTip.Text(posing ? "Moves and turns the actor whose settings are shown (none picked: you) - on top of where auto align put it, if it did."
                 : ready ? "Moves and turns you a little - on top of where auto align put you, if it did." : "For while you're in a DPS.");
             var changed = false;
-            var by = posing ? place?.Nudge ?? Vector3.Zero : alignNudge;
-            var turn = posing ? place?.NudgeTurn ?? 0f : alignNudgeTurn;
+            var by = posing ? place?.Nudge ?? Vector3.Zero : lineUps.Nudge;
+            var turn = posing ? place?.NudgeTurn ?? 0f : lineUps.NudgeTurn;
             ImGui.BeginDisabled(!ready);
             var resetWidth = ImGui.CalcTextSize("Reset").X + style.FramePadding.X * 2;
             ImGui.SameLine(x + panel - pad * 2 - resetWidth);
@@ -238,23 +238,19 @@ public sealed partial class Plugin {
             ImGui.EndDisabled();
             if(changed && ready && posing) {
                 if(ScenePlaceOf(subject, true) is { } moved) { moved.Nudge = by; moved.NudgeTurn = turn; ScenePlaceApply(subject, moved); }
-            } else if(changed && ready) {
-                alignNudge = by;
-                alignNudgeTurn = turn;
-                AlignNudgeApply();
-            }
+            } else if(changed && ready) lineUps.Put(by, turn);
         }
         // the tab: the arrow at the DPS window's edge, at the top - out it points in, in it points out
         var tabAt = at + new Vector2(right ? 0f : width - tab, 0f);
         var tabSize = new Vector2(tab, tabHeight);
         ImGui.SetCursorScreenPos(tabAt);
-        if(ImGui.InvisibleButton("##aligndrawertab", tabSize)) alignDrawerOpen = !alignDrawerOpen;
+        if(ImGui.InvisibleButton("##aligndrawertab", tabSize)) lineUps.Drawer(!lineUps.DrawerOpen);
         var hovered = ImGui.IsItemHovered();
         draw.AddRectFilled(tabAt, tabAt + tabSize, ImGui.GetColorU32(hovered ? ImGuiCol.ButtonHovered : ImGuiCol.Button), rounding, outerCorners);
         // (pointing the way it'll go: out, away from the DPS window - in, back toward it)
-        var pointsLeft = right ? alignDrawerOpen : !alignDrawerOpen;
+        var pointsLeft = right ? lineUps.DrawerOpen : !lineUps.DrawerOpen;
         SettingsWindow.IconText(draw, tabAt + tabSize / 2, pointsLeft ? Dalamud.Interface.FontAwesomeIcon.ChevronLeft : Dalamud.Interface.FontAwesomeIcon.ChevronRight, style.Colors[(int)ImGuiCol.Text], 0.8f);
-        if(hovered) PluginTip.Text(alignDrawerOpen ? "Put the align nudge away" : "Align nudge: move or turn yourself a little in a DPS");
+        if(hovered) PluginTip.Text(lineUps.DrawerOpen ? "Put the align nudge away" : "Align nudge: move or turn yourself a little in a DPS");
         ImGui.End();
     }
 
