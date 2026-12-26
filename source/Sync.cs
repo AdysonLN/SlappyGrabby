@@ -109,6 +109,7 @@ internal sealed partial class PairRoster(Settings config, AutoPairs autoPairs, D
     internal string Uid => syncUid;
     internal IReadOnlyDictionary<string, PeerInfo> Peers => syncPeers;
     internal Dictionary<string, PeerInfo>.KeyCollection Codes => syncPeers.Keys;
+    public Dictionary<string, PeerInfo>.Enumerator GetEnumerator() => syncPeers.GetEnumerator();
 
     internal void SetUid(string uid) => syncUid = uid;
     internal void ClearPeers() => syncPeers.Clear();

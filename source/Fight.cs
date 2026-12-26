@@ -170,7 +170,7 @@ public sealed partial class Plugin {
         why = string.Empty;
         if(!config.SyncEnabled || !serverLink.Active || pairRoster.Uid.Length == 0) { why = "you aren't connected to sync (the settings' Sync section)."; return null; }
         var online = 0;
-        foreach(var (uid, peer) in pairRoster.Peers) {
+        foreach(var (uid, peer) in pairRoster) {
             if(!pairRoster.OwnerOf(uid, out _)) continue;
             online++;
             if(peer.Ident == ident) return uid;

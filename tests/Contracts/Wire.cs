@@ -408,7 +408,9 @@ internal static class Wire {
         var remotes = (IDictionary)h.Get("remotes")!;
         // (what's kept of them elsewhere, by their code)
         var kept = Headless.PluginType.GetFields(Headless.Any).Where(f => !f.IsStatic && f.FieldType.IsGenericType && f.FieldType.GetGenericArguments() is [var key, _] && key == typeof(string) && f.Name != "remotes")
-            .Select(f => (f.Name, Of: f.GetValue(h.Plugin) as IDictionary)).Where(f => f.Of != null).ToArray();
+            .Select(f => (f.Name, Of: f.GetValue(h.Plugin) as IDictionary)).Where(f => f.Of != null).ToList();
+        // (still Plugin.pairSessions in the recordings)
+        if(h.Its("serverLink") != h.Plugin) kept.Add(("pairSessions", (IDictionary)h.Get("pairSessions")!));
         remotes.Remove(PalUid);
         foreach(var (_, of) in kept) of!.Remove(PalUid);
         Hear(h, PalUid, state);

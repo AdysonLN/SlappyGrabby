@@ -98,7 +98,7 @@ internal sealed partial class PairList {
 
     /// <summary>The code a character goes by now: whoever's here as them, else the one they're known by.</summary>
     private string CodeOf(string ident) {
-        foreach(var (uid, peer) in roster.Peers) if(peer.Online && peer.Ident == ident) return uid;
+        foreach(var (uid, peer) in roster) if(peer.Online && peer.Ident == ident) return uid;
         return config.CodePins.TryGetValue(ident, out var pin) ? pin.Uid : string.Empty;
     }
 
