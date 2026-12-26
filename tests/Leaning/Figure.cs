@@ -126,10 +126,22 @@ internal sealed unsafe class Figure {
         Headless.Asked(typeof(hkaPose), "AccessBoneModelSpace", (nint)(delegate* unmanaged<hkaPose*, int, int, hkQsTransformf*>)&ModelBone);
     }
 
+    /// <summary>So far down (m), all but where they stand.</summary>
+    internal float Lower;
     /// <summary>As the game poses it, anew each frame.</summary>
     internal void Stand() {
         stands.CopyTo(new Span<hkQsTransformf>(body->ModelPose.Data, stands.Length));
+        if(Lower != 0) for(var i = 1; i < stands.Length; i++) body->ModelPose.Data[i].Translation.Y -= Lower;
         faceStands.CopyTo(new Span<hkQsTransformf>(face->ModelPose.Data, faceStands.Length));
+    }
+
+    /// <summary>Somewhere else, turned otherwise (degrees).</summary>
+    internal void Go(Vector3 at, float yaw = 0) => (skeleton->Transform.Position, skeleton->Transform.Rotation) = (at, Quaternion.CreateFromAxisAngle(Vector3.UnitY, yaw * MathF.PI / 180));
+
+    /// <summary>Drawn as it's been left: noted for the plugin's next frame, in these records of theirs.</summary>
+    internal void Drawn(System.Reflection.FieldInfo records) {
+        var its = ((System.Collections.IDictionary)records.GetValue(null)!)[Address]!;
+        Headless.Field(its.GetType(), "Drawn")!.SetValue(its, new Span<hkQsTransformf>(body->ModelPose.Data, stands.Length).ToArray());
     }
 
     /// <summary>The mouth, moved on the face (m): the game's own animation of it.</summary>

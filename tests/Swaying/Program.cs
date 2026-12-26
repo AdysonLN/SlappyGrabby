@@ -1,0 +1,291 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Numerics;
+using System.Reflection;
+using System.Security.Cryptography;
+using Dalamud.Game.ClientState.Objects.SubKinds;
+using FFXIVClientStructs.FFXIV.Client.Game.Character;
+
+namespace GrabbySlappy.Tests;
+
+// A body with a drink in it, a hand on something, both, or neither: who's posed, and with what (source/StandingBody.cs, Tipsiness.cs). And what a
+// lean is worked out from, by itself (source/Stance.cs). The built GrabbySlappy.dll outside the game (tests/Contracts/Headless.cs), on people made
+// up in tests/Leaning/Figure.cs.
+//   dotnet run            today's Debug build, against stance.txt and swaying.txt, which are from before they were classes of their own
+//   dotnet run -- write   writes both: only when a body's meant to stand otherwise
+//   dotnet run -- show [<dll>]   the same (of another build), all bones to the bit: two builds that say the same pose the same
+internal static class Program {
+    private static int failed;
+    private static Headless h = null!;
+    private static readonly IPlayerCharacter Me = Headless.Someone("Testa Probe", 0, default), Pal = Headless.Someone("Proba Secunda", 2, default);
+    private static readonly Vector3 Here = new(10, 2, 5);
+    private const float Dt = 1 / 60f;
+    private static int frame;
+    private static double time;
+
+    private static int Main(string[] args) {
+        Headless.Load(args is ["show", var other] ? other : Path.Combine(Headless.Meta("Here"), "..", "..", "source", "bin", "Debug", "GrabbySlappy.dll"));
+        return Run(args);
+    }
+
+    // (Dalamud's own dlls are only found from there on)
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static int Run(string[] args) {
+        Figure.Answers();
+        var show = args is ["show", ..];
+        List<string> worked = new(), stood = new();
+        Worked(worked);
+        foreach(var (what, does) in Cases) stood.AddRange(Stood(what, does, show));
+        if(show) { foreach(var line in worked.Concat(stood)) Console.WriteLine(line); return 0; }
+        foreach(var (name, now) in new[] { ("stance.txt", worked), ("swaying.txt", stood) }) {
+            var file = Path.Combine(Headless.Meta("Here"), name);
+            if(args is ["write"]) { File.WriteAllLines(file, now); continue; }
+            var was = File.ReadAllLines(file);
+            foreach(var (before, said) in was.Zip(now)) Check(said.Split(" | ")[0], Near(before, said), $"{said}, and was {before}");
+            Check("as many as are written down", was.Length == now.Count, $"{now.Count}, {was.Length} in {name}");
+        }
+        if(args is ["write"]) return 0;
+        Who();
+        SatDown();
+        Console.WriteLine(failed == 0 ? "all ok" : $"{failed} failed");
+        return failed == 0 ? 0 : 1;
+    }
+
+    private static void Check(string what, bool ok, string saw = "") {
+        Console.WriteLine($"{(ok ? "ok  " : "FAIL")} {what}{(ok || saw == "" ? "" : $": {saw}")}");
+        if(!ok) failed++;
+    }
+
+    /// <summary>The same words, and no number off by more than the last place: another processor may round otherwise.</summary>
+    private static bool Near(string a, string b) {
+        string[] x = a.Split(' ', ','), y = b.Split(' ', ',');
+        return x.Length == y.Length && x.Zip(y).All(p => p.First == p.Second || (float.TryParse(p.First, CultureInfo.InvariantCulture, out var m) &&
+            float.TryParse(p.Second, CultureInfo.InvariantCulture, out var n) && MathF.Abs(m - n) < .0021f));
+    }
+    private static string N(float v) => FormattableString.Invariant($"{MathF.Round(v, 3) + 0f:0.000}");
+    private static string N(Vector3 v) => $"{N(v.X)},{N(v.Y)},{N(v.Z)}";
+
+    // ---------------------------------------------------------------- what a lean is worked out from
+
+    private static object New(string type, params (string, object?)[] fields) => Headless.New(type, fields);
+    /// <summary>One of its methods by name: in Stance, or in Plugin before that.</summary>
+    private static object? Of(string name, object?[] args) {
+        var on = new[] { Headless.Dll.GetType("GrabbySlappy.Stance"), Headless.PluginType }.Where(t => t != null).SelectMany(t => t!.GetMethods(Headless.Any)).Single(m => m.Name == name && m.IsStatic);
+        var all = args.Concat(on.GetParameters().Skip(args.Length).Select(p => p.HasDefaultValue ? p.DefaultValue : null)).ToArray();
+        for(var i = 0; i < args.Length; i++) all[i] = Fits(args[i], on.GetParameters()[i].ParameterType);
+        var it = on.Invoke(null, all);
+        for(var i = 0; i < args.Length; i++) args[i] = all[i];
+        return it;
+    }
+    private static object? Fits(object? value, Type to) => to.IsByRef ? value : Headless.Fit(value, to);
+    private static object? Of(string name, object? a) => Of(name, [a]);
+    private static float F(object of, string field) => (float)(Headless.Field(of.GetType(), field)?.GetValue(of) ?? of.GetType().GetProperty(field, Headless.Any)!.GetValue(of)!);
+    private static string Said(object it) => it switch {
+        float f => N(f),
+        Vector2 v => $"{N(v.X)},{N(v.Y)}",
+        Vector3 v => N(v),
+        Quaternion q => $"{N(q.X)},{N(q.Y)},{N(q.Z)},{N(q.W)}",
+        _ when it.GetType().Name == "LeanBend" => "over " + string.Join(" ", new[] { "Over", "Turn", "Ahead", "Down", "Tilt", "Aside", "Kneel" }.Select(f => N(F(it, f)))),
+        _ when it.GetType().Name == "LeanStance" => $"at {Said((Vector2)it.GetType().GetProperty("Step")!.GetValue(it)!)} round {N(F(it, "Yaw"))}",
+        System.Runtime.CompilerServices.ITuple t => string.Join(" ", Enumerable.Range(0, t.Length).Select(i => Said(t[i]!))),
+        _ => Convert.ToString(it, CultureInfo.InvariantCulture)!,
+    };
+
+    /// <summary>A body of that size as it stands, the arms hanging.</summary>
+    private static object Base(float size) => New("LeanBase", ("Hips", new Vector3(0, .95f, 0) * size), ("Waist", new Vector3(0, .99f, -.005f) * size), ("Chest", new Vector3(0, 1.09f, -.01f) * size),
+        ("Top", new Vector3(0, 1.22f, -.025f) * size), ("Pivot", new Vector3(0, .95f, 0) * size), ("Left", new Vector3(.14f, 1.34f, -.03f) * size), ("Right", new Vector3(-.14f, 1.34f, -.03f) * size),
+        ("Heading", Quaternion.Identity), ("ArmLeft", .47f * size), ("ArmRight", .47f * size), ("Unit", size));
+
+    private static void Worked(List<string> said) {
+        void Says(string what, object it) => said.Add($"{what} | {Said(it)}");   // ("...": of the line before)
+        Vector3 table = new(.15f, .92f, .60f), low = new(-.1f, .45f, .5f), wall = new(.1f, 1.45f, .7f), behind = new(.35f, 1f, -.4f), high = new(-.2f, 1.9f, .3f);
+        var places = new (string Name, Vector3? Left, Vector3? Right)[] { ("a table", table, null), ("something low", null, low), ("a wall", wall, null), ("behind them", behind, null), ("up high", null, high), ("both hands on a table", table, table with { X = -.2f }), ("one low, one on a wall", low with { X = .2f }, wall with { X = -.2f }) };
+        foreach(var size in new[] { 1f, .62f }) {
+            var one = Base(size);
+            var tall = size == 1 ? "" : ", small";
+            foreach(var (name, left, right) in places) {
+                var (l, r) = (left * size, right * size);
+                var at = Of("LeanPlace", [one, l, r, 0f])!;
+                Says($"where to stand for {name}{tall}", at);
+                Says($"...crouched{tall}", Of("LeanPlace", [one, l, r, .5f, 20f])!);
+                foreach(var (how, stands, feet, level, isWall) in new (string, object, Vector2, float, bool)[] { ("where they are", Activator.CreateInstance(at.GetType())!, default, 0f, false), ("stood there", at, default, 0f, false), ("upright, a wall", at, default, 0f, true), ("crouched", at, default, .5f, false), ("the feet put back", at, new Vector2(0, -.25f), 0f, false) }) {
+                    var args = new object?[] { one, l, r, stands, feet, level, isWall, 0f, 0f };
+                    var bend = Of("LeanNeeds", args)!;
+                    Says($"what {name} takes, {how}{tall}", (bend, (float)args[7]!, (float)args[8]!));
+                    Says($"...a shoulder then{tall}", Of("LeanTo", [one, 0, bend])!);
+                    Says($"...the hips, the head{tall}", ((Vector3)Of("LeanHips", [bend, size])!, (Quaternion)Of("LeanHead", bend)!, (Quaternion)Of("LeanPart", [bend, 0])!));
+                }
+                if((l ?? r) is { } wrist) {
+                    Says($"how far round, how far off it, how far to go{tall}", ((float)Of("LeanPast", [one, l != null ? 0 : 1, wrist, at])!, (float)Of("LeanKeeps", [one, wrist, .2f, .3f, false, 1f])!, (float)Of("LeanGoes", [one, wrist, 0f])!));
+                    Says($"up to it to do something{tall}", Of("LeanStands", [one, l, r, .4f])!);
+                }
+            }
+        }
+        foreach(var level in new[] { 0f, .2f, .5f, .9f, 1.2f, 2f }) Says($"a crouch of {N(level)}", (Of("LeanCrouch", level)!, (float)Of("LeanNoBow", level)!));
+        foreach(var down in new[] { 0f, .05f, .2f, .5f }) Says($"the knees, {N(down)} down", ((float)Of("LeanSpread", down)!, (float)Of("LeanKneeRoom", down)!));
+        var stance = Headless.Kind("LeanStance")!;
+        object At(float x, float z, float yaw) => Activator.CreateInstance(stance, new Vector2(x, z), yaw)!;
+        foreach(var on in new[] { true, false }) foreach(var may in new[] { .3f, -.2f, -.9f }) Says($"stopped at {N(may)}{(on ? ", a hand on it" : "")}", Of("LeanStop", [At(.2f, .6f, 10), new Vector2(0, 1), may, on])!);
+        // (what's before them: a counter's front seen across its whole width, a post, nothing, themselves)
+        Func<Vector3, bool> own = p => MathF.Abs(p.X) < .05f && p.Z < .15f;
+        var front = Enumerable.Range(0, 100).Select(i => (Vector3?)new Vector3(i % 10 * .11f - .5f, .3f + i / 10 * .07f, .7f + (i % 10) * .012f)).ToArray();
+        var post = Enumerable.Range(0, 12).Select(i => (Vector3?)new Vector3(.02f, .3f + i * .05f, .5f)).ToArray();
+        foreach(var (name, seen) in new (string, Vector3?[])[] { ("a counter", front), ("a post", post), ("nothing", [null, null]), ("themselves", [new(0, 1, .12f)]) })
+            foreach(var eye in new[] { new Vector3(0, 1.6f, -2), new Vector3(0, 1.6f, 4) }) Says($"the front of {name}, seen from {(eye.Z < 0 ? "behind them" : "over there")}", MathF.Min((float)Of("LeanFrontOf", [seen, new Vector3(0, .95f, 0), 0f, new Vector3(0, .9f, 1), eye, 1f, own])!, 99));
+    }
+
+    // ---------------------------------------------------------------- how they stand
+
+    private static object Its(string part) => h.Its(part);
+    /// <summary>A class has it by now, not Plugin.</summary>
+    private static bool Own => Headless.Field(Headless.PluginType, "standing") != null;
+    private static readonly string[] Bones = ["n_hara", "j_sebo_c", "j_kao", "j_te_l", "j_asi_b_l", "j_asi_d_l", "j_asi_d_r", "j_asi_e_r"];
+
+    /// <summary>The seconds everyone's sway goes by.</summary>
+    private static void Clock() {
+        var set = false;
+        foreach(var on in new[] { Its("standing"), Its("tipsiness"), h.Plugin }.Distinct())
+            foreach(var f in on.GetType().GetFields(Headless.Any).Where(f => f.FieldType == typeof(Func<double>) && (f.Name.Contains("<sways>") || f.Name == "testClock"))) { f.SetValue(f.IsStatic ? null : on, () => time); set = true; }
+        if(!set) throw new InvalidOperationException("the clock can't be set: in a build from before StandingBody, RpClock has to ask a field \"testClock\"");
+    }
+
+    /// <summary>How much there is in them now, as it's shown.</summary>
+    private static void In(IPlayerCharacter who, float drunk, float high = 0, float wired = 0) {
+        var people = (IDictionary)h.Get("tipsiness.people|tipsies")!;
+        if(!people.Contains(who.Address)) people.Add(who.Address, Activator.CreateInstance(people.GetType().GetGenericArguments()[1], true));
+        foreach(var (name, value) in new (string, object)[] { ("Drunk", drunk), ("High", high), ("Wired", wired), ("Seed", 77) }) Headless.Set(people[who.Address]!, name, value);
+    }
+    private static object Hand(int side, Vector3 at, Vector3 way, Vector3 wrist, params (string, object?)[] more) {
+        var lean = New("LeanHand", [("At", at), ("Out", way), ("Wrist", wrist), ("Keep", .30f), .. more]);
+        ((IDictionary)h.Get("leans")!)[Key(side)] = lean;
+        return lean;
+    }
+    private static object Key(int side, IPlayerCharacter? who = null) => ((who ?? Me).Address, side);
+    private static void OnTable(int side = 0) => Hand(side, Here + new Vector3(side == 0 ? .2f : -.2f, .86f, .95f), Vector3.UnitY, Here + new Vector3(side == 0 ? .2f : -.2f, .92f, .88f));
+    private static void OnWall(int side = 0) => Hand(side, Here + new Vector3(.2f, 1.4f, .85f), -Vector3.UnitZ, Here + new Vector3(.2f, 1.34f, .80f));
+    private static void LetGo() => h.Put("leans");
+    private static unsafe void Sit(bool on) => ((Character*)Me.Address)->Mode = on ? CharacterModes.InPositionLoop : CharacterModes.Normal;
+    private static void Level(float level) => h["standing.level|leanLevel"] = level;
+    private static object Posed(nint who) => h.Call("crouching.PosedNow", who) is IEnumerable all ? all.Cast<int>().Count() : "none";
+
+    private static readonly (string What, Action<int, Figure> Does)[] Cases = [
+        ("neither", (_, _) => { }),
+        ("sober, a hand on a table", (i, _) => { if(i == 0) OnTable(); }),
+        ("sober, both on a table", (i, _) => { if(i == 0) { OnTable(); OnTable(1); } }),
+        ("sober, a hand on a wall", (i, _) => { if(i == 0) OnWall(); }),
+        ("drunk", (_, _) => In(Me, .9f)),
+        ("more than drunk", (_, _) => In(Me, 1.8f)),
+        ("high", (_, _) => In(Me, 0, .8f)),
+        ("drunk, a hand on a table", (i, _) => { In(Me, .9f); if(i == 0) OnTable(); }),
+        ("caffeine alone", (_, _) => In(Me, 0, 0, .9f)),
+        ("caffeine and drink", (_, _) => In(Me, .7f, 0, .9f)),
+        ("caffeine, a hand on a table", (i, _) => { In(Me, 0, 0, .9f); if(i == 0) OnTable(); }),
+        ("caffeine, sat", (_, _) => { In(Me, 0, 0, .9f); Sit(true); }),
+        ("drunk, sat down half way", (i, _) => { In(Me, .9f); Sit(i >= 60); }),
+        ("drunk, crouched by hand", (i, _) => { In(Me, .9f); if(i == 0) h["crouching.yours"] = .5f; }),
+        ("drunk till half way, then sober", (i, _) => In(Me, i < 60 ? .9f : 0)),
+        ("a hand on a table, let go of", (i, _) => { if(i == 0) OnTable(); if(i == 60) LetGo(); }),
+        ("a hand on a table, crouched there", (i, _) => { if(i == 0) OnTable(); Level(MathF.Min(i / 60f, .8f)); }),
+        ("a hand on a wall, on the knees there", (i, _) => { if(i == 0) OnWall(); Level(MathF.Min(i / 40f, 1.2f)); }),
+        ("a hand on a table, a foot put", (i, _) => { if(i == 0) OnTable(); if(i == 60) h["legPoses"] = new[] { New("LegPose", ("Foot", new Vector3(.12f, .05f, -.2f)), ("Yaw", 20f), ("Pitch", 10f), ("Knee", .3f)), New("LegPose", ("Foot", Vector3.Zero), ("Yaw", 0f), ("Pitch", 0f), ("Knee", 0f)) }; }),
+        ("a hand on a table, crouched before", (i, _) => { if(i == 0) h["crouching.yours"] = .5f; if(i == 30) { OnTable(); h.Call("standing.FromCrouch|LeanFromCrouch"); } }),
+        ("a hand on a table, the other pouring into something there", (i, _) => { if(i == 0) OnTable(); Reach(1, Here + new Vector3(-.2f, 1.0f, 1.25f)); }),
+        ("drunk, in a kiss", (i, _) => { In(Me, .9f); if(i == 60) h.Put("kissWeight", Me.Address, 1f); }),
+        ("drunk, a phone out", (i, _) => { In(Me, .9f); if(i == 60) h.Put("phoneWeight", Me.Address, 1f); }),
+        ("drunk, moved to a kiss while leant", (i, _) => { In(Me, .9f); if(i == 0) OnTable(); if(i == 60) h.Put("kissWeight", Me.Address, 1f); }),
+        ("drunk, and walking", (i, one) => { In(Me, 1f); one.Go(Here + new Vector3(0, 0, i * .02f)); }),
+        ("a hand on a table, then walked off", (i, one) => { if(i == 0) OnTable(); if(i == 60) LetGo(); if(i > 60) one.Go(Here - new Vector3(0, 0, (i - 60) * .02f)); }),
+        ("turned with a hand on a table", (i, one) => { if(i == 0) OnTable(); if(i is > 60 and <= 90) one.Go(Here, i - 60); }),
+    ];
+    private static void Reach(int side, Vector3 wrist) {
+        if(Own) h.Call("standing.Reaches", Me.Address, side, wrist);
+        else ((IDictionary)h.Get("rpReaches")!)[Key(side)] = (wrist, Environment.TickCount64);
+    }
+
+    private static void Start() {
+        h = Headless.Start();
+        Headless.Around(Me, Pal);
+        Sit(false);
+        (frame, time) = (1000, 5000);
+        Clock();
+        (h["lastDt"], h["leanMe"]) = (Dt, Me.Address);
+    }
+
+    /// <summary>A frame of it: the game poses them, then what comes before the hands and what comes after the kisses.</summary>
+    private static void Step(Figure one) {
+        h["renderFrame"] = ++frame;
+        time += Dt;
+        h["lastDt"] = Dt;
+        Headless.Dll.GetType("GrabbySlappy.Presence")!.GetMethod("Begin", Headless.Any)!.Invoke(null, ["test"]);
+        one.Stand();
+        if(Own) h.Call("standing.Update");
+        h.Call("CrouchBeforeHands");
+        h.Call("standing.Pose|TipsyBodies");
+    }
+    private static void After() => h.Call("standing.PoseLate|TipsyLate");
+
+    private static List<string> Stood(string what, Action<int, Figure> does, bool show) {
+        Start();
+        var one = new Figure(Me, Here, 1.04f);
+        using var bits = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        var said = new List<string>();
+        for(var i = 0; i < 160; i++) {
+            does(i, one);
+            Step(one);
+            var posed = Posed(Me.Address);
+            After();
+            one.Into(bits);
+            if(i is 20 or 59 or 75 or 159) said.Add($"{what}, {i} | posed {posed} {string.Join(" ", Bones.Select(b => N(one.At(b) - Here)))}" + (show ? $" bits {Convert.ToHexString(bits.GetCurrentHash())[..16]}" : ""));
+        }
+        return said;
+    }
+
+    // ---------------------------------------------------------------- who's posed
+
+    private static void Who() {
+        Start();
+        var one = new Figure(Me, Here);
+        var other = new Figure(Pal, Here + new Vector3(3, 0, 0));
+        void Both(int n) { for(var i = 0; i < n; i++) { Step(one); other.Stand(); h.Call("standing.Pose|TipsyBodies"); } }
+        Both(5);
+        Check("nobody drunk, nobody leaning: nobody's posed", Posed(Me.Address) is "none" && Posed(Pal.Address) is "none");
+        In(Pal, .8f);
+        Both(40);
+        Check("the one who's drunk, not the other", Posed(Pal.Address) is int and > 10 && Posed(Me.Address) is "none", $"{Posed(Pal.Address)}, {Posed(Me.Address)}");
+        OnTable();
+        Both(40);
+        Check("one leans, one's drunk: both of them", Posed(Pal.Address) is int and > 10 && Posed(Me.Address) is int and > 5, $"{Posed(Pal.Address)}, {Posed(Me.Address)}");
+        LetGo();
+        In(Pal, 0);
+        // (they stay where they've stepped to till they walk off)
+        for(var i = 0; i < 60; i++) { one.Go(Here - new Vector3(0, 0, i * .02f)); Both(1); }
+        Both(200);
+        Check("neither any more: nobody", Posed(Me.Address) is "none" or 0 && Posed(Pal.Address) is "none" or 0, $"{Posed(Pal.Address)}, {Posed(Me.Address)}");
+    }
+
+    /// <summary>(UB15) Drunk, sat down: the hips and the legs noted as they were half way down, and from then on only the back's posed. Sat there they hardly
+    /// move, and stay sat. And as they're left is as they're drawn.</summary>
+    private static void SatDown() {
+        Start();
+        var one = new Figure(Me, Here);
+        float most = 0, legs = 0;
+        for(var i = 0; i < 240; i++) {
+            In(Me, .9f);
+            var down = .4f * Math.Clamp((i - 60) / 60f, 0, 1);
+            Sit(i > 80);
+            one.Lower = down + .00005f * MathF.Sin(i / 9f);
+            Step(one);
+            After();
+            one.Drawn(Headless.Field(Headless.Dll.GetType("GrabbySlappy.Skeletons")!, "handBodies")!);
+            if(i < 140) continue;
+            most = MathF.Max(most, MathF.Abs(one.At("n_hara").Y - Here.Y - .95f + one.Lower));
+            legs = MathF.Max(legs, MathF.Abs(one.At("j_asi_b_l").Y - Here.Y - .47f + one.Lower));
+        }
+        Sit(false);
+        Check("drunk and sat down: the hips and the knees stay where the seat has them", most < .001f && legs < .001f, $"{most * 1000:0.0} and {legs * 1000:0.0} mm off");
+    }
+}

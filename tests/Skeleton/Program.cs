@@ -643,6 +643,22 @@ internal static unsafe partial class Program {
         h["inBoneUpdate"] = false;
 
         // ---- where a bone starts from
+        Case("sat down with the hips noted half way there, then never again: put back to their start each frame, they stay sat (UB15)", () => {
+            var body = BodyOf();
+            var half = At(new(0, .70f, 0), Quaternion.Identity);
+            h["renderFrame"] = 2000;
+            Note(body, 0, At(new(0, .95f, 0), Quaternion.Identity), half);
+            var most = 0f;
+            for(var frame = 1; frame <= 100; frame++) {
+                h["renderFrame"] = 2000 + frame;
+                // (the seat's not where they were half way: a breath of 0.05 mm about it)
+                var sat = At(new(0, .55f + .00005f * MathF.Sin(frame / 9f), 0), Quaternion.Identity);
+                var start = StartOf(body, 0, sat);
+                most = MathF.Max(most, MathF.Abs(start.Translation.Y - sat.Translation.Y));
+                DrawnAs(body, start);
+            }
+            return (most < .001f, $"{most * 1000:0.0} mm off the seat");
+        });
         Case("a slap, the arm home, another one: the second doesn't begin with the collarbone where the first left it (BUG-flick)", () => {
             // (what ApplyHandSet does with the slapping arm's collarbone, at 60 frames a second: put back to its start, moved with the slap, noted. The
             // body sways as it stands, 5 mm to each side in 4 s; the collarbones are taken to be 6 cm apart)
