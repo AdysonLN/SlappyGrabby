@@ -143,22 +143,27 @@ internal static partial class Program {
     }
 
     // Hold the animation still. Compare the shoulder with the preview once the last step has settled.
-    private static void AtSurface(bool wall) {
+    private static void AtSurface(bool wall, bool swayAfter = true, bool both = false) {
         Start();
         var one = new Figure(Me, Here, whole: true);
         Step(one);
         h.Call("standing.LeanRead", Me.Address);
+        if(both) OnTable(1);
         var wrist = Here + (wall ? new Vector3(.2f, 1.34f, .8f) : new Vector3(.2f, .92f, .88f));
         var now = (Shoulder: one.At("j_ude_a_l"), Quaternion.Identity, 1f, 1f);
-        var preview = ((Vector3 Shoulder, Quaternion Frame, float Scale, float Outward))h.Call("standing.ArmTo", Me.Address, 0, now, wrist, .30f, false, wall, false)!;
-        Hand(0, wrist, wall ? -Vector3.UnitZ : Vector3.UnitY, wrist);
+        var spot = Here + (wall ? new Vector3(.2f, 1.4f, .85f) : new Vector3(.2f, .86f, .95f));
+        var plan = New("LeanHand", ("At", spot), ("Out", wall ? -Vector3.UnitZ : Vector3.UnitY), ("Wrist", wrist), ("Keep", .30f));
+        var preview = ((Vector3 Shoulder, Quaternion Frame, float Scale, float Outward))h.Call("standing.ArmPlanned", Me.Address, 0, now, plan, false)!;
+        ((System.Collections.IDictionary)h.Get("leans")!)[Key(0)] = plan;
         for(var i = 0; i < 240; i++) Step(one);
         var error = 1000 * Vector3.Distance(preview.Shoulder, one.At("j_ude_a_l"));
         var facing = Vector3.Distance(Vector3.Transform(Vector3.UnitZ, preview.Frame), one.Faces("j_sebo_c"));
-        var place = wall ? "wall" : "table";
-        Check($"shoulder as previewed at a {place}", error <= 1 && facing <= .002f && Vector3.Distance(preview.Shoulder, now.Shoulder) > .1f,
-            $"{error:F2} mm, facing off by {facing}");
+        var place = wall ? "wall" : both ? "table with both hands" : "table";
+        var shortBy = F(plan, "Short");
+        Check($"shoulder as previewed at a {place}", shortBy <= .03f && error <= 1 && facing <= .002f && Vector3.Distance(preview.Shoulder, now.Shoulder) > .1f,
+            $"{error:F2} mm, facing off by {facing}, {shortBy * 1000:F2} mm short");
 
+        if(!swayAfter) return;
         var pins = new[] { "j_asi_d_l", "j_asi_d_r", "j_asi_e_l", "j_asi_e_r" }.Select(b => (Bone: b, At: one.At(b))).ToArray();
         var hips = one.At("n_hara");
         float sway = 0, slip = 0;

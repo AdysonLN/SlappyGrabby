@@ -223,9 +223,9 @@ internal sealed partial class StandingBody(Dictionary<string, RemotePlayer> remo
         b.Leant = legs && t.Leant ? leanBodies.GetValueOrDefault(who) : null;
         (b.Lean, b.Stands) = b.Leant == null ? default : (default(LeanBend).Toward(b.Leant.Bend, b.W), LeanStance.Between(default, b.Leant.Stands, b.W));
         b.Faces = b.Stands.Turn;
-        if(legs) TurnBone(b, b.Hara, Quaternion.Normalize(b.Faces * LeanPart(b.Lean, 0) * Turned(sway.Pelvis, t.Walk.HipShare * b.W) * Quaternion.CreateFromAxisAngle(Vector3.UnitY, t.Walk.Yaw * b.W) * Quaternion.CreateFromAxisAngle(Vector3.UnitZ, t.Walk.Drop * b.W)));
+        if(legs) TurnBone(b, b.Hara, Quaternion.Normalize(b.Faces * LeanBend.Turn(b.Lean.Pelvis) * Turned(sway.Pelvis, t.Walk.HipShare * b.W) * Quaternion.CreateFromAxisAngle(Vector3.UnitY, t.Walk.Yaw * b.W) * Quaternion.CreateFromAxisAngle(Vector3.UnitZ, t.Walk.Drop * b.W)));
         var toModel = Quaternion.Inverse(b.RootTurn);
-        var by = sway.Hips * (b.Unit * (t.Walk.HipShare * b.W)) + Vector3.Transform(t.Walk.Hips, toModel) * (b.W / b.Scale) + Vector3.Transform(LeanHips(b.Lean, b.Unit), b.Faces) + (b.Leant == null ? Vector3.Zero : b.Stands.Out(b.Hips, b.Leant.Base.Pivot, b.Unit) - b.Hips);
+        var by = sway.Hips * (b.Unit * (t.Walk.HipShare * b.W)) + Vector3.Transform(t.Walk.Hips, toModel) * (b.W / b.Scale) + Vector3.Transform(b.Lean.Hips * b.Unit, b.Faces) + (b.Leant == null ? Vector3.Zero : b.Stands.Out(b.Hips, b.Leant.Base.Pivot, b.Unit) - b.Hips);
         FeetTo(b, t.Walk, toModel, by);
         if(legs && t.Has.Wired > 0 && b.Leant == null) HeelsUp(b, t, wired);
         by.Y -= LetDown(b, t, by);
@@ -359,11 +359,11 @@ internal sealed partial class StandingBody(Dictionary<string, RemotePlayer> remo
         var back = b.Back;
         Quaternion Faced(Quaternion q) => Quaternion.Normalize(faces * q * Quaternion.Inverse(faces));
         Read(b.Pose, back[3], out var neckAt, out var neckTurn);
-        TurnBone(b, back[0], Faced(LeanPart(lean, 1) * Turned(sway.Waist, top)));
-        TurnBone(b, back[1], Faced(LeanPart(lean, 2) * Turned(sway.Chest, top * .5f)));
-        TurnBone(b, back[2], Faced(LeanPart(lean, 3) * Turned(sway.Chest, top * .5f)));
+        TurnBone(b, back[0], Faced(LeanBend.Turn(lean.Waist) * Turned(sway.Waist, top)));
+        TurnBone(b, back[1], Faced(LeanBend.Turn(lean.Chest) * Turned(sway.Chest, top * .5f)));
+        TurnBone(b, back[2], Faced(LeanBend.Turn(lean.Top) * Turned(sway.Chest, top * .5f)));
         // (leant over, the head comes up again: looking where it was)
-        var up = LeanHead(lean);
+        var up = Quaternion.Slerp(Quaternion.Identity, LeanBend.Turn(lean.Head), .5f);
         // (something at the mouth: the head where it was, the neck gives a little)
         if(b.Held > 0 && Read(b.Pose, back[3], out var neckIs, out var neckTurned)) {
             RotateSubtree(b.Body, b.Pose, back[3], neckIs, Quaternion.Slerp(Quaternion.Identity, Quaternion.Normalize(neckTurn * Quaternion.Inverse(neckTurned)), b.Held), touched);

@@ -55,6 +55,9 @@ internal static partial class Program {
             Check("as many as are written down", was.Length == now.Count, $"{now.Count}, {was.Length} in {name}");
         }
         if(args is ["write"]) return 0;
+        AtSurface(false, swayAfter: false);
+        AtSurface(false, swayAfter: false, both: true);
+        AtSurface(true, swayAfter: false);
         Who();
         SatDown();
         Leaves();
@@ -71,6 +74,12 @@ internal static partial class Program {
     // The feet now stay on their pins all the way down. Compare the same height and sway
     // above the hips, wherever the shins put them along the floor.
     private static string Compare(string line) {
+        // The lean now takes its shape from the rig. Keep the checks on when it takes over and
+        // releases the body. Stood checks the step and the wheel, AtSurface checks the bend.
+        if(line.Contains(" | posed ") && Surface(line)) {
+            var end = line.LastIndexOf(" | posed ", StringComparison.Ordinal) + " | posed ".Length;
+            return line[..line.IndexOf(' ', end)];
+        }
         if(!line.StartsWith("drunk, crouched by hand, ", StringComparison.Ordinal)) return line;
         var parts = line.Split(' ');
         var at = parts.Length - Bones.Length;
@@ -111,7 +120,7 @@ internal static partial class Program {
         Vector2 v => $"{N(v.X)},{N(v.Y)}",
         Vector3 v => N(v),
         Quaternion q => $"{N(q.X)},{N(q.Y)},{N(q.Z)},{N(q.W)}",
-        _ when it.GetType().Name == "LeanBend" => "over " + string.Join(" ", new[] { "Over", "Turn", "Ahead", "Down", "Tilt", "Aside", "Kneel" }.Select(f => N(F(it, f)))),
+        _ when it.GetType().Name == "LeanBend" => $"down {N(F(it, "Down"))} kneel {N(F(it, "Kneel"))}",
         _ when it.GetType().Name == "LeanStance" => $"at {Said((Vector2)it.GetType().GetProperty("Step")!.GetValue(it)!)} round {N(F(it, "Yaw"))}",
         System.Runtime.CompilerServices.ITuple t => string.Join(" ", Enumerable.Range(0, t.Length).Select(i => Said(t[i]!))),
         _ => Convert.ToString(it, CultureInfo.InvariantCulture)!,
@@ -134,21 +143,14 @@ internal static partial class Program {
                 var at = Of("LeanPlace", [one, l, r, 0f])!;
                 Says($"where to stand for {name}{tall}", at);
                 Says($"...crouched{tall}", Of("LeanPlace", [one, l, r, .5f, 20f])!);
-                foreach(var (how, stands, feet, level, isWall) in new (string, object, Vector2, float, bool)[] { ("where they are", Activator.CreateInstance(at.GetType())!, default, 0f, false), ("stood there", at, default, 0f, false), ("upright, a wall", at, default, 0f, true), ("crouched", at, default, .5f, false), ("the feet put back", at, new Vector2(0, -.25f), 0f, false) }) {
-                    var args = new object?[] { one, l, r, stands, feet, level, isWall, 0f, 0f };
-                    var bend = Of("LeanNeeds", args)!;
-                    Says($"what {name} takes, {how}{tall}", (bend, (float)args[7]!, (float)args[8]!));
-                    Says($"...a shoulder then{tall}", Of("LeanTo", [one, 0, bend])!);
-                    Says($"...the hips, the head{tall}", ((Vector3)Of("LeanHips", [bend, size])!, (Quaternion)Of("LeanHead", bend)!, (Quaternion)Of("LeanPart", [bend, 0])!));
-                }
                 if((l ?? r) is { } wrist) {
-                    Says($"how far round, how far off it, how far to go{tall}", ((float)Of("LeanPast", [one, l != null ? 0 : 1, wrist, at])!, (float)Of("LeanKeeps", [one, wrist, .2f, .3f, false, 1f])!, (float)Of("LeanGoes", [one, wrist, 0f])!));
+                    Says($"how far round, how far off it, how far to go{tall}", ((float)Of("LeanPast", [one, l != null ? 0 : 1, wrist, at])!, (float)Of("LeanKeeps", [.2f, .3f, false, 1f])!, (float)Of("LeanGoes", [one, wrist, 0f])!));
                     Says($"up to it to do something{tall}", Of("LeanStands", [one, l, r, .4f])!);
                 }
             }
         }
         foreach(var level in new[] { 0f, .2f, .5f, .9f, 1.2f, 2f }) Says($"a crouch of {N(level)}", (Of("LeanCrouch", level)!, (float)Of("LeanNoBow", level)!));
-        foreach(var down in new[] { 0f, .05f, .2f, .5f }) Says($"the knees, {N(down)} down", ((float)Of("LeanSpread", down)!, (float)Of("LeanKneeRoom", down)!));
+        foreach(var down in new[] { 0f, .05f, .2f, .5f }) Says($"the knees, {N(down)} down", (float)Of("LeanSpread", down)!);
         var stance = Headless.Kind("LeanStance")!;
         object At(float x, float z, float yaw) => Activator.CreateInstance(stance, new Vector2(x, z), yaw)!;
         foreach(var on in new[] { true, false }) foreach(var may in new[] { .3f, -.2f, -.9f }) Says($"stopped at {N(may)}{(on ? ", a hand on it" : "")}", Of("LeanStop", [At(.2f, .6f, 10), new Vector2(0, 1), may, on])!);
@@ -252,6 +254,8 @@ internal static partial class Program {
     }
     private static void After() => h.Call("standing.PoseLate|TipsyLate");
 
+    private static bool Surface(string what) => what.Contains("on a table") || what.Contains("on a wall") || what.Contains("while leant");
+
     private static List<string> Stood(string what, Action<int, Figure> does, bool show) {
         Start();
         var one = new Figure(Me, Here, 1.04f);
@@ -264,6 +268,25 @@ internal static partial class Program {
             Step(one);
             var posed = Posed(Me.Address);
             After();
+            if(!show && Surface(what) && i is 20 or 159) {
+                var hips = one.At("n_hara") - Here;
+                var left = one.At("j_asi_d_l") - Here;
+                var right = one.At("j_asi_d_r") - Here;
+                if(i == 20 && !what.EndsWith("crouched before"))
+                    Check($"{what}, one step under way", MathF.Max(left.Z, right.Z) > .1f && MathF.Min(left.Z, right.Z) < .02f);
+                if(i == 159) {
+                    var ok = what switch {
+                        "a hand on a table, then walked off" => Vector3.Distance(hips, new(0, .988f, -1.98f)) < .002f,
+                        "drunk, moved to a kiss while leant" => Vector3.Distance(hips, new(0, .988f, 0)) < .002f,
+                        "a hand on a table, crouched there" => MathF.Abs(hips.Y - .5304f) < .002f,
+                        "a hand on a table, crouched before" => MathF.Abs(hips.Y - .702f) < .002f,
+                        "a hand on a wall, on the knees there" => MathF.Abs(hips.Y - .338f) < .002f,
+                        "a hand on a table, a foot put" => left.Y > right.Y + .05f && left.Z < right.Z - .15f,
+                        _ => hips.Z > .3f && left.Z > .3f && right.Z > .3f
+                    };
+                    Check($"{what}, settled", ok, $"hips {N(hips)}, feet {N(left)} {N(right)}");
+                }
+            }
             if(what == "drunk, crouched by hand")
                 foreach(var (bone, at) in pins) slip = MathF.Max(slip, Vector3.Distance(at, one.At(bone)));
             one.Into(bits);
