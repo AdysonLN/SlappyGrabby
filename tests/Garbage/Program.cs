@@ -58,6 +58,13 @@ internal static class Program {
         ((IDictionary)h.Get("remotes")!)["TESTAPAL22"] = Headless.New("RemotePlayer", ("Uid", "TESTAPAL22"), ("Owner", pal.Address));
         h.Going("Dps", "dpsNow", [new object[] { pal.Address, me.Address, 0, Headless.New("DpsHole") }]);
         Frame("a pair", h, all);
+        // (what that pair's told of you, by who writes it: looked at some 30 times a second, mostly with nothing new in it.
+        // Each number costs 24 bytes till what writes it has been compiled for good, as in the game: DPS leaves nothing by then)
+        var text = new System.Text.StringBuilder(4096);
+        foreach(var part in (Array)Headless.Field(h.Its("stateOut").GetType(), "<parts>P")!.GetValue(h.Its("stateOut"))!) {
+            var write = (Action<System.Text.StringBuilder, int>)part.GetType().GetProperty("Write")!.GetValue(part)!;
+            all.Add(($"your state | {part.GetType().GetProperty("Name")!.GetValue(part)}", Math.Max(0, Count(() => write(text.Clear(), 0)))));
+        }
         return all;
     }
 

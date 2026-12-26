@@ -77,6 +77,22 @@ internal static class Wire {
             ((Array)Headless.Field(remote.GetType(), "Hands")!.GetValue(remote)!).SetValue(Headless.New("HandHold", ("Side", 0), ("Actor", Me.Address), ("Zone", Zone("Tail")), ("TailDrag", true)), 0);
             h.Put("tailDragOnce", PalUid);
         });
+        // (theirs where somebody else is already: one of a pair's two, and all of the other's)
+        yield return ("asked.away", h => {
+            var me = Ident(Me);
+            Hear(h, PalUid, $"{{\"v\":1,\"h\":[],\"dp\":[\"{me}\",0,0],\"dpm\":[[\"{me}\",0,0],[\"{me}\",2,0]]}}");
+            Hear(h, OtherUid, $"{{\"v\":1,\"h\":[],\"dp\":[\"{me}\",1,0],\"dpm\":[[\"{me}\",1,0]]}}");
+            h.Put("dpsOnce", PalUid, OtherUid);
+            h.Put("dpsOnceFor", (object)new object[] { PalUid, 2, false });
+            h.Put("dpsHeld", 0, Other.Address, 1, Pal.Address);
+        });
+        // (on a leash of theirs: that yes is no yes to a balloon tied to you)
+        yield return ("asked.leash", h => {
+            var me = Ident(Me);
+            Hear(h, PalUid, $"{{\"v\":1,\"h\":[],\"ll\":[{{\"to\":\"{me}\",\"s\":1,\"n\":0}}]}}");
+            Hear(h, OtherUid, $"{{\"v\":1,\"h\":[],\"ll\":[{{\"to\":\"{me}\",\"s\":0,\"n\":0,\"bl\":1}}]}}");
+            h.Put("leashOnce", PalUid, OtherUid);
+        });
         yield return ("undress.no", h => h.Put("undressDenied", OtherUid, DateTime.UtcNow.AddHours(1)));
         yield return ("kiss", h => (h["kissMine"], h["kissTilt"], h["KissSounds"], h["KissCrouch"]) = (Pair(h, "kissMine", Pal.Address, 1234), new Vector2(11.6f, -7.2f), 2, false));
         yield return ("hug", h => h["hugOn"] = Pal.Address);

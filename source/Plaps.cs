@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Numerics;
+using System.Text;
 using System.Text.Json;
 
 namespace GrabbySlappy;
@@ -25,8 +27,9 @@ internal sealed class Plaps(WhoseSettings whose, Sounds sounds) {
     internal bool Echo(nint who) => SettingsOf(who).Echo;
 
     /// <summary>What's sent of them.</summary>
-    internal static string State(Settings config) => !config.DpsOn || SelfLalafell ? string.Empty :
-        FormattableString.Invariant($",\"pl\":[{(config.PlapOn ? 1 : 0)},{Math.Clamp(config.PlapSound, 0, PlapFamilies.Length - 1)},{Math.Clamp(config.PlapBoost, 0f, 2f):0.##},{(config.RoomEcho ? 1 : 0)}]");
+    internal static void State(StringBuilder text, Settings config) {
+        if(config.DpsOn && !SelfLalafell) text.Append(CultureInfo.InvariantCulture, $",\"pl\":[{(config.PlapOn ? 1 : 0)},{Math.Clamp(config.PlapSound, 0, PlapFamilies.Length - 1)},{Math.Clamp(config.PlapBoost, 0f, 2f):0.##},{(config.RoomEcho ? 1 : 0)}]");
+    }
 
     internal static void Receive(RemotePlayer remote, JsonElement d) {
         remote.Plap = null;

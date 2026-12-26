@@ -1,7 +1,9 @@
 using System;
-using System.Linq;
 using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
 using System.Numerics;
+using System.Text;
 using System.Text.Json;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
@@ -106,14 +108,15 @@ public sealed partial class Plugin {
     private readonly Dictionary<(nint From, nint On), JiggleThrust> jiggleThrusts = ByAddress.Map<(nint From, nint On), JiggleThrust>(k => k.From, k => k.On);
     private readonly WrittenOn<Written> jiggleWritten = new();
 
-    private string JiggleState(Settings config) {
+    private void JiggleState(StringBuilder text, Settings config) {
         // (sent with your DPS switched off too: a pair you allow DPS with still has it on their screen - they drew you
         // with their own jiggle, mouth and holes then, not yours)
-        if(SelfLalafell) return string.Empty;
+        if(SelfLalafell) return;
         var s = JiggleSettings(config);
+        var style = JigglePartStyles(config);
         var (from, to) = BellyDepths(config);
         var o = OralMine(config);   // (the speeds as they go now: pairs show yours the same)
-        return FormattableString.Invariant($",\"jg\":[{s[0]:0.##},{s[1]:0.##},{s[2]:0.##},{s[3]:0.##}],\"jgd\":[{from:0.###},{to:0.###}],\"jgs\":[{string.Join(",", JigglePartStyles(config))}],\"mo\":[{(config.MouthOpens ? 1 : 0)},{Math.Clamp(config.MouthJaw, 0f, 40f):0.#},{(config.ThroatOn ? Math.Clamp(config.ThroatStrength, 0f, 3f) : 0f):0.##},{Math.Clamp(config.ThroatDepthFrom, 0f, ThroatDeepest):0.###},{Math.Clamp(config.ThroatDepthTo, 0f, ThroatDeepest):0.###},{(config.BjSucks ? 1 : 0)},{(config.BjGags ? 1 : 0)},{Math.Clamp(config.BjVolume, 0f, 2f):0.##},{Math.Clamp(config.BjSuckSound, 0, BjSuckNames.Length - 1)},{Math.Clamp(config.BjGagSound, 0, BjGagNames.Length - 1)},{Math.Clamp(config.BjGagVolume, 0f, 2f):0.##},{(o.Bob ? 1 : 0)},{o.BobSpeed:0.#},{o.BobFrom:0.###},{o.BobTo:0.###},{(o.Lick ? 1 : 0)},{o.LickSpeed:0.#},{o.LickLength:0.###},{(o.Tongue ? 1 : 0)},{o.LickVolume:0.##},{Math.Clamp(config.OralLickGap, -20f, 20f):0.#},{Math.Clamp(config.OralRimGap, -20f, 20f):0.#}],\"ho\":[{(config.PussyOpens ? 1 : 0)},{Math.Clamp(config.PussyStrength, 0f, 2f):0.##},{(config.ButtholeOpens ? 1 : 0)},{Math.Clamp(config.ButtholeStrength, 0f, 2f):0.##}],\"hg\":[{(config.PussyGapes ? 1 : 0)},{(config.ButtholeGapes ? 1 : 0)}],\"bf\":{BellyFillSent(config):0.##},\"tj\":[{Math.Clamp(config.TitsMove, 0f, 2f):0.##},{Math.Clamp(config.TitsBob, 0f, 3f):0.##},{Math.Clamp(config.TitsDepth, -0.1f, 0.04f):0.###},{(config.TitsMirror ? 1 : 0)}]");
+        text.Append(CultureInfo.InvariantCulture, $",\"jg\":[{s[0]:0.##},{s[1]:0.##},{s[2]:0.##},{s[3]:0.##}],\"jgd\":[{from:0.###},{to:0.###}],\"jgs\":[{style[0]},{style[1]},{style[2]},{style[3]}],\"mo\":[{(config.MouthOpens ? 1 : 0)},{Math.Clamp(config.MouthJaw, 0f, 40f):0.#},{(config.ThroatOn ? Math.Clamp(config.ThroatStrength, 0f, 3f) : 0f):0.##},{Math.Clamp(config.ThroatDepthFrom, 0f, ThroatDeepest):0.###},{Math.Clamp(config.ThroatDepthTo, 0f, ThroatDeepest):0.###},{(config.BjSucks ? 1 : 0)},{(config.BjGags ? 1 : 0)},{Math.Clamp(config.BjVolume, 0f, 2f):0.##},{Math.Clamp(config.BjSuckSound, 0, BjSuckNames.Length - 1)},{Math.Clamp(config.BjGagSound, 0, BjGagNames.Length - 1)},{Math.Clamp(config.BjGagVolume, 0f, 2f):0.##},{(o.Bob ? 1 : 0)},{o.BobSpeed:0.#},{o.BobFrom:0.###},{o.BobTo:0.###},{(o.Lick ? 1 : 0)},{o.LickSpeed:0.#},{o.LickLength:0.###},{(o.Tongue ? 1 : 0)},{o.LickVolume:0.##},{Math.Clamp(config.OralLickGap, -20f, 20f):0.#},{Math.Clamp(config.OralRimGap, -20f, 20f):0.#}],\"ho\":[{(config.PussyOpens ? 1 : 0)},{Math.Clamp(config.PussyStrength, 0f, 2f):0.##},{(config.ButtholeOpens ? 1 : 0)},{Math.Clamp(config.ButtholeStrength, 0f, 2f):0.##}],\"hg\":[{(config.PussyGapes ? 1 : 0)},{(config.ButtholeGapes ? 1 : 0)}],\"bf\":{BellyFillSent(config):0.##},\"tj\":[{Math.Clamp(config.TitsMove, 0f, 2f):0.##},{Math.Clamp(config.TitsBob, 0f, 3f):0.##},{Math.Clamp(config.TitsDepth, -0.1f, 0.04f):0.###},{(config.TitsMirror ? 1 : 0)}]");
     }
 
     internal static void ReceiveJiggle(RemotePlayer remote, JsonElement d) {

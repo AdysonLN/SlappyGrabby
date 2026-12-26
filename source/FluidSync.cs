@@ -18,23 +18,19 @@ public sealed partial class Plugin {
     private volatile string puddleState = string.Empty;
     private double puddleStateAt;
 
-    internal static string F2(float v) => float.IsFinite(v) ? v.ToString("0.###", CultureInfo.InvariantCulture) : "0";
-
     /// <summary>Yours: ",\"lq\":[squirts, milks, milk dripping, pussy dripping, squirt spot set, x, y, z, milk spot set, x, y, z,
     /// squirt thick, milk thick, squirt up, squirt side, milk up, milk side, squirt power, milk power]" - and the puddles.</summary>
-    private string FluidSyncState() {
-        if(SelfLalafell) return string.Empty;
+    private void FluidSyncState(StringBuilder text) {
+        if(SelfLalafell) return;
         var c = mainConfig;
-        var text = new StringBuilder(",\"lq\":[");
-        text.Append(squirtSent).Append(',').Append(milkSent).Append(',').Append(milkRun.Steady ? 1 : 0).Append(',').Append(squirtRun.Steady ? 1 : 0).Append(',');
-        text.Append(c.SquirtSpotSet ? 1 : 0).Append(',').Append(F2(c.SquirtSpot.X)).Append(',').Append(F2(c.SquirtSpot.Y)).Append(',').Append(F2(c.SquirtSpot.Z)).Append(',');
-        text.Append(c.MilkSpotSet ? 1 : 0).Append(',').Append(F2(c.MilkSpot.X)).Append(',').Append(F2(c.MilkSpot.Y)).Append(',').Append(F2(c.MilkSpot.Z)).Append(',');
-        text.Append(F2(c.SquirtThickness)).Append(',').Append(F2(c.MilkThickness)).Append(',').Append(F2(c.SquirtAim)).Append(',').Append(F2(c.SquirtAimSide)).Append(',');
-        text.Append(F2(c.MilkAim)).Append(',').Append(F2(c.MilkAimSide)).Append(',').Append(F2(c.SquirtPower)).Append(',').Append(F2(c.MilkPower));
+        text.Append(",\"lq\":[").Append(squirtSent).Append(',').Append(milkSent).Append(',').Append(milkRun.Steady ? 1 : 0).Append(',').Append(squirtRun.Steady ? 1 : 0).Append(',');
+        text.Append(c.SquirtSpotSet ? 1 : 0).Append(',').Number(c.SquirtSpot.X).Append(',').Number(c.SquirtSpot.Y).Append(',').Number(c.SquirtSpot.Z).Append(',');
+        text.Append(c.MilkSpotSet ? 1 : 0).Append(',').Number(c.MilkSpot.X).Append(',').Number(c.MilkSpot.Y).Append(',').Number(c.MilkSpot.Z).Append(',');
+        text.Number(c.SquirtThickness).Append(',').Number(c.MilkThickness).Append(',').Number(c.SquirtAim).Append(',').Number(c.SquirtAimSide).Append(',');
+        text.Number(c.MilkAim).Append(',').Number(c.MilkAimSide).Append(',').Number(c.SquirtPower).Append(',').Number(c.MilkPower);
         // (milked by hand right now: which nipples - 0: not)
         var nowAt = clock.Elapsed.TotalSeconds;
-        text.Append(',').Append(nowAt < milkRun.HandUntil && nowAt >= milkRun.FullUntil ? milkRun.Sides & 3 : 0).Append(']');
-        return text.ToString() + puddleState;
+        text.Append(',').Append(nowAt < milkRun.HandUntil && nowAt >= milkRun.FullUntil ? milkRun.Sides & 3 : 0).Append(']').Append(puddleState);
     }
 
     private readonly System.Collections.Concurrent.ConcurrentQueue<(nint Who, bool Milk)> remoteFluidStarts = new();

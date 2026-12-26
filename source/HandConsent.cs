@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Numerics;
 using System.Text;
@@ -61,25 +62,38 @@ public sealed partial class Plugin {
     private bool ConsentSaid(RemotePlayer remote, int without) => without < StateOut.FarYes || (Objects.LocalPlayer is { } self && remote.LeashLines.Exists(l => l.Actor == self.Address)) || (SelfActor() is { } me && Root(me.Address, out var here, out _, out _) && Root(remote.Owner, out var there, out _, out _) && Vector3.DistanceSquared(here, there) < 64);
 
     /// <summary>Added to your hands' state: who you accept, who you just denied (pairs around only - it's kept short).</summary>
-    private string HandConsentState(int without) {
-        var text = new StringBuilder();
-        var accepted = remotes.Values.Where(r => r.Owner != 0 && IAcceptHands(r.Uid) && ConsentSaid(r, without)).Select(r => r.Uid).ToList();
+    private void HandConsentState(StringBuilder text, int without) {
+        var accepted = new StateList(text, "hk");
+        foreach(var r in remotes.Values) if(r.Owner != 0 && IAcceptHands(r.Uid) && ConsentSaid(r, without)) accepted.Name(r.Uid);
+        accepted.End();
         // (your whitelisted pairs here - the ones who get this; not being in it is unticking. Not the rest: who else you
         // whitelisted isn't theirs to know)
-        var zone = lastHere.Length > 0 && Objects.LocalPlayer is { } me ? $"{me.CurrentWorld.RowId}:{Client.TerritoryType}" : string.Empty;
-        var always = config.SyncPairs.Where(p => p.HandsOk && syncPeers.TryGetValue(p.Uid, out var peer) && peer.Online && peer.Zone == zone)
-            .Select(p => p.Uid).Take(40).ToList();
+        Span<char> zone = stackalloc char[32];
+        var length = 0;
+        if(lastHere.Length > 0 && Objects.LocalPlayer is { } me) zone.TryWrite(CultureInfo.InvariantCulture, $"{me.CurrentWorld.RowId}:{Client.TerritoryType}", out length);
+        var always = new StateList(text, "ha");
+        var count = 0;
+        foreach(var p in config.SyncPairs) {
+            if(!p.HandsOk || !syncPeers.TryGetValue(p.Uid, out var peer) || !peer.Online || !zone[..length].SequenceEqual(peer.Zone)) continue;
+            always.Name(p.Uid);
+            if(++count == 40) break;
+        }
+        always.End();
         var now = DateTime.UtcNow;
-        var denied = handsDenied.Where(d => d.Value > now).Select(d => d.Key).ToList();
-        if(accepted.Count > 0) text.Append(",\"hk\":[").Append(string.Join(',', accepted.Select(u => $"\"{u}\""))).Append(']');
-        if(always.Count > 0) text.Append(",\"ha\":[").Append(string.Join(',', always.Select(u => $"\"{u}\""))).Append(']');
-        var unticked = handsUnticked.Where(u => (now - u.Value).TotalMinutes < 10 && !HandsWhitelisted(u.Key)).Select(u => u.Key).Take(20).ToList();
-        if(unticked.Count > 0) text.Append(",\"hx\":[").Append(string.Join(',', unticked.Select(u => $"\"{u}\""))).Append(']');
+        var unticked = new StateList(text, "hx");
+        count = 0;
+        foreach(var (uid, at) in handsUnticked) {
+            if((now - at).TotalMinutes >= 10 || HandsWhitelisted(uid)) continue;
+            unticked.Name(uid);
+            if(++count == 20) break;
+        }
+        unticked.End();
         // (the hold hands key on a pair not agreed yet: asking them - their prompt comes up)
         if(holdHandsDown && holdHandsWith != 0 && RemoteFor(holdHandsWith) is { } asked && !HandsAgreed(asked))
             text.Append(",\"hq\":[\"").Append(asked.Uid).Append("\"]");
-        if(denied.Count > 0) text.Append(",\"hn\":[").Append(string.Join(',', denied.Select(u => $"\"{u}\""))).Append(']');
-        return text.ToString();
+        var denied = new StateList(text, "hn");
+        foreach(var (uid, till) in handsDenied) if(till > now) denied.Name(uid);
+        denied.End();
     }
 
     private void ReceiveHandConsent(RemotePlayer remote, JsonElement d) {

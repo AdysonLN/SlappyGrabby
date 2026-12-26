@@ -850,91 +850,87 @@ public sealed partial class Plugin {
 
     // ---------------------------------------------------------------- sync
 
-    private string DpsState() {
-        var text = new StringBuilder();
-        if(config.DpsOn && !SelfLalafell && config.DpsHoles is { Length: 3 } holes && holes.Any(h => h is { Set: true })) {
+    private void DpsState(StringBuilder text) {
+        if(config.DpsOn && !SelfLalafell && config.DpsHoles is { Length: 3 } holes && Array.Exists(holes, static h => h is { Set: true })) {
             text.Append(",\"dph\":[");
             for(var i = 0; i < 3; i++) {
                 if(i > 0) text.Append(',');
                 var h = holes[i];
                 if(h is not { Set: true }) { text.Append('0'); continue; }
-                text.Append('[').Append(F(h.At.X)).Append(',').Append(F(h.At.Y)).Append(',').Append(F(h.At.Z)).Append(',')
-                    .Append(F(h.Way.X)).Append(',').Append(F(h.Way.Y)).Append(',').Append(F(h.Way.Z)).Append(',')
-                    .Append(F(h.InOut)).Append(',').Append(F(h.Tilt)).Append(',').Append(F(h.Turn)).Append(',')
-                    .Append(F(h.Inside.X)).Append(',').Append(F(h.Inside.Y)).Append(',').Append(F(h.Inside.Z)).Append(',')
-                    .Append(F(h.MidAlong)).Append(',').Append(F(h.Mid.X)).Append(',').Append(F(h.Mid.Y)).Append(',').Append(F(h.Mid.Z)).Append(']');
+                text.Append('[').Number(h.At.X).Append(',').Number(h.At.Y).Append(',').Number(h.At.Z).Append(',')
+                    .Number(h.Way.X).Append(',').Number(h.Way.Y).Append(',').Number(h.Way.Z).Append(',')
+                    .Number(h.InOut).Append(',').Number(h.Tilt).Append(',').Number(h.Turn).Append(',')
+                    .Number(h.Inside.X).Append(',').Number(h.Inside.Y).Append(',').Number(h.Inside.Z).Append(',')
+                    .Number(h.MidAlong).Append(',').Number(h.Mid.X).Append(',').Number(h.Mid.Y).Append(',').Number(h.Mid.Z).Append(']');
             }
             text.Append(']');
         }
         // (each spot's start nudged - on its own, so a pair on an older version still takes the rest)
-        if(config.DpsOn && !SelfLalafell && config.DpsHoles is { Length: 3 } nudged && nudged.Any(h => h is { Set: true } && h.StartBy != Vector3.Zero)) {
+        if(config.DpsOn && !SelfLalafell && config.DpsHoles is { Length: 3 } nudged && Array.Exists(nudged, static h => h is { Set: true } && h.StartBy != Vector3.Zero)) {
             text.Append(",\"dps2\":[");
             for(var i = 0; i < 3; i++) {
                 var by = nudged[i] is { Set: true } h ? h.StartBy : Vector3.Zero;
-                text.Append(i > 0 ? ",[" : "[").Append(F(by.X)).Append(',').Append(F(by.Y)).Append(',').Append(F(by.Z)).Append(']');
+                text.Append(i > 0 ? ",[" : "[").Number(by.X).Append(',').Number(by.Y).Append(',').Number(by.Z).Append(']');
             }
             text.Append(']');
         }
         // (yours going: the first as it always went - and all of them, for those on this version)
-        var links = myDps.Where(m => m.To.Length > 0).ToList();
-        if(links.Count > 0) {
-            text.Append(",\"dp\":[\"").Append(links[0].To).Append("\",").Append(links[0].Hole).Append(',').Append(links[0].Bottom ? 1 : 0).Append(']');
-            text.Append(",\"dpm\":[");
-            for(var i = 0; i < links.Count; i++) text.Append(i > 0 ? ",[\"" : "[\"").Append(links[i].To).Append("\",").Append(links[i].Hole).Append(',').Append(links[i].Bottom ? 1 : 0).Append(']');
-            text.Append(']');
+        if(myDps.Find(static m => m.To.Length > 0) is { } one) {
+            One(text.Append(",\"dp\":"), one);
+            var all = new StateList(text, "dpm");
+            foreach(var m in myDps) if(m.To.Length > 0) One(all.Next(), m);
+            all.End();
             // (of those: on the butthole - on its own, so a pair on an older version still takes the rest)
-            var analFirst = true;
-            foreach(var m in links.Where(m => m.Anal)) {
-                text.Append(analFirst ? ",\"dpa\":[[\"" : ",[\"").Append(m.To).Append("\",").Append(m.Hole).Append(',').Append(m.Bottom ? 1 : 0).Append(']');
-                analFirst = false;
-            }
-            if(!analFirst) text.Append(']');
+            var anal = new StateList(text, "dpa");
+            foreach(var m in myDps) if(m.To.Length > 0 && m.Anal) One(anal.Next(), m);
+            anal.End();
         }
+        static void One(StringBuilder text, MyDps m) => text.Append("[\"").Append(m.To).Append("\",").Append(m.Hole).Append(',').Append(m.Bottom ? 1 : 0).Append(']');
         // (pairs' links with you someone else is in the way of - in that spot of yours, or with your shaft: turned away,
         // their game ends it, saying so; with nothing else of theirs going with you, told no as well - a game on an older
         // version ends the ask)
         var me = MyIdent();
-        var away = new StringBuilder();
-        var allAway = new HashSet<string>();
-        foreach(var remote in remotes.Values) {
-            if(remote.Owner == 0 || IdentOf(remote.Owner) is not { Length: > 0 } awayIdent) continue;
-            var withYou = 0;
-            var turned = 0;
+        bool AllAway(RemotePlayer remote) {
+            var with = false;
             foreach(var (to, hole, bottom) in remote.Dps.Links) {
                 if(to != me) continue;
-                withYou++;
-                if(!DpsTurnedAway(dpsHeld, remote, hole, bottom)) continue;
-                turned++;
-                away.Append(away.Length == 0 ? "[\"" : ",[\"").Append(awayIdent).Append("\",").Append(hole).Append(bottom ? ",1]" : "]");
+                if(!DpsTurnedAway(dpsHeld, remote, hole, bottom)) return false;
+                with = true;
             }
-            if(turned > 0 && turned == withYou) allAway.Add(remote.Uid);
+            return with;
         }
         // (whom you've just said no to - or turned away: their game ends the ask)
-        var firstNo = true;
-        foreach(var remote in remotes.Values) {
-            if(remote.Owner == 0 || !remote.Dps.Links.Any(l => l.To == MyIdent())) continue;
-            if(!(dpsDenied.TryGetValue(remote.Uid, out var noTill) && noTill > DateTime.UtcNow) && !allAway.Contains(remote.Uid)) continue;
-            if(IdentOf(remote.Owner) is not { Length: > 0 } noIdent) continue;
-            text.Append(firstNo ? ",\"dpn\":[\"" : ",\"").Append(noIdent).Append('"');
-            firstNo = false;
-        }
-        if(!firstNo) text.Append(']');
+        var no = new StateList(text, "dpn");
+        foreach(var remote in remotes.Values)
+            if(remote.Owner != 0 && DpsAsksMe(remote, me) && (dpsDenied.TryGetValue(remote.Uid, out var till) && till > DateTime.UtcNow || AllAway(remote)) && IdentOf(remote.Owner) is { Length: > 0 } ident)
+                no.Name(ident);
+        no.End();
         // (whom you've said yes to, of those asking now)
-        var first = true;
-        var waits = new StringBuilder();
+        var yes = new StateList(text, "dpk");
+        foreach(var remote in remotes.Values)
+            if(remote.Owner != 0 && DpsAsksMe(remote, me, true) && !AllAway(remote) && IdentOf(remote.Owner) is { Length: > 0 } ident) yes.Name(ident);
+        yes.End();
+        // (...and what of theirs you're still being asked about)
+        var waits = new StateList(text, "dpw");
         foreach(var remote in remotes.Values) {
-            if(remote.Owner == 0 || !remote.Dps.Links.Any(l => l.To == MyIdent() && DpsAcceptedFor(remote, l.Hole, l.Bottom)) || allAway.Contains(remote.Uid)) continue;
-            if(IdentOf(remote.Owner) is not { Length: > 0 } ident) continue;
-            // (...and what of theirs you're still being asked about)
-            foreach(var (to, hole, bottom) in remote.Dps.Links)
-                if(to == MyIdent() && !DpsAcceptedFor(remote, hole, bottom)) waits.Append(waits.Length == 0 ? "[\"" : ",[\"").Append(ident).Append("\",").Append(hole).Append(bottom ? ",1]" : "]");
-            text.Append(first ? ",\"dpk\":[\"" : ",\"").Append(ident).Append('"');
-            first = false;
+            if(remote.Owner == 0 || !DpsAsksMe(remote, me, true) || AllAway(remote) || IdentOf(remote.Owner) is not { Length: > 0 } ident) continue;
+            foreach(var (to, hole, bottom) in remote.Dps.Links) if(to == me && !DpsAcceptedFor(remote, hole, bottom)) Spot(waits.Next(), ident, hole, bottom);
         }
-        if(!first) text.Append(']');
-        if(waits.Length > 0) text.Append(",\"dpw\":[").Append(waits).Append(']');
-        if(away.Length > 0) text.Append(",\"dpt\":[").Append(away).Append(']');
-        return text.ToString();
+        waits.End();
+        var away = new StateList(text, "dpt");
+        foreach(var remote in remotes.Values) {
+            if(remote.Owner == 0 || !DpsAsksMe(remote, me) || IdentOf(remote.Owner) is not { Length: > 0 } ident) continue;
+            foreach(var (to, hole, bottom) in remote.Dps.Links) if(to == me && DpsTurnedAway(dpsHeld, remote, hole, bottom)) Spot(away.Next(), ident, hole, bottom);
+        }
+        away.End();
+        static void Spot(StringBuilder text, string ident, int hole, bool bottom) => text.Append("[\"").Append(ident).Append("\",").Append(hole).Append(bottom ? ",1]" : "]");
+    }
+
+    /// <summary>Something of theirs is with you.</summary>
+    /// <param name="accepted">...that you've said yes to.</param>
+    private bool DpsAsksMe(RemotePlayer remote, string me, bool accepted = false) {
+        foreach(var (to, hole, bottom) in remote.Dps.Links) if(to == me && (!accepted || DpsAcceptedFor(remote, hole, bottom))) return true;
+        return false;
     }
 
     private void ReceiveDps(RemotePlayer remote, JsonElement d) {

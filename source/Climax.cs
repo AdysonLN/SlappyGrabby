@@ -1,7 +1,8 @@
 using System;
-using System.Linq;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
+using System.Text;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using FFXIVClientStructs.Havok.Animation.Rig;
@@ -327,8 +328,15 @@ public sealed partial class Plugin {
     private readonly System.Collections.Concurrent.ConcurrentQueue<RemotePlayer> climaxAsked = new();
     private readonly System.Collections.Concurrent.ConcurrentQueue<(RemotePlayer Remote, bool Inside)> remoteClimaxes = new();
 
-    private string ClimaxSyncState() => FloodSyncState() + HoleDripState() + FluidSyncState() + GrabTitsState() + MilkKeyState() + (climaxSyncCount == 0 ? string.Empty : $",\"cx\":{climaxSyncCount}") +
-        (climaxStartCount == 0 || SelfLalafell ? string.Empty : $",\"cl\":[{climaxStartCount},{(climaxStartInside ? 1 : 0)}]") + (SelfLalafell ? string.Empty : CumAimState()) + CumGroupState() + SoloSeqState() + ReceiverState();
+    private void ClimaxSyncState(StringBuilder text) {
+        text.Append(FloodSyncState()).Append(HoleDripState());
+        FluidSyncState(text);
+        text.Append(GrabTitsState()).Append(MilkKeyState());
+        if(climaxSyncCount != 0) text.Append(",\"cx\":").Append(climaxSyncCount);
+        if(climaxStartCount != 0 && !SelfLalafell) text.Append(",\"cl\":[").Append(climaxStartCount).Append(climaxStartInside ? ",1]" : ",0]");
+        if(!SelfLalafell) text.Append(CumAimState());
+        text.Append(CumGroupState()).Append(SoloSeqState()).Append(ReceiverState());
+    }
 
     private void ReceiveClimaxSync(RemotePlayer remote, System.Text.Json.JsonElement d) {
         ReceiveFloodSync(remote, d);

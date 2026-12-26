@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using System.Text;
 using System.Text.Json;
 using Dalamud.Bindings.ImGui;
 
@@ -213,7 +214,18 @@ public sealed partial class Plugin {
     private void RebuildStyle(nint actor, bool mirror = false) {
         if(!mirror) ipcSettingsTouched = true;
         if(!gposeSettings.TryGetValue(actor, out var own)) { gposeStyles.TryRemove(actor, out _); return; }
-        var json = "{\"v\":1" + DangleState(own) + JiggleState(own) + ReactState(own) + Plaps.State(own) + KnotState(own) + TipState(own) + Voices.State(own) + FaceMoodState(own) + dpsSpeeds.State(own) + CumStyleState(own) + PenisSoftState(own) + LipsState(own) + "}";
+        var text = new StringBuilder("{\"v\":1").Append(DangleState(own));
+        JiggleState(text, own);
+        ReactState(text, own);
+        Plaps.State(text, own);
+        text.Append(KnotState(own));
+        TipState(text, own);
+        text.Append(Voices.State(own));
+        text.Append(FaceMoodState(own));
+        text.Append(dpsSpeeds.State(own));
+        CumStyleState(text, own);
+        PenisSoftState(text, own);
+        var json = text.Append(LipsState(own)).Append('}').ToString();
         // (your own, mirrored: built again only when something's changed - what's going on it (how soft, how full) is kept)
         if(mirror) {
             if(json == gposeSelfMirrorJson && gposeStyles.ContainsKey(actor)) return;

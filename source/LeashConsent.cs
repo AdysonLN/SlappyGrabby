@@ -118,20 +118,27 @@ public sealed partial class Plugin {
     private bool WalkAgreedWith(nint actor) => RemoteFor(actor) is { } remote && WalkAgreed(remote);
 
     /// <summary>Added to your state: whose leashes you accept, whose you just denied (pairs around only).</summary>
-    private string LeashConsentState(int without) {
-        var text = new StringBuilder();
-        // (what they have on you: a leash or a balloon's string - nothing: whether a leash would be taken)
+    private void LeashConsentState(StringBuilder text, int without) {
         var mine = MyIdent();
-        bool Accepts(RemotePlayer r) {
-            var onMe = r.WantedLeashes.Where(w => mine.Length > 0 && w.To == mine).ToList();
-            return onMe.Count > 0 ? onMe.Any(w => IAcceptLeash(r.Uid, w)) : IAcceptLeash(r.Uid, false);
-        }
-        var accepted = remotes.Values.Where(r => r.Owner != 0 && Accepts(r) && ConsentSaid(r, without)).Select(r => r.Uid).ToList();
+        var accepted = new StateList(text, "lk");
+        foreach(var r in remotes.Values) if(r.Owner != 0 && LeashAccepted(r, mine) && ConsentSaid(r, without)) accepted.Name(r.Uid);
+        accepted.End();
         var now = DateTime.UtcNow;
-        var denied = leashDenied.Where(d => d.Value > now).Select(d => d.Key).ToList();
-        if(accepted.Count > 0) text.Append(",\"lk\":[").Append(string.Join(',', accepted.Select(u => $"\"{u}\""))).Append(']');
-        if(denied.Count > 0) text.Append(",\"ln\":[").Append(string.Join(',', denied.Select(u => $"\"{u}\""))).Append(']');
-        return text.ToString();
+        var denied = new StateList(text, "ln");
+        foreach(var (uid, till) in leashDenied) if(till > now) denied.Name(uid);
+        denied.End();
+    }
+
+    /// <summary>What they have on you taken: a leash or a balloon's string (nothing: whether a leash would be).</summary>
+    private bool LeashAccepted(RemotePlayer r, string mine) {
+        var onMe = false;
+        if(mine.Length > 0)
+            foreach(var w in r.WantedLeashes) {
+                if(w.To != mine) continue;
+                if(IAcceptLeash(r.Uid, w)) return true;
+                onMe = true;
+            }
+        return !onMe && IAcceptLeash(r.Uid, false);
     }
 
     private void ReceiveLeashConsent(RemotePlayer remote, JsonElement d) {

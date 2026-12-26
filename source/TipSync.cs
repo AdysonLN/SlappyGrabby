@@ -1,5 +1,7 @@
 using System;
+using System.Globalization;
 using System.Numerics;
+using System.Text;
 using System.Text.Json;
 
 namespace GrabbySlappy;
@@ -40,12 +42,11 @@ public sealed partial class Plugin {
     private const float TipOffsetMost = 30f;     // (cm / deg kept to)
     internal const float TipPointMost = 0.3f;     // (the clicked tip: this far from its bone at most, m)
 
-    private string TipState(Settings config) {
-        if(SelfLalafell) return string.Empty;
+    private void TipState(StringBuilder text, Settings config) {
+        if(SelfLalafell) return;
         var t = TipSettingsFrom(config);
-        static string V(Vector3 v) => FormattableString.Invariant($"{v.X:0.#####},{v.Y:0.#####},{v.Z:0.#####}");
-        return FormattableString.Invariant(
-            $",\"tp\":[{(t.Set ? 1 : 0)},{V(t.Tip)},{(t.SetF ? 1 : 0)},{V(t.TipF)},{t.Along:0.##},{t.Up:0.##},{t.Side:0.##},{t.Pitch:0.#},{t.Yaw:0.#},{t.AlongF:0.##},{t.UpF:0.##},{t.SideF:0.##},{t.PitchF:0.#},{t.YawF:0.#},{t.DripAlong:0.##},{t.DripUp:0.##},{t.DripSide:0.##}]");
+        text.Append(CultureInfo.InvariantCulture,
+            $",\"tp\":[{(t.Set ? 1 : 0)},{t.Tip.X:0.#####},{t.Tip.Y:0.#####},{t.Tip.Z:0.#####},{(t.SetF ? 1 : 0)},{t.TipF.X:0.#####},{t.TipF.Y:0.#####},{t.TipF.Z:0.#####},{t.Along:0.##},{t.Up:0.##},{t.Side:0.##},{t.Pitch:0.#},{t.Yaw:0.#},{t.AlongF:0.##},{t.UpF:0.##},{t.SideF:0.##},{t.PitchF:0.#},{t.YawF:0.#},{t.DripAlong:0.##},{t.DripUp:0.##},{t.DripSide:0.##}]");
     }
 
     internal static void ReceiveTip(RemotePlayer remote, JsonElement d) {

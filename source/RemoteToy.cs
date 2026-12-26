@@ -491,18 +491,17 @@ public sealed partial class Plugin {
 
     // ---------------------------------------------------------------- sync
 
-    private string RemoteToyState() {
-        if(!config.DpsOn || SelfLalafell) return string.Empty;
-        var text = new StringBuilder();
+    private void RemoteToyState(StringBuilder text) {
+        if(!config.DpsOn || SelfLalafell) return;
         var gear = MyRemoteGear();
-        if(Array.Exists(gear, g => g.On)) {
+        if(Array.Exists(gear, static g => g.On)) {
             text.Append(",\"rtg\":[");
             var first = true;
             for(var i = 0; i < RemoteToyCount; i++) {
                 var g = gear[i];
                 if(!g.On) continue;
                 text.Append(first ? "[" : ",[").Append(i).Append(',').Append(g.Own ? 1 : 0).Append(',').Append(Math.Clamp(g.Slot, 0, 9)).Append(',').Append(Math.Clamp(g.Spot, 0, 1)).Append(',')
-                    .Append(F(Math.Clamp(g.Size, 0.3f, 3f))).Append(',').Append(F(g.Color.X)).Append(',').Append(F(g.Color.Y)).Append(',').Append(F(g.Color.Z)).Append(',').Append(F(Math.Clamp(g.Depth, 0f, 1f))).Append(']');
+                    .Number(Math.Clamp(g.Size, 0.3f, 3f)).Append(',').Number(g.Color.X).Append(',').Number(g.Color.Y).Append(',').Number(g.Color.Z).Append(',').Number(Math.Clamp(g.Depth, 0f, 1f)).Append(']');
                 first = false;
             }
             text.Append(']');
@@ -512,35 +511,32 @@ public sealed partial class Plugin {
             for(var i = 0; i < RemoteToyCount; i++) {
                 var g = gear[i];
                 if(!g.On || (g.Offset == Vector3.Zero && g.Spin == 0f)) continue;
-                text.Append(first ? ",\"rtp\":[[" : ",[").Append(i).Append(',').Append(F(g.Offset.X)).Append(',').Append(F(g.Offset.Y)).Append(',').Append(F(g.Offset.Z)).Append(',').Append(F(g.Spin)).Append(']');
+                text.Append(first ? ",\"rtp\":[[" : ",[").Append(i).Append(',').Number(g.Offset.X).Append(',').Number(g.Offset.Y).Append(',').Number(g.Offset.Z).Append(',').Number(g.Spin).Append(']');
                 first = false;
             }
             if(!first) text.Append(']');
         }
         // (how hard your body trembles with a toy - sent always: the wand's and a pair's toys shake you on their screens as on yours)
-        text.Append(",\"rts\":").Append(F(config.RemoteToyShake ? Math.Clamp(config.RemoteToyShakeStrength, 0f, 3f) : 0f));
+        text.Append(",\"rts\":").Number(config.RemoteToyShake ? Math.Clamp(config.RemoteToyShakeStrength, 0f, 3f) : 0f);
         // (your remote: on whose - yours on yourself too, so pairs see your toys buzz)
         if(remoteSession is { } s) {
             var to = s.To.Length > 0 ? s.To : s.Target == (Objects.LocalPlayer?.Address ?? 0) ? MyIdent() : string.Empty;
             if(to.Length > 0) {
-                text.Append(",\"rtr\":[\"").Append(to).Append("\",").Append(Math.Clamp(remotePattern, 0, RemotePatternNames.Length - 1)).Append(',').Append(F(Math.Clamp(remoteSpeed, 0.25f, 3f)));
-                for(var i = 0; i < RemoteToyCount; i++) text.Append(',').Append(F(Math.Clamp(remoteLinked ? remoteMaster : remoteLevels[i], 0f, 1f)));
+                text.Append(",\"rtr\":[\"").Append(to).Append("\",").Append(Math.Clamp(remotePattern, 0, RemotePatternNames.Length - 1)).Append(',').Number(Math.Clamp(remoteSpeed, 0.25f, 3f));
+                for(var i = 0; i < RemoteToyCount; i++) text.Append(',').Number(Math.Clamp(remoteLinked ? remoteMaster : remoteLevels[i], 0f, 1f));
                 text.Append(',').Append(remoteBurst ? 1 : 0).Append(']');
             }
         }
         // (whom you've said yes to, of those asking now - and no to)
         var mine = MyIdent();
-        var yes = new StringBuilder();
-        var no = new StringBuilder();
-        foreach(var (uid, side) in remoteToySides) {
-            if(side.To != mine || !remotes.TryGetValue(uid, out var r) || r.Owner == 0 || IdentOf(r.Owner) is not { Length: > 0 } ident) continue;
-            if(RemoteToyAccepted(uid)) yes.Append(yes.Length == 0 ? "\"" : ",\"").Append(ident).Append('"');
-            else if(remoteToyDenied.ContainsKey(uid)) no.Append(no.Length == 0 ? "\"" : ",\"").Append(ident).Append('"');
-        }
-        if(yes.Length > 0) text.Append(",\"rtk\":[").Append(yes).Append(']');
-        if(no.Length > 0) text.Append(",\"rtn\":[").Append(no).Append(']');
-        return text.ToString();
+        var yes = new StateList(text, "rtk");
+        foreach(var (uid, side) in remoteToySides) if(side.To == mine && RemoteToyAccepted(uid) && RemoteToyOwner(uid) is { Length: > 0 } ident) yes.Name(ident);
+        yes.End();
+        var no = new StateList(text, "rtn");
+        foreach(var (uid, side) in remoteToySides) if(side.To == mine && !RemoteToyAccepted(uid) && remoteToyDenied.ContainsKey(uid) && RemoteToyOwner(uid) is { Length: > 0 } ident) no.Name(ident);
+        no.End();
     }
+    private string RemoteToyOwner(string uid) => remotes.TryGetValue(uid, out var r) && r.Owner != 0 ? IdentOf(r.Owner) : string.Empty;
 
     private void ReceiveRemoteToy(RemotePlayer remote, JsonElement d) {
         var side = ToySideOf(remote.Uid);
