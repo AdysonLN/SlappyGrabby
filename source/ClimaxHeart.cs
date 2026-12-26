@@ -372,8 +372,8 @@ public sealed partial class Plugin {
     /// <summary>Something for Clean up (GPose: any fluid at all - all of it cleaned up).</summary>
     private bool HeartDirty(nint me) => Client.IsGPosing ? GposeFluid : keptFluid.Count > 0 && CumOnMe(me);
 
-    /// <summary>Something for Push out.</summary>
-    private bool HeartFilled(nint actor) => Client.IsGPosing ? GposeActorFilled(actor) : holeFilled[0] || holeFilled[1];
+    /// <summary>Push out goes by the actor you control outside GPose too.</summary>
+    private bool HeartFilled(nint actor) => actor != 0 ? GposeActorFilled(actor) : !Client.IsGPosing && (holeFilled[0] || holeFilled[1]);
 
     /// <summary>Something for Cum to come out of - no penis, a pussy: the same button, it squirts.</summary>
     private (bool Penis, bool Pussy) HeartCums(nint actor, bool mine) {
