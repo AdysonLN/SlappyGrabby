@@ -1,6 +1,6 @@
 # Testing
 
-Describes `main` at `0f41bd2`, with upstream's 0.1.1933 in it, `PluginStarts` at `650cb0d`, and `Skeleton`, `SkinKeeper`, `StopAll` and `Background` at `65404e9` (`Skeleton` with `SkinNow` at `9c25944`), `Structure` at `add12c1`, `PlainMath` at `6467e85`, `PropTake` at `77fbec7`, `PropFaces` at `4622569`, `Contracts` with `ActorsOwn` at `daa4f13`, `Gone` at `3be3df7`, and `Grips` at `641d746`. Where this page and the code differ, the code is right.
+Describes `main` at `0f41bd2`, with upstream's 0.1.1933 in it, `PluginStarts` at `650cb0d`, and `Skeleton`, `SkinKeeper`, `StopAll` and `Background` at `65404e9` (`Skeleton` with `SkinNow` at `9c25944`), `Structure` at `add12c1`, `PlainMath` at `6467e85`, `PropTake` at `77fbec7`, `PropFaces` at `4622569`, `Contracts` with `ActorsOwn` at `daa4f13`, `Gone` at `3be3df7`, `Grips` at `641d746`, and `FaceTables` at `fe11a9c`. Where this page and the code differ, the code is right.
 
 Start with [README.md](README.md). Timings and memory numbers: [performance.md](performance.md). What to do when a suite fails after a change: [porting.md, section 7](porting.md#7-what-will-fail-a-suite-and-what-to-do).
 
@@ -19,7 +19,7 @@ Start with [README.md](README.md). Timings and memory numbers: [performance.md](
 
 ## 1. The state in short
 
-- 47 offline suites. All pass on `641d746`, in a Debug build with 21 warnings. Run the suites before you start.
+- 48 offline suites. On `d5a4f2c` all pass in a Debug build with 21 warnings, but for one check of `FilesAhead`: the frame that asks first was held up 99 ms, with every processor busy with other work. It passed on `641d746` and wasn't run again. Run the suites before you start.
 - `tests/Garbage/garbage.txt` says that 204 steps run. The suite only fails when fewer do, so write it again whenever you add one.
 - Five builds were checked in the game, by script: `b897906`, `46ca094`, `c4f2c2b`, `36fe582` and, only for slaps and a part of 3.6, `6aadc4c` (section 8). **Nothing after `6aadc4c` was, so nothing of 0.1.1933 either.**
 - No check with a second player, a real pair or an older version on the other side has been made.
@@ -106,6 +106,7 @@ They change what a suite compares with. Run one only when the change is meant, a
 | `dotnet run --project tests/StopAll -- write` | `order.txt` |
 | `dotnet run --project tests/Garbage -- write` | `garbage.txt` |
 | `dotnet run --project tests/PlainMath -- write`, the same for `PropFaces` and `Grips` | `numbers.txt`. Only for a new case: no line that was there may change |
+| `dotnet run --project tests/FaceTables -- write` | `tables.txt`. Only for a pose that was meant to change |
 | `dotnet run --project tests/Contracts -- write <dll> <folder>` | A reference made from an older build. Never from today's |
 
 ### Commands that only show
@@ -198,6 +199,7 @@ What to do for each message: [porting.md, section 7](porting.md#7-what-will-fail
 | `Scene` | `Scene`, `DpsLinks` and `SceneFacts` by themselves, no built plugin. Every question against the loop it replaced, on 400 made-up scenes each. What is published isn't changed by what its maker does next, stays the same object while nothing changes, and leaves nothing for the garbage collector then. Stances and posed bones answered as they are at that moment. All five over at once. That each has one maker, and when in the frame it is made, isn't covered |
 | `PlainMath` | Built dll. What the maths everybody calls gives, against `numbers.txt`, which the build before the move wrote (`a46ff31`): angles over a half turn, straight opposite directions, a face turned and mirrored. The reset buttons: those shown are put back, the other's stay, and what is yours alone isn't touched from an actor's. `BodyKind`, `GameCamera`, `Unseen` and the frame's time need the game and aren't in it |
 | `Grips` | Built dll, on two made-up hands, a tall body's and a small one's without last finger joints. The grip of every kind of hold (20 kinds in 47 cases), which hold each of 88 prop names has, and a smoke's in each pose, against `numbers.txt`, which the build before the move wrote (`ec566ae`): to 0.00002, and it says how many are the same to the bit. What is kept: ready a while after it was asked for, the same one from then on, 160 at the most and the one longest not asked for goes. Hands off a real skeleton and how a grip looks aren't in it |
+| `FaceTables` | Built dll. The 51 poses a face is made of, found by name in the whole dll: as many bones and the same numbers to the last bit as in `tables.txt`, which the build before the move wrote; no bone twice or not a face's, nothing moved, turned or sized as no face could wear. A load makes none of the faces put together from them; each of those has two poses of the same bones. How a face looks or moves isn't in it |
 | `PropFaces` | Built dll, on a made-up body and made-up lips. What a prop does to the face against `numbers.txt`, which the build before the move wrote (`ec566ae`), to 0.00002: where lips meet and how a cigarette hangs from them, the head tipped back and turned to a place, back again, with a phone up, the lips when something moves the head after us, the face alone and over a DPS's. Somebody forgotten leaves nothing. How far a swallow moves the neck is written down with the neck. A real face's file, two people at once and how any of it looks aren't in it. It sets `phoneTurnedAt` and `phoneMoved` by name |
 | `Tumble` | What falls, by itself on a made-up floor and table: a glass pushed off a table ends on the floor, a pair's where they said it does; where something in the air would come to rest; `TumbleWords` there and back, wrong letters and lengths refused |
 | `AnimPace` | An animation's own speed beside another plugin's |
@@ -448,6 +450,7 @@ Offline only or by reading, but for what section 8 has under `c4f2c2b`, `36fe582
   - Crouching, and turned by a phone: hair, ears and tail are clicked where they are seen, and a hand on them stays.
   - The ghost of a hand shown while real hands hold: they don't jerk.
   - Somebody held changes clothes: the hand stays on, then lies on the new skin.
+- The faces' tables as classes (6.5b; `fe11a9c`): three idle faces, a DPS with the automatic face and one with Ahegao: as before, and no hitch at the first face after a load.
 - Face, head and throat with a prop as classes (6.4d; `d484b8d` to `97d2abb`):
   - A drink standing and lying back: the head goes back with it, the glass stays at the lips, the throat moves with each swallow.
   - A cigarette with the phone's camera up: it stays between the lips, the face stays on the lens. Phone away: the head is as before.

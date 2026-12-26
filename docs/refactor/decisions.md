@@ -312,7 +312,7 @@ Previews the old version switched off by itself can't be told from the user's ow
 | Decision | Why | Turned down | State |
 |---|---|---|---|
 | `Plugin.cs` split into `Settings.cs`, `Migrations.cs`, `Commands.cs`, `Frame.cs`, `Unload.cs` | Every step collided in it | - | done, 860ce2c, f5d67a1 |
-| Nested types and static methods of `Plugin` are `internal` (88ee0a3), and `Globals.cs` has `global using static GrabbySlappy.Plugin` (9992aa7), since e7d8442 also `SoundEngine` and `SoundClips`, since a6f12aa `Skeletons`, since 37bf362 and 0194564 `SkinLibrary`, `MeasuredBodies` and `PenisMeasure`, since 7f26918 to feadfb2 what everybody borrows, since 27768bf `PictureView`, `PictureFrames` and `DrinkColour`, since 0075f30 `GripWork`, since c7c3eb3 `SkinNow` | A class taken out of `Plugin` sees no private member. The built code is otherwise the same | - | done |
+| Nested types and static methods of `Plugin` are `internal` (88ee0a3), and `Globals.cs` has `global using static GrabbySlappy.Plugin` (9992aa7), since e7d8442 also `SoundEngine` and `SoundClips`, since a6f12aa `Skeletons`, since 37bf362 and 0194564 `SkinLibrary`, `MeasuredBodies` and `PenisMeasure`, since 7f26918 to feadfb2 what everybody borrows, since 27768bf `PictureView`, `PictureFrames` and `DrinkColour`, since 0075f30 `GripWork`, since c7c3eb3 `SkinNow`, since fe11a9c `FacePoses`, `ExpressionPreviews`, `IdleExpressions` and `TongueRig` | A class taken out of `Plugin` sees no private member. The built code is otherwise the same | - | done |
 | Consts and static fields stayed private | The step covered types and methods | - | open those you need when you take a class out |
 | Files become classes in place: same file name, same order of methods | Git can still merge, and a move can be read as one | New files per class | rule for stages 3 to 7. Not for `Skeletons` (a6f12aa): its parts came out of ten files, so it has three new ones. Nor for the skins (37bf362, 0194564): four files held them together with what is worked out each frame. What props give off (27768bf) has new names, `Prop...` for `Rp...`, because each file became a class of its own |
 | A move and a change are separate commits | A tool can check a move | - | `dotnet run --project tests/Structure -- moved [<commit>]` |
@@ -495,7 +495,7 @@ Where no reason is given, none was recorded. "Useful to know" is from reading th
 
 ## 14. Planned, not done
 
-**None of this is on `main`, but for `SkinNow` (4.0) of stage 4, `Scene` of stage 5, the state's writers that are handed their settings (7.1a) and the test for the layers (7.4a) of stage 7, and `HeldPlayers`, `ActorLooks`, `ActorAnimations`, what everybody borrows (6.5a), `Grips` (6.4b), what props give off (6.4c) and `PropFaces` (6.4d) of stage 6.** Names may change. Don't write code that expects these classes.
+**None of this is on `main`, but for `SkinNow` (4.0) of stage 4, `Scene` of stage 5, the state's writers that are handed their settings (7.1a) and the test for the layers (7.4a) of stage 7, and `HeldPlayers`, `ActorLooks`, `ActorAnimations`, what everybody borrows (6.5a), the faces' tables (6.5b), `Grips` (6.4b), what props give off (6.4c) and `PropFaces` (6.4d) of stage 6.** Names may change. Don't write code that expects these classes.
 
 The layers, the stages and their steps are in [architecture.md, section 14](architecture.md#14-planned-not-on-main-the-target-structure). Decided for them already:
 
