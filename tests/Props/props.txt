@@ -1,0 +1,65 @@
+in the hands, before they're loaded: 'Still loading.' '40 props at once at most.'
+in the hands, one: [0 rp_wine mine Right slot 100] arms (my00 my10) in the scene 1 colours 0 placing False 'rp_wine/milky' 1.000826
+in the hands, a glass held (in a hand): [0 rp_wine mine Right slot 100] arms (my0up) in the scene 1 colours 0 placing False 0.1641 1.0856 0.2922 -0.7067 -0.0075 -0.0045 0.7075 1.0000 1.0000 shown True
+in the hands, its bones (in a hand): 0.0735 -0.0250 0.0012 -0.7067 -0.0075 -0.0045 0.7074 0.3336 | 0.0768 -0.0250 0.0013 -0.7067 -0.0075 -0.0045 0.7074 0.3336 | 0.0376 0.1053 -0.0198 -0.3842 -0.3976 0.5887 0.5897 0.3336
+in the hands, another taken in the same: [0 rp_cup mine Right slot 100] arms (my0up my10) in the scene 1 colours 0 placing False
+in the hands, both (in a hand): [0 rp_cup mine Right slot 100] [1 rp_cigarette mine Left slot 101] arms (my0up my1up) in the scene 2 colours 1 placing False 0.1614 1.0740 0.2929 -0.6290 -0.3098 -0.3093 0.6424 1.0000 1.0000 shown True -0.0804 1.3317 0.1653 -0.0645 -0.3822 0.9010 0.1947 1.0000 1.0000 shown True
+in the hands, asked for: rp_cup rp_cigarette True count 2 0
+in the hands, let go: [0 rp_cup mine Right going slot 100] [1 rp_cigarette mine Left slot 101] arms (my0up my1up) in the scene 2 colours 1 placing False had False held True
+in the hands, gone: [0 rp_cigarette mine Left slot 101] arms (my00 my1up) in the scene 1 colours 0 placing False
+in the hands, all put away: [0 rp_cigarette mine Left going slot 101] arms (my00 my1up) in the scene 1 colours 0 placing False
+in the hands, none:  arms () in the scene 0 colours 0 placing False
+in the hands, taken away at once:  arms (my00 my10) in the scene 0 colours 0 placing False
+put down, there: [0 rp_martini mine down slot 100] [1 rp_ashtray mine down slot 101] arms () in the scene 2 colours 1 placing False 0.4000 0.8741 0.5000 -0.6930 0.1405 0.1405 0.6930 1.0000 1.0000 shown True -0.4000 0.8006 0.5000 -0.6930 0.1405 0.1405 0.6930 1.0000 1.0000 shown True
+put down, its bones: 0.0676 -0.0247 -0.0286 -0.6930 0.1405 0.1405 0.6930 0.3336 | 0.0707 -0.0247 -0.0299 -0.6930 0.1405 0.1405 0.6930 0.3336 | 0.0737 -0.0247 -0.0312 -0.6930 0.1405 0.1405 0.6930 0.3336 | 0.0000 0.0267 -0.0000 -0.6930 0.1405 0.1405 0.6930 0.0000 | 0.1286 -0.0267 -0.0406 -0.6989 0.1077 0.1077 0.6989 0.3546 | 0.2080 -0.0267 -0.0716 -0.6975 0.1165 0.1165 0.6975 0.3546
+put down, left alone: True True 0.0676 -0.0247 -0.0286 -0.6930 0.1405 0.1405 0.6930 0.3336 | 0.0707 -0.0247 -0.0299 -0.6930 0.1405 0.1405 0.6930 0.3336 | 0.0737 -0.0247 -0.0312 -0.6930 0.1405 0.1405 0.6930 0.3336 | 0.0000 0.0267 -0.0000 -0.6930 0.1405 0.1405 0.6930 0.0000 | 0.1286 -0.0267 -0.0406 -0.6989 0.1077 0.1077 0.6989 0.3546 | 0.2080 -0.0267 -0.0716 -0.6975 0.1165 0.1165 0.6975 0.3546
+put down, slid along: True 0.6000 0.8741 0.5000 -0.6930 0.1405 0.1405 0.6930 1.0000 1.0000 shown True 0.0676 -0.0247 -0.0286 -0.6930 0.1405 0.1405 0.6930 0.3336 | 0.0707 -0.0247 -0.0299 -0.6930 0.1405 0.1405 0.6930 0.3336
+put down, taken up (in a hand): [0 rp_martini mine Right slot 100] [1 rp_ashtray mine down slot 101] arms (my0up) in the scene 2 colours 1 placing False 0.1756 1.0886 0.2861 -0.7101 0.0037 0.0134 0.7039 1.0000 1.0000 shown True
+put down, turned over: 0 True 0.4000 0.8000 0.5000 0.7071 0.0000 0.0000 0.7071 1.0000 1.0000 shown True
+lent, as long as something waits for it: [0 rp_lighter mine Left lent slot 100] [1 rp_cigarette mine Right slot 101] arms (my0up my1up) in the scene 2 colours 0 placing False
+lent, nothing does any more: [0 rp_lighter mine Left lent going slot 100] [1 rp_cigarette mine Right slot 101] arms (my0up my1up) in the scene 2 colours 0 placing False
+lent, gone: [0 rp_cigarette mine Right slot 101] arms (my0up my10) in the scene 1 colours 0 placing False
+lent, for a drink: [0 rp_cigarette mine Right slot 101] [1 rp_whiskey mine Left lent slot 100] arms (my0up my1up) in the scene 2 colours 0 placing False True
+lent, on its way: [0 rp_cigarette mine Right slot 101] [1 rp_whiskey mine Left lent slot 100] arms (my0up my1up) in the scene 2 colours 0 placing False 0.5238
+lent, put by: 1
+a pack, brought: [0 rp_pack mine Left lent slot 100] [1 rp_cigarette mine Right slot 101] arms (my00 my10) in the scene 2 colours 0 placing False
+a pack, one still in it: True 2
+a pack, never taken out: 0 
+a pack, both gone: 0 2
+forty, there: 40 40 slots 100 139
+forty, one more: False '40 props at once at most.'
+forty, a pair's: True '' slot 100
+forty, one to try with: True '' test True slot True 40 1
+forty, one gone: True '' slot 107
+their owner gone, before (in a hand): [0 rp_wine theirs Right slot 100] [1 rp_martini theirs down slot 101] [2 rp_cup mine Right slot 100] arms (my0up their0up) in the scene 3 colours 0 placing False 1.6678 1.0819 0.2938 -0.7042 -0.0010 0.0019 0.7100 1.0000 1.0000 shown True
+their owner gone, a frame on: [0 rp_cup mine Right slot 100] arms (my0up) in the scene 1 colours 0 placing False
+their owner gone, and the UI's: [0 rp_cup mine Right slot 100] arms (my0up) in the scene 1 colours 0 placing False
+their owner gone, seen by the UI first: [0 rp_cup mine Right slot 100] arms (my0up their00 their10) in the scene 1 colours 0 placing False
+their owner gone, the arms after: [0 rp_cup mine Right slot 100] arms (my0up) in the scene 1 colours 0 placing False
+their owner gone, you:  arms (my0up) in the scene 0 colours 0 placing False kept 1
+cleared, a pour begun: True ''
+cleared, while it's poured: True 3 rp_whiskey
+cleared, all gone:  arms () in the scene 0 colours 0 placing False effects False heads 0
+cleared, one taken after: [0 rp_wine mine Right slot 100] arms (my0up) in the scene 1 colours 0 placing False
+between zones, gone:  arms () in the scene 0 colours 0 placing False
+between zones, still:  arms () in the scene 0 colours 0 placing False
+between zones, there again: [0 rp_wine mine Right slot 100] [1 rp_cigarette mine Left slot 101] arms (my00 my10) in the scene 2 colours 0 placing False rp_wine Right 0.7000 0.3000 0.0200 <0.1, 0.4, 0.2> lit False by itself False ice True / rp_cigarette Left 0.0000 0.0000 0.0000 <0, 0, 0> lit True by itself True ice False
+between zones, turned off:  arms () in the scene 0 colours 0 placing False
+between zones, on again:  arms () in the scene 0 colours 0 placing False
+between zones, put away on the way:  arms () in the scene 0 colours 0 placing False
+room for models, left: 6 8 0 40
+room for models, all but what's too far: yyyyyyyyyyyn
+room for models, 9: yyyyyyyyynnn
+room for models, 7: yyyyyyynnnnn
+room for models, 6: yyyyyynnnnnn
+room for models, 3: yyynnnnnnnnn
+room for models, 1: ynnnnnnnnnnn
+room for models, 0: ynnnnnnnnnnn
+room for models, 11: yyyyyyyyyyyn
+room for models, none free for one of yours: 1
+room for models, not twice at once: 1
+room for models, then: ynnnnnnnnnnn
+one that fails, theirs gone and yours not: [0 rp_cup mine Right slot 100] arms (my0up) in the scene 1 colours 0 placing False
+one that fails, none of theirs for a while: False 'Something went wrong with the props. Try again in a moment.' yours True ''
+one that fails, goes on (in a hand): [0 rp_cup mine Right slot 100] [1 rp_lighter mine Left slot 101] arms (my0up my1up) in the scene 2 colours 0 placing False 0.1608 1.0835 0.2955 -0.6447 -0.3046 -0.3041 0.6318 1.0000 1.0000 shown True
+one that fails, yours:  arms () in the scene 0 colours 0 placing False 'Something went wrong. See /xllog.'
