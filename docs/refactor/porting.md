@@ -2,7 +2,7 @@
 
 For a contributor, or their agent, who has a branch or a habit from before the refactor.
 
-Describes `main` at `292983a`, what belongs to `Scene` at `68e74d5`, what 0.1.1933 changed at `0f41bd2`, actors' looks and animations at `650cb0d`, those held in place at `08af8d6`, what everybody borrows at `6467e85`, what props give off at `77fbec7`, the face with a prop at `4622569`, grips on props at `641d746`, where a skin is now at `e826fbd`, the faces' tables at `d5a4f2c`, what sounds are heard at `27c249c7`, crouching at `f3100855`, mouths and holes at `0e3d9193`, and a DPS's bend and the test toy at `8486a6a4`. Where this page and the code differ, the code is right.
+Describes `main` at `292983a`, what belongs to `Scene` at `68e74d5`, what 0.1.1933 changed at `0f41bd2`, actors' looks and animations at `650cb0d`, those held in place at `08af8d6`, what everybody borrows at `6467e85`, what props give off at `77fbec7`, the face with a prop at `4622569`, grips on props at `641d746`, where a skin is now at `e826fbd`, the faces' tables at `d5a4f2c`, what sounds are heard at `27c249c7`, crouching at `f3100855`, mouths and holes at `0e3d9193`, and a DPS's bend and the test toy at `8486a6a4`, and what lies under the mouse at `23ac2dfc`. Where this page and the code differ, the code is right.
 
 Start with [README.md](README.md). The rules for new code: [architecture.md, section 7](architecture.md#7-rules-for-new-code). The members and caches that were replaced: [architecture.md, section 12](architecture.md#12-where-did-x-go).
 
@@ -266,6 +266,10 @@ By name, for the refactor's own commits. If a name isn't here and isn't on `main
 | `ApplyDps()`, `ApplyDpsProp()` | `dpsBender.Apply()`, `testToy.Apply()` | `d4fe7836`, `55617d6a` |
 | `dpsPropOn = ...`, `dpsPropTug = ...` | `testToy.Toggle()`, `Drop()`, `Drop(side)`; `testToy.Tug(by)` | `55617d6a`, `46bdd251` |
 | `DpsPropWorking()`, `dpsPropInto`, `dpsPropDeep`, `PropShaftOf(who)` | `testToy`: `Working`, `Into`, `Deep`, `ShaftOf(who)` | `55617d6a` |
+| `RpSpotFor(mouse, ...)`, `DropSurface()`, `SurfaceRests` | `surfaceLook`: `SpotFor(mouse, ...)`, `Drop()`, `Rests` | `a4db59f0`, `2b624409` |
+| `surfaceFar`, and setting it | `surfaceLook.HowFar`, `surfaceLook.Saw(camera, place)` | `a4db59f0` |
+| `Plugin.SurfaceAt`, `RpFoot`, `RpWide`, `RpTall`; `Plugin.SegmentTo` | The same names in `SurfaceSpots`; in `PlainMath` | `a4db59f0` |
+| `BonesOf(who)` | Gone. `SurfaceLook.NearBones(who, spot, within)` goes through the bones where they are | `58da737b` |
 | `RpHelpSpot(on)` | `on.Spot` | `b064ed9` |
 | `Plugin.RpHowOf` and the other statics of `RpGrip.cs` and `RpTopHold.cs` | The same names in `GripWork`, by name alone as before | `0075f30` |
 | `Plugin.RpHow`, `Plugin.RpHoldKind`, `Plugin.RpHandForm`, `Plugin.RpGripped` | Types of their own, `RpGrip.cs` | `0075f30` |
@@ -745,6 +749,6 @@ A console project in `tests/<Name>/` that prints `ok  ...` or `FAIL ...` per che
 
 ## 10. Planned, not on main
 
-Stages 0 and 1 are done, the steps of stage 2 have landed, and so have 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`), 3.4 (`OwnObjects`, `LooseModels`), 3.5 (`SoundEngine`), 3.6 (`Skeletons`) and 3.7 (`SkinLibrary`). Of stage 4, 4.0 (`SkinNow`) has landed, of stage 5 5.1 (`Scene`), and of stage 6 6.1m (`Sounds`, `PairSounds`), 6.3c (`HeldPlayers`), 6.4b (`Grips`), 6.4c (`PropEffects`, `DrinkColour`), 6.4d (`PropFaces`), 6.5a (what everybody borrows), 6.5b (the faces' tables), 6.5g (`OpenMouths`, `OpenHoles`), 6.5j (`HoleSpots`, `DpsBender`, `TestToy`), 6.6a (`Crouching`) and 6.7b (`ActorLooks`, `ActorAnimations`), and of stage 7 7.1a (the state's writers are handed their settings) and 7.4a (the test for the layers). The rest of stages 4 to 7 is planned. Don't build on these names yet: `Arms`, `HandPoser`, `Holds`, `Consents`, a codec for the state, features as classes of their own, a folder `source/Forward/`. The limits `partial files in Forward` and `uses of old.` are there for that time and are 0 now.
+Stages 0 and 1 are done, the steps of stage 2 have landed, and so have 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`), 3.4 (`OwnObjects`, `LooseModels`), 3.5 (`SoundEngine`), 3.6 (`Skeletons`) and 3.7 (`SkinLibrary`). Of stage 4, 4.0 (`SkinNow`) has landed, of stage 5 5.1 (`Scene`), and of stage 6 6.1m (`Sounds`, `PairSounds`), 6.3c (`HeldPlayers`), 6.4b (`Grips`), 6.4c (`PropEffects`, `DrinkColour`), 6.4d (`PropFaces`), 6.4e (`SurfaceLook`), 6.5a (what everybody borrows), 6.5b (the faces' tables), 6.5g (`OpenMouths`, `OpenHoles`), 6.5j (`HoleSpots`, `DpsBender`, `TestToy`), 6.6a (`Crouching`) and 6.7b (`ActorLooks`, `ActorAnimations`), and of stage 7 7.1a (the state's writers are handed their settings) and 7.4a (the test for the layers). The rest of stages 4 to 7 is planned. Don't build on these names yet: `Arms`, `HandPoser`, `Holds`, `Consents`, a codec for the state, features as classes of their own, a folder `source/Forward/`. The limits `partial files in Forward` and `uses of old.` are there for that time and are 0 now.
 
 What this means for a port: new state in a class of its own will move once. New state in Plugin will have to be taken out again. The stages are in [architecture.md, section 14](architecture.md#14-planned-not-on-main-the-target-structure), what is planned from open pull requests in [decisions.md, section 13](decisions.md#13-open-upstream-pull-requests).
