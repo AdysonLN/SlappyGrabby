@@ -243,24 +243,6 @@ public sealed partial class Plugin {
     }
     private DateTime leashLastFirstDraw;
 
-    // (Penumbra started again - updated, reloaded: the collections made in it are gone. All of them made again, the
-    // stand-ins with them - else every one was given a collection that isn't there, till this plugin was loaded again)
-    private Dalamud.Plugin.Ipc.ICallGateSubscriber<object?>? penumbraStart;
-    private volatile bool penumbraStarted;
-    private void OnPenumbraStart() => penumbraStarted = true;
-
-    private void PenumbraStartListen() {
-        try {
-            penumbraStart = Interface.GetIpcSubscriber<object?>("Penumbra.Initialized");
-            penumbraStart.Subscribe(OnPenumbraStart);
-        } catch(Exception ex) { penumbraStart = null; Log.Warning($"[leash] Penumbra starting can't be listened to: {ex}"); }
-    }
-
-    private void PenumbraStartUnlisten() {
-        try { penumbraStart?.Unsubscribe(OnPenumbraStart); } catch(Exception) { }
-        penumbraStart = null;
-    }
-
     private uint leashModelChara;
     private uint crashTestModelChara;
 
@@ -391,8 +373,9 @@ public sealed partial class Plugin {
         leashActorsWanted.Clear();
         var now = DateTime.UtcNow;
         var territory = Client.TerritoryType;
-        if(penumbraStarted) {
-            penumbraStarted = false;
+        // (Penumbra started again - updated, reloaded: the collections made in it are gone. All of them made again, the
+        // stand-ins with them - else every one was given a collection that isn't there, till this plugin was loaded again)
+        if(PluginStarts.Penumbra()) {
             looseAgain = true;                           // (the props' too: RpWeapon.cs)
             Log.Information("[leash] Penumbra started again - every stand-in made again");
             RemoveAllLeashActors();

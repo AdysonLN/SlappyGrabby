@@ -151,7 +151,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Framework.Update += OnFrameworkUpdate;
         WarmUp();   // (all our code compiled ahead - Warm.cs)
         ActorAnimsListen();   // (your animation mods, as they're loaded - for an actor copying your animation, Actors.cs)
-        PenumbraStartListen();
+        PluginStarts.Listen();
         Client.Logout += OnLogout;
         ContextMenu.OnMenuOpened += OnPairMenuOpened;
         Interface.UiBuilder.OpenMainUi += OpenSettings;
