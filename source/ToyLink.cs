@@ -158,7 +158,7 @@ internal sealed class ToyLink : IDisposable {
                 connected = true;
                 wait = 5;
                 lastProblem = string.Empty;
-                log($"connected to {Url}");
+                log("connected");
                 toys.Clear();
                 devicesChanged = true;
                 status = "Connected";
