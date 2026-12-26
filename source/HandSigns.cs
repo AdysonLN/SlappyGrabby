@@ -46,34 +46,16 @@ public sealed partial class Plugin {
             return config.Enabled && !FightActive && sign.Kind != Gesture.None && SelfActor() is { } me && SignAllowed(me.Address, sign.Kind)
                 ? CharacterSignState(sign) + SignEditState(sign) + PointState(sign) : string.Empty;
         }
-        var p = MySignPlace(mySign);
-        var d = SignDefault(mySign);
-        static bool Same(float a, float b) => MathF.Abs(a - b) < 1e-4f;
-        // (where it's held only if not as it comes - pairs have the defaults themselves)
-        if(mySign != 5 && Same(p.Dist, d.Dist) && Same(p.Side, d.Side) && Same(p.Up, d.Up) && Same(p.Turn, d.Turn) && Same(p.Tilt, d.Tilt) && Same(p.Bulge, d.Bulge)
-           && Same(p.UpperTwist, d.UpperTwist) && Same(p.ForeTwist, d.ForeTwist))
-            return FormattableString.Invariant($",\"sg\":[{mySign}]");
-        return FormattableString.Invariant($",\"sg\":[{mySign},{p.Dist:0.###},{p.Side:0.###},{p.Up:0.###},{p.Turn:0.#},{p.Tilt:0.#},{p.Bulge:0.###},{p.UpperTwist:0.#},{p.ForeTwist:0.#}]");
+        return PhoneSignState(mySign, MySignPlace(mySign));
     }
 
     private void ReceiveSign(RemotePlayer remote, System.Text.Json.JsonElement d) {
         remote.RaisedSign = ReadCharacterSign(d);
         remote.PointAim = remote.RaisedSign?.Kind == Gesture.Point ? ReadPoint(d) : null;
         ReceiveSignEdit(remote, d);
-        remote.Sign = 0;
-        if(!d.TryGetProperty("sg", out var a) || a.ValueKind != System.Text.Json.JsonValueKind.Array || a.GetArrayLength() < 1) return;
-        var full = a.GetArrayLength() >= 7;
-        float V(int i, float lo, float hi, float fallback) => (i == 0 || full) && a[i].NumSingle(out var v) && float.IsFinite(v) ? Math.Clamp(v, lo, hi) : fallback;
-        var sign = (int)V(0, 0, SignKeys.Length, 0);
-        if(sign < 1) return;
-        var def = SignDefault(sign);
-        remote.SignHeld = new SignPlace {
-            Dist = V(1, -0.5f, 1.5f, def.Dist), Side = V(2, -1f, 1.5f, def.Side), Up = V(3, -1f, 1.5f, def.Up),
-            Turn = V(4, -360f, 360f, def.Turn), Tilt = V(5, -180f, 180f, def.Tilt), Bulge = V(6, 0f, 1f, def.Bulge),
-            UpperTwist = a.GetArrayLength() > 7 ? V(7, -180f, 180f, def.UpperTwist) : def.UpperTwist,
-            ForeTwist = a.GetArrayLength() > 8 ? V(8, -180f, 180f, def.ForeTwist) : def.ForeTwist,
-        };
-        remote.Sign = sign;
+        var said = ReadPhoneSign(d);
+        if(said != null) remote.SignHeld = said.Value.Held;
+        remote.Sign = said?.Sign ?? 0;
     }
 
     /// <summary>Every frame after the phones, pose signs on the available hands.</summary>

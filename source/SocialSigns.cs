@@ -51,8 +51,7 @@ public sealed partial class Plugin
             return target.Position + Vector3.UnitY * 1.15f;
         return null;
     }
-    private string PointState(SignChoice s) => s.Kind == Gesture.Point && PointAim() is { } v && float.IsFinite(v.LengthSquared())
-        ? FormattableString.Invariant($",\"hspa\":[{v.X:0.###},{v.Y:0.###},{v.Z:0.###}]") : "";
+    private string PointState(SignChoice s) => s.Kind == Gesture.Point && PointAim() is { } at ? PointText(at) : "";
     private void DrawPointMode()
     {
         if (ImGui.RadioButton("Ahead", pointMode == 0)) { pointMode = 0; pickPoint = false; }

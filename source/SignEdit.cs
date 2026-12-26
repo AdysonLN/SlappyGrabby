@@ -1,8 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Numerics;
-using System.Text;
 using System.Text.Json;
 using Dalamud.Bindings.ImGui;
 
@@ -103,37 +101,22 @@ public sealed partial class Plugin {
 
     private string SignEditState(SignChoice sign) {
         if(sign.Kind == Gesture.None) return string.Empty;
-        var sb = new StringBuilder();
-        float left = 0, right = 0;
-        for(var side = 0; side < 2; side++) {
-            if((sign.ActiveSides & (1 << side)) == 0 || SignEditRead(MySignEdit(sign.Kind, side, phoneUp)) is not { } e) continue;
+        return SignEditText(Said(0), Said(1));
+
+        SignEditData? Said(int side) {
+            if((sign.ActiveSides & (1 << side)) == 0 || SignEditRead(MySignEdit(sign.Kind, side, phoneUp)) is not { } e) return null;
             // (where it really is: a pair with an older plugin puts it there as said)
             if(SelfActor() is { } me && signArms.TryGetValue((me.Address, side), out var arm) && arm.Choice.Kind == sign.Kind) {
                 e = e with { Move = arm.Placed.Taken(e.Move) };
                 if(e.Swing != 0) e = e with { Elbow = ElbowPull(arm.Joints.Way) };
             }
-            if(side == 0) left = e.Swing; else right = e.Swing;
-            sb.Append(sb.Length == 0 ? ",\"hsga\":[" : ",").Append('[').Append(side);
-            foreach(var v in new[] { e.Move.X, e.Move.Y, e.Move.Z, e.Turn.X, e.Turn.Y, e.Turn.Z, e.Turn.W, e.Elbow.X, e.Elbow.Y, e.Elbow.Z })
-                sb.Append(',').Append(v.ToString("0.####", CultureInfo.InvariantCulture));
-            sb.Append(']');
+            return e;
         }
-        if(sb.Length > 0) sb.Append(']');
-        SwingState(sb, "hsgw", left, right);
-        return sb.ToString();
     }
 
     internal static void ReceiveSignEdit(RemotePlayer remote, JsonElement d) {
-        remote.SignEdit[0] = remote.SignEdit[1] = null;
         (remote.SignSwing[0], remote.SignSwing[1]) = ReceiveSwing(d, "hsgw");
-        if(!d.TryGetProperty("hsga", out var list) || list.ValueKind != JsonValueKind.Array) return;
-        foreach(var a in list.EnumerateArray()) {
-            if(a.ValueKind != JsonValueKind.Array || a.GetArrayLength() is not (8 or 11) || !a[0].NumInt32(out var side) || side is < 0 or > 1) continue;
-            var v = new float[a.GetArrayLength() - 1];
-            var ok = true;
-            for(var i = 0; i < v.Length; i++) ok &= a[i + 1].NumSingle(out v[i]);
-            if(ok && SignEditRead(v) is { } e) remote.SignEdit[side] = (e.Move, e.Turn, e.Elbow);
-        }
+        (remote.SignEdit[0], remote.SignEdit[1]) = ReadSignEdits(d);
     }
 
     // ---------------------------------------------------------------- the handles
