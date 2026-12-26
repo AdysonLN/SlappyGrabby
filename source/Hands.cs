@@ -1184,10 +1184,11 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Poses the fingers like the grip: each joint aimed the way it pointed in the animation.</summary>
-    private unsafe void GripFingersPose(Body body, hkaPose* pose, int side, HashSet<int> touched, float open) =>
-        PoseFingers(body, pose, side, touched, open, GripJoints);
+    private unsafe void GripFingersPose(Body body, hkaPose* pose, int side, HashSet<int> touched, float open, HandSolve? wraps = null) =>
+        PoseFingers(body, pose, side, touched, open, GripJoints, wraps);
 
-    private unsafe void PoseFingers(Body body, hkaPose* pose, int side, HashSet<int> touched, float open, (string Joint, string Next, Vector3 Way)[] joints) {
+    /// <summary>The fingers' joints aimed as in an example. <paramref name="wraps"/>: the hand whose fingers then close onto what it holds (null: they stay so).</summary>
+    private unsafe void PoseFingers(Body body, hkaPose* pose, int side, HashSet<int> touched, float open, (string Joint, string Next, Vector3 Way)[] joints, HandSolve? wraps = null) {
         if(!HandFrame(body, pose, side, out var f, out var n, out var sAxis)) return;
         var s = SideName[side];
         var mirror = side == 0 ? -1f : 1f;   // the grip was taken from a right hand
@@ -1224,7 +1225,7 @@ public sealed partial class Plugin {
             : joints == ButtGrip.Joints ? (side == 0 ? ThumbButtLeft : ThumbButtRight) : null;
         if(exact != null) ExactThumb(body, pose, side, exact, touched);
         // then each finger curls as one (both joints together) until it just touches - eased, not snapped
-        if((tubeOn || contact.contactOn) && config.WrapFingers && wrapHold != null && !handsCheapNow) using(Time("hands: fingers wrap")) WrapFingers(body, pose, side, touched, wrapHold);
+        if(wraps != null) WrapFingers(wraps);
     }
 
     // ---------------------------------------------------------------- the thumb, exactly as in the examples
@@ -1253,8 +1254,6 @@ public sealed partial class Plugin {
         }
     }
 
-    private HandHold? wrapHold;
-    private Matrix4x4 fingerDelta = Matrix4x4.Identity;   // the drawn hand vs ours (Customize+ & co), model space   // the hold whose fingers are being posed (its eased curls)
     private const float CurlA = 45f, CurlB = 55f, CurlMin = -0.35f, CurlMax = 1f;   // degrees per joint at curl 1
 
     /// <summary>The middle / tip joint's share of a curl: all of it curling in, only a little opening past straight
@@ -1274,11 +1273,16 @@ public sealed partial class Plugin {
     private static readonly Vector2 ThumbTipHinge = new(0.79f, 0.61f);
 
     /// <summary>Curls each finger (knuckle and middle joint together, like a real finger closing) until its skin -
-    /// or its bones, if the hand's skin isn't known - just touches the part, then eases there.</summary>
+    /// or its bones, if the hand's skin isn't known - just touches the part, then eases there. Nothing if it's on neither
+    /// skin nor a shaft.</summary>
     private readonly List<Vector3> wrapPoints = new();
     private readonly List<bool> wrapOnTip = new();
     private readonly HashSet<int> wrapTipBones = new();
-    private unsafe void WrapFingers(Body body, hkaPose* pose, int side, HashSet<int> touched, HandHold hold) {
+    private unsafe void WrapFingers(HandSolve solve) {
+        if(!tubeOn && !contact.contactOn || !config.WrapFingers || handsCheapNow) return;
+        using var timing = Time("hands: fingers wrap");
+        var (body, side, touched, hold) = (solve.Set.Body, solve.Side, solve.Set.Touched, solve.Hold);
+        var pose = solve.Set.Pose;
         if(!HandFrame(body, pose, side, out var f, out var n, out _)) return;
         var hinge = SafeNormal(Vector3.Cross(f, n), Vector3.UnitX);   // turning round it takes the fingers toward the palm side
         var s = SideName[side];
@@ -1400,7 +1404,7 @@ public sealed partial class Plugin {
             foreach(var q in points) digitLength = MathF.Max(digitLength, Vector3.Distance(q, pivotA));
             for(var k = points.Count - 1; k >= 0 && points.Count > 2; k--)
                 if(Vector3.Distance(points[k], pivotA) < digitLength * 0.35f) { points.RemoveAt(k); onB.RemoveAt(k); }
-            var drawn = fingerDelta;
+            var drawn = solve.HandDelta;   // (the drawn hand vs ours: Customize+ & co)
             float Gap(Vector3 q) {
                 q = Vector3.Transform(q, drawn);   // where that point of the finger is drawn
                 return contact.contactOn ? contact.SkinGap(q) - thickness : TubeDistance(q) - TubeRadiusAt(q) - thickness;
@@ -2293,7 +2297,6 @@ public sealed partial class Plugin {
             if(hold.Zone == HairZone) ForgetHairIfFree(hold.Actor);
             return false;
         }
-        wrapHold = null;   // (see below: no other hand's wrapping carried over)
         tubeOn = contact.contactOn = false;
         tubeSlope = 0f;
         if(hold.Leash) {
@@ -3150,7 +3153,6 @@ public sealed partial class Plugin {
         solve.PalmTarget = Seated(solve.PalmTarget, solve.FacePosed, solve.FingerWay).Palm;
         (_, solve.PalmFace, solve.FingerWay) = Seated(solve.PalmTarget, solve.PalmFace, solve.FingerWay);
         solve.PalmTarget = PalmLater(solve.PalmTarget, solve.PalmFace);
-        fingerDelta = solve.HandDelta;
         if(undoes) {
             solve.PalmFace = SafeNormal(Vector3.TransformNormal(solve.PalmFace, handUndo), solve.PalmFace);
             solve.FingerWay = SafeNormal(Vector3.TransformNormal(solve.FingerWay, handUndo), solve.FingerWay);
@@ -3322,11 +3324,9 @@ public sealed partial class Plugin {
             hold.IntendedPalm = set.ToWorld(solve.PalmAt);
             hold.TargetWorld = set.ToWorld(solve.PalmTarget);
             hold.TargetFrame = renderFrame;
-            wrapHold = hold;
             // the shaft: the hand's shape for its thickness (Grip hand logic), then each finger and the thumb onto it
-            if(solve.Grip && TableGrip(actor, body, pose, side, touched, 2f * tubeRadius, false, dt)) {
-                if((tubeOn || contact.contactOn) && config.WrapFingers && !handsCheapNow) using(Time("hands: fingers wrap")) WrapFingers(body, pose, side, touched, hold);
-            } else if(solve.Grip || solve.LooseGrip) GripFingersPose(body, pose, side, touched, 0);
+            if(solve.Grip && TableGrip(actor, body, pose, side, touched, 2f * tubeRadius, false, dt)) WrapFingers(solve);
+            else if(solve.Grip || solve.LooseGrip) GripFingersPose(body, pose, side, touched, 0, solve);
             else if(solve.Fingering) {
                 FingeringHand(body, pose, side, solve.FingerMiddleAt, solve.FingerLastAt, solve.FingerTipAt, solve.FingerIndexBeside,
                     FingerKnuckleBend * MathF.PI / 180, FingerMiddleBend * MathF.PI / 180, FingerLastBend * MathF.PI / 180, touched);
@@ -3357,17 +3357,17 @@ public sealed partial class Plugin {
                 // resting on the skin: the area's hand shape (else the open hand), then each finger (and the thumb)
                 // curls until it lies on it
                 if(handDemoShapes && hold.ShapeNow is { } shape) ExactHand(body, pose, side, side == 0 ? shape.Left : shape.Right, touched);
-                if(contact.contactOn && config.WrapFingers && !handsCheapNow) using(Time("hands: fingers wrap")) WrapFingers(body, pose, side, touched, hold);
+                WrapFingers(solve);
             }
             else if(solve.PartGrip != null && PartShapeFor(def.Kind, hold.Actor != actor, hold.Actor != actor ? ApproachOf(actor, hold.Actor) : 0,
                         hold.Actor == actor && (def.Bone.EndsWith("_r", StringComparison.Ordinal) ? side == 0 : def.Bone.EndsWith("_l", StringComparison.Ordinal) && side == 1)) is { } partShape) {
                 // someone else's breasts / butt, or across yourself: the fitted hand (fingers and thumb on the skin),
                 // then curled onto it as it is now
                 ExactHand(body, pose, side, side == 0 ? partShape.Left : partShape.Right, touched);
-                if(contact.contactOn && config.WrapFingers && !handsCheapNow) using(Time("hands: fingers wrap")) WrapFingers(body, pose, side, touched, hold);
+                WrapFingers(solve);
             }
             else if(solve.PartGrip != null) {
-                PoseFingers(body, pose, side, touched, 0, solve.PartGrip.Joints);
+                PoseFingers(body, pose, side, touched, 0, solve.PartGrip.Joints, solve);
                 if(solve.Tune != null) {
                     // touching the skin decides the fingers' curl then (extra curl would push them in)
                     if(!contact.contactOn) foreach(var finger in Fingers)
@@ -3531,7 +3531,6 @@ public sealed partial class Plugin {
                 using var capture = Time("preview: mesh capture");
                 CaptureGhostHand(previewMesh!, body, pose, side, rootAt, rootTurn, rootScale, solve.HandDelta, solve.Cancelling);
             }
-            wrapHold = null;
             tubeOn = contact.contactOn = false;
             return;
         }
@@ -3564,10 +3563,6 @@ public sealed partial class Plugin {
         // drawn just as posed here. After the blend - so what's measured next frame (the hand as wanted against as
         // drawn) is the arm as it really is - and blended in / out with it: letting go, its turns come back
         // smoothly instead of all at once when the hand's gone
-        // (the wrapping is this hand's only: left set, the next fingers posed anywhere - a leash fist, a phone, someone
-        // else's hand - wrapped onto THIS hand's skin with THIS hand's curls, and the two took turns: every posed
-        // finger shook)
-        wrapHold = null;
         tubeOn = contact.contactOn = false;
         if(solve.Cancelling) {
             var tree = Subtree(body, pose, upper);

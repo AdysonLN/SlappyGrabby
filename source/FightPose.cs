@@ -164,11 +164,7 @@ public sealed partial class Plugin {
         RotateSubtree(body, pose, index, at, Quaternion.Slerp(Quaternion.Identity, turn, Math.Clamp(weight, 0f, 1f)), touched);
     }
 
-    private unsafe void FightFist(Body body, hkaPose* pose, int side, HashSet<int> touched) {
-        wrapHold = null;   // (no grab's finger wrapping carried over)
-        tubeOn = contact.contactOn = false;
-        GripFingersPose(body, pose, side, touched, 0f);
-    }
+    private unsafe void FightFist(Body body, hkaPose* pose, int side, HashSet<int> touched) => GripFingersPose(body, pose, side, touched, 0f);
 
     /// <summary>A punch or a kick, <paramref name="t"/> seconds in.</summary>
     private unsafe void FightSwing(Body body, hkaPose* pose, FightSide f, float t, int waist, HashSet<int> touched) {
