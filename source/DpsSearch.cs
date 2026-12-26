@@ -55,7 +55,7 @@ public sealed partial class Plugin {
             var matches = 0;
             foreach(var index in DpsSectionResets.Keys) {
                 var bit = 1 << index;
-                if((dpsMatches & bit) != 0 && !plugin.DpsSectionIsDefault(index)) matches |= bit;
+                if((dpsMatches & bit) != 0 && !DpsSectionIsDefault(index, plugin.config, plugin.MineToo)) matches |= bit;
             }
             return matches;
         }

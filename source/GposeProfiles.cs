@@ -123,6 +123,8 @@ public sealed partial class Plugin {
 
     /// <summary>The DPS settings shown now are an actor's own - not yours.</summary>
     internal bool EditingAnActor => gposeEditing != 0 && SceneMode && gposeSettings.ContainsKey(gposeEditing);
+    /// <summary>Your settings, for what's yours alone in the DPS settings: null while an actor's are shown.</summary>
+    private Settings? MineToo => EditingAnActor ? null : mainConfig;
 
     /// <summary>(UI, every frame) GPose over: every actor's own settings forgotten.</summary>
     private void UpdateGposeProfiles() {

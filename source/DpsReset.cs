@@ -71,13 +71,10 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The reload arrow after the last item: dim as it comes, lit when changed, pink under the mouse - clicked,
-    /// these back to as they come (yours or the actor's being edited). True: put back.</summary>
-    internal bool ResetIcon(params string[] specs) => ResetIconOf(config, SettingsDefaults, specs);
+    /// these of <paramref name="of"/>'s back to as they come. True: put back.</summary>
+    internal static bool ResetIcon(Settings of, params string[] specs) => ResetIconOf(of, SettingsDefaults, specs);
 
-    /// <summary>The same, for your own settings that are only ever yours (how far a sound's heard, say).</summary>
-    internal bool ResetIconMine(params string[] specs) => ResetIconOf(mainConfig, SettingsDefaults, specs);
-
-    internal bool ResetIconOf(object owner, object defaults, params string[] specs) {
+    internal static bool ResetIconOf(object owner, object defaults, params string[] specs) {
         var same = true;
         foreach(var spec in specs) if(!ResetIsDefault(owner, defaults, spec)) { same = false; break; }
         if(!ResetArrow("##rst" + string.Join(",", specs), same)) return false;
@@ -85,7 +82,7 @@ public sealed partial class Plugin {
         return true;
     }
 
-    private bool ResetArrow(string id, bool same) {
+    private static bool ResetArrow(string id, bool same) {
         ImGui.SameLine(0, 4 * UiScale);
         var height = ImGui.GetFrameHeight();
         var size = new Vector2(height * 0.8f, height);
@@ -131,29 +128,31 @@ public sealed partial class Plugin {
         [11] = new[] { "PermaDangle", "DangleStyle", "DangleParts", "DangleStrength", "DangleNoLeft", "DangleNoRight" },
     };
 
-    internal bool DpsSectionHasReset(int index) => DpsSectionResets.ContainsKey(index);
+    internal static bool DpsSectionHasReset(int index) => DpsSectionResets.ContainsKey(index);
 
     /// <summary>Is everything in this dropdown as it comes?</summary>
-    internal bool DpsSectionIsDefault(int index) {
+    /// <param name="of">whose settings it shows</param>
+    /// <param name="mine">yours, for what's yours alone ("M:") - null: that's left out, it isn't shown</param>
+    internal static bool DpsSectionIsDefault(int index, Settings of, Settings? mine) {
         if(!DpsSectionResets.TryGetValue(index, out var specs)) return true;
         foreach(var spec in specs) {
-            if(spec.StartsWith("M:")) { if(!EditingAnActor && !ResetIsDefault(mainConfig, SettingsDefaults, spec[2..])) return false; continue; }
+            if(spec.StartsWith("M:")) { if(mine != null && !ResetIsDefault(mine, SettingsDefaults, spec[2..])) return false; continue; }
             if(spec == "HandStrokes") {
-                foreach(var stroke in config.HandStrokes ?? Array.Empty<HandStroke>())
+                foreach(var stroke in of.HandStrokes ?? Array.Empty<HandStroke>())
                     if(stroke != null) foreach(var f in typeof(HandStroke).GetFields()) if(!Equals(f.GetValue(stroke), f.GetValue(new HandStroke()))) return false;
                 continue;
             }
-            if(!ResetIsDefault(config, SettingsDefaults, spec)) return false;
+            if(!ResetIsDefault(of, SettingsDefaults, spec)) return false;
         }
         return true;
     }
 
-    /// <summary>Everything in this dropdown back to as it comes.</summary>
-    internal void DpsSectionReset(int index) {
+    /// <summary>Everything in this dropdown back to as it comes: whose settings as above.</summary>
+    internal static void DpsSectionReset(int index, Settings of, Settings? mine) {
         if(!DpsSectionResets.TryGetValue(index, out var specs)) return;
         foreach(var spec in specs) {
-            if(spec.StartsWith("M:")) { if(!EditingAnActor) ResetPut(mainConfig, SettingsDefaults, spec[2..]); continue; }
-            ResetPut(config, SettingsDefaults, spec);
+            if(spec.StartsWith("M:")) { if(mine != null) ResetPut(mine, SettingsDefaults, spec[2..]); continue; }
+            ResetPut(of, SettingsDefaults, spec);
         }
     }
 }

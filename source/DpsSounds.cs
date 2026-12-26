@@ -77,7 +77,7 @@ public sealed partial class Plugin {
             var percent = Math.Clamp(volume, 0f, 2f) * 100f;
             if(ImGui.SliderFloat($"##{id}", ref percent, 0f, 200f, "%.0f%%")) { volume = percent / 100f; changed = true; }
             if(ImGui.IsItemHovered()) PluginTip.Text(tip);
-            if(volumeField != null && ResetIcon(volumeField, volumeField.Replace("Volume", "On"))) { volume = (float)typeof(Settings).GetField(volumeField)!.GetValue(config)!; changed = true; }
+            if(volumeField != null && ResetIcon(config, volumeField, volumeField.Replace("Volume", "On"))) { volume = (float)typeof(Settings).GetField(volumeField)!.GetValue(config)!; changed = true; }
             if(hasFar) {
                 ImGui.SameLine();
                 changed |= SoundFarSlider($"##{id}far", ref far, farOtherwise, scale, 90f, farField);
@@ -104,7 +104,7 @@ public sealed partial class Plugin {
         if(ImGui.SliderFloat(label, ref metres, 0.5f, 40f, "%.1f m")) { far = metres; changed = true; }
         if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { far = otherwise; changed = true; }
         // (yours alone: put back in your own settings - written there by the caller's ref too, so read back after)
-        if(reset != null && ResetIconMine(reset)) { far = (float)typeof(Settings).GetField(reset)!.GetValue(mainConfig)!; changed = true; }
+        if(reset != null && ResetIcon(mainConfig, reset)) { far = (float)typeof(Settings).GetField(reset)!.GetValue(mainConfig)!; changed = true; }
         if(ImGui.IsItemHovered()) PluginTip.Show(null, "Volume fades with distance from your camera. Only affects what you hear.", ($"Reset to {otherwise:0} m", "RMB"));
         return changed;
     }

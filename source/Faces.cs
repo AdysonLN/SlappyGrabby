@@ -915,21 +915,21 @@ public sealed partial class Plugin {
         if(!config.FacesOn) ImGui.BeginDisabled();
         var percent = Math.Clamp(config.FaceStrength, 0f, 1.5f) * 100f;
         if(ImGui.SliderFloat("##facestrength", ref percent, 0f, 150f, "%.0f%%")) { config.FaceStrength = Math.Clamp(percent / 100f, 0f, 1.5f); changed = true; }
-        changed |= ResetIcon("FacesOn", "FaceStrength");
+        changed |= ResetIcon(config, "FacesOn", "FaceStrength");
         ImGui.AlignTextToFramePadding();
         changed |= DrawFaceRole("Giver", ref config.FaceGiverStyle, ref config.FaceGiverTongue, "FaceGiverStyle", "FaceGiverTongue");
         changed |= DrawFaceRole("Receiver", ref config.FaceStyle, ref config.FaceTongue, "FaceStyle", "FaceTongue");
         ImGui.SetCursorPosX(90 * UiScale);
         ImGui.SetNextItemWidth(160 * UiScale);
         changed |= ImGui.SliderFloat("Tongue up / down##facetonguelift", ref config.FaceTongueLift, -TongueLiftMost, TongueLiftMost, "%+.0f\u00b0");
-        changed |= ResetIcon("FaceTongueLift");
+        changed |= ResetIcon(config, "FaceTongueLift");
         ImGui.SetCursorPosX(90 * UiScale);
         ImGui.SetNextItemWidth(160 * UiScale);
         changed |= ImGui.SliderFloat("Tongue left / right##facetongueside", ref config.FaceTongueSide, -TongueLiftMost, TongueLiftMost, "%+.0f\u00b0");
-        changed |= ResetIcon("FaceTongueSide");
+        changed |= ResetIcon(config, "FaceTongueSide");
         ImGui.SetCursorPosX(90 * UiScale);
         changed |= UiToggle("Drool##reactive", ref config.FaceDrool);
-        changed |= ResetIcon("FaceDrool");
+        changed |= ResetIcon(config, "FaceDrool");
         if(config.FaceDrool && config.FacesOn) {
             droolPickShown = renderFrame;
             ImGui.SetCursorPosX(90 * UiScale);
@@ -966,10 +966,10 @@ public sealed partial class Plugin {
             }
             ImGui.EndCombo();
         }
-        changed |= ResetIcon(styleKey);
+        changed |= ResetIcon(config, styleKey);
         ImGui.SetCursorPosX(90 * UiScale);
         changed |= UiToggle("Tongue##reactive", ref tongue);
-        changed |= ResetIcon(tongueKey);
+        changed |= ResetIcon(config, tongueKey);
         ImGui.PopID();
         return changed;
     }

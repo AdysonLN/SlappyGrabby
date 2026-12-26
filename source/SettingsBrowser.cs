@@ -320,7 +320,7 @@ public sealed partial class Plugin {
             var detail = o.Id == "Effects" ? 17 : o.Detail;
             if(detail < 0 || dpsUnavailable) return false;
             if(!detailChanges.TryGetValue(detail,out var changed))
-                detailChanges[detail] = changed = !plugin.DpsSectionIsDefault(detail);
+                detailChanges[detail] = changed = !DpsSectionIsDefault(detail, plugin.config, plugin.MineToo);
             return changed;
         }
 
@@ -336,7 +336,7 @@ public sealed partial class Plugin {
                 if(c.ToysOn) plugin.StopToys();
                 foreach(var field in ToyFields) ResetPut(c,SettingsDefaults,field);
             } else if((o.Detail >= 0 || o.Id == "Effects") && !SelfLalafell)
-                plugin.DpsSectionReset(o.Id == "Effects" ? 17 : o.Detail);
+                DpsSectionReset(o.Id == "Effects" ? 17 : o.Detail, plugin.config, plugin.MineToo);
         }
 
         private bool Row(Option o, Settings c, bool results, bool first, bool last, ref bool statsDrawn) {

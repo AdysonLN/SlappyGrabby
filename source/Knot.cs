@@ -55,18 +55,18 @@ public sealed partial class Plugin {
         var scale = UiScale;
         changed |= UiToggle("Knot##knot", ref config.KnotOn);
         if(ImGui.IsItemHovered()) PluginTip.Text("On your shaft: at the opening it's held a moment - then it pops in.\nPairs see it on yours.");
-        changed |= ResetIcon("KnotOn");
+        changed |= ResetIcon(config, "KnotOn");
         ImGui.SameLine();
         ImGui.TextColored(new System.Numerics.Vector4(1f, 0.25f, 0.25f, 1f), "(Experimental)");
         if(!config.KnotOn) ImGui.BeginDisabled();
         ImGui.SetNextItemWidth(160 * scale);
         changed |= ImGui.SliderFloat("From the base##knotat", ref config.KnotAtCm, 0f, 40f, "%.1f cm");
         if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("Where the knot is on the shaft.");
-        changed |= ResetIcon("KnotAtCm");
+        changed |= ResetIcon(config, "KnotAtCm");
         ImGui.SetNextItemWidth(160 * scale);
         changed |= ImGui.SliderFloat("Pops in after##knotgive", ref config.KnotGiveCm, 0.5f, 10f, "%.1f cm");
         if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("How much further it's pushed, held at the opening, before it pops in - more: a longer squeeze.");
-        changed |= ResetIcon("KnotGiveCm");
+        changed |= ResetIcon(config, "KnotGiveCm");
         if(!config.KnotOn) ImGui.EndDisabled();
         return changed;
     }
