@@ -87,34 +87,32 @@ public sealed partial class Plugin {
 
     private const float FluidSeenWithin = 8f;   // (m: someone else's liquids shown only this near you)
 
-    private readonly FluidRun squirtRun = new(SquirtType, FluidSlots.Squirt, 128, 12);
-    private readonly FluidRun milkRun = new(MilkType, FluidSlots.Milk, 108, 16);
     private readonly Random fluidRandom = new();
     private static readonly Vector3 SquirtColour = new(0.5f, 0.56f, 0.64f), MilkColour = new(1f, 1f, 0.98f);   // (squirting dark: its glow its colour - light, it glowed white)
 
-    internal bool SquirtBusy => squirtRun.Busy(clock.Elapsed.TotalSeconds);
-    internal bool MilkBusy => milkRun.Busy(clock.Elapsed.TotalSeconds);
-    internal bool squirtLoop, milkLoop;
+    private bool squirtLoop, milkLoop;
+    internal bool JetLoop(bool milk) => milk ? milkLoop : squirtLoop;
+    internal void LoopJet(bool milk, bool on) { if(milk) milkLoop = on; else squirtLoop = on; }
 
-    /// <summary>Squirting: a few gushes out of the pussy (false: its hole isn't set up, or not now).</summary>
-    internal bool SquirtStart() {
-        var me = SelfActor()?.Address ?? 0;
-        var caged = me != 0 && cages.CageSquirtMode(me) != 0;   // (in a cage set to squirt: out of its hole)
-        if(SelfLalafell || !CumOn || (!caged && !SettingsFor(me).SquirtSpotSet && DpsHoleFor(me, 0) is not { Set: true })) return false;
-        RunStart(squirtRun);
-        squirtSent++;   // (sent: your pairs see it too)
+    internal bool JetsBusy => fluidRuns.TryGetValue(0, out var runs) && (runs.Squirt.Busy(clock.Elapsed.TotalSeconds) || runs.Milk.Busy(clock.Elapsed.TotalSeconds));
+    internal bool JetFlowing(nint who, bool milk, double now) => fluidRuns.TryGetValue(who, out var runs) && (milk ? runs.Milk : runs.Squirt).Flowing(now);
+
+    /// <summary>Yours (0) or an actor's. A pair's starts when they say so.</summary>
+    internal bool StartJet(nint who, bool milk) {
+        if(!CumOn || (who == 0 ? SelfLalafell : !FluidActor(who))) return false;
+        if(!milk) {
+            var actor = who != 0 ? who : SelfActor()?.Address ?? 0;
+            var caged = who == 0 && actor != 0 && cages.CageSquirtMode(actor) != 0;   // (in a cage set to squirt: out of its hole)
+            if(!caged && !SettingsFor(actor).SquirtSpotSet && DpsHoleFor(actor, 0) is not { Set: true }) return false;
+        }
+        RunStart(who, milk);
+        if(who == 0) { if(milk) milkSent++; else squirtSent++; }   // (only yours sent)
         return true;
     }
 
-    /// <summary>Lactating: both nipples squeezed a few times.</summary>
-    internal bool MilkStart() {
-        if(SelfLalafell || !CumOn) return false;
-        RunStart(milkRun);
-        milkSent++;
-        return true;
-    }
-
-    private void RunStart(FluidRun run) {
+    private void RunStart(nint who, bool milk) {
+        var runs = FluidRunsOf(who);
+        var run = milk ? runs.Milk : runs.Squirt;
         var now = clock.Elapsed.TotalSeconds;
         run.Start = now;
         run.Until = now + (run.Type == SquirtType ? 3.4 : 4.6);
@@ -126,8 +124,11 @@ public sealed partial class Plugin {
 
     internal void FluidStop() {
         squirtLoop = milkLoop = false;
+        if(!fluidRuns.TryGetValue(0, out var runs)) return;
         var now = clock.Elapsed.TotalSeconds;
-        foreach(var run in new[] { squirtRun, milkRun }) {
+        Stop(runs.Squirt);
+        Stop(runs.Milk);
+        void Stop(FluidRun run) {
             run.Until = Math.Min(run.Until, now);
             run.DripUntil = Math.Min(run.DripUntil, now);
             foreach(var j in run.JetList) if(j.Stop > now) j.Stop = now;
@@ -142,21 +143,20 @@ public sealed partial class Plugin {
         set { fromHeartButtonNow = value; if(value) heartNoMilkUntil = clock.Elapsed.TotalSeconds + TitsBuildFor + 0.5; }
     }
 
-    /// <summary>You came: squirting (a pussy - unless turned off), lactating (if ticked) - <paramref name="delay"/> seconds on,
-    /// at the climax's peak. Each once, whichever way the climax came.</summary>
     /// <summary>Coming in a cage set to squirt: it squirts out of the hole (once - not again if it's going).</summary>
     private void CageSquirtStart(double delay) {
         var at = clock.Elapsed.TotalSeconds + delay;
-        if(!squirtRun.Flowing(at - delay) && squirtPendingAt < 0) squirtPendingAt = at;
+        if(!JetFlowing(0, false, at - delay) && squirtPendingAt < 0) squirtPendingAt = at;
     }
 
-    internal void FluidsOnClimax(double delay) {
+    /// <summary>Yours at the climax's peak, once each, whichever way it came.</summary>
+    internal void FluidsOnClimax(double delay, bool fromHeartButton) {
         if(SelfLalafell || !CumOn || SelfActor() is not { } me) return;
         var at = clock.Elapsed.TotalSeconds + delay;
         var s = SettingsFor(me.Address);
-        if(s.SquirtOnClimax && FingeredInWords(me.Address) && !squirtRun.Flowing(at - delay) && squirtPendingAt < 0) squirtPendingAt = at;
+        if(s.SquirtOnClimax && FingeredInWords(me.Address) && !JetFlowing(0, false, at - delay) && squirtPendingAt < 0) squirtPendingAt = at;
         // (milk: with coming as it builds, or together - not from the heart's Cum / Squirt: there it's its own button, Shoot milk)
-        if(s.LactateOnClimax && !fromHeartButton && !milkRun.Flowing(at - delay) && milkPendingAt < 0) milkPendingAt = at;
+        if(s.LactateOnClimax && !fromHeartButton && !JetFlowing(0, true, at - delay) && milkPendingAt < 0) milkPendingAt = at;
     }
 
     private double pussyFingeredSince = -1, dpsMilkSince = -1;
@@ -181,10 +181,11 @@ public sealed partial class Plugin {
 
     /// <summary>(The bone update) both demos a frame on.</summary>
     private void ApplyFluidTest() {
+        var (squirtRun, milkRun) = FluidRunsOf(0);
         {
             var t = clock.Elapsed.TotalSeconds;
-            if(squirtPendingAt >= 0 && t >= squirtPendingAt) { squirtPendingAt = -1; SquirtStart(); }
-            if(milkPendingAt >= 0 && t >= milkPendingAt) { milkPendingAt = -1; MilkStart(); }
+            if(squirtPendingAt >= 0 && t >= squirtPendingAt) { squirtPendingAt = -1; StartJet(0, milk: false); }
+            if(milkPendingAt >= 0 && t >= milkPendingAt) { milkPendingAt = -1; StartJet(0, milk: true); }
             // (dripping on and on: milk while your breasts are round a shaft; your pussy once fingered half a minute)
             var me = SelfActor()?.Address ?? 0;
             var s = SettingsFor(me);
@@ -209,12 +210,12 @@ public sealed partial class Plugin {
         // (the spots follow your skin as it's really drawn - Customize+ and all - only for whoever's measured each frame:
         // you, while they're in use or shown. Not measured, the last measure was used - from another pose: off the spot)
         var now = clock.Elapsed.TotalSeconds;
-        var using_ = fluidPicking != 0 || dpsDevWindow.IsOpen || renderFrame - fluidSpotsShownFrame < 10 || squirtRun.Busy(now) || milkRun.Busy(now);
+        var using_ = Picking != 0 || dpsDevWindow.IsOpen || SpotsShown || squirtRun.Busy(now) || milkRun.Busy(now);
         // (followed only at the very end - FluidRecordPre: till then the limits and the finger watch go by those the others pose)
         using var lentMeasured = Spare.List(out System.Collections.Generic.List<nint> measured);
-        if(using_ && SelfActor() is { } self && (SettingsFor(self.Address) is { SquirtSpotSet: true } or { MilkSpotSet: true } || fluidPicking != 0)) measured.Add(self.Address);
+        if(using_ && SelfActor() is { } self && (SettingsFor(self.Address) is { SquirtSpotSet: true } or { MilkSpotSet: true } || Picking != 0)) measured.Add(self.Address);
         // (the actor being edited: its spots measured the same, while they're picked or shown)
-        if((fluidPicking != 0 || renderFrame - fluidSpotsShownFrame < 10) && EditingAnActor && actorSettings.EditedActor is var edited and not 0 && ObjectAlive(edited)) {
+        if((Picking != 0 || SpotsShown) && EditingAnActor && actorSettings.EditedActor is var edited and not 0 && ObjectAlive(edited)) {
             measured.Add(edited);
             if(Client.IsGPosing && GposeSelfCopy()?.Address is { } mine && !measured.Contains(mine)) measured.Add(mine);   // (yours, picked from the general settings meanwhile)
         }
@@ -343,7 +344,7 @@ public sealed partial class Plugin {
         var now = clock.Elapsed.TotalSeconds;
         var dt = (float)Math.Clamp(run.LastAt > 0 ? now - run.LastAt : 0, 0, 0.05);
         run.LastAt = now;
-        if(loop && !run.Flowing(now)) { if(run.Type == SquirtType) SquirtStart(); else MilkStart(); }
+        if(loop && !run.Flowing(now)) StartJet(0, run.Type == MilkType);
         if(!run.Busy(now)) return;
         var who = run.Who != 0 ? run.Who : SelfActor()?.Address ?? 0;
         // (someone else's: only while they're near you)

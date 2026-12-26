@@ -90,8 +90,8 @@ public sealed partial class Plugin {
         var me = SelfActor()?.Address ?? 0;
         foreach(var (on, sides) in milkHands) {
             if(on == 0 || !ObjectAlive(on)) continue;
-            if(on == me) { if(!SelfLalafell && MilkOnFor(config)) MilkByHand(milkRun, sides); }
-            else if(FluidActor(on) && MilkOnFor(SettingsFor(on))) MilkByHand(OtherFluidsOf(on).Milk, sides);
+            if(on == me) { if(!SelfLalafell && MilkOnFor(config)) MilkByHand(0, sides); }
+            else if(FluidActor(on) && MilkOnFor(SettingsFor(on))) MilkByHand(on, sides);
         }
         // (a pair's hands on yours)
         if(me != 0 && !SelfLalafell && MilkOnFor(config))
@@ -99,12 +99,13 @@ public sealed partial class Plugin {
                 // (milked by a pair: only with DPS allowed with them)
                 if(remote.Owner == 0 || remote.MilkHands.Length == 0 || !remote.DpsOkNow) continue;
                 foreach(var (to, sides) in remote.MilkHands)
-                    if(to != "self" && byIdent.TryGetValue(to, out var found) && found == me) MilkByHand(milkRun, sides);
+                    if(to != "self" && byIdent.TryGetValue(to, out var found) && found == me) MilkByHand(0, sides);
             }
     }
 
     /// <summary>Milk out of these breasts for the next moment - called again each frame it's to go on.</summary>
-    private void MilkByHand(FluidRun run, int sides) {
+    private void MilkByHand(nint who, int sides) {
+        var run = FluidRunsOf(who).Milk;
         var now = clock.Elapsed.TotalSeconds;
         var going = now < run.HandUntil;
         if(!going && !run.Flowing(now)) { run.Start = now; run.FloorAt = -100; }

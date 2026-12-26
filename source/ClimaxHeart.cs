@@ -258,8 +258,8 @@ public sealed partial class Plugin {
                             over1.AddText(milkPillAt - milkText / 2, ImGui.GetColorU32(Vector4.One), milkLabel);
                         }
                         if(ImGui.IsItemClicked() && milkEase > 0.8f) {
-                            if(mine) { if(!milkRun.Flowing(now)) MilkStart(); }
-                            else if(!ActorMilkFlowing(actor)) ActorMilkStart(actor);
+                            var who = mine ? 0 : actor;
+                            if(!JetFlowing(who, true, mine ? now : clock.Elapsed.TotalSeconds)) StartJet(who, milk: true);
                         }
                     }
                     if(heartAimOpen > 0.03f && !pussy) {

@@ -257,7 +257,7 @@ public sealed partial class Plugin {
     internal void ClimaxStart(bool inside = false) {
         Log.Act("climax", $"yours begins{(inside ? ", inside" : "")}");
         if(ClimaxOn || SelfLalafell || !MeHasPenis) return;   // (no penis on: nothing to shoot)
-        FluidsOnClimax(0.3);   // (a pussy too: it squirts with it - milk if ticked)
+        FluidsOnClimax(0.3, fromHeartButton);   // (a pussy too: it squirts with it - milk if ticked)
         var caged = SelfActor() is { } caging && cages.CageSquirtMode(caging.Address) != 0;
         if(caged && !inside) CageSquirtStart(0.3);   // (in a cage set to squirt: out of its hole instead of cum)
         Count(ref config.StatCame);
@@ -290,7 +290,7 @@ public sealed partial class Plugin {
     /// <summary>Someone else coming: their throbs and shots shown here, out of their own tip (in a hole: throbs only).</summary>
     internal void OtherClimaxStart(nint actor, bool inside) {
         if(actor == 0 || SelfActor()?.Address == actor || DrawnLalafell(actor)) return;
-        ActorFluidsOnClimax(actor);   // (an actor of yours: its liquids - FluidActors.cs)
+        ActorFluidsOnClimax(actor, fromHeartButton);   // (an actor of yours: its liquids - FluidActors.cs)
         // (coming inside your pussy or anus: it's full - push out)
         if(inside && !Client.IsGPosing && SelfActor() is { } me) {   // (GPose: kept by actor - GposeHeart.cs)
             var filledMe = false;

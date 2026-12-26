@@ -369,7 +369,7 @@ public sealed partial class Plugin {
             var on = grabTitsComeDue[i].On;
             grabTitsComeDue.RemoveAt(i);
             if(!ObjectAlive(on)) continue;
-            if(FluidActor(on) && SettingsFor(on).LactateOnClimax) ActorMilkStart(on);
+            if(FluidActor(on) && SettingsFor(on).LactateOnClimax) StartJet(on, milk: true);
         }
     }
 

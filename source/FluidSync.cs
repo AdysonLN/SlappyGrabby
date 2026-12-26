@@ -19,14 +19,15 @@ public sealed partial class Plugin {
     private void FluidSyncState(StringBuilder text) {
         if(SelfLalafell) return;
         var c = mainConfig;
-        text.Append(",\"lq\":[").Append(squirtSent).Append(',').Append(milkSent).Append(',').Append(milkRun.Steady ? 1 : 0).Append(',').Append(squirtRun.Steady ? 1 : 0).Append(',');
+        fluidRuns.TryGetValue(0, out var mine);
+        text.Append(",\"lq\":[").Append(squirtSent).Append(',').Append(milkSent).Append(',').Append(mine.Milk?.Steady == true ? 1 : 0).Append(',').Append(mine.Squirt?.Steady == true ? 1 : 0).Append(',');
         text.Append(c.SquirtSpotSet ? 1 : 0).Append(',').Number(c.SquirtSpot.X).Append(',').Number(c.SquirtSpot.Y).Append(',').Number(c.SquirtSpot.Z).Append(',');
         text.Append(c.MilkSpotSet ? 1 : 0).Append(',').Number(c.MilkSpot.X).Append(',').Number(c.MilkSpot.Y).Append(',').Number(c.MilkSpot.Z).Append(',');
         text.Number(c.SquirtThickness).Append(',').Number(c.MilkThickness).Append(',').Number(c.SquirtAim).Append(',').Number(c.SquirtAimSide).Append(',');
         text.Number(c.MilkAim).Append(',').Number(c.MilkAimSide).Append(',').Number(c.SquirtPower).Append(',').Number(c.MilkPower);
         // (milked by hand right now: which nipples - 0: not)
         var nowAt = clock.Elapsed.TotalSeconds;
-        text.Append(',').Append(nowAt < milkRun.HandUntil && nowAt >= milkRun.FullUntil ? milkRun.Sides & 3 : 0).Append(']').Append(puddles.PuddleState);
+        text.Append(',').Append(mine.Milk is { } milk && nowAt < milk.HandUntil && nowAt >= milk.FullUntil ? milk.Sides & 3 : 0).Append(']').Append(puddles.PuddleState);
     }
 
     private readonly System.Collections.Concurrent.ConcurrentQueue<(nint Who, bool Milk)> remoteFluidStarts = new();
@@ -70,14 +71,16 @@ public sealed partial class Plugin {
         } else remote.Puddles = Array.Empty<(int, Vector3, float)>();
     }
 
-    // ---------------------------------------------------------------- theirs, here
+    // ---------------------------------------------------------------- one pair of runs each (0: yours)
 
-    private readonly Dictionary<nint, (FluidRun Squirt, FluidRun Milk)> otherFluids = ByAddress.Map<(FluidRun Squirt, FluidRun Milk)>();
+    private readonly Dictionary<nint, (FluidRun Squirt, FluidRun Milk)> fluidRuns = ByAddress.Map<(FluidRun Squirt, FluidRun Milk)>();
 
-    private (FluidRun Squirt, FluidRun Milk) OtherFluidsOf(nint who) {
-        if(!otherFluids.TryGetValue(who, out var runs)) {
-            ByAddress.MakeRoom(otherFluids, 16, who);
-            otherFluids[who] = runs = (new FluidRun(SquirtType, FluidSlots.Squirt, 128, 12, who), new FluidRun(MilkType, FluidSlots.Milk, 108, 16, who));
+    private (FluidRun Squirt, FluidRun Milk) FluidRunsOf(nint who) {
+        if(!fluidRuns.TryGetValue(who, out var runs)) {
+            // (MakeRoom would drop yours: 0 isn't an address)
+            if(fluidRuns.Count >= 16)
+                foreach(var actor in fluidRuns.Keys) if(actor != 0 && !Presence.Has(actor)) fluidRuns.Remove(actor);
+            fluidRuns[who] = runs = (new FluidRun(SquirtType, FluidSlots.Squirt, 128, 12, who), new FluidRun(MilkType, FluidSlots.Milk, 108, 16, who));
         }
         return runs;
     }
@@ -87,22 +90,23 @@ public sealed partial class Plugin {
         var now = clock.Elapsed.TotalSeconds;
         while(remoteFluidStarts.TryDequeue(out var start)) {
             if(!ObjectAlive(start.Who) || DrawnLalafell(start.Who)) continue;
-            var runs = OtherFluidsOf(start.Who);
-            RunStart(start.Milk ? runs.Milk : runs.Squirt);
+            RunStart(start.Who, start.Milk);
         }
         foreach(var remote in remotes.Values) {
+            var who = remote.Owner;
+            if(who == 0) continue;
             // (theirs milked by hand - their own plugin says so: shown as it goes)
-            if(remote.Owner != 0 && remote.MilkByHand != 0 && ObjectAlive(remote.Owner) && !DrawnLalafell(remote.Owner)) MilkByHand(OtherFluidsOf(remote.Owner).Milk, remote.MilkByHand);
-            if(remote.Owner == 0 || !(remote.MilkDripping || remote.PussyDripping) && !otherFluids.ContainsKey(remote.Owner)) continue;
-            var runs = OtherFluidsOf(remote.Owner);
+            if(remote.MilkByHand != 0 && ObjectAlive(who) && !DrawnLalafell(who)) MilkByHand(who, remote.MilkByHand);
+            if(!(remote.MilkDripping || remote.PussyDripping) && !fluidRuns.ContainsKey(who)) continue;
+            var runs = FluidRunsOf(who);
             runs.Milk.Steady = remote.MilkDripping;
             runs.Squirt.Steady = remote.PussyDripping;
             if(remote.MilkDripping) runs.Milk.DripUntil = Math.Max(runs.Milk.DripUntil, now + 0.5);
             if(remote.PussyDripping) runs.Squirt.DripUntil = Math.Max(runs.Squirt.DripUntil, now + 0.5);
         }
-        List<nint>? gone = null;
-        foreach(var (who, runs) in otherFluids) {
-            if(!ObjectAlive(who)) { (gone ??= new()).Add(who); continue; }
+        foreach(var (who, runs) in fluidRuns) {
+            if(who == 0) continue;   // (yours already drawn, before the actors')
+            if(!ObjectAlive(who)) { fluidRuns.Remove(who); continue; }
             ApplyFluid(runs.Squirt, false);
             ApplyFluid(runs.Milk, false);
             // (their spots on their skin as it's really drawn: measured while it's going)
@@ -112,6 +116,5 @@ public sealed partial class Plugin {
                 Follow(who);
             }
         }
-        if(gone != null) foreach(var who in gone) otherFluids.Remove(who);
     }
 }

@@ -195,13 +195,13 @@ public sealed partial class Plugin {
     }
 
     private void SquirtCommand(string arg) {
-        squirtLoop = arg.Contains("loop", StringComparison.OrdinalIgnoreCase);
-        if(!SquirtStart()) Chat.Print("[Slappy & Grabby] can't squirt now - is the pussy's hole set up (Configure Holes), and Cum on?");
+        LoopJet(milk: false, arg.Contains("loop", StringComparison.OrdinalIgnoreCase));
+        if(!StartJet(0, milk: false)) Chat.Print("[Slappy & Grabby] can't squirt now - is the pussy's hole set up (Configure Holes), and Cum on?");
     }
 
     private void MilkCommand(string arg) {
-        milkLoop = arg.Contains("loop", StringComparison.OrdinalIgnoreCase);
-        if(!MilkStart()) Chat.Print("[Slappy & Grabby] can't lactate now - is Cum on?");
+        LoopJet(milk: true, arg.Contains("loop", StringComparison.OrdinalIgnoreCase));
+        if(!StartJet(0, milk: true)) Chat.Print("[Slappy & Grabby] can't lactate now - is Cum on?");
     }
 
     private void FloodCommand(string arg) {

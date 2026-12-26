@@ -113,27 +113,29 @@ public sealed partial class Plugin {
             ImGui.AlignTextToFramePadding();
             ImGui.TextUnformatted("Squirt");
             ImGui.SameLine(110);
-            if(ImGui.Button("Go##squirt") && !p.SquirtStart()) Say("[Slappy & Grabby] set up the pussy's hole first (Configure Holes)");
+            if(ImGui.Button("Go##squirt") && !p.StartJet(0, milk: false)) Say("[Slappy & Grabby] set up the pussy's hole first (Configure Holes)");
             ImGui.SameLine();
-            UiToggle("Keep going##squirt", ref p.squirtLoop);
+            var squirtLoop = p.JetLoop(milk: false);
+            if(UiToggle("Keep going##squirt", ref squirtLoop)) p.LoopJet(milk: false, squirtLoop);
             ImGui.SameLine();
-            if(ImGui.Button(p.fluidPicking == 1 ? "Picking...##squirtpick" : "Pick spot##squirtpick")) p.PickFluid(1, p.EditingSettings);
+            if(ImGui.Button(p.Picking == 1 ? "Picking...##squirtpick" : "Pick spot##squirtpick")) p.PickFluid(1, p.EditingSettings);
             if(ImGui.IsItemHovered()) PluginTip.Show(null, "Defaults to the vaginal opening in Configure Holes.", ("Select origin on body", "LMB"));
             if(p.mainConfig.SquirtSpotSet) { ImGui.SameLine(); if(ImGui.Button("Clear##squirtpick")) { p.mainConfig.SquirtSpotSet = false; p.Save(); } }
             FluidSliders("squirt", ref p.mainConfig.SquirtAim, ref p.mainConfig.SquirtAimSide, ref p.mainConfig.SquirtPower);
             ImGui.AlignTextToFramePadding();
             ImGui.TextUnformatted("Lactate");
             ImGui.SameLine(110);
-            if(ImGui.Button("Go##milk")) p.MilkStart();
+            if(ImGui.Button("Go##milk")) p.StartJet(0, milk: true);
             ImGui.SameLine();
-            UiToggle("Keep going##milk", ref p.milkLoop);
+            var milkLoop = p.JetLoop(milk: true);
+            if(UiToggle("Keep going##milk", ref milkLoop)) p.LoopJet(milk: true, milkLoop);
             ImGui.SameLine();
-            if(ImGui.Button(p.fluidPicking == 2 ? "Picking...##milkpick" : "Pick spot##milkpick")) p.PickFluid(2, p.EditingSettings);
+            if(ImGui.Button(p.Picking == 2 ? "Picking...##milkpick" : "Pick spot##milkpick")) p.PickFluid(2, p.EditingSettings);
             if(ImGui.IsItemHovered()) PluginTip.Show(null, "The same spot applies to both sides. Defaults to the breast tips.", ("Select a nipple", "LMB"));
             if(p.mainConfig.MilkSpotSet) { ImGui.SameLine(); if(ImGui.Button("Clear##milkpick")) { p.mainConfig.MilkSpotSet = false; p.Save(); } }
             FluidSliders("milk", ref p.mainConfig.MilkAim, ref p.mainConfig.MilkAimSide, ref p.mainConfig.MilkPower);
             p.DrawFluidSpots(p.EditingSettings);
-            if(p.SquirtBusy || p.MilkBusy) { ImGui.SameLine(); if(ImGui.Button("Stop##fluids")) p.FluidStop(); }
+            if(p.JetsBusy) { ImGui.SameLine(); if(ImGui.Button("Stop##fluids")) p.FluidStop(); }
             ImGui.TextDisabled("Only on your screen.");
             // (a copy of you to aim at - standing, or lying on its back or front)
             ImGui.Separator();

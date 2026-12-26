@@ -20,7 +20,7 @@ public sealed partial class Plugin {
     /// <summary>(The heart's Cum, a GPose actor targeted; an actor of yours controlled) they come, nobody else - as you do
     /// (SoloClimax): giving, in a hole, throbbing in it, else shooting; taking it, their body.</summary>
     private void GposeActorClimax(nint actor) {
-        ActorFluidsOnClimax(actor);   // (its liquids)
+        ActorFluidsOnClimax(actor, fromHeartButton);   // (its liquids)
         var giving = false; var inside = false; var taking = false;
         foreach(var (from, on, which, _) in scene.Dps) {
             if(OralLicked(from, on, which) || HandFingers(from, on, which)) { if(from == actor) taking = true; continue; }   // (licked, fingered)
@@ -50,7 +50,7 @@ public sealed partial class Plugin {
         if(!Client.IsGPosing) return;
         var came = new HashSet<nint> { me, copyForTests.Address };
         foreach(var (from, on, which, _) in scene.Dps) {
-            ActorFluidsOnClimax(on); ActorFluidsOnClimax(from);   // (everyone in it: their liquids - each once)
+            ActorFluidsOnClimax(on, fromHeartButton); ActorFluidsOnClimax(from, fromHeartButton);   // (everyone in it: their liquids - each once)
             if(OralLicked(from, on, which) || !came.Add(from) || !GposeActorHasPenis(from)) continue;
             OtherClimaxStart(from, !DpsHand(which) && which != DpsTits);
         }

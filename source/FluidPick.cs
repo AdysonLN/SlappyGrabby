@@ -10,7 +10,8 @@ namespace GrabbySlappy;
 // a spot on one breast (the other mirrored). Kept as the skin point's rest-pose place, so it stays on that bit of skin
 // however the body moves. Not set: the pussy's hole (Configure Holes) / the breasts' tips.
 public sealed partial class Plugin {
-    internal int fluidPicking;   // (0 not, 1 squirting, 2 milk)
+    private int fluidPicking;   // (0 not, 1 squirting, 2 milk)
+    internal int Picking => fluidPicking;
     private bool fluidPickYours;   // (asked for from the general settings, which show yours while an actor's are edited)
 
     /// <summary>These are yours, shown while an actor's own are edited: their spots are on your own body.</summary>
@@ -136,6 +137,7 @@ public sealed partial class Plugin {
 
     /// <summary>(The DPS dev window open) the picked spots shown: a cyan dot each.</summary>
     private volatile int fluidSpotsShownFrame = -100;
+    internal bool SpotsShown => renderFrame - fluidSpotsShownFrame < 10;
 
     /// <summary>Whose spots are picked and shown: the actor being edited - or you.</summary>
     private nint FluidPickWho() => EditingAnActor ? actorSettings.EditedActor : SelfActor()?.Address ?? 0;

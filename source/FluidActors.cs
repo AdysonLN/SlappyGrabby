@@ -19,29 +19,12 @@ public sealed partial class Plugin {
         return Client.IsGPosing && ((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)who)->ObjectIndex >= 200;
     }
 
-    /// <summary>The actor squirts (false: no pussy spot or hole set up on it).</summary>
-    internal bool ActorSquirtStart(nint who) {
-        if(!CumOn || !FluidActor(who)) return false;
-        if(!SettingsFor(who).SquirtSpotSet && DpsHoleFor(who, 0) is not { Set: true }) return false;
-        RunStart(OtherFluidsOf(who).Squirt);
-        return true;
-    }
-
-    /// <summary>The actor's breasts squirt milk.</summary>
-    internal bool ActorMilkStart(nint who) {
-        if(!CumOn || !FluidActor(who)) return false;
-        RunStart(OtherFluidsOf(who).Milk);
-        return true;
-    }
-
-    internal bool ActorMilkFlowing(nint who) => otherFluids.TryGetValue(who, out var runs) && runs.Milk.Flowing(clock.Elapsed.TotalSeconds);
-
     /// <summary>An actor came: squirting (a pussy, ticked) and milk (ticked - not when it's the heart's Cum / Squirt button).</summary>
-    private void ActorFluidsOnClimax(nint who, double delay = 0.3) {
+    private void ActorFluidsOnClimax(nint who, bool fromHeartButton, double delay = 0.3) {
         if(!CumOn || !FluidActor(who)) return;
         var s = SettingsFor(who);
         var now = clock.Elapsed.TotalSeconds;
-        var runs = OtherFluidsOf(who);
+        var runs = FluidRunsOf(who);
         bool Waiting(bool milk) => actorFluidPending.Exists(p => p.Who == who && p.Milk == milk);
         if(s.SquirtOnClimax && FingeredInWords(who) && !runs.Squirt.Flowing(now) && !Waiting(false)) actorFluidPending.Add((who, false, now + delay));
         if(s.LactateOnClimax && !fromHeartButton && !runs.Milk.Flowing(now) && !Waiting(true)) actorFluidPending.Add((who, true, now + delay));
@@ -55,11 +38,11 @@ public sealed partial class Plugin {
             var (who, milk, at) = actorFluidPending[i];
             if(now < at) continue;
             actorFluidPending.RemoveAt(i);
-            if(milk) ActorMilkStart(who); else ActorSquirtStart(who);
+            StartJet(who, milk);
         }
         if(!SceneMode) { actorDripSince.Clear(); return; }
         var ok = config.Enabled && CumOn;
-        var inOne = new HashSet<nint>();
+        using var lent = Spare.Set(out HashSet<nint> inOne);
         foreach(var (from, on, _, _) in scene.Dps) { inOne.Add(from); inOne.Add(on); }
         foreach(var (_, on) in grabTitsNow) inOne.Add(on);   // (Grab Tits on one: drips as in a titjob)
         foreach(var who in inOne) {
@@ -73,16 +56,16 @@ public sealed partial class Plugin {
             dpsSince = inDps ? (dpsSince < 0 ? now : dpsSince) : -1;
             ByAddress.MakeRoom(actorDripSince, 32, who);
             actorDripSince[who] = (fingeredSince, dpsSince);
-            if(!(titjob || inDps || fingered) && !otherFluids.ContainsKey(who)) continue;
-            var runs = OtherFluidsOf(who);
+            if(!(titjob || inDps || fingered) && !fluidRuns.ContainsKey(who)) continue;
+            var runs = FluidRunsOf(who);
             runs.Milk.Steady = titjob || (inDps && now - dpsSince >= 30);
             if(runs.Milk.Steady) runs.Milk.DripUntil = Math.Max(runs.Milk.DripUntil, now + 0.5);
             runs.Squirt.Steady = fingered && now - fingeredSince >= 30;
             if(runs.Squirt.Steady && (s.SquirtSpotSet || DpsHoleFor(who, 0) is { Set: true })) runs.Squirt.DripUntil = Math.Max(runs.Squirt.DripUntil, now + 0.5);
         }
         // (out of every DPS: no more dripping on and on)
-        foreach(var (who, runs) in otherFluids) {
-            if(inOne.Contains(who) || !FluidActor(who)) continue;
+        foreach(var (who, runs) in fluidRuns) {
+            if(who == 0 || inOne.Contains(who) || !FluidActor(who)) continue;
             runs.Milk.Steady = runs.Squirt.Steady = false;
             actorDripSince.Remove(who);
         }
