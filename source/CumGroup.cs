@@ -67,7 +67,7 @@ internal sealed class CumGroup(Settings mine, Dictionary<string, RemotePlayer> r
             // (yours are kept by who they are - the remotes by their sync id: looked up by theirs, it never matched, and only
             // the ones who'd added you were in it)
             var yours = added.Count > 0 && added.Contains(needs.Ident(remote.Owner));
-            if(!yours && !(me.Length > 0 && remote.CumGroup is { } theirs && Array.IndexOf(theirs, me) >= 0)) continue;
+            if(!yours && !(me.Length > 0 && remote.Climax.CumGroup is { } theirs && Array.IndexOf(theirs, me) >= 0)) continue;
             if(DrawnLalafell(remote.Owner) || !Root(remote.Owner, out var at, out _, out _) || Vector3.Distance(you, at) > Within) continue;
             now.Add(remote.Owner);
         }
@@ -82,11 +82,11 @@ internal sealed class CumGroup(Settings mine, Dictionary<string, RemotePlayer> r
     }
 
     internal static void Receive(RemotePlayer remote, JsonElement d) {
-        remote.CumGroup = null;
+        remote.Climax.CumGroup = null;
         // (an older version sends it as "cg" - a cage's numbers there aren't names, and are passed over)
         if(!(d.TryGetProperty("cgr", out var cg) || d.TryGetProperty("cg", out cg)) || cg.ValueKind != JsonValueKind.Array || cg.GetArrayLength() is 0 or > 16) return;
         var list = new List<string>();
         foreach(var one in cg.EnumerateArray()) if(one.ValueKind == JsonValueKind.String && one.GetString() is { Length: > 0 and <= 128 } s) list.Add(s);
-        if(list.Count > 0) remote.CumGroup = list.ToArray();
+        if(list.Count > 0) remote.Climax.CumGroup = list.ToArray();
     }
 }

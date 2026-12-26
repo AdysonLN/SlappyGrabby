@@ -87,11 +87,11 @@ internal sealed class HeldFaces(Scene scene, Dictionary<string, RemotePlayer> re
     internal string State(bool phoneUp) => myFace == 0 || !phoneUp ? string.Empty : $",\"fx\":[{myFace},{myFacePlays}]";
 
     internal void Receive(RemotePlayer remote, System.Text.Json.JsonElement d) {
-        remote.Face = 0;
+        remote.Expression.Face = 0;
         if(!d.TryGetProperty("fx", out var a) || a.ValueKind != System.Text.Json.JsonValueKind.Array || a.GetArrayLength() < 2) return;
         if(!a[0].NumInt32(out var id) || id <= 0 || id > ushort.MaxValue || IndexOf((ushort)id) < 0) return;   // (only a face pose - nothing else played on them)
-        remote.Face = (ushort)id;
-        remote.FacePlays = a[1].NumInt32(out var plays) ? plays : 0;
+        remote.Expression.Face = (ushort)id;
+        remote.Expression.FacePlays = a[1].NumInt32(out var plays) ? plays : 0;
     }
 
     /// <summary>Every frame (the game's thread): the face poses held - yours and pairs'. Played again if the face was
@@ -101,7 +101,7 @@ internal sealed class HeldFaces(Scene scene, Dictionary<string, RemotePlayer> re
         using var lentWanted = Spare.Map(out Dictionary<nint, (ushort Id, int Plays)> wanted);
         if(SelfActor() is { } self && mine && myFace != 0) wanted[self.Address] = (myFace, myFacePlays);
         foreach(var remote in remotes.Values)
-            if(remote.Owner != 0 && remote.PhoneUp && remote.Face != 0 && Presence.Has(remote.Owner)) wanted[remote.Owner] = (remote.Face, remote.FacePlays);
+            if(remote.Owner != 0 && remote.Phone.PhoneUp && remote.Expression.Face != 0 && Presence.Has(remote.Owner)) wanted[remote.Owner] = (remote.Expression.Face, remote.Expression.FacePlays);
         // (kissing: puckered up - unless a face of their own is held)
         if(kissFace != 0)
             foreach(var k in scene.Kisses) {

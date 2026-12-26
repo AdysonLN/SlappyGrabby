@@ -45,9 +45,9 @@ public sealed partial class Plugin {
         }
         // (a pair's: eased toward what they last sent - it comes a few times a second while they drag a handle, and
         // taken as it came the hand jumped from one to the next)
-        SignEditData? said = RemoteFor(actor) is { } remote && remote.RaisedSign?.Kind == arm.Choice.Kind && remote.SignEdit[arm.Side] is { } t
+        SignEditData? said = RemoteFor(actor) is { } remote && remote.Signs.RaisedSign?.Kind == arm.Choice.Kind && remote.Signs.SignEdit[arm.Side] is { } t
             // (the elbow's pull with an angle is only for an older plugin: here the angle)
-            ? new SignEditData(t.Move, t.Turn, remote.SignSwing[arm.Side] != 0 ? UsualSignEdit(arm.Placed, arm.Choice.Kind, arm.Side, remote.PhoneUp).Elbow : t.Elbow, remote.SignSwing[arm.Side]) : null;
+            ? new SignEditData(t.Move, t.Turn, remote.Signs.SignSwing[arm.Side] != 0 ? UsualSignEdit(arm.Placed, arm.Choice.Kind, arm.Side, remote.Phone.PhoneUp).Elbow : t.Elbow, remote.Signs.SignSwing[arm.Side]) : null;
         if(arm.EditFrame == renderFrame) return arm.EditShown;
         var first = arm.EditFrame < 0;
         arm.EditFrame = renderFrame;
@@ -115,8 +115,8 @@ public sealed partial class Plugin {
     }
 
     internal static void ReceiveSignEdit(RemotePlayer remote, JsonElement d) {
-        (remote.SignSwing[0], remote.SignSwing[1]) = ReceiveSwing(d, "hsgw");
-        (remote.SignEdit[0], remote.SignEdit[1]) = ReadSignEdits(d);
+        (remote.Signs.SignSwing[0], remote.Signs.SignSwing[1]) = ReceiveSwing(d, "hsgw");
+        (remote.Signs.SignEdit[0], remote.Signs.SignEdit[1]) = ReadSignEdits(d);
     }
 
     // ---------------------------------------------------------------- the handles

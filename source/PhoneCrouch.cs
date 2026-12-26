@@ -75,7 +75,7 @@ public sealed partial class Plugin {
         phoneHolders.Clear();
         phoneHolders.UnionWith(phoneWeight.Keys);
         if(phoneUp && SelfActor() is { } me) phoneHolders.Add(me.Address);
-        foreach(var remote in remotes.Values) if(remote.Owner != 0 && remote.PhoneUp) phoneHolders.Add(remote.Owner);
+        foreach(var remote in remotes.Values) if(remote.Owner != 0 && remote.Phone.PhoneUp) phoneHolders.Add(remote.Owner);
         foreach(var who in phoneHolders) {
             if(!ObjectAlive(who) || PhoneLate(who)) continue;
             crouching.FirstIfDown(who);

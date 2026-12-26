@@ -246,7 +246,7 @@ public sealed partial class Plugin {
 
     /// <summary>A pair's toy going in you (as they say).</summary>
     internal static bool ToyInMe(RemotePlayer remote, string mine) =>
-        mine.Length > 0 && Array.Exists(remote.Toybox, t => t != null && t.TargetIdent == mine);
+        mine.Length > 0 && Array.Exists(remote.Toys.Toybox, t => t != null && t.TargetIdent == mine);
 
     /// <summary>A toy's look: its type, its second colour as the "skin" (t + hex - LeashSkins.cs), its colour as the handle's.</summary>
     internal static string ToyLook(int kind, Vector3 color, Vector3 accent, float clear) {
@@ -307,7 +307,7 @@ public sealed partial class Plugin {
         // (the NPCs and actors about - near you: yours may go for them; near a pair: their wand's felt by them here too)
         using var lent2 = Spare.List(out List<(nint Address, Vector3 At)> npcs);
         var anyToys = HoldingToys;
-        foreach(var remote in remotes.Values) if(remote.Toybox[0] != null || remote.Toybox[1] != null) anyToys = true;
+        foreach(var remote in remotes.Values) if(remote.Toys.Toybox[0] != null || remote.Toys.Toybox[1] != null) anyToys = true;
         if(config.Enabled && config.DpsOn && me != null && anyToys)
             foreach(var obj in Objects) {
                 if(obj is not Dalamud.Game.ClientState.Objects.Types.ICharacter || obj.Address == me.Address || RemoteFor(obj.Address) != null) continue;
@@ -324,9 +324,9 @@ public sealed partial class Plugin {
         if(config.Enabled)
             foreach(var remote in remotes.Values) {
                 if(remote.Owner == 0 || !ObjectAlive(remote.Owner) || DrawnLalafell(remote.Owner) || PassedOut.Is(remote.Owner)) continue;
-                foreach(var sent in remote.Toybox) {
+                foreach(var sent in remote.Toys.Toybox) {
                     if(sent == null || sent.Kind < 0 || sent.Kind >= ToyKinds) continue;
-                    var glide = remote.ToyGlides[sent.Side].Now(sent, sent.Kind, new(sent.Edit.Move, sent.Edit.Turn, sent.Edit.Elbow, sent.Length, sent.Width, sent.Speed, sent.DepthMin, sent.DepthMax,
+                    var glide = remote.Toys.ToyGlides[sent.Side].Now(sent, sent.Kind, new(sent.Edit.Move, sent.Edit.Turn, sent.Edit.Elbow, sent.Length, sent.Width, sent.Speed, sent.DepthMin, sent.DepthMax,
                         sent.Arch, sent.Vibe, sent.Fixed, sent.FixedAt, sent.FixedWay, sent.Edit.Swing), now);
                     var toy = new ToyHeld { Kind = sent.Kind, Side = sent.Side, Color = sent.Color, Accent = sent.Accent, Clear = 0f, Arch = glide.Arch, Pattern = sent.Pattern, Length = glide.Length, Width = glide.Width, Edit = new(glide.Move, glide.Turn, sent.Edit.Swing != 0 ? Vector3.Zero : glide.Elbow, glide.Swing),
                         Motion = sent.Motion, Speed = glide.Speed, DepthMin = glide.DepthMin, DepthMax = glide.DepthMax, Spot = sent.Spot, End = sent.End, Vibe = glide.Vibe, Flop = sent.Flop };
@@ -358,7 +358,7 @@ public sealed partial class Plugin {
             var mine = MyIdent();
             foreach(var remote in remotes.Values) {
                 if(remote.Owner == 0 || !ObjectAlive(remote.Owner) || DrawnLalafell(remote.Owner) || PassedOut.Is(remote.Owner)) continue;
-                if(remote.ToyboxOk.Contains(mine) || remote.Dps.Accepts.Contains(mine) || scene.Dps.Between(me.Address, remote.Owner)) AddToyTargets(targets, remote.Owner);
+                if(remote.Toys.ToyboxOk.Contains(mine) || remote.Dps.Accepts.Contains(mine) || scene.Dps.Between(me.Address, remote.Owner)) AddToyTargets(targets, remote.Owner);
             }
             foreach(var (npc, npcAt) in npcs) if(Vector3.Distance(npcAt, me.Position) <= 4f) AddToyTargets(targets, npc);
         }
@@ -386,21 +386,21 @@ public sealed partial class Plugin {
             var best = 2.5f;
             foreach(var remote in remotes.Values) {
                 if(remote.Owner == 0 || !ObjectAlive(remote.Owner) || DrawnLalafell(remote.Owner) || !Root(remote.Owner, out var theirs, out _, out _)) continue;
-                if(remote.ToyboxOk.Contains(mine) || remote.Dps.Accepts.Contains(mine) || scene.Dps.Between(me.Address, remote.Owner)) continue;
+                if(remote.Toys.ToyboxOk.Contains(mine) || remote.Dps.Accepts.Contains(mine) || scene.Dps.Between(me.Address, remote.Owner)) continue;
                 var far = remote.Owner == targeted ? 0f : Vector3.Distance(theirs, me.Position);
                 if(far < best && IdentOf(remote.Owner) is { Length: > 0 } ident) { best = far; ask = ident; }
             }
         }
         toyAskSent = ask;
         // (theirs: asking you)
-        if(toyOnce.Count > 0) toyOnce.RemoveWhere(uid => !remotes.TryGetValue(uid, out var r) || r.Owner == 0 || (r.Toybox[0] == null && r.Toybox[1] == null));
+        if(toyOnce.Count > 0) toyOnce.RemoveWhere(uid => !remotes.TryGetValue(uid, out var r) || r.Owner == 0 || (r.Toys.Toybox[0] == null && r.Toys.Toybox[1] == null));
         var asking = string.Empty;
         if(config.Enabled && config.DpsOn && !SelfLalafell && me != null) {
             var mine = MyIdent();
             foreach(var remote in remotes.Values) {
                 if(remote.Owner == 0) continue;
                 if(ToyOkFrom(remote)) continue;
-                if(asking.Length == 0 && remote.ToyAskTo == mine && !DrawnLalafell(remote.Owner) && !(dpsDenied.TryGetValue(remote.Uid, out var until) && until > DateTime.UtcNow)) asking = remote.Uid;
+                if(asking.Length == 0 && remote.Toys.ToyAskTo == mine && !DrawnLalafell(remote.Owner) && !(dpsDenied.TryGetValue(remote.Uid, out var until) && until > DateTime.UtcNow)) asking = remote.Uid;
             }
         }
         toyAsking = asking;
@@ -446,7 +446,7 @@ public sealed partial class Plugin {
         if(SelfActor() is { } me && target == me.Address) return ToyOkFrom(giver);
         var giverIdent = IdentOf(giver.Owner);
         foreach(var remote in remotes.Values)
-            if(remote.Owner == target) return giverIdent.Length > 0 && (remote.ToyboxOk.Contains(giverIdent) || remote.Dps.Accepts.Contains(giverIdent) || scene.Dps.Between(giver.Owner, target));
+            if(remote.Owner == target) return giverIdent.Length > 0 && (remote.Toys.ToyboxOk.Contains(giverIdent) || remote.Dps.Accepts.Contains(giverIdent) || scene.Dps.Between(giver.Owner, target));
         return false;
     }
 
@@ -535,7 +535,7 @@ public sealed partial class Plugin {
         var pose = Pose(actor, out _);
         if(pose == null || pose->ModelInSync == 0) return false;
         // (the phone in this hand: no toy in it)
-        var onPhone = mine ? phoneUp : RemoteFor(actor)?.PhoneUp == true;
+        var onPhone = mine ? phoneUp : RemoteFor(actor)?.Phone.PhoneUp == true;
         if(onPhone && side == PhoneSideOf(actor)) { run.Rise.To(0); return false; }
         var body = HandBody(actor);
         var s = SideName[side];
@@ -1828,9 +1828,9 @@ public sealed partial class Plugin {
     }
 
     internal static void ReceiveToybox(RemotePlayer remote, JsonElement d) {
-        Array.Clear(remote.Toybox);
-        remote.ToyboxOk.Clear();
-        (remote.ToySwing[0], remote.ToySwing[1]) = ReceiveSwing(d, "tyw");
+        Array.Clear(remote.Toys.Toybox);
+        remote.Toys.ToyboxOk.Clear();
+        (remote.Toys.ToySwing[0], remote.Toys.ToySwing[1]) = ReceiveSwing(d, "tyw");
         if(d.TryGetProperty("tyb", out var list) && list.ValueKind == JsonValueKind.Array)
             foreach(var one in list.EnumerateArray()) {
                 if(one.ValueKind != JsonValueKind.Array || one.GetArrayLength() != ToySentLength || one[ToySentIdent].ValueKind != JsonValueKind.String) continue;
@@ -1843,9 +1843,9 @@ public sealed partial class Plugin {
                 if(bad || v[0] < 0 || v[0] >= ToyKinds || v[1] is < 0 or > 1) continue;
                 var edit = SignEditClamp(new SignEditData(new Vector3(v[11], v[12], v[13]), new Quaternion(v[14], v[15], v[16], v[17]), new Vector3(v[18], v[19], v[20]))) ?? SignEditData.None;
                 var side = (int)v[1];
-                edit = edit with { Swing = remote.ToySwing[side] };
+                edit = edit with { Swing = remote.Toys.ToySwing[side] };
                 var spot = (int)v[26];
-                remote.Toybox[side] = new ToySent {
+                remote.Toys.Toybox[side] = new ToySent {
                     Kind = (int)v[0], Side = side,
                     Color = Vector3.Clamp(new Vector3(v[2], v[3], v[4]), Vector3.Zero, Vector3.One), Accent = Vector3.Clamp(new Vector3(v[5], v[6], v[7]), Vector3.Zero, Vector3.One),
                     Length = Math.Clamp(v[8], 0.5f, 4f), Width = Math.Clamp(v[9], 0.5f, 4f), Vibe = Math.Clamp(v[10], 0f, 2f), Edit = edit,
@@ -1856,9 +1856,9 @@ public sealed partial class Plugin {
                     Pattern = Math.Clamp((int)v[36], 0, ToyPatternNames.Length - 1), Clear = Math.Clamp(v[37], 0f, 0.85f), Arch = v[38] > 1.5f ? ToyFreeArch : Math.Clamp(v[38], 0f, 1f),
                 };
             }
-        remote.ToyAskTo = d.TryGetProperty("tya", out var asks) && asks.ValueKind == JsonValueKind.String && asks.GetString() is { Length: > 0 and <= 96 } asked ? asked : string.Empty;
+        remote.Toys.ToyAskTo = d.TryGetProperty("tya", out var asks) && asks.ValueKind == JsonValueKind.String && asks.GetString() is { Length: > 0 and <= 96 } asked ? asked : string.Empty;
         if(d.TryGetProperty("tyk", out var ok) && ok.ValueKind == JsonValueKind.Array)
             foreach(var one in ok.EnumerateArray())
-                if(one.ValueKind == JsonValueKind.String && one.GetString() is { Length: > 0 and <= 96 } ident && remote.ToyboxOk.Count < 16) remote.ToyboxOk.Add(ident);
+                if(one.ValueKind == JsonValueKind.String && one.GetString() is { Length: > 0 and <= 96 } ident && remote.Toys.ToyboxOk.Count < 16) remote.Toys.ToyboxOk.Add(ident);
     }
 }

@@ -315,6 +315,11 @@ internal static class Wire {
         var heard = new Dictionary<string, string>();
         if(remote == null) { heard["nothing taken"] = "true"; return heard; }
         foreach(var f in Show.Fields(remote.GetType(), false)) Show.Leaves(Show.Name(f), f.GetValue(remote), heard);
+        // (keep the names and depth in the recordings from before the split)
+        foreach(var part in Headless.PairParts(remote.GetType())) {
+            var on = part.GetValue(remote);
+            foreach(var f in Show.Fields(part.FieldType, true)) Show.Leaves(Show.Name(f), f.GetValue(on), heard);
+        }
         foreach(var (name, of) in kept) Show.Leaves("Plugin." + name, of![PalUid], heard);
         return heard;
     }

@@ -174,7 +174,7 @@ public sealed partial class Plugin {
         var self = SelfActor()?.Address ?? 0;
         var local = pairEmotes.CurrentDuo;
         var selected = phoneUp ? phoneFaces.Sign : characterSign;
-        bool HoldingPhone(nint who, RemotePlayer? remote) => who == self ? phoneUp : remote?.PhoneUp == true;
+        bool HoldingPhone(nint who, RemotePlayer? remote) => who == self ? phoneUp : remote?.Phone.PhoneUp == true;
         bool Busy(nint who, int side, RemotePlayer? remote) =>
             (who == self ? FightActive || hands[side] != null :
                 remote?.Fight.In == true || remote?.Hands[side] != null)
@@ -198,7 +198,7 @@ public sealed partial class Plugin {
         }
         pairEmotes.BuildDuos(self, local, recorded, Busy);
         SignChoice? Request(nint who, RemotePlayer? other) {
-            var sign = who == self ? selected : phoneCrowd.PoseOf(who) is { } given && !CrowdBusy(who) ? given : other?.RaisedSign;
+            var sign = who == self ? selected : phoneCrowd.PoseOf(who) is { } given && !CrowdBusy(who) ? given : other?.Signs.RaisedSign;
             if(HoldingPhone(who, other))
                 return sign != null && PhoneGesture(sign.Kind) && sign.ActiveSides == (1 << SignSideOf(who)) ? sign : null;
             return pairEmotes.SignOf(who) ?? sign;

@@ -99,193 +99,331 @@ internal sealed class WantedLeash {
 }
 
 internal sealed class RemotePlayer {
-    public readonly ToySent?[] Toybox = new ToySent?[2];      // (their Toybox toys, by hand - ToyBox.cs)
-    public float Drunk, High, Wired;       // (how drunk, how high they are, how much caffeine's in them: RpDrunk.cs)
-    public int TipsySeed = 1;
-    public int Status;                     // (what's over their name, 0: nothing - CharacterStatus.cs)
-    public OutBody? Out;                   // (passed out: RpPassOut.cs)
-    public float OutWave;                  // (...or about to)
-    public (Vector3 At, int Round)? Stood;            // (...and where they are themselves then, as they say)
-    public LeanStood? Stance;                         // (where they've stepped to, no hand on it: SurfaceBody.cs)
-    public LegPose[]? Legs;                           // (their legs put by hand there: LegHandle.cs)
-    public LeanSaid[]? Leans;                         // (their hands on things: SurfaceHands.cs)
-    public bool TipsyWalks = true;
-    public List<RpSaid> RpProps = new();   // (what they hold: RpSync.cs)
-    public (string Key, int What, int N)? RpShares; public int RpSharesSeen; public double RpSharesAt;   // (a hand of theirs on its way to what you hold out; not now: RpSharing.cs)
-    public bool RpAsks; public long RpMissesFrom, RpAskedAt;   // (they've not heard all of mine; since when there's one of theirs I don't know what it is - 0: none; when theirs was last seen to)
-    public Dictionary<int, (int As, RpSaid Said)>? RpKnown;   // (...each as last heard of: RpTold.cs)
-    public readonly float[] SignSwing = new float[2], ToySwing = new float[2], FreeSwing = new float[2];   // (their elbows', by hand: ElbowHandle.cs, FreeElbow.cs)
-    public readonly ToyGlide[] ToyGlides = { new(), new() };  // (...as they're drawn: between one word of them and the next)
-    public readonly HashSet<string> ToyboxOk = new();         // (whose toys may go into them)
-    public string ToyAskTo = string.Empty;                    // (who they're asking to use a toy on - an ident)
-    public int CleanCount = -1;                          // (how often they cleaned themselves - a new one: cleaned here too)
-    public Vector3? LipsOffset;   // (their lips moved off where they're found - clicked on their side, metres-ish, the head's axes)
-    public (float Up, float Down, float Loose, float Side, float Out, float Raise)? PenisSwing;   // (soft: how far theirs swings up, down - deg - how loose; kept clear of balls and legs, by this gap - cm)
-    public (bool On, float Droop, float Most, float Lower)? Balls;   // (their balls' physics: on, droop 0..1, most deg, lower m)
-    public bool? PenisPhysicsOn;                        // (their shaft's physics on)
-    public float? PenisSoftNow;                         // (how soft theirs is going, as they have it - 0 hard, 1 soft)
-    public bool PenisSoftTransfer;                      // (theirs keeps its Customize+ spacing when soft - SoftSpacing.cs)
-    public bool PenisHeldSoft;                          // (/slappy soft: theirs kept soft)
-    public int PenisHardCount, PenisHardSeen = -1;       // (/slappy hard: each one sent - and the last one seen here)
-    public (bool Softens, bool Shrinks)? PenisSoft;     // (after coming: their shaft softens, their balls draw in)
-    public int? PenisMode;                               // (their penis now: -1 none, 0 erect, 1 flaccid)
-    public CumStyle? CumStyle;                           // (how they come - their Cum settings)
-    public int ClimaxCount = -1;
-    public int SoloSeqSeen = -1;
-    public int ReceiverStarts = -1;                      // (how often their body's come - a new one: shown here, ReceiverClimax.cs)                         // (their own climax, fingering themselves: the one shown here - SoloClimax.cs)
-    public (int Count, Vector3 At, uint On, Vector3 Local)? ClimaxAim;   // (their aimed climax, as sent: which of theirs, where - on whose skin)
-    public string[]? CumGroup;   // (who they've grouped with, no DPS - CumGroup.cs)
-    public KeptSyncIn? KeptIn;   // (the cum on them as they send it - CumKeepSync.cs)
-    public int ClimaxStarts = -1;                        // (how often they came - a new one: their shots shown here)                         // (how often they pressed the heart in a DPS - a new one: it plays here too)
-    public int FloodStarts = -1;                         // (how many push-outs they've started - -1 not heard yet)
-    public float DpsSpeed = 1f;                          // (the speed they set their DPS to - 1 none)
-    public int DpsSpeedSeq = -1;                         // (how many times they've changed it - -1 not sent: an older plugin)
-    public int DpsSpeedSeqSeen = -1;
-    public long DpsSpeedChangedAt;                       // (when their last change of it came in here - ms; 0: none seen)
-    public bool RatesTaken;                              // (their plugin takes a hand's, a mouth's speed asked of it - DpsRates.cs)
-    public (string To, int Kind, float Value, int N)[]? RateWishes;   // (...and what they've asked of whose)                     // (...the last of those taken on here)
     public string Uid = string.Empty;                    // their sync code
-    public readonly AnimSide Anim = new();               // another plugin's animations with them (AnimSync.cs)
-    public bool HairOff;                                 // (their hair can't be grabbed)
-    public bool GrabTwist = true;                        // (they turn toward what they grab)
-    public TrunkLean Lean;                               // (their upper body leant for a told arm, "nl")
-    public float[]? HoldNudges;                          // (holding hands: where they'd have you stand - hand in hand x/z, face to face x/z)
-    public double HoldNudgeAt;                           // (...when they last moved it: unix seconds)
-    public double HoldPoseAt;                            // (when they last picked a way of holding hands)
-    public Dictionary<string, (int Step, double At)>? HoldPoses;   // (...and per hand they hold: by whose)
-    public int HoldChainCount = -1;                      // (their swaps of places along a chain: a new one acted on)
-    public DateTime HoldSwapsFrom;                       // (...those of this second - a few at most)
-    public int HoldSwaps;
-    public bool AcceptsMe, DeniesMe;                     // hand holding: they accepted you / just denied you (HandConsent.cs)
-    public bool AlwaysMe, HeardConsent;
-    public bool AsksHands;                               // (their hold hands key on you, not agreed yet: you're asked)                  // (they whitelisted you; heard from them at least once)
+    public string Ident = string.Empty;                  // (their character's hash)
     public nint BoundActor;                              // actual local actor, before any display copy
     public nint Owner;                                   // their character here (0: not around)
+    public int Status;                     // (what's over their name, 0: nothing - CharacterStatus.cs)
+    public readonly AnimSide Anim = new();               // another plugin's animations with them (AnimSync.cs)
     public readonly FightSide Fight = new();             // their side of a fight (Fight.cs)
     public readonly CarrySide Carry = new();             // whom they carry, whose carrying they accept (Carry.cs)
     public readonly DpsSide Dps = new();                 // their spots, and whose theirs is in (Dps.cs)
     public readonly Holds.Slots Hands = new();
-    public WantedHold?[] Wanted = new WantedHold?[2];
-    public System.Collections.Generic.List<LeadInfo>? Watching;   // whom else they walk by the hand (watching them: Watchers.cs)
-    public Vector3? SaysAt;                              // where they are (they say - following you): their real character's spot
-    public DateTime SaysAtTime;
-    public int LetGoCount = -1;                          // their "let go of everything" presses - a new one: your hands on them let go
-    public LeadInfo? Lead;                               // leading you by the hand: where they want you (WalkWithPair.cs)
-    public int ClaimCount = -1;                          // their movement key presses (LeadSwap.cs) - -1: not heard yet
-    public DateTime ClaimAt;                             // when their last press reached you
-    public string Follows = string.Empty;                // whom they walk after now (their ident) - a chain: LeadSwap.cs
-    public DateTime JoinedAt;                            // hands last joined with theirs (WalkWithPair.cs)
-    public bool LeashOut;                                // a free leash carried in their hands (Leash.cs)
-    // (when they picked how you two hold hands, by what it's about: as they said, and as it's taken here)
-    public readonly Dictionary<string, (double Said, double At)> PickTimes = new();
-    /// <summary>When they picked, against your own picks: as they say - never later than when it came (a clock running
-    /// ahead, or a time made up, would win over yours for good).</summary>
-    public double PickedAt(string what, double said) {
-        if(PickTimes.TryGetValue(what, out var known) && known.Said == said) return known.At;
-        if(PickTimes.Count > 32) PickTimes.Clear();
-        var at = Math.Min(said, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0);
-        PickTimes[what] = (said, at);
-        return at;
+
+    internal GrabsSide Grabs = new();
+    internal HoldingSide Holding = new();
+    internal ConsentSide Consent = new();
+    internal WalkSide Walk = new();
+    internal LeashesSide Leashes = new();
+    internal KissSide Kiss = new();
+    internal HugSide Hug = new();
+    internal UndressSide Undress = new();
+    internal SpeedSide Speed = new();
+    internal MouthSide Mouth = new();
+    internal BodySide Body = new();
+    internal BreastsSide Breasts = new();
+    internal SoftSide Soft = new();
+    internal ClimaxSide Climax = new();
+    internal LiquidsSide Liquids = new();
+    internal CagesSide Cages = new();
+    internal ExpressionSide Expression = new();
+    internal SoundsSide Sounds = new();
+    internal DanglesSide Dangles = new();
+    internal JigglesSide Jiggles = new();
+    internal CrouchingSide Crouching = new();
+    internal StandingSide Standing = new();
+    internal DrinkSide Drink = new();
+    internal PassingOutSide PassingOut = new();
+    internal ToysSide Toys = new();
+    internal PropsSide Props = new();
+    internal PhoneSide Phone = new();
+    internal SignsSide Signs = new();
+    internal EmoteSide Emote = new();
+
+    internal struct GrabsSide {
+        public GrabsSide() { }
+        internal readonly float[] FreeSwing = new float[2];   // (their elbows, by hand: ElbowHandle.cs, FreeElbow.cs)
+        internal bool HairOff;                                 // (their hair can't be grabbed)
+        internal bool GrabTwist = true;                        // (they turn toward what they grab)
+        internal TrunkLean Lean;                               // (their upper body leant for a told arm, "nl")
+        internal WantedHold?[] Wanted = new WantedHold?[2];
+        internal int LetGoCount = -1;                          // their "let go of everything" presses - a new one: your hands on them let go
+        internal WantedHold?[]? WantedLate;   // (hands kept back a moment: following them late - FollowNatural.cs)
+        internal double WantedLateDue;
+        internal DateTime SlapSoundsFrom;                      // (their slaps' sounds this second - a few at most)
+        internal int SlapSounds;
     }
-    public List<WantedLeash> WantedLeashes = new();      // their leashes on people, as they said
-    public LeashTune? Tune;                              // (how their leashes sit - their tuning; null: not said - the defaults)
-    public bool LeashAcceptsMe, LeashDeniesMe;           // your leash on them: they accepted it / just denied it (LeashConsent.cs)
-    public readonly HashSet<string> LeashAccepts = new();   // (everyone whose leash they accept, by code)
-    public string CarrySkin = LeashSkinClassic;          // (the free one they carry: its look)
-    public List<LeashLine> LeashLines = new();
-    public bool LeashFrontMode;
-    public WantedHold?[]? WantedLate;   // (hands kept back a moment: following them late - FollowNatural.cs)
-    public double WantedLateDue;
-    public int HoldPoseStep;   // (their count toward which way hands are held: /slappy cpose)
-    public int LeashMode;   // (their leash mode: 0 pulled behind, 1 walked in front, 2 free)
-    public float LeashClearance = float.NaN;   // (how far their chains keep off the leashed ones' bodies - not sent: as yours)
-    public float LeashChainScale = 1f;         // (their chains' links bigger / smaller)
-    public string KissTo = string.Empty;                 // (whom their lips are on, and which spot of that one's skin - Kiss.cs)
-    public int KissVertex = -1;
-    public Vector2 KissTilt;
-    public readonly HashSet<string> KissAccepts = new(), KissDenies = new();   // (whose kisses they take, right now - and whose they've just said no to)
-    public readonly HashSet<string> TouchDenies = new(), TouchAllows = new();   // (whose grabs and slaps they've turned off - "*": everyone's but those - HandConsent.cs)
-    public bool Refuses(string ident) => TouchDenies.Contains(ident) || (TouchDenies.Contains("*") && !TouchAllows.Contains(ident));
-    public readonly HashSet<string> HandDenies = new();   // (whose hand they've just said no to, by code)
-    public string Ident = string.Empty;                  // (their character's hash)
-    public bool KissCrouch = true;                       // (their legs take part in a kiss - on them, too: their own setting)
-    public float[] DangleStrength = { 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f };
-    public bool? MouthOpens;                             // (DPS mouth: their face goes with it - and the jaw how far)
-    public float? MouthJaw;
-    public float? Throat;                                // (...and their throat's swell: 0 off)
-    public (float From, float To)? ThroatDepth;          // (...from how deep, to how deep)
-    public (bool Sucks, bool Gags, float Volume, int Suck, int Gag, float GagVolume)? Bj;   // (...and the sounds from their mouth: which)
-    public (bool Bob, float BobSpeed, float BobFrom, float BobTo, bool Lick, float LickSpeed, float LickLength, bool Tongue, float LickVolume)? Oral;
-    public (float Pussy, float Rim)? LickGap;   // (their licking mouth further off the skin / closer in, cm)
-    public (float Move, float Bob, float Depth, bool Mirror)? Tits;   // (...and how far their breasts go, their torso bobs, between-the-breasts - Tits.cs; null: not sent, as usual)   // (...and their head bobbing / licking by itself - Oral.cs; null: not sent, none)
-    public (bool Pussy, bool Butt)? Gapes;      // (DPS: their pussy, butthole stay open a while after)
-    public float BellyFill;                     // (how full their belly is - 0..1)
-    public (bool PussyOn, float Pussy, bool ButtOn, float Butt)? Holes;   // (DPS: their pussy, butthole open round it - how much)
-    public (float From, float To)? BellyDepth;          // (where their belly starts to swell, and is all the way - m)
-    public (bool On, float Strength, int Style, bool Tongue, bool Drool, int GiverStyle, bool GiverTongue)? Faces;
-    public (int Style, float Strength, bool Tongue, bool Drool, float Mouth, float Cheeks, int MouthStyle)? IdleFace;
-    public bool IdleFaceInEmotes = true;   // (their idle face worn over an animation's own expression too - as they set it)
-    public float FaceTongueLift, FaceTongueSide, IdleTongueLift, IdleTongueSide;   // (their tongue tipped up / down, degrees - the DPS faces', the idle face's)
-    public Vector3 FaceLipRest, FaceTongueRest;
-    public (bool On, int Voice, float Volume, float Rate)? Moan;    // (their moans - Voices.cs)
-    public (bool On, float At, float Give)? Knot;        // (their shaft's knot - Knot.cs)
-    public string? GrabTitsTo;                           // (their hands on someone's breasts by Grab Tits: whose - "self" their own)
-    public int GrabTitsClimaxSeen = -1;
-    public bool GrabTitsClimaxNew;
-    public volatile bool DpsOkNow;                        // (DPS allowed with them now - worked out each frame on the UI: milking you by hand)
-    public int SquirtStarts = -1, MilkStarts = -1;       // (their squirting / milk started - counted: a new one, shown - FluidSync.cs)
-    public volatile int MilkByHand;                       // (their milk coming by hand now: which nipples - FluidSync.cs)
-    public volatile (string To, int Sides)[] MilkHands = Array.Empty<(string, int)>();   // (whose breasts their hands milk - MilkKey.cs)
-    public bool MilkDripping, PussyDripping;             // (dripping on and on, as they say)
-    public FluidLook? Fluids;                            // (their liquids' spots, thickness, aim, power)
-    public (int Hole, System.Numerics.Vector3 At, float Width)[] Puddles = Array.Empty<(int, System.Numerics.Vector3, float)>();   // (their drip puddles as they lie)
-    public int HoleDrips = -1;                           // (their holes' drips: sent - a new one, shown - CumPullOut.cs)
-    public CageSetup? Cage;
-    public int CageSquirt;                               // (...coming in it: 0 cum, 1 a squirting stream, 2 a splash)                              // (the cage they wear, its hole and drip point - Cages.cs)
-    public TipSettings? Tip;                             // (their shaft's tip as they set it up - TipSync.cs)
-    public (bool On, int Sound, float Boost, bool Echo)? Plap;     // (their impact sound - Plaps.cs)
-    public float? React;                                 // (how strongly their body takes an impact - React.cs)
-    public int[]? JiggleStyle;                           // (how each part of theirs jiggles - Jiggle.cs's styles; null: not sent)
-    public float[]? Jiggle;                              // (how strong each part of theirs jiggles - Jiggle.cs; null: not sent)
-    public int DangleStyle;                              // (how their loose parts move - Dangle.cs LooseStyles)
-    public int Dangle;                                   // (which of their parts hang loose - Dangle.cs)
-    public int DangleSides;                              // (...one side only, of those with two - Dangle.cs DangleSideBits)
-    public float Crouch;                                 // (how far down they've crouched by hand - Crouch.cs)
-    public bool GrabCrouch;                              // (they crouch and kneel to reach what they grab - their own setting)
-    public int KissSounds;
-    public bool PhoneUp;                                 // (their selfie phone up - Phone.cs)
-    public readonly PhoneGlide PhoneGlide = new();        // (where they say it is, played back smoothly - the four below as it's drawn now)
-    public string PhoneLook = string.Empty;
-    public Vector3? PhoneStick;   // (their selfie stick: from the grip to its far end, their body's frame - null: none)
-    public float PhoneStickSwing = StickSwingUsual;   // (how far their elbow's swung out, holding the stick - radians)
-    public Vector3? PhoneFaces;   // (the way its screen faces in a selfie, their body's frame - null: at their face)
-    public PhonePose? PhoneHeld;                         // (how they hold it - their "Me"; null: an older plugin, yours used)
-    public Vector3 PhoneOffsetShown = new(float.NaN);
-    public bool PhoneLevel;                              // (said from the way they face, their lean left out - a selfie)
-    public float PhoneLevelShown;
-    public bool PhoneFilming;                            // (they film with its back camera - PhoneBack.cs)
-    public float[]? PhoneHeldShown;
-    public int Sign;                                     // (the hand sign they're making - HandSigns.cs; 0: none)
-    public SignPlace? SignHeld;
-    public SignChoice? RaisedSign;
-    public Vector3? PointAim;
-    public DuoState? Duo;
-    public int AnsweredDuoToken;
-    public (int Token, DuoStage Stage, bool Parsed) LastDuoTrace;
-    public readonly (Vector3 Move, Quaternion Turn, Vector3 Elbow)?[] SignEdit = new (Vector3, Quaternion, Vector3)?[2];   // (their sign's edit, each hand: SignEdit.cs)
-    public ushort Face;                                  // (the face pose they hold - Expressions.cs; 0: none)
-    public int FacePlays;                      // (how their hold's drawn - eased to PhoneHeld, not snapped)
-    public int PhoneHand;                                // (their phone hand: 0 left, 1 right - mirrored)
-    public float PhoneSize = float.NaN;                  // (their phone's size; NaN: not said - yours used)
-    public DateTime SlapSoundsFrom;                      // (their slaps' sounds this second - a few at most)
-    public int SlapSounds;
-    public DateTime YankedAt;
-    public bool UndressSaidNo;                           // (they're saying no to your undressing them)
-    public int UndressCount = -1, UndressWanted;         // (their asks to undress you: a new one - and the piece asked for, waiting for your answer)
-    public DateTime UndressAskedAt;
-    public bool HuggingMe;                             // (their hug on you: counted once, when it starts)
-    public DateTime HugCountedAt;
-    public int YankCount = -1;                           // (their yanks: a new one - played here too)                          // (walking them in front of them: their arms forward)          // ...found here (replaced whole: read by the bone update)
+
+    internal struct HoldingSide {
+        public HoldingSide() { }
+        internal float[]? HoldNudges;                          // (holding hands: where they'd have you stand - hand in hand x/z, face to face x/z)
+        internal double HoldNudgeAt;                           // (...when they last moved it: unix seconds)
+        internal double HoldPoseAt;                            // (when they last picked a way of holding hands)
+        internal Dictionary<string, (int Step, double At)>? HoldPoses;   // (...and per hand they hold: by whose)
+        internal int HoldChainCount = -1;                      // (their swaps of places along a chain: a new one acted on)
+        internal DateTime HoldSwapsFrom;                       // (...those of this second - a few at most)
+        internal int HoldSwaps;
+        // (when they picked how you two hold hands, by what it's about: as they said, and as it's taken here)
+        internal readonly Dictionary<string, (double Said, double At)> PickTimes = new();
+        /// <summary>When they picked, against your own picks: as they say - never later than when it came (a clock running
+        /// ahead, or a time made up, would win over yours for good).</summary>
+        internal double PickedAt(string what, double said) {
+            if(PickTimes.TryGetValue(what, out var known) && known.Said == said) return known.At;
+            if(PickTimes.Count > 32) PickTimes.Clear();
+            var at = Math.Min(said, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0);
+            PickTimes[what] = (said, at);
+            return at;
+        }
+        internal int HoldPoseStep;   // (their count toward which way hands are held: /slappy cpose)
+    }
+
+    internal struct ConsentSide {
+        public ConsentSide() { }
+        internal bool AcceptsMe, DeniesMe;                     // hand holding: they accepted you / just denied you (HandConsent.cs)
+        internal bool AlwaysMe, HeardConsent;
+        internal bool AsksHands;                               // (their hold hands key on you, not agreed yet: you're asked)                  // (they whitelisted you; heard from them at least once)
+        internal readonly HashSet<string> TouchDenies = new(), TouchAllows = new();   // (whose grabs and slaps they've turned off - "*": everyone's but those - HandConsent.cs)
+        internal bool Refuses(string ident) => TouchDenies.Contains(ident) || (TouchDenies.Contains("*") && !TouchAllows.Contains(ident));
+        internal readonly HashSet<string> HandDenies = new();   // (whose hand they've just said no to, by code)
+        internal volatile bool DpsOkNow;                        // (DPS allowed with them now - worked out each frame on the UI: milking you by hand)
+    }
+
+    internal struct WalkSide {
+        public WalkSide() { }
+        internal System.Collections.Generic.List<LeadInfo>? Watching;   // whom else they walk by the hand (watching them: Watchers.cs)
+        internal Vector3? SaysAt;                              // where they are (they say - following you): their real character's spot
+        internal DateTime SaysAtTime;
+        internal LeadInfo? Lead;                               // leading you by the hand: where they want you (WalkWithPair.cs)
+        internal int ClaimCount = -1;                          // their movement key presses (LeadSwap.cs) - -1: not heard yet
+        internal DateTime ClaimAt;                             // when their last press reached you
+        internal string Follows = string.Empty;                // whom they walk after now (their ident) - a chain: LeadSwap.cs
+        internal DateTime JoinedAt;                            // hands last joined with theirs (WalkWithPair.cs)
+    }
+
+    internal struct LeashesSide {
+        public LeashesSide() { }
+        internal bool LeashOut;                                // a free leash carried in their hands (Leash.cs)
+        internal List<WantedLeash> WantedLeashes = new();      // their leashes on people, as they said
+        internal LeashTune? Tune;                              // (how their leashes sit - their tuning; null: not said - the defaults)
+        internal bool LeashAcceptsMe, LeashDeniesMe;           // your leash on them: they accepted it / just denied it (LeashConsent.cs)
+        internal readonly HashSet<string> LeashAccepts = new();   // (everyone whose leash they accept, by code)
+        internal string CarrySkin = LeashSkinClassic;          // (the free one they carry: its look)
+        internal List<LeashLine> LeashLines = new();
+        internal bool LeashFrontMode;
+        internal int LeashMode;   // (their leash mode: 0 pulled behind, 1 walked in front, 2 free)
+        internal float LeashClearance = float.NaN;   // (how far their chains keep off the leashed ones' bodies - not sent: as yours)
+        internal float LeashChainScale = 1f;         // (their chains' links bigger / smaller)
+        internal DateTime YankedAt;
+        internal int YankCount = -1;                           // (their yanks: a new one - played here too)                          // (walking them in front of them: their arms forward)          // ...found here (replaced whole: read by the bone update)
+    }
+
+    internal struct KissSide {
+        public KissSide() { }
+        internal Vector3? LipsOffset;   // (their lips moved off where they're found - clicked on their side, metres-ish, the head's axes)
+        internal string KissTo = string.Empty;                 // (whom their lips are on, and which spot of that one's skin - Kiss.cs)
+        internal int KissVertex = -1;
+        internal Vector2 KissTilt;
+        internal readonly HashSet<string> KissAccepts = new(), KissDenies = new();   // (whose kisses they take, right now - and whose they've just said no to)
+        internal bool KissCrouch = true;                       // (their legs take part in a kiss - on them, too: their own setting)
+        internal int KissSounds;
+    }
+
+    internal struct HugSide {
+        internal bool HuggingMe;                             // (their hug on you: counted once, when it starts)
+        internal DateTime HugCountedAt;
+    }
+
+    internal struct UndressSide {
+        public UndressSide() { }
+        internal bool UndressSaidNo;                           // (they're saying no to your undressing them)
+        internal int UndressCount = -1, UndressWanted;         // (their asks to undress you: a new one - and the piece asked for, waiting for your answer)
+        internal DateTime UndressAskedAt;
+    }
+
+    internal struct SpeedSide {
+        public SpeedSide() { }
+        internal float DpsSpeed = 1f;                          // (the speed they set their DPS to - 1 none)
+        internal int DpsSpeedSeq = -1;                         // (how many times they've changed it - -1 not sent: an older plugin)
+        internal int DpsSpeedSeqSeen = -1;
+        internal long DpsSpeedChangedAt;                       // (when their last change of it came in here - ms; 0: none seen)
+        internal bool RatesTaken;                              // (their plugin takes a hand's, a mouth's speed asked of it - DpsRates.cs)
+        internal (string To, int Kind, float Value, int N)[]? RateWishes;   // (...and what they've asked of whose)                     // (...the last of those taken on here)
+    }
+
+    internal struct MouthSide {
+        internal bool? MouthOpens;                             // (DPS mouth: their face goes with it - and the jaw how far)
+        internal float? MouthJaw;
+        internal float? Throat;                                // (...and their throat's swell: 0 off)
+        internal (float From, float To)? ThroatDepth;          // (...from how deep, to how deep)
+        internal (bool Sucks, bool Gags, float Volume, int Suck, int Gag, float GagVolume)? Bj;   // (...and the sounds from their mouth: which)
+        internal (bool Bob, float BobSpeed, float BobFrom, float BobTo, bool Lick, float LickSpeed, float LickLength, bool Tongue, float LickVolume)? Oral;
+        internal (float Pussy, float Rim)? LickGap;   // (their licking mouth further off the skin / closer in, cm)
+    }
+
+    internal struct BodySide {
+        internal (bool Pussy, bool Butt)? Gapes;      // (DPS: their pussy, butthole stay open a while after)
+        internal float BellyFill;                     // (how full their belly is - 0..1)
+        internal (bool PussyOn, float Pussy, bool ButtOn, float Butt)? Holes;   // (DPS: their pussy, butthole open round it - how much)
+        internal (float From, float To)? BellyDepth;          // (where their belly starts to swell, and is all the way - m)
+    }
+
+    internal struct BreastsSide {
+        public BreastsSide() { }
+        internal (float Move, float Bob, float Depth, bool Mirror)? Tits;   // (...and how far their breasts go, their torso bobs, between-the-breasts - Tits.cs; null: not sent, as usual)   // (...and their head bobbing / licking by itself - Oral.cs; null: not sent, none)
+        internal string? GrabTitsTo;                           // (their hands on someone's breasts by Grab Tits: whose - "self" their own)
+        internal int GrabTitsClimaxSeen = -1;
+        internal bool GrabTitsClimaxNew;
+    }
+
+    internal struct SoftSide {
+        public SoftSide() { }
+        internal (float Up, float Down, float Loose, float Side, float Out, float Raise)? PenisSwing;   // (soft: how far theirs swings up, down - deg - how loose; kept clear of balls and legs, by this gap - cm)
+        internal (bool On, float Droop, float Most, float Lower)? Balls;   // (their balls' physics: on, droop 0..1, most deg, lower m)
+        internal bool? PenisPhysicsOn;                        // (their shaft's physics on)
+        internal float? PenisSoftNow;                         // (how soft theirs is going, as they have it - 0 hard, 1 soft)
+        internal bool PenisSoftTransfer;                      // (theirs keeps its Customize+ spacing when soft - SoftSpacing.cs)
+        internal bool PenisHeldSoft;                          // (/slappy soft: theirs kept soft)
+        internal int PenisHardCount, PenisHardSeen = -1;       // (/slappy hard: each one sent - and the last one seen here)
+        internal (bool Softens, bool Shrinks)? PenisSoft;     // (after coming: their shaft softens, their balls draw in)
+        internal int? PenisMode;                               // (their penis now: -1 none, 0 erect, 1 flaccid)
+        internal (bool On, float At, float Give)? Knot;        // (their shaft's knot - Knot.cs)
+        internal TipSettings? Tip;                             // (their shaft's tip as they set it up - TipSync.cs)
+    }
+
+    internal struct ClimaxSide {
+        public ClimaxSide() { }
+        internal CumStyle? CumStyle;                           // (how they come - their Cum settings)
+        internal int ClimaxCount = -1;
+        internal int SoloSeqSeen = -1;
+        internal int ReceiverStarts = -1;                      // (how often their body's come - a new one: shown here, ReceiverClimax.cs)                         // (their own climax, fingering themselves: the one shown here - SoloClimax.cs)
+        internal (int Count, Vector3 At, uint On, Vector3 Local)? ClimaxAim;   // (their aimed climax, as sent: which of theirs, where - on whose skin)
+        internal string[]? CumGroup;   // (who they've grouped with, no DPS - CumGroup.cs)
+        internal int ClimaxStarts = -1;                        // (how often they came - a new one: their shots shown here)                         // (how often they pressed the heart in a DPS - a new one: it plays here too)
+        internal int FloodStarts = -1;                         // (how many push-outs they've started - -1 not heard yet)
+    }
+
+    internal struct LiquidsSide {
+        public LiquidsSide() { }
+        internal int CleanCount = -1;                          // (how often they cleaned themselves - a new one: cleaned here too)
+        internal KeptSyncIn? KeptIn;   // (the cum on them as they send it - CumKeepSync.cs)
+        internal int SquirtStarts = -1, MilkStarts = -1;       // (their squirting / milk started - counted: a new one, shown - FluidSync.cs)
+        internal volatile int MilkByHand;                       // (their milk coming by hand now: which nipples - FluidSync.cs)
+        internal volatile (string To, int Sides)[] MilkHands = Array.Empty<(string, int)>();   // (whose breasts their hands milk - MilkKey.cs)
+        internal bool MilkDripping, PussyDripping;             // (dripping on and on, as they say)
+        internal FluidLook? Fluids;                            // (their liquids' spots, thickness, aim, power)
+        internal (int Hole, System.Numerics.Vector3 At, float Width)[] Puddles = Array.Empty<(int, System.Numerics.Vector3, float)>();   // (their drip puddles as they lie)
+        internal int HoleDrips = -1;                           // (their holes' drips: sent - a new one, shown - CumPullOut.cs)
+    }
+
+    internal struct CagesSide {
+        internal CageSetup? Cage;
+        internal int CageSquirt;                               // (...coming in it: 0 cum, 1 a squirting stream, 2 a splash)                              // (the cage they wear, its hole and drip point - Cages.cs)
+    }
+
+    internal struct ExpressionSide {
+        public ExpressionSide() { }
+        internal (bool On, float Strength, int Style, bool Tongue, bool Drool, int GiverStyle, bool GiverTongue)? Faces;
+        internal (int Style, float Strength, bool Tongue, bool Drool, float Mouth, float Cheeks, int MouthStyle)? IdleFace;
+        internal bool IdleFaceInEmotes = true;   // (their idle face worn over an animation's own expression too - as they set it)
+        internal float FaceTongueLift, FaceTongueSide, IdleTongueLift, IdleTongueSide;   // (their tongue tipped up / down, degrees - the DPS faces', the idle face's)
+        internal Vector3 FaceLipRest, FaceTongueRest;
+        internal ushort Face;                                  // (the face pose they hold - Expressions.cs; 0: none)
+        internal int FacePlays;                      // (how their hold's drawn - eased to PhoneHeld, not snapped)
+    }
+
+    internal struct SoundsSide {
+        internal (bool On, int Voice, float Volume, float Rate)? Moan;    // (their moans - Voices.cs)
+        internal (bool On, int Sound, float Boost, bool Echo)? Plap;     // (their impact sound - Plaps.cs)
+    }
+
+    internal struct DanglesSide {
+        public DanglesSide() { }
+        internal float[] DangleStrength = { 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f };
+        internal int DangleStyle;                              // (how their loose parts move - Dangle.cs LooseStyles)
+        internal int Dangle;                                   // (which of their parts hang loose - Dangle.cs)
+        internal int DangleSides;                              // (...one side only, of those with two - Dangle.cs DangleSideBits)
+    }
+
+    internal struct JigglesSide {
+        internal float? React;                                 // (how strongly their body takes an impact - React.cs)
+        internal int[]? JiggleStyle;                           // (how each part of theirs jiggles - Jiggle.cs's styles; null: not sent)
+        internal float[]? Jiggle;                              // (how strong each part of theirs jiggles - Jiggle.cs; null: not sent)
+    }
+
+    internal struct CrouchingSide {
+        internal float Crouch;                                 // (how far down they've crouched by hand - Crouch.cs)
+        internal bool GrabCrouch;                              // (they crouch and kneel to reach what they grab - their own setting)
+    }
+
+    internal struct StandingSide {
+        internal (Vector3 At, int Round)? Stood;            // (...and where they are themselves then, as they say)
+        internal LeanStood? Stance;                         // (where they've stepped to, no hand on it: SurfaceBody.cs)
+        internal LegPose[]? Legs;                           // (their legs put by hand there: LegHandle.cs)
+        internal LeanSaid[]? Leans;                         // (their hands on things: SurfaceHands.cs)
+    }
+
+    internal struct DrinkSide {
+        public DrinkSide() { }
+        internal float Drunk, High, Wired;       // (how drunk, how high they are, how much caffeine's in them: RpDrunk.cs)
+        internal int TipsySeed = 1;
+        internal bool TipsyWalks = true;
+    }
+
+    internal struct PassingOutSide {
+        internal OutBody? Out;                   // (passed out: RpPassOut.cs)
+        internal float OutWave;                  // (...or about to)
+    }
+
+    internal struct ToysSide {
+        public ToysSide() { }
+        internal readonly ToySent?[] Toybox = new ToySent?[2];      // (their Toybox toys, by hand - ToyBox.cs)
+        internal readonly float[] ToySwing = new float[2];   // (their elbows, by hand: ElbowHandle.cs, FreeElbow.cs)
+        internal readonly ToyGlide[] ToyGlides = { new(), new() };  // (...as they're drawn: between one word of them and the next)
+        internal readonly HashSet<string> ToyboxOk = new();         // (whose toys may go into them)
+        internal string ToyAskTo = string.Empty;                    // (who they're asking to use a toy on - an ident)
+    }
+
+    internal struct PropsSide {
+        public PropsSide() { }
+        internal List<RpSaid> RpProps = new();   // (what they hold: RpSync.cs)
+        internal (string Key, int What, int N)? RpShares; internal int RpSharesSeen; internal double RpSharesAt;   // (a hand of theirs on its way to what you hold out; not now: RpSharing.cs)
+        internal bool RpAsks; internal long RpMissesFrom, RpAskedAt;   // (they've not heard all of mine; since when there's one of theirs I don't know what it is - 0: none; when theirs was last seen to)
+        internal Dictionary<int, (int As, RpSaid Said)>? RpKnown;   // (...each as last heard of: RpTold.cs)
+    }
+
+    internal struct PhoneSide {
+        public PhoneSide() { }
+        internal bool PhoneUp;                                 // (their selfie phone up - Phone.cs)
+        internal readonly PhoneGlide PhoneGlide = new();        // (where they say it is, played back smoothly - the four below as it's drawn now)
+        internal string PhoneLook = string.Empty;
+        internal Vector3? PhoneStick;   // (their selfie stick: from the grip to its far end, their body's frame - null: none)
+        internal float PhoneStickSwing = StickSwingUsual;   // (how far their elbow's swung out, holding the stick - radians)
+        internal Vector3? PhoneFaces;   // (the way its screen faces in a selfie, their body's frame - null: at their face)
+        internal PhonePose? PhoneHeld;                         // (how they hold it - their "Me"; null: an older plugin, yours used)
+        internal Vector3 PhoneOffsetShown = new(float.NaN);
+        internal bool PhoneLevel;                              // (said from the way they face, their lean left out - a selfie)
+        internal float PhoneLevelShown;
+        internal bool PhoneFilming;                            // (they film with its back camera - PhoneBack.cs)
+        internal float[]? PhoneHeldShown;
+        internal int PhoneHand;                                // (their phone hand: 0 left, 1 right - mirrored)
+        internal float PhoneSize = float.NaN;                  // (their phone's size; NaN: not said - yours used)
+    }
+
+    internal struct SignsSide {
+        public SignsSide() { }
+        internal readonly float[] SignSwing = new float[2];   // (their elbows, by hand: ElbowHandle.cs, FreeElbow.cs)
+        internal int Sign;                                     // (the hand sign they're making - HandSigns.cs; 0: none)
+        internal SignPlace? SignHeld;
+        internal SignChoice? RaisedSign;
+        internal Vector3? PointAim;
+        internal readonly (Vector3 Move, Quaternion Turn, Vector3 Elbow)?[] SignEdit = new (Vector3, Quaternion, Vector3)?[2];   // (their sign's edit, each hand: SignEdit.cs)
+    }
+
+    internal struct EmoteSide {
+        internal DuoState? Duo;
+        internal int AnsweredDuoToken;
+        internal (int Token, DuoStage Stage, bool Parsed) LastDuoTrace;
+    }
 }
 
 public sealed partial class Plugin {
@@ -561,25 +699,25 @@ public sealed partial class Plugin {
         new("hands' consent", ReceiveHandConsent),
         new("leashes' consent", ReceiveLeashConsent),
         new("touch", ReceiveTouch),
-        new("hair", static (r, d) => r.HairOff = Int(d, "nh", 0) == 1),
+        new("hair", static (r, d) => r.Grabs.HairOff = Int(d, "nh", 0) == 1),
         new("letting go", ReceiveLetGo),
         new("animation", (r, d) => ReceiveAnim(r, d, autoReplaying || directReplaying)),   // (their no to yours is in it)
         new("pair emote", (r, d) => {
-            r.Duo = ReceiveDuo(d, r.Duo, autoReplaying || directReplaying);
+            r.Emote.Duo = ReceiveDuo(d, r.Emote.Duo, autoReplaying || directReplaying);
             if(LoggingOn) pairEmotes.TraceDuoReceived(r, d);
         }),
         new("hands", ReceiveHolds),
         new("leashes", ReceiveLeashes),
         new("ways of holding hands", static (r, d) => {
-            r.HoldPoseStep = Math.Clamp(Int(d, "hps", 0), 0, 1000);
-            try { ReceiveHoldPoses(r, d); } catch(Exception) { r.HoldPoses = null; throw; }
+            r.Holding.HoldPoseStep = Math.Clamp(Int(d, "hps", 0), 0, 1000);
+            try { ReceiveHoldPoses(r, d); } catch(Exception) { r.Holding.HoldPoses = null; throw; }
         }),
-        new("way of holding hands", static (r, d) => r.HoldPoseAt = d.TryGetProperty("hpa", out var hpa) && hpa.ValueKind == JsonValueKind.Number && hpa.NumDouble(out var hpaAt) && double.IsFinite(hpaAt) ? r.PickedAt("hpa", hpaAt) : 0),
+        new("way of holding hands", static (r, d) => r.Holding.HoldPoseAt = d.TryGetProperty("hpa", out var hpa) && hpa.ValueKind == JsonValueKind.Number && hpa.NumDouble(out var hpaAt) && double.IsFinite(hpaAt) ? r.Holding.PickedAt("hpa", hpaAt) : 0),
         new("phone", ReceivePhone),
         new("sign", ReceiveSign),
         new("elbows", ReceiveFreeElbow),
         new("face", heldFaces.Receive),
-        new("crouch", static (r, d) => r.Crouch = Crouching.Read(d)),
+        new("crouch", static (r, d) => r.Crouching.Crouch = Crouching.Read(d)),
         new("dangle", ReceiveDangle),
         new("jiggle", JiggleSync.ReceiveJiggle),
         new("react", JiggleSync.ReceiveReact),
@@ -608,17 +746,17 @@ public sealed partial class Plugin {
         new("props", ReceiveRpProps),
         new("tipsiness", Tipsiness.Receive),
         new("passing out", passedOut.Receive),
-        new("standing", static (r, d) => r.Stood = ReadStood(d)),
+        new("standing", static (r, d) => r.Standing.Stood = ReadStood(d)),
         new("leans", ReceiveLeans),
-        new("stance", static (r, d) => { if(ReadStance(d) is var stood && stood != r.Stance) r.Stance = stood; }),
-        new("legs", static (r, d) => { if(ReadLegs(d) is var legs && !(legs != null && r.Legs != null && legs[0] == r.Legs[0] && legs[1] == r.Legs[1])) r.Legs = legs; }),
+        new("stance", static (r, d) => { if(ReadStance(d) is var stood && stood != r.Standing.Stance) r.Standing.Stance = stood; }),
+        new("legs", static (r, d) => { if(ReadLegs(d) is var legs && !(legs != null && r.Standing.Legs != null && legs[0] == r.Standing.Legs[0] && legs[1] == r.Standing.Legs[1])) r.Standing.Legs = legs; }),
         new("carrying", ReceiveCarry),
         new("kiss", ReceiveKiss),
         new("reach", static (r, d) => {
-            r.GrabCrouch = Int(d, "gc", 0) == 1;
-            r.Lean = ReadLean(d);
-            r.GrabTwist = Int(d, "gtw", Int(d, "gt", 1)) != 0;   // (an older version's "gt": a number - Grab Tits' is an array)
-            r.KissCrouch = Int(d, "kc", 1) != 0;
+            r.Crouching.GrabCrouch = Int(d, "gc", 0) == 1;
+            r.Grabs.Lean = ReadLean(d);
+            r.Grabs.GrabTwist = Int(d, "gtw", Int(d, "gt", 1)) != 0;   // (an older version's "gt": a number - Grab Tits' is an array)
+            r.Kiss.KissCrouch = Int(d, "kc", 1) != 0;
         }),
         new("held hands' place", ReceiveHoldNudge),
         new("chain swap", ReceiveHoldChain),
@@ -688,15 +826,15 @@ public sealed partial class Plugin {
         }
         // (their hand holding yours changing over while you follow late: shown when you've got there too - FollowNatural.cs)
         var swapLate = HandSwapLate(remote, wanted);
-        if(swapLate > 0 && remote.WantedLate == null) { remote.WantedLate = wanted; remote.WantedLateDue = Environment.TickCount64 / 1000.0 + swapLate; }
-        else if(remote.WantedLate != null && Array.Exists(wanted, w => w != null && w.To == MyIdent() && ZoneDef.All[w.Zone].Kind == ZoneKind.Hand)) remote.WantedLate = wanted;   // (still waiting: the newest, when its moment comes)
-        else { remote.Wanted = wanted; remote.WantedLate = null; }   // (...let go of meanwhile: at once)
+        if(swapLate > 0 && remote.Grabs.WantedLate == null) { remote.Grabs.WantedLate = wanted; remote.Grabs.WantedLateDue = Environment.TickCount64 / 1000.0 + swapLate; }
+        else if(remote.Grabs.WantedLate != null && Array.Exists(wanted, w => w != null && w.To == MyIdent() && ZoneDef.All[w.Zone].Kind == ZoneKind.Hand)) remote.Grabs.WantedLate = wanted;   // (still waiting: the newest, when its moment comes)
+        else { remote.Grabs.Wanted = wanted; remote.Grabs.WantedLate = null; }   // (...let go of meanwhile: at once)
     }
 
     internal static void ReceiveLeashes(RemotePlayer remote, JsonElement d) {
-        remote.LeashOut = Int(d, "lo", 0) == 1;
+        remote.Leashes.LeashOut = Int(d, "lo", 0) == 1;
         var leashes = new List<WantedLeash>();
-        remote.CarrySkin = KnownSkin(Str(d, "lks"));
+        remote.Leashes.CarrySkin = KnownSkin(Str(d, "lks"));
         static Vector3? Spot(JsonElement l, string name) {
             if(!l.TryGetProperty(name, out var a) || a.ValueKind != JsonValueKind.Array || a.GetArrayLength() != 3 ||
                !a[0].NumSingle(out var x) || !a[1].NumSingle(out var y) || !a[2].NumSingle(out var z)) return null;
@@ -717,36 +855,36 @@ public sealed partial class Plugin {
                     Length = l.TryGetProperty("len", out var len) && len.NumSingle(out var lenValue) && float.IsFinite(lenValue) ? Math.Clamp(lenValue, 0.1f, 1f) : 1f,
                 });
             }
-        remote.WantedLeashes = leashes;
-        remote.Tune = null;
+        remote.Leashes.WantedLeashes = leashes;
+        remote.Leashes.Tune = null;
         if(d.TryGetProperty("lt", out var lt) && lt.ValueKind == JsonValueKind.Array && lt.GetArrayLength() >= 7) {
             float V(int i, float lo, float hi, float fallback) => lt[i].NumSingle(out var v) && float.IsFinite(v) ? Math.Clamp(v, lo, hi) : fallback;
-            remote.Tune = new LeashTune(V(0, -0.03f, 0.08f, DefaultTune.NippleOut), V(1, -0.2f, 0.3f, DefaultTune.CrotchOut), V(2, -0.2f, 0.3f, DefaultTune.CrotchDown),
+            remote.Leashes.Tune = new LeashTune(V(0, -0.03f, 0.08f, DefaultTune.NippleOut), V(1, -0.2f, 0.3f, DefaultTune.CrotchOut), V(2, -0.2f, 0.3f, DefaultTune.CrotchDown),
                 V(3, 0f, 1f, DefaultTune.RingAlong), V(4, 0.3f, 3f, DefaultTune.RingSize), V(5, -0.05f, 0.1f, DefaultTune.MinionOut), V(6, 0.5f, 3f, DefaultTune.Size));
         }
-        remote.LeashMode = Int(d, "lm", 0);
-        remote.LeashClearance = d.TryGetProperty("lkb", out var lkb) && lkb.NumSingle(out var lkbValue) && float.IsFinite(lkbValue) ? Math.Clamp(lkbValue, 0f, 0.5f) : float.NaN;
-        remote.LeashChainScale = d.TryGetProperty("lsc", out var lsc) && lsc.NumSingle(out var lscValue) && float.IsFinite(lscValue) ? Math.Clamp(lscValue, 0.5f, 2f) : 1f;
-        remote.LeashFrontMode = remote.LeashMode == 1;
+        remote.Leashes.LeashMode = Int(d, "lm", 0);
+        remote.Leashes.LeashClearance = d.TryGetProperty("lkb", out var lkb) && lkb.NumSingle(out var lkbValue) && float.IsFinite(lkbValue) ? Math.Clamp(lkbValue, 0f, 0.5f) : float.NaN;
+        remote.Leashes.LeashChainScale = d.TryGetProperty("lsc", out var lsc) && lsc.NumSingle(out var lscValue) && float.IsFinite(lscValue) ? Math.Clamp(lscValue, 0.5f, 2f) : 1f;
+        remote.Leashes.LeashFrontMode = remote.Leashes.LeashMode == 1;
     }
 
     private void ReceiveYank(RemotePlayer remote, JsonElement d) {
         var theirYanks = Int(d, "yk", 0);
         var yankTo = Str(d, "ykt");
         var yankMine = Objects.LocalPlayer is { } yankSelf ? IdentOf(yankSelf.Address) : string.Empty;
-        if(remote.YankCount >= 0 && theirYanks > remote.YankCount && remote.Owner != 0 && byIdent.TryGetValue(yankTo, out var yankedHere) &&
-           remote.WantedLeashes.Any(w => w.To == yankTo && (yankTo == yankMine ? IAcceptLeash(remote.Uid, w) : LeashTakenBy(yankedHere, w, remote.Uid))) &&
-           (DateTime.UtcNow - remote.YankedAt).TotalSeconds >= 0.35) {   // (as often as your own clicks can - not a stream of them)
-            remote.YankedAt = DateTime.UtcNow;
+        if(remote.Leashes.YankCount >= 0 && theirYanks > remote.Leashes.YankCount && remote.Owner != 0 && byIdent.TryGetValue(yankTo, out var yankedHere) &&
+           remote.Leashes.WantedLeashes.Any(w => w.To == yankTo && (yankTo == yankMine ? IAcceptLeash(remote.Uid, w) : LeashTakenBy(yankedHere, w, remote.Uid))) &&
+           (DateTime.UtcNow - remote.Leashes.YankedAt).TotalSeconds >= 0.35) {   // (as often as your own clicks can - not a stream of them)
+            remote.Leashes.YankedAt = DateTime.UtcNow;
             TriggerYank(remote.Owner, yankedHere);
         }
-        remote.YankCount = theirYanks;
+        remote.Leashes.YankCount = theirYanks;
     }
 
     /// <summary>They put you on their leash: your hand on theirs lets go - and your hold hands key with them goes off.</summary>
     private void LeashedLetsGo(RemotePlayer remote) {
         if(remote.Owner != 0 && Objects.LocalPlayer is { } leashSelf && IdentOf(leashSelf.Address) is { Length: > 0 } mine)
-            foreach(var w in remote.WantedLeashes)
+            foreach(var w in remote.Leashes.WantedLeashes)
                 if(w.To == mine && IAcceptLeash(remote.Uid, w)) {
                     var real = PairOfCopy(remote.Owner) is var lr and not 0 ? lr : remote.Owner;
                     if(IHoldHandOf(real)) { ReleaseHandsOn(remote.Owner); Log.Event("leash", $"{APair(remote.Uid)} put you on their leash - your hand lets go"); }
@@ -758,7 +896,7 @@ public sealed partial class Plugin {
     private void ReceiveLetGo(RemotePlayer remote, JsonElement d) {
         var letGo = Int(d, "lg", -1);
         if(letGo >= 0) {
-            if(remote.LetGoCount >= 0 && letGo > remote.LetGoCount && remote.Owner != 0) {
+            if(remote.Grabs.LetGoCount >= 0 && letGo > remote.Grabs.LetGoCount && remote.Owner != 0) {
                 ReleaseHandsOn(remote.Owner);
                 // (your hold hands key on toggle, holding hands with them: off too)
                 var real = PairOfCopy(remote.Owner) is var r and not 0 ? r : remote.Owner;
@@ -771,21 +909,21 @@ public sealed partial class Plugin {
                     }
                 Log.Event("let go", $"{APair(remote.Uid)} let go of everything - your hands on them let go");
             }
-            remote.LetGoCount = letGo;
+            remote.Grabs.LetGoCount = letGo;
         }
     }
 
     internal static void ReceiveWalk(RemotePlayer remote, JsonElement d) {
         // (where they really are - sent while they follow: the one leading them holds their character on screen, so the
         // game's own idea of it isn't it)
-        if(d.TryGetProperty("me", out var me) && Vec(me, 0, 3) is { } at && at.Length() < 100000) { remote.SaysAt = at; remote.SaysAtTime = DateTime.UtcNow; }
-        else remote.SaysAt = null;
+        if(d.TryGetProperty("me", out var me) && Vec(me, 0, 3) is { } at && at.Length() < 100000) { remote.Walk.SaysAt = at; remote.Walk.SaysAtTime = DateTime.UtcNow; }
+        else remote.Walk.SaysAt = null;
         // (their presses: a new one - they take the lead; the first heard is only remembered)
-        remote.Follows = Str(d, "fwt");
+        remote.Walk.Follows = Str(d, "fwt");
         var claims = Int(d, "lc", -1);
         if(claims >= 0) {
-            if(remote.ClaimCount >= 0 && claims > remote.ClaimCount) remote.ClaimAt = DateTime.UtcNow;
-            remote.ClaimCount = claims;
+            if(remote.Walk.ClaimCount >= 0 && claims > remote.Walk.ClaimCount) remote.Walk.ClaimAt = DateTime.UtcNow;
+            remote.Walk.ClaimCount = claims;
         }
     }
 
@@ -799,7 +937,7 @@ public sealed partial class Plugin {
     private void DropRemote(string uid) {
         if(!remotes.Remove(uid, out var remote)) return;
         KeepOnce(uid, remote);
-        remote.PenisSoftTransfer = false;   // (their copy in GPose still goes by this one)
+        remote.Soft.PenisSoftTransfer = false;   // (their copy in GPose still goes by this one)
         handsOnce.Remove(uid);
         keptSyncSeen.Remove(uid);   // (gone and back between two sends - a reconnect, a new body: new to you all the same - CumKeepSync.cs)
         handsJoinedAt.Remove(uid);
@@ -874,10 +1012,10 @@ public sealed partial class Plugin {
             if(remote.Owner != 0 && PairCopyOf(remote.Owner) is var copy and not 0) remote.Owner = copy;
             KeptSyncHandOver(remote, owner);   // (the cum on them as they sent it: for their own body here - CumKeepSync.cs)
             // their leashes: on whom, here
-            var lines = remote.WantedLeashes.Count == 0 && remote.LeashLines.Count == 0 ? remote.LeashLines : new List<LeashLine>();
+            var lines = remote.Leashes.WantedLeashes.Count == 0 && remote.Leashes.LeashLines.Count == 0 ? remote.Leashes.LeashLines : new List<LeashLine>();
             var self = Objects.LocalPlayer?.Address ?? 0;
             if(remote.Owner != 0 && config.Enabled)
-                foreach(var w in remote.WantedLeashes) {
+                foreach(var w in remote.Leashes.WantedLeashes) {
                     // (their own minion: the real one's; you: only once you said yes; anyone else: once they did)
                     nint on;
                     if(w.To == "mself") on = w.Minion != null && owner != 0 ? CompanionOf(owner) : 0;
@@ -889,10 +1027,10 @@ public sealed partial class Plugin {
                     lines.Add(new LeashLine { Actor = on, Side = w.Side, Slot = w.Slot, Skin = w.Skin, CuffFront = w.CuffFront, Balloon = w.Balloon, NippleRest = w.Nipple, NippleOut = w.NippleOut, Length = w.Length, SpotRest = w.To == "mself" ? null : w.Spot, SpotOut = w.SpotOut,
                         Crotch = w.Crotch, MinionRest = w.To == "mself" ? w.Minion : null });
                 }
-            remote.LeashLines = lines;
+            remote.Leashes.LeashLines = lines;
             for(var side = 0; side < 2; side++) {
                 var hold = remote.Hands[side];
-                var w = remote.Owner != 0 && config.Enabled ? remote.Wanted[side] : null;
+                var w = remote.Owner != 0 && config.Enabled ? remote.Grabs.Wanted[side] : null;
                 // (a new slap by hand: it goes, even with the last one's hand still on its way back)
                 var newSlap = w is { SlapId: not 0 } && hold?.Strike.SlapId != w.SlapId;
                 // (let go, and only kept till their body's back up: the next one goes on from there)
@@ -914,12 +1052,12 @@ public sealed partial class Plugin {
                 if(target != 0 && w is { Stroking: true } && target != remote.Owner && (target == self ? !DpsOkFrom(remote) : !StrokeAgreed(remote, target))) target = 0;
                 // (a hand on a hand that's just been said no to)
                 if(target != 0 && w != null && ZoneDef.All[w.Zone].Kind == ZoneKind.Hand &&
-                    (target == self ? handsDenied.TryGetValue(uid, out var noTill) && noTill > DateTime.UtcNow : RemoteFor(target) is { } refusing && refusing.HandDenies.Contains(uid))) target = 0;
+                    (target == self ? handsDenied.TryGetValue(uid, out var noTill) && noTill > DateTime.UtcNow : RemoteFor(target) is { } refusing && refusing.Consent.HandDenies.Contains(uid))) target = 0;
                 // (their Touch tick off: their grabs / slaps don't land on you - hand holding has its own asking)
                 if(target != 0 && target == self && w != null && ZoneDef.All[w.Zone].Kind != ZoneKind.Hand && !PairTouchAllowed(remote.Uid)) target = 0;
                 // (someone else's Touch off for this one: not shown here either)
                 if(target != 0 && target != self && w != null && ZoneDef.All[w.Zone].Kind != ZoneKind.Hand && RemoteFor(target) is { } touched &&
-                    IdentOf(remote.Owner) is { Length: > 0 } toucher && touched.Refuses(toucher)) target = 0;
+                    IdentOf(remote.Owner) is { Length: > 0 } toucher && touched.Consent.Refuses(toucher)) target = 0;
                 // (hair set not to be grabbed - yours, or theirs as they said: not shown)
                 if(target != 0 && w != null && ZoneDef.All[w.Zone].Kind == ZoneKind.Hair && HairRefused(target)) target = 0;
                 if(w == null || target == 0) {

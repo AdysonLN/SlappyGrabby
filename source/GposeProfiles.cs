@@ -95,10 +95,10 @@ internal sealed class ActorSettings(Settings mainConfig, Scene scene, Func<nint,
     /// pair (GPose's actors, your copy): yours, as ever.</summary>
     internal bool SentNone(nint actor) => !Client.IsGPosing && actor != (SelfActor()?.Address ?? 0) && RemoteFor(actor) != null;
 
-    internal int[]? JiggleStyle(nint actor) => StyleOf(actor)?.JiggleStyle;
-    internal float[]? Jiggle(nint actor) => StyleOf(actor)?.Jiggle;
-    internal (float From, float To)? BellyDepth(nint actor) => StyleOf(actor)?.BellyDepth;
-    internal float? React(nint actor) => StyleOf(actor)?.React;
+    internal int[]? JiggleStyle(nint actor) => StyleOf(actor)?.Jiggles.JiggleStyle;
+    internal float[]? Jiggle(nint actor) => StyleOf(actor)?.Jiggles.Jiggle;
+    internal (float From, float To)? BellyDepth(nint actor) => StyleOf(actor)?.Body.BellyDepth;
+    internal float? React(nint actor) => StyleOf(actor)?.Jiggles.React;
 
     private nint gposeTargetSeen = -1;   // (the GPose target when whose settings are edited last followed it)
 

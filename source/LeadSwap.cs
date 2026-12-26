@@ -80,7 +80,7 @@ public sealed partial class Plugin {
     /// led, slowed or placed by it - each stays where they really are; a balloon's always is).</summary>
     internal static bool HoldsMyHand(RemotePlayer remote, nint self) {
         if(HoldsMyHandOnly(remote, self)) return true;
-        foreach(var line in remote.LeashLines) if(line.Actor == self && (remote.LeashMode != 2 || line.Balloon)) return true;
+        foreach(var line in remote.Leashes.LeashLines) if(line.Actor == self && (remote.Leashes.LeashMode != 2 || line.Balloon)) return true;
         return false;
     }
 
@@ -106,11 +106,11 @@ public sealed partial class Plugin {
         // pressed last among those two doesn't matter (else the middle one was "led" both ways, and the end of the
         // line stood still)
         var me = MyIdent();
-        var theyFollowOther = remote.Follows.Length > 0 && remote.Follows != me;
+        var theyFollowOther = remote.Walk.Follows.Length > 0 && remote.Walk.Follows != me;
         var iFollowOther = followingPair && followedOwner != 0 && RemoteFor(followedOwner) != remote;
         if(iFollowOther && !theyFollowOther) return true;
         if(theyFollowOther && !iFollowOther) return false;
-        var theirs = remote.ClaimAt;
+        var theirs = remote.Walk.ClaimAt;
         if(claimAt == default && theirs == default) return remote.Owner != 0 && IHoldHandOf(remote.Owner);
         return claimAt >= theirs;
     }

@@ -42,7 +42,7 @@ public sealed partial class Plugin {
     /// <summary>Walking hand in hand with this pair is agreed: BOTH of you said yes. Whoever asks says yes by asking - taking
     /// the other's hand, or the hold hands key on them - so only the one asked gets the prompt (unless whitelisted).</summary>
     private bool HandsAgreed(RemotePlayer remote) =>
-        (IAcceptHands(remote.Uid) || IAskHands(remote)) && (remote.AcceptsMe || TheyAskHands(remote));
+        (IAcceptHands(remote.Uid) || IAskHands(remote)) && (remote.Consent.AcceptsMe || TheyAskHands(remote));
 
     /// <summary>You're asking this pair: your hand on theirs, or your hold hands key on them.</summary>
     private bool IAskHands(RemotePlayer remote) {
@@ -53,13 +53,13 @@ public sealed partial class Plugin {
 
     /// <summary>This pair is asking you: their hand on yours, or their hold hands key on you.</summary>
     private bool TheyAskHands(RemotePlayer remote) =>
-        remote.Owner != 0 && (remote.AsksHands || (Objects.LocalPlayer is { } self && HoldsMyHandOnly(remote, self.Address)));
+        remote.Owner != 0 && (remote.Consent.AsksHands || (Objects.LocalPlayer is { } self && HoldsMyHandOnly(remote, self.Address)));
 
     private bool HandsAgreedWith(nint actor) => RemoteFor(actor) is { } remote && HandsAgreed(remote);
 
     // (far too many people about for all of it to fit into one message: only what's about those right by you - or nothing went at all, a no neither)
     // (whoever has you on their leash: always - not said, it would come off you)
-    private bool ConsentSaid(RemotePlayer remote, int without) => without < StateOut.FarYes || (Objects.LocalPlayer is { } self && remote.LeashLines.Exists(l => l.Actor == self.Address)) || (SelfActor() is { } me && Root(me.Address, out var here, out _, out _) && Root(remote.Owner, out var there, out _, out _) && Vector3.DistanceSquared(here, there) < 64);
+    private bool ConsentSaid(RemotePlayer remote, int without) => without < StateOut.FarYes || (Objects.LocalPlayer is { } self && remote.Leashes.LeashLines.Exists(l => l.Actor == self.Address)) || (SelfActor() is { } me && Root(me.Address, out var here, out _, out _) && Root(remote.Owner, out var there, out _, out _) && Vector3.DistanceSquared(here, there) < 64);
 
     /// <summary>Added to your hands' state: who you accept, who you just denied (pairs around only - it's kept short).</summary>
     private void HandConsentState(StringBuilder text, int without) {
@@ -103,15 +103,15 @@ public sealed partial class Plugin {
             return false;
         }
         var accepts = Lists(d, "hk", syncUid);
-        if(accepts && !remote.AcceptsMe) Log.Event("hands", $"{APair(remote.Uid)} accepted holding hands with you");
-        remote.AcceptsMe = accepts;
+        if(accepts && !remote.Consent.AcceptsMe) Log.Event("hands", $"{APair(remote.Uid)} accepted holding hands with you");
+        remote.Consent.AcceptsMe = accepts;
         // they tick you (Always Accept): that's their yes only - yours is still asked (the prompt). They untick you: theirs only
         // as well - what you've ticked for them is yours to untick
         var always = Lists(d, "ha", syncUid);
-        remote.AlwaysMe = always;
-        remote.HeardConsent = true;
+        remote.Consent.AlwaysMe = always;
+        remote.Consent.HeardConsent = true;
         var denies = Lists(d, "hn", syncUid);
-        if(denies && !remote.DeniesMe) {
+        if(denies && !remote.Consent.DeniesMe) {
             // they said no: your hand on theirs lets go
             Log.Event("hands", $"{APair(remote.Uid)} denied holding hands - letting go");
             if(remote.Owner != 0) {
@@ -121,18 +121,18 @@ public sealed partial class Plugin {
                 if(holdHandsWith == real) { holdHandsMode.On = false; holdHandsWith = 0; Say($"[Slappy & Grabby] {NameOf(real)} said no to holding hands."); }
             }
         }
-        remote.DeniesMe = denies;
-        remote.HandDenies.Clear();
+        remote.Consent.DeniesMe = denies;
+        remote.Consent.HandDenies.Clear();
         if(d.TryGetProperty("hn", out var no) && no.ValueKind == JsonValueKind.Array)
-            foreach(var e in no.EnumerateArray()) if(remote.HandDenies.Count < 100 && e.ValueKind == JsonValueKind.String && e.GetString() is { Length: > 0 and <= 32 } one) remote.HandDenies.Add(one);
-        remote.AsksHands = Lists(d, "hq", syncUid);   // (their hold hands key on you)
+            foreach(var e in no.EnumerateArray()) if(remote.Consent.HandDenies.Count < 100 && e.ValueKind == JsonValueKind.String && e.GetString() is { Length: > 0 and <= 32 } one) remote.Consent.HandDenies.Add(one);
+        remote.Consent.AsksHands = Lists(d, "hq", syncUid);   // (their hold hands key on you)
     }
 
     // ---- their Touch tick off for you: your hands and slaps don't land on them at all - not on your side, not on
     // anyone's (hand holding has its own asking). Sent: whom you've got it off for ("tx").
     private bool TouchRefused(nint actor) {
         var real = PairOfCopy(actor) is var r and not 0 ? r : actor;
-        return RemoteFor(real) is { } theirs && MyIdent() is { Length: > 0 } mine && theirs.Refuses(mine);
+        return RemoteFor(real) is { } theirs && MyIdent() is { Length: > 0 } mine && theirs.Consent.Refuses(mine);
     }
 
     /// <summary>Their hair (or yours) set not to be grabbed: no hand lands on it.</summary>
@@ -148,7 +148,7 @@ public sealed partial class Plugin {
                         break;
                     }
         }
-        return RemoteFor(real) is { HairOff: true };
+        return RemoteFor(real) is { Grabs.HairOff: true };
     }
 
     // ("*": everyone, but those in "txo" - when that's the shorter list. An older version reads the first 16 names: whose hand is on you, first)
@@ -160,7 +160,7 @@ public sealed partial class Plugin {
             if(remote.Owner == 0 || IdentOf(remote.Owner) is not { Length: > 0 } ident) continue;
             if(PairTouchAllowed(remote.Uid)) { (yes ??= new()).Add(ident); continue; }
             var mine = MyIdent();
-            (no ??= new()).Add((self != 0 && Array.Exists(remote.Wanted, w => w != null && w.To == mine), ident));
+            (no ??= new()).Add((self != 0 && Array.Exists(remote.Grabs.Wanted, w => w != null && w.To == mine), ident));
         }
         if(no == null) return string.Empty;
         no.Sort((a, b) => a.On != b.On ? b.On.CompareTo(a.On) : string.CompareOrdinal(a.Ident, b.Ident));
@@ -178,8 +178,8 @@ public sealed partial class Plugin {
             foreach(var one in list.EnumerateArray())
                 if(one.ValueKind == JsonValueKind.String && one.GetString() is { Length: > 0 and <= 96 } who && into.Count < TouchNames) into.Add(who);
         }
-        Names(d, "tx", remote.TouchDenies);
-        Names(d, "txo", remote.TouchAllows);
+        Names(d, "tx", remote.Consent.TouchDenies);
+        Names(d, "txo", remote.Consent.TouchAllows);
     }
 
     /// <summary>A hand of yours on someone who's turned it off meanwhile (or their hair, set not to be grabbed): let go. The same with someone who's passed
@@ -219,7 +219,7 @@ public sealed partial class Plugin {
         foreach(var remote in remotes.Values) {
             if(remote.Owner == 0) continue;
             // (they've just said no, and your hand's on theirs again: off again)
-            if(remote.DeniesMe && IHoldHandOf(remote.Owner)) {
+            if(remote.Consent.DeniesMe && IHoldHandOf(remote.Owner)) {
                 ReleaseHandsOn(remote.Owner);
                 // (the key still held: not taken again and again, and told once)
                 if(RemoteFor(holdHandsWith) == remote) { holdHandsMode.On = false; holdHandsWith = 0; }
@@ -231,7 +231,7 @@ public sealed partial class Plugin {
             // (accepted once: over once the hands have been apart a couple of seconds)
             if(handsOnce.Contains(remote.Uid) && handsJoinedAt.TryGetValue(remote.Uid, out var joined) && (now - joined).TotalSeconds > 2)
                 handsOnce.Remove(remote.Uid);
-            if(!(theirsOnMine || remote.AsksHands) || IAcceptHands(remote.Uid)) continue;   // (asked and not said yes yet: the prompt)
+            if(!(theirsOnMine || remote.Consent.AsksHands) || IAcceptHands(remote.Uid)) continue;   // (asked and not said yes yet: the prompt)
             if(handsDenied.TryGetValue(remote.Uid, out var until) && until > now) continue;
             asking ??= remote.Uid;
             if(remote.Uid == handsAsking) asking = remote.Uid;   // (the one already asked about stays)

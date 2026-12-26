@@ -176,7 +176,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         heldFaces = new HeldFaces(scene, remotes);
         facePose = new FacePoseExport(mainConfig, Save, () => PosesFolder);
         faces = new Faces(facePose, (who, at, receiver) => voices!.Peak(who, at, receiver));
-        crouching = new Crouching(new(() => SelfActor()?.Address ?? 0, () => actorsShown, who => RemoteFor(who)?.Crouch ?? 0f), LegsByHand, () => clock.Elapsed.TotalSeconds);
+        crouching = new Crouching(new(() => SelfActor()?.Address ?? 0, () => actorsShown, who => RemoteFor(who)?.Crouching.Crouch ?? 0f), LegsByHand, () => clock.Elapsed.TotalSeconds);
         unsafe {
             cages = new Cages(() => mainConfig.Cages, RemoteFor, who => SceneMode && actorSettings.Own(who) is { } own ? own : null, SettingsFor, HipFrame);
             leaning = new Leaning(crouching, scene, new(LipsClicked, who => SelfActor() is { } me && me.Address == who ? hands : RemoteFor(who)?.Hands, who => carryPosed.Contains(who) || carryCarriers.Contains(who)),

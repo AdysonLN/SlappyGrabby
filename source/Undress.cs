@@ -274,9 +274,9 @@ public sealed partial class Plugin {
             var me = MyIdent();
             foreach(var one in no.EnumerateArray()) said |= me.Length > 0 && one.ValueKind == JsonValueKind.String && one.GetString() == me;
         }
-        if(said && !remote.UndressSaidNo && remote.Owner != 0 && undressTo == IdentOf(remote.Owner) && (DateTime.UtcNow - undressAskedAt).TotalSeconds < 45)
+        if(said && !remote.Undress.UndressSaidNo && remote.Owner != 0 && undressTo == IdentOf(remote.Owner) && (DateTime.UtcNow - undressAskedAt).TotalSeconds < 45)
             Say($"[Slappy & Grabby] {NameOf(remote.Owner)} said no{(undressSlot == UndressRedress ? "." : $" to taking off their {UndressName(undressSlot)}.")}");
-        remote.UndressSaidNo = said;
+        remote.Undress.UndressSaidNo = said;
         var count = 0;
         var to = string.Empty;
         var slot = 0;
@@ -285,15 +285,15 @@ public sealed partial class Plugin {
            ud[2].ValueKind == JsonValueKind.Number && ud[2].TryGetInt32(out var s)) {
             count = c; to = ud[1].GetString() ?? string.Empty; slot = s;
         }
-        var isNew = remote.UndressCount >= 0 && count > remote.UndressCount;
-        remote.UndressCount = count;   // (the first heard: only remembered - what was asked before you met isn't asked now)
+        var isNew = remote.Undress.UndressCount >= 0 && count > remote.Undress.UndressCount;
+        remote.Undress.UndressCount = count;   // (the first heard: only remembered - what was asked before you met isn't asked now)
         if(!isNew || !(UndressSlotKnown(slot) || slot == UndressRedress) || to.Length == 0 || to != MyIdent()) return;
         ForgetOthersClothes();
         if(slot == UndressRedress && dressedState == null && partialSwitches.Count == 0) return;   // (nothing was taken off)
         if(!config.Enabled || SelfLalafell || InPvPMatch) return;
-        if((DateTime.UtcNow - remote.UndressAskedAt).TotalSeconds < 1) return;   // (not a stream of them)
-        remote.UndressAskedAt = DateTime.UtcNow;
-        remote.UndressWanted = slot;
+        if((DateTime.UtcNow - remote.Undress.UndressAskedAt).TotalSeconds < 1) return;   // (not a stream of them)
+        remote.Undress.UndressAskedAt = DateTime.UtcNow;
+        remote.Undress.UndressWanted = slot;
     }
 
     /// <summary>Every frame: a pair's ask waiting - answered by their tick / "once", or the prompt.</summary>
@@ -302,34 +302,34 @@ public sealed partial class Plugin {
         if(Objects.LocalPlayer is not { } self) { undressAsking = null; return; }
         var now = DateTime.UtcNow;
         foreach(var remote in remotes.Values) {
-            if(remote.UndressWanted == 0) continue;
+            if(remote.Undress.UndressWanted == 0) continue;
             // (over: they went, their hand's off you, or it's been a while)
-            var handOnMe = remote.UndressWanted == UndressRedress;   // (dressing again: no hand needed)
+            var handOnMe = remote.Undress.UndressWanted == UndressRedress;   // (dressing again: no hand needed)
             foreach(var h in remote.Hands) if(h is { Releasing: false } && h.Actor == self.Address) handOnMe = true;
             handOnMe |= PartialAgreed(remote);   // (partial undressing: agreed to, its piece still being looked up)
-            if(remote.Owner == 0 || !handOnMe || (now - remote.UndressAskedAt).TotalSeconds > 30) {
+            if(remote.Owner == 0 || !handOnMe || (now - remote.Undress.UndressAskedAt).TotalSeconds > 30) {
                 if(undressAsking is { } was && was.Uid == remote.Uid) undressAsking = null;
-                remote.UndressWanted = 0;
+                remote.Undress.UndressWanted = 0;
                 undressOnce.Remove(remote.Uid);   // (said yes to just as it was over: that yes isn't for the next one)
                 continue;
             }
-            if(undressDenied.TryGetValue(remote.Uid, out var until) && until > now) { remote.UndressWanted = 0; continue; }
+            if(undressDenied.TryGetValue(remote.Uid, out var until) && until > now) { remote.Undress.UndressWanted = 0; continue; }
             if(PartialWaiting(remote, self.Address)) {   // (partial undressing: which piece their hand is on, looked up first - their earlier ask's prompt gone meanwhile)
                 if(undressAsking is { } shown && shown.Uid == remote.Uid) undressAsking = null;
                 continue;
             }
             if(UndressWhitelisted(remote.Uid) || undressOnce.Remove(remote.Uid)) {
-                var slot = remote.UndressWanted;
-                remote.UndressWanted = 0;
+                var slot = remote.Undress.UndressWanted;
+                remote.Undress.UndressWanted = 0;
                 if(undressAsking is { } done && done.Uid == remote.Uid) undressAsking = null;
                 if(slot == UndressRedress) RedressCommand();
                 else if(!TakePartOff(remote, NameOf(remote.Owner))) TakeOff(slot, NameOf(remote.Owner));
                 continue;
             }
             if(undressAsking == null || undressAsking.Value.Uid == remote.Uid)
-                undressAsking = (remote.Uid, remote.UndressWanted);
+                undressAsking = (remote.Uid, remote.Undress.UndressWanted);
         }
-        if(undressAsking is { } asking && (!remotes.TryGetValue(asking.Uid, out var asker) || asker.UndressWanted == 0)) undressAsking = null;
+        if(undressAsking is { } asking && (!remotes.TryGetValue(asking.Uid, out var asker) || asker.Undress.UndressWanted == 0)) undressAsking = null;
         if(undressAsking != null) DrawUndressPrompt();
     }
 
@@ -344,7 +344,7 @@ public sealed partial class Plugin {
         var name = NameOf(remote.Owner);
         if(PassedOut.Me || config.AutoDenyUndress && !config.DefUndressOk) {
             undressDenied[asking.Uid] = DateTime.UtcNow.AddSeconds(15);
-            remote.UndressWanted = 0;
+            remote.Undress.UndressWanted = 0;
             if(LoggingOn) Log.Information($"[undress] {Who(remote)}: denied (auto)");
             undressAsking = null;
             return;
@@ -368,7 +368,7 @@ public sealed partial class Plugin {
         }
         if(answer == ConsentChoice.Deny) {
             undressDenied[asking.Uid] = DateTime.UtcNow.AddSeconds(15);
-            remote.UndressWanted = 0;
+            remote.Undress.UndressWanted = 0;
             Log.Information($"[undress] {Who(remote)}: denied");
             undressAsking = null;
         }

@@ -343,14 +343,14 @@ public sealed partial class Plugin {
         ReceiveSoloSeq(remote, d);
         ReceiveReceiver(remote, d);   // (after theirs fingering themselves: that one has its own coming in it)
         var count = d.TryGetProperty("cx", out var cx) && cx.NumInt32(out var n) ? n : 0;
-        if(remote.ClimaxCount >= 0 && count > remote.ClimaxCount && climaxAsked.Count < 32) climaxAsked.Enqueue(remote);
-        remote.ClimaxCount = count;
+        if(remote.Climax.ClimaxCount >= 0 && count > remote.Climax.ClimaxCount && climaxAsked.Count < 32) climaxAsked.Enqueue(remote);
+        remote.Climax.ClimaxCount = count;
         // (they came - their shots shown here too: out of their tip, or, in a hole, its throbs)
         if(d.TryGetProperty("cl", out var cl) && cl.ValueKind == System.Text.Json.JsonValueKind.Array && cl.GetArrayLength() == 2 &&
            cl[0].NumInt32(out var started) && cl[1].NumInt32(out var inside)) {
-            if(remote.ClimaxStarts >= 0 && started > remote.ClimaxStarts && remoteClimaxes.Count < 32) remoteClimaxes.Enqueue((remote, inside != 0));
-            remote.ClimaxStarts = started;
-        } else if(remote.ClimaxStarts < 0) remote.ClimaxStarts = 0;
+            if(remote.Climax.ClimaxStarts >= 0 && started > remote.Climax.ClimaxStarts && remoteClimaxes.Count < 32) remoteClimaxes.Enqueue((remote, inside != 0));
+            remote.Climax.ClimaxStarts = started;
+        } else if(remote.Climax.ClimaxStarts < 0) remote.Climax.ClimaxStarts = 0;
     }
 
     /// <summary>Your own hand on your own shaft now.</summary>

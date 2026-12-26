@@ -30,11 +30,11 @@ internal static class FaceSaid {
     }
 
     internal static void ReceiveFaceMood(RemotePlayer remote, JsonElement d) {
-        remote.Faces = null;
-        remote.FaceLipRest = remote.FaceTongueRest = default;
-        remote.FaceTongueSide = d.TryGetProperty("fmts", out var tsd) && tsd.ValueKind == JsonValueKind.Number && tsd.TryGetSingle(out var swungTo) && float.IsFinite(swungTo)
+        remote.Expression.Faces = null;
+        remote.Expression.FaceLipRest = remote.Expression.FaceTongueRest = default;
+        remote.Expression.FaceTongueSide = d.TryGetProperty("fmts", out var tsd) && tsd.ValueKind == JsonValueKind.Number && tsd.TryGetSingle(out var swungTo) && float.IsFinite(swungTo)
             ? Math.Clamp(swungTo, -TongueLiftMost, TongueLiftMost) : 0f;
-        remote.FaceTongueLift = d.TryGetProperty("fmtl", out var tl) && tl.ValueKind == JsonValueKind.Number && tl.TryGetSingle(out var tipped) && float.IsFinite(tipped)
+        remote.Expression.FaceTongueLift = d.TryGetProperty("fmtl", out var tl) && tl.ValueKind == JsonValueKind.Number && tl.TryGetSingle(out var tipped) && float.IsFinite(tipped)
             ? Math.Clamp(tipped, -TongueLiftMost, TongueLiftMost) : 0f;
         if(!d.TryGetProperty("fm", out var f) || f.ValueKind != JsonValueKind.Array || f.GetArrayLength() != 2) return;
         if(f[0].ValueKind != JsonValueKind.Number || f[1].ValueKind != JsonValueKind.Number ||
@@ -46,8 +46,8 @@ internal static class FaceSaid {
         var drool = on != 0 && d.TryGetProperty("fmd", out var flag) && flag.ValueKind == JsonValueKind.Number &&
             flag.TryGetInt32(out var bit) && bit == 1;
         if(drool) {
-            remote.FaceLipRest = ReadDroolRest(d, "fmlp");
-            remote.FaceTongueRest = ReadDroolRest(d, "fmtp");
+            remote.Expression.FaceLipRest = ReadDroolRest(d, "fmlp");
+            remote.Expression.FaceTongueRest = ReadDroolRest(d, "fmtp");
         }
         // A peer with only the original fields uses the same expression in both roles.
         var giver = id;
@@ -58,7 +58,7 @@ internal static class FaceSaid {
             giver = ReactiveStyle(style)?.Id ?? 0;
             giverTongue = on != 0 && enabled == 1;
         }
-        remote.Faces = (on != 0, Math.Clamp(strength, 0f, 1.5f), id, tongue, drool, giver, giverTongue);
+        remote.Expression.Faces = (on != 0, Math.Clamp(strength, 0f, 1.5f), id, tongue, drool, giver, giverTongue);
     }
 
     // ---------------------------------------------------------------- the idle face
@@ -87,10 +87,10 @@ internal static class FaceSaid {
     }
 
     internal static void ReceiveIdleFace(RemotePlayer remote, JsonElement d) {
-        remote.IdleFace = null;
-        remote.IdleTongueLift = 0;
-        remote.IdleFaceInEmotes = !(d.TryGetProperty("idfe", out var through) && through.NumInt32(out var over) && over == 0);
-        remote.IdleTongueSide = d.TryGetProperty("idts", out var ts) && ts.ValueKind == JsonValueKind.Number && ts.TryGetSingle(out var swung) && float.IsFinite(swung)
+        remote.Expression.IdleFace = null;
+        remote.Expression.IdleTongueLift = 0;
+        remote.Expression.IdleFaceInEmotes = !(d.TryGetProperty("idfe", out var through) && through.NumInt32(out var over) && over == 0);
+        remote.Expression.IdleTongueSide = d.TryGetProperty("idts", out var ts) && ts.ValueKind == JsonValueKind.Number && ts.TryGetSingle(out var swung) && float.IsFinite(swung)
             ? Math.Clamp(swung, -TongueLiftMost, TongueLiftMost) : 0f;
         if(!d.TryGetProperty("idf", out var a) || a.ValueKind != JsonValueKind.Array || a.GetArrayLength() < 2) return;
         if(!a[0].NumInt32(out var id) || !a[1].NumSingle(out var strength) || !float.IsFinite(strength)) return;
@@ -105,12 +105,12 @@ internal static class FaceSaid {
         // (the cheeks: their own - else with the upper face, as before they had one)
         var cheeks = a.GetArrayLength() > 6 && a[6].NumSingle(out var puff) && float.IsFinite(puff)
             ? MouthStrength(puff) : ClampIdleStrength(strength);
-        remote.IdleFace = (id, ClampIdleStrength(strength), tongue, drool, mouth, cheeks, mouthStyle);
-        if(a.GetArrayLength() > 4 && a[4].NumSingle(out var tipped) && float.IsFinite(tipped)) remote.IdleTongueLift = Math.Clamp(tipped, -TongueLiftMost, TongueLiftMost);
+        remote.Expression.IdleFace = (id, ClampIdleStrength(strength), tongue, drool, mouth, cheeks, mouthStyle);
+        if(a.GetArrayLength() > 4 && a[4].NumSingle(out var tipped) && float.IsFinite(tipped)) remote.Expression.IdleTongueLift = Math.Clamp(tipped, -TongueLiftMost, TongueLiftMost);
         // (the drool's spots, when only the idle face sent them)
-        if(drool && remote.FaceLipRest == default && remote.FaceTongueRest == default) {
-            remote.FaceLipRest = ReadDroolRest(d, "fmlp");
-            remote.FaceTongueRest = ReadDroolRest(d, "fmtp");
+        if(drool && remote.Expression.FaceLipRest == default && remote.Expression.FaceTongueRest == default) {
+            remote.Expression.FaceLipRest = ReadDroolRest(d, "fmlp");
+            remote.Expression.FaceTongueRest = ReadDroolRest(d, "fmtp");
         }
     }
 

@@ -90,7 +90,7 @@ public sealed partial class Plugin {
 
     private (bool Softens, bool Shrinks) PenisSoftOf(nint actor) {
         if(MineFor(actor)) return (config.PenisSoftens, config.BallsShrink);
-        if(StyleFor(actor)?.PenisSoft is { } theirs) return theirs;
+        if(StyleFor(actor)?.Soft.PenisSoft is { } theirs) return theirs;
         if(PairSentNone(actor)) return (false, false);
         return (config.PenisSoftens, config.BallsShrink);
     }
@@ -329,7 +329,7 @@ public sealed partial class Plugin {
             if(ownActor && !s.Seen) s.Soft = want;
             if(actor == me) penisSoftSent = want;
             // (a pair's own, sent: shown as they have it)
-            else if(RemoteFor(actor) is { PenisSoftNow: { } theirs }) {
+            else if(RemoteFor(actor) is { Soft.PenisSoftNow: { } theirs }) {
                 want = theirs;
                 if(!s.Seen) s.Soft = theirs;   // (first seen - a new zone: as they have it, not easing over from hard)
             }
@@ -415,7 +415,7 @@ public sealed partial class Plugin {
         // (Customize+ before us: it's in the pose already. And never put on while the part that takes it off again is left out)
         if(renderOrder.CustomizeBeforeUs || frameLists?.Bones.Rests("soft spacing off") != false) return;
         if(mainConfig.PenisSoftTransfer && Spacing.Mine is { Moves: { } mine, Shown: >= 0 and var me } && Objects[me]?.Address == actor) Spacing.Put(actor, pose, mine, null, length, eased, renderFrame);
-        else if(!MineFor(actor) && StyleFor(actor) is { PenisSoftTransfer: true, Owner: not 0, Uid.Length: > 0 } pair) Spacing.Put(actor, pose, null, pair.Uid, length, eased, renderFrame);
+        else if(!MineFor(actor) && StyleFor(actor) is { Soft.PenisSoftTransfer: true, Owner: not 0, Uid.Length: > 0 } pair) Spacing.Put(actor, pose, null, pair.Uid, length, eased, renderFrame);
     }
 
     private void SoftSpacingTakeOff() => Spacing.TakeOff();
@@ -520,7 +520,7 @@ public sealed partial class Plugin {
     /// and the gap kept from balls and legs (m) - none kept: off. Yours as set.</summary>
     private (float Up, float Down, float Loose, float Gap, bool Clear, float Side, float Out, float Raise) PenisSwingOf(nint actor) {
         if(!MineFor(actor)) {
-            if(StyleFor(actor) is { PenisSwing: { } sw }) return (sw.Up, sw.Down, SoftLoose, SoftGap, true, sw.Side, sw.Out, sw.Raise);
+            if(StyleFor(actor) is { Soft.PenisSwing: { } sw }) return (sw.Up, sw.Down, SoftLoose, SoftGap, true, sw.Side, sw.Out, sw.Raise);
         }
         return (Math.Clamp(config.PenisSwingUp, 0f, 180f), Math.Clamp(config.PenisSwingDown, 0f, 180f), SoftLoose, SoftGap, true, Math.Clamp(config.PenisSwingSides, 0f, 180f), Math.Clamp(config.PenisSoftOut, -5f, 5f), Math.Clamp(config.PenisSoftUp, -5f, 5f));
     }
@@ -535,7 +535,7 @@ public sealed partial class Plugin {
 
     /// <summary>Whether this one's shaft has its physics on (theirs as they've set it).</summary>
     private bool PenisPhysicsOf(nint actor) =>
-        MineFor(actor) ? config.PenisPhysicsOn : StyleFor(actor) is { PenisPhysicsOn: { } theirs } ? theirs : !PairSentNone(actor) && config.PenisPhysicsOn;
+        MineFor(actor) ? config.PenisPhysicsOn : StyleFor(actor) is { Soft.PenisPhysicsOn: { } theirs } ? theirs : !PairSentNone(actor) && config.PenisPhysicsOn;
 
     private unsafe void SoftSwing(nint actor, Body body, hkaPose* pose, SoftState s, float eased, float dt, float free, Quaternion rootTurn, bool physics) {
         var toModel = Quaternion.Inverse(rootTurn);
@@ -644,7 +644,7 @@ public sealed partial class Plugin {
     /// <summary>Someone's balls: on, how far toward the ground (0..1), the most off where they'd hang (deg), how much
     /// lower when soft (m) - a pair's as they've set it, yours as you have.</summary>
     private (bool On, float Droop, float Most, float Lower) BallsOf(nint actor) {
-        if(!MineFor(actor) && StyleFor(actor)?.Balls is { } theirs) return theirs;
+        if(!MineFor(actor) && StyleFor(actor)?.Soft.Balls is { } theirs) return theirs;
         if(!MineFor(actor) && PairSentNone(actor)) return (false, 0f, 0f, 0f);
         return (config.BallPhysics, Math.Clamp(config.BallDroop, 0f, 100f) / 100f, Math.Clamp(config.BallDroopMost, 0f, 120f), Math.Clamp(config.BallLower, 0f, 3f) / 100f);
     }
@@ -819,22 +819,22 @@ public sealed partial class Plugin {
 
     internal static void ReceivePenisSoft(RemotePlayer remote, JsonElement d) {
         var ok = d.TryGetProperty("pd", out var p) && p.ValueKind == JsonValueKind.Array && p.GetArrayLength() >= 2 && p.EnumerateArray().All(v => v.ValueKind == JsonValueKind.Number);
-        remote.PenisSoft = ok && p[0].TryGetInt32(out var a) && p[1].TryGetInt32(out var b) ? (a != 0, b != 0) : null;
-        remote.PenisHeldSoft = ok && p.GetArrayLength() >= 4 && p[2].TryGetInt32(out var held) && held != 0;
-        if(ok && p.GetArrayLength() >= 4 && p[3].TryGetInt32(out var hard)) remote.PenisHardCount = hard;
-        remote.PenisSoftNow = d.TryGetProperty("ps", out var sn) && sn.ValueKind == JsonValueKind.Number && sn.TryGetSingle(out var soft) && float.IsFinite(soft) ? Math.Clamp(soft, 0f, 1f) : null;
-        remote.PenisSoftTransfer = ok && remote.PenisSoftNow != null && d.TryGetProperty("pst", out var spacing) && spacing.ValueKind == JsonValueKind.Number && spacing.TryGetInt32(out var keeps) && keeps == 1;
-        remote.Balls = d.TryGetProperty("pb", out var pb) && pb.ValueKind == JsonValueKind.Array && pb.GetArrayLength() == 4 && pb.EnumerateArray().All(v => v.ValueKind == JsonValueKind.Number) &&
+        remote.Soft.PenisSoft = ok && p[0].TryGetInt32(out var a) && p[1].TryGetInt32(out var b) ? (a != 0, b != 0) : null;
+        remote.Soft.PenisHeldSoft = ok && p.GetArrayLength() >= 4 && p[2].TryGetInt32(out var held) && held != 0;
+        if(ok && p.GetArrayLength() >= 4 && p[3].TryGetInt32(out var hard)) remote.Soft.PenisHardCount = hard;
+        remote.Soft.PenisSoftNow = d.TryGetProperty("ps", out var sn) && sn.ValueKind == JsonValueKind.Number && sn.TryGetSingle(out var soft) && float.IsFinite(soft) ? Math.Clamp(soft, 0f, 1f) : null;
+        remote.Soft.PenisSoftTransfer = ok && remote.Soft.PenisSoftNow != null && d.TryGetProperty("pst", out var spacing) && spacing.ValueKind == JsonValueKind.Number && spacing.TryGetInt32(out var keeps) && keeps == 1;
+        remote.Soft.Balls = d.TryGetProperty("pb", out var pb) && pb.ValueKind == JsonValueKind.Array && pb.GetArrayLength() == 4 && pb.EnumerateArray().All(v => v.ValueKind == JsonValueKind.Number) &&
                        pb[0].TryGetInt32(out var bOn) && pb[1].TryGetSingle(out var bDroop) && pb[2].TryGetSingle(out var bMost) && pb[3].TryGetSingle(out var bLower) && float.IsFinite(bDroop + bMost + bLower)
             ? (bOn != 0, Math.Clamp(bDroop, 0f, 100f) / 100f, Math.Clamp(bMost, 0f, 120f), Math.Clamp(bLower, 0f, 3f) / 100f) : null;
-        remote.PenisPhysicsOn = d.TryGetProperty("pp", out var pp) && pp.ValueKind == JsonValueKind.Number && pp.TryGetInt32(out var ppOn) ? ppOn != 0 : null;
-        remote.PenisSwing = null;
+        remote.Soft.PenisPhysicsOn = d.TryGetProperty("pp", out var pp) && pp.ValueKind == JsonValueKind.Number && pp.TryGetInt32(out var ppOn) ? ppOn != 0 : null;
+        remote.Soft.PenisSwing = null;
         if(ok && p.GetArrayLength() >= 9 && p[4].TryGetSingle(out var gap) && p[5].TryGetInt32(out var keep) && p[6].TryGetSingle(out var up) &&
            p[7].TryGetSingle(out var down) && p[8].TryGetSingle(out var loose) && float.IsFinite(gap + up + down + loose)) {
             var lean = p.GetArrayLength() >= 10 && p[9].TryGetSingle(out var l) && float.IsFinite(l) ? Math.Clamp(l, 0f, 180f) : 35f;
             var outCm = p.GetArrayLength() >= 12 && p[10].TryGetSingle(out var o) && float.IsFinite(o) ? Math.Clamp(o, -5f, 5f) : 0f;
             var raiseCm = p.GetArrayLength() >= 12 && p[11].TryGetSingle(out var r) && float.IsFinite(r) ? Math.Clamp(r, -5f, 5f) : 0f;
-            remote.PenisSwing = (Math.Clamp(up, 0f, 180f), Math.Clamp(down, 0f, 180f), Math.Clamp(loose, 0.1f, 2f), lean, outCm, raiseCm);
+            remote.Soft.PenisSwing = (Math.Clamp(up, 0f, 180f), Math.Clamp(down, 0f, 180f), Math.Clamp(loose, 0.1f, 2f), lean, outCm, raiseCm);
         }
     }
 }

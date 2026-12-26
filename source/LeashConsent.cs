@@ -18,7 +18,7 @@ public sealed partial class Plugin {
     /// <summary>The tuning of whoever holds this leash: yours, a pair's (as they sent it), or the defaults.</summary>
     private LeashTune TuneFor(nint holder) {
         if(holder == 0 || (SelfActor() is { } me && me.Address == holder)) return MyTune;
-        return RemoteFor(holder)?.Tune ?? DefaultTune;
+        return RemoteFor(holder)?.Leashes.Tune ?? DefaultTune;
     }
 
     private readonly HashSet<string> leashOnce = new();                     // accepted once - till it comes off
@@ -48,9 +48,9 @@ public sealed partial class Plugin {
     /// could move. (On one side only - by the sync codes - or both would turn the other's away, over and over. One of them
     /// in free mode: it leads nobody - both can stay on.)</summary>
     private bool LeashCrossed(string uid) =>
-        remotes.TryGetValue(uid, out var remote) && remote.Owner != 0 && remote.LeashAcceptsMe && string.CompareOrdinal(syncUid, uid) < 0 &&
+        remotes.TryGetValue(uid, out var remote) && remote.Owner != 0 && remote.Leashes.LeashAcceptsMe && string.CompareOrdinal(syncUid, uid) < 0 &&
         LeashLineOf(remote.Owner) is { } mine && !FreeFor(mine) &&
-        (remote.LeashMode != 2 || (MyIdent() is { Length: > 0 } me && remote.WantedLeashes.Exists(w => w.To == me && w.Balloon)));
+        (remote.Leashes.LeashMode != 2 || (MyIdent() is { Length: > 0 } me && remote.Leashes.WantedLeashes.Exists(w => w.To == me && w.Balloon)));
 
     // (slipped off: you let go - their leash isn't taken again for a while, whitelisted or not, whatever their side does)
     private readonly Dictionary<string, DateTime> leashSlipped = new();
@@ -63,7 +63,7 @@ public sealed partial class Plugin {
         var self = Objects.LocalPlayer?.Address ?? 0;
         foreach(var remote in remotes.Values) {
             var onMe = false;
-            foreach(var line in remote.LeashLines) if(self != 0 && line.Actor == self) onMe = true;
+            foreach(var line in remote.Leashes.LeashLines) if(self != 0 && line.Actor == self) onMe = true;
             if(!onMe && !leashOnce.Contains(remote.Uid) && !balloonOnce.Contains(remote.Uid)) continue;
             any |= onMe;
             leashOnce.Remove(remote.Uid);
@@ -71,7 +71,7 @@ public sealed partial class Plugin {
             balloonOnce.Remove(remote.Uid);
             leashSlipped[remote.Uid] = DateTime.UtcNow.AddSeconds(30);
             leashDenied[remote.Uid] = DateTime.UtcNow.AddSeconds(30);   // (they're told "no" - and it isn't asked again meanwhile)
-            if(onMe) remote.LeashLines = remote.LeashLines.Where(l => l.Actor != self).ToList();
+            if(onMe) remote.Leashes.LeashLines = remote.Leashes.LeashLines.Where(l => l.Actor != self).ToList();
         }
         if(any) { leashedByPair = false; onPairLeash = false; }
         return any;
@@ -80,13 +80,13 @@ public sealed partial class Plugin {
     /// <summary>Your leash on this one is agreed: a pair who said yes - or not a pair (an NPC, your minion, an actor of yours; the dev test).</summary>
     private bool LeashAcceptedBy(nint actor) {
         if(IsCompanion(actor) || LocalOne(actor)) return true;
-        if(RemoteFor(actor) is { } remote) return remote.LeashAcceptsMe;
+        if(RemoteFor(actor) is { } remote) return remote.Leashes.LeashAcceptsMe;
         return !IsPlayer(actor) || StrangersTest;
     }
 
     /// <summary>A pair's leash on someone other than you, shown here: a pair of yours - only if their own plugin says they
     /// take it. Someone you aren't paired with can't be asked: as the one holding it says.</summary>
-    private bool LeashTakenBy(nint actor, WantedLeash w, string holder) => RemoteFor(actor) is { } remote ? remote.LeashAccepts.Contains(holder) : w.Ok;
+    private bool LeashTakenBy(nint actor, WantedLeash w, string holder) => RemoteFor(actor) is { } remote ? remote.Leashes.LeashAccepts.Contains(holder) : w.Ok;
 
     private bool IsPlayer(nint actor) {
         var real = PairOfCopy(actor) is var r and not 0 ? r : actor;
@@ -104,8 +104,8 @@ public sealed partial class Plugin {
         if(ICarry(remote) || CarriesMe(remote)) return true;   // (carrying: said yes to - Carry.cs)
         if(TailDragAgreed(remote)) return true;                 // (dragged by the tail: said yes to as carrying is - TailDrag.cs)
         if(remote.Owner == 0 || Objects.LocalPlayer is not { } self) return false;
-        foreach(var line in remote.LeashLines) if(line.Actor == self.Address) return true;   // (only there once you accepted)
-        if(remote.LeashAcceptsMe) foreach(var line in leashLines) if(RemoteFor(line.Actor) == remote) return true;
+        foreach(var line in remote.Leashes.LeashLines) if(line.Actor == self.Address) return true;   // (only there once you accepted)
+        if(remote.Leashes.LeashAcceptsMe) foreach(var line in leashLines) if(RemoteFor(line.Actor) == remote) return true;
         return false;
     }
 
@@ -127,7 +127,7 @@ public sealed partial class Plugin {
     private bool LeashAccepted(RemotePlayer r, string mine) {
         var onMe = false;
         if(mine.Length > 0)
-            foreach(var w in r.WantedLeashes) {
+            foreach(var w in r.Leashes.WantedLeashes) {
                 if(w.To != mine) continue;
                 if(IAcceptLeash(r.Uid, w)) return true;
                 onMe = true;
@@ -141,20 +141,20 @@ public sealed partial class Plugin {
             foreach(var e in list.EnumerateArray()) if(e.ValueKind == JsonValueKind.String && e.GetString() == uid) return true;
             return false;
         }
-        remote.LeashAccepts.Clear();
+        remote.Leashes.LeashAccepts.Clear();
         if(d.TryGetProperty("lk", out var all) && all.ValueKind == JsonValueKind.Array)
             foreach(var e in all.EnumerateArray())
-                if(remote.LeashAccepts.Count < 100 && e.ValueKind == JsonValueKind.String && e.GetString() is { Length: > 0 and <= 32 } one) remote.LeashAccepts.Add(one);
+                if(remote.Leashes.LeashAccepts.Count < 100 && e.ValueKind == JsonValueKind.String && e.GetString() is { Length: > 0 and <= 32 } one) remote.Leashes.LeashAccepts.Add(one);
         var accepts = Lists(d, "lk", syncUid);
-        if(accepts && !remote.LeashAcceptsMe) {
+        if(accepts && !remote.Leashes.LeashAcceptsMe) {
             Log.Information($"[leash] {APair(remote.Uid)} accepted your leash");
             foreach(var line in leashLines)
                 if(remote.Owner != 0 && RemoteFor(line.Actor) == remote && leashWaitSaid.Remove(line.Actor))
                     Say($"[Slappy & Grabby] {NameOf(line.Actor)} accepted your leash.");
         }
-        remote.LeashAcceptsMe = accepts;
+        remote.Leashes.LeashAcceptsMe = accepts;
         var denies = Lists(d, "ln", syncUid);
-        if(denies && !remote.LeashDeniesMe && remote.Owner != 0) {
+        if(denies && !remote.Leashes.LeashDeniesMe && remote.Owner != 0) {
             // they said no: your leash comes off them
             Log.Information($"[leash] {APair(remote.Uid)} denied your leash - taking it off");
             foreach(var line in leashLines.ToList())
@@ -163,7 +163,7 @@ public sealed partial class Plugin {
                     TakeLeashOff(line, quiet: true);
                 }
         }
-        remote.LeashDeniesMe = denies;
+        remote.Leashes.LeashDeniesMe = denies;
     }
 
     /// <summary>Every frame: who's asking (a pair's leash on you, not accepted yet), "once" ending as it comes off, the prompt.</summary>
@@ -172,7 +172,7 @@ public sealed partial class Plugin {
         if(Objects.LocalPlayer is not { } self) { leashAsking = string.Empty; return; }
         // (clipped on again right after they said no: off again)
         for(var i = leashLines.Count - 1; i >= 0; i--)
-            if(leashLines[i] is var line && RemoteFor(line.Actor) is { LeashDeniesMe: true, LeashAcceptsMe: false }) {
+            if(leashLines[i] is var line && RemoteFor(line.Actor) is { Leashes.LeashDeniesMe: true, Leashes.LeashAcceptsMe: false }) {
                 Say($"[Slappy & Grabby] {NameOf(line.Actor)} said no to your leash a moment ago.");
                 TakeLeashOff(line, quiet: true);
             }
@@ -182,7 +182,7 @@ public sealed partial class Plugin {
         foreach(var remote in remotes.Values) {
             var open = false;
             if(remote.Owner != 0 && mine.Length > 0)
-                foreach(var w in remote.WantedLeashes) {
+                foreach(var w in remote.Leashes.WantedLeashes) {
                     if(w.To != mine) continue;
                     (w.Balloon ? balloonOnAt : leashOnAt)[remote.Uid] = now;
                     open |= !IAcceptLeash(remote.Uid, w);
@@ -203,12 +203,12 @@ public sealed partial class Plugin {
         if(leashAsking.Length > 0) DrawLeashPrompt(mine);
     }
 
-    private static bool LeashWanted(RemotePlayer theirs, string on) => theirs.WantedLeashes.Exists(w => w.To == on);
+    private static bool LeashWanted(RemotePlayer theirs, string on) => theirs.Leashes.WantedLeashes.Exists(w => w.To == on);
 
     private void DrawLeashPrompt(string mine) {
         if(!remotes.TryGetValue(leashAsking, out var remote) || remote.Owner == 0) return;
         var name = NameOf(remote.Owner);
-        if(remote.WantedLeashes.FirstOrDefault(w => w.To == mine && !IAcceptLeash(remote.Uid, w)) is not { } asked) return;
+        if(remote.Leashes.WantedLeashes.FirstOrDefault(w => w.To == mine && !IAcceptLeash(remote.Uid, w)) is not { } asked) return;
         var what = LeashTypeName(asked.Skin).ToLowerInvariant();
         var balloon = asked.Balloon;   // (a balloon: asked as carrying is - Carry's tick, Carry's auto-deny)
         if((balloon ? config.AutoDenyCarry && !config.DefCarryOk : config.AutoDenyLeash && !config.DefLeashOk) || LeashLewd(asked) && config.AutoDenyDps && !config.DefDpsOk) {   // (18+: as carrying upside down)

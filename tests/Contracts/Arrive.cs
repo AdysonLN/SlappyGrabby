@@ -27,7 +27,7 @@ internal static class Arrive {
     }
 
     private static void Is(List<string> wrong, string what, object? now, object? wanted) { if(!Equals(now, wanted)) wrong.Add($"{what}: {Show.Value(now)}, not {Show.Value(wanted)}"); }
-    private static object? Of(object? it, string field) => Headless.Field(it!.GetType(), field)!.GetValue(it);
+    private static object? Of(object? it, string field) => Headless.PairValue(it!, field);
 
     // ---- Animation Sync for another code
 
@@ -209,7 +209,7 @@ internal static class Arrive {
         Wire.Hear(h, Wire.PalUid, usual);
         // (what a few of its parts keep theirs in taken away: reading them fails)
         var broken = new[] { "Carry", "FreeSwing", "TouchDenies" };
-        foreach(var field in broken) Headless.Field(remote.GetType(), field)!.SetValue(remote, null);
+        foreach(var field in broken) Headless.Set(remote, field, null);
         const string All = "{\"v\":1,\"h\":[{\"s\":0,\"z\":0,\"to\":\"self\"}],\"hn\":[\"TESTASELF4\"],\"ln\":[\"TESTASELF4\"],\"nh\":1,\"lg\":4,\"lc\":2,\"cr\":0.5,\"tx\":[\"invented\"],\"cys\":[],\"few\":[1,1],\"kc\":0,\"cc\":2}";
         for(var i = 0; i < 3; i++) Wire.Hear(h, Wire.PalUid, All);
         foreach(var (field, value) in new (string, object)[] { ("DeniesMe", true), ("LeashDeniesMe", true), ("HairOff", true), ("LetGoCount", 4), ("ClaimCount", 2), ("KissCrouch", false), ("CleanCount", 2) }) Is(wrong, field, Of(remote, field), value);

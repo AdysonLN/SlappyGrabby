@@ -162,14 +162,14 @@ public sealed partial class Plugin {
         if(d.TryGetProperty("ssq", out var s) && s.ValueKind == System.Text.Json.JsonValueKind.Array && s.GetArrayLength() == 2 &&
            s[0].NumInt32(out var count) && s[1].NumDouble(out var elapsed) && double.IsFinite(elapsed)) {
             // (a new one - or theirs already going as they came into view: from as far in as it is)
-            if(count != remote.SoloSeqSeen && remote.Owner != 0) {
-                remote.SoloSeqSeen = count;
+            if(count != remote.Climax.SoloSeqSeen && remote.Owner != 0) {
+                remote.Climax.SoloSeqSeen = count;
                 ByAddress.MakeRoom(soloRuns, 32, remote.Owner);
                 soloRuns[remote.Owner] = new SoloRun { At = clock.Elapsed.TotalSeconds - Math.Clamp(elapsed, 0, SoloLength) };
             }
-        } else if(remote.SoloSeqSeen != -1) {
+        } else if(remote.Climax.SoloSeqSeen != -1) {
             // (over - or stopped early)
-            remote.SoloSeqSeen = -1;
+            remote.Climax.SoloSeqSeen = -1;
             if(remote.Owner != 0 && soloRuns.TryGetValue(remote.Owner, out var run) && !run.SpasmOnly) soloRuns.TryRemove(remote.Owner, out _);
         }
     }

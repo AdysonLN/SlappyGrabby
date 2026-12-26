@@ -324,8 +324,20 @@ internal sealed class Headless {
         return Known(on.GetType(), name).GetValue(on);
     }
 
+    // The pair's fields have the same names as before they were grouped by feature.
+    public static IEnumerable<FieldInfo> PairParts(Type type) =>
+        type.GetFields(Any).Where(f => !f.IsStatic && f.FieldType.DeclaringType == type && f.FieldType.IsValueType);
+
+    private static FieldInfo? PairPart(Type type, string name) =>
+        type.Name == "RemotePlayer" && Field(type, name) == null ? PairParts(type).FirstOrDefault(p => Field(p.FieldType, name) != null) : null;
+
+    public static object? PairValue(object pair, string name) {
+        var on = PairPart(pair.GetType(), name)?.GetValue(pair) ?? pair;
+        return Known(on.GetType(), name).GetValue(on);
+    }
+
     public static void Set(object of, string field, object? value) {
-        var part = HandPart(of.GetType(), field);
+        var part = HandPart(of.GetType(), field) ?? PairPart(of.GetType(), field);
         var on = part?.GetValue(of) ?? of;
         var f = Known(on.GetType(), field);
         f.SetValue(on, Fit(value, f.FieldType));

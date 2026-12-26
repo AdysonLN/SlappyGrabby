@@ -787,17 +787,17 @@ public sealed partial class Plugin {
     /// <summary>(UI, a pair's state) a page of what's on them: kept till all of them are here - the whole set then kept on
     /// the pair, to be handed over (KeptSyncHandOver). Not sent: what's here stays as it is. They asked: yours again.</summary>
     private void ReceiveKeptSync(RemotePlayer remote, JsonElement d) {
-        var k = remote.KeptIn ??= new KeptSyncIn();
+        var k = remote.Liquids.KeptIn ??= new KeptSyncIn();
         var asked = d.TryGetProperty("kcr", out var a) && a.NumInt32(out var count) ? count : 0;
         if(k.AskSeen >= 0 && asked != k.AskSeen) { keptSyncAgain = true; keptSyncAgainWhy = "asked"; }
         k.AskSeen = asked;
         // (they cleaned themselves - "cc", read just before: theirs off them here, the bone update, before any set after it)
-        if(k.CleanSeen >= 0 && remote.CleanCount > k.CleanSeen) {
+        if(k.CleanSeen >= 0 && remote.Liquids.CleanCount > k.CleanSeen) {
             if(k.HandedOwner != 0 && keptSyncGot.Count < 256) keptSyncGot.Enqueue((0, k.HandedOwner, null));   // (that many: nobody's taking them)
             k.Done = null;   // (what came in before it: from before the clean - not handed over after it)
             k.Got.Clear();
         }
-        k.CleanSeen = remote.CleanCount;
+        k.CleanSeen = remote.Liquids.CleanCount;
         // (which one they have - written another way than this reads: as if they didn't say)
         k.Theirs = d.TryGetProperty("kcv", out var v) && v.ValueKind == JsonValueKind.Array && v.GetArrayLength() >= 2 && v[0].NumInt32(out var said) &&
             said == KeptSyncLayout && v[1].NumInt32(out var theirs) ? theirs : 0;
@@ -860,12 +860,12 @@ public sealed partial class Plugin {
     /// handed to the bone update - again each time they're back in sight. Here a while with nothing whole of theirs (or a
     /// newer one stuck partway): asked for, a few times.</summary>
     private void KeptSyncHandOver(RemotePlayer remote, nint real) {
-        var k = remote.KeptIn;
+        var k = remote.Liquids.KeptIn;
         if(real == 0) {
             if(k != null) { k.HandedTo = 0; k.WantSince = default; }
             return;
         }
-        k ??= remote.KeptIn = new KeptSyncIn();
+        k ??= remote.Liquids.KeptIn = new KeptSyncIn();
         var territory = (uint)Client.TerritoryType;
         var set = k.Done is { } done && done.Territory == territory ? done : null;
         if(set == null) k.HandedTo = 0;   // (the zone before's: the one from here goes once it's whole)
@@ -900,7 +900,7 @@ public sealed partial class Plugin {
         // (walking with you as a copy: listed, but with no body of theirs to put it on - their own's hidden under the copy)
         foreach(var uid in syncPeers.Keys) {
             if(!TryGetAuthorizedOwner(uid, out var owner) || !ObjectAlive(owner)) continue;
-            var says = remotes.TryGetValue(uid, out var remote) && remote.KeptIn is { } k ? k.Theirs : 0;
+            var says = remotes.TryGetValue(uid, out var remote) && remote.Liquids.KeptIn is { } k ? k.Theirs : 0;
             owners.Add((keptOwners.KeptOwnerOf(owner), PairCopyOf(owner) == 0 ? owner : 0, says));
         }
         var was = keptSyncHere;

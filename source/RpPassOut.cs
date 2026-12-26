@@ -98,7 +98,7 @@ internal sealed class PassedOut(Settings config, Tipsiness tipsiness, Dictionary
         var frame = ++looked;
         void Shown(nint who, OutBody? o) { if(who == 0 || o == null || o.Stage == RpSleepy.Stage.Awake || !config.Enabled || !Presence.Has(who)) return; o.Seen = frame; shown[who] = o; }
         Shown(me, mine);
-        foreach(var remote in remotes.Values) if(!SelfLalafell) Shown(remote.Owner, remote.Out);
+        foreach(var remote in remotes.Values) if(!SelfLalafell) Shown(remote.Owner, remote.PassingOut.Out);
         List<nint>? gone = null;
         foreach(var (who, o) in shown) if(o.Seen != frame) (gone ??= new()).Add(who);
         if(gone != null) foreach(var who in gone) shown.Remove(who);
@@ -217,7 +217,7 @@ internal sealed class PassedOut(Settings config, Tipsiness tipsiness, Dictionary
         float rises = RpOutPose.Rises(o.Way), falls = RpOutPose.Falls(o.Way);
         Span<Quaternion> turns = stackalloc Quaternion[RpOutPose.Bones];
         RpOutPose.Sample(o.Way, up, o.Stage == RpSleepy.Stage.Out ? falls : t, o.Mirror, turns, out var hips);
-        RpOutPose.Alive(o.Way, turns, clock(), (uint)Math.Max(1, who == around.Me() ? tipsiness.Seed : around.Pair(who)?.TipsySeed ?? 1), o.Stage == RpSleepy.Stage.Out ? SmoothStep(MathF.Min(t / 1.5f, 1)) : up ? 1 - SmoothStep(MathF.Min(t / .6f, 1)) : 0);
+        RpOutPose.Alive(o.Way, turns, clock(), (uint)Math.Max(1, who == around.Me() ? tipsiness.Seed : around.Pair(who)?.Drink.TipsySeed ?? 1), o.Stage == RpSleepy.Stage.Out ? SmoothStep(MathF.Min(t / 1.5f, 1)) : up ? 1 - SmoothStep(MathF.Min(t / .6f, 1)) : 0);
         // (into it from whatever the game has them doing, and out of it into that again)
         var w = o.Stage == RpSleepy.Stage.Going ? SmoothStep(MathF.Min(t / .45f, 1)) : up ? 1 - SmoothStep(Math.Clamp((t - rises + .7f) / .7f, 0, 1)) : 1;
         if(w <= 0) return;
@@ -275,7 +275,7 @@ internal sealed class PassedOut(Settings config, Tipsiness tipsiness, Dictionary
     }
 
     /// <summary>A wave going over you, still up: the knees give a little, the head drops. On top of the drunk's sway.</summary>
-    internal float Wave(nint who) => who == around.Me() ? sleepy.Wave : around.Pair(who)?.OutWave ?? 0;
+    internal float Wave(nint who) => who == around.Me() ? sleepy.Wave : around.Pair(who)?.PassingOut.OutWave ?? 0;
 
     /// <summary>Their lids: shut, and up again a little before they are. Null: they aren't out.</summary>
     internal float? Lids(nint who) => shown.TryGetValue(who, out var o) ? LidsOf(o) : null;
@@ -291,14 +291,14 @@ internal sealed class PassedOut(Settings config, Tipsiness tipsiness, Dictionary
         return string.Create(CultureInfo.InvariantCulture, $",\"rpo\":[{(int)o.Stage},{(int)o.Way},{(o.Mirror ? 1 : 0)},{clock() - o.At:0.#},{o.Shift.Y:0.##}]");
     }
     internal void Receive(RemotePlayer remote, JsonElement d) {
-        if(!d.TryGetProperty("rpo", out var list) || list.ValueKind != JsonValueKind.Array || list.GetArrayLength() < 2 || !list[0].NumInt32(out var stage) || stage is < 0 or > 3) { remote.Out = null; remote.OutWave = 0; return; }
-        if(stage == 0) { remote.Out = null; remote.OutWave = list[1].NumSingle(out var wave) && float.IsFinite(wave) ? Math.Clamp(wave, 0, 1) : 0; return; }
-        remote.OutWave = 0;
+        if(!d.TryGetProperty("rpo", out var list) || list.ValueKind != JsonValueKind.Array || list.GetArrayLength() < 2 || !list[0].NumInt32(out var stage) || stage is < 0 or > 3) { remote.PassingOut.Out = null; remote.PassingOut.OutWave = 0; return; }
+        if(stage == 0) { remote.PassingOut.Out = null; remote.PassingOut.OutWave = list[1].NumSingle(out var wave) && float.IsFinite(wave) ? Math.Clamp(wave, 0, 1) : 0; return; }
+        remote.PassingOut.OutWave = 0;
         if(list.GetArrayLength() < 5 || !list[1].NumInt32(out var way) || way is < 0 or > (int)RpOutPose.Way.HighBar || !list[2].NumInt32(out var mirror) || !list[3].NumSingle(out var age) || !list[4].NumSingle(out var shift) || !float.IsFinite(age + shift)) return;
         // (the same one going on: it keeps its own time, so a late message doesn't make it jump)
         var at = clock() - Math.Clamp(age, 0, 1e5f);
-        if(remote.Out is { } had && had.Stage == (RpSleepy.Stage)stage && had.Way == (RpOutPose.Way)way && Math.Abs(had.At - at) < 1.5) return;
-        remote.Out = new OutBody { Stage = (RpSleepy.Stage)stage, Way = (RpOutPose.Way)way, Mirror = mirror != 0, At = at, Shift = new Vector2(0, Math.Clamp(shift, -.6f, .6f)) };
+        if(remote.PassingOut.Out is { } had && had.Stage == (RpSleepy.Stage)stage && had.Way == (RpOutPose.Way)way && Math.Abs(had.At - at) < 1.5) return;
+        remote.PassingOut.Out = new OutBody { Stage = (RpSleepy.Stage)stage, Way = (RpOutPose.Way)way, Mirror = mirror != 0, At = at, Shift = new Vector2(0, Math.Clamp(shift, -.6f, .6f)) };
     }
 }
 

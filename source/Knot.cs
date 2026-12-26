@@ -19,18 +19,18 @@ internal sealed class Knots(ActorSettings whose) {
             var config = whose.Yours();
             return (config.KnotOn, config.KnotAtCm, config.KnotGiveCm);
         }
-        return whose.StyleOf(shaft)?.Knot ?? (false, 0f, 0f);
+        return whose.StyleOf(shaft)?.Soft.Knot ?? (false, 0f, 0f);
     }
 
     internal static string KnotState(Settings config) => !config.DpsOn || SelfLalafell || !config.KnotOn ? string.Empty :
         FormattableString.Invariant($",\"kn\":[{Math.Clamp(config.KnotAtCm, 0f, 40f):0.#},{Math.Clamp(config.KnotGiveCm, 0.5f, 10f):0.#}]");
 
     internal static void ReceiveKnot(RemotePlayer remote, JsonElement d) {
-        remote.Knot = null;
+        remote.Soft.Knot = null;
         if(!d.TryGetProperty("kn", out var k) || k.ValueKind != JsonValueKind.Array || k.GetArrayLength() != 2) return;
         if(k[0].ValueKind != JsonValueKind.Number || !k[0].TryGetSingle(out var at) || !float.IsFinite(at) ||
            k[1].ValueKind != JsonValueKind.Number || !k[1].TryGetSingle(out var give) || !float.IsFinite(give)) return;
-        remote.Knot = (true, Math.Clamp(at, 0f, 40f), Math.Clamp(give, 0.5f, 10f));
+        remote.Soft.Knot = (true, Math.Clamp(at, 0f, 40f), Math.Clamp(give, 0.5f, 10f));
     }
 
     /// <summary>A shaft's knot this frame (its body's own space): where along it, how much it's held at the opening (0 to

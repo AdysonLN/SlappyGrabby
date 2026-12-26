@@ -75,7 +75,7 @@ internal static class ActorsOwn {
             Headless.Set(speeds, "OralBobSpeed", set);
             TextOf(speeds);
             var style = ((IDictionary)h.Get("actorSettings.gposeStyles")!)[actor]!;
-            var mouth = (System.Runtime.CompilerServices.ITuple)Headless.Field(style.GetType(), "Oral")!.GetValue(style)!;
+            var mouth = (System.Runtime.CompilerServices.ITuple)Headless.PairValue(style, "Oral")!;
             if(mouth[1] is not float bobs || bobs != set) wrong.Add($"set to {set}: theirs goes at {mouth[1]}");
             if(h.Call("RateNow", Bob, h.Settings) is not 77f) wrong.Add($"theirs set to {set}: yours no longer goes at 77");
         }
@@ -105,11 +105,11 @@ internal static class ActorsOwn {
             Headless.Set(h.Its("bellies"), "bellyFillWant", .5f);
             if(first == null || MirrorNow() != first) wrong.Add("the copy's look was lost with no settings changed");
             if(h.Ipc["GrabbySlappy.Dps.SetSpeed"].Answers!.DynamicInvoke(1.25f) is not true ||
-               MirrorNow() is not { } faster || Headless.Field(faster.GetType(), "DpsSpeed")!.GetValue(faster) is not 1.25f)
+               MirrorNow() is not { } faster || Headless.PairValue(faster, "DpsSpeed") is not 1.25f)
                 wrong.Add("the copy missed a speed set without saving");
             h["DpsOn"] = false;
             h.Call("Save");
-            if(MirrorNow() is not { } off || Headless.Field(off.GetType(), "DpsSpeed")!.GetValue(off) is not 1f)
+            if(MirrorNow() is not { } off || Headless.PairValue(off, "DpsSpeed") is not 1f)
                 wrong.Add("the copy missed a saved change");
         } finally {
             h["gposePuppet"] = (nint)0;

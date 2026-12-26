@@ -167,7 +167,7 @@ public sealed partial class Plugin {
         var you = SelfActor()?.Address == who;
         f.Selfie = you && phoneUp && phoneCam == 0;
         // (a selfie - yours, or a pair's: on the camera. Looking at your camera, as you told them: on that)
-        f.Lens = (you ? f.Selfie && config.PhoneSelfie.Look && config.PhoneSelfie.Eyes : RemoteFor(who) is { PhoneUp: true } && RemoteHeldShown(who) is { Look: true, Eyes: true }) ? 1
+        f.Lens = (you ? f.Selfie && config.PhoneSelfie.Look && config.PhoneSelfie.Eyes : RemoteFor(who) is { Phone.PhoneUp: true } && RemoteHeldShown(who) is { Look: true, Eyes: true }) ? 1
             : crowdLooks.Weight(who);
         // (you: your target as the game's targeting has it - the character's own field isn't kept for you)
         f.Targets = you ? selfTargeting && !Client.IsGPosing : (ulong)((FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)who)->TargetId is not (0 or 0xE0000000UL);
@@ -175,8 +175,8 @@ public sealed partial class Plugin {
 
     private FaceChoice FaceSettingsOf(nint actor) {
         if(!MineFor(actor) && StyleFor(actor) is { } remote) {
-            var tongue = new Vector2(TongueTurn(remote.FaceTongueLift), TongueTurn(remote.FaceTongueSide));
-            return remote.Faces is { } f ? new(f.On, f.Strength, f.Style, f.Tongue, f.GiverStyle, f.GiverTongue, f.Drool, tongue) : default(FaceChoice) with { TongueSet = tongue };
+            var tongue = new Vector2(TongueTurn(remote.Expression.FaceTongueLift), TongueTurn(remote.Expression.FaceTongueSide));
+            return remote.Expression.Faces is { } f ? new(f.On, f.Strength, f.Style, f.Tongue, f.GiverStyle, f.GiverTongue, f.Drool, tongue) : default(FaceChoice) with { TongueSet = tongue };
         }
         var s = mainConfig;
         return new(s.FacesOn, s.FaceStrength, s.FaceStyle, s.FaceTongue, s.FaceGiverStyle, s.FaceGiverTongue, s.FaceDrool, new(TongueTurn(s.FaceTongueLift), TongueTurn(s.FaceTongueSide)));
@@ -199,8 +199,8 @@ public sealed partial class Plugin {
             face = new(given.Face, strong, given.Tongue, given.Drool, given.Linked ? strong : MouthStrength(given.MouthStrength),
                 given.Linked ? strong : MouthStrength(given.CheekStrength), CombinedMouth(given.Combine, given.Face, given.Mouth), default);
         } else if(RemoteFor(actor) is { } remote) {
-            if(remote.PhoneUp && remote.Face != 0) return null;
-            var its = remote.IdleFace ?? default;
+            if(remote.Phone.PhoneUp && remote.Expression.Face != 0) return null;
+            var its = remote.Expression.IdleFace ?? default;
             face = new(its.Style, its.Strength, its.Tongue, its.Drool, its.Mouth, its.Cheeks, its.MouthStyle, default);
         } else if(IsActor(actor) || signArms.ContainsKey((actor, 0)) || signArms.ContainsKey((actor, 1)) || propFaces.FaceOf(actor) != null || tipsiness.LidsOf(actor) >= .02f || tipsiness.LevelOf(actor).Wired > .02f) {
             face = new(0, 0, false, false, 0, 0, -1, default);
@@ -215,13 +215,13 @@ public sealed partial class Plugin {
 
     private Vector2 IdleTongueOf(nint actor) {
         if(phoneCrowd.FaceOf(actor) is { } given) return new(TongueTurn(given.TongueLift), TongueTurn(given.TongueSide));
-        if(!MineFor(actor) && StyleFor(actor) is { } remote) return new(TongueTurn(remote.IdleTongueLift), TongueTurn(remote.IdleTongueSide));
+        if(!MineFor(actor) && StyleFor(actor) is { } remote) return new(TongueTurn(remote.Expression.IdleTongueLift), TongueTurn(remote.Expression.IdleTongueSide));
         return new(TongueTurn(mainConfig.IdleFaceTongueLift), TongueTurn(mainConfig.IdleFaceTongueSide));
     }
 
     /// <summary>Yours as set (the phone out: always); a pair's as they say; anyone else's: over it, as ever.</summary>
     private bool IdleFaceThroughEmotes(nint actor) =>
-        SelfActor() is { } me && me.Address == actor ? phoneUp || mainConfig.IdleFaceInEmotes : phoneCrowd.FaceOf(actor) != null || RemoteFor(actor) is not { } remote || remote.IdleFaceInEmotes;
+        SelfActor() is { } me && me.Address == actor ? phoneUp || mainConfig.IdleFaceInEmotes : phoneCrowd.FaceOf(actor) != null || RemoteFor(actor) is not { } remote || remote.Expression.IdleFaceInEmotes;
 
     /// <summary>Just standing or sitting there - its idle (any of them), a sit - with nothing played on top: an idle's
     /// own look is no expression to give way to.</summary>

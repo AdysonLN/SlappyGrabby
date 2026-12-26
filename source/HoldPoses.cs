@@ -25,8 +25,8 @@ public sealed partial class Plugin {
             return myHoldPoses.TryGetValue(realB, out var mine) ? mine : (holdPoseStep, 0);
         var realA = PairOfCopy(a) is var ra and not 0 ? ra : a;
         if(RemoteFor(realA) is { } remote) {
-            if(remote.HoldPoses != null && IdentOf(realB) is { Length: > 0 } ident && remote.HoldPoses.TryGetValue(ident, out var theirs)) return theirs;
-            return (remote.HoldPoseStep, remote.HoldPoseAt);
+            if(remote.Holding.HoldPoses != null && IdentOf(realB) is { Length: > 0 } ident && remote.Holding.HoldPoses.TryGetValue(ident, out var theirs)) return theirs;
+            return (remote.Holding.HoldPoseStep, remote.Holding.HoldPoseAt);
         }
         return (0, 0);
     }
@@ -58,15 +58,15 @@ public sealed partial class Plugin {
     }
 
     internal static void ReceiveHoldPoses(RemotePlayer remote, System.Text.Json.JsonElement d) {
-        remote.HoldPoses = null;
+        remote.Holding.HoldPoses = null;
         if(!d.TryGetProperty("hpp", out var all) || all.ValueKind != System.Text.Json.JsonValueKind.Object) return;
         var got = new Dictionary<string, (int, double)>();
         foreach(var one in all.EnumerateObject()) {
             if(got.Count >= 8 || one.Name.Length is 0 or > 96 || one.Value.ValueKind != System.Text.Json.JsonValueKind.Array || one.Value.GetArrayLength() != 2) continue;
             if(!one.Value[0].NumInt32(out var step) || !one.Value[1].NumDouble(out var at) || !double.IsFinite(at)) continue;
-            got[one.Name] = (Math.Clamp(step, 0, 1000), remote.PickedAt(one.Name, at));
+            got[one.Name] = (Math.Clamp(step, 0, 1000), remote.Holding.PickedAt(one.Name, at));
         }
-        remote.HoldPoses = got;
+        remote.Holding.HoldPoses = got;
     }
 
     private bool HoldKindOnBody(nint a, nint b) => HoldKindFor(a, b, false) is var kind && kind >= 0 && HoldKinds[kind].OnBody;

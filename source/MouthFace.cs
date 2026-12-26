@@ -87,10 +87,10 @@ internal sealed class OpenMouths(ActorSettings whose) {
     /// <summary>How it is, for the log. Null: nothing's been in it lately.</summary>
     internal (float Open, float Wants, float In)? Now(nint who) => states.TryGetValue(who, out var m) ? (m.Open, m.Want, m.LastIn) : null;
 
-    private bool OpensFor(nint actor) => whose.Mine(actor) ? whose.Yours().MouthOpens : whose.StyleOf(actor)?.MouthOpens ?? (!whose.SentNone(actor) && whose.Yours().MouthOpens);
+    private bool OpensFor(nint actor) => whose.Mine(actor) ? whose.Yours().MouthOpens : whose.StyleOf(actor)?.Mouth.MouthOpens ?? (!whose.SentNone(actor) && whose.Yours().MouthOpens);
     private float ThroatFor(nint actor) {
         if(whose.Mine(actor)) return Yours();
-        return whose.StyleOf(actor) is { Throat: { } theirs } ? theirs : !whose.SentNone(actor) ? Yours() : 0f;
+        return whose.StyleOf(actor) is { Mouth.Throat: { } theirs } ? theirs : !whose.SentNone(actor) ? Yours() : 0f;
         float Yours() => whose.Yours() is { ThroatOn: true } set ? Math.Clamp(set.ThroatStrength, 0f, 3f) : 0f;
     }
 
@@ -99,12 +99,12 @@ internal sealed class OpenMouths(ActorSettings whose) {
     /// <summary>How deep the throat starts, and how deep it's all the way (m).</summary>
     internal (float From, float To) ThroatDepthsFor(nint actor) {
         var yours = whose.Yours();
-        var (from, to) = (whose.Mine(actor) ? null : whose.StyleOf(actor)?.ThroatDepth) ?? (yours.ThroatDepthFrom, yours.ThroatDepthTo);
+        var (from, to) = (whose.Mine(actor) ? null : whose.StyleOf(actor)?.Mouth.ThroatDepth) ?? (yours.ThroatDepthFrom, yours.ThroatDepthTo);
         from = Math.Clamp(from, 0f, ThroatDeepest);
         return (from, MathF.Max(Math.Clamp(to, 0f, ThroatDeepest), from + 0.01f));
     }
 
-    private float JawFor(nint actor) => (whose.Mine(actor) ? null : whose.StyleOf(actor)?.MouthJaw) ?? whose.Yours().MouthJaw;
+    private float JawFor(nint actor) => (whose.Mine(actor) ? null : whose.StyleOf(actor)?.Mouth.MouthJaw) ?? whose.Yours().MouthJaw;
 
     /// <summary>(Render, after the shafts are bent.) Each mouth with something in it - or just out - posed.</summary>
     internal void Apply() {

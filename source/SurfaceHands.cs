@@ -1301,14 +1301,14 @@ public sealed partial class Plugin {
         standing.Yours(mine, !config.Enabled || !config.GrabObjects || BetweenAreas || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat]);
         if(leanSide < 0) leanGlide = -1;
         if(mine != 0 && config.Enabled) LeanAgain(mine);
-        if(leans.Count == 0 && leanSide < 0 && !remotes.Values.Any(r => r.Leans is { Length: > 0 })) return;
+        if(leans.Count == 0 && leanSide < 0 && !remotes.Values.Any(r => r.Standing.Leans is { Length: > 0 })) return;
         var me = SelfActor()?.Address ?? 0;
         if(!config.Enabled || me == 0 || BetweenAreas) { leans.Clear(); leanSide = -1; return; }
         foreach(var remote in remotes.Values) {
             if(remote.Owner == 0 || remote.Owner == me || !ObjectAlive(remote.Owner) || !Root(remote.Owner, out var theirsAt, out _, out _)) continue;
             for(var side = 0; side < 2; side++) {
                 LeanSaid? said = null;
-                foreach(var one in remote.Leans ?? Array.Empty<LeanSaid>()) if(one.Side == side) said = one;
+                foreach(var one in remote.Standing.Leans ?? Array.Empty<LeanSaid>()) if(one.Side == side) said = one;
                 leans.TryGetValue((remote.Owner, side), out var has);
                 if(said == null) { if(has != null) has.Going = true; continue; }
                 if(!propPack.Ready() || props.LeftOut(remote.Owner)) continue;
@@ -1316,7 +1316,7 @@ public sealed partial class Plugin {
                 if(has == null || has.Going) leans[(remote.Owner, side)] = has = new LeanHand { Theirs = true };
                 if(ReferenceEquals(has.Said, said)) continue;
                 has.Said = said;
-                (has.At, has.Out, has.Fingers, has.Bends, has.Thick, has.Along, has.Keep, has.Level, has.Pole, has.Wrist) = (StandingBody.LeanTheirs(remote, theirsAt) + said.At, said.Out, said.Fingers, said.Bends, said.Thick, said.Along, said.Keep, said.Level, said.Thick > 0 && MathF.Abs(said.Along.Y) > .6f && ((remote.Stood?.Round ?? 0) >> side & 1) == 0, Vector3.Zero);
+                (has.At, has.Out, has.Fingers, has.Bends, has.Thick, has.Along, has.Keep, has.Level, has.Pole, has.Wrist) = (StandingBody.LeanTheirs(remote, theirsAt) + said.At, said.Out, said.Fingers, said.Bends, said.Thick, said.Along, said.Keep, said.Level, said.Thick > 0 && MathF.Abs(said.Along.Y) > .6f && ((remote.Standing.Stood?.Round ?? 0) >> side & 1) == 0, Vector3.Zero);
                 has.Elbow = said.Elbow;
             }
         }
@@ -1436,7 +1436,7 @@ public sealed partial class Plugin {
     internal static void ReceiveLeans(RemotePlayer remote, JsonElement d) {
         var said = ReadLeans(d);
         // (the same as before: nothing to move for)
-        if(remote.Leans is { } had && had.Length == said.Length && Enumerable.Range(0, had.Length).All(i => had[i].Side == said[i].Side && had[i].At == said[i].At && had[i].Out == said[i].Out && had[i].Fingers == said[i].Fingers && had[i].Thick == said[i].Thick && had[i].Along == said[i].Along && had[i].Keep == said[i].Keep && had[i].Level == said[i].Level && had[i].Elbow == said[i].Elbow && had[i].Bends.AsSpan().SequenceEqual(said[i].Bends))) return;
-        remote.Leans = said;
+        if(remote.Standing.Leans is { } had && had.Length == said.Length && Enumerable.Range(0, had.Length).All(i => had[i].Side == said[i].Side && had[i].At == said[i].At && had[i].Out == said[i].Out && had[i].Fingers == said[i].Fingers && had[i].Thick == said[i].Thick && had[i].Along == said[i].Along && had[i].Keep == said[i].Keep && had[i].Level == said[i].Level && had[i].Elbow == said[i].Elbow && had[i].Bends.AsSpan().SequenceEqual(said[i].Bends))) return;
+        remote.Standing.Leans = said;
     }
 }

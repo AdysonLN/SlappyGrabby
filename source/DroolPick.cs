@@ -22,7 +22,7 @@ public sealed partial class Plugin {
     private Vector3 DroolRestOf(nint actor, bool tongue) {
         if(phoneCrowd.Of(actor) is { Face: not null } one) return one.DripsFrom(tongue);   // (one in your shot: their own)
         if(!MineFor(actor) && StyleFor(actor) is { } remote)
-            return tongue ? remote.FaceTongueRest : remote.FaceLipRest;
+            return tongue ? remote.Expression.FaceTongueRest : remote.Expression.FaceLipRest;
         return tongue ? config.FaceTongueRest : config.FaceLipRest;
     }
 

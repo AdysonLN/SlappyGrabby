@@ -25,7 +25,7 @@ public sealed partial class Plugin {
     private TipSettings? TipSettingsOf(nint actor) {
         if(actor == 0) return null;
         if(MineFor(actor)) return TipSettingsFrom(config);
-        return StyleFor(actor)?.Tip;
+        return StyleFor(actor)?.Soft.Tip;
     }
 
     /// <summary>Nothing about that shaft's tip was put anywhere by hand: the tip, and where the cum and the drip start off it, are
@@ -50,7 +50,7 @@ public sealed partial class Plugin {
     }
 
     internal static void ReceiveTip(RemotePlayer remote, JsonElement d) {
-        remote.Tip = null;
+        remote.Soft.Tip = null;
         if(!d.TryGetProperty("tp", out var a) || a.ValueKind != JsonValueKind.Array || a.GetArrayLength() != 21) return;
         var n = new float[21];
         for(var i = 0; i < 21; i++)
@@ -61,7 +61,7 @@ public sealed partial class Plugin {
             var v = new Vector3(x, y, z);
             return v.Length() > TipPointMost ? Vector3.Normalize(v) * TipPointMost : v;
         }
-        remote.Tip = new TipSettings(
+        remote.Soft.Tip = new TipSettings(
             n[0] > 0.5f, P(n[1], n[2], n[3]), n[4] > 0.5f, P(n[5], n[6], n[7]),
             O(n[8]), O(n[9]), O(n[10]), A(n[11]), A(n[12]),
             O(n[13]), O(n[14]), O(n[15]), A(n[16]), A(n[17]),

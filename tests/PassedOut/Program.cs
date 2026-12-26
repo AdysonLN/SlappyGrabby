@@ -222,12 +222,12 @@ internal static class Program {
         Check("...and nobody carries them the one way", !(bool)h.Call("CarryKindOk", Kind("UpsideDown"), Me.Address, Pal.Address)! && (bool)h.Call("CarryKindOk", 0, Me.Address, Pal.Address)!);
         Hears("{\"v\":1,\"h\":[],\"rpo\":[0,0.4]}");
         Frame();
-        Check("...and up again", !Out(Pal) && !Guarded(Pal) && MathF.Abs((float)Headless.Field(Remote.GetType(), "OutWave")!.GetValue(Remote)! - .4f) < 1e-4f);
+        Check("...and up again", !Out(Pal) && !Guarded(Pal) && MathF.Abs((float)Headless.PairValue(Remote, "OutWave")! - .4f) < 1e-4f);
         Hears("{\"v\":1,\"h\":[],\"rpo\":[2,1,0,10,0.2]}");
         Frame();
-        var had = Headless.Field(Remote.GetType(), "Out")!.GetValue(Remote);
+        var had = Headless.PairValue(Remote, "Out");
         Hears("{\"v\":1,\"h\":[],\"rpo\":[2,1,0,10.6,0.2]}");
-        Check("said again a little late: the same one goes on", ReferenceEquals(had, Headless.Field(Remote.GetType(), "Out")!.GetValue(Remote)));
+        Check("said again a little late: the same one goes on", ReferenceEquals(had, Headless.PairValue(Remote, "Out")));
         Headless.Around(Me);
         Frame();
         Check("...and gone: nobody's out", !Out(Pal));

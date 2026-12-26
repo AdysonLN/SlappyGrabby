@@ -21,7 +21,7 @@ public sealed partial class Plugin {
         if(leashed == 0) return null;
         if(PoseLeashLine(holder, leashed) is { } posed) return posed;   // (GPose: one put between the two there)
         if(SelfActor() is { } me && me.Address == holder) return LeashLineOf(leashed);
-        if(RemoteFor(holder) is { } remote) foreach(var line in remote.LeashLines) if(line.Actor == leashed) return line;
+        if(RemoteFor(holder) is { } remote) foreach(var line in remote.Leashes.LeashLines) if(line.Actor == leashed) return line;
         return null;
     }
 

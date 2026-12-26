@@ -480,7 +480,7 @@ public sealed partial class Plugin {
 
     private void ReceiveCleanSync(RemotePlayer remote, System.Text.Json.JsonElement d) {
         var count = d.TryGetProperty("cc", out var c) && c.NumInt32(out var n) ? n : 0;
-        if(remote.CleanCount >= 0 && count > remote.CleanCount) keptFluid.PairCleaned(remote);
-        remote.CleanCount = count;
+        if(remote.Liquids.CleanCount >= 0 && count > remote.Liquids.CleanCount) keptFluid.PairCleaned(remote);
+        remote.Liquids.CleanCount = count;
     }
 }

@@ -97,7 +97,7 @@ internal sealed partial class Reactions(ActorSettings whose, float variation) {
 
 internal sealed partial class JiggleSync {
     internal static void ReceiveReact(RemotePlayer remote, JsonElement d) =>
-        remote.React = d.TryGetProperty("jgr", out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetSingle(out var f) && float.IsFinite(f) ? Math.Clamp(f, 0f, 3f) : null;
+        remote.Jiggles.React = d.TryGetProperty("jgr", out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetSingle(out var f) && float.IsFinite(f) ? Math.Clamp(f, 0f, 3f) : null;
 
     internal static void ReactState(StringBuilder text, Settings config) { if(!SelfLalafell) text.Append(CultureInfo.InvariantCulture, $",\"jgr\":{ReactSetting(config):0.##}"); }   // (DPS off too: as the jiggle - Jiggle.cs)
 }

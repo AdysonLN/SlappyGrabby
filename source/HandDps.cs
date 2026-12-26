@@ -67,7 +67,7 @@ public sealed partial class Plugin {
         if(Pose(actor, out _) == null) return null;
         if(DrawnLalafell(actor)) return false;
         // (a pair's own, sent)
-        if(actor != (SelfActor()?.Address ?? 0) && RemoteFor(actor) is { PenisMode: { } sent }) return sent == PenisNone;
+        if(actor != (SelfActor()?.Address ?? 0) && RemoteFor(actor) is { Soft.PenisMode: { } sent }) return sent == PenisNone;
         if(SaysHasPussy(actor)) return true;   // ("I have a pussy": yours, an actor's - known before the skin's read)
         RequestSkin(actor);
         if(Skin(actor) is not { } cloud) return null;

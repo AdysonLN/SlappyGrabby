@@ -547,7 +547,7 @@ public sealed partial class Plugin {
         foreach(var remote in remotes.Values) if(remote.Owner != 0) LooseHeld(remote.Owner, remote.Hands);
         if(Client.IsGPosing) foreach(var (actor, held) in holds.Others) LooseHeld(actor, held);
         foreach(var remote in remotes.Values)
-            if(remote.Owner != 0 && ObjectAlive(remote.Owner) && Stroking(remote.Hands)) crouching.First(remote.Owner, remote.Crouch);
+            if(remote.Owner != 0 && ObjectAlive(remote.Owner) && Stroking(remote.Hands)) crouching.First(remote.Owner, remote.Crouching.Crouch);
         if(Client.IsGPosing)
             foreach(var (actor, held) in holds.Others)
                 if(Stroking(held) && ObjectAlive(actor) && crouching.GposeLevel(actor) is { } level) crouching.First(actor, level);
@@ -558,7 +558,7 @@ public sealed partial class Plugin {
     /// <summary>(The bone update, after the kisses) everybody else who's down by hand.</summary>
     private void CrouchAfterKisses() {
         crouching.ApplyYou();
-        foreach(var remote in remotes.Values) crouching.ApplyPair(remote.Owner, remote.Crouch);
+        foreach(var remote in remotes.Values) crouching.ApplyPair(remote.Owner, remote.Crouching.Crouch);
         crouching.ApplyOthers();
     }
 
@@ -568,7 +568,7 @@ public sealed partial class Plugin {
         var me = SelfActor()?.Address ?? 0;
         bellies.ApplyYou(me, config.BellyFills, dt, now);
         foreach(var remote in remotes.Values)
-            if(remote.Owner != me) bellies.ApplyPair(remote.Owner, remote.BellyFill, dt, now);
+            if(remote.Owner != me) bellies.ApplyPair(remote.Owner, remote.Body.BellyFill, dt, now);
         bellies.Finish();
     }
 }

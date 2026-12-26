@@ -66,9 +66,9 @@ public sealed partial class Plugin {
     private void ReceiveFloodSync(RemotePlayer remote, System.Text.Json.JsonElement d) {
         if(d.TryGetProperty("fd", out var fd) && fd.ValueKind == System.Text.Json.JsonValueKind.Array && fd.GetArrayLength() == 3 &&
            fd[0].NumInt32(out var count) && fd[1].NumInt32(out var hole) && fd[2].NumInt32(out var extreme)) {
-            if(remote.FloodStarts >= 0 && count > remote.FloodStarts && remoteFloods.Count < 4) remoteFloods.Enqueue((remote, Math.Clamp(hole, 0, 1), extreme != 0));
-            remote.FloodStarts = count;
-        } else if(remote.FloodStarts < 0) remote.FloodStarts = 0;
+            if(remote.Climax.FloodStarts >= 0 && count > remote.Climax.FloodStarts && remoteFloods.Count < 4) remoteFloods.Enqueue((remote, Math.Clamp(hole, 0, 1), extreme != 0));
+            remote.Climax.FloodStarts = count;
+        } else if(remote.Climax.FloodStarts < 0) remote.Climax.FloodStarts = 0;
     }
 
     /// <summary>(UI) A pair's push-out: played here, out of their hole (yours going, or another's: theirs after it's done).</summary>

@@ -102,7 +102,7 @@ public sealed partial class Plugin {
         var slot = facing ? 2 : side < 0 ? 0 : side;
         var mine = HoldNudge(slot, NudgeKind(who, facing));
         var real = PairOfCopy(who) is var r and not 0 ? r : who;
-        if(RemoteFor(real) is { HoldNudges: { Length: 6 } theirs } remote && remote.HoldNudgeAt > holdNudgeAt) {
+        if(RemoteFor(real) is { Holding.HoldNudges: { Length: 6 } theirs } remote && remote.Holding.HoldNudgeAt > holdNudgeAt) {
             // (theirs for you: in their other hand to yours - you on their left, they're on your right)
             var theirSlot = facing ? 2 : 1 - slot;
             var v = new Vector3(theirs[theirSlot * 2], 0, theirs[theirSlot * 2 + 1]);
@@ -138,11 +138,11 @@ public sealed partial class Plugin {
 
     internal static void ReceiveHoldNudge(RemotePlayer remote, System.Text.Json.JsonElement d) {
         // (an older version sends them as "hn": seven numbers there - the hands' "no" is names)
-        if(!(d.TryGetProperty("hnd", out var list) || d.TryGetProperty("hn", out list)) || list.ValueKind != System.Text.Json.JsonValueKind.Array || list.GetArrayLength() != 7 || list[0].ValueKind != System.Text.Json.JsonValueKind.Number) { remote.HoldNudges = null; remote.HoldNudgeAt = 0; return; }
+        if(!(d.TryGetProperty("hnd", out var list) || d.TryGetProperty("hn", out list)) || list.ValueKind != System.Text.Json.JsonValueKind.Array || list.GetArrayLength() != 7 || list[0].ValueKind != System.Text.Json.JsonValueKind.Number) { remote.Holding.HoldNudges = null; remote.Holding.HoldNudgeAt = 0; return; }
         var v = new float[6];
         for(var i = 0; i < 6; i++) v[i] = list[i].ValueKind == System.Text.Json.JsonValueKind.Number && list[i].TryGetSingle(out var f) && float.IsFinite(f) ? Math.Clamp(f, -2f, 2f) : 0f;
-        remote.HoldNudges = v;
-        remote.HoldNudgeAt = list[6].ValueKind == System.Text.Json.JsonValueKind.Number && list[6].TryGetDouble(out var t) && double.IsFinite(t) ? remote.PickedAt("hnd", t) : 0;
+        remote.Holding.HoldNudges = v;
+        remote.Holding.HoldNudgeAt = list[6].ValueKind == System.Text.Json.JsonValueKind.Number && list[6].TryGetDouble(out var t) && double.IsFinite(t) ? remote.Holding.PickedAt("hnd", t) : 0;
     }
 
     // ---- the two hands: who each holds (yours on theirs, or theirs on yours)
@@ -244,15 +244,15 @@ public sealed partial class Plugin {
     /// (and take theirs in the hand toward who you let go of); if you hold hands with that one, theirs is yours now.</summary>
     private void ReceiveHoldChain(RemotePlayer remote, System.Text.Json.JsonElement d) {
         var count = d.TryGetProperty("hswn", out var n) && n.ValueKind == System.Text.Json.JsonValueKind.Number && n.TryGetInt32(out var c) ? c : 0;
-        var was = remote.HoldChainCount;
-        remote.HoldChainCount = count;
+        var was = remote.Holding.HoldChainCount;
+        remote.Holding.HoldChainCount = count;
         if(was < 0 || count <= was || !d.TryGetProperty("hsw", out var to) || to.ValueKind != System.Text.Json.JsonValueKind.String) return;
         var swapper = remote.Owner;
         if(swapper == 0 || !byIdent.TryGetValue(to.GetString() ?? string.Empty, out var swapped) || swapped == 0 || SelfActor() is not { } me) return;
         // (three a second: more than anyone clicks, and each takes seconds to walk - not a stream of them)
         var now = DateTime.UtcNow;
-        if((now - remote.HoldSwapsFrom).TotalSeconds >= 1) (remote.HoldSwapsFrom, remote.HoldSwaps) = (now, 0);
-        if(++remote.HoldSwaps > 3) return;
+        if((now - remote.Holding.HoldSwapsFrom).TotalSeconds >= 1) (remote.Holding.HoldSwapsFrom, remote.Holding.HoldSwaps) = (now, 0);
+        if(++remote.Holding.HoldSwaps > 3) return;
         var swapperReal = PairOfCopy(swapper) is var sr and not 0 ? sr : swapper;
         Log.Trace("hands", $"{Who(swapper)} swaps places with {(swapped == me.Address ? "you" : NameOf(swapped))} (a chain)");
         if(swapped == me.Address) {

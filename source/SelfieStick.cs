@@ -148,7 +148,7 @@ public sealed partial class Plugin {
 
     /// <summary>This one's stick, from its grip to its far end (their body's frame) - null: no stick.</summary>
     private Vector3? StickVecOf(nint actor) =>
-        SelfActor() is { } me && me.Address == actor ? (phoneUp && SelfieStickOn ? myStickVec : null) : RemoteFor(actor)?.PhoneStick;
+        SelfActor() is { } me && me.Address == actor ? (phoneUp && SelfieStickOn ? myStickVec : null) : RemoteFor(actor)?.Phone.PhoneStick;
 
     /// <summary>The stick's look: its grip the phone case's colour.</summary>
     internal static string StickLookOf(string phoneLook) => LookKey(StickType, "silver", HandlePart(phoneLook));

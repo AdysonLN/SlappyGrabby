@@ -153,11 +153,11 @@ public sealed partial class Plugin {
             ReceivePenisSoft(style, d);
             ReceiveLips(style, d);
             // (yours, not settings: not theirs)
-            style.BellyFill = 0f;
-            style.PenisSoftNow = null;
-            style.PenisHeldSoft = false;
-            style.PenisHardCount = 0;
-            style.PenisHardSeen = -1;
+            style.Body.BellyFill = 0f;
+            style.Soft.PenisSoftNow = null;
+            style.Soft.PenisHeldSoft = false;
+            style.Soft.PenisHardCount = 0;
+            style.Soft.PenisHardSeen = -1;
             actorSettings.SetStyle(actor, style, mirror ? json : null);
             return true;
         } catch(Exception ex) { Log.Warning($"[gpose settings] {Who(actor)}: {ex}"); return false; }

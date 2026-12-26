@@ -251,11 +251,11 @@ internal sealed partial class Holds {
         foreach(var remote in remotes.Values) {
             // (their arm isn't here either. All of it together: a leash whose holder is nobody is read as somebody's.
             // UpdateRemotes puts it all back, once they are)
-            if(Gone(remote.Owner)) { remote.Hands.Clear(); remote.LeashLines = new(); remote.Owner = 0; continue; }
+            if(Gone(remote.Owner)) { remote.Hands.Clear(); remote.Leashes.LeashLines = new(); remote.Owner = 0; continue; }
             Drop(remote.Hands);
             var lost = false;
-            foreach(var line in remote.LeashLines) lost |= Gone(line.Actor);
-            if(lost) remote.LeashLines = remote.LeashLines.FindAll(static line => line.Actor == 0 || Presence.Has(line.Actor));
+            foreach(var line in remote.Leashes.LeashLines) lost |= Gone(line.Actor);
+            if(lost) remote.Leashes.LeashLines = remote.Leashes.LeashLines.FindAll(static line => line.Actor == 0 || Presence.Has(line.Actor));
         }
         foreach(var set in gposeHands.Values) Drop(set);
         using var lent3 = Spare.List(partners.Keys, out var now3);

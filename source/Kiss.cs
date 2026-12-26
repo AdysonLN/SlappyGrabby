@@ -323,11 +323,11 @@ public sealed partial class Plugin {
             if(RemoteFor(mineNow.Actor) is not { } theirs) {
                 // (a player you've heard nothing of yet, or nothing any more: not a yes either)
                 if(!IsPlayer(mineNow.Actor) || LocalOne(mineNow.Actor) || StrangersTest || Client.IsGPosing) (all ??= new()).Add(new(kisser, mineNow.Actor, mineNow.Vertex, kissTilt, KissHow));
-            } else if(theirs.KissDenies.Contains(mine)) {
+            } else if(theirs.Kiss.KissDenies.Contains(mine)) {
                 kissNoFrom[theirs.Uid] = now.AddSeconds(20);
                 kissMine = null; kissLocked = false; kissByButton = false; kissTilt = default; kissTimedOn = 0; lipKissOn = false;
                 Say($"[Slappy & Grabby] {NameOf(mineNow.Actor)} said no to the kiss.");
-            } else if(theirs.KissAccepts.Contains(mine)) (all ??= new()).Add(new(kisser, mineNow.Actor, mineNow.Vertex, kissTilt, KissHow));
+            } else if(theirs.Kiss.KissAccepts.Contains(mine)) (all ??= new()).Add(new(kisser, mineNow.Actor, mineNow.Vertex, kissTilt, KissHow));
         }
         // (your actors' own kisses - Actor Hands: on you, on each other, on anyone who isn't a pair; your screen only)
         foreach(var a in actorsShown) {
@@ -337,9 +337,9 @@ public sealed partial class Plugin {
             (all ??= new()).Add(new(a.Address, theirKiss.Actor, theirKiss.Vertex, a.KissTilt, KissHow));
         }
         foreach(var remote in remotes.Values) {
-            if(remote.Owner == 0 || remote.KissTo.Length == 0 || (remote.KissVertex < 0 && remote.KissVertex != KissLipsVertex) || DrawnLalafell(remote.Owner)) continue;
+            if(remote.Owner == 0 || remote.Kiss.KissTo.Length == 0 || (remote.Kiss.KissVertex < 0 && remote.Kiss.KissVertex != KissLipsVertex) || DrawnLalafell(remote.Owner)) continue;
             nint whom;
-            if(remote.KissTo == mine) {
+            if(remote.Kiss.KissTo == mine) {
                 if(SelfLalafell || KissOff(remote.Uid) || PassedOut.Is(self.Address)) continue;
                 // (asked first - unless they're one you always allow, or you said yes a little while ago)
                 if(!KissAccepted(remote.Uid)) {
@@ -349,13 +349,13 @@ public sealed partial class Plugin {
                 if(kissOnce.ContainsKey(remote.Uid)) kissOnce[remote.Uid] = now.AddMinutes(10);   // (a "once": good for as long as the kisses keep coming)
                 whom = self.Address;
             } else {
-                if(!byIdent.TryGetValue(remote.KissTo, out whom) || whom == 0 || whom == remote.Owner || DrawnLalafell(whom)) continue;
+                if(!byIdent.TryGetValue(remote.Kiss.KissTo, out whom) || whom == 0 || whom == remote.Owner || DrawnLalafell(whom)) continue;
                 // (someone else kissed: only if that one's said yes - a pair of yours; anyone else: not known, not shown)
-                if(RemoteFor(whom) is not { } other || PassedOut.Is(whom) || IdentOf(remote.Owner) is not { Length: > 0 } from || !other.KissAccepts.Contains(from)) continue;
+                if(RemoteFor(whom) is not { } other || PassedOut.Is(whom) || IdentOf(remote.Owner) is not { Length: > 0 } from || !other.Kiss.KissAccepts.Contains(from)) continue;
             }
             // (both far off - past 16 m from the camera, not you nor anyone near you: not shown, eased off)
             if(whom != self.Address && FarFromCamera(remote.Owner, KissShownWithin) && FarFromCamera(whom, KissShownWithin)) continue;
-            (all ??= new()).Add(new(remote.Owner, whom, remote.KissVertex, remote.KissTilt, remote.KissSounds));
+            (all ??= new()).Add(new(remote.Owner, whom, remote.Kiss.KissVertex, remote.Kiss.KissTilt, remote.Kiss.KissSounds));
         }
         // (the question stays up a little after their lips have gone - a quick peck is still asked about)
         if(asking.Length > 0) { kissAsking = asking; kissAskTill = now.AddSeconds(15); }
@@ -402,7 +402,7 @@ public sealed partial class Plugin {
         var now = DateTime.UtcNow;
         List<string>? yes = null, no = null;
         foreach(var remote in remotes.Values) {
-            if(remote.Owner == 0 || remote.KissTo != mine || mine.Length == 0 || IdentOf(remote.Owner) is not { Length: > 0 } ident) continue;
+            if(remote.Owner == 0 || remote.Kiss.KissTo != mine || mine.Length == 0 || IdentOf(remote.Owner) is not { Length: > 0 } ident) continue;
             if(KissAccepted(remote.Uid) && !KissOff(remote.Uid) && !SelfLalafell) (yes ??= new()).Add(ident);
             else if(KissOff(remote.Uid) || PassedOut.Me || kissDenied.TryGetValue(remote.Uid, out var until) && until > now) (no ??= new()).Add(ident);
         }
@@ -419,24 +419,24 @@ public sealed partial class Plugin {
         (kissMine is { } k && IdentOf(k.Actor) is { Length: > 0 } ident ? $",\"ks\":[\"{ident}\",{k.Vertex},{(int)MathF.Round(kissTilt.X)},{(int)MathF.Round(kissTilt.Y)},{KissHow}]" : string.Empty) + KissConsentState();
 
     private void ReceiveKiss(RemotePlayer remote, JsonElement d) {
-        remote.KissTo = string.Empty;
-        remote.KissVertex = -1;
-        remote.KissTilt = default;
-        remote.KissSounds = 0;
-        remote.KissAccepts.Clear();
-        remote.KissDenies.Clear();
-        foreach(var (key, into) in new[] { ("kyk", remote.KissAccepts), ("kyn", remote.KissDenies) })
+        remote.Kiss.KissTo = string.Empty;
+        remote.Kiss.KissVertex = -1;
+        remote.Kiss.KissTilt = default;
+        remote.Kiss.KissSounds = 0;
+        remote.Kiss.KissAccepts.Clear();
+        remote.Kiss.KissDenies.Clear();
+        foreach(var (key, into) in new[] { ("kyk", remote.Kiss.KissAccepts), ("kyn", remote.Kiss.KissDenies) })
             if(d.TryGetProperty(key, out var list) && list.ValueKind == JsonValueKind.Array)
                 foreach(var one in list.EnumerateArray())
                     if(one.ValueKind == JsonValueKind.String && one.GetString() is { Length: > 0 and <= 96 } who && into.Count < 8) into.Add(who);
         if(d.TryGetProperty("ks", out var ks) && ks.ValueKind == JsonValueKind.Array && ks.GetArrayLength() is 2 or 4 or 5 &&
            ks[0].ValueKind == JsonValueKind.String && ks[0].GetString() is { Length: > 0 and <= 96 } to &&
            ks[1].ValueKind == JsonValueKind.Number && ks[1].NumInt32(out var vertex) && (vertex >= 0 || vertex == KissLipsVertex) && vertex < 1000000) {
-            remote.KissTo = to;
-            remote.KissVertex = vertex;
-            if(ks.GetArrayLength() == 5 && ks[4].ValueKind == JsonValueKind.Number && ks[4].NumInt32(out var sounds)) remote.KissSounds = Math.Clamp(sounds & 15, 0, KissPacks.Length) | (sounds & 16);
+            remote.Kiss.KissTo = to;
+            remote.Kiss.KissVertex = vertex;
+            if(ks.GetArrayLength() == 5 && ks[4].ValueKind == JsonValueKind.Number && ks[4].NumInt32(out var sounds)) remote.Kiss.KissSounds = Math.Clamp(sounds & 15, 0, KissPacks.Length) | (sounds & 16);
             if(ks.GetArrayLength() >= 4 && ks[2].NumSingle(out var tx) && ks[3].NumSingle(out var ty) && float.IsFinite(tx) && float.IsFinite(ty))
-                remote.KissTilt = new Vector2(Math.Clamp(tx, -24f, 24f), Math.Clamp(ty, -15f, 15f));
+                remote.Kiss.KissTilt = new Vector2(Math.Clamp(tx, -24f, 24f), Math.Clamp(ty, -15f, 15f));
         }
     }
 
@@ -622,7 +622,7 @@ public sealed partial class Plugin {
     /// <summary>Their legs take part in a kiss on their lips: their own setting - yours for yourself, a pair's as sent;
     /// anyone else (an NPC): as you have it.</summary>
     private bool KissCrouchOf(nint actor) => !GposeNoCrouch && (
-        SelfActor() is { } me && me.Address == actor ? config.KissCrouch : RemoteFor(actor) is { } remote ? remote.KissCrouch : config.KissCrouch);
+        SelfActor() is { } me && me.Address == actor ? config.KissCrouch : RemoteFor(actor) is { } remote ? remote.Kiss.KissCrouch : config.KissCrouch);
 
     /// <summary>(The GPose window's Grab & Kiss) the legs take them down to reach - off: nobody crouches or kneels there.</summary>
     internal bool gposeCrouch;
@@ -710,7 +710,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Where they clicked their own lips, off where they are: theirs as sent, yours as set. Zero: they didn't.</summary>
-    private Vector3 LipsClicked(nint actor) => MineFor(actor) ? (config.LipsOffsetSet ? config.LipsOffset : Vector3.Zero) : StyleFor(actor) is { LipsOffset: { } theirs } ? theirs : Vector3.Zero;
+    private Vector3 LipsClicked(nint actor) => MineFor(actor) ? (config.LipsOffsetSet ? config.LipsOffset : Vector3.Zero) : StyleFor(actor) is { Kiss.LipsOffset: { } theirs } ? theirs : Vector3.Zero;
 
     // ---------------------------------------------------------------- your lips, clicked
 
@@ -791,11 +791,11 @@ public sealed partial class Plugin {
         ? FormattableString.Invariant($",\"lpo\":[{config.LipsOffset.X:0.####},{config.LipsOffset.Y:0.####},{config.LipsOffset.Z:0.####}]") : string.Empty;
 
     internal static void ReceiveLips(RemotePlayer remote, JsonElement d) {
-        remote.LipsOffset = null;
+        remote.Kiss.LipsOffset = null;
         if(!d.TryGetProperty("lpo", out var l) || l.ValueKind != JsonValueKind.Array || l.GetArrayLength() != 3) return;
         if(!l[0].NumSingle(out var x) || !l[1].NumSingle(out var y) || !l[2].NumSingle(out var z) || !float.IsFinite(x + y + z)) return;
         var v = new Vector3(x, y, z);
-        remote.LipsOffset = v.Length() > 0.06f ? Vector3.Normalize(v) * 0.06f : v;
+        remote.Kiss.LipsOffset = v.Length() > 0.06f ? Vector3.Normalize(v) * 0.06f : v;
     }
 
     /// <summary>What's been turned and moved, kept track of (so it isn't added twice to a pose the game doesn't make

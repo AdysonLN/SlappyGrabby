@@ -49,7 +49,7 @@ internal static class Program {
 
     private static object? Of(object it, string field) => Headless.Field(it.GetType(), field)!.GetValue(it);
     private static nint Owner(object remote) => (nint)Of(remote, "Owner")!;
-    private static int Leashes(object remote) => ((ICollection)Of(remote, "LeashLines")!).Count;
+    private static int Leashes(object remote) => ((ICollection)Headless.PairValue(remote, "LeashLines")!).Count;
     private static object?[] Hands(object remote) => Headless.HandItems(remote).Cast<object?>().ToArray();
     private static int Count(Headless h, string field) => ((ICollection)h.Get(field)!).Count;
     private static bool Empty(Headless h, string queue) => (bool)h.Get(queue)!.GetType().GetProperty("IsEmpty")!.GetValue(h.Get(queue))!;

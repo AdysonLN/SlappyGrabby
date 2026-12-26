@@ -75,7 +75,7 @@ public sealed partial class Plugin {
     private nint RpHitsWhom(RpItem item, out TumbleRun.Met? met) {
         met = null; var said = item.Tells.Hits ?? string.Empty;
         if(said.Length <= TumbleWords.Hit || !TumbleWords.ReadHit(said.AsSpan(0, TumbleWords.Hit), out var how) || !byIdent.TryGetValue(said[TumbleWords.Hit..], out var who) || !ObjectAlive(who)) return 0;
-        if(SelfActor() is { } me && me.Address == who ? !PairTouchAllowed(item.From) : RemoteFor(who) is { } them && IdentOf((nint)item.P.Owner) is { Length: > 0 } by && them.Refuses(by)) return 0;
+        if(SelfActor() is { } me && me.Address == who ? !PairTouchAllowed(item.From) : RemoteFor(who) is { } them && IdentOf((nint)item.P.Owner) is { Length: > 0 } by && them.Consent.Refuses(by)) return 0;
         met = how; return who;
     }
 

@@ -64,7 +64,7 @@ internal sealed class Tipsiness(Settings config, Dictionary<string, RemotePlayer
         (still, swims) = (here.Pvp || here.Cutscene, here.Swims);
         said.Clear();
         if(around.Me() is not 0 and var me) Shown(me, new(config.RpTipsyBody ? mine.Drunk : 0, config.RpTipsyBody ? mine.High : 0, config.RpCaffeineBody ? caffeine.Level : 0, seed, config.RpTipsyWalk));
-        foreach(var remote in remotes.Values) if(remote.Owner != 0) Shown(remote.Owner, new(remote.Drunk, remote.High, remote.Wired, remote.TipsySeed, remote.TipsyWalks));
+        foreach(var remote in remotes.Values) if(remote.Owner != 0) Shown(remote.Owner, new(remote.Drink.Drunk, remote.Drink.High, remote.Drink.Wired, remote.Drink.TipsySeed, remote.Drink.TipsyWalks));
         // (no pair any more, and still there: it wears off them. In GPose the copies stand in: whoever they stand for is as before once it's over)
         if(!Client.IsGPosing) foreach(var (who, had) in people) if(!said.Contains(who)) Shown(who, had with { Drunk = 0, High = 0, Wired = 0 });
         List<nint>? gone = null;
@@ -134,11 +134,11 @@ internal sealed class Tipsiness(Settings config, Dictionary<string, RemotePlayer
     }
 
     internal static void Receive(RemotePlayer remote, JsonElement d) {
-        (remote.Drunk, remote.High, remote.Wired) = (0, 0, 0);
+        (remote.Drink.Drunk, remote.Drink.High, remote.Drink.Wired) = (0, 0, 0);
         if(!d.TryGetProperty("rpt", out var list) || list.ValueKind != JsonValueKind.Array || list.GetArrayLength() < 4) return;
         if(!list[0].NumSingle(out var drunk) || !list[1].NumSingle(out var high) || !list[2].NumInt32(out var seed) || !list[3].NumInt32(out var walks) || !float.IsFinite(drunk + high)) return;
-        (remote.Drunk, remote.High, remote.TipsySeed, remote.TipsyWalks) = (Math.Clamp(drunk, 0, 2), Math.Clamp(high, 0, 1), Math.Clamp(seed, 1, 60000), walks != 0);
-        if(list.GetArrayLength() > 4 && list[4].NumSingle(out var wired) && float.IsFinite(wired)) remote.Wired = Math.Clamp(wired, 0, 1);
+        (remote.Drink.Drunk, remote.Drink.High, remote.Drink.TipsySeed, remote.Drink.TipsyWalks) = (Math.Clamp(drunk, 0, 2), Math.Clamp(high, 0, 1), Math.Clamp(seed, 1, 60000), walks != 0);
+        if(list.GetArrayLength() > 4 && list[4].NumSingle(out var wired) && float.IsFinite(wired)) remote.Drink.Wired = Math.Clamp(wired, 0, 1);
     }
 
     // ---- the lids: heavier the more there is in them

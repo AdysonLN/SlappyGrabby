@@ -32,7 +32,7 @@ public sealed partial class Plugin {
     private OralSet OralSetOf(nint actor) {
         // (yours: the speeds as changed while it goes - the DPS window's rows, DpsRates.cs)
         if(MineFor(actor)) return OralMine(config);
-        if(StyleFor(actor)?.Oral is { } theirs) return theirs;
+        if(StyleFor(actor)?.Mouth.Oral is { } theirs) return theirs;
         return PairSentNone(actor) ? default : OralMine(config);
     }
 
@@ -40,7 +40,7 @@ public sealed partial class Plugin {
     /// rimjob: whose settings as OralSetOf.</summary>
     private float LickGapOf(nint actor, bool rim) {
         if(!MineFor(actor)) {
-            if(StyleFor(actor)?.LickGap is { } theirs) return rim ? theirs.Rim : theirs.Pussy;
+            if(StyleFor(actor)?.Mouth.LickGap is { } theirs) return rim ? theirs.Rim : theirs.Pussy;
             if(PairSentNone(actor) || RemoteFor(actor) != null) return 0f;
         }
         var set = SettingsFor(actor);

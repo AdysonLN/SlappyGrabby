@@ -206,10 +206,10 @@ public sealed partial class Plugin {
         foreach(var remote in remotes.Values) {
             if(remote.Owner == 0) continue;
             if(me != 0 && !PairTouchAllowed(remote.Uid)) (now ??= new()).Add((remote.Owner, me));
-            if(remote.TouchDenies.Count == 0) continue;
-            if(me != 0 && remote.Refuses(MyIdent())) (now ??= new()).Add((me, remote.Owner));
+            if(remote.Consent.TouchDenies.Count == 0) continue;
+            if(me != 0 && remote.Consent.Refuses(MyIdent())) (now ??= new()).Add((me, remote.Owner));
             foreach(var other in remotes.Values)
-                if(other != remote && other.Owner != 0 && IdentOf(other.Owner) is { Length: > 0 } theirs && remote.Refuses(theirs)) (now ??= new()).Add((other.Owner, remote.Owner));
+                if(other != remote && other.Owner != 0 && IdentOf(other.Owner) is { Length: > 0 } theirs && remote.Consent.Refuses(theirs)) (now ??= new()).Add((other.Owner, remote.Owner));
         }
         if(now == null ? shotRefused.Count > 0 : !now.SetEquals(shotRefused)) shotRefused = now ?? new();
     }

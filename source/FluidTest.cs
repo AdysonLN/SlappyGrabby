@@ -72,7 +72,7 @@ public sealed partial class Plugin {
     private FluidLook FluidLookOf(nint who) {
         if(who == (SelfActor()?.Address ?? 0)) return FluidLookFrom(SettingsFor(who));   // (yours - or, posed as an actor with its own, those)
         if(FluidActor(who)) return FluidLookFrom(SettingsFor(who));   // (an actor of yours: its own settings)
-        return RemoteFor(who)?.Fluids ?? new FluidLook();
+        return RemoteFor(who)?.Liquids.Fluids ?? new FluidLook();
     }
 
     internal static FluidLook FluidLookFrom(Settings c) {

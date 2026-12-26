@@ -1006,8 +1006,8 @@ public sealed partial class Plugin {
     private void RemoteSlapHeard(RemotePlayer remote, HandHold hold, Vector3 at) {
         if(hold.Strike.SlapGroup && hold.Side == 1) return;   // (a group slap: the left hand's sound is the one)
         var now = DateTime.UtcNow;
-        if((now - remote.SlapSoundsFrom).TotalSeconds > 1) { remote.SlapSoundsFrom = now; remote.SlapSounds = 0; }
-        if(++remote.SlapSounds > 5) return;
+        if((now - remote.Grabs.SlapSoundsFrom).TotalSeconds > 1) { remote.Grabs.SlapSoundsFrom = now; remote.Grabs.SlapSounds = 0; }
+        if(++remote.Grabs.SlapSounds > 5) return;
         SlapSound(at, remote.Owner);
     }
 
