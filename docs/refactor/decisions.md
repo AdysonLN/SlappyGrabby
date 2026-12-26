@@ -1,6 +1,6 @@
 # Decisions
 
-What was decided in the refactor, why, what was turned down, and what follows for your code. State: 2026-12-26, `main` at bbafef2. Start with [README.md](README.md).
+What was decided in the refactor, why, what was turned down, and what follows for your code. State: 2026-12-26, `main` at 3f23d2e. Start with [README.md](README.md).
 
 Everything here is on `main` unless it stands under a heading that says "planned".
 
@@ -217,7 +217,7 @@ For you:
 
 ## 6. Our own game objects
 
-Commits 6bc9518, bfb154e to 2a994e3, `OwnObjects.cs` and `OwnObjectsGame.cs`, suite `tests/OwnObjects`.
+Commits 6bc9518, bfb154e to 2a994e3, 61a405a to 3f23d2e, `OwnObjects.cs`, `OwnObjectsGame.cs` and `LooseModels.cs`, suite `tests/OwnObjects`.
 
 | Decision | Why |
 |---|---|
@@ -232,9 +232,15 @@ Commits 6bc9518, bfb154e to 2a994e3, `OwnObjects.cs` and `OwnObjectsGame.cs`, su
 | `OnceGone` waits for everybody let go of so far, not for one character | One collection can be on several stand-ins. It costs at most a moment more |
 | What is under a copy is written only on the game version it is known for (e85ac5b) | They are bare offsets. On another version they may be anything, and wrong footsteps are the smaller harm. Which version they were found on wasn't recorded, so it is the one of the day of the check, 2026.11.25.0000.0000. On it they lie inside the character's `MoveController`; what they mean there wasn't looked at again |
 
+| The phone's light goes the way a loose model does, in the tick (c1505f0) | It was destroyed at once while the windows were drawn, after a look at memory the game may have freed. It could have gone at the end of the bone update, as characters do; that was turned down for the reason it was for models |
+| `LooseModels` is a class beside `OwnObjects`, not a part of it (93bcf64) | It has to know looks, and through them props and Penumbra. The owner of what is in the world shouldn't |
+| `ObjectAt` refuses a loose model's body (86a0ab0) | It isn't an object of the game's: any virtual call on it jumps through null. A type of its own for such addresses was put off until the props are taken out (6.4), as they go round as plain numbers |
+| No locks around loose models and stand-ins (6a7d3b9) | All of it runs on the game's thread, unloading too, because `CanUnloadAsync` is false. `Presence.OnThread` stays in their place until a release has shown no line of it. The lock in `OwnCharacters` stays until that has been seen |
+| Making a model or light ends what still waits at its address (1e71ce5) | Otherwise the new one would be destroyed in the old one's place. The same rule as for characters |
+
 Known limit: characters are made in a fixed store, so somebody else's can get the same slot and the same address. That is noticed only if the slot was looked at while it was empty, which every bone update does. Another one of ours in the slot is always told apart.
 
-For you: `LooseAway` is the only way out for a loose model, `ownObjects.LetGo(own)` for a character. A stand-in is shown through `ShowStandIn`, never by setting `IsVisible`, because it can first be drawn with another's model (7744302, d0f706f).
+For you: a loose model goes when nobody asks for it any more, a character with `ownObjects.LetGo(own)`, a light with `ownObjects.LetGoOfLight`. A stand-in is shown through `ShowStandIn`, never by setting `IsVisible`, because it can first be drawn with another's model (7744302, d0f706f).
 
 ## 7. Drawing in the game's picture
 

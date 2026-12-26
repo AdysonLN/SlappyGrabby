@@ -1,6 +1,6 @@
 # Testing
 
-Describes `main` at `bbafef2`. Where this page and the code differ, the code is right.
+Describes `main` at `3f23d2e`. Where this page and the code differ, the code is right.
 
 Start with [README.md](README.md). Timings and memory numbers: [performance.md](performance.md). What to do when a suite fails after a change: [porting.md, section 7](porting.md#7-what-will-fail-a-suite-and-what-to-do).
 
@@ -19,7 +19,7 @@ Start with [README.md](README.md). Timings and memory numbers: [performance.md](
 
 ## 1. The state in short
 
-- 38 offline suites. All pass on `bbafef2`, in a Debug build with 14 warnings. Run the suites before you start.
+- 38 offline suites. All pass on `3f23d2e`, in a Debug build with 14 warnings. Run the suites before you start.
 - `tests/Garbage/garbage.txt` says that 195 steps run (`ce84dee`). The suite only fails when fewer do, so write it again whenever you add one.
 - Three builds were checked in the game, by script: `b897906`, `46ca094` and `c4f2c2b` (section 8). **Nothing after `c4f2c2b` was.**
 - No check with a second player, a real pair or an older version on the other side has been made.
@@ -155,7 +155,7 @@ What to do for each message: [porting.md, section 7](porting.md#7-what-will-fail
 | `CrashNote` | The crash note, with child processes that are killed; torn files; each error once |
 | `Gone` | Built dll. Nothing is read of people who have gone |
 | `Presence` | Who is there, on a made-up object list; by the source's text, that `Pose`, `MinionPose` and `FacePose` ask it; `ByAddress` |
-| `OwnObjects` | Built dll. Our characters and models: ended late enough, once, and only while they are ours; one that was seen gone stays gone; what a character is drawn with goes after it. The slots are made up, no character of the game's is in it |
+| `OwnObjects` | Built dll. Our characters and models: ended late enough, once, and only while they are ours; one that was seen gone stays gone; what a character is drawn with goes after it; a new model at the address of one let go of stays; the phone's light is asked of the world's list. Slots and world are made up, nothing of the game's is in it |
 | `Skeleton` | Built dll. Another skeleton at the same address is looked at anew |
 | `Hooks` | The game's function behind a hook that is still being made: nobody waits for good. `GameHook` and `RenderOrder` on a made-up game (`Game.cs`): made twice, failed and made later, given back twice or while a call is in it, none made once unloading begins, none left at the end, off one function and on another (the picture's), ours in front of Customize+ |
 | `OverlayGate` | Built dll. When we may draw in the game's picture; what trouble does; a renderer that fails, and smoke that can't be set up, on Windows' software renderer; the layers by age and rank, hidden, without a camera, with the next picture's; another swapchain or device, on made-up addresses; and by the source's text, that all who draw there ask |
@@ -212,8 +212,9 @@ What to do for each message: [porting.md, section 7](porting.md#7-what-will-fail
 
 | Command | What |
 |---|---|
-| `/slappy debug` | Logging on. Search the log for `[presence]`, `[overlay]`, `[props]`, `[hook]`, `[crash note]`, `[stop]`, `[hitch]` |
+| `/slappy debug` | Logging on. Search the log for `[presence]`, `[own]`, `[overlay]`, `[props]`, `[hook]`, `[crash note]`, `[stop]`, `[hitch]` |
 | `/slappy mark`, then Settings, Diagnostics, **Save support log** | A numbered mark, and one file with the last three sessions, without names. Works with logging off |
+| `/slappy prop dev` | Developer access. Each loose model: whose, slot, look, and when it was last asked for |
 | `/slappy step` | Names of the frame's steps |
 | `/slappy step fail <name> [seconds]` | Makes one throw: only that part may stop |
 | `/slappy perf test` | The guided timing test. Also `perf test crowd`, `perf test gpose`, `perf test props` |
@@ -357,6 +358,14 @@ Offline only or by reading, but for what section 8 has under `c4f2c2b`:
   - A copy led and let go, a teleport with a pair, the test copy, a leash: made, away, and made again at once. The new one stays.
   - A pair's copy walked into shallow water and out: its steps splash, then stop. No `[floor]` line on game version 2026.11.25.0000.0000.
   - Penumbra off and on again with an actor and a leash out.
+- Loose models and the phone's light (3.4, second half; `c1505f0`, `86a0ab0`, `5dc8fd7`, `6a7d3b9`, `1e71ce5`). Each time: no `[own]`, no `[stop] ... failed` and no `[presence] ... runs on another thread`. `[own] ... weren't in the world any more` is expected after a zone change with a light, leash or props out, and a finding at any other time:
+  - **First: the phone's light on and off twenty times** (each camera mode, the torch button, the phone put away). It goes out at once to the eye, and there are never two. If the world's list didn't hold lights after all, a new one would be made every frame and the old ones would stay.
+  - The same through a teleport, a cutscene, GPose in and out and a logout. After a zone change with the camera up it comes back on.
+  - Unloaded with the light on and with the camera up: gone, no crash, none comes back.
+  - Props, a leash and an actor on it, all put away, then `/slappy prop dev`: is what is left "you, slot 0", and is that leash in your hands? Put it away too: nothing left.
+  - A leash in a colour of its own on an actor, another one carried and put away, the actor removed: the leash in your hands has the first one's look.
+  - Liquid on somebody who is then drawn as a Lalafell, and your own leash put away: gone at once.
+  - An hour of play with props, a leash and the light, through zone changes. The frame time with the light on, beside the build before.
 - A hand DPS keeps its hand (#116; `441286c`, `6976d59`):
   - **First: a hand DPS into the right hand,** then grab and let go with the left ten times, another part and the same shaft: the right one strokes on without a jump. The hand lock on, a grab, off: the same.
   - The right button held on a butt, from near and from a few metres off: the normal grab, no hand, no walking over, and the ghost hand shown is the left. A click: a slap at once, no hand. Both cheeks: no hand.

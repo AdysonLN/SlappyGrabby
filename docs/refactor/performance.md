@@ -505,6 +505,7 @@ None of these was timed in the game against the build before it.
 - `FrameSteps`: each step has a guard and a note in the crash file.
 - `Overlay` (3.3): the swapchain's and the context's address are compared every frame once the hooks are there. While something is shown the
   camera is looked up once more, and each fresh frame is copied with it.
+- The phone's light (c1505f0): while it is on, the list of all that is in the world is walked once a frame to see that it is still there.
 - Hits by the body as drawn (bca6342, PR 110): bones of everybody a shot could land on are asked for in every frame of it. The pull
   request's author measured .03 ms for two people; not measured here.
 - Stand-ins are looked at .6 s after they are drawn at the earliest (7744302, d0f706f), so with loose models off, phone, toys and leashes

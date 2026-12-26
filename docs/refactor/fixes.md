@@ -1,6 +1,6 @@
 # Fixes and improvements
 
-What the refactor fixed, improved, changed and removed, as of `main` at `bbafef2`: stages 0 and 1, the steps of stage 2, what was fixed since, and steps 3.1, 3.2, 3.3, the first half of 3.4, and 3.5. Start with [README.md](README.md). The full list of game checks still owed is in [testing.md](testing.md#9-not-checked-in-the-game-yet).
+What the refactor fixed, improved, changed and removed, as of `main` at `3f23d2e`: stages 0 and 1, the steps of stage 2, what was fixed since, and steps 3.1 to 3.5. Start with [README.md](README.md). The full list of game checks still owed is in [testing.md](testing.md#9-not-checked-in-the-game-yet).
 
 What Slappy (`e81d70f`) and upstream 0.1.1885 (`4787f92`) brought themselves is not listed here.
 
@@ -109,6 +109,8 @@ Two more were made and fixed within this step, so no earlier build has them: a h
 - **Fix:** `6bc9518`. One way out, `LooseAway` into `RetiredModels` (`OwnObjects.cs`): hidden in the same tick, destroyed 0.3 s later, once loading has ended or 6 s have passed, and only if the world still lists the model. While unloading they go at once.
 - **Sure:** Test: OwnObjects. Game 2: 682 colour changes of props in 45 s with 2 loose models at most, 40 props taken and dropped at once, 10 reloads. Nothing was left over and nothing crashed. Toy colours, a zone change and a logout were not tried.
 
+**Another one at the same address** (`1e71ce5`). If the game freed a model that had been let go of, and the next one of ours was made at its address before the tick looked, the new one was destroyed 0.3 s later while in use. Making one now ends what waits there. Found by reading, never seen in the game. Test: OwnObjects, for the bookkeeping.
+
 ### Our slot taken by somebody else's object
 
 - **Seen:** possibly another plugin's actor hidden, posed or deleted by us.
@@ -181,6 +183,7 @@ The thumb's tip bending the wrong way on skin (#97) had got lost in an earlier m
 | A removed actor or leash could be drawn without its files for its last 0.3 s | The same: its collection went first | The same | `52bb42f` | Reading, never seen |
 | One of ours that had gone could count as there again when another was made in its slot | Each feature compared slot and address by itself, and the next one there has the same address | An `Own` that was seen gone stays gone | `c298b00` | Test: OwnObjects |
 | What is under a copy was written to bare offsets in the game's memory, whether the copy was there or not and on any game version | Nothing was asked | Only while the copy is there, and only on the version it is known for. On another: one `[floor]` line in the log | `e85ac5b` | Reading. Not tried in the game |
+| Possibly a crash as liquid on somebody is dropped because they are drawn as a Lalafell now | The loose model it was on was taken for an object of the game's. Behind its address is a skeleton and nothing else | `ObjectAt` refuses such a body and logs who asked. Hiding asks its owner (`HideNow`) | `86a0ab0` | Reading. That place itself only read a field, which was right |
 
 ## Skeletons and state kept by address
 
@@ -220,6 +223,7 @@ Game 2: cup, glass, rose, mug and cigarette were out, in hands and changing colo
 | Seen | Cause | Fix | Commit | Sure |
 |---|---|---|---|---|
 | The phone's light stayed off until a reload after one error | A flag that nothing cleared | Tried again after 5 s, doubling to 60 s. A light that failed is taken away first, so no second one is left | `f7bae56` | Reading |
+| Possibly a crash as the phone's light goes out, or after a zone change with it on | It was destroyed at once, in the middle of drawing the windows. Whether it was still a light was read from its own memory, which the game may have freed | The world's list is asked, also before each time it is moved. Then it goes as a loose model does: hidden, destroyed 0.3 s later. At once only when unloading, together with the loose models | `c1505f0` | The fault: Reading, no crash was traced to it. Test: OwnObjects, for the asking on a made-up world. Not tried in the game |
 | An error in a held face stopped the phone, actors, test copy, crowd list, auto align and movement | All six ran first in `UpdatePhone` | Each is a frame step of its own, in the same order | `82af79b` | Test: FrameSteps (the order) |
 | An optional way of aiming the eyes at the phone crashed the game for some characters. It was off for everyone | The game's own look-at, used through a hook | Removed. The eyes are turned by `LookEyesAt`, as before | `fca19c7` | Test: StopAll. Reading |
 
@@ -232,6 +236,7 @@ Game 2: cup, glass, rose, mug and cigarette were out, in hands and changing colo
 | Walking with a pair was off until a reload after one error | The hook on the game's movement was switched off | Only our part is left out, for 5 s, doubling to 60 s. The game's own movement goes on. The settings say so meanwhile | `102aab8` | Reading |
 | One failing part took out walking with a pair and up to five others, GPose's among them | Six parts were called at the start of the step `walk with pair` | Each is a step of its own, same place, same order: `hold pose`, `hold hands window`, `parked hands`, `slap back`, `gpose`, `late hands` | `9f80e9f` | Test: FrameSteps (the order) |
 | A leash couldn't be put on your own actor or test copy | They are players to the game, so they were refused as strangers | Allowed without a question. Pairs are told no more than with an NPC on the leash. The leash half of PR #62 by fakegoober | `4daedb1` | Test: Contracts (`OwnActor.cs`). Game 5: on the test copy, by command, twice |
+| A leash that came back into your hands, because who was on it had gone, had the look of the one carried last | Only the carrying was switched on, not whose look | It is the same leash, with its own look | `5dc8fd7` | Reading. Not tried in the game |
 
 ## Fights
 
@@ -442,7 +447,7 @@ Kept on purpose, though it looks unused: the flip camera, the remote phone in ha
 
 | What | What is known |
 |---|---|
-| After props, a leash and an actor are put away, one entry stays in the list of loose models (`loose`, `RpWeapon.cs`) | On `c4f2c2b`, 2 of 2 runs, five seconds after. Gone on reload. Whether anything of it is to be seen wasn't looked at. By reading, an entry goes 0.3 s after the last call that wants it, so something still asks for it each frame; what, isn't known (planned, 3.4) |
+| After props, a leash and an actor are put away, one entry stays in the list of loose models (`loose`, `LooseModels.cs`) | On `c4f2c2b`, 2 of 2 runs, five seconds after. Gone on reload. Probably meant, by reading: the actor was still on your leash, so the leash goes back into your hands and is drawn there. Not confirmed. `/slappy prop dev` lists each entry since `ba7f3e2`: it should say "you, slot 0", and be gone once that leash is put away. Anything else is a bug |
 | A forearm dragged back on somebody else can jerk by 16 to 22 mm in one frame | On `c4f2c2b`, at about 27 fps, in some runs. Slappy's own build does it too (17.7 mm), so it is the arm's, not the refactor's. At 29 fps it didn't show in 6 runs |
 | `j_te_l` jumps 23 to 26 cm in one frame as the phone is taken out or put away | From the log, twice. By reading it is meant, and nothing was changed: [decisions.md, 2.3](decisions.md#23-phone-features). It stays here until somebody has seen in the game that arm and view cut in the same frame. If they don't, it is a bug |
 | The first look put on an actor holds a frame up for 121 to 214 ms | On `46ca094` 214 ms, 97 of it compiling, and 98 ms more 0.3 s later. It was first put down to the phone, wrongly: that build's step `phone` also ran the actors, the log names the actor's look given to Penumbra 2 ms before the step's end, and the phone came out only two minutes later. On `c4f2c2b` the step `actors kept` took 121 ms, 1 of it compiling, so compiling isn't all of it. Later looks were mostly under the 40 ms that are logged. The calls go to Penumbra and Glamourer (`UpdateActorLook`, `Actors.cs`); which one takes the time isn't measured. Next: time them apart |
@@ -482,8 +487,8 @@ What the placed arm can't do is listed in [decisions.md, 2.1](decisions.md#21-ap
 - Even with it on, a few maps are dropped late on purpose: `kissStances`, `leanBodies`, `oralLegs`, `oralRuns`, `leans`, `gposeCrouchLevels`, `gposeStanceMoved`, `ropes`, `balloons`, `balloonAway`. The full list with reasons: `tests/Structure/byaddress.txt`.
 - An object of somebody else's made in our slot between two looks has the same address and isn't noticed.
 - Penumbra's harmless "no cache exists" can still come when a collection is made and deleted within one tick while no character of ours is going: as the plugin unloads, or when a clone of you is made again in that tick. By reading.
-- If the game takes over 2 s to run our last job while unloading, loose models and temporary Penumbra files stay until the next load.
-- The phone's light is destroyed at once, without a look at the world's list (planned, 3.4).
+- If the game takes over 2 s to run our last job while unloading, loose models, the phone's light and temporary Penumbra files stay until the next load, and the log says `couldn't be taken away`. By reading that can't happen while `CanUnloadAsync` is false: the job then runs at once.
+- Some files of the liquids and the leash read a loose model's `DrawObject` by a cast of their own. `ObjectAt` can't refuse that (planned, 6.2 and 6.4).
 - Without Penumbra, two people of one name are still mixed up in GPose.
 - While `carry: pose` rests, who counts as carried stays the last known.
 
@@ -509,7 +514,7 @@ What the placed arm can't do is listed in [decisions.md, 2.1](decisions.md#21-ap
 
 ### Planned, not done
 
-Of stages 3 to 7 only 3.1, 3.2, 3.3, the characters of 3.4, and 3.5 are on `main`. Of the faults found by reading, these wait there: the arm's own work on the thread pool, which unloading doesn't wait for (`ArmWork`, stage 4), a check for numbers gone wrong in the shared bone writers (3.6), and skins and models asked for over several frames in a crowd (3.7). The stages are described in `architecture.md`.
+Of stages 3 to 7 only 3.1 to 3.5 are on `main`. Of the faults found by reading, these wait there: the arm's own work on the thread pool, which unloading doesn't wait for (`ArmWork`, stage 4), a check for numbers gone wrong in the shared bone writers (3.6), and skins and models asked for over several frames in a crowd (3.7). The stages are described in `architecture.md`.
 
 ## Every other commit
 
@@ -518,11 +523,12 @@ These change no behaviour. They are listed so that every commit of the refactor 
 | Kind | Commits |
 |---|---|
 | Step for the merge only | `c09b662`. The helpers `4fac0c4` and `b407c4a` and the merges `183b102`, `8755657` and `7997df4` are merge commits |
-| Moved or renamed | `9029b76` (`PackFolder.cs`), `860ce2c` and `f5d67a1` (`Plugin.cs` apart), `69ac20e` (`ShaftCollide.cs` is `SoftLog.cs`), `ef94366` (`WrapPi`), `d5d6948` (position and rotation hooks), `7e7d97e` (heartbeat's pace), `20771e8` (`Migrations`), `685a63e` (who's who), `28b6c3a` (`SharedClimax`), `620b76e` (`GameHooks`, `RenderOrder`), `56d9357` (`HandForTheirs`, out of `TryPlanHands`), `e7d8442` (`SoundEngine`, `SoundOutput`'s parts, `SoundClips`, `SoundReverb`, `AudioSessions`), `0ba9726` (`Overlay`, `NativeGhostGpu`), `bfb154e` (`OwnObjects`) |
-| A new way inside, nothing meant to be seen | `53d648c` (the slots of `Overlay`) |
+| Moved or renamed | `9029b76` (`PackFolder.cs`), `860ce2c` and `f5d67a1` (`Plugin.cs` apart), `69ac20e` (`ShaftCollide.cs` is `SoftLog.cs`), `ef94366` (`WrapPi`), `d5d6948` (position and rotation hooks), `7e7d97e` (heartbeat's pace), `20771e8` (`Migrations`), `685a63e` (who's who), `28b6c3a` (`SharedClimax`), `620b76e` (`GameHooks`, `RenderOrder`), `56d9357` (`HandForTheirs`, out of `TryPlanHands`), `e7d8442` (`SoundEngine`, `SoundOutput`'s parts, `SoundClips`, `SoundReverb`, `AudioSessions`), `0ba9726` (`Overlay`, `NativeGhostGpu`), `bfb154e` (`OwnObjects`), `61a405a` and `93bcf64` (`LooseModels`) |
+| A new way inside, nothing meant to be seen | `53d648c` (the slots of `Overlay`), `6a7d3b9` (no locks around loose models and stand-ins), `11a650a` (`Own.MadeAt` out) |
+| Log and tests | `ba7f3e2` (`/slappy prop dev`), `3ee52a7` (loose models and lights counted by `Structure`) |
 | Put right before anybody used it | `205c700` (`SoundClips.Known` didn't know clips read when asked for), `4578582` (hooks made again on another device kept the last one's drawing; a renderer still being made at that moment was waited for in the frame) |
 | Access and names only | `88ee0a3` (internal in place of private), `9992aa7` (`Globals.cs`) |
-| Comments only | `26851cd` |
+| Comments only | `26851cd`, `3f23d2e` (unloading is on the game's thread; the messages of `c1505f0` and `6a7d3b9` say otherwise, and are wrong there) |
 | Follow-up without a change in behaviour | `8a68b4d` (a wrong reason taken out of `StopAll`), `bc65ca7` (rows of `StopAll` that `ByAddress` made needless) |
 | Tests and checks | `cd2f2c2`, `c6037b1` (Structure, `run.ps1`), `b9bfdbd`, `691513d` (Contracts), `3b428c4` (Gone), `dc3782b` (address-keyed fields), `002d72f`, `bffbd96` (Garbage), `c4f2c2b` (a race in a FilesAhead check that failed once in a while), `701df35` (Garbage counts 194 parts; 187 was written down, so up to seven could have dropped out unseen), `ce84dee` (195, with the support log's step), `2a994e3` (Structure: who makes and deletes characters) |
 | Limits in `tests/Structure/limits.txt` | `5f49583`, `7888df2`, `2960f60`, `2e71d38`, `e084251`, `7628086`, `72ed3ec`, `8c50a04`, `7c9a68b`, `8d60f98`, `39f1389`, `0015eae` (up by one, for the statuses), `19ae5eb` (partial files up by one, for the support log), `73b73be` |

@@ -2,7 +2,7 @@
 
 For a contributor, or their agent, who has a branch or a habit from before the refactor.
 
-Describes `main` at `bbafef2`. Where this page and the code differ, the code is right.
+Describes `main` at `3f23d2e`. Where this page and the code differ, the code is right.
 
 Start with [README.md](README.md). The rules for new code: [architecture.md, section 7](architecture.md#7-rules-for-new-code). The members and caches that were replaced: [architecture.md, section 12](architecture.md#12-where-did-x-go).
 
@@ -133,7 +133,7 @@ A change to the old arm has nowhere to go. Every arm is placed by APE (submodule
 |---|---|
 | Frame, unloading, errors | `Frame`, `FrameSteps`, `Unload`, `Retry`, `CrashNote`, `Commands`, `Globals`, `OrderLooks` (who runs before us on the bone update), `GameHooks` (every hook of ours) |
 | Settings | `Settings`, `SettingsStore`, `Migrations` |
-| Who is there, what is kept of them | `Presence`, `PresenceCopies`, `PresenceIdents`, `ByAddress`, `Skeletons`, `OwnObjects` (the rules), `OwnObjectsGame` (makes and deletes our characters), `FirstTouch` |
+| Who is there, what is kept of them | `Presence`, `PresenceCopies`, `PresenceIdents`, `ByAddress`, `Skeletons`, `OwnObjects` (the rules), `OwnObjectsGame` (makes and deletes our characters, loose models and the phone's light), `LooseModels` (which loose models there are, taken out of `RpWeapon`), `FirstTouch` |
 | Drawing in the game's picture | `Overlay` (the hooks and when it is drawn), `OverlaySlots` (what there is to draw), `OverlayGate` (whether it may), `OverlaySwap`, `GhostKept` (a hand's ghost) |
 | Files on disk | `WrittenFiles`, `PackFolder`, `ModPaths` |
 | Sound | `SoundEngine`, `SoundOutput`, `SoundClips`, `SoundReverb`. `AudioSessions` is a class of its own now |
@@ -312,7 +312,13 @@ An address you looked up a moment ago in the same step needs none of this. One f
 | `com->GetObjectByIndex(index) == address` | `own.There` |
 | `DeleteCloneIndex(index)`, also with an address | `ownObjects.LetGo(own)`: another object in that slot is left alone |
 | Deleting a temporary Penumbra collection, or files, beside it | `ownObjects.OnceGone(() => ...)`, after `LetGo` |
-| Destroying a loose model yourself | `LooseAway(model)` (`RpWeapon.cs`) |
+| Destroying a loose model yourself | Nothing: it goes when nobody asks for it. Sooner: `looseModels.LooseDrop(owner, slot)`, or `HideNow(owner, slot)` to have it out of sight |
+| `LooseWant`, `LooseOf`, `LooseHide`, `LooseDrop`, `LooseAgain`, `loose` in `Plugin` | The same names in `looseModels` |
+| `IsLooseBody`, `loosePosed` | `LooseModels.IsLooseBody`, `LooseModels.loosePosed` |
+| `lock(looseLock)`, `lock(leashActorsLock)` | No lock. Only on the game's thread |
+| `ObjectAt(LeashActorOf(...))->DrawObject->IsVisible = false` | `HideNow(owner, slot)`. `ObjectAt` is null for a loose model |
+| `SceneLight.Create`, `CleanupRender`, `Dtor` | `ownObjects.MakeLight`, `ownObjects.LetGoOfLight` |
+| `ownObjects.objectsGoing` | `ownObjects.AllGoing` |
 | `actor->IsVisible = true` on a stand-in | `ShowStandIn(prop, self.Address, DpsPropSlot)`: shown once its model is its own |
 
 ### Drawing in the game's picture
@@ -493,7 +499,7 @@ The refactor didn't change how a prop is described. What it changed is how its m
 - The pack is unpacked into a folder named after its content (`PackFolder`), so a changed pack is taken up by itself. The pack has to be handed over beside the pull request.
 - Anything new you say about a prop goes at the end of its line in `RpTell` (`RpSync.cs`). `ReadRpProp` takes shorter ones from older versions.
 - No new field in `Plugin`: what belongs to one prop goes into `RpItem` (`RpProps.cs`), rules without the game into `PropScene`.
-- To take it away, use the ways there are (`RpLetGo`, `LooseAway`). Never destroy its model yourself.
+- To take it away, use the ways there are (`RpLetGo`, `looseModels.LooseDrop`). Never destroy its model yourself.
 
 ### A hand sign
 

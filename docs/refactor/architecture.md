@@ -1,6 +1,6 @@
-# Architecture after the refactor (stages 0 to 2, 3.1, 3.2, 3.3, half of 3.4, and 3.5)
+# Architecture after the refactor (stages 0 to 2, and 3.1 to 3.5)
 
-This describes `main` at **bbafef2**. Where this text and the code differ, the code is right.
+This describes `main` at **3f23d2e**. Where this text and the code differ, the code is right.
 
 Start with [README.md](README.md). Not repeated here: why ([decisions.md](decisions.md)), each fix ([fixes.md](fixes.md)), numbers ([performance.md](performance.md)), bringing a branch over and how to add things ([porting.md](porting.md)), the suites and game checks ([testing.md](testing.md)).
 
@@ -25,9 +25,9 @@ Contents:
 
 - Two lines of work were merged: Slappy at `e81d70f` and upstream 0.1.1885 at `4787f92`. Their merge base is `ab69290`.
 - Merge `7997df4` brings in the last upstream commit, which only changed `repo.json`. Stages 0 and 1 landed **before** that merge (`1163ef5` came in with `183b102`, `e81d70f` with `8755657`). To see the refactor's own work, compare with both `e81d70f` and `4787f92`, not with `7997df4` alone.
-- Stage 0 (one arm, contract tests, test runner, pose recording) and stage 1 (crash safety) are done. The steps of stage 2 (the shared owners below) have landed; part of them was looked at in the game, and nothing after `c4f2c2b` was ([testing.md, 8 and 9](testing.md#8-checked-in-the-game)). Of stage 3 four steps and a half have landed: 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`), the characters of 3.4 (`OwnObjects`) and 3.5 (`SoundEngine`). The rest of it and stages 4 to 7 are planned: see [section 14](#14-planned-not-on-main-the-target-structure).
+- Stage 0 (one arm, contract tests, test runner, pose recording) and stage 1 (crash safety) are done. The steps of stage 2 (the shared owners below) have landed; part of them was looked at in the game, and nothing after `c4f2c2b` was ([testing.md, 8 and 9](testing.md#8-checked-in-the-game)). Of stage 3 five steps have landed: 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`), 3.4 (`OwnObjects`, `LooseModels`) and 3.5 (`SoundEngine`). The rest of it and stages 4 to 7 are planned: see [section 14](#14-planned-not-on-main-the-target-structure).
 - Stage 2 was then read as a whole, from `7997df4` to `bffbd96`. No step was found to undo another. The five commits `102aab8` to `c4f2c2b` came out of that.
-- **`Plugin` is still one very large `partial class`**: 316 files, 2717 fields. The refactor so far gave it owners for the dangerous and shared things. It didn't yet split the features.
+- **`Plugin` is still one very large `partial class`**: 316 files, 2705 fields. The refactor so far gave it owners for the dangerous and shared things. It didn't yet split the features.
 - Most of stages 1 and 2 landed on the offline suites alone. `fixes.md` says per fix what was seen in the game.
 
 Work is done **in place**: a file becomes a class where it is, with the same file name and method order, so that a branch can still be compared. Moves and changes of behaviour are separate commits.
@@ -55,7 +55,9 @@ Work is done **in place**: a file becomes a class where it is, with the same fil
 | Know if it is still there | `own.There` | its slot and address compared yourself |
 | Take one away | `ownObjects.LetGo(own)` | `DeleteObjectByIndex` |
 | Take away what it is drawn with (a Penumbra collection, files) | `ownObjects.OnceGone(...)`, after `LetGo` | at once |
-| Take a loose weapon model away | `LooseAway` | `CleanupRender` and `Dtor` |
+| Show something as a loose weapon model | `WantRpModel(owner, slot, look)` every frame it's wanted, then `LeashActorOf` (what it's posed by) or `RpModelOf` (the model): see 5.8 | `Weapon.Create` |
+| Take it away | stop asking: it goes 0.3 s later. At once in the next tick: `looseModels.LooseDrop`. Not to be seen from now on: `HideNow(owner, slot)` | `CleanupRender` and `Dtor` |
+| Make a light, take it away | `ownObjects.MakeLight`, `ownObjects.LetGoOfLight`; ask `OwnObjects.LightThere` before each write to it | `Light.Create`, or a look at its memory to see if it's still one |
 | Show a stand-in | `ShowStandIn(actor, holder, slot)` | `IsVisible = true` |
 | Ask Penumbra for a character's files | `ModPaths` / `AskOnFrame` | a call per file on the game's thread |
 | Work something out off the game's thread | `Background.Run(name, stopping => ...)`: see 5.14 | `Task.Run`, `ContinueWith`, a thread of your own |
@@ -211,7 +213,7 @@ Mind these:
 | `Pose`, `Root` | `Bodies.cs` |
 | `MinionPose` | `Leash.cs` |
 | `FacePose` | `MouthFace.cs` |
-| `ObjectAt`, `ObjectAlive`, `ObjectPlace` | `WalkWithPair.cs` |
+| `ObjectAt`, `ObjectAlive`, `ObjectPlace` | `WalkWithPair.cs`. `ObjectAt` refuses a loose model's body too: 5.8 |
 
 ### 5.2 ByAddress: what is kept per person
 
@@ -237,7 +239,7 @@ File: `Unload.cs`. Commits `bfae7e8`, `633bd16`, `c6ffb2d`, `8a68b4d`.
 Order that must hold when unloading (kept by `tests/StopAll/order.txt`):
 
 1. The drawing gate is shut before the graphics hooks go, so none is made again. `hooks made` does the same for all other hooks, before the first of them is given back.
-2. Loose models go before the bone hook is removed.
+2. Loose models and the phone's light go before the bone hook is removed, in one row (`loose models`), right after `objects at once`. From there on none is made any more.
 3. Held people are let go before the characters that lead (`led and copies`). `DisposeHoldHooks` does both: the held people first, then the hooks.
 4. Characters of ours are deleted after the bone hook is off.
 5. The settings are written after the tick is off. (On logout: last of all.)
@@ -345,15 +347,27 @@ Everything drawn in the game's picture first asks `GhostHostReady(now, PictureFo
 
 ### 5.8 Our own objects
 
-Files: `OwnObjectsGame.cs` (`OwnObjects`, the only one who calls the game to make or delete a character) and `OwnObjects.cs` (the rules, without the game: `Own`, `OwnCharacters`, `RetiredModels`, `LastJob`). Commits `6bc9518`, `b897906`, `bfb154e` (move), `c298b00`, `52bb42f`.
+Files: `OwnObjectsGame.cs` (`OwnObjects`, the only one who calls the game to make or delete a character, a loose model or a light), `OwnObjects.cs` (the rules, without the game: `Own`, `OwnCharacters`, `RetiredModels`, `LastJob`) and `LooseModels.cs` (which loose models there are, and whose). Commits `6bc9518`, `b897906`, `bfb154e` (move), `c298b00`, `52bb42f`; for models and the light `61a405a`, `93bcf64` (move), `c1505f0`, `86a0ab0`, `6a7d3b9`, `3ee52a7`, `1e71ce5`.
+
+**Characters**
 
 - **`ownObjects.Make(out made)`** gives an `Own`, or null when there is no room. It uses slots 10 to 239, never GPose's first ten. NPC and pair copies, stand-ins, actors and the test copy each keep their `Own`; their index and address come from it.
 - **An `Own` answers one of three things:** `There`, `Going` (hidden, about to be deleted) or `Gone`. Another address in its slot means gone, and once seen gone it stays gone, whoever is at that address later. Every bone update looks at all of ours. Its `Address` stays readable after that, only to forget by it what was kept.
 - **`ownObjects.LetGo(own)`** hides now and deletes 0.3 s later, at the end of the bone update. Somebody else in the slot is left alone.
 - **`ownObjects.OnceGone(action)`** is for what characters are drawn with: a Penumbra collection, a look's files. Call it after `LetGo`. It waits until everyone let go of by then is gone, not for one alone, and runs at once if nobody is going.
 - What is under a copy (`FloorProbe.cs`, `e85ac5b`) is written into fields of the game nobody has named. So it is written only while the copy is there, and only on the game version in `FloorWords.KnownOn`. **After a game update** walk a copy into shallow water; if its steps splash, put the new version there.
-- Loose weapon models go through `LooseAway` (`RpWeapon.cs`): hidden, then destroyed on a tick, at least 0.3 s later and once loaded, failed or 6 s old.
-- Characters are deleted at once only on unload, or when there is no bone update hook to do it later. The phone's light is still destroyed at once, in its UI step.
+- Characters are deleted at once only on unload, or when there is no bone update hook to do it later.
+
+**Loose models and the phone's light.** A loose model is a weapon of the game's that belongs to no character. Props, leashes, the phone, toys and liquids are drawn with one, or with a stand-in where that can't be.
+
+- **`LooseModels`** (`looseModels`) knows which there are, by owner and slot: asked for, made, swapped for another look, let go of. It knows nothing of props or Penumbra. What a look's files are and whether Penumbra gives them stays in `RpWeapon.cs` and is handed in as `LooseModels.Looks`, nine functions.
+- **`OwnObjects`** makes and destroys: `MakeWeapon`, `MakeLight`, `LetGo(model, ...)`, `LetGoOfLight`, `StepRetired`. Both ways out end in `RetiredModels`: hidden in the next tick, destroyed in one at least 0.3 s later, a model once loaded, failed or 6 s old. The world's own list is asked first. What isn't in it any more the game has freed: it's forgotten, and the log says `[own] ... weren't in the world any more`. That is expected after a zone change.
+- That the world's list holds lights as well as weapons was read in the game's program (2026.11.25.0000.0000), not seen in the game.
+- The game may put a new model or light where one let go of was. `MakeWeapon` and `MakeLight` therefore end whatever still waits at that address.
+- **A loose model's body has a skeleton and nothing else.** What poses it knows it by an address like a character's, but behind it are 16 KB of zeros with a `DrawObject` in them. `Pose`, `Root`, `MinionPose` and `Skeletons.Of` take it. `ObjectAt` answers null and logs `[own] <who>: asked for more than the skeleton of a loose model` once. Whoever needs more has owner and slot: `HideNow`, `RpModelOf`. Some files (liquids, leash) still read its `DrawObject` by a cast of their own, which `ObjectAt` can't refuse (planned, 6.2 and 6.4).
+- After `ownObjects.AllGo()`, the row `objects at once` when unloading, no loose model, stand-in or light is asked for any more. Ask `ownObjects.AllGoing` where you make something.
+- All of it is on the game's thread, unloading too, so nothing is locked. `Presence.OnThread` logs once if somebody asks from another.
+- `/slappy prop dev` lists each loose model: whose, slot, look, and when it was last asked for.
 
 **Stand-ins** (`LeashActor.cs`; `7744302`, `d0f706f`). A stand-in is a character of ours that carries a leash, a prop or a liquid. `ShowStandIn(actor, holder, slot)` shows it only once its model is checked to be its own. Seven older copies of that code remain, in `Climax`, `CumFlood`, `CumKeep`, `CumPullOut`, `Drool`, `FluidTest` and `StringDrip`. `Balloon.cs` and `RpProps.cs` have rules of their own.
 
@@ -526,7 +540,7 @@ This is the one list of rules; the other files point here. "Held by" names the t
 | # | Rule | Held by |
 |---|---|---|
 | 1 | No new field in `Plugin`. A new class keeps its fields private | `Structure` (`Plugin fields`, `used in other files`); private fields of other classes: reading only |
-| 2 | Dangerous calls only in their owner: hooks, characters, model clean-up, background work, the graphics host | `Structure` (`HookFromAddress` in `GameHooks.cs` only, `Task.Run` in `Background.cs` only, `CreateBattleCharacter` and `DeleteObjectByIndex` in `OwnObjectsGame.cs` only), `OverlayGate` (`Overlay.Start`); `CleanupRender`, `Dtor` and threads made another way: reading only |
+| 2 | Dangerous calls only in their owner: hooks, characters, model clean-up, background work, the graphics host | `Structure` (`HookFromAddress` in `GameHooks.cs` only, `Task.Run` in `Background.cs` only, `CreateBattleCharacter`, `DeleteObjectByIndex` and the scene's `Create`, `CleanupRender` and `Dtor` in `OwnObjectsGame.cs` only), `OverlayGate` (`Overlay.Start`); threads made another way: reading only |
 | 3 | No exception leaves a detour. The original runs exactly once, outside our guard | `FrameSteps` (render), `OverlayGate` (graphics), `Hooks` |
 | 4 | A stored address is read only through the getters, `ObjectAt` or after `Presence.Has`. What is kept by address is made with `ByAddress` | `Structure` (casts, `byaddress.txt`), `Presence`, `Gone` |
 | 5 | No game memory off the main thread. Tasks and the graphics hook get copies. A task that waits for the game's thread or a frame waits with `Background.Stopping` | Reading only |
@@ -553,12 +567,12 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 
 ### Structure and limits.txt
 
-`tests/Structure` reads the source and counts. **Numbers may only fall.** At the first count (`cd2f2c2`) and at `2a994e3`:
+`tests/Structure` reads the source and counts. **Numbers may only fall.** At the first count (`cd2f2c2`) and at `3f23d2e`:
 
 | Counted | First | Now |
 |---|---|---|
-| Fields of `Plugin` | 2909 | 2717 |
-| Fields of `Plugin` used in other files | 1036 | 991 |
+| Fields of `Plugin` | 2909 | 2705 |
+| Fields of `Plugin` used in other files | 1036 | 987 |
 | Partial files of `Plugin` | 320 | 316 |
 | Partial files in `source/Forward` | 0 | 0 |
 | `HookFromAddress` | 7 | 1 |
@@ -566,6 +580,7 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 | `Task.Run` | 32 | 1 |
 | `Task.Run` outside `Background.cs` | not counted | 0 |
 | Characters made or deleted outside `OwnObjectsGame.cs` | not counted | 0 |
+| Loose models and lights made or destroyed outside `OwnObjectsGame.cs` | not counted | 0 |
 | Casts of an address to a game type | 357 | 310 |
 | Uses of `old.` | 0 | 0 |
 
@@ -675,6 +690,11 @@ Whole files, what was in `Plugin.cs`, and methods that are gone: [porting.md](po
 | `RpProps.cs`: when a glass's ice is made, settled and moved; `GlassIce.Pose` with a number of cubes to show | `IceInGlass`, one for each prop (`Ice`), without the game. `GlassIce.Pose` shows all of it, `GlassIce.Hide` none |
 | `LeadWalk.cs`: `cloneIndices`, `objectsToDelete`, `ForgetCloneIndex`, `DeleteObjectNow`, `ObjectGoneAfter` | `OwnCharacters` in `OwnObjects.cs` |
 | `LeadWalk.cs`: `MakeCharacter`, `CharacterIn`, `HideCharacter`, `DeleteCharacter`, `DeleteCloneIndex`, `ObjectGoing`, `DeleteQueuedObjects`, `ownCharacters`, `objectsGoing`, `MadeSlots` | `OwnObjects` in `OwnObjectsGame.cs`, `ownObjects` |
+| `RpWeapon.cs`: `Loose`, `LooseModel`, `LooseSlot`, `loose`, `looseSlots`, `looseBad`, `looseMade`, `loosePosed`, `looseBodies`, `LooseWant`, `LooseOf`, `LooseHide`, `LooseDrop`, `LooseAgain`, `LooseNone`, `LooseUnposed`, `UpdateLoose`, `IsLooseBody` | `LooseModels` in `LooseModels.cs`, `looseModels` |
+| `RpWeapon.cs`: `looseRetired`, and the calls of the game for loose models | `OwnObjects` in `OwnObjectsGame.cs` |
+| `looseLock`, `leashActorsLock` | Gone: one thread for all of it |
+| `PhoneLight.cs`: `phoneLightTable` | `OwnObjects.LightThere` |
+| `ownObjects.objectsGoing`, set and read by others | `ownObjects.AllGo()`, `ownObjects.AllGoing` |
 | `TestClone.cs`: `testCloneIndex` | `testCopy`, an `Own`. `testClone` is its address |
 | `FloorProbe.cs`: the list `FloorWords` | The class `FloorWords`, same file |
 | `Sync.cs`: `WriteSyncFile`, `syncFileWritten` | `SettingsStore`, `SyncFileNow` |
@@ -727,13 +747,13 @@ Limits of the structure. Open bugs are in `fixes.md`.
 
 - While `carry: pose` rests after errors, who is carried stays as last known.
 - A skeleton remade within a phase, with the same address, bone count and list addresses, is only noticed in the next phase.
-- A loose model that isn't in the world's list is forgotten, not freed.
+- A loose model or light that isn't in the world's list is forgotten, not freed. If somebody else's was made at the address of the phone's light and is a light too, it isn't told apart.
 - Under Wine the plugin doesn't look for the sound device the game uses (`AudioSessions.WhereTo`).
 - Recolouring a drink in place stays off after one error until a reload (`rpLiveBroken` in `RpColour.cs`). Its glass is made anew instead.
 - GPose copies are matched by name when Penumbra isn't there.
 - If a game update moves the bone update or the movement input, looking for it again goes through the whole of the game's program once an hour, on the game's thread. How long that holds a frame up wasn't measured.
 - How long a skin is kept has two owners still: `TidySkins` and `ByAddress`. Planned: 3.7.
-- `RetiredModels` is still used from `RpWeapon.cs`, and the phone's light has no owner. Planned: the second half of 3.4.
+- `LooseModels` still lets `Plugin` read `loose`, `looseSlots`, `looseBad` and `looseMade`, and fill `loosePosed`. Planned: 6.2 and 6.4.
 - `byIdent` (who has which identity) is still in `Plugin`, not in `Presence`.
 - Another character logging in while the plugin is turned off gets their own support log file only once it is on. Until then lines go into the last character's file, with its numbers for people. No name gets out by that. By reading.
 - `SupportLog.Now` and `ActionWatch.Now` are static, as `CrashNote.Now` is: a line can come from any thread and from classes that don't know `Plugin`.
@@ -764,7 +784,7 @@ A class uses its own layer and the ones below. `Plugin` makes them all and passe
 
 | Stage | Planned |
 |---|---|
-| 3 Owners | 3.1 `GameHooks` (landed), 3.2 `Background` (landed), 3.3 `Overlay` (landed), 3.4 `OwnObjects` (characters landed; loose models and the phone's light are left), 3.5 `SoundEngine` (landed), 3.6 `Skeletons`, 3.7 `SkinLibrary` |
+| 3 Owners | 3.1 `GameHooks` (landed), 3.2 `Background` (landed), 3.3 `Overlay` (landed), 3.4 `OwnObjects` (landed), 3.5 `SoundEngine` (landed), 3.6 `Skeletons`, 3.7 `SkinLibrary` |
 | 4 Hands and preview | 4.1 `Arms`, 4.2 `ApplyHandSet` cut up in place, 4.3 no shared scratch `Contact`, 4.4 `HandPoser`, 4.5 `Holds` and the parts of `HandHold` (its kinds stay flags), 4.6 `HandPreview`, grabbing, one owner of the mouse |
 | 5 Facts and sync | `Scene`, the state going out, the state coming in, `Consents` |
 | 6 Features | One at a time: 6.1 fight, undressing, toys, animation sync, perf; 6.2 stand-ins and fluids; 6.3 movement, companions, leash; 6.4 props; 6.5 soft parts, DPS, climax; 6.6 kiss, carry, phone; 6.7 GPose; 6.8 signs |
