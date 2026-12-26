@@ -81,6 +81,7 @@ internal static unsafe partial class Skeletons {
     /// that bone was moved here, the whole skeleton moved with it (they're placed off it before we pose, so they don't
     /// follow by themselves: the head and the bunny ears stayed up while the body bent).</summary>
     internal static unsafe void MoveHungSkeletons(nint actor, hkaPose* bodyPose, Dictionary<int, hkQsTransformf> before, [CallerMemberName] string reader = "") {
+        if(!Presence.Has(actor)) return;
         var draw = ((GameCharacter*)actor)->GameObject.DrawObject;
         if(draw == null || draw->Object.GetObjectType() != ObjectType.CharacterBase) return;
         var skeleton = ((CharacterBase*)draw)->Skeleton;

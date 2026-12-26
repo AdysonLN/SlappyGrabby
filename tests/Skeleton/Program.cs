@@ -103,6 +103,7 @@ internal static unsafe class Program {
         return (bool)on.GetType().GetMethod("TryGetValue", Headless.Any)!.Invoke(on, args)! ? (int)args[2]! : null;
     }
     private static object BodyOf() => Headless.New("Body");
+    private delegate bool Finder(nint actor, string name, out hkaPose* pose, out int index);
 
     // ---- bones moved
 
@@ -110,9 +111,14 @@ internal static unsafe class Program {
     [UnmanagedCallersOnly] private static uint IsCharacter(nint one) => (uint)SceneObjectType.CharacterBase;
     [UnmanagedCallersOnly] private static uint IsHuman(nint one) => (uint)CharacterBase.ModelType.Human;
 
-    /// <summary>Somebody drawn: a body, and what's hung on one of its bones.</summary>
+    private static Dalamud.Game.ClientState.Objects.SubKinds.IPlayerCharacter Me => me ??= Headless.Someone("Testa Probe", 0, new(100, 5, 80));
+    private static Dalamud.Game.ClientState.Objects.SubKinds.IPlayerCharacter? me;
+
+    /// <summary>Somebody there and drawn: a body, and what's hung on one of its bones.</summary>
     private static nint Drawn(Place body, Place hung, short on) {
-        var who = Headless.Someone("Testb Probe", 1, default).Address;
+        var one = Headless.Someone("Testb Probe", 1, default);
+        Headless.Around(Me, one);
+        var who = one.Address;
         var draw = (CharacterBase*)NativeMemory.AllocZeroed((nuint)sizeof(CharacterBase));
         var table = (SceneObject.ObjectVirtualTable*)NativeMemory.AllocZeroed((nuint)sizeof(CharacterBase.CharacterBaseVirtualTable));
         *(nint*)&table->GetObjectType = (nint)(delegate* unmanaged<nint, uint>)&IsCharacter;
@@ -161,7 +167,7 @@ internal static unsafe class Program {
     // (Dalamud's own dlls are only found from there on)
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
     private static int Run() {
-        Headless.Around(Headless.Someone("Testa Probe", 0, new(100, 5, 80)));
+        Headless.Around(Me);
         h = Headless.Start();
 
         // ---- the same one, another one
@@ -324,6 +330,14 @@ internal static unsafe class Program {
             Call("AddOtherSkeletons", who, rest, parents);
             return (rest.Count == 3 && Vector3.Distance(rest["ear"].At, new(0, 3, 0)) < 1e-5f && Vector3.Distance(rest["tip"].At, new(0, 4, 0)) < 1e-5f &&
                 parents["ear"] == "head" && parents["tip"] == "ear" && rest["head"].At.Y == 2, string.Join(" ", rest.Select(r => $"{r.Key} {r.Value.At}")));
+        });
+        Case("a bone by name in what's hung on them: found, and again from what's kept; none of that name isn't looked for each time", () => {
+            var who = Drawn(new Place(8).Make(Chain(1, 0, "a", "b")), new Place(8).Make(Chain(1, 0, "h", "ear")), 1);
+            Phase();
+            var find = Of("Skeletons").GetMethod("CachedAnyBone", Headless.Any)!.CreateDelegate<Finder>();
+            int Found(string name) => find(who, name, out _, out var index) ? index : -1;
+            var found = $"{Found("ear")} {Found("ear")} {Found("b")} {Found("tail")}";
+            return (found == "1 1 1 -1" && ((IDictionary)h.Get("anyBoneMissing")!).Contains((who, "tail")), found);
         });
         Case("what was written on a pose: there till another skeleton's is at its place (core-25)", () => {
             var p = new Place(8).Make(Chain(1, 0, "a", "b"));

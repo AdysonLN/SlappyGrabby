@@ -35,6 +35,9 @@ internal static class Program {
         if(why != null) failed++;
     }
 
+    private unsafe delegate bool Finder(nint actor, string name, out FFXIVClientStructs.Havok.Animation.Rig.hkaPose* pose, out int index);
+    private static unsafe bool Finds(string method) => Headless.Dll.GetType("GrabbySlappy.Skeletons", true)!.GetMethod(method, Headless.Any)!.CreateDelegate<Finder>()(Gone, "j_kao", out _, out _);
+
     private static object Hold(nint on, int side = 0) => Headless.New("HandHold", ("Side", side), ("Actor", on));
     private static object Line(nint on, int side = 0) => Headless.New("LeashLine", ("Actor", on), ("Side", side));
 
@@ -155,6 +158,23 @@ internal static class Program {
             h.Call("ApplyKeptCum");
             var left = (IDictionary)h.Get("keptOwnerAt")!;
             return left.Count == 1 && left.Contains(2u);
+        });
+
+        // ---- their skeleton and what they're drawn with
+        Case("the skin of a minion that has just gone: not read again", h => {
+            var (skins, was) = ((IDictionary)h.Get("creatureSkins")!, Headless.New("SkinLibrary+CreatureCloud", ("Signature", "what it was drawn with"), ("Done", true), ("CheckedAt", -10_000L)));
+            skins[Gone] = was;
+            h.Call("RequestCreatureSkin", Gone);
+            return skins[Gone] == was;
+        });
+        Case("whoever asks for a bone, the race or the models of somebody gone: none, and nothing noted for the next one there", h => {
+            return !Finds("FindAnyBone") && !Finds("CachedAnyBone") && !(bool)h.Call("StillPartial", Gone, GoneToo)! && !((IDictionary)h.Get("anyBoneMissing")!).Contains((Gone, "j_kao"))
+                && (ushort)h.Call("DrawnRace", Gone, null)! == 0 && ((ICollection)h.Call("ModelFiles", Gone, null)!).Count == 0 && (long)h.Call("SkeletonsPrint", Gone)! == 0;
+        });
+        Case("...nor is anything of theirs moved or measured", h => {
+            h.Call("MoveHungSkeletons", Gone, null, new Dictionary<int, FFXIVClientStructs.Havok.Common.Base.Math.QsTransform.hkQsTransformf>(), "a test");
+            h.Call("RequestMeasure", Gone);
+            return Count(h, "measuring") == 0 && Count(h, "measuredFrom") == 0;
         });
 
         // ---- our own, taken by the game while nobody looked

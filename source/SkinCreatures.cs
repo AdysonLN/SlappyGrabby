@@ -21,6 +21,7 @@ internal static unsafe partial class SkinLibrary {
 
     /// <summary>A minion's skin read (once, in the background - again if its model changes).</summary>
     internal static unsafe void RequestCreatureSkin(nint actor) {
+        if(!Presence.Has(actor)) return;   // (gone since: what it's drawn with isn't there to be read)
         var now = Environment.TickCount64;
         if(creatureSkins.TryGetValue(actor, out var old) && (!old.Done || now - old.CheckedAt < 1000) || Worn(actor) is not { } worn) return;
         if(old != null) {

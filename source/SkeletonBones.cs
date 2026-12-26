@@ -119,6 +119,7 @@ internal static unsafe partial class Skeletons {
     /// <summary>A bone by name in any of the character's skeletons (the body's, the face's, the hair's, the tail's...).</summary>
     internal static unsafe bool FindAnyBone(nint actor, string name, out hkaPose* pose, out int index) {
         pose = null; index = -1;
+        if(!Presence.Has(actor)) return false;
         var draw = ((GameCharacter*)actor)->GameObject.DrawObject;
         if(draw == null || draw->Object.GetObjectType() != ObjectType.CharacterBase) return false;
         var characterBase = (CharacterBase*)draw;
@@ -142,6 +143,7 @@ internal static unsafe partial class Skeletons {
     /// <summary>Like <see cref="FindAnyBone"/>, remembered (it's asked every frame by the skin points).</summary>
     internal static unsafe bool CachedAnyBone(nint actor, string name, out hkaPose* pose, out int index) {
         pose = null; index = -1;
+        if(!Presence.Has(actor)) return false;   // (not noted as missing: the next one at that address may have it)
         if(anyBoneCache.TryGetValue((actor, name), out var known) && known.Pose != 0 && StillPartial(actor, known.Pose) && StillBone((hkaPose*)known.Pose, known.Index, name)) {
             pose = (hkaPose*)known.Pose;
             index = known.Index;
@@ -163,6 +165,7 @@ internal static unsafe partial class Skeletons {
 
     /// <summary>Whether that's still one of the character's skeletons' poses.</summary>
     internal static unsafe bool StillPartial(nint actor, nint pose) {
+        if(!Presence.Has(actor)) return false;
         var draw = ((GameCharacter*)actor)->GameObject.DrawObject;
         if(draw == null || draw->Object.GetObjectType() != ObjectType.CharacterBase) return false;
         var skeleton = ((CharacterBase*)draw)->Skeleton;

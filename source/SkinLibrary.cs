@@ -71,9 +71,10 @@ internal static unsafe partial class SkinLibrary {
         if(LoggingOn && actor == (SelfActor()?.Address ?? 0)) Log.Trace("skin", $"yours read again - what's worn changed:\n  was {old.Signature}\n  now {worn}");
     }
     /// <summary>The race the character is drawn as (its skeleton: 1801 = Viera woman...) - what the game reshapes models
-    /// to. From the drawn body itself, not the character's settings (those can say another race: Glamourer, Mare...).</summary>
+    /// to. From the drawn body itself, not the character's settings (those can say another race: Glamourer, Mare...). 0: they've gone.</summary>
     internal static unsafe ushort DrawnRace(nint actor, out string from) {
         from = "settings";
+        if(!Presence.Has(actor)) return 0;
         var customize = (byte*)&((GameCharacter*)actor)->DrawData.CustomizeData;
         var fromSettings = RaceDeformer.RaceCode(customize[0], customize[1], customize[4]);
         var draw = ((GameCharacter*)actor)->GameObject.DrawObject;
@@ -93,6 +94,7 @@ internal static unsafe partial class SkinLibrary {
     /// is often a shape of its big one; a part hidden, an attribute off).</summary>
     internal static unsafe List<string> ModelFiles(nint actor, Dictionary<string, (uint Attributes, uint Shapes)>? masks) {
         var files = new List<string>();
+        if(!Presence.Has(actor)) return files;
         var draw = ((GameCharacter*)actor)->GameObject.DrawObject;
         if(draw == null || draw->Object.GetObjectType() != ObjectType.CharacterBase) return files;
         var characterBase = (CharacterBase*)draw;

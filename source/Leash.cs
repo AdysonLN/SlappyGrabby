@@ -1182,7 +1182,7 @@ public sealed partial class Plugin {
             // (yours: the clip hand reaching to a throat - and once clipped on, only that arm eases back, the other
             // has the handle now)
             var mine = SelfActor() is { } me && me.Address == who;
-            var reachTo = mine ? leashReachTo : 0;
+            var reachTo = mine && ObjectAlive(leashReachTo) ? leashReachTo : 0;   // (looked at in the game's update: they can have gone since)
             var reach = !mine || reachTo == 0 ? 0 : leashReachClipped ? 1 : SmoothStep(Math.Clamp(leashReachT, 0, 1));
             if(mine && reachTo != 0 && !leashReachClipped) BendWithReach(reachTo, who, 1 - LeashHandleSide, SmoothStep(Math.Clamp(leashReachT, 0, 1)));
             var onlyClipArm = false;   // (both arms ease back together - the handle hand closes again as it settles)

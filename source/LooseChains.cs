@@ -580,6 +580,7 @@ public sealed partial class Plugin {
 
     /// <summary>Which skeletons the character has now (0: none) - a redraw, new hair, changes it.</summary>
     internal static unsafe long SkeletonsPrint(nint actor) {
+        if(!Presence.Has(actor)) return 0;
         var draw = ((GameCharacter*)actor)->GameObject.DrawObject;
         if(draw == null || draw->Object.GetObjectType() != ObjectType.CharacterBase) return 0;
         var characterBase = (CharacterBase*)draw;

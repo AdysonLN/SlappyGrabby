@@ -46,7 +46,7 @@ internal static class PenisMeasure {
     internal static readonly ConcurrentDictionary<nint, string> measuredFrom = ByAddress.Shared<string>();   // what it was measured from (changes: again)
 
     internal static unsafe void RequestMeasure(nint actor) {
-        if(Worn(actor) is not { } signature) { penisAskedAt.TryRemove(actor, out _); return; }   // (not looked at yet: in the next frame)
+        if(!Presence.Has(actor) || Worn(actor) is not { } signature) { penisAskedAt.TryRemove(actor, out _); return; }   // (gone; or not looked at yet: in the next frame)
         if(measuredRadius.ContainsKey(actor) && (!measuredFrom.TryGetValue(actor, out var was) || was != signature)) {   // (not said: of somebody there before, still being read as they went)
             measuredRadius.TryRemove(actor, out _);
             penisShown.TryRemove(actor, out _);
