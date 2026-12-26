@@ -43,7 +43,7 @@ internal static unsafe partial class SkinLibrary {
         var started = false;
         try {
             // (what's worn changed: the skin's about to be read again anyway - its surface after that)
-            if(Signature(actor) != cloud.Signature) return;
+            if(Worn(actor) != cloud.Signature) return;
             var masks = new Dictionary<string, (uint Attributes, uint Shapes)>();
             var files = ModelFiles(actor, masks);
             if(files.Count == 0) return;

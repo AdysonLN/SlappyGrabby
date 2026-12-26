@@ -17,7 +17,7 @@ internal abstract class KeptSkin {
 internal sealed class SkinWorld<T> {
     internal required Func<long> Now { get; init; }                 // (ms)
     internal required Func<nint, string> Ident { get; init; }       // who's at an address, empty: can't be told
-    internal required Func<nint, string> Worn { get; init; }        // what they're drawn with
+    internal required Func<nint, string?> Worn { get; init; }       // what they're drawn with. Null: can't be said in this frame
     internal required Func<nint, bool> Near { get; init; }          // there, and not far off
     internal required Func<nint, bool> There { get; init; }         // still to be read
     internal required Func<nint, bool> First { get; init; }         // read before the others: you, and whoever your hands are on
@@ -74,10 +74,9 @@ internal sealed class SkinKeeper<T>(SkinWorld<T> world) where T : KeptSkin, new(
                     ghostHand = false;   // (on its way)
                 }
                 var upgrade = ghostHand && !old.IncludeGhostHand;
-                // (outfit changes: looked for twice a second. The hands' faces: at the first preview)
-                if(!upgrade && now - old.CheckedAt < 500) return;
                 old.CheckedAt = now;
                 worn = world.Worn(who);
+                if(worn == null) return;
                 if(worn == old.Signature) {
                     // (only the ghost's hand to add: read beside the one in use, and put in its place once it's done - taken away
                     // first, everything on the skin was without it meanwhile)
@@ -89,13 +88,14 @@ internal sealed class SkinKeeper<T>(SkinWorld<T> world) where T : KeptSkin, new(
                 Take(who);
             }
             var ident = world.Ident(who);
-            worn ??= world.Worn(who);
-            if(Back(ident, worn, now) is { } back) {
+            // (what they wear only matters here if something of theirs is kept: whoever's read is looked at then)
+            if(KeptOf(ident)) worn ??= world.Worn(who);
+            if(worn != null && Back(ident, worn, now) is { } back) {
                 back.CheckedAt = now;
                 there[who] = back;
                 return;
             }
-            Begin(who, there[who] = new T { Signature = worn, Ident = ident, CheckedAt = now, IncludeGhostHand = ghostHand });
+            Begin(who, there[who] = new T { Signature = worn ?? string.Empty, Ident = ident, CheckedAt = now, IncludeGhostHand = ghostHand });
         }
     }
 
@@ -125,6 +125,8 @@ internal sealed class SkinKeeper<T>(SkinWorld<T> world) where T : KeptSkin, new(
     }
     // (the first is the one kept longest)
     private void Expire(long now) { while(gone.Count > 0 && now - gone[0].At >= GoneMs) gone.RemoveAt(0); }
+
+    private bool KeptOf(string ident) => gone.Exists(one => one.Skin.Ident == ident);
 
     /// <summary>Theirs from before, if it's still kept and of the same things.</summary>
     private T? Back(string ident, string worn, long now) {

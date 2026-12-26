@@ -1,0 +1,61 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace GrabbySlappy.Tests;
+
+// Who's looked at when, for what they wear (source/WornLooks.cs).
+internal static class Looks {
+    internal static void Run(Action<string, bool, object?> check) {
+        var (seen, now, clothes) = (new List<nint>(), 0L, "clothes");
+        WornLooks Make() { seen.Clear(); now = 0; return new(who => { seen.Add(who); return $"{clothes} {who}"; }, () => now, new()); }
+        string Seen() { var said = string.Join(" ", seen); seen.Clear(); return said; }
+
+        var looks = Make();
+        looks.Frame();
+        var first = looks.Of(1);
+        looks.Of(1);
+        now = 499;
+        looks.Frame();
+        check("asked for again within half a second: looked at once", first == "clothes 1" && ReferenceEquals(looks.Of(1), first) && seen.Count == 1, seen.Count);
+        now = 500;
+        looks.Of(1);
+        check("...after that again, and what's the same is the same string", seen.Count == 2 && ReferenceEquals(looks.Of(1), first), seen.Count);
+        clothes = "others";
+        now = 1000;
+        check("other clothes: seen half a second later at most", looks.Of(1) == "others 1", looks.Of(1));
+
+        looks = Make();
+        looks.Frame();
+        var said = Enumerable.Range(1, 5).Select(who => looks.Of(who)).ToArray();
+        check("five asked for in one frame: two are looked at, the others can't be told yet", Seen() == "1 2" && said[1] != null && said.Skip(2).All(s => s == null), said.Count(s => s != null));
+        looks.Frame();
+        for(var who = 1; who <= 5; who++) looks.Of(who);
+        var second = Seen();
+        looks.Frame();
+        for(var who = 1; who <= 5; who++) looks.Of(who);
+        check("...the others in the next frames, two in each", second == "3 4" && Seen() == "5", second);
+        now += 600;
+        clothes = "yet others";
+        looks.Frame();
+        for(var who = 1; who <= 3; who++) looks.Of(who);
+        check("no look left for one who was seen before: as it was then", Seen() == "1 2" && looks.Of(3) == "others 3", looks.Of(3));
+
+        looks = Make();
+        var turns = new HashSet<nint>();
+        for(var frame = 0; frame < 300; frame++) {
+            now += 16;
+            looks.Frame();
+            for(nint who = 1; who <= 150; who++) looks.Of(who);
+            turns.UnionWith(seen);
+            if(seen.Count > WornLooks.AFrame) { check("two in a frame", false, seen.Count); break; }
+            seen.Clear();
+        }
+        check("a hundred and fifty asked for in every frame: each has its turn, never more than two in one", turns.Count == 150, turns.Count);
+        looks.Frame();
+        looks.Of(7);
+        seen.Clear();
+        clothes = "new";
+        check("wanted as it is this moment: looked at, whenever that was last", looks.Look(7) == "new 7" && Seen() == "7", null);
+    }
+}

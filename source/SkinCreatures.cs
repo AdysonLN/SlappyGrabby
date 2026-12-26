@@ -22,13 +22,13 @@ internal static unsafe partial class SkinLibrary {
     /// <summary>A minion's skin read (once, in the background - again if its model changes).</summary>
     internal static unsafe void RequestCreatureSkin(nint actor) {
         var now = Environment.TickCount64;
-        if(creatureSkins.TryGetValue(actor, out var old)) {
-            if(!old.Done || now - old.CheckedAt < 1000) return;
+        if(creatureSkins.TryGetValue(actor, out var old) && (!old.Done || now - old.CheckedAt < 1000) || Worn(actor) is not { } worn) return;
+        if(old != null) {
             old.CheckedAt = now;
-            if(Signature(actor) == old.Signature) return;
+            if(worn == old.Signature) return;
             creatureSkins.TryRemove(actor, out _);
         }
-        var cloud = new CreatureCloud { Signature = Signature(actor), CheckedAt = now };
+        var cloud = new CreatureCloud { Signature = worn, CheckedAt = now };
         if(!creatureSkins.TryAdd(actor, cloud)) return;
         try {
             var pose = MinionPose(actor, out _);

@@ -24,10 +24,11 @@ internal static unsafe partial class SkinLibrary {
 
     private const float SkinKeptWithin = 15f;      // (nobody's asked for it in a while: let go of, once they're further from the camera than this)
     private static readonly SkinKeeper<SkinCloud> skins = new(new() {
-        Now = () => Environment.TickCount64, Ident = IdentAt, Worn = Signature, Near = who => Presence.Has(who) && !FarAway(who, SkinKeptWithin),
+        Now = () => Environment.TickCount64, Ident = IdentAt, Worn = Worn, Near = who => Presence.Has(who) && !FarAway(who, SkinKeptWithin),
         There = who => Presence.Has(who), First = who => heldBy(who) || who == (SelfActor()?.Address ?? 0),
         Read = BeginReading, Changed = SayWornChanged, Dropped = who => SkinDropped?.Invoke(who),
     });
+    private static readonly WornLooks looks = new(Signature, () => Environment.TickCount64, ByAddress.Map<(string Worn, long At)>());
     internal static int skinReads;   // (every reading of anyone's skin, counted - SkinCloud.Read)
 
     /// <summary>That one's skin as it was read. Null: none, or not through yet. (Any thread. Asked for with RequestSkin.)</summary>
@@ -38,8 +39,12 @@ internal static unsafe partial class SkinLibrary {
 
     internal static int SkinCount => skins.Count;
 
+    /// <summary>What somebody's drawn with: another string, something changed. Half a second old at most, unless there are too many to look at. Null: not
+    /// looked at yet, ask again.</summary>
+    internal static string? Worn(nint actor) => looks.Of(actor);
+
     /// <summary>Skins let go of, of those who've gone or are far off: some MB each. Wanted again, they're read again.</summary>
-    internal static void TidySkins() { skins.Tidy(); models.Tidy(); }
+    internal static void TidySkins() { looks.Frame(); skins.Tidy(); models.Tidy(); }
 
     /// <summary>They've gone.</summary>
     internal static void SkinGone(nint who) => skins.Gone(who);
@@ -111,7 +116,7 @@ internal static unsafe partial class SkinLibrary {
     /// <summary>The skeleton's rest pose here, the models in the background.</summary>
     private static unsafe void BeginReading(nint actor, SkinCloud cloud) {
         try {
-            cloud.Signature = Signature(actor);   // (it may have waited for its turn)
+            cloud.Signature = looks.Look(actor);   // (it may have waited for its turn)
             var pose = Pose(actor, out _);
             var files = ModelFiles(actor, cloud.Masks);
             if(pose != null) {
@@ -141,7 +146,8 @@ internal static unsafe partial class SkinLibrary {
         }
     }
     /// <summary>What a character is drawn with: race + model files (the models change with outfits, race, mods).</summary>
-    internal static unsafe string Signature(nint actor) {
+    private static unsafe string Signature(nint actor) {
+        if(!Presence.Has(actor)) return string.Empty;
         try {
             var masks = new Dictionary<string, (uint Attributes, uint Shapes)>();
             var files = ModelFiles(actor, masks);
