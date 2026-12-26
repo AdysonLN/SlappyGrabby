@@ -89,78 +89,7 @@ internal sealed partial class Walker(Settings mainConfig, Action save, Walker.In
                 else { MovedAt = DateTime.UtcNow; return; }
             }
             else heldSaid = false;
-            // (your keys / stick just now: a moment before steering again - short, so after getting yourself unstuck you
-            // set off with them at once)
-            if(walkTarget is not { } target || (DateTime.UtcNow - MovedAt).TotalSeconds < 0.5) {
-                if(approaching && (DateTime.UtcNow - approachWhyAt).TotalSeconds > 1) { approachWhyAt = DateTime.UtcNow; Log.Information($"[hands] walking over: not steering ({(walkTarget == null ? "no target" : "you moved just now")})"); }
-                return;
-            }
-            // (only where the game itself would read movement input now)
-            if(walkInput1 == null || walkInput2 == null || walkInput1(self) == 0 || walkInput2(self) == 0) {
-                if(!blockedSaid || (approaching && (DateTime.UtcNow - approachWhyAt).TotalSeconds > 1)) { blockedSaid = true; approachWhyAt = DateTime.UtcNow; Log.Information("[walk] the game isn't taking movement input now"); }
-                return;
-            }
-            blockedSaid = false;
-            if(Objects.LocalPlayer is not { } me) return;
-            var facing = walkFacing;
-            float arriveWithin = 0.15f, leaveBeyond = 0.45f;
-            var to = target - me.Position;
-            to.Y = 0;
-            var distance = to.Length();
-            // there (and staying put till it's a bit further again - no stop-start shuffling on the spot)
-            if(distance < arriveWithin) Arrived = true;
-            else if(distance > leaveBeyond) Arrived = false;
-            if(Arrived || distance < arriveWithin) {
-                // standing: only turning (they turn on the spot - you turn with them)
-                if(!float.IsNaN(facing)) {
-                    var stand = WrapPi(facing - me.Rotation);
-                    if(MathF.Abs(stand) > 0.05f) {
-                        *sumTurnLeft = Math.Clamp(stand * 3f, -1f, 1f);
-                        if((DateTime.UtcNow - facingSaidAt).TotalSeconds > 1) {
-                            facingSaidAt = DateTime.UtcNow;
-                            Log.Information($"[walk] turning on the spot: face {facing * 57.3f:0} now {me.Rotation * 57.3f:0} (turn {*sumTurnLeft:0.00})");
-                        }
-                    }
-                }
-                return;
-            }
-            // the way to go, against the way you face (or, with "legacy" movement, the way the camera looks)
-            var heading = MathF.Atan2(to.X, to.Z);
-            var reference = me.Rotation;
-            if((LegacyMovement() || GameCamera.FirstPerson()) && (GameCamera.LookYaw() ?? cameraWay.Yaw(me.Position)) is { } cameraYaw) reference = cameraYaw;
-            var relative = heading - reference;
-            // (walking pace: half the stick; running, or catching up from further off: all of it)
-            var amount = 1f;   // (walk / run: the game's own walk toggle, matched to theirs)
-            // a jump to get up something - the short hop up, not the running long jump past it: stand still a moment,
-            // then jump with just a tap forward (~0.12 s) and no more input till landed
-            if(softJump) {
-                if(softJumpAt != null || (DateTime.UtcNow - lastJumpAt).TotalSeconds > 0.12) { lastSteeredAt = DateTime.UtcNow; return; }
-                amount = 1f;
-            }
-            *sumLeft = MathF.Sin(relative) * amount;
-            *sumForward = MathF.Cos(relative) * amount;
-            // keeping a facing: the game told it's a backpedal / strafe (it doesn't turn you to run), and turned toward the facing -
-            // unless the way to go is well behind that facing and not close: a backpedal / sidestep is slow, and fell further and
-            // further behind (they turned round and walked off) - then just turn and go, facing again once caught up
-            var offFacing = float.IsNaN(facing) ? 0 : MathF.Abs(WrapPi(heading - facing));
-            if(!float.IsNaN(facing) && offFacing > 1.75f && distance > 1.2f) {
-                if((DateTime.UtcNow - facingSaidAt).TotalSeconds > 1) {
-                    facingSaidAt = DateTime.UtcNow;
-                    Log.Information($"[walk] {distance:0.0} m to go, {offFacing * 57.3f:0} off the facing - turning to go (not backpedalling)");
-                }
-            } else if(!float.IsNaN(facing)) {
-                var turn = WrapPi(facing - me.Rotation);
-                // (first person: you face where the camera looks - it's the camera that's turned instead, below)
-                *sumTurnLeft = GameCamera.FirstPerson() ? 0 : MathF.Abs(turn) > 0.03f ? Math.Clamp(turn * 3f, -1f, 1f) : 0;
-                if(MathF.Cos(relative) < 0.95f) *haveBackwardOrStrafe = 1;
-                if((DateTime.UtcNow - facingSaidAt).TotalSeconds > 1) {
-                    facingSaidAt = DateTime.UtcNow;
-                    Log.Information($"[walk] keep facing: face {facing * 57.3f:0} now {me.Rotation * 57.3f:0} (turn {*sumTurnLeft:0.00}), going {relative * 57.3f:0} off it, " +
-                        $"left {*sumLeft:0.00} forward {*sumForward:0.00} strafe/back {*haveBackwardOrStrafe}");
-                }
-            }
-            lastSteeredAt = DateTime.UtcNow;
-            if(!steerSaid) { steerSaid = true; Log.Information($"[walk] steering: {distance:0.0} m to go, left {*sumLeft:0.00} forward {*sumForward:0.00} (legacy {LegacyMovement()})"); }
+            Steer(self, sumLeft, sumForward, sumTurnLeft, haveBackwardOrStrafe, approaching);
         } catch(Exception ex) {
             Log.Error(ex, $"Walking with a pair failed - left out for {walkRetry.Failed(clock.Elapsed.TotalSeconds):0} s.");
             walkTarget = null;
@@ -237,6 +166,81 @@ internal sealed partial class Walker(Settings mainConfig, Action save, Walker.In
             return true;
         }
         return false;
+    }
+
+    private unsafe void Steer(void* self, float* sumLeft, float* sumForward, float* sumTurnLeft, byte* haveBackwardOrStrafe, bool approaching) {
+        // (your keys / stick just now: a moment before steering again - short, so after getting yourself unstuck you
+        // set off with them at once)
+        if(walkTarget is not { } target || (DateTime.UtcNow - MovedAt).TotalSeconds < 0.5) {
+            if(approaching && (DateTime.UtcNow - approachWhyAt).TotalSeconds > 1) { approachWhyAt = DateTime.UtcNow; Log.Information($"[hands] walking over: not steering ({(walkTarget == null ? "no target" : "you moved just now")})"); }
+            return;
+        }
+        // (only where the game itself would read movement input now)
+        if(walkInput1 == null || walkInput2 == null || walkInput1(self) == 0 || walkInput2(self) == 0) {
+            if(!blockedSaid || (approaching && (DateTime.UtcNow - approachWhyAt).TotalSeconds > 1)) { blockedSaid = true; approachWhyAt = DateTime.UtcNow; Log.Information("[walk] the game isn't taking movement input now"); }
+            return;
+        }
+        blockedSaid = false;
+        if(Objects.LocalPlayer is not { } me) return;
+        var facing = walkFacing;
+        float arriveWithin = 0.15f, leaveBeyond = 0.45f;
+        var to = target - me.Position;
+        to.Y = 0;
+        var distance = to.Length();
+        // there (and staying put till it's a bit further again - no stop-start shuffling on the spot)
+        if(distance < arriveWithin) Arrived = true;
+        else if(distance > leaveBeyond) Arrived = false;
+        if(Arrived || distance < arriveWithin) {
+            // standing: only turning (they turn on the spot - you turn with them)
+            if(!float.IsNaN(facing)) {
+                var stand = WrapPi(facing - me.Rotation);
+                if(MathF.Abs(stand) > 0.05f) {
+                    *sumTurnLeft = Math.Clamp(stand * 3f, -1f, 1f);
+                    if((DateTime.UtcNow - facingSaidAt).TotalSeconds > 1) {
+                        facingSaidAt = DateTime.UtcNow;
+                        Log.Information($"[walk] turning on the spot: face {facing * 57.3f:0} now {me.Rotation * 57.3f:0} (turn {*sumTurnLeft:0.00})");
+                    }
+                }
+            }
+            return;
+        }
+        // the way to go, against the way you face (or, with "legacy" movement, the way the camera looks)
+        var heading = MathF.Atan2(to.X, to.Z);
+        var reference = me.Rotation;
+        if((LegacyMovement() || GameCamera.FirstPerson()) && (GameCamera.LookYaw() ?? cameraWay.Yaw(me.Position)) is { } cameraYaw) reference = cameraYaw;
+        var relative = heading - reference;
+        // (walking pace: half the stick; running, or catching up from further off: all of it)
+        var amount = 1f;   // (walk / run: the game's own walk toggle, matched to theirs)
+        // a jump to get up something - the short hop up, not the running long jump past it: stand still a moment,
+        // then jump with just a tap forward (~0.12 s) and no more input till landed
+        if(softJump) {
+            if(softJumpAt != null || (DateTime.UtcNow - lastJumpAt).TotalSeconds > 0.12) { lastSteeredAt = DateTime.UtcNow; return; }
+            amount = 1f;
+        }
+        *sumLeft = MathF.Sin(relative) * amount;
+        *sumForward = MathF.Cos(relative) * amount;
+        // keeping a facing: the game told it's a backpedal / strafe (it doesn't turn you to run), and turned toward the facing -
+        // unless the way to go is well behind that facing and not close: a backpedal / sidestep is slow, and fell further and
+        // further behind (they turned round and walked off) - then just turn and go, facing again once caught up
+        var offFacing = float.IsNaN(facing) ? 0 : MathF.Abs(WrapPi(heading - facing));
+        if(!float.IsNaN(facing) && offFacing > 1.75f && distance > 1.2f) {
+            if((DateTime.UtcNow - facingSaidAt).TotalSeconds > 1) {
+                facingSaidAt = DateTime.UtcNow;
+                Log.Information($"[walk] {distance:0.0} m to go, {offFacing * 57.3f:0} off the facing - turning to go (not backpedalling)");
+            }
+        } else if(!float.IsNaN(facing)) {
+            var turn = WrapPi(facing - me.Rotation);
+            // (first person: you face where the camera looks - it's the camera that's turned instead, below)
+            *sumTurnLeft = GameCamera.FirstPerson() ? 0 : MathF.Abs(turn) > 0.03f ? Math.Clamp(turn * 3f, -1f, 1f) : 0;
+            if(MathF.Cos(relative) < 0.95f) *haveBackwardOrStrafe = 1;
+            if((DateTime.UtcNow - facingSaidAt).TotalSeconds > 1) {
+                facingSaidAt = DateTime.UtcNow;
+                Log.Information($"[walk] keep facing: face {facing * 57.3f:0} now {me.Rotation * 57.3f:0} (turn {*sumTurnLeft:0.00}), going {relative * 57.3f:0} off it, " +
+                    $"left {*sumLeft:0.00} forward {*sumForward:0.00} strafe/back {*haveBackwardOrStrafe}");
+            }
+        }
+        lastSteeredAt = DateTime.UtcNow;
+        if(!steerSaid) { steerSaid = true; Log.Information($"[walk] steering: {distance:0.0} m to go, left {*sumLeft:0.00} forward {*sumForward:0.00} (legacy {LegacyMovement()})"); }
     }
 
     private readonly CameraWay cameraWay = new();
