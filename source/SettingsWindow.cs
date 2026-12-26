@@ -28,7 +28,7 @@ public sealed partial class Plugin {
         };
 
         internal static (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] FunTiles(Plugin plugin) => new (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] {
-            ("fight", FontAwesomeIcon.FistRaised, "Fight", plugin.fightOn, () => plugin.FightCommand(string.Empty), "A fight with your target - or the fight's menu.  (/slappy fight)"),
+            ("fight", FontAwesomeIcon.FistRaised, "Fight", plugin.fight.On, () => plugin.fight.FightCommand(string.Empty), "A fight with your target - or the fight's menu.  (/slappy fight)"),
             ("phone", FontAwesomeIcon.MobileAlt, "Phone", plugin.phoneUp, plugin.PhoneCommand, "A phone in your hand - selfies, the back camera, or watch yourself hold it.  (/slappy phone)"),
             ("dangle", FontAwesomeIcon.Feather, "Dangle", (plugin.config.DangleParts & LooseAll) != 0, plugin.dangleWindow.Toggle, "Which of your limbs hang loose.  (/slappy dangle)"),
             ("balloon", BalloonIcon, "Balloon", plugin.leashLines.Exists(l => l.Balloon), plugin.BalloonButton, "Your target on a string, floating above your hand like a balloon - an NPC or a pair. Nobody targeted: the Balloons window.  (/slappy balloon)"),
@@ -332,7 +332,7 @@ public sealed partial class Plugin {
                 foreach(var c in plugin.carrying.CarryRows()) { if(NowRow(c.On ? FontAwesomeIcon.PeopleCarry : FontAwesomeIcon.Clock, c.On ? "Carrying" : "Carry", (c.On ? "" : "Waiting for ") + (c.Name.Length > 0 ? c.Name : plugin.NameOf(c.Target)), null, $"carry{c.Target:X}")) plugin.carrying.StopCarryTarget(c.Target); anything = true; }
                 foreach(var l in plugin.leashLines.ToArray()) { if(NowRow(FontAwesomeIcon.Link, "Leash", $"on {plugin.NameOf(l.Actor)}", null, $"leash{l.Actor:X}{l.Slot}")) plugin.UnclipLeash(l.Actor); anything = true; }
                 if(plugin.leashLines.Count == 0 && plugin.leashCarry) { if(NowRow(FontAwesomeIcon.Link, "Leash", "in your hands", null, "leashcarry")) { plugin.HideMyLeashNow(); plugin.leashCarry = false; } anything = true; }
-                if(plugin.fightOn) { if(NowRow(FontAwesomeIcon.FistRaised, "Fight", "you're in one", null, "fightnow")) plugin.FightCommand("leave"); anything = true; }
+                if(plugin.fight.On) { if(NowRow(FontAwesomeIcon.FistRaised, "Fight", "you're in one", null, "fightnow")) plugin.fight.FightCommand("leave"); anything = true; }
                 if(plugin.phoneUp) { if(NowRow(FontAwesomeIcon.MobileAlt, "Phone", "in your hand", null, "phonenow")) plugin.PutPhoneAway(); anything = true; }
                 var animOn = plugin.animationSync.AnimOn;
                 var animShown = NowAnimation(animOn);
@@ -448,7 +448,7 @@ public sealed partial class Plugin {
             }
             // (the limbs stop hanging loose - all of them)
             if((plugin.config.DangleParts & LooseAll) != 0 && !plugin.config.PermaDangle) { plugin.config.DangleParts = 0; plugin.Save(); }
-            if(plugin.fightOn) plugin.FightCommand("leave");
+            if(plugin.fight.On) plugin.fight.FightCommand("leave");
         }
 
         // ---------------------------------------------------------------- the rows: small buttons

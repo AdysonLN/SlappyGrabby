@@ -7,22 +7,26 @@ namespace GrabbySlappy;
 
 // The fight on screen: the health bars over the fighters' heads, the numbers that float up off a hit, the fight bar
 // (the moves - movable, like the phone's bars), the invite and the knocked-out prompt.
-public sealed partial class Plugin {
-    private Vector2? fightBarDrag;
-
-    private void DrawFight(double now) {
-        if(Objects.LocalPlayer is not { } self) return;
-        if(FightActive) {
-            DrawFightBarOver(self.Address, fightMe, now, true);
-            if(fightSparring.Fighting) DrawFightBarOver(fightSparring.Who, fightSparring.Side, now, false);
-            foreach(var (ident, remote) in fightByIdent)
-                if(fightGroup.ContainsKey(ident) && remote.Fight.In) DrawFightBarOver(remote.Owner, remote.Fight, now, false);
+internal sealed partial class Fight {
+    internal void Accept(RemotePlayer remote, string name, double now) {
+        if(people.IdentOf(remote.Owner) is { Length: > 0 } ident) {
+            if(!fightOn) FightStart();
+            fightGone.Remove(ident);
+            FightAdd(ident, now);
+            Say($"[Slappy & Grabby] you're fighting {name}! Keys 1-5 and F, or the fight bar. /slappy fight leave ends it for you.");
         }
-        DrawFightNumbers(now);
-        if(GameGui.GameUiHidden) return;
-        if(fightOn && !fightMe.Down && fightLeaveAt < 0) DrawFightBar(now);
-        else fightBlockButton = false;
-        if(fightMe.Down) DrawKnockedOut(now);
+    }
+
+    internal bool HasOverheads => Active || fightNumbers.Count > 0;
+
+    internal void DrawOverheads(nint self, double now, float scale) {
+        if(Active) {
+            DrawFightBarOver(self, fightMe, now, true, scale);
+            if(fightSparring.Fighting) DrawFightBarOver(fightSparring.Who, fightSparring.Side, now, false, scale);
+            foreach(var (ident, remote) in fightByIdent)
+                if(fightGroup.ContainsKey(ident) && remote.Fight.In) DrawFightBarOver(remote.Owner, remote.Fight, now, false, scale);
+        }
+        DrawFightNumbers(now, scale);
     }
 
     /// <summary>Where a fighter's head is on screen (as posed this frame - on the floor too).</summary>
@@ -35,9 +39,8 @@ public sealed partial class Plugin {
         return GameGui.WorldToScreen(head + Vector3.UnitY * above, out at);
     }
 
-    private void DrawFightBarOver(nint actor, FightSide side, double now, bool mine) {
+    private void DrawFightBarOver(nint actor, FightSide side, double now, bool mine, float scale) {
         if(actor == 0 || !FightHeadOnScreen(actor, side, now, 0.34f, out var at)) return;
-        var scale = UiScale;
         var draw = ImGui.GetForegroundDrawList();
         var size = new Vector2(96, 9) * scale;
         var min = at - new Vector2(size.X / 2, size.Y);
@@ -56,17 +59,16 @@ public sealed partial class Plugin {
         draw.AddText(textAt, side.Down ? 0xFF6060FF : side.Stagger ? 0xFF40C0FF : 0xFFFFFFFF, text);
     }
 
-    private void DrawFightNumbers(double now) {
+    private void DrawFightNumbers(double now, float scale) {
         if(fightNumbers.Count == 0) return;
         var draw = ImGui.GetForegroundDrawList();
-        var scale = UiScale;
         foreach(var (actor, text, colour, at, size) in fightNumbers) {
             var age = (float)(now - at);
             if(age < 0 || age > 1.1f) continue;
             FightSide? side = null;
             if(Objects.LocalPlayer is { } self && self.Address == actor) side = fightMe;
             else if(actor == fightSparring.Who && actor != 0) side = fightSparring.Side;
-            else if(RemoteFor(actor) is { } remote) side = remote.Fight;
+            else if(people.RemoteFor(actor) is { } remote) side = remote.Fight;
             if(side == null || !FightHeadOnScreen(actor, side, now, 0.62f, out var screen)) continue;
             var textSize = ImGui.CalcTextSize(text);
             // (up and a little out, quick at first; gone in the last third)
@@ -76,6 +78,32 @@ public sealed partial class Plugin {
             draw.AddText(drawAt + new Vector2(1, 1), alpha << 24, text);
             draw.AddText(drawAt, (colour & 0x00FFFFFF) | (alpha << 24), text);
         }
+    }
+
+    internal void ExpireNumbers(double now) {
+        if(fightNumbers.Count > 0) fightNumbers.RemoveAll(n => now - n.At > 1.1);
+    }
+}
+
+internal sealed class FightWindow(Fight fight, Consents consents, Settings config, Action Save, Func<nint, string> NameOf) {
+    private static readonly string[] FightKeyNames = { "1", "2", "3", "4", "5", "F" };
+    private Vector2? fightBarDrag;
+
+    internal void UpdateFight() {
+        var now = clock.Elapsed.TotalSeconds;
+        if(!fight.UpdateFight(now, consents.FightAsked)) { consents.EndFightAsk(); return; }
+        UpdateFightAsk(now);
+        fight.ExpireNumbers(now);
+        DrawFight(now);
+    }
+
+    private void DrawFight(double now) {
+        if(Objects.LocalPlayer is not { } self) return;
+        if(fight.HasOverheads) fight.DrawOverheads(self.Address, now, UiScale);
+        if(GameGui.GameUiHidden) return;
+        if(fight.ShowBar) DrawFightBar(now);
+        else fight.BlockButton(false);
+        if(fight.Down) DrawKnockedOut(now);
     }
 
     // ---------------------------------------------------------------- the fight bar
@@ -116,12 +144,12 @@ public sealed partial class Plugin {
                 ImGui.SameLine();
                 var pressed = FightButton(i, button, now, out var held);
                 if(i == FightBlock) blockHeld = held;
-                else if(pressed) FightUse(i);
+                else if(pressed) fight.FightUse(i);
             }
-            fightBlockButton = blockHeld;
+            fight.BlockButton(blockHeld);
 
             ImGui.SameLine();
-            if(ImGui.Button("X##fightleave", small)) FightEnd("you left the fight.");
+            if(ImGui.Button("X##fightleave", small)) fight.FightEnd("you left the fight.");
             if(ImGui.IsItemHovered()) PluginTip.Text("Leave the fight (also: /slappy fight leave).");
         }
         ImGui.End();
@@ -137,9 +165,9 @@ public sealed partial class Plugin {
         Vector2 min = ImGui.GetItemRectMin(), max = ImGui.GetItemRectMax();
         var draw = ImGui.GetWindowDrawList();
         var cooldown = which < FightMoves.Length ? FightMoves[which].Cooldown : which == FightHeal ? FightHealCooldown : 0f;
-        var left = which < 5 ? (float)Math.Max(0, fightReadyAt[which] - now) : 0f;
-        var off = FightCantAct || (which < FightHeal && fightMe.Block);
-        var on = which == FightBlock && fightMe.Block;
+        var left = which < 5 ? (float)Math.Max(0, fight.ReadyAt(which) - now) : 0f;
+        var off = fight.FightCantAct || (which < FightHeal && fight.Blocking);
+        var on = which == FightBlock && fight.Blocking;
         var back = on ? 0xFF906030u : held && !off ? 0xFF505050u : hovered && !off ? 0xFF3C3C3Cu : 0xFF282828u;
         draw.AddRectFilled(min, max, back, 8 * scale);
         draw.AddRect(min, max, on ? 0xFFFFC080u : 0xFF707070u, 8 * scale);
@@ -194,12 +222,7 @@ public sealed partial class Plugin {
         var message = "wants to fight you.";
         var answer = consents.ConsentPrompt("fight", remote, name, message);
         if(answer == ConsentChoice.Once) {
-            if(IdentOf(remote.Owner) is { Length: > 0 } ident) {
-                if(!fightOn) FightStart();
-                fightGone.Remove(ident);
-                FightAdd(ident, now);
-                Say($"[Slappy & Grabby] you're fighting {name}! Keys 1-5 and F, or the fight bar. /slappy fight leave ends it for you.");
-            }
+            fight.Accept(remote, name, now);
             consents.EndFightAsk();
         }
         if(answer == ConsentChoice.Deny) {
@@ -218,13 +241,13 @@ public sealed partial class Plugin {
         ImGui.TextColored(new Vector4(1f, 0.35f, 0.35f, 1f), "Knocked out!");
         ImGui.TextUnformatted("Getting up ends the fight for you.");
         ImGui.Spacing();
-        var wait = fightReviveAt - now;
+        var wait = fight.ReviveAt - now;
         var width = 200 * UiScale;
         if(wait > 0) {
             ImGui.BeginDisabled();
             ImGui.Button($"Get up ({Math.Ceiling(wait):0})###fightrevive", new Vector2(width, 0));
             ImGui.EndDisabled();
-        } else if(ImGui.Button("Get up###fightrevive", new Vector2(width, 0))) FightRevive();
+        } else if(ImGui.Button("Get up###fightrevive", new Vector2(width, 0))) fight.FightRevive();
         ImGui.End();
     }
 }

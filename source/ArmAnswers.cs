@@ -39,7 +39,7 @@ public sealed partial class Plugin {
         if(Client.IsGPosing || phoneWeight.ContainsKey(actor) || kissWeight.ContainsKey(actor) || scene.InCarryPose(actor) || BalloonDangles(actor) ||
            signWeight.ContainsKey(actor) || signArms.ContainsKey((actor, side)) || holds.Partners.TryGetValue(actor, out var held) && held[side] != null ||
            cuffs.ContainsKey(actor) || carryWeight.ContainsKey(actor) || leashFistPosed.ContainsKey((actor, side)) || frontArmWeight.GetValueOrDefault(actor) > 0) return false;
-        if(SelfActor()?.Address == actor ? FightActive || hands[side] != null : RemoteFor(actor)?.Fight is { } fight && (fight.In || fight.Down)) return false;
+        if(SelfActor()?.Address == actor ? this.fight.Active || hands[side] != null : RemoteFor(actor)?.Fight is { } fight && (fight.In || fight.Down)) return false;
         if(scene.Dps.Has(actor)) return false;
         foreach(var t in toybox.Now) if(t.Actor == actor && t.Toy.Side == side) return false;
         // (something in that hand, or it lies on a table, a wall: that's where it stays)

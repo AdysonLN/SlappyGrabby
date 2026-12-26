@@ -30,7 +30,7 @@ public sealed partial class Plugin
         "Thumb War", "Forehead Touch", "Pat-a-Cake", "Mirror"];
     internal enum DuoStage { Invite, Joined, Playing, Declined }
 
-    private bool DuoBusy() => phoneUp || FightActive;
+    private bool DuoBusy() => phoneUp || fight.Active;
     private bool DuoHandsBusy() => hands[0] != null || hands[1] != null;
     private bool DuoActorHeld(nint who) =>
         holds.Others.TryGetValue(who, out var held) && (held[0] != null || held[1] != null);

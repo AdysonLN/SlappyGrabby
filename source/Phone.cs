@@ -1566,7 +1566,7 @@ public sealed partial class Plugin {
 
     /// <summary>Space is the phone's: a photo as it's held.</summary>
     private bool PhotoKeyOurs() {
-        if(!phoneUp || !config.Enabled || typingNow || CapturingKey != 0 || FightActive || !GameInFront() || ModsDown() != 0) return false;
+        if(!phoneUp || !config.Enabled || typingNow || CapturingKey != 0 || fight.Active || !GameInFront() || ModsDown() != 0) return false;
         foreach(var combo in combosSet) if(SplitCombo(combo).Key == PhotoKey.Space) return false;   // (a key of yours already)
         return true;
     }

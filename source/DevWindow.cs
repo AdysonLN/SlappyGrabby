@@ -539,10 +539,11 @@ public sealed partial class Plugin {
                 if(plugin.copyForTests.Locked) { ImGui.SameLine(); if(ImGui.Button("Let it go##testcloneanim")) plugin.copyForTests.FreeAnimation(); }
                 var frozen = plugin.copyForTests.Frozen;
                 if(UiToggle("Freeze its animation##testclonefreeze", ref frozen)) plugin.copyForTests.SetFrozen(frozen);
-                if(plugin.fightSparring is not { Fighting: true, IsCopy: true }) { if(ImGui.Button("Fight the copy##testclone")) plugin.FightSpar(plugin.copyForTests.Address); }
-                else if(ImGui.Button("Stop the fight##testclone")) plugin.FightCommand("leave");
+                if(!plugin.fight.FightingCopy) { if(ImGui.Button("Fight the copy##testclone")) plugin.fight.FightSpar(plugin.copyForTests.Address); }
+                else if(ImGui.Button("Stop the fight##testclone")) plugin.fight.FightCommand("leave");
                 ImGui.SameLine();
-                UiToggle("It hits back##testclone", ref plugin.fightSparring.HitsBack);
+                var hitsBack = plugin.fight.HitsBack;
+                if(UiToggle("It hits back##testclone", ref hitsBack)) plugin.fight.SetHitsBack(hitsBack);
                 if(ImGui.IsItemHovered()) PluginTip.Text("The copy swings at you now and then (and blocks) - so being hit, staggered and knocked out can be tried.\nAlso: /slappy fight with the copy targeted.");
             }
             if(plugin.copyForTests.Note.Length > 0) ImGui.TextDisabled(plugin.copyForTests.Note);

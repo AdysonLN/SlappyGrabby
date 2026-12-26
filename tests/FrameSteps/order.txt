@@ -4,7 +4,7 @@ Tick | stand-in kinds | standIns.KindsBack
 Tick | loose models | looseModels.UpdateLoose
 Tick | phone mouse | phoneMouse.On
 Tick | passed out keys | () => passedOut.KeysTick(! typingNow && GameInFront()) | passedOut.KeysFailed
-Tick | fight keys | FightKeysTick
+Tick | fight keys | fight.FightKeysTick
 Tick | photo key | photoKey.Tick
 Tick | combo keys | ComboKeysTick
 Tick | bone updates a frame | CheckBoneUpdatesPerFrame
@@ -46,7 +46,7 @@ Bones | crowd | () => crowdLooks.Apply(phoneUp)
 Bones | hands after phones | HandsAfterPhones
 Bones | signs | ApplySigns
 Bones | stand-ins unheld | () => standIns.HideUnheld(held)
-Bones | fight: pose | ApplyFight
+Bones | fight: pose | fight.ApplyFight
 Bones | trace: leash+fight | () => { jitterWatch.LegTrace("leash+fight"); headWatch.Trace("leash+fight"); }
 Bones | carry: pose | carryPoser.ApplyCarry
 Bones | carried weapons | weaponFollow.HideCarried
@@ -151,7 +151,7 @@ UiOn | floor to copies | companions.CopyFloorToCopies
 UiOn | being led | UpdateBeingLed
 UiOn | let go key | UpdateLetGoKey
 UiOn | undress | () => { UpdateUndressKey(); UpdateUndressConsent(); }
-UiOn | fight | UpdateFight
+UiOn | fight | fightWindow.UpdateFight
 UiOn | lineup | () => lineUps.Update(config, SequencedActors(), WorldSteady(), ! NoFollowHere)
 UiOn | dps | UpdateDps
 UiOn | remote toys | UpdateRemoteToys | () => { toyRuns = Array.Empty < ToyRun >(); remoteToyFelt = 0f; }
@@ -220,7 +220,7 @@ UiOn | prop bubbles | DrawPropBubbles | () => bubbles.Clear()
 UiOn | prop offers | DrawRpOffers
 UiOn | passed out bubble | passedOutBubble.Draw
 UiOn | face pose export | facePose.Update
-UiOn | interaction | () => { selfTargeting = Targets.Target != null || Targets.SoftTarget != null; if(fightMe.Down || PassedOut.Me || drool.UpdateDroolPick() || signGizmoBusy) return; if(! UpdateDpsPick() && ! UpdatePenisTipPick() && ! fluidPick.UpdateFluidPick() && ! UpdateLipsPick() && ! cumAim.UpdateCumAim() && ! UpdateNippleSpot() && ! UpdateMinionSpot() && ! UpdateLeashSpot() && ! UpdateLeashClick() && ! UpdateYankClick()) UpdateInteractionAs(); } | EndGrab
+UiOn | interaction | () => { selfTargeting = Targets.Target != null || Targets.SoftTarget != null; if(fight.Down || PassedOut.Me || drool.UpdateDroolPick() || signGizmoBusy) return; if(! UpdateDpsPick() && ! UpdatePenisTipPick() && ! fluidPick.UpdateFluidPick() && ! UpdateLipsPick() && ! cumAim.UpdateCumAim() && ! UpdateNippleSpot() && ! UpdateMinionSpot() && ! UpdateLeashSpot() && ! UpdateLeashClick() && ! UpdateYankClick()) UpdateInteractionAs(); } | EndGrab
 UiOn | zoom lock | UpdateZoomLock
 UiOn | hand debug | DrawHandDebug
 UiOn | action watch | WatchActions | () => ActionWatch.Now?.Forget()

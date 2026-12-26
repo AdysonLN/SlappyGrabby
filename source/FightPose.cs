@@ -13,21 +13,21 @@ namespace GrabbySlappy;
 //     pose). Each bone's turn against its parent goes from what the animation has to the floor pose's, by way of a
 //     passing pose, slow at first and stopping dead on the floor - arms, head and tail a little behind the body, each
 //     bouncing a touch as it lands; the hips are put where the pose has them. Getting up: the same, eased back.
-public sealed partial class Plugin {
-    internal sealed class FightSkeleton {
-        public int Count;
-        public int[] Data = Array.Empty<int>(), Mirror = Array.Empty<int>();   // each bone's place in the poses' bone list (-1: none) - and its other side's
-        public byte[] Group = Array.Empty<byte>();
-        public bool[] RestIfMissing = Array.Empty<bool>();
-        public int Hara = -1;
-    }
+internal sealed class FightSkeleton {
+    public int Count;
+    public int[] Data = Array.Empty<int>(), Mirror = Array.Empty<int>();   // each bone's place in the poses' bone list (-1: none) - and its other side's
+    public byte[] Group = Array.Empty<byte>();
+    public bool[] RestIfMissing = Array.Empty<bool>();
+    public int Hara = -1;
+}
 
+internal sealed partial class Fight {
     // (how far each part runs behind the hips on the way down, seconds - and how much of the way it bounces back)
     private static readonly float[] FightLag = { 0f, 0.05f, 0f, 0.02f, 0.04f, 0.03f, 0.06f, 0.09f, 0.12f, 0.06f, 0.10f, 0.14f, 0.18f, 0.22f };
     private static readonly float[] FightBounce = { 0.02f, 0.05f, 0.02f, 0.035f, 0.05f, 0.03f, 0.06f, 0.08f, 0.10f, 0.10f, 0.10f, 0.10f, 0.10f, 0.10f };
     private const float FightFallTime = 0.75f;   // (40% faster than the simulation had it)
     // (bones the floor poses don't name that still belong to the body's own shape: back at rest against their parent)
-    private static readonly string[] FightRestBones = { "j_kosi", "j_sebo_", "j_sako_", "j_asi_c_", "j_asi_e_", "n_hkata_", "n_hhiji_", "n_hte_", "n_hizasoubi_", "j_oya_" };
+    internal static readonly string[] FightRestBones = { "j_kosi", "j_sebo_", "j_sako_", "j_asi_c_", "j_asi_e_", "n_hkata_", "n_hhiji_", "n_hte_", "n_hizasoubi_", "j_oya_" };
 
     internal static byte FightGroupOf(string name) {
         if(name.StartsWith("j_kubi", StringComparison.Ordinal) || name == "j_kao") return 1;
@@ -42,7 +42,7 @@ public sealed partial class Plugin {
         return 255;   // (as its parent)
     }
 
-    private unsafe FightSkeleton FightSkeletonOf(hkaPose* pose, int count) {
+    internal unsafe FightSkeleton FightSkeletonOf(hkaPose* pose, int count) {
         var rig = Skeletons.Of(pose);
         if(rig.Fight is { } known && known.Count == count) return known;
         var made = new FightSkeleton { Count = count, Data = new int[count], Mirror = new int[count], Group = new byte[count], RestIfMissing = new bool[count] };
@@ -74,10 +74,10 @@ public sealed partial class Plugin {
     internal static Quaternion FightTurn(Quaternion q, bool mirror) => mirror ? new Quaternion(q.X, -q.Y, -q.Z, q.W) : q;
 
     /// <summary>Every frame (render): the fighters posed - you, the one of yours you fight, and the pairs who say they fight.</summary>
-    private unsafe void ApplyFight() {
+    internal unsafe void ApplyFight() {
         var now = clock.Elapsed.TotalSeconds;
-        if((FightActive || now - fightMe.UpAt < FightUpTime) && SelfActor() is { } self) PoseFighter(self.Address, fightMe, now);
-        if(fightSparring.Busy(now) && LocalOne(fightSparring.Who) && ObjectAlive(fightSparring.Who)) PoseFighter(fightSparring.Who, fightSparring.Side, now);
+        if((Active || now - fightMe.UpAt < FightUpTime) && SelfActor() is { } self) PoseFighter(self.Address, fightMe, now);
+        if(fightSparring.Busy(now) && people.LocalOne(fightSparring.Who) && ObjectAlive(fightSparring.Who)) PoseFighter(fightSparring.Who, fightSparring.Side, now);
         foreach(var remote in remotes.Values) {
             var f = remote.Fight;
             if(remote.Owner != 0 && (f.In || f.Down || now - f.UpAt < FightUpTime) && ObjectAlive(remote.Owner)) PoseFighter(remote.Owner, f, now);
@@ -268,5 +268,5 @@ public sealed partial class Plugin {
 }
 
 internal sealed partial class Rig {
-    internal Plugin.FightSkeleton? Fight;
+    internal FightSkeleton? Fight;
 }

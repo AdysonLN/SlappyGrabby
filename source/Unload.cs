@@ -74,7 +74,7 @@ public sealed partial class Plugin {
         new("DPS", () => DpsStop(string.Empty), LoggedOut),
         new("toy remote", () => RemoteStop(null), TurnedOff, LoggedOut),
         new("toy remotes felt", () => { toyRuns = Array.Empty<ToyRun>(); remoteToyFelt = 0f; remoteToySides.Clear(); consents.ClearRemoteToyConsent(); remoteHold = null; }, LoggedOut),
-        new("fight", () => { fightMe.Down = false; FightEnd(string.Empty); }, TurnedOff),   // (knocked out too: nothing gets you up while it's off)
+        new("fight", fight.Stop, TurnedOff),   // (knocked out too: nothing gets you up while it's off)
         new("undressing", () => { partialSelf = null; partialLookups.Clear(); }, TurnedOff),   // (nothing looked up comes off later)
 
         // ---- the hooks and handlers

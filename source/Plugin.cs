@@ -36,6 +36,9 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly HonorificTitle honorificTitle;
     private readonly PairEmotes pairEmotes;
     private readonly AnimationSync animationSync;
+    private readonly Fight fight;
+    private readonly FightWindow fightWindow;
+    internal bool FightActive => fight.Active;
     internal readonly Scene scene;
     private readonly ActorSettings actorSettings;
 
@@ -258,7 +261,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         phoneLight = new PhoneLight(mainConfig, ownObjects);
         phoneSnap = new PhoneSnap(() => phoneUp, PhoneShotOnScreen, phoneCaption, soundPlayer);
         photoKey = new PhotoKey(PhotoKeyOurs, PhotoKeyMayKeep, phoneSnap.Ask);
-        unsafe { copyForTests = new TestCopy(ownObjects, ObjectAt, new((copy, source) => ApplyLook(copy, LookOf(source)), companions.LinkCopy), SparringStillThere); }
+        unsafe { copyForTests = new TestCopy(ownObjects, ObjectAt, new((copy, source) => ApplyLook(copy, LookOf(source)), companions.LinkCopy), () => fight!.SparringStillThere()); }
         phoneCrowd = new PhoneCrowd(mainConfig, IsStandIn);
         unsafe {
             crowdLooks = new CrowdLooks(phoneCrowd, scene, new() {
@@ -315,9 +318,13 @@ public sealed partial class Plugin : IDalamudPlugin {
         ghostPoser = new HandPoser(this, holds, holdPoses, arms, ghostSkin, scene, crouching, stances, dpsSounds, openHoles, measuredSpots, testToy, new MeasuredGlance());
         spotShifts = new SpotShifts(() => config.MeasuredSpots, holeSpots, measuredSpots);
         lineUps = new LineUps(scene, dpsSpeeds, spotShifts, myDps, new((who, ident, which, bottom) => DpsBegin(who, ident, which, bottom), DpsMakeWay, HardAtOnce), animByOther, Who);
+        fight = new Fight(mainConfig, scene, copyForTests, companions, carrying, myDps, lineUps, handPoser, sounds, soundPlayer, remotes,
+            new(RemoteFor, IdentOf, NameOf, PairUidHere, ActorLabelOf, LocalOne),
+            new(() => typingNow, () => NoFollowHere, IsDev, EndGrab, Count, consents.FightToldNo, consents.AskFight, Int));
+        fightWindow = new FightWindow(fight, consents, mainConfig, Save, NameOf);
         animationSync = new AnimationSync(mainConfig, syncPeers, remotes, new() {
             Uid = () => syncUid, Authorized = TryGetAuthorizedOwner, NameOf = NameOf, AutoPref = AutoPrefForUid, MakeAutoPref = AutoPrefMakeForUid,
-            Fighting = () => FightActive, PhoneUp = () => phoneUp, Ask = consents.ConsentPrompt, Save = Save
+            Fighting = () => fight.Active, PhoneUp = () => phoneUp, Ask = consents.ConsentPrompt, Save = Save
         }, lineUps, dpsSpeeds, new(() => TimingIsTheirs, PoseTimedByIpc, actor => dpsPoseByIpc.Count > 0 && PosedByIpc(actor), SequenceReleaseTimed));
         sceneAligns = new SceneAligns(spotShifts, IsActor, ActorOfMine);
         dangles = new Dangles(scene, lineUps, remotes, actorSettings, new(MineFor, BalloonDangles, IsActor,
@@ -363,8 +370,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         propsFrame = MakePropsFrame();
         HearProps();
         unsafe {
-            passedOut = new PassedOut(mainConfig, tipsiness, remotes, new(() => SelfActor()?.Address ?? 0, RemoteFor, () => tipsiness.Off || InDuty || Client.IsGPosing || fightMe.Down),
-                new(who => (Seated(who), standing!.Leant(who)), FightSkeletonOf, KissDone), EndsPassedOut(), () => RpClock);
+            passedOut = new PassedOut(mainConfig, tipsiness, remotes, new(() => SelfActor()?.Address ?? 0, RemoteFor, () => tipsiness.Off || InDuty || Client.IsGPosing || fight.Down),
+                new(who => (Seated(who), standing!.Leant(who)), fight.FightSkeletonOf, KissDone), EndsPassedOut(), () => RpClock);
         }
         standing = MakeStandingBody();
         tipsyScreen = new TipsyScreen(mainConfig, tipsiness, passedOut, dpsSounds, overlay, picture, new(() => SelfActor()?.Address ?? 0, () => phoneUp && phoneCam != 2, () => GameGui.GameUiHidden && InCutscene), GhostHostReady, () => RpClock);

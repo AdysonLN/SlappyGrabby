@@ -7,7 +7,7 @@ using Dalamud.Game.ClientState.Objects.Types;
 
 namespace GrabbySlappy {
     /// <summary>(Stands in for the plugin's: what FightSparring.cs takes from the fight.)</summary>
-    internal static class Plugin {
+    internal static class FightRules {
         internal const int FightMaxHp = 100;
         internal const float FightCritChance = 0.15f, FightCritTimes = 1.5f, FightBlockTimes = 0.4f, FightStaggerTime = 2f;
         internal const double FightReviveWait = 5, FightUpTime = 0.9;

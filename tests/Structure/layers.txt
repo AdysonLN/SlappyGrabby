@@ -135,6 +135,7 @@
   DrawnNow
   DroolMesh
   FaceFitted
+  FightSkeleton
   FingerShape
   FirstTouch
   FluidSlots
@@ -347,7 +348,9 @@
   FaceSaid
   FaceWork
   FaceWrite
+  Fight
   FightData
+  FightRules
   FightSparring
   Flood
   FloorDebug
@@ -659,10 +662,6 @@
   ElbowHandle.cs
   FaceCapture.cs
   FaceFacts.cs
-  Fight.cs
-  FightDraw.cs
-  FightPose.cs
-  FightRound.cs
   FollowNatural.cs
   Forward/Names.cs
   Forward/Perf.cs
@@ -786,6 +785,7 @@
   DangleWindow
   DpsReset
   DpsSoundRows
+  FightWindow
   HiddenNamePlates
   IpcFields
   JiggleSync
@@ -910,6 +910,7 @@ plain data, what is known of a skeleton, a body or a skin (docs/refactor/archite
   CarrySkeleton
   CreatureSkins.CreatureCloud
   DroolMesh.DroolSurface
+  FightSkeleton
   KeptSkin
   Measured
   MeasuredOutfit
@@ -932,6 +933,7 @@ plain data, handed from one to another:
   DripPool
   FaceMood
   FaceWrite
+  FightRules.FightSide
   GhostScratch
   GhostSkinMesh
   GhostSkinVertex
