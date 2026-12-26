@@ -1,0 +1,11 @@
+namespace GrabbySlappy;
+
+internal static class PluginInfo {
+    /// <summary>This build's version (x.x.xxx).</summary>
+    internal static readonly string BuildVersion = typeof(Plugin).Assembly.GetName().Version is { } v ? $"{v.Major}.{v.Minor}.{v.Build}" : "?";
+
+    internal const string DiscordInvite = "https://discord.gg/bKswgraKvh";
+    internal const string KofiLink = "https://ko-fi.com/candyappleffxiv";
+    internal const string KofiTip = "The plugin is free but making it takes time and running a server isn't free so please consider supporting";
+    internal const string Repository = "https://github.com/CandyAppleUwU/SlappyGrabby";
+}

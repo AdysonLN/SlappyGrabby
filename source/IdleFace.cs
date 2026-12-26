@@ -9,6 +9,50 @@ using Dalamud.Interface.Windowing;
 
 namespace GrabbySlappy;
 
+internal abstract class CharacterListWindow : ZoomWindow {
+    protected float footerHeight, minHeight;
+
+    protected CharacterListWindow(Plugin plugin, string name) : base(plugin, name,
+        ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse) {
+        Size = new Vector2(420, 680);
+        SizeCondition = ImGuiCond.FirstUseEver;
+    }
+
+    protected static float ListColumn() => MathF.Max(ImGui.GetFontSize() * 11.6f,
+        ImGui.CalcTextSize("Holding Back Laughter").X + ImGui.GetFontSize() * 1.8f);
+
+    public override void PreDraw() {
+        ImGui.PushStyleColor(ImGuiCol.ResizeGrip, Vector4.Zero);
+        var em = ImGui.GetFontSize();
+        var width = WindowWidth();
+        var cap = ImGui.GetMainViewport().WorkSize.Y;
+        ImGui.SetNextWindowSizeConstraints(new Vector2(width, MathF.Min(cap, MathF.Max(minHeight, 26 * em))), new Vector2(width, cap));
+    }
+
+    protected static float WindowWidth() {
+        var style = ImGui.GetStyle();
+        return MathF.Ceiling(2 * ListColumn() + style.ScrollbarSize + 2 * (style.ItemSpacing.X + style.WindowPadding.X));
+    }
+
+    public override void PostDraw() => ImGui.PopStyleColor();
+
+    protected float ListHeight() {
+        var em = ImGui.GetFontSize();
+        return MathF.Max(3 * em, ImGui.GetContentRegionAvail().Y - (footerHeight > 0 ? footerHeight : 6 * em));
+    }
+
+    protected void MeasureFooter(float listTop, float footerStart) {
+        footerHeight = ImGui.GetCursorPosY() - footerStart;
+        minHeight = listTop + 3 * ImGui.GetFontSize() + footerHeight + ImGui.GetStyle().WindowPadding.Y;
+    }
+
+    protected static void Outline(bool lit) {
+        if(lit || ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) return;
+        ImGui.GetWindowDrawList().AddRect(ImGui.GetItemRectMin(), ImGui.GetItemRectMax(),
+            ImGui.GetColorU32(new Vector4(1, 1, 1, .2f)), 5 * UiScale);
+    }
+}
+
 // Idle face (main window: Character > Face). A DPS's own face takes over
 // while one's going on. The idle expression returns after the fade.
 // Pairs near you see it on you; theirs show on them. Lalafell too - it's a face, not a DPS (drool too: a silly face).
@@ -19,50 +63,6 @@ public sealed partial class Plugin {
 
     private static readonly Vector4 TonguePink = new(1f, 0.55f, 0.72f, 1f);
     private static readonly Vector4 DroolBlue = new(0.6f, 0.72f, 0.86f, 1f);   // (greyish blue)
-
-    internal abstract class CharacterListWindow : ZoomWindow {
-        protected float footerHeight, minHeight;
-
-        protected CharacterListWindow(Plugin plugin, string name) : base(plugin, name,
-            ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse) {
-            Size = new Vector2(420, 680);
-            SizeCondition = ImGuiCond.FirstUseEver;
-        }
-
-        protected static float ListColumn() => MathF.Max(ImGui.GetFontSize() * 11.6f,
-            ImGui.CalcTextSize("Holding Back Laughter").X + ImGui.GetFontSize() * 1.8f);
-
-        public override void PreDraw() {
-            ImGui.PushStyleColor(ImGuiCol.ResizeGrip, Vector4.Zero);
-            var em = ImGui.GetFontSize();
-            var width = WindowWidth();
-            var cap = ImGui.GetMainViewport().WorkSize.Y;
-            ImGui.SetNextWindowSizeConstraints(new Vector2(width, MathF.Min(cap, MathF.Max(minHeight, 26 * em))), new Vector2(width, cap));
-        }
-
-        protected static float WindowWidth() {
-            var style = ImGui.GetStyle();
-            return MathF.Ceiling(2 * ListColumn() + style.ScrollbarSize + 2 * (style.ItemSpacing.X + style.WindowPadding.X));
-        }
-
-        public override void PostDraw() => ImGui.PopStyleColor();
-
-        protected float ListHeight() {
-            var em = ImGui.GetFontSize();
-            return MathF.Max(3 * em, ImGui.GetContentRegionAvail().Y - (footerHeight > 0 ? footerHeight : 6 * em));
-        }
-
-        protected void MeasureFooter(float listTop, float footerStart) {
-            footerHeight = ImGui.GetCursorPosY() - footerStart;
-            minHeight = listTop + 3 * ImGui.GetFontSize() + footerHeight + ImGui.GetStyle().WindowPadding.Y;
-        }
-
-        protected static void Outline(bool lit) {
-            if(lit || ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) return;
-            ImGui.GetWindowDrawList().AddRect(ImGui.GetItemRectMin(), ImGui.GetItemRectMax(),
-                ImGui.GetColorU32(new Vector4(1, 1, 1, .2f)), 5 * UiScale);
-        }
-    }
 
     internal sealed class IdleFaceWindow : CharacterListWindow {
         private string search = string.Empty;

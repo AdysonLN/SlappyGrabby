@@ -16,6 +16,11 @@ internal sealed partial class FluidLooks(WhoseSettings whose) {
     internal const string CumShotType = "cumshot";
     internal const string CumSplatType = "cumsplat";   // (the other look: gobs with fingers, thrown-off droplets, uneven ropes - the same bones)
 
+    internal static readonly string[] CumStyleNames = { "Ropes", "Ropes+Droplets" };
+    internal static readonly string[] CumShapeNames = { "Smooth", "Splats" };
+
+    internal static readonly string[] CageSquirtStyles = { "Stream", "Splash" };
+
     private static CumStyle Yours(Settings config) => new(
         Math.Clamp(config.CumThickness, 0.4f, 2f), Math.Clamp(config.CumAmount, 0.25f, 3f),
         Math.Clamp(MathF.Min(config.CumDistanceMin, config.CumDistanceMax), 0.1f, 1.5f), Math.Clamp(MathF.Max(config.CumDistanceMin, config.CumDistanceMax), 0.1f, 1.5f),

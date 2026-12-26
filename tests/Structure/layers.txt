@@ -62,6 +62,7 @@
   PhonePose
   PlainLine
   PlainMath
+  PluginInfo
   PluginStarts
   Presence
   PresenceNotes
@@ -326,6 +327,7 @@
   GlassIce
   GlassTops
   GripRow
+  GposeActions
   Grips
   GripState
   GripTables
@@ -730,6 +732,7 @@
   WeaponFollow.cs
 5 Edges:
   CageWindow
+  CharacterListWindow
   CharacterStatus
   CommandWords
   CrowdList
@@ -742,8 +745,10 @@
   PhonePoseBar
   PickList
   KnotRows
+  Look
   PluginTip
   SharpFonts
+  SoundOptions
   StateList
   StateOut
   StateText
@@ -753,7 +758,11 @@
   SupportSettings
   SyncMessages
   ToySettings
+  Toggles
   UiTidy
+  WindowScale
+  ZoomDrag
+  ZoomWindow
 5 Edges, not yet:
   AutoPair.cs
   CodeTrust.cs
@@ -805,7 +814,6 @@
   SyncToolbar.cs
   ToyWindow.cs
   TuningWindow.cs
-  UiToggle.cs
   ZoomWindow.cs
 6 Plugin:
   Plugin

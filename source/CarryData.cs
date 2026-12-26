@@ -1,4 +1,5 @@
 // (generated from the carry simulation's numbers - not written by hand)
+using System;
 using System.Numerics;
 
 namespace GrabbySlappy;
@@ -47,6 +48,8 @@ internal static class CarryData {
     internal const int UnderArm = 4, UnderArmLeft = 8, InFront = 2;   // (UnderArmLeft: UnderArm, mirrored - made from it below)
     /// <summary>The order /slappy cpose goes through them (the two under-arm ones one after the other).</summary>
     internal static readonly int[] Order = { 0, 1, 2, 12, 3, 4, 8, 5, 6, 7, 11, 9, 10, 13, 14 };
+    internal static string[] CarryOrderNames => carryOrderNames ??= Array.ConvertAll(CarryData.Order, k => CarryData.Names[k]);
+    private static string[]? carryOrderNames;
     internal const int HugHigh = 12, OneArm = 13, UpsideDown = 14;   // (from posed pairs - UpsideDown: 18+, never with a Lalafell either way round)
     internal const int Dragged = 6;   // (which one is the drag: not hung on the carrier - trailed along the floor)
     internal const float CarrierHipsHigh = 0.9976f, CarriedHipsHigh = 0.95f;

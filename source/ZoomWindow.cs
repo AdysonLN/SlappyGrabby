@@ -3,90 +3,93 @@ using System.Collections.Generic;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Windowing;
+using static GrabbySlappy.Look;
 
 namespace GrabbySlappy;
 
 // The windows' resizing: drag a window's edge or corner and everything in it - text, buttons, sliders, spacing - grows or
 // shrinks with it, its shape kept; nothing's ever cut off. How big each was made is kept for next time.
-public sealed partial class Plugin {
+internal static class WindowScale {
     /// <summary>How much bigger than as it comes the window being drawn right now is (1 outside one).</summary>
     internal static float UiZoom = 1f;
     /// <summary>The UI's scale for what's being drawn now: Dalamud's own, times the window's.</summary>
     internal static float UiScale => Dalamud.Interface.Utility.ImGuiHelpers.GlobalScale * UiZoom;
+}
 
-    // Dragging a window's edge or corner: ImGui's own resize bent onto the window's shape and held between its smallest and
-    // biggest zoom, so the frame stays round what's drawn (it used to follow the mouse into empty space and jump back on
-    // release). Near the size it comes, it catches there.
-    internal static unsafe class ZoomDrag {
-        private const float Catch = 0.03f;
-        private static Vector2 chrome, natural;
-        private static float least, most;
-        private static readonly ImGuiSizeCallback Keep = Fit;   // (held here: native code calls it)
+// Dragging a window's edge or corner: ImGui's own resize bent onto the window's shape and held between its smallest and
+// biggest zoom, so the frame stays round what's drawn (it used to follow the mouse into empty space and jump back on
+// release). Near the size it comes, it catches there.
+internal static unsafe class ZoomDrag {
+    private const float Catch = 0.03f;
+    private static Vector2 chrome, natural;
+    private static float least, most;
+    private static readonly ImGuiSizeCallback Keep = Fit;   // (held here: native code calls it)
 
-        /// <summary>Right before the window's Begin: its size can only be chrome + natural * zoom, zoom from least to most.</summary>
-        public static void Constrain(Vector2 chromeSize, Vector2 naturalSize, float leastZoom, float mostZoom) {
-            // (not drawn yet: any size)
-            if(naturalSize.X < 1f || naturalSize.Y < 1f) { ImGui.SetNextWindowSizeConstraints(new Vector2(40, 30), new Vector2(6000, 6000)); return; }
-            chrome = chromeSize;
-            natural = naturalSize;
-            least = leastZoom;
-            most = mostZoom;
-            ImGui.SetNextWindowSizeConstraints(new Vector2(1, 1), new Vector2(20000, 20000), Keep, null);
-        }
-
-        /// <summary>A zoom this close to 1 is 1.</summary>
-        public static float Snap(float zoom) => MathF.Abs(zoom - 1f) < Catch ? 1f : zoom;
-
-        /// <summary>Ctrl + the mouse wheel over the window: a notch a tenth bigger or smaller, landing on whole tenths.</summary>
-        public static bool Wheel(ref float zoom, float least, float most) {
-            var io = ImGui.GetIO();
-            if(!io.KeyCtrl || io.MouseWheel == 0 || !ImGui.IsWindowHovered(ImGuiHoveredFlags.ChildWindows)) return false;
-            var tenths = io.MouseWheel > 0 ? MathF.Floor(zoom * 10f + 0.01f) + 1f : MathF.Ceiling(zoom * 10f - 0.01f) - 1f;
-            var next = Math.Clamp(tenths / 10f, least, most);
-            if(MathF.Abs(next - zoom) < 0.001f) return false;
-            zoom = next;
-            return true;
-        }
-
-        // (called from inside ImGui: nothing may throw out of it, that would take the game down)
-        private static void Fit(ImGuiSizeCallbackData* data) {
-            try {
-                var want = data->DesiredSize;
-                var now = data->CurrentSize;
-                if(want == now) return;
-                var room = want - chrome;
-                // (a side dragged: its width says how big; the top or bottom: its height; a corner: as near the mouse as the shape goes)
-                var zoom = want.Y == now.Y ? room.X / natural.X
-                    : want.X == now.X ? room.Y / natural.Y
-                    : Vector2.Dot(room, natural) / natural.LengthSquared();
-                var fit = chrome + natural * Snap(Math.Clamp(zoom, least, most));
-                // (a side dragged: only that side here - the window grows the other way itself, from its top left. Grown
-                // here, ImGui would move the window up or left to make room)
-                data->DesiredSize = want.Y == now.Y ? new Vector2(fit.X, now.Y) : want.X == now.X ? new Vector2(now.X, fit.Y) : fit;
-            } catch(Exception) { }
-        }
+    /// <summary>Right before the window's Begin: its size can only be chrome + natural * zoom, zoom from least to most.</summary>
+    public static void Constrain(Vector2 chromeSize, Vector2 naturalSize, float leastZoom, float mostZoom) {
+        // (not drawn yet: any size)
+        if(naturalSize.X < 1f || naturalSize.Y < 1f) { ImGui.SetNextWindowSizeConstraints(new Vector2(40, 30), new Vector2(6000, 6000)); return; }
+        chrome = chromeSize;
+        natural = naturalSize;
+        least = leastZoom;
+        most = mostZoom;
+        ImGui.SetNextWindowSizeConstraints(new Vector2(1, 1), new Vector2(20000, 20000), Keep, null);
     }
 
-    // (the small windows: no longer zoomed with their size - text and buttons keep Dalamud's size, the window as its flags
-    // say: auto-sized ones just big enough for what's in them)
-    internal abstract class ZoomWindow : Window {
-        protected readonly Plugin plugin;
+    /// <summary>A zoom this close to 1 is 1.</summary>
+    public static float Snap(float zoom) => MathF.Abs(zoom - 1f) < Catch ? 1f : zoom;
 
-        protected ZoomWindow(Plugin plugin, string name, ImGuiWindowFlags flags = ImGuiWindowFlags.None) : base(name, flags) {
-            this.plugin = plugin;
-        }
-
-        /// <summary>What's in the window.</summary>
-        protected abstract void DrawBody();
-
-        // (fields as wide as they were, not 65% of the window)
-        public sealed override void Draw() {
-            using var controls = new PanelStyle();
-            ImGui.PushItemWidth(ImGui.GetFontSize() * 16f);
-            try { DrawBody(); } finally { ImGui.PopItemWidth(); }
-        }
+    /// <summary>Ctrl + the mouse wheel over the window: a notch a tenth bigger or smaller, landing on whole tenths.</summary>
+    public static bool Wheel(ref float zoom, float least, float most) {
+        var io = ImGui.GetIO();
+        if(!io.KeyCtrl || io.MouseWheel == 0 || !ImGui.IsWindowHovered(ImGuiHoveredFlags.ChildWindows)) return false;
+        var tenths = io.MouseWheel > 0 ? MathF.Floor(zoom * 10f + 0.01f) + 1f : MathF.Ceiling(zoom * 10f - 0.01f) - 1f;
+        var next = Math.Clamp(tenths / 10f, least, most);
+        if(MathF.Abs(next - zoom) < 0.001f) return false;
+        zoom = next;
+        return true;
     }
 
+    // (called from inside ImGui: nothing may throw out of it, that would take the game down)
+    private static void Fit(ImGuiSizeCallbackData* data) {
+        try {
+            var want = data->DesiredSize;
+            var now = data->CurrentSize;
+            if(want == now) return;
+            var room = want - chrome;
+            // (a side dragged: its width says how big; the top or bottom: its height; a corner: as near the mouse as the shape goes)
+            var zoom = want.Y == now.Y ? room.X / natural.X
+                : want.X == now.X ? room.Y / natural.Y
+                : Vector2.Dot(room, natural) / natural.LengthSquared();
+            var fit = chrome + natural * Snap(Math.Clamp(zoom, least, most));
+            // (a side dragged: only that side here - the window grows the other way itself, from its top left. Grown
+            // here, ImGui would move the window up or left to make room)
+            data->DesiredSize = want.Y == now.Y ? new Vector2(fit.X, now.Y) : want.X == now.X ? new Vector2(now.X, fit.Y) : fit;
+        } catch(Exception) { }
+    }
+}
+
+// (the small windows: no longer zoomed with their size - text and buttons keep Dalamud's size, the window as its flags
+// say: auto-sized ones just big enough for what's in them)
+internal abstract class ZoomWindow : Window {
+    protected readonly Plugin plugin;
+
+    protected ZoomWindow(Plugin plugin, string name, ImGuiWindowFlags flags = ImGuiWindowFlags.None) : base(name, flags) {
+        this.plugin = plugin;
+    }
+
+    /// <summary>What's in the window.</summary>
+    protected abstract void DrawBody();
+
+    // (fields as wide as they were, not 65% of the window)
+    public sealed override void Draw() {
+        using var controls = new PanelStyle();
+        ImGui.PushItemWidth(ImGui.GetFontSize() * 16f);
+        try { DrawBody(); } finally { ImGui.PopItemWidth(); }
+    }
+}
+
+public sealed partial class Plugin {
     /// <summary>One window's resizing (inside its Begin): what's in it drawn as big as the window's been dragged.</summary>
     internal sealed class Zoom {
         private readonly string key;

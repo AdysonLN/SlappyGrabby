@@ -7,10 +7,63 @@ using Dalamud.Interface;
 using Dalamud.Interface.Windowing;
 using Dalamud.Interface.Textures;
 using Dalamud.Interface.Textures.TextureWraps;
+using static GrabbySlappy.Look;
+using static GrabbySlappy.Plugin.MainTiles;
+using static GrabbySlappy.PluginInfo;
 
 namespace GrabbySlappy;
 
 public sealed partial class Plugin {
+    internal static class MainTiles {
+        // (the rows' buttons: the Quick Bar reads them here too - one added to a row can go on it, nothing else to do)
+        internal static (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] TogetherTiles(Plugin plugin) => new (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] {
+            ("hold", FontAwesomeIcon.HandHoldingHeart, "Hands", plugin.AnyHandHeld(), plugin.HoldCommand, "Your target's hand taken (within 5 m) - their hand again: let go. Nobody targeted: let go of everyone.  (/slappy hold)"),
+            ("carry", FontAwesomeIcon.PeopleCarry, "Carry", plugin.carries.Exists(c => c.On), () => plugin.CarryCommand(), "Pick up your target (stand right by them) - a pair, who's asked first, or an NPC. Up to four at once.\nOn someone you carry: puts them down. Nobody targeted: the list of who you carry.  (/slappy carry)"),
+            // (Tail Drag: hidden from the main window for now - /slappy tail and its keybind still work)
+            // ("tail", FontAwesomeIcon.Paw, "Tail Drag", plugin.tailDrag != null, plugin.TailDragCommand, "A hand takes your target's tail (stand right by them) - walking off, you drag them along behind you by it.\nA pair is asked first (as for carrying), an NPC isn't. On them again: let go. Nobody targeted: who you drag.  (/slappy tail)"),
+            ("kiss", FontAwesomeIcon.Kiss, "Kiss", plugin.kissTimedOn != 0 && plugin.kissTimedEnd != DateTime.MaxValue, plugin.KissTargetCommand, "A short kiss on your target, right by you - a pair is asked first, unless they always allow you.  (/slappy kiss target)"),
+            ("hug", FontAwesomeIcon.Heart, "Hug", plugin.hugOn != 0, plugin.HugCommand, "Your arms round your target, from wherever you stand by them - again: let go.  (/slappy hug)"),
+            ("leash", FontAwesomeIcon.Link, "Leash", plugin.leashLines.Count > 0 || plugin.leashCarry, () => plugin.LeashCommand(null), "Pick a leash and take it in your hands, then hold Ctrl or Alt and click someone close to clip it on.  (/slappy leash)"),
+        };
+
+        internal static (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] FunTiles(Plugin plugin) => new (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] {
+            ("fight", FontAwesomeIcon.FistRaised, "Fight", plugin.fightOn, () => plugin.FightCommand(string.Empty), "A fight with your target - or the fight's menu.  (/slappy fight)"),
+            ("phone", FontAwesomeIcon.MobileAlt, "Phone", plugin.phoneUp, plugin.PhoneCommand, "A phone in your hand - selfies, the back camera, or watch yourself hold it.  (/slappy phone)"),
+            ("dangle", FontAwesomeIcon.Feather, "Dangle", (plugin.config.DangleParts & LooseAll) != 0, plugin.dangleWindow.Toggle, "Which of your limbs hang loose.  (/slappy dangle)"),
+            ("balloon", BalloonIcon, "Balloon", plugin.leashLines.Exists(l => l.Balloon), plugin.BalloonButton, "Your target on a string, floating above your hand like a balloon - an NPC or a pair. Nobody targeted: the Balloons window.  (/slappy balloon)"),
+        };
+
+        internal static (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] CharacterTiles(Plugin plugin) => new (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] {
+            ("face", FontAwesomeIcon.Smile, "Face", plugin.mainConfig.IdleFace != 0, plugin.idleFaceWindow.Toggle, "Pick an idle face - worn out of a DPS. Pairs near you see it too.  (/slappy faces - or /slappy face <name>)"),
+            ("signs", FontAwesomeIcon.HandPaper, "Signs", plugin.characterSign.Kind != Gesture.None, plugin.signsWindow.Toggle, "Raise either hand or both and make a sign.  (/slappy signs - or /slappy sign <name>)"),
+            ("props", FontAwesomeIcon.GlassMartiniAlt, "RP Props", plugin.props.AnyMine, plugin.rpWindow.Toggle, "Drinks, smokes, a news camera: hold them and use them.  (/slappy props)"),
+            ("status", FontAwesomeIcon.CommentDots, "Status", plugin.characterStatus.Mine != 0, plugin.characterStatus.Window.Toggle, "Show a status over your name: AFK, Chilling and more. Pairs near you see it too.  (/slappy status - or /slappy status <name>)"),
+        };
+
+        /// <summary>A button as it is now: waiting for an answer - or missing a target.</summary>
+        internal static (bool Waiting, bool Missing) TileNow(Plugin plugin, string id, bool lit) {
+            var waiting = id == "carry" && plugin.carries.Exists(c => !c.On && c.To.Length > 0) ||
+                id == "kiss" && plugin.kissTimedOn != 0 && plugin.kissTimedEnd == DateTime.MaxValue;
+            var needsTarget = id == "kiss" && plugin.kissTimedOn == 0 || id is "hug" or "tail" && !lit;
+            return (waiting, needsTarget && Targets.Target == null);
+        }
+
+        /// <summary>A DPS spot as its row has it: its letter and its name.</summary>
+        internal static (string Letter, string Name) Spot(int which) {
+            foreach(var spot in CompactSpots) if(spot.Which == which) return (spot.Letter, spot.Name);
+            return ("?", DpsNames[which]);
+        }
+
+        internal static bool TileOnTarget(string id) => id is not ("phone" or "dangle" or "leash" or "face" or "signs" or "props" or "status");
+
+        internal static int TileKeyCombo(Plugin plugin, string id) => id switch {
+            "hold" => plugin.config.HoldHandsKey, "carry" => plugin.config.CarryKey, "tail" => plugin.config.TailDragKey, "kiss" => plugin.config.LipKissKey,
+            "hug" => plugin.config.HugKey, "leash" => plugin.config.LeashKey, _ => 0
+        };
+
+        internal static readonly (int Which, string Letter, string Name)[] CompactSpots = { (0, "P", "Pussy"), (1, "A", "Anus"), (2, "O", "Oral"), (DpsTits, "T", "Titjob"), (DpsLeftHand, "L", "Left hand"), (DpsRightHand, "R", "Right hand") };
+    }
+
     internal sealed class SettingsWindow : Window {
         private readonly Plugin plugin;
 
@@ -22,34 +75,6 @@ public sealed partial class Plugin {
             Size = new Vector2(680, 420);
             SizeCondition = ImGuiCond.FirstUseEver;
         }
-
-
-        // (the colours it's drawn in: warm - coral, teal, amber on charcoal)
-        internal static readonly Vector4 White = new(1f, 1f, 1f, 1f);
-        internal static readonly Vector4 Coral = new(1f, 0.45f, 0.4f, 1f);
-        internal static readonly Vector4 CoralLit = new(0.84f, 0.3f, 0.27f, 1f);
-        internal static readonly Vector4 Teal = new(0.28f, 0.84f, 0.74f, 1f);
-        internal static readonly Vector4 TealLit = new(0.12f, 0.56f, 0.49f, 1f);
-        internal static readonly Vector4 Violet = new(0.74f, 0.6f, 1f, 1f);
-        internal static readonly Vector4 VioletLit = new(0.47f, 0.33f, 0.8f, 1f);
-        internal static readonly Vector4 Amber = new(1f, 0.72f, 0.3f, 1f);
-        internal static readonly Vector4 AmberLit = new(0.82f, 0.5f, 0.12f, 1f);
-        internal static readonly Vector4 Sky = new(0.45f, 0.72f, 1f, 1f);
-        internal static readonly Vector4 Muted = new(0.66f, 0.62f, 0.6f, 1f);
-        internal static readonly Vector4 Soft = new(0.93f, 0.9f, 0.87f, 1f);
-        internal static readonly Vector4 Good = new(0.5f, 0.92f, 0.55f, 1f);
-        internal static readonly Vector4 Wait = new(1f, 0.8f, 0.4f, 1f);
-        // (the cards', panels' and tiles' grounds: the Dalamud theme's own - its frames, its menu bar, its buttons. The panels
-        // not in its frames' colour: some themes have it white and barely there - a light grey at the panels' opacity)
-        internal static Vector4 CardBg => Theme(ImGuiCol.FrameBg);
-        private static Vector4 PanelBackground => Theme(ImGuiCol.MenuBarBg) with { W = 0.62f };
-        internal static Vector4 TileBg => Theme(ImGuiCol.Button);
-        internal static Vector4 TileHover => Theme(ImGuiCol.ButtonHovered);
-        internal static Vector4 ChromeHover => ImGui.GetStyle().Colors[(int)ImGuiCol.TitleBgActive];
-        internal static Vector4 ChromeActive => Vector4.Lerp(ChromeHover, White, 0.24f);
-        private static Vector4 Theme(ImGuiCol which) => ImGui.ColorConvertU32ToFloat4(ImGui.GetColorU32(which));
-        internal static readonly Vector4 Stop = new(0.78f, 0.14f, 0.16f, 1f);
-        internal static readonly Vector4 StopHover = new(0.92f, 0.22f, 0.24f, 1f);
 
         private bool syncOpen;
         private Vector2 sizeLeast, sizeMost;
@@ -96,58 +121,6 @@ public sealed partial class Plugin {
             // (the first time: the introduction over it)
             if(!plugin.config.IntroSeen) plugin.introWindow.IsOpen = true;
         }
-
-        /// <summary>A row's card behind something else (the Quick Bar): the same back, the same strip of colour.</summary>
-        internal static void CardBack(ImDrawListPtr draw, Vector2 min, Vector2 max, Vector4 accent) {
-            draw.AddRectFilled(min, max, ImGui.GetColorU32(PanelBackground), 10 * Scale);
-            draw.AddRectFilled(min, new Vector2(min.X + 3 * Scale, max.Y), ImGui.GetColorU32(accent), 10 * Scale, ImDrawFlags.RoundCornersLeft);
-        }
-
-        // (the rows' buttons: the Quick Bar reads them here too - one added to a row can go on it, nothing else to do)
-        internal static (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] TogetherTiles(Plugin plugin) => new (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] {
-            ("hold", FontAwesomeIcon.HandHoldingHeart, "Hands", plugin.AnyHandHeld(), plugin.HoldCommand, "Your target's hand taken (within 5 m) - their hand again: let go. Nobody targeted: let go of everyone.  (/slappy hold)"),
-            ("carry", FontAwesomeIcon.PeopleCarry, "Carry", plugin.carries.Exists(c => c.On), () => plugin.CarryCommand(), "Pick up your target (stand right by them) - a pair, who's asked first, or an NPC. Up to four at once.\nOn someone you carry: puts them down. Nobody targeted: the list of who you carry.  (/slappy carry)"),
-            // (Tail Drag: hidden from the main window for now - /slappy tail and its keybind still work)
-            // ("tail", FontAwesomeIcon.Paw, "Tail Drag", plugin.tailDrag != null, plugin.TailDragCommand, "A hand takes your target's tail (stand right by them) - walking off, you drag them along behind you by it.\nA pair is asked first (as for carrying), an NPC isn't. On them again: let go. Nobody targeted: who you drag.  (/slappy tail)"),
-            ("kiss", FontAwesomeIcon.Kiss, "Kiss", plugin.kissTimedOn != 0 && plugin.kissTimedEnd != DateTime.MaxValue, plugin.KissTargetCommand, "A short kiss on your target, right by you - a pair is asked first, unless they always allow you.  (/slappy kiss target)"),
-            ("hug", FontAwesomeIcon.Heart, "Hug", plugin.hugOn != 0, plugin.HugCommand, "Your arms round your target, from wherever you stand by them - again: let go.  (/slappy hug)"),
-            ("leash", FontAwesomeIcon.Link, "Leash", plugin.leashLines.Count > 0 || plugin.leashCarry, () => plugin.LeashCommand(null), "Pick a leash and take it in your hands, then hold Ctrl or Alt and click someone close to clip it on.  (/slappy leash)"),
-        };
-
-        internal static (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] FunTiles(Plugin plugin) => new (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] {
-            ("fight", FontAwesomeIcon.FistRaised, "Fight", plugin.fightOn, () => plugin.FightCommand(string.Empty), "A fight with your target - or the fight's menu.  (/slappy fight)"),
-            ("phone", FontAwesomeIcon.MobileAlt, "Phone", plugin.phoneUp, plugin.PhoneCommand, "A phone in your hand - selfies, the back camera, or watch yourself hold it.  (/slappy phone)"),
-            ("dangle", FontAwesomeIcon.Feather, "Dangle", (plugin.config.DangleParts & LooseAll) != 0, plugin.dangleWindow.Toggle, "Which of your limbs hang loose.  (/slappy dangle)"),
-            ("balloon", BalloonIcon, "Balloon", plugin.leashLines.Exists(l => l.Balloon), plugin.BalloonButton, "Your target on a string, floating above your hand like a balloon - an NPC or a pair. Nobody targeted: the Balloons window.  (/slappy balloon)"),
-        };
-
-        internal static (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] CharacterTiles(Plugin plugin) => new (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] {
-            ("face", FontAwesomeIcon.Smile, "Face", plugin.mainConfig.IdleFace != 0, plugin.idleFaceWindow.Toggle, "Pick an idle face - worn out of a DPS. Pairs near you see it too.  (/slappy faces - or /slappy face <name>)"),
-            ("signs", FontAwesomeIcon.HandPaper, "Signs", plugin.characterSign.Kind != Gesture.None, plugin.signsWindow.Toggle, "Raise either hand or both and make a sign.  (/slappy signs - or /slappy sign <name>)"),
-            ("props", FontAwesomeIcon.GlassMartiniAlt, "RP Props", plugin.props.AnyMine, plugin.rpWindow.Toggle, "Drinks, smokes, a news camera: hold them and use them.  (/slappy props)"),
-            ("status", FontAwesomeIcon.CommentDots, "Status", plugin.characterStatus.Mine != 0, plugin.characterStatus.Window.Toggle, "Show a status over your name: AFK, Chilling and more. Pairs near you see it too.  (/slappy status - or /slappy status <name>)"),
-        };
-
-        /// <summary>A button as it is now: waiting for an answer - or missing a target.</summary>
-        internal static (bool Waiting, bool Missing) TileNow(Plugin plugin, string id, bool lit) {
-            var waiting = id == "carry" && plugin.carries.Exists(c => !c.On && c.To.Length > 0) ||
-                id == "kiss" && plugin.kissTimedOn != 0 && plugin.kissTimedEnd == DateTime.MaxValue;
-            var needsTarget = id == "kiss" && plugin.kissTimedOn == 0 || id is "hug" or "tail" && !lit;
-            return (waiting, needsTarget && Targets.Target == null);
-        }
-
-        /// <summary>A DPS spot as its row has it: its letter and its name.</summary>
-        internal static (string Letter, string Name) Spot(int which) {
-            foreach(var spot in CompactSpots) if(spot.Which == which) return (spot.Letter, spot.Name);
-            return ("?", DpsNames[which]);
-        }
-
-        internal static bool TileOnTarget(string id) => id is not ("phone" or "dangle" or "leash" or "face" or "signs" or "props" or "status");
-
-        internal static int TileKeyCombo(Plugin plugin, string id) => id switch {
-            "hold" => plugin.config.HoldHandsKey, "carry" => plugin.config.CarryKey, "tail" => plugin.config.TailDragKey, "kiss" => plugin.config.LipKissKey,
-            "hug" => plugin.config.HugKey, "leash" => plugin.config.LeashKey, _ => 0
-        };
 
         public override void Draw() {
             var config = plugin.config;
@@ -477,8 +450,6 @@ public sealed partial class Plugin {
 
         // ---------------------------------------------------------------- the rows: small buttons
 
-        private static readonly (int Which, string Letter, string Name)[] CompactSpots = { (0, "P", "Pussy"), (1, "A", "Anus"), (2, "O", "Oral"), (DpsTits, "T", "Titjob"), (DpsLeftHand, "L", "Left hand"), (DpsRightHand, "R", "Right hand") };
-
         /// <summary>The plugin's on / off switch (its version on hover) - in the footer, big window and small.</summary>
         private bool OnOffSwitch(Vector2 switchAt) {
             var config = plugin.config;
@@ -629,23 +600,6 @@ public sealed partial class Plugin {
             return changed;
         }
 
-        /// <summary>A row's card: its colour, its icon and its title. Returns where its buttons start and how tall it is.</summary>
-        private static (Vector2 Start, float Height) RowBegin(string title, FontAwesomeIcon? icon, Vector4 accent, float width) {
-            var draw = ImGui.GetWindowDrawList();
-            var at = ImGui.GetCursorScreenPos();
-            var height = RowHeight;
-            draw.AddRectFilled(at, at + new Vector2(width, height), ImGui.GetColorU32(PanelBackground), 10 * Scale);
-            draw.AddRectFilled(at, at + new Vector2(3 * Scale, height), ImGui.GetColorU32(accent), 10 * Scale, ImDrawFlags.RoundCornersLeft);
-            var x = CardInset;
-            if(icon is { } i) { IconText(draw, at + new Vector2(x + 7 * Scale, height / 2), i, accent, 0.9f); x += 20 * Scale; }
-            var size = ImGui.GetFontSize() * 1.05f;
-            BigText(draw, at + new Vector2(x, (height - size) / 2), title, accent, 1.05f);
-            return (at + new Vector2(RowLead(title, icon != null), 0), height);
-        }
-
-        // (where a row's buttons start: past its icon and its title)
-        private static float RowLead(string title, bool icon) => CardInset + (icon ? 20 * Scale : 0f) + ImGui.CalcTextSize(title).X * 1.05f + 12 * Scale;
-
         /// <summary>The sync row: a row's card - the chevron at the right unfolds it. Returns where its buttons start and how
         /// tall it is.</summary>
         private (Vector2 Start, float Height) CompactRowBegin(string id, string title, FontAwesomeIcon? icon, Vector4 accent, ref bool open, float width, ref bool changed) {
@@ -669,22 +623,6 @@ public sealed partial class Plugin {
             var bare = ImGui.IsMouseHoveringRect(rowAt, rowAt + new Vector2(width, height)) && (buttonsTo <= buttonsFrom || x < buttonsFrom - pad || x > buttonsTo + pad);
             if(FoldClick("row" + id, bare)) { open = !open; changed = true; }
             ImGui.SetCursorScreenPos(new Vector2(rowAt.X, rowAt.Y + height + BlockGap));
-        }
-
-        /// <summary>A small round button: an icon (or a letter) - lit while going.</summary>
-        private static bool RoundTile(string id, FontAwesomeIcon? icon, string? letter, float size, bool lit, Vector4 accent, Vector4 litColour) {
-            var at = ImGui.GetCursorScreenPos();
-            var pressed = ImGui.InvisibleButton("##rtile" + id, new Vector2(size, size));
-            var hovered = ImGui.IsItemHovered();
-            var draw = ImGui.GetWindowDrawList();
-            var bg = lit ? (hovered ? litColour * new Vector4(1.15f, 1.15f, 1.15f, 1f) : litColour) : hovered ? TileHover : TileBg;
-            draw.AddCircleFilled(at + new Vector2(size / 2, size / 2), size / 2, ImGui.GetColorU32(bg), 24);
-            if(icon is { } i) IconText(draw, at + new Vector2(size / 2, size / 2), i, lit ? White : accent, 0.95f);
-            else if(letter != null) {
-                var text = ImGui.CalcTextSize(letter) * 1.05f;
-                BigText(draw, at + (new Vector2(size, size) - text) / 2, letter, lit ? White : Soft, 1.05f);
-            }
-            return pressed;
         }
 
         /// <summary>The heart's button: its buttons out (Cum, Clean up) - or away again. Lit while it's out.</summary>
@@ -735,40 +673,6 @@ public sealed partial class Plugin {
             return ActionLead + CardInset + tiles.Length * widest + (tiles.Length - 1) * 6 * Scale;
         }
 
-        internal static readonly Vector4 ActionBackground = new(0.11f, 0.11f, 0.12f, 0.82f);
-        internal static Vector4 ActionHover(bool pressed) => Vector4.Lerp(ActionBackground, White, pressed ? 0.08f : 0.16f);
-
-        internal static bool ActionTile(string id, FontAwesomeIcon? icon, string? text, Vector2 size,
-            bool lit, Vector4 accent, Vector4 fill, bool missing = false, bool coloured = false) {
-            var pressed = ActionButton("##action" + id,icon,text,size,lit,accent,fill,missing,coloured);
-            PanelOutline(lit);   // (as the panels' - the ground under it can be as dark as the button)
-            return pressed;
-        }
-
-        internal static bool ActionButton(string id, FontAwesomeIcon? icon, string? text, Vector2 size,
-            bool lit, Vector4 accent, Vector4 fill, bool missing = false, bool coloured = true) {
-            var at = ImGui.GetCursorScreenPos();
-            var pressed = ImGui.InvisibleButton(id, size);
-            var hovered = ImGui.IsItemHovered();
-            var draw = ImGui.GetWindowDrawList();
-            // (coloured - Together, Fun, as the released build: lit, the whole button in its colour; else the icon in it)
-            var bg = lit ? (coloured ? fill : Vector4.Lerp(new Vector4(0.10f, 0.10f, 0.11f, 1f), fill, 0.64f)) : ActionBackground;
-            if(hovered) bg = lit ? Vector4.Lerp(bg, White, ImGui.IsItemActive() ? 0.08f : 0.16f) : ActionHover(ImGui.IsItemActive());
-            draw.AddRectFilled(at, at + size, ImGui.GetColorU32(bg), 5 * Scale);
-            if(hovered || lit) draw.AddRect(at, at + size, ImGui.GetColorU32(lit ? accent : White with { W = 0.35f }), 5 * Scale);
-            var color = missing && !hovered ? Muted : lit || hovered ? White : Soft;
-            var labelSize = text == null ? Vector2.Zero : ImGui.CalcTextSize(text);
-            var center = at + size / 2;
-            if(icon is { } glyph) {
-                var iconColor = coloured && !lit ? accent : color;
-                IconText(draw, center - new Vector2(text == null ? 0 : (labelSize.X + 6 * Scale) / 2, 0), glyph, iconColor, 0.92f);
-                center.X += 11 * Scale;
-            }
-            if(text != null) draw.AddText(center - labelSize / 2, ImGui.GetColorU32(color), text);
-            return pressed;
-        }
-
-        private static float RoleWidth => MathF.Max(ImGui.CalcTextSize("TOP").X, ImGui.CalcTextSize("BOT").X) + 12 * Scale;
         private static float DpsControls => ActionLead + 38 * Scale + 2 * RoleWidth + 10 * Scale;
         // (the buttons at the DPS row's right: its settings - and Plappy's library, only while it runs)
         private float DpsRight => (plugin.PluginHere(Plappy).Opens ? 76 : 42) * Scale;
@@ -776,38 +680,6 @@ public sealed partial class Plugin {
             var cell = 24 * Scale;
             if(names) foreach(var spot in DpsShortSpots) cell = MathF.Max(cell, ImGui.CalcTextSize(spot).X + 6 * Scale);
             return DpsControls + CompactSpots.Length * cell + (CompactSpots.Length - 1) * 4 * Scale + DpsRight;
-        }
-
-        private static bool CompactRoleSwitch(Vector2 at, float height, ref bool bottom) {
-            var width = RoleWidth + Scale;
-            var segment = new Vector2(width, height);
-            var size = new Vector2(2 * width, height);
-            var draw = ImGui.GetWindowDrawList();
-            var previous = bottom;
-            var hovered = -1;
-            for(var i = 0; i < 2; i++) {
-                var bot = i == 1;
-                ImGui.SetCursorScreenPos(at + new Vector2(i * width, 0));
-                if(ImGui.InvisibleButton(bot ? "##actionrolebot" : "##actionroletop", segment)) bottom = bot;
-                if(ImGui.IsItemHovered()) {
-                    hovered = i;
-                    PluginTip.Action(bot ? "Receive from target" : "Give to target");
-                }
-            }
-
-            var track = new Vector4(0.09f, 0.085f, 0.08f, 0.94f);
-            draw.AddRectFilled(at, at + size, ImGui.GetColorU32(track), height / 2);
-            draw.AddRect(at, at + size, ImGui.GetColorU32(Amber with { W = hovered >= 0 ? 0.85f : 0.4f }), height / 2, ImDrawFlags.None, Scale);
-            var inset = new Vector2(2 * Scale);
-            var selected = at + new Vector2(bottom ? width : 0, 0);
-            draw.AddRectFilled(selected + inset, selected + segment - inset, ImGui.GetColorU32(Amber), height / 2 - inset.Y);
-            for(var i = 0; i < 2; i++) {
-                var text = i == 0 ? "TOP" : "BOT";
-                var color = (i == 1) == bottom ? track with { W = 1f } : hovered == i ? White : Soft;
-                var origin = at + new Vector2(i * width, 0) + (segment - ImGui.CalcTextSize(text)) / 2;
-                draw.AddText(origin, ImGui.GetColorU32(color), text);
-            }
-            return previous != bottom;
         }
 
         private bool DpsRow(float width, bool names) {
@@ -1200,10 +1072,6 @@ public sealed partial class Plugin {
 
         // ---------------------------------------------------------------- the pieces it's drawn with
 
-        private const float CardPadding = 12f;
-        private static float CardInset => CardPadding * Scale;
-        private static float RowHeight => 40 * Scale;   // (a folded section's row - an unfolded one's title strip as tall)
-        private static float BlockGap => 8 * Scale;     // (between the footer, the cards and the rows)
         private float CardInsetLeft => plugin.layoutLeft + CardInset;
         private Vector2 cardTop;
         private Vector4 cardAccent;
@@ -1231,65 +1099,6 @@ public sealed partial class Plugin {
             ImGui.SetCursorScreenPos(new Vector2(cardTop.X, bottom + BlockGap));
         }
 
-        private static bool StopButton(Vector2 size, bool busy) {
-            var at = ImGui.GetCursorScreenPos();
-            var pressed = ImGui.InvisibleButton("##stopall", size);
-            var draw = ImGui.GetWindowDrawList();
-            var bg = ImGui.IsItemActive() ? Stop : ImGui.IsItemHovered() ? StopHover : busy ? Stop : new Vector4(0.42f, 0.13f, 0.15f, 0.88f);
-            draw.AddRectFilled(at, at + size, ImGui.GetColorU32(bg), 5 * Scale);
-            draw.AddRect(at, at + size, ImGui.GetColorU32(Coral with { W = 0.55f }), 5 * Scale);
-            IconText(draw, at + new Vector2(16 * Scale, size.Y / 2), FontAwesomeIcon.HandPaper, White, 1f);
-            draw.AddText(at + new Vector2(30 * Scale, (size.Y - ImGui.GetTextLineHeight()) / 2), ImGui.GetColorU32(White), "STOP ALL");
-            return pressed;
-        }
-
-        /// <summary>A tile with just its name.</summary>
-        internal static bool TextTile(string id, string label, float width, float height, bool lit, Vector4 litColour) {
-            var at = ImGui.GetCursorScreenPos();
-            var pressed = ImGui.InvisibleButton("##ttile" + id, new Vector2(width, height));
-            var hovered = ImGui.IsItemHovered();
-            var draw = ImGui.GetWindowDrawList();
-            var bg = lit ? (hovered ? litColour * new Vector4(1.15f, 1.15f, 1.15f, 1f) : litColour) : hovered ? TileHover : TileBg;
-            if(ImGui.IsItemActive()) bg *= new Vector4(0.85f, 0.85f, 0.85f, 1f);
-            draw.AddRectFilled(at, at + new Vector2(width, height), ImGui.GetColorU32(bg), 8 * Scale);
-            var scale = 1.15f;
-            var size = ImGui.CalcTextSize(label) * scale;
-            BigText(draw, at + (new Vector2(width, height) - size) / 2, label, lit ? White : Soft, scale);
-            return pressed;
-        }
-
-        /// <summary>A round button with an icon in it.</summary>
-        internal static bool RoundIcon(string id, FontAwesomeIcon icon, float size) {
-            var at = ImGui.GetCursorScreenPos();
-            var pressed = ImGui.InvisibleButton("##round" + id, new Vector2(size, size));
-            var draw = ImGui.GetWindowDrawList();
-            var bg = ImGui.IsItemHovered() ? TileHover : TileBg;
-            draw.AddCircleFilled(at + new Vector2(size / 2, size / 2), size / 2, ImGui.GetColorU32(bg), 24);
-            IconText(draw, at + new Vector2(size / 2, size / 2), icon, Soft, 0.95f);
-            return pressed;
-        }
-
-        /// <summary>A pill: a rounded label (outlined) - or, with a fill and a height, a pill-shaped button.</summary>
-        internal static bool Pill(string text, Vector4 colour, Vector4? fill = null, float height = 0) {
-            var size = ImGui.CalcTextSize(text);
-            var pad = new Vector2(8 * Scale, 2 * Scale);
-            var box = new Vector2(size.X + pad.X * 2, height > 0 ? height : size.Y + pad.Y * 2);
-            var at = ImGui.GetCursorScreenPos();
-            var pressed = fill != null && ImGui.InvisibleButton("##pill" + text, box);
-            if(fill == null) ImGui.Dummy(box);
-            var draw = ImGui.GetWindowDrawList();
-            if(fill is { } f) draw.AddRectFilled(at, at + box, ImGui.GetColorU32(ImGui.IsItemHovered() ? f * new Vector4(1.15f, 1.15f, 1.15f, 1f) : f), box.Y / 2);
-            else draw.AddRect(at, at + box, ImGui.GetColorU32(colour), box.Y / 2, ImDrawFlags.None, 1.2f * Scale);
-            draw.AddText(at + (box - size) / 2, ImGui.GetColorU32(colour), text);
-            return pressed;
-        }
-
-        /// <summary>Text drawn bigger than the rest.</summary>
-        internal static void BigText(ImDrawListPtr draw, Vector2 at, string text, Vector4 colour, float scale) {
-            var px = ImGui.GetFontSize() * scale;
-            draw.AddText(SharpFonts.For(px), px, at, ImGui.GetColorU32(colour), text);
-        }
-
         /// <summary>An icon drawn centred on a point.</summary>
         /// <summary>The DPS's speed: 0 to 400% (right-click: 100%).</summary>
         internal bool DpsSpeedSlider(float width, string tip) {
@@ -1304,89 +1113,6 @@ public sealed partial class Plugin {
             if(ImGui.IsItemHovered()) PluginTip.Show(null, tip, ("Adjust by 5%", "Wheel"), ("Reset to 100%", "RMB"));
             return changed;
         }
-
-        // (no balloon among the icons: one drawn by hand - this stands for it wherever an icon goes)
-        internal const FontAwesomeIcon BalloonIcon = (FontAwesomeIcon)1;
-
-        /// <summary>A balloon, drawn: an oval, its knot, a curly string, a shine - as big as an icon at this scale.</summary>
-        private static void DrawBalloonIcon(ImDrawListPtr draw, Vector2 centre, Vector4 colour, float scale) {
-            var size = ImGui.GetFontSize() * scale;
-            var col = ImGui.GetColorU32(colour);
-            var body = centre - new Vector2(0, size * 0.14f);
-            float rx = size * 0.32f, ry = size * 0.38f;
-            draw.PathClear();
-            for(var i = 0; i < 28; i++) {
-                var a = i / 28f * MathF.PI * 2;
-                // (a little narrower at the bottom - a balloon, not an egg on its side)
-                var squeeze = MathF.Sin(a) > 0 ? 1f - 0.18f * MathF.Sin(a) : 1f;
-                draw.PathLineTo(body + new Vector2(MathF.Cos(a) * rx * squeeze, MathF.Sin(a) * ry));
-            }
-            draw.PathFillConvex(col);
-            // (the knot)
-            var bottom = body + new Vector2(0, ry);
-            draw.AddTriangleFilled(bottom + new Vector2(-size * 0.07f, size * 0.07f), bottom + new Vector2(size * 0.07f, size * 0.07f), bottom - new Vector2(0, size * 0.03f), col);
-            // (the string, curling down)
-            var top = bottom + new Vector2(0, size * 0.07f);
-            draw.AddBezierCubic(top, top + new Vector2(size * 0.12f, size * 0.12f), top + new Vector2(-size * 0.12f, size * 0.2f), top + new Vector2(size * 0.04f, size * 0.33f), col, MathF.Max(1f, size * 0.055f));
-            // (a shine on it)
-            draw.AddCircleFilled(body + new Vector2(-rx * 0.4f, -ry * 0.42f), size * 0.065f, ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 0.55f * colour.W)), 10);
-        }
-
-        internal static void IconText(ImDrawListPtr draw, Vector2 centre, FontAwesomeIcon icon, Vector4 colour, float scale) {
-            if(icon == BalloonIcon) { DrawBalloonIcon(draw, centre, colour, scale); return; }
-            SharpFonts.PushIcon();
-            try { IconDrawn(draw, centre, icon, colour, scale); } finally { ImGui.PopFont(); }
-        }
-        private static void IconDrawn(ImDrawListPtr draw, Vector2 centre, FontAwesomeIcon icon, Vector4 colour, float scale) {
-            var text = icon.ToIconString();
-            var fontSize = ImGui.GetFontSize() * scale;
-            var font = SharpFonts.For(fontSize, true);
-            // (centred on the shape itself - its drawn box - not on the character's box: a heart's sits off to one side)
-            var at = centre - ImGui.CalcTextSize(text) * scale / 2;
-            unsafe {
-                var glyph = font.FindGlyph(text[0]);
-                if(glyph != null && font.FontSize > 0) {
-                    var k = fontSize / font.FontSize;
-                    at = centre - new Vector2(glyph->X0 + glyph->X1, glyph->Y0 + glyph->Y1) * (k / 2);
-                }
-            }
-            draw.AddText(font, fontSize, at, ImGui.GetColorU32(colour), text);
-        }
-
-        internal static void Tip(string text) { if(ImGui.IsItemHovered()) PluginTip.Text(text); }
-
-        /// <summary>This build's version (x.x.xxx).</summary>
-        internal static readonly string BuildVersion = typeof(Plugin).Assembly.GetName().Version is { } v ? $"{v.Major}.{v.Minor}.{v.Build}" : "?";
-
-        internal const string DiscordInvite = "https://discord.gg/bKswgraKvh";
-        internal const string KofiLink = "https://ko-fi.com/candyappleffxiv";
-        internal const string KofiTip = "The plugin is free but making it takes time and running a server isn't free so please consider supporting";
-        internal static readonly Vector4 DiscordBlue = new(0.345f, 0.396f, 0.949f, 1f);
-        internal static readonly Vector4 KofiOrange = new(1f, 0.506f, 0.247f, 1f);
-
-        /// <summary>Discord (the top half, blue) over Ko-Fi (the bottom half, orange) - one button split across.</summary>
-        internal static void SplitLinks(float width, float height, float textScale = 0.9f) {
-            var at = ImGui.GetCursorScreenPos();
-            var half = new Vector2(width, height / 2);
-            var draw = ImGui.GetWindowDrawList();
-            var rounding = 8 * Scale;
-            Half("discord", "Discord", DiscordBlue, at, ImDrawFlags.RoundCornersTop, DiscordInvite, "Join the Discord (opens in your browser)");
-            Half("kofi", "Ko-Fi", KofiOrange, at + new Vector2(0, half.Y), ImDrawFlags.RoundCornersBottom, KofiLink, KofiTip);
-            ImGui.SetCursorScreenPos(at + new Vector2(0, height));
-            ImGui.Dummy(new Vector2(width, 0));
-
-            void Half(string id, string text, Vector4 colour, Vector2 corner, ImDrawFlags corners, string link, string tip) {
-                ImGui.SetCursorScreenPos(corner);
-                if(ImGui.InvisibleButton("##link" + id, half)) Dalamud.Utility.Util.OpenLink(link);
-                var hovered = ImGui.IsItemHovered();
-                draw.AddRectFilled(corner, corner + half, ImGui.GetColorU32(hovered ? colour * new Vector4(1.15f, 1.15f, 1.15f, 1f) : colour), rounding, corners);
-                var size = ImGui.CalcTextSize(text) * textScale;
-                draw.AddText(ImGui.GetFont(), ImGui.GetFontSize() * textScale, corner + (half - size) / 2, ImGui.GetColorU32(White), text);
-                if(hovered) PluginTip.Text(tip);
-            }
-        }
-
-        internal static float Scale => UiScale;
 
         private static void Section(string title) {
             ImGui.Spacing();
@@ -1609,81 +1335,12 @@ public sealed partial class Plugin {
         private readonly Dictionary<int, (string[] Names, int Current, Action<int> Set)> rowPicks = new();
         private readonly Dictionary<int, Action> rowCogs = new();
         private readonly Dictionary<int, (string[] Names, int Current, Action<int> Set)> rowModes = new();   // (a row's modes: where the depth goes - Grab Tits)
-        internal static string[] CarryOrderNames => carryOrderNames ??= Array.ConvertAll(CarryData.Order, k => CarryData.Names[k]);
-        private static string[]? carryOrderNames;
         private static readonly string[] DpsWindowSpots = { "Pussy", "Anus", "Oral", "Left hand", "Right hand", "Titjob" };
         private static readonly int[] DpsTileOrder = { 0, 1, 2, DpsTits, DpsLeftHand, DpsRightHand };
         private static readonly string[] DpsShortSpots = { "Pussy", "Anus", "Oral", "L Hand", "R Hand", "Tits" };
-        private static readonly Vector4 DpsPink = new(1f, 0.55f, 0.78f, 1f);
-        internal static readonly Vector4 DpsPinkLit = new(0.72f, 0.28f, 0.52f, 1f);
 
         /// <summary>The DPS window's insides, at the width it has (DpsWindows.cs sizes and scales it).</summary>
         internal bool DrawDpsWindow(float width) => DpsWindowBody(width);
-
-        /// <summary>A small on / off switch with its words to its left.</summary>
-        internal static bool DpsSwitch(string id, string label, ref bool value, Vector2 rightEnd) {
-            var draw = ImGui.GetWindowDrawList();
-            var size = new Vector2(36 * Scale, 18 * Scale);
-            var labelSize = ImGui.CalcTextSize(label);
-            var at = rightEnd - new Vector2(size.X, 0);
-            draw.AddText(new Vector2(at.X - labelSize.X - 8 * Scale, at.Y + (size.Y - labelSize.Y) / 2), ImGui.GetColorU32(Soft), label);
-            ImGui.SetCursorScreenPos(new Vector2(at.X - labelSize.X - 8 * Scale, at.Y));
-            var buttonId = "##" + id;
-            var pressed = ImGui.InvisibleButton(buttonId, new Vector2(size.X + labelSize.X + 8 * Scale, size.Y));
-            if(pressed) value = !value;
-            DrawToggleTrack(buttonId,value,pressed,at,size.X,size.Y);
-            return pressed;
-        }
-
-        internal static bool DpsPill(string id, string label, Vector2 size, Vector4 fill) =>
-            ActionButton("##" + id,null,label,size,true,Coral,fill);
-
-        internal static bool ToyButton(string id, string label, Vector2 size, bool active) =>
-            active ? DpsHazardPill(id, label, size) :
-                ActionButton("##" + id, FontAwesomeIcon.Flask, label, size, false, Coral, DpsPinkLit);
-
-        private static readonly Vector4 HazardYellow = new(1f, 0.8f, 0.1f, 1f);
-        private static readonly Vector4 HazardBlack = new(0.07f, 0.07f, 0.07f, 1f);
-        private static readonly Vector4 HazardStripe = new(0.1f, 0.08f, 0.02f, 0.38f);   // (the bars: dark, see-through - the yellow and the word still read)
-
-        /// <summary>Hazard stripes - black bars on the slant - over a rectangle (clipped to it).</summary>
-        private static void HazardStripes(ImDrawListPtr draw, Vector2 min, Vector2 max) {
-            var bar = 7 * Scale;
-            var step = bar * 2;
-            var height = max.Y - min.Y;
-            draw.PushClipRect(min, max, true);
-            for(var x = min.X - height; x < max.X + step; x += step)
-                draw.AddQuadFilled(new Vector2(x, max.Y), new Vector2(x + bar, max.Y), new Vector2(x + bar + height, min.Y), new Vector2(x + height, min.Y), ImGui.GetColorU32(HazardStripe));
-            draw.PopClipRect();
-        }
-
-        /// <summary>The test toy's button while it's out: yellow and black like a hazard zone - its word on a clear patch.</summary>
-        internal static bool DpsHazardPill(string id, string label, Vector2 size) {
-            var at = ImGui.GetCursorScreenPos();
-            var pressed = ImGui.InvisibleButton("##" + id, size);
-            var draw = ImGui.GetWindowDrawList();
-            var rounding = 5 * Scale;
-            draw.AddRectFilled(at, at + size, ImGui.GetColorU32(ImGui.IsItemHovered() ? HazardYellow * new Vector4(1.08f, 1.08f, 1.08f, 1f) : HazardYellow), rounding);
-            HazardStripes(draw, at + new Vector2(rounding * 0.5f, 0), at + size - new Vector2(rounding * 0.5f, 0));
-            var text = ImGui.CalcTextSize(label);
-            IconText(draw, at + new Vector2((size.X - text.X) / 2 - 3 * Scale, size.Y / 2), FontAwesomeIcon.Flask, HazardBlack, .92f);
-            draw.AddText(at + (size - text) / 2 + new Vector2(11 * Scale, 0), ImGui.GetColorU32(HazardBlack), label);
-            return pressed;
-        }
-
-        /// <summary>The test toy's dropdown: yellow, its name in black, hazard stripes past it.</summary>
-        internal static bool DpsHazardHeader(string label) {
-            ImGui.PushStyleColor(ImGuiCol.Header, HazardYellow);
-            ImGui.PushStyleColor(ImGuiCol.HeaderHovered, HazardYellow * new Vector4(1.08f, 1.08f, 1.08f, 1f));
-            ImGui.PushStyleColor(ImGuiCol.HeaderActive, HazardYellow);
-            ImGui.PushStyleColor(ImGuiCol.Text, HazardBlack);
-            var open = ImGui.CollapsingHeader(label);
-            ImGui.PopStyleColor(4);
-            var min = ImGui.GetItemRectMin();
-            var max = ImGui.GetItemRectMax();
-            HazardStripes(ImGui.GetWindowDrawList(), min, max);
-            return open;
-        }
 
         /// <summary>Give or receive: one switch, both words (what TOP / BOT mean, said plainly) - drawn where the cursor is;
         /// its width out. Shared by the DPS window and the main window's DPS.</summary>
@@ -1713,36 +1370,6 @@ public sealed partial class Plugin {
             }
             ImGui.SetCursorScreenPos(segAt + new Vector2(0, segment.Y));
             return changed;
-        }
-
-        /// <summary>The dropdowns' bars in the DPS windows: thin, a muted violet apart from the settings' grey boxes.</summary>
-        internal static void DpsHeaderStyle(bool push) {
-            if(push) {
-                ImGui.PushStyleColor(ImGuiCol.Header, new Vector4(0.29f, 0.23f, 0.40f, 1f));
-                ImGui.PushStyleColor(ImGuiCol.HeaderHovered, new Vector4(0.36f, 0.29f, 0.49f, 1f));
-                ImGui.PushStyleColor(ImGuiCol.HeaderActive, new Vector4(0.41f, 0.33f, 0.55f, 1f));
-                ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 4 * UiScale);
-                ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, new Vector2(6 * UiScale, 2 * UiScale));
-                ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, new Vector2(ImGui.GetStyle().ItemSpacing.X, 3 * UiScale));
-            } else {
-                ImGui.PopStyleVar(3);
-                ImGui.PopStyleColor(3);
-            }
-        }
-
-        /// <summary>A dropdown drawn as the rest are: rounded, the tiles' colour.</summary>
-        internal static void DpsComboStyle(bool push) {
-            if(push) {
-                ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, ImGui.GetFrameHeight() / 2);
-                ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, new Vector2(12 * Scale, ImGui.GetStyle().FramePadding.Y));
-                ImGui.PushStyleColor(ImGuiCol.FrameBg, TileBg);
-                ImGui.PushStyleColor(ImGuiCol.FrameBgHovered, TileHover);
-                ImGui.PushStyleColor(ImGuiCol.Button, TileBg);
-                ImGui.PushStyleColor(ImGuiCol.ButtonHovered, TileHover);
-            } else {
-                ImGui.PopStyleColor(4);
-                ImGui.PopStyleVar(2);
-            }
         }
 
         internal float dpsWantHeight;   // (how tall the DPS window's insides want to be, everything open shown whole - its window fits that, up to a cap)

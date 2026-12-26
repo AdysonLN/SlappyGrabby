@@ -3,12 +3,12 @@ using System.Numerics;
 using System.Text;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
+using static GrabbySlappy.PluginInfo;
 
 namespace GrabbySlappy;
 
 public sealed partial class Plugin {
     internal sealed partial class OptionsWindow {
-        private const string Repository = "https://github.com/CandyAppleUwU/SlappyGrabby";
         private double refreshOverview, stateSince;
         private string? overviewState;
         private string nearbyLabel = "", directLabel = "", autoLabel = "", integrations = "", audioLabel = "", permissionLabel = "";

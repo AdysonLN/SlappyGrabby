@@ -4,6 +4,8 @@ using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using Dalamud.Interface.Windowing;
+using static GrabbySlappy.GposeActions;
+using static GrabbySlappy.Look;
 
 namespace GrabbySlappy;
 
@@ -28,6 +30,45 @@ public sealed class HandStroke {
 public sealed class UndressPiece {
     public uint Item;        // (the game's item; 0: nothing)
     public byte Dye1, Dye2;  // (the game's dyes; 0: none)
+}
+
+internal static class SoundOptions {
+    internal static bool Sound(Settings config) {
+        var changed = false;
+        ImGui.Spacing();
+        changed |= UiToggle("Leash/Chain sounds##snd", ref config.SoundLeash);
+        ImGui.Indent();
+        ImGui.BeginDisabled(!config.SoundLeash);
+        changed |= UiToggle("Chain clinking while it moves##snd", ref config.SoundChainMoving);
+        if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("The soft clink of a chain leash while it swings - walking, dancing.\nOff: only its clicks, pops and rattles, and the yank when it goes tight.");
+        ImGui.SetNextItemWidth(220 * Scale);
+        var leashPercent = (int)MathF.Round(config.SoundLeashVolume * 100);
+        if(ImGui.SliderInt("Leash volume##snd", ref leashPercent, 0, 200, "%d%%")) { config.SoundLeashVolume = leashPercent / 100f; changed = true; }
+        if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("How loud the leash's sounds are - on top of the Volume below.");
+        ImGui.EndDisabled();
+        ImGui.Unindent();
+        changed |= UiToggle("Slap sounds##snd", ref config.SoundSlaps);
+        changed |= UiToggle("Kiss sounds##snd", ref config.SoundKiss);
+        changed |= UiToggle("DPS (18+) sounds##snd", ref config.SoundDps);
+        if(ImGui.IsItemHovered()) PluginTip.Text("Moans, impacts, sucks and gags.");
+        ImGui.Indent();
+        ImGui.BeginDisabled(!config.SoundDps);
+        changed |= UiToggle("Other people's DPS sounds##snd", ref config.SoundDpsOthers);
+        if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("The DPS sounds of other pairs' DPS near you - ones you're not part of.\nOff: only the scene you're in is heard - you, the ones in a DPS with you, and the ones in a DPS with them.");
+        ImGui.EndDisabled();
+        ImGui.Unindent();
+        ImGui.Spacing();
+        ImGui.SetNextItemWidth(220 * Scale);
+        var percent = (int)MathF.Round(config.SoundVolume * 100);
+        if(ImGui.SliderInt("Volume##snd", ref percent, 0, 200, "%d%%")) { config.SoundVolume = percent / 100f; changed = true; }
+        if(ImGui.IsItemHovered()) PluginTip.Text("On top of the game's own sound effects volume.");
+        ImGui.SetNextItemWidth(220 * Scale);
+        var meters = (int)MathF.Round(config.SoundDistance);
+        if(ImGui.SliderInt("Distance (Away from camera)##snd", ref meters, 5, 35, "%d m")) { config.SoundDistance = meters; changed = true; }
+        if(ImGui.IsItemHovered()) PluginTip.Text("How far from your camera sounds can still be heard - they fade with distance and are silent beyond this.");
+        ImGui.TextDisabled("Tabbed out: muted when the game mutes its own sound (System Configuration, Sound).");
+        return changed;
+    }
 }
 
 // The options window (the cog in the main window's title bar): Undress and Sound.
@@ -200,15 +241,6 @@ public sealed partial class Plugin {
         // (GPose: who's picked as the giver / the receiver, and the spot)
         private nint poseGiver, poseReceiver;
         private int poseAction;
-        // (Type: 0 a shaft in a spot (Hole: which); 1 a hand (Hole: 0 left, 1 right - Kind: 0 a stroke, 1 fingering her pussy, 2 the butthole);
-        // 2 carried; 3 a hand held; 4 a leash; 5 a balloon; 6 a rimjob - the giver's mouth)
-        // (IPC gives an action by its place here - IpcGpose.cs: a new one goes last)
-        internal static readonly (string Label, int Type, int Hole, int Kind)[] PoseActions = {
-            ("Pussy", 0, 0, 0), ("Anus", 0, 1, 0), ("Oral", 0, 2, 0), ("Rimjob", 6, 0, 0), ("Tits", 0, DpsTits, 0),
-            ("R Stroke", 1, 1, 0), ("L Stroke", 1, 0, 0), ("R Finger Pussy", 1, 1, 1), ("L Finger Pussy", 1, 0, 1), ("R Finger Anus", 1, 1, 2), ("L Finger Anus", 1, 0, 2),
-            ("Carry", 2, 0, 0), ("Hand hold", 3, 0, 0), ("Leash", 4, 0, 0), ("Balloon", 5, 0, 0),
-        };
-
 
         // ---------------------------------------------------------------- stats
 
@@ -792,11 +824,6 @@ public sealed partial class Plugin {
             return changed;
         }
 
-        internal static readonly string[] CumStyleNames = { "Ropes", "Ropes+Droplets" };
-        internal static readonly string[] CumShapeNames = { "Smooth", "Splats" };
-
-        internal static readonly string[] CageSquirtStyles = { "Stream", "Splash" };
-
         /// <summary>The Penis dropdown - and at its bottom, the cages set up.</summary>
         private bool PenisSettings(Settings config) {
             var changed = PenisSettingsBody(config);
@@ -1335,43 +1362,6 @@ public sealed partial class Plugin {
             changed |= UiToggle("Room echo##roomecho", ref config.RoomEcho);
             if(ImGui.IsItemHovered()) PluginTip.Text("Your impact sounds (as the one being entered) with a space around them - a little echo, and duller further off.\nEveryone hears them so.");
             changed |= ResetIcon(plugin.config, "RoomEcho");
-            return changed;
-        }
-
-        internal static bool Sound(Settings config) {
-            var changed = false;
-            ImGui.Spacing();
-            changed |= UiToggle("Leash/Chain sounds##snd", ref config.SoundLeash);
-            ImGui.Indent();
-            ImGui.BeginDisabled(!config.SoundLeash);
-            changed |= UiToggle("Chain clinking while it moves##snd", ref config.SoundChainMoving);
-            if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("The soft clink of a chain leash while it swings - walking, dancing.\nOff: only its clicks, pops and rattles, and the yank when it goes tight.");
-            ImGui.SetNextItemWidth(220 * Scale);
-            var leashPercent = (int)MathF.Round(config.SoundLeashVolume * 100);
-            if(ImGui.SliderInt("Leash volume##snd", ref leashPercent, 0, 200, "%d%%")) { config.SoundLeashVolume = leashPercent / 100f; changed = true; }
-            if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("How loud the leash's sounds are - on top of the Volume below.");
-            ImGui.EndDisabled();
-            ImGui.Unindent();
-            changed |= UiToggle("Slap sounds##snd", ref config.SoundSlaps);
-            changed |= UiToggle("Kiss sounds##snd", ref config.SoundKiss);
-            changed |= UiToggle("DPS (18+) sounds##snd", ref config.SoundDps);
-            if(ImGui.IsItemHovered()) PluginTip.Text("Moans, impacts, sucks and gags.");
-            ImGui.Indent();
-            ImGui.BeginDisabled(!config.SoundDps);
-            changed |= UiToggle("Other people's DPS sounds##snd", ref config.SoundDpsOthers);
-            if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("The DPS sounds of other pairs' DPS near you - ones you're not part of.\nOff: only the scene you're in is heard - you, the ones in a DPS with you, and the ones in a DPS with them.");
-            ImGui.EndDisabled();
-            ImGui.Unindent();
-            ImGui.Spacing();
-            ImGui.SetNextItemWidth(220 * Scale);
-            var percent = (int)MathF.Round(config.SoundVolume * 100);
-            if(ImGui.SliderInt("Volume##snd", ref percent, 0, 200, "%d%%")) { config.SoundVolume = percent / 100f; changed = true; }
-            if(ImGui.IsItemHovered()) PluginTip.Text("On top of the game's own sound effects volume.");
-            ImGui.SetNextItemWidth(220 * Scale);
-            var meters = (int)MathF.Round(config.SoundDistance);
-            if(ImGui.SliderInt("Distance (Away from camera)##snd", ref meters, 5, 35, "%d m")) { config.SoundDistance = meters; changed = true; }
-            if(ImGui.IsItemHovered()) PluginTip.Text("How far from your camera sounds can still be heard - they fade with distance and are silent beyond this.");
-            ImGui.TextDisabled("Tabbed out: muted when the game mutes its own sound (System Configuration, Sound).");
             return changed;
         }
 

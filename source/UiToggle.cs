@@ -4,11 +4,11 @@ using Dalamud.Bindings.ImGui;
 
 namespace GrabbySlappy;
 
-public sealed partial class Plugin {
+internal static class Toggles {
     // Only the most recently toggled control needs an animation. IDs include window and row scope.
     private static uint slidingToggle;
     private static double slideUntil;
-    private static float ToggleWidth => ImGui.GetFrameHeight() * 1.65f;
+    internal static float ToggleWidth => ImGui.GetFrameHeight() * 1.65f;
 
     internal static bool UiToggle(string label, ref bool value) {
         var top = ImGui.GetCursorScreenPos();
