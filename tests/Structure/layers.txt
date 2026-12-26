@@ -358,6 +358,7 @@
   MoanVoice
   MouthSounds
   MovingStyles
+  Names
   OpenHoles
   OpenMouths
   OutBody
@@ -560,6 +561,7 @@
   FluidSync.cs
   FluidTest.cs
   FollowNatural.cs
+  Forward/Names.cs
   Forward/PropModels.cs
   FreeElbow.cs
   GPose.cs

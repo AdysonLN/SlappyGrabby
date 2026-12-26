@@ -60,6 +60,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     internal readonly Window tuningWindow;
     internal readonly CharacterStatus characterStatus;
     internal readonly Scene scene;
+    private readonly Names names;
     private readonly SkinNow skinNow, ghostSkin;
     private readonly Arms arms;
     private readonly HandPoser handPoser, ghostPoser;   // (the hands you see; the ghost of the one under the mouse)
@@ -130,6 +131,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Background.Failed = (name, ex) => Log.Error(ex, $"[background] '{new OurText(name)}' failed");
         store = new SettingsStore(Interface.ConfigFile.FullName, SettingsToSave, SyncFileNow, line => Log.Error($"{new Instead(line, "[settings] couldn't be saved")}"));
         scene = new Scene(kissStances, handsPosedNow);
+        names = new Names(NameOf, PairOfCopy, LogActor, LogPair);
         heldFaces = new HeldFaces(scene, remotes);
         facePose = new FacePoseExport(mainConfig, Save, () => PosesFolder);
         faces = new Faces(facePose, (who, at, receiver) => voices!.Peak(who, at, receiver));
@@ -357,6 +359,15 @@ public sealed partial class Plugin : IDalamudPlugin {
         GposeMineRestore(copy);
         return copy;
     }
+
+    private (bool You, bool Test, ActorOne? Actor) LogActor(nint who) {
+        if(who == Objects.LocalPlayer?.Address || Client.IsGPosing && who == GposeSelfCopy()?.Address) return (true, false, null);
+        if(who == testClone) return (false, true, null);
+        foreach(var a in actorsShown) if(a.Address == who) return (false, false, a);
+        return default;
+    }
+
+    private string? LogPair(nint who) => RemoteFor(who)?.Uid;
 
     /// <summary>Held or carried by you, or on a leash of yours (GPose: on any there).</summary>
     private MeasuredTie MeasuredTied(nint actor) {

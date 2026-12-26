@@ -1,49 +1,10 @@
 using System;
 using System.Linq;
-using Dalamud.Game.ClientState.Objects.Enums;
 
 namespace GrabbySlappy;
 
 // What the support log (SupportLog.cs) needs to know of the game: who somebody is in it, what's going on just now, and what an export says first.
 public sealed partial class Plugin {
-    // ---------------------------------------------------------------- who
-
-    private (bool You, bool Test, ActorOne? Actor) LogActor(nint who) {
-        if(who == Objects.LocalPlayer?.Address || Client.IsGPosing && who == GposeSelfCopy()?.Address) return (true, false, null);
-        if(who == testClone) return (false, true, null);
-        foreach(var a in actorsShown) if(a.Address == who) return (false, false, a);
-        return default;
-    }
-
-    private string? LogPair(nint who) => RemoteFor(who)?.Uid;
-    private Someone Who(RemotePlayer remote) => Who(remote.Owner != 0 ? remote.Owner : remote.BoundActor, remote.Uid);
-
-    private static string Numbered(string kind, object who) => SupportLog.Now?.Named(kind, who) ?? kind;
-
-    /// <summary>Someone in a log line, by their address.</summary>
-    private Someone Who(nint actor) => new(NameOf(actor), AsOf(actor));
-    private Someone Who(nint actor, string uid) => new(actor != 0 ? NameOf(actor) : "a pair", APair(uid).As);
-    /// <summary>A pair by their code. (Any thread.)</summary>
-    internal static Someone APair(string uid) => new(uid, Numbered("pair", uid));
-    internal static Someone AnActor(ActorOne actor) => new(actor.Label, Numbered("actor", actor));
-
-    private string AsOf(nint actor) {
-        if(actor == 0) return "nobody";
-        var real = PairOfCopy(actor) is var r and not 0 ? r : actor;
-        var local = LogActor(real);
-        if(local.You) return "you";
-        if(local.Test) return "the test copy";
-        if(local.Actor is { } a) return AnActor(a).As;
-        if(LogPair(real) is { } uid) return APair(uid).As;
-        foreach(var obj in Objects) {
-            if(obj.Address != real) continue;
-            // (GPose's copies have no id of their own: by where they are)
-            object id = obj.GameObjectId is not (0 or 0xE0000000) ? obj.GameObjectId : real;
-            return Numbered(obj.ObjectKind == ObjectKind.Pc ? "player" : "NPC", id);
-        }
-        return "somebody gone";
-    }
-
     // ---------------------------------------------------------------- what's going on
 
     /// <summary>(Every frame, UI, last.) All that's going on, shown to the watch: what's new or over makes a line.</summary>
