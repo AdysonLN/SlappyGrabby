@@ -35,3 +35,4 @@ global using static GrabbySlappy.Arms;
 global using static GrabbySlappy.Sided;
 global using static GrabbySlappy.JsonNumbers;
 global using static GrabbySlappy.WarmList;
+global using static GrabbySlappy.RemoteToyModels;

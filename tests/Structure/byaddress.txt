@@ -132,7 +132,7 @@ what they shot is still on its way, or lies there, once they've gone:
   Plugin.foreignShooters
 
 forgets by itself: left out for a while, no more:
-  Plugin.remoteToyRests
+  ToysOnBodies.remoteToyRests
   Plugin.rpRests
 
 who's there itself:

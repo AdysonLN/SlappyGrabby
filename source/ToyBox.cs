@@ -665,7 +665,7 @@ public sealed partial class Plugin {
         if(def.Form == ToyForm.Wand) {
             var buzzOn = toy.Vibe > 0.01f;
             var buzz = buzzOn ? toy.Vibe : 0f;   // (steady - no patterns for now)
-            if(buzz > 0.01f) VibeSound((actor, 200 + toy.Side), points[0][count - 1], Math.Clamp(buzz, 0f, 1f), actor);
+            if(buzz > 0.01f) toysOnBodies.VibeSound((actor, 200 + toy.Side), points[0][count - 1], Math.Clamp(buzz, 0f, 1f), actor);
             if(buzz > 0.01f) {
                 var shake = new Vector3((float)toyboxRandom.NextDouble() - 0.5f, (float)toyboxRandom.NextDouble() - 0.5f, (float)toyboxRandom.NextDouble() - 0.5f) * (0.0016f * widW * buzz);
                 for(var i = 0; i < count; i++) {
@@ -1448,7 +1448,7 @@ public sealed partial class Plugin {
         foreach(var felt in wandFelt.Values) {
             if(!ObjectAlive(felt.Receiver)) continue;
             wandOn.Add(felt.Receiver);
-            ToyReactAlone(felt, now);
+            toysOnBodies.React(felt, now);
         }
         // (your real toys: the wand on you, yours on someone)
         var self = config.ToysOn ? ToySelf()?.Address ?? 0 : 0;

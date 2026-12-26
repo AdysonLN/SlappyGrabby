@@ -670,7 +670,7 @@ public sealed partial class Plugin {
         var eased = s.HipsSpeed + (speed - s.HipsSpeed) * (1 - MathF.Exp(-dt * 12f));
         var accel = hitch ? Vector3.Zero : (eased - s.HipsSpeed) / dt;
         // (trembling with a toy - quick little tilts of the hips: not what swings it about)
-        if(ToyTrembles(actor, clock.Elapsed.TotalSeconds)) accel *= 0.15f;
+        if(toysOnBodies.Trembles(actor, clock.Elapsed.TotalSeconds)) accel *= 0.15f;
         if(accel.Length() > 12f) accel = Vector3.Normalize(accel) * 12f;
         s.HipsSpeed = eased;
         s.HipsWas = world;

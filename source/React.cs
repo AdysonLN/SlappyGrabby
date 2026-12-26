@@ -69,7 +69,7 @@ public sealed partial class Plugin {
         return angle < 1e-7f ? Quaternion.Identity : Quaternion.CreateFromAxisAngle(Vector3.Normalize(v), angle);
     }
 
-    private const float ReactStiff = 90f;           // (a jolt, settled in about a second and a half)
+    internal const float ReactStiff = 90f;           // (a jolt, settled in about a second and a half)
     private const float ReactDegrees = 5f;          // (how far, at 100% and an ordinary thrust)
     private const float ReactGiven = 0.5f;          // (the giver: this much of it)
     private const float ReactHipsShare = 0.7f, ReactUpperWithHips = 0.25f;

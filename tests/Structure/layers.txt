@@ -316,6 +316,7 @@
   PurseSwing
   RagAround
   RagWorld
+  RemoteToyModels
   Request
   RpCaffeine
   RpFlow
@@ -371,10 +372,14 @@
   TowelHold
   TowelOn
   ToyChannel
+  ToyFeelings
   ToyGate
   ToyGlide
   ToyLink
   ToyMixer
+  ToyPlaces
+  ToysOnBodies
+  ToyStands
   ToyStroke
   Tumble
   TumbleRun
@@ -537,7 +542,6 @@
   React.cs
   ReceiverClimax.cs
   RemoteToy.cs
-  RemoteToyProps.cs
   RpAtTheBar.cs
   RpAuto.cs
   RpBaking.cs

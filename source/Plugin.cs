@@ -67,6 +67,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly OwnObjects ownObjects;
     private readonly HeldPlayers heldPlayers;
     private readonly PropFaces propFaces;
+    private readonly ToysOnBodies toysOnBodies;
     private readonly Grips grips = new();
     private readonly Crouching crouching;
     private readonly OpenMouths openMouths;
@@ -120,6 +121,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         spotShifts = new SpotShifts(() => config.MeasuredSpots, holeSpots, measuredSpots);
         lineUps = new LineUps(scene, dpsSpeeds, spotShifts, myDps, new((who, ident, which, bottom) => DpsBegin(who, ident, which, bottom), DpsMakeWay, HardAtOnce), AnimByOther, Who);
         sceneAligns = new SceneAligns(spotShifts, IsActor, ActorOfMine);
+        toysOnBodies = MakeToysOnBodies();
         surfaceLook = new SurfaceLook(overlay, picture, GhostHostReady, RpSpotUnder, IsStandIn);
         drinkColour = new DrinkColour(rpItems, () => clock.Elapsed.TotalSeconds, RpModelOf, () => rpFolder);
         looseModels = new LooseModels(ownObjects, () => clock.Elapsed.TotalSeconds, () => renderFrame,
@@ -228,10 +230,9 @@ public sealed partial class Plugin : IDalamudPlugin {
             MayGrab = who => IsPair(who) || LocalOne(who) || StrangersTest, ShotAt = MeasuredShotAt, Who = Who,
         });
         SkinDropped += skinNow.Drop;
+        SkinDropped += toysOnBodies.ForgetSkin;
         SkinDropped += who => {
             dpsBender.ForgetTip(who);
-            toyNippleRest.Remove(who);
-            ringSkins.Remove(who);
             hairSets.TryRemove(who, out _);
         };
         CrashNote.Start(Interface.GetPluginConfigDirectory(), typeof(Plugin).Assembly.GetName().Version?.ToString() ?? string.Empty, line => Log.Warning($"{new OurText(line)}"), SupportLog.Now?.File ?? string.Empty);   // (before the first hook)

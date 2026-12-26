@@ -5,7 +5,6 @@ using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using Skeleton = FFXIVClientStructs.FFXIV.Client.Graphics.Render.Skeleton;
 using GameCharacter = FFXIVClientStructs.FFXIV.Client.Game.Character.Character;
-using GameObjectStruct = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
 
 namespace GrabbySlappy;
 
@@ -13,9 +12,54 @@ namespace GrabbySlappy;
 // stand-ins of their own (a G-spot vibrator, a plug, a shaft ring, nipple clamps - ToyModels/build_toys.py), shaking with how strong they are; an own item's own bones shaken instead; and the body
 // with it: the flesh quivering, the body trembling (the DPS reactions' springs - React.cs, Jiggle.cs), moans and the
 // face on the stronger moments.
-public sealed partial class Plugin {
-    private static readonly nint[] RemoteToySlots = { 50, 51, 52, 53 };
-    internal static bool RemoteToySlot(nint leashed) => leashed >= 50 && leashed <= 53;
+
+/// <summary>Where a toy goes on somebody as they're posed now (all world), and what's there already.</summary>
+internal sealed class ToyPlaces {
+    internal delegate bool Way(nint who, int which, out Vector3 entry, out Vector3 way, out Vector3 mid, out Vector3 inside);
+    internal delegate bool PlugWay(nint who, out Vector3 point, out Vector3 outWay, out Vector3 left, bool moved);
+    internal delegate bool Line(nint who, out List<Vector3> line, out float radius);
+    internal delegate bool RingWay(nint who, out Vector3 centre, out Vector3 way);
+    internal delegate bool SpotWay(nint who, Vector3 rest, int side, out Vector3 point, out Vector3 outWay, float outBy);
+    internal delegate bool TipWay(nint who, int side, out Vector3 point, out Vector3 outWay, bool front);
+
+    /// <summary>A pussy (0) or butthole (1), and the way in: somebody's in it already; how far something is in it now.</summary>
+    internal required Way Opening { get; init; }
+    internal required Func<nint, int, bool> Taken { get; init; }
+    internal required Action<nint, int, float, float, float> Filled { get; init; }
+    internal required PlugWay Plug { get; init; }
+    /// <summary>Which penis they have now; its line, base to tip; the ring on it by its bones, and how thick one is that isn't measured.</summary>
+    internal required Func<nint, int> PenisMode { get; init; }
+    internal required Line Shaft { get; init; }
+    internal required RingWay ShaftRing { get; init; }
+    internal required Func<float> UsualRadius { get; init; }
+    /// <summary>A nipple (0 left, 1 right): by a spot on their skin at rest, or by its bones.</summary>
+    internal required SpotWay NippleAt { get; init; }
+    internal required TipWay Nipple { get; init; }
+    internal required Func<nint, float> Size { get; init; }
+}
+
+/// <summary>What a toy is drawn by: a stand-in of its own, by its holder and slot.</summary>
+internal sealed class ToyStands {
+    internal required Func<nint, nint, nint> Of { get; init; }
+    internal required Action<nint, nint, string> Want { get; init; }
+    internal required Action<nint, nint, nint> Show { get; init; }
+    /// <summary>They come without a character: as many at once as are asked for.</summary>
+    internal required Func<bool> Loose { get; init; }
+    /// <summary>Your phone's is still to come.</summary>
+    internal required Func<bool> PhoneComing { get; init; }
+}
+
+/// <summary>How a body takes what it feels.</summary>
+internal sealed class ToyFeelings {
+    internal required Func<nint, double, JiggleRun> Body { get; init; }
+    internal required Action<nint, bool, Vector3, float> Flesh { get; init; }
+    internal required Action<nint, JiggleRun, bool, Vector3, float> Flinch { get; init; }
+    internal required Action<nint, float> Moan { get; init; }
+    internal required Action<nint, float, int> Face { get; init; }
+}
+
+/// <param name="play">A sound: its name, where, how loud, whose.</param>
+internal sealed class ToysOnBodies(ToyPlaces places, ToyStands stands, ToyFeelings feelings, SkinNow skinNow, Action<string, Vector3, float, nint> play) {
     private readonly Retries<(nint Who, int Toy)> remoteToyRests = new();   // (one toy that failed: left out for a while, the others go on. RemoteToyCount: how they take them)
     private readonly Random toyRandom = new();      // (the bone update's own)
 
@@ -27,9 +71,9 @@ public sealed partial class Plugin {
 
     /// <summary>(The bone update, with the DPS) every buzzing one's toys and how they take them.</summary>
     /// <param name="others">Who has something else on them that's felt the same way, a wand (ToyBox.cs WandReactions): how they take it goes on.</param>
-    private void ApplyRemoteToys(ToyRun[] runs, HashSet<nint> others, double now) {
+    internal void PoseToys(ToyRun[] runs, HashSet<nint> others, double now) {
         foreach(var run in runs) {
-            if(!ObjectAlive(run.Receiver) || DrawnLalafell(run.Receiver)) continue;
+            if(!Presence.Has(run.Receiver) || DrawnLalafell(run.Receiver)) continue;
             for(var i = 0; i < RemoteToyCount; i++) {
                 if(run.Gear[i] is not { On: true } gear || remoteToyRests.Rests((run.Receiver, i), now)) continue;
                 try {
@@ -37,40 +81,40 @@ public sealed partial class Plugin {
                     if(gear.Own) { ShakeOwnItem(run.Receiver, run.OwnBones[i], run.Felt[i]); continue; }
                     switch(i) {
                         // (a real DPS in that spot: it has it - the toy's out of the way, the opening the shaft's)
-                        case RemoteVibe when !SpotTaken(run.Receiver, Math.Clamp(gear.Spot, 0, 1)): PlaceVibrator(run.Receiver, gear, run.Felt[i]); break;
-                        case RemotePlug when !SpotTaken(run.Receiver, 1): PlacePlugToy(run.Receiver, gear, run.Felt[i]); break;
+                        case RemoteVibe when !places.Taken(run.Receiver, Math.Clamp(gear.Spot, 0, 1)): PlaceVibrator(run.Receiver, gear, run.Felt[i]); break;
+                        case RemotePlug when !places.Taken(run.Receiver, 1): PlacePlugToy(run.Receiver, gear, run.Felt[i]); break;
                         case RemoteRing: PlaceRingToy(run.Receiver, gear, run.Felt[i]); break;
-                    }   // (the clamps: after the jiggle - ApplyRemoteClamps)
+                    }   // (the clamps: after the jiggle - PoseClamps)
                 } catch(Exception ex) { RemoteToyFailed(run.Receiver, i, ex); }
             }
-            ToyReactAlone(run, now);
+            React(run, now);
         }
         // (anyone no toy's on any more: their reactions' timers dropped)
         if(toyShakes.Count > 0) foreach(var who in new List<nint>(toyShakes.Keys)) if(!Array.Exists(runs, r => r.Receiver == who) && !others.Contains(who)) toyShakes.Remove(who);
     }
 
     /// <summary>(The bone update, after the jiggle) the nipple clamps - on the nipples where the jiggle's left them.</summary>
-    private void ApplyRemoteClamps(ToyRun[] runs, double now) {
+    internal void PoseClamps(ToyRun[] runs, double now) {
         foreach(var run in runs) {
-            if(run.Gear[RemoteClamps] is not { On: true, Own: false } gear || remoteToyRests.Rests((run.Receiver, RemoteClamps), now) || !ObjectAlive(run.Receiver) || DrawnLalafell(run.Receiver)) continue;
+            if(run.Gear[RemoteClamps] is not { On: true, Own: false } gear || remoteToyRests.Rests((run.Receiver, RemoteClamps), now) || !Presence.Has(run.Receiver) || DrawnLalafell(run.Receiver)) continue;
             try { PlaceClampsToy(run.Receiver, gear, run.Felt[RemoteClamps]); } catch(Exception ex) { RemoteToyFailed(run.Receiver, RemoteClamps, ex); }
         }
     }
 
     /// <summary>One's reaction - the toy remote's toys', a wand's (ToyBox.cs): one that fails is left out for a while, everyone's toys stay.</summary>
-    private void ToyReactAlone(ToyRun run, double now) {
+    internal void React(ToyRun run, double now) {
         if(remoteToyRests.Rests((run.Receiver, RemoteToyCount), now)) return;
         try { ToyReact(run, now); } catch(Exception ex) { RemoteToyFailed(run.Receiver, RemoteToyCount, ex); }
     }
 
+    /// <summary>Their skin's been let go of: what was made from it goes too.</summary>
+    internal void ForgetSkin(nint who) {
+        toyNippleRest.Remove(who);
+        ringSkins.Remove(who);
+    }
+
     private void RemoteToyFailed(nint who, int toy, Exception ex) =>
         Log.Error(ex, $"[toy remote] {(toy < RemoteModelTypes.Length ? RemoteModelTypes[toy] : "a reaction")} on one failed, left out for {remoteToyRests.Failed((who, toy), clock.Elapsed.TotalSeconds):0} s");
-
-    /// <summary>A real DPS in this one's pussy (0) or butthole (1) now - a pair's shaft, or your test toy in yours.</summary>
-    private bool SpotTaken(nint actor, int which) {
-        foreach(var a in scene.Dps) if(a.Which == which && (a.On == actor || DrawnAs(a.On) == actor)) return true;
-        return testToy.Shown == which && SelfActor() is { } me && me.Address == actor;
-    }
 
     /// <summary>A buzz: a little way off where it sits, a different way each frame.</summary>
     private Vector3 ToyBuzz(float felt, float size) =>
@@ -81,77 +125,22 @@ public sealed partial class Plugin {
         pose = null;
         skeleton = null;
         var key = (actor, RemoteToySlots[kind]);
-        var prop = LeashActorOf(actor, RemoteToySlots[kind]);
-        if(prop == 0 && !(looseWorks && config.RpLoose) && !toyStandInsAsked.Contains(key)) {
+        var prop = stands.Of(actor, RemoteToySlots[kind]);
+        if(prop == 0 && !stands.Loose() && !toyStandInsAsked.Contains(key)) {
             // (made one at a time, each once the one before is drawn: several made at once loaded each other's models - a
             // whole leash drawn for each toy, the phone drawn as a plug)
             var now = clock.Elapsed.TotalSeconds;
-            toyStandInsAsked.RemoveWhere(k => LeashActorOf(k.Actor, k.Slot) != 0 || now - toyStandInAskedAt > 5);
-            var phoneComing = phoneUp && SelfActor() is { } me && LeashActorOf(me.Address, PhoneSlot) == 0;
-            if(toyStandInsAsked.Count > 0 || phoneComing || now - toyStandInAskedAt < 0.5) return 0;
+            toyStandInsAsked.RemoveWhere(k => stands.Of(k.Actor, k.Slot) != 0 || now - toyStandInAskedAt > 5);
+            if(toyStandInsAsked.Count > 0 || stands.PhoneComing() || now - toyStandInAskedAt < 0.5) return 0;
             toyStandInsAsked.Add(key);
             toyStandInAskedAt = now;
         }
-        WantLeashActor(actor, RemoteToySlots[kind], look);
+        stands.Want(actor, RemoteToySlots[kind], look);
         if(prop == 0) return 0;
         pose = MinionPose(prop, out skeleton);
         if(pose == null || skeleton == null) return 0;
-        ShowStandIn(prop, actor, RemoteToySlots[kind]);
+        stands.Show(prop, actor, RemoteToySlots[kind]);
         return prop;
-    }
-
-    /// <summary>A stand-in's bone put where it goes (world) - <paramref name="scale"/> its real size.</summary>
-    internal static unsafe bool PutToyBone(hkaPose* pose, Skeleton* skeleton, int index, Vector3 at, Quaternion turn, Vector3 scale) {
-        var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
-        if(bone == null) return false;
-        var root = skeleton->Transform;
-        var rootAt = (Vector3)root.Position;
-        Quaternion rootTurn = root.Rotation;
-        var rootScale = MathF.Max(root.Scale.Y, 0.01f);
-        var toModel = Quaternion.Inverse(rootTurn);
-        var t = Vector3.Transform(at - rootAt, toModel) / rootScale;
-        var q = Quaternion.Normalize(toModel * turn);
-        if(!float.IsFinite(t.X + t.Y + t.Z) || !float.IsFinite(q.W + q.X)) return false;
-        bone->Translation.X = t.X; bone->Translation.Y = t.Y; bone->Translation.Z = t.Z; bone->Translation.W = 1;
-        bone->Rotation.X = q.X; bone->Rotation.Y = q.Y; bone->Rotation.Z = q.Z; bone->Rotation.W = q.W;
-        bone->Scale.X = scale.X / rootScale; bone->Scale.Y = scale.Y / rootScale; bone->Scale.Z = scale.Z / rootScale; bone->Scale.W = 1;
-        return true;
-    }
-
-    /// <summary>The rest of a leash type's bones (its chain, its handle) out of sight where the toy is.</summary>
-    internal static unsafe void HideToyBones(hkaPose* pose, Skeleton* skeleton, int from, Vector3 at, Quaternion turn) {
-        for(var k = from; k < LeashBones; k++) PutToyBone(pose, skeleton, LeashBoneN(pose, k), at, turn, new Vector3(0.0001f));
-    }
-
-    // ---- the toys' own models (ToyModels/build_toys.py rvibe / rplug / rring / rclamps): their colour, a darker one for
-    // their grips and buttons' panels, polished trim, white buttons
-
-    internal static readonly string[] RemoteModelTypes = { "rvibe", "rplug", "rring", "rclamps" };
-
-    internal static string RemoteLook(int kind, Vector3 colour) {
-        int R(float v) => (int)MathF.Round(Math.Clamp(v, 0, 1) * 255);
-        var second = colour * 0.55f;
-        return LookKey(RemoteModelTypes[kind], $"t{R(second.X):x2}{R(second.Y):x2}{R(second.Z):x2}", colour);
-    }
-
-    /// <summary>A bone of a toy's model put so that the model's point <paramref name="jointModel"/> is at <paramref name="at"/>
-    /// (world), the model turned <paramref name="turn"/>, <paramref name="size"/> its size.</summary>
-    internal static unsafe bool PutModelBone(hkaPose* pose, Skeleton* skeleton, int k, Vector3 at, Quaternion turn, Vector3 jointModel, float size) {
-        var index = LeashBoneN(pose, k);
-        if(index < 0) return false;
-        var (boneRest, boneRestTurn) = DpsPropRest(pose, index);
-        return PutToyBone(pose, skeleton, index, at + Vector3.Transform((boneRest - jointModel) * size, turn), Quaternion.Normalize(turn * boneRestTurn), new Vector3(size));
-    }
-
-    /// <summary>A toy's frame (model to world): its Z along <paramref name="along"/>, its Y as near <paramref name="up"/> as
-    /// it can be - turned round its Z by <paramref name="spin"/> degrees.</summary>
-    internal static Quaternion ToyFrame(Vector3 along, Vector3 up, float spin) {
-        along = SafeNormal(along, Vector3.UnitZ);
-        var u = up - along * Vector3.Dot(up, along);
-        if(u.LengthSquared() < 1e-6f) u = Vector3.Cross(along, MathF.Abs(along.X) < 0.9f ? Vector3.UnitX : Vector3.UnitY);
-        u = Vector3.Normalize(u);
-        var turn = Basis(Vector3.Cross(u, along), u, along);
-        return Quaternion.Normalize(Quaternion.CreateFromAxisAngle(along, spin * MathF.PI / 180f) * turn);
     }
 
     // ---- the vibrator: a curved G-spot one - along the spot's way in, its curve toward the front, bent into it as the
@@ -168,8 +157,7 @@ public sealed partial class Plugin {
     private unsafe void PlaceVibrator(nint actor, RemoteToyGear gear, float felt) {
         if(!Root(actor, out _, out var bodyTurn, out var bodyScale)) return;
         var which = Math.Clamp(gear.Spot, 0, 1);
-        var hole = DpsHoleFor(actor, which) is { Set: true } set ? set : DpsDefault(which);
-        if(!DpsHoleWorld(actor, which, hole, out var entry, out var way, out var midAt, out var insideAt)) return;
+        if(!places.Opening(actor, which, out var entry, out var way, out var midAt, out var insideAt)) return;
         var prop = ToyStandIn(actor, RemoteVibe, RemoteLook(RemoteVibe, gear.Color), out var pose, out var skeleton);
         if(prop == 0) return;
         var body = MathF.Max(bodyScale.Y, 0.3f);
@@ -201,7 +189,7 @@ public sealed partial class Plugin {
         var far = Vector3.Distance(entry, points[0]);
         if(length > 0.01f && far > 1e-4f && float.IsFinite(far)) {
             var weight = SmoothStep(Math.Clamp((2.2f * length - far) / (0.95f * length), 0f, 1f));
-            openHoles.Note(actor, which, length - far, weight, 1f);
+            places.Filled(actor, which, length - far, weight, 1f);
             var line = new[] { points[0], entry, midAt, insideAt };
             var room = far + Vector3.Distance(midAt, entry);
             float Pushed(float s) => s <= room ? s : s + (room + (s - room) * DpsPastStop - s) * weight;
@@ -242,10 +230,10 @@ public sealed partial class Plugin {
     private const float RemotePlugFlange = 0.0086f;   // (the model: from its base's face to the flange's inside)
 
     private unsafe void PlacePlugToy(nint actor, RemoteToyGear gear, float felt) {
-        if(!PlugPoint(actor, out var point, out var outWay, out var leftWay, moved: gear.Offset != Vector3.Zero)) return;
+        if(!places.Plug(actor, out var point, out var outWay, out var leftWay, moved: gear.Offset != Vector3.Zero)) return;
         var prop = ToyStandIn(actor, RemotePlug, RemoteLook(RemotePlug, gear.Color), out var pose, out var skeleton);
         if(prop == 0) return;
-        var body = LeashBodyScale(actor);
+        var body = places.Size(actor);
         var size = Math.Clamp(body * Math.Clamp(gear.Size, 0.3f, 3f), 0.1f, 4f);
         var up = Vector3.Cross(outWay, leftWay);
         var frame = ToyFrame(-outWay, up, 0f);
@@ -254,7 +242,7 @@ public sealed partial class Plugin {
         PlaceStandIn(prop, skeleton, at, 2f);
         if(!PutModelBone(pose, skeleton, 0, at, turn, Vector3.Zero, size)) return;
         HideToyBones(pose, skeleton, 1, at, turn);
-        openHoles.Note(actor, 1, 0.03f * size, 1f, 1.3f);   // (the butthole round it)
+        places.Filled(actor, 1, 0.03f * size, 1f, 1.3f);   // (the butthole round it)
     }
 
     // ---- the shaft ring: round the shaft where its skin is now (its weights - not its bones), as thick as it is there;
@@ -267,13 +255,13 @@ public sealed partial class Plugin {
         // (a penis drawn only - the bones are there without one)
         if(PenisShown(actor) != true || !Root(actor, out _, out var bodyTurn, out var bodyScale)) return;
         var body = MathF.Max(bodyScale.Y, 0.3f);
-        var length = ShaftLineWorld(actor, out var line, out var lineRadius) ? LineLength(line) : 0f;
+        var length = places.Shaft(actor, out var line, out var lineRadius) ? LineLength(line) : 0f;
         var alongShaft = Math.Clamp(RemoteRingAlong + (length > 0.02f ? gear.Offset.Z * body / length : 0f), 0f, 0.92f);
         // (measured, and not moved by hand: round it as measured - MeasuredParts.cs)
-        if(!(gear.Offset == Vector3.Zero && MeasuredShaftRing(actor, RemoteRingAlong, PenisModeOf(actor) == PenisFlaccid, out var centre, out var way, out var radius)) &&
+        if(!(gear.Offset == Vector3.Zero && MeasuredShaftRing(actor, RemoteRingAlong, places.PenisMode(actor) == PenisFlaccid, out var centre, out var way, out var radius)) &&
            !ShaftSkinRing(actor, alongShaft, out centre, out way, out radius)) {
             if(length > 0.02f) { LineAt(line, alongShaft * length, out centre, out way); radius = lineRadius; }
-            else if(ShaftRing(actor, out centre, out way)) radius = config.PenisRadius * body;
+            else if(places.ShaftRing(actor, out centre, out way)) radius = places.UsualRadius() * body;
             else return;
         }
         var prop = ToyStandIn(actor, RemoteRing, RemoteLook(RemoteRing, gear.Color), out var pose, out var skeleton);
@@ -296,7 +284,7 @@ public sealed partial class Plugin {
     private unsafe bool ShaftSkinRing(nint actor, float along, out Vector3 centre, out Vector3 way, out float radius) {
         centre = way = default;
         radius = 0f;
-        var mode = PenisModeOf(actor);
+        var mode = places.PenisMode(actor);
         if(mode == PenisNone) return false;
         RequestSkin(actor);
         if(Skin(actor) is not { } cloud) return false;
@@ -360,7 +348,7 @@ public sealed partial class Plugin {
         if(!ToyNipple(actor, 0, out var left, out var leftOut, nudged) || !ToyNipple(actor, 1, out var right, out var rightOut, nudged) || !Root(actor, out _, out var bodyTurn, out _)) return;
         var prop = ToyStandIn(actor, RemoteClamps, RemoteLook(RemoteClamps, gear.Color), out var pose, out var skeleton);
         if(prop == 0) return;
-        var body = LeashBodyScale(actor);
+        var body = places.Size(actor);
         var size = Math.Clamp(body * Math.Clamp(gear.Size, 0.3f, 3f), 0.1f, 4f);
         var up = Vector3.Transform(Vector3.UnitY, bodyTurn);
         var front = Vector3.Transform(Vector3.UnitZ, bodyTurn);
@@ -398,12 +386,12 @@ public sealed partial class Plugin {
     private const int VibePieces = 12;
     private const double VibePieceGap = 1.0;   // (each piece 1.06 s: the next one starts as it fades)
 
-    private void VibeSound((nint, int) key, Vector3 at, float strength, nint source) {
+    internal void VibeSound((nint, int) key, Vector3 at, float strength, nint source) {
         var now = clock.Elapsed.TotalSeconds;
         if(vibeSoundNext.TryGetValue(key, out var next) && now < next) return;
         ByAddress.MakeRoom(vibeSoundNext, 64, key);
         vibeSoundNext[key] = (now - next < 0.1 ? next : now) + VibePieceGap;
-        soundPlayer.Play($"vibe_{toyRandom.Next(1, VibePieces + 1)}", at, 0.2f + 0.7f * Math.Clamp(strength, 0f, 1f), source: source);
+        play($"vibe_{toyRandom.Next(1, VibePieces + 1)}", at, 0.2f + 0.7f * Math.Clamp(strength, 0f, 1f), source);
     }
 
     private readonly Dictionary<nint, (SkinCloud Cloud, Vector3 Tip)> toyNippleRest = ByAddress.Map<(SkinCloud Cloud, Vector3 Tip)>();
@@ -422,9 +410,9 @@ public sealed partial class Plugin {
                 ByAddress.MakeRoom(toyNippleRest, 128, actor);
                 toyNippleRest[actor] = known = (cloud, rest);
             }
-            if(known.Tip != Vector3.Zero && NippleSpotNow(actor, known.Tip, side, out point, out outWay, 0.002f)) return true;
+            if(known.Tip != Vector3.Zero && places.NippleAt(actor, known.Tip, side, out point, out outWay, 0.002f)) return true;
         }
-        return NipplePoint(actor, side, out point, out outWay, front);
+        return places.Nipple(actor, side, out point, out outWay, front);
     }
 
     // ---- your own item: its own bones (any its model's weighted to that aren't the body's) shaken
@@ -462,7 +450,7 @@ public sealed partial class Plugin {
     private readonly Dictionary<nint, double> toyTrembleAt = ByAddress.Map<double>();   // (the bone update's: who last trembled with a toy, when)
 
     /// <summary>They're trembling with a toy, or were just now.</summary>
-    private bool ToyTrembles(nint who, double now) => toyTrembleAt.TryGetValue(who, out var trembled) && now - trembled < 0.4;
+    internal bool Trembles(nint who, double now) => toyTrembleAt.TryGetValue(who, out var trembled) && now - trembled < 0.4;
 
     private void ToyReact(ToyRun run, double now) {
         var actor = run.Receiver;
@@ -474,7 +462,7 @@ public sealed partial class Plugin {
         // (the setting felt by eye, not straight: a curve - a little at the low end really is a little; 100% as it was meant,
         // past it on up straight)
         var shake = run.Shake <= 1f ? run.Shake * run.Shake : run.Shake;
-        var jiggle = JiggleRunOf(actor, now);
+        var jiggle = feelings.Body(actor, now);
         jiggle.Taken = true;
         if(shake > 0.001f) toyTrembleAt[actor] = now;   // (a soft shaft and the balls: not swung by it - PenisSoft.cs HipsAccel)
         var rootTurn = Root(actor, out _, out var turnNow, out _) ? turnNow : Quaternion.Identity;
@@ -483,7 +471,7 @@ public sealed partial class Plugin {
         if(now >= k.NextQuiver && shake > 0.001f) {
             k.NextQuiver = now + 0.05 + 0.05 * (1 - most);
             var way = Vector3.Transform(Flat() + Vector3.UnitY * (toyRandom.NextSingle() - 0.5f), rootTurn);
-            JiggleImpact(actor, true, SafeNormal(way, Vector3.UnitY), (0.02f + 0.12f * most) * MathF.Min(shake, 2f));
+            feelings.Flesh(actor, true, SafeNormal(way, Vector3.UnitY), (0.02f + 0.12f * most) * MathF.Min(shake, 2f));
         }
         // the body: trembling - small leans this way and that on the reaction's springs (body space)
         if(now >= k.NextTremble && shake > 0.001f) {
@@ -499,19 +487,19 @@ public sealed partial class Plugin {
         }
         // a sudden one (the button, a pattern's jump): a flinch - a moan, a wince
         if(surge) {
-            if(shake > 0.001f) ReactImpact(actor, jiggle, true, Vector3.Transform(Flat(), rootTurn), (0.3f + 0.3f * most) * MathF.Min(shake, 1.5f));
-            MoanImpact(actor, 0, 1.0f + most);   // (no partner: a remote)
-            FaceDrive(actor, 0.3f + 0.6f * most, 3);
+            if(shake > 0.001f) feelings.Flinch(actor, jiggle, true, Vector3.Transform(Flat(), rootTurn), (0.3f + 0.3f * most) * MathF.Min(shake, 1.5f));
+            feelings.Moan(actor, 1.0f + most);   // (no partner: a remote)
+            feelings.Face(actor, 0.3f + 0.6f * most, 3);
             k.NextMoan = now + 1.2;
         }
         // moans now and then while it's strong - the stronger, the more often; the face gone further with it
         if(now >= k.NextMoan && most > 0.35f) {
             k.NextMoan = now + 1.0 + toyRandom.NextDouble() * 1.6 - most * 0.5;
-            MoanImpact(actor, 0, 0.4f + 1.1f * most);
+            feelings.Moan(actor, 0.4f + 1.1f * most);
         }
         if(now >= k.NextFace) {
             k.NextFace = now + 0.3;
-            FaceDrive(actor, 0.2f + 0.65f * most);
+            feelings.Face(actor, 0.2f + 0.65f * most, 0);
         }
     }
 }

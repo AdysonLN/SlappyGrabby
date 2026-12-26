@@ -54,14 +54,14 @@ Bones | tipsy late | TipsyLate
 Bones | trace: dangle+limits | () => HeadTrace("dangle+limits")
 Bones | dps: pose | dpsBender.Apply
 Bones | dps prop | testToy.Apply
-Bones | remote toys: pose | () => ApplyRemoteToys(ToysBuzzing, wandOn, clock.Elapsed.TotalSeconds)
+Bones | remote toys: pose | () => toysOnBodies.PoseToys(ToysBuzzing, wandOn, clock.Elapsed.TotalSeconds)
 Bones | toybox: pose | ApplyToybox
 Bones | rp props: pose | ApplyRpProps
 Bones | free elbows seen | SeeFreeElbows
 Bones | trace: dps | () => HeadTrace("dps")
 Bones | belly | ApplyBellyFill
 Bones | jiggle | () => { ApplyJiggle(); jiggledFrame = renderFrame; }
-Bones | remote clamps | () => ApplyRemoteClamps(ToysBuzzing, clock.Elapsed.TotalSeconds)
+Bones | remote clamps | () => toysOnBodies.PoseClamps(ToysBuzzing, clock.Elapsed.TotalSeconds)
 Bones | pat kicks | ApplyPatKicks
 Bones | trace: jiggle | () => HeadTrace("jiggle")
 Bones | climax pose | () => { ApplyReceiverClimax(); LiftHeldShafts(); PoseClimaxShafts(); }

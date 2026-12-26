@@ -18,7 +18,7 @@ namespace GrabbySlappy;
 // whoever of the two has it out, its bones are posed every frame - the clip at the leashed one's throat, the handle in
 // the holder's fist, the chain hanging between them (a rope: gravity, the floor, its links' length).
 public sealed partial class Plugin {
-    private const int LeashBones = 16;               // j_leash_00 .. j_leash_15 (15 the handle)
+    internal const int LeashBones = 16;               // j_leash_00 .. j_leash_15 (15 the handle)
     private const float LeashLink = 0.0876f;          // between bone heads (metres, as modelled)
     private const float PlugEyeOut = 0.012f;          // the plug model: from its flange to its eye (bone 1's head)
     private const float RingEyeOut = 0.030f;          // the penis ring model: from its middle to its eye (bone 1's head)

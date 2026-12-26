@@ -36,7 +36,6 @@ public sealed class RemoteToyGear {
 // Asked first, as a DPS is (the same tick: DpsOk). The patterns run on each screen from what's sent - pattern, speed,
 // levels, the button - not the level itself every frame.
 public sealed partial class Plugin {
-    internal const int RemoteVibe = 0, RemotePlug = 1, RemoteRing = 2, RemoteClamps = 3, RemoteToyCount = 4;
     internal static readonly string[] RemoteToyNames = { "Vibrator", "Butt plug", "Penis ring", "Nipple clamps" };
     internal static readonly string[] RemotePatternNames = { "Steady", "Pulse", "Wave", "Escalate", "Tease", "Heartbeat" };
     internal static readonly string[] RemoteSlotNames = { "Head", "Body", "Hands", "Legs", "Feet", "Earrings", "Necklace", "Bracelets", "Right ring", "Left ring" };
@@ -325,6 +324,30 @@ public sealed partial class Plugin {
 
     /// <summary>The one drawn for this one: a pair walking with you is their copy.</summary>
     private nint DrawnAs(nint who) => PairCopyOf(who) is var copy and not 0 ? copy : who;
+
+    /// <summary>A real DPS in this one's pussy (0) or butthole (1) now - a pair's shaft, or your test toy in yours.</summary>
+    private bool SpotTaken(nint actor, int which) {
+        foreach(var a in scene.Dps) if(a.Which == which && (a.On == actor || DrawnAs(a.On) == actor)) return true;
+        return testToy.Shown == which && SelfActor() is { } me && me.Address == actor;
+    }
+
+    /// <summary>What's told of bodies to the toys on them (RemoteToyProps.cs).</summary>
+    private unsafe ToysOnBodies MakeToysOnBodies() => new(
+        new() {
+            Opening = (nint who, int which, out Vector3 entry, out Vector3 way, out Vector3 mid, out Vector3 inside) =>
+                holeSpots.World(who, which, holeSpots.For(who, which) is { Set: true } set ? set : DpsDefault(which), out entry, out way, out mid, out inside),
+            Taken = SpotTaken, Filled = openHoles.Note, Plug = PlugPoint,
+            PenisMode = PenisModeOf, Shaft = ShaftLineWorld, UsualRadius = () => config.PenisRadius,
+            ShaftRing = (nint who, out Vector3 centre, out Vector3 way) => ShaftRing(who, out centre, out way),
+            NippleAt = (nint who, Vector3 rest, int side, out Vector3 point, out Vector3 outWay, float outBy) => NippleSpotNow(who, rest, side, out point, out outWay, outBy),
+            Nipple = NipplePoint, Size = LeashBodyScale,
+        },
+        new() {
+            Of = LeashActorOf, Want = WantLeashActor, Show = ShowStandIn, Loose = () => looseWorks && config.RpLoose,
+            PhoneComing = () => phoneUp && SelfActor() is { } me && LeashActorOf(me.Address, PhoneSlot) == 0,
+        },
+        new() { Body = JiggleRunOf, Flesh = JiggleImpact, Flinch = ReactImpact, Face = FaceDrive, Moan = (who, speed) => MoanImpact(who, 0, speed) },   // (no partner: a remote)
+        skinNow, (name, at, volume, source) => soundPlayer.Play(name, at, volume, source: source));
 
     private static readonly Action AlwaysIsDps = () => ImGui.TextDisabled("Always Accept: all their DPS, not only this.");
 
