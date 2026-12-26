@@ -293,7 +293,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         actorAnimations = new ActorAnimations(actors, penumbra);
         actorLooks = new ActorLooks(actors, actorAnimations, penumbra, ownObjects, () => clock.Elapsed.TotalSeconds, ActorsChanged);
         heldPlayers = new HeldPlayers(() => clock.Elapsed.TotalSeconds, SaysWhere, who => leading!.IsLed(who), companions.CloneSay);
-        leashes = new Leashes(mainConfig, companions, carrying, RemoteFor, GposeCopyOf, leashLines, leashBodyScales,
+        leashes = new Leashes(mainConfig, companions, carrying, remotes.Values, consents.LeashVisible,
+            RemoteFor, GposeCopyOf, leashLines, leashBodyScales,
             names, NameOf, soundPlayer, HideMyLeashNow, () => Count(ref config.StatLeashesClipped), () => leashPickWindow.IsOpen = false);
         leading = new Leading(mainConfig, holds, holdPoses, carrying, companions, heldPlayers, ledAnimation, perf, remotes, byIdent,
             new(RemoteFor, IsPair, LocalOne, IdentOf, NameOf, LeaderReallyAt, () => StrangersTest, WalkAgreedWith, WalkAgreed, consents.LeashCrossed,

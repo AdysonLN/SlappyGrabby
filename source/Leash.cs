@@ -498,6 +498,7 @@ internal sealed class LeashLine {
 }
 
 internal sealed partial class Leashes(Settings config, Companions companions, Carrying carrying,
+    Dictionary<string, RemotePlayer>.ValueCollection pairs, Func<LeashLine, bool> LeashVisible,
     Func<nint, RemotePlayer?> RemoteFor, Func<nint, nint> GposeCopyOf, List<LeashLine> lines,
     System.Collections.Concurrent.ConcurrentDictionary<nint, float> leashBodyScales,
     Names names, Func<nint, string> NameOf, Sounds soundPlayer, Action HideMyLeashNow, Action CountClip, Action ClosePicker) {
@@ -785,6 +786,50 @@ internal sealed partial class Leashes(Settings config, Companions companions, Ca
         // (GPose: the leash is drawn on their GPose copy - still theirs)
         if(Client.IsGPosing) foreach(var line in leashLines) if(InGPose(line.Actor) == actor) return line;
         return null;
+    }
+
+    internal enum Source { Mine, Pair, GPose }
+    internal readonly record struct Held(nint Holder, LeashLine Line, Source From, bool Far = false);
+
+    // Hands, cuffs and ropes use the same lines. Keep distant pairs in the list so their ropes can start afresh.
+    internal void LeashesOf(List<Held> into, List<nint> carried, List<(nint Who, bool Left, bool Right)> fists) {
+        const float shownWithin = 32f;
+        var posing = Client.IsGPosing;
+        void FromHand(nint holder, List<LeashLine> attached, Source from, bool loose) {
+            if(attached.Count == 0 && !loose) return;
+            var distant = from == Source.Pair && holder != 0 && !posing && FarAway(holder, shownWithin);
+            bool left = false, right = false;
+            foreach(var line in attached) {
+                if(from == Source.Mine && (!ObjectAlive(line.Actor) || !LeashVisible(line))) continue;
+                // A pair's rope is out of sight only when both ends are far from the camera.
+                var far = distant && (line.Actor == 0 || FarAway(line.Actor, shownWithin));
+                into.Add(new(holder, line, from, far));
+                if(far) continue;
+                if(line.Side == 0) left = true; else right = true;
+            }
+            if(holder == 0) return;
+            if(loose) {
+                if(!distant) carried.Add(holder);
+            } else if(left || right) fists.Add((holder, left, right));
+        }
+
+        if(SelfActor() is { } me) FromHand(me.Address, leashLines, Source.Mine, Carrying);
+        var firstPosed = into.Count;
+        if(posing) foreach(var (holder, line) in PosedNow) into.Add(new(holder, line, Source.GPose));
+        var endPosed = into.Count;
+        foreach(var pair in pairs) FromHand(pair.Owner, pair.Leashes.LeashLines, Source.Pair, pair.Leashes.LeashOut);
+
+        // A posed leash can be in a hand already holding another one.
+        for(var i = firstPosed; i < endPosed; i++) {
+            var held = into[i];
+            if(!ObjectAlive(held.Holder) || !ObjectAlive(held.Line.Actor)) continue;
+            var left = held.Line.Side == 0;
+            var right = held.Line.Side == 1;
+            var hand = 0;
+            while(hand < fists.Count && fists[hand].Who != held.Holder) hand++;
+            if(hand == fists.Count) fists.Add((held.Holder, left, right));
+            else fists[hand] = (held.Holder, fists[hand].Left || left, fists[hand].Right || right);
+        }
     }
 
     internal string LookOf(nint holder, nint leashed) => LookOf(holder, leashed, out _);
@@ -1161,13 +1206,6 @@ public sealed partial class Plugin {
 
     /// <summary>Every frame, after the hands: the arms holding leashes, and which leashes there are - they're tied on once
     /// every body's where it's going to be (TieLeashes, PhoneCarry.cs).</summary>
-    private const float LeashShownWithin = 32f;   // (others' leashes: shown this far from the camera, m)
-
-    /// <summary>A pair's leash too far off to show: both ends past 32 m from the camera (never yours, nor anyone near you).
-    /// Only how it looks - who's led still walks.</summary>
-    private bool LeashFar(nint holder, nint leashed) =>
-        !Client.IsGPosing && FarAway(holder, LeashShownWithin) && (leashed == 0 || FarAway(leashed, LeashShownWithin));
-
     private unsafe void ApplyLeashes(HeldStandIns standIns) {
         var now = DateTime.UtcNow;
         leashCancelled.Clear();
@@ -1205,33 +1243,8 @@ public sealed partial class Plugin {
         }
         using var lent2 = Spare.List(out List<nint> carrying);
         using var lent3 = Spare.List(out List<(nint Who, bool Left, bool Right)> fists);
-        using var agreed = Spare.List(out List<LeashLine> mineNow);
-        if(SelfActor() is { } self) {
-            bool left = false, right = false;
-            foreach(var line in leashes.Mine) {
-                if(!ObjectAlive(line.Actor) || !consents.LeashVisible(line)) continue;
-                mineNow.Add(line);
-                if(line.Side == 0) left = true; else right = true;
-            }
-            if(leashes.Carrying) carrying.Add(self.Address);
-            else if(left || right) fists.Add((self.Address, left, right));
-        }
-        foreach(var remote in remotes.Values) {
-            if(remote.Owner == 0) continue;
-            bool left = false, right = false;
-            foreach(var line in remote.Leashes.LeashLines) { if(LeashFar(remote.Owner, line.Actor)) continue; if(line.Side == 0) left = true; else right = true; }
-            if(remote.Leashes.LeashOut && LeashFar(remote.Owner, 0)) continue;
-            if(remote.Leashes.LeashOut) carrying.Add(remote.Owner);
-            else if(left || right) fists.Add((remote.Owner, left, right));
-        }
-        // (GPose: whoever holds one put between two there)
-        if(Client.IsGPosing)
-            foreach(var (poser, line) in leashes.PosedNow) {
-                if(!ObjectAlive(poser) || !ObjectAlive(line.Actor)) continue;
-                var held = fists.FindIndex(f => f.Who == poser);
-                if(held < 0) fists.Add((poser, line.Side == 0, line.Side == 1));
-                else fists[held] = (poser, fists[held].Left || line.Side == 0, fists[held].Right || line.Side == 1);
-            }
+        using var lentLines = Spare.List(out List<Leashes.Held> lines);
+        leashes.LeashesOf(lines, carrying, fists);
         // the hands holding leashes (not carrying one): closed round the handles - the arms as animated, or (walking
         // them in front of you) reaching forward a little
         foreach(var (who, left, right) in fists) {
@@ -1251,14 +1264,11 @@ public sealed partial class Plugin {
         // (the hand reaches for, and the clip goes to, where the neck ended up)
         UpdateLeashBends();
         // handcuffs: the cuffed ones' hands behind their backs (or in front) - before the leashes go on their wrists
-        if(SelfActor() is { } cuffer)
-            foreach(var line in mineNow) {
-                leashes.UpdateCuffs(line);
-                if(ObjectAlive(line.Actor) && TypePart(line.Skin) == "cuffs") WantCuffs(line.Actor, line.CuffFront);
-            }
-        foreach(var remote in remotes.Values)
-            if(remote.Owner != 0)
-                foreach(var line in remote.Leashes.LeashLines) if(line.Actor != 0 && ObjectAlive(line.Actor) && TypePart(line.Skin) == "cuffs" && !LeashFar(remote.Owner, line.Actor)) WantCuffs(line.Actor, line.CuffFront);
+        foreach(var (holder, line, from, far) in lines) {
+            if(from == Leashes.Source.GPose || far || holder == 0) continue;
+            if(from == Leashes.Source.Mine) leashes.UpdateCuffs(line);
+            if(line.Actor != 0 && ObjectAlive(line.Actor) && TypePart(line.Skin) == "cuffs") WantCuffs(line.Actor, line.CuffFront);
+        }
         // (being cuffed: their hands behind their back, held out to you, as your hand comes)
         if(leashes.Reaching != 0 && !leashes.ReachClipped && leashes.Carrying && TypePart(leashes.CarrySkin) == "cuffs" && ObjectAlive(leashes.Reaching)) WantCuffs(leashes.Reaching, false);
         UpdateCuffs();
@@ -1282,23 +1292,18 @@ public sealed partial class Plugin {
             else if(wanted) One(who, LeashHandleSide, 0);
         }
         // the leashes on people (after the arms: the handles go where the fists ended up)
-        if(SelfActor() is { } me2)
-            // (GPose: between the GPose copies - yours and theirs: the ones drawn and posed there)
-            foreach(var line in mineNow) if(ObjectAlive(line.Actor) && leashes.InGPose(line.Actor) is var shownAs and not 0) One(me2.Address, line.Side, shownAs, line.Slot);
-        // (GPose: the ones put between two there)
-        if(Client.IsGPosing)
-            foreach(var (poser, line) in leashes.PosedNow) if(ObjectAlive(poser) && ObjectAlive(line.Actor)) One(poser, line.Side, line.Actor, line.Slot);
-        foreach(var remote in remotes.Values)
-            if(remote.Owner != 0 && !Client.IsGPosing)   // (GPose: only your own leashes - the others' holders have no say there)
-                foreach(var line in remote.Leashes.LeashLines) {
-                    if(line.Actor == 0 || !ObjectAlive(line.Actor)) continue;
-                    // (too far off to show: kept, not drawn - laid out afresh when it's back in sight, no click)
-                    if(LeashFar(remote.Owner, line.Actor)) {
-                        if(ropes.TryGetValue((remote.Owner, line.Actor), out var away)) { away.SeenAt = now; away.Started = false; }
-                        continue;
-                    }
-                    One(remote.Owner, line.Side, line.Actor, line.Slot);
-                }
+        foreach(var (holder, line, from, far) in lines) {
+            if(holder == 0 || (from == Leashes.Source.Pair && Client.IsGPosing)) continue;
+            if(from == Leashes.Source.GPose && !ObjectAlive(holder)) continue;
+            if(line.Actor == 0 || !ObjectAlive(line.Actor)) continue;
+            if(far) {
+                // Out of sight: keep it, but lay it out afresh when it comes back, without a click.
+                if(ropes.TryGetValue((holder, line.Actor), out var away)) { away.SeenAt = now; away.Started = false; }
+                continue;
+            }
+            var shownAs = from == Leashes.Source.Mine ? leashes.InGPose(line.Actor) : line.Actor;
+            if(shownAs != 0) One(holder, line.Side, shownAs, line.Slot);
+        }
         // (where the hands are now, posed: what the bending ones bend toward next frame)
         foreach(var state in leashBends.Values)
             if(ObjectAlive(state.Holder) && FistPoint(state.Holder, state.Side, out var bendHand, out _)) state.Toward = bendHand;
@@ -1311,17 +1316,19 @@ public sealed partial class Plugin {
         foreach(var who in carryWeight.Keys) if(!withLeash.Contains(who)) withLeash.Add(who);
         // (and whoever has a clip / clamps on a spot of their skin: where that skin's drawn - after Customize+ & co have
         // sized them - is what the clip goes on, not where it was before that)
-        foreach(var line in mineNow) if((line.SpotRest != null || line.NippleRest != null) && !withLeash.Contains(line.Actor)) withLeash.Add(line.Actor);
-        if(Client.IsGPosing) foreach(var (_, line) in leashes.PosedNow) if(line.SpotRest != null && !withLeash.Contains(line.Actor)) withLeash.Add(line.Actor);
-        foreach(var remote in remotes.Values)
-            foreach(var line in remote.Leashes.LeashLines) if((line.SpotRest != null || line.NippleRest != null) && line.Actor != 0 && !withLeash.Contains(line.Actor) && !LeashFar(remote.Owner, line.Actor)) withLeash.Add(line.Actor);
+        foreach(var (_, line, from, far) in lines) {
+            if(far || (from == Leashes.Source.Pair && line.Actor == 0)) continue;
+            if(line.SpotRest == null && (from == Leashes.Source.GPose || line.NippleRest == null)) continue;
+            if(!withLeash.Contains(line.Actor)) withLeash.Add(line.Actor);
+        }
         // (spots measured: every nipple chain's wearer - its clamps go by the skin on their default spot too,
         // MeasuredBodies.cs: only the bones there, not all of theirs. GPose: the copy they're drawn on there)
         if(config.MeasuredSpots) {
-            void Clamped(nint who, LeashLine line) { if(ObjectAlive(who) && line.Skin.StartsWith("nipple/", StringComparison.Ordinal) && !withLeash.Contains(who)) MeasuredRecord(who); }
-            foreach(var line in mineNow) Clamped(leashes.InGPose(line.Actor), line);
-            if(Client.IsGPosing) foreach(var (_, line) in leashes.PosedNow) Clamped(line.Actor, line);
-            else foreach(var remote in remotes.Values) foreach(var line in remote.Leashes.LeashLines) if(!LeashFar(remote.Owner, line.Actor)) Clamped(line.Actor, line);
+            foreach(var (_, line, from, far) in lines) {
+                if(far || (from == Leashes.Source.Pair && Client.IsGPosing)) continue;
+                var who = from == Leashes.Source.Mine ? leashes.InGPose(line.Actor) : line.Actor;
+                if(ObjectAlive(who) && line.Skin.StartsWith("nipple/", StringComparison.Ordinal) && !withLeash.Contains(who)) MeasuredRecord(who);
+            }
         }
         foreach(var who in withLeash) {
             if(!ObjectAlive(who)) continue;
