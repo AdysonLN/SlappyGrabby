@@ -78,6 +78,7 @@ internal sealed class Headless {
         Asked(typeof(FFXIVClientStructs.FFXIV.Client.Game.Object.GameObjectManager), "Instance", (nint)There);
         Asked(typeof(FFXIVClientStructs.FFXIV.Client.Game.UI.PlayerState), "Instance", Zeros);
         Asked(typeof(FFXIVClientStructs.FFXIV.Client.Game.Object.ClientObjectManager), "Instance", Zeros);
+        if(!AnswersSlots) Asked(typeof(FFXIVClientStructs.FFXIV.Client.Game.Object.ClientObjectManager), "GetObjectByIndex", Nothing);
         var it = new Headless();
         var here = it.Folder = Path.Combine(folder, (++made).ToString());
         Directory.CreateDirectory(here);
@@ -102,6 +103,8 @@ internal sealed class Headless {
         return it;
     }
 
+    /// <summary>A suite answers itself who's in a plugin's slot.</summary>
+    public static bool AnswersSlots;
     private static void Asked(Type of, string what, nint answer) => ((InteropGenerator.Runtime.Address)of.GetNestedType("Addresses", Any)!.GetField(what, Any)!.GetValue(null)!).Value = answer;
     private static readonly unsafe nint Zeros = (nint)NativeMemory.AllocZeroed(0x20000);
     private static readonly unsafe FFXIVClientStructs.FFXIV.Client.Game.Object.GameObjectManager* There =
@@ -170,11 +173,29 @@ internal sealed class Headless {
                 : p.HasDefaultValue && p.DefaultValue != null ? p.DefaultValue : p.ParameterType.IsValueType ? Activator.CreateInstance(p.ParameterType) : null).ToArray());
             return made;
         }
+        // (our characters: one's slot and address are what it was given out with. One from before Own keeps the two itself)
+        if(Field(of, "Own") is { } own && fields.Any(f => f.Name is "Index" or "Address" or "Clone")) {
+            object? Given(params string[] names) => fields.FirstOrDefault(f => names.Contains(f.Name)).Value;
+            own.SetValue(made, Own(Convert.ToUInt16(Given("Index") ?? 0), (nint)(Given("Address", "Clone") ?? (nint)0)));
+            fields = fields.Where(f => f.Name is not ("Index" or "Address" or "Clone")).ToArray();
+        }
         foreach(var (name, value) in fields) {
             var f = Field(of, name) ?? Known(of, $"<{name}>k__BackingField");
             f.SetValue(made, Fit(value, f.FieldType));
         }
         return made;
+    }
+
+    /// <summary>One of our characters as its owner gives it out - its slot asked of the game, as the plugin does.</summary>
+    private static object Own(ushort index, nint address) {
+        var at = Dll.GetType("GrabbySlappy.OwnObjects", true)!.GetMethod("CharacterIn", Any)!.CreateDelegate<Func<ushort, nint>>();
+        return Activator.CreateInstance(Dll.GetType("GrabbySlappy.Own", true)!, Any, null, [at, index, address, 0d], null)!;
+    }
+
+    /// <summary>The test copy, at this address.</summary>
+    public nint TestCopy {
+        get => Field(PluginType, "testCopy") is { } its ? (nint)Field(its.FieldType, "Address")!.GetValue(its.GetValue(Plugin))! : (nint)Get("testClone")!;
+        set { if(Field(PluginType, "testCopy") is { } its) its.SetValue(Plugin, Own(0, value)); else this["testClone"] = value; }
     }
 
     /// <summary>A value as that type wants it: a number for an enum, tuples and lists of anything into the real ones.</summary>

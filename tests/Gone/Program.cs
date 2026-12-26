@@ -166,7 +166,7 @@ internal static class Program {
             h.Call("ActorAnimOver", actor);
             h.Call("ActorFreeAnim", actor);
             h.Call("ActorCopyAnim", actor);
-            (h["testClone"], h["testCloneDrawn"], h["TestCloneLying"]) = (GoneToo, true, 1);
+            (h.TestCopy, h["testCloneDrawn"], h["TestCloneLying"]) = (GoneToo, true, 1);
             h.Get("fightSparring")!.GetType().GetMethod("Start")!.Invoke(h.Get("fightSparring"), [GoneToo, true, 0.0]);
             h.Call("LayTestClone");
             h.Call("ApplyFight");

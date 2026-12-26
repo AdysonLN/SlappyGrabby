@@ -17,7 +17,7 @@ internal static class OwnActor {
         Headless.Around(me, pal, stranger, actor, copy);
         Headless.Set(((IDictionary)h.Get("remotes")!)[Wire.PalUid]!, "Owner", pal.Address);
         h["actorAddresses"] = new[] { actor.Address };
-        h["testClone"] = copy.Address;
+        h.TestCopy = copy.Address;
         void Is(string what, object? now, object wanted) { if(!Equals(now, wanted)) wrong.Add($"{what}: {now}"); }
         // (an NPC on it: nobody named, only how your leashes are)
         h.Put("leashLines", Headless.New("LeashLine", ("Actor", Headless.Someone("Invented Vendor", 230, default).Address), ("Slot", 0)));

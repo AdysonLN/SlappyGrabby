@@ -102,52 +102,73 @@ internal static class Program {
         public readonly List<nint> Hidden = new(), Deleted = new();
         public readonly OwnCharacters Own;
         public Slots() => Own = new(i => In.GetValueOrDefault(i), i => Hidden.Add(In[i]), i => { Deleted.Add(In[i]); In.Remove(i); });
-        public void Make(ushort slot, nint who) { In[slot] = who; Own.Made(slot, who); }
+        public Own Make(ushort slot, nint who) { In[slot] = who; return Own.Made(slot, who, 0); }
     }
 
     private static void Characters() {
-        var s = new Slots(); s.Make(10, 1);
-        s.Own.LetGo(10, 1, 5, false);
-        Check("a copy let go of: hidden, there a moment still", s.Hidden.SequenceEqual([1]) && s.Deleted.Count == 0 && s.Own.Going(1) && s.Own.Count == 0);
+        var s = new Slots(); var one = s.Make(10, 1);
+        Check("one made: there", one is { Is: OwnIs.There, There: true, Index: 10, Address: 1 } && s.Own.Count == 1);
+        s.Own.LetGo(one, 5, false);
+        Check("a copy let go of: hidden, there a moment still", s.Hidden.SequenceEqual([1]) && s.Deleted.Count == 0 && one is { Is: OwnIs.Going, There: false } && s.Own.Going(1) && s.Own.Count == 0);
         s.Own.Step(5.2, false);
         var waited = s.Deleted.Count == 0;
         s.Own.Step(5.31, false);
-        Check("...then deleted", waited && s.Deleted.SequenceEqual([1]) && !s.Own.Going(1));
+        Check("...then deleted", waited && s.Deleted.SequenceEqual([1]) && one.Is == OwnIs.Gone && !s.Own.Going(1));
 
-        s = new(); s.Make(10, 1);
-        s.Own.LetGo(10, 1, 5, false); s.Own.LetGo(10, 1, 5.2, false);
-        s.Own.Step(6, false);
-        Check("let go of twice: hidden and deleted once", s.Hidden.Count == 1 && s.Deleted.Count == 1);
+        s = new(); one = s.Make(10, 1);
+        s.Own.LetGo(one, 5, false); s.Own.LetGo(one, 5.2, false);
+        s.Own.Step(5.31, false);
+        Check("let go of twice: hidden and deleted once, as long after the first", s.Hidden.Count == 1 && s.Deleted.Count == 1);
 
-        s = new(); s.Make(10, 1); s.In[10] = 2;
-        s.Own.LetGo(10, 1, 5, false); s.Own.Step(6, false); s.Own.LetGo(10, 1, 7, true);
-        Check("its slot taken by another: that one neither hidden nor deleted", s.Hidden.Count == 0 && s.Deleted.Count == 0 && !s.Own.There(10, 1) && s.Own.Count == 0);
+        s = new(); one = s.Make(10, 1); s.In[10] = 2;
+        s.Own.LetGo(one, 5, false); s.Own.Step(6, false); s.Own.LetGo(one, 7, true);
+        Check("its slot taken by another: gone, that one neither hidden nor deleted", s.Hidden.Count == 0 && s.Deleted.Count == 0 && one.Is == OwnIs.Gone && s.Own.Count == 0);
 
-        s = new(); s.Make(10, 1);
-        s.Own.LetGo(10, 1, 5, false); s.In[10] = 2; s.Own.Step(6, false);
+        s = new(); one = s.Make(10, 1);
+        s.In[10] = 2; var moved = one.Is; s.In[10] = 1;
+        Check("...and gone for good, whoever's at its address after", moved == OwnIs.Gone && one.Is == OwnIs.Gone);
+
+        s = new(); one = s.Make(10, 1);
+        s.Own.LetGo(one, 5, false); s.In[10] = 2; s.Own.Step(6, false);
         Check("...taken while it waited: left alone", s.Deleted.Count == 0);
 
-        s = new(); s.Make(10, 1);
-        s.Own.LetGo(10, 1, 5, false); s.In.Remove(10); s.Own.Step(5.1, false); s.In[10] = 1; s.Own.Step(6, false);
+        s = new(); one = s.Make(10, 1);
+        s.Own.LetGo(one, 5, false); s.In.Remove(10); s.Own.Step(5.1, false); s.In[10] = 1; s.Own.Step(6, false);
         Check("...gone while it waited, another made in the same place: left alone", s.Deleted.Count == 0);
 
-        s = new(); s.Make(10, 1);
-        s.Own.LetGo(10, 1, 5, false); s.In.Remove(10); s.Make(10, 1); s.Own.Step(6, false);
-        Check("...or a new one of ours, before anyone looked: it stays", s.Deleted.Count == 0 && s.Own.Count == 1);
+        s = new(); one = s.Make(10, 1);
+        s.In.Remove(10); s.Own.Step(5, false); s.In[10] = 1;
+        s.Own.LetGo(one, 6, false); s.Own.Step(7, false);
+        Check("gone without anyone asking after it, another made in the same place: the bone update saw it, left alone", one.Is == OwnIs.Gone && s.Hidden.Count == 0 && s.Deleted.Count == 0 && s.Own.Count == 0);
 
-        s = new(); s.Make(10, 1); s.In[10] = 2; s.Own.Made(10, 2); s.Own.Forget(10, 1);
-        Check("the old one in a slot forgotten: the new one of ours there isn't", s.Own.All.SequenceEqual([((ushort)10, (nint)2)]));
+        s = new(); one = s.Make(10, 1);
+        s.Own.LetGo(one, 5, false); s.In.Remove(10); var next = s.Make(10, 1); s.Own.Step(6, false);
+        Check("...or a new one of ours, before anyone looked: it stays, the old one's gone", s.Deleted.Count == 0 && s.Own.Count == 1 && next.There && one.Is == OwnIs.Gone);
 
-        s = new(); s.Make(10, 1); s.Make(11, 2); s.Make(12, 3);
-        s.Own.LetGo(10, 1, 5, false); s.In[12] = 9;
-        foreach(var (index, address) in s.Own.All) s.Own.LetGo(index, address, 5, true);
+        s = new(); one = s.Make(10, 1); s.In.Remove(10); next = s.Make(10, 1);
+        s.Own.LetGo(one, 5, true);
+        Check("the old one let go of after that: the new one in its place isn't touched", s.Hidden.Count == 0 && s.Deleted.Count == 0 && next.There && s.Own.All.SequenceEqual([next]));
+
+        s = new(); one = s.Make(10, 1); s.Make(11, 2); s.Make(12, 3);
+        s.Own.LetGo(one, 5, false); s.In[12] = 9;
+        foreach(var own in s.Own.All) s.Own.LetGo(own, 5, true);
         s.Own.Step(5, true);
         Check("unloading: all of ours at once, those waiting too, nobody else's", s.Deleted.Order().SequenceEqual([1, 2]) && s.In.Values.SequenceEqual([9]));
 
-        s = new(); for(ushort i = 10; i < 40; i++) s.Make(i, i);
-        for(ushort i = 10; i < 40; i++) s.Own.LetGo(i, i, 5 + i * .01, false);
+        s = new(); var many = Enumerable.Range(10, 30).Select(i => s.Make((ushort)i, i)).ToArray();
+        foreach(var own in many) s.Own.LetGo(own, 5 + own.Index * .01, false);
         for(var t = 5.0; t < 7; t += .016) s.Own.Step(t, false);
         Check("thirty made and removed: thirty deleted, nothing left", s.Deleted.Distinct().Count() == 30 && s.Deleted.Count == 30 && s.In.Count == 0 && s.Own.Count == 0);
+
+        s = new(); s.Own.LetGo(Own.None, 5, false); s.Own.LetGo(Own.None, 5, true);
+        Check("none made: gone, and nothing's done", Own.None is { Is: OwnIs.Gone, Address: 0 } && s.Hidden.Count == 0 && s.Deleted.Count == 0);
+
+        var tries = 0; s = new(); one = s.Make(10, 1); next = s.Make(11, 2);
+        var fails = new OwnCharacters(i => s.In.GetValueOrDefault(i), _ => { }, _ => { tries++; throw new Exception("invented"); });
+        one = fails.Made(10, 1, 0); next = fails.Made(11, 2, 0);
+        fails.LetGo(one, 5, false); fails.LetGo(next, 5, false);
+        for(var i = 0; i < 4; i++) try { fails.Step(6 + i, false); } catch(Exception) { }
+        Check("deleting one fails: not tried again, the other still goes", tries == 2 && one.Is == OwnIs.Gone && next.Is == OwnIs.Gone);
     }
 
     private static void Job() {
@@ -195,24 +216,28 @@ internal static class BuiltPlugin {
         Program.Check(what + (why == null ? "" : ": " + why), why == null);
     }
     private static int Count(Headless h, string field) => ((ICollection)h.Get(field)!).Count;
-    private static void Made(Headless h, ushort index, nint address) { var own = Headless.Field(h.Get("ownObjects")!.GetType(), "ownCharacters")!.GetValue(h.Get("ownObjects"))!; own.GetType().GetMethod("Made", Headless.Any)!.Invoke(own, [index, address]); }
+    /// <summary>One of ours in that slot, as the plugin's own owner gives it out.</summary>
+    private static object Made(Headless h, ushort index, nint address) {
+        var own = Headless.Field(h.Get("ownObjects")!.GetType(), "characters")!.GetValue(h.Get("ownObjects"))!;
+        return own.GetType().GetMethod("Made", Headless.Any)!.Invoke(own, [index, address, 0d])!;
+    }
 
     internal static unsafe void Run() {
+        Headless.AnswersSlots = true;
         Asked(typeof(ClientObjects), "GetObjectByIndex", (nint)(delegate* unmanaged<nint, ushort, nint>)&ByIndex);
         Asked(typeof(ClientObjects), "DeleteObjectByIndex", (nint)(delegate* unmanaged<nint, ushort, byte, void>)&Delete);
 
         void ActorAndCopy(Headless h) {
-            var actor = Headless.New("ActorOne", ("Address", Ours), ("Index", (ushort)10), ("Drawn", true));
+            var actor = Headless.New("ActorOne", ("Own", Made(h, 10, Ours)), ("Drawn", true));
             h.Put("actors", actor);
             h["actorsShown"] = new[] { actor };
-            (h["testClone"], h["testCloneIndex"]) = (OursToo, (ushort)11);
-            Made(h, 10, Ours); Made(h, 11, OursToo);
+            h["testCopy"] = Made(h, 11, OursToo);
         }
         Case("turned off with an actor and the test copy out: both taken away", h => {
             ActorAndCopy(h);
             (inSlot[10], inSlot[11]) = (Ours, OursToo);
             h.Call("TurnOffEverything");
-            return deleted.Order().SequenceEqual([10, 11]) && Count(h, "actors") == 0 && Count(h, "actorsShown") == 0 && (nint)h.Get("testClone")! == 0;
+            return deleted.Order().SequenceEqual([10, 11]) && Count(h, "actors") == 0 && Count(h, "actorsShown") == 0 && h.TestCopy == 0;
         });
         Case("...somebody else in the actor's slot by then: left alone", h => {
             ActorAndCopy(h);
@@ -222,11 +247,10 @@ internal static class BuiltPlugin {
         });
         Case("logged out with those and a leash's stand-in out: all taken away", h => {
             ActorAndCopy(h);
-            Made(h, 12, Theirs);
-            h.Put("leashActors", new object[] { Ours, 0 }, Headless.New("LeashActor", ("Address", Theirs), ("Index", (ushort)12), ("Stage", 2)));
+            h.Put("leashActors", new object[] { Ours, 0 }, Headless.New("LeashActor", ("Own", Made(h, 12, Theirs)), ("Stage", 2)));
             (inSlot[10], inSlot[11], inSlot[12]) = (Ours, OursToo, Theirs);
             h.Call("OnLogout", 0, 0);
-            return deleted.Order().SequenceEqual([10, 11, 12]) && Count(h, "actors") == 0 && Count(h, "leashActors") == 0 && (nint)h.Get("testClone")! == 0;
+            return deleted.Order().SequenceEqual([10, 11, 12]) && Count(h, "actors") == 0 && Count(h, "leashActors") == 0 && h.TestCopy == 0;
         });
         Case("unloading: every copy of ours there still is, nobody else's", h => {
             Made(h, 10, Ours); Made(h, 11, OursToo); Made(h, 12, Gone);
@@ -235,17 +259,16 @@ internal static class BuiltPlugin {
             return deleted.SequenceEqual([10]);
         });
         Case("a copy whose slot somebody else has: gone, not followed, and they're not deleted", h => {
-            var copy = Headless.New("NpcClone", ("Clone", Gone), ("Index", (ushort)10));
+            var own = Made(h, 10, Gone);
+            var copy = Headless.New("NpcClone", ("Own", own));
             h.Put("npcClones", copy);
-            Made(h, 10, Gone);
             inSlot[10] = Theirs;
             var there = (bool)h.Call("CloneAlive", copy)!;
             h.Call("ForgetClone", copy, true);
-            return !there && (nint)Headless.Field(copy.GetType(), "Clone")!.GetValue(copy)! == Gone && deleted.Count == 0 && Count(h, "npcClones") == 0;
+            return !there && (nint)Headless.Field(own.GetType(), "Address")!.GetValue(own)! == Gone && deleted.Count == 0 && Count(h, "npcClones") == 0;
         });
         Case("a stand-in whose slot somebody else has: forgotten, and they're not deleted", h => {
-            h.Put("leashActors", new object[] { Ours, 0 }, Headless.New("LeashActor", ("Address", Gone), ("Index", (ushort)10), ("Stage", 2)));
-            Made(h, 10, Gone);
+            h.Put("leashActors", new object[] { Ours, 0 }, Headless.New("LeashActor", ("Own", Made(h, 10, Gone)), ("Stage", 2)));
             inSlot[10] = Theirs;
             h.Call("UpdateLeashActors");
             return Count(h, "leashActors") == 0 && deleted.Count == 0;

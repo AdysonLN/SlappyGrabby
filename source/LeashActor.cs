@@ -16,8 +16,9 @@ namespace GrabbySlappy;
 // install a mod. Penumbra missing (or saying no): a real Wind-Up Leviathan with the Slappy Leash mod is still used.
 public sealed partial class Plugin {
     internal sealed class LeashActor {
-        public ushort Index;          // (client object index)
-        public nint Address;
+        public Own Own = Own.None;
+        public ushort Index => Own.Index;   // (client object index)
+        public nint Address => Own.Address;
         public int ObjectIndex;
         public int Stage;             // 0 made, 1 assigned (drawn next), 2 drawn
         public ObjectKind Kind;       // (what it is, put back in a moment - None: it's itself. KeepOutOfBrio)
@@ -393,8 +394,6 @@ public sealed partial class Plugin {
         lock(leashActorsLock) { foreach(var (which, skin) in leashActorsWanted) { wanted.Add(which); skins[which] = skin; } leashActorsWanted.Clear(); }
         var now = DateTime.UtcNow;
         var territory = Client.TerritoryType;
-        var com = ClientObjectManager.Instance();
-        if(com == null) return;
         if(penumbraStarted) {
             penumbraStarted = false;
             looseAgain = true;                           // (the props' too: RpWeapon.cs)
@@ -457,7 +456,7 @@ public sealed partial class Plugin {
             var gone = (now - a.WantedAt).TotalSeconds > 0.3 || a.Territory != territory || !ObjectAlive(holder) ||
                 (key.Leashed != 0 && !PropStandInSlot(key.Leashed) && !ObjectAlive(key.Leashed));
             // (the game's taken it - somebody else in its slot isn't it either)
-            if(!ownObjects.ownCharacters.There(a.Index, a.Address)) { lock(leashActorsLock) leashActors.Remove(key); ownObjects.ownCharacters.Forget(a.Index, a.Address); continue; }
+            if(!a.Own.There) { lock(leashActorsLock) leashActors.Remove(key); continue; }
             if(gone) { RemoveLeashActor(key, a); continue; }
             var obj = (GameObjectStruct*)a.Address;
             // (nameless and not targetable: it showed the name of the NPC it was copied from - "GATE Keeper")
@@ -577,13 +576,10 @@ public sealed partial class Plugin {
     private unsafe void MakeLeashActor((nint Holder, nint Leashed) key, DateTime now, uint territory, string skin, string asked) {
         var holder = key.Holder;
         if(Objects.LocalPlayer is not { } you) return;   // (set up from you, below - logging out: no leash made)
-        var com = ClientObjectManager.Instance();
-        var index = OwnObjects.MakeCharacter(com);
-        if(index == 0xFFFFFFFF && RpSlot(key.Leashed)) { RpNoRoom(holder); return; }
-        if(index == 0xFFFFFFFF) { Log.Warning("[leash] no free object slot for a leash"); return; }
-        var made = com->GetObjectByIndex((ushort)index);
-        if(made == null) return;
-        ownObjects.ownCharacters.Made((ushort)index, (nint)made);
+        if(ownObjects.Make(out var made) is not { } own) {
+            if(RpSlot(key.Leashed)) RpNoRoom(holder); else Log.Warning("[leash] no free object slot for a leash");
+            return;
+        }
         // (set up from you - not an NPC nearby: a copy of an NPC kept being that NPC to the game - its chat bubbles
         // came up over the leash. Penumbra's link to you is undone below, and the leash's own files go on it)
         var source = (CharacterStruct*)you.Address;
@@ -598,7 +594,7 @@ public sealed partial class Plugin {
         var at = ((GameObjectStruct*)holder)->Position;
         obj->SetPosition(at.X, at.Y + LeashActorLift, at.Z);
         lock(leashActorsLock)
-            leashActors[key] = new LeashActor { Index = (ushort)index, Address = (nint)made, ObjectIndex = obj->ObjectIndex, Territory = territory, WantedAt = now, Skin = skin, Asked = asked, AskedAgainAt = now };
+            leashActors[key] = new LeashActor { Own = own, ObjectIndex = obj->ObjectIndex, Territory = territory, WantedAt = now, Skin = skin, Asked = asked, AskedAgainAt = now };
         Log.Information($"[leash] leash object made (object {obj->ObjectIndex}, kind {obj->ObjectKind}/{obj->SubKind}, model {leashModelChara}) for {Who(holder)}");
         if(BrioHere()) KeepOutOfBrio(leashActors[key]);   // (only with Brio loaded: nobody else lists them)
     }
@@ -634,14 +630,14 @@ public sealed partial class Plugin {
 
     internal static unsafe void KindBack(LeashActor a) {
         if(a.Kind == ObjectKind.None) return;
-        if(OwnObjects.CharacterIn(a.Index) == a.Address) ((GameObjectStruct*)a.Address)->ObjectKind = a.Kind;
+        if(a.Own.Is != OwnIs.Gone) ((GameObjectStruct*)a.Address)->ObjectKind = a.Kind;
         a.Kind = ObjectKind.None;
     }
 
     private unsafe void RemoveLeashActor((nint, nint) key, LeashActor a) {
         lock(leashActorsLock) leashActors.Remove(key);
         KindBack(a);   // (the game takes it away by its kind)
-        ownObjects.DeleteCloneIndex(a.Index, a.Address);
+        ownObjects.LetGo(a.Own);
         Log.Information($"[leash] leash object {a.ObjectIndex} taken away");
     }
 

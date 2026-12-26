@@ -141,7 +141,7 @@ internal static class Program {
             Is(wrong, "you", Mine(h), "0 body, 0 shot, 0 counted");
         });
         Case("your heart in a DPS with your copy: the copy doesn't come with you", (h, wrong) => {
-            h["testClone"] = Pal.Address;
+            h.TestCopy = Pal.Address;
             Dps(h, (Pal, Me));
             Heart(h);
             h.Call("SequenceCome");

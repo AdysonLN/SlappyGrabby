@@ -11,8 +11,8 @@ namespace GrabbySlappy;
 // look and your mods (linked to you in Penumbra). Grab it, hold its hand, leash it, film it with the phone - to try
 // things out without a second player.
 public sealed partial class Plugin {
-    internal nint testClone;
-    private ushort testCloneIndex = ushort.MaxValue;
+    internal nint testClone => testCopy.Address;
+    private Own testCopy = Own.None;
     private bool testCloneDrawn;
     internal string testCloneNote = string.Empty;
     internal float TestCloneDistance = 0.6f;
@@ -86,24 +86,17 @@ public sealed partial class Plugin {
     internal unsafe void SpawnTestClone() {
         RemoveTestClone();
         if(Objects.LocalPlayer is not { } self) { testCloneNote = "no character"; return; }
-        var com = ClientObjectManager.Instance();
-        if(com == null) { testCloneNote = "no client object manager"; return; }
-        var index = OwnObjects.MakeCharacter(com);
-        if(index == 0xFFFFFFFF) { testCloneNote = "no free slot for a copy"; return; }
-        var clone = com->GetObjectByIndex((ushort)index);
-        if(clone == null) { testCloneNote = $"copy #{index} made but not found"; return; }
-        ownObjects.ownCharacters.Made((ushort)index, (nint)clone);   // (taken away with every other copy of ours, whatever happens)
+        if(ownObjects.Make(out var clone) is not { } own) { testCloneNote = "no free slot for a copy"; return; }
         var source = (CharacterStruct*)self.Address;
         // (not your name: a copy of ours with your name is taken for your GPose self)
         clone->CharacterSetup.CopyFromCharacter(source, CharacterSetupContainer.CopyFlags.Position);
-        ApplyLook((CharacterStruct*)clone, LookOf(source));
+        ApplyLook(clone, LookOf(source));
         var copy = (GameObjectStruct*)clone;
         LinkCopy(copy->ObjectIndex, ((GameObjectStruct*)self.Address)->ObjectIndex);   // (your mods on it too)
-        testClone = (nint)clone;
-        testCloneIndex = (ushort)index;
+        testCopy = own;
         testCloneDrawn = false;
         PlaceTestClone();
-        testCloneNote = $"copy #{index} made (object {copy->ObjectIndex})";
+        testCloneNote = $"copy #{own.Index} made (object {copy->ObjectIndex})";
     }
 
     /// <summary>The copy put where it's set to stand, from where you are now.</summary>
@@ -127,9 +120,8 @@ public sealed partial class Plugin {
     }
 
     internal void RemoveTestClone() {
-        if(testCloneIndex != ushort.MaxValue) ownObjects.DeleteCloneIndex(testCloneIndex, testClone);
-        testClone = 0;
-        testCloneIndex = ushort.MaxValue;
+        ownObjects.LetGo(testCopy);
+        testCopy = Own.None;
         testCloneAnim = 0;
         testCloneWasFrozen = false;
         SparringStillThere();
@@ -138,10 +130,8 @@ public sealed partial class Plugin {
     /// <summary>Every frame: drawn once it's set up; gone (a zone change, the game cleared it): forgotten.</summary>
     private unsafe void UpdateTestClone() {
         if(testClone == 0) return;
-        var com = ClientObjectManager.Instance();
-        if(com == null || (nint)com->GetObjectByIndex(testCloneIndex) != testClone) {
-            if(com != null) ownObjects.ownCharacters.Forget(testCloneIndex, testClone);
-            testClone = 0; testCloneIndex = ushort.MaxValue; testCloneAnim = 0; testCloneNote = "the copy's gone";
+        if(!testCopy.There) {
+            testCopy = Own.None; testCloneAnim = 0; testCloneNote = "the copy's gone";
             SparringStillThere();
             return;
         }

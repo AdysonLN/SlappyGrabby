@@ -40,8 +40,9 @@ public sealed partial class Plugin {
     }
 
     internal sealed class ActorOne {
-        public nint Address;
-        public ushort Index = ushort.MaxValue;
+        public Own Own = Own.None;
+        public nint Address => Own.Address;
+        public ushort Index => Own.Index;
         public bool Drawn, Failed, SaidUntargetable, AnimsLent;
         public bool GameTargets = true;                // (the game lets it be targeted - as it said last)
         public string GameSays = string.Empty;         // (...and what it goes by: shown while it doesn't)
@@ -228,18 +229,11 @@ public sealed partial class Plugin {
     private unsafe ActorOne? ActorSpawn(bool ownLook) {
         if(Objects.LocalPlayer is not { } self) { actorSaid = "No character."; return null; }
         if(actors.Count >= ActorsMost) { actorSaid = $"{ActorsMost} actors at most."; return null; }
-        var com = ClientObjectManager.Instance();
-        if(com == null) { actorSaid = "The game has no room for one right now."; return null; }
-        var index = OwnObjects.MakeCharacter(com);
-        if(index == 0xFFFFFFFF) { actorSaid = "No free slot for an actor."; return null; }
-        var clone = (GameObjectStruct*)com->GetObjectByIndex((ushort)index);
-        if(clone == null) { actorSaid = "The game made no character."; return null; }
-        ownObjects.ownCharacters.Made((ushort)index, (nint)clone);   // (taken away with every other copy of ours, whatever happens)
+        if(ownObjects.Make(out var made) is not { } own) { actorSaid = "No free slot for an actor."; return null; }
         var source = (CharacterStruct*)self.Address;
-        var made = (CharacterStruct*)clone;
-        var copy = (GameObjectStruct*)clone;
+        var copy = (GameObjectStruct*)made;
         made->CharacterSetup.CopyFromCharacter(source, CharacterSetupContainer.CopyFlags.Position);
-        var actor = new ActorOne { Address = (nint)clone, Index = (ushort)index };
+        var actor = new ActorOne { Own = own };
         if(ownLook) {
             // (copied once more, from itself: whoever keeps track of whose copy a character is - Penumbra, Glamourer,
             // Customize+ each do - has it down as nobody's now. Still a copy of you, what's put on it lands on you)
@@ -279,7 +273,7 @@ public sealed partial class Plugin {
         // the DPS settings turned to it: what's changed there now is this actor's)
         GposeEditActor(actor.Address);
         actorClicked = actor.Address;
-        Log.Event("actor", $"made: slot {index}, object {copy->ObjectIndex}, kind {copy->ObjectKind}/{copy->SubKind}, targetable 0x{(byte)copy->TargetableStatus:X2}, {(ownLook ? $"its own (\"{actor.Name}\")" : "a clone of you")}");
+        Log.Event("actor", $"made: slot {own.Index}, object {copy->ObjectIndex}, kind {copy->ObjectKind}/{copy->SubKind}, targetable 0x{(byte)copy->TargetableStatus:X2}, {(ownLook ? $"its own (\"{actor.Name}\")" : "a clone of you")}");
         return actor;
     }
 
@@ -419,12 +413,12 @@ public sealed partial class Plugin {
         GlamourerForget(actor.Name);
         actors.Remove(actor);
         ActorsChanged();
-        if(actor.Index != ushort.MaxValue) ownObjects.DeleteCloneIndex(actor.Index, actor.Address);
+        ownObjects.LetGo(actor.Own);
     }
 
     /// <summary>(The plugin going or turned off, logged out) every actor gone, and what their looks took with them.</summary>
     private void ActorsRemoveAll() {
-        foreach(var actor in actors.ToArray()) { ActorLookDrop(actor); GlamourerForget(actor.Name); if(actor.Index != ushort.MaxValue) ownObjects.DeleteCloneIndex(actor.Index, actor.Address); }
+        foreach(var actor in actors.ToArray()) { ActorLookDrop(actor); GlamourerForget(actor.Name); ownObjects.LetGo(actor.Own); }
         actors.Clear();
         ActorsChanged();
     }
@@ -435,13 +429,12 @@ public sealed partial class Plugin {
         animSelf = (Client.IsGPosing ? GposeSelfCopy()?.Address : Objects.LocalPlayer?.Address) ?? 0;   // (your animation mods, as they're loaded: remembered - Copy Anim)
         if(actors.Count == 0) { if(animWatched.Length > 0) animWatched = Array.Empty<nint>(); return; }
         UpdateActorAnims();
-        var com = ClientObjectManager.Instance();
         var changed = false;
         for(var i = actors.Count - 1; i >= 0; i--) {
             var a = actors[i];
-            if(com == null || (nint)com->GetObjectByIndex(a.Index) != a.Address) { ActorLookDrop(a); actors.RemoveAt(i); if(com != null) ownObjects.ownCharacters.Forget(a.Index, a.Address); changed = true; continue; }
+            if(!a.Own.There) { ActorLookDrop(a); actors.RemoveAt(i); changed = true; continue; }
             var waits = UpdateActorLook(a);
-            if(a.Failed) { actorSaid = a.Note; ActorLookDrop(a); actors.RemoveAt(i); ownObjects.DeleteCloneIndex(a.Index, a.Address); changed = true; continue; }
+            if(a.Failed) { actorSaid = a.Note; ActorLookDrop(a); actors.RemoveAt(i); ownObjects.LetGo(a.Own); changed = true; continue; }
             var obj = (GameObjectStruct*)a.Address;
             var chara = (CharacterStruct*)a.Address;
             if(!a.Drawn && !waits) { obj->EnableDraw(); a.Drawn = true; }

@@ -1053,7 +1053,7 @@ public sealed partial class Plugin {
         if(cloneNote.Length > 0 || npcClones.Count > 0 || travelling.Count > 0) {
             var vp = Dalamud.Bindings.ImGui.ImGui.GetMainViewport();
             draw.AddText(vp.Pos + new Vector2(20, vp.Size.Y * 0.35f), 0xFF66FFFF,
-                $"NPC copies: {npcClones.Count} live, {ownObjects.ownCharacters.Count} made, {travelling.Count} travelling | last: {cloneNote}");
+                $"NPC copies: {npcClones.Count} live, {ownObjects.Count} made, {travelling.Count} travelling | last: {cloneNote}");
         }
         foreach(var (who, l) in led) {
             if(!GameGui.WorldToScreen(l.At + Vector3.UnitY * 2.1f, out var at)) continue;
@@ -1121,7 +1121,7 @@ public sealed partial class Plugin {
     private void StopLead() {
         EndLed();
         StandInKindsBack();   // (the game takes them away by their kind)
-        foreach(var (index, address) in ownObjects.ownCharacters.All) ownObjects.DeleteCloneIndex(index, address);
+        foreach(var own in ownObjects.All) ownObjects.LetGo(own);
     }
 
     /// <summary>Everyone led or held standing put back as they were, all at once - their copies gone. (Not actors of your own
@@ -1141,8 +1141,10 @@ public sealed partial class Plugin {
     // copy made on your side (its look as the game has it - vanilla, nothing to sync) takes over while you lead it:
     // the real one is hidden where it stands, the copy walks with you, and letting go puts the real one back.
     internal sealed class NpcClone {
-        public nint Original, Clone;
-        public ushort Index;
+        public nint Original;
+        public Own Own = Own.None;
+        public nint Clone => Own.Address;
+        public ushort Index => Own.Index;
         public uint EntityId, BaseId, Territory;
         public float Waited;
         public bool Drawn, Swapped;
@@ -1246,13 +1248,7 @@ public sealed partial class Plugin {
                 return;
             }
         if(!cloneTried.Add(original)) return;
-        var com = ClientObjectManager.Instance();
-        if(com == null) { CloneSay("no client object manager"); return; }
-        var index = OwnObjects.MakeCharacter(com);
-        if(index == 0xFFFFFFFF) { CloneSay("no free slot for a copy"); return; }
-        var clone = com->GetObjectByIndex((ushort)index);
-        if(clone == null) { CloneSay($"copy #{index} made but not found"); return; }
-        ownObjects.ownCharacters.Made((ushort)index, (nint)clone);
+        if(ownObjects.Make(out var clone) is not { } own) { CloneSay("no free slot for a copy"); return; }
         var source = (CharacterStruct*)original;
         clone->CharacterSetup.CopyFromCharacter(source, CharacterSetupContainer.CopyFlags.Position | CharacterSetupContainer.CopyFlags.Name);
         // the look, as the game has it for the NPC (its model, body, gear, weapons) - set before it's first drawn
@@ -1262,7 +1258,7 @@ public sealed partial class Plugin {
         var copy = (GameObjectStruct*)clone;
         copy->SetPosition(from->Position.X, from->Position.Y, from->Position.Z);
         copy->SetRotation(from->Rotation);
-        var made = new NpcClone { Original = original, Clone = (nint)clone, Index = (ushort)index,
+        var made = new NpcClone { Original = original, Own = own,
             EntityId = from->EntityId, BaseId = from->BaseId, Territory = Client.TerritoryType, Look = look, Pair = pair };
         if(pair) {
             // their mods (Penumbra - Mare's for them too) and their outfit (Glamourer): the copy is linked to them
@@ -1271,11 +1267,11 @@ public sealed partial class Plugin {
             if(from->DrawObject != null && SelfSwim() == 0) made.Lift = Math.Clamp(from->DrawObject->Object.Position.Y - from->Position.Y, -0.1f, 0.6f);
         }
         npcClones.Add(made);
-        CloneSay($"copy #{index} made (object {copy->ObjectIndex}, model {source->ModelContainer.ModelCharaId}, race {source->DrawData.CustomizeData.Race}{(pair ? $", a pair - lifted {made.Lift:0.00}" : "")})");
+        CloneSay($"copy #{own.Index} made (object {copy->ObjectIndex}, model {source->ModelContainer.ModelCharaId}, race {source->DrawData.CustomizeData.Race}{(pair ? $", a pair - lifted {made.Lift:0.00}" : "")})");
     }
 
     /// <summary>The copy's still there. (Somebody else in its slot: it's gone - it doesn't move.)</summary>
-    private bool CloneAlive(NpcClone c) => ownObjects.ownCharacters.There(c.Index, c.Clone);
+    private bool CloneAlive(NpcClone c) => c.Own.There;
 
     /// <summary>The real NPC is still there (the same one - not something else in its place).</summary>
     private unsafe bool OriginalAlive(NpcClone c) {
@@ -1386,13 +1382,7 @@ public sealed partial class Plugin {
     }
 
     private unsafe void MakeArriving(Travel trip) {
-        var com = ClientObjectManager.Instance();
-        if(com == null) return;
-        var index = OwnObjects.MakeCharacter(com);
-        if(index == 0xFFFFFFFF) { CloneSay("no free slot for the copy after the teleport"); return; }
-        var clone = com->GetObjectByIndex((ushort)index);
-        if(clone == null) return;
-        ownObjects.ownCharacters.Made((ushort)index, (nint)clone);
+        if(ownObjects.Make(out var clone) is not { } own) { CloneSay("no free slot for the copy after the teleport"); return; }
         // set up by the game as a copy of someone here (what makes it drawable at all), then given the NPC's look.
         // Someone: an NPC if there's one about - Penumbra / Glamourer treat a copy as the one it was copied from, so a
         // copy of you would get your mods and outfit put back on; only with no NPC about is it you (and Penumbra's link
@@ -1405,8 +1395,8 @@ public sealed partial class Plugin {
         var copy = (GameObjectStruct*)clone;
         copy->SetPosition(spot.X, spot.Y, spot.Z);
         copy->SetRotation(Objects.LocalPlayer!.Rotation);
-        npcClones.Add(new NpcClone { Clone = (nint)clone, Index = (ushort)index, Territory = Client.TerritoryType, Look = trip.Look, Arriving = trip, MadeInWater = SelfSwim() != 0 });
-        CloneSay($"copy #{index} made again after the teleport (set up from {(fromYou ? "you" : "an NPC here")})");
+        npcClones.Add(new NpcClone { Own = own, Territory = Client.TerritoryType, Look = trip.Look, Arriving = trip, MadeInWater = SelfSwim() != 0 });
+        CloneSay($"copy #{own.Index} made again after the teleport (set up from {(fromYou ? "you" : "an NPC here")})");
     }
 
     /// <summary>Someone to set a copy up from: the nearest NPC (not one of our copies), else you.</summary>
@@ -1585,7 +1575,7 @@ public sealed partial class Plugin {
         skins.TryRemove(c.Clone, out _);
         tailKnown.TryRemove(c.Clone, out _);
         deltaActors = Array.FindAll(deltaActors, a => a != c.Clone);
-        ownObjects.DeleteCloneIndex(c.Index, c.Clone);
+        ownObjects.LetGo(c.Own);
         if(c.Pair && originalAlive && c.Swapped) { ShowReal(c); NamePlates.RequestRedraw(); }
         else if(originalAlive && c.Swapped) ((GameObjectStruct*)c.Original)->EnableDraw();
     }

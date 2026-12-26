@@ -8,9 +8,37 @@ namespace GrabbySlappy;
 // When what's ours in the world is taken away: never while something may still be drawing it, never twice, and never what's somebody
 // else's by now. No game in here: what it asks of it is given to it (OwnObjectsGame.cs, RpWeapon.cs), or made up: tests/OwnObjects.
 
-/// <summary>The characters we made, each by its slot and where it was made. Another one in that slot isn't ours: ours is gone then, never
-/// "moved". (The game makes characters in a fixed store: somebody else's made in the same slot can be at the same address too. So one
-/// that's gone has to be noticed while its slot's empty: those let go of are looked at every time.)</summary>
+/// <summary>Whether one of ours is still there: hidden and about to be taken away - or not there any more, for good.</summary>
+internal enum OwnIs { There, Going, Gone }
+
+/// <summary>One character of ours, given out as it's made (OwnCharacters.Made) and kept by whoever wanted it. Asked each time whether it's
+/// there. Another one in its slot isn't ours: ours is gone then, never "moved" - and once it was seen gone it stays gone, whoever's made
+/// there after. (The game makes characters in a fixed store: the next one in that slot is at the same address. One of ours made there is
+/// told apart always; somebody else's only if the slot was looked at in between - every bone update does.)</summary>
+/// <param name="at">Who's in a slot, 0: nobody.</param>
+/// <param name="madeAt">Seconds.</param>
+internal sealed class Own(Func<ushort, nint> at, ushort index, nint address, double madeAt) {
+    /// <summary>None made: gone from the start.</summary>
+    internal static readonly Own None = new(_ => 0, ushort.MaxValue, 0, 0);
+
+    internal readonly ushort Index = index;
+    internal readonly nint Address = address;   // (where it was made: it stays, to forget by what was kept of it)
+    internal readonly double MadeAt = madeAt;
+    /// <summary>Hidden since then.</summary>
+    internal double? HiddenAt;
+    private volatile bool gone = address == 0;
+
+    internal OwnIs Is {
+        get {
+            if(!gone && at(Index) != Address) gone = true;
+            return gone ? OwnIs.Gone : HiddenAt != null ? OwnIs.Going : OwnIs.There;
+        }
+    }
+    internal bool There => Is == OwnIs.There;
+    internal void Over() => gone = true;
+}
+
+/// <summary>The characters we made: those there, and those let go of.</summary>
 /// <param name="at">Who's in a slot, 0: nobody.</param>
 /// <param name="hide">...hidden: the game takes its model down.</param>
 /// <param name="delete">...taken away.</param>
@@ -18,56 +46,59 @@ internal sealed class OwnCharacters(Func<ushort, nint> at, Action<ushort> hide, 
     internal const double GoneAfter = .3;   // (seconds hidden before it's taken away)
 
     private readonly object gate = new();
-    private readonly Dictionary<ushort, nint> made = new();
-    private readonly List<(ushort Index, nint Address, double At)> going = new();
+    private readonly List<Own> made = new(), going = new();
 
     internal int Count { get { lock(gate) return made.Count; } }
-    internal (ushort Index, nint Address)[] All { get { lock(gate) return made.Select(m => (m.Key, m.Value)).ToArray(); } }
+    internal Own[] All { get { lock(gate) return made.ToArray(); } }
 
-    /// <summary>Is the one we made still in its slot?</summary>
-    internal bool There(ushort index, nint address) => address != 0 && at(index) == address;
-
-    internal void Made(ushort index, nint address) {
+    internal Own Made(ushort index, nint address, double now) {
+        var own = new Own(at, index, address, now);
         lock(gate) {
-            made[index] = address;
-            going.RemoveAll(g => g.Index == index);   // (its slot was free: the one that was to go has gone by itself)
+            // (its slot was free: whoever of ours was in it has gone by itself)
+            foreach(var old in made) if(old.Index == index) old.Over();
+            foreach(var old in going) if(old.Index == index) old.Over();
+            made.Add(own);
         }
+        return own;
     }
 
-    /// <summary>Found gone by itself (a zone change, the game cleared it): what's in its slot later is someone else's.</summary>
-    internal void Forget(ushort index, nint address) { lock(gate) if(made.TryGetValue(index, out var ours) && ours == address) made.Remove(index); }
-
     /// <summary>Hidden now, taken away a moment later (Step) - or at once. Nothing's done to another one in its slot.</summary>
-    internal void LetGo(ushort index, nint address, double now, bool atOnce) {
+    internal void LetGo(Own own, double now, bool atOnce) {
         lock(gate) {
-            Forget(index, address);
-            if(!There(index, address)) return;
-            var before = going.FindIndex(g => g.Index == index && g.Address == address);
-            if(before >= 0 && !atOnce) return;
-            if(before >= 0) going.RemoveAt(before);
-            if(!atOnce) going.Add((index, address, now));
+            made.Remove(own);
+            var state = own.Is;
+            if(state == OwnIs.Gone || state == OwnIs.Going && !atOnce) return;
+            going.Remove(own);
+            own.HiddenAt = now;
+            if(!atOnce) going.Add(own);
         }
-        hide(index);
-        if(atOnce) delete(index);
+        hide(own.Index);
+        if(atOnce) Delete(own);
     }
 
     /// <summary>Let go of - hidden, and there a moment still.</summary>
-    internal bool Going(nint address) { lock(gate) return going.Exists(g => g.Address == address); }
+    internal bool Going(nint address) { lock(gate) return going.Exists(g => g.Address == address && g.Is == OwnIs.Going); }
 
-    /// <summary>Those hidden long enough taken away - or all of them.</summary>
+    /// <summary>(Every bone update) who has gone by themselves noticed; those hidden long enough taken away - or all of them.</summary>
     internal void Step(double now, bool all) {
-        while(true) {
-            ushort index;
-            lock(gate) {
-                going.RemoveAll(g => !There(g.Index, g.Address));
-                var due = going.FindIndex(g => all || now - g.At >= GoneAfter);
-                if(due < 0) return;
-                index = going[due].Index;
-                going.RemoveAt(due);   // (first: should it fail, it's not tried again)
+        while(Due(now, all) is { } own) Delete(own);
+    }
+
+    private Own? Due(double now, bool all) {
+        lock(gate) {
+            made.RemoveAll(static m => m.Is == OwnIs.Gone);
+            going.RemoveAll(static g => g.Is == OwnIs.Gone);
+            for(var i = 0; i < going.Count; i++) {
+                var own = going[i];
+                if(!all && now - own.HiddenAt < GoneAfter) continue;
+                going.RemoveAt(i);   // (first: should it fail, it's not tried again)
+                return own;
             }
-            delete(index);
+            return null;
         }
     }
+
+    private void Delete(Own own) { try { delete(own.Index); } finally { own.Over(); } }
 }
 
 /// <summary>The loose models let go of: hidden at once, destroyed once they've been hidden for a moment and aren't loading any more - and only
