@@ -1144,10 +1144,7 @@ public sealed partial class Plugin {
                 if(HandsAfterKissFor(remote.Owner, remote.Hands)) { handsAfterKiss.Add((remote.Owner, remote.Hands, false)); continue; }
                 if(HandsWaitForPhone(remote.Owner, remote.Hands, false, detail == 1)) continue;
                 if(detail == 1) perfPairsCheap++; else perfPairsFull++;
-                using(Time("hands: pairs'")) {
-                    handPoser.handsCheapNow = detail == 1;
-                    try { handPoser.ApplyHandSet(remote.Owner, remote.Hands, false, followed, true); } finally { handPoser.handsCheapNow = false; }
-                }
+                using(Time("hands: pairs'")) handPoser.ApplyHandSet(remote.Owner, remote.Hands, false, followed, true, cheap: detail == 1);
             }
         // (GPose: the other actors' grabs, kept)
         using(Time("hands: gpose")) ApplyGposeHands(followed);
@@ -1157,10 +1154,7 @@ public sealed partial class Plugin {
             if((set[0] != null || set[1] != null) && HandsDetail(who, set) is var detail) {
                 if(detail == 2) { HandsUnseen(who, set); continue; }
                 if(HandsAfterKissFor(who, set)) { handsAfterKiss.Add((who, set, false)); continue; }
-                using(Time("hands: held ones' arms")) {
-                    handPoser.handsCheapNow = detail == 1;
-                    try { handPoser.ApplyHandSet(who, set, false, followed); } finally { handPoser.handsCheapNow = false; }
-                }
+                using(Time("hands: held ones' arms")) handPoser.ApplyHandSet(who, set, false, followed, cheap: detail == 1);
             }
         // (an elbow swung by hand with nothing held: recorded too - or what changes the arm after us is taken for a new pose, and swung again)
         foreach(var ((who, _), free) in freeArms) if(free.Frame == renderFrame && free.Shown != 0 && !followed.Contains(who)) followed.Add(who);

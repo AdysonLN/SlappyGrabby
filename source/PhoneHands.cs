@@ -58,14 +58,13 @@ public sealed partial class Plugin {
                 if(bone != null && starts.TryGetValue(index, out var start)) body.Last[index] = new Written { Valid = true, Base = GameUnder(body, actor, index, start), Result = *bone };
             }
         skinNow.Forget(actor);
-        handPoser.handsCheapNow = waiting.Cheap;
         if(phoneTwist.TryGetValue(actor, out var twist) && Read(pose, BoneIndex(body, pose, "j_sebo_c"), out var chestAt, out _)) {
             handsBodyTurn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, twist);
             handsBodyMid = chestAt with { Y = 0 };
         }
         using var lent = Spare.List(out List<nint> followed);
-        try { handPoser.ApplyHandSet(actor, waiting.Set, waiting.Local, followed, false, true); }
-        finally { handPoser.handsCheapNow = false; handsBodyTurn = Quaternion.Identity; handsBodyMid = default; }
+        try { handPoser.ApplyHandSet(actor, waiting.Set, waiting.Local, followed, false, true, waiting.Cheap); }
+        finally { handsBodyTurn = Quaternion.Identity; handsBodyMid = default; }
         if(upper >= 0) foreach(var index in Subtree(body, pose, handPoser.ArmTop(body, pose, other, upper))) touched.Add(index);
     }
 
@@ -81,8 +80,7 @@ public sealed partial class Plugin {
         using var lent1 = Spare.List(out List<nint> followed);
         foreach(var (who, set, local, cheap) in handsAfterPhones) {
             if(!ObjectAlive(who)) continue;
-            handPoser.handsCheapNow = cheap;
-            try { handPoser.ApplyHandSet(who, set, local, followed, true); } finally { handPoser.handsCheapNow = false; }
+            handPoser.ApplyHandSet(who, set, local, followed, true, cheap: cheap);
         }
         handsAfterPhones.Clear();
         foreach(var who in followed) { RecordPre(who); Follow(who); }

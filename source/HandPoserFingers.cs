@@ -323,7 +323,7 @@ internal sealed unsafe partial class HandPoser {
     /// skin nor a shaft.</summary>
     private unsafe void WrapFingers(HandSolve solve) {
         var (contact, onSkin, round, tube) = (solve.Contact, solve.Contact.Touching, solve.Tube != null, solve.Tube.GetValueOrDefault());
-        if(!round && !onSkin || !config.WrapFingers || handsCheapNow) return;
+        if(!round && !onSkin || !config.WrapFingers || solve.Set.Cheap) return;
         using var timing = old.Time("hands: fingers wrap");
         var (body, side, touched, hold) = (solve.Set.Body, solve.Side, solve.Set.Touched, solve.Hold);
         var pose = solve.Set.Pose;

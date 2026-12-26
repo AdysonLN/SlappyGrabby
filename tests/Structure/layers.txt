@@ -146,6 +146,7 @@
   Measured
   MeasuredBodies
   MeasuredBone
+  MeasuredGlance
   MeasuredNeeds
   MeasuredOutfit
   MeasuredRests

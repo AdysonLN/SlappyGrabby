@@ -246,6 +246,11 @@ public sealed partial class Plugin {
             Array.Clear(previewHolds);
             arms.ForgetArmFound();
         }
+        // (its own way of knowing where the skin is: worked out before the hands, it asks before the legs and the lean have moved the body - a real
+        // hand would go where the skin would be without them. Posed since it last asked: read again)
+        ghostSkin.Forget(request.Actor);
+        ghostSkin.Forget(request.Target.Actor);
+        if(request.Partner is { } beside) ghostSkin.Forget(beside.Actor);
         skinNow.Keep(request.Actor);
         if(request.Target.Actor != request.Actor) skinNow.Keep(request.Target.Actor);
         fixed(hkQsTransformf* storage = copy) {
@@ -298,7 +303,7 @@ public sealed partial class Plugin {
                 arms.BeginArmGhost();
                 try {
                     using(Time("preview: apply"))
-                        handPoser.ApplyHandSet(request.Actor, holds, false, followed, false, false, scratchPose, mesh, step);
+                        ghostPoser.PoseGhost(request.Actor, holds, followed, scratchPose, mesh, step);
                 } finally {
                     previewLandingCloud = null;
                     handPreviewPose = null;

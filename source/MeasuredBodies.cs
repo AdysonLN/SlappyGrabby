@@ -30,6 +30,12 @@ internal sealed class MeasuredTold {
 
 internal enum MeasuredTie { None, Held, Leashed }
 
+/// <summary>Room for the bones of a body that's only looked at (MeasuredBodies.MeasuredBones): whoever looks has their own.</summary>
+internal sealed class MeasuredGlance {
+    private Matrix4x4[] bones = [];
+    internal Matrix4x4[] Room(int count) => bones.Length >= count ? bones : bones = new Matrix4x4[count];
+}
+
 // A character's body as APE measures it (its breasts, butt, waist, limbs...), with its bones as they are now, for any
 // part of Slappy that asks (MeasuredFor). Behind Settings.MeasuredSpots: the breasts' and butt's circles, the front of a
 // breast and the nipples go by it, and so do its parts: a pussy's / butthole's spot left as it comes and how wide it is, the
@@ -272,8 +278,10 @@ internal static unsafe partial class MeasuredBodies {
     /// SkinBoneNow has it. <paramref name="forHits"/>: only is this one's ForHits - and the face's bones and the like are where
     /// they'll be drawn too, not where they last were. <paramref name="posed"/>: for what we push or go after ourselves - always
     /// this frame's pose with nothing but Customize+'s change on it (MeasuredRecord's: call for it, measuredUsed), never last
-    /// frame's bones or RecordPre's change, which have our own of last frame in them. Null then if one's not in this skeleton.</summary>
-    internal static unsafe Matrix4x4[]? MeasuredBones(nint actor, Measured m, int[] only, MeasuredNeeds? forHits = null, bool posed = false) {
+    /// frame's bones or RecordPre's change, which have our own of last frame in them. Null then if one's not in this skeleton.
+    /// <paramref name="glance"/>: only looked at, on the bone update - nothing's noted on the body, not even that it was asked, and the bones are the
+    /// glance's own.</summary>
+    internal static unsafe Matrix4x4[]? MeasuredBones(nint actor, Measured m, int[] only, MeasuredNeeds? forHits = null, bool posed = false, MeasuredGlance? glance = null) {
         if(!OnBoneThread) {
             if(m.PosedFrame != measuredFrame) MeasuredPose(actor, m);   // (not asked about for a while: not looked at yet)
             return m.Good ? m.Seen : null;
@@ -282,7 +290,10 @@ internal static unsafe partial class MeasuredBodies {
         var needs = forHits ?? m.Needs;
         if(pose == null || m.Body is not { } measuredBody || needs == null || needs.Of != measuredBody || m.Seen.Length < measuredBody.Bones.Length) return null;
         bodies.TryGetValue(actor, out var body);
-        if(m.NowNeeds != needs || m.Rig != Skeletons.Of(pose)) MeasuredMap(m, needs, pose, body ?? new Body { Actor = actor });
+        var mapped = m.NowNeeds == needs && m.Rig == Skeletons.Of(pose);
+        if(!mapped && glance == null) { MeasuredMap(m, needs, pose, body ?? new Body { Actor = actor }); mapped = true; }
+        var into = glance == null ? m.Bones : glance.Room(measuredBody.Bones.Length);
+        MeasuredBone unmapped = default;
         // (posed by a kiss, after this: as drawn last frame)
         var drawn = !posed && body != null && body.KissPosedFrame >= renderFrame - 2 && body.ClimaxPosedFrame != renderFrame ? body.Drawn : null;
         // (what Customize+ does: only as measured on the last frame's bones - left from longer ago, it has the change of
@@ -291,12 +302,14 @@ internal static unsafe partial class MeasuredBodies {
         // (the breasts bounced already: Delta has last frame's bounce in it - what MeasuredRecord took at the end hasn't)
         var jiggled = jiggledFrame == renderFrame;
         foreach(var k in only) {
-            ref var one = ref m.Now[k];
             var b = needs.All[k];
-            one.Asked = renderFrame;
+            ref var one = ref unmapped;
+            if(mapped) one = ref m.Now[k];
+            else one = MeasuredBoneOf(body ?? new Body { Actor = actor }, pose, measuredBody.Bones[b].Name);
+            if(glance == null) one.Asked = renderFrame;
             if(one.At < 0 && posed) return null;
             // (the face's, the hair's...: as last drawn)
-            if(one.At < 0) { m.Bones[b] = forHits != null && HungBoneNow(body ?? BodyFor(actor), pose, measuredBody.Bones[b].Name, out var hung) ? hung : m.Seen[b]; continue; }
+            if(one.At < 0) { into[b] = forHits != null && HungBoneNow(body ?? BodyFor(actor), pose, measuredBody.Bones[b].Name, out var hung) ? hung : m.Seen[b]; continue; }
             // (hits go by your head at its own size, hidden in first person or not: as posed this frame, before it's hidden again)
             var hidden = forHits != null && (DrawnBone.WasHidden(one.Hidden, one.Changed) || PovHidden(pose, one.At));
             var asDrawn = !hidden && drawn != null && one.At < drawn.Length;
@@ -308,15 +321,18 @@ internal static unsafe partial class MeasuredBodies {
             }
             if(hidden) bone = PovUnhidden(pose, one.At, bone);   // (not posed again by the game since: still shrunk)
             var now = ToMatrix(ToVector(bone.Translation), new Quaternion(bone.Rotation.X, bone.Rotation.Y, bone.Rotation.Z, bone.Rotation.W), ToVector(bone.Scale));
-            m.Bones[b] = asDrawn ? now : DrawnBone.Now(now, hidden, renderFrame - one.Changed <= MeasuredWait && (jiggled || !customized) ? one.Change : null, customized ? DeltaOf(body!, one.At) : null);
+            into[b] = asDrawn ? now : DrawnBone.Now(now, hidden, renderFrame - one.Changed <= MeasuredWait && (jiggled || !customized) ? one.Change : null, customized ? DeltaOf(body!, one.At) : null);
         }
-        return m.Bones;
+        return into;
     }
+
+    private static unsafe MeasuredBone MeasuredBoneOf(Body body, hkaPose* pose, string name) =>
+        new() { At = BoneIndex(body, pose, name), Asked = -10, Recorded = -10, Changed = -10, Hidden = -20 };
 
     /// <summary>Where the bones it needs are in its skeleton (looked up once for a list of them and a skeleton).</summary>
     internal static unsafe void MeasuredMap(Measured m, MeasuredNeeds needs, hkaPose* pose, Body body) {
         var of = needs.Of;
-        var now = Array.ConvertAll(needs.All, b => new MeasuredBone { At = BoneIndex(body, pose, of.Bones[b].Name), Asked = -10, Recorded = -10, Changed = -10, Hidden = -20 });
+        var now = Array.ConvertAll(needs.All, b => MeasuredBoneOf(body, pose, of.Bones[b].Name));
         // (only its surface came or went: what's known of Customize+ on the outfit's own bones stays)
         if(m.NowNeeds?.Of == of && m.Rig == Skeletons.Of(pose)) Array.Copy(m.Now, now, needs.Own);
         m.Now = now;

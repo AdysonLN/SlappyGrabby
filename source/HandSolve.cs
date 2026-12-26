@@ -11,7 +11,7 @@ namespace GrabbySlappy;
 internal sealed unsafe class HandSet {
     public nint Actor;
     public HandHold?[] Hands = [];
-    public bool Local, AfterKiss, Preview;   // (yours - after a kiss - the ghost's)
+    public bool Local, Cheap, AfterKiss, Preview;   // (yours - a pair's some way off, without the fine work - after a kiss - the ghost's)
     public GhostMesh? Mesh;                  // (the ghost's)
     public float Dt;
     public hkaPose* Pose;

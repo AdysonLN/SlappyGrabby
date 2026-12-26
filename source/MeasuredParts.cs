@@ -162,10 +162,11 @@ internal static unsafe partial class MeasuredBodies {
     /// <summary>How thick its shaft's skin is at the place on it nearest this point (world), from its rings as posed now:
     /// between the two rings either side, past the ends as the end one. Radius: half across (world, m). Slope: how much
     /// thicker it gets toward the tip, m a metre, over a hand's width round there (a ridge a few mm long isn't carried across
-    /// the whole hand). Least / Most: the thinnest and thickest it is anywhere (world, m). False: not measured, or no rings.</summary>
-    internal static bool MeasuredShaftAt(nint actor, Vector3 world, out float radius, out float slope, out float least, out float most) {
+    /// the whole hand). Least / Most: the thinnest and thickest it is anywhere (world, m). False: not measured, or no rings.
+    /// <paramref name="glance"/>: as MeasuredBones has it.</summary>
+    internal static bool MeasuredShaftAt(nint actor, Vector3 world, out float radius, out float slope, out float least, out float most, MeasuredGlance? glance = null) {
         radius = slope = least = most = 0f;
-        if(MeasuredFor(actor) is not { Parts.Shaft: { Rings.Length: >= 2 and <= MeasuredRingsMost } shaft } m || MeasuredBones(actor, m, m.Outfit!.Shaft) is not { } bones ||
+        if(MeasuredFor(actor) is not { Parts.Shaft: { Rings.Length: >= 2 and <= MeasuredRingsMost } shaft } m || MeasuredBones(actor, m, m.Outfit!.Shaft, glance: glance) is not { } bones ||
            !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return false;
         var count = shaft.Rings.Length;
         Span<Vector3> middle = stackalloc Vector3[count];

@@ -25,7 +25,7 @@ public sealed partial class Plugin {
 
     /// <summary>The shaft where the hand is, from the skin points that far along it (as drawn now, its character's
     /// model space): the middle, which way it runs, and how thick it is there.</summary>
-    internal unsafe bool PenisRing(HandHold hold, SkinCloud cloud, out Vector3 centre, out Vector3 axis, out float radius) {
+    internal unsafe bool PenisRing(SkinNow skinNow, HandHold hold, SkinCloud cloud, out Vector3 centre, out Vector3 axis, out float radius) {
         centre = axis = default; radius = 0;
         var chain = hold.ChainIndex;
         if(chain < 0 || chain >= cloud.ChainLength.Length || cloud.ChainLength[chain] <= 0) return false;
@@ -208,7 +208,7 @@ public sealed partial class Plugin {
     /// <summary>Whether none of a patch's skin can be within a landing's reach of the spot. A skin point is a mix of where
     /// each of its bones takes it, so it's always inside the box round where all of them take the patch: only skin that
     /// would be dropped anyway is left out.</summary>
-    private unsafe bool PatchTooFar(Body body, hkaPose* pose, SkinCloud cloud, int patch, Vector3 spot) {
+    private unsafe bool PatchTooFar(SkinNow skinNow, Body body, hkaPose* pose, SkinCloud cloud, int patch, Vector3 spot) {
         ref var known = ref landingPatches[patch];
         if(known != 0) return known == 2;
         known = 1;
@@ -231,8 +231,7 @@ public sealed partial class Plugin {
 
     /// <summary>Picks the skin points the hand lands on (the dozen nearest the grip's spot) and the skin around them
     /// (for the fingers). Spots in the target's model space.</summary>
-    internal unsafe bool AnchorHand(HandHold hold, SkinCloud cloud, ZoneKind kind, Vector3 spot) {
-        if(handPoser.handsCheapNow) return false;   // (a pair's hand some way off: on its spot, not stuck to the skin's own points)
+    internal unsafe bool AnchorHand(SkinNow skinNow, HandHold hold, SkinCloud cloud, ZoneKind kind, Vector3 spot) {
         using var timing = Time("hands: landing on skin");
         var pose = Pose(hold.Actor, out _);
         if(pose == null) return false;
@@ -261,7 +260,7 @@ public sealed partial class Plugin {
                 if(touch ? !(ZoneDef.Touchable(v.Kind) || glides && ZoneDef.GlidesOver(v.Kind)) : v.Kind != kind && v.Kind != also) continue;
                 // (on your own body: not the touching arm's own skin - it's right by the hand, but not what it rests on)
                 if(touch && hold.OwnBody && ArmSide(v.PartBone) == hold.Side) continue;
-                if(v.MainBone >= 0 && v.MainBone < patches && PatchTooFar(body, pose, cloud, v.MainBone, spot)) continue;
+                if(v.MainBone >= 0 && v.MainBone < patches && PatchTooFar(skinNow, body, pose, cloud, v.MainBone, spot)) continue;
                 if(!skinNow.SkinPointNow(body, pose, cloud, v, out var at, out var normal) || normal == Vector3.Zero) continue;
                 if(touch && Vector3.DistanceSquared(at, spot) > LandingReach * LandingReach) continue;
                 points.Add((i, at, normal));
@@ -405,7 +404,7 @@ public sealed partial class Plugin {
 
     /// <summary>The anchored skin as drawn now (target's model space): its spot and facing; and the skin round it
     /// into the hand's Contact.</summary>
-    internal unsafe bool AnchorNow(HandSolve solve, out Vector3 spot, out Vector3 facing) {
+    internal unsafe bool AnchorNow(SkinNow skinNow, HandSolve solve, out Vector3 spot, out Vector3 facing) {
         using var timing = Time("hands: skin under hand");
         var (hold, contact) = (solve.Hold, solve.Contact);
         spot = facing = default;

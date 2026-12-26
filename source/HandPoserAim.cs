@@ -332,7 +332,7 @@ internal sealed unsafe partial class HandPoser {
         var tube = new Tube(gripPoint, z, (measured > 0 ? measured * config.PenisFit : config.PenisRadius) * hold.ShaftScale * old.SoftAcrossNow(hold.Actor) / MathF.Max(rootScale.Y, 0.01f));
         // (its whole body measured: as thick as its skin is right where the hand holds it, from its rings as posed -
         // a tapered or flared one too, and the fingers further along it as thick as it is there)
-        if(MeasuredShaftAt(hold.Actor, hold.GripPointWorld, out var ringRadius, out var ringSlope, out var ringLeast, out var ringMost)) {
+        if(MeasuredShaftAt(hold.Actor, hold.GripPointWorld, out var ringRadius, out var ringSlope, out var ringLeast, out var ringMost, glance)) {
             var fitIn = config.PenisFit / MathF.Max(rootScale.Y, 0.01f);
             tube = tube with { Radius = ringRadius * fitIn, Slope = ringSlope * config.PenisFit, Below = MathF.Max(0f, ringRadius - ringLeast) * fitIn, Above = MathF.Max(0f, ringMost - ringRadius) * fitIn };
         }
@@ -625,7 +625,7 @@ internal sealed unsafe partial class HandPoser {
         // the penis: its cross-section where the hand is, from the skin points that far along it
         // (a stroking hand: not the ring of skin points round it - that hops from one ring of them to the next as
         // it slides; the shaft's own smooth line, as posed this frame)
-        if(!hold.Stroking && old.PenisRing(hold, skinCloud, out var ringCentre, out var ringAxis, out var ringRadius)) {
+        if(!hold.Stroking && old.PenisRing(skinNow, hold, skinCloud, out var ringCentre, out var ringAxis, out var ringRadius)) {
             tube = tube with { At = solve.ToMine(ringCentre), Dir = SafeNormal(solve.TurnToMine(ringAxis), tube.Dir), Radius = ringRadius * solve.HeldScale.Y / MathF.Max(rootScale.Y, 0.01f) };
             var shaftZ = tube.Dir;
             ShaftFrame(hold, rootTurn, shaftZ, out var shaftX, out var shaftY);
@@ -653,7 +653,7 @@ internal sealed unsafe partial class HandPoser {
         // it slides, kept in the shaft owner's own frame: nothing trails them moving, nothing hops)
         else if(hold.Stroking) {
             var strokeLine = solve.FromMine(tube.At);
-            if(old.PenisRing(hold, skinCloud, out var meshCentre, out var meshAxis, out var meshRadius)) {
+            if(old.PenisRing(skinNow, hold, skinCloud, out var meshCentre, out var meshAxis, out var meshRadius)) {
                 if(Vector3.Dot(solve.TurnToMine(meshAxis), tube.Dir) < 0) meshAxis = -meshAxis;
                 var meshOff = meshCentre - strokeLine;
                 meshOff -= meshAxis * Vector3.Dot(meshOff, meshAxis);   // (square to it: how far along is the stroke's)
@@ -703,7 +703,7 @@ internal sealed unsafe partial class HandPoser {
         var landAgain = hold.AnchorWheel != slide || (surfaceNow != null ? !onSurface && (!onPoints || hold.SurfTried != surfaceNow) : !onPoints);
         // (a pair's hand some way off doesn't land - on the surface or the points: not even looked for, and not
         // tried yet - drawn in full again, it lands)
-        if(landAgain && !handsCheapNow) LandOnSkin(solve, skinCloud, surfaceNow, slide, onSurface, onPoints);
+        if(landAgain && !solve.Set.Cheap) LandOnSkin(solve, skinCloud, surfaceNow, slide, onSurface, onPoints);
         // the glide fades out: then it's exactly on the skin again
         // (a spring, not a plain fade: it keeps its speed from one landing to the next - dragged with the middle
         // button, it slides on smoothly instead of a jump and a slowdown every few frames)
@@ -801,10 +801,10 @@ internal sealed unsafe partial class HandPoser {
         } else {
             if(surfaceNow != null) {
                 hold.SurfTried = surfaceNow;
-                landed = old.AnchorSurface(hold, skinCloud, surfaceNow, def.Kind, landAt, solve.FromMine(solve.Shoulder));
+                landed = old.AnchorSurface(skinNow, hold, skinCloud, surfaceNow, def.Kind, landAt, solve.FromMine(solve.Shoulder));
             }
             // (on the points: off the surface - unless they can't serve either, then it stays where it was)
-            if(!landed && old.AnchorHand(hold, skinCloud, def.Kind, landAt)) {
+            if(!landed && old.AnchorHand(skinNow, hold, skinCloud, def.Kind, landAt)) {
                 landed = true;
                 hold.SurfMesh = null;
                 hold.LandedHow = "points";
@@ -818,8 +818,8 @@ internal sealed unsafe partial class HandPoser {
                 var slidAt = baseSpot - slideWay * slide / MathF.Max(solve.HeldScale.Y, 0.01f);
                 // (on the surface: the surface nearest there of the skin round the landing - never another layer;
                 // none there: the landing it slid from stays, not the points)
-                if(hold.SurfMesh != null) old.AnchorSurface(hold, skinCloud, hold.SurfMesh, def.Kind, slidAt, solve.FromMine(solve.Shoulder), slid: true);
-                else old.AnchorHand(hold, skinCloud, def.Kind, slidAt);
+                if(hold.SurfMesh != null) old.AnchorSurface(skinNow, hold, skinCloud, hold.SurfMesh, def.Kind, slidAt, solve.FromMine(solve.Shoulder), slid: true);
+                else old.AnchorHand(skinNow, hold, skinCloud, def.Kind, slidAt);
             }
             // glide over from the old spot (what's left of it is added on, fading out)
             if(hadSpot && AnchoredNow(solve, out var newSpot, out var newFacing)) {
@@ -832,7 +832,7 @@ internal sealed unsafe partial class HandPoser {
 
     /// <summary>Where the spot it landed on is this frame, on the surface or the skin's points.</summary>
     private bool AnchoredNow(HandSolve solve, out Vector3 at, out Vector3 face) => solve.Hold.SurfMesh != null
-        ? old.SurfaceAnchorNow(solve, out at, out face) : old.AnchorNow(solve, out at, out face);
+        ? old.SurfaceAnchorNow(skinNow, solve, out at, out face) : old.AnchorNow(skinNow, solve, out at, out face);
 
     /// <summary>Flat on the skin under the whole palm. Put down there: the area's shape, else the arm's way
     /// (round a rounded part). Slid there: the fingers go on the way they were going, even across areas.</summary>

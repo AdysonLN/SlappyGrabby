@@ -7,8 +7,10 @@ using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 namespace GrabbySlappy;
 
 /// <summary>Poses the hands of one character on whatever they hold: where the palm goes (HandPoserAim.cs), the arm to it, the fingers
-/// round it (HandPoserFingers.cs), the upper body after them (HandPoserTorso.cs). What's eased from one frame to the next is its own.</summary>
-internal sealed unsafe partial class HandPoser(Plugin old, Arms arms, SkinNow skinNow, Scene scene, Crouching crouching, DpsSounds dpsSounds, OpenHoles openHoles, MeasuredSpots measuredSpots, TestToy testToy) {
+/// round it (HandPoserFingers.cs), the upper body after them (HandPoserTorso.cs). What's eased from one frame to the next is its own: the hands you see have one,
+/// the ghost of the hand under the mouse another. <paramref name="glance"/>: the ghost's, it leaves nothing on a measured body.</summary>
+internal sealed unsafe partial class HandPoser(Plugin old, Arms arms, SkinNow skinNow, Scene scene, Crouching crouching, DpsSounds dpsSounds, OpenHoles openHoles, MeasuredSpots measuredSpots, TestToy testToy,
+    MeasuredGlance? glance) {
     private Settings config => old.config;
 
     internal const float GlideSpeed = 9f;                            // how quickly the hand glides to a new spot (higher: quicker)
@@ -20,7 +22,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Arms arms, SkinNow sk
     internal const float ReachTime = 0.25f;     // seconds to take hold (and to go back to the animation: ReleaseTime)
     private const float PalmThickness = 0.013f, FingerThickness = 0.008f;   // palm / finger bone line to its skin, model units
     private const float SkinTouch = 0.002f;                                  // the hand's own skin this far off the part's
-    private readonly HandSolve[] handSolves = HandSolve.Both(), ghostSolves = HandSolve.Both();   // (the hands being posed, left and right, and with them the set they are - and the ghost's: HandSolve.cs)
+    private readonly HandSolve[] handSolves = HandSolve.Both();   // (the hands being posed, left and right, and with them the set they are: HandSolve.cs)
 
     /// <summary>The palm's facing (PalmOf) - the other way, if that's how you've set it.</summary>
     internal unsafe bool PalmNormal(Body body, hkaPose* pose, int side, out Vector3 normal, out Vector3 fingers, out Vector3 palmCentre) {
@@ -38,14 +40,17 @@ internal sealed unsafe partial class HandPoser(Plugin old, Arms arms, SkinNow sk
         return Arms.PlaceArm(body, pose, side, wrist, hand, elbowWay, swing, keep, touched);
     }
 
-    internal bool handsCheapNow;                 // (the hands being posed right now: a pair's, some way off - without the fine work)
-
     /// <summary>Poses one character's arms and hands onto what they hold. <paramref name="local"/>: yours (the debug
-    /// overlay is drawn for these).</summary>
-    internal unsafe void ApplyHandSet(nint actor, HandHold?[] hands, bool local, List<nint> followed, bool legs = false, bool afterKiss = false) =>
-        ApplyHandSet(actor, hands, local, followed, legs, afterKiss, null, null, 0f);
+    /// overlay is drawn for these). <paramref name="cheap"/>: a pair's, some way off - without the fine work.</summary>
+    internal unsafe void ApplyHandSet(nint actor, HandHold?[] hands, bool local, List<nint> followed, bool legs = false, bool afterKiss = false, bool cheap = false) =>
+        ApplyHandSet(actor, hands, local, followed, legs, afterKiss, cheap, null, null, 0f);
 
-    internal unsafe void ApplyHandSet(nint actor, HandHold?[] hands, bool local, List<nint> followed, bool legs, bool afterKiss,
+    /// <summary>The ghost's hands, put on a pose of its own and taken down in <paramref name="mesh"/>. Asked of the ghost's own HandPoser: what it
+    /// eases is nobody else's.</summary>
+    internal unsafe void PoseGhost(nint actor, HandHold?[] hands, List<nint> followed, hkaPose* pose, GhostMesh mesh, float step) =>
+        ApplyHandSet(actor, hands, false, followed, false, false, false, pose, mesh, step);
+
+    private unsafe void ApplyHandSet(nint actor, HandHold?[] hands, bool local, List<nint> followed, bool legs, bool afterKiss, bool cheap,
         hkaPose* previewPose, GhostMesh? previewMesh, float previewStep) {
         var preview = previewPose != null;
         var pose = preview ? previewPose : Pose(actor, out _);
@@ -59,9 +64,8 @@ internal sealed unsafe partial class HandPoser(Plugin old, Arms arms, SkinNow sk
         // put back what the game had, if it didn't pose the arms again since our last change (a frozen pose)
         var touched = old.SpareSet();
         var starts = old.SpareStarts();
-        var solves = preview ? ghostSolves : handSolves;
-        var set = solves[0].Set;
-        (set.Actor, set.Hands, set.Local, set.AfterKiss, set.Preview, set.Mesh, set.Dt) = (actor, hands, local, afterKiss, preview, previewMesh, dt);
+        var set = handSolves[0].Set;
+        (set.Actor, set.Hands, set.Local, set.Cheap, set.AfterKiss, set.Preview, set.Mesh, set.Dt) = (actor, hands, local, cheap, afterKiss, preview, previewMesh, dt);
         (set.Body, set.RootAt, set.RootTurn, set.RootScale, set.Touched, set.Starts) = (body, rootAt, rootTurn, rootScale, touched, starts);
         set.Pose = pose;
         PrepareBody(set, legs);
@@ -74,7 +78,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Arms arms, SkinNow sk
             old.Phase(ref phase, "set: 1 hold, grip");
             var hold = hands[side];
             if(hold == null) continue;
-            var solve = solves[side];
+            var solve = handSolves[side];
             solve.Empty();
             (solve.Hold, solve.Side, solve.Nth) = (hold, side, nth);
             solve.Contact.Begin(hold);
@@ -404,7 +408,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Arms arms, SkinNow sk
         // Not on the points (as before)
         var seated = solve.Contact.Touching && hold.SurfMesh != null && !hold.Slap && !hold.Pat && !solve.Grip && !solve.LooseGrip && !solve.Fingering && !solve.Met && def.Kind != ZoneKind.Hand;
         if(!seated) (hold.SeatLift, hold.SeatSlope, hold.SeatDepths) = (0, Vector2.Zero, null);
-        else if(!handsCheapNow) old.SeatHand(solve.Contact, hold, body, pose, side, solve.PalmTarget, solve.PalmFace, solve.FingerWay, SafeNormal(-solve.FacePosed, -solve.PalmFace), solve.HandGrow, solve.PalmDepth, solve.Unit, rootScale.Y, dt);
+        else if(!solve.Set.Cheap) old.SeatHand(solve.Contact, hold, body, pose, side, solve.PalmTarget, solve.PalmFace, solve.FingerWay, SafeNormal(-solve.FacePosed, -solve.PalmFace), solve.HandGrow, solve.PalmDepth, solve.Unit, rootScale.Y, dt);
         var (seatLift, seatSlope) = seated ? (hold.SeatLift, hold.SeatSlope) : (0f, Vector2.Zero);
         // (lifted along the facing it's given, not the tilted one)
         (Vector3 Palm, Vector3 Face, Vector3 Fingers) Seated(Vector3 palm, Vector3 face, Vector3 fingers) {

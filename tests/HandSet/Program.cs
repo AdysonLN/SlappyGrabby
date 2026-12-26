@@ -115,7 +115,7 @@ internal static unsafe class Program {
     /// <summary>Which hand is posed first: the left - unless the body turns with the right one's slap.</summary>
     private static void Order() {
         var set = Headless.Kind("HandSet")!;
-        var last = (Headless.Kind("HandPoser") ?? Headless.PluginType).GetMethod("LeftLast", Headless.Any)!;
+        var last = Headless.Kind("HandPoser")!.GetMethod("LeftLast", Headless.Any)!;
         bool LeftLast(int turns, object? left, object? right) {
             var one = Activator.CreateInstance(set, true)!;
             var hands = Array.CreateInstance(Headless.Kind("HandHold")!, 2);
@@ -233,7 +233,7 @@ internal static unsafe class Program {
             Headless.Field(set.GetType(), "Pose")!.SetValue(set, Pointer.Box(ghost, typeof(hkaPose*)));
             Fill(Get(solve, "Contact"), hold, skin);
             Headless.Kind("Contact")!.GetMethod("Touch")!.Invoke(Get(solve, "Contact"), null);
-            h.Call("handPoser.WrapFingers|WrapFingers", solve);
+            h.Call("handPoser.WrapFingers", solve);
             h["inBoneUpdate"] = false;
             if(frame is 4 or 15 or 45) Bones(said, frame);
         }
@@ -292,7 +292,7 @@ internal static unsafe class Program {
     private static void OwnSkin() {
         h = Headless.Start();
         var field = Headless.Field(Headless.Kind("HandSolve")!, "Contact")!;
-        var all = new[] { "handPoser.handSolves", "handPoser.ghostSolves" }.SelectMany(name => ((Array)h.Get(name)!).Cast<object>()).Select(s => field.GetValue(s)!).ToList();
+        var all = new[] { "handPoser.handSolves", "ghostPoser.handSolves" }.SelectMany(name => ((Array)h.Get(name)!).Cast<object>()).Select(s => field.GetValue(s)!).ToList();
         Check("each hand has its own skin round it, the ghost's hands too", all.Distinct().Count() == 4 && all.Select(c => Headless.Field(c.GetType(), "points")!.GetValue(c)).Distinct().Count() == 4);
         var one = all[0];
         int Count() => ((List<Vector3>)Headless.Field(one.GetType(), "points")!.GetValue(one)!).Count;
@@ -334,8 +334,8 @@ internal static unsafe class Program {
             h.Call("BoneUpdate");
             h["lastDt"] = h["lastDtReal"] = 1 / 60f;
             h["inBoneUpdate"] = true;
-            if(name.StartsWith(Ghost)) h.Call("handPoser.ApplyHandSet|ApplyHandSet", people[0].Address, set, true, followed, false, false, Pointer.Box(ghost, typeof(hkaPose*)), Headless.New("GhostMesh"), 1 / 60f);
-            else h.Call("handPoser.ApplyHandSet|ApplyHandSet", people[0].Address, set, true, followed, false, false);
+            if(name.StartsWith(Ghost)) h.Call("ghostPoser.PoseGhost", people[0].Address, set, followed, Pointer.Box(ghost, typeof(hkaPose*)), Headless.New("GhostMesh"), 1 / 60f);
+            else h.Call("handPoser.ApplyHandSet", people[0].Address, set, true, followed, false, false, false);
             h["inBoneUpdate"] = false;
             if(frame is not (4 or 15 or 45)) continue;
             Bones(said, frame);
