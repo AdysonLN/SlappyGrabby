@@ -77,6 +77,7 @@
   SyncPair
   ToyRoute
   UndressPiece
+  WarmList
   WhenLogging
   WrittenFiles
   ZoneDef
@@ -101,6 +102,7 @@
   Strokes
 3 Body:
   ArmNeeds
+  Arms
   AudioSessions
   Body
   BodyKind
@@ -189,22 +191,12 @@
   Written
   WrittenOn
 3 Body, not yet:
-  ArmCores.cs
-  ArmHold.cs
-  ArmLife.cs
-  ArmMeet.cs
-  ArmPoses.cs
-  ArmPreview.cs
-  ArmTold.cs
   Bodies.cs
-  HandGrasp.cs
   JointLimits.cs
   LooseChains.cs
-  PosedArm.cs
   SkinPoints.cs
   SkinSurfaceGame.cs
   SkinTrack.cs
-  StickArm.cs
 4 Features:
   Access
   ActionWatch
@@ -264,6 +256,7 @@
   HairFile
   HairStrands
   Hand
+  HandLife
   HandPlace
   HandPlaceArm
   HandWay
@@ -392,6 +385,7 @@
 4 Features, not yet:
   Actors.cs
   AnimSync.cs
+  ArmAnswers.cs
   Balloon.cs
   BellyBone.cs
   BellyFill.cs

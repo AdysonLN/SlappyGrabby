@@ -80,7 +80,7 @@ public sealed partial class Plugin {
         RequestSkin(partner);
         RequestSurface(partner);
         // (their body and the two of you made ready for the rebuilt arm - UpdateArmBody: else it'd be left off)
-        if(MeasuredFor(partner) is not { } m || !ArmReadyFor(me, partner) || Skin(partner) is not { } cloud ||
+        if(MeasuredFor(partner) is not { } m || !arms.ArmReadyFor(me, partner) || Skin(partner) is not { } cloud ||
            !Root(partner, out var theirAt, out var theirTurn, out var theirScale) || !Root(me, out var myAt, out var myTurn, out var myScale)) return;
         // (their left and right one's skin points; each of your hands to the one nearer its shoulder, both as posed now - the
         // body's turn says nothing in a paired animation, which faces you in the bones)

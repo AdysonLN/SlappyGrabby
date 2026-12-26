@@ -8,7 +8,7 @@ namespace GrabbySlappy;
 // round you, how high it is and how long the stick is, where the hand and the elbow go so that the stick runs square out
 // of the fist with the wrist near straight, the forearm not wrung, the arm and the stick clear of the body, the
 // elbow well bent and the upper arm hanging - and as easy a stance as that leaves. A hand put anywhere else had to hook round to the stick, past what a wrist does.
-public sealed partial class Plugin {
+internal sealed partial class Arms {
     private const int StickArmTurns = 18, StickArmHeights = 7;   // (every 15 degrees from -120 (+: the hand's own side); every 25 from -75)
     private static readonly float[] StickArmLengths = { .2f, .6f, 1.2f };
     // (each: the grip's way from the shoulder - round to its own side, up - and how far in arm's lengths; the elbow swung out)

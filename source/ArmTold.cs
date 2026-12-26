@@ -20,7 +20,7 @@ namespace GrabbySlappy;
 //  - here it's put on the bones as it is - no mesh, no surface, no landing: a crowd's arms cost next to nothing. The way there
 //    and back is round their trunk;
 //  - every number is checked, and what comes out has to be an arm: else theirs is left as animated.
-public sealed partial class Plugin {
+internal sealed partial class Arms {
     /// <summary>An arm as it's told, rounded as it's sent. Never changed: another one is another arm.</summary>
     internal sealed class ToldArm(float[] numbers) {
         /// <summary>Goes this way, but no arm holds the hand there now.</summary>
@@ -89,7 +89,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Someone whose arms are told: their bones, and where each arm is.</summary>
-    internal sealed class ToldPerson {
+    private sealed class ToldPerson {
         public required Rig Rig;
         public required Task<(ArmBody Body, ToldSide[] Sides)> Making;
         public int Frame;
@@ -103,7 +103,7 @@ public sealed partial class Plugin {
         }
     }
 
-    internal sealed class ToldSide(ArmRig rig) : ArmMoves(rig) {
+    private sealed class ToldSide(ArmRig rig) : ArmMoves(rig) {
         public readonly GraspTube Tube = new(MeasuredRingsMost + 2);   // (a told grasp's shaft, as measured here: HandGrasp.cs)
         public HandHold? Hold;
         public ToldArm? Told;          // what it goes by...
@@ -266,7 +266,7 @@ public sealed partial class Plugin {
         return person.Making.IsCompletedSuccessfully ? person.Making.Result : null;
     }
 
-    internal static Task<(ArmBody Body, ToldSide[] Sides)> MakeToldBody(Bone[] bones, nint skeleton) => Background.Run("told arm's body", _ => {
+    private static Task<(ArmBody Body, ToldSide[] Sides)> MakeToldBody(Bone[] bones, nint skeleton) => Background.Run("told arm's body", _ => {
         var data = new BodyData(bones, [], [], [], []);
         ArmRig[] rigs = [new(data, true), new(data, false)];
         var body = new ArmBody {
@@ -440,9 +440,9 @@ public sealed partial class Plugin {
     /// <summary>...only on the way back up.</summary>
     internal bool ToldLeansBack(nint actor) => ToldLeant(actor) && toldPeople[actor].Trunk.Returning;
 
-    internal static float Apart(Quaternion a, Quaternion b) => 2 * MathF.Acos(MathF.Min(1, MathF.Abs(Quaternion.Dot(a, b)))) * 180 / MathF.PI;
+    private static float Apart(Quaternion a, Quaternion b) => 2 * MathF.Acos(MathF.Min(1, MathF.Abs(Quaternion.Dot(a, b)))) * 180 / MathF.PI;
 
-    internal static float FingersApart(in Grip a, in Grip b) {
+    private static float FingersApart(in Grip a, in Grip b) {
         var most = 0f;
         for(var i = 0; i < 5; i++) most = MathF.Max(most, MathF.Max(MathF.Abs(a[i].X - b[i].X), MathF.Abs(a[i].Y - b[i].Y)));
         return most;

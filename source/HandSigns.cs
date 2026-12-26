@@ -636,6 +636,11 @@ public sealed partial class Plugin {
 
     internal void BuiltInSigns() => signShapes = new Dictionary<string, float[]>(BuiltInSignShapes);
 
+
+    /// <summary>How much of that a sign has: none that touches something - a finger on the lips, a hand in a pair's, arms crossed.</summary>
+    internal static float SignLoose(SignArm arm, bool onPhone, bool touches) =>
+        onPhone || touches || arm.Choice.Duo != null || arm.Choice.Kind == Gesture.CrossedArms || SuggestiveSign(arm.Choice.Kind) || AtFace(arm.Choice.Kind) ? 0 :
+        (PairedSign(arm.Choice.Kind) ? .7f : 1) * (arm.Choice.Animate ? .5f : 1);
 }
 
 /// <summary>Where a sign's held (the flex: Side - out along the upper arm, Up - up along the forearm, Dist - forward).</summary>

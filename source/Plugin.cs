@@ -59,7 +59,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     internal readonly CharacterStatus characterStatus;
     internal readonly Scene scene;
     private readonly SkinNow skinNow;
-    private readonly ArmNeeds needs;
+    private readonly Arms arms;
     private readonly RenderOrder renderOrder;
     private readonly SoundEngine sounds;
     private readonly PairSounds pairSounds;
@@ -89,7 +89,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         crouching = new Crouching(new(() => SelfActor()?.Address ?? 0, () => actorsShown, who => RemoteFor(who)?.Crouch ?? 0f), LegsByHand, () => clock.Elapsed.TotalSeconds);
         unsafe { skinNow = new SkinNow(new() { Crouched = crouching.Shifts, CrouchedHung = crouching.Hung, PhoneDrawn = PhoneDrawn, PhoneHung = PhoneHungShift }); }
         dpsSpeeds = new DpsSpeeds(scene, remotes, RemoteFor, StyleFor, AnimByOther);
-        needs = new() { Free = ArmFree, MayLean = ArmMayLean, Kissing = kissWeight.ContainsKey, Holding = ArmsHolding, Riding = SelfRiding };
+        arms = new Arms(new() { Free = ArmFree, MayLean = ArmMayLean, Kissing = kissWeight.ContainsKey, Holding = ArmsHolding, Riding = SelfRiding }, skinNow);
         renderOrder = new RenderOrder(OnRender);
         sounds = new SoundEngine(() => clock.Elapsed.TotalSeconds, new SoundClips(() => clock.Elapsed.TotalSeconds, SoundClips.ReadClip, Sounds.ClipBad), AudioSessions.WhereTo,
             (what, ex) => Log.Warning($"[sound] {new OurText(what)}: {ex}"), SoundOutput.LowDelay, SoundOutput.Plain) { Last = ears.Behind };

@@ -8,8 +8,8 @@ namespace GrabbySlappy;
 // reaching across yourself to the other side (breast, waist, cheek). Each: the way from the shoulder to the wrist and the
 // elbow's way round that line (model space: X your left, Y up, Z forward; the left arm - the right one mirrored).
 // The nearest examples to where the hand is going give the elbow - round the other body, not through it.
-public sealed partial class Plugin {
-    internal sealed record ArmExample(string Name, bool Self, Vector3 Reach, Vector3 Pole);
+internal sealed partial class Arms {
+    private sealed record ArmExample(string Name, bool Self, Vector3 Reach, Vector3 Pole);
 
     private static readonly ArmExample[] ArmExamples = {
         new("from behind, hands on the breasts", false, new(0.038f, -0.261f, 0.755f), new(0.821f, -0.525f, -0.224f)),

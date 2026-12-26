@@ -71,8 +71,6 @@ public sealed partial class Plugin {
 
     // (how much her pussy opens round two fingers: as a DPS's weight - HoleOpen.cs; at most half way)
     private const float FingerOpen = 0.5f;
-    // (the middle fingertip this near where the hand's shape puts it (metres): in her)
-    private const float FingerInWithin = 0.02f;
 
     /// <summary>A fingering hand, a left one, in her j_kosi's frame - centimetres, hers (x down her legs, -y her front, z her
     /// left): the wrist, the middle finger's knuckle, middle and last joints and tip; Forward the wrist to the knuckle, Palm

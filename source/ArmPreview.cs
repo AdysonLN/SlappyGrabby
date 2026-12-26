@@ -19,9 +19,9 @@ namespace GrabbySlappy;
 //    out - so they're never used by two;
 //  - an ArmSearch goes to the background whole, with copies of the poses, and is only read from then on (Seen and Taken: the
 //    bone update's alone). What it found comes back as its task's result.
-public sealed partial class Plugin {
+internal sealed partial class Arms {
     /// <summary>What the preview needs for hands on one person's skin.</summary>
-    internal sealed class ArmLook(ArmScene of) {
+    private sealed class ArmLook(ArmScene of) {
         public readonly ArmScene Of = of;                  // the live hands' (never touched: only to know it's still the one there)
         public readonly ArmBody Mine = of.Mine.Apart();
         public readonly ArmBody? Theirs = of.Theirs?.Apart();
@@ -65,7 +65,7 @@ public sealed partial class Plugin {
 
     /// <summary>An arm looked for: for whose skin and which hand, where on it (at rest: it's the same spot however they move)
     /// and where that was, what's asked. All in metres round your root, turned as you are.</summary>
-    internal sealed class ArmSearch(ArmLook look, int side, Vector3 rest, Vector3 contact, PoseInput[] poses, Ape.ArmAsk ask, Part[] own, float reach, ArmFound? from) {
+    private sealed class ArmSearch(ArmLook look, int side, Vector3 rest, Vector3 contact, PoseInput[] poses, Ape.ArmAsk ask, Part[] own, float reach, ArmFound? from) {
         public readonly ArmLook Look = look;
         public readonly int Side = side;
         public readonly Vector3 Rest = rest, Contact = contact;
@@ -84,13 +84,14 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Held: the arm, and where to begin with it. Else no arm holds it there.</summary>
-    internal sealed class ArmFound(bool held, ArmTold arm, ArmStart? start) {
+    private sealed class ArmFound(bool held, ArmTold arm, ArmStart? start) {
         public readonly bool Held = held;
         public readonly ArmTold Arm = arm;
         public readonly ArmStart? Start = start;
         public readonly long At = Environment.TickCount64;   // (when the search was through, not when it was asked for)
     }
 
+    internal const float PreviewSameSpot = 0.008f;   // (m: the mouse as good as still - as Near has it)
     private readonly ArmLook?[] armLooks = new ArmLook?[2];   // your own skin, and the one of the others the mouse was on last
     private ArmSearch? armAsked, armSeen;      // the newest search; the last one that found something out: what the ghost goes by
     private Task armSearching = Task.CompletedTask;
@@ -144,7 +145,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Where on the skin at rest a hold is.</summary>
-    internal static Vector3? RestSpot(HandHold hold) =>
+    private static Vector3? RestSpot(HandHold hold) =>
         hold.SurfMesh is { } mesh && (uint)hold.SurfTri < (uint)mesh.TriCount ? mesh.RestAt(hold.SurfTri, hold.SurfBary)
             : hold.ClickedCloud is { } cloud && (uint)hold.ClickedVertex < (uint)cloud.Vertices.Count ? cloud.Vertices[hold.ClickedVertex].Rest : null;
 

@@ -35,7 +35,8 @@ internal static class Wire {
         yield return ("hand.skin", h => Hands(h, ("Actor", Pal.Address), ("Zone", Zone("Skin"))));
         yield return ("hand.told", h => {
             Hands(h, ("Actor", Pal.Address), ("Zone", Zone("Breasts")), ("Told", Told("ToldArm")), ("Meet", new Vector3(.1f, .2f, -.05f)), ("Grasp", true), ("GraspTold", Told("ToldGrasp")));
-            if(h.Get("armTrunk") is { } trunk && Headless.Field(trunk.GetType(), "To") is { } to) to.SetValue(trunk, Activator.CreateInstance(to.FieldType, 6f, -12f, 3f));
+            var arms = h.Get("arms|armTrunk");
+            if((arms != null && Headless.Field(arms.GetType(), "armTrunk") is { } its ? its.GetValue(arms) : arms) is { } trunk && Headless.Field(trunk.GetType(), "To") is { } to) to.SetValue(trunk, Activator.CreateInstance(to.FieldType, 6f, -12f, 3f));
         });
         // ---- leashes, and going along with someone
         yield return ("leash", h => {
@@ -215,7 +216,7 @@ internal static class Wire {
         var here = fields.Where(f => Headless.Field(Headless.Dll.GetType("GrabbySlappy.Plugin+HandHold")!, f.Item1) != null).ToArray();   // (upstream's has no told arm)
         h.Put("handsOwn|hands", Headless.New("HandHold", [("Side", 0), .. here]), Headless.New("HandHold", ("Side", 1), ("Actor", Other.Address), ("Zone", Zone("Hand"))));
     }
-    private static object? Told(string type) => Headless.Dll.GetType("GrabbySlappy.Plugin+" + type) is not { } of ? null
+    private static object? Told(string type) => Headless.Kind(type) is not { } of ? null
         : of.GetConstructors(Headless.Any).First(c => !c.IsStatic && c.GetParameters() is [{ ParameterType: var p }] && p == typeof(float[])).Invoke([Enumerable.Range(0, 23).Select(i => type == "ToldArm" && i == 9 || type == "ToldGrasp" && i is 5 or 19 ? 1 : type == "ToldArm" ? i is >= 6 and < 9 ? 0 : i / 32f : i is >= 16 and < 19 ? 0 : i / 200f).ToArray()]);
     private static object Spot(int n) => Headless.New("DpsHole", ("Set", true), ("At", new Vector3(n, 90, 2)), ("Way", Vector3.UnitZ), ("InOut", .5f), ("Tilt", 3f), ("Turn", -4f), ("Inside", new Vector3(0, 1, n)), ("MidAlong", .5f), ("Mid", Vector3.UnitY), ("StartBy", new Vector3(0, n * .5f, 0)));
     private static object[] Pair(Headless _, string __, params object[] of) => of;

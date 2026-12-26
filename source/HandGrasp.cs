@@ -19,9 +19,9 @@ namespace GrabbySlappy;
 //  - settled once it's held, or refused (the plain way then, for the rest of the hold); the bodies are waited for a moment;
 //  - the shaft stands for itself as a tube: its own mesh is left out of the questions (BodyData.Shaft);
 //  - the pairs are told the choices (GraspTold), and make the hand again on their own measure of the shaft or the opening.
-public sealed partial class Plugin {
+internal sealed partial class Arms {
     /// <summary>One hand of yours held this way.</summary>
-    internal sealed class GraspHand(ArmScene scene, int side) {
+    private sealed class GraspHand(ArmScene scene, int side) {
         public ArmScene Scene = scene;
         public readonly ArmGrasp Grasp = new(scene.Mine.Rigs[side]);
         public readonly ArmPath Way = new(scene.Mine.Rigs[side]);
@@ -36,16 +36,11 @@ public sealed partial class Plugin {
 
     private readonly GraspHand?[] graspHands = new GraspHand?[2];
     private const float GraspWait = 2f;                              // seconds the bodies are waited for before it goes the plain way
-    private const float GraspRubDepth = 0.005f, GraspInDepth = 0.027f;   // m past the entry, her size: rubbing her, and in - the finger's own stroke, the hand stays
+    // (the middle fingertip this near where the hand's shape puts it (metres): in her)
+    internal const float FingerInWithin = 0.02f;
+    internal const float GraspRubDepth = 0.005f, GraspInDepth = 0.027f;   // m past the entry, her size: rubbing her, and in - the finger's own stroke, the hand stays
     private const float GraspLostFor = 0.5f;                         // seconds a held arm that can't follow keeps its last pose before it goes the plain way
     private const int GraspFingers = 0b10;                           // the middle finger in, as the old pose has it
-
-    /// <summary>Whether this hold of yours may go by the grasp this frame: the settings, a stroking grip or fingering, nothing the
-    /// plain way alone knows. Settled false once it's been refused.</summary>
-    private bool GraspFor(HandHold hold, nint actor, bool afterKiss, bool grip, bool fingering) =>
-        hold.Grasp != false && config.MeasuredSpots && !afterKiss && !Client.IsGPosing && !hold.Test && !hold.Slap && !hold.Pat &&
-        (grip && hold.Stroking && !hold.Finger && testToy.ShaftOf(hold.Actor) == null || fingering && hold.FingerHole is { } hole && MeasuredSpots.LeftAlone(hole, hold.FingerWhich)) &&
-        !LalaOnly(actor) && !LalaOnly(hold.Actor);
 
     /// <summary>A pair's hand DPS to be made from the grasp they told.</summary>
     internal static bool GoesToldGrasp(HandHold hold, nint actor, bool afterKiss, bool grip, bool fingering) =>

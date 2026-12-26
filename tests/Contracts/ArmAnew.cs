@@ -42,7 +42,7 @@ internal static class ArmAnew {
         var rest = body.Bones.ToArray().Select(b => b.Reference).ToArray();
         var rigs = new ArmRig[] { new(body, true), new(body, false) };
         var made = Headless.New("ArmBody", ("Data", body), ("Main", rest.Length), ("Rigs", rigs), ("Rest", rest), ("Model", rest.Clone()), ("Spine", new Spine(body)), ("Hung", rest.Select(_ => -1).ToArray()));
-        var scene = Activator.CreateInstance(Headless.Dll.GetType("GrabbySlappy.Plugin+ArmScene", true)!, Headless.Any, null, [made, (nint)0, null], null)!;
+        var scene = Activator.CreateInstance(Headless.Kind("ArmScene")!, Headless.Any, null, [made, (nint)0, null], null)!;
         var work = Do(scene, "Work", Side)!;
         ArmTold? last = null;
         var shown = false;
@@ -77,7 +77,7 @@ internal static class ArmAnew {
             var (off, spot) = (Vector3.Normalize(Vector3.TransformNormal(at.Off, back)), Vector3.Transform(at.At + Vector3.Normalize(at.Off) * 0.2f, back));
             for(var n = 0; n < 60 && skin.Query(Sweep.Ball(spot, 0.001f), own).Gap is > 0.0005f and var gap; n++) spot -= off * gap;
             // (no time given while an arm's looked for: that would be as far as it gets by the clock)
-            var question = Activator.CreateInstance(Headless.Dll.GetType("GrabbySlappy.Plugin+ArmQuestion", true)!)!;
+            var question = Activator.CreateInstance(Headless.Kind("ArmQuestion")!)!;
             foreach(var (name, value) in new (string, object)[] { ("Holds", true), ("Ask", new ArmAsk(spot, off, Vector3.Normalize(at.Fingers))), ("Reach", 0.05f), ("Own", own), ("Shows", shown), ("Seconds", shown ? 1 / 60f : 0f) }) Headless.Set(question, name, value);
             Do(work, "Read", input, null);
             Do(work, "Ask", question);

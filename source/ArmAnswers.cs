@@ -1,0 +1,59 @@
+using System;
+using System.Collections.Generic;
+
+namespace GrabbySlappy;
+
+// What the arms (Arms, ArmHold.cs) don't know themselves, and are told: whose bodies to have ready, and what else has hold of somebody (ArmNeeds).
+public sealed partial class Plugin {
+    private readonly List<(nint Who, bool Skin)> armBodiesWanted = new();   // (made anew every frame)
+
+    /// <summary>(Every frame, UI) the arms' bodies.</summary>
+    private void UpdateArmBody() {
+        var me = Client.IsGPosing ? 0 : Objects.LocalPlayer?.Address ?? 0;
+        armBodiesWanted.Clear();
+        if(me != 0) WantArmBodies(me);
+        arms.UpdateArmBodies(me, armBodiesWanted, lastPick is { } pick && (DateTime.UtcNow - lastPickAt).TotalMilliseconds < ArmPointIdle ? pick.Actor : 0);
+    }
+
+    private void WantArmBodies(nint me) {
+        // (one taken before they were ready goes the plain way to its end: made all the same, the next click has them)
+        foreach(var hold in hands)
+            if(hold is { Releasing: false } && (hold.NewArm != false || ZoneDef.All[hold.Zone].Kind == ZoneKind.Skin) && hold.Actor != me) armBodiesWanted.Add((hold.Actor, false));
+        // (a hand DPS on them that may go by its grasp - HandGrasp.cs: their skin too, it's what the arm keeps out of)
+        if(config.MeasuredSpots)
+            foreach(var hold in hands)
+                if(hold is { Releasing: false, Grasp: not false } && (hold.Stroking || hold.Finger) && hold.Actor != me) armBodiesWanted.Add((hold.Actor, true));
+        // (who your hands rest on in a DPS - DpsRestHands.cs: ready before it starts, from the line-up on)
+        if(!DpsRestWanted) return;
+        var resting = DpsRestPartner(me);
+        if(resting == 0 && lineUps.Partner is var lining and not 0 && ObjectAlive(lining)) resting = lining;
+        if(resting != 0 && resting != me) armBodiesWanted.Add((resting, true));
+    }
+
+    /// <summary>A pair's hands are on something, or somebody's have hold of theirs.</summary>
+    private bool ArmsHolding(nint actor) => RemoteFor(actor)?.Hands is { } theirs && (theirs[0] != null || theirs[1] != null) ||
+        partners.TryGetValue(actor, out var held) && (held[0] != null || held[1] != null);
+
+    /// <summary>Whether nothing else poses this arm: only then it's this one's to move.</summary>
+    private bool ArmFree(nint actor, int side) {
+        if(Client.IsGPosing || phoneWeight.ContainsKey(actor) || kissWeight.ContainsKey(actor) || carryPosed.Contains(actor) || carryCarriers.Contains(actor) || BalloonDangles(actor) ||
+           signWeight.ContainsKey(actor) || signArms.ContainsKey((actor, side)) || partners.TryGetValue(actor, out var held) && held[side] != null ||
+           cuffs.ContainsKey(actor) || carryWeight.ContainsKey(actor) || leashFistPosed.ContainsKey((actor, side)) || frontArmWeight.GetValueOrDefault(actor) > 0) return false;
+        if(SelfActor()?.Address == actor ? FightActive || hands[side] != null : RemoteFor(actor)?.Fight is { } fight && (fight.In || fight.Down)) return false;
+        if(scene.Dps.Has(actor)) return false;
+        foreach(var t in toyboxNow) if(t.Actor == actor && t.Toy.Side == side) return false;
+        // (something in that hand, or it lies on a table, a wall: that's where it stays)
+        return !(rpArms.TryGetValue((actor, side), out var carries) && carries.Weight > 0) && (LeanArms(actor) >> side & 1) == 0;
+    }
+
+    /// <summary>Whether you may lean for a hand: as HandsTwist asks for it.</summary>
+    private bool ArmMayLean(nint actor) => config.GrabTwist && !carryPosed.Contains(actor) && !carryCarriers.Contains(actor) && !kissWeight.ContainsKey(actor) &&
+        !(hands[0] is { Stroking: true, Releasing: false } || hands[1] is { Stroking: true, Releasing: false });
+
+    /// <summary>Whether this hold of yours may go by the grasp this frame: the settings, a stroking grip or fingering, nothing the
+    /// plain way alone knows. Settled false once it's been refused.</summary>
+    private bool GraspFor(HandHold hold, nint actor, bool afterKiss, bool grip, bool fingering) =>
+        hold.Grasp != false && config.MeasuredSpots && !afterKiss && !Client.IsGPosing && !hold.Test && !hold.Slap && !hold.Pat &&
+        (grip && hold.Stroking && !hold.Finger && testToy.ShaftOf(hold.Actor) == null || fingering && hold.FingerHole is { } hole && MeasuredSpots.LeftAlone(hole, hold.FingerWhich)) &&
+        !LalaOnly(actor) && !LalaOnly(hold.Actor);
+}

@@ -11,7 +11,7 @@ namespace GrabbySlappy;
 // Arms and legs posed by APE (Ape/Posing): the arm for a hand that's put somewhere - a sign, a toy, a prop, the phone, a hold
 // of anything that isn't skin (Hands.cs) - and a limb bent to a spot. What's worked out is all APE's; here the live pose's
 // bones are only read and turned. (A hand on the skin: ArmHold.cs, APE's too - one it doesn't take is placed by this.)
-public sealed partial class Plugin {
+internal sealed partial class Arms {
     /// <summary>What an arm for a put hand keeps from frame to frame: left alone for a while, it starts afresh.</summary>
     internal sealed class PutArm {
         public readonly ArmPlaceState State = new();
@@ -44,6 +44,8 @@ public sealed partial class Plugin {
         return body.Arms[side];
     }
 
+    internal const float ArmBoneMost = 2f;   // (longer than this, an arm bone was read wrong)
+
     /// <summary>The arm as the pose has it (model space), and its collarbone's turn.</summary>
     internal static unsafe bool ReadArm(hkaPose* pose, ArmBones arm, out ArmTurns turns, out Quaternion collar) {
         turns = default;
@@ -75,15 +77,6 @@ public sealed partial class Plugin {
         return true;
     }
 
-    /// <summary>The arm to a hand that's put somewhere (model space): the wrist there, the fingers and the palm those ways, the elbow
-    /// toward <paramref name="elbowWay"/> - and swung out from there by <paramref name="swing"/> (radians), as far as the shoulder and the
-    /// wrist stay natural. Given back: the swing it really has, and how far it could go in and out.</summary>
-    private unsafe (float Swing, Vector2 Room) PlaceArm(Body body, hkaPose* pose, int side, Vector3 wrist, Vector3 fingersWay, Vector3 palmWay, Vector3 elbowWay, float swing, PutArm keep, HashSet<int> touched) {
-        if(!Read(pose, BoneIndex(body, pose, $"j_te_{SideName[side]}"), out _, out var hand)) return default;
-        if(PalmNormal(body, pose, side, out var palm, out var fingers, out _) && TurnFrame(fingers, palm, fingersWay, palmWay) is var turn && float.IsFinite(turn.LengthSquared())) hand = Quaternion.Normalize(turn * hand);
-        return PlaceArm(body, pose, side, wrist, hand, elbowWay, swing, keep, touched);
-    }
-
     /// <summary>...the hand turned so (model space).</summary>
     internal static unsafe (float Swing, Vector2 Room) PlaceArm(Body body, hkaPose* pose, int side, Vector3 wrist, Quaternion hand, Vector3 elbowWay, float swing, PutArm keep, HashSet<int> touched) {
         keep.Placed = false;
@@ -95,6 +88,17 @@ public sealed partial class Plugin {
         var placed = ArmPlacer.Solve(arm, HangOf(now, collar), new ArmAsked(wrist, hand, elbowWay, swing / rad), keep.State, seconds);
         keep.Placed = WriteArm(body, pose, arm, placed, touched);
         return !keep.Placed ? default : (placed.Swing * rad, new Vector2(placed.Room.In, placed.Room.Out) * rad);
+    }
+
+    /// <summary>An arm as posed (model space), and its elbow's way off the line from the shoulder to the wrist (the chest's frame).
+    /// How far the elbow's swung by hand (radians, outward) and how far in and out it could be - an arm that's held to that.</summary>
+    internal readonly record struct ArmJoints(Vector3 Shoulder, Vector3 Elbow, Vector3 Wrist, Vector3 Way, int Frame, float Swing, Vector2? Room);
+
+    internal static unsafe ArmJoints ArmJointsOf(hkaPose* pose, int upper, int fore, int hand, Quaternion heading, (float Swing, Vector2 Room)? swung = null) {
+        if(!Read(pose, upper, out var a, out _) || !Read(pose, fore, out var b, out _) || !Read(pose, hand, out var c, out _)) return default;
+        var dir = SafeNormal(c - a, Vector3.UnitZ);
+        var off = b - a;
+        return new ArmJoints(a, b, c, Vector3.Transform(SafeNormal(off - dir * Vector3.Dot(off, dir), -Vector3.UnitY), Quaternion.Inverse(heading)), renderFrame, swung?.Swing ?? 0, swung?.Room);
     }
 
     /// <summary>The arm bent from where it is to a spot, its elbow toward <paramref name="elbowWay"/>: the hand stays on the forearm as it is,
@@ -119,10 +123,10 @@ public sealed partial class Plugin {
         new(now.Chest, collar, now.Shoulder, Vector3.Distance(now.Shoulder, now.Elbow), Vector3.Distance(now.Elbow, now.Wrist));
 
     /// <summary>Every turn of a worked out arm is a number: with one that isn't, none of it gets to the bones.</summary>
-    internal static bool ArmSound(in PlacedArm placed) => float.IsFinite(placed.Arm.Upper.LengthSquared() + placed.Arm.Fore.LengthSquared() + placed.Arm.Hand.LengthSquared() +
+    private static bool ArmSound(in PlacedArm placed) => float.IsFinite(placed.Arm.Upper.LengthSquared() + placed.Arm.Fore.LengthSquared() + placed.Arm.Hand.LengthSquared() +
         placed.ShoulderHelper.LengthSquared() + placed.ElbowHelper.LengthSquared() + placed.WristHelper.LengthSquared());
 
-    internal static unsafe bool WriteArm(Body body, hkaPose* pose, ArmBones arm, in PlacedArm placed, HashSet<int> touched) {
+    private static unsafe bool WriteArm(Body body, hkaPose* pose, ArmBones arm, in PlacedArm placed, HashSet<int> touched) {
         if(!placed.Found || !ArmSound(placed)) return false;   // (a number gone wrong: the arm as it is)
         TurnTo(body, pose, arm.Upper, placed.Arm.Upper, touched);
         TurnTo(body, pose, arm.Fore, placed.Arm.Fore, touched);

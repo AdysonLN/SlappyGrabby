@@ -1263,4 +1263,40 @@ public sealed partial class Plugin {
         }
         press = null;
     }
+
+    // ---- the drag of a hand on yourself
+
+    private (HandHold? Hold, SkinCloud? Cloud, int Vertex, Vector2 Mouse, Vector2 Off, bool Met) metDrag;   // the spot it was last sent to: with the mouse where, and how far (px) that was from the spot; and whether an arm has come out from under the mouse since the drag began
+    private Vector2 metMouse, metPick, metPicked;   // this frame's: the mouse, and where the skin's picked for it; and where the mouse was as it was last picked (lastPickMouse)
+
+    /// <summary>Where the skin's picked for the mouse: right there - but with your other arm come to meet the hand, from the spot on it
+    /// as it's drawn, on by what the mouse has moved since. So to the end of the drag, off that arm too: back at the mouse, the hand would jump.</summary>
+    private Vector2 MeetMouse(Vector2 mouse) {
+        metMouse = metPick = mouse;
+        var hold = press is { Grabbing: true, Touch: { Releasing: false, OwnBody: true, NewArm: true } touch } ? touch
+            : slideDown && metDrag.Hold is { Releasing: false } moved && (hands[0] == moved || hands[1] == moved) ? moved : null;
+        if(hold == null) { metDrag = default; return mouse; }
+        if(metDrag.Hold != hold) {
+            metDrag = default;
+            MeetChose(hold, hold.ClickedCloud, hold.ClickedVertex, mouse, mouse);
+            return mouse;
+        }
+        metDrag.Met |= hold.Meet != default;
+        // (dressed anew: sent to the same spot of the new skin - with the mouse still nothing else sends it)
+        var cloud = Skin(hold.Actor);
+        if(cloud != null && cloud != metDrag.Cloud && metDrag.Cloud is { } was && (uint)metDrag.Vertex < (uint)was.Vertices.Count &&
+           SkinNearest(cloud, was.Vertices[metDrag.Vertex].Rest, was.Vertices[metDrag.Vertex].RestNormal) is >= 0 and var same) {
+            (metDrag.Cloud, metDrag.Vertex) = (cloud, same);
+            (hold.SlideHit, hold.SlideTo, hold.SlideCloud) = (default, same, cloud);
+        }
+        if(metDrag.Met && cloud == metDrag.Cloud && SkinTarget(hold.Actor, metDrag.Vertex, out var at)) metPick = at.Screen + metDrag.Off + mouse - metDrag.Mouse;
+        return metPick;
+    }
+
+    /// <summary>The hand's been sent to that spot: picked with the mouse there, at <paramref name="pick"/>.</summary>
+    private void MeetChose(HandHold hold, SkinCloud? cloud, int vertex, Vector2 mouse, Vector2 pick) =>
+        metDrag = (hold, cloud, vertex, mouse, SkinTarget(hold.Actor, vertex, out var at) ? pick - at.Screen : default, metDrag.Met && metDrag.Hold == hold);
+
+    /// <summary>The mouse hasn't moved since: what's under it now came there by itself (this arm gone out from under it), and the hand stays.</summary>
+    private bool MeetStill(HandHold hold) => metDrag.Hold == hold && Vector2.Distance(metMouse, metDrag.Mouse) < 2 * UiScale;
 }

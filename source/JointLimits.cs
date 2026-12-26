@@ -51,7 +51,6 @@ public sealed partial class Plugin {
         near = MathF.Min(ElbowNearest(upper, fore), far);
         return true;
     }
-    private const float ArmBoneMost = 2f;   // (longer than this, an arm bone was read wrong)
 
     /// <summary>The nearest a wrist may come to its shoulder: the elbow folded no further than the game's own arms ever
     /// fold it (138 degrees) and a little.</summary>

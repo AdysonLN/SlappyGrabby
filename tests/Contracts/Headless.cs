@@ -195,9 +195,12 @@ internal sealed class Headless {
         kept.SetValue(scene, of.Invoke(null, [kept.GetValue(scene), fit]));
     }
 
-    /// <summary>One of the plugin's own types, made without the game, with these fields.</summary>
+    /// <summary>One of the plugin's own types, whichever class it's in by now.</summary>
+    public static Type? Kind(string type) => Dll.GetType("GrabbySlappy." + type) ?? Dll.GetType("GrabbySlappy.Plugin+" + type) ?? Dll.GetType("GrabbySlappy.Arms+" + type);
+
+    /// <summary>...made without the game, with these fields.</summary>
     public static object New(string type, params (string Name, object? Value)[] fields) {
-        var of = Dll.GetType("GrabbySlappy." + type) ?? Dll.GetType("GrabbySlappy.Plugin+" + type, true)!;
+        var of = Kind(type) ?? throw new TypeLoadException(type);
         object made;
         try { made = Activator.CreateInstance(of, true)!; }
         catch(MissingMethodException) {   // (a record: by its longest constructor, each value by its name)

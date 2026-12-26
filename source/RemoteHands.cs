@@ -407,7 +407,7 @@ public sealed partial class Plugin {
         text.Append(TouchState());
         if(config.HairOff) text.Append(",\"nh\":1");
         if(!config.GrabTwist) text.Append(",\"gtw\":0");   // ("gtw": "gt" is Grab Tits' too - sent after this, it was the one read)
-        text.Append(ArmLeanState(hands));
+        text.Append(arms.ArmLeanState(hands));
         text.Append(HoldNudgeState());
         text.Append(HoldChainState());   // (your hair: not to be grabbed)
         text.Append(DuoPacket());
@@ -778,17 +778,6 @@ public sealed partial class Plugin {
 
     internal static float Num(JsonElement e, string name, float fallback) =>
         e.TryGetProperty(name, out var v) && Finite(v) is { } f ? f : fallback;
-
-    /// <summary>A number from a pair, if it's one and finite (not NaN / infinite / out of float's range).</summary>
-    internal static float? Finite(JsonElement v) =>
-        v.ValueKind == JsonValueKind.Number && v.NumSingle(out var f) && float.IsFinite(f) ? f : null;
-
-    /// <summary>Three numbers from a pair's array (from index <paramref name="at"/>, the array <paramref name="length"/>
-    /// long) - all finite, or none.</summary>
-    internal static Vector3? Vec(JsonElement a, int at, int length) {
-        if(a.ValueKind != JsonValueKind.Array || a.GetArrayLength() != length || at + 3 > length) return null;
-        return Finite(a[at]) is { } x && Finite(a[at + 1]) is { } y && Finite(a[at + 2]) is { } z ? new Vector3(x, y, z) : null;
-    }
 
     /// <summary>A pair left, unpaired or went elsewhere: their hands let go.</summary>
     private void DropRemote(string uid) {

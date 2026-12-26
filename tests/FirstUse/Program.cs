@@ -125,7 +125,7 @@ internal static class Program {
         ((GameObject*)body.Address)->DrawObject = (DrawObject*)body.Address;
 
         // (as in the game: our own code's compiled by then - and this suite's, which isn't what's counted)
-        var ours = Headless.PluginType.GetMethod("WarmMethods", Headless.Any)!;
+        var ours = Headless.Dll.GetType("GrabbySlappy.WarmList")!.GetMethod("WarmMethods", Headless.Any)!;
         foreach(var dll in new[] { Headless.Dll, typeof(Program).Assembly })
             foreach(var (method, with) in (List<(MethodBase, RuntimeTypeHandle[]?)>)ours.Invoke(null, [dll])!)
                 try { RuntimeHelpers.PrepareMethod(method.MethodHandle, with); } catch(Exception) { }

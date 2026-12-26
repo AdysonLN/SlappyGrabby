@@ -1,12 +1,14 @@
 using System;
+using System.Collections.Generic;
 using System.Numerics;
 using FFXIVClientStructs.Havok.Animation.Rig;
+using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 
 namespace GrabbySlappy;
 
 // A hand's sign, a toy in a hand: the arm goes up and down as an arm does - the shoulder first, the wrist and the fingers after
 // it, no jolt at either end - and up there it isn't stone. Both on top of where the hand's been put, never instead of it.
-public sealed partial class Plugin {
+internal sealed partial class Arms {
     /// <summary>How far up an arm is: a clock from 0 to 1 that sets off and turns back softly.</summary>
     internal sealed class ArmRise {
         public float At;
@@ -18,6 +20,55 @@ public sealed partial class Plugin {
         }
         /// <summary>All of the arm together: what goes with it (the body, Customize+'s turns let go of).</summary>
         public float Share => ArmSmooth(At);
+    }
+
+    /// <summary>Blends an arm (its bones parent first) between the animation's and ours, joint by joint: each bone's turn
+    /// and offset against its parent blended, then carried down the blended parent. Bone by bone in model space (as it
+    /// was), every bone took its own straight line - the arm coming back from a reach fell out of joint on the way: bones
+    /// pulled apart and squashed together, their turns not matching where they were, the skin warped.</summary>
+    internal static unsafe void BlendArm(hkaPose* pose, int[] tree, Dictionary<int, hkQsTransformf> blendFrom, HashSet<int> touched, float all, Func<int, float>? each = null,
+        Func<int, Quaternion, Quaternion>? then = null) {
+        var parents = pose->Skeleton->ParentIndices;
+        var ours = new Dictionary<int, hkQsTransformf>(tree.Length);
+        foreach(var index in tree) {
+            var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
+            if(bone != null) ours[index] = *bone;
+        }
+        var done = new Dictionary<int, hkQsTransformf>(tree.Length);
+        foreach(var index in tree) {
+            if(!ours.TryGetValue(index, out var to)) continue;
+            var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
+            if(bone == null) continue;
+            var from = blendFrom.TryGetValue(index, out var f) ? f : to;
+            var parent = index < parents.Length ? parents[index] : -1;
+            var w = each?.Invoke(index) ?? all;
+            hkQsTransformf result;
+            if(parent >= 0 && done.TryGetValue(parent, out var parentNow) && ours.TryGetValue(parent, out var parentOurs)) {
+                var parentFrom = blendFrom.TryGetValue(parent, out var pf) ? pf : parentOurs;
+                // (its place and turn against its parent: in the animation's arm, and in ours)
+                static (Vector3 At, Quaternion Turn) Against(hkQsTransformf p, hkQsTransformf c) {
+                    var undo = Quaternion.Inverse(Quaternion.Normalize(TurnOf(p)));
+                    return (Vector3.Transform(ToVector(c.Translation) - ToVector(p.Translation), undo), Quaternion.Normalize(undo * TurnOf(c)));
+                }
+                var (fromAt, fromTurn) = Against(parentFrom, from);
+                var (toAt, toTurn) = Against(parentOurs, to);
+                if(!touched.Contains(index)) { fromAt = toAt; fromTurn = toTurn; }   // (not ours: it just rides along)
+                var at = Vector3.Lerp(fromAt, toAt, w);
+                var turn = Quaternion.Slerp(fromTurn, toTurn, w);
+                if(then != null) turn = then(index, turn);
+                var parentTurn = Quaternion.Normalize(TurnOf(parentNow));
+                result = to;
+                var modelAt = ToVector(parentNow.Translation) + Vector3.Transform(at, parentTurn);
+                var modelTurn = Quaternion.Normalize(parentTurn * turn);
+                var scale = Vector3.Lerp(ToVector(from.Scale), ToVector(to.Scale), w);
+                result.Translation.X = modelAt.X; result.Translation.Y = modelAt.Y; result.Translation.Z = modelAt.Z;
+                result.Rotation.X = modelTurn.X; result.Rotation.Y = modelTurn.Y; result.Rotation.Z = modelTurn.Z; result.Rotation.W = modelTurn.W;
+                result.Scale.X = scale.X; result.Scale.Y = scale.Y; result.Scale.Z = scale.Z;
+            } else result = touched.Contains(index) ? Blend(from, to, w) : to;
+            if(!float.IsFinite(result.Translation.X) || !float.IsFinite(result.Rotation.W)) result = Blend(from, to, w);
+            *bone = result;
+            done[index] = result;
+        }
     }
 
     // (from standing still to standing still, its change too)
@@ -51,35 +102,4 @@ public sealed partial class Plugin {
             return shown;
         }
     }
-
-    /// <summary>The little a hand held up moves by itself: it sways, it's behind when the body moves, it goes a little with what the
-    /// animation does. By the time and what it is: a pair sees the same.</summary>
-    internal sealed class HandLife {
-        private PropLife? life;
-        private SignEditData was;
-        private float still = 1;
-
-        /// <summary>How much further it is, in arm lengths, and turned (the chest's frame). <paramref name="both"/>: a two-handed sign -
-        /// both hands just the same, from the middle of the chest.</summary>
-        public (Vector3 Move, Quaternion Turn) Step(float dt, float much, uint seed, SignEditData edit, Vector3 at, Quaternion chest, Vector3 animated, float outward, bool both, double time) {
-            // (being moved by its handle: it holds still for that)
-            still = edit != was ? 0 : MathF.Min(1, still + dt / .35f);
-            was = edit;
-            life ??= new PropLife(seed, PropLife.Kind.Other);
-            life.Much = much;
-            life.Calm = still < 1 || much <= 0;
-            if(both) outward = 1;
-            life.Step(dt, new PropLife.Body(at, chest, both ? Vector3.Zero : OwnSide(animated, outward), time, 0, outward));
-            var (move, spin) = life.Loose();
-            // (a turn's mirrored the other way about)
-            if(outward < 0) (move, spin) = (OwnSide(move, outward), new Vector3(spin.X, -spin.Y, -spin.Z));
-            var angle = spin.Length();
-            return (move / HandPlace.Arm, angle < 1e-6f ? Quaternion.Identity : Quaternion.CreateFromAxisAngle(spin / angle, angle));
-        }
-    }
-
-    /// <summary>How much of that a sign has: none that touches something - a finger on the lips, a hand in a pair's, arms crossed.</summary>
-    internal static float SignLoose(SignArm arm, bool onPhone, bool touches) =>
-        onPhone || touches || arm.Choice.Duo != null || arm.Choice.Kind == Gesture.CrossedArms || SuggestiveSign(arm.Choice.Kind) || AtFace(arm.Choice.Kind) ? 0 :
-        (PairedSign(arm.Choice.Kind) ? .7f : 1) * (arm.Choice.Animate ? .5f : 1);
 }

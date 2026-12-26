@@ -176,7 +176,7 @@ public sealed partial class Plugin {
     }
 
     private void DrawHandPreviewRender() {
-        if(Volatile.Read(ref handPreviewRequest) == null) { DropArmLooks(config.ClickTime); return; }
+        if(Volatile.Read(ref handPreviewRequest) == null) { arms.DropArmLooks(config.ClickTime); return; }
         try {
             SolveHandPreview();
         } catch(Exception ex) {
@@ -188,10 +188,8 @@ public sealed partial class Plugin {
                 Log.Error(ex, "Slappy & Grabby: hand preview failed.");
             }
         }
-        DropArmLooks(config.ClickTime);
+        arms.DropArmLooks(config.ClickTime);
     }
-
-    private const float PreviewSameSpot = 0.008f;   // (m: the mouse as good as still - as Near has it)
 
     /// <summary>The ghost at a new spot, eased over from how it was drawn: its seat, the collarbone and the fingers' curl.
     /// Not its turn: the way it's in use is fallen back on where the arm comes straight at the skin (HandWay.OnSkin).</summary>
@@ -221,7 +219,7 @@ public sealed partial class Plugin {
         var previous = handPreviewResult;
         // expensive grips leave more time between solves; the display keeps gliding between them
         var interval = Math.Clamp(handPreviewSolveMs * (request.Partner == null ? 12.0 : 30.0), 90.0, 230.0);
-        if(!ArmGhostDue(request.Contact, previous is { Mesh.Count: > 0 }) && (now - handPreviewSolvedAt < interval ||
+        if(!arms.ArmGhostDue(request.Contact, previous is { Mesh.Count: > 0 }) && (now - handPreviewSolvedAt < interval ||
            previous != null && now - handPreviewSolvedAt < 200 && request.Near(previous.Request)) ||
            !ObjectAlive(request.Actor) || !ObjectAlive(request.Target.Actor) || request.Partner is { } other && !ObjectAlive(other.Actor)) return;
         var step = Math.Clamp((now - handPreviewSolvedAt) * 0.001f, 0.016f, 0.1f);
@@ -246,7 +244,7 @@ public sealed partial class Plugin {
         var far = false;
         if(previous == null || !request.SameSubject(previous.Request) || now - previous.Request.At > 350) {
             Array.Clear(previewHolds);
-            ForgetArmFound();
+            arms.ForgetArmFound();
         }
         skinNow.Keep(request.Actor);
         if(request.Target.Actor != request.Actor) skinNow.Keep(request.Target.Actor);
@@ -297,7 +295,7 @@ public sealed partial class Plugin {
                 // use private model transforms; native bone access can dirty the live pose's other arrays
                 handPreviewPose = scratchPose;
                 previewLandingCloud = null;
-                BeginArmGhost();
+                arms.BeginArmGhost();
                 try {
                     using(Time("preview: apply"))
                         ApplyHandSet(request.Actor, holds, false, followed, false, false, scratchPose, mesh, step);
@@ -307,7 +305,7 @@ public sealed partial class Plugin {
                     wrapHold = null;
                     tubeOn = contactOn = false;
                 }
-                if(mesh.Count == start && !GhostNow.Waits) return false;
+                if(mesh.Count == start && !arms.GhostNow.Waits) return false;
                 for(var i = 0; i < plan.Sides.Length; i++) {
                     var hand = plan.Sides[i];
                     sideMask |= 1 << hand;
@@ -351,7 +349,7 @@ public sealed partial class Plugin {
             anchors++;
         }
         // (its arm's still being looked for - ArmPreview.cs: the last ghost of that hand on them meanwhile, or none yet)
-        var ghost = GhostNow;
+        var ghost = arms.GhostNow;
         handPreviewResult = ghost.Waits && previous is { Mesh.Count: > 0 } last && last.Sides == sideMask && request.SameSubject(last.Request)
             ? last with { Request = last.Request with { At = request.At } }
             : new HandPreviewResult(ghost.At is { } at ? request with { Contact = at } : request, mesh, sideMask, skinRead,

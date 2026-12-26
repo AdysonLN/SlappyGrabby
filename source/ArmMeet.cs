@@ -16,7 +16,7 @@ namespace GrabbySlappy;
 //  - it comes out from under the mouse: a drag goes on from the spot as it's drawn, not from where the mouse is (MeetMouse).
 // Its turns are three angles in a Vector3, degrees from how the animation has it: X forward (the upper arm at the shoulder), Y the
 // elbow bent further, Z inward (the forearm in across the body, round the upper arm).
-public sealed partial class Plugin {
+internal sealed partial class Arms {
     // how it comes, by the spot: along the arm (0 its shoulder, 1 the elbow, 2 the wrist) and which way the skin faces there
     private static readonly Vector3 MeetUpper = new(45, 20, 0), MeetFore = new(45, 60, 30);   // (the upper arm's front and outside, down to the elbow; the forearm and wrist. Measured: APE's `otherarm` bench)
     private const float MeetFrom = 0.1f, MeetAll = 0.4f;             // (along: none of the upper arm's up to there, all of it from there)
@@ -33,7 +33,7 @@ public sealed partial class Plugin {
     private const float MeetThere = 0.2f;                            // (degrees: as good as there)
 
     /// <summary>How an arm's turned to meet a hand: as worked with (Turn) and as drawn - the same once it's there.</summary>
-    internal struct MetTurn {
+    private struct MetTurn {
         public Vector3 Turn, Drawn, Speed;
         public bool There;
         public bool On;          // (meeting it: not on its way back)
@@ -49,13 +49,13 @@ public sealed partial class Plugin {
 
     /// <summary>How the arm comes for a spot on it: <paramref name="along"/> it (0 its shoulder, 1 the elbow, 2 the wrist), and how
     /// far that looks to the front or outside (1), not to the inside or back (-1).</summary>
-    internal static Vector3 MeetPose(float along, float facing) =>
+    private static Vector3 MeetPose(float along, float facing) =>
         Vector3.Lerp(MeetUpper * (MeetRamp(along, MeetFrom, MeetAll) * MeetRamp(facing, MeetFaceFrom, MeetFaceAll)), MeetFore, MeetRamp(along, MeetElbowFrom, MeetElbowAll));
 
-    internal static float MeetRamp(float x, float from, float to) => SmoothStep(Math.Clamp((x - from) / (to - from), 0, 1));
+    private static float MeetRamp(float x, float from, float to) => SmoothStep(Math.Clamp((x - from) / (to - from), 0, 1));
 
     /// <summary>...what of that an arm needs as the animation has it now: what's missing, and nothing held up, out or well bent.</summary>
-    internal static Vector3 MeetFor(Vector3 goal, Vector3 upperWay, Vector3 up, Vector3 front, float bent) {
+    private static Vector3 MeetFor(Vector3 goal, Vector3 upperWay, Vector3 up, Vector3 front, float bent) {
         var down = Vector3.Dot(upperWay, -up);
         var ahead = MathF.Atan2(Vector3.Dot(upperWay, front), down) * 180 / MathF.PI;
         return new Vector3(MathF.Max(0, goal.X - MathF.Max(0, ahead)), Math.Clamp(goal.Y - MathF.Max(0, bent - MeetHangs), 0, MathF.Max(0, MeetBentMost - bent)), goal.Z) *
@@ -109,7 +109,7 @@ public sealed partial class Plugin {
         }
     }
 
-    internal static bool OnOtherArm(HandHold hold, int side, out SkinCloud cloud, out SkinVertex spot) {
+    private static bool OnOtherArm(HandHold hold, int side, out SkinCloud cloud, out SkinVertex spot) {
         (cloud, spot) = (hold.ClickedCloud!, null!);
         if(cloud == null || hold.ClickedVertex < 0 || hold.ClickedVertex >= cloud.Vertices.Count || ZoneDef.All[hold.Zone].Kind != ZoneKind.Skin) return false;
         spot = cloud.Vertices[hold.ClickedVertex];
@@ -120,7 +120,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>How that arm comes for a point of its skin, whole degrees: just what the pairs are told.</summary>
-    internal static Vector3 MeetAt(SkinCloud cloud, SkinVertex v, int side) {
+    private static Vector3 MeetAt(SkinCloud cloud, SkinVertex v, int side) {
         var s = SideName[side];
         if(!cloud.Rest.TryGetValue($"j_ude_a_{s}", out var shoulder) || !cloud.Rest.TryGetValue($"j_ude_b_{s}", out var elbow) || !cloud.Rest.TryGetValue($"j_te_{s}", out var wrist)) return default;
         Vector3 upper = elbow.At - shoulder.At, fore = wrist.At - elbow.At;
@@ -130,18 +130,6 @@ public sealed partial class Plugin {
         var front = SafeNormal(Vector3.UnitZ - upper * (upper.Z / MathF.Max(upper.LengthSquared(), 1e-6f)), Vector3.UnitZ);
         var to = MeetPose(Share(v.Rest - shoulder.At, upper) + Share(v.Rest - elbow.At, fore), Vector3.Dot(SafeNormal(v.RestNormal, Vector3.Zero), front + outside) / MathF.Sqrt(2));
         return new(MathF.Round(to.X), MathF.Round(to.Y), MathF.Round(to.Z));
-    }
-
-    /// <summary>Whether nothing else poses this arm: only then it's this one's to move.</summary>
-    private bool ArmFree(nint actor, int side) {
-        if(Client.IsGPosing || phoneWeight.ContainsKey(actor) || kissWeight.ContainsKey(actor) || carryPosed.Contains(actor) || carryCarriers.Contains(actor) || BalloonDangles(actor) ||
-           signWeight.ContainsKey(actor) || signArms.ContainsKey((actor, side)) || partners.TryGetValue(actor, out var held) && held[side] != null ||
-           cuffs.ContainsKey(actor) || carryWeight.ContainsKey(actor) || leashFistPosed.ContainsKey((actor, side)) || frontArmWeight.GetValueOrDefault(actor) > 0) return false;
-        if(SelfActor()?.Address == actor ? FightActive || hands[side] != null : RemoteFor(actor)?.Fight is { } fight && (fight.In || fight.Down)) return false;
-        if(scene.Dps.Has(actor)) return false;
-        foreach(var t in toyboxNow) if(t.Actor == actor && t.Toy.Side == side) return false;
-        // (something in that hand, or it lies on a table, a wall: that's where it stays)
-        return !(rpArms.TryGetValue((actor, side), out var carries) && carries.Weight > 0) && (LeanArms(actor) >> side & 1) == 0;
     }
 
     /// <summary>The arm turned to where the hand on it is worked out: where it'll be, or as it's drawn if the hand goes along.
@@ -230,7 +218,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The arm from one turn to another. <paramref name="upperWay"/>: which way the upper arm goes as animated.</summary>
-    internal static unsafe void MeetTurn(Body body, hkaPose* pose, int met, Vector3 axis, Vector3 upperWay, Vector3 from, Vector3 to, HashSet<int> touched) {
+    private static unsafe void MeetTurn(Body body, hkaPose* pose, int met, Vector3 axis, Vector3 upperWay, Vector3 from, Vector3 to, HashSet<int> touched) {
         var s = SideName[met];
         var upper = BoneIndex(body, pose, $"j_ude_a_{s}");
         if(from == to || !Read(pose, upper, out var shoulder, out _)) return;
@@ -247,7 +235,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>What a turn makes of the upper arm, the forearm and the elbow's helper, each from how it's animated.</summary>
-    internal static (Quaternion Upper, Quaternion Fore, Quaternion Helper) MeetTurns(int met, Vector3 axis, Vector3 upperWay, Vector3 turn) {
+    private static (Quaternion Upper, Quaternion Fore, Quaternion Helper) MeetTurns(int met, Vector3 axis, Vector3 upperWay, Vector3 turn) {
         static Quaternion Round(Vector3 axis, float degrees) => Quaternion.CreateFromAxisAngle(axis, degrees * MathF.PI / 180);
         var upper = Round(axis, turn.X);
         var inward = Round(Vector3.Transform(upperWay, upper), met == 0 ? turn.Z : -turn.Z);
@@ -262,44 +250,8 @@ public sealed partial class Plugin {
         for(var slot = 0; slot < cloud.BoneNames.Count; slot++) if(ArmOrHandSide(cloud.BoneNames[slot]) == met) skinNow.SkinBoneNow(body, pose, cloud, slot, out _);
     }
 
-    // ---- the drag of a hand on yourself
-
-    private (HandHold? Hold, SkinCloud? Cloud, int Vertex, Vector2 Mouse, Vector2 Off, bool Met) metDrag;   // the spot it was last sent to: with the mouse where, and how far (px) that was from the spot; and whether an arm has come out from under the mouse since the drag began
-    private Vector2 metMouse, metPick, metPicked;   // this frame's: the mouse, and where the skin's picked for it; and where the mouse was as it was last picked (lastPickMouse)
-
-    /// <summary>Where the skin's picked for the mouse: right there - but with your other arm come to meet the hand, from the spot on it
-    /// as it's drawn, on by what the mouse has moved since. So to the end of the drag, off that arm too: back at the mouse, the hand would jump.</summary>
-    private Vector2 MeetMouse(Vector2 mouse) {
-        metMouse = metPick = mouse;
-        var hold = press is { Grabbing: true, Touch: { Releasing: false, OwnBody: true, NewArm: true } touch } ? touch
-            : slideDown && metDrag.Hold is { Releasing: false } moved && (hands[0] == moved || hands[1] == moved) ? moved : null;
-        if(hold == null) { metDrag = default; return mouse; }
-        if(metDrag.Hold != hold) {
-            metDrag = default;
-            MeetChose(hold, hold.ClickedCloud, hold.ClickedVertex, mouse, mouse);
-            return mouse;
-        }
-        metDrag.Met |= hold.Meet != default;
-        // (dressed anew: sent to the same spot of the new skin - with the mouse still nothing else sends it)
-        var cloud = Skin(hold.Actor);
-        if(cloud != null && cloud != metDrag.Cloud && metDrag.Cloud is { } was && (uint)metDrag.Vertex < (uint)was.Vertices.Count &&
-           SkinNearest(cloud, was.Vertices[metDrag.Vertex].Rest, was.Vertices[metDrag.Vertex].RestNormal) is >= 0 and var same) {
-            (metDrag.Cloud, metDrag.Vertex) = (cloud, same);
-            (hold.SlideHit, hold.SlideTo, hold.SlideCloud) = (default, same, cloud);
-        }
-        if(metDrag.Met && cloud == metDrag.Cloud && SkinTarget(hold.Actor, metDrag.Vertex, out var at)) metPick = at.Screen + metDrag.Off + mouse - metDrag.Mouse;
-        return metPick;
-    }
-
-    /// <summary>The hand's been sent to that spot: picked with the mouse there, at <paramref name="pick"/>.</summary>
-    private void MeetChose(HandHold hold, SkinCloud? cloud, int vertex, Vector2 mouse, Vector2 pick) =>
-        metDrag = (hold, cloud, vertex, mouse, SkinTarget(hold.Actor, vertex, out var at) ? pick - at.Screen : default, metDrag.Met && metDrag.Hold == hold);
-
-    /// <summary>The mouse hasn't moved since: what's under it now came there by itself (this arm gone out from under it), and the hand stays.</summary>
-    private bool MeetStill(HandHold hold) => metDrag.Hold == hold && Vector2.Distance(metMouse, metDrag.Mouse) < 2 * UiScale;
-
     /// <summary>What an arm's turned round to come forward: across the shoulders.</summary>
-    internal static unsafe bool MeetAxis(Body body, hkaPose* pose, out Vector3 up, out Vector3 front, out Vector3 axis) {
+    private static unsafe bool MeetAxis(Body body, hkaPose* pose, out Vector3 up, out Vector3 front, out Vector3 axis) {
         up = front = axis = default;
         if(!Read(pose, BoneIndex(body, pose, "j_kosi"), out var hips, out _) || !Read(pose, BoneIndex(body, pose, "j_kubi"), out var neck, out _) ||
            !Read(pose, BoneIndex(body, pose, "j_ude_a_l"), out var left, out _) || !Read(pose, BoneIndex(body, pose, "j_ude_a_r"), out var right, out _)) return false;

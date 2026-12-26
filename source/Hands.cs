@@ -228,7 +228,7 @@ public sealed partial class Plugin {
     private HandHold?[] hands => handsScoped ?? handsOwn;
     private readonly HandDebug[] handDebug = new HandDebug[2];
     internal static readonly string[] Fingers = { "hito", "naka", "kusu", "ko" };
-    internal static readonly string[] SideName = { "l", "r" };
+
 
     /// <summary>You - or in GPose, your GPose copy.</summary>
     // (selfScoped: Actor Hands - the actor, while its grabs are worked out or posed. gposePuppet: your GPose target, while it does
@@ -1253,29 +1253,6 @@ public sealed partial class Plugin {
         }
     }
 
-    /// <summary>Which arm a bone belongs to (0 left, 1 right; -1 not an arm): the upper arm, forearm and their helpers.</summary>
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, int> limbSides = new();
-
-    /// <summary>An arm's bone or its hand's or fingers': which side's (0 left, 1 right) - neither: -1.</summary>
-    internal static int ArmOrHandSide(string bone) {
-        if(limbSides.TryGetValue(bone, out var known)) return known;
-        var side = ArmSide(bone);
-        if(side < 0 && (bone.StartsWith("j_te_", StringComparison.Ordinal) || bone.StartsWith("n_hte_", StringComparison.Ordinal) || bone.StartsWith("j_hito_", StringComparison.Ordinal) ||
-                        bone.StartsWith("j_naka_", StringComparison.Ordinal) || bone.StartsWith("j_kusu_", StringComparison.Ordinal) || bone.StartsWith("j_ko_", StringComparison.Ordinal) ||
-                        bone.StartsWith("j_oya_", StringComparison.Ordinal) || bone.StartsWith("iv_hito_", StringComparison.Ordinal) || bone.StartsWith("iv_naka_", StringComparison.Ordinal) ||
-                        bone.StartsWith("iv_kusu_", StringComparison.Ordinal) || bone.StartsWith("iv_ko_", StringComparison.Ordinal) || bone.StartsWith("iv_oya_", StringComparison.Ordinal)))
-            side = bone.EndsWith("_l", StringComparison.Ordinal) ? 0 : bone.EndsWith("_r", StringComparison.Ordinal) ? 1 : -1;
-        if(limbSides.Count < 2048) limbSides[bone] = side;
-        return side;
-    }
-
-    internal static int ArmSide(string bone) {
-        if(!(bone.StartsWith("j_ude_", StringComparison.Ordinal) || bone.StartsWith("n_hte_", StringComparison.Ordinal) ||
-             bone.StartsWith("n_hhiji_", StringComparison.Ordinal) || bone.StartsWith("n_hkata_", StringComparison.Ordinal) ||
-             bone.StartsWith("iv_nitoukin_", StringComparison.Ordinal) || bone.StartsWith("iv_ude_", StringComparison.Ordinal))) return -1;
-        return bone.EndsWith("_l", StringComparison.Ordinal) ? 0 : bone.EndsWith("_r", StringComparison.Ordinal) ? 1 : -1;
-    }
-
     /// <summary>The skin round a spot (the skin points round the hand, your model space): its facing averaged over
     /// <paramref name="radius"/>, the way it curves most (round an arm / a thigh) and how rounded it is there (0 flat .. 1).</summary>
     // (only what faces the side `outward` is on: the skin round a spot goes on round a hem or a collar's edge onto the
@@ -1599,7 +1576,7 @@ public sealed partial class Plugin {
     private const float MaxShoulderTurn = 10f * MathF.PI / 180;
     private const float ShoulderRiseFrom = 60f * MathF.PI / 180, ShoulderRiseMost = 40f * MathF.PI / 180;   // (the shoulder rising with the arm reaching up: from this far up, at most this)
     private const float ShoulderDrop = 0.2f;                        // how much of a downward reach the collarbone follows    // the collarbone turns at most this much
-    private const float ReachTime = 0.25f, ReleaseTime = 0.6f;     // seconds to take hold / to go back to the animation
+    private const float ReachTime = 0.25f;     // seconds to take hold (and to go back to the animation: ReleaseTime)
     private const float PalmThickness = 0.013f, FingerThickness = 0.008f;   // palm / finger bone line to its skin, model units
     private const float SkinTouch = 0.002f;                                  // the hand's own skin this far off the part's
     private readonly HashSet<int> singleBone = new();
@@ -1693,7 +1670,6 @@ public sealed partial class Plugin {
     private volatile bool selfTargeting;                           // (you have someone targeted - from the game's update)
     private readonly Dictionary<nint, float> twistLook = ByAddress.Map<float>();    // (how much of the turn the neck gives back: someone targeted - 0 to 1)
     private readonly Dictionary<nint, Dictionary<int, (hkQsTransformf Base, hkQsTransformf Result)>> twistWritten = ByAddress.Map<Dictionary<int, (hkQsTransformf Base, hkQsTransformf Result)>>();
-    private static readonly string[] TwistJoints = { "j_sebo_a", "j_sebo_b", "j_sebo_c" };
     private static readonly float[] TwistShare = { 0.3f, 0.35f, 0.35f };
     private const float TwistFree = 30f * MathF.PI / 180f;    // (this far round: the arm alone)
     private const float TwistMost = 50f * MathF.PI / 180f;    // (no further than this - the hips stay as they are)
@@ -1776,7 +1752,7 @@ public sealed partial class Plugin {
             for(var side = 0; side < 2; side++) {
                 var hold = hands[side];
                 if(hold == null || hold.Leash || hold.Slap || hold.Actor == 0 || hold.Actor == actor || hold.SurfaceWorld == Vector3.Zero) continue;
-                if(hold.NewArm == true || (local ? NewArmLive(hold, side) : GoesTold(hold, actor))) continue;   // (the rebuilt arm says itself how you lean for it: ArmTrunkNow)
+                if(hold.NewArm == true || (local ? arms.NewArmLive(hold, side) : GoesTold(hold, actor))) continue;   // (the rebuilt arm says itself how you lean for it: ArmTrunkNow)
                 if(hold.Zone >= 0 && hold.Zone < ZoneDef.All.Length && ZoneDef.All[hold.Zone].Kind == ZoneKind.Hand) continue;   // (hand in hand: no)
                 var spot = Vector3.Transform(HoldSpotNow(hold) - rootAt, Quaternion.Inverse(rootTurn)) / rootScale;
                 var way = new Vector2(spot.X - chestAt.X, spot.Z - chestAt.Z);
@@ -1795,7 +1771,7 @@ public sealed partial class Plugin {
         ByAddress.MakeRoom(handsTwist, 64, actor);
         handsTwist[actor] = eased;
         var now = eased * most;
-        var lean = local && Objects.LocalPlayer?.Address == actor ? ArmTrunkNow(hands, actor, on && LeanArms(actor) == 0, dt) : ToldLeanNow(hands, actor, RemoteFor(actor)?.Lean ?? default, on, dt);
+        var lean = local && Objects.LocalPlayer?.Address == actor ? arms.ArmTrunkNow(hands, actor, on && LeanArms(actor) == 0, dt) : arms.ToldLeanNow(hands, actor, RemoteFor(actor)?.Lean ?? default, on, dt);
         if(MathF.Abs(now) < 0.002f && lean == default) { if(most <= 0.001f) { handsTwist.Remove(actor); twistWritten.Remove(actor); } return false; }
         // the spine as it is now: the game's (or the legs', this frame) - or, frozen since our turn last frame, as it was before it
         var root = BoneIndex(body, pose, TwistJoints[0]);
@@ -2017,6 +1993,15 @@ public sealed partial class Plugin {
         return true;
     }
 
+    /// <summary>The arm to a hand that's put somewhere (model space): the wrist there, the fingers and the palm those ways, the elbow
+    /// toward <paramref name="elbowWay"/> - and swung out from there by <paramref name="swing"/> (radians), as far as the shoulder and the
+    /// wrist stay natural. Given back: the swing it really has, and how far it could go in and out.</summary>
+    private unsafe (float Swing, Vector2 Room) PlaceArm(Body body, hkaPose* pose, int side, Vector3 wrist, Vector3 fingersWay, Vector3 palmWay, Vector3 elbowWay, float swing, PutArm keep, HashSet<int> touched) {
+        if(!Read(pose, BoneIndex(body, pose, $"j_te_{SideName[side]}"), out _, out var hand)) return default;
+        if(PalmNormal(body, pose, side, out var palm, out var fingers, out _) && TurnFrame(fingers, palm, fingersWay, palmWay) is var turn && float.IsFinite(turn.LengthSquared())) hand = Quaternion.Normalize(turn * hand);
+        return Arms.PlaceArm(body, pose, side, wrist, hand, elbowWay, swing, keep, touched);
+    }
+
     private bool handsCheapNow;                 // (the hands being posed right now: a pair's, some way off - without the fine work)
     private const float HandsFullWithin = 8f;  // metres from the camera: nearer, hands are posed in full
     private const float HandsOffBeyond = 25f;   // ...and further than this, not at all
@@ -2182,7 +2167,7 @@ public sealed partial class Plugin {
         // the bones the crouch moved stays the game's, as the crouch had it)
         var crouchedNow = crouching.PosedNow(actor);
         Dictionary<int, hkQsTransformf>? crouchBases = null;
-        var metArm = MetArm(actor, hands, pose, local, preview, afterKiss, out var meetGoal);   // (your other arm, coming to meet the hand on it: ArmMeet.cs)
+        var metArm = arms.MetArm(actor, hands, pose, local, preview, afterKiss, out var meetGoal);   // (your other arm, coming to meet the hand on it: ArmMeet.cs)
         for(var side = 0; side < 2; side++) {
             if(hands[side] == null && side != metArm) continue;
             var upper = BoneIndex(body, pose, Sided.Bone("j_ude_a_", SideName[side]));
@@ -2232,13 +2217,13 @@ public sealed partial class Plugin {
         if(legs) {
             var kissedWas = BodyFor(actor).KissPosedFrame;
             HandsLegs(actor, body, pose, hands, rootAt, rootTurn, rootScale);
-            if(local && kissedWas != renderFrame && BodyFor(actor).KissPosedFrame == renderFrame) ArmLegsTook();
+            if(local && kissedWas != renderFrame && BodyFor(actor).KissPosedFrame == renderFrame) arms.ArmLegsTook();
         }
         // (what a hand blends in from / out to: the arm as the body now has it - crouched, bowed. From the arm as it was
         // before the legs moved the body, a hand reaching from a crouch - or let go in one - jumped half a metre: to where
         // the arm would be standing up)
         // (leant for the rebuilt arm as a hand DPS starts: back up from it, not dropped at once)
-        var leant = !afterKiss && (local ? ArmLeant && Objects.LocalPlayer?.Address == actor : ToldLeant(actor));
+        var leant = !afterKiss && (local ? arms.ArmLeant && Objects.LocalPlayer?.Address == actor : arms.ToldLeant(actor));
         var twisted = (legs || leant) && HandsTwist(actor, body, pose, hands, rootAt, rootTurn, rootScale, dt, local, legs);
         // (fingering out of the arm's reach - no legs for a hand DPS: bent forward at the lower back to it)
         // (not for the ghost: it's worked out before the hands are, and this goes once a frame - the real bend was lost)
@@ -2257,7 +2242,7 @@ public sealed partial class Plugin {
         if(Read(pose, BoneIndex(body, pose, "j_kosi"), out var pelvis, out _) && Read(pose, BoneIndex(body, pose, "j_sebo_c"), out var chest, out _))
             bodyUp = SafeNormal(chest - pelvis, Vector3.UnitY);
 
-        var metBack = metArm >= 0 ? MeetHand(actor, body, pose, hands, metArm, meetGoal, local, preview, rootScale, dt, touched) : null;
+        var metBack = metArm >= 0 ? arms.MeetHand(actor, body, pose, hands, metArm, meetGoal, local, preview, rootScale, dt, touched) : null;
         if(metArm >= 0 && hands[metArm] != null) {
             // (it's taken hold of something meanwhile: from where it had come to)
             if(ReferenceEquals(blendFrom, starts)) {
@@ -2324,8 +2309,8 @@ public sealed partial class Plugin {
             // (a pair's hand whose arm they told: put on as it is, none of the rest)
             if(ToldArmFor(hold, actor, local, afterKiss)) {
                 using(Time("hands: told arm"))
-                    if(PoseToldArm(hold, side, actor, body, pose, rootAt, rootTurn, rootScale, blendFrom, touched, dt)) {
-                        if(hold.Releasing && hold.Weight <= 0 && !ToldLeansBack(actor) && !MeetReturning(actor, side)) hands[side] = null;   // (their body back up first, their other arm back down)
+                    if(arms.PoseToldArm(hold, side, actor, body, pose, rootAt, rootTurn, rootScale, blendFrom, touched, dt)) {
+                        if(hold.Releasing && hold.Weight <= 0 && !arms.ToldLeansBack(actor) && !arms.MeetReturning(actor, side)) hands[side] = null;   // (their body back up first, their other arm back down)
                         continue;
                     }
             }
@@ -2973,8 +2958,8 @@ public sealed partial class Plugin {
             var grasped = false;
             if(local ? GraspFor(hold, actor, afterKiss, grip, fingering) : GoesToldGrasp(hold, actor, afterKiss, grip, fingering))
                 using(Time("hands: grasp"))
-                    grasped = local ? PoseGrasp(hold, side, nth == 0 && hands[1 - side] != null, actor, body, pose, fingering, fingerGraspDepth, fingerGraspDeepest, config.PenisFit, rootAt, rootTurn, rootScale, blendFrom, touched, dt)
-                        : PoseToldGrasp(hold, side, actor, body, pose, fingering, fingerGraspDepth, fingerGraspDeepest, config.PenisFit, rootAt, rootTurn, rootScale, blendFrom, touched, dt);
+                    grasped = local ? arms.PoseGrasp(hold, side, nth == 0 && hands[1 - side] != null, actor, body, pose, fingering, fingerGraspDepth, fingerGraspDeepest, config.PenisFit, rootAt, rootTurn, rootScale, blendFrom, touched, dt)
+                        : arms.PoseToldGrasp(hold, side, actor, body, pose, fingering, fingerGraspDepth, fingerGraspDeepest, config.PenisFit, rootAt, rootTurn, rootScale, blendFrom, touched, dt);
             if(local && !grasped) hold.GraspTold = null;   // (placed as any other hand here, below: the pairs aren't told otherwise)
             if(grasped) {
                 hold.HasWantedHand = false;
@@ -2993,25 +2978,25 @@ public sealed partial class Plugin {
             // (a slide's without the glide: the hand goes there over the skin by itself, as far as an arm can)
             // (the hover preview of one: ArmPreview.cs. Shown stood in front of it, out of reach: placed as any other hand, below)
             if(preview) {
-                if(previewStance == null && NewArmCould(hold, actor, pose, afterKiss)) {
+                if(previewStance == null && arms.NewArmCould(hold, actor, pose, afterKiss)) {
                     using(Time("preview: rebuilt arm"))
-                        if(PreviewNewArm(hold, side, hands[1 - side], actor, body, pose, landedAt ?? surface, onSkin ? -facePosed : Vector3.Zero, fingerWay, rootAt, rootTurn, rootScale, blendFrom, out var posed)) {
+                        if(arms.PreviewNewArm(hold, side, hands[1 - side], actor, body, pose, landedAt ?? surface, onSkin ? -facePosed : Vector3.Zero, fingerWay, rootAt, rootTurn, rootScale, blendFrom, out var posed)) {
                             if(posed) CaptureGhostHand(previewMesh!, body, pose, side, rootAt, rootTurn, rootScale, Matrix4x4.Identity, true);
                             (hold.SmoothFace, hold.SmoothFingers) = (palmFace, fingerWay);
                             continue;
                         }
                 }
-            } else if(NewArmFor(hold, actor, pose, local, afterKiss)) {
+            } else if(arms.NewArmFor(hold, actor, pose, local, afterKiss)) {
                 surface = landedAt ?? surface;
                 using(Time("hands: rebuilt arm"))
-                    if(PoseNewArm(hold, side, nth == 0 && hands[1 - side] != null, actor, body, pose, surface, onSkin ? -facePosed : Vector3.Zero, fingerWay, rootScale, blendFrom, touched, dt)) {
+                    if(arms.PoseNewArm(hold, side, nth == 0 && hands[1 - side] != null, actor, body, pose, surface, onSkin ? -facePosed : Vector3.Zero, fingerWay, rootScale, blendFrom, touched, dt)) {
                         SlideOn();
                         hold.HasWantedHand = false;
                         (hold.SmoothFace, hold.SmoothFingers) = (palmFace, fingerWay);   // (a slide carries the fingers on from these)
                         if(PalmNormal(body, pose, side, out _, out _, out var newPalm)) hold.IntendedPalm = ToWorld(newPalm);
-                        hold.TargetWorld = ToWorld(NewArmSpot(side, surface, rootScale));
+                        hold.TargetWorld = ToWorld(arms.NewArmSpot(side, surface, rootScale));
                         hold.TargetFrame = renderFrame;
-                        if(hold.Releasing && hold.Weight <= 0 && !(hold.NewArm == true && (ArmLeansBack || MeetReturning(actor, side)))) hands[side] = null;   // (your body back up first, your other arm back down)
+                        if(hold.Releasing && hold.Weight <= 0 && !(hold.NewArm == true && (arms.ArmLeansBack || arms.MeetReturning(actor, side)))) hands[side] = null;   // (your body back up first, your other arm back down)
                         continue;
                     }
             }
@@ -3207,7 +3192,7 @@ public sealed partial class Plugin {
                 hold.Pole = pole;
                 hold.ChestPole = Vector3.Transform(pole, Quaternion.Inverse(chestTurn));
                 // (swung round by its owner: on top of wherever it goes by itself. APE's swing is outward, the hold's the other way)
-                swung = PlaceArm(body, pose, side, wristTarget, Quaternion.Normalize(turnHand * restHand), pole, -hold.ElbowTwist * MathF.PI / 180, hold.Put, touched);
+                swung = Arms.PlaceArm(body, pose, side, wristTarget, Quaternion.Normalize(turnHand * restHand), pole, -hold.ElbowTwist * MathF.PI / 180, hold.Put, touched);
                 Read(pose, fore, out newElbow, out _);
                 Read(pose, hand, out reached, out _);
             }
@@ -3483,7 +3468,7 @@ public sealed partial class Plugin {
                 if(hold.Zone == HairZone) ForgetHairIfFree(hold.Actor);
             }
         }
-        if(metBack is { } goesBack) MeetDrawn(actor, body, pose, metArm, goesBack, touched);
+        if(metBack is { } goesBack) arms.MeetDrawn(actor, body, pose, metArm, goesBack, touched);
         PhaseEnd(ref phase);
         if(!ReferenceEquals(blendFrom, starts)) HandBack(blendFrom);
         if(preview) { HandBack(starts); HandBack(touched); return; }
@@ -3558,55 +3543,6 @@ public sealed partial class Plugin {
 
     private unsafe Vector3 PalmCentre(Body body, hkaPose* pose, int side, Vector3 wrist) =>
         Read(pose, BoneIndex(body, pose, $"j_naka_a_{SideName[side]}"), out var middle, out _) ? Vector3.Lerp(wrist, middle, 0.6f) : wrist;
-
-    /// <summary>Blends an arm (its bones parent first) between the animation's and ours, joint by joint: each bone's turn
-    /// and offset against its parent blended, then carried down the blended parent. Bone by bone in model space (as it
-    /// was), every bone took its own straight line - the arm coming back from a reach fell out of joint on the way: bones
-    /// pulled apart and squashed together, their turns not matching where they were, the skin warped.</summary>
-    internal static unsafe void BlendArm(hkaPose* pose, int[] tree, Dictionary<int, hkQsTransformf> blendFrom, HashSet<int> touched, float all, Func<int, float>? each = null,
-        Func<int, Quaternion, Quaternion>? then = null) {
-        var parents = pose->Skeleton->ParentIndices;
-        var ours = new Dictionary<int, hkQsTransformf>(tree.Length);
-        foreach(var index in tree) {
-            var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
-            if(bone != null) ours[index] = *bone;
-        }
-        var done = new Dictionary<int, hkQsTransformf>(tree.Length);
-        foreach(var index in tree) {
-            if(!ours.TryGetValue(index, out var to)) continue;
-            var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
-            if(bone == null) continue;
-            var from = blendFrom.TryGetValue(index, out var f) ? f : to;
-            var parent = index < parents.Length ? parents[index] : -1;
-            var w = each?.Invoke(index) ?? all;
-            hkQsTransformf result;
-            if(parent >= 0 && done.TryGetValue(parent, out var parentNow) && ours.TryGetValue(parent, out var parentOurs)) {
-                var parentFrom = blendFrom.TryGetValue(parent, out var pf) ? pf : parentOurs;
-                // (its place and turn against its parent: in the animation's arm, and in ours)
-                static (Vector3 At, Quaternion Turn) Against(hkQsTransformf p, hkQsTransformf c) {
-                    var undo = Quaternion.Inverse(Quaternion.Normalize(TurnOf(p)));
-                    return (Vector3.Transform(ToVector(c.Translation) - ToVector(p.Translation), undo), Quaternion.Normalize(undo * TurnOf(c)));
-                }
-                var (fromAt, fromTurn) = Against(parentFrom, from);
-                var (toAt, toTurn) = Against(parentOurs, to);
-                if(!touched.Contains(index)) { fromAt = toAt; fromTurn = toTurn; }   // (not ours: it just rides along)
-                var at = Vector3.Lerp(fromAt, toAt, w);
-                var turn = Quaternion.Slerp(fromTurn, toTurn, w);
-                if(then != null) turn = then(index, turn);
-                var parentTurn = Quaternion.Normalize(TurnOf(parentNow));
-                result = to;
-                var modelAt = ToVector(parentNow.Translation) + Vector3.Transform(at, parentTurn);
-                var modelTurn = Quaternion.Normalize(parentTurn * turn);
-                var scale = Vector3.Lerp(ToVector(from.Scale), ToVector(to.Scale), w);
-                result.Translation.X = modelAt.X; result.Translation.Y = modelAt.Y; result.Translation.Z = modelAt.Z;
-                result.Rotation.X = modelTurn.X; result.Rotation.Y = modelTurn.Y; result.Rotation.Z = modelTurn.Z; result.Rotation.W = modelTurn.W;
-                result.Scale.X = scale.X; result.Scale.Y = scale.Y; result.Scale.Z = scale.Z;
-            } else result = touched.Contains(index) ? Blend(from, to, w) : to;
-            if(!float.IsFinite(result.Translation.X) || !float.IsFinite(result.Rotation.W)) result = Blend(from, to, w);
-            *bone = result;
-            done[index] = result;
-        }
-    }
 
     /// <summary>Bends a finger: each joint turns toward the palm side by <paramref name="degrees"/>, carrying the rest.</summary>
     internal static unsafe void Curl(Body body, hkaPose* pose, string[] joints, Vector3 palmNormal, float degrees, HashSet<int> touched) {

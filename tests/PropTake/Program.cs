@@ -167,7 +167,7 @@ internal static unsafe class Program {
 
     /// <summary>What's compiled ahead: generic types made with nothing but plain numbers and addresses as well (no assembly has those of ours compiled).</summary>
     private static void Warmed() {
-        var ahead = (List<(MethodBase Method, RuntimeTypeHandle[]? With)>)Method("WarmMethods").Invoke(null, [Headless.Dll])!;
+        var ahead = (List<(MethodBase Method, RuntimeTypeHandle[]? With)>)Headless.Dll.GetType("GrabbySlappy.WarmList")!.GetMethod("WarmMethods", Headless.Any)!.Invoke(null, [Headless.Dll])!;
         var plain = ahead.Count(m => m.Method.DeclaringType == typeof(Dictionary<nint, float>) && m.With != null);
         Check(plain > 10, $"a table of numbers by address is compiled ahead, what it calls of its own too ({plain} methods)");
     }
@@ -194,7 +194,7 @@ internal static unsafe class Program {
 
     private static void Takes(bool times) {
         // (as in the game: our own code's compiled by then)
-        var ours = Headless.PluginType.GetMethod("WarmMethods", Headless.Any)!;
+        var ours = Headless.Dll.GetType("GrabbySlappy.WarmList")!.GetMethod("WarmMethods", Headless.Any)!;
         foreach(var dll in new[] { Headless.Dll, With("Ape.Game"), With("Ape"), typeof(Program).Assembly })
             foreach(var (method, with) in (List<(MethodBase, RuntimeTypeHandle[]?)>)ours.Invoke(null, [dll])!)
                 try { RuntimeHelpers.PrepareMethod(method.MethodHandle, with); } catch(Exception) { }
