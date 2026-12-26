@@ -66,7 +66,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly PairSounds pairSounds;
     private readonly Sounds soundPlayer;
     private readonly OwnObjects ownObjects;
-    internal readonly PropPack propPack;
+    private readonly PropPack propPack;
     private readonly LooseModels looseModels;
     private readonly PropModels propModels;
     private readonly HeldPlayers heldPlayers;
