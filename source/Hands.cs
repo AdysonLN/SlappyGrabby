@@ -2976,11 +2976,11 @@ public sealed partial class Plugin {
             }
             // on skin, the rebuilt way: the whole arm worked out and written there, the way to it and back too (ArmHold.cs)
             // (a slide's without the glide: the hand goes there over the skin by itself, as far as an arm can)
-            // (the hover preview of one: ArmPreview.cs. Shown stood in front of it, out of reach: placed as any other hand, below)
+            // (the hover preview of one: ArmPreview.cs. The other hand it minds is the one you really have on something - this.hands, not the ghost's own set. Shown stood in front of it, out of reach: placed as any other hand, below)
             if(preview) {
                 if(previewStance == null && arms.NewArmCould(hold, actor, pose, afterKiss)) {
                     using(Time("preview: rebuilt arm"))
-                        if(arms.PreviewNewArm(hold, side, hands[1 - side], actor, body, pose, landedAt ?? surface, onSkin ? -facePosed : Vector3.Zero, fingerWay, rootAt, rootTurn, rootScale, blendFrom, out var posed)) {
+                        if(arms.PreviewNewArm(hold, side, this.hands[1 - side], actor, body, pose, landedAt ?? surface, onSkin ? -facePosed : Vector3.Zero, fingerWay, rootAt, rootTurn, rootScale, blendFrom, out var posed)) {
                             if(posed) CaptureGhostHand(previewMesh!, body, pose, side, rootAt, rootTurn, rootScale, Matrix4x4.Identity, true);
                             (hold.SmoothFace, hold.SmoothFingers) = (palmFace, fingerWay);
                             continue;
