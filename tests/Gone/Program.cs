@@ -292,16 +292,29 @@ internal static class Program {
         return failed == 0 ? 0 : 1;
     }
 
-    /// <summary>Every field of the plugin's that's kept by an address and isn't in the list of those that aren't dropped with who was there.</summary>
+    /// <summary>Every field that's kept by an address, the plugin's and those of the classes it has, and isn't in the list of those that aren't dropped with who was there.</summary>
     private static List<(string Name, object Map, Type Key)> Kept(Headless h) {
-        var listed = File.ReadAllLines(Path.Combine(Headless.Meta("Here"), "..", "Structure", "byaddress.txt")).Where(l => l.StartsWith("  Plugin.")).Select(l => l.Trim()["Plugin.".Length..]).ToHashSet();
+        var listed = File.ReadAllLines(Path.Combine(Headless.Meta("Here"), "..", "Structure", "byaddress.txt")).Where(l => l.StartsWith("  ")).Select(l => l.Trim()).ToHashSet();
         var all = new List<(string, object, Type)>();
-        foreach(var field in Headless.PluginType.GetFields(Headless.Any)) {
-            if(listed.Contains(field.Name) || field.FieldType is not { IsGenericType: true } type || type.GetGenericTypeDefinition().Name is not ("Dictionary`2" or "ConcurrentDictionary`2" or "HashSet`1")) continue;
-            var key = type.GetGenericArguments()[0];
-            if(key == typeof(nint) || key.IsGenericType && key.FullName!.StartsWith("System.ValueTuple") && key.GetGenericArguments().Contains(typeof(nint))) all.Add((field.Name, h.Get(field.Name)!, key));
-        }
+        var seen = new HashSet<object>(ReferenceEqualityComparer.Instance);
+        Look(Headless.PluginType, name => h.Get(name));
         return all;
+
+        void Look(Type of, Func<string, object?> get) {
+            foreach(var field in of.GetFields(Headless.Any)) {
+                var type = field.FieldType;
+                if(type is { IsClass: true, Namespace: "GrabbySlappy" } && type != Headless.PluginType && !type.IsSubclassOf(typeof(Delegate))) {
+                    if(get(field.Name) is { } owner && seen.Add(owner)) Look(owner.GetType(), name => owner.GetType().GetField(name, Headless.Any)!.GetValue(owner));
+                    continue;
+                }
+                var name = $"{of.Name.Split('`')[0]}.{field.Name}";   // (as the list has it, a WrittenOn<T> too)
+                if(listed.Contains(name) || !type.IsGenericType || type.GetGenericTypeDefinition().Name is not ("Dictionary`2" or "ConcurrentDictionary`2" or "HashSet`1")) continue;
+                var key = type.GetGenericArguments()[0];
+                if(of.IsGenericType && of.GetGenericTypeDefinition().GetField(field.Name, Headless.Any)!.FieldType.GetGenericArguments()[0].IsGenericParameter) continue;   // (Retries: by whatever its owner says, over in a minute by itself)
+                if(key != typeof(nint) && !(key.IsGenericType && key.FullName!.StartsWith("System.ValueTuple") && key.GetGenericArguments().Contains(typeof(nint)))) continue;
+                if(get(field.Name) is { } map && seen.Add(map)) all.Add((name, map, key));
+            }
+        }
     }
 
     private static object KeyOf(Type key, nint who) => key == typeof(nint) ? who
