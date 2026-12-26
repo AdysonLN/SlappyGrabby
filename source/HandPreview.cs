@@ -302,7 +302,6 @@ public sealed partial class Plugin {
                 } finally {
                     previewLandingCloud = null;
                     handPreviewPose = null;
-                    contact.contactOn = false;
                 }
                 if(mesh.Count == start && !arms.GhostNow.Waits) return false;
                 for(var i = 0; i < plan.Sides.Length; i++) {

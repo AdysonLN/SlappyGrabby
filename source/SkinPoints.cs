@@ -145,10 +145,6 @@ public sealed partial class Plugin {
         }
     }
 
-    // ---------------------------------------------------------------- contact: the held part's skin, for the hand
-
-    private readonly Contact contact = new();
-
     /// <summary>Whether a character's skin for that part has been read (the hand can snap to it).</summary>
     private bool SkinReady(nint actor, ZoneKind kind) {
         if(Skin(actor) is not { } cloud) return false;

@@ -7,7 +7,7 @@ using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 namespace GrabbySlappy;
 
 /// <summary>One character's hands while they're posed (ApplyHandSet): whose, on which pose, and what the body was made ready with. There's
-/// one, for the ghost too: a set is through before the next begins. Everything in it is given anew for each.</summary>
+/// one for all real hands, as a set is through before the next begins, and one for the ghost. Everything in it is given anew for each.</summary>
 internal sealed unsafe class HandSet {
     public nint Actor;
     public HandHold?[] Hands = [];
@@ -53,12 +53,13 @@ internal readonly record struct Tube(Vector3 At, Vector3 Dir, float Radius) {
 }
 
 /// <summary>One hand of a set on its way onto what it holds: what one part of the work finds out and a later one needs. All in its owner's
-/// model space. Emptied before each hand.</summary>
+/// model space. Emptied before each hand, but for the skin round it.</summary>
 internal sealed unsafe class HandSolve(HandSet set) {
     /// <summary>The left and the right hand of one set.</summary>
     public static HandSolve[] Both() { var set = new HandSet(); return [new(set), new(set)]; }
 
     public readonly HandSet Set = set;
+    public readonly Contact Contact = new();   // (the skin round this hand)
     public HandHold Hold = null!;
     public int Side, Nth;            // (Nth: 0 the hand posed first, 1 the second)
     public int Upper, Fore, Hand;    // (the arm's bones)

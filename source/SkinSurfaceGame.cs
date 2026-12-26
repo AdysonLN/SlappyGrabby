@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Numerics;
-using System.Runtime.InteropServices;
 using FFXIVClientStructs.Havok.Animation.Rig;
 
 namespace GrabbySlappy;
@@ -450,7 +449,7 @@ public sealed partial class Plugin {
 
     private const float SurfaceFloodReach = 0.16f;   // (m along the surface, at rest: the skin round a landing, for the palm and fingers)
     private const int SurfaceFloodMost = 450;        // (...thinned to this many at most)
-    private const float SurfaceCloseBy = 0.095f;      // (m, at rest: of those, what a facing's read from - SurfaceAround - and a little more)
+    private const float SurfaceCloseBy = 0.095f;      // (m, at rest: of those, what a facing's read from - Contact.Around - and a little more)
     private const float SurfaceLandNear = 0.04f;     // (m: the surface nearest a spot is looked for in the patches whose ball comes this near it)
     private const float SurfaceLayers = 0.01f;       // (m: surface this much further off than the nearest is as near - of those, the one facing the shoulder)
 
@@ -709,11 +708,11 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The counterpart of AnchorNow for a hand landed on the surface (AnchorSurface): the spot it landed on and its
-    /// facing as drawn now (target's model space); and the surface round it into contactAt / contactNormal (the hand's model
-    /// space, through <paramref name="toMine"/>), so the palm and fingers find it as they find the points. False when the
+    /// facing as drawn now (target's model space); and the surface round it into the hand's Contact, so the palm and fingers find it as they find the points. False when the
     /// surface it landed on isn't the skin's any more (dropped, built again: it lands again).</summary>
-    private unsafe bool SurfaceAnchorNow(HandHold hold, Func<Vector3, Vector3> toMine, Func<Vector3, Vector3> turnToMine, out Vector3 spot, out Vector3 facing) {
+    private unsafe bool SurfaceAnchorNow(HandSolve solve, out Vector3 spot, out Vector3 facing) {
         using var timing = Time("hands: skin under hand");
+        var (hold, contact) = (solve.Hold, solve.Contact);
         spot = facing = default;
         var cloud = hold.SurfCloud;
         var mesh = hold.SurfMesh;
@@ -728,16 +727,13 @@ public sealed partial class Plugin {
         hold.SurfFacingNow = facing;
         var hit = hold.ClickedHit;
         hold.SurfHitNow = hit.Mesh == mesh && SurfaceSpotNow(body, pose, cloud, mesh, hit.Tri, hit.Bary, 1, out var hitAt, out _) ? hitAt : new Vector3(float.NaN);
-        contact.contactAt.Clear();
-        contact.contactNormal.Clear();
+        contact.Clear();
         var sign = hold.SurfSign;   // (the flood is all of one piece: one way for all of it)
         foreach(var v in near) {
             if(!SurfaceVertexNow(body, pose, cloud, mesh, v, out var at, out var normal) || normal == Vector3.Zero) continue;
-            contact.contactAt.Add(toMine(at));
-            contact.contactNormal.Add(SafeNormal(turnToMine(normal * sign), Vector3.UnitZ));
+            contact.Add(solve.ToMine(at), SafeNormal(solve.TurnToMine(normal * sign), Vector3.UnitZ));
         }
-        contact.contactVersion++;   // (the grid for finding the nearest of them is made again when next asked)
-        return contact.contactAt.Count >= 8;
+        return contact.Points.Length >= 8;
     }
 
     /// <summary>
@@ -829,7 +825,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>
-    /// Seats a hand resting on the surface on the skin round it (contactAt / contactNormal, filled by SurfaceAnchorNow this
+    /// Seats a hand resting on the surface on the skin round it (its Contact, filled by SurfaceAnchorNow this
     /// frame): its palm's skin at the five samples (SeatOffsets, posed round <paramref name="palm"/> - the palm's middle on
     /// its bones - turned by <paramref name="face"/> and <paramref name="fingers"/>, as big as the hand's drawn
     /// (<paramref name="grow"/>), <paramref name="palmDepth"/> off the bones toward the skin) tilted onto the skin, then
@@ -838,13 +834,13 @@ public sealed partial class Plugin {
     /// it's seated: no feedback.
     /// <paramref name="unit"/>: the world's metre in the hand's model space, <paramref name="scale"/> back.
     /// </summary>
-    private unsafe void SeatHand(HandHold hold, Body body, hkaPose* pose, int side, Vector3 palm, Vector3 face, Vector3 fingers, Vector3 way,
+    private unsafe void SeatHand(Contact contact, HandHold hold, Body body, hkaPose* pose, int side, Vector3 palm, Vector3 face, Vector3 fingers, Vector3 way,
         float grow, float palmDepth, float unit, float scale, float dt) {
         using var timing = Time("hands: seat");
         var offsets = SeatOffsets(body, pose, side);
-        if(offsets == null || contact.contactAt.Count < 8) return;
-        var at = CollectionsMarshal.AsSpan(contact.contactAt);
-        var facing = CollectionsMarshal.AsSpan(contact.contactNormal);
+        if(offsets == null || contact.Points.Length < 8) return;
+        var at = contact.Points;
+        var facing = contact.Facings;
         var want = HandSeat.Seat(at, facing, palm, face, fingers, offsets, grow, palmDepth, way, SeatReach * unit, SeatTiltMost * MathF.PI / 180, SeatMost * unit, out var slope, SeatTiltFrom * unit);
         var step = 1 - MathF.Exp(-Math.Clamp(dt, 0, 0.1f) * SeatEase);
         hold.SeatLift += (want - hold.SeatLift) * step;

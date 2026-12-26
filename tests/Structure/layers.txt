@@ -115,7 +115,6 @@
   BoneMath
   BoneShape
   BoneSpring
-  Contact
   DrawnBone
   DrawnNow
   FaceFitted
@@ -236,6 +235,7 @@
   BodyRoom
   BoxedGlass
   CarryData
+  Contact
   Crouching
   Cue
   CumGroup
@@ -415,6 +415,7 @@
   ToysOnBodies
   ToyStands
   ToyStroke
+  Tube
   Tumble
   TumbleRun
   TumbleShapes

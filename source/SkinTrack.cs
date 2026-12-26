@@ -404,10 +404,10 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The anchored skin as drawn now (target's model space): its spot and facing; and the skin round it
-    /// into contactAt / contactNormal (the hand's model space, through <paramref name="toMine"/>).</summary>
-    private unsafe bool AnchorNow(HandHold hold, Func<Vector3, Vector3> toMine, Func<Vector3, Vector3> turnToMine,
-        out Vector3 spot, out Vector3 facing) {
+    /// into the hand's Contact.</summary>
+    private unsafe bool AnchorNow(HandSolve solve, out Vector3 spot, out Vector3 facing) {
         using var timing = Time("hands: skin under hand");
+        var (hold, contact) = (solve.Hold, solve.Contact);
         spot = facing = default;
         var cloud = hold.AnchorCloud;
         if(cloud == null || hold.Anchor == null || hold.Near == null) return false;
@@ -425,14 +425,11 @@ public sealed partial class Plugin {
         // on a back that's into the body, and the palm turned over for that frame)
         if(facing.Length() / n > 0.35f) hold.AnchorFacing = facing = Vector3.Normalize(facing);
         else facing = hold.AnchorFacing != Vector3.Zero ? hold.AnchorFacing : facing.LengthSquared() > 1e-10f ? Vector3.Normalize(facing) : Vector3.UnitZ;
-        contact.contactAt.Clear();
-        contact.contactNormal.Clear();
+        contact.Clear();
         for(var k = 0; k < hold.Near.Length; k++) {
             if(!skinNow.SkinPointNow(body, pose, cloud, cloud.Vertices[hold.Near[k]], out var at, out var normal) || normal == Vector3.Zero) continue;
-            contact.contactAt.Add(toMine(at));
-            contact.contactNormal.Add(SafeNormal(turnToMine(normal * (hold.NearSign?[k] ?? 1)), Vector3.UnitZ));
+            contact.Add(solve.ToMine(at), SafeNormal(solve.TurnToMine(normal * (hold.NearSign?[k] ?? 1)), Vector3.UnitZ));
         }
-        contact.contactVersion++;   // (the grid for finding the nearest of them is made again when next asked)
         return true;   // (the spot's found - few points round it for the fingers or not: that sent the hand off the skin)
     }
 
