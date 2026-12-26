@@ -10,6 +10,10 @@ internal sealed class OralPace(List<nint> group, float pace) {
     internal float? For(nint from, nint on) => group.Contains(from) || group.Contains(on) ? pace : null;
 }
 
+// What HeadWatch needs at the start and end of the bone update.
+internal readonly record struct OralTrace(nint From, nint On, int Frame, float Weight, float Phase, bool Lick, bool Rim, bool Kneel,
+    float Pace, float Come, bool Found, bool InReach, bool Leant, string Note, Vector3 Goal, Vector3 Base, Vector3 Entry, float DepthFix, float Settled);
+
 // DPS into the mouth, the mouth's own part of it - as the one whose mouth it is has it set (their settings, sent to their
 // pairs). On a penis (one showing): the head bobs back and forth along it by itself, between two depths - the bend
 // (Dps.cs) and the mouth (MouthFace.cs) make the rest from how deep it goes: the sucks, gags, moans, the throat. No penis
@@ -69,7 +73,8 @@ public sealed partial class Plugin {
 
     // (each one's last measure, kept through a re-measure - a futa's shaft doesn't drop out of the mouth meanwhile; only
     // ever on the UI's side - UpdateOral, lining up, the wording - so a plain Dictionary)
-    internal readonly Dictionary<nint, bool> oralPenisWas = ByAddress.Map<bool>();
+    private readonly Dictionary<nint, bool> oralPenisWas = ByAddress.Map<bool>();
+    internal void ForgetMeasured() => oralPenisWas.Clear();
 
     // ---- every frame (UI): who's bobbing, who's licking - and how, as the mouth's owner has it
 
@@ -117,7 +122,7 @@ public sealed partial class Plugin {
 
     // ---- the bone update
 
-    internal sealed class OralRun {
+    private sealed class OralRun {
         public float Phase;           // (where in its bob / lick it is, radians - this screen's own)
         public float Weight;          // (how far into it: eased in, and out once it's over)
         public bool Lick, Rim;
@@ -140,12 +145,42 @@ public sealed partial class Plugin {
         public Vector3 Goal, Base, Entry;
         public string Note = string.Empty;
     }
-    internal readonly Dictionary<(nint From, nint On), OralRun> oralRuns = new();
+    private readonly Dictionary<(nint From, nint On), OralRun> oralRuns = new();
     private readonly List<(nint From, nint On)> oralScratch = new();
     private readonly HashSet<nint> oralPosedOn = new();
     // (whose legs a bob or lick has - the frame, and how far into it: the hands, earlier in the frame, leave them to it - HandsLegs)
     private readonly Dictionary<nint, (int Frame, float W)> oralLegs = new();
     private float? OralLegWeight(nint who, int since) => oralLegs.TryGetValue(who, out var legs) && legs.Frame >= since ? legs.W : null;
+
+    private bool PosedOn(nint who) => oralPosedOn.Contains(who);
+
+    // The phone and the head's turn wait through the easing out too.
+    private bool OralBy(nint who) {
+        foreach(var key in oralRuns.Keys) if(key.On == who) return true;
+        return false;
+    }
+
+    internal bool OralInvolves(nint who) {
+        foreach(var key in oralRuns.Keys) if(key.From == who || key.On == who) return true;
+        return false;
+    }
+
+    private void OralTraces(List<OralTrace> traces) {
+        traces.Clear();
+        foreach(var (key, run) in oralRuns)
+            traces.Add(new(key.From, key.On, run.Frame, run.Weight, run.Phase, run.Lick, run.Rim, run.Kneel, run.Pace, run.Come,
+                run.Found, run.InReach, run.Leant, run.Note, run.Goal, run.Base, run.Entry, run.DepthFix, run.Settled));
+    }
+
+    private IEnumerable<(nint From, nint On)> OralPairs => oralRuns.Keys;
+
+    private void HandOverLegs(nint from, nint to) {
+        if(oralLegs.Remove(from, out var legs)) oralLegs[to] = legs;
+    }
+
+    private void HandOverRun((nint From, nint On) from, (nint From, nint On) to) {
+        if(oralRuns.Remove(from, out var run) && !oralRuns.ContainsKey(to)) { run.Frame = renderFrame; oralRuns[to] = run; }
+    }
 
     // (logging on: why a bob doesn't start - once a second at most)
     private string oralBobMiss = "";
