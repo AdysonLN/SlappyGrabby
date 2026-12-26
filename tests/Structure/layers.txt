@@ -333,6 +333,7 @@
   IdleFaces
   IdleLids
   IdlePose
+  Jittery
   KeptAnchor
   KeptAnchors
   KeptBlob
@@ -461,6 +462,7 @@
   StandardMovement
   StandardWhy
   Stance
+  StandingBody
   StatTitle
   StrapWay
   SurfaceLook
@@ -469,6 +471,8 @@
   SweptSpots
   Tally
   TestToy
+  Tipsiness
+  TipsyScreen
   TitleTurns
   TitsData
   TongueRig
@@ -638,7 +642,6 @@
   RpCalm.cs
   RpCarry.cs
   RpClear.cs
-  RpDrunk.cs
   RpEars.cs
   RpEasy.cs
   RpEven.cs
@@ -647,10 +650,8 @@
   RpGlass.cs
   RpGymHold.cs
   RpHitThem.cs
-  RpJittery.cs
   RpMake.cs
   RpMaking.cs
-  RpMood.cs
   RpMore.cs
   RpNewBody.cs
   RpPhone.cs
@@ -667,7 +668,6 @@
   RpSnacking.cs
   RpSync.cs
   RpThrow.cs
-  RpTipsyBody.cs
   RpTold.cs
   RpTossing.cs
   RpTumble.cs
@@ -685,7 +685,6 @@
   SoloClimax.cs
   StringDrip.cs
   StrokeFollow.cs
-  SurfaceBody.cs
   SurfaceHands.cs
   TailDrag.cs
   TestClone.cs

@@ -13,10 +13,9 @@ namespace GrabbySlappy;
 // Passed out: too many of them (RpSleepy.cs), or because they say so. Yours decides itself, a pair's says it. How it's drawn: the falls in
 // RpOutPose.cs, over whatever the game plays; where someone is stays the game's. While they're out nobody starts anything with them but
 // waking them up, a hand on the shoulder, carrying them off.
-/// <param name="tipsySeed">Whose sway yours is: every screen works out the same from it.</param>
 /// <param name="ends">What goes on with you, and ends as you go down.</param>
 /// <param name="clock">Seconds, the same on every screen.</param>
-internal sealed class PassedOut(Settings config, RpTipsy tipsy, int tipsySeed, Dictionary<string, RemotePlayer> remotes, PassedOut.Around around, PassedOut.Limbs limbs, PassedOut.End[] ends, Func<double> clock) {
+internal sealed class PassedOut(Settings config, Tipsiness tipsiness, Dictionary<string, RemotePlayer> remotes, PassedOut.Around around, PassedOut.Limbs limbs, PassedOut.End[] ends, Func<double> clock) {
     /// <param name="Me">Who you are now: in GPose, who you pose as.</param>
     /// <param name="Pair">The pair a character is, their copy too.</param>
     /// <param name="Kept">A duty, a fight, GPose: nobody passes out now, and whoever's out gets up.</param>
@@ -79,19 +78,19 @@ internal sealed class PassedOut(Settings config, RpTipsy tipsy, int tipsySeed, D
     internal float Left => sleepy.Left;
     internal void GetUp() => sleepy.GetUp();
 
-    /// <summary>(The UI, every frame, after UpdateTipsy) yours comes on, goes, and everyone's is shown.</summary>
+    /// <summary>(The UI, every frame, after Tipsiness) yours comes on, goes, and everyone's is shown.</summary>
     internal void Update() {
         var dt = Math.Clamp(lastDt, 0, .1f);
         var me = around.Me();
         var may = config.Enabled && config.RpPassOut && me != 0 && !around.Kept();
         // (as it was the last time it was looked at: told to go in between, it had gone already by now, and nobody fell)
         var was = stageWas;
-        sleepy.Step(dt, tipsy.Drunk, may, moves, me != 0 && limbs.Sits(me) is var (down, leans) && (down || leans), Woken(me, dt),
+        sleepy.Step(dt, tipsiness.Drunk, may, moves, me != 0 && limbs.Sits(me) is var (down, leans) && (down || leans), Woken(me, dt),
             mine == null ? 3 : RpOutPose.Falls(mine.Way), mine == null ? 5 : RpOutPose.Rises(mine.Way));
         if(sleepy.Now != was) {
             stageWas = sleepy.Now;
             if(sleepy.Now == RpSleepy.Stage.Going) Begins(me);
-            if(sleepy.Now == RpSleepy.Stage.Waking) tipsy.SetDrunk(MathF.Min(tipsy.Drunk, .9f));   // (slept some of it off: "Wasted", not worse)
+            if(sleepy.Now == RpSleepy.Stage.Waking) tipsiness.SetDrunk(MathF.Min(tipsiness.Drunk, .9f));   // (slept some of it off: "Wasted", not worse)
             if(mine != null) (mine.Stage, mine.At) = (sleepy.Now, clock());
             if(sleepy.Now == RpSleepy.Stage.Awake) mine = null;
         }
@@ -121,9 +120,9 @@ internal sealed class PassedOut(Settings config, RpTipsy tipsy, int tipsySeed, D
         var shift = Vector2.Zero; var round = new RpOutPose.Round { FreeAhead = 1.5f, FreeBack = 1.5f, FreeLeft = 1.2f, FreeRight = 1.2f, WallBehind = 9, TableAhead = 9 };
         try { if(Root(me, out var at, out var turn, out var scale)) round = RoundThem(me, at, turn, MathF.Max(scale.Y, .05f), out shift); } catch(Exception ex) { Log.Warning(ex, "[out] what's round them couldn't be looked at"); }
         // (over the way they're swaying)
-        var sway = RpTipsy.Body(clock(), (uint)tipsySeed, MathF.Max(tipsy.Drunk, 1), 0).Hips;
+        var sway = RpTipsy.Body(clock(), (uint)tipsiness.Seed, MathF.Max(tipsiness.Drunk, 1), 0).Hips;
         var lean = new Vector2(sway.X, sway.Z) / .03f;
-        var (way, mirror) = RpOutPose.Pick(round, lean, (uint)tipsySeed + (uint)(clock() / 60));
+        var (way, mirror) = RpOutPose.Pick(round, lean, (uint)tipsiness.Seed + (uint)(clock() / 60));
         mine = new OutBody { Stage = RpSleepy.Stage.Going, Way = way, Mirror = mirror, At = clock(), Shift = way is RpOutPose.Way.Wall or >= RpOutPose.Way.Table ? shift : default };
     }
     /// <summary>What's round you: a few looks, once.</summary>
@@ -191,7 +190,7 @@ internal sealed class PassedOut(Settings config, RpTipsy tipsy, int tipsySeed, D
 
     private static readonly int[] likes = { 0, 1, 2, 2, 0, 0, 2, 2, 2, 2, 2 };   // (fingers and tail: as one of the fight's floor poses has them)
 
-    /// <summary>(The bone update, after TipsyBodies, before the hands.)</summary>
+    /// <summary>(The bone update, after StandingBody, before the hands.)</summary>
     internal void Pose() {
         if(shown.Count == 0) return;
         foreach(var (who, o) in shown) {
@@ -218,7 +217,7 @@ internal sealed class PassedOut(Settings config, RpTipsy tipsy, int tipsySeed, D
         float rises = RpOutPose.Rises(o.Way), falls = RpOutPose.Falls(o.Way);
         Span<Quaternion> turns = stackalloc Quaternion[RpOutPose.Bones];
         RpOutPose.Sample(o.Way, up, o.Stage == RpSleepy.Stage.Out ? falls : t, o.Mirror, turns, out var hips);
-        RpOutPose.Alive(o.Way, turns, clock(), (uint)Math.Max(1, who == around.Me() ? tipsySeed : around.Pair(who)?.TipsySeed ?? 1), o.Stage == RpSleepy.Stage.Out ? SmoothStep(MathF.Min(t / 1.5f, 1)) : up ? 1 - SmoothStep(MathF.Min(t / .6f, 1)) : 0);
+        RpOutPose.Alive(o.Way, turns, clock(), (uint)Math.Max(1, who == around.Me() ? tipsiness.Seed : around.Pair(who)?.TipsySeed ?? 1), o.Stage == RpSleepy.Stage.Out ? SmoothStep(MathF.Min(t / 1.5f, 1)) : up ? 1 - SmoothStep(MathF.Min(t / .6f, 1)) : 0);
         // (into it from whatever the game has them doing, and out of it into that again)
         var w = o.Stage == RpSleepy.Stage.Going ? SmoothStep(MathF.Min(t / .45f, 1)) : up ? 1 - SmoothStep(Math.Clamp((t - rises + .7f) / .7f, 0, 1)) : 1;
         if(w <= 0) return;

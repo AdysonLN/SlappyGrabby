@@ -112,12 +112,12 @@ internal static class Wire {
         yield return ("crouch", h => { h["crouching.yours|crouchLevel"] = .6f; h["GrabCrouchOn"] = true; });
         yield return ("legs", h => h.Put("legPoses", Headless.New("LegPose", ("Foot", new Vector3(.1f, .05f, -.2f)), ("Yaw", 12f), ("Pitch", -6f), ("Knee", .4f)), Headless.New("LegPose", ("Foot", new Vector3(0, 0, .3f)))));
         yield return ("tipsy", h => {
-            var tipsy = h.Get("tipsy")!;
+            var tipsy = h.Get("tipsiness.mine|tipsy")!;
             Headless.Set(tipsy, "past", .25f);
             Headless.Set(tipsy, "lungs", .5f);
-            h["tipsySeed"] = 4242;
+            h["tipsiness.seed|tipsySeed"] = 4242;
         });
-        yield return ("caffeine", h => Headless.Set(h.Get("caffeine")!, "blood", 400f));
+        yield return ("caffeine", h => Headless.Set(h.Get("tipsiness.caffeine|caffeine")!, "blood", 400f));
         yield return ("passedout", h => Headless.Set(h.Its("passedOut"), "mine|outMine", Headless.New("OutBody", ("Stage", 2), ("Way", 1), ("Mirror", true), ("Shift", new Vector2(0, .25f)))));
         for(var sign = 1; sign <= 8; sign += 4) { var n = sign; yield return ("phone.sign" + n, h => (h["phoneUp"], h["phoneCam"], h["mySign"], h["heldFaces.myFace|myFace"], h["heldFaces.myFacePlays|myFacePlays"]) = (true, 0, n, 604, 2)); }
         yield return ("phone.selfie", h => { (h["phoneUp"], h["phoneCam"], h["PhoneSize"], h["PhoneRightHand"]) = (true, 0, 1.2f, true); Nudge(h.Settings, "PhoneSeen"); });
@@ -259,7 +259,7 @@ internal static class Wire {
             var remote = ((IDictionary)h.Get("remotes")!)[uid]!;
             remote.GetType().GetField("Owner")!.SetValue(remote, who.Address);
         }
-        (h["syncSession"], h["fightInviteCount"], h["tipsySeed"]) = (31337, 1, 1);
+        (h["syncSession"], h["fightInviteCount"], h["tipsiness.seed|tipsySeed"]) = (31337, 1, 1);
         return h;
     }
 

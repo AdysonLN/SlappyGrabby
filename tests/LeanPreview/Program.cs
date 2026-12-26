@@ -61,7 +61,7 @@ internal static unsafe class Program {
         h["grips"] = Activator.CreateInstance(Headless.Dll.GetType("GrabbySlappy.Grips", true)!, Headless.Any, null, [true], null);   // (each worked out where it's asked for)
         h.Call("RpSceneNow");
         h.Call("RpTrack", me, false);
-        h.Call("LeanRead", me);
+        h.Call("standing.LeanRead|LeanRead", me);
     }
 
     private static object Of(object on, string name) => Headless.Field(on.GetType(), name)!.GetValue(on)!;

@@ -27,7 +27,7 @@ Bones | dangle: penis | () => ApplyDangle(true)
 Bones | physics | StepAndApply
 Bones | trace: physics | () => { LegTrace("physics"); HeadTrace("physics"); }
 Bones | crouch before hands | CrouchBeforeHands
-Bones | tipsy | TipsyBodies
+Bones | tipsy | standing.PoseBeforeHands
 Bones | passed out bodies | passedOut.Pose
 Bones | trace: crouch-first | () => HeadTrace("crouch-first")
 Bones | free elbows | SwingFreeElbows
@@ -55,7 +55,7 @@ Bones | kiss: pose | ApplyKiss
 Bones | trace: kiss | () => { LegTrace("kiss"); HeadTrace("pet"); }
 Bones | dangle | () => ApplyDangle(false)
 Bones | limits | ApplyJointLimits
-Bones | tipsy late | TipsyLate
+Bones | tipsy late | standing.PoseLate
 Bones | trace: dangle+limits | () => HeadTrace("dangle+limits")
 Bones | dps: pose | dpsBender.Apply
 Bones | dps prop | testToy.Apply
@@ -206,7 +206,7 @@ UiOn | phone | UpdatePhone
 UiOn | toybox | UpdateToybox
 UiOn | rp props | () => { UpdateRpPairs(); UpdateRpProps(); UpdateRpTest(); } | RpClear
 UiOn | rp tumble | UpdateRpTumble | RpTumbleClear
-UiOn | leans and tipsy | () => { UpdateLeans(); UpdateTipsy(); } | () => { leans.Clear(); tipsies.Clear(); }
+UiOn | leans and tipsy | () => { UpdateLeans(); var dt = tipsiness.Update(); standing.Update(); tipsyScreen.Update(dt); UpdateEars(dt); } | () => { leans.Clear(); tipsiness.Forget(); standing.Clear(); }
 UiOn | passed out | passedOut.Update | passedOut.Clear
 UiOn | sign handles | () => { BeginHandles(); DrawSignGizmos(); DrawDpsHandGizmos(); DrawHandDemoWall(); DrawToyGizmos(); DrawRpHandles(); DrawLegHandles(); LightHoldElbow(); EndHandles(); }
 UiOn | prop bubbles | DrawPropBubbles | () => bubbles.Clear()

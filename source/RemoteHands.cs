@@ -337,10 +337,10 @@ public sealed partial class Plugin {
         new("remote toy", RemoteToyState),
         new("toybox", ToyboxState),
         new("props", (text, without) => text.Append(RpState(without))),
-        new("tipsiness", TipsyState),
+        new("tipsiness", () => tipsiness.State()),
         new("passing out", passedOut.State),
         new("leans", LeanState),
-        new("stance", StanceState),
+        new("stance", () => standing.State()),
         new("legs", LegsState),
         new("jiggle", text => JiggleState(text, config), StateOut.Moves),
         new("react", text => ReactState(text, config), StateOut.Looks),
@@ -575,7 +575,7 @@ public sealed partial class Plugin {
         Part("remote toy", static (p, r, d) => p.ReceiveRemoteToy(r, d));
         Part("toybox", static (_, r, d) => ReceiveToybox(r, d));
         Part("props", static (_, r, d) => ReceiveRpProps(r, d));
-        Part("tipsiness", static (_, r, d) => ReceiveTipsy(r, d));
+        Part("tipsiness", static (_, r, d) => Tipsiness.Receive(r, d));
         Part("passing out", static (p, r, d) => p.passedOut.Receive(r, d));
         Part("standing", static (_, r, d) => r.Stood = ReadStood(d));
         Part("leans", static (_, r, d) => ReceiveLeans(r, d));

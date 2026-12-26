@@ -12,7 +12,7 @@ using FFXIVClientStructs.FFXIV.Client.Game.Character;
 
 namespace GrabbySlappy.Tests;
 
-// A body with a drink in it, a hand on something, both, or neither: who's posed, and with what (source/StandingBody.cs, Tipsiness.cs). And what a
+// A body with a drink in it, a hand on something, both, or neither: who's posed, and with what (source/RpTipsyBody.cs, SurfaceBody.cs, RpDrunk.cs). And what a
 // lean is worked out from, by itself (source/Stance.cs). The built GrabbySlappy.dll outside the game (tests/Contracts/Headless.cs), on people made
 // up in tests/Leaning/Figure.cs.
 //   dotnet run            today's Debug build, against stance.txt and swaying.txt, which are from before they were classes of their own
@@ -156,7 +156,9 @@ internal static class Program {
     /// <summary>How much there is in them now, as it's shown.</summary>
     private static void In(IPlayerCharacter who, float drunk, float high = 0, float wired = 0) {
         var people = (IDictionary)h.Get("tipsiness.people|tipsies")!;
-        if(!people.Contains(who.Address)) people.Add(who.Address, Activator.CreateInstance(people.GetType().GetGenericArguments()[1], true));
+        var of = people.GetType().GetGenericArguments()[1];
+        if(of.IsValueType) { people[who.Address] = Activator.CreateInstance(of, drunk, high, wired, 77, true); return; }
+        if(!people.Contains(who.Address)) people.Add(who.Address, Activator.CreateInstance(of, true));
         foreach(var (name, value) in new (string, object)[] { ("Drunk", drunk), ("High", high), ("Wired", wired), ("Seed", 77) }) Headless.Set(people[who.Address]!, name, value);
     }
     private static object Hand(int side, Vector3 at, Vector3 way, Vector3 wrist, params (string, object?)[] more) {
@@ -224,7 +226,7 @@ internal static class Program {
         one.Stand();
         if(Own) h.Call("standing.Update");
         h.Call("CrouchBeforeHands");
-        h.Call("standing.Pose|TipsyBodies");
+        h.Call("standing.PoseBeforeHands|TipsyBodies");
     }
     private static void After() => h.Call("standing.PoseLate|TipsyLate");
 
@@ -250,7 +252,7 @@ internal static class Program {
         Start();
         var one = new Figure(Me, Here);
         var other = new Figure(Pal, Here + new Vector3(3, 0, 0));
-        void Both(int n) { for(var i = 0; i < n; i++) { Step(one); other.Stand(); h.Call("standing.Pose|TipsyBodies"); } }
+        void Both(int n) { for(var i = 0; i < n; i++) { Step(one); other.Stand(); h.Call("standing.PoseBeforeHands|TipsyBodies"); } }
         Both(5);
         Check("nobody drunk, nobody leaning: nobody's posed", Posed(Me.Address) is "none" && Posed(Pal.Address) is "none");
         In(Pal, .8f);

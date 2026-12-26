@@ -202,7 +202,7 @@ internal static class Program {
         using var message = JsonDocument.Parse("{\"t\":\"state\",\"d\":" + state + "}");
         h.Call("ReceiveState", PalUid, (nint)0, message.RootElement);
     }
-    private static void Drunk() => Headless.Set(h.Get("tipsy")!, "past", 1f);
+    private static void Drunk() => Headless.Set(h.Get("tipsiness.mine|tipsy")!, "past", 1f);
     private static void Frame(int frames = 1) { for(var i = 0; i < frames; i++) { h.Call("BoneUpdate"); h["lastDt"] = Dt; Do("Update|UpdatePassOut"); } }
     private static string Stage => Has("sleepy") is var s ? s!.GetType().GetProperty("Now", Headless.Any)!.GetValue(s)!.ToString()! : "";
     private static bool Down(int most = 3000) { for(var i = 0; i < most && Stage == "Awake"; i++) Frame(); return Stage == "Going"; }
@@ -253,7 +253,7 @@ internal static class Program {
         Check("shaken by a pair's hand: over", (float)sleepy.GetType().GetProperty("Left", Headless.Any)!.GetValue(sleepy)! == 0);
         Check("...up when you say so, and slept some of it off", (bool)sleepy.GetType().GetMethod("GetUp", Headless.Any)!.Invoke(sleepy, null)!);
         Frame();
-        Check("...pairs told", Stage == "Waking" && Said().StartsWith(",\"rpo\":[3,", StringComparison.Ordinal) && (float)h.Get("tipsy")!.GetType().GetProperty("Drunk", Headless.Any)!.GetValue(h.Get("tipsy"))! <= .91f, $"{Stage} {Said()}");
+        Check("...pairs told", Stage == "Waking" && Said().StartsWith(",\"rpo\":[3,", StringComparison.Ordinal) && (float)h.Get("tipsiness.mine|tipsy")!.GetType().GetProperty("Drunk", Headless.Any)!.GetValue(h.Get("tipsiness.mine|tipsy"))! <= .91f, $"{Stage} {Said()}");
         Frame(900);
         Check("awake: nothing's refused", Stage == "Awake" && !Out(Me) && !Guarded(Me) && !Guarded(Pal) && Said() == "", $"{Stage} {Said()}");
 

@@ -69,7 +69,7 @@ public sealed partial class Plugin {
     private bool RpTossAims() {
         if(rpAims == 0) return false;
         if(rpScene is not { } scene || SelfActor() is not { } me || !rpItems.TryGetValue(rpAims, out var item) || item.P is not { Side: { } hand, Busy: false } p || ImGui.IsMouseClicked(ImGuiMouseButton.Right) || ImGui.IsKeyPressed(ImGuiKey.Escape) || !Root(me.Address, out var at, out var turn, out _)) { rpAims = 0; return false; }
-        if(ImGui.IsWindowHovered(ImGuiHoveredFlags.AnyWindow | ImGuiHoveredFlags.AllowWhenBlockedByPopup) || !RpSpotUnder(MoodMouse(ImGui.GetIO().MousePos), out var spot)) return true;
+        if(ImGui.IsWindowHovered(ImGuiHoveredFlags.AnyWindow | ImGuiHoveredFlags.AllowWhenBlockedByPopup) || !RpSpotUnder(tipsyScreen.Mouse(ImGui.GetIO().MousePos), out var spot)) return true;
         ImGui.SetNextFrameWantCaptureMouse(true);
         signGizmoBusy = true;
         var off = spot - at;

@@ -186,8 +186,8 @@ public sealed partial class Plugin {
         rpScene.Ended += (r, why) => { if(why == PropScene.OutOfReach && SelfActor()?.Address == (nint)r.Actor) rpSaid = "Too far away. Step closer."; else if(why == PropScene.NoAnswer && SelfActor()?.Address == (nint)r.Actor) rpSaid = $"{RpFirstName((nint)r.Interviewee)} didn't say yes."; };
         rpScene.Strain = RpStrain;
         RpTossReady(rpScene);
-        rpScene.Drank += RpDrank;
-        rpScene.Dragged += RpDragged;
+        rpScene.Drank += (p, ml) => { if(SelfActor()?.Address == RpWhoHas(p)) tipsiness.Drank(p, ml); };
+        rpScene.Dragged += p => { if(SelfActor()?.Address == RpWhoHas(p) && p.Like == "rp_joint") tipsiness.Dragged(p.Took, rpItems.TryGetValue(p.Id, out var item) && item.Auto); };
         return rpScene;
     }
 
@@ -425,7 +425,7 @@ public sealed partial class Plugin {
         scene.Tick(clock.Elapsed.TotalSeconds);
         // (a hand over what stands there: down to it with them)
         foreach(var to in scene.Reaches) {
-            rpReaches[((nint)to.Actor, RpSide(to.Side))] = (to.Wrist, Environment.TickCount64);
+            standing.Reaches((nint)to.Actor, RpSide(to.Side), to.Wrist);
             if(SelfActor()?.Address == (nint)to.Actor) leanLooks = Math.Max(leanLooks, Environment.TickCount64 - 250);
         }
         using var lent2 = Spare.List(out List<nint> posed);
@@ -457,7 +457,7 @@ public sealed partial class Plugin {
             arm.Exact = item is { P: { Busy: true, AtLips: true } or { Wind: > 0 } } && helps == null;
             if(!unseen) RpEvenHand(arm, lastDt, lean != null || past != null || ready && (helps != null || item != null), arm.Exact || item is { P: { Busy: true, Rig.Kind: "shaker" } });
             else arm.Even?.Forget();
-            RpRise(arm, lastDt, (stowed ? -7f : past != null ? past.Since < .46f ? 2 : -1.9f : lean != null ? lean.Going ? -1.9f : arm.Weight < .3f && leanBodies.TryGetValue(key.Who, out var goes) && goes.ToGo > .20f ? -.4f : 1.9f : (item == null || item.Going) && PhoneIn(key.Who, key.Side) ? -4f : item is { Going: true } ? -1.6f : helps is { Type: "lid" } ? 1.35f : item != null && helps == null && RpPackRate(item.P) is { } packed ? packed : item is { P: { Mouth: true, AtLips: true } } && helps == null ? 1.25f : item != null ? item.P.Busy ? 2.6f : 1.55f : helps is { } on ? on.Type is "cap" or "crown" ? 1.25f : on.Type == "flame" ? 1.75f : 1.6f : arm.Type is "cap" or "crown" ? -1.05f : -1.5f));
+            RpRise(arm, lastDt, (stowed ? -7f : past != null ? past.Since < .46f ? 2 : -1.9f : lean != null ? lean.Going ? -1.9f : arm.Weight < .3f && standing.ToGo(key.Who) > .20f ? -.4f : 1.9f : (item == null || item.Going) && PhoneIn(key.Who, key.Side) ? -4f : item is { Going: true } ? -1.6f : helps is { Type: "lid" } ? 1.35f : item != null && helps == null && RpPackRate(item.P) is { } packed ? packed : item is { P: { Mouth: true, AtLips: true } } && helps == null ? 1.25f : item != null ? item.P.Busy ? 2.6f : 1.55f : helps is { } on ? on.Type is "cap" or "crown" ? 1.25f : on.Type == "flame" ? 1.75f : 1.6f : arm.Type is "cap" or "crown" ? -1.05f : -1.5f));
             if(stowed && arm.Weight <= 0) { RpArmBack(key.Who, arm); continue; }
             if(arm.Frame != renderFrame) { if(item == null && helps == null && lean == null) rpArms.Remove(key); continue; }
             if(RpPoseArm(key.Who, key.Side, arm, helps == null ? item : null)) {
@@ -497,7 +497,7 @@ public sealed partial class Plugin {
     private PropEffects MakePropEffects() {
         var seen = new PropsSeen(rpItems, () => propFaces.Mouths.Known, propFaces.Mouths.LipsOf, RpUnseen, RpWhoHas,
             (who, side) => rpArms.TryGetValue((who, side), out var arm) && arm.Weight > .3f ? (arm.WristWorld, arm.FingersWorld) : null, RpUnder, RpHits);
-        var shown = new PropPicture(overlay, GhostHostReady, () => PictureOn, () => picture.Smoke.On(Environment.TickCount64), () => RpScreenRests, () => viewSize);
+        var shown = new PropPicture(overlay, GhostHostReady, () => PictureOn, () => picture.Smoke.On(Environment.TickCount64), () => picture.Screen.On(Environment.TickCount64), () => viewSize);
         var air = new SmokeAir(new Random());
         var flash = new PropFlash(rpItems, () => propPack.Rigs, new(who => propModels.By(who, RpFlashSlot), RpPutBones, ObjectAlive));
         var heard = new PropSounds(seen, sounds, new((name, at, volume, far, source) => soundPlayer.Play(name, at, volume, far: far, source: source), pairSounds.Allow, () => config.SoundVolume * soundPlayer.GameVolume(), soundPlayer.From, soundPlayer.Clip),
@@ -941,13 +941,20 @@ public sealed partial class Plugin {
         return true;
     }
 
+    /// <summary>How near something they hold is to their lips, 0 to 1: the head stays with it then.</summary>
+    private float RpAtLips(nint who) {
+        var near = 0f;
+        foreach(var item in rpItems.Values) if(item.P.Owner == who && item.P.Side != null && !item.P.Placed) near = MathF.Max(near, item.P.Near);
+        return Math.Clamp(near, 0, 1);
+    }
+
     /// <summary>What's carried a moment on, and the prop as its hand has it then (unless the scene moves it, or it's in the lips).</summary>
     private void RpCarryOn(nint who, RpArm arm, RpItem item, float scale, float outward) {
         var p = item.P;
         var toTable = HandPlace.Arm / (arm.Length * scale);
         var theirs = item.From.Length > 0;
         arm.Carry ??= new RpCarry(grips);
-        arm.Carry.Shakes = CaffeineShakes(who, p.Side == Hand.Left);
+        arm.Carry.Shakes = tipsiness.Shakes(who, p.Side == Hand.Left);
         // (had up for a sip: from where it stood, as long as that's anywhere near an arm's length)
         var stand = p.GoesBack && PropScene.Resting(p.Rig, p.Size, p.PutAt, p.PutYaw) is var rests && Vector3.Distance(rests.At, arm.ShoulderWorld) < 1.35f * arm.Length * scale ? rests : (SlappyProps.Pose?)null;
         var lips = propFaces.Mouths.LipsOf(who)!.Value.Lips;                // (nothing's carried before they're known)

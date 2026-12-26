@@ -118,7 +118,7 @@ public sealed partial class Plugin {
         if(ImGui.Begin("##rpplaced", ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoInputs | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoMove)) RpPlacedMenu(me.Address);
         ImGui.End();
         var io = ImGui.GetIO();
-        var mouse = MoodMouse(io.MousePos);
+        var mouse = tipsyScreen.Mouse(io.MousePos);
         if(rpLifted != 0) { RpLiftStep(rootAt, camera, mouse); return; }
         // (being slid along)
         if(rpSliding != 0) {

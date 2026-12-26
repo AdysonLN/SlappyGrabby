@@ -87,7 +87,7 @@ public sealed partial class Plugin {
         signGizmoBusy = true;
         var io = ImGui.GetIO();
         var draw = ImGui.GetForegroundDrawList();
-        var mouse = MoodMouse(io.MousePos);
+        var mouse = tipsyScreen.Mouse(io.MousePos);
         var under = RpUnder(mouse);
         // (something of the props standing there: that, not what's behind it)
         RpItem? on = null; var near = 26f * UiScale;

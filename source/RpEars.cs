@@ -11,15 +11,15 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     private readonly Ears ears = new(() => System.IO.Path.Combine(Interface.AssemblyLocation.DirectoryName ?? ".", "SlappyEars.dll"));
 
-    /// <summary>(The UI, every frame, after UpdateMood)</summary>
+    /// <summary>(The UI, every frame, after TipsyScreen)</summary>
     private void UpdateEars(float dt) {
         // (through the phone's camera too: that has eyes of its own, but no ears)
-        var off = !config.Enabled || tipsyOffNow || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas] || !config.RpEarsOn || config.RpEars <= 0;
+        var off = !config.Enabled || tipsiness.Off || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas] || !config.RpEarsOn || config.RpEars <= 0;
         var much = off ? 0 : Math.Clamp(config.RpEars, 0, 1);
         // (passed out: with how dark it gets)
         var faint = MathF.Max(passedOut.Screen.Dark, passedOut.Screen.Shut) * Math.Clamp(config.RpScreenOut, 0, 1) * much;
         var now = clock.Elapsed.TotalSeconds;
-        ears.Step(dt, off, MathF.Min(tipsy.Drunk, 1) * much, tipsy.High * much, faint, config.RpScreenCalm, now - moodFrom, now);      // (the second: the picture's)
+        ears.Step(dt, off, MathF.Min(tipsiness.Drunk, 1) * much, tipsiness.High * much, faint, config.RpScreenCalm, now - tipsyScreen.From, now);      // (the second: the picture's)
     }
 }
 

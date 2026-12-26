@@ -134,7 +134,7 @@ public sealed partial class Plugin {
         rpPlaceYaw += mouse.Wheel * 15 * MathF.PI / 180;
         signGizmoBusy = true;
         if(!Root(me, out var rootAt, out _, out _)) return;
-        var flat = surfaceLook.SpotFor(MoodMouse(io.MousePos), rootAt, p, false, out var spot, out var why);
+        var flat = surfaceLook.SpotFor(tipsyScreen.Mouse(io.MousePos), rootAt, p, false, out var spot, out var why);
         var near = Vector3.Distance(spot, rootAt) < PropScene.PutReach - .6f;
         // (its front to you, to begin with)
         var toMe = rootAt - spot;

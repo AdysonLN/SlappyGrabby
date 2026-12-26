@@ -92,6 +92,9 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly PhoneSnap phoneSnap;
     private readonly PhotoKey photoKey;
     private readonly Leaning leaning;
+    private readonly Tipsiness tipsiness;
+    private readonly TipsyScreen tipsyScreen;
+    private readonly StandingBody standing;
     private readonly PassedOut passedOut;
     private readonly PassedOutBubble passedOutBubble;
     private readonly OpenMouths openMouths;
@@ -201,10 +204,13 @@ public sealed partial class Plugin : IDalamudPlugin {
         looseModels = new LooseModels(ownObjects, () => clock.Elapsed.TotalSeconds, () => renderFrame,
             new(looks.LooseZone, looks.LooseMay, looks.LooseReady, looks.LooseDoubt, looks.LooseFilesGone, looks.LooseGiven, propPack.Has, (owner, slot) => StandInOf(owner, slot) != 0, drinkColour.Arrived, looks.LooseBack, () => rpTestN > 0, LooseLooks.LooseWrong));
         propModels = new PropModels(mainConfig, ownObjects, looseModels, looks, WantStandIn, StandInOf);
+        tipsiness = new Tipsiness(mainConfig, remotes, new(() => SelfActor()?.Address ?? 0, TipsyPlace), new(who => standing!.SwayOf(who), who => passedOut!.Lids(who)), () => RpClock);
         unsafe {
-            passedOut = new PassedOut(mainConfig, tipsy, tipsySeed, remotes, new(() => SelfActor()?.Address ?? 0, RemoteFor, () => tipsyOffNow || InDuty || Client.IsGPosing || fightMe.Down),
-                new(who => (Seated(who), leanBodies.TryGetValue(who, out var leans) && leans.On), FightSkeletonOf, KissDone), EndsPassedOut(), () => RpClock);
+            passedOut = new PassedOut(mainConfig, tipsiness, remotes, new(() => SelfActor()?.Address ?? 0, RemoteFor, () => tipsiness.Off || InDuty || Client.IsGPosing || fightMe.Down),
+                new(who => (Seated(who), standing!.Leant(who)), FightSkeletonOf, KissDone), EndsPassedOut(), () => RpClock);
         }
+        standing = MakeStandingBody();
+        tipsyScreen = new TipsyScreen(mainConfig, tipsiness, passedOut, dpsSounds, overlay, picture, new(() => SelfActor()?.Address ?? 0, () => phoneUp && phoneCam != 2, () => GameGui.GameUiHidden && InCutscene), GhostHostReady, () => RpClock);
         passedOutBubble = new PassedOutBubble(passedOut, mainConfig, Image);
         StartSupportLog();
         LoadKnownCodes();

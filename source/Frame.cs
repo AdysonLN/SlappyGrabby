@@ -80,7 +80,7 @@ public sealed partial class Plugin {
                 new("physics", StepAndApply),
                 new("trace: physics", () => { LegTrace("physics"); HeadTrace("physics"); }),
                 new("crouch before hands", CrouchBeforeHands),
-                new("tipsy", TipsyBodies),
+                new("tipsy", standing.PoseBeforeHands),
                 new("passed out bodies", passedOut.Pose),
                 new("trace: crouch-first", () => HeadTrace("crouch-first")),
                 new("free elbows", SwingFreeElbows),         // (before the hands: whatever poses an arm starts from it - FreeElbow.cs)
@@ -110,7 +110,7 @@ public sealed partial class Plugin {
                 new("trace: kiss", () => { LegTrace("kiss"); HeadTrace("pet"); }),
                 new("dangle", () => ApplyDangle(false)),
                 new("limits", ApplyJointLimits),
-                new("tipsy late", TipsyLate),
+                new("tipsy late", standing.PoseLate),
                 new("trace: dangle+limits", () => HeadTrace("dangle+limits")),
                 new("dps: pose", dpsBender.Apply),
                 new("dps prop", testToy.Apply),
@@ -276,7 +276,7 @@ public sealed partial class Plugin {
                 new("toybox", UpdateToybox),
                 new("rp props", () => { UpdateRpPairs(); UpdateRpProps(); UpdateRpTest(); }, RpClear),
                 new("rp tumble", UpdateRpTumble, RpTumbleClear),   // (on its own: one bad throw doesn't take everybody's props)
-                new("leans and tipsy", () => { UpdateLeans(); UpdateTipsy(); }, () => { leans.Clear(); tipsies.Clear(); }),
+                new("leans and tipsy", () => { UpdateLeans(); var dt = tipsiness.Update(); standing.Update(); tipsyScreen.Update(dt); UpdateEars(dt); }, () => { leans.Clear(); tipsiness.Forget(); standing.Clear(); }),
                 new("passed out", passedOut.Update, passedOut.Clear),
                 new("sign handles", () => { BeginHandles(); DrawSignGizmos(); DrawDpsHandGizmos(); DrawHandDemoWall(); DrawToyGizmos(); DrawRpHandles(); DrawLegHandles(); LightHoldElbow(); EndHandles(); }),
                 new("prop bubbles", DrawPropBubbles, () => bubbles.Clear()),
@@ -486,7 +486,7 @@ public sealed partial class Plugin {
             return;
         }
         // (a hand on a counter, a wall: how far you're bent over it - SurfaceBody.cs)
-        if(LeanWheel(who, notches)) return;
+        if(standing.Wheel(who, notches)) return;
         if(notches != 0f) crouching.Turn(notches);
         // (walked off: up, and standing once they stop - the key still held: kept down, moving or not)
         if(!held && crouching.Yours > 0f && kissMoves.TryGetValue(self.Address, out var move) && move.Moved > 0 && move.Moved >= renderFrame - 2) crouching.Stand();
@@ -517,7 +517,7 @@ public sealed partial class Plugin {
         if(Client.IsGPosing)
             foreach(var (actor, held) in gposeHands)
                 if(Stroking(held) && ObjectAlive(actor) && crouching.GposeLevel(actor) is { } level) crouching.First(actor, level);
-        foreach(var (who, t) in tipsies) if((t.Drunk > 0 || t.High > 0 || t.Top > 0) && !LeansOn(who)) crouching.FirstIfDown(who);   // (drunk: down first, then swaying from there - RpTipsyBody.cs)
+        standing.CrouchFirst();   // (drunk: down first, then swaying from there - RpTipsyBody.cs)
         LowerPhoneHolders();   // (a phone out: held from where the crouch has them - PhoneCrouch.cs)
     }
 

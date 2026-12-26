@@ -99,7 +99,7 @@ public sealed partial class Plugin {
     }
     /// <summary>Where the mark is just now, and which way a hoop's slides.</summary>
     private (Vector3 At, Vector3 Side, float Most) RpMarkOf(in RpGoal goal, Vector3 here) {
-        var drunk = Math.Clamp((tipsy.Drunk - .15f) / .85f, 0, 1); var flat = new Vector3(goal.At.X - here.X, 0, goal.At.Z - here.Z); var far = flat.Length();
+        var drunk = Math.Clamp((tipsiness.Drunk - .15f) / .85f, 0, 1); var flat = new Vector3(goal.At.X - here.X, 0, goal.At.Z - here.Z); var far = flat.Length();
         if(goal.What == RpAt.Hoop) { var side = Vector3.Cross(Vector3.UnitY, SafeNormal(flat, Vector3.UnitZ)); var (off, most) = RpHoopSlides(RpClock, far, drunk); return (goal.At + side * off, side, most); }
         if(goal.What != RpAt.Board || !rpItems.TryGetValue(goal.Item, out var board)) return (goal.At, default, 0);
         var by = RpDartWanders(RpClock, far, drunk); var turn = board.P.Grip.Turn;
@@ -135,7 +135,7 @@ public sealed partial class Plugin {
     /// <summary>(As it leaves the hand) how fast, how it's spun. As sure as anyone is, less after a few drinks.</summary>
     private Vector3 RpHowFast(RpItem item, Vector3 from, Vector3 to, RpSwing s, out Vector3 spin) {
         var p = item.P; var goal = s.Goal; if(goal.What == RpAt.Someone && ObjectAlive(goal.Who)) to = RpChestOf(goal.Who);
-        var far = Vector3.Distance(from, to); var way = SafeNormal(new Vector3(to.X - from.X, 0, to.Z - from.Z), Vector3.UnitZ); var steady = 1 - Math.Clamp((tipsy.Drunk - .15f) / .85f, 0, 1);
+        var far = Vector3.Distance(from, to); var way = SafeNormal(new Vector3(to.X - from.X, 0, to.Z - from.Z), Vector3.UnitZ); var steady = 1 - Math.Clamp((tipsiness.Drunk - .15f) / .85f, 0, 1);
         spin = p.Rig.Kind == "dart" ? Vector3.Zero : Vector3.Cross(way, Vector3.UnitY) * (goal.What == RpAt.Hoop ? 11 : -5);
         (item.PassTo, item.Row, item.Waits) = (goal.What == RpAt.Someone && IdentOf(goal.Who) is { Length: >= 8 } ident ? ident[..8] : string.Empty, goal.What == RpAt.Hoop ? goal.Item : 0, 0); item.ForBoard = goal.What == RpAt.Board ? goal.Item : 0;
         if(goal.What is RpAt.Hoop or RpAt.Board) to += BallShapes.Missed(way, far, p.Rig.Kind == "dart" ? .004f : .0025f, steady, rpLuck);   // (a hair of luck: it's the moment you pick that counts)

@@ -189,7 +189,7 @@ internal static unsafe partial class Program {
     private static List<string> FacesNow() {
         var lines = new List<string>();
         void Go(string what, Faced one, int frames, Action<int>? each, params (string, object)[] set) => lines.AddRange(Wears(what, one, frames, each, set));
-        Faced Begin(bool you) { Takes(null); h.Going("Kisses", ""); h.Put("remotes"); h.Put("signArms"); h.Put("tipsies"); h.Put("rpItems"); h["rpScene"] = null; (h["climaxAt"], h["receiverClimaxAt"]) = (-100.0, -100.0); At(Math.Floor(Now) + 200); Worn.Chance(5); return new Faced(you); }
+        Faced Begin(bool you) { Takes(null); h.Going("Kisses", ""); h.Put("remotes"); h.Put("signArms"); h.Put("tipsiness.people"); h.Put("standing.swaying"); h.Put("rpItems"); h["rpScene"] = null; (h["climaxAt"], h["receiverClimaxAt"]) = (-100.0, -100.0); At(Math.Floor(Now) + 200); Worn.Chance(5); return new Faced(you); }
 
         // ---- in a DPS
         var one = Begin(true);
@@ -247,7 +247,8 @@ internal static unsafe partial class Program {
         Signs(one);
         Go("a sign's", one, 60, null, ("IdleFace", 201));
         one = Begin(true);
-        h.Put("tipsies", one.Who, Headless.New("Tipsy", ("Lids", .6f), ("Weight", 1f), ("Wired", .4f)));
+        h.Put("tipsiness.people", one.Who, Headless.New("Tipsiness+Level", ("Wired", .4f)));
+        h.Put("standing.swaying", one.Who, Headless.New("StandingBody+Swaying", ("Lids", .6f), ("Weight", 1f)));
         Go("drunk", one, 60, null);
         one = Begin(true);
         Held(one, .5f);

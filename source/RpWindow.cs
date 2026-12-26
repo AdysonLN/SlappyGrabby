@@ -280,6 +280,22 @@ public sealed partial class Plugin {
         private Vector2 at;
         private string mixName = string.Empty;
 
+        /// <summary>What caffeine does to your own screen (Drunk and high, its effects).</summary>
+        private static void CaffeineSettings(Settings config, float wide, float em, ref bool save) {
+            var seen = config.RpScreenCaffeine * 100;
+            if(PanelSlider("Caffeine screen", ref seen, 0, 100, 100, seen < .5f ? "off" : "%.0f%%", "Your own screen only. Too much coffee. With drink in you as well, you see less of that.", wide, ref save)) config.RpScreenCaffeine = seen / 100;
+            ImGui.BeginDisabled(config.RpScreenCaffeine <= 0);
+            if(ImGui.Selectable("What it looks like", false, ImGuiSelectableFlags.DontClosePopups)) ImGui.OpenPopup("##rpcaffeine");
+            ImGui.EndDisabled();
+            if(!PluginTip.BeginPopup("##rpcaffeine")) return;
+            foreach(var (which, name, tip) in RpCaffeine.Ways) {
+                var on = (config.RpCaffeineLooks & (int)which) != 0;
+                if(UiToggle(name, ref on)) { config.RpCaffeineLooks ^= (int)which; save = true; }
+                if(ImGui.IsItemHovered()) PluginTip.Text(tip);
+            }
+            PluginTip.EndPopup();
+        }
+
         public RpPropsWindow(Plugin plugin) : base(plugin, "RP Props (Experimental)###GrabbySlappyRpProps") { }
 
         public override void OnOpen() => plugin.propPack.Ready();
@@ -649,7 +665,7 @@ public sealed partial class Plugin {
             // How it's gone to your head: by what you drink and smoke.
             void Feeling() {
                 if(!Section("Drunk and high", FontAwesomeIcon.Dizzy, width, true)) return;
-                ImGui.TextDisabled(p.CaffeineFeels());
+                ImGui.TextDisabled(p.tipsiness.Feels());
                 if(OptionsWindow.ToolButton("Sober up", FontAwesomeIcon.Tint, half, PanelAccent, hint: "A bottle of water in your hand. A few mouthfuls and you're sober.")) SoberUp();
                 PanelOutline(false);
                 ImGui.SameLine();
@@ -667,7 +683,7 @@ public sealed partial class Plugin {
                 if(PanelSlider("Drunk screen", ref seen, 0, 100, 100, seen < .5f ? "off" : "%.0f%%", "Your own screen only. Off by itself in cutscenes, PvP, and fights outside duties.", wide, ref save)) p.mainConfig.RpScreenDrunk = seen / 100;
                 seen = p.mainConfig.RpScreenHigh * 100;
                 if(PanelSlider("High screen", ref seen, 0, 100, 100, seen < .5f ? "off" : "%.0f%%", "Your own screen only. Off by itself in cutscenes, PvP, and fights outside duties.", wide, ref save)) p.mainConfig.RpScreenHigh = seen / 100;
-                p.CaffeineSettings(wide, em, ref save);
+                CaffeineSettings(p.mainConfig, wide, em, ref save);
                 ImGui.BeginDisabled(p.mainConfig.RpScreenDrunk <= 0 && p.mainConfig.RpScreenHigh <= 0 && p.mainConfig.RpScreenCaffeine <= 0 && (!p.mainConfig.RpEarsOn || p.mainConfig.RpEars <= 0));
                 save |= UiToggle("Less motion on screen", ref p.mainConfig.RpScreenCalm);
                 ImGui.EndDisabled();

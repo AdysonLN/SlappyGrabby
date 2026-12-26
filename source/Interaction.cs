@@ -76,6 +76,13 @@ public sealed partial class Plugin {
         Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.WatchingCutscene] ||
         Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.WatchingCutscene78];
 
+    /// <summary>Where you are, for what a drink shows (Tipsiness).</summary>
+    private static Tipsiness.Place TipsyPlace() {
+        var swims = Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.Swimming] || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.Diving];
+        return new(Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat] || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.Casting], InDuty, InPvPMatch, InCutscene, swims,
+            Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted] || swims || InCutscene);
+    }
+
     // (a mouse button: straight from the mouse - the game's key state doesn't have them all; only with the game in front)
     internal static bool MouseKey(VirtualKey key) => key is VirtualKey.LBUTTON or VirtualKey.RBUTTON or VirtualKey.MBUTTON or VirtualKey.XBUTTON1 or VirtualKey.XBUTTON2;
     internal static bool MouseKeyDown(VirtualKey key) => (GetAsyncKeyState((int)key) & 0x8000) != 0 && GameInFront();
@@ -189,7 +196,7 @@ public sealed partial class Plugin {
         if(!open) { ResetSlidePick(); StopHandPreview(); ImGui.End(); return; }
         // (the mouse on it, not on a window over it: the wheel and leash clicks are the world's only then)
         grabOverlayUp = ImGui.IsWindowHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem);
-        var mouse = MoodMouse(ImGui.GetMousePos());
+        var mouse = tipsyScreen.Mouse(ImGui.GetMousePos());
         var draw = ImGui.GetWindowDrawList();
         // (slap fights: the other hand's button down before this click's let go of - this one slaps now, the other's a press of its own)
         if(press is { Grabbing: false } click && grabOverlayUp && ObjectAlive(click.Target.Actor) && SlapRolled(click, now)) Release(now);
@@ -811,7 +818,7 @@ public sealed partial class Plugin {
     /// <summary>Your hand sent to someone else's butt and let go again at once, nothing pulled: meant as a slap. Told as it's
     /// let go, so taking hold never waits for it.</summary>
     private bool MeantAsSlap(Press p, double now) => p is { Grabbing: true, Hands: true } && config.HandSlaps && SwungSlap(p.Target.Zone, p.Target.Actor, SelfActor()?.Address ?? 0) &&
-        now - p.StartTime < BriefTouch && Vector2.Distance(MoodMouse(ImGui.GetMousePos()), p.StartMouse) < BriefDrag * UiScale;
+        now - p.StartTime < BriefTouch && Vector2.Distance(tipsyScreen.Mouse(ImGui.GetMousePos()), p.StartMouse) < BriefDrag * UiScale;
 
     /// <summary>Where a hand let go at once is meant as a slap: on someone else's butt.</summary>
     internal static bool SwungSlap(int zone, nint on, nint slapper) => ZoneDef.All[zone].Kind == ZoneKind.Butt && on != slapper;

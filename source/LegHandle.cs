@@ -62,23 +62,23 @@ public sealed partial class Plugin {
 
     /// <summary>(The UI, with the other handles) your feet and knees, while you're stood at something.</summary>
     private unsafe void DrawLegHandles() {
-        if(SelfActor() is not { } me || !(LeansOn(me.Address) || leanBodies.TryGetValue(me.Address, out var body) && body.Stays)) { if(legPoses[0].Any || legPoses[1].Any) LegsBack(); return; }
+        if(SelfActor() is not { } me || !(standing.On(me.Address) || standing.There(me.Address))) { if(legPoses[0].Any || legPoses[1].Any) LegsBack(); return; }
         // (the grab key held, the mouse on a hand that lies there: lit, it can be taken hold of)
         if(leanSide < 0 && leanOnHand >= 0 && Environment.TickCount64 - leanOnHandAt < 120 && HandleReady(me.Address, leanOnHand, PosePart.Hand)) LightHandle(me.Address, leanOnHand, PosePart.Hand, 0, true, false);
         // (the grab key held: it's a grab that's meant)
-        if(GameGui.GameUiHidden || !config.UseHands || leanSide >= 0 || press != null || ComboDown(config.Key) && footDrag == null || !leanBodies.TryGetValue(me.Address, out body)) { footDrag = null; return; }
+        if(GameGui.GameUiHidden || !config.UseHands || leanSide >= 0 || press != null || ComboDown(config.Key) && footDrag == null || standing.Faces(me.Address) is not var (turned, unit)) { footDrag = null; return; }
         var pose = Pose(me.Address, out _);
         if(pose == null || pose->ModelInSync == 0 || !Root(me.Address, out var rootAt, out var rootTurn, out var rootScale)) return;
         var bones = HandBody(me.Address);
-        var facing = Quaternion.Normalize(rootTurn * body.Stands.Turn);
-        var size = MathF.Max(rootScale.Y, .05f) * body.Base.Unit;
+        var facing = Quaternion.Normalize(rootTurn * turned);
+        var size = MathF.Max(rootScale.Y, .05f) * unit;
         for(var side = 0; side < 2; side++) LeanHandHandles(me.Address, side);
         for(var side = 0; side < 2; side++) {
             var s = SideName[side];
             if(!Joint("j_asi_a_", out var hip) || !Joint("j_asi_b_", out var knee) || !Joint("j_asi_d_", out var ankle)) continue;
             var toe = Joint("j_asi_e_", out var end) ? end : ankle + Vector3.Transform(new Vector3(0, -.07f, .13f) * size, facing);
             FootHandle(me.Address, side, hip, knee, ankle, toe, facing, size);
-            var joints = new ArmJoints(Model(hip), Model(knee), Model(ankle), default, renderFrame, body.Legs[side].Knee, null);
+            var joints = new ArmJoints(Model(hip), Model(knee), Model(ankle), default, renderFrame, standing.LegOf(me.Address, side)!.Knee, null);
             var had = legPoses[side];
             if(footDrag != null) continue;
             if(ElbowHandle("leg", me.Address, side, joints, had.Knee, true, out var swing, PosePart.Knee)) SetLeg(side, had = swing == 0 ? had with { Knee = 0, Pitch = 0 } : had with { Knee = swing });
@@ -190,7 +190,7 @@ public sealed partial class Plugin {
                     if(io.MouseDelta.X != 0) SetLeg(side, had with { Yaw = had.Yaw + io.MouseDelta.X * .45f });
                 } else if(held && FootRay(io.MousePos, out var camera, out var way, out var looked)) {
                     // (to where the mouse is on the floor, held by the bit of it that was taken: not so much on from where it's got to by now)
-                    var shown = leanBodies.TryGetValue(who, out var body) ? body.Legs[side] : had;
+                    var shown = standing.LegOf(who, side) ?? had;
                     if(footHeld != side) {
                         footStood = ankle - Vector3.Transform(shown.Foot + Vector3.UnitY * shown.Rises, facing) * size;
                         footOff = ankle - FootUnder(ankle.Y, ankle, camera, way);

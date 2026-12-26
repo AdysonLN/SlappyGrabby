@@ -531,6 +531,19 @@ public sealed partial class Plugin {
         return (rootAt + Vector3.Transform(arm.Shoulder * rootScale, rootTurn), Quaternion.Normalize(rootTurn * arm.Heading), MathF.Max(rootScale.Y, .05f), side == 0 ? 1f : -1f);
     }
 
+    /// <summary>What a body that leans on them, or sways, is told of the rest (StandingBody).</summary>
+    private unsafe StandingBody MakeStandingBody() => new(remotes, leans, tipsiness, crouching, passedOut, scene, overlay, new() {
+        Me = () => SelfActor()?.Address ?? 0, Pair = RemoteFor, Leashed = LeashedBy, Busy = CrowdBusy, Kissed = kissWeight.ContainsKey, Carried = who => carryPosed.Contains(who) || carryCarriers.Contains(who),
+        Phones = phoneWeight.ContainsKey, AtLips = RpAtLips, Holds = () => HandBusy(0) || HandBusy(1), Looks = () => Environment.TickCount64 - leanLooks < 500, Slides = () => leanSide,
+        Lies = (who, side) => rpArms.TryGetValue((who, side), out var arm) && arm.Weight > .45f && arm.Type.StartsWith("lean", StringComparison.Ordinal),
+        Leg = LegWanted, LegsBack = () => legPoses[0] = legPoses[1] = LegPose.None, LegDragged = () => footDrag != null, TakeStance = who => kissStances.Remove(who, out var stance) ? stance : null,
+        HeelsLift = HeelsLiftModel, Skin = LeanSkinOf, Posed = KissDone,
+    }, () => RpClock);
+
+    /// <summary>...once the body's gone up to that wrist, or that spot (StandingBody).</summary>
+    private (Vector3 Shoulder, Quaternion Frame, float Scale, float Outward)? LeanArmTo(nint who, int side, RpArm arm, Vector3 wrist, float keep, bool upright, bool wall, bool goesOn = false) =>
+        LeanArm(who, side, arm) is { } now ? standing.ArmTo(who, side, now, wrist, keep, upright, wall, goesOn) : null;
+
     /// <summary>The way the fingers go on it, easiest for that arm: up a wall, away from you on a table, round a post - unless that's a strain, or something
     /// stands there. Short: how much it lacks to get there, as far as you go for it. Back: how far back along itself it's clear of that.</summary>
     private (Vector3 Way, float Short, float Cost, float Back)? LeanFingersFor(nint who, int side, RpArm arm, LeanSpot on, float turn, bool goesOn) {
@@ -845,6 +858,14 @@ public sealed partial class Plugin {
     private long leanOnHandAt;                                   // (seen with the grab key held, just now)
     private int leanOnHand = -1;                                 // (your own hand, lying on something, right under the mouse)
     private readonly LeanAsk leanAsk = new();
+    /// <summary>The wider look asked for: from you to the spot.</summary>
+    private static (Vector2 At, float Radius)? LeanWideWish(nint me, Vector3 at, float tall, Vector3 camera) {
+        if(!Root(me, out var rootAt, out _, out var rootScale)) return null;
+        var middle = new Vector3((rootAt.X + at.X) / 2, rootAt.Y + .65f * rootScale.Y, (rootAt.Z + at.Z) / 2);
+        if(!GameGui.WorldToScreen(middle, out var on)) return null;
+        return (SurfaceUv(on), Math.Clamp((new Vector2(rootAt.X - at.X, rootAt.Z - at.Z).Length() / 2 + .28f) * tall / MathF.Max(Vector3.Distance(camera, middle), .5f), .04f, .6f));
+    }
+
     private void LeanLookWide(nint me, Vector3 at) {
         if(overlay.Wish is not { } wish || RpViewNow() is not { } through || !CameraPosition(out var camera)) return;
         if(LeanWideWish(me, at, new Vector3(through.M12, through.M22, through.M32).Length() / 2, camera) is { } wide) overlay.Show(OverlayLayer.Surface, wish with { Wide = wide });
@@ -1074,7 +1095,7 @@ public sealed partial class Plugin {
         if(under is not { } spot || Vector3.Distance(spot.At, rootAt) > 6 || LeanOnSomeone(spot.Seen) || !RpTrack(me.Address)) return;
         LeanLookWide(me.Address, spot.At);
         // (the same look, the same spot: how near you can go is known a moment later)
-        var keep = LeanKeep(me.Address, spot.At);
+        var keep = standing.Keep(me.Address, spot.At);
         var ask = leanAsk;
         if(ask.From is { } known && ReferenceEquals(known, spot) && MathF.Abs(ask.To!.Keep - keep) < .05f) spot = ask.To;
         else { var with = spot with { Keep = keep, Seen = spot.Seen }; (ask.From, ask.To) = (spot, with); spot = with; }
@@ -1091,12 +1112,12 @@ public sealed partial class Plugin {
             var goes = LeanPlan(me.Address, clicked, arm, spot, 0);
             if(!LeanPut(me.Address, clicked, arm, lean, spot, goes)) {
                 if(goes is { } short_) leanWish = new LeanWish(spot, short_, clicked, true, now, now);
-                if(handClicked[clicked]) Log.Trace("hands", $"no {new OurText(SideName[clicked])} hand on what's there: {(goes is { } far ? $"{far.Short:0.00} m short" : "its form or grip isn't known yet")}, {Vector3.Distance(spot.At, rootAt):0.00} m off, body measured {leanBodies.ContainsKey(me.Address)}, free {LeanFree(me.Address)}");
+                if(handClicked[clicked]) Log.Trace("hands", $"no {new OurText(SideName[clicked])} hand on what's there: {(goes is { } far ? $"{far.Short:0.00} m short" : "its form or grip isn't known yet")}, {Vector3.Distance(spot.At, rootAt):0.00} m off, body measured {standing.Known(me.Address)}, free {standing.Free(me.Address)}");
                 return;
             }
             Log.Trace("hands", $"{new OurText(SideName[clicked])} hand on what's there, {Vector3.Distance(spot.At, rootAt):0.00} m off{(spot.Thick > 0 ? $", a bar {spot.Thick * 200:0.0} cm thick" : "")}");
             LeanLeaves(clicked);
-            LeanFromCrouch();
+            standing.FromCrouch();
             leans[(me.Address, clicked)] = lean;
             (leanSide, lastPreviewHand, leanTries) = (clicked, clicked, -1);
             (leanAt, leanMouse, leanMoved, leanTurned) = (spot.Seen, ImGui.GetMousePos(), 0, false);
@@ -1275,12 +1296,10 @@ public sealed partial class Plugin {
     private void UpdateLeans() {
         // (where you've stepped to: not kept in a fight, switched off. The crouch key's level: till you walk off)
         var mine = SelfActor()?.Address ?? 0;
-        leanStayOff = !config.Enabled || !config.GrabObjects || BetweenAreas || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat];
         // (GPose: your own copy there has them on now)
         if(mine != 0 && leanMe != 0 && mine != leanMe) for(var side = 0; side < 2; side++) if(leans.Remove((leanMe, side), out var its)) leans[(mine, side)] = its;
         if(mine != 0) leanMe = mine;
-        var isOn = mine != 0 && LeansOn(mine);
-        if(!isOn && !LeanStays(mine)) leanLevel = 0;
+        standing.Yours(mine, !config.Enabled || !config.GrabObjects || BetweenAreas || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat]);
         if(leanSide < 0) leanGlide = -1;
         if(mine != 0 && config.Enabled) LeanAgain(mine);
         if(leans.Count == 0 && leanSide < 0 && !remotes.Values.Any(r => r.Leans is { Length: > 0 })) return;
@@ -1298,7 +1317,7 @@ public sealed partial class Plugin {
                 if(has == null || has.Going) leans[(remote.Owner, side)] = has = new LeanHand { Theirs = true };
                 if(ReferenceEquals(has.Said, said)) continue;
                 has.Said = said;
-                (has.At, has.Out, has.Fingers, has.Bends, has.Thick, has.Along, has.Keep, has.Level, has.Pole, has.Wrist) = (LeanTheirs(remote, theirsAt) + said.At, said.Out, said.Fingers, said.Bends, said.Thick, said.Along, said.Keep, said.Level, said.Thick > 0 && MathF.Abs(said.Along.Y) > .6f && ((remote.Stood?.Round ?? 0) >> side & 1) == 0, Vector3.Zero);
+                (has.At, has.Out, has.Fingers, has.Bends, has.Thick, has.Along, has.Keep, has.Level, has.Pole, has.Wrist) = (StandingBody.LeanTheirs(remote, theirsAt) + said.At, said.Out, said.Fingers, said.Bends, said.Thick, said.Along, said.Keep, said.Level, said.Thick > 0 && MathF.Abs(said.Along.Y) > .6f && ((remote.Stood?.Round ?? 0) >> side & 1) == 0, Vector3.Zero);
                 has.Elbow = said.Elbow;
             }
         }
@@ -1323,7 +1342,7 @@ public sealed partial class Plugin {
                         if(held.KeepFor == Vector3.Zero) held.KeepFor = held.At;
                         var again = Vector3.Distance(spot.At, held.KeepFor) > .25f;
                         if(again) held.KeepFor = spot.At;
-                        spot = LeanNext(me, leanSide, spot with { Keep = again ? LeanKeep(me, spot.At) : MathF.Max(.10f, held.Keep + Vector3.Dot(spot.At - held.Stands, held.Way)), Seen = spot.Seen });
+                        spot = LeanNext(me, leanSide, spot with { Keep = again ? standing.Keep(me, spot.At) : MathF.Max(.10f, held.Keep + Vector3.Dot(spot.At - held.Stands, held.Way)), Seen = spot.Seen });
                     }
                     // (a new look at it, or turned: put there - if it's got to and nobody's there)
                     if(spot != null && (leanTurned || !ReferenceEquals(before, leanSeen.Patch) && now - leanPutAt >= 30) && (leanTurned || Vector3.Distance(spot.At, held.At) > .004f || Vector3.Dot(spot.Out, held.Out) < .995f || spot.Thick > 0 != held.Thick > 0) && !LeanOnSomeone(spot.Seen)) { leanPutAt = now; leanTurned = false; LeanPut(me, leanSide, arm, held, spot); }
@@ -1337,10 +1356,10 @@ public sealed partial class Plugin {
             if(!lean.Going && arm != null && LeanArm(key.Who, key.Side, arm) is { } b) {
                 // (walked off from it, turned away)
                 if(lean.Wrist == Vector3.Zero) lean.Wrist = LeanWristOf(key.Who, lean, arm, b);
-                var lacks = leanBodies.TryGetValue(key.Who, out var leant) ? leant.Short[key.Side] : MathF.Max(0, Vector3.Distance(lean.Wrist, b.Shoulder) - arm.Length * b.Scale);
+                var lacks = standing.Short(key.Who, key.Side) ?? MathF.Max(0, Vector3.Distance(lean.Wrist, b.Shoulder) - arm.Length * b.Scale);
                 var back = Vector3.Transform(lean.At - b.Shoulder, Quaternion.Inverse(b.Frame)).Z < -.36f * arm.Length * b.Scale;
                 // (on the way to it yet: it may well be behind)
-                lean.FarFor = lacks > .06f && Environment.TickCount64 - lean.SlidAt > 100 || back && leant is not { ToGo: > .05f } ? lean.FarFor + dt : 0;
+                lean.FarFor = lacks > .06f && Environment.TickCount64 - lean.SlidAt > 100 || back && standing.ToGo(key.Who) <= .05f ? lean.FarFor + dt : 0;
                 // (a pair's: they say when it's let go of. Only on their way here yet, as they're seen: it waits)
                 if(lean.Theirs && lacks < .6f * arm.Length * b.Scale) lean.FarFor = 0;
                 if(lean.FarFor > .25f) lean.Going = true;
@@ -1381,7 +1400,7 @@ public sealed partial class Plugin {
             var off = lean.At - at;
             text.Append(CultureInfo.InvariantCulture, $"[{side},{off.X:0.###},{off.Y:0.###},{off.Z:0.###},{lean.Out.X:0.##},{lean.Out.Y:0.##},{lean.Out.Z:0.##},{lean.Fingers.X:0.##},{lean.Fingers.Y:0.##},{lean.Fingers.Z:0.##}");
             foreach(var bend in lean.Bends) text.Append(CultureInfo.InvariantCulture, $",{bend:0}");
-            text.Append(CultureInfo.InvariantCulture, $",{Math.Clamp(lean.Keep + Vector3.Dot(lean.At - lean.Stands, lean.Way), .05f, 3):0.##},{leanLevel:0.##}");
+            text.Append(CultureInfo.InvariantCulture, $",{Math.Clamp(lean.Keep + Vector3.Dot(lean.At - lean.Stands, lean.Way), .05f, 3):0.##},{standing.Level:0.##}");
             if(lean.Thick > 0) text.Append(CultureInfo.InvariantCulture, $",{lean.Thick:0.###},{lean.Along.X:0.##},{lean.Along.Y:0.##},{lean.Along.Z:0.##}");
             // (its elbow, put by hand: last of all, an older plugin doesn't look there)
             if(lean.Elbow != 0) text.Append(CultureInfo.InvariantCulture, $",{lean.Elbow:0.##}");

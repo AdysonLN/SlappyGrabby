@@ -22,7 +22,7 @@ public sealed partial class Plugin {
 
     /// <summary>hand: where that wrist's to be for it, if that's not just over it (a bottle's beside the glass it's poured into, not above it).</summary>
     private void RpUpTo(Vector3 at, int side, Action does, Vector3? hand = null) {
-        if(SelfActor() is not { } me || !config.GrabObjects || leanStayOff || side is not (0 or 1) || (hand is { } there ? RpArmGets(me.Address, side, there, .90f) : RpArmGets(me.Address, side, at + Vector3.UnitY * .18f))) { rpStep = null; does(); return; }
+        if(SelfActor() is not { } me || !config.GrabObjects || standing.StayOff || side is not (0 or 1) || (hand is { } there ? RpArmGets(me.Address, side, there, .90f) : RpArmGets(me.Address, side, at + Vector3.UnitY * .18f))) { rpStep = null; does(); return; }
         rpStep = (at, side, does, clock.Elapsed.TotalSeconds, false, hand);
     }
 
@@ -32,21 +32,21 @@ public sealed partial class Plugin {
         if(SelfActor() is not { } me || !Root(me.Address, out var rootAt, out var rootTurn, out var rootScale)) { rpStep = null; return; }
         var waited = clock.Elapsed.TotalSeconds - step.Since;
         leanLooks = Environment.TickCount64;                 // (the body's read, what stands there's looked at)
-        if(step.Hand is { } to) rpReaches[(me.Address, step.Side)] = (to, Environment.TickCount64);
+        if(step.Hand is { } to) standing.Reaches(me.Address, step.Side, to);
         if(!step.Went) {
             if(GameGui.WorldToScreen(step.At, out var on)) { overlay.Show(OverlayLayer.Surface, new SurfaceWish(SurfaceUv(on), .05f, step.At, leanLooks, OverlayView())); LeanLookWide(me.Address, step.At); }
-            if(waited < .22 || !leanBodies.TryGetValue(me.Address, out var body) && waited < 1) return;
-            if(body == null || !LeanFree(me.Address)) { rpStep = null; step.Does(); return; }
+            var known = standing.Known(me.Address);
+            if(waited < .22 || !known && waited < 1) return;
+            if(!known || !standing.Free(me.Address)) { rpStep = null; step.Does(); return; }
             var scale = MathF.Max(rootScale.Y, .05f);
             var wrist = Vector3.Transform((step.Hand ?? step.At + Vector3.UnitY * (.18f * scale)) - rootAt, Quaternion.Inverse(rootTurn)) / rootScale;
-            var stands = LeanStands(body.Base, step.Side == 0 ? wrist : null, step.Side == 1 ? wrist : null, LeanGoes(body.Base, wrist, LeanKeep(me.Address, step.At) / scale));
-            if(stands.To(body.Goal) > .03f) (body.Goal, body.Stays) = (stands, true);
+            standing.GoTo(me.Address, step.Side, wrist, step.At, scale);
             rpStep = step with { Went = true, Since = clock.Elapsed.TotalSeconds };
             return;
         }
         // (walked off instead)
-        if(!leanBodies.TryGetValue(me.Address, out var now) || now.Fast > .5f) { rpStep = null; return; }
-        if(waited < 3 && (waited < .1 || now.ToGo > .04f || now.Feet[0].Done < 1 || now.Feet[1].Done < 1)) return;
+        if(!standing.Known(me.Address) || standing.Walks(me.Address)) { rpStep = null; return; }
+        if(waited < 3 && (waited < .1 || !standing.Arrived(me.Address))) return;
         rpStep = null;
         step.Does();
     }
@@ -101,7 +101,7 @@ public sealed partial class Plugin {
         var p = item.P;
         var at = p.Grip.At;
         var out_ = SafeNormal(new Vector3(rootAt.X - at.X, 0, rootAt.Z - at.Z), Vector3.Transform(-Vector3.UnitZ, rootTurn));
-        var spot = new LeanSpot(at, out_, Array.Empty<Vector3>(), Array.Empty<Vector3>(), RpRound(p), Vector3.UnitY) { Seen = at, Keep = LeanKeep(me, at), Upright = true };
+        var spot = new LeanSpot(at, out_, Array.Empty<Vector3>(), Array.Empty<Vector3>(), RpRound(p), Vector3.UnitY) { Seen = at, Keep = standing.Keep(me, at), Upright = true };
         var lean = new LeanHand { Bar = p.Id };
         if(!LeanPut(me, side, arm, lean, spot)) return false;
         // (which way round it is in that hand: taken up, it's to stay so)
@@ -138,12 +138,12 @@ public sealed partial class Plugin {
         // (only had up for it: held from where it stands, and they stay leant to that)
         p.GoesBack = bar.Stage is 1 or 2 or 3 or 4;
         if(on && arm != null && bar.Stage is 0 or 1 or 5) bar.Wrist = arm.WristWorld;
-        if(bar.Stage is 1 or 2 or 3 or 4 && bar.Wrist != Vector3.Zero) rpReaches[(me.Address, bar.Side)] = (bar.Wrist, Environment.TickCount64);
+        if(bar.Stage is 1 or 2 or 3 or 4 && bar.Wrist != Vector3.Zero) standing.Reaches(me.Address, bar.Side, bar.Wrist);
         switch(bar.Stage) {
             case 0:                                          // the hand to it, and you
                 if(!on) { if(waited > .12) RpBarHand(me.Address, item, bar.Side); if(waited > 2.2) To(bar.Only ? 9 : 1); break; }
                 if(bar.Only) { To(5); break; }
-                if(arm is { Weight: > .96f } && (!leanBodies.TryGetValue(me.Address, out var body) || body.ToGo < .06f) || waited > 4) To(1);
+                if(arm is { Weight: > .96f } && standing.ToGo(me.Address) < .06f || waited > 4) To(1);
                 break;
             case 1:                                          // up with it
                 if(!p.Placed) { To(2); break; }

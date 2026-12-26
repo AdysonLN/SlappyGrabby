@@ -12,7 +12,7 @@ public sealed partial class Plugin {
         Log.Act("command", $"/slappy {new OurText(CommandWords.Known(arg))}");
         // (the dev's tools: only for the dev's character)
         if(arg.Equals("tuning", StringComparison.OrdinalIgnoreCase)) { if(TuningAllowed()) tuningWindow.Toggle(); }
-        else if(arg.Equals("caffeine", StringComparison.OrdinalIgnoreCase) || arg.StartsWith("caffeine ", StringComparison.OrdinalIgnoreCase)) CaffeineCommand(arg[8..].Trim());
+        else if(arg.Equals("caffeine", StringComparison.OrdinalIgnoreCase) || arg.StartsWith("caffeine ", StringComparison.OrdinalIgnoreCase)) { if(tipsiness.Command(arg[8..].Trim()) is { } feels) Chat.Print($"[Slappy & Grabby] {feels}"); }
         else if(arg.Equals("prop dev", StringComparison.OrdinalIgnoreCase) || arg.StartsWith("prop dev ", StringComparison.OrdinalIgnoreCase)) LooseCommand(arg[8..].Trim());
         else if(arg.Equals("cumactors", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) SayCumActors(); }
         else if(arg.Equals("perf", StringComparison.OrdinalIgnoreCase) || arg.StartsWith("perf ", StringComparison.OrdinalIgnoreCase)) PerfCommand(arg[4..].Trim());

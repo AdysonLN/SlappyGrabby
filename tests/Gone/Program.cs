@@ -302,8 +302,9 @@ internal static class Program {
         var listed = File.ReadAllLines(Path.Combine(Headless.Meta("Here"), "..", "Structure", "byaddress.txt")).Where(l => l.StartsWith("  ")).Select(l => l.Trim()).ToHashSet();
         var all = new List<(string, object, Type)>();
         var seen = new HashSet<object>(ReferenceEqualityComparer.Instance);
+        var known = new HashSet<object>(ReferenceEqualityComparer.Instance);
         Look(Headless.PluginType, name => h.Get(name));
-        return all;
+        return all.Where(a => !known.Contains(a.Item2)).ToList();   // (one of the list's, handed to another class: that's the same one)
 
         void Look(Type of, Func<string, object?> get) {
             foreach(var field in of.GetFields(Headless.Any)) {
@@ -313,7 +314,8 @@ internal static class Program {
                     continue;
                 }
                 var name = $"{of.Name.Split('`')[0]}.{field.Name}";   // (as the list has it, a WrittenOn<T> too)
-                if(listed.Contains(name) || !type.IsGenericType || type.GetGenericTypeDefinition().Name is not ("Dictionary`2" or "ConcurrentDictionary`2" or "HashSet`1")) continue;
+                if(listed.Contains(name)) { if(get(field.Name) is { } its) known.Add(its); continue; }
+                if(!type.IsGenericType || type.GetGenericTypeDefinition().Name is not ("Dictionary`2" or "ConcurrentDictionary`2" or "HashSet`1")) continue;
                 var key = type.GetGenericArguments()[0];
                 if(of.IsGenericType && of.GetGenericTypeDefinition().GetField(field.Name, Headless.Any)!.FieldType.GetGenericArguments()[0].IsGenericParameter) continue;   // (Retries: by whatever its owner says, over in a minute by itself)
                 if(key != typeof(nint) && !(key.IsGenericType && key.FullName!.StartsWith("System.ValueTuple") && key.GetGenericArguments().Contains(typeof(nint)))) continue;

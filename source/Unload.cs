@@ -142,7 +142,7 @@ public sealed partial class Plugin {
 
         // ---- what's remembered of who was there, and what's ours in the world
         new("hands", () => { for(var s = 0; s < 2; s++) { hands[s] = null; parkedHands[s] = null; preGposeHands[s] = null; } }, LoggedOut),
-        new("tipsy", () => { tipsy.Sober(); caffeine.Clear(); tipsies.Clear(); }, LoggedOut),
+        new("tipsy", () => { tipsiness.Clear(); standing.Clear(); }, LoggedOut),
         new("partners", () => partners.Clear(), LoggedOut),
         new("gpose hands", () => gposeHands.Clear(), LoggedOut),
         // (the listener stays on - it's never started again on login; what it learned about this character goes)
