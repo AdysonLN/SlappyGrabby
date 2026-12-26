@@ -318,7 +318,7 @@ public sealed partial class Plugin {
         if(item == null) return false;
         leanLooks = Environment.TickCount64;
         var p = item.P;
-        var flat = surfaceLook.RpSpotFor(mouse, rootAt, p, false, out var spot, out var why);
+        var flat = surfaceLook.SpotFor(mouse, rootAt, p, false, out var spot, out var why);
         var near = Vector3.Distance(spot, rootAt) < PropScene.PutReach - .6f;
         if(!flat) { if(clicked >= 0) rpSaid = why; if(overlay.Has(OverlayLayer.Prop)) DropRpGhost(); return clicked >= 0; }
         var toMe = rootAt - spot;

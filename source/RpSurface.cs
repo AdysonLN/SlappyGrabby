@@ -172,24 +172,24 @@ internal static class SurfaceSpots {
 /// <param name="IsStandIn">One of the plugin's own.</param>
 internal sealed class SurfaceLook(Overlay overlay, OverlayGate picture, Func<long, PictureFor, bool> GhostHostReady, SurfaceLook.Under RpSpotUnder, Func<nint, bool> IsStandIn) {
     internal delegate bool Under(Vector2 mouse, out Vector3 spot);
-    private (DepthPatch? Patch, long For, Spot How, Vector3 At) surfaceDone;
-    internal bool SurfaceRests => picture.Looks.On(Environment.TickCount64);   // (looking failed a moment ago: by the game's collision for a while)
-    private float surfaceFar = 3;                                // (metres to what was seen last: how much of the screen a prop's foot is)
-    internal float HowFar => surfaceFar;
+    private (DepthPatch? Patch, long For, Spot How, Vector3 At) done;
+    internal bool Rests => picture.Looks.On(Environment.TickCount64);   // (looking failed a moment ago: by the game's collision for a while)
+    /// <summary>(metres to what was seen last: how much of the screen a prop's foot is)</summary>
+    internal float HowFar { get; private set; } = 3;
     /// <summary>That was seen in the middle of a look, from there.</summary>
-    internal void Saw(Vector3 camera, Vector3 m) => surfaceFar = Math.Clamp(Vector3.Distance(camera, m), .4f, 12);
+    internal void Saw(Vector3 camera, Vector3 m) => HowFar = Math.Clamp(Vector3.Distance(camera, m), .4f, 12);
 
     /// <summary>The spot under the mouse for a prop. Why not, if it can't: what to say. slid: one that's down already, along what it's on.</summary>
-    internal bool RpSpotFor(Vector2 mouse, Vector3 rootAt, Prop p, bool slid, out Vector3 spot, out string why) {
+    internal bool SpotFor(Vector2 mouse, Vector3 rootAt, Prop p, bool slid, out Vector3 spot, out string why) {
         why = string.Empty;
         var view = Dalamud.Bindings.ImGui.ImGui.GetMainViewport();
         var foot = RpFoot(p.Rig, p.Size);
         var now = Environment.TickCount64;
         // (Shift: by the game's collision, as for a glass table - what's seen there is what's behind it)
-        if(!SurfaceRests && !Dalamud.Bindings.ImGui.ImGui.GetIO().KeyShift && GhostHostReady(now, PictureFor.Look) && view.Size.Y > 1 && RpViewNow() is { } through) {
+        if(!Rests && !Dalamud.Bindings.ImGui.ImGui.GetIO().KeyShift && GhostHostReady(now, PictureFor.Look) && view.Size.Y > 1 && RpViewNow() is { } through) {
             // (a prop's foot and twice that round it)
             var tall = new Vector3(through.M12, through.M22, through.M32).Length() / 2;
-            overlay.Show(OverlayLayer.Surface, new SurfaceWish((mouse - view.Pos) / view.Size, Math.Clamp(foot * 2.6f * tall / MathF.Max(surfaceFar, .4f), .012f, .12f), rootAt, now, OverlayView()));
+            overlay.Show(OverlayLayer.Surface, new SurfaceWish((mouse - view.Pos) / view.Size, Math.Clamp(foot * 2.6f * tall / MathF.Max(HowFar, .4f), .012f, .12f), rootAt, now, OverlayView()));
             if(overlay.Seen is { } seen && now - seen.At < 300 && CameraPosition(out var camera)) {
                 const int side = DepthProbe.Side;
                 var places = new Vector3?[side * side];
@@ -205,11 +205,11 @@ internal sealed class SurfaceLook(Overlay overlay, OverlayGate picture, Func<lon
                     if(middle is { } on && on - camera is var way && way.Y < -.02f * way.Length()) at = camera + way * ((put.Y - camera.Y) / way.Y);
                 }
                 // (worked out once for each look, not each frame)
-                if(!ReferenceEquals(surfaceDone.Patch, seen.Patch) || surfaceDone.For != p.Id) surfaceDone = (seen.Patch, p.Id, SurfaceAt(places, side, foot, out spot, own, at, camera), spot);
-                (var how, spot) = (surfaceDone.How, surfaceDone.At);
+                if(!ReferenceEquals(done.Patch, seen.Patch) || done.For != p.Id) done = (seen.Patch, p.Id, SurfaceAt(places, side, foot, out spot, own, at, camera), spot);
+                (var how, spot) = (done.How, done.At);
                 if(how != Spot.Nothing) {
                     why = how switch { Spot.NotFlat => "That isn't flat enough.", Spot.Edge => "Too close to the edge.", Spot.Crowded => "Something's in the way.", _ => string.Empty };
-                    if(how == Spot.Good && RpOnSomeone(spot)) why = "Not on someone.";
+                    if(how == Spot.Good && OnSomeone(spot)) why = "Not on someone.";
                     return why.Length == 0;
                 }
             }
@@ -220,7 +220,7 @@ internal sealed class SurfaceLook(Overlay overlay, OverlayGate picture, Func<lon
     }
 
     /// <summary>On a player, an NPC, a pet: it'd hang in the air once they've gone.</summary>
-    private bool RpOnSomeone(Vector3 spot) {
+    private bool OnSomeone(Vector3 spot) {
         foreach(var who in Objects) {
             if(who.ObjectKind is not (ObjectKind.Pc or ObjectKind.BattleNpc or ObjectKind.EventNpc or ObjectKind.Companion or ObjectKind.Mount) || Vector3.DistanceSquared(who.Position, spot) > 16) continue;
             if(!IsStandIn(who.Address) && NearBones(who.Address, spot, .09f)) return true;
@@ -256,5 +256,5 @@ internal sealed class SurfaceLook(Overlay overlay, OverlayGate picture, Func<lon
     }
 
     /// <summary>(Placing's over) nothing more asked.</summary>
-    internal void DropSurface() => overlay.StopLooking();
+    internal void Drop() => overlay.StopLooking();
 }

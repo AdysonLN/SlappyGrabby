@@ -999,7 +999,7 @@ public sealed partial class Plugin {
         var view = ImGui.GetMainViewport();
         if(!MouseRay(mouse, out var camera, out var way)) return null;
         var byCollision = ImGui.GetIO().KeyShift;
-        var looks = !byCollision && !surfaceLook.SurfaceRests && GhostHostReady(now, PictureFor.Look);
+        var looks = !byCollision && !surfaceLook.Rests && GhostHostReady(now, PictureFor.Look);
         if(!looks && !byCollision) leanOnHand = -1;   // (nobody looks any more: what the last look said of your hand doesn't go on)
         if(looks && view.Size.Y > 1 && RpViewNow() is { } through) {
             var tall = new Vector3(through.M12, through.M22, through.M32).Length() / 2;
@@ -1137,7 +1137,7 @@ public sealed partial class Plugin {
     /// place the mouse is at now, not for where it was then. Not known: the body stays.</summary>
     private bool LeanInstead(Vector2 mouse, in Target target, int vertex) {
         var actor = target.Actor;
-        if(!config.GrabObjects || !config.UseHands || surfaceLook.SurfaceRests || !PictureOn || !PreviewsOn || leanSide >= 0 || SelfActor() is not { } me || !Root(me.Address, out var rootAt, out _, out _)) return false;
+        if(!config.GrabObjects || !config.UseHands || surfaceLook.Rests || !PictureOn || !PreviewsOn || leanSide >= 0 || SelfActor() is not { } me || !Root(me.Address, out var rootAt, out _, out _)) return false;
         LeanUnder(mouse, rootAt, null, null);                    // (looked at, for the next frames)
         var now = Environment.TickCount64;
         if(leanSeen.Patch is not { } seen || overlay.Seen is not { } last || !ReferenceEquals(last.Patch, seen) || now - last.At > 300 || leanSeen.Spot == null || !MouseRay(mouse, out var camera, out var way)) return false;
