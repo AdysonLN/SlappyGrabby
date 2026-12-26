@@ -282,7 +282,7 @@ public sealed partial class Plugin {
 
         public RpPropsWindow(Plugin plugin) : base(plugin, "RP Props (Experimental)###GrabbySlappyRpProps") { }
 
-        public override void OnOpen() => plugin.propPack.RpReady();
+        public override void OnOpen() => plugin.propPack.Ready();
 
         /// <summary>As tall as what's in it, never more: folded up it's small and stays so. With a section open it can be made shorter, what's
         /// open scrolling then under its heading - till another's opened or shut: that fits it again.</summary>
@@ -333,7 +333,7 @@ public sealed partial class Plugin {
             var p = plugin;
             var config = p.mainConfig;
             if(!config.Enabled) { ImGui.TextDisabled("Enable Slappy to hold a prop."); return; }
-            if(!p.propPack.RpReady()) {
+            if(!p.propPack.Ready()) {
                 ImGui.TextDisabled(p.propPack.Problem.Length > 0 ? "The props couldn't be loaded. See /xllog." : "Getting the props ready...");
                 return;
             }

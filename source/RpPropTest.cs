@@ -37,7 +37,7 @@ public sealed partial class Plugin {
         string[]? only = null; var called = string.Join(' ', words);
         if(called.Length > 0 && (only = RpTestNamed(called)).Length == 0) { Say($"[Slappy & Grabby] no prop called \"{called}\". Try /slappy prop test basketball 200"); return; }
         if(many <= 0) { Say("[Slappy & Grabby] /slappy prop test, /slappy prop test 300, /slappy prop test basketball 200, /slappy prop test clear"); return; }
-        if(SelfActor() is not { } me || !Root(me.Address, out var at, out _, out _) || !propPack.RpReady()) { Say("[Slappy & Grabby] the props aren't loaded yet, try again in a moment."); return; }
+        if(SelfActor() is not { } me || !Root(me.Address, out var at, out _, out _) || !propPack.Ready()) { Say("[Slappy & Grabby] the props aren't loaded yet, try again in a moment."); return; }
         if(rpTestNext.Count > 0) { Say($"[Slappy & Grabby] {rpTestNext.Count} are still coming."); return; }
         var had = RpTests();
         many = Math.Min(many, RpTestMost - had);

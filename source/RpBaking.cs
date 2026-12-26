@@ -145,7 +145,7 @@ public sealed partial class Plugin {
 
     /// <summary>(Off the game's thread) a plain model's files: the look's it was made of, with itself for the model - and few bones.</summary>
     private Dictionary<string, string>? RpBakePaths(string look) {
-        if(!rpBakeFiles.TryGetValue(look, out var file) || propPack.RpPaths(RpBakeOf(look)) is not { } paths) return null;
+        if(!rpBakeFiles.TryGetValue(look, out var file) || propPack.Paths(RpBakeOf(look)) is not { } paths) return null;
         paths[LeashModelPath] = file;
         paths[LeashSkeletonPath] = rpBakeFewBones ? WriteOneBone() : leashPaths[LeashSkeletonPath];
         return paths;

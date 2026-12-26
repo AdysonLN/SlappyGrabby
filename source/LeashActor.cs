@@ -125,7 +125,7 @@ public sealed partial class Plugin {
     /// <summary>(Off the game's thread, one after another: FilesAhead) the files a look's collection gets: the leash's, with its type's model and its
     /// skin's material - null: the leash's own.</summary>
     private Dictionary<string, string> PathsFor(string key, string? material) {
-        if(propPack.RpPaths(key) is { } props) return props;   // (an RP prop: PropPack.cs)
+        if(propPack.Paths(key) is { } props) return props;   // (an RP prop: PropPack.cs)
         var paths = new Dictionary<string, string>(leashPaths);
         if(material != null) paths[LeashMaterialPath] = material;
         var type = TypePart(key);
@@ -309,7 +309,7 @@ public sealed partial class Plugin {
         }
         // (a blob or strand stand-in drawn with the leash's 16-bone skeleton - its files mixed up with another's: its
         // pieces past the 16th would sit where the model was built, in a heap. Hidden till it has them all)
-        if(!leashModAll && !config.LeashVanillaTest && (CumBigType(TypePart(a.Skin)) || propPack.RpBigType(TypePart(a.Skin)))) {
+        if(!leashModAll && !config.LeashVanillaTest && (CumBigType(TypePart(a.Skin)) || propPack.Big(TypePart(a.Skin)))) {
             unsafe {
                 var pose = MinionPose(a.Address, out _);
                 if(pose == null || LeashBoneN(pose, CumBones - 1) < 0) return false;

@@ -113,7 +113,7 @@ internal sealed class LooseLooks(Settings config, FilesAhead filesAhead, PropPac
     internal bool Has => looseTextures || looseSkinsIn;
     /// <summary>Penumbra's started again.</summary>
     internal void PenumbraStarted() => looseAgain = true;
-    internal bool IsProp(string look) => pack.RpType(TypePart(look));
+    internal bool IsProp(string look) => pack.Has(TypePart(look));
 
     /// <summary>Penumbra gives our files, or it's to be tried (again).</summary>
     internal bool LooseMay(double now) => looseWorks || now - looseTriedAt > 10 || looseTriedAt < 0;
@@ -172,9 +172,9 @@ internal sealed class LooseLooks(Settings config, FilesAhead filesAhead, PropPac
     /// <summary>A look's files, written off the game's thread. Null: not yet.</summary>
     private LookFiles? LooseFilesOf(string look, double now, nint owner = 0) => (looseFiles ??= new(filesAhead)).Take(look, now, () => {
         // (one of the new looks they can have at once, from here: someone going through colours had a file written for every one of them)
-        if(owner != 0 && !pack.RpType(TypePart(look))) leash.Take(owner, look);
+        if(owner != 0 && !pack.Has(TypePart(look))) leash.Take(owner, look);
         // (its colours by the settings, as they are now: made here)
-        var prop = pack.RpType(TypePart(look));
+        var prop = pack.Has(TypePart(look));
         var pictures = prop && !looseTextures;
         var bytes = prop || SkinPart(look) == LeashSkinClassic ? null : leash.Material(look);
         return () => {
@@ -186,7 +186,7 @@ internal sealed class LooseLooks(Settings config, FilesAhead filesAhead, PropPac
 
     /// <summary>(Off the game's thread) a look's files, for a loose weapon - its material (none: the leash's own) written out.</summary>
     private Dictionary<string, string> LoosePaths(string look, byte[]? skin) {
-        if(pack.RpType(TypePart(look))) return pack.RpPaths(look) ?? throw new InvalidOperationException($"no such prop: {look}");
+        if(pack.Has(TypePart(look))) return pack.Paths(look) ?? throw new InvalidOperationException($"no such prop: {look}");
         var folder = Path.Combine(Interface.GetPluginConfigDirectory(), "leash", "loose");
         Directory.CreateDirectory(folder);
         if(!looseOldGone) {
@@ -214,7 +214,7 @@ internal sealed class LooseLooks(Settings config, FilesAhead filesAhead, PropPac
 
     /// <summary>Our pictures given to every collection, any that aren't yet.</summary>
     private bool LoosePicturesIn(string look, Dictionary<string, string>? pictures = null) {
-        if(pack.RpType(TypePart(look))) {
+        if(pack.Has(TypePart(look))) {
             if(!looseTextures && pack.Rigs is { } rigs) looseTextures = PenumbraFunc<string, Dictionary<string, string>, string, int, int>("Penumbra.AddTemporaryModAll.V5", LooseTag, pictures ?? LoosePictures(pack.Folder, rigs), string.Empty, 99) == 0;
             return looseTextures;
         }
@@ -269,7 +269,7 @@ internal sealed class LooseLooks(Settings config, FilesAhead filesAhead, PropPac
         why = null;
         if(slot.Look != look) {
             // (too many new looks at once - someone going through colours: what there is stays for now)
-            var skin = !pack.RpType(TypePart(look));
+            var skin = !pack.Has(TypePart(look));
             if(skin && looseFiles?.Has(look) != true && leash.Left(owner, look) < 1) return false;
             // (written first, a frame or a few: asked for again as long as it's this one that's wanted)
             if(LooseFilesOf(look, now, owner) is not { } written) return false;

@@ -203,9 +203,9 @@ public sealed partial class Plugin {
     /// <summary>A prop taken in a hand. Null: it couldn't be (said why).</summary>
     private unsafe RpItem? RpEquip(nint who, int side, string type, float fill, out string why, bool test = false) {
         why = string.Empty;
-        if(!propPack.RpReady()) { why = propPack.Problem.Length > 0 ? "The props couldn't be loaded." : "Still loading."; return null; }
+        if(!propPack.Ready()) { why = propPack.Problem.Length > 0 ? "The props couldn't be loaded." : "Still loading."; return null; }
         if(RpLeftOut(who)) { why = "Something went wrong with the props. Try again in a moment."; return null; }
-        if(!propPack.RpType(type) || !test && RpCountOf(who) >= RpMost) { why = $"{RpMost} props at once at most."; return null; }
+        if(!propPack.Has(type) || !test && RpCountOf(who) >= RpMost) { why = $"{RpMost} props at once at most."; return null; }
         var scene = RpSceneNow();
         if(!RpTrack(who)) { why = "Your character isn't ready."; return null; }
         // (side -1, 2 - a pair's: there already, put down or between the lips)

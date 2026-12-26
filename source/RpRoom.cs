@@ -85,7 +85,7 @@ public sealed partial class Plugin {
     private void RpTakeKept() {
         if(rpKept is not { } kept) return;
         if(!Client.IsLoggedIn || Environment.TickCount64 - rpKeptAt > 180_000) { rpKept = null; return; }
-        if(SelfActor() is not { } me || !ObjectAlive(me.Address) || !propPack.RpReady() || !RpTrack(me.Address)) return;
+        if(SelfActor() is not { } me || !ObjectAlive(me.Address) || !propPack.Ready() || !RpTrack(me.Address)) return;
         rpKept = null;
         // (the one between the lips first: it's taken in a hand to get there)
         foreach(var one in kept.OrderByDescending(k => k.Mouth || k.Worn > 0)) {
