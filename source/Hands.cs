@@ -1318,7 +1318,7 @@ public sealed partial class Plugin {
     private readonly List<(nint Who, Holds.Slots Set, bool Local)> handsAfterKiss = new();
 
     private bool HandsAfterKissFor(nint actor, Holds.Slots set) {
-        var kissed = kissWeight.ContainsKey(actor) || scene.Stances.Has(actor);
+        var kissed = KissInPose(actor) || scene.Stances.Has(actor);
         // (a mouth on a shaft or a pussy: crouched or kneeling for it after the hands - a hand on your own shaft or pussy
         // meanwhile reaches it where the body's gone down to, not where it stood)
         var mouth = scene.Mouths.Has(actor);
@@ -1343,7 +1343,7 @@ public sealed partial class Plugin {
                 } else handPoser.ApplyHandSet(who, set, local, followed, false, true);
             }
         handsAfterKiss.Clear();
-        foreach(var who in followed) kissDone.Add(who);   // (noted with the kiss's: KissRecord)
+        foreach(var who in followed) MarkDone(who);   // (noted with the kiss's: KissRecord)
     }
 
     /// <summary>(Before the hands, a part of its own:) what they left for the parts after them the frame before. Those go on while
@@ -1422,7 +1422,7 @@ public sealed partial class Plugin {
         // (and someone else round behind you - you turned away: the same)
         if(!preview && !hold.Test && !hold.Slap && solve.Reach > 0) {
             var turnedAway = 0f;
-            var kissing = kissWeight.TryGetValue(actor, out var kissW) && kissW > 0.01f;
+            var kissing = KissWeightOf(actor) is > 0.01f;
             // (how far past what a shoulder does this reach takes it - let go of past it, taken again only well
             // inside it: no flickering at the edge. Not holding hands - that's its own - nor leaning into a kiss)
             // (nor a plain hold - a hand on the skin, breasts, butt: by the shoulder as posed, a hand on your own back let go

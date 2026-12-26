@@ -9,10 +9,11 @@ namespace GrabbySlappy;
 // One-sided: they hug you back with their own /slappy hug. Again (or another target): let go.
 public sealed partial class Plugin {
     private const float HugWithin = 1.1f;   // (metres between the two of you, at size 1)
-    internal nint hugOn;                    // (who's hugged - 0: nobody)
+    private nint hugOn;                     // (who's hugged - 0: nobody)
     private nint hugPending;                // (their skin still being read: the hands go once it is)
     private DateTime hugPendingUntil;
     private readonly HandHold?[] hugHands = new HandHold?[2];
+    private nint HuggedActor => hugOn;
 
     /// <summary>(Sent) who you hug: their character's hash - for their stats. ("hgi": "hg" is the holes' gapes too - sent
     /// after this whenever DPS is on, it was the one read)</summary>

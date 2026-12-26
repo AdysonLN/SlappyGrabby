@@ -84,7 +84,7 @@ internal sealed class Lips {
 //   - Not Lalafell, either side.
 //   - Pairs see it (which spot: sent along - "ks"); on you, only from pairs whose touch you take.
 public sealed partial class Plugin {
-    internal bool kissMode;
+    private bool KissMode { get; set; }
     private readonly Lips myLips = new();
     private Vector2 kissPickMouse;
     private DateTime kissPickAt;
@@ -97,7 +97,7 @@ public sealed partial class Plugin {
     private void DrawKissWindow() {
         // (the target lip kiss key, held: the same as the window's button - kissing mode on or not; or the short kiss going)
         var lipKey = LipKissKeyHeld() || KissTimedHeld();
-        if(!kissMode) { KissButton(lipKey); return; }
+        if(!KissMode) { KissButton(lipKey); return; }
         var open = true;
         ImGui.SetNextWindowPos(ImGuiHelpers.MainViewport.Pos + new Vector2(60, 240) * UiScale, ImGuiCond.FirstUseEver);
         // (sized to what's in it - text and buttons keep Dalamud's size)
@@ -167,10 +167,14 @@ public sealed partial class Plugin {
 
     // (/slappy kiss target: a short kiss on your target - from when it lands (a pair saying yes first, unless they always
     // allow you), a couple of seconds, then over)
-    internal nint kissTimedOn;
+    private nint kissTimedOn;
     private DateTime kissTimedWait, kissTimedEnd;
     private bool kissTimedSaid;   // ("asking..." said: only once the lips haven't met for a moment - a pair who always allows you isn't asked)
     private const double KissTimedSeconds = 2.5, KissTimedAsk = 15;
+
+    private nint TimedKissTarget => kissTimedOn;
+    private bool TimedKissWaiting => kissTimedOn != 0 && kissTimedEnd == DateTime.MaxValue;
+    private bool TimedKissLanded => kissTimedOn != 0 && kissTimedEnd != DateTime.MaxValue;
 
     internal static Dalamud.Game.ClientState.Objects.Types.IGameObject? FindObjectAt(nint address) {
         foreach(var obj in Objects) if(obj.Address == address) return obj;
@@ -257,10 +261,10 @@ public sealed partial class Plugin {
     }
 
     internal void KissCommand() {
-        kissMode = !kissMode;
+        KissMode = !KissMode;
         myLips.End(keepTilt: true, releaseMouse: true);
         kissByButton = false;
-        Say(kissMode
+        Say(KissMode
             ? $"[Slappy & Grabby] kissing on: hold {ComboLabel(config.GroupKey)} and the left mouse button on someone right by you (the middle button slides; {ComboLabel(config.Key)} still grabs). /slappy kiss again: off."
             : "[Slappy & Grabby] kissing off.");
     }
@@ -360,7 +364,7 @@ public sealed partial class Plugin {
         }
         if(myLips.Spot is { } gone && !ObjectAlive(gone.Actor)) myLips.ForgetSpot();
         if(myLips.Spot is { } asleep && (PassedOut.Is(asleep.Actor) || PassedOut.Is(self.Address))) EndKissFromUi();   // (passed out: nobody's kissed)
-        if(kissMode || scene.Kisses.Count > 0) heldFaces.All();   // (the pucker: looked up once - Expressions.cs)
+        if(KissMode || scene.Kisses.Count > 0) heldFaces.All();   // (the pucker: looked up once - Expressions.cs)
         List<KissLink>? all = null;
         var mine = MyIdent();
         var asking = string.Empty;
@@ -404,7 +408,7 @@ public sealed partial class Plugin {
         }
         consents.KeepKissAsk(asking, now);
         // (the short kiss: its seconds counted from when the lips meet)
-        if(kissTimedOn != 0 && kissTimedEnd == DateTime.MaxValue && all != null && all.Exists(k => k.Kisser == kisser && k.Target == kissTimedOn))
+        if(TimedKissWaiting && all != null && all.Exists(k => k.Kisser == kisser && k.Target == kissTimedOn))
             kissTimedEnd = now.AddSeconds(KissTimedSeconds);
         scene.Publish(Kisses.Of(scene.Kisses, all));
     }
@@ -458,7 +462,7 @@ public sealed partial class Plugin {
     // ---------------------------------------------------------------- the bone update
 
     private const int KissHeldPack = 1;   // (the wet ones: heard while a kiss is held)
-    internal readonly Dictionary<nint, float> kissWeight = ByAddress.Map<float>();                        // (how far into it each one is: eased in and out)
+    private readonly Dictionary<nint, float> kissWeight = ByAddress.Map<float>();                        // (how far into it each one is: eased in and out)
     private readonly Dictionary<nint, (bool On, double At, Vector2 Tilt)> kissSound = ByAddress.Map<(bool On, double At, Vector2 Tilt)>();   // (each one's kisses heard: the last one - when, and how the head was turned)
     private Vector3 kissSpotWorld;   // (KissPose: where the spot was, the last one posed - and whether it was)
     private bool kissPosed;
@@ -527,6 +531,8 @@ public sealed partial class Plugin {
     }
 
     private readonly HashSet<nint> kissDone = new();   // (whose bones a kiss - or its legs - changed this frame)
+    private IReadOnlySet<nint> KissMoved => kissDone;
+    private void MarkDone(nint who) => kissDone.Add(who);
 
     /// <summary>The bones as a kiss leaves them, noted for each one posed: what Customize+ &amp; co do to them after is
     /// measured against this next frame (Hands.cs) - left at what the hands noted earlier in the frame, all a kiss moved
@@ -619,6 +625,8 @@ public sealed partial class Plugin {
     internal readonly record struct KissMeeting(nint Target, Vector3 Mine, Vector3 Theirs, int Frame, bool Legs, bool Ok, KissShared Found, int Made, float Blend);
     private readonly Dictionary<nint, KissMeeting> kissShares = ByAddress.Map<KissMeeting>();
 
+    private int KissCount => kissWeight.Count;
+    internal bool KissInPose(nint who) => kissWeight.ContainsKey(who);
     private float? KissWeightOf(nint who) => kissWeight.TryGetValue(who, out var w) ? w : null;
     private bool KissTakesLegs(nint who) => kissLegTargets.TryGetValue(who, out var frame) && frame >= renderFrame - 1;
 
@@ -827,7 +835,7 @@ public sealed partial class Plugin {
     /// <summary>What's been turned and moved, kept track of (so it isn't added twice to a pose the game doesn't make
     /// again) - and the face's, the hair's, a hat's skeleton taken along with the head.</summary>
     private unsafe void KissDone(nint actor, Body body, hkaPose* pose, int count, Dictionary<int, hkQsTransformf> before, HashSet<int> touched) {
-        kissDone.Add(actor);
+        MarkDone(actor);
         BodyFor(actor).KissPosedFrame = renderFrame;
         NoteLowered(actor, touched);
         foreach(var index in touched) {

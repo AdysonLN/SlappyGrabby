@@ -598,10 +598,10 @@ public sealed partial class Plugin {
         headWatch.Trace("legs");
         using(Time("kiss: phones after")) ApplyPhonesLate();
         using(Time("kiss: hands after")) {
-            if(kissDone.Count > 0 && scene.Carries.Count > 0) {
+            if(KissMoved.Count > 0 && scene.Carries.Count > 0) {
                 using var lent = Spare.Set(out HashSet<nint> changed);
-                try { carryPoser.HandsAfterKiss(kissDone, changed); }
-                finally { foreach(var who in changed) kissDone.Add(who); }   // (keep the ones done even if a later pair failed)
+                try { carryPoser.HandsAfterKiss(KissMoved, changed); }
+                finally { foreach(var who in changed) MarkDone(who); }   // (keep the ones done even if a later pair failed)
             }
             HandsAfterKiss();
         }

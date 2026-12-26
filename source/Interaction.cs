@@ -135,7 +135,7 @@ public sealed partial class Plugin {
         var held = GrabAllowed() && CapturingKey == 0 && (grabOn || group || kissKey) && !(SelfLalafell && kissKey);
         // (the kiss key held - or, kissing on, the group key: the mouse is the lips'; the grab key still grabs)
         {
-            var lips = held && (kissKey || (kissMode && group));
+            var lips = held && (kissKey || (KissMode && group));
             if(lips || !(grabOn || group)) held = false;
             UpdateKissInput(acting, mouth, lips);
         }

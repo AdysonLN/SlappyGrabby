@@ -76,7 +76,7 @@ internal sealed unsafe partial class HandPoser {
         // (you: your target as the game's targeting has it - the character's own field isn't kept for you)
         var targeting = Objects.LocalPlayer?.Address == actor || SelfActor()?.Address == actor && !Client.IsGPosing ? old.selfTargeting
             : (ulong)chara->TargetId is not (0 or 0xE0000000UL);
-        var on = targeting && !old.kissWeight.ContainsKey(actor);
+        var on = targeting && !old.KissInPose(actor);
         if(on) foreach(var key in old.oralRuns.Keys) if(key.From == actor || key.On == actor) { on = false; break; }
         var look = twistLook.TryGetValue(actor, out var was) ? was : 0f;
         look = Math.Clamp(look + (on ? 1f : -1f) * Math.Clamp(dt, 0f, 0.1f) * 4f, 0f, 1f);
@@ -133,7 +133,7 @@ internal sealed unsafe partial class HandPoser {
     private unsafe bool HandsTwist(nint actor, Body body, PoseView pose, Holds.Slots hands, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, float dt, bool local, bool may) {
         using var timing = old.Time("hands: twist");
         var on = SelfActor() is { } me && me.Address == actor ? config.GrabTwist : old.RemoteFor(actor)?.Grabs.GrabTwist ?? true;
-        if(!may || scene.InCarryPose(actor) || old.kissWeight.ContainsKey(actor)) on = false;
+        if(!may || scene.InCarryPose(actor) || old.KissInPose(actor)) on = false;
         var chest = BoneIndex(body, pose, "j_sebo_c");
         if(chest < 0 || !Read(pose, chest, out var chestAt, out _)) return false;
         // how far round it wants: from each hand's spot, by how much that hand's on
@@ -235,7 +235,7 @@ internal sealed unsafe partial class HandPoser {
     /// the turn, before the arms are posed; the bones moved go in <paramref name="touched"/>. True: bent some.</summary>
     private unsafe bool FingerReachBend(nint actor, Body body, PoseView pose, Holds.Slots hands, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, float dt, bool local, HashSet<int> touched) {
         using var timing = old.Time("hands: reach bend");
-        var on = !Seated(actor) && !scene.InCarryPose(actor) && !old.kissWeight.ContainsKey(actor);
+        var on = !Seated(actor) && !scene.InCarryPose(actor) && !old.KissInPose(actor);
         // (their mouth on someone: the body's where the mouth needs it - a bend would take the head off it)
         if(scene.Mouths.By(actor)) on = false;
         using var lentSpine = Spare.Array(3, out int[] spine);
