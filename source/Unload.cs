@@ -108,8 +108,8 @@ public sealed partial class Plugin {
         new("legacy movement", LegacyMovementBack, Unloaded, TurnedOff),
         new("walking", RestoreWalkToggle, Unloaded, TurnedOff),   // (your walk / run as it was)
         new("settings store", () => store.Stop(), Unloaded),   // (what these changed too: written. Whatever's saved after it: at once)
-        new("held people", LetGoAllHeld, TurnedOff, LoggedOut),   // (before the led: while someone's held, where they're put isn't taken)
-        new("hold hooks", DisposeHoldHooks, Unloaded),            // (the held people first)
+        new("held people", heldPlayers.LetGoAllHeld, TurnedOff, LoggedOut),   // (before the led: while someone's held, where they're put isn't taken)
+        new("hold hooks", heldPlayers.DisposeHoldHooks, Unloaded),            // (the held people first)
         new("statuses", characterStatus.Stop, Unloaded),   // (off the name plates)
         new("honorific title", TakeTitleOff, TurnedOff, LoggedOut),   // (your own back)
         new("honorific listener", HonorificStop, Unloaded),           // (the same, and Honorific not listened to any more)

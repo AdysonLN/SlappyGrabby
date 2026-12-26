@@ -109,7 +109,7 @@ handed on by the one who had it, who's gone by then: out of GPose, or a copy tha
   Plugin.balloonAway
 
 more than what's kept ends with them: the hold let go, the walk stopped, the copy, the model or the things in their hands taken away:
-  Plugin.held
+  HeldPlayers.held
   Plugin.led
   Plugin.handDps
   Plugin.leashActors

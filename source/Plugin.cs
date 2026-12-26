@@ -60,6 +60,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly RenderOrder renderOrder;
     private readonly SoundEngine sounds;
     private readonly OwnObjects ownObjects;
+    private readonly HeldPlayers heldPlayers;
     private string hookProblem => renderOrder.Hooked ? string.Empty : "Couldn't hook into the game's rendering.\nRestart the game to fix it. If this is still here after that, a game update may have moved it.";
 
     public Plugin() {
@@ -73,6 +74,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         var penumbra = new ActorPenumbra();
         actorAnimations = new ActorAnimations(actors, penumbra);
         actorLooks = new ActorLooks(actors, actorAnimations, penumbra, ownObjects, () => clock.Elapsed.TotalSeconds, ActorsChanged);
+        heldPlayers = new HeldPlayers(() => clock.Elapsed.TotalSeconds, SaysWhere, led.ContainsKey, CloneSay);
         looseModels = new LooseModels(ownObjects, () => clock.Elapsed.TotalSeconds, () => renderFrame,
             new(LooseZone, LooseMay, LooseReady, LooseDoubt, LooseFilesGone, LooseGiven, RpType, (owner, slot) => StandInOf(owner, slot) != 0, RpArrived, LooseBack, () => rpTestN > 0));
         store = new SettingsStore(Interface.ConfigFile.FullName, SettingsToSave, SyncFileNow, line => Log.Error($"{new Instead(line, "[settings] couldn't be saved")}"));

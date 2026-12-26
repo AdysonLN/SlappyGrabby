@@ -134,7 +134,7 @@ public sealed partial class Plugin {
                 new("gpose export", GposeExportFrame),
                 new("snap watch", WatchSnaps),
                 new("trace: legs", () => LegTrace("dps")),
-                new("held facing", HoldHeldFacing),
+                new("held facing", heldPlayers.HoldHeldFacing),
                 new("trace: facing", () => HeadTrace("facing")),
                 new("weapons follow", WeaponsFollow),        // (last: the hands, the back, the hips as they've ended up)
                 new("head watch", () => HeadWatchEnd(frozenStartsNow, frozenAfterOthersNow)),   // (debug logging on: the head shaking while sucking - HeadWatch.cs)
@@ -183,11 +183,11 @@ public sealed partial class Plugin {
                 new("leash consent", UpdateLeashConsent),
                 new("balloons off", DespawnFloatedOff),
                 new("lead", () => {
-                    heldWriting = true;
+                    heldPlayers.heldWriting = true;
                     try { UpdateLead(Dalamud.Bindings.ImGui.ImGui.GetIO().DeltaTime); }
-                    finally { heldWriting = false; }
+                    finally { heldPlayers.heldWriting = false; }
                 }),
-                new("tidy held", TidyHeld),
+                new("tidy held", heldPlayers.TidyHeld),
                 new("floor to copies", CopyFloorToCopies),
                 new("being led", UpdateBeingLed),
                 new("let go key", UpdateLetGoKey),

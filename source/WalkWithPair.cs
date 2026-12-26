@@ -396,7 +396,7 @@ public sealed partial class Plugin {
     private unsafe Vector3? LeaderReallyAt(nint owner) {
         var real = PairOfCopy(owner) is var r and not 0 ? r : owner;
         if(real == 0 || !ObjectAlive(real)) return null;
-        if(ServerSpot(real) is { } held) return held;
+        if(heldPlayers.ServerSpot(real) is { } held) return held;
         var at = (Vector3)((GameObjectStruct*)real)->Position;
         return float.IsFinite(at.X) && float.IsFinite(at.Y) && float.IsFinite(at.Z) ? at : null;
     }
@@ -404,6 +404,14 @@ public sealed partial class Plugin {
     /// <summary>Where a pair says they really are (sent while they follow someone). Null: they don't, or not lately.</summary>
     private Vector3? SaysWhere(nint who) =>
         RemoteFor(who) is { SaysAt: { } says } remote && (DateTime.UtcNow - remote.SaysAtTime).TotalSeconds < 2 ? says : null;
+
+    /// <summary>(Your hands' state, following someone:) where you really are - rounded to 10 cm, so it isn't a change
+    /// every frame.</summary>
+    private string SelfSpotState() {
+        if(!followingPair || Objects.LocalPlayer is not { } self) return string.Empty;
+        static string R(float v) => (MathF.Round(v * 10) / 10).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+        return $",\"me\":[{R(self.Position.X)},{R(self.Position.Y)},{R(self.Position.Z)}]";
+    }
 
     private bool VanillaFollowOn => config.VanillaFollow && IsDev();
     private bool LeashPlaceNowOn => config.LeashPlaceNow && IsDev();
@@ -755,19 +763,19 @@ public sealed partial class Plugin {
                 StartRotation = obj->Rotation, Facing = obj->Rotation, UsePosition = false,
             };
             led[owner] = l;
-            if((IsHumanizedPet(realLeader) || config.RealPairs) && HoldReal(realLeader)) { l.UsePosition = true; CloneSay($"being led by object {obj->ObjectIndex} - their real character walks with you"); }
+            if((IsHumanizedPet(realLeader) || config.RealPairs) && heldPlayers.HoldReal(realLeader)) { l.UsePosition = true; CloneSay($"being led by object {obj->ObjectIndex} - their real character walks with you"); }
             else if(IsPetKind(realLeader)) { }   // (a pet: never a copy)
             else { CloneSay($"being led by object {obj->ObjectIndex} - a copy of them walks with you"); StartClone(realLeader, true); }
         }
         l.External = true;
         l.Releasing = false;
         // (their copy gone - let go of in a lead swap, a zone, Mare redrawing them: made again)
-        var hasCopy = Holds(realLeader);
+        var hasCopy = heldPlayers.Holds(realLeader);
         foreach(var c in npcClones) if(c.Original == realLeader) { hasCopy = true; break; }
         if(!hasCopy && DateTime.UtcNow > copyRetryAt) {
             copyRetryAt = DateTime.UtcNow.AddSeconds(1);
             cloneTried.Remove(realLeader);
-            if((IsHumanizedPet(realLeader) || config.RealPairs) && HoldReal(realLeader)) l.UsePosition = true;
+            if((IsHumanizedPet(realLeader) || config.RealPairs) && heldPlayers.HoldReal(realLeader)) l.UsePosition = true;
             else if(IsPetKind(realLeader)) { }   // (a pet: never a copy)
             else {
                 CloneSay($"being led by object {obj->ObjectIndex} - their copy was missing, making it again");

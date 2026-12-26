@@ -35,7 +35,7 @@ public sealed partial class Plugin {
             if(copy != null && !OriginalAlive(copy)) continue;
             // (a held real one: where the server has them - where they're drawn is ours)
             // (the game's own idea of a held one creeps along from where we put them - what they say is where they are)
-            var realAt = TrueSpot(real) ?? (Vector3)((GameObjectStruct*)real)->Position;
+            var realAt = heldPlayers.TrueSpot(real) ?? (Vector3)((GameObjectStruct*)real)->Position;
             var off = l.At - realAt;
             off.Y = 0;
             if(off.Length() > StuckFar) l.StuckFor += dt; else l.StuckFor = 0;

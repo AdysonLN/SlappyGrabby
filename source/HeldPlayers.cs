@@ -9,8 +9,12 @@ namespace GrabbySlappy;
 // screen (what the server says is kept aside, for when you let go), and they're placed and turned by us instead, with
 // the walk we choose. Their mods, outfit changes (Mare), Customize+, idle poses, emotes, footsteps, targeting: all their
 // own, as nothing stands in for them.
-public sealed partial class Plugin {
-    internal sealed class HeldOne {
+/// <param name="clock">Seconds.</param>
+/// <param name="saysWhere">Where somebody says they really are. Null: they don't.</param>
+/// <param name="led">Whether they're led still: nobody else is held.</param>
+/// <param name="say">What happened, for the log.</param>
+internal sealed class HeldPlayers(Func<double> clock, Func<nint, Vector3?> saysWhere, Func<nint, bool> led, Action<string> say) {
+    private sealed class HeldOne {
         public Vector3 ServerAt;     // where the game would have put them (the server's) - eased back to as you let go
         public float Facing;         // how we turn them (held so, right up to drawing)
         public float ServerFacing;
@@ -24,34 +28,26 @@ public sealed partial class Plugin {
     // Presence.OnThread tells when they don't. Till that has stayed quiet while somebody was held: under this lock, or the
     // dictionary could break mid-change and the game crash)
     private readonly object heldLock = new();
-    private bool heldWriting;        // (our own placing / turning: let through)
-
-    /// <summary>(Your hands' state, following someone:) where you really are - rounded to 10 cm, so it isn't a change
-    /// every frame.</summary>
-    private string SelfSpotState() {
-        if(!followingPair || Objects.LocalPlayer is not { } self) return string.Empty;
-        static string R(float v) => (MathF.Round(v * 10) / 10).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
-        return $",\"me\":[{R(self.Position.X)},{R(self.Position.Y)},{R(self.Position.Z)}]";
-    }
+    internal bool heldWriting;        // (our own placing / turning: let through)
 
     /// <summary>Held on your screen: placed by us.</summary>
-    private bool Holds(nint real) => held.ContainsKey(real);
+    internal bool Holds(nint real) => held.ContainsKey(real);
 
     /// <summary>Where the game would have a held one: where the server says. Null: not held.</summary>
-    private Vector3? ServerSpot(nint real) {
+    internal Vector3? ServerSpot(nint real) {
         lock(heldLock) return held.TryGetValue(real, out var h) ? h.ServerAt : null;
     }
 
     /// <summary>Where a held one really is: what they say (sent while they follow), else what the game would have had. Null: not held.</summary>
-    private Vector3? TrueSpot(nint real) => ServerSpot(real) is { } server ? SaysWhere(real) ?? server : null;
+    internal Vector3? TrueSpot(nint real) => ServerSpot(real) is { } server ? saysWhere(real) ?? server : null;
 
     /// <summary>Hold another player's real character on your screen (we place and turn them from now).</summary>
-    private unsafe bool HoldReal(nint real) {
+    internal unsafe bool HoldReal(nint real) {
         lock(heldLock) if(held.ContainsKey(real)) return true;
         if(!HoldHooksOn()) return false;   // (shown as a copy instead)
         var obj = (GameObjectStruct*)real;
         lock(heldLock) held[real] = new HeldOne { ServerAt = obj->Position, Facing = obj->Rotation, ServerFacing = obj->Rotation };
-        CloneSay($"holding object {obj->ObjectIndex} - their real character, placed by us");
+        say($"holding object {obj->ObjectIndex} - their real character, placed by us");
         return true;
     }
 
@@ -61,19 +57,19 @@ public sealed partial class Plugin {
         lock(heldLock) if(!held.Remove(real, out h)) return;
         if(Presence.Has(real)) {
             var obj = (GameObjectStruct*)real;
-            var to = SaysWhere(real) ?? h.ServerAt;
+            var to = saysWhere(real) ?? h.ServerAt;
             setPositionHook.Original?.Invoke(obj, to.X, to.Y, to.Z);
             setRotationHook.Original?.Invoke(obj, h.ServerFacing);
         }
         int left;
         lock(heldLock) left = held.Count;
         if(left == 0) { setPositionHook.Rest(); setRotationHook.Rest(); }
-        CloneSay("let go of a held real character - the game has them again");
+        say("let go of a held real character - the game has them again");
     }
 
     /// <summary>The hooks on set position / rotation, on while somebody's held: both, or neither.</summary>
     private unsafe bool HoldHooksOn() {
-        var now = clock.Elapsed.TotalSeconds;
+        var now = clock();
         // (0: not found as the game started, and it won't be later - said, not waited for)
         static nint Found(nint at) => at != 0 ? at : throw new InvalidOperationException("the game's function isn't known");
         if(setPositionHook.Ready(now, () => Found(GameObjectStruct.Addresses.SetPosition.Value), SetPositionDetour) &&
@@ -127,7 +123,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Just before drawing: held ones turned as we turned them (the game writes facing straight, too).</summary>
-    private unsafe void HoldHeldFacing() {
+    internal unsafe void HoldHeldFacing() {
         KeyValuePair<nint, HeldOne>[] now;
         lock(heldLock) { if(held.Count == 0) return; now = new KeyValuePair<nint, HeldOne>[held.Count]; ((ICollection<KeyValuePair<nint, HeldOne>>)held).CopyTo(now, 0); }
         foreach(var (real, h) in now) {
@@ -140,18 +136,18 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Every frame: held ones gone (out of sight, zoned) dropped - and ones no longer led let go of.</summary>
-    private void TidyHeld() {
+    internal void TidyHeld() {
         if(held.Count == 0) return;
         List<nint>? gone = null;
-        foreach(var real in held.Keys) if(!Presence.Has(real) || !led.ContainsKey(real)) (gone ??= new()).Add(real);
+        foreach(var real in held.Keys) if(!Presence.Has(real) || !led(real)) (gone ??= new()).Add(real);
         if(gone != null) foreach(var real in gone) LetGoReal(real);
     }
 
-    private void LetGoAllHeld() {
+    internal void LetGoAllHeld() {
         foreach(var real in new List<nint>(held.Keys)) LetGoReal(real);
     }
 
-    private void DisposeHoldHooks() {
+    internal void DisposeHoldHooks() {
         LetGoAllHeld();
         try { setPositionHook.Off(); } finally { setRotationHook.Off(); }
     }

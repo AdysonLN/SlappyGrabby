@@ -299,17 +299,17 @@ public sealed partial class Plugin {
                 CloneSay($"leading object {obj->ObjectIndex} (kind {obj->ObjectKind}, moved on screen {l.UsePosition}, setting {config.KeepNpcsInView})");
                 // (a pet drawn as a person: no copy - the real one held and placed by us, the game's own moving of it,
                 // after its owner, swallowed: both writing each frame, it shook on the spot)
-                if(IsHumanizedPet(who) && CloneOf(who) == null && HoldReal(who)) l.UsePosition = true;
+                if(IsHumanizedPet(who) && CloneOf(who) == null && heldPlayers.HoldReal(who)) l.UsePosition = true;
                 else if(config.KeepNpcsInView && l.UsePosition && obj->ObjectKind != ObjectKind.Pc && !IsPetKind(who) && CloneOf(who) == null) StartClone(who);
                 // a synced pair: a copy of them walks with you on your screen (their mods on it too) - the real one, hidden,
                 // really walks along underneath (what everyone else sees)
                 // (or - real pairs - their real character, held on your screen and placed by us: no copy at all)
-                else if(config.RealPairs && obj->ObjectKind == ObjectKind.Pc && IsPair(who) && CloneOf(who) == null && HoldReal(who)) l.UsePosition = true;
+                else if(config.RealPairs && obj->ObjectKind == ObjectKind.Pc && IsPair(who) && CloneOf(who) == null && heldPlayers.HoldReal(who)) l.UsePosition = true;
                 else if(config.PairCopies && obj->ObjectKind == ObjectKind.Pc && IsPair(who) && CloneOf(who) == null) StartClone(who, true);
                 // (test: another player who isn't synced - held and placed by us like a real pair, on your screen only)
                 // (never one of our own characters: nobody real under it to hold in place - held so, it only went back to where
                 // it stood when let go)
-                else if(StrangersTest && obj->ObjectKind == ObjectKind.Pc && !IsPair(who) && !LocalOne(who) && CloneOf(who) == null && HoldReal(who)) l.UsePosition = true;
+                else if(StrangersTest && obj->ObjectKind == ObjectKind.Pc && !IsPair(who) && !LocalOne(who) && CloneOf(who) == null && heldPlayers.HoldReal(who)) l.UsePosition = true;
             }
             l.Releasing = false;   // (walking, running, sprinting: they keep up)
             if(HoldSwapping && holdSwapSide.TryGetValue(who, out var swappedTo)) l.Side = swappedTo;
@@ -759,7 +759,7 @@ public sealed partial class Plugin {
 
     /// <summary>A paired player (sync) - they follow you for real.</summary>
     /// <summary>Walked along with your own walking animation: a pair - or (test) a player who isn't, held by us.</summary>
-    private bool WalksLikePair(nint actor) => IsPair(actor) || LocalOne(actor) || (StrangersTest && Holds(actor)) || (IsHumanizedPet(actor) && LedByUs(actor));
+    private bool WalksLikePair(nint actor) => IsPair(actor) || LocalOne(actor) || (StrangersTest && heldPlayers.Holds(actor)) || (IsHumanizedPet(actor) && LedByUs(actor));
 
     private bool IsPair(nint actor) {
         if(PairOfCopy(actor) is var real and not 0) actor = real;   // (a pair's copy: who it's a copy of)
@@ -794,7 +794,7 @@ public sealed partial class Plugin {
                 HideReal(pairCopy, l.At);
             }
             // (a held real one: where the server has them is what they go back to)
-            if(TrueSpot(who) is { } theirs) l.Origin = theirs;
+            if(heldPlayers.TrueSpot(who) is { } theirs) l.Origin = theirs;
             // (an actor of your own, let go of: it stays where it is, facing as it does - nowhere to go back to)
             if(LocalOne(who) && l.Releasing && l.UsePosition) { l.Origin = l.At; l.StartRotation = l.Facing; }
             var real = l.UsePosition ? l.Origin : (Vector3)obj->Position;

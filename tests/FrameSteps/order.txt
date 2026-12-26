@@ -95,7 +95,7 @@ Bones | trace: climax | () => HeadTrace("climax")
 Bones | gpose export | GposeExportFrame
 Bones | snap watch | WatchSnaps
 Bones | trace: legs | () => LegTrace("dps")
-Bones | held facing | HoldHeldFacing
+Bones | held facing | heldPlayers.HoldHeldFacing
 Bones | trace: facing | () => HeadTrace("facing")
 Bones | weapons follow | WeaponsFollow
 Bones | head watch | () => HeadWatchEnd(frozenStartsNow, frozenAfterOthersNow)
@@ -133,8 +133,8 @@ UiOn | pair emotes | UpdateDuo
 UiOn | animation sync | UpdateAnimSync
 UiOn | leash consent | UpdateLeashConsent
 UiOn | balloons off | DespawnFloatedOff
-UiOn | lead | () => { heldWriting = true; try { UpdateLead(Dalamud.Bindings.ImGui.ImGui.GetIO().DeltaTime); } finally { heldWriting = false; } }
-UiOn | tidy held | TidyHeld
+UiOn | lead | () => { heldPlayers.heldWriting = true; try { UpdateLead(Dalamud.Bindings.ImGui.ImGui.GetIO().DeltaTime); } finally { heldPlayers.heldWriting = false; } }
+UiOn | tidy held | heldPlayers.TidyHeld
 UiOn | floor to copies | CopyFloorToCopies
 UiOn | being led | UpdateBeingLed
 UiOn | let go key | UpdateLetGoKey
