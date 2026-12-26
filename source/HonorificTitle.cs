@@ -55,7 +55,7 @@ internal sealed class HonorificTitle(Settings mainConfig, Func<bool> honorificHe
     private string titleSetData = string.Empty;
     private (int, string, bool, bool, Vector3, int, Vector3, Vector3, int, int, bool) titleSetLook;
     private long titleSetAt, titleLookedAt, titleTypedAt;
-    private bool titleFailed;
+    private Retry? titleRetry;
 
     internal static string TitleMessage(Settings c, in TitleStat stat) => c.HonorificStats.GetValueOrDefault(stat.Key)?.Text ?? stat.Message;
 
@@ -76,13 +76,13 @@ internal sealed class HonorificTitle(Settings mainConfig, Func<bool> honorificHe
             TakeTitleOff();
             return;
         }
-        if(PluginStarts.Honorific()) { titleSetData = string.Empty; titleFailed = false; }
+        if(PluginStarts.Honorific()) { titleSetData = string.Empty; titleRetry = null; }
         // (it lets go of a title whose character isn't there - between two zones: given again after)
         if(Objects.LocalPlayer == null || Conditions[ConditionFlag.BetweenAreas] || Conditions[ConditionFlag.BetweenAreas51]) { titleSetData = string.Empty; return; }
         var now = Environment.TickCount64;
         if(now - titleLookedAt < (c.HonorificAlways ? TitleLookEvery : TitleRiseLookEvery)) return;
         titleLookedAt = now;
-        if(!honorificHere()) { titleSet = null; titleSetData = string.Empty; titleFailed = false; return; }
+        if(!honorificHere()) { titleSet = null; titleSetData = string.Empty; titleRetry = null; return; }
 
         var lalafell = selfLalafell();
         for(var i = 0; i < TitleStats.Length; i++) {
@@ -94,9 +94,10 @@ internal sealed class HonorificTitle(Settings mainConfig, Func<bool> honorificHe
             : titleTurns.Risen(titleCounts, titleReady, now, Math.Clamp(c.HonorificSeconds, 1, 5) * 1000);
         if(which < 0) { TakeTitleOff(); return; }
         c.HonorificLast = TitleStats[which].Key;
+        if(titleRetry?.Rests(now / 1000d) == true) return;
+        if(now - titleTypedAt < TitleLookEvery) return;   // (still being typed: not each letter sent)
         var message = TitleMessage(c, TitleStats[which]);
         var title = StatTitle.Made(message, titleCounts[which]).Text;
-        if(titleFailed || now - titleTypedAt < TitleLookEvery) return;   // (still being typed: not each letter sent)
 
         var look = (which, message, c.HonorificUnder, c.HonorificColourOn, c.HonorificColour, c.HonorificGlowKind, c.HonorificGlow, c.HonorificGlow2, c.HonorificGradient, c.HonorificMotion, c.HonorificSupporter);
         if(titleSetData.Length > 0 && look == titleSetLook && now - titleSetAt < (c.HonorificAlways ? TitleAlwaysEvery : TitleRiseEvery)) return;
@@ -114,9 +115,11 @@ internal sealed class HonorificTitle(Settings mainConfig, Func<bool> honorificHe
         try {
             Interface.GetIpcSubscriber<int, string, object?>(Honorific + ".SetCharacterTitle").InvokeAction(0, data);
             (titleSet, titleSetData, titleSetLook, titleSetAt) = (title, data, look, now);
+            titleRetry = null;
         } catch(Exception ex) {
-            titleFailed = true;   // (not again till it's started anew)
-            Log.Warning($"[title] Honorific didn't take it: {ex}");
+            var first = titleRetry == null;
+            (titleRetry ??= new Retry()).Failed(now / 1000d);
+            if(first) Log.Warning($"[title] Honorific didn't take it: {ex}");
         }
 
         static object Colour(Vector3 v) => new { v.X, v.Y, v.Z };

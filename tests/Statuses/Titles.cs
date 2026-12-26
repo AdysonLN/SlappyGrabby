@@ -67,6 +67,8 @@ internal static class Titles {
         Action? ready = null;
         var shown = "";
         var sets = 0;
+        var refuse = false;
+        var refused = 0;
         StandIn.Answers["IDalamudPluginInterface.GetIpcSubscriber"] = (method, args) => {
             var name = (string)args[0]!;
             if(!name.StartsWith("Honorific.")) return StandIn.Make(method.ReturnType);
@@ -75,7 +77,11 @@ internal static class Titles {
                 ["Unsubscribe"] = (_, a) => { if(name == "Honorific.Ready") ready -= (Action)a[0]!; return null; },
                 ["InvokeFunc"] = (_, a) => name == "Honorific.GetCharacterTitle" && a[0] is 0 ? shown : "",
                 ["InvokeAction"] = (_, a) => {
-                    if(a[0] is 0 && name == "Honorific.SetCharacterTitle") { shown = (string)a[1]!; sets++; }
+                    if(a[0] is 0 && name == "Honorific.SetCharacterTitle") {
+                        if(refuse) { refused++; throw new InvalidOperationException("title refused"); }
+                        shown = (string)a[1]!;
+                        sets++;
+                    }
                     if(a[0] is 0 && name == "Honorific.ClearCharacterTitle") shown = "";
                     return null;
                 },
@@ -168,6 +174,40 @@ internal static class Titles {
         h["HonorificOn"] = true;
         Tick();
         Check("on again: shown again", Text() == "Score 0", shown);
+
+        // End the wait without sleeping. The title clock counts milliseconds, Retry counts seconds.
+        void RestOver(int seconds) {
+            var retry = Headless.Field(titles.GetType(), "titleRetry")!.GetValue(titles)!;
+            var till = (double)Headless.Field(retry.GetType(), "till")!.GetValue(retry)!;
+            var at = (long)Headless.Field(titles.GetType(), "titleLookedAt")!.GetValue(titles)! / 1000d;
+            Check($"a refused title waits {seconds} seconds", till == at + seconds, till - at);
+            Tick();   // (still resting)
+            Headless.Set(retry, "till", at);
+        }
+        var warnings = 0;
+        Headless.Answer("IPluginLog.Warning", args => { if(args[0] is string line && line.StartsWith("[title]")) warnings++; return null; });
+        h["LoggingOn"] = true;
+        refuse = true;
+        Headless.Set(stats["Kills"]!, "Text", "Kills {count}");
+        Tick();
+        RestOver(5);
+        Tick();
+        RestOver(10);
+        Check("two refusals: said once, no more attempts while resting", refused == 2 && warnings == 1 && Text() == "Score 0", $"{refused}, {warnings}, {shown}");
+        refuse = false;
+        h["StatKills"] = 8;
+        Tick();
+        Check("without a restart: the count as it is now", Text() == "Kills 8", shown);
+        refuse = true;
+        Headless.Set(stats["Kills"]!, "Text", "Score {count}");
+        Tick();
+        Check("a new failure after success is said again", refused == 3 && warnings == 2, warnings);
+        refuse = false;
+        shown = "";
+        ready?.Invoke();
+        Tick();
+        Check("Honorific started anew: no wait left", Text() == "Score 8", shown);
+        h["LoggingOn"] = false;
         h.Call("Dispose");
         Check("unloaded: title and listener gone", shown == "" && ready == null, shown);
     }
