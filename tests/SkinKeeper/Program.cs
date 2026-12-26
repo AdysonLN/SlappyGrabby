@@ -184,6 +184,15 @@ internal static class Program {
         w.Keeper.Tidy();
         Check("nobody asked for it again in 10 s: forgotten, the others not", w.Whose == "1 2 3" && !w.Keeper.BeingRead(4) && w.Keeper.Count == 3, w.Whose);
 
+        w = Crowd(3);
+        w.Read(3);
+        foreach(nint who in new nint[] { 1, 2 }) w.Keeper.Ask(who);
+        w.Come(3, "p3", "others");
+        w.Keeper.Ask(3);
+        w.Now += 12_000;
+        w.Keeper.Tidy();
+        Check("other clothes, and forgotten while they waited: what was made from the first ones is told", w.Whose == "3 1 2" && w.Keeper.Of(3) == null && w.Dropped.SequenceEqual([3]), string.Join(" ", w.Dropped));
+
         w = Crowd(4);
         foreach(nint who in new nint[] { 1, 2, 3, 4 }) w.Keeper.Ask(who);
         w.People.Remove(3);   // (nobody has said so yet)

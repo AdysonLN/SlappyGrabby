@@ -45,6 +45,8 @@ public sealed partial class Plugin {
         hugPendingUntil = DateTime.UtcNow.AddSeconds(4);
     }
 
+    private bool HugWaitsFor(nint actor) => actor != 0 && actor == hugPending;
+
     private bool HugNear(nint self, nint target) {
         if(!Root(self, out var a, out _, out var sa) || !Root(target, out var b, out _, out var sb)) return false;
         var flat = new Vector2(a.X - b.X, a.Z - b.Z).Length();

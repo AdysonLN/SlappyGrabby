@@ -121,7 +121,7 @@ internal sealed class SkinKeeper<T>(SkinWorld<T> world) where T : KeptSkin, new(
     private void NoTurn(nint who, T skin) {
         waiting.Remove(who);
         if(upgrades.TryGetValue(who, out var coming) && coming == skin) upgrades.Remove(who);
-        else there.TryRemove(who, out _);
+        else if(there.TryRemove(who, out _)) world.Dropped(who);   // (they may have had one before, in other clothes: what was made from that is still there)
     }
 
     // (the first is the one kept longest)
