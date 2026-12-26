@@ -117,7 +117,8 @@ What was decided for 0.1.1933:
 | Features and fixes | Both sides' stay | Nothing is dropped (2.4) |
 | Arms | APE's only. What upstream changed in the old arm isn't taken; holding level, a throw's swing and the elbow of what is held are done with `PlaceArm` | 2.1 |
 | Consent when two want something at once | Upstream's rule, each is asked by itself, in our code | Waiting until nobody else is asked about could leave somebody without a question |
-| "Always" and "once" for 18+ carrying and leashes | As upstream has them. **Planned:** a tick in the permissions window, so that an "always" is seen and can be taken back | - |
+| "Always" and "once" for 18+ carrying and leashes | A tick of its own in the permissions, so that an "always" is seen and can be taken back (`84486328`) | As upstream has it: the "always" was kept, and shown nowhere |
+| A "once" to a DPS | It is for that DPS, at that spot. Toys, milking and stroking go by the tick (`84486328`) | It let all of these through as long as the DPS went on |
 | Pairs' 18+ statuses | Hidden until switched on, as here before. Upstream shows them | A pair's status shouldn't put 18+ text on your screen unasked |
 | The 13 props upstream took out (balloon, bong, bouquet, brush, flowers, gift, hookah, hose, lolly swirl, mirror, rig, ring box, rose) | Gone here too. The code for them stays | Only developers could pick them, and they would have to be put back into upstream's pack at each update |
 | `RpTab`'s new numbers | Settings aren't migrated for them | A file 0.1.1933 has written would be moved twice. Coming from 0.1.1885, the props window may open on another tab once |
@@ -175,7 +176,7 @@ Commits 13cbaa3, eb09284 and f2b2e9e, `StateOut.cs` (since ac00ed40) and `StateT
 
 The first three levels hold only what a pair keeps as it was, or has something of its own for. For everything else a missing word means "off", "no" or "over" on the other side. Don't add a part to them without checking what its absence means in 0.1.1885.
 
-When receiving, `ReceiveState` is a list of parts (`Part`). Consent, touch, hair and "let go" are read first. Each part has its own guard, so one broken part costs only that part.
+When receiving, `StateIn` has a list of readers. Consent, touch, hair and "let go" are read first. Each has its own guard, so one broken part costs only that part.
 
 **For you:** a new word gets its own `Part`. Don't read it inside another feature's part. If it refuses, counts or agrees to something, put it into the lists in `StateTrim.cs`: otherwise it is left out like any other. Contracts asks for a decision on every word, not whether it is the right one.
 

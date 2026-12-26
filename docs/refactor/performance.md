@@ -695,6 +695,8 @@ What a step may cost, as set for the refactor: median not over .05 ms worse than
 | Holds that go through `PlaceArm` | by eye and by pose recording | never compared |
 | Told arms with the present motion code, between two clients | | 1.8 is older than that code |
 | First hover, first stand-in; a game's start with the plugin on | the log lines in 4.2, three fresh loads | moved off the frame, at least in part |
+| What Animation Sync leaves for the garbage collector with nothing going on | `tests/Garbage`, alone and with a pair | none by reading since 9b90bc0a. Its two lines are out of `garbage.txt`, so anything it leaves fails there |
+| `/slappy perf` before and since it is a class (a298c061) | the same scene, both builds | whether the reports can be compared |
 | The step `action watch` in a crowd | `perf test`, `crowd` | always on, only measured with few people (2.5) |
 | The frame after Penumbra is back, with several actors out | `/slappy perf`, Penumbra off and on with one, three and six actors | since b3a947a all their mods are given in that one frame |
 | First look put on an actor, Penumbra's and Glamourer's calls apart | the times at the end of the two `[actor]` lines (1d188cc), after a fresh start of the game, first and second actor | done once, on 7a50d83 (2.3); not since the looks are a class (650cb0d) |
