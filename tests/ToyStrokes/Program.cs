@@ -1,4 +1,9 @@
 using System;
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace GrabbySlappy.Tests;
 
@@ -64,7 +69,82 @@ internal static class Program {
             var bad = new ToyStroke(0);
             Check("not a number: out", bad.Follow(float.NaN, 0) == 0f && float.IsFinite(bad.Follow(0.05f, 0.1)), "0");
         }
+        Headless.Load(Path.Combine(Headless.Meta("Here"), "..", "..", "source", "bin", "Debug", "GrabbySlappy.dll"));
+        OwnToys();
         Console.WriteLine(failed == 0 ? "all ok" : $"{failed} failed");
         return failed;
+    }
+
+    // (a bad address: the link has its mixer, but there's no way to a server)
+    private static void OwnToys() {
+        var self = Headless.Someone("Me", 0, default);
+        var other = Headless.Someone("Other", 2, default);
+        Headless.Around(self, other);
+        var h = Headless.Start();
+        h["Enabled"] = h["ToysOn"] = true;
+        h["ToysUrl"] = "no server";
+        h["ToysMax"] = 0.5f;
+        h["ToysDepthStrength"] = 0.6f;
+        h["ToysPlapsStrength"] = 0.8f;
+        h["ToysSlapsStrength"] = 0.4f;
+        h.Call("UpdateToys");
+        var link = h.Get("toyLink")!;
+        object Of(string name) => Headless.Field(link.GetType(), name)!.GetValue(link)!;
+        var loop = (Task)Of("loop");
+        Check("a bad address ends the loop quietly", loop.Wait(TimeSpan.FromSeconds(5)) && !(bool)Of("connected"), (string)Of("Status"));
+
+        // (keep the notes fresh and the pulses at their first level, however long the checks take)
+        var clock = (Stopwatch)h.Get("clock")!;
+        clock.Stop();
+        ((Stopwatch)Of("clock")).Reset();
+        var mixer = Of("mixer");
+        float Level(bool impact = false, bool depth = false, bool slap = false, bool remote = false) =>
+            (float)mixer.GetType().GetMethod("Level")!.Invoke(mixer, [0d, impact, depth, slap, remote])!;
+        float Position() => (float)mixer.GetType().GetMethod("Depth")!.Invoke(mixer, [0d])!;
+        void Is(string what, float saw, float want) => Check(what, MathF.Abs(saw - want) < 1e-5f, $"{saw} (wanted {want})");
+
+        var (me, pal) = (self.Address, other.Address);
+        var impact = Enum.Parse(Headless.Kind("ToyHit")!, "Plap");
+        var slap = Enum.Parse(Headless.Kind("ToyHit")!, "Slap");
+        h.Call("ToyHitNote", impact, me, pal, 1.5f);   // (given is off)
+        h.Call("ToyHitNote", impact, pal, me, 0.75f);
+        h.Call("ToyHitNote", slap, pal, me, 1f);
+        h.Call("ToyDepthNote", pal, me, 0.8f);
+        h.Call("ToyDepthNote", pal, me, 0.2f);
+        h.Call("ToyStrokeNote", pal, me, 0, 0.05f);
+        h["remoteToyFelt"] = 0.7f;
+        h["wandToyTaken"] = 0.9f;
+        h["wandToyTicks"] = clock.ElapsedTicks;
+        h.Call("UpdateToys");
+        Is("only the impact taken, at half speed", Level(impact: true), 0.27f);
+        Is("the slap on its own", Level(slap: true), 0.14f);
+        Is("deepest this frame", Level(depth: true), 0.24f);
+        Is("the stroke goes unscaled", Position(), 0.5f);
+        Is("the wand over the remote", Level(remote: true), 0.45f);
+        Is("all together, the strongest", Level(true, true, true, true), 0.45f);
+
+        h["wandToyTicks"] = clock.ElapsedTicks - Stopwatch.Frequency;
+        h["ToysDepthGiven"] = true;
+        nint prop = 123;
+        ((ConcurrentDictionary<nint, nint>)h.Get("toyPropHolders")!)[prop] = me;
+        h.Call("ToyStrokeNote", prop, pal, 2, 0.09f);
+        h.Call("UpdateToys");
+        Is("the remote once the wand is quiet", Level(remote: true), 0.35f);
+        Is("the holder's stroke can raise the level", Level(depth: true), 0.27f);
+        Is("the first spot still drives the stroker", Position(), 0.5f);
+
+        h.Call("ToyHitNote", impact, pal, me, 1.5f);
+        h.Call("StopToys");
+        Is("stop clears the mixer", Level(true, true, true, true), 0f);
+        Is("stop clears the position", Position(), 0f);
+        h.Call("UpdateToys");
+        Is("stop discarded the hit still in the queue", Level(impact: true), 0f);
+
+        // (stand in for a loop that takes a moment to finish once asked to stop)
+        var cancel = (CancellationTokenSource)Of("cancel");
+        var leaving = Task.Delay(Timeout.Infinite, cancel.Token).ContinueWith(_ => Task.Delay(50), TaskScheduler.Default).Unwrap();
+        Headless.Set(link, "loop", leaving);
+        h.Call("ShutdownToys");
+        Check("unloading waits for the link", leaving.IsCompletedSuccessfully && h.Get("toyLink") == null, leaving.Status.ToString());
     }
 }
