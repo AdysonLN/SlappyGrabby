@@ -138,7 +138,7 @@ public sealed partial class Plugin {
         new("gpose hands", () => gposeHands.Clear(), LoggedOut),
         // (the listener stays on - it's never started again on login; what it learned about this character goes)
         new("animation files", () => { animsMine.Clear(); animsAsked.Clear(); }, LoggedOut),
-        new("scene", scene.Over, TurnedOff, LoggedOut),
+        new("scene", () => { scene.Over(); dpsBeforeGpose = DpsLinks.None; }, TurnedOff, LoggedOut),   // (nor taken into GPose, if it's only turned on again in there)
         new("DPS watch", ClearDpsWatch, TurnedOff, LoggedOut),
         // (nothing looks after them while it's off: the game may take them, and what's then in their slots isn't ours)
         new("actors", ActorsRemoveAll, Unloaded, TurnedOff, LoggedOut),   // (their collections, Customize+ profiles and Glamourer state with them)

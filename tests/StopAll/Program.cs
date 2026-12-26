@@ -126,6 +126,7 @@ internal static class Program {
 
     /// <summary>What was going on - a DPS, a stroke, a kiss, a mouth, somebody carried - is over with it, each of them.</summary>
     private static void SceneOver() {
+        if(Headless.Dll.GetType("GrabbySlappy.Scene") == null) return;   // (a build from before it)
         foreach(var (why, call) in new (string, Action<Headless>)[] { (TurnedOff, h => h.Call("TurnOffEverything")), (LoggedOut, h => h.Call("OnLogout", 0, 0)) }) {
             var h = Start();
             var facts = h.Get("scene")!.GetType().GetFields(Headless.Any).Where(f => f.FieldType.GetMethod("Of", Headless.Any) is { IsStatic: true }).ToArray();
@@ -136,9 +137,12 @@ internal static class Program {
                 list.Add(System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(list.GetType().GetGenericArguments()[0]));
                 f.SetValue(h.Get("scene"), of.Invoke(null, [f.GetValue(h.Get("scene")), list]));
             }
-            var before = Going();
+            h["dpsBeforeGpose"] = Headless.Field(h.Get("scene")!.GetType(), "Dps")!.GetValue(h.Get("scene"));
+            int BeforeGpose() => (int)h.Get("dpsBeforeGpose")!.GetType().GetProperty("Count", Headless.Any)!.GetValue(h.Get("dpsBeforeGpose"))!;
+            var (before, kept) = (Going(), BeforeGpose());
             var told = Failing(() => call(h));
             Check($"{why}: nothing's going on any more", before == "Carries, DpsLinks, Kisses, Mouths, Strokes" && Going() == "" && told.Count == 0, $"{before} -> {Going()} {string.Join(" / ", told)}");
+            Check($"{why}: ...nor is there a DPS to take into GPose", kept == 1 && BeforeGpose() == 0, $"{kept} -> {BeforeGpose()}");
         }
     }
     private static void Note<T>(List<string> to, T why) => to.Add(why!.ToString()!);

@@ -297,7 +297,7 @@ public sealed partial class Plugin {
         else if(!crouchSeen.TryGetValue(who, out var last)) return false;
         else if((now - last).TotalSeconds > 2.0) { crouchSeen.Remove(who); return false; }
         if(carryPosed.Contains(who) || carryCarriers.Contains(who)) return false;
-        if(scene.Stances.Of(who) is { } stance && stance.DoneFrame == renderFrame) {
+        if(kissStances.TryGetValue(who, out var stance) && stance.DoneFrame == renderFrame) {   // (theirs to change, below: not asked of the scene)
             // (the legs were put where they are already this frame - under a kiss, a grab: where the wheel has them, for the next)
             if(level > 0.001f) { stance.From = stance.To = CrouchLegs(level); stance.KissedFrame = renderFrame; stance.Held = false; }
             return false;

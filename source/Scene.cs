@@ -18,8 +18,8 @@ internal abstract class Fact<T>(T[] all) where T : IEquatable<T> {
 /// <summary>What's going on in this frame that many ask about: who is with whom. Each fact has one maker, who publishes it whole; everybody else
 /// only asks. Published where it's worked out, so whoever runs before that in a frame still has the last one's: somebody in it can have gone since.
 /// Two aren't published but change under way, while the bones are posed: Stances and Posed answer as it is at that moment.</summary>
-/// <param name="stances">How everybody's legs are kept: KissLegs.cs writes it.</param>
-/// <param name="posed">Which bones the hands have posed in this frame: Hands.cs writes it, and empties it as they begin.</param>
+/// <param name="stances">How everybody's legs are kept: KissLegs.cs writes it (and Crouch, GposeStance and SurfaceBody, where they have the legs).</param>
+/// <param name="posed">Which bones the hands have posed in this frame: Hands.cs writes it, and empties it as they begin (HandPlaceArm and Phone add theirs).</param>
 internal sealed class Scene(Dictionary<nint, KissStance> stances, Dictionary<nint, HashSet<int>> posed) {
     /// <summary>Made by UpdateDps (Dps.cs).</summary>
     internal DpsLinks Dps { get; private set; } = DpsLinks.None;

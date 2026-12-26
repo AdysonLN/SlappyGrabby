@@ -11,7 +11,7 @@ namespace GrabbySlappy;
 internal readonly struct Stances(Dictionary<nint, KissStance> all) {
     internal int Count => all.Count;
     internal bool Has(nint who) => all.ContainsKey(who);
-    /// <summary>Null: the game has their legs.</summary>
+    /// <summary>Null: the game has their legs. To be read only: whoever changes one is a maker, and takes it from kissStances.</summary>
     internal KissStance? Of(nint who) => all.GetValueOrDefault(who);
 }
 
