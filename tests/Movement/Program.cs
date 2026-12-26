@@ -31,6 +31,7 @@ namespace GrabbySlappy.Tests {
             Characters();
             Built();
             Reasons();
+            PendingJump();
             FightKeys();
             Console.WriteLine(failed == 0 ? "all right" : $"{failed} failed");
             return failed;
@@ -175,6 +176,14 @@ namespace GrabbySlappy.Tests {
             h["phoneUp"] = h["fightOn"] = h["followingPair"] = false;
             h.Put("carries", Headless.New("CarryOne", ("On", true)));
             Check("...carrying alone", Now() == "Carrying", Now());
+        }
+
+        private static void PendingJump() {
+            var h = Headless.Start();
+            h["walker.softJump"] = true;
+            h["walker.softJumpAt"] = DateTime.UtcNow.AddMilliseconds(200);
+            h.Call("walker.End");
+            Check("turned off: no hop waiting when you walk again", h.Get("walker.softJump") is false && h.Get("walker.softJumpAt") == null);
         }
 
         /// <summary>1 to 5 and F are the fight's only once somebody's in it.</summary>

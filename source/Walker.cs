@@ -316,6 +316,7 @@ internal sealed partial class Walker(Settings mainConfig, Action save, Walker.In
     internal void End() {
         Stop();
         softJump = false;
+        softJumpAt = null;
         gameFollowStopFrames = 0;
     }
 }
