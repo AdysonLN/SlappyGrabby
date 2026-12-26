@@ -1,6 +1,6 @@
 # Architecture after the refactor (stages 0 to 3)
 
-This describes `main` at **292983a**, `Scene` (5.17), rule 22 and what 0.1.1933 changed (5.18, the counts in section 8) at **0f41bd2**, actors' looks and animations (5.19) at **650cb0d**, what the review of stage 3 changed (5.16, 5.17) at **65404e9**, what everybody borrows (5.21) at **6467e85**, what props give off (5.22) at **77fbec7**, the face with a prop (5.23) at **4622569**, whose settings the state's writers take (5.24) at **daa4f13**, the layers at **add12c1**, grips on props (5.25) at **641d746**, where a skin is now (5.16) at **e826fbd**, the faces' tables (5.26) at **d5a4f2c**, sounds (5.15) at **27c249c7**, crouching (5.27) at **f3100855**, mouths and holes (5.28) at **0e3d9193**, a DPS's bend and the test toy (5.29) at **8486a6a4**, what lies under the mouse (5.30) at **23ac2dfc**, lining up and a DPS's speed (5.31) at **ef476dd0**, the arms (6) and what queues itself (5.14) at **62d079f4**, the toy remote's toys on bodies (5.32) at **d61f17b3**, leaning to a spot (5.33) at **5bbccbb1**, voices and a DPS's sounds (5.34) at **eb6fa20c**, stand-ins (5.8) at **c46ac8d8**, the IPC's gates (5.35) at **59338f06**, how a set of hands is posed (6) at **95944114**, your state going out (5.11) and the counts of section 8 at **8da7a3bb**, what follows the leashes in the frame (4, 5.8) at **1f45860e**, and what props, leashes, toys and liquids are drawn with (5.36, 5.8) at **2a8c8d40**. Where this text and the code differ, the code is right.
+This describes `main` at **292983a**, `Scene` (5.17), rule 22 and what 0.1.1933 changed (5.18, the counts in section 8) at **0f41bd2**, actors' looks and animations (5.19) at **650cb0d**, what the review of stage 3 changed (5.16, 5.17) at **65404e9**, what everybody borrows (5.21) at **6467e85**, what props give off (5.22) at **77fbec7**, the face with a prop (5.23) at **4622569**, whose settings the state's writers take (5.24) at **daa4f13**, the layers at **add12c1**, grips on props (5.25) at **641d746**, where a skin is now (5.16) at **e826fbd**, the faces' tables (5.26) at **d5a4f2c**, sounds (5.15) at **27c249c7**, crouching (5.27) at **f3100855**, mouths and holes (5.28) at **0e3d9193**, a DPS's bend and the test toy (5.29) at **8486a6a4**, what lies under the mouse (5.30) at **23ac2dfc**, lining up and a DPS's speed (5.31) at **ef476dd0**, the arms (6) and what queues itself (5.14) at **62d079f4**, the toy remote's toys on bodies (5.32) at **d61f17b3**, leaning to a spot (5.33) at **5bbccbb1**, voices and a DPS's sounds (5.34) at **eb6fa20c**, stand-ins (5.8) at **c46ac8d8**, the IPC's gates (5.35) at **59338f06**, how a set of hands is posed (6) at **95944114**, your state going out (5.11) and the counts of section 8 at **8da7a3bb**, what follows the leashes in the frame (4, 5.8) at **1f45860e**, what props, leashes, toys and liquids are drawn with (5.36, 5.8) at **2a8c8d40**, and an elbow dragged (5.37) at **ac2c6cd8**. Where this text and the code differ, the code is right.
 
 Start with [README.md](README.md). Not repeated here: why ([decisions.md](decisions.md)), each fix ([fixes.md](fixes.md)), numbers ([performance.md](performance.md)), bringing a branch over and how to add things ([porting.md](porting.md)), the suites and game checks ([testing.md](testing.md)).
 
@@ -109,6 +109,7 @@ Work is done **in place**: a file becomes a class where it is, with the same fil
 | Try something again after an error | `Retry`, `Retries<T>`, `ReadAgain<T>` | a `broken = true` flag |
 | Borrow a list for a block | `using var lent = Spare.List(out List<T> list)` | `new List<T>()` each frame |
 | Take one of the hands for the mouse, or let go of one | ask `DpsHasHand(who, side)` before taking it and `DpsHolds(hold)` before letting go (`HandDps.cs`) | a look at `hands[side]` alone: a hand DPS's hold lies there too, and it takes a lost hand back in the next frame |
+| Let an elbow or a forearm be dragged | an `ElbowPulls` of your own: `Take`, `Goes`, `Pulled`, `Kept`: see 5.37 | going by the elbow as it's drawn: that one is late |
 | Log | `Log.Trace(area, $"...")` for what is only told, `Log.Warning` for what didn't work, `Log.Act` and `Log.Event` for what every support log should have. People as `Who(...)`, `APair(...)`, `AnActor(...)`: see 5.13 | `Log.Information` every frame; a name, code, path or `ex.Message` as a text |
 
 ## 3. Plugin.cs taken apart
@@ -788,7 +789,7 @@ Small things that nearly every feature uses. They were static members or fields 
 
 | Class | Has |
 |---|---|
-| `PlainMath` | Numbers, directions and turns, nothing of the game's in it: `SafeNormal`, `SmoothStep`, `AngleDelta`, `WrapDegrees`, `TurnToward`, `Pitch`, `FromTo`, `TurnFrame`, `Slerp`, `ScaleTurn`; as text for a recording `LogN`, `LogV`, `LogQ` |
+| `PlainMath` | Numbers, directions and turns, nothing of the game's in it: `SafeNormal`, `SmoothStep`, `AngleDelta`, `WrapDegrees`, `TurnToward`, `Pitch`, `FromTo`, `TurnFrame`, `Slerp`, `ScaleTurn`, `SwingWrap`, `SwingBetween`; as text for a recording `LogN`, `LogV`, `LogQ` |
 | `BoneMath` | One bone's place, turn and size as the game keeps them: `Relative`, `Compose`, `Blend`, `ToMatrix`. It reads no pose, that's `Skeletons`' |
 | `FaceMath` | A face against the one a shape was made on: `MouthFit`, `MouthTurnHere`, `M3` |
 | `BodyKind` | What kind a body is, as drawn: `DrawnLalafell`, `DrawnFemale` |
@@ -1084,6 +1085,19 @@ Suite `tests/PropModels`. Commits `8ddbee0d` (the test, before), `dd37b9f5`, `44
 - **`source/Forward/PropModels.cs`** has `WantLeashActor` and `LeashActorOf` for the phone, the leash, toys and liquids while they are parts of `Plugin`. New code asks `propModels`. Planned: gone with the last of them, 6.4q.
 - **Still in `Plugin`:** stand-ins themselves (`LeashActor.cs`), handed in as two functions; the leash's files, handed to `LooseLooks` as six (planned: 6.3f); a plain model's look (`RpBaking.cs`), handed to `PropPack`.
 
+### 5.37 ElbowPulls: an elbow dragged with the mouse
+
+Suite `tests/ElbowDrag`. Commits `7b5463d6` (move), `434621c0`, `ac2c6cd8`. Not tried in the game.
+
+`ElbowPulls` (`ElbowPulls.cs`) turns an elbow, or any spot of the forearm, round the line from the shoulder to the hand, so that it is under the mouse. `Plugin` has two: `elbowPulls` (`ElbowHandle.cs`: signs, toys, props, an idle arm, a leaning hand, a knee) and `holdElbowPulls` (`HoldElbow.cs`: a hand on skin). Beside it `ArmJoints`, an arm as posed, with how far its elbow is swung and how far it could be.
+
+- **It keeps the angle that was asked for.** The arm as drawn comes later. What is still to go must not be measured from that one, or it is asked for twice.
+- `Take` as the button goes down. Then in each frame: `Goes(moved)` says whether there is anything to do, also with the mouse at rest while it is on its way over; `Pulled` gives the angle; `Kept(angle)` says how far the arm really went, if it couldn't go all the way.
+- **Limits** come with `ArmJoints.Room`. Null: it goes all the way round. A hand leaning on something and a knee have none.
+- **On to a spot much nearer to the mouse,** by 32 pixels times the UI's size, further round: by time, not in one go, and through where the arm can go, even if that is the long way. It keeps to the way round it has begun.
+- Seen from the side it stays on the half it is on; the far half counts as 12 pixels further off.
+- Planned: 4.6 takes both out of `Plugin`, with the owner of the mouse.
+
 ## 6. The arms now
 
 Every arm is worked out by the submodule `Ape`. All that calls it is the class `Arms` (`arms` in `Plugin`, commits `24ea580c` to `c6d273a9`), in `ArmHold.cs`, `ArmTold.cs`, `ArmMeet.cs`, `ArmLife.cs`, `ArmCores.cs`, `ArmPoses.cs`, `ArmPreview.cs`, `HandGrasp.cs`, `PosedArm.cs` and `StickArm.cs`. Not tried in the game. There are two ways:
@@ -1168,7 +1182,7 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 
 | Counted | First | Before 0.1.1933 | Now |
 |---|---|---|---|
-| Fields of `Plugin` | 2909 | 2643 | 2507 (2852 with the merge) |
+| Fields of `Plugin` | 2909 | 2643 | 2505 (2852 with the merge) |
 | Fields of `Plugin` used in other files | 1036 | 961 | 894 |
 | Partial files of `Plugin` | 320 | 314 | 292 |
 | Partial files in `source/Forward` | 0 | 0 | 1 |
@@ -1181,7 +1195,7 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 | Loose models and lights made or destroyed outside `OwnObjectsGame.cs` | not counted | 0 | 0 |
 | Casts of an address to a game type | 357 | 310 | 302 |
 | Uses of `old.` | 0 | 0 | 0 |
-| Static members of `Plugin` used outside it | not counted | not counted | 192 (162 at `add12c1`, 172 at `641d746`, 169 at `e826fbd`, 174 at `d5a4f2c`, 179 at `27c249c7`, 198 at `0e3d9193`, 186 at `8486a6a4`, 187 at `23ac2dfc`, 188 at `ef476dd0`, 194 at `62d079f4`, 213 at `d61f17b3`, 212 at `5bbccbb1`, 206 at `eb6fa20c`, 193 at `1f45860e`; 321 at `add12c1` with the log and Dalamud's services, which aren't counted any more) |
+| Static members of `Plugin` used outside it | not counted | not counted | 190 (162 at `add12c1`, 172 at `641d746`, 169 at `e826fbd`, 174 at `d5a4f2c`, 179 at `27c249c7`, 198 at `0e3d9193`, 186 at `8486a6a4`, 187 at `23ac2dfc`, 188 at `ef476dd0`, 194 at `62d079f4`, 213 at `d61f17b3`, 212 at `5bbccbb1`, 206 at `eb6fa20c`, 193 at `1f45860e`; 321 at `add12c1` with the log and Dalamud's services, which aren't counted any more) |
 | Uses of `Plugin` by the classes that stand in it, mostly a window's `plugin.` | not counted | not counted | 1308 |
 | Fields that aren't private, in classes out of `Plugin` | not counted | not counted | 522 |
 | Those of them another class uses | not counted | not counted | 414 |
@@ -1228,7 +1242,7 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 
 ### The other suites that guard a rule
 
-All 56 are listed with what each guards in [testing.md, section 5](testing.md#5-the-suites-and-what-each-guards). Three points that are easy to miss:
+All 57 are listed with what each guards in [testing.md, section 5](testing.md#5-the-suites-and-what-each-guards). Three points that are easy to miss:
 
 - `Presence` checks by the source's text that `Pose`, `MinionPose` and `FacePose` ask before they read. `Root` isn't checked.
 - `Garbage` fails when a step is removed, until `-- write`. An added step fails only if it leaves something. Write then too, so that the number of steps is right.
@@ -1330,6 +1344,7 @@ Whole files, what was in `Plugin.cs`, and methods that are gone: [porting.md](po
 | `loose`, `looseSlots`, `looseBad`, `looseMade`, `loosePosed`, read from outside | Private in `LooseModels` (`af9cb919`). Asked by `LooseAll`, `LooseSettled`, `LooseFailed`, `LooseFailures`, `LooseMade`, `LooseLent`; told by `LooseModels.LoosePosed(model)` |
 | `RpWeapon.cs`: `looseWorks`, `looseAgain`, `looseTriedAt`, `looseSkinPictures`, `looseFiles`, `looseTextures` | Inside `LooseLooks` (`4432efd3`) |
 | `RpProps.cs`: `rpRigs`, `rpLoading`, `rpProblem`, `rpFolder`, `rpLooks`, `rpLookVersion` | Inside `PropPack` (`4432efd3`). Asked by `Rigs`, `Problem`, `Folder`, `Looks` |
+| `elbowGrabbed`, `elbowAlong`, `holdElbowOff`, `holdElbowAlong` | Inside `ElbowPulls` (`434621c0`) |
 | `RpWeapon.cs`: `looseRetired`, and the calls of the game for loose models | `OwnObjects` in `OwnObjectsGame.cs` |
 | `looseLock`, `leashActorsLock` | Gone: one thread for all of it |
 | `PhoneLight.cs`: `phoneLightTable` | `OwnObjects.LightThere` |

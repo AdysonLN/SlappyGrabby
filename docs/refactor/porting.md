@@ -2,7 +2,7 @@
 
 For a contributor, or their agent, who has a branch or a habit from before the refactor.
 
-Describes `main` at `292983a`, what belongs to `Scene` at `68e74d5`, what 0.1.1933 changed at `0f41bd2`, actors' looks and animations at `650cb0d`, those held in place at `08af8d6`, what everybody borrows at `6467e85`, what props give off at `77fbec7`, the face with a prop at `4622569`, grips on props at `641d746`, where a skin is now at `e826fbd`, the faces' tables at `d5a4f2c`, what sounds are heard at `27c249c7`, crouching at `f3100855`, mouths and holes at `0e3d9193`, a DPS's bend and the test toy at `8486a6a4`, what lies under the mouse at `23ac2dfc`, lining up and a DPS's speed at `ef476dd0`, the toy remote's toys on bodies at `d61f17b3`, leaning to a spot at `5bbccbb1`, voices and a DPS's sounds at `eb6fa20c`, stand-ins at `c46ac8d8`, the IPC's gates at `59338f06`, how a set of hands is posed at `95944114`, what pairs are told of you at `8da7a3bb`, the steps after the leashes' at `1f45860e`, and what props and leashes are drawn with at `2a8c8d40`. Where this page and the code differ, the code is right.
+Describes `main` at `292983a`, what belongs to `Scene` at `68e74d5`, what 0.1.1933 changed at `0f41bd2`, actors' looks and animations at `650cb0d`, those held in place at `08af8d6`, what everybody borrows at `6467e85`, what props give off at `77fbec7`, the face with a prop at `4622569`, grips on props at `641d746`, where a skin is now at `e826fbd`, the faces' tables at `d5a4f2c`, what sounds are heard at `27c249c7`, crouching at `f3100855`, mouths and holes at `0e3d9193`, a DPS's bend and the test toy at `8486a6a4`, what lies under the mouse at `23ac2dfc`, lining up and a DPS's speed at `ef476dd0`, the toy remote's toys on bodies at `d61f17b3`, leaning to a spot at `5bbccbb1`, voices and a DPS's sounds at `eb6fa20c`, stand-ins at `c46ac8d8`, the IPC's gates at `59338f06`, how a set of hands is posed at `95944114`, what pairs are told of you at `8da7a3bb`, the steps after the leashes' at `1f45860e`, what props and leashes are drawn with at `2a8c8d40`, and an elbow dragged at `ac2c6cd8`. Where this page and the code differ, the code is right.
 
 Start with [README.md](README.md). The rules for new code: [architecture.md, section 7](architecture.md#7-rules-for-new-code). The members and caches that were replaced: [architecture.md, section 12](architecture.md#12-where-did-x-go).
 
@@ -184,6 +184,7 @@ Its other new files have their own names. They are listed in [architecture.md, 5
 | The toy remote's toys on bodies | `RemoteToyModels`. `RemoteToyProps.cs` is the class `ToysOnBodies` |
 | A mouth brought to a spot | `Leaning` (out of `Kiss.cs`), `LegSolver` (out of `KissLegs.cs`) |
 | Voices and a DPS's sounds | `Voices`, `MoanVoice`, `VoiceTakes`, `RecordedSounds` (four old files, renamed), `Tally`, `DpsSoundRows`, `ClimaxTimes`. `DpsSounds.cs` and `Plaps.cs` are classes of those names |
+| An elbow dragged | `ElbowPulls`, with `ArmJoints` |
 | Measured bodies | `MeasuredBodies`, `MeasuredParts`, `MeasuredWhat` (the class `MeasuredBodies`), `MeasuredSpots`, `MeasuredTips`. `PenisMeasure` is a class of its own now |
 | Drawing in the game's picture | `Overlay` (the hook and when it is drawn), `OverlaySlots` (what there is to draw), `OverlayGate` (whether it may), `OverlaySwap`, `GhostKept` (a hand's ghost) |
 | Files on disk | `WrittenFiles`, `PackFolder`, `ModPaths` |
@@ -333,6 +334,9 @@ By name, for the refactor's own commits. If a name isn't here and isn't on `main
 | `ModelPose`, `ModelShown` in `Plugin` | The same names in `DrawnModel`, by name alone as before | `4432efd3` |
 | `TypePart`, `SkinPart`, `HandlePart`, `LookKey`, `FileNameOf` in `Plugin` | The same names in `LookKeys`, by name alone as before | `dd37b9f5` |
 | A model and the stand-in there may be, handed on side by side to pose a prop (`RpPutBones` and others); `((DrawObject*)model)->IsVisible = ...` | A `Posable` from `propModels.By(owner, slot)`: `Pose`, `Body`, `Show`, `Place`, `Posed` | `76f51ddb` |
+| `ElbowDragged(...)`, `ElbowToward(...)` | An `ElbowPulls`: `Take`, `Goes`, `Pulled`, `Kept` ([architecture.md, 5.37](architecture.md#537-elbowpulls-an-elbow-dragged-with-the-mouse)) | `434621c0` |
+| `Arms.ArmJoints` | `ArmJoints`, a type of its own | `7b5463d6` |
+| `SwingWrap`, `SwingBetween` in `Plugin` | The same names in `PlainMath`, by name alone as before | `7b5463d6` |
 | `RpHelpSpot(on)` | `on.Spot` | `b064ed9` |
 | `Plugin.RpHowOf` and the other statics of `RpGrip.cs` and `RpTopHold.cs` | The same names in `GripWork`, by name alone as before | `0075f30` |
 | `Plugin.RpHow`, `Plugin.RpHoldKind`, `Plugin.RpHandForm`, `Plugin.RpGripped` | Types of their own, `RpGrip.cs` | `0075f30` |
