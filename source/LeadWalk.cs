@@ -1384,6 +1384,7 @@ public sealed partial class Plugin {
         copy->SetRotation(Objects.LocalPlayer!.Rotation);
         npcClones.Add(new NpcClone { Own = own, Territory = Client.TerritoryType, Look = trip.Look, Arriving = trip, MadeInWater = SelfSwim() != 0 });
         CloneSay($"copy #{own.Index} made again after the teleport (set up from {(fromYou ? "you" : "an NPC here")})");
+        return true;
     }
 
     /// <summary>Someone to set a copy up from: the nearest NPC (not one of our copies), else you.</summary>

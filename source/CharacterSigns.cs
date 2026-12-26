@@ -301,7 +301,7 @@ public sealed partial class Plugin {
             ImGui.SameLine();
             if(Toggle("##pairemotes", FontAwesomeIcon.UserFriends, "Pair Emotes", tab, pairs)) pairs = true;
             if(pairs && plugin.pairEmotes.DuoNote is { Length: > 0 } note)
-                ExpressionNotice(wide, "Pair Emotes", note);
+                Look.ExpressionNotice(wide, "Pair Emotes", note);
             ImGui.SetNextItemWidth(wide);
             var filtered = pairs ? ImGui.InputTextWithHint("##pairsearch", "Search...", ref pairSearch, 64)
                                  : ImGui.InputTextWithHint("##gesturesearch", "Search...", ref gestureSearch, 64);
