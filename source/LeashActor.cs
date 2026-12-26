@@ -782,7 +782,6 @@ public sealed partial class Plugin {
         return pose != null && LeashBone(pose, "j_leash_00") >= 0;
     }
 
-    private readonly FilesAhead filesAhead = new();
     private AskedAhead<LeashFiles>? leashAsked;
     /// <summary>The model a leash is drawn with, its files - or why there's none. Ms: how long that took.</summary>
     internal sealed record LeashFiles(uint Model, Dictionary<string, string> Paths, string? Problem, double Ms);

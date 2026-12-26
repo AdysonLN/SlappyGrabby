@@ -85,6 +85,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     internal readonly Faces faces;
     private readonly ToysOnBodies toysOnBodies;
     private readonly OwnToys ownToys;
+    private readonly FilesAhead filesAhead = new();
     private readonly Grips grips = new();
     private readonly Crouching crouching;
     private readonly CameraZoom cameraZoom;
