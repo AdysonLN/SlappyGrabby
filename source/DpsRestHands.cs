@@ -51,7 +51,7 @@ public sealed partial class Plugin {
     private unsafe void UpdateDpsRest() {
         var me = SelfActor()?.Address ?? 0;
         var now = clock.Elapsed.TotalSeconds;
-        var wanted = DpsRestWanted && !Client.IsGPosing && hugOn == 0;
+        var wanted = DpsRestWanted && !Client.IsGPosing && hugging.Target == 0;
         var partner = wanted ? DpsRestPartner(me) : 0;
         // (gone a moment - a redraw, a frame unresolved: still them)
         if(partner != 0) dpsRestSeen = now;

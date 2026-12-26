@@ -8,7 +8,7 @@ namespace GrabbySlappy;
 // What every yes and no goes by, whatever it's about: one question at a time, a "once" that outlasts a blink, the defaults, whom
 // nothing lands on.
 internal sealed partial class Consents {
-    internal sealed record PairSources(Func<string> Uid, Dictionary<string, PeerInfo> Peers, Dictionary<string, nint> ByIdent, double PinDays,
+    internal sealed record PairSources(Func<string> Uid, IReadOnlyDictionary<string, PeerInfo> Peers, Dictionary<string, nint> ByIdent, double PinDays,
         Func<string, AutoPairPref?> AutoPrefFor, Func<string, string, AutoPairPref> AutoPrefMake, Func<AutoPairPref, string, AutoPairPref> AutoPrefAs,
         Func<string, AutoPairPref?> AutoPrefForUid, Func<string, string, AutoPairPref?> AutoPrefMakeForUid);
 

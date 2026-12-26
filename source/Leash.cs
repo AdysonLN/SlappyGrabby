@@ -243,7 +243,7 @@ public sealed partial class Plugin {
             foreach(var line in leashLines)
                 if(ObjectAlive(line.Actor) && BodyUnderMouse(line.Actor, mouse) < 1.4f) { over = true; break; }
         }
-        cameraZoom.Tick(ctrl, over, may: !typingNow && config.Enabled);
+        cameraZoom.Tick(ctrl, over, may: !keys.Typing && config.Enabled);
         yankHoverNow = false;
     }
 

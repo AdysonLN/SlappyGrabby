@@ -176,7 +176,7 @@ internal sealed class PassedOut(Settings config, Tipsiness tipsiness, Dictionary
             var modified = Down(VirtualKey.MENU) || Down(VirtualKey.CONTROL) || Down(VirtualKey.SHIFT);
             foreach(var key in FightMoveKeys) {
                 if(Down(key)) moves = true;
-                if(Now && Stops(key, modified) && Keys.IsVirtualKeyValid(key) && Keys[key]) Keys[key] = false;
+                if(Now && Stops(key, modified) && Services.Keys.IsVirtualKeyValid(key) && Services.Keys[key]) Services.Keys[key] = false;
             }
         } catch(Exception ex) { if(!keysSaid.Rests(clock())) { keysSaid.Failed(clock()); Log.Warning(ex, "[out] the keys couldn't be held"); } }
     }

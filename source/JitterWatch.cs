@@ -80,7 +80,7 @@ internal sealed class JitterWatch(Scene scene, Crouching crouching, WatchPeople 
             if(Vector3.Distance(rootAt, track.At) > 0.002f) track.Walking++;
             track.At = rootAt;
             track.Posed = (scene.Carrier(actor) ? "carrying " : "") + (scene.CarryMoved(actor) ? "carried " : "") + (scene.Stances.Has(actor) ? "legs-stance " : "") +
-                (poses.Kiss.ContainsKey(actor) ? "kissing " : "") + (bowed(actor) ? "hands-bow " : "") + (crouching.Level(actor) > 0.001f ? "crouch-key " : "") +
+                (poses.KissWeight(actor) != null ? "kissing " : "") + (bowed(actor) ? "hands-bow " : "") + (crouching.Level(actor) > 0.001f ? "crouch-key " : "") +
                 (scene.Posed.Has(actor) ? "hands " : "") + (poses.Phone.ContainsKey(actor) ? "phone " : "") + (BodyFor(actor).LocalDelta != null ? "C+ " : "");
             var undo = Quaternion.Inverse(hipsTurn);
             for(var k = 0; k < WatchedLegs.Length; k++) {

@@ -27,8 +27,8 @@ internal sealed partial class PropOwners {
 // What pairs are told of your props ("rpp"): each one's kind, which hand or where it's put down, how full, what it's doing. Their
 // screen has the pack too and works the rest out by itself. Older plugins don't know the word, and leave it.
 internal sealed partial class PropWords(Settings config, Props props, PropPack propPack, PropHands propHands, DrinkColour drinkColour,
-    PropOwners owners, PropSharing sharing, PropMessages messages, Dictionary<string, RemotePlayer> remotes, Dictionary<string, PeerInfo> syncPeers,
-    Func<string, bool> authorized, Func<nint, string> IdentOf, PropWords.Moving moving) {
+    PropOwners owners, PropSharing sharing, PropMessages messages, Dictionary<string, RemotePlayer> remotes, PairRoster pairRoster,
+    Func<nint, string> IdentOf, PropWords.Moving moving) {
     internal sealed record Moving(Func<long, bool> Dragged, Func<RpItem, bool> Waits, Action<RpItem, Action<char, string>> Toss,
         Action<RpItem, Action<char, string>> Tumble, Func<RpItem, Vector3, string, string, bool> Hears);
 

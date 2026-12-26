@@ -213,7 +213,7 @@ internal static partial class Program {
         Type Of(string name) => Headless.Dll.GetType($"GrabbySlappy.{name}", true)!;
         var type = Of("Overlay");
         Func<bool> yes = () => true;
-        var overlay = type.GetConstructors(Headless.Any).Single(c => !c.IsStatic).Invoke([Activator.CreateInstance(Of("OverlayGate"), true), yes, yes, yes]);
+        var overlay = type.GetConstructors(Headless.Any).Single(c => !c.IsStatic).Invoke([Activator.CreateInstance(Of("OverlayGate"), true), yes, yes, yes, Headless.New("PerfGraphics")]);
         FieldInfo Field(string name) => type.GetField(name, Headless.Any) ?? throw new MissingFieldException(name);
         object Chain(nint context, nint chain, nint targets) => Of("OverlayChain").GetConstructors(Headless.Any).Single(c => c.GetParameters().Length == 3).Invoke([context, chain, targets]);
         var follow = type.GetMethods(Headless.Any).Single(m => m.Name == "Follow" && m.GetParameters().Length == 1);
@@ -255,7 +255,7 @@ internal static partial class Program {
         var broken = false;
         Func<bool> yes = () => true, previews = () => broken ? throw new InvalidOperationException("a test's") : false;
         var picture = Activator.CreateInstance(Of("OverlayGate"), true)!;
-        var overlay = type.GetConstructors(Headless.Any).Single(c => !c.IsStatic).Invoke([picture, yes, previews, yes]);
+        var overlay = type.GetConstructors(Headless.Any).Single(c => !c.IsStatic).Invoke([picture, yes, previews, yes, Headless.New("PerfGraphics")]);
         object? Of1(string field) => (type.GetField(field, Headless.Any) ?? throw new MissingFieldException(field)).GetValue(overlay);
         void Put(string field, object value) => (type.GetField(field, Headless.Any) ?? throw new MissingFieldException(field)).SetValue(overlay, value);
         void Tell(string what, int times = 1) { for(var i = 0; i < times; i++) type.GetMethod(what, Headless.Any)!.Invoke(overlay, null); }

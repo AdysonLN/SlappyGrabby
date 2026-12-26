@@ -1,7 +1,6 @@
 using System;
 using System.Linq;
 using System.Numerics;
-using System.Runtime.InteropServices;
 using Dalamud.Game.ClientState.Objects.Types;
 using GameObjectStruct = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
 
@@ -38,7 +37,7 @@ public sealed partial class Plugin {
 
     /// <summary>All there is just now that needs standard movement.</summary>
     private StandardWhy StandardWhyNow =>
-        (followingPair ? StandardWhy.Following : 0) | (carrying.CarryingNow ? StandardWhy.Carrying : 0) | (phoneUp ? StandardWhy.Phone : 0) | (FightActive ? StandardWhy.Fight : 0);
+        (followingPair ? StandardWhy.Following : 0) | (carrying.CarryingNow ? StandardWhy.Carrying : 0) | (phoneUp ? StandardWhy.Phone : 0) | (fight.Active ? StandardWhy.Fight : 0);
 
     private void StandardMovementTick() => walker.StandardMovementTick(StandardWhyNow);
 
@@ -467,15 +466,6 @@ public sealed partial class Plugin {
 
     private readonly System.Collections.Generic.List<Vector3> pairTrail = new();
     private DateTime trailAt;
-    [DllImport("user32.dll")] internal static extern short GetAsyncKeyState(int key);
-    [DllImport("user32.dll")] internal static extern nint GetForegroundWindow();
-    [DllImport("user32.dll")] internal static extern uint GetWindowThreadProcessId(nint window, out uint process);
-
-    /// <summary>The game's window is the one in front (a click elsewhere isn't on the game).</summary>
-    internal static bool GameInFront() {
-        GetWindowThreadProcessId(GetForegroundWindow(), out var process);
-        return process == (uint)Environment.ProcessId;
-    }
 
     /// <summary>A grab out of your hand's reach (the button still held): walking over to them - to just in front of
     /// them, on your side. False: not now (any key / stick of yours stops it).</summary>

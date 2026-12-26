@@ -36,7 +36,7 @@ internal static class Unheld {
         Is("the frame after", "leash, phone, stick, toy");
         // (your phone up, shown to you - and a kiss that moves you yet: the phone's put in the hand after it)
         (h["phoneUp"], h["phoneCam"]) = (true, 2);
-        h.Put("kissWeight", me.Address, 1f);
+        h.Put("kissing.kissWeight|kissWeight", me.Address, 1f);
         Is("the phone in your hand", "leash, stick, toy");
         Is("the phone in your hand, the leashes' part failed", "stick, toy", "leash");
         h["phoneUp"] = false;

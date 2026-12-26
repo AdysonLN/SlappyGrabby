@@ -12,7 +12,7 @@ internal sealed class FightSparring {
     private readonly List<(int Kind, double At)> coming = new();   // (your swings on their way to it)
     private double staggerUntil, nextAt, upAt;
 
-    public readonly Plugin.FightSide Side = new();
+    public readonly FightRules.FightSide Side = new();
     public bool HitsBack = true;   // (the copy, if set)
 
     /// <summary>Who it is - still while it lies there beaten, and after, till it's another or gone. 0: nobody.</summary>
@@ -21,7 +21,7 @@ internal sealed class FightSparring {
     public bool Fighting => Side.In;
     public bool Down => Side.Down;
     /// <summary>Fighting, lying there, or on its way up: posed.</summary>
-    public bool Busy(double now) => Who != 0 && (Side.In || Side.Down || now - Side.UpAt < Plugin.FightUpTime);
+    public bool Busy(double now) => Who != 0 && (Side.In || Side.Down || now - Side.UpAt < FightRules.FightUpTime);
 
     /// <summary>Into the fight, fresh. (Still lying there from the last one: up off the floor, not snapped up.)</summary>
     public void Start(nint who, bool copy, double now) {
@@ -29,7 +29,7 @@ internal sealed class FightSparring {
         else if(Side.Down) Side.UpAt = now;
         (Who, IsCopy) = (who, copy);
         Side.In = true;
-        Side.Hp = Plugin.FightMaxHp;
+        Side.Hp = FightRules.FightMaxHp;
         Side.Down = Side.Block = Side.Stagger = false;
         Side.AttackAt = Side.FlinchAt = -100;
         Side.AttackCount = 0;
@@ -72,19 +72,19 @@ internal sealed class FightSparring {
 
     /// <summary>One of them hit it.</summary>
     public Hit Take(int kind, double now, Random random) {
-        var move = Plugin.FightMoves[kind];
-        var crit = random.NextDouble() < Plugin.FightCritChance;
+        var move = FightRules.FightMoves[kind];
+        var crit = random.NextDouble() < FightRules.FightCritChance;
         var blocked = Side.Block;
         float damage = move.Damage;
-        if(crit) damage *= Plugin.FightCritTimes;
-        if(blocked) damage *= Plugin.FightBlockTimes;
+        if(crit) damage *= FightRules.FightCritTimes;
+        if(blocked) damage *= FightRules.FightBlockTimes;
         var taken = Math.Max(1, (int)MathF.Round(damage));
         Side.Hp = Math.Max(0, Side.Hp - taken);
         Side.FlinchAt = now;
         Side.FlinchSize = blocked ? 0.35f : kind >= 2 ? 1.8f : 1f;
         if(Side.Hp > 0) {
             var staggers = !blocked && move.Stagger > 0 && random.NextDouble() < move.Stagger;
-            if(staggers) staggerUntil = now + Plugin.FightStaggerTime;
+            if(staggers) staggerUntil = now + FightRules.FightStaggerTime;
             return new(taken, crit, blocked, staggers, false);
         }
         Side.Down = true;
@@ -92,7 +92,7 @@ internal sealed class FightSparring {
         Side.DownPose = random.Next(FightData.Deaths.Length);
         Side.DownMirror = random.Next(2) == 0;
         Side.Block = false;
-        upAt = now + (IsCopy ? CopyLies : Plugin.FightReviveWait);
+        upAt = now + (IsCopy ? CopyLies : FightRules.FightReviveWait);
         if(!IsCopy) {
             Side.In = Side.Stagger = false;
             coming.Clear();
@@ -106,7 +106,7 @@ internal sealed class FightSparring {
     public int Tick(double now, bool spared, Random random) {
         Side.Stagger = Side.In && now < staggerUntil;
         if(Side.Down) {
-            if(now >= upAt) { Side.Down = false; Side.UpAt = now; Side.Hp = Plugin.FightMaxHp; nextAt = now + 2.5; }
+            if(now >= upAt) { Side.Down = false; Side.UpAt = now; Side.Hp = FightRules.FightMaxHp; nextAt = now + 2.5; }
             return -1;
         }
         if(!Side.In || !IsCopy || !HitsBack || Side.Stagger || spared) { Side.Block = false; return -1; }

@@ -15,7 +15,7 @@ public sealed partial class Plugin {
     private long phoneBackAt;
 
     /// <summary>The phone's held to film with: the back camera, or "Me" after it.</summary>
-    private bool PhoneFilming => phoneCam == 1 || phoneCam == 2 && phoneBackKept && !remotePhoneOut;
+    private bool PhoneFilming => phoneCam == 1 || phoneCam == 2 && phoneBackKept && !toyRemote.PhoneOut;
 
     /// <summary>The way it films, in your body's frame - as far round as the arm goes.</summary>
     private void AimBackPhone() {

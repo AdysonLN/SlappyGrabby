@@ -150,8 +150,8 @@ internal sealed partial class PropWords {
 
     private bool RpSomeoneNew() {
         var any = false;
-        foreach(var uid in syncPeers.Keys) if(authorized(uid)) any |= rpToldTo.Add(uid); else rpToldTo.Remove(uid);
-        rpToldTo.RemoveWhere(uid => !syncPeers.ContainsKey(uid));
+        foreach(var uid in pairRoster.Codes) if(pairRoster.OwnerOf(uid, out _)) any |= rpToldTo.Add(uid); else rpToldTo.Remove(uid);
+        rpToldTo.RemoveWhere(uid => !pairRoster.Peers.ContainsKey(uid));
         return any;
     }
 
