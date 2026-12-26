@@ -18,7 +18,7 @@ public sealed partial class Plugin {
 
     /// <summary>Ready before the first reach, also in GPose where there's no measured body.</summary>
     private void PreparePlacedArms() {
-        if(SelfActor() is { } self) Ready(self.Address, hands);
+        if(SelfActor() is { } self) Ready(self.Address, hands, true);
         if(actorHandsShown != 0) PrepareArmContact(actorHandsShown);
         if(handPreviewRequest is { } preview) {
             PrepareArmContact(preview.Actor);
@@ -29,16 +29,19 @@ public sealed partial class Plugin {
             if(remote.Owner != 0 && (remote.Hands[0] != null || remote.Hands[1] != null || remote.Phone.PhoneUp || remote.Signs.RaisedSign != null ||
                remote.Grabs.FreeSwing[0] != 0 || remote.Grabs.FreeSwing[1] != 0)) Ready(remote.Owner, remote.Hands);
         foreach(var toy in toybox.Now) PrepareArmRig(toy.Actor);
-        foreach(var (who, set) in holds.Others) Ready(who, set);
+        foreach(var (who, set) in holds.Others) Ready(who, set, true);
         foreach(var (who, set) in holds.Partners) Ready(who, set);
         // (one first seen in the bone update: a prop, a sign in a crowd, a body redrawn)
         foreach(var body in handBodies.Values) body.PrepareArmsAsked();
 
-        void Ready(nint who, Holds.Slots set) {
+        void Ready(nint who, Holds.Slots set, bool chooseGrip = false) {
             PrepareArmContact(who);
             // (both arms from the first frame: UpdatePartners runs in the bone update)
-            foreach(var hold in set)
-                if(hold != null && hold.Actor != who) PrepareArmContact(hold.Actor);
+            foreach(var hold in set) {
+                if(hold == null) continue;
+                if(hold.Actor != who) PrepareArmContact(hold.Actor);
+                if(chooseGrip) handPoser.PrepareGrip(hold);
+            }
         }
     }
 

@@ -300,8 +300,10 @@ internal static unsafe class Program {
     private static void DirectedGrips() {
         Begin(false);
         var set = Array.CreateInstance(Headless.Kind("HandHold")!, 2);
-        Vector3 Pose(object hold, int side, bool local = true) {
+        var otherHand = Array.FindIndex(rig, b => b.Name == "j_te_l");
+        Vector3 Pose(object hold, int side, bool local = true, float otherRise = 0) {
             Rest();
+            model[1][otherHand].Translation.Y += otherRise;
             Headless.Kind("Presence")!.GetMethod("Begin", Headless.Any)!.Invoke(null, ["test"]);
             h.Call("BoneUpdate");
             h["lastDt"] = h["lastDtReal"] = 1 / 60f;
@@ -343,6 +345,34 @@ internal static unsafe class Program {
         Check("a pair's placed grip still turns 45 degrees from the side", pair.Y < plain.Y && MathF.Abs(Vector3.Dot(pair, plain) - MathF.Sqrt(.5f)) < .001f);
         float Turn(float sign) => (float)h.Call("handPoser.TurnToGrip", sign * (MathF.PI - .01f), 1f, sign * 2)!;
         Check("a sway across half a turn keeps going the same way", Turn(1) > MathF.PI && Turn(-1) < -MathF.PI);
+
+        h.Setting("ShoulderHelp", 0f);
+        var edge = new Vector3(.26f, 1.16f, .45f);
+        var stretched = Grip(0, -Vector3.UnitZ, 1, edge);
+        h.Call("holds.handsOwn.Take", 0, stretched);
+        h.Call("PreparePlacedArms");
+        float Kept() => (float)Headless.HandValue(stretched, "GripTurn")!;
+        int Places(float rise, float otherRise = 0) {
+            Headless.Set(stretched, "GripPointWorld", World(edge + Vector3.UnitY * rise));
+            Pose(stretched, 0, otherRise: otherRise);
+            return (int)h.Get("handPoser.obstacles.placements")!;
+        }
+        var (first, again, still) = (Places(0), Places(0), Places(0));
+        var picked = Kept();
+        Check("at full stretch, standing still costs just the arm shown", first > 2 && again == 1 && still == 1, (first, again, still));
+        Check("a sway keeps the turn, a slow drift adds up from the last search",
+            Places(-.002f) == 1 && Kept() == picked && Places(.002f) == 1 && Kept() == picked &&
+            Places(.004f) == 1 && Places(.006f) > 1);
+        // A previous turn between the steps of the search. Moving their far hand asks again without freeing the reach.
+        var between = Kept() > .001f ? Kept() - .001f : Kept() + .001f;
+        Headless.Set(stretched, "GripTurn", between);
+        Check("when no turn fits, a fresh search keeps a turn just as good", Places(.006f, .01f) > 1 && Kept() == between, (between, Kept()));
+        Headless.Set(stretched, "ShaftDirWorld", Way(new(.1f, 0, -1)));
+        Check("the shaft turned on the spot, one search again", Places(.006f, .01f) > 1 && Places(.006f, .01f) == 1);
+        var copy = stretched.GetType().GetMethod("Copy", Headless.Any)!.Invoke(stretched, null)!;
+        h.Call("handPoser.PrepareGrip", copy);
+        Pose(copy, 0);
+        Check("a copy in GPose leaves the original search alone", Places(.006f, .01f) == 1);
     }
 
     /// <summary>Only the shoulder takes the grip out of reach. The collar has turned with it.</summary>

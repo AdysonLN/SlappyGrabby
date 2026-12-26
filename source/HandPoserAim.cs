@@ -19,6 +19,11 @@ internal sealed record PartGrip(float Width, Vector3 Offset, Vector3 Palm, Vecto
 internal sealed unsafe partial class HandPoser {
     private const bool ChooseGripTurn = true;   // (false: top and underneath as on a pair)
 
+    // Both bodies have been prepared on the UI thread by now.
+    internal void PrepareGrip(HandHold hold) {
+        if(ChooseGripTurn && hold.Stroking && hold.Grip.GripFrom is 1 or 2) obstacles.PrepareGrip(hold);
+    }
+
     /// <summary>The penis grip made for where the arm comes from - so it holds it as a hand would from in front, behind,
     /// the side, above or below, either hand, theirs or your own. A hand wraps a rod across its palm: the hand points on
     /// the way the forearm comes (square to the shaft - the fingers go round it), the palm against its side, the thumb
@@ -44,14 +49,17 @@ internal sealed unsafe partial class HandPoser {
         // where round the shaft the hand is: eased there, never jumped - the arm moving (or the shoulder going over the
         // shaft's line, where that way swings right round) slid the hand round it, not flipped it to the other side
         var wantAround = MathF.Atan2(Vector3.Dot(hand, y), Vector3.Dot(hand, x));
+        if(!arc.HasValue || !hold.Grip.GripAroundKnown) hold.Grip.Search?.Forget();
         if(hold.Grip.GripFrom is 1 or 2) {
             // (over the top: the palm faces down onto it - the fingers across it, curling round its far side; underneath: up)
             var thumbNow = arc.HasValue ? (hold.Grip.ThumbToBase ? -1 : 1) : (hold.Grip.GripThumb != 0 ? hold.Grip.GripThumb : 1);
             var fingersAcross = handed * thumbNow * (hold.Grip.GripFrom == 1 ? -1f : 1f);
             var before = 0f;
             if(hold.Grip.GripAroundKnown) {
-                if(arc.HasValue) before = hold.Grip.GripAroundThumb == thumbNow ? hold.Grip.GripTurn : 0f;
-                else {
+                if(arc.HasValue) {
+                    if(hold.Grip.GripAroundThumb == thumbNow && hold.Grip.Search?.ChangedFrom(hold.Grip.GripFrom) != true)
+                        before = hold.Grip.GripTurn;
+                } else {
                     before = hold.Grip.GripAround - wantAround;
                     while(before > MathF.PI) before -= MathF.Tau;
                     while(before < -MathF.PI) before += MathF.Tau;
@@ -179,15 +187,18 @@ internal sealed unsafe partial class HandPoser {
 
     // Try the whole reach, collar included, without advancing either the arm or the grip.
     private float GripRoom(GripArc arc, Vector3 x, Vector3 y, Vector3 z, float from, float toward, float before, int thumb, float slant) {
-        if(MathF.Abs(toward) < 1e-4f) return toward;
         var solve = arc.Solve;
+        if(MathF.Abs(toward) < 1e-4f) { solve.Hold.Grip.Search?.Forget(); return toward; }
         var (body, pose, side) = (solve.Set.Body, solve.Set.Pose, solve.Side);
         if(ArmBonesOf(body, pose, side) is not { } arm || !ReadArm(pose, arm, out var now, out var collar) ||
-            !Read(pose, arm.Collar, out var pivot, out _) || !PalmNormal(body, pose, side, out var normal, out var along, out var centre)) return 0;
+            !Read(pose, arm.Collar, out var pivot, out _) || !PalmNormal(body, pose, side, out var normal, out var along, out var centre)) {
+            solve.Hold.Grip.Search?.Forget();
+            return 0;
+        }
         var palm = new PalmFrame(now, normal, along, centre, false);
         var hang = HangOf(now, collar);
         var rule = PutPalm.FollowRule(solve.Set.BodyUp, config.ShoulderHelp);
-        PalmPlacement Try(float turn) {
+        (ArmHang Hang, PalmGoal Goal) Aim(float turn) {
             var angle = from + turn;
             var hand = SafeNormal(x * MathF.Cos(angle) + y * MathF.Sin(angle), x);
             GripDirections(hand, x, z * thumb, side == 1 ? 1f : -1f, slant, out var face, out var fingers);
@@ -199,30 +210,34 @@ internal sealed unsafe partial class HandPoser {
             var moved = ArmPlacer.Turn(hang, pivot, delta);
             var dir = SafeNormal(ArmPlacer.Wrist(goal) - moved.Shoulder, -Vector3.UnitY);
             var bend = ElbowPole(solve, dir, Vector3.Transform(now.Elbow - now.Shoulder, delta));
-            goal = goal with { Elbow = GripElbow(solve, dir, bend) };
-            return obstacles.Place(arm, moved, goal, default, 0, pivot, out _);
+            return (moved, goal with { Elbow = GripElbow(solve, dir, bend) });
+        }
+        PalmPlacement Try(float turn) {
+            var aimed = Aim(turn);
+            return obstacles.Place(arm, aimed.Hang, aimed.Goal, default, 0, pivot, out _);
         }
 
         static bool Fits(in PalmPlacement p, bool keeping) => p.Pose.Found && p.Miss <= .001f && p.TurnMiss <= 5 && p.Depth <= .01f &&
             (keeping ? p.Pose.Strain.Most : p.Take.Most) <= 1;
 
-        var full = Try(toward);
+        // On a still grip SolveArm places the kept turn once, with its history.
+        var target = Aim(toward);
+        if(solve.Hold.Grip.Search is { } search && search.Keep(obstacles, new(arm, target.Hang, target.Goal, pivot,
+            arc.At, z, toward, solve.Hold.Grip.GripFrom, thumb))) return before;
+        var full = obstacles.Place(arm, target.Hang, target.Goal, default, 0, pivot, out _);
         if(Fits(full, MathF.Abs(before - toward) < 1e-3f)) return toward;
-        var start = 0f;
-        var sideGrip = Try(0);
-        if(before * toward > 0 && MathF.Abs(before) < MathF.Abs(toward)) {
-            var kept = Try(before);
-            if(Fits(kept, true)) { start = before; sideGrip = kept; }
-        }
-        // There can be room farther round even if the side grip itself won't fit.
-        var best = sideGrip;
-        var turnBest = start;
+
+        // Even when nothing fits, a sway shouldn't start the choice over from the side grip.
+        var kept = before == toward ? full : Try(before);
+        var start = before * toward > 0 && MathF.Abs(before) < MathF.Abs(toward) && Fits(kept, true) ? before : 0f;
+        var best = kept;
+        var turnBest = before;
         if(ArmPlacer.Prefer(best, full)) { best = full; turnBest = toward; }
         var far = toward;
         const int steps = 8;
         for(var i = steps - 1; i >= 0; i--) {
             var turn = start + (toward - start) * i / steps;
-            var tried = i == 0 ? sideGrip : Try(turn);
+            var tried = turn == before ? kept : Try(turn);
             if(Fits(tried, i == 0 && start != 0)) {
                 for(var j = 0; j < 4; j++) {
                     var half = (turn + far) * .5f;
