@@ -484,6 +484,7 @@ A spot or turn that is no number leaves the arm as the game animated it.
 | **Structure**: `Task.Run`, or the same `outside Background.cs` | Background work begun by hand | `Background.Run` or `Surely`; for files `filesAhead` |
 | A suite's project doesn't build: `Background` not found | It compiles `FilesAhead.cs`, `Retry.cs` or `OverlaySwap.cs` by itself | Add `Background.cs` beside it in the `.csproj` |
 | **Structure**: `partial files` | A new file with `partial class Plugin` | A class of its own |
+| **Structure**: `static members of Plugin used outside it` | A class outside `Plugin` names one of its statics or consts, `SelfActor()` and `Log` too | Hand it what it needs, or use the owner's class |
 | **Structure**: a field kept by an address | Not made with `ByAddress` | `ByAddress`, or a line in `tests/Structure/byaddress.txt` under one of its reasons |
 | **Structure**: "below its limit" (no failure) | You brought it down | `dotnet run --project tests/Structure -- lower`, and commit it |
 | **FrameSteps**: the order differs | A step added, moved, renamed or taken out | Meant: `dotnet run --project tests/FrameSteps -- write` |

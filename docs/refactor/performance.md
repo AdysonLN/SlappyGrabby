@@ -1,6 +1,6 @@
 # Performance: what was measured, how, and what wasn't
 
-Checked against `main` at adb698a, sound (2.6) at 205c700, the drawing's lines in 3.3 and 3.4 at 4578582 (by reading), the skins' in 3.3 and 3.4 at 292983a (by reading), `Scene`'s garbage (3.1) at 68e74d5. In the game nothing after 36fe582 is in here but the hand preview's cost (2.7) and taking props (2.3) on 7a50d83, both before their fix, and an actor's first look (2.3) on the same build; offline the first uses (an actor's first look at 1d188cc), a glass's ice and taking a prop (2.3), a hold's new `ArmSlide` (1.5, 34dbfe8), the support log (2.5), sound (2.6) and the hand preview (2.7).
+Checked against `main` at adb698a, sound (2.6) at 205c700, the drawing's lines in 3.3 and 3.4 at 4578582 (by reading), the skins' in 3.3 and 3.4 at 292983a (by reading), `Scene`'s garbage (3.1) at 68e74d5, a bone by name (3.4) at 203fef2. In the game nothing after 36fe582 is in here but the hand preview's cost (2.7) and taking props (2.3) on 7a50d83, both before their fix, and an actor's first look (2.3) on the same build; offline the first uses (an actor's first look at 1d188cc), a glass's ice and taking a prop (2.3), a hold's new `ArmSlide` (1.5, 34dbfe8), the support log (2.5), sound (2.6) and the hand preview (2.7).
 Start with [README.md](README.md).
 
 ## 0. Read this first
@@ -602,6 +602,8 @@ None of these was timed in the game against the build before it.
 - Who is followed (4d7fb78): a set emptied and copied once each bone update, in place of an array made only when it changed. It is asked by hash,
   not gone through. Nothing more is left for the garbage collector (`garbage.txt` unchanged). In GPose with nobody held, those held before aren't measured any more.
 - Bones moved (14547e4): one check of the numbers for each move, not for each bone.
+- A bone by name found again (`CachedAnyBone`, 203fef2): 205 ns a call instead of 157, since it asks first whether somebody is there. Offline, Debug, made-up
+  skeletons, the fastest of twelve rounds of a million, with the processor at 90 to 97 %. Its share of a frame wasn't measured.
 - Models read (bab2e9a): every mesh's triangles are read, and up to 64 parsed models stay for up to 10 s. In a crowd the memory at its peak can be higher than before.
   Skins of people in other clothes, 16 at most, stay 10 s longer (1680c6b).
 - The phone's light (c1505f0): while it is on, the list of all that is in the world is walked once a frame to see that it is still there.
