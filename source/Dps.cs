@@ -253,7 +253,7 @@ public sealed partial class Plugin {
     internal string DpsFrontWord(int which, bool bottom) {
         var me = Objects.LocalPlayer?.Address ?? 0;
         var target = Targets.Target?.Address ?? 0;
-        var owner = !bottom || target == 0 || target == me ? me : PairOfCopy(target) is var real and not 0 ? real : target;
+        var owner = !bottom || target == 0 || target == me ? me : companions.PairOfCopy(target) is var real and not 0 ? real : target;
         if(owner == 0) return "Penis";
         if(which == 2) return OralLickOf(owner) ? "Pussy" : "Penis";
         return Fingered(owner) == true ? "Pussy" : "Penis";
@@ -263,7 +263,7 @@ public sealed partial class Plugin {
     internal bool? DpsAnalGoing(int which, bool bottom) {
         var me = Objects.LocalPlayer?.Address ?? 0;
         var target = Targets.Target?.Address ?? 0;
-        var who = DpsHand(which) && (target == 0 || target == me) ? me : PairOfCopy(target) is var real and not 0 ? real : target;
+        var who = DpsHand(which) && (target == 0 || target == me) ? me : companions.PairOfCopy(target) is var real and not 0 ? real : target;
         return myDps.FirstOrDefault(m => m.Target == who && m.Hole == which && (who == me || m.Bottom == bottom)) is { } m ? m.Anal : null;
     }
 
@@ -274,7 +274,7 @@ public sealed partial class Plugin {
     internal void DpsCommand(int which, bool bottom, bool anal) {
         if((which == 2 || DpsHand(which)) && Objects.LocalPlayer is { } self) {
             var target = Targets.Target?.Address ?? 0;
-            var who = DpsHand(which) && (target == 0 || target == self.Address) ? self.Address : PairOfCopy(target) is var real and not 0 ? real : target;
+            var who = DpsHand(which) && (target == 0 || target == self.Address) ? self.Address : companions.PairOfCopy(target) is var real and not 0 ? real : target;
             if(myDps.FirstOrDefault(m => m.Target == who && m.Hole == which && (who == self.Address || m.Bottom == bottom)) is { } going && going.Anal != anal) { going.Anal = anal; return; }
         }
         dpsAnalNext = anal && (which == 2 || DpsHand(which));
@@ -301,7 +301,7 @@ public sealed partial class Plugin {
             return;
         }
         if(Targets.Target is not { } target || target.Address == self.Address) { Say("[Slappy & Grabby] target who first."); return; }
-        var who = PairOfCopy(target.Address) is var real and not 0 ? real : target.Address;
+        var who = companions.PairOfCopy(target.Address) is var real and not 0 ? real : target.Address;
         // (the same again with them: that one stops - the rest go on)
         if(myDps.FirstOrDefault(m => m.Target == who && m.Hole == which && m.Bottom == bottom) is { } again) { DpsStop(again, "stopped."); return; }
         if(DrawnLalafell(who)) return;
@@ -440,7 +440,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The real pair, for a pair's copy walking with you - anyone else as they are.</summary>
-    private nint RealActor(nint actor) => PairOfCopy(actor) is var real and not 0 ? real : actor;
+    private nint RealActor(nint actor) => companions.PairOfCopy(actor) is var real and not 0 ? real : actor;
 
     /// <summary>Someone other than <paramref name="giver"/> is in that one's spot (as last worked out): yours - whoever
     /// holds it (with <paramref name="mineGo"/>, not one of your own bottoms a new one of yours ends, unless their own's
@@ -556,7 +556,7 @@ public sealed partial class Plugin {
             if(myDps.FirstOrDefault(m => m.Target == me && m.Hole == which) is { } own) DpsStop(own, "stopped.");
             return;
         }
-        if(myDps.FirstOrDefault(m => (m.Target == other || PairOfCopy(other) == m.Target) && m.Hole == which && m.Bottom == bottom) is { } mine) { DpsStop(mine, "stopped."); return; }
+        if(myDps.FirstOrDefault(m => (m.Target == other || companions.PairOfCopy(other) == m.Target) && m.Hole == which && m.Bottom == bottom) is { } mine) { DpsStop(mine, "stopped."); return; }
         if(RemoteFor(other) is { } remote) {
             dpsDenied[remote.Uid] = DateTime.UtcNow.AddSeconds(DpsEndHoldSeconds);
             dpsEndedSoft.Add(remote.Uid);

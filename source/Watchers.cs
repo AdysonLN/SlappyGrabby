@@ -19,7 +19,7 @@ public sealed partial class Plugin {
             using var lent1 = Spare.List(out List<(RemotePlayer Remote, nint Leader, nint Follower, LeadInfo W)> links);
             foreach(var remote in remotes.Values) {
                 if(remote.Owner == 0 || remote.Watching is not { } watching) continue;
-                var leaderReal = PairOfCopy(remote.Owner) is var r and not 0 ? r : remote.Owner;
+                var leaderReal = companions.PairOfCopy(remote.Owner) is var r and not 0 ? r : remote.Owner;
                 foreach(var w in watching) {
                     if((now - w.At).TotalSeconds > 1.5 || float.IsNaN(w.Leader.X)) continue;
                     if(!byIdent.TryGetValue(w.To, out var follower) || follower == 0 || follower == self.Address) continue;
@@ -73,7 +73,7 @@ public sealed partial class Plugin {
         // (no longer walking together, or out of sight: let go of - they go back to the real ones)
         foreach(var (key, l) in led) {
             if(!l.Watch || l.Releasing) continue;
-            var real = PairOfCopy(key) is var r and not 0 ? r : key;
+            var real = companions.PairOfCopy(key) is var r and not 0 ? r : key;
             if(watchedNow.Contains(real)) continue;
             l.Releasing = true;
             l.Watch = false;
@@ -103,19 +103,19 @@ public sealed partial class Plugin {
                 StartRotation = obj->Rotation, Facing = obj->Rotation, UsePosition = false,
             };
             led[key] = l;
-            if((IsHumanizedPet(real) || config.RealPairs) && heldPlayers.HoldReal(real)) { l.UsePosition = true; CloneSay($"watching object {obj->ObjectIndex} walk hand in hand - their real character"); }
+            if((IsHumanizedPet(real) || config.RealPairs) && heldPlayers.HoldReal(real)) { l.UsePosition = true; companions.CloneSay($"watching object {obj->ObjectIndex} walk hand in hand - their real character"); }
             else if(IsPetKind(real)) { }   // (a pet: never a copy)
-            else { CloneSay($"watching object {obj->ObjectIndex} walk hand in hand - a copy of them"); StartClone(real, true); }
+            else { companions.CloneSay($"watching object {obj->ObjectIndex} walk hand in hand - a copy of them"); companions.StartClone(real, true); }
         }
         watchedNow.Add(real);
         l.Watch = true;
         l.External = true;
         l.Releasing = false;
-        var hasCopy = heldPlayers.Holds(real) || HasCopy(real);
+        var hasCopy = heldPlayers.Holds(real) || companions.HasCopy(real);
         if(!hasCopy && DateTime.UtcNow > l.WatchRetryAt) {
             l.WatchRetryAt = DateTime.UtcNow.AddSeconds(1);
-            RetryCopy(real);
-            if((IsHumanizedPet(real) || config.RealPairs) && heldPlayers.HoldReal(real)) l.UsePosition = true; else if(!IsPetKind(real)) StartClone(real, true);
+            companions.RetryCopy(real);
+            if((IsHumanizedPet(real) || config.RealPairs) && heldPlayers.HoldReal(real)) l.UsePosition = true; else if(!IsPetKind(real)) companions.StartClone(real, true);
         }
         var dt = Math.Clamp(Dalamud.Bindings.ImGui.ImGui.GetIO().DeltaTime, 0.001f, 0.1f);
         // (it comes ~10 times a second: eased there every frame, not jumped)

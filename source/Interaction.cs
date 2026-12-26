@@ -555,7 +555,7 @@ public sealed partial class Plugin {
             // (only those near you, as their skin is picked: from you, not the camera - zoomed out, you'd be too far yourself.
             // Not in GPose: its actors are put about as you like)
             if(!gpose && !near.Has(obj.Address)) continue;
-            if(HiddenForClone(obj.Address)) continue;   // (an NPC hidden while its copy walks with you)
+            if(companions.HiddenForClone(obj.Address)) continue;   // (an NPC hidden while its copy walks with you)
             // (Actor Hands: "yourself" is the actor whose hands they are)
             var isSelf = acting.Actor is { } actor ? obj.Address == actor.Address
                 : self != null && (obj.Address == self.Address || (gpose && Presence.IsCopyOf(obj, self)));

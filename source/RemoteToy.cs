@@ -157,7 +157,7 @@ public sealed partial class Plugin {
         if(Objects.LocalPlayer is not { } self) return (0, "nobody");
         var target = Targets.Target?.Address ?? 0;
         if(target == 0 || target == self.Address) return (self.Address, "my own toys");
-        var who = PairOfCopy(target) is var real and not 0 ? real : target;
+        var who = companions.PairOfCopy(target) is var real and not 0 ? real : target;
         return (who, copyForTests.Is(who) ? "my test copy" : NameOf(who));
     }
 
@@ -293,7 +293,7 @@ public sealed partial class Plugin {
             if(RemoteFor(onWhom) is not { } receiver) continue;
             if(!remoteToySides.TryGetValue(receiver.Uid, out var theirSide)) continue;
             // (theirs on themselves - a test - or the one they're on has said yes to them)
-            if(onWhom != (PairOfCopy(remote.Owner) is var realOwner and not 0 ? realOwner : remote.Owner) && !(IdentOf(remote.Owner) is { Length: > 0 } fromIdent && theirSide.Accepts.Contains(fromIdent))) continue;
+            if(onWhom != (companions.PairOfCopy(remote.Owner) is var realOwner and not 0 ? realOwner : remote.Owner) && !(IdentOf(remote.Owner) is { Length: > 0 } fromIdent && theirSide.Accepts.Contains(fromIdent))) continue;
             RunOn(onWhom, theirSide.Gear).From.Add(side.Source);
         }
         if(remoteToyPreview && remoteToyWindow.IsOpen) RunOn(me, MyRemoteGear());
@@ -323,7 +323,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The one drawn for this one: a pair walking with you is their copy.</summary>
-    private nint DrawnAs(nint who) => PairCopyOf(who) is var copy and not 0 ? copy : who;
+    private nint DrawnAs(nint who) => companions.PairCopyOf(who) is var copy and not 0 ? copy : who;
 
     /// <summary>A real DPS in this one's pussy (0) or butthole (1) now - a pair's shaft, or your test toy in yours.</summary>
     private bool SpotTaken(nint actor, int which) {

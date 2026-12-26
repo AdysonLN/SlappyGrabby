@@ -85,6 +85,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly PairSounds pairSounds;
     private readonly Sounds soundPlayer;
     private readonly OwnObjects ownObjects;
+    private readonly Companions companions;
     private readonly PropPack propPack;
     private readonly Props props;
     private readonly PropsFrame propsFrame;
@@ -187,7 +188,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         holds = new Holds(RemoteFor, who => led.Remove(who), hold => StartGrip(hold, hold.Part.SurfaceWorld));
         actorSettings = new ActorSettings(mainConfig, scene, RemoteFor, RebuildStyle);
         weaponFollow = new WeaponFollow(scene, Time, ex => frameLists?.Bones.Say("weapons couldn't be noted", "weapons", ex));
-        names = new Names(NameOf, PairOfCopy, LogActor, LogPair);
+        names = new Names(NameOf, actor => companions!.PairOfCopy(actor), LogActor, LogPair);
         hairFalls = new HairFalls(actor => looseSims.TryGetValue((actor, ZoneDef.All[HairZone].Name), out var pulled) ? (pulled.Pose, pulled.Under) : default);
         heldFaces = new HeldFaces(scene, remotes);
         facePose = new FacePoseExport(mainConfig, Save, () => PosesFolder);
@@ -241,6 +242,11 @@ public sealed partial class Plugin : IDalamudPlugin {
         soundRows = new DpsSoundRows(mainConfig, voiceTakes, soundPlayer);
         overlay = new Overlay(picture, () => PictureOn, () => PreviewsOn, () => perfOn);
         ownObjects = new OwnObjects(() => renderOrder.Hooked, () => clock.Elapsed.TotalSeconds);
+        companions = new Companions(ownObjects, () => config.NpcsThroughTeleports, LocalOne, BalloonFloatsOff, new() {
+            SelfSwim = SelfSwim, MovementTimeline = MovementTimeline, HeldByMe = HeldByMe, At = LedAt,
+            SetCopyLift = SetCopyLift, ReleaseOriginal = ReleaseOriginal, LeadCopy = LeadCopy,
+            Arrived = CopyArrived, Moved = Retarget, Gone = CopyGone,
+        });
         phoneCamera = new PhoneCamera(mainConfig, SelfieAimedWay, cameraZoom.LetGo);
         phoneFlipCamera = new PhoneFlipCamera(mainConfig, FlipSelfie);
         phoneShape = new PhoneShape(mainConfig);
@@ -248,7 +254,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         phoneLight = new PhoneLight(mainConfig, ownObjects);
         phoneSnap = new PhoneSnap(() => phoneUp, PhoneShotOnScreen, phoneCaption, soundPlayer);
         photoKey = new PhotoKey(PhotoKeyOurs, PhotoKeyMayKeep, phoneSnap.Ask);
-        unsafe { copyForTests = new TestCopy(ownObjects, ObjectAt, new((copy, source) => ApplyLook(copy, LookOf(source)), LinkCopy), SparringStillThere); }
+        unsafe { copyForTests = new TestCopy(ownObjects, ObjectAt, new((copy, source) => ApplyLook(copy, LookOf(source)), companions.LinkCopy), SparringStillThere); }
         phoneCrowd = new PhoneCrowd(mainConfig, IsStandIn);
         unsafe {
             crowdLooks = new CrowdLooks(phoneCrowd, scene, new() {
@@ -276,8 +282,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         var penumbra = new ActorPenumbra();
         actorAnimations = new ActorAnimations(actors, penumbra);
         actorLooks = new ActorLooks(actors, actorAnimations, penumbra, ownObjects, () => clock.Elapsed.TotalSeconds, ActorsChanged);
-        heldPlayers = new HeldPlayers(() => clock.Elapsed.TotalSeconds, SaysWhere, led.ContainsKey, CloneSay);
-        walker = new Walker(mainConfig, Save, new(() => config, () => press is { Approaching: true }, ClaimLead), SelfSwim, CloneSay);
+        heldPlayers = new HeldPlayers(() => clock.Elapsed.TotalSeconds, SaysWhere, led.ContainsKey, companions.CloneSay);
+        walker = new Walker(mainConfig, Save, new(() => config, () => press is { Approaching: true }, ClaimLead), SelfSwim, companions.CloneSay);
         measuredSpots = new MeasuredSpots(() => config.MeasuredSpots, DpsHoleFor, DpsHoleWorld);
         leashPoints = new LeashPoints(whose, skinNow, measuredSpots, creatures);
         measuredTips = new MeasuredTips(() => config.MeasuredSpots, new(PenisModeOf, who => cages.CageOf(who) != null, who => tipFixes.TryGetValue(who, out var fix) ? fix.Delta : null,
@@ -314,7 +320,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         handleScreen = new HandleScreen(PhoneLensNow);
         drinkColour = new DrinkColour(props, () => clock.Elapsed.TotalSeconds, (owner, slot) => propModels!.ModelOf(owner, slot), () => propPack.Folder);
         standInLooks = new StandInLooks(whose, filesAhead, propPack, () => clock.Elapsed.TotalSeconds);
-        standIns = new StandIns(standInLooks, ownObjects, who => propsFrame!.Room.None(who), Unparent, Who);
+        standIns = new StandIns(standInLooks, ownObjects, who => propsFrame!.Room.None(who), companions.Unparent, Who);
         var looks = new LooseLooks(mainConfig, filesAhead, propPack, standInLooks);
         looseModels = new LooseModels(ownObjects, () => clock.Elapsed.TotalSeconds, () => renderFrame,
             new(looks.LooseZone, looks.LooseMay, looks.LooseReady, looks.LooseDoubt, looks.LooseFilesGone, looks.LooseGiven, propPack.Has, (owner, slot) => standIns.Of(owner, slot) != 0, drinkColour.Arrived, looks.LooseBack, () => rpTestN > 0, LooseLooks.LooseWrong,
@@ -402,9 +408,9 @@ public sealed partial class Plugin : IDalamudPlugin {
         phonePoses = new PhonePoseBar(mainConfig, phoneFaces, wornFace, heldFaces, lists, droolSpots, idleFaceWindow, kind => ResetSignEdit(kind, phone: true), Save);
         signsWindow = new SignsWindow(this);
         windows.AddWindow(signsWindow);
-        characterStatus = new CharacterStatus(mainConfig, remotes, RemoteFor, HiddenForClone);
-        hiddenNamePlates = new HiddenNamePlates(() => AnyCopies, address => PairHidden(address, false));
-        targetCircle = new TargetCircle(address => PairHidden(address, true));
+        characterStatus = new CharacterStatus(mainConfig, remotes, RemoteFor, companions.HiddenForClone);
+        hiddenNamePlates = new HiddenNamePlates(() => companions.AnyCopies, address => companions.PairHidden(address, false));
+        targetCircle = new TargetCircle(address => companions.PairHidden(address, true));
         pairEmotes = new PairEmotes(leaning, remotes, () => config, new() {
             Uid = () => syncUid, Sign = () => characterSign, Busy = DuoBusy, HandsBusy = DuoHandsBusy, NameOf = NameOf,
             Shown = () => actorsShown, OfMine = ActorOfMine, Picked = ActorPicked, ActorHeld = DuoActorHeld

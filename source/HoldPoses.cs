@@ -20,10 +20,10 @@ public sealed partial class Plugin {
         if(!sceneHoldPicks.IsEmpty && sceneHoldPicks.TryGetValue((a, b), out var posed)) return (posed, 1);   // (GPose: picked in the row)
         if(Client.IsGPosing) { a = GposeOriginalOf(a); b = GposeOriginalOf(b); }
         if(Objects.LocalPlayer is { } meReal && a == meReal.Address) a = SelfActor()?.Address ?? a;
-        var realB = PairOfCopy(b) is var rb and not 0 ? rb : b;
-        if(SelfActor() is { } self && (self.Address == a || PairOfCopy(a) == self.Address))
+        var realB = companions.PairOfCopy(b) is var rb and not 0 ? rb : b;
+        if(SelfActor() is { } self && (self.Address == a || companions.PairOfCopy(a) == self.Address))
             return myHoldPoses.TryGetValue(realB, out var mine) ? mine : (holdPoseStep, 0);
-        var realA = PairOfCopy(a) is var ra and not 0 ? ra : a;
+        var realA = companions.PairOfCopy(a) is var ra and not 0 ? ra : a;
         if(RemoteFor(realA) is { } remote) {
             if(remote.HoldPoses != null && IdentOf(realB) is { Length: > 0 } ident && remote.HoldPoses.TryGetValue(ident, out var theirs)) return theirs;
             return (remote.HoldPoseStep, remote.HoldPoseAt);
@@ -42,7 +42,7 @@ public sealed partial class Plugin {
     }
 
     private void PickHoldStep(nint partner, int step) {
-        var real = PairOfCopy(partner) is var r and not 0 ? r : partner;
+        var real = companions.PairOfCopy(partner) is var r and not 0 ? r : partner;
         ByAddress.MakeRoom(myHoldPoses, 16, real);
         myHoldPoses[real] = (step, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0);
     }

@@ -38,7 +38,7 @@ public sealed partial class Plugin {
     /// targeted: let go. Nobody targeted: who you drag.</summary>
     internal void TailDragCommand() {
         if(Objects.LocalPlayer is not { } self) return;
-        var who = Targets.Target is { } target && target.Address != self.Address ? (PairOfCopy(target.Address) is var real and not 0 ? real : target.Address) : 0;
+        var who = Targets.Target is { } target && target.Address != self.Address ? (companions.PairOfCopy(target.Address) is var real and not 0 ? real : target.Address) : 0;
         if(who != 0 && tailDrag != null && tailDrag.Real == who) { TailDragStop("let go of their tail."); return; }
         if(who == 0) {
             if(tailDrag is { } dragging) Say($"[Slappy & Grabby] dragging {dragging.Name} by the tail{(dragging.Pair && !dragging.WasOn ? " (asked - waiting for them to accept)" : string.Empty)}. /slappy tail on them: let go.");
@@ -71,7 +71,7 @@ public sealed partial class Plugin {
         // a hand on their tail already: that one, slid to its spot - else your free hand (the right one first), if it reaches
         HandHold? hold = null;
         foreach(var h in hands)
-            if(h is { Releasing: false } && h.Zone == TailZone && (h.Actor == who || h.Actor == shown || PairOfCopy(h.Actor) == who)) hold = h;
+            if(h is { Releasing: false } && h.Zone == TailZone && (h.Actor == who || h.Actor == shown || companions.PairOfCopy(h.Actor) == who)) hold = h;
         if(hold != null) {
             hold.Grip.GripGoal = along;
             // (the mouse still on it: it lets go of it - the hand's kept, but the tail bends to the hand now, not to where
@@ -123,7 +123,7 @@ public sealed partial class Plugin {
     /// <summary>(Interaction.cs) A click on the tail you drag them by, with that hand's button: let go. False: not that.</summary>
     private bool TailDragClicked(Target t, ImGuiMouseButton button) {
         if(tailDrag is not { } drag || t.Zone != TailZone || drag.Hold.Side != (button == ImGuiMouseButton.Right ? 1 : 0)) return false;
-        if(t.Actor != drag.Hold.Actor && (PairOfCopy(t.Actor) is var real and not 0 ? real : t.Actor) != drag.Real) return false;
+        if(t.Actor != drag.Hold.Actor && (companions.PairOfCopy(t.Actor) is var real and not 0 ? real : t.Actor) != drag.Real) return false;
         TailDragStop("let go of their tail.");
         return true;
     }

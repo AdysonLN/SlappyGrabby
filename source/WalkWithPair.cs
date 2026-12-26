@@ -46,7 +46,7 @@ public sealed partial class Plugin {
     /// <summary>Where the one leading you is by the game (not by what they send): their real character's place - held on
     /// your screen, where the game would have had them.</summary>
     private unsafe Vector3? LeaderReallyAt(nint owner) {
-        var real = PairOfCopy(owner) is var r and not 0 ? r : owner;
+        var real = companions.PairOfCopy(owner) is var r and not 0 ? r : owner;
         if(real == 0 || !ObjectAlive(real)) return null;
         if(heldPlayers.ServerSpot(real) is { } held) return held;
         var at = (Vector3)((GameObjectStruct*)real)->Position;
@@ -200,7 +200,7 @@ public sealed partial class Plugin {
                 FollowWithGame(remote.Owner, lead, self);
                 if(lead.Jumping && !leadWasJumping) walker.Jump("your pair jumped - jumping with them");
                 leadWasJumping = lead.Jumping;
-                if(!walkSaid) { walkSaid = true; CloneSay("following the pair who leads you (the game's /follow)"); }
+                if(!walkSaid) { walkSaid = true; companions.CloneSay("following the pair who leads you (the game's /follow)"); }
                 return;
             }
             StopGameFollow("walking with them the plugin's way now");
@@ -227,7 +227,7 @@ public sealed partial class Plugin {
             leadWasJumping = lead.Jumping;
             walker.StuckJump(false);
             SettleRemember(remote.Owner, lead, tailStanding ? self.Rotation : facing, !catchingUp);
-            if(!walkSaid) { walkSaid = true; CloneSay("walking with the pair who leads you by the hand"); }
+            if(!walkSaid) { walkSaid = true; companions.CloneSay("walking with the pair who leads you by the hand"); }
             return;
         }
         // let go of: not stopped dead wherever you'd got to - on to your place beside them, facing as they do (FollowNatural.cs)
@@ -389,7 +389,7 @@ public sealed partial class Plugin {
 
     private unsafe void LeaderCopy(nint owner, LeadInfo lead, Vector3 me) {
         if(float.IsNaN(lead.Leader.X)) return;
-        var realLeader = PairOfCopy(owner) is var r and not 0 ? r : owner;
+        var realLeader = companions.PairOfCopy(owner) is var r and not 0 ? r : owner;
         var obj = ObjectAt(realLeader);
         if(obj == null) return;
         var dt = Math.Clamp(Dalamud.Bindings.ImGui.ImGui.GetIO().DeltaTime, 0.001f, 0.1f);
@@ -420,22 +420,22 @@ public sealed partial class Plugin {
                 StartRotation = obj->Rotation, Facing = obj->Rotation, UsePosition = false,
             };
             led[owner] = l;
-            if((IsHumanizedPet(realLeader) || config.RealPairs) && heldPlayers.HoldReal(realLeader)) { l.UsePosition = true; CloneSay($"being led by object {obj->ObjectIndex} - their real character walks with you"); }
+            if((IsHumanizedPet(realLeader) || config.RealPairs) && heldPlayers.HoldReal(realLeader)) { l.UsePosition = true; companions.CloneSay($"being led by object {obj->ObjectIndex} - their real character walks with you"); }
             else if(IsPetKind(realLeader)) { }   // (a pet: never a copy)
-            else { CloneSay($"being led by object {obj->ObjectIndex} - a copy of them walks with you"); StartClone(realLeader, true); }
+            else { companions.CloneSay($"being led by object {obj->ObjectIndex} - a copy of them walks with you"); companions.StartClone(realLeader, true); }
         }
         l.External = true;
         l.Releasing = false;
         // (their copy gone - let go of in a lead swap, a zone, Mare redrawing them: made again)
-        var hasCopy = heldPlayers.Holds(realLeader) || HasCopy(realLeader);
+        var hasCopy = heldPlayers.Holds(realLeader) || companions.HasCopy(realLeader);
         if(!hasCopy && DateTime.UtcNow > copyRetryAt) {
             copyRetryAt = DateTime.UtcNow.AddSeconds(1);
-            RetryCopy(realLeader);
+            companions.RetryCopy(realLeader);
             if((IsHumanizedPet(realLeader) || config.RealPairs) && heldPlayers.HoldReal(realLeader)) l.UsePosition = true;
             else if(IsPetKind(realLeader)) { }   // (a pet: never a copy)
             else {
-                CloneSay($"being led by object {obj->ObjectIndex} - their copy was missing, making it again");
-                StartClone(realLeader, true);
+                companions.CloneSay($"being led by object {obj->ObjectIndex} - their copy was missing, making it again");
+                companions.StartClone(realLeader, true);
             }
         }
         var before = l.At;

@@ -21,7 +21,7 @@ public sealed partial class Plugin {
         var selfMounted = Mounted(self);
         var ended = new List<string>();
         // (the real one behind a copy of them)
-        nint Real(nint actor) => RealOf(actor) is var original and not 0 ? original : actor;
+        nint Real(nint actor) => companions.RealOf(actor) is var original and not 0 ? original : actor;
         // (dragging someone by the tail: over too - TailDrag.cs)
         if(tailDrag is { } dragging && (selfMounted || Mounted(Real(dragging.Real)))) {
             ended.Add(dragging.Name);

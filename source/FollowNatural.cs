@@ -110,7 +110,7 @@ public sealed partial class Plugin {
         // shows of them is a little behind
         if(now - settleFrom < 0.8 && !float.IsNaN(settleBeside.X) && LeaderReallyAt(settleOwner) is { } at) {
             settleSpot = at + settleBeside;
-            var real = PairOfCopy(settleOwner) is var r and not 0 ? r : settleOwner;
+            var real = companions.PairOfCopy(settleOwner) is var r and not 0 ? r : settleOwner;
             if(!float.IsNaN(settleTurn) && ObjectAlive(real))
                 settleFacing = WrapPi(((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)real)->Rotation + settleTurn);
         }

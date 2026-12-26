@@ -144,10 +144,10 @@ UiOn | hand consent | UpdateHandConsent
 UiOn | pair emotes | pairEmotes.UpdateDuo
 UiOn | animation sync | UpdateAnimSync
 UiOn | leash consent | UpdateLeashConsent
-UiOn | balloons off | DespawnFloatedOff
+UiOn | balloons off | companions.DespawnFloatedOff
 UiOn | lead | () => { using(heldPlayers.Placing()) UpdateLead(Dalamud.Bindings.ImGui.ImGui.GetIO().DeltaTime); }
 UiOn | tidy held | heldPlayers.TidyHeld
-UiOn | floor to copies | CopyFloorToCopies
+UiOn | floor to copies | companions.CopyFloorToCopies
 UiOn | being led | UpdateBeingLed
 UiOn | let go key | UpdateLetGoKey
 UiOn | undress | () => { UpdateUndressKey(); UpdateUndressConsent(); }

@@ -53,7 +53,7 @@ public sealed partial class Plugin {
         nint There(nint who) {
             if(who == real) return me.Address;
             if(IsActor(who)) return ObjectAlive(who) ? who : 0;
-            var pair = PairOfCopy(who) is var r and not 0 ? r : who;
+            var pair = companions.PairOfCopy(who) is var r and not 0 ? r : who;
             var copy = GposeCopyOf(pair);
             if(copy != 0 && copy != pair && copy != me.Address) return copy;
             // (no actor of theirs there - yet: a moment's wait, then they themselves, as they stand)

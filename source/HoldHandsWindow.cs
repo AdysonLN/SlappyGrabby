@@ -87,11 +87,11 @@ public sealed partial class Plugin {
 
     /// <summary>Which of your hands this one's in (0 left, 1 right; -1: neither).</summary>
     private int HoldSideOf(nint who) {
-        var real = PairOfCopy(who) is var r and not 0 ? r : who;
+        var real = companions.PairOfCopy(who) is var r and not 0 ? r : who;
         for(var s = 0; s < 2; s++) {
             var held = HoldSlotOf(s);
             if(held == 0) continue;
-            if(held == who || (PairOfCopy(held) is var hr and not 0 ? hr : held) == real) return s;
+            if(held == who || (companions.PairOfCopy(held) is var hr and not 0 ? hr : held) == real) return s;
         }
         return -1;
     }
@@ -101,7 +101,7 @@ public sealed partial class Plugin {
         var side = HoldSideOf(who);
         var slot = facing ? 2 : side < 0 ? 0 : side;
         var mine = HoldNudge(slot, NudgeKind(who, facing));
-        var real = PairOfCopy(who) is var r and not 0 ? r : who;
+        var real = companions.PairOfCopy(who) is var r and not 0 ? r : who;
         if(RemoteFor(real) is { HoldNudges: { Length: 6 } theirs } remote && remote.HoldNudgeAt > holdNudgeAt) {
             // (theirs for you: in their other hand to yours - you on their left, they're on your right)
             var theirSlot = facing ? 2 : 1 - slot;
@@ -226,13 +226,13 @@ public sealed partial class Plugin {
 
     /// <summary>Someone in the chain holds hands with somebody besides you (either holding theirs or theirs holding).</summary>
     private bool LinkedElsewhere(nint who, nint me) {
-        var real = PairOfCopy(who) is var r and not 0 ? r : who;
+        var real = companions.PairOfCopy(who) is var r and not 0 ? r : who;
         foreach(var remote in remotes.Values) {
             if(remote.Owner == 0) continue;
-            var theirs = PairOfCopy(remote.Owner) is var ro and not 0 ? ro : remote.Owner;
+            var theirs = companions.PairOfCopy(remote.Owner) is var ro and not 0 ? ro : remote.Owner;
             foreach(var t in remote.Hands) {
                 if(t is not { Releasing: false, Leash: false } || ZoneDef.All[t.Zone].Kind != ZoneKind.Hand) continue;
-                var on = PairOfCopy(t.Actor) is var ra and not 0 ? ra : t.Actor;
+                var on = companions.PairOfCopy(t.Actor) is var ra and not 0 ? ra : t.Actor;
                 if(theirs == real && on != me && on != real) return true;            // (they hold someone else's)
                 if(on == real && theirs != me && theirs != real) return true;         // (someone else holds theirs)
             }
@@ -253,14 +253,14 @@ public sealed partial class Plugin {
         var now = DateTime.UtcNow;
         if((now - remote.HoldSwapsFrom).TotalSeconds >= 1) (remote.HoldSwapsFrom, remote.HoldSwaps) = (now, 0);
         if(++remote.HoldSwaps > 3) return;
-        var swapperReal = PairOfCopy(swapper) is var sr and not 0 ? sr : swapper;
+        var swapperReal = companions.PairOfCopy(swapper) is var sr and not 0 ? sr : swapper;
         Log.Trace("hands", $"{Who(swapper)} swaps places with {(swapped == me.Address ? "you" : NameOf(swapped))} (a chain)");
         if(swapped == me.Address) {
             // you: everyone but them let go of; their hand moved to the hand toward whoever that was
             var toward = -1;
             for(var s = 0; s < 2; s++) {
                 var other = HoldSlotOf(s);
-                if(other == 0 || (PairOfCopy(other) is var o and not 0 ? o : other) == swapperReal) continue;
+                if(other == 0 || (companions.PairOfCopy(other) is var o and not 0 ? o : other) == swapperReal) continue;
                 toward = s;
                 if(hands[s] is { Releasing: false } h && h.Actor == other) h.LetGo(HandRelease.HandsParted);
             }
@@ -272,7 +272,7 @@ public sealed partial class Plugin {
         // you hold hands with the one they swap with: the swapper's hand instead, in the same hand of yours
         for(var s = 0; s < 2; s++) {
             var other = HoldSlotOf(s);
-            if(other == 0 || (PairOfCopy(other) is var o and not 0 ? o : other) != (PairOfCopy(swapped) is var so and not 0 ? so : swapped)) continue;
+            if(other == 0 || (companions.PairOfCopy(other) is var o and not 0 ? o : other) != (companions.PairOfCopy(swapped) is var so and not 0 ? so : swapped)) continue;
             if(hands[s] is { Releasing: false } h && h.Actor == other) h.LetGo(HandRelease.HandsParted);
             Vector3 theirAt;
             unsafe { theirAt = (Vector3)((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)swapperReal)->Position; }

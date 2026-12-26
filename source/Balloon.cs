@@ -111,9 +111,7 @@ public sealed partial class Plugin {
     // (let go of - the string unclipped, the holder gone: off they float, up and away. A player: till they move, or
     // 40 s; an NPC: 40 s - then gone from your screen)
     private readonly Dictionary<nint, (float Since, Vector3 RealAt, bool Npc)> balloonAway = new();
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, byte> balloonGone = ByAddress.Shared<byte>();   // (NPCs floated off: not drawn any more)
     private const float BalloonAwayFor = 40f;
-    private readonly System.Collections.Concurrent.ConcurrentQueue<nint> balloonDespawnAsk = new();   // (NPCs floated off: gone - on the UI side)
 
     /// <summary>(UI) An NPC's copy taken over from it (or the real one back): its balloon goes with it, as it floats now.</summary>
     private void BalloonRetarget(nint from, nint to) { if(from != 0 && to != 0) balloonMoves.Enqueue((from, to)); }
@@ -129,36 +127,13 @@ public sealed partial class Plugin {
         return false;
     }
 
-    private void FloatedOff(nint actor) => balloonDespawnAsk.Enqueue(actor);
-    private void BalloonBack(nint actor) => balloonGone.TryRemove(actor, out _);
-
-    /// <summary>(Turned off, unloading) the NPCs that floated off: shown again.</summary>
-    private unsafe void BringBackFloatedOff() {
-        balloonDespawnAsk.Clear();
-        foreach(var gone in balloonGone.Keys) {
-            if(!ObjectAlive(gone)) continue;
-            var obj = (GameObjectStruct*)gone;
-            if(obj->DrawObject == null) obj->EnableDraw(); else obj->DrawObject->IsVisible = true;
-        }
-        balloonGone.Clear();
-    }
-
-    private unsafe void HideFloatedOff() {
-        // (the NPCs that floated off: kept out of sight - till they're gone from here)
-        if(!balloonGone.IsEmpty)
-            foreach(var gone in balloonGone.Keys) {
-                if(!ObjectAlive(gone)) { balloonGone.TryRemove(gone, out _); continue; }
-                if(((GameObjectStruct*)gone)->DrawObject is var hidden && hidden != null && hidden->IsVisible) hidden->IsVisible = false;
-            }
-    }
-
     private unsafe void ApplyBalloons() {
         if(!config.Enabled) {
             balloons.Clear(); balloonAway.Clear();
-            BringBackFloatedOff();
+            companions.BringBackFloatedOff();
             return;
         }
-        HideFloatedOff();
+        companions.HideFloatedOff();
         while(balloonMoves.TryDequeue(out var move)) {
             if(balloons.Remove(move.From, out var moved)) balloons[move.To] = moved;
             balloonAway.Remove(move.From);
@@ -204,7 +179,7 @@ public sealed partial class Plugin {
                 var timeUp = now - aw.Since > BalloonAwayFor;
                 var moved = !aw.Npc && Vector3.Distance(standAt, aw.RealAt) > 0.3f;   // (a player who walks off: back to where they really are)
                 if(timeUp || moved) {
-                    if(aw.Npc && timeUp) FloatedOff(actor);   // (an NPC: gone - its copy, the real one with it)
+                    if(aw.Npc && timeUp) companions.FloatedOff(actor);   // (an NPC: gone - its copy, the real one with it)
                     balloons.Remove(actor); balloonAway.Remove(actor);
                     continue;
                 }

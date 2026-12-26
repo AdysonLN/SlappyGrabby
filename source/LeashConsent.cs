@@ -89,7 +89,7 @@ public sealed partial class Plugin {
     private bool LeashTakenBy(nint actor, WantedLeash w, string holder) => RemoteFor(actor) is { } remote ? remote.LeashAccepts.Contains(holder) : w.Ok;
 
     private bool IsPlayer(nint actor) {
-        var real = PairOfCopy(actor) is var r and not 0 ? r : actor;
+        var real = companions.PairOfCopy(actor) is var r and not 0 ? r : actor;
         foreach(var obj in Objects) if(obj.Address == real) return obj.ObjectKind == Dalamud.Game.ClientState.Objects.Enums.ObjectKind.Pc;
         return false;
     }

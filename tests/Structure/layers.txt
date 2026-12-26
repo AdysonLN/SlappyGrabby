@@ -266,6 +266,7 @@
   CammyFreeCam
   CarryData
   CleanOf
+  Companions
   Contact
   CopyLooks
   Crouching
@@ -632,7 +633,6 @@
   FightDraw.cs
   FightPose.cs
   FightRound.cs
-  FloorProbe.cs
   FollowNatural.cs
   Forward/Names.cs
   Forward/PropModels.cs
@@ -676,7 +676,6 @@
   MountRelease.cs
   Oral.cs
   PairBreak.cs
-  PairCopies.cs
   PairEmotes.cs
   PairMove.cs
   PartialUndress.cs

@@ -107,7 +107,7 @@ public sealed partial class Plugin {
         gposePairsAt = now;
         var pairs = new List<(Dalamud.Game.ClientState.Objects.Types.IGameObject Who, RemotePlayer Remote)>();
         foreach(var remote in remotes.Values)
-            if(remote.Owner != 0 && Presence.At(PairOfCopy(remote.Owner) is var real and not 0 ? real : remote.Owner) is { } who) pairs.Add((who, remote));
+            if(remote.Owner != 0 && Presence.At(companions.PairOfCopy(remote.Owner) is var real and not 0 ? real : remote.Owner) is { } who) pairs.Add((who, remote));
         var found = new Dictionary<nint, RemotePlayer>();
         var mine = pairs.Count > 0 ? GposeSelfCopy()?.Address ?? 0 : 0;
         if(pairs.Count > 0)
@@ -260,7 +260,7 @@ public sealed partial class Plugin {
             if(who == 0) return 0;
             if(who == self.Address) return me.Address;
             if(IsActor(who)) return ObjectAlive(who) ? who : 0;
-            var copy = GposeCopyOf(PairOfCopy(who) is var r and not 0 ? r : who);
+            var copy = GposeCopyOf(companions.PairOfCopy(who) is var r and not 0 ? r : who);
             if(copy == 0) missing = true;
             return copy;
         }

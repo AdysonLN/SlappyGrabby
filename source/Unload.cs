@@ -123,7 +123,7 @@ public sealed partial class Plugin {
         new("leader", () => ShowLeader(0, null, default), Unloaded, TurnedOff),   // (the one leading you: drawn where they are again)
         new("led", EndLed, TurnedOff),
         new("led and copies", StopLead, Unloaded),   // (every character we made with them)
-        new("floated off", BringBackFloatedOff, Unloaded, TurnedOff),
+        new("floated off", companions.BringBackFloatedOff, Unloaded, TurnedOff),
         new("leader's copy", EndLeaderCopy, TurnedOff),
         new("being led", () => {
             carriedByOwner = 0;

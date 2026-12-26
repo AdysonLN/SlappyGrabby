@@ -872,8 +872,8 @@ public sealed partial class Plugin {
 
     /// <summary>A hand put aside holding this one's (see ParkedHandsTick).</summary>
     private bool ParkedOn(nint actor) {
-        var real = PairOfCopy(actor) is var r and not 0 ? r : actor;
-        foreach(var p in holds.Parked) if(p != null && (p.Actor == actor || p.Actor == real || PairOfCopy(p.Actor) == real)) return true;
+        var real = companions.PairOfCopy(actor) is var r and not 0 ? r : actor;
+        foreach(var p in holds.Parked) if(p != null && (p.Actor == actor || p.Actor == real || companions.PairOfCopy(p.Actor) == real)) return true;
         return false;
     }
 

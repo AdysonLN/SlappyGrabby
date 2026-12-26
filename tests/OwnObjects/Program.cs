@@ -349,11 +349,11 @@ internal static class BuiltPlugin {
         Case("a copy whose slot somebody else has: gone, not followed, and they're not deleted", h => {
             var own = Made(h, 10, Gone);
             var copy = Headless.New("NpcClone", ("Own", own));
-            h.Put("npcClones", copy);
+            h.Put("npcClones|companions.npcClones", copy);
             inSlot[10] = Theirs;
-            var there = (bool)h.Call("CloneAlive", copy)!;
-            h.Call("ForgetClone", copy, true);
-            return !there && (nint)Headless.Field(own.GetType(), "Address")!.GetValue(own)! == Gone && deleted.Count == 0 && Count(h, "npcClones") == 0;
+            var there = (bool)h.Call("CloneAlive|companions.CloneAlive", copy)!;
+            h.Call("ForgetClone|companions.ForgetClone", copy, true);
+            return !there && (nint)Headless.Field(own.GetType(), "Address")!.GetValue(own)! == Gone && deleted.Count == 0 && Count(h, "npcClones|companions.npcClones") == 0;
         });
         // (what's under a character: read and written at offsets nobody names)
         var words = Headless.Dll.GetType("GrabbySlappy.FloorWords", true)!;
@@ -369,10 +369,10 @@ internal static class BuiltPlugin {
             Headless.Around(me);
             (*(uint*)(me.Address + 0x598), *(uint*)(me.Address + 0x5A8), *(uint*)(me.Address + 0x5AC)) = (0x3C0D, 7, 1);
             foreach(var offset in new[] { 0x598, 0x5A8, 0x5AC }) *(uint*)(Ours + offset) = 0;
-            h.Put("npcClones", Headless.New("NpcClone", ("Own", Made(h, 10, there ? Ours : Gone))));
+            h.Put("npcClones|companions.npcClones", Headless.New("NpcClone", ("Own", Made(h, 10, there ? Ours : Gone))));
             inSlot[10] = Ours;
             Known(version);
-            h.Call("CopyFloorToCopies");
+            h.Call("CopyFloorToCopies|companions.CopyFloorToCopies");
             return Under(Ours, 0x598) == 0x3C0D && Under(Ours, 0x5A8) == 7 && Under(Ours, 0x5AC) == 1;
         }
         Case("...given to a copy that's there", h => Floor(h, true, measured));

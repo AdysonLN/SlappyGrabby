@@ -12,7 +12,7 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     /// <summary>Whether something may be thrown at them.</summary>
     private bool RpMayHit(IGameObject obj) {
-        if(obj is not ICharacter || IsMinion(obj.Address) || HiddenForClone(obj.Address) || !ObjectAlive(obj.Address) || RpFighting) return false;
+        if(obj is not ICharacter || IsMinion(obj.Address) || companions.HiddenForClone(obj.Address) || !ObjectAlive(obj.Address) || RpFighting) return false;
         if(obj is IPlayerCharacter && !IsPair(obj.Address) && !StrangersTest && !LocalOne(obj.Address)) return false;
         return !TouchRefused(obj.Address);
     }

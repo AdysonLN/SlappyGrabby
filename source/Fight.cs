@@ -148,7 +148,7 @@ public sealed partial class Plugin {
         // (dev: your test copy - targeted, or there with nobody else targeted)
         if(copyForTests.Address != 0 && IsDev() && (Targets.Target is not { } aimed || copyForTests.Is(aimed.Address) || aimed.Address == self.Address)) { FightSpar(copyForTests.Address); return; }
         if(Targets.Target is not { } target || target.Address == self.Address) { Say("[Slappy & Grabby] target the pair to fight first."); return; }
-        var who = PairOfCopy(target.Address) is var real and not 0 ? real : target.Address;
+        var who = companions.PairOfCopy(target.Address) is var real and not 0 ? real : target.Address;
         if(IdentOf(who) is not { Length: > 0 } ident) { Say("[Slappy & Grabby] that isn't a player - only your pairs can be invited to a fight."); return; }
         if(RemoteFor(who) is null) {
             // (nothing heard from them yet: still a pair if sync says they're here with you - else say what's missing)

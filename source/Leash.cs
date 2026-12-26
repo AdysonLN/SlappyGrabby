@@ -471,7 +471,7 @@ public sealed partial class Plugin {
 
     /// <summary>(Walking) this leashed one's size, as last worked out (1 till then).</summary>
     private float LeashBodyScaleKnown(nint actor) =>
-        !config.LeashScaleByBody ? 1 : leashBodyScales.TryGetValue(actor, out var s) ? s : PairOfCopy(actor) is var r and not 0 && leashBodyScales.TryGetValue(r, out var t) ? t : 1;
+        !config.LeashScaleByBody ? 1 : leashBodyScales.TryGetValue(actor, out var s) ? s : companions.PairOfCopy(actor) is var r and not 0 && leashBodyScales.TryGetValue(r, out var t) ? t : 1;
 
     // ------------------------------------------------------------------ the command
 
@@ -688,7 +688,7 @@ public sealed partial class Plugin {
     private int leashSpotHovered = -1;   // (dev window: the spot whose controls the mouse is over - drawn yellow)
 
     private LeashLine? LeashLineOf(nint actor) {
-        var real = PairOfCopy(actor) is var r and not 0 ? r : actor;
+        var real = companions.PairOfCopy(actor) is var r and not 0 ? r : actor;
         foreach(var line in leashLines) if(line.Actor == real || line.Actor == actor) return line;
         // (GPose: the leash is drawn on their GPose copy - still theirs)
         if(Client.IsGPosing) foreach(var line in leashLines) if(InGPose(line.Actor) == actor) return line;
@@ -784,7 +784,7 @@ public sealed partial class Plugin {
             // a pair holds your hand: on your leash (their hand lets go of yours when they hear it)
             foreach(var remote in remotes.Values) {
                 if(remote.Owner == 0 || !HoldsMyHandOnly(remote, self.Address) || !HandsAgreed(remote)) continue;
-                AttachLeash(PairOfCopy(remote.Owner) is var r and not 0 ? r : remote.Owner);
+                AttachLeash(companions.PairOfCopy(remote.Owner) is var r and not 0 ? r : remote.Owner);
                 return;
             }
         }
@@ -817,7 +817,7 @@ public sealed partial class Plugin {
         foreach(var h in hands) if(h is { Releasing: false }) h.LetGo(HandRelease.OtherUse);
         balloon |= leashCarry && leashCarryBalloon;   // (a balloon's string in your hand: clipped on, they float)
         var added = new LeashLine { Actor = who, Side = side, Slot = -1, Skin = skin ?? (leashCarry ? leashCarrySkin : PickedLook()), Balloon = balloon };
-        if(balloon) { added.Skin = BalloonCord(added.Skin); balloonMoves.Enqueue((who, who)); BalloonBack(who); }   // (-1: the hand's first free spot)
+        if(balloon) { added.Skin = BalloonCord(added.Skin); balloonMoves.Enqueue((who, who)); companions.BalloonBack(who); }   // (-1: the hand's first free spot)
         // (a nipple chain whose clamps' spot was picked before clipping it on: there)
         if(nipplePicked is { } picked && picked.Actor == who && TypePart(added.Skin) == "nipple") added.NippleRest = picked.Spot;
         nipplePicked = null;
@@ -975,8 +975,8 @@ public sealed partial class Plugin {
             else if(((GameObjectStruct*)minion)->DrawObject is var shown && shown != null && !shown->IsVisible) shown->IsVisible = true;   // (a real minion)
             if(!ropes.TryGetValue((holder, leashed), out var rope)) {
                 // (an NPC's copy taking over on the leash - or the real one back: the same leash carries on, no click)
-                var other = leashed != 0 ? RealOf(leashed) : 0;
-                if(other == 0 && leashed != 0) other = CopyOf(leashed, swappedOnly: false);
+                var other = leashed != 0 ? companions.RealOf(leashed) : 0;
+                if(other == 0 && leashed != 0) other = companions.CopyOf(leashed, swappedOnly: false);
                 if(other != 0 && ropes.Remove((holder, other), out var carried)) {
                     ropes[(holder, leashed)] = rope = carried;
                     rope.SeenAt = now;

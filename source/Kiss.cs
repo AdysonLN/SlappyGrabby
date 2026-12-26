@@ -148,7 +148,7 @@ public sealed partial class Plugin {
 
     /// <summary>Someone you may kiss: right by you, not a Lalafell; a player only if they're your pair.</summary>
     private bool KissAllowed(Dalamud.Game.ClientState.Objects.Types.IGameObject obj, Dalamud.Game.ClientState.Objects.Types.IGameObject self) {
-        if(obj.Address == self.Address || HiddenForClone(obj.Address)) return false;
+        if(obj.Address == self.Address || companions.HiddenForClone(obj.Address)) return false;
         if(IsMinion(obj.Address)) return Vector3.Distance(self.Position, obj.Position) <= KissWithin;   // (a minion: its head kissed - Pet.cs)
         if(!Allowed(obj) || DrawnLalafell(obj.Address)) return false;
         // (said no to your kiss: nothing of theirs to kiss at all, for a while)

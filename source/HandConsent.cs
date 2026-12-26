@@ -117,7 +117,7 @@ public sealed partial class Plugin {
             if(remote.Owner != 0) {
                 ReleaseHandsOn(remote.Owner);
                 // (your hold hands key asking them: off)
-                var real = PairOfCopy(remote.Owner) is var r and not 0 ? r : remote.Owner;
+                var real = companions.PairOfCopy(remote.Owner) is var r and not 0 ? r : remote.Owner;
                 if(holdHandsWith == real) { holdHandsMode.On = false; holdHandsWith = 0; Say($"[Slappy & Grabby] {NameOf(real)} said no to holding hands."); }
             }
         }
@@ -131,13 +131,13 @@ public sealed partial class Plugin {
     // ---- their Touch tick off for you: your hands and slaps don't land on them at all - not on your side, not on
     // anyone's (hand holding has its own asking). Sent: whom you've got it off for ("tx").
     private bool TouchRefused(nint actor) {
-        var real = PairOfCopy(actor) is var r and not 0 ? r : actor;
+        var real = companions.PairOfCopy(actor) is var r and not 0 ? r : actor;
         return RemoteFor(real) is { } theirs && MyIdent() is { Length: > 0 } mine && theirs.Refuses(mine);
     }
 
     /// <summary>Their hair (or yours) set not to be grabbed: no hand lands on it.</summary>
     private bool HairRefused(nint actor) {
-        var real = PairOfCopy(actor) is var r and not 0 ? r : actor;
+        var real = companions.PairOfCopy(actor) is var r and not 0 ? r : actor;
         if(Objects.LocalPlayer is { } self) {
             if(self.Address == real) return config.HairOff;
             // (your GPose actor: you too - as FindTargets tells it)
@@ -202,8 +202,8 @@ public sealed partial class Plugin {
 
     private double handNoSaidAt = -100;
     private void ReleaseHandsOn(nint actor) {
-        var real = PairOfCopy(actor) is var r and not 0 ? r : actor;
-        var copy = PairCopyOf(real);
+        var real = companions.PairOfCopy(actor) is var r and not 0 ? r : actor;
+        var copy = companions.PairCopyOf(real);
         for(var s = 0; s < holds.Parked.Length; s++)
             if(holds.Parked[s] is { } p && (p.Actor == real || (copy != 0 && p.Actor == copy))) holds.ForgetParked(s);
         foreach(var h in hands)
@@ -277,7 +277,7 @@ public sealed partial class Plugin {
     }
 
     private string NameOf(nint actor) {
-        var real = PairOfCopy(actor) is var r and not 0 ? r : actor;
+        var real = companions.PairOfCopy(actor) is var r and not 0 ? r : actor;
         foreach(var obj in Objects) if(obj.Address == real) return obj.Name.TextValue;
         return "Someone";
     }

@@ -63,7 +63,7 @@ public sealed partial class Plugin {
         if(leashLines.Count == 0) { Say("[Slappy & Grabby] nobody's on your leash."); return; }
         var who = leashLines[0].Actor;
         if(Targets.Target is { } target) {
-            var real = PairOfCopy(target.Address) is var r and not 0 ? r : target.Address;
+            var real = companions.PairOfCopy(target.Address) is var r and not 0 ? r : target.Address;
             if(LeashLineOf(real) != null) who = real;
         }
         TriggerYank(self.Address, who);
@@ -166,7 +166,7 @@ public sealed partial class Plugin {
     /// <summary>Your target (a pair, or an NPC) in 5 m - nobody else (0: none).</summary>
     private nint PickHoldHands(IPlayerCharacter self) {
         if(Targets.Target is not ICharacter target || target.Address == self.Address) return 0;
-        var real = PairOfCopy(target.Address) is var r and not 0 ? r : target.Address;
+        var real = companions.PairOfCopy(target.Address) is var r and not 0 ? r : target.Address;
         unsafe { if(IsMinion(real) || Pose(real, out _) == null) return 0; }   // (a minion, a creature: no hand like ours to hold)
         if(leashCarry && MyLeashOn(real)) return 0;   // (on your leash already)
         var near = Vector3.Distance(target.Position, self.Position) <= HoldHandsRange;
@@ -178,7 +178,7 @@ public sealed partial class Plugin {
     /// <summary>(Your hands' state:) the pair you're calling over with the key - where to come to, beside you.</summary>
     private Vector3? HoldHandsCallSpot(nint who) {
         if(!holdHandsDown || holdHandsWith == 0 || Objects.LocalPlayer is not { } self) return null;
-        var real = PairOfCopy(who) is var r and not 0 ? r : who;
+        var real = companions.PairOfCopy(who) is var r and not 0 ? r : who;
         if(real != holdHandsWith || IHoldHandOf(holdHandsWith) || !IsPair(real)) return null;
         unsafe {
             var theirAt = (Vector3)((GameObjectStruct*)real)->Position;

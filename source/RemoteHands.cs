@@ -278,7 +278,7 @@ public sealed partial class Plugin {
     private static string MyIdent() => Presence.MyIdent();
 
     private string IdentOf(nint actor) {
-        if(PairOfCopy(actor) is var real and not 0) actor = real;   // (a pair's copy: who it's a copy of)
+        if(companions.PairOfCopy(actor) is var real and not 0) actor = real;   // (a pair's copy: who it's a copy of)
         if(ObjectPlace(actor) is >= 0 and var place && Objects[place] is { } obj && obj.Address == actor) {
             if(obj.ObjectIndex >= 200 || obj is not IPlayerCharacter pc) return string.Empty;   // (GPose copies, NPCs: not shared)
             return Presence.IdentOf(pc).Ident;
@@ -719,7 +719,7 @@ public sealed partial class Plugin {
         if(remote.Owner != 0 && Objects.LocalPlayer is { } leashSelf && IdentOf(leashSelf.Address) is { Length: > 0 } mine)
             foreach(var w in remote.WantedLeashes)
                 if(w.To == mine && IAcceptLeash(remote.Uid, w)) {
-                    var real = PairOfCopy(remote.Owner) is var lr and not 0 ? lr : remote.Owner;
+                    var real = companions.PairOfCopy(remote.Owner) is var lr and not 0 ? lr : remote.Owner;
                     if(IHoldHandOf(real)) { ReleaseHandsOn(remote.Owner); Log.Event("leash", $"{APair(remote.Uid)} put you on their leash - your hand lets go"); }
                     if(holdHandsWith == real) { holdHandsMode.On = false; holdHandsWith = 0; }
                 }
@@ -732,7 +732,7 @@ public sealed partial class Plugin {
             if(remote.LetGoCount >= 0 && letGo > remote.LetGoCount && remote.Owner != 0) {
                 ReleaseHandsOn(remote.Owner);
                 // (your hold hands key on toggle, holding hands with them: off too)
-                var real = PairOfCopy(remote.Owner) is var r and not 0 ? r : remote.Owner;
+                var real = companions.PairOfCopy(remote.Owner) is var r and not 0 ? r : remote.Owner;
                 if(holdHandsWith == real) { holdHandsMode.On = false; holdHandsWith = 0; }
                 // (on your leash: they slipped off it)
                 foreach(var line in leashLines.ToList())
@@ -837,7 +837,7 @@ public sealed partial class Plugin {
             if(owner != 0) remote.BoundActor = owner;
             remote.Owner = owner;
             // (walking with you as a copy on your screen: their hands drawn on the copy)
-            if(remote.Owner != 0 && PairCopyOf(remote.Owner) is var copy and not 0) remote.Owner = copy;
+            if(remote.Owner != 0 && companions.PairCopyOf(remote.Owner) is var copy and not 0) remote.Owner = copy;
             KeptSyncHandOver(remote, owner);   // (the cum on them as they sent it: for their own body here - CumKeepSync.cs)
             // their leashes: on whom, here
             var lines = remote.WantedLeashes.Count == 0 && remote.LeashLines.Count == 0 ? remote.LeashLines : new List<LeashLine>();

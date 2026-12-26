@@ -175,8 +175,8 @@ public sealed partial class Plugin {
     /// <summary>The one of yours this character is (them, or their copy).</summary>
     private CarryOne? CarryOf(nint actor) {
         if(actor == 0 || carries.Count == 0) return null;
-        var real = PairOfCopy(actor) is var r and not 0 ? r : actor;
-        foreach(var c in carries) if(c.Target == actor || c.Target == real || (PairOfCopy(c.Target) is var other and not 0 && other == real)) return c;
+        var real = companions.PairOfCopy(actor) is var r and not 0 ? r : actor;
+        foreach(var c in carries) if(c.Target == actor || c.Target == real || (companions.PairOfCopy(c.Target) is var other and not 0 && other == real)) return c;
         return null;
     }
 
@@ -214,7 +214,7 @@ public sealed partial class Plugin {
     /// the list.</summary>
     internal void CarryCommand(int wantSlot = -1) {
         if(Objects.LocalPlayer is not { } self) return;
-        var who = Targets.Target is { } target && target.Address != self.Address ? (PairOfCopy(target.Address) is var real and not 0 ? real : target.Address) : 0;
+        var who = Targets.Target is { } target && target.Address != self.Address ? (companions.PairOfCopy(target.Address) is var real and not 0 ? real : target.Address) : 0;
         if(who != 0 && CarryOf(who) is { } held) { CarryStopOne(held, "put down."); return; }
         unsafe { if(who != 0 && (IsMinion(who) || Pose(who, out _) == null)) { Say("[Slappy & Grabby] only someone with a body like yours can be carried."); return; } }
         var onCarrier = who != 0 && carriedByOwner != 0 && (who == carriedByOwner || RemoteFor(who) is { } aimed && aimed.Owner == carriedByOwner);
@@ -270,7 +270,7 @@ public sealed partial class Plugin {
         var one = new CarryOne { Target = who, To = ident, Name = NameOf(who), Slot = slot, BackAt = clock.Elapsed.TotalSeconds, Kind = CarryFirstKind[Math.Clamp(slot, 0, CarryFirstKind.Length - 1)] };
         carries.Add(one);
         // (a hand of yours on them: let go - your arms are the carry's)
-        foreach(var h in hands) if(h is { Releasing: false } && (h.Actor == who || PairOfCopy(h.Actor) == who)) h.LetGo(HandRelease.OtherUse);
+        foreach(var h in hands) if(h is { Releasing: false } && (h.Actor == who || companions.PairOfCopy(h.Actor) == who)) h.LetGo(HandRelease.OtherUse);
         carryWindow.IsOpen = true;
         return one;
     }
@@ -551,7 +551,7 @@ public sealed partial class Plugin {
             var wasGone = one.GoneSince >= 0;
             if(wasGone) { one.GoneSince = -1; one.BackAt = now; }
             // (on a mount - you, or them (the real one behind a copy): put down, as hand holding and leashes end - MountRelease.cs)
-            if(Mounted(self.Address) || Mounted(RealOf(one.Target) is var copyOf and not 0 ? copyOf : one.Target)) { CarryStopOne(one, "on a mount - put down."); continue; }
+            if(Mounted(self.Address) || Mounted(companions.RealOf(one.Target) is var copyOf and not 0 ? copyOf : one.Target)) { CarryStopOne(one, "on a mount - put down."); continue; }
             if(Root(self.Address, out var here, out _, out _) && Root(one.Target, out var there, out _, out _)) {
                 if(Vector3.Distance(here, there) > 20f) {
                     if(one.FarSince < 0) one.FarSince = now;
@@ -775,7 +775,7 @@ public sealed partial class Plugin {
 
     /// <summary>An NPC you carry swapped for its copy (LeadWalk.cs: taken out of range, the real one would vanish): the copy is the one carried now.</summary>
     private void CarryRetarget(nint from, nint to) {
-        if(!IsNpcCopy(to)) return;
+        if(!companions.IsNpcCopy(to)) return;
         foreach(var c in carries) if(c.Target == from) c.Target = to;
         foreach(var key in carryEase.Keys.ToArray())
             if(key.Item2 == from) { carryEase[(key.Item1, to)] = carryEase[key]; carryEase.Remove(key); }
@@ -783,9 +783,9 @@ public sealed partial class Plugin {
 
     /// <summary>The one drawn for a character: the copy standing in for them (a pair led by the hand, the one leading you), else them.</summary>
     private nint CarryShown(nint actor) {
-        var real = PairOfCopy(actor) is var r and not 0 ? r : actor;
+        var real = companions.PairOfCopy(actor) is var r and not 0 ? r : actor;
         if(Client.IsGPosing && GposeCopyOf(real) is var inGpose and not 0) return inGpose;   // (GPose: its actor for them)
-        return CopyOf(real, swappedOnly: true) is var copy and not 0 ? copy : real;
+        return companions.CopyOf(real, swappedOnly: true) is var copy and not 0 ? copy : real;
     }
 
     private void DrawCarryPrompt() {

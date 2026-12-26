@@ -43,7 +43,7 @@ public sealed partial class Plugin {
         HandHold? last = null;
         foreach(var h in hands) if(h is { Releasing: false, Test: false } && (last == null || h.PlacedAt > last.PlacedAt)) last = h;
         if(last == null) { Say("[Slappy & Grabby] put a hand where the clothes should come off first."); return; }
-        var who = PairOfCopy(last.Actor) is var real and not 0 ? real : last.Actor;
+        var who = companions.PairOfCopy(last.Actor) is var real and not 0 ? real : last.Actor;
         if(!UndressSlotOf(last, out var slot)) return;
         if(who == self.Address) {
             if(partialSelf is { Done: false }) { Say("[Slappy & Grabby] still finding the piece under your hand - a moment."); return; }
@@ -69,7 +69,7 @@ public sealed partial class Plugin {
     private void RedressTargetCommand() {
         if(Objects.LocalPlayer is not { } self) return;
         if(Targets.Target is not { } target) { Say("[Slappy & Grabby] target the pair to dress again first."); return; }
-        var who = PairOfCopy(target.Address) is var real and not 0 ? real : target.Address;
+        var who = companions.PairOfCopy(target.Address) is var real and not 0 ? real : target.Address;
         if(who == self.Address) { RedressCommand(); return; }
         if(RemoteFor(who) is not { } pair || IdentOf(who) is not { Length: > 0 } ident) {
             Say("[Slappy & Grabby] only yourself and your pairs can be dressed again.");

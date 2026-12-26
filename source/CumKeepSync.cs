@@ -887,7 +887,7 @@ public sealed partial class Plugin {
         foreach(var uid in syncPeers.Keys) {
             if(!TryGetAuthorizedOwner(uid, out var owner) || !ObjectAlive(owner)) continue;
             var says = remotes.TryGetValue(uid, out var remote) && remote.KeptIn is { } k ? k.Theirs : 0;
-            owners.Add((keptOwners.KeptOwnerOf(owner), PairCopyOf(owner) == 0 ? owner : 0, says));
+            owners.Add((keptOwners.KeptOwnerOf(owner), companions.PairCopyOf(owner) == 0 ? owner : 0, says));
         }
         var was = keptSyncHere;
         if(owners.Count != was.Length || !owners.TrueForAll(o => Array.IndexOf(was, o) >= 0)) keptSyncHere = owners.ToArray();

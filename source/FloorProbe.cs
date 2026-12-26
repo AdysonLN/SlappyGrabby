@@ -29,9 +29,9 @@ internal static class FloorWords {
 }
 
 // What a copy stands on (road / shallow water: the footstep sound), given to it from the real one.
-public sealed partial class Plugin {
+internal sealed partial class Companions {
     // A copy has no movement of its own, so it kept what it had where it was made (road footsteps in water) - given the real one's every frame.
-    private unsafe void CopyFloorToCopies() {
+    internal unsafe void CopyFloorToCopies() {
         var self = Objects.LocalPlayer;
         foreach(var c in npcClones) {
             if(!c.Own.There || !FloorWords.Known(() => Data.GameData.Repositories["ffxiv"].Version)) continue;

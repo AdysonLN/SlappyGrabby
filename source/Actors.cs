@@ -214,7 +214,7 @@ public sealed partial class Plugin {
                 copy->ObjectKind = kind;
                 copy->SubKind = subKind;
             }
-            Unparent(copy->ObjectIndex);
+            companions.Unparent(copy->ObjectIndex);
             var name = ActorNames.FirstOrDefault(n => actors.All(a => a.Name != n)) ?? string.Empty;
             if(name.Length > 0 && NameActor(actor.Address, name)) {
                 actor.Name = name;
@@ -222,7 +222,7 @@ public sealed partial class Plugin {
                 // forgotten, or that look comes back on this one)
                 actorLooks.Forget(name);
             }
-        } else LinkCopy(copy->ObjectIndex, ((GameObjectStruct*)self.Address)->ObjectIndex);   // (your mods on it too)
+        } else companions.LinkCopy(copy->ObjectIndex, ((GameObjectStruct*)self.Address)->ObjectIndex);   // (your mods on it too)
         ApplyLook(made, LookOf(source));
         // (in front of you, facing you - each new one a step further to a side)
         var turn = self.Rotation;

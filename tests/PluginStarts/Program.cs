@@ -183,7 +183,7 @@ internal static class Restarts {
             var pair = Headless.Someone("Altera Quinta", 4, new(100, 5, 80));
             ((GameObject*)pair.Address)->ObjectIndex = 4;
             ((GameObject*)pair.Address)->EntityId = 0x1004;
-            h.Put("npcClones", Clone(h, 12, pair.Address, true), Clone(h, 13, pair.Address, false), Clone(h, 14, 0x10, true));
+            h.Put("npcClones|companions.npcClones", Clone(h, 12, pair.Address, true), Clone(h, 13, pair.Address, false), Clone(h, 14, 0x10, true));
             Headless.Around([Headless.Someone("Testa Probe", 0, new(100, 5, 80)), pair, .. copies]);
         }, PenumbraStarts, "211 is 0", "210 is 0", "212 is 4");
         Case("unloaded: nobody's listened to any more", h => { }, h => {

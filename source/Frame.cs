@@ -231,12 +231,12 @@ public sealed partial class Plugin {
                 new("pair emotes", pairEmotes.UpdateDuo),
                 new("animation sync", UpdateAnimSync),
                 new("leash consent", UpdateLeashConsent),
-                new("balloons off", DespawnFloatedOff),
+                new("balloons off", companions.DespawnFloatedOff),
                 new("lead", () => {
                     using(heldPlayers.Placing()) UpdateLead(Dalamud.Bindings.ImGui.ImGui.GetIO().DeltaTime);
                 }),
                 new("tidy held", heldPlayers.TidyHeld),
-                new("floor to copies", CopyFloorToCopies),
+                new("floor to copies", companions.CopyFloorToCopies),
                 new("being led", UpdateBeingLed),
                 new("let go key", UpdateLetGoKey),
                 new("undress", () => { UpdateUndressKey(); UpdateUndressConsent(); }),
@@ -351,6 +351,16 @@ public sealed partial class Plugin {
             standIns.PenumbraStarted();
         }
         standIns.Update();
+    }
+
+    /// <summary>(Penumbra started again: it doesn't know any more whose copy each is, nor do Glamourer and Customize+, which ask it) every copy
+    /// linked as it was made: the test copy and an actor that follows your look to you, a pair's to them.</summary>
+    private void LinksAgain() {
+        if(Objects.LocalPlayer is { } self) {
+            companions.LinkAgain(copyForTests.Address, self.Address);
+            foreach(var a in actors) if(a is { Name.Length: 0, Look: null }) companions.LinkAgain(a.Address, self.Address);
+        }
+        companions.LinkPairsAgain();
     }
 
     /// <summary>What's set on a thread while someone else's hands are worked on: nobody's (one that threw may have left it).</summary>

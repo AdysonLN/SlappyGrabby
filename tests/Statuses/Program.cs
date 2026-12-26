@@ -218,9 +218,9 @@ internal static class Built {
         h["ShowStatuses"] = true;
         Frame(h, pal);
         // (their copy walks with you: the real one's plate is empty)
-        h.Put("npcClones", Headless.New("NpcClone", ("Original", Pal.Address), ("Clone", Stranger.Address), ("Pair", true), ("Swapped", true)));
+        h.Put("npcClones|companions.npcClones", Headless.New("NpcClone", ("Original", Pal.Address), ("Clone", Stranger.Address), ("Pair", true), ("Swapped", true)));
         Check("their copy there instead: over the copy's name, not the hidden one's", Frame(h, pal, other) && pal.All == "//Proba Secunda" && other.All == "//Free Use|Tertia Probe", $"{pal.All} {other.All}");
-        h.Put("npcClones");
+        h.Put("npcClones|companions.npcClones");
         Check("...and back", Frame(h, pal, other) && pal.All == "//Free Use|Proba Secunda" && other.All == "//Tertia Probe", $"{pal.All} {other.All}");
         Headless.Around(Me, Stranger);
         Check("gone: drawn again without", Frame(h) && !Frame(h));

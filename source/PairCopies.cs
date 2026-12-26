@@ -12,10 +12,10 @@ namespace GrabbySlappy;
 // nothing jitters) with everything Mare has put on the real one carried over locally: their mods and outfit (the copy
 // is linked to them in Penumbra - Glamourer follows that), their body (their Customize+ profile, put on the copy for
 // the while), their heels (drawn as high). The real one is hidden and really walks along underneath.
-public sealed partial class Plugin {
+internal sealed partial class Companions {
     /// <summary>Penumbra: the copy is a copy of them (their collection - Mare's for them - and so their mods, Glamourer
     /// their outfit).</summary>
-    private void LinkCopy(int copyIndex, int originalIndex) {
+    internal void LinkCopy(int copyIndex, int originalIndex) {
         foreach(var label in new[] { "Penumbra.SetCutsceneParentIndex.V5", "Penumbra.SetCutsceneParentIndex" })
             try {
                 var result = Interface.GetIpcSubscriber<int, int, int>(label).InvokeFunc(copyIndex, originalIndex);
@@ -25,35 +25,25 @@ public sealed partial class Plugin {
         CloneSay("couldn't link the copy to them in Penumbra (Penumbra missing?) - it may show without their mods");
     }
 
-    /// <summary>(Penumbra started again: it doesn't know any more whose copy each is, nor do Glamourer and Customize+, which ask it) every copy
-    /// linked as it was made: the test copy and an actor that follows your look to you, a pair's to them.</summary>
-    private void LinksAgain() {
-        if(Objects.LocalPlayer is { } self) {
-            LinkAgain(copyForTests.Address, self.Address);
-            foreach(var a in actors) if(a is { Name.Length: 0, Look: null }) LinkAgain(a.Address, self.Address);
-        }
-        LinkPairsAgain();
-    }
-
-    private void LinkPairsAgain() {
+    internal void LinkPairsAgain() {
         foreach(var c in npcClones) if(c.Pair && CloneAlive(c) && OriginalAlive(c)) LinkAgain(c.Clone, c.Original);
     }
 
-    private unsafe void LinkAgain(nint copy, nint original) {
+    internal unsafe void LinkAgain(nint copy, nint original) {
         GameObjectStruct* one = ObjectAt(copy), of = ObjectAt(original);
         if(one != null && of != null) LinkCopy(one->ObjectIndex, of->ObjectIndex);
     }
 
-    private bool PairStillHere(nint actor) {
+    internal bool PairStillHere(nint actor) {
         var copy = CloneOf(actor);
         return copy == null || copy.Pair && OriginalAlive(copy);
     }
 
-    private (nint Original, ushort StandingBase, bool Silenced)? LivePair(nint who) =>
+    internal (nint Original, ushort StandingBase, bool Silenced)? LivePair(nint who) =>
         CloneOf(who) is { Pair: true, Swapped: true, Original: not 0 } c && OriginalAlive(c)
             ? (c.Original, c.StandingBase, c.Silenced) : null;
 
-    private unsafe void HideBehindCopy(nint who, Vector3 at, ref Vector3 origin) {
+    internal unsafe void HideBehindCopy(nint who, Vector3 at, ref Vector3 origin) {
         if(CloneOf(who) is { Pair: true, Swapped: true, Original: not 0 } pairCopy && OriginalAlive(pairCopy)) {
             var realOne = (GameObjectStruct*)pairCopy.Original;
             origin = realOne->Position;
@@ -106,7 +96,7 @@ public sealed partial class Plugin {
         // (their standing animation - their idle pose - remembered while they stand as themselves)
         if(!c.Silenced && character->Mode == CharacterModes.Normal) {
             var standing = character->Timeline.TimelineSequencer.GetSlotTimeline(0);
-            if(standing != 0 && !MovementTimeline(standing)) c.StandingBase = standing;
+            if(standing != 0 && !lead.MovementTimeline(standing)) c.StandingBase = standing;
         }
         if(silence && !c.Silenced) {
             LockAnim(character, c.Silence);
@@ -192,25 +182,25 @@ public sealed partial class Plugin {
         c.Look = newLook;
         ApplyLook((CharacterStruct*)c.Clone, newLook);
         c.Lift = Math.Clamp(real->DrawObject->Object.Position.Y - real->Position.Y - c.Offset.WrittenY, -0.1f, 0.6f);
-        SetCopyLift(c.Clone, c.Lift);
+        lead.SetCopyLift(c.Clone, c.Lift);
         copy->DisableDraw();
         c.RedrawStage = 1;
         CloneSay($"their look changed (Mare?) - the copy made again with it (lifted {c.Lift:0.00})");
     }
 
-    private bool PairHidden(nint address, bool includeCopy) {
+    internal bool PairHidden(nint address, bool includeCopy) {
         foreach(var c in npcClones) if(c.Pair && c.Swapped && (c.Original == address || includeCopy && c.Clone == address)) return true;
         return false;
     }
 
     /// <summary>The copy of this pair walking with you (0: none) - their hands, their walking data go to it.</summary>
-    private nint PairCopyOf(nint original) {
+    internal nint PairCopyOf(nint original) {
         foreach(var c in npcClones) if(c.Pair && c.Swapped && c.Original == original) return c.Clone;
         return 0;
     }
 
     /// <summary>The real pair a copy is of (0: not a pair's copy).</summary>
-    private nint PairOfCopy(nint copy) {
+    internal nint PairOfCopy(nint copy) {
         foreach(var c in npcClones) if(c.Pair && c.Clone == copy) return c.Original;
         return 0;
     }

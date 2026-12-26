@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
-using System.Runtime.CompilerServices;
 using FFXIVClientStructs.FFXIV.Client.Game.Control;
 using FFXIVClientStructs.FFXIV.Client.Game.Object;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
@@ -55,7 +54,7 @@ public sealed partial class Plugin {
         if(mySide == h.Side && theirSide == ZoneDef.HandSideOf(h.Zone)) return;
         // the other hand busy with something else: it stays as it is
         if(mySide != h.Side && hands[mySide] is { Releasing: false } busy && !(busy.Actor == who && busy.Zone == ZoneDef.HandZone(theirSide))) return;
-        CloneSay($"turned round - swapping hands (your {SideName[h.Side]} -> {SideName[mySide]}, theirs {SideName[ZoneDef.HandSideOf(h.Zone)]} -> {SideName[theirSide]})");
+        companions.CloneSay($"turned round - swapping hands (your {SideName[h.Side]} -> {SideName[mySide]}, theirs {SideName[ZoneDef.HandSideOf(h.Zone)]} -> {SideName[theirSide]})");
         if(mySide != h.Side) h.LetGo(HandRelease.HandsParted);
         var hold = HandHold.RetakeHand(mySide, who, ZoneDef.HandZone(theirSide), h,
             weight: mySide == h.Side ? h.Weight : 0, leash: h.Leash);
@@ -66,8 +65,8 @@ public sealed partial class Plugin {
 
     /// <summary>The key a pair is led under: their copy once it has taken over (else the real one).</summary>
     private nint LedKey(nint actor) {
-        var real = PairOfCopy(actor) is var r and not 0 ? r : actor;
-        var copy = PairCopyOf(real);
+        var real = companions.PairOfCopy(actor) is var r and not 0 ? r : actor;
+        var copy = companions.PairCopyOf(real);
         if(copy != 0 && led.ContainsKey(copy)) return copy;
         return real;
     }
@@ -132,7 +131,7 @@ public sealed partial class Plugin {
     private bool selfJumping, selfRunning;
     private Vector3 selfVelocity;
     private Vector3 selfStep;   // how far you moved this frame (the offset written now shows next frame: aimed there)
-    private const ushort Idle = 3;                                               // normal/idle
+    internal const ushort Idle = 3;                                               // normal/idle
     private const ushort RunForward = 22, RunLeft = 23, RunRight = 24;          // normal/run, run_l, run_r
     private const ushort WalkForward = 13, WalkBack = 16, WalkLeft = 14, WalkRight = 15;
     // dragged by the tail: how close they're ever kept (m - TailApart: how far they start, TailStretchOff: where it settles),
@@ -160,7 +159,7 @@ public sealed partial class Plugin {
         dt = Math.Clamp(dt, 0.001f, 0.1f);
         var between = BetweenAreas;
         if(between) hadSelfAt = false;   // (no step across the teleport)
-        UpdateClones(dt, between);
+        companions.UpdateClones(dt, between);
         if(self == null || !config.LeadByHand || Client.IsGPosing) { foreach(var l in led.Values) l.Releasing = true; if(tailLedNow.Count > 0) tailLedNow = new(); StepLed(dt); return; }
         var at = self.Position;
         var selfMoved = hadSelfAt ? Horizontal(at - lastSelfAt) : Vector3.Zero;
@@ -188,11 +187,11 @@ public sealed partial class Plugin {
         var present = leadPresent;
         present.Clear();
         foreach(var obj in Objects) present.Add(obj.Address);
-        bool Gone(nint actor) => actor != self.Address && !present.Contains(actor) && !IsCopy(actor);
+        bool Gone(nint actor) => actor != self.Address && !present.Contains(actor) && !companions.IsCopy(actor);
         for(var i = 0; i < holds.Parked.Length; i++) if(holds.Parked[i] is { } aside && Gone(aside.Actor)) holds.ForgetParked(i);   // (one put aside for a grab too)
         for(var i = 0; i < hands.Length; i++)
             if(hands[i] is { } gone && Gone(gone.Actor)) {
-                CloneSay($"the one held by the hand is gone (out of range?) - letting go");
+                companions.CloneSay($"the one held by the hand is gone (out of range?) - letting go");
                 holds.ForgetPartner(gone.Actor);
                 led.Remove(gone.Actor);
                 hands.Drop(i);
@@ -269,14 +268,14 @@ public sealed partial class Plugin {
                (leftHold.Zone != ZoneDef.HandZone(1) || rightHold.Zone != ZoneDef.HandZone(0))) {
                 leftHold.Zone = ZoneDef.HandZone(1);
                 rightHold.Zone = ZoneDef.HandZone(0);
-                CloneSay("holding both hands - face to face");
+                companions.CloneSay("holding both hands - face to face");
             }
             if(!led.TryGetValue(who, out var l)) {
                 // (it starts when you move off - standing, they stay where they are; unless they should come closer, or
                 // face you)
                 // (an NPC still without its copy: taken in hand now - the copy made at once, not only once you walk off: till
                 // then it was the real one held, carried, on the leash, and the copy taking over later left it behind)
-                var copyNow = config.KeepNpcsInView && obj->ObjectKind != ObjectKind.Pc && !IsPair(who) && !IsPetKind(who) && !IsCopy(who) && !CopyTried(who);
+                var copyNow = config.KeepNpcsInView && obj->ObjectKind != ObjectKind.Pc && !IsPair(who) && !IsPetKind(who) && !companions.IsCopy(who) && !companions.CopyTried(who);
                 if(!copyNow && !moving && exactKind < 0 && !(onLeash && (LeashPlaceNowOn || LeashLineOf(who) is { Relocating: true })) && closer >= Horizontal(real - at).Length() - 0.05f &&
                    (onLeash || byTail || carriedNow || (HoldNudgeFor(who, faceToFace) == Vector3.Zero && !HoldSwapping && !bothFaceNow.Contains(who)))) continue;
                 var startYaw = Quaternion.CreateFromAxisAngle(Vector3.UnitY, self.Rotation);
@@ -295,20 +294,20 @@ public sealed partial class Plugin {
                 l.BaseApart = l.Apart;
                 if(carriedNow) l.BaseApart = l.Apart = 0.75f;
                 // an NPC: a copy of it on your screen takes over, so it can't vanish when you take it out of range
-                CloneSay($"leading object {obj->ObjectIndex} (kind {obj->ObjectKind}, moved on screen {l.UsePosition}, setting {config.KeepNpcsInView})");
+                companions.CloneSay($"leading object {obj->ObjectIndex} (kind {obj->ObjectKind}, moved on screen {l.UsePosition}, setting {config.KeepNpcsInView})");
                 // (a pet drawn as a person: no copy - the real one held and placed by us, the game's own moving of it,
                 // after its owner, swallowed: both writing each frame, it shook on the spot)
-                if(IsHumanizedPet(who) && !IsCopy(who) && heldPlayers.HoldReal(who)) l.UsePosition = true;
-                else if(config.KeepNpcsInView && l.UsePosition && obj->ObjectKind != ObjectKind.Pc && !IsPetKind(who) && !IsCopy(who)) StartClone(who);
+                if(IsHumanizedPet(who) && !companions.IsCopy(who) && heldPlayers.HoldReal(who)) l.UsePosition = true;
+                else if(config.KeepNpcsInView && l.UsePosition && obj->ObjectKind != ObjectKind.Pc && !IsPetKind(who) && !companions.IsCopy(who)) companions.StartClone(who);
                 // a synced pair: a copy of them walks with you on your screen (their mods on it too) - the real one, hidden,
                 // really walks along underneath (what everyone else sees)
                 // (or - real pairs - their real character, held on your screen and placed by us: no copy at all)
-                else if(config.RealPairs && obj->ObjectKind == ObjectKind.Pc && IsPair(who) && !IsCopy(who) && heldPlayers.HoldReal(who)) l.UsePosition = true;
-                else if(config.PairCopies && obj->ObjectKind == ObjectKind.Pc && IsPair(who) && !IsCopy(who)) StartClone(who, true);
+                else if(config.RealPairs && obj->ObjectKind == ObjectKind.Pc && IsPair(who) && !companions.IsCopy(who) && heldPlayers.HoldReal(who)) l.UsePosition = true;
+                else if(config.PairCopies && obj->ObjectKind == ObjectKind.Pc && IsPair(who) && !companions.IsCopy(who)) companions.StartClone(who, true);
                 // (test: another player who isn't synced - held and placed by us like a real pair, on your screen only)
                 // (never one of our own characters: nobody real under it to hold in place - held so, it only went back to where
                 // it stood when let go)
-                else if(StrangersTest && obj->ObjectKind == ObjectKind.Pc && !IsPair(who) && !LocalOne(who) && !IsCopy(who) && heldPlayers.HoldReal(who)) l.UsePosition = true;
+                else if(StrangersTest && obj->ObjectKind == ObjectKind.Pc && !IsPair(who) && !LocalOne(who) && !companions.IsCopy(who) && heldPlayers.HoldReal(who)) l.UsePosition = true;
             }
             l.Releasing = false;   // (walking, running, sprinting: they keep up)
             if(HoldSwapping && holdSwapSide.TryGetValue(who, out var swappedTo)) l.Side = swappedTo;
@@ -318,7 +317,7 @@ public sealed partial class Plugin {
                 var yaw = Quaternion.CreateFromAxisAngle(Vector3.UnitY, self.Rotation);
                 var lateral = Vector3.Dot(Horizontal(l.At - at), Vector3.Transform(Vector3.UnitX, yaw));
                 if(MathF.Abs(lateral) > 0.05f) l.Side = lateral > 0 ? 1f : -1f;
-                CloneSay($"you took the lead - they stay on your {(l.Side > 0 ? "left" : "right")}");
+                companions.CloneSay($"you took the lead - they stay on your {(l.Side > 0 ? "left" : "right")}");
             }
             l.External = false;    // (you lead them now - not placed by what they send)
             if(l.BaseApart <= 0) l.BaseApart = l.Apart;
@@ -546,7 +545,7 @@ public sealed partial class Plugin {
             l.MimicAnim = !faceToFace && WalksLikePair(who) ? SelfMoveTimeline() : (ushort)0;
             if(l.MimicAnim != 0) l.Facing = SelfDrawnYaw(self.Rotation);   // (as your model's drawn - the game turns it into a diagonal strafe)
             // a copy that came through a teleport has no real one to go back to: let go, it stays where it is
-            if(FromTeleport(who)) { l.Origin = l.At; l.StartRotation = l.Facing; }
+            if(companions.FromTeleport(who)) { l.Origin = l.At; l.StartRotation = l.Facing; }
         }
         tailLedNow = tailLed;
         // the ones on your leashes: apart from each other - each pair pushed apart, half each (a while to settle, not
@@ -577,7 +576,7 @@ public sealed partial class Plugin {
             }
         BreakIfStuck(dt);
         RetakeHands();
-        ClearCopyTries(holding, following);
+        companions.ClearCopyTries(holding, following);
         // held but not led (standing): they stand idle too - or swim, with you
         foreach(var who in new List<nint>(idled.Keys))
             if(!holding.Contains(who) || led.ContainsKey(who) || !present.Contains(who)) { if(present.Contains(who)) EndHeldIdle(who, idled[who]); idled.Remove(who); }
@@ -709,8 +708,8 @@ public sealed partial class Plugin {
         if(!swim && lastSwim != 0 && !key.StartsWith("normal/", StringComparison.OrdinalIgnoreCase)) return lastSwim;
         var result = swim ? (ushort)playing : (ushort)0;
         if(result != lastSwim) {
-            if(result != 0 && lastSwim == 0) CloneSay($"you're swimming ({key}) - those you hold swim with you");
-            else if(result == 0) CloneSay($"you stopped swimming (now {key})");
+            if(result != 0 && lastSwim == 0) companions.CloneSay($"you're swimming ({key}) - those you hold swim with you");
+            else if(result == 0) companions.CloneSay($"you stopped swimming (now {key})");
             lastSwim = result;
         }
         return result;
@@ -726,7 +725,7 @@ public sealed partial class Plugin {
         var key = TimelineKey(playing);
         var turning = key.StartsWith("normal/", StringComparison.OrdinalIgnoreCase) && key.Contains("turn", StringComparison.OrdinalIgnoreCase);
         var result = turning ? (ushort)playing : (ushort)0;
-        if(result != lastTurn) { if(result != 0) CloneSay($"you're turning on the spot ({key}) - they turn with you"); lastTurn = result; }
+        if(result != lastTurn) { if(result != 0) companions.CloneSay($"you're turning on the spot ({key}) - they turn with you"); lastTurn = result; }
         return result;
     }
 
@@ -761,7 +760,7 @@ public sealed partial class Plugin {
     private bool WalksLikePair(nint actor) => IsPair(actor) || LocalOne(actor) || (StrangersTest && heldPlayers.Holds(actor)) || (IsHumanizedPet(actor) && LedByUs(actor));
 
     private bool IsPair(nint actor) {
-        if(PairOfCopy(actor) is var real and not 0) actor = real;   // (a pair's copy: who it's a copy of)
+        if(companions.PairOfCopy(actor) is var real and not 0) actor = real;   // (a pair's copy: who it's a copy of)
         foreach(var (uid, peer) in syncPeers)
             if(byIdent.TryGetValue(peer.Ident, out var here) && here == actor && TryGetAuthorizedOwner(uid, out _)) return true;
         return false;
@@ -775,20 +774,20 @@ public sealed partial class Plugin {
         if(led.Count == 0) return;
         var alive = new HashSet<nint>();
         foreach(var obj in Objects) alive.Add(obj.Address);
-        AddLiveCopies(alive);
+        companions.AddLiveCopies(alive);
         List<nint>? done = null;
         foreach(var (who, l) in led) {
             if(!alive.Contains(who)) { (done ??= new()).Add(who); continue; }
             var obj = (GameObjectStruct*)who;
             var character = (CharacterStruct*)who;
-            HideBehindCopy(who, l.At, ref l.Origin);
+            companions.HideBehindCopy(who, l.At, ref l.Origin);
             // (a held real one: where the server has them is what they go back to)
             if(heldPlayers.TrueSpot(who) is { } theirs) l.Origin = theirs;
             // (an actor of your own, let go of: it stays where it is, facing as it does - nowhere to go back to)
             if(LocalOne(who) && l.Releasing && l.UsePosition) { l.Origin = l.At; l.StartRotation = l.Facing; }
             var real = l.UsePosition ? l.Origin : (Vector3)obj->Position;
             // a copy let go far from where the real one stands: it just goes (the real one shows again, where it is)
-            if(l.Releasing && Horizontal(l.At - real).Length() > 3 && IsCopy(who)) { (done ??= new()).Add(who); continue; }
+            if(l.Releasing && Horizontal(l.At - real).Length() > 3 && companions.IsCopy(who)) { (done ??= new()).Add(who); continue; }
             // really moving themselves (a pair following you): their own walk and turn - only the spot is nudged
             l.RealDelta = Horizontal(real - l.LastReal);
             if(l.RealDelta.Length() > 0.6f) l.RealDelta = Vector3.Zero;   // (a jump in what the server says: not a step)
@@ -818,7 +817,7 @@ public sealed partial class Plugin {
                 if(obj->ObjectKind == ObjectKind.Pc) {
                     for(var i = 0; i < hands.Length; i++) if(hands[i] is { } h && h.Actor == who) h.LetGo(HandRelease.HandsParted);
                     l.Releasing = true;
-                    CloneSay($"on a mount - letting go of player object {obj->ObjectIndex}");
+                    companions.CloneSay($"on a mount - letting go of player object {obj->ObjectIndex}");
                     continue;
                 }
                 // (kept by you meanwhile, so they're there when you get off)
@@ -902,7 +901,7 @@ public sealed partial class Plugin {
             else if(!walkingNow && !l.Releasing && SelfTurning() is var turning && turning != 0) anim = turning;
             // a pair's copy, standing: what the real one (hidden) is doing - their idle pose, an emote - played on it
             var mirrored = false;
-            if(anim == 0 && !walkingNow && !l.Releasing && LivePair(who) is { } mirrorOf) {
+            if(anim == 0 && !walkingNow && !l.Releasing && companions.LivePair(who) is { } mirrorOf) {
                 var realOne = (CharacterStruct*)mirrorOf.Original;
                 var baseNow = realOne->Timeline.TimelineSequencer.GetSlotTimeline(0);
                 // (a walk / run / turn / jump there is them moving - or it's stale: hidden, their animation may stop where
@@ -956,7 +955,7 @@ public sealed partial class Plugin {
         if(done != null)
             foreach(var who in done) {
                 led.Remove(who);
-                ReleaseCopy(who);
+                companions.ReleaseCopy(who);
             }
     }
 
@@ -1028,7 +1027,7 @@ public sealed partial class Plugin {
     private unsafe void DrawLeadDebug() {
         if(!config.HandDebug) return;
         var draw = Dalamud.Bindings.ImGui.ImGui.GetForegroundDrawList();
-        DrawCopyDebug(draw);
+        companions.DrawCopyDebug(draw);
         foreach(var (who, l) in led) {
             if(!GameGui.WorldToScreen(l.At + Vector3.UnitY * 2.1f, out var at)) continue;
             var name = l.Anim switch { WalkForward => "walk", WalkBack => "walk back", WalkLeft => "walk left", WalkRight => "walk right",
@@ -1105,238 +1104,12 @@ public sealed partial class Plugin {
         idled.Clear();
         foreach(var l in led.Values) l.Releasing = true;
         for(var i = 0; i < 200 && led.Count > 0; i++) StepLed(1f);
-        StopCopies();
+        companions.StopCopies();
     }
-
-    private void StopCopies() {
-        travelling.Clear();
-        while(npcClones.Count > 0) ForgetClone(npcClones[^1], true);
-    }
-
-    // ---------------------------------------------------------------- NPC copies (kept in view out of range)
-
-    // An NPC you lead off is only drawn while you're near where it really is (the game drops it further away). So a
-    // copy made on your side (its look as the game has it - vanilla, nothing to sync) takes over while you lead it:
-    // the real one is hidden where it stands, the copy walks with you, and letting go puts the real one back.
-    internal sealed class NpcClone {
-        public nint Original;
-        public Own Own = Own.None;
-        public nint Clone => Own.Address;
-        public ushort Index => Own.Index;
-        public uint EntityId, BaseId, Territory;
-        public float Waited;
-        public bool Drawn, Swapped;
-        public NpcLook Look = new();
-        public int Redraws;
-        public Travel? Arriving;             // made after a teleport: coming in beside you, to be taken by the hand again
-        public bool MadeInWater;             // made while you were swimming (diving / surfacing are teleports): the game keeps it a swimmer
-        public bool Pair;                    // a copy of a synced player (their mods on it; the real one walks along hidden)
-        public float Lift;                   // (a pair: how high the real one is drawn above where it stands - heels)
-        public nint WatchedDraw;             // (a pair: the real one's draw object - a new one is Mare / Penumbra redrawing them)
-        public NpcLook? WatchedLook;         // (their outfit / body as last carried over)
-        public float ChangedFor = -1;        // (something of theirs changed this long ago: carried over once it's settled)
-        public float LookCheck;
-        public int RedrawStage;              // (the copy being drawn again: 1 = hidden this frame, drawn the next)
-        public bool Shrunk;                  // (a pair's real one: shrunk to nothing at the copy's head - RealScale to put back)
-        public float RealScale = 1f;
-        public readonly DrawOffset Offset = new();
-        public Vector3 HideLastHead;         // (the copy's head last frame - aimed where it'll be)
-        public float RealSpeed;              // (how fast the hidden real one goes)
-        public bool Silenced;                // (their walk swapped for the idle while they move - no footsteps from them)
-        public ushort StandingBase;          // (their standing animation - idle pose - from before: started again after)
-        public readonly LedOne Silence = new();
-        public Vector3 HideLastReal;
-    }
-
-    /// <summary>A copy you were holding by the hand through a teleport: made again on the other side.</summary>
-    internal sealed class Travel {
-        public NpcLook Look = new();
-        public int HandSide, HandZone;
-        public float Side, Apart;
-        public float Settled;
-        public float SettleTime = 1f;   // (out of the water: made again at once)
-    }
-    private readonly List<Travel> travelling = new();
-    private bool wasSwimming;
 
     internal static bool BetweenAreas =>
         Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas] ||
         Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas51];
-    private readonly List<NpcClone> npcClones = new();
-    private readonly HashSet<nint> cloneTried = ByAddress.Set();       // NPCs a copy was tried for while held (not again till let go)
-    private string cloneNote = string.Empty;                 // (debug: what the copies last did)
-
-    private void CloneSay(string note) {
-        cloneNote = note;
-        Log.Information($"[NPC copy] {new OurText(note)}");
-    }
-
-    private unsafe void StartClone(nint original, bool pair = false) {
-        if(!ObjectAlive(original)) return;   // (all of them is copied)
-        if(LocalOne(original)) return;   // (your test copy, an actor of yours: no copy of a copy)
-        if(IsPetKind(original)) return;   // (a pet's data laid over a new battle character writes past its end - Humanized.cs)
-        foreach(var c in npcClones)
-            if(c.Original == original) {
-                // (its copy floated off as a balloon let go of - taken in hand again: that one goes, a new one's made)
-                if(!c.Pair && LedAt(c.Clone) is null && BalloonFloatsOff(c.Clone)) { CloneSay($"copy #{c.Index} was floating off - a new one"); ForgetClone(c, true); break; }
-                return;
-            }
-        if(!cloneTried.Add(original)) return;
-        if(ownObjects.Make(out var clone, out var crowded) is not { } own) { CloneSay(crowded ?? "no free slot for a copy"); return; }
-        var source = (CharacterStruct*)original;
-        clone->CharacterSetup.CopyFromCharacter(source, CharacterSetupContainer.CopyFlags.Position | CharacterSetupContainer.CopyFlags.Name);
-        // the look, as the game has it for the NPC (its model, body, gear, weapons) - set before it's first drawn
-        var look = LookOf(source);
-        ApplyLook(clone, look);
-        var from = (GameObjectStruct*)original;
-        var copy = (GameObjectStruct*)clone;
-        copy->SetPosition(from->Position.X, from->Position.Y, from->Position.Z);
-        copy->SetRotation(from->Rotation);
-        var made = new NpcClone { Original = original, Own = own,
-            EntityId = from->EntityId, BaseId = from->BaseId, Territory = Client.TerritoryType, Look = look, Pair = pair };
-        if(pair) {
-            // their mods (Penumbra - Mare's for them too) and their outfit (Glamourer): the copy is linked to them
-            LinkCopy(copy->ObjectIndex, from->ObjectIndex);
-            // how high they're drawn above where they stand (heels): the copy goes as high
-            if(from->DrawObject != null && SelfSwim() == 0) made.Lift = Math.Clamp(from->DrawObject->Object.Position.Y - from->Position.Y, -0.1f, 0.6f);
-        }
-        npcClones.Add(made);
-        CloneSay($"copy #{own.Index} made (object {copy->ObjectIndex}, model {source->ModelContainer.ModelCharaId}, race {source->DrawData.CustomizeData.Race}{(pair ? $", a pair - lifted {made.Lift:0.00}" : "")})");
-    }
-
-    /// <summary>The copy's still there. (Somebody else in its slot: it's gone - it doesn't move.)</summary>
-    private bool CloneAlive(NpcClone c) => c.Own.There;
-
-    /// <summary>The real NPC is still there (the same one - not something else in its place).</summary>
-    private unsafe bool OriginalAlive(NpcClone c) {
-        foreach(var obj in Objects)
-            if(obj.Address == c.Original) {
-                var o = (GameObjectStruct*)c.Original;
-                return o->EntityId == c.EntityId && o->BaseId == c.BaseId;
-            }
-        return false;
-    }
-
-    private NpcClone? CloneOf(nint actor) {
-        foreach(var c in npcClones) if(c.Clone == actor) return c;
-        return null;
-    }
-
-    private bool IsCopy(nint actor) => CloneOf(actor) != null;
-    private bool IsNpcCopy(nint actor) => CloneOf(actor) is { Pair: false };
-    private bool FromTeleport(nint actor) => CloneOf(actor) is { Original: 0 };
-    private nint RealOf(nint copy) => CloneOf(copy)?.Original ?? 0;
-    private bool AnyCopies => npcClones.Count != 0;
-
-    private bool HasCopy(nint actor) {
-        foreach(var c in npcClones) if(c.Original == actor) return true;
-        return false;
-    }
-
-    // A leash can move over while the copy is being made. Carrying needs the one already shown.
-    private nint CopyOf(nint actor, bool swappedOnly) {
-        foreach(var c in npcClones) if(c.Original == actor && (!swappedOnly || c.Swapped && c.Clone != 0)) return c.Clone;
-        return 0;
-    }
-
-    private bool CopyTried(nint actor) => cloneTried.Contains(actor);
-    private void RetryCopy(nint actor) => cloneTried.Remove(actor);
-    private void ClearCopyTries(HashSet<nint> holding, HashSet<nint> following) =>
-        cloneTried.RemoveWhere(o => !holding.Contains(o) && !following.Contains(o));
-
-    private void AddLiveCopies(HashSet<nint> alive) {
-        foreach(var c in npcClones) if(c.Swapped && CloneAlive(c)) alive.Add(c.Clone);
-    }
-
-    private void ReleaseCopy(nint who) {
-        // (a balloon let go of: its copy stays - floating off - and goes when that's over; else it goes now)
-        if(CloneOf(who) is { Original: not 0 } c && !(!c.Pair && BalloonFloatsOff(who))) ForgetClone(c);   // (one from a teleport stays, standing)
-    }
-
-    private void DrawCopyDebug(Dalamud.Bindings.ImGui.ImDrawListPtr draw) {
-        if(cloneNote.Length > 0 || npcClones.Count > 0 || travelling.Count > 0) {
-            var vp = Dalamud.Bindings.ImGui.ImGui.GetMainViewport();
-            draw.AddText(vp.Pos + new Vector2(20, vp.Size.Y * 0.35f), 0xFF66FFFF,
-                $"NPC copies: {npcClones.Count} live, {ownObjects.Count} made, {travelling.Count} travelling | last: {cloneNote}");
-        }
-    }
-
-    /// <summary>A real NPC hidden while its copy walks with you (not to be grabbed: the copy is).</summary>
-    private bool HiddenForClone(nint actor) {
-        foreach(var c in npcClones) if(c.Swapped && c.Original == actor) return true;
-        return false;
-    }
-
-    /// <summary>Every frame: copies being made take over once they're drawn; copies gone are cleaned up.</summary>
-    private unsafe void UpdateClones(float dt, bool between) {
-        // out of the water: a copy made while you were in it (diving and surfacing are teleports - it's made again there)
-        // stays a swimmer as far as the game's concerned (kept down at the water, even on land) - so it's made once more,
-        // on land, the way it's made after a teleport
-        var swimNow = !between && Objects.LocalPlayer != null && SelfSwim() != 0;
-        if(wasSwimming && !swimNow && !between)
-            for(var i = npcClones.Count - 1; i >= 0; i--) {
-                var c = npcClones[i];
-                if(!c.MadeInWater || !c.Swapped || !CloneAlive(c) || !HeldByMe(c.Clone, out var side, out var zone)) continue;
-                var trip = new Travel { Look = c.Look, HandSide = side, HandZone = zone, Side = 1, Apart = 0.7f, SettleTime = 0.05f };
-                if(LedAt(c.Clone) is { } going) { trip.Side = going.Side; trip.Apart = going.Apart; }
-                travelling.Add(trip);
-                CloneSay($"copy #{c.Index} was made in the water - out of it, made again on land");
-                ForgetClone(c, true);
-            }
-        if(!between) wasSwimming = swimNow;
-        for(var i = npcClones.Count - 1; i >= 0; i--) {
-            if(i >= npcClones.Count) continue;
-            var c = npcClones[i];
-            var alive = CloneAlive(c);
-            var leaving = between || !alive || c.Territory != Client.TerritoryType;
-            // teleporting (or changing zone) with it by the hand: it comes along - made again on the other side
-            if(leaving && c.Swapped && config.NpcsThroughTeleports && HeldByMe(c.Clone, out var holdSide, out var holdZone)) {
-                var trip = new Travel { Look = c.Look, HandSide = holdSide, HandZone = holdZone, Side = 1, Apart = 0.7f };
-                if(LedAt(c.Clone) is { } going) { trip.Side = going.Side; trip.Apart = going.Apart; }
-                travelling.Add(trip);
-                CloneSay($"copy #{c.Index} comes along through the teleport");
-                ForgetClone(c, true);
-                continue;
-            }
-            if(!alive) { CloneSay($"copy #{c.Index} gone"); ForgetClone(c, true); continue; }
-            if(leaving) { CloneSay("zone changed"); ForgetClone(c, true); continue; }
-            if(c.Swapped) {
-                if(c.Pair) KeepPairCopy(c, dt);   // (targets go to the real one; their changes - Mare - onto the copy)
-                // one from a teleport, let go of: it stays - till you leave it far behind
-                if(c.Original == 0 && LedAt(c.Clone) is null && Objects.LocalPlayer is { } me &&
-                    Vector3.Distance(me.Position, ((GameObjectStruct*)c.Clone)->Position) > 80) { CloneSay($"copy #{c.Index} left behind"); ForgetClone(c, true); }
-                continue;
-            }
-            if(c.Arriving != null) { Arrive(c, dt); continue; }
-            // still being made: the real one is led meanwhile (and the copy kept on it, so there's only one to see)
-            if(LedAt(c.Original) is not { Releasing: false } l) { CloneSay("let go before the copy was ready"); ForgetClone(c); continue; }
-            if(!OriginalAlive(c)) { CloneSay("the NPC went before the copy was ready"); ForgetClone(c); continue; }
-            var clone = (GameObjectStruct*)c.Clone;
-            clone->SetPosition(l.At.X, l.At.Y, l.At.Z);
-            clone->SetRotation(l.Facing);
-            if(!c.Drawn) { clone->EnableDraw(); c.Drawn = true; continue; }
-            c.Waited += dt;
-            var pose = Pose(c.Clone, out _);
-            if(clone->DrawObject == null || pose == null || pose->ModelInSync == 0 || c.Waited < 0.3f) {
-                if(c.Waited > 5) {
-                    CloneSay($"copy #{c.Index} never got drawn (draw object {(clone->DrawObject == null ? "none" : "ok")}, skeleton {(pose == null ? "none" : "ok")}) - leading the real one");
-                    ForgetClone(c);
-                }
-                continue;
-            }
-            CloneSay($"copy #{c.Index} took over");
-            SwapToClone(c);
-        }
-        // through the teleport: once you're there (and settled a moment), it's made again beside you
-        for(var i = travelling.Count - 1; i >= 0; i--) {
-            var trip = travelling[i];
-            if(between || Objects.LocalPlayer == null) { trip.Settled = 0; continue; }
-            trip.Settled += dt;
-            if(trip.Settled < trip.SettleTime) continue;
-            // (too many models there: they come once there's room, asked again in a second)
-            if(MakeArriving(trip)) travelling.RemoveAt(i); else trip.Settled = trip.SettleTime - 1;
-        }
-    }
 
     private (Vector3 At, float Facing, float Side, float Apart, bool Releasing)? LedAt(nint actor) =>
         led.TryGetValue(actor, out var l) ? (l.At, l.Facing, l.Side, l.Apart, l.Releasing) : null;
@@ -1408,120 +1181,6 @@ public sealed partial class Plugin {
         return false;
     }
 
-    internal static unsafe Vector3 BesideMe(Travel trip) {
-        var me = Objects.LocalPlayer!;
-        var yaw = Quaternion.CreateFromAxisAngle(Vector3.UnitY, me.Rotation);
-        return me.Position + Vector3.Transform(Vector3.UnitX, yaw) * trip.Side * trip.Apart;
-    }
-
-    /// <summary>False: there's no room for one more model yet.</summary>
-    private unsafe bool MakeArriving(Travel trip) {
-        if(ownObjects.Make(out var clone, out var crowded) is not { } own) {
-            if(crowded == null || cloneNote != crowded) CloneSay(crowded ?? "no free slot for the copy after the teleport");
-            return crowded == null;
-        }
-        // set up by the game as a copy of someone here (what makes it drawable at all), then given the NPC's look.
-        // Someone: an NPC if there's one about - Penumbra / Glamourer treat a copy as the one it was copied from, so a
-        // copy of you would get your mods and outfit put back on; only with no NPC about is it you (and Penumbra's link
-        // to you undone)
-        var source = SetupSource(out var fromYou);
-        clone->CharacterSetup.CopyFromCharacter(source, CharacterSetupContainer.CopyFlags.Position);
-        ApplyLook(clone, trip.Look);
-        Unparent(((GameObjectStruct*)clone)->ObjectIndex);   // (else Glamourer puts the one it was copied from's look back on it)
-        var spot = BesideMe(trip);
-        var copy = (GameObjectStruct*)clone;
-        copy->SetPosition(spot.X, spot.Y, spot.Z);
-        copy->SetRotation(Objects.LocalPlayer!.Rotation);
-        npcClones.Add(new NpcClone { Own = own, Territory = Client.TerritoryType, Look = trip.Look, Arriving = trip, MadeInWater = SelfSwim() != 0 });
-        CloneSay($"copy #{own.Index} made again after the teleport (set up from {(fromYou ? "you" : "an NPC here")})");
-        return true;
-    }
-
-    /// <summary>Someone to set a copy up from: the nearest NPC (not one of our copies), else you.</summary>
-    private unsafe CharacterStruct* SetupSource(out bool you) {
-        var me = Objects.LocalPlayer!;
-        nint best = 0;
-        var bestDistance = float.MaxValue;
-        foreach(var obj in Objects) {
-            if(obj is not Dalamud.Game.ClientState.Objects.Types.ICharacter || obj.Address == me.Address || CloneOf(obj.Address) != null) continue;
-            var kind = ((GameObjectStruct*)obj.Address)->ObjectKind;
-            if(kind is not (ObjectKind.EventNpc or ObjectKind.BattleNpc) || obj.ObjectIndex is >= 200 and < 250) continue;
-            // a drawn human (a monster or the like sets the copy up as something that can't wear the NPC's look)
-            var character = (CharacterStruct*)obj.Address;
-            if(character->ModelContainer.ModelCharaId != 0 || character->GameObject.DrawObject == null) continue;
-            var distance = Vector3.Distance(obj.Position, me.Position);
-            if(distance < bestDistance) { bestDistance = distance; best = obj.Address; }
-        }
-        you = best == 0;
-        return (CharacterStruct*)(you ? me.Address : best);
-    }
-
-    /// <summary>Penumbra: this copy isn't a copy of you (no mods / outfit of yours on it).</summary>
-    private void Unparent(int objectIndex) {
-        foreach(var label in new[] { "Penumbra.SetCutsceneParentIndex.V5", "Penumbra.SetCutsceneParentIndex" })
-            try {
-                var result = Interface.GetIpcSubscriber<int, int, int>(label).InvokeFunc(objectIndex, -1);
-                CloneSay($"Penumbra link to you undone for copy (object {objectIndex}): {result}");
-                return;
-            } catch(Exception) { }
-        CloneSay("couldn't undo Penumbra's link to you (Penumbra missing?)");
-    }
-
-    /// <summary>A copy made after a teleport: beside you till it's drawn, then your hand takes its hand again.</summary>
-    private unsafe void Arrive(NpcClone c, float dt) {
-        var trip = c.Arriving!;
-        if(Objects.LocalPlayer is not { } me) return;
-        var clone = (GameObjectStruct*)c.Clone;
-        var spot = BesideMe(trip);
-        clone->SetPosition(spot.X, spot.Y, spot.Z);
-        clone->SetRotation(me.Rotation);
-        // (the look again right before it's first drawn - the game's setup may have put yours back on it)
-        if(!c.Drawn) { ApplyLook((CharacterStruct*)c.Clone, c.Look); clone->EnableDraw(); c.Drawn = true; return; }
-        c.Waited += dt;
-        var pose = Pose(c.Clone, out _);
-        if(clone->DrawObject == null || pose == null || pose->ModelInSync == 0 || c.Waited < 0.3f) {
-            if(c.Waited > 5) { CloneSay($"copy #{c.Index} never got drawn after the teleport"); ForgetClone(c, true); }
-            return;
-        }
-        // drawn: but the game's setup (done a little later than asked) can have put the look of the one it was set
-        // up from back on - then the NPC's look again, and drawn again (a few tries)
-        var character = (CharacterStruct*)c.Clone;
-        var body = c.Look.Equipment[1];
-        CloneSay($"copy #{c.Index} drawn: race {character->DrawData.CustomizeData.Race} (wanted {c.Look.Customize.Race}), " +
-            $"body gear {*(uint*)Unsafe.AsPointer(ref character->DrawData.Equipment(DrawDataContainer.EquipmentSlot.Body)):X8} (wanted {*(uint*)&body:X8})");
-        if(!LooksRight(character, c.Look) && c.Redraws < 4) {
-            c.Redraws++;
-            ApplyLook(character, c.Look);
-            clone->DisableDraw();
-            c.Drawn = false;
-            c.Waited = 0;
-            CloneSay($"copy #{c.Index} had the wrong look - drawing it again (try {c.Redraws})");
-            return;
-        }
-        for(var slot = 0; slot < 10; slot++) {
-            var wanted = c.Look.Equipment[slot];
-            character->DrawData.LoadEquipment((DrawDataContainer.EquipmentSlot)slot, &wanted, true);
-        }
-        c.Arriving = null;
-        c.Swapped = true;
-        CopyArrived(c.Clone, spot, me.Rotation, (trip.Side, trip.Apart, trip.HandSide, trip.HandZone));
-        CloneSay($"copy #{c.Index} is here - holding hands again");
-    }
-
-    private void SwapToClone(NpcClone c) {
-        ReleaseOriginal(c.Original, c.Pair);
-        if(c.Pair) {
-            // a player: their real position is the server's (never moved) - just hidden; their body (Customize+) on the copy
-            // (their body - Customize+: not copied by us; Customize+ gives the copy theirs itself, through the Penumbra link
-            // - copying it ourselves put a wrong profile on it, and took theirs off the real one after)
-            HideReal(c);
-            NamePlates.RequestRedraw();
-        }
-        LeadCopy(c.Original, c.Clone, c.Pair ? c.Lift : null);
-        Retarget(c.Original, c.Clone);
-        c.Swapped = true;
-    }
-
     /// <summary>Hands on one character moved onto another (the NPC and its copy): the spot found again on the new one.</summary>
     private void Retarget(nint from, nint to) {
         CarryRetarget(from, to);
@@ -1546,29 +1205,6 @@ public sealed partial class Plugin {
         foreach(var line in leashLines) if(line.Actor == from) line.Actor = to;
         // (a balloon: the copy floats on where the real one was - the real one isn't let go of, floating off)
         BalloonRetarget(from, to);
-    }
-
-    /// <summary>(UI) A balloon NPC that's floated off: its copy gone - and the real one not shown again (it floated away).</summary>
-    private unsafe void DespawnFloatedOff() {
-        while(balloonDespawnAsk.TryDequeue(out var who)) {
-            if(CloneOf(who) is { } c && !c.Pair) {
-                var original = c.Original;
-                ForgetClone(c, true);
-                if(original != 0 && OriginalAlive(c)) { ((GameObjectStruct*)original)->DisableDraw(); balloonGone[original] = 0; }
-            } else balloonGone[who] = 0;
-        }
-    }
-
-    /// <summary>A copy goes: nothing may keep pointing at it; the real one shows again (if it's still there).</summary>
-    private unsafe void ForgetClone(NpcClone c, bool dropHands = false) {
-        npcClones.Remove(c);
-        var originalAlive = c.Original != 0 && OriginalAlive(c);
-        var back = originalAlive && !dropHands;
-        if(back) Retarget(c.Clone, c.Original);
-        CopyGone(c.Clone, !back);
-        ownObjects.LetGo(c.Own);
-        if(c.Pair && originalAlive && c.Swapped) { ShowReal(c); NamePlates.RequestRedraw(); }
-        else if(originalAlive && c.Swapped) ((GameObjectStruct*)c.Original)->EnableDraw();
     }
 
     // ---------------------------------------------------------------- being led (a pair holds your hand and walks off)

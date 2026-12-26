@@ -28,16 +28,16 @@ public sealed partial class Plugin {
 
     internal RemotePlayer? RemoteFor(nint actor) {
         if(actor == 0) return null;
-        var real = PairOfCopy(actor) is var r and not 0 ? r : actor;
+        var real = companions.PairOfCopy(actor) is var r and not 0 ? r : actor;
         foreach(var remote in remotes.Values)
-            if(remote.Owner != 0 && (remote.Owner == actor || remote.Owner == real || PairOfCopy(remote.Owner) == real)) return remote;
+            if(remote.Owner != 0 && (remote.Owner == actor || remote.Owner == real || companions.PairOfCopy(remote.Owner) == real)) return remote;
         return null;
     }
 
     /// <summary>Your hand holds this one's hand (or their copy's).</summary>
     private bool IHoldHandOf(nint actor) {
-        var real = PairOfCopy(actor) is var r and not 0 ? r : actor;
-        var copy = PairCopyOf(real);
+        var real = companions.PairOfCopy(actor) is var r and not 0 ? r : actor;
+        var copy = companions.PairCopyOf(real);
         foreach(var h in hands)
             if(h is { Releasing: false } && ZoneDef.All[h.Zone].Kind == ZoneKind.Hand && (h.Actor == real || (copy != 0 && h.Actor == copy))) return true;
         return ParkedOn(actor);
@@ -46,8 +46,8 @@ public sealed partial class Plugin {
     /// <summary>Your hand dragging this one (or their copy) by the tail (TailDrag.cs - a plain hold on a tail drags nobody),
     /// <paramref name="inHand"/>: in your hand now (not out of reach for now) - null: none.</summary>
     private HandHold? MyTailDragOn(nint actor, bool inHand = true) {
-        var real = PairOfCopy(actor) is var r and not 0 ? r : actor;
-        var copy = PairCopyOf(real);
+        var real = companions.PairOfCopy(actor) is var r and not 0 ? r : actor;
+        var copy = companions.PairCopyOf(real);
         foreach(var h in hands)
             if(h is { Releasing: false, TailDrag: true } && (!inHand || !h.Away) && ZoneDef.All[h.Zone].Kind == ZoneKind.Tail && (h.Actor == actor || h.Actor == real || (copy != 0 && h.Actor == copy))) return h;
         return null;

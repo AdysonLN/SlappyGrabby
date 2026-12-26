@@ -23,7 +23,7 @@ internal static class LogNames {
         var h = Headless.Start();
         var remote = Headless.New("RemotePlayer", ("Uid", Wire.PalUid), ("Owner", pal.Address), ("BoundActor", other.Address));
         h.Put("remotes", Wire.PalUid, remote);
-        h.Put("npcClones", Headless.New("NpcClone", ("Clone", (nint)11), ("Pair", true), ("Original", pal.Address)));
+        h.Put("npcClones|companions.npcClones", Headless.New("NpcClone", ("Clone", (nint)11), ("Pair", true), ("Original", pal.Address)));
         h.Put("actorsShown", Headless.New("ActorOne", ("Address", (nint)12), ("Label", "Stand-in")));
         h.TestCopy = 13;
 

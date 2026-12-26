@@ -54,7 +54,7 @@ public sealed partial class Plugin {
     private (nint Who, string Name, string Off)? RpGiveTo() {
         var on = Targets?.Target?.Address ?? 0;
         if(on == 0) return null;
-        if(PairOfCopy(on) is var real and not 0) on = real;
+        if(companions.PairOfCopy(on) is var real and not 0) on = real;
         foreach(var remote in remotes.Values) {
             if(remote.Owner != on || on == 0) continue;
             var near = SelfActor() is { } me && Root(me.Address, out var here, out _, out _) && Root(on, out var there, out _, out _) && ((there - here) with { Y = 0 }).Length() <= RpNearThem && MathF.Abs(there.Y - here.Y) <= 1.6f;
