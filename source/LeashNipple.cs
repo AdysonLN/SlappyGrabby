@@ -55,7 +55,7 @@ public sealed partial class Plugin {
         if(!NippleVertices(actor, rest, out var cloud, out var left, out var right)) return false;
         var pose = Pose(actor, out _);
         if(pose == null || !Root(actor, out var at, out var turn, out var scale)) return false;
-        if(!SkinPointNow(BodyFor(actor), pose, cloud, cloud.Vertices[side == 0 ? left : right], out var model, out var normal)) return false;
+        if(!skinNow.SkinPointNow(BodyFor(actor), pose, cloud, cloud.Vertices[side == 0 ? left : right], out var model, out var normal)) return false;
         var n = SafeNormal(normal, Vector3.UnitZ);
         point = at + Vector3.Transform((model + n * (outBy ?? config.LeashNippleSkinOut)) * scale, turn);
         outWay = SafeNormal(Vector3.Transform(n, turn), Vector3.UnitZ);

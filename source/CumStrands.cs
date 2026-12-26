@@ -100,10 +100,10 @@ public sealed partial class Plugin {
             at = rootAt + Vector3.Transform(ownAt * MathF.Max(rootScale.Y, 0.01f), rootTurn);
             return true;
         }
-        if(!SkinPointNow(body, pose, cloud, cloud.Vertices[vertex], out var spot, out var facing)) return false;
+        if(!skinNow.SkinPointNow(body, pose, cloud, cloud.Vertices[vertex], out var spot, out var facing)) return false;
         var smooth = facing;
         foreach(var other in around)
-            if(other >= 0 && other < cloud.Vertices.Count && SkinPointNow(body, pose, cloud, cloud.Vertices[other], out _, out var otherFacing) && Vector3.Dot(otherFacing, facing) > 0.3f)
+            if(other >= 0 && other < cloud.Vertices.Count && skinNow.SkinPointNow(body, pose, cloud, cloud.Vertices[other], out _, out var otherFacing) && Vector3.Dot(otherFacing, facing) > 0.3f)
                 smooth += otherFacing;
         normal = SafeNormal(Vector3.Transform(SafeNormal(smooth, facing), rootTurn), Vector3.UnitY);
         at = rootAt + Vector3.Transform(spot * MathF.Max(rootScale.Y, 0.01f), rootTurn);

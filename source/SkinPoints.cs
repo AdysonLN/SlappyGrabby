@@ -105,7 +105,7 @@ public sealed partial class Plugin {
             pick.Vertex >= 0 && pick.Vertex < pickCloud.Vertices.Count) {
             var pickPose = Pose(pick.Actor, out _);
             if(pickPose != null && Root(pick.Actor, out var pickRoot, out var pickTurn, out var pickScale) &&
-                SkinPointNow(BodyFor(pick.Actor), pickPose, pickCloud, pickCloud.Vertices[pick.Vertex], out var pickAt, out _))
+                skinNow.SkinPointNow(BodyFor(pick.Actor), pickPose, pickCloud, pickCloud.Vertices[pick.Vertex], out var pickAt, out _))
                 focus.Add((pick.Actor, pick.Kind, pickRoot + Vector3.Transform(pickAt * pickScale, pickTurn)));
         }
         var actors = new List<nint> { self.Address };
@@ -859,7 +859,7 @@ public sealed partial class Plugin {
         if(Skin(actor) is not { } cloud || vertex < 0 || vertex >= cloud.Vertices.Count) return false;
         var pose = Pose(actor, out _);
         if(pose == null || !Root(actor, out var at, out var turn, out var scale)) return false;
-        if(!SkinPointNow(BodyFor(actor), pose, cloud, cloud.Vertices[vertex], out var model, out var normal)) return false;
+        if(!skinNow.SkinPointNow(BodyFor(actor), pose, cloud, cloud.Vertices[vertex], out var model, out var normal)) return false;
         var world = at + Vector3.Transform(model * scale, turn);
         if(!GameGui.WorldToScreen(world, out var screen)) return false;
         var outward = SafeNormal(normal, Vector3.UnitZ);

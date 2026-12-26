@@ -198,7 +198,7 @@ public sealed partial class Plugin {
         move = default;
         var total = 0f;
         for(var k = 0; k < v.Bones.Length; k++) {
-            if(!SkinBoneNow(body, pose, cloud, v.Bones[k], out var m)) continue;
+            if(!skinNow.SkinBoneNow(body, pose, cloud, v.Bones[k], out var m)) continue;
             move += m * v.Weights[k];
             total += v.Weights[k];
         }

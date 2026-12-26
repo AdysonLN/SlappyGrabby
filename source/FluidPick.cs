@@ -44,7 +44,7 @@ public sealed partial class Plugin {
         if(vertex < 0 || vertex >= cloud.Vertices.Count) return false;
         var pose = Pose(actor, out _);
         if(pose == null || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return false;
-        if(!SkinPointNow(BodyFor(actor), pose, cloud, cloud.Vertices[vertex], out var model, out var n)) return false;
+        if(!skinNow.SkinPointNow(BodyFor(actor), pose, cloud, cloud.Vertices[vertex], out var model, out var n)) return false;
         at = rootAt + Vector3.Transform(model * rootScale, rootTurn);
         normal = SafeNormal(Vector3.Transform(n, rootTurn), Vector3.UnitZ);
         return float.IsFinite(at.X + normal.X);

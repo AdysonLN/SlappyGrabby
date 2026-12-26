@@ -401,7 +401,7 @@ public sealed partial class Plugin {
         if(onSurface) { nearActor = pickNearWho; nearTri = pickNearTri; nearDepth = pickNearDepth; insideSeen = pickInsideSeen > 0; }
         if(!picked || vertex < 0 || Skin(actor) is not { } cloud || vertex >= cloud.Vertices.Count) return picked;
         var pose = Pose(actor, out _);
-        if(pose != null && Root(actor, out var at, out var turn, out var scale) && SkinPointNow(BodyFor(actor), pose, cloud, cloud.Vertices[vertex], out var model, out _))
+        if(pose != null && Root(actor, out var at, out var turn, out var scale) && skinNow.SkinPointNow(BodyFor(actor), pose, cloud, cloud.Vertices[vertex], out var model, out _))
             vertexWorld = at + Vector3.Transform(model * scale, turn);
         if(hit.Mesh != null && cloud.SurfacePickScratch is { } pick && pick.Mesh == hit.Mesh) {
             var corners = hit.Mesh.Tri;
@@ -515,7 +515,7 @@ public sealed partial class Plugin {
             var w = mesh.Weights[v * SurfaceMesh.Slots + k];
             if(w == 0) continue;
             int bone = mesh.Bones[v * SurfaceMesh.Slots + k];
-            if(bone >= bones || !SkinBoneNow(body, pose, cloud, bone, out var m)) continue;
+            if(bone >= bones || !skinNow.SkinBoneNow(body, pose, cloud, bone, out var m)) continue;
             sum += Vector3.Transform(rest, m) * w;
             facing += Vector3.TransformNormal(restNormal, m) * w;
             total += w;
@@ -678,7 +678,7 @@ public sealed partial class Plugin {
             else {
                 var (bone, _, radius) = mesh.Patches[p];
                 var middle = scratch.PatchAt[p];
-                if(!float.IsFinite(middle.X) || bone >= cloud.BoneNames.Count || !SkinBoneNow(body, pose, cloud, bone, out var m)) continue;
+                if(!float.IsFinite(middle.X) || bone >= cloud.BoneNames.Count || !skinNow.SkinBoneNow(body, pose, cloud, bone, out var m)) continue;
                 var grow = MathF.Max(new Vector3(m.M11, m.M12, m.M13).Length(), MathF.Max(new Vector3(m.M21, m.M22, m.M23).Length(), new Vector3(m.M31, m.M32, m.M33).Length()));
                 if(Vector3.Distance(Vector3.Transform(middle, m), spot) > radius * grow + SurfaceLandNear) continue;
                 (verts, tris) = (mesh.PatchVerts[p], mesh.PatchTris[p]);

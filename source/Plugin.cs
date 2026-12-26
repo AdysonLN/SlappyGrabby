@@ -57,7 +57,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     internal readonly Window tuningWindow;
     internal readonly CharacterStatus characterStatus;
     internal readonly Scene scene;
-    private readonly SkinNow skinNow = new();
+    private readonly SkinNow skinNow;
     private readonly RenderOrder renderOrder;
     private readonly SoundEngine sounds;
     private readonly OwnObjects ownObjects;
@@ -69,6 +69,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     public Plugin() {
         Background.Failed = (name, ex) => Log.Error(ex, $"[background] '{new OurText(name)}' failed");
         scene = new Scene(kissStances, handsPosedNow);
+        unsafe { skinNow = new SkinNow(new() { Crouched = CrouchedLately, CrouchedHung = CrouchedHung, PhoneDrawn = PhoneDrawn, PhoneHung = PhoneHungShift }); }
         renderOrder = new RenderOrder(OnRender);
         sounds = new SoundEngine(() => clock.Elapsed.TotalSeconds, new SoundClips(() => clock.Elapsed.TotalSeconds, SoundClips.ReadClip, ClipBad), AudioSessions.WhereTo,
             (what, ex) => Log.Warning($"[sound] {new OurText(what)}: {ex}"), SoundOutput.LowDelay, SoundOutput.Plain) { Last = ears.Behind };

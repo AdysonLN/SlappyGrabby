@@ -154,6 +154,8 @@
   SkinCloud
   SkinKeeper
   SkinLibrary
+  SkinMoves
+  SkinNow
   SkinVertex
   SkinWorld
   SmokeFrame

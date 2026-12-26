@@ -744,7 +744,7 @@ public sealed partial class Plugin {
         if(hold.ClickedVertex >= 0 && hold.ClickedCloud is { Done: true } on && hold.ClickedVertex < on.Vertices.Count) {
             var theirPose = Pose(hold.Actor, out _);
             if(theirPose != null && theirPose->ModelInSync != 0 && Root(hold.Actor, out var theirAt, out var theirTurn, out var theirScale) &&
-               SkinPointNow(BodyFor(hold.Actor), theirPose, on, on.Vertices[hold.ClickedVertex], out var skinAt, out _))
+               skinNow.SkinPointNow(BodyFor(hold.Actor), theirPose, on, on.Vertices[hold.ClickedVertex], out var skinAt, out _))
                 return theirAt + Vector3.Transform(skinAt * theirScale, theirTurn);
         }
         return hold.SurfaceWorld;

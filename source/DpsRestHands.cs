@@ -92,7 +92,7 @@ public sealed partial class Plugin {
         var vertices = Array.ConvertAll(spots, s => s != null ? DpsRestVertex(cloud, s) : -1);
         var placed = new Vector3[2];
         for(var k = 0; k < 2; k++)
-            if(vertices[k] >= 0 && SkinPointNow(BodyFor(partner), herPose, cloud, cloud.Vertices[vertices[k]], out var model, out _)) placed[k] = theirAt + Vector3.Transform(model * theirScale, theirTurn);
+            if(vertices[k] >= 0 && skinNow.SkinPointNow(BodyFor(partner), herPose, cloud, cloud.Vertices[vertices[k]], out var model, out _)) placed[k] = theirAt + Vector3.Transform(model * theirScale, theirTurn);
             else vertices[k] = -1;
         var shoulders = new Vector3[2];
         for(var side = 0; side < 2; side++)

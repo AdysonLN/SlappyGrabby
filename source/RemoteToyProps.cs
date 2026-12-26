@@ -325,7 +325,7 @@ public sealed partial class Plugin {
             middle = Vector3.Zero;
             var n = 0;
             foreach(var i in picked) {
-                if(i < 0 || i >= cloud.Vertices.Count || !SkinPointNow(body, pose, cloud, cloud.Vertices[i], out var p, out _)) continue;
+                if(i < 0 || i >= cloud.Vertices.Count || !skinNow.SkinPointNow(body, pose, cloud, cloud.Vertices[i], out var p, out _)) continue;
                 middle += p;
                 n++;
                 keep?.Add(p);

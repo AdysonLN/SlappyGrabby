@@ -217,7 +217,7 @@ public sealed partial class Plugin {
 
         // (its arm held, and the spot - the arm not turned yet - by where the hand is)
         bool HandLies(HandHold hold) => armHands[1 - met] is { Has: true } mine && mine.Hold == hold && Skin(actor) is { } cloud && cloud == hold.ClickedCloud &&
-            SkinPointNow(BodyFor(actor), pose, cloud, cloud.Vertices[hold.ClickedVertex], out var at, out _) && Vector3.Distance(at * rootScale, mine.Spot) < MeetNear;
+            skinNow.SkinPointNow(BodyFor(actor), pose, cloud, cloud.Vertices[hold.ClickedVertex], out var at, out _) && Vector3.Distance(at * rootScale, mine.Spot) < MeetNear;
     }
 
     /// <summary>Whether the arm this hand was on is still on its way back (posed this frame): the hold's kept till it is.</summary>
@@ -259,7 +259,7 @@ public sealed partial class Plugin {
         if(Skin(actor) is not { } cloud) return;
         var body = BodyFor(actor);
         skinNow.Forget(actor, met);
-        for(var slot = 0; slot < cloud.BoneNames.Count; slot++) if(ArmOrHandSide(cloud.BoneNames[slot]) == met) SkinBoneNow(body, pose, cloud, slot, out _);
+        for(var slot = 0; slot < cloud.BoneNames.Count; slot++) if(ArmOrHandSide(cloud.BoneNames[slot]) == met) skinNow.SkinBoneNow(body, pose, cloud, slot, out _);
     }
 
     // ---- the drag of a hand on yourself

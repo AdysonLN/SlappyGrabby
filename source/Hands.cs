@@ -2773,12 +2773,12 @@ public sealed partial class Plugin {
                         if(hold.ClickedVertex >= 0 && hold.ClickedCloud == skinCloud && hold.ClickedVertex < skinCloud.Vertices.Count) {
                             var clickPose = Pose(hold.Actor, out _);
                             var clicked = skinCloud.Vertices[hold.ClickedVertex];
-                            if(clickPose != null && SkinPointNow(BodyFor(hold.Actor), clickPose, skinCloud, clicked, out var clickedAt, out _))
+                            if(clickPose != null && skinNow.SkinPointNow(BodyFor(hold.Actor), clickPose, skinCloud, clicked, out var clickedAt, out _))
                                 landAt = clickedAt;
                             else if(def.Kind == ZoneKind.Skin) {
                                 var restOff = 0f;
                                 var fromDefault = landAt;
-                                landOk = clickPose != null && NearestReadable(BodyFor(hold.Actor), clickPose, skinCloud, clicked, out landAt, out restOff);
+                                landOk = clickPose != null && skinNow.NearestReadable(BodyFor(hold.Actor), clickPose, skinCloud, clicked, out landAt, out restOff);
                                 if(!landOk) landAt = fromDefault;
                                 if(LoggingOn && local) Log.Trace("hands", $"touch: the clicked skin point {hold.ClickedVertex} ({clicked.PartBone}, {clicked.Kind}, {clicked.Area}) can't be read now - {(landOk ? $"the nearest that can, {restOff * 100:0.0} cm from it" : "none near it either: the hand stays")}");
                             }

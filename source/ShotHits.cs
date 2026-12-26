@@ -251,7 +251,7 @@ public sealed partial class Plugin {
     /// <summary>SkinBoneNow - with a bone of another of their skeletons along with the body, and your hidden head's at its own
     /// size, as the hit had them.</summary>
     private unsafe bool OwnBoneNow(Body body, hkaPose* pose, SkinCloud cloud, int slot, out Matrix4x4 m) {
-        if(!SkinBoneNow(body, pose, cloud, slot, out m)) return false;
+        if(!skinNow.SkinBoneNow(body, pose, cloud, slot, out m)) return false;
         var from = pose;
         var index = BoneIndex(body, pose, cloud.BoneNames[slot]);
         var hung = index < 0 && CachedAnyBone(body.Actor, cloud.BoneNames[slot], out from, out index);

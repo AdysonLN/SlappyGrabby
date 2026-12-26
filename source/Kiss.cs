@@ -802,7 +802,7 @@ public sealed partial class Plugin {
         if(tPose == null || tPose->ModelInSync == 0) return;
         if(Skin(target) is not { } cloud || vertex < 0 || vertex >= cloud.Vertices.Count) return;
         if(!Root(target, out var tAt, out var tTurn, out var tScale)) return;
-        if(!SkinPointNow(BodyFor(target), tPose, cloud, cloud.Vertices[vertex], out var spot, out var normal)) return;
+        if(!skinNow.SkinPointNow(BodyFor(target), tPose, cloud, cloud.Vertices[vertex], out var spot, out var normal)) return;
         // (the spot the lips go to: glided to - slid over the skin with the middle button, or moved to another, they travel
         // there; kept against the kissed one's own body, so it goes with them)
         ByAddress.MakeRoom(kissSpots, 64, kisser);

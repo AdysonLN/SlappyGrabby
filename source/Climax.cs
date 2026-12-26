@@ -134,7 +134,7 @@ public sealed partial class Plugin {
         void Look(int index) {
             var v = cloud.Vertices[index];
             if(!CumSticksTo(cloud, v)) return;
-            if(!SkinPointNow(body, pose, cloud, v, out var p, out var n)) return;
+            if(!skinNow.SkinPointNow(body, pose, cloud, v, out var p, out var n)) return;
             var d = Apart(p, out var on);
             if(d > near || d >= best) return;
             // (coming at it from inside: no - unless it starts right at the skin: a tip pressed to it, the shot already
@@ -146,7 +146,7 @@ public sealed partial class Plugin {
             var (bone, local, radius) = patches[i];
             // (the patch's middle is kept against its bone at rest: put back at rest in the model, then moved as the bone is now)
             if(bone < 0 || bone >= cloud.BoneNames.Count || !cloud.Rest.TryGetValue(cloud.BoneNames[bone], out var rest)) continue;
-            if(!SkinBoneNow(body, pose, cloud, bone, out var m)) continue;
+            if(!skinNow.SkinBoneNow(body, pose, cloud, bone, out var m)) continue;
             var middle = Vector3.Transform(rest.At + Vector3.Transform(local, rest.Turn), m);
             // (the patch as big as its bone is now: grown with it - Customize+ on the breasts or thighs, say - else a
             // grown part's skin was left out of the look and the shots went through it)
@@ -176,11 +176,11 @@ public sealed partial class Plugin {
             at = rootAt + Vector3.Transform(ownAt * MathF.Max(rootScale.Y, 0.01f), rootTurn);
             return true;
         }
-        if(!SkinPointNow(body, pose, cloud, cloud.Vertices[p.OnVertex], out var spot, out var facing)) return false;
+        if(!skinNow.SkinPointNow(body, pose, cloud, cloud.Vertices[p.OnVertex], out var spot, out var facing)) return false;
         // (the skin's facing there: its own and the points round it together - one point's can lean off the surface)
         var smooth = facing;
         foreach(var other in p.OnAround)
-            if(other >= 0 && other < cloud.Vertices.Count && SkinPointNow(body, pose, cloud, cloud.Vertices[other], out _, out var otherFacing) && Vector3.Dot(otherFacing, facing) > 0.3f)
+            if(other >= 0 && other < cloud.Vertices.Count && skinNow.SkinPointNow(body, pose, cloud, cloud.Vertices[other], out _, out var otherFacing) && Vector3.Dot(otherFacing, facing) > 0.3f)
                 smooth += otherFacing;
         normal = SafeNormal(Vector3.Transform(SafeNormal(smooth, facing), rootTurn), Vector3.UnitY);
         at = rootAt + Vector3.Transform(spot * MathF.Max(rootScale.Y, 0.01f), rootTurn);

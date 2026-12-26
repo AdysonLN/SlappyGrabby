@@ -778,7 +778,7 @@ public sealed partial class Plugin {
         var v = cloud.Vertices[vertex];
         if(v.Area != TouchArea.Hair) return false;
         var pose = Pose(actor, out _);
-        if(pose == null || !SkinPointNow(BodyFor(actor), pose, cloud, v, out var spot, out _)) return false;
+        if(pose == null || !skinNow.SkinPointNow(BodyFor(actor), pose, cloud, v, out var spot, out _)) return false;
         var weighted = hairVertexWeights;
         weighted.Clear();
         for(var k = 0; k < v.Bones.Length && k < v.Weights.Length; k++)

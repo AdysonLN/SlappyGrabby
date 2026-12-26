@@ -97,7 +97,7 @@ public sealed partial class Plugin {
         var size = MathF.Max(scale.Y, 0.01f);
         var spot = Vector3.Transform(hold.SurfaceWorld - at, Quaternion.Inverse(turn)) / size;
         if(kind == ZoneKind.Skin && hold.ClickedCloud is { } cloud && (uint)hold.ClickedVertex < (uint)cloud.Vertices.Count && Pose(hold.Actor, out _) is var pose && pose != null &&
-           SkinPointNow(body, pose, cloud, cloud.Vertices[hold.ClickedVertex], out var there, out _)) spot = there;
+           skinNow.SkinPointNow(body, pose, cloud, cloud.Vertices[hold.ClickedVertex], out var there, out _)) spot = there;
         if(!float.IsFinite(spot.X) || !float.IsFinite(spot.Y) || !float.IsFinite(spot.Z)) return false;
         if(!ModelPoint(hold.Actor, body, "j_kubi", out var neck) || !ModelPoint(hold.Actor, body, "j_kosi", out var pelvis)) return false;
         // a hand / wrist: gloves (not the one that touches)
