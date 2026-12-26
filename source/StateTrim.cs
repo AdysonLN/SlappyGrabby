@@ -6,7 +6,7 @@ using System.Text.Json;
 
 namespace GrabbySlappy;
 
-/// <summary>Your state, still too long with all left out of it that a pair keeps as it was (Plugin.HandsState): what goes then, so that
+/// <summary>Your state, still too long with all left out of it that a pair keeps as it was (StateOut.cs): what goes then, so that
 /// your no and your letting go arrive whatever else is going on. Words are left out whole, none is changed or added (but for the lists of
 /// people you refuse, if even they are too long): to every version a word that isn't there is "off", "none" or "no". No game in here
 /// (tests/Contracts).</summary>

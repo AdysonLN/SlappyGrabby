@@ -255,12 +255,7 @@ public sealed partial class Plugin {
 
     private readonly Dictionary<string, RemotePlayer> remotes = new();
     private readonly Dictionary<string, nint> byIdent = new();
-    private string lastSentState = string.Empty;
-    private const int MaxStateLength = 7900;   // (the relay takes 8 KB at most)
-    private bool stateTooBigSaid;
-    private DateTime lastStateAt;
-    private long stateLookedAt;
-    private (HandHold?, HandHold?, bool?, bool?) stateHolding;
+    private readonly StateOut stateOut;
 
     private bool RemoteHolds(nint actor) {
         foreach(var remote in remotes.Values)
@@ -295,19 +290,90 @@ public sealed partial class Plugin {
 
     internal static string F(float v) => float.IsFinite(v) ? v.ToString("0.###", CultureInfo.InvariantCulture) : "0";   // (never "NaN": nobody could read the state)
 
-    /// <summary>Your hands as the "state" message (empty list: holding nothing).</summary>
-    private readonly StringBuilder stateText = new(4096);
-    // (without: too much for one message, what's left out of it. 1: your props - 2: how things of yours look too (your tip, your cum,
-    // plaps, being rocked, lips, how your leashes sit) - 3: jiggle, mouth and holes too. In that order, and nothing more: only what a
-    // pair's plugin, 0.1.1885's too, has something of its own for or keeps as it was. All the rest means "off", "no" or "never" by not
-    // being there: an animation or a hold would end, a refusal be taken back, what's counted be done over again. 4: your yes to hands and
-    // leashes only for those near you - HandConsent.cs. Still too long: some of that goes all the same, so your no and your letting go
-    // get out - StateTrim.cs)
-    private StringBuilder HandsState(int without = 0) {
-        rpLeftOut = without >= 1;   // (said, so they stay as they were there: RpSync.cs)
-        consentShort = without >= 4;
-        bool looks = without < 2, moves = without < 3;
-        var text = stateText.Clear().Append("{\"v\":1,\"h\":[");
+    /// <summary>Who writes your state, in the order the words have (StateOut.cs): a new one last. What a word that isn't there means to a pair, and
+    /// whether it may be left out: StateTrim.cs.</summary>
+    private StateOut MakeStateOut() => new([
+        new("hands", HandsState),
+        new("leashes", LeashesState),
+        new("carrying", CarryState),
+        new("kiss", KissState),
+        new("touch", TouchState),
+        new("hair", text => { if(config.HairOff) text.Append(",\"nh\":1"); }),   // (your hair: not to be grabbed)
+        new("grabs turn you", text => { if(!config.GrabTwist) text.Append(",\"gtw\":0"); }),   // ("gtw": "gt" is Grab Tits' too - sent after this, it was the one read)
+        new("lean", () => arms.ArmLeanState(hands)),
+        new("held hands' place", HoldNudgeState),
+        new("chain swap", HoldChainState),
+        new("pair emote", DuoPacket),
+        new("status", characterStatus.State),
+        new("animation", AnimState),
+        new("session", text => text.Append(",\"ses\":").Append(syncSession)),
+        new("reach", text => {
+            if(!config.KissCrouch) text.Append(",\"kc\":0");   // (your legs take no part in a kiss on your lips)
+            if(config.GrabCrouchOn) text.Append(",\"gc\":1");   // (you crouch and kneel to reach a grab: pairs see you do it)
+        }),
+        new("way of holding hands", text => {   // (/slappy cpose)
+            if(holdPoseStep != 0 || holdPoseAt > 0) text.Append(",\"hps\":").Append(holdPoseStep);
+            if(holdPoseAt > 0) text.Append(CultureInfo.InvariantCulture, $",\"hpa\":{holdPoseAt:0.###}");
+        }),
+        new("ways of holding hands", HoldPosesState),
+        new("lead", LeadState),
+        new("claims", text => text.Append(",\"lc\":").Append(claimCount)),
+        new("hands' consent", (text, without) => text.Append(HandConsentState(without))),
+        new("leashes' consent", (text, without) => text.Append(LeashConsentState(without))),
+        new("letting go", text => text.Append(",\"lg\":").Append(letGoCount)),
+        new("leash carried", text => { if(leashCarry) text.Append(",\"lo\":1,\"lks\":\"").Append(leashCarrySkin).Append('"'); }),
+        new("own spot", SelfSpotState),
+        new("phone", PhoneState),
+        new("sign", SignState),
+        new("elbows", FreeElbowState),
+        new("face", FaceState),
+        new("crouch", crouching.State),
+        new("dangle", () => DangleState(config)),
+        new("follow", FollowState),
+        new("undressing", UndressState),
+        new("hug", HugState),
+        new("fight", FightState),
+        new("DPS", DpsState),
+        new("remote toy", RemoteToyState),
+        new("toybox", ToyboxState),
+        new("props", (text, without) => text.Append(RpState(without))),
+        new("tipsiness", TipsyState),
+        new("passing out", PassOutState),
+        new("leans", LeanState),
+        new("stance", StanceState),
+        new("legs", LegsState),
+        new("jiggle", () => JiggleState(config), StateOut.Moves),
+        new("react", () => ReactState(config), StateOut.Looks),
+        new("plaps", () => Plaps.State(config), StateOut.Looks),
+        new("knot", () => KnotState(config)),
+        new("tip", () => TipState(config), StateOut.Looks),
+        new("cage", CageState),
+        new("moans", () => Voices.State(config)),
+        new("faces", () => FaceMoodState(config)),
+        new("idle face", IdleFaceState),
+        new("DPS speed", () => dpsSpeeds.State(config)),
+        new("rates", RateState),
+        new("climax", ClimaxSyncState),
+        new("cum style", () => CumStyleState(config), StateOut.Looks),
+        new("penis mode", PenisModeState),
+        new("soft", () => PenisSoftState(config)),
+        new("soft spacing", SoftSpacingState),
+        new("lips", () => LipsState(config), StateOut.Looks),
+        new("cleaning", CleanSyncState),
+        new("cum kept", KeptSyncSaysState),
+    ], json => sync?.Send(json), StateStamp, KeptSyncState, RpTellSome);
+
+    /// <summary>The moment it's sent, for whoever plays along with it.</summary>
+    private string StateStamp() => (duoState is { Preview: null } && config.Enabled ? FormattableString.Invariant($",\"duoSent\":{DuoNow}") : string.Empty) + AnimStamp();
+
+    private void SendHands() {
+        if(sync == null || syncUid.Length == 0) return;
+        if(stateOut.Send((hands[0], hands[1], hands[0]?.Releasing, hands[1]?.Releasing)) && config.Enabled) TraceDuoSent();
+    }
+
+    /// <summary>What your hands hold (empty: nothing).</summary>
+    private void HandsState(StringBuilder text) {
+        text.Append(",\"h\":[");
         var self = Objects.LocalPlayer;
         var first = true;
         if(self != null && !Client.IsGPosing)
@@ -363,6 +429,11 @@ public sealed partial class Plugin {
                 text.Append('}');
             }
         text.Append(']');
+    }
+
+    /// <summary>The leashes you hold, and how they sit.</summary>
+    private void LeashesState(StringBuilder text, int without) {
+        var looks = without < StateOut.Looks;
         if(leashLines.Count > 0) {
             text.Append(",\"ll\":[");
             var firstLine = true;
@@ -402,24 +473,6 @@ public sealed partial class Plugin {
             if(yankCount > 0 && yankTo != 0 && IdentOf(yankTo) is { Length: > 0 } yanked)
                 text.Append(",\"yk\":").Append(yankCount).Append(",\"ykt\":\"").Append(yanked).Append('"');
         }
-        text.Append(CarryState());
-        text.Append(KissState());
-        text.Append(TouchState());
-        if(config.HairOff) text.Append(",\"nh\":1");
-        if(!config.GrabTwist) text.Append(",\"gtw\":0");   // ("gtw": "gt" is Grab Tits' too - sent after this, it was the one read)
-        text.Append(arms.ArmLeanState(hands));
-        text.Append(HoldNudgeState());
-        text.Append(HoldChainState());   // (your hair: not to be grabbed)
-        text.Append(DuoPacket());
-        text.Append(characterStatus.State());
-        text.Append(AnimState());
-        text.Append(",\"ses\":").Append(syncSession);
-        if(!config.KissCrouch) text.Append(",\"kc\":0");   // (your legs take no part in a kiss on your lips)
-        if(config.GrabCrouchOn) text.Append(",\"gc\":1");   // (you crouch and kneel to reach a grab: pairs see you do it)
-        if(holdPoseStep != 0 || holdPoseAt > 0) text.Append(",\"hps\":").Append(holdPoseStep);
-        if(holdPoseAt > 0) text.Append(FormattableString.Invariant($",\"hpa\":{holdPoseAt:0.###}"));
-        text.Append(HoldPosesState());   // (which way of holding hands: /slappy cpose)
-        return text.Append(LeadState()).Append(",\"lc\":").Append(claimCount).Append(HandConsentState()).Append(LeashConsentState()).Append(",\"lg\":").Append(letGoCount).Append(leashCarry ? $",\"lo\":1,\"lks\":\"{leashCarrySkin}\"" : string.Empty).Append(SelfSpotState()).Append(PhoneState()).Append(SignState()).Append(FreeElbowState()).Append(FaceState()).Append(crouching.State()).Append(DangleState(config)).Append(FollowState()).Append(UndressState()).Append(HugState()).Append(FightState()).Append(DpsState()).Append(RemoteToyState()).Append(ToyboxState()).Append(RpState()).Append(TipsyState()).Append(PassOutState()).Append(LeanState()).Append(StanceState()).Append(LegsState()).Append(moves ? JiggleState(config) : string.Empty).Append(looks ? ReactState(config) + Plaps.State(config) : string.Empty).Append(KnotState(config)).Append(looks ? TipState(config) : string.Empty).Append(CageState()).Append(Voices.State(config)).Append(FaceMoodState(config)).Append(IdleFaceState()).Append(dpsSpeeds.State(config)).Append(RateState()).Append(ClimaxSyncState()).Append(looks ? CumStyleState(config) : string.Empty).Append(PenisModeState()).Append(PenisSoftState(config)).Append(SoftSpacingState()).Append(looks ? LipsState(config) : string.Empty).Append(CleanSyncState()).Append(KeptSyncSaysState()).Append('}');
     }
 
     /// <summary>A hand on a lock of hair: how far along it ("g"), which lock ("hb": its tip bone) and where the held spot
@@ -453,72 +506,6 @@ public sealed partial class Plugin {
         if(!LooseBase(actor, zone, out var baseAt, out var baseTurn)) return false;
         model = baseAt + Vector3.Transform(onBase, baseTurn);
         return true;
-    }
-
-    private bool rpLeftOut;
-    private int rpLeftOutSaid;   // (as much of it as was said to be left out: HandsState)
-    /// <summary>How long it is on its way (UTF-8: what the relay counts) - not how many characters.</summary>
-    internal static int StateBytes(StringBuilder text) {
-        var bytes = 0;
-        foreach(var part in text.GetChunks()) bytes += Encoding.UTF8.GetByteCount(part.Span);
-        return bytes;
-    }
-    /// <summary>A number that's none, anywhere in it: nobody could read any of it. (Only as a value: a name may have those letters in it.)</summary>
-    internal static void StateNumbers(StringBuilder text) {
-        foreach(var before in StateBefore) foreach(var none in StateNone) text.Replace(before + none, before + "0");
-    }
-    private static readonly string[] StateBefore = { ",", "[", ":" }, StateNone = { "NaN", "-Infinity", "Infinity" };
-
-    private void SendHands() {
-        if(sync == null || syncUid.Length == 0) return;
-        // at most ~10 a second (the last one always goes: it's built and sent once the wait is over)
-        if((DateTime.UtcNow - lastStateAt).TotalSeconds < 0.1) return;
-        // (put together to see if anything's new: some 30 times a second, not every frame - it's most of the garbage there is with nothing
-        // going on. A hand that takes hold, lets go or slaps: at once)
-        var holding = (hands[0], hands[1], hands[0]?.Releasing, hands[1]?.Releasing);
-        if(holding == stateHolding && Environment.TickCount64 - stateLookedAt is >= 0 and < 30) return;
-        (stateHolding, stateLookedAt) = (holding, Environment.TickCount64);
-        var built = HandsState();
-        StateNumbers(built);
-        var size = StateBytes(built);
-        // (more than there's room for: some of it left out, before nothing goes at all)
-        var without = 0;
-        while(size > MaxStateLength - 60 && without < 4) {
-            built = HandsState(++without);
-            StateNumbers(built);
-            size = StateBytes(built);
-        }
-        // (still: the longest of the rest, never what you refuse or let go of)
-        List<string>? gone = null;
-        if(size > MaxStateLength - 60) {
-            without = 5;
-            built = new StringBuilder(StateTrim.Fit(built.ToString(), MaxStateLength - 60, gone = new()));
-            size = StateBytes(built);
-        }
-        if(without > rpLeftOutSaid) Log.Warning($"[sync] too much at once: your props{(without < 2 ? "" : without < 3 ? " and how things of yours look" : without < 4 ? ", how things of yours look and your jiggle" : ", how things of yours look, your jiggle and your yes to who's further off")} aren't sent for now{(gone == null ? "" : ", nor the longest of the rest: ")}{new OurText(gone == null ? "" : string.Join(", ", gone))}, the rest is");
-        if(without == 0 || without > rpLeftOutSaid) rpLeftOutSaid = without;
-        // (a page of the cum on you, if one's due and there's room for it beside the rest: it goes even with nothing else
-        // changed - CumKeepSync.cs)
-        // Timestamp only outgoing snapshots, never the state used for change detection.
-        var stamp = duoState is { Preview: null } && config.Enabled
-            ? FormattableString.Invariant($",\"duoSent\":{DuoNow}") : string.Empty;
-        stamp += AnimStamp();
-        var room = MaxStateLength - size - stamp.Length;
-        var page = room >= 0 ? KeptSyncState(room) : string.Empty;
-        // (what you've put down, a few at a time, in what's left of it: RpTold.cs)
-        if(room > page.Length) page += RpTellSome(room - page.Length);
-        // (the same as last sent - as good as every frame: told by looking, not made a string first)
-        if(page.Length == 0 && built.Equals(lastSentState.AsSpan())) return;
-        if(room < 0) {
-            if(!stateTooBigSaid) { stateTooBigSaid = true; Log.Warning($"[sync] what you hold is too much to send ({size + stamp.Length} bytes) - not sent"); }
-            return;
-        }
-        stateTooBigSaid = false;
-        var state = built.ToString();
-        lastStateAt = DateTime.UtcNow;
-        lastSentState = state;
-        sync.Send("{\"t\":\"state\",\"d\":" + (page.Length + stamp.Length > 0 ? state[..^1] + stamp + page + "}" : state) + "}");
-        if (stamp.Length > 0) TraceDuoSent();
     }
 
     // ------------------------------------------------------------------ theirs

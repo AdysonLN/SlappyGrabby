@@ -37,6 +37,6 @@ internal static class OwnActor {
         Is("one that's no actor any more has agreed", h.Call("LeashAcceptedBy", actor.Address), false);
         check("your leash goes on your own actors, and nobody's told", wrong, "so it does");
 
-        string Said() => h.Call("HandsState", 0)!.ToString()!;
+        string Said() => h.Call("stateOut.Write", 0)!.ToString()!;
     }
 }

@@ -57,14 +57,13 @@ public sealed partial class Plugin {
     private bool HandsAgreedWith(nint actor) => RemoteFor(actor) is { } remote && HandsAgreed(remote);
 
     // (far too many people about for all of it to fit into one message: only what's about those right by you - or nothing went at all, a no neither)
-    private bool consentShort;
     // (whoever has you on their leash: always - not said, it would come off you)
-    private bool ConsentSaid(RemotePlayer remote) => !consentShort || (Objects.LocalPlayer is { } self && remote.LeashLines.Exists(l => l.Actor == self.Address)) || (SelfActor() is { } me && Root(me.Address, out var here, out _, out _) && Root(remote.Owner, out var there, out _, out _) && Vector3.DistanceSquared(here, there) < 64);
+    private bool ConsentSaid(RemotePlayer remote, int without) => without < StateOut.FarYes || (Objects.LocalPlayer is { } self && remote.LeashLines.Exists(l => l.Actor == self.Address)) || (SelfActor() is { } me && Root(me.Address, out var here, out _, out _) && Root(remote.Owner, out var there, out _, out _) && Vector3.DistanceSquared(here, there) < 64);
 
     /// <summary>Added to your hands' state: who you accept, who you just denied (pairs around only - it's kept short).</summary>
-    private string HandConsentState() {
+    private string HandConsentState(int without) {
         var text = new StringBuilder();
-        var accepted = remotes.Values.Where(r => r.Owner != 0 && IAcceptHands(r.Uid) && ConsentSaid(r)).Select(r => r.Uid).ToList();
+        var accepted = remotes.Values.Where(r => r.Owner != 0 && IAcceptHands(r.Uid) && ConsentSaid(r, without)).Select(r => r.Uid).ToList();
         // (your whitelisted pairs here - the ones who get this; not being in it is unticking. Not the rest: who else you
         // whitelisted isn't theirs to know)
         var zone = lastHere.Length > 0 && Objects.LocalPlayer is { } me ? $"{me.CurrentWorld.RowId}:{Client.TerritoryType}" : string.Empty;

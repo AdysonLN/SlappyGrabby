@@ -724,8 +724,8 @@ public sealed partial class Plugin {
     // ---------------------------------------------------------------- the UI
 
     /// <summary>(UI, with what you hold) the page of yours that's due now - nothing while it rests, or with no
-    /// <paramref name="room"/> for it beside what you hold (tried again a moment later). Not in HandsState: a page isn't a
-    /// change of what you hold (SendHands).</summary>
+    /// <paramref name="room"/> for it beside what you hold (tried again a moment later). Not one of the state's writers: a page isn't a
+    /// change of what you hold (StateOut.cs).</summary>
     private string KeptSyncState(int room) {
         // (someone new near you - a pair here now, as the pairs list has it: round again - the one who just came has none of it)
         var near = new HashSet<string>();

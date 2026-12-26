@@ -156,7 +156,7 @@ public sealed partial class Plugin {
                 // (somewhere new: the server forgets what you'd sent for the old place - sent again, after this, so the
                 // pairs here have it without waiting for something of yours to change)
                 // (and with the 30 s repeat too: a zone change the server didn't take then takes now - and needs it again)
-                lastSentState = string.Empty;
+                stateOut.Again();
             }
         }
     }
@@ -289,7 +289,8 @@ public sealed partial class Plugin {
 
     private void ResetSyncSession() {
         syncUid = string.Empty;
-        lastHere = lastSentState = string.Empty;
+        lastHere = string.Empty;
+        stateOut.Again();
         syncSession = NewSyncSession();
         syncPeers.Clear();
         directWaiting.Clear();

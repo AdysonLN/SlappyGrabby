@@ -17,16 +17,16 @@ public sealed partial class Plugin {
     /// <summary>One of a pair's, as they said.</summary>
     internal readonly record struct RpSaid(int Number, string Type, int Side, float Fill, bool Lit, bool Fizzy, int Doing, int Said, int Target, Vector3 Liquid, Vector3 At, float Yaw, SignEditData Edit, int Pose, float Life, float Lips, float Strength, bool Ice, int Pace, bool Held, bool Uncapped, int Touched, int Host, string Key, string Drink);
 
-    private string RpState() => RpStateOfMine() + RpSharingSays() + RpAskFor();
+    private string RpState(int without) => RpStateOfMine(without) + RpSharingSays() + RpAskFor();
 
-    private string RpStateOfMine() {
+    private string RpStateOfMine(int without) {
         rpTelling.Clear();
         if(SelfActor() is not { } me || rpScene is not { } scene ) return string.Empty;
         // (GPose: they're held by you as you stand there, not by the copy)
         var mine = me.Address;
         if(Client.IsGPosing && Objects.LocalPlayer is { } real && !rpItems.Values.Any(i => i.P.Owner == mine)) mine = real.Address;
         if(!rpItems.Values.Any(i => i.P.Owner == mine && !i.Test)) return string.Empty;
-        if(rpLeftOut) return ",\"rpk\":1";
+        if(without >= StateOut.Props) return ",\"rpk\":1";   // (said, so they stay as they were there)
         return RpTellAll(scene, mine);
     }
 

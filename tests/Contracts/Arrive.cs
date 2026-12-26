@@ -77,8 +77,8 @@ internal static class Arrive {
         foreach(var word in new[] { "h", "hn", "ln", "lg", "lc", "nh", "ses", "cx", "cc", "anim", "animNo", "rpp" }.Concat(Look).Concat(Moves)) if(!all.Contains(word)) wrong.Add($"\"{word}\" isn't said to begin with");
         // (as long as it is with nothing in the animation: the rest is how much fits)
         var h = Sent(0).By;
-        var plain = Encoding.UTF8.GetByteCount(((StringBuilder)h.Call("HandsState", 0)!).ToString());
-        int Without(int what) => plain - Encoding.UTF8.GetByteCount(((StringBuilder)h.Call("HandsState", what)!).ToString());
+        var plain = Encoding.UTF8.GetByteCount(((StringBuilder)h.Call("stateOut.Write", 0)!).ToString());
+        int Without(int what) => plain - Encoding.UTF8.GetByteCount(((StringBuilder)h.Call("stateOut.Write", what)!).ToString());
         int props = Without(1), looks = Without(2), moves = Without(3);
         if(!(0 < props && props < looks && looks < moves)) wrong.Add($"left out {props}, {looks}, {moves} bytes");
         foreach(var (what, length, gone) in new (string, int, string[])[] {
@@ -95,7 +95,7 @@ internal static class Arrive {
         }
         // (one that fits is what it was before anything could be left out: word for word what's put together, the moment of sending beside it)
         var (fits, _, by) = Sent(Most - plain);
-        Is(wrong, "one that fits, to the byte", Regex.Replace(fits, ",\"(duoSent|animSent)\":[\\d.]+", ""), "{\"t\":\"state\",\"d\":" + by.Call("HandsState", 0) + "}");
+        Is(wrong, "one that fits, to the byte", Regex.Replace(fits, ",\"(duoSent|animSent)\":[\\d.]+", ""), "{\"t\":\"state\",\"d\":" + by.Call("stateOut.Write", 0) + "}");
         // (more than even that: the animation goes too, the rest is there - and it's said, once)
         var said = new List<string>();
         var (least, bytesLeft, too) = Sent(9000);
@@ -106,9 +106,11 @@ internal static class Arrive {
         Headless.Answer("IPluginLog.Warning", args => { said.Add(string.Join(" | ", args.OfType<string>())); return null; });
         var logging = Headless.PluginType.GetField("LoggingOn", Headless.Any)!;
         logging.SetValue(null, true);
-        too["rpLeftOutSaid"] = 0;
+        var writes = too.Its("stateOut");
+        Headless.Set(writes, "leftOutSaid", 0);
         for(var i = 0; i < 3; i++) {
-            (too["lastStateAt"], too["stateLookedAt"]) = (DateTime.MinValue, 0L);
+            Headless.Set(writes, "sentAt", DateTime.MinValue);
+            Headless.Set(writes, "lookedAt", 0L);
             // (nothing new: not sent again)
             Is(wrong, "far too much, again", Wire.Sent(too, "SendHands"), "");
         }
@@ -125,7 +127,7 @@ internal static class Arrive {
         // (and across the pieces it's put together in)
         var text = new StringBuilder(16);
         for(var i = 0; i < 500; i++) text.Append("a\u00e9\u624b");
-        Is(wrong, "its bytes", h.Call("StateBytes", text), 3000);
+        Is(wrong, "its bytes", h.Call("stateOut.Bytes", text), 3000);
         check("how long it is is counted in bytes", wrong, $"{wide.Length} characters, {much} bytes");
     }
 
@@ -169,7 +171,7 @@ internal static class Arrive {
         wrong = new();
         var (_, _, h) = Sent(0);
         for(var i = 0; i < 700; i++) h.Put("handsDenied", $"INVENTED{i:0000}", DateTime.UtcNow.AddHours(1));
-        (h["lastStateAt"], h["stateLookedAt"], h["lastSentState"]) = (DateTime.MinValue, 0L, "");
+        foreach(var (name, value) in new (string, object)[] { ("sentAt", DateTime.MinValue), ("lookedAt", 0L), ("sent", "") }) Headless.Set(h.Its("stateOut"), name, value);
         var sent = Wire.Sent(h, "SendHands");
         if(sent.Length == 0) wrong.Add("nothing sent");
         else {

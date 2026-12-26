@@ -203,6 +203,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         signsWindow = new SignsWindow(this);
         windows.AddWindow(signsWindow);
         characterStatus = new CharacterStatus(mainConfig, remotes, RemoteFor, HiddenForClone);
+        stateOut = MakeStateOut();
         windows.AddWindow(characterStatus.Window = new StatusWindow(this, mainConfig, characterStatus));
         windows.AddWindow(rpWindow = new RpPropsWindow(this));
         QuickBarStart();

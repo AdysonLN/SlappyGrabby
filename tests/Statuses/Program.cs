@@ -126,7 +126,7 @@ internal static class Built {
         return true;
     }
     private static void Write(params Plate[] plates) { foreach(var w in writers.ToArray()) w(StandIn.Make<INamePlateUpdateContext>(), plates); }
-    private static string Said(Headless h) => h.Call("HandsState", 0)!.ToString()!;
+    private static string Said(Headless h) => h.Call("stateOut.Write", 0)!.ToString()!;
 
     private static void Hear(Headless h, string state) {
         using var message = JsonDocument.Parse($"{{\"t\":\"state\",\"d\":{state}}}");

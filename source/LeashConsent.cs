@@ -118,7 +118,7 @@ public sealed partial class Plugin {
     private bool WalkAgreedWith(nint actor) => RemoteFor(actor) is { } remote && WalkAgreed(remote);
 
     /// <summary>Added to your state: whose leashes you accept, whose you just denied (pairs around only).</summary>
-    private string LeashConsentState() {
+    private string LeashConsentState(int without) {
         var text = new StringBuilder();
         // (what they have on you: a leash or a balloon's string - nothing: whether a leash would be taken)
         var mine = MyIdent();
@@ -126,7 +126,7 @@ public sealed partial class Plugin {
             var onMe = r.WantedLeashes.Where(w => mine.Length > 0 && w.To == mine).ToList();
             return onMe.Count > 0 ? onMe.Any(w => IAcceptLeash(r.Uid, w)) : IAcceptLeash(r.Uid, false);
         }
-        var accepted = remotes.Values.Where(r => r.Owner != 0 && Accepts(r) && ConsentSaid(r)).Select(r => r.Uid).ToList();
+        var accepted = remotes.Values.Where(r => r.Owner != 0 && Accepts(r) && ConsentSaid(r, without)).Select(r => r.Uid).ToList();
         var now = DateTime.UtcNow;
         var denied = leashDenied.Where(d => d.Value > now).Select(d => d.Key).ToList();
         if(accepted.Count > 0) text.Append(",\"lk\":[").Append(string.Join(',', accepted.Select(u => $"\"{u}\""))).Append(']');

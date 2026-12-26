@@ -640,6 +640,7 @@
   IpcFields
   PluginTip
   SharpFonts
+  StateOut
   StateTrim
   StatusLine
   StatusWindow
