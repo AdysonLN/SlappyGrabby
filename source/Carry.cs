@@ -127,8 +127,8 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
     }
 
     /// <summary>(LeadWalk.cs) The ones you carry: led - their own characters keep round you.</summary>
-    internal void CarryLed(HashSet<nint> holding) {
-        foreach(var c in carries) if(c.On && Presence.Has(c.Target)) holding.Add(people.LedKey(c.Target));
+    internal void AddWalkHolds(List<WalkHold> held) {
+        foreach(var c in carries) if(c.On && Presence.Has(c.Target)) held.Add(new(c.Target, WalkHold.Kind.Carry, c.Slot));
     }
 
     /// <summary>(LeadWalk.cs) Which place round you this led one has, carried by you (-1: not carried).</summary>

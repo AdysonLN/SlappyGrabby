@@ -636,6 +636,7 @@
   Voices
   VoiceTakes
   Walker
+  WalkHold
   WalkOrder
   WalkPace
   WantedHold

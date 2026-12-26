@@ -39,9 +39,9 @@ internal sealed partial class Leading {
 
     /// <summary>A hand of yours dragging someone else by the tail once you walk off: in your hand now, and their tail drawn -
     /// or they're dragged by it already (a copy of them, its skin not read yet).</summary>
-    internal bool TailLeadHold(HandHold? h, nint self) =>
-        h is { Releasing: false, Away: false, TailDrag: true } && ZoneDef.All[h.Zone].Kind == ZoneKind.Tail && h.Actor != self &&
-        ((led.TryGetValue(h.Actor, out var one) && one.ByTail) || HasTailMesh(h.Actor));
+    internal bool TailLeadHold(HandHold? h, nint self) => h != null && Holds.TailInHand(h, self) && TailReady(h.Actor);
+
+    private bool TailReady(nint who) => (led.TryGetValue(who, out var one) && one.ByTail) || HasTailMesh(who);
 
     /// <summary>This pair's hand drags you by the tail - sent as a drag ("td"), not a plain hold (<paramref name="inHand"/>:
     /// in their hand now - not out of reach for now).</summary>

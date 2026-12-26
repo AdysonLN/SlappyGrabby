@@ -17,6 +17,11 @@ using static GrabbySlappy.HoldPoses;
 
 namespace GrabbySlappy;
 
+// One per hold, in the order they were taken into account. A carry's side is its slot round you.
+internal readonly record struct WalkHold(nint Who, WalkHold.Kind How, int Side, bool CanLead = true) {
+    internal enum Kind { Hand, Tail, Leash, Carry }
+}
+
 // Walking hand in hand.
 //  - Yours: while you hold someone's hand (anyone: a player, an NPC) and slow-walk, on your screen they come along -
 //    drawn beside you where they were (a draw offset: their real spot doesn't change), facing your way, walking.
@@ -165,11 +170,15 @@ internal sealed partial class Leading(Settings config, Holds holds, HoldPoses ho
         var lead = UpdateSelfMovement(self, dt);
         var present = ReleaseGone(self);
         LetGoOnMounts(self.Address);
-        var (holding, following) = HeldAndFollowing(self);
+        using var lent = Spare.List(out List<WalkHold> held);
+        holds.AddWalkHolds(self.Address, held);
+        leashes.AddWalkHolds(held);
+        carrying.AddWalkHolds(held);
+        var (holding, following) = HeldAndFollowing(self, held);
         var tailLed = new HashSet<nint>();
         foreach(var who in holding) LeadOne(self, who, lead, tailLed);
         tailLedNow = tailLed;
-        KeepLeashedApart(self, holding, dt);
+        KeepLeashedApart(self, holding, held, dt);
         ReleaseUnheld(holding, following);
         BreakIfStuck(dt);
         RetakeHands();
@@ -228,21 +237,15 @@ internal sealed partial class Leading(Settings config, Holds holds, HoldPoses ho
         return present;
     }
 
-    private (HashSet<nint> Holding, HashSet<nint> Following) HeldAndFollowing(IPlayerCharacter self) {
+    private (HashSet<nint> Holding, HashSet<nint> Following) HeldAndFollowing(IPlayerCharacter self, List<WalkHold> held) {
         var holding = new HashSet<nint>();
-        foreach(var h in hands)
-            if(h is { Releasing: false } && ZoneDef.All[h.Zone].Kind == ZoneKind.Hand && h.Actor != self.Address) holding.Add(h.Actor);
-        foreach(var p in holds.Parked) if(p != null && p.Actor != self.Address) holding.Add(p.Actor);   // (a hand put aside for a grab: still walking together)
-        // (dragging someone by the tail - TailDrag.cs, never a plain hold on it: along behind you once you walk off - not
-        // started on someone whose tail isn't drawn)
-        // (out of reach for now: not - nobody's snapped back to you by a hand that isn't on them; each dragging the other:
-        // nobody's dragged)
-        foreach(var h in hands)
-            if(TailLeadHold(h, self.Address) && !(people.RemoteFor(h!.Actor) is { } tailPair && DragsMyTail(tailPair, self.Address))) holding.Add(h.Actor);
-        // (free mode: nobody on a leash is led - they go their own way, as you do)
-        foreach(var line in leashLines) if(!leashes.FreeFor(line) && !IsCompanion(line.Actor)) holding.Add(LedKey(line.Actor));   // (a minion on the leash goes its own way)
-        // (the pair you carry: at your feet, wherever you go - Carry.cs)
-        carrying.CarryLed(holding);
+        foreach(var hold in held) {
+            if(!hold.CanLead) continue;
+            // (no tail drawn yet, or each dragging the other: nobody's dragged)
+            if(hold.How == WalkHold.Kind.Tail && (!TailReady(hold.Who) ||
+               (people.RemoteFor(hold.Who) is { } tailPair && DragsMyTail(tailPair, self.Address)))) continue;
+            holding.Add(hold.How is WalkHold.Kind.Leash or WalkHold.Kind.Carry ? LedKey(hold.Who) : hold.Who);
+        }
         // a synced pair: led by you only while you lead (whoever pressed a movement key last - LeadSwap.cs) - following
         // them, they're placed by what they send; and one who holds your hand is led by you too, while you lead
         // (a pair: walking hand in hand only once it's agreed - HandConsent.cs)
@@ -645,13 +648,16 @@ internal sealed partial class Leading(Settings config, Holds holds, HoldPoses ho
         }
     }
 
-    private void KeepLeashedApart(IPlayerCharacter self, HashSet<nint> holding, float dt) {
+    private void KeepLeashedApart(IPlayerCharacter self, HashSet<nint> holding, List<WalkHold> held, float dt) {
         // the ones on your leashes: apart from each other - each pair pushed apart, half each (a while to settle, not
         // snapped - two in the very same spot go their own leash's way)
-        if(leashLines.Count > 1) {
+        if(leashes.Count > 1) {
             var on = new List<(LedOne L, int Side)>();
-            foreach(var line in leashLines)
-                if(led.TryGetValue(LedKey(line.Actor), out var leashedOne) && holding.Contains(LedKey(line.Actor))) on.Add((leashedOne, line.Side));
+            foreach(var hold in held) {
+                if(hold.How != WalkHold.Kind.Leash) continue;
+                var who = LedKey(hold.Who);
+                if(led.TryGetValue(who, out var leashedOne) && holding.Contains(who)) on.Add((leashedOne, hold.Side));
+            }
             var leftWay = Vector3.Transform(Vector3.UnitX, Quaternion.CreateFromAxisAngle(Vector3.UnitY, self.Rotation));
             var keep = config.LeashKeepApart;
             for(var round = 0; round < 2; round++)

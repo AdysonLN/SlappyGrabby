@@ -494,6 +494,14 @@ internal sealed partial class Leashes(Settings config, Companions companions, Ca
     internal bool FreeFor(LeashLine? line) => LeashFree && line is not { Balloon: true };
     internal bool FrontFor(LeashLine? line) => LeashFront && line is not { Balloon: true };   // (free: nobody's walked, pulled or slowed - and it stays on however far apart you get)
 
+    internal int Count => leashLines.Count;
+
+    internal void AddWalkHolds(List<WalkHold> held) {
+        // A free leash or a minion goes its own way, but still counts for spacing if led by another hold.
+        foreach(var line in leashLines)
+            held.Add(new(line.Actor, WalkHold.Kind.Leash, line.Side, !FreeFor(line) && !IsCompanion(line.Actor)));
+    }
+
     /// <summary>Which way from you that spot is (flat, unit) - you at this facing.</summary>
     internal Vector3 LeashSpotWay(float rotation, int side, int slot, bool balloon = false) {
         var yaw = Quaternion.CreateFromAxisAngle(Vector3.UnitY, rotation);

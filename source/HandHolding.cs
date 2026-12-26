@@ -154,6 +154,22 @@ internal sealed partial class Leading {
 }
 
 internal sealed partial class Holds {
+    // (a plain hold on a tail drags nobody, nor does a hand out of reach for now)
+    internal static bool TailInHand(HandHold h, nint self) =>
+        h is { Releasing: false, Away: false, TailDrag: true } && ZoneDef.All[h.Zone].Kind == ZoneKind.Tail && h.Actor != self;
+
+    internal void AddWalkHolds(nint self, List<WalkHold> held) {
+        var hands = ActingNow.Hands;
+        foreach(var h in hands)
+            if(h is { Releasing: false } && ZoneDef.All[h.Zone].Kind == ZoneKind.Hand && h.Actor != self)
+                held.Add(new(h.Actor, WalkHold.Kind.Hand, h.Side));
+        // (a hand put aside for a grab: still walking together)
+        foreach(var p in parkedHands)
+            if(p != null && p.Actor != self) held.Add(new(p.Actor, WalkHold.Kind.Hand, p.Side));
+        foreach(var h in hands)
+            if(h != null && TailInHand(h, self)) held.Add(new(h.Actor, WalkHold.Kind.Tail, h.Side));
+    }
+
     /// <summary>One holding both the other's hands (yours, or a pair's): they face each other.</summary>
     internal bool HoldsBoth(nint holder, nint held) {
         static bool Both(Holds.Slots set, nint held) =>
