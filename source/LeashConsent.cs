@@ -13,12 +13,6 @@ namespace GrabbySlappy;
 // screen (nor anyone else's), and you don't walk with it. Not both ways: you whitelisting them doesn't let you leash
 // them. Each side sends whose leashes it accepts ("lk") and whose it just denied ("ln").
 public sealed partial class Plugin {
-    /// <summary>How a holder's leashes sit (their Dev-window tuning) - sent with their leashes, so everyone draws them
-    /// the same as on the holder's screen.</summary>
-    internal readonly record struct LeashTune(float NippleOut, float CrotchOut, float CrotchDown, float RingAlong, float RingSize, float MinionOut, float Size);
-
-    private static readonly LeashTune DefaultTune = new(0.006f, 0.03f, 0f, 0.12f, 1f, 0.003f, 1.5f);
-
     private LeashTune MyTune => new(config.LeashNippleSkinOut, config.LeashCrotchOut, config.LeashCrotchDown, config.LeashRingAlong, config.LeashRingSize, config.LeashMinionOut, config.LeashSize);
 
     /// <summary>The tuning of whoever holds this leash: yours, a pair's (as they sent it), or the defaults.</summary>

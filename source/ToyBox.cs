@@ -1389,7 +1389,7 @@ public sealed partial class Plugin {
             // (breasts: anywhere on them - off each one's surface, and round the nipple)
             for(var side = 0; side < 2; side++) {
                 var near = BreastGap(actor, side, head, out var gap) ? Near(gap, WandBreastArea) : 0f;
-                if(NipplePoint(actor, side, out var nipple, out _)) near = MathF.Max(near, Near(Vector3.Distance(head, nipple), WandBreastArea));
+                if(leashPoints.NipplePoint(actor, side, out var nipple, out _)) near = MathF.Max(near, Near(Vector3.Distance(head, nipple), WandBreastArea));
                 if(near > 0.05f) toyTakenSeen[(actor, ToySpotBreasts)] = now;
                 most = MathF.Max(most, near);
             }

@@ -118,6 +118,7 @@
   BoneMath
   BoneShape
   BoneSpring
+  CreatureSkins
   DrawnBone
   DrawnNow
   FaceFitted
@@ -359,6 +360,8 @@
   Lean
   Leaning
   LeanMath
+  LeashPoints
+  LeashTune
   LineUps
   LiveLook
   LookMaterials
@@ -831,6 +834,7 @@ plain data, read once from a file or a model and then only asked:
   ZoneDef
 plain data, what is known of a skeleton, a body or a skin (docs/refactor/architecture.md, rule 15):
   Body
+  CreatureSkins.CreatureCloud
   KeptSkin
   Measured
   MeasuredOutfit

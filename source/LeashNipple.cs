@@ -25,49 +25,13 @@ public sealed partial class Plugin {
         return null;
     }
 
-    /// <summary>The skin points a clamp spot is on: the left breast's nearest to it, and its mirror on the right.</summary>
-    private bool NippleVertices(nint actor, Vector3 rest, out SkinCloud cloud, out int left, out int right) {
-        left = right = -1;
-        cloud = null!;
-        RequestSkin(actor);
-        if(Skin(actor) is not { } c) return false;
-        cloud = c;
-        var key = (actor, rest, Clamps: true);
-        if(spotVertexCache.TryGetValue(key, out var known) && known.Cloud == c) {
-            left = known.Index; right = known.Mirror;
-            return left >= 0 && right >= 0;
-        }
-        var best = float.MaxValue;
-        foreach(var v in c.Vertices) {
-            if(v.Kind != ZoneKind.Breasts || !v.PartBone.EndsWith("_l", StringComparison.Ordinal)) continue;
-            var d = Vector3.DistanceSquared(v.Rest, rest);
-            if(d < best) { best = d; left = v.Index; }
-        }
-        right = left >= 0 ? MirroredVertex(c, left) : -1;
-        RememberSpot(key, c, left, right);
-        return left >= 0 && right >= 0;
-    }
-
-    /// <summary>A clamp's place now (world: 0 left, 1 right) on its spot on the skin, a little out of it, and its way out.</summary>
-    private unsafe bool NippleSpotNow(nint actor, Vector3 rest, int side, out Vector3 point, out Vector3 outWay, float? outBy = null) {
-        point = outWay = default;
-        if(!NippleVertices(actor, rest, out var cloud, out var left, out var right)) return false;
-        var pose = Pose(actor, out _);
-        if(pose == null || !Root(actor, out var at, out var turn, out var scale)) return false;
-        if(!skinNow.SkinPointNow(BodyFor(actor), pose, cloud, cloud.Vertices[side == 0 ? left : right], out var model, out var normal)) return false;
-        var n = SafeNormal(normal, Vector3.UnitZ);
-        point = at + Vector3.Transform((model + n * (outBy ?? config.LeashNippleSkinOut)) * scale, turn);
-        outWay = SafeNormal(Vector3.Transform(n, turn), Vector3.UnitZ);
-        return float.IsFinite(point.X);
-    }
-
     /// <summary>A clamp's place: on its picked spot if it has one, else on the breast's tip (its bones).</summary>
     private bool NippleEnd(nint holder, nint leashed, int side, out Vector3 point, out Vector3 outWay) {
         var line = LeashLineFor(holder, leashed);
         var more = line?.NippleOut ?? 0;   // (this one's own: Ctrl + the wheel over their breasts)
-        if(line?.NippleRest is { } rest && NippleSpotNow(leashed, rest, side, out point, out outWay, TuneFor(holder).NippleOut + more)) return true;
+        if(line?.NippleRest is { } rest && leashPoints.NippleSpotNow(leashed, rest, side, out point, out outWay, TuneFor(holder).NippleOut + more)) return true;
         // (nudged - these, or all of that holder's: still off the breast's front, where that was done)
-        if(!NipplePoint(leashed, side, out point, out outWay, front: more != 0 || MathF.Abs(TuneFor(holder).NippleOut - DefaultTune.NippleOut) > 0.0001f)) return false;
+        if(!leashPoints.NipplePoint(leashed, side, out point, out outWay, front: more != 0 || MathF.Abs(TuneFor(holder).NippleOut - DefaultTune.NippleOut) > 0.0001f)) return false;
         point += outWay * more;
         return true;
     }
@@ -87,7 +51,7 @@ public sealed partial class Plugin {
         var ctrl = io.KeyCtrl || (GetAsyncKeyState(0x11) & 0x8000) != 0;
         // (let go, Ctrl up, or the leash gone: the clamps stay where they were put)
         if(nippleDragging != null && (!down || !ctrl || !lines.Contains(nippleDragging))) {
-            if(lines.Contains(nippleDragging) && nippleDragging.NippleRest is { } placed && NippleSpotNow(nippleDragging.Actor, placed, 0, out var clampAt, out _))
+            if(lines.Contains(nippleDragging) && nippleDragging.NippleRest is { } placed && leashPoints.NippleSpotNow(nippleDragging.Actor, placed, 0, out var clampAt, out _))
                 soundPlayer.Play("clip_click", clampAt, 0.6f, 0.75f);
             Log.Information($"[leash] nipple clamps placed on {Who(nippleDragging.Actor)}");
             nippleDragging = null;
@@ -159,7 +123,7 @@ public sealed partial class Plugin {
         var draw = ImGui.GetForegroundDrawList();
         var r = 4.5f * UiScale;
         for(var side = 0; side < 2; side++) {
-            if(!NippleSpotNow(hit.Actor, rest, side, out var spot, out _, 0f) || !GameGui.WorldToScreen(spot, out var onScreen)) continue;
+            if(!leashPoints.NippleSpotNow(hit.Actor, rest, side, out var spot, out _, 0f) || !GameGui.WorldToScreen(spot, out var onScreen)) continue;
             var mine = hit.V.PartBone.EndsWith(side == 0 ? "_l" : "_r", StringComparison.Ordinal);
             draw.AddCircleFilled(onScreen, mine ? r : r * 0.8f, mine ? 0xE0FFFFFF : 0x90FFFFFF);
             draw.AddCircle(onScreen, mine ? r : r * 0.8f, 0xC0000000, 16, 1.5f);

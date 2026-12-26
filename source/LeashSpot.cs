@@ -13,55 +13,9 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     private readonly List<(Vector3 Model, Vector3 Normal, ZoneKind Kind)> spotScratch = new();
     private readonly List<SkinVertex> spotWhich = new();
-    // A player's or a minion's skin: indices last only as long as that very cloud. Clamps search just the left breast,
-    // so even at the same spot they can have a different vertex from a plain clip.
-    private readonly Dictionary<(nint Actor, Vector3 Spot, bool Clamps), (object Cloud, int Index, int Mirror, long Added)> spotVertexCache =
-        ByAddress.Map<(nint Actor, Vector3 Spot, bool Clamps), (object Cloud, int Index, int Mirror, long Added)>(k => k.Actor);
     private LeashLine? spotDragging;
     private bool spotMouseWas;
     private bool spotWheelHover;   // (this frame: Ctrl over one whose clip has a spot of its own - the wheel's the clip's)
-    private const float LeashSpotSkinOut = 0.004f;   // (a hair out of the skin as it comes)
-
-    private void RememberSpot((nint Actor, Vector3 Spot, bool Clamps) key, object cloud, int index, int mirror = -1) {
-        // Dragging a clip fills this quickly. Drop the oldest spot, so the others need no fresh search.
-        if(spotVertexCache.Count >= 64 && !spotVertexCache.ContainsKey(key)) {
-            var oldest = key;
-            var first = long.MaxValue;
-            foreach(var (where, entry) in spotVertexCache)
-                if(entry.Added < first) { first = entry.Added; oldest = where; }
-            spotVertexCache.Remove(oldest);
-        }
-        spotVertexCache[key] = (cloud, index, mirror, System.Diagnostics.Stopwatch.GetTimestamp());
-    }
-
-    /// <summary>A leash's own spot on a player (world, a hair out of their skin - and as much further as set) and the
-    /// way out there.</summary>
-    private unsafe bool LeashSpotNow(nint actor, Vector3 rest, float outBy, out Vector3 point, out Vector3 outWay) {
-        point = outWay = default;
-        RequestSkin(actor);
-        if(Skin(actor) is not { } cloud || cloud.Vertices.Count == 0) return false;
-        var key = (actor, rest, Clamps: false);
-        int index;
-        if(spotVertexCache.TryGetValue(key, out var known) && known.Cloud == cloud) index = known.Index;
-        else {
-            index = -1;
-            var bestDistance = float.MaxValue;
-            for(var i = 0; i < cloud.Vertices.Count; i++) {
-                if(cloud.Vertices[i].Kind == ZoneKind.Hand) continue;
-                var d = Vector3.DistanceSquared(cloud.Vertices[i].Rest, rest);
-                if(d < bestDistance) { bestDistance = d; index = i; }
-            }
-            RememberSpot(key, cloud, index);
-        }
-        if(index < 0) return false;
-        var pose = Pose(actor, out _);
-        if(pose == null || !Root(actor, out var at, out var turn, out var scale)) return false;
-        if(!skinNow.SkinPointNow(BodyFor(actor), pose, cloud, cloud.Vertices[index], out var model, out var normal)) return false;
-        var n = SafeNormal(normal, Vector3.UnitZ);
-        point = at + Vector3.Transform((model + n * (LeashSpotSkinOut + outBy)) * scale, turn);
-        outWay = SafeNormal(Vector3.Transform(n, turn), Vector3.UnitZ);
-        return float.IsFinite(point.X + point.Y + point.Z);
-    }
 
     /// <summary>Ctrl over a player on your leash: the dot on their skin under the mouse - a click / drag puts the clip
     /// there; the wheel (once it has a spot of its own) moves it out of the skin / in closer. True: the mouse is this's.</summary>
@@ -78,7 +32,7 @@ public sealed partial class Plugin {
         var ctrl = io.KeyCtrl || (GetAsyncKeyState(0x11) & 0x8000) != 0;
         // (let go, Ctrl up, or the leash gone: the clip stays where it was put)
         if(spotDragging != null && (!down || !ctrl || !lines.Contains(spotDragging))) {
-            if(lines.Contains(spotDragging) && spotDragging.SpotRest is { } placed && LeashSpotNow(spotDragging.Actor, placed, spotDragging.SpotOut, out var clipAt, out _))
+            if(lines.Contains(spotDragging) && spotDragging.SpotRest is { } placed && leashPoints.LeashSpotNow(spotDragging.Actor, placed, spotDragging.SpotOut, out var clipAt, out _))
                 soundPlayer.Play("clip_click", clipAt, 0.6f, 0.75f);
             spotDragging = null;
             return down;   // (the button still down: not a grab starting under it)

@@ -175,9 +175,9 @@ internal static class Program {
 
         // ---- their skeleton and what they're drawn with
         Case("the skin of a minion that has just gone: not read again", h => {
-            var (skins, was) = ((IDictionary)h.Get("creatureSkins")!, Headless.New("SkinLibrary+CreatureCloud", ("Signature", "what it was drawn with"), ("Done", true), ("CheckedAt", -10_000L)));
+            var (skins, was) = ((IDictionary)h.Get("creatures.creatureSkins")!, Headless.New("CreatureSkins+CreatureCloud", ("Signature", "what it was drawn with"), ("Done", true), ("CheckedAt", -10_000L)));
             skins[Gone] = was;
-            h.Call("RequestCreatureSkin", Gone);
+            h.Call("creatures.RequestCreatureSkin", Gone);
             return skins[Gone] == was;
         });
         Case("whoever asks for a bone, the race or the models of somebody gone: none, and nothing noted for the next one there", h => {

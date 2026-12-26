@@ -1,12 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using GameObjectStruct = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
 
 namespace GrabbySlappy;
 
 // A minion's skin: their models aren't people's, so they're read on their own - the bones and the skin as they are,
 // nothing human about them.
-internal static unsafe partial class SkinLibrary {
+internal sealed unsafe class CreatureSkins {
     internal sealed class CreatureCloud {
         public readonly Dictionary<string, (Vector3 At, Quaternion Turn, Vector3 Scale)> Rest = new();
         public readonly List<string> Bones = new();
@@ -17,15 +18,88 @@ internal static unsafe partial class SkinLibrary {
     }
 
     // Only the frame uses the map. The worker gets the cloud and sets Done once its points are there.
-    private static readonly Dictionary<nint, CreatureCloud> creatureSkins = ByAddress.Map<CreatureCloud>();
+    private readonly Dictionary<nint, CreatureCloud> creatureSkins = ByAddress.Map<CreatureCloud>();
+    private readonly Dictionary<nint, Body> creatureBodies = ByAddress.Map<Body>();
 
-    internal static CreatureCloud? CreatureSkin(nint actor) {
+    internal static unsafe bool IsCompanion(nint actor) {
+        var obj = ObjectAt(actor);   // (a leash can still be on a minion the game took away)
+        return obj != null && obj->ObjectKind == FFXIVClientStructs.FFXIV.Client.Game.Object.ObjectKind.Companion;
+    }
+
+    /// <summary>This minion is yours (out with you).</summary>
+    internal static unsafe bool MyMinion(nint self, nint minion) {
+        var me = (FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)self;
+        var it = (FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)minion;
+        var id = ((GameObjectStruct*)self)->EntityId;
+        return (nint)me->CompanionData.CompanionObject == minion || it->CompanionOwnerId == id || ((GameObjectStruct*)minion)->OwnerId == id;
+    }
+
+    private Body CreatureBody(nint actor) {
+        if(!creatureBodies.TryGetValue(actor, out var body)) {
+            ByAddress.MakeRoom(creatureBodies, 32, actor);
+            creatureBodies[actor] = body = new Body { Actor = actor };
+        }
+        return body;
+    }
+
+    /// <summary>A minion's skin now (world), every point - or only <paramref name="only"/>.</summary>
+    internal unsafe bool CreaturePointsNow(nint actor, CreatureCloud cloud, List<(Vector3 World, Vector3 Normal, int Index)> output, int only = -1) {
+        output.Clear();
+        var pose = MinionPose(actor, out var skeleton);
+        if(pose == null || skeleton == null || !cloud.Done) return false;
+        var rootAt = (Vector3)skeleton->Transform.Position;
+        var rootTurn = skeleton->Transform.Rotation;
+        var rootScale = (Vector3)skeleton->Transform.Scale;
+        var body = CreatureBody(actor);
+        var count = cloud.Bones.Count;
+        var ok = new bool[count];
+        var spin = new Quaternion[count];
+        var curAt = new Vector3[count];
+        var curTurn = new Quaternion[count];
+        var restAt = new Vector3[count];
+        var restUndo = new Quaternion[count];
+        var grow = new Vector3[count];
+        for(var b = 0; b < count; b++) {
+            var name = cloud.Bones[b];
+            var index = BoneIndex(body, pose, name);
+            if(index < 0 || !cloud.Rest.TryGetValue(name, out var rest) || !PeekModel(pose, index, out var t)) continue;
+            ok[b] = true;
+            curAt[b] = ToVector(t.Translation);
+            curTurn[b] = new Quaternion(t.Rotation.X, t.Rotation.Y, t.Rotation.Z, t.Rotation.W);
+            var scale = ToVector(t.Scale);
+            grow[b] = new Vector3(scale.X / MathF.Max(rest.Scale.X, 1e-4f), scale.Y / MathF.Max(rest.Scale.Y, 1e-4f), scale.Z / MathF.Max(rest.Scale.Z, 1e-4f));
+            restAt[b] = rest.At;
+            restUndo[b] = Quaternion.Inverse(rest.Turn);
+            spin[b] = Quaternion.Normalize(curTurn[b] * restUndo[b]);
+        }
+        void One(int i) {
+            var (restPos, normal, bones, weights) = cloud.Points[i];
+            Vector3 sum = Vector3.Zero, facing = Vector3.Zero;
+            var total = 0f;
+            for(var k = 0; k < bones.Length; k++) {
+                var b = bones[k];
+                if(!ok[b]) continue;
+                var local = Vector3.Transform(restPos - restAt[b], restUndo[b]);
+                sum += (curAt[b] + Vector3.Transform(local * grow[b], curTurn[b])) * weights[k];
+                facing += Vector3.Transform(normal, spin[b]) * weights[k];
+                total += weights[k];
+            }
+            if(total <= 0.01f) return;
+            var model = sum / total;
+            output.Add((rootAt + Vector3.Transform(model * rootScale, rootTurn), SafeNormal(Vector3.Transform(facing, rootTurn), Vector3.UnitY), i));
+        }
+        if(only >= 0) { if(only < cloud.Points.Count) One(only); }
+        else for(var i = 0; i < cloud.Points.Count; i++) One(i);
+        return output.Count > 0;
+    }
+
+    internal CreatureCloud? CreatureSkin(nint actor) {
         RequestCreatureSkin(actor);
         return creatureSkins.TryGetValue(actor, out var cloud) && cloud.Done ? cloud : null;
     }
 
     /// <summary>A minion's skin read (once, in the background - again if its model changes).</summary>
-    private static unsafe void RequestCreatureSkin(nint actor) {
+    private unsafe void RequestCreatureSkin(nint actor) {
         if(!Presence.Has(actor)) return;   // (gone since: what it's drawn with isn't there to be read)
         var now = Environment.TickCount64;
         if(creatureSkins.TryGetValue(actor, out var old) && (!old.Done || now - old.CheckedAt < 1000) || Worn(actor) is not { } worn) return;

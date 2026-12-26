@@ -353,7 +353,7 @@ public sealed partial class Plugin {
         foreach(var line in leashLines) {
             if(!ObjectAlive(line.Actor) || !TorsoLine(line.Actor, out var chest, out var hips, out _)) continue;
             if(!GameGui.WorldToScreen(hips, out var hipsOnScreen)) continue;
-            var top = CollarPoint(line.Actor, out var neck, out _) ? neck : chest;
+            var top = leashPoints.CollarPoint(line.Actor, out var neck, out _) ? neck : chest;
             if(!GameGui.WorldToScreen(top, out var topOnScreen)) continue;
             var d = DistanceToSegment(mouse, hipsOnScreen, topOnScreen);
             if(d < reach && d < best) { best = d; hit = line; }
@@ -866,7 +866,7 @@ public sealed partial class Plugin {
             if(Horizontal(obj.Position - self.Position).Length() > config.LeashReach) continue;   // (only someone close enough to reach)
             // anywhere on them: over their body (its bones, as thick as the body / the limbs are) - or round the throat
             var distance = BodyUnderMouse(obj.Address, mouse) * bestStart;
-            if(CollarPoint(obj.Address, out var throat, out _) && GameGui.WorldToScreen(throat, out var onScreen))
+            if(leashPoints.CollarPoint(obj.Address, out var throat, out _) && GameGui.WorldToScreen(throat, out var onScreen))
                 distance = MathF.Min(distance, Vector2.Distance(onScreen, mouse));
             if(distance < bestDistance) { bestDistance = distance; best = obj.Address; }
         }
@@ -885,37 +885,6 @@ public sealed partial class Plugin {
             Vector2.Distance(crotchOn, mouse) < 45f * UiScale ? best : 0;
         StartLeashReach(best);
         return true;   // (the click is the leash's - not a grab)
-    }
-
-    // (the body's bones, two by two, and how thick round them it is: the torso / head, the arms, the legs)
-    private static readonly (string A, string B, float Thick)[] BodyBones = {
-        ("j_kao", "j_kubi", 0.13f), ("j_kubi", "j_sebo_c", 0.12f), ("j_sebo_c", "j_sebo_b", 0.17f), ("j_sebo_b", "j_sebo_a", 0.16f),
-        ("j_sebo_a", "j_kosi", 0.17f), ("j_kosi", "j_asi_a_l", 0.15f), ("j_kosi", "j_asi_a_r", 0.15f),
-        ("j_asi_a_l", "j_asi_b_l", 0.09f), ("j_asi_b_l", "j_asi_c_l", 0.07f), ("j_asi_c_l", "j_asi_d_l", 0.06f),
-        ("j_asi_a_r", "j_asi_b_r", 0.09f), ("j_asi_b_r", "j_asi_c_r", 0.07f), ("j_asi_c_r", "j_asi_d_r", 0.06f),
-        ("j_sebo_c", "j_ude_a_l", 0.07f), ("j_ude_a_l", "j_ude_b_l", 0.06f), ("j_ude_b_l", "j_te_l", 0.05f),
-        ("j_sebo_c", "j_ude_a_r", 0.07f), ("j_ude_a_r", "j_ude_b_r", 0.06f), ("j_ude_b_r", "j_te_r", 0.05f),
-    };
-
-    /// <summary>How far the mouse is from someone's body on screen, in body thicknesses (under 1: on them).</summary>
-    private unsafe float BodyUnderMouse(nint actor, Vector2 mouse) {
-        var pose = Pose(actor, out _);
-        if(pose == null || !Root(actor, out var rootAt, out var rootTurn, out var rootScale) || !CameraPosition(out var camera)) return float.MaxValue;
-        var body = HandBody(actor);
-        var best = float.MaxValue;
-        foreach(var (a, b, thick) in BodyBones) {
-            if(!Read(pose, BoneIndex(body, pose, a), out var am, out _) || !Read(pose, BoneIndex(body, pose, b), out var bm, out _)) continue;
-            var aw = rootAt + Vector3.Transform(am * rootScale, rootTurn);
-            var bw = rootAt + Vector3.Transform(bm * rootScale, rootTurn);
-            if(!GameGui.WorldToScreen(aw, out var asn) || !GameGui.WorldToScreen(bw, out var bsn)) continue;
-            // (how thick that is on screen: the middle, and a point that far off it across the view)
-            var mid = (aw + bw) / 2;
-            var across = SafeNormal(Vector3.Cross(Vector3.UnitY, mid - camera), Vector3.UnitX) * thick * rootScale.Y;
-            if(!GameGui.WorldToScreen(mid, out var midOn) || !GameGui.WorldToScreen(mid + across, out var sideOn)) continue;
-            var pixels = MathF.Max(Vector2.Distance(midOn, sideOn), 6f);
-            best = MathF.Min(best, DistanceToSegment(mouse, asn, bsn) / pixels);
-        }
-        return best;
     }
 
     private void SayIfNoLeashMinion(nint holder, nint leashed) {
@@ -1260,7 +1229,7 @@ public sealed partial class Plugin {
             collarFacing = Vector3.Transform(Vector3.UnitZ, Quaternion.CreateFromAxisAngle(Vector3.UnitY, ((GameObjectStruct*)holder)->Rotation));
             foreach(var e in topo.Ends) { endAt[e] = collar; endFacing[e] = collarFacing; }
         } else if(type == "plug") {
-            if(!PlugPoint(leashed, out collar, out var outWay, out var leftWay)) return;
+            if(!leashPoints.PlugPoint(leashed, out collar, out var outWay, out var leftWay)) return;
             collarFacing = outWay;
             endAt[0] = collar;
             endFacing[0] = outWay;
@@ -1294,11 +1263,11 @@ public sealed partial class Plugin {
         } else {
             // (clipped to the crotch - the chastity cage: there; else the throat)
             var leashedLine = LeashLineFor(holder, leashed);
-            if(leashedLine is { MinionRest: { } minionSpot }) { if(!MinionSpotNow(leashed, minionSpot, out collar, out collarFacing, TuneFor(holder))) return; }   // (a minion: its spot)
+            if(leashedLine is { MinionRest: { } minionSpot }) { if(!leashPoints.MinionSpotNow(leashed, minionSpot, out collar, out collarFacing, TuneFor(holder))) return; }   // (a minion: its spot)
             // (a spot of its own on their skin: there - if their skin's read; else where it'd be without one)
-            else if(leashedLine is { SpotRest: { } ownSpot } && LeashSpotNow(leashed, ownSpot, leashedLine.SpotOut, out collar, out collarFacing)) { }
+            else if(leashedLine is { SpotRest: { } ownSpot } && leashPoints.LeashSpotNow(leashed, ownSpot, leashedLine.SpotOut, out collar, out collarFacing)) { }
             else if(leashedLine is { Crotch: true }) { if(!CrotchPoint(leashed, out collar, out collarFacing, TuneFor(holder))) return; }
-            else if(!CollarPoint(leashed, out collar, out collarFacing, ref rope.RingWay, grip)) return;
+            else if(!leashPoints.CollarPoint(leashed, out collar, out collarFacing, ref rope.RingWay, grip)) return;
             endAt[0] = collar;
             endFacing[0] = collarFacing;
         }
@@ -1607,168 +1576,11 @@ public sealed partial class Plugin {
     }
 
     private bool PickedClip(nint actor, out Vector3 point) =>
-        ClipSpot(actor, TypePart(leashCarrySkin), out point, MyTune, crotchPicked == actor,
+        leashPoints.ClipSpot(actor, TypePart(leashCarrySkin), out point, MyTune, crotchPicked == actor,
             minionPicked is { } minion && minion.Actor == actor ? minion.Spot : null,
             nipplePicked is { } nipple && nipple.Actor == actor ? nipple.Spot : null);
 
-    /// <summary>Where the clip hand reaches to put a leash of this type on (world): the throat; the breasts, between the
-    /// nipples; the plug's place; their wrists (behind their back, held out).</summary>
-    private bool ClipSpot(nint actor, string type, out Vector3 point, LeashTune tune, bool crotch, Vector3? minion, Vector3? nipple) {
-        point = default;
-        if(crotch && CrotchPoint(actor, out point, out _, tune)) return true;
-        if(minion is { } onMinion && MinionSpotNow(actor, onMinion, out point, out _, tune)) return true;
-        switch(type) {
-            case "cockring":
-                if(!ShaftRing(actor, out point, out _, tune)) break;
-                return true;
-            case "nipple":
-                // (the spot picked for the clamps - or the tips)
-                if(nipple is { } picked && NippleSpotNow(actor, picked, 0, out var pl, out _, tune.NippleOut) &&
-                   NippleSpotNow(actor, picked, 1, out var pr, out _, tune.NippleOut)) { point = (pl + pr) / 2; return true; }
-                if(!NipplePoint(actor, 0, out var l, out _) || !NipplePoint(actor, 1, out var r, out _)) break;
-                point = (l + r) / 2;
-                return true;
-            case "plug":
-                if(!PlugPoint(actor, out point, out _, out _)) break;
-                return true;
-            case "cuffs":
-                if(!WristPoint(actor, 0, out var lw, out _) || !WristPoint(actor, 1, out var rw, out _)) break;
-                point = (lw + rw) / 2;
-                return true;
-        }
-        return CollarPoint(actor, out point, out _);
-    }
-
     private nint crotchPicked;   // (clipping a throat leash on: clicked on their crotch - it goes there)
-
-    /// <summary>The body's front (model space: out of the belly), its up, and the point between the hips' tops.</summary>
-    private unsafe bool HipFrame(nint actor, hkaPose* pose, out Vector3 between, out Vector3 front, out Vector3 up) {
-        between = front = up = default;
-        var body = HandBody(actor);
-        if(!Read(pose, BoneIndex(body, pose, "j_asi_a_l"), out var l, out _) || !Read(pose, BoneIndex(body, pose, "j_asi_a_r"), out var r, out _) ||
-           !Read(pose, BoneIndex(body, pose, "j_kosi"), out var hips, out _)) return false;
-        var left = SafeNormal(l - r, Vector3.UnitX);
-        up = SafeNormal(hips - (l + r) / 2, Vector3.UnitY);
-        front = SafeNormal(Vector3.Cross(up, left), Vector3.UnitZ);   // (model: up x left = front)
-        if(Vector3.Dot(front, Vector3.UnitZ) < 0) front = -front;
-        between = (l + r) / 2;
-        return true;
-    }
-
-    /// <summary>A chain (penis bones) as it shows: from its first bone to its last (false: not there, or folded away to
-    /// nothing - the other one shows).</summary>
-    private unsafe bool ShowingChain(nint actor, hkaPose* pose, string[] bones, out Vector3 start, out Vector3 end) {
-        start = end = default;
-        var body = HandBody(actor);
-        if(!Read(pose, BoneIndex(body, pose, bones[0]), out start, out _)) return false;
-        var found = false;
-        for(var i = bones.Length - 1; i > 0 && !found; i--) found = Read(pose, BoneIndex(body, pose, bones[i]), out end, out _);
-        return found && Vector3.Distance(start, end) > 0.015f;
-    }
-
-    internal static readonly string[] ErectBones = { "iv_ochinko_a", "iv_ochinko_b", "iv_ochinko_c", "iv_ochinko_d", "iv_ochinko_e", "iv_ochinko_f" };
-    internal static readonly string[] FlaccidBones = { "iv_funyachin_phy_a", "iv_funyachin_phy_b", "iv_funyachin_phy_c", "iv_funyachin_phy_d" };
-
-    /// <summary>The crotch, for a leash clipped there (world) - the chastity cage: the flaccid penis's base (its bone)
-    /// if it has one, else between the hips - out in front by / down by the settings; and the way out (front).</summary>
-    private unsafe bool CrotchPoint(nint actor, out Vector3 point, out Vector3 outWay, LeashTune tune) {
-        point = outWay = default;
-        var pose = Pose(actor, out _);
-        if(pose == null || !Root(actor, out var rootAt, out var rootTurn, out var rootScale) || !HipFrame(actor, pose, out var between, out var front, out var up)) return false;
-        var body = HandBody(actor);
-        var at = Read(pose, BoneIndex(body, pose, FlaccidBones[0]), out var base0, out _) ? base0 : between - up * 0.04f;
-        var local = at + front * tune.CrotchOut - up * tune.CrotchDown;
-        point = rootAt + Vector3.Transform(local * rootScale, rootTurn);
-        outWay = Vector3.Normalize(Vector3.Transform(front, rootTurn));
-        return float.IsFinite(point.X);
-    }
-
-    /// <summary>Where the penis ring goes (world) - on the erect shaft, a little way along from its base (or the flaccid
-    /// one, or the crotch) - and the way along the shaft there. With the usual tuning a leash goes in the measured
-    /// middle (MeasuredParts.cs). The toy remote asks for the bones alone.</summary>
-    private unsafe bool ShaftRing(nint actor, out Vector3 point, out Vector3 shaft, LeashTune tune, bool measured = true) {
-        point = shaft = default;
-        var pose = Pose(actor, out _);
-        if(pose == null || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return false;
-        Vector3 local, way;
-        var erect = ShowingChain(actor, pose, ErectBones, out var a, out var b);
-        if(erect || ShowingChain(actor, pose, FlaccidBones, out a, out b)) {
-            if(measured && MathF.Abs(tune.RingAlong - DefaultTune.RingAlong) < 0.0001f && MeasuredShaftRing(actor, tune.RingAlong, !erect, out point, out shaft, out _)) return true;
-            way = Vector3.Normalize(b - a);
-            local = a + (b - a) * Math.Clamp(tune.RingAlong, 0f, 1f);
-        } else {
-            if(!HipFrame(actor, pose, out var between, out var front, out var up)) return false;
-            way = SafeNormal(front - up, Vector3.UnitZ);
-            local = between - up * 0.04f + front * tune.CrotchOut;
-        }
-        point = rootAt + Vector3.Transform(local * rootScale, rootTurn);
-        shaft = Vector3.Normalize(Vector3.Transform(way, rootTurn));
-        return float.IsFinite(point.X);
-    }
-
-    /// <summary>Where the plug sits (world), the way out of the body there, and the body's left. (Measured: in the butthole, the
-    /// way its canal runs - MeasuredSpots.cs. Not one that's been <paramref name="moved"/> by hand, nor with its place tuned: that's
-    /// from the hip joints.)</summary>
-    private unsafe bool PlugPoint(nint actor, out Vector3 point, out Vector3 outWay, out Vector3 leftWay, bool moved = false) {
-        point = outWay = leftWay = default;
-        var pose = Pose(actor, out _);
-        if(pose == null || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return false;
-        var body = HandBody(actor);
-        if(!Read(pose, BoneIndex(body, pose, "j_asi_a_l"), out var l, out _) || !Read(pose, BoneIndex(body, pose, "j_asi_a_r"), out var r, out _) ||
-           !Read(pose, BoneIndex(body, pose, "j_kosi"), out var hips, out _)) return false;
-        var left = SafeNormal(l - r, Vector3.UnitX);
-        var up = SafeNormal(hips - (l + r) / 2, Vector3.UnitY);
-        // (model: up x left = back. Not turned to the model's back: lying on a side, the hips face the other way round)
-        var back = SafeNormal(Vector3.Cross(up, left), -Vector3.UnitZ);
-        var local = (l + r) / 2 + back * config.LeashPlugBack - up * config.LeashPlugDown;
-        var inWay = SafeNormal(-back + up * config.LeashPlugTilt, Vector3.UnitZ);
-        point = rootAt + Vector3.Transform(local * rootScale, rootTurn);
-        outWay = Vector3.Normalize(Vector3.Transform(-inWay, rootTurn));
-        leftWay = Vector3.Normalize(Vector3.Transform(left, rootTurn));
-        if(!moved && config is { LeashPlugBack: 0.07f, LeashPlugDown: 0.04f, LeashPlugTilt: 0.4f } && measuredSpots.Plug(actor, out var opening, out var canal)) {
-            point = opening;
-            if(canal != default) {
-                outWay = -canal;
-                leftWay = SafeNormal(leftWay - outWay * Vector3.Dot(leftWay, outWay), leftWay);   // (square to it)
-            }
-        }
-        return float.IsFinite(point.X);
-    }
-
-    /// <summary>A nipple (world: 0 left, 1 right) - the breast's tip bone if there is one, a little out on from it - and
-    /// the way out there. (Measured: the nipple on the skin instead, or with <paramref name="front"/> the breast's front there - MeasuredParts.cs.)</summary>
-    private unsafe bool NipplePoint(nint actor, int side, out Vector3 point, out Vector3 outWay, bool front = false) {
-        if(MeasuredNipple(actor, side, config.LeashNippleSkinOut, out point, out outWay, front)) return true;
-        point = outWay = default;
-        var pose = Pose(actor, out _);
-        if(pose == null || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return false;
-        var body = HandBody(actor);
-        var s = SideName[side];
-        if(!Read(pose, BoneIndex(body, pose, $"j_mune_{s}"), out var baseAt, out _)) return false;
-        var way = Vector3.UnitZ;
-        var tipAt = baseAt;
-        if(Read(pose, BoneIndex(body, pose, $"iv_c_mune_{s}"), out var tip, out _)) { tipAt = tip; way = SafeNormal(tip - baseAt, Vector3.UnitZ); }
-        if(Vector3.Dot(way, Vector3.UnitZ) < 0.2f) way = SafeNormal(way + Vector3.UnitZ, Vector3.UnitZ);
-        var hasTip = tipAt != baseAt;
-        var local = tipAt + way * (config.LeashNippleOut + (hasTip ? 0 : 0.06f)) - Vector3.UnitY * config.LeashNippleDown;
-        point = rootAt + Vector3.Transform(local * rootScale, rootTurn);
-        outWay = Vector3.Normalize(Vector3.Transform(way, rootTurn));
-        return float.IsFinite(point.X);
-    }
-
-    /// <summary>A wrist (world: 0 left, 1 right) and the way along the forearm to it.</summary>
-    private unsafe bool WristPoint(nint actor, int side, out Vector3 point, out Vector3 along) {
-        point = along = default;
-        var pose = Pose(actor, out _);
-        if(pose == null || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return false;
-        var body = HandBody(actor);
-        var s = SideName[side];
-        if(!Read(pose, BoneIndex(body, pose, $"j_te_{s}"), out var wrist, out _) || !Read(pose, BoneIndex(body, pose, $"j_ude_b_{s}"), out var elbow, out _)) return false;
-        var way = SafeNormal(wrist - elbow, -Vector3.UnitY);
-        point = rootAt + Vector3.Transform((wrist - way * 0.01f) * rootScale, rootTurn);
-        along = Vector3.Normalize(Vector3.Transform(way, rootTurn));
-        return float.IsFinite(point.X);
-    }
 
     /// <summary>Carrying the leash: upper arms down at the sides, forearms straight out in front (elbows at 90), the
     /// hands closed - blended with the animation by <paramref name="weight"/>. <paramref name="done"/>: eased right out -
@@ -1955,33 +1767,6 @@ public sealed partial class Plugin {
         NoteLowered(actor, touched);   // (the phone's turn takes them along - not puts them back)
     }
 
-    /// <summary>The leashed one's chest and hips (world) - the chain kept round them.</summary>
-    private unsafe bool TorsoLine(nint actor, out Vector3 chest, out Vector3 hips, out float scale) {
-        chest = hips = default; scale = 1;
-        var pose = Pose(actor, out _);
-        if(pose == null || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return false;
-        var body = HandBody(actor);
-        if(!Read(pose, BoneIndex(body, pose, "j_sebo_c"), out var c, out _) || !Read(pose, BoneIndex(body, pose, "j_kosi"), out var h, out _)) return false;
-        chest = rootAt + Vector3.Transform(c * rootScale, rootTurn);
-        hips = rootAt + Vector3.Transform(h * rootScale, rootTurn);
-        scale = rootScale.Y;
-        return true;
-    }
-
-    /// <summary>A point pushed out of the round shape round the line a-b (radius r), if it's inside. Past a (the chest's
-    /// end - the neck, the head above it) the shape carries straight on, as far again: there a point's pushed out
-    /// sideways, level - not up over a rounded top, which sent a chain clipped at the throat (and its clip) up into the
-    /// chin as it was kept further off the chest.</summary>
-    internal static Vector3 OutOfBody(Vector3 p, Vector3 a, Vector3 b, float r, Vector3 outward) {
-        var ab = b - a;
-        var t = ab.LengthSquared() > 1e-8f ? Math.Clamp(Vector3.Dot(p - a, ab) / ab.LengthSquared(), -1, 1) : 0;
-        var c = a + ab * t;
-        var d = p - c;
-        var length = d.Length();
-        if(length >= r) return p;
-        return c + (length > 1e-5f ? d / length : outward) * r;
-    }
-
     internal static unsafe void PinMinion(nint minion, Vector3 at) {
         var obj = (GameObjectStruct*)minion;
         obj->Position = at;
@@ -1989,71 +1774,9 @@ public sealed partial class Plugin {
         if(draw != null) draw->Object.Position = at;
     }
 
-    /// <summary>The front of the throat, where a collar's ring would be (world), and the way the body faces.</summary>
-    private bool CollarPoint(nint actor, out Vector3 point, out Vector3 facing) {
-        var ringWay = Vector3.Zero;
-        return CollarPoint(actor, out point, out facing, ref ringWay, null);
-    }
-
-    /// <summary>The collar's ring (world) - at the front of the throat, or slid round the neck toward
-    /// <paramref name="pulledTo"/> (walked from behind: the back of the neck - not the chain back through them) - and the
-    /// way it faces out.</summary>
-    private unsafe bool CollarPoint(nint actor, out Vector3 point, out Vector3 facing, ref Vector3 ringWay, Vector3? pulledTo) {
-        point = facing = default;
-        var pose = Pose(actor, out _);
-        if(pose == null || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return false;
-        var body = HandBody(actor);
-        if(!Read(pose, BoneIndex(body, pose, "j_kubi"), out var neck, out _)) return false;
-        var up = Read(pose, BoneIndex(body, pose, "j_sebo_c"), out var chest, out _) ? SafeNormal(neck - chest, Vector3.UnitY) : Vector3.UnitY;
-        var forward = SafeNormal(Vector3.UnitZ - up * up.Z, Vector3.UnitZ);
-        var way = forward;
-        var radius = config.LeashClipForward;
-        if(pulledTo is { } hand && config.LeashRingSlides) {
-            // toward the hand pulling, round the neck (flat to it); eased - the ring slides, it doesn't jump
-            var toHand = Vector3.Transform(hand - rootAt, Quaternion.Inverse(rootTurn)) / rootScale - neck;
-            var wanted = SafeNormal(toHand - up * Vector3.Dot(toHand, up), forward);
-            if(ringWay == Vector3.Zero) ringWay = wanted;
-            var dt = Math.Clamp(lastDt, 0.001f, 0.1f);
-            ringWay = SafeNormal(Vector3.Lerp(ringWay, wanted, 1 - MathF.Exp(-dt * 6)), wanted);
-            ringWay = SafeNormal(ringWay - up * Vector3.Dot(ringWay, up), forward);
-            way = ringWay;
-            // (the neck's wider front to back than it's deep at the front: the back further out)
-            var behind = (1 - Vector3.Dot(way, forward)) / 2;
-            radius = config.LeashClipForward + (config.LeashClipBack - config.LeashClipForward) * behind;
-        }
-        var local = neck + way * radius - up * config.LeashClipDown;
-        point = rootAt + Vector3.Transform(local * rootScale, rootTurn);
-        facing = Vector3.Normalize(Vector3.Transform(way, rootTurn));
-        // (measured, and the clip left as it comes: on the neck's own skin, all the way round)
-        if(config is { LeashClipForward: 0.044f, LeashClipDown: -0.004f, LeashClipBack: 0.07f } && MeasuredCollar(actor, pulledTo != null && config.LeashRingSlides ? way : default, out var onSkin)) point = onSkin;
-        return float.IsFinite(point.X);
-    }
-
     private bool FistPoint(nint actor, int side, out Vector3 point, out Vector3 strapWay) {
         if(leashFistPosed.TryGetValue((actor, side), out var posed)) { point = posed.At; strapWay = posed.Strap; return true; }
-        return FistFromBones(actor, side, out point, out strapWay);
-    }
-
-    /// <summary>Inside the closed hand (world) and the way the strap runs through it (across the palm).</summary>
-    private unsafe bool FistFromBones(nint actor, int side, out Vector3 point, out Vector3 strapWay) {
-        point = strapWay = default;
-        var pose = Pose(actor, out _);
-        if(pose == null || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return false;
-        var body = HandBody(actor);
-        if(!PalmOf(body, pose, side, out var normal, out var fingers, out var palm)) return false;
-        if(config.FlipPalm) normal = -normal;
-        var across = Vector3.Normalize(Vector3.Cross(normal, fingers));
-        var local = palm + Vector3.Normalize(normal) * config.LeashGripOut + Vector3.Normalize(fingers) * config.LeashGripAlong +
-                    across * (config.LeashGripSide * (side == 0 ? -1 : 1));
-        point = rootAt + Vector3.Transform(local * rootScale, rootTurn);
-        strapWay = SafeNormal(Vector3.Transform(Vector3.Cross(normal, fingers), rootTurn), Vector3.UnitX);
-        return float.IsFinite(point.X);
-    }
-
-    /// <summary>The turn taking the axes X, Y, Z onto these three (orthonormal) ones.</summary>
-    internal static Quaternion Basis(Vector3 x, Vector3 y, Vector3 z) {
-        var m = new Matrix4x4(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, 0, 0, 0, 1);
-        return Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(m));
+        return leashPoints.FistFromBones(actor, side, out point, out strapWay);
     }
 }
 
