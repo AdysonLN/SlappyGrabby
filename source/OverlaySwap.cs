@@ -52,8 +52,8 @@ internal static class OverlayNeighbours {
         return string.Join(", ", known.Where(there.Contains)) is { Length: > 0 } names ? names : "none known";
     }
 
-    /// <summary>A function that starts with a jump has somebody's hook on it.</summary>
-    internal static bool Taken(ReadOnlySpan<byte> code) => code is [0xE9 or 0xEB or 0xFF, ..];
+    /// <summary>A function that starts with a jump has somebody's hook on it. (FF alone isn't one: FF F3 is a push, a usual start.)</summary>
+    internal static bool Taken(ReadOnlySpan<byte> code) => code is [0xE9 or 0xEB, ..] or [0xFF, 0x25, ..];
 }
 
 /// <summary>One limit for several waits, one after another: what's left of it.</summary>

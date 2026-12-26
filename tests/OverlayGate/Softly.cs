@@ -290,6 +290,14 @@ internal static partial class Program {
         for(var i = 0; i < 50; i++) { Tell("FrameOver"); Tell("Ticked"); MidFrame(); }
         Tell("Ticked");
         Check("a frame for each tick: the tick ends none", !Fresh());
+        Tell("Ticked", most);
+        var each = Fresh();
+        for(var i = 0; i < 3; i++) { MidFrame(); Tell("Ticked"); each &= Fresh(); }
+        Check("none told of any more: each tick ends one, not one in a few", each);
+        Tell("FrameOver");
+        MidFrame();
+        Tell("Ticked");
+        Check("...till one's told of again", !Fresh());
         Tell("FrameOver");
 
         broken = true;
@@ -311,7 +319,7 @@ internal static partial class Program {
     private static void Neighbours() {
         Check("other overlays: known ones named, however they're written", OverlayNeighbours.Among(["ntdll.dll", "rtsshooks64.DLL", "ReShade64.dll", "RTSSHooks64.dll"]) == "RTSSHooks64.dll, ReShade64.dll");
         Check("...or none", OverlayNeighbours.Among(["ntdll.dll"]) == "none known" && OverlayNeighbours.Among([]) == "none known");
-        Check("a function that starts with a jump is taken", OverlayNeighbours.Taken([0xE9, 1, 2]) && OverlayNeighbours.Taken([0xFF, 0x25]) && !OverlayNeighbours.Taken([0x48, 0x89, 0xE9]) && !OverlayNeighbours.Taken([]));
+        Check("a function that starts with a jump is taken", OverlayNeighbours.Taken([0xE9, 1, 2]) && OverlayNeighbours.Taken([0xFF, 0x25]) && !OverlayNeighbours.Taken([0xFF, 0xF3]) &&!OverlayNeighbours.Taken([0x48, 0x89, 0xE9]) && !OverlayNeighbours.Taken([]));
     }
 
     /// <summary>A hand's mesh for its ghost: made once, one that can't be left at that (GhostKept.cs).</summary>

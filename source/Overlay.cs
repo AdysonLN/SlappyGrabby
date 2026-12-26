@@ -33,7 +33,7 @@ internal sealed unsafe class Overlay(OverlayGate picture, Func<bool> on, Func<bo
     private readonly ScenePasses passes = new();       // (the moment for it: the scene on the screen, the game's windows not yet)
     private bool disposed, recording;
     private volatile bool resizing;                    // (from right before the game's pictures are made at another size till the next frame's over)
-    private int ticksSince;                            // (the game's thread's: ticks since a frame was over, or a resize)
+    private int ticksSince;                            // (the game's thread's: ticks since Dalamud told of a frame over, or a resize)
     private volatile bool looked;                      // (something of this frame noted)
     private long lastDraw, lastReached, retryAt;
     private nint backbufferAddress;
@@ -330,7 +330,7 @@ internal sealed unsafe class Overlay(OverlayGate picture, Func<bool> on, Func<bo
         }
     }
 
-    // ---- told by Dalamud (the plugin's constructor, Unload.cs). Nothing gets out of these two: after an error Dalamud draws nothing of ours any more,
+    // ---- told by Dalamud (the plugin's constructor, Unload.cs). Nothing gets out of these: after an error Dalamud draws nothing of ours any more,
     // and no frame would end.
 
     /// <summary>(Dalamud draws, right before the picture's shown) the frame's over.</summary>
@@ -347,9 +347,11 @@ internal sealed unsafe class Overlay(OverlayGate picture, Func<bool> on, Func<bo
     }
 
     internal const int TicksMost = 5;
-    /// <summary>(The game's tick, before a frame) nobody's said for some of these that one's over: it is. Or one missed would leave the drawing off.</summary>
+    /// <summary>(The game's tick, before a frame) nobody's said for some of these that one's over: it is, and from then on at each tick till Dalamud
+    /// tells again. Or the drawing would be off, or there in one frame of a few: flickering.</summary>
     internal void Ticked() {
-        if(++ticksSince >= TicksMost) FrameOver();
+        if(ticksSince < TicksMost && ++ticksSince < TicksMost) return;
+        try { EndFrame(); } catch(Exception ex) { Failed(ex); }
     }
 
     private void EndFrame() {
