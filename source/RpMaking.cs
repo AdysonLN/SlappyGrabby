@@ -19,7 +19,7 @@ public sealed partial class Plugin {
 
     internal enum RpMakeHow { InHand, Placed, Ready }
 
-    internal sealed class RpMaking {
+    private sealed class RpMaking {
         public required RpRecipes.Recipe R;
         public long Glass;
         public bool Placed, Dressed;
@@ -30,6 +30,9 @@ public sealed partial class Plugin {
         public string Doing = string.Empty;
     }
     private RpMaking? rpMaking;
+    private bool RpMakingDrink => rpMaking != null;
+    private bool RpMakingFor(long id) => rpMaking?.Glass == id;
+    private bool RpDrinkNeedsHand => RpMakingDrink || rpAdds.Count > 0;
 
     /// <summary>Picked off the menu: a glass for it - in the hand it is, or the same kind that's there - and off it goes.</summary>
     private void RpMakePicked(nint who, int hand, RpRecipes.Recipe r, RpMakeHow how) {
@@ -42,7 +45,7 @@ public sealed partial class Plugin {
         glass ??= propDoings.Equip(who, hand, r.Glass, 0);
         if(glass == null) return;
         RpMakeIn(glass, r, how == RpMakeHow.Placed);
-        if(how == RpMakeHow.Placed && rpMaking != null) (rpPlacing, rpPlaceYaw) = (glass.P.Id, 0);
+        if(how == RpMakeHow.Placed && rpMaking != null) RpStartPlacing(glass.P.Id);
     }
 
     /// <summary>Into that hand: the glass for it, or the same glass over again.</summary>
@@ -98,14 +101,14 @@ public sealed partial class Plugin {
         if(p.Placed && Root(me.Address, out var at, out _, out _) && new Vector2(p.Grip.At.X - at.X, p.Grip.At.Z - at.Z).Length() > 2.1f) { RpMakingEnd(); propDoings.Say("Too far from the glass."); return; }
         // (its foam, its straw's colour: from the first of it on)
         if(!m.Dressed && m.Stage == 2 && p.Ml > 3) { m.Dressed = true; scene.Dress(p.Id, p.Tops, RpRecipes.Make(m.R, p.Rig, p.Capacity).Dress with { Art = Art.None }); }
-        var busy = p.Busy || propWaits.Together != null || rpStep != null || rpAdds.Count > 0;
+        var busy = p.Busy || propWaits.Together != null || RpOnWay || rpAdds.Count > 0;
         foreach(var item in props.All) busy |= item.From.Length == 0 && item.P.Owner == me.Address && (item.P.Busy || item.Lent && (!item.P.Kept || item.PutBy >= 0));
         if(busy) { m.Since = now; return; }
         if(now - m.Since < (m.Stage == 0 ? .5 : m.Stage == 2 ? 0 : .08)) return;
         m.Since = now;
         switch(m.Stage) {
             case 0:
-                if(m.Placed ? !p.Placed : !p.Placed && glass.Way.Over < 1) { if(m.Placed && rpPlacing != p.Id) RpMakingEnd(); return; }
+                if(m.Placed ? !p.Placed : !p.Placed && glass.Way.Over < 1) { if(m.Placed && !RpIsPlacing(p.Id)) RpMakingEnd(); return; }
                 m.Stage = 1;
                 scene.Make(p.Id, true);                      // (from here on it's held up before them, and looked at)
                 break;

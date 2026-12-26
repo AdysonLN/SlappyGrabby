@@ -110,11 +110,11 @@ public sealed partial class Plugin {
 
     /// <summary>(RpDo) something done to what a pair holds: up to them first. True: on the way there.</summary>
     private bool RpUpToThem(RpItem item, Use use, long target, Action does) {
-        if(rpArrived || use is not (Use.LightFor or Use.Pour) || props.Scene is not { } scene || SelfActor() is not { } me || item.P.Side is not { } with ||
+        if(use is not (Use.LightFor or Use.Pour) || props.Scene is not { } scene || SelfActor() is not { } me || item.P.Side is not { } with ||
            !scene.Props.TryGetValue(target, out var theirs) || theirs.Placed || theirs.Owner == me.Address) return false;
         if(!propHands.RpTrack(me.Address) || !propHands.RpTrack((nint)theirs.Owner)) return false;
         if((use == Use.Pour ? scene.PourReachOut(item.P.Id, target) : scene.LightReach(item.P.Id, target)) is not { } hand) return false;
-        RpUpTo(hand, RpSide(with), () => { rpArrived = true; try { does(); } finally { rpArrived = false; } }, hand);
+        RpUpTo(hand, RpSide(with), does, hand);
         return true;
     }
 
@@ -188,8 +188,8 @@ public sealed partial class Plugin {
         if(slot == 0 || !scene.PassOn(item.P.Id, to, RpHand(side))) return false;
         looseModels.LooseMoves((had, was), (to, slot));
         propHands.RpForgetEdit(item.P.Id);
-        if(rpHeldOn == item.P.Id) rpHeldOn = 0;
-        if(rpPlacing == item.P.Id) rpPlacing = 0;
+        propDoings.ForgetPress(item.P.Id);
+        RpStopPlacing(item.P.Id);
         propDoings.PassedOn(item);
         (item.Slot, item.Near, item.Lent, item.Going, item.PutBy, item.Left) = (slot, true, false, false, -1, 0);
         item.Way.PassedTo(item.P.Side);
@@ -375,14 +375,14 @@ public sealed partial class Plugin {
     // ---- what the mouse is on: something of theirs, something in your own hand
     /// <summary>(Drawing) True: it's on one, or has one.</summary>
     private bool RpTheirsHover() {
-        if(props.Scene is not { } scene || rpPlacing != 0 || rpSliding != 0 || !config.Enabled || GameGui.GameUiHidden || Client.IsGPosing || SelfActor() is not { } me || Conditions[ConditionFlag.InCombat] || props.Count == 0 ||
+        if(props.Scene is not { } scene || RpPlacing || rpSliding != 0 || !config.Enabled || GameGui.GameUiHidden || Client.IsGPosing || SelfActor() is not { } me || Conditions[ConditionFlag.InCombat] || props.Count == 0 ||
            !Root(me.Address, out var rootAt, out _, out _) || !CameraPosition(out var camera)) { rpDragged = null; rpDragPressed = 0; return false; }
         var io = ImGui.GetIO();
         var mouse = tipsyScreen.Mouse(io.MousePos);
         if(!GameGui.ScreenToWorld(mouse, out var seen, 30f)) seen = camera + Vector3.UnitZ;
         var way = SafeNormal(seen - camera, Vector3.UnitZ);
         if(rpDragged != null) { RpDragStep(camera, way, Math.Clamp(lastDt, .0005f, .1f)); if(rpDragged is { Goes: false }) return true; }
-        if(ImGui.IsWindowHovered(ImGuiHoveredFlags.AnyWindow | ImGuiHoveredFlags.AllowWhenBlockedByPopup | ImGuiHoveredFlags.AllowWhenBlockedByActiveItem) || press != null || rpHeldOn != 0) { rpDragPressed = 0; return false; }
+        if(ImGui.IsWindowHovered(ImGuiHoveredFlags.AnyWindow | ImGuiHoveredFlags.AllowWhenBlockedByPopup | ImGuiHoveredFlags.AllowWhenBlockedByActiveItem) || press != null || propDoings.Pressing) { rpDragPressed = 0; return false; }
         var all = new List<RpItem>();
         foreach(var item in props.All) {
             if(item.P.Placed || !item.Shown || item.Hidden || item.Going || item.P.Pack != null || item.P.Rig.Box.Length != 6 || Vector3.Distance(item.DrawnAt, rootAt) > RpNearThem + 1) continue;

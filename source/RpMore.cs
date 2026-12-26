@@ -128,7 +128,7 @@ public sealed partial class Plugin {
         propDoings.Say(string.Empty);
         if(held.P.Placed && !RpAdopt(held)) return;
         // (ice as you had it last: so the next one comes)
-        if(top == Top.Ice && rpMaking == null && config.RpIce != on) { config.RpIce = on; Save(); }
+        if(top == Top.Ice && !RpMakingDrink && config.RpIce != on) { config.RpIce = on; Save(); }
         var side = held.P.Side is { } hand ? 1 - RpSide(hand) : RpHandFor(me.Address, held.P.Grip.At);
         if(!on || side < 0 || held.P.Busy || !propDoings.FreeHand(me.Address, side)) { scene.SetTop(me.Address, held.P.Id, top, on); return; }
         void Now() {
@@ -150,10 +150,9 @@ public sealed partial class Plugin {
         RpMakingOn();
         if(propWaits.Ready(PropWait.Both, props, propModels) is { } next) {
             var id = next.One.P.Id;
-            var add = next.Use == Use.Pour && rpAddPours?.From == id ? rpAddPours : null;
-            var fast = next.Use == Use.TakeFrom && rpSix.One == id || next.Use == Use.Pour && (add != null ? RpAddRuns(next.With.P, add.Slowly) > PropScene.Runs : rpPourMl > 90);
-            RpDo(next.One, next.Use, next.With.P.Id, fast: fast, hold: add != null, ml: next.Use == Use.Pour && add == null ? rpPourMl : 0);
-            if(!next.One.P.Busy && rpStep == null) { propWaits.Cancel(PropWait.Cut); if(next.Use == Use.TakeFrom) props.Remove(id); }
+            var pour = next.Use == Use.Pour ? RpPourFor(id, next.With.P) : default;
+            RpDo(next.One, next.Use, next.With.P.Id, fast: pour.Fast || next.Use == Use.TakeFrom && rpSix.One == id, hold: pour.Hold, ml: pour.Ml);
+            if(!next.One.P.Busy && !RpOnWay) { propWaits.Cancel(PropWait.Cut); if(next.Use == Use.TakeFrom) props.Remove(id); }
         }
         if(propWaits.Together == null && propWaits.Idle(PropWait.Cut, props) is { } cigar) {
             // (its cutter down first: a lighter's to go in that hand)
@@ -163,8 +162,12 @@ public sealed partial class Plugin {
         RpMunchOn();
         RpSixesGone();
         // (stubbed out, burnt down, hung up again: nothing of it left)
-        foreach(var id in props.All.Where(i => i.From.Length == 0 && i.P is { Spent: true, Busy: false }).Select(i => i.P.Id).ToArray()) props.Remove(id);
-        foreach(var hose in props.All.Where(i => i.From.Length == 0 && i.P is { Rig.Kind: "hose", Busy: false, Pack: null }).ToArray()) {
+        using var lentSpent = Spare.List(out List<long> spent);
+        foreach(var item in props.All) if(item.From.Length == 0 && item.P is { Spent: true, Busy: false }) spent.Add(item.P.Id);
+        foreach(var id in spent) props.Remove(id);
+        using var lentHoses = Spare.List(out List<RpItem> hoses);
+        foreach(var item in props.All) if(item.From.Length == 0 && item.P is { Rig.Kind: "hose", Busy: false, Pack: null }) hoses.Add(item);
+        foreach(var hose in hoses) {
             // (no longer than it is: gone too far, it's back on its hook)
             var pipe = hose.P.On != null && props.Find(hose.P.On.Id, out var at) ? at : null;
             var far = pipe != null && Vector3.Distance(hose.DrawnAt, pipe.P.World(new Vector3(pipe.P.Rig.Ports[hose.P.Notch][0], pipe.P.Rig.Ports[hose.P.Notch][1], pipe.P.Rig.Ports[hose.P.Notch][2]))) > hose.P.Rig.Chain[2] * hose.P.Size;

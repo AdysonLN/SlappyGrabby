@@ -16,6 +16,11 @@ public sealed partial class Plugin {
 
     private Window rpWindow = null!;
     private long rpPlacing;                     // (the one being put down: the next click's where)
+    private bool RpPlacing => rpPlacing != 0;
+    private bool RpIsPlacing(long id) => rpPlacing == id;
+    private void RpStartPlacing(long id) => (rpPlacing, rpPlaceYaw) = (id, 0);
+    private void RpTogglePlacing(long id) => RpStartPlacing(RpIsPlacing(id) ? 0 : id);
+    private void RpStopPlacing(long? id = null) { if(id == null || rpPlacing == id) rpPlacing = 0; }
 
     // (which of its tabs each is on: RpTabs)
     internal enum RpTab { Bar, Cafe, Snacks, Smokes, More = 5 }   // (4 was the gifts': the numbers are kept in the settings)
@@ -164,19 +169,16 @@ public sealed partial class Plugin {
     }
 
     /// <summary>One of yours set doing something.</summary>
-    private long rpHeldOn;                                 // (the one drunk or poured from for as long as the mouse is down)
-    private void RpDo(RpItem item, Use use, long target = 0, int side = 1, bool fast = false, bool hold = false, float ml = 0) {
+    private void RpDo(RpItem item, Use use, long target = 0, int side = 1, bool fast = false, bool hold = false, float ml = 0, bool arrived = false) {
         propDoings.Say(string.Empty);
         if(use == Use.Puff && rpPuffHold) (hold, rpPuffHold) = (RpMouseDown, false);
         if(props.Scene is not { } scene || SelfActor() is not { } me) return;
         // (something a pair holds: up to them)
-        if(target != 0 && RpUpToThem(item, use, target, () => RpDo(item, use, target, side, fast, hold && Dalamud.Bindings.ImGui.ImGui.IsMouseDown(Dalamud.Bindings.ImGui.ImGuiMouseButton.Left), ml))) return;
+        if(!arrived && target != 0 && RpUpToThem(item, use, target, () => RpDo(item, use, target, side, fast, hold && RpMouseDown, ml, arrived: true))) return;
         // (something that stands there: up to it first, if it's further than an arm)
-        if(!rpArrived && use is Use.Pour or Use.Stir or Use.Tap or Use.StubOut or Use.Kindle && target != 0 && scene.Props.TryGetValue(target, out var stands) && stands.Placed && item.P.Side is { } with) {
-            RpUpTo(stands.Grip.At, RpSide(with), () => {
-                rpArrived = true;
-                try { RpDo(item, use, target, side, fast, hold && (rpAddPours?.From == item.P.Id || Dalamud.Bindings.ImGui.ImGui.IsMouseDown(Dalamud.Bindings.ImGui.ImGuiMouseButton.Left)), ml); } finally { rpArrived = false; }
-            }, use == Use.Pour && propHands.RpTrack(me.Address) ? scene.PourReach(item.P.Id, target) : null);
+        if(!arrived && use is Use.Pour or Use.Stir or Use.Tap or Use.StubOut or Use.Kindle && target != 0 && scene.Props.TryGetValue(target, out var stands) && stands.Placed && item.P.Side is { } with) {
+            RpUpTo(stands.Grip.At, RpSide(with), () => RpDo(item, use, target, side, fast, hold && (RpAddingFrom(item.P.Id) || RpMouseDown), ml, arrived: true),
+                use == Use.Pour && propHands.RpTrack(me.Address) ? scene.PourReach(item.P.Id, target) : null);
             return;
         }
         // (poured into an empty glass: that's the drink's colour from the start - a new colour's a new stand-in, made while there's nothing in it)
@@ -186,7 +188,7 @@ public sealed partial class Plugin {
         }
         if(!scene.Start(new Request(me.Address, item.P.Id, use, target, Into: RpHand(side), Ml: ml, Fast: fast, Hold: hold))) { propDoings.Say(scene.Reason); return; }
         item.Said++;
-        if(hold && rpAddPours?.From != item.P.Id) rpHeldOn = item.P.Id;
+        if(hold && !RpAddingFrom(item.P.Id)) propDoings.Press(item.P.Id);
     }
 
     /// <summary>One of its buttons pressed - in the window, on its bubble. <paramref name="hand"/>: the one it's in. Which hand it, or what
@@ -218,9 +220,8 @@ public sealed partial class Plugin {
     }
 
     private void RpStopIt(RpItem held) {
-        if(rpMaking?.Glass == held.P.Id) { RpMakingEnd(); return; }
-        // (sip after sip of what stands there: this one's finished, the hand stays)
-        if(rpBar is { Goes: true } bar && bar.Id == held.P.Id) { bar.Goes = false; return; }
+        if(RpMakingFor(held.P.Id)) { RpMakingEnd(); return; }
+        if(RpStopSipping(held.P.Id)) return;
         if(propDoings.Auto(held)) propDoings.AutoSet(held, false);
         propWaits.Cancel(PropWait.Lit);
         props.Scene?.Stop(held.P.Owner, held.P.Id);
@@ -490,7 +491,7 @@ public sealed partial class Plugin {
             Feeling();
 
             // ---- (its line's room kept, said or not)
-            ImGui.TextDisabled(p.rpMaking != null ? p.RpMakingSays : p.propDoings.Said.Length > 0 ? p.propDoings.Said : p.rpPlacing != 0 ? "Click where. Wheel turns it, right-click cancels." : " ");
+            ImGui.TextDisabled(p.RpMakingDrink ? p.RpMakingSays : p.propDoings.Said.Length > 0 ? p.propDoings.Said : p.RpPlacing ? "Click where. Wheel turns it, right-click cancels." : " ");
             ImGui.BeginDisabled(!p.props.All.Any(i => i.P.Owner == me.Address));
             if(Look.ToolButton("Reset position", FontAwesomeIcon.Redo, half, Look.PanelAccent, hint: "Put this hand back where it comes for this prop.") && item != null && config.RpEdits?.Remove($"{RpHoldType(item.P)}:{hand}") == true) p.Save();
             Look.PanelOutline(false);
@@ -748,7 +749,7 @@ public sealed partial class Plugin {
                 void Next() { if(n++ % 3 != 0) ImGui.SameLine(); }
                 // (a lighter: the one in your other hand or lips that it can light)
                 var unlit = p.RpLighterReady(held) ? p.RpUnlit(me.Address) : null;
-                if(p.rpMaking?.Glass == prop.Id) {
+                if(p.RpMakingFor(prop.Id)) {
                     if(Look.ActionButton("##rpstop", FontAwesomeIcon.Stop, "Stop making it", new Vector2(width, ImGui.GetFrameHeight() * 1.14f), true, Look.Coral, Vector4.Lerp(Look.ActionBackground, Look.Coral, .3f))) p.RpMakingEnd();
                     if(ImGui.IsItemHovered()) PluginTip.Text("What's in the glass stays in it.");
                 } else if(scene.Doing(prop.Id) is { } doing) {
@@ -801,8 +802,8 @@ public sealed partial class Plugin {
                     }
                     if(RpPutsDown && prop.Rig.Kind is not ("rope" or "hose") && !prop.Mouth && prop.Worn == 0) {
                         Next();
-                        if(Look.PanelChoice("Put down", third, p.rpPlacing == prop.Id, FontAwesomeIcon.ChevronCircleDown)) { p.rpPlacing = p.rpPlacing == prop.Id ? 0 : prop.Id; p.rpPlaceYaw = 0; p.propDoings.Say(string.Empty); }
-                        Look.PanelOutline(p.rpPlacing == prop.Id);
+                        if(Look.PanelChoice("Put down", third, p.RpIsPlacing(prop.Id), FontAwesomeIcon.ChevronCircleDown)) { p.RpTogglePlacing(prop.Id); p.propDoings.Say(string.Empty); }
+                        Look.PanelOutline(p.RpIsPlacing(prop.Id));
                         if(ImGui.IsItemHovered()) PluginTip.Text("On a table, a counter or the ground near you.");
                     }
                     // (somebody near: for them)

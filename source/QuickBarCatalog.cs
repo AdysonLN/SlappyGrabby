@@ -191,7 +191,7 @@ public sealed partial class Plugin {
                 foreach(var glass in scene.PourTargets(me, prop.Id)) if(glass.Owner == me) { RpDo(item, Use.Pour, glass.Id); return; }
                 propDoings.Say("Hold an open glass with room in your other hand, or put one down in reach.");
                 break;
-            case Use.PutDown: rpPlacing = rpPlacing == prop.Id ? 0 : prop.Id; rpPlaceYaw = 0; break;
+            case Use.PutDown: RpTogglePlacing(prop.Id); break;
             // (the rest as their window's buttons and their bubble have it: lit first, a cutter, a match's box in the other hand)
             case { } use: RpUseIt(item, use, prop.Side is { } hand ? RpSide(hand) : 1); break;
         }

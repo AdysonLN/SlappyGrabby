@@ -1,5 +1,4 @@
 using System;
-using Dalamud.Bindings.ImGui;
 using SlappyProps;
 
 namespace GrabbySlappy;
@@ -75,6 +74,16 @@ internal sealed partial class PropDoings(Props props, Toybox toybox, PropWaits p
 
     internal RpItem? Equip(nint who, int side, string type, float fill) => props.Equip(who, side, type, fill, out rpSaid);
 
+    private long rpHeldOn;                                 // (the one drunk or poured from for as long as the mouse is down)
+    internal bool Pressing => rpHeldOn != 0;
+    internal void Press(long id) => rpHeldOn = id;
+    internal void ForgetPress(long id) { if(rpHeldOn == id) rpHeldOn = 0; }
+    internal void ReleasePress() {
+        if(!Pressing) return;
+        props.Scene?.Release(rpHeldOn);
+        rpHeldOn = 0;
+    }
+
     /// <summary>Nothing in that hand of yours: no prop, no toy, no phone, nobody.</summary>
     internal bool FreeHand(nint me, int side) => FreeHand(me, side, out _);
     internal bool FreeHand(nint me, int side, out RpItem? held) {
@@ -105,7 +114,7 @@ public sealed partial class Plugin {
 
     /// <summary>(Whether there are any or not) the mouse let go of: what went on for as long as it was down is over.</summary>
     private void RpLetUp() {
-        if(rpHeldOn != 0 && !ImGui.IsMouseDown(ImGuiMouseButton.Left)) { props.Scene?.Release(rpHeldOn); rpHeldOn = 0; }
+        if(propDoings.Pressing && !RpMouseDown) propDoings.ReleasePress();
         if(rpPuffHold && !RpMouseDown) rpPuffHold = false;
     }
 
@@ -126,5 +135,5 @@ public sealed partial class Plugin {
     private bool RpComesOut(long id) => propWaits.ComesOut(id);
 
     /// <summary>A lent one something still waits for: it isn't put away yet.</summary>
-    private bool RpWaitedFor(RpItem item) => propWaits.Needs(item.P.Id) || rpStep != null || rpMaking != null && item.P.Kept;
+    private bool RpWaitedFor(RpItem item) => propWaits.Needs(item.P.Id) || RpOnWay || RpMakingDrink && item.P.Kept;
 }

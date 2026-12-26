@@ -25,16 +25,16 @@ public sealed partial class Plugin {
     /// <summary>Who keeps something by the prop, or by who has it.</summary>
     private void HearProps() {
         props.Taken += item => drinkColour.Look(item);
-        props.Leaves += item => { if(rpPlacing == item.P.Id) rpPlacing = 0; };
+        props.Leaves += item => RpStopPlacing(item.P.Id);
         props.Gone += item => {
             looseModels.LooseDrop((nint)item.P.Owner, item.Slot);
             drinkColour.Forget(item.P.Id);
             rpStands.Remove(item.P.Id);
             propHands.RpForgetEdit(item.P.Id);
-            if(rpPlacing == item.P.Id) rpPlacing = 0;
+            RpStopPlacing(item.P.Id);
         };
         props.Clearing += () => { RpTumbleStops(); RpWrecksClear(); };
-        props.Cleared += () => { RpBakeClear(); propHands.RpArmsClear(); leans.Clear(); rpPlacing = 0; propFaces.Clear(); propEffects.Clear(); };
+        props.Cleared += () => { RpBakeClear(); propHands.RpArmsClear(); leans.Clear(); RpStopPlacing(); propFaces.Clear(); propEffects.Clear(); };
         props.Failed += propHands.RpArmsBack;
         props.Forgot += who => { propEffects.Forget(who); propFaces.Forget(who); propHands.RpForgetArms(who); };
     }

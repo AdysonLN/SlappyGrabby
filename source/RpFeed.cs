@@ -31,14 +31,14 @@ public sealed partial class Plugin {
             if(!props.Has(held.P.Id) || !propHands.RpTrack(me.Address) || !propHands.RpTrack(who)) return;
             if(!scene.Feed(me.Address, held.P.Id, who, hold && ImGui.IsMouseDown(ImGuiMouseButton.Left))) { propDoings.Say(scene.Reason); return; }
             held.Said++;
-            if(hold) rpHeldOn = held.P.Id;
+            if(hold) propDoings.Press(held.P.Id);
         }
         if(propHands.RpTrack(me.Address) && propHands.RpTrack(who) && scene.FeedReach(held.P.Id, who) is { } spot) RpUpTo(spot, RpSide(with), Now, spot); else Now();
     }
 
     /// <summary>Another sip, another puff: one of them, or for as long as the mouse is held down.</summary>
     private void RpFeedMore(RpItem held, bool hold) {
-        if(props.Scene?.Another(held.P.Id, hold) == true && hold) rpHeldOn = held.P.Id;
+        if(props.Scene?.Another(held.P.Id, hold) == true && hold) propDoings.Press(held.P.Id);
     }
 
     /// <summary>(The bubble of what you're giving) what a click on it does, a held one.</summary>

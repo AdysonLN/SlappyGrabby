@@ -39,7 +39,7 @@ public sealed partial class Plugin {
         RpPassedOn();
         foreach(var item in props.All.Where(i => i.From.Length == 0 && !RpStill(i.Key, i.Touched, i.Host)).ToArray()) {
             // (there with them, from where it was: no two of it for a moment)
-            if(rpHeldOn == item.P.Id) rpHeldOn = 0;
+            propDoings.ForgetPress(item.P.Id);
             props.Remove(item.P.Id);
         }
     }
@@ -61,7 +61,7 @@ public sealed partial class Plugin {
 
     private void RpTakeUp(RpItem item, int side, bool asGripped = false) {
         // (your hand's on it already: that one)
-        if(!asGripped && rpBar is { Stage: 5 } bar && bar.Id == item.P.Id) { RpBarTake(item, bar); return; }
+        if(!asGripped && RpBarAt(item.P.Id) is { Resting: true }) { RpBarTake(item); return; }
         if(SelfActor() is not { } me || props.Scene is not { } scene) return;
         if(!propDoings.FreeHand(me.Address, side)) { propDoings.Say("Your hands are full."); return; }
         if(!RpAdopt(item)) return;

@@ -14,7 +14,7 @@ public sealed partial class Plugin {
     // ---- up to it first (the steps are SurfaceBody.cs's: only how it's drawn, and you stay there till you walk off)
 
     private (Vector3 At, int Side, Action Does, double Since, bool Went, Vector3? Hand)? rpStep;
-    private bool rpArrived;
+    private bool RpOnWay => rpStep != null;
 
     /// <summary>Does that hand get there from where you are?</summary>
     private bool RpArmGets(nint me, int side, Vector3 at, float share = .80f) =>
@@ -53,8 +53,30 @@ public sealed partial class Plugin {
 
     // ---- a sip of what stands there: taken up, drunk from, down again on the same spot, the hand left round it
 
-    internal sealed class BarSip { public long Id; public int Side, Stage, Tries; public Vector3 At; public float Yaw; public double Since, Next; public bool Goes, Only; public LeanHand? Hand; public Vector3 Wrist; }
+    private sealed class BarSip { public long Id; public int Side, Stage, Tries; public Vector3 At; public float Yaw; public double Since, Next; public bool Goes, Only; public LeanHand? Hand; public Vector3 Wrist; }
     private BarSip? rpBar;
+
+    private (bool Resting, bool Goes)? RpBarAt(long id) => rpBar is { } bar && bar.Id == id ? (bar.Stage == 5, bar.Goes) : null;
+    private RpItem? RpBarHeld(int side) => rpBar is { } bar && bar.Side == side && props.Find(bar.Id, out var item) && !item.Going ? item : null;
+
+    /// <summary>The hand may come back to this grip, if the glass is still there and nothing else has taken its place.</summary>
+    private Func<bool>? RpBarReturn(int side) {
+        if(rpBar is not { Stage: 5 } bar || bar.Side != side) return null;
+        var grip = props.Find(bar.Id, out var held) ? held.P.AsGripped : null;
+        return () => {
+            if(!props.Find(bar.Id, out var cup) || !cup.P.Placed || cup.Going || Vector3.Distance(cup.P.PutAt, bar.At) > .02f || rpBar != null) return false;
+            cup.P.AsGripped = grip;
+            (rpBar, bar.Stage, bar.Since, bar.Tries) = (bar, 5, clock.Elapsed.TotalSeconds, 0);
+            return true;
+        };
+    }
+
+    /// <summary>Finish this sip and leave the hand on the glass.</summary>
+    private bool RpStopSipping(long id) {
+        if(rpBar is not { Goes: true } bar || bar.Id != id) return false;
+        bar.Goes = false;
+        return true;
+    }
 
     internal static bool RpSips(Prop p) => p.Rig.Kind == "drink" && p.Rig.Spout.Length == 0 && p.Fill > .001f;
 
@@ -85,9 +107,15 @@ public sealed partial class Plugin {
         if(rpBar is { } bar && bar.Side == side) RpBarEnd();
     }
 
+    /// <summary>A click on an old bubble doesn't take up a glass the hand has since let go of.</summary>
+    private Action RpBarPickup(RpItem item) {
+        var then = rpBar;
+        return () => { if(rpBar == then) RpBarTake(item); };
+    }
+
     /// <summary>Taken up for good, in the grip it's in.</summary>
-    private void RpBarTake(RpItem item, BarSip bar) {
-        if(rpBar != bar || !item.P.Placed) return;
+    private void RpBarTake(RpItem item) {
+        if(rpBar is not { } bar || bar.Id != item.P.Id || !item.P.Placed) return;
         RpTakeUp(item, bar.Side, true);
         if(item.P.Placed) return;
         item.P.GoesBack = false;
@@ -181,7 +209,7 @@ public sealed partial class Plugin {
     // ---- some more of something: out of its bottle, by the other hand
 
     /// <summary>Something to go in a glass: for as long as it was pressed, that much of it.</summary>
-    internal sealed class RpAdding {
+    private sealed class RpAdding {
         public long Into, From;                              // (From: the bottle out for it)
         public required string Thing;
         public bool Slowly, Pressed = true, Bare;            // (Bare: no hand to pour it)
@@ -241,7 +269,7 @@ public sealed partial class Plugin {
             else rpAddNow = null;
         }
         // (its bottle: poured till that much is in, however long it took to get there)
-        if(rpAddPours is not { } pours || propWaits.Together == pours.From || rpStep != null) return;
+        if(rpAddPours is not { } pours || propWaits.Together == pours.From || RpOnWay) return;
         if(props.Find(pours.From, out var from) && !from.Going && scene.Doing(pours.From) is { Action: Use.Pour }) { scene.PourUpto(pours.From, pours.Pressed ? float.PositiveInfinity : pours.Ml); pours.In = scene.PouredMl(pours.From); return; }
         rpAddPours = null;
         // (it ran out before that: another one)
@@ -253,7 +281,7 @@ public sealed partial class Plugin {
     /// <summary>(The UI, every frame) the next of them, once the last's put away.</summary>
     private void RpAddOn(float dt) {
         if(rpAddNow != null || rpAddPours != null) { if(SelfActor() is { } self && props.Scene is { } on) RpAddHolds(self.Address, on, dt); else rpAddNow = rpAddPours = null; }
-        if(rpAdds.Count == 0 || propWaits.Together != null || rpStep != null || rpAddPours != null) return;
+        if(rpAdds.Count == 0 || propWaits.Together != null || RpOnWay || rpAddPours != null) return;
         if(SelfActor() is not { } me || props.Scene is not { } scene) { rpAdds.Clear(); return; }
         if(props.All.Any(i => i.Lent && i.P.Owner == me.Address)) return;
         var add = rpAdds.Peek();
@@ -264,6 +292,12 @@ public sealed partial class Plugin {
     }
 
     private float rpPourMl;                                  // (how much of it the next one lent pours)
+
+    private bool RpAddingFrom(long id) => rpAddPours?.From == id;
+
+    /// <summary>A bottle lent for a recipe pours a set amount. For a press, how much is decided as it goes.</summary>
+    private (bool Fast, bool Hold, float Ml) RpPourFor(long from, Prop into) =>
+        rpAddPours is { } add && add.From == from ? (RpAddRuns(into, add.Slowly) > PropScene.Runs, true, 0f) : (rpPourMl > 90, false, rpPourMl);
 
     /// <summary>So much of something out of its bottle, by the hand that's free. add: as much as it's pressed for. No hand for it: it's in there all the same.</summary>
     private void RpPourSome(nint me, PropScene scene, RpItem into, string thing, float ml, bool slowly, RpAdding? add = null) {
@@ -286,7 +320,7 @@ public sealed partial class Plugin {
 
     /// <summary>(The grab key held, nobody under the mouse) what's in a hand shown where it'd stand; that hand's button: put there. False: nothing of the kind.</summary>
     private bool RpPlaceByGrab(Vector2 mouse) {
-        if(props.Scene is not { } scene || rpPlacing != 0 || rpStep != null || SelfActor() is not { } me || !Root(me.Address, out var rootAt, out _, out _)) return false;
+        if(props.Scene is not { } scene || rpPlacing != 0 || RpOnWay || SelfActor() is not { } me || !Root(me.Address, out var rootAt, out _, out _)) return false;
         RpItem? In(int side) => props.Has(me.Address, side) is { Lent: false, P: { Busy: false, Pack: null } } item && item.P.Rig.Kind is not ("rope" or "hose") ? item : null;
         var clicked = handClicked[1] ? 1 : handClicked[0] ? 0 : -1;
         var item = clicked >= 0 ? In(clicked) : In(1) ?? In(0);
