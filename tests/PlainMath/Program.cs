@@ -115,6 +115,11 @@ internal static class Program {
         var wanted = Turned * Over * Quaternion.Conjugate(Turned);
         Check("a turned one isn't, and a turn on it is that turn as the face is turned", fit is { Ok: true, Flipped: false } && MathF.Abs(Quaternion.Dot(here, wanted)) > 1 - 1e-5f, $"{fit}, {here}, {wanted}");
         Check("from 3 to -3 is the short way round", MathF.Abs((float)Call("AngleDelta", -3f, 3f) - (MathF.Tau - 6)) < 1e-5f, Call("AngleDelta", -3f, 3f));
+        static float Wrapped(float angle) => (float)Call("WrapPi", angle);
+        var past = MathF.BitIncrement(MathF.PI);
+        Check("a half turn keeps its sign", Wrapped(MathF.PI) == MathF.PI && Wrapped(-MathF.PI) == -MathF.PI);
+        Check("just past a half turn goes the other way", Wrapped(past) == past - MathF.Tau && Wrapped(-past) == MathF.Tau - past);
+        Check("a missing or infinite angle gives no turn", Wrapped(float.NaN) == 0 && Wrapped(float.PositiveInfinity) == 0);
         var turn = Task.Run(() => (float)Call("TurnToward", 0f, float.MaxValue, MathF.PI) == MathF.IEEERemainder(float.MaxValue, MathF.Tau)
             && (float)Call("TurnToward", 1f, float.NegativeInfinity, .5f) == 1f);
         Check("a huge angle wraps and an infinite one leaves the facing alone", turn.Wait(TimeSpan.FromSeconds(5)) && turn.Result);

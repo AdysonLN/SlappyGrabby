@@ -39,12 +39,6 @@ internal static class PlainMath {
 
     internal static float SmoothStep(float x) => x * x * (3 - 2 * x);
 
-    internal static float WrapAngle(float a) {
-        // (no loops: a huge number (a pair's bad data) can't be brought in by subtracting turns - it would never end)
-        if(!float.IsFinite(a)) return 0;
-        return MathF.IEEERemainder(a, 2 * MathF.PI);
-    }
-
     internal static float AngleDelta(float a, float b) {
         var delta = (a - b) % MathF.Tau;
         if(delta > MathF.PI) delta -= MathF.Tau;

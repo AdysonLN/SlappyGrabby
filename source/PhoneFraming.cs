@@ -40,13 +40,13 @@ public sealed partial class Plugin {
 
     private Vector2 PhoneAngles() {
         var way = phoneCam == 0 ? GameCameraWay : GameCameraLook;
-        return new(WrapAngle(MathF.Atan2(way.X, way.Z) - myBodyYaw), MathF.Asin(Math.Clamp(way.Y, -1, 1)));
+        return new(WrapPi(MathF.Atan2(way.X, way.Z) - myBodyYaw), MathF.Asin(Math.Clamp(way.Y, -1, 1)));
     }
 
     // Requests are consumed once, so subsequent mouse movement stays native.
     private void ApplyPhoneFrame() {
         if(phoneFrameRequest is not { } target || !myBodyYawKnown || !GameCameraKnown) return;
-        if(!phoneCamera.Turn(cameraTurnSign * WrapAngle(target.X - PhoneAngles().X), phoneCam == 0 ? -target.Y : target.Y)) return;
+        if(!phoneCamera.Turn(cameraTurnSign * WrapPi(target.X - PhoneAngles().X), phoneCam == 0 ? -target.Y : target.Y)) return;
         phoneFrameRequest = null;
         selfieAiming = selfieAimReturning = selfieTurnStarted = false;
         selfieAimYaw = selfieAimPitch = 0;

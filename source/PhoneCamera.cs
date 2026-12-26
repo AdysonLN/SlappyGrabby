@@ -83,7 +83,7 @@ internal sealed class PhoneCamera(Settings config, Func<Vector3, Vector3?> held,
     internal unsafe bool Turn(float by, float height) {
         var camera = Active();
         if(!Held || camera == null || camera->DirVMin > camera->DirVMax) return false;
-        camera->DirH = WrapAngle(camera->DirH + by);
+        camera->DirH = WrapPi(camera->DirH + by);
         camera->DirV = Math.Clamp(height, camera->DirVMin, camera->DirVMax);
         return true;
     }

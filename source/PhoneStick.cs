@@ -75,8 +75,8 @@ public sealed partial class Plugin {
         // (a turn of the view's yaw left is a turn up of atan2(x, z) - the camera's way round goes with it, by the
         // learnt sign; its height turn: more DirV, the view up)
         var yaw = -phoneStick.X * speed;
-        camera->DirH = WrapAngle(camera->DirH + cameraTurnSign * yaw);
-        lastDirH = WrapAngle(lastDirH + cameraTurnSign * yaw);   // (ours: nothing learnt from it)
+        camera->DirH = WrapPi(camera->DirH + cameraTurnSign * yaw);
+        lastDirH = WrapPi(lastDirH + cameraTurnSign * yaw);   // (ours: nothing learnt from it)
         if(camera->DirVMin <= camera->DirVMax)
             camera->DirV = Math.Clamp(camera->DirV - phoneStick.Y * speed, camera->DirVMin, camera->DirVMax);
     }

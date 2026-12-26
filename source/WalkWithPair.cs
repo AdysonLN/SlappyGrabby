@@ -652,11 +652,11 @@ public sealed partial class Plugin {
             // (only while their real spot stands still - moving under it, drawn and real don't line up; and once it's
             // known which way an offset goes, that's it)
             if(leaderMode == 0 && realStep < 0.02f && written.Length() > 0.1f && shown.Length() > written.Length() * 0.2f) {
-                var angle = WrapAngle(MathF.Atan2(shown.X, shown.Z) - MathF.Atan2(written.X, written.Z));
-                leaderMapAngle = leaderMapKnown ? leaderMapAngle + WrapAngle(angle - leaderMapAngle) * 0.3f : angle;
+                var angle = WrapPi(MathF.Atan2(shown.X, shown.Z) - MathF.Atan2(written.X, written.Z));
+                leaderMapAngle = leaderMapKnown ? leaderMapAngle + WrapPi(angle - leaderMapAngle) * 0.3f : angle;
                 leaderMapKnown = true;
                 if(leaderMode == 0) {
-                    var vote = MathF.Abs(angle) < 0.35f ? 1 : MathF.Abs(WrapAngle(angle - leaderWrittenFacing)) < 0.35f ? 2 : 0;
+                    var vote = MathF.Abs(angle) < 0.35f ? 1 : MathF.Abs(WrapPi(angle - leaderWrittenFacing)) < 0.35f ? 2 : 0;
                     if(vote != 0 && ++leaderVotes >= 3) leaderMode = vote;
                 }
             }
@@ -735,8 +735,8 @@ public sealed partial class Plugin {
         // the way they face (as their model's drawn, moving) - turned to smoothly, as it comes in steps
         var face = l.MimicAnim != 0 && !float.IsNaN(lead.DrawnFacing) ? lead.DrawnFacing : lead.Facing;
         if(!float.IsNaN(face)) {
-            var turn = WrapAngle(face - l.Facing);
-            l.Facing = MathF.Abs(turn) > 2.5f ? face : WrapAngle(l.Facing + turn * (1 - MathF.Exp(-dt * 12)));
+            var turn = WrapPi(face - l.Facing);
+            l.Facing = MathF.Abs(turn) > 2.5f ? face : WrapPi(l.Facing + turn * (1 - MathF.Exp(-dt * 12)));
         }
     }
 

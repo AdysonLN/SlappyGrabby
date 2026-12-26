@@ -129,10 +129,10 @@ public sealed partial class Plugin {
         // both walk as the leader does (the one led is given the leader's walk on their screen too)
         l.MimicAnim = w.FaceToFace ? (ushort)0 : w.Anim;
         var face = l.MimicAnim != 0 && !float.IsNaN(w.DrawnFacing) ? w.DrawnFacing : w.Facing;
-        if(w.FaceToFace && !isLeader && !float.IsNaN(face)) face = WrapAngle(face + MathF.PI);
+        if(w.FaceToFace && !isLeader && !float.IsNaN(face)) face = WrapPi(face + MathF.PI);
         if(!float.IsNaN(face)) {
-            var turn = WrapAngle(face - l.Facing);
-            l.Facing = MathF.Abs(turn) > 2.5f ? face : WrapAngle(l.Facing + turn * (1 - MathF.Exp(-dt * 12)));
+            var turn = WrapPi(face - l.Facing);
+            l.Facing = MathF.Abs(turn) > 2.5f ? face : WrapPi(l.Facing + turn * (1 - MathF.Exp(-dt * 12)));
         }
         return l.At;
     }

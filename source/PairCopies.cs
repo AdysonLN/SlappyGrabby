@@ -84,8 +84,8 @@ public sealed partial class Plugin {
             var written = c.HideWritten;
             written.Y = 0;
             if(written.Length() > 0.1f && shown.Length() > written.Length() * 0.5f) {
-                var angle = WrapAngle(MathF.Atan2(shown.X, shown.Z) - MathF.Atan2(written.X, written.Z));
-                var vote = MathF.Abs(angle) < 0.35f ? 1 : MathF.Abs(WrapAngle(angle - obj->Rotation)) < 0.35f ? 2 : 0;
+                var angle = WrapPi(MathF.Atan2(shown.X, shown.Z) - MathF.Atan2(written.X, written.Z));
+                var vote = MathF.Abs(angle) < 0.35f ? 1 : MathF.Abs(WrapPi(angle - obj->Rotation)) < 0.35f ? 2 : 0;
                 if(vote != 0 && vote == c.HideVote) c.HideVotes++; else { c.HideVote = vote; c.HideVotes = vote != 0 ? 1 : 0; }
                 if(c.HideVotes >= 3) { c.HideMode = vote; CloneSay($"copy #{c.Index}: the hidden real one's offset goes {(vote == 1 ? "in world directions" : "with their facing")}"); }
             }

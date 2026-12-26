@@ -48,7 +48,7 @@ public sealed partial class Plugin {
 
     /// <summary>How far to turn you this frame: not at all while the arm and head have it easily, then smoothly right round.</summary>
     private float BackPhoneTurn(float from, float to, float dt) {
-        var off = MathF.Abs(WrapAngle(to - from));
+        var off = MathF.Abs(WrapPi(to - from));
         if(off > 32 * MathF.PI / 180) phoneBackTurning = true;
         else if(off < 2 * MathF.PI / 180) phoneBackTurning = false;
         return phoneBackTurning ? TurnToward(from, to, Math.Clamp(off * 5, .5f, 6) * dt) : from;
@@ -141,7 +141,7 @@ public sealed partial class Plugin {
         var manager = FFXIVClientStructs.FFXIV.Client.Game.Control.CameraManager.Instance();
         var camera = manager != null ? manager->GetActiveCamera() : null;
         if(camera == null || camera->DirVMin > camera->DirVMax) { phoneShake = default; return; }
-        camera->DirH = WrapAngle(camera->DirH + shake.X - phoneShake.X);
+        camera->DirH = WrapPi(camera->DirH + shake.X - phoneShake.X);
         var was = camera->DirV;
         camera->DirV = Math.Clamp(was + shake.Y - phoneShake.Y, camera->DirVMin, camera->DirVMax);
         phoneShake = new Vector2(shake.X, phoneShake.Y + camera->DirV - was);   // (at its stop: only as much as went on)

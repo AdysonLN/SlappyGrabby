@@ -1004,13 +1004,13 @@ public sealed partial class Plugin {
                     if(l.NoShowFor > 0.4f && obj->ObjectKind != ObjectKind.Pc) { l.UsePosition = true; PlaceLed(who, obj, l, real, dt); return; }
                 } else if(l.Mode == 0) {
                     l.NoShowFor = 0;
-                    var angle = WrapAngle(MathF.Atan2(shown.X, shown.Z) - MathF.Atan2(written.X, written.Z));
-                    l.MapAngle = l.MapKnown ? l.MapAngle + WrapAngle(angle - l.MapAngle) * 0.3f : angle;
+                    var angle = WrapPi(MathF.Atan2(shown.X, shown.Z) - MathF.Atan2(written.X, written.Z));
+                    l.MapAngle = l.MapKnown ? l.MapAngle + WrapPi(angle - l.MapAngle) * 0.3f : angle;
                     l.MapKnown = true;
                     // which it is: plain world directions, or turned with their facing (then it's followed exactly as
                     // they turn, not learned behind it)
                     if(l.Mode == 0) {
-                        var vote = MathF.Abs(angle) < 0.35f ? 1 : MathF.Abs(WrapAngle(angle - l.WrittenFacing)) < 0.35f ? 2 : 0;
+                        var vote = MathF.Abs(angle) < 0.35f ? 1 : MathF.Abs(WrapPi(angle - l.WrittenFacing)) < 0.35f ? 2 : 0;
                         if(vote != 0 && ++l.ModeVotes >= 3) l.Mode = vote;
                     }
                 }

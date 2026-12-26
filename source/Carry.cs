@@ -753,7 +753,7 @@ public sealed partial class Plugin {
             var toAnkle = Horizontal(ankle - e.DragAt);
             var yaw = toAnkle.Length() > 0.01f ? MathF.Atan2(toAnkle.X, toAnkle.Z) - MathF.Atan2(grip.X, grip.Z) : e.DragYaw;
             // (swung round to it, not snapped: the body's long, and on the ground)
-            e.DragYaw = e.DragYawOn ? e.DragYaw + WrapAngle(yaw - e.DragYaw) * (1 - MathF.Exp(-dt * 9)) : yaw;
+            e.DragYaw = e.DragYawOn ? e.DragYaw + WrapPi(yaw - e.DragYaw) * (1 - MathF.Exp(-dt * 9)) : yaw;
             e.DragYawOn = true;
             yaw = e.DragYaw;
             dragTurn = Quaternion.Normalize(Quaternion.CreateFromAxisAngle(Vector3.UnitY, yaw) * Quaternion.Slerp(same.HipsTurn, tall.HipsTurn, t));
