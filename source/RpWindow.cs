@@ -705,7 +705,7 @@ public sealed partial class Plugin {
                 Gap();
                 save |= UiToggle("Pairs can take what I put down", ref p.mainConfig.RpShare);
                 save |= UiToggle("Pairs can light and pour for me", ref p.mainConfig.RpLetIn);
-                if(ImGui.IsItemHovered()) PluginTip.Text("A light for what you smoke, more in the glass you hold.");
+                if(ImGui.IsItemHovered()) PluginTip.Text("A light for what you smoke, more in the glass you hold. They can also take what's in your hand without you holding it out.");
                 save |= UiToggle("Catch balls thrown to me", ref p.mainConfig.RpCatch);
                 save |= p.RpFedChoice();
                 if(save) p.Save();
