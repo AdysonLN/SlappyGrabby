@@ -581,7 +581,8 @@ public sealed class Settings : IPluginConfiguration {
     public bool ShouldSerializeCodePins() => !CodesApart;
     // toys (18+, Toys.cs): your own toys through Intiface Central on this PC - off unless turned on
     public bool ToysOn;                         // connected to Intiface Central, toys driven
-    public string ToysUrl = Plugin.DefaultToysUrl;   // ...its server's address
+    internal const string DefaultToysUrl = "ws://127.0.0.1:12345";
+    public string ToysUrl = DefaultToysUrl;   // ...its server's address
     public float ToysMax = 0.6f;                // ...never stronger than this (0 to 1)
     public bool ToysPlapsTaken = true, ToysPlapsGiven;   // DPS impacts: a buzz each - done to you / by you...
     public float ToysPlapsStrength = 1f;        // ...this strong (of the max)

@@ -88,11 +88,11 @@ internal static class Program {
         h["ToysPlapsStrength"] = 0.8f;
         h["ToysSlapsStrength"] = 0.4f;
         h.Call("UpdateToys");
-        var link = h.Get("toyLink")!;
+        var link = h.Get("ownToys.toyLink")!;
         object Of(string name) => Headless.Field(link.GetType(), name)!.GetValue(link)!;
         var loop = (Task)Of("loop");
         var ended = loop.Wait(TimeSpan.FromSeconds(5));
-        var (connected, status) = ((bool, string))h.Call("ToyStatus")!;
+        var (connected, status) = ((bool, string))h.Call("ownToys.ToyStatus")!;
         Check("a bad address ends the loop quietly", ended && !connected && status.StartsWith("Not connected"), status);
 
         // (keep the notes fresh and the pulses at their first level, however long the checks take)
@@ -108,12 +108,12 @@ internal static class Program {
         var (me, pal) = (self.Address, other.Address);
         var impact = Enum.Parse(Headless.Kind("ToyHit")!, "Plap");
         var slap = Enum.Parse(Headless.Kind("ToyHit")!, "Slap");
-        h.Call("ToyHitNote", impact, me, pal, 1.5f);   // (given is off)
-        h.Call("ToyHitNote", impact, pal, me, 0.75f);
-        h.Call("ToyHitNote", slap, pal, me, 1f);
-        h.Call("ToyDepthNote", pal, me, 0.8f);
-        h.Call("ToyDepthNote", pal, me, 0.2f);
-        h.Call("ToyStrokeNote", pal, me, 0, 0.05f);
+        h.Call("ownToys.ToyHitNote", impact, me, pal, 1.5f);   // (given is off)
+        h.Call("ownToys.ToyHitNote", impact, pal, me, 0.75f);
+        h.Call("ownToys.ToyHitNote", slap, pal, me, 1f);
+        h.Call("ownToys.ToyDepthNote", pal, me, 0.8f);
+        h.Call("ownToys.ToyDepthNote", pal, me, 0.2f);
+        h.Call("ownToys.ToyStrokeNote", pal, me, 0, 0.05f);
         h["remoteToyFelt"] = 0.7f;
         h["wandToyTaken"] = 0.9f;
         h["wandToyTicks"] = clock.ElapsedTicks;
@@ -130,7 +130,7 @@ internal static class Program {
         nint prop = 123;
         var holders = (ConcurrentDictionary<nint, nint>)h.Get("toyPropHolders")!;
         holders[prop] = me;
-        h.Call("ToyStrokeNote", prop, pal, 2, 0.09f);
+        h.Call("ownToys.ToyStrokeNote", prop, pal, 2, 0.09f);
         holders[prop] = pal;
         h.Call("UpdateToys");
         Is("the remote once the wand is quiet", Level(remote: true), 0.35f);
@@ -138,7 +138,7 @@ internal static class Program {
         Is("the first spot still drives the stroker", Position(), 0.5f);
 
         holders[prop] = me;
-        h.Call("ToyDepthNote", prop, pal, 1f);
+        h.Call("ownToys.ToyDepthNote", prop, pal, 1f);
         holders[prop] = pal;
         h["ToysWandTaken"] = false;
         h["wandToyGiven"] = 0.8f;
@@ -150,11 +150,11 @@ internal static class Program {
         h.Call("UpdateToys");
         Is("only the wand given", Level(remote: true), 0.4f);
 
-        h.Call("TestToys");
+        h.Call("ownToys.TestToys");
         Is("the test button reaches every route at the maximum", Level(), 0.5f);
         Is("the test button drives the stroker too", Position(), 1f);
-        h.Call("ToyHitNote", impact, pal, me, 1.5f);
-        h.Call("StopToys");
+        h.Call("ownToys.ToyHitNote", impact, pal, me, 1.5f);
+        h.Call("ownToys.StopToys");
         Is("stop clears the mixer", Level(true, true, true, true), 0f);
         Is("stop clears the position", Position(), 0f);
         h.Call("UpdateToys");
@@ -164,8 +164,8 @@ internal static class Program {
         var cancel = (CancellationTokenSource)Of("cancel");
         var leaving = Task.Delay(Timeout.Infinite, cancel.Token).ContinueWith(_ => Task.Delay(50), TaskScheduler.Default).Unwrap();
         Headless.Set(link, "loop", leaving);
-        h.Call("ShutdownToys");
-        Check("unloading waits for the link", leaving.IsCompletedSuccessfully && h.Get("toyLink") == null, leaving.Status.ToString());
+        h.Call("ownToys.ShutdownToys");
+        Check("unloading waits for the link", leaving.IsCompletedSuccessfully && h.Get("ownToys.toyLink") == null, leaving.Status.ToString());
         StopKey(h);
     }
 
@@ -202,14 +202,14 @@ internal static class Program {
         h["ToysOn"] = true;
         down = false;
         h.Call("UpdateToys");
-        Check("plugin off, no press: disconnected, toys still wanted", On() && h.Get("toyLink") == null, $"on {On()}");
+        Check("plugin off, no press: disconnected, toys still wanted", On() && h.Get("ownToys.toyLink") == null, $"on {On()}");
         var kept = true;
         Headless.Answer("IKeyState.Item", args => {
             kept &= (bool)h.Get("keysOff")! && (int)h.Get("phoneAimClaim")! == aim;
             return Convert.ToInt32(args[0]) == key;
         });
         h.Call("UpdateToys");
-        Check("the stop key works with the plugin off and leaves the other keys alone", !On() && kept && h.Get("toyLink") == null, $"on {On()}, kept {kept}");
-        h.Call("ShutdownToys");
+        Check("the stop key works with the plugin off and leaves the other keys alone", !On() && kept && h.Get("ownToys.toyLink") == null, $"on {On()}, kept {kept}");
+        h.Call("ownToys.ShutdownToys");
     }
 }

@@ -189,7 +189,7 @@ public sealed partial class Plugin {
             UiFirst: List(CrashNote.Phase.Ui, false,
                 new("frame start", FrameStart),
                 new("server info bar", UpdateServerInfoBar),
-                new("toys", UpdateToys, StopToys),   // (on or off: toys off with the plugin)
+                new("toys", UpdateToys, ownToys.StopToys),   // (on or off: toys off with the plugin)
                 new("measured bodies", UpdateMeasured, MeasuredDrop),   // (off: let go of; before anything that asks for one)
                 new("status notes", UpdateStatusNotes, () => { CloseNoteToasts(); RemoveNoteBars(); }),
                 new("statuses", characterStatus.Tick),   // (on or off: off the name plates with the plugin - CharacterStatus.cs)
@@ -399,7 +399,7 @@ public sealed partial class Plugin {
         lists.UiLast.Run();
     }
 
-    private void UpdateToys() => Tick(new ToyInput(config.ToysOn && PanicKeyDown(config.ToysStopKey), CapturingKey != 0,
+    private void UpdateToys() => ownToys.Tick(new ToyInput(config.ToysOn && PanicKeyDown(config.ToysStopKey), CapturingKey != 0,
         remoteToyFelt, System.Threading.Volatile.Read(ref wandToyTicks), wandToyTaken, wandToyGiven));
 
     private void FrameStart() {

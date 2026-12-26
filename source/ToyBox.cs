@@ -1318,6 +1318,9 @@ public sealed partial class Plugin {
     private const float WandPussyArea = 0.12f, WandShaftArea = 0.03f, WandBreastArea = 0.05f, WandBallArea = 0.035f;   // (metres past the head's edge, a body's size)
     private const float WandBall = 0.022f;   // (a ball's size round its bone)
 
+    // (a toy from the Toys window: whoever held it when the depth or stroke was noted)
+    private nint ToyFrom(nint from) => toyPropHolders.TryGetValue(from, out var holder) ? holder : from;
+
     /// <summary>How far a point (world) is off a breast's surface, about: off the line from its bone out to its tip, less
     /// how thick it is round that - measured: off the ball it is (MeasuredParts.cs). False: no breast bone.</summary>
     private unsafe bool BreastGap(nint actor, int side, Vector3 point, out float gap) {
@@ -1450,7 +1453,7 @@ public sealed partial class Plugin {
             toysOnBodies.React(felt, now);
         }
         // (your real toys: the wand on you, yours on someone)
-        var self = config.ToysOn ? ToySelf()?.Address ?? 0 : 0;
+        var self = config.ToysOn ? OwnToys.ToySelf()?.Address ?? 0 : 0;
         wandToyTaken = self != 0 && wandFelt.TryGetValue(self, out var onMe) ? onMe.Most : 0f;
         wandToyGiven = self != 0 ? wandGivenNow : 0f;
         wandGivenNow = 0f;

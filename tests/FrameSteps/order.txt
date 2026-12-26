@@ -120,7 +120,7 @@ Drawn | pose record as drawn | () => PoseRecorder.Now?.Drawn()
 Drawn | deleting objects | ownObjects.DeleteQueuedObjects
 UiFirst | frame start | FrameStart
 UiFirst | server info bar | UpdateServerInfoBar
-UiFirst | toys | UpdateToys | StopToys
+UiFirst | toys | UpdateToys | ownToys.StopToys
 UiFirst | measured bodies | UpdateMeasured | MeasuredDrop
 UiFirst | status notes | UpdateStatusNotes | () => { CloseNoteToasts(); RemoveNoteBars(); }
 UiFirst | statuses | characterStatus.Tick

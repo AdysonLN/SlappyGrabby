@@ -65,7 +65,7 @@ public sealed partial class Plugin {
         // ---- everyone and everything let go of (the pairs told)
         new("let go", () => LetGoOfEverything(why == LoggedOut ? "logged out" : "plugin turned off"), TurnedOff, LoggedOut),
         new("consents", ConsentsForget, Unloaded, TurnedOff, LoggedOut),   // (every "once", and what's kept of it: ConsentRules.cs)
-        new("toys", StopToys, TurnedOff, LoggedOut),
+        new("toys", ownToys.StopToys, TurnedOff, LoggedOut),
         new("toys in hand", PutToysAway, TurnedOff),
         new("props", props.Clear, Unloaded, TurnedOff),
         new("passed out", passedOut.Clear, Unloaded, TurnedOff, LoggedOut),   // (nothing's refused for it any more either)
@@ -118,7 +118,7 @@ public sealed partial class Plugin {
         new("target circle", () => { if(targetCircleWas == true) GameConfig.UiControl.Set("TargetCircleType", 1u); targetCircleWas = null; }, Unloaded, TurnedOff),
         new("target arrow", () => HideTargetArrow(false), Unloaded, TurnedOff),
         new("sync", StopSync, Unloaded),   // (turned off: 1.5 s later, the let go sent first - Frame.cs)
-        new("toy links", ShutdownToys, Unloaded),
+        new("toy links", ownToys.ShutdownToys, Unloaded),
         new("leader", () => ShowLeader(0, null, default), Unloaded, TurnedOff),   // (the one leading you: drawn where they are again)
         new("led", EndLed, TurnedOff),
         new("led and copies", StopLead, Unloaded),   // (every character we made with them)

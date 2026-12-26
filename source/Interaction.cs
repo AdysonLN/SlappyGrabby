@@ -977,7 +977,7 @@ public sealed partial class Plugin {
     private void RemoteSlapHit(RemotePlayer remote, HandHold hold) {
         if(!ObjectAlive(hold.Actor)) return;
         if(Objects.LocalPlayer is { } slapped && slapped.Address == hold.Actor) Count(ref config.StatSlapsTaken);
-        ToyHitNote(ToyHit.Slap, hold.Slapper, hold.Actor, config.Strength * HandSlapBoost);   // (your toy: if it's you slapped)
+        ownToys.ToyHitNote(ToyHit.Slap, hold.Slapper, hold.Actor, config.Strength * HandSlapBoost);   // (your toy: if it's you slapped)
         // (anywhere on the skin, or a part that isn't to be found just now: no part to jolt - but it's heard, where the hand is)
         if(!TargetFor(hold.Actor, hold.Zone, out var t)) {
             var there = hold.IntendedPalm != Vector3.Zero ? hold.IntendedPalm : hold.SurfaceWorld;
@@ -1075,7 +1075,7 @@ public sealed partial class Plugin {
 
     private void SlapBoth(Target t, Target both, double now, float boost = 1f) {
         Count(ref config.StatSlapsGiven);
-        ToyHitNote(ToyHit.Slap, SelfActor()?.Address ?? 0, t.Actor, config.Strength * boost);
+        ownToys.ToyHitNote(ToyHit.Slap, SelfActor()?.Address ?? 0, t.Actor, config.Strength * boost);
         foreach(var one in new[] { t, both }) {
             GrabRules.Slap(SpringFor(BodyFor(one.Actor), one.Zone), SlapInto(one), one.Outward, one.SpinAxis, one.Size, Strength * boost, random);
             if(config.ShowCircles && one.Pixels > 0f) slapRings.Add((one.Screen, one.Pixels, now));
@@ -1086,7 +1086,7 @@ public sealed partial class Plugin {
     /// <summary>A slap: into the body from the camera's side (the cheek next to it feels it too, a bit).</summary>
     private void SlapOne(Target t, double now, float boost = 1f, int vertex = -1) {
         Count(ref config.StatSlapsGiven);
-        ToyHitNote(ToyHit.Slap, SelfActor()?.Address ?? 0, t.Actor, config.Strength * boost);
+        ownToys.ToyHitNote(ToyHit.Slap, SelfActor()?.Address ?? 0, t.Actor, config.Strength * boost);
         var spring = SpringFor(BodyFor(t.Actor), t.Zone);
         var into = SlapInto(t);
         if(spring.Zone.Chains != null) { spring.BendDir = t.Outward; spring.BendUp = t.BodyUp; }   // its limits for the swing

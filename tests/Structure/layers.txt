@@ -365,6 +365,7 @@
   OpenHoles
   OpenMouths
   OutBody
+  OwnToys
   PairSounds
   Part
   PartGrip
@@ -501,6 +502,7 @@
   ToyChannel
   ToyGate
   ToyGlide
+  ToyHit
   ToyInput
   ToyLink
   ToyMixer
@@ -705,7 +707,6 @@
   Tits.cs
   TouchPresets.cs
   ToyBox.cs
-  Toys.cs
   Undress.cs
   WalkWithPair.cs
   Watchers.cs
@@ -727,6 +728,7 @@
   StatusWindow
   SupportSettings
   SyncMessages
+  ToySettings
   UiTidy
 5 Edges, not yet:
   AutoPair.cs

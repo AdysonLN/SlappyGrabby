@@ -18,6 +18,7 @@ public sealed partial class Plugin {
         private string? pendingReset;
         private readonly Dictionary<int,bool> detailChanges = new();
         private bool savePending, dpsUnavailable;
+        private readonly ToySettings toySettings = new();
 
         internal void FlushChanges() {
             if(!savePending && !navigationChanged) return;
@@ -333,7 +334,7 @@ public sealed partial class Plugin {
             else if(o.Id == "HonorificStats") c.HonorificStats.Clear();
             else if(o.Kind == Control.Jobs) c.KeybindJobs.Clear();
             else if(o.Id == "Devices") {
-                if(c.ToysOn) plugin.StopToys();
+                if(c.ToysOn) plugin.ownToys.StopToys();
                 foreach(var field in ToyFields) ResetPut(c,SettingsDefaults,field);
             } else if((o.Detail >= 0 || o.Id == "Effects") && !SelfLalafell)
                 DpsSectionReset(o.Id == "Effects" ? 17 : o.Detail, plugin.config, plugin.MineToo);
@@ -460,7 +461,7 @@ public sealed partial class Plugin {
         private bool Editor(Option o, Settings c) {
             switch(o.Id) {
                 case "Layers": return Undress(c);
-                case "Devices": return plugin.DrawToys();
+                case "Devices": return toySettings.DrawToys(c, plugin.ownToys, UiScale, UiToggle);
                 case "HonorificStats": return HonorificEditor(c);
                 case "Stats":
                     if(search.Length != 0 || modified || Current == Page.Favorites)

@@ -84,6 +84,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly FacePoseExport facePose;
     internal readonly Faces faces;
     private readonly ToysOnBodies toysOnBodies;
+    private readonly OwnToys ownToys;
     private readonly Grips grips = new();
     private readonly Crouching crouching;
     private readonly CameraZoom cameraZoom;
@@ -195,8 +196,9 @@ public sealed partial class Plugin : IDalamudPlugin {
         propPack = new PropPack(RpBakePaths, () => leashPaths, LeashResource);
         props = MakeProps();
         propFaces = new PropFaces(() => props.Scene, () => props.Count > 0, RpFaceElsewhere, new(StartAfterPhone, RememberAfterPhone, PosedByOthers, TurnEyesTo, EyesOnLensAgain), RpThroatOthers);
+        ownToys = new OwnToys(() => config, Save, ToyFrom);   // (before the jiggles: they tell it)
         jiggles = new Jiggles(whose, new Reactions(whose, JiggleRandom), plaps, voices, tally, mouthSounds,
-            new(ToyDepthNote, ToyStrokeNote, ToyHitNote), ToyStandInActor, who => WornParts(who).BulgeBone, CarryLooseWithin);
+            new(ownToys.ToyDepthNote, ownToys.ToyStrokeNote, ownToys.ToyHitNote), ToyStandInActor, who => WornParts(who).BulgeBone, CarryLooseWithin);
         bellies = new Bellies(jiggles.JiggleFill);
         jiggleSync = new JiggleSync(bellies, OralMine);
         propEffects = MakePropEffects();
@@ -351,9 +353,6 @@ public sealed partial class Plugin : IDalamudPlugin {
         AddonLifecycle.RegisterListener(Dalamud.Game.Addon.Lifecycle.AddonEvent.PreDraw, new[] { "_TargetCursor", "_TargetCursorGround" }, TargetArrowPreDraw);
         frameLists = MakeFrameLists();   // (last: from here on the frame runs - CodeReady)
     }
-
-    // (a toy from the Toys window: whoever held it when the depth or stroke was noted)
-    private nint ToyFrom(nint from) => toyPropHolders.TryGetValue(from, out var holder) ? holder : from;
 
     private void OpenSettings() => settingsWindow.IsOpen = true;
     /// <summary>Your settings have changed: written in a moment (SettingsStore.cs).</summary>
