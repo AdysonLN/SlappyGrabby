@@ -317,6 +317,7 @@
   PhoneCamera
   PhoneCaption
   PhoneCollision
+  PhoneFlipCamera
   PhoneGlide
   PhoneHeadSolver
   PhoneLight
@@ -563,7 +564,6 @@
   PhoneCrouch.cs
   PhoneCrowd.cs
   PhoneCrowdUi.cs
-  PhoneFlipCamera.cs
   PhoneFraming.cs
   PhoneGrip.cs
   PhoneHands.cs

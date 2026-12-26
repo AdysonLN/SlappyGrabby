@@ -162,11 +162,16 @@ public sealed partial class Plugin {
         // (as far out as the phone is on the arm's reach, along the camera's line from your face - aimed: along the way
         // the phone's held, the camera turned off it)
         var along = myArmKnown ? (phoneLockDistance ? myArmReach : RayToBall(myFaceAt, SelfieAimedWay(GameCameraWay) ?? GameCameraWay, myShoulderAt, myArmReach)) : SelfieReach * myBodyScale;
-        // A high shot shortens the reach to the shoulder. Keep enough
-        // standoff for the face even when the arm has to bend.
-        return SelfieLensDistance(along, myBodyScale, config.PhoneCamToward, phoneViewDistance)
-            + (SelfieStickOn ? SelfieStickOut * myBodyScale : 0);   // (on the stick: that much further out)
+        return SelfieLensOut(along);
     }
+    // A high shot shortens the reach to the shoulder. Keep enough
+    // standoff for the face even when the arm has to bend.
+    private float SelfieLensOut(float along) => SelfieLensDistance(along, myBodyScale, config.PhoneCamToward, phoneViewDistance)
+        + (SelfieStickOn ? SelfieStickOut * myBodyScale : 0);   // (on the stick: that much further out)
+
+    /// <summary>What the flip camera's to show (PhoneFlipCamera.cs).</summary>
+    private PhoneFlipCamera.Selfie? FlipSelfie() => !phoneUp || phoneCam != 0 || !myPhoneKnown || !float.IsFinite(myChestUp.X) ? null
+        : new(myPhoneAt, myPhoneUp, myFaceAt, SelfieLensOut(phoneLockDistance && myArmKnown ? myArmReach : Vector3.Distance(myFaceAt, myPhoneAt)), myBodyScale, phoneFramePan, MyPhoneMirror);
 
     private void FollowPhone(in PhoneCamera.View view) {
         if(!phoneCamera.Follow(view, out var fresh)) return;

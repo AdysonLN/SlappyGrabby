@@ -80,6 +80,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly PhoneMouse phoneMouse = new();
     private readonly PhoneCollision phoneCollision = new();
     private readonly PhoneCamera phoneCamera;
+    private readonly PhoneFlipCamera phoneFlipCamera;
     private readonly PhoneShape phoneShape;
     private readonly PhoneCaption phoneCaption;
     private readonly PhoneLight phoneLight;
@@ -140,6 +141,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         overlay = new Overlay(picture, () => PictureOn, () => PreviewsOn, () => perfOn);
         ownObjects = new OwnObjects(() => renderOrder.Hooked, () => clock.Elapsed.TotalSeconds);
         phoneCamera = new PhoneCamera(mainConfig, SelfieAimedWay, cameraZoom.LetGo);
+        phoneFlipCamera = new PhoneFlipCamera(mainConfig, FlipSelfie);
         phoneShape = new PhoneShape(mainConfig);
         phoneCaption = new PhoneCaption(mainConfig, Save);
         phoneLight = new PhoneLight(mainConfig, ownObjects);
