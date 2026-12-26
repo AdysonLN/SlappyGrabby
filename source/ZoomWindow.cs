@@ -21,6 +21,11 @@ internal static class WindowScale {
         uiZoom = zoom;
         return was;
     }
+
+    internal readonly struct WindowZoom(float zoom) : IDisposable {
+        private readonly float was = SetZoom(zoom);
+        public void Dispose() => SetZoom(was);
+    }
 }
 
 // Dragging a window's edge or corner: ImGui's own resize bent onto the window's shape and held between its smallest and

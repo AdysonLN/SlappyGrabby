@@ -158,7 +158,7 @@ public sealed partial class Plugin {
                 scalePercent = $"{MathF.Round(kept * 100)}%";
                 scaleNoticeUntil = ImGui.GetTime() + 1.4;
             }
-            SetZoom(kept);
+            using var windowZoom = new WindowZoom(kept);
             ImGui.SetWindowFontScale(1f);
             using var zoomed = SharpFonts.Begin(kept);
             ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, style.FramePadding * kept);
@@ -399,7 +399,6 @@ public sealed partial class Plugin {
                     ImGui.SetWindowPos(new Vector2(MathF.Max(view.Pos.X, right - wanted.X), at.Y));
             }
             ImGui.PopStyleVar(6);
-            SetZoom(1f);
             DrawScaleNotice();
         }
 
@@ -413,7 +412,7 @@ public sealed partial class Plugin {
             var center = pos + size / 2;
             var font = ImGui.GetFontSize();
             // Keep the notice readable even when the window itself is zoomed out.
-            var unit = MathF.Min(20 * UiScale, MathF.Min(size.X / 14, size.Y / 6));
+            var unit = MathF.Min(20 * Dalamud.Interface.Utility.ImGuiHelpers.GlobalScale, MathF.Min(size.X / 14, size.Y / 6));
             var titleScale = unit / font;
             var numberScale = titleScale * 2.2f;
             var width = MathF.Max(ImGui.CalcTextSize(title).X * titleScale, ImGui.CalcTextSize(scalePercent).X * numberScale);

@@ -46,6 +46,7 @@ internal static class Program {
         foreach(var n in now) if(n.Bytes < most.GetValueOrDefault(n.Part)) Console.WriteLine($"{n.Part} is below its limit: {n.Bytes}, {most[n.Part]} in garbage.txt");
         Pieces.Look();
         FontAfterThrow();
+        ZoomAfterThrow();
         return failed == 0 ? 0 : 1;
     }
 
@@ -61,6 +62,20 @@ internal static class Program {
             throw new InvalidOperationException();
         } catch(InvalidOperationException) { }
         Case("a throw while drawing gives back the font", pushed && ui.FontStack.Size == before);
+    }
+
+    private static void ZoomAfterThrow() {
+        var scale = Headless.Kind("WindowScale")!;
+        var current = Headless.Field(scale, "uiZoom")!;
+        IDisposable At(float zoom) => (IDisposable)Activator.CreateInstance(scale.GetNestedType("WindowZoom", Headless.Any)!, new object[] { zoom })!;
+        using var outer = At(1.25f);
+        var changed = false;
+        try {
+            using var inner = At(1.5f);
+            changed = (float)current.GetValue(null)! == 1.5f;
+            throw new InvalidOperationException();
+        } catch(InvalidOperationException) { }
+        Case("a throw while drawing restores the previous zoom", changed && (float)current.GetValue(null)! == 1.25f);
     }
 
     private static List<(string Part, long Bytes)> Everything() {
