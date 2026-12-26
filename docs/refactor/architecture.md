@@ -1013,12 +1013,12 @@ Suite `tests/LineUps`. Commits `c4bc2d4d` (the test, before), `b6f3d6fd` (move),
 | `DrawnNow`, `LineUpBones`, static | A file each | Somebody's model, animations and bones as drawn; the bones two are lined up by. In the body's layer, by name alone |
 
 - **Settings are handed in** with each call (`Update`, `Begin`, `Ask`, `Restore`), none is kept. `DpsSpeeds.Update` sets the speed back to 100% as a DPS starts or ends and says so; the frame's step saves.
-- **What a line-up does to others is three functions** (`LineUps.Actions`): `Begin` and `MakeWay` are `Dps.cs`'s, `HardAtOnce` is the shaft's (`PenisSoft.cs`). Planned: 6.5n, 6.5l.
+- **What a line-up does to others is three functions** (`LineUps.Actions`): `Begin` and `MakeWay` are `Dps.cs`'s, `HardAtOnce` is the shaft's (`Shafts`): [5.81](#581-dps-and-shafts).
 - **Told to `LineUps`**: `Begin`, `Cancel`, `Switched` when a DPS goes on in another spot, `Put` for the window's nudge, `ResetOffset`, `ForgetWatch`. Asked: `Going`, `GoingFor`, `Partner`, `Has`, `Placed`, `NudgeReady`.
 - **Another plugin takes the timing**: `animationSync.ReleaseTimedByIpc` (`AnimSync.cs`) has the line-ups, the speeds and the climax sequence each let go of their own, at once.
 - **The speed is given back in one method**, `DpsSpeeds.Restore`: turned off (a step of the frame), logged out and unloaded (rows of `Stops`), in the order they had.
 - `LineUps.Render` and `SceneAligns.Render` run first in the bone update, on bones that nothing of ours has moved yet. What they saw is taken over in the next `Update`.
-- In the align drawer (`DpsWindows.cs`) the branch for GPose can't be reached: `posing` is always false there, as before the step. So `SceneAligns.NudgeFor`, `NudgeOf` and `Nudge` are never called. Planned: 6.5q decides.
+- In the align drawer (`DpsWindows.cs`) the branch for GPose can't be reached: `posing` is always false there, as before the step. So `SceneAligns.NudgeFor`, `NudgeOf` and `Nudge` are never called. Step 6.5q left it so.
 
 ### 5.32 The toy remote's toys on bodies
 
@@ -1806,6 +1806,35 @@ Steps 6.4k, 6.4t, 6.4u and 6.4v. Commits `f65739ed` to `13dcd75d`. Suites: `Prop
 - **Whether a pair may do something is asked of `Consents`** (5.72), through `PropSharing`.
 - **The skin around a hand or a worn prop is measured once** for all that needs it (`RpClear.cs`).
 
+### 5.81 DPS and shafts
+
+Steps 6.5l, 6.5n and 6.5q. Commits `2da12a1a` to `67116fa7`. Suites: `DpsBend`, `HandDps`, `HandSet`, `LineUps`, `ShaftsDrawn`, `SoftSpacing`, `Contracts`, `StopAll`, `Gone`. Not tried in the game.
+
+| Class | File | What |
+|---|---|---|
+| `DpsSession` (`dps`) | `Dps.cs` | Who is in a DPS with whom, live: starting, asking, switching, stopping |
+| `PosedDps` (`posedDps`) | `Dps.cs` | The same for actors in GPose |
+| `DpsCommands`, `DpsFrame` | `Dps.cs` | The commands, and the frame's step that puts both lists together for `scene.Dps` |
+| `DpsPick`, `DpsSync`, `DpsRates`, `DpsRecording` | `DpsPick.cs`, `DpsSync.cs`, `DpsRates.cs`, `DpsRecording.cs` | Clicking a spot and its markers; the words to and from pairs; the paces two people share; recording |
+| `Shafts` (`shafts`) | `PenisSoft.cs`, `PenisSoftEve.cs`, `PenisPat.cs`, `SoftLog.cs` | Soft and hard: the simulation, the pose, where a shaft was drawn |
+| `PenisModes` (`penisModes`), `ShaftTips`, `MeasuredTips`, `ShaftTipPick` | `PenisMode.cs`, `TipDrawn.cs`, `TipSync.cs`, `MeasuredTips.cs`, `PenisTipPick.cs` | Which shaft somebody has, if any; where it ends |
+| `PatHands` (`patHands`) | `PenisPat.cs` | Hands that tap a shaft |
+| `DpsWindow`, `DpsConfigWindow`, `DpsProfiles`, `DpsPresets`, `HolePresets`, `HoleSeeThrough` | `DpsWindows.cs`, `DpsPresets.cs`, `HolePresets.cs` | The windows, what is saved from them, a body made see-through while a spot is set |
+| `BodyView`, `BodyAims`, `BodyProjection` | `BodyView.cs` | The drawn body in the window: the window, the spots, the measuring |
+
+- **Is somebody in one?** `dps.With(who)`, `dps.Has(who, hole, bottom)`, or for everybody drawn `scene.Dps` (5.17). The lists themselves are private.
+- **A shaft's length, thickness and place are asked of `Shafts`.** Nobody else reads the simulation.
+- **A bent shaft is measured joint by joint, sideways too** (`ShaftsDrawn`), so a hand stays on it when Customize+ moves single bones.
+- **The bone hook's own thread is known by `Skeletons.inBoneUpdate`.**
+
+### 5.82 StatusNotes and ServerInfoBar
+
+Step 7.3f. Commits `b4690238` and `08e83f59`. Suites: `FrameSteps`, `StopAll`. Not tried in the game.
+
+- `StatusNotes` (`statusNotes`) shows that hands are locked or mirrored: on the screen, as a toast, in the server info bar. Each is one `ModeNote` with what it says, whether it is wanted and what a click does. Another mode is another entry.
+- `ServerInfoBar` (`serverInfoBar`) is the count of pairs near you.
+- `NoteStyle` holds the measures that the phone's note uses too.
+
 ## 6. The arms now
 
 Every arm is worked out by the submodule `Ape`. All that calls it is the class `Arms` (`arms` in `Plugin`, commits `24ea580c` to `c6d273a9`), in `ArmHold.cs`, `ArmTold.cs`, `ArmMeet.cs`, `ArmLife.cs`, `ArmCores.cs`, `ArmPoses.cs`, `ArmPreview.cs`, `HandGrasp.cs`, `PosedArm.cs` and `StickArm.cs`. Not tried in the game. There are two ways:
@@ -2248,6 +2277,10 @@ Whole files, what was in `Plugin.cs`, and methods that are gone: [porting.md](po
 | `Oral.cs` in `Plugin`: `OralSetOf`, `OralLickOf`, `OralOnPussy`, `oralRuns`, `oralLegs`, `ApplyOral` | `Oral`: `SetOf`, `LickOf`, `OnPussy`, `Apply`: 5.79 |
 | `RpSync.cs`, `RpTold.cs`, `RpSharing.cs`, `RpFeed.cs`, `RpPlaced.cs` in `Plugin` | `PropOwners`, `PropWords`, `PropMessages`, `PropSharing`, `PropOffers`, `FlameDrag`: 5.80 |
 | `RpBaking.cs`, `RpPropTest.cs`, `RpPropCount.cs` in `Plugin` | `PlainModels`, `PlainLooks`, `PropBench`: 5.80 |
+| `Dps.cs` in `Plugin`: `myDps`, `dpsHeld`; `DpsHoleWorld`, `DpsHoleFor` | `DpsSession`, `PosedDps`, `DpsCommands`, `DpsFrame`: 5.81; `holeSpots.World`, `holeSpots.For` |
+| `PenisSoft.cs`, `PenisMode.cs`, `PenisPat.cs`, `TipDrawn.cs` in `Plugin`: `softStates`, `PenisModeOf`, `inBoneUpdate` | `Shafts`, `PenisModes`, `PatHands`, `ShaftTips`, `Skeletons.inBoneUpdate`: 5.81 |
+| `DpsWindows.cs`, `HolePresets.cs`, `BodyView.cs` in `Plugin` | `DpsWindow`, `DpsConfigWindow`, `DpsProfiles`, `HolePresets`, `HoleSeeThrough`, `BodyView`: 5.81 |
+| `StatusNotes.cs`, `ServerInfoBar.cs` in `Plugin` | The classes of those names, and `NoteStyle`: 5.82 |
 
 ### Caches now on Rig
 
