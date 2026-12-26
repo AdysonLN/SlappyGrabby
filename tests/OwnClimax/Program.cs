@@ -63,12 +63,55 @@ internal static class Program {
     private static int Count(Headless h, string field) => ((ICollection)h.Get(field)!).Count;
     private static bool Runs(Headless h, IPlayerCharacter who) => ((IDictionary)h.Get("soloRuns")!).Contains(who.Address);
 
+    private static void Paced(Headless h, List<string> wrong, params IPlayerCharacter[] who) {
+        h.Call("UpdateDpsSpeed");
+        var paced = (nint[])h.Get("animPacing")!;
+        Is(wrong, "how many paced", paced.Length, who.Length);
+        foreach(var actor in who) if(!paced.Contains(actor.Address)) wrong.Add($"missing from the sequence: slot {actor.ObjectIndex}");
+    }
+
     /// <summary>How often you came: your body, a shaft of yours (you have one here: no skin is read), for the stats.</summary>
     private static string Mine(Headless h) => $"{h.Get("receiverStartCount")} body, {h.Get("climaxStartCount")} shot, {Headless.Field(h.Settings.GetType(), "StatClimaxes")!.GetValue(h.Settings)} counted";
     private static void OthersDont(Headless h, List<string> wrong) { Is(wrong, "others shooting", Count(h, "otherClimaxAsked"), 0); Is(wrong, "others' bodies coming", Count(h, "soloRuns"), 0); }
 
     private static int Main(string[] args) {
         Headless.Load(args.Length > 0 ? args[0] : Path.Combine(Headless.Meta("Here"), "..", "..", "source", "bin", "Debug", "GrabbySlappy.dll"));
+
+        // ---- whose animations go together
+        Case("your target: sync with the first partner, pace the whole chain", (h, wrong) => {
+            Dps(h, (Third, Pal), (Pal, Me));
+            h["timelineTarget"] = true;
+            Headless.Answer("ITargetManager.Target", _ => Pal);
+            try {
+                h.Call("TimelineSync");
+                Is(wrong, "started together", ((IEnumerable<(nint, nint)>)h.Get("animSyncs")!).Single(), (Pal.Address, Third.Address));
+                Dps(h, (Third, Pal), (Me, Third));
+                h.Call("SequenceStart", (nint)0, false);
+                Paced(h, wrong, Pal, Third, Me);
+            }
+            finally { Headless.Answer("ITargetManager.Target", _ => null); }
+        });
+        Case("your copy comes first for sync and joins the sequence only with partners on", (h, wrong) => {
+            Dps(h, (Me, Pal));
+            h.TestCopy = Third.Address;
+            h.Call("TimelineSync");
+            Is(wrong, "started together", ((IEnumerable<(nint, nint)>)h.Get("animSyncs")!).Single(), (Me.Address, Third.Address));
+            h.Call("SequenceStart", (nint)0, false);
+            Paced(h, wrong, Me, Pal, Third);
+            h["timelineWithPartner"] = false;
+            Paced(h, wrong, Me);
+        });
+        Case("watching a pair: their whole chain even with partners off, your copy left alone", (h, wrong) => {
+            var copy = Headless.Someone("Copy", 6, Me.Position);
+            Headless.Around(Me, Pal, Third, copy);
+            h.TestCopy = copy.Address;
+            Dps(h, (Pal, Third));
+            h["timelineWithPartner"] = false;
+            h.Call("SequenceStart", Pal.Address, true);
+            Paced(h, wrong, Pal, Third);
+            h["timelineWithPartner"] = true;
+            Paced(h, wrong, Pal, Third);
+        });
 
         // ---- a pair's
         Case("a pair in you presses their heart (any version): the sequence plays, you don't come", (h, wrong) => {
