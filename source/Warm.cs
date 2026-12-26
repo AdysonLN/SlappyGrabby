@@ -11,7 +11,7 @@ namespace GrabbySlappy;
 // left to that, the first frame froze the game for up to half a second, and the first use of anything else (a window, a
 // kiss, a cigarette...) again. The game's tables looked things up in are read in then too. Our part of the frame waits
 // until it's all there (a second or two). A plugin's code is compiled whole the first time, so what's made here is what
-// runs. Nothing is run, only compiled (but for the tables and the settings' text); one that can't be is left for its
+// runs. Nothing is run, only compiled (but for the tables, the settings' text and the short sounds); one that can't be is left for its
 // first use, as before. (By AdysonLN)
 // What the parts of the frame set up when they first run is spread over frames: FirstRuns, FrameSteps.cs.
 public sealed partial class Plugin {
@@ -51,6 +51,7 @@ public sealed partial class Plugin {
                 Log.Warning($"[warm] {new OurText(warmNote)}");
             } catch(Exception ex) { warmNote = $"stopped ({ex.GetType().Name})"; Log.Warning(ex, "[warm] stopped"); }
             finally { warmDone = true; }
+            try { WarmSounds(); } catch(Exception ex) { Log.Warning($"[warm] the sounds left for later: {ex}"); }
             // (what comes with us - the drawing into the picture, the bodies' measuring: only that waits for it, on this one thread)
             try { WarmLibraries(); } catch(Exception ex) { Log.Warning($"[warm] the libraries left for later: {ex}"); }
             finally { librariesDone = true; }
@@ -79,6 +80,15 @@ public sealed partial class Plugin {
             store.Warm();
             System.Text.Json.JsonSerializer.Serialize(new CharacterSync { Pairs = { new SyncPair() } }, SyncFileJson);
         } catch(Exception ex) { Log.Warning($"[warm] saving left for later: {ex}"); }
+    }
+
+    /// <summary>The short sounds read: one that isn't there yet isn't heard, and each take has its own first time. (The voices and the DPS's sets
+    /// are long: read when someone's first in it.)</summary>
+    private void WarmSounds() {
+        foreach(var name in SoundClips.Names()) {
+            if(warmStop) return;
+            if(!MoanCues.ContainsKey(name) && !name.StartsWith("dps_", StringComparison.Ordinal)) sounds.Clips.Ahead(name);
+        }
     }
 
     /// <summary>What of the measuring is run on the game's own thread, with ours.</summary>

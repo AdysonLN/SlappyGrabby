@@ -15,7 +15,6 @@ internal static class TryAgain {
 
     internal static void Run(Action<string, bool, object?> check) {
         Waits(check);
-        Clips(check);
         var root = Path.Combine(Path.GetTempPath(), $"slappy-pack-{Guid.NewGuid():N}");
         try { Pack(check, root); } finally { Directory.Delete(root, true); }
     }
@@ -36,16 +35,6 @@ internal static class TryAgain {
         check("one toy of one: their others and the others' go on", toys.Rests((1, 2), 4) && !toys.Rests((1, 1), 4) && !toys.Rests((2, 2), 4), null);
         for(var i = 0; i < 500; i++) toys.Failed((i, 0), 1000 + i);
         check("those that failed long ago aren't kept", toys.Count < 80, toys.Count);
-    }
-
-    private static void Clips(Action<string, bool, object?> check) {
-        var kept = new Dictionary<string, float[]>();
-        int bad = 0, reads = 0;
-        float[]? Of(string name) => ReadOnce.Of(kept, name, n => { reads++; return n switch { "bad" => throw new InvalidDataException("not a sound"), "none" => null, _ => [1f] }; }, _ => bad++);
-        check("a bad clip: nothing, no error for who plays it", Of("bad") == null, null);
-        check("...said once, not read again", Of("bad") == null && bad == 1 && reads == 1, null);
-        check("...the others are there, read once", Of("good") is [1f] && ReferenceEquals(Of("good"), Of("good")) && reads == 2, null);
-        check("one there's none of: nothing, and that's no error", Of("none") == null && bad == 1, null);
     }
 
     private static void Pack(Action<string, bool, object?> check, string root) {

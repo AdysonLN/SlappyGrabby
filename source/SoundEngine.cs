@@ -7,8 +7,8 @@ using NAudio.Wave.SampleProviders;
 namespace GrabbySlappy;
 
 /// <summary>What plays our sounds: the output, what's mixed into it, the clips. What is played, how loud and whose settings those are: Sounds.cs.</summary>
-internal sealed class SoundEngine(Stopwatch clock) {
-    internal readonly SoundClips Clips = new();
+internal sealed class SoundEngine(Stopwatch clock, SoundClips clips) {
+    internal readonly SoundClips Clips = clips;
     private IWavePlayer? soundOut;
     private volatile bool soundOutStopped;     // (the device changed or went away: opened again on the next sound)
     private string soundDeviceId = string.Empty;          // (the device our sounds go to now - none: the plain output)

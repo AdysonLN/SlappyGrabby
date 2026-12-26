@@ -41,23 +41,21 @@ public sealed partial class Plugin {
         ["suck_male_2"] = new[] { 0, 72324, 72324, 28224, 100548, 41454, 142002, 74970, 216972, 38808, 255780, 65268, 321048, 74970 },
     };
 
-    /// <summary>One take of a voice ("moan_deep_3"), cut from its voice's file - null if there's no such take.</summary>
+    /// <summary>One take of a voice ("moan_deep_3"), cut from its voice's file, once that's read (MoanReady) - null if there's no such take.</summary>
     private float[]? MoanSlice(string name) {
+        if(sounds.Clips.Known(name) is { } known) return known;
         var cut = name.LastIndexOf('_');
         if(cut <= 0 || !int.TryParse(name[(cut + 1)..], out var take)) return null;
         var family = name[..cut];
         if(!MoanCues.TryGetValue(family, out var cues) || take < 1 || take * 2 > cues.Length) return null;
-        if(!sounds.Clips.soundClips.TryGetValue(family, out var all) || all == null) {
-            all = OggClip(family);
-            if(all == null) return null;
-            sounds.Clips.soundClips[family] = all;
-        }
+        if(sounds.Clips.Known(family) is not { } all) return null;
         var start = cues[(take - 1) * 2];
         var length = cues[(take - 1) * 2 + 1];
         if(start >= all.Length) return null;
         length = System.Math.Min(length, all.Length - start);
         var slice = new float[length];
         System.Array.Copy(all, start, slice, 0, length);
+        sounds.Clips.Keep(name, slice);
         return slice;
     }
 }

@@ -158,9 +158,14 @@ public sealed partial class Plugin {
         } catch(Exception) { return 1; }
     }
 
-    /// <summary>A clip's samples. (A take out of a voice's file: that's read in the background first - till then there's nothing to play.)</summary>
+    /// <summary>A clip's samples - null: not read yet, there's nothing to play till then.</summary>
     private float[]? SoundClip(string name) {
-        if(name.LastIndexOf('_') is not (> 0 and var cut) || !MoanCues.ContainsKey(name[..cut])) return sounds.Clips.SoundClip(name);
-        return MoanReady(name[..cut]) ? ReadOnce.Of(sounds.Clips.soundClips, name, MoanSlice, ex => Log.Warning($"[sound] {new OurText(name)} can't be read, left out: {ex}")) : null;
+        if(name.LastIndexOf('_') is not (> 0 and var cut) || !MoanCues.ContainsKey(name[..cut])) return sounds.Clips.Of(name);
+        return MoanReady(name[..cut]) ? MoanSlice(name) : null;   // (a take out of a voice's file)
+    }
+
+    private static void ClipBad(string name, Exception? ex) {
+        if(ex == null) Log.Warning($"[sound] no sound called {new OurText(name)}");
+        else Log.Warning($"[sound] {new OurText(name)} can't be read, left out for a while: {ex}");
     }
 }

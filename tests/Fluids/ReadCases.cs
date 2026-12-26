@@ -32,5 +32,19 @@ internal static class ReadCases {
         var none = Headless.New("DemoSound", ("Id", "res:invented"), ("Label", "invented"));
         h.Call("DemoTakesOf", none);
         Check("one that isn't there: nothing", h.Call("DemoTakesOf", none) == null);
+
+        // (its clips)
+        var clips = Headless.Field(h.Get("sounds")!.GetType(), "Clips")!.GetValue(h.Get("sounds"))!;
+        float[]? Clip(string method, string name) => (float[]?)clips.GetType().GetMethod(method, Headless.Any)!.Invoke(clips, [name]);
+        Check("a clip asked for: not in this frame", Clip("Of", "clip_click") == null);
+        Check("...there soon, and kept", Soon(() => Clip("Of", "clip_click") is { Length: > 0 }) && ReferenceEquals(Clip("Of", "clip_click"), Clip("Of", "clip_click")));
+        clips.GetType().GetMethod("Ahead", Headless.Any)!.Invoke(clips, ["shutter"]);
+        Check("one read ahead: there the first time", Clip("Of", "shutter") is { Length: > 0 });
+        clips.GetType().GetMethod("Ahead", Headless.Any)!.Invoke(clips, ["invented"]);
+        Check("one that isn't there: nothing, read ahead or asked for", Clip("Of", "invented") == null);
+        Check("a voice's take: once its voice is read, as long as it says", h.Call("SoundClip", "moan_soft_2") == null && Soon(() => h.Call("SoundClip", "moan_soft_2") is float[] { Length: 37044 }));
+        var names = ((IEnumerable<string>)clips.GetType().GetMethod("Names", Headless.Any)!.Invoke(null, null)!).ToList();
+        var empty = names.Where(n => clips.GetType().GetMethod("ReadClip", Headless.Any)!.Invoke(null, [n]) is not float[] { Length: > 0 }).ToList();
+        Check($"all {names.Count} clips in the dll can be read", names.Count > 0 && empty.Count == 0, string.Join(", ", empty));
     }
 }

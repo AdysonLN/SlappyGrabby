@@ -61,14 +61,3 @@ internal sealed class ReadAgain<T>(Action<string, Exception?> bad) where T : cla
         }
     }
 }
-
-internal static class ReadOnce {
-    /// <summary>Read the first time it's asked for, and kept. One that can't be read is bad, and only that one: nothing from then on, said once.</summary>
-    internal static T? Of<T>(Dictionary<string, T> kept, string name, Func<string, T?> read, Action<Exception> bad) where T : class {
-        if(kept.TryGetValue(name, out var known)) return known;
-        T? made = null;
-        try { made = read(name); } catch(Exception ex) { bad(ex); }
-        kept[name] = made!;
-        return made;
-    }
-}
