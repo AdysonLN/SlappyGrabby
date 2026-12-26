@@ -85,6 +85,7 @@ public sealed partial class Plugin {
         new("drawing", () => Interface.UiBuilder.Draw -= OnDraw, Unloaded),
         new("fonts", SharpFonts.Stop, Unloaded),
         new("tick", () => Framework.Update -= OnFrameworkUpdate, Unloaded),
+        new("measured bodies", MeasuredDrop, Unloaded),   // (APE measures them on a thread of its own, that waits 2 s for the next one: told to end. After the windows, which would begin another)
         new("pair menu", () => ContextMenu.OnMenuOpened -= OnPairMenuOpened, Unloaded),
         new("logout listener", () => Client.Logout -= OnLogout, Unloaded),
         new("server info bar", RemoveServerInfoBar, Unloaded),
