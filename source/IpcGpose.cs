@@ -10,51 +10,41 @@ namespace GrabbySlappy;
 
 // IPC version 2: GPose, all of it - what the DPS tab's Action list does between two actors there (a link), each actor's
 // own settings, its crouch, coming, the presets - so another plugin can set a scene up in its own window. Actors by their
-// object table index; an action by its place in that list. Out of GPose, not on the game's thread, or with something that
-// can't be: the safe answer, nothing done.
+// object table index; an action by its place in that list. Out of GPose, or with something that can't be: the safe answer,
+// nothing done (from another thread than the game's too: IpcGates.cs).
 public sealed partial class Plugin {
-    private readonly List<Action> ipcGposeOff = new();   // (what's registered: taken off again)
     private ICallGateProvider<object>? ipcChanged;
 
     private void RegisterGposeIpc() {
-        void Func<T>(string name, Func<T> body, T otherwise) { var p = Interface.GetIpcProvider<T>(Gate(name)); p.RegisterFunc(() => IpcTry(name, body, otherwise)); ipcGposeOff.Add(p.UnregisterFunc); }
-        void Func1<A, T>(string name, Func<A, T> body, T otherwise) { var p = Interface.GetIpcProvider<A, T>(Gate(name)); p.RegisterFunc(a => IpcTry(name, () => body(a), otherwise)); ipcGposeOff.Add(p.UnregisterFunc); }
-        void Func2<A, B, T>(string name, Func<A, B, T> body, T otherwise) { var p = Interface.GetIpcProvider<A, B, T>(Gate(name)); p.RegisterFunc((a, b) => IpcTry(name, () => body(a, b), otherwise)); ipcGposeOff.Add(p.UnregisterFunc); }
-        void Func3<A, B, C, T>(string name, Func<A, B, C, T> body, T otherwise) { var p = Interface.GetIpcProvider<A, B, C, T>(Gate(name)); p.RegisterFunc((a, b, c) => IpcTry(name, () => body(a, b, c), otherwise)); ipcGposeOff.Add(p.UnregisterFunc); }
-        void Func4<A, B, C, D, T>(string name, Func<A, B, C, D, T> body, T otherwise) { var p = Interface.GetIpcProvider<A, B, C, D, T>(Gate(name)); p.RegisterFunc((a, b, c, d) => IpcTry(name, () => body(a, b, c, d), otherwise)); ipcGposeOff.Add(p.UnregisterFunc); }
-        static string Gate(string name) => "GrabbySlappy.Gpose." + name;
+        // (these: any time, from any thread)
+        ipcGates.AddList("Gpose.Actions", () => OptionsWindow.PoseActions.Select(a => a.Label).ToList(), anyThread: true);
+        ipcGates.Add<int, List<string>>("Gpose.Kinds", action => IpcActionOk(action) ? IpcKinds(OptionsWindow.PoseActions[action].Type).ToList() : new List<string>(), new List<string>(), anyThread: true);
+        ipcGates.Add<int, string>("Gpose.Link.OptionsSchema", action => IpcSchema(IpcActionOk(action) ? IpcLinkFields(OptionsWindow.PoseActions[action].Type) : IpcNoFields), "[]", anyThread: true);
+        ipcGates.Add("Gpose.Actor.SettingsSchema", () => IpcSchema(IpcProfileFields), "[]", anyThread: true);
+        ipcGates.AddList("Gpose.Presets", () => (mainConfig.DpsPresets ?? new List<DpsPreset>()).Select(p => p.Name).ToList(), anyThread: true);
 
-        // (these: any time)
-        Func("Actions", () => OptionsWindow.PoseActions.Select(a => a.Label).ToList(), new List<string>());
-        Func1<int, List<string>>("Kinds", action => IpcActionOk(action) ? IpcKinds(OptionsWindow.PoseActions[action].Type).ToList() : new List<string>(), new List<string>());
-        Func1<int, string>("Link.OptionsSchema", action => IpcSchema(IpcActionOk(action) ? IpcLinkFields(OptionsWindow.PoseActions[action].Type) : IpcNoFields), "[]");
-        Func("Actor.SettingsSchema", () => IpcSchema(IpcProfileFields), "[]");
-        Func("Presets", () => (mainConfig.DpsPresets ?? new List<DpsPreset>()).Select(p => p.Name).ToList(), new List<string>());
+        ipcGates.AddList("Gpose.Links", IpcLinks);
+        ipcGates.Add<int, int, int, int, int>("Gpose.Link.Add", IpcLinkAdd, IpcInvalid);
+        ipcGates.Add<int, int, int, bool>("Gpose.Link.Remove", IpcLinkRemove, false);
+        ipcGates.AddAction("Gpose.Link.Clear", IpcLinkClear);
+        ipcGates.Add<int, int, int, string>("Gpose.Link.Options", (doer, other, action) => IpcLinkOf(doer, other, action) is { } link && IpcLinkFields(link.Type) is { Length: > 0 } fields ? IpcValues(fields, link) : string.Empty, string.Empty);
+        ipcGates.Add<int, int, int, string, bool>("Gpose.Link.SetOptions", IpcLinkSet, false);
+        ipcGates.Add<int, int, int, (bool Ok, float Fx, float Fy, float Fz, float Tx, float Ty, float Tz)>("Gpose.Link.AlignPoints", IpcAlignPoints, default);
 
-        Func("Links", IpcLinks, new List<(int Doer, int Other, int Action, int Kind)>());
-        Func4<int, int, int, int, int>("Link.Add", IpcLinkAdd, IpcInvalid);
-        Func3<int, int, int, bool>("Link.Remove", IpcLinkRemove, false);
-        var clear = Interface.GetIpcProvider<object>(Gate("Link.Clear"));
-        clear.RegisterAction(() => IpcTry("Link.Clear", IpcLinkClear));
-        ipcGposeOff.Add(clear.UnregisterAction);
-        Func3<int, int, int, string>("Link.Options", (doer, other, action) => IpcLinkOf(doer, other, action) is { } link && IpcLinkFields(link.Type) is { Length: > 0 } fields ? IpcValues(fields, link) : string.Empty, string.Empty);
-        Func4<int, int, int, string, bool>("Link.SetOptions", IpcLinkSet, false);
-        Func3<int, int, int, (bool Ok, float Fx, float Fy, float Fz, float Tx, float Ty, float Tz)>("Link.AlignPoints", IpcAlignPoints, default);
-
-        Func1<int, string>("Actor.Settings", index => IpcGposeActor(index) is var actor and not 0 ? IpcActorSettings(actor) : string.Empty, string.Empty);
-        Func2<int, string, bool>("Actor.SetSettings", IpcActorSet, false);
-        Func1<int, string>("Actor.State", IpcActorState, string.Empty);
-        Func2<int, float, bool>("Actor.SetCrouch", IpcActorCrouch, false);
-        Func1<int, bool>("Actor.Climax", IpcActorClimax, false);
-        Func1<int, bool>("Actor.PushOut", index => IpcActorToChange(index) is var actor and not 0 && GposeActorFilled(actor) && GposeActorPushOut(actor), false);
-        Func1<int, bool>("Actor.CleanUp", index => {
+        ipcGates.Add<int, string>("Gpose.Actor.Settings", index => IpcGposeActor(index) is var actor and not 0 ? IpcActorSettings(actor) : string.Empty, string.Empty);
+        ipcGates.Add<int, string, bool>("Gpose.Actor.SetSettings", IpcActorSet, false);
+        ipcGates.Add<int, string>("Gpose.Actor.State", IpcActorState, string.Empty);
+        ipcGates.Add<int, float, bool>("Gpose.Actor.SetCrouch", IpcActorCrouch, false);
+        ipcGates.Add<int, bool>("Gpose.Actor.Climax", IpcActorClimax, false);
+        ipcGates.Add<int, bool>("Gpose.Actor.PushOut", index => IpcActorToChange(index) is var actor and not 0 && GposeActorFilled(actor) && GposeActorPushOut(actor), false);
+        ipcGates.Add<int, bool>("Gpose.Actor.CleanUp", index => {
             if(IpcActorToChange(index) is not (var actor and not 0)) return false;
             keptCleanActorsAsked.Enqueue(actor);
             return true;
         }, false);
-        Func("GroupClimax", IpcGroupClimax, false);
+        ipcGates.Add("Gpose.GroupClimax", IpcGroupClimax, false);
 
-        Func1<string, bool>("Preset.Load", name => {
+        ipcGates.Add<string, bool>("Gpose.Preset.Load", name => {
             // (GPose's settings kept apart from yours by now: a preset loaded there is GPose's only)
             if(!IpcGposeReady || gposeMineBefore == null || IpcPreset(name) is not (var at and >= 0) || mainConfig.DpsPresets?[at] is not { } preset) return false;
             // (into yours - not whoever's settings the window happens to show)
@@ -65,7 +55,7 @@ public sealed partial class Plugin {
             dpsPresetName = preset.Name;
             return true;
         }, false);
-        Func1<string, bool>("Preset.Save", name => {
+        ipcGates.Add<string, bool>("Gpose.Preset.Save", name => {
             var trimmed = name?.Trim() ?? string.Empty;
             if(!IpcGposeReady || trimmed.Length is 0 or > 64) return false;
             var editing = gposeEditing;
@@ -73,20 +63,14 @@ public sealed partial class Plugin {
             try { DpsPresetSaveAs(trimmed); } finally { gposeEditing = editing; }
             return true;
         }, false);
-        Func1<string, bool>("Preset.Delete", name => {
+        ipcGates.Add<string, bool>("Gpose.Preset.Delete", name => {
             if(!IpcGposeReady || IpcPreset(name) is not (var at and >= 0)) return false;
             DpsPresetRemove(at);
             return true;
         }, false);
 
-        var timing = Interface.GetIpcProvider<bool, object>(Gate("ExternalTiming"));
-        timing.RegisterAction(on => IpcTry("ExternalTiming", () => {
-            if(!Framework.IsInFrameworkUpdateThread) return;
-            externalTiming = on;
-            ReleaseTimedByIpc();
-        }));
-        ipcGposeOff.Add(timing.UnregisterAction);
-        ipcChanged = Interface.GetIpcProvider<object>(Gate("Changed"));
+        ipcGates.AddAction<bool>("Gpose.ExternalTiming", on => { externalTiming = on; ReleaseTimedByIpc(); });
+        ipcChanged = IpcGates.Event("Gpose.Changed");
     }
 
     // ---------------------------------------------------------------- who, what
@@ -94,13 +78,11 @@ public sealed partial class Plugin {
     // (Link.Add's answers)
     private const int IpcOk = 0, IpcDisabled = 1, IpcNotInGpose = 2, IpcActorRefused = 3, IpcRuleRefused = 4, IpcFull = 5, IpcInvalid = 6;
 
-    /// <summary>In GPose, on the game's thread - what's there can be read.</summary>
-    private bool IpcInGpose => Framework.IsInFrameworkUpdateThread && Client.IsGPosing;
-    /// <summary>...and the plugin's on: it can be changed.</summary>
-    private bool IpcGposeReady => IpcInGpose && config.Enabled;
+    /// <summary>In GPose, and the plugin's on: it can be changed.</summary>
+    private bool IpcGposeReady => Client.IsGPosing && config.Enabled;
 
     /// <summary>That GPose actor - one the DPS tab offers (0: not).</summary>
-    private nint IpcGposeActor(int index) => IpcInGpose && IpcActorAt(index) is var actor and not 0 && DpsPoseActors().Any(a => a.Address == actor) ? actor : 0;
+    private nint IpcGposeActor(int index) => Client.IsGPosing && IpcActorAt(index) is var actor and not 0 && DpsPoseActors().Any(a => a.Address == actor) ? actor : 0;
     private nint IpcActorToChange(int index) => IpcGposeReady ? IpcGposeActor(index) : 0;
 
     internal static bool IpcActionOk(int action) => action >= 0 && action < OptionsWindow.PoseActions.Length;
@@ -145,7 +127,7 @@ public sealed partial class Plugin {
 
     private List<(int Doer, int Other, int Action, int Kind)> IpcLinks() {
         var list = new List<(int Doer, int Other, int Action, int Kind)>();
-        if(!IpcInGpose) return list;
+        if(!Client.IsGPosing) return list;
         var index = new Dictionary<nint, int>();
         foreach(var obj in Objects) index.TryAdd(obj.Address, obj.ObjectIndex);
         foreach(var l in IpcLinksNow())
@@ -156,10 +138,10 @@ public sealed partial class Plugin {
     private IpcLink? IpcFind(nint doer, nint other, int action) => IpcLinksNow().Find(l => l.Doer == doer && l.Other == other && l.Action == action);
 
     private IpcLink? IpcLinkOf(int doerIndex, int otherIndex, int action) =>
-        IpcInGpose && IpcActorAt(doerIndex) is var doer and not 0 && IpcActorAt(otherIndex) is var other and not 0 ? IpcFind(doer, other, action) : null;
+        Client.IsGPosing && IpcActorAt(doerIndex) is var doer and not 0 && IpcActorAt(otherIndex) is var other and not 0 ? IpcFind(doer, other, action) : null;
 
     private int IpcLinkAdd(int doerIndex, int otherIndex, int action, int kind) {
-        if(!Framework.IsInFrameworkUpdateThread || !IpcActionOk(action)) return IpcInvalid;
+        if(!IpcActionOk(action)) return IpcInvalid;
         var act = OptionsWindow.PoseActions[action];
         var kinds = IpcKinds(act.Type);
         if(kinds.Length > 0 && (kind < 0 || kind >= kinds.Length)) return IpcInvalid;
@@ -205,7 +187,7 @@ public sealed partial class Plugin {
     }
 
     private void IpcLinkClear() {
-        if(!IpcInGpose) return;
+        if(!Client.IsGPosing) return;
         foreach(var link in IpcLinksNow()) IpcLinkEnd(link);
         DpsPoseByIpcPrune();
     }
@@ -323,7 +305,7 @@ public sealed partial class Plugin {
     }
 
     private string IpcActorState(int index) {
-        if(!IpcInGpose || IpcActorAt(index) is not (var actor and not 0) || Objects[index] is not Dalamud.Game.ClientState.Objects.Types.ICharacter) return string.Empty;
+        if(!Client.IsGPosing || IpcActorAt(index) is not (var actor and not 0) || Objects[index] is not Dalamud.Game.ClientState.Objects.Types.ICharacter) return string.Empty;
         var offered = IpcGposeActor(index) != 0;
         return IpcJson(w => {
             w.WriteStartObject();

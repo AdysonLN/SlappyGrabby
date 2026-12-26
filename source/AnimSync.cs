@@ -49,29 +49,19 @@ public sealed partial class Plugin {
     // ------------------------------------------------------------------ the other plugin
 
     private void RegisterAnimIpc() {
-        void Add(Action register, Action off) { register(); ipcGposeOff.Add(off); }
-        var version = Interface.GetIpcProvider<int>("GrabbySlappy.Anim.Version");
-        Add(() => version.RegisterFunc(() => AnimVersion), version.UnregisterFunc);
-        var peers = Interface.GetIpcProvider<string>("GrabbySlappy.Anim.Peers");
-        Add(() => peers.RegisterFunc(() => IpcTry("Anim.Peers", IpcAnimPeers, "{}")), peers.UnregisterFunc);
-        var send = Interface.GetIpcProvider<string[], int, string, string, string>("GrabbySlappy.Anim.Send");
-        Add(() => send.RegisterFunc((uids, token, title, data) => IpcTry("Anim.Send", () => IpcAnimSend(uids, token, title, data), "Slappy & Grabby couldn't send it.")), send.UnregisterFunc);
-        var hold = Interface.GetIpcProvider<int[], object>("GrabbySlappy.Anim.Hold");
-        Add(() => hold.RegisterAction(indexes => IpcTry("Anim.Hold", () => IpcAnimHold(indexes, paced: false))), hold.UnregisterAction);
+        ipcGates.Add("Anim.Version", () => AnimVersion, AnimVersion, anyThread: true);
+        // (these two have never looked at the thread)
+        ipcGates.Add("Anim.Peers", IpcAnimPeers, "{}", anyThread: true);
+        ipcGates.Add<string[], int, string, string, string>("Anim.Send", IpcAnimSend, "Slappy & Grabby couldn't send it.", anyThread: true);
+        ipcGates.AddAction<int[]>("Anim.Hold", indexes => IpcAnimHold(indexes, paced: false));
         // (the same, only how fast they play stays ours: the DPS speed and the climax go on. A plugin has to know of it - one
         // that keeps them in time by itself would pull against it. No new Anim.Version: they check it for that very number)
-        var place = Interface.GetIpcProvider<int[], object>("GrabbySlappy.Anim.HoldPlace");
-        Add(() => place.RegisterAction(indexes => IpcTry("Anim.HoldPlace", () => IpcAnimHold(indexes, paced: true))), place.UnregisterAction);
+        ipcGates.AddAction<int[]>("Anim.HoldPlace", indexes => IpcAnimHold(indexes, paced: true));
         // (which of those play at what rate by its doing: our speed goes on top of that. The others it holds - on an emote of
-        // their own - keep the speed they're found at. Told as often as the hold; no one named: none any more. Called every
-        // frame, both - nothing made anew for a call)
-        Action<(int[] Indexes, float Rate)> setPace = IpcAnimPace;
-        var pace = Interface.GetIpcProvider<int[], float, object>("GrabbySlappy.Anim.Pace");
-        Add(() => pace.RegisterAction((indexes, rate) => IpcTry("Anim.Pace", setPace, (indexes, rate))), pace.UnregisterAction);
-        Func<int, bool> isPaced = IpcAnimPaced;
-        var paced = Interface.GetIpcProvider<int, bool>("GrabbySlappy.Anim.Paced");
-        Add(() => paced.RegisterFunc(index => IpcTry("Anim.Paced", isPaced, index, false)), paced.UnregisterFunc);
-        ipcAnimReceived = Interface.GetIpcProvider<string, int, string, string, long, object>("GrabbySlappy.Anim.Received");
+        // their own - keep the speed they're found at. Told as often as the hold; no one named: none any more)
+        ipcGates.AddAction<int[], float>("Anim.Pace", IpcAnimPace);
+        ipcGates.Add<int, bool>("Anim.Paced", IpcAnimPaced, false);
+        ipcAnimReceived = IpcGates.Event<string, int, string, string, long>("Anim.Received");
     }
 
     /// <summary>Your sync code and the pairs around you: where, whether you let them, whether they have such a plugin too.</summary>
@@ -256,8 +246,9 @@ public sealed partial class Plugin {
         AnimTell(r.Uid, told.Token, "data", told.Data, r.Anim.Sent + (DuoNow - r.Anim.Came));
     }
 
-    private void AnimTell(string uid, int token, string kind, string data = "", long sent = 0) =>
-        IpcTry("Anim.Received", () => ipcAnimReceived?.SendMessage(uid, token, kind, data, sent));
+    private void AnimTell(string uid, int token, string kind, string data = "", long sent = 0) {
+        try { ipcAnimReceived?.SendMessage(uid, token, kind, data, sent); } catch(Exception ex) { IpcGates.Failed("Anim.Received", ex); }
+    }
 
     // ------------------------------------------------------------------ whose timing it is
 
@@ -365,7 +356,6 @@ public sealed partial class Plugin {
         (syncPeers.TryGetValue(key, out var peer) ? peer : syncPeers.Values.FirstOrDefault(p => p.Ident == key)) is { Online: true } found ? found.AnimReady : null;
 
     private void IpcAnimHold(int[] indexes, bool paced) {
-        if(!Framework.IsInFrameworkUpdateThread) return;
         var held = indexes.Select(IpcActorAt).Where(a => a != 0).ToArray();
         var me = Objects.LocalPlayer?.Address ?? 0;
         var taken = me != 0 && held.Contains(me) && !AnimHeld(me);
@@ -378,9 +368,7 @@ public sealed partial class Plugin {
         if(taken) { lineUps.Cancel(false); lineUps.ResetOffset(); }
     }
 
-    private void IpcAnimPace((int[] Indexes, float Rate) told) {
-        if(!Framework.IsInFrameworkUpdateThread) return;
-        var (indexes, rate) = told;
+    private void IpcAnimPace(int[] indexes, float rate) {
         if(indexes.Length == 0) { animPaceAt = -AnimHereFor; return; }
         if(!AnimPace.Ok(rate)) return;
         if(animPaceOn.Length != indexes.Length) animPaceOn = new nint[indexes.Length];
@@ -390,5 +378,5 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Its speed, or its time, is written here (DpsSpeeds.Paces).</summary>
-    private bool IpcAnimPaced(int index) => Framework.IsInFrameworkUpdateThread && IpcActorAt(index) is var actor and not 0 && dpsSpeeds.Paces(actor);
+    private bool IpcAnimPaced(int index) => IpcActorAt(index) is var actor and not 0 && dpsSpeeds.Paces(actor);
 }

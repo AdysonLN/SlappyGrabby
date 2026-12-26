@@ -16,6 +16,7 @@ namespace GrabbySlappy.Tests;
 // turning up where they had none, isn't new: that fails as well.
 //   dotnet run                          today's Debug build
 //   dotnet run -- write <dll> <folder>  a reference, from the build of what it's called after (never from today's)
+//   dotnet run -- gates <dll> <file>    what each IPC gate answers when (Gates.cs), from a build of before
 internal static class Program {
     private static readonly string Here = Headless.Meta("Here"), References = Path.Combine(Here, "reference"), Shapes = Path.Combine(References, "states.txt"), Newer = Path.Combine(References, "states-1933.txt");
     private static readonly Dictionary<string, string> NotExplained = new();
@@ -40,6 +41,11 @@ internal static class Program {
             foreach(var (name, lines) in made) Write(Path.Combine(folder, name + ".txt"), lines);
             return 0;
         }
+        if(args is ["gates", var old, var into]) {
+            Headless.Load(old);
+            Write(into, Gates.Answers());
+            return 0;
+        }
         var source = Path.Combine(Here, "..", "..", "source");
         Headless.Load(args.Length > 0 ? args[0] : Path.Combine(source, "bin", "Debug", "GrabbySlappy.dll"));
         var now = Collect(source);
@@ -58,6 +64,7 @@ internal static class Program {
                 Check($"{of} {file}", wrong, $"{reference.Count - known} as they were, {known} explained, {added} new");
             }
         Check("nothing explained that isn't so any more", explained.Keys.Except(used).ToArray(), $"{explained.Count} lines");
+        Gates.Run(Check, Read(Path.Combine(References, "gates.txt")), Read(Path.Combine(References, "03bfa75", "ipc.txt")));
         Arrive.Run(Check);
         Gone.Run(Check);
         Hover.Run(Check);

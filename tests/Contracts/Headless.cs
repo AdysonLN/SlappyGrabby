@@ -32,6 +32,9 @@ internal sealed class Headless {
     public readonly ConcurrentQueue<string> Errors = new();
     /// <summary>IPC: each name with its types, and what answers there (null: an event, nothing answers).</summary>
     public readonly SortedDictionary<string, (Type[] Types, Delegate? Answers)> Ipc = new(StringComparer.Ordinal);
+    /// <summary>...and what was said to them, in order: RegisterFunc, UnregisterAction... The one that can't be taken back.</summary>
+    public readonly List<(string How, string Name)> IpcSaid = [];
+    public string? IpcStuck;
 
     /// <summary>The plugin's libraries: beside it, or Dalamud's own.</summary>
     public static void Load(string dll) {
@@ -115,9 +118,11 @@ internal sealed class Headless {
         (FFXIVClientStructs.FFXIV.Client.Game.Object.GameObjectManager*)NativeMemory.AllocZeroed(FFXIVClientStructs.FFXIV.Client.Game.Object.GameObjectManager.StructSize);
 
     private object Gate(string name, MethodInfo asked) {
+        if(name == "GrabbySlappy.Warm") return StandIn.Make(asked.ReturnType);   // (no gate for others: Warm.cs, from a thread of its own)
         Ipc.TryAdd(name, (asked.GetGenericArguments(), null));
-        StandIn.Answer register = (_, args) => { Ipc[name] = (Ipc[name].Types, (Delegate)args[0]!); return null; };
-        return StandIn.Make(asked.ReturnType, new Dictionary<string, StandIn.Answer> { ["RegisterFunc"] = register, ["RegisterAction"] = register });
+        StandIn.Answer register = (how, args) => { IpcSaid.Add((how.Name, name)); Ipc[name] = (Ipc[name].Types, (Delegate)args[0]!); return null; };
+        StandIn.Answer off = (how, _) => { IpcSaid.Add((how.Name, name)); Ipc[name] = (Ipc[name].Types, null); return name == IpcStuck ? throw new InvalidOperationException("made to fail") : null; };
+        return StandIn.Make(asked.ReturnType, new Dictionary<string, StandIn.Answer> { ["RegisterFunc"] = register, ["RegisterAction"] = register, ["UnregisterFunc"] = off, ["UnregisterAction"] = off });
     }
 
     public static void Answer(string what, Func<object?[], object?> answer) => StandIn.Answers[what] = (_, args) => answer(args);

@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Dalamud.Plugin.Ipc;
 
 namespace GrabbySlappy;
 
@@ -12,14 +11,7 @@ public sealed partial class Plugin {
     // (pairs put there through IPC: their animations' timing is the other plugin's - not started over when they begin)
     private readonly HashSet<(nint Giver, nint Receiver)> dpsPoseByIpc = ByAddress.Set<(nint Giver, nint Receiver)>(k => k.Giver, k => k.Receiver);
 
-    private ICallGateProvider<int>? ipcVersion;
-    private ICallGateProvider<bool>? ipcIsEnabled;
-    private ICallGateProvider<bool>? ipcDpsIsOn;
-    private ICallGateProvider<object>? ipcDpsTurnOn;
-    private ICallGateProvider<List<(int Giver, int Receiver, int Spot)>>? ipcDpsPosePairs;
-    private ICallGateProvider<int, int, int, bool>? ipcDpsPoseAdd;
-    private ICallGateProvider<int, int, int, bool>? ipcDpsPoseRemove;
-    private ICallGateProvider<object>? ipcDpsPoseClear;
+    private readonly IpcGates ipcGates = new();
 
     private void StartIpc() {
         // (it failing: the plugin still loads - only the other plugin can't reach it)
@@ -27,64 +19,25 @@ public sealed partial class Plugin {
     }
 
     private void RegisterIpc() {
-        ipcVersion = Interface.GetIpcProvider<int>("GrabbySlappy.Api.Version");
-        ipcVersion.RegisterFunc(() => IpcTry("version", () => 2, 2));
-        ipcDpsIsOn = Interface.GetIpcProvider<bool>("GrabbySlappy.Dps.IsOn");
-        ipcIsEnabled = Interface.GetIpcProvider<bool>("GrabbySlappy.IsEnabled");
-        ipcIsEnabled.RegisterFunc(() => IpcTry("is enabled", () => config.Enabled, false));
-        ipcDpsIsOn.RegisterFunc(() => IpcTry("is on", () => config.DpsOn, false));
-        ipcDpsTurnOn = Interface.GetIpcProvider<object>("GrabbySlappy.Dps.TurnOn");
-        // (DPS only - the whole plugin's switch stays the player's own. From another thread than the game's: this and those below
-        // change nothing and have nothing to tell. The ones above read one value each: answered from any)
-        ipcDpsTurnOn.RegisterAction(() => IpcTry("turn on", () => { if(!Framework.IsInFrameworkUpdateThread) return; config.DpsOn = true; Save(); }));
-        ipcDpsPosePairs = Interface.GetIpcProvider<List<(int Giver, int Receiver, int Spot)>>("GrabbySlappy.Dps.Pose.Pairs");
-        ipcDpsPosePairs.RegisterFunc(() => IpcTry("pairs", () => Framework.IsInFrameworkUpdateThread ? IpcDpsPosePairs() : new(), new List<(int Giver, int Receiver, int Spot)>()));
-        ipcDpsPoseAdd = Interface.GetIpcProvider<int, int, int, bool>("GrabbySlappy.Dps.Pose.Add");
-        ipcDpsPoseAdd.RegisterFunc((giver, receiver, spot) => IpcTry("add", () => Framework.IsInFrameworkUpdateThread && IpcDpsPoseAdd(giver, receiver, spot), false));
-        ipcDpsPoseRemove = Interface.GetIpcProvider<int, int, int, bool>("GrabbySlappy.Dps.Pose.Remove");
-        ipcDpsPoseRemove.RegisterFunc((giver, receiver, spot) => IpcTry("remove", () => Framework.IsInFrameworkUpdateThread && IpcDpsPoseRemove(giver, receiver, spot), false));
-        ipcDpsPoseClear = Interface.GetIpcProvider<object>("GrabbySlappy.Dps.Pose.Clear");
-        ipcDpsPoseClear.RegisterAction(() => IpcTry("clear", () => { if(!Framework.IsInFrameworkUpdateThread) return; dpsPose.Clear(); DpsPoseByIpcPrune(); }));
+        // (these read one value each: answered from any thread)
+        ipcGates.Add("Api.Version", () => 2, 2, anyThread: true);
+        ipcGates.Add("IsEnabled", () => config.Enabled, false, anyThread: true);
+        ipcGates.Add("Dps.IsOn", () => config.DpsOn, false, anyThread: true);
+        // (DPS only - the whole plugin's switch stays the player's own)
+        ipcGates.AddAction("Dps.TurnOn", () => { config.DpsOn = true; Save(); });
+        ipcGates.AddList("Dps.Pose.Pairs", IpcDpsPosePairs);
+        ipcGates.Add<int, int, int, bool>("Dps.Pose.Add", IpcDpsPoseAdd, false);
+        ipcGates.Add<int, int, int, bool>("Dps.Pose.Remove", IpcDpsPoseRemove, false);
+        ipcGates.AddAction("Dps.Pose.Clear", () => { dpsPose.Clear(); DpsPoseByIpcPrune(); });
         RegisterGposeIpc();
         RegisterAnimIpc();
         RegisterLiveIpc();
     }
 
     private void StopIpc() {
-        // (each on its own: one that fails doesn't leave the others registered)
-        void Off(Action step) { try { step(); } catch(Exception ex) { Log.Warning($"[ipc] unregister: {ex}"); } }
-        Off(() => ipcVersion?.UnregisterFunc());
-        Off(() => ipcIsEnabled?.UnregisterFunc());
-        Off(() => ipcDpsIsOn?.UnregisterFunc());
-        Off(() => ipcDpsTurnOn?.UnregisterAction());
-        Off(() => ipcDpsPosePairs?.UnregisterFunc());
-        Off(() => ipcDpsPoseAdd?.UnregisterFunc());
-        Off(() => ipcDpsPoseRemove?.UnregisterFunc());
-        Off(() => ipcDpsPoseClear?.UnregisterAction());
-        foreach(var off in ipcGposeOff) Off(off);
-        ipcGposeOff.Clear();
+        ipcGates.Stop();
         externalTiming = false;
-        if(ipcSaveAt >= 0) { ipcSaveAt = -1; Off(Save); }
-    }
-
-    /// <summary>An IPC call's body: what goes wrong logged, the safe answer given instead.</summary>
-    internal static T IpcTry<T>(string what, Func<T> body, T otherwise) {
-        try { return body(); }
-        catch(Exception ex) { Log.Warning(ex, $"[ipc] {new OurText(what)}: {ex}"); return otherwise; }
-    }
-    internal static void IpcTry(string what, Action body) {
-        try { body(); }
-        catch(Exception ex) { Log.Warning(ex, $"[ipc] {new OurText(what)}: {ex}"); }
-    }
-
-    // (the ones called every frame: the body made once, what it's called with passed on)
-    internal static T IpcTry<A, T>(string what, Func<A, T> body, A with, T otherwise) {
-        try { return body(with); }
-        catch(Exception ex) { Log.Warning(ex, $"[ipc] {new OurText(what)}: {ex}"); return otherwise; }
-    }
-    internal static void IpcTry<A>(string what, Action<A> body, A with) {
-        try { body(with); }
-        catch(Exception ex) { Log.Warning(ex, $"[ipc] {new OurText(what)}: {ex}"); }
+        if(ipcSaveAt >= 0) { ipcSaveAt = -1; Save(); }
     }
 
     /// <summary>(Every frame, and as pairs go) the IPC marks of pairs no longer posed: dropped.</summary>

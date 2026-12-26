@@ -12,36 +12,19 @@ public sealed partial class Plugin {
     private readonly List<(string Uid, int Spot, bool Receive, double At)> dpsLiveAsks = new();
 
     private void RegisterLiveIpc() {
-        var start = Interface.GetIpcProvider<int, int, bool, bool, string>("GrabbySlappy.Dps.Live.Start");
-        start.RegisterFunc((partner, spot, receive, ask) => IpcTry("Dps.Live.Start", () => IpcDpsLiveStart(partner, spot, receive, ask), "Slappy & Grabby couldn't start it."));
-        ipcGposeOff.Add(start.UnregisterFunc);
-        var stop = Interface.GetIpcProvider<object>("GrabbySlappy.Dps.Live.Stop");
-        stop.RegisterAction(() => IpcTry("Dps.Live.Stop", IpcDpsLiveStop));
-        ipcGposeOff.Add(stop.UnregisterAction);
-        var pairs = Interface.GetIpcProvider<List<(int Giver, int Receiver, int Spot, bool Mine)>>("GrabbySlappy.Dps.Live.Pairs");
-        pairs.RegisterFunc(() => IpcTry("Dps.Live.Pairs", IpcDpsLivePairs, new List<(int Giver, int Receiver, int Spot, bool Mine)>()));
-        ipcGposeOff.Add(pairs.UnregisterFunc);
+        // (why not, from another thread than the game's too: it looks at that itself)
+        ipcGates.Add<int, int, bool, bool, string>("Dps.Live.Start", IpcDpsLiveStart, "Slappy & Grabby couldn't start it.", anyThread: true);
+        ipcGates.AddAction("Dps.Live.Stop", IpcDpsLiveStop);
+        ipcGates.AddList("Dps.Live.Pairs", IpcDpsLivePairs);
         // (which way: receive as Start has it - both can run at one spot)
-        var end = Interface.GetIpcProvider<int, int, bool, bool>("GrabbySlappy.Dps.Live.End");
-        end.RegisterFunc((partner, spot, receive) => IpcTry("Dps.Live.End", () => IpcDpsLiveEnd(partner, spot, receive), false));
-        ipcGposeOff.Add(end.UnregisterFunc);
+        ipcGates.Add<int, int, bool, bool>("Dps.Live.End", IpcDpsLiveEnd, false);
 
-        // (the speed and the heart, for that plugin's own window. Asked every frame, Speed and State: nothing made anew for a call)
-        Func<float> speedNow = () => Math.Clamp(DpsSpeedSet, 0f, 4f);
-        var speed = Interface.GetIpcProvider<float>("GrabbySlappy.Dps.Speed");
-        speed.RegisterFunc(() => IpcTry("Dps.Speed", speedNow, 1f));
-        ipcGposeOff.Add(speed.UnregisterFunc);
-        var setSpeed = Interface.GetIpcProvider<float, bool>("GrabbySlappy.Dps.SetSpeed");
-        setSpeed.RegisterFunc(to => IpcTry("Dps.SetSpeed", () => IpcDpsSetSpeed(to), false));
-        ipcGposeOff.Add(setSpeed.UnregisterFunc);
+        // (the speed and the heart, for that plugin's own window)
+        ipcGates.Add("Dps.Speed", () => Math.Clamp(DpsSpeedSet, 0f, 4f), 1f, anyThread: true);
+        ipcGates.Add<float, bool>("Dps.SetSpeed", IpcDpsSetSpeed, false);
         // (asked again after a while: nothing till the next frame's worked it out)
-        Func<int> heartNow = () => { heartAskedAt = Environment.TickCount64; return mainConfig.Enabled && !Client.IsGPosing ? heartCan : 0; };
-        var state = Interface.GetIpcProvider<int>("GrabbySlappy.Heart.State");
-        state.RegisterFunc(() => IpcTry("Heart.State", heartNow, 0));
-        ipcGposeOff.Add(state.UnregisterFunc);
-        var press = Interface.GetIpcProvider<int, bool>("GrabbySlappy.Heart.Press");
-        press.RegisterFunc(what => IpcTry("Heart.Press", () => IpcHeartPress(what), false));
-        ipcGposeOff.Add(press.UnregisterFunc);
+        ipcGates.Add("Heart.State", () => { heartAskedAt = Environment.TickCount64; return mainConfig.Enabled && !Client.IsGPosing ? heartCan : 0; }, 0, anyThread: true);
+        ipcGates.Add<int, bool>("Heart.Press", IpcHeartPress, false);
     }
 
     /// <summary>With the pair at that object table index: theirs into your spot (<paramref name="receive"/>), or yours into
@@ -75,13 +58,12 @@ public sealed partial class Plugin {
 
     /// <summary>All of those over, and none asked about any more. Yours started by hand go on.</summary>
     private void IpcDpsLiveStop() {
-        if(!Framework.IsInFrameworkUpdateThread) return;
         dpsLiveAsks.Clear();
         if(myDps.RemoveAll(m => m.Live) > 0) Say("[Slappy & Grabby] DPS stopped.");
     }
 
-    /// <summary>The plugin and DPS on, out of GPose, on the game's thread.</summary>
-    private bool IpcDpsLiveReady => Framework.IsInFrameworkUpdateThread && mainConfig.Enabled && mainConfig.DpsOn && !Client.IsGPosing;
+    /// <summary>The plugin and DPS on, out of GPose.</summary>
+    private bool IpcDpsLiveReady => mainConfig.Enabled && mainConfig.DpsOn && !Client.IsGPosing;
 
     /// <summary>Every one going now with you in it (your own hand on yourself: you, twice) - Mine: begun here, by you or with
     /// Dps.Live.Start.</summary>
@@ -118,7 +100,7 @@ public sealed partial class Plugin {
     /// <summary>As the slider, in GPose too - but not saved: it's back at 100% as a DPS starts or ends anyway, and a pair's isn't
     /// either. In whole percents, as it's sent.</summary>
     private bool IpcDpsSetSpeed(float to) {
-        if(!Framework.IsInFrameworkUpdateThread || !mainConfig.Enabled || !mainConfig.DpsOn || !float.IsFinite(to)) return false;
+        if(!mainConfig.Enabled || !mainConfig.DpsOn || !float.IsFinite(to)) return false;
         mainConfig.DpsSpeed = MathF.Round(Math.Clamp(to, 0f, 4f) * 100f) / 100f;
         return true;
     }
@@ -126,7 +108,6 @@ public sealed partial class Plugin {
     /// <summary>The heart (0), its Cum (1), Clean up (2) or Push out (3) pressed - done as the next frame's drawn: who's in
     /// whom is looked at anew there, one of the last frame may be gone by now.</summary>
     private bool IpcHeartPress(int what) {
-        if(!Framework.IsInFrameworkUpdateThread) return false;
         heartAskedAt = Environment.TickCount64;
         if(!mainConfig.Enabled || Client.IsGPosing || what is < 0 or > 3 || (heartCan & 1 << what) == 0 || (what == 1 && HeartCumBusy)) return false;
         heartPressed |= 1 << what;
