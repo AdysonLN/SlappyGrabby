@@ -57,6 +57,7 @@ internal static partial class Program {
         TrialLegs();
         RecordingHeaders();
         KeepKneeling();
+        LickSway();
         Wheel();
         var was = File.ReadAllLines(file);
         for(var i = 0; i < Math.Min(was.Length, said.Count); i++)
@@ -257,6 +258,26 @@ internal static partial class Program {
         Check("the knees come up at their own pace", up.Releasing && MathF.Abs(up.Progress - (1 - 12 * Dt / .9f)) < .001f, N(up.Progress));
         two.Go(48, _ => h.Call("stances.KissStancesHold"));
         Check("the glide leaves with the stance", h.Call("scene.Stances.Of", Me.Address) == null, N(GlideOf(two.Mine).Progress));
+    }
+
+    private static void LickSway() {
+        var two = new Two(apart: .6f);
+        var ask = new Ask(At(0, .8f, .5f), -Vector3.UnitZ, Lick: true, Paced: true);
+        two.Go(120, t => t.Lean(ask));
+        var held = GlideOf(two.Mine);
+        var start = two.Frame;
+        var changed = -1;
+        two.Go(20 * 60, t => {
+            var sway = .02f * MathF.Sin((t.Frame - start) * Dt * MathF.Tau / 4);
+            var spot = ask.At - Vector3.UnitZ * sway;
+            t.Lean(ask with { At = spot, LegsAt = spot });
+            var now = GlideOf(t.Mine);
+            if(changed < 0 && (!t.Leant || now.Releasing || now.Progress != 1 || now.Posture != held.Posture))
+                changed = t.Frame - start;
+        });
+        // At the nearest point a fresh kneel could put the knees only .48 + .11 ahead.
+        Check("a lick keeps the same kneel through twenty seconds of sway",
+            held.Progress == 1 && held.Posture.KneeAhead > .59f && changed < 0, $"{held.Posture}, first change at frame {changed}");
     }
 
     private static bool Supports(string what, Two two, Figure f) {

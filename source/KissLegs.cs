@@ -327,7 +327,11 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
         if(previous.Posture is { } kept && (kept.Sit == null || kept.Spread == bounds.Spread &&
             (kept.Spread > 0f || kept.KneeAhead <= MathF.Max(0f, GoalAhead(frame, goal) - .02f) + .03f))) {
             var room = goal.Point == ReachPoint.HeadPoint ? .03f : .002f;
-            var trial = ApeReach.SolvePosture(frame, [goal], bounds, kept, moves, misses, previous, joints);
+            // A lick's knee limit follows the spot. Allow Solve's six centimetres of sway
+            // for the knees already on the floor, without moving the limit for a new kneel.
+            var trialBounds = kept.Spread > 0f && kept.KneeAhead <= bounds.KneeAhead + .06f
+                ? bounds with { KneeAhead = kept.KneeAhead } : bounds;
+            var trial = ApeReach.SolvePosture(frame, [goal], trialBounds, kept, moves, misses, previous, joints);
             if(trial.Found && trial.Remaining.Length() <= room * frame.Unit) {
                 choice = previous;
                 return trial;
