@@ -337,7 +337,7 @@ internal sealed class LooseLooks(Settings config, FilesAhead filesAhead, PropPac
         return state != OwnObjects.LooseLoaded ? $"not loaded ({state})"
             : file == null || !FileNameOf(file).Equals(next.File, StringComparison.OrdinalIgnoreCase) ? $"came as {(file == null ? "nothing" : FileNameOf(file))}"
             : next.Material.Length > 0 && LooseMaterialFile(next.Model) is { } material && !FileNameOf(material).Equals(next.Material, StringComparison.OrdinalIgnoreCase) ? $"came in {FileNameOf(material)}"
-            : ModelPose(next.Model, out _) is var pose && (pose == null || LeashBone(pose, "j_leash_00") < 0 || CumBigType(TypePart(next.Look)) && !RpIsBake(next.Look) && LeashBoneN(pose, CumBones - 1) < 0) ? "none of our bones" : null;
+            : ModelPose(next.Model, out _) is var pose && (pose == null || LeashBone(pose, "j_leash_00") < 0 || CumBigType(TypePart(next.Look)) && !PlainLooks.RpIsBake(next.Look) && LeashBoneN(pose, CumBones - 1) < 0) ? "none of our bones" : null;
     }
 
     internal static unsafe string? LooseModelFile(nint model) {

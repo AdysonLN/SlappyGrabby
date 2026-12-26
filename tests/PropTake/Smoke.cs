@@ -39,7 +39,7 @@ internal static unsafe class Smoke {
     [UnmanagedCallersOnly] private static nint Nothing(nint a, nint b, nint c, nint d) => 0;
 
     private static object Item(string name, string type, Vector3 at, float fill = 1) {
-        object?[] a = [me, -1, type, fill, null, (nint)Convert.ToInt64(h.Call("RpTestFree"))];
+        object?[] a = [me, -1, type, fill, null, (nint)Convert.ToInt64(h.Call("propBench.RpTestFree"))];
         var item = h.Its("props").GetType().GetMethod("Equip", Headless.Any)!.Invoke(h.Its("props"), a) ?? throw new InvalidOperationException($"{type}: {a[4]}");
         Headless.Set(item, "Shown", true);
         Headless.Set(item, "DrawnAt", at);

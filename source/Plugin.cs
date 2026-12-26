@@ -73,7 +73,9 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly PropOffers propOffers;
     private readonly PropMessages propMessages = new();
     private readonly PropWords propWords;
+    private readonly PlainModels plainModels;
     private readonly PropsFrame propsFrame;
+    private readonly PropBench propBench;
     private readonly PropEffects propEffects;
     private readonly DrinkColour drinkColour;
     private readonly StandInLooks standInLooks;
@@ -303,7 +305,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         holeFits = new HoleFits(() => config.HolesFit, measuredSpots, (actor, cloud, points, which, keep) => SkinPointsNow(actor, cloud, points, which: which, keep: keep));
         openHoles = new OpenHoles(whose, scene, holeFits);
         mouthSounds = new MouthSounds(whose, openMouths, voices, plaps, soundPlayer, tally, who => OralSetOf(who).LickVolume, actor => toyPosing!.IsStandIn(actor), faces.Impact);
-        propPack = new PropPack(RpBakePaths, () => standInLooks!.BasePaths, name => standInLooks!.Resource(name));
+        propPack = new PropPack(look => plainModels!.RpBakePaths(look), () => standInLooks!.BasePaths, name => standInLooks!.Resource(name));
         var propKeys = new PropKeys();
         props = MakeProps(propKeys.Host);
         propFaces = new PropFaces(() => props.Scene, () => props.Count > 0, RpFaceElsewhere, new(StartAfterPhone, RememberAfterPhone, PosedByOthers, TurnEyesTo, EyesOnLensAgain), RpThroatOthers);
@@ -339,8 +341,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         standIns = new StandIns(standInLooks, ownObjects, who => propsFrame!.Room.None(who), companions.Unparent, Who);
         var looks = new LooseLooks(mainConfig, filesAhead, propPack, standInLooks);
         looseModels = new LooseModels(ownObjects, () => clock.Elapsed.TotalSeconds, () => renderFrame,
-            new(looks.LooseZone, looks.LooseMay, looks.LooseReady, looks.LooseDoubt, looks.LooseFilesGone, looks.LooseGiven, propPack.Has, (owner, slot) => standIns.Of(owner, slot) != 0, drinkColour.Arrived, looks.LooseBack, () => rpTestN > 0, LooseLooks.LooseWrong,
-                RpBakeLoaded, model => rpBakedModels.Remove(model), RpBakeFails));
+            new(looks.LooseZone, looks.LooseMay, looks.LooseReady, looks.LooseDoubt, looks.LooseFilesGone, looks.LooseGiven, propPack.Has, (owner, slot) => standIns.Of(owner, slot) != 0, drinkColour.Arrived, looks.LooseBack, () => propBench!.Testing, LooseLooks.LooseWrong,
+                model => plainModels!.RpBakeLoaded(model), model => plainModels!.Released(model), (look, why) => plainModels!.RpBakeFails(look, why)));
         propModels = new PropModels(mainConfig, ownObjects, looseModels, looks, standIns);
         strings = new Strings(mainConfig, whose, holeSpots, measuredTips, fluidLooks, puddles, PenisTipWorld, TipSettingsOf, StandInFor);
         drips = new Drips(mainConfig, whose, holeSpots, scene, names, fluidLooks, puddles, strings, propModels, StandInChecked, IsActor, RemoteFor);
@@ -373,7 +375,10 @@ public sealed partial class Plugin : IDalamudPlugin {
         propSharing = new PropSharing(mainConfig, consents, props, propHands, propDoings, propWaits, propOwners, scene, faces, companions, remotes, byIdent, NameOf, RpHandsBy, RpSmokeOf);
         propWords = new PropWords(mainConfig, props, propPack, propHands, drinkColour, propOwners, propSharing, propMessages, remotes, syncPeers,
             uid => TryGetAuthorizedOwner(uid, out _), IdentOf, new(id => rpSliding == id || rpLifted == id, RpTumbleWaits, RpTossSay, RpTumbleSay, RpTumbleHears));
+        plainModels = new PlainModels(mainConfig, props, propPack, propModels, looseModels, ownObjects, standInLooks, propMessages, id => rpSliding == id);
         propsFrame = MakePropsFrame();
+        propBench = new PropBench(mainConfig, props, propPack, propModels, looseModels, ownObjects, propsFrame, plainModels, SelfActor, IsDev, Save,
+            RpGroups.Select(g => (g.Tab.ToString(), g.Title, g.Props)), RpName, RpHits, p => RpShape(p));
         HearProps();
         unsafe {
             passedOut = new PassedOut(mainConfig, tipsiness, remotes, new(() => SelfActor()?.Address ?? 0, RemoteFor, () => tipsiness.Off || InDuty || Client.IsGPosing || fightMe.Down),

@@ -35,12 +35,12 @@ public sealed partial class Plugin {
             propMessages.Forget(item.P.Id);
             props.Exchanges.Forget(item.P.Id);
             heldThings.Forget(item.P.Id);
-            rpStands.Remove(item.P.Id);
+            plainModels.Forget(item.P.Id);
             propHands.RpForgetEdit(item.P.Id);
             RpStopPlacing(item.P.Id);
         };
         props.Clearing += () => { RpTumbleStops(); RpWrecksClear(); };
-        props.Cleared += () => { RpBakeClear(); propHands.RpArmsClear(); leans.Clear(); RpStopPlacing(); propFaces.Clear(); propEffects.Clear(); };
+        props.Cleared += () => { plainModels.RpBakeClear(); propHands.RpArmsClear(); leans.Clear(); RpStopPlacing(); propFaces.Clear(); propEffects.Clear(); };
         props.Failed += propHands.RpArmsBack;
         props.Forgot += who => { propEffects.Forget(who); propFaces.Forget(who); propHands.RpForgetArms(who); };
     }
@@ -61,7 +61,7 @@ public sealed partial class Plugin {
             id => rpSix.One == id, (item, use, target, does) => propSharing.RpUpToThem(item, use, target, does), dt => propSharing.RpSharingStep(dt)));
 
     private PropsFrame MakePropsFrame() => new(props, mainConfig, propModels, looseModels, propFaces, propEffects, drinkColour,
-        propHands, propDoings, RpStowed, RpPlacedLeft, new(RpPlainBegin, RpBakeStep, RpLookNow, RpStandsBaked), new(() => rpWrecks.Count > 0, RpPoseWrecks), new(RpHeadTaken, RpOnLens),
+        propHands, propDoings, RpStowed, RpPlacedLeft, plainModels, new(() => rpWrecks.Count > 0, RpPoseWrecks), new(RpHeadTaken, RpOnLens),
         new(RpManyParts, heldThings, RpBallDrawn), new(props, propPack, drinkColour, who => propHands.RpTrack(who), side => toybox.HeldIn(side) >= 0, propDoings));
 
     /// <summary>A ball where it's drawn: off its hand, down to the floor there.</summary>

@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
-using FFXIVClientStructs.Havok.Animation.Rig;
+using Dalamud.Game.ClientState.Objects.Types;
 using SlappyProps;
 
 namespace GrabbySlappy;
@@ -10,10 +10,15 @@ namespace GrabbySlappy;
 // (Dev) /slappy prop test (so many) (which): lots of props on the floor round you, to see what so many cost. Only here: pairs aren't told of them, and they don't
 // count as any of the forty you may have. One you pick up is an ordinary one from then on. As many as the game takes: it stops adding by
 // itself once a model's refused, or there are hardly any frames left. Some a frame, those of a kind one after the other.
-public sealed partial class Plugin {
+internal sealed partial class PropBench(Settings config, Props props, PropPack propPack, PropModels propModels, LooseModels looseModels,
+    OwnObjects ownObjects, PropsFrame propsFrame, PlainModels plainModels, Func<IGameObject?> SelfActor, Func<bool> IsDev, Action Save,
+    IEnumerable<(string Tab, string Title, (string Type, string Name)[] Props)> groups, Func<string, string> RpName,
+    Func<Vector3, Vector3, float, (Vector3 At, Vector3 Normal)?> RpHits, Action<Prop> RpShape) {
     private const int RpTestUsual = 100;
     private readonly Queue<string> rpTestNext = new();
     private Vector3 rpTestAt; private float rpTestWide; private int rpTestN, rpTestHad, rpTestMany, rpTestOut, rpTestSlotNext; private double rpTestSlow;
+
+    internal bool Testing => rpTestN > 0;
 
     internal void RpPropTest(string arg) {
         arg = arg.Trim();
@@ -25,7 +30,7 @@ public sealed partial class Plugin {
             Say($"[Slappy & Grabby] {gone.Length} test props gone.");
             return;
         }
-        if(arg.Equals("plain", StringComparison.OrdinalIgnoreCase)) { rpPlainTry = !rpPlainTry; Say($"[Slappy & Grabby] stand-ins with one bone {(rpPlainTry ? "on: a few seconds till they're all changed over" : "off")}."); return; }
+        if(arg.Equals("plain", StringComparison.OrdinalIgnoreCase)) { plainModels.Toggle(); Say($"[Slappy & Grabby] stand-ins with one bone {(plainModels.Enabled ? "on: a few seconds till they're all changed over" : "off")}."); return; }
         // (a number, a name, both either way round)
         var many = RpTestUsual; var words = new List<string>();
         foreach(var word in arg.Split(' ', StringSplitOptions.RemoveEmptyEntries)) if(int.TryParse(word, out var number)) many = number; else words.Add(word);
@@ -45,8 +50,8 @@ public sealed partial class Plugin {
     }
 
     /// <summary>So many, any that can stand on a floor: those of a kind together.</summary>
-    private static List<string> RpTestPick(Dictionary<string, PropRig> rigs, int many, Random by, string[]? only = null) {
-        var types = (only ?? RpGroups.SelectMany(g => g.Props.Select(p => p.Type)).Distinct()).Where(t => rigs.TryGetValue(t, out var rig) && rig.Kind is not ("rope" or "hose" or "hoop" or "dartboard")).ToArray();
+    private List<string> RpTestPick(Dictionary<string, PropRig> rigs, int many, Random by, string[]? only = null) {
+        var types = (only ?? groups.SelectMany(g => g.Props.Select(p => p.Type)).Distinct()).Where(t => rigs.TryGetValue(t, out var rig) && rig.Kind is not ("rope" or "hose" or "hoop" or "dartboard")).ToArray();
         var all = new List<string>(many); if(types.Length == 0) return all;
         // (every kind about as often, whichever are left over by chance)
         while(all.Count < many) { by.Shuffle(types); all.AddRange(types.Take(many - all.Count)); }
@@ -54,15 +59,15 @@ public sealed partial class Plugin {
         return all;
     }
     /// <summary>What's called that: one by its name, else all that have it in theirs - "beer", "ball" -, else a group's: "darts". More than one of them: as well.</summary>
-    internal static string[] RpTestNamed(string name) {
+    private string[] RpTestNamed(string name) {
         static string Bare(string s) => new(s.ToLowerInvariant().Where(char.IsLetterOrDigit).ToArray());
-        var all = RpGroups.SelectMany(g => g.Props).Where(p => p.Type is not ("rp_hoop" or "rp_dartboard")).DistinctBy(p => p.Type).ToArray();
+        var all = groups.SelectMany(g => g.Props).Where(p => p.Type is not ("rp_hoop" or "rp_dartboard")).DistinctBy(p => p.Type).ToArray();
         var full = Bare(name);
         foreach(var want in new[] { full, full.EndsWith("ies") ? full[..^3] + "y" : full, full.EndsWith("es") ? full[..^2] : full, full.EndsWith('s') ? full[..^1] : full }.Distinct()) {
             if(want.Length < 2) continue;
             if(all.Where(p => Bare(p.Type[3..]) == want || Bare(p.Name) == want).Select(p => p.Type).ToArray() is { Length: > 0 } own) return own;
         }
-        if(RpGroups.Where(g => Bare(g.Title) == full || Bare(g.Tab.ToString()) == full).SelectMany(g => g.Props.Select(p => p.Type)).Distinct().Where(t => all.Any(p => p.Type == t)).ToArray() is { Length: > 0 } group) return group;
+        if(groups.Where(g => Bare(g.Title) == full || Bare(g.Tab) == full).SelectMany(g => g.Props.Select(p => p.Type)).Distinct().Where(t => all.Any(p => p.Type == t)).ToArray() is { Length: > 0 } group) return group;
         foreach(var want in new[] { full, full.EndsWith('s') ? full[..^1] : full }.Distinct())
             if(want.Length >= 3 && all.Where(p => Bare(p.Type[3..]).Contains(want) || Bare(p.Name).Contains(want)).Select(p => p.Type).ToArray() is { Length: > 0 } some) return some;
         return Array.Empty<string>();
@@ -75,7 +80,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(Every frame) the next few.</summary>
-    private void UpdateRpTest() {
+    internal void UpdateRpTest() {
         // (people come in: room made for them, before the game's list is full)
         if(ownObjects.SkeletonsNow > OwnObjects.SkeletonsShed && rpTestN > 0) { var go = props.All.Where(i => i.Test).Take(ownObjects.SkeletonsNow - OwnObjects.SkeletonsFull).Select(i => i.P.Id).ToArray(); foreach(var id in go) props.Remove(id); if(go.Length > 0) { rpTestNext.Clear(); ownObjects.LooseShed(); Say($"[Slappy & Grabby] {go.Length} test props taken away: the game needs the room."); } }
         if(rpTestNext.Count == 0) return;
@@ -90,14 +95,14 @@ public sealed partial class Plugin {
             var n = rpTestN++; var place = RpTestPlace(rpTestHad + (int)(n * 7919L % rpTestMany), rpTestHad + rpTestMany, rpTestWide, random);
             if(RpTestFloor(rpTestAt, place) is not { } spot) { rpTestOut++; continue; }
             var why = "Too many props around."; var slot = RpTestFree();
-            if(slot == 0 || props.Equip(me.Address, -1, type, rpPlainTry ? .5f + .25f * random.Next(3) : .45f + .55f * random.NextSingle(), out why, slot) is not { } item) { Say($"[Slappy & Grabby] prop test stopped: {why}"); rpTestNext.Clear(); return; }
+            if(slot == 0 || props.Equip(me.Address, -1, type, plainModels.Enabled ? .5f + .25f * random.Next(3) : .45f + .55f * random.NextSingle(), out why, slot) is not { } item) { Say($"[Slappy & Grabby] prop test stopped: {why}"); rpTestNext.Clear(); return; }
             props.Scene!.Put(item.P.Id, spot, random.NextSingle() * MathF.Tau);
             RpShape(item.P);                                     // (what it's like to fall: worked out now, not all of them at the first throw)
         }
         if(rpTestNext.Count == 0) Say($"[Slappy & Grabby] {props.Tests()} test props on the floor{(rpTestOut > 0 ? $", {rpTestOut} had no floor to stand on" : string.Empty)}.");
     }
     /// <summary>The floor there - nearer by, if a wall's between. Null: none.</summary>
-    private static Vector3? RpTestFloor(Vector3 from, Vector2 place) {
+    private Vector3? RpTestFloor(Vector3 from, Vector2 place) {
         for(var tries = 0; tries < 5; tries++, place *= .62f) {
             var way = new Vector3(place.X, 0, place.Y); var far = way.Length(); if(far < .3f) return null;
             var chest = from + Vector3.UnitY * 1.1f;
@@ -115,7 +120,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(Dev) /slappy prop dev: what they're drawn with now. old: the other way, or back.</summary>
-    private void LooseCommand(string arg) {
+    internal void LooseCommand(string arg) {
         if(!IsDev()) return;
         if(arg.Equals("old", StringComparison.OrdinalIgnoreCase)) { config.RpLoose = !config.RpLoose; Save(); Chat.Print($"[Slappy & Grabby] props, toys, leashes, liquids as {(config.RpLoose ? "weapon models" : "stand-in characters")}"); return; }
         propModels.Tell(props.Count);

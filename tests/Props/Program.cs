@@ -114,7 +114,7 @@ internal static unsafe class Program {
     }
 
     private static object? Take(nint who, int side, string type, float fill = 1, bool test = false) {
-        var (item, with) = Do("props.Equip", who, side, type, fill, null, test ? (nint)Convert.ToInt64(h.Call("RpTestFree")) : 0);
+        var (item, with) = Do("props.Equip", who, side, type, fill, null, test ? (nint)Convert.ToInt64(h.Call("propBench.RpTestFree")) : 0);
         why = (string)with[4]!;
         return item;
     }

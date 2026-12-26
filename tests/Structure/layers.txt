@@ -474,6 +474,8 @@
   PlacedHand
   PlacedHands
   PlacedPose
+  PlainLooks
+  PlainModels
   Plaps
   Playing
   Posable
@@ -485,6 +487,7 @@
   Prop
   PropArms
   PropBaker
+  PropBench
   PropBones
   PropCalm
   PropDoings
@@ -741,7 +744,6 @@
   ReceiverClimax.cs
   RemoteToy.cs
   RpAtTheBar.cs
-  RpBaking.cs
   RpBallGame.cs
   RpBallHold.cs
   RpBreaking.cs
@@ -751,8 +753,6 @@
   RpMore.cs
   RpPhone.cs
   RpPlaced.cs
-  RpPropCount.cs
-  RpPropTest.cs
   RpThrow.cs
   RpTossing.cs
   RpTumble.cs

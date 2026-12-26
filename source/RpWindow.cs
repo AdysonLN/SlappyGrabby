@@ -945,7 +945,7 @@ public sealed partial class Plugin {
 
     private void DrawRpHandles() {
         RpShoutsDrawn();
-        RpCountDrawn();
+        propBench.RpCountDrawn();
         if(RpTossAims() || RpThrowAims() || propOffers.RpTheirsHover(RpPlacing || rpSliding != 0, press != null, rpWindow is { IsOpen: true })) RpPlacedNone(); else RpPlacedHover();
         if(rpEditDirty && rpDrag < 0 && elbowDrag == null) { rpEditDirty = false; Save(); }
         // (being put down: from the bubble too, the window shut)
