@@ -1142,23 +1142,13 @@ public sealed partial class Plugin {
         public int RedrawStage;              // (the copy being drawn again: 1 = hidden this frame, drawn the next)
         public bool Shrunk;                  // (a pair's real one: shrunk to nothing at the copy's head - RealScale to put back)
         public float RealScale = 1f;
-        public Vector3 HideWritten;          // (the drawing offset last written for it)
-        public float HideAngle;              // (which way an offset comes out for it, learned)
-        public int HideMode, HideVote, HideVotes;
+        public readonly DrawOffset Offset = new();
         public Vector3 HideLastHead;         // (the copy's head last frame - aimed where it'll be)
         public float RealSpeed;              // (how fast the hidden real one goes)
         public bool Silenced;                // (their walk swapped for the idle while they move - no footsteps from them)
         public ushort StandingBase;          // (their standing animation - idle pose - from before: started again after)
         public readonly LedOne Silence = new();
         public Vector3 HideLastReal;
-    }
-
-    /// <summary>An NPC's look, as the game has it (enough to make it again anywhere).</summary>
-    internal sealed class NpcLook {
-        public int ModelChara, ModelSkeleton;
-        public CustomizeData Customize;
-        public readonly EquipmentModelId[] Equipment = new EquipmentModelId[10];
-        public readonly WeaponModelId[] Weapons = new WeaponModelId[2];
     }
 
     /// <summary>A copy you were holding by the hand through a teleport: made again on the other side.</summary>
@@ -1171,40 +1161,6 @@ public sealed partial class Plugin {
     }
     private readonly List<Travel> travelling = new();
     private bool wasSwimming;
-
-    internal static unsafe NpcLook LookOf(CharacterStruct* source) {
-        var look = new NpcLook {
-            ModelChara = source->ModelContainer.ModelCharaId, ModelSkeleton = source->ModelContainer.ModelSkeletonId,
-            Customize = source->DrawData.CustomizeData,
-        };
-        for(var slot = 0; slot < 10; slot++) look.Equipment[slot] = source->DrawData.Equipment((DrawDataContainer.EquipmentSlot)slot);
-        for(var slot = 0; slot < 2; slot++) look.Weapons[slot] = source->DrawData.Weapon((DrawDataContainer.WeaponSlot)slot).ModelId;
-        return look;
-    }
-
-    /// <summary>The copy's look (body and gear) is the NPC's.</summary>
-    internal static unsafe bool LooksRight(CharacterStruct* clone, NpcLook look) {
-        var wanted = look.Customize;
-        var a = (byte*)&wanted;
-        var b = (byte*)&clone->DrawData.CustomizeData;
-        for(var i = 0; i < sizeof(CustomizeData); i++) if(a[i] != b[i]) return false;
-        for(var slot = 0; slot < 10; slot++) {
-            var w = look.Equipment[slot];
-            var pa = (byte*)&w;
-            var pb = (byte*)Unsafe.AsPointer(ref clone->DrawData.Equipment((DrawDataContainer.EquipmentSlot)slot));
-            for(var i = 0; i < sizeof(EquipmentModelId); i++) if(pa[i] != pb[i]) return false;
-        }
-        return clone->ModelContainer.ModelCharaId == look.ModelChara;
-    }
-
-    /// <summary>Puts a look on a copy (before it's first drawn).</summary>
-    internal static unsafe void ApplyLook(CharacterStruct* clone, NpcLook look) {
-        clone->ModelContainer.ModelCharaId = look.ModelChara;
-        clone->ModelContainer.ModelSkeletonId = look.ModelSkeleton;
-        clone->DrawData.CustomizeData = look.Customize;
-        for(var slot = 0; slot < 10; slot++) clone->DrawData.Equipment((DrawDataContainer.EquipmentSlot)slot) = look.Equipment[slot];
-        for(var slot = 0; slot < 2; slot++) clone->DrawData.Weapon((DrawDataContainer.WeaponSlot)slot).ModelId = look.Weapons[slot];
-    }
 
     internal static bool BetweenAreas =>
         Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas] ||

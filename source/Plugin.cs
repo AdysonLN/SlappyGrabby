@@ -58,6 +58,8 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly DangleWindow dangleWindow;
     internal readonly Window tuningWindow;
     internal readonly CharacterStatus characterStatus;
+    private readonly HiddenNamePlates hiddenNamePlates;
+    private readonly TargetCircle targetCircle;
     private readonly HonorificTitle honorificTitle;
     private readonly PairEmotes pairEmotes;
     internal readonly Scene scene;
@@ -401,6 +403,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         signsWindow = new SignsWindow(this);
         windows.AddWindow(signsWindow);
         characterStatus = new CharacterStatus(mainConfig, remotes, RemoteFor, HiddenForClone);
+        hiddenNamePlates = new HiddenNamePlates(() => npcClones.Count != 0, address => PairHidden(address, false));
+        targetCircle = new TargetCircle(address => PairHidden(address, true));
         pairEmotes = new PairEmotes(leaning, remotes, () => config, new() {
             Uid = () => syncUid, Sign = () => characterSign, Busy = DuoBusy, HandsBusy = DuoHandsBusy, NameOf = NameOf,
             Shown = () => actorsShown, OfMine = ActorOfMine, Picked = ActorPicked, ActorHeld = DuoActorHeld
@@ -463,9 +467,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         walker.StartHook();
         StartIpc();
         NamePlates.OnNamePlateUpdate += characterStatus.Write;   // (first: a hidden one shows none)
-        NamePlates.OnNamePlateUpdate += HideHiddenNamePlates;
-        NamePlates.OnPostDataUpdate += HideHiddenPlateNodes;
-        AddonLifecycle.RegisterListener(Dalamud.Game.Addon.Lifecycle.AddonEvent.PreDraw, new[] { "_TargetCursor", "_TargetCursorGround" }, TargetArrowPreDraw);
+        hiddenNamePlates.Listen();
+        targetCircle.Listen();
         frameLists = MakeFrameLists();   // (last: from here on the frame runs - CodeReady)
     }
 

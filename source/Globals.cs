@@ -4,6 +4,7 @@ global using static GrabbySlappy.PresenceGame;
 global using static GrabbySlappy.Skeletons;
 global using static GrabbySlappy.DrawnNow;
 global using static GrabbySlappy.DrawnModel;
+global using static GrabbySlappy.CopyLooks;
 global using static GrabbySlappy.LineUpBones;
 global using static GrabbySlappy.SkinLibrary;
 global using static GrabbySlappy.CreatureSkins;

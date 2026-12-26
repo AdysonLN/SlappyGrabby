@@ -279,7 +279,7 @@ public sealed partial class Plugin {
                 new("walk with pair", UpdateWalkWithPair, walker.Stop),
                 new("first person camera", walker.TurnFirstPersonCamera),
                 new("watching pairs", UpdateWatchers),
-                new("target circle", UpdateTargetCircle),
+                new("target circle", targetCircle.Update),
                 new("C+ undo (draw)", UndoDeltas),
                 new("refresh hands", () => { DropGoneHolds(); RefreshHands(); }),
                 new("arm body", UpdateArmBody),

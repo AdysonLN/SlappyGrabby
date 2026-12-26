@@ -113,11 +113,11 @@ public sealed partial class Plugin {
         new("hold hooks", heldPlayers.DisposeHoldHooks, Unloaded),            // (the held people first)
         new("statuses", characterStatus.Stop, Unloaded),   // (off the name plates)
         new("honorific title", () => honorificTitle.Stop(why), Unloaded, TurnedOff, LoggedOut),   // (your own back)
-        new("name plates hidden", () => NamePlates.OnNamePlateUpdate -= HideHiddenNamePlates, Unloaded),
-        new("name plate parts hidden", () => NamePlates.OnPostDataUpdate -= HideHiddenPlateNodes, Unloaded),
-        new("target arrow listener", () => AddonLifecycle.UnregisterListener(Dalamud.Game.Addon.Lifecycle.AddonEvent.PreDraw, new[] { "_TargetCursor", "_TargetCursorGround" }, TargetArrowPreDraw), Unloaded),
-        new("target circle", () => { if(targetCircleWas == true) GameConfig.UiControl.Set("TargetCircleType", 1u); targetCircleWas = null; }, Unloaded, TurnedOff),
-        new("target arrow", () => HideTargetArrow(false), Unloaded, TurnedOff),
+        new("name plates hidden", hiddenNamePlates.StopWriting, Unloaded),
+        new("name plate parts hidden", hiddenNamePlates.StopHidingNodes, Unloaded),
+        new("target arrow listener", targetCircle.StopListening, Unloaded),
+        new("target circle", targetCircle.RestoreCircle, Unloaded, TurnedOff),
+        new("target arrow", targetCircle.RestoreArrow, Unloaded, TurnedOff),
         new("sync", StopSync, Unloaded),   // (turned off: 1.5 s later, the let go sent first - Frame.cs)
         new("toy links", ownToys.ShutdownToys, Unloaded),
         new("leader", () => ShowLeader(0, null, default), Unloaded, TurnedOff),   // (the one leading you: drawn where they are again)

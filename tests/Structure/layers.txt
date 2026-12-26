@@ -267,6 +267,7 @@
   CarryData
   CleanOf
   Contact
+  CopyLooks
   Crouching
   CrowdLooks
   CrowdOne
@@ -285,6 +286,7 @@
   DragRun
   DragSaid
   DragWay
+  DrawOffset
   DrinkColour
   DrinkDress
   DrinkLevel
@@ -416,6 +418,7 @@
   MouthSounds
   MovingStyles
   Names
+  NpcLook
   OpenHoles
   OpenMouths
   OutBody
@@ -766,6 +769,7 @@
   DangleWindow
   DpsReset
   DpsSoundRows
+  HiddenNamePlates
   IpcFields
   JiggleSync
   PhoneButtons
@@ -784,6 +788,7 @@
   StatusWindow
   SupportSettings
   SyncMessages
+  TargetCircle
   ToySettings
   Toggles
   UiTidy
@@ -917,6 +922,7 @@ plain data, handed from one to another:
   KeptPoint
   KeptStrand
   MeasuredNeeds
+  NpcLook
   OutBody
   PartialLookup
   ShotPiece

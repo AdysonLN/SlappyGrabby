@@ -189,7 +189,7 @@ UiOn | late hands | LateHandsTick
 UiOn | walk with pair | UpdateWalkWithPair | walker.Stop
 UiOn | first person camera | walker.TurnFirstPersonCamera
 UiOn | watching pairs | UpdateWatchers
-UiOn | target circle | UpdateTargetCircle
+UiOn | target circle | targetCircle.Update
 UiOn | C+ undo (draw) | UndoDeltas
 UiOn | refresh hands | () => { DropGoneHolds(); RefreshHands(); }
 UiOn | arm body | UpdateArmBody

@@ -59,11 +59,6 @@ public sealed partial class Plugin {
         if(pose != null && Root(c.Clone, out var at, out var turn, out var size) &&
             Read(pose, BoneIndex(BodyFor(c.Clone), pose, "j_kao"), out var face, out _)) headOver = at + Vector3.Transform(face * size, turn) - (Vector3)copy->Position;
         var head = (copyNow ?? (Vector3)copy->Position) + headOver;
-        // which way an offset comes out for them: what the game drew against where they stand - both as of now (their
-        // moving doesn't muddle it) - against what was written
-        // (learned only while they stand still - another player's drawn spot is smoothed over the network while they
-        // move, so drawn and real don't line up then; and it's one of the two ways the game does it: plain world
-        // directions, or turned with their facing - settled after three readings agree; till then, plain world)
         var real = (Vector3)obj->Position;
         var realStep = real - c.HideLastReal;
         var still = realStep.Length() < 0.005f;
@@ -78,24 +73,9 @@ public sealed partial class Plugin {
         var speed = new Vector3(realStep.X, 0, realStep.Z).Length() / Math.Max(Dalamud.Bindings.ImGui.ImGui.GetIO().DeltaTime, 0.001f);
         c.RealSpeed += (speed - c.RealSpeed) * 0.2f;
         SilenceReal(c, c.RealSpeed > 0.3f);
-        if(obj->DrawObject != null && still && c.HideMode == 0) {
-            var shown = (Vector3)obj->DrawObject->Object.Position - real;
-            shown.Y = 0;
-            var written = c.HideWritten;
-            written.Y = 0;
-            if(written.Length() > 0.1f && shown.Length() > written.Length() * 0.5f) {
-                var angle = WrapPi(MathF.Atan2(shown.X, shown.Z) - MathF.Atan2(written.X, written.Z));
-                var vote = MathF.Abs(angle) < 0.35f ? 1 : MathF.Abs(WrapPi(angle - obj->Rotation)) < 0.35f ? 2 : 0;
-                if(vote != 0 && vote == c.HideVote) c.HideVotes++; else { c.HideVote = vote; c.HideVotes = vote != 0 ? 1 : 0; }
-                if(c.HideVotes >= 3) { c.HideMode = vote; CloneSay($"copy #{c.Index}: the hidden real one's offset goes {(vote == 1 ? "in world directions" : "with their facing")}"); }
-            }
-        }
-        c.HideAngle = c.HideMode == 2 ? obj->Rotation : 0;
-        var wanted = (head + headStep) - (real + realStep);
-        var write = Vector3.Transform(new Vector3(wanted.X, 0, wanted.Z), Quaternion.CreateFromAxisAngle(Vector3.UnitY, -c.HideAngle));
-        write.Y = wanted.Y;
-        obj->SetDrawOffset(write.X, write.Y, write.Z);
-        c.HideWritten = write;
+        if(c.Offset.Learn(obj, real, still) is { } vote)
+            CloneSay($"copy #{c.Index}: the hidden real one's offset goes {(vote == 1 ? "in world directions" : "with their facing")}");
+        c.Offset.Write(obj, (head + headStep) - (real + realStep));
     }
 
     /// <summary>The hidden real one moving: their walk / run (and its footsteps) swapped for the standing idle - no one
@@ -190,108 +170,16 @@ public sealed partial class Plugin {
         c.WatchedDraw = (nint)real->DrawObject;
         c.Look = newLook;
         ApplyLook((CharacterStruct*)c.Clone, newLook);
-        c.Lift = Math.Clamp(real->DrawObject->Object.Position.Y - real->Position.Y - c.HideWritten.Y, -0.1f, 0.6f);
+        c.Lift = Math.Clamp(real->DrawObject->Object.Position.Y - real->Position.Y - c.Offset.WrittenY, -0.1f, 0.6f);
         if(led.TryGetValue(c.Clone, out var l)) l.Lift = c.Lift;
         copy->DisableDraw();
         c.RedrawStage = 1;
         CloneSay($"their look changed (Mare?) - the copy made again with it (lifted {c.Lift:0.00})");
     }
 
-    /// <summary>Name plates: a pair's real one, hidden while their copy walks with you, shows none (you see the copy).</summary>
-    private void HideHiddenNamePlates(Dalamud.Game.Gui.NamePlate.INamePlateUpdateContext context,
-        System.Collections.Generic.IReadOnlyList<Dalamud.Game.Gui.NamePlate.INamePlateUpdateHandler> handlers) {
-        if(npcClones.Count == 0) return;
-        foreach(var h in handlers) {
-            var address = h.GameObject?.Address ?? 0;
-            if(address == 0) continue;
-            var hidden = false;
-            foreach(var c in npcClones) if(c.Pair && c.Swapped && c.Original == address) { hidden = true; break; }
-            if(!hidden) continue;
-            // (Dalamud's name plate writing can fail - a game update - and it's every frame: tried, quietly)
-            try {
-                h.VisibilityFlags = 0;
-                h.MarkerIconId = 0;
-                h.NameIconId = 0;
-                h.RemoveName();
-                h.RemoveTitle();
-                h.RemoveFreeCompanyTag();
-                h.RemoveStatusPrefix();
-                h.RemoveTargetSuffix();
-                h.RemoveLevelPrefix();
-            } catch(Exception) { }
-        }
-    }
-
-    /// <summary>After the game's own name plate update: a hidden real one's whole plate switched off - the target arrow
-    /// over them is part of it (switched off after the game's update, so it can't put it back for that frame).</summary>
-    private unsafe void HideHiddenPlateNodes(Dalamud.Game.Gui.NamePlate.INamePlateUpdateContext context,
-        System.Collections.Generic.IReadOnlyList<Dalamud.Game.Gui.NamePlate.INamePlateUpdateHandler> handlers) {
-        if(npcClones.Count == 0) return;
-        foreach(var h in handlers) {
-            var address = h.GameObject?.Address ?? 0;
-            if(address == 0) continue;
-            var hidden = false;
-            foreach(var c in npcClones) if(c.Pair && c.Swapped && c.Original == address) { hidden = true; break; }
-            if(!hidden) continue;
-            var plate = (FFXIVClientStructs.FFXIV.Client.UI.AddonNamePlate.NamePlateObject*)h.NamePlateObjectAddress;
-            if(plate != null && plate->RootComponentNode != null) plate->RootComponentNode->AtkResNode.ToggleVisibility(false);
-        }
-    }
-
-    // ---- targeting a pair hidden behind their copy: the game's target circle / arrow off for the while (its own setting,
-    // as Simple Tweaks' "Hide Target Circle" does it) - put back as it was once you target anyone else
-    private bool? targetCircleWas;
-
-    private unsafe void UpdateTargetCircle() {
-        var address = Targets.Target?.Address ?? 0;
-        var hiddenTarget = false;
-        if(address != 0) foreach(var c in npcClones) if(c.Pair && c.Swapped && (c.Original == address || c.Clone == address)) { hiddenTarget = true; break; }
-        HideTargetArrow(hiddenTarget);
-        try {
-            if(hiddenTarget) {
-                if(targetCircleWas == null) {
-                    targetCircleWas = GameConfig.UiControl.GetBool("TargetCircleType");
-                    if(targetCircleWas == true) GameConfig.UiControl.Set("TargetCircleType", 0u);
-                }
-            } else if(targetCircleWas is { } was) {
-                if(was) GameConfig.UiControl.Set("TargetCircleType", 1u);
-                targetCircleWas = null;
-            }
-        } catch(Exception) { targetCircleWas = null; }
-    }
-
-    // the arrow over your target is its own bit of the game's UI (its picture: ui/uld/targetcursor_hr1.tex) - hidden while
-    // your target is a pair hidden behind their copy, shown again after
-    private static readonly string[] TargetArrowNames = { "_TargetCursor", "TargetCursor", "_TargetCursorGround" };
-    private bool targetArrowHidden, targetArrowSaid;
-
-    /// <summary>Right before the game draws the arrow (after its own update, which shows it again every frame): off, while
-    /// your target is a pair hidden behind their copy.</summary>
-    private unsafe void TargetArrowPreDraw(Dalamud.Game.Addon.Lifecycle.AddonEvent type, Dalamud.Game.Addon.Lifecycle.AddonArgTypes.AddonArgs args) {
-        if(!targetArrowHidden) return;
-        var manager = FFXIVClientStructs.FFXIV.Client.UI.RaptureAtkUnitManager.Instance();
-        if(manager == null) return;
-        var addon = manager->GetAddonByName(args.AddonName);
-        if(addon != null && addon->RootNode != null) addon->RootNode->ToggleVisibility(false);
-    }
-
-    private unsafe void HideTargetArrow(bool hide) {
-        if(!hide && !targetArrowHidden) return;
-        var manager = FFXIVClientStructs.FFXIV.Client.UI.RaptureAtkUnitManager.Instance();
-        if(manager == null) return;
-        var found = new System.Collections.Generic.List<string>();
-        foreach(var name in TargetArrowNames) {
-            var addon = manager->GetAddonByName(name);
-            if(addon == null || addon->RootNode == null) continue;
-            found.Add(name);
-            addon->RootNode->ToggleVisibility(!hide);
-        }
-        targetArrowHidden = hide;
-        if(hide && !targetArrowSaid) {
-            targetArrowSaid = true;
-            if(found.Count == 0) Log.Warning($"[NPC copy] target arrow: no UI element found by the names tried ({string.Join(", ", TargetArrowNames)})");
-            else Log.Trace("NPC copy", $"target arrow: hiding {string.Join(", ", found)}");
-        }
+    private bool PairHidden(nint address, bool includeCopy) {
+        foreach(var c in npcClones) if(c.Pair && c.Swapped && (c.Original == address || includeCopy && c.Clone == address)) return true;
+        return false;
     }
 
     /// <summary>The copy of this pair walking with you (0: none) - their hands, their walking data go to it.</summary>
