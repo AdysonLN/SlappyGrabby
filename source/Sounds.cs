@@ -10,12 +10,9 @@ namespace GrabbySlappy;
 /// sound effects are set (master x sound effects volume). Asked for from anywhere (the bone update too); played from the
 /// UI thread. What plays them: SoundEngine.cs.</summary>
 /// <param name="settings">Yours: what an actor's say has no part in it.</param>
-/// <param name="voiceTake">Which sounds are takes out of a voice's file, not files of their own.</param>
+/// <param name="takes">The sounds that are takes out of a voice's file, not files of their own.</param>
 /// <param name="goesOn">What goes on sounding from the props, once a frame.</param>
-internal sealed class Sounds(Settings settings, SoundEngine engine, Scene scene, PairSounds pairs, Sounds.TakeOf voiceTake, Action goesOn) {
-    /// <summary>It's a take, by its name: yes, and the take itself - null: not read yet.</summary>
-    internal delegate bool TakeOf(string name, out float[]? take);
-
+internal sealed class Sounds(Settings settings, SoundEngine engine, Scene scene, PairSounds pairs, VoiceTakes takes, Action goesOn) {
     private readonly ConcurrentQueue<(string Name, Vector3? At, float Volume, float Offset, bool Fx, bool Voice, float? Far, nint Source)> asked = new();
     private readonly ConcurrentQueue<(float[] Clip, Vector3? At, float Volume, float Far, bool Fx, nint Source)> askedClips = new();
 
@@ -34,6 +31,9 @@ internal sealed class Sounds(Settings settings, SoundEngine engine, Scene scene,
 
     /// <summary>...one whose samples are there already (the DPS's own: DpsSounds.cs), whatever kinds are turned on.</summary>
     internal void PlayClip(float[] clip, Vector3? at, float volume, float far, bool fx, nint source) => askedClips.Enqueue((clip, at, volume, far, fx, source));
+
+    /// <summary>A "heard within" distance as set - something wrong with it: as it comes.</summary>
+    internal static float HeardWithin(float set, float otherwise) => float.IsFinite(set) && set >= 0.5f ? MathF.Min(set, 40f) : otherwise;
 
     /// <summary>What was asked for and hasn't begun isn't played any more, and what's sounding of the pairs stops.</summary>
     internal void Clear() {
@@ -80,8 +80,8 @@ internal sealed class Sounds(Settings settings, SoundEngine engine, Scene scene,
     }
 
     /// <summary>One of several takes, at random (e.g. "chain_soft" -> chain_soft_1 .. _5).</summary>
-    internal void PlayOf(string family, int takes, Vector3? at = null, float volume = 1, nint source = 0, bool fx = false) =>
-        Play($"{family}_{Random.Shared.Next(1, takes + 1)}", at, volume, fx: fx, source: source);
+    internal void PlayOf(string family, int takes, Vector3? at = null, float volume = 1, nint source = 0, bool fx = false, bool voice = false, float? far = null) =>
+        Play($"{family}_{Random.Shared.Next(1, takes + 1)}", at, volume, fx: fx, voice: voice, far: far, source: source);
 
     /// <summary>Every frame (UI): what was asked for, started.</summary>
     internal void Tick() {
@@ -185,7 +185,7 @@ internal sealed class Sounds(Settings settings, SoundEngine engine, Scene scene,
     }
 
     /// <summary>A clip's samples - null: not read yet, there's nothing to play till then.</summary>
-    internal float[]? Clip(string name) => voiceTake(name, out var take) ? take : engine.Clips.Of(name);
+    internal float[]? Clip(string name) => takes.Of(name, out var take) ? take : engine.Clips.Of(name);
 
     internal static void ClipBad(string name, Exception? ex) {
         if(ex == null) Log.Warning($"[sound] no sound called {new OurText(name)}");

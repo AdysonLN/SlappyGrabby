@@ -242,11 +242,11 @@ public sealed partial class Plugin {
                 if(!prop) JiggleImpact(from, false, way, t.Fastest);
                 ReactImpact(on, taken, true, way, t.Fastest);
                 if(!prop && jiggleRuns.TryGetValue(from, out var giver)) ReactImpact(from, giver, false, -way, t.Fastest);
-                PlayPlap(on, holeAt, t.Fastest);
+                plaps.Play(on, holeAt, t.Fastest);
                 ToyHitNote(ToyHit.Plap, from, on, t.Fastest);   // (your toy: the test prop in you too)
                 var depth = Math.Clamp(1 - deepest / length, 0, 1);
-                MoanImpact(on, from, t.Fastest, depth);
-                if(!prop) { CountImpact(from, on); MoanImpact(from, on, t.Fastest, depth); }
+                voices.Impact(on, from, t.Fastest, depth);
+                if(!prop) { tally.Impact(from, on); voices.Impact(from, on, t.Fastest, depth); }
                 if(LoggingOn) Log.Debug($"[jiggle] impact {t.Fastest:0.00} m/s at {deepest:0.000} of {length:0.000}");
             }
             // (the mouth: each stroke back out - the sounds of it, and the one giving's moans)

@@ -419,7 +419,7 @@ public sealed partial class Plugin {
         if(holdPoseStep != 0 || holdPoseAt > 0) text.Append(",\"hps\":").Append(holdPoseStep);
         if(holdPoseAt > 0) text.Append(FormattableString.Invariant($",\"hpa\":{holdPoseAt:0.###}"));
         text.Append(HoldPosesState());   // (which way of holding hands: /slappy cpose)
-        return text.Append(LeadState()).Append(",\"lc\":").Append(claimCount).Append(HandConsentState()).Append(LeashConsentState()).Append(",\"lg\":").Append(letGoCount).Append(leashCarry ? $",\"lo\":1,\"lks\":\"{leashCarrySkin}\"" : string.Empty).Append(SelfSpotState()).Append(PhoneState()).Append(SignState()).Append(FreeElbowState()).Append(FaceState()).Append(crouching.State()).Append(DangleState(config)).Append(FollowState()).Append(UndressState()).Append(HugState()).Append(FightState()).Append(DpsState()).Append(RemoteToyState()).Append(ToyboxState()).Append(RpState()).Append(TipsyState()).Append(PassOutState()).Append(LeanState()).Append(StanceState()).Append(LegsState()).Append(moves ? JiggleState(config) : string.Empty).Append(looks ? ReactState(config) + PlapState(config) : string.Empty).Append(KnotState(config)).Append(looks ? TipState(config) : string.Empty).Append(CageState()).Append(MoanState(config)).Append(FaceMoodState(config)).Append(IdleFaceState()).Append(dpsSpeeds.State(config)).Append(RateState()).Append(ClimaxSyncState()).Append(looks ? CumStyleState(config) : string.Empty).Append(PenisModeState()).Append(PenisSoftState(config)).Append(SoftSpacingState()).Append(looks ? LipsState(config) : string.Empty).Append(CleanSyncState()).Append(KeptSyncSaysState()).Append('}');
+        return text.Append(LeadState()).Append(",\"lc\":").Append(claimCount).Append(HandConsentState()).Append(LeashConsentState()).Append(",\"lg\":").Append(letGoCount).Append(leashCarry ? $",\"lo\":1,\"lks\":\"{leashCarrySkin}\"" : string.Empty).Append(SelfSpotState()).Append(PhoneState()).Append(SignState()).Append(FreeElbowState()).Append(FaceState()).Append(crouching.State()).Append(DangleState(config)).Append(FollowState()).Append(UndressState()).Append(HugState()).Append(FightState()).Append(DpsState()).Append(RemoteToyState()).Append(ToyboxState()).Append(RpState()).Append(TipsyState()).Append(PassOutState()).Append(LeanState()).Append(StanceState()).Append(LegsState()).Append(moves ? JiggleState(config) : string.Empty).Append(looks ? ReactState(config) + Plaps.State(config) : string.Empty).Append(KnotState(config)).Append(looks ? TipState(config) : string.Empty).Append(CageState()).Append(Voices.State(config)).Append(FaceMoodState(config)).Append(IdleFaceState()).Append(dpsSpeeds.State(config)).Append(RateState()).Append(ClimaxSyncState()).Append(looks ? CumStyleState(config) : string.Empty).Append(PenisModeState()).Append(PenisSoftState(config)).Append(SoftSpacingState()).Append(looks ? LipsState(config) : string.Empty).Append(CleanSyncState()).Append(KeptSyncSaysState()).Append('}');
     }
 
     /// <summary>A hand on a lock of hair: how far along it ("g"), which lock ("hb": its tip bone) and where the held spot
@@ -565,11 +565,11 @@ public sealed partial class Plugin {
         Part("dangle", static (_, r, d) => ReceiveDangle(r, d));
         Part("jiggle", static (_, r, d) => ReceiveJiggle(r, d));
         Part("react", static (_, r, d) => ReceiveReact(r, d));
-        Part("plaps", static (_, r, d) => ReceivePlap(r, d));
+        Part("plaps", static (_, r, d) => Plaps.Receive(r, d));
         Part("knot", static (_, r, d) => ReceiveKnot(r, d));
         Part("tip", static (_, r, d) => ReceiveTip(r, d));
         Part("cage", static (_, r, d) => ReceiveCage(r, d));
-        Part("moans", static (_, r, d) => ReceiveMoan(r, d));
+        Part("moans", static (_, r, d) => Voices.Receive(r, d));
         Part("faces", static (_, r, d) => ReceiveFaceMood(r, d));
         Part("idle face", static (_, r, d) => ReceiveIdleFace(r, d));
         Part("status", static (_, r, d) => r.Status = StatusLine.Known(Int(d, "stl", 0)));

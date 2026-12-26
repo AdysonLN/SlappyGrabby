@@ -121,7 +121,7 @@ public sealed partial class Plugin {
     private void WarmSounds() {
         foreach(var name in SoundClips.Names()) {
             if(warmStop) return;
-            if(!MoanCues.ContainsKey(name) && !name.StartsWith("dps_", StringComparison.Ordinal)) sounds.Clips.Ahead(name);
+            if(!VoiceTakes.Has(name) && !name.StartsWith("dps_", StringComparison.Ordinal)) sounds.Clips.Ahead(name);
         }
     }
 

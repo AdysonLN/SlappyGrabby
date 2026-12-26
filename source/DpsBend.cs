@@ -15,14 +15,13 @@ internal sealed record ShaftNotes(ShaftNotes.Thrust Jiggle, OpenHoles Holes, Ope
 
 /// <summary>DPS: the shaft's bones bent into the spot it's in, each frame (Dps.cs has who's with whom), and what's learnt of the shaft for it: how
 /// long it is, and how far its skin goes past its last joint.</summary>
-internal sealed class DpsBender(Scene scene, HoleSpots spots, MeasuredTips measuredTips, HoleFits fits, DpsRecording recording, ShaftNotes notes, DpsBender.Others others) {
+internal sealed class DpsBender(Scene scene, HoleSpots spots, MeasuredTips measuredTips, HoleFits fits, DpsRecording recording, ShaftNotes notes, DpsSounds sounds, DpsBender.Others others) {
     /// <summary>What it asks others, and tells only them.</summary>
     /// <param name="Licked">A mouth on her pussy: no shaft to bend into it.</param>
     /// <param name="BreastsTurn">One shaft between several pairs of breasts, once a frame: it's these ones it's bent into.</param>
     /// <param name="Carried">Posed as they're carried, this frame.</param>
     /// <param name="LooseWithin">Further from the camera than this it's left as the game has it, m.</param>
-    /// <param name="Demo">The same as the notes, for the thrust sound being picked.</param>
-    internal sealed record Others(Func<nint, nint, bool> Licked, Func<nint, nint, bool> BreastsTurn, Func<nint, bool> Carried, float LooseWithin, KnotOf Knot, Action<nint, nint, int, float, float, float, Vector3> Demo);
+    internal sealed record Others(Func<nint, nint, bool> Licked, Func<nint, nint, bool> BreastsTurn, Func<nint, bool> Carried, float LooseWithin, KnotOf Knot);
     internal delegate (float At, float Hold, float Creep) KnotOf(nint from, nint on, float far, float size, float weight);
 
     private readonly ShaftAfter after = new(recording);
@@ -141,7 +140,7 @@ internal sealed class DpsBender(Scene scene, HoleSpots spots, MeasuredTips measu
         // (out of reach: not bent at all; coming closer: it points at the spot more and more; in reach: all the way)
         var reach = Math.Clamp((2.2f * shaft.Length - far) / (0.95f * shaft.Length), 0f, 1f);
         var weight = SmoothStep(reach) * SmoothStep(Ease(from, reach > 0));
-        others.Demo(from, on, which, far * size, shaft.Length * size, weight, holeAt);
+        sounds.Thrust(from, on, which, far * size, shaft.Length * size, weight, holeAt);
         if(which != DpsLink.Tits) notes.Jiggle(from, on, which, far * size, shaft.Length * size, weight, Vector3.Transform(toEntry, rootTurn), holeAt, (Vector3.Distance(line[1], line[2]) + Vector3.Distance(line[2], line[3])) * size);
         var thin = InIt(pose, on, which, far, weight);
         LogStart(on, which, line, weight, reach, far);

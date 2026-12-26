@@ -253,15 +253,15 @@ public sealed partial class Plugin {
 
         group = "Moans";
         Flag("MoanOn", "Moans", s => ref s.MoanOn);
-        Choice("MoanGender", "Voice", s => ref s.MoanGender, MoanGenderNames);
-        Choice("MoanVoice", "Female voice", s => ref s.MoanVoice, MoanNames[..MoanFemaleCount]);
-        Choice("MoanVoiceMale", "Male voice", s => ref s.MoanVoiceMale, MoanNames[MoanFemaleCount..]);
+        Choice("MoanGender", "Voice", s => ref s.MoanGender, Voices.MoanGenderNames);
+        Choice("MoanVoice", "Female voice", s => ref s.MoanVoice, Voices.MoanNames[..Voices.MoanFemaleCount]);
+        Choice("MoanVoiceMale", "Male voice", s => ref s.MoanVoiceMale, Voices.MoanNames[Voices.MoanFemaleCount..]);
         Number("MoanVolume", "Moan volume", s => ref s.MoanVolume, 0f, 2f);
         Number("MoanRate", "Moans: how often", s => ref s.MoanRate, 0.1f, 2f);
 
         group = "Impacts";
         Flag("PlapOn", "Plaps", s => ref s.PlapOn);
-        Choice("PlapSound", "Plap sound", s => ref s.PlapSound, PlapNames);
+        Choice("PlapSound", "Plap sound", s => ref s.PlapSound, Plaps.PlapNames);
         Number("PlapBoost", "Plap volume", s => ref s.PlapBoost, 0f, 2f);
         Flag("RoomEcho", "Room echo", s => ref s.RoomEcho);
         Flag("ReactOn", "Body reacts to impacts", s => ref s.ReactOn);

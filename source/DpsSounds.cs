@@ -4,235 +4,176 @@ using System.Numerics;
 
 namespace GrabbySlappy;
 
-// The DPS's own sounds beyond the impacts and moans: a hand stroking a shaft, a shaft between breasts, wet squelches in a
-// hole (more of them, louder, the wetter it's got), throbs as it comes, and a heartbeat - in your ears only - through the
-// climax you start. Heard close up only (4 m from the camera); each on its own tick and loudness (DPS settings, Sounds).
-public sealed partial class Plugin {
-    private const float DpsSoundFar = 5f;
-    private static readonly DemoSound DpsStrokeSound = new("res:dps_stroke", "Stroking", 1, DemoWhen.EveryStroke, DemoHands | DemoTits, DpsSoundFar);
-    private static readonly DemoSound DpsSquelchSound = new("res:dps_squelch", "Wet", 0, DemoWhen.PullBack, DemoHoles, DpsSoundFar);
-    private static readonly DemoSound DpsThrobSound = new("res:dps_throb", "Throbs", 2, DemoWhen.ClimaxThrob, DemoHoles | DemoTits | DemoHands | DemoMouth, DpsSoundFar);
-    private static readonly DemoSound DpsFingerSound = new("res:dps_finger", "Fingering", 3, DemoWhen.PushIn, DemoFingers, DpsSoundFar);
-    private static readonly DemoSound DpsHeartSound = new("res:dps_heart", "Heartbeat", 2, DemoWhen.Heartbeat, 0, 30f);
-    private static readonly SoundDemoSet DpsSoundPick = new() { Variant = 0 };
+// The DPS's own sounds beyond the impacts and moans: a hand stroking a shaft, a shaft between breasts, fingers pushing in, wet squelches in a
+// hole (more of them, louder, the wetter it's got), throbs as it comes, and a heartbeat - in your ears only - through the climax you start.
+// It's told each frame where a shaft or a hand is, and notices the strokes in it itself. Heard close up only; each on its own tick, loudness
+// and distance (DPS settings, Sounds). All of it on the main thread: the bone update and the UI.
+/// <param name="tip">Where someone's shaft ends, drawn or not. Null: they've none.</param>
+internal sealed class DpsSounds(Settings yours, Sounds sounds, RecordedSounds recorded, Func<nint, Vector3?> tip) {
+    private const float Far = 5f;
+    private enum Place { Hole, Breasts, Hand, Mouth }
+    private static Place PlaceOf(int which) => which switch { DpsLink.Mouth => Place.Mouth, DpsLink.Tits => Place.Breasts, DpsLink.LeftHand or DpsLink.RightHand => Place.Hand, _ => Place.Hole };
 
-    // (each hole's wetness, 0..1: up with every stroke, more when it's come in - drying off over ten minutes)
+    private bool On => yours.Enabled && yours.SoundDps;
+
+    private void Play(nint source, string sound, Vector3? at, float volume, float far) {
+        if(volume <= 0.001f || recorded.Take(sound) is not { } clip) return;
+        sounds.PlayClip(clip, at, Math.Clamp(volume, 0f, 2f), far, yours.RoomEcho, source);
+    }
+
+    // ---- how wet a hole is
+    // (0..1: up with every stroke, more when it's come in - drying off over ten minutes)
     private readonly Dictionary<(nint On, int Which), (float Wet, double At)> holeWet = ByAddress.Map<(nint On, int Which), (float Wet, double At)>(k => k.On);
     private const float WetPerStroke = 0.025f, WetPerThrob = 0.06f;
     private const double WetDriesIn = 600;
 
-    private float HoleWetness((nint On, int Which) hole, double now, float add = 0f) {
+    private float Wetter((nint On, int Which) hole, double now, float by) {
         var (wet, at) = holeWet.TryGetValue(hole, out var known) ? known : (0f, now);
-        wet = Math.Clamp(wet - (float)((now - at) / WetDriesIn) + add, 0f, 1f);
+        wet = Math.Clamp(wet - (float)((now - at) / WetDriesIn) + by, 0f, 1f);
         ByAddress.MakeRoom(holeWet, 32, hole);
         holeWet[hole] = (wet, now);
         return wet;
     }
 
-    /// <summary>(Any thread) the DPS's own sounds for what just happened: as loud as set, heard close up.</summary>
-    private void DpsSoundEvent(nint source, DemoWhen when, int where, Vector3? at, float loud, int way, (nint On, int Which)? hole) {
-        var now = clock.Elapsed.TotalSeconds;
-        var stroke = when is DemoWhen.PushIn or DemoWhen.PullBack;
-        if(stroke && where == DemoHands && config.SndStrokeOn) DpsSoundPlay(source, DpsStrokeSound, at, config.SndStrokeVolume * loud, way, HeardWithin(mainConfig.SndStrokeFar, 8f));
-        if(stroke && where == DemoTits && config.SndTitsOn) DpsSoundPlay(source, DpsStrokeSound, at, config.SndTitsVolume * loud, way, mainConfig.SndTitsFar);
-        if(when == DemoWhen.PullBack && where == DemoHoles && hole is { } h) {
-            // (wetter: more often, and louder)
-            var wet = HoleWetness(h, now, WetPerStroke);
-            if(config.SndSquelchOn && random.NextSingle() < 0.35f + 0.65f * wet)
-                DpsSoundPlay(source, DpsSquelchSound, at, config.SndSquelchVolume * loud * (0.45f + 0.55f * wet), 0, HeardWithin(mainConfig.SndSquelchFar, 3f));
+    // ---- strokes
+    private enum Turn { None, In, Out }
+
+    /// <summary>Something going in and out, by how far out it is: when it turns round.</summary>
+    private sealed class Turning(float far, double now) {
+        private float turned = far;   // (the furthest it's got the way it goes)
+        private Turn way;
+        internal float Was { get; private set; } = far;
+        internal double Seen = now;
+
+        /// <summary>It's here now: turned in, or out - once it's gone back by more than <paramref name="least"/>.</summary>
+        internal Turn To(float far, float least) {
+            var to = way != Turn.In && far < turned - least ? Turn.In : way != Turn.Out && far > turned + least ? Turn.Out : Turn.None;
+            if(to != Turn.None) way = to;
+            turned = way switch { Turn.In => MathF.Min(turned, far), Turn.Out => MathF.Max(turned, far), _ => far };
+            Was = far;
+            return to;
         }
-        if(when == DemoWhen.ClimaxThrob) {
-            if(where == DemoHoles && hole is { } filled) HoleWetness(filled, now, WetPerThrob);
-            if(config.SndThrobOn) DpsSoundPlay(source, DpsThrobSound, at, config.SndThrobVolume * loud, 0, HeardWithin(mainConfig.SndThrobFar, 10f));
-        }
-        if(when == DemoWhen.PushIn && where == DemoFingers && config.SndFingerOn) DpsSoundPlay(source, DpsFingerSound, at, config.SndFingerVolume * loud, 0, HeardWithin(mainConfig.SndFingerFar, 5f));
-        if(when == DemoWhen.Heartbeat && config.SndHeartOn) DpsSoundPlay(source, DpsHeartSound, null, config.SndHeartVolume * loud, 0, 30f);
+        /// <summary>...nobody minds which way.</summary>
+        internal void Unheard(float far) => Was = turned = far;
     }
 
-    private void DpsSoundPlay(nint source, DemoSound sound, Vector3? at, float volume, int way, float far) {
-        if(volume <= 0.001f || DemoTake(sound, DpsSoundPick, 0.5f, way) is not { } clip) return;
-        soundPlayer.PlayClip(clip, at, Math.Clamp(volume, 0f, 2f), HeardWithin(far, DpsSoundFar), config.RoomEcho, source);
-    }
-
-    /// <summary>A "heard within" distance as set - something wrong with it: as it comes.</summary>
-    internal static float HeardWithin(float set, float otherwise) => float.IsFinite(set) && set >= 0.5f ? MathF.Min(set, 40f) : otherwise;
-
-    /// <summary>Something happened: the DPS's own sound for it.</summary>
-    private void DemoEvent(nint source, DemoWhen when, int where, Vector3? at, float loud, float speed, int way, (nint On, int Which)? hole = null) {
-        if(!config.Enabled || !config.SoundDps) return;
-        DpsSoundEvent(source, when, where, at, loud, way, hole);
-    }
-
-    // ---------------------------------------------------------------- what's happening (the bone update)
-
-    internal sealed class DemoThrust {
-        public float FarWas = float.NaN, Turned, InsideWas;
-        public int Way;              // (1 going in, 2 coming back, 0 not yet known)
-        public double PushedAt, Seen;
-        public float Rate;           // (strokes a minute, eased)
-    }
-    private readonly Dictionary<(nint From, nint On), DemoThrust> demoThrusts = ByAddress.Map<(nint From, nint On), DemoThrust>(k => k.From, k => k.On);
+    private readonly Dictionary<(nint From, nint On), Turning> thrusts = ByAddress.Map<(nint From, nint On), Turning>(k => k.From, k => k.On);
+    private readonly Dictionary<object, Turning> stroking = new(), fingering = new();
     // (where a shaft was last in something - its throbs there, as it comes)
-    private readonly Dictionary<nint, (Vector3 At, int Where, double When, nint On, int Which)> demoShaftAt = ByAddress.Map<(Vector3 At, int Where, double When, nint On, int Which)>();
+    private readonly Dictionary<nint, (Vector3 At, Place Place, double When, (nint On, int Which) Hole)> shaftAt = ByAddress.Map<(Vector3 At, Place Place, double When, (nint On, int Which) Hole)>();
 
-    internal static int DemoWhereOfSpot(int which) => which switch { 2 => DemoMouth, DpsTits => DemoTits, DpsLeftHand or DpsRightHand => DemoHands, _ => DemoHoles };
+    private void ShaftIn(nint whose, Vector3 at, Place place, double now, (nint On, int Which) hole) {
+        ByAddress.MakeRoom(shaftAt, 32, whose);
+        shaftAt[whose] = (at, place, now, hole);
+    }
 
-    /// <summary>(The bone update, each shaft in a spot, every frame) how far its base is from the opening against how long
-    /// it is: going in, coming back, all the way out.</summary>
-    private void DemoThrustNote(nint from, nint on, int which, float far, float length, float weight, Vector3 holeAt) {
+    /// <summary>(The bone update, each shaft in a spot, every frame) how far its base is from the opening, against how long it is.</summary>
+    internal void Thrust(nint from, nint on, int which, float far, float length, float weight, Vector3 at) {
         if(!float.IsFinite(far) || !float.IsFinite(length) || length < 0.01f) return;
         var now = clock.Elapsed.TotalSeconds;
-        var where = DemoWhereOfSpot(which);
-        ByAddress.MakeRoom(demoShaftAt, 32, from);
-        demoShaftAt[from] = (holeAt, where, now, on, which);
-        if(!demoThrusts.TryGetValue((from, on), out var t) || now - t.Seen > 1.0) {
-            ByAddress.MakeRoom(demoThrusts, 32, (from, on));
-            demoThrusts[(from, on)] = t = new DemoThrust { FarWas = far, Turned = far, InsideWas = length - far, Seen = now };
+        var place = PlaceOf(which);
+        ShaftIn(from, at, place, now, (on, which));
+        if(!thrusts.TryGetValue((from, on), out var t) || now - t.Seen > 1.0) {
+            ByAddress.MakeRoom(thrusts, 32, (from, on));
+            thrusts[(from, on)] = new(far, now);
             return;
         }
-        var dt = (float)Math.Max(now - t.Seen, 0.001);
+        var speed = MathF.Abs(far - t.Was) / (float)Math.Max(now - t.Seen, 0.001);
         t.Seen = now;
-        if(weight < 0.5f || !(soundPlayer.DpsHeard(on) || soundPlayer.DpsHeard(from))) { t.FarWas = far; t.Turned = far; t.InsideWas = length - far; return; }
+        if(weight < 0.5f || !(sounds.DpsHeard(on) || sounds.DpsHeard(from))) { t.Unheard(far); return; }
+        var way = t.To(far, 0.004f);
         var inside = length - far;
-        var speed = MathF.Abs(far - t.FarWas) / dt;
+        // (all the way out of it: nothing)
+        if(way == Turn.None || inside <= (way == Turn.In ? -0.03f : 0f) || !On) return;
         var loud = Math.Clamp(0.65f + speed * 0.6f, 0.65f, 1.2f);
-        var bySpeed = Math.Clamp((t.Rate - 40f) / 120f, 0f, 1f);
-        // (in and out: the tip past the opening, or back out of it)
-        if(t.InsideWas <= 0.003f && inside > 0.003f) DemoEvent(on, DemoWhen.GoesIn, where, holeAt, loud, bySpeed, 1, (on, which));
-        if(t.InsideWas > 0.01f && inside <= 0f) DemoEvent(on, DemoWhen.PullsOut, where, holeAt, loud, bySpeed, 2, (on, which));
-        // (turned round - a few millimetres the other way: pushing in, or pulling back)
-        const float Turn = 0.004f;
-        if(t.Way != 1 && far < t.Turned - Turn) {
-            t.Way = 1;
-            if(t.PushedAt > 0) { var gap = now - t.PushedAt; if(gap > 0.15 && gap < 4) t.Rate = t.Rate <= 0 ? (float)(60 / gap) : t.Rate + ((float)(60 / gap) - t.Rate) * 0.4f; }
-            t.PushedAt = now;
-            if(inside > -0.03f) DemoEvent(on, DemoWhen.PushIn, where, holeAt, loud, bySpeed, 1, (on, which));
-        } else if(t.Way != 2 && far > t.Turned + Turn) {
-            t.Way = 2;
-            if(inside > 0f) DemoEvent(on, DemoWhen.PullBack, where, holeAt, loud, bySpeed, 2, (on, which));
-        }
-        if(t.Way == 1) t.Turned = MathF.Min(t.Turned, far); else if(t.Way == 2) t.Turned = MathF.Max(t.Turned, far); else t.Turned = far;
-        t.FarWas = far;
-        t.InsideWas = inside;
-    }
-
-    internal sealed class DemoStroke { public float GripWas = float.NaN, Turned; public int Way; public double Seen; }
-    private readonly Dictionary<HandHold, DemoStroke> demoStrokes = new();
-
-    /// <summary>(The bone update, each stroking hand, every frame) up and down the shaft: each turn a stroke. Down to the
-    /// base: "in"; up to the tip: "out".</summary>
-    private void DemoStrokeNote(HandHold hold) {
-        if(hold.Finger || !float.IsFinite(hold.GripT)) return;
-        var now = clock.Elapsed.TotalSeconds;
-        ByAddress.MakeRoom(demoShaftAt, 32, hold.Actor);
-        demoShaftAt[hold.Actor] = (hold.GripPointWorld, DemoHands, now, 0, -1);
-        if(!demoStrokes.TryGetValue(hold, out var s) || now - s.Seen > 1.0) {
-            if(demoStrokes.Count > 16) demoStrokes.Clear();
-            demoStrokes[hold] = s = new DemoStroke { GripWas = hold.GripT, Turned = hold.GripT, Seen = now };
-            return;
-        }
-        s.Seen = now;
-        var grip = hold.GripT;
-        if(!soundPlayer.DpsHeard(hold.Actor)) { s.GripWas = grip; s.Turned = grip; return; }
-        var bySpeed = Math.Clamp((hold.StrokeSpeed - 30f) / 120f, 0f, 1f);
-        var loud = Math.Clamp(0.7f + hold.StrokeSpeed / 300f, 0.7f, 1.15f);
-        const float Turn = 0.03f;
-        if(s.Way != 1 && grip < s.Turned - Turn) { s.Way = 1; DemoEvent(hold.Actor, DemoWhen.PushIn, DemoHands, hold.GripPointWorld, loud, bySpeed, 1); }
-        else if(s.Way != 2 && grip > s.Turned + Turn) { s.Way = 2; DemoEvent(hold.Actor, DemoWhen.PullBack, DemoHands, hold.GripPointWorld, loud, bySpeed, 2); }
-        if(s.Way == 1) s.Turned = MathF.Min(s.Turned, grip); else if(s.Way == 2) s.Turned = MathF.Max(s.Turned, grip); else s.Turned = grip;
-        s.GripWas = grip;
-    }
-
-    private readonly Dictionary<HandHold, DemoStroke> demoFingers = new();
-
-    /// <summary>(The bone update, each fingering hand, every frame) in and out of her - or rubbing her: each turn a stroke.
-    /// Deeper: "in"; back out: "out".</summary>
-    private void DemoFingerNote(HandHold hold) {
-        if(!hold.Finger || !hold.Stroking || hold.Releasing || !float.IsFinite(hold.GripT)) return;
-        var now = clock.Elapsed.TotalSeconds;
-        if(!demoFingers.TryGetValue(hold, out var s) || now - s.Seen > 1.0) {
-            if(demoFingers.Count > 16) demoFingers.Clear();
-            demoFingers[hold] = s = new DemoStroke { GripWas = hold.GripT, Turned = hold.GripT, Seen = now };
-            return;
-        }
-        s.Seen = now;
-        var grip = hold.GripT;
-        if(!soundPlayer.DpsHeard(hold.Actor)) { s.GripWas = grip; s.Turned = grip; return; }
-        var bySpeed = Math.Clamp((hold.StrokeSpeed - 30f) / 120f, 0f, 1f);
-        var loud = Math.Clamp(0.7f + hold.StrokeSpeed / 300f, 0.7f, 1.15f);
-        const float Turn = 0.05f;
-        var at = hold.SurfaceWorld;
-        if(s.Way != 1 && grip > s.Turned + Turn) { s.Way = 1; DemoEvent(hold.Actor, DemoWhen.PushIn, DemoFingers, at, loud, bySpeed, 1); }
-        else if(s.Way != 2 && grip < s.Turned - Turn) { s.Way = 2; DemoEvent(hold.Actor, DemoWhen.PullBack, DemoFingers, at, loud, bySpeed, 2); }
-        if(s.Way == 1) s.Turned = MathF.Max(s.Turned, grip); else if(s.Way == 2) s.Turned = MathF.Min(s.Turned, grip); else s.Turned = grip;
-        s.GripWas = grip;
-    }
-
-    private double demoMyClimax = -1;
-    private int demoMyThrobs;
-    private readonly Dictionary<(nint, double), int> demoOtherThrobs = ByAddress.Map<(nint, double), int>(k => k.Item1);
-
-    /// <summary>(The bone update, every frame, after the climax) the throbs of anyone coming: played where their shaft was
-    /// last in something - a hole, the breasts, a hand, a mouth.</summary>
-    private void SoundDemoTick() {
-        var now = clock.Elapsed.TotalSeconds;
-        void Throbs(nint who, double startedAt, ref int done) {
-            var t = now - startedAt;
-            var due = 0;
-            while(due < ClimaxPulses.Length && t >= ClimaxPulses[due]) due++;
-            if(due <= done) return;
-            done = due;
-            if(!soundPlayer.DpsHeard(who)) return;
-            if(!demoShaftAt.TryGetValue(who, out var spot) || now - spot.When > 1.5) {
-                // (in nothing - coming on their own: at the tip)
-                if(!PenisTipWorld(who, false, out var tip, out _)) return;
-                DemoEvent(who, DemoWhen.ClimaxThrob, DemoHands, tip, 1f, 0.5f, 0);
-                return;
-            }
-            DemoEvent(who, DemoWhen.ClimaxThrob, spot.Where, spot.At, 1f, 0.5f, 0, spot.On != 0 ? (spot.On, spot.Which) : null);
-        }
-        if(SelfActor() is { } me && ClimaxOn) {
-            if(demoMyClimax != climaxAt) { demoMyClimax = climaxAt; demoMyThrobs = 0; }
-            Throbs(me.Address, climaxAt, ref demoMyThrobs);
-        }
-        foreach(var o in otherClimaxes) {
-            if(now - o.At > ClimaxLength) continue;
-            demoOtherThrobs.TryGetValue((o.Actor, o.At), out var done);
-            Throbs(o.Actor, o.At, ref done);
-            ByAddress.MakeRoom(demoOtherThrobs, 16, (o.Actor, o.At));
-            demoOtherThrobs[(o.Actor, o.At)] = done;
+        if(place == Place.Hand) Stroked(on, at, loud);
+        else if(place == Place.Breasts && yours.SndTitsOn) Play(on, "dps_stroke", at, yours.SndTitsVolume * loud, Sounds.HeardWithin(yours.SndTitsFar, Far));
+        else if(place == Place.Hole && way == Turn.Out) {
+            // (wetter: more often, and louder)
+            var wet = Wetter((on, which), now, WetPerStroke);
+            if(yours.SndSquelchOn && random.NextSingle() < 0.35f + 0.65f * wet)
+                Play(on, "dps_squelch", at, yours.SndSquelchVolume * loud * (0.45f + 0.55f * wet), Sounds.HeardWithin(yours.SndSquelchFar, 3f));
         }
     }
 
-    private double demoBeatNext;
+    private void Stroked(nint by, Vector3 at, float loud) {
+        if(yours.SndStrokeOn) Play(by, "dps_stroke", at, yours.SndStrokeVolume * loud, Sounds.HeardWithin(yours.SndStrokeFar, 8f));
+    }
 
-    /// <summary>(Every frame, UI) the heartbeat sets: as you come - quickening through the climax sequence, pounding as
-    /// you come, slowing as you rest; alone (the heart's Cum, or coming as you're taken), while you come and a little after.</summary>
-    private void SoundDemoBeat() {
-        // (only the climax you started - not coming alone, not one you're watching; only you hear it, in your ears)
-        if(SelfLalafell) return;
+    /// <summary>(The bone update, each stroking hand, every frame) up and down the shaft: each turn a stroke.</summary>
+    /// <param name="hand">Which hand: whatever's the same one each frame.</param>
+    /// <param name="grip">Where along it, 0 at its base.</param>
+    /// <param name="speed">Strokes a minute.</param>
+    internal void Stroke(object hand, nint whose, float grip, Vector3 at, float speed) {
+        if(!float.IsFinite(grip)) return;
+        ShaftIn(whose, at, Place.Hand, clock.Elapsed.TotalSeconds, default);
+        if(HandTurned(stroking, hand, whose, grip, 0.03f) != Turn.None && On) Stroked(whose, at, HandLoud(speed));
+    }
+
+    /// <summary>(The bone update, each fingering hand, every frame) in and out of her, or rubbing her: each push in.</summary>
+    /// <param name="grip">How deep.</param>
+    internal void Finger(object hand, nint whose, float grip, Vector3 at, float speed) {
+        if(!float.IsFinite(grip)) return;
+        if(HandTurned(fingering, hand, whose, -grip, 0.05f) == Turn.In && On && yours.SndFingerOn)
+            Play(whose, "dps_finger", at, yours.SndFingerVolume * HandLoud(speed), Sounds.HeardWithin(yours.SndFingerFar, 5f));
+    }
+
+    private Turn HandTurned(Dictionary<object, Turning> hands, object hand, nint whose, float far, float least) {
         var now = clock.Elapsed.TotalSeconds;
-        double t, build = 0, came = 0, rest = 0;
-        if(SequenceYours) {
-            t = now - seqAt;
-            var i = 0;
-            for(; i < TestSequence.Length && TestSequence[i].Mode != 2; i++) build += TestSequence[i].Length;
-            if(i < TestSequence.Length) came = TestSequence[i].Length;
-            if(i + 1 < TestSequence.Length) rest = TestSequence[i + 1].Length;
-        } else if(SoloSeqOn) {
-            // (fingering yourself, the heart pressed: your own climax - SoloClimax.cs)
-            t = now - soloMine.At;
-            build = SoloBuild; came = SoloCome; rest = SoloRest;
-        } else return;
+        if(!hands.TryGetValue(hand, out var t) || now - t.Seen > 1.0) {
+            if(hands.Count > 16) hands.Clear();
+            hands[hand] = new(far, now);
+            return Turn.None;
+        }
+        t.Seen = now;
+        if(sounds.DpsHeard(whose)) return t.To(far, least);
+        t.Unheard(far);
+        return Turn.None;
+    }
+
+    private static float HandLoud(float speed) => Math.Clamp(0.7f + speed / 300f, 0.7f, 1.15f);
+
+    // ---- coming
+    private readonly Dictionary<(nint, double), int> throbs = ByAddress.Map<(nint, double), int>(k => k.Item1);
+
+    /// <summary>(The bone update, every frame, after the climax) someone who's coming, since then: each throb once, where their shaft was last
+    /// in something - a hole, the breasts, a hand, a mouth.</summary>
+    internal void Throbs(nint who, double startedAt) {
+        var now = clock.Elapsed.TotalSeconds;
+        var due = 0;
+        while(due < ClimaxPulses.Length && now - startedAt >= ClimaxPulses[due]) due++;
+        if(due <= throbs.GetValueOrDefault((who, startedAt))) return;
+        ByAddress.MakeRoom(throbs, 16, (who, startedAt));
+        throbs[(who, startedAt)] = due;
+        if(!On || !sounds.DpsHeard(who)) return;
+        Vector3 at;
+        if(shaftAt.TryGetValue(who, out var spot) && now - spot.When <= 1.5) {
+            at = spot.At;
+            if(spot.Place == Place.Hole) Wetter(spot.Hole, now, WetPerThrob);
+        } else if(tip(who) is { } end) at = end;   // (in nothing - coming on their own: at the tip)
+        else return;
+        if(yours.SndThrobOn) Play(who, "dps_throb", at, yours.SndThrobVolume, Sounds.HeardWithin(yours.SndThrobFar, 10f));
+    }
+
+    // ---- your heart
+    private const double BeatCalm = 0.75, BeatFast = 0.4, BeatSlow = 0.85;   // (s between beats: starting / coming / at the end)
+    private double beatNext;
+
+    /// <summary>One beat of your heart, in your own ears only.</summary>
+    internal void Heart(float volume) => Play(0, "dps_heart", null, volume, 30f);
+
+    /// <summary>(Every frame, UI) the heart in a climax you've started, <paramref name="t"/> seconds in: quickening as it builds, pounding as you
+    /// come, slowing as you rest.</summary>
+    internal void Beat(double t, double build, double came, double rest) {
         if(t > build + came + rest) return;
         float gap, loud;
         if(t < build) { var k = (float)(t / Math.Max(build, 0.1)); gap = (float)(BeatCalm + (BeatFast - BeatCalm) * k); loud = 0.55f + 0.45f * k; }
         else if(t < build + came) { gap = (float)BeatFast * 0.95f; loud = 1f; }
         else { var k = (float)((t - build - came) / Math.Max(rest, 0.1)); gap = (float)(BeatFast + (BeatSlow - BeatFast) * k); loud = 1f - 0.85f * k; }
-        if(t < 0.05) demoBeatNext = now;
-        if(now < demoBeatNext) return;
-        var bySpeed = Math.Clamp((float)((BeatSlow - gap) / (BeatSlow - BeatFast)), 0f, 1f);
-        DemoEvent(0, DemoWhen.Heartbeat, 0, null, loud, bySpeed, 0);
-        demoBeatNext = now + gap * (0.95 + 0.1 * demoRandom.NextDouble());
+        var now = clock.Elapsed.TotalSeconds;
+        if(t < 0.05) beatNext = now;
+        if(now < beatNext) return;
+        if(On && yours.SndHeartOn) Heart(yours.SndHeartVolume * loud);
+        beatNext = now + gap * (0.95 + 0.1 * random.NextDouble());
     }
 }

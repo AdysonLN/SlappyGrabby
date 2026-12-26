@@ -1,4 +1,5 @@
-global using static GrabbySlappy.SoundEngine;   // (as source/Globals.cs has it)
+global using static GrabbySlappy.SoundEngine;   // (as source/Globals.cs has them)
+global using static GrabbySlappy.ClimaxTimes;
 using System;
 using System.Diagnostics;
 using System.Threading;
@@ -23,6 +24,7 @@ internal static class Program {
         ReverbCases.Run();
         OutputCases.Run();
         PairCases.Run();
+        MoanCases.Run();
         Console.WriteLine(failed == 0 ? "all right" : $"{failed} failed");
         return failed;
     }

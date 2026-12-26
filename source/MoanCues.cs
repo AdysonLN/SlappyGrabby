@@ -5,8 +5,8 @@ namespace GrabbySlappy;
 
 // The moans (and the mouth's sounds): each voice one .ogg in the dll (Sounds/<voice>.ogg), every take in it one after another - where each
 // starts and how long it is (samples, 44.1 kHz).
-public sealed partial class Plugin {
-    private static readonly Dictionary<string, int[]> MoanCues = new() {
+internal sealed class VoiceTakes(SoundClips clips) {
+    private static readonly Dictionary<string, int[]> Cues = new() {
         ["moan_deep"] = new[] { 0, 33516, 33516, 22932, 56448, 65268, 121716, 38367, 160083, 26019, 186102, 39690, 225792, 22491, 248283, 36162, 284445, 26901, 311346, 36603, 347949, 27342, 375291, 36162, 411453, 24696, 436149, 37044, 473193, 26460, 499653, 37485, 537138, 30870, 568008, 69678, 637686, 36162, 673848, 28224, 702072, 74970, 777042, 72324, 849366, 78057, 927423, 77616 },
         ["moan_erotic"] = new[] { 0, 26019, 26019, 28665, 54684, 29988, 84672, 25137, 109809, 28224, 138033, 28665, 166698, 25578, 192276, 28224, 220500, 28224, 248724, 26901, 275625, 26019, 301644, 26019, 327663, 27342, 355005, 28224, 383229, 25578, 408807, 26460, 435267, 25578, 460845, 26901, 487746, 27342, 515088, 26901, 541989, 24255, 566244, 30429, 596673, 27342, 624015, 29988, 654003, 29106, 683109, 27783, 710892, 29106, 739998, 26460, 766458, 26901, 793359, 28665, 822024, 29106, 851130, 28224, 879354, 29106, 908460, 29106, 937566, 96579, 1034145, 27342, 1061487, 27342, 1088829, 28224, 1117053, 65709, 1182762, 103635, 1286397, 131859, 1418256, 27342, 1445598, 101871, 1547469, 101871, 1649340, 65709, 1715049, 27783 },
         ["moan_gagged"] = new[] { 0, 12348, 12348, 14994, 27342, 11025, 38367, 11466, 49833, 11466, 61299, 11466, 72765, 14553, 87318, 12348, 99666, 11466, 111132, 12789, 123921, 11025, 134946, 12789, 147735, 11466, 159201, 11466, 170667, 12789, 183456, 14553, 198009, 13230, 211239, 12789, 224028, 14994, 239022, 11466, 250488, 13230, 263718, 14994, 278712, 12789, 291501, 14112, 305613, 13671 },
@@ -43,52 +43,55 @@ public sealed partial class Plugin {
     };
 
     /// <summary>That's a take out of a voice's file: yes, and the take - null till its file is read.</summary>
-    private bool VoiceTake(string name, out float[]? take) {
+    internal bool Of(string name, out float[]? take) {
         take = null;
-        if(name.LastIndexOf('_') is not (> 0 and var cut) || !MoanCues.ContainsKey(name[..cut])) return false;
-        if(MoanReady(name[..cut])) take = MoanSlice(name);
+        if(name.LastIndexOf('_') is not (> 0 and var cut) || !Has(name[..cut])) return false;
+        if(Ready(name[..cut])) take = Slice(name);
         return true;
     }
 
-    /// <summary>One take of a voice ("moan_deep_3"), cut from its voice's file, once that's read (MoanReady) - null if there's no such take.</summary>
-    private float[]? MoanSlice(string name) {
-        if(sounds.Clips.Known(name) is { } known) return known;
+    /// <summary>One take of a voice ("moan_deep_3"), cut from its voice's file, once that's read (Ready) - null if there's no such take.</summary>
+    private float[]? Slice(string name) {
+        if(clips.Known(name) is { } known) return known;
         var cut = name.LastIndexOf('_');
         if(cut <= 0 || !int.TryParse(name[(cut + 1)..], out var take)) return null;
         var family = name[..cut];
-        if(!MoanCues.TryGetValue(family, out var cues) || take < 1 || take * 2 > cues.Length) return null;
-        if(sounds.Clips.Known(family) is not { } all) return null;
+        if(!Cues.TryGetValue(family, out var cues) || take < 1 || take * 2 > cues.Length) return null;
+        if(clips.Known(family) is not { } all) return null;
         var start = cues[(take - 1) * 2];
         var length = cues[(take - 1) * 2 + 1];
         if(start >= all.Length) return null;
-        length = System.Math.Min(length, all.Length - start);
+        length = Math.Min(length, all.Length - start);
         var slice = new float[length];
-        System.Array.Copy(all, start, slice, 0, length);
-        sounds.Clips.Keep(name, slice);
+        Array.Copy(all, start, slice, 0, length);
+        clips.Keep(name, slice);
         return slice;
     }
 
-    internal static int MoanTakes(string family) => MoanCues.TryGetValue(family, out var cues) ? cues.Length / 2 : 0;
+    /// <summary>A voice, by its file's name.</summary>
+    internal static bool Has(string family) => Cues.ContainsKey(family);
+    /// <summary>How many takes it has. 0: there's no such voice.</summary>
+    internal static int Count(string family) => Cues.TryGetValue(family, out var cues) ? cues.Length / 2 : 0;
 
     // Compare takes within a single voice. A short-window peak captures a
     // strong syllable even on a take with a long quiet tail. The crossing rate
     // gives a small preference to noisier, breathier takes at low intensity.
-    private readonly Dictionary<string, float[]> moanLevels = new();
-    private sealed record MoanRead(float[] Clip, float[] Levels);
-    private readonly ReadAgain<MoanRead> moanReads = new((family, ex) => Log.Warning($"[moan] {family} couldn't be read: {ex?.Message ?? "not there"}"));
+    private readonly Dictionary<string, float[]> levelsOf = new();
+    private sealed record Heard(float[] Clip, float[] Energies);
+    private readonly ReadAgain<Heard> reads = new((family, ex) => Log.Warning($"[moan] {family} couldn't be read: {ex?.Message ?? "not there"}"));
 
     /// <summary>A voice's file read and its takes compared: in the background, the first time it's wanted (it took long
     /// enough to be seen as a hitch). False: not yet - or it isn't there.</summary>
-    private bool MoanReady(string family) {
-        if(moanLevels.ContainsKey(family)) return true;
-        if(moanReads.Of(family, clock.Elapsed.TotalSeconds, () => OggClip(family) is { } audio ? new(audio, MoanLevels(family, audio)) : null) is not { } got) return false;
-        sounds.Clips.Keep(family, got.Clip);
-        moanLevels[family] = got.Levels;
+    internal bool Ready(string family) {
+        if(levelsOf.ContainsKey(family)) return true;
+        if(reads.Of(family, clock.Elapsed.TotalSeconds, () => OggClip(family) is { } audio ? new(audio, Levels(family, audio)) : null) is not { } got) return false;
+        clips.Keep(family, got.Clip);
+        levelsOf[family] = got.Energies;
         return true;
     }
 
-    internal static float[] MoanLevels(string family, float[] audio) {
-        var cues = MoanCues[family];
+    private static float[] Levels(string family, float[] audio) {
+        var cues = Cues[family];
         var scores = new float[cues.Length / 2];
         for(var i = 0; i < scores.Length; i++) {
             var start = cues[2 * i];
@@ -126,9 +129,11 @@ public sealed partial class Plugin {
         return levels;
     }
 
-    private int MoanTake(string family, float energy, int previous, double available = double.PositiveInfinity) {
-        if(!moanLevels.TryGetValue(family, out var levels)) return 0;
-        var cues = MoanCues[family];
+    /// <summary>A take for how far gone they are (0..1), at random among those near it: not the last one again, none longer than there's time for
+    /// (s). 0: none.</summary>
+    internal int Pick(string family, float energy, int previous, double available) {
+        if(!levelsOf.TryGetValue(family, out var levels)) return 0;
+        var cues = Cues[family];
         var selected = 0;
         var total = 0f;
         for(var i = 0; i < levels.Length; i++) {

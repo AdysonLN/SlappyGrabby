@@ -40,6 +40,7 @@ public sealed partial class Plugin {
     }
     // (every hand on a shaft in a hand DPS - yours or a pair's: where along it last frame, and which way it went)
     private readonly Dictionary<(nint From, nint On, int Which), (float Grip, int Way, float Speed, double MovedAt)> handStrokeSeen = ByAddress.Map<(nint From, nint On, int Which), (float Grip, int Way, float Speed, double MovedAt)>(k => k.From, k => k.On);
+    // (strokes a minute, whoever has a hand on them - each frame anew: their voice and face go by it)
     private readonly Dictionary<nint, float> moanStrokeRates = new();
     // (whoever has fingers really in her now - her moans wait for them)
     private HashSet<nint> fingersInNow = new();
@@ -464,10 +465,7 @@ public sealed partial class Plugin {
             if(hold.Pat) {
                 if(PatLanded(key, hold.StrokePhase)) {
                     PatHit(from, on, hold);
-                    if(me != 0 && mainConfig.StatsOn) {
-                        if(from == me) { config.StatStrokesTaken++; statsUnsaved = true; }
-                        else if(on == me) { config.StatStrokesGiven++; statsUnsaved = true; }
-                    }
+                    tally.Stroke(from, on);
                 }
                 if(SpringFor(BodyFor(from), PenisZone) is { } patSpring) patSpring.Held = false;
                 handStrokeSeen.Remove(key);
@@ -501,12 +499,8 @@ public sealed partial class Plugin {
                 // (fingering: each in-out at its deepest - on its way back out - and only with the fingers really in her)
                 if(hold.Finger ? last.Way > 0 && way < 0 && FingersInLately(hold) : last.Way < 0 && way > 0) {
                     var speed = 0.4f + Math.Clamp(MathF.Abs(last.Speed) / 3f, 0f, 1.5f) * 0.6f;
-                    MoanImpact(from, on, speed, hold.Finger ? grip : hold.StrokeAmount);
-                    // (strokes: given - your hand on someone else's; received - any hand on yours, your own too)
-                    if(me != 0 && mainConfig.StatsOn) {
-                        if(from == me) { config.StatStrokesTaken++; statsUnsaved = true; }
-                        else if(on == me) { config.StatStrokesGiven++; statsUnsaved = true; }
-                    }
+                    voices.Impact(from, on, speed, hold.Finger ? grip : hold.StrokeAmount);
+                    tally.Stroke(from, on);
                 }
                 // the shaft tugged by the hand: bobbing with it, the harder the faster it goes
                 var moving = dt > 0 ? (grip - last.Grip) / dt : 0f;
@@ -603,7 +597,7 @@ public sealed partial class Plugin {
         hold.StrokeKnown = true;
         hold.GripPointWorld = rootAt + Vector3.Transform(hold.StrokeAt * size, rootTurn);
         hold.ShaftDirWorld = SafeNormal(Vector3.Transform(hold.StrokeDir, rootTurn), dir);
-        DemoStrokeNote(hold);
+        if(!hold.Finger) dpsSounds.Stroke(hold, hold.Actor, hold.GripT, hold.GripPointWorld, hold.StrokeSpeed);
     }
 
     /// <summary>A stroke on a shaft that's in someone's mouth too: the hand kept below the lips - its stroke squeezed into
@@ -704,7 +698,7 @@ public sealed partial class Plugin {
             handsModeWas[side] = mode;
             // fingering: the hand moved off her pussy - its own, apart from a shaft's
             if(turned) ImGui.SetNextItemOpen(mode == 1);
-            if(mode == 1) ImGui.PushStyleColor(ImGuiCol.Text, OptionsWindow.SoundLit);
+            if(mode == 1) ImGui.PushStyleColor(ImGuiCol.Text, DpsSoundRows.Lit);
             var fingerOpen = ImGui.TreeNode("Fingering##handfinger");
             if(mode == 1) ImGui.PopStyleColor();
             if(fingerOpen) {
@@ -726,7 +720,7 @@ public sealed partial class Plugin {
             ImGui.TreePop();
             }
             if(turned) ImGui.SetNextItemOpen(mode == 2);
-            if(mode == 2) ImGui.PushStyleColor(ImGuiCol.Text, OptionsWindow.SoundLit);
+            if(mode == 2) ImGui.PushStyleColor(ImGuiCol.Text, DpsSoundRows.Lit);
             var strokeOpen = ImGui.TreeNode("Stroking##handstroke");
             if(mode == 2) ImGui.PopStyleColor();
             if(strokeOpen) {
@@ -755,7 +749,7 @@ public sealed partial class Plugin {
             }
             // a flaccid penis: patted from above instead - its own speed and how hard
             if(turned) ImGui.SetNextItemOpen(mode == 3);
-            if(mode == 3) ImGui.PushStyleColor(ImGuiCol.Text, OptionsWindow.SoundLit);
+            if(mode == 3) ImGui.PushStyleColor(ImGuiCol.Text, DpsSoundRows.Lit);
             var patOpen = ImGui.TreeNode("Tapping##handpat");
             if(mode == 3) ImGui.PopStyleColor();
             if(ImGui.IsItemHovered()) PluginTip.Text("On a flaccid penis the hand taps it instead of stroking.");

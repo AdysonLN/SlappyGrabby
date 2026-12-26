@@ -342,7 +342,7 @@ internal static unsafe partial class Program {
 
     private static void Takes() {
         var drives = (IEnumerable)h.Get("faceDrive")!;
-        var moans = (IEnumerable)h.Get("moanImpacts")!;
+        var moans = (IEnumerable)h.Get("voices.impacts")!;
         void Go(string name, float shake, Func<int, float> most) {
             NextFrame();
             ((IDictionary)Kept(Shakes)!).Clear();

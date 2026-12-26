@@ -90,7 +90,7 @@ Bones | drip pools | TidyDripPools
 Bones | kept cum: bodies | ApplyKeptCum
 Bones | cum eyes | ApplyCumEyes
 Bones | climax capture | CaptureFrame
-Bones | sound demo: frame | SoundDemoTick
+Bones | sound demo: frame | SoundThrobs
 Bones | trace: climax | () => HeadTrace("climax")
 Bones | gpose export | GposeExportFrame
 Bones | snap watch | WatchSnaps
@@ -186,7 +186,7 @@ UiOn | leash window | UpdateLeashWindow
 UiOn | rope grounds | UpdateRopeGrounds
 UiOn | moans | UpdateMoans
 UiOn | mouth sounds | mouthSounds.Update
-UiOn | sound demo | SoundDemoBeat
+UiOn | sound demo | SoundBeat
 UiOn | sounds | soundPlayer.Tick
 UiOn | leash actors | UpdateLeashActors
 UiOn | render order | () => renderOrder.KeepRenderOrder(clock.Elapsed.TotalSeconds)

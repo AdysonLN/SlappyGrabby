@@ -54,7 +54,7 @@ another one takes its place each time, whole:
   Plugin.autoHandledFound
   Plugin.fingersInNow
   Plugin.tailLedNow
-  Plugin.faceActivity
+  Voices.activity
   Plugin.outCold
   Plugin.shotRefused
 

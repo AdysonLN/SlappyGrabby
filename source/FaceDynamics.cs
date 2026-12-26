@@ -8,6 +8,8 @@ public sealed partial class Plugin {
     // Audio scheduling is on the UI thread. Only the bone update changes a face. Samples
     // are shared read-only with the sound cache, with no decoding on the render thread.
     private readonly ConcurrentQueue<(nint Actor, double Start, float[] Clip)> faceVoices = new();
+    /// <summary>(UI) Someone's heard: their mouth goes with it.</summary>
+    private void FaceVoice(nint actor, double start, float[] clip) { if(faceVoices.Count < 64) faceVoices.Enqueue((actor, start, clip)); }
 }
 
 internal sealed partial class FaceMotion {
@@ -183,7 +185,7 @@ public sealed partial class Plugin {
                 if(!faceMoods.TryGetValue(actor, out face)) return;
             }
             if((giver ? face.Motion.GiverAt : face.Motion.ReceiverAt) != start)
-                moanPeaks.Enqueue((actor, start, !giver));
+                voices.Peak(actor, start, receiver: !giver);
             if(giver) face.Motion.GiverAt = start;
             else face.Motion.ReceiverAt = start;
         }

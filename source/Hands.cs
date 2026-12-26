@@ -2350,7 +2350,7 @@ public sealed partial class Plugin {
             var strokeT = hold.GripT;
             Vector3 strokePoint = default, strokeDir = default;
             var shaftArmGrip = false;
-            if(hold.Finger) DemoFingerNote(hold);
+            if(hold.Finger && hold.Stroking && !hold.Releasing) dpsSounds.Finger(hold, hold.Actor, hold.GripT, hold.SurfaceWorld, hold.StrokeSpeed);
             if(grip) {
                 // (a stroking hand: the shaft as posed this very frame)
                 if(hold.Stroking && StrokeShaftNow(hold.Actor, hold.ChainIndex, strokeT, out strokePoint, out strokeDir, out strokeChain))

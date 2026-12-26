@@ -27,11 +27,11 @@ internal static class ReadCases {
         // (the plugin's own, out of the dll)
         var h = Headless.Start();
         var set = Headless.Dll.GetManifestResourceNames().First(n => n.StartsWith("GrabbySlappy.Sounds.dps_") && n.EndsWith(".txt"))["GrabbySlappy.Sounds.".Length..^4];
-        var sound = Headless.New("DemoSound", ("Id", "res:" + set), ("Label", "invented"));
-        Check($"a set of the plugin's own ({set}): read", Soon(() => h.Call("DemoTakesOf", sound) != null));
-        var none = Headless.New("DemoSound", ("Id", "res:invented"), ("Label", "invented"));
-        h.Call("DemoTakesOf", none);
-        Check("one that isn't there: nothing", h.Call("DemoTakesOf", none) == null);
+        var recorded = Headless.New("RecordedSounds");
+        object? Recorded(string name) => recorded.GetType().GetMethod("Take", Headless.Any)!.Invoke(recorded, [name]);
+        Check($"a set of the plugin's own ({set}): read", Soon(() => Recorded(set) != null));
+        Recorded("invented");
+        Check("one that isn't there: nothing", Recorded("invented") == null);
 
         // (which device they go to)
         (string, bool) Goes(string ours, string wanted, string standard) => ((string, bool))Headless.Dll.GetType("GrabbySlappy.AudioSessions", true)!.GetMethod("From", Headless.Any)!

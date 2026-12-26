@@ -85,8 +85,7 @@ public sealed partial class Plugin {
         seqCameAt = -1;
         seqOralPace = 1f;
         seqOralGroup = Array.Empty<nint>();
-        moanPace = 1f;
-        moanPaced.Clear();
+        voices.Unpace();
         // (each played on at its own speed again, or the other plugin's rate - only what's still playing)
         foreach(var actor in TimelineGroup(SequenceLead())) {
             if(!ObjectAlive(actor)) continue;
@@ -158,6 +157,7 @@ public sealed partial class Plugin {
         var p = TestSequence[part];
         var into = t - partStart;
         var group = TimelineGroup(who);
+        voices.Pace(group, p.Moans, p.Name == "About to come" ? now + p.Length - into : double.PositiveInfinity);
         SequenceMood(group, p, now);
         // (only what plays this animation - the same length as it; the face's and the ears' own little ones left alone,
         // they came apart from the head held at another time)
@@ -195,16 +195,16 @@ public sealed partial class Plugin {
                     foreach(var (from, on, which, _) in scene.Dps) {
                         var reversed = OralLicked(from, on, which) || HandFingers(from, on, which);
                         var (giver, taker) = reversed ? (on, from) : (from, on);
-                        if(moanPaced.Contains(giver)) seqGivers.Add(giver);
-                        if(moanPaced.Contains(taker)) seqTakers.Add(taker);
+                        if(group.Contains(giver)) seqGivers.Add(giver);
+                        if(group.Contains(taker)) seqTakers.Add(taker);
                     }
                     seqGivers.ExceptWith(seqTakers);
                     // (only who comes here: a pair's face and voice go by their own climax, as it's sent - FaceDynamics.cs)
                     var self = SelfActor()?.Address ?? 0;
                     seqGivers.RemoveWhere(a => !sharedClimax.BroughtHere(a, self, Client.IsGPosing));
                     seqTakers.RemoveWhere(a => !sharedClimax.BroughtHere(a, self, Client.IsGPosing));
-                    foreach(var actor in seqGivers) moanPeaks.Enqueue((actor, now, false));
-                    foreach(var actor in seqTakers) moanPeaks.Enqueue((actor, now, true));
+                    foreach(var actor in seqGivers) voices.Peak(actor, now, receiver: false);
+                    foreach(var actor in seqTakers) voices.Peak(actor, now, receiver: true);
                     // (the climax with it: the shots if it's yours going in, the spasms if it's in you)
                     SequenceCome();
                 }
@@ -312,32 +312,29 @@ public sealed partial class Plugin {
         GposeGroupClimax(me);   // (GPose: the posed actors come too)
     }
 
-    /// <summary>The faces and moans going with it: how far gone, how often they moan - and, coming, a face and a moan on
+    /// <summary>The faces going with it: how far gone - and, coming, a face on
     /// each beat: the taker's on each of their waves, the giver's on each throb.</summary>
     private void SequenceMood(List<nint> group, SeqPart p, double now) {
-        moanPaced.Clear();
-        moanPaced.UnionWith(group);
-        moanPace = p.Moans;
         var me = SelfActor()?.Address ?? 0;
         var scene = Client.IsGPosing;
-        foreach(var actor in moanPaced) FaceDrive(actor, sharedClimax.Mood(p.Mood, actor, me, scene));
+        foreach(var actor in group) FaceDrive(actor, sharedClimax.Mood(p.Mood, actor, me, scene));
         // (about to: strained, now and then)
-        if(p.Name == "About to come" && now >= seqStrainAt) { seqStrainAt = now + 0.4; foreach(var actor in moanPaced) if(sharedClimax.IsOf(actor, me, scene)) FaceDrive(actor, p.Mood, 3); }
+        if(p.Name == "About to come" && now >= seqStrainAt) { seqStrainAt = now + 0.4; foreach(var actor in group) if(sharedClimax.IsOf(actor, me, scene)) FaceDrive(actor, p.Mood, 3); }
         if(seqCameAt < 0) return;
         var since = now - seqCameAt;
         // (the taker: on each wave - as the spasms have them)
         while(seqBeatTaker < ReceiverWaves.Length && since >= ReceiverBuild + ReceiverWaves[seqBeatTaker]) {
-            foreach(var actor in seqTakers) if(moanPaced.Contains(actor)) FaceDrive(actor, 1f, 1);
+            foreach(var actor in seqTakers) if(group.Contains(actor)) FaceDrive(actor, 1f, 1);
             seqBeatTaker++;
         }
         // (the giver: on each throb)
         while(seqBeatGiver < ClimaxPulses.Length && since >= ClimaxPulses[seqBeatGiver]) {
-            foreach(var actor in seqGivers) if(moanPaced.Contains(actor)) FaceDrive(actor, 1f, 1);
+            foreach(var actor in seqGivers) if(group.Contains(actor)) FaceDrive(actor, 1f, 1);
             seqBeatGiver++;
         }
         // (resting: the glow after, once)
         if(p.Name == "Rest" && seqCameAt >= 0 && since > 0) {
-            foreach(var actor in moanPaced) if(sharedClimax.IsOf(actor, me, scene)) FaceDrive(actor, -0.35f, 2);
+            foreach(var actor in group) if(sharedClimax.IsOf(actor, me, scene)) FaceDrive(actor, -0.35f, 2);
             seqCameAt = -1;
         }
     }

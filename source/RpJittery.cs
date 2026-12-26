@@ -38,7 +38,7 @@ public sealed partial class Plugin {
         if(to <= 0 && moodWired < .004f) moodWired = 0;
         var seen = caffeineEdge.Step(dt, clock.Elapsed.TotalSeconds, (uint)tipsySeed, moodWired, config.RpScreenCaffeine, moodDrunk, moodHigh, (RpCaffeine.Looks)config.RpCaffeineLooks, config.RpScreenCalm);
         // (your heart, in your own ears only: with each beat that's seen, quietly)
-        if(!off && caffeineEdge.Beats > .02f) DpsSoundPlay(0, DpsHeartSound, null, .10f + .16f * caffeineEdge.Beats, 0, 30f);
+        if(!off && caffeineEdge.Beats > .02f) dpsSounds.Heart(.10f + .16f * caffeineEdge.Beats);
         return seen;
     }
 

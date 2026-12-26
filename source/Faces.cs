@@ -210,7 +210,7 @@ public sealed partial class Plugin {
         if(config.Enabled && testToy.Working is >= 0 and <= 2 and var propSpot && SelfActor() is { } propOn) Mood(propOn.Address, false, propSpot == 2);
         if(config.Enabled) foreach(var (toyOn, toySpot) in ToyboxTaken()) Mood(toyOn, false, toySpot == 2);
         if(config.Enabled) NoteFaceClimaxes(now, Mood);
-        if(config.Enabled) foreach(var (owner, activity) in faceActivity)
+        if(config.Enabled) foreach(var (owner, activity) in voices.Activity)
             if(faceMoods.TryGetValue(owner, out var face) && face.In)
                 (face.StrokeRate, face.VoiceEnergy) = activity;
         if(exprDemoUntil > 0 || exprDemoAsk != 0) ExpressionDemoStep(now, Mood);   // (dev: the expression demo on you)

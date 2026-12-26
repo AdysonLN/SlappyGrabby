@@ -16,21 +16,23 @@ internal static class VoiceCases {
 
     /// <summary>What's asked of them, whatever has it.</summary>
     private static class Asks {
-        internal static void Thrust(nint from, nint on, int which, float far) => h.Call("DemoThrustNote", from, on, which, far, .2f, 1f, Vector3.One);
-        internal static void Stroke(object hold) => h.Call("DemoStrokeNote", hold);
-        internal static void Finger(object hold) => h.Call("DemoFingerNote", hold);
-        internal static void Throbs() => h.Call("SoundDemoTick");
-        internal static void Beat() => h.Call("SoundDemoBeat");
-        internal static void Plap(nint on, float speed) => h.Call("PlayPlap", on, Vector3.One, speed);
-        internal static void Impact(nint who, nint partner, float speed) => h.Call("MoanImpact", who, partner, speed, .5f);
+        internal static void Thrust(nint from, nint on, int which, float far) => h.Call("dpsSounds.Thrust", from, on, which, far, .2f, 1f, Vector3.One);
+        internal static void Stroke(object hold) => h.Call("dpsSounds.Stroke", hold, Actor(hold), Grip(hold), Vector3.One, 60f);
+        internal static void Finger(object hold) => h.Call("dpsSounds.Finger", hold, Actor(hold), Grip(hold), Vector3.One, 60f);
+        internal static void Throbs() => h.Call("SoundThrobs");
+        internal static void Beat() => h.Call("SoundBeat");
+        internal static void Plap(nint on, float speed) => h.Call("plaps.Play", on, Vector3.One, speed);
+        internal static void Impact(nint who, nint partner, float speed) => h.Call("voices.Impact", who, partner, speed, .5f);
         internal static void Voices() => h.Call("UpdateMoans");
-        internal static (float Stroke, float Energy)? Going(nint who) => ((IDictionary)h.Get("faceActivity")!)[who] is ITuple now ? ((float)now[0]!, (float)now[1]!) : null;
-        internal static int VoicesKept => ((ICollection)h.Get("moanVoices")!).Count;
-        internal static void Pace(nint[] who, float pace) { h.Put("moanPaced", who.Cast<object>().ToArray()); h["moanPace"] = pace; }
+        internal static (float Stroke, float Energy)? Going(nint who) => ((IDictionary)h.Get("voices.activity")!)[who] is ITuple now ? ((float)now[0]!, (float)now[1]!) : null;
+        internal static int VoicesKept => ((ICollection)h.Get("voices.voices")!).Count;
+        internal static void Pace(nint[] who, float pace, double comesAt = double.PositiveInfinity) => h.Call("voices.Pace", who, pace, comesAt);
         internal static void Strokes(nint who, float rate) => ((IDictionary)h.Get("moanStrokeRates")!)[who] = rate;
-        internal static void CountImpact(nint from, nint on) => h.Call("CountImpact", from, on);
-        internal static bool Waiting => (bool)h.Get("statsUnsaved")!;
-        internal static float Wet(nint on, int which) => ((IDictionary)h.Get("holeWet")!)[(on, which)] is ITuple wet ? (float)wet[0]! : 0;
+        internal static void CountImpact(nint from, nint on) => h.Call("tally.Impact", from, on);
+        internal static bool Waiting => (bool)h.Get("tally.Waiting")!;
+        internal static float Wet(nint on, int which) => ((IDictionary)h.Get("dpsSounds.holeWet")!)[(on, which)] is ITuple wet ? (float)wet[0]! : 0;
+        private static nint Actor(object hold) => (nint)Headless.Field(hold.GetType(), "Actor")!.GetValue(hold)!;
+        private static float Grip(object hold) => (float)Headless.Field(hold.GetType(), "GripT")!.GetValue(hold)!;
     }
 
     private static ICollection Queue(string field) => (ICollection)Headless.Field(h.Get("soundPlayer")!.GetType(), field)!.GetValue(h.Get("soundPlayer"))!;
@@ -100,9 +102,6 @@ internal static class VoiceCases {
         Hands(fingering, Asks.Finger, 180);
         var fingers = Clips();
         Check("fingers: each push in", fingers.Count is 3 or 4 or 5 && fingers.All(s => s.Source == who.Pal && Math.Abs(s.Volume - .9f) < 1e-4f), string.Join(" ", fingers));
-        Hands(fingering, Asks.Stroke, 180);
-        Hands(stroking, Asks.Finger, 180);
-        Check("...neither taken for the other", Clips().Count == 0);
 
         // ---- coming
         void Coming(int frames) => Frames(frames, i => { Asks.Thrust(who.Me, who.Pal, Tits, .05f); Asks.Throbs(); });
@@ -191,7 +190,11 @@ internal static class VoiceCases {
         Asks.Pace([who.Me, who.Pal], 2.2f);
         Moaning(8, 0);
         Check("...nearly coming with somebody: far gone, without a thrust", Asks.Going(who.Me)!.Value.Energy > .8f, Asks.Going(who.Me));
-        Asks.Pace([], 1f);
+        Named();
+        Asks.Pace([who.Me, who.Pal], 2.2f, Now);
+        Moaning(8, 0);
+        Check("...no moan begun there's no time for before they come", Named().Count == 0 && Asks.Going(who.Me)!.Value.Energy > .8f);
+        h.Call("voices.Unpace");
         h["MoanOn"] = false;
         Named();
         Moaning(10, 2f);

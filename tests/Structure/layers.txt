@@ -13,6 +13,7 @@
   ByAddress
   CageSetup
   CharacterSync
+  ClimaxTimes
   CodePin
   CountsFile
   CrashNote
@@ -228,6 +229,7 @@
   Cue
   DpsBender
   DpsRecording
+  DpsSounds
   DpsSpeeds
   DragRun
   DragSaid
@@ -277,6 +279,7 @@
   McdfReader
   MeasuredSpots
   MeasuredTips
+  MoanVoice
   MouthSounds
   OpenHoles
   OpenMouths
@@ -286,6 +289,7 @@
   PhoneGlide
   PhoneHeadSolver
   PhoneSaid
+  Plaps
   Pose
   PoseFile
   PourState
@@ -319,6 +323,7 @@
   PurseSwing
   RagAround
   RagWorld
+  RecordedSounds
   RemoteToyModels
   Request
   RpCaffeine
@@ -352,7 +357,6 @@
   SmokeAir
   SmokeFit
   SoapBubbles
-  SoundDemoSet
   SoundFx
   Sounds
   SpotShifts
@@ -363,6 +367,7 @@
   SurfaceLook
   SurfaceSpots
   SweptSpots
+  Tally
   TestToy
   TitleTurns
   TitsData
@@ -389,6 +394,8 @@
   TumbleShapes
   TumbleWords
   Use
+  Voices
+  VoiceTakes
   WhoseSettings
 4 Features, not yet:
   Actors.cs
@@ -421,7 +428,6 @@
   DpsPresets.cs
   DpsRates.cs
   DpsRestHands.cs
-  DpsSounds.cs
   DripPuddle.cs
   DripTest.cs
   Drool.cs
@@ -499,9 +505,6 @@
   LeashSpot.cs
   LegHandle.cs
   MilkKey.cs
-  MoanCues.cs
-  MoanDynamics.cs
-  Moans.cs
   MountRelease.cs
   Oral.cs
   PairBreak.cs
@@ -538,7 +541,6 @@
   PhoneStick.cs
   PhoneToolbar.cs
   PhoneTurn.cs
-  Plaps.cs
   PoseRecord.cs
   PovHead.cs
   PropBubble.cs
@@ -605,7 +607,6 @@
   SocialSigns.cs
   SoftLog.cs
   SoloClimax.cs
-  SoundDemo.cs
   StringDrip.cs
   StrokeFollow.cs
   SurfaceBody.cs
@@ -631,6 +632,7 @@
   CharacterStatus
   CommandWords
   DpsReset
+  DpsSoundRows
   PluginTip
   SharpFonts
   StateTrim
@@ -717,7 +719,6 @@ plain data, saved: every field is a part of the settings file:
   RemoteToyGear
   Settings
   SignPlace
-  SoundDemoSet
   SyncPair
   ToyRoute
   UndressPiece

@@ -133,7 +133,7 @@ public sealed partial class Plugin {
         // erect shaft keeps it off the body, so it never went back)
         var period = 60.0 / Math.Clamp(hold.StrokeSpeed, 10f, 240f);
         lock(patKicks) patKicks[from] = new PatKick(clock.Elapsed.TotalSeconds, period, 0.5f + 0.5f * hard);
-        MoanImpact(from, on, 0.3f + 0.5f * hard, 0.3f);
+        voices.Impact(from, on, 0.3f + 0.5f * hard, 0.3f);
     }
 
     // ---------------------------------------------------------------- the knock (from the example)

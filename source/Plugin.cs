@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Dalamud.Game.Command;
 using Dalamud.Interface.Windowing;
@@ -72,6 +73,11 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly Crouching crouching;
     private readonly Leaning leaning;
     private readonly OpenMouths openMouths;
+    private readonly Tally tally;
+    private readonly Plaps plaps;
+    private readonly Voices voices;
+    private readonly DpsSounds dpsSounds;
+    private readonly DpsSoundRows soundRows;
     private readonly MouthSounds mouthSounds;
     private readonly OpenHoles openHoles;
     private readonly HoleFits holeFits;
@@ -100,7 +106,14 @@ public sealed partial class Plugin : IDalamudPlugin {
         sounds = new SoundEngine(() => clock.Elapsed.TotalSeconds, new SoundClips(() => clock.Elapsed.TotalSeconds, SoundClips.ReadClip, Sounds.ClipBad), AudioSessions.WhereTo,
             (what, ex) => Log.Warning($"[sound] {new OurText(what)}: {ex}"), SoundOutput.LowDelay, SoundOutput.Plain) { Last = ears.Behind };
         pairSounds = new PairSounds(() => PairAudioSettings.Of(mainConfig), SenderOf, AutoConfigured);
-        soundPlayer = new Sounds(mainConfig, sounds, scene, pairSounds, VoiceTake, () => propEffects!.Loops());
+        var voiceTakes = new VoiceTakes(sounds.Clips);
+        soundPlayer = new Sounds(mainConfig, sounds, scene, pairSounds, voiceTakes, () => propEffects!.Loops());
+        var whose = new WhoseSettings(MineFor, StyleFor, PairSentNone, () => config);
+        tally = new Tally(mainConfig);
+        plaps = new Plaps(whose, soundPlayer);
+        voices = new Voices(whose, voiceTakes, soundPlayer, plaps, FaceImpact, FaceVoice);
+        dpsSounds = new DpsSounds(mainConfig, soundPlayer, new RecordedSounds(), who => PenisTipWorld(who, false, out var end, out _) ? end : null);
+        soundRows = new DpsSoundRows(mainConfig, voiceTakes, soundPlayer);
         overlay = new Overlay(picture, () => PictureOn, () => PreviewsOn, () => perfOn);
         ownObjects = new OwnObjects(() => renderOrder.Hooked, () => clock.Elapsed.TotalSeconds);
         var penumbra = new ActorPenumbra();
@@ -110,12 +123,10 @@ public sealed partial class Plugin : IDalamudPlugin {
         measuredSpots = new MeasuredSpots(() => config.MeasuredSpots, DpsHoleFor, DpsHoleWorld);
         measuredTips = new MeasuredTips(() => config.MeasuredSpots, new(PenisModeOf, who => CageOf(who) != null, who => tipFixes.TryGetValue(who, out var fix) ? fix.Delta : null,
             who => PenisTipWorld(who, false, out var end, out var way, bare: true) && ShaftEndDrawn(who, out _, out var length) ? (end, way, length) : null));
-        var whose = new WhoseSettings(MineFor, StyleFor, PairSentNone, () => config);
         openMouths = new OpenMouths(whose);
         holeFits = new HoleFits(() => config.HolesFit, measuredSpots, (actor, cloud, points, which, keep) => SkinPointsNow(actor, cloud, points, which: which, keep: keep));
         openHoles = new OpenHoles(whose, scene, holeFits);
-        mouthSounds = new MouthSounds(whose, openMouths, new(MouthFelt, who => new(soundPlayer.DpsHeard(who), OralSetOf(who).LickVolume, VoiceMaleOf(who), PlapSettingsOf(who).Echo, HeadWorld(who)), name => soundPlayer.Clip(name) is { Length: > 0 } clip ? clip.Length / (double)SoundRate : null,
-            (name, at, volume, fx, far, source, dps) => soundPlayer.Play(name, at, volume, fx: fx, source: source, dps: dps, far: far)));
+        mouthSounds = new MouthSounds(whose, openMouths, voices, plaps, soundPlayer, tally, who => OralSetOf(who).LickVolume, ToyStandInActor, FaceImpact);
         propFaces = new PropFaces(() => rpScene, () => rpItems.Count > 0, RpFaceElsewhere, new(StartAfterPhone, RememberAfterPhone, PosedByOthers, TurnEyesTo, EyesOnLensAgain), RpThroatOthers);
         propEffects = MakePropEffects();
         holeSpots = MakeHoleSpots();
@@ -282,5 +293,47 @@ public sealed partial class Plugin : IDalamudPlugin {
         var group = dpsSpeeds.Group();
         if(group.Count > 0) group.Add(SelfActor()?.Address ?? 0);
         return shot.Concat(group).Distinct().Where(a => a != 0 && ObjectAlive(a)).ToArray();
+    }
+
+    /// <summary>Every frame (UI): whoever's in something that's heard or felt, and what their voice goes by. What was counted is written now and then.</summary>
+    private void UpdateMoans() {
+        var now = clock.Elapsed.TotalSeconds;
+        // (a hand's strokes are counted with no DPS on: not written for each)
+        if(tally.Due(now, scene.Dps.Count == 0 ? 5 : 30)) WriteCounts();
+        using var lent1 = Spare.Set(out HashSet<nint> inIt);
+        // (the one with it in their mouth: no moans from that - their sucks and gags are its sounds)
+        // (fingering her - or maybe, not known yet: from the fingers really in her, not the hand on its way - HandDps.cs)
+        foreach(var (from, on, which, _) in scene.Dps) {
+            if(!DpsHand(which) || (Fingered(from) == false && !scene.Dps.Anal(from, on, which)) || fingersInNow.Contains(from)) inIt.Add(from);
+            if(which is not (2 or DpsLeftHand or DpsRightHand or DpsTits)) inIt.Add(on);
+        }
+        foreach(var (from, _, _, finger) in scene.Strokes) if(!finger || fingersInNow.Contains(from)) inIt.Add(from);   // (a stroke this game wasn't told the DPS of: a pair on themselves)
+        foreach(var (_, on) in grabTitsNow) inIt.Add(on);   // (their breasts played with: they moan)
+        foreach(var run in toyRuns) if(run.Active) inIt.Add(run.Receiver);   // (their toys buzzing on a remote - RemoteToy.cs)
+        foreach(var (toyOn, toySpot) in ToyboxTaken()) if(toySpot != 2) inIt.Add(toyOn);   // (a Toybox toy in them, a sleeve or the wand on them)
+        if(testToy.Working is 0 or 1 && SelfActor() is { } propOn) inIt.Add(propOn.Address);   // (the test prop in you)
+        // (a mouth busy - a shaft in it, or licking: no moans out of it, whatever's done to them meanwhile - in a 69, say;
+        // its sucks, gags and licks are its sounds)
+        foreach(var (from, on, which, _) in scene.Dps) if(which == 2 && from != on && on != 0) inIt.Remove(on);
+        using var lent2 = Spare.Map(out Dictionary<nint, Voices.Person> people);
+        foreach(var who in inIt)
+            people[who] = new(Silent: !ObjectAlive(who) || LalaGuard(who), moanStrokeRates.GetValueOrDefault(who), SoloPaceOf(who),
+                soloPace.ContainsKey(who) && SoloT(who) is >= 0 and < SoloBuild and var since ? SoloBuild - since : double.PositiveInfinity);
+        voices.Update(people);
+    }
+
+    /// <summary>(The bone update, every frame, after the climax) everybody who's coming: their throbs.</summary>
+    private void SoundThrobs() {
+        if(SelfActor() is { } me && ClimaxOn) dpsSounds.Throbs(me.Address, climaxAt);
+        foreach(var other in otherClimaxes) if(clock.Elapsed.TotalSeconds - other.At <= ClimaxLength) dpsSounds.Throbs(other.Actor, other.At);
+    }
+
+    /// <summary>(Every frame, UI) your heartbeat: only through a climax you've started - the DPS's, or your own - not one you're watching.</summary>
+    private void SoundBeat() {
+        if(SelfLalafell) return;
+        if(SequenceYours) {
+            var came = Array.FindIndex(TestSequence, part => part.Mode == 2);
+            dpsSounds.Beat(clock.Elapsed.TotalSeconds - seqAt, SequenceBuild(), TestSequence[came].Length, TestSequence[came + 1].Length);
+        } else if(SoloSeqOn) dpsSounds.Beat(clock.Elapsed.TotalSeconds - soloMine.At, SoloBuild, SoloCome, SoloRest);
     }
 }
