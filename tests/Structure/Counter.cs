@@ -26,7 +26,7 @@ internal sealed record Counted(string Name, IReadOnlyList<Place> Places) {
 // - Plugin fields used in other files: those of them another file than their own names
 // - partial files: files with a part of the class Plugin, without source/Forward; those are the next one
 // - HookFromAddress: hooks made, by any of Dalamud's HookFrom... Only their owner makes them
-// - Task.Run: only Background.cs begins one
+// - Task.Run: only Background.cs begins one. The same for work that queues itself on the thread pool: what's counted in and out there does (Enter)
 // - characters made or deleted: the game's calls for it, CreateBattleCharacter and DeleteObjectByIndex
 // - things in the world made or destroyed: the same for what has no character to it (a loose model, a light): Create, CleanupRender and
 //   Dtor of the game's Graphics.Scene
@@ -69,7 +69,7 @@ internal static class Counter {
     internal const int LongMethod = 300, Handed = 3;
 
     private static readonly string[] Numbers = [
-        "Plugin fields", "Plugin fields used in other files", "partial files", "partial files in Forward", "HookFromAddress", "HookFromAddress outside GameHooks.cs", "Task.Run", "Task.Run outside Background.cs",
+        "Plugin fields", "Plugin fields used in other files", "partial files", "partial files in Forward", "HookFromAddress", "HookFromAddress outside GameHooks.cs", "Task.Run", "Task.Run outside Background.cs", "work queued outside Background.cs",
         "characters made or deleted outside OwnObjectsGame.cs", "things in the world made or destroyed outside OwnObjectsGame.cs", "casts of an address", "uses of old.", "static members of Plugin used outside it",
         "uses of Plugin by the classes in it", "fields that aren't private", "fields used by another class", "the game's structs in windows", "methods over 300 lines", "functions handed to a constructor beyond three",
         Layers.Up, Layers.Circles];
@@ -177,6 +177,7 @@ internal static class Counter {
                     if(used == null) break;
                     if(text is "Create" or "CleanupRender" or "Dtor" && path != "OwnObjectsGame.cs" && (used.ContainingNamespace?.ToDisplayString().EndsWith("Graphics.Scene") ?? false)) Add("things in the world made or destroyed outside OwnObjectsGame.cs", node);
                     if(text == "Run" && used.ContainingType?.ToDisplayString() == "System.Threading.Tasks.Task") { Add("Task.Run", node); if(path != "Background.cs") Add("Task.Run outside Background.cs", node); }
+                    if(text is "QueueUserWorkItem" or "UnsafeQueueUserWorkItem" && path != "Background.cs" && used.ContainingType?.ToDisplayString() == "System.Threading.ThreadPool") Add("work queued outside Background.cs", node);
                     if(used is INamedTypeSymbol or IFieldSymbol or IPropertySymbol or IMethodSymbol && used.ContainingAssembly?.Name == "FFXIVClientStructs") Struct(node);
                     if(statics.Contains(text) && used is { IsStatic: true } and not INamedTypeSymbol && SymbolEqualityComparer.Default.Equals(used.ContainingType, plugin) && !InPlugin(name)) Add("static members of Plugin used outside it", node);
                     if(names.Contains(text) && kept.Contains(used) && used.Locations[0].SourceTree != tree) AddField("Plugin fields used in other files", used);

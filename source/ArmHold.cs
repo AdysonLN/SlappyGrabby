@@ -182,12 +182,13 @@ internal sealed partial class Arms(ArmNeeds needs, SkinNow skinNow) {
             asked = (what, order, fresh);
             fresh = false;
             Volatile.Write(ref busy, true);
-            ThreadPool.UnsafeQueueUserWorkItem(this, false);
+            if(!Background.Enter("an arm", this)) Volatile.Write(ref busy, false);   // (unloading)
         }
 
         void IThreadPoolWorkItem.Execute() {
-            try { Answer(); } catch(Exception ex) { (answer, Fault, slide) = (default, ex, null); }
+            try { if(!Background.Stopping.IsCancellationRequested) Answer(); } catch(Exception ex) { (answer, Fault, slide) = (default, ex, null); }
             Volatile.Write(ref busy, false);
+            Background.Leave("an arm");
         }
 
         private void Answer() {

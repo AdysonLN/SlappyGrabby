@@ -14,6 +14,8 @@ internal static class Background {
     private static readonly CancellationTokenSource stop = new();
     // (what's running, its name, and when it's over with: what it threw said too. Also the lock)
     private static readonly Dictionary<Task, (string Name, Task Over)> going = new();
+    // (what queued itself, by its name: how many of it)
+    private static readonly Dictionary<string, int> entered = new();
     private static readonly HashSet<string> failedOnce = new();
     private static bool closed;
 
@@ -32,6 +34,26 @@ internal static class Background {
     /// <summary>What someone would miss, or what has to be put away: done also when it's unloading by then, and waited for.</summary>
     internal static Task Surely(string name, Action work, Task? after = null) => Begin(name, () => { work(); return Task.FromResult(true); }, after, true);
     internal static Task Surely(string name, Func<Task> work) => Begin(name, async () => { await work().ConfigureAwait(false); return true; }, null, true);
+
+    /// <summary>For what's asked for every frame, without a task each time: queued as it is, and counted in till it says it has ended (Leave, whatever
+    /// came of it). What it throws is its own to catch. False once it's unloading: not begun.</summary>
+    internal static bool Enter(string name, IThreadPoolWorkItem work) {
+        lock(going) {
+            if(closed) return false;
+            entered[name] = entered.GetValueOrDefault(name) + 1;
+        }
+        ThreadPool.UnsafeQueueUserWorkItem(work, false);
+        return true;
+    }
+
+    /// <summary>...the last thing it does.</summary>
+    internal static void Leave(string name) {
+        lock(going) {
+            var left = entered[name] - 1;
+            if(left > 0) entered[name] = left; else entered.Remove(name);
+            Monitor.PulseAll(going);
+        }
+    }
 
     private static Task<T> Begin<T>(string name, Func<Task<T>> work, Task? after, bool surely) {
         lock(going) {
@@ -68,10 +90,18 @@ internal static class Background {
     internal static string[] Left(TimeSpan most) {
         for(var till = Environment.TickCount64 + (long)most.TotalMilliseconds;;) {
             Task[] over;
-            lock(going) over = going.Values.Select(one => one.Over).ToArray();
-            if(over.Length == 0) return [];
+            lock(going) {
+                over = going.Values.Select(one => one.Over).ToArray();
+                if(over.Length == 0) {
+                    if(entered.Count == 0) return [];
+                    if(till - Environment.TickCount64 is > 0 and var rest) { Monitor.Wait(going, (int)rest); continue; }
+                    return Names();
+                }
+            }
             if(Task.WaitAll(over, (int)Math.Max(0, till - Environment.TickCount64))) continue;   // (what's done surely may have come up meanwhile)
-            lock(going) return going.Values.Select(one => one.Name).Distinct().ToArray();
+            lock(going) return Names();
         }
     }
+
+    private static string[] Names() => going.Values.Select(one => one.Name).Concat(entered.Keys).Distinct().ToArray();
 }

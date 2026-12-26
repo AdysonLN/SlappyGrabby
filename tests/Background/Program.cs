@@ -64,11 +64,43 @@ internal static class Program {
         Check("waited for no longer than that, and named", left.SequenceEqual(["second"]) && took.ElapsedMilliseconds is >= 90 and < 5000, $"{string.Join(", ", left)}, {took.ElapsedMilliseconds} ms");
         slow.Set();
         Check("...and nobody once it's over", Background.Left(Long).Length == 0);
+
+        // (what queues itself: counted in and out, by its name)
+        using ManualResetEventSlim goes = new(), on = new();
+        var item = new Item("an item", () => { goes.Set(); on.Wait(Long); });
+        Check("one that queues itself is begun", Background.Enter("an item", item) && goes.Wait(Long));
+        left = Background.Left(TimeSpan.FromMilliseconds(50));
+        Check("...waited for no longer than that, and named", left.SequenceEqual(["an item"]), string.Join(", ", left));
+        on.Set();
+        Check("...and nobody once it's over", Background.Left(Long).Length == 0 && item.Times == 1, item.Times);
+        Check("two at once: both waited for", Background.Enter("an item", item) && Background.Enter("an item", item) && Background.Left(Long).Length == 0 && item.Times == 3, item.Times);
+        const int frames = 2000;
+        long had = 0;
+        for(var i = -200; i < frames; i++) {
+            if(i == 0) had = GC.GetAllocatedBytesForCurrentThread();
+            Background.Enter("an item", item);
+            while(item.Times < 3 + 200 + i + 1) Thread.SpinWait(20);
+        }
+        had = GC.GetAllocatedBytesForCurrentThread() - had;
+        Background.Left(Long);
+        Check("...asked for every frame: nothing's made for it", had < frames, $"{had} bytes in {frames}");   // (the pool's own queue may grow once)
+    }
+
+    private sealed class Item(string name, Action work) : IThreadPoolWorkItem {
+        private int times;
+        public int Times => Volatile.Read(ref times);
+        public void Execute() {
+            work();
+            Interlocked.Increment(ref times);
+            Background.Leave(name);
+        }
     }
 
     private static void Unloading(ConcurrentQueue<string> said) {
         said.Clear();
-        using ManualResetEventSlim running = new(), waits = new(), writing = new(), go = new(), hold = new();
+        using ManualResetEventSlim running = new(), waits = new(), writing = new(), go = new(), hold = new(), enters = new();
+        var entered = new Item("entered", () => { enters.Set(); hold.Wait(Long); });
+        Background.Enter("entered", entered);
         var ended = false;
         var works = Background.Run("works", _ => { running.Set(); go.Wait(Long); return ended = true; });
         // (as one that asks something of the game's thread, which is unloading)
@@ -86,7 +118,7 @@ internal static class Program {
         files.Surely(() => wrote.Enqueue("recording"));
         // (what hasn't begun by the time it's closed never does: these three have to have)
         var (one, two, three) = (running.Wait(Long), waits.Wait(Long), writing.Wait(Long));
-        Check("(all three have begun before it's closed)", one && two && three, $"{one} {two} {three}");
+        Check("(all three have begun before it's closed)", one && two && three && enters.Wait(Long), $"{one} {two} {three}");
 
         Background.Close();
         Check("unloading: whoever waits with the token is let go", Ended(asks) && asks.IsCanceled && Ended(linked) && linked.IsCanceled, $"{asks.Status}, {linked.Status}");
@@ -95,6 +127,8 @@ internal static class Program {
         Check("asked for after: a cancelled one, at once", after.IsCanceled && !after.IsCompletedSuccessfully);
         var never = files.Later(() => { wrote.Enqueue("never"); return true; });
         Check("...a file too", never.IsCanceled);
+        var refused = new Item("refused", () => late = true);
+        Check("...and what queues itself isn't begun", !Background.Enter("refused", refused));
         files.Surely(() => wrote.Enqueue("last"));
         var away = Background.Surely("away", async () => { await Task.Yield(); wrote.Enqueue("away"); });
         Check("what has to be done is, also when it's asked for after", Ended(away) && wrote.SequenceEqual(["away"]), string.Join(", ", wrote));
@@ -102,10 +136,10 @@ internal static class Program {
         var took = Stopwatch.StartNew();
         var left = Background.Left(TimeSpan.FromMilliseconds(150));
         Check("two of them stuck: one limit for all together", took.ElapsedMilliseconds is >= 140 and < 5000, $"{took.ElapsedMilliseconds} ms");
-        Check("...each named, once", left.Order().SequenceEqual(["files", "kept", "next", "works"]), string.Join(", ", left));
+        Check("...each named, once", left.Order().SequenceEqual(["entered", "files", "kept", "next", "works"]), string.Join(", ", left));
         go.Set();
         hold.Set();
-        Check("then they end: nobody's left", Background.Left(Long).Length == 0);
+        Check("then they end: nobody's left", Background.Left(Long).Length == 0 && entered.Times == 1 && refused.Times == 0);
         Check("what was running has ended, what hadn't begun never does", ended && !begun && next.IsCanceled && dropped.IsCanceled && !late, $"{ended} {begun} {next.Status} {dropped.Status} {late}");
         Check("what has to be written is, in its turn", kept.IsCompletedSuccessfully && wrote.Contains("before") && wrote.Where(w => w is "begun" or "recording" or "last" or "dropped" or "never").SequenceEqual(["begun", "recording", "last"]), string.Join(", ", wrote));
         Check("nothing's said of any of it", said.IsEmpty, string.Join(" / ", said));
