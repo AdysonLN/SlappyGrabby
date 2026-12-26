@@ -80,6 +80,45 @@ internal static class ActorsOwn {
             if(h.Call("RateNow", Bob, h.Settings) is not 77f) wrong.Add($"theirs set to {set}: yours no longer goes at 77");
         }
         check("a speed you've changed while it goes is yours alone", wrong, "so it is");
+        Presets(check);
+    }
+
+    private static void Presets(Action<string, IReadOnlyList<string>, string> check) {
+        var wrong = new List<string>();
+        var actor = Headless.Someone("Invented Actor", 201, default);
+        Headless.Around(Headless.Someone("Testa Probe", 0, default), actor);
+        var h = Headless.Start();
+        bool Preset(string action) => h.Ipc["GrabbySlappy.Gpose.Preset." + action].Answers!.DynamicInvoke("Test") is true;
+        static float Speed(object settings) => (float)Headless.SettingsType.GetField("DpsSpeed")!.GetValue(settings)!;
+        (h["Enabled"], h["DpsSpeed"]) = (true, .75f);
+        var posing = true;
+        Headless.Answer("IFramework.IsInFrameworkUpdateThread", _ => true);
+        Headless.Answer("IClientState.IsGPosing", _ => posing);
+        try {
+            h.Call("UpdateGposeProfiles");
+            h.Call("GposeEditActor", actor.Address);
+            var own = h.Call("SettingsFor", actor.Address)!;
+            Headless.Set(own, "DpsSpeed", .5f);
+            h["DpsSpeed"] = 1.25f;
+            if(!Preset("Save") || h.Call("get_EditingSettings") != own) wrong.Add("save failed or changed who's picked");
+            h["DpsSpeed"] = 1.5f;
+            if(!Preset("Load") || Speed(h.Settings) != 1.25f) wrong.Add("your speed wasn't loaded");
+            if(h.Call("get_EditingSettings") != own || Speed(own) != .5f) wrong.Add("load changed the actor or its speed");
+
+            posing = false;
+            h.Call("UpdateGposeProfiles");
+            if(Speed(h.Settings) != .75f) wrong.Add("your speed from before GPose wasn't put back");
+            posing = true;
+            if(Preset("Load")) wrong.Add("loaded before your settings were kept apart");
+            h.Call("UpdateGposeProfiles");
+            if(h.Call("SettingsFor", actor.Address) != h.Settings) wrong.Add("the actor kept its settings into the next GPose");
+            if(!Preset("Load") || Speed(h.Settings) != 1.25f) wrong.Add("the preset didn't last");
+        } finally {
+            Headless.Answer("IClientState.IsGPosing", _ => false);
+            Headless.Answer("IFramework.IsInFrameworkUpdateThread", _ => false);
+            Headless.Around();
+        }
+        check("IPC saves and loads yours while an actor's settings are shown", wrong, "only the preset lasts beyond GPose");
     }
 
     /// <summary>What else it could be: a few, as one alone may be past what's kept to.</summary>
