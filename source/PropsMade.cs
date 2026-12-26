@@ -34,6 +34,7 @@ public sealed partial class Plugin {
             drinkColour.Forget(item.P.Id);
             propMessages.Forget(item.P.Id);
             props.Exchanges.Forget(item.P.Id);
+            heldThings.Forget(item.P.Id);
             rpStands.Remove(item.P.Id);
             propHands.RpForgetEdit(item.P.Id);
             RpStopPlacing(item.P.Id);
@@ -61,7 +62,7 @@ public sealed partial class Plugin {
 
     private PropsFrame MakePropsFrame() => new(props, mainConfig, propModels, looseModels, propFaces, propEffects, drinkColour,
         propHands, propDoings, RpStowed, RpPlacedLeft, new(RpPlainBegin, RpBakeStep, RpLookNow, RpStandsBaked), new(() => rpWrecks.Count > 0, RpPoseWrecks), new(RpHeadTaken, RpOnLens),
-        new(RpManyParts, heldThings.RpFanParts, RpBallDrawn), new(props, propPack, drinkColour, who => propHands.RpTrack(who), side => toybox.HeldIn(side) >= 0, propDoings));
+        new(RpManyParts, heldThings, RpBallDrawn), new(props, propPack, drinkColour, who => propHands.RpTrack(who), side => toybox.HeldIn(side) >= 0, propDoings));
 
     /// <summary>A ball where it's drawn: off its hand, down to the floor there.</summary>
     private void RpBallDrawn(RpItem item, ref Vector3 at, ref Quaternion turn) =>

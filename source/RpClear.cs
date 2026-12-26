@@ -2,7 +2,6 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Numerics;
-using System.Runtime.InteropServices;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using SlappyProps;
 
@@ -56,6 +55,7 @@ namespace GrabbySlappy {
         private readonly ConcurrentDictionary<nint, BodyRoom> rpRooms = ByAddress.Shared<BodyRoom>();
         private readonly Dictionary<nint, long> rpBulkAt = ByAddress.Map<long>();
         private readonly List<(Vector3 Model, Vector3 Normal, ZoneKind Kind)> rpRoomSkin = new();
+        private readonly List<SkinVertex> rpRoomVertices = new();
 
         internal BodyRoom? RpRoomFor(nint who) => rpRooms.GetValueOrDefault(who);
 
@@ -76,31 +76,40 @@ namespace GrabbySlappy {
                 ByAddress.MakeRoom(rpRooms, 64, who);
                 rpBulkAt[who] = now;
                 RequestSkin(who);
-                if(Skin(who) is { } cloud) { RpRoomOf(who, cloud); if(item.P.Rig.Kind is "purse" or "towel" or "ball") RpPurseRoom(who, cloud); if(item.P.Rig.Kind == "towel" || item.P.Rig.Kind == "purse" && (item.P.Worn > 0 || item.P.Pose >= PropScene.OverShoulder)) RpTorsoOf(who, cloud); }
+                if(Skin(who) is { } cloud) RpMeasure(who, cloud, item.P);
                 return;                                      // (one a frame)
             }
         }
 
-        /// <summary>The points for one measure, good until the next. Both the room for a prop and the torso under a towel go by the chest.</summary>
-        internal ReadOnlySpan<(Vector3 Model, Vector3 Normal, ZoneKind Kind)> RpRoomPoints(nint who, SkinCloud cloud, Func<SkinVertex, bool> keep, out Vector3 middle, out Quaternion back) {
-            middle = default;
-            back = default;
-            var body = BodyFor(who);
-            if(!others.CurrentTransform(who, body, "j_ude_a_l", out var left, out _, out _) || !others.CurrentTransform(who, body, "j_ude_a_r", out var right, out _, out _) ||
-               !others.CurrentTransform(who, body, "j_sebo_c", out _, out var chest, out _) || !cloud.Rest.TryGetValue("j_sebo_c", out var rest) ||
-               !others.SkinPoints(who, cloud, rpRoomSkin, keep)) return default;
-            back = Quaternion.Inverse(Quaternion.Normalize(chest * Quaternion.Inverse(rest.Turn)));
-            middle = (left + right) / 2;
-            return CollectionsMarshal.AsSpan(rpRoomSkin);
+        private static bool RoomPoint(SkinVertex v) {
+            static bool Leg(SkinVertex v) => v.PartBone.StartsWith("j_asi_a", StringComparison.Ordinal) || v.PartBone.StartsWith("j_asi_b", StringComparison.Ordinal) || v.PartBone.StartsWith("j_kosi", StringComparison.Ordinal) || v.Area is TouchArea.Hips or TouchArea.Legs;
+            return v.Kind is ZoneKind.Breasts or ZoneKind.Belly or ZoneKind.Body or ZoneKind.Thighs or ZoneKind.Butt || v.Kind == ZoneKind.Skin && Leg(v);
         }
 
-        private void RpRoomOf(nint who, SkinCloud cloud) {
-            static bool Leg(SkinVertex v) => v.PartBone.StartsWith("j_asi_a", StringComparison.Ordinal) || v.PartBone.StartsWith("j_asi_b", StringComparison.Ordinal) || v.PartBone.StartsWith("j_kosi", StringComparison.Ordinal) || v.Area is TouchArea.Hips or TouchArea.Legs;
-            static bool Keep(SkinVertex v) => v.Kind is ZoneKind.Breasts or ZoneKind.Belly or ZoneKind.Body or ZoneKind.Thighs or ZoneKind.Butt || v.Kind == ZoneKind.Skin && Leg(v);
-            var points = RpRoomPoints(who, cloud, Keep, out var middle, out var back);
-            if(points.IsEmpty) return;
-            var room = new BodyRoom();
-            foreach(var point in points) {
+        // (one look at the clothes as they're worn now, for the room around them and whatever hangs on them)
+        private void RpMeasure(nint who, SkinCloud cloud, Prop p) {
+            var limbs = p.Rig.Kind is "purse" or "towel" or "ball";
+            var torso = p.Rig.Kind == "towel" || p.Rig.Kind == "purse" && (p.Worn > 0 || p.Pose >= PropScene.OverShoulder);
+            Func<SkinVertex, bool> keep = torso ? static v => RoomPoint(v) || LimbPoint(v) || UpperPoint(v)
+                : limbs ? static v => RoomPoint(v) || LimbPoint(v) : RoomPoint;
+            if(!others.SkinPoints(who, cloud, rpRoomSkin, keep, rpRoomVertices)) return;
+            if(limbs) RpPurseRoom(who);
+
+            var body = BodyFor(who);
+            if(!others.CurrentTransform(who, body, "j_ude_a_l", out var left, out _, out _) || !others.CurrentTransform(who, body, "j_ude_a_r", out var right, out _, out _) ||
+               !others.CurrentTransform(who, body, "j_sebo_c", out _, out var chest, out _) || !cloud.Rest.TryGetValue("j_sebo_c", out var rest)) return;
+            var back = Quaternion.Inverse(Quaternion.Normalize(chest * Quaternion.Inverse(rest.Turn)));
+            var middle = (left + right) / 2;
+            RpRoomOf(who, middle, back);
+            if(torso) RpTorsoOf(who, middle, back);
+        }
+
+        private void RpRoomOf(nint who, Vector3 middle, Quaternion back) {
+            BodyRoom? room = null;
+            for(var i = 0; i < rpRoomSkin.Count; i++) {
+                if(!RoomPoint(rpRoomVertices[i])) continue;
+                room ??= new BodyRoom();
+                var point = rpRoomSkin[i];
                 var at = Vector3.Transform(point.Model - middle, back);
                 var bin = BodyRoom.Bin(at.Y);
                 if(bin is < 0 or >= BodyRoom.Bins || !float.IsFinite(at.X + at.Z)) continue;
@@ -110,10 +119,16 @@ namespace GrabbySlappy {
                     room.Right[bin] = MathF.Max(room.Right[bin], -at.X);
                 }
             }
+            if(room == null) return;
             // (out at once, back in slowly: they breathe, and walk)
-            if(rpRooms.TryGetValue(who, out var had))
-                foreach(var (now, was) in new[] { (room.Front, had.Front), (room.Left, had.Left), (room.Right, had.Right) })
-                    for(var i = 0; i < now.Length; i++) now[i] = MathF.Max(now[i], was[i] - .012f);
+            static void Ease(float[] now, float[] was) {
+                for(var i = 0; i < now.Length; i++) now[i] = MathF.Max(now[i], was[i] - .012f);
+            }
+            if(rpRooms.TryGetValue(who, out var had)) {
+                Ease(room.Front, had.Front);
+                Ease(room.Left, had.Left);
+                Ease(room.Right, had.Right);
+            }
             rpRooms[who] = room;
         }
 

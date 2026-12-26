@@ -347,7 +347,6 @@
   FaceSaid
   FaceWork
   FaceWrite
-  FanTassel
   FightData
   FightSparring
   FlameDrag
@@ -576,7 +575,6 @@
   ShotHits
   ShotPiece
   Shots
-  ShoulderStrap
   SignTables
   SignText
   SkeletonFinder

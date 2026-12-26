@@ -227,8 +227,8 @@ internal sealed class RpItem {
     public bool Thrown; public double Lain, InBoard; public long ForBoard; public int LainFor;   // (thrown, and since when nobody's done anything with it)
     public bool Flew;                                 // (thrown, fallen, kicked since it was last in a hand: seen further off than what's been put down)
     public BallAir? Air;                              // (a ball: off its hand, how it's rolled round)
-    public TowelCloth? Cloth; public FanTassel? Tassel;   // (a towel as it hangs; what dangles from a fan)
-    public PurseSwing? Purse; public float Crooked, Thick, Slung; public ShoulderStrap? Strap; public EvenHand? Even; public string Dyes = string.Empty;   // (a bag: how it hangs; how much of it's on the arm, how thick that is; its colours)
+    public EvenHand? Even;
+    public string Dyes = string.Empty;
     public HoseRope? Rope; public float Astray;        // (a hose: how it hangs; how long it's been too far, or its hookah gone)
     public readonly Dictionary<(int, int), (float Y, int At)> Under = new(); public int UnderAt, UnderN;   // (...and what's under it)
     public readonly IceInGlass Ice = new();

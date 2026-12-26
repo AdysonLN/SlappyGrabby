@@ -36,68 +36,67 @@ namespace SlappyProps
 
 namespace GrabbySlappy
 {
-    /// <summary>How a strap lies over a shoulder, by their chest (their model's own size): worked out once for each body, each place on it.</summary>
-    internal sealed class ShoulderStrap {
-        public readonly StrapWay Way = new();
-        public PurseHold? Had;
-        // (thrown over the shoulder, and back: how far, where from - by their chest -, which way; whether it's down their back)
-        public float Goes = -1, At = .70f;
-        public bool ToBack, Behind;
-        public SlappyProps.Pose From;
-        private readonly Vector3[][] at = { new Vector3[StrapWay.Most], new Vector3[StrapWay.Most] }, off = { new Vector3[StrapWay.Most], new Vector3[StrapWay.Most] };
-        private (TorsoShape?, float, float, float) of;
-        private const float Step = .024f;
-        /// <summary>x: so far out, own size; ahead, behind: which half goes that way (its middle at the top). Both: over it, down their back.</summary>
-        public void Lay(TorsoShape? torso, float x, float thick, bool both) {
-            if(of == (torso, x, thick, both ? 1 : 0)) return;
-            of = (torso, x, thick, both ? 1 : 0);
-            (Way.Count, Way.Least) = both ? (14, 1) : (13, 0);
-            for(var h = 0; h < 2; h++) for(var i = 0; i < StrapWay.Most; i++) {
-                var s = both ? -1f : h == 0 ? -1 : 1;                                       // (0: behind, 1: ahead)
-                var along = both ? -(i - 1) * Step : s * i * Step;
-                Vector3 On(float l) => torso != null ? torso.Over(x, l, thick) : new Vector3(x, .05f + thick - MathF.Max(0, MathF.Abs(l) - .05f), Math.Clamp(l, -.075f, .075f));
-                Vector3 a = On(along), b = On(along + s * Step);
-                var way = b - a;
-                at[h][i] = a;
-                off[h][i] = Vector3.Normalize((s > 0 ? new Vector3(0, way.Z, -way.Y) : new Vector3(0, -way.Z, way.Y)) + new Vector3(0, 1e-5f, 0));
-            }
-        }
-        /// <summary>There now. first: behind's half is the bag's left one. fist: from there (over the shoulder); k: how much of it is there by now.</summary>
-        public void Put(in TowelHold body, bool first, Vector3? fist, Vector3 from, Vector3 across, float k) {
-            var scale = MathF.Max(body.Scale, .05f);
-            for(var h = 0; h < 2; h++) {
-                var own = first ? h : 1 - h;
-                for(var i = 0; i < Way.Count; i++) {
-                    var to = body.Chest.At + Vector3.Transform(at[h][i] * scale, body.Chest.Turn) + across * (own == 0 ? -1 : 1);
-                    if(i == 0 && fist is { } hand) to = hand + across * (own == 0 ? -1 : 1);
-                    Way.At[own][i] = k >= 1 ? to : Vector3.Lerp(from, to, k);
-                    Way.Off[own][i] = i == 0 && fist != null ? -Vector3.UnitY : Vector3.Transform(off[h][i], body.Chest.Turn);
+    internal sealed partial class HeldThings {
+        /// <summary>How a strap lies over a shoulder, by their chest (their model's own size): worked out once for each body, each place on it.</summary>
+        private sealed class ShoulderStrap {
+            public readonly StrapWay Way = new();
+            public PurseHold? Had;
+            // (thrown over the shoulder, and back: how far, where from - by their chest -, which way; whether it's down their back)
+            public float Goes = -1, At = .70f;
+            public bool ToBack, Behind;
+            public SlappyProps.Pose From;
+            private readonly Vector3[][] at = { new Vector3[StrapWay.Most], new Vector3[StrapWay.Most] }, off = { new Vector3[StrapWay.Most], new Vector3[StrapWay.Most] };
+            private (TorsoShape?, float, float, float) of;
+            private const float Step = .024f;
+            /// <summary>x: so far out, own size; ahead, behind: which half goes that way (its middle at the top). Both: over it, down their back.</summary>
+            public void Lay(TorsoShape? torso, float x, float thick, bool both) {
+                if(of == (torso, x, thick, both ? 1 : 0)) return;
+                of = (torso, x, thick, both ? 1 : 0);
+                (Way.Count, Way.Least) = both ? (14, 1) : (13, 0);
+                for(var h = 0; h < 2; h++) for(var i = 0; i < StrapWay.Most; i++) {
+                    var s = both ? -1f : h == 0 ? -1 : 1;                                       // (0: behind, 1: ahead)
+                    var along = both ? -(i - 1) * Step : s * i * Step;
+                    Vector3 On(float l) => torso != null ? torso.Over(x, l, thick) : new Vector3(x, .05f + thick - MathF.Max(0, MathF.Abs(l) - .05f), Math.Clamp(l, -.075f, .075f));
+                    Vector3 a = On(along), b = On(along + s * Step);
+                    var way = b - a;
+                    at[h][i] = a;
+                    off[h][i] = Vector3.Normalize((s > 0 ? new Vector3(0, way.Z, -way.Y) : new Vector3(0, -way.Z, way.Y)) + new Vector3(0, 1e-5f, 0));
                 }
             }
-            Way.Measure();
+            /// <summary>There now. first: behind's half is the bag's left one. fist: from there (over the shoulder); k: how much of it is there by now.</summary>
+            public void Put(in TowelHold body, bool first, Vector3? fist, Vector3 from, Vector3 across, float k) {
+                var scale = MathF.Max(body.Scale, .05f);
+                for(var h = 0; h < 2; h++) {
+                    var own = first ? h : 1 - h;
+                    for(var i = 0; i < Way.Count; i++) {
+                        var to = body.Chest.At + Vector3.Transform(at[h][i] * scale, body.Chest.Turn) + across * (own == 0 ? -1 : 1);
+                        if(i == 0 && fist is { } hand) to = hand + across * (own == 0 ? -1 : 1);
+                        Way.At[own][i] = k >= 1 ? to : Vector3.Lerp(from, to, k);
+                        Way.Off[own][i] = i == 0 && fist != null ? -Vector3.UnitY : Vector3.Transform(off[h][i], body.Chest.Turn);
+                    }
+                }
+                Way.Measure();
+            }
         }
-    }
-
-    internal sealed partial class HeldThings {
 
         /// <summary>What a bag hangs from while it's on somebody's shoulder, or over it.</summary>
-        private void RpBagShoulder(RpItem item, nint who, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, ref PurseHold hold) {
+        private void RpBagShoulder(RpItem item, Worn wear, nint who, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, ref PurseHold hold) {
             var p = item.P;
             var worn = p.Side == null && p.Worn > 0;
             // (a hand on its strap: it's on the shoulder as soon as that's up there)
             var strap = !worn && p.Side != null && p.Pose == PropScene.OnStrap && p.Lays <= 0;
-            item.Slung = Math.Clamp(item.Slung + (strap ? 1 : -1) * Math.Clamp(lastDtRp, 0, .1f) / .95f, 0, 1);
-            if(!item.Shown) item.Slung = strap ? 1 : 0;
-            var laid = worn ? 1 : SmoothStep(MathF.Max(p.Lays, item.Slung));
+            wear.Slung = Math.Clamp(wear.Slung + (strap ? 1 : -1) * Math.Clamp(lastDtRp, 0, .1f) / .95f, 0, 1);
+            if(!item.Shown) wear.Slung = strap ? 1 : 0;
+            var laid = worn ? 1 : SmoothStep(MathF.Max(p.Lays, wear.Slung));
             var over = !worn && laid <= 0 && p.Side != null && p.Pose == PropScene.OverShoulder;
-            if(laid <= 0 && !over && (item.Strap is not { } was || !item.Shown || p.Side == null || was.Goes < 0 && !was.Behind)) { if(item.Strap is { } gone) (gone.Goes, gone.Behind) = (-1, false); return; }
+            if(laid <= 0 && !over && (wear.Strap is not { } was || !item.Shown || p.Side == null || was.Goes < 0 && !was.Behind)) { if(wear.Strap is { } gone) (gone.Goes, gone.Behind) = (-1, false); return; }
             var body = new TowelHold { Scale = rootScale.Y };
             propHands.RpChestNow(who, rootAt, rootTurn, rootScale, ref body);
             // (their pose not to be had this moment: where it was a moment ago)
-            if(body.Wide < .01f) { if(laid > 0 && item.Strap?.Had is { } had) hold = had; return; }
+            if(body.Wide < .01f) { if(laid > 0 && wear.Strap?.Had is { } had) hold = had; return; }
             var scale = MathF.Max(body.Scale, .05f);
             var side = p.Side is { } hand && (over || p.Lays <= 0) ? RpSide(hand) == 0 ? 1 : 2 : worn ? p.Worn : p.LaysOn;
-            var lies = item.Strap ??= new ShoulderStrap();
+            var lies = wear.Strap ??= new ShoulderStrap();
             var thick = MathF.Round(.0040f * p.Size / scale, 4);
             if(laid > 0) {
                 lies.Lay(body.Torso, (side == 1 ? 1 : -1) * MathF.Round(body.Wide * .80f, 3), thick, false);
@@ -113,7 +112,7 @@ namespace GrabbySlappy
             // (over it: thrown round the outside of the shoulder as the hand comes up to that, and round again as it goes down)
             (hold.Hangs, hold.Arm) = (true, 0);
             var stiff = p.Rig.Handle.Length == 3;
-            var bag = item.Purse!;
+            var bag = wear.Purse!;
             var s = side == 1 ? 1f : -1f;
             Vector3 Own(Vector3 v) => Vector3.Transform(v - body.Chest.At, Quaternion.Inverse(body.Chest.Turn)) / scale;
             Vector3 There(Vector3 v) => body.Chest.At + Vector3.Transform(v * scale, body.Chest.Turn);

@@ -116,17 +116,52 @@ internal sealed partial class PropHands {
     }
 }
 
-internal sealed class FanTassel { public Vector3 A, B, Va, Vb, Root; public bool Set; }
-
 internal sealed partial class HeldThings(Props props, PropHands propHands, Func<RpItem, Vector3, float> RpUnder) {
+    private sealed class FanTassel { public Vector3 A, B, Va, Vb, Root; public bool Set; }
+
+    private sealed class Worn {
+        public TowelCloth? Cloth;
+        public PurseSwing? Purse;
+        public ShoulderStrap? Strap;
+        public float Crooked, Thick, Slung;
+        public Vector3 Root;
+        public readonly Func<Vector3, float> Ground;
+
+        // (the cloth and the bag work off where the wearer stands)
+        public Worn(RpItem item, Func<RpItem, Vector3, float> under) => Ground = v => under(item, Root + v) - Root.Y;
+    }
+
+    private readonly Dictionary<long, FanTassel> tassels = new();
+    private readonly Dictionary<long, Worn> worn = new();
+
+    private Worn Wearing(RpItem item, Vector3 root) {
+        if(!worn.TryGetValue(item.P.Id, out var wear)) worn[item.P.Id] = wear = new Worn(item, RpUnder);
+        wear.Root = root;
+        return wear;
+    }
+
+    internal void Forget(long id) {
+        tassels.Remove(id);
+        worn.Remove(id);
+    }
+
+    internal Part[]? Parts(RpItem item, Vector3 at, Quaternion turn) => item.P.Rig.Kind switch {
+        "purse" => RpPurseParts(item, at, turn),
+        "towel" => RpTowelParts(item, at, turn),
+        "book" => RpFanParts(item, at, turn),             // (its ribbon hangs as a fan's tassel does)
+        "fan" when item.P.Rig.Many == 0 => RpFanParts(item, at, turn),
+        _ => null,
+    };
+
     // ---- the fan's tassel
 
-    internal unsafe Part[] RpFanParts(RpItem item, Vector3 at, Quaternion turn) {
+    private Part[] RpFanParts(RpItem item, Vector3 at, Quaternion turn) {
         var p = item.P;
-        if(p.Rig.Tail.Length != 4) return p.Parts;
-        var tail = item.Tassel ??= new FanTassel();
+        if(p.Rig.Many == 0 && p.Rig.Tail.Length != 4) return p.Parts;
         if(item.DrinkParts == null) { item.DrinkParts = new Part[p.Rig.Many != 0 ? DrinkLevel.Bones : p.Parts.Length]; Array.Fill(item.DrinkParts, Part.Identity); }
         Array.Copy(p.Parts, item.DrinkParts, p.Parts.Length);
+        if(p.Rig.Tail.Length != 4) return p.Parts;
+        if(!tassels.TryGetValue(p.Id, out var tail)) tassels[p.Id] = tail = new FanTassel();
         float l1 = (p.Rig.Tail[1] - p.Rig.Tail[2]) * p.Size, l2 = p.Rig.Tail[3] * p.Size, dt = Math.Clamp(lastDtRp, 0, .05f);
         Vector3 from = at + Vector3.Transform((new Vector3(0, 0, p.Rig.Tail[1]) - p.Rig.Anchor) * p.Size, turn), floor = p.Placed ? p.PutAt : default;
         if(!tail.Set || Vector3.DistanceSquared(from, tail.Root) > 1) (tail.A, tail.B, tail.Va, tail.Vb, tail.Set) = (from - Vector3.UnitY * l1, from - Vector3.UnitY * (l1 + l2), Vector3.Zero, Vector3.Zero, true);
@@ -163,12 +198,13 @@ internal sealed partial class HeldThings(Props props, PropHands propHands, Func<
 
     // ---- the towel: what it's on
 
-    internal unsafe Part[] RpTowelParts(RpItem item, Vector3 at, Quaternion turn) {
+    private Part[] RpTowelParts(RpItem item, Vector3 at, Quaternion turn) {
         var p = item.P;
         if(item.DrinkParts == null) { item.DrinkParts = new Part[DrinkLevel.Bones]; Array.Fill(item.DrinkParts, Part.Identity); }
         var who = (nint)p.Owner;
         if(!Root(who, out var rootAt, out var rootTurn, out var rootScale)) return item.DrinkParts;
-        var cloth = item.Cloth ??= new TowelCloth(p.Rig);
+        var wear = Wearing(item, rootAt);
+        var cloth = wear.Cloth ??= new TowelCloth(p.Rig);
         var hold = new TowelHold { Yaw = p.PutYaw, Middle = p.PutAt - rootAt, Scale = rootScale.Y };
         Span<PurseLimb> limbs = stackalloc PurseLimb[12];
         var count = 0;
@@ -191,7 +227,7 @@ internal sealed partial class HeldThings(Props props, PropHands propHands, Func<
                 if(p.Side is { } mine && RpSide(mine) == s) (hold.Elbow, hold.Wrist, hold.Thick) = (S(elbow), S(wrist), thick);
             }
             hold.Lay = 1;
-            if(p.Worn > 0 && p.Side == null) (hold.On, hold.Side, hold.From) = (p.Worn == 3 ? TowelOn.Neck : TowelOn.Shoulder, p.Worn, item.Crooked);
+            if(p.Worn > 0 && p.Side == null) (hold.On, hold.Side, hold.From) = (p.Worn == 3 ? TowelOn.Neck : TowelOn.Shoulder, p.Worn, wear.Crooked);
             else if(p.Side is { } hand && propHands.RpArmOf(who, RpSide(hand)) is { } arm) {
                 // (the hand as it's drawn, from what's in it)
                 var by = Quaternion.Normalize(turn * Quaternion.Inverse(p.Grip.Turn));
@@ -199,17 +235,17 @@ internal sealed partial class HeldThings(Props props, PropHands propHands, Func<
                 hold.Hand = new SlappyProps.Pose(at - rootAt, Basis(f, Vector3.Cross(t, f), t));
                 hold.Flip = Vector3.Dot(Vector3.Cross(t, f), n) < 0 ? -1 : 1;
                 hold.On = TowelOn.Hand;
-                if(p.Lays > 0) { (hold.Next, hold.Over, hold.Side, hold.Lay) = (p.LaysOn == 3 ? TowelOn.Neck : TowelOn.Shoulder, SmoothStep(MathF.Min(1, p.Lays / .45f)), p.LaysOn, Math.Clamp((p.Lays - .30f) / .70f, 0, 1)); hold.From = item.Crooked = RpSide(hand) == 0 ? 1 : -1; }
+                if(p.Lays > 0) { (hold.Next, hold.Over, hold.Side, hold.Lay) = (p.LaysOn == 3 ? TowelOn.Neck : TowelOn.Shoulder, SmoothStep(MathF.Min(1, p.Lays / .45f)), p.LaysOn, Math.Clamp((p.Lays - .30f) / .70f, 0, 1)); hold.From = wear.Crooked = RpSide(hand) == 0 ? 1 : -1; }
                 else if(p.Dabs > 0) (hold.Next, hold.Over) = (TowelOn.Palm, SmoothStep(p.Dabs));
                 else {
-                    item.Crooked = Math.Clamp(MathF.Max(item.Crooked, 0) + (p.Pose == 1 && !p.Busy ? 1 : -1) * Math.Clamp(lastDtRp, 0, .1f) / .5f, 0, 1);
-                    if(!item.Shown) item.Crooked = p.Pose == 1 ? 1 : 0;
-                    if(item.Crooked > 0) (hold.Next, hold.Over) = (TowelOn.Arm, SmoothStep(item.Crooked));
+                    wear.Crooked = Math.Clamp(MathF.Max(wear.Crooked, 0) + (p.Pose == 1 && !p.Busy ? 1 : -1) * Math.Clamp(lastDtRp, 0, .1f) / .5f, 0, 1);
+                    if(!item.Shown) wear.Crooked = p.Pose == 1 ? 1 : 0;
+                    if(wear.Crooked > 0) (hold.Next, hold.Over) = (TowelOn.Arm, SmoothStep(wear.Crooked));
                 }
                 if(hold.Over >= 1) (hold.On, hold.Over) = (hold.Next, 0);
             }
         }
-        cloth.Step(Math.Clamp(lastDtRp, 0, .1f), hold, rootAt, rootTurn, p.Size, limbs[..count], v => RpUnder(item, rootAt + v) - rootAt.Y);
+        cloth.Step(Math.Clamp(lastDtRp, 0, .1f), hold, rootAt, rootTurn, p.Size, limbs[..count], wear.Ground);
         cloth.Pose(item.DrinkParts.AsSpan(0, TowelCloth.Bones), rootAt, at, turn, p.Size, p.Rig.Anchor);
         return item.DrinkParts;
     }
@@ -244,13 +280,16 @@ internal sealed partial class PropHands {
         return Read(pose, BoneIndex(body, pose, "j_ude_a_" + s), out shoulder, out _) && Read(pose, BoneIndex(body, pose, "j_ude_b_" + s), out elbow, out _) && Read(pose, BoneIndex(body, pose, "j_te_" + s), out wrist, out _);
     }
 
-    /// <summary>(Once a second, while they've a towel) how their upper body's shaped, clothes and all.</summary>
-    private void RpTorsoOf(nint who, SkinCloud cloud) {
-        static bool Upper(SkinVertex v) => ArmOrHandSide(v.PartBone) < 0 && (v.PartBone.StartsWith("j_sebo", StringComparison.Ordinal) || v.PartBone.StartsWith("j_mune", StringComparison.Ordinal) || v.PartBone.StartsWith("j_sako", StringComparison.Ordinal) || v.PartBone.StartsWith("j_kubi", StringComparison.Ordinal) || v.PartBone.StartsWith("j_kosi", StringComparison.Ordinal) || v.Kind is ZoneKind.Breasts or ZoneKind.Belly);
-        var points = RpRoomPoints(who, cloud, Upper, out var middle, out var back);
-        if(points.IsEmpty) return;
-        var torso = new TorsoShape();
-        foreach(var point in points) torso.Add(Vector3.Transform(point.Model - middle, back));
+    private static bool UpperPoint(SkinVertex v) => ArmOrHandSide(v.PartBone) < 0 && (v.PartBone.StartsWith("j_sebo", StringComparison.Ordinal) || v.PartBone.StartsWith("j_mune", StringComparison.Ordinal) || v.PartBone.StartsWith("j_sako", StringComparison.Ordinal) || v.PartBone.StartsWith("j_kubi", StringComparison.Ordinal) || v.PartBone.StartsWith("j_kosi", StringComparison.Ordinal) || v.Kind is ZoneKind.Breasts or ZoneKind.Belly);
+
+    /// <summary>How their upper body's shaped, clothes and all.</summary>
+    private void RpTorsoOf(nint who, Vector3 middle, Quaternion back) {
+        TorsoShape? torso = null;
+        for(var i = 0; i < rpRoomSkin.Count; i++) {
+            if(!UpperPoint(rpRoomVertices[i])) continue;
+            (torso ??= new TorsoShape()).Add(Vector3.Transform(rpRoomSkin[i].Model - middle, back));
+        }
+        if(torso == null) return;
         ByAddress.MakeRoom(rpTorsos, 64, who);
         rpTorsos[who] = torso;
     }

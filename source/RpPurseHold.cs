@@ -157,25 +157,26 @@ internal sealed partial class HeldThings {
     // ---- the bag
 
     /// <summary>All of a bag's parts: swung a moment on from where they were.</summary>
-    internal unsafe Part[] RpPurseParts(RpItem item, Vector3 at, Quaternion turn) {
+    private Part[] RpPurseParts(RpItem item, Vector3 at, Quaternion turn) {
         var p = item.P;
         if(item.DrinkParts == null) { item.DrinkParts = new Part[DrinkLevel.Bones]; Array.Fill(item.DrinkParts, Part.Identity); }
         var who = (nint)p.Owner;
         if(!Root(who, out var rootAt, out var rootTurn, out var rootScale)) return item.DrinkParts;
-        var bag = item.Purse ??= new PurseSwing(p.Rig);
+        var wear = Wearing(item, rootAt);
+        var bag = wear.Purse ??= new PurseSwing(p.Rig);
         var dt = Math.Clamp(lastDtRp, 0, .1f);
         var crooked = RpCrooked(p);
-        item.Crooked = Math.Clamp(item.Crooked + (crooked ? dt : -dt) / .42f, 0, 1);
-        if(!item.Shown) item.Crooked = crooked ? 1 : 0;
+        wear.Crooked = Math.Clamp(wear.Crooked + (crooked ? dt : -dt) / .42f, 0, 1);
+        if(!item.Shown) wear.Crooked = crooked ? 1 : 0;
         var side = p.Side is { } hand ? RpSide(hand) : 0;
-        if(p.Side != null) item.Thick = propHands.RpArmThick(who, side, p, rootScale.Y);
-        var hold = new PurseHold { Bar = Vector3.Transform(Vector3.UnitX, turn), At = at - rootAt, Arm = SmoothStep(item.Crooked), Round = item.Thick, Hangs = !p.Placed && !(RpOnWrist(p) && !crooked), Stands = p.Placed };
+        if(p.Side != null) wear.Thick = propHands.RpArmThick(who, side, p, rootScale.Y);
+        var hold = new PurseHold { Bar = Vector3.Transform(Vector3.UnitX, turn), At = at - rootAt, Arm = SmoothStep(wear.Crooked), Round = wear.Thick, Hangs = !p.Placed && !(RpOnWrist(p) && !crooked), Stands = p.Placed };
         if(p.Placed) (hold.Body, hold.Floor) = (new SlappyProps.Pose(p.Grip.At - rootAt, p.Grip.Turn), p.PutAt.Y - rootAt.Y);
         else if(!hold.Hangs) hold.Body = new SlappyProps.Pose(at - rootAt, turn);
-        if(!p.Placed) RpBagShoulder(item, who, rootAt, rootTurn, rootScale, ref hold);
+        if(!p.Placed) RpBagShoulder(item, wear, who, rootAt, rootTurn, rootScale, ref hold);
         Span<PurseLimb> limbs = stackalloc PurseLimb[7];
         var count = hold.Hangs ? propHands.RpPurseLimbs(who, rootTurn, rootScale, limbs) : 0;
-        bag.Step(dt, hold, rootAt, rootTurn, p.Size, limbs[..count], v => RpUnder(item, rootAt + v) - rootAt.Y);
+        bag.Step(dt, hold, rootAt, rootTurn, p.Size, limbs[..count], wear.Ground);
         bag.Pose(item.DrinkParts.AsSpan(0, PurseSwing.Bones), rootAt, at, turn, p.Size);
         return item.DrinkParts;
     }
@@ -203,24 +204,25 @@ internal sealed partial class PropHands {
         return n;
     }
 
-    private readonly List<(Vector3 Model, Vector3 Normal, ZoneKind Kind)> rpPurseSkin = new();
-    private readonly List<SkinVertex> rpPurseOf = new();
-    /// <summary>How thick their forearms and thighs are, once a second while they have a bag.</summary>
-    private void RpPurseRoom(nint who, SkinCloud cloud) {
-        if(!others.SkinPoints(who, cloud, rpPurseSkin, which: rpPurseOf, keep: v => ArmOrHandSide(v.PartBone) >= 0 || v.PartBone.StartsWith("j_asi_a", StringComparison.Ordinal))) return;
+    private readonly List<float> rpPurseFar = new();
+
+    private static bool LimbPoint(SkinVertex v) => ArmOrHandSide(v.PartBone) >= 0 || v.PartBone.StartsWith("j_asi_a", StringComparison.Ordinal);
+
+    /// <summary>How thick their forearms and thighs are.</summary>
+    private void RpPurseRoom(nint who) {
+        if(!rpRoomVertices.Exists(LimbPoint)) return;
         var body = BodyFor(who);
-        var had = rpPurseBodies.GetValueOrDefault(who, RpPurseUsual);
-        var now = new PurseBody { Leg = had.Leg };
-        var far = new List<float>();
+        var now = new PurseBody();
+        var far = rpPurseFar;
         float Thick(string from, string to, float low, float high, float usual, Func<SkinVertex, bool> of, float share = .80f) {
             if(!others.CurrentTransform(who, body, from, out var a, out _, out _) || !others.CurrentTransform(who, body, to, out var b, out _, out _)) return usual;
             var way = b - a;
             var most = way.LengthSquared();
             if(most < 1e-5f) return usual;
             far.Clear();
-            for(var i = 0; i < rpPurseSkin.Count; i++) {
-                if(!of(rpPurseOf[i])) continue;
-                var at = rpPurseSkin[i].Model - a;
+            for(var i = 0; i < rpRoomSkin.Count; i++) {
+                if(!of(rpRoomVertices[i])) continue;
+                var at = rpRoomSkin[i].Model - a;
                 var t = Vector3.Dot(at, way) / most;
                 if(t >= low && t <= high) far.Add((at - way * t).Length());
             }
