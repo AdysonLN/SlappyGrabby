@@ -74,6 +74,9 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
         public int Thigh, Knee, Ankle, Toe;
     }
 
+    private readonly record struct LegTarget(Vector3 Knee, Vector3 Ankle, Vector3 Foot);
+    private readonly LegTarget?[] legTargets = new LegTarget?[2];
+
     /// <summary>One body this frame. The feet come from the pose, before the hips move.</summary>
     private unsafe ref struct LegBody {
         public nint Actor;
@@ -91,6 +94,7 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
     /// last spot. False: out of reach whatever they do, and nothing of the legs' to keep up (nothing touched).</summary>
     /// <param name="armsHang">How much of the arms' hang to give back to them: less, folded forward by hand.</param>
     private unsafe bool KissLegsApply(nint actor, Body body, hkaPose* pose, int count, float unit, in LegAim aim, HashSet<int> touched, out float armsHang) {
+        Array.Clear(legTargets);   // (a leg we can't read mustn't take the last body's target)
         armsHang = 1f;
         var kissing = aim.Asked;
         var stance = Of(actor);
@@ -415,9 +419,8 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
             stance.AnkleShown[side] += (ankleAt - stance.AnkleShown[side]) * p.Glide;
             stance.FootShown[side] = SafeNormal(stance.FootShown[side] + (footAt - stance.FootShown[side]) * p.Glide, footAt);
             // (kept for after the hips have gone: where this leg's joints are to be)
-            kissLegKnee[side] = Vector3.Lerp(kneeNow, stance.KneeShown[side], p.All);
-            kissLegAnkle[side] = Vector3.Lerp(ankleNow, stance.AnkleShown[side], p.All);
-            kissLegFoot[side] = SafeNormal(Vector3.Lerp(footNow, stance.FootShown[side], p.All), footNow);
+            legTargets[side] = new LegTarget(Vector3.Lerp(kneeNow, stance.KneeShown[side], p.All),
+                Vector3.Lerp(ankleNow, stance.AnkleShown[side], p.All), SafeNormal(Vector3.Lerp(footNow, stance.FootShown[side], p.All), footNow));
         }
     }
 
@@ -430,15 +433,16 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
         // (how far the hips have still to go: a lick's lean reaches from where they'll be - Leaning)
         stance.HipsToGo = stance.HaraToShown - (haraAt + (stance.HaraShown - haraAt) * p.All);
         for(var side = 0; side < 2; side++) {
+            if(legTargets[side] is not { } target) continue;
             var leg = p.Legs[side];
             if(!Read(pose, leg.Thigh, out var hipNow, out _) || !Read(pose, leg.Knee, out var kneeNow, out _)) continue;
-            var first = FromTo(kneeNow - hipNow, kissLegKnee[side] - hipNow);
+            var first = FromTo(kneeNow - hipNow, target.Knee - hipNow);
             if(float.IsFinite(first.W) && float.IsFinite(first.X)) RotateSubtree(body, pose, leg.Thigh, hipNow, first, p.Touched, nameof(KissLegsApply));
             if(!Read(pose, leg.Knee, out var kneeAfter, out _) || !Read(pose, leg.Ankle, out var ankleAfter, out _)) continue;
-            var second = FromTo(ankleAfter - kneeAfter, kissLegAnkle[side] - kneeAfter);
+            var second = FromTo(ankleAfter - kneeAfter, target.Ankle - kneeAfter);
             if(float.IsFinite(second.W) && float.IsFinite(second.X)) RotateSubtree(body, pose, leg.Knee, kneeAfter, second, p.Touched, nameof(KissLegsApply));
             if(!Read(pose, leg.Ankle, out var ankleLast, out _) || !Read(pose, leg.Toe, out var toeLast, out _)) continue;
-            var third = FromTo(toeLast - ankleLast, kissLegFoot[side]);
+            var third = FromTo(toeLast - ankleLast, target.Foot);
             if(float.IsFinite(third.W) && float.IsFinite(third.X)) RotateSubtree(body, pose, leg.Ankle, ankleLast, third, p.Touched, nameof(KissLegsApply));
         }
     }
@@ -778,8 +782,6 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
         StanceDone(actor, body, pose, count);
     }
 
-    private readonly Vector3[] kissLegKnee = new Vector3[2], kissLegAnkle = new Vector3[2], kissLegFoot = new Vector3[2];
-
     /// <summary>Turned off: nobody's held down any more, they get up for as long as the bones are still posed (Frame.cs: then it's over for all of them).
     /// Logged out: over at once.</summary>
     internal void KissStancesLetGo(LeftWhy why) {
@@ -851,7 +853,7 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
         var lips = leaning().LipsOf(who, pose, head, RestTransform(pose, head).Turn, unit);
         KissLegsApply(who, body, pose, count, unit, new(true, Lips: lips, Posture: Crouching.Legs(level)), kissTouched, out var hang);
         LegsShifted(who, body, pose, level);
-        if(crouchLog) { crouchLoggedAt = clock.Elapsed.TotalSeconds; CrouchLog(who, body, pose, level, ankleGame, toeGame); }
+        if(crouchLog && legTargets[0] is { } wanted) { crouchLoggedAt = clock.Elapsed.TotalSeconds; CrouchLog(who, body, pose, level, ankleGame, toeGame, wanted); }
         ArmsPutBack(body, pose, count, hang, StanceHands(who));
         StanceDone(who, body, pose, count);
         if(fromStart) LegsPosed(who);
@@ -878,15 +880,15 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
     /// <summary>(Debug logging on) your left leg crouched: where the game had the ankle and the toes, where the legs wanted
     /// the knee and the ankle, where they ended up - and, last frame, where they were left against where they were drawn
     /// (Customize+ & co after us). Model space, mm.</summary>
-    private unsafe void CrouchLog(nint who, Body body, hkaPose* pose, float level, Vector3 ankleGame, Vector3 toeGame) {
+    private unsafe void CrouchLog(nint who, Body body, hkaPose* pose, float level, Vector3 ankleGame, Vector3 toeGame, LegTarget wanted) {
         int hip = BoneIndex(body, pose, "j_asi_a_l"), knee = BoneIndex(body, pose, "j_asi_b_l"), ankle = BoneIndex(body, pose, "j_asi_d_l"), toe = BoneIndex(body, pose, "j_asi_e_l");
         if(!Read(pose, hip, out var hipAt, out _) || !Read(pose, knee, out var kneeAt, out _) || !Read(pose, ankle, out var ankleAt, out _) || !Read(pose, toe, out var toeAt, out _)) return;
         var legs = Crouching.Legs(level);
         var line = new System.Text.StringBuilder(FormattableString.Invariant($"level {level:0.00} {(legs.Kneel ? "on the knees" : "squatting")} (drop {legs.Drop:0.000}), heels lift {HeelsLiftModel(who) * 1000f:0} mm"));
         if(scene.Stances.Of(who) is { } st)
             line.Append(FormattableString.Invariant($", put right for how it's drawn: down {st.CompShown * 1000f:0.0} mm (squat {st.CompSquat * 1000f:0.0}, knees {st.CompKneel * 1000f:0.0}; standing the feet are drawn {(legStandDrop.TryGetValue(who, out var sd) ? sd * 1000f : float.NaN):0.0})"));
-        line.Append(" | left leg: hip ").Append(Mm(hipAt)).Append(" knee ").Append(Mm(kneeAt)).Append(" (wanted ").Append(Mm(kissLegKnee[0])).Append(')')
-            .Append(" ankle ").Append(Mm(ankleAt)).Append(" (wanted ").Append(Mm(kissLegAnkle[0])).Append(", the game's ").Append(Mm(ankleGame)).Append(')')
+        line.Append(" | left leg: hip ").Append(Mm(hipAt)).Append(" knee ").Append(Mm(kneeAt)).Append(" (wanted ").Append(Mm(wanted.Knee)).Append(')')
+            .Append(" ankle ").Append(Mm(ankleAt)).Append(" (wanted ").Append(Mm(wanted.Ankle)).Append(", the game's ").Append(Mm(ankleGame)).Append(')')
             .Append(" toes ").Append(Mm(toeAt)).Append(" (the game's ").Append(Mm(toeGame)).Append(')');
         var measured = BodyFor(who).Legs;
         if(measured.Has(ankle) && measured.Has(toe) && measured.Has(knee)) {

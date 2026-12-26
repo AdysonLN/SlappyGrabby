@@ -247,10 +247,21 @@ internal static class Program {
         Through("a bob stood up", new(apart: .4f), t => t.Lean(new(At(0, 1.15f, .3f), line, MathF.Min(1, t.Time * 2.5f), Legs: false, Stroke: line * (.04f * MathF.Sin(t.Time * 4)))));
 
         // ---- the legs somebody else's
-        foreach(var (what, level, spot) in new[] { ("crouched by hand, and leant", .6f, At(0, 1, .3f)), ("folded over by hand, and leant", 2f, At(0, .4f, .3f)) }) {
+        foreach(var (what, level, spot, bad) in new[] { ("crouched by hand, and leant", .6f, At(0, 1, .3f), "j_asi_e_l"),
+            ("folded over by hand, and leant", 2f, At(0, .4f, .3f), "j_asi_d_l") }) {
             var two = new Two();
             Crouch(level);
-            Through(what, two, t => t.Lean(new(spot, back, Legs: false)));
+            void Pose(Two t) => t.Lean(new(spot, back, Legs: false));
+            Through(what, two, Pose);
+            // (the left leg has no target this frame, so it only turns with the hips)
+            two.Go(1, t => {
+                t.Mine.Unreadable(bad);
+                Pose(t);
+                var hips = t.Mine.Faces("j_kosi");
+                var left = Vector3.Distance(hips, t.Mine.Faces("j_asi_a_l"));
+                var right = Vector3.Distance(hips, t.Mine.Faces("j_asi_a_r"));
+                Held($"{what}, only the right leg bends with {bad} unreadable", left < .001f && right > .1f, $"left {left}, right {right}");
+            });
         }
         var carried = new Two();
         h.Put("carryPosed|scene.carryPosed", Me.Address);

@@ -146,6 +146,12 @@ internal sealed unsafe class Figure {
     /// <summary>Somewhere else, turned otherwise (degrees).</summary>
     internal void Go(Vector3 at, float yaw = 0) => (skeleton->Transform.Position, skeleton->Transform.Rotation) = (at, Quaternion.CreateFromAxisAngle(Vector3.UnitY, yaw * MathF.PI / 180));
 
+    /// <summary>A bone the pose reader can't use this frame.</summary>
+    internal void Unreadable(string bone) {
+        var pose = new Span<hkQsTransformf>(body->ModelPose.Data, stands.Length);
+        pose[Array.IndexOf(names, bone)].Rotation.W = float.NaN;
+    }
+
     /// <summary>Drawn as it's been left: noted for the plugin's next frame, in these records of theirs.</summary>
     internal void Drawn(System.Reflection.FieldInfo records) {
         var its = ((System.Collections.IDictionary)records.GetValue(null)!)[Address]!;
