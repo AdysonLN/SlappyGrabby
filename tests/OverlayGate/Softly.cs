@@ -97,11 +97,11 @@ internal static partial class Program {
 
     private static void SourceSoftly() {
         var host = Read("Overlay.cs");
-        foreach(var name in new[] { "AtTargets", "Run", "Failed", "AtPresent", "OnResize", "OnResizeMore", "BeforeResize", "AfterResize", "Follow", "Onto" }) {
+        foreach(var name in new[] { "AtTargets", "Run", "Failed", "FrameOver", "EndFrame", "Resizing", "LetGoOfPictures", "Ticked", "Follow", "Onto" }) {
             var body = Method(host, name);
             Check($"{name}: no wait in it, nothing disposed", body.Length > 0 && !Regexed(body, @"\.(Dispose|Drain|Gone|Wait)\((?!\))") && !body.Contains(".Dispose()"));
         }
-        Check("a renderer that failed is let go of beside the frame", Method(host, "Run").Contains("renderer.Retire();") && Method(host, "BeforeResize").Contains("renderer.Retire();"));
+        Check("a renderer that failed is let go of beside the frame", Method(host, "Run").Contains("renderer.Retire();") && Method(host, "LetGoOfPictures").Contains("renderer.Retire();"));
         Check("...one that came too late for its device, too", host.Contains("making = new(LetGo);") && Regexed(host, @"void LetGo\(NativeGhostGpu unwanted\) => Background\.Surely\("));
         Check("the hooks made: on to the picture there is by then", host.IndexOf("Onto(now);", StringComparison.Ordinal) is var onto && onto > host.IndexOf("internal bool Start()", StringComparison.Ordinal) && onto < host.IndexOf("mine.Targets.Make(", StringComparison.Ordinal));
         Check("a lost device still takes the whole renderer", Read("HandPreviewGpu.cs").Contains("catch(Exception ex) when(!Lost)") && Method(host, "Run").Contains("catch(Exception ex) when(!gpu.Lost)"));
@@ -117,6 +117,7 @@ internal static partial class Program {
         Try("a mesh the card can't take", BadMesh);
         Try("smoke that can't be set up", BadSmoke);
         Try("another picture of the game's", OtherPicture);
+        Try("frames over, and resizes", Frames);
         Try("a hand's ghost kept", Kept);
         Try("a grip that can't be worked out", () => BadGrip(h));
     }
@@ -202,10 +203,10 @@ internal static partial class Program {
 
     /// <summary>The game puts another swapchain in place of the one the hooks are on.</summary>
     private static unsafe void OtherPicture() {
-        var one = new OverlayChain(1, 2, 2, 33, 8, 13, 39);
-        Check("another chain of the same kind: same device, same functions", one with { Chain = 5, More = 5 } is var next && !next.OtherDevice(one) && !next.OtherFunctions(one));
+        var one = new OverlayChain(1, 2, 33);
+        Check("another chain of the same kind: same device, same functions", one with { Chain = 5 } is var next && !next.OtherDevice(one) && !next.OtherFunctions(one));
         Check("another device", (one with { Context = 5 }).OtherDevice(one));
-        Check("any one of its functions another", new[] { one with { Targets = 5 }, one with { Shown = 5 }, one with { Resized = 5 }, one with { ResizedMore = 0 } }.All(o => o.OtherFunctions(one) && !o.OtherDevice(one)));
+        Check("its function another", one with { Targets = 5 } is var moved && moved.OtherFunctions(one) && !moved.OtherDevice(one));
 
         const int warp = 5;
         Marshal.ThrowExceptionForHR(D3D11CreateDevice(0, warp, 0, 0, 0, 0, 7, out var device, 0, 0));
@@ -214,7 +215,7 @@ internal static partial class Program {
         Func<bool> yes = () => true;
         var overlay = type.GetConstructors(Headless.Any).Single(c => !c.IsStatic).Invoke([Activator.CreateInstance(Of("OverlayGate"), true), yes, yes, yes]);
         FieldInfo Field(string name) => type.GetField(name, Headless.Any) ?? throw new MissingFieldException(name);
-        object Chain(nint context, nint chain, nint shown) => Of("OverlayChain").GetConstructors(Headless.Any).Single(c => c.GetParameters().Length == 7).Invoke([context, chain, chain, (nint)33, shown, (nint)13, (nint)39]);
+        object Chain(nint context, nint chain, nint targets) => Of("OverlayChain").GetConstructors(Headless.Any).Single(c => c.GetParameters().Length == 3).Invoke([context, chain, targets]);
         var follow = type.GetMethods(Headless.Any).Single(m => m.Name == "Follow" && m.GetParameters().Length == 1);
         bool Up() => (bool)type.GetProperty("Up", Headless.Any)!.GetValue(overlay)!;
         Marshal.AddRef(device);   // (the renderer's own)
@@ -245,6 +246,65 @@ internal static partial class Program {
         ((IDisposable)overlay).Dispose();
         Check("...then unloaded", !Up());
         Marshal.Release(device);
+    }
+
+    /// <summary>What Dalamud tells: a frame's over, the game's pictures are about to be made at another size. And when it doesn't.</summary>
+    private static void Frames() {
+        Type Of(string name) => Headless.Dll.GetType($"GrabbySlappy.{name}", true)!;
+        var type = Of("Overlay");
+        var broken = false;
+        Func<bool> yes = () => true, previews = () => broken ? throw new InvalidOperationException("a test's") : false;
+        var picture = Activator.CreateInstance(Of("OverlayGate"), true)!;
+        var overlay = type.GetConstructors(Headless.Any).Single(c => !c.IsStatic).Invoke([picture, yes, previews, yes]);
+        object? Of1(string field) => (type.GetField(field, Headless.Any) ?? throw new MissingFieldException(field)).GetValue(overlay);
+        void Put(string field, object value) => (type.GetField(field, Headless.Any) ?? throw new MissingFieldException(field)).SetValue(overlay, value);
+        void Tell(string what, int times = 1) { for(var i = 0; i < times; i++) type.GetMethod(what, Headless.Any)!.Invoke(overlay, null); }
+        bool Resizing() => (bool)Of1("resizing")!;
+        bool Fresh() => !(bool)Of1("looked")! && (nint)Of1("backbufferAddress")! == 0;
+        void MidFrame() { Put("looked", true); Put("backbufferAddress", (nint)77); }
+        var most = (int)type.GetField("TicksMost", Headless.Any)!.GetRawConstantValue()!;
+
+        MidFrame();
+        Tell("FrameOver");
+        Check("a frame's over: nothing of it left for the next", Fresh());
+        MidFrame();
+        Put("logged", true);
+        Put("lastDraw", 5L);
+        Tell("Resizing");
+        Check("a resize: the picture forgotten, nothing drawn", Resizing() && (nint)Of1("backbufferAddress")! == 0 && (long)Of1("lastDraw")! == 0);
+        Tell("FrameOver");
+        Check("...till the next frame's over", !Resizing() && Fresh() && !(bool)Of1("logged")!);
+        Tell("Resizing", 2);
+        Tell("FrameOver");
+        Check("two resizes, one frame: drawn again", !Resizing());
+        Tell("Resizing");
+        Tell("Ticked", most - 1);
+        Check("a resize with no frame after it: waited for a few ticks", Resizing());
+        Tell("Ticked");
+        Check("...then it's drawn again all the same", !Resizing() && Fresh());
+        Tell("Resizing");
+        for(var i = 0; i < 3; i++) { Tell("Ticked", most - 1); Tell("Resizing"); }
+        Check("...counted from the last of them", Resizing());
+        Tell("FrameOver");
+        MidFrame();
+        for(var i = 0; i < 50; i++) { Tell("FrameOver"); Tell("Ticked"); MidFrame(); }
+        Tell("Ticked");
+        Check("a frame for each tick: the tick ends none", !Fresh());
+        Tell("FrameOver");
+
+        broken = true;
+        Tell("FrameOver");   // (thrown out of it, this would fail)
+        Check("an error in it: said, not thrown", ((string?)picture.GetType().GetMethod("TakeProblem", Headless.Any)!.Invoke(picture, null))?.Contains("a test's") == true);
+        Tell("Resizing");
+        Tell("FrameOver");
+        Check("...and a resize ends then too", !Resizing());
+        broken = false;
+        ((IDisposable)overlay).Dispose();
+        MidFrame();
+        Tell("FrameOver");
+        Tell("Resizing");
+        Tell("FrameOver");
+        Check("unloaded, and still told for a moment: the last frame ends", Fresh() && !Resizing());
     }
 
     /// <summary>A hand's mesh for its ghost: made once, one that can't be left at that (GhostKept.cs).</summary>

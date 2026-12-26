@@ -85,6 +85,8 @@ internal static class Program {
             Check($"{why}: '{first}' before '{then}'", names.IndexOf(first) >= 0 && names.IndexOf(first) < names.IndexOf(then));
         }
         Before(Unloaded, "drawing in the picture", "picture hooks");      // (none made any more)
+        Before(Unloaded, "picture hooks", "picture's frames");            // (the last frame has to end)
+        Before(Unloaded, "picture hooks", "picture resized");
         Before(Unloaded, "hooks made", "bone update");                    // (nor any other hook, once the first is given back)
         foreach(var hook in new[] { "picture hooks", "walk hook", "phone camera hook", "flip camera hook", "hold hooks", "tick" }) Before(Unloaded, hook, "hooks left");
         Before(Unloaded, "hooks left", "support log");                    // (it's told there)

@@ -49,6 +49,8 @@ public sealed partial class Plugin {
         new("loose models", DisposeLoose, Unloaded),   // (while the game's thread still runs ours. The phone's light too)
         new("bone update", renderOrder.UnhookRender, Unloaded),
         new("picture hooks", overlay.Dispose, Unloaded),
+        new("picture's frames", () => Interface.UiBuilder.Draw -= overlay.FrameOver, Unloaded),   // (these two after the hook: the last frame has to end)
+        new("picture resized", () => Interface.UiBuilder.ResizeBuffers -= overlay.Resizing, Unloaded),
 
         // ---- your own look and speed, what's asked and said
         new("permissions window", () => pairPermissions.IsOpen = false, LoggedOut),

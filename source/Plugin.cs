@@ -153,6 +153,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         Interface.UiBuilder.DisableCutsceneUiHide = true;   // and in cutscenes
         Interface.UiBuilder.DisableUserUiHide = true;       // and with the game's UI hidden (the grabbing still works then)
         SharpFonts.Start(Interface.UiBuilder, Client.ClientLanguage);
+        Interface.UiBuilder.ResizeBuffers += overlay.Resizing;
+        Interface.UiBuilder.Draw += overlay.FrameOver;   // (on its own, and first: a frame ends also while we're loading, or if our drawing fails)
         Interface.UiBuilder.Draw += OnDraw;
         Framework.Update += OnFrameworkUpdate;
         WarmUp();   // (all our code compiled ahead - Warm.cs)

@@ -58,6 +58,7 @@ public sealed partial class Plugin {
     }
 
     private void OnFrameworkUpdate(Dalamud.Plugin.Services.IFramework framework) {
+        overlay.Ticked();
         if(!CodeReady) return;   // (loading - Warm.cs)
         using var noted = CrashNote.Now?.During(CrashNote.Phase.Tick);
         Presence.Begin("the tick");

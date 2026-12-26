@@ -16,6 +16,8 @@ Unloaded | objects at once
 Unloaded | loose models
 Unloaded | bone update
 Unloaded | picture hooks
+Unloaded | picture's frames
+Unloaded | picture resized
 Unloaded | first person head
 Unloaded | character effects
 Unloaded | DPS speed

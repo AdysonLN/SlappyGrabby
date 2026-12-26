@@ -9,7 +9,7 @@ using System.Threading;
 namespace GrabbySlappy.Tests;
 
 // When something may be drawn in the game's picture (source/OverlayGate.cs), how trouble turns that off, how new drawing is proven. And, by
-// the source's text, that all who draw there ask the gate, and that the graphics hooks call the game's own once whatever happens. What fails there: Softly.cs. No game needed.
+// the source's text, that all who draw there ask the gate, and that the graphics hook calls the game's own once whatever happens. What fails there: Softly.cs. No game needed.
 internal static partial class Program {
     private static int failed;
 
@@ -137,7 +137,7 @@ internal static partial class Program {
 
     /// <summary>A method of the host's, from its name to its closing brace.</summary>
     private static string Method(string text, string name) {
-        var from = Regex.Match(text, $@"\n    private \w+ {name}\(");
+        var from = Regex.Match(text, $@"\n    (?:private|internal) \w+ {name}\(");
         return from.Success ? text[from.Index..(text.IndexOf("\n    }\n", from.Index, StringComparison.Ordinal) + 7)] : string.Empty;
     }
 
@@ -167,16 +167,20 @@ internal static partial class Program {
         Check("nor the game's camera, drawing: it's on to the next by then", !Regex.IsMatch(host + Read("HandPreviewGpu.cs"), @"ViewProjectionMatrix|CameraPosition|SmokeView|RpViewNow"));
 
         // (the game's own: called once, and not where an error of ours would pass it by)
-        foreach(var (name, call) in new[] { ("OnTargets", "original("), ("OnPresent", "mine.Shown.Original?.Invoke(") }) {
-            var body = Method(host, name);
-            Check($"{name}: ours in a guard, the game's own once after it", Regex.Matches(body, Regex.Escape(call)).Count == 1 &&
-                Regex.Match(body, @"try \{ At\w+\(.*?\); \} catch\(Exception ex\) \{ Failed\(ex\); \}\n") is { Success: true } guard && body.IndexOf(call, StringComparison.Ordinal) > guard.Index + guard.Length);
-        }
-        foreach(var name in new[] { "OnResize", "OnResizeMore" }) {
-            var resize = Method(host, name);
-            Check($"{name}: ours in a guard, the game's own once on each of its two ways", Regex.Matches(resize, @"original\(chain").Count == 2 &&
-                resize.Contains("try { BeforeResize(); } catch(Exception ex) { Failed(ex); }\n        try { return original(") && Regex.IsMatch(resize, @"if\((\(nint\)chain != at\.Chain|chain != at\.More)\) return original\(") && resize.Contains("finally { AfterResize(); }"));
-        }
+        var targets = Method(host, "OnTargets");
+        Check("OnTargets: ours in a guard, the game's own once after it", Regex.Matches(targets, @"original\(").Count == 1 &&
+            Regex.Match(targets, @"try \{ AtTargets\(.*?\); \} catch\(Exception ex\) \{ Failed\(ex\); \}\n") is { Success: true } guard && targets.IndexOf("original(", StringComparison.Ordinal) > guard.Index + guard.Length);
+        // (overlays sit on the functions for showing and resizing the picture: those are never ours. The only hook is the one in Hooks)
+        Check("only the setting of targets is hooked", Regex.Matches(host, @"new GameHook<|GameHook<\w+> \w+ = new").Count == 1 && Regex.Matches(host, @"\.Make\(").Count == 1 && host.Contains("mine.Targets.Make(now.Targets,"));
+        foreach(var (name, call) in new[] { ("FrameOver", "EndFrame"), ("Resizing", "LetGoOfPictures") })
+            Check($"{name}: nothing gets out of it", Method(host, name).EndsWith($"{{\n        ticksSince = 0;\n        try {{ {call}(); }} catch(Exception ex) {{ Failed(ex); }}\n    }}\n"));
+        // (not a step of the frame: that rests after an error, and doesn't run while we're loading)
+        var start = Read("Plugin.cs");
+        Check("Dalamud tells it of both, of the frame before our own drawing", start.Contains("UiBuilder.ResizeBuffers += overlay.Resizing;") &&
+            start.IndexOf("UiBuilder.Draw += overlay.FrameOver;", StringComparison.Ordinal) is > 0 and var over && over < start.IndexOf("UiBuilder.Draw += OnDraw;", StringComparison.Ordinal));
+        var tick = Read("AutoPair.cs");
+        Check("the tick sees to it that one ends, loading or not", tick.IndexOf("overlay.Ticked();", StringComparison.Ordinal) is > 0 and var ticked &&
+            tick.LastIndexOf("void OnFrameworkUpdate(", ticked, StringComparison.Ordinal) is > 0 and var update && !tick[update..ticked].Contains("CodeReady"));
     }
 
     private static string Here([CallerFilePath] string here = "") => here;
