@@ -208,4 +208,10 @@ public sealed partial class Plugin {
         }
         return true;
     }
+
+    private void PickDroolSpot(nint who, bool tongue, CrowdOne? one) {
+        droolPick = droolPick != null || who == 0 ? null : new DroolPick { Actor = who, Tongue = tongue, Idle = true, One = one, OnPhone = true };
+        droolPickShown = renderFrame;
+        if(droolPick != null) ImGui.CloseCurrentPopup();   // (the list out of the way: the click's the face's)
+    }
 }

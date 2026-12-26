@@ -103,6 +103,13 @@ internal static class CommandWords {
         throw toggle top toys tuning unleash yank
         """.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries), StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>A name as it's looked for: its letters and digits.</summary>
+    internal static string NameKey(string name) {
+        var key = new System.Text.StringBuilder(name.Length);
+        foreach(var c in name) if(char.IsLetterOrDigit(c)) key.Append(char.ToLowerInvariant(c));
+        return key.ToString();
+    }
+
     internal static string Known(string args) {
         var word = args.Trim().Split(' ', 2)[0];
         return word.Length == 0 ? "(the window)" : All.TryGetValue(word, out var ours) ? ours : "(something else)";

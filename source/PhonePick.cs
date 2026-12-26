@@ -7,126 +7,8 @@ using Dalamud.Interface;
 namespace GrabbySlappy;
 
 // The lists of hand signs and faces on the phone - yours, and those of the people around: a search, an icon by each, your
-// saved faces first. And the saved faces themselves put on and taken off again, for these and the Face window.
+// saved faces first.
 public sealed partial class Plugin {
-    // ---------------------------------------------------------------- saved faces
-
-    private IdleFacePreset? beforeFavorite;   // (a favorite worn: the settings as they were before it - back on leaving it)
-    private IdleFacePreset? wornFavorite;     // (...which)
-    private bool favoriteOnPhone;             // (...one put on since the phone came out)
-
-    private IdleFacePreset CaptureFace(string name) {
-        var c = mainConfig;
-        return new() {
-            Name = name, Face = c.IdleFace, Mouth = c.IdleFaceMouth, Combine = c.IdleFaceCombine, Linked = c.IdleFaceLinked,
-            Strength = c.IdleFaceStrength, MouthStrength = c.IdleMouthStrength, CheekStrength = c.IdleCheekStrength,
-            Tongue = c.IdleFaceTongue, TongueLift = c.IdleFaceTongueLift, TongueSide = c.IdleFaceTongueSide, Drool = c.IdleFaceDrool,
-        };
-    }
-
-    private void ApplyFace(IdleFacePreset fav) {
-        var c = mainConfig;
-        c.IdleFace = IdleLookFor(fav.Face) != null ? fav.Face : 0;
-        c.IdleFaceMouth = IdleLookFor(fav.Mouth) != null ? fav.Mouth : 0;
-        c.IdleFaceCombine = fav.Combine;
-        c.IdleFaceLinked = fav.Linked;
-        c.IdleFaceStrength = ClampIdleStrength(fav.Strength);
-        c.IdleMouthStrength = MouthStrength(fav.MouthStrength);
-        c.IdleCheekStrength = MouthStrength(fav.CheekStrength);
-        c.IdleFaceTongue = fav.Tongue;
-        c.IdleFaceTongueLift = TongueTurn(fav.TongueLift);
-        c.IdleFaceTongueSide = TongueTurn(fav.TongueSide);
-        c.IdleFaceDrool = fav.Drool;
-        if(!fav.Drool) droolPick = null;
-    }
-
-    internal static float TongueTurn(float degrees) => float.IsFinite(degrees) ? Math.Clamp(degrees, -TongueLiftMost, TongueLiftMost) : 0;
-
-    private void WearFavorite(IdleFacePreset fav) {
-        beforeFavorite ??= CaptureFace(string.Empty);   // (from one favorite to another: still as before the first)
-        wornFavorite = fav;
-        if(phoneUp) favoriteOnPhone = true;
-        ApplyFace(fav);
-    }
-
-    private bool FavoriteWorn(IdleFacePreset fav) {
-        var c = mainConfig;
-        return fav.Face == c.IdleFace && fav.Combine == c.IdleFaceCombine && (!fav.Combine || fav.Mouth == c.IdleFaceMouth) &&
-            fav.Linked == c.IdleFaceLinked && MathF.Abs(fav.Strength - c.IdleFaceStrength) < .005f &&
-            (fav.Linked || (MathF.Abs(fav.MouthStrength - c.IdleMouthStrength) < .005f && MathF.Abs(fav.CheekStrength - c.IdleCheekStrength) < .005f)) &&
-            fav.Tongue == c.IdleFaceTongue && MathF.Abs(fav.TongueLift - c.IdleFaceTongueLift) < .05f &&
-            MathF.Abs(fav.TongueSide - c.IdleFaceTongueSide) < .05f && fav.Drool == c.IdleFaceDrool;
-    }
-
-    /// <summary>A favorite worn, an expression picked: the blend, tongue and drool back as they were before the favorite -
-    /// and its expressions let go of, so the pick starts afresh. True: it was left.</summary>
-    private bool LeaveFavorite() {
-        if(beforeFavorite is not { } was) return false;
-        beforeFavorite = wornFavorite = null;
-        var c = mainConfig;
-        c.IdleFaceLinked = was.Linked;
-        c.IdleFaceStrength = ClampIdleStrength(was.Strength);
-        c.IdleMouthStrength = MouthStrength(was.MouthStrength);
-        c.IdleCheekStrength = MouthStrength(was.CheekStrength);
-        c.IdleFaceTongue = was.Tongue;
-        c.IdleFaceTongueLift = was.TongueLift;
-        c.IdleFaceTongueSide = was.TongueSide;
-        c.IdleFaceDrool = was.Drool;
-        if(!was.Drool) droolPick = null;
-        c.IdleFace = c.IdleFaceMouth = 0;
-        return true;
-    }
-
-    internal static FontAwesomeIcon FavoriteIcon(IdleFacePreset fav) =>
-        (IdleLookFor(fav.Face) ?? (fav.Combine ? IdleLookFor(fav.Mouth) : null))?.Icon ?? FontAwesomeIcon.Star;
-
-    // ---------------------------------------------------------------- the lists
-
-    /// <summary>A line of the face lists: a saved one, or one of the expressions (0: none).</summary>
-    internal readonly record struct FacePick(int Id, IdleFacePreset? Saved = null);
-
-    /// <summary>None, your saved faces, then every expression in the Face window's order. Everyday: those only (for a Lalafell).</summary>
-    private List<FacePick> FacePicks(bool everyday = false) {
-        var picks = new List<FacePick> { new(0) };
-        foreach(var fav in mainConfig.IdleFaceFavorites ?? new()) if(!everyday || EverydayOnly(fav)) picks.Add(new(0, fav));
-        for(var group = 2; group >= 0; group--)
-            foreach(var id in IdleLooks.Value.Keys)
-                if(group == FaceGroup(id) && (!everyday || group == 1)) picks.Add(new(id));
-        return picks;
-    }
-
-    internal static int FaceGroup(int id) => id >= 200 ? 2 : EverydayFace(id) ? 1 : 0;
-    internal static bool EverydayFace(int id) => id is >= 100 and < 200 or 4;
-    internal static bool EverydayOnly(IdleFacePreset f) => (f.Face == 0 || EverydayFace(f.Face)) && (!f.Combine || f.Mouth == 0 || EverydayFace(f.Mouth)) && !f.Tongue && !f.Drool;
-
-    /// <summary>What you're wearing now, as a line of the list.</summary>
-    private FacePick MyFacePick() {
-        // (a saved one, its blend changed since: still that one)
-        var c = mainConfig;
-        if(beforeFavorite != null && wornFavorite is { } fav && c.IdleFaceFavorites?.Contains(fav) == true &&
-           fav.Face == c.IdleFace && fav.Combine == c.IdleFaceCombine && (!fav.Combine || fav.Mouth == c.IdleFaceMouth)) return new(0, fav);
-        return new(IdleLookFor(c.IdleFace) != null ? c.IdleFace : 0);
-    }
-
-    /// <summary>One of them put on you for the shot.</summary>
-    private void WearPhoneFace(FacePick pick) {
-        if(pick.Saved is { } fav) WearFavorite(fav);
-        else {
-            // (combined: off with it - only the eyes would change, and not a word why)
-            if(mainConfig.IdleFaceCombine) {
-                var tongue = TongueStyleOn(mainConfig);
-                mainConfig.IdleFaceCombine = false;
-                if(tongue && !TongueStyleOn(mainConfig)) mainConfig.IdleFaceTongue = false;   // (the mouth's tongue goes with the mouth)
-            }
-            WearIdleFace(pick.Id);
-        }
-        // (your own pick: shown - not the sign's own face, nor a vanilla one)
-        UnlinkPhoneFace();
-        heldFaces.Stop();
-        phoneVanilla = false;
-        Save();
-    }
-
     private static readonly (string Name, Gesture First, Gesture Last)[] SignGroups = {
         ("One hand", Gesture.Wave, Gesture.MiddleFinger), ("Two hands", Gesture.Heart, Gesture.Prayer), ("Suggestive", Gesture.InAndOut, Gesture.LipV),
         ("Everyday", Gesture.Salute, Gesture.ThumbsDown), ("Expressive", Gesture.FingerHeart, Gesture.PinkyPromise), ("Poses", Gesture.CrossedArms, Gesture.CheekHook),
@@ -385,11 +267,5 @@ public sealed partial class Plugin {
         if(FaceTuning(p, had != null, one.Small, out _, out var pick, out var drop, droolPick != null) && had != null) one.Worn = p;
         if(drop) { droolPick = null; if(p.Tongue) one.TongueRest = default; else one.LipRest = default; }
         if(pick) PickDroolSpot(one.Who, p.Tongue, one);
-    }
-
-    private void PickDroolSpot(nint who, bool tongue, CrowdOne? one) {
-        droolPick = droolPick != null || who == 0 ? null : new DroolPick { Actor = who, Tongue = tongue, Idle = true, One = one, OnPhone = true };
-        droolPickShown = renderFrame;
-        if(droolPick != null) ImGui.CloseCurrentPopup();   // (the list out of the way: the click's the face's)
     }
 }

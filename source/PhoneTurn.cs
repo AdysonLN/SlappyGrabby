@@ -23,6 +23,13 @@ public sealed partial class Plugin {
         return !scene.Dps.Has(actor);
     }
 
+    /// <summary>...crouched: the crouch key's legs don't count.</summary>
+    private bool CrowdBusy(nint who, bool crouched = false, bool handsToo = true) {
+        if(phoneWeight.ContainsKey(who) || kissWeight.ContainsKey(who) || !crouched && scene.Stances.Has(who) || carryPosed.Contains(who) || carryCarriers.Contains(who)) return true;
+        if(scene.Dps.Has(who, handsToo)) return true;
+        return scene.Mouths.Has(who);
+    }
+
     /// <summary>The whole body turned round at the hips, and each foot put back where it was, turned a little with it.</summary>
     private unsafe void TurnHips(Body body, hkaPose* pose, int hips, float turn, HashSet<int> touched) {
         if(!Read(pose, hips, out var pivot, out _)) return;

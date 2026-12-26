@@ -14,6 +14,8 @@ internal static class SignTables {
         "Crossed Arms", "Cat Paws", "Bunny Ears", "Keep Watching", "Finger Frame", "Shrug", "Tiny", "Money", "Dramatic Gasp", "Cheek Hook"];
     internal static bool PairedSign(Gesture kind) => kind is Gesture.Heart or Gesture.Diamond or Gesture.Prayer or Gesture.InAndOut
         or Gesture.CrossedArms or Gesture.CatPaws or Gesture.BunnyEars or Gesture.Frame or Gesture.Shrug;
+    internal static bool PhoneGesture(Gesture kind) =>
+        (int)kind > 0 && (int)kind < GestureNames.Length && GestureNames[(int)kind].Length != 0 && !PairedSign(kind);
     // (not ready yet: the dev's only - red in the lists)
     internal static bool DevOnlySign(Gesture kind) => kind is Gesture.BlowKiss or Gesture.ChefKiss or Gesture.FingerHeart or Gesture.CrossedArms
         or Gesture.Money or Gesture.HighFive or Gesture.CallMe or Gesture.Thinking;

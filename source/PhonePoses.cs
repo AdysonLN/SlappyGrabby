@@ -9,9 +9,6 @@ public sealed partial class Plugin {
     private volatile SignChoice phoneSign = new();
     private bool phoneVanilla;
 
-    internal static bool PhoneGesture(Gesture kind) =>
-        (int)kind > 0 && (int)kind < GestureNames.Length && GestureNames[(int)kind].Length != 0 && !PairedSign(kind);
-
     private SignChoice PhoneSignChoice() {
         var choice = phoneSign;
         var free = config.PhoneRightHand ? 1 : 2;
@@ -20,31 +17,6 @@ public sealed partial class Plugin {
 
     private void UnlinkPhoneFace() {
         if(phoneSign.Kind != Gesture.None && phoneSign.Face) phoneSign = phoneSign with { Face = false };
-    }
-
-    // (the face worn as the phone came out - none too: back on as it's put away)
-    private (IdleFacePreset Face, IdleFacePreset? BeforeFavorite, IdleFacePreset? Favorite)? faceBeforePhone;
-
-    private void KeepFaceForPhone() {
-        faceBeforePhone = (CaptureFace(string.Empty), beforeFavorite, wornFavorite);
-        favoriteOnPhone = false;
-    }
-
-    private void RestoreFaceAfterPhone() {
-        if(faceBeforePhone is not { } kept) return;
-        faceBeforePhone = null;
-        var was = kept.Face;
-        if(favoriteOnPhone) ApplyFace(was);   // (a saved face worn for the shot: its blend and tongue off with it)
-        else {
-            if(config.IdleFace == was.Face && config.IdleFaceMouth == was.Mouth && config.IdleFaceCombine == was.Combine) return;
-            config.IdleFace = was.Face; config.IdleFaceMouth = was.Mouth;
-            config.IdleFaceCombine = was.Combine; config.IdleFaceTongue = was.Tongue;
-        }
-        favoriteOnPhone = false;
-        beforeFavorite = kept.BeforeFavorite;
-        wornFavorite = kept.Favorite;
-        if(IdleLookFor(config.IdleFace) == null && !(config.IdleFaceCombine && IdleLookFor(config.IdleFaceMouth) != null)) droolPick = null;
-        Save();
     }
 
     private void PickPhoneSign(SignChoice choice, Gesture kind) {
@@ -64,70 +36,30 @@ public sealed partial class Plugin {
         PickPhoneSign(choice, kinds[((at < 0 ? 0 : at) + step + kinds.Count) % kinds.Count]);
     }
 
-    /// <summary>An expression put on (0: none) - the tongue out with one that's the tongue out, back in after it.</summary>
-    private void WearIdleFace(int id) {
-        LeaveFavorite();
-        var tongueWas = TongueStyleOn(config);
-        config.IdleFace = id;
-        var tongueNow = TongueStyleOn(config);
-        if(tongueNow && !tongueWas) config.IdleFaceTongue = true;
-        else if(tongueWas && !tongueNow) config.IdleFaceTongue = false;
-        if(IdleLookFor(config.IdleFace) == null && !(config.IdleFaceCombine && IdleLookFor(config.IdleFaceMouth) != null)) droolPick = null;
-    }
-
-    // ---- by name: /slappy face <name>, /slappy sign | emote | pose <name>
-
-    internal static string NameKey(string name) {
-        var key = new System.Text.StringBuilder(name.Length);
-        foreach(var c in name) if(char.IsLetterOrDigit(c)) key.Append(char.ToLowerInvariant(c));
-        return key.ToString();
-    }
-
-    private void FaceByName(string name) {
-        var key = NameKey(name);
-        if(key is "none" or "off" or "clear") { WearIdleFace(0); Save(); Say("[Slappy & Grabby] face: none."); return; }
-        var found = 0;
-        foreach(var (id, look) in IdleLooks.Value) {
-            var own = NameKey(look.Style.Name);
-            if(own == key) { found = id; break; }
-            if(found == 0 && own.StartsWith(key, StringComparison.Ordinal) && key.Length >= 3) found = id;
-        }
-        if(found == 0) { Say($"[Slappy & Grabby] no face called \"{name}\" - /slappy faces lists them."); return; }
-        WearIdleFace(found);
-        if(phoneUp) { UnlinkPhoneFace(); heldFaces.Stop(); phoneVanilla = false; }
-        Save();
-        Say($"[Slappy & Grabby] face: {IdleLooks.Value[found].Style.Name}.");
-    }
-
-    private void SignByName(string name) {
-        var key = NameKey(name);
-        if(key is "none" or "off" or "clear" or "stop") { if(phoneUp) PickPhoneSign(PhoneSignChoice(), Gesture.None); else LowerSign(); return; }
-        var actor = SelfActor()?.Address ?? 0;
-        var found = Gesture.None;
-        for(var i = 1; i < GestureNames.Length; i++) {
-            var kind = (Gesture)i;
-            if(GestureNames[i].Length == 0 || !SignShown(kind) || !SignAllowed(actor, kind)) continue;
-            var own = NameKey(GestureNames[i]);
-            if(own == key) { found = kind; break; }
-            if(found == Gesture.None && own.StartsWith(key, StringComparison.Ordinal) && key.Length >= 3) found = kind;
-        }
-        if(found == Gesture.None) { Say($"[Slappy & Grabby] no sign called \"{name}\" - /slappy signs lists them."); return; }
-        if(phoneUp) {
-            // (the phone's out: its free hand's - the two-handed ones wait till it's away)
-            if(!PhoneGesture(found)) { Say($"[Slappy & Grabby] {GestureNames[(int)found]} takes both hands - put the phone away first."); return; }
-            PickPhoneSign(PhoneSignChoice(), found);
-        } else {
-            duoState = null;
-            characterSign = characterSign with { Kind = found, Height = 0, Width = 0, Reach = 0, Tilt = 0 };
-        }
-        Say($"[Slappy & Grabby] sign: {GestureNames[(int)found]}.");
-    }
-
     /// <summary>The next / last face, in the list's order (after the last: none, then round again).</summary>
     private void CyclePhoneFace(int step) {
         var picks = FacePicks();
         var at = picks.IndexOf(MyFacePick());
         WearPhoneFace(picks[((at < 0 ? 0 : at) + step + picks.Count) % picks.Count]);
+    }
+
+    /// <summary>One of them put on you for the shot.</summary>
+    private void WearPhoneFace(FacePick pick) {
+        if(pick.Saved is { } fav) WearFavorite(fav);
+        else {
+            // (combined: off with it - only the eyes would change, and not a word why)
+            if(mainConfig.IdleFaceCombine) {
+                var tongue = TongueStyleOn(mainConfig);
+                mainConfig.IdleFaceCombine = false;
+                if(tongue && !TongueStyleOn(mainConfig)) mainConfig.IdleFaceTongue = false;   // (the mouth's tongue goes with the mouth)
+            }
+            WearIdleFace(pick.Id);
+        }
+        // (your own pick: shown - not the sign's own face, nor a vanilla one)
+        UnlinkPhoneFace();
+        heldFaces.Stop();
+        phoneVanilla = false;
+        Save();
     }
 
     private void DrawPhonePoses(float height, float unit) {

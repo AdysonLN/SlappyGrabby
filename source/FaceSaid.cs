@@ -7,6 +7,7 @@ namespace GrabbySlappy;
 // What pairs are told of a face, and what's heard of theirs: a DPS's own and the idle one. Used by name alone (Globals.cs).
 internal static class FaceSaid {
     internal const float TongueLiftMost = 30f;   // (degrees up or down)
+    internal static float TongueTurn(float degrees) => float.IsFinite(degrees) ? Math.Clamp(degrees, -TongueLiftMost, TongueLiftMost) : 0;
 
     // Keep fm exactly two values for older clients.
     internal static string FaceMoodState(Settings s) {

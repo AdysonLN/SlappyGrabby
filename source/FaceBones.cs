@@ -51,6 +51,18 @@ internal static class FaceBones {
 
     internal static readonly string[] EyeBones = { "j_f_eye_l", "j_f_eye_r" };
 
+    // (each face's head and eye bones, by its skeleton: looked for once - every name read each frame, for a crowd, is a lot)
+    internal static unsafe (int Head, int Left, int Right) EyeBonesIn(hkaSkeleton* skeleton) {
+        var rig = Skeletons.Of(skeleton);
+        if(rig.EyeBones is { } known) return known;
+        var found = (Head: -1, Left: -1, Right: -1);
+        var bones = skeleton->Bones;
+        for(var i = 0; i < bones.Length; i++)
+            switch(bones[i].Name.String) { case "j_kao": found.Head = i; break; case "j_f_eye_l": found.Left = i; break; case "j_f_eye_r": found.Right = i; break; }
+        rig.EyeBones = found;
+        return found;
+    }
+
     // (an idle face's parts, each with its own strength when unlinked - and, combined, from its own expression)
     internal const int FaceUpper = 1, FaceMouth = 2, FaceCheeks = 4, FaceAll = FaceUpper | FaceMouth | FaceCheeks;
 
@@ -91,6 +103,7 @@ internal static class FaceBones {
 }
 
 internal sealed partial class Rig {
+    internal (int Head, int Left, int Right)? EyeBones;
     internal bool[]? FaceKept, FaceTells;
     internal Dictionary<string, int>? FaceNames;                            // (FaceBoneIndex)
 }

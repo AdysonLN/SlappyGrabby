@@ -192,4 +192,46 @@ public sealed partial class Plugin {
         else if(arg.Length == 0) settingsWindow.Toggle();
         else Chat.Print("[Slappy & Grabby] /slappy - settings. /slappy leash [type] - a leash in your hands. /slappy leashes - who's on them. /slappy phone - the phone. /slappy cpose - the leash pose, or (holding hands / carrying) the next way of it. /slappy carry - pick your target up (a pair, or an NPC; up to 4), on them again: put down. /slappy carries - who you carry. /slappy tail - a hand takes your target's tail and, walking off, you drag them along by it (a pair, or an NPC; one at a time), on them again: let go. /slappy kiss target - a short kiss on your target (a pair is asked first). /slappy hug - your arms round your target (again: let go). /slappy balloon - your target goes on your retractable leash and floats above your hand like a balloon (again: back down; no target: everyone on your leash). /slappy sync (or animsync) - everyone in a DPS around you: their animations started over together. /slappy intro - the introduction again. /slappy gpose - the GPose window (your GPose target grabs and kisses; export the pose for Brio). /slappy handhold (or hold) - as the hold hands key on toggle: your target's hand taken, again on them: let go. /slappy yank - yank your leash. /slappy stop (or letgo) - let go of everything. /slappy unleash - slip off a pair's leash. /slappy move - drag the status notes where you want them. /slappy status - a status over your name (/slappy status <name>, /slappy status off). /slappy redress - back on, what the undress key took off. /slappy dangle - loose limbs on yourself. /slappy dress target - asks your target (a pair) to get dressed again. /slappy top <pussy | butthole | mouth> - DPS: yours into your target's (a pair); /slappy bot <...> - theirs into yours. /slappy dps - its settings (and, in GPose, who gives and receives). /slappy remote - the toy remote: buzz your target's toys (a pair is asked first) or set up your own; /slappy remote stop - your remote off. /slappy fight - invites your target (a pair) to a fight (an actor of yours: at once); /slappy fight leave - out of it. /slappy on / off / toggle - the whole plugin on or off. /slappy toys on / off - your toys (Intiface Central - the settings' Toys tab); /slappy toys stop - every toy stops at once, toys off. /slappy debug - more in the logs, for a bug report. /slappy mark - puts a mark in the support log when something goes wrong (Settings > Diagnostics saves it).");
     }
+
+    // ---- by name: /slappy face <name>, /slappy sign | emote | pose <name>
+
+    private void FaceByName(string name) {
+        var key = CommandWords.NameKey(name);
+        if(key is "none" or "off" or "clear") { WearIdleFace(0); Save(); Say("[Slappy & Grabby] face: none."); return; }
+        var found = 0;
+        foreach(var (id, look) in IdleLooks.Value) {
+            var own = CommandWords.NameKey(look.Style.Name);
+            if(own == key) { found = id; break; }
+            if(found == 0 && own.StartsWith(key, StringComparison.Ordinal) && key.Length >= 3) found = id;
+        }
+        if(found == 0) { Say($"[Slappy & Grabby] no face called \"{name}\" - /slappy faces lists them."); return; }
+        WearIdleFace(found);
+        if(phoneUp) { UnlinkPhoneFace(); heldFaces.Stop(); phoneVanilla = false; }
+        Save();
+        Say($"[Slappy & Grabby] face: {IdleLooks.Value[found].Style.Name}.");
+    }
+
+    private void SignByName(string name) {
+        var key = CommandWords.NameKey(name);
+        if(key is "none" or "off" or "clear" or "stop") { if(phoneUp) PickPhoneSign(PhoneSignChoice(), Gesture.None); else LowerSign(); return; }
+        var actor = SelfActor()?.Address ?? 0;
+        var found = Gesture.None;
+        for(var i = 1; i < GestureNames.Length; i++) {
+            var kind = (Gesture)i;
+            if(GestureNames[i].Length == 0 || !SignShown(kind) || !SignAllowed(actor, kind)) continue;
+            var own = CommandWords.NameKey(GestureNames[i]);
+            if(own == key) { found = kind; break; }
+            if(found == Gesture.None && own.StartsWith(key, StringComparison.Ordinal) && key.Length >= 3) found = kind;
+        }
+        if(found == Gesture.None) { Say($"[Slappy & Grabby] no sign called \"{name}\" - /slappy signs lists them."); return; }
+        if(phoneUp) {
+            // (the phone's out: its free hand's - the two-handed ones wait till it's away)
+            if(!PhoneGesture(found)) { Say($"[Slappy & Grabby] {GestureNames[(int)found]} takes both hands - put the phone away first."); return; }
+            PickPhoneSign(PhoneSignChoice(), found);
+        } else {
+            duoState = null;
+            characterSign = characterSign with { Kind = found, Height = 0, Width = 0, Reach = 0, Tilt = 0 };
+        }
+        Say($"[Slappy & Grabby] sign: {GestureNames[(int)found]}.");
+    }
 }

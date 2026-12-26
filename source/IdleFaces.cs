@@ -36,4 +36,11 @@ internal static class IdleFaces {
 
     /// <summary>An expression whose own animation is the tongue out (picking it puts the tongue out).</summary>
     internal static bool TongueStyleOn(Settings c) => c.IdleFace == 220 || (c.IdleFaceCombine && c.IdleFaceMouth == 220);
+
+    internal static Dalamud.Interface.FontAwesomeIcon FavoriteIcon(IdleFacePreset fav) =>
+        (IdleLookFor(fav.Face) ?? (fav.Combine ? IdleLookFor(fav.Mouth) : null))?.Icon ?? Dalamud.Interface.FontAwesomeIcon.Star;
+
+    internal static int FaceGroup(int id) => id >= 200 ? 2 : EverydayFace(id) ? 1 : 0;
+    internal static bool EverydayFace(int id) => id is >= 100 and < 200 or 4;
+    internal static bool EverydayOnly(IdleFacePreset f) => (f.Face == 0 || EverydayFace(f.Face)) && (!f.Combine || f.Mouth == 0 || EverydayFace(f.Mouth)) && !f.Tongue && !f.Drool;
 }

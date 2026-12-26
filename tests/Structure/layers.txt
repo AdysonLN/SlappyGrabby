@@ -720,6 +720,7 @@
   WalkWithPair.cs
   Watchers.cs
   WeaponFollow.cs
+  WornFace.cs
 5 Edges:
   CharacterStatus
   CommandWords
@@ -727,6 +728,7 @@
   DpsSoundRows
   IpcFields
   JiggleSync
+  PhoneButtons
   PluginTip
   SharpFonts
   StateList

@@ -102,11 +102,11 @@ internal sealed class CharacterStatus(Settings settings, Dictionary<string, Remo
 
     /// <summary>/slappy status and a name: all of it, or how only one of them begins.</summary>
     internal void ByName(string name) {
-        var key = NameKey(name);
+        var key = CommandWords.NameKey(name);
         if(key is "none" or "off" or "clear" or "stop") { Mine = 0; Say("[Slappy & Grabby] status: none."); return; }
-        var found = Array.FindIndex(StatusLine.All, s => key.Length > 0 && NameKey(s.Name) == key);
+        var found = Array.FindIndex(StatusLine.All, s => key.Length > 0 && CommandWords.NameKey(s.Name) == key);
         if(found < 0 && key.Length >= 3) {
-            bool Begins((string Name, bool Adult) status) => NameKey(status.Name).StartsWith(key, StringComparison.Ordinal);
+            bool Begins((string Name, bool Adult) status) => CommandWords.NameKey(status.Name).StartsWith(key, StringComparison.Ordinal);
             found = Array.FindIndex(StatusLine.All, Begins);
             if(found != Array.FindLastIndex(StatusLine.All, Begins)) { Say($"[Slappy & Grabby] more than one status begins with \"{name}\" - /slappy status lists them."); return; }
         }
