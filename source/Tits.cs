@@ -416,12 +416,12 @@ public sealed partial class Plugin {
         titsOthers.Clear();
         foreach(var (_, on, which, _) in scene.Dps) if(which == DpsTits && on != me && on != 0 && RemoteFor(on) == null && ObjectAlive(on)) titsOthers.Add(on);
         foreach(var on in titsOthers) {
-            if(!gposeHands.TryGetValue(on, out var set)) gposeHands[on] = set = new HandHold?[2];
+            var set = holds.KeepFor(on);
             TitsHandsFor(on, set, false);
         }
         // (over for one: let go)
         try {
-            foreach(var (who, set) in gposeHands)
+            foreach(var (who, set) in holds.Others)
                 if(!titsOthers.Contains(who))
                     foreach(var hold in set) if(hold is { Titjob: true, Releasing: false }) hold.LetGo(HandRelease.GrabEnded);
         } catch(InvalidOperationException) { }   // (changed under us this frame: next frame)
@@ -472,7 +472,7 @@ public sealed partial class Plugin {
     /// not posed by hand.</summary>
     private bool TitsGrabbed(nint actor) {
         if(actor == (SelfActor()?.Address ?? 0)) return true;
-        return gposeHands.TryGetValue(actor, out var set) && (set[0] is { Titjob: true } || set[1] is { Titjob: true });
+        return holds.Others.TryGetValue(actor, out var set) && (set[0] is { Titjob: true } || set[1] is { Titjob: true });
     }
 
     private void TitsHandsFor(nint me, HandHold?[] hands, bool mine) {
@@ -497,12 +497,13 @@ public sealed partial class Plugin {
                 var at = t.Centre;
                 var outward = front;
                 if(TitsSideWorld(me, side, out var sideAt, out var sideWay)) { at = sideAt; outward = SafeNormal(sideWay * 0.9f + front * 0.3f, front); }
-                hands[side] = hold = new HandHold {
+                hold = new HandHold {
                     Side = side, Actor = me, Zone = zone, SurfaceWorld = at, Titjob = true, OwnBody = true,
                     OutwardWorld = outward, HasTarget = true,
                     UpWorld = Vector3.Normalize(Vector3.Transform(t.BodyUp, t.RootRotation)),
                     Weight = hold?.Weight ?? 0, Size = t.Size,
                 };
+                Holds.Take(hands, side, hold);
                 hold.ClickedVertex = vertex;
                 hold.ClickedCloud = cloud;
                 StartGrip(hold, at);

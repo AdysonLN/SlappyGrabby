@@ -2,13 +2,17 @@ using System.Numerics;
 
 namespace GrabbySlappy;
 
+internal sealed partial class Holds {
+    /// <summary>That hand can slap: free, or holding what it can take hold of again. (Not one that's busy in a hand DPS.)</summary>
+    internal bool SlapMay(HandHold? on, bool acting) => on is not { Releasing: false } || !acting && on is { Slap: false, Leash: false, Titjob: false, Fondle: false, Test: false, TailDrag: false } && !DpsHolds(on);
+}
+
 // A slap with a hand that's holding on to somebody (hand lock): off them for it, and back on the same spot, pulled as it was, once it's done.
 // (One that lies on a table, a wall: LeanAgain.cs.)
 public sealed partial class Plugin {
     private readonly HandHold?[] slapBack = new HandHold?[2];
 
-    /// <summary>That hand can slap: free, or holding what it can take hold of again. (Not one that's busy in a hand DPS.)</summary>
-    private bool SlapMay(HandHold? on) => on is not { Releasing: false } || handsScoped == null && on is { Slap: false, Leash: false, Titjob: false, Fondle: false, Test: false, TailDrag: false } && !DpsHolds(on);
+    private bool SlapMay(HandHold? on) => holds.SlapMay(on, handsScoped != null);
 
     /// <summary>What it held, how that's pulled right now.</summary>
     private void SlapKeeps(HandHold? on) {
@@ -37,7 +41,7 @@ public sealed partial class Plugin {
             // (as one that was out of reach for a while: it takes hold as it gets there, the pull with it)
             was.TakeBack();
             (was.Weight, was.FarFor, was.Away) = (0, 0, true);
-            hands[side] = was;
+            Holds.Take(hands, side, was);
         }
     }
 }

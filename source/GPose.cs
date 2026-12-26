@@ -11,6 +11,50 @@ using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 
 namespace GrabbySlappy;
 
+internal sealed partial class Holds {
+    private readonly Dictionary<nint, HandHold?[]> gposeHands = ByAddress.Map<HandHold?[]>();   // (the others' grabs, kept while you work on someone else)
+    internal View<nint, HandHold?[]> Others => new(gposeHands);
+    internal void ForgetOther(nint who) => gposeHands.Remove(who);
+    internal void ClearOthers() => gposeHands.Clear();
+
+    internal HandHold?[] KeepFor(nint owner) {
+        if(!gposeHands.TryGetValue(owner, out var set)) gposeHands[owner] = set = new HandHold?[2];
+        return set;
+    }
+
+    internal void LeaveTarget(nint was, HandHold?[] hands) {
+        if(was != 0 && (hands[0] != null || hands[1] != null)) gposeHands[was] = new[] { hands[0], hands[1] };
+        else if(was != 0) gposeHands.Remove(was);
+    }
+
+    internal void TakeTarget(nint now, HandHold?[] hands) {
+        if(now != 0 && gposeHands.Remove(now, out var theirs)) { hands[0] = theirs[0]; hands[1] = theirs[1]; }
+        else hands[0] = hands[1] = null;
+    }
+
+    // ---- holding hands going in: the hands you hold (and the ones holding yours) taken over onto the GPose actors, and
+    // put back as they were coming out
+    private readonly HandHold?[] preGposeHands = new HandHold?[2];
+    internal HandHold? BeforeGPose(int side) => preGposeHands[side];
+
+    internal void GposeSaveHands(HandHold?[] hands, bool[] gposeHandTaken) {
+        // (a hand resting on someone in a DPS: not taken in - rested again after, as the DPS goes on: DpsRestHands.cs)
+        for(var s = 0; s < 2; s++) { preGposeHands[s] = hands[s] is { DpsRest: true } ? null : hands[s]; hands[s] = null; gposeHandTaken[s] = false; }
+    }
+
+    internal void GposeGiveHandsBack(HandHold?[] hands) {
+        for(var s = 0; s < 2; s++) {
+            hands[s] = preGposeHands[s] is { } h && Presence.Has(h.Actor) ? h : null;
+            preGposeHands[s] = null;
+            // (a drag by the tail's hand - nothing keeps it now, no mouse holds it: let go, not left stuck on the tail)
+            if(hands[s] is { TailDrag: true } dragged) {
+                dragged.TailDrag = false;
+                if(!dragged.Releasing) dragged.LetGo(HandRelease.TailDragEnded);
+            }
+        }
+    }
+}
+
 // GPose: your GPose target is the one who grabs and kisses (their hands, their lips) - switch target and the last one's
 // grabs stay where they are, so a scene can be built up one actor at a time. Export: an actor's pose as it's drawn now
 // (our grab / kiss in it) saved as a .pose file a posing tool (Brio, Anamnesis) can load and carry on from.
@@ -19,7 +63,6 @@ public sealed partial class Plugin {
     internal Window gposeWindow = null!;
     private static nint gposePuppet;                                // (who your hands are, in GPose: 0 - your GPose copy)
     private static bool GposePuppetOn => gposePuppet != 0 && Client.IsGPosing;   // (GPose: someone targeted is "you" there)
-    private readonly Dictionary<nint, HandHold?[]> gposeHands = ByAddress.Map<HandHold?[]>();   // (the others' grabs, kept while you work on someone else)
     private bool wasGposing;
 
 
@@ -68,20 +111,14 @@ public sealed partial class Plugin {
         if(Targets.GPoseTarget is ICharacter target && target.ObjectIndex >= 200 && !IsStandIn(target.Address) && !ownObjects.ObjectGoing(target.Address)) want = target.Address;
         if(want == gposePuppet) return;
         var was = SelfActor()?.Address ?? 0;
-        if(was != 0 && (hands[0] != null || hands[1] != null)) gposeHands[was] = new[] { hands[0], hands[1] };
-        else if(was != 0) gposeHands.Remove(was);
+        holds.LeaveTarget(was, hands);
         gposePuppet = want;
         var now = SelfActor()?.Address ?? 0;
-        if(now != 0 && gposeHands.Remove(now, out var theirs)) { hands[0] = theirs[0]; hands[1] = theirs[1]; }
-        else hands[0] = hands[1] = null;
+        holds.TakeTarget(now, hands);
         press = null;
         if(now != was) { kissMine = null; kissLocked = false; kissTilt = default; }   // (the same one still - your own actor, named as the target: its kiss stays)
         Log.Trace("gpose", $"your hands are {(now == 0 ? "nobody's" : NameOf(now))} now");
     }
-
-    // ---- holding hands going in: the hands you hold (and the ones holding yours) taken over onto the GPose actors, and
-    // put back as they were coming out
-    private readonly HandHold?[] preGposeHands = new HandHold?[2];
 
     /// <summary>The GPose actor standing in for this character - 0: none.</summary>
     internal nint GposeCopyOf(nint actor) {
@@ -105,8 +142,7 @@ public sealed partial class Plugin {
     private readonly List<(HandHold Hold, nint Was)> gposeRetargeted = new();   // (an actor's hand on you: on your actor there - and back)
 
     private void GposeSaveHands() {
-        // (a hand resting on someone in a DPS: not taken in - rested again after, as the DPS goes on: DpsRestHands.cs)
-        for(var s = 0; s < 2; s++) { preGposeHands[s] = hands[s] is { DpsRest: true } ? null : hands[s]; hands[s] = null; gposeHandTaken[s] = false; }
+        holds.GposeSaveHands(hands, gposeHandTaken);
         preGposeKiss = kissMine; preGposeKissTilt = kissTilt; preGposeKissLocked = kissLocked; gposeKissTaken = false;
         preGposeSwing = (freeSwing[0], freeSwing[1]);
         gposeOthersTaken.Clear();
@@ -131,11 +167,7 @@ public sealed partial class Plugin {
             return copy;
         }
         // (whose hands are "the hands" there: the one you pose as - anyone else's are kept beside)
-        HandHold?[] SetOf(nint owner) {
-            if(owner == posedAs.Address) return hands;
-            if(!gposeHands.TryGetValue(owner, out var set)) gposeHands[owner] = set = new HandHold?[2];
-            return set;
-        }
+        HandHold?[] SetOf(nint owner) => owner == posedAs.Address ? hands : holds.KeepFor(owner);
         HandHold? Taken(HandHold h, nint onto) {
             var copy = h.Copy();
             copy.Actor = onto;
@@ -147,11 +179,11 @@ public sealed partial class Plugin {
         // yours
         var mine = SetOf(me.Address);
         for(var s = 0; s < 2; s++) {
-            if(gposeHandTaken[s] || preGposeHands[s] is not { Releasing: false, Leash: false, Slap: false } h) continue;
+            if(gposeHandTaken[s] || holds.BeforeGPose(s) is not { Releasing: false, Leash: false, Slap: false } h) continue;
             var onto = There(h.Actor);
             if(onto == 0) continue;
             gposeHandTaken[s] = true;
-            if(mine[s] == null) mine[s] = Taken(h, onto);
+            if(mine[s] == null) Holds.Take(mine, s, Taken(h, onto));
             gposeCrouch = true;   // (as it was going: the legs down to it there too - Crouch to reach)
         }
         // your pairs'
@@ -164,7 +196,7 @@ public sealed partial class Plugin {
                 if(owner == 0 || onto == 0) continue;
                 gposeOthersTaken.Add((remote.Owner, s));
                 var set = SetOf(owner);
-                if(set[s] == null) set[s] = Taken(h, onto);
+                if(set[s] == null) Holds.Take(set, s, Taken(h, onto));
             }
         }
         // your actors' hands on you: on your actor there
@@ -241,15 +273,7 @@ public sealed partial class Plugin {
     }
 
     private void GposeGiveHandsBack() {
-        for(var s = 0; s < 2; s++) {
-            hands[s] = preGposeHands[s] is { } h && ObjectAlive(h.Actor) ? h : null;
-            preGposeHands[s] = null;
-            // (a drag by the tail's hand - nothing keeps it now, no mouse holds it: let go, not left stuck on the tail)
-            if(hands[s] is { TailDrag: true } dragged) {
-                dragged.TailDrag = false;
-                if(!dragged.Releasing) dragged.LetGo(HandRelease.TailDragEnded);
-            }
-        }
+        holds.GposeGiveHandsBack(hands);
         foreach(var (hold, was) in gposeRetargeted) if(ObjectAlive(was)) hold.Actor = was;
         gposeRetargeted.Clear();
         (freeSwing[0], freeSwing[1]) = preGposeSwing;
@@ -260,17 +284,17 @@ public sealed partial class Plugin {
 
     private void GposeClear() {
         gposePuppet = 0;
-        gposeHands.Clear();
+        holds.ClearOthers();
         exportAsked.Clear();
-        hands[0] = hands[1] = null;
+        Holds.Clear(hands);
         press = null;
     }
 
     /// <summary>The other actors' kept grabs, posed.</summary>
     private void ApplyGposeHands(List<nint> followed) {
-        if(gposeHands.Count == 0) return;
+        if(holds.Others.Count == 0) return;
         List<nint>? done = null;
-        foreach(var (who, set) in gposeHands) {
+        foreach(var (who, set) in holds.Others) {
             if(!ObjectAlive(who) || (set[0] == null && set[1] == null)) { (done ??= new()).Add(who); continue; }
             // (the actor whose hands the mouse has - Actor Hands: posed as yours are, as its own)
             if(who == actorHandsShown && actorHandsObject is { } asActor && asActor.Address == who) {
@@ -282,11 +306,11 @@ public sealed partial class Plugin {
             // (anyone else's kept there - an actor's of yours, let go of the mouse: the body still leans and turns to the reach)
             handPoser.ApplyHandSet(who, set, false, followed, true);
         }
-        if(done != null) foreach(var who in done) gposeHands.Remove(who);
+        if(done != null) foreach(var who in done) holds.ForgetOther(who);
     }
 
     private void RefreshGposeHands() {
-        foreach(var set in gposeHands.Values) foreach(var hold in set) RefreshHold(hold);
+        foreach(var set in holds.Others.Values) foreach(var hold in set) RefreshHold(hold);
     }
 
     // ---- export: the pose as it's drawn at the end of a frame (everything we did in it), every skeleton's bones by
@@ -440,7 +464,7 @@ public sealed partial class Plugin {
                 if(ImGui.Button("Export pose##gposeexportme")) plugin.exportAsked.Add(me.Address);
             }
             // everyone else with grabs kept
-            var others = plugin.gposeHands.Keys.Where(a => me == null || a != me.Address).ToList();
+            var others = plugin.holds.Others.Keys.Where(a => me == null || a != me.Address).ToList();
             if(others.Count > 0) {
                 ImGui.Separator();
                 foreach(var who in others) {
@@ -449,7 +473,7 @@ public sealed partial class Plugin {
                     ImGui.SameLine();
                     if(ImGui.SmallButton($"Export pose##gposeexport{who}")) plugin.exportAsked.Add(who);
                     ImGui.SameLine();
-                    if(ImGui.SmallButton($"Let go##gposeletgo{who}") && plugin.gposeHands.TryGetValue(who, out var set))
+                    if(ImGui.SmallButton($"Let go##gposeletgo{who}") && plugin.holds.Others.TryGetValue(who, out var set))
                         foreach(var h in set) h?.LetGo(HandRelease.GPose);
                 }
             }

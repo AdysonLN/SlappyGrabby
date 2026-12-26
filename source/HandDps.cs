@@ -6,15 +6,11 @@ using FFXIVClientStructs.Havok.Animation.Rig;
 
 namespace GrabbySlappy;
 
-// DPS into a hand (left hand / right hand spots): the hand's owner's game takes hold of the shaft with that hand - the
-// arm reaching it, the fingers round it as any grip on a penis (Hands.cs) - and strokes it up and down on its own, as
-// fast and as much of the shaft as the owner has set. Pairs see the hand as they see any hand of theirs; a stroke
-// coming back down: the giver maybe moans, their face reacts.
-// On a woman with no shaft showing, the hand fingers her instead: down over her mound, rubbing her and curling a finger
-// into her pussy (her DPS spot) by turns, as the user posed it - each in-out hers: her moan, her face.
-public sealed partial class Plugin {
-    // (each hand stroking: whose hands - yours, or in GPose anyone's - and which; whose shaft, the hold, how far into its stroke)
+internal sealed partial class Holds {
+    // (each hand stroking: whose hands - yours, or in GPose anyone's - and which; whose shaft, the hold)
     private readonly Dictionary<(nint On, int Side), (nint From, HandHold Hold)> handDps = new();
+    internal View<(nint On, int Side), (nint From, HandHold Hold)> Dps => new(handDps);
+
     /// <summary>A hand DPS's hold is its own: the mouse neither takes that hand nor lets go of it. (Either way the DPS took it back the next frame,
     /// from weight 0: the hand left the shaft and came again.)</summary>
     private bool DpsHolds(HandHold? hold) {
@@ -22,10 +18,30 @@ public sealed partial class Plugin {
         return false;
     }
     /// <summary>That hand of theirs is busy in a hand DPS.</summary>
-    private bool DpsHasHand(nint on, int side) => handDps.TryGetValue((on, side), out var going) && !going.Hold.Releasing;
+    internal bool DpsHasHand(nint on, int side) => handDps.TryGetValue((on, side), out var going) && !going.Hold.Releasing;
+
+    internal void TakeDps(HandHold?[] set, (nint On, int Side) key, nint from, HandHold hold) {
+        set[key.Side] = hold;
+        handDps[key] = (from, hold);
+    }
+
+    internal void EndDps(HandHold?[]? set, (nint On, int Side) key, HandHold hold, bool armless) {
+        if(set != null && set[key.Side] == hold && !hold.Releasing) hold.LetGo(HandRelease.DpsEnded);
+        if(armless && set![key.Side] == hold) set[key.Side] = null;
+        handDps.Remove(key);
+    }
+}
+
+// DPS into a hand (left hand / right hand spots): the hand's owner's game takes hold of the shaft with that hand - the
+// arm reaching it, the fingers round it as any grip on a penis (Hands.cs) - and strokes it up and down on its own, as
+// fast and as much of the shaft as the owner has set. Pairs see the hand as they see any hand of theirs; a stroke
+// coming back down: the giver maybe moans, their face reacts.
+// On a woman with no shaft showing, the hand fingers her instead: down over her mound, rubbing her and curling a finger
+// into her pussy (her DPS spot) by turns, as the user posed it - each in-out hers: her moan, her face.
+public sealed partial class Plugin {
     /// <summary>...or one of yours that this press would send: nothing to walk over for.</summary>
     private bool DpsHasHandFor(Press p) => (SelfActor()?.Address ?? 0) is var me and not 0 &&
-        (p.Pair != null ? DpsHasHand(me, 0) || DpsHasHand(me, 1) : DpsHasHand(me, HandForTheirs(me, p.Target, SlapSide(p.Button))));
+        (p.Pair != null ? holds.DpsHasHand(me, 0) || holds.DpsHasHand(me, 1) : holds.DpsHasHand(me, HandForTheirs(me, p.Target, SlapSide(p.Button))));
     private readonly Dictionary<(nint On, int Side), double> handDpsPhase = ByAddress.Map<(nint On, int Side), double>(k => k.On);
     // (since when a hand's hold has been the wrong way for the body - fingering a shaft, stroking a pussy)
     private readonly Dictionary<(nint On, int Side), double> handDpsWrongSince = ByAddress.Map<(nint On, int Side), double>(k => k.On);
@@ -35,8 +51,7 @@ public sealed partial class Plugin {
         if(on == me) return hands;
         // (GPose's actors - or, out of it, an actor of your own or a pet: no game of its own to hold for it)
         if(!Client.IsGPosing && !LocalOrPet(on)) return null;
-        if(!gposeHands.TryGetValue(on, out var set)) gposeHands[on] = set = new HandHold?[2];
-        return set;
+        return holds.KeepFor(on);
     }
     // (every hand on a shaft in a hand DPS - yours or a pair's: where along it last frame, and which way it went)
     private readonly Dictionary<(nint From, nint On, int Which), (float Grip, int Way, float Speed, double MovedAt)> handStrokeSeen = ByAddress.Map<(nint From, nint On, int Which), (float Grip, int Way, float Speed, double MovedAt)>(k => k.From, k => k.On);
@@ -73,7 +88,7 @@ public sealed partial class Plugin {
 
     /// <summary>(UI) a hand fingering someone - yours, or on you.</summary>
     internal bool FingeringAnyNow() {
-        foreach(var going in handDps.Values) if(going.Hold.Finger) return true;
+        foreach(var going in holds.Dps.Values) if(going.Hold.Finger) return true;
         return SelfActor() is { } me && FingeredNow(me.Address);
     }
 
@@ -217,11 +232,11 @@ public sealed partial class Plugin {
         // (her body changed under it - a shaft now, or none - for a moment: let go, taken again the other way (a blip -
         // a frame the shaft didn't read - changes nothing); a DPS into her pussy meanwhile: the fingers out at once)
         var clockNow = clock.Elapsed.TotalSeconds;
-        using var lent3 = Spare.List(handDps.Keys, out var now3);
+        using var lent3 = Spare.List(holds.Dps.Keys, out var now3);
         foreach(var key in now3) {
-            var was = handDps[key];
+            var was = holds.Dps[key];
             var from = wanted.TryGetValue(key.On, out var w) ? w[key.Side] : 0;
-            var set = !ObjectAlive(key.On) ? null : key.On == me ? hands : gposeHands.GetValueOrDefault(key.On);
+            var set = !ObjectAlive(key.On) ? null : key.On == me ? hands : holds.Others.GetValueOrDefault(key.On);
             // (a pet not drawn as a person any more: no arm to pose down - its hold gone at once, not left there)
             var armless = set != null && HandSetOf(key.On, me) == null;
             var analWanted = wantedAnal.Contains(key);
@@ -233,9 +248,7 @@ public sealed partial class Plugin {
             }
             var changed = was.From == from && ((handDpsWrongSince.TryGetValue(key, out var wrongSince) && clockNow - wrongSince > 0.4) || (was.Hold.Finger && HoleTaken(from, was.Hold.FingerWhich)));
             if(was.From == from && !changed && !armless && set != null && set[key.Side] == was.Hold && !was.Hold.Releasing) continue;
-            if(set != null && set[key.Side] == was.Hold && !was.Hold.Releasing) was.Hold.LetGo(HandRelease.DpsEnded);
-            if(armless && set![key.Side] == was.Hold) set[key.Side] = null;
-            handDps.Remove(key);
+            holds.EndDps(set, key, was.Hold, armless);
             handDpsPhase.Remove(key);
             handDpsWrongSince.Remove(key);
         }
@@ -246,7 +259,7 @@ public sealed partial class Plugin {
                 var from = both[side];
                 if(from == 0) continue;
                 var key = (on, side);
-                if(!handDps.ContainsKey(key)) {
+                if(!holds.Dps.ContainsKey(key)) {
                     Vector3 centre, outward, up;
                     float size;
                     // (not known yet whether she has a penis drawn: no hold till it is - never stroking her bare shaft bones; the
@@ -270,7 +283,7 @@ public sealed partial class Plugin {
                         var said = LoggingOn && renderFrame % 120 == 0;
                         if(DrawnLalafell(on)) continue;
                         if(HoleTaken(from, anal ? 1 : 0)) { if(said) Log.Trace("hand dps", $"{Who(from)}'s {(anal ? "butthole" : "pussy")} has a DPS in it - the {new OurText(SideName[side])} hand leaves it"); continue; }
-                        if(handDps.TryGetValue((on, 1 - side), out var other) && other.From == from && other.Hold.Finger && other.Hold.FingerWhich == (anal ? 1 : 0)) {
+                        if(holds.Dps.TryGetValue((on, 1 - side), out var other) && other.From == from && other.Hold.Finger && other.Hold.FingerWhich == (anal ? 1 : 0)) {
                             if(said) Log.Trace("hand dps", $"{Who(on)}'s other hand is in {Who(from)} already - the {new OurText(SideName[side])} hand does nothing");
                             continue;
                         }
@@ -298,13 +311,12 @@ public sealed partial class Plugin {
                         Finger = finger, FingerHole = pussy, FingerWhich = anal ? 1 : 0,
                     };
                     StartGrip(hold, centre);
-                    set[side] = hold;
-                    handDps[key] = (from, hold);
+                    holds.TakeDps(set, key, from, hold);
                     // (the second hand on a shaft the first already strokes: a little behind it)
-                    handDpsPhase[key] = handDps.TryGetValue((on, 1 - side), out var first) && first.From == from && handDpsPhase.TryGetValue((on, 1 - side), out var firstAt) ? firstAt - (PatsOn(from) ? Math.PI : 0.9) : 0;   // (tapping: the hands take turns)
+                    handDpsPhase[key] = holds.Dps.TryGetValue((on, 1 - side), out var first) && first.From == from && handDpsPhase.TryGetValue((on, 1 - side), out var firstAt) ? firstAt - (PatsOn(from) ? Math.PI : 0.9) : 0;   // (tapping: the hands take turns)
                     if(LoggingOn) Log.Trace("hand dps", $"{Who(on)}'s {new OurText(SideName[side])} hand {(finger ? "fingers" : "takes the penis of")} {Who(from)}");
                 }
-                var going = handDps[key];
+                var going = holds.Dps[key];
                 var stroke = HandStrokeOf(side, SettingsFor(on));
                 var phase = handDpsPhase.TryGetValue(key, out var p) ? p : 0;
                 // (your own climax, fingering yourself: quicker as it builds, slow after - SoloClimax.cs)
@@ -322,7 +334,7 @@ public sealed partial class Plugin {
                 if(phase > Math.PI * 2) phase -= Math.PI * 2;
                 handDpsPhase[key] = phase;
                 // (both hands on the one shaft - not one of them fingering the butthole meanwhile)
-                var two = both[0] != 0 && both[0] == both[1] && !(handDps.TryGetValue((on, 1 - side), out var otherHand) && otherHand.Hold.Finger);
+                var two = both[0] != 0 && both[0] == both[1] && !(holds.Dps.TryGetValue((on, 1 - side), out var otherHand) && otherHand.Hold.Finger);
                 // (climaxing - your own hand on your own: down at the base, held there till it's over)
                 var climaxHold = on == me && from == me && ClimaxHoldsHand && !going.Hold.Finger;
                 if(climaxHold) { phase = 0; handDpsPhase[key] = 0; }
@@ -407,7 +419,7 @@ public sealed partial class Plugin {
             var side = which == DpsLeftHand ? 0 : 1;
             HandHold? hold = null;
             if(on == me) hold = hands[side];
-            else if((Client.IsGPosing || LocalOrPet(on)) && gposeHands.TryGetValue(on, out var gposeSet)) hold = gposeSet[side];
+            else if((Client.IsGPosing || LocalOrPet(on)) && holds.Others.TryGetValue(on, out var gposeSet)) hold = gposeSet[side];
             else if(RemoteFor(on) is { } remote) {
                 // (that side's hand - both can be on the one: each its own)
                 if(remote.Hands[side] is { Releasing: false } sided && sided.Actor == from && sided.Zone == PenisZone) hold = sided;
@@ -623,7 +635,7 @@ public sealed partial class Plugin {
         var used = new bool[2];
         var fingering = new bool[2];
         var patting = new bool[2];
-        foreach(var (key, going) in handDps) if(key.Side is 0 or 1) { used[key.Side] = true; if(going.Hold.Finger) fingering[key.Side] = true; if(going.Hold.Pat) patting[key.Side] = true; }
+        foreach(var (key, going) in holds.Dps) if(key.Side is 0 or 1) { used[key.Side] = true; if(going.Hold.Finger) fingering[key.Side] = true; if(going.Hold.Pat) patting[key.Side] = true; }
         var green = new Vector4(0.18f, 0.55f, 0.25f, 1f);
         if(!optionsWindow.DpsSection(0, "Hands##handdpshead", used[0] || used[1], green)) return false;
         for(var pick = 0; pick < 2; pick++) {

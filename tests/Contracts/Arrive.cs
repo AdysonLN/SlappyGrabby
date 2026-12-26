@@ -321,11 +321,11 @@ internal static class Arrive {
         var n = 0;
         bool Swap() {
             Wire.Wave(h);   // (your hand on the pair's)
-            ((Array)h.Get("handsOwn|hands")!).SetValue(null, 1);
+            ((Array)h.Get("handsOwn|holds.handsOwn|hands")!).SetValue(null, 1);
             using var said = JsonDocument.Parse($"{{\"hswn\":{++n},\"hsw\":\"invented\"}}");
             h.Call("ReceiveHoldChain", remote, said.RootElement);
             Is(wrong, $"the count of theirs, {n}", Of(remote, "HoldChainCount"), n);
-            return (nint)Of(((Array)h.Get("handsOwn|hands")!).GetValue(0), "Actor")! != pal;
+            return (nint)Of(((Array)h.Get("handsOwn|holds.handsOwn|hands")!).GetValue(0), "Actor")! != pal;
         }
         Headless.Set(remote, "HoldChainCount", 0);
         // (one after the other as somebody clicks: each is taken)

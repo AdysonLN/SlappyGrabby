@@ -70,9 +70,7 @@ public sealed partial class Plugin {
         while(gposeHandAsks.TryDequeue(out var ask)) {
             var (giver, receiver) = ask;
             if(!Client.IsGPosing || !ObjectAlive(giver) || !ObjectAlive(receiver) || Pose(giver, out _) == null || Pose(receiver, out _) == null) continue;
-            HandHold?[] set;
-            if(giver == (SelfActor()?.Address ?? 0)) set = hands;
-            else if(!gposeHands.TryGetValue(giver, out set!)) gposeHands[giver] = set = new HandHold?[2];
+            var set = giver == (SelfActor()?.Address ?? 0) ? hands : holds.KeepFor(giver);
             var from = (GameObjectStruct*)giver;
             var to = (GameObjectStruct*)receiver;
             var side = SideToward(from->Position, from->Rotation, to->Position);
@@ -80,7 +78,7 @@ public sealed partial class Plugin {
                 Side = side, Actor = receiver, Zone = ZoneDef.HandZone(1 - side), HasTarget = true, Size = 1,
                 SurfaceWorld = (Vector3)to->Position + Vector3.UnitY, OutwardWorld = Vector3.UnitZ, UpWorld = Vector3.UnitY,
             };
-            set[side] = hold;
+            Holds.Take(set, side, hold);
             StartGrip(hold, hold.SurfaceWorld);
         }
     }
@@ -95,8 +93,8 @@ public sealed partial class Plugin {
                     found.Add((owner, h.Actor, h));
         }
         try {
-            if(SelfActor() is { } self) From(self.Address, handsOwn);
-            foreach(var (who, set) in gposeHands) From(who, set);
+            if(SelfActor() is { } self) From(self.Address, holds.Own);
+            foreach(var (who, set) in holds.Others) From(who, set);
         } catch(InvalidOperationException) { }   // (changed under us this frame: next frame)
         return found;
     }

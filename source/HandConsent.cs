@@ -204,8 +204,8 @@ public sealed partial class Plugin {
     private void ReleaseHandsOn(nint actor) {
         var real = PairOfCopy(actor) is var r and not 0 ? r : actor;
         var copy = PairCopyOf(real);
-        for(var s = 0; s < parkedHands.Length; s++)
-            if(parkedHands[s] is { } p && (p.Actor == real || (copy != 0 && p.Actor == copy))) parkedHands[s] = null;
+        for(var s = 0; s < holds.Parked.Length; s++)
+            if(holds.Parked[s] is { } p && (p.Actor == real || (copy != 0 && p.Actor == copy))) holds.ForgetParked(s);
         foreach(var h in hands)
             if(h is { Releasing: false } && ZoneDef.All[h.Zone].Kind == ZoneKind.Hand && (h.Actor == real || (copy != 0 && h.Actor == copy)))
                 h.LetGo(HandRelease.HandsParted);

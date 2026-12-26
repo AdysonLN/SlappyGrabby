@@ -60,10 +60,10 @@ internal static class Program {
     private static object Hold(int side, string kind = "Butt", int nth = 0) => Headless.New("HandHold", ("Side", side), ("Actor", other.Address), ("Zone", Zone(kind, nth)), ("Weight", 1f));
     private static object Press(int side, object on, object? pair = null, bool hands = false) =>
         Headless.New("Press", ("Target", on), ("Pair", pair), ("Button", side), ("StartTime", 1.0), ("Grabbing", hands), ("Hands", hands));
-    private static void Dps(IGameObject on, int side, object hold) => ((IDictionary)h.Get("handDps")!).Add(ValueTuple.Create(on.Address, side), Pair(other.Address, hold));
+    private static void Dps(IGameObject on, int side, object hold) => ((IDictionary)h.Get("handDps|holds.handDps")!).Add(ValueTuple.Create(on.Address, side), Pair(other.Address, hold));
     private static object Pair(nint from, object hold) => Activator.CreateInstance(typeof(ValueTuple<,>).MakeGenericType(typeof(nint), hold.GetType()), from, hold)!;
-    private static void Hands(object? left, object? right) { var hands = (Array)h.Get("handsOwn")!; hands.SetValue(left, 0); hands.SetValue(right, 1); }
-    private static object? Hand(int side) => ((Array)h.Get("handsOwn")!).GetValue(side);
+    private static void Hands(object? left, object? right) { var hands = (Array)h.Get("handsOwn|holds.handsOwn")!; hands.SetValue(left, 0); hands.SetValue(right, 1); }
+    private static object? Hand(int side) => ((Array)h.Get("handsOwn|holds.handsOwn")!).GetValue(side);
     private static bool Going(object hold) => (bool)Headless.Field(hold.GetType(), "Releasing")!.GetValue(hold)!;
     private static bool Stays => Hand(Right) == stroking && !Going(stroking);
     private static int Slaps => (int)Headless.Field(Headless.SettingsType, "StatSlapsGiven")!.GetValue(h.Settings)!;
@@ -118,7 +118,7 @@ internal static class Program {
         Check("a stroking hand letting go already: free to be taken", Planned(On(), null, Right) && Walks(Press(Right, On())));
         // (an actor's hand in a hand DPS isn't yours)
         Fresh();
-        ((IDictionary)h.Get("handDps")!).Clear();
+        ((IDictionary)h.Get("handDps|holds.handDps")!).Clear();
         Hands(null, null);
         Dps(other, Right, stroking);
         Check("somebody else's hand stroking: yours is free", Planned(On(), null, Right));
@@ -141,13 +141,13 @@ internal static class Program {
         var its = (Array)Headless.Field(actor.GetType(), "Hands")!.GetValue(actor)!;
         var kept = Array.CreateInstance(stroking.GetType(), 2);
         kept.SetValue(stroking, Right);
-        var all = (IDictionary)h.Get("gposeHands")!;
+        var all = (IDictionary)h.Get("gposeHands|holds.gposeHands")!;
         all[other.Address] = kept;
         var grab = Hold(Left);
-        h.Call("ActorHandsTogether", actor);
+        h.Call("ActorHandsTogether|holds.ActorHandsTogether", actor);
         Check("an actor's stroking hand is among those the mouse has", its.GetValue(Right) == stroking && all[other.Address] == its);
         its.SetValue(grab, Left);
-        h.Call("ActorHandsTogether", actor);
+        h.Call("ActorHandsTogether|holds.ActorHandsTogether", actor);
         Check("...and stays there with a grab of its other one", its.GetValue(Left) == grab && its.GetValue(Right) == stroking && all[other.Address] == its);
         h.Call("ActorHandsDrop", actor);
         Check("its hands no longer the mouse's: the grab lets go, the stroking one stays", Going(grab) && !Going(stroking));
@@ -155,7 +155,7 @@ internal static class Program {
 
     private static void Over() {
         Fresh();
-        ((IDictionary)h.Get("handDps")!).Clear();
+        ((IDictionary)h.Get("handDps|holds.handDps")!).Clear();
         h.Call("ReleaseHands", false, false);
         Check("the DPS over: a hand like any other", Going(stroking));
         Fresh();

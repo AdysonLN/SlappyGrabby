@@ -212,7 +212,7 @@ public sealed partial class Plugin {
         if(actor == 0) return false;
         foreach(var h in hands) if(h is { Pat: true, Releasing: false } && h.Actor == actor) return true;
         foreach(var remote in remotes.Values) foreach(var h in remote.Hands) if(h is { Pat: true, Releasing: false } && h.Actor == actor) return true;
-        foreach(var set in gposeHands.Values) foreach(var h in set) if(h is { Pat: true, Releasing: false } && h.Actor == actor) return true;
+        foreach(var set in holds.Others.Values) foreach(var h in set) if(h is { Pat: true, Releasing: false } && h.Actor == actor) return true;
         return false;
     }
 

@@ -213,7 +213,7 @@ public sealed partial class Plugin {
         }
         foreach(var h in hands) Hand(h);
         foreach(var remote in remotes.Values) foreach(var h in remote.Hands) Hand(h);
-        foreach(var set in gposeHands.Values) foreach(var h in set) Hand(h);
+        foreach(var set in holds.Others.Values) foreach(var h in set) Hand(h);
         if(softHands.Count > 16) foreach(var old in softHands.Keys) if(old.Releasing) softHands.Remove(old);
         if(softHands.Count > 48) softHands.Clear();
         foreach(var (_, on, _, finger) in scene.Strokes) if(!finger) touches[on] = (touches.TryGetValue(on, out var t) ? t : 0f) + 0.05f * dt * FirmByStrokes;
@@ -254,7 +254,7 @@ public sealed partial class Plugin {
         }
         foreach(var h in hands) Breast(h, me);
         foreach(var remote in remotes.Values) foreach(var h in remote.Hands) Breast(h, remote.Owner);
-        foreach(var (holder, set) in gposeHands) foreach(var h in set) Breast(h, holder);
+        foreach(var (holder, set) in holds.Others) foreach(var h in set) Breast(h, holder);
         List<nint>? gone = null;
         Phase(ref phase, "soft: 2 each shaft");
         foreach(var (actor, s) in softStates) {
@@ -454,7 +454,7 @@ public sealed partial class Plugin {
         }
         foreach(var h in hands) Fit(h);
         foreach(var remote in remotes.Values) foreach(var h in remote.Hands) Fit(h);
-        foreach(var set in gposeHands.Values) foreach(var h in set) Fit(h);
+        foreach(var set in holds.Others.Values) foreach(var h in set) Fit(h);
     }
 
     private unsafe void SoftPose(nint actor, SoftState state, float soft, float shrink, float dt, float free) {

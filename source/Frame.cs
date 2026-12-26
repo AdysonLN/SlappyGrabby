@@ -533,11 +533,11 @@ public sealed partial class Plugin {
         }
         if(you != 0) LooseHeld(you, hands);
         foreach(var remote in remotes.Values) if(remote.Owner != 0) LooseHeld(remote.Owner, remote.Hands);
-        if(Client.IsGPosing) foreach(var (actor, held) in gposeHands) LooseHeld(actor, held);
+        if(Client.IsGPosing) foreach(var (actor, held) in holds.Others) LooseHeld(actor, held);
         foreach(var remote in remotes.Values)
             if(remote.Owner != 0 && ObjectAlive(remote.Owner) && Stroking(remote.Hands)) crouching.First(remote.Owner, remote.Crouch);
         if(Client.IsGPosing)
-            foreach(var (actor, held) in gposeHands)
+            foreach(var (actor, held) in holds.Others)
                 if(Stroking(held) && ObjectAlive(actor) && crouching.GposeLevel(actor) is { } level) crouching.First(actor, level);
         standing.CrouchFirst();   // (drunk: down first, then swaying from there - RpTipsyBody.cs)
         LowerPhoneHolders();   // (a phone out: held from where the crouch has them - PhoneCrouch.cs)

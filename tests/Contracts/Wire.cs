@@ -230,7 +230,7 @@ internal static class Wire {
     public static void Wave(Headless h) => Hands(h, ("Actor", Pal.Address), ("Zone", Zone("Hand")));
     private static void Hands(Headless h, params (string, object?)[] fields) {
         var here = fields.Where(f => Headless.Field(Headless.Dll.GetType("GrabbySlappy.Plugin+HandHold")!, f.Item1) != null).ToArray();   // (upstream's has no told arm)
-        h.Put("handsOwn|hands", Headless.New("HandHold", [("Side", 0), .. here]), Headless.New("HandHold", ("Side", 1), ("Actor", Other.Address), ("Zone", Zone("Hand"))));
+        h.Put("handsOwn|holds.handsOwn|hands", Headless.New("HandHold", [("Side", 0), .. here]), Headless.New("HandHold", ("Side", 1), ("Actor", Other.Address), ("Zone", Zone("Hand"))));
     }
     private static object? Told(string type) => Headless.Kind(type) is not { } of ? null
         : of.GetConstructors(Headless.Any).First(c => !c.IsStatic && c.GetParameters() is [{ ParameterType: var p }] && p == typeof(float[])).Invoke([Enumerable.Range(0, 23).Select(i => type == "ToldArm" && i == 9 || type == "ToldGrasp" && i is 5 or 19 ? 1 : type == "ToldArm" ? i is >= 6 and < 9 ? 0 : i / 32f : i is >= 16 and < 19 ? 0 : i / 200f).ToArray()]);

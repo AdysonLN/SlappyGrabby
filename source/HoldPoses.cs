@@ -76,7 +76,7 @@ public sealed partial class Plugin {
         if(SelfActor() is not { } self) return 0;
         foreach(var h in hands)
             if(h is { Releasing: false, Leash: false } && ZoneDef.All[h.Zone].Kind == ZoneKind.Hand && h.Actor != self.Address) return h.Actor;
-        foreach(var p in parkedHands) if(p != null && p.Actor != self.Address) return p.Actor;
+        foreach(var p in holds.Parked) if(p != null && p.Actor != self.Address) return p.Actor;
         foreach(var remote in remotes.Values) if(remote.Owner != 0 && HoldsMyHandOnly(remote, self.Address)) return remote.Owner;
         return 0;
     }

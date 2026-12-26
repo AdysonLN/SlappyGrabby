@@ -5,6 +5,17 @@ using Ape;
 
 namespace GrabbySlappy;
 
+internal sealed partial class Holds {
+    private readonly HandHold?[] dpsRestHands = new HandHold?[2];
+    internal HandHold? Resting(int side) => dpsRestHands[side];
+    internal void ForgetRest(int side) => dpsRestHands[side] = null;
+
+    internal void Rest(HandHold?[] hands, int side, HandHold hold) {
+        hands[side] = hold;
+        dpsRestHands[side] = hold;
+    }
+}
+
 // Your free hands resting on the one you're in a DPS with (Settings.DpsRestHands): on their hips,
 // thighs, butt or breasts as APE measured them, each hand on the side of them nearer it. Plain holds on their skin,
 // made as a hug's are, through the rebuilt arm only (ArmHold.cs): it holds there, or it's refused and the arm stays as
@@ -16,7 +27,6 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     private const float DpsRestNear = 0.03f;   // (m, at rest: the skin point taken is this near the measured spot at most)
     private const double DpsRestGrace = 2, DpsRestRetry = 3;   // (s: a DPS gone this long is over - a redraw, a frame unresolved isn't; a hand Slappy took off rests again after this)
-    private readonly HandHold?[] dpsRestHands = new HandHold?[2];
     private readonly bool[] dpsRestLeft = new bool[2];   // (taken off by something else, or nowhere to go: not again with them)
     private readonly double[] dpsRestRetryAt = new double[2];
     private nint dpsRestOn;
@@ -52,13 +62,13 @@ public sealed partial class Plugin {
             (dpsRestOn, dpsRestWhere) = (partner, config.DpsRestHands);
             // (another place set: off the old one, onto the new)
             for(var side = 0; side < 2; side++)
-                if(dpsRestHands[side] is { } was) {
+                if(holds.Resting(side) is { } was) {
                     if(hands[side] == was && !was.Releasing) was.LetGo(HandRelease.DpsEnded);
-                    dpsRestHands[side] = null;
+                    holds.ForgetRest(side);
                 }
         }
         for(var side = 0; side < 2; side++) {
-            if(dpsRestHands[side] is not { } held) continue;
+            if(holds.Resting(side) is not { } held) continue;
             if(held.Releasing || hands[side] != held) {
                 // (let go by something else: left so. Taken off by Slappy - the rebuilt arm didn't take it: a kiss, say -
                 // rested again in a moment. So is one off to slap)
@@ -66,14 +76,14 @@ public sealed partial class Plugin {
                     if(hands[side] is not { Slap: true } && (held.Releasing || hands[side] != null)) dpsRestLeft[side] = true;
                     else dpsRestRetryAt[side] = now + DpsRestRetry;
                 }
-                dpsRestHands[side] = null;
+                holds.ForgetRest(side);
             } else if(held.Actor != partner) {
                 held.LetGo(HandRelease.DpsEnded);
-                dpsRestHands[side] = null;
+                holds.ForgetRest(side);
             }
         }
         if(partner == 0 || LalaGuard(partner)) return;
-        bool Free(int side) => hands[side] == null && parkedHands[side] == null && !dpsRestLeft[side] && now >= dpsRestRetryAt[side] &&
+        bool Free(int side) => hands[side] == null && holds.Parked[side] == null && !dpsRestLeft[side] && now >= dpsRestRetryAt[side] &&
             RpFreeHand(me, side) && (LeanArms(me) >> side & 1) == 0;   // (nor one with something in it, or on a table)
         if(!Free(0) && !Free(1)) return;
         RequestSkin(partner);
@@ -114,8 +124,7 @@ public sealed partial class Plugin {
                 ClickedVertex = vertex, ClickedCloud = cloud, DpsRest = true,
             };
             StartGrip(hold, at);
-            hands[side] = hold;
-            dpsRestHands[side] = hold;
+            holds.Rest(hands, side, hold);
             if(LoggingOn) Log.Trace("dps rest", $"the {new OurText(SideName[side])} hand rests on {Who(partner)} (skin point {vertex})");
         }
     }

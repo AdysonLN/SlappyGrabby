@@ -698,7 +698,7 @@ public sealed partial class Plugin {
         foreach(var h in hands) if(On(h)) return true;
         foreach(var remote in remotes.Values) foreach(var h in remote.Hands) if(On(h)) return true;
         try {
-            foreach(var set in gposeHands.Values) foreach(var h in set) if(On(h)) return true;
+            foreach(var set in holds.Others.Values) foreach(var h in set) if(On(h)) return true;
         } catch(InvalidOperationException) { }   // (changed under us this frame)
         return false;
     }
@@ -710,7 +710,7 @@ public sealed partial class Plugin {
         foreach(var h in hands) if(On(h, actor) is { } mine) return mine;
         foreach(var remote in remotes.Values) foreach(var h in remote.Hands) if(On(h, actor) is { } theirs) return theirs;
         try {
-            foreach(var set in gposeHands.Values) foreach(var h in set) if(On(h, actor) is { } posed) return posed;
+            foreach(var set in holds.Others.Values) foreach(var h in set) if(On(h, actor) is { } posed) return posed;
         } catch(InvalidOperationException) { }   // (changed under us this frame)
         return null;
     }
@@ -730,7 +730,7 @@ public sealed partial class Plugin {
         foreach(var h in hands) if(On(h)) return true;
         foreach(var remote in remotes.Values) foreach(var h in remote.Hands) if(On(h)) return true;
         try {
-            foreach(var set in gposeHands.Values) foreach(var h in set) if(On(h)) return true;
+            foreach(var set in holds.Others.Values) foreach(var h in set) if(On(h)) return true;
         } catch(InvalidOperationException) { }   // (changed under us this frame)
         return false;
     }

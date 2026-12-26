@@ -33,7 +33,7 @@ public sealed partial class Plugin
     private bool DuoBusy() => phoneUp || FightActive;
     private bool DuoHandsBusy() => hands[0] != null || hands[1] != null;
     private bool DuoActorHeld(nint who) =>
-        gposeHands.TryGetValue(who, out var held) && (held[0] != null || held[1] != null);
+        holds.Others.TryGetValue(who, out var held) && (held[0] != null || held[1] != null);
     private bool DuoAuthorized(RemotePlayer r) => TryGetAuthorizedOwner(r.Uid, out var owner) && owner == r.BoundActor;
 }
 

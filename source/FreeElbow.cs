@@ -33,7 +33,7 @@ public sealed partial class Plugin {
     /// <summary>(The bone update) whose arms the mouse has - yours, whoever you pose as in GPose, or an actor's (Actor Hands) - and what they hold.</summary>
     private nint FreeElbowMouse(out HandHold?[]? held) {
         var actor = actorHandsShown;
-        held = actor != 0 ? gposeHands.GetValueOrDefault(actor) : hands;
+        held = actor != 0 ? holds.Others.GetValueOrDefault(actor) : hands;
         return actor != 0 ? actor : SelfActor()?.Address ?? 0;
     }
 

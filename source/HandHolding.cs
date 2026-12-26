@@ -175,13 +175,23 @@ public sealed partial class Plugin {
         return true;
     }
 
+    private void DropGoneHolds() => holds.DropGoneHolds(hands, remotes);
+}
+
+internal sealed partial class Holds {
     // ---------------------------------------------------------------- the held hand's arm
 
     private readonly Dictionary<nint, HandHold?[]> partners = ByAddress.Map<HandHold?[]>();
+    internal View<nint, HandHold?[]> Partners => new(partners);
+    internal void ClearPartners() => partners.Clear();
+    internal void ForgetPartner(nint who) => partners.Remove(who);
+    internal void RetargetPartner(nint from, nint to) {
+        if(partners.Remove(from, out var set)) partners[to] = set;
+    }
 
     /// <summary>Each hand being held (by your hand or a pair's) gets its arm moved to meet the one holding it; it lets
     /// go (blending back) when that hand does.</summary>
-    private void UpdatePartners() {
+    internal void UpdatePartners(HandHold?[] hands, Dictionary<string, RemotePlayer> remotes) {
         using var lent1 = Spare.Map(out Dictionary<(nint Actor, int Side), (nint Owner, HandHold By)> wanted);
         void Consider(nint owner, HandHold?[] set) {
             foreach(var h in set)
@@ -197,7 +207,7 @@ public sealed partial class Plugin {
             // slowly, it'd still be put in their hand after its own. Out of reach and back down: not busy)
             var busy = SelfActor() is { } me && who == me.Address ? hands[side] : null;
             if(busy == null && gposeHands.TryGetValue(who, out var own)) busy = own[side];
-            busy ??= RemoteFor(who)?.Hands[side];
+            busy ??= remoteFor(who)?.Hands[side];
             // (each holding the other's: the same two hands - one takes over where the other is, no dropping down and up
             // again: its own from here on once it's as far up, and back to this one as soon as its own lets go)
             var joined = busy != null && busy.Actor == owner && busy.Zone == ZoneDef.HandZone(by.Side);
@@ -231,13 +241,13 @@ public sealed partial class Plugin {
     /// leashes, on someone gone or their own, with them. The UI pass lets go of them only after this frame's hands, and
     /// reading a gone character's skeleton crashed the game. Copies of someone, the leash stand-ins and the test toy go by
     /// the same: there as long as the game has them (Presence), or a loose one's drawn.</summary>
-    private void DropGoneHolds() {
-        if(!AnyHand && gposeHands.Count == 0 && partners.Count == 0 && remotes.Count == 0) return;
-        bool Gone(nint actor) => actor != 0 && !ObjectAlive(actor);
+    internal void DropGoneHolds(HandHold?[] hands, Dictionary<string, RemotePlayer> remotes) {
+        if(hands[0] == null && hands[1] == null && gposeHands.Count == 0 && partners.Count == 0 && remotes.Count == 0) return;
+        bool Gone(nint actor) => actor != 0 && !Presence.Has(actor);
         for(var s = 0; s < hands.Length; s++)
             if(hands[s] is { } mine && Gone(mine.Actor)) {
                 partners.Remove(mine.Actor);
-                led.Remove(mine.Actor);
+                stopLeading(mine.Actor);
                 hands[s] = null;
             }
         void Drop(HandHold?[] set) { for(var s = 0; s < set.Length; s++) if(set[s] is { } h && Gone(h.Actor)) set[s] = null; }

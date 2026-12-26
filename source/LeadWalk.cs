@@ -62,7 +62,7 @@ public sealed partial class Plugin {
             SurfaceWorld = h.SurfaceWorld, OutwardWorld = h.OutwardWorld, UpWorld = h.UpWorld,
             Weight = mySide == h.Side ? h.Weight : 0, Leash = h.Leash,
         };
-        hands[mySide] = hold;
+        Holds.Take(hands, mySide, hold);
         StartGrip(hold, hold.SurfaceWorld);
         if(l != null) l.Side = mySide == 0 ? 1f : -1f;   // (walking together: they stay on this side now)
     }
@@ -190,13 +190,13 @@ public sealed partial class Plugin {
         present.Clear();
         foreach(var obj in Objects) present.Add(obj.Address);
         bool Gone(nint actor) => actor != self.Address && !present.Contains(actor) && CloneOf(actor) == null;
-        for(var i = 0; i < parkedHands.Length; i++) if(parkedHands[i] is { } aside && Gone(aside.Actor)) parkedHands[i] = null;   // (one put aside for a grab too)
+        for(var i = 0; i < holds.Parked.Length; i++) if(holds.Parked[i] is { } aside && Gone(aside.Actor)) holds.ForgetParked(i);   // (one put aside for a grab too)
         for(var i = 0; i < hands.Length; i++)
             if(hands[i] is { } gone && Gone(gone.Actor)) {
                 CloneSay($"the one held by the hand is gone (out of range?) - letting go");
-                partners.Remove(gone.Actor);
+                holds.ForgetPartner(gone.Actor);
                 led.Remove(gone.Actor);
-                hands[i] = null;
+                Holds.Drop(hands, i);
             }
         // (on someone drawn as a Lalafell or a child since: off)
         if(leashLines.RemoveAll(line => !line.Balloon && present.Contains(line.Actor) && DrawnLalafell(line.Actor)) > 0) RenumberLeashes();
@@ -205,7 +205,7 @@ public sealed partial class Plugin {
         var holding = new HashSet<nint>();
         foreach(var h in hands)
             if(h is { Releasing: false } && ZoneDef.All[h.Zone].Kind == ZoneKind.Hand && h.Actor != self.Address) holding.Add(h.Actor);
-        foreach(var p in parkedHands) if(p != null && p.Actor != self.Address) holding.Add(p.Actor);   // (a hand put aside for a grab: still walking together)
+        foreach(var p in holds.Parked) if(p != null && p.Actor != self.Address) holding.Add(p.Actor);   // (a hand put aside for a grab: still walking together)
         // (dragging someone by the tail - TailDrag.cs, never a plain hold on it: along behind you once you walk off - not
         // started on someone whose tail isn't drawn)
         // (out of reach for now: not - nobody's snapped back to you by a hand that isn't on them; each dragging the other:
@@ -1464,7 +1464,7 @@ public sealed partial class Plugin {
                 Side = trip.HandSide, Actor = c.Clone, Zone = trip.HandZone, HasTarget = true, Size = 1,
                 SurfaceWorld = spot + Vector3.UnitY, OutwardWorld = Vector3.UnitZ, UpWorld = Vector3.UnitY,
             };
-            hands[trip.HandSide] = hold;
+            Holds.Take(hands, trip.HandSide, hold);
             StartGrip(hold, hold.SurfaceWorld);
         }
         CloneSay($"copy #{c.Index} is here - holding hands again");
@@ -1531,7 +1531,7 @@ public sealed partial class Plugin {
                 h.PresetVertex = -2;
                 (h.Way, h.RoundWayWas) = (default, default);
             }
-        if(partners.Remove(from, out var set)) partners[to] = set;
+        holds.RetargetPartner(from, to);
         // (your leashes on them too - the copy's on the leash now, or the real one again)
         foreach(var line in leashLines) if(line.Actor == from) line.Actor = to;
         // (a balloon: the copy floats on where the real one was - the real one isn't let go of, floating off)
@@ -1555,8 +1555,8 @@ public sealed partial class Plugin {
         var originalAlive = c.Original != 0 && OriginalAlive(c);
         if(originalAlive && !dropHands) Retarget(c.Clone, c.Original);
         else {
-            for(var i = 0; i < hands.Length; i++) if(hands[i]?.Actor == c.Clone) hands[i] = null;
-            partners.Remove(c.Clone);
+            for(var i = 0; i < hands.Length; i++) if(hands[i]?.Actor == c.Clone) Holds.Drop(hands, i);
+            holds.ForgetPartner(c.Clone);
         }
         led.Remove(c.Clone);
         handBodies.Remove(c.Clone);

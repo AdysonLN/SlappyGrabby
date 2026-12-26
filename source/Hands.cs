@@ -16,6 +16,108 @@ internal enum HandRelease {
     Unlocked, Refused, TailDragEnded, Lean, GrabEnded, DpsEnded, Replaced, LastHand, SlapLanded, Test,
 }
 
+/// <summary>Who has each hand. A set stays the same while it is being posed, even when a hand in it lets go.</summary>
+internal sealed partial class Holds {
+    private readonly Func<nint, RemotePlayer?> remoteFor;
+    private readonly Action<nint> stopLeading;
+    private readonly Action<HandHold> startGrip;
+    private readonly HandHold?[] handsOwn = new HandHold?[2];
+
+    internal Holds(Func<nint, RemotePlayer?> remoteFor, Action<nint> stopLeading, Action<HandHold> startGrip) {
+        this.remoteFor = remoteFor;
+        this.stopLeading = stopLeading;
+        this.startGrip = startGrip;
+    }
+
+    // (the map stays here. Its own enumerator: no box each frame)
+    internal readonly struct View<TKey, TValue>(Dictionary<TKey, TValue> all) where TKey : notnull {
+        public Dictionary<TKey, TValue>.Enumerator GetEnumerator() => all.GetEnumerator();
+        internal Dictionary<TKey, TValue>.KeyCollection Keys => all.Keys;
+        internal Dictionary<TKey, TValue>.ValueCollection Values => all.Values;
+        internal int Count => all.Count;
+        internal TValue this[TKey key] => all[key];
+        internal bool ContainsKey(TKey key) => all.ContainsKey(key);
+        internal bool TryGetValue(TKey key, out TValue value) => all.TryGetValue(key, out value!);
+        internal TValue? GetValueOrDefault(TKey key) => all.GetValueOrDefault(key);
+    }
+
+    internal HandHold?[] Own => handsOwn;
+    internal static void Take(HandHold?[] set, int side, HandHold hold) => set[side] = hold;
+    internal static void Drop(HandHold?[] set, int side) => set[side] = null;
+    internal static void Clear(HandHold?[] set) => set[0] = set[1] = null;
+
+    internal void ClearHands(HandHold?[] hands) {
+        for(var s = 0; s < 2; s++) { hands[s] = null; parkedHands[s] = null; preGposeHands[s] = null; }
+    }
+
+    /// <summary>The hand on it - that side's hand first when both are (the mouse button's: left click your left hand,
+    /// right click your right), else whichever is. Never a hand DPS's: this one's the mouse's to move.</summary>
+    internal HandHold? HandOn(HandHold?[] hands, nint actor, int zone, int preferSide) {
+        bool Is(HandHold? h) => h is { Releasing: false, Away: false, Finger: false } && h.Actor == actor && h.Zone == zone && !DpsHolds(h);
+        if(preferSide is 0 or 1 && Is(hands[preferSide])) return hands[preferSide];
+        foreach(var hold in hands) if(Is(hold)) return hold;
+        return null;
+    }
+    internal HandHold? HandOn(HandHold?[] hands, nint actor, int zone) {
+        foreach(var hold in hands) if(hold != null && !hold.Releasing && !hold.Away && !hold.Finger && hold.Actor == actor && hold.Zone == zone) return hold;
+        return null;
+    }
+
+    /// <summary>Lets go of the hands held by the mouse (test holds stay; locked hands stay unless <paramref name="locked"/>; a hand DPS's stay,
+    /// they're let go of as it ends).</summary>
+    internal void ReleaseHands(HandHold?[] hands, bool handLock, bool tests = false, bool locked = false) {
+        if(handLock && !locked) return;
+        foreach(var hold in hands)
+            if(hold != null && (tests || !hold.Test) && (locked || (!hold.Titjob && !hold.Fondle))) {
+                // (holding someone's hand: only the hold hands key / its window / let go of everything lets go of that)
+                if(!locked && SelfActor() is { } me && ZoneDef.All[hold.Zone].Kind == ZoneKind.Hand && hold.Actor != me.Address) continue;
+                // (dragging someone by the tail: the same - /slappy tail, a click with that hand, or let go of everything)
+                if(!locked && hold.TailDrag) continue;
+                // (resting on them in a DPS: not the mouse's - DpsRestHands.cs)
+                if(!locked && hold.DpsRest) continue;
+                // (the other hand's slap on its way: that ends by itself. Let go of as it sets off it was dropped, and never landed)
+                if(!locked && hold is { Slap: true, SlapHit: false }) continue;
+                if(DpsHolds(hold)) continue;
+                hold.LetGo(HandRelease.Mouse);
+            }
+    }
+
+    internal void UnlockGrabs(HandHold?[] hands) {
+        foreach(var hold in hands) {
+            if(hold is not { Test: false } || ZoneDef.All[hold.Zone].Kind == ZoneKind.Hand || hold.TailDrag || DpsHolds(hold)) continue;   // (and a tail dragged by: as hand holding. A hand DPS's: as that ends)
+            hold.LetGo(HandRelease.Unlocked);
+        }
+    }
+
+    internal void ReleaseAllHands(HandHold?[] hands) {
+        foreach(var h in hands) h?.LetGo(HandRelease.All);
+        parkedHands[0] = parkedHands[1] = null;
+    }
+
+    // ---- a hand holding someone's, put aside while it grabs something (they still walk with you); taken again after
+    private readonly HandHold?[] parkedHands = new HandHold?[2];
+    internal ReadOnlySpan<HandHold?> Parked => parkedHands;
+    internal void Park(int side, HandHold hold) => parkedHands[side] = hold;
+    internal void ForgetParked(int side) => parkedHands[side] = null;
+
+    internal void ParkedHandsTick(HandHold?[] hands) {
+        for(var s = 0; s < 2; s++) {
+            if(parkedHands[s] is not { } p) continue;
+            if(!Presence.Has(p.Actor)) { parkedHands[s] = null; continue; }
+            if(hands[s] is { Releasing: false } now && ZoneDef.All[now.Zone].Kind == ZoneKind.Hand) { parkedHands[s] = null; continue; }   // (holding a hand again anyway)
+            if(hands[s] != null) continue;   // (still busy - or letting go)
+            var hold = new HandHold {
+                Side = s, Actor = p.Actor, Zone = p.Zone, HasTarget = true, Size = p.Size,
+                SurfaceWorld = p.SurfaceWorld, OutwardWorld = p.OutwardWorld, UpWorld = p.UpWorld,
+            };
+            hands[s] = hold;
+            startGrip(hold);
+            parkedHands[s] = null;
+            Log.Trace("hands", $"holding hands: your {new OurText(SideName[s])} hand takes theirs again");
+        }
+    }
+}
+
 // "Grab with hands": your own character reaches out and grabs the part with a hand - the arm bends to put the palm
 // just off the surface, facing it, and the fingers curl. Out of reach, the normal mouse grab is used instead.
 // Everything is done on your own bones after the game has posed you, like the jiggles.
@@ -225,10 +327,10 @@ public sealed partial class Plugin {
     // (your hands. Actor Hands on - Actors.cs: while the mouse's grabs are worked out, and while that actor's hands are
     // posed, "the hands" are the actor's own - on that thread, for that long, only. Everywhere else - what's sent to your
     // pairs too - they're yours, as ever)
-    private readonly HandHold?[] handsOwn = new HandHold?[2];
+    private readonly Holds holds;
     [ThreadStatic] private static HandHold?[]? handsScoped;
     [ThreadStatic] private static IGameObject? selfScoped;
-    internal HandHold?[] hands => handsScoped ?? handsOwn;
+    internal HandHold?[] hands => handsScoped ?? holds.Own;
     private readonly HandDebug[] handDebug = new HandDebug[2];
     internal static readonly string[] Fingers = { "hito", "naka", "kusu", "ko" };
 
@@ -299,11 +401,11 @@ public sealed partial class Plugin {
             // (holding someone's hand: not let go - put aside while this hand's busy, and taken again after: ParkedHandsTick)
             if(hands[sides[i]] is { Releasing: false, Leash: false } holdingHand && ZoneDef.All[holdingHand.Zone].Kind == ZoneKind.Hand &&
                holdingHand.Actor != self.Address && ZoneDef.All[pick[i].Zone].Kind != ZoneKind.Hand) {
-                parkedHands[sides[i]] = holdingHand;
+                holds.Park(sides[i], holdingHand);
                 Log.Trace("hands", $"holding hands: your {new OurText(SideName[sides[i]])} hand's put aside for a grab - taken again after");
             }
             else if(hands[sides[i]] is { } before && (before.Actor != pick[i].Actor || before.Zone != pick[i].Zone)) LetPartGo(before);
-            hands[sides[i]] = NewPlannedHold(pick[i], sides[i], looseAt[i], clicked, i != 0, hands[sides[i]]?.Weight ?? 0, preview: false, clickedHit: clickedHit);
+            Holds.Take(hands, sides[i], NewPlannedHold(pick[i], sides[i], looseAt[i], clicked, i != 0, hands[sides[i]]?.Weight ?? 0, preview: false, clickedHit: clickedHit));
         }
         if(pick.Count == 1) lastPreviewHand = sides[0];
         return true;
@@ -394,7 +496,7 @@ public sealed partial class Plugin {
         if(pick.Count == 1) sides[0] = HandForTheirs(self.Address, pick[0], sides[0]);
         // (one that's busy in a hand DPS takes hold of nobody: the normal grab, no other hand sent instead)
         for(var i = 0; i < pick.Count; i++)
-            if(DpsHasHand(self.Address, sides[i])) {
+            if(holds.DpsHasHand(self.Address, sides[i])) {
                 if(!preview) handsMissWhy = $"the {(sides[i] == 0 ? "left" : "right")} hand's busy in a hand DPS";
                 return false;
             }
@@ -533,9 +635,9 @@ public sealed partial class Plugin {
         foreach(var hold in hands) if(Is(hold)) return hold;
         foreach(var remote in remotes.Values)
             foreach(var hold in remote.Hands) if(Is(hold)) return hold;
-        if(gposeHands.Count > 0)
+        if(holds.Others.Count > 0)
             try {
-                foreach(var set in gposeHands.Values)
+                foreach(var set in holds.Others.Values)
                     foreach(var hold in set) if(Is(hold)) return hold;
             } catch(InvalidOperationException) { }
         return null;
@@ -548,9 +650,9 @@ public sealed partial class Plugin {
             foreach(var hold in remote.Hands)
                 if(hold != null && !hold.Releasing && !hold.Away && !hold.Finger && hold.Actor == actor && hold.Zone == zone) return hold;
         // (GPose: the other actors' hands too - the part they hold is held the same whoever's targeted)
-        if(gposeHands.Count > 0)
+        if(holds.Others.Count > 0)
             try {
-                foreach(var set in gposeHands.Values)
+                foreach(var set in holds.Others.Values)
                     foreach(var hold in set)
                         if(hold != null && !hold.Releasing && !hold.Away && !hold.Finger && hold.Actor == actor && hold.Zone == zone) return hold;
             } catch(InvalidOperationException) { }   // (changed under us this frame: next frame)
@@ -558,18 +660,8 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The hand holding this part of this character, if one of yours is.</summary>
-    /// <summary>The hand on it - that side's hand first when both are (the mouse button's: left click your left hand,
-    /// right click your right), else whichever is. Never a hand DPS's: this one's the mouse's to move.</summary>
-    private HandHold? HandOn(nint actor, int zone, int preferSide) {
-        bool Is(HandHold? h) => h is { Releasing: false, Away: false, Finger: false } && h.Actor == actor && h.Zone == zone && !DpsHolds(h);
-        if(preferSide is 0 or 1 && Is(hands[preferSide])) return hands[preferSide];
-        foreach(var hold in hands) if(Is(hold)) return hold;
-        return null;
-    }
-    private HandHold? HandOn(nint actor, int zone) {
-        foreach(var hold in hands) if(hold != null && !hold.Releasing && !hold.Away && !hold.Finger && hold.Actor == actor && hold.Zone == zone) return hold;
-        return null;
-    }
+    private HandHold? HandOn(nint actor, int zone, int preferSide) => holds.HandOn(hands, actor, zone, preferSide);
+    private HandHold? HandOn(nint actor, int zone) => holds.HandOn(hands, actor, zone);
 
     /// <summary>Moving the mouse while a hand holds the penis: along the shaft strokes (the hand slides), across it
     /// pulls the shaft with the hand.</summary>
@@ -597,49 +689,13 @@ public sealed partial class Plugin {
         spring.TurnTarget = turn;
     }
 
-    /// <summary>Lets go of the hands held by the mouse (test holds stay; locked hands stay unless <paramref name="locked"/>; a hand DPS's stay,
-    /// they're let go of as it ends).</summary>
-    private void ReleaseHands(bool tests = false, bool locked = false) {
-        if(handLock && !locked) return;
-        foreach(var hold in hands)
-            if(hold != null && (tests || !hold.Test) && (locked || (!hold.Titjob && !hold.Fondle))) {
-                // (holding someone's hand: only the hold hands key / its window / let go of everything lets go of that)
-                if(!locked && SelfActor() is { } me && ZoneDef.All[hold.Zone].Kind == ZoneKind.Hand && hold.Actor != me.Address) continue;
-                // (dragging someone by the tail: the same - /slappy tail, a click with that hand, or let go of everything)
-                if(!locked && hold.TailDrag) continue;
-                // (resting on them in a DPS: not the mouse's - DpsRestHands.cs)
-                if(!locked && hold.DpsRest) continue;
-                // (the other hand's slap on its way: that ends by itself. Let go of as it sets off it was dropped, and never landed)
-                if(!locked && hold is { Slap: true, SlapHit: false }) continue;
-                if(DpsHolds(hold)) continue;
-                hold.LetGo(HandRelease.Mouse);
-            }
-    }
-
-    // ---- a hand holding someone's, put aside while it grabs something (they still walk with you); taken again after
-    private readonly HandHold?[] parkedHands = new HandHold?[2];
-
-    private void ParkedHandsTick() {
-        for(var s = 0; s < 2; s++) {
-            if(parkedHands[s] is not { } p) continue;
-            if(!ObjectAlive(p.Actor)) { parkedHands[s] = null; continue; }
-            if(hands[s] is { Releasing: false } now && ZoneDef.All[now.Zone].Kind == ZoneKind.Hand) { parkedHands[s] = null; continue; }   // (holding a hand again anyway)
-            if(hands[s] != null) continue;   // (still busy - or letting go)
-            var hold = new HandHold {
-                Side = s, Actor = p.Actor, Zone = p.Zone, HasTarget = true, Size = p.Size,
-                SurfaceWorld = p.SurfaceWorld, OutwardWorld = p.OutwardWorld, UpWorld = p.UpWorld,
-            };
-            hands[s] = hold;
-            StartGrip(hold, hold.SurfaceWorld);
-            parkedHands[s] = null;
-            Log.Trace("hands", $"holding hands: your {new OurText(SideName[s])} hand takes theirs again");
-        }
-    }
+    private void ReleaseHands(bool tests = false, bool locked = false) => holds.ReleaseHands(hands, handLock, tests, locked);
+    private void ParkedHandsTick() => holds.ParkedHandsTick(hands);
 
     /// <summary>A hand put aside holding this one's (see ParkedHandsTick).</summary>
     private bool ParkedOn(nint actor) {
         var real = PairOfCopy(actor) is var r and not 0 ? r : actor;
-        foreach(var p in parkedHands) if(p != null && (p.Actor == actor || p.Actor == real || PairOfCopy(p.Actor) == real)) return true;
+        foreach(var p in holds.Parked) if(p != null && (p.Actor == actor || p.Actor == real || PairOfCopy(p.Actor) == real)) return true;
         return false;
     }
 
@@ -707,10 +763,7 @@ public sealed partial class Plugin {
 
     private void UnlockGrabs() {
         handLock = false;
-        foreach(var hold in hands) {
-            if(hold is not { Test: false } || ZoneDef.All[hold.Zone].Kind == ZoneKind.Hand || hold.TailDrag || DpsHolds(hold)) continue;   // (and a tail dragged by: as hand holding. A hand DPS's: as that ends)
-            hold.LetGo(HandRelease.Unlocked);
-        }
+        holds.UnlockGrabs(hands);
         if(press is { Hands: true }) press = null;
         LeansLetGo();
     }
@@ -779,12 +832,12 @@ public sealed partial class Plugin {
         // a left cheek / breast: always the left hand, a right one the right hand (the choice only counts for the penis)
         var sideOfPart = SideOf(zone);
         if(sideOfPart >= 0) side = sideOfPart;
-        hands[side] = new HandHold {
+        Holds.Take(hands, side, new HandHold {
             Side = side, Actor = self.Address, Zone = zone, SurfaceWorld = t.Centre,
             OutwardWorld = Vector3.Normalize(Vector3.Transform(t.Outward, t.RootRotation)), HasTarget = true, Test = true,
             UpWorld = Vector3.Normalize(Vector3.Transform(t.BodyUp, t.RootRotation)),
             Weight = hands[side]?.Weight ?? 0, Size = t.Size,
-        };
+        });
         StartGrip(hands[side]!, t.Centre);
         var spring = SpringFor(BodyFor(t.Actor), zone);
         spring.Held = true;
@@ -799,7 +852,7 @@ public sealed partial class Plugin {
         var which = side == 0 ? DpsLeftHand : DpsRightHand;
         foreach(var (from, on, w, _) in scene.Dps) if(on == me && w == which) DpsEnd(from, on, w);
         if(testToy.Held(hold.Actor)) testToy.Drop(side);
-        parkedHands[side] = null;
+        holds.ForgetParked(side);
         hold.LetGo(HandRelease.GrabEnded);
     }
 
@@ -1140,7 +1193,7 @@ public sealed partial class Plugin {
         if(AnyHand) {
             var self = SelfActor();
             // (going into GPose, your copy there turns up some frames later: they're kept for it first - GposeSaveHands, in the UI after this)
-            if(self == null) { if(Client.IsGPosing == wasGposing) hands[0] = hands[1] = null; }
+            if(self == null) { if(Client.IsGPosing == wasGposing) Holds.Clear(hands); }
             else if(HandsAfterKissFor(self.Address, hands)) handsAfterKiss.Add((self.Address, hands, true));
             else if(HandsWaitForPhone(self.Address, hands, true, false)) { }   // (a body a phone turns: after it - PhoneHands.cs)
             else using(Time("hands: yours")) handPoser.ApplyHandSet(self.Address, hands, true, followed, true);
@@ -1159,8 +1212,8 @@ public sealed partial class Plugin {
         // (GPose: the other actors' grabs, kept)
         using(Time("hands: gpose")) ApplyGposeHands(followed);
         // hands being held: their arms come to meet the hand holding them
-        using(Time("hands: partners find")) UpdatePartners();
-        foreach(var (who, set) in partners)
+        using(Time("hands: partners find")) holds.UpdatePartners(hands, remotes);
+        foreach(var (who, set) in holds.Partners)
             if((set[0] != null || set[1] != null) && HandsDetail(who, set) is var detail) {
                 if(detail == 2) { HandsUnseen(who, set); continue; }
                 if(HandsAfterKissFor(who, set)) { handsAfterKiss.Add((who, set, false)); continue; }
@@ -1183,7 +1236,7 @@ public sealed partial class Plugin {
             if(hold.Slap) { if(SlapStep(hold, lastDt)) hold.SlapImpact = null; }
             else hold.Weight = Math.Clamp(hold.Weight + (hold.GoesBack ? -lastDt / ReleaseTime : lastDt / HandPoser.ReachTime), 0, 1);
             if(!hold.Releasing || hold.Weight > 0) continue;
-            set[side] = null;
+            Holds.Drop(set, side);
             if(hold.Zone == HairZone) ForgetHairIfFree(hold.Actor);
         }
     }

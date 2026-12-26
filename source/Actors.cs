@@ -13,6 +13,25 @@ using GameObjectStruct = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
 
 namespace GrabbySlappy;
 
+internal sealed partial class Holds {
+    /// <summary>What's kept for it already (a hand DPS's, begun before the mouse took hold of anything with it) is in its own hands from now on:
+    /// the mouse's first grab put its own in place of those, and that hand was lost.</summary>
+    internal void ActorHandsTogether(ActorOne a) {
+        if(!gposeHands.TryGetValue(a.Address, out var kept) || kept == a.Hands) return;
+        for(var s = 0; s < 2; s++) a.Hands[s] ??= kept[s];
+        gposeHands[a.Address] = a.Hands;
+    }
+
+    internal void KeepActorHands(ActorOne a) {
+        // (its hands: kept with the other kept grabs - seen by everything that looks at whose hand is where, and posed)
+        if(a.Hands[0] != null || a.Hands[1] != null) gposeHands[a.Address] = a.Hands;
+    }
+
+    internal void DropActorHands(ActorOne a) {
+        for(var s = 0; s < 2; s++) if(a.Hands[s] is { Releasing: false } hold && !DpsHolds(hold)) hold.LetGo(HandRelease.ActorChanged);
+    }
+}
+
 // Actors of your own (the DPS window's pink tab): characters beside you, on your screen only - each a clone of you, or a
 // look somebody saved to an MCDF file (its mods through a Penumbra collection of its own, its outfit and body through
 // Glamourer, its sizes through Customize+). Several at once. Each is one of our own client characters, as the test copy
@@ -117,7 +136,7 @@ public sealed partial class Plugin {
             (kissHeldDown, a.KissHeldDown) = (a.KissHeldDown, kissHeldDown);
         }
         Swap();
-        ActorHandsTogether(a);
+        holds.ActorHandsTogether(a);
         handsScoped = a.Hands;
         selfScoped = obj;
         try { UpdateInteraction(); }
@@ -125,22 +144,13 @@ public sealed partial class Plugin {
             handsScoped = null;
             selfScoped = null;
             Swap();
-            // (its hands: kept with the other kept grabs - seen by everything that looks at whose hand is where, and posed)
-            if(a.Hands[0] != null || a.Hands[1] != null) gposeHands[a.Address] = a.Hands;
+            holds.KeepActorHands(a);
         }
-    }
-
-    /// <summary>What's kept for it already (a hand DPS's, begun before the mouse took hold of anything with it) is in its own hands from now on:
-    /// the mouse's first grab put its own in place of those, and that hand was lost.</summary>
-    private void ActorHandsTogether(ActorOne a) {
-        if(!gposeHands.TryGetValue(a.Address, out var kept) || kept == a.Hands) return;
-        for(var s = 0; s < 2; s++) a.Hands[s] ??= kept[s];
-        gposeHands[a.Address] = a.Hands;
     }
 
     /// <summary>An actor's own hands and kiss let go of (Actor Hands unticked with the hand lock off, the actor gone). Not a hand DPS's: it ends by itself.</summary>
     private void ActorHandsDrop(ActorOne a) {
-        for(var s = 0; s < 2; s++) if(a.Hands[s] is { Releasing: false } hold && !DpsHolds(hold)) hold.LetGo(HandRelease.ActorChanged);
+        holds.DropActorHands(a);
         a.Press = null;
         a.KissMine = null; a.KissLocked = a.KissHeldDown = false; a.KissTilt = default;
     }
@@ -289,7 +299,7 @@ public sealed partial class Plugin {
     internal void ActorRemove(nint who) {
         if(ActorOfMine(who) is not { } actor) return;
         ActorHandsDrop(actor);
-        gposeHands.Remove(actor.Address);
+        holds.ForgetOther(actor.Address);
         othersSwing.TryRemove(actor.Address, out _);
         ownObjects.LetGo(actor.Own);
         actorLooks.Off(actor);

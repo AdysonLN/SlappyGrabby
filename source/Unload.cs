@@ -140,11 +140,11 @@ public sealed partial class Plugin {
         new("heart", () => heartCan = heartPressed = 0, TurnedOff),   // (pressed over IPC and not done yet: not done once it's on again)
 
         // ---- what's remembered of who was there, and what's ours in the world
-        new("hands", () => { for(var s = 0; s < 2; s++) { hands[s] = null; parkedHands[s] = null; preGposeHands[s] = null; } }, LoggedOut),
+        new("hands", () => holds.ClearHands(hands), LoggedOut),
         new("tipsy", () => { tipsiness.Clear(); standing.Clear(); }, LoggedOut),
         new("belly", bellies.BellyFillEmpty, LoggedOut),   // (yours: the next character's isn't full)
-        new("partners", () => partners.Clear(), LoggedOut),
-        new("gpose hands", () => gposeHands.Clear(), LoggedOut),
+        new("partners", holds.ClearPartners, LoggedOut),
+        new("gpose hands", holds.ClearOthers, LoggedOut),
         // (the listener stays on - it's never started again on login; what it learned about this character goes)
         new("animation files", actorAnimations.Forget, LoggedOut),
         new("scene", () => { scene.Over(); dpsBeforeGpose = DpsLinks.None; }, TurnedOff, LoggedOut),   // (nor taken into GPose, if it's only turned on again in there)

@@ -31,7 +31,7 @@ public sealed partial class Plugin {
         var radius = 22f * scale;
         var anyHeld = false;
         var body = HandBody(me.Address);
-        foreach(var (key, going) in handDps) {
+        foreach(var (key, going) in holds.Dps) {
             // (your own hands: the key's whose hands - the shaft or pussy is the other's, From)
             if(key.On != me.Address || key.Side is not (0 or 1) || going.Hold.Releasing) continue;
             var side = key.Side;

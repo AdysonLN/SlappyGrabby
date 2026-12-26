@@ -20,11 +20,11 @@ public sealed partial class Plugin {
             if(fightOn) watch.See(new("fight", 0, 0, 0, 0), 0, static (_, _) => "you're in a fight");
             if(fightMe.Down) watch.See(new("fight", 0, 0, 1, 0), 0, static (_, _) => "you're knocked out");
             if(hugOn != 0) watch.See(new("hug", me, hugOn, 0, 0), this, static (p, d) => $"{p.AsOf(d.Who)} hug {p.AsOf(d.Whom)}");
-            WatchHands(watch, me, handsOwn);
+            WatchHands(watch, me, holds.Own);
         }
         foreach(var remote in remotes.Values) if(remote.Owner != 0) WatchHands(watch, remote.Owner, remote.Hands);
         foreach(var a in actorsShown) if(a.Address != 0) WatchHands(watch, a.Address, a.Hands);
-        if(Client.IsGPosing) foreach(var (who, held) in gposeHands) WatchHands(watch, who, held);
+        if(Client.IsGPosing) foreach(var (who, held) in holds.Others) WatchHands(watch, who, held);
         foreach(var (from, on, which, finger) in scene.Strokes)
             watch.See(new("hand dps", from, on, which * 2 + (finger ? 1 : 0), 0), this, static (p, d) =>
                 (d.What & 1) != 0 ? $"{p.AsOf(d.Who)} fingering {p.AsOf(d.Whom)}" : $"{p.AsOf(d.Who)}, {WhichHand(d.What / 2)}: on {p.AsOf(d.Whom)}'s shaft");

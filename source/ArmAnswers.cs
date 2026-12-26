@@ -32,12 +32,12 @@ public sealed partial class Plugin {
 
     /// <summary>A pair's hands are on something, or somebody's have hold of theirs.</summary>
     private bool ArmsHolding(nint actor) => RemoteFor(actor)?.Hands is { } theirs && (theirs[0] != null || theirs[1] != null) ||
-        partners.TryGetValue(actor, out var held) && (held[0] != null || held[1] != null);
+        holds.Partners.TryGetValue(actor, out var held) && (held[0] != null || held[1] != null);
 
     /// <summary>Whether nothing else poses this arm: only then it's this one's to move.</summary>
     private bool ArmFree(nint actor, int side) {
         if(Client.IsGPosing || phoneWeight.ContainsKey(actor) || kissWeight.ContainsKey(actor) || carryPosed.Contains(actor) || carryCarriers.Contains(actor) || BalloonDangles(actor) ||
-           signWeight.ContainsKey(actor) || signArms.ContainsKey((actor, side)) || partners.TryGetValue(actor, out var held) && held[side] != null ||
+           signWeight.ContainsKey(actor) || signArms.ContainsKey((actor, side)) || holds.Partners.TryGetValue(actor, out var held) && held[side] != null ||
            cuffs.ContainsKey(actor) || carryWeight.ContainsKey(actor) || leashFistPosed.ContainsKey((actor, side)) || frontArmWeight.GetValueOrDefault(actor) > 0) return false;
         if(SelfActor()?.Address == actor ? FightActive || hands[side] != null : RemoteFor(actor)?.Fight is { } fight && (fight.In || fight.Down)) return false;
         if(scene.Dps.Has(actor)) return false;

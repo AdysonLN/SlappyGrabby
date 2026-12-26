@@ -178,7 +178,7 @@ public sealed partial class Plugin {
         bool Busy(nint who, int side, RemotePlayer? remote) =>
             (who == self ? FightActive || hands[side] != null :
                 remote?.Fight.In == true || remote?.Hands[side] != null)
-            || (who != self && remote == null && gposeHands.TryGetValue(who, out var held) && held[side] != null)
+            || (who != self && remote == null && holds.Others.TryGetValue(who, out var held) && held[side] != null)
             || (HoldingPhone(who, remote) ? side == PhoneSideOf(who) : phoneWeight.ContainsKey(who)) || signWeight.ContainsKey(who)
             || leashFistPosed.ContainsKey((who, side)) || carryWeight.ContainsKey(who)
             || carryPosed.Contains(who) || carryCarriers.Contains(who) || BalloonDangles(who);

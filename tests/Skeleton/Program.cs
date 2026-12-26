@@ -300,7 +300,7 @@ internal static unsafe partial class Program {
             var type = Of("PoseRecorder");
             var now = type.GetProperty("Now", Headless.Any)!;
             var recording = now.GetValue(null)!;
-            var hands = (Array)h.Get("handsOwn")!;
+            var hands = (Array)h.Get("handsOwn|holds.handsOwn")!;
             try {
                 hands.SetValue(Headless.New("HandHold", ("Actor", who)), 0);
                 type.GetMethod("Before", Headless.Any)!.Invoke(recording, null);

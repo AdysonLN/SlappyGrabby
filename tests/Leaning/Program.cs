@@ -240,7 +240,7 @@ internal static class Program {
         var holds = new Two();
         var palm = At(-.15f, 1.1f, .35f);
         var hold = Headless.New("HandHold", ("Actor", Pal.Address), ("TargetWorld", palm));
-        ((Array)h.Get("handsOwn")!).SetValue(hold, 1);
+        ((Array)h.Get("handsOwn|holds.handsOwn")!).SetValue(hold, 1);
         Vector3 Hangs() => holds.Mine.At("j_te_l") - holds.Mine.At("j_ude_a_l");
         Vector3 hung = default;
         Through("a hand on something, reached for again", holds, t => {

@@ -94,7 +94,7 @@ public sealed partial class Plugin {
                     hold.Size = t.Size;
                 }
                 if(hands[side] is { } before) LetPartGo(before);
-                hands[side] = hold;
+                Holds.Take(hands, side, hold);
                 StartGrip(hold, at);
                 hold.GripT = hold.StartT = along;
                 LooseGripFromPose(hold);

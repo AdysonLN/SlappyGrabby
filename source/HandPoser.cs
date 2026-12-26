@@ -111,7 +111,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Arms arms, SkinNow sk
         for(var side = 0; side < 2; side++) {
             if(hands[side] == null && side != set.MetArm) continue;
             var upper = BoneIndex(body, pose, Sided.Bone("j_ude_a_", SideName[side]));
-            if(upper < 0) { hands[side] = null; continue; }
+            if(upper < 0) { Holds.Drop(hands, side); continue; }
             // (from the collarbone down - it's turned toward the reach too, so it eases back with the arm on letting go)
             foreach(var index in Subtree(body, pose, ArmTop(body, pose, side, upper))) {
                 var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
@@ -233,7 +233,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Arms arms, SkinNow sk
         int upper = BoneIndex(body, pose, Sided.Bone("j_ude_a_", s)), fore = BoneIndex(body, pose, Sided.Bone("j_ude_b_", s)), hand = BoneIndex(body, pose, Sided.Bone("j_te_", s));
         if(!Read(pose, upper, out solve.Shoulder, out _) || !Read(pose, fore, out _, out _) || !Read(pose, hand, out _, out _)) {
             if(local) Log.Warning($"[hands] hand dropped (side {side}): its arm bones couldn't be read");
-            hands[side] = null;
+            Holds.Drop(hands, side);
             if(hold.Zone == HairZone) old.ForgetHairIfFree(hold.Actor);
             return false;
         }
@@ -244,14 +244,14 @@ internal sealed unsafe partial class HandPoser(Plugin old, Arms arms, SkinNow sk
                 hold.IntendedPalm = rootAt + Vector3.Transform(leashPalm * rootScale, rootTurn);
             var lw = SmoothStep(hold.Weight);
             if(lw < 0.999f) BlendArm(pose, Subtree(body, pose, ArmTop(body, pose, side, upper)), set.BlendFrom, touched, lw);
-            if(hold.Releasing && hold.Weight <= 0) hands[side] = null;
+            if(hold.Releasing && hold.Weight <= 0) Holds.Drop(hands, side);
             return false;
         }
         // (a pair's hand whose arm they told: put on as it is, none of the rest)
         if(ToldArmFor(hold, actor, local, afterKiss)) {
             using(old.Time("hands: told arm"))
                 if(arms.PoseToldArm(hold, side, actor, body, pose.Live, rootAt, rootTurn, rootScale, set.BlendFrom, touched, dt)) {
-                    if(hold.Releasing && hold.Weight <= 0 && !arms.ToldLeansBack(actor) && !arms.MeetReturning(actor, side)) hands[side] = null;   // (their body back up first, their other arm back down)
+                    if(hold.Releasing && hold.Weight <= 0 && !arms.ToldLeansBack(actor) && !arms.MeetReturning(actor, side)) Holds.Drop(hands, side);   // (their body back up first, their other arm back down)
                     return false;
                 }
         }
@@ -319,7 +319,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Arms arms, SkinNow sk
             if(solve.StrokeChain >= 0 && !hold.Releasing && !hold.Away && hold.Weight > .01f && !testToy.Held(hold.Actor) && Read(pose, hand, out var graspWrist, out var graspWristTurn))
                 old.strokeLinks.Add(new StrokeLink(hold, actor, side, hold.Actor, solve.StrokeChain, solve.StrokeT, solve.StrokePoint, solve.StrokeDir,
                     set.ToWorld(graspWrist), Quaternion.Normalize(rootTurn * graspWristTurn), SmoothStep(hold.Weight)));
-            if(hold.Releasing && hold.Weight <= 0) hands[side] = null;
+            if(hold.Releasing && hold.Weight <= 0) Holds.Drop(hands, side);
             return false;
         }
         // on skin, the rebuilt way: the whole arm worked out and written there, the way to it and back too (ArmHold.cs)
@@ -344,7 +344,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Arms arms, SkinNow sk
                     if(PalmNormal(body, pose, side, out _, out _, out var newPalm)) hold.IntendedPalm = set.ToWorld(newPalm);
                     hold.TargetWorld = set.ToWorld(arms.NewArmSpot(side, solve.Surface, rootScale));
                     hold.TargetFrame = renderFrame;
-                    if(hold.Releasing && hold.Weight <= 0 && !(hold.NewArm == true && (arms.ArmLeansBack || arms.MeetReturning(actor, side)))) hands[side] = null;   // (your body back up first, your other arm back down)
+                    if(hold.Releasing && hold.Weight <= 0 && !(hold.NewArm == true && (arms.ArmLeansBack || arms.MeetReturning(actor, side)))) Holds.Drop(hands, side);   // (your body back up first, your other arm back down)
                     return false;
                 }
         }
@@ -354,7 +354,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Arms arms, SkinNow sk
         if(hold.DpsRest) {
             ArmAsAnimated(body, pose, side, set.BlendFrom);
             if(local) Log.Warning($"[dps rest] the {new OurText(SideName[side])} hand left off: the rebuilt arm didn't take it");
-            hands[side] = null;
+            Holds.Drop(hands, side);
             return false;
         }
         if(!hold.Slap && !hold.Pat && def.Kind != ZoneKind.Hand && !solve.Fingering) {
@@ -566,7 +566,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Arms arms, SkinNow sk
             hold.SmoothFace = hold.SmoothFingers = hold.FacingFrom = hold.SpotLag = hold.SpotLagSpeed = Vector3.Zero;
             (hold.SeatLift, hold.SeatSlope, hold.GripAroundKnown) = (0, Vector2.Zero, false);
             if(!preview && hold.Releasing && hold.Weight <= 0) {
-                hands[side] = null;
+                Holds.Drop(hands, side);
                 if(hold.Zone == HairZone) old.ForgetHairIfFree(hold.Actor);
             }
             return false;
@@ -717,7 +717,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Arms arms, SkinNow sk
             old.strokeLinks.Add(new StrokeLink(hold, actor, side, hold.Actor, solve.StrokeChain, solve.StrokeT, solve.StrokePoint, solve.StrokeDir,
                 set.ToWorld(wristAt), Quaternion.Normalize(rootTurn * wristTurn), w));
         if(hold.Releasing && hold.Weight <= 0) {
-            hands[side] = null;
+            Holds.Drop(hands, side);
             if(hold.Zone == HairZone) old.ForgetHairIfFree(hold.Actor);
         }
     }
