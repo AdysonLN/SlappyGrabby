@@ -11,6 +11,7 @@ namespace GrabbySlappy;
 /// <summary>Someone in the list, and what you've given them for the shot.</summary>
 internal sealed class CrowdOne {
     private volatile nint who;
+    private readonly Body body = new();
     private volatile SignChoice sign = new();
     private volatile IdleFacePreset? worn;   // (what's on them: a copy of theirs to change)
     private Vector3 lipRest, tongueRest;     // (where theirs drips from - zero: by itself)
@@ -27,7 +28,6 @@ internal sealed class CrowdOne {
     internal float Far { get; private set; }
     /// <summary>Told to look at the camera.</summary>
     internal bool Look { get; private set; }
-    internal Body Body { get; } = new();
 
     internal SignChoice Sign => sign;
     /// <summary>The face you gave them, if they can wear it (a Lalafell: an everyday one).</summary>
@@ -41,12 +41,21 @@ internal sealed class CrowdOne {
     internal void Seen(nint actor, string name, bool pc, float far) {
         var rig = DrawnRace(actor, out _);
         who = actor;
-        Body.Actor = actor;
+        body.Actor = actor;
         Name = name;
         Pc = pc;
         Far = far;
         Poses = rig is >= 101 and <= 1801 && rig % 100 == 1;
         Small = DrawnLalafell(actor);
+    }
+
+    /// <summary>Where the list's arrow goes, just above their head.</summary>
+    internal unsafe Vector3? AboveHead() {
+        var actor = who;
+        if(!Presence.Has(actor) || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return null;
+        var pose = Skeletons.Pose(actor, out _);
+        if(pose == null || pose->ModelInSync == 0 || !Read(pose, BoneIndex(body, pose, "j_kao"), out var head, out _)) return null;
+        return rootAt + Vector3.Transform((head + Vector3.UnitY * .3f) * rootScale, rootTurn);
     }
 
     internal void TurnLook() => Look = !Look;
@@ -93,7 +102,7 @@ internal sealed class PhoneCrowd(Settings mine, Func<nint, bool> isStandIn) {
     /// <summary>(UI) who's in range, the row each is on.</summary>
     internal IReadOnlyList<CrowdOne> Near => shown;
     /// <summary>Who's looking.</summary>
-    internal CrowdOne[] Looking => now;
+    internal ReadOnlySpan<CrowdOne> Looking => now;
     /// <summary>(UI) the list is open.</summary>
     internal bool Open { get; private set; }
     /// <summary>(UI) whose sign or face is open under their row, and whether it's the face.</summary>

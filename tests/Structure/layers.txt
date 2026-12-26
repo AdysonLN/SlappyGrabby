@@ -281,6 +281,7 @@
   DrinkTables
   DrinkTip
   DripPool
+  DroolPicking
   Ears
   Effect
   EffectCues
@@ -299,6 +300,7 @@
   FaceLayers
   FaceMood
   FaceMotion
+  FacePick
   FacePoseExport
   FacePoses
   FacePreview
@@ -390,6 +392,7 @@
   PhoneCrowd
   PhoneCaption
   PhoneCollision
+  PhoneFaces
   PhoneFlipCamera
   PhoneGlide
   PhoneHeadSolver
@@ -542,6 +545,7 @@
   WatchPeople
   WatchPoses
   WhoseSettings
+  WornFace
   WornIdle
 4 Features, not yet:
   Actors.cs
@@ -645,13 +649,10 @@
   PhoneBack.cs
   PhoneCarry.cs
   PhoneCrouch.cs
-  PhoneCrowdUi.cs
   PhoneFraming.cs
   PhoneGrip.cs
   PhoneHands.cs
   PhoneMotion.cs
-  PhonePick.cs
-  PhonePoses.cs
   PhoneStick.cs
   PhoneToolbar.cs
   PhoneTurn.cs
@@ -722,15 +723,17 @@
   WalkWithPair.cs
   Watchers.cs
   WeaponFollow.cs
-  WornFace.cs
 5 Edges:
   CharacterStatus
   CommandWords
+  CrowdList
   DpsReset
   DpsSoundRows
   IpcFields
   JiggleSync
   PhoneButtons
+  PhonePoseBar
+  PickList
   PluginTip
   SharpFonts
   StateList

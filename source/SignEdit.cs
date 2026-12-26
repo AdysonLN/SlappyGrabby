@@ -124,7 +124,7 @@ public sealed partial class Plugin {
     /// <summary>(Each frame, before the clicks are looked at) the handles on your raised sign hands - and the drags on them.</summary>
     private void DrawSignGizmos() {
         signGizmoBusy = false;
-        var choice = phoneUp ? PhoneSignChoice() : characterSign;
+        var choice = phoneUp ? phoneFaces.Sign : characterSign;
         var editing = phoneUp ? !GameGui.GameUiHidden : signsWindow.IsOpen && duoState == null;
         if(!editing || SelfActor() is not { } me) { EndSignDrag(); return; }
         // (yours - and those of whoever's sign is open in the list of people around)

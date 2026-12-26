@@ -6,30 +6,30 @@ using Dalamud.Interface;
 
 namespace GrabbySlappy;
 
-// The lists of hand signs and faces on the phone - yours, and those of the people around: a search, an icon by each, your
-// saved faces first.
-public sealed partial class Plugin {
+/// <summary>The lists of hand signs and faces on the phone - yours, and those of the people around: a search, an icon by each, your
+/// saved faces first.</summary>
+internal sealed class PickList {
     private static readonly (string Name, Gesture First, Gesture Last)[] SignGroups = {
         ("One hand", Gesture.Wave, Gesture.MiddleFinger), ("Two hands", Gesture.Heart, Gesture.Prayer), ("Suggestive", Gesture.InAndOut, Gesture.LipV),
         ("Everyday", Gesture.Salute, Gesture.ThumbsDown), ("Expressive", Gesture.FingerHeart, Gesture.PinkyPromise), ("Poses", Gesture.CrossedArms, Gesture.CheekHook),
     };
 
-    private string pickSearch = string.Empty;
-    private bool pickEnter;             // (Enter in the search: the first one found)
-    private bool pickHeadingDue;        // (a group's name: only once there's one of it to show)
-    private string pickHeading = string.Empty;
+    private string search = string.Empty;
+    private bool enter;             // (Enter in the search: the first one found)
+    private bool headingDue;        // (a group's name: only once there's one of it to show)
+    private string heading = string.Empty;
 
-    internal static void PushPickStyle() {
+    internal static void PushStyle() {
         ImGui.PushStyleColor(ImGuiCol.PopupBg, new Vector4(.07f, .07f, .11f, .98f));
         ImGui.PushStyleColor(ImGuiCol.Header, new Vector4(.43f, .29f, .68f, 1));
         ImGui.PushStyleColor(ImGuiCol.HeaderHovered, new Vector4(.28f, .25f, .39f, 1));
         ImGui.PushStyleColor(ImGuiCol.HeaderActive, new Vector4(.36f, .24f, .56f, 1));
         ImGui.PushStyleColor(ImGuiCol.ChildBg, Vector4.Zero);
     }
-    internal static void PopPickStyle() => ImGui.PopStyleColor(5);
+    internal static void PopStyle() => ImGui.PopStyleColor(5);
 
     /// <summary>The next / last arrow at a list's end: one piece with its box.</summary>
-    internal static bool PickArrow(bool left, string id, float size) {
+    internal static bool Arrow(bool left, string id, float size) {
         var pressed = ImGui.InvisibleButton("##arrow" + id, new Vector2(size));
         var (min, max) = (ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
         var draw = ImGui.GetWindowDrawList();
@@ -43,7 +43,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A list's own box, shut - between its two arrows: the icon and name of what's picked. (True: it's open - EndCombo when done.)</summary>
-    internal static bool BeginPick(string id, FontAwesomeIcon icon, string name, float wide, bool lit) {
+    internal static bool Begin(string id, FontAwesomeIcon icon, string name, float wide, bool lit) {
         var glyph = icon.ToIconString();
         var px = ImGui.GetFontSize();
         var room = 1.35f * px;
@@ -67,7 +67,7 @@ public sealed partial class Plugin {
 
     /// <summary>Over the signs: how the one that's up is done. True: put its hand back where it was.</summary>
     internal static bool SignOptions(ref SignChoice sign, bool moved) {
-        var wide = PickWide;
+        var wide = Wide;
         var gap = ImGui.GetStyle().ItemSpacing.X;
         var tall = MathF.Ceiling(1.6f * ImGui.GetFontSize());
         ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, new Vector2(gap, (tall - ImGui.GetFontSize()) / 2));
@@ -85,23 +85,23 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The search over a list.</summary>
-    private void PickSearch(float wide) {
-        if(ImGui.IsWindowAppearing()) { pickSearch = string.Empty; ImGui.SetKeyboardFocusHere(); }
+    private void Search(float wide) {
+        if(ImGui.IsWindowAppearing()) { search = string.Empty; ImGui.SetKeyboardFocusHere(); }
         ImGui.SetNextItemWidth(wide);
-        pickEnter = ImGui.InputTextWithHint("##picksearch", "Search...", ref pickSearch, 64, ImGuiInputTextFlags.EnterReturnsTrue) && pickSearch.Trim().Length > 0;
-        pickHeadingDue = false;
+        enter = ImGui.InputTextWithHint("##picksearch", "Search...", ref search, 64, ImGuiInputTextFlags.EnterReturnsTrue) && search.Trim().Length > 0;
+        headingDue = false;
     }
 
-    private void PickHeading(string name) { pickHeading = name; pickHeadingDue = true; }
+    private void Heading(string name) { heading = name; headingDue = true; }
 
     /// <summary>A line of a list, if the search has it. True: picked.</summary>
-    private bool PickRow(string id, FontAwesomeIcon icon, string name, bool on, bool dev = false) {
-        var query = pickSearch.Trim();
+    private bool Row(string id, FontAwesomeIcon icon, string name, bool on, bool dev = false) {
+        var query = search.Trim();
         if(query.Length > 0 && !name.Contains(query, StringComparison.OrdinalIgnoreCase)) return false;
-        if(pickHeadingDue) {
-            pickHeadingDue = false;
+        if(headingDue) {
+            headingDue = false;
             ImGui.Spacing();
-            ImGui.TextDisabled(pickHeading);
+            ImGui.TextDisabled(heading);
         }
         var em = ImGui.GetFontSize();
         var tall = MathF.Ceiling(1.55f * em);
@@ -116,28 +116,28 @@ public sealed partial class Plugin {
         draw.AddText(at + new Vector2(em - size.X / 2, (tall - size.Y) / 2), colour, glyph);
         ImGui.PopFont();
         draw.AddText(at + new Vector2(2.15f * em, (tall - em) / 2), colour, name);
-        if(!pickEnter) return pressed;
-        pickEnter = false;
+        if(!enter) return pressed;
+        enter = false;
         return true;
     }
 
-    internal static bool BeginPickRows(float wide, float lines) => ImGui.BeginChild("##pickrows", new Vector2(wide, MathF.Min(lines * ImGui.GetFontSize(), .45f * ImGui.GetMainViewport().Size.Y)));
+    private static bool BeginRows(float wide, float lines) => ImGui.BeginChild("##pickrows", new Vector2(wide, MathF.Min(lines * ImGui.GetFontSize(), .45f * ImGui.GetMainViewport().Size.Y)));
 
-    private static float PickWide => MathF.Max(17 * ImGui.GetFontSize(), ImGui.GetContentRegionAvail().X);
+    internal static float Wide => MathF.Max(17 * ImGui.GetFontSize(), ImGui.GetContentRegionAvail().X);
 
     /// <summary>The signs (in an open popup), searched. Not null: the one picked - and the list shut.</summary>
-    private Gesture? PickSignList(Gesture now, Func<Gesture, bool> offered) {
-        var wide = PickWide;
-        PickSearch(wide);
+    internal Gesture? Signs(Gesture now, Func<Gesture, bool> offered) {
+        var wide = Wide;
+        Search(wide);
         Gesture? picked = null;
-        if(BeginPickRows(wide, 24)) {
-            if(PickRow("none", FontAwesomeIcon.Ban, "No sign", now == Gesture.None)) picked = Gesture.None;
+        if(BeginRows(wide, 24)) {
+            if(Row("none", FontAwesomeIcon.Ban, "No sign", now == Gesture.None)) picked = Gesture.None;
             foreach(var (name, first, last) in SignGroups) {
-                PickHeading(name);
+                Heading(name);
                 for(var kind = first; kind <= last; kind++)
-                    if(GestureNames[(int)kind].Length != 0 && offered(kind) && PickRow(((int)kind).ToString(), SignIcon(kind), GestureNames[(int)kind], kind == now, DevOnlySign(kind))) picked = kind;
+                    if(GestureNames[(int)kind].Length != 0 && offered(kind) && Row(((int)kind).ToString(), SignIcon(kind), GestureNames[(int)kind], kind == now, DevOnlySign(kind))) picked = kind;
             }
-            pickHeadingDue = false;
+            headingDue = false;
         }
         ImGui.EndChild();
         if(picked != null) ImGui.CloseCurrentPopup();
@@ -146,20 +146,20 @@ public sealed partial class Plugin {
 
     /// <summary>The faces (in an open popup), searched, the saved ones first. Not null: the one picked -
     /// the list stays open, to see it and to set it (FaceTuning).</summary>
-    private FacePick? PickFaceList(FacePick now, string none, bool everyday = false) {
-        var wide = PickWide;
-        PickSearch(wide);
+    internal FacePick? Faces(List<FacePick> picks, FacePick now, string none) {
+        var wide = Wide;
+        Search(wide);
         FacePick? picked = null;
-        if(BeginPickRows(wide, 18)) {
+        if(BeginRows(wide, 18)) {
             var group = -1;
             var line = 0;
-            foreach(var pick in FacePicks(everyday)) {
+            foreach(var pick in picks) {
                 var its = pick.Saved != null ? 3 : pick.Id == 0 ? -1 : FaceGroup(pick.Id);
-                if(its != group) PickHeading((group = its) switch { 3 => "Favorites", 2 => "Expressions", 1 => "Everyday", _ => "More expressions" });
+                if(its != group) Heading((group = its) switch { 3 => "Favorites", 2 => "Expressions", 1 => "Everyday", _ => "More expressions" });
                 var look = IdleLookFor(pick.Id);
-                if(PickRow("f" + line++, pick.Saved is { } fav ? FavoriteIcon(fav) : look?.Icon ?? FontAwesomeIcon.Meh, pick.Saved?.Name ?? look?.Style.Name ?? none, pick == now)) picked = pick;
+                if(Row("f" + line++, pick.Saved is { } fav ? FavoriteIcon(fav) : look?.Icon ?? FontAwesomeIcon.Meh, pick.Saved?.Name ?? look?.Style.Name ?? none, pick == now)) picked = pick;
             }
-            pickHeadingDue = false;
+            headingDue = false;
         }
         ImGui.EndChild();
         return picked;
@@ -167,11 +167,11 @@ public sealed partial class Plugin {
 
     /// <summary>Under the faces: how strong each part of it is, the tongue and the drool. True: something's been changed -
     /// Done: and let go of.</summary>
-    private bool FaceTuning(IdleFacePreset p, bool any, bool plain, out bool done, out bool pickSpot, out bool dropSpot, bool picking) {
+    internal static bool FaceTuning(IdleFacePreset p, bool any, bool plain, out bool done, out bool pickSpot, out bool dropSpot, bool picking) {
         var changed = false;
         var let = false;
         pickSpot = dropSpot = false;
-        var wide = PickWide;
+        var wide = Wide;
         var gap = ImGui.GetStyle().ItemSpacing.X;
         var em = ImGui.GetFontSize();
         var tall = MathF.Ceiling(1.6f * em);
@@ -239,33 +239,5 @@ public sealed partial class Plugin {
         ImGui.PopStyleColor(4);
         done = let;
         return changed;
-    }
-
-    /// <summary>...yours.</summary>
-    private void MyFaceTuning() {
-        var c = mainConfig;
-        var p = CaptureFace(string.Empty);
-        var who = SelfActor()?.Address ?? 0;
-        var any = IdleLookFor(c.IdleFace) != null || (c.IdleFaceCombine && IdleLookFor(c.IdleFaceMouth) != null);
-        if(FaceTuning(p, any, false, out var done, out var pick, out var drop, droolPick != null)) {
-            ApplyFace(p);
-            UnlinkPhoneFace();
-        }
-        if(drop) {
-            droolPick = null;
-            if(p.Tongue) c.FaceTongueRest = SettingsDefaults.FaceTongueRest; else c.FaceLipRest = SettingsDefaults.FaceLipRest;
-            done = true;
-        }
-        if(pick) PickDroolSpot(who, p.Tongue, null);
-        if(done) Save();
-    }
-
-    /// <summary>...someone else's in your shot.</summary>
-    private void CrowdFaceTuning(CrowdOne one) {
-        var had = one.Face;
-        var p = (had ?? new IdleFacePreset { Linked = true, Strength = SettingsDefaults.IdleFaceStrength }).Copy();
-        if(FaceTuning(p, had != null, one.Small, out _, out var pick, out var drop, droolPick != null) && had != null) one.Tune(p);
-        if(drop) { droolPick = null; one.DripFrom(p.Tongue, default); }
-        if(pick) PickDroolSpot(one.Who, p.Tongue, one);
     }
 }

@@ -465,7 +465,7 @@ public sealed partial class Plugin {
             // (your sign and your face too - unless they're set to be kept)
             if(!plugin.mainConfig.PreserveSign) plugin.LowerSign();
             if(!plugin.mainConfig.PreserveEmotion && (plugin.mainConfig.IdleFace != 0 || plugin.mainConfig.IdleFaceMouth != 0)) {
-                plugin.WearIdleFace(0);
+                plugin.wornFace.Wear(0);
                 plugin.mainConfig.IdleFaceMouth = 0;
                 plugin.Save();
             }

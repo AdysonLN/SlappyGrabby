@@ -80,7 +80,7 @@ public sealed partial class Plugin {
 
         protected override void DrawBody() {
             if(!config.Enabled) { ImGui.TextDisabled("Enable Slappy to select an expression."); return; }
-            if(plugin.phoneUp && plugin.DrawPhoneFaceChoice()) return;
+            if(plugin.phoneUp && plugin.phonePoses.FaceChoice()) return;
             changed = false;
             em = ImGui.GetFontSize();
             gap = ImGui.GetStyle().ItemSpacing.X;
@@ -116,7 +116,7 @@ public sealed partial class Plugin {
             if(plugin.facePose.Open) Moment();
             MeasureFooter(listTop, footerStart);
             if(changed) {
-                if(plugin.phoneUp) plugin.UnlinkPhoneFace();
+                if(plugin.phoneUp) plugin.phoneFaces.Unlink();
                 plugin.Save();
             }
         }
@@ -163,7 +163,7 @@ public sealed partial class Plugin {
                 if(existing >= 0) ImGui.TextDisabled("Replaces the favorite of that name.");
                 ImGui.BeginDisabled(name.Length == 0);
                 if((ImGui.Button(existing >= 0 ? "Replace" : "Save") || enter) && name.Length > 0) {
-                    var saved = plugin.CaptureFace(name);
+                    var saved = plugin.wornFace.Capture(name);
                     if(existing >= 0) favorites[existing] = saved; else favorites.Add(saved);
                     changed = true;
                     ImGui.CloseCurrentPopup();
@@ -216,8 +216,8 @@ public sealed partial class Plugin {
                 var fav = favorites[i];
                 ImGui.TableNextColumn();
                 ImGui.PushID("fav" + i);
-                if(PanelChoice(fav.Name, column, plugin.FavoriteWorn(fav), FavoriteIcon(fav))) {
-                    plugin.WearFavorite(fav);
+                if(PanelChoice(fav.Name, column, plugin.wornFace.Is(fav), FavoriteIcon(fav))) {
+                    plugin.wornFace.Wear(fav);
                     changed = true;
                 }
                 if(ImGui.IsItemHovered()) PluginTip.Show(fav.Name, Describe(fav), ("Apply", "LMB"), ("Delete", "RMB"));
@@ -275,12 +275,12 @@ public sealed partial class Plugin {
             var rightClicked = combine && ImGui.IsItemClicked(ImGuiMouseButton.Right);
             ImGui.PopID();
             if(rightClicked) {
-                var left = plugin.LeaveFavorite();
+                var left = plugin.wornFace.Leave();
                 Picking(() => config.IdleFaceMouth = (mouthOn && !left) || id == 0 ? 0 : id);
                 return true;
             }
             if(!clicked) return false;
-            plugin.LeaveFavorite();
+            plugin.wornFace.Leave();
             Picking(() => config.IdleFace = id == 0 || config.IdleFace == id ? 0 : id);
             return true;
         }
@@ -463,7 +463,7 @@ public sealed partial class Plugin {
         }
 
         private void Reset(bool clear) {
-            plugin.beforeFavorite = plugin.wornFavorite = null;
+            plugin.wornFace.Forget();
             if(clear) {
                 config.IdleFace = SettingsDefaults.IdleFace;
                 config.IdleFaceMouth = SettingsDefaults.IdleFaceMouth;

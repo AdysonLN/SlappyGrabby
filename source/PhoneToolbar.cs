@@ -108,7 +108,7 @@ public sealed partial class Plugin {
             ImGui.SameLine();
             PhoneCaseButton(height);
             ImGui.SameLine();
-            DrawPhonePoses(height, unit);
+            phonePoses.Draw(height);
             ImGui.EndDisabled();
             ImGui.PopStyleVar();
             if(ImGui.IsWindowHovered() && !ImGui.IsAnyItemHovered() && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left)) {
@@ -124,7 +124,9 @@ public sealed partial class Plugin {
         var top = phoneCam != 2 ? DrawPhoneZoom(bar, size, viewport, pad, height, at) : bar.Y;
         var zoomUnder = phoneCam != 2 && top >= bar.Y;
         var photo = DrawPhotoButton(bar, size, top, viewport, pad, height, zoomUnder);
-        DrawCrowdList(bar, size, top, viewport, pad, height, photo, zoomUnder);
+        var free = MathF.Min(top, photo);
+        if(phoneCam == 0) free = MathF.Min(free, aimNoteTop);
+        crowdList.Draw(crowdButtonAt, bar, size, free, viewport, pad, height, zoomUnder);
         ImGui.PopStyleColor(6);
         ImGui.PopStyleVar(5);
         if(phoneCam == 0) DrawAimNote(new Vector2(bar.X + pad, top));

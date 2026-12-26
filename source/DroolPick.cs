@@ -5,6 +5,17 @@ using Dalamud.Game.ClientState.Keys;
 
 namespace GrabbySlappy;
 
+/// <summary>What the phone's lists ask of picking the spot a face drools from.</summary>
+internal sealed class DroolPicking {
+    /// <summary>One's being picked.</summary>
+    internal required Func<bool> On { get; init; }
+    /// <summary>On their face, the tongue's or the lip's - someone's in your shot, or yours. Being picked already: given up.</summary>
+    internal required Action<nint, bool, CrowdOne?> Pick { get; init; }
+    internal required Action Drop { get; init; }
+    /// <summary>The phone's bar is up: it goes on with its list shut.</summary>
+    internal required Action Keep { get; init; }
+}
+
 public sealed partial class Plugin {
     internal const string TongueEnd = "j_f_bero_03";   // (the tongue's last bone)
 
@@ -208,6 +219,13 @@ public sealed partial class Plugin {
         }
         return true;
     }
+
+    private DroolPicking DroolForPhone() => new() {
+        On = () => droolPick != null,
+        Pick = PickDroolSpot,
+        Drop = () => droolPick = null,
+        Keep = () => { if(droolPick is { OnPhone: true }) droolPickShown = renderFrame; },
+    };
 
     private void PickDroolSpot(nint who, bool tongue, CrowdOne? one) {
         droolPick = droolPick != null || who == 0 ? null : new DroolPick { Actor = who, Tongue = tongue, Idle = true, One = one, OnPhone = true };

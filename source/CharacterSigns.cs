@@ -173,7 +173,7 @@ public sealed partial class Plugin {
     private void ApplyCharacterSigns(List<nint> recorded, float dt) {
         var self = SelfActor()?.Address ?? 0;
         var local = duoState;
-        var selected = phoneUp ? PhoneSignChoice() : characterSign;
+        var selected = phoneUp ? phoneFaces.Sign : characterSign;
         bool HoldingPhone(nint who, RemotePlayer? remote) => who == self ? phoneUp : remote?.PhoneUp == true;
         bool Busy(nint who, int side, RemotePlayer? remote) =>
             (who == self ? FightActive || hands[side] != null :

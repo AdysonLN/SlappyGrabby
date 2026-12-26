@@ -42,7 +42,7 @@ public sealed partial class Plugin {
     /// <summary>Added to your state: the sign you're making and where it's held.</summary>
     private string SignState() {
         if(!phoneUp || mySign == 0) {
-            var sign = phoneUp ? PhoneSignChoice() : characterSign;
+            var sign = phoneUp ? phoneFaces.Sign : characterSign;
             return config.Enabled && !FightActive && sign.Kind != Gesture.None && SelfActor() is { } me && SignAllowed(me.Address, sign.Kind)
                 ? CharacterSignState(sign) + SignEditState(sign) + PointState(sign) : string.Empty;
         }

@@ -259,11 +259,11 @@ public sealed partial class Plugin {
         }, () => QuickSignPress(kind)) { PressName = () => QuickSignUp == kind ? "Lower hands" : "Make the sign" };
 
     // (the phone out: its free hand's)
-    private Gesture QuickSignUp => (phoneUp ? phoneSign : characterSign).Kind;
+    private Gesture QuickSignUp => (phoneUp ? phoneFaces.Sign : characterSign).Kind;
 
     private void QuickSignPress(Gesture kind) {
         var next = QuickSignUp == kind ? Gesture.None : kind;
-        if(phoneUp) { PickPhoneSign(PhoneSignChoice(), next); return; }
+        if(phoneUp) { phoneFaces.Pick(next); return; }
         duoState = null;
         if(next != Gesture.Point) pickPoint = false;
         // (moved by hand: kept from one sign to another of its sort, as in their window)
@@ -276,7 +276,7 @@ public sealed partial class Plugin {
     // ---------------------------------------------------------------- faces
 
     private IEnumerable<QuickAction> QuickFaces() {
-        foreach(var pick in FacePicks()) {
+        foreach(var pick in wornFace.Picks()) {
             if(pick.Saved is { } fav) yield return QuickFavorite(fav);
             else if(IdleLookFor(pick.Id) is { } look) yield return QuickFace(pick.Id, look);
         }
@@ -297,7 +297,7 @@ public sealed partial class Plugin {
 
     private QuickAction QuickFace(int id, IdleLook look) {
         // (a favourite with the same expression in it: that's what's on, not this)
-        bool Worn() => !QuickFaceHidden && MyFacePick() == new FacePick(id);
+        bool Worn() => !QuickFaceHidden && wornFace.Pick() == new FacePick(id);
         return new QuickAction($"face:{id}", look.Style.Name, look.Icon, SettingsWindow.Violet, SettingsWindow.VioletLit,
             () => !mainConfig.Enabled ? QuickOff : new(Worn() ? QuickState.On : QuickState.Idle),
             () => {
@@ -310,21 +310,21 @@ public sealed partial class Plugin {
     private QuickAction QuickFavorite(IdleFacePreset fav) {
         // (by its name each time: saved over, it's another one; deleted, none)
         var name = fav.Name;
-        bool Worn() => !QuickFaceHidden && QuickFavoriteNamed(name) is { } one && FavoriteWorn(one);
+        bool Worn() => !QuickFaceHidden && QuickFavoriteNamed(name) is { } one && wornFace.Is(one);
         return new QuickAction("facefav:" + name, name, FavoriteIcon(fav), SettingsWindow.Violet, SettingsWindow.VioletLit,
             () => !mainConfig.Enabled ? QuickOff : QuickFavoriteNamed(name) == null ? new(QuickState.Unavailable, "That favorite was deleted.") : new(Worn() ? QuickState.On : QuickState.Idle),
             () => {
                 if(QuickFavoriteNamed(name) is not { } one) return;
                 if(!Worn()) { QuickWear(new(0, one)); return; }
                 // (on since before the plugin loaded: nothing kept to go back to, so what came with it goes with it)
-                if(beforeFavorite == null) { mainConfig.IdleFaceMouth = 0; mainConfig.IdleFaceTongue = mainConfig.IdleFaceDrool = false; }
+                if(!wornFace.GoesBack) { mainConfig.IdleFaceMouth = 0; mainConfig.IdleFaceTongue = mainConfig.IdleFaceDrool = false; }
                 QuickWear(new(0));
             }) { PressName = () => Worn() ? "Take off" : "Wear" };
     }
 
     private void QuickWear(FacePick pick) {
-        if(phoneUp) { WearPhoneFace(pick); return; }
-        if(pick.Saved is { } fav) WearFavorite(fav); else WearIdleFace(pick.Id);
+        if(phoneUp) { phoneFaces.Wear(pick); return; }
+        wornFace.Wear(pick);
         Save();
     }
 

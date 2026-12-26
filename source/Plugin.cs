@@ -105,6 +105,10 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly PhotoKey photoKey;
     private readonly PhoneCrowd phoneCrowd;
     private readonly CrowdLooks crowdLooks;
+    private readonly CrowdList crowdList;
+    private readonly WornFace wornFace;
+    private readonly PhoneFaces phoneFaces;
+    private readonly PhonePoseBar phonePoses;
     private readonly Leaning leaning;
     private readonly Tipsiness tipsiness;
     private readonly TipsyScreen tipsyScreen;
@@ -217,6 +221,10 @@ public sealed partial class Plugin : IDalamudPlugin {
                 Forget = who => phoneFace.Remove(who),
             });
         }
+        var (lists, drool) = (new PickList(), DroolForPhone());
+        wornFace = new WornFace(mainConfig, Save, drool.Drop);
+        phoneFaces = new PhoneFaces(mainConfig, wornFace, heldFaces, SignShown, Save, () => { EndSignDrag(); mySign = 0; });
+        crowdList = new CrowdList(mainConfig, phoneCrowd, wornFace, lists, drool, SignShown, Save, EndSignDrag);
         var penumbra = new ActorPenumbra();
         actorAnimations = new ActorAnimations(actors, penumbra);
         actorLooks = new ActorLooks(actors, actorAnimations, penumbra, ownObjects, () => clock.Elapsed.TotalSeconds, ActorsChanged);
@@ -327,6 +335,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         windows.AddWindow(dangleWindow);
         idleFaceWindow = new IdleFaceWindow(this);
         windows.AddWindow(idleFaceWindow);
+        phonePoses = new PhonePoseBar(mainConfig, phoneFaces, wornFace, heldFaces, lists, drool, idleFaceWindow, kind => ResetSignEdit(kind, phone: true), Save);
         signsWindow = new SignsWindow(this);
         windows.AddWindow(signsWindow);
         characterStatus = new CharacterStatus(mainConfig, remotes, RemoteFor, HiddenForClone);

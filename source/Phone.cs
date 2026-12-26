@@ -84,10 +84,8 @@ public sealed partial class Plugin {
         FreePhoneHand();
         phoneUp = true;
         phoneCam = 0;
-        KeepFaceForPhone();
-        // (a sign already up that one hand can make: made with the phone's free hand, as it was)
-        if(characterSign is { Kind: not Gesture.None, Duo: null } raised && PhoneGesture(raised.Kind) && SignShown(raised.Kind))
-            phoneSign = phoneSign with { Kind = raised.Kind, Animate = raised.Animate, Face = raised.Face, Tongue = raised.Tongue };
+        wornFace.KeepForPhone();
+        phoneFaces.TakeUp(characterSign);   // (made with the phone's free hand, as it was)
         Log.Information("[phone] out");
     }
 
@@ -114,13 +112,12 @@ public sealed partial class Plugin {
     internal void PutPhoneAway() {
         if(!phoneUp) return;
         EndSignDrag();
-        phoneVanilla = false;
         if(selfieStickDirty) { selfieStickDirty = false; Save(); }
-        phoneSign = new();
+        phoneFaces.Forget();
         phoneUp = false;
         phoneMouse.KeepRight(false);
         phoneCollision.Off();
-        RestoreFaceAfterPhone();
+        wornFace.PutBack();
         phoneStickHeld = phoneBarMoving = false;
         phoneStick = default;
         phoneBarPress = phoneBarDrag = null;
