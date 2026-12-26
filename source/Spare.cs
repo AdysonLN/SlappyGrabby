@@ -23,10 +23,12 @@ internal static class Spare {
     internal static Lent<Dictionary<TKey, T>> Map<TKey, T>(out Dictionary<TKey, T> map) where TKey : notnull => new(map = Pool<Dictionary<TKey, T>>.Take() ?? new(), static m => m.Clear());
 
     /// <summary>A map of lists, each lent with it: <see cref="Under"/> gives the one a key has.</summary>
-    internal static Lent<Dictionary<TKey, List<T>>> Lists<TKey, T>(out Dictionary<TKey, List<T>> map) where TKey : notnull => new(map = Pool<Dictionary<TKey, List<T>>>.Take() ?? new(), static m => {
-        foreach(var list in m.Values) { list.Clear(); Pool<List<T>>.Back(list); }
-        m.Clear();
-    });
+    internal static Lent<Dictionary<TKey, List<T>>> Lists<TKey, T>(out Dictionary<TKey, List<T>> map) where TKey : notnull => new(map = Pool<Dictionary<TKey, List<T>>>.Take() ?? new(), static m => Empty(m));
+    /// <summary>...one that's somebody's own: its lists given back, to be filled anew.</summary>
+    internal static void Empty<TKey, T>(Dictionary<TKey, List<T>> map) where TKey : notnull {
+        foreach(var list in map.Values) { list.Clear(); Pool<List<T>>.Back(list); }
+        map.Clear();
+    }
     internal static List<T> Under<TKey, T>(Dictionary<TKey, List<T>> lists, TKey key) where TKey : notnull =>
         lists.TryGetValue(key, out var list) ? list : lists[key] = Pool<List<T>>.Take() ?? new();
 

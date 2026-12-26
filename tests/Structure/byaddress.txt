@@ -2,6 +2,10 @@
 # Under each reason the fields it's for. A new field belongs here only when dropping the entry isn't enough, or comes too early.
 
 filled anew each frame, or each time it's worked out:
+  KeptDrawing.bodyNear
+  KeptDrawing.bodyLooks
+  KeptDrawing.held
+  KeptDrawing.perBody
   Plugin.stepAlive
   Presence.copies
   Plugin.carryPosed
