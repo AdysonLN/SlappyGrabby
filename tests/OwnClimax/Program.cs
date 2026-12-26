@@ -64,8 +64,9 @@ internal static class Program {
     private static bool Runs(Headless h, IPlayerCharacter who) => ((IDictionary)h.Get("soloRuns")!).Contains(who.Address);
 
     private static void Paced(Headless h, List<string> wrong, params IPlayerCharacter[] who) {
-        h.Call("UpdateDpsSpeed");
-        var paced = (nint[])h.Get("animPacing")!;
+        var asked = h.Call("SequencedActors");
+        h.Call("dpsSpeeds.Update", h.Settings, asked, h.Get("seqSpeeds"), false);
+        var paced = (nint[])h.Get("dpsSpeeds.pacing")!;
         Is(wrong, "how many paced", paced.Length, who.Length);
         foreach(var actor in who) if(!paced.Contains(actor.Address)) wrong.Add($"missing from the sequence: slot {actor.ObjectIndex}");
     }
@@ -84,7 +85,7 @@ internal static class Program {
             Headless.Answer("ITargetManager.Target", _ => Pal);
             try {
                 h.Call("TimelineSync");
-                Is(wrong, "started together", ((IEnumerable<(nint, nint)>)h.Get("animSyncs")!).Single(), (Pal.Address, Third.Address));
+                Is(wrong, "started together", ((IEnumerable<(nint, nint)>)h.Get("lineUps.syncs")!).Single(), (Pal.Address, Third.Address));
                 Dps(h, (Third, Pal), (Me, Third));
                 h.Call("SequenceStart", (nint)0, false);
                 Paced(h, wrong, Pal, Third, Me);
@@ -95,7 +96,7 @@ internal static class Program {
             Dps(h, (Me, Pal));
             h.TestCopy = Third.Address;
             h.Call("TimelineSync");
-            Is(wrong, "started together", ((IEnumerable<(nint, nint)>)h.Get("animSyncs")!).Single(), (Me.Address, Third.Address));
+            Is(wrong, "started together", ((IEnumerable<(nint, nint)>)h.Get("lineUps.syncs")!).Single(), (Me.Address, Third.Address));
             h.Call("SequenceStart", (nint)0, false);
             Paced(h, wrong, Me, Pal, Third);
             h["timelineWithPartner"] = false;
