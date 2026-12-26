@@ -2399,12 +2399,15 @@ public sealed partial class Plugin {
                 starts[index] = start;
             }
         }
-        // (one hand's slap, nothing else on the body: that turns a little with it - SlapSwing.cs)
+        // (one hand's slap, nothing else on the body: that turns a little with it - SlapSwing.cs. The other hand sets off meanwhile: the
+        // turn's still that slap's, till it hits - dropped there and then, the chest snapped back)
         var slapTurns = -1;
-        if(!preview && !afterKiss && crouchedNow == null && (hands[0] == null) != (hands[1] == null)) {
-            var one = hands[0] != null ? 0 : 1;
-            if(hands[one] is { Slap: true, SlapHit: false } slapping && slapping.Actor != actor && UpperBodyFree(actor, body, pose, one)) { slapTurns = one; StartUpperBody(actor, body, pose, starts); }
-        }
+        if(!preview && !afterKiss && crouchedNow == null)
+            for(var one = 0; one < 2 && slapTurns < 0; one++)
+                if(hands[one] is { Slap: true, SlapHit: false } slapping && (hands[1 - one] == null || slapping.Swing?.Turned > 0) && slapping.Actor != actor && UpperBodyFree(actor, body, pose, one)) {
+                    slapTurns = one;
+                    StartUpperBody(actor, body, pose, starts);
+                }
         // (a grab too low or too far for the arms: the legs first - stepped in, crouched, down on the knees, as for a kiss: KissLegs.cs)
         // (someone targeted: the game has the head on them - noted before the body's turned, leant or bent to the reach)
         var headLook = legs ? HeadLookWeight(actor, dt) : 0f;
@@ -2452,7 +2455,8 @@ public sealed partial class Plugin {
         PhaseEnd(ref phase);
         // (a hand on its owner's other arm, that arm holding something too: the held arm is posed first - the hand lands on
         // it where it is this frame. Posed after, the hand went to where the arm would be with nothing in it)
-        var leftLast = hands[0] is { Releasing: false } onArm && hands[1] != null && onArm.Actor == actor && ZoneDef.All[onArm.Zone].Kind == ZoneKind.Skin &&
+        // (and a slap the body turns with before the other hand: that one's put where it goes from the shoulder as turned)
+        var leftLast = slapTurns == 1 || hands[0] is { Releasing: false } onArm && hands[1] != null && onArm.Actor == actor && ZoneDef.All[onArm.Zone].Kind == ZoneKind.Skin &&
             onArm.ClickedCloud is { } armCloud && onArm.ClickedVertex >= 0 && onArm.ClickedVertex < armCloud.Vertices.Count &&
             ArmOrHandSide(armCloud.Vertices[onArm.ClickedVertex].PartBone) == 1;
         if(!preview) foreach(var one in hands) if(one != null) EaseElbow(one, dt, renderFrame);
@@ -3604,7 +3608,20 @@ public sealed partial class Plugin {
                 // (the arm's on the spot: each joint swung back from there, the body a little with it)
                 var heading = Read(pose, BoneIndex(body, pose, "j_sebo_c"), out _, out var chestIs) ? Quaternion.Normalize(chestIs * Quaternion.Inverse(RestTurn(pose, BoneIndex(body, pose, "j_sebo_c")))) : Quaternion.Identity;
                 var away = SwingSlap(body, pose, side, hold, swinging, -palmFace, heading, rootScale.Y, touched);
-                if(slapTurns == side && away > 1e-4f) TurnUpperBody(actor, body, pose, heading, new Vector3(-away * w, 0, 0), side == 0 ? 1 : -1, starts, touched);
+                var turns = slapTurns == side;
+                var turned = swinging.Turn(turns ? away * w : 0, turns && hands[1 - side] == null);
+                if(turned > 1e-4f) {
+                    TurnUpperBody(actor, body, pose, heading, new Vector3(-turned, 0, 0), side == 0 ? 1 : -1, starts, touched);
+                    // (the other arm's gone with it: what that hand blends in from / out to)
+                    if(hands[1 - side] != null) {
+                        if(ReferenceEquals(blendFrom, starts)) {
+                            blendFrom = SpareStarts();
+                            foreach(var (index, start) in starts) blendFrom[index] = start;
+                        }
+                        foreach(var index in Subtree(body, pose, ArmTop(body, pose, 1 - side, BoneIndex(body, pose, Sided.Bone("j_ude_a_", SideName[1 - side])))))
+                            if(BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate) is var bone && bone != null) blendFrom[index] = *bone;
+                    }
+                }
                 if(!hold.SlapHit && SlapFrom(body, pose, swinging) is { } armWas) blendsFrom = armWas;
             }
             if(w < 0.999f) BlendArm(pose, Subtree(body, pose, ArmTop(body, pose, side, upper)), blendsFrom, touched, w);
@@ -3667,10 +3684,13 @@ public sealed partial class Plugin {
         if(!handsPosedNow.TryGetValue(actor, out var posedNow)) handsPosedNow[actor] = posedNow = new HashSet<int>();
         if(slapTurns < 0) posedNow.UnionWith(touched);
         else {
-            // (the body only turned under it: whatever else is posed on it goes on from there)
+            // (the body only turned under it: whatever else is posed on it goes on from there. The other arm: only if its hand's doing something)
             NoteLowered(actor, touched);
-            var slapUpper = BoneIndex(body, pose, Sided.Bone("j_ude_a_", SideName[slapTurns]));
-            if(slapUpper >= 0) foreach(var index in Subtree(body, pose, ArmTop(body, pose, slapTurns, slapUpper))) if(touched.Contains(index)) posedNow.Add(index);
+            for(var side = 0; side < 2; side++) {
+                if(side != slapTurns && hands[side] is not { Weight: > 0 }) continue;
+                var slapUpper = BoneIndex(body, pose, Sided.Bone("j_ude_a_", SideName[side]));
+                if(slapUpper >= 0) foreach(var index in Subtree(body, pose, ArmTop(body, pose, side, slapUpper))) if(touched.Contains(index)) posedNow.Add(index);
+            }
         }
         HandBack(starts);
         HandBack(touched);

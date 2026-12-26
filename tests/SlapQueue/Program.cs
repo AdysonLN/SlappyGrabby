@@ -39,6 +39,7 @@ internal static class Program {
         Dropped();
         Rolled();
         Arms();
+        Chest();
         Console.WriteLine(failed == 0 ? "all right" : $"{failed} failed");
         return failed;
     }
@@ -237,6 +238,44 @@ internal static class Program {
         Check("the other hand slaps, this one's grab goes on", Slaps == 1 && h.Get("press") == grab, Slaps);
         Click(Left, On(other), 1.25);
         Check("...with that hand's own wait, not this one's", Slaps == 2, Slaps);
+    }
+
+    // ---- how far the body turns with a slap (SlapSwing.cs), at 60 frames a second
+
+    /// <summary>One hand's slap, the other hand there from <paramref name="from"/> to <paramref name="to"/> (s): the body's turn each frame (degrees), the
+    /// last one the hit's. <paramref name="dropped"/>: as it was, the turn there only while the other hand isn't.</summary>
+    private static float[] Turns(double from, double to, bool dropped = false) {
+        var of = Headless.Dll.GetType("GrabbySlappy.Plugin+SlapSwing", true)!;
+        var kind = Headless.Field(Headless.PluginType, "SlapNormal")!.GetValue(null)!;
+        var takes = (float)kind.GetType().GetProperty("Takes")!.GetValue(kind)!;
+        var swing = Activator.CreateInstance(of)!;
+        of.GetField("Kind")!.SetValue(swing, kind);
+        var all = new System.Collections.Generic.List<float> { 0 };
+        for(var t = 1 / 60f; ; t += 1 / 60f) {
+            var hit = t >= takes;
+            var before = of.GetMethod("Before")!.Invoke(swing, [takes - t])!;
+            var by = hit ? 0 : (float)before.GetType().GetField("Item5")!.GetValue(before)! * (float)of.GetMethod("WeightBefore")!.Invoke(swing, [t])!;
+            var alone = t < from || t >= to;
+            all.Add((dropped ? alone ? by : 0 : (float)of.GetMethod("Turn")!.Invoke(swing, [by, alone])!) * 180 / MathF.PI);
+            if(hit) return all.ToArray();
+        }
+    }
+
+    private static void Chest() {
+        static float Step(float[] turns) => turns.Zip(turns.Skip(1), (a, b) => MathF.Abs(b - a)).Max();
+        var one = Turns(9, 9);
+        var (most, step) = (one.Max(), Step(one));
+        Check("one hand's slap: the chest 4 to 6 degrees round, back by the hit", most is > 4 and < 6 && one[^1] == 0 && one.SequenceEqual(Turns(9, 9, dropped: true)), most);
+        Check("...no more than 1 degree a frame", step < 1, step);
+        foreach(var at in new[] { .10, .17, .25, .33 }) {
+            var two = Turns(at, 9);
+            var had = one[(int)Math.Ceiling(at * 60 - .001) - 1];
+            Check($"the other hand sets off {at:0.00} s after: no step larger than one hand's own", Step(two) <= step + 1e-3f, Step(two));
+            Check("...no further round than it was, back by the hit", two.Skip((int)(at * 60) + 1).Max() <= had + 1e-3f && two[^1] == 0, had);
+        }
+        Check("(dropped at once, as it was: over 3 degrees in a frame)", Step(Turns(.17, 9, dropped: true)) > 3 && Step(Turns(.25, 9, dropped: true)) > 3);
+        Check("both at once: it stays", Turns(0, 9).All(t => t == 0));
+        Check("the other hand there before, gone halfway: no turn from nowhere", Turns(0, .2).All(t => t == 0) && Step(Turns(0, .2, dropped: true)) > 3);
     }
 
     /// <summary>Both ways of picking go by this.</summary>

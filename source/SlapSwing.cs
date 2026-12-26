@@ -34,6 +34,8 @@ public sealed partial class Plugin {
         // (as the arm was last drawn, against the chest: another slap before it's home sets off from there)
         public Dictionary<int, (Vector3 At, Quaternion Turn, hkQsTransformf Was)>? From, Posed;
         public int PosedFrame = -100;
+        public float Turned { get; private set; }              // (the body with it, as last drawn: radians)
+        private float turnMost = float.MaxValue;
 
         /// <summary>Never twice the same: by the slap's own number, so a pair sees the same one.</summary>
         public static SlapSwing For(SlapKind kind, int id, bool again) {
@@ -80,6 +82,13 @@ public sealed partial class Plugin {
             var back = wrist * t * MathF.Exp(-(t / .064f) * (t / .064f));
             back = way * free * MathF.Tanh(MathF.Abs(back) / free);
             return (back, bend, up, round * 1.25f * (1 - MathF.Exp(-(t / .08f) * (t / .08f))), Kind.Turn * D * SmoothStep(Math.Clamp(t / .20f, 0, 1)));
+        }
+
+        /// <summary>How far the body goes with it this frame, of the <paramref name="by"/> it would with that hand alone. The other hand there too: no
+        /// further than it is by then, and back as the swing takes it - gone by the hit, never at once. Nor does it begin once that hand's gone again.</summary>
+        public float Turn(float by, bool alone) {
+            if(!alone) turnMost = MathF.Min(turnMost, Turned);
+            return Turned = MathF.Min(by, turnMost);
         }
 
         /// <summary>So long after it: the wrist kicked back, the hand off the skin (metres).</summary>
