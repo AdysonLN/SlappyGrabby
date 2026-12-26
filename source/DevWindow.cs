@@ -510,22 +510,22 @@ public sealed partial class Plugin {
             ImGui.Spacing();
             ImGui.Separator();
             ImGui.TextUnformatted("Test copy of you (your screen only)");
-            if(plugin.testClone == 0) {
-                if(ImGui.Button("Make a copy of me##testclone")) plugin.SpawnTestClone();
+            if(plugin.copyForTests.Address == 0) {
+                if(ImGui.Button("Make a copy of me##testclone")) plugin.copyForTests.SpawnTestClone();
                 if(ImGui.IsItemHovered()) PluginTip.Text("An NPC copy of you - your look and your mods - to grab, hold hands with, leash or film.\nNothing's sent: only you see it.");
             } else {
-                if(ImGui.Button("Remove the copy##testclone")) plugin.RemoveTestClone();
+                if(ImGui.Button("Remove the copy##testclone")) plugin.copyForTests.RemoveTestClone();
                 ImGui.SameLine();
-                if(ImGui.Button("Put it here again##testclone")) plugin.PlaceTestClone();
+                if(ImGui.Button("Put it here again##testclone")) plugin.copyForTests.PlaceTestClone();
             }
-            var (spot, distance, _) = plugin.TestClonePlacement;
+            var (spot, distance, _) = plugin.copyForTests.TestClonePlacement;
             ImGui.SetNextItemWidth(Width);
-            if(ImGui.Combo("Where##testclone", ref spot, TestCloneSpots, TestCloneSpots.Length)) plugin.PlaceTestClone(spot, distance);
+            if(ImGui.Combo("Where##testclone", ref spot, TestCopy.TestCloneSpots, TestCopy.TestCloneSpots.Length)) plugin.copyForTests.PlaceTestClone(spot, distance);
             ImGui.SetNextItemWidth(Width);
-            if(ImGui.SliderFloat("How far (m)##testclone", ref distance, 0.2f, 3f, "%.2f")) plugin.PlaceTestClone(spot, distance);
-            if(plugin.testClone != 0) {
+            if(ImGui.SliderFloat("How far (m)##testclone", ref distance, 0.2f, 3f, "%.2f")) plugin.copyForTests.PlaceTestClone(spot, distance);
+            if(plugin.copyForTests.Address != 0) {
                 // (moved and turned on top of where it's put - drag, or Ctrl+click to type)
-                var (offset, turn) = plugin.TestCloneAdjustment;
+                var (offset, turn) = plugin.copyForTests.TestCloneAdjustment;
                 ImGui.SetNextItemWidth(Width * 0.32f); ImGui.DragFloat("##tcx", ref offset.X, 0.1f, 0f, 0f, "left %.1f cm"); ImGui.SameLine();
                 ImGui.SetNextItemWidth(Width * 0.32f); ImGui.DragFloat("##tcy", ref offset.Y, 0.1f, 0f, 0f, "up %.1f cm"); ImGui.SameLine();
                 ImGui.SetNextItemWidth(Width * 0.32f); ImGui.DragFloat("Move##tcz", ref offset.Z, 0.1f, 0f, 0f, "fwd %.1f cm");
@@ -533,19 +533,19 @@ public sealed partial class Plugin {
                 ImGui.SetNextItemWidth(Width * 0.32f); ImGui.DragFloat("##tcry", ref turn.Y, 0.2f, -180f, 180f, "turn %.1f\u00b0"); ImGui.SameLine();
                 ImGui.SetNextItemWidth(Width * 0.32f); ImGui.DragFloat("Rotate##tcrz", ref turn.Z, 0.2f, -180f, 180f, "roll %.1f\u00b0");
                 if(ImGui.Button("Reset move / rotate##testclone")) offset = turn = Vector3.Zero;
-                if((offset, turn) != plugin.TestCloneAdjustment) plugin.AdjustTestClone(offset, turn);
-                if(ImGui.Button("Lock into my animation##testclone")) plugin.LockTestCloneAnim();
+                if((offset, turn) != plugin.copyForTests.TestCloneAdjustment) plugin.copyForTests.AdjustTestClone(offset, turn);
+                if(ImGui.Button("Lock into my animation##testclone")) plugin.copyForTests.LockTestCloneAnim();
                 if(ImGui.IsItemHovered()) PluginTip.Text("It does what you're doing now, and stays in it");
-                if(plugin.TestCloneLocked) { ImGui.SameLine(); if(ImGui.Button("Let it go##testcloneanim")) plugin.FreeTestCloneAnim(); }
-                var frozen = plugin.testCloneFrozen;
-                if(UiToggle("Freeze its animation##testclonefreeze", ref frozen)) plugin.SetTestCloneFrozen(frozen);
-                if(plugin.fightSparring is not { Fighting: true, IsCopy: true }) { if(ImGui.Button("Fight the copy##testclone")) plugin.FightSpar(plugin.testClone); }
+                if(plugin.copyForTests.TestCloneLocked) { ImGui.SameLine(); if(ImGui.Button("Let it go##testcloneanim")) plugin.copyForTests.FreeTestCloneAnim(); }
+                var frozen = plugin.copyForTests.testCloneFrozen;
+                if(UiToggle("Freeze its animation##testclonefreeze", ref frozen)) plugin.copyForTests.SetTestCloneFrozen(frozen);
+                if(plugin.fightSparring is not { Fighting: true, IsCopy: true }) { if(ImGui.Button("Fight the copy##testclone")) plugin.FightSpar(plugin.copyForTests.Address); }
                 else if(ImGui.Button("Stop the fight##testclone")) plugin.FightCommand("leave");
                 ImGui.SameLine();
                 UiToggle("It hits back##testclone", ref plugin.fightSparring.HitsBack);
                 if(ImGui.IsItemHovered()) PluginTip.Text("The copy swings at you now and then (and blocks) - so being hit, staggered and knocked out can be tried.\nAlso: /slappy fight with the copy targeted.");
             }
-            if(plugin.testCloneNote.Length > 0) ImGui.TextDisabled(plugin.testCloneNote);
+            if(plugin.copyForTests.testCloneNote.Length > 0) ImGui.TextDisabled(plugin.copyForTests.testCloneNote);
             return changed;
         }
 

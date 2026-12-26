@@ -9,7 +9,12 @@ namespace GrabbySlappy;
 // leave it. A buzz (back the way it came, frame after frame) or a jump (a frame's move far off the one before) is logged
 // with the frames round it written out: the head after each part of the bone update ("=" where a part didn't move it),
 // the root, and the oral's own state - which part moves it, and what it was going after.
-public sealed partial class Plugin {
+internal sealed class HeadWatch(Scene scene, Crouching crouching, WatchPeople people, WatchPoses poses, HeadWatch.Oral oral, Func<nint, bool> seated) {
+    /// <param name="Metres">How long a shaft is now (m), eased. MetresRaw: as measured.</param>
+    /// <param name="Lips">Where someone's lips are this frame (their own space): as they're gone to, and as read.</param>
+    internal sealed record Oral(IReadOnlyDictionary<(nint From, nint On), OralRun> Runs, Func<nint, float?> Metres, Func<nint, float?> MetresRaw,
+        Func<nint, (Vector3 Local, Vector3 Raw)?> Lips, Func<nint, (float Open, float Wants, float In)?> Mouth);
+
     private sealed class HeadTrack {
         public Vector3 Last, Move;        // (the head, world: as left last frame, and its move then)
         public Vector3 Head;              // (this frame's so far, model space)
@@ -33,11 +38,11 @@ public sealed partial class Plugin {
     private const float HeadBuzzMove = 0.0005f, HeadJump = 0.012f, HeadJumpAccel = 40f;
 
     /// <summary>(Debug logging on) the watched heads after a part of the bone update: written down - "=" where it didn't move.</summary>
-    private unsafe void HeadTrace(string stage) {
+    internal unsafe void HeadTrace(string stage) {
         if(!LoggingOn) return;
         if(stage == "start") {
             headWatched.Clear();
-            foreach(var (key, run) in oralRuns)
+            foreach(var (key, run) in oral.Runs)
                 if((run.Weight > 0f || run.Frame >= renderFrame - 2) && !headWatched.Contains(key.On)) headWatched.Add(key.On);
         }
         if(headWatched.Count == 0) return;
@@ -63,7 +68,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(Debug logging on) end of the bone update: each watched head's move this frame - a buzz or a jump logged.</summary>
-    private void HeadWatchEnd() {
+    internal void HeadWatchEnd() {
         if(!LoggingOn) { headTracks.Clear(); headWatched.Clear(); return; }
         var (frozen, frozenAfter) = FrozenStarts;
         var now = clock.Elapsed.TotalSeconds;
@@ -103,7 +108,7 @@ public sealed partial class Plugin {
                 track.Line.Clear();
                 if(what != null && (DateTime.UtcNow - track.SaidAt).TotalSeconds >= 1) {
                     track.SaidAt = DateTime.UtcNow;
-                    Log.Warning($"[head] {new OurText(what)} - {Who(actor)}, posed by: {HeadPosedBy(actor)}");
+                    Log.Warning($"[head] {new OurText(what)} - {people.Who(actor)}, posed by: {HeadPosedBy(actor)}");
                     foreach(var before in track.Recent) Log.Warning($"[head]   {before}");
                     track.Recent.Clear();
                     Log.Warning($"[head] > {line}");
@@ -122,7 +127,7 @@ public sealed partial class Plugin {
         foreach(var actor in new List<nint>(headTracks.Keys)) {
             var track = headTracks[actor];
             if(track.Buzzes + track.Jumps > 0)
-                Log.Warning($"[head] the last 3 s on {Who(actor)}: {track.Buzzes} buzzes, {track.Jumps} jumps (the worst {track.Worst * 1000f:0.0} mm off) in {track.Frames} frames");
+                Log.Warning($"[head] the last 3 s on {people.Who(actor)}: {track.Buzzes} buzzes, {track.Jumps} jumps (the worst {track.Worst * 1000f:0.0} mm off) in {track.Frames} frames");
             track.Frames = track.Buzzes = track.Jumps = 0;
             track.Worst = 0f;
             if(!headWatched.Contains(actor)) headTracks.Remove(actor);
@@ -131,9 +136,9 @@ public sealed partial class Plugin {
 
     private string HeadOralState(nint actor, Vector3 rootAt) {
         var said = new StringBuilder();
-        foreach(var (key, run) in oralRuns) {
+        foreach(var (key, run) in oral.Runs) {
             if(key.On != actor) continue;
-            said.Append(FormattableString.Invariant($"{(run.Lick ? run.Rim ? "rim" : "lick" : "bob")} of {NameOf(key.From)}: w {run.Weight:0.00} phase {run.Phase:0.00}"));
+            said.Append(FormattableString.Invariant($"{(run.Lick ? run.Rim ? "rim" : "lick" : "bob")} of {people.NameOf(key.From)}: w {run.Weight:0.00} phase {run.Phase:0.00}"));
             if(run.Frame != renderFrame) said.Append(" (not going)");
             if(run.Kneel) said.Append(" knelt");
             if(MathF.Abs(run.Pace - 1f) > 0.005f) said.Append(FormattableString.Invariant($" pace {run.Pace:0.00}"));
@@ -143,11 +148,11 @@ public sealed partial class Plugin {
             said.Append(" goal ").Append(Mm(run.Goal - rootAt));
             if(!run.Lick) said.Append(" base ").Append(Mm(run.Base - rootAt)).Append(" entry ").Append(Mm(run.Entry - rootAt))
                 .Append(FormattableString.Invariant($" fix {run.DepthFix * 1000f:0.0} settled {run.Settled:0.0}"))
-                .Append(FormattableString.Invariant($" shaft {(dpsBender.Metres(key.From, out var eased) ? eased * 1000f : -1f):0.0} (measured {(dpsBender.MetresRaw(key.From, out var raw) ? raw * 1000f : -1f):0.0})"));
+                .Append(FormattableString.Invariant($" shaft {(oral.Metres(key.From) is { } eased ? eased * 1000f : -1f):0.0} (measured {(oral.MetresRaw(key.From) is { } raw ? raw * 1000f : -1f):0.0})"));
             said.Append("; ");
         }
-        if(leaning.LipsNow(actor) is { } lips) said.Append("lips ").Append(Mm(lips.Local)).Append(" (read ").Append(Mm(lips.Raw)).Append("); ");
-        if(openMouths.Now(actor) is { } m) said.Append(FormattableString.Invariant($"mouth open {m.Open:0.00} (wants {m.Wants:0.00}), in {m.In * 100f:0.0} cm; "));
+        if(oral.Lips(actor) is { } lips) said.Append("lips ").Append(Mm(lips.Local)).Append(" (read ").Append(Mm(lips.Raw)).Append("); ");
+        if(oral.Mouth(actor) is { } m) said.Append(FormattableString.Invariant($"mouth open {m.Open:0.00} (wants {m.Wants:0.00}), in {m.In * 100f:0.0} cm; "));
         if(scene.Stances.Of(actor) is { } stance) said.Append(FormattableString.Invariant($"legs w {stance.W:0.00} knelt {stance.KneelShown:0.00}; "));
         said.Append(FormattableString.Invariant($"crouch {crouching.Level(actor):0.00}"));
         return said.ToString();
@@ -156,9 +161,9 @@ public sealed partial class Plugin {
     private string HeadPosedBy(nint actor) {
         var dps = 0;
         foreach(var d in scene.Dps) if(d.From == actor || d.On == actor) dps++;
-        return ((scene.Posed.Has(actor) ? "hands " : "") + (kissWeight.ContainsKey(actor) ? "kissing " : "") + (scene.Stances.Has(actor) ? "legs-stance " : "") +
-            (carryWeight.ContainsKey(actor) ? "carrying " : "") + (carryPosed.Contains(actor) ? "carried " : "") + (crouching.Level(actor) > 0.001f ? "crouch-key " : "") +
-            (phoneWeight.ContainsKey(actor) ? "phone " : "") + (Seated(actor) ? "sat " : "") + (BodyFor(actor).LocalDelta != null ? "C+ " : "") +
+        return ((scene.Posed.Has(actor) ? "hands " : "") + (poses.Kiss.ContainsKey(actor) ? "kissing " : "") + (scene.Stances.Has(actor) ? "legs-stance " : "") +
+            (poses.Carry.ContainsKey(actor) ? "carrying " : "") + (poses.Carried.Contains(actor) ? "carried " : "") + (crouching.Level(actor) > 0.001f ? "crouch-key " : "") +
+            (poses.Phone.ContainsKey(actor) ? "phone " : "") + (seated(actor) ? "sat " : "") + (BodyFor(actor).LocalDelta != null ? "C+ " : "") +
             (dps > 0 ? $"dps x{dps} " : "")).Trim();
     }
 }

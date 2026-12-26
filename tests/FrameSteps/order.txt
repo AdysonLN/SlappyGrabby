@@ -16,20 +16,20 @@ Bones | emote record | emoteRecorder.EmoteRecordFrame
 Bones | timeline record | TimelineRecordFrame
 Bones | face record | faceRecorder.FaceRecordFrame
 Bones | weapons | WeaponsNote
-Bones | trace: start | () => { LegTrace("start"); HeadTrace("start"); }
+Bones | trace: start | () => { jitterWatch.LegTrace("start"); headWatch.HeadTrace("start"); }
 Bones | hair start | HairStart
-Bones | test copy | LayTestClone
+Bones | test copy | copyForTests.LayTestClone
 Bones | actors | LayActors
-Bones | trace: lay | () => HeadTrace("lay")
+Bones | trace: lay | () => headWatch.HeadTrace("lay")
 Bones | balloon | ApplyBalloons
 Bones | lineup: bodies | () => { lineUps.Render(); sceneAligns.Render(); IpcAlignRender(); }
 Bones | dangle: penis | () => ApplyDangle(true)
 Bones | physics | StepAndApply
-Bones | trace: physics | () => { LegTrace("physics"); HeadTrace("physics"); }
+Bones | trace: physics | () => { jitterWatch.LegTrace("physics"); headWatch.HeadTrace("physics"); }
 Bones | crouch before hands | CrouchBeforeHands
 Bones | tipsy | standing.PoseBeforeHands
 Bones | passed out bodies | passedOut.Pose
-Bones | trace: crouch-first | () => HeadTrace("crouch-first")
+Bones | trace: crouch-first | () => headWatch.HeadTrace("crouch-first")
 Bones | free elbows | SwingFreeElbows
 Bones | dps prop in hand | () => { if(testToy.InHands) testToy.Apply(); }
 Bones | soft | () => { ApplyPenisSoft(); using(Time("soft: aimed shafts")) ApplyCumAimShafts(); }
@@ -39,7 +39,7 @@ Bones | lean ghost | LeanGhost
 Bones | hands before | () => { held.Begin(); ForgetHandsPosed(); }
 Bones | pose record | () => PoseRecorder.Now?.Before()
 Bones | hands | ApplyHands
-Bones | trace: hands | () => { LegTrace("hands"); HeadTrace("hands"); }
+Bones | trace: hands | () => { jitterWatch.LegTrace("hands"); headWatch.HeadTrace("hands"); }
 Bones | leash | () => ApplyLeashes(held)
 Bones | phones | () => ApplyPhones(held)
 Bones | crowd | ApplyCrowd
@@ -47,43 +47,43 @@ Bones | hands after phones | HandsAfterPhones
 Bones | signs | ApplySigns
 Bones | stand-ins unheld | () => HideUnheldStandIns(held)
 Bones | fight: pose | ApplyFight
-Bones | trace: leash+fight | () => { LegTrace("leash+fight"); HeadTrace("leash+fight"); }
+Bones | trace: leash+fight | () => { jitterWatch.LegTrace("leash+fight"); headWatch.HeadTrace("leash+fight"); }
 Bones | carry: pose | ApplyCarry
 Bones | carried weapons | HideCarriedWeapons
-Bones | trace: carry | () => { LegTrace("carry"); HeadTrace("carry"); }
+Bones | trace: carry | () => { jitterWatch.LegTrace("carry"); headWatch.HeadTrace("carry"); }
 Bones | kiss: pose | ApplyKiss
-Bones | trace: kiss | () => { LegTrace("kiss"); HeadTrace("pet"); }
+Bones | trace: kiss | () => { jitterWatch.LegTrace("kiss"); headWatch.HeadTrace("pet"); }
 Bones | dangle | () => ApplyDangle(false)
 Bones | limits | ApplyJointLimits
 Bones | tipsy late | standing.PoseLate
-Bones | trace: dangle+limits | () => HeadTrace("dangle+limits")
+Bones | trace: dangle+limits | () => headWatch.HeadTrace("dangle+limits")
 Bones | dps: pose | dpsBender.Apply
 Bones | dps prop | testToy.Apply
 Bones | remote toys: pose | () => toysOnBodies.PoseToys(ToysBuzzing, wandOn, clock.Elapsed.TotalSeconds)
 Bones | toybox: pose | ApplyToybox
 Bones | rp props: pose | propsFrame.Pose
 Bones | free elbows seen | SeeFreeElbows
-Bones | trace: dps | () => HeadTrace("dps")
+Bones | trace: dps | () => headWatch.HeadTrace("dps")
 Bones | belly | ApplyBellyFill
 Bones | jiggle | () => { var strokesPossible = scene.Dps.Count != 0 || testToy.Actor != 0 || toyboxStandIns.Length != 0; jiggles.ApplyJiggle(slapsFelt, strokesPossible, carryCarriers.Count, carryPosed.Count); MeasuredBodies.Jiggled(); }
 Bones | remote clamps | () => toysOnBodies.PoseClamps(ToysBuzzing, clock.Elapsed.TotalSeconds)
 Bones | pat kicks | ApplyPatKicks
-Bones | trace: jiggle | () => HeadTrace("jiggle")
+Bones | trace: jiggle | () => headWatch.HeadTrace("jiggle")
 Bones | climax pose | () => { ApplyReceiverClimax(); LiftHeldShafts(); PoseClimaxShafts(); }
 Bones | finger follow | ApplyFingerFollow
 Bones | stroke grips | FollowStrokeGrips
 Bones | leash: tied | TieLeashes
-Bones | trace: finger-follow | () => HeadTrace("finger-follow")
+Bones | trace: finger-follow | () => headWatch.HeadTrace("finger-follow")
 Bones | expression capture | expressionCapture.ExpressionCaptureNow
 Bones | face capture | FaceCaptureFrame
 Bones | faces | ApplyFaceMoods
 Bones | hair | HairEnd
-Bones | trace: faces | () => HeadTrace("faces")
+Bones | trace: faces | () => headWatch.HeadTrace("faces")
 Bones | mouth | openMouths.Apply
 Bones | throats | propFaces.Throats
 Bones | holes | openHoles.Apply
 Bones | clits | openHoles.ApplyClits
-Bones | trace: mouth | () => HeadTrace("mouth")
+Bones | trace: mouth | () => headWatch.HeadTrace("mouth")
 Bones | drip test | ApplyDripTest
 Bones | fluids | ApplyFluidTest
 Bones | climax: shots | ApplyClimax
@@ -96,15 +96,15 @@ Bones | kept cum: bodies | keptFluid.ApplyKeptCum
 Bones | cum eyes | ApplyCumEyes
 Bones | climax capture | CaptureFrame
 Bones | sound demo: frame | SoundThrobs
-Bones | trace: climax | () => HeadTrace("climax")
+Bones | trace: climax | () => headWatch.HeadTrace("climax")
 Bones | gpose export | GposeExportFrame
-Bones | snap watch | WatchSnaps
-Bones | trace: legs | () => LegTrace("dps")
+Bones | snap watch | snapWatch.WatchSnaps
+Bones | trace: legs | () => jitterWatch.LegTrace("dps")
 Bones | held facing | heldPlayers.HoldHeldFacing
-Bones | trace: facing | () => HeadTrace("facing")
+Bones | trace: facing | () => headWatch.HeadTrace("facing")
 Bones | weapons follow | WeaponsFollow
-Bones | head watch | HeadWatchEnd
-Bones | finger watch | WatchFingers
+Bones | head watch | headWatch.HeadWatchEnd
+Bones | finger watch | jitterWatch.WatchFingers
 Bones | loose models unposed | looseModels.LooseUnposed
 Bones | first person head | povHead.Apply
 Bones | fluid spots | FluidRecordPre
@@ -197,7 +197,7 @@ UiOn | leash actors | UpdateLeashActors
 UiOn | render order | () => renderOrder.KeepRenderOrder(clock.Elapsed.TotalSeconds)
 UiOn | soft spacing profile | SoftProfileUpdate
 UiOn | held faces | () => heldFaces.Apply(phoneUp || faceCaptureWindow.IsOpen)
-UiOn | test copy kept | UpdateTestClone
+UiOn | test copy kept | copyForTests.UpdateTestClone
 UiOn | actors kept | UpdateActors
 UiOn | phone crowd | FindCrowd
 UiOn | scene align | () => sceneAligns.Update(TimingIsTheirs)

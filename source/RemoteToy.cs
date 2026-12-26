@@ -158,7 +158,7 @@ public sealed partial class Plugin {
         var target = Targets.Target?.Address ?? 0;
         if(target == 0 || target == self.Address) return (self.Address, "my own toys");
         var who = PairOfCopy(target) is var real and not 0 ? real : target;
-        return (who, who == testClone ? "my test copy" : NameOf(who));
+        return (who, copyForTests.Is(who) ? "my test copy" : NameOf(who));
     }
 
     internal void RemoteStart() {
@@ -271,7 +271,7 @@ public sealed partial class Plugin {
         ToyRun RunOn(nint who, RemoteToyGear?[] gear) {
             who = DrawnAs(who);   // (a pair walking with you: their copy's the one drawn - the real one's hidden under it)
             if(!runs.TryGetValue(who, out var run)) {
-                var shake = who == me || who == testClone ? (config.RemoteToyShake ? Math.Clamp(config.RemoteToyShakeStrength, 0f, 3f) : 0f)
+                var shake = who == me || copyForTests.Is(who) ? (config.RemoteToyShake ? Math.Clamp(config.RemoteToyShakeStrength, 0f, 3f) : 0f)
                     : RemoteFor(who) is { } r && remoteToySides.TryGetValue(r.Uid, out var their) ? their.Shake : 1f;
                 runs[who] = run = new ToyRun { Receiver = who, Gear = (RemoteToyGear?[])gear.Clone(), Mine = who == me, Shake = shake };   // (a copy: theirs is refilled as their state comes)
             }
@@ -371,7 +371,7 @@ public sealed partial class Plugin {
     internal List<(string Label, Action Stop)> RemoteToyRows() {
         var rows = new List<(string, Action)>();
         if(remoteSession is { } s)
-            rows.Add((s.To.Length == 0 ? (s.Target == testClone ? "Remote  →  Test copy" : "Remote  →  You") : RemoteConnected(s) ? $"Remote  →  {NameOf(s.Target)}" : $"Remote  →  {NameOf(s.Target)} (asking)", () => RemoteStop("stopped.")));
+            rows.Add((s.To.Length == 0 ? (copyForTests.Is(s.Target) ? "Remote  →  Test copy" : "Remote  →  You") : RemoteConnected(s) ? $"Remote  →  {NameOf(s.Target)}" : $"Remote  →  {NameOf(s.Target)} (asking)", () => RemoteStop("stopped.")));
         var mine = MyIdent();
         foreach(var (uid, side) in remoteToySides)
             if(side.To == mine && RemoteToyAccepted(uid) && remotes.TryGetValue(uid, out var r) && r.Owner != 0) {
@@ -695,7 +695,7 @@ public sealed partial class Plugin {
             ImGui.EndDisabled();
         } else {
             var connected = RemoteConnected(s);
-            var name = s.To.Length == 0 ? (s.Target == testClone ? "your test copy" : "your own toys") : NameOf(s.Target);
+            var name = s.To.Length == 0 ? (copyForTests.Is(s.Target) ? "your test copy" : "your own toys") : NameOf(s.Target);
             if(connected) ImGui.TextColored(new Vector4(0.45f, 0.9f, 0.45f, 1f), $"On {name}");
             else ImGui.TextUnformatted($"Asking {name}...");
             var gear = s.To.Length == 0 ? MyRemoteGear() : RemoteFor(s.Target) is { } theirs ? ToySideOf(theirs.Uid).Gear : new RemoteToyGear?[RemoteToyCount];

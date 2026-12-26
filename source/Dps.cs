@@ -377,7 +377,7 @@ public sealed partial class Plugin {
         myDps.Add(new MyDps { Target = who, To = ident, Hole = which, Bottom = bottom, AskedAt = clock.Elapsed.TotalSeconds, Anal = lineUpAnal, Live = live });
         lineUpAnal = false;
         if(who == me) what = behind ? $"you finger your own anus with your {DpsNames[which]}" : fingers ? $"you finger yourself with your {DpsNames[which]}" : $"your own in your {DpsNames[which]}";
-        Say(ident.Length == 0 ? $"[Slappy & Grabby] DPS: {what}{(who == testClone ? " (your copy)" : IsActor(who) ? " (your actor)" : string.Empty)}. /slappy stop ends it."
+        Say(ident.Length == 0 ? $"[Slappy & Grabby] DPS: {what}{(copyForTests.Is(who) ? " (your copy)" : IsActor(who) ? " (your actor)" : string.Empty)}. /slappy stop ends it."
             : $"[Slappy & Grabby] DPS: {what} - they're asked first, unless they ticked DPS for you. /slappy stop ends it.");
         if(config.DpsAutoOpen) dpsWindow.IsOpen = true;
     }
@@ -644,7 +644,7 @@ public sealed partial class Plugin {
             var countWas = active.Count;
             void MarkMine() { if(m.Anal && active.Count > countWas) analNow.Add((active[^1].Item1, active[^1].Item2, m.Hole)); }
             // (into your spot, or yours into theirs - someone else in it, or with yours, first: over)
-            if((m.Target == self.Address || m.Target == testClone || pet) && !DpsHoldOrStop(occupied, m, self.Address)) continue;
+            if((m.Target == self.Address || copyForTests.Is(m.Target) || pet) && !DpsHoldOrStop(occupied, m, self.Address)) continue;
             if(m.Target == self.Address) active.Add((self.Address, self.Address, m.Hole, MyHole(m.Hole)));
             else if(local) active.Add(m.Bottom ? (m.Target, self.Address, m.Hole, MyHole(m.Hole)) : (self.Address, m.Target, m.Hole, DpsHoleFor(m.Target, m.Hole)));
             MarkMine();

@@ -107,7 +107,7 @@ public sealed partial class Plugin {
     /// <summary>(The GPose group climax) every posed actor giving comes with it - not you (yours is your own), not your copy.</summary>
     private void GposeGroupClimax(nint me) {
         if(!Client.IsGPosing) return;
-        var came = new HashSet<nint> { me, testClone };
+        var came = new HashSet<nint> { me, copyForTests.Address };
         foreach(var (from, on, which, _) in scene.Dps) {
             ActorFluidsOnClimax(on); ActorFluidsOnClimax(from);   // (everyone in it: their liquids - each once)
             if(OralLicked(from, on, which) || !came.Add(from) || !GposeActorHasPenis(from)) continue;

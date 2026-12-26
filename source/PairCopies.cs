@@ -29,7 +29,7 @@ public sealed partial class Plugin {
     /// linked as it was made: the test copy and an actor that follows your look to you, a pair's to them.</summary>
     private void LinksAgain() {
         if(Objects.LocalPlayer is { } self) {
-            LinkAgain(testClone, self.Address);
+            LinkAgain(copyForTests.Address, self.Address);
             foreach(var a in actors) if(a is { Name.Length: 0, Look: null }) LinkAgain(a.Address, self.Address);
         }
         foreach(var c in npcClones) if(c.Pair && CloneAlive(c) && OriginalAlive(c)) LinkAgain(c.Clone, c.Original);

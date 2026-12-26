@@ -275,7 +275,7 @@ internal static class BuiltPlugin {
             var actor = Headless.New("ActorOne", ("Own", Made(h, 10, Ours)), ("Drawn", true));
             h.Put("actors", actor);
             h["actorsShown"] = new[] { actor };
-            h["testCopy"] = Made(h, 11, OursToo);
+            Headless.Set(h.Get("copyForTests")!, "testCopy", Made(h, 11, OursToo));
         }
         Case("turned off with an actor and the test copy out: both taken away", h => {
             ActorAndCopy(h);

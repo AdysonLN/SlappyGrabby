@@ -73,7 +73,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>One of our own client characters standing in for a person: an actor - or the test copy.</summary>
-    internal bool LocalOne(nint who) => who != 0 && (who == testClone || IsActor(who));
+    internal bool LocalOne(nint who) => who != 0 && (copyForTests.Is(who) || IsActor(who));
 
     /// <summary>Actors about (or GPose): each can have DPS settings of its own - picked above the presets, kept only while
     /// it's there (save them as a preset) - and who's in whom is picked by hand (the Scene), as GPose's actors are.</summary>

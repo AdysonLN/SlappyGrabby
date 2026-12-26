@@ -133,6 +133,11 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly EmoteRecorder emoteRecorder;
     private readonly FaceRecorder faceRecorder;
     private readonly ExpressionCapture expressionCapture;
+    private readonly SnapWatch snapWatch;
+    private readonly JitterWatch jitterWatch;
+    private readonly HeadWatch headWatch;
+    private readonly FloorDebug floorDebug;
+    private readonly TestCopy copyForTests;
     private string hookProblem => renderOrder.Hooked ? string.Empty : "Couldn't hook into the game's rendering.\nRestart the game to fix it. If this is still here after that, a game update may have moved it.";
 
     public Plugin() {
@@ -157,6 +162,13 @@ public sealed partial class Plugin : IDalamudPlugin {
         emoteRecorder = new EmoteRecorder(scene, crouching, SelfActor, actor => AnyHand || kissWeight.ContainsKey(actor), () => (config.DangleParts & LooseAll) != 0);
         faceRecorder = new FaceRecorder(scene, SelfActor);
         expressionCapture = new ExpressionCapture(SelfActor, who => faces.Of(who) != null);
+        var people = new WatchPeople(SelfActor, Who, NameOf);
+        var poses = new WatchPoses(kissWeight, carryWeight, carryPosed, phoneWeight);
+        snapWatch = new SnapWatch(scene, people, poses, handsBow, () => kissMine?.Actor ?? 0, () => hands, () => handLock);
+        jitterWatch = new JitterWatch(scene, crouching, people, poses, carryCarriers, leashCancelled, handsBowLast.ContainsKey,
+            actor => leashFistPosed.ContainsKey((actor, 0)) || leashFistPosed.ContainsKey((actor, 1)), SideName);
+        headWatch = new HeadWatch(scene, crouching, people, poses, new(oralRuns, who => dpsBender!.Metres(who, out var eased) ? eased : null, who => dpsBender!.MetresRaw(who, out var raw) ? raw : null, leaning.LipsNow, who => openMouths!.Now(who)), Seated);
+        floorDebug = new FloorDebug(people, FloorUnder, CumFloor, () => UiScale);
         unsafe { skinNow = new SkinNow(new() { Crouched = crouching.Shifts, CrouchedHung = crouching.Hung, PhoneDrawn = PhoneDrawn, PhoneHung = PhoneHungShift }); }
         renderOrder = new RenderOrder(OnRender);
         cameraZoom = new CameraZoom(() => phoneCamera!.Held, () => clock.Elapsed.TotalSeconds);
@@ -169,7 +181,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         var whose = new WhoseSettings(MineFor, StyleFor, PairSentNone, () => config);
         cumGroup = new CumGroup(mainConfig, remotes, new() { Pair = RemoteFor, Refused = TouchRefused, Allowed = PairTouchAllowed, Ident = IdentOf, Name = NameOf, NotHere = () => NoFollowHere });
         fluidLooks = new FluidLooks(whose);
-        keptOwners = new KeptOwners(() => testClone);
+        keptOwners = new KeptOwners(() => copyForTests!.Address);
         var keptDrawing = new KeptDrawing(keptOwners, skinNow, new() { StandInFor = StandInFor, SkinSpotNow = SkinSpotNow, ShotLook = () => CumShotLook, ShotUntil = () => cumShotUntil });
         keptFluid = new KeptFluid(mainConfig, keptOwners, keptDrawing, fluidLooks, new() { Settings = () => config, ShooterOf = ShooterOf, CleanFluids = CleanFluids, UpdateSweeping = now => sweeps!.UpdateSweeping(now),
             Landed = KeptSyncLocal, KeptSyncCleared = KeptSyncCleared, KeptSyncWiped = KeptSyncWiped, KeptSyncFrame = KeptSyncFrame });
@@ -189,6 +201,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         phoneLight = new PhoneLight(mainConfig, ownObjects);
         phoneSnap = new PhoneSnap(() => phoneUp, PhoneShotOnScreen, phoneCaption, soundPlayer);
         photoKey = new PhotoKey(PhotoKeyOurs, PhotoKeyMayKeep, phoneSnap.Ask);
+        unsafe { copyForTests = new TestCopy(ownObjects, ObjectAt, new((copy, source) => ApplyLook(copy, LookOf(source)), LinkCopy), SparringStillThere); }
         var penumbra = new ActorPenumbra();
         actorAnimations = new ActorAnimations(actors, penumbra);
         actorLooks = new ActorLooks(actors, actorAnimations, penumbra, ownObjects, () => clock.Elapsed.TotalSeconds, ActorsChanged);
@@ -379,7 +392,7 @@ public sealed partial class Plugin : IDalamudPlugin {
 
     private (bool You, bool Test, ActorOne? Actor) LogActor(nint who) {
         if(who == Objects.LocalPlayer?.Address || Client.IsGPosing && who == GposeSelfCopy()?.Address) return (true, false, null);
-        if(who == testClone) return (false, true, null);
+        if(copyForTests.Is(who)) return (false, true, null);
         foreach(var a in actorsShown) if(a.Address == who) return (false, false, a);
         return default;
     }

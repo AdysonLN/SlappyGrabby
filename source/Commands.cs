@@ -48,7 +48,7 @@ public sealed partial class Plugin {
             else if(ClimaxOn) Chat.Print("[Slappy & Grabby] already coming");
             else CumCommand();
         }
-        else if(arg.Equals("test floor", StringComparison.OrdinalIgnoreCase)) FloorDebugToggle();
+        else if(arg.Equals("test floor", StringComparison.OrdinalIgnoreCase)) floorDebug.FloorDebugToggle();
         else if(arg.Equals("test body", StringComparison.OrdinalIgnoreCase)) BodyViewToggle();
         else if(arg.Equals("test gpose", StringComparison.OrdinalIgnoreCase)) GposeSettingsDebug();
         else if(arg.StartsWith("test gape", StringComparison.OrdinalIgnoreCase)) {

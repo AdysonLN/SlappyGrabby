@@ -75,7 +75,7 @@ public sealed partial class Plugin {
             sb.Append('}');
         }
         var who = new List<(string Name, nint Actor)> { ("me", self.Address) };
-        var partner = TimelinePartner(self.Address, scene, testClone);
+        var partner = TimelinePartner(self.Address, scene, copyForTests.Address);
         if(partner != 0) who.Add(("pair", partner));
         foreach(var (name, actor) in who) {
             sb.Append(",\"").Append(name).Append("\":{");

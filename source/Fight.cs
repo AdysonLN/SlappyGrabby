@@ -146,7 +146,7 @@ public sealed partial class Plugin {
         if(fightMe.Down || fightLeaveAt >= 0) { Say("[Slappy & Grabby] you're knocked out - get up first."); return; }
         if(Targets.Target is { } own && IsActor(own.Address)) { FightSpar(own.Address); return; }
         // (dev: your test copy - targeted, or there with nobody else targeted)
-        if(testClone != 0 && IsDev() && (Targets.Target is not { } aimed || aimed.Address == testClone || aimed.Address == self.Address)) { FightSpar(testClone); return; }
+        if(copyForTests.Address != 0 && IsDev() && (Targets.Target is not { } aimed || copyForTests.Is(aimed.Address) || aimed.Address == self.Address)) { FightSpar(copyForTests.Address); return; }
         if(Targets.Target is not { } target || target.Address == self.Address) { Say("[Slappy & Grabby] target the pair to fight first."); return; }
         var who = PairOfCopy(target.Address) is var real and not 0 ? real : target.Address;
         if(IdentOf(who) is not { Length: > 0 } ident) { Say("[Slappy & Grabby] that isn't a player - only your pairs can be invited to a fight."); return; }
@@ -220,7 +220,7 @@ public sealed partial class Plugin {
         if(who == 0) { Say("[Slappy & Grabby] make the test copy first (the dev window)."); return; }
         if(fightMe.Down || fightLeaveAt >= 0) return;
         var now = clock.Elapsed.TotalSeconds;
-        var copy = who == testClone;
+        var copy = copyForTests.Is(who);
         if(fightSparring.Who != who && fightSparring.Busy(now)) {
             Say($"[Slappy & Grabby] one at a time: {SparringName()} {(fightSparring.Fighting ? "is in your fight already" : "is still getting up")}.");
             return;

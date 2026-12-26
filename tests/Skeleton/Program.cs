@@ -764,9 +764,9 @@ internal static unsafe partial class Program {
             StartOf(body, 0, ours);
             StartOf(body, 0, ours);
             StartOf(body, 0, drawn);
-            Call("HeadWatchEnd");
+            Of("HeadWatch").GetMethod("HeadWatchEnd", Headless.Any)!.Invoke(h.Get("headWatch"), null);
             var before = Counts();
-            Call("WatchFingers");
+            Of("JitterWatch").GetMethod("WatchFingers", Headless.Any)!.Invoke(h.Get("jitterWatch"), null);
             return (before == (2, 1) && Counts() == (0, 0), $"{before} -> {Counts()}");
         });
 

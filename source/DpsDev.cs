@@ -138,17 +138,17 @@ public sealed partial class Plugin {
             ImGui.AlignTextToFramePadding();
             ImGui.TextUnformatted("Test copy");
             ImGui.SameLine(110);
-            if(p.testClone == 0) { if(ImGui.Button("Make a copy of me##cumclone")) p.SpawnTestClone(); }
+            if(p.copyForTests.Address == 0) { if(ImGui.Button("Make a copy of me##cumclone")) p.copyForTests.SpawnTestClone(); }
             else {
-                if(ImGui.Button("Put it here again##cumclone")) p.PlaceTestClone();
+                if(ImGui.Button("Put it here again##cumclone")) p.copyForTests.PlaceTestClone();
                 ImGui.SameLine();
-                if(ImGui.Button("Remove##cumclone")) p.RemoveTestClone();
+                if(ImGui.Button("Remove##cumclone")) p.copyForTests.RemoveTestClone();
             }
-            var (spot, distance, lying) = p.TestClonePlacement;
+            var (spot, distance, lying) = p.copyForTests.TestClonePlacement;
             ImGui.SetNextItemWidth(220);
-            if(ImGui.Combo("Lying##cumclone", ref lying, TestCloneLyings, TestCloneLyings.Length)) p.SetTestCloneLying(lying);
+            if(ImGui.Combo("Lying##cumclone", ref lying, TestCopy.TestCloneLyings, TestCopy.TestCloneLyings.Length)) p.copyForTests.SetTestCloneLying(lying);
             ImGui.SetNextItemWidth(220);
-            if(ImGui.SliderFloat("How far##cumclone", ref distance, 0.3f, 2.5f, "%.1f m")) p.PlaceTestClone(spot, distance);
+            if(ImGui.SliderFloat("How far##cumclone", ref distance, 0.3f, 2.5f, "%.1f m")) p.copyForTests.PlaceTestClone(spot, distance);
             ImGui.TextDisabled("Only on your screen. Shots land on it, and on you.");
         }
     }

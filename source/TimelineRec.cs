@@ -50,7 +50,7 @@ public sealed partial class Plugin {
     internal Dictionary<string, TimelineRecording> TimelineRecordings => timelineRecordings ??= LoadTimelineRecordings();
 
     private nint TimelineSubject => TimelineWho(timelineTarget);
-    private List<nint> TimelineActors(nint who, nint watchedLead) => TimelineGroup(who, scene, testClone, timelineWithPartner, watchedLead);
+    private List<nint> TimelineActors(nint who, nint watchedLead) => TimelineGroup(who, scene, copyForTests.Address, timelineWithPartner, watchedLead);
 
     /// <summary>The recording of what they play now (for its depth) - null: not recorded.</summary>
     private TimelineRecording? SequenceRecording(nint who, int frames) {
@@ -80,7 +80,7 @@ public sealed partial class Plugin {
 
     /// <summary>The copy made (in front of you, facing you) - doing what you're doing.</summary>
     internal void TimelineSpawnPartner() {
-        SpawnTestClone(standingInFront: true);
+        copyForTests.SpawnTestClone(standingInFront: true);
         timelineCopyMineAt = clock.Elapsed.TotalSeconds + 0.6;   // (once it's drawn: your animation on it)
     }
 
@@ -95,8 +95,8 @@ public sealed partial class Plugin {
     }
 
     internal unsafe void TimelinePartnerPlay(uint timeline) {
-        if(testClone == 0 || !ObjectAlive(testClone)) return;
-        var character = (GameCharacter*)testClone;
+        if(copyForTests.Address == 0 || !ObjectAlive(copyForTests.Address)) return;
+        var character = (GameCharacter*)copyForTests.Address;
         character->Timeline.BaseOverride = (ushort)timeline;
         if(timeline != 0) character->Timeline.TimelineSequencer.PlayTimeline((ushort)timeline);
     }
@@ -113,7 +113,7 @@ public sealed partial class Plugin {
     /// <summary>The two started over together - from the first frame, at the same moment.</summary>
     internal void TimelineSync() {
         var who = TimelineSubject;
-        lineUps.SyncSoon(who, TimelinePartner(who, scene, testClone));
+        lineUps.SyncSoon(who, TimelinePartner(who, scene, copyForTests.Address));
     }
 
     internal bool TimelinePausedNow => timelinePaused.Count > 0;
@@ -162,7 +162,7 @@ public sealed partial class Plugin {
             HipForward = new float[frames], HipUp = new float[frames], Depth = new float[frames], Seen = new bool[frames] };
         TimelineRecordings[TimelineKeyOf(file, key)] = rec;
         // (the pair's animation recorded with it - the two started over together first)
-        var partner = TimelinePartner(who, scene, testClone);
+        var partner = TimelinePartner(who, scene, copyForTests.Address);
         timelinePartnerRecording = null;
         if(partner != 0) {
             var (pKey, pGamePath, pFile) = playing.TimelineNowOf(partner);
@@ -439,7 +439,7 @@ public sealed partial class Plugin {
             ImGui.Separator();
             ImGui.TextUnformatted("Partner copy");
             ImGui.SameLine();
-            if(plugin.testClone == 0) {
+            if(plugin.copyForTests.Address == 0) {
                 if(ImGui.Button("Spawn in front of me")) plugin.TimelineSpawnPartner();
                 if(ImGui.IsItemHovered()) PluginTip.Text("A copy of you, facing you, doing what you're doing. Only on your screen.");
                 return;
@@ -451,7 +451,7 @@ public sealed partial class Plugin {
             ImGui.SameLine();
             if(ImGui.Button("Stop it")) plugin.TimelinePartnerPlay(0);
             ImGui.SameLine();
-            if(ImGui.Button("Remove")) plugin.RemoveTestClone();
+            if(ImGui.Button("Remove")) plugin.copyForTests.RemoveTestClone();
             ImGui.SetNextItemWidth(220);
             ImGui.InputTextWithHint("##emotefind", "Its animation: find an emote...", ref emoteFind, 48);
             if(emoteFind.Length > 0) {

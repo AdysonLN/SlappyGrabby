@@ -10,8 +10,13 @@ namespace GrabbySlappy;
 // Dev test: a copy of you, standing where you put it - an NPC on your screen only (nothing's sent anywhere), with your
 // look and your mods (linked to you in Penumbra). Grab it, hold its hand, leash it, film it with the phone - to try
 // things out without a second player.
-public sealed partial class Plugin {
-    internal nint testClone => testCopy.Address;
+internal sealed class TestCopy(OwnObjects ownObjects, TestCopy.Find objectAt, TestCopy.Appearance look, Action sparringStillThere) {
+    internal unsafe delegate GameObjectStruct* Find(nint address, [System.Runtime.CompilerServices.CallerMemberName] string reader = "");
+    internal unsafe delegate void CopyLook(CharacterStruct* copy, CharacterStruct* source);
+    internal readonly record struct Appearance(CopyLook Apply, Action<int, int> Link);
+
+    internal nint Address => testCopy.Address;
+    internal bool Is(nint actor) => actor == Address;
     private Own testCopy = Own.None;
     private bool testCloneDrawn;
     internal string testCloneNote { get; private set; } = string.Empty;
@@ -37,14 +42,14 @@ public sealed partial class Plugin {
     /// <summary>(The bone update, first) the copy laid down as set: its whole model tipped over round its feet and raised
     /// off the floor by its body's thickness - head away from you. Everything else (hands, the skin, the shots) goes by
     /// this, so it's all as it's drawn.</summary>
-    private unsafe void LayTestClone() {
-        if(testClone == 0 || !testCloneDrawn) return;
+    internal unsafe void LayTestClone() {
+        if(Address == 0 || !testCloneDrawn) return;
         if(TestCloneLying == 0 && TestCloneOffset == Vector3.Zero && TestCloneTurn == Vector3.Zero) return;
-        var copy = ObjectAt(testClone);   // (the game may have taken it since the UI looked)
+        var copy = objectAt(Address);   // (the game may have taken it since the UI looked)
         if(copy == null) return;
         var draw = copy->DrawObject;
         if(draw == null) return;
-        var pose = Pose(testClone, out var skeleton);
+        var pose = Pose(Address, out var skeleton);
         if(pose == null || skeleton == null) return;
         var yaw = Quaternion.CreateFromAxisAngle(Vector3.UnitY, copy->Rotation);
         var tip = TestCloneLying == 0 ? Quaternion.Identity : Quaternion.CreateFromAxisAngle(Vector3.UnitX, TestCloneLying == 1 ? -MathF.PI / 2 : MathF.PI / 2);
@@ -70,8 +75,8 @@ public sealed partial class Plugin {
 
     /// <summary>(Every frame) the copy's animation held still - every one it plays, at no speed - or let run again.</summary>
     private unsafe void FreezeTestClone() {
-        if(testClone == 0 || (!testCloneFrozen && !testCloneWasFrozen)) return;
-        var seq = &((CharacterStruct*)testClone)->Timeline.TimelineSequencer;
+        if(Address == 0 || (!testCloneFrozen && !testCloneWasFrozen)) return;
+        var seq = &((CharacterStruct*)Address)->Timeline.TimelineSequencer;
         var speed = testCloneFrozen ? 0f : 1f;
         for(var slot = 0; slot < seq->TimelineIds.Length; slot++) seq->SetSlotSpeed((uint)slot, speed);
         testCloneWasFrozen = testCloneFrozen;
@@ -80,10 +85,10 @@ public sealed partial class Plugin {
     /// <summary>The copy locked into the animation you're in now (standing, sat, an emote's loop...): it stays in it
     /// whatever you do after, till it's let go.</summary>
     internal unsafe void LockTestCloneAnim() {
-        if(!Presence.Has(testClone) || Objects.LocalPlayer is not { } self) return;
+        if(!Presence.Has(Address) || Objects.LocalPlayer is not { } self) return;
         var mine = ((CharacterStruct*)self.Address)->Timeline.TimelineSequencer.GetSlotTimeline(0);
         if(mine == 0) { testCloneNote = "no animation of yours to copy"; return; }
-        var copy = (CharacterStruct*)testClone;
+        var copy = (CharacterStruct*)Address;
         testCloneAnim = mine;
         copy->Timeline.BaseOverride = mine;
         copy->Timeline.TimelineSequencer.PlayTimeline(mine);
@@ -92,8 +97,8 @@ public sealed partial class Plugin {
 
     internal unsafe void FreeTestCloneAnim() {
         testCloneAnim = 0;
-        if(!Presence.Has(testClone)) return;
-        ((CharacterStruct*)testClone)->Timeline.BaseOverride = 0;
+        if(!Presence.Has(Address)) return;
+        ((CharacterStruct*)Address)->Timeline.BaseOverride = 0;
         testCloneNote = "animation let go";
     }
 
@@ -105,9 +110,9 @@ public sealed partial class Plugin {
         var source = (CharacterStruct*)self.Address;
         // (not your name: a copy of ours with your name is taken for your GPose self)
         clone->CharacterSetup.CopyFromCharacter(source, CharacterSetupContainer.CopyFlags.Position);
-        ApplyLook(clone, LookOf(source));
+        look.Apply(clone, source);
         var copy = (GameObjectStruct*)clone;
-        LinkCopy(copy->ObjectIndex, ((GameObjectStruct*)self.Address)->ObjectIndex);   // (your mods on it too)
+        look.Link(copy->ObjectIndex, ((GameObjectStruct*)self.Address)->ObjectIndex);   // (your mods on it too)
         testCopy = own;
         testCloneDrawn = false;
         PlaceTestClone();
@@ -117,7 +122,7 @@ public sealed partial class Plugin {
     /// <summary>The copy put where it's set to stand, from where you are now.</summary>
     internal unsafe void PlaceTestClone() {
         if(Objects.LocalPlayer is not { } self) return;
-        var copy = ObjectAt(testClone);
+        var copy = objectAt(Address);
         if(copy == null) return;
         var turn = self.Rotation;
         var forward = new Vector3(MathF.Sin(turn), 0, MathF.Cos(turn));
@@ -139,22 +144,22 @@ public sealed partial class Plugin {
         testCopy = Own.None;
         testCloneAnim = 0;
         testCloneWasFrozen = false;
-        SparringStillThere();
+        sparringStillThere();
     }
 
     /// <summary>Every frame: drawn once it's set up; gone (a zone change, the game cleared it): forgotten.</summary>
-    private unsafe void UpdateTestClone() {
-        if(testClone == 0) return;
+    internal unsafe void UpdateTestClone() {
+        if(Address == 0) return;
         if(!testCopy.There) {
             testCopy = Own.None; testCloneAnim = 0; testCloneNote = "the copy's gone";
-            SparringStillThere();
+            sparringStillThere();
             return;
         }
-        if(!testCloneDrawn) { ((GameObjectStruct*)testClone)->EnableDraw(); testCloneDrawn = true; }
+        if(!testCloneDrawn) { ((GameObjectStruct*)Address)->EnableDraw(); testCloneDrawn = true; }
         FreezeTestClone();
         // (locked into an animation: kept in it - played again if the game's put it back in another)
         if(testCloneAnim != 0) {
-            var copy = (CharacterStruct*)testClone;
+            var copy = (CharacterStruct*)Address;
             if(copy->Timeline.BaseOverride != testCloneAnim) copy->Timeline.BaseOverride = testCloneAnim;
             if(copy->Timeline.TimelineSequencer.GetSlotTimeline(0) != testCloneAnim) copy->Timeline.TimelineSequencer.PlayTimeline(testCloneAnim);
         }

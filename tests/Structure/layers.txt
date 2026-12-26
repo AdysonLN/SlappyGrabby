@@ -306,6 +306,7 @@
   FaceWrite
   FightData
   FightSparring
+  FloorDebug
   FloorWords
   FluidLooks
   FxKey
@@ -327,6 +328,7 @@
   HandSolve
   HandWay
   HandWayChoice
+  HeadWatch
   HeldFaces
   HeldPlayers
   HeldStandIns
@@ -340,6 +342,7 @@
   IdleLids
   IdlePose
   Jiggles
+  JitterWatch
   Jittery
   KeptAnchor
   KeptAnchors
@@ -476,6 +479,7 @@
   Slosh
   SmokeAir
   SmokeFit
+  SnapWatch
   SoapBubbles
   SoundFx
   Sounds
@@ -491,6 +495,7 @@
   Sweeps
   SweptSpots
   Tally
+  TestCopy
   TestToy
   Tipsiness
   TipsyScreen
@@ -523,6 +528,8 @@
   Use
   Voices
   VoiceTakes
+  WatchPeople
+  WatchPoses
   WhoseSettings
   WornIdle
 4 Features, not yet:
@@ -560,7 +567,6 @@
   FightDraw.cs
   FightPose.cs
   FightRound.cs
-  FloorDebug.cs
   FloorProbe.cs
   FluidActors.cs
   FluidPick.cs
@@ -587,7 +593,6 @@
   HandPreviewNative.cs
   Hands.cs
   HandSigns.cs
-  HeadWatch.cs
   HoldElbow.cs
   HoldHandsKey.cs
   HoldPoseData.cs
@@ -597,7 +602,6 @@
   Humanized.cs
   IdleFace.cs
   Interaction.cs
-  JitterWatch.cs
   Kiss.cs
   KissLegs.cs
   Knot.cs
@@ -691,7 +695,6 @@
   SignFaces.cs
   SlapBack.cs
   SlapSwing.cs
-  SnapWatch.cs
   SocialSigns.cs
   SoftLog.cs
   SoloClimax.cs
@@ -699,7 +702,6 @@
   StrokeFollow.cs
   SurfaceHands.cs
   TailDrag.cs
-  TestClone.cs
   TimelineRec.cs
   TimelineSequence.cs
   TipDrawn.cs

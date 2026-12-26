@@ -251,8 +251,14 @@ internal sealed class Headless {
 
     /// <summary>The test copy, at this address.</summary>
     public nint TestCopy {
-        get => Field(PluginType, "testCopy") is { } its ? (nint)Field(its.FieldType, "Address")!.GetValue(its.GetValue(Plugin))! : (nint)Get("testClone")!;
-        set { if(Field(PluginType, "testCopy") is { } its) its.SetValue(Plugin, Own(0, value)); else this["testClone"] = value; }
+        get {
+            var owner = Its("copyForTests");
+            return Field(owner.GetType(), "testCopy") is { } its ? (nint)Field(its.FieldType, "Address")!.GetValue(its.GetValue(owner))! : (nint)Get("testClone")!;
+        }
+        set {
+            var owner = Its("copyForTests");
+            if(Field(owner.GetType(), "testCopy") is { } its) its.SetValue(owner, Own(0, value)); else this["testClone"] = value;
+        }
     }
 
     /// <summary>A value as that type wants it: a number for an enum, tuples and lists of anything into the real ones.</summary>

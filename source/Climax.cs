@@ -60,7 +60,7 @@ public sealed partial class Plugin {
         var me = SelfActor()?.Address ?? 0;
         using var lent = Spare.List(out List<nint> list);
         list.Add(me);
-        if(testClone != 0) list.Add(testClone);
+        if(copyForTests.Address != 0) list.Add(copyForTests.Address);
         foreach(var actor in actorAddresses) list.Add(actor);
         // (GPose, posing as someone else: yourself there can be landed on too)
         if(Client.IsGPosing && GposeSelfCopy() is { } yourself && !list.Contains(yourself.Address)) list.Add(yourself.Address);
@@ -364,7 +364,7 @@ public sealed partial class Plugin {
     private void UpdateClimax() {
         SoftNearbyUpdate();
         UpdateTipFixes();
-        DrawFloorDebug();
+        floorDebug.DrawFloorDebug();
         DrawBodyView();
         if(!config.Enabled || SelfLalafell || SelfActor() is not { } self) {
             // (not played for you: let go of - not piling up, and all played at once later)
@@ -385,7 +385,7 @@ public sealed partial class Plugin {
         }
         // (the skin to land on: read ahead of time - your copy's, and yours while you stroke - so the first shot can stick)
         var stroking = StrokingYourself();
-        if(testClone != 0) RequestSkin(testClone);
+        if(copyForTests.Address != 0) RequestSkin(copyForTests.Address);
         foreach(var actor in actorAddresses) RequestSkin(actor);
         // (yours kept read - looked at twice a second, read again only when what's worn changes: a penis put on or taken
         // off shows at once, not at the next DPS)
@@ -698,7 +698,7 @@ public sealed partial class Plugin {
                     if(p.At.Y <= p.Floor + 0.001f || now - p.Since > 4) {
                         p.Lay = SafeNormal(new Vector3(p.Speed.X, 0, p.Speed.Z), Vector3.UnitZ);
                         p.At = new Vector3(p.At.X, p.Floor + 0.0012f, p.At.Z);
-                        Landed("shot", p.At, p.Floor);
+                        floorDebug.Landed("shot", p.At, p.Floor);
                         p.Stage = 2;
                         p.Since = now;
                     }
