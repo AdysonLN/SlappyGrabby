@@ -51,6 +51,7 @@ internal static class Program {
         if(args is ["write"]) return 0;
         Who();
         SatDown();
+        Leaves();
         Console.WriteLine(failed == 0 ? "all ok" : $"{failed} failed");
         return failed == 0 ? 0 : 1;
     }
@@ -267,6 +268,28 @@ internal static class Program {
         for(var i = 0; i < 60; i++) { one.Go(Here - new Vector3(0, 0, i * .02f)); Both(1); }
         Both(200);
         Check("neither any more: nobody", Posed(Me.Address) is "none" or 0 && Posed(Pal.Address) is "none" or 0, $"{Posed(Pal.Address)}, {Posed(Me.Address)}");
+    }
+
+    /// <summary>A hand on a table: read frame after frame, that leaves nothing for the garbage collector.</summary>
+    private static void Leaves() {
+        Start();
+        var one = new Figure(Me, Here);
+        OnTable();
+        var on = Its("standing");
+        var read = on.GetType().GetMethod("LeanBodiesRead", Headless.Any)!.CreateDelegate<Action>(on);
+        // (asked who you are, the stand-in for the game's object leaves something itself)
+        var around = on.GetType().GetFields(Headless.Any).Single(f => f.Name.Contains("<around>")).GetValue(on)!;
+        nint me = Me.Address;
+        Headless.Field(around.GetType(), "<Me>k__BackingField")!.SetValue(around, () => me);
+        long left = 0;
+        for(var i = 0; i < 300; i++) {
+            Step(one);
+            h["renderFrame"] = ++frame;
+            var had = GC.GetAllocatedBytesForCurrentThread();
+            read();
+            if(i >= 100) left += GC.GetAllocatedBytesForCurrentThread() - had;
+        }
+        Check("a body that leans is read, and nothing's left behind", left == 0, $"{left / 200} bytes a frame");
     }
 
     /// <summary>(UB15) Drunk, sat down: the hips and the legs noted as they were half way down, and from then on only the back's posed. Sat there they hardly

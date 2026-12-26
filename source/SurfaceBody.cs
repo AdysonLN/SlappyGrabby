@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Numerics;
 using FFXIVClientStructs.Havok.Animation.Rig;
 
@@ -72,10 +71,12 @@ internal sealed partial class StandingBody {
         if(around.Looks() && around.Me() is not 0 and var me) LeanRead(me);
         foreach(var key in leans.Keys) LeanRead(key.Who);
         foreach(var remote in remotes.Values) if((remote.Stance != null || remote.Legs != null) && remote.Owner != 0) LeanRead(remote.Owner);
-        if(leanBodies.Count > 0) foreach(var who in leanBodies.Where(b => b.Value.On || b.Value.Stays).Select(b => b.Key).ToArray()) LeanRead(who);
-        if(leanBodies.Count > 0) foreach(var who in leanBodies.Where(b => renderFrame - b.Value.Frame > 30).Select(b => b.Key).ToArray()) leanBodies.Remove(who);
+        // (read again, one that's there stays where it is in there; and what's gone through may be taken out of on the way)
+        foreach(var (who, body) in leanBodies) if(body.On || body.Stays) LeanRead(who);
+        foreach(var (who, body) in leanBodies) if(renderFrame - body.Frame > 30) leanBodies.Remove(who);
     }
 
+    private static readonly string[] ShoulderBone = ["j_ude_a_l", "j_ude_a_r"], ElbowBone = ["j_ude_b_l", "j_ude_b_r"], WristBone = ["j_te_l", "j_te_r"];
     private unsafe void LeanRead(nint who) {
         if(!Presence.Has(who) || leanBodies.TryGetValue(who, out var had) && had.Frame == renderFrame) return;
         var pose = Pose(who, out _);
@@ -96,8 +97,7 @@ internal sealed partial class StandingBody {
         if(!At("n_hara", out b.Hips, out _) || !At("j_sebo_a", out b.Waist, out _) || !At("j_sebo_b", out b.Chest, out _) || !At("j_sebo_c", out b.Top, out var chest)) return;
         b.Heading = Quaternion.Normalize(chest * Quaternion.Inverse(RestTurn(pose, BoneIndex(body, pose, "j_sebo_c"))));
         for(var side = 0; side < 2; side++) {
-            var s = SideName[side];
-            if(!At($"j_ude_a_{s}", out var shoulder, out _) || !At($"j_ude_b_{s}", out var elbow, out _) || !At($"j_te_{s}", out var wrist, out _)) return;
+            if(!At(ShoulderBone[side], out var shoulder, out _) || !At(ElbowBone[side], out var elbow, out _) || !At(WristBone[side], out var wrist, out _)) return;
             var arm = Vector3.Distance(shoulder, elbow) + Vector3.Distance(elbow, wrist);
             if(side == 0) (b.Left, b.ArmLeft) = (shoulder, arm); else (b.Right, b.ArmRight) = (shoulder, arm);
         }
