@@ -6,11 +6,12 @@ using Dalamud.Bindings.ImGui;
 
 namespace GrabbySlappy;
 
+internal sealed record NativeGhostGeometry(HandPreviewResult Pose, int Generation, GhostSkinPose Skin);
+internal sealed record NativeGhostFrame(NativeGhostGeometry Geometry, Vector3 Anchor, Vector4 Tint, long At, Matrix4x4? Through, Vector3 Eye, bool AtOnce = false) : IOverlayFrame {
+    IOverlayFrame IOverlayFrame.Seen(Matrix4x4 through, Vector3 eye) => this with { Through = through, Eye = eye };
+}
+
 public sealed partial class Plugin {
-    internal sealed record NativeGhostGeometry(HandPreviewResult Pose, int Generation, GhostSkinPose Skin);
-    internal sealed record NativeGhostFrame(NativeGhostGeometry Geometry, Vector3 Anchor, Vector4 Tint, long At, Matrix4x4? Through, Vector3 Eye, bool AtOnce = false) : IOverlayFrame {
-        IOverlayFrame IOverlayFrame.Seen(Matrix4x4 through, Vector3 eye) => this with { Through = through, Eye = eye };
-    }
     private NativeGhostGeometry? nativeGhostGeometry;
     private Task<NativeGhostGeometry?>? nativeGhostWork;
     private HandPreviewResult? nativeGhostQueued;

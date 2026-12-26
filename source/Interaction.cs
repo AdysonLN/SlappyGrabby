@@ -9,36 +9,36 @@ using Dalamud.Interface.Utility;
 
 namespace GrabbySlappy;
 
+/// <summary>A part's circle this frame.</summary>
+internal readonly record struct Target(nint Actor, int Zone, Vector3 Centre, Vector2 Screen, float Pixels,
+    Vector3 Outward, Vector3 SpinAxis, float Size, Quaternion RootRotation, Vector3 RootScale,
+    Vector3 SlapWay,    // model space: which way a slap pushes it (zero: away from the camera)
+    Vector3 BodyUp,     // model space: the body's up (for the penis's up / down limits)
+    float Along = float.NaN,   // an ear / the tail: how far along it this circle is (0 base .. 1 tip) - a hand holds it there
+    float Lever = 0,           // an ear / the tail: how far out from its base (model units) - a pull there turns it that much
+    string? Lock = null);      // hair: which lock (its tip bone) - the one taken when this is pressed
+
+internal sealed class Press {
+    public Target Target;
+    public Vector2 StartMouse;
+    public Vector2? LeanMouse;        // where the mouse was as your other hand last slid along something (null: it's moved on since)
+    public double StartTime;
+    public bool Grabbing;
+    public Target? Pair;          // group grab: the other cheek / breast, moved along with it
+    public bool Hands;            // grabbed with your character's hand(s), not by dragging
+    public ImGuiMouseButton Button;   // left click: your left hand; right click: your right hand
+    public int Vertex = -1;           // the skin point clicked (the hand goes there), -1: by circle
+    public SurfaceHit Hit;            // (...and where on the skin's surface: a hand resting on the skin lands right there)
+    public HandHold? Touch;           // a hand resting on the skin (anywhere): it slides along under the mouse
+    public bool Approaching;          // too far for your hand: walking over to them (the button still held) - grabbed once in reach
+    public DateTime ApproachAt;
+    public DateTime? ArrivedAt;       // (got there and the hand still doesn't reach: a moment more, then the normal grab)
+    public bool Closer;               // (got there and still not: stepping right up to them)
+    public Vector3 ActorAtPress;      // (where they stood when it started: the part moves on with them)
+}
+
 // Holding the key: circles over the parts in reach; click = slap, hold = grab and pull.
 public sealed partial class Plugin {
-    /// <summary>A part's circle this frame.</summary>
-    internal readonly record struct Target(nint Actor, int Zone, Vector3 Centre, Vector2 Screen, float Pixels,
-        Vector3 Outward, Vector3 SpinAxis, float Size, Quaternion RootRotation, Vector3 RootScale,
-        Vector3 SlapWay,    // model space: which way a slap pushes it (zero: away from the camera)
-        Vector3 BodyUp,     // model space: the body's up (for the penis's up / down limits)
-        float Along = float.NaN,   // an ear / the tail: how far along it this circle is (0 base .. 1 tip) - a hand holds it there
-        float Lever = 0,           // an ear / the tail: how far out from its base (model units) - a pull there turns it that much
-        string? Lock = null);      // hair: which lock (its tip bone) - the one taken when this is pressed
-
-    internal sealed partial class Press {
-        public Target Target;
-        public Vector2 StartMouse;
-        public Vector2? LeanMouse;        // where the mouse was as your other hand last slid along something (null: it's moved on since)
-        public double StartTime;
-        public bool Grabbing;
-        public Target? Pair;          // group grab: the other cheek / breast, moved along with it
-        public bool Hands;            // grabbed with your character's hand(s), not by dragging
-        public ImGuiMouseButton Button;   // left click: your left hand; right click: your right hand
-        public int Vertex = -1;           // the skin point clicked (the hand goes there), -1: by circle
-        public SurfaceHit Hit;            // (...and where on the skin's surface: a hand resting on the skin lands right there)
-        public HandHold? Touch;           // a hand resting on the skin (anywhere): it slides along under the mouse
-        public bool Approaching;          // too far for your hand: walking over to them (the button still held) - grabbed once in reach
-        public DateTime ApproachAt;
-        public DateTime? ArrivedAt;       // (got there and the hand still doesn't reach: a moment more, then the normal grab)
-        public bool Closer;               // (got there and still not: stepping right up to them)
-        public Vector3 ActorAtPress;      // (where they stood when it started: the part moves on with them)
-    }
-
     private Press? press;
 
     private bool GrabPressed => press != null;

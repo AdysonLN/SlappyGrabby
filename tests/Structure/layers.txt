@@ -141,16 +141,20 @@
   GameCamera
   GhostKept
   GhostHandMesh
+  GhostMesh
   GhostScratch
   GhostSkin
   GhostSkinMesh
   GhostSkinPose
   GhostSkins
   GhostSkinVertex
+  GhostVertex
   GrabRules
   HandleLens
   HandleScreen
   HandPoint
+  HandPreviewRequest
+  HandPreviewResult
   HandSeat
   HiddenHead
   IOverlayFrame
@@ -170,6 +174,8 @@
   MeasuredTold
   ModelShelf
   MouthPlace
+  NativeGhostFrame
+  NativeGhostGeometry
   NativeGhostGpu
   OpeningPlace
   Overlay
@@ -185,6 +191,7 @@
   PictureFrames
   PictureView
   PosedBones
+  PosePart
   PourFrame
   PoseView
   RaceDeformer
@@ -226,6 +233,7 @@
   SurfaceWish
   TailFit
   TailFits
+  Target
   TouchArea
   Unseen
   WornLooks
@@ -480,6 +488,7 @@
   PoseRecorder
   PourState
   PovHead
+  Press
   Prop
   PropArms
   PropBaker
@@ -950,6 +959,7 @@ plain data, handed from one to another:
   OutBody
   PartialLookup
   PerfGraphics
+  Press
   ShotPiece
   StrandPoint
   StrapWay

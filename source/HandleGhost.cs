@@ -5,6 +5,8 @@ using Dalamud.Bindings.ImGui;
 
 namespace GrabbySlappy;
 
+internal enum PosePart { Hand, Elbow, Foot, Knee }
+
 // A sign's or a toy's hand taken hold of by the hand itself: with its preview on, a ghost a little bigger than the hand,
 // put right on it, lights up under the mouse - in place of the circle. Drawn as the preview's is (HandPreviewNative.cs),
 // from the hand's bones as the game's about to draw them. The circle's there with the preview off, or till it can be drawn.
@@ -13,7 +15,6 @@ public sealed partial class Plugin {
     private const float HandleNear = .32f, HandleOver = .8f, HandleHeld = 1f;   // (how lit: the mouse near it, on it, dragging it)
     private static readonly HandPreviewResult HandlePose = new(null!, new GhostMesh(), 0, 0, Vector3.Zero, false);
 
-    internal enum PosePart { Hand, Elbow, Foot, Knee }
     private (nint Who, int Side, PosePart Part, float Lit, float Gap)? handleWant;   // (this frame's: the one the mouse is on, or nearest)
     private (nint Who, int Side, PosePart Part) handleShown;
     private float handleLit;

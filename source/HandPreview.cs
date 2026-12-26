@@ -9,39 +9,40 @@ using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 
 namespace GrabbySlappy;
 
+internal readonly record struct GhostVertex(Vector3 At, float Opacity);
+internal sealed class GhostMesh {
+    public readonly List<GhostVertex> Vertices = new();
+    public readonly List<int> Indices = new();
+    public readonly List<GhostSkin> Skins = new();
+    public int Count => Indices.Count + Skins.Count;
+
+    public int Add(GhostVertex vertex) {
+        var index = Vertices.Count;
+        Vertices.Add(vertex);
+        return index;
+    }
+
+    public void Triangle(int a, int b, int c) {
+        Indices.Add(a);
+        Indices.Add(b);
+        Indices.Add(c);
+    }
+}
+
+internal sealed record HandPreviewRequest(nint Actor, Target Target, Target? Partner, int Vertex, int PreferredSide, Vector3 Contact, Vector2 Mouse, long At, bool OnlySide = false, SurfaceHit Hit = default) {
+    public bool SameSubject(HandPreviewRequest other) => Actor == other.Actor && Target.Actor == other.Target.Actor &&
+        (Partner != null) == (other.Partner != null);
+
+    public bool Near(HandPreviewRequest other) => SameSubject(other) && Target.Zone == other.Target.Zone &&
+        Target.Lock == other.Target.Lock && PreferredSide == other.PreferredSide && Partner?.Zone == other.Partner?.Zone &&
+        Vector2.DistanceSquared(Mouse, other.Mouse) <= 16f && Vector3.DistanceSquared(Contact, other.Contact) <= 0.000064f &&
+        Vector3.Dot(Target.Outward, other.Target.Outward) > 0.99f;
+}
+
+internal sealed record HandPreviewResult(HandPreviewRequest Request, GhostMesh Mesh, int Sides, int SkinRead, Vector3 Anchor,
+    bool OutOfReach);
+
 public sealed partial class Plugin {
-    internal readonly record struct GhostVertex(Vector3 At, float Opacity);
-    internal sealed class GhostMesh {
-        public readonly List<GhostVertex> Vertices = new();
-        public readonly List<int> Indices = new();
-        public readonly List<GhostSkin> Skins = new();
-        public int Count => Indices.Count + Skins.Count;
-
-        public int Add(GhostVertex vertex) {
-            var index = Vertices.Count;
-            Vertices.Add(vertex);
-            return index;
-        }
-
-        public void Triangle(int a, int b, int c) {
-            Indices.Add(a);
-            Indices.Add(b);
-            Indices.Add(c);
-        }
-    }
-
-    internal sealed record HandPreviewRequest(nint Actor, Target Target, Target? Partner, int Vertex, int PreferredSide, Vector3 Contact, Vector2 Mouse, long At, bool OnlySide = false, SurfaceHit Hit = default) {
-        public bool SameSubject(HandPreviewRequest other) => Actor == other.Actor && Target.Actor == other.Target.Actor &&
-            (Partner != null) == (other.Partner != null);
-
-        public bool Near(HandPreviewRequest other) => SameSubject(other) && Target.Zone == other.Target.Zone &&
-            Target.Lock == other.Target.Lock && PreferredSide == other.PreferredSide && Partner?.Zone == other.Partner?.Zone &&
-            Vector2.DistanceSquared(Mouse, other.Mouse) <= 16f && Vector3.DistanceSquared(Contact, other.Contact) <= 0.000064f &&
-            Vector3.Dot(Target.Outward, other.Target.Outward) > 0.99f;
-    }
-
-    internal sealed record HandPreviewResult(HandPreviewRequest Request, GhostMesh Mesh, int Sides, int SkinRead, Vector3 Anchor,
-        bool OutOfReach);
     private HandPreviewRequest? handPreviewRequest;
     private volatile HandPreviewResult? handPreviewResult;
     private HandPreviewResult? handPreviewDisplay;
