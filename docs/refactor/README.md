@@ -1,6 +1,6 @@
 # The refactor of Slappy & Grabby: start here
 
-For contributors who know the plugin as it was, and for their coding agents. Read this page before you change anything. It describes `main` at `68e74d5` (2026-12-26), what upstream's 0.1.1933 changed in it at `0f41bd2`, and actors' looks and animations at `650cb0d`. Where a document and the code differ, the code is right.
+For contributors who know the plugin as it was, and for their coding agents. Read this page before you change anything. It describes `main` at `68e74d5` (2026-12-26), what upstream's 0.1.1933 changed in it at `0f41bd2`, actors' looks and animations at `650cb0d`, and drawing's hook at `63fa819`. Where a document and the code differ, the code is right.
 
 ## What it is and why
 
@@ -33,7 +33,7 @@ So `Plugin` is still one `partial class` over 347 files with 2848 fields: 33 fil
 ### What is not tested
 
 - **Nothing of 0.1.1933 has been looked at in the game on this build:** [testing.md, section 9](testing.md#9-not-checked-in-the-game-yet).
-- **After `36fe582` only little has a recorded game check:** on `6aadc4c` the chest's turn with a slap and a part of 3.6, on `7a50d83` a glass's ice in part and what taking props cost before `76ea337`. None has: taking a prop since then, 3.3 to 3.5, 3.7 (skins), a hand DPS keeping its hand, a state that is far too long, the calls warmed up for an actor's first look, the cheaper hand preview on objects, other plugins started again with an actor or a copy out, where an arm taken up again starts from, a hold on skin taken after another one, `Scene` (5.1), and actors' looks and animations since they are classes (6.7b). Of stage 2 (`c4f2c2b`), and of 3.1, 3.2, slap fights, statuses, the support log and the first uses after a load (`36fe582`) only a part was looked at, by script: [testing.md, sections 8 and 9](testing.md#8-checked-in-the-game).
+- **After `36fe582` only little has a recorded game check:** on `6aadc4c` the chest's turn with a slap and a part of 3.6, on `7a50d83` a glass's ice in part and what taking props cost before `76ea337`. None has: taking a prop since then, 3.3 to 3.5, 3.7 (skins), a hand DPS keeping its hand, a state that is far too long, the calls warmed up for an actor's first look, the cheaper hand preview on objects, other plugins started again with an actor or a copy out, where an arm taken up again starts from, a hold on skin taken after another one, `Scene` (5.1), actors' looks and animations since they are classes (6.7b), and drawing in the game's picture since the end of a frame and a resize come from Dalamud (U2). Of stage 2 (`c4f2c2b`), and of 3.1, 3.2, slap fights, statuses, the support log and the first uses after a load (`36fe582`) only a part was looked at, by script: [testing.md, sections 8 and 9](testing.md#8-checked-in-the-game).
 - **Never checked at all:** a second player, a pair on 0.1.1885 or 0.1.1933, a zone change, a teleport, a logout, a crowd.
 - No reported crash was reproduced. The crash fixes close paths found by reading.
 - The arm was measured again on `c4f2c2b`: the same as before the refactor, within the scatter. Only hands on a few neutral spots; no grips or other placed arms.

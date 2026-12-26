@@ -162,7 +162,7 @@ Its other new files have their own names. They are listed in [architecture.md, 5
 | Who is with whom | `Scene`, `DpsLinks` (every DPS going), `SceneFacts` (strokes, kisses, mouths, carries, whose legs are held, which bones the hands posed) |
 | Actors of yours | `ActorLooks` (with `McdfLook`, `McdfReader`), `ActorAnimations`, `ActorPlugins` (their calls to Penumbra, Glamourer and Customize+), all out of `Actors` |
 | Measured bodies | `MeasuredBodies`, `MeasuredParts`, `MeasuredWhat` (the class `MeasuredBodies`), `MeasuredSpots` (part of `Plugin`). `PenisMeasure` is a class of its own now |
-| Drawing in the game's picture | `Overlay` (the hooks and when it is drawn), `OverlaySlots` (what there is to draw), `OverlayGate` (whether it may), `OverlaySwap`, `GhostKept` (a hand's ghost) |
+| Drawing in the game's picture | `Overlay` (the hook and when it is drawn), `OverlaySlots` (what there is to draw), `OverlayGate` (whether it may), `OverlaySwap`, `GhostKept` (a hand's ghost) |
 | Files on disk | `WrittenFiles`, `PackFolder`, `ModPaths` |
 | Sound | `SoundEngine`, `SoundOutput`, `SoundClips`, `SoundReverb`. `AudioSessions` is a class of its own now |
 | Bodies as drawn | `DrawnBone`, `LegsDrawn`, `ShaftsDrawn`, `SoftSpacing`, `SweptSpots`, `SoftLog` |
@@ -200,6 +200,7 @@ By name, for the refactor's own commits. If a name isn't here and isn't on `main
 | `SoundVoice`, `SoundHush`, `PairChannel` in `Plugin` | Nested in `SoundEngine`. By name alone everywhere, as before | `e7d8442` |
 | `ReadOnce` | `ReadAgain<T>`, for clips `sounds.Clips.Of` | `bba1f67` |
 | `NativeGhostHost.TryCreate`, `NativeGhostHost` | `overlay.Start()`, class `Overlay`. Ask `GhostHostReady`, which calls it | `0ba9726`, `53d648c` |
+| `OnPresent`, `OnResize`, `OnResizeMore` and their hooks in `Overlay` | `overlay.FrameOver`, `overlay.Resizing`, called by Dalamud's `UiBuilder` | `d7f25f3` |
 | `GhostFrameNow`, `SmokeNow`, `PourNow`, `MoodNow`, `SurfaceWanted` | The layers of `overlay` | `53d648c` |
 | `SmokeViewSeen` and its log line "the camera was up to ... on" | Nothing: nothing is drawn with that later camera any more | `dcf294e` |
 | `Pose`, `Root`, `BoneAt`, `BoneIndex`, `BoneNames`, `PeekModel`, `Moved`, `BodyFor`, `StartOf` (`Bodies.cs`), `HandBody`, `Subtree`, `RotateSubtree`, `Read` (`Hands.cs`), `MoveSubtree` (`KissLegs.cs`), `MoveHungSkeletons` (`Leash.cs`), `RestTransform` (`SkinPoints.cs`), `FindAnyBone` (`LooseChains.cs`), `BoneText` (`WeaponFollow.cs`), `DeltaOf` (`SkinTrack.cs`) in `Plugin` | The same names in `Skeletons`. By name alone everywhere, as before; `Plugin.Pose` is `Skeletons.Pose` | `a6f12aa` |

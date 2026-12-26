@@ -60,7 +60,7 @@ Work is done **in place**: a file becomes a class where it is, with the same fil
 | Have settings on disk now | `store.Flush()` | saving twice |
 | Add a one-time settings change | a named entry in `Migrations.Named` | a higher `Version` |
 | Hook a function | `GameHook<T>`: `Ready` when it's wanted, `Off` in a row of `Stops` | `Interop.HookFromAddress`, or a `Hook<T>?` field |
-| Draw in the game's picture | ask `GhostHostReady(now, PictureFor.…)` first, then `overlay.Show(layer, frame)` every frame and `overlay.Hide(layer)` at the end: see 5.7 | the renderer directly, or a field that the graphics hooks read |
+| Draw in the game's picture | ask `GhostHostReady(now, PictureFor.…)` first, then `overlay.Show(layer, frame)` every frame and `overlay.Hide(layer)` at the end: see 5.7 | the renderer directly, or a field that the graphics hook reads |
 | Show the ghost of a hand | a `GhostKept`: `Capture`, then `Posed` | a mesh, a task and a "can't be made" of your own |
 | Make a character | `ownObjects.Make(out var made)`: an `Own` to keep, or null when there is no room | `CreateBattleCharacter` |
 | Know if it is still there | `own.There` | its slot and address compared yourself |
@@ -252,7 +252,7 @@ File: `Unload.cs`. Commits `bfae7e8`, `633bd16`, `c6ffb2d`, `8a68b4d`.
 
 Order that must hold when unloading (kept by `tests/StopAll/order.txt`):
 
-1. The drawing gate is shut before the graphics hooks go, so none is made again. `hooks made` does the same for all other hooks, before the first of them is given back.
+1. The drawing gate is shut before the graphics hook goes, so none is made again. Dalamud's telling of frames and resizes (`picture's frames`, `picture resized`) ends after it: the last frame has to end. `hooks made` does the same for all other hooks, before the first of them is given back.
 2. Loose models and the phone's light go before the bone hook is removed, in one row (`loose models`), right after `objects at once`. From there on none is made any more.
 3. Held people are let go before the characters that lead (`led and copies`). `DisposeHoldHooks` does both: the held people first, then the hooks.
 4. Characters of ours are deleted after the bone hook is off.
@@ -294,12 +294,12 @@ Each hook of ours is one `GameHook<T>`: the hook, the game's own function, wheth
 | `Original` | The game's own function, for the detour. It may be null. It stays known after `Off`, for a call still on its way through |
 | `Rest` | Off for now, kept. The next `Ready` turns the same one on again |
 | `Off` | Given back. Twice is fine |
-| `Make`, `On` | The two halves of `Ready`, which throw. Only for the graphics hooks, whose rests are `OverlayGate`'s |
+| `Make`, `On` | The two halves of `Ready`, which throw. Only for the graphics hook, whose rests are `OverlayGate`'s |
 
 - **Unloading:** from the row `hooks made` on (`GameHooks.Close`) none is made any more. Each hook is still given back in its own row, because their order means something. `hooks left` gives back what is still there and logs its name. That should be none.
 - A detour may run before its hook is stored. `HookOriginal<T>` closes that gap: `Begin`, `Set`, `Fail`, `Wait`. `Wait` gives null on the thread that is making the hook. On another it waits, at most 2 s in all, then gives null and logs one line. Every detour needs an answer for null.
 - Ours goes in a guard. The game's original is called once, outside that guard.
-- Users: the bone update (`RenderOrder.cs`), the movement input (`WalkWithPair.cs`), two camera hooks (`PhoneCamera.cs`, `PhoneFlipCamera.cs`), set position and set rotation (`HoldHooksOn` in `HeldPlayers.cs`: both or neither), the graphics hooks (`Overlay.cs`: three, and a fourth where the swapchain has `ResizeBuffers1`).
+- Users: the bone update (`RenderOrder.cs`), the movement input (`WalkWithPair.cs`), two camera hooks (`PhoneCamera.cs`, `PhoneFlipCamera.cs`), set position and set rotation (`HoldHooksOn` in `HeldPlayers.cs`: both or neither), the graphics hook (`Overlay.cs`: one, on `OMSetRenderTargets`. Never on showing or resizing the picture: 5.7).
 
 **Render order** (`RenderOrder.cs`, `OrderLooks.cs`; `e2fd464`, `b65a8cc`, `620b76e`). `RenderOrder` is a class of its own with the hooks on the bone update. It calls `OnRender` with the hook it is run by. If the bone update can't be hooked as we load, it is tried again from the tick (`KeepRenderOrder`). Customize+ must run after us. If it is seen running before us, another hook of ours is put on top. There are 12 of our hooks at most, the first included. It is looked at ten times, a second apart, again when a plugin changes, and otherwise once a minute. If the new one can't be put on, it is still known that Customize+ runs before us, and it is tried again.
 
@@ -321,7 +321,7 @@ It holds feature names only, never a character's name, and nothing is sent. At m
 
 ### 5.7 The drawing gate
 
-Files: `OverlayGate.cs`, `OverlaySwap.cs`, `Overlay.cs`, `OverlaySlots.cs`, `HandPreviewGpu.cs`, `GhostKept.cs`. Commits `a231244`, `2fba1f8`, `1c3ccec`, `1ec35e3`; step 3.3: `0ba9726` (move), `53d648c`, `dcf294e`, `3ca0ed4`, `41f3aaa`, `a0ab073`, `7a95bbd`, `85ee318`, `4578582`.
+Files: `OverlayGate.cs`, `OverlaySwap.cs`, `Overlay.cs`, `OverlaySlots.cs`, `HandPreviewGpu.cs`, `GhostKept.cs`. Commits `a231244`, `2fba1f8`, `1c3ccec`, `1ec35e3`; step 3.3: `0ba9726` (move), `53d648c`, `dcf294e`, `3ca0ed4`, `41f3aaa`, `a0ab073`, `7a95bbd`, `85ee318`, `4578582`; one hook in place of four: `d7f25f3`, `b58c091`, `63fa819`.
 
 **The gate.**
 
@@ -339,23 +339,29 @@ Everything drawn in the game's picture first asks `GhostHostReady(now, PictureFo
 - If the game ended while our drawing code was running, or while drawing was still unproven (its first 300 frames), it stays off for the next start.
 - A failed renderer is disposed on a worker (`OverlaySwap`). One bad mesh is left out alone.
 
-**What is drawn, and the hooks.** `Overlay` is a class of its own, `Plugin` has one field for it, `overlay`. It is given the gate and three questions (is drawing on, is a preview on, is it being measured) and asks nothing else of `Plugin`.
+**What is drawn, and the hook.** `Overlay` is a class of its own, `Plugin` has one field for it, `overlay`. It is given the gate and three questions (is drawing on, is a preview on, is it being measured) and asks nothing else of `Plugin`.
 
 | Member | Does |
 |---|---|
 | `Show(layer, frame)`, `Hide(layer)`, `Has(layer)` | The game's thread: the newest moment of one `OverlayLayer`. Show it anew every frame: after 150 ms it counts as old and isn't drawn |
-| `Wanted` | Whether the hooks have anything to do. The one place that says so |
-| `Start()`, `Up` | The hooks made; whether they are there. Only `GhostHostReady` calls `Start` |
+| `Wanted` | Whether the hook has anything to do. The one place that says so |
+| `Start()`, `Up` | The hook made; whether it is there. Only `GhostHostReady` calls `Start` |
 | `Follow()` | Every frame (`DropUnusedNativeGhost`): goes along if the game has another swapchain or device |
+| `FrameOver()` | Dalamud's `Draw`, right before the picture is shown: the frame is over |
+| `Resizing()` | Dalamud's `ResizeBuffers`: the game's pictures are let go of |
+| `Ticked()` | The first line of the tick, also while loading: ends a frame when Dalamud tells of none |
 | `SeenThrough(matrix, eye)` | The camera of the next picture, for all that is shown |
 | `Seen`, `SeenWide`, `Wish`, `StopLooking()` | What was seen under the mouse, what is asked, and the end of asking |
 | `LastDraw`, `LastReached`, `Taken` | When a ghost was last drawn or tried; what it takes, for `Perf.cs` |
 
 - **Layers:** four ghosts by rank (`Handle`, `Prop`, `Lean`, `Preview`: the first that isn't old is drawn, alone), `Smoke`, `Pour`, `Mood` (the drunk screen) and `Surface` (nothing drawn: the depth is read, and only while a preview is on).
-- **A frame** is an `IOverlayFrame`: whole, never changed once shown, with the time and the camera it is seen through (`Through`, from `OverlayView()`, taken on the game's thread). One without a camera isn't drawn. The graphics hooks never read the game's camera.
+- **A frame** is an `IOverlayFrame`: whole, never changed once shown, with the time and the camera it is seen through (`Through`, from `OverlayView()`, taken on the game's thread). One without a camera isn't drawn. The graphics hook never reads the game's camera.
 - What a window shows is drawn in the **next** picture. So at the end of the step `handle ghost` all fresh frames get that picture's camera (`SeenThroughNow`).
 - The scene's depth texture is held (`AddRef`) while it is drawn with. Between reading its address and taking hold of it there is still a moment in which it may go.
-- **Another swapchain** (`OverlayChain`: addresses that are compared, never read). The views of the old one are let go of. For another device the renderer is made anew. If its functions are others, the hooks are given back and made again, each set (`Hooks`) with the originals it was made for, so a call still in an old one goes on rightly. This is the only time hooks are taken off before unloading.
+- **Another swapchain** (`OverlayChain`: addresses that are compared, never read). The views of the old one are let go of. For another device the renderer is made anew. If its function is another, the hook is given back and made again, each (`Hooks`) with the original it was made for, so a call still in an old one goes on rightly. This is the only time it is taken off before unloading.
+- **The end of a frame and a resize come from Dalamud**, not from hooks of ours on `Present` and `ResizeBuffers`: RivaTuner, Steam and OBS sit on exactly those (upstream's `a559cfa`). `FrameOver` is subscribed by itself, before `OnDraw`: a frame ends also while we load and when our own drawing throws. It isn't a step of the frame, because a step rests after an error. Neither method lets an error out: Dalamud would stop calling it.
+- **After `Resizing` nothing is drawn until the next frame is over:** nobody tells when the resize is done. If Dalamud tells of no frame for five ticks (a guess, not measured), that tick ends one, and from then on every tick does, until Dalamud tells again.
+- **With logging on**, each time the hook is made, one line `[overlay] others in the game: ...` names the overlays it knows, and says of the three functions whether they begin with a jump (`taken`). For present and resize that may be Dalamud's own.
 - **`GhostKept`** makes the mesh of a hand, elbow, foot or knee once, off the frame, puts it on the bones, and remembers one that can't be made. Used by the preview, a pose's lit handle and the leaning hand. A prop's ghost comes from its file and has a task for each kind of prop (`RpGhost.cs`).
 
 **A new thing to draw:** one more `OverlayLayer`, a record that is an `IOverlayFrame`, a line in `Overlay.AtTargets` and one in `Overlay.Run`, with its own rest if it can fail alone. It must stand before `Surface`, and before `Smoke` only if it is a ghost.
