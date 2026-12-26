@@ -1770,6 +1770,42 @@ Steps 6.1g and 6.1j. Commits `bc87d824` to `19175b2a`. Suites: `Sparring`, `Toys
 - `ToysOnBodies` (5.32) is lent the runs of `ToyRemote`; a run is used again only once its last reader has let go of it.
 - Models of items read for the remote: the 64 used last are kept.
 
+### 5.79 Kissing, Hugging and Oral
+
+Steps 6.6f and 6.6g. Commits `67affc4d` to `d285d138`, and `d495e6ea`. Suites: `Leaning`, `PassedOut`, `Crouching`, `Contracts` (`ActorsOwn`), `FrameSteps`, `StopAll`. Not tried in the game.
+
+| Class | File | What |
+|---|---|---|
+| `KissControls` (`kissControls`) | `Kiss.cs` | Who you kiss and how it starts and ends: the button, the key, the timed kiss, picking lips, the words to and from pairs |
+| `Lips` | `Kiss.cs` | One kisser's target, tilt and lock. You have one (`kissControls.Mine`), each actor in GPose has their own |
+| `Kissing` (`kissing`) | `Kiss.cs` | The pose: where two pairs of lips meet, and how far each has gone there |
+| `KissBones` (`kissBones`) | `Kiss.cs` | Which bones a kiss, a lean or a leg has changed, for what hangs from them |
+| `Hugging` (`hugging`) | `Hug.cs` | Who you hug, and the asking. The two grips are a hold's: `Holds`, in the same file |
+| `Oral` (`oral`) | `Oral.cs` | Bobbing and licking: who on whom, the pace, the pose |
+
+- **From outside:** `kissing.InPose(who)`, `.Weight(who)`, `.TakesLegs(who)`; `hugging.Target`; `oral.SetOf(who)`, `.LickOf(who)`, `.OnPussy(from, on)`, `.PosedOn(who)`. Their tables are private.
+- **`oral.Apply(...)` is handed what it needs of the frame** (the sequence's pace, stances, the shaft bender, mouth sounds), so it doesn't have to be made after them.
+- **An actor's settings for a mouth come from `ActorSettings`,** also before their style is there.
+
+### 5.80 Props: whose they are, what is said, what is handed over
+
+Steps 6.4k, 6.4t, 6.4u and 6.4v. Commits `f65739ed` to `13dcd75d`. Suites: `Props`, `PropTake`, `PropModels`, `PropFaces`, `Contracts`, `FrameSteps`. Not tried in the game.
+
+| Class | File | What |
+|---|---|---|
+| `PropOwners` (`propOwners`) | `RpSync.cs`, `RpPlaced.cs`, `RpSharing.cs`, `RpMore.cs` | Whose a prop is, and who may change it |
+| `PropWords` (`propWords`) | `RpSync.cs`, `RpTold.cs`, `RpMore.cs` | The text of a prop, written and read |
+| `PropMessages` (`propMessages`) | `RpSync.cs`, `RpTold.cs` | What was sent and heard last, and what is sent again |
+| `PropSharing` (`propSharing`) | `RpSharing.cs`, `RpFeed.cs` | What may be handed over, lit, poured, fed or caught now, and what is under way |
+| `PropOffers` (`propOffers`) | `RpSharing.cs`, `RpFeed.cs` | The buttons for it |
+| `FlameDrag` | `RpSharing.cs` | A flame dragged to somebody's cigarette |
+| `HeldThings` (`heldThings`) | `RpBookHold.cs`, `RpGymHold.cs`, `RpPurseHold.cs`, `RpPistol.cs`, `RpShoulder.cs` | How a held or worn prop is drawn, and what swings on it |
+| `PlainModels`, `PlainLooks`, `PropBench` | `RpBaking.cs`, `RpPropTest.cs`, `RpPropCount.cs` | Models baked plain, their names, and the developer's test props |
+
+- **What is kept for one prop goes when the prop goes:** through `Props.Gone`. A number is never used again.
+- **Whether a pair may do something is asked of `Consents`** (5.72), through `PropSharing`.
+- **The skin around a hand or a worn prop is measured once** for all that needs it (`RpClear.cs`).
+
 ## 6. The arms now
 
 Every arm is worked out by the submodule `Ape`. All that calls it is the class `Arms` (`arms` in `Plugin`, commits `24ea580c` to `c6d273a9`), in `ArmHold.cs`, `ArmTold.cs`, `ArmMeet.cs`, `ArmLife.cs`, `ArmCores.cs`, `ArmPoses.cs`, `ArmPreview.cs`, `HandGrasp.cs`, `PosedArm.cs` and `StickArm.cs`. Not tried in the game. There are two ways:
@@ -2207,6 +2243,11 @@ Whole files, what was in `Plugin.cs`, and methods that are gone: [porting.md](po
 | `CumKeepSync.cs` in `Plugin`; `RemotePlayer.Liquids.KeptIn` | `KeptFluidSync`: 5.77 |
 | `Fight.cs`, `FightPose.cs`, `FightRound.cs`, `FightDraw.cs` in `Plugin`: `fightOn`, `fightMe`, `FightActive` | `Fight`: 5.78 |
 | `RemoteToy.cs` in `Plugin`: `remoteToyFelt`, `toyRuns`, `UpdateRemoteToys`, `remoteToySides` | `ToyRemote`, `RemoteToyWindow`: 5.78 |
+| `Kiss.cs` in `Plugin`: `kissMode`, `kissTarget`, `kissTilt`, `kissWeight`, `kissDone`, `kissTimedOn` | `KissControls`, `Lips`, `Kissing`, `KissBones`: 5.79 |
+| `Hug.cs` in `Plugin`: `hugOn`, `hugPending` | `Hugging`; the two grips in `Holds`: 5.79 |
+| `Oral.cs` in `Plugin`: `OralSetOf`, `OralLickOf`, `OralOnPussy`, `oralRuns`, `oralLegs`, `ApplyOral` | `Oral`: `SetOf`, `LickOf`, `OnPussy`, `Apply`: 5.79 |
+| `RpSync.cs`, `RpTold.cs`, `RpSharing.cs`, `RpFeed.cs`, `RpPlaced.cs` in `Plugin` | `PropOwners`, `PropWords`, `PropMessages`, `PropSharing`, `PropOffers`, `FlameDrag`: 5.80 |
+| `RpBaking.cs`, `RpPropTest.cs`, `RpPropCount.cs` in `Plugin` | `PlainModels`, `PlainLooks`, `PropBench`: 5.80 |
 
 ### Caches now on Rig
 
