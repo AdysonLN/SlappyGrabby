@@ -1,8 +1,8 @@
 # What source may have at most (Counter.cs says what each one is). A number here only goes down.
 # Below it now: "dotnet run --project tests/Structure -- lower" writes the new one. A step that has to raise one does it in a commit of its own that says why.
-Plugin fields: 2753
-Plugin fields used in other files: 974
-partial files: 319
+Plugin fields: 2741
+Plugin fields used in other files: 965
+partial files: 318
 partial files in Forward: 0
 HookFromAddress: 1
 HookFromAddress outside GameHooks.cs: 0
