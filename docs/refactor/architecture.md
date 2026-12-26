@@ -1,6 +1,6 @@
 # Architecture after the refactor (stages 0 to 2, and 3.1 to 3.5)
 
-This describes `main` at **3f23d2e**. Where this text and the code differ, the code is right.
+This describes `main` at **1d188cc**. Where this text and the code differ, the code is right.
 
 Start with [README.md](README.md). Not repeated here: why ([decisions.md](decisions.md)), each fix ([fixes.md](fixes.md)), numbers ([performance.md](performance.md)), bringing a branch over and how to add things ([porting.md](porting.md)), the suites and game checks ([testing.md](testing.md)).
 
@@ -173,6 +173,7 @@ All three only work where `TuningAllowed()` says so.
 - It compiles every method of the plugin. That runs nothing.
 - `WarmTables` really runs its entries: the game's tables that are gone through whole, and `FindCameraSweep` (`PhoneCollision.cs`, `2f16f9b`), which searches the game's program for the camera's collision. Each is guarded alone. One that fails is left for its first use, but `FindCameraSweep` catches its own error, logs a warning and isn't tried again until the next load.
 - `WarmSaving` (`f3fb6c8`) makes the settings' and the sync file's text once and throws it away.
+- `WarmGates` (`3d3457c`) calls each set of types that putting a look on an actor needs, on the name `GrabbySlappy.Warm` with ourselves behind it. Dalamud makes a call to another plugin anew for each set of types, the first time it is called with them. No other plugin is asked for anything: Penumbra, Glamourer and Customize+ are called on the game's thread only, and what they compile in their first call stays there. If you change the types of a call in `UpdateActorLook` or add one, change `CallOurselves` too. The calls for a clone of you (`LookOfYou`) aren't in it.
 - `WarmSounds` (`bba1f67`) reads the short sounds, once our own code is compiled. The frame doesn't wait for it. The libraries' warm-up comes after it on the same thread.
 
 Something a first use would hold a frame up with goes in there, if it can run off the game's thread. It must not read what the game's thread changes: `SettingsStore.Warm` works on a copy of its own, read from the same file.
@@ -567,7 +568,7 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 
 ### Structure and limits.txt
 
-`tests/Structure` reads the source and counts. **Numbers may only fall.** At the first count (`cd2f2c2`) and at `3f23d2e`:
+`tests/Structure` reads the source and counts. **Numbers may only fall.** At the first count (`cd2f2c2`) and at `1d188cc`:
 
 | Counted | First | Now |
 |---|---|---|

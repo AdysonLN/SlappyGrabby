@@ -1,6 +1,6 @@
 # Testing
 
-Describes `main` at `3f23d2e`. Where this page and the code differ, the code is right.
+Describes `main` at `1d188cc`. Where this page and the code differ, the code is right.
 
 Start with [README.md](README.md). Timings and memory numbers: [performance.md](performance.md). What to do when a suite fails after a change: [porting.md, section 7](porting.md#7-what-will-fail-a-suite-and-what-to-do).
 
@@ -19,7 +19,7 @@ Start with [README.md](README.md). Timings and memory numbers: [performance.md](
 
 ## 1. The state in short
 
-- 38 offline suites. All pass on `3f23d2e`, in a Debug build with 14 warnings. Run the suites before you start.
+- 38 offline suites. All pass on `1d188cc`, in a Debug build with 14 warnings. Run the suites before you start.
 - `tests/Garbage/garbage.txt` says that 195 steps run (`ce84dee`). The suite only fails when fewer do, so write it again whenever you add one.
 - Three builds were checked in the game, by script: `b897906`, `46ca094` and `c4f2c2b` (section 8). **Nothing after `c4f2c2b` was.**
 - No check with a second player, a real pair or an older version on the other side has been made.
@@ -162,7 +162,7 @@ What to do for each message: [porting.md, section 7](porting.md#7-what-will-fail
 | `Background` | Work off the game's thread: what it gives and throws (said once a name), one after another. Unloading: what waits with the token is let go, nothing new begins, what is done `Surely` is done all the same and in its turn, one limit for all together, and who is still at it is named. The plugin's own work isn't in it |
 | `FilesAhead` | Files written off the game's thread; the props' pack; whole files only; `Retry` |
 | `SettingsStore` | Built dll. When settings are written, whole, with unknown fields kept, the same bytes as Dalamud writes, a copy before a migration, and a change saved after unloading has begun |
-| `FirstUse` | Built dll. The first save, the first sync file and the first phone after a load: the warm-up has done what would hold them up. Counts methods compiled, at most 20 each, and searches of the game's program; times are only printed |
+| `FirstUse` | Built dll. The first save, the first sync file and the first phone after a load: the warm-up has done what would hold them up. Counts methods compiled, at most 20 each, and searches of the game's program; times are only printed. The first look put on an actor, through Dalamud's real gates: Dalamud's side is ready (at most 28, 40 and 3 methods in its three parts), no other plugin is asked for anything while loading, and the calls come in their order on the game's thread. What the other plugins do in them isn't seen here |
 | `Counts` | The stats' file loses no number |
 | `SyncMessages` | Long messages from the sync server, over a real web socket without a network |
 | `SupportLog` | Lines with names, codes, keys, paths and typed text fed through: none is in the files or the export. The lists of settings and command words against the source. By the source's text, that `OurText` isn't said of a name or an error's words. Sessions, limits, a process that is killed, a folder that can't be written; the watch's beginnings and ends. Prints what it costs (#115) |
@@ -390,6 +390,7 @@ Offline only or by reading, but for what section 8 has under `c4f2c2b`:
 - Walking with a pair tried again after an error (`102aab8`). Following, on a leash, carried: as before, and no line about walking under sync in the settings.
 - The six steps of `9f80e9f`: `gpose`, `hold pose`, `hold hands window`, `parked hands`, `slap back`, `late hands`. `/slappy step fail gpose 5` while following a pair: the walking goes on.
 - The first uses warmed up (`f3fb6c8`, `2f16f9b`). Three fresh loads, logging and `/slappy perf` on, a character with a sync code. The first setting changed: no `[hitch] 'save settings'`. The first phone out: how long `phone` still takes (80 and 89 ms before). `[warm] N methods in N ms`: not much more than the 871 to 1365 ms before, and no new `left for later`.
+- The first look put on an actor (`3d3457c`, `1d188cc`). Logging on, after a fresh start of the **game**; a reload may not show it. A clone of you, then a second actor. Note any `[hitch] 'actors kept'`, and the times at the end of `[actor] N files of the look given to Penumbra` (`collection`, `mod`, `given to it`) and `[actor] Glamourer answered` (`its look`), each with its compiling. A call that is slow without compiling is what is left to explain. If they don't add up to the hitch, look at Customize+, which isn't timed. The look is on as before: mods, clothes, body, sizes. No `[warm] the calls to other plugins left for later`.
 - The phone out against a wall: the camera goes through it, and not any more once it is put away. The same with Cammy's own switch on.
 - The sound device looked for again (`a635051`). Change it in Windows, and for the game alone: ours goes along.
 - The arm as the phone goes out and away (nothing was changed). In Selfie, standing still, debug log on, the camera first behind you, then in front. With **Keep phone hand out of shot** off (dev window): no `[snap] j_te_l` line of 20 cm or more. With it on: the line comes, and the arm jumps in the same frame as the view cuts, not before or after. It is a saved setting: put it back.

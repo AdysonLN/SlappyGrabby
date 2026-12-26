@@ -1,6 +1,6 @@
 # Fixes and improvements
 
-What the refactor fixed, improved, changed and removed, as of `main` at `3f23d2e`: stages 0 and 1, the steps of stage 2, what was fixed since, and steps 3.1 to 3.5. Start with [README.md](README.md). The full list of game checks still owed is in [testing.md](testing.md#9-not-checked-in-the-game-yet).
+What the refactor fixed, improved, changed and removed, as of `main` at `1d188cc`: stages 0 and 1, the steps of stage 2, what was fixed since, and steps 3.1 to 3.5. Start with [README.md](README.md). The full list of game checks still owed is in [testing.md](testing.md#9-not-checked-in-the-game-yet).
 
 What Slappy (`e81d70f`) and upstream 0.1.1885 (`4787f92`) brought themselves is not listed here.
 
@@ -347,6 +347,7 @@ If the order of stopping looks wrong in the game, `633bd16` is the commit to loo
 | The first frame after a start took over 100 ms | Every part of the windows' side ran for the first time in one frame | `FirstRuns` spreads them, 8 ms a frame. Single slow parts still take as long as they take | `a2ed58f`, `b312329` | Test: FrameSteps. Game 3, five reloads: 78 parts, 2 to 3 ms at most in one. A game started with the plugin on was not tried |
 | A hitch at the first hover over somebody | Penumbra was asked file by file on the game's thread | Only the collection is asked for there. The files and `human.pbd` are read on the worker (`ModPaths`). A collection that can't be asked so goes the old way | `37b54c2` | Test: FilesAhead, Contracts (`Hover.cs`) |
 | The first phone after a load held a frame up, 23 to 89 ms | Part of it: where the camera's collision is turned off was looked for then, through the whole of the game's program (22 ms, measured outside the game). The rest isn't measured apart; the hook of the phone's camera is made in the same frame, and still is | Looked for while loading, beside the frames (`FindCameraSweep`, `Warm.cs`) | `2f16f9b` | Test: FirstUse. Not seen in the game |
+| The first look put on an actor holds a frame up. **Only a small part is fixed**, the bug is [still open](#seen-in-the-game) | Dalamud makes a call to another plugin anew for each set of types. The rest is in the other plugins' own first calls | Dalamud's side is made ready while loading, beside the frames (`WarmGates`, `Warm.cs`) | `3d3457c` | Test: FirstUse, whose three checks for it fail without `WarmGates`. About 3 to 4 ms less, outside the game. Not seen in the game |
 | Nothing showed that a part had stopped | - | The main window says "Paused after errors, tried again by itself: ..." | `268c397` | Reading |
 
 ## Less work each frame
@@ -380,6 +381,7 @@ Step 2.6. These change nothing a player should see. **No time was measured for a
 | `/slappy pose record <label>` (dev): 60 frames of every bone, for `tests/PoseCompare`. `/slappy perf test crowd`, `gpose` and `props`. The report also has the median and frames over 40 ms | `5b2fbb5`, `dda963a` |
 | `/slappy step` lists the frame's steps, `/slappy step fail <name> [seconds]` (dev) makes one throw | `268c397` |
 | The support log (#115): the last three sessions, always kept, one file to send, without names. [architecture.md, 5.13](architecture.md#513-the-support-log). Test: SupportLog, Fluids (`LogCases.cs`), CrashNote. Not seen in the game | `aa62b09` |
+| A look put on an actor: the two `[actor]` lines, for Penumbra and for Glamourer, end with how long each call took and how much of that was compiling. Customize+ isn't timed. Not seen in the game | `1d188cc` |
 
 Found in the support log before it landed, by reading. All in `65c922e`:
 
@@ -450,7 +452,7 @@ Kept on purpose, though it looks unused: the flip camera, the remote phone in ha
 | After props, a leash and an actor are put away, one entry stays in the list of loose models (`loose`, `LooseModels.cs`) | On `c4f2c2b`, 2 of 2 runs, five seconds after. Gone on reload. Probably meant, by reading: the actor was still on your leash, so the leash goes back into your hands and is drawn there. Not confirmed. `/slappy prop dev` lists each entry since `ba7f3e2`: it should say "you, slot 0", and be gone once that leash is put away. Anything else is a bug |
 | A forearm dragged back on somebody else can jerk by 16 to 22 mm in one frame | On `c4f2c2b`, at about 27 fps, in some runs. Slappy's own build does it too (17.7 mm), so it is the arm's, not the refactor's. At 29 fps it didn't show in 6 runs |
 | `j_te_l` jumps 23 to 26 cm in one frame as the phone is taken out or put away | From the log, twice. By reading it is meant, and nothing was changed: [decisions.md, 2.3](decisions.md#23-phone-features). It stays here until somebody has seen in the game that arm and view cut in the same frame. If they don't, it is a bug |
-| The first look put on an actor holds a frame up for 121 to 214 ms | On `46ca094` 214 ms, 97 of it compiling, and 98 ms more 0.3 s later. It was first put down to the phone, wrongly: that build's step `phone` also ran the actors, the log names the actor's look given to Penumbra 2 ms before the step's end, and the phone came out only two minutes later. On `c4f2c2b` the step `actors kept` took 121 ms, 1 of it compiling, so compiling isn't all of it. Later looks were mostly under the 40 ms that are logged. The calls go to Penumbra and Glamourer (`UpdateActorLook`, `Actors.cs`); which one takes the time isn't measured. Next: time them apart |
+| The first look put on an actor holds a frame up for 121 to 214 ms | On `46ca094` 214 ms, 97 of it compiling, and 98 ms more 0.3 s later. It was first put down to the phone, wrongly: that build's step `phone` also ran the actors, the log names the actor's look given to Penumbra 2 ms before the step's end, and the phone came out only two minutes later. On `c4f2c2b` the step `actors kept` took 121 ms, 1 of it compiling, so compiling isn't all of it. Later looks were mostly under the 40 ms that are logged. The calls go to Penumbra and Glamourer (`UpdateActorLook`, `Actors.cs`); which one takes the time isn't measured. Dalamud's side of the calls is ready before them since `3d3457c`, which is only about 3 to 4 ms; most of the freeze is expected to stay. Since `1d188cc` the log times each call. Next: read it after a fresh start of the game ([testing.md, 9](testing.md#9-not-checked-in-the-game-yet)) |
 
 ### Arms
 

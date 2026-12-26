@@ -1,6 +1,6 @@
 # The refactor of Slappy & Grabby: start here
 
-For contributors who know the plugin as it was, and for their coding agents. Read this page before you change anything. It describes `main` at `3f23d2e` (2026-12-26). Where a document and the code differ, the code is right.
+For contributors who know the plugin as it was, and for their coding agents. Read this page before you change anything. It describes `main` at `1d188cc` (2026-12-26). Where a document and the code differ, the code is right.
 
 ## What it is and why
 
@@ -30,7 +30,7 @@ So `Plugin` is still one `partial class` over 316 files with 2705 fields. Don't 
 
 ### What is not tested
 
-- **Nothing after `c4f2c2b` has a recorded game check:** both first uses after a load, slap fights, statuses, the support log, 3.1 to 3.5, a hand DPS keeping its hand, a state that is far too long and a glass's ice. Of stage 2 only a part was looked at, on `c4f2c2b`, by script: [testing.md, sections 8 and 9](testing.md#8-checked-in-the-game).
+- **Nothing after `c4f2c2b` has a recorded game check:** both first uses after a load, slap fights, statuses, the support log, 3.1 to 3.5, a hand DPS keeping its hand, a state that is far too long, a glass's ice and the calls warmed up for an actor's first look. Of stage 2 only a part was looked at, on `c4f2c2b`, by script: [testing.md, sections 8 and 9](testing.md#8-checked-in-the-game).
 - **Never checked at all:** a second player, a pair on 0.1.1885, a zone change, a teleport, a logout, a crowd.
 - No reported crash was reproduced. The crash fixes close paths found by reading.
 - The arm was measured again on `c4f2c2b`: the same as before the refactor, within the scatter. Only hands on a few neutral spots; no grips or other placed arms.

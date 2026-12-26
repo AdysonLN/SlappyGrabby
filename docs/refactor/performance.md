@@ -1,6 +1,6 @@
 # Performance: what was measured, how, and what wasn't
 
-Checked against `main` at adb698a, sound (2.6) at 205c700, the drawing's lines in 3.3 and 3.4 at 4578582 (by reading). In the game nothing after c4f2c2b was measured; offline the first uses and a glass's ice (2.3), the support log (2.5) and sound (2.6).
+Checked against `main` at adb698a, sound (2.6) at 205c700, the drawing's lines in 3.3 and 3.4 at 4578582 (by reading). In the game nothing after c4f2c2b was measured; offline the first uses (an actor's first look at 1d188cc) and a glass's ice (2.3), the support log (2.5) and sound (2.6).
 Start with [README.md](README.md).
 
 ## 0. Read this first
@@ -340,7 +340,7 @@ since 3.2.**
 | First phone after a load | 80 ms, .9 of the frame's compiling | c4f2c2b, once | the same, before the fix too |
 | First phone after a load | 63.2 ms frame, phone 24.2 ms | b897906, once | the same case, another build |
 | First look put on an actor | 214 ms, 97 of it compiling, then 98 ms .3 s later | 46ca094, once | **open**. Was listed here as the first phone, wrongly: that build's step `phone` also ran the actors ([fixes.md](fixes.md#seen-in-the-game)) |
-| First look put on an actor | 122 ms, 1 of it compiling | c4f2c2b, once | **open** |
+| First look put on an actor | 122 ms, 1 of it compiling | c4f2c2b, once | **open**. For both: 3d3457c takes about 3 to 4 ms off, below. Not measured again in the game |
 | A mug taken | step `rp props: pose` 11.0 to 13.6 ms | c4f2c2b, about twice in each of three runs | taken off the frame since (bbafef2), below. Not measured again in the game |
 | A highball taken | the same step, 6.1 to 6.3 ms | c4f2c2b | the same |
 | Step `hair start` | 49 ms, once | 46ca094 | open, cause not looked for |
@@ -355,7 +355,16 @@ What the first uses compile, outside the game, on the built Debug dll (`tests/Fi
 | Sync file made into text | 101 methods, 11 ms (one run) | 2 methods, about 1 ms |
 | Search for the camera's collision | 22 ms, in the first phone's frame | none in the frame |
 
-- The after values held in six more runs. The suite checks the methods, not the time.
+The first look put on an actor, the same way, through Dalamud's real gates with somebody made up behind them. What Penumbra, Glamourer and Customize+ do themselves is **not** in it, and that is most of what was seen in the game:
+
+| Part of the look | Without `WarmGates` | With it (3d3457c) |
+|---|---|---|
+| Its files given to Penumbra | 36 methods | 21 methods |
+| What it wears and its sizes | 61 methods | 26 methods |
+| Looked at again | 6 methods | 0 methods |
+| All three | about 9.4 ms, one run | about 6.0 and 4.5 ms, one run each |
+
+- The after values of the first table held in six more runs. The suite checks the methods, not the time.
 - The search was 22 ms offline and the first phone 80 and 89 ms in the game: **what the rest is isn't known.** The hook of the phone's
   camera is made in that frame, before and after the fix.
 - The warm-up has that much more to do. Before, it took 871 to 1,365 ms; after, not measured.
@@ -581,6 +590,6 @@ What a step may cost, as set for the refactor: median not over .05 ms worse than
 | Told arms with the present motion code, between two clients | | 1.8 is older than that code |
 | First hover, first stand-in, first phone, first save; a game's start with the plugin on | the log lines in 4.2, three fresh loads | moved off the frame, at least in part |
 | The step `action watch`, alone and in a crowd | `perf test`, `crowd` | always on, only measured offline (2.5) |
-| First look put on an actor, Penumbra's and Glamourer's calls apart | a timer round each in `UpdateActorLook` | open, 2.3 |
+| First look put on an actor, Penumbra's and Glamourer's calls apart | the times at the end of the two `[actor]` lines (1d188cc), after a fresh start of the game, first and second actor | open, 2.3 |
 
 Planned, not done: the cost of posing props (stage 6). See [architecture.md](architecture.md).
