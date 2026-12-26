@@ -10,7 +10,9 @@ namespace GrabbySlappy.Tests;
 // How source is built up, held by numbers, and whether a move was only a move. No game needed.
 //   dotnet run --project tests/Structure                      its own checks, then source against limits.txt: fails when a number is above its limit,
 //                                                             against layers.txt: when a class has no layer in it,
-//                                                             and against byaddress.txt: when something's kept by an address and nobody drops it
+//                                                             against byaddress.txt: when something's kept by an address and nobody drops it,
+//                                                             every constructor: when it gives a field a value twice, or uses one that has none yet,
+//                                                             and the other suites: when one looks for a name that source hasn't got (othernames.txt: it isn't meant to)
 //   dotnet run --project tests/Structure -- lower             writes the numbers that fell into limits.txt
 //   dotnet run --project tests/Structure -- report            the numbers file by file and class by class, who names whom, the longest methods and files
 //   dotnet run --project tests/Structure -- report <name>     one class's, or one file's, and where: what's left to do there
@@ -42,6 +44,8 @@ internal static class Program {
                     var counts = Counter.Count(source, layers).ToDictionary(c => c.Name, c => c.Total);
                     foreach(var (what, ok, saw) in Counter.Against(File.ReadAllLines(limits), counts)) Check(what, ok, saw);
                     foreach(var (what, ok, saw) in Keyed.Against(File.ReadAllLines(Path.Combine(Here(), "byaddress.txt")), Keyed.All(source))) Check(what, ok, saw);
+                    foreach(var (what, ok, saw) in Making.Against(source)) Check(what, ok, saw);
+                    foreach(var (what, ok, saw) in Named.Against(source, Named.Suites(root), File.ReadAllLines(Path.Combine(Here(), "othernames.txt")))) Check(what, ok, saw);
                     Console.WriteLine(failed == 0 ? "all ok" : $"{failed} failed");
                     return failed == 0 ? 0 : 1;
                 case ["lower"]:

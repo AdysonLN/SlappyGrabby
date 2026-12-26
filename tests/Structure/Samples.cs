@@ -52,7 +52,32 @@ internal static class Samples {
         Owners();
         Layered();
         Kept();
+        Made();
+        LookedUp();
         Move();
+    }
+
+    private static void Made() {
+        void Is(string what, string says, string body) {
+            var saw = string.Join(" / ", Making.Against(Compiled(("Out.cs", "using System; class Out { object a, b = new(); int n; static object s = new(); object Of(object x) => x; Out() {\n" + body + "\n} }"))).Where(c => !c.Ok && c.Saw is string t && t.StartsWith("Out.cs")).Select(c => c.Saw));
+            Program.Check(what, saw == says, saw);
+        }
+        Is("a field given a value twice in a constructor: said, and where", "Out.cs:3 a, first in line 2", "a = new();\nthis.a = new();");
+        Is("...the second time within unsafe, or handed on at once", "Out.cs:3 a, first in line 2 / Out.cs:4 a, first in line 2", "a = new();\n{ a = new(); }\nOf(a = new());");
+        Is("...another value only if, one made from what it had, one of another's", "", "n = 1;\nn += 2;\na = b;\nif(n > 0) a = new();\na = Of(a);\nvar o = new Out(); o.a = new();");
+        Is("a field used before it has a value: said, and where", "Out.cs:2 a, given one in line 3", "Of(a);\na = new();");
+        Is("...on the way to its own value", "Out.cs:2 a, given one in line 2", "a = Of(a);");
+        Is("...asked later by a function, named only, one that has a value from the start", "", "Func<object> f = () => a; var name = nameof(a); Of(b);\na = new(); b = new();");
+    }
+
+    private static void LookedUp() {
+        var source = Compiled(("Hands.cs", "class Holds(int handed) { int Handed => handed; internal int[] slots = []; internal void Grab() { } } sealed partial class Plugin { Holds holds = new(1); class Kind { } } class Settings { internal bool Loud; } class Far { internal int far; }"));
+        string Wrong(string test, params string[] old) => string.Join(" / ", Named.Against(source, [("A/Program.cs", "string[] Homes => [\"Plugin\"];\n" + test)], old).Where(c => !c.Ok && c.What != "what the suites look up by name is there").Select(c => c.Saw));
+        void Is(string what, string says, string test, params string[] old) => Program.Check(what, Wrong(test, old) == says, Wrong(test, old));
+        Is("names there are: in a feature, a method, a type, a setting, one of two", "", "h.Get(\"holds.slots\"); h.Call(\"holds.Grab\", 1); Kind(\"Kind\"); h[\"Loud\"] = true; h.Get(\"slots|holds.slots\"); t.GetField(\"far\");");
+        Is("one that has gone into a feature, one that's gone, one within a feature: said, and where", "A/Program.cs:2 slots / A/Program.cs:3 gone / A/Program.cs:4 holds.gone", "h.Get(\"slots\");\nField(t, \"gone\");\nh.Call(\"holds.gone\");");
+        Is("...only a text, another library's type, what a primary constructor was handed", "", "Say(\"gone\"); a.GetType(\"Other.Thing\"); typeof(string).GetField(\"gone\"); h.Get($\"{x}\"); w[\"gone\"] = 1; h.Get(\"holds.handed\");");
+        Is("...listed as an older build's: passes, listed and not needed: said", "more", "h.Get(\"gone\");", "# why", "gone", "more");
     }
 
     // (each rule: what breaks it, and beside it what looks alike and doesn't)
