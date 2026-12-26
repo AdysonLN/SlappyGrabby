@@ -181,6 +181,7 @@
   SoundSend
   SpotDefaults
   StandInBones
+  StandInFrame
   SurfaceHit
   SurfaceMesh
   SurfaceSeen

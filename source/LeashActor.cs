@@ -361,6 +361,19 @@ public sealed partial class Plugin {
         if(shown->IsVisible != ready) shown->IsVisible = ready;
     }
 
+    /// <summary>(Bone update) theirs with that look, asked for and put there as big as this: seen once its model's checked, ready for its bones.
+    /// False: it isn't there yet.</summary>
+    /// <param name="look">None: it's been asked for already.</param>
+    /// <param name="fade">How see-through. None: left as it is.</param>
+    private bool StandInFor(nint holder, nint slot, string? look, Vector3 at, float size, float? fade, out StandInFrame stand, [System.Runtime.CompilerServices.CallerMemberName] string reader = "") {
+        if(look != null) WantLeashActor(holder, slot, look);
+        if(!StandInFrame.Find(LeashActorOf(holder, slot), out stand, reader)) return false;
+        stand.Show(StandInChecked(holder, slot));
+        if(fade is { } to) stand.Fade(to);
+        stand.Place(at, size);
+        return true;
+    }
+
     /// <summary>A stand-in that's a prop of yours, not a leash on someone (the phone, the test toy, the drips): its "leashed" half
     /// a number of its own, not a character.</summary>
     internal static bool PropStandInSlot(nint leashed) => RpSlot(leashed) || leashed == PhoneSlot || leashed == StickSlot || RemoteToySlot(leashed) || ToyHandSlot(leashed) || leashed == TestToy.Slot || leashed == DripSlot || leashed == PullRopeSlot || leashed == SquirtSlot || leashed == MilkSlot || leashed == DroolSlot || OtherLiveSlot(leashed) || Array.IndexOf(CumShotSlots, leashed) >= 0 || Array.IndexOf(CumStrandSlots, leashed) >= 0 || KeptSlot(leashed);

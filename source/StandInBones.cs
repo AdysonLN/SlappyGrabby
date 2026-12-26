@@ -136,6 +136,11 @@ internal static class StandInBones {
         b->Scale.X = b->Scale.Y = b->Scale.Z = grow / standScale; b->Scale.W = 1;
     }
 
+    internal static unsafe void PutShotBone(in StandInFrame stand, int bone, Vector3 centre, Quaternion turn, Vector3 stretch) => PutShotBone(stand.Pose, bone, stand.At, stand.ToModel, stand.Scale, centre, turn, stretch);
+    internal static unsafe void PutTubeBone(in StandInFrame stand, int bone, float spacing, Vector3 point, Quaternion turn, float grow, int ring) => PutTubeBone(stand.Pose, bone, spacing, stand.At, stand.ToModel, stand.Scale, point, turn, grow, ring);
+    internal static unsafe void FoldBlobs(in StandInFrame stand, int from, Vector3 spot) => FoldBlobs(stand.Pose, from, stand.At, stand.ToModel, stand.Scale, spot);
+    internal static unsafe void FoldTubes(in StandInFrame stand, int from, Vector3 spot) => FoldTubes(stand.Pose, from, stand.At, stand.ToModel, stand.Scale, spot);
+
     /// <summary>A tube's turn there: along its way, its wide side to the camera - seen full on, not edge on.</summary>
     /// <param name="otherwise">Its side while the camera looks right along it.</param>
     internal static Quaternion TowardCamera(Vector3 at, Vector3 along, Vector3 camera, Vector3 otherwise) {

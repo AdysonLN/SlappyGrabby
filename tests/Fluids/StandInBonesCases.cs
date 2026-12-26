@@ -74,8 +74,48 @@ internal static unsafe class StandInBonesCases {
             && Near(Vector3.Transform(Vector3.UnitX, full), Vector3.Cross(side, Vector3.UnitY)), full);
         var on = Toward(new(1, 2, 3), Vector3.UnitY, new(1, 7, 3), Vector3.UnitZ);
         Check("...the camera right along it: the side it's told", Near(Vector3.Transform(Vector3.UnitZ, on), Vector3.UnitY) && Near(Vector3.Transform(Vector3.UnitY, on), Vector3.UnitZ), on);
+
+        Frame(me.Address);
     }
 
+    /// <summary>One found, shown, faded and put somewhere: the same for every liquid.</summary>
+    private static void Frame(nint me) {
+        var draw = (DrawObject*)((GameObjectStruct*)stand)->DrawObject;
+        void There(string look, bool its) => h.Put("leashActors", new object[] { me, Slot }, Headless.New("LeashActor", ("Address", stand), ("Stage", 2), ("Skin", look), ("DrawnAt", DateTime.UtcNow), ("FileChecked", its), ("ModelOk", its), ("Dumped", true), ("VerifiedAt", DateTime.UtcNow)));
+        (bool There, object Its) For(float? fade) {
+            object?[] asked = [me, (nint)Slot, null, Stood, Size, fade, null, "test"];
+            return ((bool)h.Call("StandInFor", asked)!, asked[6]!);
+        }
+        object? Of(object frame, string what) => frame.GetType().GetProperty(what, Headless.Any)!.GetValue(frame);
+
+        h.Put("leashActors");
+        var none = For(.5f);
+        Check("a stand-in that isn't there: said so", !none.There && (nint)Of(none.Its, "Actor")! == 0);
+
+        There("cumshot/silver", true);
+        draw->IsVisible = false;
+        (solid, faded) = (1f, 0);
+        skeleton->Transform.Rotation = Turned;
+        var one = For(.5f);
+        Check("...there, its model its own: seen", one.There && draw->IsVisible && (bool)Of(one.Its, "Shown")!);
+        Check("...as see-through as asked", solid == .5f && faded == 1, $"{solid}, {faded} times");
+        Check("...where and as big as asked, its bones to be written from there", ((Vector3)Of(one.Its, "At")!).Equals(Stood) && (float)Of(one.Its, "Scale")! == Size && ((Quaternion)Of(one.Its, "ToModel")!).Equals(Quaternion.Inverse(Turned))
+            && (nint)Pointer.Unbox(Of(one.Its, "Pose")!) == (nint)pose);
+        For(.504f);
+        Check("...hardly another fade: left", solid == .5f && faded == 1, $"{solid}, {faded} times");
+        For(null);
+        Check("...none asked for: left", solid == .5f && faded == 1, $"{solid}, {faded} times");
+
+        There("cumshot/silver", false);
+        one = For(.5f);
+        Check("...with another's model: hidden, and its bones are written all the same", one.There && !draw->IsVisible && !(bool)Of(one.Its, "Shown")!);
+        ((GameObjectStruct*)stand)->DrawObject = null;
+        Check("...not drawn: said so", !For(.5f).There);
+        ((GameObjectStruct*)stand)->DrawObject = draw;
+    }
+    private const int Slot = 8;
+    private static float solid;
+    private static int faded;
     // ---- what's asked of the plugin
 
     private static object Pose => Pointer.Box(pose, typeof(hkaPose*));
@@ -95,6 +135,9 @@ internal static unsafe class StandInBonesCases {
 
     [UnmanagedCallersOnly] private static hkQsTransformf* ModelBone(hkaPose* pose, int bone, int propagate) => pose->ModelPose.Data + bone;
     [UnmanagedCallersOnly] private static ObjectType IsCharacter(CharacterBase* one) => ObjectType.CharacterBase;
+
+    [UnmanagedCallersOnly] private static float HowSolid(CharacterBase* one) => solid;
+    [UnmanagedCallersOnly] private static void Solid(CharacterBase* one, float to) { solid = to; faded++; }
 
     private static T* Zeroed<T>(int count = 1) where T : unmanaged {
         var size = (nuint)(sizeof(T) * count);
@@ -138,6 +181,8 @@ internal static unsafe class StandInBonesCases {
         var draw = Zeroed<CharacterBase>();
         var table = Zeroed<CharacterBase.CharacterBaseVirtualTable>();
         table->GetObjectType = (delegate* unmanaged<CharacterBase*, ObjectType>)&IsCharacter;
+        table->GetTransparency = (delegate* unmanaged<CharacterBase*, float>)&HowSolid;
+        table->SetTransparency = (delegate* unmanaged<CharacterBase*, float, void>)&Solid;
         *(CharacterBase.CharacterBaseVirtualTable**)draw = table;
         draw->Skeleton = skeleton;
         ((GameObjectStruct*)stand)->DrawObject = (DrawObject*)draw;
