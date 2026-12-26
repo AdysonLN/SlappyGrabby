@@ -492,6 +492,23 @@ public sealed partial class Plugin {
         return string.Empty;
     }
 
+    /// <summary>The sync code of the pair playing this character (by its hash), if sync has them here with you -
+    /// else why not, in words for the chat.</summary>
+    private string? PairUidHere(string ident, out string why) {
+        why = string.Empty;
+        if(!config.SyncEnabled || sync == null || syncUid.Length == 0) { why = "you aren't connected to sync (the settings' Sync section)."; return null; }
+        var online = 0;
+        foreach(var (uid, peer) in syncPeers) {
+            if(!TryGetAuthorizedOwner(uid, out _)) continue;
+            online++;
+            if(peer.Ident == ident) return uid;
+        }
+        why = online == 0
+            ? "none of your pairs is online with you here. Both of you need the other's code added (or auto-pair on both sides), sync connected, and to be in the same place."
+            : "sync has pairs of yours here, but not on this character. They may not have added your code, be paused, or have only just arrived - give it a few seconds.";
+        return null;
+    }
+
     // ------------------------------------------------------------------ sending yours
 
     internal static string F(float v) => float.IsFinite(v) ? v.ToString("0.###", CultureInfo.InvariantCulture) : "0";   // (never "NaN": nobody could read the state)
