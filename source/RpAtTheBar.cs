@@ -106,7 +106,7 @@ public sealed partial class Plugin {
         if(!LeanPut(me, side, arm, lean, spot)) return false;
         // (which way round it is in that hand: taken up, it's to stay so)
         p.AsGripped = RpRollIn(lean.Fingers, p.Grip.Turn);
-        RpGripReady(RpCupHow(p), arm.Form!, arm.HandLength * arm.WorldScale, p.Size, p.Rig.Anchor.Z);
+        grips.Ready(RpCupHow(p), arm.Form!, arm.HandLength * arm.WorldScale, p.Size, p.Rig.Anchor.Z);
         leans[(me, side)] = lean;
         return true;
     }
@@ -148,7 +148,7 @@ public sealed partial class Plugin {
             case 1:                                          // up with it
                 if(!p.Placed) { To(2); break; }
                 // (in the grip it's in: how, known by now - else as any is)
-                if(on && arm is { Form: { } form } && !RpGripReady(RpCupHow(p), form, arm.HandLength * arm.WorldScale, p.Size, p.Rig.Anchor.Z) && waited < 1.5) break;
+                if(on && arm is { Form: { } form } && !grips.Ready(RpCupHow(p), form, arm.HandLength * arm.WorldScale, p.Size, p.Rig.Anchor.Z) && waited < 1.5) break;
                 if(on) (bar.Hand, lean!.Going) = (lean, true);
                 if(on || waited > .05) { RpTakeUp(item, bar.Side, on); if(p.Placed && ++bar.Tries > 4) To(9); else if(!p.Placed) To(2); }
                 break;

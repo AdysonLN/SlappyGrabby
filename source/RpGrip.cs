@@ -334,8 +334,8 @@ internal static partial class GripWork {
     internal static readonly Vector3 RpPress = Vector3.Normalize(new Vector3(.86f, -.38f, 0));
 
     // (the way it goes through the fingertips as it's pulled out of a pack; how much further in than the index the others are)
-    private static Vector3 RpPluck = Vector3.Normalize(new Vector3(.574f, .819f, -1.2f));
-    private static Vector2 RpTuck = new(40, 30);
+    private static readonly Vector3 RpPluck = Vector3.Normalize(new Vector3(.574f, .819f, -1.2f));
+    private static readonly Vector2 RpTuck = new(40, 30);
 
     /// <summary>How near a finger, bent so, comes to something straight from a to b (their middles).</summary>
     internal static float RpClear(RpHandForm hand, int finger, float a, float b, float c, float swing, Vector3 from, Vector3 to) {

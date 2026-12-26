@@ -40,7 +40,7 @@ public sealed partial class Plugin {
         if(item.Shown && p.Rig.Kind == "purse" && arm.Weight > .2f && arm.Hold != null && (!arm.Gym || arm.Type != type)) item.Over = 0;
         var own = arm.HandLength * scale;
         if(!arm.Gym || arm.Type != type || arm.Hold == null || arm.HoldFor != (p.Size, scale, arm.Form) || MathF.Abs(arm.HoldPalm - arm.HandLength) > .01f * arm.HandLength)
-            (arm.Hold, arm.HoldFor, arm.HoldPalm) = (RpGripFor(RpHowOf(p), arm.Form!, own, p.Size, p.Rig.Anchor.Z), (p.Size, scale, arm.Form), arm.HandLength);
+            (arm.Hold, arm.HoldFor, arm.HoldPalm) = (grips.For(RpHowOf(p), arm.Form!, own, p.Size, p.Rig.Anchor.Z), (p.Size, scale, arm.Form), arm.HandLength);
         var hold = arm.Hold!;
         (arm.Type, arm.Second, arm.Brought, arm.WasBusy, arm.WasAway, arm.NaturalPalm, arm.Gym, item.Idle) = (type, false, false, false, 0, Vector3.Zero, true, 1);
         arm.Off *= MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * 6);

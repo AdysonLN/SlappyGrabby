@@ -62,6 +62,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly OwnObjects ownObjects;
     private readonly HeldPlayers heldPlayers;
     private readonly PropFaces propFaces;
+    private readonly Grips grips = new();
     private string hookProblem => renderOrder.Hooked ? string.Empty : "Couldn't hook into the game's rendering.\nRestart the game to fix it. If this is still here after that, a game update may have moved it.";
 
     public Plugin() {

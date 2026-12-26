@@ -126,7 +126,7 @@ public sealed partial class Plugin {
         var shoulder = rootAt + Vector3.Transform(arm.Shoulder * rootScale, rootTurn);
         var knuckles = arm.HandLength * scale;
         var toTable = HandPlace.Arm / (arm.Length * scale);
-        var hold = RpGripFor(RpOutHow(p), arm.Form, knuckles, p.Size, p.Rig.Anchor.Z);
+        var hold = grips.For(RpOutHow(p), arm.Form, knuckles, p.Size, p.Rig.Anchor.Z);
         var axis = SafeNormal(Own(there.Axis(hold.How.Barred ? Vector3.UnitX : Vector3.UnitZ)), Vector3.UnitY);
         var side = RpAcross(axis, Own(way), Vector3.UnitY);
         if(hold.How.Faces) { var across = Own(there.Axis(Vector3.UnitX)); side = Vector3.Dot(across, Own(way)) < 0 ? -across : across; }

@@ -8,8 +8,8 @@ using System.Reflection;
 
 namespace GrabbySlappy.Tests;
 
-// How fingers lie round a thing: the grip of every kind of hold on two hands, and which hold each prop has. The built dll outside the
-// game (tests/Contracts/Headless.cs). numbers.txt was written by the build before any of it was taken out of Plugin (ec566ae).
+// How fingers lie round a thing: the grip of every kind of hold on two hands, which hold each prop has, and what's kept of them. The built
+// dll outside the game (tests/Contracts/Headless.cs). numbers.txt was written by the build before any of it was taken out of Plugin (ec566ae).
 //   dotnet run            today's Debug build
 //   dotnet run -- write   numbers.txt anew: only for a new case, never to make this pass
 internal static class Program {
@@ -30,6 +30,7 @@ internal static class Program {
         Hands();
         Worked();
         Props();
+        Kept();
         var file = Path.Combine(Headless.Meta("Here"), "numbers.txt");
         if(write) File.WriteAllLines(file, seen.Select(s => $"{s.Name}: {s.Said}"));
         var were = File.ReadAllLines(file).Select(l => l.Split(": ", 2)).ToDictionary(l => l[0], l => l[1]);
@@ -132,5 +133,27 @@ internal static class Program {
         foreach(var type in Types) seen.Add(($"prop, {type}", Said(Ask("RpHowOf", type, null))));
         foreach(var helps in new[] { "page", "wand", "tab", "lid", "straw", "handle", "lens", "top", "cap" }) seen.Add(($"other hand, {helps}", Said(Ask("RpOnHow", helps))));
         for(var pose = 0; pose < 5; pose++) seen.Add(($"smoke, {pose}", Said(Ask("RpSmokeHolds", How(pose is 2 or 4 ? "Dart" : "Between", .0039f, ("Pose", pose)), pose))));
+    }
+
+    // ---- what's kept: Grips
+
+    private static object Made(bool atOnce) => Activator.CreateInstance(Ours.Single(t => t.Name == "Grips"), Headless.Any, null, [atOnce], null)!;
+    private static object? Of(object grips, string what, object how, float size) =>
+        grips.GetType().GetMethods(Headless.Any).Single(m => m.Name == what && m.GetParameters()[0].Name == "how").Invoke(grips, [how, hands["tall"].Form, hands["tall"].Palm, size, 0f]);
+
+    private static void Kept() {
+        var (grips, palm) = (Made(false), How("Palm", .0450f));
+        var ready = (bool)Of(grips, "Ready", palm, 1)!;
+        for(var till = Environment.TickCount64 + 30000; !ready && Environment.TickCount64 < till; System.Threading.Thread.Sleep(1)) ready = (bool)Of(grips, "Ready", palm, 1)!;
+        var first = Of(grips, "For", palm, 1);
+        Check(ready && first != null && ReferenceEquals(first, Of(grips, "For", palm, 1)), "asked for ahead, it's ready a while later, and the same one from then on");
+        Check(!ReferenceEquals(first, Of(Made(false), "For", palm, 1)), "another's are its own");
+        // (160 kept: the one just asked for stays, the one longest not asked for goes)
+        var second = Of(grips, "For", palm, 2);
+        for(var i = 0; i < 158; i++) Of(grips, "For", palm, 3 + i);
+        Of(grips, "For", palm, 1);
+        Of(grips, "For", palm, 200);
+        Check(ReferenceEquals(first, Of(grips, "For", palm, 1)) && !ReferenceEquals(second, Of(grips, "For", palm, 2)), "at the most 160: the one longest not asked for goes");
+        Check((bool)Of(Made(true), "Ready", palm, 1)!, "one that works them out at once is always ready");
     }
 }

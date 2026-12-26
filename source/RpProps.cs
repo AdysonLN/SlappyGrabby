@@ -500,7 +500,8 @@ public sealed partial class Plugin {
             var lean = item == null && helps == null && leans.TryGetValue(key, out var onIt) ? onIt : null;
             // (how it's held still being worked out: a hand that's down waits for it, one that's up stays as it is)
             var unseen = RpUnseen(key.Who);
-            var ready = unseen || arm.Length < .01f || (helps is { } other ? RpHelpReady(other, arm) : item == null || RpGripsReady(item, arm, arm.WorldScale));
+            var ready = unseen || arm.Length < .01f || arm.Form is not { } its || (helps is { } other ? grips.Ready(other.How, its, arm.HandLength * arm.WorldScale, other.Size, other.Spot)
+                : item == null || grips.Ready(item.P, its, arm.HandLength * arm.WorldScale, arm.Length * arm.WorldScale, arm.Weight >= 1));
             // (a toy just put away for it: on from where that has the hand)
             if(ready && item is { Going: false } && arm.Weight <= 0 && toyboxRuns.Count > 0 && toyboxRuns.TryGetValue(key, out var toy) && toy.Leaving) RpFromToy(key.Who, key.Side, arm, toy.Rise.At);
             if(!ready && arm.Weight <= 0) { RpArmBack(key.Who, arm); continue; }
@@ -744,7 +745,10 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Something for a hand to be on that isn't held in it.</summary>
-    internal readonly record struct RpOn(Vector3 At, Vector3 Axis, RpHow How, string Type, float Size, Vector3? Toward, bool Theirs, float Open = 0);
+    internal readonly record struct RpOn(Vector3 At, Vector3 Axis, RpHow How, string Type, float Size, Vector3? Toward, bool Theirs, float Open = 0) {
+        /// <summary>How far up it its hold is, as that's worked out.</summary>
+        internal float Spot => How.Kind == RpHoldKind.Cradle ? PropScene.ShakeSecond : 0;
+    }
 
     /// <summary>A flame to be round; or (an empty hand) what's held in the other that this one's on too.</summary>
     private RpOn? RpHelped(nint who, int side, bool empty) {
@@ -828,7 +832,7 @@ public sealed partial class Plugin {
         }
         var again = arm.Type != type || arm.Hold == null || arm.HoldFor != (size, scale, arm.Form) || MathF.Abs(arm.HoldPalm - arm.HandLength) > .01f * arm.HandLength;
         if(arm.Form == null) return;
-        if(again) { arm.Hold = RpGripFor(on?.How ?? RpOutHow(p), arm.Form, arm.HandLength * scale, size, second ? RpHelpSpot(on!.Value) : p.Rig.Anchor.Z); arm.HoldFor = (size, scale, arm.Form); arm.HoldPalm = arm.HandLength; }
+        if(again) { arm.Hold = grips.For(on?.How ?? RpOutHow(p), arm.Form, arm.HandLength * scale, size, second ? on!.Value.Spot : p.Rig.Anchor.Z); arm.HoldFor = (size, scale, arm.Form); arm.HoldPalm = arm.HandLength; }
         var hold = arm.Hold!;
         arm.Type = type;
         arm.Second = second;
@@ -1001,7 +1005,7 @@ public sealed partial class Plugin {
         var p = item.P;
         var toTable = HandPlace.Arm / (arm.Length * scale);
         var theirs = item.From.Length > 0;
-        arm.Carry ??= new RpCarry();
+        arm.Carry ??= new RpCarry(grips);
         arm.Carry.Shakes = CaffeineShakes(who, p.Side == Hand.Left);
         // (had up for a sip: from where it stood, as long as that's anywhere near an arm's length)
         var stand = p.GoesBack && PropScene.Resting(p.Rig, p.Size, p.PutAt, p.PutYaw) is var rests && Vector3.Distance(rests.At, arm.ShoulderWorld) < 1.35f * arm.Length * scale ? rests : (SlappyProps.Pose?)null;

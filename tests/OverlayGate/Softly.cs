@@ -371,7 +371,8 @@ internal static partial class Program {
     }
 
     private static void BadGrip(Headless h) {
-        object? Ask(string what, params object?[] asked) => Headless.Dll.GetType("GrabbySlappy.Grips", true)!.GetMethod(what, Headless.Any)!.Invoke(null, asked);
+        var grips = h.Get("grips")!;
+        object? Ask(string what, params object?[] asked) => grips.GetType().GetMethods(Headless.Any).Single(m => m.Name == what && m.GetParameters()[0].Name == "how").Invoke(grips, asked);
         var kinds = Enum.GetNames(Headless.Dll.GetType("GrabbySlappy.RpHoldKind", true)!);
         // (a hand with no knuckles: looking for a grip on it throws. Each kind in a size of its own, so none's taken for another)
         var form = Headless.New("RpHandForm");
@@ -380,17 +381,17 @@ internal static partial class Program {
         for(var kind = 0; kind < kinds.Length; kind++) {
             var how = Headless.New("RpHow", ("Kind", kind), ("Radius", .01f));
             object?[] asked = [how, form, .1f, 1f + kind, 0f];
-            if(!Till(() => (bool)Ask("RpGripReady", asked)!)) { wrong.Add($"{kinds[kind]} never ready"); continue; }
-            var grip = Ask("RpGripFor", asked);
-            if(grip == null || !ReferenceEquals(grip, Ask("RpGripFor", asked)) || !Whole(grip)) wrong.Add(kinds[kind]);
+            if(!Till(() => (bool)Ask("Ready", asked)!)) { wrong.Add($"{kinds[kind]} never ready"); continue; }
+            var grip = Ask("For", asked);
+            if(grip == null || !ReferenceEquals(grip, Ask("For", asked)) || !Whole(grip)) wrong.Add(kinds[kind]);
         }
         Check($"a grip that can't be worked out is a plain one, in all {kinds.Length} ways of holding", wrong.Count == 0, string.Join(", ", wrong));
         // (asked for at once, nobody having waited for it)
-        Check("...asked for at once too", Ask("RpGripFor", Headless.New("RpHow", ("Kind", 0), ("Radius", .01f)), form, .1f, 99f, 0f) is { } now && Whole(now));
+        Check("...asked for at once too", Ask("For", Headless.New("RpHow", ("Kind", 0), ("Radius", .01f)), form, .1f, 99f, 0f) is { } now && Whole(now));
         // (nothing thrown, but no way was any good either)
         var nowhere = Headless.New("RpHandForm");
         Headless.Set(nowhere, "Root", Enumerable.Repeat(new System.Numerics.Vector3(float.NaN), 5).ToArray());
-        Check("...and a hand that can't be measured", Ask("RpGripFor", Headless.New("RpHow", ("Kind", Array.IndexOf(kinds, "Cup")), ("Radius", .01f)), nowhere, .1f, 199f, 0f) is { } cup && Whole(cup));
+        Check("...and a hand that can't be measured", Ask("For", Headless.New("RpHow", ("Kind", Array.IndexOf(kinds, "Cup")), ("Radius", .01f)), nowhere, .1f, 199f, 0f) is { } cup && Whole(cup));
     }
 
     /// <summary>A grip that can be posed: fingers, a place and two ways across each other, all of them numbers.</summary>

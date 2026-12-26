@@ -18,4 +18,3 @@ global using static GrabbySlappy.PictureView;
 global using static GrabbySlappy.PictureFrames;
 global using static GrabbySlappy.DrinkColour;
 global using static GrabbySlappy.GripWork;
-global using static GrabbySlappy.Grips;

@@ -593,7 +593,7 @@ public sealed partial class Plugin {
         var toTable = HandPlace.Arm / (arm.Length * b.Scale);
         var grip = Own(bar.At - b.Shoulder);
         if(!LeanRoundReady(bar.Thick, form, knuckles)) return null;   // (a moment, the first time)
-        var hold = RpGripFor(LeanRoundHow(bar.Thick), form, knuckles, 1, 0);
+        var hold = grips.For(LeanRoundHow(bar.Thick), form, knuckles, 1, 0);
         // (as LeanFingersFor: the ways with the least against them first, no arm tried for one that's dearer by that alone)
         const int ways = 48;
         Span<(Vector3 Along, Vector3 Round, Vector3 W, Vector3 F, Vector3 N, float From, float Over, float Dear)> all = stackalloc (Vector3, Vector3, Vector3, Vector3, Vector3, float, float, float)[ways];
@@ -628,7 +628,7 @@ public sealed partial class Plugin {
         return (axis, Vector3.Transform(World(found.Item2), Quaternion.CreateFromAxisAngle(axis, turn)), lacks, least);
     }
 
-    internal static bool LeanRoundReady(float thick, RpHandForm form, float knuckles) => rpGripsAtOnce || RpGripReady(LeanRoundHow(thick), form, knuckles, 1, 0);
+    private bool LeanRoundReady(float thick, RpHandForm form, float knuckles) => grips.Ready(LeanRoundHow(thick), form, knuckles, 1, 0);
     internal static RpHow LeanRoundHow(float thick) => new(RpHoldKind.Wrap, MathF.Round(thick * 500) / 500, Second: true);
 
     /// <summary>How that hand would be on it. Null: it can't be told yet. lean.Short: how far it is from getting there.</summary>
@@ -646,7 +646,7 @@ public sealed partial class Plugin {
         if(spot.Thick > 0) {
             if(LeanRoundFor(who, side, arm, spot, turn, goesOn) is not { } round) return null;
             (lean.Fingers, lean.Along, lean.Thick, lean.Short, lean.Cost) = (round.Side, round.Along, spot.Thick, round.Short, round.Cost);
-            (wrist, f, n) = RpGripFor(LeanRoundHow(spot.Thick), form, knuckles, 1, 0).Hand(Own(spot.At - b.Shoulder), Own(lean.Along), Own(lean.Fingers), knuckles);
+            (wrist, f, n) = grips.For(LeanRoundHow(spot.Thick), form, knuckles, 1, 0).Hand(Own(spot.At - b.Shoulder), Own(lean.Along), Own(lean.Fingers), knuckles);
         } else {
             if(LeanFingersFor(who, side, arm, spot, turn, goesOn) is not { } way) return null;
             (lean.Fingers, lean.Short, lean.Cost) = (way.Way, way.Short, way.Cost);
@@ -727,7 +727,7 @@ public sealed partial class Plugin {
         }
         var knuckles = arm.HandLength * b.Scale;
         var bar = lean.Thick > 0;
-        var hold = bar ? RpGripFor(LeanRoundHow(lean.Thick), form, knuckles, 1, 0) : new RpGripped(new RpHow(RpHoldKind.Palm, 0), lean.Shape, new Vector3(LeanAlong, .15f, 0), Vector3.UnitY, Vector3.UnitX);
+        var hold = bar ? grips.For(LeanRoundHow(lean.Thick), form, knuckles, 1, 0) : new RpGripped(new RpHow(RpHoldKind.Palm, 0), lean.Shape, new Vector3(LeanAlong, .15f, 0), Vector3.UnitY, Vector3.UnitX);
         var (wrist, f, n) = bar ? hold.Hand(Own(spot - b.Shoulder), Own(lean.ShownAlong), Own(lean.ShownFingers), knuckles) : LeanWrist(Own(spot - b.Shoulder), Own(lean.ShownOut), Own(lean.ShownFingers), knuckles, LeanSoleFor(who, side, form));
         // (drawn a little off where it's posed - Customize+ and the like: there, less that)
         if(arm.HandFrame >= renderFrame - 2 && arm.DrawnOff.Length() is > .0005f and < .06f) wrist -= Own(Vector3.Transform(Vector3.Transform(arm.DrawnOff, RpFrame(arm.Fingers, arm.Palm)), b.Frame) * b.Scale);
@@ -1247,7 +1247,7 @@ public sealed partial class Plugin {
                 if(!LeanGhostPut(body, &scratch, side, upper, hand, Vector3.Transform(plan.Wrist - rootAt, toModel) / rootScale, Vector3.Transform(plan.HandWay, toModel), Vector3.Transform(plan.PalmWay, toModel), touched)) return;
                 if(RpFormOf(body, &scratch, side) is { } form) {
                     var shape = plan.Shape;
-                    if(plan.Thick > 0) shape = RpGripFor(LeanRoundHow(plan.Thick), arm!.Form ?? form, arm.HandLength * arm.WorldScale, 1, 0).Shape ?? shape;
+                    if(plan.Thick > 0) shape = grips.For(LeanRoundHow(plan.Thick), arm!.Form ?? form, arm.HandLength * arm.WorldScale, 1, 0).Shape ?? shape;
                     else LeanShape(shape, form, plan.Bends);
                     PoseSignFingers(body, &scratch, side, shape, touched);
                 }
@@ -1358,7 +1358,7 @@ public sealed partial class Plugin {
         Vector3 Own(Vector3 way) => OwnSide(Vector3.Transform(way, back), b.Outward);
         var knuckles = arm.HandLength * b.Scale;
         if(lean.Thick > 0 && (arm.Form is not { } form || !LeanRoundReady(lean.Thick, form, knuckles))) return lean.At;
-        var wrist = lean.Thick > 0 ? RpGripFor(LeanRoundHow(lean.Thick), arm.Form!, knuckles, 1, 0).Hand(Own(lean.At - b.Shoulder), Own(lean.Along), Own(lean.Fingers), knuckles).Wrist
+        var wrist = lean.Thick > 0 ? grips.For(LeanRoundHow(lean.Thick), arm.Form!, knuckles, 1, 0).Hand(Own(lean.At - b.Shoulder), Own(lean.Along), Own(lean.Fingers), knuckles).Wrist
             : LeanWrist(Own(lean.At - b.Shoulder), Own(lean.Out), Own(lean.Fingers), knuckles, LeanSoleFor(who, b.Outward > 0 ? 0 : 1, arm.Form)).Wrist;
         return b.Shoulder + Vector3.Transform(OwnSide(wrist, b.Outward), b.Frame);
     }

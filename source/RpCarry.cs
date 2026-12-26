@@ -21,7 +21,7 @@ public sealed partial class Plugin {
     /// <summary>An arm carrying something, this moment: the body it's on and what's asked of it.</summary>
     internal readonly record struct RpBodyNow(Vector3 Shoulder, Quaternion Chest, float Outward, float ToTable, SlappyProps.Pose Lips, Vector3 Arm, double Time, SlappyProps.Pose? Stand = null);   // (Stand: where it's to go back to, the world's)
 
-    internal sealed class RpCarry {
+    internal sealed class RpCarry(Grips grips) {
         private const float D = MathF.PI / 180;
         internal readonly PropMotion Motion = new();
         private PropLife? life;
@@ -85,10 +85,10 @@ public sealed partial class Plugin {
             if(again) {
                 var how = RpKeptHow(p);
                 var (inHand_, atMouth) = smoke ? RpSmokeHolds(how, p.Pose) : p.Grasp > 0 ? (how, RpHowOf(p.Type, p.Rig)) : (how, how);
-                HeldBy = RpGripFor(inHand_, form, palm, p.Size, p.Rig.Anchor.Z);
-                LipsBy = taking ? RpGripFor(RpPluckOf(RpHowOf(p.Type, p.Rig)), form, palm, p.Size, p.Rig.Anchor.Z) : atMouth == inHand_ ? HeldBy : RpGripFor(atMouth, form, palm, p.Size, p.Rig.Anchor.Z);
+                HeldBy = grips.For(inHand_, form, palm, p.Size, p.Rig.Anchor.Z);
+                LipsBy = taking ? grips.For(RpPluckOf(RpHowOf(p.Type, p.Rig)), form, palm, p.Size, p.Rig.Anchor.Z) : atMouth == inHand_ ? HeldBy : grips.For(atMouth, form, palm, p.Size, p.Rig.Anchor.Z);
                 if(glass && !taking && RpNearNeck(p, atMouth, HandPlace.Arm / toTable) is { Up: > 0 } neck) {
-                    var by = RpGripFor(neck.How, form, palm, p.Size, p.Rig.Anchor.Z);
+                    var by = grips.For(neck.How, form, palm, p.Size, p.Rig.Anchor.Z);
                     LipsBy = by with { At = by.At - by.Axis * (neck.Up / palm) };
                 }
                 RpHandGrip Of(RpGripped g) => new(g.At * (palm * toTable), g.Axis, g.Side);
