@@ -7,15 +7,15 @@ namespace GrabbySlappy;
 // What else is a fact of the frame (Scene.cs), beside the DPS (DpsLinks.cs). No game in here (tests/Scene).
 
 /// <summary>Whose legs are held for a kiss, a mouth or a grab, and how. Asked while the bones are posed: as it is then, not as it was when the frame
-/// began. Only its makers change it.</summary>
-internal readonly struct Stances(Dictionary<nint, KissStance> all) {
+/// began.</summary>
+internal readonly struct PosedLegs(Dictionary<nint, KissStance> all) {
     internal int Count => all.Count;
     internal bool Has(nint who) => all.ContainsKey(who);
-    /// <summary>Null: the game has their legs. To be read only: whoever changes one is a maker, and takes it from kissStances.</summary>
+    /// <summary>For reading only. Null: the game has their legs.</summary>
     internal KissStance? Of(nint who) => all.GetValueOrDefault(who);
 }
 
-/// <summary>Whom the hands have posed in this frame, and which bones of theirs. Asked while the bones are posed, as Stances: whoever asks before the
+/// <summary>Whom the hands have posed in this frame, and which bones of theirs. Asked while the bones are posed, as PosedLegs: whoever asks before the
 /// hands' turn has the last frame's.</summary>
 internal readonly struct PosedHands(Dictionary<nint, HashSet<int>> all) {
     internal Dictionary<nint, HashSet<int>>.KeyCollection Who => all.Keys;

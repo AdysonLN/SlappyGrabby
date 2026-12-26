@@ -138,6 +138,7 @@ public sealed partial class Plugin {
     private readonly HashSet<nint> oralPosedOn = new();
     // (whose legs a bob or lick has - the frame, and how far into it: the hands, earlier in the frame, leave them to it - HandsLegs)
     private readonly Dictionary<nint, (int Frame, float W)> oralLegs = new();
+    private float? OralLegWeight(nint who, int since) => oralLegs.TryGetValue(who, out var legs) && legs.Frame >= since ? legs.W : null;
 
     // (logging on: why a bob doesn't start - once a second at most)
     private string oralBobMiss = "";

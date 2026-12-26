@@ -586,6 +586,9 @@ public sealed partial class Plugin {
     private readonly Dictionary<nint, int> kissLegTargets = ByAddress.Map<int>();   // (whose legs a kiss on them has - and the frame)
     private readonly Dictionary<nint, (nint Target, Vector3 Mine, Vector3 Theirs, int Frame, bool Legs, bool Ok, KissShared Found, int Made)> kissShares = ByAddress.Map<(nint Target, Vector3 Mine, Vector3 Theirs, int Frame, bool Legs, bool Ok, KissShared Found, int Made)>();
 
+    private float? KissWeightOf(nint who) => kissWeight.TryGetValue(who, out var w) ? w : null;
+    private bool KissTakesLegs(nint who) => kissLegTargets.TryGetValue(who, out var frame) && frame >= renderFrame - 1;
+
     internal struct KissShared {
         public float Fx, Fy, Low, High, Slope;   // (how far across from your mouth to theirs; how far up from the lower mouth to the higher - world heights)
         public int Tiptoe;                       // (1: you're the shorter - 2: they are)
@@ -785,5 +788,4 @@ public sealed partial class Plugin {
         }
         MoveHungSkeletons(actor, pose, before);
     }
-    private unsafe void KissDone(nint actor, Body body, hkaPose* pose, int count) => KissDone(actor, body, pose, count, kissBefore, kissTouched);
 }

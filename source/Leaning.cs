@@ -259,33 +259,10 @@ internal sealed unsafe class Leaning(Crouching crouching, Scene scene, Leaning.P
                 // (...and its reach for her none of it till 70% of the way down, all of it once there)
                 if(lean.Lick) lickReach = Math.Clamp((gotDown - 0.7f) / 0.3f, 0f, 1f);
             }
-            // (...and never more of it than it's had time to ease into: over KissLickReachTime, slow at both ends - not
-            // lunged at her as the knees land. A few frames without a lick (her spot not found): on from where it was,
-            // not from none again - kept on the stance: new legs start from none)
-            if(lean.Lick && down != null) {
-                // (a lick eased in again from nothing - a new one on knees an earlier lick left down: its reach eased in
-                // again from none too, planned for the hips' whole way from here, as on fresh legs)
-                if(lean.Fresh) {
-                    if(down.DoneFrame == renderFrame) {
-                        down.HipsToGo += down.HaraTo - down.HaraToShown;
-                        down.HaraToShown = down.HaraTo;
-                    }
-                    down.LickPlanFrom = renderFrame;   // (...and next frame's legs too: a hand's hold may have had them first this one)
-                }
-                var had = down.LickReachFrame >= 0 && !lean.Fresh ? down.LickReach : 0f;
-                if(down.LickReachFrame != renderFrame) {
-                    lickReach = MathF.Min(lickReach, had + Math.Clamp(lastDt, 0.001f, 0.1f) / KissLickReachTime);
-                    down.LickReach = lickReach;
-                    down.LickReachFrame = renderFrame;
-                } else lickReach = MathF.Min(lickReach, had);
-                lickReach = SmoothStep(lickReach);
-                // (...reached for from where the hips will be once they're down, not where they are on the way: the back
-                // doesn't bend on further to make up for hips still sinking, then give it back as they land)
-                if(down.DoneFrame == renderFrame) hipsToGo = down.HipsToGo;
-            }
-            // (a bob knelt down to it: likewise reached for from where the hips will be - not the neck bent down to the
-            // shaft while they're still high, then back up as they land)
-            else if(lean.Paced && down != null && down.DoneFrame == renderFrame) hipsToGo = down.HipsToGo;
+            if(lean.Lick && down != null) lickReach = EaseLick(down, lean.Fresh, lickReach);
+            // (a lick or a bob knelt down to: reach from where the hips will be once they're down, so the back and neck
+            // don't bend further to make up for hips still sinking, then give it back as they land)
+            if((lean.Lick || lean.Paced) && down != null && down.DoneFrame == renderFrame) hipsToGo = down.HipsToGo;
         }
         if(!KissMouth(pose, head, restHead, lips, out var from, out _)) { Miss = "no mouth"; if(onLegs) limbs.Done(actor, body, pose, count, before, touched); return false; }
         // (too far to lean to: left alone - never bent double at something out of reach)
@@ -442,6 +419,25 @@ internal sealed unsafe class Leaning(Crouching crouching, Scene scene, Leaning.P
         if(float.IsFinite(back.W) && float.IsFinite(back.X)) RotateSubtree(body, pose, head, headAt, back, touched);
     }
     private const float KissLickReachTime = 0.8f;            // (how long the back's reach for her takes to ease in, getting down to lick, seconds)
+
+    /// <summary>Ease the reach in once a frame, slow at both ends, so the back doesn't lunge as the knees land.
+    /// A few frames without a spot: on from where it was. A new lick on knees left down: from the start again.</summary>
+    private static float EaseLick(KissStance down, bool fresh, float reach) {
+        if(fresh) {
+            if(down.DoneFrame == renderFrame) {
+                down.HipsToGo += down.HaraTo - down.HaraToShown;
+                down.HaraToShown = down.HaraTo;
+            }
+            down.LickPlanFrom = renderFrame;   // (plan for the hips' whole way next frame too: a hand's hold may have had the legs first this one)
+        }
+        var had = down.LickReachFrame >= 0 && !fresh ? down.LickReach : 0f;
+        if(down.LickReachFrame != renderFrame) {
+            reach = MathF.Min(reach, had + Math.Clamp(lastDt, 0.001f, 0.1f) / KissLickReachTime);
+            down.LickReach = reach;
+            down.LickReachFrame = renderFrame;
+        } else reach = MathF.Min(reach, had);
+        return SmoothStep(reach);
+    }
 
     /// <summary>How far a turn is pitched about an axis (radians, the twist part of it: a positive one as
     /// CreateFromAxisAngle(axis, +) turns).</summary>

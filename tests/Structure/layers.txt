@@ -109,8 +109,8 @@
   Mouths
   OralLink
   PosedHands
+  PosedLegs
   Scene
-  Stances
   Stroke
   Strokes
 3 Body:

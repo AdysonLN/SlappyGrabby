@@ -53,7 +53,7 @@ public sealed partial class Plugin {
         if(scene.Kisses.By(who) || scene.Mouths.By(who)) return true;
         foreach(var key in oralRuns.Keys) if(key.On == who) return true;
         if(scene.Dps.Takes(who, DpsTits)) return true;
-        return scene.Stances.Has(who) && kissLegTargets.TryGetValue(who, out var at) && at >= renderFrame - 1;
+        return scene.Stances.Has(who) && KissTakesLegs(who);
     }
 
     private bool PhoneLate(nint who) => InCarry(who) || PhoneBodyTaken(who);
@@ -80,9 +80,9 @@ public sealed partial class Plugin {
             if(!ObjectAlive(who) || PhoneLate(who)) continue;
             crouching.FirstIfDown(who);
             if(crouching.PosedEarly(who)) continue;
-            var bowing = handsBowLast.ContainsKey(who);
+            var bowing = BowingToHands(who);
             if(!bowing && !scene.Stances.Has(who)) continue;
-            if(HandsHaveLegs(who, SelfActor() is { } self && self.Address == who ? hands : RemoteFor(who)?.Hands)) continue;
+            if(HandsHaveLegs(who, StanceHands(who))) continue;
             if(!PutBackForLegs(who)) continue;
             if(bowing) {
                 var pose = Pose(who, out _);

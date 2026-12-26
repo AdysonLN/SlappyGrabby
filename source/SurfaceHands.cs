@@ -550,7 +550,7 @@ public sealed partial class Plugin {
         Me = () => SelfActor()?.Address ?? 0, Pair = RemoteFor, Leashed = LeashedBy, Busy = CrowdBusy, Kissed = kissWeight.ContainsKey, Carried = scene.InCarryPose,
         Phones = phoneWeight.ContainsKey, AtLips = propHands.RpAtLips, Holds = () => HandBusy(0) || HandBusy(1), Looks = () => Environment.TickCount64 - leanLooks < 500, Slides = () => leanSide,
         Lies = (who, side) => propHands.RpArmOf(who, side) is { } arm && arm.Weight > .45f && arm.Type.StartsWith("lean", StringComparison.Ordinal),
-        Leg = LegWanted, LegsBack = () => legPoses[0] = legPoses[1] = LegPose.None, LegDragged = () => footDrag != null, TakeStance = who => kissStances.Remove(who, out var stance) ? stance : null,
+        Leg = LegWanted, LegsBack = () => legPoses[0] = legPoses[1] = LegPose.None, LegDragged = () => footDrag != null, TakeStance = Take,
         HeelsLift = HeelsLiftModel, Skin = LeanSkinOf, Posed = KissDone,
     }, () => RpClock);
 
