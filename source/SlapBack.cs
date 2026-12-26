@@ -7,8 +7,8 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     private readonly HandHold?[] slapBack = new HandHold?[2];
 
-    /// <summary>That hand can slap: free, or holding what it can take hold of again.</summary>
-    private bool SlapMay(HandHold? on) => on is not { Releasing: false } || handsScoped == null && on is { Slap: false, Leash: false, Titjob: false, Fondle: false, Test: false, TailDrag: false };
+    /// <summary>That hand can slap: free, or holding what it can take hold of again. (Not one that's busy in a hand DPS.)</summary>
+    private bool SlapMay(HandHold? on) => on is not { Releasing: false } || handsScoped == null && on is { Slap: false, Leash: false, Titjob: false, Fondle: false, Test: false, TailDrag: false } && !DpsHolds(on);
 
     /// <summary>What it held, how that's pulled right now.</summary>
     private void SlapKeeps(HandHold? on) {

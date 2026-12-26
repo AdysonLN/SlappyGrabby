@@ -15,6 +15,17 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     // (each hand stroking: whose hands - yours, or in GPose anyone's - and which; whose shaft, the hold, how far into its stroke)
     private readonly Dictionary<(nint On, int Side), (nint From, HandHold Hold)> handDps = new();
+    /// <summary>A hand DPS's hold is its own: the mouse neither takes that hand nor lets go of it. (Either way the DPS took it back the next frame,
+    /// from weight 0: the hand left the shaft and came again.)</summary>
+    private bool DpsHolds(HandHold? hold) {
+        if(hold is { Releasing: false }) foreach(var going in handDps.Values) if(going.Hold == hold) return true;
+        return false;
+    }
+    /// <summary>That hand of theirs is busy in a hand DPS.</summary>
+    private bool DpsHasHand(nint on, int side) => handDps.TryGetValue((on, side), out var going) && !going.Hold.Releasing;
+    /// <summary>...or one of yours that this press would send: nothing to walk over for.</summary>
+    private bool DpsHasHandFor(Press p) => (SelfActor()?.Address ?? 0) is var me and not 0 &&
+        (p.Pair != null ? DpsHasHand(me, 0) || DpsHasHand(me, 1) : DpsHasHand(me, HandForTheirs(me, p.Target, SlapSide(p.Button))));
     private readonly Dictionary<(nint On, int Side), double> handDpsPhase = ByAddress.Map<(nint On, int Side), double>(k => k.On);
     // (since when a hand's hold has been the wrong way for the body - fingering a shaft, stroking a pussy)
     private readonly Dictionary<(nint On, int Side), double> handDpsWrongSince = ByAddress.Map<(nint On, int Side), double>(k => k.On);

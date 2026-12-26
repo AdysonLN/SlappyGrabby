@@ -398,6 +398,12 @@ public sealed partial class Plugin {
         }
         if(pick.Count == 2 && sides[0] == sides[1]) sides[1] = 1 - sides[0];
         if(pick.Count == 1) sides[0] = HandForTheirs(self.Address, pick[0], sides[0]);
+        // (one that's busy in a hand DPS takes hold of nobody: the normal grab, no other hand sent instead)
+        for(var i = 0; i < pick.Count; i++)
+            if(DpsHasHand(self.Address, sides[i])) {
+                if(!preview) handsMissWhy = $"the {(sides[i] == 0 ? "left" : "right")} hand's busy in a hand DPS";
+                return false;
+            }
         // (a hand that has something in it takes hold of nobody)
         for(var i = 0; i < pick.Count; i++) if(RpHandFull(sides[i])) return false;
         // Automatic selection and explicit fallback can resolve to the same arm.
@@ -559,11 +565,12 @@ public sealed partial class Plugin {
 
     /// <summary>The hand holding this part of this character, if one of yours is.</summary>
     /// <summary>The hand on it - that side's hand first when both are (the mouse button's: left click your left hand,
-    /// right click your right), else whichever is.</summary>
+    /// right click your right), else whichever is. Never a hand DPS's: this one's the mouse's to move.</summary>
     private HandHold? HandOn(nint actor, int zone, int preferSide) {
-        if(preferSide is 0 or 1 && hands[preferSide] is { Releasing: false, Away: false, Finger: false } preferred && preferred.Actor == actor && preferred.Zone == zone)
-            return preferred;
-        return HandOn(actor, zone);
+        bool Is(HandHold? h) => h is { Releasing: false, Away: false, Finger: false } && h.Actor == actor && h.Zone == zone && !DpsHolds(h);
+        if(preferSide is 0 or 1 && Is(hands[preferSide])) return hands[preferSide];
+        foreach(var hold in hands) if(Is(hold)) return hold;
+        return null;
     }
     private HandHold? HandOn(nint actor, int zone) {
         foreach(var hold in hands) if(hold != null && !hold.Releasing && !hold.Away && !hold.Finger && hold.Actor == actor && hold.Zone == zone) return hold;
@@ -596,7 +603,8 @@ public sealed partial class Plugin {
         spring.TurnTarget = turn;
     }
 
-    /// <summary>Lets go of the hands held by the mouse (test holds stay; locked hands stay unless <paramref name="locked"/>).</summary>
+    /// <summary>Lets go of the hands held by the mouse (test holds stay; locked hands stay unless <paramref name="locked"/>; a hand DPS's stay,
+    /// they're let go of as it ends).</summary>
     private void ReleaseHands(bool tests = false, bool locked = false) {
         if(handLock && !locked) return;
         foreach(var hold in hands)
@@ -609,6 +617,7 @@ public sealed partial class Plugin {
                 if(!locked && hold.DpsRest) continue;
                 // (the other hand's slap on its way: that ends by itself. Let go of as it sets off it was dropped, and never landed)
                 if(!locked && hold is { Slap: true, SlapHit: false }) continue;
+                if(DpsHolds(hold)) continue;
                 hold.Releasing = true;
             }
     }
@@ -705,7 +714,7 @@ public sealed partial class Plugin {
     private void UnlockGrabs() {
         handLock = false;
         foreach(var hold in hands) {
-            if(hold is not { Test: false } || ZoneDef.All[hold.Zone].Kind == ZoneKind.Hand || hold.TailDrag) continue;   // (and a tail dragged by: as hand holding)
+            if(hold is not { Test: false } || ZoneDef.All[hold.Zone].Kind == ZoneKind.Hand || hold.TailDrag || DpsHolds(hold)) continue;   // (and a tail dragged by: as hand holding. A hand DPS's: as that ends)
             LetPartGo(hold);
             hold.Releasing = true;
         }

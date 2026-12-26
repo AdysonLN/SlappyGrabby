@@ -1,0 +1,148 @@
+using System;
+using System.Collections;
+using System.IO;
+using System.Linq;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using Dalamud.Game.ClientState.Objects.Types;
+
+namespace GrabbySlappy.Tests;
+
+// A hand that's busy in a hand DPS and the mouse: the built GrabbySlappy.dll outside the game, holds put in by hand. Nobody has a skeleton here.
+//   dotnet run            today's Debug build
+//   dotnet run -- <dll>   another one
+internal static class Program {
+    private const int Left = 0, Right = 1;
+    private static int failed;
+    private static Headless h = null!;
+    private static IGameObject me = null!, other = null!;
+    private static object stroking = null!;
+
+    private static void Check(string what, bool right, object? saw = null) {
+        Console.WriteLine($"{(right ? "ok  " : "FAIL")} {what}{(right || saw == null ? "" : $": {saw}")}");
+        if(!right) failed++;
+    }
+
+    private static int Main(string[] args) {
+        Headless.Load(args.Length > 0 ? args[0] : Path.Combine(Headless.Meta("Here"), "..", "..", "source", "bin", "Debug", "GrabbySlappy.dll"));
+        LetGo();
+        Lock();
+        Taken();
+        Slapped();
+        Over();
+        Console.WriteLine(failed == 0 ? "all right" : $"{failed} failed");
+        return failed;
+    }
+
+    /// <summary>You and somebody, your right hand stroking them in a hand DPS, that left hand on something.</summary>
+    private static unsafe void Fresh(object? left = null) {
+        h = Headless.Start();
+        // (no camera)
+        var camera = typeof(FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CameraManager).GetNestedType("Addresses", Headless.Any)!.GetField("Instance", Headless.Any)!.GetValue(null)!;
+        ((InteropGenerator.Runtime.Address)camera).Value = (nint)NativeMemory.AllocZeroed(0x100);
+        (me, other) = (Headless.Someone("Testa Probe", 0, default), Headless.Someone("Invented Other", 2, default));
+        Headless.Around(me, other);
+        Headless.Answer("IClientState.IsLoggedIn", _ => true);
+        h.Setting("Enabled", true);
+        // (a bone update that runs, as far as anyone asks)
+        var hook = Headless.Field(h.Get("renderOrder")!.GetType(), "renderHook")!;
+        hook.SetValue(h.Get("renderOrder"), RuntimeHelpers.GetUninitializedObject(hook.FieldType));
+        stroking = Hold(Right, "Penis");
+        Dps(me, Right, stroking);
+        Hands(left, stroking);
+    }
+
+    private static int Zone(string kind, int nth = 0) => ((IEnumerable)Headless.Field(Headless.Dll.GetType("GrabbySlappy.ZoneDef", true)!, "All")!.GetValue(null)!).Cast<object>()
+        .Select((z, i) => (Kind: (Headless.Field(z.GetType(), "Kind") is { } f ? f.GetValue(z) : z.GetType().GetProperty("Kind")!.GetValue(z))!.ToString(), i)).Where(z => z.Kind == kind).ElementAt(nth).i;
+    private static object On(string kind = "Butt", int nth = 0) => Headless.New("Target", ("Actor", other.Address), ("Zone", Zone(kind, nth)), ("Size", 1f));
+    private static object Hold(int side, string kind = "Butt", int nth = 0) => Headless.New("HandHold", ("Side", side), ("Actor", other.Address), ("Zone", Zone(kind, nth)), ("Weight", 1f));
+    private static object Press(int side, object on, object? pair = null, bool hands = false) =>
+        Headless.New("Press", ("Target", on), ("Pair", pair), ("Button", side), ("StartTime", 1.0), ("Grabbing", hands), ("Hands", hands));
+    private static void Dps(IGameObject on, int side, object hold) => ((IDictionary)h.Get("handDps")!).Add(ValueTuple.Create(on.Address, side), Pair(other.Address, hold));
+    private static object Pair(nint from, object hold) => Activator.CreateInstance(typeof(ValueTuple<,>).MakeGenericType(typeof(nint), hold.GetType()), from, hold)!;
+    private static void Hands(object? left, object? right) { var hands = (Array)h.Get("handsOwn")!; hands.SetValue(left, 0); hands.SetValue(right, 1); }
+    private static object? Hand(int side) => ((Array)h.Get("handsOwn")!).GetValue(side);
+    private static bool Going(object hold) => (bool)Headless.Field(hold.GetType(), "Releasing")!.GetValue(hold)!;
+    private static bool Stays => Hand(Right) == stroking && !Going(stroking);
+    private static int Slaps => (int)Headless.Field(Headless.SettingsType, "StatSlapsGiven")!.GetValue(h.Settings)!;
+
+    private static void LetGo() {
+        var grab = (object?)null;
+        void Grabbing() { Fresh(); Hands(grab = Hold(Left), stroking); h["press"] = Press(Left, On(), hands: true); }
+        Grabbing();
+        h.Call("Release", 5.0);
+        Check("a grab let go of: that hand lets go, the stroking one stays", Going(grab!) && Stays);
+        Grabbing();
+        h.Call("EndGrab");
+        Check("a grab cut short: the same", Going(grab!) && Stays);
+        Grabbing();
+        h.Call("ReleaseHands", false, true);
+        Check("locked hands let go of too: the same", Going(grab!) && Stays);
+        // (yours on the same shaft)
+        Fresh();
+        Hands(grab = Hold(Left, "Penis"), stroking);
+        Check("both on the shaft: the mouse moves its own, whichever button", h.Call("HandOn", other.Address, Zone("Penis"), Left) == grab && h.Call("HandOn", other.Address, Zone("Penis"), Right) == grab);
+        Hands(null, stroking);
+        Check("...the stroking one alone: none, though there's a hand on it", h.Call("HandOn", other.Address, Zone("Penis"), Right) == null && h.Call("HandOn", other.Address, Zone("Penis")) == stroking);
+    }
+
+    private static void Lock() {
+        Fresh();
+        var grab = Hold(Left);
+        Hands(grab, stroking);
+        h["handLock"] = true;
+        h.Call("ReleaseHands", false, false);
+        Check("the hand lock on: both stay", !Going(grab) && Stays);
+        h.Call("UnlockGrabs");
+        Check("...off: the grab lets go, the stroking hand stays", Going(grab) && Stays);
+    }
+
+    /// <summary>Whether these would be taken by hand, were they in reach.</summary>
+    private static bool Planned(object first, object? pair, int? side) => (bool)h.Call("TryPlanHands", me, first, pair, side, -1, 1f, false, null, true)!;
+
+    private static void Taken() {
+        Fresh();
+        Check("a press with the stroking hand's button: no hand, and it's said why", !Planned(On(), null, Right) && ((string)h.Get("handsMissWhy")!).Contains("right hand's busy in a hand DPS"), h.Get("handsMissWhy"));
+        Check("...with the other: that hand", Planned(On(), null, Left));
+        Check("...both cheeks: no hand", !Planned(On(), On(nth: 1), null));
+        Check("...and the stroking hand's as it was", Stays && Hand(Left) == null);
+        bool Walks(object press) => !(bool)h.Call("DpsHasHandFor", press)!;
+        Check("nobody walks over for the stroking hand, nor for both", !Walks(Press(Right, On())) && !Walks(Press(Left, On(), On(nth: 1))) && Walks(Press(Left, On())));
+        // (one of their hands held already: the free hand takes the other, whichever button)
+        Hands(Hold(Left, "Hand"), stroking);
+        Check("their other hand, which the stroking one would take: no hand, no walk", !Planned(On("Hand", 1), null, Left) && !Walks(Press(Left, On("Hand", 1))));
+        Fresh();
+        Headless.Set(stroking, "Releasing", true);
+        Check("a stroking hand letting go already: free to be taken", Planned(On(), null, Right) && Walks(Press(Right, On())));
+        // (an actor's hand in a hand DPS isn't yours)
+        Fresh();
+        ((IDictionary)h.Get("handDps")!).Clear();
+        Hands(null, null);
+        Dps(other, Right, stroking);
+        Check("somebody else's hand stroking: yours is free", Planned(On(), null, Right));
+    }
+
+    private static void Slapped() {
+        Fresh();
+        void Click(int side, double now, object? pair = null) { h["press"] = Press(side, On(), pair); h.Call("Release", now); }
+        Click(Right, 1);
+        Check("a click with the stroking hand's button: a slap at once, that hand stays", Slaps == 1 && Stays, Slaps);
+        Click(Left, 3, On(nth: 1));
+        Check("both cheeks: the same", Slaps == 2 && Stays && Hand(Left) == null, Slaps);
+        Check("it can't be sent to slap, one the mouse put there can", !(bool)h.Call("SlapMay", stroking)! && (bool)h.Call("SlapMay", Hold(Left))!);
+    }
+
+    private static void Over() {
+        Fresh();
+        ((IDictionary)h.Get("handDps")!).Clear();
+        h.Call("ReleaseHands", false, false);
+        Check("the DPS over: a hand like any other", Going(stroking));
+        Fresh();
+        h.Call("LetGoOfEverything", "test");
+        Check("everything let go of: the stroking hand too", Going(stroking));
+        Fresh();
+        h["handLock"] = true;
+        h.Call("LetGoOfEverything", "test");
+        Check("...with the hand lock on: too", Going(stroking));
+    }
+}
