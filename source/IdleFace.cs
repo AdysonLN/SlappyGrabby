@@ -14,13 +14,8 @@ namespace GrabbySlappy;
 // Pairs near you see it on you; theirs show on them. Lalafell too - it's a face, not a DPS (drool too: a silly face).
 public sealed partial class Plugin {
     internal Window idleFaceWindow = null!;
-    private const float MinIdleStrength = .05f, MaxIdleStrength = 5f;
-    internal static float ClampIdleStrength(float value) =>
-        float.IsFinite(value) ? Math.Clamp(value, MinIdleStrength, MaxIdleStrength) : .8f;
 
     /// <summary>The idle face this actor wears now, if any: yours, or a pair's as they sent it.</summary>
-    internal static float MouthStrength(float value) => float.IsFinite(value) ? Math.Clamp(value,0f,MaxIdleStrength) : .8f;
-
     private (int Style, float Strength, bool Tongue, bool Drool, float Mouth, float Cheeks, int MouthStyle, SignExpression Sign)? IdleFaceFor(nint actor) {
         if(!config.Enabled || actor == 0) return null;
         (int Style, float Strength, bool Tongue, bool Drool, float Mouth, float Cheeks, int MouthStyle) face;
@@ -47,15 +42,6 @@ public sealed partial class Plugin {
         if(IdleLookFor(face.Style) == null && face.MouthStyle <= 0)
             return sign.Weight > 0 ? (0, 1f, false, false, 1f, 1f, -1, sign) : null;
         return (face.Style, ClampIdleStrength(face.Strength), face.Tongue, face.Drool, face.Mouth, face.Cheeks, face.MouthStyle, sign);
-    }
-
-    /// <summary>Combined: the mouth's own expression - -1 not combined (the eyes' one all over, or both the same one),
-    /// 0 combined with no mouth (left as it is), else the mouth's expression.</summary>
-    internal static int CombinedMouth(Settings c) => CombinedMouth(c.IdleFaceCombine, c.IdleFace, c.IdleFaceMouth);
-    internal static int CombinedMouth(bool combine, int eyes, int other) {
-        if(!combine) return -1;
-        var mouth = IdleLookFor(other) != null ? other : 0;
-        return mouth > 0 && mouth == eyes ? -1 : mouth;
     }
 
     /// <summary>(Each frame, before the faces are worn) a face for everyone with an idle face who hasn't one going.</summary>
@@ -132,9 +118,6 @@ public sealed partial class Plugin {
 
     private static readonly Vector4 TonguePink = new(1f, 0.55f, 0.72f, 1f);
     private static readonly Vector4 DroolBlue = new(0.6f, 0.72f, 0.86f, 1f);   // (greyish blue)
-
-    /// <summary>An expression whose own animation is the tongue out (picking it puts the tongue out).</summary>
-    internal static bool TongueStyleOn(Settings c) => c.IdleFace == 220 || (c.IdleFaceCombine && c.IdleFaceMouth == 220);
 
     internal abstract class CharacterListWindow : ZoomWindow {
         protected float footerHeight, minHeight;

@@ -42,19 +42,6 @@ public sealed partial class Plugin {
         remote.ReceiverStarts = count;
     }
 
-    /// <summary>How strong the wave is now (0..1) - quick to hit, slower to let go - and how far through the waves.</summary>
-    private float ReceiverWave(double since) {
-        var most = 0f;
-        for(var i = 0; i < ReceiverWaves.Length; i++) {
-            var x = since - ReceiverWaves[i];
-            if(x < 0 || x > 1.4) continue;
-            // (a wave: rising over a sixth of a second, letting go slowly - a clench, not a twitch)
-            var shape = x < 0.22 ? 0.5f - 0.5f * MathF.Cos(MathF.PI * (float)(x / 0.22)) : MathF.Exp(-(float)(x - 0.22) * 3.2f);
-            most = MathF.Max(most, shape * ReceiverWaveStrength[i]);
-        }
-        return most;
-    }
-
     /// <summary>Pose the body before the final hand and effect attachments.</summary>
     private unsafe void ApplyReceiverClimax() {
         var now = clock.Elapsed.TotalSeconds;

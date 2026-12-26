@@ -13,44 +13,45 @@ namespace GrabbySlappy;
 // (a wince, a moan, a gasp at a hard one); now and then a smile; blinks. Over: a smirk, fading. The poses are the game's
 // own face animations' (FacePoses.cs), put on each face as a change from its own rest pose - any race, any face.
 // Everyone in a DPS on your screen, by their own setting (sent); the mouth's lips and jaw left to the DPS when it's in it.
-public sealed partial class Plugin {
-    internal sealed class FaceMood {
-        public float Arousal, Show, Strength = 1f, KissHide;
-        public float GameFace;   // (0..1: the animation playing has an expression of its own - an idle face set to give way does)
-        public bool GameFaceOn;   // (KissHide: kissing - the pucker's face, ours eased off)
-        public float IdleMouthStrength, IdleCheekStrength;
-        public ExprStyle? MouthStyle;   // (a combined idle face: the mouth and cheeks from this one)
-        public int StyleParts = FaceAll;   // (the parts of the face Style is worn on - an idle face's: not all of it when combined)
-        public bool Giver, Mouth, In, GiveNow, TakeNow, MouthNow;
-        public FaceDelta[]? Flash; public float FlashPeak; public double FlashAt, FlashHold, FlashFade;
-        // (the reaction it's replacing: faded out from where it was, not dropped - a new one used to cut the last off dead)
-        public FaceDelta[]? Prev; public float PrevWeight; public double PrevAt;
-        public float ArousalShown = 0.15f;   // (how far gone, as the face shows it: eased - each thrust's jump in it was a jump in the face)
-        public double NextIdle, NextBlink, BlinkAt = -10, LastImpact = -10, EndedAt = -10;
-        public ExprStyle? Style;   // (an expression style held instead of the steady faces - kept till the face is gone)
-        public bool Idle;          // (worn as an idle face - out of a DPS: IdleFace.cs)
-        public SignExpression Sign;
-        public float PropOver;     // (a DPS's face, something held at its lips meanwhile: how far the mouth and cheeks are that's - RpFaces.cs)
-        public float Kick, StyleMouth, ImpactStrength = 1f;
-        public double StyleAt, StyleStart;
-        public FaceMotion Motion = new();
-        public DroolRun? Drool;
-        public bool TongueWanted, DroolWanted, FacePosed;
-        public float StrokeRate, VoiceEnergy;
-    }
-    // (Drawn: the bones as drawn after our write - Customize+ & co on top - taken once the frame's rendered)
-    internal sealed class FaceWrite {
-        public hkQsTransformf[] Base = Array.Empty<hkQsTransformf>(), Result = Array.Empty<hkQsTransformf>(); public hkQsTransformf[]? Drawn, DrawnIn;   // (DrawnIn: the array Drawn's written into, again and again)
-        // (where the head is drawn against where we posed it - Customize+ moving the head (a lower head, say): the drool,
-        // and the picking of its spot, go by the head as drawn. Measured on the head bone, after each frame's drawn)
-        public Matrix4x4 DrawnShift = Matrix4x4.Identity;
-        public int ShiftBone = -2;
-        public Vector3 LowerLip;
-        public int LowerLipFrame = -2;
-        public readonly Vector3?[] Corners = new Vector3?[2];
-        public int CornerFrame = -2;
-    }
+internal sealed class FaceMood {
+    public float Arousal, Show, Strength = 1f, KissHide;
+    public float GameFace;   // (0..1: the animation playing has an expression of its own - an idle face set to give way does)
+    public bool GameFaceOn;   // (KissHide: kissing - the pucker's face, ours eased off)
+    public float IdleMouthStrength, IdleCheekStrength;
+    public ExprStyle? MouthStyle;   // (a combined idle face: the mouth and cheeks from this one)
+    public int StyleParts = FaceAll;   // (the parts of the face Style is worn on - an idle face's: not all of it when combined)
+    public bool Giver, Mouth, In, GiveNow, TakeNow, MouthNow;
+    public FaceDelta[]? Flash; public float FlashPeak; public double FlashAt, FlashHold, FlashFade;
+    // (the reaction it's replacing: faded out from where it was, not dropped - a new one used to cut the last off dead)
+    public FaceDelta[]? Prev; public float PrevWeight; public double PrevAt;
+    public float ArousalShown = 0.15f;   // (how far gone, as the face shows it: eased - each thrust's jump in it was a jump in the face)
+    public double NextIdle, NextBlink, BlinkAt = -10, LastImpact = -10, EndedAt = -10;
+    public ExprStyle? Style;   // (an expression style held instead of the steady faces - kept till the face is gone)
+    public bool Idle;          // (worn as an idle face - out of a DPS: IdleFace.cs)
+    public SignExpression Sign;
+    public float PropOver;     // (a DPS's face, something held at its lips meanwhile: how far the mouth and cheeks are that's - RpFaces.cs)
+    public float Kick, StyleMouth, ImpactStrength = 1f;
+    public double StyleAt, StyleStart;
+    public FaceMotion Motion = new();
+    public DroolRun? Drool;
+    public bool TongueWanted, DroolWanted, FacePosed;
+    public float StrokeRate, VoiceEnergy;
+}
 
+// (Drawn: the bones as drawn after our write - Customize+ & co on top - taken once the frame's rendered)
+internal sealed class FaceWrite {
+    public hkQsTransformf[] Base = Array.Empty<hkQsTransformf>(), Result = Array.Empty<hkQsTransformf>(); public hkQsTransformf[]? Drawn, DrawnIn;   // (DrawnIn: the array Drawn's written into, again and again)
+    // (where the head is drawn against where we posed it - Customize+ moving the head (a lower head, say): the drool,
+    // and the picking of its spot, go by the head as drawn. Measured on the head bone, after each frame's drawn)
+    public Matrix4x4 DrawnShift = Matrix4x4.Identity;
+    public int ShiftBone = -2;
+    public Vector3 LowerLip;
+    public int LowerLipFrame = -2;
+    public readonly Vector3?[] Corners = new Vector3?[2];
+    public int CornerFrame = -2;
+}
+
+public sealed partial class Plugin {
     private readonly List<(FaceWrite W, nint Pose, int Count)> faceDrawnNow = new();
 
     /// <summary>(Render, after the game's own - every plugin done with the bones.) The face and mouth bones we wrote this
@@ -89,6 +90,12 @@ public sealed partial class Plugin {
     internal void FaceDrive(nint actor, float arousal, int show = 0) { if(actor != 0) faceDrive.Enqueue((actor, arousal, show)); }
     private readonly Random faceRandom = new();
     private static HashSet<string>? mouthBones;
+
+    // Audio scheduling is on the UI thread. Only the bone update changes a face. Samples
+    // are shared read-only with the sound cache, with no decoding on the render thread.
+    private readonly System.Collections.Concurrent.ConcurrentQueue<(nint Actor, double Start, float[] Clip)> faceVoices = new();
+    /// <summary>(UI) Someone's heard: their mouth goes with it.</summary>
+    private void FaceVoice(nint actor, double start, float[] clip) { if(faceVoices.Count < 64) faceVoices.Enqueue((actor, start, clip)); }
 
     /// <summary>(A thrust, a stroke) their face reacts.</summary>
     private void FaceImpact(nint actor, float speed) => faceImpacts.Enqueue((actor, speed));
@@ -371,6 +378,29 @@ public sealed partial class Plugin {
         }
     }
 
+    // Use the existing body clocks even for a standalone climax, and keep a pair's
+    // timing separate from ours. An existing interaction still owns the role and mouth.
+    private void NoteFaceClimaxes(double now, Action<nint, bool, bool> mood) {
+        void Note(nint actor, double start, bool giver) {
+            if(actor == 0 || start > now || now - start > (giver ? ClimaxLength : ReceiverBuild + ReceiverPeak)) return;
+            if(!faceMoods.TryGetValue(actor, out var face) || !face.In) {
+                if(!ObjectAlive(actor) || DrawnLalafell(actor)) return;
+                mood(actor, giver, false);
+                if(!faceMoods.TryGetValue(actor, out face)) return;
+            }
+            if((giver ? face.Motion.GiverAt : face.Motion.ReceiverAt) != start)
+                voices.Peak(actor, start, receiver: !giver);
+            if(giver) face.Motion.GiverAt = start;
+            else face.Motion.ReceiverAt = start;
+        }
+        if((now - receiverClimaxAt < ReceiverLength || now - climaxAt < ClimaxLength) && SelfActor() is { } self) {
+            Note(self.Address, receiverClimaxAt, false);
+            Note(self.Address, climaxAt, true);
+        }
+        foreach(var other in otherClimaxes) Note(other.Actor, other.At, true);
+        if(!soloRuns.IsEmpty) foreach(var (actor, run) in soloRuns) Note(actor, run.At + (run.SpasmOnly ? 0 : SoloBuild), false);
+    }
+
     internal static void Flash(FaceMood m, FaceDelta[] pose, float peak, double hold, double fade, double now) {
         // (the one showing now: kept, fading from as strong as it is)
         var showing = m.Flash != null ? FlashEnvelope(m, now) * m.FlashPeak : 0f;
@@ -398,26 +428,6 @@ public sealed partial class Plugin {
     /// <summary>The face as its mood has it: the steady face for how far gone, the reaction, the blink - each blended onto
     /// what the game has it doing, bone by bone; the bones hung on them moved along.</summary>
     private readonly Dictionary<nint, (Rig Rig, Vector3 TongueRoot, Vector3[] Offsets)> faceShapes = ByAddress.Map<(Rig Rig, Vector3 TongueRoot, Vector3[] Offsets)>();
-
-    /// <summary>The lip bones spread for a female Au Ra's tongue out: the corners most, the middle of the lips less.</summary>
-    private static readonly (string Bone, float Part)[] AuRaMouthWiden = {
-        ("j_f_uslip", .16f), ("j_f_dslip", .16f),
-        ("j_f_umlip_02", .11f), ("j_f_dmlip_02", .11f),
-        ("j_f_umlip_01", .07f), ("j_f_dmlip_01", .07f),
-    };
-
-    internal static unsafe bool DrawnAuRaFemale(nint actor) {
-        if(actor == 0) return false;
-        var character = (FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)actor;
-        var draw = character->GameObject.DrawObject;
-        if(draw != null && draw->Object.GetObjectType() == FFXIVClientStructs.FFXIV.Client.Graphics.Scene.ObjectType.CharacterBase) {
-            var characterBase = (FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase*)draw;
-            if(characterBase->GetModelType() != FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase.ModelType.Human) return false;
-            var human = (FFXIVClientStructs.FFXIV.Client.Graphics.Scene.Human*)characterBase;
-            return human->Customize.Race == 6 && human->Customize.Sex == 1;
-        }
-        return character->DrawData.CustomizeData.Race == 6 && character->DrawData.CustomizeData.Sex == 1;
-    }
 
     private unsafe void WearFace(nint actor, FaceMood m, double now, bool picking = false) {
         var pose = FacePose(actor, alternateJaw: true);
@@ -625,7 +635,7 @@ public sealed partial class Plugin {
             // Shared by Automatic and every style. Preserve the style's individual expression
             // while letting the jaw, eyelids and brow react on different time scales.
             var motion = m.Motion;
-            var weights = FaceResponse(m);
+            var weights = FaceMotion.FaceResponse(m);
             Blend(m.Giver ? FaceLayers.Focus : FaceLayers.Tense, amount * weights.Brow);
             Blend(m.Style?.Preview?.Beat == FaceBeat.Surprise ? FaceLayers.Gasp : FaceLayers.Open, amount * weights.Jaw);
             Blend(FaceLayers.Gasp, amount * motion.LipRound * .65f);
@@ -844,8 +854,6 @@ public sealed partial class Plugin {
         return SmoothStep(weight);
     }
 
-    // (left as the animation has them: the eyes' look and the iris, the head and jaw roots)
-    private static readonly HashSet<string> FaceKept = new() { "j_kao", "j_ago", "j_f_face", "j_f_eye_l", "j_f_eye_r", "j_f_irisprm_l", "j_f_irisprm_r", "j_f_noanim_ago", "j_f_noanim_eyesize_l", "j_f_noanim_eyesize_r" };
     /// <summary>Yours as set (the phone out: always); a pair's as they say; anyone else's: over it, as ever.</summary>
     private bool IdleFaceThroughEmotes(nint actor) =>
         SelfActor() is { } me && me.Address == actor ? phoneUp || mainConfig.IdleFaceInEmotes : CrowdFace(CrowdOf(actor)) != null || RemoteFor(actor) is not { } remote || remote.IdleFaceInEmotes;
@@ -866,74 +874,6 @@ public sealed partial class Plugin {
             return key.Length == 0 || key.Contains("idle", StringComparison.OrdinalIgnoreCase) || key.Contains("pose", StringComparison.OrdinalIgnoreCase);
         } catch(Exception) { return false; }
     }
-
-    /// <summary>The face's bones an expression shows on: brows, cheeks, lips.</summary>
-    private unsafe bool[] FaceTells(hkaPose* pose) {
-        var rig = Skeletons.Of(pose);
-        if(rig.FaceTells is { } known) return known;
-        var bones = pose->Skeleton->Bones;
-        var tells = new bool[bones.Length];
-        for(var i = 0; i < bones.Length; i++) tells[i] = bones[i].Name.String is { } n && n.StartsWith("j_f_", StringComparison.Ordinal) &&
-            (n.Contains("mayu", StringComparison.Ordinal) || n.Contains("miken", StringComparison.Ordinal) || n.Contains("hoho", StringComparison.Ordinal) || n.Contains("lip", StringComparison.Ordinal));
-        return rig.FaceTells = tells;
-    }
-
-    private unsafe bool KeepFaceBone(hkaPose* pose, int index) {
-        var rig = Skeletons.Of(pose);
-        if(rig.FaceKept is not { } kept) {
-            var bones = pose->Skeleton->Bones;
-            kept = new bool[bones.Length];
-            for(var i = 0; i < bones.Length; i++) kept[i] = bones[i].Name.String is { } n &&
-                (FaceKept.Contains(n) || n is "j_face" or "n_faceattach" or "n_faceroot");
-            rig.FaceKept = kept;
-        }
-        return index < kept.Length && kept[index];
-    }
-
-    private unsafe Dictionary<string, int> FaceBoneIndex(hkaPose* pose) {
-        var rig = Skeletons.Of(pose);
-        if(rig.FaceNames is { } known) return known;
-        var found = new Dictionary<string, int>();
-        var bones = pose->Skeleton->Bones;
-        for(var i = 0; i < bones.Length; i++) if(bones[i].Name.String is { } name) found[name] = i;
-        // The alternate Hrothgar rig names the facial jaw j_jaw and omits the f_ prefix.
-        if(!found.ContainsKey("j_f_ago") && found.TryGetValue("j_jaw", out var jaw) && found.ContainsKey("j_bero_01")) {
-            found["j_f_ago"] = jaw;
-            for(var i = 0; i < bones.Length; i++)
-                if(bones[i].Name.String is { } name && name.StartsWith("j_", StringComparison.Ordinal) &&
-                   !name.StartsWith("j_f_", StringComparison.Ordinal)) found.TryAdd("j_f_" + name[2..], i);
-        }
-        return rig.FaceNames = found;
-    }
-
-    // (an idle face's parts, each with its own strength when unlinked - and, combined, from its own expression)
-    private const int FaceUpper = 1, FaceMouth = 2, FaceCheeks = 4, FaceAll = FaceUpper | FaceMouth | FaceCheeks;
-
-    /// <summary>An idle face's styles: the eyes' expression and the parts it's worn on, and the mouth's own (combined).
-    /// mouth: -1 not combined (the eyes' one all over), 0 combined with no mouth, else the mouth's expression.</summary>
-    internal static (ExprStyle? Style, int Parts, ExprStyle? Mouth) IdleStyles(int eyes, int mouth) {
-        var eyesLook = IdleLookFor(eyes);
-        if(mouth < 0) return (eyesLook?.Style, FaceAll, null);
-        var mouthLook = mouth > 0 ? IdleLookFor(mouth) : null;
-        // (combined, only one of the two picked: that one's whole face)
-        if(eyesLook == null) return (mouthLook?.Style, FaceAll, null);
-        if(mouthLook == null) return (eyesLook.Style, FaceAll, null);
-        return (eyesLook.Style, FaceUpper, mouthLook.Style);
-    }
-    internal static int FacePartOf(string bone) =>
-        IsIdleMouthBone(bone) ? FaceMouth : bone.Contains("hoho", StringComparison.Ordinal) ? FaceCheeks : FaceUpper;
-
-    internal static bool IsIdleMouthBone(string bone) =>
-        bone is "j_ago" or "j_f_ago" or "j_f_dago" or "j_f_hagukiup" or "j_f_hagukidn" ||
-        bone.Contains("lip",StringComparison.Ordinal) || bone.StartsWith("j_f_bero",StringComparison.Ordinal);
-
-    internal static HashSet<string> MouthBoneSet() {
-        var set = new HashSet<string> { "j_ago", "j_f_ago", "j_f_dago", "j_f_bero_01", "j_f_bero_02", "j_f_bero_03", "j_f_hagukiup", "j_f_hagukidn" };
-        foreach(var row in MouthShape) set.Add(row.Bone);
-        return set;
-    }
-
-    private static readonly (string Bone, float Share)[] TongueLiftShares = { ("j_f_bero_01", 0.6f), ("j_f_bero_02", 0.3f), ("j_f_bero_03", 0.1f) };
 
     /// <summary>The DPS window's Facial expressions section.</summary>
     internal bool DrawFaces() {
@@ -969,11 +909,6 @@ public sealed partial class Plugin {
         return changed;
     }
 
-    internal static void PickFaceStyle(int id, ref int selected, ref bool tongue) {
-        selected = id;
-        if(id == AhegaoStyle) tongue = true;
-    }
-
     private bool DrawFaceRole(string label, ref int id, ref bool tongue, string styleKey, string tongueKey) {
         var changed = false;
         ImGui.PushID(styleKey);
@@ -1001,9 +936,4 @@ public sealed partial class Plugin {
         ImGui.PopID();
         return changed;
     }
-}
-
-internal sealed partial class Rig {
-    internal bool[]? FaceKept, FaceTells;
-    internal Dictionary<string, int>? FaceNames;                            // (FaceBoneIndex)
 }

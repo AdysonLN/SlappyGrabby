@@ -1,16 +1,7 @@
 using System;
-using System.Collections.Concurrent;
 using System.Numerics;
 
 namespace GrabbySlappy;
-
-public sealed partial class Plugin {
-    // Audio scheduling is on the UI thread. Only the bone update changes a face. Samples
-    // are shared read-only with the sound cache, with no decoding on the render thread.
-    private readonly ConcurrentQueue<(nint Actor, double Start, float[] Clip)> faceVoices = new();
-    /// <summary>(UI) Someone's heard: their mouth goes with it.</summary>
-    private void FaceVoice(nint actor, double start, float[] clip) { if(faceVoices.Count < 64) faceVoices.Enqueue((actor, start, clip)); }
-}
 
 internal sealed partial class FaceMotion {
     public float[]? Clip;
@@ -156,6 +147,22 @@ internal sealed partial class FaceMotion {
         AdvanceTongue(m, dt, drive, rise, pressure);
     }
 
+    internal static (float Jaw, float Lids, float Brow) FaceResponse(FaceMood m) {
+        var f = m.Motion;
+        var beat = m.Style?.Preview?.Beat;
+        var mouth = beat switch {
+            FaceBeat.Laugh => .78f, FaceBeat.Slow => .58f, FaceBeat.Surprise => .86f,
+            _ => m.Style == null ? .91f : .69f
+        };
+        // Keep enough of a deliberately open mouth to support the tongue.
+        if(m.TongueWanted) mouth *= .55f;
+        var lids = beat switch {
+            FaceBeat.Surprise => .3f, FaceBeat.Slow => .75f,
+            _ => m.Style?.Blinks == false ? .38f : .62f
+        };
+        return (mouth * f.Jaw, lids * f.Lids, (m.Style == null ? .76f : .53f) * f.Brow);
+    }
+
     private void AdvanceTongue(FaceMood m, float dt, float drive, float rise, float pressure) {
         // The tip trails the jaw. Keep it inside a closed mouth, and give extended
         // tongue styles a longer reach and a visible withdrawal between phrases.
@@ -173,57 +180,16 @@ internal sealed partial class FaceMotion {
     }
 }
 
-public sealed partial class Plugin {
-    // Use the existing body clocks even for a standalone climax, and keep a pair's
-    // timing separate from ours. An existing interaction still owns the role and mouth.
-    private void NoteFaceClimaxes(double now, Action<nint, bool, bool> mood) {
-        void Note(nint actor, double start, bool giver) {
-            if(actor == 0 || start > now || now - start > (giver ? ClimaxLength : ReceiverBuild + ReceiverPeak)) return;
-            if(!faceMoods.TryGetValue(actor, out var face) || !face.In) {
-                if(!ObjectAlive(actor) || DrawnLalafell(actor)) return;
-                mood(actor, giver, false);
-                if(!faceMoods.TryGetValue(actor, out face)) return;
-            }
-            if((giver ? face.Motion.GiverAt : face.Motion.ReceiverAt) != start)
-                voices.Peak(actor, start, receiver: !giver);
-            if(giver) face.Motion.GiverAt = start;
-            else face.Motion.ReceiverAt = start;
-        }
-        if((now - receiverClimaxAt < ReceiverLength || now - climaxAt < ClimaxLength) && SelfActor() is { } self) {
-            Note(self.Address, receiverClimaxAt, false);
-            Note(self.Address, climaxAt, true);
-        }
-        foreach(var other in otherClimaxes) Note(other.Actor, other.At, true);
-        if(!soloRuns.IsEmpty) foreach(var (actor, run) in soloRuns) Note(actor, run.At + (run.SpasmOnly ? 0 : SoloBuild), false);
-    }
-
-    internal static (float Jaw, float Lids, float Brow) FaceResponse(FaceMood m) {
-        var f = m.Motion;
-        var beat = m.Style?.Preview?.Beat;
-        var mouth = beat switch {
-            FaceBeat.Laugh => .78f, FaceBeat.Slow => .58f, FaceBeat.Surprise => .86f,
-            _ => m.Style == null ? .91f : .69f
-        };
-        // Keep enough of a deliberately open mouth to support the tongue.
-        if(m.TongueWanted) mouth *= .55f;
-        var lids = beat switch {
-            FaceBeat.Surprise => .3f, FaceBeat.Slow => .75f,
-            _ => m.Style?.Blinks == false ? .38f : .62f
-        };
-        return (mouth * f.Jaw, lids * f.Lids, (m.Style == null ? .76f : .53f) * f.Brow);
-    }
-
-    // Prepare the small overlay poses once. Eyeball direction and tongue placement
-    // remain the chosen style's, even at full voice.
-    internal static class FaceLayers {
-        public static readonly FaceDelta[] Open = Array.FindAll(FaceMoan, d => PreviewRegion(d.Bone) == FaceRegion.Mouth);
-        public static readonly FaceDelta[] Gasp = Array.FindAll(FaceGasp, d => PreviewRegion(d.Bone) == FaceRegion.Mouth);
-        public static readonly FaceDelta[] Wide = Array.FindAll(FaceGasp, d => PreviewRegion(d.Bone) == FaceRegion.Eyes);
-        public static readonly FaceDelta[] Tongue = Array.FindAll(FaceAhegao, d => PreviewRegion(d.Bone) == FaceRegion.Tongue);
-        public static readonly FaceDelta[] TongueMouth = Array.FindAll(
-            MixFace((FaceAhegao, 1f, "upperlip=0.3,lowerlip=0.8")), d => PreviewRegion(d.Bone) == FaceRegion.Mouth);
-        public static readonly FaceDelta[] Tense = Array.FindAll(FaceWince, d => PreviewRegion(d.Bone) is FaceRegion.Brows or FaceRegion.Cheeks);
-        public static readonly FaceDelta[] Focus = Array.FindAll(FaceGiverStrain, d => PreviewRegion(d.Bone) is FaceRegion.Brows or FaceRegion.Cheeks);
-        public static readonly FaceDelta[] Release = Array.FindAll(FaceRelaxed, d => PreviewRegion(d.Bone) != FaceRegion.Eyes);
-    }
+// Prepare the small overlay poses once. Eyeball direction and tongue placement
+// remain the chosen style's, even at full voice.
+internal static class FaceLayers {
+    public static readonly FaceDelta[] Open = Array.FindAll(FaceMoan, d => PreviewRegion(d.Bone) == FaceRegion.Mouth);
+    public static readonly FaceDelta[] Gasp = Array.FindAll(FaceGasp, d => PreviewRegion(d.Bone) == FaceRegion.Mouth);
+    public static readonly FaceDelta[] Wide = Array.FindAll(FaceGasp, d => PreviewRegion(d.Bone) == FaceRegion.Eyes);
+    public static readonly FaceDelta[] Tongue = Array.FindAll(FaceAhegao, d => PreviewRegion(d.Bone) == FaceRegion.Tongue);
+    public static readonly FaceDelta[] TongueMouth = Array.FindAll(
+        MixFace((FaceAhegao, 1f, "upperlip=0.3,lowerlip=0.8")), d => PreviewRegion(d.Bone) == FaceRegion.Mouth);
+    public static readonly FaceDelta[] Tense = Array.FindAll(FaceWince, d => PreviewRegion(d.Bone) is FaceRegion.Brows or FaceRegion.Cheeks);
+    public static readonly FaceDelta[] Focus = Array.FindAll(FaceGiverStrain, d => PreviewRegion(d.Bone) is FaceRegion.Brows or FaceRegion.Cheeks);
+    public static readonly FaceDelta[] Release = Array.FindAll(FaceRelaxed, d => PreviewRegion(d.Bone) != FaceRegion.Eyes);
 }

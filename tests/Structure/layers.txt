@@ -264,9 +264,18 @@
   EffectCues
   ElbowPulls
   ExpressionPreviews
+  ExpressionStyles
+  ExprStyle
+  FaceBeat
+  FaceBones
   FaceCue
+  FaceLayers
+  FaceMood
   FaceMotion
   FacePoses
+  FacePreview
+  FaceRegion
+  FaceWrite
   FightData
   FightSparring
   FloorWords
@@ -293,6 +302,7 @@
   HoseRope
   IceInGlass
   IdleExpressions
+  IdleFaces
   IdleLids
   IdlePose
   Lean
@@ -477,7 +487,6 @@
   Expressions.cs
   ExpressionStyles.cs
   FaceCapture.cs
-  FaceDynamics.cs
   FacePose.cs
   FaceRecord.cs
   Faces.cs
@@ -781,6 +790,8 @@ plain data, what is known of a skeleton, a body or a skin (docs/refactor/archite
 plain data, handed from one to another:
   ActorLook
   BodyRoom
+  FaceMood
+  FaceWrite
   HandPoint
   HandSet
   HandSolve

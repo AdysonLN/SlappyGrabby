@@ -9,16 +9,23 @@ namespace GrabbySlappy;
 // my face) - and made to move: it builds as it goes on, the jaw and tongue sway, the eyes flutter and roll further at the
 // peak, each thrust a kick through the brows and lids. The reactions still play on top, lighter, on the brows and cheeks
 // only. Demo (dev): on you a while, thrusts and a climax faked, drool off the tongue's tip (Drool.cs).
-public sealed partial class Plugin {
-    /// <summary>An expression style: its face (poses mixed, parts of them turned up or down), and how it moves - the
-    /// eyes' flutter (rolled-up eyes), the jaw and tongue's sway, how hard a thrust kicks through it, blinks or not.</summary>
-    // IDs go into presets and sync. Keep them stable when reordering or renaming the menu.
-    internal sealed record ExprStyle(int Id, string Name, FaceDelta[] Face, float Flutter, float Sway, float Kick, bool Blinks, bool CapturedTongue, FacePreview? Preview = null);
+/// <summary>An expression style: its face (poses mixed, parts of them turned up or down), and how it moves - the
+/// eyes' flutter (rolled-up eyes), the jaw and tongue's sway, how hard a thrust kicks through it, blinks or not.</summary>
+// IDs go into presets and sync. Keep them stable when reordering or renaming the menu.
+internal sealed record ExprStyle(int Id, string Name, FaceDelta[] Face, float Flutter, float Sway, float Kick, bool Blinks, bool CapturedTongue, FacePreview? Preview = null);
 
+// Two poses per preview. Match up the bones once, including neutral targets for bones
+// only present in one pose. The render loop reuses the same output buffer as the other styles.
+internal enum FaceBeat { Smile, Laugh, Surprise, Slow, Flutter }
+internal enum FaceRegion { Eyes, Brows, Cheeks, Mouth, Tongue }
+internal sealed record FacePreview(FaceDelta[] Accent, FaceRegion[] Regions, FaceBeat Beat);
+
+/// <summary>The styles there are, and what goes by which one it is. Used by name alone (Globals.cs).</summary>
+internal static class ExpressionStyles {
     // (made when first wanted: the poses they mix are other files' statics - not to be read before they're set)
-    private static readonly Lazy<ExprStyle[]> Previews = new(MakePreviews);
-    private const int AhegaoStyle = 18;
-    private static ExprStyle[] ExprStyles => Previews.Value;
+    internal static readonly Lazy<ExprStyle[]> Previews = new(MakePreviews);
+    internal const int AhegaoStyle = 18;
+    internal static ExprStyle[] ExprStyles => Previews.Value;
     private static readonly Lazy<Dictionary<int, ExprStyle>> StyleIds = new(() => {
         var index = new Dictionary<int, ExprStyle>();
         foreach(var style in ExprStyles) index.Add(style.Id, style);
@@ -26,9 +33,34 @@ public sealed partial class Plugin {
     });
     internal static ExprStyle? ReactiveStyle(int id) =>
         id > 0 && StyleIds.Value.TryGetValue(id, out var style) ? style : null;
-    private int exprStyleIndex;
     private static string[]? exprStyleNames;
-    private static string[] ExprStyleNames => exprStyleNames ??= ["Automatic", .. Array.ConvertAll(ExprStyles, x => x.Name)];
+    internal static string[] ExprStyleNames => exprStyleNames ??= ["Automatic", .. Array.ConvertAll(ExprStyles, x => x.Name)];
+
+    internal static void PickFaceStyle(int id, ref int selected, ref bool tongue) {
+        selected = id;
+        if(id == AhegaoStyle) tongue = true;
+    }
+
+    // (the reactions on top of a style: these left to the style - its mouth, tongue, eyes and lids)
+    private static HashSet<string>? styleKept;
+    internal static HashSet<string> StyleKeptSet() {
+        var set = new HashSet<string>(MouthBoneSet());
+        foreach(var d in FaceAhegao) if(d.Bone.Contains("lip") || d.Bone.Contains("mab") || d.Bone.StartsWith("j_f_eye")) set.Add(d.Bone);
+        return set;
+    }
+
+    private static HashSet<string>? styleSkipMouth;
+    /// <summary>What the reactions leave alone over a style: its own bones (and the mouth's, when it's in use).</summary>
+    internal static HashSet<string> StyleSkip(HashSet<string>? mouth) {
+        styleKept ??= StyleKeptSet();
+        if(mouth == null) return styleKept;
+        if(styleSkipMouth == null) { styleSkipMouth = new HashSet<string>(styleKept); styleSkipMouth.UnionWith(mouth); }
+        return styleSkipMouth;
+    }
+}
+
+public sealed partial class Plugin {
+    private int exprStyleIndex;
 
     // ---------------------------------------------------------------- the demo (dev)
 
@@ -112,23 +144,6 @@ public sealed partial class Plugin {
     }
 
     // ---------------------------------------------------------------- the style, moving
-
-    // (the reactions on top of a style: these left to the style - its mouth, tongue, eyes and lids)
-    private static HashSet<string>? styleKept;
-    internal static HashSet<string> StyleKeptSet() {
-        var set = new HashSet<string>(MouthBoneSet());
-        foreach(var d in FaceAhegao) if(d.Bone.Contains("lip") || d.Bone.Contains("mab") || d.Bone.StartsWith("j_f_eye")) set.Add(d.Bone);
-        return set;
-    }
-
-    private static HashSet<string>? styleSkipMouth;
-    /// <summary>What the reactions leave alone over a style: its own bones (and the mouth's, when it's in use).</summary>
-    internal static HashSet<string> StyleSkip(HashSet<string>? mouth) {
-        styleKept ??= StyleKeptSet();
-        if(mouth == null) return styleKept;
-        if(styleSkipMouth == null) { styleSkipMouth = new HashSet<string>(styleKept); styleSkipMouth.UnionWith(mouth); }
-        return styleSkipMouth;
-    }
 
     private readonly Dictionary<nint, FaceDelta[]> styleNow = ByAddress.Map<FaceDelta[]>();
     private readonly Dictionary<nint, FaceDelta[]> styleNowMouth = ByAddress.Map<FaceDelta[]>();   // (a combined idle face's mouth: its own)
