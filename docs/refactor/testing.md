@@ -19,7 +19,7 @@ Start with [README.md](README.md). Timings and memory numbers: [performance.md](
 
 ## 1. The state in short
 
-- 67 offline suites. The 62 there were on `ee883714` all passed there, in a Debug build with 20 warnings. **Since then, up to `54003835`, the plugin was only compiled: the suites haven't been run, and `limits.txt` and `garbage.txt` not counted anew.** On a busy machine a time check can fail: `FilesAhead` did on `f3100855`, where the frame that asks first was held up 108 ms. Run the suites before you start.
+- 67 offline suites. The 62 there were on `ee883714` all passed there, in a Debug build with 20 warnings. **Since then, up to `e5fe500a`, the plugin was only compiled: the suites haven't been run, and `limits.txt` and `garbage.txt` not counted anew.** On a busy machine a time check can fail: `FilesAhead` did on `f3100855`, where the frame that asks first was held up 108 ms. Run the suites before you start.
 - `tests/Garbage/garbage.txt` says that 209 steps run. The suite only fails when fewer do, so write it again whenever you add one.
 - Five builds were checked in the game, by script: `b897906`, `46ca094`, `c4f2c2b`, `36fe582` and, only for slaps and a part of 3.6, `6aadc4c` (section 8). **Nothing after `6aadc4c` was, so nothing of 0.1.1933 either.**
 - No check with a second player, a real pair or an older version on the other side has been made.
@@ -181,7 +181,7 @@ What to do for each message: [porting.md, section 7](porting.md#7-what-will-fail
 | `FirstUse` | Built dll. The first save, the first sync file and the first phone after a load: the warm-up has done what would hold them up. Counts methods compiled, at most 20 each, and searches of the game's program; times are only printed. The first look put on an actor, through Dalamud's real gates: Dalamud's side is ready (at most 28, 40 and 3 methods in its three parts), no other plugin is asked for anything while loading, and the calls come in their order on the game's thread. What the other plugins do in them isn't seen here |
 | `Counts` | The stats' file loses no number |
 | `SyncMessages` | Long messages from the sync server, over a real web socket without a network |
-| `SupportLog` | Lines with names, codes, keys, paths and typed text fed through: none is in the files or the export. The lists of settings and command words against the source. By the source's text, that `OurText` isn't said of a name or an error's words. Sessions, limits, a process that is killed, a folder that can't be written; the watch's beginnings and ends. Prints what it costs (#115) |
+| `SupportLog` | Lines with names, codes, keys, paths and typed text fed through: none is in the files or the export. The list of settings against the source; the commands and spellings of `CommandTable`, and that the log takes only its first words. By the source's text, that `OurText` isn't said of a name or an error's words. Sessions, limits, a process that is killed, a folder that can't be written; the watch's beginnings and ends. Prints what it costs (#115) |
 
 ### Features
 
@@ -695,6 +695,13 @@ Offline only or by reading, but for what section 8 has under `c4f2c2b`, `36fe582
 - The windows (7.3b; `89c55d6b` to `6e061a76`, `54003835`): every window once at 100% and at 150%, dragged bigger, colours and icons as before; the Quick Bar; the phone's bars, lists and caption.
 - Undressing part by part (6.1f; `d4d4405d` to `c7b1df44`): a piece off by its mod's option and on again, twice; a group removed from the mod in between.
 - AltGr (`c71e4d32`): Ctrl and a letter as the stop key, then an @ typed with AltGr in the chat: the toys stay on.
+- Hands (4.5; `517dacdf` to `731ac0ed`): each way a hand starts and ends, both sides. A part, skin, a shaft, tail, ear and hair; hand in hand, parted by the key, the window and by walking off; a slap, slaps in a row, a slap with the other hand still holding; a hand DPS with fingers and with a stroke; hands at the breasts; led by the tail; a leash; an object leant on. A grab with one hand put aside comes back after it. Two hands on one part, one let go. Then everything let go of at once.
+- The same into GPose and out (`15ba2a02`, `f99dec1d`): the copy's fingers lie as yours did; moved there, yours are unchanged afterwards. An actor with hands of its own, and taken away while they hold.
+- Actors' settings (7.1b to 7.1d; `40c56632` to `bbed17ae`): two actors in GPose with different settings. On each one's DPS pages every list, slider, reset button and section's reset changes that actor alone, and you with nobody picked: also dangling parts, knots, Configure Holes, hand strokes. The search for changed settings. A preset saved and loaded for each. Out of GPose: yours are as before. A preset loaded by another plugin while an actor's page is open changes yours.
+- Your copy in GPose (`c66383ec`): follows a changed setting at once, a DPS's speed among them.
+- A liquid's spot (`639fae8e`): with an actor's page open, picked in the general settings: dots on your own copy, and yours is set. Picked on the actor's page: the actor's.
+- Commands (7.3c; `ee7879cc`): `/slappy`, `dps`, `toys`, `kiss`, `phone`, `leash`, `hold`, `sign` with a text, `cum`, a wrong word. `/slappy stop` with a hold, phone, prop, sign, face and loose limbs out: all gone, but for what is set to be kept.
+- The ears (U10; `04705c70` to `6787cb04`): a few drinks, the plugin's own sounds go dull and come back; the effect off, plugin off, logout, five reloads in between. The switch for the game's own sound is greyed out. Before that is switched on: the list in section 2.
 - **What came with 0.1.1933** (`cdcb813`, `0f41bd2`, `e700a23`). None of it was looked at on this build. The log after each:
   - **First: load, unload, load again,** also with a glass in the air at that moment: no error, nothing of ours left in the world.
   - A glass and a bottle thrown, left and right hand, on foot and sitting: the arm swings and lets go where the hand is, and the elbow doesn't jump. At a wall, off a table, kicked: it breaks or lies, nothing floats.
