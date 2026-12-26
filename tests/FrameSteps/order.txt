@@ -196,7 +196,7 @@ UiOn | sounds | soundPlayer.Tick
 UiOn | leash actors | UpdateLeashActors
 UiOn | render order | () => renderOrder.KeepRenderOrder(clock.Elapsed.TotalSeconds)
 UiOn | soft spacing profile | SoftProfileUpdate
-UiOn | held faces | ApplyFaces
+UiOn | held faces | () => heldFaces.Apply(phoneUp || faceCaptureWindow.IsOpen)
 UiOn | test copy kept | UpdateTestClone
 UiOn | actors kept | UpdateActors
 UiOn | phone crowd | FindCrowd

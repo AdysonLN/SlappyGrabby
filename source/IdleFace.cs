@@ -20,7 +20,7 @@ public sealed partial class Plugin {
         if(!config.Enabled || actor == 0) return null;
         (int Style, float Strength, bool Tongue, bool Drool, float Mouth, float Cheeks, int MouthStyle) face;
         if(SelfActor() is { } me && me.Address == actor) {
-            if(phoneUp && myFace != 0) return null;
+            if(phoneUp && heldFaces.Mine != 0) return null;
             if(FaceCapturing) return null;   // (the game's own face being written down: FaceCapture.cs)
             var c = mainConfig;
             face = (c.IdleFace, c.IdleFaceStrength, c.IdleFaceTongue, c.IdleFaceDrool,
@@ -64,7 +64,7 @@ public sealed partial class Plugin {
     // ---------------------------------------------------------------- sync
 
     private string IdleFaceState() {
-        if(phoneUp && myFace != 0) return string.Empty;
+        if(phoneUp && heldFaces.Mine != 0) return string.Empty;
         var s = mainConfig;
         var combined = CombinedMouth(s);
         var eyes = IdleLookFor(s.IdleFace) != null ? s.IdleFace : 0;

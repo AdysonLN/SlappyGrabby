@@ -67,7 +67,7 @@ public sealed partial class Plugin {
         void One(Action read) { try { read(); } catch(Exception ex) { Log.Warning($"[warm] a table left for later: {ex}"); } }
         One(() => TimelineKey(0));
         One(() => SweepTimelines());
-        One(() => Faces());
+        One(() => heldFaces.All());
         One(() => KeyJobs());
         One(LoadWearables);
         One(() => { if(mainConfig.Cages.Exists(c => c.On)) _ = invisibleModels.Value; });   // (the English names: read only for a cage)

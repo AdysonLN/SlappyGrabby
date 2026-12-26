@@ -131,7 +131,7 @@ public sealed partial class Plugin {
         phoneViewDistance = 1;
         phoneFrameRequest = null;
         mySign = 0;
-        myFace = 0;
+        heldFaces.Stop();
         phoneBackKept = phoneBackTurning = false;
         phoneCaption.Clear();
         EndPhoneShake();

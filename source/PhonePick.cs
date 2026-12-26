@@ -122,7 +122,7 @@ public sealed partial class Plugin {
         }
         // (your own pick: shown - not the sign's own face, nor a vanilla one)
         UnlinkPhoneFace();
-        StopFace();
+        heldFaces.Stop();
         phoneVanilla = false;
         Save();
     }

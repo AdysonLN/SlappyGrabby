@@ -249,7 +249,7 @@ public sealed partial class Plugin {
                 new("leash actors", UpdateLeashActors),
                 new("render order", () => renderOrder.KeepRenderOrder(clock.Elapsed.TotalSeconds)),
                 new("soft spacing profile", SoftProfileUpdate),
-                new("held faces", ApplyFaces),               // (the face poses held - yours and pairs')
+                new("held faces", () => heldFaces.Apply(phoneUp || faceCaptureWindow.IsOpen)),               // (the face poses held - yours and pairs')
                 new("test copy kept", UpdateTestClone),
                 new("actors kept", UpdateActors),
                 new("phone crowd", FindCrowd),

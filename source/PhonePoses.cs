@@ -51,7 +51,7 @@ public sealed partial class Plugin {
         EndSignDrag();
         mySign = 0;
         phoneSign = choice with { Kind = kind };
-        if(kind != Gesture.None && choice.Face) { StopFace(); phoneVanilla = false; }
+        if(kind != Gesture.None && choice.Face) { heldFaces.Stop(); phoneVanilla = false; }
     }
 
     /// <summary>The next / last hand sign there is for you (after the last: none, then round again).</summary>
@@ -94,7 +94,7 @@ public sealed partial class Plugin {
         }
         if(found == 0) { Say($"[Slappy & Grabby] no face called \"{name}\" - /slappy faces lists them."); return; }
         WearIdleFace(found);
-        if(phoneUp) { UnlinkPhoneFace(); StopFace(); phoneVanilla = false; }
+        if(phoneUp) { UnlinkPhoneFace(); heldFaces.Stop(); phoneVanilla = false; }
         Save();
         Say($"[Slappy & Grabby] face: {IdleLooks.Value[found].Style.Name}.");
     }
@@ -147,7 +147,7 @@ public sealed partial class Plugin {
             if(SignOptions(ref choice, moved)) ResetSignEdit(choice.Kind, phone: true);
             if(choice != was) {
                 phoneSign = choice;
-                if(choice.Face && !was.Face) { StopFace(); phoneVanilla = false; }
+                if(choice.Face && !was.Face) { heldFaces.Stop(); phoneVanilla = false; }
             }
             var actor = SelfActor()?.Address ?? 0;
             if(PickSignList(choice.Kind, kind => PhoneGesture(kind) && SignShown(kind) && SignAllowed(actor, kind)) is { } picked) {
@@ -187,25 +187,24 @@ public sealed partial class Plugin {
     private bool DrawPhoneFaceChoice() {
         if(ImGui.RadioButton("Expressions", !phoneVanilla)) {
             phoneVanilla = false;
-            StopFace();
+            heldFaces.Stop();
         }
         ImGui.SameLine();
         if(ImGui.RadioButton("Vanilla", phoneVanilla)) phoneVanilla = true;
         ImGui.Separator();
         if(!phoneVanilla) return false;
-        var faces = Faces();
-        if(ImGui.Button("Clear")) StopFace();
+        var faces = heldFaces.All();
+        if(ImGui.Button("Clear")) heldFaces.Stop();
         ImGui.SameLine();
-        ImGui.BeginDisabled(myFace == 0);
-        if(ImGui.Button("Replay")) myFacePlays++;
+        ImGui.BeginDisabled(heldFaces.Mine == 0);
+        if(ImGui.Button("Replay")) heldFaces.Wear(heldFaces.Mine);
         ImGui.EndDisabled();
         if(ImGui.BeginChild("##phoneVanilla", ImGui.GetContentRegionAvail())) {
             for(int i = 0; i < faces.Count; ++i) {
                 var (id, name) = faces[i];
-                if(!ImGui.Selectable($"{name}##vanilla{id}", id == myFace)) continue;
+                if(!ImGui.Selectable($"{name}##vanilla{id}", id == heldFaces.Mine)) continue;
                 UnlinkPhoneFace();
-                myFace = id;
-                myFacePlays++;
+                heldFaces.Wear(id);
             }
         }
         ImGui.EndChild();

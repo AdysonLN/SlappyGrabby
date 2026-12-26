@@ -293,7 +293,7 @@ public sealed partial class Plugin {
     }
 
     // (one of the game's own faces held for the phone: that's what's seen, not yours)
-    private bool QuickFaceHidden => phoneUp && myFace != 0;
+    private bool QuickFaceHidden => phoneUp && heldFaces.Mine != 0;
 
     private QuickAction QuickFace(int id, IdleLook look) {
         // (a favourite with the same expression in it: that's what's on, not this)

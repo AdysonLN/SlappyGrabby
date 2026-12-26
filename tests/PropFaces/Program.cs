@@ -242,9 +242,11 @@ internal static unsafe class Program {
         void Over(string what, bool mouth = false) => See($"over a DPS's face, {what}", Face(Ask("RpFaceOver|FaceOver", me, Headless.New("FaceMood", ("Mouth", mouth)))));
         Over("a sip");
         Over("something in the mouth", true);
-        (h["phoneUp"], h["myFace"]) = (true, 3);
+        h["phoneUp"] = true;
+        Headless.Set(h.Its("heldFaces"), "myFace", 3);
         Over("yours by the phone");
-        (h["phoneUp"], h["myFace"]) = (false, 0);
+        h["phoneUp"] = false;
+        Headless.Set(h.Its("heldFaces"), "myFace", 0);
         h["Enabled"] = false;
         Over("turned off");
         h["Enabled"] = true;

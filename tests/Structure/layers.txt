@@ -295,6 +295,7 @@
   HandSolve
   HandWay
   HandWayChoice
+  HeldFaces
   HeldPlayers
   HeldStandIns
   HoleFits
@@ -484,7 +485,6 @@
   ElbowHandle.cs
   EmoteRecord.cs
   ExpressionCapture.cs
-  Expressions.cs
   ExpressionStyles.cs
   FaceCapture.cs
   FacePose.cs

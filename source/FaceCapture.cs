@@ -69,7 +69,7 @@ public sealed partial class Plugin {
         if(faceCapture == null) return;
         if(SelfActor() is not { } me) return;
         var now = clock.Elapsed.TotalSeconds;
-        var timeline = ((GameCharacter*)me.Address)->Timeline.TimelineSequencer.TimelineIds[FaceSlot];
+        var timeline = ((GameCharacter*)me.Address)->Timeline.TimelineSequencer.TimelineIds[HeldFaces.FaceSlot];
         // (one of ours still on the face - a DPS's, or the idle face fading out: not the game's own, nothing taken)
         var ours = faceMoods.TryGetValue(me.Address, out var mood) && mood.Show > 0.001f;
         if(timeline != faceCaptureTimeline) {
@@ -128,8 +128,7 @@ public sealed partial class Plugin {
     }
 
     private void FaceCaptureBegin(ushort timeline, double now) {
-        Faces();
-        var name = faceIndex != null && faces != null && faceIndex.TryGetValue(timeline, out var at) ? faces[at].Name : string.Empty;
+        var name = heldFaces.IndexOf(timeline) is var at and >= 0 ? heldFaces.All()[at].Name : string.Empty;
         var key = Data.GetExcelSheet<Lumina.Excel.Sheets.ActionTimeline>().GetRowOrDefault(timeline) is { } row ? row.Key.ExtractText() : string.Empty;
         if(name.Length == 0) name = key.Length > 0 ? key : $"#{timeline}";
         faceCaptureName = name;
@@ -197,11 +196,10 @@ public sealed partial class Plugin {
 
     /// <summary>(The window) a face picked: played on you - the same one again, written down again.</summary>
     private void FaceCapturePick(int index) {
-        var list = Faces();
+        var list = heldFaces.All();
         if(index < 0 || index >= list.Count) return;
-        var again = myFace == list[index].Id;
-        myFace = list[index].Id;
-        myFacePlays++;
+        var again = heldFaces.Mine == list[index].Id;
+        heldFaces.Wear(list[index].Id);
         if(again) FaceCaptureEnd();   // (the slot keeps the same pose: begun anew next frame)
     }
 
@@ -213,13 +211,13 @@ public sealed partial class Plugin {
 
         public override void OnClose() {
             plugin.FaceCaptureStop();
-            if(!plugin.phoneUp) plugin.StopFace();   // (the face let go: the game's own back)
+            if(!plugin.phoneUp) plugin.heldFaces.Stop();   // (the face let go: the game's own back)
         }
 
         protected override void DrawBody() {
-            var list = plugin.Faces();
+            var list = plugin.heldFaces.All();
             if(list.Count == 0) { ImGui.TextColored(SettingsWindow.Muted, "No face poses found."); return; }
-            var at = plugin.myFace != 0 && plugin.faceIndex != null && plugin.faceIndex.TryGetValue(plugin.myFace, out var i) ? i : -1;
+            var at = plugin.heldFaces.IndexOf(plugin.heldFaces.Mine);
             ImGui.TextColored(SettingsWindow.Soft, at >= 0 ? $"{list[at].Name}  ({at + 1}/{list.Count})" : $"{list.Count} faces - pick one");
             if(ImGui.Button("<##fcback")) plugin.FaceCapturePick(at <= 0 ? list.Count - 1 : at - 1);
             ImGui.SameLine();
@@ -228,8 +226,8 @@ public sealed partial class Plugin {
             ImGui.SameLine();
             if(ImGui.Button(">##fcnext")) plugin.FaceCapturePick(at < 0 ? 0 : (at + 1) % list.Count);
             ImGui.SameLine();
-            ImGui.BeginDisabled(plugin.myFace == 0);
-            if(ImGui.Button("Off##fcoff")) plugin.StopFace();
+            ImGui.BeginDisabled(plugin.heldFaces.Mine == 0);
+            if(ImGui.Button("Off##fcoff")) plugin.heldFaces.Stop();
             ImGui.EndDisabled();
             ImGui.Separator();
             if(ImGui.BeginChild("##fclist", new Vector2(ImGui.GetFontSize() * 16f, ImGui.GetFontSize() * 22f), true)) {

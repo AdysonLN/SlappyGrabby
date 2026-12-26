@@ -1,8 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Numerics;
-using Dalamud.Bindings.ImGui;
-using Dalamud.Interface.Utility;
 using GameCharacter = FFXIVClientStructs.FFXIV.Client.Game.Character.Character;
 using GameObjectStruct = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
 
@@ -11,21 +8,32 @@ namespace GrabbySlappy;
 // Expressions from the phone: the game's own face poses (its "facial/pose/..." animations - what the expression emotes
 // play, as VFXEditor lists them), played straight on the character's face slot, here - no emote sent to the game. Held
 // while chosen (played again if something else takes the face). Pairs are sent which one; their plugin plays it on you.
-public sealed partial class Plugin {
-    private const int FaceSlot = 2;   // (the timeline sequencer's facial slot)
+internal sealed class HeldFaces(Scene scene, Dictionary<string, RemotePlayer> remotes) {
+    internal const int FaceSlot = 2;   // (the timeline sequencer's facial slot)
     private List<(ushort Id, string Name)>? faces;
     private Dictionary<ushort, int>? faceIndex;
     private ushort neutralFace;      // (the game's own straight face: what a pucker's taken off with, if clearing the slot doesn't)
     private readonly Dictionary<nint, int> faceResets = ByAddress.Map<int>();   // (a straight face put on to take a pucker off: frames till it's let go of itself)
     private ushort kissFace;         // (the pucker: the face pose the game's own kissing emote plays - worn while kissing, Kiss.cs; 0: not found)
-    internal ushort myFace;          // (0: none held)
+    private ushort myFace;
     private int myFacePlays;         // (+1 each "again" - pairs play it again too)
-    internal sealed class FaceHold { public ushort Id; public int Plays; public ushort Seen = ushort.MaxValue; }
+    private sealed class FaceHold { public ushort Id; public int Plays; public ushort Seen = ushort.MaxValue; }
     private readonly Dictionary<nint, FaceHold> faceHolds = ByAddress.Map<FaceHold>();
+
+    /// <summary>The one you hold. 0: none.</summary>
+    internal ushort Mine => myFace;
+
+    /// <summary>One of them held: played from its start, the same one again too.</summary>
+    internal void Wear(ushort id) {
+        myFace = id;
+        myFacePlays++;
+    }
+
+    internal void Stop() => myFace = 0;
 
     /// <summary>The game's face poses: each "facial/pose/..." animation, named after the emote that plays it if one
     /// does (an expression's name first), else after its own key.</summary>
-    private List<(ushort Id, string Name)> Faces() {
+    internal List<(ushort Id, string Name)> All() {
         if(faces != null) return faces;
         var list = new List<(ushort, string)>();
         var index = new Dictionary<ushort, int>();
@@ -72,43 +80,39 @@ public sealed partial class Plugin {
         return words.Length == 0 ? key : char.ToUpperInvariant(words[0]) + words[1..];
     }
 
-    private bool IsFace(ushort id) { Faces(); return faceIndex != null && faceIndex.ContainsKey(id); }
-
-    private void StopFace() {
-        if(myFace == 0) return;
-        myFace = 0;
-    }
+    /// <summary>Where one stands in the list. -1: none of them.</summary>
+    internal int IndexOf(ushort id) { All(); return faceIndex!.TryGetValue(id, out var at) ? at : -1; }
 
     /// <summary>Added to your state: the face pose you're holding (and how many times it's been started).</summary>
-    private string FaceState() => myFace == 0 || !phoneUp ? string.Empty : $",\"fx\":[{myFace},{myFacePlays}]";
+    internal string State(bool phoneUp) => myFace == 0 || !phoneUp ? string.Empty : $",\"fx\":[{myFace},{myFacePlays}]";
 
-    private void ReceiveFace(RemotePlayer remote, System.Text.Json.JsonElement d) {
+    internal void Receive(RemotePlayer remote, System.Text.Json.JsonElement d) {
         remote.Face = 0;
         if(!d.TryGetProperty("fx", out var a) || a.ValueKind != System.Text.Json.JsonValueKind.Array || a.GetArrayLength() < 2) return;
-        if(!a[0].NumInt32(out var id) || id <= 0 || id > ushort.MaxValue || !IsFace((ushort)id)) return;   // (only a face pose - nothing else played on them)
+        if(!a[0].NumInt32(out var id) || id <= 0 || id > ushort.MaxValue || IndexOf((ushort)id) < 0) return;   // (only a face pose - nothing else played on them)
         remote.Face = (ushort)id;
         remote.FacePlays = a[1].NumInt32(out var plays) ? plays : 0;
     }
 
     /// <summary>Every frame (the game's thread): the face poses held - yours and pairs'. Played again if the face was
     /// taken over since (an emote, talking); let go of: the face put back to the game.</summary>
-    private unsafe void ApplyFaces() {
+    /// <param name="mine">Yours is worn: the phone's up, or the window that writes faces down is open (FaceCapture.cs).</param>
+    internal unsafe void Apply(bool mine) {
         var wanted = new Dictionary<nint, (ushort Id, int Plays)>();
-        // (the phone up - or the face capture window open, FaceCapture.cs)
-        if(SelfActor() is { } self && (phoneUp || faceCaptureWindow.IsOpen) && myFace != 0) wanted[self.Address] = (myFace, myFacePlays);
+        if(SelfActor() is { } self && mine && myFace != 0) wanted[self.Address] = (myFace, myFacePlays);
         foreach(var remote in remotes.Values)
-            if(remote.Owner != 0 && remote.PhoneUp && remote.Face != 0 && ObjectAlive(remote.Owner)) wanted[remote.Owner] = (remote.Face, remote.FacePlays);
+            if(remote.Owner != 0 && remote.PhoneUp && remote.Face != 0 && Presence.Has(remote.Owner)) wanted[remote.Owner] = (remote.Face, remote.FacePlays);
         // (kissing: puckered up - unless a face of their own is held)
         if(kissFace != 0)
             foreach(var k in scene.Kisses) {
-                if(!wanted.ContainsKey(k.Kisser) && ObjectAlive(k.Kisser)) wanted[k.Kisser] = (kissFace, 0);
+                if(!wanted.ContainsKey(k.Kisser) && Presence.Has(k.Kisser)) wanted[k.Kisser] = (kissFace, 0);
                 // (mouth to mouth: the one who's kissed puckers up too)
-                if(k.Vertex == KissLipsVertex && !wanted.ContainsKey(k.Target) && ObjectAlive(k.Target)) wanted[k.Target] = (kissFace, 0);
+                if(k.Vertex == KissLink.Lips && !wanted.ContainsKey(k.Target) && Presence.Has(k.Target)) wanted[k.Target] = (kissFace, 0);
             }
         foreach(var who in new List<nint>(faceHolds.Keys)) {
             if(wanted.ContainsKey(who)) continue;
             // (let go: the face slot cleared - the game's own face back)
-            if(ObjectAlive(who) && ((GameObjectStruct*)who)->ObjectKind == FFXIVClientStructs.FFXIV.Client.Game.Object.ObjectKind.Pc) {
+            if(Presence.Has(who) && ((GameObjectStruct*)who)->ObjectKind == FFXIVClientStructs.FFXIV.Client.Game.Object.ObjectKind.Pc) {
                 var seq = &((GameCharacter*)who)->Timeline.TimelineSequencer;
                 var hold = faceHolds[who];
                 // (still ours on the face - not taken over since: the face slot stopped, the game's own face back)
@@ -133,7 +137,7 @@ public sealed partial class Plugin {
         // (straight faces put on to take a pucker off: let go of after half a second - the game's own face back)
         if(faceResets.Count > 0)
             foreach(var who in new List<nint>(faceResets.Keys)) {
-                if(wanted.ContainsKey(who) || !ObjectAlive(who)) { faceResets.Remove(who); continue; }
+                if(wanted.ContainsKey(who) || !Presence.Has(who)) { faceResets.Remove(who); continue; }
                 var left = faceResets[who] - 1;
                 if(left > 0) { faceResets[who] = left; continue; }
                 faceResets.Remove(who);
@@ -158,11 +162,11 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(Turned off, unloading) every face pose held, the pucker and the straight face after it: let go of now.</summary>
-    private unsafe void ReleaseFaces() {
+    internal unsafe void Release() {
         var held = new HashSet<nint>(faceHolds.Keys);
         held.UnionWith(faceResets.Keys);
         foreach(var who in held) {
-            if(!ObjectAlive(who) || ((GameObjectStruct*)who)->ObjectKind != FFXIVClientStructs.FFXIV.Client.Game.Object.ObjectKind.Pc) continue;
+            if(!Presence.Has(who) || ((GameObjectStruct*)who)->ObjectKind != FFXIVClientStructs.FFXIV.Client.Game.Object.ObjectKind.Pc) continue;
             var seq = &((GameCharacter*)who)->Timeline.TimelineSequencer;
             var ids = seq->TimelineIds;
             var now = ids[FaceSlot];

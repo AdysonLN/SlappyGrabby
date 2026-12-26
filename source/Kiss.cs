@@ -311,7 +311,7 @@ public sealed partial class Plugin {
         }
         if(kissMine is { } gone && !ObjectAlive(gone.Actor)) kissMine = null;
         if(kissMine is { } asleep && (PassedOut.Is(asleep.Actor) || PassedOut.Is(self.Address))) EndKissFromUi();   // (passed out: nobody's kissed)
-        if(faces == null && (kissMode || scene.Kisses.Count > 0)) Faces();   // (the pucker: looked up once - Expressions.cs)
+        if(kissMode || scene.Kisses.Count > 0) heldFaces.All();   // (the pucker: looked up once - Expressions.cs)
         List<KissLink>? all = null;
         var mine = MyIdent();
         var asking = string.Empty;

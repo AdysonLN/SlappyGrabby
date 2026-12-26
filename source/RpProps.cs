@@ -513,7 +513,7 @@ public sealed partial class Plugin {
 
     /// <summary>Their face is somebody else's to say: a face picked for a phone, one that's captured or shown as an example.</summary>
     private bool RpFaceElsewhere(nint who) => !config.Enabled || who == exprDemoActor ||
-        (SelfActor()?.Address == who ? phoneUp && myFace != 0 || FaceCapturing : RemoteFor(who) is { PhoneUp: true } remote && remote.Face != 0);
+        (SelfActor()?.Address == who ? phoneUp && heldFaces.Mine != 0 || FaceCapturing : RemoteFor(who) is { PhoneUp: true } remote && remote.Face != 0);
 
     /// <summary>What a swallow asks, and how the neck is written: as the mouth is.</summary>
     private unsafe PropThroats.Others RpThroatOthers => new(openMouths.ThroatBusy, FarFromCamera, PosedBones.PutBack, PosedBones.Write);
