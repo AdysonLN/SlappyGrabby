@@ -179,7 +179,7 @@ All three only work where `TuningAllowed()` says so.
 
 `WarmUp` (`Warm.cs`) runs on quiet threads as the plugin loads. Our part of the frame waits for it, 20 s at most.
 
-- It compiles every method of the plugin. That runs nothing.
+- It compiles every method of the plugin, and what generic types it uses need, also those made with plain numbers and addresses only (`cf64ca6`). That runs nothing.
 - `WarmTables` really runs its entries: the game's tables that are gone through whole, and `FindCameraSweep` (`PhoneCollision.cs`, `2f16f9b`), which searches the game's program for the camera's collision. Each is guarded alone. One that fails is left for its first use, but `FindCameraSweep` catches its own error, logs a warning and isn't tried again until the next load.
 - `WarmSaving` (`f3fb6c8`) makes the settings' and the sync file's text once and throws it away.
 - `WarmGates` (`3d3457c`) calls each set of types that putting a look on an actor needs, on the name `GrabbySlappy.Warm` with ourselves behind it. Dalamud makes a call to another plugin anew for each set of types, the first time it is called with them. No other plugin is asked for anything: Penumbra, Glamourer and Customize+ are called on the game's thread only, and what they compile in their first call stays there. If you change the types of a call in `UpdateActorLook` or add one, change `CallOurselves` too. The calls for a clone of you (`LookOfYou`) aren't in it.

@@ -1,6 +1,6 @@
 # Testing
 
-Describes `main` at `292983a`. Where this page and the code differ, the code is right.
+Describes `main` at `de17f87`. Where this page and the code differ, the code is right.
 
 Start with [README.md](README.md). Timings and memory numbers: [performance.md](performance.md). What to do when a suite fails after a change: [porting.md, section 7](porting.md#7-what-will-fail-a-suite-and-what-to-do).
 
@@ -19,7 +19,7 @@ Start with [README.md](README.md). Timings and memory numbers: [performance.md](
 
 ## 1. The state in short
 
-- 41 offline suites. All pass on `292983a`, in a Debug build with 14 warnings. Run the suites before you start.
+- 42 offline suites. All pass on `de17f87`, in a Debug build with 14 warnings. Run the suites before you start.
 - `tests/Garbage/garbage.txt` says that 195 steps run (`ce84dee`). The suite only fails when fewer do, so write it again whenever you add one.
 - Five builds were checked in the game, by script: `b897906`, `46ca094`, `c4f2c2b`, `36fe582` and, only for slaps and a part of 3.6, `6aadc4c` (section 8). **Nothing after `6aadc4c` was.**
 - No check with a second player, a real pair or an older version on the other side has been made.
@@ -189,6 +189,7 @@ What to do for each message: [porting.md, section 7](porting.md#7-what-will-fail
 | `Fluids` | Built dll. Floods, sweeping, reading sounds, when our output moves to another device, a stand-in's own model, log lines, and what the built plugin puts first in an export of the support log |
 | `Ice` | A glass's ice (`IceInGlass`): nothing worked out until it is asked for, not settled in the frame, hidden until it is, then lying and moving as if it had been; taken out and back in, a glass turned over, one without ice, unloading. On a made-up glass. How it looks isn't in it |
 | `LeanPreview` | Built dll, on a made-up body and made-up looks. The preview of a hand on an object: arms with nothing to do aren't posed, one on its way down or just put on something is; an arm tried up to a cost; when a look or a spot counts as the same; one hand a frame, the easier one shown, planned anew when you, the mouse or the spot move and hardly at all when nothing does; looked away between the two hands. `-- plans <dll>` prints every plan and the times, to hold two builds against each other. How much a look wavers in the game, clicks and sliding aren't in it |
+| `PropTake` | Built dll, on a made-up body and made-up models. A prop taken in hand: a model's bones found by number, also with two models by turns, without strings made for it; the way round a hand has a thing the same as with every way worked out to its end, 300 made-up holds; the warm-up has tables of plain numbers; 13 takes one after another end in the hand with their model, no frame leaving over 200 KB behind. It holds no times: `-- times <dll>` prints each take's slow frames with what was compiled in them, to hold two builds against each other. It finds `RpKnowBones`, `RpRollFor`, `RpGripped`, `RpHow`, `WarmMethods` and `HandPlaceArm.Try` by name |
 | `AnimPace` | An animation's own speed beside another plugin's |
 | `AnimStatus` | What "Right Now" says of a partner animation |
 | `ToyStrokes` | A stroker's strokes |
@@ -413,8 +414,11 @@ Offline only or by reading, but for what section 8 has under `c4f2c2b`, `36fe582
   - Both hands stroking, and one fingering: the same.
   - Letting go of everything, and the DPS ended: the hand lets go.
   - An actor's hand stroking, in GPose and outside with **Actor Hands** on: its other hand grabs and lets go, **Actor Hands** off. The stroking hand never jumps.
-- A glass's ice (`bbafef2`):
-  - **First: the scene with the long frames again,** `/slappy perf` on: a cigarette and a highball, then cup, mug, rose, cup, mug, rose. No frame with `rp props: pose` over about 3 ms as a mug or the highball is taken.
+- Taking a prop (`76ea337`, `cf64ca6`):
+  - **First: the scene with the long frames again,** `/slappy perf` on, 2.5 s apart: a cigarette, then highball, cup, mug, rose, cup, mug, rose, highball, mug, and a lighter. The worst frame of `rp props: pose` in each take: about 3 ms at most (on `7a50d83` 4.4 to 7.6). The first highball after a load by itself, with its compiling (13.1 ms, 7.6 of it).
+  - By eye: each is in the hand as before, the same way round, and nothing jumps as one model takes over from the other.
+  - The line `[warm] N methods in M ms` after a load, beside the build before: some more methods, about the same time.
+- A glass's ice (`bbafef2`). On `7a50d83`, by script: the first highball after a load was there one frame before its ice, the second had it at once, and a mug had none until asked:
   - A highball, a rocks glass and an iced coffee taken in the hand: the ice is there with the glass, lying as before, none popping in or jumping. Turned over, refilled, ice off and on. Switched on for the first time in a glass already held: how long until it shows.
   - A mug: no marshmallows until they are asked for. Then they float on the drink at once, in a full one and in an empty one being filled. A pair's glass with ice.
 - The hand preview on objects (`f7cfba5`, `8e5f41e`), grab key held, no prop out, `/slappy perf` on, beside `6aadc4c`:
