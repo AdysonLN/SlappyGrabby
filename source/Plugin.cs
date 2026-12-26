@@ -341,7 +341,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         standIns = new StandIns(standInLooks, ownObjects, who => propsFrame!.Room.None(who), companions.Unparent, Who);
         var looks = new LooseLooks(mainConfig, filesAhead, propPack, standInLooks);
         looseModels = new LooseModels(ownObjects, () => clock.Elapsed.TotalSeconds, () => renderFrame,
-            new(looks.LooseZone, looks.LooseMay, looks.LooseReady, looks.LooseDoubt, looks.LooseFilesGone, looks.LooseGiven, propPack.Has, (owner, slot) => standIns.Of(owner, slot) != 0, drinkColour.Arrived, looks.LooseBack, () => propBench!.Testing, LooseLooks.LooseWrong,
+            new(looks.LooseZone, looks.LooseMay, looks.LooseReady, looks.LooseDoubt, looks.LooseFilesGone, looks.LooseGiven, propPack.Has, (owner, slot) => standIns.Of(owner, slot) != 0, drinkColour.Arrived, looks.LooseBack, () => props.Tests() > 0, LooseLooks.LooseWrong,
                 model => plainModels!.RpBakeLoaded(model), model => plainModels!.Released(model), (look, why) => plainModels!.RpBakeFails(look, why)));
         propModels = new PropModels(mainConfig, ownObjects, looseModels, looks, standIns);
         strings = new Strings(mainConfig, whose, holeSpots, measuredTips, fluidLooks, puddles, PenisTipWorld, TipSettingsOf, StandInFor);

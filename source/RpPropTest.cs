@@ -18,8 +18,6 @@ internal sealed partial class PropBench(Settings config, Props props, PropPack p
     private readonly Queue<string> rpTestNext = new();
     private Vector3 rpTestAt; private float rpTestWide; private int rpTestN, rpTestHad, rpTestMany, rpTestOut, rpTestSlotNext; private double rpTestSlow;
 
-    internal bool Testing => rpTestN > 0;
-
     internal void RpPropTest(string arg) {
         arg = arg.Trim();
         if(arg.Equals("clear", StringComparison.OrdinalIgnoreCase) || arg.Equals("off", StringComparison.OrdinalIgnoreCase) || arg == "0") {
@@ -82,7 +80,13 @@ internal sealed partial class PropBench(Settings config, Props props, PropPack p
     /// <summary>(Every frame) the next few.</summary>
     internal void UpdateRpTest() {
         // (people come in: room made for them, before the game's list is full)
-        if(ownObjects.SkeletonsNow > OwnObjects.SkeletonsShed && rpTestN > 0) { var go = props.All.Where(i => i.Test).Take(ownObjects.SkeletonsNow - OwnObjects.SkeletonsFull).Select(i => i.P.Id).ToArray(); foreach(var id in go) props.Remove(id); if(go.Length > 0) { rpTestNext.Clear(); ownObjects.LooseShed(); Say($"[Slappy & Grabby] {go.Length} test props taken away: the game needs the room."); } }
+        if(ownObjects.SkeletonsNow > OwnObjects.SkeletonsShed && props.Tests() > 0) {
+            var go = props.All.Where(i => i.Test).Take(ownObjects.SkeletonsNow - OwnObjects.SkeletonsFull).Select(i => i.P.Id).ToArray();
+            foreach(var id in go) props.Remove(id);
+            rpTestNext.Clear();
+            ownObjects.LooseShed();
+            Say($"[Slappy & Grabby] {go.Length} test props taken away: the game needs the room.");
+        }
         if(rpTestNext.Count == 0) return;
         if(SelfActor() is not { } me || !config.Enabled) { rpTestNext.Clear(); return; }
         // (the game takes no more of them; or it's on its knees)

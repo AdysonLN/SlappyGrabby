@@ -69,6 +69,7 @@ internal static unsafe class Program {
         ArmRates();
         SharedRoom();
         OffersGone();
+        TestPropsGone();
         typeof(Program).GetMethod(nameof(DyeRows), Headless.Any)!.MakeGenericMethod(Headless.Dll.GetType("SlappyProps.PropRig", true)!).Invoke(null, null);
         // (the one failure is made)
         foreach(var e in h.Errors.Where(e => e.Contains("props]") && !e.Contains("one's put away"))) Check(false, e[..Math.Min(e.Length, 1500)]);
@@ -689,6 +690,20 @@ internal static unsafe class Program {
         Check(exchanges.Count == 1 && exchanges[left] is { } one && Of(one, "Answered") is true && Of(one, "Lips") is true && Of(one, "Visible") is float visible && visible > 0, "offers, only the other glass stays");
         Clear();
         Check(exchanges.Count == 0, "offers, all gone without another frame");
+    }
+
+    private static void TestPropsGone() {
+        var tested = (Func<bool>)h.Get("looseModels.<looks>P.Tested")!;
+        Do("propBench.RpPropTest", "1 basketball");
+        Do("propBench.UpdateRpTest");
+        Check(h.Get("propBench.rpTestOut") is 1 && !tested(), "prop test, no floor found, no need to count skeletons every tick");
+        Check(Take(me, -1, "rp_wine", test: true) != null && tested(), "prop test, count every tick while one is out");
+        Do("propBench.RpPropTest", "clear");
+        Check(!tested(), "prop test, cleared");
+        Check(Take(me, 0, "rp_wine", test: true) != null && tested(), "prop test, one taken in hand");
+        Do("propsFrame.Room.Step");
+        Check(!tested() && Items.Length == 1, "prop test, the one picked up is an ordinary prop now");
+        Clear();
     }
 
     // (the table is a span, so the call needs a delegate with the plugin's own rig type)
