@@ -516,7 +516,7 @@ public sealed partial class Plugin {
         selfieAiming = selfieAimReturning = false;
         selfieAimYaw = selfieAimPitch = 0;
         var camera = (FFXIVClientStructs.FFXIV.Client.Game.Camera*)selfieLimitCamera;   // (the one it was held on, in front now or not)
-        if(camera == null) return;
+        if(!IsOne(selfieLimitCamera)) return;   // (the game hasn't got it any more: left alone)
         if(camera->DirVMin == -selfieUpSet) camera->DirVMin = selfieVMinWas;
         if(camera->DirVMax == selfieDownSet) camera->DirVMax = selfieVMaxWas;
         if(camera->DirVMin <= camera->DirVMax) camera->DirV = Math.Clamp(camera->DirV, camera->DirVMin, camera->DirVMax);

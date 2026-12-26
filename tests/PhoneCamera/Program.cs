@@ -5,6 +5,8 @@ using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using Camera = FFXIVClientStructs.FFXIV.Client.Game.Camera;
+using CameraManager = FFXIVClientStructs.FFXIV.Client.Game.Control.CameraManager;
+using Control = FFXIVClientStructs.FFXIV.Client.Game.Control.Control;
 
 namespace GrabbySlappy.Tests;
 
@@ -25,6 +27,9 @@ internal static unsafe class Program {
         internal void Set(string field, object value) => Headless.Set(it, field, value);
     }
 
+    private static void Cameras() => Headless.Asked(typeof(Control), "Instance", (nint)NativeMemory.AllocZeroed((nuint)sizeof(Control)));
+    private static int made;
+    /// <summary>One of the game's cameras (it has the last few made here).</summary>
     private static Camera* NewCamera() {
         var camera = (Camera*)NativeMemory.AllocZeroed((nuint)sizeof(Camera) + 0x100);
         (camera->MinDistance, camera->MaxDistance, camera->Distance, camera->InterpDistance) = (1.5f, 20, 6, 6);
@@ -32,7 +37,11 @@ internal static unsafe class Program {
         (camera->DirH, camera->DirV, camera->DirVMin, camera->DirVMax) = (.7f, -.2f, -1.4f, .7f);
         *(int*)&camera->ZoomMode = 1;
         for(var i = 0; i < 4; i++) Fov(camera, i) = new[] { .78f, .69f, .8f, .05f }[i];
+        CameraManager.Instance()->Cameras[made++ % CameraManager.Instance()->Cameras.Length] = camera;
         return camera;
+    }
+    private static void Gone(Camera* camera) {
+        foreach(ref var one in CameraManager.Instance()->Cameras) if(one.Value == camera) one = null;
     }
     private static ref float Fov(Camera* camera, int which) => ref *(float*)((byte*)camera + 0x130 + which * 4);
     private static string Said(Camera* c) => FormattableString.Invariant(
@@ -61,6 +70,7 @@ internal static unsafe class Program {
     private static int Main(string[] args) {
         Headless.Load(args.FirstOrDefault() ?? Path.Combine(Headless.Meta("Here"), "..", "..", "source", "bin", "Debug", "GrabbySlappy.dll"));
         var plugin = Headless.Start();
+        Cameras();   // (after it: starting answers for the game itself)
 
         Case("the camera held: as far out and as wide as the phone says, level, and what was before comes back", wrong => {
             var (camera, hold) = ((nint)NewCamera(), new Hold());
@@ -146,6 +156,36 @@ internal static unsafe class Program {
             Is(wrong, "the other", Said(other), its);
         });
 
+        Case("a camera the game hasn't got any more isn't written to, and the next one's held as ever", wrong => {
+            Camera* c = NewCamera(), other = NewCamera();
+            var its = Said(other);
+            var hold = new Hold();
+            hold.At(c, .6f, 1.1f);
+            Gone(c);
+            var left = Said(c);
+            hold.At(other, .6f, 1.1f);
+            Is(wrong, "the one that's gone", Said(c), left);
+            hold.It.Do("LetGo");
+            Is(wrong, "the next one", Said(other), its);
+            hold.At(other, .6f, 1.1f);
+            Gone(other);
+            left = Said(other);
+            hold.It.Do("LetGo");
+            Is(wrong, "gone while held", Said(other), left);
+            Is(wrong, "still held", hold.Held, false);
+        });
+
+        Case("no field of view where it was: only the distance is held, and put back", wrong => {
+            var c = NewCamera();
+            Fov(c, 1) = 50;
+            var before = Said(c);
+            var hold = new Hold();
+            hold.At(c, .6f, 1.1f);
+            Is(wrong, "held", Said(c), "0.6 0.6 0.6 0.6 tilt 0 way 0.7 -0.2 mode 1 fov 0.78 50 0.8 0.05");
+            hold.It.Do("LetGo");
+            Is(wrong, "after", Said(c), before);
+        });
+
         Case("the phone's camera let go of: the game's look-at height back, once", wrong => {
             var c = NewCamera();
             ref var lift = ref *(float*)((byte*)c + 0x234);
@@ -159,6 +199,10 @@ internal static unsafe class Program {
             lift = .9f;
             phone.Do("Release");
             Is(wrong, "let go again", lift, .9f);
+            phone.Set("liftWas", .4f);
+            Gone(c);
+            phone.Do("Release");
+            Is(wrong, "a camera that's gone", lift, .9f);
         });
 
         const uint move = 0x0200, down = 0x0204, up = 0x0205, twice = 0x0206, wheel = 0x020A;

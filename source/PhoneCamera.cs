@@ -129,7 +129,7 @@ internal sealed class PhoneCamera(Settings config, Func<Vector3, Vector3?> held,
     /// <summary>The phone camera's down: the game's look-at height as it was (it eases back to it).</summary>
     private unsafe void RestoreLookAtLift() {
         if(float.IsNaN(liftWas)) return;
-        var set = LookAtLift(liftCamera, LookAtLiftOffset);
+        var set = IsOne(liftCamera) ? LookAtLift(liftCamera, LookAtLiftOffset) : null;   // (one the game hasn't got any more: left alone)
         if(set != null && float.IsFinite(*set) && MathF.Abs(*set) <= 20f) *set = liftWas;
         liftWas = float.NaN;
     }

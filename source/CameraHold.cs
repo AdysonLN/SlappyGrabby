@@ -12,6 +12,7 @@ internal sealed unsafe class CameraHold(Action first) {
     private float minSet, maxSet;
     // the phone's zoom is its own field of view, the game's put back after
     private float fovWas, fovMinWas, fovMaxWas, fovAddedWas, fovSet = float.NaN;
+    private bool fovThere, fovSaid;       // (not there: only its distance is held)
 
     internal bool Held => held != null;
 
@@ -28,6 +29,11 @@ internal sealed unsafe class CameraHold(Action first) {
             wasFirstPerson = *(int*)&camera->ZoomMode == 0;
             fovWas = CamFov(camera, 0); fovMinWas = CamFov(camera, 1); fovMaxWas = CamFov(camera, 2); fovAddedWas = CamFov(camera, 3);
             held = camera;
+            fovThere = FovThere(camera);
+            if(!fovThere && !fovSaid) {
+                fovSaid = true;
+                Log.Warning($"[phone] the camera's field of view isn't where it was ({fovWas}, {fovMinWas} to {fovMaxWas}): left alone, the phone can't zoom");
+            }
         } else {
             // (something else changed them meanwhile - a camera plugin's profile (Cammy's), the game's own setting:
             // that's what's put back after, not what it was when the phone came out)
@@ -47,7 +53,7 @@ internal sealed unsafe class CameraHold(Action first) {
     /// <summary>Every frame, after <see cref="At"/>: how wide it sees.</summary>
     internal void Zoom(float fov) {
         var camera = held;
-        if(camera == null) return;
+        if(camera == null || !fovThere) return;
         if(float.IsFinite(fovSet) && CamFov(camera, 1) != fovSet) fovMinWas = CamFov(camera, 1);   // (a camera profile changed it meanwhile)
         if(float.IsFinite(fovSet) && CamFov(camera, 2) != fovSet) fovMaxWas = CamFov(camera, 2);
         CamFov(camera, 1) = CamFov(camera, 2) = CamFov(camera, 0) = fov;
@@ -60,6 +66,7 @@ internal sealed unsafe class CameraHold(Action first) {
         var camera = held;
         if(camera == null) return;
         held = null;
+        if(!IsOne((nint)camera)) { fovSet = float.NaN; return; }   // (one the game hasn't got any more: left alone)
         // (put back only what's still ours - changed by something else since (a camera profile), it's left as that is)
         if(camera->MinDistance == minSet) camera->MinDistance = minWas;
         if(camera->MaxDistance == maxSet) camera->MaxDistance = maxWas;
