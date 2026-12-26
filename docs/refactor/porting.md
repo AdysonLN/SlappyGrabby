@@ -481,7 +481,7 @@ Never regenerate `tests/Contracts/reference/1163ef5` or `03bfa75` from today's b
    | `UiTurnOff`, `UiOff` | As the plugin is turned off; while it is off |
    | `UiOn`, `UiLast` | While it is on; last |
 
-2. `new("name", Run, WhatToCleanUp)`. The name goes into the crash note: fixed text, 47 bytes at most, never a character's name. `FrameSteps` allows 210 steps in all lists together, and **all 210 are used**. The crash note has room for 240 names, and 30 are kept for other work. So call your part from a step that belongs to it, or raise `CrashNote.MostNames` in a commit of its own.
+2. `new("name", Run, WhatToCleanUp)`. The name goes into the crash note: fixed text, 47 bytes at most, never a character's name. `FrameSteps` allows 250 steps in all lists together, and 210 are used. The crash note has room for 280 names, and 30 are kept for other work. When they run out, call your part from a step that belongs to it, or raise `CrashNote.MostNames` in a commit of its own.
 3. Give a clean-up when something later in the frame reads what your step fills. Otherwise it reads the last frame's.
 4. Fixed places: `soft spacing off` is last in `Bones`, `deleting objects` last in `Drawn`.
 5. `tests/FrameSteps -- write`, then look at the diff of `order.txt`: one line. In `Tick`, `Skins`, `Bones`, `Drawn`, `UiFirst` or `UiOn` also `tests/Garbage -- write`: it counts how many steps ran.

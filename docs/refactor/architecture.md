@@ -312,7 +312,7 @@ It keeps a small memory-mapped file, `crash_note_<pid>.bin`, in the plugin's fol
 | `Object(what)` | Making or deleting an object |
 | `Drawing(unproven)` | The drawing gate's mark |
 
-It holds feature names only, never a character's name, and nothing is sent. At most 240 names, for steps, sections and object work together. The frame's steps may use 210 of them (`FrameSteps` checks it) and use all 210 now. It also holds the name of the session's support log file (`LogIs`, `aa62b09`), and the line at the next start says it. The bone phase only ends on a normal return, so a crash within the game's original is noted too. What it says shows what was running, not what the cause was.
+It holds feature names only, never a character's name, and nothing is sent. At most 280 names, for steps, sections and object work together. The frame's steps may use 250 of them (`FrameSteps` checks it) and use 210 now. It also holds the name of the session's support log file (`LogIs`, `aa62b09`), and the line at the next start says it. The bone phase only ends on a normal return, so a crash within the game's original is noted too. What it says shows what was running, not what the cause was.
 
 ### 5.7 The drawing gate
 

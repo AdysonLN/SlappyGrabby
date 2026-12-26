@@ -29,7 +29,7 @@ internal sealed class CrashNote : IDisposable {
     internal const int Layout = 1;
     internal const int MagicAt = 0, LayoutAt = 4, CleanAt = 8, BeatAt = 16, VersionAt = 24, PhasesAt = 48, SectionAt = 64, ObjectAt = 68, ObjectTimeAt = 72, DrawingAt = 80, LogAt = 84, NamesAt = 128;
     private const int VersionSize = 24, LogSize = 44, NameSize = 48;
-    internal const int MostNames = 240;       // (steps, sections and object work together; past it: written without a name)
+    internal const int MostNames = 280;       // (steps, sections and object work together; past it: written without a name)
     internal const int Size = NamesAt + MostNames * NameSize;
     private const int NoStep = -1;            // (in a phase, no step named)
     private const string Files = "crash_note_";
