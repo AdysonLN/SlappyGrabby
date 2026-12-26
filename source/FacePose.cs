@@ -47,8 +47,11 @@ internal sealed class FacePoseExport(Settings settings, Action save, Func<string
     internal void Show(bool on) => Open = on;
     internal void Hold(int frame) => Frame = frame;
 
-    /// <summary>(The Face window, each frame it's open) the face as it's set now: another one's frames let go of. How many there are.</summary>
-    internal int Watch() {
+    /// <summary>How many there are.</summary>
+    internal int Frames { get { lock(gate) return frames.Count; } }
+
+    /// <summary>(The Face window, each frame it's open) the face as it's set now: another one's frames let go of.</summary>
+    internal void Watch() {
         var c = settings;
         var set = FormattableString.Invariant($"{You:X} {c.IdleFace} {(c.IdleFaceCombine ? c.IdleFaceMouth : -1)} {c.IdleFaceStrength} {(c.IdleFaceLinked ? -1 : c.IdleMouthStrength)} {(c.IdleFaceLinked ? -1 : c.IdleCheekStrength)} {c.IdleFaceTongue} {c.IdleFaceTongueLift} {c.IdleFaceTongueSide}");
         if(renderFrame - seen > 10) Open = false;   // (shut meanwhile)
@@ -63,7 +66,6 @@ internal sealed class FacePoseExport(Settings settings, Action save, Func<string
                 most = (int)(Math.Clamp(round, 3, 9) / Every);
                 Frame = 0;
             }
-            return frames.Count;
         }
     }
 
