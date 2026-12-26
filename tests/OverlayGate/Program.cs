@@ -179,7 +179,7 @@ internal static partial class Program {
         var start = Read("Plugin.cs");
         Check("Dalamud tells it of both, of the frame before our own drawing", start.Contains("UiBuilder.ResizeBuffers += overlay.Resizing;") &&
             start.IndexOf("UiBuilder.Draw += overlay.FrameOver;", StringComparison.Ordinal) is > 0 and var over && over < start.IndexOf("UiBuilder.Draw += OnDraw;", StringComparison.Ordinal));
-        var tick = Read("AutoPair.cs");
+        var tick = Read("Frame.cs");
         Check("the tick sees to it that one ends, loading or not", tick.IndexOf("overlay.Ticked();", StringComparison.Ordinal) is > 0 and var ticked &&
             tick.LastIndexOf("void OnFrameworkUpdate(", ticked, StringComparison.Ordinal) is > 0 and var update && !tick[update..ticked].Contains("CodeReady"));
     }

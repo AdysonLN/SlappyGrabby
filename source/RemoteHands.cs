@@ -512,7 +512,7 @@ public sealed partial class Plugin {
         new("pair emote", pairEmotes.DuoPacket),
         new("status", characterStatus.State),
         new("animation", animationSync.AnimState),
-        new("session", text => text.Append(",\"ses\":").Append(syncSession)),
+        new("session", text => text.Append(",\"ses\":").Append(serverLink.Session)),
         new("reach", text => {
             if(!config.KissCrouch) text.Append(",\"kc\":0");   // (your legs take no part in a kiss on your lips)
             if(config.GrabCrouchOn) text.Append(",\"gc\":1");   // (you crouch and kneel to reach a grab: pairs see you do it)
@@ -563,13 +563,13 @@ public sealed partial class Plugin {
         new("lips", () => LipsState(config), StateOut.Looks),
         new("cleaning", CleanSyncState),
         new("cum kept", KeptSyncSaysState),
-    ], json => sync?.Send(json), StateStamp, KeptSyncState, RpTellSome);
+    ], json => serverLink.Send(json), StateStamp, KeptSyncState, RpTellSome);
 
     /// <summary>The moment it's sent, for whoever plays along with it.</summary>
     private string StateStamp() => (pairEmotes.CurrentDuo is { Preview: null } && config.Enabled ? FormattableString.Invariant($",\"duoSent\":{DuoNow}") : string.Empty) + animationSync.AnimStamp();
 
     private void SendHands() {
-        if(sync == null || syncUid.Length == 0) return;
+        if(!serverLink.Active || pairRoster.Uid.Length == 0) return;
         if(stateOut.Send((hands[0], hands[1], hands[0]?.Releasing, hands[1]?.Releasing)) && config.Enabled) pairEmotes.TraceDuoSent();
     }
 
@@ -710,7 +710,7 @@ public sealed partial class Plugin {
     private void ReceiveState(string uid, nint owner, JsonElement root) {
         if(uid.Length == 0 || !root.TryGetProperty("d", out var d) || d.ValueKind != JsonValueKind.Object) return;
         if(!d.TryGetProperty("h", out var list) || list.ValueKind != JsonValueKind.Array) return;
-        NotePairSession(uid, Int(d, "ses", 0));
+        if(serverLink.NotePairSession(uid, Int(d, "ses", 0))) rpToldTo.Remove(uid);   // (their new session needs the props again too)
         if(remotes.TryGetValue(uid, out var previous) && previous.BoundActor != 0 && previous.BoundActor != owner)
             DropRemote(uid);
         var back = !remotes.TryGetValue(uid, out var remote);
@@ -728,9 +728,9 @@ public sealed partial class Plugin {
         new("touch", consents.ReceiveTouch),
         new("hair", static (r, d) => r.Grabs.HairOff = Int(d, "nh", 0) == 1),
         new("letting go", ReceiveLetGo),
-        new("animation", (r, d) => animationSync.ReceiveAnim(r, d, autoReplaying || directReplaying)),   // (their no to yours is in it)
+        new("animation", (r, d) => animationSync.ReceiveAnim(r, d, serverLink.Replaying)),   // (their no to yours is in it)
         new("pair emote", (r, d) => {
-            r.Emote.Duo = ReceiveDuo(d, r.Emote.Duo, autoReplaying || directReplaying);
+            r.Emote.Duo = ReceiveDuo(d, r.Emote.Duo, serverLink.Replaying);
             if(LoggingOn) pairEmotes.TraceDuoReceived(r, d);
         }),
         new("hands", ReceiveHolds),
@@ -1003,11 +1003,11 @@ public sealed partial class Plugin {
         pairHasPart.Clear();
         if(remotes.Count == 0) return;
         foreach(var (uid, remote) in remotes) {
-            if(SenderAccess(uid) == PairAccess.None) {
+            if(pairRoster.AccessOf(uid) == PairAccess.None) {
                 DropRemote(uid);
                 continue;
             }
-            if(!TryGetAuthorizedOwner(uid, out var owner)) {
+            if(!pairRoster.OwnerOf(uid, out var owner)) {
                 ReleaseRemoteHands(remote);
                 KeptSyncHandOver(remote, 0);
                 continue;
@@ -1219,11 +1219,11 @@ public sealed partial class Plugin {
         // whitelisted isn't theirs to know)
         Span<char> zone = stackalloc char[32];
         var length = 0;
-        if(lastHere.Length > 0 && Objects.LocalPlayer is { } me) zone.TryWrite(CultureInfo.InvariantCulture, $"{me.CurrentWorld.RowId}:{Client.TerritoryType}", out length);
+        if(serverLink.SaidHere && Objects.LocalPlayer is { } me) zone.TryWrite(CultureInfo.InvariantCulture, $"{me.CurrentWorld.RowId}:{Client.TerritoryType}", out length);
         var always = new StateList(text, "ha");
         var count = 0;
         foreach(var p in config.SyncPairs) {
-            if(!p.HandsOk || !syncPeers.TryGetValue(p.Uid, out var peer) || !peer.Online || !zone[..length].SequenceEqual(peer.Zone)) continue;
+            if(!p.HandsOk || !pairRoster.Peers.TryGetValue(p.Uid, out var peer) || !peer.Online || !zone[..length].SequenceEqual(peer.Zone)) continue;
             always.Name(p.Uid);
             if(++count == 40) break;
         }
@@ -1242,15 +1242,15 @@ public sealed partial class Plugin {
             foreach(var e in list.EnumerateArray()) if(e.ValueKind == JsonValueKind.String && e.GetString() == uid) return true;
             return false;
         }
-        var accepts = Lists(d, "hk", syncUid);
+        var accepts = Lists(d, "hk", pairRoster.Uid);
         if(accepts && !remote.Consent.AcceptsMe) Log.Event("hands", $"{APair(remote.Uid)} accepted holding hands with you");
         remote.Consent.AcceptsMe = accepts;
         // they tick you (Always Accept): that's their yes only - yours is still asked (the prompt). They untick you: theirs only
         // as well - what you've ticked for them is yours to untick
-        var always = Lists(d, "ha", syncUid);
+        var always = Lists(d, "ha", pairRoster.Uid);
         remote.Consent.AlwaysMe = always;
         remote.Consent.HeardConsent = true;
-        var denies = Lists(d, "hn", syncUid);
+        var denies = Lists(d, "hn", pairRoster.Uid);
         if(denies && !remote.Consent.DeniesMe) {
             // they said no: your hand on theirs lets go
             Log.Event("hands", $"{APair(remote.Uid)} denied holding hands - letting go");
@@ -1265,7 +1265,7 @@ public sealed partial class Plugin {
         remote.Consent.HandDenies.Clear();
         if(d.TryGetProperty("hn", out var no) && no.ValueKind == JsonValueKind.Array)
             foreach(var e in no.EnumerateArray()) if(remote.Consent.HandDenies.Count < 100 && e.ValueKind == JsonValueKind.String && e.GetString() is { Length: > 0 and <= 32 } one) remote.Consent.HandDenies.Add(one);
-        remote.Consent.AsksHands = Lists(d, "hq", syncUid);   // (their hold hands key on you)
+        remote.Consent.AsksHands = Lists(d, "hq", pairRoster.Uid);   // (their hold hands key on you)
     }
 
     /// <summary>A hand of yours on someone who's turned it off meanwhile (or their hair, set not to be grabbed): let go. The same with someone who's passed

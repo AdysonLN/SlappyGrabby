@@ -741,8 +741,8 @@ public sealed partial class Plugin {
             foreach(var remote in plugin.remotes.Values) if(remote.Owner != 0) near++;
             var (_, height) = CompactRowBegin("sync", $"SYNC ({near})", FontAwesomeIcon.Wifi, Sky, ref syncOpen, width, ref changed);
             var enabled = config.Enabled && config.SyncEnabled;
-            if(enabled) plugin.KeepOnlineCount();
-            var state = !config.Enabled ? "Slappy is off" : !config.SyncEnabled ? "Offline" : plugin.SyncStatus;
+            if(enabled) plugin.onlineCount.KeepOnlineCount();
+            var state = !config.Enabled ? "Slappy is off" : !config.SyncEnabled ? "Offline" : plugin.serverLink.SyncStatus;
             if(state == "Off") state = "Offline";
             var connected = state == "Connected";
             var pending = state is "Connecting..." or "Signing in...";
@@ -753,7 +753,7 @@ public sealed partial class Plugin {
                 lastSyncState = state;
             }
             if(connected) {
-                var count = plugin.onlineText;
+                var count = plugin.onlineCount.Text;
                 if(count != lastOnlineCount) {
                     lastOnlineCount = count;
                     connectedLabel = $"Connected  ·  {count}";

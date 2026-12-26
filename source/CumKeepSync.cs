@@ -696,7 +696,7 @@ public sealed partial class Plugin {
     private string KeptSyncState(int room) {
         // (someone new near you - a pair here now, as the pairs list has it: round again - the one who just came has none of it)
         var near = new HashSet<string>();
-        foreach(var uid in syncPeers.Keys) if(TryGetAuthorizedOwner(uid, out _)) near.Add(uid);
+        foreach(var uid in pairRoster.Codes) if(pairRoster.OwnerOf(uid, out _)) near.Add(uid);
         foreach(var uid in near) if(keptSyncSeen.Add(uid)) { keptSyncAgain = true; keptSyncAgainWhy = "someone new near"; }
         keptSyncSeen.IntersectWith(near);
         // (cum off - or you a Lalafell: nothing said, what your pairs have on you stays as it is. Just wiped: written out
@@ -884,8 +884,8 @@ public sealed partial class Plugin {
     private void KeptSyncHere() {
         var owners = new List<(uint Owner, nint Actor, int Says)>();
         // (walking with you as a copy: listed, but with no body of theirs to put it on - their own's hidden under the copy)
-        foreach(var uid in syncPeers.Keys) {
-            if(!TryGetAuthorizedOwner(uid, out var owner) || !ObjectAlive(owner)) continue;
+        foreach(var uid in pairRoster.Codes) {
+            if(!pairRoster.OwnerOf(uid, out var owner) || !ObjectAlive(owner)) continue;
             var says = remotes.TryGetValue(uid, out var remote) && remote.Liquids.KeptIn is { } k ? k.Theirs : 0;
             owners.Add((keptOwners.KeptOwnerOf(owner), companions.PairCopyOf(owner) == 0 ? owner : 0, says));
         }

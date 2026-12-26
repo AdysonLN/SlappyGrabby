@@ -10,7 +10,7 @@ namespace GrabbySlappy;
 // first seen on a character stays its code (CodePins - Sync.cs), and another code saying it's them isn't taken by itself:
 // while the known one's about, never; once it's quiet (a reinstall, another PC), only if you say it's them. And what you
 // allowed someone "always" goes with their code too, not with the character alone.
-public sealed partial class Plugin {
+internal sealed partial class KnownCodes {
     internal sealed class TrustAsk {
         public string Uid = string.Empty, Ident = string.Empty, Known = string.Empty, Here = string.Empty;   // (Here: what they said, taken once you say yes)
         public DateTime HeardAt;
@@ -23,7 +23,7 @@ public sealed partial class Plugin {
     private const double TrustAskLasts = 75;                          // (s not heard from: gone - where they are comes every 30 s)
 
     /// <summary>The code a character's known by still speaks as them (or did a moment ago).</summary>
-    private bool KnownCodeActive(string ident, string known, double seconds = PinQuietSeconds) =>
+    internal bool KnownCodeActive(string ident, string known, double seconds = PinQuietSeconds) =>
         pinActive.TryGetValue(ident, out var active) && active.Uid == known && (DateTime.UtcNow - active.At).TotalSeconds < seconds;
 
     /// <summary>Another code says it's a character you know by <paramref name="known"/>, quiet now: you're asked - only about
@@ -40,18 +40,19 @@ public sealed partial class Plugin {
     }
 
     /// <summary>What a code that's being asked about said: where they are, the newest.</summary>
-    private void TrustHeard(string uid, string ident, string here) {
+    internal void TrustHeard(string uid, string ident, string here) {
         if(trustAsks.Find(a => a.Uid == uid && a.Ident == ident) is { } ask) ask.Here = here;
     }
 
     /// <summary>(UI, every frame) the question, one at a time.</summary>
-    private void UpdateTrust() {
-        if(trustAsks.Count == 0) return;
+    internal string? UpdateTrust() {
+        if(trustAsks.Count == 0) return null;
         var now = DateTime.UtcNow;
-        trustAsks.RemoveAll(a => (now - a.HeardAt).TotalSeconds > TrustAskLasts || SenderAccess(a.Uid) == PairAccess.None || !byIdent.ContainsKey(a.Ident) || KnownCodeActive(a.Ident, a.Known));
-        if(trustAsks.Count == 0 || !byIdent.TryGetValue(trustAsks[0].Ident, out var actor)) return;
+        trustAsks.RemoveAll(a => (now - a.HeardAt).TotalSeconds > TrustAskLasts || roster.AccessOf(a.Uid) == PairAccess.None || !byIdent.ContainsKey(a.Ident) || KnownCodeActive(a.Ident, a.Known));
+        if(trustAsks.Count == 0 || !byIdent.TryGetValue(trustAsks[0].Ident, out var actor)) return null;
         var ask = trustAsks[0];
-        if(DrawTrust(ask, actor) is { } yes && AnswerTrust(ask, yes) && ask.Here.Length > 0) TakeSync(ask.Here);
+        if(DrawTrust(ask, actor) is { } yes && AnswerTrust(ask, yes) && ask.Here.Length > 0) return ask.Here;
+        return null;
     }
 
     private bool? DrawTrust(TrustAsk ask, nint actor) {
@@ -89,14 +90,16 @@ public sealed partial class Plugin {
         return true;
     }
 
-    private string PairNote(string uid) => config.SyncPairs.FirstOrDefault(p => p.Uid == uid)?.Note ?? string.Empty;
+    private string PairNote(string uid) => mainConfig.SyncPairs.FirstOrDefault(p => p.Uid == uid)?.Note ?? string.Empty;
+}
 
+internal sealed partial class PairList {
     // ---------------------------------------------------------------- "always", by character and code
 
     /// <summary>The code a character goes by now: whoever's here as them, else the one they're known by.</summary>
     private string CodeOf(string ident) {
-        foreach(var (uid, peer) in syncPeers) if(peer.Online && peer.Ident == ident) return uid;
-        return mainConfig.CodePins.TryGetValue(ident, out var pin) ? pin.Uid : string.Empty;
+        foreach(var (uid, peer) in roster.Peers) if(peer.Online && peer.Ident == ident) return uid;
+        return config.CodePins.TryGetValue(ident, out var pin) ? pin.Uid : string.Empty;
     }
 
     /// <summary>Choices given to another code: what was allowed isn't, for this one (as everyone's) - what was refused still is.</summary>
@@ -109,7 +112,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>An auto pair's choices as they count for this code.</summary>
-    private AutoPairPref AutoPrefAs(AutoPairPref pref, string uid) {
+    internal AutoPairPref AutoPrefAs(AutoPairPref pref, string uid) {
         if(pref.Uid == uid && uid.Length > 0) return pref;
         var other = new AutoPairPref {
             Ident = pref.Ident, Name = pref.Name, Uid = uid, Paused = pref.Paused, PairEmotes = pref.PairEmotes, AnimSync = pref.AnimSync, HandsOk = pref.HandsOk, LeashOk = pref.LeashOk,
@@ -120,12 +123,12 @@ public sealed partial class Plugin {
     }
 
     /// <summary>...as they count for whoever that character is now (for the windows).</summary>
-    private AutoPairPref? AutoPrefShown(string ident) => AutoPrefFor(ident) is { } pref ? AutoPrefAs(pref, CodeOf(ident)) : null;
+    internal AutoPairPref? AutoPrefShown(string ident) => AutoPrefFor(ident) is { } pref ? AutoPrefAs(pref, CodeOf(ident)) : null;
 
     /// <summary>(Once, from before codes were kept with them) each one's choices go to the code that character's known by.</summary>
-    private void GiveAutoPrefsCodes() {
+    internal void GiveAutoPrefsCodes() {
         if(config.AutoPrefsHaveCodes) return;
-        foreach(var pref in config.AutoPairPrefs) if(pref.Uid.Length == 0 && mainConfig.CodePins.TryGetValue(pref.Ident, out var pin)) pref.Uid = pin.Uid;
+        foreach(var pref in config.AutoPairPrefs) if(pref.Uid.Length == 0 && config.CodePins.TryGetValue(pref.Ident, out var pin)) pref.Uid = pin.Uid;
         config.AutoPrefsHaveCodes = true;
         Save();
     }

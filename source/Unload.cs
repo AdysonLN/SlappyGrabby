@@ -118,7 +118,7 @@ public sealed partial class Plugin {
         new("target arrow listener", targetCircle.StopListening, Unloaded),
         new("target circle", targetCircle.RestoreCircle, Unloaded, TurnedOff),
         new("target arrow", targetCircle.RestoreArrow, Unloaded, TurnedOff),
-        new("sync", StopSync, Unloaded),   // (turned off: 1.5 s later, the let go sent first - Frame.cs)
+        new("sync", serverLink.StopSync, Unloaded),   // (turned off: 1.5 s later, the let go sent first - Frame.cs)
         new("toy links", ownToys.ShutdownToys, Unloaded),
         new("leader", () => ShowLeader(0, null, default), Unloaded, TurnedOff),   // (the one leading you: drawn where they are again)
         new("led", EndLed, TurnedOff),

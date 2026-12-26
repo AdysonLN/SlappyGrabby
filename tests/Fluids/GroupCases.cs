@@ -88,7 +88,7 @@ internal static unsafe class GroupCases {
         }
     }
 
-    private static string Ident(string name) => (string)Headless.PluginType.GetMethod("CharacterIdent", Headless.Any)!.Invoke(null, [name, 0u])!;
+    private static string Ident(string name) => (string)(Headless.Kind("SyncCodes") ?? Headless.PluginType).GetMethod("CharacterIdent", Headless.Any)!.Invoke(null, [name, 0u])!;
 
     // ---- somebody drawn, with a skeleton of no bones: only where they stand is asked
 

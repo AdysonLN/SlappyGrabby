@@ -405,12 +405,12 @@ public sealed partial class Plugin {
         }
 
         private void DrawOnlineCount() {
-            plugin.KeepOnlineCount();
+            plugin.onlineCount.KeepOnlineCount();
             ImGui.TextDisabled("Connected to sync:");
             ImGui.SameLine();
-            ImGui.TextColored(new Vector4(0.5f, 1f, 0.5f, 1f), plugin.onlineText);
+            ImGui.TextColored(new Vector4(0.5f, 1f, 0.5f, 1f), plugin.onlineCount.Text);
             ImGui.SameLine();
-            if(ImGui.SmallButton("Refresh##online")) plugin.AskOnline();
+            if(ImGui.SmallButton("Refresh##online")) plugin.onlineCount.AskOnline();
             ImGui.Spacing();
         }
 

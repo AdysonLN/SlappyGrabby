@@ -22,16 +22,16 @@ public sealed partial class Plugin {
         auto = null;
         if(!config.Enabled || !config.SyncEnabled || config.SyncOwner != target.Owner ||
            LocalCharacterId() != target.Owner || !mainConfig.CodePins.TryGetValue(target.Ident, out var pin) ||
-           pin.Uid != target.Uid || (DateTime.UtcNow - pin.Seen).TotalDays >= PinDays) return false;
+           pin.Uid != target.Uid || (DateTime.UtcNow - pin.Seen).TotalDays >= KnownCodes.PinDays) return false;
 
-        syncPeers.TryGetValue(target.Uid, out var peer);
+        pairRoster.Peers.TryGetValue(target.Uid, out var peer);
         if(peer != null && peer.Ident.Length > 0 && peer.Ident != target.Ident) return false;
         direct = config.SyncPairs.FirstOrDefault(p => p.Uid == target.Uid);
         if(direct != null) return target.Direct;
         if(target.Direct || !config.AutoPair) return false;
-        auto = AutoPrefFor(target.Ident);
+        auto = pairList.AutoPrefFor(target.Ident);
         // Pausing an auto pair removes its presence, but retains the preference.
-        return auto?.Paused == true || (peer?.Ident == target.Ident && AutoOnly(target.Uid));
+        return auto?.Paused == true || (peer?.Ident == target.Ident && pairRoster.AutoOnly(target.Uid));
     }
 
     private void OnPairMenuOpened(IMenuOpenedArgs args) {
@@ -39,7 +39,7 @@ public sealed partial class Plugin {
            player.TargetHomeWorld.RowId == 0 || config.SyncOwner == 0) return;
         var ident = CharacterIdent(name, player.TargetHomeWorld.RowId);
         if(ident == MyIdent() || !mainConfig.CodePins.TryGetValue(ident, out var pin) ||
-           !ValidSyncUid(pin.Uid) || pin.Uid == syncUid) return;
+           !ValidSyncUid(pin.Uid) || pin.Uid == pairRoster.Uid) return;
         var target = new PairTarget(config.SyncOwner, name, ident, pin.Uid, config.SyncPairs.Any(p => p.Uid == pin.Uid));
         if(!ResolvePair(target, out var direct, out var auto)) return;
         var paused = direct?.Paused ?? auto?.Paused ?? false;
@@ -49,8 +49,8 @@ public sealed partial class Plugin {
             OnClicked = _ => {
                 if(!ResolvePair(target, out var pair, out var pref) ||
                    (pair?.Paused ?? pref?.Paused ?? false) != paused) return;
-                if(pair != null) SetDirectPaused(pair, !paused);
-                else SetAutoPaused(AutoPrefMake(ident, name), !paused);
+                if(pair != null) serverLink.SetDirectPaused(pair, !paused);
+                else serverLink.SetAutoPaused(pairList.AutoPrefMake(ident, name), !paused);
                 Save();
             }
         });
@@ -83,7 +83,7 @@ public sealed partial class Plugin {
 
     private PairChoices ReadTargetChoices(PairTarget target, SyncPair? pair, AutoPairPref? pref) {
         // (saving any edit writes the whole draft, including the ticks you didn't touch)
-        var choices = ReadChoices(pair, pref == null ? null : AutoPrefAs(pref, target.Uid));
+        var choices = ReadChoices(pair, pref == null ? null : pairList.AutoPrefAs(pref, target.Uid));
         if(pairSounds.Prefs.Overrides.TryGetValue(target.AudioKey, out var muted)) choices.Muted = muted;
         return choices;
     }
@@ -123,11 +123,11 @@ public sealed partial class Plugin {
     private void ApplyChoices(PairTarget target, SyncPair? pair, PairChoices value) {
         if(pair != null) {
             SetPermissions(pair, value);
-            SetDirectPaused(pair, value.Paused);
-        } else if(ReadChoices(null, AutoPrefShown(target.Ident)) != (value with { Muted = null })) {
-            var pref = AutoPrefMake(target.Ident, target.Name);
+            serverLink.SetDirectPaused(pair, value.Paused);
+        } else if(ReadChoices(null, pairList.AutoPrefShown(target.Ident)) != (value with { Muted = null })) {
+            var pref = pairList.AutoPrefMake(target.Ident, target.Name);
             SetPermissions(pref, value);
-            SetAutoPaused(pref, value.Paused);
+            serverLink.SetAutoPaused(pref, value.Paused);
         }
         pairSounds.Prefs.Set(target.AudioKey, value.Muted, target.Direct ? null : target.Name);
         pairSounds.Refresh();

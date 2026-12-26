@@ -27,7 +27,7 @@ public sealed partial class Plugin {
         ImGui.BeginDisabled(syncWait > 0);
         if(SyncTile("Sync", FontAwesomeIcon.PowerOff, size, config.SyncEnabled, wait: syncWait) && syncWait == 0) {
             if(config.SyncEnabled) syncReadyAt = now + ReenableDelay;
-            SetSyncEnabled(!config.SyncEnabled);
+            serverLink.SetSyncEnabled(!config.SyncEnabled);
             changed = true;
         }
         ImGui.EndDisabled();
@@ -42,14 +42,14 @@ public sealed partial class Plugin {
         ImGui.BeginDisabled(!canToggleAuto);
         if(SyncTile("Auto-Pair", FontAwesomeIcon.Users, size, config.AutoPair, canToggleAuto, autoWait) && canToggleAuto) {
             if(config.AutoPair) autoPairReadyAt = now + ReenableDelay;
-            SetAutoPair(!config.AutoPair);
+            serverLink.SetAutoPair(!config.AutoPair);
             changed = true;
         }
         if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) {
             if(!config.SyncEnabled) PluginTip.Text("Enable Sync to use Auto-Pair.");
             else if(autoWait > 0) PluginTip.Text($"Enable Auto-Pair in {autoWait}s.");
             else {
-                var detected = autoFound.Count > 0 ? string.Join(", ", autoFound.Distinct()) : "None detected";
+                var detected = autoPairs.Found.Count > 0 ? string.Join(", ", autoPairs.Found.Distinct()) : "None detected";
                 PluginTip.Show("Auto-Pair", "Both players must enable Auto-Pair and share a supported sync plugin. Direct pairs are unchanged." +
                     (config.AutoPair ? $"\nDetected plugins: {detected}" : ""), (config.AutoPair ? "Disable" : "Enable", "LMB"));
             }
@@ -130,8 +130,8 @@ public sealed partial class Plugin {
         var codeWidth = ImGui.CalcTextSize("XXXXX-XXXXX").X + height * 2;
         var addWidth = ImGui.CalcTextSize("Add").X + height + 2 * ImGui.GetStyle().FramePadding.X;
         var inline = available >= codeWidth * 2 + addWidth + 2 * gap;
-        var ready = syncUid.Length > 0;
-        var code = ready ? FormatUid(syncUid) : "Your code";
+        var ready = pairRoster.Uid.Length > 0;
+        var code = ready ? FormatUid(pairRoster.Uid) : "Your code";
         ImGui.BeginDisabled(!ready);
         if(SyncAction("##synccode", code, ImGui.GetTime() < syncCopiedUntil ? FontAwesomeIcon.Check : FontAwesomeIcon.Copy,
             inline ? codeWidth : available)) {
