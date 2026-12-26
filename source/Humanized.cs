@@ -10,7 +10,7 @@ namespace GrabbySlappy;
 // its own data stays a pet's, only the model drawn is a person's. (No copy of one is ever made: a copy is a new battle
 // character, and a pet's data laid over one writes past its end.)
 // (Based on a contribution by noidontwantowork.)
-public sealed partial class Plugin {
+internal static partial class BodyKind {
     /// <summary>What's drawn for it now is a person's model (whatever made it so - Glamourer, Mare).</summary>
     internal static unsafe bool DrawIsHuman(nint actor) {
         if(actor == 0) return false;
@@ -38,7 +38,4 @@ public sealed partial class Plugin {
     /// one played for it is played over by its own.</summary>
     internal static unsafe bool DrivesOwnTimeline(nint actor) =>
         actor != 0 && (((GameCharacter*)actor)->GameObject.ObjectKind == ObjectKind.Pc || IsHumanizedPet(actor));
-
-    /// <summary>We're leading it - placed by us, or held standing.</summary>
-    private bool LedByUs(nint actor) => heldPlayers.Holds(actor) || idled.ContainsKey(actor);
 }

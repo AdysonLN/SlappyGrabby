@@ -15,7 +15,7 @@ Skins | tidy skins | TidySkins
 Bones | emote record | emoteRecorder.Frame
 Bones | timeline record | TimelineRecordFrame
 Bones | face record | faceRecorder.Frame
-Bones | weapons | WeaponsNote
+Bones | weapons | weaponFollow.Note
 Bones | trace: start | () => { jitterWatch.LegTrace("start"); headWatch.Trace("start"); }
 Bones | hair start | hairFalls.HairStart
 Bones | test copy | copyForTests.Lay
@@ -49,7 +49,7 @@ Bones | stand-ins unheld | () => standIns.HideUnheld(held)
 Bones | fight: pose | ApplyFight
 Bones | trace: leash+fight | () => { jitterWatch.LegTrace("leash+fight"); headWatch.Trace("leash+fight"); }
 Bones | carry: pose | ApplyCarry
-Bones | carried weapons | HideCarriedWeapons
+Bones | carried weapons | weaponFollow.HideCarried
 Bones | trace: carry | () => { jitterWatch.LegTrace("carry"); headWatch.Trace("carry"); }
 Bones | kiss: pose | ApplyKiss
 Bones | trace: kiss | () => { jitterWatch.LegTrace("kiss"); headWatch.Trace("pet"); }
@@ -107,7 +107,7 @@ Bones | snap watch | snapWatch.Check
 Bones | trace: legs | () => jitterWatch.LegTrace("dps")
 Bones | held facing | heldPlayers.HoldHeldFacing
 Bones | trace: facing | () => headWatch.Trace("facing")
-Bones | weapons follow | WeaponsFollow
+Bones | weapons follow | weaponFollow.Follow
 Bones | head watch | headWatch.End
 Bones | finger watch | jitterWatch.WatchFingers
 Bones | loose models unposed | looseModels.LooseUnposed

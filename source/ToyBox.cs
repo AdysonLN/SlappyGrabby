@@ -1466,12 +1466,6 @@ public sealed partial class Plugin {
         SelfActor() is { } me && who == me.Address ? (config.RemoteToyShake ? Math.Clamp(config.RemoteToyShakeStrength, 0f, 3f) : 0f)
         : RemoteFor(who) is { } r && remoteToySides.TryGetValue(r.Uid, out var their) ? their.Shake : 1f;
 
-    internal static float DistanceToSegment(Vector3 p, Vector3 a, Vector3 b) {
-        var ab = b - a;
-        var t = ab.LengthSquared() > 1e-10f ? Math.Clamp(Vector3.Dot(p - a, ab) / ab.LengthSquared(), 0f, 1f) : 0f;
-        return Vector3.Distance(p, a + ab * t);
-    }
-
     /// <summary>The spots a toy goes for: the sleeve - a shaft; the wand - a pussy, or under a shaft; the rest - a pussy, a
     /// butt, a mouth.</summary>
     internal static bool ToyGoesIn(ToyDef def, int spot) => def.Form switch {

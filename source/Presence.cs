@@ -11,7 +11,7 @@ namespace GrabbySlappy;
 /// made in, or a loose model of ours while it's drawn. Anything else isn't read - a gone one's skeleton crashed the game.
 /// What's found is remembered by its place and looked at there again each time it's asked: one taken away in the middle of a frame
 /// is gone at once. What isn't found is gone through once a phase (Begin).
-/// Any thread may ask. No game in here: what it reads is given to it (WalkWithPair.cs), or made up: tests/Presence.</summary>
+/// Any thread may ask. No game in here: what it reads is given to it (PresenceGame.cs), or made up: tests/Presence.</summary>
 internal static partial class Presence {
     internal const int ListSize = 819;                              // (the game's list)
     private const int Most = 2048;                                  // (remembered places)

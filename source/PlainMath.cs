@@ -11,6 +11,26 @@ internal static class PlainMath {
     internal static Vector3 SafeNormal(Vector3 v, Vector3 fallback) =>
         v.LengthSquared() > 1e-10f ? Vector3.Normalize(v) : fallback;
 
+    internal static Vector3 Horizontal(Vector3 v) => new(v.X, 0, v.Z);
+
+    internal static float FlatDistance(Vector3 a, Vector3 b) {
+        var d = a - b;
+        d.Y = 0;
+        return d.Length();
+    }
+
+    internal static float DistanceToSegment(Vector2 p, Vector2 a, Vector2 b) {
+        var ab = b - a;
+        var t = ab.LengthSquared() > 1e-6f ? Math.Clamp(Vector2.Dot(p - a, ab) / ab.LengthSquared(), 0, 1) : 0;
+        return Vector2.Distance(p, a + ab * t);
+    }
+
+    internal static float DistanceToSegment(Vector3 p, Vector3 a, Vector3 b) {
+        var ab = b - a;
+        var t = ab.LengthSquared() > 1e-10f ? Math.Clamp(Vector3.Dot(p - a, ab) / ab.LengthSquared(), 0f, 1f) : 0f;
+        return Vector3.Distance(p, a + ab * t);
+    }
+
     internal static float SegmentTo(Vector3 p, Vector3 a, Vector3 b) {
         var way = b - a;
         var t = way.LengthSquared() < 1e-10f ? 0 : Math.Clamp(Vector3.Dot(p - a, way) / way.LengthSquared(), 0, 1);

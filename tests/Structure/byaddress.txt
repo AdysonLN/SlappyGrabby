@@ -93,7 +93,7 @@ by what hangs on a leash, or its skeleton: only good in the frame it says:
   Plugin.phoneHung
 
 by a weapon's model, and forgotten when it wasn't there in a frame:
-  Plugin.weaponSeats
+  WeaponFollow.weaponSeats
 
 by an animation's own control: whoever stopped it plays it on, those still there:
   LineUps.frozen

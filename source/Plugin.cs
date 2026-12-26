@@ -93,6 +93,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly LooseModels looseModels;
     private readonly PropModels propModels;
     private readonly HeldPlayers heldPlayers;
+    private readonly WeaponFollow weaponFollow;
     private readonly PropFaces propFaces;
     private readonly HeldFaces heldFaces;
     private readonly FacePoseExport facePose;
@@ -182,6 +183,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         scene = new Scene(kissStances, handsPosedNow);
         holds = new Holds(RemoteFor, who => led.Remove(who), hold => StartGrip(hold, hold.Part.SurfaceWorld));
         actorSettings = new ActorSettings(mainConfig, scene, RemoteFor, RebuildStyle);
+        weaponFollow = new WeaponFollow(scene, Time, ex => frameLists?.Bones.Say("weapons couldn't be noted", "weapons", ex));
         names = new Names(NameOf, PairOfCopy, LogActor, LogPair);
         hairFalls = new HairFalls(actor => looseSims.TryGetValue((actor, ZoneDef.All[HairZone].Name), out var pulled) ? (pulled.Pose, pulled.Under) : default);
         heldFaces = new HeldFaces(scene, remotes);

@@ -565,7 +565,7 @@ public sealed partial class Plugin {
             if(others.Count > 0) {
                 ImGui.Separator();
                 foreach(var who in others) {
-                    if(!plugin.ObjectAlive(who)) continue;
+                    if(!ObjectAlive(who)) continue;
                     ImGui.TextUnformatted(plugin.NameOf(who));
                     ImGui.SameLine();
                     if(ImGui.SmallButton($"Export pose##gposeexport{who}")) plugin.exportAsked.Add(who);

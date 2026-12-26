@@ -11,8 +11,8 @@ namespace GrabbySlappy;
 // that bone, so it was left hanging where the hand had been. So: how each sits on its limb, noted before anything of ours
 // - and once all of ours is done, sat just so on that limb where it's ended up. Whatever moved it: a grab, a drink, a slap,
 // a carry, a lean; drawn or put away; yours and everyone's.
-public sealed partial class Plugin {
-    internal sealed class WeaponSeat {
+internal sealed class WeaponFollow(Scene scene, Func<string, PerfScope> time, Action<Exception> failed) {
+    private sealed class WeaponSeat {
         public nint Owner;
         public int Bone = -1;                                // (the limb's)
         public Vector3 At, LeftAt;                           // (on the limb: in its own frame, the world's metres. Left: where we last put it)
@@ -27,7 +27,7 @@ public sealed partial class Plugin {
     // (NPCs being carried: their weapons out of sight - put back once they're down)
     private readonly HashSet<nint> weaponsHidden = ByAddress.Set();
 
-    private unsafe void HideCarriedWeapons() {
+    internal unsafe void HideCarried() {
         if(scene.Carries.Count == 0 && weaponsHidden.Count == 0) return;
         using var lent = Spare.Set(out HashSet<nint> now);
         foreach(var c in scene.Carries) {
@@ -42,14 +42,14 @@ public sealed partial class Plugin {
         weaponsHidden.UnionWith(now);
     }
 
-    internal static unsafe void SetWeaponsShown(nint actor, bool shown) {
+    private static unsafe void SetWeaponsShown(nint actor, bool shown) {
         var character = (GameCharacter*)actor;
         foreach(var slot in character->DrawData.WeaponData)
             if(slot.Weapon != null) slot.Weapon->CharacterBase.DrawObject.IsVisible = shown;
     }
 
     /// <summary>What's hung on them: the weapons in their slots, and whatever else is on their model the same way.</summary>
-    internal static unsafe void WeaponsOf(nint actor, List<nint> models) {
+    private static unsafe void WeaponsOf(nint actor, List<nint> models) {
         models.Clear();
         var character = (GameCharacter*)actor;
         foreach(var slot in character->DrawData.WeaponData) if(slot.Weapon != null) models.Add((nint)(&slot.Weapon->CharacterBase));
@@ -63,7 +63,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The limb it's on: the bone the game hung it on - or, that being one just for weapons, what that one's on.</summary>
-    internal static unsafe int WeaponLimb(CharacterBase* model, FFXIVClientStructs.FFXIV.Client.Graphics.Render.Skeleton* owner, hkaPose* pose) {
+    private static unsafe int WeaponLimb(CharacterBase* model, FFXIVClientStructs.FFXIV.Client.Graphics.Render.Skeleton* owner, hkaPose* pose) {
         ref var hung = ref model->Attach;
         if(hung.ExecuteType == 0 || hung.OwnerSkeleton != owner || owner == null || hung.AttachmentCount is < 1 or > 8 || hung.SkeletonBoneAttachments == null) return -1;
         var on = hung.SkeletonBoneAttachments[0].BoneIndexMask;
@@ -95,7 +95,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Where that limb is (the world's).</summary>
-    internal static unsafe bool WeaponLimbAt(nint actor, hkaPose* pose, int bone, out Vector3 at, out Quaternion turn) {
+    private static unsafe bool WeaponLimbAt(nint actor, hkaPose* pose, int bone, out Vector3 at, out Quaternion turn) {
         (at, turn) = (default, Quaternion.Identity);
         if(!Root(actor, out var rootAt, out var rootTurn, out var rootScale) || !Read(pose, bone, out var own, out var ownTurn)) return false;
         (at, turn) = (rootAt + Vector3.Transform(own * rootScale, rootTurn), Quaternion.Normalize(rootTurn * ownTurn));
@@ -103,7 +103,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(Before anything of ours) from here on each body is noted before it's first posed: WeaponsNoteOf.</summary>
-    private void WeaponsNote() {
+    internal void Note() {
         // (put away, or whoever had it gone: only those let go of. All of them at once, past so many, and with more than that about nobody's
         // weapon went with their hand any more)
         if(weaponSeats.Count > 256) foreach(var (pointer, seat) in weaponSeats) if(seat.Frame != renderFrame - 1) weaponSeats.Remove(pointer);
@@ -113,12 +113,12 @@ public sealed partial class Plugin {
     /// <summary>(In whatever asks for their pose first: a failure here isn't its.) Our loose models are nobody, they've no weapons to read.</summary>
     private void WeaponsNoteOf(nint who) {
         if(LooseModels.IsLooseBody(who)) return;
-        using var _ = Time("weapons: noted");
-        try { WeaponsSeat(who); } catch(Exception ex) { frameLists?.Bones.Say("weapons couldn't be noted", "weapons", ex); }
+        using var _ = time("weapons: noted");
+        try { Seat(who); } catch(Exception ex) { failed(ex); }
     }
 
     /// <summary>How each of their weapons sits on its limb, as the game's put it.</summary>
-    private unsafe void WeaponsSeat(nint who) {
+    private unsafe void Seat(nint who) {
         var pose = Pose(who, out var skeleton);
         if(pose == null || pose->ModelInSync == 0) return;
         WeaponsOf(who, weaponModels);
@@ -142,7 +142,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(After all of ours) each sat on its limb as it was, where that is by now.</summary>
-    private unsafe void WeaponsFollow() {
+    internal unsafe void Follow() {
         FirstTouch.End();
         foreach(var (pointer, seat) in weaponSeats) {
             if(seat.Frame != renderFrame) continue;

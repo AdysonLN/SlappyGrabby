@@ -222,13 +222,13 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, Arms arm
         // (an ear / the tail / a lock of hair: where it is now - just bent by its pull this frame (the physics, before
         // the hands) - not where the UI found it before that: the hand a frame behind what it holds)
         // (only while they're still there: reading a gone character's skeletons crashed the game)
-        if(hold.Loose && !hold.Releasing && old.ObjectAlive(hold.Actor)) old.LooseGripFromPose(hold);
+        if(hold.Loose && !hold.Releasing && ObjectAlive(hold.Actor)) old.LooseGripFromPose(hold);
         // a slap: swung back and in, the hit, and home (SlapSwing.cs)
         var slapHits = hold.Slap && SlapStep(hold, dt);
         if(!hold.Slap) hold.Weight = Math.Clamp(hold.Weight + (hold.GoesBack ? -dt / ReleaseTime : dt / (hold.Arm.NewArm == true ? ArmReachTime : ReachTime)), 0, 1);   // (eased: see the blend)
         // (held by the neck: the one held does nothing with that hand - left as the game has it. Its weight none too: let
         // go, or held another way, it starts from there - not from a hold it was never drawn in)
-        if(!hold.Releasing && hold.Actor != actor && ZoneDef.All[hold.Zone].Kind == ZoneKind.Hand && old.ObjectAlive(hold.Actor) &&
+        if(!hold.Releasing && hold.Actor != actor && ZoneDef.All[hold.Zone].Kind == ZoneKind.Hand && ObjectAlive(hold.Actor) &&
            old.HoldHandLeftFree(actor, side, hold.Actor, ZoneDef.HandSideOf(hold.Zone))) { hold.Weight = 0; return false; }
         if(slapHits) {
             try { hold.Strike.SlapImpact?.Invoke(); } catch(Exception ex) { Log.Warning($"[hands] the slap's hit failed ({ex})"); }

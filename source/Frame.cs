@@ -83,7 +83,7 @@ public sealed partial class Plugin {
                 new("emote record", emoteRecorder.Frame),
                 new("timeline record", TimelineRecordFrame),
                 new("face record", faceRecorder.Frame),
-                new("weapons", WeaponsNote),                 // (first: how each sits where the game's put it)
+                new("weapons", weaponFollow.Note),           // (first: how each sits where the game's put it)
                 new("trace: start", () => { jitterWatch.LegTrace("start"); headWatch.Trace("start"); }),
                 new("hair start", hairFalls.HairStart),      // (first: the hair as the game left it)
                 new("test copy", copyForTests.Lay),
@@ -119,7 +119,7 @@ public sealed partial class Plugin {
                 new("fight: pose", ApplyFight),
                 new("trace: leash+fight", () => { jitterWatch.LegTrace("leash+fight"); headWatch.Trace("leash+fight"); }),
                 new("carry: pose", ApplyCarry),
-                new("carried weapons", HideCarriedWeapons),
+                new("carried weapons", weaponFollow.HideCarried),
                 new("trace: carry", () => { jitterWatch.LegTrace("carry"); headWatch.Trace("carry"); }),
                 new("kiss: pose", ApplyKiss),
                 new("trace: kiss", () => { jitterWatch.LegTrace("kiss"); headWatch.Trace("pet"); }),
@@ -184,7 +184,7 @@ public sealed partial class Plugin {
                 new("trace: legs", () => jitterWatch.LegTrace("dps")),
                 new("held facing", heldPlayers.HoldHeldFacing),
                 new("trace: facing", () => headWatch.Trace("facing")),
-                new("weapons follow", WeaponsFollow),        // (last: the hands, the back, the hips as they've ended up)
+                new("weapons follow", weaponFollow.Follow),  // (last: the hands, the back, the hips as they've ended up)
                 new("head watch", headWatch.End),   // (debug logging on: the head shaking while sucking - HeadWatch.cs)
                 new("finger watch", jitterWatch.WatchFingers),
                 new("loose models unposed", looseModels.LooseUnposed),   // (what nobody's put anywhere this frame: not seen - LooseModels.cs)

@@ -765,7 +765,8 @@ public sealed partial class Plugin {
         return false;
     }
 
-    internal static Vector3 Horizontal(Vector3 v) => new(v.X, 0, v.Z);
+    /// <summary>We're leading it - placed by us, or held standing.</summary>
+    private bool LedByUs(nint actor) => heldPlayers.Holds(actor) || idled.ContainsKey(actor);
 
     /// <summary>Draws each led one where they're led (or blending back to where they are), walking the right way.</summary>
     private unsafe void StepLed(float dt) {

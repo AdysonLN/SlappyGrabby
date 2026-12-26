@@ -401,12 +401,6 @@ public sealed partial class Plugin {
         return true;   // (the click is the yank's - not a grab or slap)
     }
 
-    internal static float DistanceToSegment(Vector2 p, Vector2 a, Vector2 b) {
-        var ab = b - a;
-        var t = ab.LengthSquared() > 1e-6f ? Math.Clamp(Vector2.Dot(p - a, ab) / ab.LengthSquared(), 0, 1) : 0;
-        return Vector2.Distance(p, a + ab * t);
-    }
-
     /// <summary>The back and neck bent toward a spot (world) - <paramref name="amount"/> of the furthest bend (never
     /// past pointing right at it); the head turned back up part of the way.</summary>
     private unsafe void BendBody(nint actor, Vector3 towardWorld, float degrees, bool done) {
