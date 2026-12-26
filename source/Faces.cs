@@ -75,6 +75,8 @@ internal sealed class FaceMood {
 
 // (Drawn: the bones as drawn after our write - Customize+ & co on top - taken once the frame's rendered)
 internal sealed class FaceWrite {
+    public Rig? Rig;              // (the face it was written on, and where its tongue starts)
+    public Vector3 TongueRoot;
     public hkQsTransformf[] Base = Array.Empty<hkQsTransformf>(), Result = Array.Empty<hkQsTransformf>(); public hkQsTransformf[]? Drawn, DrawnIn;   // (DrawnIn: the array Drawn's written into, again and again)
     // (where the head is drawn against where we posed it - Customize+ moving the head (a lower head, say): the drool,
     // and the picking of its spot, go by the head as drawn. Measured on the head bone, after each frame's drawn)
@@ -126,7 +128,6 @@ public sealed partial class Plugin {
     private readonly Random faceRandom = new();
     private readonly MovingStyles movingStyles = new();
     internal readonly FaceDemo faceDemo;
-    private static HashSet<string>? mouthBones;
 
     // Audio scheduling is on the UI thread. Only the bone update changes a face. Samples
     // are shared read-only with the sound cache, with no decoding on the render thread.
@@ -438,389 +439,68 @@ public sealed partial class Plugin {
         if(!soloRuns.IsEmpty) foreach(var (actor, run) in soloRuns) Note(actor, run.At + (run.SpasmOnly ? 0 : SoloBuild), false);
     }
 
-    /// <summary>The face as its mood has it: the steady face for how far gone, the reaction, the blink - each blended onto
-    /// what the game has it doing, bone by bone; the bones hung on them moved along.</summary>
-    private readonly Dictionary<nint, (Rig Rig, Vector3 TongueRoot, Vector3[] Offsets)> faceShapes = ByAddress.Map<(Rig Rig, Vector3 TongueRoot, Vector3[] Offsets)>();
-
+    /// <summary>The face as its mood has it, onto what the game has it doing: the steady face for how far gone, the reaction, the blink and
+    /// the rest, bone by bone; the bones hung on them moved along.</summary>
+    /// <param name="picking">The mouth held open while the drool's spot is picked: nothing of what goes on.</param>
     private unsafe void WearFace(nint actor, FaceMood m, double now, bool picking = false) {
         var pose = FacePose(actor, alternateJaw: true);
         if(pose == null || pose->Skeleton == null) return;
         var count = Math.Min(Math.Min(pose->Skeleton->Bones.Length, pose->ModelPose.Length), pose->Skeleton->ReferencePose.Length);
         count = Math.Min(count, pose->Skeleton->ParentIndices.Length);
         if(count <= 0 || count > 1024) return;
-        var parents = pose->Skeleton->ParentIndices;
-        var sign = m.Sign;
-        var signAmount = sign.Weight * (1f - m.KissHide);
         // (an idle face that gives way to an animation's own expression: off while one plays - as seen last frame, below)
         var givesWay = m.Idle && !IdleFaceThroughEmotes(actor) && !JustIdling(actor);
         if(!givesWay) { m.GameFace = 0; m.GameFaceOn = false; }
-        // (a prop's face over a DPS's: the brows and the eyes stay the DPS's, the mouth and the cheeks are the prop's)
-        var layered = !m.Idle && (sign.Weight > 0 || m.PropOver > 0);
-        var faceShow = m.Strength > .001f ? m.Show * (1f - m.KissHide) * (1f - m.GameFace) : 0;
-        var baseShow = faceShow * (1 - sign.Weight);
-        var show = baseShow + signAmount;
-        if(layered) baseShow = faceShow;
-        var baseAmount = baseShow * MathF.Min(m.Strength, 1f);
-        var amount = baseAmount + (layered ? 0 : signAmount);
-        var mouthLeft = 1 - SmoothStep(m.PropOver);
-        var over = MathF.Max(m.Strength - 1f, 0f);   // (past 100%: each pose pushed further than it goes)
-        var previewing = !picking && actor == faceDemo.Actor && faceDemo.Cycling;
-        if(previewing) {
-            // Return to neutral briefly between cards so a new pose doesn't snap onto the face.
-            var fade = (float)Math.Clamp(Math.Min(now - m.StyleStart, faceDemo.Left(now)) / 0.25, 0, 1);
-            amount *= fade * fade * (3 - 2 * fade);
-        }
-        // A redraw can swap to another face with precisely the same number of bones.
         var names = FaceBoneIndex(pose);
-        var tongueRoot = names.TryGetValue("j_f_bero_01", out var index) && (uint)index < (uint)count
-            ? ToVector(pose->Skeleton->ReferencePose[index].Translation) : Vector3.Zero;
-        var knownRig = faceShapes.TryGetValue(actor, out var saved);
-        var changedRig = !knownRig || saved.Rig != Skeletons.Of(pose) ||
-            saved.TongueRoot != tongueRoot || saved.Offsets.Length != count;
-        if(changedRig && knownRig) faceWrites.Remove(actor);
-        // (what the game has: our last write undone if nothing's posed it since)
-        if(!faceWrites.TryGetValue(actor, out var w) || w.Base.Length != count) faceWrites[actor] = w = new FaceWrite { Base = new hkQsTransformf[count], Result = new hkQsTransformf[count] };
-        // (...or still as it was drawn: not posed again by the game, but changed after us - Customize+ & co. Taken as a
-        // new pose, their change went on twice: the face's C+ sizes doubled on every frame the game left the face be)
-        var drawn = w.Drawn is { } wasDrawn && wasDrawn.Length == count ? wasDrawn : null;
-        w.Drawn = null;
+        var last = LastOn(actor, pose, names, count);
         using var lentGame = Spare.Array(count, out hkQsTransformf[] game);
-        for(var i = 0; i < count; i++) {
-            var now_ = pose->ModelPose[i];
-            game[i] = w.Result[i].Rotation.W != 0 && (SameBone(now_, w.Result[i]) || (drawn != null && Near(now_, drawn[i]))) ? w.Base[i] : now_;
-        }
-        // (each bone against the one it hangs on)
         using var lentLocal = Spare.Array(count, out (Vector3 At, Quaternion Turn, Vector3 Size)[] local);
-        for(var i = 0; i < count; i++) {
-            int p = parents[i];
-            local[i] = p >= 0 && p < i ? Relative(game[p], game[i]) : (ToVector(game[i].Translation), TurnOf(game[i]), ToVector(game[i].Scale));
-        }
-        if(givesWay) {
-            // (the game's own face, off its rest: the brows, cheeks and lips - not the lids (blinks) nor the eyes. Past a
-            // few degrees or a millimetre and a half on any of them: an expression's playing; back under half that: over)
-            var tells = FaceTells(pose);
-            var seen = 0f;
-            for(var i = 0; i < count; i++) {
-                if(!tells[i] || parents[i] < 0 || parents[i] >= i) continue;
-                var rest = pose->Skeleton->ReferencePose[i];
-                var turned = 2 * MathF.Acos(Math.Clamp(MathF.Abs(Quaternion.Dot(Quaternion.Normalize(local[i].Turn), Quaternion.Normalize(TurnOf(rest)))), 0, 1));
-                var moved = Vector3.Distance(local[i].At, ToVector(rest.Translation));
-                seen = MathF.Max(seen, MathF.Max(turned / (3.5f * MathF.PI / 180), moved / 0.0015f));
-            }
-            var was = m.GameFaceOn;
-            if(seen >= 1) m.GameFaceOn = true; else if(seen <= 0.5f) m.GameFaceOn = false;
-            if(LoggingOn && was != m.GameFaceOn) Log.Trace("face", $"{actor:X}: the animation's own expression {(m.GameFaceOn ? "on" : "over")} ({seen:0.##})");
-            m.GameFace += ((m.GameFaceOn ? 1f : 0f) - m.GameFace) * (1f - MathF.Exp(-Math.Clamp(lastDt, 0.001f, 0.05f) / 0.12f));
-        }
-        var skip = m.Mouth ? (mouthBones ??= MouthBoneSet()) : null;
-        // (someone targeted: the eyes on them - the game's own look, the expression leaves the eyes alone. Not with the
-        // eyes rolled back - those stay rolled)
-        var eyesFree = EyesOnTarget(actor, m, now);
-        // (the character's own face - Customize+ and the like: its sizes kept as they are; where it moves a bone, learned
-        // while no face is being worn, and kept too - the expressions go on top of that face, not the game's plain one)
-        var shape = saved.Offsets;
-        if(changedRig || shape == null) {
-            ByAddress.MakeRoom(faceShapes, 64, actor);
-            // (no moves of its own learned off the face as it was then: that was whatever the face was doing - an emote's
-            // smile, a face pose, last moment's expression - and it stayed under every expression after, a smirk at low
-            // strength. Customize+'s moves go on after ours anyway; the face's sizes are still kept, below)
-            shape = new Vector3[count];
-            faceShapes[actor] = (Skeletons.Of(pose), tongueRoot, shape);
-        }
         using var lentSizes = Spare.Array(count, out Vector3[] sizes);
-        for(var i = 0; i < count; i++) sizes[i] = local[i].Size;
-        // (the animation's own expression taken off first - the face at rest, the eyes still looking where they look)
-        var idleLook = m.Idle && m.Style is { } worn ? IdleLookFor(worn.Id) : null;
-        // A game animation can move the jaw root independently of the lip bones.
-        // (combined: the lips go by the mouth's expression - none: the mouth left as it is; the eyes' blinks and winks only
-        // with the eyes worn)
-        var mouthLook = m.Idle && m.MouthStyle is { } mouthWorn ? IdleLookFor(mouthWorn.Id) : (m.StyleParts & FaceMouth) != 0 ? idleLook : null;
-        var upperLook = (m.StyleParts & FaceUpper) != 0 ? idleLook : null;
-        var closedJaw = mouthLook is { Lips: not IdleLipPose.Parted } && names.TryGetValue("j_ago", out var rootJaw) ? rootJaw : -1;
-        for(var i = 0; i < count; i++) {
-            if(parents[i] < 0 || parents[i] >= i || (i != closedJaw && KeepFaceBone(pose, i))) continue;
-            var rest = pose->Skeleton->ReferencePose[i];
-            local[i] = (Vector3.Lerp(local[i].At, ToVector(rest.Translation) + shape[i], show), Quaternion.Slerp(local[i].Turn, TurnOf(rest), show), local[i].Size);
-        }
-        // the steady face: calm to strained, by how far gone - or the style, moving
-        var styled = m.Style != null;
-        var split = m.Idle && (m.IdleMouthStrength != m.Strength || m.IdleCheekStrength != m.Strength);
-        if(m.Style is { } style) {
-            var styleWeight = previewing ? amount : baseAmount;
-            // (combined: the eyes, brows and the rest from the one; the mouth and cheeks from the other - or left alone)
-            Blend(movingStyles.At(actor, m, style, now, previewing), styleWeight, splitMouth: split, parts: m.Idle ? m.StyleParts : FaceAll);
-            if(m.Idle && m.MouthStyle is { } mouthStyle)
-                Blend(movingStyles.At(actor, m, mouthStyle, now, previewing, mouthPart: true), styleWeight, splitMouth: split, parts: FaceMouth | FaceCheeks);
-        }
-        else if(m.Giver) {
-            Blend(FaceGiverSmile, amount * 0.8f * (1f - m.ArousalShown));
-            Blend(FaceGiverFocus, amount * 0.85f * Math.Clamp((m.ArousalShown - 0.2f) / 0.5f, 0f, 1f));
-            Blend(FaceGiverStrain, amount * 0.6f * Math.Clamp((m.ArousalShown - 0.75f) / 0.25f, 0f, 1f));
-        } else if(!picking && !m.Idle) {
-            Blend(FaceCalm, amount * 0.85f);
-            Blend(FaceWorried, amount * 0.85f * Math.Clamp((m.ArousalShown - 0.15f) / 0.45f, 0f, 1f));
-            Blend(FaceWince, amount * 0.7f * Math.Clamp((m.ArousalShown - 0.7f) / 0.3f, 0f, 1f));
-        }
-        if(mouthLook?.Gesture is IdleGesture.Chew or IdleGesture.Talk) {
-            var slide = m.Motion.ChewSide * baseAmount;
-            var round = m.Motion.RoundLips * baseAmount;
-            foreach(var delta in mouthLook.Style.Face) {
-                if(!names.TryGetValue(delta.Bone, out var joint) || joint >= count) continue;
-                var bone = delta.Bone;
-                var outward = bone.EndsWith("_l", StringComparison.Ordinal) ? -1 : 1;
-                if(bone == "j_ago") local[joint].At.Z -= .0024f * slide;
-                else if(bone.Contains("hoho") && outward * slide > 0)
-                    local[joint].At += new Vector3(.001f, .0006f, .003f * outward) * MathF.Abs(slide);
-                else if(bone.Contains("lip") && !bone.Contains("_02")) {
-                    var pinch = bone.Contains("slip") ? .0045f : .0015f;
-                    local[joint].At += new Vector3(.003f * round, 0, -.0012f * slide - outward * pinch * round);
-                }
-            }
-        }
-        // the reaction on top: up quick, held, eased off
-        var faceOn = MathF.Max(m.Show, m.In ? 0f : 1f) * (1f - m.KissHide) * MathF.Min(m.Strength, 1f) * (1f - m.GameFace);
-        // (a style: the reactions lighter, and only on the brows and cheeks - its mouth, tongue and eyes its own)
-        var beforeReactions = skip;
-        if(styled) { faceOn *= previewing ? 0f : 0.4f; skip = StyleSkip(skip); }
-        if(m.Prev is { } prev) {
-            var left = m.PrevFade(now);
-            if(left <= 0f) m.Prev = null;
-            else Blend(prev, m.PrevWeight * left * faceOn);
-        }
-        if(m.Flash is { } flash) {
-            var env = m.FlashEnvelope(now);
-            if(m.FlashOver(now)) m.Flash = null;
-            else Blend(flash, env * m.FlashPeak * faceOn);
-        }
-        // Only reactions should skip the style's eyelids. A blink needs the full lid pose.
-        skip = beforeReactions;
-        var mouthKept = mouthLeft;
-        mouthLeft = 1;
-        if(signAmount > 0 && sign.Prop) {
-            Blend(PropFaces.Layers.Smile, signAmount * sign.Smile, guide: true);
-            Blend(PropFaces.Layers.SmileLips, signAmount * sign.Smile, guide: true);
-            Blend(FaceLayers.Open, signAmount * sign.Open, guide: true);
-            Blend(PropFaces.Layers.Pucker, signAmount * sign.Pucker, guide: true);
-            if(sign.Wide > 0) Blend(FaceLayers.Wide, signAmount * sign.Wide, guide: true);
-            Blend(FaceBlink, signAmount * sign.Lids, guide: true);
-            if(sign.LidLeft > 0) Blend(PropFaces.Layers.LidLeft, signAmount * sign.LidLeft * (1 - sign.Lids), guide: true);
-            if(sign.LidRight > 0) Blend(PropFaces.Layers.LidRight, signAmount * sign.LidRight * (1 - sign.Lids), guide: true);
-            // (the cheeks drawn in; a swallow: the chin up a moment)
-            void Shift(string bone, Vector3 by) { if(names.TryGetValue(bone, out var index) && index < count) local[index].At += by * signAmount; }
-            foreach(var (side, inward) in new[] { ("l", 1f), ("r", -1f) }) {
-                Shift("j_f_hoho_" + side, new Vector3(-.0012f, 0, .0034f * inward) * (sign.Hollow * .2f));   // (the upper cheeks hardly: it's below them that they go in)
-                Shift("j_f_dhoho_" + side, new Vector3(-.0010f, .0006f, .0042f * inward) * sign.Hollow);
-            }
-            Shift("j_f_dago", new Vector3(0, .0016f, 0) * sign.Swallow);
-            if(sign.Round > 0) foreach(var (part, ahead, off, into) in PropFaces.Layers.Round) foreach(var (side, inward) in new[] { ("l", 1f), ("r", -1f) }) {
-                var by = new Vector3(ahead, off, into * inward);
-                // (the inner edge of a lip goes along with the rest of it: only the difference)
-                if(part.EndsWith("_02", StringComparison.Ordinal) && names.TryGetValue("j_f_" + part + "_" + side, out var inner) && inner < count && names.TryGetValue("j_f_" + part[..^1] + "1_" + side, out var outer) && parents[inner] == outer)
-                    foreach(var (whole, a, o, i) in PropFaces.Layers.Round) if(whole == part[..^1] + "1") by -= new Vector3(a, o, i * inward);
-                Shift("j_f_" + part + "_" + side, by * sign.Round);
-            }
-        } else if(signAmount > 0) {
-            // These layers have their own calibrated strength, independent of
-            // the idle exaggeration slider. Leave the final blink pass intact.
-            Blend(SignFaceLayers.Relaxed, signAmount, guide: true);
-            Blend(SignFaceLayers.Smirk, signAmount * sign.Smile, guide: true);
-            Blend(SignFaceLayers.Smile, signAmount * sign.Smile, guide: true);
-            Blend(sign.Kind == Gesture.MouthStroke ? FaceLayers.Gasp : FaceLayers.Open, signAmount * sign.Open, guide: true);
-            Blend(FaceBlink, signAmount * sign.Lids, guide: true);
-            if(sign.Kind == Gesture.CheekHook) {
-                PullCorner("l", -1, sign.PullLeft);
-                PullCorner("r", 1, sign.PullRight);
-                void PullCorner(string side, float direction, float pull) {
-                    if(pull <= 0) return;
-                    var shift = new Vector3(.004f, -.004f, direction * .012f) * pull * (1 - m.KissHide);
-                    void Move(string part, float share) {
-                        if(names.TryGetValue("j_f_" + part + "_" + side, out var index) && index < count)
-                            local[index].At += shift * share;
-                    }
-                    Move("uslip", 1); Move("dslip", 1);
-                    Move("umlip_01", .55f); Move("dmlip_01", .55f);
-                    Move("hoho", .37f); Move("dhoho", .42f);
-                }
-            }
-        }
-        mouthLeft = mouthKept;
-        if(!previewing && !picking && !m.Idle) {
-            // Shared by Automatic and every style. Preserve the style's individual expression
-            // while letting the jaw, eyelids and brow react on different time scales.
-            var motion = m.Motion;
-            var weights = FaceMotion.FaceResponse(m);
-            Blend(m.Giver ? FaceLayers.Focus : FaceLayers.Tense, amount * weights.Brow);
-            Blend(m.Style?.Preview?.Beat == FaceBeat.Surprise ? FaceLayers.Gasp : FaceLayers.Open, amount * weights.Jaw);
-            Blend(FaceLayers.Gasp, amount * motion.LipRound * .65f);
-            Blend(FaceLayers.Wide, amount * motion.LidLift);
-            Blend(FaceBlink, amount * weights.Lids);
-            Blend(FaceLayers.Release, amount * motion.Rest * .48f);
-        }
-        if(!previewing && !picking) {
-            var motion = m.Motion;
-            // Apply one head-relative glance to both eyes, on top of the current gaze.
-            // Convert through each eye's own rest axes so the two eyes stay parallel.
-            foreach(var name in EyeBones) {
-                if(!names.TryGetValue(name, out var i) || i >= count) continue;
-                var rest = RestTurn(pose, i);
-                local[i].Turn = motion.TurnEye(local[i].Turn, rest, amount * (1f - eyesFree));
-            }
-        }
-        // Captured styles include their own matched tongue and jaw deltas. For other styles
-        // borrow the opening from the capture, with room for movement from the original lips.
-        var tongue = m.Motion;
-        var mouthOpens = amount * mouthLeft;
-        mouthLeft = 1;
-        if(tongue.MouthClearance > 0 && m.Style?.CapturedTongue != true) {
-            var opening = tongue.MouthClearance * Math.Clamp(mouthOpens * 1.65f, 0, 1);
-            // Recorded game expressions also rotate the jaw root. The capture only turns
-            // the facial jaw, so remove that extra root turn as the mouth opens.
-            if(names.TryGetValue("j_ago", out var jaw) && jaw < count) {
-                var p = parents[jaw];
-                if(p >= 0 && p < jaw) {
-                    var original = Relative(game[p], game[jaw]);
-                    local[jaw].At = Vector3.Lerp(local[jaw].At, original.At, opening);
-                    local[jaw].Turn = Quaternion.Slerp(local[jaw].Turn, original.Turn, opening);
-                }
-            }
-            Blend(FaceLayers.TongueMouth, opening * (.86f + .11f * tongue.Jaw), true);
-            Blend(FaceLayers.Tongue, amount, true);
-        }
-        if(tongue.TongueMix > 0) {
-            foreach(var d in FaceLayers.Tongue) {
-                if(!names.TryGetValue(d.Bone, out var i) || i >= count) continue;
-                var depth = d.Bone == "j_f_bero_01" ? .2f : d.Bone == "j_f_bero_02" ? .4f : .65f;
-                local[i].Turn = tongue.TurnTongue(local[i].Turn, depth * amount);
-            }
-            RetargetTongue(pose, names, local, shape, amount * tongue.TongueReach, layered ? 0 : sign.Weight);
-        }
-        // (the tongue tipped up or down as set - while it's out: bent along its length, most at its root)
-        var lift = TongueLiftOf(actor, m.Idle);
-        var swing = TongueSideOf(actor, m.Idle);
-        var liftBy = amount * MathF.Max(tongue.TongueMix, m.Style?.CapturedTongue == true ? 1f : 0f);
-        if((lift != 0 || swing != 0) && liftBy > 0.001f) {
-            var by = MathF.PI / 180 * Math.Clamp(liftBy, 0f, 1f);
-            foreach(var (bone, share) in TongueLiftShares) {
-                if(!names.TryGetValue(bone, out var i) || i >= count) continue;
-                local[i].Turn = Quaternion.Normalize(local[i].Turn * Quaternion.CreateFromYawPitchRoll(swing * by * share, 0, lift * by * share));
-            }
-        }
-        // female Au Ra: their mouth is narrower - the lips spread a little while the tongue's out, so it fits through
-        if(tongue.MouthClearance > 0 && DrawnAuRaFemale(actor)) {
-            var widen = tongue.MouthClearance * Math.Clamp(mouthOpens * 1.65f, 0, 1);
-            if(widen > .001f) foreach(var (bone, part) in AuRaMouthWiden) {
-                if(!names.TryGetValue(bone + "_l", out var l) || !names.TryGetValue(bone + "_r", out var r) || l >= count || r >= count) continue;
-                if(parents[l] != parents[r]) continue;   // (apart along the line between the two sides, in their parent's space)
-                var across = local[l].At - local[r].At;
-                local[l].At += across * (part * widen * .5f);
-                local[r].At -= across * (part * widen * .5f);
-            }
-        }
-        // a blink: shut and open again in a fifth of a second
-        if(upperLook != null) {
-            var closure = upperLook.Gesture == IdleGesture.Shut ? baseShow : baseAmount;
-            // A full blink is already closed, even on an exaggerated expression.
-            Blend(FaceBlink, closure * m.Motion.IdleClose, guide: true);
-            if(m.Motion.Wink > 0) Blend(upperLook.Gesture == IdleGesture.WinkLeft ? IdleLids.Left : IdleLids.Right, baseShow * m.Motion.Wink, guide: true);
-        }
-        var b = now - m.BlinkAt;
-        if(b >= 0 && b < 0.2 && (!styled || m.Style!.Blinks || !layered && sign.Weight > .5f))
-            Blend(FaceBlink, (float)(b < 0.08 ? b / 0.08 : 1.0 - (b - 0.08) / 0.12) *
-                MathF.Min(1f, MathF.Max(sign.Weight, m.Strength) + 0.3f) * (1f - m.KissHide), guide: m.Idle);
-        // (back to the character's space: each from the one it hangs on - and written)
         using var lentResult = Spare.Array(count, out hkQsTransformf[] result);
-        var pop = upperLook?.Gesture == IdleGesture.DoubleTake
-            ? m.Motion.EyePop * baseAmount * MathF.Min(1.45f, 1 + over * .2f) : 0;
-        int popHead = -1, popLeft = -1, popRight = -1;
+        var cards = !picking && actor == faceDemo.Actor && faceDemo.Cycling;
+        faceWork.Begin(pose, names, m, now, picking, cards ? faceDemo.Left(now) : null, game, local, sizes);
+        faceWork.Read(last);
+        if(givesWay) GiveWay(actor, m, faceWork.GameFace());
+        faceWork.TakeOff(EyesOnTarget(actor, m, now));
+        if(m.Style is { } style) faceWork.Style(movingStyles.At(actor, m, style, now, cards),
+            m.Idle && m.MouthStyle is { } mouth ? movingStyles.At(actor, m, mouth, now, cards, mouthPart: true) : null);
+        else faceWork.Steady();
+        faceWork.Chew();
+        faceWork.Reactions();
+        faceWork.Sign();
+        faceWork.Response();
+        faceWork.Glance();
+        faceWork.Tongue(TongueLiftOf(actor, m.Idle), TongueSideOf(actor, m.Idle), DrawnAuRaFemale(actor));
+        faceWork.Blink();
         // (Export Pose: the frame picked on its slider, held - FacePose.cs)
-        var heldFrame = picking ? null : facePose.Held(actor, count);
-        var selfieEyes = heldFrame == null && eyesFree >= .999f && phoneUp && phoneCam == 0 && SelfActor()?.Address == actor;
-        if((pop > .001f || selfieEyes) && names.TryGetValue("j_kao", out var popRoot)) {
-            popHead = popRoot;
-            if(names.TryGetValue("j_f_eye_l", out var lEye)) popLeft = lEye;
-            if(names.TryGetValue("j_f_eye_r", out var rEye)) popRight = rEye;
-        }
-        for(var i = 0; i < count; i++) {
-            int p = parents[i];
-            // Move along the head's forward axis even while looking at a target.
-            // Apply before composing the children so each iris travels with its eye.
-            if(pop > .001f && (i == popLeft || i == popRight) && popHead >= 0 && popHead < i && p >= 0 && p < i) {
-                var forward = TurnOf(result[popHead]) * Quaternion.Inverse(RestTurn(pose, popHead));
-                var inParent = Quaternion.Inverse(TurnOf(result[p])) * forward;
-                local[i].At += Vector3.Transform(Vector3.UnitZ, inParent) * (.023f * pop);
-                local[i].Size *= 1 + .48f * pop;
-            }
-            result[i] = p >= 0 && p < i ? Compose(result[p], heldFrame != null ? heldFrame[i] : local[i]) : game[i];
-            if(selfieEyes && (i == popLeft || i == popRight))
-                result[i].Rotation = game[i].Rotation;
-        }
-        for(var i = 0; i < count; i++) {
-            pose->ModelPose[i] = result[i];
-            w.Base[i] = game[i];
-            w.Result[i] = result[i];
-        }
+        var held = picking ? null : facePose.Held(actor, count);
+        faceWork.Write(last, result, held, phoneUp && phoneCam == 0 && SelfActor()?.Address == actor);
         if(!picking) {
-            facePose.Keep(actor, m, local, now);   // (Export Pose - FacePose.cs)
-            facePose.Take(actor, heldFrame != null, pose, result);
+            facePose.Keep(actor, m, local, now);
+            facePose.Take(actor, held != null, pose, result);
         }
-        // Hands solve before faces. Keep the final lower lip in head space so
-        // next frame's fingertip follows the jaw without lagging the head.
-        if(sign.Kind == Gesture.LipTease && names.TryGetValue("j_kao", out var head) && head < count &&
-           names.TryGetValue("j_f_dlip_02_l", out var leftLip) && leftLip < count &&
-           names.TryGetValue("j_f_dlip_02_r", out var rightLip) && rightLip < count) {
-            var center = (ToVector(result[leftLip].Translation) + ToVector(result[rightLip].Translation)) * .5f;
-            w.LowerLip = Vector3.Transform(center - ToVector(result[head].Translation), Quaternion.Inverse(TurnOf(result[head])));
-            w.LowerLipFrame = renderFrame;
-        }
-        if(sign.Kind == Gesture.CheekHook && names.TryGetValue("j_kao", out var skull) && skull < count) {
-            for(int side = 0; side < 2; side++) {
-                w.Corners[side] = null;
-                if(!names.TryGetValue("j_f_uslip_" + SideName[side], out var upper) || upper >= count ||
-                   !names.TryGetValue("j_f_dslip_" + SideName[side], out var bottom) || bottom >= count) continue;
-                var middle = (ToVector(result[upper].Translation) + ToVector(result[bottom].Translation)) * .5f;
-                w.Corners[side] = Vector3.Transform(middle - ToVector(result[skull].Translation), Quaternion.Inverse(TurnOf(result[skull])));
-            }
-            w.CornerFrame = renderFrame;
-        }
-        faceDrawnNow.Add((w, (nint)pose, count));
+        faceWork.KeepLips(last, result);
+        faceDrawnNow.Add((last, (nint)pose, count));
         m.FacePosed = true;
+    }
+    private readonly FaceWork faceWork = new();
 
-        void Blend(FaceDelta[] deltas, float weight, bool guide = false, bool splitMouth = false, int parts = FaceAll) {
-            weight = Math.Clamp(weight, 0f, 1f);
-            if(weight <= 0.001f) return;
-            var defaultPush = guide ? 1f : 1f + over;
-            foreach(var d in deltas) {
-                if(skip != null && skip.Contains(d.Bone)) continue;
-                if(!names.TryGetValue(d.Bone, out var i) || i >= count) continue;
-                var part = FacePartOf(d.Bone);
-                if((parts & part) == 0) continue;
-                var influence = part == FaceUpper ? weight : weight * mouthLeft;
-                if(influence <= .001f) continue;
-                var push = defaultPush;
-                if(splitMouth && part != FaceUpper) {
-                    var partStrength = part == FaceMouth ? m.IdleMouthStrength : m.IdleCheekStrength;
-                    influence = baseShow * MathF.Min(partStrength,1f);
-                    if(influence <= .001f) continue;
-                    push = MathF.Max(1f,partStrength);
-                }
-                if(eyesFree > 0f && d.Bone is "j_f_eye_l" or "j_f_eye_r") {
-                    influence *= 1f - eyesFree;
-                    if(influence <= .001f) continue;
-                }
-                if(d.Bone.StartsWith("j_f_bero", StringComparison.Ordinal)) {
-                    influence *= m.Motion.TongueReach;
-                    if(influence <= .001f) continue;
-                }
-                var rest = pose->Skeleton->ReferencePose[i];
-                var restTurn = TurnOf(rest);
-                var turn = push == 1f ? d.Turn : Quaternion.Slerp(Quaternion.Identity, d.Turn, push);
-                var scale = Vector3.One + (d.Size - Vector3.One) * push;
-                // At high strength, shrinking a bone past zero would mirror its children.
-                if(m.Idle && push > 1f) scale = Vector3.Max(scale, new Vector3(.1f));
-                var wanted = (ToVector(rest.Translation) + shape[i] + d.Move * push, Quaternion.Normalize(restTurn * turn), sizes[i] * scale);
-                local[i] = (Vector3.Lerp(local[i].At, wanted.Item1, influence), Quaternion.Slerp(local[i].Turn, wanted.Item2, influence), Vector3.Lerp(local[i].Size, wanted.Item3, influence));
-            }
-        }
+    /// <summary>What was written last on this face. Another one, by its bones: nothing yet. (A redraw can swap to another face with precisely the
+    /// same number of bones.)</summary>
+    private unsafe FaceWrite LastOn(nint actor, hkaPose* pose, Dictionary<string, int> names, int count) {
+        var root = names.TryGetValue("j_f_bero_01", out var index) && (uint)index < (uint)count ? ToVector(pose->Skeleton->ReferencePose[index].Translation) : Vector3.Zero;
+        var rig = Skeletons.Of(pose);
+        if(faceWrites.TryGetValue(actor, out var last) && last.Rig == rig && last.TongueRoot == root && last.Base.Length == count) return last;
+        ByAddress.MakeRoom(faceWrites, 64, actor);
+        return faceWrites[actor] = new FaceWrite { Rig = rig, TongueRoot = root, Base = new hkQsTransformf[count], Result = new hkQsTransformf[count] };
+    }
+
+    /// <summary>The animation has an expression of its own, or not any more (back under half of what showed it).</summary>
+    private static void GiveWay(nint actor, FaceMood m, float seen) {
+        var was = m.GameFaceOn;
+        if(seen >= 1) m.GameFaceOn = true; else if(seen <= 0.5f) m.GameFaceOn = false;
+        if(LoggingOn && was != m.GameFaceOn) Log.Trace("face", $"{actor:X}: the animation's own expression {(m.GameFaceOn ? "on" : "over")} ({seen:0.##})");
+        m.GameFace += ((m.GameFaceOn ? 1f : 0f) - m.GameFace) * (1f - MathF.Exp(-Math.Clamp(lastDt, 0.001f, 0.05f) / 0.12f));
     }
 
     // (how far the eyes are left to the game's own look at a target - eased, not snapped)

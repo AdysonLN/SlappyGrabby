@@ -1410,8 +1410,6 @@ public sealed partial class Plugin {
         if(touched && body.Last.TryGetValue(index, out var had) && had.Valid) body.Last[index] = new Written { Valid = true, Base = had.Base, Result = result };
     }
 
-    private static readonly string[] EyeBones = { "j_f_eye_l", "j_f_eye_r" };
-
     /// <summary>The eyeballs (the face's own skeleton - its bones in the body's model space) turned to look at
     /// <paramref name="at"/> (model space), as far as eyes go from where the head faces.</summary>
     private unsafe void LookEyesAt(nint actor, Vector3 at, float weight, PhonePose held, Quaternion skull, Quaternion restHead) {

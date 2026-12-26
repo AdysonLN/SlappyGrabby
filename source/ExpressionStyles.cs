@@ -40,22 +40,12 @@ internal static class ExpressionStyles {
         if(id == AhegaoStyle) tongue = true;
     }
 
-    // (the reactions on top of a style: these left to the style - its mouth, tongue, eyes and lids)
-    private static HashSet<string>? styleKept;
-    internal static HashSet<string> StyleKeptSet() {
+    /// <summary>What the reactions leave alone over a style: its mouth, tongue, eyes and lids.</summary>
+    internal static readonly Lazy<HashSet<string>> StyleKept = new(() => {
         var set = new HashSet<string>(MouthBoneSet());
         foreach(var d in FaceAhegao) if(d.Bone.Contains("lip") || d.Bone.Contains("mab") || d.Bone.StartsWith("j_f_eye")) set.Add(d.Bone);
         return set;
-    }
-
-    private static HashSet<string>? styleSkipMouth;
-    /// <summary>What the reactions leave alone over a style: its own bones (and the mouth's, when it's in use).</summary>
-    internal static HashSet<string> StyleSkip(HashSet<string>? mouth) {
-        styleKept ??= StyleKeptSet();
-        if(mouth == null) return styleKept;
-        if(styleSkipMouth == null) { styleSkipMouth = new HashSet<string>(styleKept); styleSkipMouth.UnionWith(mouth); }
-        return styleSkipMouth;
-    }
+    });
 }
 
 /// <summary>The style everybody wears, as it is this frame.</summary>

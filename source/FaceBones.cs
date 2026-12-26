@@ -49,6 +49,8 @@ internal static class FaceBones {
         return rig.FaceNames = found;
     }
 
+    internal static readonly string[] EyeBones = { "j_f_eye_l", "j_f_eye_r" };
+
     // (an idle face's parts, each with its own strength when unlinked - and, combined, from its own expression)
     internal const int FaceUpper = 1, FaceMouth = 2, FaceCheeks = 4, FaceAll = FaceUpper | FaceMouth | FaceCheeks;
 
