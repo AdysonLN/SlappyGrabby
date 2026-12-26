@@ -585,8 +585,8 @@ internal static class DangleJoints {
     }
 }
 
-internal sealed class DangleWindow(Plugin owner, Func<Settings> settings)
-    : ZoomWindow(owner, "Loose Limbs###GrabbySlappyDangle", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse) {
+internal sealed class DangleWindow(Plugin plugin, Func<Settings> settings)
+    : ZoomWindow("Loose Limbs###GrabbySlappyDangle", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse) {
     /// <summary>The loose parts, each ticked or not with how limp - in their window, and in the DPS one. Changed: true.</summary>
     internal static bool DrawDangleParts(Settings config, float column = 90f) {
         var changed = false;

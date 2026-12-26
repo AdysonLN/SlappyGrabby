@@ -158,7 +158,7 @@ public sealed partial class Plugin {
                 scalePercent = $"{MathF.Round(kept * 100)}%";
                 scaleNoticeUntil = ImGui.GetTime() + 1.4;
             }
-            UiZoom = kept;
+            SetZoom(kept);
             ImGui.SetWindowFontScale(1f);
             using var zoomed = SharpFonts.Begin(kept);
             ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, style.FramePadding * kept);
@@ -399,7 +399,7 @@ public sealed partial class Plugin {
                     ImGui.SetWindowPos(new Vector2(MathF.Max(view.Pos.X, right - wanted.X), at.Y));
             }
             ImGui.PopStyleVar(6);
-            UiZoom = 1f;
+            SetZoom(1f);
             DrawScaleNotice();
         }
 

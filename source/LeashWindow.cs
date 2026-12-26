@@ -28,12 +28,9 @@ public sealed partial class Plugin {
     };
 
     // The leash picker: /slappy leash - which leash to take out (its look); picked: out it comes.
-    internal sealed class LeashPickWindow : ZoomWindow {
+    internal sealed class LeashPickWindow(Plugin plugin)
+        : ZoomWindow("Which leash?###GrabbySlappyLeashPick", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse) {
         private Vector3? customDraft;   // (the any-colour picker being dragged about: its colour, not taken yet)
-
-        public LeashPickWindow(Plugin plugin) : base(plugin, "Which leash?###GrabbySlappyLeashPick",
-            ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse) {
-        }
 
         protected override void DrawBody() {
             var scale = UiScale;
@@ -175,13 +172,15 @@ public sealed partial class Plugin {
     }
 
     internal sealed class LeashWindow : ZoomWindow {
+        private readonly Plugin plugin;
         private LeashLine? dragging;
         private readonly Dictionary<(int Side, int Slot), (Vector2 Min, Vector2 Max)> spots = new();
 
         // (the same window twice: your leashes - and, apart, your balloons: no modes, no lengths, no types - just colours)
         private readonly bool balloons;
 
-        public LeashWindow(Plugin plugin, bool balloons = false) : base(plugin, balloons ? "Balloons###GrabbySlappyBalloons" : "Leashes###GrabbySlappyLeashes", ImGuiWindowFlags.AlwaysAutoResize) {
+        public LeashWindow(Plugin plugin, bool balloons = false) : base(balloons ? "Balloons###GrabbySlappyBalloons" : "Leashes###GrabbySlappyLeashes", ImGuiWindowFlags.AlwaysAutoResize) {
+            this.plugin = plugin;
             this.balloons = balloons;
         }
 

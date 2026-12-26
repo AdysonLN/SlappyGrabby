@@ -30,13 +30,12 @@ public sealed partial class Plugin {
         public override void OnClose() { plugin.lineUps.Drawer(false); plugin.alignDrawerShown = 0f; plugin.actorDrawerOpen = false; plugin.actorDrawerShown = 0f; }
 
         public override void Draw() {
-            var was = UiZoom;
-            UiZoom = 1f;
+            var was = SetZoom(1f);
             var size = ImGui.GetWindowSize();
             try {
                 if(plugin.settingsWindow.DrawDpsWindow(ImGui.GetContentRegionAvail().X)) plugin.Save();
             } finally {
-                UiZoom = was;
+                SetZoom(was);
             }
             // (as tall as what's in it - every dropdown opened shown whole - up to most of the screen; past that the
             // settings scroll. Folded: just what's left. Its width's yours.)
@@ -70,8 +69,7 @@ public sealed partial class Plugin {
         public override void OnClose() => plugin.HoleSeeThroughOff();
 
         public override void Draw() {
-            var was = UiZoom;
-            UiZoom = 1f;
+            var was = SetZoom(1f);
             var size = ImGui.GetWindowSize();
             var global = Dalamud.Interface.Utility.ImGuiHelpers.GlobalScale;
             // (its width's yours - its height follows what's open, up to most of the screen; past that it scrolls)
@@ -122,7 +120,7 @@ public sealed partial class Plugin {
             } finally {
                 ImGui.PopItemWidth();
                 Look.DpsHeaderStyle(false);
-                UiZoom = was;
+                SetZoom(was);
             }
             var fit = MathF.Min(MathF.Ceiling(ImGui.GetCursorStartPos().Y + want + ImGui.GetStyle().WindowPadding.Y), cap);
             if(MathF.Abs(fit - size.Y) > 0.5f) ImGui.SetWindowSize(new Vector2(size.X, fit));

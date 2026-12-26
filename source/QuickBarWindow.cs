@@ -205,6 +205,7 @@ public sealed partial class Plugin {
 
     // (a list window as Face and Signs are: two columns wide, as tall as it's dragged)
     internal sealed class QuickPickWindow : CharacterListWindow {
+        private readonly Plugin plugin;
         private readonly record struct Entry(QuickAction Action, string Text);   // (Text: its label, cut to fit the button)
 
         private QuickSource[] sources = Array.Empty<QuickSource>();
@@ -216,7 +217,8 @@ public sealed partial class Plugin {
         private int slot, hintSlot = -1, hintTotal;
         private string hint = string.Empty;
 
-        public QuickPickWindow(Plugin plugin) : base(plugin, "Quick Bar - Pick an action###SlappyQuickPick") {
+        public QuickPickWindow(Plugin plugin) : base("Quick Bar - Pick an action###SlappyQuickPick") {
+            this.plugin = plugin;
             Size = new Vector2(420, 520);
         }
 

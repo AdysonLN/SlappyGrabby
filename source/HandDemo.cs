@@ -68,10 +68,8 @@ public sealed partial class Plugin {
         if(GameGui.WorldToScreen(middle + along * tall, out var top) && GameGui.WorldToScreen(middle - along * tall, out var bottom)) draw.AddLine(top, bottom, 0xC040C0FFu, 1.5f);
     }
 
-    internal sealed class HandDemoWindow : ZoomWindow {
-        public HandDemoWindow(Plugin plugin) : base(plugin, "Hand Demo###GrabbySlappyHandDemo", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse) {
-        }
-
+    internal sealed class HandDemoWindow(Plugin plugin)
+        : ZoomWindow("Hand Demo###GrabbySlappyHandDemo", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse) {
         protected override void DrawBody() {
             ImGui.TextColored(Look.Soft, "Skin under the mouse");
             for(var i = 0; i < HandDemoPicks.Length; i++) {

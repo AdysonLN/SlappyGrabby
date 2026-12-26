@@ -240,10 +240,9 @@ public sealed partial class Plugin {
         }
     }
 
-    internal sealed class SignsWindow : CharacterListWindow {
+    internal sealed class SignsWindow(Plugin plugin) : CharacterListWindow("Signs###GrabbySlappySigns") {
         private bool pairs;
         private string gestureSearch = string.Empty, pairSearch = string.Empty;
-        public SignsWindow(Plugin plugin) : base(plugin, "Signs###GrabbySlappySigns") { }
 
         protected override void DrawBody() {
             var s = plugin.characterSign;

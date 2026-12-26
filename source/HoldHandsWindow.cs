@@ -318,11 +318,9 @@ public sealed partial class Plugin {
         }
     }
 
-    internal sealed class HoldHandsWindow : ZoomWindow {
+    internal sealed class HoldHandsWindow(Plugin plugin)
+        : ZoomWindow("Holding hands###GrabbySlappyHoldHands", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse) {
         private int dragFrom = -1;
-
-        public HoldHandsWindow(Plugin plugin) : base(plugin, "Holding hands###GrabbySlappyHoldHands", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse) {
-        }
 
         protected override void DrawBody() {
             var scale = UiScale;

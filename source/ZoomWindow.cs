@@ -11,9 +11,16 @@ namespace GrabbySlappy;
 // shrinks with it, its shape kept; nothing's ever cut off. How big each was made is kept for next time.
 internal static class WindowScale {
     /// <summary>How much bigger than as it comes the window being drawn right now is (1 outside one).</summary>
-    internal static float UiZoom = 1f;
+    private static float uiZoom = 1f;
     /// <summary>The UI's scale for what's being drawn now: Dalamud's own, times the window's.</summary>
-    internal static float UiScale => Dalamud.Interface.Utility.ImGuiHelpers.GlobalScale * UiZoom;
+    internal static float UiScale => Dalamud.Interface.Utility.ImGuiHelpers.GlobalScale * uiZoom;
+
+    /// <summary>Returns the previous zoom to put back after drawing.</summary>
+    internal static float SetZoom(float zoom) {
+        var was = uiZoom;
+        uiZoom = zoom;
+        return was;
+    }
 }
 
 // Dragging a window's edge or corner: ImGui's own resize bent onto the window's shape and held between its smallest and
@@ -71,13 +78,7 @@ internal static unsafe class ZoomDrag {
 
 // (the small windows: no longer zoomed with their size - text and buttons keep Dalamud's size, the window as its flags
 // say: auto-sized ones just big enough for what's in them)
-internal abstract class ZoomWindow : Window {
-    protected readonly Plugin plugin;
-
-    protected ZoomWindow(Plugin plugin, string name, ImGuiWindowFlags flags = ImGuiWindowFlags.None) : base(name, flags) {
-        this.plugin = plugin;
-    }
-
+internal abstract class ZoomWindow(string name, ImGuiWindowFlags flags = ImGuiWindowFlags.None) : Window(name, flags) {
     /// <summary>What's in the window.</summary>
     protected abstract void DrawBody();
 
@@ -111,8 +112,7 @@ public sealed partial class Plugin {
         /// <summary>Before the window's Begin: while it's dragged, its frame keeps its shape.</summary>
         public void Fit() => ZoomDrag.Constrain(chrome, natural, Least, Most);
 
-        public void Run(Plugin plugin, Action body) {
-            var config = plugin.config;
+        public void Run(Settings config, Action save, Action body) {
             // (never sized on its own: as big as the size last picked for any window - looked at again each time it opens)
             var frame = ImGui.GetFrameCount();
             if(frame != lastFrame + 1 && !config.WindowZooms.ContainsKey(key)) kept = -1f;
@@ -138,16 +138,15 @@ public sealed partial class Plugin {
             if(dragged && !ImGui.IsMouseDown(ImGuiMouseButton.Left)) {
                 dragged = false;
                 config.WindowZooms[key] = config.LastWindowZoom = kept;
-                plugin.Save();
+                save();
             }
             if(natural.X > 1f && ZoomDrag.Wheel(ref kept, Least, Most)) {
                 config.WindowZooms[key] = config.LastWindowZoom = kept;
-                plugin.Save();
+                save();
             }
 
             var style = ImGui.GetStyle();
-            var was = UiZoom;
-            UiZoom = kept;
+            var was = SetZoom(kept);
             ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, style.FramePadding * kept);
             ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, style.ItemSpacing * kept);
             ImGui.PushStyleVar(ImGuiStyleVar.ItemInnerSpacing, style.ItemInnerSpacing * kept);
@@ -163,7 +162,7 @@ public sealed partial class Plugin {
                 finally { ImGui.EndGroup(); ImGui.PopItemWidth(); }
             } finally {
                 ImGui.PopStyleVar(6);
-                UiZoom = was;
+                SetZoom(was);
                 SharpFonts.End();
             }
             var used = ImGui.GetItemRectSize();

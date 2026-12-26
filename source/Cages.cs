@@ -124,8 +124,8 @@ internal sealed class Cages(Func<List<CageSetup>> mine, Func<nint, RemotePlayer?
 }
 
 /// <summary>"Setup cages": gear pieces picked as cages - and each one's hole and drip point.</summary>
-internal sealed class CageWindow(Plugin owner, Cages fitted, Func<CageWindow.Pieces> pieces, Func<int, Dictionary<int, ulong>?> wornItems)
-    : ZoomWindow(owner, "Slappy & Grabby - Cages###GrabbySlappyCages", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse) {
+internal sealed class CageWindow(Plugin plugin, Cages fitted, Func<CageWindow.Pieces> pieces, Func<int, Dictionary<int, ulong>?> wornItems)
+    : ZoomWindow("Slappy & Grabby - Cages###GrabbySlappyCages", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse) {
     internal readonly record struct Pieces(List<CageSetup> Cages, Dictionary<int, List<(uint Id, string Name)>>? BySlot, Dictionary<uint, string>? Names);
 
     private int picked = -1;

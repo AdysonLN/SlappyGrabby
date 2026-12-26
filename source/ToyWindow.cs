@@ -45,7 +45,8 @@ public sealed partial class Plugin {
         return Look.ToolButton("Reset", FontAwesomeIcon.Redo, ImGui.GetFrameHeight(), Look.PanelAccent, true);
     }
 
-    internal sealed class ToyboxWindow : ZoomWindow {
+    internal sealed class ToyboxWindow(Plugin plugin)
+        : ZoomWindow("Toys (Experimental)###GrabbySlappyToybox", ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.AlwaysAutoResize) {
         private static readonly string[] SideNames = { "Left", "Right" };
         // (each hand's label: with nothing in it, then with each toy)
         private static readonly string[][] HandLabels = Array.ConvertAll(SideNames, side => {
@@ -57,8 +58,6 @@ public sealed partial class Plugin {
 
         private int hand = 1;             // (the one a picked toy goes in)
         private bool colourDirty;
-
-        public ToyboxWindow(Plugin plugin) : base(plugin, "Toys (Experimental)###GrabbySlappyToybox", ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.AlwaysAutoResize) { }
 
         protected override void DrawBody() {
             var p = plugin;

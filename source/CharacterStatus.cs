@@ -116,8 +116,8 @@ internal sealed class CharacterStatus(Settings settings, Dictionary<string, Remo
     }
 }
 
-internal sealed class StatusWindow(Plugin plugin, Settings settings, CharacterStatus status)
-    : ZoomWindow(plugin, "Status###GrabbySlappyStatus", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse) {
+internal sealed class StatusWindow(Settings settings, CharacterStatus status)
+    : ZoomWindow("Status###GrabbySlappyStatus", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse) {
     protected override void DrawBody() {
         if(!settings.Enabled) { ImGui.TextDisabled("Enable Slappy to show a status."); return; }
         if(Objects.LocalPlayer is not { } me) return;

@@ -351,11 +351,8 @@ public sealed partial class Plugin {
 
     internal Window carryWindow = null!;
 
-    internal sealed class CarryWindow : ZoomWindow {
-
-        public CarryWindow(Plugin plugin) : base(plugin, "Carrying###GrabbySlappyCarry", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse) {
-        }
-
+    internal sealed class CarryWindow(Plugin plugin)
+        : ZoomWindow("Carrying###GrabbySlappyCarry", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse) {
         protected override void DrawBody() {
             var scale = UiScale;
             if(plugin.carries.Count == 0) { IsOpen = false; return; }

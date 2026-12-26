@@ -10,9 +10,10 @@ using Dalamud.Interface.Windowing;
 namespace GrabbySlappy;
 
 internal abstract class CharacterListWindow : ZoomWindow {
-    protected float footerHeight, minHeight;
+    private float minHeight;
+    protected float FooterHeight { get; private set; }
 
-    protected CharacterListWindow(Plugin plugin, string name) : base(plugin, name,
+    protected CharacterListWindow(string name) : base(name,
         ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse) {
         Size = new Vector2(420, 680);
         SizeCondition = ImGuiCond.FirstUseEver;
@@ -38,12 +39,12 @@ internal abstract class CharacterListWindow : ZoomWindow {
 
     protected float ListHeight() {
         var em = ImGui.GetFontSize();
-        return MathF.Max(3 * em, ImGui.GetContentRegionAvail().Y - (footerHeight > 0 ? footerHeight : 6 * em));
+        return MathF.Max(3 * em, ImGui.GetContentRegionAvail().Y - (FooterHeight > 0 ? FooterHeight : 6 * em));
     }
 
     protected void MeasureFooter(float listTop, float footerStart) {
-        footerHeight = ImGui.GetCursorPosY() - footerStart;
-        minHeight = listTop + 3 * ImGui.GetFontSize() + footerHeight + ImGui.GetStyle().WindowPadding.Y;
+        FooterHeight = ImGui.GetCursorPosY() - footerStart;
+        minHeight = listTop + 3 * ImGui.GetFontSize() + FooterHeight + ImGui.GetStyle().WindowPadding.Y;
     }
 
     protected static void Outline(bool lit) {
@@ -64,7 +65,7 @@ public sealed partial class Plugin {
     private static readonly Vector4 TonguePink = new(1f, 0.55f, 0.72f, 1f);
     private static readonly Vector4 DroolBlue = new(0.6f, 0.72f, 0.86f, 1f);   // (greyish blue)
 
-    internal sealed class IdleFaceWindow : CharacterListWindow {
+    internal sealed class IdleFaceWindow(Plugin plugin) : CharacterListWindow("Face###GrabbySlappyIdleFace") {
         private string search = string.Empty;
         private string favoriteName = string.Empty;
         private bool blendOpen, tongueOpen;   // (the two sections below the list: folded to start with)
@@ -75,8 +76,6 @@ public sealed partial class Plugin {
         private Vector2 sliderMin, sliderMax;   // (the last slider's own box - the chain's lines go to it)
         private Settings config => plugin.mainConfig;
         private List<IdleFacePreset> favorites => config.IdleFaceFavorites ??= new();
-
-        public IdleFaceWindow(Plugin plugin) : base(plugin, "Face###GrabbySlappyIdleFace") { }
 
         protected override void DrawBody() {
             if(!config.Enabled) { ImGui.TextDisabled("Enable Slappy to select an expression."); return; }

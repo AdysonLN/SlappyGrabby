@@ -11,11 +11,8 @@ public sealed partial class Plugin {
     internal Window statsWindow = null!;
     private bool? requestedStatsTab;
 
-    internal sealed class StatsWindow : ZoomWindow {
-
-        public StatsWindow(Plugin plugin) : base(plugin, "Slappy & Grabby - Stats###GrabbySlappyStats", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse) {
-        }
-
+    internal sealed class StatsWindow(Plugin plugin)
+        : ZoomWindow("Slappy & Grabby - Stats###GrabbySlappyStats", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse) {
         private static readonly Vector4 HeartRed = new(0.92f, 0.16f, 0.2f, 1f);
         private static readonly Vector4 FlameOrange = new(1f, 0.6f, 0.12f, 1f);
 

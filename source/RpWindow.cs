@@ -268,7 +268,7 @@ public sealed partial class Plugin {
         window.IsOpen = true;
     }
 
-    internal sealed class RpPropsWindow : CharacterListWindow {
+    internal sealed class RpPropsWindow(Plugin plugin) : CharacterListWindow("RP Props (Experimental)###GrabbySlappyRpProps") {
         internal void Show(int which) { hand = which; seek = true; }
         private bool seek = true;                              // (its tab: that of what's in the hand picked)
 
@@ -295,8 +295,6 @@ public sealed partial class Plugin {
             }
             PluginTip.EndPopup();
         }
-
-        public RpPropsWindow(Plugin plugin) : base(plugin, "RP Props (Experimental)###GrabbySlappyRpProps") { }
 
         public override void OnOpen() => plugin.propPack.Ready();
 
@@ -325,7 +323,7 @@ public sealed partial class Plugin {
         /// <summary>(What's in it drawn) how tall that makes it, how tall it's been dragged.</summary>
         private void Measured(float listTop, float footerStart, float all, float least) {
             MeasureFooter(listTop, footerStart);
-            var rest = listTop + footerHeight - ImGui.GetStyle().ItemSpacing.Y + ImGui.GetStyle().WindowPadding.Y;
+            var rest = listTop + FooterHeight - ImGui.GetStyle().ItemSpacing.Y + ImGui.GetStyle().WindowPadding.Y;
             (allTall, leastTall) = (MathF.Ceiling(rest + all), MathF.Ceiling(rest + least));
             (tall, at) = (ImGui.GetWindowSize().Y, ImGui.GetWindowPos());
             if(ImGui.IsMouseDown(ImGuiMouseButton.Left)) { resizing |= anyOpen && MathF.Abs(tall - given) > 1.5f && ImGui.IsWindowFocused(ImGuiFocusedFlags.ChildWindows); return; }
@@ -435,7 +433,7 @@ public sealed partial class Plugin {
                 anyOpen |= Array.Exists(each, n => n > 0);
             }
             // (no room for all of it: the longest give way, each scrolled by itself)
-            var room = allTall <= 0 ? float.MaxValue : ImGui.GetWindowSize().Y - ImGui.GetStyle().WindowPadding.Y - listTop - heads - (footerHeight - between) + 1;
+            var room = allTall <= 0 ? float.MaxValue : ImGui.GetWindowSize().Y - ImGui.GetStyle().WindowPadding.Y - listTop - heads - (FooterHeight - between) + 1;
             var most = float.MaxValue;
             if(needs.Sum() > room) {
                 var (left, open) = (room, needs.Where(n => n > 0).OrderBy(n => n).ToList());
@@ -477,7 +475,7 @@ public sealed partial class Plugin {
                 ImGui.Spacing();
             }
             // (what's under them where it is on every tab: at the window's end)
-            if(footerHeight > 0) ImGui.SetCursorPosY(MathF.Max(ImGui.GetCursorPosY(), ImGui.GetWindowSize().Y - ImGui.GetStyle().WindowPadding.Y - (footerHeight - between)));
+            if(FooterHeight > 0) ImGui.SetCursorPosY(MathF.Max(ImGui.GetCursorPosY(), ImGui.GetWindowSize().Y - ImGui.GetStyle().WindowPadding.Y - (FooterHeight - between)));
             var footerStart = ImGui.GetCursorPosY();
             item = InIt();
 

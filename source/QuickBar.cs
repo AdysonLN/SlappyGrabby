@@ -66,8 +66,7 @@ public sealed partial class Plugin {
         // (its settings open: as they'd be. Where it is and what's on it are never a draft)
         var kept = mainConfig.QuickBar;
         var bar = quickBarWindow.Draft ?? kept;
-        var was = UiZoom;
-        UiZoom = bar.Size;
+        var was = SetZoom(bar.Size);
         var s = UiScale;
         float slot = 34 * s, gap = 5 * s, pad = 5 * s, grip = 13 * s;
         var (columns, rows) = bar.Grid;
@@ -122,7 +121,7 @@ public sealed partial class Plugin {
         } finally {
             ImGui.End();
             ImGui.PopStyleVar(4);
-            UiZoom = was;
+            SetZoom(was);
         }
         if(quickDrag != null) Carried();
         else if(over && ImGui.GetTime() < quickSizeUntil) PluginTip.Text($"Icon size: {MathF.Round(bar.Size * 100)}%");
