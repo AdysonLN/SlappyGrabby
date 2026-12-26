@@ -864,7 +864,7 @@ public sealed partial class Plugin {
                         var travel = (shaftLength - 0.012f) * depthNow * 1.5f;
                         run.AtBase = travel >= shaftLength - 0.042f;
                         var sleeve = def.Tip * lenM * holderScale;
-                        var at = shaftLength - Math.Clamp(travel, 0.03f, shaftLength - 0.012f);
+                        var at = SleeveOpening(shaftLength, travel);
                         run.Shaft = line;
                         run.ShaftRadius = shaftRadius;
                         run.SleeveAt = at;

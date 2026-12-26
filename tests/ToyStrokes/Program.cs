@@ -71,6 +71,11 @@ internal static class Program {
             Check("not a number: out", bad.Follow(float.NaN, 0) == 0f && float.IsFinite(bad.Follow(0.05f, 0.1)), "0");
         }
         Headless.Load(Path.Combine(Headless.Meta("Here"), "..", "..", "source", "bin", "Debug", "GrabbySlappy.dll"));
+        var opening = Headless.Kind("ToyMaths")!.GetMethod("SleeveOpening", Headless.Any)!.CreateDelegate<Func<float, float, float>>();
+        foreach(var (length, travel, want) in new[] { (0, 0, 0), (8, -3, 8), (35, 10, 12), (42, 40, 12), (120, 0, 90), (120, 50, 70), (120, 150, 12) }) {
+            var at = opening(length / 1000f, travel / 1000f) * 1000f;
+            Check($"sleeve on {length} mm, travel {travel} mm", MathF.Abs(at - want) < .001f, $"{at} mm (wanted {want})");
+        }
         OwnToys();
         Console.WriteLine(failed == 0 ? "all ok" : $"{failed} failed");
         return failed;
