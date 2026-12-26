@@ -218,6 +218,7 @@ public sealed partial class Plugin {
             copy.Put = new();
             copy.Curl = (float[])Curl.Clone();
             copy.CurlGoal = (float[])CurlGoal.Clone();
+            if(copy.Spot.SeatDepths is { } depths) copy.Spot.SeatDepths = (float[])depths.Clone();
             return copy;
         }
         internal HandSpot Spot = new();

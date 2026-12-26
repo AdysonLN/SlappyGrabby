@@ -76,6 +76,7 @@ internal static unsafe class Program {
         Skins();
         OwnSkin();
         CopiedFingers();
+        CopiedDepths();
         NothingShared();
         GhostKeepsOff();
         Around();
@@ -331,6 +332,15 @@ internal static unsafe class Program {
             there[4] = 0;
             Check($"a hand taken into GPose keeps its {name} and can change it there alone", same && kept[4] == 0.75f);
         }
+    }
+
+    private static void CopiedDepths() {
+        float[] kept = [0.25f, float.NaN, 0, -0.5f, 0.75f];
+        var hold = Headless.New("HandHold", ("Spot", Headless.New("HandSpot", ("SeatDepths", kept))));
+        var copy = hold.GetType().GetMethod("Copy", Headless.Any)!.Invoke(hold, null)!;
+        var spot = Headless.Field(hold.GetType(), "Spot")!.GetValue(copy)!;
+        var there = Headless.Field(spot.GetType(), "SeatDepths")!.GetValue(spot) as float[];
+        Check("a hand taken into GPose has its own copy of the five palm depths", there != null && there != kept && there.SequenceEqual(kept));
     }
 
     /// <summary>Nothing of a hand being posed lies about in Plugin, or anywhere for everybody.</summary>
