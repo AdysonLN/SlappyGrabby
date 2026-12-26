@@ -82,25 +82,6 @@ public sealed partial class Plugin {
         return (key, gamePath, file);
     }
 
-    /// <summary>The animation that's leading on them (the most weight): where it is and how long it is (seconds).</summary>
-    internal static unsafe hkaDefaultAnimationControl* TimelineBase(nint actor, out float time, out float length) {
-        time = length = 0;
-        hkaDefaultAnimationControl* best = null;
-        var bestWeight = -1f;
-        foreach(var pointer in AnimationControls(actor)) {
-            var c = (hkaDefaultAnimationControl*)pointer;
-            if(c->EaseStatus == hkaDefaultAnimationControl.EaseStatusEnum.EasingOut) continue;
-            var duration = c->hkaAnimationControl.Binding.ptr->Animation.ptr->Duration;
-            if(!float.IsFinite(duration) || duration <= 0) continue;
-            var weight = c->hkaAnimationControl.Weight * c->MasterWeight + duration * 0.001f;
-            if(weight > bestWeight) { bestWeight = weight; best = c; }
-        }
-        if(best == null) return null;
-        length = best->hkaAnimationControl.Binding.ptr->Animation.ptr->Duration;
-        time = best->hkaAnimationControl.LocalTime;
-        return best;
-    }
-
     /// <summary>The ones held with them: them, and whoever's in a DPS with them (the partner - so the two stay together).</summary>
     private List<nint> TimelineGroup(nint who) {
         var group = new List<nint> { who };

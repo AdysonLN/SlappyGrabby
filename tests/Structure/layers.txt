@@ -106,6 +106,7 @@
   BoneMath
   BoneSpring
   DrawnBone
+  DrawnNow
   FaceFitted
   FirstTouch
   GameCamera
@@ -116,6 +117,7 @@
   IOverlayFrame
   KeptSkin
   LegsDrawn
+  LineUpBones
   LipRest
   MdlReader
   Measured

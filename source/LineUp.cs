@@ -121,9 +121,6 @@ public sealed partial class Plugin {
         }
     }
 
-    /// <summary>Their model drawn now (0: none).</summary>
-    internal static unsafe nint DrawOf(nint actor) => actor == 0 ? 0 : (nint)((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)actor)->DrawObject;
-
     /// <summary>(/slappy sync) everyone in a DPS around you: their animations started over together - on your screen.</summary>
     internal void AnimSyncCommand() {
         var who = new HashSet<nint>();
@@ -135,25 +132,8 @@ public sealed partial class Plugin {
         Say($"[Slappy & Grabby] synced: {who.Count} in a DPS started over together.");
     }
 
-    /// <summary>Every animation on them back to its start (what's fading out left as it is).</summary>
-    private unsafe void RestartAnimations(nint actor) {
-        if(actor == 0 || !ObjectAlive(actor)) return;
-        foreach(var pointer in AnimationControls(actor)) {
-            var control = (hkaDefaultAnimationControl*)pointer;
-            if(control->EaseStatus == hkaDefaultAnimationControl.EaseStatusEnum.EasingOut || control->PlaybackSpeed <= 0) continue;
-            control->hkaAnimationControl.LocalTime = 0f;
-        }
-    }
-
     private const int LineUpSettleFrames = 3;
     private const float LineUpTolerance = 0.001f;
-    // (the mouth: the lips' middle this far from the shaft's tip - in the giver's facing axes, as made in Blender)
-    private static readonly Vector3 LineUpMouthOffset = new(-0.00447f, -0.01078f, -0.00143f);
-    internal static readonly string[] LineUpLips = { "j_f_ulip_01_l", "j_f_ulip_01_r", "j_f_dlip_01_l", "j_f_dlip_01_r" };
-
-    internal static string[] LineUpShaft(int which) => new[] { which == 2 ? "iv_ochinko_f" : "iv_ochinko_d" };
-    internal static string[] LineUpHole(int which) => which switch { 0 => new[] { "iv_omanko" }, 1 => new[] { "iv_koumon" }, DpsTits => new[] { "j_mune_l", "j_mune_r" }, _ => LineUpLips };
-
     internal bool LineUpFor(nint actor) => lineUp is { } job && (actor == job.Partner || actor == (Objects.LocalPlayer?.Address ?? 0));
 
     internal static string HeelsSet(Vector3 offset, float degrees) => string.Create(System.Globalization.CultureInfo.InvariantCulture,
@@ -318,62 +298,6 @@ public sealed partial class Plugin {
             if(control->PlaybackSpeed == 0f) control->PlaybackSpeed = speed;
         }
         lineUpFrozen.Clear();
-    }
-
-    internal static unsafe List<nint> AnimationControls(nint actor, bool includeEasedOut = false) {
-        var result = new List<nint>();
-        if(actor == 0) return result;
-        var draw = ((FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)actor)->GameObject.DrawObject;
-        if(draw == null || draw->Object.GetObjectType() != ObjectType.CharacterBase) return result;
-        var skeleton = ((CharacterBase*)draw)->Skeleton;
-        if(skeleton == null || skeleton->PartialSkeletons == null || skeleton->PartialSkeletonCount > 64) return result;
-        for(var p = 0; p < skeleton->PartialSkeletonCount; p++)
-            for(var bank = 0; bank < 2; bank++) {
-                var animated = skeleton->PartialSkeletons[p].GetHavokAnimatedSkeleton(bank);
-                if(animated == null) continue;
-                for(var i = 0; i < animated->AnimationControls.Length; i++) {
-                    var c = animated->AnimationControls[i].Value;
-                    if(c == null || c->hkaAnimationControl.Binding.ptr == null || c->hkaAnimationControl.Binding.ptr->Animation.ptr == null) continue;
-                    if(!includeEasedOut && c->EaseStatus == hkaDefaultAnimationControl.EaseStatusEnum.EasedOut) continue;
-                    if(!result.Contains((nint)c)) result.Add((nint)c);
-                }
-            }
-        return result;
-    }
-
-    /// <summary>The middle of these bones (world) - as the game posed them - and which way the character faces.</summary>
-    internal static unsafe bool BonesCenter(nint actor, string[] names, out Vector3 center, out float yaw) {
-        center = Vector3.Zero;
-        yaw = 0;
-        if(actor == 0) return false;
-        var draw = ((FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)actor)->GameObject.DrawObject;
-        if(draw == null || draw->Object.GetObjectType() != ObjectType.CharacterBase) return false;
-        var skeleton = ((CharacterBase*)draw)->Skeleton;
-        if(skeleton == null || skeleton->PartialSkeletons == null || skeleton->PartialSkeletonCount > 64) return false;
-        var transform = skeleton->Transform;
-        Quaternion rotation = transform.Rotation;
-        var forward = Vector3.Transform(Vector3.UnitZ, rotation);
-        yaw = MathF.Atan2(forward.X, forward.Z);
-        if(!float.IsFinite(yaw)) return false;
-        foreach(var name in names) {
-            var found = false;
-            for(var p = 0; p < skeleton->PartialSkeletonCount && !found; p++) {
-                var pose = skeleton->PartialSkeletons[p].GetHavokPose(0);
-                if(pose == null || pose->Skeleton == null || pose->Skeleton->Bones.Length > 4096) continue;
-                var bones = pose->Skeleton->Bones;
-                for(var i = 0; i < bones.Length; i++) {
-                    if(bones[i].Name.String != name) continue;
-                    if(i >= pose->ModelPose.Length) return false;
-                    var t = pose->ModelPose[i].Translation;
-                    center += (Vector3)transform.Position + Vector3.Transform(new Vector3(t.X, t.Y, t.Z) * (Vector3)transform.Scale, rotation);
-                    found = true;
-                    break;
-                }
-            }
-            if(!found) return false;
-        }
-        center /= names.Length;
-        return names.Length > 0 && float.IsFinite(center.X) && float.IsFinite(center.Y) && float.IsFinite(center.Z);
     }
 
     /// <summary>(Every frame) the line-up, a step on: turned to face as they do, then moved till the bones meet.</summary>
