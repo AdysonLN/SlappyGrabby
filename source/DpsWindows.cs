@@ -260,8 +260,7 @@ public sealed partial class Plugin {
 
     /// <summary>Every frame (after the DPS list's made): a DPS you're in just started - the window up.</summary>
     private void DpsWindowFollow(nint self) {
-        var inIt = false;
-        foreach(var (from, on, _, _) in dpsNow) if(from == self || on == self) { inIt = true; break; }
+        var inIt = scene.Dps.Has(self);
         if(inIt && !dpsWindowWasIn && config.DpsAutoOpen) dpsWindow.IsOpen = true;
         dpsWindowWasIn = inIt;
     }

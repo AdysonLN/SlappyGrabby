@@ -53,7 +53,7 @@ public sealed partial class Plugin {
         foreach(var k in kissNow) if(k.Kisser == who) return true;
         foreach(var o in oralNow) if(o.On == who) return true;
         foreach(var key in oralRuns.Keys) if(key.On == who) return true;
-        foreach(var (_, on, which, _) in dpsNow) if(which == DpsTits && on == who) return true;
+        if(scene.Dps.Takes(who, DpsTits)) return true;
         return kissStances.ContainsKey(who) && kissLegTargets.TryGetValue(who, out var at) && at >= renderFrame - 1;
     }
 

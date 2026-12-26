@@ -196,8 +196,7 @@ public sealed partial class Plugin {
         CancelLineUp(false);
         // (auto align off - or already in a DPS with someone else, lined up for them: straight to it, the offset left as it is)
         var me = Objects.LocalPlayer?.Address ?? 0;
-        var another = false;
-        foreach(var (from, on, _, _) in dpsNow) if((from == me && on != who) || (on == me && from != who)) { another = true; break; }
+        var another = scene.Dps.HasOther(me, who);
         // (a hand: the arm reaches it - nothing to line up; the mouth, the breasts: the body goes to it itself - the head
         // leans in, you crouch to it - so neither's moved)
         // (another plugin's animation on either of you: placed by it - AnimSync.cs)
@@ -266,7 +265,7 @@ public sealed partial class Plugin {
     private void WatchAlignNudge() {
         if(Client.IsGPosing) return;   // (left as it is, for after)
         var me = SelfActor()?.Address ?? 0;
-        if(me != 0) foreach(var (from, on, _, _) in dpsNow) if(from == me || on == me) { alignDpsSeenAt = clock.Elapsed.TotalSeconds; break; }
+        if(me != 0 && scene.Dps.Has(me)) alignDpsSeenAt = clock.Elapsed.TotalSeconds;
         var inDps = AlignInDps || lineUp != null;
         if(inDps && !alignInDpsWas && linedUpFor == null) { alignNudge = Vector3.Zero; alignNudgeTurn = 0f; alignLeft = HeelsLeft(); }
         if(!inDps && alignInDpsWas) {

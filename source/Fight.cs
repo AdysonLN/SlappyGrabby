@@ -240,7 +240,7 @@ public sealed partial class Plugin {
         foreach(var c in carries) if(c.Target == who) return true;
         foreach(var c in carryNow) if(c.Carrier == who || c.Carried == who) return true;
         foreach(var m in myDps) if(m.Target == who) return true;
-        foreach(var d in dpsNow) if(d.From == who || d.On == who) return true;
+        if(scene.Dps.Has(who)) return true;
         return lineUp?.Partner == who;
     }
 

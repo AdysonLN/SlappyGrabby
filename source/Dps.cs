@@ -813,8 +813,7 @@ public sealed partial class Plugin {
     private bool DpsOkFrom(RemotePlayer remote) {
         if(remote.Owner == 0 || SelfActor() is not { } self) return false;
         if(dpsDenied.TryGetValue(remote.Uid, out var until) && until > DateTime.UtcNow) return false;
-        foreach(var (from, on, _, _) in dpsNow)
-            if((from == remote.Owner && on == self.Address) || (from == self.Address && on == remote.Owner)) return true;
+        if(scene.Dps.Between(remote.Owner, self.Address)) return true;
         foreach(var p in config.SyncPairs) if(p.Uid == remote.Uid) return p.DpsOk;
         return AutoPrefForUid(remote.Uid)?.DpsOk ?? config.DefDpsOk;
     }

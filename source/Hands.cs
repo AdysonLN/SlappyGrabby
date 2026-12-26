@@ -1974,11 +1974,7 @@ public sealed partial class Plugin {
         }
         // (only their own butthole: leant forward some - the hand's behind them)
         // (not in a DPS with someone: the body's where that needs it)
-        if(ownBehind && !ownFront) {
-            var withSomeone = false;
-            foreach(var d in dpsNow) if((d.From == actor || d.On == actor) && d.From != d.On) { withSomeone = true; break; }
-            if(!withSomeone) solved = MathF.Max(solved, BendBehind);
-        }
+        if(ownBehind && !ownFront && !scene.Dps.HasOther(actor, actor)) solved = MathF.Max(solved, BendBehind);
         // (kept: a new one only once it's clearly different - and none, only once well in reach unbent; nothing reaching: none)
         var kept = had ? state.Kept : 0f;
         if(!on || !reaching) kept = 0f;

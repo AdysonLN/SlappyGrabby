@@ -358,7 +358,7 @@ public sealed partial class Plugin {
             var mine = MyIdent();
             foreach(var remote in remotes.Values) {
                 if(remote.Owner == 0 || !ObjectAlive(remote.Owner) || DrawnLalafell(remote.Owner)) continue;
-                if(remote.ToyboxOk.Contains(mine) || remote.Dps.Accepts.Contains(mine) || DpsBetween(me.Address, remote.Owner)) AddToyTargets(targets, remote.Owner);
+                if(remote.ToyboxOk.Contains(mine) || remote.Dps.Accepts.Contains(mine) || scene.Dps.Between(me.Address, remote.Owner)) AddToyTargets(targets, remote.Owner);
             }
             foreach(var (npc, npcAt) in npcs) if(Vector3.Distance(npcAt, me.Position) <= 4f) AddToyTargets(targets, npc);
         }
@@ -386,7 +386,7 @@ public sealed partial class Plugin {
             var best = 2.5f;
             foreach(var remote in remotes.Values) {
                 if(remote.Owner == 0 || !ObjectAlive(remote.Owner) || DrawnLalafell(remote.Owner) || !Root(remote.Owner, out var theirs, out _, out _)) continue;
-                if(remote.ToyboxOk.Contains(mine) || remote.Dps.Accepts.Contains(mine) || DpsBetween(me.Address, remote.Owner)) continue;
+                if(remote.ToyboxOk.Contains(mine) || remote.Dps.Accepts.Contains(mine) || scene.Dps.Between(me.Address, remote.Owner)) continue;
                 var far = remote.Owner == targeted ? 0f : Vector3.Distance(theirs, me.Position);
                 if(far < best && IdentOf(remote.Owner) is { Length: > 0 } ident) { best = far; ask = ident; }
             }
@@ -431,11 +431,6 @@ public sealed partial class Plugin {
         if(PenisModeOf(who) != PenisNone) targets.Add((who, ToySpotShaft));
     }
 
-    private bool DpsBetween(nint a, nint b) {
-        foreach(var (from, on, _, _) in dpsNow) if((from == a && on == b) || (from == b && on == a)) return true;
-        return false;
-    }
-
     /// <summary>Whose ident that is: you or a pair.</summary>
     private nint ToyTargetFor(string ident) {
         if(ident == MyIdent()) return SelfActor()?.Address ?? 0;
@@ -451,7 +446,7 @@ public sealed partial class Plugin {
         if(SelfActor() is { } me && target == me.Address) return ToyOkFrom(giver);
         var giverIdent = IdentOf(giver.Owner);
         foreach(var remote in remotes.Values)
-            if(remote.Owner == target) return giverIdent.Length > 0 && (remote.ToyboxOk.Contains(giverIdent) || remote.Dps.Accepts.Contains(giverIdent) || DpsBetween(giver.Owner, target));
+            if(remote.Owner == target) return giverIdent.Length > 0 && (remote.ToyboxOk.Contains(giverIdent) || remote.Dps.Accepts.Contains(giverIdent) || scene.Dps.Between(giver.Owner, target));
         return false;
     }
 

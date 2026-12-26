@@ -59,9 +59,9 @@ public sealed partial class Plugin {
     private (bool Back, bool Held) TipsyFree(nint who) {
         if(kissWeight.ContainsKey(who)) return (true, true);
         if(carryPosed.Contains(who) || carryCarriers.Contains(who)) return (false, false);
-        foreach(var (_, on, which, _) in dpsNow) if(on == who && which == 2) return (true, true);
+        if(scene.Dps.Takes(who, 2)) return (true, true);
         foreach(var o in oralNow) if(o.On == who) return (true, true);
-        foreach(var (_, on, which, _) in dpsNow) if(on == who && which == DpsTits) return (false, false);
+        if(scene.Dps.Takes(who, DpsTits)) return (false, false);
         return (true, false);
     }
 

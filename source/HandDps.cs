@@ -67,10 +67,7 @@ public sealed partial class Plugin {
     private bool FingeredInWords(nint actor) => Fingered(actor) ?? (actor != 0 && DrawnFemale(actor) && !DrawnLalafell(actor));
 
     /// <summary>A DPS into their pussy (0) or butthole (1) right now.</summary>
-    private bool HoleTaken(nint actor, int hole) {
-        foreach(var d in dpsNow) if(d.On == actor && d.Which == hole) return true;
-        return false;
-    }
+    private bool HoleTaken(nint actor, int hole) => scene.Dps.Takes(actor, hole);
 
     /// <summary>(The DPS window) whether that hand DPS is fingering her.</summary>
     internal bool FingeringNow(nint from, nint on, int which) {

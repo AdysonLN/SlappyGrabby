@@ -166,16 +166,12 @@ public sealed partial class Plugin {
     private double pussyFingeredSince = -1, dpsMilkSince = -1;
 
     /// <summary>Your mouth, anus or pussy in use - or your penis.</summary>
-    private bool InOwnDps(nint me) {
-        foreach(var (from, on, which, _) in dpsNow) if(from == me || (on == me && which is 0 or 1 or 2)) return true;
-        return false;
-    }
+    private bool InOwnDps(nint me) => scene.Dps.Gives(me) || scene.Dps.Takes(me, 0) || scene.Dps.Takes(me, 1) || scene.Dps.Takes(me, 2);
 
     /// <summary>A shaft between your breasts.</summary>
     private bool TakingTits(nint me) {
         if(GrabbedTitsNow(me)) return true;   // (hands on them by Grab Tits: as a titjob)
-        foreach(var (_, on, which, _) in dpsNow) if(on == me && which == DpsTits) return true;
-        return false;
+        return scene.Dps.Takes(me, DpsTits);
     }
 
     /// <summary>Fingers in your pussy - anyone's, yours.</summary>

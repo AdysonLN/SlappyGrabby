@@ -131,7 +131,7 @@ public sealed partial class Plugin {
     /// <summary>...crouched: the crouch key's legs don't count.</summary>
     private bool CrowdBusy(nint who, bool crouched = false, bool handsToo = true) {
         if(phoneWeight.ContainsKey(who) || kissWeight.ContainsKey(who) || !crouched && kissStances.ContainsKey(who) || carryPosed.Contains(who) || carryCarriers.Contains(who)) return true;
-        foreach(var (from, on, which, _) in dpsNow) if((from == who || on == who) && (handsToo || !DpsHand(which))) return true;
+        if(scene.Dps.Has(who, handsToo)) return true;
         foreach(var o in oralNow) if(o.On == who || o.From == who) return true;
         return false;
     }

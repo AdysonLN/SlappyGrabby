@@ -355,7 +355,7 @@ public sealed partial class Plugin {
         // (no penis on a Lalafell; and not while it's a DPS giver's - the DPS has it then)
         if(DrawnLalafell(actor) || SelfLalafell) mask &= ~LoosePenis;
         else if((mask & LoosePenis) != 0) {
-            foreach(var d in dpsNow) if(d.From == actor) { mask &= ~LoosePenis; break; }
+            if(scene.Dps.Gives(actor)) mask &= ~LoosePenis;
             // (a hand stroking it - a pair's on their own, say, a DPS not known here: it's the stroke's then too)
             if(PenisZone >= 0 && AnyHandOn(actor, PenisZone) is { Stroking: true }) mask &= ~LoosePenis;
             // (being lined up: the shaft as the animation has it)
