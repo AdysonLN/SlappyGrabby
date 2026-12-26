@@ -1,7 +1,5 @@
 using System;
 using System.Numerics;
-using Dalamud.Bindings.ImGui;
-using Dalamud.Interface.Utility;
 using SceneLight = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.Light;   // (made and taken away by OwnObjects)
 using RenderShape = FFXIVClientStructs.FFXIV.Client.Graphics.Render.LightShape;
 
@@ -13,19 +11,22 @@ namespace GrabbySlappy;
 // it spawns (GPL-3);
 // moved with the phone every frame; removed when the camera's down ("Me" or put away - between areas and in gpose too)
 // and when the plugin unloads.
-public sealed partial class Plugin {
-    private readonly Retry phoneLightRest = new();
-    private nint phoneLight;
-    private bool PhoneLit => phoneLight != 0;
+internal sealed class PhoneLight(Settings config, OwnObjects ownObjects) {
+    private readonly Retry rest = new();
+    private nint made;
+    internal bool Lit => made != 0;
+    /// <summary>It couldn't be made: left out for a while.</summary>
+    internal bool Rests => rest.Rests(clock.Elapsed.TotalSeconds);
 
     /// <summary>(UI, every frame the phone's camera is up) The light out in front of the lens, toward what it looks at.</summary>
-    private unsafe void PlacePhoneLight(Vector3 toward) {
-        if(!config.PhoneLight || !CameraAt(out var lens)) { RemovePhoneLight(); return; }
-        if(phoneLight == 0 && !MakePhoneLight()) return;
+    /// <param name="size">Yours.</param>
+    internal unsafe void Place(Vector3 toward, float size) {
+        if(!config.PhoneLight || !CameraPosition(out var lens)) { Off(); return; }
+        if(made == 0 && !Make()) return;
         try {
-            if(!OwnObjects.LightThere(phoneLight)) { phoneLight = 0; return; }   // (the game cleared it)
-            var light = (SceneLight*)phoneLight;
-            var scale = MathF.Max(myBodyScale, 0.1f);
+            if(!OwnObjects.LightThere(made)) { made = 0; return; }   // (the game cleared it)
+            var light = (SceneLight*)made;
+            var scale = MathF.Max(size, 0.1f);
             // (a little out from the lens toward the face - the phone's screen; not on the hand holding it)
             var at = lens + SafeNormal(toward, Vector3.UnitZ) * Math.Clamp(config.PhoneLightOut, 0f, 0.5f) * scale;
             if(!float.IsFinite(at.X) || !float.IsFinite(at.Y) || !float.IsFinite(at.Z)) return;
@@ -40,28 +41,20 @@ public sealed partial class Plugin {
             light->UpdateCulling();
             light->UpdateMaterials();
         } catch(Exception ex) {
-            RemovePhoneLight();   // (not left standing there: the next try makes another)
-            PhoneLightFailed("an error", ex);
+            Off();   // (not left standing there: the next try makes another)
+            Failed("an error", ex);
         }
     }
 
-    private void PhoneLightFailed(string what, Exception? ex = null) => Log.Warning($"[phone] light: {new OurText(what)} {ex} - left out for {phoneLightRest.Failed(clock.Elapsed.TotalSeconds):0} s");
+    private void Failed(string what, Exception? ex = null) => Log.Warning($"[phone] light: {new OurText(what)} {ex} - left out for {rest.Failed(clock.Elapsed.TotalSeconds):0} s");
 
-    internal static unsafe bool CameraAt(out Vector3 at) {
-        at = default;
-        var manager = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CameraManager.Instance();
-        if(manager == null || manager->CurrentCamera == null) return false;
-        at = (Vector3)((FFXIVClientStructs.FFXIV.Client.Graphics.Scene.Object*)manager->CurrentCamera)->Position;
-        return float.IsFinite(at.X) && float.IsFinite(at.Y) && float.IsFinite(at.Z);
-    }
-
-    private unsafe bool MakePhoneLight() {
+    private unsafe bool Make() {
         // (unloading: nothing would take it away any more)
-        if(ownObjects.AllGoing || phoneLightRest.Rests(clock.Elapsed.TotalSeconds)) return false;
+        if(ownObjects.AllGoing || Rests) return false;
         try {
-            phoneLight = ownObjects.MakeLight(RenderShape.PointLight);
-            var light = (SceneLight*)phoneLight;
-            if(light == null) { PhoneLightFailed("the game made none"); return false; }
+            made = ownObjects.MakeLight(RenderShape.PointLight);
+            var light = (SceneLight*)made;
+            if(light == null) { Failed("the game made none"); return false; }
             var render = light->RenderLight;
             if(render != null) {
                 render->LightShape = RenderShape.PointLight;
@@ -76,17 +69,17 @@ public sealed partial class Plugin {
             Log.Debug("[phone] light on");
             return true;
         } catch(Exception ex) {
-            RemovePhoneLight();
-            PhoneLightFailed("an error", ex);
+            Off();
+            Failed("an error", ex);
             return false;
         }
     }
 
     /// <summary>Out in the next tick, gone a moment later - never in the middle of a frame that may be drawn with it.</summary>
-    private void RemovePhoneLight() {
-        if(phoneLight == 0) return;
-        ownObjects.LetGoOfLight(phoneLight);
-        phoneLight = 0;
+    internal void Off() {
+        if(made == 0) return;
+        ownObjects.LetGoOfLight(made);
+        made = 0;
         Log.Debug("[phone] light off");
     }
 }

@@ -5,22 +5,23 @@ using Dalamud.Interface;
 
 namespace GrabbySlappy;
 
-// The buttons on and over the phone's bar for the shot's shape, the torch and the shutter.
+// The buttons on and over the phone's bar for the shot's shape, its text, the torch and the shutter.
 public sealed partial class Plugin {
     /// <summary>The shapes to pick from: each drawn as it is, its name under it.</summary>
     private void PhoneShapeButton(Vector2 size) {
-        if(PhoneLabelled("shape", PhoneShapeName, size, PhoneShapeNow != PhoneShapeUsual, ShapePicture)) ImGui.OpenPopup("##phoneshapes");
+        if(PhoneLabelled("shape", PhoneShape.All[phoneShape.Now].Name, size, phoneShape.Now != PhoneShape.Usual, ShapePicture)) ImGui.OpenPopup("##phoneshapes");
         if(ImGui.IsItemHovered()) PluginTip.Text("The shot's shape");
         if(!PluginTip.BeginPopup("##phoneshapes")) return;
         var scale = UiScale;
         var line = ImGui.GetTextLineHeight();
         var box = 26 * scale;
         var tile = new Vector2(MathF.Max(46 * scale, ImGui.CalcTextSize("16:9").X + 14 * scale), box + line + 18 * scale);
-        for(var i = 0; i < PhoneShapes.Length; i++) {
-            var (name, aspect) = PhoneShapes[i];
-            if(aspect == 0) aspect = Math.Clamp(phoneAspect, .3f, 4);
-            if(i % PhoneShapesAcross != 0) ImGui.SameLine(0, 5 * scale);
-            if(PhoneButton("##shape" + name, tile, i == PhoneShapeNow)) {
+        const int across = 5;
+        for(var i = 0; i < PhoneShape.All.Length; i++) {
+            var (name, aspect) = PhoneShape.All[i];
+            if(aspect == 0) aspect = Math.Clamp(phoneShape.Screen, .3f, 4);
+            if(i % across != 0) ImGui.SameLine(0, 5 * scale);
+            if(PhoneButton("##shape" + name, tile, i == phoneShape.Now)) {
                 config.PhoneShape = name;
                 Save();
                 ImGui.CloseCurrentPopup();
@@ -38,16 +39,21 @@ public sealed partial class Plugin {
 
     /// <summary>The shot's shape, as wide and tall as it is.</summary>
     private void ShapePicture(ImDrawListPtr draw, Vector2 centre, float em) {
-        var aspect = PhoneShapes[PhoneShapeNow].Aspect;
-        if(aspect == 0) aspect = Math.Clamp(phoneAspect, .3f, 4);
+        var aspect = PhoneShape.All[phoneShape.Now].Aspect;
+        if(aspect == 0) aspect = Math.Clamp(phoneShape.Screen, .3f, 4);
         var half = (aspect >= 1 ? new Vector2(em, em / aspect) : new Vector2(em * aspect, em)) / 2;
         draw.AddRect(centre - half, centre + half, ImGui.GetColorU32(ImGuiCol.Text), 1.5f * UiScale, ImDrawFlags.None, 1.4f * UiScale);
+    }
+
+    private void PhoneTextButton(Vector2 size) {
+        if(PhoneLabelled("text", "Text", size, phoneCaption.On, PhonePicture(FontAwesomeIcon.Font))) phoneCaption.Switch();
+        if(ImGui.IsItemHovered()) PluginTip.Text(phoneCaption.On ? "Remove the text" : "Add text to the shot");
     }
 
     private void DrawTorchButton(Vector2 button) {
         var scale = UiScale;
         var corner = ImGui.GetCursorScreenPos();
-        var rests = phoneLightRest.Rests(clock.Elapsed.TotalSeconds);
+        var rests = phoneLight.Rests;
         var on = config.PhoneLight && !rests;
         if(ImGui.InvisibleButton("##torch", button)) { config.PhoneLight = !config.PhoneLight; Save(); }
         var hovered = ImGui.IsItemHovered();

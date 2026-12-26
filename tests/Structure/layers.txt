@@ -313,11 +313,14 @@
   PassedOut
   PassedOutBubble
   PhoneArmSolver
+  PhoneCaption
   PhoneCollision
   PhoneGlide
   PhoneHeadSolver
+  PhoneLight
   PhoneMouse
   PhoneSaid
+  PhoneShape
   Plaps
   Posable
   Pose
@@ -553,7 +556,6 @@
   Phone.cs
   PhoneBack.cs
   PhoneCamera.cs
-  PhoneCaption.cs
   PhoneCarry.cs
   PhoneCrouch.cs
   PhoneCrowd.cs
@@ -562,11 +564,9 @@
   PhoneFraming.cs
   PhoneGrip.cs
   PhoneHands.cs
-  PhoneLight.cs
   PhoneMotion.cs
   PhonePick.cs
   PhonePoses.cs
-  PhoneShape.cs
   PhoneSnap.cs
   PhoneStick.cs
   PhoneToolbar.cs

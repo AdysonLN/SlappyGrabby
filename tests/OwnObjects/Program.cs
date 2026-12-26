@@ -444,9 +444,9 @@ internal static class BuiltPlugin {
         Case("the light turned off: hidden in the next tick, destroyed a moment later, once", h => {
             Holds(thing, light);
             ((SceneDraw*)light)->Flags = 1;
-            h["phoneLight"] = light;
-            h.Call("RemovePhoneLight");
-            var atOnce = gone.Count == 0 && (nint)h.Get("phoneLight")! == 0 && ((SceneDraw*)light)->Flags == 1;
+            h["phoneLight.made"] = light;
+            h.Call("phoneLight.Off");
+            var atOnce = gone.Count == 0 && (nint)h.Get("phoneLight.made")! == 0 && ((SceneDraw*)light)->Flags == 1;
             Tick(h);
             var hidden = gone.Count == 0 && (((SceneDraw*)light)->Flags & 1) == 0 && Retired(h) == 1;
             System.Threading.Thread.Sleep(400);
@@ -456,19 +456,19 @@ internal static class BuiltPlugin {
         });
         Case("...the game took it first: forgotten, never looked at", h => {
             Holds(thing);
-            h["phoneLight"] = Gone;
-            h.Call("RemovePhoneLight");
+            h["phoneLight.made"] = Gone;
+            h.Call("phoneLight.Off");
             Tick(h);
             return gone.Count == 0 && Retired(h) == 0;
         });
         Case("unloading: the light goes at once, and none's made any more", h => {
             Holds(light, thing);
-            h["phoneLight"] = light;
-            h.Call("RemovePhoneLight");
+            h["phoneLight.made"] = light;
+            h.Call("phoneLight.Off");
             var own = h.Get("ownObjects")!;
             own.GetType().GetMethod("AllGo", Headless.Any)!.Invoke(own, []);
             own.GetType().GetMethod("StepRetired", Headless.Any)!.Invoke(own, [true]);
-            return gone.SequenceEqual([light, light]) && Retired(h) == 0 && !(bool)h.Call("MakePhoneLight")!;
+            return gone.SequenceEqual([light, light]) && Retired(h) == 0 && !(bool)h.Call("phoneLight.Make")!;
         });
         Case("...nor a loose model, or a stand-in in its place", h => {
             object own = h.Get("ownObjects")!, models = h.Get("looseModels")!;

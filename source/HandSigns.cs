@@ -492,8 +492,7 @@ public sealed partial class Plugin {
             vertical = Vector3.Transform(config.PhoneFlipCamera ? myPhoneUp : Vector3.UnitY, inv);
             fov = phoneFovNow;
         }
-        var aspect = PhoneShotAspect;
-        return CameraSignGoal(face, lens, way, vertical, side, hand, fov, place, MathF.Min(aspect, phoneAspect));
+        return CameraSignGoal(face, lens, way, vertical, side, hand, fov, place, MathF.Min(phoneShape.Aspect, phoneShape.Screen));
     }
 
     internal static (Vector3 Spot, Vector3 Fingers, Vector3 Palm) CameraSignGoal(Vector3 face, Vector3 lens,

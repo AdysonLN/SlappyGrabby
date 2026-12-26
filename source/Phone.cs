@@ -133,13 +133,13 @@ public sealed partial class Plugin {
         mySign = 0;
         myFace = 0;
         phoneBackKept = phoneBackTurning = false;
-        phoneTextOn = phoneTextTyping = false;   // (what it said is kept for next time)
+        phoneCaption.Clear();
         EndPhoneShake();
         lastSelfieOffset = null;   // (out again: "Me" from its own spot till the next selfie)
         EndSelfieCamera();
         ReleasePhoneCamera();
         SetPhonePivot(-1);
-        RemovePhoneLight();
+        phoneLight.Off();
         phoneCameraMode = -1;
         phonePivotKnown = false;
         Log.Information("[phone] put away");
@@ -158,8 +158,7 @@ public sealed partial class Plugin {
     /// <summary>Every frame (UI): the camera held as the phone's, where the phone is, you turned to it.</summary>
     private unsafe void UpdatePhone() {
         phoneMouse.KeepRight(phoneUp && phoneCam == 0 && !signGizmoBusy);   // (a sign's handle under the mouse: the right button's its own)
-        var display = ImGui.GetIO().DisplaySize;
-        if(display.Y > 0) phoneAspect = Math.Clamp(display.X / display.Y, .5f, 5f);
+        phoneShape.ScreenIs(ImGui.GetIO().DisplaySize);
         // (and a right click there swaps the phone's hand - not over the plugin's own windows, nor with the grab keys
         // held: that's a grab with your right hand)
         var rightClicks = phoneMouse.TakeRightClicks();
@@ -167,7 +166,7 @@ public sealed partial class Plugin {
         if(rightClicks > 0 && phoneUp && phoneCam == 0 && PhoneHandCanSwap && !signGizmoBusy && !selfieAiming && !ImGui.GetIO().WantCaptureMouse && !ComboDown(config.Key) && !ComboDown(config.GroupKey)) SwapPhoneHand();
         if(phoneUp && (Objects.LocalPlayer == null || BetweenAreas || Client.IsGPosing)) PutPhoneAway();
         phoneCollision.Set(phoneUp);   // (nothing in the camera's way while the phone's out - PhoneCollision.cs)
-        if(!phoneUp) { phoneCameraMode = -1; phonePivotKnown = false; RemovePhoneLight(); return; }
+        if(!phoneUp) { phoneCameraMode = -1; phonePivotKnown = false; phoneLight.Off(); return; }
         EnsurePhoneCameraHook();
         var self = Objects.LocalPlayer!;
         var dt = Math.Clamp(ImGui.GetIO().DeltaTime, 0.001f, 0.1f);
@@ -196,7 +195,7 @@ public sealed partial class Plugin {
             wanted = SelfieUi(me, toModel, still, dt);
             SetPhonePivot(0);
             ApplyPhoneFrame();
-            PlacePhoneLight(myFaceAt - (CameraAt(out var lensAt) ? lensAt : myFaceAt));
+            phoneLight.Place(myFaceAt - (CameraPosition(out var lensAt) ? lensAt : myFaceAt), myBodyScale);
         } else if(phoneCam == 1) {
             // the back camera: the camera on the phone looking out, the phone held out in front - you turned the way it looks
             EndSelfieCamera();
@@ -204,7 +203,7 @@ public sealed partial class Plugin {
             if(myBodyYawKnown) { AimBackPhone(); ShakeBackPhone(self.Position, dt); }
             SetPhonePivot(1);
             ApplyPhoneFrame();
-            PlacePhoneLight(CameraLookDirection());
+            phoneLight.Place(CameraLookDirection(), myBodyScale);
             // Let the view turn around before following it. Otherwise the first
             // frame of Back turns the character to face the old selfie camera.
             // (only stood on your own feet: sat, asleep, in an emote you stay as you are)
@@ -216,7 +215,7 @@ public sealed partial class Plugin {
             EndSelfieCamera();
             ReleasePhoneCamera();
             SetPhonePivot(-1);
-            RemovePhoneLight();
+            phoneLight.Off();
             wanted = PhoneForRemote ? SpotOf(config.PhoneRemote) : PhoneFilming ? BackPhoneSpot() : lastSelfieOffset is { } left ? SeenSpot(left) : MeSpot;
         }
         // (eased only just after a mode change - moving to its new spot; otherwise straight there, no lag behind the camera)
@@ -285,7 +284,6 @@ public sealed partial class Plugin {
     // off to a side. Let go: the view kept that far off, the phone goes round as before. A tap: the view swings back onto
     // your face, the phone staying where it is
     private volatile bool selfieAiming;
-    private volatile float phoneAspect = 16f / 9;
     private float selfieAimYaw, selfieAimPitch;           // (the view turned off the phone's way out from your face - radians, the body's frame)
     private float selfieAimHoldYaw, selfieAimHoldPitch;   // (aiming: the way the phone's held - frozen)
     private DateTime selfieAimPressedAt, selfieAimReturnAt;
@@ -894,7 +892,7 @@ public sealed partial class Plugin {
                     var toHand = Vector3.Transform(spot - lookAt, rootTurn);   // (the world's ways)
                     var inPlane = toHand - lensWay * Vector3.Dot(toHand, lensWay);
                     var edge = SafeNormal(SafeNormal(inPlane, -lensUp) - lensUp * .8f, -lensUp);
-                    var under = MathF.Max(.13f, .26f * MathF.Tan(.5f * phoneFovNow) * MathF.Max(1, phoneAspect));
+                    var under = MathF.Max(.13f, .26f * MathF.Tan(.5f * phoneFovNow) * MathF.Max(1, phoneShape.Screen));
                     stickLens += Vector3.Transform(edge * under + lensWay * .12f, Quaternion.Inverse(rootTurn)) / rootScale;
                 }
                 stickTo = stickLens;
@@ -1293,7 +1291,7 @@ public sealed partial class Plugin {
                 Vector3 At(Vector3 v) => PhoneArmSolver.Shoulder + Own(v - joint) * toOwn;
                 var (right, up) = PhoneAxes(-back, vertical);
                 var shot = new PhoneArmSolver.Shot(At(lens), Own(back), Own(right), Own(up), MathF.Tan(.5f * Math.Clamp(phoneFovNow, .05f, 2.6f)),
-                    MathF.Min(phoneAspect, PhoneShotAspect));
+                    MathF.Min(phoneShape.Screen, phoneShape.Aspect));
                 float upperOwn = Vector3.Distance(joint, bendAt) * toOwn, foreOwn = Vector3.Distance(bendAt, end) * toOwn;
                 var trueWrist = At(end);
                 // (how far the elbow's swung out as it is)
@@ -1527,15 +1525,18 @@ public sealed partial class Plugin {
         }
     }
 
+    /// <summary>Where the shot is on the screen ("Me": all of it).</summary>
+    private (Vector2 Min, Vector2 Max) PhoneShotOnScreen() => phoneShape.OnScreen(phoneCam is not (0 or 1));
+
     private void DrawPhoneScreen() {
         StepPhoneSnap();
         // (the game's UI hidden: the phone's hidden with it - its bar, the grid's lines, the guides; the black round the
         // shot, the text on it and the heads-up stay)
-        if(GameGui.GameUiHidden) { EndPhoneText(); DrawPhoneShot(false); if(phoneUp) { DrawPhoneText(true); DrawPhoneFlash(); } return; }
+        if(GameGui.GameUiHidden) { phoneCaption.End(); DrawPhoneShot(false); if(phoneUp) { phoneCaption.Draw(PhoneShotOnScreen(), true, UiScale); DrawPhoneFlash(); } return; }
         if(phoneUp || devWindow.IsOpen) DrawPhoneGuides();
         if(!phoneUp) return;
         DrawPhoneShot(true);
-        DrawPhoneText(false);
+        phoneCaption.Draw(PhoneShotOnScreen(), false, UiScale);
         DrawPhoneFlash();
         DrawPhoneToolbar();
     }

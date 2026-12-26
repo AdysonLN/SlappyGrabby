@@ -31,7 +31,7 @@ public sealed partial class Plugin {
     /// <summary>Take a picture of the shot (the phone out).</summary>
     internal void TakePhonePhoto() {
         if(!phoneUp || Snapping) return;
-        EndPhoneText();
+        phoneCaption.End();
         snapFrames = 0;
         snapHidUi = !GameGui.GameUiHidden;
         if(snapHidUi) SnapUi(false);
@@ -97,7 +97,7 @@ public sealed partial class Plugin {
 
     /// <summary>The picture with the text drawn on it, as it's on the screen (none: the picture itself).</summary>
     private unsafe IDalamudTextureWrap PhotoWithText(IDalamudTextureWrap photo) {
-        if(!phoneTextOn || phoneText.Length == 0) return photo;
+        if(phoneCaption.OnPhoto() is not { } paint) return photo;
         snapWhite ??= Textures.CreateFromRaw(RawImageSpecification.Rgba32(1, 1), new byte[] { 255, 255, 255, 255 }, "phone photo white");
         var size = photo.Size;
         var whole = Textures.CreateDrawListTexture("phone photo with text");
@@ -108,7 +108,7 @@ public sealed partial class Plugin {
             list._ResetForNewFrame();
             list.PushClipRect(Vector2.Zero, size, false);
             list.AddImage(photo.Handle, Vector2.Zero, size);
-            PaintPhoneText(list, Vector2.Zero, size, false, snapWhite.Handle);
+            paint(list, size, snapWhite.Handle);
             list.PopClipRect();
             whole.Draw(list, Vector2.Zero, Vector2.One);
             photo.Dispose();

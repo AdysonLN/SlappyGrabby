@@ -46,7 +46,7 @@ public sealed partial class Plugin {
         new("face record", () => { var record = faceRecord; faceRecord = null; record?.Dispose(); }, Unloaded),
         new("face capture", () => faceCapture?.Dispose(), Unloaded),
         new("objects at once", ownObjects.AllGo, Unloaded),   // (our objects go at once, not queued for a bone update that won't come)
-        new("loose models", () => propModels.End(PhoneLit, RemovePhoneLight), Unloaded),   // (while the game's thread still runs ours. The phone's light too)
+        new("loose models", () => propModels.End(phoneLight.Lit, phoneLight.Off), Unloaded),   // (while the game's thread still runs ours. The phone's light too)
         new("bone update", renderOrder.UnhookRender, Unloaded),
         new("picture hooks", overlay.Dispose, Unloaded),
         new("picture's frames", () => Interface.UiBuilder.Draw -= overlay.FrameOver, Unloaded),   // (these two after the hook: the last frame has to end)
