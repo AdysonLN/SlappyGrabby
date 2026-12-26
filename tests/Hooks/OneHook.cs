@@ -126,6 +126,7 @@ internal static class OneHook {
             next.Hook.Off();
         }
         Order(Check);
+        HeldInPlace.Run(Check);
         {
             // (last: from then on none is made any more)
             var one = new Ours();

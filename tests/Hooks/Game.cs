@@ -78,11 +78,13 @@ namespace GrabbySlappy.Tests {
         internal static int Ran;
         private static readonly Func<int> plain = () => { Ran++; return 7; };
         private static readonly Plugin.RenderDelegate render = (_, _, _, _) => { Ran++; return 7; };
+        /// <summary>More functions of its own, each at its address.</summary>
+        internal static readonly Dictionary<nint, Delegate> More = new();
 
         internal static Delegate Under(nint address, object? below) => below switch {
             global::Dalamud.Hooking.Hook<Func<int>> f => new Func<int>(() => Through(f)),
             global::Dalamud.Hooking.Hook<Plugin.RenderDelegate> r => new Plugin.RenderDelegate((_, _, _, _) => Through(r)),
-            _ => address == 0x1000 ? render : plain,
+            _ => More.TryGetValue(address, out var own) ? own : address == 0x1000 ? render : plain,
         };
 
         private static int Through(global::Dalamud.Hooking.Hook<Func<int>> hook) => hook.On ? hook.Detour() : hook.Gone ? plain() : hook.Original();

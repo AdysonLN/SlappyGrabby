@@ -183,9 +183,7 @@ public sealed partial class Plugin {
                 new("leash consent", UpdateLeashConsent),
                 new("balloons off", DespawnFloatedOff),
                 new("lead", () => {
-                    heldPlayers.heldWriting = true;
-                    try { UpdateLead(Dalamud.Bindings.ImGui.ImGui.GetIO().DeltaTime); }
-                    finally { heldPlayers.heldWriting = false; }
+                    using(heldPlayers.Placing()) UpdateLead(Dalamud.Bindings.ImGui.ImGui.GetIO().DeltaTime);
                 }),
                 new("tidy held", heldPlayers.TidyHeld),
                 new("floor to copies", CopyFloorToCopies),

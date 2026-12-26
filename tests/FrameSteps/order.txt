@@ -133,7 +133,7 @@ UiOn | pair emotes | UpdateDuo
 UiOn | animation sync | UpdateAnimSync
 UiOn | leash consent | UpdateLeashConsent
 UiOn | balloons off | DespawnFloatedOff
-UiOn | lead | () => { heldPlayers.heldWriting = true; try { UpdateLead(Dalamud.Bindings.ImGui.ImGui.GetIO().DeltaTime); } finally { heldPlayers.heldWriting = false; } }
+UiOn | lead | () => { using(heldPlayers.Placing()) UpdateLead(Dalamud.Bindings.ImGui.ImGui.GetIO().DeltaTime); }
 UiOn | tidy held | heldPlayers.TidyHeld
 UiOn | floor to copies | CopyFloorToCopies
 UiOn | being led | UpdateBeingLed

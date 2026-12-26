@@ -28,7 +28,16 @@ internal sealed class HeldPlayers(Func<double> clock, Func<nint, Vector3?> saysW
     // Presence.OnThread tells when they don't. Till that has stayed quiet while somebody was held: under this lock, or the
     // dictionary could break mid-change and the game crash)
     private readonly object heldLock = new();
-    internal bool heldWriting;        // (our own placing / turning: let through)
+    private bool heldWriting;        // (our own placing / turning: let through)
+
+    /// <summary>For as long as this is kept (using): it's us who place and turn the held ones, and that's let through.</summary>
+    internal ByUs Placing() {
+        heldWriting = true;
+        return new(this);
+    }
+    internal readonly struct ByUs(HeldPlayers players) : IDisposable {
+        public void Dispose() => players.heldWriting = false;
+    }
 
     /// <summary>Held on your screen: placed by us.</summary>
     internal bool Holds(nint real) => held.ContainsKey(real);
