@@ -149,7 +149,7 @@ public sealed partial class Plugin {
         if(aimed && LoggingOn) Log.Trace("props", $"throw {p.Type}: from {at:0.00} at {speed:0.0}, comes to {(due is { } d ? $"{d.At:0.00} facing {d.Normal:0.00} after {d.K}" : "nothing")}");
         rpRun.Throw(t, at, grip.Turn, speed, spin, whom, meets, due);
         if(rpPlacing == p.Id) { rpPlacing = 0; DropRpGhost(); }
-        item.Touched++; RpNote(item.Key, (item.Touched, item.Host));
+        RpCountAbove(item, item.Touched); RpNote(item.Key, (item.Touched, item.Host));
         return true;
     }
     /// <summary>What it comes to first, flying like that: as it's shown while it's aimed, asked of the game a step at a time.</summary>

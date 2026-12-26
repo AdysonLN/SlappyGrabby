@@ -13,6 +13,7 @@ namespace GrabbySlappy;
 // screen has the pack too and works the rest out by itself. Older plugins don't know the word, and leave it.
 public sealed partial class Plugin {
     private const int RpSentLength = 24, RpSentNow = 33;   // (at least; as many as there are now)
+    private const int RpNumbersUnder = 1_000_000;          // (a prop with a number from here on isn't taken in - by older plugins neither)
 
     /// <summary>One of a pair's, as they said.</summary>
     internal readonly record struct RpSaid(int Number, string Type, int Side, float Fill, bool Lit, bool Fizzy, int Doing, int Said, int Target, Vector3 Liquid, Vector3 At, float Yaw, SignEditData Edit, int Pose, float Life, float Lips, float Strength, bool Ice, int Pace, bool Held, bool Uncapped, int Touched, int Host, string Key, string Drink);
@@ -61,7 +62,7 @@ public sealed partial class Plugin {
             var v = new float[RpSentNow];
             (v[24], v[26]) = (1, -1);                        // (an older plugin says nothing of a strength, and has no ice)
             var ok = one[0].NumInt32(out var number) && number is > 0 and < 1_000_000_000;
-            for(var i = 2; i < Math.Min(v.Length, one.GetArrayLength()) && ok; i++) ok = one[i].NumSingle(out v[i]) && float.IsFinite(v[i]) && MathF.Abs(v[i]) < 1e6f;
+            for(var i = 2; i < Math.Min(v.Length, one.GetArrayLength()) && ok; i++) ok = one[i].NumSingle(out v[i]) && float.IsFinite(v[i]) && MathF.Abs(v[i]) < RpNumbersUnder;
             if(!ok || v[2] is < -1 or > 5) return null;
             var w = MathF.Sqrt(MathF.Max(0, 1 - v[19] * v[19] - v[20] * v[20] - v[21] * v[21]));
             var edit = SignEditClamp(new SignEditData(new(v[16], v[17], v[18]), new(v[19], v[20], v[21], w), Vector3.Zero, v[22])) ?? SignEditData.None;

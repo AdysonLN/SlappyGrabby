@@ -195,14 +195,18 @@ public sealed partial class Plugin {
         item.Way.PassedTo(item.P.Side);
         (item.Passed, item.SwellFrom, item.Resize) = (item.Shown, item.P.Size, true);
         (item.Told, item.ToldTimes, item.SaidMore, item.Split) = (string.Empty, 0, string.Empty, null);
+        item.Refused = null;
         return true;
     }
 
     /// <summary>Which pairs say they have it.</summary>
     private HashSet<string> RpWhoSays(string key) => remotes.Values.Where(r => r.RpProps.Exists(s => s.Key == key)).Select(r => r.Uid).ToHashSet();
 
+    private const int RpRefusals = 5;                      // (a pair's claims on one thing: after so many it's theirs)
+
     /// <summary>A higher count for what's in your hand, from somebody it isn't held out to: refused. Yours goes above it, so that every
-    /// screen leaves it with you. (Equal counts, both at once: whose it is goes by the host, on all screens alike.)</summary>
+    /// screen leaves it with you. (Equal counts, both at once: whose it is goes by the host, on all screens alike.) Somebody who keeps saying
+    /// so gets it in the end: they may be keeping what you took, and have been away when you did - StillSay doesn't know that any more.</summary>
     private void RpKeepInHand(RpItem item) {
         // (you took it from them: theirs is them keeping it. Refused in turn, the counts would climb for ever)
         if(item.StillSay is { } had) { had.IntersectWith(RpWhoSays(item.Key)); if(had.Count == 0) item.StillSay = null; }
@@ -212,15 +216,17 @@ public sealed partial class Plugin {
         foreach(var remote in remotes.Values) if(remote.Owner == to) foreach(var said in remote.RpProps) given |= said.Key == item.Key && RpNewer((said.Touched, said.Host), (item.Touched, item.Host));
         var above = item.Touched;
         foreach(var remote in remotes.Values) {
-            if(remote.Owner == to || item.StillSay?.Contains(remote.Uid) == true) continue;
+            if(remote.Owner == to || item.StillSay?.Contains(remote.Uid) == true || item.Refused?.GetValueOrDefault(remote.Uid) >= RpRefusals) continue;
             for(var i = remote.RpProps.Count - 1; i >= 0; i--) {
                 var said = remote.RpProps[i];
                 if(said.Key != item.Key || said.Touched <= item.Touched) continue;
                 // (taken by the one it's held out to in the same moment: theirs, and theirs to refuse this)
-                if(given) remote.RpProps.RemoveAt(i); else above = Math.Max(above, said.Touched);
+                if(given) { remote.RpProps.RemoveAt(i); continue; }
+                above = Math.Max(above, said.Touched);
+                (item.Refused ??= new())[remote.Uid] = item.Refused.GetValueOrDefault(remote.Uid) + 1;
             }
         }
-        if(above > item.Touched) (item.Touched, item.Host) = (above + 1, rpHostName);
+        if(above > item.Touched) RpCountAbove(item, above);
     }
 
     /// <summary>(Before anything of theirs is looked at) something you have, or somebody else has, that's in a pair's hand now: over to that.</summary>
@@ -296,7 +302,8 @@ public sealed partial class Plugin {
                 rpTaking = null;
                 if(!RpPassOn(item, me.Address, take.Side)) { scene.LetBe(take.Id); propDoings.Say("That didn't work."); return; }
                 item.StillSay = RpWhoSays(item.Key);
-                (item.From, item.Theirs, item.Said, item.Touched, item.Host) = (string.Empty, 0, 0, item.Touched + 1, rpHostName);
+                (item.From, item.Theirs, item.Said) = (string.Empty, 0, 0);
+                RpCountAbove(item, item.Touched);
                 RpNote(item.Key, (item.Touched, item.Host));
                 // (as you hold one)
                 if(item.P.Rig.Kind == "drink") scene.SetPose(me.Address, item.P.Id, config.RpPoses?.GetValueOrDefault(item.P.Type) ?? 0);

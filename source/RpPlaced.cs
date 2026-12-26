@@ -23,6 +23,12 @@ public sealed partial class Plugin {
     internal static string RpNewKey() => Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(5));
     internal static bool RpNewer((int Touched, int Host) a, (int Touched, int Host) b) => a.Touched != b.Touched ? a.Touched > b.Touched : a.Host < b.Host;
 
+    /// <summary>Touched by you: one above that count. One nobody could read any more (RpSync.cs) isn't given: it has a new name then, and starts anew.</summary>
+    private void RpCountAbove(RpItem item, int count) {
+        (item.Touched, item.Host) = (count + 1, rpHostName);
+        if(item.Touched >= RpNumbersUnder) (item.Key, item.Touched, item.StillSay, item.Refused) = (RpNewKey(), 0, null, null);
+    }
+
     private void RpNote(string key, (int Touched, int Host) at) {
         if(key.Length == 0) return;
         if(rpNewest.Count > 4000) rpNewest.Clear();
@@ -50,7 +56,7 @@ public sealed partial class Plugin {
     /// <summary>Touched by you: yours from now on, where it is.</summary>
     private bool RpAdopt(RpItem item) {
         if(SelfActor() is not { } me || props.Scene is not { } scene) return false;
-        if(item.From.Length == 0) { item.Touched++; item.Host = rpHostName; RpNote(item.Key, (item.Touched, item.Host)); return true; }
+        if(item.From.Length == 0) { RpCountAbove(item, item.Touched); RpNote(item.Key, (item.Touched, item.Host)); return true; }
         if(item.Key.Length == 0) { propDoings.Say("That one's not to be shared."); return false; }
         if(props.CountOf(me.Address) >= RpMost) { propDoings.Say($"{RpMost} props at once at most."); return false; }
         var slot = props.FreeSlot(me.Address);
@@ -58,7 +64,7 @@ public sealed partial class Plugin {
         propHands.RpForgetEdit(item.P.Id);
         item.StillSay = RpWhoSays(item.Key);
         (item.From, item.Theirs, item.Said, item.Slot, item.Near) = (string.Empty, 0, 0, slot, true);
-        (item.Touched, item.Host) = (item.Touched + 1, rpHostName);
+        RpCountAbove(item, item.Touched);
         RpNote(item.Key, (item.Touched, item.Host));
         return true;
     }

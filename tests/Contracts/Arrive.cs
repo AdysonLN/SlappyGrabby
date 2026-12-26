@@ -307,6 +307,47 @@ internal static class Arrive {
             Nothing();
         }
 
+        // (a glass of yours in your hand, and a pair saying again and again that it's theirs)
+        (object Item, Action<int> Claim) Yours() {
+            h["RpLetIn"] = false;
+            var item = h.Call("propDoings.Equip", me.Address, 0, "rp_wine", .75f) ?? throw new InvalidOperationException($"No glass: {h.Get("propDoings.rpSaid")}");
+            Headless.Set(item, "Shown", true);
+            Headless.Set(item, "Touched", 2);
+            var row = JsonNode.Parse((string)h.Call("RpTell", h.Get("props.scene"), item)!)!.AsArray();
+            row[2] = 1;
+            return (item, count => {
+                row[31] = count;
+                Wire.Hear(h, Wire.PalUid, $$"""{"v":1,"h":[],"rpp":[{{row.ToJsonString()}}]}""");
+                h.Call("UpdateRpPairs");
+            });
+        }
+        // (they say no each time: it doesn't go on for ever)
+        void Again() {
+            var (item, claim) = Yours();
+            int Refused(int most) { for(var i = 0; i < most; i++) { claim((int)Of(item, "Touched")! + 1); if((string)Of(item, "From")! != "") return i; } return most; }
+            Is(wrong, "refused three times", Refused(3), 3);
+            var gone = remotes[Wire.PalUid];
+            h.Call("DropRemote", Wire.PalUid);
+            remotes[Wire.PalUid] = gone;
+            Is(wrong, "they left and are back: refused five times more, then it's theirs", Refused(20), 5);
+            Is(wrong, "...and just one glass", ((IDictionary)h.Get("props.items")!).Count, 1);
+            h.Call("props.Clear");
+            Nothing();
+        }
+        // (the highest count there can be: above it no plugin would read yours)
+        void Highest() {
+            var (item, claim) = Yours();
+            var key = Of(item, "Key");
+            claim(999_999);
+            Is(wrong, "the highest count: still yours", Of(item, "From"), "");
+            Is(wrong, "...under another name", Equals(Of(item, "Key"), key), false);
+            Is(wrong, "...counted from the start", Of(item, "Touched"), 0);
+            using var told = JsonDocument.Parse((string)h.Call("RpTell", h.Get("props.scene"), item)!);
+            Is(wrong, "...and others can read it", Headless.PluginType.GetMethod("ReadRpProp", Headless.Any)!.Invoke(null, [told.RootElement]) != null, true);
+            h.Call("props.Clear");
+            Nothing();
+        }
+
         void Glass(bool withdraw) {
             h["RpLetIn"] = false;
             var item = h.Call("propDoings.Equip", me.Address, 0, "rp_wine", .75f) ?? throw new InvalidOperationException($"No glass: {h.Get("propDoings.rpSaid")}");
@@ -352,6 +393,8 @@ internal static class Arrive {
         Both("both at once, yours first", 2, 1, true);
         Both("a higher count", 5, -1, true);
         Both("taken from them, and they keep it", 5, 1, false, had: true);
+        Again();
+        Highest();
         check("a pair takes the same glass only while it's held out to them or allowed", wrong, "offers, counts and a third hand");
     }
 

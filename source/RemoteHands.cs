@@ -804,6 +804,7 @@ public sealed partial class Plugin {
         if(undressAsking?.Uid == uid) undressAsking = null;
         if(fightAsking == uid) fightAsking = string.Empty;
         foreach(var hold in remote.Hands) ReleaseRemoteHold(hold);
+        foreach(var item in props.All) item.Refused?.Remove(uid);
     }
 
     /// <summary>Between two others: as far as you're told, one of them has said yes to the other's DPS.</summary>

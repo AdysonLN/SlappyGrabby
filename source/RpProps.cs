@@ -214,6 +214,7 @@ internal sealed class RpItem {
     public Slosh Slosh;
     public string Key = string.Empty; public int Touched, Host;   // (what it's called everywhere, how often it's been touched, by whom last: RpPlaced.cs)
     public HashSet<string>? StillSay;                  // (taken by you: the pairs who said it was theirs then, till they've let go of it - RpKeepInHand)
+    public Dictionary<string, int>? Refused;           // (how often each pair's claim on it was refused, while you have it and they're there)
     public float Left;                                 // (put down and walked away from: how long)
     public Part[]? DrinkParts;
     public string PassTo = string.Empty, Via = string.Empty; public double Waits; public long Row;   // (a ball: who it's thrown to, since when it waits there for them; which hoop at - RpBallGame.cs)
