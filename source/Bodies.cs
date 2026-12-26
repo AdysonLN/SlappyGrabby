@@ -153,7 +153,7 @@ public sealed partial class Plugin {
                 var angle = 2 * MathF.Acos(Math.Clamp(turn.W, -1, 1));
                 var axisPart = new Vector3(turn.X, turn.Y, turn.Z);
                 gripBend = axisPart.LengthSquared() > 1e-12f ? Vector3.Normalize(axisPart) * angle : Vector3.Zero;
-                var up = SafeNormal(Vector3.Transform(grip.UpWorld, Quaternion.Inverse(rootTurn)), Vector3.UnitY);
+                var up = SafeNormal(Vector3.Transform(grip.Part.UpWorld, Quaternion.Inverse(rootTurn)), Vector3.UnitY);
                 GrabRules.ClampBend(ref gripBend, dir, up);
                 gripBend *= SmoothStep(grip.Weight);
                 gripLinks = grip.Grip.GripT * chain0.Length;

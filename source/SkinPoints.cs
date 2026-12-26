@@ -100,7 +100,7 @@ public sealed partial class Plugin {
         // where to show the skin: round each hand's spot, and round the spot under the mouse - that part's skin
         var focus = new List<(nint Actor, ZoneKind Kind, Vector3 World)>();
         foreach(var hold in hands)
-            if(hold is { Releasing: false } && ZoneDef.All[hold.Zone].Kind != ZoneKind.Hand) focus.Add((hold.Actor, ZoneDef.All[hold.Zone].Kind, hold.SurfaceWorld));
+            if(hold is { Releasing: false } && ZoneDef.All[hold.Zone].Kind != ZoneKind.Hand) focus.Add((hold.Actor, ZoneDef.All[hold.Zone].Kind, hold.Part.SurfaceWorld));
         if(lastPick is { } pick && (DateTime.UtcNow - lastPickAt).TotalSeconds < 0.3 && Skin(pick.Actor) is { } pickCloud &&
             pick.Vertex >= 0 && pick.Vertex < pickCloud.Vertices.Count) {
             var pickPose = Pose(pick.Actor, out _);

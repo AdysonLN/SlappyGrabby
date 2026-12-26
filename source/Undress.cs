@@ -95,7 +95,7 @@ public sealed partial class Plugin {
         if(!ObjectAlive(hold.Actor) || !Root(hold.Actor, out var at, out var turn, out var scale)) return false;
         var body = BodyFor(hold.Actor);
         var size = MathF.Max(scale.Y, 0.01f);
-        var spot = Vector3.Transform(hold.SurfaceWorld - at, Quaternion.Inverse(turn)) / size;
+        var spot = Vector3.Transform(hold.Part.SurfaceWorld - at, Quaternion.Inverse(turn)) / size;
         if(kind == ZoneKind.Skin && hold.Spot.ClickedCloud is { } cloud && (uint)hold.Spot.ClickedVertex < (uint)cloud.Vertices.Count && Pose(hold.Actor, out _) is var pose && pose != null &&
            skinNow.SkinPointNow(body, pose, cloud, cloud.Vertices[hold.Spot.ClickedVertex], out var there, out _)) spot = there;
         if(!float.IsFinite(spot.X) || !float.IsFinite(spot.Y) || !float.IsFinite(spot.Z)) return false;

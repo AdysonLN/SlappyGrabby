@@ -262,14 +262,14 @@ internal sealed unsafe partial class HandPoser {
         var (actor, rootAt, rootTurn, rootScale) = (set.Actor, set.RootAt, set.RootTurn, set.RootScale);
         var (hold, side) = (solve.Hold, solve.Side);
         // where the palm should go (own model space): just off the surface, facing it
-        solve.Surface = Vector3.Transform(hold.SurfaceWorld - rootAt, Quaternion.Inverse(rootTurn)) / rootScale;
-        solve.Outward = SafeNormal(Vector3.Transform(hold.OutwardWorld, Quaternion.Inverse(rootTurn)), -Vector3.UnitZ);
+        solve.Surface = Vector3.Transform(hold.Part.SurfaceWorld - rootAt, Quaternion.Inverse(rootTurn)) / rootScale;
+        solve.Outward = SafeNormal(Vector3.Transform(hold.Part.OutwardWorld, Quaternion.Inverse(rootTurn)), -Vector3.UnitZ);
         solve.HandDistance = hold.Arm.Distance(config);
         solve.PalmTarget = solve.Surface + solve.Outward * (0.03f + solve.HandDistance);
         // where the fingers point: round the part from its body's "up", by the part's finger angle (flat to the surface);
         // mirrored on the right-hand parts, so 90 always means toward the body's middle
         var def = solve.Def = ZoneDef.All[hold.Zone];
-        solve.PartUp = SafeNormal(Vector3.Transform(hold.UpWorld, Quaternion.Inverse(rootTurn)), set.BodyUp);
+        solve.PartUp = SafeNormal(Vector3.Transform(hold.Part.UpWorld, Quaternion.Inverse(rootTurn)), set.BodyUp);
         var along = SafeNormal(solve.PartUp - solve.Outward * Vector3.Dot(solve.PartUp, solve.Outward), SafeNormal(Vector3.Cross(solve.Outward, Vector3.UnitX), Vector3.UnitY));
         var across = Vector3.Cross(solve.Outward, along);
         var angle = (def.FingerAngle + config.PalmTurn) * MathF.PI / 180;
@@ -282,7 +282,7 @@ internal sealed unsafe partial class HandPoser {
         solve.StrokeT = hold.Grip.GripT;
         solve.StrokePoint = solve.StrokeDir = default;
         solve.ShaftArmGrip = false;
-        if(hold.Finger && hold.Stroking && !hold.Releasing) dpsSounds.Finger(hold, hold.Actor, hold.Grip.GripT, hold.SurfaceWorld, hold.Grip.StrokeSpeed);
+        if(hold.Finger && hold.Stroking && !hold.Releasing) dpsSounds.Finger(hold, hold.Actor, hold.Grip.GripT, hold.Part.SurfaceWorld, hold.Grip.StrokeSpeed);
         if(solve.Grip) AimAtShaft(solve);
         AimAtLoosePart(solve);
         AimToFinger(solve);
@@ -323,7 +323,7 @@ internal sealed unsafe partial class HandPoser {
         ShaftFrame(hold, rootTurn, z, out var x, out var y);
         if(hold.Stroking && hold.Grip.StrokeNudge != Vector2.Zero) gripPoint += (x * hold.Grip.StrokeNudge.X + y * hold.Grip.StrokeNudge.Y) * MathF.Max(hold.Grip.ShaftScale, 0.3f) / MathF.Max(rootScale.Y, 0.01f);
         var mirror = side == 0 ? -1f : 1f;
-        var scaleBy = hold.Size / GripSize;
+        var scaleBy = hold.Part.Size / GripSize;
         solve.PalmFace = SafeNormal(x * GripPalm.X * mirror + y * GripPalm.Y + z * GripPalm.Z, solve.PalmFace);
         solve.FingerWay = SafeNormal(x * GripFingers.X * mirror + y * GripFingers.Y + z * GripFingers.Z, solve.FingerWay);
         // the tube: the shaft's thickness (the wheel sets it), grown with its bones' scale; the palm sits on it
@@ -380,10 +380,10 @@ internal sealed unsafe partial class HandPoser {
             }
             wrapWay *= hold.Wrap.LooseFingers;
             var looseUnit = 1 / MathF.Max(rootScale.Y, 0.01f);
-            var looseRadius = (def.Kind == ZoneKind.Tail ? config.TailRadius : config.EarRadius) * hold.Size * looseUnit;
+            var looseRadius = (def.Kind == ZoneKind.Tail ? config.TailRadius : config.EarRadius) * hold.Part.Size * looseUnit;
             // (the tail: as thick as its skin is there - the wheel's setting then a change to that: TailFit.cs)
             if(def.Kind == ZoneKind.Tail && !float.IsNaN(hold.Wrap.TailFitRadius))
-                looseRadius = MathF.Max(0.004f, hold.Wrap.TailFitRadius + (config.TailRadius - TailRadiusUsual) * hold.Size) * looseUnit;
+                looseRadius = MathF.Max(0.004f, hold.Wrap.TailFitRadius + (config.TailRadius - TailRadiusUsual) * hold.Part.Size) * looseUnit;
             var looseDepth = (old.PalmDepth(actor, side) is var pd && pd > 0 ? pd : PalmThickness) * solve.HandGrow;
             solve.Tube = new Tube(gripPoint, z, looseRadius);
             solve.FingerThick = FingerThickness * solve.HandGrow;
@@ -772,7 +772,7 @@ internal sealed unsafe partial class HandPoser {
         // grip's spot is for reaching round yourself)
         // (the balls: always where the cupping hand goes - under them - not their middle)
         var landAt = hold.Actor == actor || def.Kind == ZoneKind.Balls ? solve.FromMine(solve.PalmTarget)
-            : solve.FromMine(Vector3.Transform(hold.SurfaceWorld - rootAt, Quaternion.Inverse(rootTurn)) / rootScale);
+            : solve.FromMine(Vector3.Transform(hold.Part.SurfaceWorld - rootAt, Quaternion.Inverse(rootTurn)) / rootScale);
         // (resting on the skin: only ever where it was clicked. That point not readable just now (its bones in
         // another skeleton - the head's, the ears' - not in step this frame), it landed where the zone's own
         // spot is: down by the hips - a hand moved about on the head went to the hip. The nearest skin to it

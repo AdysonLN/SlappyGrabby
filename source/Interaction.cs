@@ -486,7 +486,7 @@ public sealed partial class Plugin {
                 var nearest = float.MaxValue;
                 foreach(var h in hands) {
                     if(h is not { Releasing: false }) continue;
-                    var at = h.Arm.IntendedPalm != Vector3.Zero ? h.Arm.IntendedPalm : h.SurfaceWorld;
+                    var at = h.Arm.IntendedPalm != Vector3.Zero ? h.Arm.IntendedPalm : h.Part.SurfaceWorld;
                     var distance = GameGui.WorldToScreen(at, out var onScreen) ? Vector2.Distance(onScreen, mouse) : 1e6f;
                     if(distance < nearest) { nearest = distance; focus = h; }
                 }
@@ -982,8 +982,8 @@ public sealed partial class Plugin {
         ownToys.ToyHitNote(ToyHit.Slap, hold.Strike.Slapper, hold.Actor, config.Strength * HandSlapBoost);   // (your toy: if it's you slapped)
         // (anywhere on the skin, or a part that isn't to be found just now: no part to jolt - but it's heard, where the hand is)
         if(!TargetFor(hold.Actor, hold.Zone, out var t)) {
-            var there = hold.Arm.IntendedPalm != Vector3.Zero ? hold.Arm.IntendedPalm : hold.SurfaceWorld;
-            SlapFlesh(hold.Actor, ZoneDef.All[hold.Zone].Kind, hold.Spot.ClickedCloud, hold.Spot.ClickedVertex, there, SlapCameFrom(hold, there), hold.OutwardWorld);
+            var there = hold.Arm.IntendedPalm != Vector3.Zero ? hold.Arm.IntendedPalm : hold.Part.SurfaceWorld;
+            SlapFlesh(hold.Actor, ZoneDef.All[hold.Zone].Kind, hold.Spot.ClickedCloud, hold.Spot.ClickedVertex, there, SlapCameFrom(hold, there), hold.Part.OutwardWorld);
             RemoteSlapHeard(remote, hold, there);
             return;
         }
@@ -995,13 +995,13 @@ public sealed partial class Plugin {
         var partner = PartnerZone(t.Zone);
         if(!hold.Strike.SlapGroup && partner >= 0 && config.ZoneOn(ZoneDef.All[partner].Kind))
             GrabRules.Slap(SpringFor(BodyFor(t.Actor), partner), t.SlapWay != Vector3.Zero ? -t.Outward : into, t.Outward, t.SpinAxis, t.Size, Strength * 0.35f * HandSlapBoost, random);
-        SlapFlesh(t.Actor, ZoneDef.All[t.Zone].Kind, null, -1, t.Centre, SlapCameFrom(hold, t.Centre), hold.OutwardWorld);
+        SlapFlesh(t.Actor, ZoneDef.All[t.Zone].Kind, null, -1, t.Centre, SlapCameFrom(hold, t.Centre), hold.Part.OutwardWorld);
         RemoteSlapHeard(remote, hold, t.Centre);
     }
 
     /// <summary>The slapper's shoulders, about - gone meanwhile: from right in front of it.</summary>
     private Vector3 SlapCameFrom(HandHold hold, Vector3 spot) =>
-        hold.Strike.Slapper != 0 && ObjectAlive(hold.Strike.Slapper) ? ActorAt(hold.Strike.Slapper) + Vector3.UnitY * 1.2f : spot + SafeNormal(hold.OutwardWorld, Vector3.UnitZ);
+        hold.Strike.Slapper != 0 && ObjectAlive(hold.Strike.Slapper) ? ActorAt(hold.Strike.Slapper) + Vector3.UnitY * 1.2f : spot + SafeNormal(hold.Part.OutwardWorld, Vector3.UnitZ);
 
     private void RemoteSlapHeard(RemotePlayer remote, HandHold hold, Vector3 at) {
         if(hold.Strike.SlapGroup && hold.Side == 1) return;   // (a group slap: the left hand's sound is the one)

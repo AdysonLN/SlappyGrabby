@@ -305,10 +305,9 @@ public sealed partial class Plugin {
                     }
                     if(set[side] is { } before && !before.Releasing) before.LetGo(HandRelease.Replaced);
                     var hold = new HandHold {
-                        Side = side, Actor = from, Zone = PenisZone, SurfaceWorld = centre,
-                        OutwardWorld = outward, HasTarget = true,
-                        UpWorld = up, Weight = 0, Size = size,
-                        Finger = finger, Grip = { FingerHole = pussy, FingerWhich = anal ? 1 : 0 },
+                        Side = side, Actor = from, Zone = PenisZone,
+                        Part = { SurfaceWorld = centre, OutwardWorld = outward, HasTarget = true, UpWorld = up, Size = size },
+                        Weight = 0, Finger = finger, Grip = { FingerHole = pussy, FingerWhich = anal ? 1 : 0 },
                     };
                     StartGrip(hold, centre);
                     holds.TakeDps(set, key, from, hold);
@@ -476,7 +475,7 @@ public sealed partial class Plugin {
                 // (as a grab pulls it: its spring chases the pull - up as the hand goes to the tip, down as it comes back)
                 if(spring != null && TargetFor(from, PenisZone, out var t)) {
                     var dir = hold.Grip.ShaftDirWorld.LengthSquared() > 1e-6f ? Vector3.Normalize(hold.Grip.ShaftDirWorld) : Vector3.UnitZ;
-                    var up = hold.UpWorld - dir * Vector3.Dot(hold.UpWorld, dir);
+                    var up = hold.Part.UpWorld - dir * Vector3.Dot(hold.Part.UpWorld, dir);
                     up = up.LengthSquared() > 1e-6f ? Vector3.Normalize(up) : Vector3.UnitY;
                     var pull = up * Math.Clamp(eased * 0.015f, -0.03f, 0.03f) * MathF.Max(hold.Grip.ShaftScale, 0.5f);
                     var (offset, turn) = GrabRules.GrabTargets(spring.Zone, ToModel(pull, t), t.Outward, t.SpinAxis, t.Size, Strength * config.PullLimit);

@@ -118,10 +118,12 @@ public sealed partial class Plugin {
             var v = cloud.Vertices[vertex];
             var at = theirAt + Vector3.Transform(v.Rest * theirScale, theirTurn);
             var hold = new HandHold {
-                Side = side, Actor = partner, Zone = ZoneDef.SkinZone, SurfaceWorld = at,
-                OutwardWorld = SafeNormal(Vector3.Transform(v.RestNormal, theirTurn), SafeNormal(at - myAt, Vector3.UnitZ)), HasTarget = true,
-                UpWorld = Vector3.Normalize(Vector3.Transform(Vector3.UnitY, theirTurn)), Weight = 0, Size = theirScale.Y,
-                Spot = { ClickedVertex = vertex, ClickedCloud = cloud }, DpsRest = true,
+                Side = side, Actor = partner, Zone = ZoneDef.SkinZone,
+                Part = {
+                    SurfaceWorld = at, OutwardWorld = SafeNormal(Vector3.Transform(v.RestNormal, theirTurn), SafeNormal(at - myAt, Vector3.UnitZ)),
+                    HasTarget = true, UpWorld = Vector3.Normalize(Vector3.Transform(Vector3.UnitY, theirTurn)), Size = theirScale.Y,
+                },
+                Weight = 0, Spot = { ClickedVertex = vertex, ClickedCloud = cloud }, DpsRest = true,
             };
             StartGrip(hold, at);
             holds.Rest(hands, side, hold);

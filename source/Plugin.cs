@@ -162,7 +162,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Background.Failed = (name, ex) => Log.Error(ex, $"[background] '{new OurText(name)}' failed");
         store = new SettingsStore(Interface.ConfigFile.FullName, SettingsToSave, SyncFileNow, line => Log.Error($"{new Instead(line, "[settings] couldn't be saved")}"));
         scene = new Scene(kissStances, handsPosedNow);
-        holds = new Holds(RemoteFor, who => led.Remove(who), hold => StartGrip(hold, hold.SurfaceWorld));
+        holds = new Holds(RemoteFor, who => led.Remove(who), hold => StartGrip(hold, hold.Part.SurfaceWorld));
         names = new Names(NameOf, PairOfCopy, LogActor, LogPair);
         hairFalls = new HairFalls(actor => looseSims.TryGetValue((actor, ZoneDef.All[HairZone].Name), out var pulled) ? (pulled.Pose, pulled.Under) : default);
         heldFaces = new HeldFaces(scene, remotes);

@@ -85,11 +85,11 @@ public sealed partial class Plugin {
             foreach(var (side, zone) in r.Holds) {
                 if(hands[side] is { Releasing: false }) continue;
                 var hold = new HandHold {
-                    Side = side, Actor = real, Zone = zone, HasTarget = true, Size = 1,
-                    SurfaceWorld = theirAt + Vector3.UnitY, OutwardWorld = Vector3.UnitZ, UpWorld = Vector3.UnitY,
+                    Side = side, Actor = real, Zone = zone,
+                    Part = { HasTarget = true, Size = 1, SurfaceWorld = theirAt + Vector3.UnitY, OutwardWorld = Vector3.UnitZ, UpWorld = Vector3.UnitY },
                 };
                 hands.Take(side, hold);
-                StartGrip(hold, hold.SurfaceWorld);
+                StartGrip(hold, hold.Part.SurfaceWorld);
             }
             retakes.RemoveAt(i);
             retookAt = DateTime.UtcNow;

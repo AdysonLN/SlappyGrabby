@@ -475,7 +475,7 @@ public sealed partial class Plugin {
                skinNow.SkinPointNow(BodyFor(hold.Actor), theirPose, on, on.Vertices[hold.Spot.ClickedVertex], out var skinAt, out _))
                 return theirAt + Vector3.Transform(skinAt * theirScale, theirTurn);
         }
-        return hold.SurfaceWorld;
+        return hold.Part.SurfaceWorld;
     }
 
     /// <summary>Someone's hands on what they hold: if that's out of the arms' reach as they stand (low down, too far
@@ -502,7 +502,7 @@ public sealed partial class Plugin {
         if(rootScaleless <= 0f) return;
         for(var side = 0; side < 2; side++) {
             var hold = hands[side];
-            if(hold == null || hold.Leash || hold.Slap || hold.Releasing || hold.DpsRest || hold.Actor == 0 || hold.Actor == actor || hold.SurfaceWorld == Vector3.Zero) continue;   // (resting on them in a DPS: never worth leaving it for)
+            if(hold == null || hold.Leash || hold.Slap || hold.Releasing || hold.DpsRest || hold.Actor == 0 || hold.Actor == actor || hold.Part.SurfaceWorld == Vector3.Zero) continue;   // (resting on them in a DPS: never worth leaving it for)
             if(hold.Zone >= 0 && hold.Zone < ZoneDef.All.Length && ZoneDef.All[hold.Zone].Kind == ZoneKind.Hand) continue;   // (a hand held - walking hand in hand: not something to crouch to)
             var s = SideName[side];
             int upper = BoneIndex(body, pose, "j_ude_a_" + s), fore = BoneIndex(body, pose, "j_ude_b_" + s), hand = BoneIndex(body, pose, "j_te_" + s);

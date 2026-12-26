@@ -498,10 +498,9 @@ public sealed partial class Plugin {
                 var outward = front;
                 if(TitsSideWorld(me, side, out var sideAt, out var sideWay)) { at = sideAt; outward = SafeNormal(sideWay * 0.9f + front * 0.3f, front); }
                 hold = new HandHold {
-                    Side = side, Actor = me, Zone = zone, SurfaceWorld = at, Titjob = true, Spot = { OwnBody = true },
-                    OutwardWorld = outward, HasTarget = true,
-                    UpWorld = Vector3.Normalize(Vector3.Transform(t.BodyUp, t.RootRotation)),
-                    Weight = hold?.Weight ?? 0, Size = t.Size,
+                    Side = side, Actor = me, Zone = zone,
+                    Part = { SurfaceWorld = at, OutwardWorld = outward, HasTarget = true, UpWorld = Vector3.Normalize(Vector3.Transform(t.BodyUp, t.RootRotation)), Size = t.Size },
+                    Titjob = true, Spot = { OwnBody = true }, Weight = hold?.Weight ?? 0,
                 };
                 hands.Take(side, hold);
                 hold.Spot.ClickedVertex = vertex;

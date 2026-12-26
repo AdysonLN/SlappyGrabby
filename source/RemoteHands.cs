@@ -906,10 +906,12 @@ public sealed partial class Plugin {
                         t = new Target(target, w.Zone, rootAt + Vector3.UnitY, default, 0, Vector3.UnitZ, Vector3.UnitZ, 1f, rootTurn, rootScale, Vector3.Zero, Vector3.UnitY);
                     } else if(!TargetFor(target, w.Zone, out t)) { remote.Hands.Drop(side); continue; }
                     hold = new HandHold {
-                        Side = side, Actor = target, Zone = w.Zone, SurfaceWorld = t.Centre, HasTarget = true,
-                        OutwardWorld = Vector3.Normalize(Vector3.Transform(t.Outward, t.RootRotation)),
-                        UpWorld = Vector3.Normalize(Vector3.Transform(t.BodyUp, t.RootRotation)),
-                        Weight = remote.Hands[side] is { } before && before.Actor == target ? before.Weight : 0, Size = t.Size, Arm = { Told = w.Arm },
+                        Side = side, Actor = target, Zone = w.Zone,
+                        Part = {
+                            SurfaceWorld = t.Centre, HasTarget = true, OutwardWorld = Vector3.Normalize(Vector3.Transform(t.Outward, t.RootRotation)),
+                            UpWorld = Vector3.Normalize(Vector3.Transform(t.BodyUp, t.RootRotation)), Size = t.Size,
+                        },
+                        Weight = remote.Hands[side] is { } before && before.Actor == target ? before.Weight : 0, Arm = { Told = w.Arm },
                     };
                     if(w.SlapId != 0) {
                         // their slap: the swing played here too - the jolt and the sound when the hand lands

@@ -68,7 +68,7 @@ public sealed partial class Plugin {
         if(!hold.Pat || !Root(hold.Actor, out var at, out var turn, out var scale)) return;
         var body = BodyFor(hold.Actor);
         if(!BodyFrameNow(hold.Actor, out _, out var up, out var forward)) return;
-        var size = Math.Clamp(hold.Size, 0.3f, 3f);
+        var size = Math.Clamp(hold.Part.Size, 0.3f, 3f);
         var upWorld = SafeNormal(Vector3.Transform(up, turn), Vector3.UnitY);
         var forwardWorld = SafeNormal(Vector3.Transform(forward, turn), Vector3.UnitZ);
         Vector3 rootWorld, endWorld;
@@ -82,17 +82,17 @@ public sealed partial class Plugin {
             endWorld = at + Vector3.Transform(end * scale, turn);
         }
         hold.Grip.ShaftDirWorld = SafeNormal(endWorld - rootWorld, -upWorld);
-        hold.SurfaceWorld = rootWorld + upWorld * PatWristUp * size + forwardWorld * PatWristForward * size;
+        hold.Part.SurfaceWorld = rootWorld + upWorld * PatWristUp * size + forwardWorld * PatWristForward * size;
         hold.Grip.GripPointWorld = Vector3.Lerp(rootWorld, endWorld, 0.6f);
-        hold.OutwardWorld = forwardWorld;
-        hold.UpWorld = upWorld;
+        hold.Part.OutwardWorld = forwardWorld;
+        hold.Part.UpWorld = upWorld;
     }
 
     /// <summary>(Posing a tapping hand, its own model space) the palm's spot, facing and fingers from the wrist's spot,
     /// the body's front and up there. The shoulder: which side of the middle this hand keeps to.</summary>
     internal static void PatHandPose(HandHold hold, Vector3 wrist, Vector3 front, Vector3 up, Vector3 shoulder, float unit,
         out Vector3 palmAt, out Vector3 palmFace, out Vector3 fingers) {
-        var size = Math.Clamp(hold.Size, 0.3f, 3f) * unit;
+        var size = Math.Clamp(hold.Part.Size, 0.3f, 3f) * unit;
         var hard = Math.Clamp(hold.Grip.StrokeAmount, 0.1f, 1f);
         up = SafeNormal(up - front * Vector3.Dot(up, front), Vector3.UnitY);
         var across = SafeNormal(Vector3.Cross(up, front), Vector3.UnitX);   // (turning round it: + swings the fingers toward the body)

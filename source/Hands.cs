@@ -146,8 +146,8 @@ internal sealed partial class Holds {
             if(hands[s] is { Releasing: false } now && ZoneDef.All[now.Zone].Kind == ZoneKind.Hand) { parkedHands[s] = null; continue; }   // (holding a hand again anyway)
             if(hands[s] != null) continue;   // (still busy - or letting go)
             var hold = new HandHold {
-                Side = s, Actor = p.Actor, Zone = p.Zone, HasTarget = true, Size = p.Size,
-                SurfaceWorld = p.SurfaceWorld, OutwardWorld = p.OutwardWorld, UpWorld = p.UpWorld,
+                Side = s, Actor = p.Actor, Zone = p.Zone,
+                Part = { HasTarget = true, Size = p.Part.Size, SurfaceWorld = p.Part.SurfaceWorld, OutwardWorld = p.Part.OutwardWorld, UpWorld = p.Part.UpWorld },
             };
             hands.Take(s, hold);
             startGrip(hold);
@@ -353,6 +353,17 @@ internal struct GhostRun {
     internal Vector3 PreviewFrom;         // (the ghost: the contact this hold was made for)
 }
 
+/// <summary>Where the hand holds the part and how it was pulled before the hand went away.</summary>
+internal struct HeldPart {
+    public HeldPart() { }
+
+    internal Vector3 SurfaceWorld, OutwardWorld, UpWorld;   // the part's spot, facing and its body's up
+    internal float Size = 1f;
+    internal bool HasTarget;
+    internal Vector3 KeptOffset, KeptTurn;   // the part's pull while away, to put back
+    internal float KeptBulge;
+}
+
 // "Grab with hands": your own character reaches out and grabs the part with a hand - the arm bends to put the palm
 // just off the surface, facing it, and the fingers curl. Out of reach, the normal mouse grab is used instead.
 // Everything is done on your own bones after the game has posed you, like the jiggles.
@@ -372,13 +383,11 @@ public sealed partial class Plugin {
         internal SlapRun Strike;
         internal ArmRun Arm = new();
         internal GhostRun Ghost;
+        internal HeldPart Part = new();
         public DateTime PlacedAt = DateTime.UtcNow;   // (when it took hold: the one placed last is the undress key's)
         public int Side;                    // 0 = left hand, 1 = right hand
         public nint Actor;                  // whose part
         public int Zone;
-        public Vector3 SurfaceWorld, OutwardWorld, UpWorld;   // the part's spot, facing and its body's up
-        public float Size = 1f;
-        public bool HasTarget;
         public float Weight;                // 0..1: blends in when grabbing, out when letting go
         public bool Releasing { get; private set; }
 
@@ -402,8 +411,6 @@ public sealed partial class Plugin {
         public bool Away;                   // out of reach for now (let go; takes hold again when back in reach)
         internal bool OwnerOut;             // (whose hand it is has passed out: it holds nothing till they wake - set as it's posed, not the ghost's)
         internal bool GoesBack => Releasing || Away || OwnerOut;
-        public Vector3 KeptOffset, KeptTurn;   // the part's pull while away, to put back
-        public float KeptBulge;
         public bool Leash;                  // the hand holds a leash on them (/slappy leash: Leash.cs) - a fist, no reaching
         public bool TailDrag;               // the hand drags them by the tail (/slappy tail: TailDrag.cs) - held at its D bone, kept after the mouse
         public bool Partner;                // an arm moved because someone holds its hand (not its owner's own grab)
@@ -513,12 +520,12 @@ public sealed partial class Plugin {
     private HandHold NewPlannedHold(Target target, int side, float along, int clicked, bool mirrored, float weight, bool preview,
         HandHold? continuing = null, SurfaceHit clickedHit = default) {
         var hold = continuing ?? new HandHold { Side = side, Actor = target.Actor, Zone = target.Zone };
-        hold.SurfaceWorld = target.Centre;
-        hold.OutwardWorld = Vector3.Normalize(Vector3.Transform(target.Outward, target.RootRotation));
-        hold.UpWorld = Vector3.Normalize(Vector3.Transform(target.BodyUp, target.RootRotation));
-        hold.HasTarget = true;
+        hold.Part.SurfaceWorld = target.Centre;
+        hold.Part.OutwardWorld = Vector3.Normalize(Vector3.Transform(target.Outward, target.RootRotation));
+        hold.Part.UpWorld = Vector3.Normalize(Vector3.Transform(target.BodyUp, target.RootRotation));
+        hold.Part.HasTarget = true;
         hold.Weight = weight;
-        hold.Size = target.Size;
+        hold.Part.Size = target.Size;
         StartGrip(hold, target.Centre, preview, target.Lock);
         if(!float.IsNaN(along)) {
             hold.Grip.GripT = along;
@@ -801,9 +808,9 @@ public sealed partial class Plugin {
     /// <summary>Out of reach: the part springs back, its pull kept to put back.</summary>
     private void LetPartGoForNow(HandHold hold) {
         if(!bodies.TryGetValue(hold.Actor, out var body) || body.Springs[hold.Zone] is not { } spring) return;
-        hold.KeptOffset = spring.OffsetTarget;
-        hold.KeptTurn = spring.TurnTarget;
-        hold.KeptBulge = spring.BulgeTarget;
+        hold.Part.KeptOffset = spring.OffsetTarget;
+        hold.Part.KeptTurn = spring.TurnTarget;
+        hold.Part.KeptBulge = spring.BulgeTarget;
         spring.Held = false;
         spring.OffsetTarget = spring.TurnTarget = Vector3.Zero;
         spring.BulgeTarget = 0;
@@ -813,9 +820,9 @@ public sealed partial class Plugin {
     private void TakePartAgain(HandHold hold) {
         var spring = SpringFor(BodyFor(hold.Actor), hold.Zone);
         spring.Held = true;
-        spring.OffsetTarget = hold.KeptOffset;
-        spring.TurnTarget = hold.KeptTurn;
-        spring.BulgeTarget = hold.KeptBulge;
+        spring.OffsetTarget = hold.Part.KeptOffset;
+        spring.TurnTarget = hold.Part.KeptTurn;
+        spring.BulgeTarget = hold.Part.KeptBulge;
         // (a lock of hair: that one pulled again - the one this hand has)
         if(hold.Wrap.HairLock != null && hold.Zone == HairZone) PickHair(hold.Actor, hold.Wrap.HairLock, hold);
     }
@@ -932,10 +939,12 @@ public sealed partial class Plugin {
         var sideOfPart = SideOf(zone);
         if(sideOfPart >= 0) side = sideOfPart;
         hands.Take(side, new HandHold {
-            Side = side, Actor = self.Address, Zone = zone, SurfaceWorld = t.Centre,
-            OutwardWorld = Vector3.Normalize(Vector3.Transform(t.Outward, t.RootRotation)), HasTarget = true, Test = true,
-            UpWorld = Vector3.Normalize(Vector3.Transform(t.BodyUp, t.RootRotation)),
-            Weight = hands[side]?.Weight ?? 0, Size = t.Size,
+            Side = side, Actor = self.Address, Zone = zone,
+            Part = {
+                SurfaceWorld = t.Centre, OutwardWorld = Vector3.Normalize(Vector3.Transform(t.Outward, t.RootRotation)), HasTarget = true,
+                UpWorld = Vector3.Normalize(Vector3.Transform(t.BodyUp, t.RootRotation)), Size = t.Size,
+            },
+            Test = true, Weight = hands[side]?.Weight ?? 0,
         });
         StartGrip(hands[side]!, t.Centre);
         var spring = SpringFor(BodyFor(t.Actor), zone);
@@ -988,20 +997,20 @@ public sealed partial class Plugin {
             // (the test toy in your hands: its shaft as placed)
             if(testToy.ShaftOf(hold.Actor) is { } toy) {
                 PropGrip(hold, toy);
-                hold.SurfaceWorld = hold.Grip.GripPointWorld;
-                hold.HasTarget = true;
-                hold.Size = HandPoser.GripSize;
+                hold.Part.SurfaceWorld = hold.Grip.GripPointWorld;
+                hold.Part.HasTarget = true;
+                hold.Part.Size = HandPoser.GripSize;
                 return;
             }
             // (fingering her: her pussy's spot - as she has it set up now - nothing of a shaft)
             if(hold.Finger) {
                 hold.Grip.FingerHole = DpsHoleFor(hold.Actor, hold.Grip.FingerWhich);
                 if(FingerSpot(hold.Actor, hold.Grip.FingerHole, out var pussyAt, out var pussyIn, out var pussyUp, hold.Grip.FingerWhich)) {
-                    hold.SurfaceWorld = pussyAt;
-                    hold.OutwardWorld = -pussyIn;
-                    hold.UpWorld = pussyUp;
-                    hold.HasTarget = true;
-                    hold.Size = 1;
+                    hold.Part.SurfaceWorld = pussyAt;
+                    hold.Part.OutwardWorld = -pussyIn;
+                    hold.Part.UpWorld = pussyUp;
+                    hold.Part.HasTarget = true;
+                    hold.Part.Size = 1;
                 }
                 return;
             }
@@ -1011,11 +1020,11 @@ public sealed partial class Plugin {
                 if(ZoneDef.All[hold.Zone].Kind is ZoneKind.Ears or ZoneKind.Tail or ZoneKind.Hair) LooseGripFromPose(hold);
                 return;
             }
-            hold.SurfaceWorld = t.Centre;
-            hold.OutwardWorld = Vector3.Normalize(Vector3.Transform(t.Outward, t.RootRotation));
-            hold.UpWorld = Vector3.Normalize(Vector3.Transform(t.BodyUp, t.RootRotation));
-            hold.HasTarget = true;
-            hold.Size = t.Size;
+            hold.Part.SurfaceWorld = t.Centre;
+            hold.Part.OutwardWorld = Vector3.Normalize(Vector3.Transform(t.Outward, t.RootRotation));
+            hold.Part.UpWorld = Vector3.Normalize(Vector3.Transform(t.BodyUp, t.RootRotation));
+            hold.Part.HasTarget = true;
+            hold.Part.Size = t.Size;
             if(!float.IsNaN(hold.Grip.GripGoal)) {
                 // middle-dragged along the shaft: slides there
                 // (a pair's stroking hand: quick - its spot comes ~10 times a second, a slow glide never got to the ends of
@@ -1040,13 +1049,13 @@ public sealed partial class Plugin {
         if(slapperAt == 0 && SelfActor() is { } me) slapperAt = me.Address;
         if(slapperAt == 0 || !ObjectAlive(slapperAt)) return;
         // (its side: across it, level - square to the shaft and their body's up - the one your slapping hand's on)
-        var across = SafeNormal(Vector3.Cross(hold.Grip.ShaftDirWorld, hold.UpWorld), Vector3.UnitX);
+        var across = SafeNormal(Vector3.Cross(hold.Grip.ShaftDirWorld, hold.Part.UpWorld), Vector3.UnitX);
         across = SafeNormal(across - hold.Grip.ShaftDirWorld * Vector3.Dot(across, hold.Grip.ShaftDirWorld), across);
         var myRight = Vector3.Transform(-Vector3.UnitX, Quaternion.CreateFromAxisAngle(Vector3.UnitY, ActorRotation(slapperAt)));
         var handAt = ActorAt(slapperAt) + myRight * (hold.Side == 1 ? 0.25f : -0.25f);
         if(Vector3.Dot(across, handAt - hold.Grip.GripPointWorld) < 0) across = -across;
-        hold.OutwardWorld = across;
-        hold.SurfaceWorld = hold.Grip.GripPointWorld;
+        hold.Part.OutwardWorld = across;
+        hold.Part.SurfaceWorld = hold.Grip.GripPointWorld;
     }
 
     /// <summary>A new hold: on the penis, the hand starts where it was grabbed (the circle's spot along the shaft).</summary>

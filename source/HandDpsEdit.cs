@@ -184,8 +184,8 @@ public sealed partial class Plugin {
             }
             default: {
                 // (their front and up where the hand taps: across them, up them, out in front)
-                var front = hold.OutwardWorld;
-                var up = hold.UpWorld;
+                var front = hold.Part.OutwardWorld;
+                var up = hold.Part.UpWorld;
                 if(front.LengthSquared() < 1e-6f || up.LengthSquared() < 1e-6f) return false;
                 front = Vector3.Normalize(front);
                 up = SafeNormal(up - front * Vector3.Dot(up, front), Vector3.UnitY);

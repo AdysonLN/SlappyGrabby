@@ -17,7 +17,7 @@ public sealed partial class Plugin {
     /// <summary>What it held, how that's pulled right now.</summary>
     private void SlapKeeps(HandHold? on) {
         if(on is not { Releasing: false, Slap: false, Away: false } || !bodies.TryGetValue(on.Actor, out var body) || body.Springs[on.Zone] is not { } spring) return;
-        (on.KeptOffset, on.KeptTurn, on.KeptBulge) = (spring.OffsetTarget, spring.TurnTarget, spring.BulgeTarget);
+        (on.Part.KeptOffset, on.Part.KeptTurn, on.Part.KeptBulge) = (spring.OffsetTarget, spring.TurnTarget, spring.BulgeTarget);
     }
 
     /// <summary>(It's off to slap) what's to be taken hold of after. Someone's hand is put aside by itself (ParkedHandsTick).</summary>

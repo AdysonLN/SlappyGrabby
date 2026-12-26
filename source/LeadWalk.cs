@@ -58,12 +58,12 @@ public sealed partial class Plugin {
         CloneSay($"turned round - swapping hands (your {SideName[h.Side]} -> {SideName[mySide]}, theirs {SideName[ZoneDef.HandSideOf(h.Zone)]} -> {SideName[theirSide]})");
         if(mySide != h.Side) h.LetGo(HandRelease.HandsParted);
         var hold = new HandHold {
-            Side = mySide, Actor = who, Zone = ZoneDef.HandZone(theirSide), HasTarget = true, Size = h.Size,
-            SurfaceWorld = h.SurfaceWorld, OutwardWorld = h.OutwardWorld, UpWorld = h.UpWorld,
+            Side = mySide, Actor = who, Zone = ZoneDef.HandZone(theirSide),
+            Part = { HasTarget = true, Size = h.Part.Size, SurfaceWorld = h.Part.SurfaceWorld, OutwardWorld = h.Part.OutwardWorld, UpWorld = h.Part.UpWorld },
             Weight = mySide == h.Side ? h.Weight : 0, Leash = h.Leash,
         };
         hands.Take(mySide, hold);
-        StartGrip(hold, hold.SurfaceWorld);
+        StartGrip(hold, hold.Part.SurfaceWorld);
         if(l != null) l.Side = mySide == 0 ? 1f : -1f;   // (walking together: they stay on this side now)
     }
 
@@ -1461,11 +1461,11 @@ public sealed partial class Plugin {
         // your hand takes its hand again (unless that hand's busy with something else now: then it just stands there)
         if(hands[trip.HandSide] is null or { Releasing: true }) {
             var hold = new HandHold {
-                Side = trip.HandSide, Actor = c.Clone, Zone = trip.HandZone, HasTarget = true, Size = 1,
-                SurfaceWorld = spot + Vector3.UnitY, OutwardWorld = Vector3.UnitZ, UpWorld = Vector3.UnitY,
+                Side = trip.HandSide, Actor = c.Clone, Zone = trip.HandZone,
+                Part = { HasTarget = true, Size = 1, SurfaceWorld = spot + Vector3.UnitY, OutwardWorld = Vector3.UnitZ, UpWorld = Vector3.UnitY },
             };
             hands.Take(trip.HandSide, hold);
-            StartGrip(hold, hold.SurfaceWorld);
+            StartGrip(hold, hold.Part.SurfaceWorld);
         }
         CloneSay($"copy #{c.Index} is here - holding hands again");
     }
