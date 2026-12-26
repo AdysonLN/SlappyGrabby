@@ -264,6 +264,18 @@ internal struct ShaftGrip {
     internal int FingerReachFrame = -1;   // (...the frame that was worked out in)
 }
 
+/// <summary>What the hand keeps as it wraps around an ear, a tail or a lock of hair.</summary>
+internal struct LooseGrip {
+    public LooseGrip() { }
+
+    internal DateTime LooseAt;            // (when the grip point was last found: kept for a moment if the chain goes missing)
+    internal float TailFitRadius = float.NaN;   // (...the tail: how thick its skin is there, measured (world, m - TailFit.cs); NaN: not known)
+    internal string? HairLock;            // a lock of hair: which one (its tip bone) - kept while out of reach too, so it's that one taken again
+    internal int LooseFingers;            // an ear / the tail / a lock: which way round it the fingers go (+1 / -1 of the wrap; 0 not chosen yet)
+    internal DateTime LooseLogAt;
+    internal bool PairHolds;              // a pair's hand on the tail / a lock of hair that their screen says it has: theirs to let go of (RemoteHands.cs)
+}
+
 // "Grab with hands": your own character reaches out and grabs the part with a hand - the arm bends to put the palm
 // just off the surface, facing it, and the fingers curl. Out of reach, the normal mouse grab is used instead.
 // Everything is done on your own bones after the game has posed you, like the jiggles.
@@ -280,6 +292,7 @@ public sealed partial class Plugin {
         }
         internal HandSpot Spot = new();
         internal ShaftGrip Grip = new();
+        internal LooseGrip Wrap = new();
         public DateTime PlacedAt = DateTime.UtcNow;   // (when it took hold: the one placed last is the undress key's)
         public int Side;                    // 0 = left hand, 1 = right hand
         public nint Actor;                  // whose part
@@ -339,7 +352,6 @@ public sealed partial class Plugin {
         public bool MeetLead;               // holding hands: this hand leads (the example's smaller character), else it follows (the taller one)
         public bool Leash;                  // the hand holds a leash on them (/slappy leash: Leash.cs) - a fist, no reaching
         public bool TailDrag;               // the hand drags them by the tail (/slappy tail: TailDrag.cs) - held at its D bone, kept after the mouse
-        public bool PairHolds;              // a pair's hand on the tail / a lock of hair that their screen says it has: theirs to let go of (RemoteHands.cs)
         public bool Partner;                // an arm moved because someone holds its hand (not its owner's own grab)
         public bool? NewArm;                // resting on skin: its arm the rebuilt way (ArmHold.cs) - settled on its first frame
         public bool DpsRest;                // resting on the one you're in a DPS with (DpsRestHands.cs): the rebuilt arm or none
@@ -363,11 +375,6 @@ public sealed partial class Plugin {
         public bool Stroking;                // a hand DPS's (HandDps.cs): the shaft isn't stilled by it - it moves as animated and is tugged by the strokes
         public bool Pat;                    // a hand DPS on a flaccid penis (PenisPat.cs): an open palm patting it from above, not stroking
         public bool Loose;                  // an ear / the tail: GripPointWorld / ShaftDirWorld are where the hand holds it (not the penis's chain)
-        public DateTime LooseAt;            // (...when that was last found: not found for a moment, the last one's kept)
-        public float TailFitRadius = float.NaN;   // (...the tail: how thick its skin is there, measured (world, m - TailFit.cs); NaN: not known)
-        public string? HairLock;            // a lock of hair: which one (its tip bone) - kept while out of reach too, so it's that one taken again
-        public int LooseFingers;            // an ear / the tail / a lock: which way round it the fingers go (+1 / -1 of the wrap; 0 not chosen yet)
-        public DateTime LooseLogAt;
         public string AwayWhy = string.Empty;   // (why it last let go for now - for the log)
         public bool Finger;                 // a hand DPS on a pussy (HandDps.cs): fingering her - her DPS spot, no shaft (Zone stays the penis's)
         public float Distance(Settings config) => HandDistanceLocked ? LockedHandDistance : float.IsNaN(Wheel) ? config.HandDistance : Wheel;
@@ -775,7 +782,7 @@ public sealed partial class Plugin {
         spring.TurnTarget = hold.KeptTurn;
         spring.BulgeTarget = hold.KeptBulge;
         // (a lock of hair: that one pulled again - the one this hand has)
-        if(hold.HairLock != null && hold.Zone == HairZone) PickHair(hold.Actor, hold.HairLock, hold);
+        if(hold.Wrap.HairLock != null && hold.Zone == HairZone) PickHair(hold.Actor, hold.Wrap.HairLock, hold);
     }
 
     /// <summary>The part a hand held springs back (its pull let go).</summary>
@@ -1019,7 +1026,7 @@ public sealed partial class Plugin {
                 var locks = HairChains(hold.Actor);
                 var requested = preview ? hoverLock : hairPicked.GetValueOrDefault(hold.Actor);
                 var key = requested != null && locks.Exists(c => c.Key == requested) ? requested : locks.Count > 0 ? locks[0].Key : null;
-                hold.HairLock = key;
+                hold.Wrap.HairLock = key;
                 if(!preview && key != null) hairPicked[hold.Actor] = key;
             }
             LooseGripFromPose(hold);
@@ -1364,7 +1371,7 @@ public sealed partial class Plugin {
             // (a pair's hand on the tail / a lock of hair that they say they have: their screen lets go of it, not this one.
             // Here it's measured against the part as it hung before it's pulled to them - it let go at once and never took
             // hold again)
-            var theirs = !local && hold.PairHolds;
+            var theirs = !local && hold.Wrap.PairHolds;
             if(!hold.Away) {
                 // (and you on a mount: someone else's let go of while you ride - they're on the seat behind
                 // you, or gone till you get off)
@@ -1403,10 +1410,10 @@ public sealed partial class Plugin {
         var (hold, side, def) = (solve.Hold, solve.Side, solve.Def);
         // (an ear / the tail / a lock of hair, for reading a test back: twice a second a hand - how the hand's turned
         // against how it was wanted (palm 1: as wanted, -1: turned right round), the arm, and why it's off if it is)
-        if(!preview && solve.LooseGrip && LoggingOn && (DateTime.UtcNow - hold.LooseLogAt).TotalSeconds >= 0.5) {
-            hold.LooseLogAt = DateTime.UtcNow;
+        if(!preview && solve.LooseGrip && LoggingOn && (DateTime.UtcNow - hold.Wrap.LooseLogAt).TotalSeconds >= 0.5) {
+            hold.Wrap.LooseLogAt = DateTime.UtcNow;
             var palmAs = Vector3.Dot(SafeNormal(solve.PalmFacing, Vector3.UnitZ), SafeNormal(solve.PalmFace, Vector3.UnitZ));
-            Log.Trace("hands", $"loose: {(local ? "your" : "a pair's")} {(side == 0 ? "left" : "right")} hand on {(hold.Actor == actor ? "own" : "their")} {new OurText(def.Name)}{(hold.HairLock != null ? $" ({hold.HairLock})" : "")} at {hold.Grip.GripT:0.00}, fingers {(hold.LooseFingers >= 0 ? "+" : "-")}, palm as wanted {palmAs:0.00}, distance {solve.Distance:0.00} of {solve.Reach:0.00}{(hold.Away ? $", away: {hold.AwayWhy}" : "")}");
+            Log.Trace("hands", $"loose: {(local ? "your" : "a pair's")} {(side == 0 ? "left" : "right")} hand on {(hold.Actor == actor ? "own" : "their")} {new OurText(def.Name)}{(hold.Wrap.HairLock != null ? $" ({hold.Wrap.HairLock})" : "")} at {hold.Grip.GripT:0.00}, fingers {(hold.Wrap.LooseFingers >= 0 ? "+" : "-")}, palm as wanted {palmAs:0.00}, distance {solve.Distance:0.00} of {solve.Reach:0.00}{(hold.Away ? $", away: {hold.AwayWhy}" : "")}");
         }
         var tube = solve.Tube.GetValueOrDefault();
         // (what only the test views show - texts, the skin as dots - only while one's open: DrawHandDebug, DrawSkin)

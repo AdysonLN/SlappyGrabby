@@ -262,7 +262,7 @@ public sealed partial class Plugin {
                     var hand = plan.Sides[i];
                     var continuing = previewHolds[hand];
                     if(continuing != null && (continuing.Actor != target.Actor || continuing.Zone != target.Zone ||
-                        (target.Lock != null && continuing.HairLock != target.Lock))) continuing = null;
+                        (target.Lock != null && continuing.Wrap.HairLock != target.Lock))) continuing = null;
                     // (moved on: a new hold, as a click there makes - gone on with, it was a hand slid there, which keeps the
                     // way and shape it had where the mouse came from. Only what's eased for the eye is taken along)
                     var before = continuing;

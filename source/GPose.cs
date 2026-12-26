@@ -173,7 +173,7 @@ public sealed partial class Plugin {
             copy.Actor = onto;
             copy.TakeBack();
             copy.TailDrag = false;   // (a drag by the tail isn't taken into GPose: a plain hold there)
-            copy.PairHolds = false;  // (nothing says they still have it there: let go of by reach, as ever)
+            copy.Wrap.PairHolds = false;  // (nothing says they still have it there: let go of by reach, as ever)
             return copy;
         }
         // yours

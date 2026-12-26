@@ -374,16 +374,16 @@ internal sealed unsafe partial class HandPoser {
             var radial = SafeNormal(toMe - z * Vector3.Dot(toMe, z), SafeNormal(Vector3.Cross(z, Vector3.UnitX), Vector3.UnitZ));
             // the fingers go round it, one way or the other: down if they can (an overhand grip), else toward your middle
             var wrapWay = SafeNormal(Vector3.Cross(z, radial), Vector3.UnitY);
-            if(hold.LooseFingers == 0) {
+            if(hold.Wrap.LooseFingers == 0) {
                 var downness = Vector3.Dot(wrapWay, -set.BodyUp);
-                hold.LooseFingers = downness < -0.2f || (MathF.Abs(downness) <= 0.2f && Vector3.Dot(old.OffBody(wrapWay), side == 0 ? -Vector3.UnitX : Vector3.UnitX) < 0) ? -1 : 1;
+                hold.Wrap.LooseFingers = downness < -0.2f || (MathF.Abs(downness) <= 0.2f && Vector3.Dot(old.OffBody(wrapWay), side == 0 ? -Vector3.UnitX : Vector3.UnitX) < 0) ? -1 : 1;
             }
-            wrapWay *= hold.LooseFingers;
+            wrapWay *= hold.Wrap.LooseFingers;
             var looseUnit = 1 / MathF.Max(rootScale.Y, 0.01f);
             var looseRadius = (def.Kind == ZoneKind.Tail ? config.TailRadius : config.EarRadius) * hold.Size * looseUnit;
             // (the tail: as thick as its skin is there - the wheel's setting then a change to that: TailFit.cs)
-            if(def.Kind == ZoneKind.Tail && !float.IsNaN(hold.TailFitRadius))
-                looseRadius = MathF.Max(0.004f, hold.TailFitRadius + (config.TailRadius - TailRadiusUsual) * hold.Size) * looseUnit;
+            if(def.Kind == ZoneKind.Tail && !float.IsNaN(hold.Wrap.TailFitRadius))
+                looseRadius = MathF.Max(0.004f, hold.Wrap.TailFitRadius + (config.TailRadius - TailRadiusUsual) * hold.Size) * looseUnit;
             var looseDepth = (old.PalmDepth(actor, side) is var pd && pd > 0 ? pd : PalmThickness) * solve.HandGrow;
             solve.Tube = new Tube(gripPoint, z, looseRadius);
             solve.FingerThick = FingerThickness * solve.HandGrow;

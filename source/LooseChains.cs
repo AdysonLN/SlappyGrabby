@@ -183,21 +183,21 @@ public sealed partial class Plugin {
         using var lent = Spare.List(out List<Vector3> line);
         if(!LooseChain(hold.Actor, zone, out var pose, out var links, out var names) || !ChainLineShown(hold.Actor, pose, links, zone.Kind, line) ||
             !AlongLine(line, hold.Grip.GripT, out var at, out var dir, out var total) || !Root(hold.Actor, out var rootAt, out var rootTurn, out var rootScale)) {
-            if((DateTime.UtcNow - hold.LooseAt).TotalSeconds > 0.5) hold.Loose = false;
+            if((DateTime.UtcNow - hold.Wrap.LooseAt).TotalSeconds > 0.5) hold.Loose = false;
             return;
         }
         // (the tail: the middle of its skin there, off the bones' line, and how thick it is - TailFit.cs)
-        hold.TailFitRadius = float.NaN;
+        hold.Wrap.TailFitRadius = float.NaN;
         // (a measured ear: its middle too - but it's flat and folds in the hand, so as thick as it's set)
         if(zone.Kind is ZoneKind.Tail or ZoneKind.Ears && TailFitNow(hold.Actor, pose, links, names, hold.Grip.GripT, out var fitOffset, out var fitRadius)) {
             at += fitOffset;
-            if(zone.Kind == ZoneKind.Tail) hold.TailFitRadius = fitRadius * rootScale.Y;
+            if(zone.Kind == ZoneKind.Tail) hold.Wrap.TailFitRadius = fitRadius * rootScale.Y;
         }
         hold.Grip.GripPointWorld = rootAt + Vector3.Transform(at * rootScale, rootTurn);
         hold.Grip.ShaftDirWorld = SafeNormal(Vector3.Transform(dir, rootTurn), Vector3.UnitY);
         hold.Grip.ShaftLength = total * rootScale.Y;
         hold.Loose = true;
-        hold.LooseAt = DateTime.UtcNow;
+        hold.Wrap.LooseAt = DateTime.UtcNow;
     }
 
     /// <summary>The first of a zone's chains this character has (its links, in whichever skeleton holds them) - hair: the
@@ -706,7 +706,7 @@ public sealed partial class Plugin {
     /// <summary>The lock a hand on their hair has (yours, a pair's, GPose's - out of reach for now too; not one letting go),
     /// by its tip bone; null: none.</summary>
     private string? HeldHairLock(nint actor) {
-        static string? On(HandHold? h, nint actor) => h is { Releasing: false } && h.Actor == actor && h.Zone == HairZone ? h.HairLock : null;
+        static string? On(HandHold? h, nint actor) => h is { Releasing: false } && h.Actor == actor && h.Zone == HairZone ? h.Wrap.HairLock : null;
         foreach(var h in hands) if(On(h, actor) is { } mine) return mine;
         foreach(var remote in remotes.Values) foreach(var h in remote.Hands) if(On(h, actor) is { } theirs) return theirs;
         try {

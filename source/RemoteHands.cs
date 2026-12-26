@@ -480,7 +480,7 @@ public sealed partial class Plugin {
     private string HairHoldState(HandHold hold) {
         var text = new StringBuilder(",\"g\":").Append(F(MathF.Round(hold.Grip.GripT * 50) / 50));
         // (the hand's own lock - out of reach for now too; else the one being pulled)
-        var hairLock = hold.HairLock ?? (hairPicked.TryGetValue(hold.Actor, out var pulled) ? pulled : null);
+        var hairLock = hold.Wrap.HairLock ?? (hairPicked.TryGetValue(hold.Actor, out var pulled) ? pulled : null);
         if(hairLock != null && hairLock.Length <= 64 && hairLock.All(ch => char.IsAsciiLetterOrDigit(ch) || ch == '_'))
             text.Append(",\"hb\":\"").Append(hairLock).Append('"');
         return text.Append(LooseSpotState(hold)).ToString();
@@ -969,7 +969,7 @@ public sealed partial class Plugin {
                 if(w.Stroking) hold.Stroking = true;   // (stroking on their screen: stroking here too - not left to whether this DPS is known here)
                 hold.Grip.GripTilt = w.Tilt;
                 // (a lock of hair: their hand gone over to another lock - that one's pulled now, unless another hand has this one)
-                if(ZoneDef.All[w.Zone].Kind == ZoneKind.Hair && w.HairLock.Length > 0 && PickHair(target, w.HairLock, hold)) hold.HairLock = w.HairLock;
+                if(ZoneDef.All[w.Zone].Kind == ZoneKind.Hair && w.HairLock.Length > 0 && PickHair(target, w.HairLock, hold)) hold.Wrap.HairLock = w.HairLock;
                 // the clicked spot: the nearest skin point of that part here (their skin and ours are the same models)
                 if(w.Clicked != hold.Spot.ClickedRest) { hold.Spot.ClickedRest = w.Clicked; hold.Spot.ClickedCloud = null; hold.Spot.ClickedVertex = -1; hold.Spot.ClickedHit = default; }
                 // (slid onto a breast or the butt, and one of them is a Lalafell now, or you: looked up again, on plain skin)
@@ -1017,8 +1017,8 @@ public sealed partial class Plugin {
                 // (...and their hand has it on their screen: it's let go of there, not here - Hands.cs. Not while you drag it about
                 // with the mouse: it isn't at their spot then)
                 // (and only from where an arm and a tail between you can be: further off than that it's judged here, as any)
-                hold.PairHolds = spotHere && w.HasIt && PairNearEnough(remote.Owner, target) && !(press is { Grabbing: true } yours && yours.Target.Actor == target && yours.Target.Zone == w.Zone);
-                if(hold.PairHolds) pairHasPart.Add(partKey);
+                hold.Wrap.PairHolds = spotHere && w.HasIt && PairNearEnough(remote.Owner, target) && !(press is { Grabbing: true } yours && yours.Target.Actor == target && yours.Target.Zone == w.Zone);
+                if(hold.Wrap.PairHolds) pairHasPart.Add(partKey);
                 if(!hold.Away && pulls) {
                     var spring = SpringFor(BodyFor(target), w.Zone);
                     spring.Held = true;
