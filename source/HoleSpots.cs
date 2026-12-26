@@ -16,10 +16,10 @@ internal sealed class HoleSpots(Dictionary<string, RemotePlayer> remotes, Measur
 
     internal static readonly DpsHole DpsHandSpot = new() { Set = true };
 
-    internal static string DpsBone(int which) => which == 2 ? "j_kao" : which == DpsTits ? "j_sebo_c" : "j_kosi";
+    internal static string DpsBone(int which) => which == 2 ? "j_kao" : which == DpsLink.Tits ? "j_sebo_c" : "j_kosi";
     /// <summary>The bone inside the body a spot's way in heads for: the mid spine's (as the animations' rigs have the
     /// shaft's end follow), the neck's for the mouth.</summary>
-    internal static string DpsInside(int which) => which == 2 ? "j_kubi" : which == DpsTits ? string.Empty : "j_sebo_b";   // (the breasts: none - straight up the cleavage)
+    internal static string DpsInside(int which) => which == 2 ? "j_kubi" : which == DpsLink.Tits ? string.Empty : "j_sebo_b";   // (the breasts: none - straight up the cleavage)
 
     /// <summary>A spot as it comes (set up on one body - near enough on most; clicked / tuned on your own where not).</summary>
     internal static DpsHole DpsDefault(int which) => which switch {
@@ -34,8 +34,8 @@ internal sealed class HoleSpots(Dictionary<string, RemotePlayer> remotes, Measur
     /// <summary>Whose spot that is: yours on your own character (and its GPose copy), a pair's as they've set theirs up,
     /// anyone else's as it comes.</summary>
     internal DpsHole For(nint actor, int which) {
-        if(DpsHand(which)) return DpsHandSpot;
-        if(which == DpsTits) return DpsTitsSpot;
+        if(which is DpsLink.LeftHand or DpsLink.RightHand) return DpsHandSpot;
+        if(which == DpsLink.Tits) return DpsTitsSpot;
         // (GPose: an actor with settings of its own - its own spots)
         if(others.Own(actor, which) is { } own) return own;
         if(others.AsYours(actor)) return others.Yours(which);   // (an actor of yours, your copy, with none of its own: as yours)
@@ -74,7 +74,7 @@ internal sealed class HoleSpots(Dictionary<string, RemotePlayer> remotes, Measur
         // (a pussy's / butthole's left as it comes, on a measured body: its own opening - MeasuredSpots.cs)
         var spot = boneAt + Vector3.Transform(measuredSpots.At(actor, which, hole), boneTurn);
         // (the breasts: their cleavage as they are now - its bottom, where the shaft comes in under them; Tits.cs)
-        if(which == DpsTits) {
+        if(which == DpsLink.Tits) {
             if(others.Cleavage(actor, body, pose, boneAt, boneTurn, out var cleavage)) spot = cleavage;
             // (deeper in between them, or further out, as its owner set it: along the chest's own front)
             // (several on the one shaft: as the first of them set it, for all)
@@ -130,7 +130,7 @@ internal sealed class HoleSpots(Dictionary<string, RemotePlayer> remotes, Measur
         at = rootAt + Vector3.Transform(start * rootScale, rootTurn);
         // (the inside point as the tilt / turn leave it: as deep as it was, along the way in - and the point between:
         // part of the way there, moved off the line as set)
-        var deep = hasInside ? MathF.Max(Vector3.Distance(inside, spot), 0.03f) : which == DpsTits ? 0.35f : 0.12f;
+        var deep = hasInside ? MathF.Max(Vector3.Distance(inside, spot), 0.03f) : which == DpsLink.Tits ? 0.35f : 0.12f;
         var modelInside = model + modelWay * deep;
         var toMid = modelWay * (deep * Math.Clamp(hole.MidAlong, 0.05f, 0.95f));
         // (left as it comes, on a body with a canal of its own: as far in as ever, but along that - MeasuredSpots.cs)

@@ -151,6 +151,8 @@
   Rig
   RpHandForm
   ScreenMood
+  ShaftPath
+  ShaftRoute
   ShaftsDrawn
   Skeletons
   SkinCloud
@@ -169,6 +171,7 @@
   SoundOutput
   SoundReverb
   SoundSend
+  StandInBones
   SurfaceHit
   SurfaceMesh
   SurfaceSource
@@ -222,6 +225,8 @@
   CarryData
   Crouching
   Cue
+  DpsBender
+  DpsRecording
   DragRun
   DragSaid
   DragWay
@@ -256,6 +261,7 @@
   HandWayChoice
   HeldPlayers
   HoleFits
+  HoleSpots
   HoseRope
   IceInGlass
   IdleExpressions
@@ -294,6 +300,7 @@
   PropPours
   PropRig
   PropScene
+  PropShaft
   PropSmoke
   PropSoap
   PropSounds
@@ -328,6 +335,8 @@
   RpTipsy
   RpTipsyWalk
   RpWakes
+  ShaftAfter
+  ShaftNotes
   SharedClimax
   Shatter
   SlapQueue
@@ -343,6 +352,7 @@
   StatTitle
   StrapWay
   SweptSpots
+  TestToy
   TitleTurns
   TitsData
   TongueRig
@@ -393,7 +403,6 @@
   Doings.cs
   Dps.cs
   DpsPresets.cs
-  DpsProp.cs
   DpsRates.cs
   DpsRestHands.cs
   DpsSounds.cs
@@ -722,6 +731,7 @@ plain data, what is known of a skeleton, a body or a skin (docs/refactor/archite
   OpeningPlace
   Rig
   RpHandForm
+  ShaftAfter.Change
   SkinCloud
 plain data, handed from one to another:
   ActorLook

@@ -8,10 +8,10 @@ namespace GrabbySlappy;
 
 /// <summary>The toy's shaft, for your hands to hold: the stand-in it's on, its joints and tip (world) and how thick.</summary>
 internal sealed class PropShaft {
-    public nint Actor;
-    public Vector3[] Points = Array.Empty<Vector3>();
-    public Quaternion Turn = Quaternion.Identity;
-    public float Radius = 0.016f;
+    public nint Actor { get; init; }
+    public Vector3[] Points { get; init; } = Array.Empty<Vector3>();
+    public Quaternion Turn { get; init; } = Quaternion.Identity;
+    public float Radius { get; init; } = 0.016f;
 }
 
 /// <summary>The DPS test prop: a pink toy of its own, on your screen only, to see how your spots take one while you set them up -
@@ -33,7 +33,7 @@ internal sealed unsafe class TestToy(Func<Settings> config, HoleSpots spots, Sha
     private const float Deg = MathF.PI / 180;
 
     /// <summary>Shown.</summary>
-    internal bool On { get; set; }
+    internal bool On { get; private set; }
     /// <summary>Which of your spots it goes into, or which hands hold it: 0 to 5. Under 0: each spot in turn. (Saved: Settings.)</summary>
     internal int Hole { get => config().DpsToyHole; set => config().DpsToyHole = value; }
     internal bool InHands => On && Hole is LeftHand or RightHand or BothHands;
@@ -66,6 +66,8 @@ internal sealed unsafe class TestToy(Func<Settings> config, HoleSpots spots, Sha
     // (steady for the face and moans: the rest are cleared at the start of each frame's go, and the toy's all the way out between strokes)
     internal int Working => On && clock.Elapsed.TotalSeconds - spotSeen < 0.5 ? spot : -1;
 
+    /// <summary>Shown, or put away.</summary>
+    internal void Toggle() => On = !On;
     /// <summary>Put away.</summary>
     internal void Drop() => On = false;
     /// <summary>One of your hands (0 the left one) lets go of it: down to the other hand, or put away.</summary>

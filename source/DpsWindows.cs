@@ -100,7 +100,7 @@ public sealed partial class Plugin {
                         if(!SelfLalafell || Client.IsGPosing) {   // (as the presets: no DPS for a Lalafell outside GPose)
                             ImGui.SetCursorScreenPos(new Vector2(rowAt.X + full - toySize.X, rowAt.Y));
                             var toyOn = plugin.testToy.On;
-                            if(SettingsWindow.ToyButton("holetoy", toyLabel, toySize, toyOn)) plugin.testToy.On = !toyOn;
+                            if(SettingsWindow.ToyButton("holetoy", toyLabel, toySize, toyOn)) plugin.testToy.Toggle();
                             if(ImGui.IsItemHovered()) PluginTip.Text(toyOn ? "Put the test toy away" : "A pink toy of your own, on your screen only, going in and out by itself - you react to it as to a pair's");
                         }
                         ImGui.SetCursorScreenPos(new Vector2(rowAt.X, rowAt.Y + pillHeight + ImGui.GetStyle().ItemSpacing.Y));

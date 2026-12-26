@@ -82,19 +82,19 @@ internal sealed class DpsBender(Scene scene, HoleSpots spots, DpsRecording recor
         var list = scene.Dps;
         if(list.Count == 0) return;
         foreach(var (from, on, which, hole) in list) {
-            if(from == 0 || on == 0 || DpsHand(which)) continue;   // (a hand: held and stroked - HandDps.cs)
+            if(from == 0 || on == 0 || which is DpsLink.LeftHand or DpsLink.RightHand) continue;   // (a hand: held and stroked - HandDps.cs)
             if(!Presence.Has(from) || !Presence.Has(on)) continue;   // (the list's the last frame's: gone since)
             // (a mouth on her pussy: no shaft to bend into it - Oral.cs; its ease starts from nothing if it turns to a bob)
             if(which == 2 && others.Licked(from, on)) {
                 // (its ease keyed by the one licked: theirs into someone else at the same time - a shaft in a mouth while
                 // they're rimmed - keeps its own; taken away every frame, that shaft never got into the mouth)
                 var shaftElsewhere = false;
-                foreach(var (f, o, w, _) in list) if(f == from && (o != on || w != which) && !DpsHand(w) && !(w == 2 && others.Licked(f, o))) { shaftElsewhere = true; break; }
+                foreach(var (f, o, w, _) in list) if(f == from && (o != on || w != which) && w is not (DpsLink.LeftHand or DpsLink.RightHand) && !(w == 2 && others.Licked(f, o))) { shaftElsewhere = true; break; }
                 if(!shaftElsewhere) weights.Remove(from);
                 continue;
             }
             // (one shaft between several pairs of breasts: bent into the first one's - the first to start)
-            if(which == DpsTits && !others.BreastsTurn(from, on)) continue;
+            if(which == DpsLink.Tits && !others.BreastsTurn(from, on)) continue;
             if(BothUnseen(from, on)) continue;   // (both far off or off the screen: not bent)
             try { Bend(from, on, which, hole); }
             catch(Exception ex) { Log.Warning($"[dps] {ex}"); }
@@ -168,7 +168,7 @@ internal sealed class DpsBender(Scene scene, HoleSpots spots, DpsRecording recor
         var reach = Math.Clamp((2.2f * shaft.Length - far) / (0.95f * shaft.Length), 0f, 1f);
         var weight = SmoothStep(reach) * SmoothStep(Ease(from, reach > 0));
         others.Demo(from, on, which, far * size, shaft.Length * size, weight, holeAt);
-        if(which != DpsTits) notes.Jiggle(from, on, which, far * size, shaft.Length * size, weight, Vector3.Transform(toEntry, rootTurn), holeAt, (Vector3.Distance(line[1], line[2]) + Vector3.Distance(line[2], line[3])) * size);
+        if(which != DpsLink.Tits) notes.Jiggle(from, on, which, far * size, shaft.Length * size, weight, Vector3.Transform(toEntry, rootTurn), holeAt, (Vector3.Distance(line[1], line[2]) + Vector3.Distance(line[2], line[3])) * size);
         var thin = InIt(pose, on, which, far, weight);
         LogStart(on, which, line, weight, reach, far);
         if(weight <= 0.001f) { after.LeftAs(from, pose, chain); return; }
