@@ -60,7 +60,7 @@ internal sealed class StandIns(StandInLooks looks, OwnObjects ownObjects, Action
     }
 
     /// <summary>A skin tuned: those that have it are drawn again.</summary>
-    internal void SkinTuned(string skin) => looks.Tuned(skin, DrawAgain);
+    internal void SkinTuned(string skin) => looks.Tuned(skin, redraw ??= DrawAgain);
 
     /// <summary>Penumbra started again - updated, reloaded: the collections made in it are gone. All of them made again, the
     /// stand-ins with them - else every one was given a collection that isn't there, till this plugin was loaded again.</summary>
@@ -170,10 +170,10 @@ internal sealed class StandIns(StandInLooks looks, OwnObjects ownObjects, Action
 
     /// <summary>A stand-in that's a prop of yours, not a leash on someone (the phone, the test toy, the drips): its "leashed" half
     /// a number of its own, not a character.</summary>
-    internal static bool IsThing(nint leashed) => RpSlot(leashed) || leashed == PhoneSlot || leashed == StickSlot || RemoteToySlot(leashed) || ToyHandSlot(leashed) || leashed == TestToy.Slot || FluidSlots.Any(leashed);
+    private static bool IsThing(nint leashed) => RpSlot(leashed) || leashed == PhoneSlot || leashed == StickSlot || RemoteToySlot(leashed) || ToyHandSlot(leashed) || leashed == TestToy.Slot || FluidSlots.Any(leashed);
 
     /// <summary>Every frame (UI): leashes made for those who need one, and taken away when they don't any more.</summary>
-    internal unsafe void Update() {
+    internal void Update() {
         using var lentWanted = Spare.List(out List<(nint Holder, nint Leashed)> wanted);
         using var lentSkins = Spare.Map(out Dictionary<(nint, nint), string> skins);
         foreach(var (which, skin) in wants) { wanted.Add(which); skins[which] = skin; }
@@ -185,171 +185,212 @@ internal sealed class StandIns(StandInLooks looks, OwnObjects ownObjects, Action
             Log.Information("[leash] files off every Wind-Up Leviathan again - each stand-in its own");
         }
         looks.Refresh(redraw ??= DrawAgain);
-        drawn ??= DrawnWith;
         // (yours before anyone's: what room there is, for what you hold)
         if(wanted.Count > 1) if(SelfActor()?.Address is { } self) wanted.Sort((a, b) => (a.Holder == self ? 0 : 1).CompareTo(b.Holder == self ? 0 : 1));
-        foreach(var key in wanted) {
-            var skin = skins[key];
-            var isPhone = IsThing(key.Leashed);
-            if(isPhone && (looks.Failed(skin) || looks.ForAll)) continue;   // (a phone's its own look, or none)
-            if(looks.Failed(skin)) skin = LeashSkinClassic;
-            // (too many new looks from one holder: what they have stays as it is for now)
-            if(!looks.ForAll && !looks.Coming(skin) && looks.Left(key.Holder, skin) < 1) {
-                if(ours.TryGetValue(key, out var kept)) kept.WantedAt = now;
-                continue;
-            }
-            looks.WantedNow(skin);
-            // (its skin changed: a new one in the new skin - this one's taken away. One in the plain skin because the look
-            // asked for couldn't be made stays: it used to be taken away and made again in the plain skin every frame - never
-            // drawn, four lines in the log each time)
-            if(ours.TryGetValue(key, out var have) && have.Skin != skin && have.Asked != skin && !looks.ForAll) {
-                // (another colour of the same: this one till its files are written)
-                if(TypePart(have.Skin) == TypePart(skin) && looks.Prepare(skin, drawn, key.Holder) == null) { have.WantedAt = now; continue; }
-                Remove(key, have);
-                have = null;
-            }
-            // (...but its own look tried again every few seconds: room made since, it's made again in that one)
-            if(have != null && have.Skin != skin && have.Asked == skin && !looks.ForAll && (now - have.AskedAgainAt).TotalSeconds > 5) {
-                var again = looks.Prepare(skin, drawn);
-                if(again != null) have.AskedAgainAt = now;
-                if(again == true) { Remove(key, have); have = null; }
-            }
-            if(have != null) { have.WantedAt = now; continue; }
-            // (the same holder's leash that isn't wanted as it was any more - the carried one just clipped on, or one
-            // unclipped back into the hands: the same object carries on, no new one to wait for)
-            (nint, nint)? spare = null;
-            foreach(var (other, a) in ours)
-                if(other.Holder == key.Holder && !wanted.Contains(other) && a.Stage == 2 && (a.Skin == skin || a.Asked == skin)) { spare = other; break; }
-            if(spare is { } from) {
-                ours.Remove(from, out var a);
-                ours[key] = a!;
-                a!.WantedAt = now;
-                continue;
-            }
-            if(!Presence.Has(key.Holder) || BetweenAreas || looks.OwnFailed || !looks.Ready()) continue;
-            var asked = skin;
-            var ready = looks.ForAll ? true : looks.Prepare(skin, drawn, key.Holder);
-            if(ready == null) continue;   // (its files being written: a frame or a few)
-            if(ready == false) { if(RpSlot(key.Leashed) && !looks.Failed(skin)) noRoom(key.Holder); if(isPhone) continue; skin = LeashSkinClassic; }
-            Make(key, now, territory, skin, asked);
+        foreach(var key in wanted) Give(key, skins, now, territory);
+        using var lent = Spare.List(ours, out var made);
+        foreach(var (key, a) in made) UpdateOne(key, a, now, territory);
+    }
+
+    /// <summary>Keep the stand-in they have, reuse one they've let go of, or make one.</summary>
+    private void Give((nint Holder, nint Leashed) key, Dictionary<(nint, nint), string> skins, DateTime now, uint territory) {
+        var skin = skins[key];
+        var thing = IsThing(key.Leashed);
+        if(thing && (looks.Failed(skin) || looks.ForAll)) return;   // (a phone's its own look, or none)
+        if(looks.Failed(skin)) skin = LeashSkinClassic;
+        // (too many new looks from one holder: what they have stays as it is for now)
+        if(!looks.ForAll && !looks.Coming(skin) && looks.Left(key.Holder, skin) < 1) {
+            if(ours.TryGetValue(key, out var kept)) kept.WantedAt = now;
+            return;
         }
-        using var lent1 = Spare.List(ours, out var now1);
-        foreach(var (key, a) in now1) {
-            var holder = key.Holder;
-            // (no longer needed: gone at once - it used to linger, lying stiff where it was left)
-            var gone = (now - a.WantedAt).TotalSeconds > 0.3 || a.Territory != territory || !Presence.Has(holder) ||
-                (key.Leashed != 0 && !IsThing(key.Leashed) && !Presence.Has(key.Leashed));
-            // (the game's taken it - somebody else in its slot isn't it either)
-            if(!a.Own.There) { ours.Remove(key); continue; }
-            if(gone) { Remove(key, a); continue; }
-            var obj = (GameObjectStruct*)a.Address;
-            // (nameless and not targetable: it showed the name of the NPC it was copied from - "GATE Keeper")
-            Nameless(a.Address);
-            if(a.Kind != ObjectKind.None) continue;   // (not itself yet: Penumbra goes by its kind)
-            if(a.Stage == 0) {
-                // the leash's own files, for this object only - then it's drawn
-                if(!looks.ForAll && !looks.Vanilla) {   // (the dev's crash test: left as the plain minion)
-                    // (none given its files while another is still loading its own - see where it's drawn)
-                    if((now - lastFirstDraw).TotalSeconds < 0.25) continue;
-                    var collection = looks.CollectionOf(a.Skin);
-                    var result = -1;   // (Penumbra not there: a try that failed, like any other)
-                    try { result = PenumbraFunc<Guid, int, bool, int>("Penumbra.AssignTemporaryCollection.V5", collection, obj->ObjectIndex, true); } catch(Exception) { }
-                    Log.Information($"[leash] object {obj->ObjectIndex}: Penumbra collection assigned ({result})");
-                    // (not taken: asked again the next frames - a stand-in only just made isn't always one Penumbra can
-                    // place yet - and only after that every Leviathan gets the files, for a while)
-                    if(result is not 0 && ++a.AssignTries < 3) continue;
-                    if(result is not 0) looks.GiveAll();
-                }
-                a.Stage = 1;
-                continue;
+        looks.WantedNow(skin, now);
+        if(ours.TryGetValue(key, out var have) && Stays(key, have, skin, now)) { have.WantedAt = now; return; }
+        if(CarriesOn(key, skin, skins, now)) return;
+        if(!Presence.Has(key.Holder) || BetweenAreas || looks.OwnFailed || !looks.Ready()) return;
+        var asked = skin;
+        var ready = looks.ForAll ? true : Prepare(skin, key.Holder);
+        if(ready == null) return;   // (its files being written: a frame or a few)
+        if(ready == false) {
+            if(RpSlot(key.Leashed) && !looks.Failed(skin)) noRoom(key.Holder);
+            if(thing) return;
+            skin = LeashSkinClassic;
+        }
+        Make(key, now, territory, skin, asked);
+    }
+
+    private bool? Prepare(string skin, nint pays = 0) => looks.Prepare(skin, drawn ??= DrawnWith, pays);
+
+    /// <summary>False if taken away for one in the look asked for.</summary>
+    private bool Stays((nint Holder, nint Leashed) key, StandIn have, string skin, DateTime now) {
+        // (its skin changed: a new one in the new skin - this one's taken away. One in the plain skin because the look
+        // asked for couldn't be made stays: it used to be taken away and made again in the plain skin every frame - never
+        // drawn, four lines in the log each time)
+        if(have.Skin != skin && have.Asked != skin && !looks.ForAll) {
+            // (another colour of the same: this one till its files are written)
+            if(TypePart(have.Skin) == TypePart(skin) && Prepare(skin, key.Holder) == null) return true;
+            Remove(key, have);
+            return false;
+        }
+        // (...but its own look tried again every few seconds: room made since, it's made again in that one)
+        if(have.Skin != skin && have.Asked == skin && !looks.ForAll && (now - have.AskedAgainAt).TotalSeconds > 5) {
+            var again = Prepare(skin);
+            if(again != null) have.AskedAgainAt = now;
+            if(again == true) { Remove(key, have); return false; }
+        }
+        return true;
+    }
+
+    private bool CarriesOn((nint Holder, nint Leashed) key, string skin, Dictionary<(nint, nint), string> skins, DateTime now) {
+        // (the same holder's leash that isn't wanted as it was any more - the carried one just clipped on, or one
+        // unclipped back into the hands: the same object carries on, no new one to wait for)
+        foreach(var (other, a) in ours) {
+            if(other.Holder != key.Holder || skins.ContainsKey(other) || a.Stage != 2) continue;
+            if(a.Skin != skin && a.Asked != skin) continue;
+            ours.Remove(other);
+            ours[key] = a;
+            a.WantedAt = now;
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>At most one stage each frame, so Penumbra has time to give it its own files.</summary>
+    private unsafe void UpdateOne((nint Holder, nint Leashed) key, StandIn a, DateTime now, uint territory) {
+        var unwanted = Unwanted(key, a, now, territory);
+        // (the game's taken it - somebody else in its slot isn't it either)
+        if(!a.Own.There) { ours.Remove(key); return; }
+        if(unwanted) { Remove(key, a); return; }
+        var obj = (GameObjectStruct*)a.Address;
+        // (nameless and not targetable: it showed the name of the NPC it was copied from - "GATE Keeper")
+        Nameless(a.Address);
+        if(a.Kind != ObjectKind.None) return;   // (not itself yet: Penumbra goes by its kind)
+        if(a.Stage == 0) GiveFiles(a, obj, now);
+        else if(a.Stage == 1) DrawFirst(a, obj, now);
+        else if(a.Stage == 2 && RightModel(key, a, obj) && RightFiles(key, a, obj, now)) CheckBones(key, a, obj, now);
+    }
+
+    // (no longer needed: gone at once - it used to linger, lying stiff where it was left)
+    private static bool Unwanted((nint Holder, nint Leashed) key, StandIn a, DateTime now, uint territory) =>
+        (now - a.WantedAt).TotalSeconds > 0.3 || a.Territory != territory || !Presence.Has(key.Holder) ||
+        (key.Leashed != 0 && !IsThing(key.Leashed) && !Presence.Has(key.Leashed));
+
+    /// <summary>Just made: the look's own files, for this object only - then it's drawn.</summary>
+    private unsafe void GiveFiles(StandIn a, GameObjectStruct* obj, DateTime now) {
+        if(!looks.ForAll && !looks.Vanilla) {   // (the dev's crash test: left as the plain minion)
+            // (none given its files while another is still loading its own - see where it's drawn)
+            if((now - lastFirstDraw).TotalSeconds < 0.25) return;
+            var collection = looks.CollectionOf(a.Skin);
+            var result = -1;   // (Penumbra not there: a try that failed, like any other)
+            try { result = PenumbraFunc<Guid, int, bool, int>("Penumbra.AssignTemporaryCollection.V5", collection, obj->ObjectIndex, true); } catch(Exception) { }
+            Log.Information($"[leash] object {obj->ObjectIndex}: Penumbra collection assigned ({result})");
+            // (not taken: asked again the next frames - a stand-in only just made isn't always one Penumbra can
+            // place yet - and only after that every Leviathan gets the files, for a while)
+            if(result is not 0 && ++a.AssignTries < 3) return;
+            if(result is not 0) looks.GiveAll();
+        }
+        a.Stage = 1;
+    }
+
+    private unsafe void DrawFirst(StandIn a, GameObjectStruct* obj, DateTime now) {
+        // (one stand-in drawn for the first time at a time, a moment apart: several loading their models at once
+        // got each other's files - a strand drawn with the blobs' model came out as dots, the blobs with the
+        // strands' as long ropes)
+        if((now - lastFirstDraw).TotalSeconds < 0.25) return;
+        lastFirstDraw = now;
+        // (its own files asked for again right before it's drawn: to Penumbra they're all the same nameless copy
+        // of you, so whichever was given its files last, all of them were drawn with those - of several made in
+        // one go, every one came out in the last one's colour)
+        if(!looks.ForAll && !looks.Vanilla) {
+            var own = looks.CollectionOf(a.Skin);
+            try { PenumbraFunc<Guid, int, bool, int>("Penumbra.AssignTemporaryCollection.V5", own, obj->ObjectIndex, true); } catch(Exception) { }
+        }
+        // (the look's set again just before it's drawn - the game puts back the copied one's in between: it was
+        // drawn as the NPC it was copied from)
+        Dress((CharacterStruct*)a.Address);
+        obj->EnableDraw();
+        a.Stage = 2;
+        a.DrawnAt = now;
+    }
+
+    private unsafe bool RightModel((nint Holder, nint Leashed) key, StandIn a, GameObjectStruct* obj) {
+        // drawn as anything but the leash's model: hidden at once, the look set again, drawn again (a few tries)
+        if(((CharacterStruct*)a.Address)->ModelContainer.ModelCharaId != (int)looks.ModelWanted()) {
+            obj->DisableDraw();
+            if(++a.LookTries > 5) {
+                Log.Warning("[leash] the leash object won't take the leash's model - taken away");
+                looks.RetryLater();
+                Remove(key, a);
+                return false;
             }
-            if(a.Stage == 1) {
-                // (one stand-in drawn for the first time at a time, a moment apart: several loading their models at once
-                // got each other's files - a strand drawn with the blobs' model came out as dots, the blobs with the
-                // strands' as long ropes)
-                if((now - lastFirstDraw).TotalSeconds < 0.25) continue;
+            Log.Warning($"[leash] object {obj->ObjectIndex} came out with model {((CharacterStruct*)a.Address)->ModelContainer.ModelCharaId} - set again");
+            a.Stage = 1;
+            return false;
+        }
+        return true;
+    }
+
+    private unsafe bool RightFiles((nint Holder, nint Leashed) key, StandIn a, GameObjectStruct* obj, DateTime now) {
+        // drawn with the wrong one's model - a phone where a leash should be, or the other way round: the object took
+        // the slot of one taken away just before, and was drawn with its files. Its own files given again, drawn again
+        if(!a.FileChecked && !looks.ForAll && !looks.Vanilla && (now - a.DrawnAt).TotalSeconds > 0.6 &&
+           ModelFile(a.Address) is { } file) {
+            var expected = TypePart(a.Skin) == LeashTypeChain ? "m8146b0001.mdl" : $"m8146b0001_{TypePart(a.Skin)}.mdl";
+            var name = file.Replace('/', '\\');
+            var slash = name.LastIndexOf('\\');
+            var fileName = slash >= 0 ? name[(slash + 1)..] : name;
+            // (judged only when it's Penumbra's file - "|...|C:\...\file.mdl" - and one of ours)
+            // (a cum stand-in judged whatever the file came from: one drawn with the leash chain from an installed
+            // leash mod - not Penumbra's temporary file - was taken as fine, and its bones drew long chain lines)
+            var strict = CumType(TypePart(a.Skin)) && fileName.StartsWith("m8146b0001", StringComparison.OrdinalIgnoreCase);
+            // (and one from our own leash folder - the plugin's temporary mod, no '|' in its path: several made at once got each
+            // other's files, a whole leash drawn where a toy or the phone should be - toy remote)
+            var ownFile = file.Contains('|') || name.Contains(Path.Combine(Interface.GetPluginConfigDirectory(), "leash") + '\\', StringComparison.OrdinalIgnoreCase);
+            // (a cum stand-in in another colour's material - its own model, the other's files: given again the same way)
+            var material = CumType(TypePart(a.Skin)) ? MaterialFile(a.Address) : null;
+            var wrongColour = material != null && StandInLooks.WrongMaterial(a.Skin, material);
+            if(wrongColour && string.Equals(fileName, expected, StringComparison.OrdinalIgnoreCase)) { fileName = FileNameOf(material!); expected = $"skin_{SkinFileName(a.Skin)}_*.mtrl"; }
+            if(!wrongColour && ((!strict && !ownFile) || string.Equals(fileName, expected, StringComparison.OrdinalIgnoreCase) ||
+               !fileName.StartsWith("m8146b0001", StringComparison.OrdinalIgnoreCase))) {
+                a.FileChecked = true;   // (right - or not one of ours to judge: left be)
+            } else if((now - lastFirstDraw).TotalSeconds < 0.25) {
+                return false;   // (drawn again only once nothing else is loading - the same mix-up again, else)
+            } else if(++a.FileTries <= 2) {
                 lastFirstDraw = now;
-                // (its own files asked for again right before it's drawn: to Penumbra they're all the same nameless copy
-                // of you, so whichever was given its files last, all of them were drawn with those - of several made in
-                // one go, every one came out in the last one's colour)
-                if(!looks.ForAll && !looks.Vanilla) {
-                    var own = looks.CollectionOf(a.Skin);
-                    try { PenumbraFunc<Guid, int, bool, int>("Penumbra.AssignTemporaryCollection.V5", own, obj->ObjectIndex, true); } catch(Exception) { }
-                }
-                // (the look's set again just before it's drawn - the game puts back the copied one's in between: it was
-                // drawn as the NPC it was copied from)
-                Dress((CharacterStruct*)a.Address);
-                obj->EnableDraw();
-                a.Stage = 2;
+                Log.Warning($"[leash] object {obj->ObjectIndex} drawn as {fileName}, should be {expected} - its files given again, drawn again");
+                var collection = looks.CollectionOf(a.Skin);
+                try {
+                    PenumbraFunc<Guid, int, bool, int>("Penumbra.AssignTemporaryCollection.V5", collection, obj->ObjectIndex, true);
+                    Interface.GetIpcSubscriber<int, int, object>("Penumbra.RedrawObject.V5").InvokeAction(obj->ObjectIndex, 0);
+                } catch(Exception) { }
                 a.DrawnAt = now;
-                continue;
+                return false;
+            } else {
+                // (still the wrong one: made again from scratch - next frame)
+                Log.Warning($"[leash] object {obj->ObjectIndex} still drawn as {fileName} - made again");
+                Remove(key, a);
+                return false;
             }
-            // drawn as anything but the leash's model: hidden at once, the look set again, drawn again (a few tries)
-            if(a.Stage == 2 && ((CharacterStruct*)a.Address)->ModelContainer.ModelCharaId != (int)looks.ModelWanted) {
-                obj->DisableDraw();
-                if(++a.LookTries > 5) { Log.Warning("[leash] the leash object won't take the leash's model - taken away"); looks.OwnFailed = true; Remove(key, a); continue; }
-                Log.Warning($"[leash] object {obj->ObjectIndex} came out with model {((CharacterStruct*)a.Address)->ModelContainer.ModelCharaId} - set again");
-                a.Stage = 1;
-                continue;
-            }
-            // drawn with the wrong one's model - a phone where a leash should be, or the other way round: the object took
-            // the slot of one taken away just before, and was drawn with its files. Its own files given again, drawn again
-            if(a.Stage == 2 && !a.FileChecked && !looks.ForAll && !looks.Vanilla && (now - a.DrawnAt).TotalSeconds > 0.6 &&
-               ModelFile(a.Address) is { } file) {
-                var expected = TypePart(a.Skin) == LeashTypeChain ? "m8146b0001.mdl" : $"m8146b0001_{TypePart(a.Skin)}.mdl";
-                var name = file.Replace('/', '\\');
-                var slash = name.LastIndexOf('\\');
-                var fileName = slash >= 0 ? name[(slash + 1)..] : name;
-                // (judged only when it's Penumbra's file - "|...|C:\...\file.mdl" - and one of ours)
-                // (a cum stand-in judged whatever the file came from: one drawn with the leash chain from an installed
-                // leash mod - not Penumbra's temporary file - was taken as fine, and its bones drew long chain lines)
-                var strict = CumType(TypePart(a.Skin)) && fileName.StartsWith("m8146b0001", StringComparison.OrdinalIgnoreCase);
-                // (and one from our own leash folder - the plugin's temporary mod, no '|' in its path: several made at once got each
-                // other's files, a whole leash drawn where a toy or the phone should be - toy remote)
-                var ownFile = file.Contains('|') || name.Contains(Path.Combine(Interface.GetPluginConfigDirectory(), "leash") + '\\', StringComparison.OrdinalIgnoreCase);
-                // (a cum stand-in in another colour's material - its own model, the other's files: given again the same way)
-                var material = CumType(TypePart(a.Skin)) ? MaterialFile(a.Address) : null;
-                var wrongColour = material != null && StandInLooks.WrongMaterial(a.Skin, material);
-                if(wrongColour && string.Equals(fileName, expected, StringComparison.OrdinalIgnoreCase)) { fileName = FileNameOf(material!); expected = $"skin_{SkinFileName(a.Skin)}_*.mtrl"; }
-                if(!wrongColour && ((!strict && !ownFile) || string.Equals(fileName, expected, StringComparison.OrdinalIgnoreCase) ||
-                   !fileName.StartsWith("m8146b0001", StringComparison.OrdinalIgnoreCase))) {
-                    a.FileChecked = true;   // (right - or not one of ours to judge: left be)
-                } else if((now - lastFirstDraw).TotalSeconds < 0.25) {
-                    continue;   // (drawn again only once nothing else is loading - the same mix-up again, else)
-                } else if(++a.FileTries <= 2) {
-                    lastFirstDraw = now;
-                    Log.Warning($"[leash] object {obj->ObjectIndex} drawn as {fileName}, should be {expected} - its files given again, drawn again");
-                    var collection = looks.CollectionOf(a.Skin);
-                    try {
-                        PenumbraFunc<Guid, int, bool, int>("Penumbra.AssignTemporaryCollection.V5", collection, obj->ObjectIndex, true);
-                        Interface.GetIpcSubscriber<int, int, object>("Penumbra.RedrawObject.V5").InvokeAction(obj->ObjectIndex, 0);
-                    } catch(Exception) { }
-                    a.DrawnAt = now;
-                    continue;
-                } else {
-                    // (still the wrong one: made again from scratch - next frame)
-                    Log.Warning($"[leash] object {obj->ObjectIndex} still drawn as {fileName} - made again");
-                    Remove(key, a);
-                    continue;
-                }
-            }
-            if(a.Stage == 2 && !a.Worked && HasBones(a.Address)) {   // (working: a later failure waits the least)
-                a.Worked = true;
-                looks.Worked();
-            }
-            // drawn, but not as the leash (Penumbra didn't give this one object the files): every Wind-Up Leviathan
-            // gets them then, and it's drawn again; still not - the real minion with the mod instead
-            if(a.Stage == 2 && !looks.Vanilla && (now - a.DrawnAt).TotalSeconds > 2.5 && !HasBones(a.Address)) {
-                if(a.Retries == 0 && looks.GiveAll()) {
-                    a.Retries = 1;
-                    a.DrawnAt = now;
-                    try { Interface.GetIpcSubscriber<int, int, object>("Penumbra.RedrawObject.V5").InvokeAction(obj->ObjectIndex, 0); } catch(Exception) { }
-                    Log.Warning($"[leash] object {obj->ObjectIndex} wasn't drawn as the leash - files for every Wind-Up Leviathan, drawn again");
-                } else {
-                    looks.OwnFailed = true;
-                    Log.Warning("[leash] the plugin's own leash didn't work - using a Wind-Up Leviathan with the mod instead");
-                    Remove(key, a);
-                }
+        }
+        return true;
+    }
+
+    private unsafe void CheckBones((nint Holder, nint Leashed) key, StandIn a, GameObjectStruct* obj, DateTime now) {
+        if(!a.Worked && HasBones(a.Address)) {   // (working: a later failure waits the least)
+            a.Worked = true;
+            looks.Worked();
+        }
+        // drawn, but not as the leash (Penumbra didn't give this one object the files): every Wind-Up Leviathan
+        // gets them then, and it's drawn again; still not - the real minion with the mod instead
+        if(!looks.Vanilla && (now - a.DrawnAt).TotalSeconds > 2.5 && !HasBones(a.Address)) {
+            if(a.Retries == 0 && looks.GiveAll()) {
+                a.Retries = 1;
+                a.DrawnAt = now;
+                try { Interface.GetIpcSubscriber<int, int, object>("Penumbra.RedrawObject.V5").InvokeAction(obj->ObjectIndex, 0); } catch(Exception) { }
+                Log.Warning($"[leash] object {obj->ObjectIndex} wasn't drawn as the leash - files for every Wind-Up Leviathan, drawn again");
+            } else {
+                looks.RetryLater();
+                Log.Warning("[leash] the plugin's own leash didn't work - using a Wind-Up Leviathan with the mod instead");
+                Remove(key, a);
             }
         }
     }
@@ -385,7 +426,7 @@ internal sealed class StandIns(StandInLooks looks, OwnObjects ownObjects, Action
     private static bool brioHere;
 
     /// <summary>Whether Brio's loaded (looked up every few seconds).</summary>
-    internal static bool BrioHere() {
+    private static bool BrioHere() {
         var now = DateTime.UtcNow;
         if((now - brioLookedAt).TotalSeconds < 5) return brioHere;
         brioLookedAt = now;
@@ -431,7 +472,7 @@ internal sealed class StandIns(StandInLooks looks, OwnObjects ownObjects, Action
     /// <summary>What a copy took over from whoever it was copied from - their statuses, their visual effects (the
     /// game's own effect objects: theirs, not to be shared), the effect flags: cleared, nothing freed (it's theirs).
     /// (Copied from you standing in a hot spring's steam, a new leash crashed the game the moment it was updated.)</summary>
-    internal static unsafe void ForgetCopiedEffects(CharacterStruct* c) {
+    private static unsafe void ForgetCopiedEffects(CharacterStruct* c) {
         // the effect flags (EffectContainer.StatusEffects - one byte)
         ((byte*)&c->Effects)[0x30] = 0;
         // (not the visual effects: VfxContainer's slots are the game's own - wiping them crashed it in VfxContainer.Update)
@@ -442,7 +483,7 @@ internal sealed class StandIns(StandInLooks looks, OwnObjects ownObjects, Action
     }
 
     /// <summary>No name over it and no targeting it: the copied NPC's name id and the targetable flag cleared.</summary>
-    internal static unsafe void Nameless(nint actor) {
+    private static unsafe void Nameless(nint actor) {
         var c = (CharacterStruct*)actor;
         c->NameId = 0;
         c->EventHandlerNameId = 0;
@@ -457,7 +498,7 @@ internal sealed class StandIns(StandInLooks looks, OwnObjects ownObjects, Action
 
     /// <summary>The leash object's look: the Wind-Up Leviathan's model, nothing else (no body, no gear).</summary>
     private unsafe void Dress(CharacterStruct* c) {
-        c->ModelContainer.ModelCharaId = (int)looks.ModelWanted;
+        c->ModelContainer.ModelCharaId = (int)looks.ModelWanted();
         c->ModelContainer.ModelSkeletonId = 0;
         c->DrawData.CustomizeData = default;
         // (but a real race kept on it - race, sex, body, height, clan: a hot spring's steam has the game work out the height
@@ -468,7 +509,6 @@ internal sealed class StandIns(StandInLooks looks, OwnObjects ownObjects, Action
         for(var slot = 0; slot < 2; slot++) c->DrawData.Weapon((DrawDataContainer.WeaponSlot)slot).ModelId = default;
     }
 
-    /// <summary>The model file a stand-in's drawn with (as Penumbra gave it) - null: not drawn yet.</summary>
     /// <summary>(Debug) a cum stand-in's model's bones as the game tied them to the skeleton, and which skeleton it has.</summary>
     private static unsafe void Dump(StandIn a) {
         try {
@@ -488,34 +528,20 @@ internal sealed class StandIns(StandInLooks looks, OwnObjects ownObjects, Action
         } catch(Exception e) { Log.Warning($"[leash] dump failed: {e}"); }
     }
 
-    internal static unsafe string? ModelFile(nint actor) {
+    /// <summary>What it's drawn with, 0: not drawn yet.</summary>
+    private static unsafe nint ModelOf(nint actor) {
         var own = ObjectAt(actor);
         var draw = own != null ? own->DrawObject : null;
-        if(draw == null || draw->Object.GetObjectType() != FFXIVClientStructs.FFXIV.Client.Graphics.Scene.ObjectType.CharacterBase) return null;
-        var characterBase = (FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase*)draw;
-        if(characterBase->SlotCount <= 0 || characterBase->Models == null) return null;
-        var model = characterBase->Models[0];
-        if(model == null || model->ModelResourceHandle == null) return null;
-        var name = ResourcePath(ref model->ModelResourceHandle->ResourceHandle.FileName);
-        return string.IsNullOrEmpty(name) ? null : name;
+        return draw == null || draw->Object.GetObjectType() != FFXIVClientStructs.FFXIV.Client.Graphics.Scene.ObjectType.CharacterBase ? 0 : (nint)draw;
     }
+
+    /// <summary>The model file a stand-in's drawn with (as Penumbra gave it) - null: not drawn yet.</summary>
+    private static string? ModelFile(nint actor) => ModelOf(actor) is var model && model != 0 ? LooseLooks.LooseModelFile(model) : null;
 
     /// <summary>The material its model is drawn with now (the file's name as the game holds it), if it has one loaded.</summary>
-    internal static unsafe string? MaterialFile(nint actor) {
-        var own = ObjectAt(actor);
-        var draw = own != null ? own->DrawObject : null;
-        if(draw == null || draw->Object.GetObjectType() != FFXIVClientStructs.FFXIV.Client.Graphics.Scene.ObjectType.CharacterBase) return null;
-        var characterBase = (FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase*)draw;
-        if(characterBase->SlotCount <= 0 || characterBase->Models == null) return null;
-        var model = characterBase->Models[0];
-        if(model == null || model->MaterialCount <= 0 || model->Materials == null) return null;
-        var material = model->Materials[0];
-        if(material == null || material->MaterialResourceHandle == null) return null;
-        var name = ResourcePath(ref ((FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ResourceHandle*)material->MaterialResourceHandle)->FileName);
-        return string.IsNullOrEmpty(name) ? null : name;
-    }
+    private static string? MaterialFile(nint actor) => ModelOf(actor) is var model && model != 0 ? LooseLooks.LooseMaterialFile(model) : null;
 
-    internal static unsafe bool HasBones(nint actor) {
+    private static unsafe bool HasBones(nint actor) {
         var pose = MinionPose(actor, out _);
         return pose != null && LeashBone(pose, "j_leash_00") >= 0;
     }

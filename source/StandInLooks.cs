@@ -202,15 +202,13 @@ internal sealed class StandInLooks(WhoseSettings whose, FilesAhead filesAhead, P
     // whole session: one slow draw, or Penumbra not up yet at login, and nobody's leash showed again until a reload)
     private DateTime failedUntil;
     private int fails;
-    internal bool OwnFailed {
-        get => DateTime.UtcNow < failedUntil;
-        set {
-            if(!value) { failedUntil = default; fails = 0; return; }
-            var wait = Math.Min(15 << Math.Min(fails, 3), 120);
-            fails++;
-            failedUntil = DateTime.UtcNow.AddSeconds(wait);
-            Log.Warning($"[leash] the plugin's own leash is tried again in {wait}s");
-        }
+    internal bool OwnFailed => DateTime.UtcNow < failedUntil;
+
+    internal void RetryLater() {
+        var wait = Math.Min(15 << Math.Min(fails, 3), 120);
+        fails++;
+        failedUntil = DateTime.UtcNow.AddSeconds(wait);
+        Log.Warning($"[leash] the plugin's own leash is tried again in {wait}s");
     }
 
     /// <summary>The files are on every Wind-Up Leviathan now: none has its own.</summary>
@@ -221,14 +219,12 @@ internal sealed class StandInLooks(WhoseSettings whose, FilesAhead filesAhead, P
 
     /// <summary>The model a leash's stand-in gets: the Wind-Up Leviathan's - or, for the dev's crash test, some other
     /// minion's (nothing of the leash anywhere near it).</summary>
-    internal uint ModelWanted {
-        get {
-            if(!config.LeashVanillaTest) return ownModel;
-            if(testModel == 0)
-                foreach(var row in Data.GetExcelSheet<Lumina.Excel.Sheets.Companion>())
-                    if(row.Model.RowId != 0 && row.Model.RowId != ownModel && row.RowId > 1) { testModel = row.Model.RowId; break; }
-            return testModel != 0 ? testModel : ownModel;
-        }
+    internal uint ModelWanted() {
+        if(!config.LeashVanillaTest) return ownModel;
+        if(testModel == 0)
+            foreach(var row in Data.GetExcelSheet<Lumina.Excel.Sheets.Companion>())
+                if(row.Model.RowId != 0 && row.Model.RowId != ownModel && row.RowId > 1) { testModel = row.Model.RowId; break; }
+        return testModel != 0 ? testModel : ownModel;
     }
     internal uint Model => ownModel;
     /// <summary>(Dev) a crash test: left as the plain minion.</summary>
@@ -246,10 +242,10 @@ internal sealed class StandInLooks(WhoseSettings whose, FilesAhead filesAhead, P
 
     private AskedAhead<Written>? ownAsked;
     /// <summary>The model a leash is drawn with, its files - or why there's none. Ms: how long that took.</summary>
-    internal sealed record Written(uint Model, Dictionary<string, string> Paths, string? Problem, double Ms);
+    private sealed record Written(uint Model, Dictionary<string, string> Paths, string? Problem, double Ms);
 
     /// <summary>(Off the game's thread) the leash's files written out, from the dll.</summary>
-    internal static Written WriteOwn(uint model, string folder, HashSet<string> ours) {
+    private static Written WriteOwn(uint model, string folder, HashSet<string> ours) {
         var from = System.Diagnostics.Stopwatch.GetTimestamp();
         var paths = new Dictionary<string, string>();
         // the model it's drawn with: the Wind-Up Leviathan's (monster 8146, body 1)
@@ -278,7 +274,7 @@ internal sealed class StandInLooks(WhoseSettings whose, FilesAhead filesAhead, P
             });
             if(written == null) return false;                    // (being written)
             if(written.Model != 0) ownModel = written.Model;
-            if(written.Problem != null) { Log.Error($"[leash] {written.Problem}"); OwnFailed = true; return false; }
+            if(written.Problem != null) { Log.Error($"[leash] {written.Problem}"); RetryLater(); return false; }
             var paths = basePaths = written.Paths;
             var from = System.Diagnostics.Stopwatch.GetTimestamp();
             var (made, collection) = PenumbraFunc<string, string, (int, Guid)>("Penumbra.CreateTemporaryCollection.V6", "GrabbySlappy", "Slappy Leash");
@@ -290,11 +286,11 @@ internal sealed class StandInLooks(WhoseSettings whose, FilesAhead filesAhead, P
             var added = PenumbraFunc<string, Guid, Dictionary<string, string>, string, int, int>("Penumbra.AddTemporaryMod.V5", Tag, collection, paths, string.Empty, 99);
             Log.Information($"[leash] files ready, Penumbra collection {collection} ({added}): written in {written.Ms:0.0} ms off the game's thread, Penumbra's part {System.Diagnostics.Stopwatch.GetElapsedTime(from).TotalMilliseconds:0.0} ms on it");
             ready = added == 0;
-            if(!ready) OwnFailed = true;
+            if(!ready) RetryLater();
             return ready;
         } catch(Exception ex) {
             Log.Warning($"[leash] Penumbra isn't there to give the leash its files ({ex}) - a Wind-Up Leviathan with the mod is used instead");
-            OwnFailed = true;
+            RetryLater();
             return false;
         }
     }
@@ -324,7 +320,7 @@ internal sealed class StandInLooks(WhoseSettings whose, FilesAhead filesAhead, P
             if(forAll) { forAllTimes++; forAllUntil = DateTime.UtcNow.AddSeconds(wait); }
             Log.Warning($"[leash] files for every Wind-Up Leviathan ({result}) - for {wait}s");
             return forAll;
-        } catch(Exception) { OwnFailed = true; return false; }
+        } catch(Exception) { RetryLater(); return false; }
     }
 
     /// <summary>A skin's own Penumbra collection: the leash's files, with that skin's material - made once. Null: its files are being written, ask again.</summary>
@@ -347,7 +343,7 @@ internal sealed class StandInLooks(WhoseSettings whose, FilesAhead filesAhead, P
         }
         var collection = Guid.Empty;
         try {
-            if(FilesOf(skin, pays) is not { } paths) return null;   // (the material made by the plugin: LeashSkins.cs)
+            if(FilesOf(skin, pays) is not { } paths) return null;   // (the material's still being written)
             (var made, collection) = PenumbraFunc<string, string, (int, Guid)>("Penumbra.CreateTemporaryCollection.V6", "GrabbySlappy", $"Slappy Leash ({skin})");
             if(made != 0 || collection == Guid.Empty) { Log.Warning($"[leash] skin {skin}: Penumbra made no collection ({made})"); Fails(skin); return false; }
             var added = PenumbraFunc<string, Guid, Dictionary<string, string>, string, int, int>("Penumbra.AddTemporaryMod.V5", Tag, collection, paths, string.Empty, 99);
@@ -404,8 +400,8 @@ internal sealed class StandInLooks(WhoseSettings whose, FilesAhead filesAhead, P
     /// <summary>What's drawn with a look is given these.</summary>
     internal Guid CollectionOf(string skin) => collections.TryGetValue(skin, out var skinned) ? skinned : ownCollection;
 
-    /// <summary>It's wanted now: not the one to make room.</summary>
-    internal void WantedNow(string skin) => wantedAt[skin] = DateTime.UtcNow;
+    /// <summary>Looks asked for in the same frame are the same age when one has to make room.</summary>
+    internal void WantedNow(string skin, DateTime now) => wantedAt[skin] = now;
 
     /// <summary>Its files are being written.</summary>
     internal bool Coming(string skin) => coming?.Has(skin) == true;
@@ -434,7 +430,8 @@ internal sealed class StandInLooks(WhoseSettings whose, FilesAhead filesAhead, P
 
     /// <summary>Penumbra's started again: what failed before is tried at once.</summary>
     internal void PenumbraStarted() {
-        OwnFailed = false;
+        failedUntil = default;
+        fails = 0;
         failed.Clear();
     }
 }

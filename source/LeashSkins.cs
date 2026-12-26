@@ -1,15 +1,8 @@
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
 using System.Numerics;
-using System.Text;
 
 namespace GrabbySlappy;
 
-// The leash skins' material, made by the plugin itself (not shipped as a file): the Dawntrail character shader, as the
-// gold rings in [Hanzo] Rings and Nails - the metal's shine is the colour table's metalness (real reflections). Each
-// skin's colours / roughness / shine can be tuned in the dev window, and the material is made again and put on at once.
+// The saved settings know this as Plugin.LeashSkinLook. StandInLooks makes the material again when the skin is tuned.
 public sealed partial class Plugin {
     /// <summary>One skin's look: the metal (colour, roughness, how metal, how bright its shine, a little glow), the leather.</summary>
     public sealed class LeashSkinLook {
