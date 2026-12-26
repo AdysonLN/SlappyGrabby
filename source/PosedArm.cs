@@ -95,7 +95,8 @@ internal sealed partial class Arms {
             var undo = Quaternion.Inverse(set.RootTurn);
             var toMine = ToMatrix(Vector3.Transform(at - set.RootAt, undo), Quaternion.Normalize(undo * turn), scale) *
                 Matrix4x4.CreateScale(Vector3.One / set.RootScale);
-            Add(Other, hold.Actor, pose, toMine, solve);
+            // Once in our model, take their body through the same undo as the palm's target.
+            Add(Other, hold.Actor, pose, toMine * solve.HandUndo, solve);
         }
 
         private unsafe void Add(int actor, nint who, PoseView pose, in Matrix4x4 toMine, HandSolve solve) {
@@ -105,7 +106,7 @@ internal sealed partial class Arms {
             var body = solve.Hold.Arm.Put.Thickness(who, pair, actor == Owner);
             if(body.Capacity > links.Length - count) return;
             var bones = model.AsSpan(0, size);
-            DrawnBones(who, rig, pose, bones, actor == Other);
+            ObstacleBones(who, rig, pose, bones, actor == Other);
             if(actor == Owner) drawnHand = RigidTurn(bones[solve.Hand]);
             var added = body.Pose(actor, bones, toMine, links.AsSpan(count));
             if(actor == Other && handBodies.TryGetValue(who, out var other))

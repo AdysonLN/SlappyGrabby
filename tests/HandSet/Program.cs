@@ -407,6 +407,7 @@ internal static unsafe class Program {
         var zones = (Array)Headless.Field(Headless.Kind("ZoneDef")!, "All")!.GetValue(null)!;
         Headless.Set(solve, "Def", zones.GetValue(Zone("Belly")));
         Headless.Set(solve, "Hold", left);
+        Headless.Set(solve, "HandUndo", Matrix4x4.Identity);
         Headless.Set(solve, "Hand", Array.FindIndex(rig, b => b.Name == "j_te_l"));
         Headless.Set(set, "Hands", hands);
         Headless.Set(set, "Actor", people[0].Address);
@@ -433,6 +434,10 @@ internal static unsafe class Program {
         var both = Gather();
         Check("the other person's wrist through both roots, even while our second arm waits",
             (bool)h.Get(path + "pending")! && End(2, before));
+        var sideways = .05f * Vector3.UnitX;
+        Headless.Set(solve, "HandUndo", Matrix4x4.CreateTranslation(-sideways));
+        Check("undo the hand's shift after turning and scaling between bodies", Gather() == both && End(2, before - sideways));
+        Headless.Set(solve, "HandUndo", Matrix4x4.Identity);
         Headless.Set(solve, "Nth", 1);
         model[0][hand].Translation.X += .1f;
         var moved = model[0][hand].Translation;
@@ -469,6 +474,34 @@ internal static unsafe class Program {
         Headless.Set(left, "Zone", Zone("Hand"));
         Headless.Set(solve, "Def", zones.GetValue(Zone("Hand")));
         Check("holding hands leaves the chosen elbow alone", Gather() == 0);
+
+        // Customize+ lifts the body after the hands. On the next reach only the difference between the two lifts counts.
+        foreach(var (mine, theirs) in new[] { (.05f, 0f), (0f, .05f), (.05f, .05f) }) {
+            Begin(false);
+            Rest();
+            h.Setting("CancelArmChanges", false);
+            Headless.Kind("Presence")!.GetMethod("Begin", Headless.Any)!.Invoke(null, ["test"]);
+            h.Call("BoneUpdate");
+            void Lift(int who, float by) {
+                if(by == 0) return;
+                h.Call("RecordPre", people[who].Address);
+                for(var i = 0; i < rig.Length; i++) model[who][i].Translation.Y += by;
+                h.Call("UpdateDelta", people[who].Address);
+            }
+            Lift(0, mine);
+            Lift(1, theirs);
+            Rest();
+            h.Call("BoneUpdate");
+            h["lastDt"] = h["lastDtReal"] = 1 / 60f;
+            hands.SetValue(Hold(0, "Belly", ("Test", true)), 0);
+            hands.SetValue(null, 1);
+            h["inBoneUpdate"] = true;
+            h.Call("handPoser.ApplyHandSet", people[0].Address, hands, true, new List<nint>(), false, false, false);
+            h["inBoneUpdate"] = false;
+            var p = rig[hand].Model.Translation;
+            Check($"Customize+ lifts you {mine * 100} cm and them {theirs * 100} cm",
+                End(1, new(p.X, p.Y, p.Z)) && End(2, new(-p.X, p.Y + theirs - mine, .5f - p.Z)));
+        }
     }
 
     private static void ArmRedrawn() {

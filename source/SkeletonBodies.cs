@@ -198,11 +198,11 @@ internal static unsafe partial class Skeletons {
         return delta != null && index >= 0 && index < delta.Length ? delta[index] : Matrix4x4.Identity;
     }
 
-    /// <summary>The pose as it stands now, with the changes made to it after us. The second arm sees the first where it was put.</summary>
-    internal static unsafe void DrawnBones(nint actor, Rig rig, PoseView pose, Span<Matrix4x4> model, bool other) {
-        if(!bodies.TryGetValue(actor, out var record) || record.PreRig != rig) record = null;
+    /// <summary>Your body as posed, like the arm reaching. The other as drawn, like the spot on it.</summary>
+    internal static unsafe void ObstacleBones(nint actor, Rig rig, PoseView pose, Span<Matrix4x4> model, bool other) {
+        if(!other || !bodies.TryGetValue(actor, out var record) || record.PreRig != rig) record = null;
         // A kiss poses the other body later in the frame. The hand goes by its last drawn pose too (SkinBoneNow).
-        var last = other && record != null && record.KissPosedFrame >= renderFrame - 2 && record.ClimaxPosedFrame != renderFrame &&
+        var last = record != null && record.KissPosedFrame >= renderFrame - 2 && record.ClimaxPosedFrame != renderFrame &&
             record.Drawn?.Length == pose.ModelPose.Length ? record.Drawn : null;
         var hidden = last == null && HiddenHead.Any && !pose.Copied;
         for(var i = 0; i < model.Length; i++) {

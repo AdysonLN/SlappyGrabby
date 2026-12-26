@@ -378,6 +378,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
         // aimed so the hand as drawn (after Customize+'s sizes) lands there
         var undoes = Matrix4x4.Invert(solve.HandDelta, out var handUndo);
         if(!undoes) handUndo = Matrix4x4.Identity;
+        solve.HandUndo = handUndo;
         if(solve.DirectedGrip) {
             PrepareReach(solve);
             AimDirectedGrip(solve, stackOn, handUndo, placed: true);
@@ -399,7 +400,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
                 hold.Arm.SmoothFace = first ? solve.PalmFace : TurnToward(hold.Arm.SmoothFace, solve.PalmFace, turnStep, hold.Arm.SmoothFingers);
                 // The arm chooses once the collar has turned. A pair doesn't tell the way round: keep drawing theirs as before.
                 if(ChooseLooseGrip && solve.LooseGrip && ChooseGrip(set))
-                    solve.WrapTurn = (turnStep, handUndo);
+                    solve.WrapTurn = turnStep;
                 else hold.Arm.SmoothFingers = first ? solve.FingerWay : TurnToward(hold.Arm.SmoothFingers, solve.FingerWay, turnStep, solve.PalmFace);
             }
             solve.PalmFace = hold.Arm.SmoothFace;
@@ -548,14 +549,14 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
                 return (asked with { Elbow = bend }, wrist, line);
             }
             var reverse = false;
-            if(solve.WrapTurn is { } wrap) {
-                Vector3 BeforeDrawn(Vector3 v) => SafeNormal(Vector3.TransformNormal(v, wrap.Undo), v);
+            if(solve.WrapTurn is { } step) {
+                Vector3 BeforeDrawn(Vector3 v) => SafeNormal(Vector3.TransformNormal(v, solve.HandUndo), v);
                 var face = BeforeDrawn(solve.FacePosed);
                 var fingers = BeforeDrawn(solve.FingerWay);
                 reverse = obstacles.Prefer(pose, arm, hang, Aim(fingers, face).Goal, Aim(-fingers, face).Goal);
                 // Only the chosen way turns on from the last frame, in the hand as drawn.
                 var wanted = reverse ? -solve.FingerWay : solve.FingerWay;
-                hold.Arm.SmoothFingers = TurnToward(hold.Arm.SmoothFingers, wanted, wrap.Step, solve.FacePosed);
+                hold.Arm.SmoothFingers = TurnToward(hold.Arm.SmoothFingers, wanted, step, solve.FacePosed);
                 var flat = hold.Arm.SmoothFingers - hold.Arm.SmoothFace * Vector3.Dot(hold.Arm.SmoothFingers, hold.Arm.SmoothFace);
                 solve.FingerWay = BeforeDrawn(SafeNormal(flat, wanted));
             }

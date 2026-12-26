@@ -68,7 +68,7 @@ internal sealed unsafe class HandSolve(HandSet set) {
 
     // how the hand's drawn against how it's posed (Customize+)
     public bool Cancelling;
-    public Matrix4x4 HandDelta;
+    public Matrix4x4 HandDelta, HandUndo;
     public float HandGrow;
 
     // where the palm goes
@@ -80,7 +80,7 @@ internal sealed unsafe class HandSolve(HandSet set) {
 
     // round a shaft or a loose part
     public bool Grip, LooseGrip, ShaftArmGrip, DirectedGrip;
-    public (float Step, Matrix4x4 Undo)? WrapTurn;   // (the fingers wait for the arm to choose which way round)
+    public float? WrapTurn;   // (the fingers wait for the arm to choose which way round)
     public int StrokeChain;
     public float StrokeT;
     public Vector3 StrokePoint, StrokeDir;
@@ -139,7 +139,7 @@ internal sealed unsafe class HandSolve(HandSet set) {
         FingerTipWanted = FingerMiddleAt = FingerLastAt = FingerTipAt = FingerIndexBeside = FallbackShift = PartForward = default;
         HeldAt = HeldScale = LastPole = NewElbow = Reached = PalmFacing = PalmAt = default;
         HeldTurn = ToMineTurn = ChestTurn = default;
-        HandDelta = default;
+        HandDelta = HandUndo = default;
         Swung = default;
     }
 }
