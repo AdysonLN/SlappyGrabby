@@ -190,6 +190,6 @@ public sealed partial class Plugin {
     private void LooseCommand(string arg) {
         if(!IsDev()) return;
         if(arg.Equals("old", StringComparison.OrdinalIgnoreCase)) { config.RpLoose = !config.RpLoose; Save(); Chat.Print($"[Slappy & Grabby] props, toys, leashes, liquids as {(config.RpLoose ? "weapon models" : "stand-in characters")}"); return; }
-        propModels.Tell(clock.Elapsed.TotalSeconds, rpItems.Count, leashActors.Count);
+        propModels.Tell(rpItems.Count, leashActors.Count);
     }
 }

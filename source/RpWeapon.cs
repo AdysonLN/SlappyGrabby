@@ -51,22 +51,22 @@ internal sealed class PropModels(Settings config, OwnObjects ownObjects, LooseMo
     /// (A loose one: as many as there's use for, while the game's list has places - LooseModels.cs. Ours are in what's counted there)
     /// <param name="tests">Test props: as many more.</param>
     /// <param name="standIns">...as stand-ins.</param>
-    internal int RoomFor(int tests, int standIns) => Loose ? Math.Clamp(LooseModels.SkeletonsFull - RpModelsSpare - (looseModels.skeletonsNow - looseModels.skeletonsOurs), RpModelsLeast, RpModelsEver) + tests : standIns;
+    internal int RoomFor(int tests, int standIns) => Loose ? Math.Clamp(LooseModels.SkeletonsFull - RpModelsSpare - looseModels.SkeletonsOthers, RpModelsLeast, RpModelsEver) + tests : standIns;
 
     /// <summary>A skin tuned: what has it is made again.</summary>
     internal void SkinTuned(string skin) {
         looks.Drop(look => SkinPart(look) == skin);              // (being written as it was: again)
-        foreach(var look in looseModels.looseSlots.Select(s => s.Look).Where(l => l.Length > 0 && !looks.IsProp(l) && SkinPart(l) == skin).Distinct().ToArray()) looseModels.LooseAgain(look);
+        looseModels.LooseAgain(look => !looks.IsProp(look) && SkinPart(look) == skin);
     }
 
     /// <summary>(Unloading) gone, on the game's own thread. The phone's light with them.</summary>
     internal void End(bool phoneLit, Action unlight) {
-        if(looseModels.loose.Count == 0 && ownObjects.Retired == 0 && !phoneLit && !looks.Has) return;
+        if(!looseModels.LooseAny && ownObjects.Retired == 0 && !phoneLit && !looks.Has) return;
         void Gone() {
             looseModels.LooseNone();
             unlight();
             ownObjects.StepRetired(true);
-            looks.LooseGone(looseModels.looseSlots);
+            looks.LooseGone(looseModels.LooseLent.ToArray());
         }
         var job = new LastJob(Gone);
         var done = Framework.RunOnFrameworkThread(job.Run);
@@ -76,12 +76,12 @@ internal sealed class PropModels(Settings config, OwnObjects ownObjects, LooseMo
 
     /// <summary>(Dev) /slappy prop dev: what they're drawn with now.</summary>
     /// <param name="stand">How many stand-ins there are.</param>
-    internal void Tell(double now, int props, int stand) {
+    internal void Tell(int props, int stand) {
         var (weapons, coming) = looseModels.LooseCount();
-        Chat.Print($"[Slappy & Grabby] RP props: {props}. All of ours: weapon models {weapons}{(coming > 0 ? $" ({coming} coming)" : "")}, stand-in characters {stand}. {looseModels.looseSlots.Count(s => s.Lent)} of {looseModels.looseSlots.Length} weapons lent, {looseModels.looseMade} made so far{(looseModels.looseBad.Count > 0 ? $", {looseModels.looseBad.Count} looks failed" : "")}. {(!config.RpLoose ? "Off." : Works ? "Penumbra gives our files." : "Not checked yet, or Penumbra's default collection is None.")}");
+        Chat.Print($"[Slappy & Grabby] RP props: {props}. All of ours: weapon models {weapons}{(coming > 0 ? $" ({coming} coming)" : "")}, stand-in characters {stand}. {looseModels.LooseLent.Count()} of {looseModels.LooseWeaponsAll} weapons lent, {looseModels.LooseMade} made so far{(looseModels.LooseFailures > 0 ? $", {looseModels.LooseFailures} looks failed" : "")}. {(!config.RpLoose ? "Off." : Works ? "Penumbra gives our files." : "Not checked yet, or Penumbra's default collection is None.")}");
         // (each by whose it is and what for: one that's left over is found by that)
-        foreach(var ((owner, slot), one) in looseModels.loose)
-            Chat.Print($"  {Whose(owner)}, slot {(slot > 0xFFFF ? $"on {Whose(slot)}" : slot)}: {one.Look}, {(one.Now != null ? "there" : "coming")}, asked for {now - one.WantedAt:0.0} s ago");
+        foreach(var (owner, slot, look, model, ago) in looseModels.LooseAll())
+            Chat.Print($"  {Whose(owner)}, slot {(slot > 0xFFFF ? $"on {Whose(slot)}" : slot)}: {look}, {(model != 0 ? "there" : "coming")}, asked for {ago:0.0} s ago");
         string Whose(nint who) => who == Objects.LocalPlayer?.Address ? "you" : Presence.Place(who) is >= 0 and var place ? $"object {place}" : "somebody who's gone";
     }
 }
@@ -322,10 +322,11 @@ internal sealed class LooseLooks(Settings config, FilesAhead filesAhead, PropPac
     internal void Drop(Predicate<string> which) => looseFiles?.Drop(which);
 
     /// <summary>(Unloading) all of it taken back.</summary>
-    internal void LooseGone(IEnumerable<LooseModels.LooseSlot> slots) {
+    /// <param name="lent">The weapons that have a look's.</param>
+    internal void LooseGone(IEnumerable<ushort> lent) {
         if(!looseTextures && !looseSkinsIn) return;
         looseTextures = looseSkinsIn = false;
-        foreach(var tag in slots.Where(s => s.Lent).Select(s => $"{LooseTag}{s.Weapon}").Append(LooseTag).Append(LooseSkinTag))
+        foreach(var tag in lent.Select(weapon => $"{LooseTag}{weapon}").Append(LooseTag).Append(LooseSkinTag))
             try { PenumbraFunc<string, int, int>("Penumbra.RemoveTemporaryModAll.V5", tag, 99); } catch(Exception) { }
     }
 }

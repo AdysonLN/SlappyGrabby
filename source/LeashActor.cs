@@ -261,12 +261,12 @@ public sealed partial class Plugin {
             var draw = own->DrawObject;
             if(draw != null && draw->IsVisible) shown++;
         }
-        foreach(var (key, one) in looseModels.loose) if(CumType(TypePart(one.Look))) {
+        foreach(var (_, slot, look, model, _) in looseModels.LooseAll()) if(CumType(TypePart(look))) {
             made++;
-            if(KeptSlot(key.Slot)) kept++;
-            if(one.Now is not { Model: not 0 } now) continue;
+            if(KeptSlot(slot)) kept++;
+            if(model == 0) continue;
             ready++;
-            if(ModelShown(now.Model)) shown++;
+            if(ModelShown(model)) shown++;
         }
         int flying = 0, settling = 0, strands = 0;
         foreach(var p in shotPieces) { if(p.Stage == 1) flying++; else if(p.Stage is 2 or 3 or 4 or 5) settling++; }

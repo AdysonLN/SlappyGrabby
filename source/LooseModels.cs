@@ -59,12 +59,26 @@ internal sealed class LooseModels(OwnObjects own, Func<double> clock, Func<int> 
         public int BeforeTill;
     }
 
-    internal readonly LooseSlot[] looseSlots = LooseWeapons.Select(w => new LooseSlot { Weapon = w }).ToArray();
-    internal readonly Dictionary<(nint Owner, nint Slot), Loose> loose = new();
-    internal readonly Dictionary<string, double> looseBad = new();   // (a look that didn't come out: not tried again till then)
+    private readonly LooseSlot[] looseSlots = LooseWeapons.Select(w => new LooseSlot { Weapon = w }).ToArray();
+    private readonly Dictionary<(nint Owner, nint Slot), Loose> loose = new();
+    private readonly Dictionary<string, double> looseBad = new();   // (a look that didn't come out: not tried again till then)
 
     private uint looseIn;
-    internal int looseMade;
+    private int looseMade;
+
+    /// <summary>That look didn't come out: not tried again for now.</summary>
+    internal bool LooseFailed(string look) => looseBad.ContainsKey(look);
+    /// <summary>How many looks that is; how many models have been made so far; how many weapons there are to lend, and which are lent.</summary>
+    internal int LooseFailures => looseBad.Count;
+    internal int LooseMade => looseMade;
+    internal int LooseWeaponsAll => looseSlots.Length;
+    internal IEnumerable<ushort> LooseLent => looseSlots.Where(s => s.Lent).Select(s => s.Weapon);
+    /// <summary>All there are, wanted by whom and what for, how long since they last were. Model 0: on its way.</summary>
+    internal IEnumerable<(nint Owner, nint Slot, string Look, nint Model, double Ago)> LooseAll() {
+        var now = clock();
+        foreach(var ((owner, slot), one) in loose) yield return (owner, slot, one.Look, one.Now?.Model ?? 0, now - one.WantedAt);
+    }
+    internal bool LooseAny => loose.Count > 0;
 
     /// <summary>That look wanted for them. False: a stand-in's to be there instead, or still.</summary>
     internal bool LooseWant(nint owner, nint slot, string look) {
@@ -85,6 +99,9 @@ internal sealed class LooseModels(OwnObjects own, Func<double> clock, Func<int> 
         return loose.TryGetValue((owner, slot), out var one) && one.Now != null ? one : null;
     }
 
+    /// <summary>...its model, if it's had that look for a while: nothing on its way, nothing just taken over from. 0: it isn't so.</summary>
+    internal nint LooseSettled(nint owner, nint slot, string look) => loose.TryGetValue((owner, slot), out var one) && one is { Next: null, Before: null, Now: { } now } && now.Look == look ? now.Model : 0;
+
     /// <summary>...and it's what's wanted, not still what was there before.</summary>
     internal static bool LooseIsIt(Loose one) => TypePart(one.Now!.Look) == TypePart(one.Look);
 
@@ -96,7 +113,7 @@ internal sealed class LooseModels(OwnObjects own, Func<double> clock, Func<int> 
 
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> refused = new();
     /// <summary>Asked for as a character or a thing of the game's: a loose model's body isn't one. It has a skeleton (Pose, Root,
-    /// Skeletons.Of) and nothing else. Who needs more has whose it is, and for what: HideNow, RpModelOf. Told once for each who asks.</summary>
+    /// Skeletons.Of) and nothing else. Who needs more has whose it is, and for what: HideNow, PropModels.ModelOf. Told once for each who asks.</summary>
     internal static bool Refuses(nint actor, string reader) {
         if(!IsLooseBody(actor)) return false;
         if(refused.TryAdd(reader, true)) Log.Warning($"[own] {reader}: asked for more than the skeleton of a loose model - not given");
@@ -285,9 +302,15 @@ internal sealed class LooseModels(OwnObjects own, Func<double> clock, Func<int> 
         looseBad.Clear();
     }
 
-    /// <summary>A look tuned: made again, what has it.</summary>
-    internal void LooseAgain(string look) {
-        foreach(var slot in looseSlots) if(slot.Look == look) slot.Look = string.Empty;
+    /// <summary>That look's files aren't what a weapon has any more: given to one anew.</summary>
+    internal void LooseStale(string look) { foreach(var slot in looseSlots) if(slot.Look == look) slot.Look = string.Empty; }
+
+    /// <summary>Looks tuned: made again, what has one.</summary>
+    internal void LooseAgain(Func<string, bool> which) {
+        foreach(var look in looseSlots.Select(s => s.Look).Where(l => l.Length > 0 && which(l)).Distinct().ToArray()) LooseAgain(look);
+    }
+    private void LooseAgain(string look) {
+        LooseStale(look);
         foreach(var one in loose.Values) if(one.Now is { } now && now.Look == look) now.Look = look + " ";
     }
 
@@ -297,7 +320,11 @@ internal sealed class LooseModels(OwnObjects own, Func<double> clock, Func<int> 
         if(loose.TryGetValue((owner, slot), out var one) && one.Now is { Model: not 0 } now) OwnObjects.LooseHidden(now.Model);
     }
 
-    internal static readonly HashSet<nint> loosePosed = new();    // (this frame)
+    private static readonly HashSet<nint> loosePosed = new();     // (this frame)
+    /// <summary>(The bone update) that model's been put where it's to be, in this frame: it's seen.</summary>
+    internal static void LoosePosed(nint model) => loosePosed.Add(model);
+    /// <summary>(The bone update, first of all) none yet.</summary>
+    internal static void LoosePosedNone() => loosePosed.Clear();
 
     /// <summary>(The bone update, last of all) one nobody's put anywhere now isn't seen: put away, it's there a moment longer - its
     /// bones as they come, three times too big.</summary>
@@ -344,8 +371,15 @@ internal sealed class LooseModels(OwnObjects own, Func<double> clock, Func<int> 
 
     internal const int SkeletonPlaces = 2048;
     internal const int SkeletonsFull = 1900, SkeletonsShed = 1985;   // (no more of ours from here on; from here on some of the test props go)
-    internal int skeletonsNow, skeletonsOurs, looseComing;
-    internal long skeletonsAt;
+    private int skeletonsNow, skeletonsOurs, looseComing;
+    private long skeletonsAt;
+    internal int SkeletonsNow => skeletonsNow;
+    /// <summary>...but for ours.</summary>
+    internal int SkeletonsOthers => skeletonsNow - skeletonsOurs;
+    /// <summary>Whether there's room for that many more, now.</summary>
+    internal bool LooseRoom(int more) => SkeletonRoom(skeletonsNow, looseComing + more);
+    /// <summary>Some of ours taken away to make room: gone in a moment, and only counted again once they are.</summary>
+    internal void LooseShed() => (skeletonsNow, skeletonsAt) = (SkeletonsFull, Environment.TickCount64 + 1000);
 
     /// <summary>(The game's tick) how many there are. Not to be told just now - logged out, nobody there: as many others as there were.</summary>
     private void CountSkeletons() {

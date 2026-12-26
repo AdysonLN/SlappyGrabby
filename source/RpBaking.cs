@@ -44,7 +44,7 @@ public sealed partial class Plugin {
 
     /// <summary>What a prop's drawn with just now: a plain model of itself, if it's been standing long enough and that's ready.</summary>
     private string RpLookNow(RpItem item) {
-        if(!rpStands.TryGetValue(item.P.Id, out var s) || s.Look.Length == 0 || s.Of != item.Look || s.Fill != item.P.Fill || !rpBakes.TryGetValue(s.Look, out var bake) || !bake.Ready || bake.Bad || !propModels.Works || looseModels.looseBad.ContainsKey(s.Look)) return item.Look;
+        if(!rpStands.TryGetValue(item.P.Id, out var s) || s.Look.Length == 0 || s.Of != item.Look || s.Fill != item.P.Fill || !rpBakes.TryGetValue(s.Look, out var bake) || !bake.Ready || bake.Bad || !propModels.Works || looseModels.LooseFailed(s.Look)) return item.Look;
         bake.UsedAt = clock.Elapsed.TotalSeconds;
         return s.Look;
     }
@@ -136,7 +136,7 @@ public sealed partial class Plugin {
     }
     private void RpBakeForget(string look) {
         // (no weapon has it any more either: another of that look would find no file)
-        foreach(var slot in looseModels.looseSlots) if(slot.Look == look) slot.Look = string.Empty;
+        looseModels.LooseStale(look);
         rpBakeFiles.TryRemove(look, out _);
         if(!rpBakes.Remove(look, out var bake) || bake.File.Length == 0) return;
         var file = bake.File;
@@ -157,7 +157,7 @@ public sealed partial class Plugin {
     /// <summary>One didn't come out: its own model stays. Twice the skeleton's fault: the usual one. Too often: none of this any more.</summary>
     private void RpBakeFails(string look, string why) {
         if(rpBakes.TryGetValue(look, out var bake)) bake.Bad = true;
-        foreach(var slot in looseModels.looseSlots) if(slot.Look == look) slot.Look = string.Empty;
+        looseModels.LooseStale(look);
         rpBakeFails++;
         if(rpBakeFewBones && rpBakeFails == 2) { rpBakeFewBones = false; foreach(var b in rpBakes.Values.ToArray()) if(b.Bad) RpBakeForget(b.Look); }
         else if(rpBakeFails >= 6) rpBakeOff = true;
@@ -168,7 +168,7 @@ public sealed partial class Plugin {
 
     /// <summary>Put where it is: the model itself. (Its bone looked at for its first second.)</summary>
     private static unsafe void RpPlacePlain(RpPlain plain, nint model, hkaPose* pose, Skeleton* skeleton, Vector3 grip, Quaternion turn, float size) {
-        LooseModels.loosePosed.Add(model);
+        LooseModels.LoosePosed(model);
         if(plain.Bone < 0) {
             plain.Bone = LeashBone(pose, "j_leash_00");
             if(plain.Bone < 0) return;
@@ -203,11 +203,10 @@ public sealed partial class Plugin {
         var p = item.P;
         // (gone through as ever now and then all the same: how it is is worked out there)
         if((renderFrame + p.Id) % 32 == 0 || !item.Shown || !p.Placed || p.Busy || p.Grip.At != item.DrawnAt || p.Grip.Turn != item.DrawnTurn || !rpStands.TryGetValue(p.Id, out var s) || s.Look.Length == 0) return false;
-        if(!looseModels.loose.TryGetValue(((nint)p.Owner, item.Slot), out var one) || one.Next != null || one.Before != null || one.Now is not { } now || now.Look != s.Look) return false;
-        var model = now.Model;
-        if(!rpBakedModels.TryGetValue(model, out var plain) || plain.Seen < 60) return false;
+        var model = looseModels.LooseSettled((nint)p.Owner, item.Slot, s.Look);
+        if(model == 0 || !rpBakedModels.TryGetValue(model, out var plain) || plain.Seen < 60) return false;
         if(rpPlainMoves) { var pose = ModelPose(model, out _); if(pose == null) return false; RpPlainBone(plain, pose); }
-        LooseModels.loosePosed.Add(model); rpPlainNow++;
+        LooseModels.LoosePosed(model); rpPlainNow++;
         (item.At, item.Turn) = (p.Grip.At, p.Grip.Turn);
         return true;
     }

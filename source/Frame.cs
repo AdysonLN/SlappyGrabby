@@ -442,7 +442,7 @@ public sealed partial class Plugin {
             if(!posing) KissStancesOver();
             if(!WorldSteady()) return watch;
             BoneUpdate();
-            LooseModels.loosePosed.Clear();
+            LooseModels.LoosePosedNone();
             using var allBones = Time("all: bone update");
             lists.Skins.Run();
             if(posing) lists.Bones.Run();

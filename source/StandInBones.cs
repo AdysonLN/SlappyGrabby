@@ -60,7 +60,7 @@ internal static class StandInBones {
         if(LooseModels.IsLooseBody(obj)) {
             if(draw == null || skeleton == null) return;
             LooseModels.PlaceModel((nint)draw, skeleton, at, size);
-            LooseModels.loosePosed.Add((nint)draw);
+            LooseModels.LoosePosed((nint)draw);
             return;
         }
         if(draw != null) {
