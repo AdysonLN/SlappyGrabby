@@ -151,7 +151,7 @@ UiOn | remote toys | UpdateRemoteToys | () => { toyRuns = Array.Empty < ToyRun >
 UiOn | oral | UpdateOral
 UiOn | tits hands | () => { UpdateTitsCleavage(); UpdateTitsHands(); UpdateTitsCome(); UpdateGrabTits(); UpdateGrabTitsEveryone(); UpdateMilkKey(); }
 UiOn | shots refused | UpdateShotRefused | () => shotRefused = new()
-UiOn | group | cumGroup.UpdateCumGroup
+UiOn | group | cumGroup.Update
 UiOn | hole fit | holeFits.Update
 UiOn | dps rates | UpdateRates
 UiOn | hand dps | UpdateHandDps

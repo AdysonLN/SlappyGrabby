@@ -117,7 +117,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         var voiceTakes = new VoiceTakes(sounds.Clips);
         soundPlayer = new Sounds(mainConfig, sounds, scene, pairSounds, voiceTakes, () => propEffects!.Loops());
         var whose = new WhoseSettings(MineFor, StyleFor, PairSentNone, () => config);
-        cumGroup = new CumGroup(mainConfig, remotes, RemoteFor, TouchRefused, PairTouchAllowed, IdentOf, NameOf, ObjectAlive, () => NoFollowHere);
+        cumGroup = new CumGroup(mainConfig, remotes, new() { Pair = RemoteFor, Refused = TouchRefused, Allowed = PairTouchAllowed, Ident = IdentOf, Name = NameOf, NotHere = () => NoFollowHere });
         fluidLooks = new FluidLooks(whose);
         tally = new Tally(mainConfig);
         plaps = new Plaps(whose, soundPlayer);

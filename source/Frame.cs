@@ -203,7 +203,7 @@ public sealed partial class Plugin {
                 new("oral", UpdateOral),
                 new("tits hands", () => { UpdateTitsCleavage(); UpdateTitsHands(); UpdateTitsCome(); UpdateGrabTits(); UpdateGrabTitsEveryone(); UpdateMilkKey(); }),
                 new("shots refused", UpdateShotRefused, () => shotRefused = new()),
-                new("group", cumGroup.UpdateCumGroup),
+                new("group", cumGroup.Update),
                 new("hole fit", holeFits.Update),
                 new("dps rates", UpdateRates),
                 new("hand dps", UpdateHandDps),

@@ -80,7 +80,7 @@ public sealed partial class Plugin {
                 if(remote.Owner != 0 && !list.Contains(remote.Owner) && ObjectAlive(remote.Owner) && Root(remote.Owner, out var theirs, out _, out _) && Vector3.Distance(mine, theirs) <= CumPairsWithin)
                     list.Add(remote.Owner);
         // (your group - no DPS needed - and whoever a shot's aimed at: you, your copy, a pair)
-        foreach(var grouped in cumGroup.cumGroupActors) if(grouped != 0 && !list.Contains(grouped)) list.Add(grouped);
+        foreach(var grouped in cumGroup.Around) if(grouped != 0 && !list.Contains(grouped)) list.Add(grouped);
         if(!cumAims.IsEmpty)
             foreach(var aim in cumAims.Values)
                 if(aim.Actor != 0 && !list.Contains(aim.Actor) && ObjectAlive(aim.Actor) && (LocalOne(aim.Actor) || RemoteFor(aim.Actor) != null)) list.Add(aim.Actor);
@@ -327,7 +327,7 @@ public sealed partial class Plugin {
         if(climaxSyncCount != 0) text.Append(",\"cx\":").Append(climaxSyncCount);
         if(climaxStartCount != 0 && !SelfLalafell) text.Append(",\"cl\":[").Append(climaxStartCount).Append(climaxStartInside ? ",1]" : ",0]");
         if(!SelfLalafell) text.Append(CumAimState());
-        text.Append(cumGroup.CumGroupState()).Append(SoloSeqState()).Append(ReceiverState());
+        text.Append(cumGroup.State()).Append(SoloSeqState()).Append(ReceiverState());
     }
 
     private void ReceiveClimaxSync(RemotePlayer remote, System.Text.Json.JsonElement d) {
@@ -337,7 +337,7 @@ public sealed partial class Plugin {
         ReceiveGrabTits(remote, d);
         ReceiveMilkKey(remote, d);
         ReceiveCumAim(remote, d);
-        CumGroup.ReceiveCumGroup(remote, d);
+        CumGroup.Receive(remote, d);
         ReceiveSoloSeq(remote, d);
         ReceiveReceiver(remote, d);   // (after theirs fingering themselves: that one has its own coming in it)
         var count = d.TryGetProperty("cx", out var cx) && cx.NumInt32(out var n) ? n : 0;
@@ -531,7 +531,7 @@ public sealed partial class Plugin {
             if(!ObjectAlive(asked.Actor)) continue;   // (gone since they were asked for)
             // (someone not in a DPS with you: seen only if you're close - and what's left of their last shrinks)
             var me0 = SelfActor()?.Address ?? 0;
-            var withYou = LocalOne(asked.Actor) || dpsSpeeds.Group().Contains(asked.Actor) || cumGroup.CumGroupHas(asked.Actor) ||
+            var withYou = LocalOne(asked.Actor) || dpsSpeeds.Group().Contains(asked.Actor) || cumGroup.Has(asked.Actor) ||
                 (me0 != 0 && cumAims.TryGetValue(asked.Actor, out var atYou) && atYou.Actor == me0);   // (in your group; or aimed at you: you're shown it)
             if(withYou) foreignShooters.Remove(asked.Actor);
             else {

@@ -277,12 +277,12 @@ public sealed partial class Plugin {
                 if(ToolButton("Stop",FontAwesomeIcon.Stop,stopWidth,SettingsWindow.Coral)) plugin.DpsStopAll();
                 if(ImGui.IsItemHovered()) PluginTip.Text("End all your DPS interactions. You can also use /slappy stop.");
                 ImGui.SameLine();
-                if(ToolButton("Group with target",FontAwesomeIcon.Users,groupWidth,PageColour(Page.DPS))) plugin.cumGroup.CumGroupToggle();
+                if(ToolButton("Group with target",FontAwesomeIcon.Users,groupWidth,PageColour(Page.DPS))) plugin.cumGroup.Toggle();
                 if(ImGui.IsItemHovered()) PluginTip.Text("Toggle your target in the climax group. No active DPS is required.");
-                if(plugin.cumGroup.cumGroup.Count > 0) {
-                    if(ToolButton("Clear group",FontAwesomeIcon.Times,12*Em,Secondary)) plugin.cumGroup.CumGroupClear();
+                if(plugin.cumGroup.Added > 0) {
+                    if(ToolButton("Clear group",FontAwesomeIcon.Times,12*Em,Secondary)) plugin.cumGroup.Clear();
                     ImGui.SameLine();
-                    ImGui.TextDisabled($"{plugin.cumGroup.cumGroup.Count} added");
+                    ImGui.TextDisabled($"{plugin.cumGroup.Added} added");
                 }
             }
             GroupHeading("Presets", Page.DPS);
