@@ -80,6 +80,7 @@ internal static unsafe class Program {
         CopiedCollar();
         PalmContact();
         ShoulderRelease();
+        LooseGrips();
         ArmObstacles();
         NothingShared();
         GhostKeepsOff();
@@ -220,6 +221,41 @@ internal static unsafe class Program {
         h.Errors.Clear();   // (what it doesn't find without a game)
         h.Call("PreparePlacedArms");
         h.Call("PrepareArmContact", people[1].Address);   // (these holds are given straight to the poser)
+    }
+
+    /// <summary>Across the body at shoulder height, one way round bends the wrist back on itself.</summary>
+    private static void LooseGrips() {
+        Begin(false);
+        h.Setting("ShoulderHelp", 0f);
+        var set = Array.CreateInstance(Headless.Kind("HandHold")!, 2);
+        foreach(var side in new[] { 0, 1 }) foreach(var kind in new[] { "Ears", "Tail", "Hair" }) {
+            int Wrap(int start, bool local) {
+                // The rig has no loose chains. Keep the point supplied here as if just read from one.
+                var hold = Shaft(side, kind, Vector3.UnitX, ("Loose", true), ("LooseAt", DateTime.MaxValue),
+                    ("LooseFingers", start), ("Weight", 1f), ("Test", true));
+                set.SetValue(hold, side);
+                var kept = 0;
+                foreach(var rise in new[] { 0f, .002f, -.002f, 0f }) {
+                    Rest();
+                    Headless.Kind("Presence")!.GetMethod("Begin", Headless.Any)!.Invoke(null, ["test"]);
+                    h.Call("BoneUpdate");
+                    h["lastDt"] = h["lastDtReal"] = 1 / 60f;
+                    Headless.Set(hold, "GripPointWorld", World(new(side == 0 ? .22f : -.22f, 1.28f + rise, .27f)));
+                    h["inBoneUpdate"] = true;
+                    h.Call("handPoser.ApplyHandSet", people[0].Address, set, local, new List<nint>(), false, false, false);
+                    h["inBoneUpdate"] = false;
+                    var sign = (int)Headless.HandValue(hold, "LooseFingers")!;
+                    var fingers = (Vector3)Headless.HandValue(hold, "SmoothFingers")!;
+                    if((kept != 0 && kept != sign) || !(fingers.Y * sign >= .99f)) return 0;
+                    kept = sign;
+                }
+                return kept;
+            }
+            var (one, other) = (Wrap(1, true), Wrap(-1, true));
+            Check($"{kind}, hand {side}: both starts settle the same way through a sway", one != 0 && one == other, (one, other));
+            Check($"{kind}, hand {side}: a pair starts down and keeps either way", Wrap(0, false) == -1 && Wrap(1, false) == 1);
+            set.SetValue(null, side);
+        }
     }
 
     /// <summary>Only the shoulder takes the grip out of reach. The collar has turned with it.</summary>

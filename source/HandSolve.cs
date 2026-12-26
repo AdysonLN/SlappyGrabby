@@ -80,6 +80,7 @@ internal sealed unsafe class HandSolve(HandSet set) {
 
     // round a shaft or a loose part
     public bool Grip, LooseGrip, ShaftArmGrip;
+    public (float Step, Matrix4x4 Undo)? WrapTurn;   // (the fingers wait for the arm to choose which way round)
     public int StrokeChain;
     public float StrokeT;
     public Vector3 StrokePoint, StrokeDir;
@@ -130,6 +131,7 @@ internal sealed unsafe class HandSolve(HandSet set) {
         Tune = null;
         LandedAt = ElbowWay = null;
         Tube = null;
+        WrapTurn = null;
         Side = Nth = Upper = Fore = Hand = StrokeChain = 0;
         Cancelling = Touch = OnSkin = Met = Carried = Grip = LooseGrip = ShaftArmGrip = Fingering = CrossingPart = Asked = OwnSteady = false;
         HandGrow = HandDistance = Unit = Wheel = MeasuredDepth = PalmDepth = StrokeT = FingerThick = FingerDepth = FingerGraspDepth = FingerGraspDeepest = MirrorSide = Distance = Reach = 0;

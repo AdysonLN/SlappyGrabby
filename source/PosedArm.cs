@@ -105,6 +105,14 @@ internal sealed partial class Arms {
             count += body.Pose(actor, bones, toMine, links.AsSpan(count));
         }
 
+        // Compare both fully turned, with the same bodies and no head start from the arm last shown.
+        internal unsafe bool Prefer(PoseView pose, ArmBones arm, in ArmHang hang, in PalmGoal current, in PalmGoal other) {
+            if(!Read(pose, arm.Collar, out var pivot, out _)) return false;
+            var kept = Place(arm, hang, current, default, 0, pivot, out _);
+            var alternative = Place(arm, hang, other, default, 0, pivot, out _);
+            return ArmPlacer.Prefer(kept, alternative);
+        }
+
         // The hand and forearm may touch the held body within a palm's length of the spot.
         internal PalmPlacement Place(ArmBones arm, in ArmHang hang, in PalmGoal goal, in ArmPlaceHistory before, float seconds,
             Vector3 pivot, out ArmPlaceHistory next) =>

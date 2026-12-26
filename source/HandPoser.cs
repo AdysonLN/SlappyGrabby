@@ -20,6 +20,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
     internal const float ReachTime = 0.25f;     // seconds to take hold (and to go back to the animation: ReleaseTime)
     private const float PalmThickness = 0.013f, FingerThickness = 0.008f;   // palm / finger bone line to its skin, model units
     private const float SkinTouch = 0.002f;                                  // the hand's own skin this far off the part's
+    private const bool ChooseLooseGrip = true;   // (false: always keep the first way round an ear, tail or lock)
     private readonly HandSolve[] handSolves = HandSolve.Both();   // (the hands being posed, left and right, and with them the set they are: HandSolve.cs)
     private readonly ArmObstacles obstacles = new();
 
@@ -363,26 +364,29 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
             hands.Drop(side);
             return false;
         }
+        // aimed so the hand as drawn (after Customize+'s sizes) lands there
+        var undoes = Matrix4x4.Invert(solve.HandDelta, out var handUndo);
         if(!hold.Slap && !hold.Pat && def.Kind != ZoneKind.Hand && !solve.Fingering) {
-            if(hold.Arm.SmoothFace == Vector3.Zero || hold.Arm.SmoothFingers == Vector3.Zero) { hold.Arm.SmoothFace = solve.PalmFace; hold.Arm.SmoothFingers = solve.FingerWay; }
-            else {
-                if(solve.Touch) {
-                    var turnStep = 1 - MathF.Exp(-Math.Clamp(dt, 0, 0.1f) * HandTurnEase);
-                    hold.Arm.SmoothFace = SafeNormal(Vector3.Lerp(hold.Arm.SmoothFace, solve.PalmFace, turnStep), solve.PalmFace);
-                    // (sliding: take the carried fingers back along the same turn to where the palm is so far.
-                    // Laying them flat again, or easing them separately, twists them as the facing turns.)
-                    hold.Arm.SmoothFingers = solve.Carried ? HandWay.Along(solve.FingerWay, solve.PalmFace, hold.Arm.SmoothFace)
-                        : HandWay.TurnToward(hold.Arm.SmoothFingers, solve.FingerWay, hold.Arm.SmoothFace, turnStep, HandWay.TurnMost * Math.Clamp(dt, 0, 0.1f));
-                } else {
-                    var turnStep = 1 - MathF.Exp(-Math.Clamp(dt, 0, 0.1f) * handDemoTurnEase);
-                    // (turned round to it - not a straight line between the two: for a way nearly opposite that passes through
-                    // nothing, and the hand snapped)
-                    hold.Arm.SmoothFace = TurnToward(hold.Arm.SmoothFace, solve.PalmFace, turnStep, hold.Arm.SmoothFingers);
-                    hold.Arm.SmoothFingers = TurnToward(hold.Arm.SmoothFingers, solve.FingerWay, turnStep, solve.PalmFace);
-                }
+            var first = hold.Arm.SmoothFace == Vector3.Zero || hold.Arm.SmoothFingers == Vector3.Zero;
+            if(!first && solve.Touch) {
+                var turnStep = 1 - MathF.Exp(-Math.Clamp(dt, 0, 0.1f) * HandTurnEase);
+                hold.Arm.SmoothFace = SafeNormal(Vector3.Lerp(hold.Arm.SmoothFace, solve.PalmFace, turnStep), solve.PalmFace);
+                // (sliding: take the carried fingers back along the same turn to where the palm is so far.
+                // Laying them flat again, or easing them separately, twists them as the facing turns.)
+                hold.Arm.SmoothFingers = solve.Carried ? HandWay.Along(solve.FingerWay, solve.PalmFace, hold.Arm.SmoothFace)
+                    : HandWay.TurnToward(hold.Arm.SmoothFingers, solve.FingerWay, hold.Arm.SmoothFace, turnStep, HandWay.TurnMost * Math.Clamp(dt, 0, 0.1f));
+            } else {
+                var turnStep = first ? 1f : 1 - MathF.Exp(-Math.Clamp(dt, 0, 0.1f) * handDemoTurnEase);
+                // (turned round to it - not a straight line between the two: for a way nearly opposite that passes through
+                // nothing, and the hand snapped)
+                hold.Arm.SmoothFace = first ? solve.PalmFace : TurnToward(hold.Arm.SmoothFace, solve.PalmFace, turnStep, hold.Arm.SmoothFingers);
+                // The arm chooses once the collar has turned. A pair doesn't tell the way round: keep drawing theirs as before.
+                if(ChooseLooseGrip && solve.LooseGrip && (local || preview || holds.Others.GetValueOrDefault(actor) == hands))
+                    solve.WrapTurn = (turnStep, undoes ? handUndo : Matrix4x4.Identity);
+                else hold.Arm.SmoothFingers = first ? solve.FingerWay : TurnToward(hold.Arm.SmoothFingers, solve.FingerWay, turnStep, solve.PalmFace);
             }
             solve.PalmFace = hold.Arm.SmoothFace;
-            solve.FingerWay = SafeNormal(hold.Arm.SmoothFingers - solve.PalmFace * Vector3.Dot(hold.Arm.SmoothFingers, solve.PalmFace), solve.FingerWay);
+            if(solve.WrapTurn is null) solve.FingerWay = SafeNormal(hold.Arm.SmoothFingers - solve.PalmFace * Vector3.Dot(hold.Arm.SmoothFingers, solve.PalmFace), solve.FingerWay);
         }
         // both hands on the same spot: the one placed later rests on the back of the other - not sunk through it. Off
         // the skin by a hand's thickness where they meet, less as they come apart (none 8 cm off)
@@ -390,8 +394,6 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
         if(!hold.Slap && !hold.Pat && def.Kind != ZoneKind.Hand && hands[1 - side] is { Releasing: false, Away: false, Slap: false } under &&
            under.Actor == hold.Actor && under.PlacedAt < hold.PlacedAt && under.Arm.TargetFrame >= renderFrame - 1 && solve.PalmFace != Vector3.Zero)
             stackOn = Vector3.Transform(under.Arm.TargetWorld - rootAt, Quaternion.Inverse(rootTurn)) / rootScale;
-        // aimed so the hand as drawn (after Customize+'s sizes) lands there
-        var undoes = Matrix4x4.Invert(solve.HandDelta, out var handUndo);
         // (what's done to the palm's spot from here on)
         Vector3 PalmLater(Vector3 palm, Vector3 face) {
             if(stackOn is { } underAt) {
@@ -424,7 +426,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
         solve.PalmTarget = PalmLater(solve.PalmTarget, solve.PalmFace);
         if(undoes) {
             solve.PalmFace = SafeNormal(Vector3.TransformNormal(solve.PalmFace, handUndo), solve.PalmFace);
-            solve.FingerWay = SafeNormal(Vector3.TransformNormal(solve.FingerWay, handUndo), solve.FingerWay);
+            if(solve.WrapTurn is null) solve.FingerWay = SafeNormal(Vector3.TransformNormal(solve.FingerWay, handUndo), solve.FingerWay);
             if(solve.Fingering) {
                 solve.FingerMiddleAt = Vector3.Transform(solve.FingerMiddleAt, handUndo);
                 solve.FingerLastAt = Vector3.Transform(solve.FingerLastAt, handUndo);
@@ -481,26 +483,42 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
         if(solve.Asked && ArmBonesOf(body, pose, side) is { } arm && ReadArm(pose, arm, out var now, out var collar) &&
            PalmNormal(body, pose, side, out var restNormal, out var restFingers, out var centre)) {
             // The hand's own axes, with its size as drawn. Fingering puts the middle knuckle on the spot.
-            var turnHand = TurnFrame(restFingers, restNormal, solve.FingerWay, solve.PalmFace);
             var inHand = Vector3.Transform(solve.Fingering ? restFingers : centre - now.Wrist, Quaternion.Inverse(now.Hand));
-            // (the owner's swing in degrees: APE counts outward, the hold the other way)
-            var goal = new PalmGoal(solve.PalmTarget, Quaternion.Normalize(turnHand * now.Hand), inHand, default, -hold.Arm.ElbowTwist);
-            var wristTarget = ArmPlacer.Wrist(goal);
             var hang = HangOf(now, collar);
             solve.Shoulder = hang.Shoulder;
             solve.Reach = hang.Upper + hang.Fore;
-            var toTarget = wristTarget - solve.Shoulder;
-            var dir = SafeNormal(toTarget, -Vector3.UnitY);
-            // keep the elbow on the side it bends now, a bit lower (steady, on your own body: where it was)
-            Vector3 pole;
-            if(solve.OwnSteady) pole = SafeNormal(solve.LastPole - dir * Vector3.Dot(solve.LastPole, dir), SafeNormal(Vector3.Cross(dir, Vector3.UnitX), -set.BodyUp));
-            else {
-                pole = now.Elbow - solve.Shoulder;
-                pole -= dir * Vector3.Dot(pole, dir);
-                pole -= set.BodyUp * config.ElbowDrop * MathF.Max(pole.Length(), 0.05f);
-                pole -= dir * Vector3.Dot(pole, dir);
-                pole = SafeNormal(pole, SafeNormal(Vector3.Cross(dir, Vector3.UnitX), -set.BodyUp));
+
+            // Turning the fingers over moves the wrist too. Each way needs its own elbow.
+            (PalmGoal Goal, Vector3 Wrist, Vector3 Direction) Aim(Vector3 fingers, Vector3 face) {
+                var turnHand = TurnFrame(restFingers, restNormal, fingers, face);
+                // (the owner's swing in degrees: APE counts outward, the hold the other way)
+                var asked = new PalmGoal(solve.PalmTarget, Quaternion.Normalize(turnHand * now.Hand), inHand, default, -hold.Arm.ElbowTwist);
+                var wrist = ArmPlacer.Wrist(asked);
+                var line = SafeNormal(wrist - solve.Shoulder, -Vector3.UnitY);
+                // keep the elbow on the side it bends now, a bit lower (steady, on your own body: where it was)
+                var bend = solve.OwnSteady ? solve.LastPole : now.Elbow - solve.Shoulder;
+                bend -= line * Vector3.Dot(bend, line);
+                if(!solve.OwnSteady) {
+                    bend -= set.BodyUp * config.ElbowDrop * MathF.Max(bend.Length(), 0.05f);
+                    bend -= line * Vector3.Dot(bend, line);
+                }
+                bend = SafeNormal(bend, SafeNormal(Vector3.Cross(line, Vector3.UnitX), -set.BodyUp));
+                return (asked with { Elbow = bend }, wrist, line);
             }
+            var reverse = false;
+            if(solve.WrapTurn is { } wrap) {
+                Vector3 BeforeDrawn(Vector3 v) => SafeNormal(Vector3.TransformNormal(v, wrap.Undo), v);
+                var face = BeforeDrawn(solve.FacePosed);
+                var fingers = BeforeDrawn(solve.FingerWay);
+                reverse = obstacles.Prefer(pose, arm, hang, Aim(fingers, face).Goal, Aim(-fingers, face).Goal);
+                // Only the chosen way turns on from the last frame, in the hand as drawn.
+                var wanted = reverse ? -solve.FingerWay : solve.FingerWay;
+                hold.Arm.SmoothFingers = TurnToward(hold.Arm.SmoothFingers, wanted, wrap.Step, solve.FacePosed);
+                var flat = hold.Arm.SmoothFingers - hold.Arm.SmoothFace * Vector3.Dot(hold.Arm.SmoothFingers, hold.Arm.SmoothFace);
+                solve.FingerWay = BeforeDrawn(SafeNormal(flat, wanted));
+            }
+            var (goal, wristTarget, dir) = Aim(solve.FingerWay, solve.PalmFace);
+            var pole = goal.Elbow;
             // the example pose's elbow, where there is one
             if(solve.ElbowWay is { } way) pole = SafeNormal(way - dir * Vector3.Dot(way, dir), pole);
             // the example poses' elbows (ArmPoses.cs): a hand on someone else (hugging them, round their back, their
@@ -540,6 +558,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
             if(solve.LastPole != Vector3.Zero) pole = SafeNormal(Vector3.Lerp(solve.LastPole, pole, 1 - MathF.Exp(-Math.Clamp(dt, 0, 0.1f) * config.ElbowEase)), pole);
             var got = hold.Arm.Put.Place(body, pose, arm, hang, goal with { Elbow = pole }, obstacles, fresh, touched);
             if(got.Pose.Found) {
+                if(reverse) hold.Wrap.LooseFingers = -hold.Wrap.LooseFingers;
                 hold.Arm.Pole = pole;
                 hold.Arm.ChestPole = Vector3.Transform(pole, Quaternion.Inverse(solve.ChestTurn));
                 solve.Shoulder = got.Pose.Arm.Shoulder;
