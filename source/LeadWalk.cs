@@ -600,14 +600,14 @@ public sealed partial class Plugin {
            !ModelPoint(self, body, $"j_te_{s}", out var wrist) || !Root(self, out var at, out var turn, out var scale)) return false;
         var shoulderWorld = at + Vector3.Transform(shoulder * scale, turn);
         var arm = (Vector3.Distance(shoulder, elbow) + Vector3.Distance(elbow, wrist)) * scale.Y;
-        off = Vector3.Distance(shoulderWorld, tailBase) - (length * hold.GripT + arm * TailArmOut);
+        off = Vector3.Distance(shoulderWorld, tailBase) - (length * hold.Grip.GripT + arm * TailArmOut);
         return float.IsFinite(off);
     }
 
     private float TailApart(nint self, HandHold hold) {
-        HandReaches(self, hold.Side, hold.GripPointWorld, out var armReach, out _);
+        HandReaches(self, hold.Side, hold.Grip.GripPointWorld, out var armReach, out _);
         var scale = Root(self, out _, out _, out var selfScale) ? selfScale.Y : 1f;
-        var tail = hold.Loose ? hold.ShaftLength * hold.GripT * TailApartTail : 0.35f;
+        var tail = hold.Loose ? hold.Grip.ShaftLength * hold.Grip.GripT * TailApartTail : 0.35f;
         var arm = armReach > 0 ? armReach * scale * TailApartArm : 0.35f;
         return Math.Clamp(tail + arm + TailApartShoulder, TailApartLeast, TailApartMost);
     }

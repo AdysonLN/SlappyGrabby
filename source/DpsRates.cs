@@ -74,7 +74,7 @@ public sealed partial class Plugin {
     internal float RateShown(nint owner, int kind) {
         if(RateMine(owner, kind)) return RateNow(kind, config);
         if(IdentOf(owner) is { Length: > 0 } ident && rateWishes.TryGetValue((ident, kind), out var wish) && clock.Elapsed.TotalSeconds - wish.At < 1.5) return wish.Value;
-        if(kind <= RateRightHand) return RemoteFor(owner)?.Hands[kind] is { Stroking: true } held ? held.StrokeSpeed : float.NaN;
+        if(kind <= RateRightHand) return RemoteFor(owner)?.Hands[kind] is { Stroking: true } held ? held.Grip.StrokeSpeed : float.NaN;
         return StyleFor(owner)?.Oral is { } oral ? (kind == RateBob ? oral.BobSpeed : oral.LickSpeed) : float.NaN;
     }
 

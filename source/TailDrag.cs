@@ -73,7 +73,7 @@ public sealed partial class Plugin {
         foreach(var h in hands)
             if(h is { Releasing: false } && h.Zone == TailZone && (h.Actor == who || h.Actor == shown || PairOfCopy(h.Actor) == who)) hold = h;
         if(hold != null) {
-            hold.GripGoal = along;
+            hold.Grip.GripGoal = along;
             // (the mouse still on it: it lets go of it - the hand's kept, but the tail bends to the hand now, not to where
             // the mouse dragged it)
             if(press is { } p && p.Target.Zone == TailZone && p.Target.Actor == hold.Actor) press = null;
@@ -96,7 +96,7 @@ public sealed partial class Plugin {
                 if(hands[side] is { } before) LetPartGo(before);
                 hands.Take(side, hold);
                 StartGrip(hold, at);
-                hold.GripT = hold.StartT = along;
+                hold.Grip.GripT = hold.Grip.StartT = along;
                 LooseGripFromPose(hold);
                 break;
             }
@@ -164,7 +164,7 @@ public sealed partial class Plugin {
             else if(now - drag.AskedAt > TailDragAskFor) { TailDragStop("didn't answer - you let go of their tail."); return; }
         }
         // (the grip: on its spot - slid back there if anything moved it; a middle-drag doesn't)
-        if(float.IsNaN(hold.GripGoal) && MathF.Abs(hold.GripT - drag.Along) > 0.002f) hold.GripGoal = drag.Along;
+        if(float.IsNaN(hold.Grip.GripGoal) && MathF.Abs(hold.Grip.GripT - drag.Along) > 0.002f) hold.Grip.GripGoal = drag.Along;
     }
 
     /// <summary>Dragging by the tail agreed with this pair: yours on their tail and they said yes - or theirs on yours, and

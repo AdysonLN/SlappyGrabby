@@ -236,10 +236,7 @@ internal sealed class Headless {
             own.SetValue(made, Own(Convert.ToUInt16(Given("Index") ?? 0), (nint)(Given("Address", "Clone") ?? (nint)0)));
             fields = fields.Where(f => f.Name is not ("Index" or "Address" or "Clone")).ToArray();
         }
-        foreach(var (name, value) in fields) {
-            var f = Field(of, name) ?? Known(of, $"<{name}>k__BackingField");
-            f.SetValue(made, Fit(value, f.FieldType));
-        }
+        foreach(var (name, value) in fields) Set(made, name, value);
         return made;
     }
 
@@ -303,7 +300,31 @@ internal sealed class Headless {
         return copy ? view.GetMethod("Copy")!.Invoke(null, [pose, stance])! : view.GetMethod("op_Implicit")!.Invoke(null, [pose])!;
     }
 
-    public static void Set(object of, string field, object? value) { var f = Known(of.GetType(), field); f.SetValue(of, Fit(value, f.FieldType)); }
+    // The cases keep the same names across builds. A hold used to keep these fields itself.
+    private static FieldInfo? HandPart(Type type, string name) {
+        if(type.Name != "HandHold" || Field(type, name) != null) return null;
+        foreach(var part in new[] { "Spot", "Grip" })
+            if(Field(type, part) is { } at && Field(at.FieldType, name) != null) return at;
+        return null;
+    }
+
+    public static bool HasHandField(string name) {
+        var type = Kind("HandHold")!;
+        return Field(type, name) != null || HandPart(type, name) != null;
+    }
+
+    public static object? HandValue(object hold, string name) {
+        var on = HandPart(hold.GetType(), name)?.GetValue(hold) ?? hold;
+        return Known(on.GetType(), name).GetValue(on);
+    }
+
+    public static void Set(object of, string field, object? value) {
+        var part = HandPart(of.GetType(), field);
+        var on = part?.GetValue(of) ?? of;
+        var f = Known(on.GetType(), field);
+        f.SetValue(on, Fit(value, f.FieldType));
+        part?.SetValue(of, on);   // (the part came out by value)
+    }
 
     /// <summary>One of its methods, named as a field is: "characterStatus.Pick", "ToySelf|ownToys.ToySelf".</summary>
     public object? Call(string method, params object?[] args) {

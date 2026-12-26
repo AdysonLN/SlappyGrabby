@@ -81,9 +81,9 @@ public sealed partial class Plugin {
             rootWorld = at + Vector3.Transform(root * scale, turn);
             endWorld = at + Vector3.Transform(end * scale, turn);
         }
-        hold.ShaftDirWorld = SafeNormal(endWorld - rootWorld, -upWorld);
+        hold.Grip.ShaftDirWorld = SafeNormal(endWorld - rootWorld, -upWorld);
         hold.SurfaceWorld = rootWorld + upWorld * PatWristUp * size + forwardWorld * PatWristForward * size;
-        hold.GripPointWorld = Vector3.Lerp(rootWorld, endWorld, 0.6f);
+        hold.Grip.GripPointWorld = Vector3.Lerp(rootWorld, endWorld, 0.6f);
         hold.OutwardWorld = forwardWorld;
         hold.UpWorld = upWorld;
     }
@@ -93,23 +93,23 @@ public sealed partial class Plugin {
     internal static void PatHandPose(HandHold hold, Vector3 wrist, Vector3 front, Vector3 up, Vector3 shoulder, float unit,
         out Vector3 palmAt, out Vector3 palmFace, out Vector3 fingers) {
         var size = Math.Clamp(hold.Size, 0.3f, 3f) * unit;
-        var hard = Math.Clamp(hold.StrokeAmount, 0.1f, 1f);
+        var hard = Math.Clamp(hold.Grip.StrokeAmount, 0.1f, 1f);
         up = SafeNormal(up - front * Vector3.Dot(up, front), Vector3.UnitY);
         var across = SafeNormal(Vector3.Cross(up, front), Vector3.UnitX);   // (turning round it: + swings the fingers toward the body)
-        var (angle, lift) = PatMotion(hold.StrokePhase, hard);
+        var (angle, lift) = PatMotion(hold.Grip.StrokePhase, hard);
         var side = Vector3.Dot(shoulder - wrist, across) >= 0 ? 1f : -1f;
         wrist += across * side * PatHandApart * size + up * PatCockLift * lift * size;
         // (its owner's offsets, metres: toward their left / up / out in front - sent to pairs with the hand)
-        wrist += (across * hold.StrokeNudge.X + up * hold.StrokeNudge.Y + front * hold.FingerHigh) * unit;
+        wrist += (across * hold.Grip.StrokeNudge.X + up * hold.Grip.StrokeNudge.Y + front * hold.Grip.FingerHigh) * unit;
         // the hand at rest, as its owner turned it: tilted and rolled at the wrist, and turned round them (round the
         // shaft's root, up their body) so it comes in more from their left or right
         var rad = MathF.PI / 180f;
-        var tilt = Quaternion.CreateFromAxisAngle(across, (PatRestAngle + hold.PatTurn.Y) * rad);
+        var tilt = Quaternion.CreateFromAxisAngle(across, (PatRestAngle + hold.Grip.PatTurn.Y) * rad);
         fingers = SafeNormal(Vector3.Transform(-up, tilt), -up);
         palmFace = SafeNormal(Vector3.Transform(-front, tilt), -front);
-        if(hold.PatTurn.Z != 0) palmFace = SafeNormal(Vector3.Transform(palmFace, Quaternion.CreateFromAxisAngle(fingers, hold.PatTurn.Z * rad)), palmFace);
-        if(hold.PatTurn.X != 0) {
-            var round = Quaternion.CreateFromAxisAngle(up, hold.PatTurn.X * rad);
+        if(hold.Grip.PatTurn.Z != 0) palmFace = SafeNormal(Vector3.Transform(palmFace, Quaternion.CreateFromAxisAngle(fingers, hold.Grip.PatTurn.Z * rad)), palmFace);
+        if(hold.Grip.PatTurn.X != 0) {
+            var round = Quaternion.CreateFromAxisAngle(up, hold.Grip.PatTurn.X * rad);
             var pivot = wrist - front * PatWristForward * size;
             wrist = pivot + Vector3.Transform(wrist - pivot, round);
             fingers = SafeNormal(Vector3.Transform(fingers, round), fingers);
@@ -128,10 +128,10 @@ public sealed partial class Plugin {
     /// moan.</summary>
     private void PatHit(nint from, nint on, HandHold hold) {
         if(!TargetFor(from, PenisZone, out var t)) return;
-        var hard = Math.Clamp(hold.StrokeAmount, 0.1f, 1f);
+        var hard = Math.Clamp(hold.Grip.StrokeAmount, 0.1f, 1f);
         // (the shaft and the balls: knocked by the tap itself - PatKicks, on their own bones; the springs' bend for an
         // erect shaft keeps it off the body, so it never went back)
-        var period = 60.0 / Math.Clamp(hold.StrokeSpeed, 10f, 240f);
+        var period = 60.0 / Math.Clamp(hold.Grip.StrokeSpeed, 10f, 240f);
         lock(patKicks) patKicks[from] = new PatKick(clock.Elapsed.TotalSeconds, period, 0.5f + 0.5f * hard);
         voices.Impact(from, on, 0.3f + 0.5f * hard, 0.3f);
     }

@@ -162,10 +162,10 @@ public sealed partial class Plugin {
         switch(mode) {
             case 0: {
                 // (the shaft's own sides, as the grip uses them - its left, its up)
-                if(hold.ShaftDirWorld.LengthSquared() < 1e-6f) return false;
-                var z = SafeNormal(Vector3.Transform(hold.ShaftDirWorld, Quaternion.Inverse(rootTurn)), Vector3.UnitZ);
+                if(hold.Grip.ShaftDirWorld.LengthSquared() < 1e-6f) return false;
+                var z = SafeNormal(Vector3.Transform(hold.Grip.ShaftDirWorld, Quaternion.Inverse(rootTurn)), Vector3.UnitZ);
                 handPoser.ShaftFrame(hold, rootTurn, z, out var x, out var y);
-                var size = MathF.Max(hold.ShaftScale, 0.3f);
+                var size = MathF.Max(hold.Grip.ShaftScale, 0.3f);
                 a = Vector3.Transform(x, rootTurn) * size;
                 b = Vector3.Transform(y, rootTurn) * size;
                 return true;

@@ -207,8 +207,8 @@ public sealed partial class Plugin {
             softHands.TryGetValue(hold, out var was);
             var gain = 0.03f * dt * FirmByStrokes;   // (just held: slowly)
             if(hold.Slap) { if(!was.Slapped) gain += 0.12f * FirmBySlaps; }
-            else if(was.GripT > 0f) gain += MathF.Min(MathF.Abs(hold.GripT - was.GripT), 0.2f) * 0.35f * FirmByStrokes;   // (a stroke - base to tip and back, ~0.8 along)
-            softHands[hold] = (hold.GripT, hold.Slap || was.Slapped);
+            else if(was.GripT > 0f) gain += MathF.Min(MathF.Abs(hold.Grip.GripT - was.GripT), 0.2f) * 0.35f * FirmByStrokes;   // (a stroke - base to tip and back, ~0.8 along)
+            softHands[hold] = (hold.Grip.GripT, hold.Slap || was.Slapped);
             touches[hold.Actor] = (touches.TryGetValue(hold.Actor, out var t) ? t : 0f) + gain;
         }
         foreach(var h in hands) Hand(h);
@@ -243,7 +243,7 @@ public sealed partial class Plugin {
                 if(kind is not (ZoneKind.Breasts or ZoneKind.Butt or ZoneKind.Balls)) return;
                 softHands.TryGetValue(hold, out var was);
                 if(!was.Slapped) {
-                    softHands[hold] = (hold.GripT, true);
+                    softHands[hold] = (hold.Grip.GripT, true);
                     if(hold.Actor != 0) aroused[hold.Actor] = (aroused.TryGetValue(hold.Actor, out var had) ? had : 0f) + ArouseSlap;
                     if(whose != 0 && whose != hold.Actor) aroused[whose] = (aroused.TryGetValue(whose, out var gave) ? gave : 0f) + ArouseSlapping;
                 }
@@ -443,14 +443,14 @@ public sealed partial class Plugin {
         if(total < 1e-4f) return;
         void Fit(HandHold? hold) {
             if(hold == null || hold.Actor != actor || hold.Finger || hold.Zone < 0 || hold.Zone >= ZoneDef.All.Length || ZoneDef.All[hold.Zone].Kind != ZoneKind.Penis) return;
-            if(!ShaftCurveAt(joints, hold.GripT, out var gripAt, out var gripDir)) return;
-            hold.GripPointWorld = gripAt;
-            hold.ShaftDirWorld = gripDir;
-            hold.ChainBase = joints[0];
-            hold.ChainTip = joints[^1];
-            hold.ShaftLength = total;
-            hold.RestDirWorld = SafeNormal(joints[^1] - joints[0], gripDir);
-            hold.HasChain = true;
+            if(!ShaftCurveAt(joints, hold.Grip.GripT, out var gripAt, out var gripDir)) return;
+            hold.Grip.GripPointWorld = gripAt;
+            hold.Grip.ShaftDirWorld = gripDir;
+            hold.Grip.ChainBase = joints[0];
+            hold.Grip.ChainTip = joints[^1];
+            hold.Grip.ShaftLength = total;
+            hold.Grip.RestDirWorld = SafeNormal(joints[^1] - joints[0], gripDir);
+            hold.Grip.HasChain = true;
         }
         foreach(var h in hands) Fit(h);
         foreach(var remote in remotes.Values) foreach(var h in remote.Hands) Fit(h);

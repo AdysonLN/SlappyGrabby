@@ -386,29 +386,29 @@ public sealed partial class Plugin {
                 first = false;
                 text.Append("{\"s\":").Append(hold.Side).Append(",\"to\":\"").Append(to).Append("\",\"z\":").Append(hold.Zone);
                 if(hold.SlapId != 0) text.Append(",\"sl\":").Append(hold.SlapId).Append(hold.SlapGroup ? ",\"sg\":1" : string.Empty);   // (a slap by hand)
-                if(hold.HasChain) text.Append(",\"g\":").Append(F(MathF.Round(hold.GripT * 50) / 50));
+                if(hold.Grip.HasChain) text.Append(",\"g\":").Append(F(MathF.Round(hold.Grip.GripT * 50) / 50));
                 if(ZoneDef.All[hold.Zone].Kind == ZoneKind.Hair) text.Append(HairHoldState(hold));
                 // (the tail: where along it and where the hand has it, as you see it - their screen bends it there too. Dragging
                 // them by it - TailDrag.cs: said so; an older client takes it as a plain hold)
-                if(ZoneDef.All[hold.Zone].Kind == ZoneKind.Tail && !hold.HasChain) {
-                    text.Append(",\"g\":").Append(F(MathF.Round(hold.GripT * 50) / 50)).Append(LooseSpotState(hold));
+                if(ZoneDef.All[hold.Zone].Kind == ZoneKind.Tail && !hold.Grip.HasChain) {
+                    text.Append(",\"g\":").Append(F(MathF.Round(hold.Grip.GripT * 50) / 50)).Append(LooseSpotState(hold));
                     if(hold.TailDrag) text.Append(",\"td\":1");
                 }
-                if(hold.GripFrom != 0) text.Append(",\"gf\":").Append(hold.GripFrom);
+                if(hold.Grip.GripFrom != 0) text.Append(",\"gf\":").Append(hold.Grip.GripFrom);
                 if(hold.Stroking) {
                     text.Append(",\"st\":1,\"gl\":").Append(F(Math.Clamp(config.PenisGripTilt, 0f, 60f)));
                     // (the stroke itself - its speed, its length, where in it the hand is: each screen runs it from these)
-                    text.Append(",\"sp\":").Append(F(MathF.Round(hold.StrokeSpeed))).Append(",\"sa\":").Append(F(MathF.Round(hold.StrokeAmount * 100) / 100))
-                        .Append(",\"ph\":").Append(F(MathF.Round((float)(hold.StrokePhase - Math.Floor(hold.StrokePhase / (Math.PI * 2)) * Math.PI * 2) * 20) / 20));
+                    text.Append(",\"sp\":").Append(F(MathF.Round(hold.Grip.StrokeSpeed))).Append(",\"sa\":").Append(F(MathF.Round(hold.Grip.StrokeAmount * 100) / 100))
+                        .Append(",\"ph\":").Append(F(MathF.Round((float)(hold.Grip.StrokePhase - Math.Floor(hold.Grip.StrokePhase / (Math.PI * 2)) * Math.PI * 2) * 20) / 20));
                     if(hold.Finger) text.Append(",\"fg\":1");
-                    if(hold.Finger && hold.FingerWhich == 1) text.Append(",\"fa\":1");   // (the butthole - older versions: her pussy)   // (fingering her, not stroking: her pussy's spot)
+                    if(hold.Finger && hold.Grip.FingerWhich == 1) text.Append(",\"fa\":1");   // (the butthole - older versions: her pussy)   // (fingering her, not stroking: her pussy's spot)
                 }
-                if(hold.ThumbToBase) text.Append(",\"gb\":1");
-                if(hold.StrokeThick != 0) text.Append(",\"gk\":").Append(F(hold.StrokeThick));
-                if(hold.StrokeNudge != Vector2.Zero) text.Append(",\"gn\":[").Append(F(hold.StrokeNudge.X)).Append(',').Append(F(hold.StrokeNudge.Y)).Append(']');
-                if(hold.FingerHigh != 0) text.Append(",\"gh\":").Append(F(hold.FingerHigh));
-                if(hold.Stroking && hold.PatMode != 0) text.Append(",\"pk\":").Append(hold.PatMode);
-                if(hold.PatTurn != Vector3.Zero) text.Append(",\"pt\":[").Append(F(MathF.Round(hold.PatTurn.X))).Append(',').Append(F(MathF.Round(hold.PatTurn.Y))).Append(',').Append(F(MathF.Round(hold.PatTurn.Z))).Append(']');
+                if(hold.Grip.ThumbToBase) text.Append(",\"gb\":1");
+                if(hold.Grip.StrokeThick != 0) text.Append(",\"gk\":").Append(F(hold.Grip.StrokeThick));
+                if(hold.Grip.StrokeNudge != Vector2.Zero) text.Append(",\"gn\":[").Append(F(hold.Grip.StrokeNudge.X)).Append(',').Append(F(hold.Grip.StrokeNudge.Y)).Append(']');
+                if(hold.Grip.FingerHigh != 0) text.Append(",\"gh\":").Append(F(hold.Grip.FingerHigh));
+                if(hold.Stroking && hold.Grip.PatMode != 0) text.Append(",\"pk\":").Append(hold.Grip.PatMode);
+                if(hold.Grip.PatTurn != Vector3.Zero) text.Append(",\"pt\":[").Append(F(MathF.Round(hold.Grip.PatTurn.X))).Append(',').Append(F(MathF.Round(hold.Grip.PatTurn.Y))).Append(',').Append(F(MathF.Round(hold.Grip.PatTurn.Z))).Append(']');
                 if(hold.Spot.ClickedVertex >= 0 && hold.Spot.ClickedCloud is { } cloud && hold.Spot.ClickedVertex < cloud.Vertices.Count) {
                     var rest = cloud.Vertices[hold.Spot.ClickedVertex].Rest;
                     text.Append(",\"c\":[").Append(F(rest.X)).Append(',').Append(F(rest.Y)).Append(',').Append(F(rest.Z)).Append(']');
@@ -478,7 +478,7 @@ public sealed partial class Plugin {
     /// <summary>A hand on a lock of hair: how far along it ("g"), which lock ("hb": its tip bone) and where the held spot
     /// is as you see it ("hd": LooseSpotState) - their screen bends that lock there too.</summary>
     private string HairHoldState(HandHold hold) {
-        var text = new StringBuilder(",\"g\":").Append(F(MathF.Round(hold.GripT * 50) / 50));
+        var text = new StringBuilder(",\"g\":").Append(F(MathF.Round(hold.Grip.GripT * 50) / 50));
         // (the hand's own lock - out of reach for now too; else the one being pulled)
         var hairLock = hold.HairLock ?? (hairPicked.TryGetValue(hold.Actor, out var pulled) ? pulled : null);
         if(hairLock != null && hairLock.Length <= 64 && hairLock.All(ch => char.IsAsciiLetterOrDigit(ch) || ch == '_'))
@@ -492,7 +492,7 @@ public sealed partial class Plugin {
     private string LooseSpotState(HandHold hold) {
         if(!hold.Loose || !Root(hold.Actor, out var at, out var turn, out var scale) || !LooseBase(hold.Actor, hold.Zone, out var baseAt, out var baseTurn))
             return string.Empty;
-        var model = Vector3.Transform(hold.GripPointWorld - at, Quaternion.Inverse(turn)) / scale;
+        var model = Vector3.Transform(hold.Grip.GripPointWorld - at, Quaternion.Inverse(turn)) / scale;
         // (to 5 mm: a hand resting on it sends nothing new)
         var spot = Vector3.Transform(model - baseAt, Quaternion.Inverse(baseTurn));
         spot = new Vector3(MathF.Round(spot.X / 0.005f), MathF.Round(spot.Y / 0.005f), MathF.Round(spot.Z / 0.005f)) * 0.005f;
@@ -892,7 +892,7 @@ public sealed partial class Plugin {
                     ReleaseRemoteHold(hold);
                     continue;
                 }
-                if(hold == null || hold.Actor != target || hold.Zone != w.Zone || hold.Finger != w.Finger || (hold.FingerWhich == 1) != w.FingerAnal || newSlap) {
+                if(hold == null || hold.Actor != target || hold.Zone != w.Zone || hold.Finger != w.Finger || (hold.Grip.FingerWhich == 1) != w.FingerAnal || newSlap) {
                     // a new hold (or moved to another part, or from stroking to fingering): like yours start
                     ReleaseRemoteHold(hold);
                     // (a lock of hair: the one they took - not here by that name: the one nearest where they hold it)
@@ -925,28 +925,28 @@ public sealed partial class Plugin {
                     }
                     if(w.Finger) {
                         hold.Finger = true;
-                        hold.FingerWhich = w.FingerAnal ? 1 : 0;
-                        hold.FingerHole = DpsHoleFor(target, hold.FingerWhich);
+                        hold.Grip.FingerWhich = w.FingerAnal ? 1 : 0;
+                        hold.Grip.FingerHole = DpsHoleFor(target, hold.Grip.FingerWhich);
                         RefreshHold(hold);
                     }
                     remote.Hands.Take(side, hold);
                     StartGrip(hold, t.Centre);
                     if(config.SnapToSkin) RequestSkin(remote.Owner);   // their hands' own skin
                     if(w.Arm != null) RequestSkin(target);
-                    if(!float.IsNaN(w.Grip)) hold.GripT = Math.Clamp(w.Grip, HandPoser.GripMin, HandPoser.GripMax);
+                    if(!float.IsNaN(w.Grip)) hold.Grip.GripT = Math.Clamp(w.Grip, HandPoser.GripMin, HandPoser.GripMax);
                 } else if(!float.IsNaN(w.Speed)) {
                     // (a stroke: run here - its spot not glided after; where in the stroke theirs is: made up to gently)
-                    hold.StrokeSpeed = w.Speed;
-                    hold.StrokeAmount = w.Amount;
-                    if(!hold.StrokeRunHere) { hold.StrokePhase = w.Phase; hold.StrokePhaseFix = 0; hold.StrokeRunHere = true; }
+                    hold.Grip.StrokeSpeed = w.Speed;
+                    hold.Grip.StrokeAmount = w.Amount;
+                    if(!hold.Grip.StrokeRunHere) { hold.Grip.StrokePhase = w.Phase; hold.Grip.StrokePhaseFix = 0; hold.Grip.StrokeRunHere = true; }
                     else {
-                        var off = w.Phase - hold.StrokePhase;
+                        var off = w.Phase - hold.Grip.StrokePhase;
                         off -= Math.Round(off / (Math.PI * 2)) * Math.PI * 2;
-                        hold.StrokePhaseFix = off;
+                        hold.Grip.StrokePhaseFix = off;
                     }
-                    hold.GripGoal = float.NaN;
-                } else if(!float.IsNaN(w.Grip) && MathF.Abs(w.Grip - hold.GripT) > 0.001f) {
-                    hold.GripGoal = Math.Clamp(w.Grip, HandPoser.GripMin, HandPoser.GripMax);   // glides there (see RefreshHands)
+                    hold.Grip.GripGoal = float.NaN;
+                } else if(!float.IsNaN(w.Grip) && MathF.Abs(w.Grip - hold.Grip.GripT) > 0.001f) {
+                    hold.Grip.GripGoal = Math.Clamp(w.Grip, HandPoser.GripMin, HandPoser.GripMax);   // glides there (see RefreshHands)
                 }
                 if(!ToldArm.Same(hold.Told, w.Arm)) {
                     if(w.Arm == null && config.SnapToSkin) RequestSurface(target);
@@ -959,15 +959,15 @@ public sealed partial class Plugin {
                 hold.Wheel = w.Wheel;
                 if(float.IsNaN(hold.ElbowGoal)) hold.ElbowTwist = w.Elbow;   // (a new hold: there at once; after, on its way - told 10 times a second)
                 hold.ElbowGoal = w.Elbow;
-                hold.GripFrom = w.GripFrom;
-                hold.StrokeNudge = w.Nudge;
-                hold.FingerHigh = w.FingerHigh;
-                hold.PatTurn = w.PatTurn;
-                hold.PatMode = w.PatMode;
-                hold.StrokeThick = w.Thick;
-                hold.ThumbToBase = w.ThumbToBase;
+                hold.Grip.GripFrom = w.GripFrom;
+                hold.Grip.StrokeNudge = w.Nudge;
+                hold.Grip.FingerHigh = w.FingerHigh;
+                hold.Grip.PatTurn = w.PatTurn;
+                hold.Grip.PatMode = w.PatMode;
+                hold.Grip.StrokeThick = w.Thick;
+                hold.Grip.ThumbToBase = w.ThumbToBase;
                 if(w.Stroking) hold.Stroking = true;   // (stroking on their screen: stroking here too - not left to whether this DPS is known here)
-                hold.GripTilt = w.Tilt;
+                hold.Grip.GripTilt = w.Tilt;
                 // (a lock of hair: their hand gone over to another lock - that one's pulled now, unless another hand has this one)
                 if(ZoneDef.All[w.Zone].Kind == ZoneKind.Hair && w.HairLock.Length > 0 && PickHair(target, w.HairLock, hold)) hold.HairLock = w.HairLock;
                 // the clicked spot: the nearest skin point of that part here (their skin and ours are the same models)
@@ -1025,7 +1025,7 @@ public sealed partial class Plugin {
                     spring.OffsetTarget = w.PullOffset;
                     spring.TurnTarget = w.PullTurn;
                     spring.BulgeTarget = w.PullBulge;
-                    if(spotHere) looseDrag[partKey] = (hold.GripT, heldAt, true);
+                    if(spotHere) looseDrag[partKey] = (hold.Grip.GripT, heldAt, true);
                 }
             }
         }

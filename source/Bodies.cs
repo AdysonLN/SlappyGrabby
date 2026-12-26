@@ -146,9 +146,9 @@ public sealed partial class Plugin {
             if(TryStart(body, pose, chain0[0], out var baseAt) && TryStart(body, pose, chain0[^1], out var tipAt)) {
                 var length = Vector3.Distance(baseAt, tipAt);
                 var dir = SafeNormal(tipAt - baseAt, Vector3.UnitZ);
-                var bend = Vector3.Transform(grip.BendWorld, Quaternion.Inverse(rootTurn)) / rootScale;
+                var bend = Vector3.Transform(grip.Grip.BendWorld, Quaternion.Inverse(rootTurn)) / rootScale;
                 // (measured from at least a third of the way out: near the base a small pull would swing it wildly)
-                var restPoint = dir * length * MathF.Max(grip.GripT, 0.35f);
+                var restPoint = dir * length * MathF.Max(grip.Grip.GripT, 0.35f);
                 var turn = FromTo(restPoint, restPoint + bend);
                 var angle = 2 * MathF.Acos(Math.Clamp(turn.W, -1, 1));
                 var axisPart = new Vector3(turn.X, turn.Y, turn.Z);
@@ -156,18 +156,18 @@ public sealed partial class Plugin {
                 var up = SafeNormal(Vector3.Transform(grip.UpWorld, Quaternion.Inverse(rootTurn)), Vector3.UnitY);
                 GrabRules.ClampBend(ref gripBend, dir, up);
                 gripBend *= SmoothStep(grip.Weight);
-                gripLinks = grip.GripT * chain0.Length;
+                gripLinks = grip.Grip.GripT * chain0.Length;
                 chain0Length = chain0.Length;
                 gripChain = chain0;
                 // the shaft's own scale where the hand is (Customize+ and the like), times the body's
-                var gripBone = BoneIndex(body, pose, chain0[Math.Clamp((int)(grip.GripT * chain0.Length), 0, chain0.Length - 1)]);
+                var gripBone = BoneIndex(body, pose, chain0[Math.Clamp((int)(grip.Grip.GripT * chain0.Length), 0, chain0.Length - 1)]);
                 var boneScale = 1f;
                 if(gripBone >= 0) {
                     var gb = BoneAt(pose, gripBone, hkaPose.PropagateOrNot.DontPropagate);
                     if(gb != null) boneScale = (gb->Scale.X + gb->Scale.Y + gb->Scale.Z) / 3;
                 }
-                grip.ShaftScale = Math.Clamp(boneScale, 0.2f, 5f) * rootScale.Y;
-                grip.RestDirWorld = Vector3.Normalize(Vector3.Transform(dir, rootTurn));
+                grip.Grip.ShaftScale = Math.Clamp(boneScale, 0.2f, 5f) * rootScale.Y;
+                grip.Grip.RestDirWorld = Vector3.Normalize(Vector3.Transform(dir, rootTurn));
             }
         }
         // (ears, tail: only the first chain this skeleton has - the others are other races' bones, or a second chain
@@ -199,7 +199,7 @@ public sealed partial class Plugin {
             {
                 // the shaft moves by its own springs (pulled by the drag); the hand follows it. In a hand: up to the hand
                 // it's held still (no wobble there), past it the rest still wobbles
-                var heldLinks = grip != null && ReferenceEquals(names, gripChain ?? chains[0]) && !grip.Stroking ? Math.Clamp((int)MathF.Ceiling(grip.GripT * names.Length), 0, names.Length) : 0;
+                var heldLinks = grip != null && ReferenceEquals(names, gripChain ?? chains[0]) && !grip.Stroking ? Math.Clamp((int)MathF.Ceiling(grip.Grip.GripT * names.Length), 0, names.Length) : 0;
                 for(var i = 0; i < springs.Length; i++) {
                     var link = springs[i];
                     link.TurnTarget = driver.Turn * share;
@@ -233,7 +233,7 @@ public sealed partial class Plugin {
             }
             // (the grip point comes from the drawn pose - see GripFromPose - so the hand follows the shaft as shown)
         }
-        if(grip != null) grip.LastBend = gripBend;
+        if(grip != null) grip.Grip.LastBend = gripBend;
         return moving;
     }
 

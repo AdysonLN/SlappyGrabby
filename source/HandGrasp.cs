@@ -92,10 +92,10 @@ internal sealed partial class Arms {
             var state = ArmState.None;
             var asked = false;
             if(fingering) {
-                if(asked = MeasuredGraspOpening(hold.Actor, hold.FingerWhich, rootAt, rootTurn, out var opening))
+                if(asked = MeasuredGraspOpening(hold.Actor, hold.Grip.FingerWhich, rootAt, rootTurn, out var opening))
                     state = mine.Grasp.Finger(frame, opening, depth, deepest, GraspFingers, scene.Surface, left[..own], dt);
-            } else if(asked = MeasuredShaftTube(hold.Actor, mine.Tube, rootAt, rootTurn, fit, hold.StrokeThick, hold.GripPointWorld, out var share))
-                state = mine.Grasp.Tube(frame, mine.Tube, share, !hold.ThumbToBase, scene.Surface, left[..own], left[own..], dt);
+            } else if(asked = MeasuredShaftTube(hold.Actor, mine.Tube, rootAt, rootTurn, fit, hold.Grip.StrokeThick, hold.Grip.GripPointWorld, out var share))
+                state = mine.Grasp.Tube(frame, mine.Tube, share, !hold.Grip.ThumbToBase, scene.Surface, left[..own], left[own..], dt);
             // (not measured this frame: the held arm stays as it was)
             if(!asked && mine.Pose == null) return GraspWaits(hold, side, pose, tree, blendFrom, dt, fingering ? "her opening isn't measured" : "the shaft isn't measured", false);
             if(asked) {
@@ -158,11 +158,11 @@ internal sealed partial class Arms {
 
     /// <summary>A fingering hand as held: how deep the middle finger is - the strokes, the moans and her opening go by it.</summary>
     private void GraspFingerNote(HandHold hold, float along, float depth, bool held) {
-        hold.FingerDepth = MathF.Max(along, 0f);
-        hold.FingerOff = held ? MathF.Abs(along - depth) : float.MaxValue;
-        hold.FingerIn = held && !hold.Away && !hold.Releasing && hold.Weight >= 0.9f && hold.FingerOff <= FingerInWithin;
-        hold.FingerInFrame = renderFrame;
-        if(hold.FingerIn) hold.FingerInAt = clock.Elapsed.TotalSeconds;
+        hold.Grip.FingerDepth = MathF.Max(along, 0f);
+        hold.Grip.FingerOff = held ? MathF.Abs(along - depth) : float.MaxValue;
+        hold.Grip.FingerIn = held && !hold.Away && !hold.Releasing && hold.Weight >= 0.9f && hold.Grip.FingerOff <= FingerInWithin;
+        hold.Grip.FingerInFrame = renderFrame;
+        if(hold.Grip.FingerIn) hold.Grip.FingerInAt = clock.Elapsed.TotalSeconds;
     }
 
     /// <summary>
@@ -195,8 +195,8 @@ internal sealed partial class Arms {
             var before = arm.Arm ?? default;
             SolvedArm here = default;
             if(fingering) {
-                if(MeasuredGraspOpening(hold.Actor, hold.FingerWhich, rootAt, rootTurn, out var opening)) here = ArmGrasp.Build(rig, frame, opening, depth, deepest, value, before, dt);
-            } else if(MeasuredShaftTube(hold.Actor, arm.Tube, rootAt, rootTurn, fit, hold.StrokeThick, hold.GripPointWorld, out var share))
+                if(MeasuredGraspOpening(hold.Actor, hold.Grip.FingerWhich, rootAt, rootTurn, out var opening)) here = ArmGrasp.Build(rig, frame, opening, depth, deepest, value, before, dt);
+            } else if(MeasuredShaftTube(hold.Actor, arm.Tube, rootAt, rootTurn, fit, hold.Grip.StrokeThick, hold.Grip.GripPointWorld, out var share))
                 here = ArmGrasp.Build(rig, frame, arm.Tube, share, value, before, dt);
             // (they stand or are built otherwise here: an arm past what may be kept isn't shown - taken again only well inside it)
             arm.Off = !here.Reaches || !(ArmLimits.Keep(here.Angles).Most < (arm.Off ? 1.2f : 1.35f));

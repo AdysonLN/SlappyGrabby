@@ -32,7 +32,7 @@ internal static class VoiceCases {
         internal static bool Waiting => (bool)h.Get("tally.Waiting")!;
         internal static float Wet(nint on, int which) => ((IDictionary)h.Get("dpsSounds.holeWet")!)[(on, which)] is ITuple wet ? (float)wet[0]! : 0;
         private static nint Actor(object hold) => (nint)Headless.Field(hold.GetType(), "Actor")!.GetValue(hold)!;
-        private static float Grip(object hold) => (float)Headless.Field(hold.GetType(), "GripT")!.GetValue(hold)!;
+        private static float Grip(object hold) => (float)Headless.HandValue(hold, "GripT")!;
     }
 
     private static ICollection Queue(string field) => (ICollection)Headless.Field(h.Get("soundPlayer")!.GetType(), field)!.GetValue(h.Get("soundPlayer"))!;

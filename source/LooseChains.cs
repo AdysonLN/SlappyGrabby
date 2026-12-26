@@ -182,20 +182,20 @@ public sealed partial class Plugin {
         var zone = ZoneDef.All[hold.Zone];
         using var lent = Spare.List(out List<Vector3> line);
         if(!LooseChain(hold.Actor, zone, out var pose, out var links, out var names) || !ChainLineShown(hold.Actor, pose, links, zone.Kind, line) ||
-            !AlongLine(line, hold.GripT, out var at, out var dir, out var total) || !Root(hold.Actor, out var rootAt, out var rootTurn, out var rootScale)) {
+            !AlongLine(line, hold.Grip.GripT, out var at, out var dir, out var total) || !Root(hold.Actor, out var rootAt, out var rootTurn, out var rootScale)) {
             if((DateTime.UtcNow - hold.LooseAt).TotalSeconds > 0.5) hold.Loose = false;
             return;
         }
         // (the tail: the middle of its skin there, off the bones' line, and how thick it is - TailFit.cs)
         hold.TailFitRadius = float.NaN;
         // (a measured ear: its middle too - but it's flat and folds in the hand, so as thick as it's set)
-        if(zone.Kind is ZoneKind.Tail or ZoneKind.Ears && TailFitNow(hold.Actor, pose, links, names, hold.GripT, out var fitOffset, out var fitRadius)) {
+        if(zone.Kind is ZoneKind.Tail or ZoneKind.Ears && TailFitNow(hold.Actor, pose, links, names, hold.Grip.GripT, out var fitOffset, out var fitRadius)) {
             at += fitOffset;
             if(zone.Kind == ZoneKind.Tail) hold.TailFitRadius = fitRadius * rootScale.Y;
         }
-        hold.GripPointWorld = rootAt + Vector3.Transform(at * rootScale, rootTurn);
-        hold.ShaftDirWorld = SafeNormal(Vector3.Transform(dir, rootTurn), Vector3.UnitY);
-        hold.ShaftLength = total * rootScale.Y;
+        hold.Grip.GripPointWorld = rootAt + Vector3.Transform(at * rootScale, rootTurn);
+        hold.Grip.ShaftDirWorld = SafeNormal(Vector3.Transform(dir, rootTurn), Vector3.UnitY);
+        hold.Grip.ShaftLength = total * rootScale.Y;
         hold.Loose = true;
         hold.LooseAt = DateTime.UtcNow;
     }
@@ -350,7 +350,7 @@ public sealed partial class Plugin {
                 comfortable = (Vector3.Distance(shoulder, elbow) + Vector3.Distance(elbow, wrist)) * mScale.Y * 0.8f / MathF.Max(tScale.Y, 0.01f);
             }
         }
-        var along = dragged ? drag.Along : hold!.GripT;
+        var along = dragged ? drag.Along : hold!.Grip.GripT;
         // its line unbent (as the game posed it)
         using var lent = Spare.List(out List<Vector3> line);
         foreach(var link in links) line.Add(ToVector(starts[link].Translation));
@@ -408,7 +408,7 @@ public sealed partial class Plugin {
         line.Add(line[^1] + (line[^1] - line[^2]) * 0.6f);
         var total = 0f;
         for(var i = 1; i < line.Count; i++) total += Vector3.Distance(line[i - 1], line[i]);
-        var spot = total * hold.GripT;
+        var spot = total * hold.Grip.GripT;
         var run = 0f;
         upTo = 0;
         for(var i = 1; i < line.Count; i++) {

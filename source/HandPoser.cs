@@ -290,8 +290,8 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, Arms arm
             hold.Spot.SlideTo = -1;
         }
         // (the penis slapped: the hand flat on its side, fingers on along the shaft toward the tip - not stood up across it)
-        if(hold.Slap && def.Kind == ZoneKind.Penis && hold.HasChain) {
-            var shaftMine = SafeNormal(Vector3.Transform(hold.ShaftDirWorld, Quaternion.Inverse(rootTurn)), solve.FingerWay);
+        if(hold.Slap && def.Kind == ZoneKind.Penis && hold.Grip.HasChain) {
+            var shaftMine = SafeNormal(Vector3.Transform(hold.Grip.ShaftDirWorld, Quaternion.Inverse(rootTurn)), solve.FingerWay);
             // (whichever way along it carries on from your arm: reaching from in front of it, toward its base - from
             // behind / beside, toward the tip - never bent back at the wrist)
             if(Vector3.Dot(shaftMine, solve.PalmTarget - solve.Shoulder) < 0) shaftMine = -shaftMine;
@@ -569,7 +569,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, Arms arm
             hold.HasWantedHand = false;
             // (what's eased from frame to frame starts afresh: eased on from no number, it stayed none for good)
             hold.SmoothFace = hold.SmoothFingers = hold.Spot.FacingFrom = hold.Spot.SpotLag = hold.Spot.SpotLagSpeed = Vector3.Zero;
-            (hold.Spot.SeatLift, hold.Spot.SeatSlope, hold.GripAroundKnown) = (0, Vector2.Zero, false);
+            (hold.Spot.SeatLift, hold.Spot.SeatSlope, hold.Grip.GripAroundKnown) = (0, Vector2.Zero, false);
             if(!preview && hold.Releasing && hold.Weight <= 0) {
                 hands.Drop(side);
                 if(hold.Zone == HairZone) old.ForgetHairIfFree(hold.Actor);
@@ -602,20 +602,20 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, Arms arm
                 if(solve.HerPose != null && Read(pose, BoneIndex(body, pose, Sided.Bone("j_te_", s)), out var wristPosed, out var handPosed) && Root(hold.Actor, out var hipsRootAt, out var hipsRootTurn, out var hipsRootScale) &&
                    Read(solve.HerPose, BoneIndex(HandBody(hold.Actor), solve.HerPose, "j_kosi"), out var hipsModel, out var hipsModelTurn)) {
                     var hipsBack = Quaternion.Inverse(Quaternion.Normalize(hipsRootTurn * hipsModelTurn));
-                    hold.FollowLocal = Vector3.Transform(set.ToWorld(wristPosed) - (hipsRootAt + Vector3.Transform(hipsModel * hipsRootScale, hipsRootTurn)), hipsBack);
-                    hold.FollowRel = Quaternion.Normalize(hipsBack * Quaternion.Normalize(rootTurn * handPosed));
-                    hold.FollowFrame = renderFrame;
+                    hold.Grip.FollowLocal = Vector3.Transform(set.ToWorld(wristPosed) - (hipsRootAt + Vector3.Transform(hipsModel * hipsRootScale, hipsRootTurn)), hipsBack);
+                    hold.Grip.FollowRel = Quaternion.Normalize(hipsBack * Quaternion.Normalize(rootTurn * handPosed));
+                    hold.Grip.FollowFrame = renderFrame;
                 }
                 // the middle fingertip as posed (and drawn): on her or not - her opening and the strokes go by it, not by
                 // where it was wanted (out of reach - the arm straight - it isn't on her: nothing happens)
                 if(FingerTip(body, pose, side, out var tipNow)) {
                     var tipDrawn = Vector3.Transform(tipNow, solve.HandDelta);
-                    hold.FingerDepth = solve.FingerDepth;
-                    hold.FingerOff = Vector3.Distance(tipDrawn, solve.FingerTipWanted) * rootScale.Y;
+                    hold.Grip.FingerDepth = solve.FingerDepth;
+                    hold.Grip.FingerOff = Vector3.Distance(tipDrawn, solve.FingerTipWanted) * rootScale.Y;
                     // (still reaching in, or off for now: what's drawn is blended back toward the arm as it was - not there yet)
-                    hold.FingerIn = !hold.Away && hold.Weight >= 0.9f && hold.FingerOff <= FingerInWithin;
-                    hold.FingerInFrame = renderFrame;
-                    if(hold.FingerIn) hold.FingerInAt = clock.Elapsed.TotalSeconds;
+                    hold.Grip.FingerIn = !hold.Away && hold.Weight >= 0.9f && hold.Grip.FingerOff <= FingerInWithin;
+                    hold.Grip.FingerInFrame = renderFrame;
+                    if(hold.Grip.FingerIn) hold.Grip.FingerInAt = clock.Elapsed.TotalSeconds;
                 }
             }
             else if(hold.Pat) ExactHand(body, pose, side, side == 0 ? PatShapeLeft : PatShapeRight, touched);   // (tapping: the example's flat hand)
@@ -715,7 +715,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, Arms arm
             // (fingering: where the wrist is against her hips taken again - as set now, Customize+'s turns undone. Taken
             // before that, putting the hand back on her hips later undid the undoing: the hand drawn a clavicle's
             // stretch off - and past 30 cm left as it was, so it flicked between the two)
-            if(hold.Finger && hold.FollowFrame == renderFrame) old.FingerFollowNote(hold, body, pose.Live, side, rootAt, rootTurn, rootScale);
+            if(hold.Finger && hold.Grip.FollowFrame == renderFrame) old.FingerFollowNote(hold, body, pose.Live, side, rootAt, rootTurn, rootScale);
         }
         if(solve.StrokeChain >= 0 && !hold.Releasing && !hold.Away && w > .01f && !testToy.Held(hold.Actor) &&
            Read(pose, hand, out var wristAt, out var wristTurn))

@@ -273,14 +273,14 @@ internal sealed unsafe partial class HandPoser {
         for(var side = 0; side < 2 && on; side++) {
             var hold = hands[side];
             // (out of reach for now still counts: unbending then would only keep it out of reach)
-            if(hold == null || !hold.Finger || hold.Releasing || hold.FingerReachFrame < renderFrame - 2 || hold.FingerReachWorld == Vector3.Zero) continue;
+            if(hold == null || !hold.Finger || hold.Releasing || hold.Grip.FingerReachFrame < renderFrame - 2 || hold.Grip.FingerReachWorld == Vector3.Zero) continue;
             // (their own butthole: behind them - bending forward only takes the shoulder off it; leant a little instead, below)
-            if(hold.Actor == actor && hold.FingerWhich == 1) { reaching = true; ownBehind = true; continue; }
+            if(hold.Actor == actor && hold.Grip.FingerWhich == 1) { reaching = true; ownBehind = true; continue; }
             if(hold.Actor == actor) ownFront = true;
             var s = SideName[side];
             if(!Read(pose, BoneIndex(body, pose, Sided.Bone("j_ude_a_", s)), out var shoulder, out _) || !Read(pose, BoneIndex(body, pose, Sided.Bone("j_ude_b_", s)), out var elbow, out _) ||
                !Read(pose, BoneIndex(body, pose, Sided.Bone("j_te_", s)), out var wrist, out _) || !Read(pose, BoneIndex(body, pose, Sided.Bone("j_naka_a_", s)), out var knuckle, out _)) continue;
-            var target = Vector3.Transform(hold.FingerReachWorld - rootAt, Quaternion.Inverse(rootTurn)) / rootScale;
+            var target = Vector3.Transform(hold.Grip.FingerReachWorld - rootAt, Quaternion.Inverse(rootTurn)) / rootScale;
             if(!float.IsFinite(target.X) || !float.IsFinite(target.Y) || !float.IsFinite(target.Z)) continue;
             reaching = true;
             var arm = Vector3.Distance(shoulder, elbow) + Vector3.Distance(elbow, wrist) + Vector3.Distance(wrist, knuckle);

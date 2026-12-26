@@ -949,7 +949,7 @@ public sealed partial class Plugin {
                 var zone = ZoneDef.All[h.Zone];
                 var who = plugin.NameOf(h.Actor);
                 // (fingering: her vagina - there's no penis there - or her butthole)
-                var part = h.Finger ? (h.FingerWhich == 1 ? "butthole" : "vagina") : zone.Name.ToLowerInvariant();
+                var part = h.Finger ? (h.Grip.FingerWhich == 1 ? "butthole" : "vagina") : zone.Name.ToLowerInvariant();
                 var what = h.Leash ? $"on {who}'s leash" : zone.Kind == ZoneKind.Hand ? $"holding {who}'s hand" : $"on {who}'s {part}";
                 if(NowRow(zone.Kind == ZoneKind.Hand ? FontAwesomeIcon.HandHoldingHeart : FontAwesomeIcon.HandPaper, h.Side == 0 ? "Left hand" : "Right hand", what, null, $"hand{h.Side}"))
                     plugin.EndHandFromUi(h.Side);
@@ -1408,7 +1408,7 @@ public sealed partial class Plugin {
                     if(DpsHand(which)) {
                         var hand = which - DpsLeftHand;
                         var speed = on == me.Address ? (config.HandStrokes is { Length: 2 } strokes ? strokes[hand].Speed : 0f)
-                            : plugin.RemoteFor(on)?.Hands[hand] is { Stroking: true } held ? held.StrokeSpeed : 0f;
+                            : plugin.RemoteFor(on)?.Hands[hand] is { Stroking: true } held ? held.Grip.StrokeSpeed : 0f;
                         // (fingering her, not stroking: said so)
                         rows.Add((who, giving ? Amber : DpsPink, which, sw, fingers ? (speed > 0 ? $"fingering {speed:0} / min" : "fingering") : speed > 0 ? $"{speed:0} / min" : "stroking", null, () => plugin.DpsEnd(f, o, w),
                             plugin.RateSlides(on, hand) ? (on, hand) : null, fingers ? "fingering " : string.Empty));

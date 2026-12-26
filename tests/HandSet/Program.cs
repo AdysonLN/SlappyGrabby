@@ -448,7 +448,7 @@ internal static unsafe class Program {
             Bones(said, frame);
             for(var i = 0; i < 2; i++) {
                 if(set.GetValue(i) is not { } hold) { said.Add($"{frame}|hand {i}|none"); continue; }
-                foreach(var keeps in Keeps) said.Add($"{frame}|hand {i} {keeps}|{Text(Headless.Field(hold.GetType(), keeps)!.GetValue(hold)!)}");
+                foreach(var keeps in Keeps) said.Add($"{frame}|hand {i} {keeps}|{Text(Headless.HandValue(hold, keeps)!)}");
             }
         }
         if(!h.Errors.IsEmpty) said.Add($"error|{h.Errors.First().ReplaceLineEndings(" ")}");

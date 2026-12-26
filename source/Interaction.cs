@@ -44,8 +44,8 @@ public sealed partial class Plugin {
     /// <summary>Your hand(s) just took hold for this press: where they started (to stroke / drag from), the skin touch.</summary>
     private void HandsStarted(Press p) {
         if(HandOn(p.Target.Actor, p.Target.Zone, p.Button == ImGuiMouseButton.Right ? 1 : 0) is { } started) {
-            started.StartT = started.GripT;
-            started.StartBend = started.BendWorld;
+            started.Grip.StartT = started.Grip.GripT;
+            started.Grip.StartBend = started.Grip.BendWorld;
         }
         if(p.Target.Zone == ZoneDef.SkinZone)
             foreach(var h in hands) if(h is { Releasing: false, Slap: false } && h.Zone == ZoneDef.SkinZone && h.Actor == p.Target.Actor && h.Spot.ClickedVertex == p.Vertex) p.Touch = h;
@@ -469,7 +469,7 @@ public sealed partial class Plugin {
                 }
             }
             if(press is { Grabbing: true, Approaching: false }) {
-                if(press.Hands && HandOn(press.Target.Actor, press.Target.Zone, press.Button == ImGuiMouseButton.Right ? 1 : 0) is { HasChain: true } gripHold)
+                if(press.Hands && HandOn(press.Target.Actor, press.Target.Zone, press.Button == ImGuiMouseButton.Right ? 1 : 0) is { Grip.HasChain: true } gripHold)
                     DragGrip(gripHold, press.Target, mouse, press.StartMouse);
                 else if(press.Target.Zone != ZoneDef.SkinZone) Drag(press, mouse);   // (resting on the skin: nothing to pull)
             }
@@ -1199,7 +1199,7 @@ public sealed partial class Plugin {
             if(spot < 0) continue;
             var v = cloud.Vertices[spot];
             if(v.Kind == ZoneKind.Penis) {
-                if(!float.IsNaN(v.T)) hold.GripGoal = Math.Clamp(v.T, HandPoser.GripMin, HandPoser.GripMax);   // (slides there)
+                if(!float.IsNaN(v.T)) hold.Grip.GripGoal = Math.Clamp(v.T, HandPoser.GripMin, HandPoser.GripMax);   // (slides there)
                 continue;
             }
             if(hold.Spot.ClickedVertex == spot && hold.Spot.ClickedCloud == cloud) continue;

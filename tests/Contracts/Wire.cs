@@ -229,7 +229,7 @@ internal static class Wire {
     /// <summary>Your hands on a pair's.</summary>
     public static void Wave(Headless h) => Hands(h, ("Actor", Pal.Address), ("Zone", Zone("Hand")));
     private static void Hands(Headless h, params (string, object?)[] fields) {
-        var here = fields.Where(f => Headless.Field(Headless.Dll.GetType("GrabbySlappy.Plugin+HandHold")!, f.Item1) != null).ToArray();   // (upstream's has no told arm)
+        var here = fields.Where(f => Headless.HasHandField(f.Item1)).ToArray();   // (upstream's has no told arm)
         h.Put(Headless.OwnHands, Headless.New("HandHold", [("Side", 0), .. here]), Headless.New("HandHold", ("Side", 1), ("Actor", Other.Address), ("Zone", Zone("Hand"))));
     }
     private static object? Told(string type) => Headless.Kind(type) is not { } of ? null

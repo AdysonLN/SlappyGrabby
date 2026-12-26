@@ -27,7 +27,7 @@ public sealed partial class Plugin {
     /// model space): the middle, which way it runs, and how thick it is there.</summary>
     internal unsafe bool PenisRing(SkinNow skinNow, HandHold hold, SkinCloud cloud, out Vector3 centre, out Vector3 axis, out float radius) {
         centre = axis = default; radius = 0;
-        var chain = hold.ChainIndex;
+        var chain = hold.Grip.ChainIndex;
         if(chain < 0 || chain >= cloud.ChainLength.Length || cloud.ChainLength[chain] <= 0) return false;
         var pose = Pose(hold.Actor, out _);
         if(pose == null) return false;
@@ -55,7 +55,7 @@ public sealed partial class Plugin {
             return true;
         }
         ringScratch.Clear();
-        var t0 = hold.GripT;
+        var t0 = hold.Grip.GripT;
         if(!Ring(t0, out centre, ringScratch)) return false;
         // its direction: from a bit before to a bit after (the shaft can be bent)
         var (back, ahead) = (Math.Max(t0 - 0.08f, 0.02f), t0 + 0.08f);
