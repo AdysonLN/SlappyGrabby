@@ -1,6 +1,6 @@
-# Architecture after the refactor (stages 0 to 2, and 3.1 to 3.6)
+# Architecture after the refactor (stages 0 to 3)
 
-This describes `main` at **a7a4927**. Where this text and the code differ, the code is right.
+This describes `main` at **292983a**. Where this text and the code differ, the code is right.
 
 Start with [README.md](README.md). Not repeated here: why ([decisions.md](decisions.md)), each fix ([fixes.md](fixes.md)), numbers ([performance.md](performance.md)), bringing a branch over and how to add things ([porting.md](porting.md)), the suites and game checks ([testing.md](testing.md)).
 
@@ -25,9 +25,9 @@ Contents:
 
 - Two lines of work were merged: Slappy at `e81d70f` and upstream 0.1.1885 at `4787f92`. Their merge base is `ab69290`.
 - Merge `7997df4` brings in the last upstream commit, which only changed `repo.json`. Stages 0 and 1 landed **before** that merge (`1163ef5` came in with `183b102`, `e81d70f` with `8755657`). To see the refactor's own work, compare with both `e81d70f` and `4787f92`, not with `7997df4` alone.
-- Stage 0 (one arm, contract tests, test runner, pose recording) and stage 1 (crash safety) are done. The steps of stage 2 (the shared owners below) have landed; part of them was looked at in the game. Of stage 3 it was 3.1, 3.2 and 3.6, each in part, and 3.3 to 3.5 not at all ([testing.md, 8 and 9](testing.md#8-checked-in-the-game)). Of stage 3 six steps have landed: 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`), 3.4 (`OwnObjects`, `LooseModels`), 3.5 (`SoundEngine`) and 3.6 (`Skeletons`). 3.7 and stages 4 to 7 are planned: see [section 14](#14-planned-not-on-main-the-target-structure).
+- Stage 0 (one arm, contract tests, test runner, pose recording) and stage 1 (crash safety) are done. The steps of stage 2 (the shared owners below) have landed; part of them was looked at in the game. Of stage 3 it was 3.1, 3.2 and 3.6, each in part, and 3.3 to 3.5 not at all ([testing.md, 8 and 9](testing.md#8-checked-in-the-game)). All seven steps of stage 3 have landed: 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`), 3.4 (`OwnObjects`, `LooseModels`), 3.5 (`SoundEngine`), 3.6 (`Skeletons`) and 3.7 (`SkinLibrary`, nothing of it looked at in the game). Stages 4 to 7 are planned: see [section 14](#14-planned-not-on-main-the-target-structure).
 - Stage 2 was then read as a whole, from `7997df4` to `bffbd96`. No step was found to undo another. The five commits `102aab8` to `c4f2c2b` came out of that.
-- **`Plugin` is still one very large `partial class`**: 316 files, 2689 fields. The refactor so far gave it owners for the dangerous and shared things. It didn't yet split the features.
+- **`Plugin` is still one very large `partial class`**: 314 files, 2651 fields. The refactor so far gave it owners for the dangerous and shared things. It didn't yet split the features.
 - Most of stages 1 and 2 landed on the offline suites alone. `fixes.md` says per fix what was seen in the game.
 
 Work is done **in place**: a file becomes a class where it is, with the same file name and method order, so that a branch can still be compared. Moves and changes of behaviour are separate commits.
@@ -48,6 +48,11 @@ Work is done **in place**: a file becomes a class where it is, with the same fil
 | Change or read a bone | `BoneAt`, `PeekModel`, `Read`; by name `BoneIndex`, `FindAnyBone`: see 5.9 | the game's own call, which doesn't check the index |
 | Move a bone with all that hangs on it | `RotateSubtree`, `MoveSubtree`, then `MoveHungSkeletons` for head, hair and hat | a loop of your own over the bones |
 | Pose somebody in the bone update | `RecordPre(actor)`, then `Follow(actor)` | a list of your own of who is posed |
+| Have somebody's skin | `RequestSkin(actor)` in every frame it's wanted, then `Skin(actor)`: null until it is read. See 5.16 | a look into a map of skins, or a field that keeps one |
+| Know if somebody's clothes or body changed | compare `Worn(actor)` with what it was; null: not looked at yet | going over their models yourself |
+| Keep something made from a skin | drop it on `SkinDropped`, or compare the skin's `Read` | a list in the library |
+| Read a character's model | `ReadModel(file, masks)`, off the game's thread. Change nothing in what you get | `MdlReader.Read` on the file |
+| Have a skeleton's bones at rest | `Skeletons.Of(pose).Rest`, by index | `RestTransform` for every bone by name |
 | Save settings | `Save()` | `Interface.SavePluginConfig` |
 | Have settings on disk now | `store.Flush()` | saving twice |
 | Add a one-time settings change | a named entry in `Migrations.Named` | a higher `Version` |
@@ -86,7 +91,7 @@ Step 2.1: `860ce2c` (move), `88ee0a3` (`private` to `internal`), `9992aa7` (`Glo
 | `Commands.cs` | `CommandNames`, `OnCommand` |
 | `Frame.cs` | The frame's lists, `OnRender`, `DrawFrame`, `WorldSteady`, `/slappy step` |
 | `Unload.cs` | `Dispose`, `TurnOffEverything`, `OnLogout`, `StopAll`, `Stops` |
-| `Globals.cs` | `global using static` for `Plugin`, `Skeletons`, `SoundEngine` and `SoundClips` |
+| `Globals.cs` | `global using static` for `Plugin`, `Skeletons`, `SkinLibrary`, `MeasuredBodies`, `PenisMeasure`, `SoundEngine` and `SoundClips` |
 
 **Globals.cs** lets a class outside `Plugin` name `Plugin`'s static members and nested types without a prefix. A class taken out gets a line too, if others use its statics or nested types by name alone. A suite that compiles single source files doesn't take `Globals.cs`, which names classes it hasn't got, but writes the line it needs itself (`tests/Hooks/Game.cs`, `tests/Sound/Program.cs`).
 
@@ -408,7 +413,7 @@ Files: `OwnObjectsGame.cs` (`OwnObjects`, the only one who calls the game to mak
 
 - **What runs before the step `hands` asks `FollowedLast`.** Nobody has said anything yet by then. Today these are the springs (`StepAndApply`), which drop a body that nobody follows and nothing pulls, and the pose record.
 - `FluidRecordPre` follows the liquids' people at the very end, so the joints' limits and the finger watch don't have them.
-- `RecordPre`, `UpdateDelta` and `DeltaDue` are still in `Plugin` (`SkinTrack.cs`, `Frame.cs`). Planned: 3.7.
+- `RecordPre`, `UpdateDelta` and `DeltaDue` are still in `Plugin` (`SkinTrack.cs`, `Frame.cs`). Planned: stage 4.
 
 **Where a bone starts from.** `StartOf(body, bone, now)` gives the bone as the game posed it. If the game hasn't posed it again since our last change, it gives what was under that change, so that the change isn't added twice. It compares the bone with the record in `Body.Last` (`Written`):
 
@@ -432,6 +437,7 @@ Files: `OwnObjectsGame.cs` (`OwnObjects`, the only one who calls the game to mak
 | `ModPaths` | `ModPaths.cs` (`37b54c2`) | Asks Penumbra for all files at once, by collection, off the game's thread. Only if that can't say: by character, on the game's thread. `PartialUndress.cs` still asks file by file |
 | `PluginStarts` | `PluginStarts.cs` (`0d2df80`, `0d0e7af`) | Another plugin started again. Penumbra says so itself (`Penumbra.Initialized`); for Glamourer and Customize+ Dalamud does (`ActivePluginsChanged`). It is told on any thread and asked in `DrawFrame`'s list. `Penumbra()`, `Glamourer()` and `Customize()` each answer yes **once a start**, so each has one asker: the first the step `leash actors` (`UpdateLeashActors`), the other two `actors kept` (`UpdateActors`). What else has to be made again goes there, beside `ActorModsAgain` and `LinksAgain`, or `ActorLooksAgain`; a second asker would take the answer from the first. `Unlisten` is the row `penumbra listener` in `Stops`, for all three |
 | `FilesAhead`, `AskedAhead<T>` | `FilesAhead.cs` | A queue for background file work, one after another: two never at the same file. It runs on `Background` (`31648b4`). `Later` is dropped when unloading begins, `Surely` is written all the same. `Plugin` has one, which writes the stats and the known codes too (`79e2dc5`); `SettingsStore` has its own, so that settings don't wait behind a leash's texture. The class was upstream before |
+| `ModelShelf`, `WornLooks` | same names (`bab2e9a`, `e8afe73`) | Models just read, and what people wear: see 5.16. No game in them |
 | `WrittenFiles` | `WrittenFiles.cs` (`a7eb5a9`, `96d56b6`) | Files the game loads are there whole or not at all |
 | `PackFolder` | `PackFolder.cs` (`9029b76`, `f7bae56`) | The unpacked props |
 | `Retry`, `Retries<T>`, `ReadAgain<T>` | `Retry.cs` | Something that failed rests and is tried again |
@@ -560,6 +566,48 @@ What follows for whoever uses it:
 - A new short sound in `source/Sounds/` is read ahead by itself. Its first use needs nothing.
 - A test that starts the built plugin has no way to a real output: `Headless.cs` empties the field `ways`.
 
+### 5.16 Skins and measured bodies
+
+Suites `tests/SkinKeeper` and `tests/SkinSurface`. Commits `37bf362`, `0194564`, `258cf03` (moves), `52c578d`, `04a850f` (who asks), `1680c6b` to `292983a` (changes). Not tried in the game.
+
+| Class | File | What it does |
+|---|---|---|
+| `SkinLibrary` | `SkinLibrary.cs` | Who has which skin, what they wear, when one is read |
+| | `SkinReading.cs` | The models read into points, off the game's thread, and which Penumbra collection they come from |
+| | `SkinSurfaces.cs` | The skin as a surface, for the few who need it |
+| | `SkinBaseHands.cs` | A race's bare hands, for the ghost of somebody whose hands aren't in what they wear |
+| | `SkinCreatures.cs` | A minion's skin |
+| `SkinCloud`, `SkinVertex`, `HandPoint` | `SkinCloud.cs` | One skin as read |
+| `SkinKeeper<T>` | `SkinKeeper.cs` | How long a skin is there and whose turn it is. No game in it |
+| `ModelShelf` | `ModelShelf.cs` | Models just read. No game in it |
+| `WornLooks` | `WornLooks.cs` | Who is looked at when. No game in it |
+| `MeasuredBodies` | `MeasuredBodies.cs`, `MeasuredParts.cs`, `MeasuredWhat.cs` | Bodies as APE measures them, where each part is now, the types |
+| `PenisMeasure` | `PenisMeasure.cs` | How thick a shaft is, from the models |
+
+All are static and named without a prefix. What they need of the plugin is handed in by its constructor: `UseSkins`, `UseMeasured`.
+
+| Member | Does |
+|---|---|
+| `RequestSkin(actor, ghostHand)` | Wanted: read if it isn't there or they wear something else. Asked every frame. Only on the game's thread |
+| `Skin(actor)` | The skin, or null: none, or not read through yet. Any thread |
+| `SkinBeingRead(actor)` | Read right now, or waiting for a turn |
+| `Worn(actor)` | What they're drawn with, as a text to compare. Null: not looked at yet, ask again |
+| `RequestSurface(actor)` | The surface wanted. Then `Skin(actor)?.Surface` |
+| `ReadModel(file, masks)` | A model from the shelf, shared: don't change it |
+| `SkinDropped` | A skin has been let go of. `Plugin`'s constructor drops what was made from it: `dpsTips`, `toyNippleRest`, `ringSkins`, `hairSets` |
+| `ForgetSkin(who)` | A copy of ours is taken away: somebody else is at its address next |
+
+How it goes:
+
+- **Two skins are read at once.** You and whoever your hands hold or a hug waits for come first (`HeldBy`), then the one asked for last. Whoever waits and isn't asked for again within 10 s is forgotten. Somebody whom you ask for **once** and then wait for has to count as held meanwhile, as `HugWaitsFor` does, or a crowd that is asked for in every frame goes first. Surfaces, minions and the bodies' measuring don't count among the two.
+- **How long one is there:** until nobody has asked for it in two minutes and its person has gone or is over 15 m off. In other clothes, or gone by `Presence`, it isn't given out from that moment and is kept 10 s more, 16 of them at most, under who it was and what was worn: back within that time, they have it without a reading. While `Presence.Acts` is off, nobody counts as gone, so only the change of clothes does that.
+- **A skin never changes once it is `Done`.** Whoever still reads one that was let go of, a ghost made beside the frame, may go on to its end.
+- **A model is read and parsed once** for the points, the surface and `PenisMeasure`. It stays on the shelf until the surface is made or for 10 s, 64 at most. `RpMouth`, `HairFall`, `PartialUndress` and the bare hands still read their files themselves.
+- **What somebody wears is looked at** once in half a second for each, two people in a frame. Past that you get what was last seen.
+- **The collection.** `GetCollectionForObject` names a saved assignment even if a temporary collection draws that character. For somebody with a saved one, what stands in for the hands' models is asked by character, on the game's thread.
+
+Still `Plugin`'s: picking and landing on skin points (`SkinPoints.cs`, `SkinSurfaceGame.cs`), `SkinTrack.cs`, both planned for stage 4, and what a DPS, a plug and the tip make of a measured body (`MeasuredSpots.cs`, planned: 6.5).
+
 ## 6. The arms now
 
 Every arm is worked out by the submodule `Ape`. There are two ways:
@@ -598,9 +646,10 @@ This is the one list of rules; the other files point here. "Held by" names the t
 | 15 | What is known about a skeleton is a field of `Rig`, not a dictionary by its address | `Structure` for fields keyed by an address; that `Rig` is used: reading only |
 | 16 | One arm solver: APE. No second one to fill a gap | Reading only |
 | 17 | `Save()` only marks. What must be on the disk before you go on calls `store.Flush()` after it | Reading only |
-| 18 | New static methods and nested types of `Plugin` are `internal`. Some newer ones are `private` all the same (`LooseLinks`, `CollectionOf`, `AskOnFrame`); open them when you need them | Reading only |
+| 18 | New static methods and nested types of `Plugin` are `internal`. Some newer ones are `private` all the same (`LooseLinks`); open them when you need them | Reading only |
 | 19 | What goes into a log line is a number, `Who`, `APair`, `AnActor`, or `OurText` if it is ours. `OurText` is never said of something typed, saved, received, read from a file or an error's message | `SupportLog` by how the line is written; what callers hand to a method that marks its parameter `OurText`: reading only |
 | 20 | Whatever poses somebody calls `RecordPre`, then `Follow`, and keeps no list of its own. What runs before the hands asks `FollowedLast` | Reading only. `Skeleton` tests the set itself, and the springs' use of it |
+| 21 | Nobody but `SkinKeeper` says how long a skin is kept. No field holds a `SkinCloud` past its owner without comparing it with `Skin(actor)`; what is made from one goes with `SkinDropped` | `SkinKeeper` for the keeper itself, `Structure` for maps by address; that nobody else keeps one: reading only |
 
 Adding a step or a stop on purpose: change the code, run the suite with `-- write`, commit the changed list in the same commit. Never run `-- write` only to make a suite pass.
 
@@ -610,13 +659,13 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 
 ### Structure and limits.txt
 
-`tests/Structure` reads the source and counts. **Numbers may only fall.** At the first count (`cd2f2c2`) and at `2d3d9c6`:
+`tests/Structure` reads the source and counts. **Numbers may only fall.** At the first count (`cd2f2c2`) and at `292983a`:
 
 | Counted | First | Now |
 |---|---|---|
-| Fields of `Plugin` | 2909 | 2689 |
-| Fields of `Plugin` used in other files | 1036 | 975 |
-| Partial files of `Plugin` | 320 | 316 |
+| Fields of `Plugin` | 2909 | 2651 |
+| Fields of `Plugin` used in other files | 1036 | 967 |
+| Partial files of `Plugin` | 320 | 314 |
 | Partial files in `source/Forward` | 0 | 0 |
 | `HookFromAddress` | 7 | 1 |
 | `HookFromAddress` outside `GameHooks.cs` | not counted | 0 |
@@ -771,6 +820,12 @@ Whole files, what was in `Plugin.cs`, and methods that are gone: [porting.md](po
 | `Leash.cs`: `hungMovedFrame`, `hungFollowed`, `leashFaceWritten`; `LooseChains.cs`: `looseWritten`, `anyBoneCache`, `anyBoneMissing` | `Skeletons` |
 | `Hands.cs`: `deltaActors`; `FluidTest.cs`: `fluidDeltaActors` | `Follow`, `Follows`, `Followed`, `FollowedLast` (`SkeletonBodies.cs`). Whom the liquids want measured: `fluidMeasured` |
 | `WalkWithPair.cs`: the calls of `GposeTick`, `HoldPoseTick`, `SlapBackTick` and three more in `UpdateWalkWithPair` | Steps of their own in `UiOn`, `Frame.cs` (`9f80e9f`) |
+| `SkinPoints.cs`: `skins`, `skinUpgrades`, `TidySkins`, `RequestSkin`, `Signature`, `ModelFiles`, `ReadSkin`, `LoadSkin`, `CollectionOf`, `AskOnFrame` | `SkinLibrary` (`SkinLibrary.cs`, `SkinReading.cs`), who has one inside `SkinKeeper`. `skins.TryGetValue(a, out var c) && c.Done` is `Skin(a) is { } c` |
+| `Plugin.SkinCloud`, `Plugin.SkinVertex`, `Plugin.HandPoint` | Types of their own, `SkinCloud.cs` |
+| `SkinSurfaceGame.cs`: `RequestSurface`, `BuildSurface` and the surfaces' upkeep | `SkinSurfaces.cs` |
+| `HandPreviewBase.cs` | `SkinBaseHands.cs` |
+| `LeashPets.cs`: `CreatureCloud`, `creatureSkins`, `RequestCreatureSkin`, `LoadCreatureSkin` | `SkinCreatures.cs` |
+| `MeasuredBody.cs`: `measured` and who is measured; where each part is; the types; the DPS spots, the plug, the tip | `MeasuredBodies.cs`; `MeasuredParts.cs`; `MeasuredWhat.cs`; `MeasuredSpots.cs` (still `Plugin`) |
 
 ### Caches now on Rig
 
@@ -800,7 +855,9 @@ Limits of the structure. Open bugs are in `fixes.md`.
 - Recolouring a drink in place stays off after one error until a reload (`rpLiveBroken` in `RpColour.cs`). Its glass is made anew instead.
 - GPose copies are matched by name when Penumbra isn't there.
 - If a game update moves the bone update or the movement input, looking for it again goes through the whole of the game's program once an hour, on the game's thread. How long that holds a frame up wasn't measured.
-- How long a skin is kept has two owners still: `TidySkins` and `ByAddress`. Planned: 3.7.
+- With `Presence.Acts` off, the skin of somebody who has gone stays for two minutes after it was last asked for, as before.
+- Minions' skins aren't kept by `SkinKeeper` and aren't counted among the two read at once.
+- The first grab on somebody still works out where the hand lands in the frame, and a skin's first reading the skeleton's rest pose.
 - `bodies` and `handBodies` are open to every file, and several look in and take out. Planned: closed in 6.5, with the springs.
 - `BoneAt` still asks `Plugin` for the hand preview's own pose (`handPreviewPose`). Planned: 4.4.
 - `LooseModels` still lets `Plugin` read `loose`, `looseSlots`, `looseBad` and `looseMade`, and fill `loosePosed`. Planned: 6.2 and 6.4.
@@ -822,7 +879,7 @@ A class uses its own layer and the ones below. `Plugin` makes them all and passe
 | Layer | Planned classes |
 |---|---|
 | 1 Base | `CrashNote`\*, `FrameSteps`\*, `GameHooks`\*, `Presence`\*, `OwnObjects`\*, `SettingsStore`\*, `Background`\* |
-| 2 Body | `Skeletons`\*, `SkinLibrary`, `Overlay`\*, `Arms`, `SoundEngine`\* |
+| 2 Body | `Skeletons`\*, `SkinLibrary`\*, `Overlay`\*, `Arms`, `SoundEngine`\* |
 | 3 Scene | The facts of the frame, in one place: who is with whom (`dpsNow` as `DpsLinks`, `kissStances`, `carryNow`, `oralNow`, `handsPosedNow`) |
 | 4 Features | `Holds`, `HandPoser` (one instance for the real hands, one for the ghost), `HandPreview`, then the others |
 | 5 Edges | `StateCodec`, `Consents`, `Pairs`, IPC, windows, commands, keys |
@@ -834,7 +891,7 @@ A class uses its own layer and the ones below. `Plugin` makes them all and passe
 
 | Stage | Planned |
 |---|---|
-| 3 Owners | 3.1 `GameHooks` (landed), 3.2 `Background` (landed), 3.3 `Overlay` (landed), 3.4 `OwnObjects` (landed), 3.5 `SoundEngine` (landed), 3.6 `Skeletons` (landed), 3.7 `SkinLibrary` |
+| 3 Owners | 3.1 `GameHooks` (landed), 3.2 `Background` (landed), 3.3 `Overlay` (landed), 3.4 `OwnObjects` (landed), 3.5 `SoundEngine` (landed), 3.6 `Skeletons` (landed), 3.7 `SkinLibrary` (landed) |
 | 4 Hands and preview | 4.1 `Arms`, 4.2 `ApplyHandSet` cut up in place, 4.3 no shared scratch `Contact`, 4.4 `HandPoser`, 4.5 `Holds` and the parts of `HandHold` (its kinds stay flags), 4.6 `HandPreview`, grabbing, one owner of the mouse |
 | 5 Facts and sync | `Scene`, the state going out, the state coming in, `Consents` |
 | 6 Features | One at a time: 6.1 fight, undressing, toys, animation sync, perf; 6.2 stand-ins and fluids; 6.3 movement, companions, leash; 6.4 props; 6.5 soft parts, DPS, climax; 6.6 kiss, carry, phone; 6.7 GPose; 6.8 signs |

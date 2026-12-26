@@ -1,6 +1,6 @@
 # Testing
 
-Describes `main` at `a7a4927`. Where this page and the code differ, the code is right.
+Describes `main` at `292983a`. Where this page and the code differ, the code is right.
 
 Start with [README.md](README.md). Timings and memory numbers: [performance.md](performance.md). What to do when a suite fails after a change: [porting.md, section 7](porting.md#7-what-will-fail-a-suite-and-what-to-do).
 
@@ -19,7 +19,7 @@ Start with [README.md](README.md). Timings and memory numbers: [performance.md](
 
 ## 1. The state in short
 
-- 40 offline suites. All pass on `a7a4927`, in a Debug build with 14 warnings. Run the suites before you start.
+- 41 offline suites. All pass on `292983a`, in a Debug build with 14 warnings. Run the suites before you start.
 - `tests/Garbage/garbage.txt` says that 195 steps run (`ce84dee`). The suite only fails when fewer do, so write it again whenever you add one.
 - Five builds were checked in the game, by script: `b897906`, `46ca094`, `c4f2c2b`, `36fe582` and, only for slaps and a part of 3.6, `6aadc4c` (section 8). **Nothing after `6aadc4c` was.**
 - No check with a second player, a real pair or an older version on the other side has been made.
@@ -158,6 +158,7 @@ What to do for each message: [porting.md, section 7](porting.md#7-what-will-fail
 | `OwnObjects` | Built dll. Our characters and models: ended late enough, once, and only while they are ours; one that was seen gone stays gone; what a character is drawn with goes after it; a new model at the address of one let go of stays; the phone's light is asked of the world's list. Slots and world are made up, nothing of the game's is in it |
 | `PluginStarts` | Built dll, with Penumbra, Glamourer and Customize+ made up and what they are asked written down. Each started again with an actor or copies out: what was lost is given once more, in order and only once; an actor made while Penumbra was off, one with somebody else's collection, one locked into your animation; Glamourer right after Penumbra; all three at once; another plugin, or one unloaded: nothing; nobody listened to after unloading. What those plugins do with it isn't in it |
 | `Skeleton` | Built dll, on made-up skeletons. Another skeleton at the same address is looked at anew. Bones turned or moved by what isn't a number: none is changed, told once for each who asks. A hung skeleton moved twice in a frame goes as far as its bone, no further. Who is followed: twice is once, empty in the next bone update, known there as the last one's, and a body nothing pulls is kept by that. Where a bone starts from (`a7a4927`): two slaps of one arm on a body with a made-up sway of 5 mm, the collarbones taken to be 6 cm apart: under 0.5 degrees in a frame as the second begins (2.33 before, 0.33 now); and a bone the game hasn't posed again, one frame and 60 frames after our change. The hands, the liquids and GPose with nobody held aren't in it |
+| `SkinKeeper` | `SkinKeeper`, `ModelShelf` and `WornLooks` by themselves, on a made-up clock and made-up people. A skin gone or in other clothes isn't given out from that moment; back within 10 s in the same clothes, also at another address, it is the same one without a reading; later, in others or somebody else: read; 16 kept at most. Two read at once, the held one first, then the one asked for last; not asked for in 10 s: forgotten, and whoever made something from an earlier one is told. The ghost's hand read beside the one in use. A model read once for two who want it, also at the same time, 64 at most, 10 s. What is worn looked at for two people a frame, and 150 people all have their turn. That a hug's target counts as held, the collection of the bare hands and the reading itself aren't in it |
 | `Hooks` | The game's function behind a hook that is still being made: nobody waits for good. `GameHook` and `RenderOrder` on a made-up game (`Game.cs`): made twice, failed and made later, given back twice or while a call is in it, none made once unloading begins, none left at the end, off one function and on another (the picture's), ours in front of Customize+ |
 | `OverlayGate` | Built dll. When we may draw in the game's picture; what trouble does; a renderer that fails, and smoke that can't be set up, on Windows' software renderer; the layers by age and rank, hidden, without a camera, with the next picture's; another swapchain or device, on made-up addresses; and by the source's text, that all who draw there ask |
 | `Background` | Work off the game's thread: what it gives and throws (said once a name), one after another. Unloading: what waits with the token is let go, nothing new begins, what is done `Surely` is done all the same and in its turn, one limit for all together, and who is still at it is named. The plugin's own work isn't in it |
@@ -439,6 +440,15 @@ Offline only or by reading, but for what section 8 has under `c4f2c2b`, `36fe582
   - The grab key held while your hands are on somebody else, with a profile that turns your arms: the turns don't come back.
   - A led copy let go of while held: nothing goes on pointing at it, no `[presence]` line.
   - The frame time in a crowd: the median not over 0.05 ms worse.
+- Skins (3.7; `5346947` to `292983a`), beside `7f66ede`, the build before; if something differs, `258cf03` too, which has the moves only:
+  - Recordings with everything held still: hands on butt, breasts and shaft with skin surfaces on, on yourself, a kiss with hands, the hover's ghost hand, elbow, foot and knee, cum on skin, a leash on a tail, a chain on a minion. Equal.
+  - **A crowd,** the mouse swept over it, then the first touch: the one touched is read first and the hand lies there within about a second. No `[hitch] 'hands'` or `'interaction'`. The times beside the build before.
+  - Clothes changed while held, somebody else's and yours: the hand lands again on the new ones. Changed back within 10 s: at once, with no new `[skin]` reading in the log.
+  - Somebody held is redrawn by Penumbra; somebody leaves and comes back.
+  - A hug asked of somebody nobody has touched, with a crowd being read: it works, without "couldn't hug them".
+  - The hand's ghost with gloves on, on somebody with a saved and a temporary collection: the temporary one's bare hands.
+  - Memory: [performance.md, 5](performance.md#5-still-to-be-measured).
+  - A first grab just after loading.
 - A held hand kept through GPose (`793e3ce`): with a pair, with a kiss, and with the hand lock on.
 - Walking with a pair tried again after an error (`102aab8`). Following, on a leash, carried: as before, and no line about walking under sync in the settings.
 - The six steps of `9f80e9f`: `gpose`, `hold pose`, `hold hands window`, `parked hands`, `slap back`, `late hands`. `/slappy step fail gpose 5` while following a pair: the walking goes on.

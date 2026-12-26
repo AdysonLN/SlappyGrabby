@@ -1,6 +1,6 @@
 # Performance: what was measured, how, and what wasn't
 
-Checked against `main` at adb698a, sound (2.6) at 205c700, the drawing's lines in 3.3 and 3.4 at 4578582 (by reading). In the game nothing after 36fe582 is in here but the hand preview's cost on 7a50d83 (2.7), before its fix; offline the first uses (an actor's first look at 1d188cc) and a glass's ice (2.3), the support log (2.5), sound (2.6) and the hand preview (2.7).
+Checked against `main` at adb698a, sound (2.6) at 205c700, the drawing's lines in 3.3 and 3.4 at 4578582 (by reading), the skins' in 3.3 and 3.4 at 292983a (by reading). In the game nothing after 36fe582 is in here but the hand preview's cost on 7a50d83 (2.7), before its fix; offline the first uses (an actor's first look at 1d188cc) and a glass's ice (2.3), the support log (2.5), sound (2.6) and the hand preview (2.7).
 Start with [README.md](README.md).
 
 ## 0. Read this first
@@ -559,6 +559,10 @@ The check itself is a new cost: each skeleton asked for, once a phase.
 | The bones of a pose's lit handle and of the leaning hand (`GhostKept`, 7a95bbd) | a new map each frame | one that is kept | not measured |
 | Undressing (63d930c) | Glamourer's state read twice | once | not measured |
 | The sound output and the clips (bc858c3, bba1f67) | opened, stopped and read in the frame | in `Background`; short clips as the plugin loads | offline: 2.6 |
+| Skins read (c836f9f) | all asked for at once | two at a time | not measured |
+| A character's models (bab2e9a) | read and parsed for the points, again for the surface, again for the shaft | once | not measured |
+| A skin's surface asked for (611519c) | every bone's rest and parent copied in the frame, the models gone over again | by a worker | not measured |
+| What somebody wears (e8afe73) | gone over by each who asked, for everybody in one frame | twice a second for each, two people a frame | not measured |
 
 ### 3.4 What may have become dearer
 
@@ -571,6 +575,8 @@ None of these was timed in the game against the build before it.
 - Who is followed (4d7fb78): a set emptied and copied once each bone update, in place of an array made only when it changed. It is asked by hash,
   not gone through. Nothing more is left for the garbage collector (`garbage.txt` unchanged). In GPose with nobody held, those held before aren't measured any more.
 - Bones moved (14547e4): one check of the numbers for each move, not for each bone.
+- Models read (bab2e9a): every mesh's triangles are read, and up to 64 parsed models stay for up to 10 s. In a crowd the memory at its peak can be higher than before.
+  Skins of people in other clothes, 16 at most, stay 10 s longer (1680c6b).
 - The phone's light (c1505f0): while it is on, the list of all that is in the world is walked once a frame to see that it is still there.
 - Hits by the body as drawn (bca6342, PR 110): bones of everybody a shot could land on are asked for in every frame of it. The pull
   request's author measured .03 ms for two people; not measured here.
@@ -645,6 +651,8 @@ What a step may cost, as set for the refactor: median not over .05 ms worse than
 | `rp props: pose` as a mug and a highball are taken | the scene of 2.1 again | since bbafef2 no frame should be over about 3 ms, 2.3 |
 | The hand preview on floor, near wall, table's edge and rail, the mouse still and moving, beside `6aadc4c` | `/slappy perf`, grab key held, 10 s each | the aims in 2.7 are only worked out from parts |
 | A crowd of 40 or more, with somebody held | `perf test crowd` | `Presence`, `FirstTouch`, `Skeletons` go by the number of people. For 3.6 beside `fbec079` |
+| The first grab on somebody, alone and in a crowd: time until the hand lies there, `[hitch]` lines | beside `7f66ede`, logging on | 3.7 took a part of it off the frame, the landing is still in it. It was never timed |
+| Memory with the mouse swept over a crowd, at its peak and 15 s later, and after half an hour in a city | beside `7f66ede`; `skins read` in the perf note | parsed models stay for 10 s now (3.4) |
 | Holds that go through `PlaceArm` | by eye and by pose recording | never compared |
 | Told arms with the present motion code, between two clients | | 1.8 is older than that code |
 | First hover, first stand-in; a game's start with the plugin on | the log lines in 4.2, three fresh loads | moved off the frame, at least in part |

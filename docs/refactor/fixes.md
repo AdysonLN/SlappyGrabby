@@ -1,6 +1,6 @@
 # Fixes and improvements
 
-What the refactor fixed, improved, changed and removed, as of `main` at `a7a4927`: stages 0 and 1, the steps of stage 2, what was fixed since, and steps 3.1 to 3.6. Start with [README.md](README.md). The full list of game checks still owed is in [testing.md](testing.md#9-not-checked-in-the-game-yet).
+What the refactor fixed, improved, changed and removed, as of `main` at `292983a`: stages 0 and 1, the steps of stage 2, what was fixed since, and stage 3. Start with [README.md](README.md). The full list of game checks still owed is in [testing.md](testing.md#9-not-checked-in-the-game-yet).
 
 What Slappy (`e81d70f`) and upstream 0.1.1885 (`4787f92`) brought themselves is not listed here.
 
@@ -203,6 +203,9 @@ The game puts the next character or skeleton where the last one was. What was ke
 | What was kept of somebody stayed after they had gone | Nothing dropped it | `Presence` notices who has gone (`7068666`, `bf1f48d`). More than 200 fields made with `ByAddress` are dropped with them (`ByAddress.cs`) | `0242af3`, `521cf67`, `a6d67d7`, `1acff93`, `1beb635` | Test: Presence, Gone. **Only partly active**, see below |
 | Never seen, possible: the body from some bone down, or the head with hair and hat, gone until the game poses it again | Moving a bone with all that hangs on it wrote whatever it was given. One number gone wrong, in a stance or at the neck, went onto every bone. Turning refused such numbers already, but let a turn of all zeros through, which makes them. No input is known that did it | All three ways to move bones refuse the whole move and say once for each caller who asked (`[bones]`). A head that wasn't moved isn't noted as moved: the frame's next move starts from where it is | `14547e4` | Test: Skeleton, with made-up bones. Found by reading |
 | In GPose with nobody held any more, people went on being compared with how they were drawn, against bones from the last time they were held. What that looked like isn't known | The list of who is compared was only made anew when the hands had somebody. The liquids had a workaround for it | A set that is emptied as each bone update begins (`Follow`, `Skeletons`). The workaround is gone | `4d7fb78` | Test: Skeleton, for the set and for the springs that ask it. That GPose with nobody held is right: Reading. Found by reading |
+| A crowd coming into view could take every core and a lot of memory. Not seen in the game | Each skin asked for was read at once, all of them side by side | Two at once, yours and a held one's first (`SkinKeeper`) | `c836f9f`, `292983a` | Fault: Reading. Test: SkinKeeper. Not tried in the game |
+| Somebody redrawn, or in other clothes and back, was read anew | A skin was kept by address and thrown away when what was worn changed | Kept 10 s more under who it was and what was worn. For somebody who comes back at another address only once `Presence.Acts` is on | `1680c6b` | Fault: Reading. Test: SkinKeeper. Not tried in the game |
+| The ghost of somebody's hand could have the bare hands of a mod they aren't drawn with | With a saved Penumbra collection and a temporary one, Penumbra names the saved one when asked for the collection | Asked by character then, which goes by how they are drawn | `382efd8` | Reading, of Penumbra's source too. No test. Not tried in the game |
 
 **`Presence.Acts` is off (`46ca094`)**, so for now dropping happens only on logout and when a loose model is let go of. Why, what was seen, and how to switch it on: [architecture.md, section 10](architecture.md#10-switched-off-presenceacts).
 
@@ -381,6 +384,10 @@ Step 2.6. These change nothing a player should see. **No time was measured for a
 | Mouths: bones by a map kept for each skeleton | `f75c687` |
 | DPS, soft shafts, faces, floods, climaxes | `e07ab8e` |
 | A stand-in's rest pose is worked out once for each skeleton (step 2.4; Test: Skeleton) | `68d9f00` |
+| Every skeleton's rest pose is worked out once, for skins, minions and the shaft's measuring too (`Rig.Rest`; step 3.7) | `5d5083e` |
+| A model is read and parsed once for the points, the surface and the shaft's measuring, not up to three times (`ModelShelf`; step 3.7; Test: SkinKeeper) | `bab2e9a` |
+| What somebody wears is looked at once in half a second for all who ask, two people in a frame (`WornLooks`; step 3.7; Test: SkinKeeper) | `e8afe73` |
+| Asking for a skin's surface copies nothing in the frame any more (step 3.7) | `611519c` |
 | The reverb isn't worked out while nothing is in it (Test: Sound). On the output's thread, not the game's: [performance.md, 2.6](performance.md#26-sound) | `91f3515` |
 
 ## Log and tools
@@ -427,6 +434,7 @@ Found in the support log before it landed, by reading. All in `65c922e`:
 21. **With far too much going on at once**, something can end on a pair's side for a while: a leash, a carry, a DPS, an animation. Your no and your letting go still arrive. Before, nothing did (`eb09284`).
 22. **After a game update** copies keep the footsteps of the place they were made in, road steps in water for example, until the plugin is brought up to that version (`e85ac5b`).
 23. **The preview of a hand on an object** moves in steps of up to about 7 mm with a slow mouse, and while you stand still it follows changes in your pose only every half second (`f7cfba5`).
+24. **In a crowd, hands on somebody new** may have to wait until their skin has had its turn: two are read at once. You and whoever you hold go first (`c836f9f`).
 
 For other plugins: DPS calls from another thread than the game's now do nothing (`13cbaa3`).
 
@@ -504,6 +512,8 @@ What the placed arm can't do is listed in [decisions.md, 2.1](decisions.md#21-ap
 - Some files of the liquids and the leash read a loose model's `DrawObject` by a cast of their own. `ObjectAt` can't refuse that (planned, 6.2 and 6.4).
 - Without Penumbra, two people of one name are still mixed up in GPose.
 - While `carry: pose` rests, who counts as carried stays the last known.
+- **A saved and a temporary Penumbra collection at once.** Undressing part by part looks for the option and switches it in the saved one, so nothing comes off (`PartialUndress.cs`, planned: 6.1). An actor whose name has a saved collection is given its look and drawn once more, then left as somebody else's choice (`Actors.cs`, planned: 6.7). Both by reading.
+- With both looks of a frame taken, somebody back within 10 s is read again instead of getting their skin back. By reading. It only costs time.
 
 ### Fluids, climax, shaft
 
@@ -527,7 +537,7 @@ What the placed arm can't do is listed in [decisions.md, 2.1](decisions.md#21-ap
 
 ### Planned, not done
 
-Of stages 3 to 7 only 3.1 to 3.6 are on `main`. Of the faults found by reading, these wait there: the arm's own work on the thread pool, which unloading doesn't wait for (`ArmWork`, stage 4), and skins and models asked for over several frames in a crowd (3.7). The stages are described in `architecture.md`.
+Of stages 3 to 7 only stage 3 is on `main`. Of the faults found by reading, this waits there: the arm's own work on the thread pool, which unloading doesn't wait for (`ArmWork`, stage 4). The stages are described in `architecture.md`.
 
 ## Every other commit
 

@@ -1,6 +1,6 @@
 # Decisions
 
-What was decided in the refactor, why, what was turned down, and what follows for your code. State: 2026-12-26, `main` at a7a4927. Start with [README.md](README.md).
+What was decided in the refactor, why, what was turned down, and what follows for your code. State: 2026-12-26, `main` at 292983a. Start with [README.md](README.md).
 
 Everything here is on `main` unless it stands under a heading that says "planned".
 
@@ -204,6 +204,13 @@ For you:
 | A move of bones that isn't a number is refused whole, for all three ways to move them (14547e4) | Some bones moved and some not would tear the body apart | Checking each bone by itself |
 | How a bone was drawn counts only for a record of ours from the frame before, and the frame's number is in the record itself (a7a4927) | An older one says nothing about how it is drawn now. A body that only breathes is always near how it was drawn, so an arm taken up again began where the last hold had left it | Changing the slap's turn: it wasn't the cause. Everything that starts from `StartOf` goes by this, grabs, kisses, crouches and springs too |
 | A full cache drops only who has gone (beb28bf) | Emptied whole, live state was lost in a crowd | `Clear()` when full. It stays for lists that only live for a frame, for spots on a skin and for `timelineResolved` |
+| How long a skin is kept has one owner, `SkinKeeper` (1680c6b) | `ByAddress` dropped it as somebody went, `TidySkins` two minutes after the last asking, and what was made from it stood in a list in the second | Leaving it to `ByAddress`: it goes by address, and somebody redrawn or back at another address would be read again |
+| A skin let go of is kept 10 s under who it was and what was worn, 16 at most (1680c6b) | A redraw looks like undressing for a moment, and people change back. Each is some MB, hence the limits. Both numbers were chosen, not measured | Keeping them by address |
+| Two skins are read at once: you and whoever is held first, then the one asked for last (c836f9f) | A crowd coming into view took every core, and the memory for all their models. Who was asked for last is the one looked at now | First come, first served. For you: what asks once and waits must count as held (292983a) |
+| A model is parsed once, with every mesh's triangles, and shared for up to 10 s (bab2e9a) | Points, surface and the shaft's measuring each read and parsed the same files | Parsing only what each needs: then it can't be shared. The price: more memory for those seconds, not measured |
+| What somebody wears is looked at for two people a frame (e8afe73) | It goes over all their models, and in a crowd everybody was asked for in the same frame | The rest get what was last seen, so other clothes can be noticed later than after half a second when more than about 60 people are asked for at once |
+| Nobody outside sees a skin that is still being read (04a850f) | Its points are being filled in on another thread | Letting readers check `Done`: some had forgotten to |
+| For somebody with a saved Penumbra collection the ghost's bare hands are asked for by character (382efd8) | `GetCollectionForObject` names the saved one, though a temporary one comes first when they are drawn. By Penumbra's source | Asking by character for everybody: that reads the character, so it has to be on the game's thread |
 | In GPose, who a copy was made from is asked of Penumbra (920aa5e) | Two people with one name got each other's settings, hands and DPS | Comparing home worlds: a GPose copy has none (65535). Without Penumbra it still goes by name |
 
 ### `Presence.Acts` is off
@@ -280,9 +287,9 @@ Previews the old version switched off by itself can't be told from the user's ow
 | Decision | Why | Turned down | State |
 |---|---|---|---|
 | `Plugin.cs` split into `Settings.cs`, `Migrations.cs`, `Commands.cs`, `Frame.cs`, `Unload.cs` | Every step collided in it | - | done, 860ce2c, f5d67a1 |
-| Nested types and static methods of `Plugin` are `internal` (88ee0a3), and `Globals.cs` has `global using static GrabbySlappy.Plugin` (9992aa7), since e7d8442 also `SoundEngine` and `SoundClips`, since a6f12aa `Skeletons` | A class taken out of `Plugin` sees no private member. The built code is otherwise the same | - | done |
+| Nested types and static methods of `Plugin` are `internal` (88ee0a3), and `Globals.cs` has `global using static GrabbySlappy.Plugin` (9992aa7), since e7d8442 also `SoundEngine` and `SoundClips`, since a6f12aa `Skeletons`, since 37bf362 and 0194564 `SkinLibrary`, `MeasuredBodies` and `PenisMeasure` | A class taken out of `Plugin` sees no private member. The built code is otherwise the same | - | done |
 | Consts and static fields stayed private | The step covered types and methods | - | open those you need when you take a class out |
-| Files become classes in place: same file name, same order of methods | Git can still merge, and a move can be read as one | New files per class | rule for stages 3 to 7. Not for `Skeletons` (a6f12aa): its parts came out of ten files, so it has three new ones |
+| Files become classes in place: same file name, same order of methods | Git can still merge, and a move can be read as one | New files per class | rule for stages 3 to 7. Not for `Skeletons` (a6f12aa): its parts came out of ten files, so it has three new ones. Nor for the skins (37bf362, 0194564): four files held them together with what is worked out each frame |
 | A move and a change are separate commits | A tool can check a move | - | `dotnet run --project tests/Structure -- moved [<commit>]` |
 | Counted limits that only go down: `Plugin` fields, fields used in other files, partial files, `HookFromAddress`, `Task.Run` (these two also outside their owner's file, where the limit is 0), address casts | So the refactor can't slide back | - | `tests/Structure/limits.txt`. Raising one takes a commit of its own that says why |
 | Constructors take concrete classes or functions | The order of work is what matters here, and events hide it | A container, interfaces with one user, an event bus | rule |

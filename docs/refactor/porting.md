@@ -2,7 +2,7 @@
 
 For a contributor, or their agent, who has a branch or a habit from before the refactor.
 
-Describes `main` at `a7a4927`. Where this page and the code differ, the code is right.
+Describes `main` at `292983a`. Where this page and the code differ, the code is right.
 
 Start with [README.md](README.md). The rules for new code: [architecture.md, section 7](architecture.md#7-rules-for-new-code). The members and caches that were replaced: [architecture.md, section 12](architecture.md#12-where-did-x-go).
 
@@ -123,6 +123,8 @@ It had 1851 lines in `4787f92` and has 184 now.
 | `FollowDrawn.cs` | Out, nothing drew with it any more | `292d9f9` |
 | `PhoneLookAt.cs` | Out; the eyes on the phone no longer use the game's own look-at | `fca19c7` |
 | `GripCapture.cs`, `SkinWall.cs` | Out, a comment each | `693847e` |
+| `MeasuredBody.cs` | `MeasuredBodies.cs`, `MeasuredParts.cs`, `MeasuredWhat.cs`; the DPS spots, the plug and the tip in `MeasuredSpots.cs` | `0194564` |
+| `HandPreviewBase.cs` | `SkinBaseHands.cs` | `37bf362` |
 | `ArmReach.cs`, `ElbowSwing.cs`, `NaturalArm.cs`, `BodyCapsules.cs`, `ArmJitter.cs`, `ArmRecord.cs`, `ReachRound.cs` and the rest of the old arms | `backup/old-arm/`, not built. Its `README.md` says which file is which | `064c834` |
 
 A change to the old arm has nowhere to go. Every arm is placed by APE (submodule `Ape`), asked in `PosedArm.cs`. If your change fixed something you could see, check whether it still happens and fix it there.
@@ -135,6 +137,8 @@ A change to the old arm has nowhere to go. Every arm is placed by APE (submodule
 | Settings | `Settings`, `SettingsStore`, `Migrations` |
 | Who is there, what is kept of them | `Presence`, `PresenceCopies`, `PresenceIdents`, `ByAddress`, `Skeletons`, `OwnObjects` (the rules), `OwnObjectsGame` (makes and deletes our characters, loose models and the phone's light), `LooseModels` (which loose models there are, taken out of `RpWeapon`), `FirstTouch` |
 | Bones | `SkeletonBones` (found and read), `SkeletonBodies` (each one's record, who is followed), `SkeletonMoves` (moved with all that hangs on them), all of the class `Skeletons` |
+| Skins | `SkinLibrary`, `SkinReading`, `SkinSurfaces`, `SkinBaseHands`, `SkinCreatures` (all the class `SkinLibrary`), `SkinCloud`, `SkinKeeper` (how long, whose turn), `ModelShelf` (models just read), `WornLooks` (who is looked at when) |
+| Measured bodies | `MeasuredBodies`, `MeasuredParts`, `MeasuredWhat` (the class `MeasuredBodies`), `MeasuredSpots` (part of `Plugin`). `PenisMeasure` is a class of its own now |
 | Drawing in the game's picture | `Overlay` (the hooks and when it is drawn), `OverlaySlots` (what there is to draw), `OverlayGate` (whether it may), `OverlaySwap`, `GhostKept` (a hand's ghost) |
 | Files on disk | `WrittenFiles`, `PackFolder`, `ModPaths` |
 | Sound | `SoundEngine`, `SoundOutput`, `SoundClips`, `SoundReverb`. `AudioSessions` is a class of its own now |
@@ -178,6 +182,10 @@ By name, for the refactor's own commits. If a name isn't here and isn't on `main
 | `Pose`, `Root`, `BoneAt`, `BoneIndex`, `BoneNames`, `PeekModel`, `Moved`, `BodyFor`, `StartOf` (`Bodies.cs`), `HandBody`, `Subtree`, `RotateSubtree`, `Read` (`Hands.cs`), `MoveSubtree` (`KissLegs.cs`), `MoveHungSkeletons` (`Leash.cs`), `RestTransform` (`SkinPoints.cs`), `FindAnyBone` (`LooseChains.cs`), `BoneText` (`WeaponFollow.cs`), `DeltaOf` (`SkinTrack.cs`) in `Plugin` | The same names in `Skeletons`. By name alone everywhere, as before; `Plugin.Pose` is `Skeletons.Pose` | `a6f12aa` |
 | `PenumbraStartListen`, `PenumbraStartUnlisten`, `OnPenumbraStart` | `PluginStarts.Listen`, `PluginStarts.Unlisten`, for Glamourer and Customize+ too | `0d2df80`, `0d0e7af` |
 | `MeasuredUnrecorded` | Nothing: it was there for people left over in the old list | `4d7fb78` |
+| `skins`, `skinUpgrades` | `Skin(actor)`, `SkinBeingRead(actor)` | `52c578d`, `04a850f`, `1680c6b` |
+| `Signature(actor)` | `Worn(actor)`; null: not looked at yet | `e8afe73` |
+| `RequestSkin`, `ReadSkin`, `LoadSkin`, `ModelFiles`, `ReadModelBytes`, `RequestSurface`, `RequestCreatureSkin` and what belongs to them in `Plugin` | The same names in `SkinLibrary`. Those used outside by name alone, as before | `37bf362`, `258cf03` |
+| `Measured...` and `RequestMeasure`, `PenisShown` in `Plugin` | The same names in `MeasuredBodies` and `PenisMeasure` | `0194564` |
 | `FightDummyStart`, `UpdateFightDummy` | A fight with an actor of yours: `FightSparring.cs` | `aa43b20` |
 | `UpdateClimaxBeat`, `HeartbeatPreview` | Nothing. The pace is in `SoundDemo.cs` (`7e7d97e`) | `57a0c8c` |
 | `StopPet`, `MinionHover`, `UpdatePetPick`, `ApplyPet` | Nothing: petting minions was commented out at its only call | `823be19`, `31cd34c` |
@@ -283,6 +291,11 @@ new("ipc", StopIpc, Unloaded),
 | `body.Last[bone] = ...` with an old `Written` changed and put back | `new Written { Valid = true, Base = ..., Result = ... }` in every frame you pose the bone: the record knows its frame (`a7a4927`), and an old one no longer counts for a bone that others changed after us |
 | `RecordPre(who);` and `who` put into `deltaActors` | `RecordPre(who); Follow(who);` |
 | `Array.IndexOf(deltaActors, who) >= 0`, the same with `fluidDeltaActors` | `Follows(who)`. In a step before `hands`: `FollowedLast.Contains(who)` |
+| `skins.TryGetValue(who, out var cloud) && cloud.Done` | `Skin(who) is { } cloud` |
+| `!skins.TryGetValue(who, out var cloud) \|\| !cloud.Done` | `Skin(who) is not { } cloud` |
+| `Signature(who) != was` | `Worn(who) is { } worn && worn != was` |
+| `skins.TryRemove(copy, out _)` as a copy of ours goes | `ForgetSkin(copy)` |
+| A line in `TidySkins` that drops what you made from a skin | `SkinDropped += who => ...` |
 
 A field on the skeleton (`Hands.cs`):
 
@@ -612,6 +625,6 @@ A console project in `tests/<Name>/` that prints `ok  ...` or `FAIL ...` per che
 
 ## 10. Planned, not on main
 
-Stages 0 and 1 are done, the steps of stage 2 have landed, and so have 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`), 3.4 (`OwnObjects`, `LooseModels`), 3.5 (`SoundEngine`) and 3.6 (`Skeletons`). 3.7 and stages 4 to 7 are planned. Don't build on these names yet: `SkinLibrary`, `Arms`, `HandPoser`, `Holds`, `Scene`, `Consents`, a codec for the state, features as classes of their own, a folder `source/Forward/`. The limits `partial files in Forward` and `uses of old.` are there for that time and are 0 now.
+Stages 0 and 1 are done, the steps of stage 2 have landed, and so have 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`), 3.4 (`OwnObjects`, `LooseModels`), 3.5 (`SoundEngine`), 3.6 (`Skeletons`) and 3.7 (`SkinLibrary`). Stages 4 to 7 are planned. Don't build on these names yet: `Arms`, `HandPoser`, `Holds`, `Scene`, `Consents`, a codec for the state, features as classes of their own, a folder `source/Forward/`. The limits `partial files in Forward` and `uses of old.` are there for that time and are 0 now.
 
 What this means for a port: new state in a class of its own will move once. New state in Plugin will have to be taken out again. The stages are in [architecture.md, section 14](architecture.md#14-planned-not-on-main-the-target-structure), what is planned from open pull requests in [decisions.md, section 13](decisions.md#13-open-upstream-pull-requests).
