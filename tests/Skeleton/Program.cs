@@ -163,7 +163,7 @@ internal static unsafe class Program {
             int Index(string name) => (int)Call("BoneIndex", body, Ptr(p), name)!;
             var was = Index("j_kao");
             var last = (IDictionary)Headless.Field(body.GetType(), "Last")!.GetValue(body)!;
-            last[2] = Activator.CreateInstance(Of("Plugin+Written"));
+            last[2] = Activator.CreateInstance(Of("Written"));
             var kept = Index("j_kosi") == 1 && last.Count == 1;
             p.Make(Chain(1, 10, "n_root", "j_kao", "j_kosi"));
             Phase();

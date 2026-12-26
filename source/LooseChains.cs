@@ -13,65 +13,8 @@ namespace GrabbySlappy;
 // skeleton holds the ears, the tail its own, the hair its own) - so they're looked up in all of them. Pulled, the chain
 // bends toward the pull, shared along its links (the tip turns the most), and everything hanging off it goes along.
 public sealed partial class Plugin {
-    private static readonly WrittenOn<Written> looseWritten = new();   // (static: RotateSubtree keeps it up to date)
     private readonly HashSet<string> looseSaid = new();
     private readonly List<Vector3> looseLine = new();   // (scratch: an ear / tail as a line)
-
-    /// <summary>A bone by name in any of the character's skeletons (the body's, the face's, the hair's, the tail's...).</summary>
-    internal static unsafe bool FindAnyBone(nint actor, string name, out hkaPose* pose, out int index) {
-        pose = null; index = -1;
-        var draw = ((GameCharacter*)actor)->GameObject.DrawObject;
-        if(draw == null || draw->Object.GetObjectType() != ObjectType.CharacterBase) return false;
-        var characterBase = (CharacterBase*)draw;
-        if(characterBase->GetModelType() != CharacterBase.ModelType.Human) return false;
-        var skeleton = characterBase->Skeleton;
-        if(skeleton == null || skeleton->PartialSkeletons == null) return false;
-        for(var p = 0; p < skeleton->PartialSkeletonCount; p++) {
-            var partial = skeleton->PartialSkeletons[p].GetHavokPose(0);
-            if(partial == null || partial->Skeleton == null || partial->Skeleton->Bones.Length > 4096) continue;
-            var bones = partial->Skeleton->Bones;
-            for(var i = 0; i < bones.Length; i++)
-                if(BoneName.Is(BoneText(partial, i), name)) { pose = partial; index = i; return true; }
-        }
-        return false;
-    }
-
-    // a bone of the other skeletons, found by name once (looked for again only if its skeleton's gone - a redraw)
-    internal static readonly System.Collections.Concurrent.ConcurrentDictionary<(nint Actor, string Name), (nint Pose, int Index)> anyBoneCache = ByAddress.Shared<(nint Actor, string Name), (nint Pose, int Index)>(k => k.Actor);   // (asked from the bone update too)
-    internal static readonly System.Collections.Concurrent.ConcurrentDictionary<(nint Actor, string Name), long> anyBoneMissing = ByAddress.Shared<(nint Actor, string Name), long>(k => k.Actor);
-
-    /// <summary>Like <see cref="FindAnyBone"/>, remembered (it's asked every frame by the skin points).</summary>
-    internal static unsafe bool CachedAnyBone(nint actor, string name, out hkaPose* pose, out int index) {
-        pose = null; index = -1;
-        if(anyBoneCache.TryGetValue((actor, name), out var known) && known.Pose != 0 && StillPartial(actor, known.Pose) && StillBone((hkaPose*)known.Pose, known.Index, name)) {
-            pose = (hkaPose*)known.Pose;
-            index = known.Index;
-            return index >= 0;
-        }
-        // (not found: not looked for again for a couple of seconds)
-        if(anyBoneMissing.TryGetValue((actor, name), out var missedAt) && Environment.TickCount64 - missedAt < 2000) return false;
-        var found = FindAnyBone(actor, name, out pose, out index);
-        if(found) { anyBoneCache[(actor, name)] = ((nint)pose, index); anyBoneMissing.TryRemove((actor, name), out _); }
-        else { anyBoneCache.TryRemove((actor, name), out _); anyBoneMissing[(actor, name)] = Environment.TickCount64; }
-        return found;
-    }
-
-    /// <summary>Whether that bone's still the one of that name. (Someone turned into another race can have their new face's pose
-    /// right where the old one was, its bones in another order: the lips were then found up by the nose, a cigarette with them.)</summary>
-    internal static unsafe bool StillBone(hkaPose* pose, int index, string name) =>
-        pose->Skeleton != null && index >= 0 && index < pose->Skeleton->Bones.Length &&
-        BoneName.Is((byte*)((nint)pose->Skeleton->Bones[index].Name.StringAndFlag & ~1), name);
-
-    /// <summary>Whether that's still one of the character's skeletons' poses.</summary>
-    internal static unsafe bool StillPartial(nint actor, nint pose) {
-        var draw = ((GameCharacter*)actor)->GameObject.DrawObject;
-        if(draw == null || draw->Object.GetObjectType() != ObjectType.CharacterBase) return false;
-        var skeleton = ((CharacterBase*)draw)->Skeleton;
-        if(skeleton == null || skeleton->PartialSkeletons == null) return false;
-        for(var p = 0; p < skeleton->PartialSkeletonCount; p++)
-            if((nint)skeleton->PartialSkeletons[p].GetHavokPose(0) == pose) return true;
-        return false;
-    }
 
     /// <summary>The bones of the character's other skeletons (face, hair, tail...) that the body's doesn't have, with
     /// their rest transforms (model space): each from the nearest bone above it the body's skeleton does have.</summary>

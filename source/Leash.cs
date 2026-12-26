@@ -471,56 +471,6 @@ public sealed partial class Plugin {
         return Vector2.Distance(p, a + ab * t);
     }
 
-    internal static readonly WrittenOn<Written> leashFaceWritten = new();
-    private static readonly Dictionary<nint, int> hungMovedFrame = new();   // (each hung skeleton: the frame it was last moved in)
-    private static readonly Dictionary<nint, hkQsTransformf> hungFollowed = new();   // (...and where its body bone was taken to be, after that move)
-
-    /// <summary>The character's other skeletons - the face's, the hair's, a hat's, ears - each hung on a body bone: if
-    /// that bone was moved here, the whole skeleton moved with it (they're placed off it before we pose, so they don't
-    /// follow by themselves: the head and the bunny ears stayed up while the body bent).</summary>
-    internal static unsafe void MoveHungSkeletons(nint actor, hkaPose* bodyPose, Dictionary<int, hkQsTransformf> before) {
-        var draw = ((GameCharacter*)actor)->GameObject.DrawObject;
-        if(draw == null || draw->Object.GetObjectType() != ObjectType.CharacterBase) return;
-        var skeleton = ((CharacterBase*)draw)->Skeleton;
-        if(skeleton == null || skeleton->PartialSkeletons == null) return;
-        for(var p = 1; p < skeleton->PartialSkeletonCount; p++) {
-            ref var hung = ref skeleton->PartialSkeletons[p];
-            int on = hung.ConnectedParentBoneIndex;
-            if(on < 0 || !before.TryGetValue(on, out var was)) continue;
-            var now = BoneAt(bodyPose, on, hkaPose.PropagateOrNot.DontPropagate);
-            if(now == null) continue;
-            var partial = hung.GetHavokPose(0);
-            if(partial == null || partial->Skeleton == null || partial->ModelInSync == 0) continue;
-            var key = (nint)partial;
-            // (moved already this frame - by an earlier stage, the dangling, say: this one's move goes on top of that, from
-            // where that one left the bone - not from what this stage was handed. Some hand over the bone as it was before
-            // the frame's first move (a kiss, its legs after: the same lot), and moved from there the head went twice as far:
-            // off the body)
-            var again = hungMovedFrame.TryGetValue(key, out var movedIn) && movedIn == renderFrame;
-            if(again && hungFollowed.TryGetValue(key, out var followed)) was = followed;
-            hungMovedFrame[key] = renderFrame;
-            hungFollowed[key] = *now;
-            // the bone's move: from where it was to where it is now
-            var wasTurn = Quaternion.Normalize(new Quaternion(was.Rotation.X, was.Rotation.Y, was.Rotation.Z, was.Rotation.W));
-            var nowTurn = Quaternion.Normalize(new Quaternion(now->Rotation.X, now->Rotation.Y, now->Rotation.Z, now->Rotation.W));
-            var turn = Quaternion.Normalize(nowTurn * Quaternion.Inverse(wasTurn));
-            Vector3 pivot = ToVector(was.Translation), movedPivot = ToVector(now->Translation);
-            var count = partial->Skeleton->Bones.Length;
-            for(var index = 0; index < count; index++) {
-                var bone = BoneAt(partial, index, hkaPose.PropagateOrNot.DontPropagate);
-                if(bone == null) continue;
-                var current = *bone;
-                var known = leashFaceWritten.TryGetValue(partial, index, out var last) && last.Valid;
-                var start = again ? current : known && Same(current, last.Result) ? last.Base : current;
-                var moved = Moved(start, pivot, movedPivot, turn, 1);
-                *bone = moved;
-                leashFaceWritten[partial, index] = new Written { Valid = true, Base = again && known ? last.Base : start, Result = moved };
-            }
-        }
-        // (never those of this frame: one moved twice would go twice as far)
-        if(hungMovedFrame.Count > 256) foreach(var (old, frame) in hungMovedFrame) if(frame != renderFrame) { hungMovedFrame.Remove(old); hungFollowed.Remove(old); }
-    }
-
     /// <summary>The back and neck bent toward a spot (world) - <paramref name="amount"/> of the furthest bend (never
     /// past pointing right at it); the head turned back up part of the way.</summary>
     private unsafe void BendBody(nint actor, Vector3 towardWorld, float degrees, bool done) {

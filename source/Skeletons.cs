@@ -11,7 +11,7 @@ namespace GrabbySlappy;
 /// as many bones - so where it is and how many bones it has don't tell them apart: how it rests does. Looked at again once a phase
 /// (Presence.AsOf), and another one gets a new Rig: whatever was kept on the last goes with it.
 /// So nothing's kept by a skeleton's address anywhere else: it's a field of Rig, or holds the Rig it was made for and compares that.</summary>
-internal static unsafe class Skeletons {
+internal static unsafe partial class Skeletons {
     private const int Most = 1024;   // (a crowd's: bodies, faces, hair, hats)
     private static readonly ConcurrentDictionary<nint, Rig> known = new();
 

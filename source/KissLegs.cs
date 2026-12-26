@@ -334,16 +334,6 @@ public sealed partial class Plugin {
 
     internal static unsafe Vector2 KissFlat(hkaPose* pose, float unit, int index) { var at = RestTransform(pose, index).At; return new Vector2(at.Z, at.Y) / unit; }
 
-    internal static unsafe void MoveSubtree(Body body, hkaPose* pose, int root, Vector3 by, HashSet<int> touched) {
-        if(by == Vector3.Zero) return;
-        foreach(var index in Subtree(body, pose, root)) {
-            var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
-            if(bone == null) continue;
-            touched.Add(index);
-            bone->Translation.X += by.X; bone->Translation.Y += by.Y; bone->Translation.Z += by.Z;
-        }
-    }
-
     /// <summary>The legs put where the spot (the body's own axes) wants them: the body turned to it, stepped in or
     /// lowered - or down on the knees; eased from how they were for the last spot. No kiss on (<paramref name="kissing"/>
     /// false): held as they were left. False: out of reach whatever they do, and nothing of the legs' to keep up

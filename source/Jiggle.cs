@@ -600,7 +600,6 @@ public sealed partial class Plugin {
         if(handBodies.TryGetValue(actor, out var hands)) hands.Jiggled[index] = written;
     }
 
-    private static int jiggleFoundNow, jiggleMissedNow;   // (this frame, StartOf: the jiggle's own change found still on a bone - and of those, how many would've been taken for a new pose)
     private int jiggleFoundAll, jiggleMissedAll, jiggleFoundFrames, jiggleFrames;
     private double jiggleFoundSaidAt;
 

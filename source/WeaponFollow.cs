@@ -78,7 +78,6 @@ public sealed partial class Plugin {
     }
 
     private static readonly string[] WeaponLimbs = { "j_te_r", "j_te_l", "j_ude_b_r", "j_ude_b_l", "j_sebo_c", "j_kosi" };
-    internal static unsafe byte* BoneText(hkaPose* pose, int bone) => (byte*)((nint)pose->Skeleton->Bones[bone].Name.StringAndFlag & ~1);
 
     /// <summary>Which bones those are in that skeleton: looked for once.</summary>
     private unsafe int[] WeaponLimbsOf(hkaPose* pose) {

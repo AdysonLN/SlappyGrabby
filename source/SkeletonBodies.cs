@@ -1,0 +1,137 @@
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+using FFXIVClientStructs.Havok.Animation.Rig;
+using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
+
+namespace GrabbySlappy;
+
+/// <summary>One character's springs and where its bones are in its skeleton.</summary>
+internal sealed partial class Body {
+    public nint Actor;
+    public Rig? Rig;                           // the skeleton all this is of: another one, and it's let go of (BoneNames)
+    public readonly BoneSpring?[] Springs = new BoneSpring?[ZoneDef.All.Length];
+    public readonly Dictionary<int, Written> Last = new();   // by bone index
+    public readonly Dictionary<int, Written> Jiggled = new();   // (what the jiggle wrote last, by bone index - it comes after everything that starts from StartOf)
+    public readonly BoneSpring[][]?[] Links = new BoneSpring[][]?[ZoneDef.All.Length];  // chain parts: a spring per link
+    // held: each of the part's bones as it was against its parent when taken (its own animation stops while held)
+    public readonly Dictionary<int, hkQsTransformf>?[] PinLocal = new Dictionary<int, hkQsTransformf>?[ZoneDef.All.Length];
+    public readonly float[] PinWeight = new float[ZoneDef.All.Length];   // 0..1: eased in when taken, out when let go
+    public readonly Dictionary<int, int[]> Subtrees = new();  // a bone and everything under it (hands)
+    public readonly Dictionary<string, int[]> Carried = new(); // a part's bone: the other bones that go with it (CarriedBones)
+    public Matrix4x4[]? Pre, Delta, Post;      // (Post: the bones as drawn, last frame)            // bones as we left them / what Customize+ & co did to them after us
+    public Matrix4x4[]? LocalDelta;            // the same in each bone's own space (against its parent): Customize+'s
+                                               // own per-bone change, whatever the pose - it carries down the chain
+    public readonly Turns<Matrix4x4> PreTurns = new(), DeltaTurns = new(), PostTurns = new(), LocalTurns = new();
+    public readonly Turns<hkQsTransformf> DrawnTurns = new();
+    public nint PreSkeleton;
+    public readonly LegsDrawn Legs = new();    // (posed legs: as left at the very end of the bone update, as drawn - KissLegs.cs)
+    public hkQsTransformf[]? Drawn;            // (the bones exactly as drawn last frame - after Customize+ & co)
+    public int KissPosedFrame = -10;           // (the last frame a kiss - or its crouch, a stance held after it - posed them)
+}
+
+/// <summary>What was written onto a bone last frame, and what was there before: when the game didn't pose the
+/// bone again since (a frozen pose), the old base is used, so the offset isn't added twice.</summary>
+internal struct Written {
+    public bool Valid;
+    public hkQsTransformf Base, Result;
+}
+
+// Each one's record: what was written on their bones, and what was there before.
+internal static unsafe partial class Skeletons {
+    internal static int renderFrame;
+
+    internal static readonly Dictionary<nint, Body> bodies = ByAddress.Map<Body>();
+
+    internal static Body BodyFor(nint actor) {
+        if(!bodies.TryGetValue(actor, out var body)) bodies[actor] = body = new Body { Actor = actor };
+        return body;
+    }
+
+    internal static readonly Dictionary<nint, Body> handBodies = ByAddress.Map<Body>();
+
+    /// <summary>The record of what was written to a character's arms (yours, or a paired player's).</summary>
+    internal static Body HandBody(nint actor) {
+        if(!handBodies.TryGetValue(actor, out var body)) {
+            ByAddress.MakeRoom(handBodies, 128, actor);
+            handBodies[actor] = body = new Body { Actor = actor };
+        }
+        return body;
+    }
+
+    internal static unsafe int BoneIndex(Body body, hkaPose* pose, string name) => BoneNames(body, pose).TryGetValue(name, out var index) ? index : -1;
+
+    /// <summary>The skeleton's bones by name - and what's kept for another skeleton let go of.</summary>
+    internal static unsafe Dictionary<string, int> BoneNames(Body body, hkaPose* pose) {
+        if(body.Rig is { } had && had.IsNow(pose->Skeleton)) return had.Names;   // (asked thousands of times a frame)
+        var rig = Skeletons.Of(pose);
+        if(rig != body.Rig) {
+            body.Rig = rig;
+            body.Arms = null;
+            body.Last.Clear();
+            body.Jiggled.Clear();
+            body.Subtrees.Clear();
+            body.Carried.Clear();
+            Array.Clear(body.PinLocal);   // (by bone index too: a part still held is taken anew, as the new one has it)
+        }
+        return rig.Names;
+    }
+
+    // ---------------------------------------------------------------- what was written, and what was there before
+
+    internal static readonly WrittenOn<Written> looseWritten = new();   // (static: RotateSubtree keeps it up to date)
+    internal static readonly WrittenOn<Written> leashFaceWritten = new();
+
+    internal static int frozenStartsNow;   // (this frame: bones put back as the game had them, its pose not renewed)
+    internal static int frozenAfterOthersNow;   // (the same, the bone changed after us last frame - Customize+ & co)
+    internal static int jiggleFoundNow, jiggleMissedNow;   // (this frame, StartOf: the jiggle's own change found still on a bone - and of those, how many would've been taken for a new pose)
+
+    /// <summary>Where to start from: the bone as the game posed it - or, if the game didn't pose it again since our
+    /// last change (a frozen pose), what it was before that change, so the offset isn't added twice.</summary>
+    internal static hkQsTransformf StartOf(Body body, int index, hkQsTransformf current) {
+        // (the jiggle's own change - made after everything that starts here, so none of them knew it: still on the bone,
+        // not animated again since, taken back first and what was under it worked on as below. Taken for a new pose, a
+        // carry moved a jiggling butt on a second time every frame the game didn't animate it again - it shook)
+        if(body.Jiggled.TryGetValue(index, out var jiggled) && jiggled.Valid && Near(current, jiggled.Result)) {
+            jiggleFoundNow++;
+            if(!(body.Last.TryGetValue(index, out var seen) && seen.Valid && Near(current, seen.Result)) &&
+               !(body.Drawn is { } drawnThen && index < drawnThen.Length && Near(current, drawnThen[index]))) jiggleMissedNow++;
+            current = jiggled.Base;
+        }
+        if(body.Last.TryGetValue(index, out var last) && last.Valid) {
+            if(Same(current, last.Result)) { frozenStartsNow++; return last.Base; }
+            // (near, not exactly: a bone the game didn't animate again is worked out again from its parent - the same to a
+            // hair, not to the bit)
+            if(Near(current, last.Result)) { frozenAfterOthersNow++; return last.Base; }
+            // (not posed again by the game since, but changed after us - Customize+ & co: still last frame's bone, as it
+            // was drawn. Taken as a new pose from the game, our change went on twice every other frame - the fingers
+            // (posed on top of what they're given) shook)
+            var drawn = body.Drawn;
+            if(drawn != null && index < drawn.Length && Near(current, drawn[index])) { frozenAfterOthersNow++; return last.Base; }
+        }
+        return current;
+    }
+
+    /// <summary>A bone of the body's skeleton as the game posed it (null: none; without the body: as it is now).</summary>
+    internal static unsafe hkQsTransformf? BodyStart(Body? body, hkaPose* pose, int index) {
+        if(index < 0) return null;
+        var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
+        return bone == null ? null : body == null ? *bone : StartOf(body, index, *bone);
+    }
+
+    /// <summary>A bone's position as the game posed it (before our changes this frame).</summary>
+    internal static unsafe bool TryStart(Body body, hkaPose* pose, string name, out Vector3 at) {
+        at = default;
+        var index = BoneIndex(body, pose, name);
+        if(index < 0) return false;
+        var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
+        if(bone == null) return false;
+        at = ToVector(StartOf(body, index, *bone).Translation);
+        return true;
+    }
+
+    internal static Matrix4x4 DeltaOf(Body body, int index) {
+        var delta = body.Delta;
+        return delta != null && index >= 0 && index < delta.Length ? delta[index] : Matrix4x4.Identity;
+    }
+}

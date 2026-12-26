@@ -2,106 +2,22 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Numerics;
-using System.Runtime.CompilerServices;
 using Dalamud.Game.ClientState.Objects.Types;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
-using Skeleton = FFXIVClientStructs.FFXIV.Client.Graphics.Render.Skeleton;
 using GameCharacter = FFXIVClientStructs.FFXIV.Client.Game.Character.Character;
 
 namespace GrabbySlappy;
 
 // The characters being touched: their springs, and writing them onto the bones every frame.
 public sealed partial class Plugin {
-    /// <summary>One character's springs and where its bones are in its skeleton.</summary>
-    internal sealed partial class Body {
-        public nint Actor;
-        public Rig? Rig;                           // the skeleton all this is of: another one, and it's let go of (BoneNames)
-        public readonly BoneSpring?[] Springs = new BoneSpring?[ZoneDef.All.Length];
-        public readonly Dictionary<int, Written> Last = new();   // by bone index
-        public readonly Dictionary<int, Written> Jiggled = new();   // (what the jiggle wrote last, by bone index - it comes after everything that starts from StartOf)
-        public readonly BoneSpring[][]?[] Links = new BoneSpring[][]?[ZoneDef.All.Length];  // chain parts: a spring per link
-        // held: each of the part's bones as it was against its parent when taken (its own animation stops while held)
-        public readonly Dictionary<int, hkQsTransformf>?[] PinLocal = new Dictionary<int, hkQsTransformf>?[ZoneDef.All.Length];
-        public readonly float[] PinWeight = new float[ZoneDef.All.Length];   // 0..1: eased in when taken, out when let go
-        public readonly Dictionary<int, int[]> Subtrees = new();  // a bone and everything under it (hands)
-        public readonly Dictionary<string, int[]> Carried = new(); // a part's bone: the other bones that go with it (CarriedBones)
-        public Matrix4x4[]? Pre, Delta, Post;      // (Post: the bones as drawn, last frame)            // bones as we left them / what Customize+ & co did to them after us
-        public Matrix4x4[]? LocalDelta;            // the same in each bone's own space (against its parent): Customize+'s
-                                                   // own per-bone change, whatever the pose - it carries down the chain
-        public readonly Turns<Matrix4x4> PreTurns = new(), DeltaTurns = new(), PostTurns = new(), LocalTurns = new();
-        public readonly Turns<hkQsTransformf> DrawnTurns = new();
-        public nint PreSkeleton;
-        public readonly LegsDrawn Legs = new();    // (posed legs: as left at the very end of the bone update, as drawn - KissLegs.cs)
-        public hkQsTransformf[]? Drawn;            // (the bones exactly as drawn last frame - after Customize+ & co)
-        public int KissPosedFrame = -10;           // (the last frame a kiss - or its crouch, a stance held after it - posed them)
-    }
-
-    /// <summary>What was written onto a bone last frame, and what was there before: when the game didn't pose the
-    /// bone again since (a frozen pose), the old base is used, so the offset isn't added twice.</summary>
-    internal struct Written {
-        public bool Valid;
-        public hkQsTransformf Base, Result;
-    }
-
-    internal static readonly Dictionary<nint, Body> bodies = ByAddress.Map<Body>();
     private readonly Stopwatch clock = Stopwatch.StartNew();
     private double lastStep;
     private readonly Random random = new();
     // the bounce slider's 100% is 1.5x the parts' own spring speeds (it used to be the 150% setting)
     private const float BounceScale = 1.5f;
     internal readonly HashSet<string> missingBones = new();
-
-    /// <summary>The body's pose (the main skeleton: everything we touch is in it). Null: not drawn as a person, or not there
-    /// any more - whatever address is kept somewhere, nobody gone is read. (<paramref name="reader"/>: for the log.)</summary>
-    internal static unsafe hkaPose* Pose(nint actor, out Skeleton* skeleton, [CallerMemberName] string reader = "") {
-        skeleton = null;
-        if(!Presence.Has(actor, reader)) return null;
-        var draw = ((GameCharacter*)actor)->GameObject.DrawObject;
-        if(draw == null || draw->Object.GetObjectType() != ObjectType.CharacterBase) return null;
-        var characterBase = (CharacterBase*)draw;
-        if(characterBase->GetModelType() != CharacterBase.ModelType.Human) return null;
-        skeleton = characterBase->Skeleton;
-        if(skeleton == null || skeleton->PartialSkeletons == null || skeleton->PartialSkeletonCount < 1) return null;
-        var pose = skeleton->PartialSkeletons[0].GetHavokPose(0);
-        if(pose == null || pose->Skeleton == null || pose->Skeleton->Bones.Length > 4096) return null;
-        FirstTouch.Of(actor);
-        return pose;
-    }
-
-    /// <summary>A bone of the pose to change - null when the index isn't one of its bones. (The game's own call doesn't
-    /// check: an index from a skeleton that's since been swapped for a smaller one - a pair redrawn by a mod sync, made
-    /// again where the old one was - wrote past the pose, into the game's animation data, and the game crashed later.)</summary>
-    internal static unsafe hkQsTransformf* BoneAt(hkaPose* pose, int index, hkaPose.PropagateOrNot propagate) {
-        if(pose == null || index < 0 || pose->Skeleton == null) return null;
-        if(index >= pose->ModelPose.Length || index >= pose->LocalPose.Length || index >= pose->Skeleton->Bones.Length) return null;
-        if(pose == handPreviewPose) return pose->ModelPose.Data + index;
-        return pose->AccessBoneModelSpace(index, propagate);
-    }
-
-    internal static unsafe int BoneIndex(Body body, hkaPose* pose, string name) => BoneNames(body, pose).TryGetValue(name, out var index) ? index : -1;
-
-    /// <summary>The skeleton's bones by name - and what's kept for another skeleton let go of.</summary>
-    internal static unsafe Dictionary<string, int> BoneNames(Body body, hkaPose* pose) {
-        if(body.Rig is { } had && had.IsNow(pose->Skeleton)) return had.Names;   // (asked thousands of times a frame)
-        var rig = Skeletons.Of(pose);
-        if(rig != body.Rig) {
-            body.Rig = rig;
-            body.Arms = null;
-            body.Last.Clear();
-            body.Jiggled.Clear();
-            body.Subtrees.Clear();
-            body.Carried.Clear();
-            Array.Clear(body.PinLocal);   // (by bone index too: a part still held is taken anew, as the new one has it)
-        }
-        return rig.Names;
-    }
-
-    internal static Body BodyFor(nint actor) {
-        if(!bodies.TryGetValue(actor, out var body)) bodies[actor] = body = new Body { Actor = actor };
-        return body;
-    }
 
     private BoneSpring SpringFor(Body body, int zone) =>
         ZoneDef.All[zone].Kind is ZoneKind.Skin or ZoneKind.Hand ? new BoneSpring(DefFor(zone))      // (a hand resting on the skin pulls nothing: a spring that goes nowhere)
@@ -444,145 +360,6 @@ public sealed partial class Plugin {
             result[b] = Blend(self, full, w);
         }
         return result;
-    }
-
-    /// <summary>A bone of the body's skeleton as the game posed it (null: none; without the body: as it is now).</summary>
-    internal static unsafe hkQsTransformf? BodyStart(Body? body, hkaPose* pose, int index) {
-        if(index < 0) return null;
-        var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
-        return bone == null ? null : body == null ? *bone : StartOf(body, index, *bone);
-    }
-
-    internal static Quaternion TurnOf(in hkQsTransformf t) => new(t.Rotation.X, t.Rotation.Y, t.Rotation.Z, t.Rotation.W);
-
-    /// <summary>A bone against its parent (both model space).</summary>
-    internal static hkQsTransformf LocalOf(hkQsTransformf parent, hkQsTransformf child) {
-        var undo = Quaternion.Inverse(TurnOf(parent));
-        var ps = Vector3.Max(ToVector(parent.Scale), new Vector3(1e-4f));
-        var at = Vector3.Transform(ToVector(child.Translation) - ToVector(parent.Translation), undo) / ps;
-        var turn = Quaternion.Normalize(undo * TurnOf(child));
-        var scale = ToVector(child.Scale) / ps;
-        var result = child;
-        result.Translation.X = at.X; result.Translation.Y = at.Y; result.Translation.Z = at.Z;
-        result.Rotation.X = turn.X; result.Rotation.Y = turn.Y; result.Rotation.Z = turn.Z; result.Rotation.W = turn.W;
-        result.Scale.X = scale.X; result.Scale.Y = scale.Y; result.Scale.Z = scale.Z;
-        return result;
-    }
-
-    /// <summary>A bone put back on its parent (model space) from how it was against it.</summary>
-    internal static hkQsTransformf ComposeWith(hkQsTransformf parent, hkQsTransformf local) {
-        var pt = TurnOf(parent);
-        var ps = ToVector(parent.Scale);
-        var at = ToVector(parent.Translation) + Vector3.Transform(ToVector(local.Translation) * ps, pt);
-        var turn = Quaternion.Normalize(pt * TurnOf(local));
-        var scale = ps * ToVector(local.Scale);
-        var result = local;
-        result.Translation.X = at.X; result.Translation.Y = at.Y; result.Translation.Z = at.Z;
-        result.Rotation.X = turn.X; result.Rotation.Y = turn.Y; result.Rotation.Z = turn.Z; result.Rotation.W = turn.W;
-        result.Scale.X = scale.X; result.Scale.Y = scale.Y; result.Scale.Z = scale.Z;
-        return result;
-    }
-
-    /// <summary>A bone's position as the game posed it (before our changes this frame).</summary>
-    internal static unsafe bool TryStart(Body body, hkaPose* pose, string name, out Vector3 at) {
-        at = default;
-        var index = BoneIndex(body, pose, name);
-        if(index < 0) return false;
-        var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
-        if(bone == null) return false;
-        at = ToVector(StartOf(body, index, *bone).Translation);
-        return true;
-    }
-
-    /// <summary>Where to start from: the bone as the game posed it - or, if the game didn't pose it again since our
-    /// last change (a frozen pose), what it was before that change, so the offset isn't added twice.</summary>
-    internal static hkQsTransformf StartOf(Body body, int index, hkQsTransformf current) {
-        // (the jiggle's own change - made after everything that starts here, so none of them knew it: still on the bone,
-        // not animated again since, taken back first and what was under it worked on as below. Taken for a new pose, a
-        // carry moved a jiggling butt on a second time every frame the game didn't animate it again - it shook)
-        if(body.Jiggled.TryGetValue(index, out var jiggled) && jiggled.Valid && Near(current, jiggled.Result)) {
-            jiggleFoundNow++;
-            if(!(body.Last.TryGetValue(index, out var seen) && seen.Valid && Near(current, seen.Result)) &&
-               !(body.Drawn is { } drawnThen && index < drawnThen.Length && Near(current, drawnThen[index]))) jiggleMissedNow++;
-            current = jiggled.Base;
-        }
-        if(body.Last.TryGetValue(index, out var last) && last.Valid) {
-            if(Same(current, last.Result)) { frozenStartsNow++; return last.Base; }
-            // (near, not exactly: a bone the game didn't animate again is worked out again from its parent - the same to a
-            // hair, not to the bit)
-            if(Near(current, last.Result)) { frozenAfterOthersNow++; return last.Base; }
-            // (not posed again by the game since, but changed after us - Customize+ & co: still last frame's bone, as it
-            // was drawn. Taken as a new pose from the game, our change went on twice every other frame - the fingers
-            // (posed on top of what they're given) shook)
-            var drawn = body.Drawn;
-            if(drawn != null && index < drawn.Length && Near(current, drawn[index])) { frozenAfterOthersNow++; return last.Base; }
-        }
-        return current;
-    }
-
-    internal static Vector3 ToVector(in FFXIVClientStructs.Havok.Common.Base.Math.Vector.hkVector4f v) => new(v.X, v.Y, v.Z);
-
-    /// <summary>A bone turned by <paramref name="turn"/> and grown by <paramref name="grow"/> round
-    /// <paramref name="pivot"/>, which itself moves to <paramref name="movedPivot"/>.</summary>
-    internal static hkQsTransformf Moved(hkQsTransformf start, Vector3 pivot, Vector3 movedPivot, Quaternion turn, float grow) {
-        var result = start;
-        var at = movedPivot + Vector3.Transform((ToVector(start.Translation) - pivot) * grow, turn);
-        result.Translation.X = at.X; result.Translation.Y = at.Y; result.Translation.Z = at.Z;
-        var rotation = Quaternion.Normalize(turn * new Quaternion(start.Rotation.X, start.Rotation.Y, start.Rotation.Z, start.Rotation.W));
-        result.Rotation.X = rotation.X; result.Rotation.Y = rotation.Y;
-        result.Rotation.Z = rotation.Z; result.Rotation.W = rotation.W;
-        result.Scale.X *= grow; result.Scale.Y *= grow; result.Scale.Z *= grow;
-        return result;
-    }
-
-    internal static bool Near(in hkQsTransformf a, in hkQsTransformf b) {
-        const float at = 2e-4f, size = 1e-4f;
-        if(MathF.Abs(a.Translation.X - b.Translation.X) > at || MathF.Abs(a.Translation.Y - b.Translation.Y) > at ||
-           MathF.Abs(a.Translation.Z - b.Translation.Z) > at) return false;
-        if(MathF.Abs(a.Scale.X - b.Scale.X) > size || MathF.Abs(a.Scale.Y - b.Scale.Y) > size || MathF.Abs(a.Scale.Z - b.Scale.Z) > size) return false;
-        var dot = a.Rotation.X * b.Rotation.X + a.Rotation.Y * b.Rotation.Y + a.Rotation.Z * b.Rotation.Z + a.Rotation.W * b.Rotation.W;
-        return MathF.Abs(dot) > 1 - 2e-6f;
-    }
-
-    internal static bool Same(in hkQsTransformf a, in hkQsTransformf b) =>
-        a.Translation.X == b.Translation.X && a.Translation.Y == b.Translation.Y && a.Translation.Z == b.Translation.Z &&
-        a.Rotation.X == b.Rotation.X && a.Rotation.Y == b.Rotation.Y && a.Rotation.Z == b.Rotation.Z && a.Rotation.W == b.Rotation.W &&
-        a.Scale.X == b.Scale.X && a.Scale.Y == b.Scale.Y && a.Scale.Z == b.Scale.Z;
-
-    /// <summary>The character's root (model space to world): position, turn and scale.</summary>
-    internal static unsafe bool Root(nint actor, out Vector3 position, out Quaternion rotation, out Vector3 scale, [CallerMemberName] string reader = "") {
-        position = default; rotation = Quaternion.Identity; scale = Vector3.One;
-        if(Pose(actor, out var skeleton, reader) == null || skeleton == null) return false;
-        var transform = skeleton->Transform;
-        position = (Vector3)transform.Position;
-        rotation = transform.Rotation;
-        // (the hover preview of a grab out of reach: you, as if stood in front of it - HandPreview.cs; its thread only)
-        if(previewStance is { } stance && stance.Actor == actor) (position, rotation) = (stance.At, stance.Turn);
-        scale = (Vector3)transform.Scale;
-        return float.IsFinite(position.X) && float.IsFinite(rotation.W) && scale.Y > 0.01f;
-    }
-
-    /// <summary>A bone's model-space transform, only read (nothing in the skeleton is touched or synced).</summary>
-    internal static unsafe bool PeekModel(hkaPose* pose, int index, out hkQsTransformf t) {
-        t = default;
-        if(pose == null || index < 0 || index >= pose->ModelPose.Length) return false;
-        t = pose->ModelPose[index];
-        return float.IsFinite(t.Translation.X);
-    }
-
-    /// <summary>A bone's position in model space, as posed now.</summary>
-    internal static unsafe bool ModelPoint(nint actor, Body body, string name, out Vector3 position) {
-        position = default;
-        var pose = Pose(actor, out _);
-        if(pose == null) return false;
-        var index = BoneIndex(body, pose, name);
-        if(index < 0) return false;
-        // only looked at - never "synced": asked from the UI (the circles, every frame while the key's held), a sync
-        // there changed how Customize+ turned the arms afterwards (the hands moved while the key was held)
-        if(!PeekModel(pose, index, out var bone)) return false;
-        var t = bone.Translation;
-        position = new Vector3(t.X, t.Y, t.Z);
-        return float.IsFinite(position.X) && float.IsFinite(position.Y) && float.IsFinite(position.Z);
     }
 
     // Lalafell are left out (they look like children) - as they're drawn: a Lalafell made another race with

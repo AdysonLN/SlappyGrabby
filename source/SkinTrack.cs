@@ -15,8 +15,6 @@ namespace GrabbySlappy;
 //  - breasts / butt: the hand sticks to the skin points it landed on (they move, it moves with them - no jumping);
 //  - the palm: its skin's depth below the palm bones is measured once from your hand's mesh.
 public sealed partial class Plugin {
-    internal static int renderFrame;
-
     // ---------------------------------------------------------------- what Customize+ & co do after us
 
     internal static Matrix4x4 ToMatrix(Vector3 at, Quaternion turn, Vector3 scale) =>
@@ -193,11 +191,6 @@ public sealed partial class Plugin {
         return MathF.Abs(a.M11 - b.M11) < e && MathF.Abs(a.M12 - b.M12) < e && MathF.Abs(a.M13 - b.M13) < e &&
                MathF.Abs(a.M21 - b.M21) < e && MathF.Abs(a.M22 - b.M22) < e && MathF.Abs(a.M23 - b.M23) < e &&
                MathF.Abs(a.M31 - b.M31) < e && MathF.Abs(a.M32 - b.M32) < e && MathF.Abs(a.M33 - b.M33) < e;
-    }
-
-    internal static Matrix4x4 DeltaOf(Body body, int index) {
-        var delta = body.Delta;
-        return delta != null && index >= 0 && index < delta.Length ? delta[index] : Matrix4x4.Identity;
     }
 
     // ---------------------------------------------------------------- skin points right now (bone update)

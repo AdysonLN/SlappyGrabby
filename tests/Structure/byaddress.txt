@@ -82,8 +82,8 @@ by pose, only this frame's or what was written in the last:
   Plugin.povWritten
 
 by what hangs on a leash, or its skeleton: only good in the frame it says:
-  Plugin.hungMovedFrame
-  Plugin.hungFollowed
+  Skeletons.hungMovedFrame
+  Skeletons.hungFollowed
   Plugin.hungShifts
   Plugin.phoneHung
 

@@ -19,8 +19,6 @@ public sealed partial class Plugin {
 
     private readonly Dictionary<nint, FingerTrack> fingerTracks = ByAddress.Map<FingerTrack>();
     private DateTime fingerTracksSaidAt = DateTime.UtcNow;
-    private static int frozenStartsNow;   // (this frame: bones put back as the game had them, its pose not renewed)
-    private static int frozenAfterOthersNow;   // (the same, the bone changed after us last frame - Customize+ & co)
 
     // ---- (debug logging on) legs shaking, carrying or carried: the knees and ankles against the hips, frame to frame
     internal sealed class LegTrack {

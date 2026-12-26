@@ -233,17 +233,6 @@ public sealed partial class Plugin {
     // the grabbing - GPose.cs)
     internal static IGameObject? SelfActor() => selfScoped ?? Presence.You(gposePuppet);
 
-    internal static readonly Dictionary<nint, Body> handBodies = ByAddress.Map<Body>();
-
-    /// <summary>The record of what was written to a character's arms (yours, or a paired player's).</summary>
-    internal static Body HandBody(nint actor) {
-        if(!handBodies.TryGetValue(actor, out var body)) {
-            ByAddress.MakeRoom(handBodies, 128, actor);
-            handBodies[actor] = body = new Body { Actor = actor };
-        }
-        return body;
-    }
-
     // the hand distance: closer (-) or further (+) than the example pose, metres
     internal const float HandCloser = -0.02f, HandFurther = 0.04f;   // 0 = just touching the skin
     // (for now: the hand distance fixed at +0.1 cm - no wheel, no slider - to see how it does with just that)
@@ -1738,17 +1727,6 @@ public sealed partial class Plugin {
 
     // ---------------------------------------------------------------- posing (render hook)
 
-    internal static unsafe int[] Subtree(Body body, hkaPose* pose, int root) {
-        if(body.Subtrees.TryGetValue(root, out var cached)) return cached;
-        var parents = pose->Skeleton->ParentIndices;
-        var list = new List<int> { root };
-        // bones come after their parents, so one pass collects every descendant
-        var inTree = new HashSet<int> { root };
-        for(var i = root + 1; i < parents.Length; i++)
-            if(inTree.Contains(parents[i])) { inTree.Add(i); list.Add(i); }
-        return body.Subtrees[root] = list.ToArray();
-    }
-
     // ---- the upper body turned toward what the hands hold, off to the side or round behind (each one's own: eased)
     private readonly Dictionary<nint, float> handsTwist = ByAddress.Map<float>();   // (radians, + to the left)
     private volatile bool selfTargeting;                           // (you have someone targeted - from the game's update)
@@ -2051,42 +2029,6 @@ public sealed partial class Plugin {
         touched.UnionWith(bendTouched);
         if(local && LoggingOn && renderFrame % 30 == 0)
             Log.Information($"[hands] bent to reach the fingering: solved {solved * 180 / MathF.PI:0.0}°, kept {kept * 180 / MathF.PI:0.0}°, at {now * 180 / MathF.PI:0.0}°");
-        return true;
-    }
-
-    /// <summary>Turns a bone and everything hanging off it round <paramref name="pivot"/> (model space).</summary>
-    internal static unsafe void RotateSubtree(Body body, hkaPose* pose, int root, Vector3 pivot, Quaternion turn, HashSet<int> touched) {
-        if(turn == Quaternion.Identity || !float.IsFinite(turn.LengthSquared() + pivot.LengthSquared())) return;   // (a number gone wrong never gets to the bones)
-        foreach(var index in Subtree(body, pose, root)) {
-            var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
-            if(bone == null) continue;
-            touched.Add(index);
-            var was = *bone;
-            var at = pivot + Vector3.Transform(ToVector(bone->Translation) - pivot, turn);
-            bone->Translation.X = at.X; bone->Translation.Y = at.Y; bone->Translation.Z = at.Z;
-            var rotation = Quaternion.Normalize(turn * new Quaternion(bone->Rotation.X, bone->Rotation.Y, bone->Rotation.Z, bone->Rotation.W));
-            bone->Rotation.X = rotation.X; bone->Rotation.Y = rotation.Y; bone->Rotation.Z = rotation.Z; bone->Rotation.W = rotation.W;
-            // (a lock of hair on the body's j_kami bones, bent before this turned it: noted as it is now - not taken for
-            // new animation next frame, and bent again on top, if the pose stays frozen)
-            if(looseWritten.Count > 0 && looseWritten.TryGetValue(pose, index, out var loose) && loose.Valid && Same(was, loose.Result))
-                looseWritten[pose, index] = loose with { Result = *bone };
-        }
-    }
-
-    internal static unsafe bool Read(hkaPose* pose, int index, out Vector3 at, out Quaternion rotation) {
-        at = default; rotation = Quaternion.Identity;
-        if(index < 0 || pose == null) return false;
-        // only read, when the skeleton's in sync (the "access" call is for changing a bone: it marks it changed - from
-        // the UI, on someone else's hands while picking, that disturbed what Customize+ and the bone update saw next)
-        if(pose->ModelInSync != 0 && PeekModel(pose, index, out var peeked)) {
-            at = ToVector(peeked.Translation);
-            rotation = new Quaternion(peeked.Rotation.X, peeked.Rotation.Y, peeked.Rotation.Z, peeked.Rotation.W);
-            return float.IsFinite(rotation.W);
-        }
-        var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
-        if(bone == null) return false;
-        at = ToVector(bone->Translation);
-        rotation = new Quaternion(bone->Rotation.X, bone->Rotation.Y, bone->Rotation.Z, bone->Rotation.W);
         return true;
     }
 

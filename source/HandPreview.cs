@@ -62,8 +62,8 @@ public sealed partial class Plugin {
     private readonly int[][] previewSides = [new int[1], new int[2]];
     private readonly float[][] previewLooseAt = [new float[1], new float[2]];
     private int previewTriedSides;
-    [ThreadStatic] private static unsafe hkaPose* handPreviewPose;
-    [ThreadStatic] private static (nint Actor, Vector3 At, Quaternion Turn)? previewStance;
+    [ThreadStatic] internal static unsafe hkaPose* handPreviewPose;
+    [ThreadStatic] internal static (nint Actor, Vector3 At, Quaternion Turn)? previewStance;
 
     /// <summary>Where you'd stand to take it: facing the spot, on the side it faces, the grabbing shoulder an arm's
     /// easy reach from it (on their floor).</summary>

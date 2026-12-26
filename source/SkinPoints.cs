@@ -253,26 +253,6 @@ public sealed partial class Plugin {
 
     private byte[]? ReadModelBytes(string file) => Path.IsPathRooted(file) ? File.ReadAllBytes(file) : Data.GetFile(file)?.Data;
 
-    /// <summary>A bone's rest transform (model space), from the skeleton's reference pose.</summary>
-    internal static unsafe (Vector3 At, Quaternion Turn, Vector3 Scale) RestTransform(hkaPose* pose, int index) {
-        var parents = pose->Skeleton->ParentIndices;
-        var reference = pose->Skeleton->ReferencePose;
-        // (asked for fifty times a frame and arm: no list made for it. No skeleton goes a hundred bones deep)
-        Span<int> chain = stackalloc int[128];
-        var deep = 0;
-        for(var i = index; i >= 0 && deep < chain.Length; i = parents[i]) chain[deep++] = i;
-        var at = Vector3.Zero;
-        var turn = Quaternion.Identity;
-        var scale = Vector3.One;
-        for(var k = deep - 1; k >= 0; k--) {
-            var local = reference[chain[k]];
-            at += Vector3.Transform(ToVector(local.Translation) * scale, turn);
-            turn = Quaternion.Normalize(turn * new Quaternion(local.Rotation.X, local.Rotation.Y, local.Rotation.Z, local.Rotation.W));
-            scale *= ToVector(local.Scale);
-        }
-        return (at, turn, scale);
-    }
-
     /// <summary>Starts reading a character's skin (once): the skeleton's rest pose here, the models in the background.</summary>
     private readonly Dictionary<nint, (SkinCloud Old, SkinCloud New)> skinUpgrades = ByAddress.Map<(SkinCloud Old, SkinCloud New)>();
     private unsafe void RequestSkin(nint actor, bool ghostHand = false) {

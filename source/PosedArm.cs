@@ -12,10 +12,6 @@ namespace GrabbySlappy;
 // of anything that isn't skin (Hands.cs) - and a limb bent to a spot. What's worked out is all APE's; here the live pose's
 // bones are only read and turned. (A hand on the skin: ArmHold.cs, APE's too - one it doesn't take is placed by this.)
 public sealed partial class Plugin {
-    internal sealed partial class Body {
-        public ArmBones?[]? Arms;   // (both as APE reads them, once per skeleton: ArmBonesOf)
-    }
-
     /// <summary>What an arm for a put hand keeps from frame to frame: left alone for a while, it starts afresh.</summary>
     internal sealed class PutArm {
         public readonly ArmPlaceState State = new();
@@ -144,4 +140,8 @@ public sealed partial class Plugin {
         RotateSubtree(body, pose, upper, root, swing, touched);
         return true;
     }
+}
+
+internal sealed partial class Body {
+    public ArmBones?[]? Arms;   // (both as APE reads them, once per skeleton: ArmBonesOf)
 }
