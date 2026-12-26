@@ -115,6 +115,7 @@ internal static partial class Program {
         Try("a mesh the card can't take", BadMesh);
         Try("smoke that can't be set up", BadSmoke);
         Try("another picture of the game's", OtherPicture);
+        Try("a hand's ghost kept", Kept);
         Try("a grip that can't be worked out", () => BadGrip(h));
     }
 
@@ -237,6 +238,44 @@ internal static partial class Program {
         ((IDisposable)overlay).Dispose();
         Check("...then unloaded", !Up());
         Marshal.Release(device);
+    }
+
+    /// <summary>A hand's mesh for its ghost: made once, one that can't be left at that (GhostKept.cs).</summary>
+    private static void Kept() {
+        Type Of(string name) => Headless.Dll.GetType($"GrabbySlappy.{name}", true)!;
+        Type In(string name) => Headless.PluginType.GetNestedType(name, Headless.Any)!;
+        // (a triangle on one bone - or none, of which there's no mesh to make)
+        object[] Hand(bool good) {
+            var points = Array.CreateInstance(In("HandPoint"), good ? 3 : 0);
+            for(var i = 0; i < points.Length; i++) points.SetValue(Headless.New("HandPoint", ("Rest", new Vector3(i % 2, i / 2, 0)), ("Bones", new[] { "j_te_l" }), ("Locals", new Vector3[1]), ("Weights", new[] { 1f })), i);
+            var mesh = Headless.New("GhostHandMesh", ("Vertices", points), ("WristDistances", good ? new[] { 1f, 1f, 1f } : []), ("Indices", good ? new[] { 0, 1, 2 } : []), ("FadeLength", .1f),
+                ("Bones", new[] { "j_te_l" }), ("RestUndo", new[] { Matrix4x4.Identity }));
+            var meshes = Array.CreateInstance(In("GhostHandMesh"), 1);
+            meshes.SetValue(mesh, 0);
+            return [meshes];
+        }
+        object Skins(object[] hand, params string[] bones) {
+            var list = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(In("GhostSkin")))!;
+            list.Add(Headless.New("GhostSkin", ("Meshes", hand[0]), ("Bones", bones.ToDictionary(b => b, _ => Matrix4x4.Identity)), ("RootTurn", Quaternion.Identity), ("RootScale", Vector3.One), ("Delta", Matrix4x4.Identity), ("Cancelling", true)));
+            return list;
+        }
+        var type = Of("GhostKept");
+        object New() => type.GetConstructors(Headless.Any).Single().Invoke(["a test's ghost", 0f]);
+        object? Ask(object kept, string how, object skins) => type.GetMethod(how, Headless.Any)!.Invoke(kept, [skins]);
+        bool Working(object kept) => type.GetField("work", Headless.Any)!.GetValue(kept) != null;
+
+        object[] good = Hand(true), bad = Hand(false), other = Hand(true);
+        var kept = New();
+        Check("a hand's ghost: beside the frame, there a while later", Ask(kept, "Beside", Skins(good, "j_te_l")) == null && Till(() => Ask(kept, "Beside", Skins(good, "j_te_l")) != null));
+        var its = Ask(kept, "Beside", Skins(good, "j_te_l"));
+        Check("...the same one from then on", ReferenceEquals(Ask(kept, "Beside", Skins(good, "j_te_l")), its) && ReferenceEquals(Ask(kept, "Here", Skins(good, "j_te_l")), its) && !Working(kept));
+        Check("...another hand's: made anew", Ask(kept, "Beside", Skins(other, "j_te_l")) == null && Till(() => Ask(kept, "Beside", Skins(other, "j_te_l")) is { } next && !ReferenceEquals(next, its)));
+
+        kept = New();
+        Check("one that can't be made: tried once", Ask(kept, "Beside", Skins(bad, "j_te_l")) == null && Working(kept) && Till(() => Ask(kept, "Beside", Skins(bad, "j_te_l")) == null && !Working(kept)));
+        Check("...with another bone there, once more", Ask(kept, "Beside", Skins(bad, "j_te_l", "j_ude_b_l")) == null && Working(kept));
+        kept = New();
+        Check("...made at once: the same, and another hand's is", Ask(kept, "Here", Skins(bad, "j_te_l")) == null && Ask(kept, "Beside", Skins(bad, "j_te_l")) == null && !Working(kept) && Ask(kept, "Here", Skins(good, "j_te_l")) != null);
     }
 
     private static object Mesh(int points) {

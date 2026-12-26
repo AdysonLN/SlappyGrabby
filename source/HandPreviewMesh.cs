@@ -100,10 +100,12 @@ public sealed partial class Plugin {
         SmoothStep(Math.Clamp(distance / MathF.Max(0.001f, fadeLength), 0f, 1f));
 
     internal static unsafe bool CaptureGhostSkin(GhostMesh output, GhostHandMesh[] meshes, SkinCloud cloud, Body body, hkaPose* pose,
-        Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, Matrix4x4 delta, bool cancelling) {
+        Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, Matrix4x4 delta, bool cancelling, Dictionary<string, Matrix4x4>? into = null) {
         if(meshes.Length == 0) return false;
         // copy just the transforms while the scratch pose is valid
-        var bones = new Dictionary<string, Matrix4x4>();
+        // (into: whoever's done with it by the next pose. Else a new one: this one's handed on)
+        var bones = into ?? new Dictionary<string, Matrix4x4>();
+        bones.Clear();
         foreach(var mesh in meshes) {
             foreach(var name in mesh.Bones) {
                 if(bones.ContainsKey(name) || !cloud.Rest.TryGetValue(name, out var rest) ||

@@ -1088,10 +1088,7 @@ public sealed partial class Plugin {
     private float leanGhostLit;
     private int leanGhostSide = -1;
     private hkQsTransformf[] leanGhostPose = Array.Empty<hkQsTransformf>();
-    private readonly GhostMesh leanGhostCapture = new();
-    private readonly GhostSkinMesh?[] leanGhostMesh = new GhostSkinMesh?[2];
-    private (Task<GhostSkinMesh?> Made, int Side, GhostHandMesh[] Of)? leanGhostWork;
-    private readonly GhostHandMesh[]?[] leanGhostNone = new GhostHandMesh[2][];   // (...one that can't be made: not tried again)
+    private readonly GhostKept[] leanGhosts = { new("leaning hand's ghost"), new("leaning hand's ghost") };   // (each hand's)
 
     /// <summary>(The bone update) the ghost's bones: a copy of yours, that hand put there.</summary>
     private void LeanGhost() {
@@ -1126,7 +1123,6 @@ public sealed partial class Plugin {
         var body = HandBody(me.Address);
         var (side, plan) = (wish.Side, wish.Plan);
         var s = SideName[side];
-        leanGhostCapture.Skins.Clear();
         fixed(hkQsTransformf* storage = leanGhostPose) {
             var scratch = *source;
             scratch.ModelPose.Data = storage;
@@ -1134,7 +1130,7 @@ public sealed partial class Plugin {
             try {
                 int upper = BoneIndex(body, &scratch, $"j_ude_a_{s}"), hand = BoneIndex(body, &scratch, $"j_te_{s}");
                 if(upper < 0 || hand < 0) return;
-                var touched = new HashSet<int>();
+                using var lent = Spare.Set(out HashSet<int> touched);
                 var toModel = Quaternion.Inverse(rootTurn);
                 if(!LeanGhostPut(body, &scratch, side, upper, hand, Vector3.Transform(plan.Wrist - rootAt, toModel) / rootScale, Vector3.Transform(plan.HandWay, toModel), Vector3.Transform(plan.PalmWay, toModel), touched)) return;
                 if(RpFormOf(body, &scratch, side) is { } form) {
@@ -1143,26 +1139,12 @@ public sealed partial class Plugin {
                     else LeanShape(shape, form, plan.Bends);
                     PoseSignFingers(body, &scratch, side, shape, touched);
                 }
-                if(!CaptureGhostSkin(leanGhostCapture, cloud.GhostHand[side], cloud, body, &scratch, rootAt, rootTurn, rootScale, Matrix4x4.Identity, true)) return;
+                if(!leanGhosts[side].Capture(cloud.GhostHand[side], cloud, body, &scratch, rootAt, rootTurn, rootScale)) return;
             } finally { handPreviewPose = null; }
         }
-        // (the mesh: made once for a hand, off this thread)
-        if(leanGhostWork is { Made.IsCompleted: true } work) {
-            leanGhostWork = null;
-            if(work.Made.IsCompletedSuccessfully && work.Made.Result != null) leanGhostMesh[work.Side] = work.Made.Result;
-            else leanGhostNone[work.Side] = work.Of;
-        }
-        if(leanGhostMesh[side] is not { } mesh || !GhostSkinFits(mesh, leanGhostCapture.Skins)) {
-            var of = leanGhostCapture.Skins[0].Meshes;
-            if(leanGhostWork == null && !ReferenceEquals(leanGhostNone[side], of)) {
-                var skinsNow = new List<GhostSkin>(leanGhostCapture.Skins);
-                leanGhostWork = (Background.Run("leaning hand's ghost", _ => MakeGhostSkin(skinsNow)), side, of);
-            }
-            return;
-        }
-        if(!GhostSkinBonesOf(mesh, leanGhostCapture.Skins, plan.At, out var bones)) return;
+        if(leanGhosts[side].Posed(plan.At) is not { } skin) return;
         var pulse = wish.Far ? .45f + .55f * (.5f + .5f * MathF.Sin(now % 800 / 800f * MathF.Tau)) : 1f;
-        ShowGhost(OverlayLayer.Lean, new NativeGhostGeometry(HandlePose, -2 - side, new GhostSkinPose(mesh, bones)), plan.At,
+        ShowGhost(OverlayLayer.Lean, new NativeGhostGeometry(HandlePose, -2 - side, skin), plan.At,
             new Vector4(wish.Far ? config.HandPreviewFarColor : config.HandPreviewColor, .66f * leanGhostLit * pulse), now);
     }
 

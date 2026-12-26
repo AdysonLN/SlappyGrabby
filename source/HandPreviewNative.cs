@@ -24,7 +24,8 @@ public sealed partial class Plugin {
     private bool PreviewsOn => mainConfig.ShowHandPreview || mainConfig.ShowPosePreview;
     private long nativeGhostWaitingSince;
     private readonly GhostMesh nativePosed = new();
-    private GhostSkinMesh? nativeSkinMesh, nativePlainMesh;   // (the worker's: the mesh as it stays on the card)
+    private readonly GhostKept nativeKept = new("hand's ghost");   // (the worker's, both: the mesh as it stays on the card)
+    private GhostSkinMesh? nativePlainMesh;
 
     private void HideNativeGhost() {
         nativeGhostWaitingSince = 0;
@@ -133,9 +134,7 @@ public sealed partial class Plugin {
     private NativeGhostGeometry? PrepareSkinnedGhost(HandPreviewResult pose, int generation, NativeGhostGeometry? previous) {
         var skins = pose.Mesh.Skins;
         if(skins.Count == 0 || pose.Mesh.Indices.Count != 0) return null;
-        var mesh = nativeSkinMesh;
-        if(mesh == null || !GhostSkinFits(mesh, skins)) nativeSkinMesh = mesh = MakeGhostSkin(skins);
-        if(mesh == null || !GhostSkinBonesOf(mesh, skins, pose.Anchor, out var bones)) return null;
+        if(nativeKept.Here(skins) is not { } mesh || !GhostSkinBonesOf(mesh, skins, pose.Anchor, out var bones)) return null;
         return GhostPosed(pose, generation, previous, mesh, bones);
     }
 

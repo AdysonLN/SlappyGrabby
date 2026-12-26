@@ -1,7 +1,6 @@
 using System;
-using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
-using System.Threading.Tasks;
 using Dalamud.Bindings.ImGui;
 
 namespace GrabbySlappy;
@@ -20,13 +19,8 @@ public sealed partial class Plugin {
     private float handleLit;
     private bool handleHeld;
     private long handleSince, handleAt;
-    // (each hand's and elbow's mesh, once made: going from one to another makes nothing again)
-    private readonly GhostSkinMesh?[] handleMeshes = new GhostSkinMesh?[8];
-    private Task<GhostSkinMesh?>? handleMeshWork;
-    private GhostHandMesh[]? handleMeshOf;
-    private int handleMeshFor;
-    private readonly GhostHandMesh[]?[] handleMeshNone = new GhostHandMesh[8][];   // (...one that can't be made: not tried again - a circle)
-    private readonly GhostMesh handleCapture = new();
+    // (each hand's, elbow's, foot's and knee's: going from one to another makes nothing again. One that can't be made: a circle)
+    private readonly GhostKept[] handleGhosts = Enumerable.Range(0, 8).Select(_ => new GhostKept("pose handle's ghost", HandleGrow)).ToArray();
 
     private void BeginHandles() {
         handleWant = null;
@@ -125,31 +119,12 @@ public sealed partial class Plugin {
         var pose = Pose(who, out _);
         if(pose == null || pose->ModelInSync == 0 || !Root(who, out var rootAt, out var rootTurn, out var rootScale) || !skins.TryGetValue(who, out var cloud) || !cloud.Done) return;
         var body = HandBody(who);
-        handleCapture.Skins.Clear();
+        var ghost = handleGhosts[(int)part * 2 + side];
         if(!Read(pose, BoneIndex(body, pose, (part switch { PosePart.Elbow => "j_ude_b_", PosePart.Foot => "j_asi_d_", PosePart.Knee => "j_asi_b_", _ => "j_te_" }) + SideName[side]), out var wrist, out _) ||
-           !CaptureGhostSkin(handleCapture, GhostOf(cloud, part)[side], cloud, body, pose, rootAt, rootTurn, rootScale, Matrix4x4.Identity, true)) return;
-        // (the mesh: made once for a hand, off this thread)
-        if(handleMeshWork is { IsCompleted: true } made) {
-            handleMeshWork = null;
-            if(made.IsCompletedSuccessfully && made.Result != null) handleMeshes[handleMeshFor] = made.Result;
-            else handleMeshNone[handleMeshFor] = handleMeshOf;
-        }
-        var slot = (int)part * 2 + side;
-        var handleMesh = handleMeshes[slot];
-        if(handleMesh == null || !GhostSkinFits(handleMesh, handleCapture.Skins)) {
-            if(handleMeshWork == null && !ReferenceEquals(handleMeshNone[slot], handleCapture.Skins[0].Meshes)) {
-                handleMeshOf = handleCapture.Skins[0].Meshes;
-                var skinsNow = new List<GhostSkin>(handleCapture.Skins);
-                handleMeshFor = slot;
-                handleMeshWork = Background.Run("pose handle's ghost", _ => MakeGhostSkin(skinsNow, HandleGrow));
-            }
-            overlay.Hide(OverlayLayer.Handle);
-            return;
-        }
+           !ghost.Capture(GhostOf(cloud, part)[side], cloud, body, pose, rootAt, rootTurn, rootScale)) return;
         var anchor = rootAt + Vector3.Transform(wrist * rootScale, rootTurn);
-        if(!GhostSkinBonesOf(handleMesh, handleCapture.Skins, anchor, out var bones)) return;
-        var geometry = new NativeGhostGeometry(HandlePose, -1, new GhostSkinPose(handleMesh, bones));
+        if(ghost.Posed(anchor) is not { } skin) { overlay.Hide(OverlayLayer.Handle); return; }
         var colour = handleHeld ? Vector3.Lerp(config.HandPreviewColor, Vector3.One, .3f) : config.HandPreviewColor;
-        ShowGhost(OverlayLayer.Handle, geometry, anchor, new Vector4(colour, .6f * handleLit), now, atOnce: true);
+        ShowGhost(OverlayLayer.Handle, new NativeGhostGeometry(HandlePose, -1, skin), anchor, new Vector4(colour, .6f * handleLit), now, atOnce: true);
     }
 }
