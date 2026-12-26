@@ -64,6 +64,7 @@ internal static unsafe class Program {
             Check(off.Count == 0, $"{part.Key}: as it was, {part.Count()} times", string.Concat(off.Take(4)));
         }
         Garbage();
+        ArmRates();
         // (the one failure is made)
         foreach(var e in h.Errors.Where(e => e.Contains("props]") && !e.Contains("one's put away"))) Check(false, e[..Math.Min(e.Length, 1500)]);
         Console.WriteLine(failed == 0 ? "all passed" : $"{failed} failed");
@@ -487,6 +488,88 @@ internal static unsafe class Program {
         Headless.Set(cup, "Way", null);
         Pose();
         See("one that fails, yours", $"{All()} '{h.Get("rpSaid")}'");
+        Clear();
+    }
+
+    /// <summary>How fast a hand goes up or down, one frame on. An arm without this frame's bones gets its weight but isn't posed.</summary>
+    private static void ArmRates() {
+        var pack = P(Taken(me, -1, "rp_pack"));
+        var item = Taken(me, 0, "rp_cigarette");
+        var p = P(item);
+        Arms.Clear();
+        const float dt = .05f;
+        h["lastDt"] = dt;
+        void Rate(string what, float from, float to, float weight = .5f, string last = "") {
+            var arm = Headless.New("RpArm", ("Weight", weight), ("Rising", from), ("Type", last));
+            Arms[(me, 0)] = arm;
+            Do("RpPoseArms", Scene, new List<nint>());
+            var (speed, up) = ((float)Of(arm, "Rising")!, (float)Of(arm, "Weight")!);
+            Check(MathF.Abs(speed - to) < 1e-5f && MathF.Abs(up - (weight + dt * to)) < 1e-5f, $"arm, {what}, {from} to {to}", N(speed, up));
+        }
+        void With(string what, float from, float to, params string[] flags) {
+            foreach(var flag in flags) Headless.Set(p, flag, true);
+            Rate(what, from, to);
+            foreach(var flag in flags) Headless.Set(p, flag, false);
+        }
+
+        Rate("holding", 1, 1.55f);
+        Rate("turned round on the way down", -1, -.35f);
+        var held = (Array)h.Get("handsOwn")!;
+        held.SetValue(Headless.New("HandHold"), 0);
+        Rate("out of the way of a grab", -3, -7);
+        held.SetValue(null, 0);
+        With("busy", 2, 2.6f, "Busy");
+        With("at the lips", 1, 1.25f, "Busy", "Mouth", "AtLips");
+        With("pack brought up", 2, 2.4f, "Brought", "Busy");
+        With("pack leaving", -1, -1.35f, "Brought", "Busy", "Leaving");
+        With("pack finished", -1, -1.35f, "Brought");
+        Headless.Set(p, "Pack", pack);
+        Rate("still in the pack", -1, -1.6f);
+        With("reaching into it", 1, 1.2f, "Reaching");
+        Headless.Set(p, "Pack", null);
+        Headless.Set(p, "Goal", Of(p, "Grip"));
+        Rate("pulled up to the hand", 1, 1.2f);
+        Headless.Set(p, "Goal", null);
+        Headless.Set(item, "Going", true);
+        Rate("put away", -1, -1.6f);
+        h.Put("phoneWeight", me, 1f);
+        Rate("phone taking over", -2, -4);
+        Rate("phone while rising", 1, -1.4f);
+        h.Put("phoneWeight");
+        Headless.Set(item, "Going", false);
+
+        var key = new object[] { (long)me, Of(p, "Side")! };
+        Headless.Set(p, "Side", null);
+        Rate("empty", -1, -1.5f);
+        Rate("after a cap", -1, -1.05f, last: "cap");
+        Rate("after a crown", -1, -1.05f, last: "crown");
+        foreach(var (how, rate) in new[] { ("lid", 1.35f), ("cap", 1.25f), ("crown", 1.25f), ("tab", 1.6f) }) {
+            var cap = Activator.CreateInstance(Headless.Dll.GetType("SlappyProps.PropScene+CapHand")!)!;
+            Headless.Set(cap, "Item", Id(item));
+            Headless.Set(cap, "How", how);
+            h.Put("props.scene.caps", key, cap);
+            Rate(how, 1, rate);
+        }
+        h.Put("props.scene.caps");
+        h.Put("props.scene.assists", key, Activator.CreateInstance(Headless.Dll.GetType("SlappyProps.Assist")!));
+        Rate("round a flame", 1.5f, 1.75f);
+        h.Put("props.scene.assists");
+
+        foreach(var (since, rate) in new[] { (.459f, 2f), (.46f, -1.9f) }) {
+            h.Put("rpSwings", Headless.New("RpSwing", ("Who", me), ("Let", true), ("Since", since), ("P", p)));
+            Rate($"after a throw, {since} s", MathF.CopySign(1.5f, rate), rate);
+        }
+        h.Put("rpSwings");
+        var lean = Headless.New("LeanHand");
+        h.Put("leans", (me, 0), lean);
+        var body = Headless.New("StandingBody+LeanBody", ("ToGo", .21f));
+        h.Put("standing.leanBodies", me, body);
+        Rate("still walking up to lean", 0, -.4f, .29f);
+        Rate("hand already up", 1.5f, 1.9f, .30f);
+        Headless.Set(body, "ToGo", .20f);
+        Rate("near enough to lean", 1.5f, 1.9f, .29f);
+        Headless.Set(lean, "Going", true);
+        Rate("lean let go", -1.5f, -1.9f);
         Clear();
     }
 
