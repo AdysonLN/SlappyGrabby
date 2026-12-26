@@ -413,7 +413,7 @@ public sealed partial class Plugin {
         lists.UiLast.Run();
     }
 
-    private void UpdateToys() => ownToys.Tick(new ToyInput(config.ToysOn && PanicKeyDown(config.ToysStopKey), CapturingKey != 0 || typingNow && !StopsWhileTyping(config.ToysStopKey),
+    private void UpdateToys() => ownToys.Tick(new ToyInput(config.ToysOn && PanicKeyDown(config.ToysStopKey), CapturingKey != 0 || typingNow && !StopsWhileTyping(config.ToysStopKey, ModsDown()),
         remoteToyFelt, System.Threading.Volatile.Read(ref wandToyTicks), wandToyTaken, wandToyGiven));
 
     private void FrameStart() {

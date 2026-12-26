@@ -198,8 +198,10 @@ internal static class Program {
         h.Call("UpdateToys");
         Check("nor is it, still held as the typing ends", On(), $"on {On()}");
         h["typingNow"] = true;
-        var counts = new[] { key, 0x200, 0x200 | key, 0x0D, 0x25, 0x100, 0x400, aim, 0x400 | key, plain, 0x200 | plain, 0x05 }.Select(combo => (bool)h.Call("StopsWhileTyping", combo)! ? 1 : 0);
+        var counts = new[] { key, 0x200, 0x200 | key, 0x0D, 0x25, 0x100, 0x400, aim, 0x400 | key, plain, 0x200 | plain, 0x05 }.Select(combo => (bool)h.Call("StopsWhileTyping", combo, 0)! ? 1 : 0);
         Check("typing: A, Shift, Shift + A, Enter, Left don't count, Ctrl, Alt, with either, F9 and a side button do", string.Concat(counts) == "000001111111", string.Concat(counts));
+        var altGr = new[] { 0x100, 0x400, 0x100 | key, 0x400 | key, 0x500, 0x500 | key }.Select(combo => (bool)h.Call("StopsWhileTyping", combo, 0x500)! ? 1 : 0);
+        Check("typing with Ctrl and Alt both down (AltGr): only a key that has both counts", string.Concat(altGr) == "000011", string.Concat(altGr));
         (down, held) = (false, plain);
         h["ToysStopKey"] = plain;
         h.Call("UpdateToys");
