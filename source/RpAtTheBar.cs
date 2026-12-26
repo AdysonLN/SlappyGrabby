@@ -154,7 +154,7 @@ public sealed partial class Plugin {
                 break;
             case 2:                                          // drunk from
                 if(p.Side == null) { To(9); break; }
-                if(!p.Busy && item.Over >= 1 && arm is { Weight: > .9f } || waited > 2) { RpDo(item, Use.Sip); To(3); }
+                if(!p.Busy && item.Way.Over >= 1 && arm is { Weight: > .9f } || waited > 2) { RpDo(item, Use.Sip); To(3); }
                 break;
             case 3:                                          // down again
                 if(p.Busy || waited < .1) break;

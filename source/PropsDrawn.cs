@@ -19,7 +19,7 @@ internal sealed class PropsDrawn(Props props, PropModels models, PropFaces faces
 
     /// <summary>Put down, too far off for a model, and just as it was: nothing to do for it.</summary>
     internal static bool Rests(RpItem item) =>
-        item is { Near: false, Shown: true, Spilling: false, Over: >= 1, WasMouth: false, WasIn: false, Was: null } && item.P is { Placed: true, Busy: false, Pack: null } p && p.Grip.At == item.DrawnAt && p.Grip.Turn == item.DrawnTurn;
+        item is { Near: false, Shown: true, Spilling: false, Way: { Over: >= 1, WasDown: true } } && item.P is { Placed: true, Busy: false, Pack: null } p && p.Grip.At == item.DrawnAt && p.Grip.Turn == item.DrawnTurn;
 
     /// <summary>A prop out of sight: its stand-in not shown.</summary>
     internal void Hide(RpItem item) {
@@ -38,45 +38,32 @@ internal sealed class PropsDrawn(Props props, PropModels models, PropFaces faces
         var who = (nint)p.Owner;
         (item.At, item.Turn) = (p.Grip.At, p.Grip.Turn);
         item.WasFor = p.Grip;
+        var way = item.Way;
         // (in another hand than it was, or in none: nothing left of how it lay in that)
-        if(p.Side == null || p.Mouth || p.Pack != null || item.Was != p.Side || item.WasMouth || item.WasIn || item.Passed) item.Even?.Forget();
+        if(!way.SameHand(p) || item.Passed) item.Even?.Forget();
         // (tossed: on its way, whatever the hand it\'s come out of is still at)
-        if(props.Scene?.Flying(p) is { } flying) (item.At, item.Turn, item.Over) = (flying.At, flying.Turn, 1);
-        else if(p.Pack is { } pack) {
+        if(props.Scene?.Flying(p) is { } flying) {
+            (item.At, item.Turn) = (flying.At, flying.Turn);
+            way.Finish();
+        } else if(p.Pack is { } pack) {
             if(props.Find(pack.Id, out var from) && from.Shown) (item.At, item.Turn) = PropScene.InPack(p, new SlappyProps.Pose(from.DrawnAt, from.DrawnTurn)) is var inIt ? (inIt.At, inIt.Turn) : default;
         } else if(p.Side != null && !p.Mouth && !others.InHand(item)) return;
-        // (let go, or picked up: over to there in a moment)
-        if(item.Shown && p.Fly == null && (item.Was != p.Side && !(p.Mouth && item.WasMouth) || item.WasMouth != p.Mouth || item.WasIn && p.Pack == null)) {
-            // (taken up: looked at. In the grip it had there already: it goes with the hand)
-            if(item.Was == null && p.Side != null && !item.WasMouth && !item.WasIn) faces.Heads.LookAt(who, item.FromAt, .7f);
-            if(p.AsGripped == null) item.Over = 0;
-        }
-        if(item.WasIn && p.Pack == null) item.Fresh = true;
-        (item.Was, item.WasMouth, item.WasIn) = (p.Side, p.Mouth, p.Pack != null);
+        var (lookAt, fresh) = way.To(p, item.Shown);
+        if(lookAt is { } spot) faces.Heads.LookAt(who, spot, .7f);
+        if(fresh) item.Fresh = true;
         if(p.Lit) item.Fresh = false;
         Vector3 at = item.At;
         var turn = item.Turn;
-        if(item.Over < 1) {
-            var facing = Quaternion.Identity;
-            // (off again before it was there: from where it's got to)
-            if(item.Over <= 0) (item.FromAt, item.FromTurn) = (item.DrawnAt, item.DrawnTurn);
-            if(item.FromWho != 0 && Presence.Has(item.FromWho) && Root(item.FromWho, out var standsAt, out var standsTurn, out _)) {
-                (item.FromAt, item.FromTurn) = PropOver.Along(item.FromAt, item.FromTurn, item.FromRoot, (standsAt, standsTurn));
-                item.FromRoot = (standsAt, standsTurn);
-                facing = standsTurn;
-            }
-            // (round as it is, a cigarette's never spun about itself on the way)
-            if(p.Rig.Kind == "smoke" && item.Over <= 0) item.FromTurn = Quaternion.Normalize(FromTo(Vector3.Transform(Vector3.UnitZ, turn), Vector3.Transform(Vector3.UnitZ, item.FromTurn)) * turn);
-            (item.Over, at, turn) = item.Way.Step(item.Over, ref item.FromAt, ref item.FromTurn, facing, at, turn, lastDt);
+        if(way.Over < 1) {
+            var owner = way.FromWho;
+            (Vector3 At, Quaternion Turn)? stands = owner != 0 && Presence.Has(owner) && Root(owner, out var standsAt, out var standsTurn, out _) ? (standsAt, standsTurn) : null;
+            (at, turn) = way.Step((item.DrawnAt, item.DrawnTurn), stands, at, turn, p.Rig.Kind == "smoke", lastDt);
             // (a glass: level all the way)
             if(p.Rig.Kind == "drink" && p.Side != null && !p.Busy && !p.Mouth) turn = Quaternion.Normalize(FromTo(Vector3.Transform(Vector3.UnitZ, turn), Vector3.Transform(Vector3.UnitZ, p.Grip.Turn)) * turn);
-        } else {
-            (item.FromAt, item.FromTurn) = (at, turn);
-            (item.FromWho, item.FromRoot) = !p.Placed && Root(who, out var stoodAt, out var stoodTurn, out _) ? (who, (stoodAt, stoodTurn)) : default;
-        }
+        } else way.Stay(at, turn, !p.Placed && Root(who, out var stoodAt, out var stoodTurn, out _) ? (who, stoodAt, stoodTurn) : default);
         if(p.Rig.Kind == "ball") others.Ball(item, ref at, ref turn);
         item.Shown = true;
-        item.Way.Drawn(at, turn, item.FromWho, item.FromWho == 0 ? default : item.FromRoot.At, item.FromWho == 0 ? Quaternion.Identity : item.FromRoot.Turn, lastDt);
+        way.Drawn(at, turn, lastDt);
         (item.DrawnAt, item.DrawnTurn) = (at, turn);
         others.Falls(item, at, turn);
         p.Seen = new SlappyProps.Pose(at, turn);

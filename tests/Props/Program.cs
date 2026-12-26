@@ -100,6 +100,7 @@ internal static unsafe class Program {
     private static IDictionary Arms => (IDictionary)h.Get("rpArms")!;
     private static IDictionary Loose => (IDictionary)Of(h.Get("looseModels")!, "loose")!;
     private static object P(object item) => Of(item, "P")!;
+    private static float Over(object item) => (float)Of(Of(item, "Way")!, "Over")!;
     private static long Id(object item) => (long)Of(P(item), "Id")!;
     private static float Weight(nint who, int side) => Arms[Activator.CreateInstance(typeof(ValueTuple<nint, int>), who, side)!] is { } arm ? (float)Of(arm, "Weight")! : -1;
     /// <summary>Asked of the scene.</summary>
@@ -140,7 +141,7 @@ internal static unsafe class Program {
     private static string Drawn(object item) {
         var (at, turn) = ((Vector3)Of(item, "DrawnAt")! - Stood, (Quaternion)Of(item, "DrawnTurn")!);
         if(turn.W < 0) turn = -turn;
-        return $"{N(at.X, at.Y, at.Z, turn.X, turn.Y, turn.Z, turn.W, (float)Of(item, "There")!, (float)Of(item, "Over")!)} shown {Of(item, "Shown")}";
+        return $"{N(at.X, at.Y, at.Z, turn.X, turn.Y, turn.Z, turn.W, (float)Of(item, "There")!, Over(item))} shown {Of(item, "Shown")}";
     }
     private static string Bones(nint model, params int[] which) {
         var pose = PropModel.PoseOf(model);
@@ -289,7 +290,7 @@ internal static unsafe class Program {
         Frames(30);
         See("put down, slid along", $"{(int)Of(glass, "Calm")! < 60} {Drawn(glass)} {Bones(model, 0, 1)}");
         Tell<bool>("PickUp", me, Id(glass), 1);
-        Till("in the hand", () => Of(P(glass), "Side") is { } side && Weight(me, side.ToString() == "Right" ? 0 : 1) >= 1 && (float)Of(glass, "Over")! >= 1);
+        Till("in the hand", () => Of(P(glass), "Side") is { } side && Weight(me, side.ToString() == "Right" ? 0 : 1) >= 1 && Over(glass) >= 1);
         Frames(60);
         See("put down, taken up" + Held, $"{All()} {Drawn(glass)}");
         // (turned over: it all runs out)

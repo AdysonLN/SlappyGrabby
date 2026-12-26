@@ -86,7 +86,7 @@ public sealed partial class Plugin {
         m.Since = now;
         switch(m.Stage) {
             case 0:
-                if(m.Placed ? !p.Placed : !p.Placed && glass.Over < 1) { if(m.Placed && rpPlacing != p.Id) RpMakingEnd(); return; }
+                if(m.Placed ? !p.Placed : !p.Placed && glass.Way.Over < 1) { if(m.Placed && rpPlacing != p.Id) RpMakingEnd(); return; }
                 m.Stage = 1;
                 scene.Make(p.Id, true);                      // (from here on it's held up before them, and looked at)
                 break;

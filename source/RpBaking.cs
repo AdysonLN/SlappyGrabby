@@ -61,7 +61,7 @@ public sealed partial class Plugin {
     private bool RpOnlyStands(RpItem item) {
         var p = item.P;
         return p is { Placed: true, Busy: false, Making: false, Wants: null, On: null, Pack: null, Lit: false, Clearing: false } && p.Glow <= .01f && p.Haze <= .01f && p.Rig.Kind is not ("rope" or "hose" or "hookah" or "vapor" or "flash") &&
-            item is { Going: false, Near: true, Shown: true, Spilling: false, Lent: false, WasIn: false } && item.Over >= 1 && item.There >= .999f && item.PutBy < 0 && (p.Rig.Kind != "drink" || p.Rig.Can || item.Stands is 0 or 1) &&
+            item is { Going: false, Near: true, Shown: true, Spilling: false, Lent: false, Way: { WasIn: false, Over: >= 1 } } && item.There >= .999f && item.PutBy < 0 && (p.Rig.Kind != "drink" || p.Rig.Can || item.Stands is 0 or 1) &&
             rpSliding != p.Id && !rpAimedAt.Contains(p.Id);
     }
 

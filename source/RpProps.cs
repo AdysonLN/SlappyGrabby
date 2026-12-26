@@ -238,15 +238,9 @@ internal sealed class RpItem {
     public string Told = string.Empty; public int ToldTimes; public double ToldAt, ToldNew, ToldLast;   // (yours, as pairs are told of it: RpTold.cs)
     public bool LetsIn; public float SwellFrom;         // (a pair's: they let you light it, pour into it; how big it was in the hand it's come from)
     public bool Passed; public SlappyProps.Pose? Slid; public float Slides;   // (out of another hand just now: where it was in this one, how far on from that - RpSharingHold.cs)
-    public bool WasIn, Fresh;                          // (in its pack; just out of it, not lit yet)
+    public bool Fresh;                                 // (just out of its pack, not lit yet)
     public string Has = string.Empty; public float PutBy = -1;   // (a lent one: what's in it; put by where it was got from - for so long, seconds)
-    public bool WasMouth, Lent;                        // (between the lips; a lighter only there to light one with: put away after)
-    public Hand? Was;                                  // (whose hand it was in, last frame - let go, or picked up: over to there, not all at once)
-    public Vector3 FromAt;
-    public Quaternion FromTurn = Quaternion.Identity;
-    public nint FromWho;                               // (who had it there, and where they stood: it goes along with them. 0: nobody, it was put down)
-    public (Vector3 At, Quaternion Turn) FromRoot;
-    public float Over = 1;
+    public bool Lent;                                  // (a lighter only there to light one with: put away after)
     public readonly PropWay Way = new();
     public SlappyProps.Pose? WasFor;                      // (where it was to be, when it was put where it's drawn)
     public float Level;                                // (kept level as it's moved over in the hand)

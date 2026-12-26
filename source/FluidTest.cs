@@ -16,6 +16,7 @@ internal sealed partial class Jets(Settings mainConfig, ActorSettings whose, Sce
     FluidPick pick, PropModels propModels, Puddles puddles, Dictionary<string, RemotePlayer> remotes, HashSet<nint> legMeasure, Jets.Needs needs) {
     internal sealed class Needs {
         internal delegate bool Hole(nint actor, CageSetup cage, bool drip, out Vector3 at, out Vector3 dir);
+        internal delegate ReadOnlySpan<(nint Actor, int Spot)> ToysTaken();
         internal required Func<nint, Settings> SettingsFor { get; init; }
         internal required Func<nint, RemotePlayer?> RemoteFor { get; init; }
         internal required Func<bool> SceneMode { get; init; }
@@ -26,7 +27,7 @@ internal sealed partial class Jets(Settings mainConfig, ActorSettings whose, Sce
         internal required Func<nint, bool> FingeredInWords { get; init; }
         internal required Func<nint, nint, int, bool> HandFingers { get; init; }
         internal required Func<nint, bool> OralLickOf { get; init; }
-        internal required Func<(nint Actor, int Spot)[]> ToyboxTaken { get; init; }
+        internal required ToysTaken ToyboxTaken { get; init; }
         internal required Func<nint, int> CageSquirtMode { get; init; }
         internal required Func<nint, CageSetup?> CageOf { get; init; }
         internal required Hole CageHole { get; init; }

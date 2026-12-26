@@ -42,7 +42,7 @@ public sealed partial class Plugin {
             if(item.P.Busy) props.Scene?.Break(item.P.Id);
             item.P.Held = null;
             // (there again as the new hand's up with it)
-            if(!item.P.Placed) (item.Shown, item.There, item.Over) = (false, 0, 1);
+            if(!item.P.Placed) { (item.Shown, item.There) = (false, 0); item.Way.Finish(); }
             item.Resize = true;
         }
         RpForgetArms(who);

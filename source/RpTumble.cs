@@ -142,7 +142,7 @@ public sealed partial class Plugin {
         var at = RpMiddle(p, s, grip); var foot = at - Vector3.UnitY * TumbleWords.Under(s, grip.Turn);
         if(!scene.Lie(p.Id, grip, foot)) return false;
         item.Flew = true;
-        (item.Was, item.WasMouth, item.Over) = (null, false, 1);  // (from where it's seen: nothing to go over from)
+        item.Way.Dropped();  // (from where it's seen: nothing to go over from)
         var fall = RpFallOf(p.Id); (fall.Pending, fall.Said, fall.Foot, fall.Thrown, fall.Broke, fall.Hits) = (true, string.Empty, foot, false, string.Empty, string.Empty);
         RpRunSet(); if(!rpRun.Things.TryGetValue(p.Id, out var t)) return false;
         var due = aimed ? RpComesTo(at, speed, PropScene.Plays(p)) : null;
@@ -279,7 +279,7 @@ public sealed partial class Plugin {
             var see = fall.Heard >= 0 || item.Shown; fall.Heard = word; var flying = 0; foreach(var one in rpRun.Things.Values) if(one.Moving) flying++;
             if(config.RpTumble && see && flying < rpRun.T.Most && CameraPosition(out var camera) && Vector3.Distance(camera, at) < PropRoom.FlewSeen) {
                 item.Flew = true;
-                if(!p.Placed && scene.Lie(id, RpGripOf(p, s, from, fromTurn), at)) (item.Was, item.WasMouth, item.Over) = (null, false, 1);   // (whoever takes it next: from where it is, not from the hand it was thrown from)
+                if(!p.Placed && scene.Lie(id, RpGripOf(p, s, from, fromTurn), at)) item.Way.Dropped();   // (whoever takes it next: from where it is, not from the hand it was thrown from)
                 RpRunSet();
                 if(rpRun.Things.TryGetValue(id, out t)) { var (via, clean) = RpViaRead(item.Tells.Via, at); rpRun.Fly(t, after, from, fromTurn, speed, spin, end, turn, TumbleWords.ReadBroke(item.Tells.Broke, out var broke) ? broke : null, RpHitsWhom(item, out var met), met == null ? null : RpBodyParts(RpHitsWhom(item, out _), default), met, via, clean); return true; }
             }

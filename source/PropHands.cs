@@ -477,7 +477,7 @@ public sealed partial class Plugin {
         var type = on?.Type ?? RpArmType(p);
         var size = on?.Size ?? p.Size;
         var moved = arm.Weight > .2f && arm.Hold != null && (arm.Type != type || !second && p.Brought && p.Busy && !arm.WasBusy);   // (or a pack out of a pocket, by a hand that's still up from something)
-        if(moved && !second && p.Rig.Kind == "purse" && item.Shown) item.Over = 0;
+        if(moved && !second && p.Rig.Kind == "purse" && item.Shown) item.Way.Start();
         var k = arm.Type != type || arm.NaturalPalm == Vector3.Zero ? 1 : 1 - MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * 9);
         // (brought somewhere: which way round it is there was looked for from how a hand was then. Gone on easing, that took the hand round with it, half folded)
         if(brought && arm.Brought && k < 1) k = 0;
@@ -659,7 +659,7 @@ public sealed partial class Plugin {
     // (the last ones out by a little - a wrist that doesn't go so far, an arm too short: made up for while it's at something)
     private void RpAimOffset(RpArm arm, RpItem item, Quaternion frame, float scale) {
         var p = item.P;
-        var out_ = p.Busy && !p.Mouth && item.Shown && item.Over >= 1 && arm.Weight >= 1 ? Vector3.Transform(arm.Miss, frame) : Vector3.Zero;
+        var out_ = p.Busy && !p.Mouth && item.Shown && item.Way.Over >= 1 && arm.Weight >= 1 ? Vector3.Transform(arm.Miss, frame) : Vector3.Zero;
         var ease = 1 - MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * (p.Busy ? 5 : 8));
         arm.Off = p.Busy ? arm.Off + out_ * ease : arm.Off * (1 - ease);
         var most = .07f * scale;
@@ -734,7 +734,7 @@ public sealed partial class Plugin {
         arm.HeldTurn = p.Grip.Turn;
         // (at the lips: what the drawn hand's off by made up for)
         var dt = Math.Clamp(lastDt, 0, .1f);
-        if(carry.Travel > .9f && !p.Mouth && p.Pack == null && item.Shown && item.Over >= 1 && arm.Weight >= 1) arm.Off += Vector3.Transform(arm.Miss, frame) * (1 - MathF.Exp(-dt * 7));
+        if(carry.Travel > .9f && !p.Mouth && p.Pack == null && item.Shown && item.Way.Over >= 1 && arm.Weight >= 1) arm.Off += Vector3.Transform(arm.Miss, frame) * (1 - MathF.Exp(-dt * 7));
         else arm.Off *= MathF.Exp(-dt * 6);
         if(!float.IsFinite(arm.Off.LengthSquared())) arm.Off = Vector3.Zero;
         else if(arm.Off.Length() > .05f * scale) arm.Off = Vector3.Normalize(arm.Off) * (.05f * scale);

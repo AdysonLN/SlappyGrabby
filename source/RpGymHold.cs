@@ -40,7 +40,7 @@ public sealed partial class Plugin {
         if(!arm.Gym || arm.Type != type || arm.Hold == null || arm.HoldFor != (p.Size, scale, arm.Form) || MathF.Abs(arm.HoldPalm - arm.HandLength) > .01f * arm.HandLength) {
             if(grips.WhenReady(RpHowOf(p), arm.Form!, own, p.Size, p.Rig.Anchor.Z) is not { } next) return;
             // (a bag, from how else it was held: over to this. Anything else goes with the hand)
-            if(item.Shown && p.Rig.Kind == "purse" && arm.Weight > .2f && arm.Hold != null && (!arm.Gym || arm.Type != type)) item.Over = 0;
+            if(item.Shown && p.Rig.Kind == "purse" && arm.Weight > .2f && arm.Hold != null && (!arm.Gym || arm.Type != type)) item.Way.Start();
             (arm.Hold, arm.HoldFor, arm.HoldPalm) = (next, (p.Size, scale, arm.Form), arm.HandLength);
         }
         var hold = arm.Hold!;

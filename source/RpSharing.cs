@@ -191,7 +191,8 @@ public sealed partial class Plugin {
         if(rpHeldOn == item.P.Id) rpHeldOn = 0;
         if(rpPlacing == item.P.Id) rpPlacing = 0;
         (item.Slot, item.Near, item.Lent, item.Auto, item.Going, item.PutBy, item.Left) = (slot, true, false, false, false, -1, 0);
-        (item.Was, item.WasMouth, item.WasIn, item.Over, item.Passed, item.SwellFrom, item.Resize) = (item.P.Side, false, false, 1, item.Shown, item.P.Size, true);
+        item.Way.PassedTo(item.P.Side);
+        (item.Passed, item.SwellFrom, item.Resize) = (item.Shown, item.P.Size, true);
         (item.Told, item.ToldTimes, item.SaidMore, item.Split) = (string.Empty, 0, string.Empty, null);
         return true;
     }

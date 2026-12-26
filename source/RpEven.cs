@@ -120,11 +120,49 @@ public sealed partial class Plugin {
     /// <summary>A prop on its way from where it was to where it's had now: off gently from however it was moving, in gently, and round the same way all along.
     /// (Always the short way round to where its hand is by now, it flipped over as that came past half a turn.)</summary>
     internal sealed class PropWay {
+        private SlappyProps.Hand? was;
+        private bool wasMouth;
+        private Vector3 fromAt;
+        private Quaternion fromTurn = Quaternion.Identity;
+        private (Vector3 At, Quaternion Turn) fromRoot;
+        internal nint FromWho { get; private set; }         // (who had it there: it goes along with them. 0: put down)
+        internal bool WasIn { get; private set; }
+        internal bool WasDown => was == null && !wasMouth && !WasIn;
+        internal float Over { get; private set; } = 1;
         private Vector3 at, moves, turns, go, spin, way;
         private Quaternion turn;
         private nint by = -1;
+
+        internal void Start() => Over = 0;
+        internal void Finish() => Over = 1;
+        internal void PassedTo(SlappyProps.Hand? side) => (was, wasMouth, WasIn, Over) = (side, false, false, 1);
+        internal void Dropped() => (was, wasMouth, Over) = (null, false, 1);
+
+        internal bool SameHand(SlappyProps.Prop p) => p.Side != null && !p.Mouth && p.Pack == null && was == p.Side && !wasMouth && !WasIn;
+
+        /// <summary>Let go, or picked up: over to there in a moment.</summary>
+        internal (Vector3? LookAt, bool Fresh) To(SlappyProps.Prop p, bool shown) {
+            var fresh = WasIn && p.Pack == null;
+            Vector3? lookAt = null;
+            if(shown && p.Fly == null && (was != p.Side && !(p.Mouth && wasMouth) || wasMouth != p.Mouth || fresh)) {
+                // (taken up: looked at. In the grip it had there already: it goes with the hand)
+                if(WasDown && p.Side != null) lookAt = fromAt;
+                if(p.AsGripped == null) Start();
+            }
+            (was, wasMouth, WasIn) = (p.Side, p.Mouth, p.Pack != null);
+            return (lookAt, fresh);
+        }
+
+        internal void Stay(Vector3 now, Quaternion turned, (nint Who, Vector3 At, Quaternion Turn) root) {
+            (fromAt, fromTurn) = (now, turned);
+            (FromWho, fromRoot) = (root.Who, (root.At, root.Turn));
+        }
+
         /// <summary>Where it's been drawn - by whoever has it there, if anybody.</summary>
-        public void Drawn(Vector3 now, Quaternion turned, nint who, Vector3 standsAt, Quaternion standsTurn, float dt) {
+        internal void Drawn(Vector3 now, Quaternion turned, float dt) {
+            var who = FromWho;
+            var standsAt = who == 0 ? default : fromRoot.At;
+            var standsTurn = who == 0 ? Quaternion.Identity : fromRoot.Turn;
             var back = Quaternion.Inverse(standsTurn);
             now = Vector3.Transform(now - standsAt, back);
             turned = Quaternion.Normalize(back * turned);
@@ -136,8 +174,19 @@ public sealed partial class Plugin {
             } else moves = turns = default;
             (at, turn, by) = (now, turned, who);
         }
-        /// <summary>A step on: how far over it is (0..1), and where that has it.</summary>
-        public (float Over, Vector3 At, Quaternion Turn) Step(float over, ref Vector3 fromAt, ref Quaternion fromTurn, Quaternion standsTurn, Vector3 to, Quaternion turned, float dt) {
+        /// <summary>A step on from where it was, going along with whoever had it there.</summary>
+        internal (Vector3 At, Quaternion Turn) Step((Vector3 At, Quaternion Turn) drawn, (Vector3 At, Quaternion Turn)? stands, Vector3 to, Quaternion turned, bool smoke, float dt) {
+            var over = Over;
+            var standsTurn = Quaternion.Identity;
+            // (off again before it was there: from where it's got to)
+            if(over <= 0) (fromAt, fromTurn) = drawn;
+            if(stands is { } root) {
+                (fromAt, fromTurn) = PropOver.Along(fromAt, fromTurn, fromRoot, root);
+                fromRoot = root;
+                standsTurn = root.Turn;
+            }
+            // (round as it is, a cigarette's never spun about itself on the way)
+            if(smoke && over <= 0) fromTurn = Quaternion.Normalize(FromTo(Vector3.Transform(Vector3.UnitZ, turned), Vector3.Transform(Vector3.UnitZ, fromTurn)) * turned);
             dt = Math.Clamp(dt, 0, .1f);
             if(over <= 0) (go, spin) = (moves, turns);
             var fade = MathF.Exp(-10 * dt);
@@ -154,7 +203,8 @@ public sealed partial class Plugin {
             var far = Vector3.Distance(fromAt, to);
             over = MathF.Min(1, over + dt / Math.Clamp(.22f + .42f * far + .16f * way.Length(), .22f, 1f));
             var t = over * over * over * (10 - 15 * over + 6 * over * over);
-            return (over, Vector3.Lerp(fromAt, to, t) + Vector3.UnitY * (.10f * MathF.Min(1, far) * MathF.Sin(MathF.PI * t)), Quaternion.Normalize(EvenTurn.Exp(way * t) * fromTurn));
+            Over = over;
+            return (Vector3.Lerp(fromAt, to, t) + Vector3.UnitY * (.10f * MathF.Min(1, far) * MathF.Sin(MathF.PI * t)), Quaternion.Normalize(EvenTurn.Exp(way * t) * fromTurn));
         }
     }
 

@@ -57,12 +57,12 @@ public sealed partial class Plugin {
     private static void RpRegrips(RpItem item, Vector3 wrist, Quaternion hand, float dt) {
         if(item.Passed) {
             var back = Quaternion.Inverse(hand);
-            (item.Passed, item.Slides, item.Over) = (false, 0, 1);
+            (item.Passed, item.Slides) = (false, 0);
             item.Slid = new(Vector3.Transform(item.DrawnAt - wrist, back), Quaternion.Normalize(back * item.DrawnTurn));
         }
         if(item.Slid is not { } from) return;
         item.Slides += Math.Clamp(dt, 0, .1f) / .50f;
-        item.Over = 1;
+        item.Way.Finish();
         if(item.Slides >= 1) { item.Slid = null; return; }
         var t = SmoothStep(item.Slides);
         var turn = Quaternion.Normalize(hand * from.Turn);

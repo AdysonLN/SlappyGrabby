@@ -22,7 +22,7 @@ internal sealed class PropCalm(Props props, PropModels models, LooseModels loose
         foreach(var item in props.All) {
             if(!item.Test) { if(item.P.Still) item.P.Still = false; Calms(item); continue; }
             var p = item.P;
-            item.Calm = p.Placed && !p.Busy && !p.Making && !p.Lit && p.Fly == null && p.Pack == null && !item.Going && !item.Spilling && item.Shown && item.Over >= 1 && item.There >= 1 && item.DrawnAt == p.Grip.At && item.DrawnTurn == p.Grip.Turn ? Math.Min(item.Calm + 1, 1000) : 0;
+            item.Calm = p.Placed && !p.Busy && !p.Making && !p.Lit && p.Fly == null && p.Pack == null && !item.Going && !item.Spilling && item.Shown && item.Way.Over >= 1 && item.There >= 1 && item.DrawnAt == p.Grip.At && item.DrawnTurn == p.Grip.Turn ? Math.Min(item.Calm + 1, 1000) : 0;
             p.Still = item.Calm > 45;
         }
     }
@@ -55,7 +55,7 @@ internal sealed class PropCalm(Props props, PropModels models, LooseModels loose
     /// <summary>(Before the scene goes on) a real one: how long it's been there with nothing about it changing.</summary>
     private void Calms(RpItem item) {
         var p = item.P;
-        if(!p.Placed || p.Busy || p.Making || p.Lit || p.Fly != null || p.Pack != null || p.On != null || p.Rig.Kind is "hookah" or "hose" or "rope" || item.Going || item.Spilling || !item.Near || !item.Shown || item.Over < 1 || item.There < 1 || item.PutBy >= 0 ||
+        if(!p.Placed || p.Busy || p.Making || p.Lit || p.Fly != null || p.Pack != null || p.On != null || p.Rig.Kind is "hookah" or "hose" or "rope" || item.Going || item.Spilling || !item.Near || !item.Shown || item.Way.Over < 1 || item.There < 1 || item.PutBy >= 0 ||
            item.DrawnAt != p.Grip.At || item.DrawnTurn != p.Grip.Turn) { item.Calm = 0; return; }
         // (its parts as they were when that began: its own always; those worked out from them - a drink's level, what a bag hangs like - till it's left alone)
         var (own, made) = (p.Parts, item.DrinkParts ?? []);
