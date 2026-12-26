@@ -1,3 +1,4 @@
+global using static GrabbySlappy.Plugin;   // (as source/Globals.cs has it)
 using System;
 using System.Collections.Generic;
 using System.Linq;

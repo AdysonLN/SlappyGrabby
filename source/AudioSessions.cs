@@ -9,7 +9,7 @@ namespace GrabbySlappy;
 // that (Wine), making one failed halfway and its clean-up then threw on the garbage collector's thread, taking the game
 // down with it. Here nothing is signed up for, every call's result is only checked (never thrown), nothing has a
 // clean-up of its own, and everything is let go of as soon as it's read.
-public sealed partial class Plugin {
+internal static class AudioSessions {
     private const uint ClsctxAll = 0x17;
     private static readonly Guid ClsidDeviceEnumerator = new("BCDE0395-E52F-467C-8E3D-C4579291692E");
     private static readonly Guid IidSessionManager2 = new("77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F");
@@ -121,5 +121,58 @@ public sealed partial class Plugin {
         }
         if(!readAny && found == null && !oursActive) throw new InvalidOperationException("no device's sound could be read");
         return found ?? (oursActive ? ours : string.Empty);
+    }
+
+    // (a game controller's own audio - a DualSense's speaker and haptics, an Xbox pad's headset jack: the game plays
+    // there too, but it's not where its sound is - never followed)
+    private static readonly string[] ControllerWords = { "wireless controller", "dualsense", "dualshock", "controller", "xbox", "gamepad", "haptic" };
+    private static System.Collections.Generic.HashSet<string>? controllerDevices;
+    private static DateTime controllerDevicesAt;
+
+    /// <summary>The output devices that are game controllers (by their names) - looked up again a minute on at most.</summary>
+    internal static System.Collections.Generic.HashSet<string> ControllerSoundDevices() {
+        if(controllerDevices != null && (DateTime.UtcNow - controllerDevicesAt).TotalSeconds < 60) return controllerDevices;
+        var found = new System.Collections.Generic.HashSet<string>();
+        try {
+            using var devices = new NAudio.CoreAudioApi.MMDeviceEnumerator();
+            foreach(var device in devices.EnumerateAudioEndPoints(NAudio.CoreAudioApi.DataFlow.Render, NAudio.CoreAudioApi.DeviceState.Active)) {
+                try {
+                    var name = (device.FriendlyName + " " + device.DeviceFriendlyName).ToLowerInvariant();
+                    foreach(var word in ControllerWords) if(name.Contains(word)) { found.Add(device.ID); break; }
+                } catch(Exception) { }
+                finally { device.Dispose(); }
+            }
+        } catch(Exception) { }
+        controllerDevicesAt = DateTime.UtcNow;
+        return controllerDevices = found;
+    }
+
+    private static bool? onWine;
+    /// <summary>Running under Wine / Proton (Linux, the Steam Deck): its ntdll has wine_get_version.</summary>
+    internal static bool RunningOnWine {
+        get {
+            if(onWine is { } known) return known;
+            var wine = false;
+            // (its ntdll's own export - hidden by some Wine builds: then its registry key, or the variables it's started with)
+            try { var ntdll = GetModuleHandleW("ntdll.dll"); wine = ntdll != 0 && GetProcAddress(ntdll, "wine_get_version") != 0; } catch(Exception) { }
+            try { wine |= RegistryKeyExists(HkeyCurrentUser, "Software\\Wine") || RegistryKeyExists(HkeyLocalMachine, "Software\\Wine"); } catch(Exception) { }
+            try { wine |= !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WINEPREFIX")) || !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WINELOADER")); } catch(Exception) { }
+            onWine = wine;
+            return wine;
+        }
+    }
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    internal static extern nint GetModuleHandleW(string name);
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Ansi, ExactSpelling = true)]
+    internal static extern nint GetProcAddress(nint module, string name);
+    private static readonly nint HkeyCurrentUser = unchecked((nint)(int)0x80000001), HkeyLocalMachine = unchecked((nint)(int)0x80000002);
+    [System.Runtime.InteropServices.DllImport("advapi32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    internal static extern int RegOpenKeyExW(nint key, string subKey, uint options, uint desired, out nint result);
+    [System.Runtime.InteropServices.DllImport("advapi32.dll")]
+    internal static extern int RegCloseKey(nint key);
+    internal static bool RegistryKeyExists(nint root, string path) {
+        if(RegOpenKeyExW(root, path, 0, 0x20019 /* KEY_READ */, out var key) != 0) return false;
+        RegCloseKey(key);
+        return true;
     }
 }

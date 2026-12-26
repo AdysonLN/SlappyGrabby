@@ -92,9 +92,9 @@ public sealed partial class Plugin {
     /// enough to be seen as a hitch). False: not yet - or it isn't there.</summary>
     private bool MoanReady(string family) {
         if(moanLevels.ContainsKey(family)) return true;
-        soundClips.TryGetValue(family, out var known);
+        sounds.Clips.soundClips.TryGetValue(family, out var known);
         if(moanReads.Of(family, clock.Elapsed.TotalSeconds, () => (known ?? OggClip(family)) is { } audio ? new(audio, MoanLevels(family, audio)) : null) is not { } got) return false;
-        soundClips[family] = got.Clip;
+        sounds.Clips.soundClips[family] = got.Clip;
         moanLevels[family] = got.Levels;
         return true;
     }

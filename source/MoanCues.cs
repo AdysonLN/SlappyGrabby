@@ -47,10 +47,10 @@ public sealed partial class Plugin {
         if(cut <= 0 || !int.TryParse(name[(cut + 1)..], out var take)) return null;
         var family = name[..cut];
         if(!MoanCues.TryGetValue(family, out var cues) || take < 1 || take * 2 > cues.Length) return null;
-        if(!soundClips.TryGetValue(family, out var all) || all == null) {
+        if(!sounds.Clips.soundClips.TryGetValue(family, out var all) || all == null) {
             all = OggClip(family);
             if(all == null) return null;
-            soundClips[family] = all;
+            sounds.Clips.soundClips[family] = all;
         }
         var start = cues[(take - 1) * 2];
         var length = cues[(take - 1) * 2 + 1];

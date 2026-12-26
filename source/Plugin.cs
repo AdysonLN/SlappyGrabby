@@ -57,11 +57,13 @@ public sealed partial class Plugin : IDalamudPlugin {
     internal readonly Window tuningWindow;
     internal readonly CharacterStatus characterStatus;
     private readonly RenderOrder renderOrder;
+    private readonly SoundEngine sounds;
     private string hookProblem => renderOrder.Hooked ? string.Empty : "Couldn't hook into the game's rendering (a game update may have moved it). Grabbing is off.";
 
     public Plugin() {
         Background.Failed = (name, ex) => Log.Error(ex, $"[background] '{new OurText(name)}' failed");
         renderOrder = new RenderOrder(OnRender);
+        sounds = new SoundEngine(clock);
         store = new SettingsStore(Interface.ConfigFile.FullName, SettingsToSave, SyncFileNow, line => Log.Error($"{new Instead(line, "[settings] couldn't be saved")}"));
         StartSupportLog();
         LoadKnownCodes();

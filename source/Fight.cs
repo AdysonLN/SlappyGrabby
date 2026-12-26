@@ -480,7 +480,7 @@ public sealed partial class Plugin {
     private void FightHitShown(nint actor, int taken, bool crit, bool blocked, double now, nint source = 0) {
         FightNumber(actor, crit ? $"{taken}!" : taken.ToString(), blocked ? 0xFFB0B0B0 : crit ? 0xFF30D8FF : 0xFFFFFFFF, now, crit ? 1.5f : 1.1f);
         try {
-            if(SlapTakes() > 0 && Root(actor, out var at, out _, out _)) PlaySoundOf("slap", SlapTakes(), at + Vector3.UnitY, blocked ? 0.35f : crit ? 1f : 0.7f, source);
+            if(sounds.Clips.SlapTakes() > 0 && Root(actor, out var at, out _, out _)) PlaySoundOf("slap", sounds.Clips.SlapTakes(), at + Vector3.UnitY, blocked ? 0.35f : crit ? 1f : 0.7f, source);
         } catch(Exception) { }
     }
 

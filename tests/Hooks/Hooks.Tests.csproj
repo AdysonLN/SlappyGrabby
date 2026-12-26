@@ -17,6 +17,5 @@
 		<Compile Include="..\..\source\OrderLooks.cs" Link="OrderLooks.cs"/>
 		<Compile Include="..\..\source\Retry.cs" Link="Retry.cs"/>
 		<Compile Include="..\..\source\LogLine.cs" Link="LogLine.cs"/>
-		<Compile Include="..\..\source\Globals.cs" Link="Globals.cs"/>
 	</ItemGroup>
 </Project>

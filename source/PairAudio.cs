@@ -43,19 +43,6 @@ public sealed partial class Plugin {
         }
     }
 
-    // One channel per audible pair. Audio callbacks never touch game objects or settings.
-    internal sealed class PairChannel(bool direct) {
-        public readonly bool Direct = direct;
-        public volatile bool Stopped;
-        private long until;
-        public readonly long Created = Environment.TickCount64;
-        public long Until => Volatile.Read(ref until);
-        public void Heard(int frames) {
-            var end = Environment.TickCount64 + (frames * 1000L + SoundRate - 1) / SoundRate;
-            if(end > Until) Volatile.Write(ref until, end);
-        }
-    }
-
     private readonly Dictionary<string, PairChannel> pairChannels = new();
     private long nextAudioSweep;
 
