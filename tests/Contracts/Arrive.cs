@@ -29,6 +29,7 @@ internal static class Arrive {
         PosedHands(check);
         Ipc(check);
         Queues(check);
+        KeptPages(check);
         HoldPicks(check);
         Swaps(check);
         SwapWithYou(check);
@@ -573,6 +574,34 @@ internal static class Arrive {
         for(var n = 1; n <= 400; n++) Wire.Hear(h, Wire.PalUid, $"{{\"v\":1,\"h\":[],\"cc\":{n}}}");
         Is(wrong, "waiting", ((ICollection)h.Get("keptSyncGot")!).Count, 256);
         check("cleaned over and over, what was on them to be taken off: 256 wait", wrong, "so they do");
+    }
+
+    private static void KeptPages(Action<string, IReadOnlyList<string>, string> check) {
+        var wrong = new List<string>();
+        var h = Wire.Start();
+        var pair = ((IDictionary)h.Get("remotes")!)[Wire.PalUid]!;
+        object? Kept(string field) => Of(Of(pair, "KeptIn"), field);
+        void Page(int version, int page, int pages, byte[] bytes) => Wire.Hear(h, Wire.PalUid, JsonSerializer.Serialize(new {
+            v = 1, h = Array.Empty<int>(), kcv = new[] { 1, version },
+            kcp = new object[] { 1, version, page, pages, 201, 40, 0, new[] { "cumshot/silver|112233" }, bytes }
+        }));
+
+        // (76 blobs a page, each 19 bytes without a second anchor)
+        var data = new byte[76 * 19];
+        for(var i = 0; i < data.Length; i += 19) data[i] = 1;
+        Page(7, 0, 25, data);
+        Is(wrong, "more than 24 pages", ((IDictionary)Kept("Got")!).Count, 0);
+        foreach(var page in new[] { 3, 0, 3, 1 }) Page(8, page, 4, data);
+        Is(wrong, "three different pages", ((IDictionary)Kept("Got")!).Count, 3);
+        Is(wrong, "one twice, one missing", Kept("Done"), null);
+        Page(8, 2, 4, data);
+        var whole = Kept("Done");
+        Is(wrong, "304 blobs over four pages", whole == null ? 0 : ((ICollection)Of(whole, "BlobsAre")!).Count, 300);
+        Page(9, 0, 2, data);
+        Page(9, 1, 2, data[..^1]);
+        Is(wrong, "a blob cut short", Kept("Unreadable"), 9);
+        Is(wrong, "last whole set still there", Kept("Done"), whole);
+        check("a pair's kept pages out of order, too many or cut short", wrong, "only whole sets taken");
     }
 
     // ---- holding hands
