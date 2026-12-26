@@ -59,6 +59,7 @@ internal static class Program {
             Reaches(name, arm, hang, turns);
             Slides(name, arm, hang, turns);
             Broken(name, arm, hang, turns);
+            Moved(name, arm, hang, turns);
         }
         Console.WriteLine(failed == 0 ? "all passed" : $"{failed} failed");
         return failed == 0 ? 0 : 1;
@@ -117,6 +118,37 @@ internal static class Program {
         // (the pace, and what the hand's own way over the chest turns it by)
         var pace = ArmPlacer.SwingPace * Frame;
         Check(most <= pace + 2, $"{name}: a hand slid about, its elbow asked elsewhere on the way: round by {most:0.0} degrees a frame at most (its pace: {pace:0.0})");
+    }
+
+    /// <summary>A hand on her own chest moved along with it (source/Tits.cs TitsHandBy, up to 8 cm): the elbow as the arm bends already. Against how it was
+    /// worked out before it was APE's: the elbow put in the plane of the old one and the new way to the wrist.</summary>
+    private static void Moved(string name, ArmBones arm, in ArmHang hang, in ArmTurns turns) {
+        var most = hang.Upper + hang.Fore;
+        var random = new Random(41);
+        var all = new List<(float Wrist, float Elbow)>();
+        var way = Vector3.Normalize(new Vector3(arm.Left ? .1f : -.1f, -.35f, 1));
+        for(var i = 0; i < 3000; i++) {
+            float Any(float by) => (random.NextSingle() * 2 - 1) * by;
+            var goal = hang.Shoulder + way * most * (.62f + Any(.15f)) + new Vector3(Any(.08f), Any(.08f), 0);
+            var a = ArmPlacer.Solve(arm, hang, new ArmAsked(goal, turns.Hand, -Vector3.UnitY, 0), new ArmPlaceState(), Frame);
+            if(!a.Found) continue;
+            var (elbow, wrist) = Posed(arm, hang, a);
+            var to = wrist + Vector3.Normalize(new Vector3(Any(1), Any(1), Any(1))) * random.NextSingle() * .08f;
+            // (as it was)
+            float upper = Vector3.Distance(hang.Shoulder, elbow), fore = Vector3.Distance(elbow, wrist);
+            var d = Math.Clamp(Vector3.Distance(to, hang.Shoulder), MathF.Abs(upper - fore) + .001f, (upper + fore) * .999f);
+            var dir = Vector3.Normalize(to - hang.Shoulder);
+            var bend = Vector3.Normalize(elbow - hang.Shoulder - dir * Vector3.Dot(elbow - hang.Shoulder, dir));
+            var cos = Math.Clamp((upper * upper + d * d - fore * fore) / (2 * upper * d), -1f, 1f);
+            var (elbowWas, wristWas) = (hang.Shoulder + upper * (dir * cos + bend * MathF.Sqrt(1 - cos * cos)), hang.Shoulder + dir * d);
+            // (as it is)
+            if(!TwoBone.Toward(hang.Shoulder, elbow, wrist, to, elbow - hang.Shoulder, out var first, out var elbowNow, out var second)) { all.Add((1, 1)); continue; }
+            var wristNow = elbowNow + Vector3.Transform(Vector3.Transform(wrist - elbow, first), second);
+            all.Add((Vector3.Distance(wristNow, wristWas), Vector3.Distance(elbowNow, elbowWas)));
+        }
+        float wrists = all.Max(o => o.Wrist) * 1000, elbows = all.Max(o => o.Elbow) * 1000, usual = all.Average(o => o.Elbow) * 1000;
+        Check(all.Count > 2000 && wrists < .1f && elbows < .5f, $"{name}: a hand on the chest moved with it, {all.Count} of them: the wrist where it was before APE's ({wrists:0.00} mm off at most), the elbow {usual:0.00} mm off that, {elbows:0.00} at most");
+        Check(!TwoBone.Toward(Vector3.Zero, Vector3.UnitY, Vector3.UnitY, Vector3.UnitX, Vector3.UnitZ, out _, out _, out _), $"{name}: ...an arm without a forearm: left as it is");
     }
 
     private static void Broken(string name, ArmBones arm, in ArmHang hang, in ArmTurns turns) {

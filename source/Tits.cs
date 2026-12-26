@@ -355,19 +355,9 @@ public sealed partial class Plugin {
         int upper = BoneIndex(body, pose, $"j_ude_a_{side}"), fore = BoneIndex(body, pose, $"j_ude_b_{side}"), hand = BoneIndex(body, pose, $"j_te_{side}");
         if(upper < 0 || fore < 0 || hand < 0) return;
         if(!Read(pose, upper, out var shoulder, out _) || !Read(pose, fore, out var elbow, out _) || !Read(pose, hand, out var wrist, out _)) return;
-        float a = Vector3.Distance(shoulder, elbow), b = Vector3.Distance(elbow, wrist);
-        var toTarget = wrist + by - shoulder;
-        if(toTarget.LengthSquared() < 1e-8f || a < 1e-4f || b < 1e-4f) return;
-        var d = Math.Clamp(toTarget.Length(), MathF.Abs(a - b) + 0.001f, (a + b) * 0.999f);
-        var dir = Vector3.Normalize(toTarget);
-        var bendWay = (elbow - shoulder) - dir * Vector3.Dot(elbow - shoulder, dir);
-        if(bendWay.LengthSquared() < 1e-8f) return;
-        bendWay = Vector3.Normalize(bendWay);
-        var cos = Math.Clamp((a * a + d * d - b * b) / (2 * a * d), -1f, 1f);
-        var elbowWanted = shoulder + a * (dir * cos + bendWay * MathF.Sqrt(1 - cos * cos));
-        RotateSubtree(body, pose, upper, shoulder, FromTo(elbow - shoulder, elbowWanted - shoulder), titsTouched);
-        if(!Read(pose, fore, out elbow, out _) || !Read(pose, hand, out wrist, out _)) return;
-        RotateSubtree(body, pose, fore, elbow, FromTo(wrist - elbow, shoulder + dir * d - elbow), titsTouched);
+        var goal = wrist + by;
+        if(Vector3.Cross(elbow - shoulder, SafeNormal(goal - shoulder, Vector3.Zero)).LengthSquared() < 1e-8f) return;   // (a straight one bends no way)
+        ReachArm(body, pose, upper, fore, hand, goal, elbow - shoulder, titsTouched);
     }
 
     /// <summary>A slight bob of the torso with each stroke: the lower and upper back tipped forward and back about the
