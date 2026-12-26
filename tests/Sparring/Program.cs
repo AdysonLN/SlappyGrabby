@@ -167,6 +167,16 @@ namespace GrabbySlappy.Tests {
             }
             void Fight(IGameObject? at) { target = at; said.Clear(); h.Call("FightCommand", ""); }
 
+            if(h.Its("fight") != h.Plugin) {
+                h.Put("fightStruckAt", "old", 96.0, "recent", 96.1);
+                h.Put("fightGone", "old", 70.0, "recent", 70.1);
+                h.Call("UpdateFight", 100.0, false);
+                var hits = (IDictionary)h.Get("fightStruckAt")!;
+                var gone = (IDictionary)h.Get("fightGone")!;
+                Check("only hits less than 4 s ago are kept", hits.Count == 1 && hits.Contains("recent"));
+                Check("only departures less than 30 s ago are kept", gone.Count == 1 && gone.Contains("recent"));
+            }
+
             Actors(one, two);
             Fight(stranger);
             Check("built, a stranger targeted: no fight", !(bool)h.Get("fightOn")! && Who() == 0);

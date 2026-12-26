@@ -75,6 +75,7 @@ internal sealed partial class Fight(Settings config, Scene scene, TestCopy copyF
         public bool Confirmed;      // (they've said they fight you too)
     }
 
+    private const double FightKillWindow = 4, FightRejoinWait = 30;
     private readonly FightSide fightMe = new();
     private readonly FightSparring fightSparring = new();   // (an actor of yours in it with you, or your test copy)
     private bool fightOn;
@@ -276,13 +277,19 @@ internal sealed partial class Fight(Settings config, Scene scene, TestCopy copyF
 
     private void FightAdd(string ident, double now) {
         if(ident.Length == 0 || ident.Length > 96 || fightGroup.ContainsKey(ident) || fightGroup.Count >= 7 || ident == Presence.MyIdent()) return;
-        if(fightGone.TryGetValue(ident, out var went) && now - went < 30) return;   // (just left: not pulled back in by who still lists them)
+        if(fightGone.TryGetValue(ident, out var went) && now - went < FightRejoinWait) return;   // (just left: not pulled back in by who still lists them)
         fightGroup[ident] = new FightMember { AddedAt = now, SeenAt = now };
     }
 
     // ---------------------------------------------------------------- every frame
 
+    private static void Expire(Dictionary<string, double> times, double now, double keepFor) {
+        foreach(var (ident, at) in times) if(now - at >= keepFor) times.Remove(ident);
+    }
+
     internal bool UpdateFight(double now, bool asked) {
+        Expire(fightStruckAt, now, FightKillWindow);
+        Expire(fightGone, now, FightRejoinWait);
         var self = Objects.LocalPlayer;
         if(fightOn && (self == null || actions.NoFollowHere() || Client.IsGPosing || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat])) {
             // (knocked out there: up at once - nothing of the fight goes on in a duty)
@@ -587,7 +594,7 @@ internal sealed partial class Fight(Settings config, Scene scene, TestCopy copyF
                 f.Down = true;
                 if(!again && inMine && f.HitCount >= 0 && remote.Owner != 0) {
                     Say($"[Slappy & Grabby] {people.NameOf(remote.Owner)} is knocked out!");
-                    if(people.IdentOf(remote.Owner) is { Length: > 0 } downIdent && fightStruckAt.TryGetValue(downIdent, out var hitAt) && now - hitAt < 4) actions.Count(ref config.StatKills);
+                    if(people.IdentOf(remote.Owner) is { Length: > 0 } downIdent && fightStruckAt.TryGetValue(downIdent, out var hitAt) && now - hitAt < FightKillWindow) actions.Count(ref config.StatKills);
                 }
             }
         }
