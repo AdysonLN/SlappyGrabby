@@ -50,13 +50,16 @@ internal sealed unsafe class NativeGhostGpu : IDisposable {
 
     public NativeGhostGpu(ID3D11DeviceContext* immediate) : this(DeviceOf(immediate)) { }
 
-    /// <summary>(On any thread: only the device is used) made whole, the smoke's part too if its pictures are here. The device's its own from here on.</summary>
+    /// <summary>The device itself is gone: nothing here is any good.</summary>
+    public bool Lost => device->GetDeviceRemovedReason().FAILED;
+
+    /// <summary>(On any thread: only the device is used) made whole, the smoke's part begun if its pictures are here. The device's its own from here on.</summary>
     public NativeGhostGpu(ID3D11Device* dev) {
         if(dev == null) throw new InvalidOperationException("The game device is missing.");
         device = dev;
         try {
             overlay = new OverlayRenderer(dev);
-            if(smokePictures is { } pictures) effects = new EffectRenderer(dev, pictures, SmokeAtlas, SmokeMost);
+            MakeEffects();
         } catch {
             overlay?.Dispose();
             dev->Release();
@@ -108,7 +111,7 @@ internal sealed unsafe class NativeGhostGpu : IDisposable {
     private void Take(Card card) {
         if(card.Mesh != null) return;
         try { if(card.Making.TryTake(out var made)) card.Mesh = made; }
-        catch(Exception ex) when(device->GetDeviceRemovedReason().SUCCEEDED) {
+        catch(Exception ex) when(!Lost) {
             cards.Remove(card);
             bad.AddOrUpdate(card.Of, card);
             var now = Environment.TickCount64;
@@ -131,14 +134,17 @@ internal sealed unsafe class NativeGhostGpu : IDisposable {
 
     // ---- the props' smoke, flames and pours
 
+    /// <summary>(On another thread) the smoke's part, if its pictures have been read. What goes wrong with it comes out where it's drawn, and is only smoke's.</summary>
+    private void MakeEffects() {
+        if(smokePictures is not { } pictures) return;
+        var on = (nint)device;
+        makingEffects.TryStart(() => new EffectRenderer((ID3D11Device*)on, pictures, SmokeAtlas, SmokeMost));
+    }
+
     public bool DrawSmoke(ID3D11DeviceContext* immediate, ID3D11Texture2D* backbuffer, ID3D11Texture2D* sceneDepth, Vector2 sceneSize, SmokeFrame frame) {
         if(frame.Through is not { } through || frame.Count <= 0 || frame.Count > SmokeMost) return false;
         if(effects == null && !makingEffects.TryTake(out effects)) {
-            // (its pictures only just read: made now, on another thread)
-            if(smokePictures is { } pictures) {
-                var on = (nint)device;
-                makingEffects.TryStart(() => new EffectRenderer((ID3D11Device*)on, pictures, SmokeAtlas, SmokeMost));
-            }
+            MakeEffects();   // (its pictures only just read, or it failed a while ago)
             return false;
         }
         return effects!.Draw(immediate, backbuffer, sceneDepth, sceneSize, new EffectFrame {

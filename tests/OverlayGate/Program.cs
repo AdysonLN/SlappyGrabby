@@ -90,7 +90,7 @@ internal static partial class Program {
         Check("failed: rests, then it's tried again", rest.On(1000) && rest.On(1000 + OverlayGate.Rest.For - 1) && !rest.On(1000 + OverlayGate.Rest.For));
         var gate = new OverlayGate();
         gate.Looks.Start(1000);
-        Check("one that failed on its own leaves the rest alone", !gate.Screen.On(1000) && gate.Ask(PictureFor.Look, true, true, true, 1000) == OverlayGate.Answer.Yes);
+        Check("one that failed on its own leaves the rest alone", !gate.Screen.On(1000) && !gate.Smoke.On(1000) && gate.Ask(PictureFor.Look, true, true, true, 1000) == OverlayGate.Answer.Yes);
     }
 
     private static void Proven() {

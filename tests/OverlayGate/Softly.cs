@@ -102,7 +102,7 @@ internal static partial class Program {
             Check($"{name}: no wait in it, nothing disposed", body.Length > 0 && !Regexed(body, @"\.(Dispose|Drain|Gone|Wait)\((?!\))") && !body.Contains(".Dispose()"));
         }
         Check("a renderer that failed is let go of beside the frame", Method(host, "Run").Contains("renderer.Retire();") && Method(host, "BeforeResize").Contains("renderer.Retire();"));
-        Check("a lost device still takes the whole renderer", Read("HandPreviewGpu.cs").Contains("catch(Exception ex) when(device->GetDeviceRemovedReason().SUCCEEDED)"));
+        Check("a lost device still takes the whole renderer", Read("HandPreviewGpu.cs").Contains("catch(Exception ex) when(!Lost)") && Method(host, "Run").Contains("catch(Exception ex) when(!gpu.Lost)"));
     }
 
     private static bool Regexed(string text, string what) => System.Text.RegularExpressions.Regex.IsMatch(text, what);
@@ -113,6 +113,7 @@ internal static partial class Program {
         Headless.Load(args.Length > 0 ? args[0] : Path.Combine(Headless.Meta("Here"), "..", "..", "source", "bin", "Debug", "GrabbySlappy.dll"));
         var h = Headless.Start();
         Try("a mesh the card can't take", BadMesh);
+        Try("smoke that can't be set up", BadSmoke);
         Try("a grip that can't be worked out", () => BadGrip(h));
     }
 
@@ -163,6 +164,36 @@ internal static partial class Program {
         Marshal.Release(device);
 
         static void Check1(bool so) { if(!so) throw new InvalidOperationException("a mesh of nothing is on the card"); }
+    }
+
+    /// <summary>The smoke's pictures cut off: its part can't be made, all else can.</summary>
+    private static unsafe void BadSmoke() {
+        const int warp = 5;
+        Marshal.ThrowExceptionForHR(D3D11CreateDevice(0, warp, 0, 0, 0, 0, 7, out var device, 0, 0));
+        var pictures = Headless.PluginType.GetField("smokePictures", Headless.Any)!;
+        var before = pictures.GetValue(null);
+        pictures.SetValue(null, new byte[3]);
+        try {
+            Marshal.AddRef(device);
+            var type = Headless.Dll.GetType("GrabbySlappy.NativeGhostGpu", true)!;
+            var make = type.GetConstructors(Headless.Any).Single(c => c.GetParameters() is [var one] && one.ParameterType.Name == "ID3D11Device*");
+            var gpu = make.Invoke([Pointer.Box((void*)device, make.GetParameters()[0].ParameterType)]);
+            Check("smoke that can't be set up: the rest is there all the same", gpu != null);
+            var draw = type.GetMethod("DrawSmoke", Headless.Any)!;
+            var puffs = Array.CreateInstance(Headless.PluginType.GetNestedType("SmokePuff", Headless.Any)!, 1);
+            var frame = Headless.New("SmokeFrame", ("Puffs", puffs), ("Count", 1), ("Through", Matrix4x4.Identity));
+            object? Null(int of) => Pointer.Box(null, draw.GetParameters()[of].ParameterType);
+            // (what it's drawn onto isn't looked at before its part is there, and it never is)
+            bool Throws() { try { draw.Invoke(gpu, [Null(0), Null(1), Null(2), Vector2.Zero, frame]); return false; } catch(TargetInvocationException) { return true; } }
+            Check("...it comes out as smoke's drawn, where only smoke is left off", Till(Throws));
+            Check("...and again as it's tried again", Till(Throws));
+            var good = Mesh(3);
+            Check("...a ghost's mesh gets on the card", Till(() => type.GetMethod("OnCard", Headless.Any)!.Invoke(gpu, [good]) != null));
+            ((IDisposable)gpu!).Dispose();
+        } finally {
+            pictures.SetValue(null, before);
+            Marshal.Release(device);
+        }
     }
 
     private static object Mesh(int points) {

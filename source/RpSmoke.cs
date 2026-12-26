@@ -252,9 +252,10 @@ public sealed partial class Plugin {
         var fizz = 0;
         foreach(var from in rpSmokers.Values) fizz += from.Fizz.Count;
         var alight = false;
-        PropScene.JetDrawn = config.RpSmoke && PictureOn;   // (not drawn: the torch's own flame, on its model)
+        var rests = picture.Smoke.On(Environment.TickCount64);   // (it couldn't be drawn a moment ago: tried again in a while)
+        PropScene.JetDrawn = config.RpSmoke && PictureOn && !rests;   // (not drawn: the torch's own flame, on its model)
         if(config.RpSmoke) foreach(var item in rpItems.Values) alight |= item.Shown && (item.P.Flame > .01f || item.P.Lit);
-        if(rpSmoke.Count == 0 && rpStreams.Count == 0 && fizz == 0 && !alight || !CameraPosition(out var camera)) { overlay.Hide(OverlayLayer.Smoke); return; }
+        if(rests || rpSmoke.Count == 0 && rpStreams.Count == 0 && fizz == 0 && !alight || !CameraPosition(out var camera)) { overlay.Hide(OverlayLayer.Smoke); return; }
         var now = Environment.TickCount64;
         if(!GhostHostReady(now, PictureFor.Effect)) return;
         var puffs = rpSmokeSpare[rpSmokeTurn = (rpSmokeTurn + 1) % rpSmokeSpare.Length];

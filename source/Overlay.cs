@@ -227,8 +227,14 @@ internal sealed unsafe class Overlay(OverlayGate picture, Func<bool> on, Func<bo
                 proving.Begin();
                 Log.Warning(ex, "[props] what's under the mouse can't be read here: by the game's collision for a while");
             }
-            if(smoke != null) CrashNote.Now?.Section("smoke");
-            if(smoke != null && gpu.DrawSmoke(context, backbuffer, sceneDepth, sceneSize, smoke)) passes.Done();
+            if(smoke != null && !picture.Smoke.On(now)) try {
+                CrashNote.Now?.Section("smoke");
+                if(gpu.DrawSmoke(context, backbuffer, sceneDepth, sceneSize, smoke)) passes.Done();
+            } catch(Exception ex) when(!gpu.Lost) {
+                picture.Smoke.Start(now);
+                proving.Begin();
+                Log.Warning(ex, "[props] smoke can't be drawn here: left off for a while");
+            }
             if(frame != null) CrashNote.Now?.Section("a ghost");
             if(frame != null && gpu.Draw(context, backbuffer, sceneDepth, sceneSize, frame)) {
                 passes.Done();
