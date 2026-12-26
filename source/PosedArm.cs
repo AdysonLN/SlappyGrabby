@@ -106,10 +106,6 @@ internal sealed partial class Arms {
         return !keep.Placed ? default : (placed.Swing * rad, new Vector2(placed.Room.In, placed.Room.Out) * rad);
     }
 
-    /// <summary>An arm as posed (model space), and its elbow's way off the line from the shoulder to the wrist (the chest's frame).
-    /// How far the elbow's swung by hand (radians, outward) and how far in and out it could be - an arm that's held to that.</summary>
-    internal readonly record struct ArmJoints(Vector3 Shoulder, Vector3 Elbow, Vector3 Wrist, Vector3 Way, int Frame, float Swing, Vector2? Room);
-
     internal static unsafe ArmJoints ArmJointsOf(hkaPose* pose, int upper, int fore, int hand, Quaternion heading, (float Swing, Vector2 Room)? swung = null) {
         if(!Read(pose, upper, out var a, out _) || !Read(pose, fore, out var b, out _) || !Read(pose, hand, out var c, out _)) return default;
         var dir = SafeNormal(c - a, Vector3.UnitZ);

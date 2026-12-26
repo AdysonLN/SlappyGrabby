@@ -106,6 +106,7 @@
   Stroke
   Strokes
 3 Body:
+  ArmJoints
   ArmNeeds
   Arms
   AudioSessions
@@ -248,6 +249,7 @@
   Ears
   Effect
   EffectCues
+  ElbowPulls
   ExpressionPreviews
   FaceCue
   FaceMotion

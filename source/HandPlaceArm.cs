@@ -235,6 +235,6 @@ internal sealed class ToyGlide {
         var along = a.Fixed && b.Fixed && Vector3.Distance(a.FixedAt, b.FixedAt) < .5f;
         return new Spot(Vector3.Lerp(a.Move, b.Move, t), Quaternion.Normalize(Quaternion.Slerp(a.Turn, b.Turn, t)), Vector3.Lerp(a.Elbow, b.Elbow, t), L(a.Length, b.Length), L(a.Width, b.Width),
             L(a.Speed, b.Speed), L(a.DepthMin, b.DepthMin), L(a.DepthMax, b.DepthMax), L(a.Arch, b.Arch), L(a.Vibe, b.Vibe), b.Fixed,
-            along ? Vector3.Lerp(a.FixedAt, b.FixedAt, t) : b.FixedAt, along ? Vector3.Lerp(a.FixedWay, b.FixedWay, t) : b.FixedWay, a.Swing == b.Swing ? b.Swing : Plugin.SwingBetween(a.Swing, b.Swing, t));
+            along ? Vector3.Lerp(a.FixedAt, b.FixedAt, t) : b.FixedAt, along ? Vector3.Lerp(a.FixedWay, b.FixedWay, t) : b.FixedWay, a.Swing == b.Swing ? b.Swing : SwingBetween(a.Swing, b.Swing, t));
     }
 }

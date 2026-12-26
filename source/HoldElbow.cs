@@ -126,8 +126,8 @@ public sealed partial class Plugin {
         if(holdElbow is { } mine && ElbowJoints(mine.Side, out var held, out var free)) {
             if(press != null) press.StartMouse += moved;   // (what's held: pulled no further by this)
             if(moved != Vector2.Zero) {
-                var by = ElbowToward(World(held.Shoulder), World(Vector3.Lerp(held.Elbow, held.Wrist, holdElbowAlong)), World(held.Wrist), mouse - holdElbowOff, Screen);
-                SetElbow(mine.Side, free, ElbowDragged(held, by * (mine.Side == 0 ? 1 : -1)), false, group);
+                var by = ElbowPulls.ElbowToward(World(held.Shoulder), World(Vector3.Lerp(held.Elbow, held.Wrist, holdElbowAlong)), World(held.Wrist), mouse - holdElbowOff, Screen);
+                SetElbow(mine.Side, free, ElbowPulls.ElbowDragged(held, by * (mine.Side == 0 ? 1 : -1)), false, group);
             }
             holdElbowLight = (mine.Side, 0, true, true);
             if(!lit[mine.Side] || !HandleSeen(me.Address, mine.Side, PosePart.Elbow)) Circle(at2[mine.Side], 2);

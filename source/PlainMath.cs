@@ -42,6 +42,10 @@ internal static class PlainMath {
         return new Vector2(c * v.X + s * v.Y, -s * v.X + c * v.Y);
     }
 
+    internal static float SwingWrap(float a) => float.IsFinite(a) ? a - MathF.Tau * MathF.Round(a / MathF.Tau) : 0;
+    /// <summary>One angle on its way to another, the short way round.</summary>
+    internal static float SwingBetween(float a, float b, float t) => SwingWrap(a + SwingWrap(b - a) * t);
+
     /// <summary>The shortest turn taking direction <paramref name="from"/> to <paramref name="to"/>.</summary>
     internal static Quaternion FromTo(Vector3 from, Vector3 to) {
         if(from.LengthSquared() < 1e-10f || to.LengthSquared() < 1e-10f) return Quaternion.Identity;

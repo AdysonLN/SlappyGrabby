@@ -17,56 +17,15 @@ public sealed partial class Plugin {
     private Vector2 elbowGrabbed;                         // (the mouse off the spot on the arm as it was taken)
     private float elbowAlong;                             // (that spot: how far down the forearm from the elbow)
 
-    internal static float SwingWrap(float a) => float.IsFinite(a) ? a - MathF.Tau * MathF.Round(a / MathF.Tau) : 0;
-    /// <summary>One angle on its way to another, the short way round.</summary>
-    internal static float SwingBetween(float a, float b, float t) => SwingWrap(a + SwingWrap(b - a) * t);
-
     /// <summary>The elbow's way swung round the arm's line (the same angle: outward on either side).</summary>
     internal static Vector3 ElbowSwung(Vector3 pole, Vector3 reach, float swing, float outward) =>
         swing == 0 ? pole : Vector3.Transform(pole, Quaternion.CreateFromAxisAngle(SafeNormal(reach, Vector3.UnitZ), swing * outward));
-
-    /// <summary>An elbow's angle as it's dragged: <paramref name="by"/> on from where it's got to, no further than the arm goes - else it ran on
-    /// past the limit, and had to be dragged all the way back before the elbow moved again.</summary>
-    internal static float ElbowDragged(in ArmJoints arm, float by) =>
-        arm.Room is { } room ? Math.Clamp(SwingWrap(arm.Swing + by), room.X, room.Y) : SwingWrap(arm.Swing + by);
 
     /// <summary>What an older plugin's told: a pull strong enough to have the elbow about there (it only knows pulls) - in steps,
     /// not another word of it for every sway of the arm.</summary>
     internal static Vector3 ElbowPull(Vector3 way) {
         var steps = new Vector3(MathF.Round(way.X * 8), MathF.Round(way.Y * 8), MathF.Round(way.Z * 8));
         return SafeNormal(steps, -Vector3.UnitY) * 2.9f;
-    }
-
-    /// <summary>How far round the elbow (or a spot on the forearm) has to go to be nearest a spot on the screen: looked for near
-    /// where it is, so it never jumps to the far side. (Radians, round the line from the shoulder to the wrist.)</summary>
-    internal static float ElbowToward(Vector3 shoulder, Vector3 elbow, Vector3 wrist, Vector2 goal, Func<Vector3, Vector2?> toScreen) {
-        var dir = SafeNormal(wrist - shoulder, Vector3.UnitZ);
-        var middle = shoulder + dir * Vector3.Dot(elbow - shoulder, dir);
-        var off = elbow - middle;
-        if(off.LengthSquared() < 1e-6f) return 0;
-        var across = Vector3.Cross(dir, off);
-        float Miss(float a) => toScreen(middle + off * MathF.Cos(a) + across * MathF.Sin(a)) is { } at ? Vector2.DistanceSquared(at, goal) : float.MaxValue;
-        const float step = 6 * MathF.PI / 180;
-        float best = 0, least = Miss(0);
-        for(var way = -1; way <= 1; way += 2) {
-            // (downhill from here, one way and the other)
-            var from = Miss(0);
-            for(var k = 1; k <= 7; k++) {
-                var miss = Miss(way * k * step);
-                if(miss >= from) break;
-                from = miss;
-                if(miss < least) { least = miss; best = way * k * step; }
-            }
-        }
-        for(var fine = step / 2; fine > .002f; fine /= 2)
-            for(var way = -1; way <= 1; way += 2) {
-                var miss = Miss(best + way * fine);
-                if(miss >= least) continue;
-                least = miss;
-                best += way * fine;
-                break;
-            }
-        return best;
     }
 
     /// <summary>How far the mouse is off an elbow and the forearm below it (pixels; 0 or less: on it) - the band round it if that can be
@@ -134,9 +93,9 @@ public sealed partial class Plugin {
             }
             if(hovered && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left)) { changed = swing != 0 || part == PosePart.Knee; now = 0; }
             else if(held && io.MouseDelta != Vector2.Zero) {
-                var by = ElbowToward(shoulderW, Vector3.Lerp(elbowW, wristW, elbowAlong), wristW, io.MousePos - elbowGrabbed, Screen);
+                var by = ElbowPulls.ElbowToward(shoulderW, Vector3.Lerp(elbowW, wristW, elbowAlong), wristW, io.MousePos - elbowGrabbed, Screen);
                 // (0 is "by itself": swung right back to it, a hair off)
-                now = ElbowDragged(arm, by * (side == 0 ? 1 : -1));
+                now = ElbowPulls.ElbowDragged(arm, by * (side == 0 ? 1 : -1));
                 if(now == 0 && by != 0) now = 1e-3f;
                 changed = now != swing;
             }
