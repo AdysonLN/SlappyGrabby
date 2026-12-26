@@ -1,6 +1,6 @@
 # Decisions
 
-What was decided in the refactor, why, what was turned down, and what follows for your code. State: 2026-12-26, `main` at 34dbfe8. Start with [README.md](README.md).
+What was decided in the refactor, why, what was turned down, and what follows for your code. State: 2026-12-26, `main` at 68e74d5. Start with [README.md](README.md).
 
 Everything here is on `main` unless it stands under a heading that says "planned".
 
@@ -213,6 +213,9 @@ For you:
 | What somebody wears is looked at for two people a frame (e8afe73) | It goes over all their models, and in a crowd everybody was asked for in the same frame | The rest get what was last seen, so other clothes can be noticed later than after half a second when more than about 60 people are asked for at once |
 | Nobody outside sees a skin that is still being read (04a850f) | Its points are being filled in on another thread | Letting readers check `Done`: some had forgotten to |
 | For somebody with a saved Penumbra collection the ghost's bare hands are asked for by character (382efd8) | `GetCollectionForObject` names the saved one, though a temporary one comes first when they are drawn. By Penumbra's source | Asking by character for everybody: that reads the character, so it has to be on the game's thread |
+| Who is with whom in a frame is in one place, `Scene`, published whole by one maker each and asked by questions (b2e9b68, d2d5ec4) | The arms, the hands and the holds of stage 4 all ask who is in a DPS, kissing or carrying. This way they are handed `Scene`, not `Plugin`. `dpsNow` alone was used in 45 files, many with a loop of their own | Waiting with it until after stage 4: those classes would have reached back into `Plugin` for it and been changed again |
+| When each of these facts is made, and who sees the last frame's, stayed as it was (b2e9b68) | The step was to change names, not what is seen | - |
+| Whose legs are held and which bones the hands have posed are asked of `Scene` but not published (67d31e5) | Both change while the bones are posed: a stance asked for before the kiss is posed is the last frame's, after it this one's. A copy would answer otherwise | - |
 | In GPose, who a copy was made from is asked of Penumbra (920aa5e) | Two people with one name got each other's settings, hands and DPS | Comparing home worlds: a GPose copy has none (65535). Without Penumbra it still goes by name |
 
 ### `Presence.Acts` is off
@@ -338,6 +341,7 @@ How sure each fix is stands in `fixes.md`. This table is about the rule that was
 | Leash looks | Written off the game's thread. The old look stays until the new one is ready | 7c33e1d |
 | Shaft length | Whoever needs a shaft's joints as drawn asks `ShaftJoints`. `ShaftsDrawn` measures each frame how much longer Customize+ draws it, used in the next frame | 4bbf0d0 (#113) |
 | Turned off in GPose | Your DPS settings from before GPose still come back when it ends | fc2b0d6 |
+| Turned off or logged out | A DPS, strokes, kisses, mouths and carries are over at once, not when their makers run again. By reading: a kiss still eases out in the 0.5 s in which the bones are still posed after turning off, and its sound may be heard | 2bc0a36, 68e74d5 |
 | A flood's stream that gets too long | Loses its oldest points, not the newest | 48e9183 |
 
 ## 11. Work per frame, files and log
@@ -471,7 +475,7 @@ Where no reason is given, none was recorded. "Useful to know" is from reading th
 
 ## 14. Planned, not done
 
-**None of this is on `main`.** Names may change. Don't write code that expects these classes.
+**None of this is on `main`, but for `Scene` of stage 5.** Names may change. Don't write code that expects these classes.
 
 The layers, the stages and their steps are in [architecture.md, section 14](architecture.md#14-planned-not-on-main-the-target-structure). Decided for them already:
 

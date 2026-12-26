@@ -2,7 +2,7 @@
 
 For a contributor, or their agent, who has a branch or a habit from before the refactor.
 
-Describes `main` at `292983a`. Where this page and the code differ, the code is right.
+Describes `main` at `292983a`, and what belongs to `Scene` at `68e74d5`. Where this page and the code differ, the code is right.
 
 Start with [README.md](README.md). The rules for new code: [architecture.md, section 7](architecture.md#7-rules-for-new-code). The members and caches that were replaced: [architecture.md, section 12](architecture.md#12-where-did-x-go).
 
@@ -138,6 +138,7 @@ A change to the old arm has nowhere to go. Every arm is placed by APE (submodule
 | Who is there, what is kept of them | `Presence`, `PresenceCopies`, `PresenceIdents`, `ByAddress`, `Skeletons`, `OwnObjects` (the rules), `OwnObjectsGame` (makes and deletes our characters, loose models and the phone's light), `LooseModels` (which loose models there are, taken out of `RpWeapon`), `FirstTouch` |
 | Bones | `SkeletonBones` (found and read), `SkeletonBodies` (each one's record, who is followed), `SkeletonMoves` (moved with all that hangs on them), all of the class `Skeletons` |
 | Skins | `SkinLibrary`, `SkinReading`, `SkinSurfaces`, `SkinBaseHands`, `SkinCreatures` (all the class `SkinLibrary`), `SkinCloud`, `SkinKeeper` (how long, whose turn), `ModelShelf` (models just read), `WornLooks` (who is looked at when) |
+| Who is with whom | `Scene`, `DpsLinks` (every DPS going), `SceneFacts` (strokes, kisses, mouths, carries, whose legs are held, which bones the hands posed) |
 | Measured bodies | `MeasuredBodies`, `MeasuredParts`, `MeasuredWhat` (the class `MeasuredBodies`), `MeasuredSpots` (part of `Plugin`). `PenisMeasure` is a class of its own now |
 | Drawing in the game's picture | `Overlay` (the hooks and when it is drawn), `OverlaySlots` (what there is to draw), `OverlayGate` (whether it may), `OverlaySwap`, `GhostKept` (a hand's ghost) |
 | Files on disk | `WrittenFiles`, `PackFolder`, `ModPaths` |
@@ -186,6 +187,7 @@ By name, for the refactor's own commits. If a name isn't here and isn't on `main
 | `Signature(actor)` | `Worn(actor)`; null: not looked at yet | `e8afe73` |
 | `RequestSkin`, `ReadSkin`, `LoadSkin`, `ModelFiles`, `ReadModelBytes`, `RequestSurface`, `RequestCreatureSkin` and what belongs to them in `Plugin` | The same names in `SkinLibrary`. Those used outside by name alone, as before | `37bf362`, `258cf03` |
 | `Measured...` and `RequestMeasure`, `PenisShown` in `Plugin` | The same names in `MeasuredBodies` and `PenisMeasure` | `0194564` |
+| `DpsAnal(from, on, which)` | `scene.Dps.Anal(from, on, which)` | `285539f` |
 | `FightDummyStart`, `UpdateFightDummy` | A fight with an actor of yours: `FightSparring.cs` | `aa43b20` |
 | `UpdateClimaxBeat`, `HeartbeatPreview` | Nothing. The pace is in `SoundDemo.cs` (`7e7d97e`) | `57a0c8c` |
 | `StopPet`, `MinionHover`, `UpdatePetPick`, `ApplyPet` | Nothing: petting minions was commented out at its only call | `823be19`, `31cd34c` |
@@ -323,6 +325,22 @@ The game uses addresses again. Another skeleton at the same address is another `
 | Moving a body's bones before anything called `Pose` for it | `FirstTouch.Of(actor)` first, or their weapons stay behind |
 
 An address you looked up a moment ago in the same step needs none of this. One from a field does.
+
+### Who is with whom
+
+What each holds and when it is made: [architecture.md, 5.17](architecture.md#517-scene-who-is-with-whom).
+
+| Before | Now |
+|---|---|
+| `foreach(var (from, on, which, hole) in dpsNow)` | `foreach(var (from, on, which, hole) in scene.Dps)`. `handStrokesNow`, `kissNow`, `oralNow`, `carryNow`: `scene.Strokes`, `.Kisses`, `.Mouths`, `.Carries` |
+| `dpsNow.Length` | `scene.Dps.Count` |
+| `dpsNow.Any(d => d.From == who \|\| d.On == who)` | `scene.Dps.Has(who)`; not counting hands: `Has(who, hands: false)` |
+| Something in that spot of theirs | `scene.Dps.Takes(who, DpsLink.Pussy)`, and `Gives(who)`, `Gives(who, which)` for the other side |
+| `dpsAnal.Contains((from, on, which))`, `dpsFinger.Contains(...)` | `scene.Dps.Anal(from, on, which)`, `scene.Dps.Finger(from, on, which)` |
+| `kissStances.TryGetValue(who, out var st)`, only to look | `scene.Stances.Of(who) is { } st`. To change it: as before |
+| `handsPosedNow.TryGetValue(who, out var bones) && bones.Contains(bone)` | `scene.Posed.Has(who, bone)` |
+| `dpsNow = list.ToArray()` | `scene.Publish(DpsLinks.Of(scene.Dps, list))`, in the fact's one maker only |
+| In a suite: `h["dpsNow"] = ...` | `h.Going("Dps", "dpsNow", [...])` (`Headless.cs`). Works on builds from before `Scene` too |
 
 ### Our own objects
 
@@ -625,6 +643,6 @@ A console project in `tests/<Name>/` that prints `ok  ...` or `FAIL ...` per che
 
 ## 10. Planned, not on main
 
-Stages 0 and 1 are done, the steps of stage 2 have landed, and so have 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`), 3.4 (`OwnObjects`, `LooseModels`), 3.5 (`SoundEngine`), 3.6 (`Skeletons`) and 3.7 (`SkinLibrary`). Stages 4 to 7 are planned. Don't build on these names yet: `Arms`, `HandPoser`, `Holds`, `Scene`, `Consents`, a codec for the state, features as classes of their own, a folder `source/Forward/`. The limits `partial files in Forward` and `uses of old.` are there for that time and are 0 now.
+Stages 0 and 1 are done, the steps of stage 2 have landed, and so have 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`), 3.4 (`OwnObjects`, `LooseModels`), 3.5 (`SoundEngine`), 3.6 (`Skeletons`) and 3.7 (`SkinLibrary`). Of stage 5, 5.1 (`Scene`) has landed. The rest of stages 4 to 7 is planned. Don't build on these names yet: `Arms`, `HandPoser`, `Holds`, `Consents`, a codec for the state, features as classes of their own, a folder `source/Forward/`. The limits `partial files in Forward` and `uses of old.` are there for that time and are 0 now.
 
 What this means for a port: new state in a class of its own will move once. New state in Plugin will have to be taken out again. The stages are in [architecture.md, section 14](architecture.md#14-planned-not-on-main-the-target-structure), what is planned from open pull requests in [decisions.md, section 13](decisions.md#13-open-upstream-pull-requests).

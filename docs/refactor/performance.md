@@ -1,6 +1,6 @@
 # Performance: what was measured, how, and what wasn't
 
-Checked against `main` at adb698a, sound (2.6) at 205c700, the drawing's lines in 3.3 and 3.4 at 4578582 (by reading), the skins' in 3.3 and 3.4 at 292983a (by reading). In the game nothing after 36fe582 is in here but the hand preview's cost (2.7) and taking props (2.3) on 7a50d83, both before their fix; offline the first uses (an actor's first look at 1d188cc), a glass's ice and taking a prop (2.3), a hold's new `ArmSlide` (1.5, 34dbfe8), the support log (2.5), sound (2.6) and the hand preview (2.7).
+Checked against `main` at adb698a, sound (2.6) at 205c700, the drawing's lines in 3.3 and 3.4 at 4578582 (by reading), the skins' in 3.3 and 3.4 at 292983a (by reading), `Scene`'s garbage (3.1) at 68e74d5. In the game nothing after 36fe582 is in here but the hand preview's cost (2.7) and taking props (2.3) on 7a50d83, both before their fix; offline the first uses (an actor's first look at 1d188cc), a glass's ice and taking a prop (2.3), a hold's new `ArmSlide` (1.5, 34dbfe8), the support log (2.5), sound (2.6) and the hand preview (2.7).
 Start with [README.md](README.md).
 
 ## 0. Read this first
@@ -526,7 +526,7 @@ a skeleton there, and there's no prop, toy or leash: so this is the plugin with 
 | `carried weapons` | 64 | 0 | 52d661e |
 | `balloon` | 32 | 0 | 52d661e |
 
-Since then, counted the same way: `deleting objects` 184 to 0 (c298b00).
+Since then, counted the same way: `deleting objects` 184 to 0 (c298b00), `emote record` 24 to 0, alone and with a pair (`Scene`, b2e9b68 to 2bc0a36).
 
 Set against the 20 to 87 KB a frame of ours in the game (2.1) these are small. The larger savings should be where something is going on,
 and those were only counted:
@@ -670,6 +670,7 @@ What a step may cost, as set for the refactor: median not over .05 ms worse than
 | The hand preview on floor, near wall, table's edge and rail, the mouse still and moving, beside `6aadc4c` | `/slappy perf`, grab key held, 10 s each | the aims in 2.7 are only worked out from parts |
 | A crowd of 40 or more, with somebody held | `perf test crowd` | `Presence`, `FirstTouch`, `Skeletons` go by the number of people. For 3.6 beside `fbec079` |
 | The first grab on somebody, alone and in a crowd: time until the hand lies there, `[hitch]` lines | beside `7f66ede`, logging on | 3.7 took a part of it off the frame, the landing is still in it. It was never timed |
+| The frame time in a DPS, alone and with a pair | beside `4210551`, the build before `Scene`: the median not over .05 ms worse | the questions of 5.1 were never timed |
 | Memory with the mouse swept over a crowd, at its peak and 15 s later, and after half an hour in a city | beside `7f66ede`; `skins read` in the perf note | parsed models stay for 10 s now (3.4) |
 | Holds that go through `PlaceArm` | by eye and by pose recording | never compared |
 | Told arms with the present motion code, between two clients | | 1.8 is older than that code |

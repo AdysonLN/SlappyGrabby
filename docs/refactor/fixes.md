@@ -1,6 +1,6 @@
 # Fixes and improvements
 
-What the refactor fixed, improved, changed and removed, as of `main` at `34dbfe8`: stages 0 and 1, the steps of stage 2, what was fixed since, and stage 3. Start with [README.md](README.md). The full list of game checks still owed is in [testing.md](testing.md#9-not-checked-in-the-game-yet).
+What the refactor fixed, improved, changed and removed, as of `main` at `68e74d5`: stages 0 and 1, the steps of stage 2, what was fixed since, stage 3 and the first step of stage 5. Start with [README.md](README.md). The full list of game checks still owed is in [testing.md](testing.md#9-not-checked-in-the-game-yet).
 
 What Slappy (`e81d70f`) and upstream 0.1.1885 (`4787f92`) brought themselves is not listed here.
 
@@ -343,6 +343,7 @@ The wire format stays compatible with 0.1.1885. `tests/Contracts` compares it wi
 | APE's thread that measures bodies went on after unloading: to the end of the body it was at, then 2 s waiting for the next | `Dispose` was only called when it was off or the zone changed, and it isn't counted as work of ours | It is told to end. It isn't waited for | `adb698a` | Reading. Test: StopAll (the order) |
 | Unloading would have waited for work nobody needs any more | APE's warm-up, a skin's reading and the undressing's lookup ran to their end | They stop between methods, models and mods | `4cbfb97` | Reading |
 | Unloading in the same second as a photo froze the game for 5 s | Dalamud reads the picture off the card as a frame is drawn, and none is while we unload. We waited for it | The wait goes with the token. Dalamud writes the file with the next frame, after we are gone | `9528fe0` | The fault: Game 6, 6.05 and 6.04 s in 2 of 3, and the files whole although no frame came until we were gone. The fix: Reading. No offline suite draws a frame |
+| Kisses, moving mouths and stroking hands still counted as going on after turning off, and after a logout those and who is carried. Nobody reported it | Turning off emptied the DPS and the carries, a logout the DPS only. The others stayed until their makers ran again | One row in `Stops`, `scene`, empties all five | `2bc0a36` | The fault: Reading. Test: StopAll, one of each going at both ends |
 
 If the order of stopping looks wrong in the game, `633bd16` is the commit to look at, for the wait for background work `96ba63e`.
 
@@ -355,6 +356,7 @@ If the order of stopping looks wrong in the game, `633bd16` is the commit to loo
 | A hand held on somebody was gone after GPose | Going in, your copy isn't there for about 30 frames. `ApplyHands` (`Hands.cs`) let go of both hands because of that, before `GposeSaveHands` (`GPose.cs`) had put them aside | Going in or out, they are kept until then | `793e3ce` | The fault: seen in Game 3, and in the older 0.1.1824. The fix: Game 5, kept in all 7 rounds with the test copy and an actor. Cause: Reading. No offline test is possible |
 | With the plugin turned off in GPose, the DPS settings from before were written over later changes | Putting them back only ran with the plugin on | It runs either way | `fc2b0d6` | Test: SettingsStore |
 | A pair with your name (another world) and you got each other's settings, hands and DPS | Copies were found by name, and a GPose copy has no home world | Penumbra is asked whom each copy was made from (`Presence.CopyOf`, `IsCopyOf`, `OriginalOf`). Without Penumbra it goes by name, as before | `920aa5e` | Test: Contracts (`Copies.cs`) |
+| A DPS that turning off had ended was posed again when the plugin was turned on again inside GPose | What was kept to be taken along into GPose outlived turning off and logging out. Older than `Scene` | The row `scene` in `Stops` empties it too | `68e74d5` | The fault: Reading. Test: StopAll |
 
 ## Interface, first frames, drawing
 
@@ -438,6 +440,7 @@ Found in the support log before it landed, by reading. All in `65c922e`:
 22. **After a game update** copies keep the footsteps of the place they were made in, road steps in water for example, until the plugin is brought up to that version (`e85ac5b`).
 23. **The preview of a hand on an object** moves in steps of up to about 7 mm with a slow mouse, and while you stand still it follows changes in your pose only every half second (`f7cfba5`).
 24. **In a crowd, hands on somebody new** may have to wait until their skin has had its turn: two are read at once. You and whoever you hold go first (`c836f9f`).
+25. **Turned off, everything between people is over at once**, kisses, licking and stroking hands too, and nothing of it is left when you turn it on again (`2bc0a36`, `68e74d5`).
 
 For other plugins: DPS calls from another thread than the game's now do nothing (`13cbaa3`).
 
@@ -544,7 +547,7 @@ What the placed arm can't do is listed in [decisions.md, 2.1](decisions.md#21-ap
 
 ### Planned, not done
 
-Of stages 3 to 7 only stage 3 is on `main`. Of the faults found by reading, this waits there: the arm's own work on the thread pool, which unloading doesn't wait for (`ArmWork`, stage 4). The stages are described in `architecture.md`.
+Of stages 3 to 7 only stage 3 and `Scene`, the first step of stage 5, are on `main`. Of the faults found by reading, this waits there: the arm's own work on the thread pool, which unloading doesn't wait for (`ArmWork`, stage 4). The stages are described in `architecture.md`.
 
 ## Every other commit
 
@@ -554,7 +557,7 @@ These change no behaviour. They are listed so that every commit of the refactor 
 |---|---|
 | Step for the merge only | `c09b662`. The helpers `4fac0c4` and `b407c4a` and the merges `183b102`, `8755657` and `7997df4` are merge commits |
 | Moved or renamed | `9029b76` (`PackFolder.cs`), `860ce2c` and `f5d67a1` (`Plugin.cs` apart), `69ac20e` (`ShaftCollide.cs` is `SoftLog.cs`), `ef94366` (`WrapPi`), `d5d6948` (position and rotation hooks), `7e7d97e` (heartbeat's pace), `20771e8` (`Migrations`), `685a63e` (who's who), `28b6c3a` (`SharedClimax`), `620b76e` (`GameHooks`, `RenderOrder`), `56d9357` (`HandForTheirs`, out of `TryPlanHands`), `e7d8442` (`SoundEngine`, `SoundOutput`'s parts, `SoundClips`, `SoundReverb`, `AudioSessions`), `0ba9726` (`Overlay`, `NativeGhostGpu`), `bfb154e` (`OwnObjects`), `61a405a` and `93bcf64` (`LooseModels`), `a6f12aa` (`Skeletons`: bones, bodies, moves), `0d2df80` (`PluginStarts`) |
-| A new way inside, nothing meant to be seen | `53d648c` (the slots of `Overlay`), `6a7d3b9` (no locks around loose models and stand-ins), `11a650a` (`Own.MadeAt` out), `0e0de10` (the bodies, `renderFrame` and what hangs on a body are static) |
+| A new way inside, nothing meant to be seen | `53d648c` (the slots of `Overlay`), `6a7d3b9` (no locks around loose models and stand-ins), `11a650a` (`Own.MadeAt` out), `0e0de10` (the bodies, `renderFrame` and what hangs on a body are static), `b2e9b68`, `54b4d35`, `285539f`, `d2d5ec4`, `67d31e5` (`Scene`: who is with whom) |
 | Log and tests | `ba7f3e2` (`/slappy prop dev`), `3ee52a7` (loose models and lights counted by `Structure`) |
 | Put right before anybody used it | `205c700` (`SoundClips.Known` didn't know clips read when asked for), `4578582` (hooks made again on another device kept the last one's drawing; a renderer still being made at that moment was waited for in the frame), `8e5f41e` (the hand preview of `f7cfba5` could show at the mouse's old spot when it left between the two hands' plans and came back elsewhere within half a second) |
 | Access and names only | `88ee0a3` (internal in place of private), `9992aa7` (`Globals.cs`) |

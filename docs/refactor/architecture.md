@@ -1,6 +1,6 @@
 # Architecture after the refactor (stages 0 to 3)
 
-This describes `main` at **292983a**. Where this text and the code differ, the code is right.
+This describes `main` at **292983a**, and `Scene` (5.17), rule 22 and the counts in section 8 at **68e74d5**. Where this text and the code differ, the code is right.
 
 Start with [README.md](README.md). Not repeated here: why ([decisions.md](decisions.md)), each fix ([fixes.md](fixes.md)), numbers ([performance.md](performance.md)), bringing a branch over and how to add things ([porting.md](porting.md)), the suites and game checks ([testing.md](testing.md)).
 
@@ -25,9 +25,9 @@ Contents:
 
 - Two lines of work were merged: Slappy at `e81d70f` and upstream 0.1.1885 at `4787f92`. Their merge base is `ab69290`.
 - Merge `7997df4` brings in the last upstream commit, which only changed `repo.json`. Stages 0 and 1 landed **before** that merge (`1163ef5` came in with `183b102`, `e81d70f` with `8755657`). To see the refactor's own work, compare with both `e81d70f` and `4787f92`, not with `7997df4` alone.
-- Stage 0 (one arm, contract tests, test runner, pose recording) and stage 1 (crash safety) are done. The steps of stage 2 (the shared owners below) have landed; part of them was looked at in the game. Of stage 3 it was 3.1, 3.2 and 3.6, each in part, and 3.3 to 3.5 not at all ([testing.md, 8 and 9](testing.md#8-checked-in-the-game)). All seven steps of stage 3 have landed: 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`), 3.4 (`OwnObjects`, `LooseModels`), 3.5 (`SoundEngine`), 3.6 (`Skeletons`) and 3.7 (`SkinLibrary`, nothing of it looked at in the game). Stages 4 to 7 are planned: see [section 14](#14-planned-not-on-main-the-target-structure).
+- Stage 0 (one arm, contract tests, test runner, pose recording) and stage 1 (crash safety) are done. The steps of stage 2 (the shared owners below) have landed; part of them was looked at in the game. Of stage 3 it was 3.1, 3.2 and 3.6, each in part, and 3.3 to 3.5 not at all ([testing.md, 8 and 9](testing.md#8-checked-in-the-game)). All seven steps of stage 3 have landed: 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`), 3.4 (`OwnObjects`, `LooseModels`), 3.5 (`SoundEngine`), 3.6 (`Skeletons`) and 3.7 (`SkinLibrary`, nothing of it looked at in the game). Of stages 4 to 7 only `Scene` (step 5.1, not looked at in the game either) has landed; the rest is planned: see [section 14](#14-planned-not-on-main-the-target-structure).
 - Stage 2 was then read as a whole, from `7997df4` to `bffbd96`. No step was found to undo another. The five commits `102aab8` to `c4f2c2b` came out of that.
-- **`Plugin` is still one very large `partial class`**: 314 files, 2651 fields. The refactor so far gave it owners for the dangerous and shared things. It didn't yet split the features.
+- **`Plugin` is still one very large `partial class`**: 314 files, 2643 fields. The refactor so far gave it owners for the dangerous and shared things. It didn't yet split the features.
 - Most of stages 1 and 2 landed on the offline suites alone. `fixes.md` says per fix what was seen in the game.
 
 Work is done **in place**: a file becomes a class where it is, with the same file name and method order, so that a branch can still be compared. Moves and changes of behaviour are separate commits.
@@ -53,6 +53,8 @@ Work is done **in place**: a file becomes a class where it is, with the same fil
 | Keep something made from a skin | drop it on `SkinDropped`, or compare the skin's `Read` | a list in the library |
 | Read a character's model | `ReadModel(file, masks)`, off the game's thread. Change nothing in what you get | `MdlReader.Read` on the file |
 | Have a skeleton's bones at rest | `Skeletons.Of(pose).Rest`, by index | `RestTransform` for every bone by name |
+| Know who is in a DPS, stroked, kissing, licking or carried | a question to `scene.Dps`, `.Strokes`, `.Kisses`, `.Mouths` or `.Carries`: see 5.17 | a loop of your own, or a field that keeps one of them |
+| Know whose legs are held, or which bones the hands have posed | `scene.Stances`, `scene.Posed`: as it is at that moment | `kissStances`, `handsPosedNow`, unless you change them |
 | Save settings | `Save()` | `Interface.SavePluginConfig` |
 | Have settings on disk now | `store.Flush()` | saving twice |
 | Add a one-time settings change | a named entry in `Migrations.Named` | a higher `Version` |
@@ -432,7 +434,7 @@ Files: `OwnObjectsGame.cs` (`OwnObjects`, the only one who calls the game to mak
 
 | Class | File | Use |
 |---|---|---|
-| `Spare` | `Spare.cs` | Lends lists, sets, maps and arrays for one block, per thread. Never for something that leaves the block: a field, a return value, a closure, a task. What `Spare.Same(was, now)` returns (`dpsNow`, `dpsHeld` and others) is shared: don't change it |
+| `Spare` | `Spare.cs` | Lends lists, sets, maps and arrays for one block, per thread. Never for something that leaves the block: a field, a return value, a closure, a task. What `Spare.Same(was, now)` returns (`dpsHeld`, `toyTargetsNow` and others) is shared: don't change it |
 | `FirstTouch` | `FirstTouch.cs`, `WeaponFollow.cs` (`417fd82`) | Notes a body's weapons when its `Pose` is first asked for in the bone update. A step that moves a body before asking `Pose` must call `FirstTouch.Of` first |
 | `ModPaths` | `ModPaths.cs` (`37b54c2`) | Asks Penumbra for all files at once, by collection, off the game's thread. Only if that can't say: by character, on the game's thread. `PartialUndress.cs` still asks file by file |
 | `PluginStarts` | `PluginStarts.cs` (`0d2df80`, `0d0e7af`) | Another plugin started again. Penumbra says so itself (`Penumbra.Initialized`); for Glamourer and Customize+ Dalamud does (`ActivePluginsChanged`). It is told on any thread and asked in `DrawFrame`'s list. `Penumbra()`, `Glamourer()` and `Customize()` each answer yes **once a start**, so each has one asker: the first the step `leash actors` (`UpdateLeashActors`), the other two `actors kept` (`UpdateActors`). What else has to be made again goes there, beside `ActorModsAgain` and `LinksAgain`, or `ActorLooksAgain`; a second asker would take the answer from the first. `Unlisten` is the row `penumbra listener` in `Stops`, for all three |
@@ -507,7 +509,7 @@ What gets where:
 - **Files:** `support_log/session-<time>_<pid>.log` in the plugin's folder, a new one with each load and each login after a logout, the newest three kept. The export is `SlappyGrabby-log-<time>.txt` beside them, a zip past 8 MB; the one before is deleted.
 - **Writing:** a thread of its own, within a second, at once for an error or a mark. That much is missing after a crash.
 - **Limits:** ten lines from one place in the source, then one in 10 s with how many were left out (`Act` isn't held back); 200 lines a second; past 4 MB a session only warnings and errors, past 5 MB nothing.
-- **The step `action watch`** (`WatchActions`) is near the end of `UiOn`. Something away for less than 0.3 s isn't over. A feature doesn't report to it: `WatchActions` reads the lists there are (`handsOwn`, `dpsNow`, `kissNow`, `carryNow` and others). A new kind of doing gets a line there.
+- **The step `action watch`** (`WatchActions`) is near the end of `UiOn`. Something away for less than 0.3 s isn't over. A feature doesn't report to it: `WatchActions` reads what there is (`scene`'s five facts, `handsOwn`, `toyboxNow` and others). A new kind of doing gets a line there.
 - **Ending:** `support log` is the last row of `Stops` but for the crash note, so what fails while unloading is in it.
 - **For players:** Settings, **Diagnostics**; `/slappy mark` puts a numbered mark in.
 
@@ -608,6 +610,29 @@ How it goes:
 
 Still `Plugin`'s: picking and landing on skin points (`SkinPoints.cs`, `SkinSurfaceGame.cs`), `SkinTrack.cs`, both planned for stage 4, and what a DPS, a plug and the tip make of a measured body (`MeasuredSpots.cs`, planned: 6.5).
 
+### 5.17 Scene: who is with whom
+
+Suite `tests/Scene`. Commits `b2e9b68` to `68e74d5`. Not tried in the game.
+
+`Scene` (`Scene.cs`) holds what is going on in this frame and many ask about. `Plugin` has one, `scene`. No game in it.
+
+| Fact | Class | One of them | Its maker |
+|---|---|---|---|
+| `scene.Dps` | `DpsLinks` (`DpsLinks.cs`) | `DpsLink`: from, on, which spot, the hole; on the butthole; a posed hand said to finger | `UpdateDps` (`Dps.cs`) |
+| `scene.Strokes` | `Strokes` (`SceneFacts.cs`) | `Stroke`: a hand stroking or fingering, a pair's too whose DPS this game wasn't told | `UpdateHandDps` (`HandDps.cs`) |
+| `scene.Kisses` | `Kisses` (same) | `KissLink` | `UpdateKiss` (`Kiss.cs`) |
+| `scene.Mouths` | `Mouths` (same) | `OralLink`: a mouth that bobs or licks. One told to keep still isn't in it | `UpdateOral` (`Oral.cs`) |
+| `scene.Carries` | `Carries` (same) | `CarryPair` | `UpdateCarry` (`Carry.cs`) |
+
+- **A fact is published whole and never changed.** Its maker calls `scene.Publish(DpsLinks.Of(scene.Dps, list))`. `Of` gives back the same object while nothing in it has changed, so an unchanged frame leaves nothing for the garbage collector. Whoever goes through one while a newer one is published reads on in the old one, on any thread.
+- **One maker for each.** `Publish` is open to all of `Plugin`, and no test holds this.
+- **When it is made hasn't changed.** Whoever runs before a maker in a frame has the last frame's fact, and somebody in it can have gone since: `ObjectAlive` before you read them. Keep none past the frame. The one exception is `dpsBeforeGpose`, which takes a DPS along into GPose.
+- **Ask a question** instead of looking through it: `Has`, `HasOther`, `Between`, `With`, `Gives`, `Takes`, `Into`, `Anal`, `Finger` for a DPS, `Fingers`, `Fingered`, `OnSelf`, `By`, `Lips`, `Moves` and others for the rest. A question that is missing goes on the fact's class, with the plain loop it stands for in `tests/Scene`. A `foreach` is right where you do something for each.
+- **`scene.Stances` and `scene.Posed` aren't published.** They look into `kissStances` and `handsPosedNow` at the moment you ask, because both change while the bones are posed. What `Stances.Of` returns is to be read only. Who changes one takes it from the dictionary: `KissLegs`, `Crouch`, `GposeStance` and `SurfaceBody` the first, `Hands`, `HandPlaceArm` and `Phone` the second.
+- **Turned off or logged out**, the row `scene` in `Stops` empties all five, and `dpsBeforeGpose`. `Stances` and `Posed` are their makers' to empty.
+
+Not in it: `carryPosed` and `carryCarriers`, whether GPose is on, who is an actor.
+
 ## 6. The arms now
 
 Every arm is worked out by the submodule `Ape`. There are two ways:
@@ -650,6 +675,7 @@ This is the one list of rules; the other files point here. "Held by" names the t
 | 19 | What goes into a log line is a number, `Who`, `APair`, `AnActor`, or `OurText` if it is ours. `OurText` is never said of something typed, saved, received, read from a file or an error's message | `SupportLog` by how the line is written; what callers hand to a method that marks its parameter `OurText`: reading only |
 | 20 | Whatever poses somebody calls `RecordPre`, then `Follow`, and keeps no list of its own. What runs before the hands asks `FollowedLast` | Reading only. `Skeleton` tests the set itself, and the springs' use of it |
 | 21 | Nobody but `SkinKeeper` says how long a skin is kept. No field holds a `SkinCloud` past its owner without comparing it with `Skin(actor)`; what is made from one goes with `SkinDropped` | `SkinKeeper` for the keeper itself, `Structure` for maps by address; that nobody else keeps one: reading only |
+| 22 | A fact of `Scene` has one maker, is published whole and never changed. Everybody else asks it, and keeps none past the frame | `Scene` for the questions and for what is published; one maker, and that nobody keeps one: reading only |
 
 Adding a step or a stop on purpose: change the code, run the suite with `-- write`, commit the changed list in the same commit. Never run `-- write` only to make a suite pass.
 
@@ -659,12 +685,12 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 
 ### Structure and limits.txt
 
-`tests/Structure` reads the source and counts. **Numbers may only fall.** At the first count (`cd2f2c2`) and at `292983a`:
+`tests/Structure` reads the source and counts. **Numbers may only fall.** At the first count (`cd2f2c2`) and at `68e74d5`:
 
 | Counted | First | Now |
 |---|---|---|
-| Fields of `Plugin` | 2909 | 2651 |
-| Fields of `Plugin` used in other files | 1036 | 967 |
+| Fields of `Plugin` | 2909 | 2643 |
+| Fields of `Plugin` used in other files | 1036 | 961 |
 | Partial files of `Plugin` | 320 | 314 |
 | Partial files in `source/Forward` | 0 | 0 |
 | `HookFromAddress` | 7 | 1 |
@@ -702,7 +728,7 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 
 ### The other suites that guard a rule
 
-All 40 are listed with what each guards in [testing.md, section 5](testing.md#5-the-suites-and-what-each-guards). Three points that are easy to miss:
+All 43 are listed with what each guards in [testing.md, section 5](testing.md#5-the-suites-and-what-each-guards). Three points that are easy to miss:
 
 - `Presence` checks by the source's text that `Pose`, `MinionPose` and `FacePose` ask before they read. `Root` isn't checked.
 - `Garbage` fails when a step is removed, until `-- write`. An added step fails only if it leaves something. Write then too, so that the number of steps is right.
@@ -825,6 +851,9 @@ Whole files, what was in `Plugin.cs`, and methods that are gone: [porting.md](po
 | `SkinSurfaceGame.cs`: `RequestSurface`, `BuildSurface` and the surfaces' upkeep | `SkinSurfaces.cs` |
 | `HandPreviewBase.cs` | `SkinBaseHands.cs` |
 | `LeashPets.cs`: `CreatureCloud`, `creatureSkins`, `RequestCreatureSkin`, `LoadCreatureSkin` | `SkinCreatures.cs` |
+| `Dps.cs`: `dpsNow`, `dpsAnal`, `dpsFinger`, `dpsFingerNone` | `scene.Dps`. On the butthole and fingering are part of each `DpsLink` (`b2e9b68`) |
+| `GposeScene.cs`: `dpsAnalBeforeGpose` | Part of `dpsBeforeGpose`, a `DpsLinks` |
+| `HandDps.cs`: `handStrokesNow`; `Kiss.cs`: `kissNow`; `Oral.cs`: `oralNow`; `Carry.cs`: `carryNow` | `scene.Strokes`, `scene.Kisses`, `scene.Mouths`, `scene.Carries` (`d2d5ec4`) |
 | `MeasuredBody.cs`: `measured` and who is measured; where each part is; the types; the DPS spots, the plug, the tip | `MeasuredBodies.cs`; `MeasuredParts.cs`; `MeasuredWhat.cs`; `MeasuredSpots.cs` (still `Plugin`) |
 
 ### Caches now on Rig
@@ -880,7 +909,7 @@ A class uses its own layer and the ones below. `Plugin` makes them all and passe
 |---|---|
 | 1 Base | `CrashNote`\*, `FrameSteps`\*, `GameHooks`\*, `Presence`\*, `OwnObjects`\*, `SettingsStore`\*, `Background`\* |
 | 2 Body | `Skeletons`\*, `SkinLibrary`\*, `Overlay`\*, `Arms`, `SoundEngine`\* |
-| 3 Scene | The facts of the frame, in one place: who is with whom (`dpsNow` as `DpsLinks`, `kissStances`, `carryNow`, `oralNow`, `handsPosedNow`) |
+| 3 Scene | `Scene`\*: the facts of the frame, who is with whom |
 | 4 Features | `Holds`, `HandPoser` (one instance for the real hands, one for the ghost), `HandPreview`, then the others |
 | 5 Edges | `StateCodec`, `Consents`, `Pairs`, IPC, windows, commands, keys |
 | 6 | `Plugin`: only the wiring |
@@ -893,11 +922,11 @@ A class uses its own layer and the ones below. `Plugin` makes them all and passe
 |---|---|
 | 3 Owners | 3.1 `GameHooks` (landed), 3.2 `Background` (landed), 3.3 `Overlay` (landed), 3.4 `OwnObjects` (landed), 3.5 `SoundEngine` (landed), 3.6 `Skeletons` (landed), 3.7 `SkinLibrary` (landed) |
 | 4 Hands and preview | 4.1 `Arms`, 4.2 `ApplyHandSet` cut up in place, 4.3 no shared scratch `Contact`, 4.4 `HandPoser`, 4.5 `Holds` and the parts of `HandHold` (its kinds stay flags), 4.6 `HandPreview`, grabbing, one owner of the mouse |
-| 5 Facts and sync | `Scene`, the state going out, the state coming in, `Consents` |
+| 5 Facts and sync | 5.1 `Scene` (landed), the state going out, the state coming in, `Consents` |
 | 6 Features | One at a time: 6.1 fight, undressing, toys, animation sync, perf; 6.2 stand-ins and fluids; 6.3 movement, companions, leash; 6.4 props; 6.5 soft parts, DPS, climax; 6.6 kiss, carry, phone; 6.7 GPose; 6.8 signs |
 | 7 Edges | Settings passed in, IPC as translation only, commands, keys and windows, `source/Forward/` empty, nothing reaches back into `Plugin` |
 
-Decided on the order: 3.1, then 3.2, then 3.3 to 3.5, then 3.6, then 3.7. `Scene` (the first step of stage 5) comes right after 3.7 and before 4.1, because `Arms`, `HandPoser` and `Holds` all ask who is in a DPS, kissing or carrying. Stage 6 holds about two thirds of the code.
+Decided on the order: 3.1, then 3.2, then 3.3 to 3.5, then 3.6, then 3.7. `Scene` (the first step of stage 5) came right after 3.7 and before 4.1, because `Arms`, `HandPoser` and `Holds` all ask who is in a DPS, kissing or carrying. Stage 6 holds about two thirds of the code.
 
 During stages 3 to 6 an extracted class may take a `Plugin old` for what isn't out yet. `Structure` counts its uses. They may only fall. `source/Forward/` is for thin forwarding members, so that callers needn't all change at once.
 
