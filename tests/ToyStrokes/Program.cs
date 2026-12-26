@@ -172,9 +172,10 @@ internal static class Program {
     private static void StopKey(Headless h) {
         const int key = (int)Dalamud.Game.ClientState.Keys.VirtualKey.A;
         const int aim = 0x100 | key;   // (Ctrl + A)
-        var down = true;
+        const int plain = (int)Dalamud.Game.ClientState.Keys.VirtualKey.F9;
+        var (down, held) = (true, key);
         Headless.Answer("IKeyState.IsVirtualKeyValid", _ => true);
-        Headless.Answer("IKeyState.Item", args => down && Convert.ToInt32(args[0]) == key);
+        Headless.Answer("IKeyState.Item", args => down && Convert.ToInt32(args[0]) == held);
         h["ToysStopKey"] = key;
         bool On() => (bool)Headless.Field(Headless.SettingsType, "ToysOn")!.GetValue(h.Settings)!;
         bool Ordinary() => (bool)h.Call("ComboDown", key)!;
@@ -190,9 +191,22 @@ internal static class Program {
         down = false;
         h.Call("UpdateToys");
         down = true;
+        h.Call("UpdateToys");
+        Check("a letter that's typed is no press", On(), $"on {On()}");
+        h["typingNow"] = false;
+        h.Call("UpdateToys");
+        Check("nor is it, still held as the typing ends", On(), $"on {On()}");
+        h["typingNow"] = true;
+        var counts = new[] { key, 0x200, 0x200 | key, 0x0D, 0x25, 0x100, 0x400, aim, 0x400 | key, plain, 0x200 | plain, 0x05 }.Select(combo => (bool)h.Call("StopsWhileTyping", combo)! ? 1 : 0);
+        Check("typing: A, Shift, Shift + A, Enter, Left don't count, Ctrl, Alt, with either, F9 and a side button do", string.Concat(counts) == "000001111111", string.Concat(counts));
+        (down, held) = (false, plain);
+        h["ToysStopKey"] = plain;
+        h.Call("UpdateToys");
+        down = true;
         Headless.Answer("IClientState.IsGPosing", _ => true);
         h.Call("UpdateToys");
-        Check("a fresh press stops toys while typing in GPose", !On(), $"on {On()}");
+        Check("a fresh press of a key that types nothing stops toys while typing in GPose", !On(), $"on {On()}");
+        h["ToysStopKey"] = held = key;
 
         h["typingNow"] = false;
         h["phoneAimClaim"] = aim;

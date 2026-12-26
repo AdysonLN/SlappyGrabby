@@ -1496,7 +1496,7 @@ public sealed partial class Plugin {
                 ImGui.EndTable();
             }
             if(Group("Toys", "##keystoys")) {
-                    changed |= KeyRow(17, "Stop all toys", ref config.ToysStopKey, true, false, ref none, "Every toy stops at once, and toys are turned off (the cog's Toys tab).\nWorks even while typing in chat or another text box, with the other keys off or with the plugin off.\nThe Stop button in the Toys tab and /slappy toys stop always work.");
+                    changed |= KeyRow(17, "Stop all toys", ref config.ToysStopKey, true, false, ref none, "Every toy stops at once, and toys are turned off (the cog's Toys tab).\nWorks with the other keys off and with the plugin off too. While you're typing, only a combination with Ctrl or Alt counts, or a key that types nothing, like F9.\nThe Stop button in the Toys tab and /slappy toys stop always work.");
                 ImGui.EndTable();
             }
             return changed;

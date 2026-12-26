@@ -35,8 +35,15 @@ public sealed partial class Plugin {
 
     internal static bool ComboDown(int combo) => !typingNow && !keysOff && ComboHeld(combo, phoneAimClaim);
 
-    /// <summary>The stop key works even while typing, with keys off or with the phone's aim on the same modifier.</summary>
+    /// <summary>The toys' stop key works with keys off or with the phone's aim on the same modifier too. (While typing: <see cref="StopsWhileTyping"/>.)</summary>
     private static bool PanicKeyDown(int combo) => ComboHeld(combo, 0);
+
+    /// <summary>Whether a stop key counts while you're typing: one with Ctrl or Alt, or a key text has no use for - the F keys, the mouse's
+    /// middle and side buttons, Pause, Scroll Lock, Print, the media keys. A letter, Shift, Enter or an arrow is only typed.</summary>
+    internal static bool StopsWhileTyping(int combo) {
+        var (mods, key) = SplitCombo(combo);
+        return (mods & (ComboCtrl | ComboAlt)) != 0 || (int)key is >= 0x70 and <= 0x87 or >= 0x04 and <= 0x06 or 0x13 or 0x91 or 0x2C or >= 0xA6 and <= 0xB7;
+    }
 
     private static bool ComboHeld(int combo, int aim) {
         if(combo == 0) return false;

@@ -7,7 +7,7 @@ using Dalamud.Bindings.ImGui;
 
 namespace GrabbySlappy;
 
-internal readonly record struct ToyInput(bool StopDown, bool Capturing, float Remote, long WandTicks, float WandTaken, float WandGiven);
+internal readonly record struct ToyInput(bool StopDown, bool StopIgnored, float Remote, long WandTicks, float WandTaken, float WandGiven);
 internal enum ToyHit { Plap, Slap }
 
 // Toys (18+): your own toys buzz with what happens to you - a DPS's impacts and how deep it is, slaps. Through Buttplug.io:
@@ -108,8 +108,8 @@ internal sealed class OwnToys(Func<Settings> settings, Action Save, Func<nint, n
             toyStrokes.Clear();
         }
         // (even with the plugin off: keep the toys from starting up again with it)
-        var pressed = input.StopDown && !toyStopWas && !input.Capturing;
-        toyStopWas = !config.ToysOn || input.StopDown || input.Capturing;   // (held as toys come on or as it's set: not a press)
+        var pressed = input.StopDown && !toyStopWas && !input.StopIgnored;
+        toyStopWas = !config.ToysOn || input.StopDown || input.StopIgnored;   // (held as toys come on, as it's set or as it's typed: not a press)
         if(pressed) { ToysPanic("the stop key"); return; }
         if(!on) return;
         config.ToysDevicesOff ??= new();
