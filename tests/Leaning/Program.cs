@@ -275,6 +275,11 @@ internal static class Program {
         Say("...opened a tenth of a second ago: on its way");
         mouths.Go(60, Open);
         Say("...a second ago: there");
+        // (a new body in the old one's place, its mouth shut: not on its way there from the last one's)
+        Leaning("Forget", Me.Address);
+        mouths.Go(1, _ => Mouth(Me.Address));
+        Held("forgotten, a mouth is where the new face has it at once", Vector3.Distance(Mouth(Me.Address) ?? default, mouths.Mine.Lip() + new Vector3(0, 0, .004f)) < .002f, $"{Mouth(Me.Address)}, {mouths.Mine.Lip()}");
+        mouths.Go(70, Open);
         (h["LipsOffset"], h["LipsOffsetSet"]) = (new Vector3(.01f, .02f, 0), true);
         Say("...clicked elsewhere");
         Headless.Around(Me);
