@@ -29,8 +29,8 @@ public sealed partial class Plugin {
     /// targeted: their hand taken too - whoever's hand you hold already kept. Nobody targeted: let go of everyone.</summary>
     private void HoldHandsTogglePress(Dalamud.Game.ClientState.Objects.SubKinds.IPlayerCharacter self) {
         var target = PickHoldHands(self);
-        if(target != 0 && (IHoldHandOf(target) || target == holdHandsWith)) {
-            if(!MyLeashOn(target)) ReleaseHandsOn(target);
+        if(target != 0 && (leading.IHoldHandOf(target) || target == holdHandsWith)) {
+            if(!leashes.MyLeashOn(target)) ReleaseHandsOn(target);
             if(leashReachTo == target && !leashReachClipped) leashReachTo = 0;
             if(target == holdHandsWith) { holdHandsWith = 0; holdHandsDown = false; holdHandsJoined = false; }
             if(!AnyHandHeld()) { holdHandsMode.On = false; holdHandsCommand = false; }
@@ -39,7 +39,7 @@ public sealed partial class Plugin {
         }
         if(target != 0) {
             // (the one called over before, not joined yet: given up - the new one's called instead)
-            if(holdHandsWith != 0 && !IHoldHandOf(holdHandsWith) && leashReachTo != holdHandsWith) holdHandsWith = 0;
+            if(holdHandsWith != 0 && !leading.IHoldHandOf(holdHandsWith) && leashReachTo != holdHandsWith) holdHandsWith = 0;
             holdHandsDown = false;   // (started below, as a key going down)
             holdHandsMode.On = true;
             return;
@@ -64,7 +64,7 @@ public sealed partial class Plugin {
         var who = leashLines[0].Actor;
         if(Targets.Target is { } target) {
             var real = companions.PairOfCopy(target.Address) is var r and not 0 ? r : target.Address;
-            if(LeashLineOf(real) != null) who = real;
+            if(leashes.LeashLineOf(real) != null) who = real;
         }
         TriggerYank(self.Address, who);
     }
@@ -89,7 +89,7 @@ public sealed partial class Plugin {
             if(holdHandsDown && holdHandsWith != 0) {
                 if(leashReachTo == holdHandsWith && !leashReachClipped) leashReachTo = 0;   // (let go mid-reach: not clipped on)
                 // (clipped on: they stay on the leash - let go of everything unclips)
-                if(!MyLeashOn(holdHandsWith)) ReleaseHandsOn(holdHandsWith);
+                if(!leashes.MyLeashOn(holdHandsWith)) ReleaseHandsOn(holdHandsWith);
                 Log.Trace("hold hands", "key let go - hands part");
             }
             holdHandsDown = false;
@@ -114,7 +114,7 @@ public sealed partial class Plugin {
             holdHandsLostFor = 0;
             holdHandsJoined = false;
             // (the leash carried: the key clips it on them instead - let go of the key, it's unclipped, back in your hands)
-            if(leashCarry && pick != 0 && !MyLeashOn(pick)) { StartLeashReach(pick); return; }
+            if(leashCarry && pick != 0 && !leashes.MyLeashOn(pick)) { StartLeashReach(pick); return; }
             if(pick != 0 && RemoteFor(pick) is { } askedPair && !consents.HandsAgreed(askedPair))
                 Say($"[Slappy & Grabby] asked {NameOf(pick)} to hold hands - waiting for them to accept.");
             if(holdHandsWith == 0) Log.Trace("hold hands", "key held - nobody to hold hands with in 5 m");
@@ -122,11 +122,11 @@ public sealed partial class Plugin {
         }
         // (on toggle: nobody to hold hands with - gone, out of range - for 5 s: it goes off)
         var lost = holdHandsWith == 0 || !ObjectAlive(holdHandsWith) ||
-            (!IHoldHandOf(holdHandsWith) && Horizontal((Vector3)((GameObjectStruct*)holdHandsWith)->Position - self.Position).Length() > HoldHandsRange + 1);
+            (!leading.IHoldHandOf(holdHandsWith) && Horizontal((Vector3)((GameObjectStruct*)holdHandsWith)->Position - self.Position).Length() > HoldHandsRange + 1);
         holdHandsLostFor = lost ? holdHandsLostFor + Math.Clamp(Dalamud.Bindings.ImGui.ImGui.GetIO().DeltaTime, 0, 0.1f) : 0;
         // (on toggle: the hands were holding and have parted - walked too far apart, let go some other way: off at once)
-        if(holdHandsWith != 0 && IHoldHandOf(holdHandsWith)) holdHandsJoined = true;
-        else if(toggled && holdHandsJoined && !MyLeashOn(holdHandsWith) && leashReachTo != holdHandsWith) {
+        if(holdHandsWith != 0 && leading.IHoldHandOf(holdHandsWith)) holdHandsJoined = true;
+        else if(toggled && holdHandsJoined && !leashes.MyLeashOn(holdHandsWith) && leashReachTo != holdHandsWith) {
             holdHandsCommand = false;
             holdHandsMode.On = false;
             Log.Trace("hold hands", "toggle: the hands parted - off");
@@ -140,7 +140,7 @@ public sealed partial class Plugin {
         }
         if(holdHandsWith == 0 || !ObjectAlive(holdHandsWith)) { holdHandsWith = 0; return; }
         if(leashReachTo == holdHandsWith) return;   // (the leash going on them - not their hand)
-        if(IHoldHandOf(holdHandsWith) || LeashedBy(holdHandsWith) || MyLeashOn(holdHandsWith)) return;
+        if(leading.IHoldHandOf(holdHandsWith) || leashes.LeashedBy(holdHandsWith) || leashes.MyLeashOn(holdHandsWith)) return;
         var theirAt = (Vector3)((GameObjectStruct*)holdHandsWith)->Position;
         var off = Horizontal(theirAt - self.Position);
         if(off.Length() > HoldHandsRange + 1) return;
@@ -168,7 +168,7 @@ public sealed partial class Plugin {
         if(Targets.Target is not ICharacter target || target.Address == self.Address) return 0;
         var real = companions.PairOfCopy(target.Address) is var r and not 0 ? r : target.Address;
         unsafe { if(IsMinion(real) || Pose(real, out _) == null) return 0; }   // (a minion, a creature: no hand like ours to hold)
-        if(leashCarry && MyLeashOn(real)) return 0;   // (on your leash already)
+        if(leashCarry && leashes.MyLeashOn(real)) return 0;   // (on your leash already)
         var near = Vector3.Distance(target.Position, self.Position) <= HoldHandsRange;
         // (another player: only a pair - a clone (a copy, no real player behind it) is fine, like an NPC)
         var clone = target.EntityId == 0xE0000000 || target.ObjectIndex >= 200;
@@ -179,7 +179,7 @@ public sealed partial class Plugin {
     private Vector3? HoldHandsCallSpot(nint who) {
         if(!holdHandsDown || holdHandsWith == 0 || Objects.LocalPlayer is not { } self) return null;
         var real = companions.PairOfCopy(who) is var r and not 0 ? r : who;
-        if(real != holdHandsWith || IHoldHandOf(holdHandsWith) || !IsPair(real)) return null;
+        if(real != holdHandsWith || leading.IHoldHandOf(holdHandsWith) || !IsPair(real)) return null;
         unsafe {
             var theirAt = (Vector3)((GameObjectStruct*)real)->Position;
             var side = SideToward(self.Position, self.Rotation, theirAt);

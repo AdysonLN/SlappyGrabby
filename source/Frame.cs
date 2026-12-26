@@ -250,7 +250,7 @@ public sealed partial class Plugin {
                 new("leash consent", consents.UpdateLeashConsent),
                 new("balloons off", companions.DespawnFloatedOff),
                 new("lead", () => {
-                    using(heldPlayers.Placing()) UpdateLead(Dalamud.Bindings.ImGui.ImGui.GetIO().DeltaTime);
+                    using(heldPlayers.Placing()) leading.UpdateLead(Dalamud.Bindings.ImGui.ImGui.GetIO().DeltaTime);
                 }),
                 new("tidy held", heldPlayers.TidyHeld),
                 new("floor to copies", companions.CopyFloorToCopies),
@@ -295,7 +295,7 @@ public sealed partial class Plugin {
                 // (it failed: nothing of a moment ago goes on steering you / holding your keys)
                 new("walk with pair", UpdateWalkWithPair, walker.Stop),
                 new("first person camera", walker.TurnFirstPersonCamera),
-                new("watching pairs", UpdateWatchers),
+                new("watching pairs", leading.UpdateWatchers),
                 new("target circle", targetCircle.Update),
                 new("C+ undo (draw)", UndoDeltas),
                 new("refresh hands", () => { DropGoneHolds(); RefreshHands(); }),

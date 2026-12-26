@@ -131,7 +131,7 @@ internal static class Program {
             h.Call("ShowLeader", Gone, lead, Vector3.Zero, false);
             h.Call("LeaderCopy", Gone, lead, Vector3.Zero);
             h.Call("FollowWithGame", Gone, lead, Me);
-            return (nint)h.Get("shownLeader")! == 0 && (nint)h.Get("gameFollowing")! == 0 && Count(h, "led") == 0;
+            return (nint)h.Get("shownLeader")! == 0 && (nint)h.Get("gameFollowing")! == 0 && Count(h, "led|leading.led") == 0;
         });
         Case("somebody led gone: said without reading them", h => { h.Call("LeadWhy", Gone, "invented"); return true; });
         Case("a minion taken away: its old address no longer counts, even with its kind still there", h => {

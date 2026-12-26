@@ -33,7 +33,7 @@ public sealed partial class Plugin {
         var self = SelfActor()?.Address ?? 0;
         var target = Targets.Target is Dalamud.Game.ClientState.Objects.Types.ICharacter t && t.Address != self ? t.Address : 0;
         if(target != 0) {
-            if(LeashLineOf(target) is { } line) {
+            if(leashes.LeashLineOf(target) is { } line) {
                 line.Balloon = !line.Balloon;
                 if(line.Balloon) line.Skin = BalloonCord(line.Skin);
                 Chat.Print($"[Slappy & Grabby] balloon: {NameOf(target)} {(line.Balloon ? "floats above your hand" : "comes back down")}.");
@@ -42,7 +42,7 @@ public sealed partial class Plugin {
             if(carrying.CarryCount > 0) { Chat.Print("[Slappy & Grabby] balloon: put who you carry down first."); return; }
             if(leashCarry) { HideMyLeashNow(); leashCarry = false; leashReachTo = 0; }
             AttachLeash(target, -1, BalloonCord(PickedLook()), true);
-            if(LeashLineOf(target) is { Balloon: true }) Chat.Print($"[Slappy & Grabby] balloon: {NameOf(target)} on your leash - up they go. /slappy balloon again on them: back down.");
+            if(leashes.LeashLineOf(target) is { Balloon: true }) Chat.Print($"[Slappy & Grabby] balloon: {NameOf(target)} on your leash - up they go. /slappy balloon again on them: back down.");
             return;
         }
         if(leashLines.Count == 0) { Chat.Print("[Slappy & Grabby] balloon: target someone first - they go on your leash and float above your hand."); return; }
@@ -63,7 +63,7 @@ public sealed partial class Plugin {
     /// <summary>Who'd be made a balloon now: your target - someone (an NPC, a pair), not you, not on your leash yet. 0: nobody.</summary>
     internal nint BalloonTarget() {
         var self = SelfActor()?.Address ?? 0;
-        return Targets.Target is Dalamud.Game.ClientState.Objects.Types.ICharacter t && t.Address != self && LeashLineOf(t.Address) == null ? t.Address : 0;
+        return Targets.Target is Dalamud.Game.ClientState.Objects.Types.ICharacter t && t.Address != self && leashes.LeashLineOf(t.Address) == null ? t.Address : 0;
     }
 
     /// <summary>(The main window's Balloon button) your target made a balloon - nobody targeted: the Balloons window.</summary>

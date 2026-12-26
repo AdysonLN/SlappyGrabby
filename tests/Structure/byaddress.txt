@@ -28,7 +28,7 @@ filled anew each frame, or each time it's worked out:
   Plugin.kissSeen
   Plugin.kissDone
   Stances.legMeasure
-  Plugin.leadPresent
+  Leading.leadPresent
   Plugin.leashCancelled
   Plugin.leashFistPosed
   HeldStandIns.held
@@ -48,7 +48,7 @@ filled anew each frame, or each time it's worked out:
   Plugin.titsBent
   Plugin.titsOthers
   Wand.wandFelt
-  Plugin.watchedNow
+  Leading.watchedNow
   PairEmotes.duoSigns
   Plugin.soloPace
   Plugin.moanStrokeRates
@@ -59,7 +59,7 @@ filled anew each frame, or each time it's worked out:
 another one takes its place each time, whole:
   Plugin.autoHandledFound
   Plugin.fingersInNow
-  Plugin.tailLedNow
+  Leading.tailLedNow
   Voices.activity
   Cold.who
   Consents.shotRefused
@@ -116,7 +116,7 @@ handed on by the one who had it, who's gone by then: out of GPose, or a copy tha
 
 more than what's kept ends with them: the hold let go, the walk stopped, the copy, the model or the things in their hands taken away:
   HeldPlayers.held
-  Plugin.led
+  Leading.led
   Holds.handDps
   StandIns.ours
   LooseModels.loose

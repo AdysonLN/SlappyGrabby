@@ -792,7 +792,7 @@ public sealed partial class Plugin {
                 changed |= ImGui.SliderFloat("Made for a neck at", ref config.LeashBodyHeight, 0.8f, 2f, "%.2f m");
                 if(ImGui.IsItemHovered()) PluginTip.Text("Someone whose neck is this high gets the leash at its plain size (and the spots as set).");
                 foreach(var line in plugin.leashLines)
-                    ImGui.TextDisabled($"  {plugin.NameOf(line.Actor)}: {plugin.LeashBodyScaleKnown(line.Actor) * 100:0}%");
+                    ImGui.TextDisabled($"  {plugin.NameOf(line.Actor)}: {plugin.leashes.LeashBodyScaleKnown(line.Actor) * 100:0}%");
             }
             ImGui.SetNextItemWidth(Width);
             changed |= ImGui.SliderFloat("Keep apart", ref config.LeashKeepApart, 0.2f, 1.2f, "%.2f m");

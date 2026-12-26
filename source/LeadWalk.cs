@@ -22,7 +22,22 @@ namespace GrabbySlappy;
 //    Let go, or run, and they blend back to where they really are.
 //  - Theirs (a pair, with the plugin): when you walk off holding their hand, their game follows you for real (the
 //    game's own /follow) - so they really walk with you, for everyone; the beside-you placement is still faked on top.
-public sealed partial class Plugin {
+internal sealed partial class Leading(Settings config, Holds holds, HoldPoses holdPoses, Carrying carrying,
+    Companions companions, HeldPlayers heldPlayers, LedAnimation ledAnimation, Perf perf,
+    Dictionary<string, RemotePlayer> remotes, Dictionary<string, nint> byIdent, Leading.People people, Leading.HandActions grip,
+    Leashes leashes, List<LeashLine> leashLines, Action RenumberLeashes, Action<Predicate<nint>> LeashesOffGone,
+    Action<LeashLine> takeOff, Func<bool> placeNow) {
+    internal sealed record People(Func<nint, RemotePlayer?> RemoteFor, Func<nint, bool> IsPair, Func<nint, bool> LocalOne,
+        Func<nint, string> IdentOf, Func<nint, string> NameOf, Func<nint, Vector3?> LeaderReallyAt, Func<bool> StrangersTest,
+        Func<nint, bool> WalkAgreedWith, Func<RemotePlayer, bool> WalkAgreed, Func<string, bool> LeashCrossed, Func<nint> Following);
+
+    internal delegate bool LoosePoint(nint actor, ZoneDef zone, float t, out Vector3 at, out float length);
+    internal delegate bool Reach(nint actor, int side, Vector3 world, out float reach, out float distance, Stance? stance = null);
+    internal sealed record HandActions(Action<HandHold, Vector3> StartGrip, Func<nint, bool> ParkedOn, Action<nint> CancelKey,
+        LoosePoint LoosePointWorld, Reach HandReaches, Func<TailDragOne?> Tail, Action<string> TailDragStop);
+
+    private Holds.Slots hands => holds.ActingNow.Hands;
+
     /// <summary>
     /// Holding hands, you turn round (quickly - they're left where they were): they're on your other side now, so the
     /// hands swap - yours on their side lets go, the other takes their hand that's toward you (theirs swaps too) - instead
@@ -61,81 +76,21 @@ public sealed partial class Plugin {
         var hold = HandHold.RetakeHand(mySide, who, ZoneDef.HandZone(theirSide), h,
             weight: mySide == h.Side ? h.Weight : 0, leash: h.Leash);
         hands.Take(mySide, hold);
-        StartGrip(hold, hold.Part.SurfaceWorld);
+        grip.StartGrip(hold, hold.Part.SurfaceWorld);
         if(l != null) l.Side = mySide == 0 ? 1f : -1f;   // (walking together: they stay on this side now)
     }
 
     /// <summary>The key a pair is led under: their copy once it has taken over (else the real one).</summary>
-    private nint LedKey(nint actor) {
+    internal nint LedKey(nint actor) {
         var real = companions.PairOfCopy(actor) is var r and not 0 ? r : actor;
         var copy = companions.PairCopyOf(real);
         if(copy != 0 && led.ContainsKey(copy)) return copy;
         return real;
     }
 
-    internal sealed class LedOne {
-        public Vector3 At;              // where they're drawn (world)
-        public Vector3 Moved;           // how they move (world, per second; eased)
-        public float Apart;             // how far from you they stay (as when it started - closer with a big height gap)
-        public float BaseApart;         // (as when it started)
-        public float Facing, StartRotation;
-        public ushort Anim;             // the walk playing (0: none)
-        public float MovingFor, StillFor;
-        public bool Releasing;
-        public Vector3 LastReal;
-        public Vector3 Origin;          // where they really stood when it started
-        // how a drawing offset shows up (it may come out turned with the character): learned from where they're drawn
-        public Vector3 Written;
-        public float MapAngle, NoShowFor;
-        public bool MapKnown, UsePosition;   // (the offset does nothing for them: their position itself, on your screen)
-        public int Mode, ModeVotes;          // the offset: 0 not known yet, 1 in world directions, 2 turned with them
-        public float WrittenFacing;
-        public float Side;
-        public int JumpPhase;                // jumping with you: 1 taking off, 2 in the air, 3 landing
-        public float JumpTime;
-        public Vector3 Local;               // (debug: how they move against their facing)
-        public bool NoRun;
-        public bool LeashPulled;
-        public bool ByTail;                 // dragged by the tail (TailDrag.cs): along behind you by it, walking backwards
-        public float TailKeep;              // (...this far from you - where their tail's taut to your hand, your arm out easily)
-        public bool TailPulled;             // (...being pulled along now - kept on till you stop, like the leash's)
-        public float YankPull;              // (yanked on your leash: how much further they're pulled toward you)            // (on your leash: being pulled along now - kept on till you stop, no flicker)
-        public int SpeedSlot;
-        public float SwimDrop;              // swimming with you: drawn this much lower (as the game draws you lower), eased
-        public float FootY = float.NaN;     // (their feet's height: on their own ground - eased up / down steps)
-        public float GroundY;               // (the ground under them, last looked up...)
-        public Vector2 GroundFrom;          // (...here)
-        public bool GroundKnown;
-        public float Lift;                  // (a pair's copy: drawn this much higher - as their heels have the real one)
-        public bool Hidden;                 // you on a mount with no seat for them: not drawn till you get off
-        public bool FaceToFace;             // led by both hands: in front of you, facing you
-        public float RealStep;              // how far their real spot moved this frame (learning the offset only while it's still)
-        public readonly ushort[] MirrorLayers = new ushort[14];
-        public ushort MimicAnim;
-        public float WalkingFor, StoppedFor, TrailNow, DragNow, TrailSpeed;
-        public float StuckFor;              // (a pair this far from where they should be this long: let go - PairBreak.cs)   // (trail / drag over time: a lot setting off, easing as they keep up)
-        public bool WasTrailing;            // (a pair walking beside the one leading: that one's own movement animation, played as is)   // (a pair's copy: their animation layers as last copied onto it)
-        public bool Watch;                  // (watching: a pair walking someone else by the hand - both shown as copies; Watchers.cs)
-        public Vector3? WatchEased;         // (where it's eased to, watching)
-        public DateTime WatchRetryAt;
-        public bool External;               // (you're the one led: the one leading you, shown as a copy - kept by WalkWithPair, not your hands)
-        public Vector3 RealDelta;           // (and which way - the offset written now shows next frame, when they've moved on as much)
-        public bool Riding;                 // on the seat behind you
-        public bool OwnIdle = true;         // their own animation (before ours): just standing (else, held: the idle replaces it)
-        public bool Locked;                 // in the animation lock (by us), and what they were in before
-        public CharacterModes WasMode;
-        public byte WasParam;                  // their model has no run (some NPCs): a quicker walk instead
-        public float RunMissingFor;                   // which side of you they walk on (+1 / -1), from where they were
-    }
-
-    // ActionTimeline: normal/walk, walk_b, walk_l, walk_r
-    private const ushort JumpStart = 31, JumpFalling = 32, JumpLanding = 33;   // normal/jump_start, _falling, _landing
     private bool selfJumping, selfRunning;
     private Vector3 selfVelocity;
     private Vector3 selfStep;   // how far you moved this frame (the offset written now shows next frame: aimed there)
-    internal const ushort Idle = 3;                                               // normal/idle
-    private const ushort RunForward = 22, RunLeft = 23, RunRight = 24;          // normal/run, run_l, run_r
-    private const ushort WalkForward = 13, WalkBack = 16, WalkLeft = 14, WalkRight = 15;
     // dragged by the tail: how close they're ever kept (m - TailApart: how far they start, TailStretchOff: where it settles),
     // how close nothing pushes them off you, how far round from straight behind you (to the side of the hand with the tail)
     private const float TailKeepLeast = 0.55f, TailKeepOff = 0.4f, TailSpotAngle = 0.5f;
@@ -145,7 +100,7 @@ public sealed partial class Plugin {
     private const float TailApartTail = 0.75f, TailApartArm = 0.6f, TailApartShoulder = 0.1f, TailApartLeast = 0.65f, TailApartMost = 1.2f;
     // (a hand on a tail behind you: still held only this far over to your other side - model m - not reaching across your back)
     // (measured to their hips; let go for that, taken again only this much further on the hand's side: no flickering at the edge)
-    private const float TailAcrossYou = 0.06f, TailAcrossBack = 0.04f;
+    internal const float TailAcrossYou = 0.06f, TailAcrossBack = 0.04f;
     // (the ones you're dragging by the tail now - for the hands' posing (Hands.cs): a new set each frame, never changed)
     private volatile HashSet<nint> tailLedNow = new();
     private readonly HashSet<nint> leadPresent = new();   // (UpdateLead's: who's in the game this frame - filled again each time)
@@ -153,16 +108,16 @@ public sealed partial class Plugin {
     private Vector3 lastSelfAt;
     private bool hadSelfAt;
 
-    private Vector3 OwnVelocity => selfVelocity;
-    private bool OwnJumping => selfJumping;
-    private bool ByTail(nint who) => tailLedNow.Contains(who);
+    internal Vector3 OwnVelocity => selfVelocity;
+    internal bool OwnJumping => selfJumping;
+    internal bool ByTail(nint who) => tailLedNow.Contains(who);
 
     // HeldPlayers asks about the real character alone. An actor's offset stays off for their copy too.
-    private bool IsLed(nint who) => led.ContainsKey(who);
-    private bool Leads(nint who) => IsLed(LedKey(who));
-    private Vector3? SpotOf(nint who) => led.TryGetValue(LedKey(who), out var l) ? l.At : null;
+    internal bool IsLed(nint who) => led.ContainsKey(who);
+    internal bool Leads(nint who) => IsLed(LedKey(who));
+    internal Vector3? SpotOf(nint who) => led.TryGetValue(LedKey(who), out var l) ? l.At : null;
 
-    private void LeadSpots(List<(nint Who, Vector3 At, bool FaceToFace)> spots) {
+    internal void LeadSpots(List<(nint Who, Vector3 At, bool FaceToFace)> spots) {
         foreach(var (who, l) in led) {
             if(l.Releasing || l.External) continue;   // (the one leading you, as a copy: not yours to lead)
             // (dragged by the tail: they face away from you - told as face to face, which turns them round from your way;
@@ -171,35 +126,35 @@ public sealed partial class Plugin {
         }
     }
 
-    private void YankStep(nint who, float by) {
+    internal void YankStep(nint who, float by) {
         if(led.TryGetValue(LedKey(who), out var l)) l.YankPull = by;
     }
 
-    private void TurnLedTo(nint who, float facing) {
+    internal void TurnLedTo(nint who, float facing) {
         if(led.TryGetValue(who, out var l)) l.Facing = facing;
     }
 
-    private void ForgetLed(nint who) => led.Remove(who);
+    internal void ForgetLed(nint who) => led.Remove(who);
 
     private void LetGo(nint who, nint real) {
         if(led.TryGetValue(who, out var l)) l.Releasing = true;
         // (not taken again by itself when you come back or dismount, even with the hold hands key toggled on)
         retakes.RemoveAll(r => r.Real == real);
-        if(holdHandsWith == real) { holdHandsMode.On = false; holdHandsWith = 0; }
+        grip.CancelKey(real);
     }
 
-    private void LetGoLed() {
+    internal void LetGoLed() {
         foreach(var l in led.Values) if(!l.Watch) l.Releasing = true;
     }
 
-    private void LetGoLeader() {
+    internal void LetGoLeader() {
         foreach(var l in led.Values) if(l.External && !l.Watch) l.Releasing = true;
     }
 
     /// <summary>Every frame (UI thread): the ones you lead by the hand. They're held by the hand, not glued to you: they
     /// keep about the distance they were at (pulled along when you go further, not swung round when you turn), face the
     /// way you do, and walk forward / back / sideways by how they actually move.</summary>
-    private unsafe void UpdateLead(float dt) {
+    internal unsafe void UpdateLead(float dt) {
         var self = Objects.LocalPlayer;
         dt = Math.Clamp(dt, 0.001f, 0.1f);
         var between = BetweenAreas;
@@ -216,7 +171,7 @@ public sealed partial class Plugin {
         var control = Control.Instance();
         var moving = speed > 0.4f;
         // your own ground (and how far above it you are: jumping - the ones with you go up as much)
-        using(Time("lead: ground")) {
+        using(perf.Time("lead: ground")) {
             if(!selfGroundKnown || Horizontal(at - selfGroundFrom).Length() > 0.03f || MathF.Abs(at.Y - selfGroundFrom.Y) > 0.05f) {
                 selfGround = FloorUnder(at, at.Y) is { } mine && mine <= at.Y + 0.3f && mine > at.Y - 3f ? MathF.Min(mine, at.Y) : at.Y;
                 selfGroundFrom = at;
@@ -254,19 +209,19 @@ public sealed partial class Plugin {
         // (out of reach for now: not - nobody's snapped back to you by a hand that isn't on them; each dragging the other:
         // nobody's dragged)
         foreach(var h in hands)
-            if(TailLeadHold(h, self.Address) && !(RemoteFor(h!.Actor) is { } tailPair && DragsMyTail(tailPair, self.Address))) holding.Add(h.Actor);
+            if(TailLeadHold(h, self.Address) && !(people.RemoteFor(h!.Actor) is { } tailPair && DragsMyTail(tailPair, self.Address))) holding.Add(h.Actor);
         // (free mode: nobody on a leash is led - they go their own way, as you do)
-        foreach(var line in leashLines) if(!FreeFor(line) && !IsCompanion(line.Actor)) holding.Add(LedKey(line.Actor));   // (a minion on the leash goes its own way)
+        foreach(var line in leashLines) if(!leashes.FreeFor(line) && !IsCompanion(line.Actor)) holding.Add(LedKey(line.Actor));   // (a minion on the leash goes its own way)
         // (the pair you carry: at your feet, wherever you go - Carry.cs)
         carrying.CarryLed(holding);
         // a synced pair: led by you only while you lead (whoever pressed a movement key last - LeadSwap.cs) - following
         // them, they're placed by what they send; and one who holds your hand is led by you too, while you lead
         // (a pair: walking hand in hand only once it's agreed - HandConsent.cs)
-        holding.RemoveWhere(who => IsPair(who) && !WalkAgreedWith(who));   // (a leash: once they accepted it - LeashConsent.cs)
-        var following = holding.Where(who => IsPair(who) && !ILeadActor(who)).ToHashSet();
+        holding.RemoveWhere(who => people.IsPair(who) && !people.WalkAgreedWith(who));   // (a leash: once they accepted it - LeashConsent.cs)
+        var following = holding.Where(who => people.IsPair(who) && !ILeadActor(who)).ToHashSet();
         holding.ExceptWith(following);
         foreach(var remote in remotes.Values)
-            if(remote.Owner != 0 && HoldsMyHand(remote, self.Address) && WalkAgreed(remote) && ILead(remote)) holding.Add(LedKey(remote.Owner));
+            if(remote.Owner != 0 && HoldsMyHand(remote, self.Address) && people.WalkAgreed(remote) && ILead(remote)) holding.Add(LedKey(remote.Owner));
         holding.RemoveWhere(who => !ObjectAlive(who));   // (whatever they're here for: each is read below)
         var tailLed = new HashSet<nint>();
         foreach(var who in holding) {
@@ -286,7 +241,7 @@ public sealed partial class Plugin {
                 }
             // both their hands in yours, moving off: face to face (your left in their right, your right in their left) -
             // standing (an animation, say), the hands are just held where they are
-            var onLeash = MyLeashOn(who);   // (on your leash: they walk behind you, off to the side - Leash.cs)
+            var onLeash = leashes.MyLeashOn(who);   // (on your leash: they walk behind you, off to the side - Leash.cs)
             // (carried by you: what's seen of them hangs on you - Carry.cs; their own character keeps just in front of
             // you, facing you: where they'll stand once put down, not inside you)
             var carrySlot = carrying.CarrySlotOf(who);
@@ -300,7 +255,7 @@ public sealed partial class Plugin {
             // (dragged by the tail - and nothing else of theirs: no hand held either way (that's walking hand in hand), not
             // dragging you too, not on your leash, carried, or in a hold pose)
             var tailHold = !onLeash && !carriedNow && exactKind < 0 && !IHoldHandOf(who) &&
-                !(RemoteFor(who) is { } tailRemote && (HoldsMyHandOnly(tailRemote, self.Address) || DragsMyTail(tailRemote, self.Address))) ? MyTailDragOn(who) : null;
+                !(people.RemoteFor(who) is { } tailRemote && (HoldsMyHandOnly(tailRemote, self.Address) || DragsMyTail(tailRemote, self.Address))) ? MyTailDragOn(who) : null;
             var byTail = tailHold != null;
             var faceToFace = !onLeash && (carriedNow || (bothHeld && (exactKind >= 0 || moving || bothFaceNow.Contains(who) || (led.TryGetValue(who, out var already) && already.FaceToFace))));
             // an arm round each other (/slappy cpose - HoldPoses.cs): right at your side, standing too - no trailing, no
@@ -320,8 +275,8 @@ public sealed partial class Plugin {
                 // face you)
                 // (an NPC still without its copy: taken in hand now - the copy made at once, not only once you walk off: till
                 // then it was the real one held, carried, on the leash, and the copy taking over later left it behind)
-                var copyNow = config.KeepNpcsInView && obj->ObjectKind != ObjectKind.Pc && !IsPair(who) && !IsPetKind(who) && !companions.IsCopy(who) && !companions.CopyTried(who);
-                if(!copyNow && !moving && exactKind < 0 && !(onLeash && (LeashPlaceNowOn || LeashLineOf(who) is { Relocating: true })) && closer >= Horizontal(real - at).Length() - 0.05f &&
+                var copyNow = config.KeepNpcsInView && obj->ObjectKind != ObjectKind.Pc && !people.IsPair(who) && !IsPetKind(who) && !companions.IsCopy(who) && !companions.CopyTried(who);
+                if(!copyNow && !moving && exactKind < 0 && !(onLeash && (placeNow() || leashes.LeashLineOf(who) is { Relocating: true })) && closer >= Horizontal(real - at).Length() - 0.05f &&
                    (onLeash || byTail || carriedNow || (HoldNudgeFor(who, faceToFace) == Vector3.Zero && !HoldSwapping && !bothFaceNow.Contains(who)))) continue;
                 var startYaw = Quaternion.CreateFromAxisAngle(Vector3.UnitY, self.Rotation);
                 var startSide = Vector3.Dot(Horizontal(real - at), Vector3.Transform(Vector3.UnitX, startYaw)) >= 0 ? 1f : -1f;
@@ -333,7 +288,7 @@ public sealed partial class Plugin {
                     // (another player who isn't your pair: drawn somewhere else instead - where the game puts them is
                     // put back every frame from what the server says, so moving them only drags them about)
                     // (an actor of your own: yours to move - really moved, and left where you let it go)
-                    UsePosition = !IsPair(who) && (obj->ObjectKind != ObjectKind.Pc || LocalOne(who)),
+                    UsePosition = !people.IsPair(who) && (obj->ObjectKind != ObjectKind.Pc || people.LocalOne(who)),
                     Apart = Math.Clamp(Horizontal(real - at).Length(), 0.45f, 0.95f),
                 };
                 l.BaseApart = l.Apart;
@@ -347,12 +302,12 @@ public sealed partial class Plugin {
                 // a synced pair: a copy of them walks with you on your screen (their mods on it too) - the real one, hidden,
                 // really walks along underneath (what everyone else sees)
                 // (or - real pairs - their real character, held on your screen and placed by us: no copy at all)
-                else if(config.RealPairs && obj->ObjectKind == ObjectKind.Pc && IsPair(who) && !companions.IsCopy(who) && heldPlayers.HoldReal(who)) l.UsePosition = true;
-                else if(config.PairCopies && obj->ObjectKind == ObjectKind.Pc && IsPair(who) && !companions.IsCopy(who)) companions.StartClone(who, true);
+                else if(config.RealPairs && obj->ObjectKind == ObjectKind.Pc && people.IsPair(who) && !companions.IsCopy(who) && heldPlayers.HoldReal(who)) l.UsePosition = true;
+                else if(config.PairCopies && obj->ObjectKind == ObjectKind.Pc && people.IsPair(who) && !companions.IsCopy(who)) companions.StartClone(who, true);
                 // (test: another player who isn't synced - held and placed by us like a real pair, on your screen only)
                 // (never one of our own characters: nobody real under it to hold in place - held so, it only went back to where
                 // it stood when let go)
-                else if(StrangersTest && obj->ObjectKind == ObjectKind.Pc && !IsPair(who) && !LocalOne(who) && !companions.IsCopy(who) && heldPlayers.HoldReal(who)) l.UsePosition = true;
+                else if(people.StrangersTest() && obj->ObjectKind == ObjectKind.Pc && !people.IsPair(who) && !people.LocalOne(who) && !companions.IsCopy(who) && heldPlayers.HoldReal(who)) l.UsePosition = true;
             }
             l.Releasing = false;   // (walking, running, sprinting: they keep up)
             if(HoldSwapping && holdSwapSide.TryGetValue(who, out var swappedTo)) l.Side = swappedTo;
@@ -423,13 +378,13 @@ public sealed partial class Plugin {
                 // Pulled along, they swing round to trail behind you off to the side of the hand with their leash - each one
                 // in that hand further round than the one before - not right on your heels, or in each other
                 var leashFrom = l.At;
-                var leashLine = LeashLineOf(who);
+                var leashLine = leashes.LeashLineOf(who);
                 var yawNow = Quaternion.CreateFromAxisAngle(Vector3.UnitY, self.Rotation);
                 var sideWay = Vector3.Transform(Vector3.UnitX, yawNow);   // (your left)
                 int spotSide = leashLine?.Side ?? 1, spotSlot = leashLine?.Slot ?? 0;
                 var isBalloon = leashLine is { Balloon: true };
-                var wantWay = LeashSpotWay(self.Rotation, spotSide, spotSlot, isBalloon);
-                var spotDistance = LeashSpot(spotSide, spotSlot, isBalloon).Distance * LeashBodyScaleKnown(who) * Math.Clamp(leashLine?.Length ?? 1, 0.3f, 1f);   // (smaller ones: a shorter leash, closer - free mode's goes shorter than a follow mode's does)
+                var wantWay = leashes.LeashSpotWay(self.Rotation, spotSide, spotSlot, isBalloon);
+                var spotDistance = leashes.LeashSpot(spotSide, spotSlot, isBalloon).Distance * leashes.LeashBodyScaleKnown(who) * Math.Clamp(leashLine?.Length ?? 1, 0.3f, 1f);   // (smaller ones: a shorter leash, closer - free mode's goes shorter than a follow mode's does)
                 var off = Horizontal(l.At - at);
                 var reach = off.Length();
                 // pulled: once you're past the leash's length - and it stays that way while you keep going (only once you
@@ -438,7 +393,7 @@ public sealed partial class Plugin {
                 else if(l.LeashPulled && (!moving || reach < spotDistance - 0.35f)) l.LeashPulled = false;
                 var walked = false;   // (they're walked along this frame)
                 var relocating = false;
-                if(leashLine is { Relocating: true } && (moving || LeashPlaceNowOn)) leashLine.Relocating = false;   // (walking: the usual takes them there)
+                if(leashLine is { Relocating: true } && (moving || placeNow())) leashLine.Relocating = false;   // (walking: the usual takes them there)
                 if(leashLine is { Relocating: true }) {
                     // moved to another spot (the leashes window): they walk over to it, you standing
                     var spotAt = at + wantWay * spotDistance;
@@ -447,15 +402,15 @@ public sealed partial class Plugin {
                     var most = 1.7f * dt;
                     if(length <= most + 0.02f) { l.At = new Vector3(spotAt.X, l.At.Y, spotAt.Z); leashLine.Relocating = false; }
                     else { l.At += toSpot / length * most; walked = relocating = true; }
-                } else if(LeashPlaceNowOn) {
+                } else if(placeNow()) {
                     // (dev: straight onto their spot - standing too - to see the layout)
                     var spotAt = at + wantWay * spotDistance;
                     l.At = Vector3.Lerp(l.At, new Vector3(spotAt.X, l.At.Y, spotAt.Z), 1 - MathF.Exp(-dt * 6));
                     walked = moving;
-                } else if(FreeFor(leashLine)) {
+                } else if(leashes.FreeFor(leashLine)) {
                     // (free mode: nobody's led - whoever's still here from a follow mode stays put till let go)
                     l.LeashPulled = false;
-                } else if(FrontFor(leashLine)) {
+                } else if(leashes.FrontFor(leashLine)) {
                     // walked in front of you: as you walk they're kept out ahead on their spot (walking toward them walks
                     // them on); standing, they stand where they are
                     if(moving) {
@@ -498,9 +453,9 @@ public sealed partial class Plugin {
                 l.Moved = Vector3.Lerp(l.Moved, leashStep, 1 - MathF.Exp(-dt * 6));
                 // facing: the way they're going (eased - not every little nudge); standing on their spot (placed there), your way
                 if(walked && l.Moved.LengthSquared() > 0.25f) l.Facing = TurnToward(l.Facing, MathF.Atan2(l.Moved.X, l.Moved.Z), 6f * dt);
-                else if(LeashPlaceNowOn && !moving) l.Facing = TurnToward(l.Facing, self.Rotation, 4f * dt);
+                else if(placeNow() && !moving) l.Facing = TurnToward(l.Facing, self.Rotation, 4f * dt);
                 // (walking only while they're really walked along - standing still they stand still)
-                l.MimicAnim = !WalksLikePair(who) ? (ushort)0 : walked && moving ? SelfMoveTimeline() : relocating ? WalkForward : (ushort)0;
+                l.MimicAnim = !WalksLikePair(who) ? (ushort)0 : walked && moving ? ledAnimation.SelfMoveTimeline() : relocating ? WalkForward : (ushort)0;
                 l.FaceToFace = false;
                 l.WasTrailing = false;
                 continue;
@@ -587,8 +542,8 @@ public sealed partial class Plugin {
             l.Facing = TurnToward(l.Facing, faceToFace ? self.Rotation + MathF.PI + CarryAngle(carrySlot) : self.Rotation, 6f * dt);
             // a pair beside you, walking: your very movement - the animation you're playing (a diagonal strafe too) and
             // the way you face, exactly
-            l.MimicAnim = !faceToFace && WalksLikePair(who) ? SelfMoveTimeline() : (ushort)0;
-            if(l.MimicAnim != 0) l.Facing = SelfDrawnYaw(self.Rotation);   // (as your model's drawn - the game turns it into a diagonal strafe)
+            l.MimicAnim = !faceToFace && WalksLikePair(who) ? ledAnimation.SelfMoveTimeline() : (ushort)0;
+            if(l.MimicAnim != 0) l.Facing = ledAnimation.SelfDrawnYaw(self.Rotation);   // (as your model's drawn - the game turns it into a diagonal strafe)
             // a copy that came through a teleport has no real one to go back to: let go, it stays where it is
             if(companions.FromTeleport(who)) { l.Origin = l.At; l.StartRotation = l.Facing; }
         }
@@ -624,9 +579,9 @@ public sealed partial class Plugin {
         companions.ClearCopyTries(holding, following);
         // held but not led (standing): they stand idle too - or swim, with you
         foreach(var who in new List<nint>(idled.Keys))
-            if(!holding.Contains(who) || led.ContainsKey(who) || !present.Contains(who)) { if(present.Contains(who)) EndHeldIdle(who, idled[who]); idled.Remove(who); }
+            if(!holding.Contains(who) || led.ContainsKey(who) || !present.Contains(who)) { if(present.Contains(who)) ledAnimation.EndHeldIdle(who, idled[who]); idled.Remove(who); }
         foreach(var who in holding)
-            if(!led.ContainsKey(who) && ((GameObjectStruct*)who)->ObjectKind != ObjectKind.Pc) HeldIdle(who);   // (NPCs: a player keeps their own animation)
+            if(!led.ContainsKey(who) && ((GameObjectStruct*)who)->ObjectKind != ObjectKind.Pc) ledAnimation.HeldIdle(who, idled);   // (NPCs: a player keeps their own animation)
         StepLed(dt);
     }
 
@@ -638,7 +593,7 @@ public sealed partial class Plugin {
         off = 0;
         var s = SideName[hold.Side];
         var body = HandBody(self);
-        if(!LoosePointWorld(hold.Actor, ZoneDef.All[hold.Zone], 0, out var tailBase, out var length) ||
+        if(!grip.LoosePointWorld(hold.Actor, ZoneDef.All[hold.Zone], 0, out var tailBase, out var length) ||
            !ModelPoint(self, body, $"j_ude_a_{s}", out var shoulder) || !ModelPoint(self, body, $"j_ude_b_{s}", out var elbow) ||
            !ModelPoint(self, body, $"j_te_{s}", out var wrist) || !Root(self, out var at, out var turn, out var scale)) return false;
         var shoulderWorld = at + Vector3.Transform(shoulder * scale, turn);
@@ -648,7 +603,7 @@ public sealed partial class Plugin {
     }
 
     private float TailApart(nint self, HandHold hold) {
-        HandReaches(self, hold.Side, hold.Grip.GripPointWorld, out var armReach, out _);
+        grip.HandReaches(self, hold.Side, hold.Grip.GripPointWorld, out var armReach, out _);
         var scale = Root(self, out _, out _, out var selfScale) ? selfScale.Y : 1f;
         var tail = hold.Loose ? hold.Grip.ShaftLength * hold.Grip.GripT * TailApartTail : 0.35f;
         var arm = armReach > 0 ? armReach * scale * TailApartArm : 0.35f;
@@ -679,28 +634,12 @@ public sealed partial class Plugin {
     // ---------------------------------------------------------------- you on a mount
 
     /// <summary>You on a mount.</summary>
-    private unsafe bool SelfRiding() =>
+    internal static unsafe bool SelfRiding() =>
         Objects.LocalPlayer is { } me && ((CharacterStruct*)me.Address)->Mount.MountId != 0;
 
     // ---------------------------------------------------------------- held: standing idle (or swimming with you)
 
     private readonly Dictionary<nint, LedOne> idled = ByAddress.Map<LedOne>();
-    private Dictionary<uint, string>? timelineKeys;
-    private ushort lastSwim;
-
-    private IReadOnlyDictionary<uint, string> TimelineNames() {
-        if(timelineKeys == null) {
-            timelineKeys = new Dictionary<uint, string>();
-            try {
-                foreach(var row in Data.GetExcelSheet<Lumina.Excel.Sheets.ActionTimeline>())
-                    timelineKeys[row.RowId] = row.Key.ExtractText();
-            } catch(Exception e) { Log.Warning($"[lead] couldn't read the animation names: {e}"); }
-        }
-        return timelineKeys;
-    }
-
-    /// <summary>An animation's name (its ActionTimeline key, e.g. "normal/idle").</summary>
-    private string TimelineKey(uint id) => TimelineNames().TryGetValue(id, out var key) ? key : string.Empty;
 
     // ---- the ground: everyone led stands on their own (stairs, ramps) - not at your height
     private float selfGround, selfAboveGround;
@@ -720,7 +659,7 @@ public sealed partial class Plugin {
     private float LedFeetY(LedOne l, float dt) {
         var spot = new Vector2(l.At.X, l.At.Z);
         if(!l.GroundKnown || Vector2.Distance(spot, l.GroundFrom) > 0.03f) {
-            using(Time("lead: ground")) {
+            using(perf.Time("lead: ground")) {
                 var from = l.GroundKnown ? MathF.Max(l.GroundY, selfGround) : selfGround;
                 var ground = FloorUnder(l.At, from);
                 l.GroundY = ground is { } y && MathF.Abs(y - selfGround) < 3f ? y : selfGround;
@@ -733,85 +672,8 @@ public sealed partial class Plugin {
         return l.FootY + selfAboveGround;
     }
 
-    /// <summary>Whether a character is just standing (its own animation: none, or an idle - no emote, no pose).</summary>
-    private unsafe bool StandingIdle(CharacterStruct* character) {
-        if(character->Mode is not CharacterModes.Normal) return false;
-        var playing = character->Timeline.TimelineSequencer.GetSlotTimeline(0);
-        if(playing == 0) return true;
-        var key = TimelineKey(playing);
-        return key.Length == 0 || key.Contains("idle", StringComparison.OrdinalIgnoreCase);
-    }
-
-    /// <summary>You swimming (or diving): the animation you're in, for those you hold to swim with you (0: not).</summary>
-    private unsafe ushort SelfSwim() {
-        if(Objects.LocalPlayer is not { } self) return 0;
-        var playing = ((CharacterStruct*)self.Address)->Timeline.TimelineSequencer.GetSlotTimeline(0);
-        if(playing == 0) return 0;
-        var key = TimelineKey(playing);
-        var swim = key.StartsWith("swim", StringComparison.OrdinalIgnoreCase) || key.Contains("/swim", StringComparison.OrdinalIgnoreCase) ||
-            key.StartsWith("dive", StringComparison.OrdinalIgnoreCase) || key.Contains("/dive", StringComparison.OrdinalIgnoreCase);
-        // (an action in the water - sprint, an emote: still swimming, they keep the last swim; only a plain movement
-        // animation that isn't a swim ends it)
-        if(!swim && lastSwim != 0 && !key.StartsWith("normal/", StringComparison.OrdinalIgnoreCase)) return lastSwim;
-        var result = swim ? (ushort)playing : (ushort)0;
-        if(result != lastSwim) {
-            if(result != 0 && lastSwim == 0) companions.CloneSay($"you're swimming ({key}) - those you hold swim with you");
-            else if(result == 0) companions.CloneSay($"you stopped swimming (now {key})");
-            lastSwim = result;
-        }
-        return result;
-    }
-
-    private ushort lastTurn;
-
-    /// <summary>You turning on the spot: the animation you turn in (0: not).</summary>
-    private unsafe ushort SelfTurning() {
-        if(Objects.LocalPlayer is not { } self) return 0;
-        var playing = ((CharacterStruct*)self.Address)->Timeline.TimelineSequencer.GetSlotTimeline(0);
-        if(playing == 0) return 0;
-        var key = TimelineKey(playing);
-        var turning = key.StartsWith("normal/", StringComparison.OrdinalIgnoreCase) && key.Contains("turn", StringComparison.OrdinalIgnoreCase);
-        var result = turning ? (ushort)playing : (ushort)0;
-        if(result != lastTurn) { if(result != 0) companions.CloneSay($"you're turning on the spot ({key}) - they turn with you"); lastTurn = result; }
-        return result;
-    }
-
-    /// <summary>Held by your hand, standing (not led): into the idle if they're doing something else (an emote, a pose,
-    /// work), or swimming as you are.</summary>
-    private unsafe void HeldIdle(nint who) {
-        var character = (CharacterStruct*)who;
-        if(!idled.TryGetValue(who, out var st)) idled[who] = st = new LedOne();
-        if(!st.Locked) st.OwnIdle = StandingIdle(character);
-        var swim = SelfSwim();
-        var want = swim != 0 ? swim : st.OwnIdle ? (ushort)0 : Idle;
-        if(want == 0) { EndHeldIdle(who, st); return; }
-        LockAnim(character, st);
-        if(!st.Locked) return;   // (in a state that can't be locked: left alone)
-        if(st.Anim != want) {
-            character->Timeline.BaseOverride = want;
-            if(DrivesOwnTimeline(who)) character->Timeline.TimelineSequencer.PlayTimeline(want);
-            st.Anim = want;
-        }
-    }
-
-    private unsafe void EndHeldIdle(nint who, LedOne st) {
-        if(st.Anim == 0 && !st.Locked) return;
-        var character = (CharacterStruct*)who;
-        character->Timeline.BaseOverride = 0;
-        st.Anim = 0;
-        UnlockAnim(character, st);
-    }
-
-    /// <summary>A paired player (sync) - they follow you for real.</summary>
     /// <summary>Walked along with your own walking animation: a pair - or (test) a player who isn't, held by us.</summary>
-    private bool WalksLikePair(nint actor) => IsPair(actor) || LocalOne(actor) || (StrangersTest && heldPlayers.Holds(actor)) || (IsHumanizedPet(actor) && LedByUs(actor));
-
-    private bool IsPair(nint actor) {
-        if(companions.PairOfCopy(actor) is var real and not 0) actor = real;   // (a pair's copy: who it's a copy of)
-        foreach(var (uid, peer) in syncPeers)
-            if(byIdent.TryGetValue(peer.Ident, out var here) && here == actor && TryGetAuthorizedOwner(uid, out _)) return true;
-        return false;
-    }
+    private bool WalksLikePair(nint actor) => people.IsPair(actor) || people.LocalOne(actor) || (people.StrangersTest() && heldPlayers.Holds(actor)) || (IsHumanizedPet(actor) && LedByUs(actor));
 
     /// <summary>We're leading it - placed by us, or held standing.</summary>
     private bool LedByUs(nint actor) => heldPlayers.Holds(actor) || idled.ContainsKey(actor);
@@ -831,7 +693,7 @@ public sealed partial class Plugin {
             // (a held real one: where the server has them is what they go back to)
             if(heldPlayers.TrueSpot(who) is { } theirs) l.Origin = theirs;
             // (an actor of your own, let go of: it stays where it is, facing as it does - nowhere to go back to)
-            if(LocalOne(who) && l.Releasing && l.UsePosition) { l.Origin = l.At; l.StartRotation = l.Facing; }
+            if(people.LocalOne(who) && l.Releasing && l.UsePosition) { l.Origin = l.At; l.StartRotation = l.Facing; }
             var real = l.UsePosition ? l.Origin : (Vector3)obj->Position;
             // a copy let go far from where the real one stands: it just goes (the real one shows again, where it is)
             if(l.Releasing && Horizontal(l.At - real).Length() > 3 && companions.IsCopy(who)) { (done ??= new()).Add(who); continue; }
@@ -839,28 +701,28 @@ public sealed partial class Plugin {
             l.RealDelta = Horizontal(real - l.LastReal);
             if(l.RealDelta.Length() > 0.6f) l.RealDelta = Vector3.Zero;   // (a jump in what the server says: not a step)
             l.RealStep = l.RealDelta.Length();
-            var reallyMoving = !l.UsePosition && !IsPair(who) && l.RealStep / dt > 0.3f;
+            var reallyMoving = !l.UsePosition && !people.IsPair(who) && l.RealStep / dt > 0.3f;
             l.LastReal = real;
             if(l.Releasing && l.Hidden) { obj->EnableDraw(); l.Hidden = false; }
             if(l.Releasing || (!l.UsePosition && Vector3.Distance(l.At, real) > 60)) {
                 l.At = Vector3.Lerp(l.At, real, 1 - MathF.Exp(-dt * 5));
                 l.Moved = Vector3.Zero;
                 // (turning back to how they faced, as they go back - a pair turns themselves)
-                if(!IsPair(who)) { l.Facing = TurnToward(l.Facing, l.StartRotation, 6f * dt); obj->SetRotation(l.Facing); }
+                if(!people.IsPair(who)) { l.Facing = TurnToward(l.Facing, l.StartRotation, 6f * dt); obj->SetRotation(l.Facing); }
                 if(Vector3.Distance(l.At, real) < 0.05f || (!l.UsePosition && Vector3.Distance(l.At, real) > 60)) {
                     if(l.UsePosition) obj->SetPosition(l.Origin.X, l.Origin.Y, l.Origin.Z);
                     obj->SetDrawOffset(0, 0, 0);
                     character->Timeline.BaseOverride = 0;
                     character->Timeline.TimelineSequencer.SetSlotSpeed((uint)l.SpeedSlot, 1f);
                     UnlockAnim(character, l);
-                    if(!IsPair(who)) obj->SetRotation(l.StartRotation);   // (another player too: back as they really face)
+                    if(!people.IsPair(who)) obj->SetRotation(l.StartRotation);   // (another player too: back as they really face)
                     (done ??= new()).Add(who);
                     continue;
                 }
             }
             // you on a mount: an NPC (or its copy) is gone till you get off; another player's hand is let go of
             // (a pair rides along themselves)
-            if(!l.Releasing && !IsPair(who) && SelfRiding()) {
+            if(!l.Releasing && !people.IsPair(who) && SelfRiding()) {
                 if(obj->ObjectKind == ObjectKind.Pc) {
                     for(var i = 0; i < hands.Length; i++) if(hands[i] is { } h && h.Actor == who) h.LetGo(HandRelease.HandsParted);
                     l.Releasing = true;
@@ -941,11 +803,11 @@ public sealed partial class Plugin {
             }
             // in the water with you: they swim as you do (your own swimming animation); standing, held by the hand: the
             // idle, if they were doing something else (an emote, a pose, work)
-            if(!l.Locked) l.OwnIdle = StandingIdle(character);
-            var swimming = !l.Releasing ? SelfSwim() : (ushort)0;
+            if(!l.Locked) l.OwnIdle = ledAnimation.StandingIdle(character);
+            var swimming = !l.Releasing ? ledAnimation.SelfSwim() : (ushort)0;
             if(swimming != 0) anim = swimming;
             // you turning on the spot: they turn with you, the same way (not slid round)
-            else if(!walkingNow && !l.Releasing && SelfTurning() is var turning && turning != 0) anim = turning;
+            else if(!walkingNow && !l.Releasing && ledAnimation.SelfTurning() is var turning && turning != 0) anim = turning;
             // a pair's copy, standing: what the real one (hidden) is doing - their idle pose, an emote - played on it
             var mirrored = false;
             if(anim == 0 && !walkingNow && !l.Releasing && companions.LivePair(who) is { } mirrorOf) {
@@ -953,7 +815,7 @@ public sealed partial class Plugin {
                 var baseNow = realOne->Timeline.TimelineSequencer.GetSlotTimeline(0);
                 // (a walk / run / turn / jump there is them moving - or it's stale: hidden, their animation may stop where
                 // it was - standing with you, it's the idle)
-                anim = baseNow != 0 && !MovementTimeline(baseNow) ? baseNow : Idle;
+                anim = baseNow != 0 && !ledAnimation.MovementTimeline(baseNow) ? baseNow : Idle;
                 // (the plain idle where they stood in their idle pose before: still that pose - theirs just wasn't
                 // started again)
                 if(anim == Idle && mirrorOf.StandingBase != 0 && !mirrorOf.Silenced && realOne->Mode == CharacterModes.Normal) anim = mirrorOf.StandingBase;
@@ -993,7 +855,7 @@ public sealed partial class Plugin {
             // the legs as quick as you're going (sprinting: quicker than a run; a walk standing in for a run: much quicker)
             var yourSpeed = selfVelocity.Length();
             var natural = anim is RunForward or RunLeft or RunRight ? 6f : 2.4f;
-            var pace = mirrored || (anim == l.MimicAnim && anim != 0) || anim == 0 || anim == Idle || anim == swimming || anim == lastTurn ? 1f : Math.Clamp(yourSpeed / natural, 0.6f, l.NoRun ? 3f : 1.6f);
+            var pace = mirrored || (anim == l.MimicAnim && anim != 0) || anim == 0 || anim == Idle || anim == swimming || anim == ledAnimation.LastTurn ? 1f : Math.Clamp(yourSpeed / natural, 0.6f, l.NoRun ? 3f : 1.6f);
             var slot = anim == 0 ? 0 : SlotOf(character, anim);
             character->Timeline.TimelineSequencer.SetSlotSpeed((uint)Math.Max(slot, 0), pace);
             l.SpeedSlot = Math.Max(slot, 0);
@@ -1011,7 +873,7 @@ public sealed partial class Plugin {
     /// <summary>Swimming, the game draws you lower than where you are (in the water to your shoulders) - but not the ones
     /// you lead (it doesn't know they're swimming): they're lowered so their shoulders are where yours are.</summary>
     private unsafe float SwimDropFor(nint who) {
-        if(SelfSwim() == 0 || Objects.LocalPlayer is not { } self) return 0;
+        if(ledAnimation.SelfSwim() == 0 || Objects.LocalPlayer is not { } self) return 0;
         var me = (GameObjectStruct*)self.Address;
         if(me->DrawObject == null) return 0;
         var myDrop = me->DrawObject->Object.Position.Y - me->Position.Y;
@@ -1071,7 +933,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Debug (with the hand debug on): what each led one is doing.</summary>
-    private unsafe void DrawLeadDebug() {
+    internal unsafe void DrawLeadDebug() {
         if(!config.HandDebug) return;
         var draw = Dalamud.Bindings.ImGui.ImGui.GetForegroundDrawList();
         companions.DrawCopyDebug(draw);
@@ -1079,9 +941,223 @@ public sealed partial class Plugin {
             if(!GameGui.WorldToScreen(l.At + Vector3.UnitY * 2.1f, out var at)) continue;
             var name = l.Anim switch { WalkForward => "walk", WalkBack => "walk back", WalkLeft => "walk left", WalkRight => "walk right",
                 RunForward => "run", RunLeft => "run left", RunRight => "run right", JumpStart => "jump", JumpFalling => "air", JumpLanding => "land", 0 => "idle", _ => l.Anim.ToString() };
-            var text = $"{name} | ahead {l.Local.Z:0.0} left {l.Local.X:0.0} | facing {l.Facing * 180 / MathF.PI:0} you {(Objects.LocalPlayer?.Rotation ?? 0) * 180 / MathF.PI:0} | {(l.UsePosition ? "moved" : $"offset m{l.Mode}")}{(l.NoRun ? " | no run: quick walk" : "")} | playing {(ObjectAlive(who) ? Playing((CharacterStruct*)who) : "gone")}";
+            var text = $"{name} | ahead {l.Local.Z:0.0} left {l.Local.X:0.0} | facing {l.Facing * 180 / MathF.PI:0} you {(Objects.LocalPlayer?.Rotation ?? 0) * 180 / MathF.PI:0} | {(l.UsePosition ? "moved" : $"offset m{l.Mode}")}{(l.NoRun ? " | no run: quick walk" : "")} | playing {(ObjectAlive(who) ? LedAnimation.Playing((CharacterStruct*)who) : "gone")}";
             draw.AddText(at, 0xFF66FFFF, text);
         }
+    }
+
+    /// <summary>Everyone led or held standing put back as they were, all at once - their copies gone. (Not actors of your own
+    /// and the test copy: whoever calls this takes those away too.)</summary>
+    internal void EndLed() {
+        foreach(var (who, st) in idled) { try { if(ObjectAlive(who)) ledAnimation.EndHeldIdle(who, st); } catch { } }
+        idled.Clear();
+        foreach(var l in led.Values) l.Releasing = true;
+        for(var i = 0; i < 200 && led.Count > 0; i++) StepLed(1f);
+        companions.StopCopies();
+    }
+
+    internal static bool BetweenAreas =>
+        Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas] ||
+        Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas51];
+
+    internal (Vector3 At, float Facing, float Side, float Apart, bool Releasing)? LedAt(nint actor) =>
+        led.TryGetValue(actor, out var l) ? (l.At, l.Facing, l.Side, l.Apart, l.Releasing) : null;
+
+    internal void SetCopyLift(nint copy, float lift) {
+        if(led.TryGetValue(copy, out var l)) l.Lift = lift;
+    }
+
+    internal unsafe void ReleaseOriginal(nint actor, bool pair) {
+        var l = led[actor];
+        var original = (GameObjectStruct*)actor;
+        var originalCharacter = (CharacterStruct*)actor;
+        UnlockAnim(originalCharacter, l);
+        originalCharacter->Timeline.BaseOverride = 0;
+        originalCharacter->Timeline.TimelineSequencer.SetSlotSpeed((uint)l.SpeedSlot, 1f);
+        original->SetDrawOffset(0, 0, 0);
+        if(pair) return;
+        // the real one: back where it really stands, as it was - and hidden
+        original->SetPosition(l.Origin.X, l.Origin.Y, l.Origin.Z);
+        original->SetRotation(l.StartRotation);
+        original->DisableDraw();
+    }
+
+    internal unsafe void LeadCopy(nint from, nint to, float? lift) {
+        var l = led[from];
+        // the copy takes over, where the real one was being drawn
+        l.Anim = 0;
+        l.SpeedSlot = 0;
+        l.Locked = false;
+        l.UsePosition = true;
+        if(lift is { } height) {
+            l.Origin = ((GameObjectStruct*)from)->Position;
+            l.Lift = height;
+        }
+        led.Remove(from);
+        led[to] = l;
+    }
+
+    internal void CopyArrived(nint copy, Vector3 spot, float rotation,
+        (float Side, float Apart, int HandSide, int HandZone) trip) {
+        led[copy] = new LedOne {
+            Side = trip.Side, Apart = trip.Apart, UsePosition = true,
+            At = spot, LastReal = spot, Origin = spot, StartRotation = rotation, Facing = rotation,
+        };
+        // your hand takes its hand again (unless that hand's busy with something else now: then it just stands there)
+        if(hands[trip.HandSide] is null or { Releasing: true }) {
+            var hold = HandHold.TakeHand(trip.HandSide, copy, spot, trip.HandZone);
+            hands.Take(trip.HandSide, hold);
+            grip.StartGrip(hold, hold.Part.SurfaceWorld);
+        }
+    }
+}
+
+internal sealed class LedOne {
+    public Vector3 At;              // where they're drawn (world)
+    public Vector3 Moved;           // how they move (world, per second; eased)
+    public float Apart;             // how far from you they stay (as when it started - closer with a big height gap)
+    public float BaseApart;         // (as when it started)
+    public float Facing, StartRotation;
+    public ushort Anim;             // the walk playing (0: none)
+    public float MovingFor, StillFor;
+    public bool Releasing;
+    public Vector3 LastReal;
+    public Vector3 Origin;          // where they really stood when it started
+    // how a drawing offset shows up (it may come out turned with the character): learned from where they're drawn
+    public Vector3 Written;
+    public float MapAngle, NoShowFor;
+    public bool MapKnown, UsePosition;   // (the offset does nothing for them: their position itself, on your screen)
+    public int Mode, ModeVotes;          // the offset: 0 not known yet, 1 in world directions, 2 turned with them
+    public float WrittenFacing;
+    public float Side;
+    public int JumpPhase;                // jumping with you: 1 taking off, 2 in the air, 3 landing
+    public float JumpTime;
+    public Vector3 Local;               // (debug: how they move against their facing)
+    public bool NoRun;
+    public bool LeashPulled;
+    public bool ByTail;                 // dragged by the tail (TailDrag.cs): along behind you by it, walking backwards
+    public float TailKeep;              // (...this far from you - where their tail's taut to your hand, your arm out easily)
+    public bool TailPulled;             // (...being pulled along now - kept on till you stop, like the leash's)
+    public float YankPull;              // (yanked on your leash: how much further they're pulled toward you)            // (on your leash: being pulled along now - kept on till you stop, no flicker)
+    public int SpeedSlot;
+    public float SwimDrop;              // swimming with you: drawn this much lower (as the game draws you lower), eased
+    public float FootY = float.NaN;     // (their feet's height: on their own ground - eased up / down steps)
+    public float GroundY;               // (the ground under them, last looked up...)
+    public Vector2 GroundFrom;          // (...here)
+    public bool GroundKnown;
+    public float Lift;                  // (a pair's copy: drawn this much higher - as their heels have the real one)
+    public bool Hidden;                 // you on a mount with no seat for them: not drawn till you get off
+    public bool FaceToFace;             // led by both hands: in front of you, facing you
+    public float RealStep;              // how far their real spot moved this frame (learning the offset only while it's still)
+    public readonly ushort[] MirrorLayers = new ushort[14];
+    public ushort MimicAnim;
+    public float WalkingFor, StoppedFor, TrailNow, DragNow, TrailSpeed;
+    public float StuckFor;              // (a pair this far from where they should be this long: let go - PairBreak.cs)   // (trail / drag over time: a lot setting off, easing as they keep up)
+    public bool WasTrailing;            // (a pair walking beside the one leading: that one's own movement animation, played as is)   // (a pair's copy: their animation layers as last copied onto it)
+    public bool Watch;                  // (watching: a pair walking someone else by the hand - both shown as copies; Watchers.cs)
+    public Vector3? WatchEased;         // (where it's eased to, watching)
+    public DateTime WatchRetryAt;
+    public bool External;               // (you're the one led: the one leading you, shown as a copy - kept by WalkWithPair, not your hands)
+    public Vector3 RealDelta;           // (and which way - the offset written now shows next frame, when they've moved on as much)
+    public bool Riding;                 // on the seat behind you
+    public bool OwnIdle = true;         // their own animation (before ours): just standing (else, held: the idle replaces it)
+    public bool Locked;                 // in the animation lock (by us), and what they were in before
+    public CharacterModes WasMode;
+    public byte WasParam;                  // their model has no run (some NPCs): a quicker walk instead
+    public float RunMissingFor;                   // which side of you they walk on (+1 / -1), from where they were
+}
+
+internal sealed class LedAnimation(Action<string> say) {
+    // ActionTimeline: normal/walk, walk_b, walk_l, walk_r
+    internal const ushort JumpStart = 31, JumpFalling = 32, JumpLanding = 33;   // normal/jump_start, _falling, _landing
+    internal const ushort RunForward = 22, RunLeft = 23, RunRight = 24;          // normal/run, run_l, run_r
+    internal const ushort WalkForward = 13, WalkBack = 16, WalkLeft = 14, WalkRight = 15;
+    internal const ushort Idle = 3;   // normal/idle
+    private Dictionary<uint, string>? timelineKeys;
+    private ushort lastSwim;
+
+    internal IReadOnlyDictionary<uint, string> TimelineNames() {
+        if(timelineKeys == null) {
+            timelineKeys = new Dictionary<uint, string>();
+            try {
+                foreach(var row in Data.GetExcelSheet<Lumina.Excel.Sheets.ActionTimeline>())
+                    timelineKeys[row.RowId] = row.Key.ExtractText();
+            } catch(Exception e) { Log.Warning($"[lead] couldn't read the animation names: {e}"); }
+        }
+        return timelineKeys;
+    }
+
+    /// <summary>An animation's name (its ActionTimeline key, e.g. "normal/idle").</summary>
+    internal string TimelineKey(uint id) => TimelineNames().TryGetValue(id, out var key) ? key : string.Empty;
+
+    /// <summary>Whether a character is just standing (its own animation: none, or an idle - no emote, no pose).</summary>
+    internal unsafe bool StandingIdle(CharacterStruct* character) {
+        if(character->Mode is not CharacterModes.Normal) return false;
+        var playing = character->Timeline.TimelineSequencer.GetSlotTimeline(0);
+        if(playing == 0) return true;
+        var key = TimelineKey(playing);
+        return key.Length == 0 || key.Contains("idle", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>You swimming (or diving): the animation you're in, for those you hold to swim with you (0: not).</summary>
+    internal unsafe ushort SelfSwim() {
+        if(Objects.LocalPlayer is not { } self) return 0;
+        var playing = ((CharacterStruct*)self.Address)->Timeline.TimelineSequencer.GetSlotTimeline(0);
+        if(playing == 0) return 0;
+        var key = TimelineKey(playing);
+        var swim = key.StartsWith("swim", StringComparison.OrdinalIgnoreCase) || key.Contains("/swim", StringComparison.OrdinalIgnoreCase) ||
+            key.StartsWith("dive", StringComparison.OrdinalIgnoreCase) || key.Contains("/dive", StringComparison.OrdinalIgnoreCase);
+        // (an action in the water - sprint, an emote: still swimming, they keep the last swim; only a plain movement
+        // animation that isn't a swim ends it)
+        if(!swim && lastSwim != 0 && !key.StartsWith("normal/", StringComparison.OrdinalIgnoreCase)) return lastSwim;
+        var result = swim ? (ushort)playing : (ushort)0;
+        if(result != lastSwim) {
+            if(result != 0 && lastSwim == 0) say($"you're swimming ({key}) - those you hold swim with you");
+            else if(result == 0) say($"you stopped swimming (now {key})");
+            lastSwim = result;
+        }
+        return result;
+    }
+
+    private ushort lastTurn;
+    internal ushort LastTurn => lastTurn;
+
+    /// <summary>You turning on the spot: the animation you turn in (0: not).</summary>
+    internal unsafe ushort SelfTurning() {
+        if(Objects.LocalPlayer is not { } self) return 0;
+        var playing = ((CharacterStruct*)self.Address)->Timeline.TimelineSequencer.GetSlotTimeline(0);
+        if(playing == 0) return 0;
+        var key = TimelineKey(playing);
+        var turning = key.StartsWith("normal/", StringComparison.OrdinalIgnoreCase) && key.Contains("turn", StringComparison.OrdinalIgnoreCase);
+        var result = turning ? (ushort)playing : (ushort)0;
+        if(result != lastTurn) { if(result != 0) say($"you're turning on the spot ({key}) - they turn with you"); lastTurn = result; }
+        return result;
+    }
+
+    /// <summary>Held by your hand, standing (not led): into the idle if they're doing something else (an emote, a pose,
+    /// work), or swimming as you are.</summary>
+    internal unsafe void HeldIdle(nint who, Dictionary<nint, LedOne> idled) {
+        var character = (CharacterStruct*)who;
+        if(!idled.TryGetValue(who, out var st)) idled[who] = st = new LedOne();
+        if(!st.Locked) st.OwnIdle = StandingIdle(character);
+        var swim = SelfSwim();
+        var want = swim != 0 ? swim : st.OwnIdle ? (ushort)0 : Idle;
+        if(want == 0) { EndHeldIdle(who, st); return; }
+        LockAnim(character, st);
+        if(!st.Locked) return;   // (in a state that can't be locked: left alone)
+        if(st.Anim != want) {
+            character->Timeline.BaseOverride = want;
+            if(DrivesOwnTimeline(who)) character->Timeline.TimelineSequencer.PlayTimeline(want);
+            st.Anim = want;
+        }
+    }
+
+    internal unsafe void EndHeldIdle(nint who, LedOne st) {
+        if(st.Anim == 0 && !st.Locked) return;
+        var character = (CharacterStruct*)who;
+        character->Timeline.BaseOverride = 0;
+        st.Anim = 0;
+        UnlockAnim(character, st);
     }
 
     internal static unsafe string Playing(CharacterStruct* character) {
@@ -1091,7 +1167,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Which way your model is drawn facing (the game turns it from your facing in a diagonal strafe).</summary>
-    private unsafe float SelfDrawnYaw(float fallback) {
+    internal unsafe float SelfDrawnYaw(float fallback) {
         if(Objects.LocalPlayer is not { } me) return fallback;
         var obj = (GameObjectStruct*)me.Address;
         if(obj->DrawObject == null) return fallback;
@@ -1100,14 +1176,14 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Your own movement animation now (a walk, run, strafe - 0: standing, or something else).</summary>
-    private unsafe ushort SelfMoveTimeline() {
+    internal unsafe ushort SelfMoveTimeline() {
         if(Objects.LocalPlayer is not { } me) return 0;
         var t = ((CharacterStruct*)me.Address)->Timeline.TimelineSequencer.GetSlotTimeline(0);
         return t != 0 && MovementTimeline(t) && !TimelineKey(t).Contains("jump", StringComparison.OrdinalIgnoreCase) ? t : (ushort)0;
     }
 
     /// <summary>A walk, run, turn, jump or swim (moving about - not an idle, pose or emote).</summary>
-    private bool MovementTimeline(ushort timeline) {
+    internal bool MovementTimeline(ushort timeline) {
         if(timeline is >= WalkForward and <= 40) return true;   // (the basic walk / run / jump ones)
         var key = TimelineKey(timeline);
         return key.Contains("walk", StringComparison.OrdinalIgnoreCase) || key.Contains("run", StringComparison.OrdinalIgnoreCase) ||
@@ -1137,76 +1213,21 @@ public sealed partial class Plugin {
         character->Timeline.BaseOverride = 0;
         if(character->Mode == CharacterModes.AnimLock) character->SetMode(l.WasMode, l.WasParam);
     }
+}
+
+public sealed partial class Plugin {
+    /// <summary>A paired player (sync) - they follow you for real.</summary>
+    private bool IsPair(nint actor) {
+        if(companions.PairOfCopy(actor) is var real and not 0) actor = real;   // (a pair's copy: who it's a copy of)
+        foreach(var (uid, peer) in syncPeers)
+            if(byIdent.TryGetValue(peer.Ident, out var here) && here == actor && TryGetAuthorizedOwner(uid, out _)) return true;
+        return false;
+    }
 
     private void StopLead() {
-        EndLed();
+        leading.EndLed();
         standIns.KindsBack();   // (the game takes them away by their kind)
         foreach(var own in ownObjects.All) ownObjects.LetGo(own);
-    }
-
-    /// <summary>Everyone led or held standing put back as they were, all at once - their copies gone. (Not actors of your own
-    /// and the test copy: whoever calls this takes those away too.)</summary>
-    private void EndLed() {
-        foreach(var (who, st) in idled) { try { if(ObjectAlive(who)) EndHeldIdle(who, st); } catch { } }
-        idled.Clear();
-        foreach(var l in led.Values) l.Releasing = true;
-        for(var i = 0; i < 200 && led.Count > 0; i++) StepLed(1f);
-        companions.StopCopies();
-    }
-
-    internal static bool BetweenAreas =>
-        Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas] ||
-        Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas51];
-
-    private (Vector3 At, float Facing, float Side, float Apart, bool Releasing)? LedAt(nint actor) =>
-        led.TryGetValue(actor, out var l) ? (l.At, l.Facing, l.Side, l.Apart, l.Releasing) : null;
-
-    private void SetCopyLift(nint copy, float lift) {
-        if(led.TryGetValue(copy, out var l)) l.Lift = lift;
-    }
-
-    private unsafe void ReleaseOriginal(nint actor, bool pair) {
-        var l = led[actor];
-        var original = (GameObjectStruct*)actor;
-        var originalCharacter = (CharacterStruct*)actor;
-        UnlockAnim(originalCharacter, l);
-        originalCharacter->Timeline.BaseOverride = 0;
-        originalCharacter->Timeline.TimelineSequencer.SetSlotSpeed((uint)l.SpeedSlot, 1f);
-        original->SetDrawOffset(0, 0, 0);
-        if(pair) return;
-        // the real one: back where it really stands, as it was - and hidden
-        original->SetPosition(l.Origin.X, l.Origin.Y, l.Origin.Z);
-        original->SetRotation(l.StartRotation);
-        original->DisableDraw();
-    }
-
-    private unsafe void LeadCopy(nint from, nint to, float? lift) {
-        var l = led[from];
-        // the copy takes over, where the real one was being drawn
-        l.Anim = 0;
-        l.SpeedSlot = 0;
-        l.Locked = false;
-        l.UsePosition = true;
-        if(lift is { } height) {
-            l.Origin = ((GameObjectStruct*)from)->Position;
-            l.Lift = height;
-        }
-        led.Remove(from);
-        led[to] = l;
-    }
-
-    private void CopyArrived(nint copy, Vector3 spot, float rotation,
-        (float Side, float Apart, int HandSide, int HandZone) trip) {
-        led[copy] = new LedOne {
-            Side = trip.Side, Apart = trip.Apart, UsePosition = true,
-            At = spot, LastReal = spot, Origin = spot, StartRotation = rotation, Facing = rotation,
-        };
-        // your hand takes its hand again (unless that hand's busy with something else now: then it just stands there)
-        if(hands[trip.HandSide] is null or { Releasing: true }) {
-            var hold = HandHold.TakeHand(trip.HandSide, copy, spot, trip.HandZone);
-            hands.Take(trip.HandSide, hold);
-            StartGrip(hold, hold.Part.SurfaceWorld);
-        }
     }
 
     private void CopyGone(nint copy, bool dropHands) {
@@ -1214,7 +1235,7 @@ public sealed partial class Plugin {
             for(var i = 0; i < hands.Length; i++) if(hands[i]?.Actor == copy) hands.Drop(i);
             holds.ForgetPartner(copy);
         }
-        led.Remove(copy);
+        leading.ForgetLed(copy);
         handBodies.Remove(copy);
         ForgetSkin(copy);
         Unfollow(copy);

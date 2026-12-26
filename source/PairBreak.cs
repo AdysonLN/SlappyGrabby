@@ -8,8 +8,8 @@ namespace GrabbySlappy;
 // A synced pair you lead by the hand who gets stuck (a wall, a ledge, lag) while you walk on: past a few metres from
 // where they should be, your hand lets go on your screen too - the copy goes, you see where they really are. Walk back to
 // them and the same hand takes the same hand again (for a couple of minutes, unless that hand takes something else).
-public sealed partial class Plugin {
-    internal sealed class Retake {
+internal sealed partial class Leading {
+    private sealed class Retake {
         public nint Real;
         public string Ident = string.Empty;
         public readonly List<(int Side, int Zone)> Holds = new();
@@ -30,7 +30,7 @@ public sealed partial class Plugin {
             if(grace) { l.StuckFor = 0; continue; }
             if(!IHoldHandOf(who) && !l.ByTail) { l.StuckFor = 0; continue; }   // (it's their hand holding yours: theirs to let go of - dragged by the tail: yours)
             var real = companions.PairOfCopy(who) is var original and not 0 ? original : who;
-            if(!IsPair(real) || !companions.PairStillHere(who)) continue;
+            if(!people.IsPair(real) || !companions.PairStillHere(who)) continue;
             // (a held real one: where the server has them - where they're drawn is ours)
             // (the game's own idea of a held one creeps along from where we put them - what they say is where they are)
             var realAt = heldPlayers.TrueSpot(real) ?? (Vector3)((GameObjectStruct*)real)->Position;
@@ -42,7 +42,7 @@ public sealed partial class Plugin {
         if(broken == null) return;
         foreach(var who in broken) {
             var real = companions.PairOfCopy(who) is var original and not 0 ? original : who;
-            var retake = new Retake { Real = real, Ident = IdentOf(real), At = DateTime.UtcNow };
+            var retake = new Retake { Real = real, Ident = people.IdentOf(real), At = DateTime.UtcNow };
             foreach(var h in hands)
                 if(h is { Releasing: false } && h.Actor == who && (ZoneDef.All[h.Zone].Kind == ZoneKind.Hand || (ZoneDef.All[h.Zone].Kind == ZoneKind.Tail && h.TailDrag))) {
                     retake.Holds.Add((h.Side, h.Zone));   // (dragged by the tail: that hand lets go of it too - TailDrag.cs)
@@ -66,7 +66,7 @@ public sealed partial class Plugin {
             if(!present) continue;
             // (already holding hands again - taken by hand, the hold hands key, or their hand on yours: nothing to take back,
             // or it'd be both hands)
-            if(IHoldHandOf(real) || (RemoteFor(real) is { } remote && HoldsMyHand(remote, self.Address))) { retakes.RemoveAt(i); continue; }
+            if(IHoldHandOf(real) || (people.RemoteFor(real) is { } remote && HoldsMyHand(remote, self.Address))) { retakes.RemoveAt(i); continue; }
             // (one of those hands took something else meanwhile: no taking theirs back)
             var busy = false;
             foreach(var (side, _) in r.Holds) if(hands[side] is { Releasing: false } other && other.Actor != real) busy = true;
@@ -79,7 +79,7 @@ public sealed partial class Plugin {
                 if(hands[side] is { Releasing: false }) continue;
                 var hold = HandHold.TakeHand(side, real, theirAt, zone);
                 hands.Take(side, hold);
-                StartGrip(hold, hold.Part.SurfaceWorld);
+                grip.StartGrip(hold, hold.Part.SurfaceWorld);
             }
             retakes.RemoveAt(i);
             retookAt = DateTime.UtcNow;

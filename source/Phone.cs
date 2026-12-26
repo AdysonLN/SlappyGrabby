@@ -220,7 +220,7 @@ public sealed partial class Plugin {
         var scale = MathF.Max(rootScale.Y, 0.01f);
         var wanted = phoneOffset;
         var me = (GameObjectStruct*)self.Address;
-        var still = OwnVelocity.Length() < 0.4f;
+        var still = leading.OwnVelocity.Length() < 0.4f;
         if(phoneCam != phoneCamWas) {
             phoneCamWas = phoneCam;
             phoneCamChangedAt = DateTime.UtcNow;
@@ -1570,7 +1570,7 @@ public sealed partial class Plugin {
         foreach(var combo in combosSet) if(SplitCombo(combo).Key == PhotoKey.Space) return false;   // (a key of yours already)
         return true;
     }
-    private bool PhotoKeyMayKeep() => SelfSwim() == 0 && !Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted] && !Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InFlight];
+    private bool PhotoKeyMayKeep() => ledAnimation.SelfSwim() == 0 && !Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted] && !Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InFlight];
 
     /// <summary>Where the shot is on the screen ("Me": all of it).</summary>
     private (Vector2 Min, Vector2 Max) PhoneShotOnScreen() => phoneShape.OnScreen(phoneCam is not (0 or 1));

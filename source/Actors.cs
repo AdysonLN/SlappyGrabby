@@ -185,7 +185,7 @@ public sealed partial class Plugin {
     /// yours then, not its offset's.</summary>
     private bool ActorLed(nint who) {
         if(who == 0) return false;
-        if(IHoldHandOf(who) || MyLeashOn(who) || Leads(who)) return true;
+        if(leading.IHoldHandOf(who) || leashes.MyLeashOn(who) || leading.Leads(who)) return true;
         return carrying.CarryTarget(who);
     }
 
@@ -258,7 +258,7 @@ public sealed partial class Plugin {
     /// <summary>How high you're drawn above where you stand right now (a heels plugin's offset for your shoes): a clone of
     /// you is drawn as high. Not while you're swimming or lined up for a DPS (that's moved you too).</summary>
     private unsafe float LiftOfYou() {
-        if(Objects.LocalPlayer is not { } self || SelfSwim() != 0 || lineUps.Placed) return 0f;
+        if(Objects.LocalPlayer is not { } self || ledAnimation.SelfSwim() != 0 || lineUps.Placed) return 0f;
         var me = (GameObjectStruct*)self.Address;
         if(me->DrawObject == null) return 0f;
         var lift = me->DrawObject->Object.Position.Y - me->Position.Y;
@@ -342,7 +342,7 @@ public sealed partial class Plugin {
                 if((ulong)chara->TargetId != wanted) chara->TargetId = wanted;
             }
             // (hand in hand, leashed, carried: where it is is yours - its own offset gone)
-            var walked = Leads(a.Address);
+            var walked = leading.Leads(a.Address);
             if((a.Offset != Vector3.Zero || a.Turn != 0f || a.Crouch != 0f) && ActorLed(a.Address)) { a.Offset = Vector3.Zero; a.Turn = 0f; a.Crouch = 0f; }
             // (locked into an animation: kept in it - but walked along, its walk)
             if(!walked) actorAnimations.Keep(a, chara);

@@ -507,7 +507,7 @@ public sealed partial class Plugin {
         new("hair", text => { if(config.HairOff) text.Append(",\"nh\":1"); }),   // (your hair: not to be grabbed)
         new("grabs turn you", text => { if(!config.GrabTwist) text.Append(",\"gtw\":0"); }),   // ("gtw": "gt" is Grab Tits' too - sent after this, it was the one read)
         new("lean", () => arms.ArmLeanState(hands)),
-        new("held hands' place", HoldNudgeState),
+        new("held hands' place", leading.HoldNudgeState),
         new("chain swap", HoldChainState),
         new("pair emote", pairEmotes.DuoPacket),
         new("status", characterStatus.State),
@@ -519,7 +519,7 @@ public sealed partial class Plugin {
         }),
         new("ways of holding hands", holdPoses.State),
         new("lead", LeadState),
-        new("claims", text => text.Append(",\"lc\":").Append(ClaimCount)),
+        new("claims", text => text.Append(",\"lc\":").Append(leading.ClaimCount)),
         new("hands' consent", HandConsentState),
         new("leashes' consent", consents.LeashConsentState),
         new("letting go", text => text.Append(",\"lg\":").Append(letGoCount)),
@@ -910,7 +910,7 @@ public sealed partial class Plugin {
             foreach(var w in remote.Leashes.WantedLeashes)
                 if(w.To == mine && consents.IAcceptLeash(remote.Uid, w)) {
                     var real = companions.PairOfCopy(remote.Owner) is var lr and not 0 ? lr : remote.Owner;
-                    if(IHoldHandOf(real)) { ReleaseHandsOn(remote.Owner); Log.Event("leash", $"{APair(remote.Uid)} put you on their leash - your hand lets go"); }
+                    if(leading.IHoldHandOf(real)) { ReleaseHandsOn(remote.Owner); Log.Event("leash", $"{APair(remote.Uid)} put you on their leash - your hand lets go"); }
                     if(holdHandsWith == real) { holdHandsMode.On = false; holdHandsWith = 0; }
                 }
     }
@@ -1206,7 +1206,7 @@ public sealed partial class Plugin {
     /// <summary>You're asking this pair: your hand on theirs, or your hold hands key on them.</summary>
     private bool IAskHands(RemotePlayer remote) {
         if(remote.Owner == 0) return false;
-        if(IHoldHandOf(remote.Owner)) return true;
+        if(leading.IHoldHandOf(remote.Owner)) return true;
         return holdHandsDown && holdHandsWith != 0 && RemoteFor(holdHandsWith) == remote;
     }
 
@@ -1305,7 +1305,7 @@ public sealed partial class Plugin {
         foreach(var remote in remotes.Values) {
             if(remote.Owner == 0) continue;
             // (they've just said no, and your hand's on theirs again: off again)
-            if(remote.Consent.DeniesMe && IHoldHandOf(remote.Owner)) {
+            if(remote.Consent.DeniesMe && leading.IHoldHandOf(remote.Owner)) {
                 ReleaseHandsOn(remote.Owner);
                 // (the key still held: not taken again and again, and told once)
                 if(RemoteFor(holdHandsWith) == remote) { holdHandsMode.On = false; holdHandsWith = 0; }
@@ -1313,7 +1313,7 @@ public sealed partial class Plugin {
                 handNoSaidAt = clock.Elapsed.TotalSeconds;
             }
             var theirsOnMine = HoldsMyHandOnly(remote, self.Address);   // (a hand - their leash on you is asked about on its own: LeashConsent.cs)
-            consents.TrackHands(remote.Uid, theirsOnMine || IHoldHandOf(remote.Owner), theirsOnMine || remote.Consent.AsksHands, now, ref asking);
+            consents.TrackHands(remote.Uid, theirsOnMine || leading.IHoldHandOf(remote.Owner), theirsOnMine || remote.Consent.AsksHands, now, ref asking);
         }
         consents.DrawHandsPrompt(asking);
     }

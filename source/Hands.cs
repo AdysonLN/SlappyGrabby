@@ -1460,7 +1460,7 @@ public sealed partial class Plugin {
                     var lateral = Vector2.Dot(flat, new Vector2(ahead.Y, -ahead.X));   // (+: your left)
                     // (let go: taken again only once they're well over on that hand's side - not right at the edge)
                     var acrossMost = TailAcrossYou - (hold.Away ? TailAcrossBack : 0f);
-                    if((side == 0 ? lateral > -acrossMost : lateral < acrossMost) || (local && ByTail(hold.Actor))) turnedAway = 0;
+                    if((side == 0 ? lateral > -acrossMost : lateral < acrossMost) || (local && leading.ByTail(hold.Actor))) turnedAway = 0;
                 }
             }
             if(def.Kind == ZoneKind.Hand && hold.Joined.MeetOnBody) turnedAway = 0;
@@ -1600,7 +1600,7 @@ public sealed partial class Plugin {
 
     /// <summary>Test mode: the arm, the target and the palm's facing drawn over the game.</summary>
     private void DrawHandDebug() {
-        DrawLeadDebug();
+        leading.DrawLeadDebug();
         DrawLeashSpots();
         if(!config.HandDebug) return;
         var draw = ImGui.GetForegroundDrawList();

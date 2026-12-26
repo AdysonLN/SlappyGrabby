@@ -9,7 +9,7 @@ namespace GrabbySlappy;
 // On a mount, hand holding and leashes end - for good, not "for now": you on a mount let go of every other player's hand
 // and take every leash you hold off; one you hold by the hand (or have on your leash) getting on a mount is let go of /
 // unclipped too. (Their own plugin lets go of theirs the same way - each side ends its own.)
-public sealed partial class Plugin {
+internal sealed partial class Leading {
     internal static unsafe bool Mounted(nint actor) {
         if(actor == 0) return false;
         var obj = (GameObjectStruct*)actor;
@@ -23,9 +23,9 @@ public sealed partial class Plugin {
         // (the real one behind a copy of them)
         nint Real(nint actor) => companions.RealOf(actor) is var original and not 0 ? original : actor;
         // (dragging someone by the tail: over too - TailDrag.cs)
-        if(tailDrag is { } dragging && (selfMounted || Mounted(Real(dragging.Real)))) {
+        if(grip.Tail() is { } dragging && (selfMounted || Mounted(Real(dragging.Real)))) {
             ended.Add(dragging.Name);
-            TailDragStop(string.Empty);
+            grip.TailDragStop(string.Empty);
         }
 
         foreach(var h in hands) {
@@ -34,13 +34,13 @@ public sealed partial class Plugin {
             if(!selfMounted && !Mounted(real)) continue;
             h.LetGo(HandRelease.HandsParted);
             LetGo(h.Actor, real);
-            ended.Add(NameOf(real));
+            ended.Add(people.NameOf(real));
         }
         foreach(var line in new List<LeashLine>(leashLines)) {
             if(IsCompanion(line.Actor)) { if(!selfMounted) continue; }
             else if(!selfMounted && !Mounted(Real(line.Actor))) continue;
-            ended.Add(NameOf(line.Actor));
-            TakeLeashOff(line, quiet: true);
+            ended.Add(people.NameOf(line.Actor));
+            takeOff(line);
         }
         if(ended.Count == 0) return;
         var names = string.Join(", ", new HashSet<string>(ended));

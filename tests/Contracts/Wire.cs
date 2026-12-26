@@ -46,8 +46,8 @@ internal static class Wire {
             (h["LeashMode"], h["LeashClearance"], h["LeashChainScale"], h["LeashSize"]) = (2, .12f, 1.4f, 1.3f);
             (h["leashCarry"], h["yankCount"], h["yankTo"]) = (true, 3, Pal.Address);
         });
-        yield return ("follow", h => (h["followingPair"], h["followedOwner"], h["claimCount"], h["letGoCount"]) = (true, Pal.Address, 4, 9));
-        yield return ("lead", h => h.Put("led", Pal.Address, Headless.New("LedOne")));
+        yield return ("follow", h => (h["followingPair"], h["followedOwner"], h["claimCount|leading.claimCount"], h["letGoCount"]) = (true, Pal.Address, 4, 9));
+        yield return ("lead", h => h.Put("led|leading.led", Pal.Address, Headless.New("LedOne")));
         yield return ("carry", h => h.Put("carries|carrying.carries", Headless.New("CarryOne", ("To", Ident(Pal)), ("Kind", 2), ("Slot", 1), ("Fit", Headless.New("CarryFit", ("Kind", 2), ("Near", true), ("Nudge", new Vector3(.1f, 0, -.05f)), ("Turn", new Vector3(5, -10, 2.5f))))), Headless.New("CarryOne", ("To", Ident(Other)), ("Kind", 12))));
         // ---- asked, agreed, refused
         yield return ("consent", h => {
@@ -100,7 +100,7 @@ internal static class Wire {
         yield return ("hug", h => h["hugOn"] = Pal.Address);
         yield return ("undress", h => (h["undressCount"], h["undressTo"], h["undressSlot"]) = (2, Ident(Pal), 4));
         yield return ("holdhands", h => {
-            (h["holdPoses.holdPoseStep|holdPoseStep"], h["holdPoses.holdPoseAt|holdPoseAt"], h["holdNudgeAt"]) = (3, 1700000000.125, 1700000100.5);
+            (h["holdPoses.holdPoseStep|holdPoseStep"], h["holdPoses.holdPoseAt|holdPoseAt"], h["holdNudgeAt|leading.holdNudgeAt"]) = (3, 1700000000.125, 1700000100.5);
             (h["holdChainTo"], h["holdChainCount"], h["holdChainUntil"]) = (Ident(Other), 5, DateTime.UtcNow.AddMinutes(5));
             h.Put("holdPoses.myHoldPoses|myHoldPoses", Pal.Address, new object[] { 2, 1700000050.25 });
         });

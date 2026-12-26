@@ -28,7 +28,7 @@ internal static class OwnActor {
             Is($"{name} can be clicked", h.Call("Leashable", who), own);
             Is($"{name} has agreed", Agreed(who.Address), own);
             h.Call("AttachLeash", who.Address, -1, null, false);
-            Is($"{name} is on it", h.Call("LeashLineOf", who.Address) != null, own);
+            Is($"{name} is on it", h.Call("LeashLineOf|leashes.LeashLineOf", who.Address) != null, own);
         }
         Is("a pair not asked yet has agreed", Agreed(pal.Address), false);
         if(!npc.Contains("\"ll\":[]")) wrong.Add($"an NPC on it is told of: {npc}");

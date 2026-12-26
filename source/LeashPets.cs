@@ -43,7 +43,7 @@ public sealed partial class Plugin {
         foreach(var line in lines) who.Add((line.Actor, line));
         if(carried && minionDragging == null)
             foreach(var obj in Objects) {
-                if(!IsCompanion(obj.Address) || !MyMinion(self.Address, obj.Address) || LeashLineOf(obj.Address) != null) continue;   // (only your own minion)
+                if(!IsCompanion(obj.Address) || !MyMinion(self.Address, obj.Address) || leashes.LeashLineOf(obj.Address) != null) continue;   // (only your own minion)
                 if(Horizontal(obj.Position - self.Position).Length() > config.LeashReach + 0.5f) continue;
                 who.Add((obj.Address, null));
             }

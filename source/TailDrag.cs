@@ -52,8 +52,8 @@ public sealed partial class Plugin {
         // (carrying, or asked to - your arms are the carry's - or carried; them on your leash, you on theirs: not this as well)
         if(carrying.CarryCount > 0) { Say("[Slappy & Grabby] not while you carry someone (or have asked to) - put them down first."); return; }
         if(carrying.CarriedBy != 0) { Say("[Slappy & Grabby] not while you're carried."); return; }
-        if(MyLeashOn(who)) { Say($"[Slappy & Grabby] {NameOf(who)} is on your leash - take it off first."); return; }
-        if(LeashedBy(who)) { Say($"[Slappy & Grabby] you're on {NameOf(who)}'s leash."); return; }
+        if(leashes.MyLeashOn(who)) { Say($"[Slappy & Grabby] {NameOf(who)} is on your leash - take it off first."); return; }
+        if(leashes.LeashedBy(who)) { Say($"[Slappy & Grabby] you're on {NameOf(who)}'s leash."); return; }
         unsafe { if(IsMinion(who) || Pose(who, out _) == null) { Say("[Slappy & Grabby] only someone with a body like yours can be dragged by the tail."); return; } }
         // (other players: only pairs - they're asked; an NPC, your own copy: nobody to ask)
         var pair = !LocalOne(who) && IsPlayer(who);
@@ -168,7 +168,7 @@ public sealed partial class Plugin {
     /// you did (both as carrying is).</summary>
     private bool TailDragAgreed(RemotePlayer remote) {
         if(remote.Owner == 0 || Objects.LocalPlayer is not { } self) return false;
-        if(MyTailDragOn(remote.Owner, false) != null && remote.Carry.Accepts.Contains(MyIdent()) && !remote.Carry.CarryOnly.Contains(MyIdent())) return true;
+        if(leading.MyTailDragOn(remote.Owner, false) != null && remote.Carry.Accepts.Contains(MyIdent()) && !remote.Carry.CarryOnly.Contains(MyIdent())) return true;
         return DragsMyTail(remote, self.Address, false) && consents.TailDragAccepted(remote.Uid);
     }
 

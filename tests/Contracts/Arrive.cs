@@ -81,7 +81,7 @@ internal static class Arrive {
         var later = DateTime.UtcNow.AddHours(1);
         foreach(var denied in new[] { "handsDenied", "leashDenied" }) h.Put(denied, Wire.OtherUid, later);
         (h["undressCount"], h["undressTo"], h["undressSlot"]) = (2, "invented", 4);
-        (h["letGoCount"], h["claimCount"], h["climaxSyncCount"], h["cleanSyncCount"], h["HairOff"]) = (9, 4, 3, 2, true);
+        (h["letGoCount"], h["claimCount|leading.claimCount"], h["climaxSyncCount"], h["cleanSyncCount"], h["HairOff"]) = (9, 4, 3, 2, true);
         Wire.Wave(h);
         Wire.Ready(h);
         Wire.Props(h, (0, "rp_wine"));

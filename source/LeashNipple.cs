@@ -20,7 +20,7 @@ public sealed partial class Plugin {
     private LeashLine? LeashLineFor(nint holder, nint leashed) {
         if(leashed == 0) return null;
         if(PoseLeashLine(holder, leashed) is { } posed) return posed;   // (GPose: one put between the two there)
-        if(SelfActor() is { } me && me.Address == holder) return LeashLineOf(leashed);
+        if(SelfActor() is { } me && me.Address == holder) return leashes.LeashLineOf(leashed);
         if(RemoteFor(holder) is { } remote) foreach(var line in remote.Leashes.LeashLines) if(line.Actor == leashed) return line;
         return null;
     }
@@ -66,7 +66,7 @@ public sealed partial class Plugin {
         foreach(var line in lines) who.Add((line.Actor, line));
         if(carried && nippleDragging == null)
             foreach(var obj in Objects) {
-                if(obj.Address == self.Address || obj is not Dalamud.Game.ClientState.Objects.Types.ICharacter || LeashLineOf(obj.Address) != null) continue;
+                if(obj.Address == self.Address || obj is not Dalamud.Game.ClientState.Objects.Types.ICharacter || leashes.LeashLineOf(obj.Address) != null) continue;
                 if(obj.ObjectKind is not (Dalamud.Game.ClientState.Objects.Enums.ObjectKind.Pc or Dalamud.Game.ClientState.Objects.Enums.ObjectKind.EventNpc or
                     Dalamud.Game.ClientState.Objects.Enums.ObjectKind.BattleNpc)) continue;
                 if(Horizontal(obj.Position - self.Position).Length() > config.LeashReach || !Allowed(obj) || !consents.Leashable(obj)) continue;

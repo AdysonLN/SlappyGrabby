@@ -121,7 +121,7 @@ public sealed partial class Plugin {
         new("sync", StopSync, Unloaded),   // (turned off: 1.5 s later, the let go sent first - Frame.cs)
         new("toy links", ownToys.ShutdownToys, Unloaded),
         new("leader", () => ShowLeader(0, null, default), Unloaded, TurnedOff),   // (the one leading you: drawn where they are again)
-        new("led", EndLed, TurnedOff),
+        new("led", leading.EndLed, TurnedOff),
         new("led and copies", StopLead, Unloaded),   // (every character we made with them)
         new("floated off", companions.BringBackFloatedOff, Unloaded, TurnedOff),
         new("leader's copy", EndLeaderCopy, TurnedOff),
