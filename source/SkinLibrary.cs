@@ -137,8 +137,8 @@ internal static unsafe partial class SkinLibrary {
                 return;
             }
             var objectIndex = ((GameCharacter*)actor)->GameObject.ObjectIndex;
-            var collection = cloud.IncludeGhostHand || files.Exists(Path.IsPathRooted) ? CollectionOf(objectIndex) : null;
-            Background.Run("skin", _ => ReadSkin(actor, objectIndex, collection, cloud, files, cloud.IncludeGhostHand));
+            var (collection, saved) = cloud.IncludeGhostHand || files.Exists(Path.IsPathRooted) ? CollectionOf(objectIndex) : default;
+            Background.Run("skin", _ => ReadSkin(actor, objectIndex, collection, saved, cloud, files, cloud.IncludeGhostHand));
         } catch(Exception ex) {
             Log.Warning(ex, "Couldn't start reading the skin.");
             cloud.Note = "Couldn't start reading the skin.";

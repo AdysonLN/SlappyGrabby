@@ -31,6 +31,18 @@ internal static class Paths {
         check("Penumbra's mods off, no answer for the files: the character", Said(Of(0, [Hand])) == byCharacter, null);
         check("an older Penumbra, or its collections just changing: the character", Said((_, _) => throw new InvalidOperationException()) == byCharacter, null);
         check("no mod's files on them: what the collection says goes", Said(Of(0, ["hand"]), []) == "hand||0", null);
+        // (a saved assignment is named before the temporary collection they're drawn with)
+        string Saved(string[] files, Func<string[]?> theirs) {
+            asked = 0;
+            var both = ModPaths.Ask([Hand], files, Of(0, [@"D:\saved\hand.mdl"], [.. files.Select(_ => new[] { Body })]), Character, theirs);
+            return both is not var (inPlace, stands) ? "nobody" : $"{string.Join(",", inPlace)}|{string.Join(",", stands)}|{asked}";
+        }
+        check("saved, and a temporary one on them: the hand is the one they have, no mod's file on them or one that both have",
+            Saved([], () => [@"D:\theirs\hand.mdl"]) == @"D:\theirs\hand.mdl||0" && Saved(["a.mdl"], () => [@"D:\theirs\hand.mdl"]) == $@"D:\theirs\hand.mdl|{Body}|0", Saved([], () => ["x"]));
+        check("...gone by then: nobody to ask", Saved([], () => null) == "nobody", null);
+        var theirsAsked = false;
+        ModPaths.Ask([], ["a.mdl"], Of(0, [], [Body]), Character, () => { theirsAsked = true; return []; });
+        check("...no hand wanted: they aren't asked", !theirsAsked, null);
         check("they're gone: nobody to ask", ModPaths.Ask([Hand], [], null, () => null) == null, null);
         asked = 0;
         check("nothing to ask: not asked", ModPaths.Ask([], [], null, Character) is var (none, no) && none.Length + no.Length + asked == 0, null);

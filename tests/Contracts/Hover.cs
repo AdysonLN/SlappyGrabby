@@ -32,7 +32,7 @@ internal static class Hover {
         var calls = 0;
         Func<string[], string[], (int, string[], string[][])> answer = (g, f) => { calls++; return (0, g, f.Select(_ => new[] { game }).ToArray()); };
         var asks = Delegate.CreateDelegate(Headless.Dll.GetType("GrabbySlappy.ModPaths+Collection", true)!, answer.Target, answer.Method);
-        h.Call("ReadSkin", (nint)0, 0, asks, cloud, new List<string> { file, "chara/a/game/file.mdl" }, true);
+        h.Call("ReadSkin", (nint)0, 0, asks, false, cloud, new List<string> { file, "chara/a/game/file.mdl" }, true);
         var paths = (Dictionary<string, string>)Of(cloud, "GamePaths")!;
         if(calls != 1) wrong.Add($"asked {calls} times");
         if(paths.Count != 1 || paths.GetValueOrDefault(file) != game) wrong.Add($"the file stands in for {string.Join(", ", paths)}");
@@ -40,7 +40,7 @@ internal static class Hover {
         if(!((string)Of(cloud, "Note")!).Contains("0a1b2c.mdl (as c0201e0436_top.mdl)")) wrong.Add($"its note: {Of(cloud, "Note")}");
         // (gone before anybody could be asked: done all the same, and read again if asked for)
         cloud = Headless.New("SkinCloud", ("Race", (ushort)201), ("Signature", "as they were"));
-        h.Call("ReadSkin", (nint)0, 0, null, cloud, new List<string> { file }, false);
+        h.Call("ReadSkin", (nint)0, 0, null, false, cloud, new List<string> { file }, false);
         if(Of(cloud, "Done") is not true || Of(cloud, "Signature") is not "") wrong.Add("gone meanwhile: not done, or not to be read again");
         check("Penumbra is asked once for all of someone's files", wrong, "so it is");
     }

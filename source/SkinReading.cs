@@ -83,14 +83,15 @@ internal static unsafe partial class SkinLibrary {
     }
 
     /// <summary>(In the background) what's asked of Penumbra about their files, then the models read.</summary>
-    internal static void ReadSkin(nint actor, int objectIndex, ModPaths.Collection? collection, SkinCloud cloud, List<string> files, bool ghostHand) {
+    internal static void ReadSkin(nint actor, int objectIndex, ModPaths.Collection? collection, bool saved, SkinCloud cloud, List<string> files, bool ghostHand) {
         var baseHands = Array.Empty<BaseHandFile>();
         try {
             // what game file each one stands in for (a mod / synced file can be named anything - a hash): its race and slot
             var modFiles = files.Where(Path.IsPathRooted).ToArray();
             var races = ghostHand ? BaseHandRaces(cloud.Race) : [];
             var models = BaseHandModels(races);
-            var said = ModPaths.Ask(models, modFiles, collection, () => AskOnFrame(actor, objectIndex, models, modFiles));
+            var said = ModPaths.Ask(models, modFiles, collection, () => AskOnFrame(actor, objectIndex, models, modFiles),
+                saved ? () => AskOnFrame(actor, objectIndex, models, [])?.InPlace : null);
             if(said is { } known) for(var i = 0; i < modFiles.Length; i++) cloud.GamePaths[modFiles[i]] = known.For[i];
             else cloud.Signature = string.Empty;   // (gone meanwhile. Asked for once more after all: read again)
             baseHands = BaseHandFiles(races, models, said?.InPlace ?? models);
@@ -99,14 +100,15 @@ internal static unsafe partial class SkinLibrary {
         LoadSkin(cloud, files, cloud.GamePaths, baseHands);
     }
 
-    /// <summary>The Penumbra collection someone has, to be asked about files from any thread. Null: it doesn't say.</summary>
-    private static ModPaths.Collection? CollectionOf(int objectIndex) {
+    /// <summary>The Penumbra collection someone has, to be asked about files from any thread. Null: it doesn't say. Saved: an assignment of theirs, and they may
+    /// be drawn with a temporary one all the same.</summary>
+    private static (ModPaths.Collection? Ask, bool Saved) CollectionOf(int objectIndex) {
         try {
-            var (there, _, (id, _)) = Interface.GetIpcSubscriber<int, (bool, bool, (Guid, string))>("Penumbra.GetCollectionForObject.V5").InvokeFunc(objectIndex);
-            if(!there) return null;
+            var (there, saved, (id, _)) = Interface.GetIpcSubscriber<int, (bool, bool, (Guid, string))>("Penumbra.GetCollectionForObject.V5").InvokeFunc(objectIndex);
+            if(!there) return default;
             var paths = Interface.GetIpcSubscriber<Guid, string[], string[], (int, string[], string[][])>("Penumbra.ResolvePaths");
-            return (games, files) => paths.InvokeFunc(id, games, files);
-        } catch(Exception) { return null; }
+            return ((games, files) => paths.InvokeFunc(id, games, files), saved);
+        } catch(Exception) { return default; }
     }
 
     /// <summary>(From the background: waits for the game's thread) the same asked by who they are, which reads them. Null: they're gone, or it's unloading -
