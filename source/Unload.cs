@@ -40,7 +40,7 @@ public sealed partial class Plugin {
         new("ears given back", ears.GiveBack, Unloaded, TurnedOff, LoggedOut),   // (what's heard fades back to how it is: RpEars.cs)
         new("measuring", perf.Stop, Unloaded),
         new("unsaved options", () => { optionsWindow.FlushChanges(); (remoteToyWindow as RemoteToyWindow)?.FlushChanges(); }, Unloaded),
-        new("holes seen through", HoleSeeThroughOff, Unloaded),
+        new("holes seen through", holeSeeThrough.Off, Unloaded),
         new("slaps waiting", SlapsForget, Unloaded),
         new("line up", lineUps.Over, Unloaded),
         new("face record", faceRecorder.Stop, Unloaded),

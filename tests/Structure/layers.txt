@@ -664,7 +664,6 @@
   ClimaxHeart.cs
   CumKeepSync.cs
   Doings.cs
-  DpsPresets.cs
   DpsRestHands.cs
   ElbowHandle.cs
   FaceCapture.cs
@@ -695,7 +694,6 @@
   HandSigns.cs
   HoldElbow.cs
   HoldHandsKey.cs
-  HolePresets.cs
   Hug.cs
   IdleFace.cs
   Interaction.cs
@@ -787,12 +785,20 @@
   CrowdList
   DangleWindow
   DpsCommands
+  DpsConfigWindow
+  DpsDevFluids
+  DpsDevWindow
   DpsFrame
   DpsPick
+  DpsPresets
+  DpsProfiles
   DpsReset
   DpsSoundRows
   DpsSync
+  DpsWindow
   HiddenNamePlates
+  HolePresets
+  HoleSeeThrough
   IpcFields
   JiggleSync
   PerfWindowView
@@ -830,9 +836,7 @@
   CommandKeys.cs
   Commands.cs
   DevWindow.cs
-  DpsDev.cs
   DpsSearch.cs
-  DpsWindows.cs
   HoldHandsWindow.cs
   HonorificPage.cs
   IntroWindow.cs

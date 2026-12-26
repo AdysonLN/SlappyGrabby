@@ -406,7 +406,7 @@ public sealed partial class Plugin {
         var tabHeight = 40f * scale;
         var width = tab + panel * t;
         // (under the align nudge's tab - under its whole panel while that's out)
-        var alignOut = alignDrawerShown > 0.01f ? pad + row * 5 + gap * 4 + pad + 4f * scale : 0f;
+        var alignOut = dpsWindow.AlignShowing ? pad + row * 5 + gap * 4 + pad + 4f * scale : 0f;
         var top = windowAt.Y + ImGui.GetFontSize() + style.FramePadding.Y * 2 + 4f * scale + MathF.Max(ActorTabDown * scale, alignOut);
         var view = ImGui.GetMainViewport();
         var right = windowAt.X - (tab + panel) < view.Pos.X;

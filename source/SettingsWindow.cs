@@ -1780,7 +1780,7 @@ public sealed partial class Plugin {
                 ImGui.SetCursorScreenPos(new Vector2(left, barAt.Y + barHeight + 4 * Scale));
                 if(!open) return changed;   // (folded: just its name)
                 // (GPose, or an actor of yours about: whose settings these are - yours, or an actor's own - above the presets)
-                plugin.DrawGposeProfilePicker(Scale);
+                plugin.dpsProfiles.DrawGposeProfilePicker(Scale);
                 // (one row: the presets and Save on the left - the test toy and your spots' setup on the right; the toy lit while
                 // it's out - its settings then a dropdown of their own, first among the rest)
                 {
@@ -1794,7 +1794,7 @@ public sealed partial class Plugin {
                     DpsComboStyle(true);
                     var saveWidth = Look.PresetSaveWidth;
                     var presetWidth = MathF.Max(40 * Scale, width - rightWidth - gap * 2 - saveWidth - ImGui.GetStyle().ItemSpacing.X);
-                    changed |= plugin.DpsPresetsBar(Scale, presetWidth / Scale, false);
+                    changed |= plugin.dpsPresets.Draw(Scale, presetWidth / Scale, false);
                     DpsComboStyle(false);
                     var presetEnd = ImGui.GetCursorScreenPos();
                     ImGui.SetCursorScreenPos(new Vector2(left + width - setupSize.X, rowAt.Y));

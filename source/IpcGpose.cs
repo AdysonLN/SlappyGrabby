@@ -21,7 +21,7 @@ public sealed partial class Plugin {
         ipcGates.Add<int, List<string>>("Gpose.Kinds", action => IpcActionOk(action) ? IpcKinds(GposeActions.PoseActions[action].Type).ToList() : new List<string>(), new List<string>(), anyThread: true);
         ipcGates.Add<int, string>("Gpose.Link.OptionsSchema", action => IpcSchema(IpcActionOk(action) ? IpcLinkFields(GposeActions.PoseActions[action].Type) : IpcNoFields), "[]", anyThread: true);
         ipcGates.Add("Gpose.Actor.SettingsSchema", () => IpcSchema(IpcProfileFields), "[]", anyThread: true);
-        ipcGates.AddList("Gpose.Presets", () => (mainConfig.DpsPresets ?? new List<DpsPreset>()).Select(p => p.Name).ToList(), anyThread: true);
+        ipcGates.AddList("Gpose.Presets", () => dpsPresets.All.Select(p => p.Name).ToList(), anyThread: true);
 
         ipcGates.AddList("Gpose.Links", IpcLinks);
         ipcGates.Add<int, int, int, int, int>("Gpose.Link.Add", IpcLinkAdd, IpcInvalid);
@@ -46,24 +46,15 @@ public sealed partial class Plugin {
 
         ipcGates.Add<string, bool>("Gpose.Preset.Load", name => {
             // (GPose's settings kept apart from yours by now: a preset loaded there is GPose's only)
-            if(!IpcGposeReady || !actorSettings.HasSnapshot || IpcPreset(name) is not (var at and >= 0) || mainConfig.DpsPresets?[at] is not { } preset) return false;
-            // (into yours - not whoever's settings the window happens to show)
-            DpsPresetLoad(preset, mainConfig);
-            dpsPresetPicked = at;
-            dpsPresetName = preset.Name;
-            return true;
+            return IpcGposeReady && actorSettings.HasSnapshot && dpsPresets.Apply(name);
         }, false);
         ipcGates.Add<string, bool>("Gpose.Preset.Save", name => {
             var trimmed = name?.Trim() ?? string.Empty;
             if(!IpcGposeReady || trimmed.Length is 0 or > 64) return false;
-            DpsPresetSaveAs(trimmed, mainConfig);
+            dpsPresets.Save(trimmed, mainConfig);
             return true;
         }, false);
-        ipcGates.Add<string, bool>("Gpose.Preset.Delete", name => {
-            if(!IpcGposeReady || IpcPreset(name) is not (var at and >= 0)) return false;
-            DpsPresetRemove(at);
-            return true;
-        }, false);
+        ipcGates.Add<string, bool>("Gpose.Preset.Delete", name => IpcGposeReady && dpsPresets.Remove(name), false);
 
         ipcGates.AddAction<bool>("Gpose.ExternalTiming", on => { externalTiming = on; animationSync.ReleaseTimedByIpc(); });
         ipcChanged = IpcGates.Event("Gpose.Changed");
@@ -85,8 +76,6 @@ public sealed partial class Plugin {
 
     /// <summary>The ways an action can be done, picked as it's added (none: only the one).</summary>
     internal static string[] IpcKinds(int type) => type switch { 2 => CarryData.CarryOrderNames, 3 => HoldPoses.SceneHoldNames, 4 => IpcLeashLooks, _ => Array.Empty<string>() };
-
-    private int IpcPreset(string? name) => name == null || mainConfig.DpsPresets == null ? -1 : mainConfig.DpsPresets.FindIndex(p => p.Name == name.Trim());
 
     // ---------------------------------------------------------------- the links
 
@@ -410,7 +399,7 @@ public sealed partial class Plugin {
         }
         Of(mainConfig);
         foreach(var (actor, own) in actorSettings.Profiles) { hash.Add(actor); Of(own); }
-        foreach(var preset in mainConfig.DpsPresets ?? new List<DpsPreset>()) { hash.Add(preset.Name); hash.Add(preset.Settings); hash.Add(preset.Pairs.Count); }
+        foreach(var preset in dpsPresets.All) { hash.Add(preset.Name); hash.Add(preset.Settings); hash.Add(preset.Pairs.Count); }
         return hash.ToHashCode();
     }
 }

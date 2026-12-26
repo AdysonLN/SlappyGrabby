@@ -35,6 +35,20 @@ internal static class GposeActions {
 internal static class DpsSpots {
     internal static readonly string[] DpsNames = { "pussy", "butthole", "mouth", "left hand", "right hand", "breasts" };
     internal const int DpsLeftHand = DpsLink.LeftHand, DpsRightHand = DpsLink.RightHand;
+
+    internal static DpsHole CopyHole(DpsHole h) => new() {
+        Set = h.Set, At = h.At, Way = h.Way, InOut = h.InOut, Tilt = h.Tilt, Turn = h.Turn, StartBy = h.StartBy,
+        MidAlong = h.MidAlong, Mid = h.Mid, Inside = h.Inside,
+    };
+
+    /// <summary>One of these settings' spots - as it comes until set up.</summary>
+    internal static DpsHole HoleIn(Settings s, int which) {
+        if(DpsLink.Hand(which)) return DpsHandSpot;
+        if(which == DpsTits) return DpsTitsSpot;
+        if(s.DpsHoles == null || s.DpsHoles.Length != 3) s.DpsHoles = new DpsHole[3];
+        if(s.DpsHoles[which] is not { Set: true }) s.DpsHoles[which] = DpsDefault(which);
+        return s.DpsHoles[which];
+    }
 }
 
 /// <summary>A pair's side of it, as they tell it.</summary>
@@ -61,6 +75,13 @@ internal sealed class PosedDps(HoleSpots holeSpots, ActorSettings settings, Scen
     private readonly List<(nint Giver, nint Receiver, int Hole)> dpsPose = new();
     internal IReadOnlyList<(nint Giver, nint Receiver, int Hole)> All => dpsPose;
     internal void Clear() => dpsPose.Clear();
+    internal void ClearWithKinds() { Clear(); dpsPoseKinds.Clear(); }
+    internal int KindOf((nint Giver, nint Receiver, int Hole) link) => dpsPoseKinds.GetValueOrDefault(link);
+    internal void AddFromPreset(nint giver, nint receiver, int spot, int kind) {
+        Add(giver, receiver, spot);
+        if(kind is 1 or 2 && Contains((giver, receiver, spot))) dpsPoseKinds[(giver, receiver, spot)] = kind;
+    }
+
     internal void RemoveAt(int index) => dpsPose.RemoveAt(index);
     internal bool Contains((nint Giver, nint Receiver, int Hole) link) => dpsPose.Contains(link);
     internal bool Remove((nint Giver, nint Receiver, int Hole) link) => dpsPose.Remove(link);
@@ -779,9 +800,8 @@ internal sealed class DpsCommands(ActorSettings settings, DpsSession dps, PosedD
 
 internal sealed class DpsFrame(Scene scene, ActorSettings settings, DpsSession dps, PosedDps posedDps, Consents consents, DpsPick dpsPick,
     DpsBender dpsBender, OpenMouths openMouths, DpsRecording dpsRecording, Shafts shafts, Dictionary<string, RemotePlayer> remotes,
-    DpsSession.People people, DpsSession.BodyOf body, Func<bool> noFollowHere, DpsFrame.Others others) {
-    internal sealed record Others(Action TitsLeadsFind, Action<DpsLinks> BeforeGpose, Action<nint> WindowFollow,
-        Action LiveAsks, Func<nint> HoleActor);
+    DpsSession.People people, DpsSession.BodyOf body, DpsWindow window, DpsProfiles profiles, Func<bool> noFollowHere, DpsFrame.Others others) {
+    internal sealed record Others(Action TitsLeadsFind, Action<DpsLinks> BeforeGpose, Action LiveAsks);
     private Settings config => settings.Yours();
 
     internal void UpdateDps() {
@@ -805,7 +825,7 @@ internal sealed class DpsFrame(Scene scene, ActorSettings settings, DpsSession d
         dps.Publish(active, analNow, fingerNow);
         others.TitsLeadsFind();
         if(!Client.IsGPosing) others.BeforeGpose(scene.Dps);   // (what's going, should GPose come next - GposeScene.cs)
-        others.WindowFollow(self.Address);
+        window.Follow(self.Address);
         foreach(var (shaft, on, which, _) in active) { dpsBender.Learn(shaft); if(which == 2) openMouths.MeasureRoom(on); }
         dpsRecording.Tick();
         shafts.SoftLogTick();
@@ -817,7 +837,7 @@ internal sealed class DpsFrame(Scene scene, ActorSettings settings, DpsSession d
         if(asking.Length > 0) DrawDpsPrompt(asking, askingHole, askingBottom);
         others.LiveAsks();
         var show = dpsPick.TakeMarkers(small);
-        if(show != 0) dpsPick.DrawDpsMarkers(settings.SceneMode ? others.HoleActor() : self.Address, show, settings.SceneMode ? settings.Editing : config);
+        if(show != 0) dpsPick.DrawDpsMarkers(settings.SceneMode ? profiles.HoleActor : self.Address, show, settings.SceneMode ? settings.Editing : config);
     }
 
     private void DrawDpsPrompt(string uid, int dpsAskingHole, bool dpsAskingBottom) {

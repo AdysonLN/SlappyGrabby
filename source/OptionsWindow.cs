@@ -243,7 +243,8 @@ public sealed partial class Plugin {
         }
 
         private static float Scale => UiScale;
-        internal bool collapseSpots = true;
+        private bool collapseSpots = true;
+        internal void CollapseSpots() => collapseSpots = true;
         public override void OnOpen() {
             told = SupportSettings.Of(plugin.mainConfig);
             collapseSpots = true;
@@ -399,7 +400,7 @@ public sealed partial class Plugin {
                 }
             }
             GroupHeading("Presets", Page.DPS);
-            changed |= plugin.DpsPresetsBar(Scale,(available - gap - PresetSaveWidth) / Scale);
+            changed |= plugin.dpsPresets.Draw(Scale, (available - gap - PresetSaveWidth) / Scale);
             DpsPose();
             return changed;
         }
@@ -889,7 +890,7 @@ public sealed partial class Plugin {
             // (which one you wear - read off your body, looked at again now: only its opening shown)
             // (an actor's settings shown: its body's, not yours)
             var theirs = plugin.EditingAnActor;
-            var whose = theirs ? plugin.HoleActor : SelfActor()?.Address ?? 0;
+            var whose = theirs ? plugin.dpsProfiles.HoleActor : SelfActor()?.Address ?? 0;
             var mode = whose != 0 ? plugin.penisModes.PenisModeOf(whose) : PenisNone;
             if(whose != 0) RequestSkin(whose);
             ImGui.TextUnformatted(theirs
@@ -962,7 +963,7 @@ public sealed partial class Plugin {
             var tipSet = mode == PenisFlaccid ? config.PenisTipSetF : config.PenisTipSet;
             // (an actor's settings shown: picked on the actor, into its own)
             if(ImGui.Button(plugin.shaftTipPick.Picking ? (theirs ? "Click the tip on the actor...##picktip" : "Click the tip on your character...##picktip") : tipSet ? "Pick the tip again##picktip" : "Pick the tip##picktip")) {
-                plugin.shaftTipPick.Toggle(theirs ? plugin.HoleActor : 0);
+                plugin.shaftTipPick.Toggle(theirs ? plugin.dpsProfiles.HoleActor : 0);
             }
             if(ImGui.IsItemHovered()) PluginTip.Show(null, "Select the tip to set the drip origin (blue dot).", (theirs ? "Pick on actor" : "Pick on your character", "LMB"));
             ImGui.SameLine();
@@ -1065,7 +1066,7 @@ public sealed partial class Plugin {
         /// canal, or in its mouth: it's moved from there (MeasuredSpots) - so what the slider doesn't move stays where it is.</summary>
         private bool SpotSlider(string label, ref float value, float least, float most, string format, DpsHole hole, int which) {
             var moved = ImGui.SliderFloat(label, ref value, least, most, format);
-            if(ImGui.IsItemActivated()) spotHeld = (plugin.measuredSpots.At(plugin.HoleActor, which, hole), plugin.measuredSpots.Inner(plugin.HoleActor, which, hole));
+            if(ImGui.IsItemActivated()) spotHeld = (plugin.measuredSpots.At(plugin.dpsProfiles.HoleActor, which, hole), plugin.measuredSpots.Inner(plugin.dpsProfiles.HoleActor, which, hole));
             return moved;
         }
 
@@ -1106,7 +1107,7 @@ public sealed partial class Plugin {
                 ImGui.Indent();
                 var picking = plugin.dpsPick.Picking(i);
                 if(ImGui.Button(picking ? $"Click it on you... (Esc)###dpsset{i}" : $"Click where it is###dpsset{i}", new Vector2(190 * Scale, 0)))
-                    plugin.dpsPick.Toggle(i, plugin.HoleActor, config);
+                    plugin.dpsPick.Toggle(i, plugin.dpsProfiles.HoleActor, config);
                 if(ImGui.IsItemHovered()) PluginTip.Show(null, $"Set the starting position of {DpsNames[i]}.", (Client.IsGPosing || plugin.EditingAnActor ? "Pick on actor" : "Pick on your character", "LMB"));
                 ImGui.SameLine();
                 if(ImGui.Button($"Clear##dpsclear{i}")) { config.DpsHoles![i] = DpsDefault(i); hole = config.DpsHoles[i]; changed = true; }
@@ -1131,7 +1132,7 @@ public sealed partial class Plugin {
                 ImGui.SetNextItemWidth(width);
                 var along = hole.MidAlong * 100;
                 if(SpotSlider($"How far to the end##dpsmid{i}", ref along, 5f, 95f, "%.0f%%", hole, i)) { hole.Mid = spotHeld.Inner.Mid; hole.MidAlong = along / 100; changed = true; }
-                var (off, by) = plugin.measuredSpots.Inner(plugin.HoleActor, i, hole);
+                var (off, by) = plugin.measuredSpots.Inner(plugin.dpsProfiles.HoleActor, i, hole);
                 off *= 100; by *= 100;
                 ImGui.SetNextItemWidth(width);
                 if(SpotSlider($"Left / right##dpsmid{i}", ref off.X, -15f, 15f, "%.1f cm", hole, i)) { hole.Mid = spotHeld.Inner.Mid with { X = off.X / 100 }; changed = true; }
