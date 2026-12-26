@@ -52,7 +52,7 @@ internal sealed class HandPoint {
     }
 }
 
-internal sealed partial class SkinCloud {
+internal sealed partial class SkinCloud : KeptSkin {
     public readonly DroolSurface Lip = new(), Tongue = new();
     public readonly List<string> BoneNames = new();
     public readonly Dictionary<string, (Vector3 At, Quaternion Turn, Vector3 Scale)> Rest = new();   // every skeleton bone
@@ -85,16 +85,12 @@ internal sealed partial class SkinCloud {
     public readonly GhostHandMesh[][] GhostHand = { Array.Empty<GhostHandMesh>(), Array.Empty<GhostHandMesh>() };
     public readonly GhostHandMesh[][] GhostElbow = { Array.Empty<GhostHandMesh>(), Array.Empty<GhostHandMesh>() };   // (ElbowHandle.cs)
     public readonly GhostHandMesh[][] GhostFoot = { Array.Empty<GhostHandMesh>(), Array.Empty<GhostHandMesh>() }, GhostKnee = { Array.Empty<GhostHandMesh>(), Array.Empty<GhostHandMesh>() };   // (LegHandle.cs)
-    public bool IncludeGhostHand;
     public string Note = string.Empty;
-    public volatile bool Done;
     public bool EveShaft;                     // (Eve's erect penis is worn - PenisSoftEve.cs)
     public bool BulgeBone;                    // (its belly can bulge by its own bone - BellyBone.cs)
     public bool HasTail;                      // (some of it follows the tail's bones - a tail drawn: set as it's read)
     public ShaftFit? Fit;                     // (Eve's: the parts under her shaft, its thickness - PenisSoftEve.cs)
     public TailFit? TailFit;                  // (its tail's middle and thickness along its bones - made when first held: TailFit.cs)
-    public string Signature = string.Empty;   // race + model files it was read from (changes: read again)
-    public long CheckedAt;                    // when that was last compared (ms)
     public float[] ChainLength = Array.Empty<float>();   // penis chains' rest lengths
     public bool[]? GenitalBone;               // (per bone: a penis's - erect or flaccid - or a testicle's: cum slides off them)
     public Dictionary<string, int>? Slots;    // (the bone update's: each of BoneNames' place in it - made when first asked for: ShotHits.cs)

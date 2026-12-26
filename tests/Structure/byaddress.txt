@@ -127,6 +127,10 @@ ours for good: a body is another's after, and that's said when it's let go of (P
 asked again each frame whether it's still them, drawn by the same model:
   MeasuredBodies.measured
 
+kept on for a while by who they are, not by where: the skins' keeper has the say over how long, and tells whoever made something from one (source/SkinKeeper.cs, told of who's gone in Plugin.cs):
+  SkinKeeper.there
+  SkinKeeper.upgrades
+
 what they shot is still on its way, or lies there, once they've gone:
   Plugin.foreignShooters
 

@@ -82,7 +82,7 @@ internal static unsafe partial class SkinLibrary {
         if(now - surfaceDropAt < 1000) return;
         surfaceDropAt = now;
         var self = SelfActor()?.Address ?? 0;
-        foreach(var (who, other) in skins) {
+        foreach(var (who, other) in skins.All) {
             if(who == self || other.Surface == null || now - other.SurfaceUsedAt < SurfaceIdle) continue;
             DropSurface(other, "surface: dropped (not asked for in two minutes)");
         }
@@ -96,7 +96,7 @@ internal static unsafe partial class SkinLibrary {
             while(true) {
                 var others = 0;
                 SkinCloud? oldest = null;
-                foreach(var (who, other) in skins) {
+                foreach(var (who, other) in skins.All) {
                     if(who == self || other.Surface == null) continue;
                     others++;
                     if(now - other.SurfaceUsedAt < 1000) continue;

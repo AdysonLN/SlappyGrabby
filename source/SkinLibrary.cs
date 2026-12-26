@@ -22,38 +22,48 @@ internal static unsafe partial class SkinLibrary {
     /// <summary>That one's skin has been let go of: what was made from it goes too, it would keep it.</summary>
     internal static event Action<nint>? SkinDropped;
 
-    internal static void SkinLetGo(nint who) => SkinDropped?.Invoke(who);
-
-    internal static readonly ConcurrentDictionary<nint, SkinCloud> skins = ByAddress.Shared<SkinCloud>();
+    private const float SkinKeptWithin = 15f;      // (nobody's asked for it in a while: let go of, once they're further from the camera than this)
+    private static readonly SkinKeeper<SkinCloud> skins = new(new() {
+        Now = () => Environment.TickCount64, Ident = IdentAt, Worn = Signature, Near = who => Presence.Has(who) && !FarAway(who, SkinKeptWithin),
+        Read = BeginReading, Changed = SayWornChanged, Dropped = who => SkinDropped?.Invoke(who),
+    });
     internal static int skinReads;   // (every reading of anyone's skin, counted - SkinCloud.Read)
 
     /// <summary>That one's skin as it was read. Null: none, or not through yet. (Any thread. Asked for with RequestSkin.)</summary>
-    internal static SkinCloud? Skin(nint actor) => skins.TryGetValue(actor, out var cloud) && cloud.Done ? cloud : null;
+    internal static SkinCloud? Skin(nint actor) => skins.Of(actor);
 
     /// <summary>Whether that one's skin is being read right now: there's none till it's through.</summary>
-    internal static bool SkinBeingRead(nint actor) => skins.TryGetValue(actor, out var cloud) && !cloud.Done;
+    internal static bool SkinBeingRead(nint actor) => skins.BeingRead(actor);
 
     internal static int SkinCount => skins.Count;
 
-    private const long SkinKeptMs = 120_000;       // (nobody's asked for it this long: every hold, every look of the mouse asks...)
-    private const float SkinKeptWithin = 15f;      // (...and they're gone, or further from the camera than this)
-    internal static long skinsTidiedAt;
-
     /// <summary>Skins let go of, of those who've gone or are far off: some MB each. Wanted again, they're read again.</summary>
-    internal static void TidySkins() {
-        var now = Environment.TickCount64;
-        if(now - skinsTidiedAt is >= 0 and < 5000) return;
-        skinsTidiedAt = now;
-        foreach(var (who, cloud) in skins) {
-            if(!cloud.Done || now - cloud.CheckedAt < SkinKeptMs || Presence.Has(who) && !FarAway(who, SkinKeptWithin)) continue;
-            if(!skins.TryRemove(new KeyValuePair<nint, SkinCloud>(who, cloud))) continue;
-            skinUpgrades.Remove(who);
-            SkinLetGo(who);
-        }
+    internal static void TidySkins() => skins.Tidy();
+
+    /// <summary>They've gone.</summary>
+    internal static void SkinGone(nint who) => skins.Gone(who);
+
+    /// <summary>Everybody's left behind. (Another zone: whoever is still there keeps theirs. Not while nobody counts as gone yet.)</summary>
+    internal static void SkinsLeft(LeftWhy why) {
+        if(why == LeftWhy.LoggedOut) skins.Clear();
+        else if(why == LeftWhy.Zone && Presence.Acts) skins.Forget(who => !Presence.Has(who));
     }
 
-    internal static void ForgetSkins() { skins.Clear(); skinUpgrades.Clear(); tailKnown.Clear(); }
+    /// <summary>A copy of ours, taken away: somebody else is at its address next.</summary>
+    internal static void ForgetSkin(nint who) { skins.Forget(one => one == who); tailKnown.TryRemove(who, out _); }
 
+    internal static void ForgetSkins() { skins.Clear(); tailKnown.Clear(); }
+
+    /// <summary>Who's at an address, to know them by at another: a player by their hash, the others by the number the game has for them. Empty: neither.</summary>
+    private static string IdentAt(nint who) => Presence.At(who) switch {
+        Dalamud.Game.ClientState.Objects.SubKinds.IPlayerCharacter pc => Presence.IdentOf(pc).Ident,
+        { } other when !Occupants.NoId(other.EntityId) => $"{other.EntityId:x}",
+        _ => string.Empty,
+    };
+
+    private static void SayWornChanged(nint actor, SkinCloud old, string worn) {
+        if(LoggingOn && actor == (SelfActor()?.Address ?? 0)) Log.Trace("skin", $"yours read again - what's worn changed:\n  was {old.Signature}\n  now {worn}");
+    }
     /// <summary>The race the character is drawn as (its skeleton: 1801 = Viera woman...) - what the game reshapes models
     /// to. From the drawn body itself, not the character's settings (those can say another race: Glamourer, Mare...).</summary>
     internal static unsafe ushort DrawnRace(nint actor, out string from) {
@@ -94,41 +104,11 @@ internal static unsafe partial class SkinLibrary {
         return files;
     }
 
-    /// <summary>Starts reading a character's skin (once): the skeleton's rest pose here, the models in the background.</summary>
-    internal static readonly Dictionary<nint, (SkinCloud Old, SkinCloud New)> skinUpgrades = ByAddress.Map<(SkinCloud Old, SkinCloud New)>();
-    internal static unsafe void RequestSkin(nint actor, bool ghostHand = false) {
-        string? signature = null;
-        var beside = false;
-        var now = Environment.TickCount64;
-        if(skins.TryGetValue(actor, out var old)) {
-            if(!old.Done) return;
-            if(skinUpgrades.TryGetValue(actor, out var coming)) {
-                if(!ReferenceEquals(coming.Old, old)) skinUpgrades.Remove(actor);
-                else if(coming.New.Done) {
-                    skinUpgrades.Remove(actor);
-                    skins.TryUpdate(actor, coming.New, old);
-                    return;
-                } else ghostHand = false;   // (on its way)
-            }
-            var upgrade = ghostHand && !old.IncludeGhostHand;
-            // check for outfit changes twice a second; load hand faces on the first preview
-            if(!upgrade && now - old.CheckedAt < 500) return;
-            old.CheckedAt = now;
-            signature = Signature(actor);
-            if(!upgrade && signature == old.Signature) return;
-            if(signature != old.Signature && LoggingOn && actor == (SelfActor()?.Address ?? 0))
-                Log.Trace("skin", $"yours read again - what's worn changed:\n  was {old.Signature}\n  now {signature}");
-            ghostHand |= old.IncludeGhostHand;
-            // (only the ghost's hand to add: read beside the one in use, and put in its place once it's done - taken away
-            // first, everything on the skin was without it meanwhile)
-            if(upgrade && signature == old.Signature) beside = true;
-            else if(!skins.TryRemove(new KeyValuePair<nint, SkinCloud>(actor, old))) return;
-        }
-        var cloud = new SkinCloud { Signature = signature ?? Signature(actor), CheckedAt = now, IncludeGhostHand = ghostHand };
-        if(beside) {
-            ByAddress.MakeRoom(skinUpgrades, 32, actor);
-            skinUpgrades[actor] = (old!, cloud);
-        } else if(!skins.TryAdd(actor, cloud)) return;
+    /// <summary>A character's skin is wanted: read once, and again when what's worn has changed.</summary>
+    internal static void RequestSkin(nint actor, bool ghostHand = false) => skins.Ask(actor, ghostHand);
+
+    /// <summary>The skeleton's rest pose here, the models in the background.</summary>
+    private static unsafe void BeginReading(nint actor, SkinCloud cloud) {
         try {
             var pose = Pose(actor, out _);
             var files = ModelFiles(actor, cloud.Masks);
@@ -152,15 +132,14 @@ internal static unsafe partial class SkinLibrary {
                 return;
             }
             var objectIndex = ((GameCharacter*)actor)->GameObject.ObjectIndex;
-            var collection = ghostHand || files.Exists(Path.IsPathRooted) ? CollectionOf(objectIndex) : null;
-            Background.Run("skin", _ => ReadSkin(actor, objectIndex, collection, cloud, files, ghostHand));
+            var collection = cloud.IncludeGhostHand || files.Exists(Path.IsPathRooted) ? CollectionOf(objectIndex) : null;
+            Background.Run("skin", _ => ReadSkin(actor, objectIndex, collection, cloud, files, cloud.IncludeGhostHand));
         } catch(Exception ex) {
             Log.Warning(ex, "Couldn't start reading the skin.");
             cloud.Note = "Couldn't start reading the skin.";
             cloud.Done = true;
         }
     }
-
     /// <summary>What a character is drawn with: race + model files (the models change with outfits, race, mods).</summary>
     internal static unsafe string Signature(nint actor) {
         try {

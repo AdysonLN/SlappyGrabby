@@ -1568,8 +1568,7 @@ public sealed partial class Plugin {
         }
         led.Remove(c.Clone);
         handBodies.Remove(c.Clone);
-        skins.TryRemove(c.Clone, out _);
-        tailKnown.TryRemove(c.Clone, out _);
+        ForgetSkin(c.Clone);
         Unfollow(c.Clone);
         ownObjects.LetGo(c.Own);
         if(c.Pair && originalAlive && c.Swapped) { ShowReal(c); NamePlates.RequestRedraw(); }
