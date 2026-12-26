@@ -303,7 +303,7 @@ public sealed partial class Plugin {
                 dpsPropDeep = MathF.Max(0f, (length - far) * weight);
                 JiggleNote(prop, self.Address, into, far, length, weight, toEntry, entry, Vector3.Distance(entry, midAt) + Vector3.Distance(midAt, insideAt));
                 if(into == 2) openMouths.Note(self.Address, length - far, weight);
-                else HoleNote(self.Address, into, length - far, weight, 1f);
+                else openHoles.Note(self.Address, into, length - far, weight, 1f);
                 var from = points[0];
                 var line = new[] { from, entry, midAt, insideAt };
                 Vector3 Path(float s) => DpsPath(line, length * 0.22f, s);

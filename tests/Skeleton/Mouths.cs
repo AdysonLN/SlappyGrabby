@@ -29,11 +29,11 @@ internal static unsafe partial class Program {
         internal static void Drawn() => Call("RecordFacesDrawn");
         internal static Vector3? Middle(nint on) { object?[] args = [on, null]; return (bool)h.Get("openMouths")!.GetType().GetMethod("Middle", Headless.Any)!.Invoke(h.Get("openMouths"), args)! ? (Vector3)args[1]! : null; }
         internal static float Room(nint on) => (float)Call("openMouths.RoomNow", on)!;
-        internal static void Hole(nint on, int which, float inside, float girth = 1f) => Call("HoleNote", on, which, inside, 1f, girth);
-        internal static void Clit(nint on, Vector3 by) => Call("ClitNote", on, by);
-        internal static void Holes() { Call("ApplyHoles"); Call("ApplyClits"); }
-        internal static object? HoleOf(nint on, int which) => ((IDictionary)h.Get("holeStates")!)[(on, which)];
-        internal static void Came(nint from) => h.Get("holeCameIn")!.GetType().GetMethod("Enqueue")!.Invoke(h.Get("holeCameIn"), [from]);
+        internal static void Hole(nint on, int which, float inside, float girth = 1f) => Call("openHoles.Note", on, which, inside, 1f, girth);
+        internal static void Clit(nint on, Vector3 by) => Call("openHoles.LickClit", on, by);
+        internal static void Holes() { Call("openHoles.Apply"); Call("openHoles.ApplyClits"); }
+        internal static object? HoleOf(nint on, int which) => ((IDictionary)h.Get("openHoles.states")!)[(on, which)];
+        internal static void Came(nint from) => Call("openHoles.CameIn", from);
     }
 
     /// <summary>A face the shape was made on, but bigger, turned, put elsewhere, or with its left and right swapped.</summary>
@@ -61,7 +61,7 @@ internal static unsafe partial class Program {
 
     private static Bone[] Hips() {
         var bones = new List<Bone> { new("j_kosi", -1, new(0, 1, 0), Round(20)), new("j_kubi", -1, new(0, 1.4f, 0), Round(80)), new("j_kao", 1, new(0, 1.5f, .02f), Round(80)) };
-        foreach(ITuple mark in (IEnumerable)h.Get("HoleMarks")!) bones.Add(new((string)mark[0]!, 0, (Vector3)mark[1]! * 1.1f, Round(bones.Count * 5)));
+        foreach(ITuple mark in (IEnumerable)h.Get("openHoles.HoleMarks")!) bones.Add(new((string)mark[0]!, 0, (Vector3)mark[1]! * 1.1f, Round(bones.Count * 5)));
         foreach(var name in new[] { "iv_inshin_l", "iv_koumon_r", "iv_kuritto" }) { var on = bones.FindIndex(b => b.Name == name); bones.Add(new(name + "_end", on, bones[on].At + new Vector3(.004f, .002f, 0), Round(33))); }
         return bones.ToArray();
     }

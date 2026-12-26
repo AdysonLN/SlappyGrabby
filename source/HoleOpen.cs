@@ -10,7 +10,7 @@ namespace GrabbySlappy;
 // DPS into the butthole or the pussy: it opens round the shaft - as hand-made shapes of each have it (open part of the
 // way round a usual one, all the way round a thick one), its bones moved and grown against the hip bone, eased in as
 // it goes in and out again once it's out. The one receiving's own settings decide (DPS settings: Butthole, Pussy).
-public sealed partial class Plugin {
+internal sealed class OpenHoles(WhoseSettings whose, Scene scene, HoleFits fits) {
     // (the hip bone's children where they rest - against it, in its own directions as the shapes were made)
     private static readonly (string Bone, Vector3 At)[] HoleMarks = {
         ("j_asi_a_l", new(-0.00000f, 0.10529f, -0.08023f)),
@@ -40,7 +40,7 @@ public sealed partial class Plugin {
         ("iv_kuritto", new(-0.01537f, -0.00697f, 0.00258f), 1.2281f, new(-0.00602f, -0.00865f, -0.00109f), 1.2281f),
     };
 
-    internal sealed class HoleState {
+    private sealed class HoleState {
         public float Want, Open;     // (how open it wants to be as of the last bend - and as it is, eased)
         public float Inside;         // (how far in, as of the last bend - m)
         public float Girth = 1f;     // (how thick it is, against a usual one)
@@ -54,19 +54,20 @@ public sealed partial class Plugin {
     private const float GapeAfterUse = 120f;    // (s used: it stays open a while after)
     private const float GapeFlutter = 8f;       // (s: open, clenching now and then - then it closes, slowly)
     // (someone came - inside whatever they're in: it stays open after)
-    private readonly System.Collections.Concurrent.ConcurrentQueue<nint> holeCameIn = new();
-    private readonly System.Collections.Concurrent.ConcurrentQueue<(nint, int)> holeGapeTest = new();
+    private readonly System.Collections.Concurrent.ConcurrentQueue<nint> cameIn = new();
+    internal void CameIn(nint from) => cameIn.Enqueue(from);
+    private readonly System.Collections.Concurrent.ConcurrentQueue<(nint, int)> gapeTest = new();
 
     /// <summary>/slappy test gape: your pussy (0) or butthole (1) left open as after being used.</summary>
-    internal void HoleGapeTest(int which) { if(SelfActor() is { } me) holeGapeTest.Enqueue((me.Address, which)); }
-    private readonly Dictionary<(nint Actor, int Which), HoleState> holeStates = ByAddress.Map<(nint Actor, int Which), HoleState>(k => k.Actor);
+    internal void GapeTest(int which) { if(SelfActor() is { } me) gapeTest.Enqueue((me.Address, which)); }
+    private readonly Dictionary<(nint Actor, int Which), HoleState> states = ByAddress.Map<(nint Actor, int Which), HoleState>(k => k.Actor);
 
     /// <summary>(From the shaft's bend) how far into a pussy (0) or butthole (1) it is now.</summary>
-    private void HoleNote(nint on, int which, float inside, float weight, float girth) {
+    internal void Note(nint on, int which, float inside, float weight, float girth) {
         if(which is not (0 or 1) || !float.IsFinite(inside)) return;
-        if(!holeStates.TryGetValue((on, which), out var h)) {
-            ByAddress.MakeRoom(holeStates, 128, (on, which));
-            holeStates[(on, which)] = h = new HoleState();
+        if(!states.TryGetValue((on, which), out var h)) {
+            ByAddress.MakeRoom(states, 128, (on, which));
+            states[(on, which)] = h = new HoleState();
         }
         // (open as soon as it's in - all the way a little way in)
         h.Want = Math.Clamp(MathF.Max(inside, 0f) / 0.02f, 0f, 1f) * Math.Clamp(weight, 0f, 1f);
@@ -75,23 +76,33 @@ public sealed partial class Plugin {
         h.Seen = clock.Elapsed.TotalSeconds;
     }
 
-    private (bool On, float Strength) HoleSettingsOf(nint actor, int which) {
-        if(MineFor(actor)) return which == 0 ? (config.PussyOpens, config.PussyStrength) : (config.ButtholeOpens, config.ButtholeStrength);
-        if(StyleFor(actor)?.Holes is { } theirs) return which == 0 ? (theirs.PussyOn, theirs.Pussy) : (theirs.ButtOn, theirs.Butt);
-        if(PairSentNone(actor)) return (false, 0f);
-        return which == 0 ? (config.PussyOpens, config.PussyStrength) : (config.ButtholeOpens, config.ButtholeStrength);
+    /// <summary>How far in something is, or was last (m). Null: nothing's been in it lately.</summary>
+    internal float? Inside(nint on, int which) => states.TryGetValue((on, which), out var h) ? h.Inside : null;
+
+    /// <summary>Something's in it now.</summary>
+    internal bool InUse(nint on, int which) => states.TryGetValue((on, which), out var h) && InUse(h) && h.Want > 0.05f;
+    private static bool InUse(HoleState h) => clock.Elapsed.TotalSeconds - h.Seen < 0.2;
+
+    /// <summary>Each that's in use now, and how far in it is (m).</summary>
+    internal IEnumerable<(nint On, float Inside)> AllInUse() => states.Where(s => InUse(s.Value)).Select(s => (s.Key.Actor, s.Value.Inside));
+
+    private (bool On, float Strength) SettingsOf(nint actor, int which) {
+        if(whose.Mine(actor)) return Yours();
+        if(whose.Style(actor)?.Holes is { } theirs) return which == 0 ? (theirs.PussyOn, theirs.Pussy) : (theirs.ButtOn, theirs.Butt);
+        return whose.SentNone(actor) ? (false, 0f) : Yours();
+        (bool, float) Yours() => whose.Yours() is var set && which == 0 ? (set.PussyOpens, set.PussyStrength) : (set.ButtholeOpens, set.ButtholeStrength);
     }
 
     /// <summary>Whether that hole of theirs stays open a while after (their own setting).</summary>
-    private bool HoleGapesOf(nint actor, int which) {
-        if(MineFor(actor)) return which == 0 ? config.PussyGapes : config.ButtholeGapes;
-        if(StyleFor(actor)?.Gapes is { } theirs) return which == 0 ? theirs.Pussy : theirs.Butt;
-        if(PairSentNone(actor)) return false;
-        return which == 0 ? config.PussyGapes : config.ButtholeGapes;
+    private bool GapesOf(nint actor, int which) {
+        if(whose.Mine(actor)) return Yours();
+        if(whose.Style(actor)?.Gapes is { } theirs) return which == 0 ? theirs.Pussy : theirs.Butt;
+        return !whose.SentNone(actor) && Yours();
+        bool Yours() => which == 0 ? whose.Yours().PussyGapes : whose.Yours().ButtholeGapes;
     }
 
     /// <summary>How open it's left, t s after it came out: open (clenching now and then), then closing slowly.</summary>
-    internal static float GapeOpen(HoleState h, float t) {
+    private static float GapeOpen(HoleState h, float t) {
         if(t < 0f) return 0f;
         if(t < GapeFlutter) {
             // (clenches: a few, uneven, fading - each one a quick squeeze and let go)
@@ -104,17 +115,17 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(Render, after the shafts are bent.) Each one with something in it - or just out - opened.</summary>
-    private unsafe void ApplyHoles() {
-        if(holeStates.Count == 0) return;
+    internal void Apply() {
+        if(states.Count == 0) return;
         var dt = Math.Clamp(lastDt, 0.001f, 0.1f);
         var now = clock.Elapsed.TotalSeconds;
         List<(nint, int)>? gone = null;
         // (someone came: the hole they're in now is filled - it'll stay open after)
         // (/slappy test gape: yours left open as if it was just used - came in, pulled out)
-        while(holeGapeTest.TryDequeue(out var test)) {
-            if(!holeStates.TryGetValue(test, out var t)) {
-                ByAddress.MakeRoom(holeStates, 128, test);
-                holeStates[test] = t = new HoleState();
+        while(gapeTest.TryDequeue(out var test)) {
+            if(!states.TryGetValue(test, out var t)) {
+                ByAddress.MakeRoom(states, 128, test);
+                states[test] = t = new HoleState();
             }
             t.WasIn = false; t.Want = 0f; t.Seen = now - 1;
             t.Open = MathF.Max(t.Open, 0.9f);
@@ -123,18 +134,18 @@ public sealed partial class Plugin {
             t.GapeClose = 40f + random.NextSingle() * 20f;
             t.GapeSeed = random.NextSingle() * 6.283f;
         }
-        while(holeCameIn.TryDequeue(out var came))
+        while(cameIn.TryDequeue(out var came))
             foreach(var (from, on, which, _) in scene.Dps)
-                if(from == came && which is 0 or 1 && holeStates.TryGetValue((on, which), out var filled) && now - filled.Seen < 1.0) filled.Filled = true;
-        foreach(var (key, h) in holeStates) {
-            var inUse = now - h.Seen < 0.2;
+                if(from == came && which is 0 or 1 && states.TryGetValue((on, which), out var filled) && now - filled.Seen < 1.0) filled.Filled = true;
+        foreach(var (key, h) in states) {
+            var inUse = InUse(h);
             var want = inUse ? h.Want : 0f;
             if(inUse) {
                 if(h.Want > 0.2f) { h.Used += dt; h.WasIn = true; h.GapeAt = -1; }
             } else if(h.WasIn) {
                 // (just out: used long enough, or come in - it stays open a while)
                 h.WasIn = false;
-                if((h.Filled || h.Used >= GapeAfterUse) && HoleGapesOf(key.Actor, key.Which)) {
+                if((h.Filled || h.Used >= GapeAfterUse) && GapesOf(key.Actor, key.Which)) {
                     h.GapeAt = now;
                     h.GapeSize = Math.Clamp(0.45f + 0.15f * Math.Clamp((h.Girth - 1f) / 0.8f, 0f, 1f) + (h.Filled && h.Used >= GapeAfterUse ? 0.1f : 0f), 0.4f, 0.75f);
                     h.GapeClose = 40f + random.NextSingle() * 20f;
@@ -147,23 +158,23 @@ public sealed partial class Plugin {
             var gaping = false;
             if(h.GapeAt >= 0) {
                 var g = GapeOpen(h, (float)(now - h.GapeAt));
-                if(now - h.GapeAt > GapeFlutter + h.GapeClose || !HoleGapesOf(key.Actor, key.Which)) h.GapeAt = -1;
+                if(now - h.GapeAt > GapeFlutter + h.GapeClose || !GapesOf(key.Actor, key.Which)) h.GapeAt = -1;
                 else if(g > want) { want = g; gaping = true; }
             }
             h.Open += (want - h.Open) * (1 - MathF.Exp(-dt * (want > h.Open ? 10f : gaping ? 9f : 4f)));
             if(!inUse && want <= 0f && h.Open < 0.003f) { (gone ??= new()).Add(key); continue; }
-            if(!ObjectAlive(key.Actor)) { (gone ??= new()).Add(key); continue; }
-            var (on, strength) = HoleSettingsOf(key.Actor, key.Which);
+            if(!Presence.Has(key.Actor)) { (gone ??= new()).Add(key); continue; }
+            var (on, strength) = SettingsOf(key.Actor, key.Which);
             if(!on || strength <= 0.001f || FarFromCamera(key.Actor)) continue;
             // (nothing in it any more: back to as set as it closes - not at once)
-            h.Fit = inUse ? HoleFitOf(key, h.Open) : h.Fit + (1f - h.Fit) * (1 - MathF.Exp(-dt * 4f));
-            try { HolePose(key.Actor, key.Which, SmoothStep(Math.Clamp(h.Open, 0f, 1f)) * Math.Clamp(strength, 0f, 2f) * h.Fit, Math.Clamp((h.Girth - 1.2f) / 0.8f, 0f, 1f)); }
+            h.Fit = inUse ? fits.Of(key, h.Open) : h.Fit + (1f - h.Fit) * (1 - MathF.Exp(-dt * 4f));
+            try { PoseHole(key.Actor, key.Which, SmoothStep(Math.Clamp(h.Open, 0f, 1f)) * Math.Clamp(strength, 0f, 2f) * h.Fit, Math.Clamp((h.Girth - 1.2f) / 0.8f, 0f, 1f)); }
             catch(Exception ex) { Log.Warning($"[hole] {ex}"); }
         }
-        if(gone != null) foreach(var key in gone) holeStates.Remove(key);
+        if(gone != null) foreach(var key in gone) states.Remove(key);
     }
 
-    private unsafe void HolePose(nint actor, int which, float amount, float thick) {
+    private unsafe void PoseHole(nint actor, int which, float amount, float thick) {
         if(amount < 0.002f) return;
         if(measured.TryGetValue(actor, out var m)) m.OpenedAt = Environment.TickCount64;   // (its measured spot stays as it was closed)
         var pose = Pose(actor, out _);
@@ -172,7 +183,7 @@ public sealed partial class Plugin {
         var hip = BoneIndex(body, pose, "j_kosi");
         if(hip < 0 || hip >= pose->ModelPose.Length) return;
         var rig = Skeletons.Of(pose);
-        if(!rig.HolesLooked) (rig.HoleFit, rig.HolesLooked) = (HoleFit(body, pose, hip), true);
+        if(!rig.HolesLooked) (rig.HoleFit, rig.HolesLooked) = (FitOf(body, pose, hip), true);
         if(rig.HoleFit is not { } fit) return;
         var o = fit.Turn;
         var hipNow = pose->ModelPose[hip];
@@ -191,7 +202,7 @@ public sealed partial class Plugin {
             var by = Vector3.Transform(local * hipScale, hipTurn);
             // (licked meanwhile: her clit drawn along with the lick too, on top of its opening - ApplyClits leaves it be)
             if(which == 0 && name == "iv_kuritto") {
-                if(clitNudges.TryGetValue(actor, out var nudge) && nudge.Frame == renderFrame) by += nudge.By;
+                if(clits.TryGetValue(actor, out var nudge) && nudge.Frame == renderFrame) by += nudge.By;
                 clitPosed.Add(actor);
                 if(m != null) m.ClitMoved = renderFrame;
             }
@@ -212,34 +223,34 @@ public sealed partial class Plugin {
     }
 
     // (licking: each one's clit drawn along with the lick - how far, model space, and the frame it's for: Oral.cs; and
-    // whose was moved with her pussy's opening already this frame: HolePose)
-    private readonly Dictionary<nint, (Vector3 By, int Frame)> clitNudges = ByAddress.Map<(Vector3 By, int Frame)>();
+    // whose was moved with her pussy's opening already this frame: PoseHole)
+    private readonly Dictionary<nint, (Vector3 By, int Frame)> clits = ByAddress.Map<(Vector3 By, int Frame)>();
     private readonly HashSet<nint> clitPosed = ByAddress.Set();
 
     /// <summary>(From a lick) how far her clit is drawn this frame - world, metres. Part of the lick, whatever her
     /// pussy's opening is set to (that's for something in it).</summary>
-    private void ClitNote(nint actor, Vector3 byWorld) {
+    internal void LickClit(nint actor, Vector3 byWorld) {
         if(!Root(actor, out _, out var turn, out var scale) || !(MathF.Min(scale.X, MathF.Min(scale.Y, scale.Z)) > 1e-4f)) return;
         var by = Vector3.Transform(byWorld, Quaternion.Inverse(turn)) / scale;
         if(!float.IsFinite(by.X) || !float.IsFinite(by.Y) || !float.IsFinite(by.Z)) return;
         // (licked by two at once - one easing out as another comes in: the bigger)
-        if(clitNudges.TryGetValue(actor, out var had) && had.Frame == renderFrame && had.By.LengthSquared() >= by.LengthSquared()) return;
-        ByAddress.MakeRoom(clitNudges, 16, actor);
-        clitNudges[actor] = (by, renderFrame);
+        if(clits.TryGetValue(actor, out var had) && had.Frame == renderFrame && had.By.LengthSquared() >= by.LengthSquared()) return;
+        ByAddress.MakeRoom(clits, 16, actor);
+        clits[actor] = (by, renderFrame);
     }
 
     private readonly List<nint> clitGone = new();
 
     /// <summary>(Render, after the holes.) Each one being licked: her clit drawn along with the lick - what hangs on it
     /// carried with it.</summary>
-    private unsafe void ApplyClits() {
-        if(clitNudges.Count == 0) { clitPosed.Clear(); return; }
+    internal unsafe void ApplyClits() {
+        if(clits.Count == 0) { clitPosed.Clear(); return; }
         clitGone.Clear();
-        foreach(var (actor, nudge) in clitNudges) {
+        foreach(var (actor, nudge) in clits) {
             // (no lick on it this frame - stopped at once, not eased out: put back where it was, once - a paused pose
             // isn't redrawn by the game; her pussy's opening had it this frame: that put it back itself)
             var stale = nudge.Frame != renderFrame;
-            if(!ObjectAlive(actor)) { clitGone.Add(actor); continue; }   // (gone, or there's been another zone since: nothing to put back)
+            if(!Presence.Has(actor)) { clitGone.Add(actor); continue; }   // (gone, or there's been another zone since: nothing to put back)
             if(stale) clitGone.Add(actor);
             if((!stale && FarFromCamera(actor)) || clitPosed.Contains(actor)) continue;
             try {
@@ -267,13 +278,13 @@ public sealed partial class Plugin {
                 }
             } catch(Exception ex) { Log.Warning($"[clit] {ex}"); }
         }
-        foreach(var actor in clitGone) clitNudges.Remove(actor);
+        foreach(var actor in clitGone) clits.Remove(actor);
         clitPosed.Clear();
     }
 
     /// <summary>The hip bone's directions as the shapes were made, against this skeleton's own (from where its
     /// children rest against it) - and how big it is.</summary>
-    internal static unsafe (M3 Turn, float Big)? HoleFit(Body body, hkaPose* pose, int hip) {
+    private static unsafe (M3 Turn, float Big)? FitOf(Body body, hkaPose* pose, int hip) {
         var parents = pose->Skeleton->ParentIndices;
         var reference = pose->Skeleton->ReferencePose;
         var fit = new List<(Vector3 Here, Vector3 There)>();

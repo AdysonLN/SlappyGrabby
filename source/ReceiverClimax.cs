@@ -151,7 +151,7 @@ public sealed partial class Plugin {
         // the holes: clenching on each wave, letting go between - open a little as it eases off
         var clench = sincePeak >= 0 && sincePeak < ReceiverPeak ? wave : 0f;
         var loose = 0.35f * MathF.Max(0f, 1f - clench * 2f) * tension;
-        if(loose > 0.01f) { HoleNote(me, 0, 0.02f * loose, 1f, 1.2f); HoleNote(me, 1, 0.02f * loose, 1f, 1.2f); }
+        if(loose > 0.01f) { openHoles.Note(me, 0, 0.02f * loose, 1f, 1.2f); openHoles.Note(me, 1, 0.02f * loose, 1f, 1.2f); }
     }
 
     /// <summary>The hands fingering their own body (pussy, butthole): where each is against the hips now - before the

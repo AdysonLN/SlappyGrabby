@@ -212,7 +212,7 @@ public sealed partial class Plugin {
         var far = Vector3.Distance(entry, points[0]);
         if(length > 0.01f && far > 1e-4f && float.IsFinite(far)) {
             var weight = SmoothStep(Math.Clamp((2.2f * length - far) / (0.95f * length), 0f, 1f));
-            HoleNote(actor, which, length - far, weight, 1f);
+            openHoles.Note(actor, which, length - far, weight, 1f);
             var line = new[] { points[0], entry, midAt, insideAt };
             var room = far + Vector3.Distance(midAt, entry);
             float Pushed(float s) => s <= room ? s : s + (room + (s - room) * DpsPastStop - s) * weight;
@@ -265,7 +265,7 @@ public sealed partial class Plugin {
         PlaceStandIn(prop, skeleton, at, 2f);
         if(!PutModelBone(pose, skeleton, 0, at, turn, Vector3.Zero, size)) return;
         HideToyBones(pose, skeleton, 1, at, turn);
-        HoleNote(actor, 1, 0.03f * size, 1f, 1.3f);   // (the butthole round it)
+        openHoles.Note(actor, 1, 0.03f * size, 1f, 1.3f);   // (the butthole round it)
     }
 
     // ---- the shaft ring: round the shaft where its skin is now (its weights - not its bones), as thick as it is there;

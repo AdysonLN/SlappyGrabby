@@ -547,7 +547,7 @@ public sealed partial class Plugin {
     /// <summary>How far in it is now (m) - where that's known.</summary>
     internal float? DpsInsideNow(nint from, nint on, int which) {
         if(which == 2) return openMouths.Inside(on);
-        return holeStates.TryGetValue((on, which), out var h) ? h.Inside : null;
+        return openHoles.Inside(on, which);
     }
 
     /// <summary>One going on with you ended: yours stopped - or theirs told no for a while (their game ends it).</summary>
@@ -1294,9 +1294,9 @@ public sealed partial class Plugin {
                 if(DpsLogging(from, on)) dpsLog!.Append("  mouth: shaft ").Append(LogN(radius * 200f)).Append(" cm across, room ").Append(LogN(mouthRoom * 200f)).Append(" cm, thin ").Append(LogN(thin)).Append('\n');
                 openMouths.Note(on, (length - far) * size, weight, girth * thin);
             } else {
-                HoleNote(on, which, (length - far) * size, weight, girth);
+                openHoles.Note(on, which, (length - far) * size, weight, girth);
                 // (the opening's made to fit how thick it really is - HoleFit.cs)
-                if(radius > 0f && weight > 0.5f && length - far > 0f) HoleFitNote(on, which, radius);
+                if(radius > 0f && weight > 0.5f && length - far > 0f) holeFits.Note(on, which, radius);
             }
         }
         var keptAll = new float[count];   // (its own: DpsLeftAs keeps it)

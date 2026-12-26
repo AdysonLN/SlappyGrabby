@@ -265,7 +265,7 @@ public sealed partial class Plugin {
             foreach(var (from, on, which, _) in scene.Dps)
                 if(from == actor) {
                     inUse = true;
-                    if(which == 2 || (holeStates.TryGetValue((on, which), out var h) && now - h.Seen < 0.2 && h.Want > 0.05f)) inside = true;
+                    if(which == 2 || openHoles.InUse(on, which)) inside = true;
                 }
             var direct = (touches.TryGetValue(actor, out var tt) ? tt : 0f) + (inUse ? 0.08f * dt : 0f);
             var touch = direct + (aroused.TryGetValue(actor, out var ta) ? ta : 0f);

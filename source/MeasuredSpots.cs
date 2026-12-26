@@ -4,7 +4,7 @@ using System.Numerics;
 
 namespace GrabbySlappy;
 
-// What goes by a measured body (MeasuredBodies): the spots left as they come, the plug, the tip.
+// What goes by a measured body (MeasuredBodies): the spots left as they come, the plug.
 /// <param name="on">Going by the measured body is on (the settings).</param>
 /// <param name="holeOf">Somebody's spot, by which it is: as set up by whoever has it, or as it comes.</param>
 /// <param name="world">Where a spot is now.</param>

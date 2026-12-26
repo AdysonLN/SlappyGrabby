@@ -25,7 +25,7 @@ internal sealed class Measured(nint draw, ushort index, uint entity, int rank) {
     public MouthPlace? Mouth;                                 // (its mouth's: kept likewise)
     public MeasuredRests? Rests;                              // (its points on one bone: kept likewise)
     public long OpenedAt;                       // (when we last posed an opening of it: HolePose)
-    public int ClitMoved = -10;                 // (the last frame we moved her clit: HolePose, ApplyClits)
+    public int ClitMoved = -10;                 // (the last frame we moved her clit: HoleOpen.cs)
     public Matrix4x4?[] ClitOnHip = [];         // (as Outfit's Clit: its own bones against the hip's as last drawn when we hadn't - none: not seen yet)
     public MeasuredNeeds? Needs;                // (which of its bones are kept up: there once they've been looked at)
     public Matrix4x4[] Seen = Array.Empty<Matrix4x4>();    // (as last drawn: only the ones in Needs.All are kept up)

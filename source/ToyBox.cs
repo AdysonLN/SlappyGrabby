@@ -650,7 +650,7 @@ public sealed partial class Plugin {
                     if(prop != 0) JiggleNote(prop, run.Target, run.Spot, far, length, weight, entry - points[e][first], entry,
                         Vector3.Distance(entry, midAt) + Vector3.Distance(midAt, insideAt));
                     if(run.Spot == 2) openMouths.Note(run.Target, inside, weight, girth);
-                    else HoleNote(run.Target, run.Spot, inside, weight, girth);
+                    else openHoles.Note(run.Target, run.Spot, inside, weight, girth);
                     if(weight > 0.3f && inside > 0f) toyTakenSeen[(run.Target, run.Spot)] = now;
                 }
                 // (its free end carries on from the bend - pulled back out, it springs straight)

@@ -136,9 +136,9 @@ internal static class Program {
 
         // ---- licks, climaxes, what's kept
         Case("a lick on somebody gone: forgotten", h => {
-            h.Put("clitNudges", Gone, new object[] { Vector3.UnitY, -5 }, GoneToo, new object[] { Vector3.UnitY, h.Get("renderFrame")! });
-            h.Call("ApplyClits");
-            return Count(h, "clitNudges") == 0;
+            h.Put("openHoles.clits", Gone, new object[] { Vector3.UnitY, -5 }, GoneToo, new object[] { Vector3.UnitY, h.Get("renderFrame")! });
+            h.Call("openHoles.ApplyClits");
+            return Count(h, "openHoles.clits") == 0;
         });
         Case("a climax of somebody gone: not played", h => {
             Queue(h, "otherClimaxAsked", Gone, false);

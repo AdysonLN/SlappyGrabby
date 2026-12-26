@@ -457,7 +457,7 @@ public sealed partial class Plugin {
         climaxStartCount++;
         climaxStartInside = inside;
         if(SelfActor() is { } aimer && !inside) CumAimStarted(aimer.Address);
-        if(SelfActor() is { } self) { PenisCame(self.Address); if(inside) { holeCameIn.Enqueue(self.Address); MarkGposeFilled(self.Address); } }
+        if(SelfActor() is { } self) { PenisCame(self.Address); if(inside) { openHoles.CameIn(self.Address); MarkGposeFilled(self.Address); } }
         if(!inside && !caged) tipDripAt = clock.Elapsed.TotalSeconds + ClimaxLength;   // (after: the tip drips stringy, 30 to 60 seconds)
         climaxAt = clock.Elapsed.TotalSeconds;
         climaxPulseNext = 0;
@@ -495,7 +495,7 @@ public sealed partial class Plugin {
             if(filledMe) Count(ref config.StatFilled);   // (a pair came in you - your stats)
         }
         if(inside) MarkGposeFilled(actor);   // (GPose: the actor it's in - full, to push out)
-        if(inside) holeCameIn.Enqueue(actor);   // (whoever's it's in: it stays open a while after - HoleOpen.cs)
+        if(inside) openHoles.CameIn(actor);   // (whoever's it's in: it stays open a while after - HoleOpen.cs)
         else if(CageSquirtMode(actor) == 0) RemoteTipDripAfter(actor, clock.Elapsed.TotalSeconds + ClimaxLength);   // (not inside: their tip drips after, as yours does)
         PenisCame(actor);   // (and theirs goes soft after - PenisSoft.cs)
         RequestSkin(actor);

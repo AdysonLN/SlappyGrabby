@@ -298,10 +298,10 @@ public sealed partial class Plugin {
         rec.HipUp[frame] = bone.Translation.Y;
         // (how deep: anything of theirs in someone - or in them - this frame, the deepest)
         var deepest = 0f;
-        foreach(var (k, h) in holeStates) {
-            var involved = k.Actor == who;
-            foreach(var (from, on, _, _) in scene.Dps) if(on == k.Actor && (from == who || on == who)) involved = true;
-            if(involved && clock.Elapsed.TotalSeconds - h.Seen < 0.2) deepest = MathF.Max(deepest, h.Inside);
+        foreach(var (taking, inside) in openHoles.AllInUse()) {
+            var involved = taking == who;
+            foreach(var (from, on, _, _) in scene.Dps) if(on == taking && (from == who || on == who)) involved = true;
+            if(involved) deepest = MathF.Max(deepest, inside);
         }
         rec.Depth[frame] = deepest;
         rec.Seen[frame] = true;

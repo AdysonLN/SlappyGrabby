@@ -145,7 +145,7 @@ public sealed partial class Plugin {
         // the hole: open while it pours (more the harder), closing as it runs dry
         var open = t < FloodOpenFor ? (float)(t / FloodOpenFor) : MathF.Max(flow, t - FloodOpenFor < floodLength ? 0.55f : 0f);
         if(!floodExtreme) open = MathF.Min(open, 0.2f + flow);   // (a real amount: it only parts a little)
-        if(open > 0.01f) HoleNote(me, floodHole, 0.02f * open, 1f, 1.6f);
+        if(open > 0.01f) openHoles.Note(me, floodHole, 0.02f * open, 1f, 1.6f);
         // where it comes out
         Vector3 opening = default, way = default;
         var known = (floodActor != 0 ? DpsHoleFor(me, floodHole) : MyHole(floodHole)) is { Set: true } hole && DpsHoleWorld(me, floodHole, hole, out opening, out way);

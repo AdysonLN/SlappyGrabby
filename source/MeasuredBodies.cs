@@ -370,7 +370,7 @@ internal static unsafe partial class MeasuredBodies {
 
     internal static Matrix4x4[] measuredClosed = Array.Empty<Matrix4x4>();   // (UI: MeasuredClosed's, and MeasuredClitNow's after it)
 
-    /// <summary>(UI) its bones as drawn now, but the openings' as they'd be if we hadn't opened them (HolePose) - into
+    /// <summary>(UI) its bones as drawn now, but the openings' as they'd be if we hadn't opened them (HoleOpen.cs) - into
     /// measuredClosed. False: none of them's as we left it.</summary>
     internal static unsafe bool MeasuredClosed(nint actor, Measured m) {
         var pose = Pose(actor, out _);

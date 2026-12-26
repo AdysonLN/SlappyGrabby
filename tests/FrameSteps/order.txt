@@ -76,8 +76,8 @@ Bones | hair | HairEnd
 Bones | trace: faces | () => HeadTrace("faces")
 Bones | mouth | openMouths.Apply
 Bones | throats | propFaces.Throats
-Bones | holes | ApplyHoles
-Bones | clits | ApplyClits
+Bones | holes | openHoles.Apply
+Bones | clits | openHoles.ApplyClits
 Bones | trace: mouth | () => HeadTrace("mouth")
 Bones | drip test | ApplyDripTest
 Bones | fluids | ApplyFluidTest
@@ -147,7 +147,7 @@ UiOn | oral | UpdateOral
 UiOn | tits hands | () => { UpdateTitsCleavage(); UpdateTitsHands(); UpdateTitsCome(); UpdateGrabTits(); UpdateGrabTitsEveryone(); UpdateMilkKey(); }
 UiOn | shots refused | UpdateShotRefused | () => shotRefused = new()
 UiOn | group | UpdateCumGroup
-UiOn | hole fit | UpdateHoleFits
+UiOn | hole fit | holeFits.Update
 UiOn | dps rates | UpdateRates
 UiOn | hand dps | UpdateHandDps
 UiOn | gpose settings | UpdateGposeProfiles
