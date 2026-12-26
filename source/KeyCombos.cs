@@ -97,7 +97,7 @@ internal sealed partial class Keys {
     internal void Claim(int combo) => phoneAimClaim = combo;
 
     internal bool Down(int combo) => !typingNow && !keysOff && Held(combo);
-    internal bool Held(int combo) => ComboHeld(combo, phoneAimClaim);
+    private bool Held(int combo) => ComboHeld(combo, phoneAimClaim);
 
     /// <summary>The toys' stop key works with keys off or with the phone's aim on the same modifier too. (While typing: <see cref="StopsWhileTyping"/>.)</summary>
     internal bool PanicKeyDown(int combo) => ComboHeld(combo, 0);
