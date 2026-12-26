@@ -183,8 +183,11 @@ internal sealed partial class StandingBody(Dictionary<string, RemotePlayer> remo
         for(var i = 0; i < count; i++) {
             var bone = BoneAt(pose, i, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null) return false;
-            before[i] = StartOf(body, i, *bone);
+            before[i] = legs || onAsIs ? StartOf(body, i, *bone) : *bone;
         }
+        // (only what's up from the waist: the hips and the legs aren't posed, so they're not put back either. Put back, and not noted again, they were
+        // as they'd been noted once, half way down to a seat, whenever the seat had them near that)
+        if(!legs && !onAsIs) foreach(var i in Subtree(body, pose, back[0])) if(i < count) before[i] = StartOf(body, i, before[i]);
         // (posed already this frame: on from that - what the game had stays noted under it)
         if(!onAsIs) for(var i = 0; i < count; i++) *BoneAt(pose, i, hkaPose.PropagateOrNot.DontPropagate) = before[i];
         touched.Clear();
