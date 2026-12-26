@@ -25,19 +25,19 @@ public sealed partial class Plugin {
         ImGui.TextDisabled(text);
     }
 
-    private bool VisibleMuted(PairAudioSettings prefs) {
+    private bool VisibleMuted() {
         foreach(var row in visiblePairs)
-            if(!prefs.Muted(row.AudioKey,row.Direct != null,row.CustomPermissions)) return false;
+            if(!pairSounds.Muted(row.AudioKey,row.Direct != null,row.CustomPermissions)) return false;
         return visiblePairs.Count > 0;
     }
 
     // Apply to the displayed snapshot only. Do not change inheritance for absent or future pairs.
-    private void SetVisibleMuted(PairAudioSettings prefs, bool muted) {
+    private void SetVisibleMuted(bool muted) {
         foreach(var row in visiblePairs) {
             var direct = row.Direct != null;
-            if(prefs.Muted(row.AudioKey,direct,row.CustomPermissions) == muted) continue;
-            bool? value = prefs.Inherited(direct,row.CustomPermissions) == muted ? null : muted;
-            prefs.Set(row.AudioKey,value,direct ? null : row.Name);
+            if(pairSounds.Muted(row.AudioKey,direct,row.CustomPermissions) == muted) continue;
+            bool? value = pairSounds.Inherited(direct,row.CustomPermissions) == muted ? null : muted;
+            pairSounds.SetOverride(row.AudioKey,value,direct ? null : row.Name);
             if(muted) pairSounds.Stop(row.AudioKey);
         }
     }
@@ -64,15 +64,14 @@ public sealed partial class Plugin {
         var body = width - (direct.HasValue ? 2 : 1) * button;
         if(ImGui.InvisibleButton("##group", new Vector2(body, height))) open = !open;
         if(direct is bool isDirect) {
-            var prefs = pairSounds.Prefs;
-            var muted = isDirect ? prefs.DirectMuted : VisibleMuted(prefs);
+            var muted = isDirect ? pairSounds.DirectMuted : VisibleMuted();
             ImGui.SetCursorScreenPos(at + new Vector2(body, (height - ImGui.GetFrameHeight()) / 2));
             ImGui.BeginDisabled(!isDirect && total == 0);
             if(Speaker(isDirect ? "directSound" : "visibleSound", muted)) {
                 if(isDirect) {
-                    prefs.DirectMuted = !muted;
+                    pairSounds.DirectMuted = !muted;
                     pairSounds.Refresh();
-                } else SetVisibleMuted(prefs,!muted);
+                } else SetVisibleMuted(!muted);
                 changed = true;
             }
             ImGui.EndDisabled();
@@ -112,7 +111,7 @@ public sealed partial class Plugin {
     private bool PairIndicators(string key, SyncPair? direct, ref bool changed, string? autoName = null) {
         var choices = ReadChoices(direct, direct == null ? pairList.AutoPrefShown(key) : null);
         var customized = (choices with { Paused = false }) != ReadChoices(null, null);
-        var muted = pairSounds.Prefs.Muted(key, direct != null, customized);
+        var muted = pairSounds.Muted(key, direct != null, customized);
         if(!muted && pairSounds.HeardUntil(key) is > 0 and var until) {
             var age = Environment.TickCount64 - until;
             if(age < 30000) {

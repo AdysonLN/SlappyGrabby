@@ -544,7 +544,7 @@ internal sealed partial class ServerLink(Settings config, PairRoster roster, Aut
         }
         peer.Online = true;
         if(peer.Ident != ident) peer.AnimReady = false;
-        if(access == PairAccess.Direct && peer.Ident != ident && pairSounds.Prefs.Overrides.ContainsKey(ident)) {
+        if(access == PairAccess.Direct && peer.Ident != ident && pairSounds.Override(ident).HasValue) {
             pairList.PromoteAudio(pairSounds, uid, ident);
         }
         peer.Ident = ident;
@@ -624,7 +624,7 @@ internal sealed partial class ServerLink(Settings config, PairRoster roster, Aut
     }
 
     internal void RemoveDirectPair(SyncPair pair) {
-        pairSounds.Prefs.Set(pair.Uid, null);
+        pairSounds.SetOverride(pair.Uid, null);
         pairSounds.Stop(pair.Uid);
         consents.LeaveRefusals(pair);
         pairList.Remove(pair);

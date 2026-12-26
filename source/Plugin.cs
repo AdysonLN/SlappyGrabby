@@ -232,7 +232,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         povHead = new PovHead(mainConfig, () => SelfActor()?.Address ?? 0);
         sounds = new SoundEngine(() => clock.Elapsed.TotalSeconds, new SoundClips(() => clock.Elapsed.TotalSeconds, SoundClips.ReadClip, Sounds.ClipBad), AudioSessions.WhereTo,
             (what, ex) => Log.Warning($"[sound] {new OurText(what)}: {ex}"), SoundOutput.LowDelay, SoundOutput.Plain) { Last = ears.Behind };
-        pairSounds = new PairSounds(() => PairAudioSettings.Of(mainConfig), pairRoster.SenderOf, pairList.AutoConfigured);
+        pairSounds = new PairSounds(mainConfig, pairRoster.SenderOf, pairList.AutoConfigured);
         var voiceTakes = new VoiceTakes(sounds.Clips);
         soundPlayer = new Sounds(mainConfig, sounds, scene, pairSounds, voiceTakes, () => propEffects!.Loops());
         var whose = actorSettings;

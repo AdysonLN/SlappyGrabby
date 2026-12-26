@@ -300,7 +300,7 @@ internal sealed partial class ServerLink {
 
     // (back to the defaults: their own settings forgotten - and not paused any more)
     internal void ResetAutoPair(string ident) {
-        pairSounds.Prefs.Set(ident, null);
+        pairSounds.SetOverride(ident, null);
         pairList.ForgetAuto(ident);
         autoPairs.AskAutoAgain();
     }
@@ -333,13 +333,13 @@ public sealed partial class Plugin {
                 visiblePairs.Add(new(peer.Ident,name,address,pair.Paused ? PairState.Paused : PairState.Online,pair));
         }
 
-        var audio = pairSounds.Prefs;
+        var autoNames = pairSounds.AutoNames;
         foreach(var uid in pairRoster.AutoUids) {
             if(!pairRoster.AutoOnly(uid) || !pairRoster.Peers.TryGetValue(uid,out var peer) || !peer.Online || peer.Ident.Length == 0) continue;
             AddAuto(peer.Ident,pairList.AutoPrefFor(peer.Ident),true);
         }
         foreach(var pref in config.AutoPairPrefs) AddAuto(pref.Ident,pref,false);
-        foreach(var ident in audio.AutoNames.Keys) AddAuto(ident,null,false);
+        foreach(var ident in autoNames.Keys) AddAuto(ident,null,false);
 
         void AddAuto(string ident,AutoPairPref? pref,bool online) {
             if(!listedIdents.Add(ident)) return;
@@ -347,10 +347,10 @@ public sealed partial class Plugin {
                 (now-pin.Seen).TotalDays < KnownCodes.PinDays) return;
             var paused = pref?.Paused == true;
             var custom = pref != null && pairList.AutoPrefSet(pref);
-            var configured = paused || custom || audio.Overrides.ContainsKey(ident);
+            var configured = paused || custom || pairSounds.Override(ident).HasValue;
             if(!online && !configured) return;
             byIdent.TryGetValue(ident,out var address);
-            var fallback = pref?.Name is { Length: > 0 } saved ? saved : audio.AutoNames.GetValueOrDefault(ident,"someone");
+            var fallback = pref?.Name is { Length: > 0 } saved ? saved : autoNames.GetValueOrDefault(ident,"someone");
             var name = autoPairs.NearbyName(ident,address,fallback);
             if(find.Length != 0 && !name.Contains(find,StringComparison.OrdinalIgnoreCase)) return;
             var row = new PairRow(ident,name,address,paused ? PairState.Paused : online ? PairState.Online : PairState.Offline,CustomPermissions: custom);
@@ -423,7 +423,7 @@ public sealed partial class Plugin {
             PairStatus(paused, status == PairState.Online);
             var muted = PairIndicators(ident, null, ref changed, name);
             ImGui.TableNextColumn();
-            var configured = paused || custom || pairSounds.Prefs.Overrides.ContainsKey(ident);
+            var configured = paused || custom || pairSounds.Override(ident).HasValue;
             changed |= PairSettingsMenu(ident, null, out var forget, name, configured);
             if(forget) reset = ident;
             changed |= PairSpeaker(ident, muted, name);

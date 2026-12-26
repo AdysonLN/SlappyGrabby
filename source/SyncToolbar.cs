@@ -57,18 +57,17 @@ public sealed partial class Plugin {
         ImGui.EndDisabled();
 
         if(columns == 4) ImGui.SameLine();
-        var audio = pairSounds.Prefs;
         var audioAvailable = mainConfig.SyncOwner != 0 && mainConfig.SyncOwner == LocalCharacterId();
         ImGui.BeginDisabled(!audioAvailable);
-        if(SyncTile("Pair Sounds", FontAwesomeIcon.VolumeUp, size, !audio.AllMuted, audioAvailable)) {
-            audio.AllMuted = !audio.AllMuted;
+        if(SyncTile("Pair Sounds", FontAwesomeIcon.VolumeUp, size, !pairSounds.AllMuted, audioAvailable)) {
+            pairSounds.AllMuted = !pairSounds.AllMuted;
             pairSounds.Refresh();
             changed = true;
         }
         if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) ImGui.OpenPopup("##syncSoundOptions");
         if(ImGui.IsItemHovered())
             PluginTip.Show("Pair Sounds", "Mutes all pairs for this character until you turn sound back on. Personal and group settings are kept.",
-                (audio.AllMuted ? "Restore pair sounds" : "Mute all pairs", "LMB"), ("Plugin sound settings", "RMB"));
+                (pairSounds.AllMuted ? "Restore pair sounds" : "Mute all pairs", "LMB"), ("Plugin sound settings", "RMB"));
         ImGui.EndDisabled();
         if(PluginTip.BeginPopup("##syncSoundOptions")) {
             ImGui.TextDisabled("Plugin sound settings");
