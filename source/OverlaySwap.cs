@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 
 namespace GrabbySlappy;
@@ -38,6 +40,20 @@ internal sealed record OverlayChain(nint Context, nint Chain, nint Targets) {
     internal bool OtherDevice(OverlayChain than) => Context != than.Context;
     /// <summary>The hook on this one's function isn't called by the other.</summary>
     internal bool OtherFunctions(OverlayChain than) => Targets != than.Targets;
+}
+
+/// <summary>Who else draws in the game's picture: for the log, when the drawing goes wrong for somebody.</summary>
+internal static class OverlayNeighbours {
+    private static readonly string[] known = ["RTSSHooks64.dll", "GameOverlayRenderer64.dll", "DiscordHook64.dll", "graphics-hook64.dll", "nvspcap64.dll", "nvpresent64.dll", "ReShade64.dll", "SpecialK64.dll"];
+
+    /// <summary>Those of them we know, by our own spelling.</summary>
+    internal static string Among(IEnumerable<string> modules) {
+        var there = modules.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return string.Join(", ", known.Where(there.Contains)) is { Length: > 0 } names ? names : "none known";
+    }
+
+    /// <summary>A function that starts with a jump has somebody's hook on it.</summary>
+    internal static bool Taken(ReadOnlySpan<byte> code) => code is [0xE9 or 0xEB or 0xFF, ..];
 }
 
 /// <summary>One limit for several waits, one after another: what's left of it.</summary>

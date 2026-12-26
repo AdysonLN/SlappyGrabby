@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Linq;
 using System.Numerics;
 using System.Threading;
 using Aftertouch.Render;
@@ -93,6 +94,7 @@ internal sealed unsafe class Overlay(OverlayGate picture, Func<bool> on, Func<bo
         if(!Picture(out var context, out var chain)) return false;
         var now = Look(context, chain);
         Onto(now);   // (it may be another one than when the last hooks were given back)
+        if(LoggingOn) SayNeighbours(context, chain);
         var mine = new Hooks();
         proving.Begin();   // (before it: Dalamud turns it on for a moment while it makes it)
         try {
@@ -117,6 +119,21 @@ internal sealed unsafe class Overlay(OverlayGate picture, Func<bool> on, Func<bo
 
     // (omsetrendertargets in the d3d11 interface)
     private static OverlayChain Look(ID3D11DeviceContext* context, IDXGISwapChain* chain) => new((nint)context, (nint)chain, (nint)context->lpVtbl[33]);
+
+    /// <summary>(For the log, before ours is made) which overlays are in the game, and whether anybody's on these functions already. Dalamud itself may be.</summary>
+    private static void SayNeighbours(ID3D11DeviceContext* context, IDXGISwapChain* chain) {
+        static (string Code, string Taken) On(void* function) {
+            var code = new ReadOnlySpan<byte>(function, 12);
+            return (Convert.ToHexString(code), OverlayNeighbours.Taken(code) ? "taken" : "free");
+        }
+        // (present and resizebuffers in the dxgi interface)
+        var (targets, present, resize) = (On(context->lpVtbl[33]), On(chain->lpVtbl[8]), On(chain->lpVtbl[13]));
+        Background.Run("other overlays", _ => {
+            using var game = Process.GetCurrentProcess();
+            var there = OverlayNeighbours.Among(game.Modules.Cast<ProcessModule>().Select(module => module.ModuleName));
+            Log.Information($"[overlay] others in the game: {new OurText(there)}. Targets {new OurText(targets.Taken)} ({targets.Code}), present {new OurText(present.Taken)} ({present.Code}), resize {new OurText(resize.Taken)} ({resize.Code})");
+        });
+    }
 
     /// <summary>(The game's thread, every frame) the game has another picture than the one we're on: on to that one. Nothing was drawn any more till the next start.</summary>
     internal void Follow() {

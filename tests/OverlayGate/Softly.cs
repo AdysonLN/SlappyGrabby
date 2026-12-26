@@ -307,6 +307,13 @@ internal static partial class Program {
         Check("unloaded, and still told for a moment: the last frame ends", Fresh() && !Resizing());
     }
 
+    /// <summary>Which overlays there are, for the log.</summary>
+    private static void Neighbours() {
+        Check("other overlays: known ones named, however they're written", OverlayNeighbours.Among(["ntdll.dll", "rtsshooks64.DLL", "ReShade64.dll", "RTSSHooks64.dll"]) == "RTSSHooks64.dll, ReShade64.dll");
+        Check("...or none", OverlayNeighbours.Among(["ntdll.dll"]) == "none known" && OverlayNeighbours.Among([]) == "none known");
+        Check("a function that starts with a jump is taken", OverlayNeighbours.Taken([0xE9, 1, 2]) && OverlayNeighbours.Taken([0xFF, 0x25]) && !OverlayNeighbours.Taken([0x48, 0x89, 0xE9]) && !OverlayNeighbours.Taken([]));
+    }
+
     /// <summary>A hand's mesh for its ghost: made once, one that can't be left at that (GhostKept.cs).</summary>
     private static void Kept() {
         Type Of(string name) => Headless.Dll.GetType($"GrabbySlappy.{name}", true)!;

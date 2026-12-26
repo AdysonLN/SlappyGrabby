@@ -25,6 +25,7 @@ internal static partial class Program {
         Proven();
         Source();
         Swapping();
+        Neighbours();
         Layers();
         SourceSoftly();
         Built(args);
