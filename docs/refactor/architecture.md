@@ -1,6 +1,6 @@
 # Architecture after the refactor (stages 0 to 3)
 
-This describes `main` at **292983a**, `Scene` (5.17), rule 22 and what 0.1.1933 changed (5.18, the counts in section 8) at **0f41bd2**, actors' looks and animations (5.19) at **650cb0d**, what the review of stage 3 changed (5.16, 5.17) at **65404e9**, what everybody borrows (5.21) at **6467e85**, what props give off (5.22) at **77fbec7**, the face with a prop (5.23) at **4622569**, whose settings the state's writers take (5.24) at **daa4f13**, the layers at **add12c1**, and grips on props (5.25) with the counts of section 8 at **641d746**. Where this text and the code differ, the code is right.
+This describes `main` at **292983a**, `Scene` (5.17), rule 22 and what 0.1.1933 changed (5.18, the counts in section 8) at **0f41bd2**, actors' looks and animations (5.19) at **650cb0d**, what the review of stage 3 changed (5.16, 5.17) at **65404e9**, what everybody borrows (5.21) at **6467e85**, what props give off (5.22) at **77fbec7**, the face with a prop (5.23) at **4622569**, whose settings the state's writers take (5.24) at **daa4f13**, the layers at **add12c1**, grips on props (5.25) at **641d746**, and where a skin is now (5.16) with the counts of section 8 at **e826fbd**. Where this text and the code differ, the code is right.
 
 Start with [README.md](README.md). Not repeated here: why ([decisions.md](decisions.md)), each fix ([fixes.md](fixes.md)), numbers ([performance.md](performance.md)), bringing a branch over and how to add things ([porting.md](porting.md)), the suites and game checks ([testing.md](testing.md)).
 
@@ -26,9 +26,9 @@ Contents:
 - Two lines of work were merged: Slappy at `e81d70f` and upstream 0.1.1885 at `4787f92`. Their merge base is `ab69290`.
 - Merge `7997df4` brings in the last upstream commit, which only changed `repo.json`. Stages 0 and 1 landed **before** that merge (`1163ef5` came in with `183b102`, `e81d70f` with `8755657`). To see the refactor's own work, compare with both `e81d70f` and `4787f92`, not with `7997df4` alone.
 - Upstream's 0.1.1933 (`cc2c698`) was merged after stage 3 and step 5.1: `cdcb813`, and `0f41bd2` for what had landed here meanwhile. What came with it, and through which owners it goes: [5.18](#518-what-came-with-011933).
-- Stage 0 (one arm, contract tests, test runner, pose recording) and stage 1 (crash safety) are done. The steps of stage 2 (the shared owners below) have landed; part of them was looked at in the game. Of stage 3 it was 3.1, 3.2 and 3.6, each in part, and 3.3 to 3.5 not at all ([testing.md, 8 and 9](testing.md#8-checked-in-the-game)). All seven steps of stage 3 have landed: 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`), 3.4 (`OwnObjects`, `LooseModels`), 3.5 (`SoundEngine`), 3.6 (`Skeletons`) and 3.7 (`SkinLibrary`, nothing of it looked at in the game). Of stages 4 to 7 only `Scene` (step 5.1), `HeldPlayers` (step 6.3c), `Grips` (step 6.4b), what props give off (step 6.4c), `PropFaces` (step 6.4d), what everybody borrows (step 6.5a) actors' looks and animations (step 6.7b) and the state's writers with their settings (step 7.1a) have landed, none looked at in the game, and the test for the layers (step 7.4a); the rest is planned: see [section 14](#14-planned-not-on-main-the-target-structure).
+- Stage 0 (one arm, contract tests, test runner, pose recording) and stage 1 (crash safety) are done. The steps of stage 2 (the shared owners below) have landed; part of them was looked at in the game. Of stage 3 it was 3.1, 3.2 and 3.6, each in part, and 3.3 to 3.5 not at all ([testing.md, 8 and 9](testing.md#8-checked-in-the-game)). All seven steps of stage 3 have landed: 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`), 3.4 (`OwnObjects`, `LooseModels`), 3.5 (`SoundEngine`), 3.6 (`Skeletons`) and 3.7 (`SkinLibrary`, nothing of it looked at in the game). Of stages 4 to 7 only `SkinNow` (step 4.0), `Scene` (step 5.1), `HeldPlayers` (step 6.3c), `Grips` (step 6.4b), what props give off (step 6.4c), `PropFaces` (step 6.4d), what everybody borrows (step 6.5a) actors' looks and animations (step 6.7b) and the state's writers with their settings (step 7.1a) have landed, none looked at in the game, and the test for the layers (step 7.4a); the rest is planned: see [section 14](#14-planned-not-on-main-the-target-structure).
 - Stage 2 was then read as a whole, from `7997df4` to `bffbd96`. No step was found to undo another. The five commits `102aab8` to `c4f2c2b` came out of that.
-- **`Plugin` is still one very large `partial class`**: 327 files, 2777 fields; before 0.1.1933 it was 314 and 2643. The refactor so far gave it owners for the dangerous and shared things. Of the features only a part of the actors ([5.19](#519-actors-looks-and-animations)), those held in place ([5.20](#520-heldplayers-who-is-held-in-place)), what props give off ([5.22](#522-what-props-give-off-and-a-drinks-colour)), the face with a prop ([5.23](#523-propfaces-the-face-with-a-prop)) and the grips on one ([5.25](#525-grips-how-fingers-lie-round-a-thing)) are split off.
+- **`Plugin` is still one very large `partial class`**: 327 files, 2775 fields; before 0.1.1933 it was 314 and 2643. The refactor so far gave it owners for the dangerous and shared things. Of the features only a part of the actors ([5.19](#519-actors-looks-and-animations)), those held in place ([5.20](#520-heldplayers-who-is-held-in-place)), what props give off ([5.22](#522-what-props-give-off-and-a-drinks-colour)), the face with a prop ([5.23](#523-propfaces-the-face-with-a-prop)) and the grips on one ([5.25](#525-grips-how-fingers-lie-round-a-thing)) are split off.
 - Most of stages 1 and 2 landed on the offline suites alone. `fixes.md` says per fix what was seen in the game.
 
 Work is done **in place**: a file becomes a class where it is, with the same file name and method order, so that a branch can still be compared. Moves and changes of behaviour are separate commits.
@@ -56,6 +56,7 @@ Work is done **in place**: a file becomes a class where it is, with the same fil
 | Have somebody look at a place for a moment | `propFaces.Heads.LookAt(who, place, seconds)` | turning the head yourself |
 | Know where somebody's lips are, as drawn | `propFaces.Mouths.LipsOf(who)`: null until they've been measured, which the props do | the lips' bones |
 | Have somebody's skin | `RequestSkin(actor)` in every frame it's wanted, then `Skin(actor)`: null until it is read. See 5.16 | a look into a map of skins, or a field that keeps one |
+| Know where a point of somebody's skin is now | `skinNow.SkinPointNow(...)`, for a bone of it `SkinBoneNow`. If you posed them after somebody may have asked: `skinNow.Forget(actor)`. See 5.16 | the bones yourself, or a place kept from before |
 | Know if somebody's clothes or body changed | compare `Worn(actor)` with what it was; null: not looked at yet | going over their models yourself |
 | Keep something made from a skin | drop it on `SkinDropped`, or compare the skin's `Read` | a list in the library |
 | Read a character's model | `ReadModel(file, masks)`, off the game's thread. Change nothing in what you get | `MdlReader.Read` on the file |
@@ -102,7 +103,7 @@ Step 2.1: `860ce2c` (move), `88ee0a3` (`private` to `internal`), `9992aa7` (`Glo
 | `Commands.cs` | `CommandNames`, `OnCommand` |
 | `Frame.cs` | The frame's lists, `OnRender`, `DrawFrame`, `WorldSteady`, `/slappy step` |
 | `Unload.cs` | `Dispose`, `TurnOffEverything`, `OnLogout`, `StopAll`, `Stops` |
-| `Globals.cs` | `global using static` for `Plugin`, `Skeletons`, `SkinLibrary`, `MeasuredBodies`, `PenisMeasure`, `SoundEngine`, `SoundClips`, the eight classes of 5.21, `PictureView`, `PictureFrames`, `DrinkColour` and `GripWork` |
+| `Globals.cs` | `global using static` for `Plugin`, `Skeletons`, `SkinLibrary`, `SkinNow`, `MeasuredBodies`, `PenisMeasure`, `SoundEngine`, `SoundClips`, the eight classes of 5.21, `PictureView`, `PictureFrames`, `DrinkColour` and `GripWork` |
 
 **Globals.cs** lets a class outside `Plugin` name `Plugin`'s static members and nested types without a prefix. A class taken out gets a line too, if others use its statics or nested types by name alone. A suite that compiles single source files doesn't take `Globals.cs`, which names classes it hasn't got, but writes the line it needs itself (`tests/Hooks/Game.cs`, `tests/Sound/Program.cs`).
 
@@ -431,7 +432,7 @@ Files: `OwnObjectsGame.cs` (`OwnObjects`, the only one who calls the game to mak
 
 - **What runs before the step `hands` asks `FollowedLast`.** Nobody has said anything yet by then. Today these are the springs (`StepAndApply`), which drop a body that nobody follows and nothing pulls, and the pose record.
 - `FluidRecordPre` follows the liquids' people at the very end, so the joints' limits and the finger watch don't have them.
-- `RecordPre`, `UpdateDelta` and `DeltaDue` are still in `Plugin` (`SkinTrack.cs`, `Frame.cs`). Planned: stage 4.
+- `RecordPre`, `UpdateDelta` and `CancelAfterUs` are static in `SkinNow.cs`: they work on the body's record, which is there once whoever asks. `DeltaDue` is still in `Plugin` (`Frame.cs`). Planned: stage 4.
 
 **Where a bone starts from.** `StartOf(body, bone, now)` gives the bone as the game posed it. If the game hasn't posed it again since our last change, it gives what was under that change, so that the change isn't added twice. It compares the bone with the record in `Body.Last` (`Written`):
 
@@ -596,13 +597,14 @@ Suites `tests/SkinKeeper` and `tests/SkinSurface`. Commits `37bf362`, `0194564`,
 | | `SkinBaseHands.cs` | A race's bare hands, for the ghost of somebody whose hands aren't in what they wear |
 | | `SkinCreatures.cs` | A minion's skin |
 | `SkinCloud`, `SkinVertex`, `HandPoint` | `SkinCloud.cs` | One skin as read |
+| `SkinNow` (`skinNow`), `SkinMoves` | `SkinNow.cs` | Where each bone and point of a skin is in this frame. An object `Plugin` makes; three methods are static |
 | `SkinKeeper<T>` | `SkinKeeper.cs` | How long a skin is there and whose turn it is. No game in it |
 | `ModelShelf` | `ModelShelf.cs` | Models just read. No game in it |
 | `WornLooks` | `WornLooks.cs` | Who is looked at when. No game in it |
 | `MeasuredBodies` | `MeasuredBodies.cs`, `MeasuredParts.cs`, `MeasuredWhat.cs` | Bodies as APE measures them, where each part is now, the types |
 | `PenisMeasure` | `PenisMeasure.cs` | How thick a shaft is, from the models |
 
-All are static and named without a prefix. What they need of the plugin is handed in by its constructor: `UseSkins`, `UseMeasured`.
+All but `SkinNow` are static and named without a prefix. What they need of the plugin is handed in by its constructor: `UseSkins` (also whose body is yours, `5a1667e`), `UseMeasured`, and for `SkinNow` a `SkinMoves`: what a crouch and a phone did to a body after it was posed.
 
 | Member | Does |
 |---|---|
@@ -619,7 +621,11 @@ How it goes:
 
 - **Two skins are read at once.** You and whoever your hands hold or a hug waits for come first (`HeldBy`), then the one asked for last. Whoever waits and isn't asked for again within 10 s is forgotten. Somebody whom you ask for **once** and then wait for has to count as held meanwhile, as `HugWaitsFor` does, or a crowd that is asked for in every frame goes first. Surfaces, minions and the bodies' measuring don't count among the two.
 - **How long one is there:** until nobody has asked for it in two minutes and its person has gone or is over 15 m off. In other clothes, or gone by `Presence`, it isn't given out from that moment and is kept 10 s more, 16 of them at most, under who it was and what was worn: back within that time, they have it without a reading. While `Presence.Acts` is off, nobody counts as gone: then it's other clothes that do that, or somebody else at the address, which is seen when their skin is asked for (`be1f2b0`). That goes by `Presence.Number`; the same person with another number, after a change of zone, keeps theirs, and the number 0 counts as no other. A minion's skin doesn't go by the number: another minion at the address can have the last one's for about a second. What is known of somebody's tail (`tailKnown`) goes when their skin is let go of (`65404e9`).
-- **A skin never changes once it is `Done`.** Whoever still reads one that was let go of, a ghost made beside the frame, may go on to its end.
+- **What was read of a skin never changes once it is `Done`**: its points, bones, rest pose, patches and ghost meshes. Whoever still reads one that was let go of, a ghost made beside the frame, may go on to its end. Some things are still added to it, each worked out from the reading when first asked for (`RestUndo`, `Slots`, `GenitalBone`, `TailFit`, `PalmDepth`, `WristPoint`), and three come and go: its `Surface` with the points' `Surf`, the mouse's and a landing's own arrays (`PickScratch`, `SurfacePickScratch`, `SurfaceLandScratch`), and when it was asked for and by which one at the address (`CheckedAt`, `Number`).
+- **Where a skin is now isn't on it.** `SkinNow` (`SkinNow.cs`, `skinNow` in `Plugin`) keeps that by who has it: each bone is read once a frame, by whoever asks first (`SkinPointNow`, `SkinBoneNow`). Whoever poses a body after that calls `skinNow.Forget(actor)`, or `Forget(actor, side)` for one arm; without it, whatever asks later in the frame gets the place from before. The ghost puts back what it read with `Keep` and `PutBack`. A climax that moves somebody after a kiss notes it on the body (`Body.ClimaxPosedFrame`). Commits `4c3d484` to `9c25944`, the move is `c7c3eb3`. Not tried in the game.
+  - `Forget` covers every skin kept for somebody, up to four, so also the one from before they changed clothes that a hand is still on. Until then only the skin they have now was read again.
+  - Ask it on the frame's own thread only: what it keeps has no lock.
+  - It still asks two statics of `Plugin`: `OnBoneThread` and `ArmOrHandSide`. Planned: 4.7. `Keep` and `PutBack` go when the ghost has a `SkinNow` of its own. Planned: 4.4.
 - **A model is read and parsed once** for the points, the surface and `PenisMeasure`. It stays on the shelf until the surface is made or for 10 s, 64 at most. `RpMouth`, `HairFall`, `PartialUndress` and the bare hands still read their files themselves.
 - **What somebody wears is looked at** once in half a second for each, two people in a frame. Past that you get what was last seen, or null if somebody else is at the address since.
 - **The collection.** `GetCollectionForObject` names a saved assignment even if a temporary collection draws that character. For somebody with a saved one, what stands in for the hands' models is asked by character, on the game's thread.
@@ -861,7 +867,7 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 
 | Counted | First | Before 0.1.1933 | Now |
 |---|---|---|---|
-| Fields of `Plugin` | 2909 | 2643 | 2777 (2852 with the merge) |
+| Fields of `Plugin` | 2909 | 2643 | 2775 (2852 with the merge) |
 | Fields of `Plugin` used in other files | 1036 | 961 | 993 |
 | Partial files of `Plugin` | 320 | 314 | 327 |
 | Partial files in `source/Forward` | 0 | 0 | 0 |
@@ -873,14 +879,14 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 | Loose models and lights made or destroyed outside `OwnObjectsGame.cs` | not counted | 0 | 0 |
 | Casts of an address to a game type | 357 | 310 | 312 |
 | Uses of `old.` | 0 | 0 | 0 |
-| Static members of `Plugin` used outside it | not counted | not counted | 172 (162 at `add12c1`; 321 there with the log and Dalamud's services, which aren't counted any more) |
+| Static members of `Plugin` used outside it | not counted | not counted | 169 (162 at `add12c1`, 172 at `641d746`; 321 there with the log and Dalamud's services, which aren't counted any more) |
 | Uses of `Plugin` by the classes that stand in it, mostly a window's `plugin.` | not counted | not counted | 1308 |
 | Fields that aren't private, in classes out of `Plugin` | not counted | not counted | 496 |
 | Those of them another class uses | not counted | not counted | 396 |
 | Lines with a struct of the game's, a pointer or `unsafe` in windows and in layer 5 | not counted | not counted | 48 |
 | Methods over 300 lines | not counted | not counted | 14 |
 | Functions handed to a constructor beyond three | not counted | not counted | 28 |
-| Classes that name a higher layer, each pair once | not counted | not counted | 66 |
+| Classes that name a higher layer, each pair once | not counted | not counted | 68 |
 | Circles of two within the features | not counted | not counted | 4 |
 | `ThreadStatic` fields, each by its name | not counted | not counted | 13 |
 
@@ -892,7 +898,7 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 - Not seen: functions handed over in another way than a constructor's arguments, by a property or a method, and types that only pass through a `var`.
 
 - `source/Forward/` doesn't exist yet. `old.` counts classes that still reach back into `Plugin`. Both are for the planned stages.
-- If a number falls, lower the limit with `-- lower`. To raise one, use a commit of its own that says why. The last ones: `0015eae`, both fields by one, for the field that holds `CharacterStatus`; `19ae5eb`, partial files by one, for `Doings.cs`, so that what the support log reads of the plugin's state is in one place; `2368a8f`, for all that came with 0.1.1933, which the planned stages take down again; `77fbec7`, static members by seven, which were used before too but only count since `DrinkColour` and `PropEffects` aren't parts of `Plugin`. Steps 4.6, 6.3f, 6.4p, 6.4u and 7.3d take those down; `4622569`, static members by 15 more for the same reason, with the face with a prop. Steps 6.5b, 6.5k, 6.6f and 7.3d take those down; `641d746`, static members by ten, with the grips. Steps 4.4, 6.4l, 6.4n, 6.4o and 6.4u take those down.
+- If a number falls, lower the limit with `-- lower`. To raise one, use a commit of its own that says why. The last ones: `0015eae`, both fields by one, for the field that holds `CharacterStatus`; `19ae5eb`, partial files by one, for `Doings.cs`, so that what the support log reads of the plugin's state is in one place; `2368a8f`, for all that came with 0.1.1933, which the planned stages take down again; `77fbec7`, static members by seven, which were used before too but only count since `DrinkColour` and `PropEffects` aren't parts of `Plugin`. Steps 4.6, 6.3f, 6.4p, 6.4u and 7.3d take those down; `4622569`, static members by 15 more for the same reason, with the face with a prop. Steps 6.5b, 6.5k, 6.6f and 7.3d take those down; `641d746`, static members by ten, with the grips. Steps 4.4, 6.4l, 6.4n, 6.4o and 6.4u take those down; `e826fbd`, classes that name a higher layer by two, which `SkinNow` did before too, as a part of `Plugin`. Step 4.7 takes those down.
 - `add12c1` brought the layers and the numbers from `Uses of Plugin by the classes that stand in it` on; they began at what there was then. So nothing says how they were before.
 - Other modes: `-- report`, `-- keyed` (fields keyed by address), `-- moved [<commit> | <a> <b>]` (did a move change anything: exit code 0 no, 1 yes and shown, 2 not comparable).
 - **Static members of `Plugin` used outside it** are counted each time one is named, by the name alone too (`Globals.cs` lets every file do that): `SelfActor()`, a const. Types nested in `Plugin` aren't, nor are Dalamud's services, `Log`, `LoggingOn`, `Say` and `ChatQuiet`: nearly every class uses those until they have classes of their own. A class with 0 uses of `old.` can still hang on the plugin this way.
@@ -1057,6 +1063,9 @@ Whole files, what was in `Plugin.cs`, and methods that are gone: [porting.md](po
 | `WalkWithPair.cs`: the calls of `GposeTick`, `HoldPoseTick`, `SlapBackTick` and three more in `UpdateWalkWithPair` | Steps of their own in `UiOn`, `Frame.cs` (`9f80e9f`) |
 | `SkinPoints.cs`: `skins`, `skinUpgrades`, `TidySkins`, `RequestSkin`, `Signature`, `ModelFiles`, `ReadSkin`, `LoadSkin`, `CollectionOf`, `AskOnFrame` | `SkinLibrary` (`SkinLibrary.cs`, `SkinReading.cs`), who has one inside `SkinKeeper`. `skins.TryGetValue(a, out var c) && c.Done` is `Skin(a) is { } c` |
 | `Plugin.SkinCloud`, `Plugin.SkinVertex`, `Plugin.HandPoint` | Types of their own, `SkinCloud.cs` |
+| `SkinCloud`: `FrameStamp`, `FrameMats`, `FrameOk` | Inside `SkinNow`, by who has the skin (`fc933f1`). `Array.Fill(cloud.FrameStamp, -1)` is `skinNow.Forget(actor)` |
+| `SkinCloud.ClimaxPosedFrame` | `Body.ClimaxPosedFrame` (`5b7ee13`) |
+| `HandPreview.cs`: `skinFramesKept` | Inside `SkinNow`: `Keep`, `PutBack` (`fc933f1`) |
 | `SkinSurfaceGame.cs`: `RequestSurface`, `BuildSurface` and the surfaces' upkeep | `SkinSurfaces.cs` |
 | `HandPreviewBase.cs` | `SkinBaseHands.cs` |
 | `LeashPets.cs`: `CreatureCloud`, `creatureSkins`, `RequestCreatureSkin`, `LoadCreatureSkin` | `SkinCreatures.cs` |
@@ -1131,7 +1140,7 @@ A class uses its own layer and the ones below. Each class's layer, and what each
 | Stage | Planned |
 |---|---|
 | 3 Owners | 3.1 `GameHooks` (landed), 3.2 `Background` (landed), 3.3 `Overlay` (landed), 3.4 `OwnObjects` (landed), 3.5 `SoundEngine` (landed), 3.6 `Skeletons` (landed), 3.7 `SkinLibrary` (landed) |
-| 4 Hands and preview | 4.1 `Arms`, 4.2 `ApplyHandSet` cut up in place, 4.3 no shared scratch `Contact`, 4.4 `HandPoser`, 4.5 `Holds` and the parts of `HandHold` (its kinds stay flags), 4.6 `HandPreview`, grabbing, one owner of the mouse |
+| 4 Hands and preview | 4.0 `SkinNow` (landed), 4.1 `Arms`, 4.2 `ApplyHandSet` cut up in place, 4.3 no shared scratch `Contact`, 4.4 `HandPoser`, 4.5 `Holds` and the parts of `HandHold` (its kinds stay flags), 4.6 `HandPreview`, grabbing, one owner of the mouse |
 | 5 Facts and sync | 5.1 `Scene` (landed), the state going out, the state coming in, `Consents` |
 | 6 Features | One at a time: 6.1 fight, undressing, toys, animation sync, perf; 6.2 stand-ins and fluids; 6.3 movement, companions, leash (6.3c, `HeldPlayers`, landed); 6.4 props (6.4b, `Grips`, 6.4c, what they give off and a drink's colour, and 6.4d, `PropFaces`, landed); 6.5 soft parts, DPS, climax (6.5a, what everybody borrows, landed); 6.6 kiss, carry, phone; 6.7 GPose and actors (6.7b, looks and animations, landed); 6.8 signs |
 | 7 Edges | Settings passed in (7.1a, the state's writers, landed), a test for the layers (7.4a, landed), IPC as translation only, commands, keys and windows, `source/Forward/` empty, nothing reaches back into `Plugin` |
