@@ -42,7 +42,7 @@ internal static unsafe class Program {
 
     private static int Run(bool times) {
         Start();
-        if(!times) { Bones(); Rolls(); }
+        if(!times) { Bones(); Rolls(); Warmed(); }
         Takes(times);
         if(times) return 0;
         Console.WriteLine(failed == 0 ? "all passed" : $"{failed} failed");
@@ -162,6 +162,12 @@ internal static unsafe class Program {
         Check(same == many && turned > many / 4, $"which way round the hand has it: the same as with every way worked out to its end, {many} holds, {turned} of them turned");
     }
 
+    /// <summary>What's compiled ahead: generic types made with nothing but plain numbers and addresses as well (no assembly has those of ours compiled).</summary>
+    private static void Warmed() {
+        var ahead = (List<(MethodBase Method, RuntimeTypeHandle[]? With)>)Method("WarmMethods").Invoke(null, [Headless.Dll])!;
+        var plain = ahead.Count(m => m.Method.DeclaringType == typeof(Dictionary<nint, float>) && m.With != null);
+        Check(plain > 10, $"a table of numbers by address is compiled ahead, what it calls of its own too ({plain} methods)");
+    }
     private static hkaPose* PoseOf(nint model) => (hkaPose*)((CharacterBase*)model)->Skeleton->PartialSkeletons[0].HavokPoses[0];
 
     private static void Start() {
