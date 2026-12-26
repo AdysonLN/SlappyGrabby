@@ -65,6 +65,7 @@ internal static unsafe class Program {
         }
         Garbage();
         BodyChanges();
+        Waiting();
         ArmRates();
         // (the one failure is made)
         foreach(var e in h.Errors.Where(e => e.Contains("props]") && !e.Contains("one's put away"))) Check(false, e[..Math.Min(e.Length, 1500)]);
@@ -490,6 +491,69 @@ internal static unsafe class Program {
         Headless.Set(cup, "Way", null);
         Pose();
         See("one that fails, yours", $"{All()} '{h.Get("rpSaid")}'");
+        Clear();
+    }
+
+    /// <summary>Only the scene and the UI advance, so the models turn up just when we give them.</summary>
+    private static void Waiting() {
+        Clock(TimeSpan.FromSeconds(Math.Ceiling(now.TotalSeconds)));
+        var puff = Enum.Parse(Headless.Dll.GetType("SlappyProps.Use")!, "Puff");
+        static void After(double seconds) {
+            Clock(now + TimeSpan.FromSeconds(seconds));
+            Tell<object?>("Tick", now.TotalSeconds);
+            ui();
+        }
+        static (string? Action, long Target) Doing(object item) =>
+            Tell<ITuple?>("Doing", Id(item)) is { } job ? (job[0]?.ToString(), (long)job[2]!) : default;
+
+        Do("RpTakeOne", me, 0);
+        if(Items is not [var pack, var one]) { Check(false, "pack, a cigarette in it", All()); Clear(); return; }
+        Model(pack, 248);
+        After(.5);
+        Check(Items.Length == 2 && Of(P(one), "Pack") == P(pack) && Doing(one).Action == null, "pack, waits for the cigarette too");
+        Model(one, 248);
+        ui();
+        Check(Doing(one) == ("TakeOne", Id(pack)), "pack, both there");
+        Clear();
+
+        Do("RpTakeOne", me, 0);
+        Do("RpClearHand", me, 1);
+        Check(Items is [var left] && Of(P(left), "Pack") == null && Do("LeanWanted", me, 1).Gave is false, "phone takes the pack's hand, no wait left");
+        Clear();
+
+        var cigar = Taken(me, 0, "rp_cigar");
+        Do("RpUseIt", cigar, puff, 0);
+        if(Items is not [_, var cutter]) { Check(false, "cigar, a cutter lent", All()); Clear(); return; }
+        Model(cutter, 248);
+        After(3);
+        Check(Items.Contains(cutter) && Doing(cigar).Action == null, "cigar, still waiting at three seconds");
+        After(.5);
+        Check(Doing(cigar) == ("Snip", Id(cutter)), "cigar, cut even without its model");
+        After(3);
+        Check(Items.Length == 1 && (bool)Of(P(cigar), "Cut")! && Do("LeanWanted", me, 1).Gave is true, "cigar, cutter gone but the hand is still wanted");
+        ui();
+        if(Items is not [_, var lighter]) { Check(false, "cigar, a lighter after the cutter", All()); Clear(); return; }
+        Model(lighter, 248);
+        After(.25);
+        Check(Items.Contains(lighter) && Doing(cigar).Action == null, "lighter, waits a quarter second");
+        After(.25);
+        Check(Doing(cigar) == ("LightUp", Id(lighter)), "lighter, its model alone is enough");
+        After(2.5);
+        Check((bool)Of(P(cigar), "Lit")! && Doing(cigar).Action == "LightUp", "cigar, lit but the lighter's still up");
+        After(5);
+        Check(Doing(cigar).Action == "Puff" && !Items.Contains(lighter), "cigar, puff once the lighter shuts");
+        Clear();
+
+        var smoke = Taken(me, 0, "rp_cigarette");
+        Do("RpUseIt", smoke, puff, 0);
+        After(3);
+        Check(Doing(smoke).Action == null, "lighter, still waiting without a model");
+        After(.5);
+        Check(Doing(smoke).Action == "LightUp", "lighter, starts after three seconds");
+        After(2.5);
+        Do("RpStopIt", smoke);
+        After(5);
+        Check((bool)Of(P(smoke), "Lit")! && Doing(smoke).Action == null, "stopped after lighting, no puff");
         Clear();
     }
 
