@@ -26,9 +26,9 @@ Contents:
 - Two lines of work were merged: Slappy at `e81d70f` and upstream 0.1.1885 at `4787f92`. Their merge base is `ab69290`.
 - Merge `7997df4` brings in the last upstream commit, which only changed `repo.json`. Stages 0 and 1 landed **before** that merge (`1163ef5` came in with `183b102`, `e81d70f` with `8755657`). To see the refactor's own work, compare with both `e81d70f` and `4787f92`, not with `7997df4` alone.
 - Upstream's 0.1.1933 (`cc2c698`) was merged after stage 3 and step 5.1: `cdcb813`, and `0f41bd2` for what had landed here meanwhile. What came with it, and through which owners it goes: [5.18](#518-what-came-with-011933).
-- Stage 0 (one arm, contract tests, test runner, pose recording) and stage 1 (crash safety) are done. The steps of stage 2 (the shared owners below) have landed; part of them was looked at in the game. Of stage 3 it was 3.1, 3.2 and 3.6, each in part, and 3.3 to 3.5 not at all ([testing.md, 8 and 9](testing.md#8-checked-in-the-game)). All seven steps of stage 3 have landed: 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`), 3.4 (`OwnObjects`, `LooseModels`), 3.5 (`SoundEngine`), 3.6 (`Skeletons`) and 3.7 (`SkinLibrary`, nothing of it looked at in the game). Of stages 4 to 7 only `Scene` (step 5.1) and actors' looks and animations (step 6.7b) have landed, neither looked at in the game; the rest is planned: see [section 14](#14-planned-not-on-main-the-target-structure).
+- Stage 0 (one arm, contract tests, test runner, pose recording) and stage 1 (crash safety) are done. The steps of stage 2 (the shared owners below) have landed; part of them was looked at in the game. Of stage 3 it was 3.1, 3.2 and 3.6, each in part, and 3.3 to 3.5 not at all ([testing.md, 8 and 9](testing.md#8-checked-in-the-game)). All seven steps of stage 3 have landed: 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`), 3.4 (`OwnObjects`, `LooseModels`), 3.5 (`SoundEngine`), 3.6 (`Skeletons`) and 3.7 (`SkinLibrary`, nothing of it looked at in the game). Of stages 4 to 7 only `Scene` (step 5.1), `HeldPlayers` (step 6.3c) and actors' looks and animations (step 6.7b) have landed, none looked at in the game; the rest is planned: see [section 14](#14-planned-not-on-main-the-target-structure).
 - Stage 2 was then read as a whole, from `7997df4` to `bffbd96`. No step was found to undo another. The five commits `102aab8` to `c4f2c2b` came out of that.
-- **`Plugin` is still one very large `partial class`**: 347 files, 2848 fields; before 0.1.1933 it was 314 and 2643. The refactor so far gave it owners for the dangerous and shared things. Of the features only a part of the actors is split off ([5.19](#519-actors-looks-and-animations)).
+- **`Plugin` is still one very large `partial class`**: 346 files, 2843 fields; before 0.1.1933 it was 314 and 2643. The refactor so far gave it owners for the dangerous and shared things. Of the features only a part of the actors ([5.19](#519-actors-looks-and-animations)) and those held in place ([5.20](#520-heldplayers-who-is-held-in-place)) are split off.
 - Most of stages 1 and 2 landed on the offline suites alone. `fixes.md` says per fix what was seen in the game.
 
 Work is done **in place**: a file becomes a class where it is, with the same file name and method order, so that a branch can still be compared. Moves and changes of behaviour are separate commits.
@@ -254,7 +254,7 @@ Order that must hold when unloading (kept by `tests/StopAll/order.txt`):
 
 1. The drawing gate is shut before the graphics hook goes, so none is made again. Dalamud's telling of frames and resizes (`picture's frames`, `picture resized`) ends after it: the last frame has to end. `hooks made` does the same for all other hooks, before the first of them is given back.
 2. Loose models and the phone's light go before the bone hook is removed, in one row (`loose models`), right after `objects at once`. From there on none is made any more.
-3. Held people are let go before the characters that lead (`led and copies`). `DisposeHoldHooks` does both: the held people first, then the hooks.
+3. Held people are let go before the characters that lead (`led and copies`). `heldPlayers.DisposeHoldHooks` does both: the held people first, then the hooks.
 4. Characters of ours are deleted after the bone hook is off.
 5. The settings are written after the tick is off. (On logout: last of all.)
 6. `background work stopped` comes right after `hooks made`: from there on nothing begins in the background but what is done `Surely`.
@@ -299,7 +299,7 @@ Each hook of ours is one `GameHook<T>`: the hook, the game's own function, wheth
 - **Unloading:** from the row `hooks made` on (`GameHooks.Close`) none is made any more. Each hook is still given back in its own row, because their order means something. `hooks left` gives back what is still there and logs its name. That should be none.
 - A detour may run before its hook is stored. `HookOriginal<T>` closes that gap: `Begin`, `Set`, `Fail`, `Wait`. `Wait` gives null on the thread that is making the hook. On another it waits, at most 2 s in all, then gives null and logs one line. Every detour needs an answer for null.
 - Ours goes in a guard. The game's original is called once, outside that guard.
-- Users: the bone update (`RenderOrder.cs`), the movement input (`WalkWithPair.cs`), two camera hooks (`PhoneCamera.cs`, `PhoneFlipCamera.cs`), set position and set rotation (`HoldHooksOn` in `HeldPlayers.cs`: both or neither), the graphics hook (`Overlay.cs`: one, on `OMSetRenderTargets`. Never on showing or resizing the picture: 5.7).
+- Users: the bone update (`RenderOrder.cs`), the movement input (`WalkWithPair.cs`), two camera hooks (`PhoneCamera.cs`, `PhoneFlipCamera.cs`), set position and set rotation (`HeldPlayers`: both or neither), the graphics hook (`Overlay.cs`: one, on `OMSetRenderTargets`. Never on showing or resizing the picture: 5.7).
 
 **Render order** (`RenderOrder.cs`, `OrderLooks.cs`; `e2fd464`, `b65a8cc`, `620b76e`). `RenderOrder` is a class of its own with the hooks on the bone update. It calls `OnRender` with the hook it is run by. If the bone update can't be hooked as we load, it is tried again from the tick (`KeepRenderOrder`). Customize+ must run after us. If it is seen running before us, another hook of ours is put on top. There are 12 of our hooks at most, the first included. It is looked at ten times, a second apart, again when a plugin changes, and otherwise once a minute. If the new one can't be put on, it is still known that Customize+ runs before us, and it is tried again.
 
@@ -688,6 +688,24 @@ Suites `tests/PluginStarts`, `tests/FirstUse`, `tests/Gone`. Commits `a5d220c` (
 
 Leash stand-ins and props have their own calls to Penumbra (`LeashActor.cs`).
 
+### 5.20 HeldPlayers: who is held in place
+
+File `HeldPlayers.cs`, suite `tests/Hooks` (`HeldInPlace.cs`). Commits `f9baede`, `efdf874` (move), `08af8d6`. Not tried in the game.
+
+Somebody's real character walks with you on your screen: the game's own placing and turning of them is kept aside by the hooks on set position and set rotation, and we place them. `Plugin` has one field for it, `heldPlayers`. It is given the clock, where a pair says they are (`SaysWhere`), who is led, and the log, as functions.
+
+| Member | Does |
+|---|---|
+| `HoldReal(who)` | Holds them. False: the hooks can't be made, so a copy is shown instead |
+| `Holds(who)` | Whether they are held |
+| `ServerSpot(who)` | Where the server has them. Null: not held |
+| `TrueSpot(who)` | Where they say they are, else the server's. Null: not held |
+| `using(heldPlayers.Placing())` | For as long as it lasts it is us who place and turn them. The step `lead` runs in it |
+| `TidyHeld`, `HoldHeldFacing` | Steps: whoever is gone or no longer led is let go of; the held ones are turned back before drawing |
+
+- **`heldLock` is still there.** The game ought to call both functions on its own thread, and `Presence.OnThread` logs when it doesn't. It has logged nothing, but nobody was held in any session with a log, so that shows nothing yet. Planned: gone with 6.3i, after a look in the game.
+- Who is led, and who decides to hold, is still `Plugin`'s (`LeadWalk.cs`, `WalkWithPair.cs`, `Watchers.cs`). Planned: 6.3i.
+
 ## 6. The arms now
 
 Every arm is worked out by the submodule `Ape`. There are two ways:
@@ -744,9 +762,9 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 
 | Counted | First | Before 0.1.1933 | Now |
 |---|---|---|---|
-| Fields of `Plugin` | 2909 | 2643 | 2848 (2852 with the merge) |
-| Fields of `Plugin` used in other files | 1036 | 961 | 1030 |
-| Partial files of `Plugin` | 320 | 314 | 347 |
+| Fields of `Plugin` | 2909 | 2643 | 2843 (2852 with the merge) |
+| Fields of `Plugin` used in other files | 1036 | 961 | 1028 |
+| Partial files of `Plugin` | 320 | 314 | 346 |
 | Partial files in `source/Forward` | 0 | 0 | 0 |
 | `HookFromAddress` | 7 | 1 | 1 |
 | `HookFromAddress` outside `GameHooks.cs` | not counted | 0 | 0 |
@@ -854,6 +872,8 @@ Whole files, what was in `Plugin.cs`, and methods that are gone: [porting.md](po
 |---|---|
 | `CrashTrace.cs` | `CrashNote.cs` |
 | `FreezeTest.cs`: the position and rotation hooks | `HeldPlayers.cs`. The test command is gone |
+| `HeldPlayers.cs`: `held`, `heldLock`, `heldWriting`, `HeldTrueSpot` in `Plugin` | Inside the class `HeldPlayers`, `heldPlayers`. Asked by `Holds`, `ServerSpot`, `TrueSpot`, `Placing()` |
+| `HeldPlayers.cs`: `SelfSpotState` | `WalkWithPair.cs`, unchanged. What a pair says of itself: `SaysWhere`, beside it |
 | `HeadLook.cs`: `WrapPi` | `WalkWithPair.cs`. The file is gone |
 | `ClimaxBeat.cs`: pace, `BeatCalm` | `SoundDemo.cs`. The file is gone |
 | `ShaftCollide.cs`: recording, `SoftLog*` | `SoftLog.cs`. The file and its body collision are gone |
@@ -980,7 +1000,7 @@ A class uses its own layer and the ones below. `Plugin` makes them all and passe
 | 3 Owners | 3.1 `GameHooks` (landed), 3.2 `Background` (landed), 3.3 `Overlay` (landed), 3.4 `OwnObjects` (landed), 3.5 `SoundEngine` (landed), 3.6 `Skeletons` (landed), 3.7 `SkinLibrary` (landed) |
 | 4 Hands and preview | 4.1 `Arms`, 4.2 `ApplyHandSet` cut up in place, 4.3 no shared scratch `Contact`, 4.4 `HandPoser`, 4.5 `Holds` and the parts of `HandHold` (its kinds stay flags), 4.6 `HandPreview`, grabbing, one owner of the mouse |
 | 5 Facts and sync | 5.1 `Scene` (landed), the state going out, the state coming in, `Consents` |
-| 6 Features | One at a time: 6.1 fight, undressing, toys, animation sync, perf; 6.2 stand-ins and fluids; 6.3 movement, companions, leash; 6.4 props; 6.5 soft parts, DPS, climax; 6.6 kiss, carry, phone; 6.7 GPose and actors (6.7b, looks and animations, landed); 6.8 signs |
+| 6 Features | One at a time: 6.1 fight, undressing, toys, animation sync, perf; 6.2 stand-ins and fluids; 6.3 movement, companions, leash (6.3c, `HeldPlayers`, landed); 6.4 props; 6.5 soft parts, DPS, climax; 6.6 kiss, carry, phone; 6.7 GPose and actors (6.7b, looks and animations, landed); 6.8 signs |
 | 7 Edges | Settings passed in, IPC as translation only, commands, keys and windows, `source/Forward/` empty, nothing reaches back into `Plugin` |
 
 Decided on the order: 3.1, then 3.2, then 3.3 to 3.5, then 3.6, then 3.7. `Scene` (the first step of stage 5) came right after 3.7 and before 4.1, because `Arms`, `HandPoser` and `Holds` all ask who is in a DPS, kissing or carrying. Stage 6 holds about two thirds of the code.

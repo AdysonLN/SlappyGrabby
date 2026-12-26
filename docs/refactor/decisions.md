@@ -495,7 +495,7 @@ Where no reason is given, none was recorded. "Useful to know" is from reading th
 
 ## 14. Planned, not done
 
-**None of this is on `main`, but for `Scene` of stage 5.** Names may change. Don't write code that expects these classes.
+**None of this is on `main`, but for `Scene` of stage 5, and `HeldPlayers`, `ActorLooks` and `ActorAnimations` of stage 6.** Names may change. Don't write code that expects these classes.
 
 The layers, the stages and their steps are in [architecture.md, section 14](architecture.md#14-planned-not-on-main-the-target-structure). Decided for them already:
 
