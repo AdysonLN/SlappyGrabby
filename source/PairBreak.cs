@@ -22,7 +22,7 @@ internal sealed partial class Leading {
     /// <summary>Every frame: a pair you lead too far from where they should be (for a moment) - let go of them.</summary>
     private unsafe void BreakIfStuck(float dt) {
         if(Objects.LocalPlayer is not { } self) return;
-        List<nint>? broken = null;
+        using var lent = Spare.List(out List<nint> broken);
         // (just taken their hand again: a moment for them to get going before it can count as stuck again)
         var grace = (DateTime.UtcNow - retookAt).TotalSeconds < RetakeGrace;
         foreach(var (who, l) in led) {
@@ -37,9 +37,8 @@ internal sealed partial class Leading {
             var off = l.At - realAt;
             off.Y = 0;
             if(off.Length() > StuckFar) l.StuckFor += dt; else l.StuckFor = 0;
-            if(l.StuckFor > StuckFor) (broken ??= new()).Add(who);
+            if(l.StuckFor > StuckFor) broken.Add(who);
         }
-        if(broken == null) return;
         foreach(var who in broken) {
             var real = companions.PairOfCopy(who) is var original and not 0 ? original : who;
             var retake = new Retake { Real = real, Ident = people.IdentOf(real), At = DateTime.UtcNow };
@@ -61,9 +60,7 @@ internal sealed partial class Leading {
             if((DateTime.UtcNow - r.At).TotalSeconds > RetakeFor) { retakes.RemoveAt(i); continue; }
             // (still them: the same player, found again by who they are if they moved in memory)
             var real = r.Ident.Length > 0 && byIdent.TryGetValue(r.Ident, out var found) ? found : r.Real;
-            var present = false;
-            foreach(var o in Objects) if(o.Address == real) { present = true; break; }
-            if(!present) continue;
+            if(Presence.At(real) is null) continue;
             // (already holding hands again - taken by hand, the hold hands key, or their hand on yours: nothing to take back,
             // or it'd be both hands)
             if(IHoldHandOf(real) || (people.RemoteFor(real) is { } remote && HoldsMyHand(remote, self.Address))) { retakes.RemoveAt(i); continue; }

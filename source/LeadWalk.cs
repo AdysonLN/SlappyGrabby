@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Numerics;
 using Dalamud.Game.ClientState.Objects.SubKinds;
 using FFXIVClientStructs.FFXIV.Client.Game.Control;
@@ -107,9 +106,8 @@ internal sealed partial class Leading(Settings config, Holds holds, HoldPoses ho
     // (a hand on a tail behind you: still held only this far over to your other side - model m - not reaching across your back)
     // (measured to their hips; let go for that, taken again only this much further on the hand's side: no flickering at the edge)
     internal const float TailAcrossYou = 0.06f, TailAcrossBack = 0.04f;
-    // (the ones you're dragging by the tail now - for the hands' posing (Hands.cs): a new set each frame, never changed)
+    // (the hands' posing may still be reading the last set: never change it)
     private volatile HashSet<nint> tailLedNow = new();
-    private readonly HashSet<nint> leadPresent = new();   // (UpdateLead's: who's in the game this frame - filled again each time)
     private readonly Dictionary<nint, LedOne> led = new();
     private Vector3 lastSelfAt;
     private bool hadSelfAt;
@@ -168,22 +166,24 @@ internal sealed partial class Leading(Settings config, Holds holds, HoldPoses ho
         companions.UpdateClones(dt, between);
         if(self == null || !config.LeadByHand || Client.IsGPosing) { foreach(var l in led.Values) l.Releasing = true; if(tailLedNow.Count > 0) tailLedNow = new(); StepLed(dt); return; }
         var lead = UpdateSelfMovement(self, dt);
-        var present = ReleaseGone(self);
+        ReleaseGone(self);
         LetGoOnMounts(self.Address);
         using var lent = Spare.List(out List<WalkHold> held);
         holds.AddWalkHolds(self.Address, held);
         leashes.AddWalkHolds(held);
         carrying.AddWalkHolds(held);
-        var (holding, following) = HeldAndFollowing(self, held);
-        var tailLed = new HashSet<nint>();
+        using var lentHolding = Spare.Set(out HashSet<nint> holding);
+        using var lentFollowing = Spare.Set(out HashSet<nint> following);
+        HeldAndFollowing(self, held, holding, following);
+        using var lentTail = Spare.Set(out HashSet<nint> tailLed);
         foreach(var who in holding) LeadOne(self, who, lead, tailLed);
-        tailLedNow = tailLed;
+        tailLedNow = Spare.Same(tailLedNow, tailLed);
         KeepLeashedApart(self, holding, held, dt);
         ReleaseUnheld(holding, following);
         BreakIfStuck(dt);
         RetakeHands();
         companions.ClearCopyTries(holding, following);
-        UpdateHeldIdle(holding, present);
+        UpdateHeldIdle(holding);
         StepLed(dt);
     }
 
@@ -216,13 +216,10 @@ internal sealed partial class Leading(Settings config, Holds holds, HoldPoses ho
         selfAboveGround = Math.Clamp(at.Y - selfGround, 0, 4);
     }
 
-    private HashSet<nint> ReleaseGone(IPlayerCharacter self) {
+    private void ReleaseGone(IPlayerCharacter self) {
         // a held character gone from the game (out of range - a player, say): the hand lets go of it at once (nothing of
         // it is left to hold - and it mustn't be read any more)
-        var present = leadPresent;
-        present.Clear();
-        foreach(var obj in Objects) present.Add(obj.Address);
-        bool Gone(nint actor) => actor != self.Address && !present.Contains(actor) && !companions.IsCopy(actor);
+        bool Gone(nint actor) => actor != self.Address && Presence.At(actor) is null && !companions.IsCopy(actor);
         for(var i = 0; i < holds.Parked.Length; i++) if(holds.Parked[i] is { } aside && Gone(aside.Actor)) holds.ForgetParked(i);   // (one put aside for a grab too)
         for(var i = 0; i < hands.Length; i++)
             if(hands[i] is { } gone && Gone(gone.Actor)) {
@@ -232,13 +229,11 @@ internal sealed partial class Leading(Settings config, Holds holds, HoldPoses ho
                 hands.Drop(i);
             }
         // (on someone drawn as a Lalafell or a child since: off)
-        if(leashLines.RemoveAll(line => !line.Balloon && present.Contains(line.Actor) && DrawnLalafell(line.Actor)) > 0) RenumberLeashes();
+        if(leashLines.RemoveAll(line => !line.Balloon && Presence.At(line.Actor) is not null && DrawnLalafell(line.Actor)) > 0) RenumberLeashes();
         LeashesOffGone(Gone);
-        return present;
     }
 
-    private (HashSet<nint> Holding, HashSet<nint> Following) HeldAndFollowing(IPlayerCharacter self, List<WalkHold> held) {
-        var holding = new HashSet<nint>();
+    private void HeldAndFollowing(IPlayerCharacter self, List<WalkHold> held, HashSet<nint> holding, HashSet<nint> following) {
         foreach(var hold in held) {
             if(!hold.CanLead) continue;
             // (no tail drawn yet, or each dragging the other: nobody's dragged)
@@ -250,12 +245,11 @@ internal sealed partial class Leading(Settings config, Holds holds, HoldPoses ho
         // them, they're placed by what they send; and one who holds your hand is led by you too, while you lead
         // (a pair: walking hand in hand only once it's agreed - HandConsent.cs)
         holding.RemoveWhere(who => people.IsPair(who) && !people.WalkAgreedWith(who));   // (a leash: once they accepted it - LeashConsent.cs)
-        var following = holding.Where(who => people.IsPair(who) && !ILeadActor(who)).ToHashSet();
+        foreach(var who in holding) if(people.IsPair(who) && !ILeadActor(who)) following.Add(who);
         holding.ExceptWith(following);
         foreach(var remote in remotes.Values)
             if(remote.Owner != 0 && HoldsMyHand(remote, self.Address) && people.WalkAgreed(remote) && ILead(remote)) holding.Add(LedKey(remote.Owner));
         holding.RemoveWhere(who => !ObjectAlive(who));   // (whatever they're here for: each is read below)
-        return (holding, following);
     }
 
     private readonly record struct LeadStep(Vector3 At, Vector3 Moved, Vector3 Velocity, bool Moving, float Dt);
@@ -652,7 +646,7 @@ internal sealed partial class Leading(Settings config, Holds holds, HoldPoses ho
         // the ones on your leashes: apart from each other - each pair pushed apart, half each (a while to settle, not
         // snapped - two in the very same spot go their own leash's way)
         if(leashes.Count > 1) {
-            var on = new List<(LedOne L, int Side)>();
+            using var lent = Spare.List(out List<(LedOne L, int Side)> on);
             foreach(var hold in held) {
                 if(hold.How != WalkHold.Kind.Leash) continue;
                 var who = LedKey(hold.Who);
@@ -684,9 +678,14 @@ internal sealed partial class Leading(Settings config, Holds holds, HoldPoses ho
     }
 
     // held but not led (standing): they stand idle too - or swim, with you
-    private unsafe void UpdateHeldIdle(HashSet<nint> holding, HashSet<nint> present) {
-        foreach(var who in new List<nint>(idled.Keys))
-            if(!holding.Contains(who) || led.ContainsKey(who) || !present.Contains(who)) { if(present.Contains(who)) ledAnimation.EndHeldIdle(who, idled[who]); idled.Remove(who); }
+    private unsafe void UpdateHeldIdle(HashSet<nint> holding) {
+        using var lent = Spare.List(idled.Keys, out var before);
+        foreach(var who in before) {
+            var present = Presence.At(who) is not null;
+            if(present && holding.Contains(who) && !led.ContainsKey(who)) continue;
+            if(present) ledAnimation.EndHeldIdle(who, idled[who]);
+            idled.Remove(who);
+        }
         foreach(var who in holding)
             if(!led.ContainsKey(who) && ((GameObjectStruct*)who)->ObjectKind != ObjectKind.Pc) ledAnimation.HeldIdle(who, idled);   // (NPCs: a player keeps their own animation)
     }
@@ -787,12 +786,12 @@ internal sealed partial class Leading(Settings config, Holds holds, HoldPoses ho
     /// <summary>Draws each led one where they're led (or blending back to where they are), walking the right way.</summary>
     private unsafe void StepLed(float dt) {
         if(led.Count == 0) return;
-        var alive = new HashSet<nint>();
-        foreach(var obj in Objects) alive.Add(obj.Address);
-        companions.AddLiveCopies(alive);
-        List<nint>? done = null;
+        // A live copy needn't be in the game's list.
+        using var lentCopies = Spare.Set(out HashSet<nint> copies);
+        companions.AddLiveCopies(copies);
+        using var lentDone = Spare.List(out List<nint> done);
         foreach(var (who, l) in led) {
-            if(!alive.Contains(who)) { (done ??= new()).Add(who); continue; }
+            if(!copies.Contains(who) && Presence.At(who) is null) { done.Add(who); continue; }
             var obj = (GameObjectStruct*)who;
             var character = (CharacterStruct*)who;
             companions.HideBehindCopy(who, l.At, ref l.Origin);
@@ -802,7 +801,7 @@ internal sealed partial class Leading(Settings config, Holds holds, HoldPoses ho
             if(people.LocalOne(who) && l.Releasing && l.UsePosition) { l.Origin = l.At; l.StartRotation = l.Facing; }
             var real = l.UsePosition ? l.Origin : (Vector3)obj->Position;
             // a copy let go far from where the real one stands: it just goes (the real one shows again, where it is)
-            if(l.Releasing && Horizontal(l.At - real).Length() > 3 && companions.IsCopy(who)) { (done ??= new()).Add(who); continue; }
+            if(l.Releasing && Horizontal(l.At - real).Length() > 3 && companions.IsCopy(who)) { done.Add(who); continue; }
             // really moving themselves (a pair following you): their own walk and turn - only the spot is nudged
             l.RealDelta = Horizontal(real - l.LastReal);
             if(l.RealDelta.Length() > 0.6f) l.RealDelta = Vector3.Zero;   // (a jump in what the server says: not a step)
@@ -822,7 +821,7 @@ internal sealed partial class Leading(Settings config, Holds holds, HoldPoses ho
                     character->Timeline.TimelineSequencer.SetSlotSpeed((uint)l.SpeedSlot, 1f);
                     UnlockAnim(character, l);
                     if(!people.IsPair(who)) obj->SetRotation(l.StartRotation);   // (another player too: back as they really face)
-                    (done ??= new()).Add(who);
+                    done.Add(who);
                     continue;
                 }
             }
@@ -967,11 +966,10 @@ internal sealed partial class Leading(Settings config, Holds holds, HoldPoses ho
             l.SpeedSlot = Math.Max(slot, 0);
             obj->SetRotation(l.Facing);
         }
-        if(done != null)
-            foreach(var who in done) {
-                led.Remove(who);
-                companions.ReleaseCopy(who);
-            }
+        foreach(var who in done) {
+            led.Remove(who);
+            companions.ReleaseCopy(who);
+        }
     }
 
     /// <summary>Draws them at their led spot: by a drawing offset (turned the way it shows up), or - if that does nothing
@@ -1240,7 +1238,7 @@ internal sealed class LedAnimation(Action<string> say) {
     }
 
     internal static unsafe string Playing(CharacterStruct* character) {
-        var list = new List<string>();
+        using var lent = Spare.List(out List<string> list);
         for(uint i = 0; i < 14; i++) { var t = character->Timeline.TimelineSequencer.GetSlotTimeline(i); if(t != 0) list.Add($"{i}:{t}"); }
         return string.Join(" ", list);
     }

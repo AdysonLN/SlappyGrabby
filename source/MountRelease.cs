@@ -19,7 +19,7 @@ internal sealed partial class Leading {
     /// <summary>(UI thread, every frame - UpdateLead) hand holding and leashes ended for whoever's on a mount.</summary>
     private void LetGoOnMounts(nint self) {
         var selfMounted = Mounted(self);
-        var ended = new List<string>();
+        using var lentEnded = Spare.List(out List<string> ended);
         // (the real one behind a copy of them)
         nint Real(nint actor) => companions.RealOf(actor) is var original and not 0 ? original : actor;
         // (dragging someone by the tail: over too - TailDrag.cs)
@@ -36,14 +36,17 @@ internal sealed partial class Leading {
             LetGo(h.Actor, real);
             ended.Add(people.NameOf(real));
         }
-        foreach(var line in new List<LeashLine>(leashLines)) {
+        using var lentLines = Spare.List(leashLines, out var lines);
+        foreach(var line in lines) {
             if(IsCompanion(line.Actor)) { if(!selfMounted) continue; }
             else if(!selfMounted && !Mounted(Real(line.Actor))) continue;
             ended.Add(people.NameOf(line.Actor));
             takeOff(line);
         }
         if(ended.Count == 0) return;
-        var names = string.Join(", ", new HashSet<string>(ended));
+        using var lentNames = Spare.Set(out HashSet<string> unique);
+        unique.UnionWith(ended);
+        var names = string.Join(", ", unique);
         Say(selfMounted
             ? $"[Slappy & Grabby] You got on a mount - let go of {names}."
             : $"[Slappy & Grabby] {names} got on a mount - let go.");
