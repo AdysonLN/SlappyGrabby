@@ -1,6 +1,6 @@
 # Testing
 
-Describes `main` at `0f41bd2`, with upstream's 0.1.1933 in it, `PluginStarts` at `650cb0d`, and `Gone`, `Skeleton`, `SkinKeeper`, `StopAll`, `Background` and `Structure` at `65404e9`, `PlainMath` at `6467e85`, `PropTake` at `77fbec7`, `PropFaces` at `4622569`, and `Contracts` with `ActorsOwn` at `daa4f13`. Where this page and the code differ, the code is right.
+Describes `main` at `0f41bd2`, with upstream's 0.1.1933 in it, `PluginStarts` at `650cb0d`, and `Skeleton`, `SkinKeeper`, `StopAll`, `Background` and `Structure` at `65404e9`, `PlainMath` at `6467e85`, `PropTake` at `77fbec7`, `PropFaces` at `4622569`, `Contracts` with `ActorsOwn` at `daa4f13`, and `Gone` at `3be3df7`. Where this page and the code differ, the code is right.
 
 Start with [README.md](README.md). Timings and memory numbers: [performance.md](performance.md). What to do when a suite fails after a change: [porting.md, section 7](porting.md#7-what-will-fail-a-suite-and-what-to-do).
 
@@ -19,7 +19,7 @@ Start with [README.md](README.md). Timings and memory numbers: [performance.md](
 
 ## 1. The state in short
 
-- 46 offline suites. All pass on `4622569`, in a Debug build with 22 warnings. Run the suites before you start.
+- 46 offline suites. All pass on `3be3df7`, in a Debug build with 22 warnings. Run the suites before you start.
 - `tests/Garbage/garbage.txt` says that 204 steps run. The suite only fails when fewer do, so write it again whenever you add one.
 - Five builds were checked in the game, by script: `b897906`, `46ca094`, `c4f2c2b`, `36fe582` and, only for slaps and a part of 3.6, `6aadc4c` (section 8). **Nothing after `6aadc4c` was, so nothing of 0.1.1933 either.**
 - No check with a second player, a real pair or an older version on the other side has been made.
@@ -157,7 +157,7 @@ What to do for each message: [porting.md, section 7](porting.md#7-what-will-fail
 | Suite | Guards |
 |---|---|
 | `CrashNote` | The crash note, with child processes that are killed; torn files; each error once |
-| `Gone` | Built dll. Nothing is read of people who have gone, a minion's skin and a bone asked for by name included, and nothing is noted for the next one there |
+| `Gone` | Built dll. Nothing is read of people who have gone, a minion's skin and a bone asked for by name included, and nothing is noted for the next one there. What is kept by an address (`ByAddress`) goes with who was there, yours stays: every such field of `Plugin` and of the classes it has, so a class you take out needs nothing written here |
 | `Presence` | Who is there, on a made-up object list; by the source's text, that `Pose`, `MinionPose` and `FacePose` ask it; `ByAddress` |
 | `OwnObjects` | Built dll. Our characters and models: ended late enough, once, and only while they are ours; one that was seen gone stays gone; what a character is drawn with goes after it; a new model at the address of one let go of stays; the phone's light is asked of the world's list. Slots and world are made up, nothing of the game's is in it |
 | `PluginStarts` | Built dll, with Penumbra, Glamourer and Customize+ made up and what they are asked written down. Each started again with an actor or copies out: what was lost is given once more, in order and only once; an actor made while Penumbra was off, one with somebody else's collection, one locked into your animation; Glamourer right after Penumbra; all three at once; another plugin, or one unloaded: nothing; nobody listened to after unloading. An actor's look put on, over another, taken off twice and with none on; an actor sent away, all of them, one the game took; Customize+ not answering; your animation set and let go twice; Penumbra missing: told once. What those plugins do with it isn't in it, nor is reading a look's file |
