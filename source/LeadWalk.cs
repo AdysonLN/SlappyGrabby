@@ -183,6 +183,22 @@ internal sealed partial class Leading(Settings config, Holds holds, HoldPoses ho
         selfVelocity = Vector3.Lerp(selfVelocity, selfMoved / dt, 1 - MathF.Exp(-dt * 10));
         // running when you are: moving with walking off (the game's own walk toggle - not guessed from speed)
         selfRunning = moving && control != null && !control->IsWalking;
+        var present = ReleaseGone(self);
+        LetGoOnMounts(self.Address);
+        var (holding, following) = HeldAndFollowing(self);
+        var tailLed = new HashSet<nint>();
+        foreach(var who in holding) LeadOne(self, who, new(at, selfMoved, selfVelocity, moving, dt), tailLed);
+        tailLedNow = tailLed;
+        KeepLeashedApart(self, holding, dt);
+        ReleaseUnheld(holding, following);
+        BreakIfStuck(dt);
+        RetakeHands();
+        companions.ClearCopyTries(holding, following);
+        UpdateHeldIdle(holding, present);
+        StepLed(dt);
+    }
+
+    private HashSet<nint> ReleaseGone(IPlayerCharacter self) {
         // a held character gone from the game (out of range - a player, say): the hand lets go of it at once (nothing of
         // it is left to hold - and it mustn't be read any more)
         var present = leadPresent;
@@ -200,18 +216,7 @@ internal sealed partial class Leading(Settings config, Holds holds, HoldPoses ho
         // (on someone drawn as a Lalafell or a child since: off)
         if(leashLines.RemoveAll(line => !line.Balloon && present.Contains(line.Actor) && DrawnLalafell(line.Actor)) > 0) RenumberLeashes();
         LeashesOffGone(Gone);
-        LetGoOnMounts(self.Address);
-        var (holding, following) = HeldAndFollowing(self);
-        var tailLed = new HashSet<nint>();
-        foreach(var who in holding) LeadOne(self, who, new(at, selfMoved, selfVelocity, moving, dt), tailLed);
-        tailLedNow = tailLed;
-        KeepLeashedApart(self, holding, dt);
-        ReleaseUnheld(holding, following);
-        BreakIfStuck(dt);
-        RetakeHands();
-        companions.ClearCopyTries(holding, following);
-        UpdateHeldIdle(holding, present);
-        StepLed(dt);
+        return present;
     }
 
     private (HashSet<nint> Holding, HashSet<nint> Following) HeldAndFollowing(IPlayerCharacter self) {
