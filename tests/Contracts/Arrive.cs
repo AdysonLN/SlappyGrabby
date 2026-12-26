@@ -130,8 +130,7 @@ internal static class Arrive {
         else Is(wrong, "far too much: left out", string.Join(' ', all.Except(Words(least)).Order()), string.Join(' ', without.Order()));
         if(bytesLeft > 7950) wrong.Add($"far too much: {bytesLeft} bytes");
         Headless.Answer("IPluginLog.Warning", args => { said.Add(string.Join(" | ", args.OfType<string>())); return null; });
-        var logging = Headless.PluginType.GetField("LoggingOn", Headless.Any)!;
-        logging.SetValue(null, true);
+        too["LoggingOn"] = true;
         var writes = too.Its("stateOut");
         Headless.Set(writes, "leftOutSaid", 0);
         for(var i = 0; i < 3; i++) {
@@ -140,7 +139,7 @@ internal static class Arrive {
             // (nothing new: not sent again)
             Is(wrong, "far too much, again", Wire.Sent(too, "SendHands"), "");
         }
-        logging.SetValue(null, false);
+        too["LoggingOn"] = false;
         Is(wrong, "times it's said", said.Count(l => l.Contains("too much at once") && l.Contains("the longest of the rest: anim,")), 1);
         check("too much at once: looks left out in their order, never a refusal, a release, a hand or a count", wrong, $"{plain} bytes to begin with, {props}, {looks} and {moves} of them can go");
 

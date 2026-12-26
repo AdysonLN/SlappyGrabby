@@ -4,7 +4,7 @@ using Dalamud.Plugin.Services;
 
 namespace GrabbySlappy;
 
-internal readonly struct WhenLogging : ILogGate { public static bool On => Plugin.LoggingOn; }
+internal readonly struct WhenLogging : ILogGate { public static bool On => Logging.LoggingOn; }
 
 // Two logs. Dalamud's stays quiet unless logging is on (the dev window, or "/slappy debug" for anyone chasing a bug) - errors
 // always get through. The support log (SupportLog.cs) always has what was done, warnings and errors, and the rest too with logging on.
@@ -16,11 +16,11 @@ public sealed class GatedLog {
     // ---------------------------------------------------------------- what didn't work
 
     internal void Warning(LogLine<Always> line) {
-        if(Plugin.LoggingOn) raw().Warning(line.Whole);
+        if(Logging.LoggingOn) raw().Warning(line.Whole);
         Keep(SupportLog.Kind.Warning, line);
     }
     internal void Warning(string text, [CallerArgumentExpression(nameof(text))] string written = "") {
-        if(Plugin.LoggingOn) raw().Warning(text);
+        if(Logging.LoggingOn) raw().Warning(text);
         Keep(SupportLog.Kind.Warning, text, written);
     }
     internal void Warning(Exception ex, LogLine<Always> line) {
@@ -55,11 +55,11 @@ public sealed class GatedLog {
     /// <summary>Something the plugin did, worth a line in every support log. Not for what comes every frame.</summary>
     internal void Event(string area, LogLine<Always> line) => Happened(SupportLog.Kind.Event, area, line);
     internal void Event(string area, string text, [CallerArgumentExpression(nameof(text))] string written = "") {
-        if(Plugin.LoggingOn) raw().Information($"[{area}] {text}");
+        if(Logging.LoggingOn) raw().Information($"[{area}] {text}");
         Keep(SupportLog.Kind.Event, text, written, area: area);
     }
     private void Happened(SupportLog.Kind kind, string area, LogLine<Always> line) {
-        if(Plugin.LoggingOn) raw().Information($"[{area}] {line.Whole}");
+        if(Logging.LoggingOn) raw().Information($"[{area}] {line.Whole}");
         Keep(kind, line, area);
     }
 
@@ -72,7 +72,7 @@ public sealed class GatedLog {
         Keep(SupportLog.Kind.Detail, line, area);
     }
     internal void Trace(string area, string text, [CallerArgumentExpression(nameof(text))] string written = "") {
-        if(!Plugin.LoggingOn) return;
+        if(!Logging.LoggingOn) return;
         raw().Information($"[{area}] {text}");
         Keep(SupportLog.Kind.Detail, text, written, area: area);
     }
@@ -82,7 +82,7 @@ public sealed class GatedLog {
         Keep(SupportLog.Kind.Detail, line);
     }
     internal void Information(string text, [CallerArgumentExpression(nameof(text))] string written = "") {
-        if(!Plugin.LoggingOn) return;
+        if(!Logging.LoggingOn) return;
         raw().Information(text);
         Keep(SupportLog.Kind.Detail, text, written);
     }
@@ -92,7 +92,7 @@ public sealed class GatedLog {
         Keep(SupportLog.Kind.Detail, line);
     }
     internal void Debug(string text, [CallerArgumentExpression(nameof(text))] string written = "") {
-        if(!Plugin.LoggingOn) return;
+        if(!Logging.LoggingOn) return;
         raw().Debug(text);
         Keep(SupportLog.Kind.Detail, text, written);
     }

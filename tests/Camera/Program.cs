@@ -23,8 +23,7 @@ internal static unsafe partial class Program {
 
     private static int Main(string[] args) {
         Headless.Load(args.Length > 0 ? args[0] : Path.Combine(Headless.Meta("Here"), "..", "..", "source", "bin", "Debug", "GrabbySlappy.dll"));
-        Headless.Start();
-        Headless.PluginType.GetField("LoggingOn", Headless.Any)!.SetValue(null, true);
+        Headless.Start()["LoggingOn"] = true;
         Cameras();   // (after it: starting answers for the game itself)
         if(args.Length == 0) {
             Rules();

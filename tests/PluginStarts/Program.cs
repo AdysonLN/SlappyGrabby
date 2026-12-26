@@ -234,8 +234,7 @@ internal static class Restarts {
         Case("no Penumbra: said once, whoever wants something of it, and again once it's started", h => { penumbraThere = false; Actor(h, stage: 1, collection: false); }, h => {
             var said = 0;
             Headless.Answer("IPluginLog.Warning", with => { if(with[0] is string line && line.StartsWith("[actor] Penumbra: ")) said++; return null; });
-            var logging = Headless.Field(Headless.PluginType, "LoggingOn")!;
-            logging.SetValue(null, true);
+            h["LoggingOn"] = true;
             try {
                 Looks(h, "PenumbraStarted");
                 for(var i = 0; i < 3; i++) { Looks(h, "Put", One(h), Read()); Frame(h); }
@@ -243,7 +242,7 @@ internal static class Restarts {
                 Looks(h, "PenumbraStarted");
                 Frame(h);
                 asked.Add($"{said}");
-            } finally { logging.SetValue(null, false); }
+            } finally { h["LoggingOn"] = false; }
         }, "sizes off", "1", "2", "look state", "sizes sizes", "look state", "look state");
     }
 

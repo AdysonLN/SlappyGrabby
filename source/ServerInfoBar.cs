@@ -3,16 +3,12 @@ using System.Text;
 using Dalamud.Game.Gui.Dtr;
 using Dalamud.Game.Text.SeStringHandling;
 using Dalamud.Game.Text.SeStringHandling.Payloads;
-using Dalamud.IoC;
-using Dalamud.Plugin.Services;
 
 namespace GrabbySlappy;
 
 // The game's server info bar (top right): how many pairs are near you - an X while sync isn't connected or the plugin's
 // off. Off unless turned on (Settings, General). Clicked: the main window.
 public sealed partial class Plugin {
-    [PluginService] public static IDtrBar DtrBar { get; private set; } = null!;
-
     private IDtrBarEntry? dtrEntry;
     private static readonly string DtrIcon = ((char)Dalamud.Game.Text.SeIconChar.BoxedLetterS).ToString();   // (Slappy's mark in the bar)
     private const string DtrCross = "\uE04C";   // (the X other sync plugins show too: not connected)

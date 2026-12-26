@@ -86,7 +86,7 @@ internal static class SharpFonts {
         if(frame == inUseFrame) return;
         inUseFrame = frame;
         // (before every window: it mustn't keep them from being drawn)
-        try { UiTidy.Leftover(); } catch(Exception ex) { if(!leftoverSaid) { leftoverSaid = true; Plugin.Log.Warning(ex, "[fonts] couldn't look for an icon font left on"); } }
+        try { UiTidy.Leftover(); } catch(Exception ex) { if(!leftoverSaid) { leftoverSaid = true; Log.Warning(ex, "[fonts] couldn't look for an icon font left on"); } }
         foreach(var held in inUse.Values) held.Dispose();
         inUse.Clear();
         var now = Environment.TickCount64;
@@ -123,7 +123,7 @@ internal static class SharpFonts {
             if(handle.TryLock(out _) is not { } got) return null;
             inUse[handle] = locked = got;
         }
-        if(unlogged.Remove(handle, out var what)) Plugin.Log.Debug($"[fonts] {new OurText(what)}: {locked.ImFont.Glyphs.Size} glyphs");
+        if(unlogged.Remove(handle, out var what)) Log.Debug($"[fonts] {new OurText(what)}: {locked.ImFont.Glyphs.Size} glyphs");
         return locked.ImFont;
     }
 
