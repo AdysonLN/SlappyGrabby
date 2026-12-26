@@ -13,3 +13,4 @@ global using static GrabbySlappy.BodyKind;
 global using static GrabbySlappy.GameCamera;
 global using static GrabbySlappy.Unseen;
 global using static GrabbySlappy.FrameTime;
+global using static GrabbySlappy.DpsReset;

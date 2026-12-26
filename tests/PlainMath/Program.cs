@@ -11,6 +11,7 @@ namespace GrabbySlappy.Tests;
 
 // The maths everybody calls gives the numbers it gave: numbers.txt was written by the build before they were taken out of Plugin
 // (a46ff31). Asked by name of the built dll, wherever they are by now (tests/Contracts/Headless.cs).
+// And the reset buttons of the DPS settings.
 //   dotnet run            today's Debug build
 //   dotnet run -- write   numbers.txt anew: only for a new case, never to make this pass
 internal static class Program {
@@ -120,6 +121,37 @@ internal static class Program {
         Check("written down for a recording", (string)Call("LogV", new Vector3(1.23456f, 0, -2)) == "[1.2346,0,-2]" && (string)Call("LogQ", new Quaternion(0, .5f, 0, 1)) == "[0,0.5,0,1]", Call("LogV", new Vector3(1.23456f, 0, -2)));
     }
 
+    // ---- the reset buttons (source/DpsReset.cs): whose settings they're handed, and nobody else's
+
+    private static void Resets() {
+        object Settings() => Activator.CreateInstance(Headless.SettingsType)!;
+        object? Of(object settings, string field) => Headless.Field(settings.GetType(), field)!.GetValue(settings);
+        bool Usual(int section, object of, object? mine) => (bool)Call("DpsSectionIsDefault", section, of, mine);
+
+        var sections = (System.Collections.IDictionary)Headless.Field(Headless.Dll.GetType("GrabbySlappy.DpsReset")!, "DpsSectionResets")!.GetValue(null)!;
+        var unusual = sections.Keys.Cast<int>().Where(s => !Usual(s, Settings(), Settings())).ToList();
+        Check("new settings are as they come, in every dropdown", sections.Count > 10 && unusual.Count == 0, string.Join(", ", unusual));
+
+        object mine = Settings(), actors = Settings();
+        foreach(var one in new[] { mine, actors }) { Headless.Set(one, "KnotAtCm", 9f); ((float[])Of(one, "JiggleStrength")!)[1] = 2; Headless.Set(one, "SndStrokeFar", 3f); }
+        Check("a changed one is seen", !Usual(10, actors, null) && !Usual(3, actors, null));
+        Check("what's yours alone is looked at in yours, and left out without them", !Usual(17, Settings(), mine) && Usual(17, actors, null));
+        foreach(var section in new[] { 10, 3, 17 }) Call("DpsSectionReset", section, actors, null);
+        Check("put back on an actor's", Usual(10, actors, null) && Usual(3, actors, null) && ((float[])Of(actors, "JiggleStrength")!)[1] == 1);
+        Check("...what's yours alone isn't, there", (float)Of(actors, "SndStrokeFar")! == 3);
+        Check("...and yours stay as they were", (float)Of(mine, "KnotAtCm")! == 9 && ((float[])Of(mine, "JiggleStrength")!)[1] == 2 && (float)Of(mine, "SndStrokeFar")! == 3);
+        Call("DpsSectionReset", 17, actors, mine);
+        Check("what's yours alone is put back on yours", (float)Of(mine, "SndStrokeFar")! == 8 && (float)Of(mine, "KnotAtCm")! == 9);
+
+        var stroke = ((Array)Of(mine, "HandStrokes")!).GetValue(1)!;
+        var speed = Headless.Field(stroke.GetType(), "Speed")!;
+        speed.SetValue(stroke, (float)speed.GetValue(stroke)! + 1);
+        var seen = !Usual(0, mine, mine);
+        Call("DpsSectionReset", 0, mine, mine);
+        Check("a hand's stroke is put back with new ones, not with those everybody is measured by", seen && Usual(0, mine, mine) &&
+            !ReferenceEquals(((Array)Of(mine, "HandStrokes")!).GetValue(1), ((Array)Of(Headless.Field(Headless.Dll.GetType("GrabbySlappy.DpsReset")!, "SettingsDefaults")!.GetValue(null)!, "HandStrokes")!).GetValue(1)));
+    }
+
     private static bool Same(double[] now, double[] was) => now.Length == was.Length && now.Zip(was).All(p => Math.Abs(p.First - p.Second) <= 2e-5 * Math.Max(1, Math.Abs(p.Second)));
 
     private static int Main(string[] args) {
@@ -134,6 +166,7 @@ internal static class Program {
         foreach(var (name, numbers) in now) Check(name, was.Remove(name, out var then) && Same(numbers, then), string.Join(' ', numbers));
         Check("every number written down is asked for", was.Count == 0, string.Join(", ", was.Keys));
         Meant();
+        Resets();
         Console.WriteLine(failed == 0 ? "all ok" : $"{failed} failed");
         return failed == 0 ? 0 : 1;
     }

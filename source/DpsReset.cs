@@ -10,9 +10,9 @@ namespace GrabbySlappy;
 
 // The DPS settings' reset buttons: a small reload arrow after a slider or a dropdown (that one back to as it comes),
 // and Reset on each dropdown's bar (everything in it). Whose settings: the ones being edited - yours, or an actor's.
-public sealed partial class Plugin {
+internal static class DpsReset {
     internal static readonly Settings SettingsDefaults = new();
-    private static readonly HandStroke HandStrokeDefault = new();
+    internal static readonly HandStroke HandStrokeDefault = new();
     private static readonly Dictionary<(Type, string), FieldInfo?> resetFieldCache = new();
 
     internal static FieldInfo? ResetField(Type type, string name) {
@@ -100,7 +100,7 @@ public sealed partial class Plugin {
     // ------------------------------------------------------------------ a whole dropdown
 
     // (what's in each dropdown - by its number; "M:" yours alone: not put back while editing an actor)
-    private static readonly Dictionary<int, string[]> DpsSectionResets = new() {
+    internal static readonly Dictionary<int, string[]> DpsSectionResets = new() {
         [0] = new[] { "HandStrokes" },
         [17] = new[] {
             "SndStrokeOn", "SndStrokeVolume", "SndFingerOn", "SndFingerVolume", "SndTitsOn", "SndTitsVolume", "SndSquelchOn", "SndSquelchVolume",

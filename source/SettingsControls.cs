@@ -24,7 +24,7 @@ public sealed partial class Plugin {
         }
     }
 
-    private static readonly Vector4 PanelAccent = new(0.85f, 0.85f, 0.85f, 1f);
+    internal static readonly Vector4 PanelAccent = new(0.85f, 0.85f, 0.85f, 1f);
     private static Vector4 PanelSelection => Vector4.Lerp(SettingsWindow.ActionBackground,PanelAccent,0.42f);
 
     /// <summary>(After a panel button) a faint outline on one that's neither lit nor under the mouse - it had none.</summary>
