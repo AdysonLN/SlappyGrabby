@@ -76,11 +76,10 @@ public sealed partial class Plugin {
         foreach(var line in lines) {
             if(line.SpotRest == null || BodyUnderMouse(line.Actor, mouse) > 1.6f) continue;
             spotWheelHover = true;   // (the camera's zoom kept by the leash's wheel code)
-            if(io.MouseWheel == 0 && (DateTime.UtcNow - leashWheelAt).TotalSeconds > 0.5) KeepCameraZoom(true);
+            if(io.MouseWheel == 0) cameraZoom.Keep();
             if(io.MouseWheel != 0) {
                 line.SpotOut = Math.Clamp(line.SpotOut + MathF.Sign(io.MouseWheel) * 0.01f, -0.3f, 0.3f);
-                leashWheelAt = DateTime.UtcNow;   // (the camera's zoom put back meanwhile - the game zooms on the wheel too)
-                KeepCameraZoom(false);
+                cameraZoom.Turned();
             }
             var label = $"{NameOf(line.Actor)}'s clip: {line.SpotOut * 100:0} cm out  (Ctrl + wheel)";
             var labelAt = mouse + new Vector2(16, -18) * UiScale;

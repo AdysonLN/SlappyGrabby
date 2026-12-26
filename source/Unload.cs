@@ -99,7 +99,7 @@ public sealed partial class Plugin {
 
         // ---- what's given back bit by bit, every frame, while it's on: all of it now
         new("phone", PutPhoneAway, Unloaded, TurnedOff, LoggedOut),
-        new("camera zoom", () => LockCameraZoom(false), Unloaded, TurnedOff),   // (as it was. The phone never has the camera with this held: it lets it go first - Phone.cs)
+        new("camera zoom", cameraZoom.LetGo, Unloaded, TurnedOff),   // (as it was. The phone never has the camera with this held: it lets it go first - Phone.cs)
         new("faces", ReleaseFaces, Unloaded, TurnedOff),
         new("commands", () => { foreach(var name in CommandNames) Commands.RemoveHandler(name); }, Unloaded),
         new("main button", () => Interface.UiBuilder.OpenMainUi -= OpenSettings, Unloaded),

@@ -165,7 +165,7 @@ public sealed partial class Plugin {
         if(camera == null) return;
         if(!phoneCamHeld || phoneCamera != (nint)camera) {
             if(phoneCamHeld) ReleasePhoneCamera();
-            if(zoomLocked) LockCameraZoom(false);   // (the leash's zoom hold let go first: what's kept is your own camera's)
+            cameraZoom.LetGo();   // (the leash's zoom hold first: what's kept is your own camera's)
             camMinWas = camera->MinDistance; camMaxWas = camera->MaxDistance; camDistanceWas = camera->Distance;
             camTiltWas = camera->TiltOffset;
             camYawWas = camera->DirH;
@@ -217,7 +217,7 @@ public sealed partial class Plugin {
         if(!phoneCamHeld) return;
         phoneCamHeld = false;
         phoneWheelWanted = false;
-        // (the camera it was held on - another one in front since, a cutscene's: that one still, as in LockCameraZoom)
+        // (the camera it was held on - another one in front since, a cutscene's: that one still, as in CameraZoom.cs)
         var camera = (FFXIVClientStructs.FFXIV.Client.Game.Camera*)phoneCamera;
         if(camera == null) return;
         // (put back only what's still ours - changed by something else since (a camera profile), it's left as that is)

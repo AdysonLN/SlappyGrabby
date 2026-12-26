@@ -243,10 +243,7 @@ public sealed partial class Plugin {
             foreach(var line in leashLines)
                 if(ObjectAlive(line.Actor) && BodyUnderMouse(line.Actor, mouse) < 1.4f) { over = true; break; }
         }
-        var now = DateTime.UtcNow;
-        if(ctrl && over) zoomHoverAt = now;
-        // (held on a moment after, while Ctrl still is: a frame off them doesn't let one through)
-        LockCameraZoom(ctrl && !typingNow && config.Enabled && (now - zoomHoverAt).TotalSeconds < 0.4);
+        cameraZoom.Tick(ctrl, over, may: !typingNow && config.Enabled);
         yankHoverNow = false;
     }
 
@@ -368,13 +365,12 @@ public sealed partial class Plugin {
         var wheel = io.MouseWheel;
         var ctrl = io.KeyCtrl || (GetAsyncKeyState(0x11) & 0x8000) != 0;
         // (the camera kept where it is meanwhile: the game zooms on the wheel too - it's put back as it was)
-        var wheelNow = DateTime.UtcNow;
         if(hit != null && ctrl) yankHoverNow = true;
         if((hit != null || nippleWheelHover || spotWheelHover) && ctrl) {
-            if(wheel == 0 && (wheelNow - leashWheelAt).TotalSeconds > 0.5) KeepCameraZoom(true);
-        } else if((wheelNow - leashWheelAt).TotalSeconds > 0.5) leashZoomKept = false;
-        if(wheel != 0 && hit != null && ctrl) leashWheelAt = wheelNow;
-        if((wheelNow - leashWheelAt).TotalSeconds < 0.5) KeepCameraZoom(false);
+            if(wheel == 0) cameraZoom.Keep();
+        } else cameraZoom.Forget();
+        if(wheel != 0 && hit != null && ctrl) cameraZoom.Turned();
+        else cameraZoom.PutBack();
         if(hit != null && ctrl && hit.SpotRest == null) {   // (a clip with a spot of its own: the wheel's the clip's - LeashSpot.cs)
             // (Ctrl over them: what the wheel does, shown - and it's theirs)
             leashLengthShown = (hit, DateTime.UtcNow);

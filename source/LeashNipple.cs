@@ -140,12 +140,11 @@ public sealed partial class Plugin {
         var rest = hit.Cloud.Vertices[leftIndex].Rest;
         if(hit.Line != null) {
             nippleWheelHover = true;   // (the camera's zoom kept by the leash's wheel code: over their breasts too)
-            if(io.MouseWheel == 0 && (DateTime.UtcNow - leashWheelAt).TotalSeconds > 0.5) KeepCameraZoom(true);
+            if(io.MouseWheel == 0) cameraZoom.Keep();
             // Ctrl + the wheel: the clamps further out of the skin / in closer (this one's own - not the leash's length)
             if(io.MouseWheel != 0) {
                 hit.Line.NippleOut = Math.Clamp(hit.Line.NippleOut + MathF.Sign(io.MouseWheel) * 0.002f, -0.03f, 0.06f);
-                leashWheelAt = DateTime.UtcNow;   // (the camera's zoom put back meanwhile - the game zooms on the wheel too)
-                KeepCameraZoom(false);
+                cameraZoom.Turned();
                 return true;
             }
             if(pressed) nippleDragging = hit.Line;

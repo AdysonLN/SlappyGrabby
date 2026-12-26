@@ -74,6 +74,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly ToysOnBodies toysOnBodies;
     private readonly Grips grips = new();
     private readonly Crouching crouching;
+    private readonly CameraZoom cameraZoom;
     private readonly Leaning leaning;
     private readonly PassedOut passedOut;
     private readonly PassedOutBubble passedOutBubble;
@@ -111,6 +112,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         dpsSpeeds = new DpsSpeeds(scene, remotes, RemoteFor, StyleFor, AnimByOther);
         arms = new Arms(new() { Free = ArmFree, MayLean = ArmMayLean, Kissing = kissWeight.ContainsKey, Holding = ArmsHolding, Riding = SelfRiding }, skinNow);
         renderOrder = new RenderOrder(OnRender);
+        cameraZoom = new CameraZoom(() => phoneCamHeld, () => clock.Elapsed.TotalSeconds);
         sounds = new SoundEngine(() => clock.Elapsed.TotalSeconds, new SoundClips(() => clock.Elapsed.TotalSeconds, SoundClips.ReadClip, Sounds.ClipBad), AudioSessions.WhereTo,
             (what, ex) => Log.Warning($"[sound] {new OurText(what)}: {ex}"), SoundOutput.LowDelay, SoundOutput.Plain) { Last = ears.Behind };
         pairSounds = new PairSounds(() => PairAudioSettings.Of(mainConfig), SenderOf, AutoConfigured);
