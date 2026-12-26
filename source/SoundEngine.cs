@@ -101,7 +101,7 @@ internal sealed class SoundEngine(Func<double> now, SoundClips clips, Func<strin
     /// <param name="smooth">How much of its highs are left (1: all).</param>
     /// <param name="send">How much of it goes into the reverb.</param>
     internal void Play(float[] clip, float from, float gain, float pan, bool voice, float smooth, float send, PairChannel? channel) {
-        if(output is not { } to) return;
+        if(output is not { } to || !float.IsFinite(gain) || !float.IsFinite(pan)) return;   // (its place isn't one: the reverb would never get over it)
         var start = (int)(from * SoundRate);
         to.Mixer.AddMixerInput(new SoundVoice(clip, start, gain, pan, Hush, voice, smooth, channel));
         if(send > 0f && to.Reverb.Wet > 0f) to.Reverb.Input.AddMixerInput(new SoundSend(clip, start, gain * send, smooth, Hush, voice, channel));

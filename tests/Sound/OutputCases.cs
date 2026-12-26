@@ -87,6 +87,11 @@ internal static class OutputCases {
         Check("...heard again after", c.Last.Loudest() > .1f);
         pair.Stopped = true;
         Check("their pair muted: ended", c.Last.Loudest() == 0);
+        c.Engine.Hush.Se = false;
+        c.Engine.Play([.5f], 0, float.NaN, 0f, false, float.NaN, 1f, null);
+        c.Engine.Play([.5f], 0, 1f, float.NaN, false, 1f, 1f, null);
+        c.Slap();
+        Check("one whose place isn't one: left out, the next is heard", c.Last.Loudest() is > .1f and < 10f, c.Last.Loudest());
     }
 
     private static void Late() {
