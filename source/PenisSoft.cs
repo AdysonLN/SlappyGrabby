@@ -232,7 +232,7 @@ public sealed partial class Plugin {
             if(toySpot == ToySpotShaft) touches[toyOn] = (touches.TryGetValue(toyOn, out var hadToy) ? hadToy : 0f) + ArouseToy * dt;
             else Arouse(toyOn, ArouseToy);
         }
-        foreach(var run in toyRemote.Runs) if(run.Active && run.Most > 0.03f) Arouse(run.Receiver, ArouseToy * Math.Clamp(run.Most * 1.5f, 0.3f, 1f));
+        using(var read = toyRemote.ReadRuns()) foreach(var run in read.Runs) if(run.Active && run.Most > 0.03f) Arouse(run.Receiver, ArouseToy * Math.Clamp(run.Most * 1.5f, 0.3f, 1f));
         // (a hand on their breasts - a grab, Grab Tits; anyone's hand, their own too: turned on by it, each breast held)
         // (...their butt the same; and whoever's hand it is - on someone else's breasts, butt or shaft: turned on too, slower)
         void Breast(HandHold? hold, nint whose) {

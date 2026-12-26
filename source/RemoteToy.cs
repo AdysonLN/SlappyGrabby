@@ -1,10 +1,9 @@
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.Linq;
 using System.Numerics;
 using System.Text;
 using System.Text.Json;
+using System.Threading.Tasks;
 using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
 using GameCharacter = FFXIVClientStructs.FFXIV.Client.Game.Character.Character;
@@ -57,7 +56,7 @@ internal sealed class ToySource {
 internal sealed class ToyRun {
     public nint Receiver;
     public bool Mine;                    // (your own body: your hands, your real toys)
-    public RemoteToyGear?[] Gear = new RemoteToyGear?[RemoteToyCount];
+    public readonly RemoteToyGear?[] Gear = new RemoteToyGear?[RemoteToyCount];
     public readonly List<ToySource> From = new();
     public readonly float[] Felt = new float[RemoteToyCount];   // (each toy now, 0 to 1)
     public float Most;
@@ -125,11 +124,13 @@ internal sealed class ToyRemote(Settings config, Scene scene, TestCopy copyForTe
         return side;
     }
 
-    private volatile ToyRun[] toyRuns = Array.Empty<ToyRun>();
-    /// <summary>...as the bone update shows them: none while it's all off.</summary>
-    internal ToyRun[] Buzzing => config.Enabled ? toyRuns : [];
+    private readonly ToySource mySource = new() { Who = "You" };
+    private volatile ToyRun[] toyRuns = [];
+    private ToyRun[] spareRuns = [];
+    private readonly Dictionary<ToyRun[], int> readers = new();
     private volatile float remoteToyFelt;   // (your own toys, as strong as the strongest - your real toys take it: Toys.cs)
 
+    /// <summary>On the UI thread, until the next update. The bone update borrows its runs instead.</summary>
     internal ToyRun[] Runs => toyRuns;
     internal float Felt => remoteToyFelt;
     internal float ShakeOf(string uid) => remoteToySides.TryGetValue(uid, out var their) ? their.Shake : 1f;
@@ -218,7 +219,7 @@ internal sealed class ToyRemote(Settings config, Scene scene, TestCopy copyForTe
     }
 
     internal void Forget() {
-        toyRuns = Array.Empty<ToyRun>();
+        Publish([]);
         remoteToyFelt = 0f;
     }
 
@@ -247,11 +248,52 @@ internal sealed class ToyRemote(Settings config, Scene scene, TestCopy copyForTe
 
     // ---------------------------------------------------------------- every frame (UI)
 
+    // The UI can get ahead by more than one frame. Only reuse what the last reader has finished with.
+    internal readonly struct Reading(ToyRemote owner, ToyRun[] runs) : IDisposable {
+        internal ToyRun[] Runs => runs;
+        public void Dispose() => owner.Release(runs);
+    }
+
+    internal Reading ReadRuns(bool buzzingOnly = false) {
+        if(toyRuns.Length == 0 || buzzingOnly && !config.Enabled) return new(this, []);
+        lock(readers) {
+            var runs = toyRuns;
+            if(runs.Length > 0) readers[runs] = readers.GetValueOrDefault(runs) + 1;
+            return new(this, runs);
+        }
+    }
+
+    private void Release(ToyRun[] runs) {
+        if(runs.Length == 0) return;
+        lock(readers) {
+            if(--readers[runs] != 0) return;
+            readers.Remove(runs);
+            if(runs != toyRuns) spareRuns = runs;
+        }
+    }
+
+    private ToyRun[] TakeSpare() {
+        lock(readers) {
+            var runs = spareRuns;
+            spareRuns = [];
+            return runs;
+        }
+    }
+
+    private void Publish(ToyRun[] next) {
+        if(next.Length == 0 && toyRuns.Length == 0) return;
+        lock(readers) {
+            var previous = toyRuns;
+            toyRuns = next;
+            if(previous.Length > 0 && !readers.ContainsKey(previous)) spareRuns = previous;
+        }
+    }
+
     internal void UpdateRemoteToys(bool open, Action<string> prompt) {
         var now = clock.Elapsed.TotalSeconds;
         if(remoteBurst && ImGui.GetFrameCount() - remoteBurstFrame > 2) remoteBurst = false;   // (the button not drawn: let go)
         if(remotePhoneOut && !phone.Up()) remotePhoneOut = false;   // (put away by you: not ours to put away again)
-        foreach(var uid in remoteToySides.Keys.ToList()) if(!remotes.ContainsKey(uid)) remoteToySides.Remove(uid);
+        foreach(var uid in remoteToySides.Keys) if(!remotes.ContainsKey(uid)) remoteToySides.Remove(uid);
         consent.Expire();
         var self = Objects.LocalPlayer;
         var off = self == null || !config.DpsOn || noFollowHere() || Client.IsGPosing || SelfLalafell;
@@ -287,22 +329,34 @@ internal sealed class ToyRemote(Settings config, Scene scene, TestCopy copyForTe
         if(asking.Length > 0) prompt(asking);
 
         // who's buzzing on your screen: your remote's one, pairs' remotes on you, pairs' on each other
-        var runs = new Dictionary<nint, ToyRun>();
+        using var lent = Spare.Map(out Dictionary<nint, ToyRun> runs);
+        ToyRun[] next = [];
         ToyRun RunOn(nint who, RemoteToyGear?[] gear) {
             who = DrawnAs(who);   // (a pair walking with you: their copy's the one drawn - the real one's hidden under it)
             if(!runs.TryGetValue(who, out var run)) {
                 var shake = who == me || copyForTests.Is(who) ? (config.RemoteToyShake ? Math.Clamp(config.RemoteToyShakeStrength, 0f, 3f) : 0f)
                     : people.RemoteFor(who) is { } r && remoteToySides.TryGetValue(r.Uid, out var their) ? their.Shake : 1f;
-                runs[who] = run = new ToyRun { Receiver = who, Gear = (RemoteToyGear?[])gear.Clone(), Mine = who == me, Shake = shake };   // (a copy: theirs is refilled as their state comes)
+                if(runs.Count == 0) next = TakeSpare();
+                run = runs.Count < next.Length ? next[runs.Count] : new ToyRun();
+                run.Receiver = who;
+                run.Mine = who == me;
+                run.Shake = shake;
+                gear.CopyTo(run.Gear, 0);   // (theirs is refilled as their state comes)
+                Array.Clear(run.Felt);
+                Array.Clear(run.OwnBones);
+                run.Active = false;
+                runs.Add(who, run);
             }
             return run;
         }
         if(remoteSession is { } mineNow && RemoteConnected(mineNow) && !DrawnLalafell(mineNow.Target)) {
             var gear = mineNow.To.Length == 0 ? MyRemoteGear() : people.RemoteFor(mineNow.Target) is { } theirs ? ToySideOf(theirs.Uid).Gear : null;
             if(gear != null) {
-                var src = new ToySource { Pattern = remotePattern, Speed = remoteSpeed, Burst = remoteBurst, Who = "You" };
-                for(var i = 0; i < RemoteToyCount; i++) src.Levels[i] = remoteLinked ? remoteMaster : remoteLevels[i];
-                RunOn(mineNow.Target, gear).From.Add(src);
+                mySource.Pattern = remotePattern;
+                mySource.Speed = remoteSpeed;
+                mySource.Burst = remoteBurst;
+                for(var i = 0; i < RemoteToyCount; i++) mySource.Levels[i] = remoteLinked ? remoteMaster : remoteLevels[i];
+                RunOn(mineNow.Target, gear).From.Add(mySource);
             }
         }
         foreach(var (uid, side) in remoteToySides) {
@@ -335,8 +389,13 @@ internal sealed class ToyRemote(Settings config, Scene scene, TestCopy copyForTe
                 run.Most = MathF.Max(run.Most, felt);
                 if(gear.Own) run.OwnBones[i] = OwnItemBones(run.Receiver, gear.Slot);
             }
+            run.From.Clear();   // (the sources change with the next message: only the levels go to the bones)
         }
-        toyRuns = runs.Values.ToArray();
+        if(next.Length != runs.Count) {
+            next = new ToyRun[runs.Count];
+            runs.Values.CopyTo(next, 0);
+        }
+        Publish(next);
         remoteToyFelt = runs.TryGetValue(me, out var myRun) && config.ToysRemoteTaken ? myRun.Most : 0f;
         UpdateRemoteHands(myRun, now);
         // (the remote's screen on the phone: off for now - to be done again)
@@ -446,7 +505,37 @@ internal sealed class ToyRemote(Settings config, Scene scene, TestCopy copyForTe
 
     // ---------------------------------------------------------------- your own item: its model's bones
 
-    private readonly ConcurrentDictionary<string, HashSet<string>?> ownItemBones = new();
+    // Only the UI keeps the reads. A late answer for a file let go of can't put it back.
+    private readonly Dictionary<string, (long Used, Task<HashSet<string>?> Read)> ownItemBones = new();
+    private long itemUse;
+
+    private void KeepItemBones(string file, Task<HashSet<string>?> read) {
+        if(ownItemBones.Count >= 64) {
+            var oldest = string.Empty;
+            var used = long.MaxValue;
+            foreach(var (name, entry) in ownItemBones)
+                if(entry.Used < used) (oldest, used) = (name, entry.Used);
+            ownItemBones.Remove(oldest);
+        }
+        ownItemBones.Add(file, (++itemUse, read));
+    }
+
+    private static Task<HashSet<string>?> ReadItemBones(string file) =>
+        Background.Run<HashSet<string>?>("worn piece's bones", _ => {
+            try {
+                if(ReadModelBytes(file) is { } bytes) return new HashSet<string>(MdlReader.Read(bytes).AllBones, StringComparer.Ordinal);
+            } catch(Exception ex) { Log.Debug($"[remote toy] reading {file}: {ex}"); }
+            return null;
+        });
+
+    private HashSet<string>? BonesForFile(string file) {
+        if(!ownItemBones.TryGetValue(file, out var entry)) {
+            KeepItemBones(file, ReadItemBones(file));
+            return null;
+        }
+        ownItemBones[file] = (++itemUse, entry.Read);
+        return entry.Read.IsCompletedSuccessfully ? entry.Read.Result : null;
+    }
 
     /// <summary>The bones a worn piece's model is weighted to (read in the background, once a file) - null: not yet / none.</summary>
     private unsafe HashSet<string>? OwnItemBones(nint actor, int slot) {
@@ -459,17 +548,7 @@ internal sealed class ToyRemote(Settings config, Scene scene, TestCopy copyForTe
         var name = ResourcePath(ref model->ModelResourceHandle->ResourceHandle.FileName);
         var bar = name.LastIndexOf('|');
         if(bar >= 0) name = name[(bar + 1)..];
-        if(!name.EndsWith(".mdl", StringComparison.OrdinalIgnoreCase)) return null;
-        if(ownItemBones.TryGetValue(name, out var known)) return known;
-        if(ownItemBones.Count > 64) ownItemBones.Clear();
-        ownItemBones[name] = null;
-        var file = name;
-        Background.Run("worn piece's bones", _ => {
-            try {
-                if(ReadModelBytes(file) is { } bytes) ownItemBones[file] = new HashSet<string>(MdlReader.Read(bytes).AllBones, StringComparer.Ordinal);
-            } catch(Exception ex) { Log.Debug($"[remote toy] reading {file}: {ex}"); }
-        });
-        return null;
+        return name.EndsWith(".mdl", StringComparison.OrdinalIgnoreCase) ? BonesForFile(name) : null;
     }
 
     // ---------------------------------------------------------------- sync
