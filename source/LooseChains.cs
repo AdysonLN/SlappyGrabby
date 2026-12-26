@@ -602,7 +602,7 @@ public sealed partial class Plugin {
     private List<HairChain> HairChains(nint actor) {
         var print = SkeletonsPrint(actor);
         if(print == 0) return NoHair;
-        var skin = Skin(actor) is { } cloud ? cloud : null;
+        var skin = Skin(actor);
         if(hairSets.TryGetValue(actor, out var known) && known.Print == print && known.Skin == skin) return known.Chains;
         var chains = FindHairChains(actor, HairWeighted(skin), out var fromBody);
         hairSets[actor] = new HairSet(print, skin, chains);

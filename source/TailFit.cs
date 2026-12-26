@@ -42,12 +42,12 @@ public sealed partial class Plugin {
             if(fit == null || !fit.For(names, count)) m.Outfit.Fits[part] = fit = MakeTailFit(m.Body!, tube, names, count);
             if(fit.Ok) return fit;
         }
-        return part == 0 && skins.TryGetValue(actor, out var cloud) ? TailFitOf(cloud, names, count) : null;
+        return part == 0 && Skin(actor) is { } cloud ? TailFitOf(cloud, names, count) : null;
     }
 
     /// <summary>A skin's tail along a chain (made once, kept with the skin). Null: no tail read in it.</summary>
     internal static TailFit? TailFitOf(SkinCloud cloud, string[] names, int count) {
-        if(!cloud.Done || !cloud.HasTail || count < 2 || count > names.Length) return null;
+        if(!cloud.HasTail || count < 2 || count > names.Length) return null;
         if(cloud.TailFit is { } known && known.For(names, count)) return known.Ok ? known : null;
         var fit = MakeTailFit(cloud, names, count);
         cloud.TailFit = fit;

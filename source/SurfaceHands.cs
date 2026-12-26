@@ -487,7 +487,7 @@ public sealed partial class Plugin {
         leanSoles[(who, side)] = had = (form, under != null || LeanSkinKnown(who), LeanSoleOf(under ?? LeanUnderOf(form!)));
         return had.Sole;
     }
-    private bool LeanSkinKnown(nint who) => Skin(who) is { } cloud;
+    private bool LeanSkinKnown(nint who) => Skin(who) != null;
 
     /// <summary>The skin of someone's palm and the ball of their thumb, the hand open (as LeanSole has it). Null: not known.</summary>
     private List<Vector3>? LeanSkinUnder(nint who, int side) {

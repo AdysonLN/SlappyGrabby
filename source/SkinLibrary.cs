@@ -30,6 +30,11 @@ internal static unsafe partial class SkinLibrary {
     /// <summary>That one's skin as it was read. Null: none, or not through yet. (Any thread. Asked for with RequestSkin.)</summary>
     internal static SkinCloud? Skin(nint actor) => skins.TryGetValue(actor, out var cloud) && cloud.Done ? cloud : null;
 
+    /// <summary>Whether that one's skin is being read right now: there's none till it's through.</summary>
+    internal static bool SkinBeingRead(nint actor) => skins.TryGetValue(actor, out var cloud) && !cloud.Done;
+
+    internal static int SkinCount => skins.Count;
+
     private const long SkinKeptMs = 120_000;       // (nobody's asked for it this long: every hold, every look of the mouse asks...)
     private const float SkinKeptWithin = 15f;      // (...and they're gone, or further from the camera than this)
     internal static long skinsTidiedAt;

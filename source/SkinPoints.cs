@@ -112,11 +112,11 @@ public sealed partial class Plugin {
         foreach(var f in focus) if(!actors.Contains(f.Actor)) actors.Add(f.Actor);
         foreach(var actor in actors) {
             RequestSkin(actor);
-            if(!skins.TryGetValue(actor, out var cloud)) continue;
-            var note = cloud.Done ? cloud.Note : "Reading the models...";
+            var cloud = Skin(actor);
+            var note = cloud?.Note ?? "Reading the models...";
             if(actor == self.Address) SkinNote = note;
             else SkinNote += $"\n\nThe character in your hand:\n{note}";
-            if(!cloud.Done || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) continue;
+            if(cloud == null || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) continue;
             // this one's spots, in its model space
             var spots = new List<(ZoneKind Kind, Vector3 Model)>();
             var undo = Quaternion.Inverse(rootTurn);

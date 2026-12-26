@@ -146,7 +146,7 @@ public sealed partial class Plugin {
         climaxMoved.UnionWith(strokeAdjusted);
         foreach(var actor in climaxMoved) {
             if(!ObjectAlive(actor)) continue;
-            if(skins.TryGetValue(actor, out var cloud)) {
+            if(Skin(actor) is { } cloud) {
                 cloud.ClimaxPosedFrame = renderFrame;
                 if(cloud.FrameStamp.Length > 0) Array.Fill(cloud.FrameStamp, -1);
             }

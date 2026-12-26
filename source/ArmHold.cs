@@ -627,7 +627,7 @@ public sealed partial class Plugin {
             !(hold.Slap || hold.Pat || hold.Leash || hold.Finger || hold.Stroking || hold.Loose || hold.TailDrag || hold.Titjob || hold.Fondle || hold.Partner || hold.Test) &&
             (BodyFor(actor).KissPosedFrame is var kissed && kissed < renderFrame - 2 || kissed == handsLegsFrame && !kissWeight.ContainsKey(actor));   // (your legs taken to the grab: before the arms, so it's in the pose)
         return plain && (hold.NewArm == true || SceneFor(hold, actor, pose) is { } scene && Fresh(actor, scene.Mine) && (scene.Theirs == null || Fresh(hold.Actor, scene.Theirs) && !LalaGuard(hold.Actor)));
-        bool Fresh(nint who, ArmBody made) => skins.TryGetValue(who, out var cloud) && cloud.Surface == made.Mesh;
+        bool Fresh(nint who, ArmBody made) => Skin(who) is { } cloud && cloud.Surface == made.Mesh;
     }
 
     /// <summary>The bodies prepared for this hold, if they're still the ones there. (Riding: nobody else's - the plain way lets go.)</summary>
@@ -1061,7 +1061,7 @@ public sealed partial class Plugin {
         static Matrix4x4 Of(in hkQsTransformf t) => ToMatrix(ToVector(t.Translation), TurnOf(t), ToVector(t.Scale));
         var other = only < 0 && actor != Objects.LocalPlayer?.Address;
         var last = other && same && record.KissPosedFrame >= renderFrame - 2 && record.Drawn?.Length == made.Main &&
-            !(skins.TryGetValue(actor, out var cloud) && cloud.ClimaxPosedFrame == renderFrame) ? record.Drawn : null;
+            Skin(actor)?.ClimaxPosedFrame != renderFrame ? record.Drawn : null;
         var holding = other && drawn != null && (RemoteFor(actor)?.Hands is { } theirHands && (theirHands[0] != null || theirHands[1] != null) ||
             partners.TryGetValue(actor, out var held) && (held[0] != null || held[1] != null));
         var parents = pose->Skeleton->ParentIndices;

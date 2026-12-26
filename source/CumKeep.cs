@@ -232,8 +232,8 @@ public sealed partial class Plugin {
         for(var i = 0; i <= last; i++) if(s.P[i].State == 2 && s.P[i].Actor != 0) { body = s.P[i].Actor; break; }
         var owner = body != 0 ? KeptOwnerOf(body) : 0;
         if(body != 0 && owner == 0) return;   // (gone: nobody's to keep)
-        SkinCloud? cloud = null;
-        if(body != 0 && skins.TryGetValue(body, out cloud) && !cloud.Done) return;   // (being read again right now: its points mean nothing - not kept)
+        if(SkinBeingRead(body)) return;   // (being read again right now: its points mean nothing - not kept)
+        var cloud = Skin(body);
         if(body != 0 && cloud == null) { body = 0; owner = 0; }
         // (the body read again since a point of it landed: that point is a number in the reading before - not kept)
         if(body != 0) for(var i = 0; i <= last; i++) if(s.P[i].State == 2 && s.P[i].Actor == body && s.P[i].Read != cloud!.Read) return;
@@ -569,7 +569,7 @@ public sealed partial class Plugin {
         // (the bodies' skin as drawn this frame - Customize+ and all)
         if(bodiesNow.Count > 0) {
             foreach(var body in bodiesNow)
-                if(skins.TryGetValue(body, out var cloud) && cloud.FrameStamp.Length > 0) Array.Fill(cloud.FrameStamp, -1);
+                if(Skin(body) is { } cloud && cloud.FrameStamp.Length > 0) Array.Fill(cloud.FrameStamp, -1);
             foreach(var body in bodiesNow) { RecordPre(body); Follow(body); }
         }
         // (the nearest as many as can be shown - then put back in their groups' order, so each stand-in holds pieces lying

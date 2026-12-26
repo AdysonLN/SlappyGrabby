@@ -192,7 +192,7 @@ public sealed partial class Plugin {
            Skin(pick.Actor) is { } cloud && (pick.Tongue ? cloud.Tongue : cloud.Lip) == frame.Surface) {
             hint = frame.World.Length == 0 ? $"No weighted {part} found" : $"Click the {part} to attach";
             if(!ImGui.GetIO().WantCaptureMouse || grabOverlayUp) hover = PickDroolSurface(pick, frame, mouse);
-        } else if(skins.TryGetValue(pick.Actor, out var loading) && !loading.Done) hint = "Reading face mesh…";
+        } else if(SkinBeingRead(pick.Actor)) hint = "Reading face mesh…";
         hint += "   Esc to cancel";
         draw.AddText(mouse + new Vector2(17, 15), 0xE0000000, hint);
         draw.AddText(mouse + new Vector2(16, 14), 0xFFFFFFFF, hint);

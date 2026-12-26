@@ -544,8 +544,7 @@ public sealed partial class Plugin {
         if(Client.IsGPosing || Objects.LocalPlayer is not { } self) return null;   // (GPose: what went before it stays with your pairs)
         var me = self.Address;
         keptGroups.TryGetValue(KeptGroup.On(KeptOwnerOf(me)), out var g);
-        skins.TryGetValue(me, out var cloud);
-        if(cloud is { Done: false }) cloud = null;
+        var cloud = Skin(me);
         var any = g != null && g.Blobs.Count + g.Strands.Count > 0;
         if(any) {
             if(cloud == null) return null;

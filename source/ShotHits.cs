@@ -294,7 +294,7 @@ public sealed partial class Plugin {
         now = default;
         // (your head hidden in first person: as posed, before it's hidden again - as drawn it's down in the neck)
         var hidden = PovHidden(pose, index);
-        var kissed = !hidden && body.KissPosedFrame >= renderFrame - 2 && !(skins.TryGetValue(body.Actor, out var cloud) && cloud.ClimaxPosedFrame == renderFrame);
+        var kissed = !hidden && body.KissPosedFrame >= renderFrame - 2 && Skin(body.Actor)?.ClimaxPosedFrame != renderFrame;
         if(kissed && body.Drawn is { } drawn && index >= 0 && index < drawn.Length) {
             now = ToMatrix(V(drawn[index].Translation), Q(drawn[index].Rotation), V(drawn[index].Scale));
             return true;

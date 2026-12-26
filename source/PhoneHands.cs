@@ -89,7 +89,7 @@ public sealed partial class Plugin {
     }
 
     private void ForgetSkinNow(nint actor) {
-        if(skins.TryGetValue(actor, out var cloud) && cloud.FrameStamp.Length > 0) Array.Fill(cloud.FrameStamp, -1);
+        if(Skin(actor) is { } cloud && cloud.FrameStamp.Length > 0) Array.Fill(cloud.FrameStamp, -1);
     }
 
     /// <summary>(Off the bone update) how far one of their other skeletons - the hair's, the face's, a tail's - is from

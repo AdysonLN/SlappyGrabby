@@ -51,7 +51,7 @@ public sealed partial class Plugin {
     internal static bool GoesToldGrasp(HandHold hold, nint actor, bool afterKiss, bool grip, bool fingering) =>
         !afterKiss && hold.GraspTold != null && !hold.Slap && !hold.Pat && (grip && hold.Stroking && !hold.Finger || fingering) && !LalaGuard(actor) && !LalaGuard(hold.Actor);
 
-    private bool ArmBodyFresh(nint who, ArmBody made) => skins.TryGetValue(who, out var cloud) && cloud.Surface == made.Mesh;
+    private bool ArmBodyFresh(nint who, ArmBody made) => Skin(who) is { } cloud && cloud.Surface == made.Mesh;
 
     /// <summary>
     /// A hand DPS of yours held by its grasp: the arm worked out and written, the way there and back round your body. While it's

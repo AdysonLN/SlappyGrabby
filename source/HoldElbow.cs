@@ -67,7 +67,7 @@ public sealed partial class Plugin {
     /// <summary>Is it that arm of yours the mouse is on - not something before it, or beside it?</summary>
     private bool MouseOnArm(int side) {
         if(!config.MeshPick || lastPick is not { } pick || (DateTime.UtcNow - lastPickAt).TotalMilliseconds > 500) return true;
-        return SelfActor() is { } me && pick.Actor == me.Address && skins.TryGetValue(pick.Actor, out var cloud) && (uint)pick.Vertex < (uint)cloud.Vertices.Count &&
+        return SelfActor() is { } me && pick.Actor == me.Address && Skin(pick.Actor) is { } cloud && (uint)pick.Vertex < (uint)cloud.Vertices.Count &&
             ArmOrHandSide(cloud.Vertices[pick.Vertex].PartBone) == side;
     }
 

@@ -397,7 +397,7 @@ public sealed partial class Plugin {
         finally { pickSurfaceForce = null; }
         onSurface = pickRanOnSurface;
         if(onSurface) { nearActor = pickNearWho; nearTri = pickNearTri; nearDepth = pickNearDepth; insideSeen = pickInsideSeen > 0; }
-        if(!picked || vertex < 0 || !skins.TryGetValue(actor, out var cloud) || vertex >= cloud.Vertices.Count) return picked;
+        if(!picked || vertex < 0 || Skin(actor) is not { } cloud || vertex >= cloud.Vertices.Count) return picked;
         var pose = Pose(actor, out _);
         if(pose != null && Root(actor, out var at, out var turn, out var scale) && SkinPointNow(BodyFor(actor), pose, cloud, cloud.Vertices[vertex], out var model, out _))
             vertexWorld = at + Vector3.Transform(model * scale, turn);

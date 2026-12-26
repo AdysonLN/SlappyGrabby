@@ -216,7 +216,7 @@ public sealed partial class Plugin {
         }
 
         // (its arm held, and the spot - the arm not turned yet - by where the hand is)
-        bool HandLies(HandHold hold) => armHands[1 - met] is { Has: true } mine && mine.Hold == hold && skins.TryGetValue(actor, out var cloud) && cloud == hold.ClickedCloud &&
+        bool HandLies(HandHold hold) => armHands[1 - met] is { Has: true } mine && mine.Hold == hold && Skin(actor) is { } cloud && cloud == hold.ClickedCloud &&
             SkinPointNow(BodyFor(actor), pose, cloud, cloud.Vertices[hold.ClickedVertex], out var at, out _) && Vector3.Distance(at * rootScale, mine.Spot) < MeetNear;
     }
 
@@ -284,7 +284,8 @@ public sealed partial class Plugin {
         }
         metDrag.Met |= hold.Meet != default;
         // (dressed anew: sent to the same spot of the new skin - with the mouse still nothing else sends it)
-        if(skins.TryGetValue(hold.Actor, out var cloud) && cloud.Done && cloud != metDrag.Cloud && metDrag.Cloud is { } was && (uint)metDrag.Vertex < (uint)was.Vertices.Count &&
+        var cloud = Skin(hold.Actor);
+        if(cloud != null && cloud != metDrag.Cloud && metDrag.Cloud is { } was && (uint)metDrag.Vertex < (uint)was.Vertices.Count &&
            SkinNearest(cloud, was.Vertices[metDrag.Vertex].Rest, was.Vertices[metDrag.Vertex].RestNormal) is >= 0 and var same) {
             (metDrag.Cloud, metDrag.Vertex) = (cloud, same);
             (hold.SlideHit, hold.SlideTo, hold.SlideCloud) = (default, same, cloud);

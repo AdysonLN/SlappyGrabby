@@ -282,7 +282,7 @@ public sealed partial class Plugin {
                 // Preserve the stationary miss cache, but never drag an empty pick onto a new pixel.
                 if(lastPick is { } hit) {
                     reuse = same && (!due || reuse) && actors.Contains(hit.Actor) &&
-                        skins.TryGetValue(hit.Actor, out var current) && current.Read == slideSkinRead &&
+                        Skin(hit.Actor) is { } current && current.Read == slideSkinRead &&
                         SkinTarget(hit.Actor, hit.Vertex, out reprojected) &&
                         Vector2.DistanceSquared(reprojected.Screen, pickAt) <= radius * radius;
                 } else reuse &= same;
@@ -305,7 +305,7 @@ public sealed partial class Plugin {
                 using(Time("interaction: mesh pick"))
                     picked = MeshPick(pickAt, pickCamera, actors, out pickedActor, out pickedKind, out pickedSide, out pickedVertex, out pickedHit, pickHand);
                 lastPick = picked ? (pickedActor, pickedKind, pickedSide, pickedVertex, pickedHit) : null;
-                if(sliding) slideSkinRead = picked && skins.TryGetValue(pickedActor, out var skin) ? skin.Read : -1;
+                if(sliding) slideSkinRead = picked && Skin(pickedActor) is { } skin ? skin.Read : -1;
                 (lastPickMouse, metPicked) = (pickAt, mouse);
                 lastPickAt = pickNow;
             }
@@ -320,7 +320,7 @@ public sealed partial class Plugin {
             // the hair itself under the mouse: the lock that bit of it hangs from, taken there - anywhere on the hair, not
             // only near a lock's bones. No lock for it: the lock of hair's circle kept over that same one's hair - the
             // skin's pick left (over the face, a breast, someone else in front...: the skin's)
-            if(picked && skins.TryGetValue(pickedActor, out var hairCloud) && pickedVertex >= 0 && pickedVertex < hairCloud.Vertices.Count &&
+            if(picked && Skin(pickedActor) is { } hairCloud && pickedVertex >= 0 && pickedVertex < hairCloud.Vertices.Count &&
                hairCloud.Vertices[pickedVertex].Area == TouchArea.Hair) {
                 if(config.ZoneOn(ZoneKind.Hair) && !HairRefused(pickedActor) && HairTarget(pickedActor, pickedVertex, pickCamera, out var hairTarget)) {
                     targets.RemoveAll(t => t.Actor == pickedActor && t.Zone == HairZone);   // (their circle on the lock nearest the mouse: this one instead)
@@ -348,7 +348,7 @@ public sealed partial class Plugin {
                         hovered = targets.Count - 1;
                     }
                     if(press is { Grabbing: true, Touch: { Releasing: false } touching } && touching.Actor == pickedActor && !LeanHeldStill(press, mouse) &&
-                        touching.ClickedVertex != pickedVertex && skins.TryGetValue(pickedActor, out var touchCloud) && !MeetStill(touching) && SlideDue(touching)) {
+                        touching.ClickedVertex != pickedVertex && Skin(pickedActor) is { } touchCloud && !MeetStill(touching) && SlideDue(touching)) {
                         // (lands again there, gliding over: Hands.cs)
                         touching.SlideHit = pickedHit;   // (before SlideTo: the bone update goes by that)
                         touching.SlideTo = pickedVertex;
@@ -1103,7 +1103,7 @@ public sealed partial class Plugin {
         if(partner >= 0 && config.ZoneOn(ZoneDef.All[partner].Kind))
             GrabRules.Slap(SpringFor(BodyFor(t.Actor), partner), t.SlapWay != Vector3.Zero ? -t.Outward : into, t.Outward, t.SpinAxis, t.Size, Strength * 0.35f * boost, random);
         if(config.ShowCircles && t.Pixels > 0f) slapRings.Add((t.Screen, t.Pixels, now));
-        SlapFlesh(t.Actor, ZoneDef.All[t.Zone].Kind, Skin(t.Actor) is { } skin ? skin : null, vertex, t.Centre, SelfActor() is { } slapper ? slapper.Position + Vector3.UnitY * 1.2f : t.Centre + Vector3.Transform(t.Outward, t.RootRotation), Vector3.Transform(t.Outward, t.RootRotation), boost);
+        SlapFlesh(t.Actor, ZoneDef.All[t.Zone].Kind, Skin(t.Actor), vertex, t.Centre, SelfActor() is { } slapper ? slapper.Position + Vector3.UnitY * 1.2f : t.Centre + Vector3.Transform(t.Outward, t.RootRotation), Vector3.Transform(t.Outward, t.RootRotation), boost);
         SlapSound(t.Centre);
     }
 
