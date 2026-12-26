@@ -95,7 +95,7 @@ internal static unsafe class GroupCases {
     [UnmanagedCallersOnly] private static uint IsCharacter(nint one) => (uint)ObjectType.CharacterBase;
     [UnmanagedCallersOnly] private static uint IsHuman(nint one) => (uint)CharacterBase.ModelType.Human;
 
-    private static Skeleton* Drawn(nint who, Vector3 at) {
+    internal static Skeleton* Drawn(nint who, Vector3 at) {
         var model = Zeroed<Human>();
         var table = Zeroed<CharacterBase.CharacterBaseVirtualTable>();
         *(nint*)&table->GetObjectType = (nint)(delegate* unmanaged<nint, uint>)&IsCharacter;
@@ -111,7 +111,7 @@ internal static unsafe class GroupCases {
         ((GameObjectStruct*)who)->DrawObject = (DrawObject*)model;
         return skeleton;
     }
-    private static T* Zeroed<T>() where T : unmanaged {
+    internal static T* Zeroed<T>() where T : unmanaged {
         var at = (T*)NativeMemory.AlignedAlloc((nuint)sizeof(T), 16);   // (never freed: the plugin may still look)
         NativeMemory.Clear(at, (nuint)sizeof(T));
         return at;
