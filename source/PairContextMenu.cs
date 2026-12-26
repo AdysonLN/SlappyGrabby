@@ -85,7 +85,8 @@ public sealed partial class Plugin {
     };
 
     private PairChoices ReadTargetChoices(PairTarget target, SyncPair? pair, AutoPairPref? pref) {
-        var choices = ReadChoices(pair, pref);
+        // (saving any edit writes the whole draft, including the ticks you didn't touch)
+        var choices = ReadChoices(pair, pref == null ? null : AutoPrefAs(pref, target.Uid));
         if(pairSounds.Prefs.Overrides.TryGetValue(target.AudioKey, out var muted)) choices.Muted = muted;
         return choices;
     }

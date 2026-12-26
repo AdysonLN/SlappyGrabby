@@ -31,7 +31,7 @@ internal static class Arrive {
     private static void Is(List<string> wrong, string what, object? now, object? wanted) { if(!Equals(now, wanted)) wrong.Add($"{what}: {Show.Value(now)}, not {Show.Value(wanted)}"); }
     private static object? Of(object? it, string field) => Headless.PairValue(it!, field);
 
-    // ---- Animation Sync for another code
+    // ---- permissions for another code
 
     private static void Codes(Action<string, IReadOnlyList<string>, string> check) {
         var wrong = new List<string>();
@@ -44,6 +44,23 @@ internal static class Arrive {
                 Is(wrong, $"{field} {said ?? "unset"}, as it's kept", Of(pref, field)?.ToString(), said);
             }
         check("Animation Sync for another code: allowed falls away, denied stays", wrong, "so it is");
+
+        wrong = new();
+        h.Put("syncPeers", Wire.PalUid, Headless.New("PeerInfo", ("Ident", "invented"), ("Online", true)));
+        var saved = Headless.New("AutoPairPref", ("Ident", "invented"), ("Uid", Older), ("Own", 127), ("TouchOk", false), ("CarryOk", true), ("LewdOk", true));
+        h["AutoPairPrefs"] = new[] { saved };
+        var target = Headless.New("PairTarget", ("Ident", "invented"), ("Uid", Wire.PalUid), ("Name", "invented"));
+        var draft = h.Call("ReadTargetChoices", target, null, saved)!;
+        Is(wrong, "18+ shown for the new code", Of(draft, "Lewd"), false);
+        Is(wrong, "opening leaves the old code's choice alone", Of(saved, "LewdOk"), true);
+        Headless.Set(draft, "Hands", true);
+        h.Call("ApplyChoices", target, null, draft);
+        Is(wrong, "saved for", Of(saved, "Uid"), Wire.PalUid);
+        Is(wrong, "hands allowed", Of(saved, "HandsOk"), true);
+        Is(wrong, "touch still refused", Of(saved, "TouchOk"), false);
+        Is(wrong, "carry left behind", Of(saved, "CarryOk"), false);
+        Is(wrong, "18+ left behind", Of(saved, "LewdOk"), false);
+        check("editing an auto pair's permissions after a code change", wrong, "only the new grant and the earlier refusal");
     }
     private static object Pref(string? said, string field) =>
         Headless.New("AutoPairPref", ("Ident", "invented"), ("Uid", Older), (field, said == null ? null : Enum.Parse(Headless.SettingsType.GetNestedType("EmotePolicy")!, said)));
