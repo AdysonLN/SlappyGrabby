@@ -10,9 +10,12 @@ namespace GrabbySlappy;
 /// sound effects are set (master x sound effects volume). Asked for from anywhere (the bone update too); played from the
 /// UI thread. What plays them: SoundEngine.cs.</summary>
 /// <param name="settings">Yours: what an actor's say has no part in it.</param>
-/// <param name="voiceTake">A take out of a voice's file: the voice, the take's name. Null: not read yet.</param>
+/// <param name="voiceTake">Which sounds are takes out of a voice's file, not files of their own.</param>
 /// <param name="goesOn">What goes on sounding from the props, once a frame.</param>
-internal sealed class Sounds(Settings settings, SoundEngine engine, Scene scene, PairSounds pairs, Func<string, string, float[]?> voiceTake, Action goesOn) {
+internal sealed class Sounds(Settings settings, SoundEngine engine, Scene scene, PairSounds pairs, Sounds.TakeOf voiceTake, Action goesOn) {
+    /// <summary>It's a take, by its name: yes, and the take itself - null: not read yet.</summary>
+    internal delegate bool TakeOf(string name, out float[]? take);
+
     private readonly ConcurrentQueue<(string Name, Vector3? At, float Volume, float Offset, bool Fx, bool Voice, float? Far, nint Source)> asked = new();
     private readonly ConcurrentQueue<(float[] Clip, Vector3? At, float Volume, float Far, bool Fx, nint Source)> askedClips = new();
 
@@ -77,8 +80,8 @@ internal sealed class Sounds(Settings settings, SoundEngine engine, Scene scene,
     }
 
     /// <summary>One of several takes, at random (e.g. "chain_soft" -> chain_soft_1 .. _5).</summary>
-    internal void PlayOf(string family, int takes, Vector3? at = null, float volume = 1, nint source = 0) =>
-        Play($"{family}_{Random.Shared.Next(1, takes + 1)}", at, volume, source: source);
+    internal void PlayOf(string family, int takes, Vector3? at = null, float volume = 1, nint source = 0, bool fx = false) =>
+        Play($"{family}_{Random.Shared.Next(1, takes + 1)}", at, volume, fx: fx, source: source);
 
     /// <summary>Every frame (UI): what was asked for, started.</summary>
     internal void Tick() {
@@ -182,10 +185,7 @@ internal sealed class Sounds(Settings settings, SoundEngine engine, Scene scene,
     }
 
     /// <summary>A clip's samples - null: not read yet, there's nothing to play till then.</summary>
-    internal float[]? Clip(string name) {
-        if(name.LastIndexOf('_') is not (> 0 and var cut) || !MoanCues.ContainsKey(name[..cut])) return engine.Clips.Of(name);
-        return voiceTake(name[..cut], name);   // (a take out of a voice's file)
-    }
+    internal float[]? Clip(string name) => voiceTake(name, out var take) ? take : engine.Clips.Of(name);
 
     internal static void ClipBad(string name, Exception? ex) {
         if(ex == null) Log.Warning($"[sound] no sound called {new OurText(name)}");

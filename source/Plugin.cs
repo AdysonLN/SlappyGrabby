@@ -77,7 +77,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         sounds = new SoundEngine(() => clock.Elapsed.TotalSeconds, new SoundClips(() => clock.Elapsed.TotalSeconds, SoundClips.ReadClip, Sounds.ClipBad), AudioSessions.WhereTo,
             (what, ex) => Log.Warning($"[sound] {new OurText(what)}: {ex}"), SoundOutput.LowDelay, SoundOutput.Plain) { Last = ears.Behind };
         pairSounds = new PairSounds(() => PairAudioSettings.Of(mainConfig), SenderOf, AutoConfigured);
-        soundPlayer = new Sounds(mainConfig, sounds, scene, pairSounds, MoanClip, () => propEffects!.Loops());
+        soundPlayer = new Sounds(mainConfig, sounds, scene, pairSounds, VoiceTake, () => propEffects!.Loops());
         overlay = new Overlay(picture, () => PictureOn, () => PreviewsOn, () => perfOn);
         ownObjects = new OwnObjects(() => renderOrder.Hooked, () => clock.Elapsed.TotalSeconds);
         var penumbra = new ActorPenumbra();

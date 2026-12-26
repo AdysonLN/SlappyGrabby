@@ -9,7 +9,7 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     // (the sticky set is the default now; the old default kept as Silky, put last so everyone's picks and a pair's sent number stay the same)
     internal static readonly string[] PlapNames = { "Default Plaps", "Thick Plaps", "Hard Plaps", "Sloppy Plaps", "Sexy Plaps", "Hyper Plaps", "Knot Plap", "Silky Plaps" };
-    internal static readonly string[] PlapFamilies = { "plap_sticky", "plap_thick", "plap_hard", "plap_sloppy", "plap_sexy", "plap_hyper", "plap_knot", "plap_default" };
+    private static readonly string[] PlapFamilies = { "plap_sticky", "plap_thick", "plap_hard", "plap_sloppy", "plap_sexy", "plap_hyper", "plap_knot", "plap_default" };
     private readonly Dictionary<string, int> plapTakes = new();
     private int plapLast = -1;
 
@@ -39,6 +39,14 @@ public sealed partial class Plugin {
         var count = 0;
         while(names.Contains($"GrabbySlappy.Sounds.{family}_{count + 1}.wav")) count++;
         return plapTakes[family] = count;
+    }
+
+    /// <summary>One of yours as it's set, where you stand (the dev window's Sound FX tab).</summary>
+    private void PlapDemo() {
+        if(SelfActor() is not { } me) return;
+        var family = PlapFamilies[Math.Clamp(config.PlapSound, 0, PlapFamilies.Length - 1)];
+        var takes = PlapTakes(family);
+        if(takes > 0) soundPlayer.PlayOf(family, takes, me.Position, 2f * Math.Clamp(config.PlapBoost, 0f, 2f), fx: true);
     }
 
     /// <summary>An impact's sound, as loud as the two came together (a take other than the last one).</summary>

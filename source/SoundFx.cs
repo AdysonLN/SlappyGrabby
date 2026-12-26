@@ -1,5 +1,4 @@
 using System;
-using System.Numerics;
 using Dalamud.Bindings.ImGui;
 
 namespace GrabbySlappy;
@@ -25,8 +24,8 @@ internal static class SoundFx {
         Math.Clamp(config.SfxWidth, 0f, 1f), (int)(Math.Clamp(config.SfxPreDelayMs, 0f, 100f) * SoundRate / 1000f));
 
     /// <summary>The dev window's Sound FX tab.</summary>
-    /// <param name="plapTakes">How many takes there are of an impact's set.</param>
-    internal static bool Draw(Settings config, Sounds sounds, Func<string, int> plapTakes) {
+    /// <param name="impact">One of your impacts played, to hear it by.</param>
+    internal static bool Draw(Settings config, Action impact) {
         var changed = false;
         var scale = UiScale;
         changed |= UiToggle("Room echo (yours - the DPS window's)##sfx", ref config.RoomEcho);
@@ -50,11 +49,7 @@ internal static class SoundFx {
         Slide("Far-off highs cut at (Hz)##sfx", ref config.SfxFarCutoff, 500f, 18000f, "%.0f");
         Slide("Left / right pan##sfx", ref config.SfxPan, 0f, 1f, "%.2f");
         ImGui.Spacing();
-        if(ImGui.Button("Play an impact##sfx") && SelfActor() is { } me) {
-            var family = PlapFamilies[Math.Clamp(config.PlapSound, 0, PlapFamilies.Length - 1)];
-            var takes = plapTakes(family);
-            if(takes > 0) sounds.Play($"{family}_{Random.Shared.Next(1, takes + 1)}", me.Position, 2f * Math.Clamp(config.PlapBoost, 0f, 2f), fx: true);
-        }
+        if(ImGui.Button("Play an impact##sfx")) impact();
         ImGui.SameLine();
         if(ImGui.Button("Back to defaults##sfx")) {
             var fresh = new Settings();

@@ -5,7 +5,7 @@ namespace GrabbySlappy;
 // The moans (and the mouth's sounds): each voice one .ogg in the dll (Sounds/<voice>.ogg), every take in it one after another - where each
 // starts and how long it is (samples, 44.1 kHz).
 public sealed partial class Plugin {
-    internal static readonly Dictionary<string, int[]> MoanCues = new() {
+    private static readonly Dictionary<string, int[]> MoanCues = new() {
         ["moan_deep"] = new[] { 0, 33516, 33516, 22932, 56448, 65268, 121716, 38367, 160083, 26019, 186102, 39690, 225792, 22491, 248283, 36162, 284445, 26901, 311346, 36603, 347949, 27342, 375291, 36162, 411453, 24696, 436149, 37044, 473193, 26460, 499653, 37485, 537138, 30870, 568008, 69678, 637686, 36162, 673848, 28224, 702072, 74970, 777042, 72324, 849366, 78057, 927423, 77616 },
         ["moan_erotic"] = new[] { 0, 26019, 26019, 28665, 54684, 29988, 84672, 25137, 109809, 28224, 138033, 28665, 166698, 25578, 192276, 28224, 220500, 28224, 248724, 26901, 275625, 26019, 301644, 26019, 327663, 27342, 355005, 28224, 383229, 25578, 408807, 26460, 435267, 25578, 460845, 26901, 487746, 27342, 515088, 26901, 541989, 24255, 566244, 30429, 596673, 27342, 624015, 29988, 654003, 29106, 683109, 27783, 710892, 29106, 739998, 26460, 766458, 26901, 793359, 28665, 822024, 29106, 851130, 28224, 879354, 29106, 908460, 29106, 937566, 96579, 1034145, 27342, 1061487, 27342, 1088829, 28224, 1117053, 65709, 1182762, 103635, 1286397, 131859, 1418256, 27342, 1445598, 101871, 1547469, 101871, 1649340, 65709, 1715049, 27783 },
         ["moan_gagged"] = new[] { 0, 12348, 12348, 14994, 27342, 11025, 38367, 11466, 49833, 11466, 61299, 11466, 72765, 14553, 87318, 12348, 99666, 11466, 111132, 12789, 123921, 11025, 134946, 12789, 147735, 11466, 159201, 11466, 170667, 12789, 183456, 14553, 198009, 13230, 211239, 12789, 224028, 14994, 239022, 11466, 250488, 13230, 263718, 14994, 278712, 12789, 291501, 14112, 305613, 13671 },
@@ -41,8 +41,13 @@ public sealed partial class Plugin {
         ["suck_male_2"] = new[] { 0, 72324, 72324, 28224, 100548, 41454, 142002, 74970, 216972, 38808, 255780, 65268, 321048, 74970 },
     };
 
-    /// <summary>A take out of a voice's file, that read first - null till it is.</summary>
-    private float[]? MoanClip(string family, string name) => MoanReady(family) ? MoanSlice(name) : null;
+    /// <summary>That's a take out of a voice's file: yes, and the take - null till its file is read.</summary>
+    private bool VoiceTake(string name, out float[]? take) {
+        take = null;
+        if(name.LastIndexOf('_') is not (> 0 and var cut) || !MoanCues.ContainsKey(name[..cut])) return false;
+        if(MoanReady(name[..cut])) take = MoanSlice(name);
+        return true;
+    }
 
     /// <summary>One take of a voice ("moan_deep_3"), cut from its voice's file, once that's read (MoanReady) - null if there's no such take.</summary>
     private float[]? MoanSlice(string name) {
