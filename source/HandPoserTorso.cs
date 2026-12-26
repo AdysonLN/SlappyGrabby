@@ -77,7 +77,7 @@ internal sealed unsafe partial class HandPoser {
         var targeting = Objects.LocalPlayer?.Address == actor || SelfActor()?.Address == actor && !Client.IsGPosing ? old.selfTargeting
             : (ulong)chara->TargetId is not (0 or 0xE0000000UL);
         var on = targeting && !old.kissing.InPose(actor);
-        if(on && old.OralInvolves(actor)) on = false;
+        if(on && old.oral.Involves(actor)) on = false;
         var look = twistLook.TryGetValue(actor, out var was) ? was : 0f;
         look = Math.Clamp(look + (on ? 1f : -1f) * Math.Clamp(dt, 0f, 0.1f) * 4f, 0f, 1f);
         ByAddress.MakeRoom(twistLook, 64, actor);

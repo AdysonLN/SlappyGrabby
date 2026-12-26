@@ -476,7 +476,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A mouth on her pussy (Oral.cs): she's the one taking it - the licker gives, with no shaft in anything.</summary>
-    private bool OralLicked(nint from, nint on, int which) => which == 2 && OralOnPussy(from, on);
+    private bool OralLicked(nint from, nint on, int which) => which == 2 && oral.OnPussy(from, on);
 
     /// <summary>Someone's fingers in you now (fingering - no penis: nothing to shoot, your body comes).</summary>
     private bool FingeredNow(nint me) => scene.Strokes.Fingered(me);

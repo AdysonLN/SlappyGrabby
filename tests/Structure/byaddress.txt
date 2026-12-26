@@ -33,7 +33,7 @@ filled anew each frame, or each time it's worked out:
   Plugin.leashFistPosed
   HeldStandIns.held
   MeasuredBodies.measuredUsed
-  Plugin.oralPosedOn
+  Oral.oralPosedOn
   Plugin.phonePlaced
   Plugin.stickEnds
   Plugin.phoneHolders
@@ -105,8 +105,8 @@ by an animation's own control: whoever stopped it plays it on, those still there
 handed on by the one who had it, who's gone by then: out of GPose, or a copy that takes over (GposeStance.cs, Crouch.cs, SurfaceHands.cs, LeadWalk.cs). Sees itself that somebody isn't there:
   Stances.kissStances
   StandingBody.leanBodies
-  Plugin.oralLegs
-  Plugin.oralRuns
+  Oral.oralLegs
+  Oral.oralRuns
   Plugin.gposeStanceMoved
   Crouching.gposeLevels
   Plugin.leans

@@ -155,7 +155,7 @@ UiOn | fight | UpdateFight
 UiOn | lineup | () => lineUps.Update(config, SequencedActors(), WorldSteady(), ! NoFollowHere)
 UiOn | dps | UpdateDps
 UiOn | remote toys | UpdateRemoteToys | () => { toyRuns = Array.Empty < ToyRun >(); remoteToyFelt = 0f; }
-UiOn | oral | UpdateOral
+UiOn | oral | () => oral.UpdateOral(SelfActor()?.Address ?? 0)
 UiOn | tits hands | () => { UpdateTitsCleavage(); UpdateTitsHands(); UpdateTitsCome(); UpdateGrabTits(); UpdateGrabTitsEveryone(); UpdateMilkKey(); }
 UiOn | shots refused | consents.UpdateShotRefused | consents.ClearShotRefusals
 UiOn | group | cumGroup.Update

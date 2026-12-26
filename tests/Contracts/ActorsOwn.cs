@@ -84,7 +84,7 @@ internal static class ActorsOwn {
         try {
             h.Call("actorSettings.SetStyle", actor, null, null);
             Headless.Set(speeds, "OralBobSpeed", 65f);
-            var mouth = (System.Runtime.CompilerServices.ITuple)h.Call("OralSetOf", actor)!;
+            var mouth = (System.Runtime.CompilerServices.ITuple)h.Call("oral.SetOf", actor)!;
             if(mouth[1] is not 65f) wrong.Add($"before its look is made the actor bobs at {mouth[1]} instead of 65");
         } finally { Headless.Answer("IClientState.IsGPosing", _ => false); }
         check("a speed you've changed while it goes is yours alone", wrong, "so it is");

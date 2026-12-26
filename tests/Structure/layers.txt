@@ -444,6 +444,7 @@
   NpcLook
   OpenHoles
   OpenMouths
+  Oral
   OralPace
   OralTrace
   OutBody
@@ -707,7 +708,6 @@
   LegHandle.cs
   MilkKey.cs
   MountRelease.cs
-  Oral.cs
   PairBreak.cs
   PairEmotes.cs
   PairMove.cs

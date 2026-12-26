@@ -50,13 +50,13 @@ public sealed partial class Plugin {
             if(from == 0 || to == 0 || from == to) continue;
             stances.HandOver(from, to);
             standing.MovedTo(from, to);   // (stepped up to something: there on the copy too)
-            HandOverLegs(from, to);
+            oral.HandOverLegs(from, to);
             List<(nint From, nint On)>? keys = null;
-            foreach(var key in OralPairs) if(key.From == from || key.On == from) (keys ??= new()).Add(key);
+            foreach(var key in oral.Pairs) if(key.From == from || key.On == from) (keys ??= new()).Add(key);
             if(keys == null) continue;
             foreach(var key in keys) {
                 var now = (key.From == from ? to : key.From, key.On == from ? to : key.On);
-                HandOverRun(key, now);
+                oral.HandOverRun(key, now);
             }
         }
     }

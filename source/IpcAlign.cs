@@ -47,7 +47,7 @@ public sealed partial class Plugin {
         switch(act.Type) {
             case 0 when act.Hole == 2:
                 // (no penis: their pussy to the mouth. The bob or the lick turned off: the mouth stays as it is - the height too, then)
-                return OralLickOf(doer) ? Job(AlignPart.Pussy, AlignPart.Mouth, level: OralSetOf(other).Lick) : Job(AlignPart.Shaft, AlignPart.Mouth, 2, LineUpMouthOffset, OralSetOf(other).Bob);
+                return oral.LickOf(doer) ? Job(AlignPart.Pussy, AlignPart.Mouth, level: oral.SetOf(other).Lick) : Job(AlignPart.Shaft, AlignPart.Mouth, 2, LineUpMouthOffset, oral.SetOf(other).Bob);
             case 0 when act.Hole == DpsTits: return Job(AlignPart.Shaft, AlignPart.Breasts, DpsTits, TitsData.LineUpOffset);
             case 0: return Job(AlignPart.Shaft, act.Hole == 0 ? AlignPart.Pussy : AlignPart.Anus, act.Hole);
             case 1:
@@ -58,7 +58,7 @@ public sealed partial class Plugin {
                 var from = (FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)doer;
                 var side = SideToward(from->Position, from->Rotation, ((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)other)->Position);
                 return Job(Hand(side), Hand(1 - side));
-            case 6: return Job(AlignPart.Mouth, AlignPart.Anus, level: OralSetOf(doer).Lick);
+            case 6: return Job(AlignPart.Mouth, AlignPart.Anus, level: oral.SetOf(doer).Lick);
             default: return null;
         }
     }

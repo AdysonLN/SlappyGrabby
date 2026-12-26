@@ -349,8 +349,6 @@ internal sealed class KissControls(Settings config, Scene scene, Holds holds, Co
     }
 
     /// <summary>Every frame (UI): who kisses whom where - you, and your pairs.</summary>
-    private const float KissShownWithin = 16f;   // (others' kisses: shown this far from the camera, m)
-
     internal void UpdateKiss(bool capturingKey, ActorOne[] actorsShown) {
         DrawKissWindow(capturingKey);
         if(Objects.LocalPlayer is not { } self || !config.Enabled || inPvPMatch()) {
@@ -399,7 +397,7 @@ internal sealed class KissControls(Settings config, Scene scene, Holds holds, Co
                 if(people.RemoteFor(whom) is not { } other || PassedOut.Is(whom) || people.IdentOf(remote.Owner) is not { Length: > 0 } from || !other.Kiss.KissAccepts.Contains(from)) continue;
             }
             // (both far off - past 16 m from the camera, not you nor anyone near you: not shown, eased off)
-            if(whom != self.Address && FarFromCamera(remote.Owner, KissShownWithin) && FarFromCamera(whom, KissShownWithin)) continue;
+            if(whom != self.Address && FarFromCamera(remote.Owner, Kissing.ShownWithin) && FarFromCamera(whom, Kissing.ShownWithin)) continue;
             (all ??= new()).Add(new(remote.Owner, whom, remote.Kiss.KissVertex, remote.Kiss.KissTilt, remote.Kiss.KissSounds));
         }
         consents.KeepKissAsk(asking, now);
@@ -545,6 +543,8 @@ internal sealed class KissControls(Settings config, Scene scene, Holds holds, Co
 // The kisses on screen, including the ones still easing out.
 internal sealed class Kissing(Settings config, Scene scene, Holds holds, Crouching crouching, Leaning leaning,
     SkinNow skinNow, KissBones bones, Func<nint, RemotePlayer?> remoteFor, CountStat countStat) {
+    internal const float ShownWithin = 16f;   // (others' kisses: shown this far from the camera, m)
+
     // (the kisses' sounds: which lot - picked in the little window that's up while kissing's on; 0: none)
     private static readonly (string Name, string Family, int Takes)[] KissPacks = { ("Regular", "kiss_regular", 7), ("Wet", "kiss_wet", 14), ("Suckles", "kiss_suckle", 22) };
     internal static ReadOnlySpan<(string Name, string Family, int Takes)> Packs => KissPacks;

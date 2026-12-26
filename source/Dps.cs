@@ -144,7 +144,7 @@ public sealed partial class Plugin {
     private readonly ShaftNotes shaftNotes;
     private readonly DpsRecording dpsRecording;
     private readonly DpsBender dpsBender;
-    private DpsBender MakeDpsBender() => new(scene, holeSpots, measuredTips, holeFits, dpsRecording, shaftNotes, dpsSounds, new(OralOnPussy, (from, on) => !(titsLead.TryGetValue(from, out var lead) && lead != on) && titsBent.Add(from), scene.CarryMoved,
+    private DpsBender MakeDpsBender() => new(scene, holeSpots, measuredTips, holeFits, dpsRecording, shaftNotes, dpsSounds, new(oral.OnPussy, (from, on) => !(titsLead.TryGetValue(from, out var lead) && lead != on) && titsBent.Add(from), scene.CarryMoved,
         CarryLooseWithin, knots.DpsKnot));
 
     // ---- the test toy (DpsProp.cs)
@@ -246,7 +246,7 @@ public sealed partial class Plugin {
         var target = Targets.Target?.Address ?? 0;
         var owner = !bottom || target == 0 || target == me ? me : companions.PairOfCopy(target) is var real and not 0 ? real : target;
         if(owner == 0) return "Penis";
-        if(which == 2) return OralLickOf(owner) ? "Pussy" : "Penis";
+        if(which == 2) return oral.LickOf(owner) ? "Pussy" : "Penis";
         return Fingered(owner) == true ? "Pussy" : "Penis";
     }
 
@@ -334,7 +334,7 @@ public sealed partial class Plugin {
     /// <summary>One of yours (a top) that takes your shaft - not a mouth licking your pussy or anus, nor a hand fingering them.</summary>
     private bool TopUsesShaft(int hole, bool anal) {
         var me = Objects.LocalPlayer?.Address ?? 0;
-        if(hole == 2) return !(anal || OralLickOf(me));
+        if(hole == 2) return !(anal || oral.LickOf(me));
         if(DpsHand(hole)) return !(anal || FingeredInWords(me));
         return true;
     }
@@ -349,7 +349,7 @@ public sealed partial class Plugin {
         var me = Objects.LocalPlayer?.Address ?? 0;
         var behind = lineUpAnal && (which == 2 || DpsHand(which));
         // (the mouth on one with no shaft: on their pussy)
-        if(which == 2 && OralLickOf(bottom ? who : me)) what = bottom ? $"your mouth on {NameOf(who)}'s pussy" : $"{NameOf(who)}'s mouth on your pussy";
+        if(which == 2 && oral.LickOf(bottom ? who : me)) what = bottom ? $"your mouth on {NameOf(who)}'s pussy" : $"{NameOf(who)}'s mouth on your pussy";
         // (a hand on a pussy: fingering)
         var fingers = DpsHand(which) && FingeredInWords(bottom ? who : me);
         if(fingers) what = bottom ? $"you finger {NameOf(who)} with your {DpsNames[which]}" : $"{NameOf(who)} fingers you with their {DpsNames[which]}";
@@ -705,7 +705,7 @@ public sealed partial class Plugin {
                                 Say(bottom ? $"[Slappy & Grabby] DPS: {NameOf(remote.Owner)} is fingering your anus with their {DpsNames[hole]}. /slappy stop ends it."
                                     : $"[Slappy & Grabby] DPS: you're fingering {NameOf(remote.Owner)}'s anus with your {DpsNames[hole]}. /slappy stop ends it.");
                             // (the mouth, and the shaft's side has none: on a pussy)
-                            else if(hole == 2 && OralLickOf(bottom ? self.Address : remote.Owner))
+                            else if(hole == 2 && oral.LickOf(bottom ? self.Address : remote.Owner))
                                 Say(bottom ? $"[Slappy & Grabby] DPS: {NameOf(remote.Owner)} has their mouth on your pussy. /slappy stop ends it."
                                     : $"[Slappy & Grabby] DPS: your mouth is on {NameOf(remote.Owner)}'s pussy. /slappy stop ends it.");
                             // (a hand on a pussy: fingering - you, or them)
@@ -787,7 +787,7 @@ public sealed partial class Plugin {
         else if(askedBehind && DpsHand(dpsAskingHole))
             message = dpsAskingBottom ? $"wants to finger your anus with their {spotName}." : $"wants you to finger their anus with your {spotName}.";
         // (the mouth, and the shaft's side has none: a pussy - yours if they want yours, theirs if they want theirs in)
-        else if(dpsAskingHole == 2 && OralLickOf(dpsAskingBottom ? Objects.LocalPlayer?.Address ?? 0 : remote.Owner))
+        else if(dpsAskingHole == 2 && oral.LickOf(dpsAskingBottom ? Objects.LocalPlayer?.Address ?? 0 : remote.Owner))
             message = dpsAskingBottom ? "wants to go down on you." : "wants your mouth on their pussy.";
         // (a hand on a pussy: fingering - you, or them)
         else if(DpsHand(dpsAskingHole) && FingeredInWords(dpsAskingBottom ? (SelfActor()?.Address ?? 0) : remote.Owner))

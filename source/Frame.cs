@@ -258,7 +258,7 @@ public sealed partial class Plugin {
                 new("lineup", () => lineUps.Update(config, SequencedActors(), WorldSteady(), !NoFollowHere)),
                 new("dps", UpdateDps),
                 new("remote toys", UpdateRemoteToys, () => { toyRuns = Array.Empty<ToyRun>(); remoteToyFelt = 0f; }),
-                new("oral", UpdateOral),
+                new("oral", () => oral.UpdateOral(SelfActor()?.Address ?? 0)),
                 new("tits hands", () => { UpdateTitsCleavage(); UpdateTitsHands(); UpdateTitsCome(); UpdateGrabTits(); UpdateGrabTitsEveryone(); UpdateMilkKey(); }),
                 new("shots refused", consents.UpdateShotRefused, consents.ClearShotRefusals),
                 new("group", cumGroup.Update),
@@ -588,7 +588,7 @@ public sealed partial class Plugin {
     /// <summary>The DPS mouth leans just like a kiss, so even without a kiss the rest still runs.</summary>
     private void ApplyKiss() {
         if(kissing.PoseKisses(soundPlayer)) headWatch.Trace("kiss");
-        using(Time("kiss: oral")) ApplyOral(seqOralPace);
+        using(Time("kiss: oral")) oral.Apply(new(seqOralPace, stances, dpsBender, mouthSounds));
         headWatch.Trace("oral");
         using(Time("kiss: crouch")) CrouchAfterKisses();
         headWatch.Trace("crouch");

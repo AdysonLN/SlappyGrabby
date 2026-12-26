@@ -43,7 +43,7 @@ public sealed partial class Plugin {
 
     /// <summary>Your mouth's settings as they go now: the speeds as changed in the row.</summary>
     private (bool Bob, float BobSpeed, float BobFrom, float BobTo, bool Lick, float LickSpeed, float LickLength, bool Tongue, float LickVolume) OralMine(Settings config) {
-        var o = OralSettingsOf(config);
+        var o = Oral.SettingsOf(config);
         o.BobSpeed = RateNow(RateBob, config);
         o.LickSpeed = RateNow(RateLick, config);
         return o;

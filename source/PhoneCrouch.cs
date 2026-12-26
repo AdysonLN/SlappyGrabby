@@ -51,7 +51,7 @@ public sealed partial class Plugin {
     private bool PhoneBodyTaken(nint who) {
         if(kissing.InPose(who) || titsRuns.ContainsKey(who)) return true;
         if(scene.Kisses.By(who) || scene.Mouths.By(who)) return true;
-        if(OralBy(who)) return true;
+        if(oral.By(who)) return true;
         if(scene.Dps.Takes(who, DpsTits)) return true;
         return scene.Stances.Has(who) && kissing.TakesLegs(who);
     }
