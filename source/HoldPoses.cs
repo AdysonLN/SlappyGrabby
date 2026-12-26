@@ -5,8 +5,7 @@ using System.Numerics;
 namespace GrabbySlappy;
 
 // Which way of holding hands a pair of characters is in (HoldPoseData.cs), and where each hand goes for it.
-// Each player has a step count (/slappy cpose while a hand is held - back to nothing once no hand is); a pair's way
-// is the two counts together, so either of them can change it and everyone works out the same one.
+// Either can change it with /slappy cpose. Both hands have to come to the same answer, either way round.
 public sealed partial class Plugin {
     private int holdPoseStep;
 
@@ -37,7 +36,10 @@ public sealed partial class Plugin {
         var list = facing ? FaceKinds : SideKinds;
         var (stepA, atA) = HoldPickOf(a, b);
         var (stepB, atB) = HoldPickOf(b, a);
-        var step = atA <= 0 && atB <= 0 ? stepA + stepB : atA >= atB ? stepA : stepB;
+        int step;
+        if(atA <= 0 && atB <= 0) step = stepA + stepB;
+        else if(atA == atB) step = Math.Max(stepA, stepB);   // (same millisecond: neither hand comes first)
+        else step = atA > atB ? stepA : stepB;
         return list[((step % list.Length) + list.Length) % list.Length];
     }
 

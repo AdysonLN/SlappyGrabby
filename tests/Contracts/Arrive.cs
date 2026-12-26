@@ -24,6 +24,7 @@ internal static class Arrive {
         Back(check);
         Ipc(check);
         Queues(check);
+        HoldPicks(check);
         Swaps(check);
         SwapWithYou(check);
     }
@@ -356,6 +357,26 @@ internal static class Arrive {
         for(var n = 1; n <= 400; n++) Wire.Hear(h, Wire.PalUid, $"{{\"v\":1,\"h\":[],\"cc\":{n}}}");
         Is(wrong, "waiting", ((ICollection)h.Get("keptSyncGot")!).Count, 256);
         check("cleaned over and over, what was on them to be taken off: 256 wait", wrong, "so they do");
+    }
+
+    // ---- holding hands
+
+    private static void HoldPicks(Action<string, IReadOnlyList<string>, string> check) {
+        var wrong = new List<string>();
+        var h = Wire.Start();
+        var me = ((IGameObject)h.Call("SelfActor")!).Address;
+        var pal = (nint)Of(((IDictionary)h.Get("remotes")!)[Wire.PalUid], "Owner")!;
+        var ident = (string)h.Call("MyIdent")!;
+        // (my pick is step 1, theirs step 2. Without times the steps add up)
+        foreach(var (mine, theirs, side, facing) in new[] { (20, 10, 0, 3), (10, 20, 1, 4), (20, 20, 1, 4), (0, 0, 2, 5) }) {
+            h.Put("myHoldPoses", pal, new object[] { 1, (double)mine });
+            Wire.Hear(h, Wire.PalUid, $$"""{"v":1,"hpp":{"{{ident}}":[2,{{theirs}}]},"h":[]}""");
+            foreach(var (a, b) in new[] { (me, pal), (pal, me) }) {
+                Is(wrong, $"side by side at {mine} and {theirs}", h.Call("HoldKindFor", a, b, false), side);
+                Is(wrong, $"face to face at {mine} and {theirs}", h.Call("HoldKindFor", a, b, true), facing);
+            }
+        }
+        check("both hands agree on the pose even when the picks come together", wrong, "the same way round for both");
     }
 
     // ---- swapping places along a chain
