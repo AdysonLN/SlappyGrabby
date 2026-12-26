@@ -53,7 +53,7 @@ public sealed partial class Plugin {
         var tail = !off && pairs.Asking.Length == 0 ? carrying.TailDragAsking(self.Address) : string.Empty;
         carrying.CarryAnswers(self.Address, mine, pairs, tail);
         if(kissAsking.Length > 0) DrawKissPrompt();
-        carrying.EaseCarries(self.Address, now, dt, active);
+        carrying.UpdateCarryPoses(self.Address, now, dt, active);
     }
 
     /// <summary>(The bone update) the one clean-up there is: each of the liquids lets go of its own.</summary>

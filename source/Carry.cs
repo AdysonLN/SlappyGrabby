@@ -85,21 +85,21 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
     }
 
     /// <summary>Your carry's hands, fitted (again when the way of carrying, the sizes or the bodies change - and till both
-    /// skins have been read).</summary>
-    private void CarryFitUpdate(CarryOne one, CarryEase e) {
+    /// skins have been read). No pose yet: leave the old fit alone.</summary>
+    private CarryFit? CarryFitUpdate(nint carrier, nint carried, int kind, CarryFit? fit) {
+        if(!carryEase.TryGetValue((carrier, carried), out var e) || !(e.W > 0)) return null;
         // (a way with no hands on the other: nothing to fit - kept only for where the carried one's moved to, the sliders)
-        if(!CarryData.ByGrab[one.Kind]) {
-            if(one.Fit == null || one.Fit.Kind != one.Kind || one.Fit.Carrier != e.Carrier || one.Fit.Carried != e.Carried)
-                one.Fit = new CarryFit { Kind = one.Kind, Near = e.T < 0.5f, T = e.T, Carrier = e.Carrier, Carried = e.Carried, TriedAt = Environment.TickCount64, Snapped = true };
-            return;
+        if(!CarryData.ByGrab[kind]) {
+            if(fit == null || fit.Kind != kind || fit.Carrier != e.Carrier || fit.Carried != e.Carried)
+                return new CarryFit { Kind = kind, Near = e.T < 0.5f, T = e.T, Carrier = e.Carrier, Carried = e.Carried, TriedAt = Environment.TickCount64, Snapped = true };
+            return fit;
         }
-        var fit = one.Fit;
         var now = Environment.TickCount64;
-        var stale = fit == null || fit.Kind != one.Kind || fit.Carrier != e.Carrier || fit.Carried != e.Carried || MathF.Abs(fit.T - e.T) > 0.12f;
-        if(!stale && (fit!.Snapped || now - fit.TriedAt < 500)) return;
-        var made = new CarryFit { Kind = one.Kind, Near = e.T < 0.5f, T = e.T, Carrier = e.Carrier, Carried = e.Carried, TriedAt = now, Snapped = true };
+        var stale = fit == null || fit.Kind != kind || fit.Carrier != e.Carrier || fit.Carried != e.Carried || MathF.Abs(fit.T - e.T) > 0.12f;
+        if(!stale && (fit!.Snapped || now - fit.TriedAt < 500)) return fit;
+        var made = new CarryFit { Kind = kind, Near = e.T < 0.5f, T = e.T, Carrier = e.Carrier, Carried = e.Carried, TriedAt = now, Snapped = true };
         for(var spot = 0; spot < 4; spot++) {
-            var (joint, nominal) = CarryNominal(one.Kind, spot, made.Near, e.T);
+            var (joint, nominal) = CarryNominal(kind, spot, made.Near, e.T);
             if(joint.Length == 0) continue;
             var on = spot < 2 ? e.Carried : e.Carrier;            // (whose body the spot is on)
             var at = nominal * (spot < 2 ? e.DUnit : e.KUnit);    // (in that body's own units)
@@ -117,18 +117,18 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
                 var near = 0.06f * (spot < 2 ? e.DUnit : e.KUnit);
                 var moved = MathF.Sqrt(best);
                 var took = found != null && moved < near;
-                Log.Information($"[carry] fit {new OurText(CarryData.Names[one.Kind])} spot {spot} on {joint}: pose ({at.X:0.000}, {at.Y:0.000}, {at.Z:0.000}), nearest skin {moved:0.000} off{(took ? " - taken" : " - too far, pose's kept")}");
+                Log.Information($"[carry] fit {new OurText(CarryData.Names[kind])} spot {spot} on {joint}: pose ({at.X:0.000}, {at.Y:0.000}, {at.Z:0.000}), nearest skin {moved:0.000} off{(took ? " - taken" : " - too far, pose's kept")}");
                 if(took) { at = found!.Rest - rest.At; facing = SafeNormal(found.RestNormal, facing); }
             } else {
                 made.Snapped = false;
                 RequestSkin(on);
-                if(fit == null || stale) Log.Information($"[carry] fit {new OurText(CarryData.Names[one.Kind])} spot {spot} on {joint}: no skin read yet - the pose's own spot for now");
+                if(fit == null || stale) Log.Information($"[carry] fit {new OurText(CarryData.Names[kind])} spot {spot} on {joint}: no skin read yet - the pose's own spot for now");
             }
             made.Joint[spot] = joint;
             made.At[spot] = at;
             made.Out[spot] = facing;
         }
-        one.Fit = made;
+        return made;
     }
 
     /// <summary>One you carry (or have asked to).</summary>
@@ -708,10 +708,16 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
         if(tailDragOnce.Count > 0) tailDragOnce.RemoveWhere(uid => !consent.OnceOn('t', uid, remotes.TryGetValue(uid, out var r) && DragsMyTail(r, self, false)));
     }
 
-    internal void EaseCarries(nint self, double now, float dt, List<ActiveCarry> active) {
+    internal void UpdateCarryPoses(nint self, double now, float dt, List<ActiveCarry> active) {
+        using var lent = Spare.List(out List<CarryPair> next);
+        EaseCarries(now, dt, active, next);
+        CarryHandFits(self);
+        scene.Publish(Carries.Of(scene.Carries, next.Count > 1 ? OrderedCarries(next) : next));
+    }
+
+    private void EaseCarries(double now, float dt, List<ActiveCarry> active, List<CarryPair> next) {
         // who's posed, and how far into it: eased in once they're close, out as it ends - one way of carrying eased out
         // before the next comes in
-        using var lent = Spare.List(out List<CarryPair> next);
         foreach(var (carrier, carried, wantKind, fit) in active) {
             // (the 18+ way with a Lalafell either way round - from a pair, say: carried as a bride instead)
             var kind = CarryKindOk(wantKind, carrier, carried) ? wantKind : 0;
@@ -737,22 +743,21 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
             }
         }
         CarryReachLog(now);
-        CarryHandFits(self);
-        scene.Publish(Carries.Of(scene.Carries, next.Count > 1 ? OrderedCarries(next) : next));
     }
 
     private void CarryHandFits(nint self) {
         // (GPose's own: the same - and moved / turned as its row's sliders have it)
         foreach(var c in sceneCarries)
-            if(carryEase.TryGetValue((c.Carrier, c.Carried), out var posedEase) && posedEase.W > 0) {
-                CarryFitUpdate(c.One, posedEase);
-                if(c.One.Fit != null) { c.One.Fit.Nudge = c.Nudge; c.One.Fit.Turn = c.Turn; }
+            if(CarryFitUpdate(c.Carrier, c.Carried, c.One.Kind, c.One.Fit) is { } posed) {
+                c.One.Fit = posed;
+                posed.Nudge = c.Nudge;
+                posed.Turn = c.Turn;
             }
         // (yours: where the holding hands go, worked out here - once - and sent along)
         foreach(var one in carries)
-            if(one.On && carryEase.TryGetValue((self, one.Target), out var mineEase) && mineEase.W > 0) {
-                CarryFitUpdate(one, mineEase);
-                if(one.Fit != null && CarryNudgeAt(one.Slot, one.Kind) is >= 0 and var nudgeAt) { one.Fit.Nudge = CarryNudges[nudgeAt]; one.Fit.Turn = CarryTurns[nudgeAt]; }
+            if(one.On && CarryFitUpdate(self, one.Target, one.Kind, one.Fit) is { } mine) {
+                one.Fit = mine;
+                if(CarryNudgeAt(one.Slot, one.Kind) is >= 0 and var nudgeAt) { mine.Nudge = CarryNudges[nudgeAt]; mine.Turn = CarryTurns[nudgeAt]; }
             }
             else if(!one.On) one.Fit = null;
     }
@@ -854,6 +859,10 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
     internal void CarryRetarget(nint from, nint to) {
         if(!people.IsNpcCopy(to)) return;
         foreach(var c in carries) if(c.Target == from) c.Target = to;
+        RetargetCarryPose(from, to);
+    }
+
+    private void RetargetCarryPose(nint from, nint to) {
         foreach(var key in carryEase.Keys.ToArray())
             if(key.Item2 == from) { carryEase[(key.Item1, to)] = carryEase[key]; carryEase.Remove(key); }
     }
