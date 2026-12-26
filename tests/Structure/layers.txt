@@ -230,6 +230,7 @@
   SkinTrack.cs
 4 Features:
   Access
+  Acting
   ActionWatch
   ActorAnimations
   ActorCustomize
@@ -249,6 +250,7 @@
   AnimStatus
   AnimStep
   ArmAt
+  ArmRun
   Art
   Assist
   BallShapes
@@ -326,6 +328,7 @@
   FloorWords
   FluidLooks
   FxKey
+  GhostRun
   GlassIce
   GlassTops
   GripRow
@@ -338,18 +341,23 @@
   HairFile
   HairStrands
   Hand
+  HandHold
   HandLife
   HandPlace
   HandPlaceArm
   HandPoser
+  HandRelease
   HandSet
   HandSolve
+  HandSpot
   HandWay
   HandWayChoice
   HeadWatch
   HeldFaces
+  HeldPart
   HeldPlayers
   HeldStandIns
+  Holds
   HoleFits
   HoleSpots
   HonorificTitle
@@ -362,6 +370,7 @@
   Jiggles
   JitterWatch
   Jittery
+  JoinedHands
   KeptAnchor
   KeptAnchors
   KeptBlob
@@ -382,6 +391,7 @@
   LineUps
   LiveLook
   LookMaterials
+  LooseGrip
   LooseLooks
   McdfLook
   McdfReader
@@ -507,6 +517,7 @@
   RpWakes
   SceneAligns
   ShaftAfter
+  ShaftGrip
   ShaftNotes
   SharedClimax
   Shatter
@@ -514,6 +525,7 @@
   SignText
   SkeletonFinder
   SlapQueue
+  SlapRun
   Slosh
   SmokeAir
   SmokeFit

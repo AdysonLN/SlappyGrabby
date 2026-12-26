@@ -23,16 +23,14 @@ functions handed to a constructor beyond three: 39
 classes that name a higher layer: 79
 circles of two within the features: 5
 # Each thread its own, by name: a new one has to be written down here, "lower" takes off one that's gone.
+ThreadStatic Acting.Scope.current: 1
 ThreadStatic CrashNote.inFirstChance: 1
-ThreadStatic Plugin.configOverride: 1
 ThreadStatic Plugin.handPreviewPose: 1
-ThreadStatic Plugin.handsScoped: 1
 ThreadStatic Plugin.inBoneUpdate: 1
 ThreadStatic Plugin.perfBytesAt: 1
 ThreadStatic Plugin.perfDepth: 1
 ThreadStatic Plugin.perfJitAt: 1
 ThreadStatic Plugin.perfStack: 1
 ThreadStatic Plugin.previewStance: 1
-ThreadStatic Plugin.selfScoped: 1
 ThreadStatic Spare.Arrays.free: 1
 ThreadStatic Spare.Pool.free: 1
