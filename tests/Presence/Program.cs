@@ -138,7 +138,7 @@ internal static class Program {
 
         // ---- the getters themselves: they ask before the first read
         var source = Path.Combine(Path.GetDirectoryName(Here())!, "..", "..", "source");
-        foreach(var (file, getter) in new[] { ("SkeletonBones.cs", "Pose"), ("Leash.cs", "MinionPose"), ("SkeletonBones.cs", "FacePose") }) {
+        foreach(var (file, getter) in new[] { ("SkeletonBones.cs", "Pose"), ("StandInBones.cs", "MinionPose"), ("SkeletonBones.cs", "FacePose") }) {
             var body = Regex.Match(File.ReadAllText(Path.Combine(source, file)), $@"hkaPose\* {getter}\(nint actor.*?\n    }}", RegexOptions.Singleline).Value;
             int asks = body.IndexOf("if(!Presence.Has(actor, reader)) return null;", StringComparison.Ordinal), casts = body.IndexOf("*)actor)", StringComparison.Ordinal);
             Check($"{getter} asks before it reads", asks > 0 && casts > asks, $"{asks}, {casts}");

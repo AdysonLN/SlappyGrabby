@@ -268,18 +268,6 @@ public sealed partial class Plugin {
         return string.IsNullOrEmpty(name) ? null : name;
     }
 
-    /// <summary>Where a prop's model is, for the game: what of it's in sight goes by that, and by how big it's said to be.</summary>
-    internal static unsafe void PlaceModel(nint model, Skeleton* skeleton, Vector3 at, float size) {
-        var draw = (DrawObject*)model;
-        draw->Object.Position = at;
-        draw->Object.Rotation = Quaternion.Identity;
-        draw->Object.Scale = new Vector3(size);
-        draw->Object.IsTransformChanged = true;
-        skeleton->Transform.Position = at;
-        skeleton->Transform.Rotation = Quaternion.Identity;
-        skeleton->Transform.Scale = new Vector3(size);
-    }
-
     /// <summary>Whether a model's shown. Not IsVisible: that asks for a second flag too, which the game takes off a loose one - so it
     /// said no of one that's seen.</summary>
     internal static unsafe bool ModelShown(nint model) => (((DrawObject*)model)->Flags & 1) != 0;

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
 using GameObjectStruct = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
 using Skeleton = FFXIVClientStructs.FFXIV.Client.Graphics.Render.Skeleton;
@@ -309,6 +310,18 @@ internal sealed class LooseModels(OwnObjects own, Func<double> clock, Func<int> 
                 OwnObjects.LooseHidden(now.Model);
             }
         }
+    }
+
+    /// <summary>Where a prop's model is, for the game: what of it's in sight goes by that, and by how big it's said to be.</summary>
+    internal static unsafe void PlaceModel(nint model, Skeleton* skeleton, Vector3 at, float size) {
+        var draw = (DrawObject*)model;
+        draw->Object.Position = at;
+        draw->Object.Rotation = Quaternion.Identity;
+        draw->Object.Scale = new Vector3(size);
+        draw->Object.IsTransformChanged = true;
+        skeleton->Transform.Position = at;
+        skeleton->Transform.Rotation = Quaternion.Identity;
+        skeleton->Transform.Scale = new Vector3(size);
     }
 
     /// <summary>Put away: its model goes in the game's next tick.</summary>

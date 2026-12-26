@@ -21,7 +21,6 @@ public sealed partial class Plugin {
     // (the live shot's stand-ins: each 128 blobs and 24 strands - the one cum model, four meshes of it (a mesh is skinned
     // to 64 bones at most); the second only if more than one holds is out)
     private static readonly nint[] CumShotSlots = { 8, 9 };
-    private const int ShotPerStandIn = 128;
     internal const string CumSplatType = "cumsplat";   // (the other look: gobs with fingers, thrown-off droplets, uneven ropes - the same bones)
     private const int CumShotPieces = ShotPerStandIn * 2;
     private string CumShotLook => LookKey(config.CumSplats ? CumSplatType : CumShotType, "silver", config.CumColor);
@@ -955,24 +954,5 @@ public sealed partial class Plugin {
         var pick = kept >= 0 ? kept : oldest >= 0 ? oldest : climaxRandom.Next(limit);
         shotPieces[pick].OnActor = 0;   // (not on whoever it was on any more)
         return shotPieces[pick];
-    }
-
-    /// <summary>One blob's bone: its middle at <paramref name="centre"/>, its own axes turned by <paramref name="turn"/> and
-    /// stretched along them (world sizes - the model's blob is round, so how it rested doesn't matter).</summary>
-    internal static unsafe void PutShotBone(hkaPose* pose, int bone, Vector3 standAt, Quaternion toModel, float standScale, Vector3 centre, Quaternion turn, Vector3 stretch) {
-        var index = LeashBoneN(pose, bone);
-        var b = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
-        if(b == null) return;
-        var (boneRest, boneRestTurn) = DpsPropRest(pose, index);
-        stretch = Vector3.Max(stretch, new Vector3(0.0001f));
-        // (the blob's middle - the model's origin - where it's wanted: the bone put back by its rest offset, stretched)
-        var restLocal = Vector3.Transform(boneRest, Quaternion.Inverse(boneRestTurn));
-        var world = centre + Vector3.Transform(restLocal * stretch, turn);
-        var tr = Vector3.Transform(world - standAt, toModel) / standScale;
-        var q = Quaternion.Normalize(toModel * turn);
-        if(!float.IsFinite(tr.X + tr.Y + tr.Z + q.W)) return;
-        b->Translation.X = tr.X; b->Translation.Y = tr.Y; b->Translation.Z = tr.Z; b->Translation.W = 1;
-        b->Rotation.X = q.X; b->Rotation.Y = q.Y; b->Rotation.Z = q.Z; b->Rotation.W = q.W;
-        b->Scale.X = stretch.X / standScale; b->Scale.Y = stretch.Y / standScale; b->Scale.Z = stretch.Z / standScale; b->Scale.W = 1;
     }
 }

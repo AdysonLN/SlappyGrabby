@@ -93,7 +93,6 @@ public sealed partial class Plugin {
     private readonly FluidRun squirtRun = new(SquirtType, SquirtSlot, 128, 12);
     private readonly FluidRun milkRun = new(MilkType, MilkSlot, 108, 16);
     private readonly Random fluidRandom = new();
-    private const float FluidTubeSpacing = 0.02f;
     private static readonly Vector3 SquirtColour = new(0.5f, 0.56f, 0.64f), MilkColour = new(1f, 1f, 0.98f);   // (squirting dark: its glow its colour - light, it glowed white)
 
     internal bool SquirtBusy => squirtRun.Busy(clock.Elapsed.TotalSeconds);
@@ -561,22 +560,5 @@ public sealed partial class Plugin {
                 PutFluidTubeBone(pose, run.JetBase + j * 5 + k, standAt, toModel, standScale, points[k], turn, MathF.Max(grow, 0.0001f), k);
             }
         }
-    }
-
-    /// <summary>One jet bone: its ring (k along the model, a tube round the origin along +Z) on the point - as PutStrandBone,
-    /// for a model whose jets start past its drops' bones.</summary>
-    internal static unsafe void PutFluidTubeBone(hkaPose* pose, int bone, Vector3 standAt, Quaternion toModel, float standScale, Vector3 point, Quaternion turn, float grow, int ring) {
-        var index = LeashBoneN(pose, bone);
-        var b = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
-        if(b == null) return;
-        var (boneRest, boneRestTurn) = DpsPropRest(pose, index);
-        var at = point - Vector3.Transform(new Vector3(0, 0, ring * FluidTubeSpacing) * grow, turn);
-        var world = at + Vector3.Transform(boneRest * grow, turn);
-        var tr = Vector3.Transform(world - standAt, toModel) / standScale;
-        var q = Quaternion.Normalize(toModel * turn * boneRestTurn);
-        if(!float.IsFinite(tr.X + tr.Y + tr.Z + q.W)) return;
-        b->Translation.X = tr.X; b->Translation.Y = tr.Y; b->Translation.Z = tr.Z; b->Translation.W = 1;
-        b->Rotation.X = q.X; b->Rotation.Y = q.Y; b->Rotation.Z = q.Z; b->Rotation.W = q.W;
-        b->Scale.X = b->Scale.Y = b->Scale.Z = grow / standScale; b->Scale.W = 1;
     }
 }

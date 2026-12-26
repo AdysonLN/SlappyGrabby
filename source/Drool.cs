@@ -11,7 +11,6 @@ public sealed partial class Plugin {
     internal const string DroolType = "drool2";
     private static readonly nint DroolSlot = 47;
     private const int DroolDrops = 16, DroolStrands = 6, DroolPoints = 8;
-    private const float DroolSpacing = 0.0125f;   // (the model's: a strand bone every 1.25 cm)
     private const string DroolLook = DroolType + "/clear";
     private const float FilmSpeed = 1.4f;
     private const int FilmSlot = 4;
@@ -274,21 +273,5 @@ public sealed partial class Plugin {
         }
         run.LastAt = now;
         run.Anchor = tip;
-    }
-
-    /// <summary>A strand bone: its ring (k along the model, every 1.25 cm along +Z) on the point - as PutFluidTubeBone.</summary>
-    internal static unsafe void PutDroolBone(hkaPose* pose, int bone, Vector3 standAt, Quaternion toModel, float standScale, Vector3 point, Quaternion turn, float grow, int ring) {
-        var index = LeashBoneN(pose, bone);
-        var b = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
-        if(b == null) return;
-        var (boneRest, boneRestTurn) = DpsPropRest(pose, index);
-        var at = point - Vector3.Transform(new Vector3(0, 0, ring * DroolSpacing) * grow, turn);
-        var world = at + Vector3.Transform(boneRest * grow, turn);
-        var tr = Vector3.Transform(world - standAt, toModel) / standScale;
-        var q = Quaternion.Normalize(toModel * turn * boneRestTurn);
-        if(!float.IsFinite(tr.X + tr.Y + tr.Z + q.W)) return;
-        b->Translation.X = tr.X; b->Translation.Y = tr.Y; b->Translation.Z = tr.Z; b->Translation.W = 1;
-        b->Rotation.X = q.X; b->Rotation.Y = q.Y; b->Rotation.Z = q.Z; b->Rotation.W = q.W;
-        b->Scale.X = b->Scale.Y = b->Scale.Z = grow / standScale; b->Scale.W = 1;
     }
 }

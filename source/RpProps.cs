@@ -1422,7 +1422,7 @@ public sealed partial class Plugin {
         else {
             // (a stand-in that's on its way out: not both of them)
             if(stand != 0 && ((GameObjectStruct*)stand)->DrawObject is var old && old != null) old->IsVisible = false;
-            PlaceModel(model, skeleton, at, 3f);
+            LooseModels.PlaceModel(model, skeleton, at, 3f);
             LooseModels.loosePosed.Add(model);
         }
         shown->IsVisible = true;

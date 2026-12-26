@@ -17,10 +17,6 @@ public sealed partial class Plugin {
     // (the strands are on the same stand-ins as the blobs - the one cum model: 128 blobs on j_leash_00..127, then 24 flat
     // tubes of five bones each on j_leash_128..247)
     private static nint[] CumStrandSlots => CumShotSlots;
-    private const int StrandTubes = 24, StrandBoneBase = ShotPerStandIn;
-    private const int CumBones = ShotPerStandIn + StrandTubes * 5;
-    private const int StrandPoints = 5, StrandsMost = 6;
-    private const float StrandModelSpacing = 0.02f, StrandModelRadius = 0.0035f;
 
     internal sealed class StrandPoint {
         public int State;              // (0 not out yet, 1 flying, 2 on skin, 3 on the floor)
@@ -269,23 +265,5 @@ public sealed partial class Plugin {
                 PutStrandBone(pose, bone, standAt, toModel, standScale, p.At, turn, grow, k);
             }
         }
-    }
-
-    /// <summary>One strand bone: the tube's ring for it (z = its place along the model times the spacing) on the point, turned
-    /// as given, as thick as given (the model's tube round the origin - the bone put back by its rest offset).</summary>
-    internal static unsafe void PutStrandBone(hkaPose* pose, int bone, Vector3 standAt, Quaternion toModel, float standScale, Vector3 point, Quaternion turn, float grow, int ring) {
-        var index = LeashBoneN(pose, StrandBoneBase + bone);
-        var b = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
-        if(b == null) return;
-        var (boneRest, boneRestTurn) = DpsPropRest(pose, index);
-        // (the model's origin, so its ring k lands on the point)
-        var at = point - Vector3.Transform(new Vector3(0, 0, ring * StrandModelSpacing) * grow, turn);
-        var world = at + Vector3.Transform(boneRest * grow, turn);
-        var tr = Vector3.Transform(world - standAt, toModel) / standScale;
-        var q = Quaternion.Normalize(toModel * turn * boneRestTurn);
-        if(!float.IsFinite(tr.X + tr.Y + tr.Z + q.W)) return;
-        b->Translation.X = tr.X; b->Translation.Y = tr.Y; b->Translation.Z = tr.Z; b->Translation.W = 1;
-        b->Rotation.X = q.X; b->Rotation.Y = q.Y; b->Rotation.Z = q.Z; b->Rotation.W = q.W;
-        b->Scale.X = b->Scale.Y = b->Scale.Z = grow / standScale; b->Scale.W = 1;
     }
 }

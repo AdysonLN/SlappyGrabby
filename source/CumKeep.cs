@@ -777,17 +777,6 @@ public sealed partial class Plugin {
         FoldTubes(pose, 0, standAt, toModel, standScale, spot);
     }
 
-    /// <summary>The stand-in's blobs from <paramref name="from"/> on folded away - nothing, out of sight.</summary>
-    internal static unsafe void FoldBlobs(FFXIVClientStructs.Havok.Animation.Rig.hkaPose* pose, int from, Vector3 standAt, Quaternion toModel, float standScale, Vector3 spot) {
-        for(var k = from; k < ShotPerStandIn; k++) PutShotBone(pose, k, standAt, toModel, standScale, spot, Quaternion.Identity, new Vector3(0.0001f));
-    }
-
-    /// <summary>The stand-in's strands from tube <paramref name="from"/> on folded away.</summary>
-    internal static unsafe void FoldTubes(FFXIVClientStructs.Havok.Animation.Rig.hkaPose* pose, int from, Vector3 standAt, Quaternion toModel, float standScale, Vector3 spot) {
-        for(var t = from; t < StrandTubes; t++)
-            for(var k = 0; k < StrandPoints; k++) PutStrandBone(pose, t * 5 + k, standAt, toModel, standScale, spot, Quaternion.Identity, 0.0001f, k);
-    }
-
     private const float KeptSwingSpeed = 0.8f;   // (m/s: a pulled strand's point, on top of how fast the skin it's on moves)
     private const float KeptSwingTurn = 6f;      // (radians a second: its facing)
 
