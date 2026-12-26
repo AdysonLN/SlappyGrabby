@@ -87,7 +87,7 @@ internal static unsafe class Body {
         Skeleton->Transform.Position = at;
         Skeleton->Transform.Rotation = Quaternion.Identity;
         Skeleton->Transform.Scale = Vector3.One;
-        var drawn = Room<CharacterBase>(1);
+        var drawn = (CharacterBase*)Room<Human>(1);   // (a person's is asked for its race, that's past the end of the other)
         var calls = Room<nint>(256);
         for(var i = 0; i < 256; i++) calls[i] = (nint)(delegate* unmanaged<nint, nint>)&Zero;
         var table = (CharacterBase.CharacterBaseVirtualTable*)calls;
