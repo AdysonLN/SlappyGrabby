@@ -1,0 +1,107 @@
+using System;
+using System.Linq;
+using System.Numerics;
+
+namespace GrabbySlappy.Tests;
+
+// What falls, and how it's told: a glass pushed off a table ends on the floor, and a pair's ends where it was said to. The words for it there
+// and back, and any that aren't right refused.
+internal static class Program {
+    private static int failed;
+
+    private static void Check(string what, bool ok, object? got = null) {
+        Console.WriteLine($"{(ok ? "ok  " : "FAIL")} {what}{(ok || got == null ? "" : ": " + got)}");
+        if(!ok) failed++;
+    }
+
+    private const float TableTop = .75f;
+    /// <summary>A floor at 0, a table on it: 1.2 m by 0.8 m.</summary>
+    private static TumbleRun Room() => new() {
+        Budget = 1000, AtOnce = 1000,
+        Look = (world, at, reach) => {
+            world.Clear(at, reach);
+            world.AddBox(new(at.X, -.5f, at.Z), new(8, .5f, 8), Quaternion.Identity);
+            world.AddBox(new(0, TableTop / 2, 0), new(.6f, TableTop / 2, .4f), Quaternion.Identity);
+        },
+    };
+    private static readonly Quaternion Upright = Quaternion.CreateFromAxisAngle(Vector3.UnitX, -MathF.PI / 2);
+    private static void Till(TumbleRun run, Func<bool> so) { for(var i = 0; i < 1200 && !so(); i++) run.Step(TumbleRun.Tick); }
+
+    private static int Main() {
+        Falls();
+        Words();
+        Console.WriteLine(failed == 0 ? "All good." : $"{failed} failed.");
+        return failed == 0 ? 0 : 1;
+    }
+
+    private static void Falls() {
+        var shape = TumbleShapes.Of("highball", 1)!;
+        var stands = new Vector3(.5f, TableTop + shape.Half.Z, 0);
+
+        // (pushed a little: it stays on the table)
+        var run = Room();
+        var glass = run.Rest(1, shape, stands, Upright, false);
+        Till(run, () => false);
+        Check("a glass on a table: stays as it stands", glass.At == stands && glass.Turn == Upright && run.Idle, glass.At);
+
+        // (off the edge)
+        run.Throw(glass, stands, Upright, new(1.5f, 0, 0), default);
+        Till(run, () => run.Done.Count > 0);
+        Check("pushed off it: it comes to rest", run.Done.Count == 1);
+        if(run.Done.Count == 0) return;
+        var flight = run.Done[0];
+        var low = flight.EndAt.Y - TumbleWords.Under(shape, flight.EndTurn);
+        Check("...on the floor, beside the table", MathF.Abs(low) < .02f && flight.EndAt.X > .6f, $"{flight.EndAt}, {low} m over the floor");
+        Till(run, () => run.Idle);
+        Check("...and is seen there", Vector3.Distance(glass.At, flight.EndAt) < .01f && !glass.Moving, glass.At);
+
+        // (a pair's: told in one word, gone through here, it ends where they said)
+        var from = flight.EndAt;
+        var said = TumbleWords.Say(5, flight.After, flight.At, flight.Turn, flight.Speed, flight.Spin, from);
+        Check("told: read as it was thrown", TumbleWords.Read(said, from, out var word, out var after, out var at, out var turn, out var speed, out var spin) && word == 5 && after == Math.Clamp(flight.After, 0, 4095) &&
+            Vector3.Distance(at, flight.At) < .01f && Vector3.Distance(speed, flight.Speed) < .01f);
+        var there = Room();
+        var theirs = there.Rest(1, shape, stands, Upright, true);
+        there.Fly(theirs, 0, at, turn, speed, spin, flight.EndAt, flight.EndTurn);
+        var highest = 0f;
+        there.Step(TumbleRun.Tick);
+        Till(there, () => { highest = MathF.Max(highest, theirs.At.Y); return there.Idle; });
+        Check("a pair's: it ends where they said it does", highest > TableTop && there.Idle && Vector3.Distance(theirs.At, flight.EndAt) < .01f && MathF.Abs(Quaternion.Dot(theirs.Turn, flight.EndTurn)) > .999f, $"{theirs.At}, not {flight.EndAt}");
+    }
+
+    private static void Words() {
+        var chance = new Random(7);
+        float Some(float most) => (chance.NextSingle() * 2 - 1) * most;
+        Vector3 Any(float most) => new(Some(most), Some(most), Some(most));
+        var from = new Vector3(100, 5, 80);
+        float worstAt = 0, worstTurn = 0, worstSpeed = 0, worstSpin = 0;
+        var read = true;
+        for(var i = 0; i < 500; i++) {
+            var (at, turn, speed, spin) = (from + Any(30), Quaternion.Normalize(new(Some(1), Some(1), Some(1), Some(1))), Any(16), Any(60));
+            var text = TumbleWords.Say(i, i * 7, at, turn, speed, spin, from);
+            read &= text.Length == TumbleWords.Thrown && TumbleWords.Read(text, from, out var word, out var after, out var a, out var t, out var v, out var s) && word == (i & 63) && after == i * 7;
+            TumbleWords.Read(text, from, out _, out _, out a, out t, out v, out s);
+            worstAt = MathF.Max(worstAt, Vector3.Distance(a, at));
+            worstTurn = MathF.Max(worstTurn, 1 - MathF.Abs(Quaternion.Dot(t, turn)));
+            worstSpeed = MathF.Max(worstSpeed, Vector3.Distance(v, speed));
+            worstSpin = MathF.Max(worstSpin, Vector3.Distance(s, spin));
+        }
+        Check("500 throws there and back", read && worstAt < .005f && worstTurn < 1e-5f && worstSpeed < .003f && worstSpin < .01f, $"{worstAt} m, {worstTurn}, {worstSpeed} m/s, {worstSpin}");
+
+        var smash = new TumbleRun.Smash(77, new(.02f, -.04f, .01f), Vector3.UnitY, new(1, -5, 2), new(3, 4, 5), 4.25f);
+        var broke = TumbleWords.SayBroke(smash);
+        Check("gone to pieces: there and back", TumbleWords.ReadBroke(broke, out var b) && b.K == 77 && Vector3.Distance(b.At, smash.At) < .001f && Vector3.Distance(b.Way, smash.Way) < .001f && Vector3.Distance(b.Speed, smash.Speed) < .005f && b.Hard == 4.25f, b);
+        var met = new TumbleRun.Met(40, new(3, 1, -2), 5);
+        var hit = TumbleWords.SayHit(met);
+        Check("somebody hit: there and back", TumbleWords.ReadHit(hit, out var m) && m.K == 40 && Vector3.Distance(m.Speed, met.Speed) < .005f && m.Hard == 5, m);
+
+        // (what nobody says)
+        var good = TumbleWords.Say(1, 2, from, Upright, default, default, from);
+        bool Thrown(string s) => TumbleWords.Read(s, from, out _, out _, out _, out _, out _, out _);
+        bool Everywhere(string s, Func<string, bool> taken) => Enumerable.Range(0, s.Length).Any(i => new[] { ' ', '+', '"', '\0', '\u624b' }.Any(c => taken(s[..i] + c + s[(i + 1)..])));
+        Check("a wrong letter anywhere in it: refused", Thrown(good) && !Everywhere(good, Thrown));
+        Check("...in how it broke, whom it hit", !Everywhere(broke, s => TumbleWords.ReadBroke(s, out _)) && !Everywhere(hit, s => TumbleWords.ReadHit(s, out _)));
+        Check("too short, too long, nothing: refused", !Thrown(good[1..]) && !Thrown(good + "A") && !Thrown("") && !TumbleWords.ReadBroke("", out _) && !TumbleWords.ReadHit(hit + "A", out _));
+        Check("hit from no way at all: refused", !TumbleWords.ReadBroke(TumbleWords.SayBroke(smash with { Way = default }), out _));
+    }
+}

@@ -77,7 +77,69 @@ internal static class OutputCases {
         Fails();
         Follows();
         Voices();
+        Loops();
+        LastStage();
         LetGoWhileOpening();
+    }
+
+    private static void Loops() {
+        var c = new Case();
+        var clip = Enumerable.Repeat(.5f, SoundRate / 10).ToArray();
+        Check("one that goes round, and no output: none begun", c.Engine.Begin(clip, 0, 1f, 0f, null) == null);
+        c.Opened();
+        Check("...its place isn't one: neither", c.Engine.Begin(clip, 0, float.NaN, 0f, null) == null && c.Last.Loudest() == 0);
+        var loop = c.Engine.Begin(clip, 0, 1f, 0f, null)!;
+        loop.Is(1f, 0f);
+        c.Last.Loudest();
+        loop.Is(1f, 0f);
+        Check("it goes round, past its end", c.Last.Loudest() > .1f && c.Engine.Goes(loop));
+        loop.Is(float.NaN, 0f);
+        c.Last.Loudest();
+        loop.Is(1f, 0f);
+        c.Last.Loudest();
+        Check("...its place isn't one for a moment: heard again after", c.Last.Loudest() is > .1f and < 1f);
+        loop.End();
+        for(var i = 0; i < 5; i++) c.Last.Loudest();
+        Check("let go of: it fades out, and is over", c.Last.Loudest() == 0 && loop.Over && !c.Engine.Goes(loop), $"{c.Last.Loudest()}, over {loop.Over}");
+        loop = c.Engine.Begin(clip, 0, 1f, 0f, null)!;
+        Thread.Sleep(600);
+        for(var i = 0; i < 4; i++) c.Last.Loudest();
+        Check("nobody says anything of it for half a second: over by itself", loop.Over);
+        loop = c.Engine.Begin(clip, 0, 1f, 0f, null)!;
+        c.Engine.Failed();
+        Check("the output it's on let go of: it doesn't go on, and none is begun", !c.Engine.Goes(loop) && c.Engine.Begin(clip, 0, 1f, 0f, null) == null);
+        c.Engine.Stop();
+    }
+
+    /// <summary>What all of it goes through at the end: twice as loud.</summary>
+    private sealed class Twice(ISampleProvider from) : ISampleProvider {
+        public WaveFormat WaveFormat => from.WaveFormat;
+        public int Read(float[] buffer, int offset, int count) {
+            var n = from.Read(buffer, offset, count);
+            for(var i = 0; i < n; i++) buffer[offset + i] *= 2;
+            return n;
+        }
+    }
+    private static void LastStage() {
+        float Slapped(Func<ISampleProvider, ISampleProvider>? last, out int outputs) {
+            var (now, made, asked) = (0.0, new ConcurrentQueue<Player>(), 0);
+            var engine = new SoundEngine(() => now, new SoundClips(() => now, _ => null, (_, _) => { }), _ => ("A", false), (_, _) => { }, (wanted, mixed) => { var p = new Player(_ => { }); made.Enqueue(p); return (p, mixed, wanted); }) {
+                Last = last == null ? null : mixed => { Interlocked.Increment(ref asked); return last(mixed); },
+            };
+            bool Ready() => Soon(() => { engine.Step(new ReverbSet(0f, .5f, .5f, 1f, 0)); return engine.Ready; });
+            Ready();
+            engine.Failed();
+            now = 100;
+            Ready();
+            engine.Play(Enumerable.Repeat(.25f, SoundRate).ToArray(), 0, 1f, 0f, false, 1f, 0f, null);
+            var loud = made.Last().Loudest();
+            engine.Stop();
+            outputs = asked;
+            return loud;
+        }
+        float plain = Slapped(null, out _), through = Slapped(mixed => new Twice(mixed), out var made);
+        Check("the last stage: all of it goes through there", plain > .05f && MathF.Abs(through - 2 * plain) < 1e-4f, $"{plain}, {through}");
+        Check("...asked for anew with each output", made == 2, made);
     }
 
     private static void Voices() {
