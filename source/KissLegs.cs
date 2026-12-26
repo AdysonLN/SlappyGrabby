@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using FFXIVClientStructs.Havok.Animation.Rig;
+using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 
 namespace GrabbySlappy;
 
@@ -954,4 +955,111 @@ public sealed partial class Plugin {
             if(kissTouched.Count > 0) KissDone(who, body, pose, count);
         }
     }
+
+    // ---- legs down by hand (Crouch.cs)
+
+    /// <summary>Somebody's legs put as far down as the wheel, a pair or their panel has them.</summary>
+    /// <param name="fromStart">(Before the hands) every bone put back as the game had it first - a pose the
+    /// game didn't pose again (paused GPose) is last frame's crouch and hands, else, and the hands would start from those.</param>
+    private unsafe void LegsByHand(nint who, float level, bool fromStart) {
+        if(carryPosed.Contains(who) || carryCarriers.Contains(who)) return;
+        if(kissStances.TryGetValue(who, out var stance) && stance.DoneFrame == renderFrame) {   // (theirs to change, below: not asked of the scene)
+            // (the legs were put where they are already this frame - under a kiss, a grab: where the wheel has them, for the next)
+            if(level > 0.001f) { stance.From = stance.To = CrouchLegs(level); stance.KissedFrame = renderFrame; stance.Held = false; }
+            return;
+        }
+        var pose = Pose(who, out _);
+        if(pose == null || pose->ModelInSync == 0 || pose->Skeleton == null) return;
+        var body = HandBody(who);
+        var head = BoneIndex(body, pose, "j_kao");
+        var count = Math.Min(Math.Min(pose->Skeleton->Bones.Length, pose->ModelPose.Length), Math.Min(pose->LocalPose.Length, pose->Skeleton->ReferencePose.Length));
+        if(head < 0 || count <= 0 || count > 4096 || head >= count) return;
+        var unit = KissUnit(body, pose, count);
+        if(unit <= 0f) return;
+        kissBefore.Clear();
+        for(var i = 0; i < count; i++) {
+            var bone = BoneAt(pose, i, hkaPose.PropagateOrNot.DontPropagate);
+            if(bone == null) return;
+            kissBefore[i] = StartOf(body, i, *bone);
+        }
+        if(fromStart)
+            for(var i = 0; i < count; i++) {
+                var bone = BoneAt(pose, i, hkaPose.PropagateOrNot.DontPropagate);
+                if(bone != null) *bone = kissBefore[i];
+            }
+        kissTouched.Clear();
+        ArmsNote(body, pose, count);
+        // (debug logging on: your left leg - as the game had it, as wanted, as left - written down now and then)
+        var crouchLog = LoggingOn && level > 0.001f && SelfActor() is { } meLogging && meLogging.Address == who && clock.Elapsed.TotalSeconds - crouchLoggedAt > 1.0;
+        Vector3 ankleGame = default, toeGame = default;
+        if(crouchLog) { Read(pose, BoneIndex(body, pose, "j_asi_d_l"), out ankleGame, out _); Read(pose, BoneIndex(body, pose, "j_asi_e_l"), out toeGame, out _); }
+        KissLegsApply(who, body, pose, count, unit, KissLipsOf(who, pose, head, RestTransform(pose, head).Turn, unit), default, default, 0f, true, out _, these: CrouchLegs(level));
+        LegsShifted(who, body, pose, level);
+        if(crouchLog) { crouchLoggedAt = clock.Elapsed.TotalSeconds; CrouchLog(who, body, pose, level, ankleGame, toeGame); }
+        ArmsPutBack(body, pose, count, SelfActor() is { } mine && mine.Address == who ? hands : RemoteFor(who)?.Hands);
+        if(kissTouched.Count > 0) KissDone(who, body, pose, count);
+        if(fromStart) LegsPosed(who);
+    }
+
+    /// <summary>(Before the hands) their legs are put: told with which bones that moved - the hands start from those as they are now.</summary>
+    private void LegsPosed(nint who, bool more = false) => NoteCrouchPosed(who, BodyFor(who).KissPosedFrame == renderFrame ? kissTouched : null, more);
+
+    private unsafe void LegsShifted(nint who, Body body, hkaPose* pose, float level) {
+        if(level <= 0.001f) { CrouchNotShifted(who); return; }
+        Span<hkQsTransformf> befores = stackalloc hkQsTransformf[CrouchShiftBones.Length], afters = stackalloc hkQsTransformf[CrouchShiftBones.Length];
+        for(var k = 0; k < CrouchShiftBones.Length; k++) {
+            var index = BoneIndex(body, pose, CrouchShiftBones[k]);
+            var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
+            if(bone == null || !kissBefore.TryGetValue(index, out var before)) { CrouchNotShifted(who); return; }
+            befores[k] = before;
+            afters[k] = *bone;
+        }
+        CrouchShifted(who, befores, afters);
+    }
+
+    private double crouchLoggedAt;
+
+    /// <summary>(Debug logging on) your left leg crouched: where the game had the ankle and the toes, where the legs wanted
+    /// the knee and the ankle, where they ended up - and, last frame, where they were left against where they were drawn
+    /// (Customize+ & co after us). Model space, mm.</summary>
+    private unsafe void CrouchLog(nint who, Body body, hkaPose* pose, float level, Vector3 ankleGame, Vector3 toeGame) {
+        int hip = BoneIndex(body, pose, "j_asi_a_l"), knee = BoneIndex(body, pose, "j_asi_b_l"), ankle = BoneIndex(body, pose, "j_asi_d_l"), toe = BoneIndex(body, pose, "j_asi_e_l");
+        if(!Read(pose, hip, out var hipAt, out _) || !Read(pose, knee, out var kneeAt, out _) || !Read(pose, ankle, out var ankleAt, out _) || !Read(pose, toe, out var toeAt, out _)) return;
+        var legs = CrouchLegs(level);
+        var line = new System.Text.StringBuilder(FormattableString.Invariant($"level {level:0.00} {(legs.Kneel ? "on the knees" : "squatting")} (drop {legs.Drop:0.000}), heels lift {HeelsLiftModel(who) * 1000f:0} mm"));
+        if(scene.Stances.Of(who) is { } st)
+            line.Append(FormattableString.Invariant($", put right for how it's drawn: down {st.CompShown * 1000f:0.0} mm (squat {st.CompSquat * 1000f:0.0}, knees {st.CompKneel * 1000f:0.0}; standing the feet are drawn {(legStandDrop.TryGetValue(who, out var sd) ? sd * 1000f : float.NaN):0.0})"));
+        line.Append(" | left leg: hip ").Append(Mm(hipAt)).Append(" knee ").Append(Mm(kneeAt)).Append(" (wanted ").Append(Mm(kissLegKnee[0])).Append(')')
+            .Append(" ankle ").Append(Mm(ankleAt)).Append(" (wanted ").Append(Mm(kissLegAnkle[0])).Append(", the game's ").Append(Mm(ankleGame)).Append(')')
+            .Append(" toes ").Append(Mm(toeAt)).Append(" (the game's ").Append(Mm(toeGame)).Append(')');
+        var measured = BodyFor(who).Legs;
+        if(measured.Has(ankle) && measured.Has(toe) && measured.Has(knee)) {
+            line.Append(" | last frame, left by us -> drawn: ankle ").Append(Mm(measured.LeftAt(ankle))).Append(" -> ").Append(Mm(measured.DrawnAt(ankle)))
+                .Append(", toes ").Append(Mm(measured.LeftAt(toe))).Append(" -> ").Append(Mm(measured.DrawnAt(toe)))
+                .Append(", knee ").Append(Mm(measured.LeftAt(knee))).Append(" -> ").Append(Mm(measured.DrawnAt(knee)));
+        }
+        else line.Append(" | as drawn: not measured yet");
+        Log.Trace("crouch", line.ToString());
+    }
+
+    // (a heels plugin's lift taken off a body on its knees - only as much as shoes lift one: more is someone put up on
+    // something on purpose (SimpleHeels' own offset onto a bed, a ledge) - left as it is)
+    private const float HeelsDropMost = 0.2f;
+
+    /// <summary>How high a body's drawn above where it stands, in its own (model) size - a heels plugin's lift for its shoes;
+    /// none while you're lined up for a DPS or swimming (that's what's moved you), none past HeelsDropMost.</summary>
+    private unsafe float HeelsLiftModel(nint actor) {
+        if(actor == 0 || !Root(actor, out _, out _, out var scale)) return 0f;
+        var obj = (FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)actor;
+        if(obj->DrawObject == null) return 0f;
+        if(SelfActor() is { } me && me.Address == actor && (SelfSwim() != 0 || lineUp != null || linedUpFor != null)) return 0f;
+        var lift = obj->DrawObject->Object.Position.Y - obj->Position.Y;
+        if(!float.IsFinite(lift) || lift <= 0.002f || lift > HeelsDropMost) return 0f;
+        return lift / MathF.Max(scale.Y, 0.05f);
+    }
+
+    /// <summary>Sat down - on the ground or a chair (the game's sitting): their legs stay as they are - nothing crouches or
+    /// kneels for a kiss or a grab; the back and the head still turn to it.</summary>
+    internal static unsafe bool Seated(nint actor) =>
+        actor != 0 && ((FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)actor)->Mode == FFXIVClientStructs.FFXIV.Client.Game.Character.CharacterModes.InPositionLoop;
 }
