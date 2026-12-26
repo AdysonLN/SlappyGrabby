@@ -17,7 +17,12 @@ internal sealed class SoundClips(Func<double> now, Func<string, float[]?> read, 
     private readonly ReadAgain<float[]> asked = new(bad);
 
     /// <summary>A clip's samples - null: not read yet.</summary>
-    internal float[]? Of(string name) => Known(name) ?? asked.Of(name, now(), () => read(name));
+    internal float[]? Of(string name) {
+        if(Known(name) is { } known) return known;
+        if(Read(name) is not { } clip) return null;
+        return kept[name] = clip;
+    }
+    private float[]? Read(string name) => asked.Of(name, now(), () => read(name));
 
     /// <summary>One that's there already, read or kept - none is read for this.</summary>
     internal float[]? Known(string name) => kept.GetValueOrDefault(name);
