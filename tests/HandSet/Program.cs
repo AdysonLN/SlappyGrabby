@@ -22,7 +22,9 @@ namespace GrabbySlappy.Tests;
 
 // The hands posed (source/Hands.cs ApplyHandSet), start to end: two made-up characters on a real skeleton's bones (tests/ArmReach/rig.txt), the built
 // GrabbySlappy.dll outside the game (tests/Contracts/Headless.cs). Where the arms end up is compared with hands.txt, written by the build from before
-// ApplyHandSet was cut into its parts. No skins here: holds on a clicked spot of the skin, and the arms worked out on one, aren't in it.
+// ApplyHandSet was cut into its parts. No skins here: holds on a clicked spot of the skin, and the arms worked out on one, aren't in it. The fingers
+// closing onto skin are, by themselves, on a made-up patch of it: those cases and the "seen" ones are from the build before each hand had its own
+// Tube and Contact.
 //   dotnet run                   today's Debug build
 //   dotnet run -- <dll>          another one
 //   dotnet run -- write [<dll>]  hands.txt anew
@@ -48,6 +50,12 @@ internal static unsafe class Program {
         var file = Path.Combine(Headless.Meta("Here"), "hands.txt");
         Around();
         var now = Cases().Select(c => (c.Name, Lines: Posed(c.Name, c.Hands))).ToList();
+        Around(fingers: true);
+        now.AddRange(SeenCases().Select(c => (Seen + c.Name, Lines: Posed(Seen + c.Name, c.Hands))));
+        for(var side = 0; side < 2; side++)
+            foreach(var (patch, away, round) in new[] { ("flat", 0.02f, 0f), ("round", 0.015f, 0.06f), ("too near", -0.005f, 0f), ("out of reach", 0.2f, 0f) }) {
+                now.Add(($"{Seen}the {(side == 0 ? "left" : "right")} hand's fingers on skin, {patch}", Wrapped(side, away, round)));
+            }
         if(write) {
             File.WriteAllText(file, string.Concat(now.Select(c => $"# {c.Name}\n{string.Concat(c.Lines.Select(l => l + "\n"))}")).Replace("\n", "\r\n"));
             Console.WriteLine($"{now.Count} cases written");
@@ -59,11 +67,15 @@ internal static unsafe class Program {
         foreach(var (name, lines) in now) {
             var was = kept.GetValueOrDefault(name) ?? [];
             var wrong = lines.Count != was.Count ? $"{lines.Count} lines, {was.Count} before" : lines.Zip(was).Where(l => !Same(l.First, l.Second)).Select(l => $"{l.First}   before: {l.Second}").FirstOrDefault();
-            Check($"as before the cut: {name}", wrong == null, wrong);
+            Check($"as before: {name}", wrong == null, wrong);
         }
         Check("...and none is missing", kept.Keys.All(k => now.Any(n => n.Name == k)));
         Check("they aren't all the same", now.Select(n => string.Join("\n", n.Lines)).Distinct().Count() > now.Count * 9 / 10);
-        if(Headless.Kind("HandSolve") != null) { Emptied(); Order(); }
+        Emptied();
+        Order();
+        Skins();
+        OwnSkin();
+        NothingShared();
         Console.WriteLine(failed == 0 ? "all right" : $"{failed} failed");
         return failed;
     }
@@ -170,17 +182,144 @@ internal static unsafe class Program {
         yield return ("an arm moved as its hand's held", () => [Hold(0, "Hand", ("Partner", true), ("MeetLead", true)), Hold(1, "Hand", ("Partner", true))]);
         yield return ("resting on the one you're in a DPS with, no arm for it", () => [Hold(0, "Belly", ("DpsRest", true)), null]);
     }
+    /// <summary>Hands on screen, with whole fingers: they look for what they touch. The two hands on something else each time.</summary>
+    private static IEnumerable<(string Name, Func<object?[]> Hands)> SeenCases() {
+        yield return ("round two shafts, one of them thin", () => [Shaft(0, "Penis", new(0.1f, 1, -0.2f), ("ShaftScale", 0.6f)), Shaft(1, "Penis", new(0, 0.2f, -1))]);
+        yield return ("round a shaft and a tail", () => [Shaft(0, "Penis", new(0, 0.2f, -1)), Shaft(1, "Tail", new(0, -1, -0.3f), ("Loose", true))]);
+        yield return ("round an ear, the other hand on a butt", () => [Shaft(0, "Ears", new(0.1f, 1, -0.2f), ("Loose", true)), Hold(1, "Butt")]);
+        yield return ("on breasts, the other hand round a shaft, stroking", () => [Hold(0, "Breasts"), Shaft(1, "Penis", new(1, 0.1f, 0), ("Stroking", true), ("StrokeSpeed", 60f), ("StrokeAmount", 0.5f))]);
+        yield return ("a leash, the other hand round a shaft", () => [Shaft(0, "Penis", new(0, 0.2f, -1)), Hold(1, "Skin", ("Leash", true))]);
+    }
+    private const string Seen = "seen: ";
 
-    /// <summary>A second of it, frame by frame: where the arms are, and what the hands keep of it.</summary>
-    private static List<string> Posed(string name, Func<object?[]> hands) {
+    private static void Begin(bool seen) {
         h = Headless.Start();
         Headless.Asked(typeof(hkaPose), "AccessBoneModelSpace", (nint)(delegate* unmanaged<hkaPose*, int, int, hkQsTransformf*>)&ModelBone);
         Headless.Asked(typeof(hkaPose), "GetSyncedPoseModelSpace", (nint)(delegate* unmanaged<hkaPose*, nint>)&ModelBones);
         Headless.Asked(typeof(CameraManager), "Instance", noCamera);
-        Headless.Answer("IGameGui.WorldToScreen", args => { args[1] = Vector2.Zero; return false; });
+        Headless.Answer("IGameGui.WorldToScreen", args => { args[1] = Vector2.Zero; return seen; });
         Headless.Around(people);
         h.Setting("Enabled", true);
         h.Errors.Clear();   // (what it doesn't find without a game)
+    }
+
+    private static void Bones(List<string> said, int frame) {
+        for(var b = 0; b < rig.Length; b++) {
+            var (now, rest) = (model[0][b], rig[b].Model);
+            if(MemoryMarshal.AsBytes(new Span<hkQsTransformf>(ref now)).SequenceEqual(MemoryMarshal.AsBytes(new Span<hkQsTransformf>(ref rest)))) continue;
+            said.Add($"{frame}|{rig[b].Name}|{Text(now.Translation.X, now.Translation.Y, now.Translation.Z)}|{Text(now.Rotation.X, now.Rotation.Y, now.Rotation.Z, now.Rotation.W)}");
+        }
+    }
+
+    /// <summary>A hand as it hangs, its fingers closing onto skin that far in front of its palm, bent round a line across it (0: flat).</summary>
+    private static List<string> Wrapped(int side, float away, float round) {
+        Begin(true);
+        var skin = Patch(side, away, round);
+        var hold = Hold(side, "Skin");
+        var said = new List<string>();
+        for(var frame = 1; frame <= 45; frame++) {
+            Rest();
+            Headless.Dll.GetType("GrabbySlappy.Presence", true)!.GetMethod("Begin", Headless.Any)!.Invoke(null, ["test"]);
+            h.Call("BoneUpdate");
+            h["lastDt"] = h["lastDtReal"] = 1 / 60f;
+            h["inBoneUpdate"] = true;
+            var body = h.Call("HandBody", people[0].Address);
+            var solve = ((Array)Headless.Kind("HandSolve")!.GetMethod("Both")!.Invoke(null, null)!).GetValue(side)!;
+            object Get(object of, string field) => Headless.Field(of.GetType(), field)!.GetValue(of)!;
+            foreach(var (field, value) in new (string, object?)[] { ("Hold", hold), ("Side", side), ("HandDelta", Matrix4x4.Identity), ("FingerThick", 0.008f) }) Headless.Set(solve, field, value);
+            var set = Get(solve, "Set");
+            Headless.Set(set, "Body", body);
+            Headless.Set(set, "Touched", new HashSet<int>());
+            Headless.Field(set.GetType(), "Pose")!.SetValue(set, Pointer.Box(ghost, typeof(hkaPose*)));
+            Fill(Get(solve, "Contact"), hold, skin);
+            Headless.Kind("Contact")!.GetMethod("Touch")!.Invoke(Get(solve, "Contact"), null);
+            h.Call("WrapFingers", solve);
+            h["inBoneUpdate"] = false;
+            if(frame is 4 or 15 or 45) Bones(said, frame);
+        }
+        said.Add($"curled|{Text((float[])Headless.Field(hold.GetType(), "Curl")!.GetValue(hold)!)}");
+        return said;
+    }
+    private static List<(Vector3 At, Vector3 Facing)> Patch(int side, float away, float round) {
+        Vector3 Bone(string name) { var t = rig.First(b => b.Name == $"{name}_{(side == 0 ? "l" : "r")}").Model.Translation; return new(t.X, t.Y, t.Z); }
+        var (wrist, middle) = (Bone("j_te"), Bone("j_naka_a"));
+        var along = Vector3.Normalize(middle - wrist);
+        var palm = Vector3.Normalize(Vector3.Cross(along, Bone("j_hito_a") - Bone("j_ko_a"))) * (side == 0 ? 1 : -1);
+        var across = Vector3.Cross(palm, along);
+        var skin = new List<(Vector3, Vector3)>();
+        for(var i = -12; i <= 12; i++)
+            for(var k = -8; k <= 8; k++) {
+                var (x, y) = (i * 0.009f, k * 0.009f);
+                var (s, c) = round == 0 ? (0, 1) : MathF.SinCos(Math.Clamp(x / round, -1.4f, 1.4f));
+                var facing = -palm * c + along * s;
+                skin.Add((middle + across * y + (round == 0 ? along * x + palm * away : palm * (away + round) + facing * round), facing));
+            }
+        return skin;
+    }
+    private static void Fill(object contact, object hold, IEnumerable<(Vector3 At, Vector3 Facing)> skin) {
+        contact.GetType().GetMethod("Begin")!.Invoke(contact, [hold]);
+        contact.GetType().GetMethod("Clear")!.Invoke(contact, null);
+        foreach(var (at, facing) in skin) contact.GetType().GetMethod("Add")!.Invoke(contact, [at, facing]);
+    }
+
+    // ---- the skin round a hand
+
+    /// <summary>The nearest skin found by its boxes is the nearest there is.</summary>
+    private static void Skins() {
+        var contact = Activator.CreateInstance(Headless.Kind("Contact")!, true)!;
+        var gap = contact.GetType().GetMethod("Gap")!.CreateDelegate<Func<Vector3, float>>(contact);
+        var skin = Patch(0, 0.02f, 0.06f);
+        const float Trust = 0.04f;
+        float Slow(Vector3 p) {
+            var near = skin.Where(s => Vector3.Distance(s.At, p) <= 0.12f).OrderBy(s => Vector3.DistanceSquared(s.At, p)).Take(5).ToList();
+            var (at, facing) = (near.Aggregate(Vector3.Zero, (sum, s) => sum + s.At) / near.Count, near.Aggregate(Vector3.Zero, (sum, s) => sum + s.Facing));
+            return (p - at).Length() > Trust ? (p - at).Length() : Vector3.Dot(p - at, Vector3.Normalize(facing));
+        }
+        var random = new Random(4);
+        var asked = Enumerable.Range(0, 2000).Select(_ => skin[random.Next(skin.Count)]).Select(s => s.At + new Vector3(random.NextSingle() - 0.5f, random.NextSingle() - 0.5f, random.NextSingle() - 0.5f) * 0.05f).ToList();
+        float Off() => asked.Max(p => MathF.Abs(gap(p) - Slow(p)));
+        Fill(contact, Hold(0, "Skin"), skin);
+        Check("a point's distance from the skin: by all of its points", Off() < 1e-4f, Off());
+        // (one point far off: too many boxes for the flat table, so by the keyed ones)
+        Fill(contact, Hold(0, "Skin"), skin.Append((new Vector3(900, 900, 900), Vector3.UnitZ)));
+        Check("...the same with a point miles away among them", Off() < 1e-4f, Off());
+        Check("nowhere near the skin: off it", gap(new Vector3(5, 5, 5)) > Trust);
+        Fill(contact, Hold(0, "Skin"), []);
+        Check("no skin at all: off it", gap(skin[0].At) > Trust);
+    }
+
+    /// <summary>What a hand touches is its own: not the other hand's, not the ghost's, not that of the hold before.</summary>
+    private static void OwnSkin() {
+        h = Headless.Start();
+        var field = Headless.Field(Headless.Kind("HandSolve")!, "Contact")!;
+        var all = new[] { "handSolves", "ghostSolves" }.SelectMany(name => ((Array)h.Get(name)!).Cast<object>()).Select(s => field.GetValue(s)!).ToList();
+        Check("each hand has its own skin round it, the ghost's hands too", all.Distinct().Count() == 4 && all.Select(c => Headless.Field(c.GetType(), "points")!.GetValue(c)).Distinct().Count() == 4);
+        var one = all[0];
+        int Count() => ((List<Vector3>)Headless.Field(one.GetType(), "points")!.GetValue(one)!).Count;
+        bool Touching() => (bool)one.GetType().GetProperty("Touching")!.GetValue(one)!;
+        void Begin(object hold) => one.GetType().GetMethod("Begin")!.Invoke(one, [hold]);
+        var (hold, next) = (Hold(0, "Skin"), Hold(0, "Skin"));
+        Fill(one, hold, Patch(0, 0.02f, 0));
+        one.GetType().GetMethod("Touch")!.Invoke(one, null);
+        var was = Count();
+        Begin(hold);
+        Check("the same hold in the next frame: touches nothing yet, but knows the skin it was on", was > 100 && Count() == was && !Touching());
+        Begin(next);
+        Check("another hold: nothing left of the one before", Count() == 0 && !Touching());
+    }
+
+    /// <summary>Nothing of a hand being posed lies about in Plugin, or anywhere for everybody.</summary>
+    private static void NothingShared() {
+        var names = new[] { "tubeOn", "tubeAt", "tubeDir", "tubeRadius", "tubeSlope", "tubeBelow", "tubeAbove", "fingerThickness", "fingerDelta", "wrapHold", "contactOn", "contactAt", "contactNormal", "contact" };
+        var left = names.Where(n => Headless.Field(Headless.PluginType, n) != null).ToList();
+        Check("no hand's tube, skin or hold in Plugin", left.Count == 0, string.Join(" ", left));
+        var shared = new[] { "Tube", "Contact", "HandSolve", "HandSet" }.SelectMany(k => Headless.Kind(k)!.GetFields(Headless.Any)).Where(f => f.IsStatic && !f.IsLiteral).Select(f => f.Name).ToList();
+        Check("no static field in what a hand is posed with", shared.Count == 0, string.Join(" ", shared));
+    }
+
+    /// <summary>A second of it, frame by frame: where the arms are, and what the hands keep of it.</summary>
+    private static List<string> Posed(string name, Func<object?[]> hands) {
+        Begin(name.StartsWith(Seen));
         var said = new List<string>();
         var set = Array.CreateInstance(Headless.Kind("HandHold")!, 2);
         var two = hands();
@@ -199,11 +338,7 @@ internal static unsafe class Program {
             else h.Call("ApplyHandSet", people[0].Address, set, true, followed, false, false);
             h["inBoneUpdate"] = false;
             if(frame is not (4 or 15 or 45)) continue;
-            for(var b = 0; b < rig.Length; b++) {
-                var (now, rest) = (model[0][b], rig[b].Model);
-                if(MemoryMarshal.AsBytes(new Span<hkQsTransformf>(ref now)).SequenceEqual(MemoryMarshal.AsBytes(new Span<hkQsTransformf>(ref rest)))) continue;
-                said.Add($"{frame}|{rig[b].Name}|{Text(now.Translation.X, now.Translation.Y, now.Translation.Z)}|{Text(now.Rotation.X, now.Rotation.Y, now.Rotation.Z, now.Rotation.W)}");
-            }
+            Bones(said, frame);
             for(var i = 0; i < 2; i++) {
                 if(set.GetValue(i) is not { } hold) { said.Add($"{frame}|hand {i}|none"); continue; }
                 foreach(var keeps in Keeps) said.Add($"{frame}|hand {i} {keeps}|{Text(Headless.Field(hold.GetType(), keeps)!.GetValue(hold)!)}");
@@ -248,10 +383,33 @@ internal static unsafe class Program {
     [UnmanagedCallersOnly] private static uint IsCharacter(nint one) => (uint)SceneObjectType.CharacterBase;
     [UnmanagedCallersOnly] private static uint IsHuman(nint one) => (uint)CharacterBase.ModelType.Human;
 
-    private static void Around() {
+    /// <param name="fingers">The rig ends at the knuckles: with the rest of the fingers and a thumb, made up.</param>
+    private static void Around(bool fingers = false) {
         var lines = File.ReadLines(Path.Combine(Headless.Meta("Here"), "..", "ArmReach", "rig.txt")).Where(l => l.StartsWith("bone|")).Select(l => l.Split('|')).ToList();
         var order = lines.Select(l => int.Parse(l[1])).ToList();
         rig = lines.Select(l => new Bone(l[2], order.IndexOf(int.Parse(l[3])), At(l[4], l[5]), At(l[6], l[7]))).ToArray();
+        if(fingers) {
+            var all = rig.ToList();
+            void On(string name, string parent, float x, float y, float z) {
+                var from = all.FindIndex(b => b.Name == parent);
+                var (at, turn) = (all[from].Model.Translation, all[from].Model.Rotation);
+                var there = new Vector3(at.X, at.Y, at.Z) + Vector3.Transform(new(x, y, z), new Quaternion(turn.X, turn.Y, turn.Z, turn.W));
+                var (local, now) = (all[from].Local, all[from].Model);
+                (local.Translation.X, local.Translation.Y, local.Translation.Z) = (x, y, z);
+                (local.Rotation.X, local.Rotation.Y, local.Rotation.Z, local.Rotation.W) = (0, 0, 0, 1);
+                (now.Translation.X, now.Translation.Y, now.Translation.Z) = (there.X, there.Y, there.Z);
+                all.Add(new(name, from, local, now));
+            }
+            foreach(var s in new[] { "l", "r" }) {
+                On($"j_kusu_a_{s}", $"j_te_{s}", 0.075f, 0.012f, 0.002f * (s == "l" ? 1 : -1));
+                On($"j_oya_a_{s}", $"j_te_{s}", 0.022f, -0.022f, 0.008f * (s == "l" ? 1 : -1));
+                foreach(var finger in new[] { "hito", "naka", "kusu", "ko", "oya" }) {
+                    On($"j_{finger}_b_{s}", $"j_{finger}_a_{s}", 0.032f, 0, 0);
+                    On($"iv_{finger}_c_{s}", $"j_{finger}_b_{s}", 0.022f, 0, 0);
+                }
+            }
+            rig = all.ToArray();
+        }
         people[0] = Headless.Someone("Testa Probe", 0, MyPlace);
         // (of two as tall as each other the one at the lower address leads a held hand: always you)
         do people[1] = Headless.Someone("Testb Probe", 1, World(new(0, 0, 0.5f))); while(people[1].Address < people[0].Address);
