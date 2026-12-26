@@ -10,6 +10,73 @@ using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 
 namespace GrabbySlappy;
 
+// Your kiss or an actor's. The mouse works on one at a time, but pairs always hear yours.
+internal sealed class Lips {
+    internal (nint Actor, int Vertex)? Spot { get; private set; }
+    internal Vector2 Tilt { get; private set; }
+    internal bool Locked { get; private set; }
+    internal bool HeldDown { get; private set; }
+    private Vector2 pressedAt;
+
+    // (only the pose goes into GPose and back. On the copy the kiss stays locked.)
+    internal void CopyFrom(Lips from, nint onto = 0) {
+        Spot = onto != 0 && from.Spot is { } spot ? (onto, spot.Vertex) : from.Spot;
+        Tilt = from.Tilt;
+        Locked = onto != 0 || from.Locked;
+    }
+
+    internal void ForgetSpot() => Spot = null;
+    internal void End(bool keepTilt = false, bool releaseMouse = false) {
+        Spot = null;
+        Locked = false;
+        if(!keepTilt) Tilt = default;
+        if(releaseMouse) HeldDown = false;
+    }
+
+    internal void Button(nint who, Vector2 mouse) {
+        Spot = (who, KissLink.Lips);
+        Tilt = default;
+        pressedAt = mouse;
+    }
+
+    internal void ButtonUp() { Spot = null; Tilt = default; }
+
+    internal void Unlock() {
+        if(Locked && !HeldDown) End();
+        Locked = false;
+    }
+
+    internal void KeyUp(bool keep) {
+        HeldDown = false;
+        if(keep && Spot != null) Locked = true;
+        else ButtonUp();
+    }
+
+    internal void OverlayClosed(bool keep) {
+        HeldDown = false;
+        if(!keep) Spot = null;
+    }
+
+    internal void Pick(nint actor, int vertex, Vector2 mouse, bool sliding) {
+        if(!sliding || Spot == null) pressedAt = mouse;
+        Spot = (actor, vertex);
+        Locked = false;
+    }
+
+    internal void Mouse(bool down, bool keep) {
+        if(!down) {
+            if(HeldDown && keep && Spot != null) Locked = true;
+            else if(!Locked) ButtonUp();
+        }
+        HeldDown = down;
+    }
+
+    internal void Turn(Vector2 mouse, float scale) {
+        var moved = (mouse - pressedAt) / (4f * scale);
+        Tilt = new Vector2(Math.Clamp(moved.X, -24f, 24f), 0f);   // (side to side only - no nodding)
+    }
+}
+
 // Kissing: like a grab, with the mouth for a hand. /slappy kiss turns it on and off; on, the grab key held and the
 // left mouse button down on someone's skin puts your lips there - the back, the neck and the head lean in till the
 // mouth's on the spot, the head turned to face the skin; held: it stays, the mouse moved: it follows; let go: back up.
@@ -18,8 +85,7 @@ namespace GrabbySlappy;
 //   - Pairs see it (which spot: sent along - "ks"); on you, only from pairs whose touch you take.
 public sealed partial class Plugin {
     internal bool kissMode;
-    private (nint Actor, int Vertex)? kissMine;                 // (where your lips are wanted, right now)
-    private Vector2 kissTilt, kissPressMouse;                   // (the head turned about on the spot, by where the mouse has gone since the click: degrees - side to side, up and down)
+    private readonly Lips myLips = new();
     private Vector2 kissPickMouse;
     private DateTime kissPickAt;
 
@@ -86,7 +152,7 @@ public sealed partial class Plugin {
         if(!config.LipKissToggle || !config.Enabled) { lipKissOn = false; return down; }
         if(pressed) lipKissOn = !lipKissOn;
         // (the kiss ended some other way - they're gone, GPose's let go: the toggle's off too)
-        else if(lipKissOn && kissByButton && kissMine == null) lipKissOn = false;
+        else if(lipKissOn && kissByButton && myLips.Spot == null) lipKissOn = false;
         return lipKissOn;
     }
 
@@ -94,8 +160,8 @@ public sealed partial class Plugin {
     private bool kissKeyWas;
     private bool KissLockOn => handLock || (config.KissToggle && config.KissKey != 0);
 
-    private void KissKeyPress(bool down) {
-        if(down && !kissKeyWas && config.KissToggle && kissLocked) { kissMine = null; kissLocked = false; kissTilt = default; }
+    private void KissKeyPress(Lips lips, bool down) {
+        if(down && !kissKeyWas && config.KissToggle && lips.Locked) lips.End();
         kissKeyWas = down;
     }
 
@@ -165,14 +231,13 @@ public sealed partial class Plugin {
     /// <summary>The window's button, held: your target's lips (nobody targeted: whoever's nearest) - let go: over.</summary>
     private void KissButton(bool held) {
         if(!held || Objects.LocalPlayer is not { } self || SelfLalafell) {
-            if(kissByButton) { kissByButton = false; kissMine = null; kissTilt = default; }
+            if(kissByButton) { kissByButton = false; myLips.ButtonUp(); }
             lipKissOn = false;
             return;
         }
-        if(kissByButton && kissMine is { } on && ObjectAlive(on.Actor)) {
+        if(kissByButton && myLips.Spot is { } on && ObjectAlive(on.Actor)) {
             // (the mouse moved about with the button held: the head turns on their lips - as on a spot of skin)
-            var moved = (ImGui.GetMousePos() - kissPressMouse) / (4f * UiScale);
-            kissTilt = new Vector2(Math.Clamp(moved.X, -24f, 24f), 0f);   // (side to side only - no nodding)
+            myLips.Turn(ImGui.GetMousePos(), UiScale);
             return;
         }
         nint whom = 0;
@@ -187,34 +252,28 @@ public sealed partial class Plugin {
             }
         }
         if(whom == 0) { lipKissOn = false; return; }   // (nobody to kiss: the toggle doesn't stay on, waiting)
-        kissMine = (whom, KissLipsVertex);
-        kissTilt = default;
-        kissPressMouse = ImGui.GetMousePos();
+        myLips.Button(whom, ImGui.GetMousePos());
         kissByButton = true;
     }
 
     internal void KissCommand() {
         kissMode = !kissMode;
-        kissMine = null;
+        myLips.End(keepTilt: true, releaseMouse: true);
         kissByButton = false;
-        kissLocked = kissHeldDown = false;
         Say(kissMode
             ? $"[Slappy & Grabby] kissing on: hold {ComboLabel(config.GroupKey)} and the left mouse button on someone right by you (the middle button slides; {ComboLabel(config.Key)} still grabs). /slappy kiss again: off."
             : "[Slappy & Grabby] kissing off.");
     }
 
     /// <summary>The grab key's held, kissing on: the mouse held down on someone's skin - your lips go there.</summary>
-    private bool kissHeldDown, kissLocked;   // (the mouse is down on it now; kept on by the hand lock after the mouse let go)
-
-    private void UpdateKissInput(Acting acting, bool held) {
+    private void UpdateKissInput(Acting acting, Lips lips, bool held) {
         if(kissByButton) return;   // (the window's button is held: the lips are on theirs)
         // (the hand lock - its key: the lips stay where they are, mouse or not, till it's pressed again; the kiss key set
         // to toggle: the same, till the kiss key's pressed again)
-        if(!KissLockOn) { if(kissLocked && !kissHeldDown) { kissMine = null; kissTilt = default; } kissLocked = false; }
+        if(!KissLockOn) lips.Unlock();
         // (Actor Controls: the lips are the actor's - whoever's near it, you too)
         if(!held || (acting.Actor ?? Objects.LocalPlayer) is not { } self || !CameraPosition(out var camera)) {
-            kissHeldDown = false;
-            if(KissLockOn && kissMine != null) kissLocked = true; else { kissMine = null; kissTilt = default; }
+            lips.KeyUp(KissLockOn);
             return;
         }
         // a see-through window over the whole screen, so clicks go to us and not to the game
@@ -226,25 +285,22 @@ public sealed partial class Plugin {
             ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoFocusOnAppearing |
             ImGuiWindowFlags.NoBringToFrontOnFocus | ImGuiWindowFlags.NoNav);
         ImGui.PopStyleVar();
-        if(!open) { ImGui.End(); kissHeldDown = false; if(!KissLockOn) kissMine = null; return; }
+        if(!open) { ImGui.End(); lips.OverlayClosed(KissLockOn); return; }
         var mouse = ImGui.GetMousePos();
         var over = ImGui.IsWindowHovered();
         // (the right button, the hand lock on: the kiss is let go of)
-        if(over && handButtonClicked[1] && (KissLockOn || kissLocked)) { kissMine = null; kissLocked = false; kissTilt = default; }
+        if(over && handButtonClicked[1] && (KissLockOn || lips.Locked)) lips.End();
         // the left button: down on a spot, the lips go there and stay; the middle one: they follow the mouse over the skin
-        var left = handButton[0] && (kissHeldDown || over);
-        var slide = slideDown && (kissHeldDown || over);
+        var left = handButton[0] && (lips.HeldDown || over);
+        var slide = slideDown && (lips.HeldDown || over);
         var down = left || slide;
-        var pressed = down && !kissHeldDown;
-        if(!down) {
-            if(kissHeldDown && KissLockOn && kissMine != null) kissLocked = true;
-            else if(!kissLocked) { kissMine = null; kissTilt = default; }
-        } else {
+        var pressed = down && !lips.HeldDown;
+        if(down) {
             var now = DateTime.UtcNow;
             // (picked once, as the left button goes down - then the lips stay on that spot till it's let go, wherever the
             // mouse goes; the middle button: picked again as the mouse moves, some 12 times a second)
             var again = slide ? (now - kissPickAt).TotalSeconds > 0.08 && (pressed || Vector2.Distance(mouse, kissPickMouse) >= 2f)
-                              : pressed || (kissMine == null && (now - kissPickAt).TotalSeconds > 0.05);
+                              : pressed || (lips.Spot == null && (now - kissPickAt).TotalSeconds > 0.05);
             if(again) {
                 kissPickMouse = mouse;
                 kissPickAt = now;
@@ -261,7 +317,7 @@ public sealed partial class Plugin {
                         if(off <= wide && off < nearest) { nearest = off; lipsOf = who; }
                     }
                 }
-                if(lipsOf != 0) { kissMine = (lipsOf, KissLipsVertex); kissPressMouse = mouse; kissLocked = false; }
+                if(lipsOf != 0) lips.Pick(lipsOf, KissLipsVertex, mouse, false);
                 else if(actors.Count > 0) {
                     pickNoHair = true;
                     bool picked;
@@ -269,34 +325,27 @@ public sealed partial class Plugin {
                     int vertex;
                     try { picked = MeshPick(mouse, camera, actors, out actor, out _, out _, out vertex, out _); }
                     finally { pickNoHair = false; }
-                    if(picked && vertex >= 0 && actor != self.Address) {
-                        if(!slide || pressed || kissMine == null) kissPressMouse = mouse;
-                        kissMine = (actor, vertex);
-                        kissLocked = false;
-                    }
+                    if(picked && vertex >= 0 && actor != self.Address) lips.Pick(actor, vertex, mouse, slide && !pressed);
                 }
             }
         }
-        kissHeldDown = down;
+        lips.Mouse(down, KissLockOn);
         // (the mouse moved about with the left button still down: the head turns on the spot - 4 pixels a degree; sliding: not)
-        if(kissMine != null && left && !slide) {
-            var moved = (mouse - kissPressMouse) / (4f * UiScale);
-            kissTilt = new Vector2(Math.Clamp(moved.X, -24f, 24f), 0f);   // (side to side only - no nodding)
-        }
+        if(lips.Spot != null && left && !slide) lips.Turn(mouse, UiScale);
         var draw = ImGui.GetWindowDrawList();
-        draw.AddCircle(mouse, 7f * UiScale, kissMine != null ? 0xFFB469FFu : 0x80FFFFFFu, 24, 2f);
+        draw.AddCircle(mouse, 7f * UiScale, lips.Spot != null ? 0xFFB469FFu : 0x80FFFFFFu, 24, 2f);
         ImGui.End();
     }
 
     /// <summary>Your lips on someone now (held, locked, or the short kiss): whom.</summary>
     internal bool KissingNow(out nint whom) {
-        whom = kissMine?.Actor ?? kissTimedOn;
+        whom = myLips.Spot?.Actor ?? kissTimedOn;
         return whom != 0;
     }
 
     /// <summary>The main window's x on the kiss: it's over.</summary>
     internal void EndKissFromUi() {
-        kissMine = null; kissLocked = false; kissByButton = false; kissTilt = default; kissTimedOn = 0; lipKissOn = false;
+        myLips.End(); kissByButton = false; kissTimedOn = 0; lipKissOn = false;
     }
 
     /// <summary>Every frame (UI): who kisses whom where - you, and your pairs.</summary>
@@ -305,36 +354,36 @@ public sealed partial class Plugin {
     private void UpdateKiss() {
         DrawKissWindow();
         if(Objects.LocalPlayer is not { } self || !config.Enabled || InPvPMatch) {
-            kissMine = null;
+            myLips.ForgetSpot();
             scene.Publish(Kisses.None);
             return;
         }
-        if(kissMine is { } gone && !ObjectAlive(gone.Actor)) kissMine = null;
-        if(kissMine is { } asleep && (PassedOut.Is(asleep.Actor) || PassedOut.Is(self.Address))) EndKissFromUi();   // (passed out: nobody's kissed)
+        if(myLips.Spot is { } gone && !ObjectAlive(gone.Actor)) myLips.ForgetSpot();
+        if(myLips.Spot is { } asleep && (PassedOut.Is(asleep.Actor) || PassedOut.Is(self.Address))) EndKissFromUi();   // (passed out: nobody's kissed)
         if(kissMode || scene.Kisses.Count > 0) heldFaces.All();   // (the pucker: looked up once - Expressions.cs)
         List<KissLink>? all = null;
         var mine = MyIdent();
         var asking = string.Empty;
         var now = DateTime.UtcNow;
         var kisser = SelfActor()?.Address ?? self.Address;   // (GPose: your GPose copy - or your GPose target: GPose.cs)
-        if(kissMine is { } mineNow && !LalaGuard(mineNow.Actor) && !DrawnLalafell(kisser)) {
+        if(myLips.Spot is { } mineNow && !LalaGuard(mineNow.Actor) && !DrawnLalafell(kisser)) {
             // (a pair: only once they've said yes - asked on their side as your lips go for them; said no: off, and not
             // tried again for a while. An NPC, your test copy: nobody to ask)
             if(RemoteFor(mineNow.Actor) is not { } theirs) {
                 // (a player you've heard nothing of yet, or nothing any more: not a yes either)
-                if(!IsPlayer(mineNow.Actor) || LocalOne(mineNow.Actor) || StrangersTest || Client.IsGPosing) (all ??= new()).Add(new(kisser, mineNow.Actor, mineNow.Vertex, kissTilt, KissHow));
+                if(!IsPlayer(mineNow.Actor) || LocalOne(mineNow.Actor) || StrangersTest || Client.IsGPosing) (all ??= new()).Add(new(kisser, mineNow.Actor, mineNow.Vertex, myLips.Tilt, KissHow));
             } else if(theirs.Kiss.KissDenies.Contains(mine)) {
                 kissNoFrom[theirs.Uid] = now.AddSeconds(20);
-                kissMine = null; kissLocked = false; kissByButton = false; kissTilt = default; kissTimedOn = 0; lipKissOn = false;
+                EndKissFromUi();
                 Say($"[Slappy & Grabby] {NameOf(mineNow.Actor)} said no to the kiss.");
-            } else if(theirs.Kiss.KissAccepts.Contains(mine)) (all ??= new()).Add(new(kisser, mineNow.Actor, mineNow.Vertex, kissTilt, KissHow));
+            } else if(theirs.Kiss.KissAccepts.Contains(mine)) (all ??= new()).Add(new(kisser, mineNow.Actor, mineNow.Vertex, myLips.Tilt, KissHow));
         }
         // (your actors' own kisses - Actor Hands: on you, on each other, on anyone who isn't a pair; your screen only)
         foreach(var a in actorsShown) {
-            if(a.KissMine is not { } theirKiss) continue;
-            if(!ObjectAlive(a.Address) || !ObjectAlive(theirKiss.Actor) || theirKiss.Actor == a.Address) { a.KissMine = null; a.KissLocked = false; continue; }
+            if(a.Lips.Spot is not { } theirKiss) continue;
+            if(!ObjectAlive(a.Address) || !ObjectAlive(theirKiss.Actor) || theirKiss.Actor == a.Address) { a.Lips.End(keepTilt: true); continue; }
             if(RemoteFor(theirKiss.Actor) != null || DrawnLalafell(a.Address) || DrawnLalafell(theirKiss.Actor)) continue;
-            (all ??= new()).Add(new(a.Address, theirKiss.Actor, theirKiss.Vertex, a.KissTilt, KissHow));
+            (all ??= new()).Add(new(a.Address, theirKiss.Actor, theirKiss.Vertex, a.Lips.Tilt, KissHow));
         }
         foreach(var remote in remotes.Values) {
             if(remote.Owner == 0 || remote.Kiss.KissTo.Length == 0 || (remote.Kiss.KissVertex < 0 && remote.Kiss.KissVertex != KissLipsVertex) || DrawnLalafell(remote.Owner)) continue;
@@ -382,7 +431,7 @@ public sealed partial class Plugin {
     private int KissHow => Math.Clamp(config.KissSounds, 0, KissPacks.Length) | (config.KissCrouch ? 0 : 16);
 
     private string KissState() =>
-        (kissMine is { } k && IdentOf(k.Actor) is { Length: > 0 } ident ? $",\"ks\":[\"{ident}\",{k.Vertex},{(int)MathF.Round(kissTilt.X)},{(int)MathF.Round(kissTilt.Y)},{KissHow}]" : string.Empty) + KissConsentState();
+        (myLips.Spot is { } k && IdentOf(k.Actor) is { Length: > 0 } ident ? $",\"ks\":[\"{ident}\",{k.Vertex},{(int)MathF.Round(myLips.Tilt.X)},{(int)MathF.Round(myLips.Tilt.Y)},{KissHow}]" : string.Empty) + KissConsentState();
 
     private void ReceiveKiss(RemotePlayer remote, JsonElement d) {
         remote.Kiss.KissTo = string.Empty;
@@ -609,8 +658,9 @@ public sealed partial class Plugin {
         SelfActor() is { } me && me.Address == actor ? config.KissCrouch : RemoteFor(actor) is { } remote ? remote.Kiss.KissCrouch : config.KissCrouch);
 
     /// <summary>(The GPose window's Grab & Kiss) the legs take them down to reach - off: nobody crouches or kneels there.</summary>
-    internal bool gposeCrouch;
-    private bool GposeNoCrouch => !gposeCrouch && Client.IsGPosing;
+    private bool GposeCrouch { get; set; }
+    private void SetGposeCrouch(bool on) => GposeCrouch = on;
+    private bool GposeNoCrouch => !GposeCrouch && Client.IsGPosing;
 
     private unsafe bool KissSideOf(nint actor, out KissSide b, out float size, out Vector3 rootAt, out bool upright) {
         b = default; size = 0f; rootAt = default; upright = false;

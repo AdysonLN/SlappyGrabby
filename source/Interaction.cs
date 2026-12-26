@@ -119,7 +119,7 @@ public sealed partial class Plugin {
         !Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat] && !InPvPMatch &&   // never in combat / PvP
         (config.InGpose || !Client.IsGPosing) && (config.InDuty || !InDuty || InCutscene);
 
-    private void UpdateInteraction(Acting acting) {
+    private void UpdateInteraction(Acting acting, Lips mouth) {
         using var scope = acting.Begin();
         var hands = acting.Hands;
         var now = clock.Elapsed.TotalSeconds;
@@ -131,13 +131,13 @@ public sealed partial class Plugin {
         var group = CapturingKey == 0 && ComboDown(config.GroupKey);
         var grabOn = ComboDown(config.Key);
         var kissKey = CapturingKey == 0 && config.KissKey != 0 && ComboDown(config.KissKey);
-        KissKeyPress(kissKey);
+        KissKeyPress(mouth, kissKey);
         var held = GrabAllowed() && CapturingKey == 0 && (grabOn || group || kissKey) && !(SelfLalafell && kissKey);
         // (the kiss key held - or, kissing on, the group key: the mouse is the lips'; the grab key still grabs)
         {
             var lips = held && (kissKey || (kissMode && group));
             if(lips || !(grabOn || group)) held = false;
-            UpdateKissInput(acting, lips);
+            UpdateKissInput(acting, mouth, lips);
         }
         grabOverlayUp = held;
         if(!held) {

@@ -38,6 +38,20 @@ internal static class OwnActor {
         Is("one that's no actor any more has agreed", Agreed(actor.Address), false);
         check("your leash goes on your own actors, and nobody's told", wrong, "so it does");
 
+        wrong.Clear();
+        var one = Headless.New("ActorOne", ("Address", actor.Address));
+        var lips = Headless.Field(one.GetType(), "Lips")!.GetValue(one)!;
+        (h["myLips.Spot"], h["myLips.Locked"], h["KissToggle"]) = ((pal.Address, 1234), true, true);
+        var kiss = (string)h.Call("KissState")!;
+        Headless.Set(lips, "Spot", (me.Address, -2));
+        Headless.Set(lips, "Locked", true);
+        h.Call("KissKeyPress", lips, true);
+        Is("the actor let go", Headless.Field(lips.GetType(), "Spot")!.GetValue(lips) == null, true);
+        Is("your kiss is still locked", h.Get("myLips.Locked"), true);
+        Is("your kiss was sent", kiss.Contains("\"ks\":["), true);
+        Is("your kiss is still sent", h.Call("KissState"), kiss);
+        check("the kiss key for an actor leaves your own kiss alone", wrong, "so it does");
+
         string Said() => h.Call("stateOut.Write", 0)!.ToString()!;
     }
 }

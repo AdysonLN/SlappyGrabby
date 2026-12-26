@@ -419,6 +419,7 @@
   LeashPoints
   LeashTune
   LineUps
+  Lips
   LiveLook
   LookMaterials
   LooseGrip

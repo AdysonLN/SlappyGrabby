@@ -212,7 +212,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         expressionCapture = new ExpressionCapture(SelfActor, who => faces.Of(who) != null);
         var people = new WatchPeople(SelfActor, Who, NameOf);
         var poses = new WatchPoses(kissWeight, carryWeight, phoneWeight);
-        snapWatch = new SnapWatch(scene, people, poses, stances.BowToHands, () => kissMine?.Actor ?? 0, () => hands, () => handLock);
+        snapWatch = new SnapWatch(scene, people, poses, stances.BowToHands, () => myLips.Spot?.Actor ?? 0, () => hands, () => handLock);
         jitterWatch = new JitterWatch(scene, crouching, people, poses, leashCancelled, stances.BowingToHands,
             actor => leashFistPosed.ContainsKey((actor, 0)) || leashFistPosed.ContainsKey((actor, 1)), SideName);
         headWatch = new HeadWatch(scene, crouching, people, poses, new(oralRuns, who => dpsBender!.Metres(who, out var eased) ? eased : null, who => dpsBender!.MetresRaw(who, out var raw) ? raw : null, leaning.LipsNow, who => openMouths!.Now(who)), Seated);

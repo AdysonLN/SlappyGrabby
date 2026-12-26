@@ -60,9 +60,7 @@ public sealed partial class Plugin {
         public bool HandsOn;
         public readonly Holds.Slots Hands = new();
         public Press? Press;
-        public (nint Actor, int Vertex)? KissMine;
-        public Vector2 KissTilt, KissPressMouse;
-        public bool KissLocked, KissHeldDown;
+        internal Lips Lips { get; } = new();
         public float Lift;                    // (a clone of you: drawn this much above where it stands - as your heels had you when it was made, m)
         public int AnimHold;                  // (frames left out of it: started over once they're up)
         public int AnimRestarts;
@@ -116,25 +114,17 @@ public sealed partial class Plugin {
         if(actorHandsLast != null && actorHandsLast != a) { if(!handLock) ActorHandsDrop(actorHandsLast); actorHandsLast = null; }
         if(a == null || obj == null) {
             if(actorHandsShown != 0) { actorHandsShown = 0; actorHandsObject = null; }
-            UpdateInteraction(new(holds.Own));
+            UpdateInteraction(new(holds.Own), myLips);
             return;
         }
         actorHandsObject = obj;
         actorHandsShown = a.Address;
         actorHandsLast = a;
-        void Swap() {
-            (press, a.Press) = (a.Press, press);
-            (kissMine, a.KissMine) = (a.KissMine, kissMine);
-            (kissTilt, a.KissTilt) = (a.KissTilt, kissTilt);
-            (kissPressMouse, a.KissPressMouse) = (a.KissPressMouse, kissPressMouse);
-            (kissLocked, a.KissLocked) = (a.KissLocked, kissLocked);
-            (kissHeldDown, a.KissHeldDown) = (a.KissHeldDown, kissHeldDown);
-        }
-        Swap();
+        (press, a.Press) = (a.Press, press);
         holds.ActorHandsTogether(a);
-        try { UpdateInteraction(new(a.Hands, obj)); }
+        try { UpdateInteraction(new(a.Hands, obj), a.Lips); }
         finally {
-            Swap();
+            (press, a.Press) = (a.Press, press);
             holds.KeepActorHands(a);
         }
     }
@@ -143,7 +133,7 @@ public sealed partial class Plugin {
     private void ActorHandsDrop(ActorOne a) {
         holds.DropActorHands(a);
         a.Press = null;
-        a.KissMine = null; a.KissLocked = a.KissHeldDown = false; a.KissTilt = default;
+        a.Lips.End(releaseMouse: true);
     }
 
     /// <summary>What an actor of yours is called in the lists - not one of yours: none.</summary>
