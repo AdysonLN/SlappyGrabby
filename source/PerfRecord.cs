@@ -146,7 +146,7 @@ public sealed partial class Plugin {
                 perfNote = $"Couldn't write the report: {ex.Message}";
                 Log.Warning(ex, "Writing the perf report failed.");
             }
-            _ = Framework.RunOnFrameworkThread(() => Chat.Print($"[Slappy & Grabby] {perfNote}. Folder: /slappy perf, Open folder."));
+            if(!stopping.IsCancellationRequested) _ = Framework.RunOnFrameworkThread(() => Chat.Print($"[Slappy & Grabby] {perfNote}. Folder: /slappy perf, Open folder."));
         });
     }
 

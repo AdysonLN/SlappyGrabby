@@ -41,7 +41,7 @@ public sealed partial class Plugin {
         rpLoading = Background.Run("props unpacked", stopping => {
             try {
                 using var packed = RpPack() ?? throw new FileNotFoundException("the props are missing from the plugin");
-                var folder = PackFolder.Ready(packed, root, TimeSpan.FromSeconds(5));
+                var folder = PackFolder.Ready(packed, root, TimeSpan.FromSeconds(5), stopping);
                 // (each session's materials in a folder of their own; the ones from before let go of)
                 var looks = Path.Combine(root, "looks");
                 if(Directory.Exists(looks)) foreach(var old in Directory.GetDirectories(looks))

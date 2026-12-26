@@ -129,17 +129,23 @@ public sealed partial class Plugin {
         var name = DateTime.Now.ToString("yyyy-MM-dd HH-mm-ss-fff", System.Globalization.CultureInfo.InvariantCulture) + ".png";
         var png = Readback.GetSupportedImageEncoderInfos().FirstOrDefault(i => i.Extensions.Contains(".png", StringComparer.OrdinalIgnoreCase))?.ContainerGuid ?? SnapPng;
         Background.Surely("photo saved", async () => {
-            // (copied first; it can't be - something else has the clipboard open, say: still saved)
-            try { await Readback.CopyToClipboardAsync(photo, Path.GetFileNameWithoutExtension(name), true).ConfigureAwait(false); }
-            catch(Exception ex) { Log.Error(ex, "[phone] copying the photo"); snapFailed = "it's saved, but couldn't be copied - " + ex.GetBaseException().Message; }
+            // (saved first: both are read off the card as a frame's drawn, and none is while it's unloading. The file's is with the next one, the copy's
+            // not before the file's written)
+            var saved = false;
             try {
                 Directory.CreateDirectory(folder);
-                await Readback.SaveToFileAsync(photo, png, Path.Combine(folder, name)).ConfigureAwait(false);   // (it lets go of the picture itself)
-                snapSaved = true;
+                await Readback.SaveToFileAsync(photo, png, Path.Combine(folder, name), leaveWrapOpen: true).ConfigureAwait(false);
+                saved = true;
             } catch(Exception ex) {
                 Log.Error(ex, "[phone] saving the photo");
                 snapFailed = "couldn't be saved - " + ex.GetBaseException().Message;
             }
+            if(Background.Stopping.IsCancellationRequested) { photo.Dispose(); return; }
+            // (it can't be: something else has the clipboard open, say)
+            try { await Readback.CopyToClipboardAsync(photo, Path.GetFileNameWithoutExtension(name)).WaitAsync(Background.Stopping).ConfigureAwait(false); }   // (it lets go of the picture itself)
+            catch(OperationCanceledException) when(Background.Stopping.IsCancellationRequested) { }
+            catch(Exception ex) { Log.Error(ex, "[phone] copying the photo"); if(saved) snapFailed = "it's saved, but couldn't be copied - " + ex.GetBaseException().Message; }
+            snapSaved = saved;
         });
     }
 

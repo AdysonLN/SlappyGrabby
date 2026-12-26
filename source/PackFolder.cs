@@ -15,8 +15,8 @@ internal static class PackFolder {
     /// <summary>The folder in <paramref name="root"/> with all of the pack in it, called after what's in the pack: unpacked now, if it isn't there yet.
     /// Two games at once share it: each unpacks into a folder of its own, and that's renamed once it's whole - the first one's is
     /// both's, and nobody ever sees half of one. <paramref name="patience"/>: for how long a rename that's refused is tried again (a virus scanner
-    /// has a file open for a moment). It throws when there's no way: nothing of this try is left then.</summary>
-    internal static string Ready(Stream pack, string root, TimeSpan patience) {
+    /// has a file open for a moment), and no longer than <paramref name="stopping"/>. It throws when there's no way: nothing of this try is left then.</summary>
+    internal static string Ready(Stream pack, string root, TimeSpan patience, CancellationToken stopping = default) {
         var id = Convert.ToHexString(SHA256.HashData(pack))[..IdLength].ToLowerInvariant();
         var folder = Path.Combine(root, id);
         if(!Whole(folder)) {
@@ -25,7 +25,7 @@ internal static class PackFolder {
                 pack.Position = 0;
                 using(var zip = new ZipArchive(pack, ZipArchiveMode.Read, true)) RpUnpack(zip, own);
                 File.WriteAllText(Path.Combine(own, Mark), string.Empty);
-                Rename(own, folder, root, id, patience);
+                Rename(own, folder, root, id, patience, stopping);
             } finally { Away(own); }
         }
         Tidy(root, id);
@@ -36,8 +36,8 @@ internal static class PackFolder {
     private static string Own(string root, string id) => Path.Combine(root, $"{id}.{Guid.NewGuid().ToString("N")[..8]}");
     private static void Away(string folder) { try { if(Directory.Exists(folder)) Directory.Delete(folder, true); } catch(Exception) { } }
 
-    private static void Rename(string own, string folder, string root, string id, TimeSpan patience) {
-        for(var till = Environment.TickCount64 + (long)patience.TotalMilliseconds;; Thread.Sleep(100)) {
+    private static void Rename(string own, string folder, string root, string id, TimeSpan patience, CancellationToken stopping) {
+        for(var till = Environment.TickCount64 + (long)patience.TotalMilliseconds;; stopping.WaitHandle.WaitOne(100)) {
             if(Whole(folder)) return;                              // (another game was quicker: its is as good)
             try {
                 // (half of one, from a version that unpacked it in place: out of the way in one go, not file by file)
@@ -49,7 +49,7 @@ internal static class PackFolder {
                 }
                 Directory.Move(own, folder);
                 return;
-            } catch(Exception ex) when(ex is IOException or UnauthorizedAccessException && Environment.TickCount64 < till) { }
+            } catch(Exception ex) when(ex is IOException or UnauthorizedAccessException && Environment.TickCount64 < till && !stopping.IsCancellationRequested) { }
         }
     }
 

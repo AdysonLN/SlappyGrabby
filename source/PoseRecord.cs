@@ -132,7 +132,7 @@ public sealed partial class Plugin {
                     Directory.CreateDirectory(folder);
                     file.Write(Path.Combine(folder, name));
                 } catch(Exception ex) { done = $"pose record '{file.Label}': couldn't be written - {ex.Message}"; }
-                _ = Framework.RunOnFrameworkThread(() => Tell(done));
+                if(!Background.Stopping.IsCancellationRequested) _ = Framework.RunOnFrameworkThread(() => Tell(done));   // (unloading: it'd come by when we're gone)
                 return true;
             });
         }

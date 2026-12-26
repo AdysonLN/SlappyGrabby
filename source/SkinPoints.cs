@@ -353,6 +353,7 @@ public sealed partial class Plugin {
             else cloud.Signature = string.Empty;   // (gone meanwhile. Asked for once more after all: read again)
             baseHands = BaseHandFiles(races, models, said?.InPlace ?? models);
         } catch(Exception ex) { Log.Warning(ex, "[skin] couldn't ask what their files stand in for"); }
+        if(Background.Stopping.IsCancellationRequested) return;   // (never done, so nobody takes it for one that is)
         LoadSkin(cloud, files, cloud.GamePaths, baseHands);
     }
 
@@ -366,7 +367,8 @@ public sealed partial class Plugin {
         } catch(Exception) { return null; }
     }
 
-    /// <summary>(From the background: waits for the game's thread) the same asked by who they are, which reads them. Null: they're gone.</summary>
+    /// <summary>(From the background: waits for the game's thread) the same asked by who they are, which reads them. Null: they're gone, or it's unloading -
+    /// that has the game's thread, and waits for us.</summary>
     private static (string[] InPlace, string[] For)? AskOnFrame(nint actor, int objectIndex, string[] models, string[] files) {
         unsafe (string[], string[])? Ask() {
             if(!Presence.Has(actor) || ((GameCharacter*)actor)->GameObject.ObjectIndex != objectIndex) return null;
@@ -377,7 +379,7 @@ public sealed partial class Plugin {
             } catch(Exception) { }   // (no Penumbra: the game's own)
             return (inPlace, Array.ConvertAll(files, file => GamePathOf(file, objectIndex)));
         }
-        try { return Framework.RunOnFrameworkThread(Ask).GetAwaiter().GetResult(); } catch(Exception) { return null; }
+        try { return Framework.RunOnFrameworkThread(Ask).WaitAsync(Background.Stopping).GetAwaiter().GetResult(); } catch(Exception) { return null; }
     }
 
     /// <summary>The game path a replaced file stands in for (asked of Penumbra); empty if it doesn't say.</summary>
