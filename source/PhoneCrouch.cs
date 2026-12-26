@@ -78,8 +78,8 @@ public sealed partial class Plugin {
         foreach(var remote in remotes.Values) if(remote.Owner != 0 && remote.PhoneUp) phoneHolders.Add(remote.Owner);
         foreach(var who in phoneHolders) {
             if(!ObjectAlive(who) || PhoneLate(who)) continue;
-            crouching.CrouchFirstIfDown(who);
-            if(crouching.CrouchedEarly(who)) continue;
+            crouching.FirstIfDown(who);
+            if(crouching.PosedEarly(who)) continue;
             var bowing = handsBowLast.ContainsKey(who);
             if(!bowing && !scene.Stances.Has(who)) continue;
             if(HandsHaveLegs(who, SelfActor() is { } self && self.Address == who ? hands : RemoteFor(who)?.Hands)) continue;

@@ -86,7 +86,7 @@ public sealed partial class Plugin {
             foreach(var d in scene.Dps) if(d.Which == DpsTits && d.On == me && d.From != me) { from = d.From; break; }
         if(from == 0) {
             // (over: up again - if it was this that took you down)
-            if(titsCrouchFrom != 0 && titsCrouchSet) crouching.CrouchStand();
+            if(titsCrouchFrom != 0 && titsCrouchSet) crouching.Stand();
             titsCrouchFrom = 0;
             titsCrouchSet = false;
             return;
@@ -95,11 +95,11 @@ public sealed partial class Plugin {
         if(titsCrouchFrom != from) { titsCrouchFrom = from; titsCrouchSet = false; titsCrouchDone = false; titsCrouchSince = now; }
         if(titsCrouchDone) return;
         // (off; down already - by hand, sat: as you are; the shaft not measured within a few seconds: left)
-        if(!config.TitsCrouch || crouching.CrouchYours > 0.001f || Seated(me) || now - titsCrouchSince > 4) { titsCrouchDone = true; return; }
+        if(!config.TitsCrouch || crouching.Yours > 0.001f || Seated(me) || now - titsCrouchSince > 4) { titsCrouchDone = true; return; }
         if(TitsCrouchLevel(from, me) is not { } level) return;
         titsCrouchDone = true;
         if(level > 0.02f) {
-            crouching.CrouchPut(me, Math.Clamp(level, 0f, 1f));
+            crouching.Set(me, Math.Clamp(level, 0f, 1f));
             titsCrouchSet = true;
             Log.Event("tits", $"crouched to the shaft: level {level:0.00}");
         }
@@ -231,7 +231,7 @@ public sealed partial class Plugin {
         var far = toSpot.Length();
         if(!float.IsFinite(far)) { titsMiss = "not finite"; return false; }
         // (stood up, the chest well above it and a way off: down on the knees to it, the whole time - as a bob kneels)
-        var free = crouching.CrouchLevelOf(on) <= 0.001f && !Seated(on);
+        var free = crouching.Level(on) <= 0.001f && !Seated(on);
         if(fresh) run.Kneel = free && far > 1.2f * length && spot.Y - baseAt.Y > 0.2f * themScale.Y;
         Vector3 along;
         if(run.Kneel) {

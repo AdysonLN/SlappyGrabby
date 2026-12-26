@@ -35,7 +35,7 @@ public sealed partial class Plugin {
         public Vector3 Offset;                // (moved: cm - its left, up, forward, as it faces)
         public float Turn;                    // (turned: degrees)
         public ushort Anim;                   // (the animation it's locked into - 0: its own)
-        public float Crouch;                  // (down as the crouch key has you: 0 standing - Crouching.CrouchMost)
+        public float Crouch;                  // (down as the crouch key has you: 0 standing - Crouching.Most)
         // (Actor Hands: the mouse's grabs, slaps and kisses are this one's - its own hands, its own kiss, what the mouse
         // was doing with them last; none of it is yours, none of it is sent)
         public bool HandsOn;
@@ -579,14 +579,14 @@ public sealed partial class Plugin {
                     Row("Left / right", "actorx", ref by.X, 0.1f, "%.1f cm");
                     Row("Turn", "actorturn", ref turn, 0.2f, "%.1f deg");
                     // (how far down - as the crouch key and wheel take you: knees bent, on the knees, sat back on the heels)
-                    var down = (picked != null ? crouching.CrouchOfActor(picked) : 0f) / Crouching.CrouchMost * 100f;
+                    var down = (picked != null ? crouching.LevelOf(picked) : 0f) / Crouching.Most * 100f;
                     ImGui.SetCursorPosX(x);
                     ImGui.SetNextItemWidth(sliderWidth);
                     // (only when moved here: risen on the knees - the wheel's - is past the slider's end, and stays as it is)
                     var crouchMoved = ImGui.SliderFloat("Crouch##actorcrouch", ref down, 0f, 100f, "%.0f%%");
                     if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { down = 0f; crouchMoved = true; }
                     if(ImGui.IsItemHovered()) PluginTip.Action("Return to standing", "RMB");
-                    if(crouchMoved && !ledNow && picked != null) crouching.CrouchPut(picked.Address, Math.Clamp(down, 0f, 100f) / 100f * Crouching.CrouchMost);
+                    if(crouchMoved && !ledNow && picked != null) crouching.Set(picked.Address, Math.Clamp(down, 0f, 100f) / 100f * Crouching.Most);
                     if(!ledNow && picked != null) {
                         picked.Offset = Vector3.Clamp(by, new Vector3(-300f), new Vector3(300f));
                         picked.Turn = WrapDegrees(turn);

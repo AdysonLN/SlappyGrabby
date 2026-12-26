@@ -79,7 +79,7 @@ public sealed partial class Plugin {
             if(Vector3.Distance(rootAt, track.At) > 0.002f) track.Walking++;
             track.At = rootAt;
             track.Posed = (carryCarriers.Contains(actor) ? "carrying " : "") + (carryPosed.Contains(actor) ? "carried " : "") + (scene.Stances.Has(actor) ? "legs-stance " : "") +
-                (kissWeight.ContainsKey(actor) ? "kissing " : "") + (handsBowLast.ContainsKey(actor) ? "hands-bow " : "") + (crouching.CrouchLevelOf(actor) > 0.001f ? "crouch-key " : "") +
+                (kissWeight.ContainsKey(actor) ? "kissing " : "") + (handsBowLast.ContainsKey(actor) ? "hands-bow " : "") + (crouching.Level(actor) > 0.001f ? "crouch-key " : "") +
                 (scene.Posed.Has(actor) ? "hands " : "") + (phoneWeight.ContainsKey(actor) ? "phone " : "") + (BodyFor(actor).LocalDelta != null ? "C+ " : "");
             var undo = Quaternion.Inverse(hipsTurn);
             for(var k = 0; k < WatchedLegs.Length; k++) {

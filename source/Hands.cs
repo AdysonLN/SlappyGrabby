@@ -413,7 +413,7 @@ public sealed partial class Plugin {
             var handBody = HandBody(self.Address);
             if(!ModelPoint(self.Address, handBody, $"j_ude_a_{SideName[sides[i]]}", out var shoulderModel) ||
                 !Root(self.Address, out var selfAt, out var selfTurn, out var selfScale)) continue;
-            var shoulderWorld = selfAt + Vector3.Transform(CrouchShown(self.Address, shoulderModel, Crouching.CrouchShiftChest) * selfScale, selfTurn);
+            var shoulderWorld = selfAt + Vector3.Transform(CrouchShown(self.Address, shoulderModel, Crouching.ShiftChest) * selfScale, selfTurn);
             // (the circle you took, else the bit nearest the shoulder)
             var nearT = pick[i].Along;
             if(float.IsNaN(nearT)) nearT = LooseNearest(pick[i].Actor, zoneDef, shoulderWorld, out var nt, out _) ? nt : 0.5f;
@@ -2192,7 +2192,7 @@ public sealed partial class Plugin {
         // (put back and crouched just now, before the hands (Crouch.cs): the arm started from as it is - the crouch's record
         // read as a frozen pose put it back where it was standing, stretched from the crouched shoulder. What's noted under
         // the bones the crouch moved stays the game's, as the crouch had it)
-        var crouchedNow = crouching.CrouchedJustNow(actor);
+        var crouchedNow = crouching.PosedNow(actor);
         Dictionary<int, hkQsTransformf>? crouchBases = null;
         var metArm = MetArm(actor, hands, pose, local, preview, afterKiss, out var meetGoal);   // (your other arm, coming to meet the hand on it: ArmMeet.cs)
         for(var side = 0; side < 2; side++) {

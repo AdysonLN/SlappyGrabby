@@ -75,7 +75,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         scene = new Scene(kissStances, handsPosedNow);
         crouching = new Crouching(new(() => Objects.LocalPlayer?.Address ?? 0, () => SelfActor()?.Address ?? 0, () => Client.IsGPosing, () => actorsShown, remotes, RemoteFor),
             LegsByHand, () => clock.Elapsed.TotalSeconds);
-        unsafe { skinNow = new SkinNow(new() { Crouched = crouching.CrouchShifts, CrouchedHung = crouching.CrouchedHung, PhoneDrawn = PhoneDrawn, PhoneHung = PhoneHungShift }); }
+        unsafe { skinNow = new SkinNow(new() { Crouched = crouching.Shifts, CrouchedHung = crouching.Hung, PhoneDrawn = PhoneDrawn, PhoneHung = PhoneHungShift }); }
         renderOrder = new RenderOrder(OnRender);
         sounds = new SoundEngine(() => clock.Elapsed.TotalSeconds, new SoundClips(() => clock.Elapsed.TotalSeconds, SoundClips.ReadClip, Sounds.ClipBad), AudioSessions.WhereTo,
             (what, ex) => Log.Warning($"[sound] {new OurText(what)}: {ex}"), SoundOutput.LowDelay, SoundOutput.Plain) { Last = ears.Behind };

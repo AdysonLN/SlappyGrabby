@@ -166,9 +166,9 @@ internal static class Program {
         h["Enabled"] = false;
         h["offAt"] = DateTime.UtcNow;
         var crouching = h.Its("crouching");
-        float Level() => (float)Headless.Field(crouching.GetType(), "crouchLevel")!.GetValue(crouching)!;
-        Headless.Set(crouching, "crouchLevel", .6f);
-        var posed = (IDictionary)Headless.Field(crouching.GetType(), "gposeCrouchLevels")!.GetValue(crouching)!;
+        float Level() => (float)Headless.Field(crouching.GetType(), "yours")!.GetValue(crouching)!;
+        Headless.Set(crouching, "yours", .6f);
+        var posed = (IDictionary)Headless.Field(crouching.GetType(), "gposeLevels")!.GetValue(crouching)!;
         posed[(nint)0x20] = .6f;   // (your own copy in GPose, somebody else picked there: handed back to you on the way out)
         var told = Failing(() => h.Call("TurnOffEverything"));
         Check("turned off: a crouch by the wheel is over", Level() == 0 && posed.Count == 0, $"{Level()} {posed.Count}");

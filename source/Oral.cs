@@ -169,18 +169,18 @@ public sealed partial class Plugin {
     private const float OralBobFixAfter = 0.5f, OralBobFixTime = 2f, OralBobFixMost = 0.03f;
 
     /// <summary>A mouth that bobs, down by hand (the crouch key, yours or a pair's): crouched now, before the bob measures
-    /// it against the shaft - not at standing height, out of reach, with the crouch laid only after (crouching.ApplyCrouch).</summary>
-    private void OralCrouchFirst(nint on) => crouching.CrouchDown(on);
+    /// it against the shaft - not at standing height, out of reach, with the crouch laid only after (crouching.Apply).</summary>
+    private void OralCrouchFirst(nint on) => crouching.Down(on);
 
     /// <summary>The one with the shaft (or the one licked), down by hand: crouched now, before the mouth's goal is measured
-    /// from their body - not from where they'd be standing up. Once a frame (not again after, crouching.ApplyCrouch).</summary>
+    /// from their body - not from where they'd be standing up. Once a frame (not again after, crouching.Apply).</summary>
     private void OralCrouchOwner(nint from) {
         // (still down on their knees from their own mouth's reach - a bob, a lick, a kiss: their legs put there now too)
         // (...their own mouth still going on someone: that has their legs - before this, or after: not both)
         var busy = false;
         foreach(var (key, run) in oralRuns) if(key.On == from && run.Frame == renderFrame) { busy = true; break; }
         if(!busy) KissStanceHoldOne(from);
-        crouching.CrouchDownOnce(from);
+        crouching.DownOnce(from);
     }
 
     private const float OralEase = 0.4f;     // (s to ease in, and out)
@@ -320,7 +320,7 @@ public sealed partial class Plugin {
                     // wobble about the line evens out)
                     // (measured where the shaft's bend will find it - not while the knees are still on the way down, and
                     // from nothing again once crouched or sat otherwise: what was put right was for the body as it was)
-                    var level = crouching.CrouchLevelOf(on);
+                    var level = crouching.Level(on);
                     var sat = Seated(on);
                     if(MathF.Abs(level - run.FixLevel) > 0.01f || sat != run.FixSat) { run.DepthFix = 0f; run.Settled = 0f; run.FixLevel = level; run.FixSat = sat; }
                     var landed = scene.Stances.Of(on) is not { } stance || !stance.To.Kneel || stance.KneelShown * SmoothStep(Math.Clamp(stance.W, 0f, 1f)) >= 0.99f;
@@ -385,7 +385,7 @@ public sealed partial class Plugin {
         // (a bob starting with the mouth stood up a long way off it - on their feet, the mouth well above it: not down low
         // already (an animation, the crouch key), not sat: down on the knees to it, kept the whole bob. Only to someone
         // stood up - lying down, it'd be beside them. Any of that changes meanwhile: eased out, and started again as it is)
-        var free = crouching.CrouchLevelOf(on) <= 0.001f && !Seated(on) && KissMouthWorld(from, out var theirMouth) && theirMouth.Y - baseAt.Y > 0.35f * rootScale.Y;
+        var free = crouching.Level(on) <= 0.001f && !Seated(on) && KissMouthWorld(from, out var theirMouth) && theirMouth.Y - baseAt.Y > 0.35f * rootScale.Y;
         if(fresh) run.Kneel = free && far > OralBobKneelFar * length && lips.Y - baseAt.Y > OralBobKneelAbove * themScale.Y;
         Vector3 along;
         if(run.Kneel) {

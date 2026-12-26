@@ -63,13 +63,13 @@ public sealed partial class Plugin {
 
     /// <summary>(Off the bone update) a point of theirs (model space) moved as the crouch moved that part of them this frame
     /// - the game's pose has them standing. Not crouched, or in the bone update: as it is.</summary>
-    private Vector3 CrouchShown(nint actor, Vector3 model, int part) => OnBoneThread ? model : crouching.CrouchMoved(actor, model, part, out _);
+    private Vector3 CrouchShown(nint actor, Vector3 model, int part) => OnBoneThread ? model : crouching.Moved(actor, model, part, out _);
 
     /// <summary>ChainLine where it's drawn: off the bone update, a crouched one's hair / ears moved with their head and a
     /// tail with their hips (the game's pose has them standing - CrouchShown).</summary>
     private unsafe bool ChainLineShown(nint actor, hkaPose* pose, List<int> links, ZoneKind kind, List<Vector3> points) {
         if(!ChainLine(actor, pose, links, kind, points)) return false;
-        var part = kind == ZoneKind.Tail ? Crouching.CrouchShiftHips : Crouching.CrouchShiftHead;
+        var part = kind == ZoneKind.Tail ? Crouching.ShiftHips : Crouching.ShiftHead;
         for(var i = 0; i < points.Count; i++) points[i] = CrouchShown(actor, points[i], part);
         var shift = PhoneHungShift(actor, pose);
         if(shift != Matrix4x4.Identity) for(var i = 0; i < points.Count; i++) points[i] = Vector3.Transform(points[i], shift);

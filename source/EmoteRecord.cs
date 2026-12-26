@@ -58,7 +58,7 @@ public sealed partial class Plugin {
         // (anything of ours posing you now: not the game's animation - skipped)
         if(hands[0] != null || hands[1] != null || kissWeight.ContainsKey(actor) || scene.Stances.Has(actor) ||
            scene.Carries.Has(actor) || scene.Dps.Has(actor) ||
-           (config.DangleParts & LooseAll) != 0 || crouching.CrouchLevelOf(actor) > 0.001f) { emoteSkipped++; return; }
+           (config.DangleParts & LooseAll) != 0 || crouching.Level(actor) > 0.001f) { emoteSkipped++; return; }
         var pose = Pose(actor, out _);
         if(pose == null || pose->ModelInSync == 0 || pose->Skeleton == null) return;
         var count = Math.Min(Math.Min(pose->Skeleton->Bones.Length, pose->ModelPose.Length), pose->Skeleton->ReferencePose.Length);
