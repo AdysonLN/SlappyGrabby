@@ -119,11 +119,8 @@ internal static class Program {
     private sealed record Ask(Vector3 At, Vector3 Facing, float W = 1, Vector2 Tilt = default, float Amount = 1, bool Legs = true, bool Lick = false, Vector3? LegsAt = null, bool Paced = false,
         Vector3 Stroke = default, Vector3 Nod = default, float Sway = 0, bool Fresh = false);
 
-    private static bool Lean(nint who, Ask a) {
-        h["leanAsked"] = Headless.New("Lean", [.. typeof(Ask).GetProperties().Where(p => p.Name != "EqualityContract").Select(p => (p.Name, p.GetValue(a)))]);
-        try { return (bool)h.Call("KissLean", who, a.At, a.Facing, a.W, a.Tilt, a.Amount, a.Legs)!; }
-        finally { h["leanAsked"] = Headless.New("Lean"); }
-    }
+    private static bool Lean(nint who, Ask a) =>
+        (bool)h.Call("KissLean", who, Headless.New("Lean", [.. typeof(Ask).GetProperties().Where(p => p.Name != "EqualityContract").Select(p => (p.Name, p.GetValue(a)))]))!;
 
     private static Vector3? Mouth(nint who) {
         object?[] args = [who, null];

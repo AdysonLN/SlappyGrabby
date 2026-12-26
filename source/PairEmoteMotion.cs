@@ -109,7 +109,7 @@ public sealed partial class Plugin
             var weight = Ease(t / .62f) * Ease((Duration(kind) - t) / .43f);
             void Lean(nint who, Vector3 target, Vector3 normal)
             {
-                if (KissLean(who, target, normal, weight, Vector2.Zero, 1, false) && !recorded.Contains(who)) recorded.Add(who);
+                if (KissLean(who, new(target, normal, weight)) && !recorded.Contains(who)) recorded.Add(who);
             }
             if (kind == DuoKind.Forehead)
             {

@@ -292,13 +292,10 @@ public sealed partial class Plugin {
                 // (a bob knelt down to it: likewise - the legs set for the middle of the bob, not bobbing along with it)
                 var legs = run.Lick || run.Kneel || scene.Stances.Has(on);
                 // (too far to lean to: nothing this frame - no tongue, no licks heard; eased in again from nothing once near)
-                bool leant;
-                try {
-                    // (a lick: the knees slid in, the body leant in the lick's shape - KissLickLean; a bob: leant to its middle, the face
-                    // down the shaft - the body rocked for the stroke, the head not nodded)
-                    leanAsked = new Lean { Lick = run.Lick, LegsAt = run.Lick ? goal : run.Kneel ? legsAt : null, Paced = run.Lick || run.Kneel, Stroke = stroke, Nod = nod, Sway = sway, Fresh = run.Lick && fresh };
-                    leant = KissLean(on, goal, facing, w, Vector2.Zero, 1f, legs);
-                } finally { leanAsked = default; }
+                // (a lick: the knees slid in, the body leant in the lick's shape; a bob: leant to its middle, the face down the shaft -
+                // the body rocked for the stroke, the head not nodded)
+                var leant = KissLean(on, new(goal, facing, w, Legs: legs, Lick: run.Lick, LegsAt: run.Lick ? goal : run.Kneel ? legsAt : null, Paced: run.Lick || run.Kneel,
+                    Stroke: stroke, Nod: nod, Sway: sway, Fresh: run.Lick && fresh));
                 run.Leant = leant;
                 if(!leant) {
                     if(!run.Lick && LoggingOn) OralBobLog($"the lean failed: {kissLeanMiss}");
