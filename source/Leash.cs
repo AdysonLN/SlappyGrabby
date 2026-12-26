@@ -176,10 +176,10 @@ public sealed partial class Plugin {
     internal static bool ThroatType(string type) => type is not ("plug" or "cuffs" or "cockring" or "nipple");
 
     /// <summary>(Bone update) a leash just clipped on with no reach seen: down to the hand and up again.</summary>
-    private void BendOnce(nint leashed, nint holder, int side) {
+    private void BendOnce(nint leashed, nint holder, int side, string type, LeashLine? line) {
         if(leashBends.TryGetValue(leashed, out var known) && known.Weight > 0) return;   // (already bending - the reach)
-        if(LeashLineFor(holder, leashed) is { Crotch: true }) return;
-        if(BendStateFor(leashed, holder, side, TypePart(LeashSkinOf(holder, leashed))) is not { } state) return;
+        if(line is { Crotch: true }) return;
+        if(BendStateFor(leashed, holder, side, type) is not { } state) return;
         state.Rising = true;
         state.Hold = 0.35f;
     }
@@ -277,7 +277,7 @@ public sealed partial class Plugin {
         // (a stagger - the game's own animation, as after a hard landing)
         if(config.LeashYankAnimOn && YankAnimId() is var anim and not 0)
             ((GameCharacter*)leashed)->Timeline.TimelineSequencer.PlayTimeline(anim);
-        if(Chainy(TypePart(LeashSkinOf(holder, leashed)))) {
+        if(Chainy(TypePart(leashes.LookOf(holder, leashed)))) {
             soundPlayer.PlayOf("chain_taut", 2, at, 1f, holder);
             soundPlayer.PlayOf("chain_rattle", 2, at, 0.6f, holder);
         }
@@ -787,6 +787,28 @@ internal sealed partial class Leashes(Settings config, Companions companions, Ca
         return null;
     }
 
+    internal string LookOf(nint holder, nint leashed) => LookOf(holder, leashed, out _);
+
+    // The rope's ends and length must come from the same line as its look.
+    internal string LookOf(nint holder, nint leashed, out LeashLine? line) {
+        line = PoseLeashLine(holder, leashed);
+        if(line == null) {
+            if(SelfActor() is { } me && me.Address == holder) {
+                if(leashed == 0) return CarrySkin;
+                line = LeashLineOf(leashed);
+                if(line == null) return PickedLook();
+            } else {
+                if(RemoteFor(holder) is not { } remote) return LeashSkinClassic;
+                if(leashed == 0) return remote.Leashes.CarrySkin;
+                foreach(var held in remote.Leashes.LeashLines)
+                    if(held.Actor == leashed) { line = held; break; }
+                if(line == null) return LeashSkinClassic;
+            }
+        }
+        // Older pairs may send another type for a balloon.
+        return line.Balloon ? BalloonCord(line.Skin) : line.Skin;
+    }
+
     /// <summary>In GPose: a character's GPose copy (the one drawn there), or 0 if they have none. Outside GPose: themselves.</summary>
     internal nint InGPose(nint actor) => Client.IsGPosing ? GposeCopyOf(actor) : actor;
 
@@ -1100,20 +1122,6 @@ public sealed partial class Plugin {
         Say("[Slappy & Grabby] Penumbra isn't there to show the leash - one of you summons the Wind-Up Leviathan with the Slappy Leash mod on instead.");
     }
 
-    /// <summary>Which skin this leash has: yours - the carried one's, or the one on them; a pair's - as they said.</summary>
-    private string LeashSkinOf(nint holder, nint leashed) => BalloonLeash(holder, leashed, LeashSkinOfPicked(holder, leashed));
-
-    private string LeashSkinOfPicked(nint holder, nint leashed) {
-        if(leashes.PoseLeashLine(holder, leashed) is { } posed) return posed.Skin;   // (GPose: one put between the two there)
-        if(SelfActor() is { } me && me.Address == holder)
-            return leashed == 0 ? leashes.CarrySkin : leashes.LeashLineOf(leashed)?.Skin ?? leashes.PickedLook();
-        if(RemoteFor(holder) is { } remote) {
-            if(leashed == 0) return remote.Leashes.CarrySkin;
-            foreach(var line in remote.Leashes.LeashLines) if(line.Actor == leashed) return line.Skin;
-        }
-        return LeashSkinClassic;
-    }
-
     /// <summary>Your leash hidden right now - before anything lets go of it (putting it away, let go of everything).</summary>
     private void HideMyLeashNow() { if(Objects.LocalPlayer is { } me) HideNow(me.Address, 0); }
 
@@ -1123,7 +1131,7 @@ public sealed partial class Plugin {
     private unsafe nint LeashMinion(nint holder, nint leashed) {
         // the plugin's own leash for the holder (no minion needed) - asked for here, made on the UI thread
         if(holder != 0) {
-            WantLeashActor(holder, leashed, LeashSkinOf(holder, leashed));
+            WantLeashActor(holder, leashed, leashes.LookOf(holder, leashed));
             var own = LeashActorOf(holder, leashed);
             if(own != 0 && MinionPose(own, out _) is var ownPose && ownPose != null && LeashBone(ownPose, "j_leash_00") >= 0) return own;
             if(!standInLooks.OwnFailed) return 0;   // (being made - a moment)
@@ -1185,10 +1193,11 @@ public sealed partial class Plugin {
                 ropes[(holder, leashed)] = rope = new LeashRope();
                 var reached = SelfActor() is { } me && me.Address == holder && leashes.Reaching == leashed;
                 if(leashed != 0 && !reached) {
-                    var popped = TypePart(LeashSkinOf(holder, leashed)) == "plug";
+                    var type = TypePart(leashes.LookOf(holder, leashed, out var line));
+                    var popped = type == "plug";
                     if(!popped || SelfActor() is not { } popper || popper.Address != holder)   // (yours popped as it went on)
                     soundPlayer.Play(popped ? "plug_pop" : "clip_click", (Vector3)((GameObjectStruct*)leashed)->Position + Vector3.UnitY * (popped ? 0.9f : 1.4f), 1, popped ? 0 : 0.75f, source: holder);
-                    BendOnce(leashed, holder, side);
+                    BendOnce(leashed, holder, side, type, line);
                 }
             }
             rope.SeenAt = now;
@@ -1408,7 +1417,7 @@ public sealed partial class Plugin {
             for(var i = 0; i < LeashBones; i++) rope.Index[i] = LeashBoneN(pose, i);
         }
         foreach(var index in rope.Index) if(index < 0) return;
-        var type = TypePart(LeashSkinOf(holder, leashed));
+        var type = TypePart(leashes.LookOf(holder, leashed, out var leashedLine));
         var topo = TopologyOf(type);
         if(rope.Type != type) { rope.Type = type; rope.Started = false; }
         if(!FistPoint(holder, side, out var grip, out var strapWay)) return;
@@ -1439,7 +1448,7 @@ public sealed partial class Plugin {
             endFacing[0] = ringRim;
             endTurn[0] = Basis(ringAcross, Vector3.Cross(ringRim, ringAcross), ringRim);   // (its z the way to the eye, its y along the shaft)
         } else if(type == "nipple") {
-            if(!NippleEnd(holder, leashed, 0, out var left, out var leftOut) || !NippleEnd(holder, leashed, 1, out var right, out var rightOut)) return;
+            if(!NippleEnd(holder, leashed, leashedLine, 0, out var left, out var leftOut) || !NippleEnd(holder, leashed, leashedLine, 1, out var right, out var rightOut)) return;
             endAt[0] = left; endFacing[0] = leftOut;
             endAt[3] = right; endFacing[3] = rightOut;
             collar = (left + right) / 2;
@@ -1457,7 +1466,6 @@ public sealed partial class Plugin {
             collarFacing = endFacing[2] = SafeNormal(Vector3.Cross(across, Vector3.UnitY), Vector3.UnitZ);
         } else {
             // (clipped to the crotch - the chastity cage: there; else the throat)
-            var leashedLine = LeashLineFor(holder, leashed);
             if(leashedLine is { MinionRest: { } minionSpot }) { if(!leashPoints.MinionSpotNow(leashed, minionSpot, out collar, out collarFacing, TuneFor(holder))) return; }   // (a minion: its spot)
             // (a spot of its own on their skin: there - if their skin's read; else where it'd be without one)
             else if(leashedLine is { SpotRest: { } ownSpot } && leashPoints.LeashSpotNow(leashed, ownSpot, leashedLine.SpotOut, out collar, out collarFacing)) { }
@@ -1541,8 +1549,8 @@ public sealed partial class Plugin {
             // (every type but the reel, which winds itself in: from the handle back along its one chain - two links of
             // that always left, past where it forks or meets what it's clipped to)
             // (every mode: free - as short as 10%; walking them - no shorter than the 30% they walk at)
-            if(leashed != 0 && type != "retract" && LeashLineFor(holder, leashed) is { } woundLine)
-                wound = Math.Clamp((int)MathF.Round((1 - Math.Clamp(woundLine.Length, holderFree ? 0.1f : 0.3f, 1f)) * (last - 1)), 0, Math.Max(last - topo.Tail - 2, 0));
+            if(leashed != 0 && type != "retract" && leashedLine != null)
+                wound = Math.Clamp((int)MathF.Round((1 - Math.Clamp(leashedLine.Length, holderFree ? 0.1f : 0.3f, 1f)) * (last - 1)), 0, Math.Max(last - topo.Tail - 2, 0));
             if(wound > 0) {
                 pinned = (bool[])topo.Pinned.Clone();
                 free = last - wound;

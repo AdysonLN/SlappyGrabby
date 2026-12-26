@@ -17,7 +17,7 @@ internal sealed partial class Leashes {
     internal bool PoseFull => poseLeashes.Count >= 12;
 
     /// <summary>(GPose) The leash put between these two there, if there is one.</summary>
-    internal LeashLine? PoseLeashLine(nint holder, nint leashed) {
+    private LeashLine? PoseLeashLine(nint holder, nint leashed) {
         if(leashed == 0) return null;
         foreach(var (h, line) in poseLeashesNow) if(h == holder && line.Actor == leashed) return line;
         return null;

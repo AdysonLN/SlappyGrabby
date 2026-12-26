@@ -71,10 +71,6 @@ public sealed partial class Plugin {
         else Chat.Print("[Slappy & Grabby] balloon: target someone first.");
     }
 
-    /// <summary>A leash's look as a balloon's: the retractable (a pair on an older plugin may send another).</summary>
-    private string BalloonLeash(nint holder, nint leashed, string key) =>
-        leashed == 0 || LeashLineFor(holder, leashed) is not { Balloon: true } ? key : Leashes.BalloonCord(key);
-
     /// <summary>The balloons: everyone on a leash made one - yours, your pairs' (you too, on theirs) - with whose hand.</summary>
     private void BalloonLines(List<(nint Floating, nint Holder, int Side, float Length)> into) {
         into.Clear();

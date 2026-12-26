@@ -16,18 +16,8 @@ public sealed partial class Plugin {
     private LeashLine? nippleDragging;
     private bool nippleMouseWas;
 
-    /// <summary>The leash line of one holding someone - yours or a pair's (null: none, or the carried one).</summary>
-    private LeashLine? LeashLineFor(nint holder, nint leashed) {
-        if(leashed == 0) return null;
-        if(leashes.PoseLeashLine(holder, leashed) is { } posed) return posed;   // (GPose: one put between the two there)
-        if(SelfActor() is { } me && me.Address == holder) return leashes.LeashLineOf(leashed);
-        if(RemoteFor(holder) is { } remote) foreach(var line in remote.Leashes.LeashLines) if(line.Actor == leashed) return line;
-        return null;
-    }
-
     /// <summary>A clamp's place: on its picked spot if it has one, else on the breast's tip (its bones).</summary>
-    private bool NippleEnd(nint holder, nint leashed, int side, out Vector3 point, out Vector3 outWay) {
-        var line = LeashLineFor(holder, leashed);
+    private bool NippleEnd(nint holder, nint leashed, LeashLine? line, int side, out Vector3 point, out Vector3 outWay) {
         var more = line?.NippleOut ?? 0;   // (this one's own: Ctrl + the wheel over their breasts)
         if(line?.NippleRest is { } rest && leashPoints.NippleSpotNow(leashed, rest, side, out point, out outWay, TuneFor(holder).NippleOut + more)) return true;
         // (nudged - these, or all of that holder's: still off the breast's front, where that was done)
