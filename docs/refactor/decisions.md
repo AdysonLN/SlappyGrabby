@@ -1,6 +1,6 @@
 # Decisions
 
-What was decided in the refactor, why, what was turned down, and what follows for your code. State: 2026-12-26, `main` at 6b82865. Start with [README.md](README.md).
+What was decided in the refactor, why, what was turned down, and what follows for your code. State: 2026-12-26, `main` at 4d7fb78. Start with [README.md](README.md).
 
 Everything here is on `main` unless it stands under a heading that says "planned".
 
@@ -198,6 +198,10 @@ For you:
 | State keyed by an address registers itself at the field: `ByAddress.Map`, `Shared`, `Set` (0242af3) | Works before the constructor's body and in classes outside `Plugin` | A listener per file |
 | `Presence.Gone` is raised as a phase starts, never inside a step | Nobody's collections change while they are gone through | - |
 | What is known of a skeleton hangs on a `Rig` from `Skeletons.Of(pose)` (cd92091). A `Rig` is recognised by bone count, where its lists are, and rest and names of 16 bones | The game puts the next skeleton at the same address | Putting it on `Body`, as first planned: faces, hair and stand-ins have no `Body`, and there are two per person |
+| Who is compared with how they are drawn is one set, said anew each bone update with `Follow` (4d7fb78) | Thirteen places each made the array anew their own way, and with nobody followed by the hands the last one stayed | One place that also takes the record (`RecordPre`) for everybody: it would change what is compared, since each step takes it right after it has posed |
+| What runs before the hands asks for the last bone update's set, `FollowedLast` (4d7fb78) | On this one's they would find nobody: every body without a spring would be dropped each frame, and what was measured of Customize+ with it | Keeping the set over the beginning of the bone update, which was the fault |
+| `bodies` and `handBodies` stay two records (looked at for 3.6) | They don't hold the same. `Last` is what the springs wrote in the one and what the hands wrote in the other, the joints' limits ask both, and a body of the first goes when nothing pulls it | Making them one, as first planned |
+| A move of bones that isn't a number is refused whole, for all three ways to move them (14547e4) | Some bones moved and some not would tear the body apart | Checking each bone by itself |
 | A full cache drops only who has gone (beb28bf) | Emptied whole, live state was lost in a crowd | `Clear()` when full. It stays for lists that only live for a frame, for spots on a skin and for `timelineResolved` |
 | In GPose, who a copy was made from is asked of Penumbra (920aa5e) | Two people with one name got each other's settings, hands and DPS | Comparing home worlds: a GPose copy has none (65535). Without Penumbra it still goes by name |
 
@@ -269,9 +273,9 @@ Previews the old version switched off by itself can't be told from the user's ow
 | Decision | Why | Turned down | State |
 |---|---|---|---|
 | `Plugin.cs` split into `Settings.cs`, `Migrations.cs`, `Commands.cs`, `Frame.cs`, `Unload.cs` | Every step collided in it | - | done, 860ce2c, f5d67a1 |
-| Nested types and static methods of `Plugin` are `internal` (88ee0a3), and `Globals.cs` has `global using static GrabbySlappy.Plugin` (9992aa7), since e7d8442 also `SoundEngine` and `SoundClips` | A class taken out of `Plugin` sees no private member. The built code is otherwise the same | - | done |
+| Nested types and static methods of `Plugin` are `internal` (88ee0a3), and `Globals.cs` has `global using static GrabbySlappy.Plugin` (9992aa7), since e7d8442 also `SoundEngine` and `SoundClips`, since a6f12aa `Skeletons` | A class taken out of `Plugin` sees no private member. The built code is otherwise the same | - | done |
 | Consts and static fields stayed private | The step covered types and methods | - | open those you need when you take a class out |
-| Files become classes in place: same file name, same order of methods | Git can still merge, and a move can be read as one | New files per class | rule for stages 3 to 7 |
+| Files become classes in place: same file name, same order of methods | Git can still merge, and a move can be read as one | New files per class | rule for stages 3 to 7. Not for `Skeletons` (a6f12aa): its parts came out of ten files, so it has three new ones |
 | A move and a change are separate commits | A tool can check a move | - | `dotnet run --project tests/Structure -- moved [<commit>]` |
 | Counted limits that only go down: `Plugin` fields, fields used in other files, partial files, `HookFromAddress`, `Task.Run` (these two also outside their owner's file, where the limit is 0), address casts | So the refactor can't slide back | - | `tests/Structure/limits.txt`. Raising one takes a commit of its own that says why |
 | Constructors take concrete classes or functions | The order of work is what matters here, and events hide it | A container, interfaces with one user, an event bus | rule |

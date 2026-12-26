@@ -541,6 +541,9 @@ None of these was timed in the game against the build before it.
 - `FrameSteps`: each step has a guard and a note in the crash file.
 - `Overlay` (3.3): the swapchain's and the context's address are compared every frame once the hooks are there. While something is shown the
   camera is looked up once more, and each fresh frame is copied with it.
+- Who is followed (4d7fb78): a set emptied and copied once each bone update, in place of an array made only when it changed. It is asked by hash,
+  not gone through. Nothing more is left for the garbage collector (`garbage.txt` unchanged). In GPose with nobody held, those held before aren't measured any more.
+- Bones moved (14547e4): one check of the numbers for each move, not for each bone.
 - The phone's light (c1505f0): while it is on, the list of all that is in the world is walked once a frame to see that it is still there.
 - Hits by the body as drawn (bca6342, PR 110): bones of everybody a shot could land on are asked for in every frame of it. The pull
   request's author measured .03 ms for two people; not measured here.
@@ -613,7 +616,7 @@ What a step may cost, as set for the refactor: median not over .05 ms worse than
 | How long unloading takes right after a photo | five photos, each unloaded in the same second | 6 s before 9528fe0 |
 | Why loading takes .3 to .5 s longer than on c4f2c2b | both builds in turn, the same scene | 2.2 compares different scenes |
 | `rp props: pose` as a mug and a highball are taken | the scene of 2.1 again | since bbafef2 no frame should be over about 3 ms, 2.3 |
-| A crowd of 40 or more, with somebody held | `perf test crowd` | `Presence`, `FirstTouch`, `Skeletons` go by the number of people |
+| A crowd of 40 or more, with somebody held | `perf test crowd` | `Presence`, `FirstTouch`, `Skeletons` go by the number of people. For 3.6 beside `fbec079` |
 | Holds that go through `PlaceArm` | by eye and by pose recording | never compared |
 | Told arms with the present motion code, between two clients | | 1.8 is older than that code |
 | First hover, first stand-in; a game's start with the plugin on | the log lines in 4.2, three fresh loads | moved off the frame, at least in part |

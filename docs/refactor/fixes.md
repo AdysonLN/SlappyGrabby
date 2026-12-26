@@ -1,6 +1,6 @@
 # Fixes and improvements
 
-What the refactor fixed, improved, changed and removed, as of `main` at `6b82865`: stages 0 and 1, the steps of stage 2, what was fixed since, and steps 3.1 to 3.5. Start with [README.md](README.md). The full list of game checks still owed is in [testing.md](testing.md#9-not-checked-in-the-game-yet).
+What the refactor fixed, improved, changed and removed, as of `main` at `4d7fb78`: stages 0 and 1, the steps of stage 2, what was fixed since, and steps 3.1 to 3.6. Start with [README.md](README.md). The full list of game checks still owed is in [testing.md](testing.md#9-not-checked-in-the-game-yet).
 
 What Slappy (`e81d70f`) and upstream 0.1.1885 (`4787f92`) brought themselves is not listed here.
 
@@ -196,6 +196,8 @@ The game puts the next character or skeleton where the last one was. What was ke
 | A part could be bent twice on a paused pose | What was last written on bones went by the pose's address, and was emptied whole when full | `WrittenOn<T>` goes by pose and `Rig`. When there are too many, those not written on the longest go | `9bbc637` | Test: Skeleton |
 | In a crowd holes snapped shut, and jiggles and swings started over | Some seventy lists were emptied whole past 16 to 128 entries, live state included | `ByAddress.MakeRoom` only lets go of who isn't there any more | `beb28bf` | Test: Presence. Not seen in a crowd |
 | What was kept of somebody stayed after they had gone | Nothing dropped it | `Presence` notices who has gone (`7068666`, `bf1f48d`). More than 200 fields made with `ByAddress` are dropped with them (`ByAddress.cs`) | `0242af3`, `521cf67`, `a6d67d7`, `1acff93`, `1beb635` | Test: Presence, Gone. **Only partly active**, see below |
+| Never seen, possible: the body from some bone down, or the head with hair and hat, gone until the game poses it again | Moving a bone with all that hangs on it wrote whatever it was given. One number gone wrong, in a stance or at the neck, went onto every bone. Turning refused such numbers already, but let a turn of all zeros through, which makes them. No input is known that did it | All three ways to move bones refuse the whole move and say once for each caller who asked (`[bones]`). A head that wasn't moved isn't noted as moved: the frame's next move starts from where it is | `14547e4` | Test: Skeleton, with made-up bones. Found by reading |
+| In GPose with nobody held any more, people went on being compared with how they were drawn, against bones from the last time they were held. What that looked like isn't known | The list of who is compared was only made anew when the hands had somebody. The liquids had a workaround for it | A set that is emptied as each bone update begins (`Follow`, `Skeletons`). The workaround is gone | `4d7fb78` | Test: Skeleton, for the set and for the springs that ask it. That GPose with nobody held is right: Reading. Found by reading |
 
 **`Presence.Acts` is off (`46ca094`)**, so for now dropping happens only on logout and when a loose model is let go of. Why, what was seen, and how to switch it on: [architecture.md, section 10](architecture.md#10-switched-off-presenceacts).
 
@@ -517,7 +519,7 @@ What the placed arm can't do is listed in [decisions.md, 2.1](decisions.md#21-ap
 
 ### Planned, not done
 
-Of stages 3 to 7 only 3.1 to 3.5 are on `main`. Of the faults found by reading, these wait there: the arm's own work on the thread pool, which unloading doesn't wait for (`ArmWork`, stage 4), a check for numbers gone wrong in the shared bone writers (3.6), and skins and models asked for over several frames in a crowd (3.7). The stages are described in `architecture.md`.
+Of stages 3 to 7 only 3.1 to 3.6 are on `main`. Of the faults found by reading, these wait there: the arm's own work on the thread pool, which unloading doesn't wait for (`ArmWork`, stage 4), and skins and models asked for over several frames in a crowd (3.7). The stages are described in `architecture.md`.
 
 ## Every other commit
 
@@ -526,8 +528,8 @@ These change no behaviour. They are listed so that every commit of the refactor 
 | Kind | Commits |
 |---|---|
 | Step for the merge only | `c09b662`. The helpers `4fac0c4` and `b407c4a` and the merges `183b102`, `8755657` and `7997df4` are merge commits |
-| Moved or renamed | `9029b76` (`PackFolder.cs`), `860ce2c` and `f5d67a1` (`Plugin.cs` apart), `69ac20e` (`ShaftCollide.cs` is `SoftLog.cs`), `ef94366` (`WrapPi`), `d5d6948` (position and rotation hooks), `7e7d97e` (heartbeat's pace), `20771e8` (`Migrations`), `685a63e` (who's who), `28b6c3a` (`SharedClimax`), `620b76e` (`GameHooks`, `RenderOrder`), `56d9357` (`HandForTheirs`, out of `TryPlanHands`), `e7d8442` (`SoundEngine`, `SoundOutput`'s parts, `SoundClips`, `SoundReverb`, `AudioSessions`), `0ba9726` (`Overlay`, `NativeGhostGpu`), `bfb154e` (`OwnObjects`), `61a405a` and `93bcf64` (`LooseModels`) |
-| A new way inside, nothing meant to be seen | `53d648c` (the slots of `Overlay`), `6a7d3b9` (no locks around loose models and stand-ins), `11a650a` (`Own.MadeAt` out) |
+| Moved or renamed | `9029b76` (`PackFolder.cs`), `860ce2c` and `f5d67a1` (`Plugin.cs` apart), `69ac20e` (`ShaftCollide.cs` is `SoftLog.cs`), `ef94366` (`WrapPi`), `d5d6948` (position and rotation hooks), `7e7d97e` (heartbeat's pace), `20771e8` (`Migrations`), `685a63e` (who's who), `28b6c3a` (`SharedClimax`), `620b76e` (`GameHooks`, `RenderOrder`), `56d9357` (`HandForTheirs`, out of `TryPlanHands`), `e7d8442` (`SoundEngine`, `SoundOutput`'s parts, `SoundClips`, `SoundReverb`, `AudioSessions`), `0ba9726` (`Overlay`, `NativeGhostGpu`), `bfb154e` (`OwnObjects`), `61a405a` and `93bcf64` (`LooseModels`), `a6f12aa` (`Skeletons`: bones, bodies, moves) |
+| A new way inside, nothing meant to be seen | `53d648c` (the slots of `Overlay`), `6a7d3b9` (no locks around loose models and stand-ins), `11a650a` (`Own.MadeAt` out), `0e0de10` (the bodies, `renderFrame` and what hangs on a body are static) |
 | Log and tests | `ba7f3e2` (`/slappy prop dev`), `3ee52a7` (loose models and lights counted by `Structure`) |
 | Put right before anybody used it | `205c700` (`SoundClips.Known` didn't know clips read when asked for), `4578582` (hooks made again on another device kept the last one's drawing; a renderer still being made at that moment was waited for in the frame) |
 | Access and names only | `88ee0a3` (internal in place of private), `9992aa7` (`Globals.cs`) |

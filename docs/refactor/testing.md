@@ -1,6 +1,6 @@
 # Testing
 
-Describes `main` at `6b82865`. Where this page and the code differ, the code is right.
+Describes `main` at `4d7fb78`. Where this page and the code differ, the code is right.
 
 Start with [README.md](README.md). Timings and memory numbers: [performance.md](performance.md). What to do when a suite fails after a change: [porting.md, section 7](porting.md#7-what-will-fail-a-suite-and-what-to-do).
 
@@ -19,7 +19,7 @@ Start with [README.md](README.md). Timings and memory numbers: [performance.md](
 
 ## 1. The state in short
 
-- 38 offline suites. All pass on `6b82865`, in a Debug build with 14 warnings. Run the suites before you start.
+- 38 offline suites. All pass on `4d7fb78`, in a Debug build with 14 warnings. Run the suites before you start.
 - `tests/Garbage/garbage.txt` says that 195 steps run (`ce84dee`). The suite only fails when fewer do, so write it again whenever you add one.
 - Four builds were checked in the game, by script: `b897906`, `46ca094`, `c4f2c2b` and `36fe582` (section 8). **Nothing after `36fe582` was.**
 - No check with a second player, a real pair or an older version on the other side has been made.
@@ -156,7 +156,7 @@ What to do for each message: [porting.md, section 7](porting.md#7-what-will-fail
 | `Gone` | Built dll. Nothing is read of people who have gone |
 | `Presence` | Who is there, on a made-up object list; by the source's text, that `Pose`, `MinionPose` and `FacePose` ask it; `ByAddress` |
 | `OwnObjects` | Built dll. Our characters and models: ended late enough, once, and only while they are ours; one that was seen gone stays gone; what a character is drawn with goes after it; a new model at the address of one let go of stays; the phone's light is asked of the world's list. Slots and world are made up, nothing of the game's is in it |
-| `Skeleton` | Built dll. Another skeleton at the same address is looked at anew |
+| `Skeleton` | Built dll, on made-up skeletons. Another skeleton at the same address is looked at anew. Bones turned or moved by what isn't a number: none is changed, told once for each who asks. A hung skeleton moved twice in a frame goes as far as its bone, no further. Who is followed: twice is once, empty in the next bone update, known there as the last one's, and a body nothing pulls is kept by that. The hands, the liquids and GPose with nobody held aren't in it |
 | `Hooks` | The game's function behind a hook that is still being made: nobody waits for good. `GameHook` and `RenderOrder` on a made-up game (`Game.cs`): made twice, failed and made later, given back twice or while a call is in it, none made once unloading begins, none left at the end, off one function and on another (the picture's), ours in front of Customize+ |
 | `OverlayGate` | Built dll. When we may draw in the game's picture; what trouble does; a renderer that fails, and smoke that can't be set up, on Windows' software renderer; the layers by age and rank, hidden, without a camera, with the next picture's; another swapchain or device, on made-up addresses; and by the source's text, that all who draw there ask |
 | `Background` | Work off the game's thread: what it gives and throws (said once a name), one after another. Unloading: what waits with the token is let go, nothing new begins, what is done `Surely` is done all the same and in its turn, one limit for all together, and who is still at it is named. The plugin's own work isn't in it |
@@ -404,6 +404,14 @@ Offline only or by reading, but for what section 8 has under `c4f2c2b` and `36fe
   - Unloaded while a moan plays, and in the first second after loading: well under 5 s, and `sound output` isn't named. The same with a Bluetooth headset.
   - Tabbed out, with the game's boxes for sound in the background ticked and not; a pair muted while they moan.
   - A headset with "Xbox" or "controller" in its name as the Windows default: sounds play through, without a break every 3 s.
+- Bones and who is followed (3.6; `a6f12aa`, `14547e4`, `4d7fb78`), beside `fbec079`, the build before. Each time: no `[bones]` line in the log; one is a finding, with the name in it:
+  - **First: GPose with a Customize+ profile,** nobody held, then a grab on an actor and let go of again: no arm or leg shakes or drifts afterwards.
+  - **Then a kiss with hats, ears and long hair,** crouched and standing: they stay on the head, and the head doesn't go off twice as far. The same leashed, carried and with the phone up.
+  - Pose recordings (`tests/PoseCompare`), everything held still: both hands on yourself, stroke grip, hair and tail, a kiss with hands, a leash with two, a carry with the phone, a DPS with hands. Equal. None was made yet.
+  - Customize+ with arms, breasts and legs changed, on you and on somebody held: hands lie on the skin as drawn and no arm jumps, while held and after letting go; with nobody held; with only a hand sign; with only liquids and their spots shown, whose dots stay on the spot.
+  - The grab key held while your hands are on somebody else, with a profile that turns your arms: the turns don't come back.
+  - A led copy let go of while held: nothing goes on pointing at it, no `[presence]` line.
+  - The frame time in a crowd: the median not over 0.05 ms worse.
 - A held hand kept through GPose (`793e3ce`): with a pair, with a kiss, and with the hand lock on.
 - Walking with a pair tried again after an error (`102aab8`). Following, on a leash, carried: as before, and no line about walking under sync in the settings.
 - The six steps of `9f80e9f`: `gpose`, `hold pose`, `hold hands window`, `parked hands`, `slap back`, `late hands`. `/slappy step fail gpose 5` while following a pair: the walking goes on.
