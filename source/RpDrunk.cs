@@ -65,8 +65,8 @@ internal sealed class Tipsiness(Settings config, Dictionary<string, RemotePlayer
         said.Clear();
         if(around.Me() is not 0 and var me) Shown(me, new(config.RpTipsyBody ? mine.Drunk : 0, config.RpTipsyBody ? mine.High : 0, config.RpCaffeineBody ? caffeine.Level : 0, seed, config.RpTipsyWalk));
         foreach(var remote in remotes.Values) if(remote.Owner != 0) Shown(remote.Owner, new(remote.Drunk, remote.High, remote.Wired, remote.TipsySeed, remote.TipsyWalks));
-        // (no pair any more, and still there: it wears off them)
-        foreach(var (who, had) in people) if(!said.Contains(who)) Shown(who, had with { Drunk = 0, High = 0, Wired = 0 });
+        // (no pair any more, and still there: it wears off them. In GPose the copies stand in: whoever they stand for is as before once it's over)
+        if(!Client.IsGPosing) foreach(var (who, had) in people) if(!said.Contains(who)) Shown(who, had with { Drunk = 0, High = 0, Wired = 0 });
         List<nint>? gone = null;
         foreach(var (who, level) in people) if(!Presence.Has(who) || !level.Any) (gone ??= new()).Add(who);
         if(gone != null) foreach(var who in gone) people.Remove(who);

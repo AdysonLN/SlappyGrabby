@@ -306,6 +306,11 @@ internal static class Program {
         float drunk = 0;
         for(var i = 0; i < 60; i++) drunk = Drunk();
         h.Put("remotes");
+        Headless.Answer("IClientState.IsGPosing", _ => true);
+        float posing = 0;
+        for(var i = 0; i < 100; i++) posing = Drunk();
+        Headless.Answer("IClientState.IsGPosing", _ => false);
+        Check("a copy stands in for them in GPose: as drunk as before once it's over", posing == drunk, $"{drunk}, {posing}");
         var next = Drunk();
         for(var i = 0; i < 100; i++) Drunk();
         Check("no pair any more: it wears off them, bit by bit", drunk > .9f && next > .8f && next < drunk && Drunk() == 0, $"{drunk}, {next}, {Drunk()}");
