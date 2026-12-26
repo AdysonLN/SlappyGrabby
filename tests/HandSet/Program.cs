@@ -79,6 +79,7 @@ internal static unsafe class Program {
         CopiedDepths();
         CopiedCollar();
         PalmContact();
+        Taps();
         ShoulderRelease();
         LooseGrips();
         DirectedGrips();
@@ -222,6 +223,42 @@ internal static unsafe class Program {
         h.Errors.Clear();   // (what it doesn't find without a game)
         h.Call("PreparePlacedArms");
         h.Call("PrepareArmContact", people[1].Address);   // (these holds are given straight to the poser)
+    }
+
+    /// <summary>The hand turns faster than 180 degrees a second while the wrist hardly moves.</summary>
+    private static void Taps() {
+        Vector3 Point(string name) {
+            var p = model[0][Array.FindIndex(rig, b => b.Name == name)].Translation;
+            return new(p.X, p.Y, p.Z);
+        }
+        var wrist = new Vector3(.2f, .89f, .15f);
+        foreach(var local in new[] { true, false }) foreach(var speed in new[] { 60f, 200f }) {
+            Begin(false);
+            h.Setting("ShoulderHelp", 0f);
+            var hold = Hold(0, "Penis", ("Pat", true), ("Stroking", true), ("Weight", 1f), ("SurfaceWorld", World(wrist)),
+                ("OutwardWorld", Way(Vector3.UnitZ)), ("StrokeRunHere", !local), ("StrokeSpeed", speed), ("StrokeAmount", .5f));
+            var set = Array.CreateInstance(Headless.Kind("HandHold")!, 2);
+            set.SetValue(hold, 0);
+            var landed = false;
+            for(var frame = 0; frame < 60 && !landed; frame++) {
+                Rest();
+                Headless.Kind("Presence")!.GetMethod("Begin", Headless.Any)!.Invoke(null, ["test"]);
+                h.Call("BoneUpdate");
+                h["lastDt"] = h["lastDtReal"] = 1 / 60f;
+                var phase = frame * speed * Math.Tau / 3600;
+                Headless.Set(hold, "StrokePhase", phase);
+                landed = (bool)h.Call("PatLanded", (people[1].Address, people[0].Address, 0), phase)!;
+                h["inBoneUpdate"] = true;
+                h.Call("handPoser.ApplyHandSet", people[0].Address, set, local, new List<nint>(), false, false, false);
+                h["inBoneUpdate"] = false;
+            }
+            object?[] goal = [hold, wrist, Vector3.UnitZ, Vector3.UnitY, Point("j_ude_a_l"), 1f, null, null, null];
+            h.Call("PatHandPose", goal);
+            var (hand, middle) = (Point("j_te_l"), Point("j_naka_a_l"));
+            var miss = Vector3.Distance(Vector3.Lerp(hand, middle, .6f), (Vector3)goal[6]!);
+            var aim = Vector3.Dot(Vector3.Normalize(middle - hand), (Vector3)goal[8]!);
+            Check($"{(local ? "your" : "a pair's")} tap at {speed} a minute lands on the beat", landed && miss < .001f && aim > .9999f, (landed, miss, aim));
+        }
     }
 
     /// <summary>Across the body at shoulder height, one way round bends the wrist back on itself.</summary>
