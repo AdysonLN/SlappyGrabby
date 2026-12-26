@@ -1,6 +1,6 @@
 # Architecture after the refactor (stages 0 to 3)
 
-This describes `main` at **292983a**, `Scene` (5.17), rule 22 and what 0.1.1933 changed (5.18, the counts in section 8) at **0f41bd2**, actors' looks and animations (5.19) at **650cb0d**, what the review of stage 3 changed (5.16, 5.17) at **65404e9**, what everybody borrows (5.21) at **6467e85**, what props give off (5.22) at **77fbec7**, the face with a prop (5.23) at **4622569**, whose settings the state's writers take (5.24) at **daa4f13**, the layers at **add12c1**, grips on props (5.25) at **641d746**, where a skin is now (5.16) at **e826fbd**, the faces' tables (5.26) at **d5a4f2c**, sounds (5.15) at **27c249c7**, crouching (5.27) at **f3100855**, mouths and holes (5.28) at **0e3d9193**, a DPS's bend and the test toy (5.29) at **8486a6a4**, what lies under the mouse (5.30) at **23ac2dfc**, lining up and a DPS's speed (5.31) at **ef476dd0**, the arms (6) and what queues itself (5.14) at **62d079f4**, the toy remote's toys on bodies (5.32) at **d61f17b3**, leaning to a spot (5.33) at **5bbccbb1**, voices and a DPS's sounds (5.34) at **eb6fa20c**, stand-ins (5.8) at **c46ac8d8**, the IPC's gates (5.35) at **59338f06**, how a set of hands is posed (6) at **95944114**, your state going out (5.11) and the counts of section 8 at **8da7a3bb**, what follows the leashes in the frame (4, 5.8) at **1f45860e**, what props, leashes, toys and liquids are drawn with (5.36, 5.8) at **2a8c8d40**, an elbow dragged (5.37) at **ac2c6cd8**, handles on the screen and fingers in a shape (5.38) at **f56c7c47**, passing out (5.39) at **8d19a72a**, the camera (5.41) at **37ac9247**, the phone's camera, mouse and photo (5.42) at **7294fcf9**, faces as they are worn (5.43) at **b9c94910**, the signs' tables and words (5.44) at **cc47cb1e**, and the liquids that stay (5.45) at **7ec2c18c**. Where this text and the code differ, the code is right.
+This describes `main` at **292983a**, `Scene` (5.17), rule 22 and what 0.1.1933 changed (5.18, the counts in section 8) at **0f41bd2**, actors' looks and animations (5.19) at **650cb0d**, what the review of stage 3 changed (5.16, 5.17) at **65404e9**, what everybody borrows (5.21) at **6467e85**, what props give off (5.22) at **77fbec7**, the face with a prop (5.23) at **4622569**, whose settings the state's writers take (5.24) at **daa4f13**, the layers at **add12c1**, grips on props (5.25) at **641d746**, where a skin is now (5.16) at **e826fbd**, the faces' tables (5.26) at **d5a4f2c**, sounds (5.15) at **27c249c7**, crouching (5.27) at **f3100855**, mouths and holes (5.28) at **0e3d9193**, a DPS's bend and the test toy (5.29) at **8486a6a4**, what lies under the mouse (5.30) at **23ac2dfc**, lining up and a DPS's speed (5.31) at **ef476dd0**, the arms (6) and what queues itself (5.14) at **62d079f4**, the toy remote's toys on bodies (5.32) at **d61f17b3**, leaning to a spot (5.33) at **5bbccbb1**, voices and a DPS's sounds (5.34) at **eb6fa20c**, stand-ins (5.8) at **c46ac8d8**, the IPC's gates (5.35) at **59338f06**, how a set of hands is posed (6) at **95944114**, your state going out (5.11) and the counts of section 8 at **8da7a3bb**, what follows the leashes in the frame (4, 5.8) at **1f45860e**, what props, leashes, toys and liquids are drawn with (5.36, 5.8) at **2a8c8d40**, an elbow dragged (5.37) at **ac2c6cd8**, handles on the screen and fingers in a shape (5.38) at **f56c7c47**, passing out (5.39) at **8d19a72a**, the camera (5.41) at **37ac9247**, the phone's camera, mouse and photo (5.42) at **7294fcf9**, faces as they are worn (5.43) at **b9c94910**, the signs' tables and words (5.44) at **cc47cb1e**, the liquids that stay (5.45) at **c121d3ee**, and the hands' poser (6) with 5.46 to 5.53 at **b9b497af**. The counts of section 8 are those of 5.45: they weren't taken anew since. Where this text and the code differ, the code is right.
 
 Start with [README.md](README.md). Not repeated here: why ([decisions.md](decisions.md)), each fix ([fixes.md](fixes.md)), numbers ([performance.md](performance.md)), bringing a branch over and how to add things ([porting.md](porting.md)), the suites and game checks ([testing.md](testing.md)).
 
@@ -128,6 +128,12 @@ Work is done **in place**: a file becomes a class where it is, with the same fil
 | Write or read a sign's words for pairs | `SignText`, by name alone: see 5.44 | the text beside the feature |
 | Read or measure a bone that may be your hidden head's | `PovHidden`, `PovUnhidden` of `HiddenHead`, by name alone: see 5.41 | the bone as drawn |
 | Let an elbow or a forearm be dragged | an `ElbowPulls` of your own: `Take`, `Goes`, `Pulled`, `Kept`: see 5.37 | going by the elbow as it's drawn: that one is late |
+| Know which props there are, whose, in which hand | `props`: `All`, `Find`, `Held`, `Holder`: see 5.46 | a list of your own |
+| Hear that a prop was taken, let go of or is gone | `props.Taken`, `.Leaves`, `.Gone`, `.Cleared`, in `HearProps`: see 5.46 | a line of yours in `Props` |
+| Know how drunk or high somebody is | `tipsiness`: see 5.47 | - |
+| Know what somebody plays, and who is with them | `playing.TimelineNowOf`, `Playing.TimelineGroup`, `Playing.TimelinePartner`: see 5.48 | the timeline yourself |
+| Have a body jiggle, or flinch | `jiggles`: `Impact`, `JiggleSlap`, `Flinch`, `Buzz`: see 5.51 | the bones |
+| Have your own toys feel something | `ownToys`: `ToyDepthNote`, `ToyStrokeNote`, `ToyHitNote`: see 5.52 | the link |
 | Log | `Log.Trace(area, $"...")` for what is only told, `Log.Warning` for what didn't work, `Log.Act` and `Log.Event` for what every support log should have. People as `Who(...)`, `APair(...)`, `AnActor(...)`: see 5.13 | `Log.Information` every frame; a name, code, path or `ex.Message` as a text |
 
 ## 3. Plugin.cs taken apart
@@ -1016,7 +1022,6 @@ Suite `tests/ToysOnBodies`. Commits `e593cd47` (the test, before), `6a5583ba`, `
 | `ToysOnBodies` | `RemoteToyProps.cs` | Each frame, the vibrator, the plug, the ring and the clamps put on whoever has them on, an own item shaken, the hum, and how a body takes it: quivering, trembling, moans, the face |
 | `ToyPlaces` | `RemoteToyProps.cs` | What it is told of bodies: the way into a spot and whether a DPS has it, the shaft, the nipples |
 | `ToyStands` | `RemoteToyProps.cs` | What it is told of stand-ins: which there is, asking for one, showing it |
-| `ToyFeelings` | `RemoteToyProps.cs` | What it tells of a body: jiggle, flinch, moan, face |
 | `RemoteToyModels`, static | `RemoteToyModels.cs` | The four kinds' numbers, slots, models and looks, and a stand-in's bones put in place. By name alone |
 
 - **What buzzes stays in `RemoteToy.cs`**: the asking, the wire, the patterns, the window. The frame hands over `ToysBuzzing`, which is empty while the plugin is off, and who has a wand on them.
@@ -1244,7 +1249,7 @@ Suite `tests/Signs`, and `tests/Contracts` for the text. Commits `722efae4` (mov
 
 ### 5.45 The liquids that stay
 
-Suite `tests/Fluids` (`CleanCases.cs`, `KeptDrawCases.cs`, `StoreCases.cs`, `HeadCases.cs`). Commits `1b0a507d`, `34bc47e0` (the tests, before), `463292e1`, `7e9f6bc8`, `a7bcba90` and `ae9959e6` (moves), `66beee73` to `7ec2c18c`. Not tried in the game.
+Suite `tests/Fluids` (`CleanCases.cs`, `KeptDrawCases.cs`, `StoreCases.cs`, `HeadCases.cs`). Commits `cc192399`, `836295d6` (the tests, before), `01de2585`, `3cf451b5`, `0c7e0dc7` and `c0f85a89` (moves), `4324701b` to `c121d3ee`. Not tried in the game.
 
 | Class | File | What |
 |---|---|---|
@@ -1272,6 +1277,97 @@ Suite `tests/Fluids` (`CleanCases.cs`, `KeptDrawCases.cs`, `StoreCases.cs`, `Hea
 - **Your hidden head.** `SkinNow` takes the bones of a head hidden in first person as posed, without what Customize+ did to them. The first measure after is taken as it is, not eased, and `Body.DeltaFrame` says how old a measure is. This holds for all that asks where your skin is, hands included.
 - **Still `Plugin`'s:** what goes to pairs and comes from them (`CumKeepSync.cs`), which has the pieces through `keptFluid.Store`, and is called through five functions in `KeptFluid.Needs` (planned: 6.2h). What flies, strands, shut eyes (planned: 6.2e). Flood, drips, string and rope (planned: 6.2g). Their clean-up methods go with them.
 
+### 5.46 Props: which there are, and a frame of them
+
+Suites `tests/Props` (against `props.txt`), `tests/PropTake`, `tests/Tumble`. Commits `c19fe19d` (the tests, before), `f4815b2a` and `708e25a7` (moves), `abfc42c2`. Not tried in the game.
+
+| Class | File | What |
+|---|---|---|
+| `Props` (`props`) | `RpProps.cs` | Which props there are, whose, in which hand, and what becomes of them: taken, let go of, gone, cleared, left out for a while after an error. `All`, `Find`, `Held`, `Holder`, `Scene` |
+| `PropsFrame` (`propsFrame`) | `PropsFrame.cs` | The order of a frame, the UI's and the bone update's. It decides nothing: each line calls whoever does |
+| `PropsDrawn` | `PropsDrawn.cs` | Each prop put where it is: in the hand, or where it was put down |
+| `PropBones`, `PropSlots` | their own | A prop's model bone by bone; whose model has which number |
+| `PropsKept` | `PropsKept.cs` | Yours, from one zone to the next |
+| `PropRoom`, `PropSight`, `PropCalm` | `RpRoom.cs`, `RpUnseen.cs`, `RpCalm.cs` | Whose have a model, whose nobody sees, what lies still |
+
+- **Whoever keeps something by a prop or by its holder hears of it:** `Taken`, `Leaves`, `Gone`, `Clearing`, `Cleared`, `Failed`, `Forgot`. `Props` writes to nobody. Who hears what is in `HearProps` (`PropsMade.cs`).
+- **Still `Plugin`'s:** `PropsMade.cs`, where it is put together; `PropHands.cs`, the arms that hold a prop, a cup to somebody's lips among them (planned: 6.4i); `PropDoings.cs`, what waits its turn (planned: 6.4j). `Props.Scene` is handed out as it is: its callers ask it some forty different things.
+
+### 5.47 Drunk, leaning, standing
+
+Suite `tests/Swaying` (against `stance.txt` and `swaying.txt`). Commits `5fcd90c3` (the tests, before), `d55f2ca8` (a move), `e422aed1`, `2f5bb757`, `fb7f5e16`. Not tried in the game.
+
+| Class | File | What |
+|---|---|---|
+| `Tipsiness` (`tipsiness`) | `RpDrunk.cs` | How drunk, high and full of coffee everyone is; the word `rpt`; the lids |
+| `TipsyScreen` | `RpMood.cs` | Your own screen for it |
+| `StandingBody` (`standing`) | `RpTipsyBody.cs`, `SurfaceBody.cs` | A body that sways, leans on something, or both; the words of a lean. `Reaches`, `ToGo` for the arms |
+| `LeanMath`, static | `LeanMath.cs` | What a lean is worked out from: numbers only, by name alone |
+| `Jittery`, static | `RpJittery.cs` | The heel and the shaking after too much coffee |
+
+- A body is posed part by part, in this order: its bones, back as the game has them, the sway, the feet, the back, each leg. Bones that aren't posed (sat, on the phone, in a DPS: hips and legs) aren't put back either.
+- Whoever isn't told of in a frame sobers up. In GPose nobody is told of, so there nobody does.
+
+### 5.48 Playing: what somebody plays, and who plays it with them
+
+Suites `tests/OwnClimax`, `tests/AnimPace`. Commits `a7324cff` (the test, before), `4e166d38`, `2d8bf8a5` (a move).
+
+`Playing` (`playing`, `Playing.cs`) tells whose animation the timeline shows (`TimelineWho`), what they play with the file Penumbra has for it (`TimelineNowOf`, kept for 2 s), who is held together with them (`TimelineGroup`) and who they are paired with (`TimelinePartner`: your copy if it is out, else whoever is in a DPS with them). All but `TimelineNowOf` are static and get the scene, the copy and the watched lead from whoever asks.
+
+- `DpsSpeeds.ChainOf(scene, who, withSelf)` is the whole chain of a DPS. The speed and the line-up ask `SequencedActors()` which actors the sequence has.
+- `TimelineBase` is in `DrawnNow`. Playing, pausing and the sequence itself are still `Plugin`'s. There is also a method called `Playing` in `LeadWalk.cs`; it has nothing to do with this.
+
+### 5.49 Names: who somebody is in the two logs
+
+Suites `tests/Contracts` (`LogNames.cs`), `tests/SupportLog`. Commits `d04a7afd` (the test, before), `fd1888f1`, `b14b4f69`. `Names` (`names`) has `Who`, `AsOf`, `APair` and `AnActor`; the last two are static. It gets four questions: an actor's name, the pair of a copy, and the number an actor or a pair has in the support log. `source/Forward/Names.cs` keeps `Who` and `AsOf` as methods of `Plugin` for those who still call them there (planned to go: 7.4b).
+
+### 5.50 HonorificTitle: your stats as a title
+
+Suite `tests/Statuses`, `tests/StopAll` for the end. Commits `8289e141` (the tests, before), `bafece98` to `b5e73e40`. Not tried in the game.
+
+- `HonorificTitle` (`honorificTitle`) has the texts, colours and whose turn it is, and sends and takes back the title. Its editor is in `HonorificPage.cs`, still a part of the window `OptionsWindow` (planned: 7.3m).
+- **It hears of Honorific starting from `PluginStarts`,** as others do of Penumbra. The row `honorific listener` is gone; `honorific title` ends it for all three reasons.
+- **A send that fails is tried again** after 5 s, then ever later (`Retry`), logged once for a run of failures.
+- **Your own title is given back only while what is shown is ours to the last bit:** words, place, colours, gradient. Honorific doesn't say whose a title is. Another plugin's that is exactly the same can't be told from ours, and one we wrote over can't be brought back: Honorific goes back to the title set up in it.
+
+### 5.51 Jiggles, Reactions, Bellies
+
+Suites `tests/ToysOnBodies` (against `numbers.txt`), `tests/Skeleton`, `tests/Contracts`. Commits `80f720a6` (the tests, before), `54b9eb23`, `028b427c`, `49de296d`. Not tried in the game.
+
+| Class | File | What |
+|---|---|---|
+| `Jiggles` (`jiggles`) | `Jiggle.cs`, `BellyBone.cs` | What swings after a thrust, a slap, a buzz; the belly's bone |
+| `Reactions` | `React.cs` | The hips and the upper body taking a thrust |
+| `Bellies` (`bellies`) | `BellyFill.cs` | How full you are, and a pair |
+| `JiggleSync` (`jiggleSync`) | `Jiggle.cs` | What pairs send of all that, as text and back |
+
+- They are told: `Impact`, `JiggleSlap`, `Flinch`, `Buzz`. What the frame knows (who is carried, in a DPS, has a toy on) comes as arguments. `ToyFeelings` is gone: toys on bodies and the DPS's bend tell `Jiggles` directly (`ShaftNotes` in `DpsBend.cs`).
+- The writers still take the settings they write (5.24), and write into the one text that is put together: `jiggleSync.JiggleState(text, ...)`, `JiggleSync.ReactState(text, ...)`.
+- `Skeletons` counts what the jiggle finds on a bone and what it misses; `TakeJiggleCounts` gives both and starts anew.
+
+### 5.52 OwnToys: the toys that buzz with you
+
+Suite `tests/ToyStrokes`. Commits `a1a2405e` (the tests, before), `d9e257e6`, `63209e82`, `f3c109a0` (a move), `211172cb`. Not tried in the game, nor with a device.
+
+- `OwnToys` (`ownToys`, `Toys.cs`) has the link to Intiface and the mixer, both private. `ToySettings` in the same file draws its page. The frame hands in one `ToyInput`: the stop key, the remote, the wand. It is told by `ToyDepthNote`, `ToyStrokeNote`, `ToyHitNote`, so it is made before `Jiggles`.
+- **The stop key** asks the keyboard itself: it works with the other keys off and with the plugin off. While you type it counts only with Ctrl or Alt, or as a key that types nothing (`StopsWhileTyping` in `KeyCombos.cs`).
+- The server's address is in no log.
+
+### 5.53 Recorders, watches, the test copy
+
+For developers, but for the watches, which go with logging on. Suites `tests/Skeleton`, `tests/StopAll`, `tests/FrameSteps`. Commits `fbce4257` to `11daf220`. Not tried in the game.
+
+| Class | What |
+|---|---|
+| `EmoteRecorder`, `FaceRecorder`, `PoseRecorder`, `ExpressionCapture` | What you or your target play, written to a file |
+| `SkeletonFinder`, static | The game's skeletons by their bones |
+| `SnapWatch`, `JitterWatch`, `HeadWatch` | Jumps, shaking fingers, a shaking head: told in the log |
+| `FloorDebug` | The floor under you, drawn |
+| `TestCopy` (`copyForTests`) | The copy of you to try things on. `Is(who)`, `Address` |
+
+- Each has its state to itself and asks for your character when it needs it. Off, they read no pose.
+- `HeadWatch` gets what the mouth is doing as four questions (`HeadWatch.Oral`). The kiss still tells it through `HeadTrace` in `Frame.cs` (planned to go: 6.6f).
+
 ## 6. The arms now
 
 Every arm is worked out by the submodule `Ape`. All that calls it is the class `Arms` (`arms` in `Plugin`, commits `24ea580c` to `c6d273a9`), in `ArmHold.cs`, `ArmTold.cs`, `ArmMeet.cs`, `ArmLife.cs`, `ArmCores.cs`, `ArmPoses.cs`, `ArmPreview.cs`, `HandGrasp.cs`, `PosedArm.cs` and `StickArm.cs`. Not tried in the game. There are two ways:
@@ -1287,14 +1383,14 @@ Every arm is worked out by the submodule `Ape`. All that calls it is the class `
 - **What `Arms` is handed:** `SkinNow`, and `ArmNeeds`, five questions about somebody: `Free` (nothing else poses that arm), `MayLean`, `Kissing`, `Holding`, `Riding`. It knows no `Plugin`. The answers are in `ArmAnswers.cs`, a part of `Plugin`, with whose bodies are to be got ready (`UpdateArmBody`) and which hold may go by its grasp (`GraspFor`). Something new that poses an arm is added to `ArmFree` there. Planned: steps 4.4 to 4.6 take that file apart.
 - **Its state is private.** What an arm keeps from frame to frame is told, not set: `PutArm.Afresh()`, `Reset()`, `ArmRise.To(at)`, `ToldArm.On(cloud, vertex)`, `arms.ArmLegsTook()`, `UseMoreArmExamples(on)`.
 - `ArmBody`, what is prepared of a body for APE, goes by its `Rig`: another skeleton at the same address gets one of its own (`e5a2e855`).
-- **Still in `Plugin`:** `PlaceArm` by the fingers' and the palm's way, and `PalmNormal`, for the setting `FlipPalm` (`Hands.cs`; planned: 4.4). `metDrag`, a drag that met an arm (`Interaction.cs`; planned: 4.6). `Arms` names `HandHold`, which is of a higher layer (planned: 4.5).
+- **Still in `Plugin`:** `PlaceArm` by the fingers' and the palm's way, and `PalmNormal`, for the setting `FlipPalm` (`Hands.cs`). `metDrag`, a drag that met an arm (`Interaction.cs`; planned: 4.6). `Arms` names `HandHold`, which is of a higher layer (planned: 4.5).
 - In `ApplyHandSet` and its parts `hands` is the set being posed, which hides the field of that name. Code there that means your own hands says `this.hands`. The hover's preview was handed the ghost's by that for a while (`c6d273a9`); no suite sees it.
 
 What a placed arm doesn't do, and why there is only this one: [decisions.md, 2.1](decisions.md#21-apes-arm-is-the-only-one). The numbers: [performance.md, section 1](performance.md#1-the-arm).
 
 ### How a set of hands is posed
 
-`ApplyHandSet` (`Hands.cs`) had some 1330 lines. Since `8fbc1970` to `95944114` it calls its parts, one after another, still all in `Plugin`. No sum and no order was changed. Not tried in the game.
+`ApplyHandSet` had some 1330 lines in `Hands.cs`. Since `8fbc1970` to `95944114` it calls its parts, one after another; they are `HandPoser`'s now (below). No sum and no order was changed. Not tried in the game.
 
 | Part | What | It answers false |
 |---|---|---|
@@ -1310,9 +1406,8 @@ What a placed arm doesn't do, and why there is only this one: [decisions.md, 2.1
 
 - **False means: nothing more to do for this hand this frame.**
 - **`AimPalm` has a method for each kind of hold:** `AimAtShaft`, `AimAtLoosePart` (ear, tail, hair), `AimToFinger`, `AimAtPart` (breasts, butt), `AimAtHand`, then on measured skin `AimRoundShaft` or `AimOnSkin` (with `LandOnSkin`, `AnchoredNow` and `TouchAim`). A head and your own body are skin holds like any other.
-- **What one part finds out for a later one is in `HandSolve`, what goes for both hands in its `Set`, a `HandSet`** (`HandSolve.cs`). There is one pair of them for all real hands, `handSolves`, because a set is through before the next begins, and one for the ghost, `ghostSolves`. A new field goes into `HandSolve.Empty` as well; the suite `HandSet` finds one that is forgotten.
+- **What one part finds out for a later one is in `HandSolve`, what goes for both hands in its `Set`, a `HandSet`** (`HandSolve.cs`). Each `HandPoser` has one pair of them, because a set is through before the next begins. A new field goes into `HandSolve.Empty` as well; the suite `HandSet` finds one that is forgotten.
 - A part reads what doesn't change under its old name at its top (`actor`, `hold`, `pose`). Something set for a later part goes into `solve` or `set`, not into such a local.
-- Planned: 4.4 (`HandPoser`, a class, with the two pairs in it).
 
 **What a hand closes onto** (step 4.3; `6f0d68aa` to `f862c1ba`; suite `HandSet`; not tried in the game). It was in fields of `Plugin` that one part filled and the next read, for whichever hand came by.
 
@@ -1323,6 +1418,20 @@ What a placed arm doesn't do, and why there is only this one: [decisions.md, 2.1
 
 - **A `Contact` is the one thing in a `HandSolve` that isn't emptied.** `Begin(hold)` before each hand: it touches nothing yet, but the same hold as last time still knows its skin's last points, for a frame in which the skin can't be read. Another hold finds nothing. The real hands share two, left and right: with several people's hands in a frame, the last points are kept for none of them, and the fingers ease open in such a frame.
 - **`WrapFingers(solve)` is told whose hand it is** and sees for itself whether there is anything to close onto. `GripFingersPose` and `PoseFingers` take the hand as their last argument. Without it they only make the shape: a leash's fist, a phone, a toy, a fight. Nothing has to be cleared before them any more.
+
+**Who poses them** (step 4.4; `8f423e75` to `c87e1a19`; suites `HandSet`, `Grips`; not tried in the game).
+
+| Class | File | What |
+|---|---|---|
+| `HandPoser` | `HandPoser.cs`, `HandPoserAim.cs`, `HandPoserFingers.cs`, `HandPoserTorso.cs` | One character's hands on what they hold. What is eased from frame to frame is its own |
+| `PlacedHands` (`placedHands`) | `HandPlaceArm.cs`, `HandPlace.cs` | A hand moved by its handle |
+| `GripTables`, `TailFits`, `GhostSkins`, static | `GripTableData.cs`, `TailFit.cs`, `HandPreviewMesh.cs` | The grips' tables, a held tail's fit, the ghost's mesh |
+| `PoseView` | `PoseView.cs` | The pose to read and write: the game's, or a copy. A copy may say where its owner is taken to stand (`Stance`) |
+
+- **There are two `HandPoser`s:** one for the hands you see, one for the ghost of the hand under the mouse. The ghost's has a `SkinNow` of its own too and only glances at a measured body, so nothing it reads or eases reaches the real hands, and nothing is put back after it.
+- **The game's own calls never get a copy:** `PoseView.Live` throws for one. They would go by the rest of the live pose.
+- A copy has no hidden head: its bones are taken as they are in it.
+- `HandPoser` and `PlacedHands` still ask `Plugin` for a lot, as `old.` (holds, anchors, slaps; planned: 4.5 to 4.7).
 
 ## 7. Rules for new code
 
@@ -1398,7 +1507,7 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 - Not seen: functions handed over in another way than a constructor's arguments, by a property or a method, and types that only pass through a `var`.
 
 - `source/Forward/` has one file, `PropModels.cs` (5.36). `old.` counts classes that still reach back into `Plugin`: none does.
-- If a number falls, lower the limit with `-- lower`. To raise one, use a commit of its own that says why. The last ones: `0015eae`, both fields by one, for the field that holds `CharacterStatus`; `19ae5eb`, partial files by one, for `Doings.cs`, so that what the support log reads of the plugin's state is in one place; `2368a8f`, for all that came with 0.1.1933, which the planned stages take down again; `77fbec7`, static members by seven, which were used before too but only count since `DrinkColour` and `PropEffects` aren't parts of `Plugin`. Steps 4.6, 6.3f, 6.4p, 6.4u and 7.3d take those down; `4622569`, static members by 15 more for the same reason, with the face with a prop. Steps 6.5b, 6.5k, 6.6f and 7.3d take those down; `641d746`, static members by ten, with the grips. Steps 4.4, 6.4l, 6.4n, 6.4o and 6.4u take those down; `e826fbd`, classes that name a higher layer by two, which `SkinNow` did before too, as a part of `Plugin`. Step 4.7 takes those down; `d5a4f2c`, static members by five, fields that aren't private by 34, those another class uses by 30 and circles by one, all but one of the static members `FaceMotion`'s, which had them as a part of `Plugin` too. Steps 6.5h and 6.5p take those down; `27c249c7`, classes that name a higher layer by two and static members by five, with the sounds, which used them before too. Steps 7.3a, 7.3b and 7.4b take those down; `0e3d9193`, static members by 19, classes that name a higher layer by three and functions handed to a constructor by three, with mouths and holes, which used all that before too. Steps 6.5c, 6.5j, 6.5l, 6.6f, 7.1b and those of the hands take those down; `8486a6a4`, functions handed to a constructor by seven, with a DPS's spots, bend and test toy, which ask parts of `Plugin`. Steps 6.3f and 6.5l to 6.5n take those down; `23ac2dfc`, static members by one, `ModelPose`, which `SurfaceLook` used before too, as a part of `Plugin`. It has gone since (`4432efd3`); `ef476dd0`, static members by one: `SelfActor` in two classes and `DpsNames` in one are seen now, two others are gone. Step 6.5n takes `DpsNames` down; `213aed5d`, static members by six: the arms ask `LalaOnly` and `LalaGuard`, as they did as a part of `Plugin`. Step 4.7 takes those down; `d61f17b3`, static members by 19, with the toy remote's toys, which used them before too. Eleven placed a stand-in and have gone since `51afb0be`, five go with 6.5l, two with 6.5d; for the last, where somebody stands, no step is named yet; `6ed38e04`, classes that name a higher layer by two: `Voices` and `Plaps` read what a pair sent from `RemotePlayer`, as they did as a part of `Plugin`. Steps 5.3 and 7.1b take those down; `8fbc1970`, `Plugin`'s fields by one, `handSolves`. Step 4.4 takes it along; `0ef0a725`, partial files in `source/Forward` by one, which goes with step 6.4q, and functions handed to a constructor by four, three of them left: the leash's files for `LooseLooks`. Step 6.3f takes those down; `f56c7c47`, fields used in other files by one, `handleScreen`, which every handle asks. Steps 4.6 and 6.8e, and those that take the other handles out of `Plugin`, take it down; `62e26a9d`, static members by nine and classes that name a higher layer by two, with passing out, which used the fight's keys and floor poses, the speech bubbles and the zoom before too. Those go once these are classes; `34061aaa`, static members by one, `SelfActor`, and classes that name a higher layer by two: `FluidLooks` and `CumGroup` read what a pair sent from `RemotePlayer`, as they did as parts of `Plugin`. Steps 6.9a and 5.3 take those down; `c0d45be0`, one more of those, `PhoneCaption`, which paints with `SharpFonts` as it did as a part of `Plugin`. Step 7.3a takes it down; `bb46ec44`, static members by six and classes that name a higher layer by two, with the faces, which used them before too: `SelfActor`, a bone in a .pose file's words, whether a bone is still as written, and `RemotePlayer`. Steps 6.9a and 5.3 take most of those down; `5d66859f`, static members by eleven and classes that name a higher layer by three, with the liquids that stay, which used them before too: `SkinAround`, who you are, whether somebody is a Lalafell, and `RemotePlayer`; and fields that aren't private, and those another class uses, by one each: `keptFluid` and `puddles`, which the windows ask. Steps 6.2e, 6.9a, 5.3 and 7.3 take those down.
+- If a number falls, lower the limit with `-- lower`. To raise one, use a commit of its own that says why. The last ones: `0015eae`, both fields by one, for the field that holds `CharacterStatus`; `19ae5eb`, partial files by one, for `Doings.cs`, so that what the support log reads of the plugin's state is in one place; `2368a8f`, for all that came with 0.1.1933, which the planned stages take down again; `77fbec7`, static members by seven, which were used before too but only count since `DrinkColour` and `PropEffects` aren't parts of `Plugin`. Steps 4.6, 6.3f, 6.4p, 6.4u and 7.3d take those down; `4622569`, static members by 15 more for the same reason, with the face with a prop. Steps 6.5b, 6.5k, 6.6f and 7.3d take those down; `641d746`, static members by ten, with the grips. Steps 4.4, 6.4l, 6.4n, 6.4o and 6.4u take those down; `e826fbd`, classes that name a higher layer by two, which `SkinNow` did before too, as a part of `Plugin`. Step 4.7 takes those down; `d5a4f2c`, static members by five, fields that aren't private by 34, those another class uses by 30 and circles by one, all but one of the static members `FaceMotion`'s, which had them as a part of `Plugin` too. Steps 6.5h and 6.5p take those down; `27c249c7`, classes that name a higher layer by two and static members by five, with the sounds, which used them before too. Steps 7.3a, 7.3b and 7.4b take those down; `0e3d9193`, static members by 19, classes that name a higher layer by three and functions handed to a constructor by three, with mouths and holes, which used all that before too. Steps 6.5c, 6.5j, 6.5l, 6.6f, 7.1b and those of the hands take those down; `8486a6a4`, functions handed to a constructor by seven, with a DPS's spots, bend and test toy, which ask parts of `Plugin`. Steps 6.3f and 6.5l to 6.5n take those down; `23ac2dfc`, static members by one, `ModelPose`, which `SurfaceLook` used before too, as a part of `Plugin`. It has gone since (`4432efd3`); `ef476dd0`, static members by one: `SelfActor` in two classes and `DpsNames` in one are seen now, two others are gone. Step 6.5n takes `DpsNames` down; `213aed5d`, static members by six: the arms ask `LalaOnly` and `LalaGuard`, as they did as a part of `Plugin`. Step 4.7 takes those down; `d61f17b3`, static members by 19, with the toy remote's toys, which used them before too. Eleven placed a stand-in and have gone since `51afb0be`, five go with 6.5l, two with 6.5d; for the last, where somebody stands, no step is named yet; `6ed38e04`, classes that name a higher layer by two: `Voices` and `Plaps` read what a pair sent from `RemotePlayer`, as they did as a part of `Plugin`. Steps 5.3 and 7.1b take those down; `8fbc1970`, `Plugin`'s fields by one, `handSolves`. Step 4.4 takes it along; `0ef0a725`, partial files in `source/Forward` by one, which goes with step 6.4q, and functions handed to a constructor by four, three of them left: the leash's files for `LooseLooks`. Step 6.3f takes those down; `f56c7c47`, fields used in other files by one, `handleScreen`, which every handle asks. Steps 4.6 and 6.8e, and those that take the other handles out of `Plugin`, take it down; `62e26a9d`, static members by nine and classes that name a higher layer by two, with passing out, which used the fight's keys and floor poses, the speech bubbles and the zoom before too. Those go once these are classes; `34061aaa`, static members by one, `SelfActor`, and classes that name a higher layer by two: `FluidLooks` and `CumGroup` read what a pair sent from `RemotePlayer`, as they did as parts of `Plugin`. Steps 6.9a and 5.3 take those down; `c0d45be0`, one more of those, `PhoneCaption`, which paints with `SharpFonts` as it did as a part of `Plugin`. Step 7.3a takes it down; `bb46ec44`, static members by six and classes that name a higher layer by two, with the faces, which used them before too: `SelfActor`, a bone in a .pose file's words, whether a bone is still as written, and `RemotePlayer`. Steps 6.9a and 5.3 take most of those down; `54beeacb`, static members by eleven and classes that name a higher layer by three, with the liquids that stay, which used them before too: `SkinAround`, who you are, whether somebody is a Lalafell, and `RemotePlayer`; and fields that aren't private, and those another class uses, by one each: `keptFluid` and `puddles`, which the windows ask. Steps 6.2e, 6.9a, 5.3 and 7.3 take those down.
 - `add12c1` brought the layers and the numbers from `Uses of Plugin by the classes that stand in it` on; they began at what there was then. So nothing says how they were before.
 - Other modes: `-- report`, `-- keyed` (fields keyed by address), `-- moved [<commit> | <a> <b>]` (did a move change anything: exit code 0 no, 1 yes and shown, 2 not comparable).
 - **Static members of `Plugin` used outside it** are counted each time one is named, by the name alone too (`Globals.cs` lets every file do that): `SelfActor()`, a const. Types nested in `Plugin` aren't, nor are Dalamud's services, `Log`, `LoggingOn`, `Say` and `ChatQuiet`: nearly every class uses those until they have classes of their own. A class with 0 uses of `old.` can still hang on the plugin this way.
@@ -1634,8 +1743,17 @@ Whole files, what was in `Plugin.cs`, and methods that are gone: [porting.md](po
 | `CumShotSlots`, `CumStrandSlots`, `KeptSlots`, `FloodStreamSlots`, `FloodPoolSlot`, `StringDripSlot`, `PullRopeSlot`, `OtherLiveSlots`, `DripSlot`, `SquirtSlot`, `MilkSlot`, `DroolSlot` | `FluidSlots`: `Shots` (the strands' too), `Kept`, `FloodStreams`, `FloodPool`, `StringDrip`, `PullRope`, `OthersShots`, `Drip`, `Squirt`, `Milk`, `Drool` (`abaf6d7d`) |
 | `RemoteToy.cs`: `remotePhoneAt` | `RemotePhoneAt()`, asked when it is drawn (`6a5583ba`) |
 | `CharacterSigns.cs`: `GestureNames`, `GestureShape`, `GestureTarget`, `PairedSign`, `DevOnlySign`, `SignIcon`, `SignElbowPole`; `SocialSigns.cs`: `AccentShape`, `SocialTarget`, `AtFace`, `GestureLook`; `HandSigns.cs`: `SignKeys`, `SignLabels`, `SignDefault`, the phone's shapes; `SignEditDefaults.cs`; `SignFaces.cs`: `SignFaceLayers` | `SignTables` (`722efae4`): 5.44. `MySignEdit` is in `SignEdit.cs` |
-| `CumKeep.cs`: `keptGroups`, `keptOrder`, `keptOwnerAt`, `keptOwnersWanted`, `keptSlotSince`, `foreignShooters`, `keptOnMe`, `keptCleanActorsAsked`; `ClimaxHeart.cs`: `cleanAsked` | Inside `KeptFluid`, `KeptStore`, `KeptOwners` and `KeptDrawing` (`463292e1` to `66beee73`): 5.45 |
-| `DripPuddle.cs`: `dripPools`; `FluidSync.cs`: `puddlesLaid`, `puddleState`, `SyncPuddles`, `RemotePoolKey` | Inside `Puddles`, `puddles` (`a7bcba90`): 5.45 |
+| `CumKeep.cs`: `keptGroups`, `keptOrder`, `keptOwnerAt`, `keptOwnersWanted`, `keptSlotSince`, `foreignShooters`, `keptOnMe`, `keptCleanActorsAsked`; `ClimaxHeart.cs`: `cleanAsked` | Inside `KeptFluid`, `KeptStore`, `KeptOwners` and `KeptDrawing` (`01de2585` to `4324701b`): 5.45 |
+| `DripPuddle.cs`: `dripPools`; `FluidSync.cs`: `puddlesLaid`, `puddleState`, `SyncPuddles`, `RemotePoolKey` | Inside `Puddles`, `puddles` (`0c7e0dc7`): 5.45 |
+| `HandPoser` and its files: `ApplyHandSet` and its parts, `handSolves`, `ghostSolves`; `SkinNow.Keep`, `PutBack` | `HandPoser` (`e91ad854`, `839fd52a`): 6. The last two are gone (`c87e1a19`) |
+| `RpDrunk.cs`: `tipsies`, `tipsy`; `RpCaffeine.cs`: `caffeine`; `RpTipsyBody.cs`, `SurfaceBody.cs` | Inside `Tipsiness`, `TipsyScreen`, `StandingBody`; the numbers in `LeanMath` (`d55f2ca8`, `e422aed1`): 5.47 |
+| `RpProps.cs`: `rpItems`; `RpClear` | Inside `Props`: `props.All`, `props.Clear` (`708e25a7`): 5.46 |
+| `TimelineRec.cs`: `TimelineWho`, `TimelineNowOf`, `TimelineGroup`, `TimelinePartner` | `Playing` (`2d8bf8a5`): 5.48 |
+| `Doings.cs`: `Who`, `AsOf`, `APair`, `AnActor` | `Names` (`b14b4f69`): 5.49 |
+| `HonorificTitle.cs`: `titleFailed`, `HonorificStop`; the row `honorific listener` | Inside `HonorificTitle`, with a `Retry`; `Stop(why)`; `PluginStarts` listens (`dd7cfa85` to `b5e73e40`): 5.50 |
+| `Jiggle.cs`, `React.cs`, `BellyFill.cs`, `BellyBone.cs`: their fields; `ToyFeelings` | Inside `Jiggles`, `Reactions`, `Bellies`, `JiggleSync` (`028b427c`, `49de296d`): 5.51 |
+| `Toys.cs`: `toyLink` and the rest; `Plugin.DefaultToysUrl` | Inside `OwnToys`; `Settings.DefaultToysUrl` (`f3c109a0`): 5.52 |
+| `EmoteRecord.cs`, `FaceRecord.cs`, `SnapWatch.cs`, `JitterWatch.cs`, `HeadWatch.cs`, `FloorDebug.cs`, `TestClone.cs`: their fields | Inside the classes of 5.53 (`472fefe4`, `2ed35907`) |
 | `CharacterSignState`, `ReadCharacterSign`, `ReadPoint`, `SignEditRead`, `SignEditClamp`, `SignEditKept` | `SignText` (`722efae4`) |
 | `Ipc.cs`: `ipcVersion`, `ipcIsEnabled`, `ipcDpsIsOn` and the other gates; `IpcGpose.cs`: `ipcGposeOff` | Inside `IpcGates`, `ipcGates` (`59338f06`): 5.35 |
 | `IpcFields.cs`: `IpcField<T>`, `IpcSchema`, `IpcValues`, `IpcRead` and the rest that needs no feature | The static class `IpcFields`, in the same file (`1d6ea4a4`) |

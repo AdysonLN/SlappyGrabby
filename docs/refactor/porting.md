@@ -2,7 +2,7 @@
 
 For a contributor, or their agent, who has a branch or a habit from before the refactor.
 
-Describes `main` at `292983a`, what belongs to `Scene` at `68e74d5`, what 0.1.1933 changed at `0f41bd2`, actors' looks and animations at `650cb0d`, those held in place at `08af8d6`, what everybody borrows at `6467e85`, what props give off at `77fbec7`, the face with a prop at `4622569`, grips on props at `641d746`, where a skin is now at `e826fbd`, the faces' tables at `d5a4f2c`, what sounds are heard at `27c249c7`, crouching at `f3100855`, mouths and holes at `0e3d9193`, a DPS's bend and the test toy at `8486a6a4`, what lies under the mouse at `23ac2dfc`, lining up and a DPS's speed at `ef476dd0`, the toy remote's toys on bodies at `d61f17b3`, leaning to a spot at `5bbccbb1`, voices and a DPS's sounds at `eb6fa20c`, stand-ins at `c46ac8d8`, the IPC's gates at `59338f06`, how a set of hands is posed at `95944114`, what pairs are told of you at `8da7a3bb`, the steps after the leashes' at `1f45860e`, what props and leashes are drawn with at `2a8c8d40`, an elbow dragged at `ac2c6cd8`, handles on the screen and fingers in a shape at `f56c7c47`, passing out at `8d19a72a`, the camera at `37ac9247`, the phone's camera, mouse and photo at `7294fcf9`, faces as they are worn at `b9c94910`, the signs' tables and words at `cc47cb1e`, and the liquids that stay at `7ec2c18c`. Where this page and the code differ, the code is right.
+Describes `main` at `292983a`, what belongs to `Scene` at `68e74d5`, what 0.1.1933 changed at `0f41bd2`, actors' looks and animations at `650cb0d`, those held in place at `08af8d6`, what everybody borrows at `6467e85`, what props give off at `77fbec7`, the face with a prop at `4622569`, grips on props at `641d746`, where a skin is now at `e826fbd`, the faces' tables at `d5a4f2c`, what sounds are heard at `27c249c7`, crouching at `f3100855`, mouths and holes at `0e3d9193`, a DPS's bend and the test toy at `8486a6a4`, what lies under the mouse at `23ac2dfc`, lining up and a DPS's speed at `ef476dd0`, the toy remote's toys on bodies at `d61f17b3`, leaning to a spot at `5bbccbb1`, voices and a DPS's sounds at `eb6fa20c`, stand-ins at `c46ac8d8`, the IPC's gates at `59338f06`, how a set of hands is posed at `95944114`, what pairs are told of you at `8da7a3bb`, the steps after the leashes' at `1f45860e`, what props and leashes are drawn with at `2a8c8d40`, an elbow dragged at `ac2c6cd8`, handles on the screen and fingers in a shape at `f56c7c47`, passing out at `8d19a72a`, the camera at `37ac9247`, the phone's camera, mouse and photo at `7294fcf9`, faces as they are worn at `b9c94910`, the signs' tables and words at `cc47cb1e`, the liquids that stay at `c121d3ee`, and the hands' poser, props, drink and leaning, what somebody plays, the logs' names, the Honorific title, the jiggle, your own toys and the recorders at `b9b497af`. Where this page and the code differ, the code is right.
 
 Start with [README.md](README.md). The rules for new code: [architecture.md, section 7](architecture.md#7-rules-for-new-code). The members and caches that were replaced: [architecture.md, section 12](architecture.md#12-where-did-x-go).
 
@@ -254,10 +254,10 @@ By name, for the refactor's own commits. If a name isn't here and isn't on `main
 | `KeptSlot(n)`, `OtherLiveSlot(n)`; `DripSlot`, `KeptSlots` and the liquids' other numbers | `FluidSlots.Lying(n)`, `FluidSlots.Any(n)`; `FluidSlots.Drip`, `FluidSlots.Kept` and so on. A new liquid's number goes there | `abaf6d7d` |
 | `CumGroupToggle`, `CumGroupClear`, `UpdateCumGroup`, `CumGroupHas`, `cumGroupActors`, `CumGroupCount`; `cumGroup.Count` | `cumGroup`: `Toggle`, `Clear`, `Update`, `Has`, `Around`, `Around.Length`; `Added` | `8f8a5699` |
 | `CumGroupState`, `ReceiveCumGroup` | `cumGroup.State()`, `CumGroup.Receive` | `8f8a5699` |
-| `CleanUpCum()`, `CleanSelfCum()`, `keptCleanActorsAsked.Enqueue(actor)` | `keptFluid.AskCleanAll()`, `.AskCleanSelf()`, `.AskClean(actor)` | `463292e1`, `a7bcba90` |
-| `KeptCount`, `keptOnMe`, `keptGroups.Count` | `keptFluid.Count`, `.OnMe`, `.Groups` | `a7bcba90`, `66beee73` |
-| `foreignShooters.Add`, `.Remove` | `keptFluid.ComesApart(shooter, now)`, `.ComesWithYou(shooter)` | `66beee73` |
-| A line in `ApplyKeptCum` that empties your liquid | A method that does it, called in `CleanFluids` (`Frame.cs`) | `463292e1` |
+| `CleanUpCum()`, `CleanSelfCum()`, `keptCleanActorsAsked.Enqueue(actor)` | `keptFluid.AskCleanAll()`, `.AskCleanSelf()`, `.AskClean(actor)` | `01de2585`, `0c7e0dc7` |
+| `KeptCount`, `keptOnMe`, `keptGroups.Count` | `keptFluid.Count`, `.OnMe`, `.Groups` | `0c7e0dc7`, `4324701b` |
+| `foreignShooters.Add`, `.Remove` | `keptFluid.ComesApart(shooter, now)`, `.ComesWithYou(shooter)` | `4324701b` |
+| A line in `ApplyKeptCum` that empties your liquid | A method that does it, called in `CleanFluids` (`Frame.cs`) | `01de2585` |
 | `MyVoiceMale()`, `MyMoanVoice()` | `Voices.MaleIn(config)`, `Voices.FamilyIn(config)` | `1ba102f`, `a4a05b8f` |
 | `plugin.clock`, `plugin.lastDt`, `Plugin.SafeNormal`, `Plugin.M3` and the like | `clock`, `lastDt`, `SafeNormal`, `FaceMath.M3`: no longer `Plugin`'s, by name alone everywhere. All of them: [architecture.md, 5.21](architecture.md#521-what-everybody-borrows) | `7f26918` to `feadfb2` |
 | `RpSmokeStep`, `RpHear`, `RpEffects(scene)`, `UpdateRpLoops`, `RpSmokeAny` | `propEffects`: `Step`, `Hear`, `Flash`, `Loops`, `Any` | `0dca877` |
@@ -335,7 +335,15 @@ By name, for the refactor's own commits. If a name isn't here and isn't on `main
 | `IpcInGpose`; `Framework.IsInFrameworkUpdateThread` in what a gate calls | `Client.IsGPosing`; nothing, the gate looks | `59338f06` |
 | `text.Append(XState())` in `HandsState`; `HandsState(without)` | A line in `MakeStateOut`; `stateOut.Write(without)`: [architecture.md, 5.11](architecture.md#511-your-state-going-out-a-pairs-arriving) | `ac00ed40` |
 | `ApplyPhones`, `ApplyCrowd`, `HandsAfterPhones`, `ApplySigns` at the end of `ApplyLeashes`; its set `posed` | Steps of their own in `Frame.cs`; `HeldStandIns`: `Add`, `Done` ([architecture.md, 5.8](architecture.md#58-our-own-objects)) | `1f45860e` |
-| `DpsState()`, `RemoteToyState()`, `ClimaxSyncState()`, `FluidSyncState()`; `JiggleState(config)`, `ReactState(config)`, `TipState(config)`, `CumStyleState(config)` (`FluidLooks.State` now), `PenisSoftState(config)`, `Plaps.State(config)` | The same names, with the `StringBuilder` they write into as the first argument | `48c69c13` |
+| `ApplyHandSet` and what poses a hand; an `hkaPose*` handed on | `handPoser.*`, `placedHands.*`; a `PoseView`, which an `hkaPose*` turns into by itself. `.Live` for the game's own calls | `e91ad854`, `aa46511c` |
+| `rpItems`, `RpClear()`; a line of yours where a prop is taken or gone | `props.All`, `props.Clear()`; a line in `HearProps` (`PropsMade.cs`) | `708e25a7` |
+| `tipsy`, `tipsies`, `caffeine` | `tipsiness` | `e422aed1` |
+| `TimelineNowOf(who)`, `TimelineGroup(who)`, `dpsSpeeds.ChainOf(who)` | `playing.TimelineNowOf(who)`, `Playing.TimelineGroup(who, scene, copy, withPartner, watchedLead)`, `DpsSpeeds.ChainOf(scene, who, withSelf)` | `4e166d38`, `2d8bf8a5` |
+| `APair(...)`, `AnActor(...)` in a class of its own | `Names.APair`, `Names.AnActor`, by name alone; `Who` and `AsOf` from `names` | `b14b4f69` |
+| `BellyFillAdd(...)`, `JiggleSlap(...)`, `Flinch(...)`, `ToyFeelings` | `bellies.BellyFillAdd(config)`, `jiggles.*` | `028b427c`, `49de296d` |
+| `ToyHitNote(...)`, `StopToys()`, `toyLink` | `ownToys.ToyHitNote(...)`, `ownToys.StopToys()`; the link is nobody else's | `f3c109a0` |
+| `testClone`, `RemoveTestClone()`, `faceRecord` and other fields of the recorders | `copyForTests.Address`, `.Is(who)`, `.Stop()`; `faceRecorder` | `472fefe4`, `2ed35907` |
+| `DpsState()`, `RemoteToyState()`, `ClimaxSyncState()`, `FluidSyncState()`; `JiggleState(config)`, `ReactState(config)`, `TipState(config)`, `CumStyleState(config)` (`FluidLooks.State` now), `PenisSoftState(config)`, `Plaps.State(config)` | The same names, with the `StringBuilder` they write into as the first argument. The first two of the jiggle are `jiggleSync.JiggleState` and `JiggleSync.ReactState` now | `48c69c13` |
 | `lastSentState`, `lastStateAt`, `stateLookedAt`, `StateBytes` and what else `SendHands` kept | Inside `StateOut`; `Anew()`, `Again()`, `StateOut.Bytes` | `ac00ed40` |
 | `F(v)` in a writer | `text.Number(v)`: the same digits, no string made | `48c69c13` |
 | A place in the middle of `ApplyHandSet`; its locals `palmTarget`, `palmFace`, `fingerWay`, `grip`, `touch` and the like | One of its parts; `solve.PalmTarget`, `solve.PalmFace` and so on, and `set.BodyUp`, `set.Touched` for what goes for both hands: [architecture.md, 6](architecture.md#how-a-set-of-hands-is-posed) | `665a99ba` to `caef36f2` |
@@ -499,7 +507,7 @@ It rests 5 s, then twice as long each time, 60 s at most.
 | A line each in `Dispose`, `TurnOffEverything` and `OnLogout` | One row in `Stops` (`Unload.cs`) that says for which of the three |
 
 ```csharp
-new("toys", StopToys, TurnedOff, LoggedOut),
+new("toys", ownToys.StopToys, TurnedOff, LoggedOut),
 new("ipc", StopIpc, Unloaded),
 ```
 
