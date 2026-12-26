@@ -23,7 +23,7 @@ internal sealed class KeptSyncSet {
     public int Strands => StrandsAre.Count;
 }
 
-/// <summary>(UI, on the pair) their pages as they come in, the last whole set and whom it was handed over for - and
+/// <summary>(UI, by pair) their pages as they come in, the last whole set and whom it was handed over for - and
 /// how often they've asked for yours, and you for theirs.</summary>
 internal sealed class KeptSyncIn {
     public int Version, Pages;
@@ -67,12 +67,11 @@ internal sealed class KeptFluidSync {
     private readonly Companions companions;
     private readonly Names names;
     private readonly IReadOnlyCollection<string> peerCodes;
-    private readonly Dictionary<string, RemotePlayer> remotes;
     private readonly AuthorizedOwner authorized;
     private readonly Func<string> shotLook;
 
     internal KeptFluidSync(Settings config, KeptFluid keptFluid, KeptOwners keptOwners, CumEyes cumEyes, Shots shots,
-        Companions companions, Names names, IReadOnlyCollection<string> peerCodes, Dictionary<string, RemotePlayer> remotes,
+        Companions companions, Names names, IReadOnlyCollection<string> peerCodes,
         AuthorizedOwner authorized, Func<string> shotLook) {
         this.config = config;
         this.keptFluid = keptFluid;
@@ -82,7 +81,6 @@ internal sealed class KeptFluidSync {
         this.companions = companions;
         this.names = names;
         this.peerCodes = peerCodes;
-        this.remotes = remotes;
         this.authorized = authorized;
         this.shotLook = shotLook;
         cumEyes.Touched += KeptSyncTouched;
@@ -142,6 +140,8 @@ internal sealed class KeptFluidSync {
     private readonly HashSet<string> keptSyncSeen = new();
 
     // ---------------------------------------------------------------- theirs
+
+    private readonly Dictionary<string, KeptSyncIn> keptSyncIn = new();
 
     /// <summary>(The bone update) a pair's newest set: on them now or not, cleaned off here.</summary>
     private sealed class KeptSyncHeld {
@@ -632,7 +632,15 @@ internal sealed class KeptFluidSync {
 
     // ---------------------------------------------------------------- the UI
 
-    internal void Forget(string uid) => keptSyncSeen.Remove(uid);
+    internal void Forget(string uid) {
+        keptSyncSeen.Remove(uid);
+        keptSyncIn.Remove(uid);
+    }
+
+    private KeptSyncIn Incoming(string uid) {
+        if(!keptSyncIn.TryGetValue(uid, out var pages)) keptSyncIn[uid] = pages = new KeptSyncIn();
+        return pages;
+    }
 
     /// <summary>(UI, with what you hold) the page of yours that's due now - nothing while it rests, or with no
     /// <paramref name="room"/> for it beside what you hold (tried again a moment later). Not one of the state's writers: a page isn't a
@@ -714,10 +722,10 @@ internal sealed class KeptFluidSync {
         return keptSyncAsk == 0 ? text : text + $",\"kcr\":{keptSyncAsk}";
     }
 
-    /// <summary>(UI, a pair's state) a page of what's on them: kept till all of them are here - the whole set then kept on
-    /// the pair, to be handed over (KeptSyncHandOver). Not sent: what's here stays as it is. They asked: yours again.</summary>
+    /// <summary>(UI, a pair's state) a page of what's on them: kept till all of them are here - the whole set then kept
+    /// for handover (KeptSyncHandOver). Not sent: what's here stays as it is. They asked: yours again.</summary>
     internal void ReceiveKeptSync(RemotePlayer remote, JsonElement d) {
-        var k = remote.Liquids.KeptIn ??= new KeptSyncIn();
+        var k = Incoming(remote.Uid);
         var asked = d.TryGetProperty("kcr", out var a) && a.NumInt32(out var count) ? count : 0;
         if(k.AskSeen >= 0 && asked != k.AskSeen) { keptSyncAgain = true; keptSyncAgainWhy = "asked"; }
         k.AskSeen = asked;
@@ -789,13 +797,12 @@ internal sealed class KeptFluidSync {
     /// <summary>(UI, every frame, each pair - <paramref name="real"/> their own body here, 0: not here) their last whole set
     /// handed to the bone update - again each time they're back in sight. Here a while with nothing whole of theirs (or a
     /// newer one stuck partway): asked for, a few times.</summary>
-    internal void KeptSyncHandOver(RemotePlayer remote, nint real) {
-        var k = remote.Liquids.KeptIn;
+    internal void KeptSyncHandOver(string uid, nint real) {
         if(real == 0) {
-            if(k != null) { k.HandedTo = 0; k.WantSince = default; }
+            if(keptSyncIn.TryGetValue(uid, out var away)) { away.HandedTo = 0; away.WantSince = default; }
             return;
         }
-        k ??= remote.Liquids.KeptIn = new KeptSyncIn();
+        var k = Incoming(uid);
         var territory = (uint)Client.TerritoryType;
         var set = k.Done is { } done && done.Territory == territory ? done : null;
         if(set == null) k.HandedTo = 0;   // (the zone before's: the one from here goes once it's whole)
@@ -830,7 +837,7 @@ internal sealed class KeptFluidSync {
         // (walking with you as a copy: listed, but with no body of theirs to put it on - their own's hidden under the copy)
         foreach(var uid in peerCodes) {
             if(!authorized(uid, out var owner) || !ObjectAlive(owner)) continue;
-            var says = remotes.TryGetValue(uid, out var remote) && remote.Liquids.KeptIn is { } k ? k.Theirs : 0;
+            var says = keptSyncIn.TryGetValue(uid, out var k) ? k.Theirs : 0;
             owners.Add((keptOwners.KeptOwnerOf(owner), companions.PairCopyOf(owner) == 0 ? owner : 0, says));
         }
         var was = keptSyncHere;

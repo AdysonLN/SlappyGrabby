@@ -336,7 +336,6 @@ internal sealed class RemotePlayer {
     internal struct LiquidsSide {
         public LiquidsSide() { }
         internal int CleanCount = -1;                          // (how often they cleaned themselves - a new one: cleaned here too)
-        internal KeptSyncIn? KeptIn;   // (the cum on them as they send it - CumKeepSync.cs)
         internal int SquirtStarts = -1, MilkStarts = -1;       // (their squirting / milk started - counted: a new one, shown - FluidSync.cs)
         internal volatile int MilkByHand;                       // (their milk coming by hand now: which nipples - FluidSync.cs)
         internal volatile (string To, int Sides)[] MilkHands = Array.Empty<(string, int)>();   // (whose breasts their hands milk - MilkKey.cs)
@@ -1009,7 +1008,7 @@ public sealed partial class Plugin {
             }
             if(!TryGetAuthorizedOwner(uid, out var owner)) {
                 ReleaseRemoteHands(remote);
-                keptFluidSync.KeptSyncHandOver(remote, 0);
+                keptFluidSync.KeptSyncHandOver(uid, 0);
                 continue;
             }
             if(remote.BoundActor != 0 && remote.BoundActor != owner) {
@@ -1017,7 +1016,7 @@ public sealed partial class Plugin {
                 continue;
             }
             remote.ShowOn(owner, companions.PairCopyOf(owner));
-            keptFluidSync.KeptSyncHandOver(remote, owner);   // (the cum on them as they sent it: for their own body here - CumKeepSync.cs)
+            keptFluidSync.KeptSyncHandOver(uid, owner);   // (the cum on them as they sent it: for their own body here - CumKeepSync.cs)
             // their leashes: on whom, here
             var lines = remote.Leashes.WantedLeashes.Count == 0 && remote.Leashes.LeashLines.Count == 0 ? remote.Leashes.LeashLines : new List<LeashLine>();
             var self = Objects.LocalPlayer?.Address ?? 0;

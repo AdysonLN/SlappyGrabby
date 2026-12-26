@@ -570,7 +570,7 @@ internal static class Arrive {
         wrong = new();
         h = Wire.Start();
         Wire.Hear(h, Wire.PalUid, "{\"v\":1,\"h\":[],\"cc\":0}");
-        Headless.Set(Of(((IDictionary)h.Get("remotes")!)[Wire.PalUid], "KeptIn")!, "HandedOwner", 5u);
+        Headless.Set(((IDictionary)h.Get("keptFluidSync.keptSyncIn")!)[Wire.PalUid]!, "HandedOwner", 5u);
         for(var n = 1; n <= 400; n++) Wire.Hear(h, Wire.PalUid, $"{{\"v\":1,\"h\":[],\"cc\":{n}}}");
         Is(wrong, "waiting", ((ICollection)h.Get("keptSyncGot|keptFluidSync.keptSyncGot")!).Count, 256);
         check("cleaned over and over, what was on them to be taken off: 256 wait", wrong, "so they do");
@@ -579,8 +579,8 @@ internal static class Arrive {
     private static void KeptPages(Action<string, IReadOnlyList<string>, string> check) {
         var wrong = new List<string>();
         var h = Wire.Start();
-        var pair = ((IDictionary)h.Get("remotes")!)[Wire.PalUid]!;
-        object? Kept(string field) => Of(Of(pair, "KeptIn"), field);
+        var incoming = (IDictionary)h.Get("keptFluidSync.keptSyncIn")!;
+        object? Kept(string field) => Of(incoming[Wire.PalUid], field);
         void Page(int version, int page, int pages, byte[] bytes) => Wire.Hear(h, Wire.PalUid, JsonSerializer.Serialize(new {
             v = 1, h = Array.Empty<int>(), kcv = new[] { 1, version },
             kcp = new object[] { 1, version, page, pages, 201, 40, 0, new[] { "cumshot/silver|112233" }, bytes }
@@ -601,6 +601,11 @@ internal static class Arrive {
         Page(9, 1, 2, data[..^1]);
         Is(wrong, "a blob cut short", Kept("Unreadable"), 9);
         Is(wrong, "last whole set still there", Kept("Done"), whole);
+        Page(10, 0, 2, data);
+        h.Call("DropRemote", Wire.PalUid);
+        Page(10, 1, 2, data);
+        Is(wrong, "pages across a reconnect", Kept("Done"), null);
+        Is(wrong, "only the page since reconnecting", ((IDictionary)Kept("Got")!).Count, 1);
         check("a pair's kept pages out of order, too many or cut short", wrong, "only whole sets taken");
     }
 

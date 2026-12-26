@@ -406,10 +406,12 @@ internal static class Wire {
     /// <summary>What a pair is taken to be doing after saying that - what's not as if they'd said nothing.</summary>
     private static Dictionary<string, string> Heard(Headless h, string state) {
         var remotes = (IDictionary)h.Get("remotes")!;
+        var pages = h.Get("keptFluidSync.keptSyncIn") as IDictionary;
         // (what's kept of them elsewhere, by their code)
         var kept = Headless.PluginType.GetFields(Headless.Any).Where(f => !f.IsStatic && f.FieldType.IsGenericType && f.FieldType.GetGenericArguments() is [var key, _] && key == typeof(string) && f.Name != "remotes")
             .Select(f => (f.Name, Of: f.GetValue(h.Plugin) as IDictionary)).Where(f => f.Of != null).ToArray();
         remotes.Remove(PalUid);
+        pages?.Remove(PalUid);
         foreach(var (_, of) in kept) of!.Remove(PalUid);
         Hear(h, PalUid, state);
         var remote = remotes[PalUid];
@@ -421,6 +423,7 @@ internal static class Wire {
             var on = part.GetValue(remote);
             foreach(var f in Show.Fields(part.FieldType, true)) Show.Leaves(Show.Name(f), f.GetValue(on), heard);
         }
+        if(pages != null) Show.Leaves("KeptIn", pages[PalUid], heard);
         foreach(var (name, of) in kept) Show.Leaves("Plugin." + name, of![PalUid], heard);
         return heard;
     }
