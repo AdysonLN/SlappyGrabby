@@ -397,12 +397,7 @@ public sealed partial class Plugin {
             else sides[0] = 1 - armSide;
         }
         if(pick.Count == 2 && sides[0] == sides[1]) sides[1] = 1 - sides[0];
-        // holding one of their hands and taking the other: your free hand takes it (whichever button) - both hands,
-        // face to face once you move
-        if(pick.Count == 1 && ZoneDef.All[pick[0].Zone].Kind == ZoneKind.Hand && pick[0].Actor != self.Address)
-            for(var other = 0; other < 2; other++)
-                if(hands[other] is { Releasing: false } held && held.Actor == pick[0].Actor && ZoneDef.All[held.Zone].Kind == ZoneKind.Hand &&
-                   held.Zone != pick[0].Zone) { sides[0] = 1 - other; break; }
+        if(pick.Count == 1) sides[0] = HandForTheirs(self.Address, pick[0], sides[0]);
         // (a hand that has something in it takes hold of nobody)
         for(var i = 0; i < pick.Count; i++) if(RpHandFull(sides[i])) return false;
         // Automatic selection and explicit fallback can resolve to the same arm.
@@ -457,6 +452,15 @@ public sealed partial class Plugin {
         }
         plan = (pick, sides, looseAt);
         return true;
+    }
+
+    /// <summary>Holding one of their hands and taking the other: your free hand takes it (whichever button) - both hands, face to face once you
+    /// move. Else the hand it was.</summary>
+    private int HandForTheirs(nint self, Target t, int side) {
+        if(ZoneDef.All[t.Zone].Kind == ZoneKind.Hand && t.Actor != self)
+            for(var other = 0; other < 2; other++)
+                if(hands[other] is { Releasing: false } held && held.Actor == t.Actor && ZoneDef.All[held.Zone].Kind == ZoneKind.Hand && held.Zone != t.Zone) return 1 - other;
+        return side;
     }
 
     internal static int HandFor(nint self, Target t) {
