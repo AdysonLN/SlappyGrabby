@@ -460,6 +460,7 @@
   SpotShifts
   StandardMovement
   StandardWhy
+  Stance
   StatTitle
   StrapWay
   SurfaceLook

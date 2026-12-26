@@ -170,7 +170,7 @@ public sealed partial class Plugin {
             Span<Vector3> joints = stackalloc Vector3[2];
             var there = true;
             for(var side = 0; side < 2; side++) { there &= Read(pose, thigh[side], out var hip, out _); joints[side] = hip + by; }
-            if(there) LeanLegs(lean, faces, unit, -HeelsLiftModel(who), joints, to, toes, kneeWay, Vector3.Distance(hipAt[0], knees[0]), Vector3.Distance(knees[0], feet[0]));
+            if(there) Stance.LeanLegs(lean, faces, unit, -HeelsLiftModel(who), joints, to, toes, kneeWay, Vector3.Distance(hipAt[0], knees[0]), Vector3.Distance(knees[0], feet[0]));
         }
         // (a heel that won't stay down)
         Span<Quaternion> heels = stackalloc Quaternion[2];
