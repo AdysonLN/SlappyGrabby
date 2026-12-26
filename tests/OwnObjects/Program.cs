@@ -398,6 +398,13 @@ internal static class BuiltPlugin {
             return known && At(body) == 0 && At(me.Address) == me.Address && (((SceneDraw*)model)->Flags & 1) == 0;
         });
 
+        Case("the one on your leash gone: it's back in your hands, the same leash", h => {
+            h.Put("leashLines", Headless.New("LeashLine", ("Actor", Ours), ("Skin", "gold")), Headless.New("LeashLine", ("Actor", Theirs), ("Skin", "silver")));
+            h["leashCarrySkin"] = "classic";
+            h.Call("LeashesOffGone", (Predicate<nint>)(who => who == Ours));
+            return Count(h, "leashLines") == 1 && (bool)h.Get("leashCarry")! && (string)h.Get("leashCarrySkin")! == "gold";
+        });
+
         // ---- the phone's light, in a made-up world
         static int Retired(Headless h) => (int)h.Get("ownObjects")!.GetType().GetProperty("Retired", Headless.Any)!.GetValue(h.Get("ownObjects"))!;
         static void Tick(Headless h) { var models = h.Get("looseModels")!; models.GetType().GetMethod("UpdateLoose", Headless.Any)!.Invoke(models, []); }

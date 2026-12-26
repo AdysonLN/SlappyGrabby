@@ -828,6 +828,15 @@ public sealed partial class Plugin {
         Log.Information($"[leash] unclipped - {Who(actor)}");
     }
 
+    /// <summary>A leash on someone who's gone: unclipped - back in your hands, the same one.</summary>
+    private void LeashesOffGone(Predicate<nint> gone) {
+        if(leashLines.Find(line => gone(line.Actor)) is not { } off) return;
+        leashLines.RemoveAll(line => gone(line.Actor));
+        RenumberLeashes();
+        leashCarry = true;
+        leashCarrySkin = off.Skin;
+    }
+
     /// <summary>Each leash on a spot of its own (spots can be left empty - one leash can be on a hand's 3rd): any on a
     /// spot that's taken, or off the end, put on that hand's first free one.</summary>
     private void RenumberLeashes() {
