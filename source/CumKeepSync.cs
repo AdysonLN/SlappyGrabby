@@ -288,8 +288,7 @@ public sealed partial class Plugin {
     /// longer): on their screen it's only sent once it is.</summary>
     private bool KeptSyncComing(uint owner, nint actor, double now) =>
         keptFluid.Store.On(owner)?.Strands.Exists(s => s.SyncLocalAt >= 0 && now - s.SyncLocalAt < KeptSyncStrandLate / 2) == true ||
-        (actor != 0 && ObjectAlive(actor) && Root(actor, out var at, out _, out _) && Array.Exists(cumStrands, s => s.On &&
-            Array.Exists(s.P, p => p.State == 2 ? p.Actor == actor : p.State == 1 && Vector3.Distance(p.At, at) < 2f)));
+        shots.StrandComing(actor);
 
     /// <summary>(The bone update) something of the cum touched someone here: a set that comes after that may have it.</summary>
     private void KeptSyncTouched(nint actor) {
@@ -331,7 +330,7 @@ public sealed partial class Plugin {
         if(h.Actor == to) return;
         var was = h.Actor;
         if(was != 0 && (h.EmptyDone || h.On)) {
-            ClearCumEyes(was);
+            cumEyes.ClearCumEyes(was);
             // (someone else of theirs there now, their eyes put on: theirs again)
             foreach(var other in keptSyncHeld.Values) if(other != h && other.Actor == was) { other.EmptyDone = false; other.EyesDue = true; }
         }
@@ -378,7 +377,7 @@ public sealed partial class Plugin {
             if(!h.Here || h.Cleaned) {
                 KeptSyncOff(h, key, group, h.Actor == 0 || gone ? "not a pair here now" : !may ? "cum not shown here now" : h.Cleaned ? "cleaned off" :
                     !keptOwners.KeptOwnBody(h.Actor) ? "not their own body here" : DrawnLalafell(h.Actor) ? "drawn as a Lalafell here" : "their body not here");
-                if(wasHere && h.EmptyDone && h.Actor != 0) ClearCumEyes(h.Actor);   // (their eyes as they sent them: no more)
+                if(wasHere && h.EmptyDone && h.Actor != 0) cumEyes.ClearCumEyes(h.Actor);   // (their eyes as they sent them: no more)
                 h.EmptyDone = false;
                 if(h.Here && h.Says != 0) KeptSyncEyesAged(h, now);   // (an eye hit here since)
                 continue;
@@ -395,14 +394,14 @@ public sealed partial class Plugin {
                 if(!h.EmptyDone || eyesAgain || h.EyesDue) {
                     h.EyesDue = false;
                     h.EmptyDone = true;
-                    KeptSyncEyes(h.Actor, h.EyeLeft, h.EyeRight);
+                    cumEyes.KeptSyncEyes(h.Actor, h.EyeLeft, h.EyeRight);
                     if(h.Says != 0) KeptSyncLocalExpire(key);   // (they send: what landed here is theirs to say)
                 } else KeptSyncEyesAged(h, now);
                 continue;
             }
             var far = Vector3.Distance(meAt, at);
             if(far > (h.On ? KeptSyncOffBeyond : KeptSyncPutWithin)) { KeptSyncOff(h, key, group, $"further than {(h.On ? KeptSyncOffBeyond : KeptSyncPutWithin):0} m"); continue; }
-            if(h.On && (eyesAgain || h.EyesDue)) { h.EyesDue = false; KeptSyncEyes(h.Actor, h.EyeLeft, h.EyeRight); }
+            if(h.On && (eyesAgain || h.EyesDue)) { h.EyesDue = false; cumEyes.KeptSyncEyes(h.Actor, h.EyeLeft, h.EyeRight); }
             else if(h.On) KeptSyncEyesAged(h, now);
             (near ??= new()).Add((owner, h, at, h.On ? far - 3f : far));   // (on already: kept a little longer than one coming)
         }
@@ -472,11 +471,11 @@ public sealed partial class Plugin {
         }
         // (their eyes as they sent them - an eye shut here by what landed since: still shut)
         var (left, right) = (h.EyeLeft, h.EyeRight);
-        if(eyeCovers.TryGetValue(h.Actor, out var c) && now <= c.Until) {
-            if(c.HitAt[0] > h.Set.CameAt - slack && now - c.HitAt[0] < KeptSyncLocalLasts) left = MathF.Max(left, c.Want[0]);
-            if(c.HitAt[1] > h.Set.CameAt - slack && now - c.HitAt[1] < KeptSyncLocalLasts) right = MathF.Max(right, c.Want[1]);
+        if(cumEyes.EyesShut(h.Actor) is { } c && now <= c.Until) {
+            if(c.LeftAt > h.Set.CameAt - slack && now - c.LeftAt < KeptSyncLocalLasts) left = MathF.Max(left, c.Left);
+            if(c.RightAt > h.Set.CameAt - slack && now - c.RightAt < KeptSyncLocalLasts) right = MathF.Max(right, c.Right);
         }
-        KeptSyncEyes(h.Actor, left, right);
+        cumEyes.KeptSyncEyes(h.Actor, left, right);
         h.On = true;
         h.EyesDue = false;
         h.SentCount = blobs.Count + strands.Count;
@@ -491,31 +490,18 @@ public sealed partial class Plugin {
         if(group is not { SentVersion: not 0 }) return;
         keptFluid.Store.TakeGroup(key);
         h.Placed = null;
-        if(h.Actor != 0) ClearCumEyes(h.Actor);
+        if(h.Actor != 0) cumEyes.ClearCumEyes(h.Actor);
         Log.Event("kept sync", $"{(h.Actor != 0 && ObjectAlive(h.Actor) ? Who(h.Actor) : new Someone("a pair", "a pair"))}: theirs off them here ({new OurText(why)})");
     }
 
     /// <summary>(The bone update) what landed on a pair here and is kept: gone after a while, unless their next set has it.</summary>
     private void KeptSyncLocalExpire(string key) => keptFluid.Store.ExpireBy(key, clock.Elapsed.TotalSeconds + KeptSyncLocalLasts);
 
-    /// <summary>A pair's eyes, as shut as theirs are by it on their own screen (as far as Cum on an eye lets them here).</summary>
-    private void KeptSyncEyes(nint actor, float left, float right) {
-        if(left <= 0 && right <= 0) { ClearCumEyes(actor); return; }
-        if(!config.CumEyeClose) return;
-        if(!eyeCovers.TryGetValue(actor, out var c)) {
-            if(eyeCovers.Count > 32) return;
-            eyeCovers[actor] = c = new EyeCover();
-        }
-        c.Want[0] = left;
-        c.Want[1] = right;
-        c.Until = double.MaxValue;
-    }
-
     /// <summary>(The bone update) an eye of a pair's shut here by what landed here: theirs again once that's had its time.</summary>
     private void KeptSyncEyesAged(KeptSyncHeld h, double now) {
-        if(h.RaceOff || !eyeCovers.TryGetValue(h.Actor, out var c) || now > c.Until || now - Math.Max(c.HitAt[0], c.HitAt[1]) < KeptSyncLocalLasts) return;
+        if(h.RaceOff || cumEyes.EyesShut(h.Actor) is not { } c || now > c.Until || now - Math.Max(c.LeftAt, c.RightAt) < KeptSyncLocalLasts) return;
         if(h.Cleaned) (h.WipedLeft, h.WipedRight) = (h.Set.EyeLeft, h.Set.EyeRight);   // (nothing new of theirs since: as it was cleaned)
-        if(c.Want[0] != h.EyeLeft || c.Want[1] != h.EyeRight) KeptSyncEyes(h.Actor, h.EyeLeft, h.EyeRight);
+        if(c.Left != h.EyeLeft || c.Right != h.EyeRight) cumEyes.KeptSyncEyes(h.Actor, h.EyeLeft, h.EyeRight);
     }
 
     /// <summary>What's on your own body as it's drawn now - only what's shown (on this reading, not hidden under something
@@ -534,8 +520,8 @@ public sealed partial class Plugin {
             if(now - keptSyncReadAt < 1.0) return null;
             if(now - keptSyncReadAt < 5.0 && (g!.Blobs.Exists(b => b.OnSkin && b.Read != cloud.Read) || g.Strands.Exists(s => s.Points != 0 && s.Read != cloud.Read))) return null;
         }
-        var (eyeLeft, eyeRight) = eyeCovers.TryGetValue(me, out var eyes) && clock.Elapsed.TotalSeconds <= eyes.Until
-            ? (KeptSyncEyeOut(eyes, 0), KeptSyncEyeOut(eyes, 1)) : (0, 0);
+        var (eyeLeft, eyeRight) = cumEyes.EyesShut(me) is { } eyes && clock.Elapsed.TotalSeconds <= eyes.Until
+            ? (KeptSyncEyeOut(eyes.Left, eyes.LeftAt, 0), KeptSyncEyeOut(eyes.Right, eyes.RightAt, 1)) : (0, 0);
         var race = cloud?.Race ?? (ushort)0;
         var placed = 0;   // (on this reading and shown - one put back on it later, drawn only then: a change too)
         if(any && cloud != null) {
@@ -610,11 +596,11 @@ public sealed partial class Plugin {
 
     /// <summary>How shut one of your eyes is, as it's sent (%) - hit again since it was last written out: a hair off what it was
     /// (never more than 4 %), so a pair who cleaned it off you on their screen sees there's something new on it.</summary>
-    private int KeptSyncEyeOut(EyeCover eyes, int side) {
+    private int KeptSyncEyeOut(float want, double hitAt, int side) {
         ref var hit = ref keptSyncEyeHits[side];
-        var shut = (int)MathF.Round(Math.Clamp(eyes.Want[side], 0f, 1f) * 100);
-        if(eyes.HitAt[side] > hit.At) {
-            hit = (eyes.HitAt[side], (hit.Step + 1) % 5, hit.Was);
+        var shut = (int)MathF.Round(Math.Clamp(want, 0f, 1f) * 100);
+        if(hitAt > hit.At) {
+            hit = (hitAt, (hit.Step + 1) % 5, hit.Was);
             if(shut - hit.Step == hit.Was) hit.Step = (hit.Step + 1) % 5;   // (further shut by just that much: the same again)
         }
         return hit.Was = shut > 4 ? shut - hit.Step : shut;

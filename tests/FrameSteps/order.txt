@@ -32,7 +32,7 @@ Bones | passed out bodies | passedOut.Pose
 Bones | trace: crouch-first | () => headWatch.Trace("crouch-first")
 Bones | free elbows | SwingFreeElbows
 Bones | dps prop in hand | () => { if(testToy.InHands) testToy.Apply(); }
-Bones | soft | () => { ApplyPenisSoft(); using(Time("soft: aimed shafts")) ApplyCumAimShafts(); }
+Bones | soft | () => { ApplyPenisSoft(); using(Time("soft: aimed shafts")) cumAim.ApplyCumAimShafts(); }
 Bones | holds gone | DropGoneHolds
 Bones | hand preview | DrawHandPreviewRender
 Bones | lean ghost | LeanGhost
@@ -93,7 +93,7 @@ Bones | drool | ApplyDrool
 Bones | pull out | ApplyPullOut
 Bones | drip pools | puddles.TidyDripPools
 Bones | kept cum: bodies | keptFluid.ApplyKeptCum
-Bones | cum eyes | ApplyCumEyes
+Bones | cum eyes | cumEyes.ApplyCumEyes
 Bones | climax capture | CaptureFrame
 Bones | sound demo: frame | SoundThrobs
 Bones | trace: climax | () => headWatch.Trace("climax")
@@ -213,7 +213,7 @@ UiOn | prop bubbles | DrawPropBubbles | () => bubbles.Clear()
 UiOn | prop offers | DrawRpOffers
 UiOn | passed out bubble | passedOutBubble.Draw
 UiOn | face pose export | facePose.Update
-UiOn | interaction | () => { selfTargeting = Targets.Target != null || Targets.SoftTarget != null; if(fightMe.Down || PassedOut.Me || UpdateDroolPick() || signGizmoBusy) return; if(! UpdateDpsPick() && ! UpdatePenisTipPick() && ! UpdateFluidPick() && ! UpdateLipsPick() && ! UpdateCumAim() && ! UpdateNippleSpot() && ! UpdateMinionSpot() && ! UpdateLeashSpot() && ! UpdateLeashClick() && ! UpdateYankClick()) UpdateInteractionAs(); } | EndGrab
+UiOn | interaction | () => { selfTargeting = Targets.Target != null || Targets.SoftTarget != null; if(fightMe.Down || PassedOut.Me || UpdateDroolPick() || signGizmoBusy) return; if(! UpdateDpsPick() && ! UpdatePenisTipPick() && ! UpdateFluidPick() && ! UpdateLipsPick() && ! cumAim.UpdateCumAim() && ! UpdateNippleSpot() && ! UpdateMinionSpot() && ! UpdateLeashSpot() && ! UpdateLeashClick() && ! UpdateYankClick()) UpdateInteractionAs(); } | EndGrab
 UiOn | zoom lock | UpdateZoomLock
 UiOn | hand debug | DrawHandDebug
 UiOn | action watch | WatchActions | () => ActionWatch.Now?.Forget()

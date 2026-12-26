@@ -80,27 +80,27 @@ internal static unsafe class CleanCases {
 
     /// <summary>Some of everything there is, on everybody.</summary>
     private static void Full() {
-        foreach(var which in new[] { "keptFluid.store.groups", "keptFluid.store.order", "eyeCovers" }) h.Put(which);
+        foreach(var which in new[] { "keptFluid.store.groups", "keptFluid.store.order", "cumEyes.eyeCovers" }) h.Put(which);
         foreach(var who in new[] { me, pal, actor }) {
             Keep($"b{((GameObjectStruct*)who)->EntityId}", ((GameObjectStruct*)who)->EntityId);
-            ((IDictionary)h.Get("eyeCovers")!)[who] = Headless.New("EyeCover");
+            ((IDictionary)h.Get("cumEyes.eyeCovers")!)[who] = Headless.New("CumEyes+EyeCover");
         }
         Keep("f0,0", 0);
         var used = (Array)h.Get("holeUsed")!;
         for(var i = 0; i < 2; i++) used.SetValue(Convert.ChangeType(5 + i, used.GetType().GetElementType()!), i);
-        var pieces = (Array)h.Get("shotPieces")!;
+        var pieces = (Array)h.Get("shots.shotPieces")!;
         var on = new (nint On, int Stage)[] { (me, 4), (pal, 5), (actor, 4), (me, 6), (0, 1), (0, 3) };
         for(var i = 0; i < on.Length; i++) {
             var p = pieces.GetValue(i)!;
             foreach(var (field, value) in new (string, object)[] { ("OnActor", on[i].On), ("Stage", on[i].Stage), ("OnVertex", 7) }) Headless.Set(p, field, value);
         }
         for(var i = 0; i < 4; i++) {
-            var s = ((Array)h.Get("cumStrands")!).GetValue(i)!;
+            var s = ((Array)h.Get("shots.cumStrands")!).GetValue(i)!;
             Headless.Set(s, "On", true);
             Headless.Set(End(s), "State", i < 3 ? 2 : 1);
             Headless.Set(End(s), "Actor", i switch { 0 => me, 1 => pal, 2 => actor, _ => (nint)0 });
         }
-        h.Put("shotsDue", new object[] { new object[] { 1.0, 1f, 1f, 1f, 1f, (nint)0, Vector3.One } });
+        h.Put("shots.shotsDue", new object[] { new object[] { 1.0, 1f, 1f, 1f, 1f, (nint)0, Vector3.One } });
         h.Put("puddles.dripPools", 0, Headless.New("DripPool", ("Blob", Headless.New("KeptBlob"))));
         h.Put("floodPools", Headless.New("FloodPool"));
         (h["floodHole"], h["dripStarts"], h["stringSpot"], h["stringAsk"], h["pullHole"]) = (1, 2, 1, -1, 1);
@@ -120,11 +120,11 @@ internal static unsafe class CleanCases {
         string Going(string what, bool on) => on ? what : "-";
         var groups = ((IDictionary)h.Get("keptFluid.store.groups")!).Values.Cast<object>().Select(g => (uint)g.GetType().GetProperty("Owner", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(g)!).OrderBy(o => o == 0 ? uint.MaxValue : o).ToArray();
         var ordered = Many("keptFluid.store.order") == groups.Length ? "" : $" ({Many("keptFluid.store.order")} in order)";
-        var eyes = new[] { me, pal, actor }.Where(w => ((IDictionary)h.Get("eyeCovers")!)[w] is { } c && Of<double>(c, "Until") != 0).Select(Name);
-        var pieces = ((Array)h.Get("shotPieces")!).Cast<object>().Take(6).Select(p => $"{Name(Of<nint>(p, "OnActor"))}{Of<int>(p, "Stage")}/{Of<int>(p, "OnVertex")}");
-        var strands = ((Array)h.Get("cumStrands")!).Cast<object>().Take(4).Where(s => Of<bool>(s, "On")).Select(s => Name(Of<nint>(End(s), "Actor")));
+        var eyes = new[] { me, pal, actor }.Where(w => ((IDictionary)h.Get("cumEyes.eyeCovers")!)[w] is { } c && Of<double>(c, "Until") != 0).Select(Name);
+        var pieces = ((Array)h.Get("shots.shotPieces")!).Cast<object>().Take(6).Select(p => $"{Name(Of<nint>(p, "OnActor"))}{Of<int>(p, "Stage")}/{Of<int>(p, "OnVertex")}");
+        var strands = ((Array)h.Get("shots.cumStrands")!).Cast<object>().Take(4).Where(s => Of<bool>(s, "On")).Select(s => Name(Of<nint>(End(s), "Actor")));
         return $"{string.Join(",", groups.Select(Name))}{ordered} | {string.Join(",", eyes)} | {string.Join(",", ((Array)h.Get("holeUsed")!).Cast<object>())} | {string.Join(",", pieces)} | {string.Join(",", strands)}"
-            + $" | {Many("shotsDue")} {Many("puddles.dripPools")} {Many("floodPools")} {Going("flood", (int)h.Get("floodHole")! >= 0)} {Going("drips", (int)h.Get("dripStarts")! > 0)}"
+            + $" | {Many("shots.shotsDue")} {Many("puddles.dripPools")} {Many("floodPools")} {Going("flood", (int)h.Get("floodHole")! >= 0)} {Going("drips", (int)h.Get("dripStarts")! > 0)}"
             + $" {Going("string", (int)h.Get("stringAsk")! == -1)} {Going("rope", (int)h.Get("pullHole")! >= 0)}";
     }
 }

@@ -146,6 +146,10 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly CumGroup cumGroup;
     private readonly FluidLooks fluidLooks;
     private readonly KeptOwners keptOwners;
+    private readonly ShotHits shotHits;
+    private readonly CumAim cumAim;
+    private readonly CumEyes cumEyes;
+    private readonly Shots shots;
     internal readonly KeptFluid keptFluid;
     internal readonly Puddles puddles;
     private readonly Sweeps sweeps;
@@ -211,8 +215,10 @@ public sealed partial class Plugin : IDalamudPlugin {
         cumGroup = new CumGroup(mainConfig, remotes, new() { Pair = RemoteFor, Refused = TouchRefused, Allowed = PairTouchAllowed, Ident = IdentOf, Name = NameOf, NotHere = () => NoFollowHere });
         fluidLooks = new FluidLooks(whose);
         keptOwners = new KeptOwners(() => copyForTests!.Address);
-        var keptDrawing = new KeptDrawing(keptOwners, skinNow, new() { StandInFor = StandInFor, SkinSpotNow = SkinSpotNow, ShotLook = () => CumShotLook, ShotUntil = () => cumShotUntil });
-        keptFluid = new KeptFluid(mainConfig, keptOwners, keptDrawing, fluidLooks, new() { Settings = () => config, ShooterOf = ShooterOf, CleanFluids = CleanFluids, UpdateSweeping = now => sweeps!.UpdateSweeping(now),
+        shotHits = new ShotHits(skinNow, () => config.MeasuredSpots, () => shotRefused);
+        cumEyes = new CumEyes(() => config, KeptSyncTouched, KeptSyncEyeHit);
+        var keptDrawing = new KeptDrawing(keptOwners, skinNow, new() { StandInFor = StandInFor, SkinSpotNow = shotHits.SkinSpotNow, ShotLook = () => CumShotLook, ShotUntil = () => cumShotUntil });
+        keptFluid = new KeptFluid(mainConfig, keptOwners, keptDrawing, fluidLooks, new() { Settings = () => config, ShooterOf = ShotHits.ShooterOf, CleanFluids = CleanFluids, UpdateSweeping = now => sweeps!.UpdateSweeping(now),
             Landed = KeptSyncLocal, KeptSyncCleared = KeptSyncCleared, KeptSyncWiped = KeptSyncWiped, KeptSyncFrame = KeptSyncFrame });
         sweeps = new Sweeps(remotes, scene, (at, reach) => keptFluid.SweepFloor(at, reach) | SweepFlood(at, reach));
         puddles = new Puddles(mainConfig, remotes, keptFluid, fluidLooks, sweeps.SweptHere);
@@ -243,6 +249,15 @@ public sealed partial class Plugin : IDalamudPlugin {
         wornFace = new WornFace(mainConfig, Save, drool.Drop);
         phoneFaces = new PhoneFaces(mainConfig, wornFace, heldFaces, SignShown, Save, () => { EndSignDrag(); mySign = 0; });
         crowdList = new CrowdList(mainConfig, phoneCrowd, wornFace, lists, drool, SignShown, Save, EndSignDrag);
+        cumAim = new CumAim(scene, keptOwners, new() {
+            ClimaxOn = () => ClimaxOn, ShotTargets = () => shots!.ShotTargets(), PoseActors = DpsPoseActors,
+            SkinPoints = (actor, cloud, points) => SkinPointsNow(actor, cloud, points), LocalOrPair = who => LocalOne(who) || RemoteFor(who) != null,
+            HeartActor = HeartGposeActor, BuildFor = TitsBuildFor, Other = AimOther, Solo = AimSolo,
+        });
+        shots = new Shots(scene, copyForTests, remotes, cumGroup, fluidLooks, keptFluid, floorDebug, shotHits, cumAim, cumEyes, new() {
+            Tip = ShotTip, SelfCopy = () => GposeSelfCopy()?.Address, AddComing = AddComing,
+            CumOn = () => CumOn, CageSquirtMode = cages.CageSquirtMode, Caged = who => cages.CageOf(who) != null, HideNow = HideNow, StandInFor = StandInFor,
+        });
         var penumbra = new ActorPenumbra();
         actorAnimations = new ActorAnimations(actors, penumbra);
         actorLooks = new ActorLooks(actors, actorAnimations, penumbra, ownObjects, () => clock.Elapsed.TotalSeconds, ActorsChanged);
@@ -464,8 +479,8 @@ public sealed partial class Plugin : IDalamudPlugin {
 
     /// <summary>(UI) whoever a shot in the air could land on, and everyone in a DPS with you (before the first one).</summary>
     private nint[] MeasuredShotAt() {
-        var shot = shotPeople;
-        if(shot.Length == 0 && scene.Dps.Count == 0) return [];
+        var shot = shotHits.People;
+        if(shot.Count == 0 && scene.Dps.Count == 0) return [];
         var group = dpsSpeeds.Group();
         if(group.Count > 0) group.Add(SelfActor()?.Address ?? 0);
         return shot.Concat(group).Distinct().Where(a => a != 0 && ObjectAlive(a)).ToArray();

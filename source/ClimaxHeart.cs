@@ -288,7 +288,7 @@ public sealed partial class Plugin {
                             over0.AddImage(aimWrap.Handle, aimPillAt - aimPill / 2, aimPillAt + aimPill / 2, Vector2.Zero, Vector2.One, ImGui.GetColorU32(new Vector4(1, 1, 1, 0.9f)));
                             over0.AddText(aimPillAt - aimText / 2, ImGui.GetColorU32(Vector4.One), aimLabel);
                         }
-                        if(ImGui.IsItemClicked() && aimEase > 0.8f && !ClimaxOn) CumAimBegin();
+                        if(ImGui.IsItemClicked() && aimEase > 0.8f && !ClimaxOn) cumAim.CumAimBegin();
                         if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) heartBindAsked = 21;
                     }
                 }
@@ -417,7 +417,17 @@ public sealed partial class Plugin {
     /// <summary>The aimed cum key, /slappy cum aim: as the heart's Aimed cum - click where it goes.</summary>
     internal void CumAimCommand() {
         if(SelfActor() == null || SelfLalafell || ClimaxOn) return;
-        CumAimBegin();
+        cumAim.CumAimBegin();
+    }
+
+    private void AimOther(nint shooter) {
+        fromHeartButton = true;
+        try { if(GposeActorHasPenis(shooter) && !TitsComeLater(shooter, () => OtherClimaxStart(shooter, false))) OtherClimaxStart(shooter, false); } finally { fromHeartButton = false; }
+    }
+
+    private void AimSolo(nint me, double now) {
+        fromHeartButton = true;   // (aimed cum: no milk with it - that's Shoot milk)
+        try { SoloClimax(me, now); } finally { fromHeartButton = false; }
     }
 
     private void HeartButton(int button, nint me, bool inDps, double now) {
@@ -469,10 +479,7 @@ public sealed partial class Plugin {
     private bool FingeredNow(nint me) => scene.Strokes.Fingered(me);
 
     /// <summary>Some of the cum is on you - kept on your body, or still settling there.</summary>
-    private bool CumOnMe(nint me) {
-        foreach(var p in shotPieces) if(p.OnActor == me && p.Stage is 4 or 5) return true;
-        return keptFluid.OnMe;
-    }
+    private bool CumOnMe(nint me) => shots.SettlingOn(me) || keptFluid.OnMe;
 
     // ------------------------------------------------ cleaned up: sent, so the others clean you off their screens too
 

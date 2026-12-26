@@ -44,10 +44,10 @@ public sealed partial class Plugin {
     /// <param name="who">Whose. 0: everybody's.</param>
     private void CleanFluids(nint who, CleanOf of) {
         keptFluid.CleanKept(who);
-        ClearCumEyes(who);
+        cumEyes.ClearCumEyes(who);
         if(of is CleanOf.All or CleanOf.Self) ClearHoleUse();
-        CleanShots(who);
-        if(of != CleanOf.Pair) CleanStrands(who);   // (a pair's goes on settling here: once it's kept it's off with their next set, or its time's up)
+        shots.CleanShots(who);
+        if(of != CleanOf.Pair) shots.CleanStrands(who);   // (a pair's goes on settling here: once it's kept it's off with their next set, or its time's up)
         if(who != 0) return;
         // (on nobody: on the floor, or still coming out of somebody)
         puddles.CleanPuddles();
@@ -103,7 +103,7 @@ public sealed partial class Plugin {
                 // (the test toy in your hands: placed first - the hands hold it where it is this frame)
                 new("dps prop in hand", () => { if(testToy.InHands) testToy.Apply(); }),
                 // (before the hands: a hand on a soft shaft holds it where it hangs)
-                new("soft", () => { ApplyPenisSoft(); using(Time("soft: aimed shafts")) ApplyCumAimShafts(); }),
+                new("soft", () => { ApplyPenisSoft(); using(Time("soft: aimed shafts")) cumAim.ApplyCumAimShafts(); }),
                 new("holds gone", DropGoneHolds),
                 new("hand preview", DrawHandPreviewRender),
                 new("lean ghost", LeanGhost),
@@ -171,7 +171,7 @@ public sealed partial class Plugin {
                 new("pull out", ApplyPullOut),
                 new("drip pools", puddles.TidyDripPools),
                 new("kept cum: bodies", keptFluid.ApplyKeptCum),
-                new("cum eyes", ApplyCumEyes),
+                new("cum eyes", cumEyes.ApplyCumEyes),
                 new("climax capture", CaptureFrame),
                 new("sound demo: frame", SoundThrobs),
                 new("trace: climax", () => headWatch.Trace("climax")),
@@ -304,7 +304,7 @@ public sealed partial class Plugin {
                 new("prop offers", DrawRpOffers),
                 new("passed out bubble", passedOutBubble.Draw),
                 new("face pose export", facePose.Update),
-                new("interaction", () => { selfTargeting = Targets.Target != null || Targets.SoftTarget != null; if(fightMe.Down || PassedOut.Me || UpdateDroolPick() || signGizmoBusy) return; if(!UpdateDpsPick() && !UpdatePenisTipPick() && !UpdateFluidPick() && !UpdateLipsPick() && !UpdateCumAim() && !UpdateNippleSpot() && !UpdateMinionSpot() && !UpdateLeashSpot() && !UpdateLeashClick() && !UpdateYankClick()) UpdateInteractionAs(); }, EndGrab),
+                new("interaction", () => { selfTargeting = Targets.Target != null || Targets.SoftTarget != null; if(fightMe.Down || PassedOut.Me || UpdateDroolPick() || signGizmoBusy) return; if(!UpdateDpsPick() && !UpdatePenisTipPick() && !UpdateFluidPick() && !UpdateLipsPick() && !cumAim.UpdateCumAim() && !UpdateNippleSpot() && !UpdateMinionSpot() && !UpdateLeashSpot() && !UpdateLeashClick() && !UpdateYankClick()) UpdateInteractionAs(); }, EndGrab),
                 new("zoom lock", UpdateZoomLock),
                 new("hand debug", DrawHandDebug),
                 new("action watch", WatchActions, () => ActionWatch.Now?.Forget()),   // (what goes on this frame, for the support log - Doings.cs)

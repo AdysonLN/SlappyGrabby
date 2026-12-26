@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 
 namespace GrabbySlappy;
@@ -8,6 +9,38 @@ namespace GrabbySlappy;
 internal static class KeptAnchors {
     private const float KeptOnSkinMost = 0.02f;    // (m at rest: the skin's read a point every centimetre or so)
     private const float KeptOnWornMost = 0.015f;   // (m at rest: the same piece - the thinning may keep a point of it a little off)
+
+    /// <summary>A skin point cum can stick to: not a shaft, the balls or a hand (it slides off them, on by), nor anything
+    /// hung on a penis's or testicle's bones (a flaccid one, the balls - whatever part it was read as), nor hair, ears or
+    /// a tail (it passes them by - skin only).</summary>
+    internal static bool CumSticksTo(SkinCloud cloud, SkinVertex v) {
+        if(v.Kind is ZoneKind.Penis or ZoneKind.Balls or ZoneKind.Hand) return false;
+        var genital = cloud.GenitalBone ??= cloud.BoneNames.Select(n => n.StartsWith("iv_ochinko", StringComparison.Ordinal) || n.StartsWith("iv_funyachin", StringComparison.Ordinal) ||
+                                                                       n.StartsWith("iv_kintama", StringComparison.Ordinal) || n.StartsWith("iv_tama", StringComparison.Ordinal)).ToArray();
+        for(var w = 0; w < v.Bones.Length; w++) if(v.Weights[w] > 0.25f && v.Bones[w] < genital.Length && genital[v.Bones[w]]) return false;
+        return !(v.Area == TouchArea.Hair || v.Kind is ZoneKind.Ears or ZoneKind.Tail);
+    }
+
+    /// <summary>The skin points nearest one (at rest, a couple of centimetres round it): for its smoothed facing.</summary>
+    internal static int[] SkinAround(nint actor, int vertex) =>
+        Skin(actor) is { } cloud ? SkinAround(cloud, vertex) : Array.Empty<int>();
+
+    /// <summary>The same, from the skin itself (its grid: the cubes round the point, not every point).</summary>
+    internal static int[] SkinAround(SkinCloud cloud, int vertex) {
+        if(vertex < 0 || vertex >= cloud.Vertices.Count) return Array.Empty<int>();
+        var centre = cloud.Vertices[vertex].Rest;
+        var near = new List<(float D, int I)>();
+        foreach(var i in cloud.RestGrid != null ? RestNear(cloud, centre) : Enumerable.Range(0, cloud.Vertices.Count)) {
+            if(i == vertex) continue;
+            var d = Vector3.DistanceSquared(cloud.Vertices[i].Rest, centre);
+            if(d < 0.025f * 0.025f) near.Add((d, i));
+        }
+        near.Sort((a, b) => a.D.CompareTo(b.D));
+        var take = Math.Min(8, near.Count);
+        var result = new int[take];
+        for(var i = 0; i < take; i++) result[i] = near[i].I;
+        return result;
+    }
 
     /// <summary>Where a skin point sits on the body at rest, and what it is - not Known: no such point.</summary>
     internal static KeptAnchor KeptAnchorOf(SkinCloud cloud, int vertex) {

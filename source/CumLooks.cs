@@ -6,8 +6,8 @@ namespace GrabbySlappy;
 /// <summary>What's out now in one look, and the stand-ins it's drawn on.</summary>
 internal sealed class LiveLook(string look) {
     internal string Look => look;
-    internal List<Plugin.ShotPiece> Blobs { get; } = new();
-    internal List<Plugin.CumStrand> Strands { get; } = new();
+    internal List<ShotPiece> Blobs { get; } = new();
+    internal List<CumStrand> Strands { get; } = new();
     internal List<nint> Slots { get; } = new();
     /// <summary>As many stand-ins as all of it takes.</summary>
     internal int Need => Math.Max((Blobs.Count + ShotPerStandIn - 1) / ShotPerStandIn, (Strands.Count + StrandTubes - 1) / StrandTubes);
@@ -23,7 +23,7 @@ internal sealed partial class FluidLooks {
 
     /// <summary>(The bone update) what's out now, by look - yours first (always: its stand-in kept ready), then the others'. The same
     /// list each time: good till it's asked again.</summary>
-    internal List<LiveLook> Live(nint me, Plugin.ShotPiece[] pieces, Plugin.CumStrand[] strands) {
+    internal List<LiveLook> Live(nint me, ShotPiece[] pieces, CumStrand[] strands) {
         using var lent = Spare.Map(out Dictionary<nint, string> lookOf);
         string Look(nint from) {
             if(from == 0) from = me;

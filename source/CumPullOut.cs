@@ -147,16 +147,7 @@ public sealed partial class Plugin {
 
     /// <summary>A bit of the mess: thrown at the skin from just off it - it lands where it's thrown, as a shot's does.</summary>
     private void MessPiece(Vector3 at, Vector3 speed, float thick, float floor, double now) {
-        var p = FreeShotPiece();
-        p.Stage = 1;
-        p.From = pullGiver;   // (whose it is - a slot used before still had the last one's)
-        p.At = at;
-        p.Speed = speed;
-        p.Size = thick * (0.45f + 0.35f * (float)pullRandom.NextDouble());
-        p.Stretch = 1f;
-        p.Floor = floor;
-        p.Since = now;
-        p.Streak = 1.1f + 0.5f * (float)pullRandom.NextDouble();
+        shots.Throw(pullGiver, at, speed, thick, floor, now, pullRandom);
         cumShotUntil = Math.Max(cumShotUntil, now + 12);
     }
 
@@ -171,7 +162,7 @@ public sealed partial class Plugin {
         if(!pullMessDone) {
             RecordPre(me);
             Follow(me);
-            ShotSoon(me);
+            ShotHits.ShotSoon(me);
         }
         if(!pullMessDone && now - pullStart > 0.3) { pullMessDone = true; PullMess(me, mouth, outward, now); }
         if(dt > 0) {

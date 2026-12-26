@@ -20,7 +20,7 @@ public sealed partial class Plugin {
     /// <summary>Cum shown at all (DPS > Cum, on unless turned off) - yours, the settings' own.</summary>
     private bool CumOn => mainConfig.CumOn;
     private string CumShotLook => LookKey(config.CumSplats ? CumSplatType : CumShotType, "silver", config.CumColor);
-    internal static bool CumType(string type) => type == DripType || type == CumShotType || type == CumSplatType || type == CumStrandType || type == SquirtType || type == MilkType || type == DroolType;
+    internal static bool CumType(string type) => type == DripType || type == CumShotType || type == CumSplatType || type == Shots.CumStrandType || type == SquirtType || type == MilkType || type == DroolType;
     internal static bool CumBigType(string type) => type == CumShotType || type == CumSplatType || type == SquirtType || type == MilkType || type == DroolType;   // (on the cum skeleton: all its bones)
 
     private double climaxAt = -100;
@@ -142,7 +142,7 @@ public sealed partial class Plugin {
         text.Append(GrabTitsState()).Append(MilkKeyState());
         if(climaxSyncCount != 0) text.Append(",\"cx\":").Append(climaxSyncCount);
         if(climaxStartCount != 0 && !SelfLalafell) text.Append(",\"cl\":[").Append(climaxStartCount).Append(climaxStartInside ? ",1]" : ",0]");
-        if(!SelfLalafell) text.Append(CumAimState());
+        if(!SelfLalafell) text.Append(cumAim.CumAimState(climaxStartCount));
         text.Append(cumGroup.State()).Append(SoloSeqState()).Append(ReceiverState());
     }
 
@@ -152,7 +152,7 @@ public sealed partial class Plugin {
         ReceiveFluidSync(remote, d);
         ReceiveGrabTits(remote, d);
         ReceiveMilkKey(remote, d);
-        ReceiveCumAim(remote, d);
+        CumAim.ReceiveCumAim(remote, d);
         CumGroup.Receive(remote, d);
         ReceiveSoloSeq(remote, d);
         ReceiveReceiver(remote, d);   // (after theirs fingering themselves: that one has its own coming in it)
@@ -212,7 +212,7 @@ public sealed partial class Plugin {
         // (in a DPS - giving or taking: the heart plays the climax sequence for everyone in it - and theirs, a pair pressing it)
         UpdateRemoteFloods();   // (a pair's push-out: shown here too)
         while(remoteClimaxes.TryDequeue(out var came))
-            if(came.Remote.Owner != 0 && ObjectAlive(came.Remote.Owner)) { if(!came.Inside) CumAimFor(came.Remote); OtherClimaxStart(came.Remote.Owner, came.Inside); }
+            if(came.Remote.Owner != 0 && ObjectAlive(came.Remote.Owner)) { if(!came.Inside) cumAim.CumAimFor(came.Remote); OtherClimaxStart(came.Remote.Owner, came.Inside); }
         TakeHeartsPressed();
         var inDps = dpsSpeeds.Group().Count > 0;
         HeartWait(clock.Elapsed.TotalSeconds);
@@ -267,13 +267,13 @@ public sealed partial class Plugin {
         climaxInside = inside;
         climaxStartCount++;
         climaxStartInside = inside;
-        if(SelfActor() is { } aimer && !inside) CumAimStarted(aimer.Address);
+        if(SelfActor() is { } aimer && !inside) cumAim.CumAimStarted(aimer.Address, climaxStartCount);
         if(SelfActor() is { } self) { PenisCame(self.Address); if(inside) { openHoles.CameIn(self.Address); MarkGposeFilled(self.Address); } }
         if(!inside && !caged) tipDripAt = clock.Elapsed.TotalSeconds + ClimaxLength;   // (after: the tip drips stringy, 30 to 60 seconds)
         climaxAt = clock.Elapsed.TotalSeconds;
         climaxPulseNext = 0;
         cumShotUntil = climaxAt + ClimaxLength + 12;
-        foreach(var target in ShotTargets()) if(target != 0) RequestSkin(target);   // (their skin read, to land on)
+        foreach(var target in shots.ShotTargets()) if(target != 0) RequestSkin(target);   // (their skin read, to land on)
         climaxRestart = true;   // (the rest on the bone update's own thread - what it works with)
     }
 
@@ -309,7 +309,7 @@ public sealed partial class Plugin {
         else if(cages.CageSquirtMode(actor) == 0) RemoteTipDripAfter(actor, clock.Elapsed.TotalSeconds + ClimaxLength);   // (not inside: their tip drips after, as yours does)
         PenisCame(actor);   // (and theirs goes soft after - PenisSoft.cs)
         RequestSkin(actor);
-        foreach(var target in ShotTargets()) if(target != 0) RequestSkin(target);
+        foreach(var target in shots.ShotTargets()) if(target != 0) RequestSkin(target);
         otherClimaxAsked.Enqueue((actor, inside));
     }
 
@@ -328,7 +328,7 @@ public sealed partial class Plugin {
             // (someone not in a DPS with you: seen only if you're close - and what's left of their last shrinks)
             var me0 = SelfActor()?.Address ?? 0;
             var withYou = LocalOne(asked.Actor) || dpsSpeeds.Group().Contains(asked.Actor) || cumGroup.Has(asked.Actor) ||
-                (me0 != 0 && cumAims.TryGetValue(asked.Actor, out var atYou) && atYou.Actor == me0);   // (in your group; or aimed at you: you're shown it)
+                (me0 != 0 && cumAim.AimedAt(asked.Actor, me0));   // (in your group; or aimed at you: you're shown it)
             if(withYou) keptFluid.ComesWithYou(asked.Actor);
             else {
                 if(me0 == 0) continue;   // (nobody of yours here - GPose without your copy: they're near nobody)
@@ -346,6 +346,68 @@ public sealed partial class Plugin {
         // the throbs: the shaft tipped up a little at each, the stronger ones more (yours - and anyone else's coming)
         if(t < ClimaxLength) ThrobShaft(me, t);
         foreach(var o in otherClimaxes) if(now - o.At < ClimaxLength && ObjectAlive(o.Actor)) ThrobShaft(o.Actor, now - o.At);
+    }
+
+    private void AddComing(List<nint> list) {
+        foreach(var o in otherClimaxes) if(!list.Contains(o.Actor)) list.Add(o.Actor);
+    }
+
+    private bool ShotTip(nint from, nint me, out Vector3 at, out Vector3 dir) {
+        bool ok;
+        at = default; dir = Vector3.UnitZ;
+        if(from == me) ok = PenisTipWorld(me, true, out at, out dir);
+        else if(ObjectAlive(from) && (TipSettingsOf(from) != null || measuredTips.At(from, null, out _))) ok = PenisTipWorld(from, true, out at, out dir);   // (theirs, as they set it up)
+        else {
+            ok = ObjectAlive(from) && PenisTipWorld(from, true, out at, out dir, bare: true);
+            if(ok) at += dir * 0.012f;   // (just past the shaft's last joint: the tip)
+        }
+        if(!ok) { at = default; dir = Vector3.UnitZ; }
+        return ok;
+    }
+
+    /// <summary>Whoever came, or has some of it on them, gone from the game: what's theirs dropped - their body isn't
+    /// there to read any more.</summary>
+    private void ForgetGoneFluid() {
+        using var lent1 = Spare.Set(out HashSet<nint> here);
+        foreach(var obj in Objects) here.Add(obj.Address);
+        for(var i = otherClimaxes.Count - 1; i >= 0; i--) if(!here.Contains(otherClimaxes[i].Actor)) otherClimaxes.RemoveAt(i);
+        shots.ForgetGoneFluid(here);
+    }
+
+    /// <summary>Emit and simulate from the finished pose.</summary>
+    private void ApplyClimax() {
+        var (now, dt) = shots.BeginFrame();
+        if(climaxRestart || now <= cumShotUntil) ForgetGoneFluid();
+        if(climaxRestart) {
+            climaxRestart = false;
+            shots.Restart();
+        }
+        if(now > cumShotUntil) { shotHits.ShotsOver(); return; }
+        if(!config.Enabled || SelfLalafell || SelfActor() is not { } self) { shotHits.ShotsOver(); return; }
+        var me = self.Address;
+        var t = now - climaxAt;
+        var shotTargets = shots.ShotTargets();   // (this frame's - worked out once, the strands' too)
+        shotHits.ShotsAt(shotTargets);
+        // (the skin worked out again for this frame - the jiggle and the rest have moved the bodies since the hands looked)
+        foreach(var target in shotTargets) skinNow.Forget(target);
+        // the shots: at each throb, a strand - pieces one right after another, the first fastest, each a little slower so
+        // it draws out long as it flies, thicker and thinner along it - and a few loose drops
+        if(climaxInside) climaxPulseNext = ClimaxPulses.Length;   // (in a hole: nothing comes out - it stays in there)
+        if(t < ClimaxLength && climaxPulseNext < ClimaxPulses.Length && t >= ClimaxPulses[climaxPulseNext]) { shots.Emit(me, climaxPulseNext, now); climaxPulseNext++; }
+        // (anyone else coming - a pair's, your copy: their shots out of their own tips, here)
+        foreach(var o in otherClimaxes) {
+            var ot = now - o.At;
+            if(o.Inside) o.PulseNext = ClimaxPulses.Length;
+            if(ot < ClimaxLength && o.PulseNext < ClimaxPulses.Length && ot >= ClimaxPulses[o.PulseNext] && ObjectAlive(o.Actor)) { shots.Emit(o.Actor, o.PulseNext, now); o.PulseNext++; }
+        }
+        for(var i = otherClimaxes.Count - 1; i >= 0; i--) if(now - otherClimaxes[i].At > ClimaxLength + 1) otherClimaxes.RemoveAt(i);
+        shots.ReleaseDrops(me, now);
+        // the strands a frame on (their points out of the tip as they're due - where the tip is now)
+        PenisTipWorld(me, true, out _, out _);   // (from the climax's start on, not only once something's shot: it notes where the end is posed, for TipDrawn.cs)
+        shots.Step(me, now, dt, shotTargets);
+        var busy = t < ClimaxLength || otherClimaxes.Count > 0 || shots.AnyFlying;
+        if(!busy) { cumShotUntil = 0; return; }
+        shots.Draw(me, now);
     }
 
     // (each throb's load runs up the shaft: a bulge from the root to the tip, there just as the shot comes out)

@@ -4,40 +4,40 @@ using System.Numerics;
 
 namespace GrabbySlappy;
 
-// The climax's strands: each a rope of five points (Climax.cs shoots them, one throb a strand), drawn as one bendy tube
+internal sealed class StrandPoint {
+    public int State;              // (0 not out yet, 1 flying, 2 on skin, 3 on the floor)
+    public double OutAt;
+    public Vector3 At, Speed, Normal = Vector3.UnitY;
+    public float Width;
+    public nint Actor;
+    public int Vertex = -1;
+    public int Read;               // (on skin: the skin's reading that point is a number in)
+    public KeptAnchor Anchor;      // (...and where it landed on the body at rest - CumKeep.cs)
+    public int[] Around = Array.Empty<int>();
+    public OwnPoint? Own;          // (measured: right where it landed - ShotPiece's OnOwn)
+}
+
+internal sealed class CumStrand {
+    public bool On;
+    public double Born;
+    public int Count;
+    public float Spacing, Floor, Strength;
+    public nint From;              // (whose tip it comes out of)
+    public Vector3 Aim, Wiggle;    // (its own aim off the tip's way - and which way it snakes as it comes out)
+    public float WigglePhase;
+    public readonly StrandPoint[] P = { new(), new(), new(), new(), new() };
+}
+
+// The climax's strands: each a rope of five points (Shots.cs shoots them, one throb a strand), drawn as one bendy tube
 // (LeashFiles/m8146b0001_cumstrand.mdl - three tubes, each on five of the leash skeleton's bones; two stand-ins of it,
 // so six strands at once). The points come out of the tip one right after another and fly on their own - tied to the
 // ones each side at a set spacing, so the strand can't drift apart or bridge a gap: the first to touch skin is pinned
 // there, the rest swing on round it and lay themselves down on the body one by one where they touch, as a wet string
 // thrown at someone would; what's past an edge hangs from the last one pinned. On the floor: they lie where they fall.
-public sealed partial class Plugin {
+internal sealed partial class Shots {
     internal const string CumStrandType = "cumstrand";
     // (the strands are on the same stand-ins as the blobs - the one cum model: 128 blobs on j_leash_00..127, then 24 flat
     // tubes of five bones each on j_leash_128..247)
-
-    internal sealed class StrandPoint {
-        public int State;              // (0 not out yet, 1 flying, 2 on skin, 3 on the floor)
-        public double OutAt;
-        public Vector3 At, Speed, Normal = Vector3.UnitY;
-        public float Width;
-        public nint Actor;
-        public int Vertex = -1;
-        public int Read;               // (on skin: the skin's reading that point is a number in)
-        public KeptAnchor Anchor;      // (...and where it landed on the body at rest - CumKeep.cs)
-        public int[] Around = Array.Empty<int>();
-        public OwnPoint? Own;          // (measured: right where it landed - ShotPiece's OnOwn)
-    }
-
-    internal sealed class CumStrand {
-        public bool On;
-        public double Born;
-        public int Count;
-        public float Spacing, Floor, Strength;
-        public nint From;              // (whose tip it comes out of)
-        public Vector3 Aim, Wiggle;    // (its own aim off the tip's way - and which way it snakes as it comes out)
-        public float WigglePhase;
-        public readonly StrandPoint[] P = { new(), new(), new(), new(), new() };
-    }
 
     private readonly CumStrand[] cumStrands = MakeCumStrands();
     internal static CumStrand[] MakeCumStrands() { var a = new CumStrand[StrandTubes * 2]; for(var i = 0; i < a.Length; i++) a[i] = new CumStrand(); return a; }
@@ -80,31 +80,12 @@ public sealed partial class Plugin {
     /// <summary>A direction at random.</summary>
     private Vector3 RandomUnit() => Vector3.Normalize(new Vector3((float)climaxRandom.NextDouble() - 0.5f, (float)climaxRandom.NextDouble() - 0.5f, (float)climaxRandom.NextDouble() - 0.5f) + new Vector3(1e-4f));
 
-    /// <summary>A skin point of someone's: where it is now and its facing (smoothed with the points round it) - world.
-    /// <paramref name="own"/>: the place gone by instead, while it's one of this reading.</summary>
-    private unsafe bool SkinSpotNow(nint actor, int vertex, int[] around, out Vector3 at, out Vector3 normal, out Quaternion rootTurn, OwnPoint? own = null) {
-        at = normal = default; rootTurn = Quaternion.Identity;
-        if(actor == 0 || Skin(actor) is not { } cloud || vertex < 0 || vertex >= cloud.Vertices.Count) return false;
-        var pose = Pose(actor, out _);
-        if(pose == null || pose->ModelInSync == 0 || !Root(actor, out var rootAt, out rootTurn, out var rootScale)) return false;
-        var body = BodyFor(actor);
-        if(own != null && own.Read == cloud.Read && OwnPointNow(body, pose, cloud, own, out var ownAt, out var ownFacing)) {
-            normal = SafeNormal(Vector3.Transform(ownFacing, rootTurn), Vector3.UnitY);
-            at = rootAt + Vector3.Transform(ownAt * MathF.Max(rootScale.Y, 0.01f), rootTurn);
-            return true;
-        }
-        if(!skinNow.SkinPointNow(body, pose, cloud, cloud.Vertices[vertex], out var spot, out var facing)) return false;
-        var smooth = facing;
-        foreach(var other in around)
-            if(other >= 0 && other < cloud.Vertices.Count && skinNow.SkinPointNow(body, pose, cloud, cloud.Vertices[other], out _, out var otherFacing) && Vector3.Dot(otherFacing, facing) > 0.3f)
-                smooth += otherFacing;
-        normal = SafeNormal(Vector3.Transform(SafeNormal(smooth, facing), rootTurn), Vector3.UnitY);
-        at = rootAt + Vector3.Transform(spot * MathF.Max(rootScale.Y, 0.01f), rootTurn);
-        return true;
-    }
+    internal bool StrandComing(nint actor) =>
+        (actor != 0 && Presence.Has(actor) && Root(actor, out var at, out _, out _) && Array.Exists(cumStrands, s => s.On &&
+            Array.Exists(s.P, p => p.State == 2 ? p.Actor == actor : p.State == 1 && Vector3.Distance(p.At, at) < 2f)));
 
     /// <summary>The strands with a point on them gone. 0: every one.</summary>
-    private void CleanStrands(nint who) {
+    internal void CleanStrands(nint who) {
         foreach(var s in cumStrands) if(s.On && (who == 0 || On(s, who))) s.On = false;
         static bool On(CumStrand s, nint who) { foreach(var p in s.P) if(p.State == 2 && p.Actor == who) return true; return false; }
     }
@@ -122,7 +103,7 @@ public sealed partial class Plugin {
             var lost = false;
             for(var i = 0; i < s.Count && !lost; i++) {
                 var q = s.P[i];
-                if(q.State == 2) lost = !SkinPointStill(q.Actor, ref q.Read, ref q.Vertex, ref q.Around, q.Anchor, ref q.Own);
+                if(q.State == 2) lost = !ShotHits.SkinPointStill(q.Actor, ref q.Read, ref q.Vertex, ref q.Around, q.Anchor, ref q.Own);
             }
             if(lost) { s.On = false; continue; }
             // (staying: kept once it's all down - or, still hanging somewhere, after a while)
@@ -144,8 +125,8 @@ public sealed partial class Plugin {
                 var spreadNow = fluidLooks.StyleOf(s.From).Spread;
                 var snake = s.Wiggle * MathF.Sin(s.WigglePhase + i * 1.3f);
                 var strandSpeed = p.Speed.X;
-                p.Speed = CumAimWay(s.From, me, tip, ref strandSpeed, out var aimedWay)
-                    ? SafeNormal(aimedWay + (s.Aim + snake + jitter * (0.02f + 0.05f * spreadNow)) * CumAimSpread, aimedWay) * strandSpeed
+                p.Speed = cumAim.CumAimWay(s.From, me, tip, ref strandSpeed, out var aimedWay)
+                    ? SafeNormal(aimedWay + (s.Aim + snake + jitter * (0.02f + 0.05f * spreadNow)) * CumAim.CumAimSpread, aimedWay) * strandSpeed
                     : SafeNormal(tipDir + s.Aim + snake + jitter * (0.02f + 0.05f * spreadNow) + Vector3.UnitY * 0.12f, tipDir) * strandSpeed;
                 p.State = 1;
                 if(float.IsNaN(s.Floor)) {
@@ -156,7 +137,7 @@ public sealed partial class Plugin {
             for(var i = 0; i < s.Count; i++) {
                 var p = s.P[i];
                 if(p.State != 2) continue;
-                if(SkinSpotNow(p.Actor, p.Vertex, p.Around, out var at, out var normal, out _, p.Own)) {
+                if(hits.SkinSpotNow(p.Actor, p.Vertex, p.Around, out var at, out var normal, out _, p.Own)) {
                     p.Normal = normal;
                     p.At = at + normal * (StrandModelRadius * p.Width * 0.36f + 0.001f);
                 }
@@ -202,13 +183,13 @@ public sealed partial class Plugin {
                 if(p.State != 1) continue;
                 // (onto someone's skin on the way - yours once it's clear of the tip)
                 var shooter = s.From != 0 ? s.From : me;
-                if(ShotHit(targets, shooter, tipKnown && Vector3.Distance(p.At, tip) < 0.035f ? shooter : 0, before[i], p.At, StrandModelRadius * p.Width + 0.006f, out var hit)) {
+                if(hits.ShotHit(targets, shooter, tipKnown && Vector3.Distance(p.At, tip) < 0.035f ? shooter : 0, before[i], p.At, StrandModelRadius * p.Width + 0.006f, out var hit)) {
                     p.State = 2;
                     p.Actor = hit.Actor;
-                    CumEyeHit(hit.Actor, hit.At, hit.Own != null);
+                    eyes.CumEyeHit(hit.Actor, hit.At, hit.Own != null);
                     p.Vertex = hit.Vertex;
                     p.Read = hit.Read;
-                    p.Anchor = SkinAnchorOf(hit.Actor, hit.Read, hit.Vertex);
+                    p.Anchor = ShotHits.SkinAnchorOf(hit.Actor, hit.Read, hit.Vertex);
                     p.Around = SkinAround(hit.Actor, hit.Vertex);
                     p.Own = hit.Own;
                     p.Normal = hit.Normal;

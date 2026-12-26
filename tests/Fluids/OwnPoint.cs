@@ -1,4 +1,4 @@
 namespace GrabbySlappy;
 
-/// <summary>Where right on a body something landed: ShotHits.cs has the real one, a part of Plugin still. Here so the pieces can be read.</summary>
+/// <summary>Where right on a body something landed: KeptPieces.cs is linked here without the game's skin and hit code.</summary>
 internal sealed class OwnPoint;

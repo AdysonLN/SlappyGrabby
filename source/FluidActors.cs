@@ -91,9 +91,7 @@ public sealed partial class Plugin {
     /// <summary>(Dev) how many stand-in actors the cum has on screen now - and how many pieces they carry.</summary>
     internal void SayCumActors() {
         var (made, ready, shown, kept) = propModels.Liquids();
-        int flying = 0, settling = 0, strands = 0;
-        foreach(var p in shotPieces) { if(p.Stage == 1) flying++; else if(p.Stage is 2 or 3 or 4 or 5) settling++; }
-        foreach(var s in cumStrands) if(s.On) strands++;
+        var (flying, settling, strands) = shots.Counts();
         Chat.Print($"[Slappy & Grabby] cum actors: {shown} shown ({ready} ready, {made} made - {kept} of them for what's kept). Pieces: {keptFluid.Count} kept, {flying} flying, {settling} settling, {strands} strands.");
     }
 }

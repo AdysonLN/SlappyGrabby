@@ -15,9 +15,9 @@ filled anew each frame, or each time it's worked out:
   Plugin.carryArmsUsed
   Plugin.carryBothArms
   Plugin.carryAfterKissSeen
-  Plugin.shooterTips
+  Shots.shooterTips
   Tipsiness.said
-  Plugin.leftOutNow
+  Shots.leftOutNow
   Crouching.early
   Unseen.offScreenNow
   Plugin.deltaAlive
@@ -89,7 +89,7 @@ by pose, only this frame's or what was written in the last:
 by what hangs on a leash, or its skeleton: only good in the frame it says:
   Skeletons.hungMovedFrame
   Skeletons.hungFollowed
-  Plugin.hungShifts
+  MeasuredBodies.hungShifts
   Plugin.phoneHung
 
 by a weapon's model, and forgotten when it wasn't there in a frame:

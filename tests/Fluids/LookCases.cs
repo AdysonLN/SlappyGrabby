@@ -44,14 +44,15 @@ internal static class LookCases {
         Check("...and never more than three times as much", Most(who[1]) == 3);
         h["CumAmount"] = 1f;
         h.Put("otherClimaxes", Headless.New("OtherClimax", ("Actor", who[1])));
-        Check("...asked with those coming now", (int)Headless.PluginType.GetProperty("ShotPiecesUsed", Headless.Any)!.GetValue(h.Plugin)! == 80 && (int)Headless.PluginType.GetProperty("StrandsUsed", Headless.Any)!.GetValue(h.Plugin)! == 15);
+        var shots = h.Get("shots")!;
+        Check("...asked with those coming now", (int)shots.GetType().GetProperty("ShotPiecesUsed", Headless.Any)!.GetValue(shots)! == 80 && (int)shots.GetType().GetProperty("StrandsUsed", Headless.Any)!.GetValue(shots)! == 15);
         h.Put("otherClimaxes");
     }
 
     /// <summary>What's flying and on which stand-ins, over a run of frames: looks coming, going, more of them than there are stand-ins,
     /// and one that needs two. Worked out as at 59338f06 beside it.</summary>
     private static void Live() {
-        var (pieces, strands) = ((Array)h.Get("shotPieces")!, (Array)h.Get("cumStrands")!);
+        var (pieces, strands) = ((Array)h.Get("shots.shotPieces")!, (Array)h.Get("shots.cumStrands")!);
         var (random, was) = (new Random(6), new AsItWas());
         Vector3[] colours = [new(1, .5f, 0), new(0, 0, 1), new(0, 1, 0), new(1, 0, 0), new(0, 1, 1), new(1, 0, 1), new(1, 1, 0), new(1, 1, 1), new(.2f, .2f, .2f)];
         for(var i = 1; i <= Pairs; i++) Theirs(i, 1, colours[i % colours.Length], splats: i % 4 == 0);
@@ -94,16 +95,16 @@ internal static class LookCases {
         return left;
     }
 
-    private static void Piece(int i, int stage, nint from) { var p = ((Array)h.Get("shotPieces")!).GetValue(i)!; Headless.Set(p, "Stage", stage); Headless.Set(p, "From", from); }
-    private static void Strand(int i, bool on, nint from) { var s = ((Array)h.Get("cumStrands")!).GetValue(i)!; Headless.Set(s, "On", on); Headless.Set(s, "From", from); }
+    private static void Piece(int i, int stage, nint from) { var p = ((Array)h.Get("shots.shotPieces")!).GetValue(i)!; Headless.Set(p, "Stage", stage); Headless.Set(p, "From", from); }
+    private static void Strand(int i, bool on, nint from) { var s = ((Array)h.Get("shots.cumStrands")!).GetValue(i)!; Headless.Set(s, "On", on); Headless.Set(s, "From", from); }
     private static T Of<T>(object one, string what) => (T)Headless.Field(one.GetType(), what)!.GetValue(one)!;
 
     /// <summary>A look a line: its name, its stand-ins, which pieces and which strands.</summary>
     private static string Line(string look, IEnumerable<nint> slots, IEnumerable<object> blobs, IEnumerable<object> strands) =>
-        $"{look} | {string.Join(" ", slots)} | {string.Join(" ", blobs.Select(b => Array.IndexOf((Array)h.Get("shotPieces")!, b)))} | {string.Join(" ", strands.Select(s => Array.IndexOf((Array)h.Get("cumStrands")!, s)))}";
+        $"{look} | {string.Join(" ", slots)} | {string.Join(" ", blobs.Select(b => Array.IndexOf((Array)h.Get("shots.shotPieces")!, b)))} | {string.Join(" ", strands.Select(s => Array.IndexOf((Array)h.Get("shots.cumStrands")!, s)))}";
     private static string Said() {
         object On(object one, string what) => one.GetType().GetProperty(what, Headless.Any)!.GetValue(one)!;
-        var all = (System.Collections.IEnumerable)h.Call("fluidLooks.Live", who[0], h.Get("shotPieces"), h.Get("cumStrands"))!;
+        var all = (System.Collections.IEnumerable)h.Call("fluidLooks.Live", who[0], h.Get("shots.shotPieces"), h.Get("shots.cumStrands"))!;
         return string.Join("\n", all.Cast<object>().Select(o => Line((string)On(o, "Look"), (List<nint>)On(o, "Slots"), ((System.Collections.IEnumerable)On(o, "Blobs")).Cast<object>(), ((System.Collections.IEnumerable)On(o, "Strands")).Cast<object>())));
     }
 

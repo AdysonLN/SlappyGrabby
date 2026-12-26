@@ -707,25 +707,6 @@ public sealed partial class Plugin {
         return true;
     }
 
-    /// <summary>Where a point of a reading of someone's skin sits on their body at rest - for cum still on it to be put
-    /// back after the body's read again (not Known: that reading's gone).</summary>
-    private KeptAnchor SkinAnchorOf(nint actor, int read, int vertex) =>
-        Skin(actor) is { } cloud && cloud.Read == read ? KeptAnchorOf(cloud, vertex) : default;
-
-    /// <summary>(The bone update) a point of cum still on someone's skin (not kept yet), their body read again since:
-    /// put on the new reading from where it sat at rest. False: no place on it (nothing that near, or something worn
-    /// over it now) - let it go. True with nothing changed: the same reading, or none to put it on yet.
-    /// <paramref name="own"/>: the place it's at between the points - on with it while the clothes are the same.</summary>
-    private bool SkinPointStill(nint actor, ref int read, ref int vertex, ref int[] around, KeptAnchor anchor, ref OwnPoint? own) {
-        // (no reading of it at all - gone, or just being swapped for a new one - or not read yet: as it was)
-        if(Skin(actor) is not { } cloud || cloud.Read == read || cloud.Vertices.Count == 0 || cloud.RestGrid == null) return true;
-        vertex = KeptPlace(cloud, anchor, out _);
-        around = SkinAround(cloud, vertex);
-        read = cloud.Read;
-        own = own?.In(cloud);
-        return vertex >= 0;
-    }
-
     /// <summary>A hand point where it is with the bones as they are (model space).</summary>
     internal static unsafe bool HandPointNow(Body body, PoseView pose, HandPoint hp, out Vector3 at, out int topIndex, float grow = 1) {
         at = Vector3.Zero; topIndex = -1;
