@@ -36,6 +36,7 @@ public sealed partial class Plugin {
         new("warm up", () => warmStop = true, Unloaded),
         new("drawing in the picture", () => picture.TurnOff("it's being unloaded."), Unloaded),   // (the windows and the tick still run for a while: no graphics hooks made any more)
         new("hooks made", GameHooks.Close, Unloaded),   // (the same: none anew, none back after it's been taken off)
+        new("background work stopped", Background.Close, Unloaded),   // (none begun any more but what has to be done; waited for near the end, all of it at once)
         new("measuring", () => perfOn = false, Unloaded),
         new("unsaved options", () => { optionsWindow.FlushChanges(); (remoteToyWindow as RemoteToyWindow)?.FlushChanges(); }, Unloaded),
         new("holes seen through", HoleSeeThroughOff, Unloaded),
@@ -45,9 +46,7 @@ public sealed partial class Plugin {
         new("face capture", () => faceCapture?.Dispose(), Unloaded),
         new("objects at once", () => objectsGoing = true, Unloaded),   // (our objects go at once, not queued for a bone update that won't come)
         new("loose models", DisposeLoose, Unloaded),   // (while the game's thread still runs ours)
-        new("files being written", () => { if(!filesAhead.Stop(TimeSpan.FromSeconds(5))) Log.Warning("[props] still writing files"); }, Unloaded),
         new("bone update", renderOrder.UnhookRender, Unloaded),
-        new("ghost at work", () => nativeGhostWork?.Wait(TimeSpan.FromSeconds(5)), Unloaded),   // (none of ours left running in code that's gone)
         new("picture hooks", () => nativeGhostHost?.Dispose(), Unloaded),
 
         // ---- your own look and speed, what's asked and said
@@ -165,10 +164,16 @@ public sealed partial class Plugin {
         new("who was there", () => Presence.Leave(why), Unloaded, TurnedOff, LoggedOut),   // (logged out: what's kept of them, ByAddress.cs - after the hands on them)
         new("support log's session", () => { if(SupportLog.Now is { } log) log.LoggedOut = true; }, LoggedOut),   // (the next character: another - Doings.cs)
         new("settings written", () => store.Flush(), LoggedOut),
+        new("background work", BackgroundEnds, Unloaded),   // (after the last that begins any: files deleted, counts written)
         new("hooks left", GameHooks.GiveBackLeft, Unloaded),   // (none should be: said if there is one)
         new("support log", StopSupportLog, Unloaded),   // (what failed above is in it)
         new("crash note", CrashNote.Stop, Unloaded),   // (it tells how far unloading got)
     };
+
+    /// <summary>None of ours left running in code that's gone.</summary>
+    private static void BackgroundEnds() {
+        if(Background.Left(TimeSpan.FromSeconds(5)) is { Length: > 0 } left) Log.Warning($"[background] unloading, and still at work: {new OurText(string.Join(", ", left))}");
+    }
 
     private void LowerSign() {
         duoState = null;

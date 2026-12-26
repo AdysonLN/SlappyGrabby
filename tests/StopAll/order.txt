@@ -3,6 +3,7 @@
 Unloaded | warm up
 Unloaded | drawing in the picture
 Unloaded | hooks made
+Unloaded | background work stopped
 Unloaded | measuring
 Unloaded | unsaved options
 Unloaded | holes seen through
@@ -12,9 +13,7 @@ Unloaded | face record
 Unloaded | face capture
 Unloaded | objects at once
 Unloaded | loose models
-Unloaded | files being written
 Unloaded | bone update
-Unloaded | ghost at work
 Unloaded | picture hooks
 Unloaded | first person head
 Unloaded | character effects
@@ -74,6 +73,7 @@ Unloaded | timeline
 Unloaded | windows
 Unloaded | dev windows
 Unloaded | who was there
+Unloaded | background work
 Unloaded | hooks left
 Unloaded | support log
 Unloaded | crash note

@@ -45,7 +45,7 @@ internal static class Program {
     /// <summary>What's said to have failed meanwhile.</summary>
     private static List<string> Failing(Action what) {
         var told = new ConcurrentQueue<string>();
-        Headless.Answer("IPluginLog.Warning", args => { if(args.OfType<string>().FirstOrDefault() is { } line && line.StartsWith("[stop]")) told.Enqueue($"{line} - {args.OfType<Exception>().FirstOrDefault()?.Message}"); return null; });
+        Headless.Answer("IPluginLog.Warning", args => { if(args.OfType<string>().FirstOrDefault() is { } line && (line.StartsWith("[stop]") || line.StartsWith("[background]"))) told.Enqueue($"{line} - {args.OfType<Exception>().FirstOrDefault()?.Message}"); return null; });
         what();
         return told.ToList();
     }
@@ -87,6 +87,9 @@ internal static class Program {
         Before(Unloaded, "hooks made", "bone update");                    // (nor any other hook, once the first is given back)
         foreach(var hook in new[] { "picture hooks", "walk hook", "phone camera hook", "flip camera hook", "hold hooks", "tick" }) Before(Unloaded, hook, "hooks left");
         Before(Unloaded, "hooks left", "support log");                    // (it's told there)
+        foreach(var part in new[] { "loose models", "picture hooks", "undressed parts", "tick", "counts", "actors" }) Before(Unloaded, "background work stopped", part);
+        foreach(var part in new[] { "picture hooks", "tick", "counts", "settings store", "sync", "toy links", "actors", "leash objects" }) Before(Unloaded, part, "background work");   // (they begin the last of it, or end it)
+        Before(Unloaded, "background work", "support log");               // (who's still at it is told there)
         Before(Unloaded, "loose models", "tick");                         // (on the game's thread)
         Before(Unloaded, "bone update", "actors");                        // (nothing poses what goes)
         Before(Unloaded, "actors", "objects still waiting");
@@ -150,7 +153,15 @@ internal static class Program {
         var told = Failing(() => { h.Call("OnLogout", 0, 0); h.Call("TurnOffEverything"); h.Call("TurnOffEverything"); });
         Check("logged out, turned off and once more: nothing fails", told.Count == 0, string.Join(" / ", told));
         Check("...nor is an error said", h.Errors.IsEmpty, string.Join(" / ", h.Errors));
+        var stats = (string)Headless.Dll.GetType("GrabbySlappy.Plugin", true)!.GetProperty("StatsFile", Headless.Any)!.GetValue(null)!;
+        File.Delete(stats);
+        h["statsDirty"] = true;
+        using var goes = new System.Threading.ManualResetEventSlim();
+        var files = h.Get("filesAhead")!;
+        // (a leash's texture still being written, longer than all of the rest takes)
+        files.GetType().GetMethod("Later", Headless.Any)!.MakeGenericMethod(typeof(bool)).Invoke(files, [(Func<bool>)(() => goes.Wait(500))]);
         told = Failing(() => h.Call("Dispose"));
-        Check("then unloaded: nothing fails", told.Count == 0, string.Join(" / ", told));
+        Check("then unloaded: nothing fails, nobody's still at work", told.Count == 0, string.Join(" / ", told));
+        Check("...the counts are written, behind a file that took its time", File.Exists(stats));
     }
 }
