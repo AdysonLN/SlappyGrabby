@@ -180,4 +180,21 @@ public sealed partial class Plugin {
         letGoUntil = DateTime.UtcNow.AddSeconds(2);     // (not walking with anyone meanwhile)
         Log.Event("let go", $"let go of everything ({new OurText(why)})");
     }
+
+    /// <summary>You've passed out: nothing goes on with you, and pairs are told so. No hand's left on anything, locked or not: it stayed up there,
+    /// the arm drawn out to it. (Not what everything let go of does besides: a leash stays where it is, pairs' hands stay on you.)</summary>
+    private PassedOut.End[] EndsPassedOut() => [
+        new("a DPS", _ => DpsStopAll()),
+        new("a kiss", _ => EndKissFromUi()),
+        new("a grab", _ => EndGrab()),
+        new("dragging by the tail", _ => TailDragStop(string.Empty)),
+        new("locked hands", _ => Unlock()),
+        new("hands on something", _ => { foreach(var h in hands) if(h != null) h.Releasing = true; parkedHands[0] = parkedHands[1] = null; }),
+        new("leading somebody", _ => { foreach(var l in led.Values) if(!l.Watch) l.Releasing = true; }),
+        new("holding hands", _ => (holdHandsMode.On, holdHandsCommand, holdHandsWith) = (false, false, 0)),
+        new("carrying", _ => CarryStop(string.Empty)),
+        new("the phone", _ => PutPhoneAway()),
+        new("a sign", _ => mySign = 0),
+        new("props", RpPutAway),   // (what's in the hands: gone. With loose props it would fall)
+    ];
 }

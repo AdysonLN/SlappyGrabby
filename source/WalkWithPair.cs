@@ -133,7 +133,7 @@ public sealed partial class Plugin {
         walkHook.Original?.Invoke(self, sumLeft, sumForward, sumTurnLeft, haveBackwardOrStrafe, a6, bAdditiveUnk);
         if(!config.Enabled) return;
         // (passed out: nobody walks, whatever it is they press)
-        if(OutNow) { *sumLeft = 0; *sumForward = 0; *sumTurnLeft = 0; return; }
+        if(PassedOut.Me) { *sumLeft = 0; *sumForward = 0; *sumTurnLeft = 0; return; }
         if(walkRetry.Rests(clock.Elapsed.TotalSeconds)) return;
         try {
             // (on a pair's leash: you don't move yourself - auto-run / the mouse walk's pass undone too)

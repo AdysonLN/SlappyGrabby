@@ -150,6 +150,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         looseModels = new LooseModels(ownObjects, () => clock.Elapsed.TotalSeconds, () => renderFrame,
             new(looks.LooseZone, looks.LooseMay, looks.LooseReady, looks.LooseDoubt, looks.LooseFilesGone, looks.LooseGiven, propPack.Has, (owner, slot) => StandInOf(owner, slot) != 0, drinkColour.Arrived, looks.LooseBack, () => rpTestN > 0, LooseLooks.LooseWrong));
         propModels = new PropModels(mainConfig, ownObjects, looseModels, looks, WantStandIn, StandInOf);
+        outEnds = EndsPassedOut();
         StartSupportLog();
         LoadKnownCodes();
         LoadCounts();

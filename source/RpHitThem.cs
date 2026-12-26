@@ -81,7 +81,7 @@ public sealed partial class Plugin {
 
     /// <summary>It's hit them: knocked back the way it was going, as by a yank. The harder and the heavier, the further.</summary>
     private unsafe void RpStruck(nint who, TumbleRun.Met how, float mass) {
-        if(who == 0 || !ObjectAlive(who) || PassedOut(who) || !Root(who, out var at, out _, out var scale)) return;
+        if(who == 0 || !ObjectAlive(who) || PassedOut.Is(who) || !Root(who, out var at, out _, out var scale)) return;
         if(yanks.TryGetValue(who, out var had) && had.T < .35f) return;
         var away = SafeNormal(how.Speed with { Y = 0 }, Vector3.UnitZ);
         yanks[who] = new YankState { Side = -1, Toward = at + (Vector3.UnitY * 1.1f + away * 2) * MathF.Max(scale.Y, .1f), Degrees = RpStruckBend(how.Hard, mass) };

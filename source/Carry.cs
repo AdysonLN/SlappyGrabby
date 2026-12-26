@@ -321,7 +321,7 @@ public sealed partial class Plugin {
 
     /// <summary>A way of carrying these two may be posed in: the 18+ one never with a Lalafell, whichever way round.</summary>
     internal static bool CarryKindOk(int kind, nint carrier, nint carried) =>
-        kind != CarryData.UpsideDown || (carrier != 0 && carried != 0 && !DrawnLalafell(carrier) && !DrawnLalafell(carried) && !outCold.Contains(carrier) && !outCold.Contains(carried));
+        kind != CarryData.UpsideDown || (carrier != 0 && carried != 0 && !DrawnLalafell(carrier) && !DrawnLalafell(carried) && !PassedOut.Is(carrier) && !PassedOut.Is(carried));
 
     /// <summary>/slappy cpose, carrying: the next way of carrying - the one of yours you've targeted, else the first.
     /// False: no carrying going on.</summary>

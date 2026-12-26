@@ -15,7 +15,7 @@ public sealed partial class Plugin {
         foreach(var who in leanBodies.Keys) if(!tipsies.ContainsKey(who) && (leanBodies[who].On || leanBodies[who].Stays || RemoteFor(who) is { } pair && (pair.Stance != null || pair.Legs != null) || leans.ContainsKey((who, 0)) || leans.ContainsKey((who, 1)))) tipsies[who] = new Tipsy { OnlyLeans = true, Weight = leanBodies[who].On ? 1 : 0 };
         if(tipsies.Count == 0) return;
         foreach(var (who, t) in tipsies) {
-            if(!ObjectAlive(who) || PassedOut(who)) { t.Weight = t.Top = 0; continue; }
+            if(!ObjectAlive(who) || PassedOut.Is(who)) { t.Weight = t.Top = 0; continue; }
             var dt = Math.Clamp(lastDt, 0, .1f);
             // (down by hand: crouched just now, before this. Seen to early for a hand that strokes, standing up: nothing's been done to them)
             var crouched = crouching.Level(who) > .001f || crouching.SeenDown(who);

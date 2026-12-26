@@ -80,7 +80,7 @@ public sealed partial class Plugin {
         if(rpAimsAt_ == 0) return false;
         if(rpItems.TryGetValue(rpAimsAt_, out var plays_) && PropScene.Plays(plays_.P) && plays_.P is { Busy: true, Side: not null }) { if(RpAimOff()) rpAimsAt_ = 0; return true; }
         if(rpScene is not { } scene || SelfActor() is not { } me || !rpItems.TryGetValue(rpAimsAt_, out var item) || item.Going || item.P is not { Side: { } hand, Busy: false, Mouth: false } p || !RpTumbles(p) || RpShape(p) is not { } shape
-           || OutNow || RpAimOff() || !Root(me.Address, out var at, out var turn, out _) || rpSwings.Any(s => s.Mine && !s.Let)) { if(!rpSwings.Any(s => s.Mine)) rpAimsAt_ = 0; return rpAimsAt_ != 0; }
+           || PassedOut.Me || RpAimOff() || !Root(me.Address, out var at, out var turn, out _) || rpSwings.Any(s => s.Mine && !s.Let)) { if(!rpSwings.Any(s => s.Mine)) rpAimsAt_ = 0; return rpAimsAt_ != 0; }
         rpBreakSoon = p.Id;                                      // (its pieces fetched, in case)
         if(ImGui.IsWindowHovered(ImGuiHoveredFlags.AnyWindow | ImGuiHoveredFlags.AllowWhenBlockedByPopup)) return true;
         ImGui.SetNextFrameWantCaptureMouse(true);

@@ -29,9 +29,11 @@ public sealed partial class Plugin {
     private RpSleepy.Stage outWas;
     private readonly Retry outKeysSaid = new();                  // (what went wrong with the keys: not in the log every tick)
 
-    /// <summary>Out cold, or on the way there or back: nothing's started with them, nothing goes on.</summary>
-    private bool PassedOut(nint who) => who != 0 && outBodies.ContainsKey(who);
     private bool OutNow => sleepy.Now != RpSleepy.Stage.Awake;
+    private readonly Dictionary<int, hkQsTransformf> outBefore = new();   // (the body being posed: as it was, and which bones of it are ours)
+    private readonly HashSet<int> outTouched = new();
+    private int outLooked;                                       // (how often it's been worked out who's shown)
+    private readonly PassedOut.End[] outEnds;
 
     /// <summary>(The UI, every frame, after UpdateTipsy) yours comes on, goes, and everyone's is shown.</summary>
     private void UpdatePassOut() {
@@ -50,16 +52,14 @@ public sealed partial class Plugin {
             if(sleepy.Now == RpSleepy.Stage.Awake) outMine = null;
         }
         // whose is shown
-        var frame = renderFrame;
+        var frame = ++outLooked;
         void Shown(nint who, OutBody? o) { if(who == 0 || o == null || o.Stage == RpSleepy.Stage.Awake || !config.Enabled || !ObjectAlive(who)) return; o.Seen = frame; outBodies[who] = o; }
         Shown(me, outMine);
         foreach(var remote in remotes.Values) if(!SelfLalafell) Shown(remote.Owner, remote.Out);
         List<nint>? gone = null;
         foreach(var (who, o) in outBodies) if(o.Seen != frame) (gone ??= new()).Add(who);
         if(gone != null) foreach(var who in gone) outBodies.Remove(who);
-        // (what LalaGuard goes by: a new set only when it's another)
-        outColdMe = OutNow;
-        if(!outCold.SetEquals(outBodies.Keys)) outCold = new HashSet<nint>(outBodies.Keys);
+        PassedOut.Tell(outBodies, OutNow);
     }
 
     /// <summary>(Off, logged out, unloading - or it failed) nobody's out any more. What's refused because of it too, or it stayed refused for good.</summary>
@@ -67,17 +67,12 @@ public sealed partial class Plugin {
         (outMine, outWas, outKey) = (null, RpSleepy.Stage.Awake, false);
         sleepy.Clear();
         outBodies.Clear();
-        outColdMe = false;
-        if(outCold.Count > 0) outCold = new HashSet<nint>();
+        PassedOut.Tell(outBodies, false);
     }
 
     private void OutBegins(nint me) {
         // (nothing goes on with someone who's out: all of it over, and pairs told so)
-        try { DpsStopAll(); } catch(Exception ex) { Log.Warning(ex, "[out] the DPS couldn't be stopped"); }
-        try { EndKissFromUi(); } catch(Exception ex) { Log.Warning(ex, "[out] the kiss couldn't be ended"); }
-        try { EndGrab(); } catch(Exception ex) { Log.Warning(ex, "[out] the grab couldn't be ended"); }
-        try { OutLetsGo(); } catch(Exception ex) { Log.Warning(ex, "[out] the hands couldn't all be let go"); }
-        try { RpPutAway(me); } catch(Exception ex) { Log.Warning(ex, "[out] the props couldn't be put away"); }   // (what's in the hands: gone. With loose props it would fall)
+        foreach(var end in outEnds) try { end.Now(me); } catch(Exception ex) { Log.Warning(ex, $"[out] {new OurText(end.What)} couldn't be ended"); }
         // (whatever's found out about where they are: down they go)
         var shift = Vector2.Zero; var round = new RpOutPose.Round { FreeAhead = 1.5f, FreeBack = 1.5f, FreeLeft = 1.2f, FreeRight = 1.2f, WallBehind = 9, TableAhead = 9 };
         try { if(Root(me, out var at, out var turn, out var scale)) round = OutRound(me, at, turn, MathF.Max(scale.Y, .05f), out shift); } catch(Exception ex) { Log.Warning(ex, "[out] what's round them couldn't be looked at"); }
@@ -86,18 +81,6 @@ public sealed partial class Plugin {
         var lean = new Vector2(sway.X, sway.Z) / .03f;
         var (way, mirror) = RpOutPose.Pick(round, lean, (uint)tipsySeed + (uint)(RpClock / 60));
         outMine = new OutBody { Stage = RpSleepy.Stage.Going, Way = way, Mirror = mirror, At = RpClock, Shift = way is RpOutPose.Way.Wall or >= RpOutPose.Way.Table ? shift : default };
-    }
-    /// <summary>Every hand off whatever it's on, locked or not: it stayed up there, the arm drawn out to it. Nobody led or carried, no phone held up.</summary>
-    private void OutLetsGo() {
-        TailDragStop(string.Empty);
-        Unlock();
-        foreach(var h in hands) if(h != null) h.Releasing = true;
-        parkedHands[0] = parkedHands[1] = null;
-        foreach(var l in led.Values) if(!l.Watch) l.Releasing = true;
-        (holdHandsMode.On, holdHandsCommand, holdHandsWith) = (false, false, 0);
-        CarryStop(string.Empty);
-        PutPhoneAway();
-        mySign = 0;
     }
     /// <summary>What's round you: a few looks, once.</summary>
     private RpOutPose.Round OutRound(nint me, Vector3 at, Quaternion turn, float size, out Vector2 shift) {
@@ -204,12 +187,12 @@ public sealed partial class Plugin {
             if(!float.IsFinite(size)) size = 1;
         }
         var like = FightData.Deaths[outLikes[(int)o.Way]];
-        kissBefore.Clear();
-        kissTouched.Clear();
+        outBefore.Clear();
+        outTouched.Clear();
         for(var i = 0; i < count; i++) {
             var bone = BoneAt(pose, i, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null) return;
-            kissBefore[i] = StartOf(body, i, *bone);
+            outBefore[i] = StartOf(body, i, *bone);
         }
         Span<Quaternion> rest = stackalloc Quaternion[count], startDelta = stackalloc Quaternion[count], newDelta = stackalloc Quaternion[count], newTurn = stackalloc Quaternion[count], startTurn = stackalloc Quaternion[count];
         Span<Vector3> newAt = stackalloc Vector3[count];
@@ -219,7 +202,7 @@ public sealed partial class Plugin {
             var local = reference[i].Rotation;
             var localTurn = Quaternion.Normalize(new Quaternion(local.X, local.Y, local.Z, local.W));
             rest[i] = linked ? Quaternion.Normalize(rest[parent] * localTurn) : localTurn;
-            var start = kissBefore[i];
+            var start = outBefore[i];
             startTurn[i] = Quaternion.Normalize(new Quaternion(start.Rotation.X, start.Rotation.Y, start.Rotation.Z, start.Rotation.W));
             var startAt = ToVector(start.Translation);
             startDelta[i] = Quaternion.Normalize(startTurn[i] * Quaternion.Inverse(rest[i]));
@@ -229,15 +212,15 @@ public sealed partial class Plugin {
             var to = map.Mine[i] >= 0 ? turns[map.Mine[i]] : at >= 0 && like[at].LengthSquared() > .5f ? FightTurn(like[at], o.Mirror) : info.RestIfMissing[i] ? Quaternion.Identity : from;
             newDelta[i] = Quaternion.Normalize(newDelta[parent] * Quaternion.Slerp(from, to, w));
             newTurn[i] = Quaternion.Normalize(newDelta[i] * rest[i]);
-            var off = Vector3.Transform(startAt - ToVector(kissBefore[parent].Translation), Quaternion.Inverse(startTurn[parent]));
+            var off = Vector3.Transform(startAt - ToVector(outBefore[parent].Translation), Quaternion.Inverse(startTurn[parent]));
             newAt[i] = i == info.Hara ? Vector3.Lerp(startAt, hips * size, w) : newAt[parent] + Vector3.Transform(off, newTurn[parent]);
             if(!float.IsFinite(newTurn[i].W + newAt[i].X + newAt[i].Y + newAt[i].Z)) { newDelta[i] = startDelta[i]; newTurn[i] = startTurn[i]; newAt[i] = startAt; continue; }
             var put = BoneAt(pose, i, hkaPose.PropagateOrNot.DontPropagate);
             put->Translation.X = newAt[i].X; put->Translation.Y = newAt[i].Y; put->Translation.Z = newAt[i].Z;
             put->Rotation.X = newTurn[i].X; put->Rotation.Y = newTurn[i].Y; put->Rotation.Z = newTurn[i].Z; put->Rotation.W = newTurn[i].W;
-            kissTouched.Add(i);
+            outTouched.Add(i);
         }
-        if(kissTouched.Count > 0) KissDone(who, body, pose, count);
+        if(outTouched.Count > 0) KissDone(who, body, pose, count, outBefore, outTouched);
     }
 
     /// <summary>A wave going over you, still up: the knees give a little, the head drops. On top of the drunk's sway.</summary>
@@ -258,6 +241,32 @@ public sealed partial class Plugin {
         var at = RpClock - Math.Clamp(age, 0, 1e5f);
         if(remote.Out is { } had && had.Stage == (RpSleepy.Stage)stage && had.Way == (RpOutPose.Way)way && Math.Abs(had.At - at) < 1.5) return;
         remote.Out = new OutBody { Stage = (RpSleepy.Stage)stage, Way = (RpOutPose.Way)way, Mirror = mirror != 0, At = at, Shift = new Vector2(0, Math.Clamp(shift, -.6f, .6f)) };
+    }
+}
+
+/// <summary>Who's out, for whoever has to know: on any thread.</summary>
+internal sealed class PassedOut {
+    /// <summary>Something that ends as you go down: what it is, for the log, and how. Each on its own: one that fails doesn't keep the others going.</summary>
+    internal readonly record struct End(string What, Action<nint> Now);
+
+    /// <summary>All of it at one moment, never changed again: another one takes its place.</summary>
+    private sealed record Cold(HashSet<nint> Who, bool Me);
+    private static readonly Cold nobody = new(new(), false);
+    private static volatile Cold cold = nobody;
+
+    /// <summary>Out cold, or on the way there or back: nothing's started with them, nothing goes on - no DPS, no kiss, nothing below a shoulder or a hand.</summary>
+    internal static bool Is(nint who) => cold.Who.Contains(who);
+    /// <summary>...and you: then nothing with anyone.</summary>
+    internal static bool Me => cold.Me;
+
+    internal static void Tell(Dictionary<nint, Plugin.OutBody> shown, bool me) {
+        if(cold.Me == me && Same(cold.Who, shown)) return;
+        cold = shown.Count == 0 && !me ? nobody : new([.. shown.Keys], me);
+    }
+    private static bool Same(HashSet<nint> who, Dictionary<nint, Plugin.OutBody> shown) {
+        if(who.Count != shown.Count) return false;
+        foreach(var (one, _) in shown) if(!who.Contains(one)) return false;
+        return true;
     }
 }
 

@@ -185,7 +185,7 @@ public sealed partial class Plugin {
     /// <summary>A hand of yours on someone who's turned it off meanwhile (or their hair, set not to be grabbed): let go. The same with someone who's passed
     /// out, where nobody's hand goes then - and with someone who isn't a pair of yours any more.</summary>
     private void UpdateTouchRefused() {
-        bool Refused(nint actor, int zone) => TouchRefused(actor) || (ZoneDef.All[zone].Kind == ZoneKind.Hair && HairRefused(actor)) || (LalaOff(ZoneDef.All[zone].Kind) && PassedOut(actor));
+        bool Refused(nint actor, int zone) => TouchRefused(actor) || (ZoneDef.All[zone].Kind == ZoneKind.Hair && HairRefused(actor)) || (LalaOff(ZoneDef.All[zone].Kind) && PassedOut.Is(actor));
         if(!Client.IsGPosing && !StrangersTest)
             foreach(var hold in hands) {
                 if(hold is not { Releasing: false }) continue;

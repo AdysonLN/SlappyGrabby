@@ -56,7 +56,6 @@ another one takes its place each time, whole:
   Plugin.fingersInNow
   Plugin.tailLedNow
   Voices.activity
-  Plugin.outCold
   Plugin.shotRefused
 
 kept a little while after they've gone, on purpose: back from a redraw they're still the same. Forgets by itself, autoSeen knows them by their hash too:

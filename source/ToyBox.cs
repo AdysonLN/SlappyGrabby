@@ -323,7 +323,7 @@ public sealed partial class Plugin {
         // (pairs': theirs as sent - the spot it's going into only if this screen lets it)
         if(config.Enabled)
             foreach(var remote in remotes.Values) {
-                if(remote.Owner == 0 || !ObjectAlive(remote.Owner) || DrawnLalafell(remote.Owner) || PassedOut(remote.Owner)) continue;
+                if(remote.Owner == 0 || !ObjectAlive(remote.Owner) || DrawnLalafell(remote.Owner) || PassedOut.Is(remote.Owner)) continue;
                 foreach(var sent in remote.Toybox) {
                     if(sent == null || sent.Kind < 0 || sent.Kind >= ToyKinds) continue;
                     var glide = remote.ToyGlides[sent.Side].Now(sent, sent.Kind, new(sent.Edit.Move, sent.Edit.Turn, sent.Edit.Elbow, sent.Length, sent.Width, sent.Speed, sent.DepthMin, sent.DepthMax,
@@ -357,7 +357,7 @@ public sealed partial class Plugin {
             AddToyTargets(targets, me!.Address);
             var mine = MyIdent();
             foreach(var remote in remotes.Values) {
-                if(remote.Owner == 0 || !ObjectAlive(remote.Owner) || DrawnLalafell(remote.Owner) || PassedOut(remote.Owner)) continue;
+                if(remote.Owner == 0 || !ObjectAlive(remote.Owner) || DrawnLalafell(remote.Owner) || PassedOut.Is(remote.Owner)) continue;
                 if(remote.ToyboxOk.Contains(mine) || remote.Dps.Accepts.Contains(mine) || scene.Dps.Between(me.Address, remote.Owner)) AddToyTargets(targets, remote.Owner);
             }
             foreach(var (npc, npcAt) in npcs) if(Vector3.Distance(npcAt, me.Position) <= 4f) AddToyTargets(targets, npc);
@@ -375,7 +375,7 @@ public sealed partial class Plugin {
 
     /// <summary>A pair who may use their toys on you: allowed DPS with you, or said yes to once.</summary>
     private bool ToyOkFrom(RemotePlayer remote) =>
-        DpsOkFrom(remote) || (!outColdMe && toyOnce.Contains(remote.Uid) && !(dpsDenied.TryGetValue(remote.Uid, out var until) && until > DateTime.UtcNow));
+        DpsOkFrom(remote) || (!PassedOut.Me && toyOnce.Contains(remote.Uid) && !(dpsDenied.TryGetValue(remote.Uid, out var until) && until > DateTime.UtcNow));
 
     private void ToyAsks(Dalamud.Game.ClientState.Objects.Types.IGameObject? me, bool on) {
         // (yours: Motion on near a pair who hasn't let you)
@@ -409,7 +409,7 @@ public sealed partial class Plugin {
 
     private void DrawToyAskPrompt() {
         if(!remotes.TryGetValue(toyAsking, out var remote) || remote.Owner == 0) return;
-        if(outColdMe || config.AutoDenyDps && !config.DefDpsOk) { dpsDenied[toyAsking] = DateTime.UtcNow.AddSeconds(20); return; }
+        if(PassedOut.Me || config.AutoDenyDps && !config.DefDpsOk) { dpsDenied[toyAsking] = DateTime.UtcNow.AddSeconds(20); return; }
         var name = NameOf(remote.Owner);
         var answer = ConsentPrompt("toy", remote, name, "wants to use a toy on you.", extra: AlwaysIsDps);
         if(answer == ConsentChoice.Always) {
@@ -441,7 +441,7 @@ public sealed partial class Plugin {
     /// <summary>A pair's toy going into this one: into themselves, into you if you allow DPS with them, into another pair if
     /// that one's said their toys may.</summary>
     private bool ToyTargetAllowed(RemotePlayer giver, nint target) {
-        if(PassedOut(target)) return false;
+        if(PassedOut.Is(target)) return false;
         if(target == giver.Owner) return true;
         if(SelfActor() is { } me && target == me.Address) return ToyOkFrom(giver);
         var giverIdent = IdentOf(giver.Owner);

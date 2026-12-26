@@ -210,7 +210,7 @@ public sealed partial class Plugin {
     }
 
     private bool RemoteToyAccepted(string uid) {
-        if(outColdMe) return false;   // (passed out: none of it - RpPassOut.cs)
+        if(PassedOut.Me) return false;   // (passed out: none of it - RpPassOut.cs)
         if(remoteToyDenied.TryGetValue(uid, out var until) && until > DateTime.UtcNow) return false;
         if(remoteToyOnce.Contains(uid)) return true;
         foreach(var p in config.SyncPairs) if(p.Uid == uid) return p.DpsOk;
@@ -353,7 +353,7 @@ public sealed partial class Plugin {
 
     private void DrawRemoteToyPrompt() {
         if(!remotes.TryGetValue(remoteToyAsking, out var remote) || remote.Owner == 0) return;
-        if(outColdMe || config.AutoDenyDps && !config.DefDpsOk) { RemoteToyEndFor(remoteToyAsking); return; }
+        if(PassedOut.Me || config.AutoDenyDps && !config.DefDpsOk) { RemoteToyEndFor(remoteToyAsking); return; }
         var name = NameOf(remote.Owner);
         var none = !Array.Exists(MyRemoteGear(), g => g.On);
         var answer = ConsentPrompt("remotetoy", remote, name, none ? "wants the remote for your toys (you have none set up: /slappy remote, My toys)." : "wants the remote for your toys.", extra: AlwaysIsDps);

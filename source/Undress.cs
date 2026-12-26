@@ -334,7 +334,7 @@ public sealed partial class Plugin {
     }
 
     private bool UndressWhitelisted(string uid) {
-        if(outColdMe) return false;   // (passed out: nobody undresses you - RpPassOut.cs)
+        if(PassedOut.Me) return false;   // (passed out: nobody undresses you - RpPassOut.cs)
         foreach(var p in config.SyncPairs) if(p.Uid == uid) return p.UndressOk;
         return AutoPrefForUid(uid)?.UndressOk ?? config.DefUndressOk;
     }
@@ -342,7 +342,7 @@ public sealed partial class Plugin {
     private void DrawUndressPrompt() {
         if(undressAsking is not { } asking || !remotes.TryGetValue(asking.Uid, out var remote) || remote.Owner == 0) return;
         var name = NameOf(remote.Owner);
-        if(outColdMe || config.AutoDenyUndress && !config.DefUndressOk) {
+        if(PassedOut.Me || config.AutoDenyUndress && !config.DefUndressOk) {
             undressDenied[asking.Uid] = DateTime.UtcNow.AddSeconds(15);
             remote.UndressWanted = 0;
             if(LoggingOn) Log.Information($"[undress] {Who(remote)}: denied (auto)");

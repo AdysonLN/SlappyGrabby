@@ -875,7 +875,7 @@ public sealed partial class Plugin {
                 nint target = 0;
                 if(w != null) target = w.To == "self" ? remote.Owner : byIdent.TryGetValue(w.To, out var found) ? found : 0;
                 // (a Lalafell - holding or held: not the breasts, butt, thighs, penis or balls - whatever their side sends)
-                if(target != 0 && w != null && LalaOff(ZoneDef.All[w.Zone].Kind) && (DrawnLalafell(target) || PassedOut(target) || (owner != 0 && DrawnLalafell(owner)))) target = 0;
+                if(target != 0 && w != null && LalaOff(ZoneDef.All[w.Zone].Kind) && (DrawnLalafell(target) || PassedOut.Is(target) || (owner != 0 && DrawnLalafell(owner)))) target = 0;
                 // (stroking or fingering you: a DPS like any other - only one you've said yes to)
                 if(target != 0 && w is { Stroking: true } && target != remote.Owner && (target == self ? !DpsOkFrom(remote) : !StrokeAgreed(remote, target))) target = 0;
                 // (a hand on a hand that's just been said no to)

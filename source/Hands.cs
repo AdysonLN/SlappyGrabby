@@ -2135,7 +2135,7 @@ public sealed partial class Plugin {
     private void HandsUnseen(nint owner, HandHold?[] set) {
         for(var side = 0; side < 2; side++) {
             if(set[side] is not { } hold) continue;
-            hold.OwnerOut = PassedOut(owner);
+            hold.OwnerOut = PassedOut.Is(owner);
             if(hold.Slap) { if(SlapStep(hold, lastDt)) hold.SlapImpact = null; }
             else hold.Weight = Math.Clamp(hold.Weight + (hold.GoesBack ? -lastDt / ReleaseTime : lastDt / ReachTime), 0, 1);
             if(!hold.Releasing || hold.Weight > 0) continue;
@@ -2171,7 +2171,7 @@ public sealed partial class Plugin {
         PhaseEnd(ref phase);
         var leftLast = LeftLast(set);
         // (someone passed out holds nothing: their arm goes down with them)
-        if(!preview) foreach(var one in hands) if(one != null) { one.OwnerOut = PassedOut(actor); EaseElbow(one, dt, renderFrame); }
+        if(!preview) foreach(var one in hands) if(one != null) { one.OwnerOut = PassedOut.Is(actor); EaseElbow(one, dt, renderFrame); }
         for(var nth = 0; nth < 2; nth++) {
             var side = leftLast ? 1 - nth : nth;
             Phase(ref phase, "set: 1 hold, grip");

@@ -22,7 +22,7 @@ public sealed partial class Plugin {
     private bool RpCanWith(nint who) => who != 0 && ObjectAlive(who) && !RpAwayFrom(who) && !Client.IsGPosing;
 
     /// <summary>Not to be handed anything now: passed out (RpPassOut.cs).</summary>
-    private bool RpAwayFrom(nint who) => PassedOut(who);
+    private bool RpAwayFrom(nint who) => PassedOut.Is(who);
 
     /// <summary>(The scene asks) whether somebody may do that to what's another one's. What's yours: as you've set it; a pair's: as they say.</summary>
     private bool RpAllows(long by, long whose, long id, Access op) => op switch {

@@ -798,7 +798,7 @@ public sealed partial class Plugin {
     /// <summary>A pair allowed to do DPS things to you - milk you by hand, bring you to climax by Grab Tits: their
     /// DPS allowed (always, or by default), or a DPS between you two going now (said yes to).</summary>
     private bool DpsOkFrom(RemotePlayer remote) {
-        if(outColdMe) return false;   // (passed out: none of it - RpPassOut.cs)
+        if(PassedOut.Me) return false;   // (passed out: none of it - RpPassOut.cs)
         if(remote.Owner == 0 || SelfActor() is not { } self) return false;
         if(dpsDenied.TryGetValue(remote.Uid, out var until) && until > DateTime.UtcNow) return false;
         if(scene.Dps.Between(remote.Owner, self.Address)) return true;
@@ -807,7 +807,7 @@ public sealed partial class Plugin {
     }
 
     private bool DpsAccepted(string uid) {
-        if(outColdMe) return false;
+        if(PassedOut.Me) return false;
         if(dpsDenied.TryGetValue(uid, out var until) && until > DateTime.UtcNow) return false;   // (said no / stopped it: for a while)
         if(dpsOnce.Contains(uid)) return true;
         foreach(var p in config.SyncPairs) if(p.Uid == uid) return p.DpsOk;
@@ -817,7 +817,7 @@ public sealed partial class Plugin {
     private void DrawDpsPrompt() {
         if(!remotes.TryGetValue(dpsAsking, out var remote) || remote.Owner == 0) return;
         var name = NameOf(remote.Owner);
-        if(outColdMe || config.AutoDenyDps && !config.DefDpsOk) { dpsDenied[dpsAsking] = DateTime.UtcNow.AddSeconds(20); return; }
+        if(PassedOut.Me || config.AutoDenyDps && !config.DefDpsOk) { dpsDenied[dpsAsking] = DateTime.UtcNow.AddSeconds(20); return; }
         string message;
         var spotName = DpsNames[Math.Clamp(dpsAskingHole, 0, DpsNames.Length - 1)];
         // (the mouth, a hand on the butthole)
