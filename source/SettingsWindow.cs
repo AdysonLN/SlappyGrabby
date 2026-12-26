@@ -721,7 +721,7 @@ public sealed partial class Plugin {
                 BindPopup("plappy", "Plappy", 0, TileCommand("plappy"));
             }
             ImGui.SetCursorScreenPos(new Vector2(rowAt.X + width - 36 * Scale, top));
-            if(ActionTile("dpssettings", FontAwesomeIcon.SlidersH, null, new Vector2(height), false, Amber, AmberLit)) plugin.OpenDps(true);
+            if(ActionTile("dpssettings", FontAwesomeIcon.SlidersH, null, new Vector2(height), false, Amber, AmberLit)) plugin.dpsCommands.OpenDps(true);
             if(ImGui.IsItemHovered()) PluginTip.Action("DPS Settings");
             ImGui.SetCursorScreenPos(new Vector2(rowAt.X, rowAt.Y + rowHeight + BlockGap));
             return changed;
@@ -850,7 +850,7 @@ public sealed partial class Plugin {
 
         /// <summary>A spot's tile clicked: the mouth and hands ask which part first - the rest start at once.</summary>
         private void DpsSpotClicked(int which, bool bottom) {
-            if(which != 2 && !DpsHand(which) && which != DpsTits) { plugin.DpsCommand(which, bottom); return; }
+            if(which != 2 && !DpsLink.Hand(which) && which != DpsTits) { plugin.dpsCommands.DpsCommand(which, bottom); return; }
             partPickWhich = which;
             partPickBottom = bottom;
             partPickOpen = true;
@@ -867,32 +867,32 @@ public sealed partial class Plugin {
                 var titjob = partPickBottom ? plugin.dps.ReceivingIn(DpsTits) : plugin.dps.GivingIn(DpsTits);
                 if(ImGui.Selectable("Grab Tits##titsgrab", plugin.GrabbingTits)) { plugin.ToggleGrabTits(); ImGui.CloseCurrentPopup(); }
                 if(ImGui.IsItemHovered()) PluginTip.Text(plugin.GrabbingTits ? "Let go." : "Both your hands on your target's breasts - nobody targeted: your own -\nsqueezing, rolling, pulling and lifting them.");
-                if(ImGui.Selectable("Titjob##titsjob", titjob)) { plugin.DpsCommand(DpsTits, partPickBottom); ImGui.CloseCurrentPopup(); }
+                if(ImGui.Selectable("Titjob##titsjob", titjob)) { plugin.dpsCommands.DpsCommand(DpsTits, partPickBottom); ImGui.CloseCurrentPopup(); }
                 PluginTip.EndPopup();
                 return;
             }
             var going = plugin.dps.DpsAnalGoing(which, partPickBottom);
             var front = plugin.dps.DpsFrontWord(which, partPickBottom);
-            ImGui.TextDisabled(which == 2 ? "Mouth on" : DpsHand(which) ? (which == DpsLeftHand ? "Left hand on" : "Right hand on") : DpsNames[which]);
+            ImGui.TextDisabled(which == 2 ? "Mouth on" : DpsLink.Hand(which) ? (which == DpsLeftHand ? "Left hand on" : "Right hand on") : DpsNames[which]);
             // (your hand on a penis: stroked - or tapped, whether it's read as the flaccid one or not)
-            var tapPick = DpsHand(which) && plugin.HandIsMine(partPickBottom);
+            var tapPick = DpsLink.Hand(which) && plugin.HandIsMine(partPickBottom);
             var tapping = tapPick && plugin.HandMotionOf(which) == 2;
             if(ImGui.Selectable($"{front}##partfront", going == false && !tapping)) {
                 // (picked: stroked - whatever the shaft's read as, flaccid or caged; switched over while going: HandDps sees it)
                 if(tapPick) plugin.SetHandMotion(which, 1);
-                if(going != false) plugin.DpsCommand(which, partPickBottom, false);
+                if(going != false) plugin.dpsCommands.DpsCommand(which, partPickBottom, false);
                 ImGui.CloseCurrentPopup();
             }
             if(tapPick && ImGui.Selectable("Tapping##parttap", going == false && tapping)) {
                 plugin.SetHandMotion(which, 2);
-                if(going != false) plugin.DpsCommand(which, partPickBottom, false);
+                if(going != false) plugin.dpsCommands.DpsCommand(which, partPickBottom, false);
                 ImGui.CloseCurrentPopup();
             }
             if(tapPick && ImGui.IsItemHovered()) PluginTip.Text("Tapped with the hand instead of stroked.");
-            if(ImGui.Selectable($"Butthole##partback", going == true)) { if(going != true) plugin.DpsCommand(which, partPickBottom, true); ImGui.CloseCurrentPopup(); }
+            if(ImGui.Selectable($"Butthole##partback", going == true)) { if(going != true) plugin.dpsCommands.DpsCommand(which, partPickBottom, true); ImGui.CloseCurrentPopup(); }
             if(going != null) {
                 ImGui.Separator();
-                if(ImGui.Selectable("Stop##partstop")) { plugin.DpsCommand(which, partPickBottom, going.Value); ImGui.CloseCurrentPopup(); }
+                if(ImGui.Selectable("Stop##partstop")) { plugin.dpsCommands.DpsCommand(which, partPickBottom, going.Value); ImGui.CloseCurrentPopup(); }
             }
             PluginTip.EndPopup();
         }
@@ -1404,30 +1404,30 @@ public sealed partial class Plugin {
                     var posed = Client.IsGPosing;
                     if(!posed && from != me.Address && on != me.Address) continue;
                     // (fingering her: the hand's the one giving, she's taking - the other way round from a shaft)
-                    var fingers = DpsHand(which) && plugin.FingeringNow(from, on, which);
+                    var fingers = DpsLink.Hand(which) && plugin.FingeringNow(from, on, which);
                     var giving = fingers ? on == me.Address : from == me.Address;
                     var other = giving ? (fingers ? from : on) : (fingers ? on : from);
                     // (a posed hand: whose hand it is first - the one doing it)
-                    var who = posed ? (from == on ? $"{plugin.ShownNameOf(from)}, on themselves" : DpsHand(which) || plugin.DpsPoseRim(from, on, which) ? $"{plugin.ShownNameOf(on)}  →  {plugin.ShownNameOf(from)}" : $"{plugin.ShownNameOf(from)}  →  {plugin.ShownNameOf(on)}")
-                        : from == on ? "You, on yourself" : giving ? $"You  →  {plugin.ShownNameOf(other)}" : $"{plugin.ShownNameOf(other)}  →  You";
-                    Action<int>? sw = plugin.dps.CanSwitchDps(from, on, which) ? hole => plugin.SwitchDps(from, on, which, hole) : null;
+                    var who = posed ? (from == on ? $"{plugin.dpsActors.ShownNameOf(from)}, on themselves" : DpsLink.Hand(which) || plugin.DpsPoseRim(from, on, which) ? $"{plugin.dpsActors.ShownNameOf(on)}  →  {plugin.dpsActors.ShownNameOf(from)}" : $"{plugin.dpsActors.ShownNameOf(from)}  →  {plugin.dpsActors.ShownNameOf(on)}")
+                        : from == on ? "You, on yourself" : giving ? $"You  →  {plugin.dpsActors.ShownNameOf(other)}" : $"{plugin.dpsActors.ShownNameOf(other)}  →  You";
+                    Action<int>? sw = plugin.dps.CanSwitchDps(from, on, which) ? hole => plugin.dpsCommands.SwitchDps(from, on, which, hole) : null;
                     var (f, o, w) = (from, on, which);
-                    if(DpsHand(which)) {
+                    if(DpsLink.Hand(which)) {
                         var hand = which - DpsLeftHand;
                         var speed = on == me.Address ? (config.HandStrokes is { Length: 2 } strokes ? strokes[hand].Speed : 0f)
                             : plugin.RemoteFor(on)?.Hands[hand] is { Stroking: true } held ? held.Grip.StrokeSpeed : 0f;
                         // (fingering her, not stroking: said so)
-                        rows.Add((who, giving ? Amber : DpsPink, which, sw, fingers ? (speed > 0 ? $"fingering {speed:0} / min" : "fingering") : speed > 0 ? $"{speed:0} / min" : "stroking", null, () => plugin.DpsEnd(f, o, w),
-                            plugin.RateSlides(on, hand) ? (on, hand) : null, fingers ? "fingering " : string.Empty));
+                        rows.Add((who, giving ? Amber : DpsPink, which, sw, fingers ? (speed > 0 ? $"fingering {speed:0} / min" : "fingering") : speed > 0 ? $"{speed:0} / min" : "stroking", null, () => plugin.dpsCommands.DpsEnd(f, o, w),
+                            plugin.dpsRates.RateSlides(on, hand) ? (on, hand) : null, fingers ? "fingering " : string.Empty));
                     } else if(which == 2) {
                         // (the mouth, moved by its owner's settings: its speed - licking: nothing's in anything, no depth)
                         var moved = false; var licks = false;
                         if(plugin.scene.Mouths.Between(from, on) is { } oral) { moved = true; licks = oral.Lick; }
                         if(!moved) licks = plugin.OralLicked(from, on, which);
-                        var kind = licks ? Plugin.RateLick : Plugin.RateBob;
-                        rows.Add((who, giving ? Amber : DpsPink, which, sw, licks ? "licking" : null, licks ? null : plugin.DpsInsideNow(from, on, which) ?? 0f, () => plugin.DpsEnd(f, o, w),
-                            moved && plugin.RateSlides(on, kind) ? (on, kind) : null, licks ? "licking " : string.Empty));
-                    } else rows.Add((who, giving ? Amber : DpsPink, which, sw, null, plugin.DpsInsideNow(from, on, which) ?? 0f, () => plugin.DpsEnd(f, o, w), null, string.Empty));
+                        var kind = licks ? DpsRates.RateLick : DpsRates.RateBob;
+                        rows.Add((who, giving ? Amber : DpsPink, which, sw, licks ? "licking" : null, licks ? null : plugin.dpsCommands.DpsInsideNow(from, on, which) ?? 0f, () => plugin.dpsCommands.DpsEnd(f, o, w),
+                            moved && plugin.dpsRates.RateSlides(on, kind) ? (on, kind) : null, licks ? "licking " : string.Empty));
+                    } else rows.Add((who, giving ? Amber : DpsPink, which, sw, null, plugin.dpsCommands.DpsInsideNow(from, on, which) ?? 0f, () => plugin.dpsCommands.DpsEnd(f, o, w), null, string.Empty));
                 }
                 if(plugin.testToy.On && plugin.testToy.Shown is >= 0 and <= 2 and var propAt)
                     rows.Add(("Test Toy  →  You", Teal, propAt, null, null, plugin.testToy.Deep, plugin.testToy.Drop, null, string.Empty));
@@ -1470,12 +1470,12 @@ public sealed partial class Plugin {
                         Slide("Roll##scrz", ref sc.Turn.Z, 180f, "%.1f\u00b0");
                         if(ImGui.Button("Reset##screset")) { sc.Nudge = default; sc.Turn = default; }
                     };
-                    rows.Add(($"{plugin.ShownNameOf(c)}  →  {plugin.ShownNameOf(d)}", Teal, -1, null, null, null, () => plugin.carrying.SceneCarryRemove(c, d), null, "Carry"));
+                    rows.Add(($"{plugin.dpsActors.ShownNameOf(c)}  →  {plugin.dpsActors.ShownNameOf(d)}", Teal, -1, null, null, null, () => plugin.carrying.SceneCarryRemove(c, d), null, "Carry"));
                 }
                 foreach(var (giver, receiver, hold) in plugin.GposeHandHolds()) {
                     var (g, r, h) = (giver, receiver, hold);
                     rowPicks[rows.Count] = (HoldPoses.SceneHoldNames, plugin.holdPoses.SceneHoldPick(g, r), to => plugin.holdPoses.SceneHoldPickSet(g, r, to));
-                    rows.Add(($"{plugin.ShownNameOf(g)}  →  {plugin.ShownNameOf(r)}", Teal, -1, null, null, null, () => h.LetGo(HandRelease.GPose), null, "Hand hold"));
+                    rows.Add(($"{plugin.dpsActors.ShownNameOf(g)}  →  {plugin.dpsActors.ShownNameOf(r)}", Teal, -1, null, null, null, () => h.LetGo(HandRelease.GPose), null, "Hand hold"));
                 }
                 foreach(var (holder, line) in plugin.poseLeashes.ToArray()) {
                     var (h, l) = (holder, line.Actor);
@@ -1511,7 +1511,7 @@ public sealed partial class Plugin {
                             ImGui.TextDisabled("Ctrl + click / drag on the leashed one: where it's clipped on.");
                         }
                     };
-                    rows.Add(($"{plugin.ShownNameOf(h)}  →  {plugin.ShownNameOf(l)}", Teal, -1, null, null, null, () => plugin.GposeLeashRemove(h, l), null, line.Balloon ? "Balloon" : "Leash"));
+                    rows.Add(($"{plugin.dpsActors.ShownNameOf(h)}  →  {plugin.dpsActors.ShownNameOf(l)}", Teal, -1, null, null, null, () => plugin.GposeLeashRemove(h, l), null, line.Balloon ? "Balloon" : "Leash"));
                 }
             }
             for(var i = 0; i < rows.Count; i++) {
@@ -1640,10 +1640,10 @@ public sealed partial class Plugin {
                     } else {
                         sliderWidth = MathF.Min(right - x, 170 * Scale);
                         sliderLeft = right - sliderWidth;
-                        if(DpsHand(which) && sliderLeft - x > 18 * Scale) IconText(draw, new Vector2(sliderLeft - 12 * Scale, at.Y + height / 2), FontAwesomeIcon.HandPaper, Muted, 0.75f);
+                        if(DpsLink.Hand(which) && sliderLeft - x > 18 * Scale) IconText(draw, new Vector2(sliderLeft - 12 * Scale, at.Y + height / 2), FontAwesomeIcon.HandPaper, Muted, 0.75f);
                     }
-                    var (least, most) = Plugin.RateRange[sliding.Kind];
-                    var shown = plugin.RateShown(sliding.Owner, sliding.Kind);
+                    var (least, most) = DpsRates.RateRange[sliding.Kind];
+                    var shown = plugin.dpsRates.RateShown(sliding.Owner, sliding.Kind);
                     var value = float.IsFinite(shown) ? Math.Clamp(shown, least, most) : least;
                     // (what it's doing said too, where it fits)
                     var format = ImGui.CalcTextSize($"{word}000 / min").X + 14 * Scale <= sliderWidth ? $"{word}%.0f / min" : ImGui.CalcTextSize("000 / min").X + 14 * Scale <= sliderWidth ? "%.0f / min" : "%.0f";
@@ -1651,20 +1651,20 @@ public sealed partial class Plugin {
                     ImGui.SetNextItemWidth(sliderWidth);
                     ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, ImGui.GetFrameHeight() / 2);
                     ImGui.PushStyleVar(ImGuiStyleVar.GrabRounding, ImGui.GetFrameHeight() / 2);
-                    if(ImGui.SliderFloat($"##dpsnowrate{i}", ref value, least, most, format)) plugin.RateChange(sliding.Owner, sliding.Kind, value);
+                    if(ImGui.SliderFloat($"##dpsnowrate{i}", ref value, least, most, format)) plugin.dpsRates.RateChange(sliding.Owner, sliding.Kind, value);
                     ImGui.PopStyleVar(2);
-                    if(ImGui.IsItemHovered() && !ImGui.GetIO().KeyCtrl && ImGui.GetIO().MouseWheel != 0) plugin.RateChange(sliding.Owner, sliding.Kind, MathF.Round((value + ImGui.GetIO().MouseWheel * 5f) / 5f) * 5f);
-                    if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) plugin.RateReset(sliding.Owner, sliding.Kind);
+                    if(ImGui.IsItemHovered() && !ImGui.GetIO().KeyCtrl && ImGui.GetIO().MouseWheel != 0) plugin.dpsRates.RateChange(sliding.Owner, sliding.Kind, MathF.Round((value + ImGui.GetIO().MouseWheel * 5f) / 5f) * 5f);
+                    if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) plugin.dpsRates.RateReset(sliding.Owner, sliding.Kind);
                     if(ImGui.IsItemHovered()) {
                         const string note = "Both partners can adjust the speed.";
-                        if(plugin.RateMine(sliding.Owner, sliding.Kind))
+                        if(plugin.dpsRates.RateMine(sliding.Owner, sliding.Kind))
                             PluginTip.Show(null, note, ("Adjust speed", "Wheel"), ("Restore default", "RMB"));
                         else PluginTip.Show(null, note, ("Adjust speed", "Wheel"));
                     }
                 } else if(rate != null) {
                     var rateSize = ImGui.CalcTextSize(rate);
                     draw.AddText(new Vector2(metricRight - rateSize.X, textY), ImGui.GetColorU32(Soft), rate);
-                    if(DpsHand(which)) IconText(draw, new Vector2(metricRight - rateSize.X - 14 * Scale, at.Y + height / 2), FontAwesomeIcon.HandPaper, Muted, 0.75f);
+                    if(DpsLink.Hand(which)) IconText(draw, new Vector2(metricRight - rateSize.X - 14 * Scale, at.Y + height / 2), FontAwesomeIcon.HandPaper, Muted, 0.75f);
                 } else if(deep is { } inside) {
                     var label = $"{inside * 100f:0.0} cm";
                     var labelWidth = ImGui.CalcTextSize("00.0 cm").X;
@@ -1714,7 +1714,7 @@ public sealed partial class Plugin {
                     var alignWidth = ImGui.CalcTextSize("Align").X + 8 * Scale + 36 * Scale;
                     var stopX = MathF.Max(toysAt.X + toysSize.X + 6 * Scale, left + inner - alignWidth - 22 * Scale - stopSize.X);
                     ImGui.SetCursorScreenPos(new Vector2(stopX, segAt.Y + (segment.Y - stopSize.Y) / 2));
-                    if(DpsPill("dpsstopall", "STOP", stopSize, Look.Stop)) { plugin.DpsStopAll(); plugin.testToy.Drop(); }
+                    if(DpsPill("dpsstopall", "STOP", stopSize, Look.Stop)) { plugin.dpsCommands.DpsStopAll(); plugin.testToy.Drop(); }
                     Tip("Ends every one going on with you - yours, and anyone's");
                 }
                 ImGui.SetCursorScreenPos(afterSwitch);

@@ -86,7 +86,7 @@ public sealed partial class Plugin {
         if(!IpcDpsLiveReady || Objects.LocalPlayer?.Address is not (var me and not 0) || dps.RealActor(IpcActorAt(partner)) is not (var who and not 0)) return false;
         foreach(var one in scene.Dps) {
             if(one.Which != spot || (receive ? one.On != me || dps.RealActor(one.From) != who : one.From != me || dps.RealActor(one.On) != who)) continue;
-            DpsEnd(one.From, one.On, one.Which);
+            dpsCommands.DpsEnd(one.From, one.On, one.Which);
             // (gone from what's going right away: asked again before the next frame, it would be theirs that's refused)
             scene.Publish(scene.Dps.Without(one));
             return true;

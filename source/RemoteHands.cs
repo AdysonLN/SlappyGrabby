@@ -554,7 +554,7 @@ public sealed partial class Plugin {
         new("faces", () => FaceMoodState(config)),
         new("idle face", () => IdleFaceState(mainConfig, phoneUp, heldFaces.Mine != 0)),
         new("DPS speed", () => dpsSpeeds.State(config)),
-        new("rates", RateState),
+        new("rates", dpsRates.RateState),
         new("climax", ClimaxSyncState),
         new("cum style", text => FluidLooks.State(text, config), StateOut.Looks),
         new("penis mode", PenisModeState),
@@ -753,7 +753,7 @@ public sealed partial class Plugin {
         new("idle face", ReceiveIdleFace),
         new("status", static (r, d) => r.Status = StatusLine.Known(Int(d, "stl", 0))),
         new("DPS speed", DpsSpeeds.Receive),
-        new("rates", ReceiveRates),
+        new("rates", DpsRates.ReceiveRates),
         new("climax", ReceiveClimaxSync),
         new("cum style", FluidLooks.Receive),
         new("penis mode", ReceivePenisMode),
@@ -1098,7 +1098,7 @@ public sealed partial class Plugin {
                     if(w.Finger) {
                         hold.Finger = true;
                         hold.Grip.FingerWhich = w.FingerAnal ? 1 : 0;
-                        hold.Grip.FingerHole = DpsHoleFor(target, hold.Grip.FingerWhich);
+                        hold.Grip.FingerHole = holeSpots.For(target, hold.Grip.FingerWhich);
                         RefreshHold(hold);
                     }
                     remote.Hands.Take(side, hold);

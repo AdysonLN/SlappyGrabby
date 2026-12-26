@@ -466,7 +466,7 @@ public sealed partial class Plugin {
             if(posing) {
                 var posedAs = Targets.GPoseTarget?.Address ?? 0;
                 var yourself = GposeSelfCopy();
-                foreach(var (address, name) in DpsPoseActors()) {
+                foreach(var (address, name) in dpsActors.DpsPoseActors()) {
                     var ours = ActorOfMine(address);
                     if(ours == null) continue;   // (your own actors only - anyone else there is still in the giver / receiver lists)
                     ImGui.SetCursorPosX(x);
@@ -604,7 +604,7 @@ public sealed partial class Plugin {
                 if(actorSceneOpen) {
                     var cast = new List<(nint Address, string Name)>();
                     // (GPose: every actor there - you among them, by name)
-                    if(posing) { cast.AddRange(DpsPoseActors()); me = GposeSelfCopy()?.Address ?? 0; }
+                    if(posing) { cast.AddRange(dpsActors.DpsPoseActors()); me = GposeSelfCopy()?.Address ?? 0; }
                     else {
                         if(me != 0) cast.Add((me, "You"));
                         foreach(var a in actors) cast.Add((a.Address, a.Label));
@@ -629,7 +629,7 @@ public sealed partial class Plugin {
                         ImGui.EndCombo();
                     }
                     ImGui.SetCursorPosX(x);
-                    var ok = sceneGiver != 0 && sceneReceiver != 0 && (sceneGiver != sceneReceiver || DpsHand(sceneSpot));
+                    var ok = sceneGiver != 0 && sceneReceiver != 0 && (sceneGiver != sceneReceiver || DpsLink.Hand(sceneSpot));
                     ImGui.BeginDisabled(!ok);
                     if(ImGui.Button("Add##actorscene", new Vector2(70 * scale, 0))) { if(!config.DpsOn) { config.DpsOn = true; Save(); } posedDps.Add(sceneGiver, sceneReceiver, sceneSpot); }
                     ImGui.EndDisabled();

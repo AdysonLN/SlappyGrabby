@@ -12,7 +12,7 @@ public sealed partial class Plugin {
     private void PoseRecordCommand(string label) {
         if(PoseRecorder.Now != null) { Chat.Print("[Slappy & Grabby] pose record: still at the last one."); return; }
         var clean = new string(label.Where(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_').Take(40).ToArray());
-        new PoseRecorder(clean.Length > 0 ? clean : "pose", scene, filesAhead, SelfActor, () => hands, () => DpsPoseActors().Select(a => a.Address)).Start();
+        new PoseRecorder(clean.Length > 0 ? clean : "pose", scene, filesAhead, SelfActor, () => hands, () => dpsActors.DpsPoseActors().Select(a => a.Address)).Start();
     }
 
     /// <summary>(Dev) how many stand-in actors the cum has on screen now - and how many pieces they carry.</summary>
@@ -89,7 +89,7 @@ public sealed partial class Plugin {
                 case Verb.DressTarget: RedressTargetCommand(); return;
                 case Verb.Toys: if(ownToys.ToysCommand(rest)) return; continue;
                 case Verb.Remote: RemoteToyCommand(rest); return;
-                case Verb.Dps: if(DpsCommandText(rest)) return; continue;
+                case Verb.Dps: if(dpsCommands.DpsCommandText(rest)) return; continue;
                 case Verb.Fight: FightCommand(rest); return;
                 case Verb.Drop: RpDropAll(); return;
                 case Verb.Count: RpCountCommand(); return;

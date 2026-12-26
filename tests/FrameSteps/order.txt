@@ -153,14 +153,14 @@ UiOn | let go key | UpdateLetGoKey
 UiOn | undress | () => { UpdateUndressKey(); UpdateUndressConsent(); }
 UiOn | fight | UpdateFight
 UiOn | lineup | () => lineUps.Update(config, SequencedActors(), WorldSteady(), ! NoFollowHere)
-UiOn | dps | UpdateDps
+UiOn | dps | dpsFrame.UpdateDps
 UiOn | remote toys | UpdateRemoteToys | () => { toyRuns = Array.Empty < ToyRun >(); remoteToyFelt = 0f; }
 UiOn | oral | UpdateOral
 UiOn | tits hands | () => { UpdateTitsCleavage(); UpdateTitsHands(); UpdateTitsCome(); UpdateGrabTits(); UpdateGrabTitsEveryone(); UpdateMilkKey(); }
 UiOn | shots refused | consents.UpdateShotRefused | consents.ClearShotRefusals
 UiOn | group | cumGroup.Update
 UiOn | hole fit | holeFits.Update
-UiOn | dps rates | UpdateRates
+UiOn | dps rates | dpsRates.UpdateRates
 UiOn | hand dps | UpdateHandDps
 UiOn | gpose settings | UpdateGposeProfiles
 UiOn | climax | UpdateClimax

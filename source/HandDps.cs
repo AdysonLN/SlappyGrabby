@@ -75,7 +75,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>That hand DPS fingers (not strokes): on the butthole - or no penis there.</summary>
-    private bool HandFingers(nint from, nint on, int which) => DpsHand(which) && (scene.Dps.Anal(from, on, which) || scene.Dps.Finger(from, on, which) || Fingered(from) == true);
+    private bool HandFingers(nint from, nint on, int which) => DpsLink.Hand(which) && (scene.Dps.Anal(from, on, which) || scene.Dps.Finger(from, on, which) || Fingered(from) == true);
 
     /// <summary>For the words only (asked before the models are read): fingered - or, not known yet, a woman.</summary>
     private bool FingeredInWords(nint actor) => Fingered(actor) ?? (actor != 0 && DrawnFemale(actor) && !DrawnLalafell(actor));
@@ -161,7 +161,7 @@ public sealed partial class Plugin {
     /// (where her clit is - her own front, from her hips and spine: lying down, bent over, it's still hers).</summary>
     private unsafe bool FingerSpot(nint actor, DpsHole hole, out Vector3 at, out Vector3 way, out Vector3 up, int which = 0) {
         up = default;
-        if(!DpsHoleWorld(actor, which, hole, out at, out way) || !Root(actor, out _, out var turn, out _)) return false;
+        if(!holeSpots.World(actor, which, hole, out at, out way) || !Root(actor, out _, out var turn, out _)) return false;
         var pose = Pose(actor, out _);
         var body = HandBody(actor);
         var front = Vector3.UnitZ;
@@ -216,7 +216,7 @@ public sealed partial class Plugin {
         using var lent2 = Spare.Set(out HashSet<(nint On, int Side)> wantedAnal);   // (those on the butthole: fingering it, whatever's in front)
         if(me != 0 && config.Enabled && PenisZone >= 0)
             foreach(var (from, on, which, _) in scene.Dps) {
-                if(!DpsHand(which) || on == 0 || (on != me && !Client.IsGPosing && !dps.LocalOrPet(on))) continue;
+                if(!DpsLink.Hand(which) || on == 0 || (on != me && !Client.IsGPosing && !dps.LocalOrPet(on))) continue;
                 if(!wanted.TryGetValue(on, out var both)) wanted[on] = both = new nint[2];
                 both[which == DpsLeftHand ? 0 : 1] = from;
                 if(scene.Dps.Anal(from, on, which)) wantedAnal.Add((on, which == DpsLeftHand ? 0 : 1));
@@ -287,7 +287,7 @@ public sealed partial class Plugin {
                             if(said) Log.Trace("hand dps", $"{Who(on)}'s other hand is in {Who(from)} already - the {new OurText(SideName[side])} hand does nothing");
                             continue;
                         }
-                        pussy = DpsHoleFor(from, anal ? 1 : 0);
+                        pussy = holeSpots.For(from, anal ? 1 : 0);
                         if(!FingerSpot(from, pussy, out centre, out var inward, out up, anal ? 1 : 0)) {
                             if(said) Log.Warning($"[hand dps] {Who(from)}'s pussy not found for the {new OurText(SideName[side])} hand");
                             continue;
@@ -316,7 +316,7 @@ public sealed partial class Plugin {
                 var phase = handDpsPhase.TryGetValue(key, out var p) ? p : 0;
                 // (your own climax, fingering yourself: quicker as it builds, slow after - SoloClimax.cs)
                 // (your hand: as fast as its row in the DPS window has it now - set there by you or the one it's on; DpsRates.cs)
-                var strokeSet = on == me && !Client.IsGPosing ? RateNow(side, config) : stroke.Speed;
+                var strokeSet = on == me && !Client.IsGPosing ? dpsRates.RateNow(side, config) : stroke.Speed;
                 // (coming on: quicker - past 240 too, if it was at it already)
                 var buildUp = on == me && from == me ? SoloStrokeSpeed(me) : 1f;
                 var speedNow = Math.Clamp(Math.Clamp(strokeSet, 10f, 240f) * buildUp, 10f, 240f * MathF.Max(1f, buildUp));
@@ -393,7 +393,7 @@ public sealed partial class Plugin {
         using var lent4 = Spare.Set(out HashSet<(nint, nint, int)> seen);
         // (the DPS here - and pairs' stroking hands this game doesn't know the DPS of: on themselves, say)
         using var lent5 = Spare.List(out List<(nint From, nint On, int Which)> strokes);
-        foreach(var (from, on, which, _) in scene.Dps) if(DpsHand(which)) strokes.Add((from, on, which));
+        foreach(var (from, on, which, _) in scene.Dps) if(DpsLink.Hand(which)) strokes.Add((from, on, which));
         foreach(var remote in remotes.Values) {
             if(remote.Owner == 0) continue;
             foreach(var h in remote.Hands)

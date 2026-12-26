@@ -489,7 +489,7 @@ internal static unsafe class Program {
             bool For() => Headless.Field(LinesOf(h).GetType(), "linedUpFor")!.GetValue(LinesOf(h)) != null;
             Begin(h, pal, Pussy, true);
             Run(h, wrong);
-            h.Call("SwitchDps", pal.At, me.At, Pussy, Finger);
+            h.Call("SwitchDps|dpsCommands.SwitchDps", pal.At, me.At, Pussy, Finger);
             Lines(h);
             Is(wrong, "lined up for it", For(), true);
             ((IList)h.Get("myDps|dps.myDps")!).Clear();

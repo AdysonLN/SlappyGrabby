@@ -275,8 +275,8 @@ public sealed partial class Plugin {
         var giving = false; var givingInHole = false; var taking = false;
         foreach(var (from, on, which, _) in scene.Dps) {
             if(OralLicked(from, on, which)) { if(from == me) taking = true; continue; }   // (licked: you take it; licking: nothing of yours in anything)
-            if(from == me) { giving = true; if(!DpsHand(which) && which != DpsTits) givingInHole = true; }   // (between the breasts: out in the open, as in a hand)
-            if(on == me && !DpsHand(which) && which != DpsTits) taking = true;
+            if(from == me) { giving = true; if(!DpsLink.Hand(which) && which != DpsTits) givingInHole = true; }   // (between the breasts: out in the open, as in a hand)
+            if(on == me && !DpsLink.Hand(which) && which != DpsTits) taking = true;
         }
         // (yours in a hole: it throbs, and it stays in there - nothing shot out; in a hand: it shoots; taking
         // it with one of your own: you shoot, from the moment you come)
@@ -300,7 +300,7 @@ public sealed partial class Plugin {
             foreach(var (from, on, which, _) in scene.Dps) {
                 if(!LocalOne(from) || (on != me && !LocalOne(on)) || !cameHere.Add(from)) continue;
                 if(OralLicked(from, on, which) || HandFingers(from, on, which)) OtherReceiverStart(from);
-                if(!OralLicked(from, on, which) && Fingered(from) != true) OtherClimaxStart(from, !DpsHand(which) && which != DpsTits);
+                if(!OralLicked(from, on, which) && Fingered(from) != true) OtherClimaxStart(from, !DpsLink.Hand(which) && which != DpsTits);
             }
         }
         GposeGroupClimax(me);   // (GPose: the posed actors come too)

@@ -63,9 +63,9 @@ public sealed partial class Plugin {
         if(!Client.IsGPosing || spot is < 0 or > 5) return false;
         var giver = IpcActorAt(giverIndex);
         var receiver = IpcActorAt(receiverIndex);
-        if(giver == 0 || receiver == 0 || (giver == receiver && !DpsHand(spot))) return false;
+        if(giver == 0 || receiver == 0 || (giver == receiver && !DpsLink.Hand(spot))) return false;
         // (only those the DPS tab would offer)
-        var actors = DpsPoseActors();
+        var actors = dpsActors.DpsPoseActors();
         if(!actors.Any(a => a.Address == giver) || !actors.Any(a => a.Address == receiver)) return false;
         var was = dpsPoseByIpc.Contains((giver, receiver));
         posedDps.Add(giver, receiver, spot);

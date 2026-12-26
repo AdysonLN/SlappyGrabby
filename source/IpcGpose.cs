@@ -78,7 +78,7 @@ public sealed partial class Plugin {
     private bool IpcGposeReady => Client.IsGPosing && config.Enabled;
 
     /// <summary>That GPose actor - one the DPS tab offers (0: not).</summary>
-    private nint IpcGposeActor(int index) => Client.IsGPosing && IpcActorAt(index) is var actor and not 0 && DpsPoseActors().Any(a => a.Address == actor) ? actor : 0;
+    private nint IpcGposeActor(int index) => Client.IsGPosing && IpcActorAt(index) is var actor and not 0 && dpsActors.DpsPoseActors().Any(a => a.Address == actor) ? actor : 0;
     private nint IpcActorToChange(int index) => IpcGposeReady ? IpcGposeActor(index) : 0;
 
     internal static bool IpcActionOk(int action) => action >= 0 && action < GposeActions.PoseActions.Length;
@@ -109,7 +109,7 @@ public sealed partial class Plugin {
         foreach(var one in posedDps.All) {
             var (giver, receiver, hole) = one;
             // (a hand, a rimjob: the list has the one it's done to first)
-            if(DpsHand(hole)) Add(new IpcLink { Doer = receiver, Other = giver, Dps = one }, 1, hole == DpsLeftHand ? 0 : 1, dpsPoseKinds.GetValueOrDefault(one));
+            if(DpsLink.Hand(hole)) Add(new IpcLink { Doer = receiver, Other = giver, Dps = one }, 1, hole == DpsLeftHand ? 0 : 1, dpsPoseKinds.GetValueOrDefault(one));
             else if(DpsPoseRim(giver, receiver, hole)) Add(new IpcLink { Doer = receiver, Other = giver, Dps = one }, 6);
             else Add(new IpcLink { Doer = giver, Other = receiver, Dps = one }, 0, hole);
         }
@@ -305,7 +305,7 @@ public sealed partial class Plugin {
             w.WriteBoolean("hasPenis", offered && GposeActorHasPenis(actor));
             // (every spot's somewhere, as it comes: these are the ones set up on this body)
             w.WriteStartArray("holes");
-            if(offered) for(var i = 0; i < 3; i++) if(IpcHoleSetUp(DpsHoleFor(actor, i), i)) w.WriteStringValue(DpsNames[i]);
+            if(offered) for(var i = 0; i < 3; i++) if(IpcHoleSetUp(holeSpots.For(actor, i), i)) w.WriteStringValue(DpsNames[i]);
             w.WriteEndArray();
             w.WriteNumber("crouch", offered ? MathF.Round(crouching.Level(actor), 3) : 0f);
             w.WriteBoolean("canCrouch", offered && config.Enabled && !Seated(actor));

@@ -113,7 +113,7 @@ public sealed partial class Plugin {
         if(pose == null || pose->ModelInSync == 0 || !Root(from, out var rootAt, out var rootTurn, out var rootScale)) return null;
         if(!DpsChain(from, out var chain) || chain.Length == 0 || !PeekModel(pose, chain[0], out var bone)) return null;
         var baseAt = rootAt + Vector3.Transform(ToVector(dpsBender.StartOf(HandBody(from), chain[0], bone).Translation) * rootScale, rootTurn);
-        if(!DpsHoleWorld(on, DpsTits, DpsTitsSpot, out var spot, out var way, out _, out _)) return null;
+        if(!holeSpots.World(on, DpsTits, DpsTitsSpot, out var spot, out var way, out _, out _)) return null;
         var along = SafeNormal(way, Vector3.UnitY);
         var down = spot.Y - (baseAt.Y + along.Y * length * 0.5f * (TitsFrom + TitsTo));
         if(!float.IsFinite(down)) return null;
@@ -194,7 +194,7 @@ public sealed partial class Plugin {
                 if(LoggingOn && (DateTime.UtcNow - titsTickLogged).TotalSeconds >= 0.25) {
                     titsTickLogged = DateTime.UtcNow;
                     var shaft = dpsBender.Metres(run.From, out var len) ? len : -1f;
-                    var spotOk = DpsHoleWorld(on, DpsTits, DpsTitsSpot, out var spotW, out var wayW, out _, out var insideW);
+                    var spotOk = holeSpots.World(on, DpsTits, DpsTitsSpot, out var spotW, out var wayW, out _, out var insideW);
                     var skin = titsCleavage.TryGetValue(on, out var cl) ? $"{cl.X * 100:0.0}/{cl.Y * 100:0.0}/{cl.Z * 100:0.0}" : "none (bones)";
                     Log.Trace("tits", $"tick on={on:X} w={w:0.00} phase={run.Phase:0.00} reach={run.Reach * 100:0.0}cm shaft={shaft * 100:0.0}cm torso={bobbed} spot={(spotOk ? $"{spotW.X:0.000}/{spotW.Y:0.000}/{spotW.Z:0.000}" : "none")} way={wayW.X:0.00}/{wayW.Y:0.00}/{wayW.Z:0.00} inside={insideW.X:0.000}/{insideW.Y:0.000}/{insideW.Z:0.000} cleavage(chest axes,cm)={skin} pulled={(titsPullLogged ?? "-")}");
                 }
@@ -224,7 +224,7 @@ public sealed partial class Plugin {
         if(!DpsChain(from, out var chain) || chain.Length == 0 || !PeekModel(pose, chain[0], out var bone)) { titsMiss = "no shaft base"; return false; }
         var model = ToVector(dpsBender.StartOf(HandBody(from), chain[0], bone).Translation);
         var baseAt = rootAt + Vector3.Transform(model * rootScale, rootTurn);
-        if(!DpsHoleWorld(on, DpsTits, DpsTitsSpot, out var spot, out var way, out _, out _)) { titsMiss = "no cleavage"; return false; }
+        if(!holeSpots.World(on, DpsTits, DpsTitsSpot, out var spot, out var way, out _, out _)) { titsMiss = "no cleavage"; return false; }
         if(!leaning.Mouth(on, out var lips)) { titsMiss = "no lips"; return false; }
         if(!Root(on, out var themAt, out _, out var themScale)) { titsMiss = "not posed"; return false; }
         var toSpot = spot - baseAt;
@@ -505,7 +505,7 @@ public sealed partial class Plugin {
                 StartGrip(hold, at);
             }
             // the pull: up and down the cleavage's way with the stroke (a beat ahead of the body), pressed in to the middle
-            if(!DpsHoleWorld(me, DpsTits, DpsTitsSpot, out _, out var way)) continue;
+            if(!holeSpots.World(me, DpsTits, DpsTitsSpot, out _, out var way)) continue;
             // (mirrored: the right one the other way - up as the left goes down; held at the end, both together still)
             var strokeNow = side == 1 && TitsSetOf(me).Mirror ? 2f * run.Hold - run.Stroke : run.Stroke;
             var stroke = way * (run.Reach * -strokeNow);

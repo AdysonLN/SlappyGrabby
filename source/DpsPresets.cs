@@ -117,7 +117,7 @@ public sealed partial class Plugin {
         if(target != config && actorSettings.EditedActor != 0) RebuildStyle(actorSettings.EditedActor);
         // (in GPose: its pairs, found again by name among the actors here)
         if(Client.IsGPosing && preset.Pairs.Count > 0) {
-            var actors = DpsPoseActors();
+            var actors = dpsActors.DpsPoseActors();
             nint Find(string name) { foreach(var (address, actorName) in actors) if(actorName == name) return address; return 0; }
             posedDps.Clear();
             dpsPoseKinds.Clear();
@@ -141,7 +141,7 @@ public sealed partial class Plugin {
         var existing = presets.FindIndex(p => p.Name == name);
         var preset = new DpsPreset { Name = name, Settings = DpsPresetSave(source) };
         if(Client.IsGPosing) {
-            var actors = DpsPoseActors();
+            var actors = dpsActors.DpsPoseActors();
             string NameHere(nint who) { foreach(var (address, actorName) in actors) if(address == who) return actorName; return NameOf(who); }
             foreach(var (giver, receiver, spot) in posedDps.All)
                 preset.Pairs.Add(new DpsPresetPair { Giver = NameHere(giver), Receiver = NameHere(receiver), Spot = spot, Kind = dpsPoseKinds.GetValueOrDefault((giver, receiver, spot)) });

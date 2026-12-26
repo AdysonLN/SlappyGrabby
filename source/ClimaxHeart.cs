@@ -439,7 +439,7 @@ public sealed partial class Plugin {
                 if(HeartGposeActor() is var actor and not 0 && actor != me) { fromHeartButton = true; try { GposeActorClimax(actor); } finally { fromHeartButton = false; } }
                 else { fromHeartButton = true; try { SoloClimax(me, now); } finally { fromHeartButton = false; } }
                 break;
-            case 1: OpenDps(true); break;
+            case 1: dpsCommands.OpenDps(true); break;
             case 2:
                 if(Client.IsGPosing) keptFluid.AskCleanAll();   // (GPose: every bit of it, everywhere)
                 else if(HeartGposeActor() is var cleaned and not 0) keptFluid.AskClean(cleaned);   // (an actor of yours controlled: what's on it)
@@ -463,8 +463,8 @@ public sealed partial class Plugin {
         var givingInHole = false; var giving = false; var taking = false;
         foreach(var (from, on, which, _) in scene.Dps) {
             if(OralLicked(from, on, which)) { if(from == me) taking = true; continue; }   // (licked: you take it; licking: nothing of yours in anything)
-            if(from == me) { giving = true; if(!DpsHand(which) && which != DpsTits) givingInHole = true; }   // (between the breasts: out in the open, as in a hand)
-            if(on == me && !DpsHand(which) && which != DpsTits) taking = true;
+            if(from == me) { giving = true; if(!DpsLink.Hand(which) && which != DpsTits) givingInHole = true; }   // (between the breasts: out in the open, as in a hand)
+            if(on == me && !DpsLink.Hand(which) && which != DpsTits) taking = true;
         }
         if(taking || FingeredNow(me)) ReceiverClimaxStart();   // (fingered: your body comes - nothing shot)
         else if(!MeHasPenis) ReceiverClimaxStart();   // (a pussy, nothing in it: your body comes - and squirts)

@@ -76,7 +76,7 @@ public sealed partial class Plugin {
 
     /// <summary>(GPose) An actor's name as the DPS lists show it - one with none: "Actor 206".</summary>
     internal string GposeActorName(nint actor) {
-        foreach(var (address, name) in DpsPoseActors()) if(address == actor) return name;
+        foreach(var (address, name) in dpsActors.DpsPoseActors()) if(address == actor) return name;
         foreach(var o in Objects) if(o.Address == actor) return o.Name.TextValue.Length > 0 ? o.Name.TextValue : $"Actor {o.ObjectIndex}";
         return "-";
     }

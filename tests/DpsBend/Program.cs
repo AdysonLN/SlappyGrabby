@@ -197,7 +197,7 @@ internal static unsafe class Program {
     private static IDictionary Metres => (IDictionary)In(Its("dpsBender"), "metresNow")!;
     private static float[] Spot(nint who, int which, object hole) {
         object?[] args = [who, which, hole, null, null, null, null, null, null];
-        return (bool)h.Call("DpsHoleWorld", args)! ? args[3..].SelectMany(v => V((Vector3)v!)).ToArray() : [];
+        return (bool)h.Call("DpsHoleWorld|holeSpots.World", args)! ? args[3..].SelectMany(v => V((Vector3)v!)).ToArray() : [];
     }
 
     private static float[] V(Vector3 v) => [v.X, v.Y, v.Z];

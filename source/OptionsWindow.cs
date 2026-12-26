@@ -380,14 +380,14 @@ public sealed partial class Plugin {
                         if(n == 0 || n % columns != 0) ImGui.SameLine();
                         ImGui.SetCursorPosX(left + lead + (n % columns) * (cell + gap));
                         var i = DpsGoOrder[n];
-                        if(ImGui.Button(SpotNames[i],new Vector2(cell,row))) plugin.DpsCommand(i,role == 1);
+                        if(ImGui.Button(SpotNames[i],new Vector2(cell,row))) plugin.dpsCommands.DpsCommand(i,role == 1);
                     }
                     ImGui.PopID();
                 }
                 ImGui.TextWrapped("Select a pair first. They receive a request unless they already allow DPS.");
                 var stopWidth = 6 * Em;
                 var groupWidth = available - gap - stopWidth;
-                if(ToolButton("Stop",FontAwesomeIcon.Stop,stopWidth,Look.Coral)) plugin.DpsStopAll();
+                if(ToolButton("Stop",FontAwesomeIcon.Stop,stopWidth,Look.Coral)) plugin.dpsCommands.DpsStopAll();
                 if(ImGui.IsItemHovered()) PluginTip.Text("End all your DPS interactions. You can also use /slappy stop.");
                 ImGui.SameLine();
                 if(ToolButton("Group with target",FontAwesomeIcon.Users,groupWidth,PageColour(Page.DPS))) plugin.cumGroup.Toggle();
@@ -1158,7 +1158,7 @@ public sealed partial class Plugin {
         /// <summary>GPose: givers and receivers picked by hand - any number of givers on a receiver, a giver a receiver too.</summary>
         internal void DpsPose() {
             if(!Client.IsGPosing) { ImGui.TextDisabled("In GPose, who gives and who receives is picked here."); return; }
-            var actors = plugin.DpsPoseActors();
+            var actors = plugin.dpsActors.DpsPoseActors();
             // (a DPS brought in with someone who has no actor here is listed all the same)
             if(actors.Count < 2 && plugin.posedDps.All.Count == 0) { ImGui.TextDisabled("Two characters are needed in GPose."); return; }
             string NameOfActor(nint a) { foreach(var (address, name) in actors) if(address == a) return name; return "..."; }
@@ -1193,7 +1193,7 @@ public sealed partial class Plugin {
                     look = ImGui.Button($"{Dalamud.Interface.FontAwesomeExtensions.ToIconString(Dalamud.Interface.FontAwesomeIcon.Eye)}##eye{label}");
                 } finally { if(!known) ImGui.EndDisabled(); }
                 if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("Target them in GPose.");
-                if(look && known) plugin.DpsPoseTarget(picked);
+                if(look && known) plugin.dpsActors.DpsPoseTarget(picked);
                 ImGui.SameLine();
                 ImGui.SetNextItemWidth(190 * Scale);
                 if(!ImGui.BeginCombo(label, NameOfActor(picked))) return;

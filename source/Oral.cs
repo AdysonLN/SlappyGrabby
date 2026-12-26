@@ -31,9 +31,9 @@ public sealed partial class Plugin {
     /// anyone else's (an NPC, your test copy, a GPose actor with none) as you have it.</summary>
     private OralSet OralSetOf(nint actor) {
         // (yours: the speeds as changed while it goes - the DPS window's rows, DpsRates.cs)
-        if(MineFor(actor)) return OralMine(config);
+        if(MineFor(actor)) return dpsRates.OralMine(config);
         if(StyleFor(actor)?.Mouth.Oral is { } theirs) return theirs;
-        return PairSentNone(actor) ? default : OralMine(config);
+        return PairSentNone(actor) ? default : dpsRates.OralMine(config);
     }
 
     /// <summary>How much further off the skin (cm; under 0: closer in) this one's licking mouth keeps - on a pussy, or a
@@ -320,7 +320,7 @@ public sealed partial class Plugin {
                     if(MathF.Abs(level - run.FixLevel) > 0.01f || sat != run.FixSat) { run.DepthFix = 0f; run.Settled = 0f; run.FixLevel = level; run.FixSat = sat; }
                     var landed = scene.Stances.Of(on) is not { } stance || !stance.To.Kneel || stance.KneelShown * SmoothStep(Math.Clamp(stance.W, 0f, 1f)) >= 0.99f;
                     run.Settled = run.Weight >= 1f && landed ? run.Settled + dt : 0f;
-                    if(run.Settled > OralBobFixAfter && DpsHoleWorld(on, 2, run.MouthHole, out var entryNow, out _)) {
+                    if(run.Settled > OralBobFixAfter && holeSpots.World(on, 2, run.MouthHole, out var entryNow, out _)) {
                         var off = Vector3.Dot(entryNow - run.Wanted, run.Along);
                         if(float.IsFinite(off)) run.DepthFix = Math.Clamp(run.DepthFix - off * MathF.Min(1f, dt / OralBobFixTime), -OralBobFixMost, OralBobFixMost);
                     }
@@ -357,7 +357,7 @@ public sealed partial class Plugin {
         var model = ToVector(dpsBender.StartOf(HandBody(from), chain[0], bone).Translation);
         var baseAt = rootAt + Vector3.Transform(model * rootScale, rootTurn);
         // the mouth now: where the shaft goes in, and where a lean puts the lips
-        if(!DpsHoleWorld(on, 2, run.MouthHole, out var entry, out var way)) { oralBobMiss = "no mouth spot"; return false; }
+        if(!holeSpots.World(on, 2, run.MouthHole, out var entry, out var way)) { oralBobMiss = "no mouth spot"; return false; }
         if(!leaning.Mouth(on, out var lips)) { oralBobMiss = "no lips"; return false; }
         run.Base = baseAt; run.Entry = entry;
         var toEntry = entry - baseAt;
@@ -467,7 +467,7 @@ public sealed partial class Plugin {
     /// across the way in (world - a metre of theirs).</summary>
     private bool OralRimGoal(nint from, OralRun run, out Vector3 goal, out Vector3 facing, out Vector3 along) {
         goal = facing = along = default;
-        if(!DpsHoleWorld(from, 1, DpsHoleFor(from, 1), out var at, out var way) || !Root(from, out _, out var turn, out var scale)) return false;
+        if(!holeSpots.World(from, 1, holeSpots.For(from, 1), out var at, out var way) || !Root(from, out _, out var turn, out var scale)) return false;
         var outward = -SafeNormal(way, Vector3.UnitZ);
         var near = ((run.Set.Tongue ? OralLickNear : OralLickNearBare) + run.Gap) / 100f * scale.Y;
         goal = at + outward * near;

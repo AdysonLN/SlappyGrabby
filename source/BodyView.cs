@@ -17,7 +17,7 @@ namespace GrabbySlappy;
 
 // /slappy test body: a character's body as APE reads it, drawn over the game in colours (again, or its window closed:
 // off) - to see that the surface sits on the drawn body, and that its layers (skin, cloth, hair...) and regions are
-// labelled right - and where DPS aims on it, worked out by what bends a shaft there (DpsHoleWorld). Yours or your
+// labelled right - and where DPS aims on it, worked out by what bends a shaft there (HoleSpots.World). Yours or your
 // target's. Off, there's nothing of it: the reader and all it read are let go of.
 public sealed partial class Plugin {
     private BodyView? bodyView;
@@ -45,10 +45,10 @@ public sealed partial class Plugin {
     /// or the measured spot of one that was moved by hand.</summary>
     private void DrawDpsAims(ImDrawListPtr list, nint who) {
         foreach(var which in DpsAims) {
-            var hole = DpsHoleFor(who, which);
+            var hole = holeSpots.For(who, which);
             dpsPick.DrawDpsMarker(list, who, which, hole);
             var shift = spotShifts.Hole(who, which);
-            var other = shift != Vector3.Zero && DpsHoleWorld(who, which, hole, out var at, out _) ? at - shift : MeasuredAim(who, which, hole);
+            var other = shift != Vector3.Zero && holeSpots.World(who, which, hole, out var at, out _) ? at - shift : MeasuredAim(who, which, hole);
             if(other is not { } ring || !GameGui.WorldToScreen(ring, out var seen)) continue;
             list.AddCircle(seen, 5 * UiScale, 0xFFC0C0C0, 16, 2f);
             list.AddText(seen + new Vector2(8, 5) + new Vector2(1, 1), 0xE0000000, shift != Vector3.Zero ? "usual" : "measured");
@@ -58,12 +58,12 @@ public sealed partial class Plugin {
 
     /// <summary>Where DPS would aim (world) if a spot moved by hand were left to the measuring. Null: not moved, or not measured.</summary>
     private Vector3? MeasuredAim(nint who, int which, DpsHole hole) =>
-        which is 0 or 1 && !MeasuredSpots.LeftAlone(hole, which) && MeasuredOpeningAt(who, which, out _) && DpsHoleWorld(who, which, dpsDefaults[which], out var at, out _) ? at : null;
+        which is 0 or 1 && !MeasuredSpots.LeftAlone(hole, which) && MeasuredOpeningAt(who, which, out _) && holeSpots.World(who, which, dpsDefaults[which], out var at, out _) ? at : null;
 
     /// <summary>What a spot DPS aims for on someone goes by.</summary>
     private string DpsAimNote(nint who, int which) {
-        var hole = DpsHoleFor(who, which);
-        if(!DpsHoleWorld(who, which, hole, out var aim, out _)) return "not found right now";
+        var hole = holeSpots.For(who, which);
+        if(!holeSpots.World(who, which, hole, out var aim, out _)) return "not found right now";
         if(which == 2) return MeasuredMouth(who) != null ? "middle of the lips, measured" : openMouths.Middle(who, out _) ? "middle of the lips" : "usual spot";
         if(which == DpsTits) return "between the breasts";
         if(!MeasuredSpots.LeftAlone(hole, which))

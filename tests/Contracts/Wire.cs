@@ -141,7 +141,7 @@ internal static class Wire {
             h.Put("myDps|dps.myDps", Headless.New("MyDps", ("To", Ident(Pal)), ("Hole", 1), ("Bottom", true)), Headless.New("MyDps", ("To", Ident(Other)), ("Hole", 2), ("Anal", true)));
             h["DpsHoles"] = new[] { Spot(1), Headless.New("DpsHole"), Spot(3) };
             Headless.Set(h.Its("dpsSpeeds"), "seq|dpsSpeedSeq", 3);
-            (h["DpsSpeed"], h["rateWishText"]) = (1.6f, $",\"rw\":[[\"{Ident(Pal)}\",1,1.25,2]]");
+            (h["DpsSpeed"], h["rateWishText|dpsRates.rateWishText"]) = (1.6f, $",\"rw\":[[\"{Ident(Pal)}\",1,1.25,2]]");
         });
         yield return ("climax", h => {
             (h["climaxSyncCount"], h["climaxStartCount"], h["climaxStartInside"], h["climaxAimCount|cumAim.climaxAimCount"], h["cleanSyncCount"], h["receiverStartCount"]) = (3, 4, true, 4, 2, 5);

@@ -42,7 +42,7 @@ public sealed partial class Plugin {
     private unsafe AlignJob? AlignJobFor(nint doer, nint other, int action) {
         var act = GposeActions.PoseActions[action];
         AlignJob Job(AlignPart from, AlignPart to, int which = 0, Vector3 off = default, bool level = false) => new(from, to, which, Hole(doer, from), Hole(other, to), off, renderFrame, level);
-        DpsHole? Hole(nint who, AlignPart part) => part switch { AlignPart.Pussy => DpsHoleFor(who, 0), AlignPart.Anus => DpsHoleFor(who, 1), _ => null };
+        DpsHole? Hole(nint who, AlignPart part) => part switch { AlignPart.Pussy => holeSpots.For(who, 0), AlignPart.Anus => holeSpots.For(who, 1), _ => null };
         static AlignPart Hand(int side) => side == 0 ? AlignPart.LeftHand : AlignPart.RightHand;
         switch(act.Type) {
             case 0 when act.Hole == 2:
@@ -90,7 +90,7 @@ public sealed partial class Plugin {
             case AlignPart.Pussy or AlignPart.Anus:
                 var spot = part == AlignPart.Pussy ? 0 : 1;
                 // (the spot as it is on the bones now - and how those are turned from there to where they're drawn)
-                if(hole == null || !DpsHoleWorld(actor, spot, hole, out var clicked, out _) || !DpsHoleWorld(actor, spot, dpsDefaults[spot], out var usual, out _) ||
+                if(hole == null || !holeSpots.World(actor, spot, hole, out var clicked, out _) || !holeSpots.World(actor, spot, dpsDefaults[spot], out var usual, out _) ||
                    !AlignBone(actor, body, pose, "j_kosi", Crouching.ShiftHips, false, out var hips, out var hipsNow, out var turned)) return false;
                 Vector3 InModel(Vector3 world) => Vector3.Transform(world - rootAt, Quaternion.Inverse(rootTurn)) / rootScale;
                 // (as the line-up: the body's own bone for it - moved as far as this one's spot was moved from where it comes, and

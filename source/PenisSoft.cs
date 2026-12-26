@@ -170,7 +170,7 @@ public sealed partial class Plugin {
         // (a hole's DPS - mouth, anus, pussy - starting with theirs, or lining up for one: hard at once, as it'll be
         // lined up and go in by its hard shape. A hand's starts as it is)
         using var lent1 = Spare.Set(out HashSet<nint> inHoleNow);
-        foreach(var (from, on, which, _) in scene.Dps) if(!DpsHand(which) && !OralLicked(from, on, which)) inHoleNow.Add(from);   // (licked: no shaft there)
+        foreach(var (from, on, which, _) in scene.Dps) if(!DpsLink.Hand(which) && !OralLicked(from, on, which)) inHoleNow.Add(from);   // (licked: no shaft there)
         foreach(var a in inHoleNow) if(!softInHoleWas.Contains(a)) HardAtOnce(a);
         softInHoleWas.Clear(); softInHoleWas.UnionWith(inHoleNow);
         while(softSnapHard.TryDequeue(out var snap)) {
@@ -222,7 +222,7 @@ public sealed partial class Plugin {
         void Arouse(nint a, float rate) { if(a != 0) aroused[a] = (aroused.TryGetValue(a, out var t) ? t : 0f) + rate * dt; }
         foreach(var (from, on, which, _) in scene.Dps) {
             if(from == on) continue;
-            if(DpsHand(which)) Arouse(on, ArouseGiving);                                       // (their hand on a shaft)
+            if(DpsLink.Hand(which)) Arouse(on, ArouseGiving);                                       // (their hand on a shaft)
             else if(OralLicked(from, on, which)) { Arouse(from, ArouseTaking); Arouse(on, ArouseGiving); }   // (licked / licking)
             else Arouse(on, ArouseTaking);                                                     // (a hole or the mouth in use)
         }

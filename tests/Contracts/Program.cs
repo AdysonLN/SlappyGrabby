@@ -101,7 +101,7 @@ internal static class Program {
         }
         foreach(var bottom in new[] { false, true })
             foreach(var spot in "pussy butthole mouth lhand rhand tits".Split(' ')) {
-                var which = (int)h.Call("DpsWord", spot)!;
+                var which = (int)h.Call("DpsWord|dpsCommands.DpsWord", spot)!;
                 if(which < 0 || !Equals(h.Call("settingsWindow.DpsCommandText", which, bottom), $"/slappy {(bottom ? "bot" : "top")} {spot}")) wrong.Add(spot);
             }
         Check("the tiles show their commands, giving and receiving too", wrong, "so they do");

@@ -1021,7 +1021,7 @@ public sealed partial class Plugin {
         if(side is < 0 or > 1 || hands[side] is not { } hold) return;
         var me = SelfActor()?.Address ?? 0;
         var which = side == 0 ? DpsLeftHand : DpsRightHand;
-        foreach(var (from, on, w, _) in scene.Dps) if(on == me && w == which) DpsEnd(from, on, w);
+        foreach(var (from, on, w, _) in scene.Dps) if(on == me && w == which) dpsCommands.DpsEnd(from, on, w);
         if(testToy.Held(hold.Actor)) testToy.Drop(side);
         holds.ForgetParked(side);
         hold.LetGo(HandRelease.GrabEnded);
@@ -1067,7 +1067,7 @@ public sealed partial class Plugin {
             }
             // (fingering her: her pussy's spot - as she has it set up now - nothing of a shaft)
             if(hold.Finger) {
-                hold.Grip.FingerHole = DpsHoleFor(hold.Actor, hold.Grip.FingerWhich);
+                hold.Grip.FingerHole = holeSpots.For(hold.Actor, hold.Grip.FingerWhich);
                 if(FingerSpot(hold.Actor, hold.Grip.FingerHole, out var pussyAt, out var pussyIn, out var pussyUp, hold.Grip.FingerWhich)) {
                     hold.Part.SurfaceWorld = pussyAt;
                     hold.Part.OutwardWorld = -pussyIn;

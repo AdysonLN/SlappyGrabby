@@ -295,7 +295,9 @@
   CumStrand
   CumStyle
   Dangles
+  DpsActors
   DpsBender
+  DpsRates
   DpsRecording
   DpsSession
   DpsSide
@@ -656,9 +658,7 @@
   ClimaxHeart.cs
   CumKeepSync.cs
   Doings.cs
-  Dps.cs
   DpsPresets.cs
-  DpsRates.cs
   DpsRestHands.cs
   ElbowHandle.cs
   FaceCapture.cs
@@ -788,6 +788,8 @@
   Consents
   CrowdList
   DangleWindow
+  DpsCommands
+  DpsFrame
   DpsPick
   DpsReset
   DpsSoundRows

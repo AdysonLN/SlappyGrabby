@@ -357,6 +357,6 @@ public sealed partial class Plugin {
                 if(quickDpsLit[which * 2 + (bottom ? 1 : 0)]) return new(QuickState.On);
                 if(quickDpsAsked[which * 2 + (bottom ? 1 : 0)]) return new(QuickState.Waiting);
                 // (a hand: on yourself, with nobody targeted)
-                return new(Targets.Target == null && !DpsHand(which) ? QuickState.NeedsTarget : QuickState.Idle);
-            }, () => { QuickLookAgain(); DpsCommand(which, bottom); }) { Letter = MainTiles.Spot(which).Letter, PressName = () => bottom ? "Receive" : "Give", OnTarget = true };
+                return new(Targets.Target == null && !DpsLink.Hand(which) ? QuickState.NeedsTarget : QuickState.Idle);
+            }, () => { QuickLookAgain(); dpsCommands.DpsCommand(which, bottom); }) { Letter = MainTiles.Spot(which).Letter, PressName = () => bottom ? "Receive" : "Give", OnTarget = true };
 }

@@ -16,7 +16,7 @@ public sealed partial class Plugin {
     internal void DrawGposeProfilePicker(float scale) {
         if(!SceneMode) return;
         var me = SelfActor()?.Address ?? 0;
-        var actors = DpsPoseActors();
+        var actors = dpsActors.DpsPoseActors();
         string NameHere(nint who) { foreach(var (address, name) in actors) if(address == who) return name; return NameOf(who); }
         if(actorSettings.EditedActor != 0 && !actors.Any(a => a.Address == actorSettings.EditedActor)) actorSettings.Edit(0);
         // (an actor's, not yours: said so, in the actors' pink)

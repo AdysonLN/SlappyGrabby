@@ -421,9 +421,9 @@ internal sealed unsafe partial class HandPoser {
             // really is, and the fingers beside each other as far apart as it's wide - MeasuredSpots.cs)
             var openingShift = MeasuredSpots.OpeningShift(hold.Actor, raceScale);
             // (...measured against her hips as they're drawn: on them as they'll be drawn - Customize+ can have them moved by a
-            // cm. From behind only with her pussy's spot left as it comes: the hand's turned about that one, which DpsHoleWorld
+            // cm. From behind only with her pussy's spot left as it comes: the hand's turned about that one, which holeSpots.World
             // has on them then too)
-            if(openingShift != Vector3.Zero && (hold.Grip.FingerWhich != 1 || MeasuredSpots.LeftAlone(old.DpsHoleFor(hold.Actor, 0), 0)) && MeasuredHip(hold.Actor, out var hipAt, out var hipTurn))
+            if(openingShift != Vector3.Zero && (hold.Grip.FingerWhich != 1 || MeasuredSpots.LeftAlone(holeSpots.For(hold.Actor, 0), 0)) && MeasuredHip(hold.Actor, out var hipAt, out var hipTurn))
                 (kosiAt, kosiTurn) = (hipAt, hipTurn);
             var openingHalf = openingShift != Vector3.Zero ? measuredSpots.OpeningHalf(hold.Actor, 0) : float.NaN;
             var spread = float.IsFinite(openingHalf) ? Math.Clamp(openingHalf / (FingerShapeHalf * raceScale), 0.7f, 1.5f) : 1f;
@@ -439,7 +439,7 @@ internal sealed unsafe partial class HandPoser {
             var analTurn = Quaternion.Identity;
             var analTilt = Quaternion.Identity;
             Vector3 analPivot = Vector3.Zero, analShift = Vector3.Zero, analTip = Vector3.Zero;
-            if(hold.Grip.FingerWhich == 1 && old.DpsHoleWorld(hold.Actor, 0, old.DpsHoleFor(hold.Actor, 0), out var frontWorld, out _) && old.DpsHoleWorld(hold.Actor, 1, hold.Grip.FingerHole, out var backWorld, out _)) {
+            if(hold.Grip.FingerWhich == 1 && holeSpots.World(hold.Actor, 0, holeSpots.For(hold.Actor, 0), out var frontWorld, out _) && holeSpots.World(hold.Actor, 1, hold.Grip.FingerHole, out var backWorld, out _)) {
                 Vector3 Mine(Vector3 world) => Vector3.Transform(world - rootAt, toMine) / rootScale;
                 var spine = Read(solve.HerPose, BoneIndex(HandBody(hold.Actor), solve.HerPose, "j_sebo_c"), out var herChest, out _) ? herChest - kosiAt : Vector3.UnitY;
                 var upMine = SafeNormal(Vector3.Transform(Vector3.Transform(spine, herTurn), toMine), Vector3.UnitY);
