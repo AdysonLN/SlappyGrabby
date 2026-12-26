@@ -12,21 +12,6 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     private const float RpNeckBack = 9, RpHeadBack = 14;   // (degrees, all the way back)
     private const float RpBackForLens = .25f;              // (as much of it with the face turned to a phone: that stays on the lens)
-    private readonly Dictionary<nint, (int Frame, HashSet<int> Bones)> phoneMoved = ByAddress.Map<(int Frame, HashSet<int> Bones)>();                          // (what someone's phone posed this frame)
-    private readonly Dictionary<nint, (int Frame, Vector3 At, float Weight, PhonePose Held)> lensAimed = ByAddress.Map<(int Frame, Vector3 At, float Weight, PhonePose Held)>();     // (what their eyes were put on)
-
-    private bool PhoneMoved(nint who, int index) => phoneMoved.TryGetValue(who, out var had) && had.Frame == renderFrame && had.Bones.Contains(index);
-
-    /// <summary>(After the phones) a bone's start: as a phone has just posed it - put back to the game's, the face was turned
-    /// off the lens again and the arm came off a turned back.</summary>
-    private hkQsTransformf StartAfterPhone(Body body, nint who, int index, hkQsTransformf current) =>
-        PhoneMoved(who, index) ? current : StartAfterHands(body, who, index, current);
-
-    private void RememberAfterPhone(Body body, nint who, int index, hkQsTransformf start, hkQsTransformf result, bool touched) {
-        if(!PhoneMoved(who, index)) { RememberAfterHands(body, who, index, start, result, touched); return; }
-        // (the game's under it as the phone had it)
-        if(touched && body.Last.TryGetValue(index, out var had) && had.Valid) body.Last[index] = new Written { Valid = true, Base = had.Base, Result = result };
-    }
     private readonly Dictionary<nint, float> rpHeads = new();
 
     private const float RpLookShare = .52f, RpLookMost = 34 * MathF.PI / 180;   // (of the way to what's looked at, for the neck and head; the eyes do the rest)

@@ -1466,6 +1466,22 @@ public sealed partial class Plugin {
         return result;
     }
 
+    private readonly Dictionary<nint, (int Frame, HashSet<int> Bones)> phoneMoved = ByAddress.Map<(int Frame, HashSet<int> Bones)>();                          // (what someone's phone posed this frame)
+    private readonly Dictionary<nint, (int Frame, Vector3 At, float Weight, PhonePose Held)> lensAimed = ByAddress.Map<(int Frame, Vector3 At, float Weight, PhonePose Held)>();     // (what their eyes were put on)
+
+    private bool PhoneMoved(nint who, int index) => phoneMoved.TryGetValue(who, out var had) && had.Frame == renderFrame && had.Bones.Contains(index);
+
+    /// <summary>(After the phones) a bone's start: as a phone has just posed it - put back to the game's, the face was turned
+    /// off the lens again and the arm came off a turned back.</summary>
+    private hkQsTransformf StartAfterPhone(Body body, nint who, int index, hkQsTransformf current) =>
+        PhoneMoved(who, index) ? current : StartAfterHands(body, who, index, current);
+
+    private void RememberAfterPhone(Body body, nint who, int index, hkQsTransformf start, hkQsTransformf result, bool touched) {
+        if(!PhoneMoved(who, index)) { RememberAfterHands(body, who, index, start, result, touched); return; }
+        // (the game's under it as the phone had it)
+        if(touched && body.Last.TryGetValue(index, out var had) && had.Valid) body.Last[index] = new Written { Valid = true, Base = had.Base, Result = result };
+    }
+
     private static readonly string[] EyeBones = { "j_f_eye_l", "j_f_eye_r" };
 
     /// <summary>The eyeballs (the face's own skeleton - its bones in the body's model space) turned to look at
