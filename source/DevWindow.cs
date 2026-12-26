@@ -431,7 +431,7 @@ public sealed partial class Plugin {
             changed |= UiToggle("Use the mesh's surface", ref config.SurfaceSkin);
             if(ImGui.IsItemHovered()) PluginTip.Text("Picking, a hand's landing and keeping the arm out of the body on the models' triangles\n" +
                 "instead of the skin's dots.");
-            if(plugin.YourSurfaceNote() is { Length: > 0 } surfaceNote) {
+            if(YourSurfaceNote() is { Length: > 0 } surfaceNote) {
                 ImGui.Indent();
                 ImGui.TextWrapped(surfaceNote);
                 ImGui.Unindent();

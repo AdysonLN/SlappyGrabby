@@ -9,7 +9,7 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     internal readonly record struct BaseHandFile(string GamePath, string File, ushort Race);
 
-    private RaceDeformer? EnsureRaceDeformer() {
+    internal static RaceDeformer? EnsureRaceDeformer() {
         if(Volatile.Read(ref raceDeformer) is { } cached) return cached;
         try {
             var bytes = Data.GetFile("chara/xls/boneDeformer/human.pbd")?.Data;
@@ -20,7 +20,7 @@ public sealed partial class Plugin {
         return raceDeformer;
     }
 
-    private Func<string, RaceDeformer.Affine>? ModelReshape(SkinCloud cloud, ushort modelRace) {
+    internal static Func<string, RaceDeformer.Affine>? ModelReshape(SkinCloud cloud, ushort modelRace) {
         if(raceDeformer?.For(cloud.Race, modelRace) is not { } reshape) return null;
         var cache = new Dictionary<string, RaceDeformer.Affine>();
         return bone => {
@@ -36,7 +36,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The race and the ones its models are made from, nearest first. (Reads a game file: not on the game's thread.)</summary>
-    private ushort[] BaseHandRaces(ushort race) => race == 0 ? [] : EnsureRaceDeformer()?.Lineage(race).ToArray() ?? [race];
+    internal static ushort[] BaseHandRaces(ushort race) => race == 0 ? [] : EnsureRaceDeformer()?.Lineage(race).ToArray() ?? [race];
 
     /// <summary>The game's models with a bare hand in them, for each race: its gloves, its body's, its top, its body's.</summary>
     internal static string[] BaseHandModels(ushort[] races) => Array.ConvertAll(races, race => {
@@ -78,7 +78,7 @@ public sealed partial class Plugin {
         return palm && digits == (1 << Fingers.Length) - 1;
     }
 
-    private void LoadBaseGhostHands(SkinCloud cloud, BaseHandFile[] files, Dictionary<string, int> handBones, List<string> report) {
+    internal static void LoadBaseGhostHands(SkinCloud cloud, BaseHandFile[] files, Dictionary<string, int> handBones, List<string> report) {
         foreach(var file in files) {
             if(cloud.GhostHand[0].Length != 0 && cloud.GhostHand[1].Length != 0) break;
             MdlReader model;

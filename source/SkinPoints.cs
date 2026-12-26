@@ -139,9 +139,9 @@ public sealed partial class Plugin {
         public volatile bool SurfaceBuilding;
     }
 
-    private readonly ConcurrentDictionary<nint, SkinCloud> skins = ByAddress.Shared<SkinCloud>();
+    internal static readonly ConcurrentDictionary<nint, SkinCloud> skins = ByAddress.Shared<SkinCloud>();
     private static int skinReads;   // (every reading of anyone's skin, counted - SkinCloud.Read)
-    private RaceDeformer? raceDeformer;
+    internal static RaceDeformer? raceDeformer;
     internal bool ShowSkin;
     internal string SkinNote = string.Empty;
     private const int MaxPointsPerPart = 1500;
@@ -177,26 +177,22 @@ public sealed partial class Plugin {
 
     private const long SkinKeptMs = 120_000;       // (nobody's asked for it this long: every hold, every look of the mouse asks...)
     private const float SkinKeptWithin = 15f;      // (...and they're gone, or further from the camera than this)
-    private long skinsTidiedAt;
+    internal static long skinsTidiedAt;
 
     /// <summary>Skins let go of, of those who've gone or are far off: some MB each. Wanted again, they're read again.</summary>
-    private void TidySkins() {
+    internal static void TidySkins() {
         var now = Environment.TickCount64;
         if(now - skinsTidiedAt is >= 0 and < 5000) return;
         skinsTidiedAt = now;
         foreach(var (who, cloud) in skins) {
-            if(!cloud.Done || now - cloud.CheckedAt < SkinKeptMs || ObjectAlive(who) && !FarAway(who, SkinKeptWithin)) continue;
+            if(!cloud.Done || now - cloud.CheckedAt < SkinKeptMs || Presence.Has(who) && !FarAway(who, SkinKeptWithin)) continue;
             if(!skins.TryRemove(new KeyValuePair<nint, SkinCloud>(who, cloud))) continue;
-            // (and what was made from it: they'd keep it)
             skinUpgrades.Remove(who);
-            dpsTips.Remove(who);
-            toyNippleRest.Remove(who);
-            ringSkins.Remove(who);
-            hairSets.TryRemove(who, out _);
+            SkinLetGo(who);
         }
     }
 
-    internal void ForgetSkins() { skins.Clear(); skinUpgrades.Clear(); tailKnown.Clear(); SkinNote = string.Empty; }
+    internal static void ForgetSkins() { skins.Clear(); skinUpgrades.Clear(); tailKnown.Clear(); }
 
     /// <summary>The bones whose skin we want: the butt, breast and penis parts and what they carry.</summary>
     internal static Dictionary<string, ZoneKind> SkinBones() {
@@ -251,11 +247,11 @@ public sealed partial class Plugin {
         return files;
     }
 
-    private byte[]? ReadModelBytes(string file) => Path.IsPathRooted(file) ? File.ReadAllBytes(file) : Data.GetFile(file)?.Data;
+    internal static byte[]? ReadModelBytes(string file) => Path.IsPathRooted(file) ? File.ReadAllBytes(file) : Data.GetFile(file)?.Data;
 
     /// <summary>Starts reading a character's skin (once): the skeleton's rest pose here, the models in the background.</summary>
-    private readonly Dictionary<nint, (SkinCloud Old, SkinCloud New)> skinUpgrades = ByAddress.Map<(SkinCloud Old, SkinCloud New)>();
-    private unsafe void RequestSkin(nint actor, bool ghostHand = false) {
+    internal static readonly Dictionary<nint, (SkinCloud Old, SkinCloud New)> skinUpgrades = ByAddress.Map<(SkinCloud Old, SkinCloud New)>();
+    internal static unsafe void RequestSkin(nint actor, bool ghostHand = false) {
         string? signature = null;
         var beside = false;
         var now = Environment.TickCount64;
@@ -321,7 +317,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(In the background) what's asked of Penumbra about their files, then the models read.</summary>
-    private void ReadSkin(nint actor, int objectIndex, ModPaths.Collection? collection, SkinCloud cloud, List<string> files, bool ghostHand) {
+    internal static void ReadSkin(nint actor, int objectIndex, ModPaths.Collection? collection, SkinCloud cloud, List<string> files, bool ghostHand) {
         var baseHands = Array.Empty<BaseHandFile>();
         try {
             // what game file each one stands in for (a mod / synced file can be named anything - a hash): its race and slot
@@ -377,7 +373,7 @@ public sealed partial class Plugin {
 
     /// <param name="surfaceFor">A second, quiet read of a skin already read (SkinSurfaceGame.cs RequestSurface): then
     /// every mesh's triangles are read too, and the surface is built from them for that skin - this one's thrown away.</param>
-    private void LoadSkin(SkinCloud cloud, List<string> files, Dictionary<string, string> gamePaths, BaseHandFile[] baseHands,
+    internal static void LoadSkin(SkinCloud cloud, List<string> files, Dictionary<string, string> gamePaths, BaseHandFile[] baseHands,
         (SkinCloud Real, System.Diagnostics.Stopwatch Clock)? surfaceFor = null) {
         // a file's name for its race / slot: the game path it stands in for, if known
         string Known(string file) => gamePaths.TryGetValue(file, out var game) && !string.IsNullOrEmpty(game) ? game : file;
@@ -1201,12 +1197,12 @@ public sealed partial class Plugin {
 
     // (each one's tail as last read: kept while their skin's read again - an outfit / redraw - so a tail leash doesn't jump
     // to the throat and the tail's circles don't go meanwhile)
-    private readonly ConcurrentDictionary<nint, bool> tailKnown = ByAddress.Shared<bool>();
+    internal static readonly ConcurrentDictionary<nint, bool> tailKnown = ByAddress.Shared<bool>();
 
     /// <summary>Whether they have a tail to take hold of: their skin read (asked for here if it isn't), and some of it
     /// follows the tail's bones. A tail hidden by a mod, or tail bones on a race without one (IVCS skeletons): none.
     /// Being read again: as it was last read.</summary>
-    private bool HasTailMesh(nint actor) {
+    internal static bool HasTailMesh(nint actor) {
         if(actor == 0 || IsCompanion(actor)) return false;   // (a minion: no skin of ours)
         RequestSkin(actor);
         if(skins.TryGetValue(actor, out var cloud) && cloud.Done) {

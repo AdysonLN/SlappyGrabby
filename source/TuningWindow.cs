@@ -167,7 +167,7 @@ public sealed partial class Plugin {
                 "read from every model you wear. They should sit on the skin and move with it.");
             if(plugin.ShowSkin) {
                 ImGui.SameLine();
-                if(ImGui.Button("Read again")) plugin.ForgetSkins();
+                if(ImGui.Button("Read again")) { ForgetSkins(); plugin.SkinNote = string.Empty; }
                 if(!string.IsNullOrEmpty(plugin.SkinNote)) {
                     ImGui.SameLine();
                     if(ImGui.Button("Copy skin note")) ImGui.SetClipboardText(plugin.SkinNote);

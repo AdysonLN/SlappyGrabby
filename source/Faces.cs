@@ -70,7 +70,7 @@ public sealed partial class Plugin {
     private bool FarFromCamera(nint actor, float within) => FarAway(actor, within) || OffScreen(actor);
 
     /// <summary>Only by how far from the camera - on the screen or not (what's heard, a rope whose ends are both off it).</summary>
-    private bool FarAway(nint actor, float within) {
+    internal static bool FarAway(nint actor, float within) {
         if(!Root(actor, out var at, out _, out _)) return false;
         if(SelfActor() is { } self) {
             if(self.Address == actor) return false;

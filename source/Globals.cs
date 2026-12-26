@@ -1,5 +1,6 @@
 // What a class taken out of Plugin still uses of it, by name alone: its static members and the types in it. And what's used that way of the ones taken out.
 global using static GrabbySlappy.Plugin;
 global using static GrabbySlappy.Skeletons;
+global using static GrabbySlappy.SkinLibrary;
 global using static GrabbySlappy.SoundEngine;
 global using static GrabbySlappy.SoundClips;

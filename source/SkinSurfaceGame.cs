@@ -32,9 +32,9 @@ public sealed partial class Plugin {
     private const float SurfacePointNear = 0.025f;       // (m: a surface vertex stands for the nearest kept point of its kind this near, at rest)
     private const float SurfaceOfPointNear = 0.01f;      // (m: a kept point's surface vertex: the nearest of its kind this near, at rest)
 
-    private long surfaceDropAt;
-    private int surfaceBuilds;                           // (being built now - one at a time, but yours and a hold's target)
-    private readonly object surfaceTrim = new();
+    internal static long surfaceDropAt;
+    internal static int surfaceBuilds;                           // (being built now - one at a time, but yours and a hold's target)
+    internal static readonly object surfaceTrim = new();
 
     /// <summary>
     /// Asks for a character's surface (main thread): built in the background if it isn't there, isn't being built and
@@ -43,15 +43,15 @@ public sealed partial class Plugin {
     /// few). Every call keeps it from being dropped; once a second, the others not asked for in two minutes are dropped,
     /// and the ones asked for longest ago past SurfacesKept (never yours).
     /// </summary>
-    private unsafe void RequestSurface(nint actor) {
-        if(!config.SurfaceSkin || actor == 0 || !skins.TryGetValue(actor, out var cloud) || !cloud.Done) return;
+    internal static unsafe void RequestSurface(nint actor) {
+        if(!surfacesOn() || actor == 0 || !skins.TryGetValue(actor, out var cloud) || !cloud.Done) return;
         var now = Environment.TickCount64;
         cloud.SurfaceUsedAt = now;
         DropIdleSurfaces(now);
         if(cloud.Surface != null || cloud.SurfaceBuilding || now - cloud.SurfaceFailedAt < SurfaceRetry) return;
         // (sweeping the mouse over a crowd: not a build for everyone at once)
         var self = SelfActor()?.Address ?? 0;
-        if(Volatile.Read(ref surfaceBuilds) > 0 && actor != self && !HeldBy(actor)) return;
+        if(Volatile.Read(ref surfaceBuilds) > 0 && actor != self && !heldBy(actor)) return;
         var started = false;
         try {
             // (what's worn changed: the skin's about to be read again anyway - its surface after that)
@@ -96,7 +96,7 @@ public sealed partial class Plugin {
     /// <summary>Drops the surfaces nothing has asked for in SurfaceIdle, and the ones past SurfacesKept (at most once a
     /// second; never yours). Whatever holds on to one compares it with cloud.Surface before use, so a dropped one just
     /// means landing again.</summary>
-    private void DropIdleSurfaces(long now) {
+    internal static void DropIdleSurfaces(long now) {
         if(now - surfaceDropAt < 1000) return;
         surfaceDropAt = now;
         var self = SelfActor()?.Address ?? 0;
@@ -109,7 +109,7 @@ public sealed partial class Plugin {
 
     /// <summary>While more than SurfacesKept others have a surface: the one asked for longest ago is dropped - never yours
     /// (<paramref name="self"/>), never one asked for within the last second. Any thread (a build ends in the background).</summary>
-    private void TrimSurfaces(long now, nint self) {
+    internal static void TrimSurfaces(long now, nint self) {
         lock(surfaceTrim) {
             while(true) {
                 var others = 0;
@@ -159,7 +159,7 @@ public sealed partial class Plugin {
     /// (each own skin piece of some size, any other big one whose winding disagrees with the file's normals: how D3 is
     /// checked) it's the surface note.
     /// </summary>
-    private void BuildSurface(SkinCloud cloud, SkinCloud shadow, List<(SkinVertex?[] Became, List<int>? Triangles, bool Hair)> meshes, Stopwatch clock) {
+    internal static void BuildSurface(SkinCloud cloud, SkinCloud shadow, List<(SkinVertex?[] Became, List<int>? Triangles, bool Hair)> meshes, Stopwatch clock) {
         var readMs = clock.Elapsed.TotalMilliseconds;
         try {
             var slotOf = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -302,7 +302,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Your own skin's surface note (the dev window), empty while the skin isn't read.</summary>
-    internal string YourSurfaceNote() {
+    internal static string YourSurfaceNote() {
         if(SelfActor() is not { } self || !skins.TryGetValue(self.Address, out var cloud) || !cloud.Done) return string.Empty;
         if(cloud.SurfaceNote.Length > 0) return cloud.SurfaceNote;
         return cloud.SurfaceBuilding ? "surface: being built" : "surface: not built yet (built when a hand or the mouse needs it)";

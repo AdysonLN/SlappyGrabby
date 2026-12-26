@@ -163,6 +163,13 @@ public sealed partial class Plugin : IDalamudPlugin {
             });
         PresenceStart();
         Presence.Gone += who => { if(gposeEditing == who) gposeEditing = 0; };
+        UseSkins(() => config.SurfaceSkin, HeldBy);
+        SkinDropped += who => {
+            dpsTips.Remove(who);
+            toyNippleRest.Remove(who);
+            ringSkins.Remove(who);
+            hairSets.TryRemove(who, out _);
+        };
         CrashNote.Start(Interface.GetPluginConfigDirectory(), typeof(Plugin).Assembly.GetName().Version?.ToString() ?? string.Empty, line => Log.Warning($"{new OurText(line)}"), SupportLog.Now?.File ?? string.Empty);   // (before the first hook)
         if(CrashNote.Now?.ClosedDrawing == true) picture.TurnOff("the game closed while Slappy was drawing in it, or had just begun to.");
         renderOrder.HookRender(clock.Elapsed.TotalSeconds);

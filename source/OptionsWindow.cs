@@ -784,7 +784,7 @@ public sealed partial class Plugin {
             var theirs = plugin.EditingAnActor;
             var whose = theirs ? plugin.HoleActor : SelfActor()?.Address ?? 0;
             var mode = whose != 0 ? plugin.PenisModeOf(whose) : PenisNone;
-            if(whose != 0) plugin.RequestSkin(whose);
+            if(whose != 0) RequestSkin(whose);
             ImGui.TextUnformatted(theirs
                 ? mode switch { PenisErect => "It has an erect penis on.", PenisFlaccid => "It has a flaccid penis on.", _ => "No penis on it - taking it, it won't shoot." }
                 : mode switch { PenisErect => "You have an erect penis on.", PenisFlaccid => "You have a flaccid penis on.", _ => "No penis on - taking it, you won't shoot." });
