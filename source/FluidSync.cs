@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Numerics;
 using System.Text;
 using System.Text.Json;
@@ -11,12 +10,9 @@ namespace GrabbySlappy;
 //  - how they look and go (spots, thickness, aim, power) and what's going on now (dripping milk, a dripping pussy) are
 //    sent as they are: someone coming near sees them at once;
 //  - a squirt or milk coming is sent as it starts (one counted on) - over in a few seconds.
-// And the drip puddles: each one under you sent as it lies (where, how wide) - so whoever comes by sees it as big as it
-// is now, not starting small again from the next drop.
+// And the drip puddles, as they lie (DripPuddle.cs).
 public sealed partial class Plugin {
     private int squirtSent, milkSent;
-    private volatile string puddleState = string.Empty;
-    private double puddleStateAt;
 
     /// <summary>Yours: ",\"lq\":[squirts, milks, milk dripping, pussy dripping, squirt spot set, x, y, z, milk spot set, x, y, z,
     /// squirt thick, milk thick, squirt up, squirt side, milk up, milk side, squirt power, milk power]" - and the puddles.</summary>
@@ -30,7 +26,7 @@ public sealed partial class Plugin {
         text.Number(c.MilkAim).Append(',').Number(c.MilkAimSide).Append(',').Number(c.SquirtPower).Append(',').Number(c.MilkPower);
         // (milked by hand right now: which nipples - 0: not)
         var nowAt = clock.Elapsed.TotalSeconds;
-        text.Append(',').Append(nowAt < milkRun.HandUntil && nowAt >= milkRun.FullUntil ? milkRun.Sides & 3 : 0).Append(']').Append(puddleState);
+        text.Append(',').Append(nowAt < milkRun.HandUntil && nowAt >= milkRun.FullUntil ? milkRun.Sides & 3 : 0).Append(']').Append(puddles.PuddleState);
     }
 
     private readonly System.Collections.Concurrent.ConcurrentQueue<(nint Who, bool Milk)> remoteFluidStarts = new();
@@ -117,68 +113,5 @@ public sealed partial class Plugin {
             }
         }
         if(gone != null) foreach(var who in gone) otherFluids.Remove(who);
-    }
-
-    // ---------------------------------------------------------------- the puddles
-
-    private readonly Dictionary<nint, int> poolOwners = ByAddress.Map<int>();
-    private int poolOwnersNext;   // (counted on past a clear: a new owner never gets a key a puddle still has)
-
-    /// <summary>The puddle key for someone else's hole (yours: 0 pussy, 1 anus).</summary>
-    private int RemotePoolKey(nint owner, int hole) {
-        if(!poolOwners.TryGetValue(owner, out var n)) {
-            ByAddress.MakeRoom(poolOwners, 32, owner);
-            poolOwners[owner] = n = poolOwnersNext++;
-        }
-        return 100 + n * 2 + Math.Clamp(hole, 0, 1);
-    }
-
-    /// <summary>(The bone update, with the puddles) yours written down to send - now and then, as they grow; theirs put
-    /// down here as big as they are.</summary>
-    private void SyncPuddles() {
-        var now = clock.Elapsed.TotalSeconds;
-        if(now - puddleStateAt > 1.0) {
-            puddleStateAt = now;
-            var text = new StringBuilder();
-            foreach(var (hole, pool) in dripPools) {
-                if(hole is not (0 or 1) || pool.Width < 2f) continue;
-                text.Append(text.Length == 0 ? ",\"pdl\":[" : ",");   // ("pdl": "pd" is the soft penis's too - sent after this, it was the one read)
-                // (wide to the centimetre: sent again only when it's grown that much)
-                text.Append('[').Append(hole).Append(',').Append(pool.Centre.X.ToString("0.00", CultureInfo.InvariantCulture)).Append(',')
-                    .Append(pool.Centre.Y.ToString("0.00", CultureInfo.InvariantCulture)).Append(',').Append(pool.Centre.Z.ToString("0.00", CultureInfo.InvariantCulture)).Append(',')
-                    .Append(MathF.Round(pool.Width)).Append(']');
-            }
-            if(text.Length > 0) text.Append(']');
-            puddleState = SelfLalafell ? string.Empty : text.ToString();
-        }
-        if(!CumOn || SelfActor() is not { } self || !Root(self.Address, out var meAt, out _, out _)) return;
-        foreach(var remote in remotes.Values) {
-            // (gone from the game since the UI's last pass: not read)
-            if(remote.Owner == 0 || remote.Puddles.Length == 0 || !ObjectAlive(remote.Owner) || !Root(remote.Owner, out var theyAt, out _, out _)) continue;
-            foreach(var (hole, at, width) in remote.Puddles) {
-                // (far from them - they may have walked on a little since: none of theirs. Far from you: nothing to see)
-                if(Vector3.Distance(theyAt, at) > ForeignGone || Vector3.Distance(meAt, at) > ForeignGone) continue;
-                var key = RemotePoolKey(remote.Owner, hole);
-                var fresh = !dripPools.TryGetValue(key, out var pool) || Vector3.Distance(new Vector3(pool.Centre.X, 0, pool.Centre.Z), new Vector3(at.X, 0, at.Z)) > 0.35f || !KeptStillHas(pool);
-                if(fresh && SweptHere(at)) continue;   // (swept up here: not put back as it was)
-                if(!fresh && pool!.Wants >= width - 0.5f) continue;
-                DripIntoPool(key, at, 0f, remote.Owner);
-                if(!dripPools.TryGetValue(key, out pool)) continue;
-                pool.Wants = MathF.Max(pool.Wants, width);
-                pool.DripFor = MathF.Max(pool.DripFor, PuddleFullAfter * width / MathF.Max(CumPuddleMost, 1f));
-                // (new here: as big as it is at once - not spreading out from nothing)
-                if(fresh) { pool.Width = pool.Wants; pool.Blob.Centre = pool.Centre = at; PuddleLaid(key, pool); }
-            }
-        }
-    }
-
-    // (theirs laid here, by hole: the last ones stay - one sent somewhere else each time would push out all else that's kept)
-    private const int PuddlesOfTheirs = 24;
-    private readonly Dictionary<int, Queue<DripPool>> puddlesLaid = new();
-    private void PuddleLaid(int key, DripPool pool) {
-        if(puddlesLaid.Count > 64) puddlesLaid.Clear();
-        if(!puddlesLaid.TryGetValue(key, out var laid)) puddlesLaid[key] = laid = new();
-        laid.Enqueue(pool);
-        if(laid.Count > PuddlesOfTheirs) TakePoolAway(laid.Dequeue());
     }
 }

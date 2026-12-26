@@ -92,7 +92,7 @@ public sealed partial class Plugin {
             }
             cumAims[me] = new CumAimed { At = hit, Local = local, Actor = onActor, From = now, Until = now + TitsBuildFor + ClimaxLength + 1.5 };
             climaxAimSentAt = hit; climaxAimSentLocal = local;
-            climaxAimSentOn = onActor != 0 ? KeptOwnerOf(onActor) : 0;
+            climaxAimSentOn = onActor != 0 ? keptOwners.KeptOwnerOf(onActor) : 0;
             cumAiming = false;
             fromHeartButton = true;   // (aimed cum: no milk with it - that's Shoot milk)
             try { SoloClimax(me, now); } finally { fromHeartButton = false; }

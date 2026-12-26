@@ -785,8 +785,8 @@ public sealed partial class Plugin {
             if(ImGui.IsItemHovered()) PluginTip.Text("Landing on or by an eye shuts that eye.");
             changed |= ResetIcon(plugin.config, "CumEyeClose");
             ImGui.SameLine();
-            ImGui.BeginDisabled(plugin.KeptCount == 0);
-            if(ImGui.Button("Clean up##cum")) plugin.AskCleanAll();
+            ImGui.BeginDisabled(plugin.keptFluid.KeptCount == 0);
+            if(ImGui.Button("Clean up##cum")) plugin.keptFluid.AskCleanAll();
             ImGui.EndDisabled();
             ImGui.EndDisabled();
             return changed;

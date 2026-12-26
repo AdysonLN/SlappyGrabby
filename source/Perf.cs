@@ -370,7 +370,7 @@ public sealed partial class Plugin {
         foreach(var obj in Objects) if(obj.ObjectKind == Dalamud.Game.ClientState.Objects.Enums.ObjectKind.Pc) players++;
         foreach(var remote in remotes.Values) { if(remote.Owner == 0) continue; pairs++; if(remote.Hands[0] != null || remote.Hands[1] != null) pairHands++; }
         return FormattableString.Invariant($"players drawn {players}, pairs {pairs} (hands on: {pairHands} - posed a frame: {perfPairsFull / (double)Math.Max(frames, 1):0.0} in full, {perfPairsCheap / (double)Math.Max(frames, 1):0.0} plain), ") +
-            $"shafts tracked {softStates.Count}, leg stances {scene.Stances.Count}, kisses {kissWeight.Count}, dps {scene.Dps.Count}, strokes {scene.Strokes.Count}, carries {carries.Count} (posed: {scene.Carries.Count}), skins read {SkinCount}, C+ measured {Followed.Count} (for the liquids {fluidMeasured.Length}), kept cum groups {keptGroups.Count}";
+            $"shafts tracked {softStates.Count}, leg stances {scene.Stances.Count}, kisses {kissWeight.Count}, dps {scene.Dps.Count}, strokes {scene.Strokes.Count}, carries {carries.Count} (posed: {scene.Carries.Count}), skins read {SkinCount}, C+ measured {Followed.Count} (for the liquids {fluidMeasured.Length}), kept cum groups {keptFluid.keptGroups.Count}";
     }
 
     internal static float PerfPercentile(List<float> sorted, float p) => sorted.Count == 0 ? 0 : sorted[Math.Clamp((int)MathF.Ceiling(sorted.Count * p) - 1, 0, sorted.Count - 1)];

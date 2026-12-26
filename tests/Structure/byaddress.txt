@@ -69,7 +69,7 @@ a reading still going on in the background, which takes it out itself. Dropped b
   PenisMeasure.measuring
 
 not an address, the number of a stand-in's place:
-  Plugin.keptSlotSince
+  KeptDrawing.keptSlotSince
 
 by skeleton, looked at again each phase whether it's still that one, and the only one that is: the rest is kept on its Rig (source/Skeletons.cs):
   Skeletons.known
@@ -130,7 +130,7 @@ kept on for a while by who they are, not by where: the skins' keeper has the say
   SkinKeeper.waiting
 
 what they shot is still on its way, or lies there, once they've gone:
-  Plugin.foreignShooters
+  KeptFluid.foreignShooters
 
 forgets by itself: left out for a while, no more:
   ToysOnBodies.remoteToyRests

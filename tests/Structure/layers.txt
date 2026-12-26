@@ -240,9 +240,11 @@
   CameraZoom
   CammyFreeCam
   CarryData
+  CleanOf
   Contact
   Crouching
   Cue
+  CumFloors
   CumGroup
   CumStyle
   DpsBender
@@ -259,6 +261,7 @@
   DrinkSips
   DrinkTables
   DrinkTip
+  DripPool
   Ears
   Effect
   EffectCues
@@ -313,6 +316,15 @@
   IdleFaces
   IdleLids
   IdlePose
+  KeptAnchor
+  KeptAnchors
+  KeptBlob
+  KeptDrawing
+  KeptFluid
+  KeptGroup
+  KeptOwners
+  KeptPoint
+  KeptStrand
   Lean
   Leaning
   LineUps
@@ -378,6 +390,7 @@
   PropsSeen
   PropSteam
   PropThroats
+  Puddles
   PurseHold
   PurseLimb
   PurseSwing
@@ -428,6 +441,7 @@
   StrapWay
   SurfaceLook
   SurfaceSpots
+  Sweeps
   SweptSpots
   Tally
   TestToy
@@ -478,7 +492,6 @@
   CumAim.cs
   CumEyes.cs
   CumFlood.cs
-  CumKeep.cs
   CumKeepSync.cs
   CumPullOut.cs
   CumStrands.cs
@@ -488,7 +501,6 @@
   DpsPresets.cs
   DpsRates.cs
   DpsRestHands.cs
-  DripPuddle.cs
   DripTest.cs
   Drool.cs
   DroolMesh.cs
@@ -656,8 +668,6 @@
   StrokeFollow.cs
   SurfaceBody.cs
   SurfaceHands.cs
-  Surfaces.cs
-  SweepCum.cs
   TailDrag.cs
   TailFit.cs
   TestClone.cs
@@ -798,11 +808,15 @@ plain data, what is known of a skeleton, a body or a skin (docs/refactor/archite
 plain data, handed from one to another:
   ActorLook
   BodyRoom
+  DripPool
   FaceMood
   FaceWrite
   HandPoint
   HandSet
   HandSolve
+  KeptBlob
+  KeptPoint
+  KeptStrand
   MeasuredNeeds
   OutBody
   StrapWay

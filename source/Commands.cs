@@ -70,7 +70,7 @@ public sealed partial class Plugin {
             }
         }
         else if(arg.Equals("clean", StringComparison.OrdinalIgnoreCase) || arg.Equals("clean all", StringComparison.OrdinalIgnoreCase)) {
-            AskCleanAll();
+            keptFluid.AskCleanAll();
             Chat.Print("[Slappy & Grabby] all cleaned up");
         }
         else if(arg.StartsWith("penis", StringComparison.OrdinalIgnoreCase)) {
@@ -88,7 +88,7 @@ public sealed partial class Plugin {
             else { PenisGoHard(); Chat.Print("[Slappy & Grabby] hard"); }
         }
         else if(arg.Equals("clean me", StringComparison.OrdinalIgnoreCase)) {
-            AskCleanSelf();
+            keptFluid.AskCleanSelf();
             Chat.Print("[Slappy & Grabby] cleaned you up - /slappy clean for everything around");
         }
         else if(arg.StartsWith("squirt", StringComparison.OrdinalIgnoreCase)) {

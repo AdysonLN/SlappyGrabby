@@ -55,7 +55,7 @@ public sealed partial class Plugin {
     internal void HeartToggle() => heartForced = !heartForced;
 
     /// <summary>GPose, and fluid about - lying anywhere, on anyone, or still flying.</summary>
-    private bool GposeFluid => Client.IsGPosing && (KeptCount > 0 || clock.Elapsed.TotalSeconds < cumShotUntil);
+    private bool GposeFluid => Client.IsGPosing && (keptFluid.KeptCount > 0 || clock.Elapsed.TotalSeconds < cumShotUntil);
 
     private void DrawClimaxHeart(nint me, bool inDps, bool idle = false) {
         var now = clock.Elapsed.TotalSeconds;
@@ -197,7 +197,7 @@ public sealed partial class Plugin {
                 if(b == 0 && ImGui.IsItemClicked(ImGuiMouseButton.Right)) heartBindAsked = 20;
                 // (Clean up, hovered: a second button out beside it - all of it on your screen, everyone's and the floor's)
                 if(b == 2 && !Client.IsGPosing) {
-                    var anyFluid = KeptCount > 0 || now < cumShotUntil;
+                    var anyFluid = keptFluid.KeptCount > 0 || now < cumShotUntil;
                     if(over || heartAllOver) heartAllKeep = now + 0.45;
                     heartAllOpen += ((now < heartAllKeep && ease > 0.8f ? 1f : 0f) - heartAllOpen) * (1f - MathF.Exp(-dt * 14f));
                     heartAllOver = false;
@@ -226,7 +226,7 @@ public sealed partial class Plugin {
                             over1.AddImage(allWrap.Handle, allPillAt - allPill / 2, allPillAt + allPill / 2, Vector2.Zero, Vector2.One, ImGui.GetColorU32(new Vector4(1, 1, 1, 0.9f)));
                             over1.AddText(allPillAt - allText / 2, ImGui.GetColorU32(anyFluid ? Vector4.One : new Vector4(0.69f, 0.69f, 0.69f, 1f)), allLabel);
                         }
-                        if(ImGui.IsItemClicked() && allEase > 0.8f && anyFluid) { AskCleanAll(); cleanSyncCount++; }   // (and you're clean on your pairs' screens too - the rest is your screen's only)
+                        if(ImGui.IsItemClicked() && allEase > 0.8f && anyFluid) { keptFluid.AskCleanAll(); cleanSyncCount++; }   // (and you're clean on your pairs' screens too - the rest is your screen's only)
                     }
                 }
                 // (Cum, hovered - yours, alone: a second button out beside it - aimed: click it, then where it's to go)
@@ -370,7 +370,7 @@ public sealed partial class Plugin {
         StrokingYourself() || FingeringYourself() || ToyOnMe() || GrabbingTits || GrabbedTitsNow(SelfActor()?.Address ?? 0) || SoloSeqOn || inDps || cumGroup.Around.Length > 0 || ClimaxOn || SequenceYours;
 
     /// <summary>Something for Clean up (GPose: any fluid at all - all of it cleaned up).</summary>
-    private bool HeartDirty(nint me) => Client.IsGPosing ? GposeFluid : KeptCount > 0 && CumOnMe(me);
+    private bool HeartDirty(nint me) => Client.IsGPosing ? GposeFluid : keptFluid.KeptCount > 0 && CumOnMe(me);
 
     /// <summary>Something for Push out.</summary>
     private bool HeartFilled(nint actor) => Client.IsGPosing ? GposeActorFilled(actor) : holeFilled[0] || holeFilled[1];
@@ -428,9 +428,9 @@ public sealed partial class Plugin {
                 break;
             case 1: OpenDps(true); break;
             case 2:
-                if(Client.IsGPosing) AskCleanAll();   // (GPose: every bit of it, everywhere)
-                else if(HeartGposeActor() is var cleaned and not 0) AskClean(cleaned);   // (an actor of yours controlled: what's on it)
-                else { AskCleanSelf(); cleanSyncCount++; }
+                if(Client.IsGPosing) keptFluid.AskCleanAll();   // (GPose: every bit of it, everywhere)
+                else if(HeartGposeActor() is var cleaned and not 0) keptFluid.AskClean(cleaned);   // (an actor of yours controlled: what's on it)
+                else { keptFluid.AskCleanSelf(); cleanSyncCount++; }
                 break;
             case 3:
                 if(HeartGposeActor() is var pushed and not 0) { GposeActorPushOut(pushed); break; }
@@ -471,7 +471,7 @@ public sealed partial class Plugin {
     /// <summary>Some of the cum is on you - kept on your body, or still settling there.</summary>
     private bool CumOnMe(nint me) {
         foreach(var p in shotPieces) if(p.OnActor == me && p.Stage is 4 or 5) return true;
-        return keptOnMe;
+        return keptFluid.keptOnMe;
     }
 
     // ------------------------------------------------ cleaned up: sent, so the others clean you off their screens too
@@ -480,7 +480,7 @@ public sealed partial class Plugin {
 
     private void ReceiveCleanSync(RemotePlayer remote, System.Text.Json.JsonElement d) {
         var count = d.TryGetProperty("cc", out var c) && c.NumInt32(out var n) ? n : 0;
-        if(remote.CleanCount >= 0 && count > remote.CleanCount) PairCleaned(remote);
+        if(remote.CleanCount >= 0 && count > remote.CleanCount) keptFluid.PairCleaned(remote);
         remote.CleanCount = count;
     }
 }

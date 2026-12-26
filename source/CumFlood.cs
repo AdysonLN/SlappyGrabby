@@ -232,8 +232,8 @@ public sealed partial class Plugin {
                     Look = fluidLooks.LookOf(floodActor), Shooter = ShooterOf(floodActor), Where = pool.At, Centre = pool.At, Turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, pool.Turn), Stretch = new Vector3(w, MathF.Min(w * 0.05f, 0.9f), w * pool.Streak),
                 };
                 var key = FloorKey(b.Centre);
-                KeptGroupFor(key, 0, b.Centre).Add(b);
-                KeptAdded(key, b);
+                keptFluid.KeptGroupFor(key, 0, b.Centre).Add(b);
+                keptFluid.KeptAdded(key, b);
             }
         floodPools.Clear();
     }
@@ -243,6 +243,10 @@ public sealed partial class Plugin {
         floodPoints.Clear();
         KeepFloodPools();
     }
+
+    /// <summary>The pools within that far of there gone. False: there was none.</summary>
+    private bool SweepFlood(Vector3 at, float reach) =>
+        floodPools.RemoveAll(p => new Vector2(p.At.X - at.X, p.At.Z - at.Z).Length() <= reach && MathF.Abs(p.At.Y - at.Y) < 1.5f) > 0;
 
     /// <summary>All of it gone, nothing kept.</summary>
     private void CleanFlood() {

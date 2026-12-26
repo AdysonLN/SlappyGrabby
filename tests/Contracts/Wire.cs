@@ -145,7 +145,7 @@ internal static class Wire {
             (h["climaxSyncCount"], h["climaxStartCount"], h["climaxStartInside"], h["climaxAimCount"], h["cleanSyncCount"], h["receiverStartCount"]) = (3, 4, true, 4, 2, 5);
             (h["climaxAimSentAt"], h["climaxAimSentLocal"], h["climaxAimSentOn"]) = (new Vector3(101.5f, 6.25f, 79), new Vector3(.1f, .2222f, .3f), 0x1002u);
             (h["floodSentCount"], h["floodSentHole"], h["floodSentExtreme"], h["holeDripCount"], h["holeDripHole"], h["holeDripStringy"]) = (2, 1, true, 3, 1, true);
-            (h["squirtSent"], h["milkSent"], h["puddleState"], h["soloSeqCount"]) = (4, 6, ",\"pdl\":[1,2]", 2);
+            (h["squirtSent"], h["milkSent"], h["puddleState|puddles.puddleState"], h["soloSeqCount"]) = (4, 6, ",\"pdl\":[1,2]", 2);
             h["milkHands"] = new object[] { new object[] { Pal.Address, 3 } };
             (h["grabTitsOf"], h["grabTitsClimaxCount"]) = (Pal.Address, 2);
             h.Put("cumGroup.added", Ident(Pal));

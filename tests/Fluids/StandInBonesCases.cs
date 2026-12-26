@@ -115,9 +115,9 @@ internal static unsafe class StandInBonesCases {
         ((GameObjectStruct*)stand)->DrawObject = draw;
 
         // what's kept: faded in over half a second, from when it's there and shown
-        var since = (Dictionary<nint, double>)h.Get("keptSlotSince")!;
+        var since = (Dictionary<nint, double>)h.Get("keptFluid.drawing.keptSlotSince")!;
         var whole = (float)h.Get("fluidLooks.CumSolid")!;
-        bool Kept(double now) => (bool)h.Call("KeptStandIn", me, (nint)Slot, "cumshot/silver", Stood, Size, now, null)!;
+        bool Kept(double now) => (bool)h.Call("keptFluid.drawing.KeptStandIn", me, (nint)Slot, "cumshot/silver", Stood, Size, now, null)!;
         bool Faded(float to) => MathF.Abs(solid - whole * to) < 1e-5f;
         since.Clear();
         h.Put("leashActors");

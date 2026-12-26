@@ -18,6 +18,8 @@ namespace GrabbySlappy;
 // own ground, as the chains find it), spreading flat there, then soaking away. On your screen only.
 public sealed partial class Plugin {
     private const int CumShotPieces = ShotPerStandIn * 2;
+    /// <summary>Cum shown at all (DPS > Cum, on unless turned off) - yours, the settings' own.</summary>
+    private bool CumOn => mainConfig.CumOn;
     private string CumShotLook => LookKey(config.CumSplats ? CumSplatType : CumShotType, "silver", config.CumColor);
     internal static bool CumType(string type) => type == DripType || type == CumShotType || type == CumSplatType || type == CumStrandType || type == SquirtType || type == MilkType || type == DroolType;
     internal static bool CumBigType(string type) => type == CumShotType || type == CumSplatType || type == SquirtType || type == MilkType || type == DroolType;   // (on the cum skeleton: all its bones)
@@ -533,12 +535,12 @@ public sealed partial class Plugin {
             var me0 = SelfActor()?.Address ?? 0;
             var withYou = LocalOne(asked.Actor) || dpsSpeeds.Group().Contains(asked.Actor) || cumGroup.Has(asked.Actor) ||
                 (me0 != 0 && cumAims.TryGetValue(asked.Actor, out var atYou) && atYou.Actor == me0);   // (in your group; or aimed at you: you're shown it)
-            if(withYou) foreignShooters.Remove(asked.Actor);
+            if(withYou) keptFluid.foreignShooters.Remove(asked.Actor);
             else {
                 if(me0 == 0) continue;   // (nobody of yours here - GPose without your copy: they're near nobody)
                 if(!Root(me0, out var meAt0, out _, out _) || !Root(asked.Actor, out var themAt0, out _, out _) || Vector3.Distance(meAt0, themAt0) > ForeignSeen) continue;
-                foreignShooters.Add(asked.Actor);
-                ShrinkForeign(asked.Actor, now);
+                keptFluid.foreignShooters.Add(asked.Actor);
+                keptFluid.ShrinkForeign(asked.Actor, now);
             }
             otherClimaxes.RemoveAll(o => o.Actor == asked.Actor);
             otherClimaxes.Add(new OtherClimax { Actor = asked.Actor, At = now, Inside = asked.Inside });
@@ -579,7 +581,7 @@ public sealed partial class Plugin {
 
     /// <summary>(The bone update, before any of it's stepped, kept or drawn) someone drawn as a Lalafell now: what's on them and
     /// not kept yet let go at once - and the stand-ins it was on hidden, not only once they're let go (the ones still used are
-    /// shown again as they're drawn). What's kept on them: ApplyKeptCum.</summary>
+    /// shown again as they're drawn). What's kept on them: KeptDrawing.</summary>
     private void DropLeftOut() {
         leftOutNow.Clear();
         var any = false;
@@ -612,7 +614,7 @@ public sealed partial class Plugin {
             var mine = SelfActor()?.Address ?? 0;
             foreach(var strand in cumStrands) {
                 if(strand.From != 0 && strand.From != mine) continue;
-                if(strand.On && CumStays) KeepStrand(strand);
+                if(strand.On && CumStays) keptFluid.KeepStrand(strand);
                 strand.On = false;
             }
             shotsDue.RemoveAll(d => d.From == 0 || d.From == mine);
@@ -708,7 +710,7 @@ public sealed partial class Plugin {
                     if(!SkinPointStill(p.OnActor, ref p.OnRead, ref p.OnVertex, ref p.OnAround, p.OnAnchor, ref p.OnOwn)) { p.Stage = 5; p.Since = now - 2; break; }
                     // (on skin: going with it - a while, then fading off; staying: kept)
                     if(ShotOnSkin(p, out var skinAt, out _, out _)) p.At = skinAt;
-                    if(CumStays && now - p.Since > 0.3 && KeepSkinBlob(p)) {
+                    if(CumStays && now - p.Since > 0.3 && keptFluid.KeepSkinBlob(p)) {
                         p.Stage = 6;
                         break;
                     }
@@ -721,7 +723,7 @@ public sealed partial class Plugin {
                     break;
                 case 2: {
                     if(CumStays && now - p.Since > 0.4) {
-                        KeepFloorBlob(p);
+                        keptFluid.KeepFloorBlob(p);
                         p.Stage = 6;
                         break;
                     }

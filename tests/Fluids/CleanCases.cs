@@ -72,14 +72,14 @@ internal static unsafe class CleanCases {
         Check($"cleaned, {what}", Said() == left, Said());
     }
 
-    private static void Frame() => h.Call("ApplyKeptCum");
-    private static void Clean(string how) => h.Call(how);
-    private static void CleanActor(nint who) => h.Call("AskClean", who);
-    private static void CleanPal() => h.Call("PairCleaned", pals);
+    private static void Frame() => h.Call("keptFluid.ApplyKeptCum");
+    private static void Clean(string how) => h.Call("keptFluid." + how);
+    private static void CleanActor(nint who) => h.Call("keptFluid.AskClean", who);
+    private static void CleanPal() => h.Call("keptFluid.PairCleaned", pals);
 
     /// <summary>Some of everything there is, on everybody.</summary>
     private static void Full() {
-        foreach(var which in new[] { "keptGroups", "keptOrder", "eyeCovers" }) h.Put(which);
+        foreach(var which in new[] { "keptFluid.keptGroups", "keptFluid.keptOrder", "eyeCovers" }) h.Put(which);
         foreach(var who in new[] { me, pal, actor }) {
             Keep($"b{((GameObjectStruct*)who)->EntityId}", ((GameObjectStruct*)who)->EntityId);
             ((IDictionary)h.Get("eyeCovers")!)[who] = Headless.New("EyeCover");
@@ -100,16 +100,16 @@ internal static unsafe class CleanCases {
             Headless.Set(End(s), "Actor", i switch { 0 => me, 1 => pal, 2 => actor, _ => (nint)0 });
         }
         h.Put("shotsDue", new object[] { new object[] { 1.0, 1f, 1f, 1f, 1f, (nint)0, Vector3.One } });
-        h.Put("dripPools", 0, Headless.New("DripPool", ("Blob", Headless.New("KeptBlob"))));
+        h.Put("puddles.dripPools", 0, Headless.New("DripPool", ("Blob", Headless.New("KeptBlob"))));
         h.Put("floodPools", Headless.New("FloodPool"));
         (h["floodHole"], h["dripStarts"], h["stringSpot"], h["stringAsk"], h["pullHole"]) = (1, 2, 1, -1, 1);
     }
 
     private static void Keep(string key, uint owner) {
         var blob = Headless.New("KeptBlob");
-        var group = h.Call("KeptGroupFor", key, owner, Vector3.Zero)!;
+        var group = h.Call("keptFluid.KeptGroupFor", key, owner, Vector3.Zero)!;
         group.GetType().GetMethod("Add", [blob.GetType()])!.Invoke(group, [blob]);
-        h.Call("KeptAdded", key, blob);
+        h.Call("keptFluid.KeptAdded", key, blob);
     }
 
     private static object End(object strand) => ((Array)Headless.Field(strand.GetType(), "P")!.GetValue(strand)!).GetValue(4)!;
@@ -120,13 +120,13 @@ internal static unsafe class CleanCases {
     private static string Said() {
         int Many(string what) => ((ICollection)h.Get(what)!).Count;
         string Going(string what, bool on) => on ? what : "-";
-        var groups = ((IDictionary)h.Get("keptGroups")!).Values.Cast<object>().Select(g => Of<uint>(g, "Owner")).OrderBy(o => o == 0 ? uint.MaxValue : o).ToArray();
-        var ordered = Many("keptOrder") == groups.Length ? "" : $" ({Many("keptOrder")} in order)";
+        var groups = ((IDictionary)h.Get("keptFluid.keptGroups")!).Values.Cast<object>().Select(g => Of<uint>(g, "Owner")).OrderBy(o => o == 0 ? uint.MaxValue : o).ToArray();
+        var ordered = Many("keptFluid.keptOrder") == groups.Length ? "" : $" ({Many("keptFluid.keptOrder")} in order)";
         var eyes = new[] { me, pal, actor }.Where(w => ((IDictionary)h.Get("eyeCovers")!)[w] is { } c && Of<double>(c, "Until") != 0).Select(Name);
         var pieces = ((Array)h.Get("shotPieces")!).Cast<object>().Take(6).Select(p => $"{Name(Of<nint>(p, "OnActor"))}{Of<int>(p, "Stage")}/{Of<int>(p, "OnVertex")}");
         var strands = ((Array)h.Get("cumStrands")!).Cast<object>().Take(4).Where(s => Of<bool>(s, "On")).Select(s => Name(Of<nint>(End(s), "Actor")));
         return $"{string.Join(",", groups.Select(Name))}{ordered} | {string.Join(",", eyes)} | {string.Join(",", ((Array)h.Get("holeUsed")!).Cast<object>())} | {string.Join(",", pieces)} | {string.Join(",", strands)}"
-            + $" | {Many("shotsDue")} {Many("dripPools")} {Many("floodPools")} {Going("flood", (int)h.Get("floodHole")! >= 0)} {Going("drips", (int)h.Get("dripStarts")! > 0)}"
+            + $" | {Many("shotsDue")} {Many("puddles.dripPools")} {Many("floodPools")} {Going("flood", (int)h.Get("floodHole")! >= 0)} {Going("drips", (int)h.Get("dripStarts")! > 0)}"
             + $" {Going("string", (int)h.Get("stringAsk")! == -1)} {Going("rope", (int)h.Get("pullHole")! >= 0)}";
     }
 }

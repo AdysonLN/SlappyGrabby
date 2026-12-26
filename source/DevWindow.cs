@@ -108,7 +108,7 @@ public sealed partial class Plugin {
             ImGui.SliderFloat("Distance##devring", ref plugin.devRing, 0f, 60f, "%.1f m");
             ImGui.TextDisabled("For reference: posing 16 m from the camera (5 m round you), fluid on pairs 4 m, jiggle 18 m.");
             ImGui.Spacing();
-            if(ImGui.Button("Full-size puddle under me##devpuddle")) plugin.DevPuddle();
+            if(ImGui.Button("Full-size puddle under me##devpuddle")) plugin.puddles.DevPuddle();
         }
 
         private int signEdit = 1, signEditFollows = -1;

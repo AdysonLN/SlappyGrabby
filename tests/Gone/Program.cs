@@ -156,12 +156,12 @@ internal static class Program {
             h.Call("PoseClimaxShafts");
             return Empty(h, "otherClimaxAsked") && Count(h, "otherClimaxes") == 0;
         });
-        Case("somebody gone keeps nothing on them, and is asked for nothing", h => (uint)h.Call("KeptOwnerOf", Gone)! == 0 && !(bool)h.Call("KeptOwnBody", Gone)!);
+        Case("somebody gone keeps nothing on them, and is asked for nothing", h => (uint)h.Call("keptOwners.KeptOwnerOf", Gone)! == 0 && !(bool)h.Call("keptOwners.KeptOwnBody", Gone)!);
         Case("whose bodies there's something on: the gone left out before it's drawn", h => {
-            h.Put("keptOwnerAt", 1u, Gone, 2u, Pal.Address);
+            h.Put("keptOwners.keptOwnerAt", 1u, Gone, 2u, Pal.Address);
             Headless.Answer("IObjectTable.LocalPlayer", _ => null);   // (it ends after that: there's no camera here to go on with)
-            h.Call("ApplyKeptCum");
-            var left = (IDictionary)h.Get("keptOwnerAt")!;
+            h.Call("keptFluid.ApplyKeptCum");
+            var left = (IDictionary)h.Get("keptOwners.keptOwnerAt")!;
             return left.Count == 1 && left.Contains(2u);
         });
 

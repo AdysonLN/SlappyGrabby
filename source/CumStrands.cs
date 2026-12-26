@@ -129,7 +129,7 @@ public sealed partial class Plugin {
             if(CumStays && age > 3.5) {
                 var settled = true;
                 for(var i = 0; i < s.Count; i++) if(s.P[i].State is 0 or 1) settled = false;
-                if(settled || age > 7) { KeepStrand(s); s.On = false; continue; }
+                if(settled || age > 7) { keptFluid.KeepStrand(s); s.On = false; continue; }
             }
             // out of the tip, each at its moment - the way it comes out set then (the tip's way, a little scattered)
             // (whose tip: yours - or the one coming it's from)

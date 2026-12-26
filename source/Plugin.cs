@@ -109,6 +109,10 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly SpotShifts spotShifts;
     private readonly CumGroup cumGroup;
     private readonly FluidLooks fluidLooks;
+    private readonly KeptOwners keptOwners;
+    internal readonly KeptFluid keptFluid;
+    internal readonly Puddles puddles;
+    private readonly Sweeps sweeps;
     internal readonly LineUps lineUps;
     private readonly SceneAligns sceneAligns;
     private string hookProblem => renderOrder.Hooked ? string.Empty : "Couldn't hook into the game's rendering.\nRestart the game to fix it. If this is still here after that, a game update may have moved it.";
@@ -139,6 +143,12 @@ public sealed partial class Plugin : IDalamudPlugin {
         var whose = new WhoseSettings(MineFor, StyleFor, PairSentNone, () => config);
         cumGroup = new CumGroup(mainConfig, remotes, new() { Pair = RemoteFor, Refused = TouchRefused, Allowed = PairTouchAllowed, Ident = IdentOf, Name = NameOf, NotHere = () => NoFollowHere });
         fluidLooks = new FluidLooks(whose);
+        keptOwners = new KeptOwners(() => testClone);
+        var keptDrawing = new KeptDrawing(keptOwners, skinNow, new() { StandInFor = StandInFor, SkinSpotNow = SkinSpotNow, ShotLook = () => CumShotLook, ShotUntil = () => cumShotUntil });
+        keptFluid = new KeptFluid(mainConfig, keptOwners, keptDrawing, fluidLooks, new() { Settings = () => config, ShooterOf = ShooterOf, CleanFluids = CleanFluids, UpdateSweeping = now => sweeps!.UpdateSweeping(now),
+            BlobLanded = KeptSyncLocal, StrandLanded = KeptSyncLocal, KeptSyncCleared = KeptSyncCleared, KeptSyncWiped = KeptSyncWiped, KeptSyncFrame = KeptSyncFrame });
+        sweeps = new Sweeps(remotes, () => actorAddresses, (at, reach) => keptFluid.SweepFloor(at, reach) | SweepFlood(at, reach));
+        puddles = new Puddles(mainConfig, remotes, keptFluid, fluidLooks, sweeps.SweptHere);
         tally = new Tally(mainConfig);
         plaps = new Plaps(whose, soundPlayer);
         voices = new Voices(whose, voiceTakes, soundPlayer, plaps, faces.Impact, faces.Heard);
