@@ -62,7 +62,7 @@ namespace GrabbySlappy {
                 ByAddress.MakeRoom(rpRooms, 64, who);
                 rpBulkAt[who] = now;
                 RequestSkin(who);
-                if(skins.TryGetValue(who, out var cloud) && cloud.Done) RpRoomOf(who, cloud);
+                if(Skin(who) is { } cloud) RpRoomOf(who, cloud);
                 return;                                      // (one a frame)
             }
         }

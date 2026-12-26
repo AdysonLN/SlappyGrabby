@@ -61,7 +61,7 @@ public sealed partial class Plugin {
     private bool HandleReady(nint who, int side, PosePart part) {
         if(!config.ShowPosePreview || !PictureOn || picture.Rests(Environment.TickCount64)) return false;
         RequestSkin(who, ghostHand: true);
-        return skins.TryGetValue(who, out var cloud) && cloud.Done && GhostOf(cloud, part)[side].Length > 0;
+        return Skin(who) is { } cloud && GhostOf(cloud, part)[side].Length > 0;
     }
 
     /// <summary>Is it seen: drawn a moment ago, or only just asked for.</summary>
@@ -118,7 +118,7 @@ public sealed partial class Plugin {
         }
         var (who, side, part) = handleShown;
         var pose = Pose(who, out _);
-        if(pose == null || pose->ModelInSync == 0 || !Root(who, out var rootAt, out var rootTurn, out var rootScale) || !skins.TryGetValue(who, out var cloud) || !cloud.Done) return;
+        if(pose == null || pose->ModelInSync == 0 || !Root(who, out var rootAt, out var rootTurn, out var rootScale) || Skin(who) is not { } cloud) return;
         var body = HandBody(who);
         var ghost = handleGhosts[(int)part * 2 + side];
         if(!Read(pose, BoneIndex(body, pose, (part switch { PosePart.Elbow => "j_ude_b_", PosePart.Foot => "j_asi_d_", PosePart.Knee => "j_asi_b_", _ => "j_te_" }) + SideName[side]), out var wrist, out _) ||

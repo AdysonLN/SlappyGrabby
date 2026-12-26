@@ -209,7 +209,7 @@ public sealed partial class Plugin {
     private bool KeepSkinBlob(ShotPiece p) {
         var owner = KeptOwnerOf(p.OnActor);
         // (the body read again since it landed: its point is a number in the reading before - not kept)
-        if(owner == 0 || !skins.TryGetValue(p.OnActor, out var cloud) || !cloud.Done || p.OnRead != cloud.Read) return false;
+        if(owner == 0 || Skin(p.OnActor) is not { } cloud || p.OnRead != cloud.Read) return false;
         var b = new KeptBlob {
             Look = CumLookOf(p.From), Shooter = ShooterOf(p.From), Where = p.At,
             OnSkin = true, Vertex = p.OnVertex, Around = p.OnAround, Lay = p.OnLay, Size = p.Size, Streak = p.Streak, Points = cloud.Vertices.Count,
@@ -413,7 +413,7 @@ public sealed partial class Plugin {
 
     /// <summary>Kept cum that found no place on the reading of its body that's the one now (something worn over it,
     /// nothing near): hidden till the next reading - it takes no stand-in meanwhile.</summary>
-    private bool KeptHiddenNow(nint body, int read) => skins.TryGetValue(body, out var cloud) && cloud.Done && cloud.Read == read;
+    private bool KeptHiddenNow(nint body, int read) => Skin(body) is { } cloud && cloud.Read == read;
 
     internal static bool KeptStrandLost(KeptStrand s) {
         foreach(var p in s.P) if(p.State == 2 && p.Vertex < 0) return true;
@@ -872,7 +872,7 @@ public sealed partial class Plugin {
             if(i < near.Count) {
                 var (_, b, body, _) = near[i];
                 if(!b.OnSkin) { centre = b.Centre; turn = b.Turn; stretch = b.Stretch; }
-                else if(skins.TryGetValue(body, out var cloud) && cloud.Done && (cloud.Read == b.Read || KeptRemapBlob(b, cloud, body)) &&
+                else if(Skin(body) is { } cloud && (cloud.Read == b.Read || KeptRemapBlob(b, cloud, body)) &&
                         SkinSpotNow(body, b.Vertex, b.Around, out var skinAt, out var skinNormal, out var bodyTurn, b.Own))
                     KeptSkinBlobBone(b, body, skinAt, skinNormal, bodyTurn, out centre, out turn, out stretch);
             }
@@ -925,7 +925,7 @@ public sealed partial class Plugin {
             var ok = false;
             if(i < near.Count) {
                 (_, s, body, _) = near[i];
-                ok = s.Points == 0 || (skins.TryGetValue(body, out var cloud) && cloud.Done && (cloud.Read == s.Read || KeptRemapStrand(s, cloud, body)));
+                ok = s.Points == 0 || (Skin(body) is { } cloud && (cloud.Read == s.Read || KeptRemapStrand(s, cloud, body)));
                 if(ok && body != 0) {
                     if(Root(body, out _, out var turnNow, out var scaleNow)) { rootTurn = turnNow; size = MathF.Max(scaleNow.Y, 0.01f); }
                     else ok = false;

@@ -256,7 +256,7 @@ public sealed partial class Plugin {
 
     /// <summary>That arm's skin, read already this frame maybe: again, as the arm is now.</summary>
     private unsafe void MetSkin(nint actor, hkaPose* pose, int met) {
-        if(!skins.TryGetValue(actor, out var cloud) || !cloud.Done) return;
+        if(Skin(actor) is not { } cloud) return;
         var body = BodyFor(actor);
         for(var slot = 0; slot < cloud.BoneNames.Count; slot++) {
             if(ArmOrHandSide(cloud.BoneNames[slot]) != met) continue;

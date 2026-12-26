@@ -978,7 +978,7 @@ public sealed partial class Plugin {
                     hold.ClickedVertex = -1;
                     hold.ClickedHit = default;
                 }
-                if(hold.ClickedRest is { } rest && hold.ClickedCloud == null && skins.TryGetValue(target, out var cloud) && cloud.Done) {
+                if(hold.ClickedRest is { } rest && hold.ClickedCloud == null && Skin(target) is { } cloud) {
                     var kind = ZoneDef.All[hold.Zone].Kind;
                     var sideOfPart = SideOf(hold.Zone);
                     var best = -1;

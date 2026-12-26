@@ -602,7 +602,7 @@ public sealed partial class Plugin {
     private List<HairChain> HairChains(nint actor) {
         var print = SkeletonsPrint(actor);
         if(print == 0) return NoHair;
-        var skin = skins.TryGetValue(actor, out var cloud) && cloud.Done ? cloud : null;
+        var skin = Skin(actor) is { } cloud ? cloud : null;
         if(hairSets.TryGetValue(actor, out var known) && known.Print == print && known.Skin == skin) return known.Chains;
         var chains = FindHairChains(actor, HairWeighted(skin), out var fromBody);
         hairSets[actor] = new HairSet(print, skin, chains);
@@ -776,7 +776,7 @@ public sealed partial class Plugin {
     private readonly List<Vector3> hairVertexLine = new();
     private unsafe bool HairAtVertex(nint actor, int vertex, out string key, out float along) {
         key = string.Empty; along = 0.6f;
-        if(!skins.TryGetValue(actor, out var cloud) || !cloud.Done || vertex < 0 || vertex >= cloud.Vertices.Count) return false;
+        if(Skin(actor) is not { } cloud || vertex < 0 || vertex >= cloud.Vertices.Count) return false;
         var v = cloud.Vertices[vertex];
         if(v.Area != TouchArea.Hair) return false;
         var pose = Pose(actor, out _);

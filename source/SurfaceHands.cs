@@ -487,11 +487,11 @@ public sealed partial class Plugin {
         leanSoles[(who, side)] = had = (form, under != null || LeanSkinKnown(who), LeanSoleOf(under ?? LeanUnderOf(form!)));
         return had.Sole;
     }
-    private bool LeanSkinKnown(nint who) => skins.TryGetValue(who, out var cloud) && cloud.Done;
+    private bool LeanSkinKnown(nint who) => Skin(who) is { } cloud;
 
     /// <summary>The skin of someone's palm and the ball of their thumb, the hand open (as LeanSole has it). Null: not known.</summary>
     private List<Vector3>? LeanSkinUnder(nint who, int side) {
-        if(!skins.TryGetValue(who, out var cloud) || !cloud.Done) return null;
+        if(Skin(who) is not { } cloud) return null;
         var s = SideName[side];
         if(!cloud.Rest.TryGetValue($"j_te_{s}", out var wrist) || !cloud.Rest.TryGetValue($"j_naka_a_{s}", out var middle) || !cloud.Rest.TryGetValue($"j_hito_a_{s}", out var index) || !cloud.Rest.TryGetValue($"j_ko_a_{s}", out var little)) return null;
         var palm = Vector3.Distance(middle.At, wrist.At);
@@ -1186,7 +1186,7 @@ public sealed partial class Plugin {
 
     private unsafe void LeanGhostPose(LeanWish wish, long now) {
         if(SelfActor() is not { } me || Pose(me.Address, out _) is var source && (source == null || source->ModelInSync == 0) || !Root(me.Address, out var rootAt, out var rootTurn, out var rootScale) ||
-           !skins.TryGetValue(me.Address, out var cloud) || !cloud.Done || cloud.GhostHand[wish.Side].Length == 0 || !rpArms.TryGetValue((me.Address, wish.Side), out var arm) && wish.Plan.Thick > 0) return;
+           Skin(me.Address) is not { } cloud || cloud.GhostHand[wish.Side].Length == 0 || !rpArms.TryGetValue((me.Address, wish.Side), out var arm) && wish.Plan.Thick > 0) return;
         var count = source->ModelPose.Length;
         if(count is <= 0 or > 4096) return;
         if(leanGhostPose.Length < count) leanGhostPose = new hkQsTransformf[count];

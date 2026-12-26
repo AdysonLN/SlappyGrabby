@@ -75,7 +75,7 @@ public sealed partial class Plugin {
             return float.IsFinite(half);
         }
         RequestSkin(actor);
-        if(!skins.TryGetValue(actor, out var cloud) || !cloud.Done) return false;
+        if(Skin(actor) is not { } cloud) return false;
         int left = cloud.BoneNames.IndexOf(which == 0 ? "iv_inshin_l" : "iv_koumon_l"), right = cloud.BoneNames.IndexOf(which == 0 ? "iv_inshin_r" : "iv_koumon_r");
         if(left < 0 || right < 0) return false;
         static float On(SkinVertex v, int bone) { var w = 0f; for(var k = 0; k < v.Bones.Length; k++) if(v.Bones[k] == bone) w += v.Weights[k]; return w; }

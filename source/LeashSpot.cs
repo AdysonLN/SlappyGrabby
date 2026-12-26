@@ -24,7 +24,7 @@ public sealed partial class Plugin {
     private unsafe bool LeashSpotNow(nint actor, Vector3 rest, float outBy, out Vector3 point, out Vector3 outWay) {
         point = outWay = default;
         RequestSkin(actor);
-        if(!skins.TryGetValue(actor, out var cloud) || !cloud.Done || cloud.Vertices.Count == 0) return false;
+        if(Skin(actor) is not { } cloud || cloud.Vertices.Count == 0) return false;
         if(!spotVertexCache.TryGetValue((actor, rest), out var known) || known.Cloud != cloud) {
             var best = -1;
             var bestDistance = float.MaxValue;
@@ -96,7 +96,7 @@ public sealed partial class Plugin {
             if(spotDragging != null && line != spotDragging) continue;   // (dragging: only on theirs)
             if(BodyUnderMouse(line.Actor, mouse) > 1.6f) continue;
             RequestSkin(line.Actor);
-            if(!skins.TryGetValue(line.Actor, out var cloud) || !cloud.Done || !Root(line.Actor, out var at, out var turn, out var scale)) continue;
+            if(Skin(line.Actor) is not { } cloud || !Root(line.Actor, out var at, out var turn, out var scale)) continue;
             if(!SkinNow(line.Actor, cloud, spotScratch, which: spotWhich, keep: v => v.Kind != ZoneKind.Hand)) continue;
             for(var i = 0; i < spotScratch.Count; i++) {
                 var world = at + Vector3.Transform(spotScratch[i].Model * scale, turn);

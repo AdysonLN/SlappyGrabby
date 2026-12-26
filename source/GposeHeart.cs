@@ -18,7 +18,7 @@ public sealed partial class Plugin {
     /// <summary>That actor wears a penis - read off their skin (not read yet: asked for, and not till it is).</summary>
     private bool GposeActorHasPenis(nint actor) {
         if(actor == 0 || DrawnLalafell(actor)) return false;
-        if(!skins.TryGetValue(actor, out var cloud) || !cloud.Done) { RequestSkin(actor); return penisModes.TryGetValue(actor, out var was) && was.Mode != PenisNone; }
+        if(Skin(actor) is not { } cloud) { RequestSkin(actor); return penisModes.TryGetValue(actor, out var was) && was.Mode != PenisNone; }
         return PenisModeOf(actor) != PenisNone;
     }
 

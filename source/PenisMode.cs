@@ -33,7 +33,7 @@ public sealed partial class Plugin {
         actor == (SelfActor()?.Address ?? 0) ? SettingsFor(actor).IHavePussy : SceneMode && gposeSettings.TryGetValue(actor, out var own) && own.IHavePussy;
 
     private int PenisModeRead(nint actor) {
-        if(skins.TryGetValue(actor, out var cloud) && cloud.Done) {
+        if(Skin(actor) is { } cloud) {
             // (worked out once per read - not counted over the whole skin each time it's asked)
             if(penisModes.TryGetValue(actor, out var known) && known.Read == cloud.Read) return known.Mode;
             int erect = 0, flaccid = 0;

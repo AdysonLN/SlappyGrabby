@@ -27,7 +27,7 @@ public sealed partial class Plugin {
         var rest = DroolRestOf(actor, tongue);
         if(pick != null || ValidDroolRest(rest)) {
             RequestSkin(actor);
-            if(skins.TryGetValue(actor, out var cloud) && cloud.Done) {
+            if(Skin(actor) is { } cloud) {
                 var surface = tongue ? cloud.Tongue : cloud.Lip;
                 Vector3 Vertex(int i) => World(DroolVertex(actor, pose, names, surface.Points[i]));
                 if(pick != null) {
@@ -189,7 +189,7 @@ public sealed partial class Plugin {
         var hint = "Bring the face into view";
         DroolHover? hover = null;
         if(frame != null && renderFrame - frame.Stamp <= 3 &&
-           skins.TryGetValue(pick.Actor, out var cloud) && cloud.Done && (pick.Tongue ? cloud.Tongue : cloud.Lip) == frame.Surface) {
+           Skin(pick.Actor) is { } cloud && (pick.Tongue ? cloud.Tongue : cloud.Lip) == frame.Surface) {
             hint = frame.World.Length == 0 ? $"No weighted {part} found" : $"Click the {part} to attach";
             if(!ImGui.GetIO().WantCaptureMouse || grabOverlayUp) hover = PickDroolSurface(pick, frame, mouse);
         } else if(skins.TryGetValue(pick.Actor, out var loading) && !loading.Done) hint = "Reading face mesh…";

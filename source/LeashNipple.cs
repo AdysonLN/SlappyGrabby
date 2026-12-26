@@ -31,7 +31,7 @@ public sealed partial class Plugin {
         left = right = -1;
         cloud = null!;
         RequestSkin(actor);
-        if(!skins.TryGetValue(actor, out var c) || !c.Done) return false;
+        if(Skin(actor) is not { } c) return false;
         cloud = c;
         if(nippleVertexCache.TryGetValue((actor, rest), out var known) && known.Cloud == c) {
             left = known.Left; right = known.Right;
@@ -116,7 +116,7 @@ public sealed partial class Plugin {
         var nearest = float.MaxValue;
         foreach(var (actor, line) in who) {
             RequestSkin(actor);
-            if(!skins.TryGetValue(actor, out var cloud) || !cloud.Done || !Root(actor, out var at, out var turn, out var scale)) continue;
+            if(Skin(actor) is not { } cloud || !Root(actor, out var at, out var turn, out var scale)) continue;
             if(!SkinNow(actor, cloud, nippleScratch, only: ZoneKind.Breasts, which: nippleWhich)) continue;
             for(var i = 0; i < nippleScratch.Count; i++) {
                 var world = at + Vector3.Transform(nippleScratch[i].Model * scale, turn);

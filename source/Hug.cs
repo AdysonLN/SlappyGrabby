@@ -69,7 +69,7 @@ public sealed partial class Plugin {
                 hugPending = 0;
                 return;
             }
-            if(skins.TryGetValue(hugPending, out var cloud) && cloud.Done) {
+            if(Skin(hugPending) is { } cloud) {
                 var who = hugPending;
                 hugPending = 0;
                 if(!HugStart(who, cloud)) Say("[Slappy & Grabby] couldn't find where to put your arms round them.");

@@ -321,7 +321,7 @@ public sealed partial class Plugin {
         // use the clicked skin point, mirrored for the second hand of a group grab
         var spot = -1;
         SkinCloud? cloud = null;
-        if(clicked >= 0 && skins.TryGetValue(target.Actor, out var found) && found.Done && clicked < found.Vertices.Count) {
+        if(clicked >= 0 && Skin(target.Actor) is { } found && clicked < found.Vertices.Count) {
             spot = mirrored ? MirroredVertex(found, clicked) : clicked;
             if(spot >= 0) {
                 cloud = found;
@@ -380,7 +380,7 @@ public sealed partial class Plugin {
         // your own arm: only the other hand can hold it (left arm: your right hand; right arm: your left) - but the button
         // you pressed is the hand, always: that hand's own arm, nothing's grabbed (the other hand never takes it instead)
         if(pick.Count == 1 && pick[0].Zone == ZoneDef.SkinZone && pick[0].Actor == self.Address && clicked >= 0 &&
-            skins.TryGetValue(self.Address, out var ownSkin) && ownSkin.Done && clicked < ownSkin.Vertices.Count &&
+            Skin(self.Address) is { } ownSkin && clicked < ownSkin.Vertices.Count &&
             ArmOrHandSide(ownSkin.Vertices[clicked].PartBone) is var armSide and >= 0) {
             if(onlySide is { } pressed) { if(pressed == armSide) return false; }
             else sides[0] = 1 - armSide;
@@ -2780,7 +2780,7 @@ public sealed partial class Plugin {
                 hold.MeetElbow = meetElbow;
                 hold.MeetOnBody = meetShape != null && meetKind >= 0 && HoldKinds[meetKind].OnBody;
             }
-            if(config.SnapToSkin && (grip || partGrip != null || touch) && skins.TryGetValue(hold.Actor, out var skinCloud) && skinCloud.Done &&
+            if(config.SnapToSkin && (grip || partGrip != null || touch) && Skin(hold.Actor) is { } skinCloud &&
                 Root(hold.Actor, out var tAt, out var tTurn, out var tScale)) {
                 var toMineTurn = Quaternion.Inverse(rootTurn);
                 Vector3 ToMine(Vector3 targetModel) => Vector3.Transform(tAt + Vector3.Transform(targetModel * tScale, tTurn) - rootAt, toMineTurn) / rootScale;

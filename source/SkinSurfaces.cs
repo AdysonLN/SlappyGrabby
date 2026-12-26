@@ -32,7 +32,7 @@ internal static unsafe partial class SkinLibrary {
     /// and the ones asked for longest ago past SurfacesKept (never yours).
     /// </summary>
     internal static unsafe void RequestSurface(nint actor) {
-        if(!surfacesOn() || actor == 0 || !skins.TryGetValue(actor, out var cloud) || !cloud.Done) return;
+        if(!surfacesOn() || actor == 0 || Skin(actor) is not { } cloud) return;
         var now = Environment.TickCount64;
         cloud.SurfaceUsedAt = now;
         DropIdleSurfaces(now);
@@ -285,7 +285,7 @@ internal static unsafe partial class SkinLibrary {
 
     /// <summary>Your own skin's surface note (the dev window), empty while the skin isn't read.</summary>
     internal static string YourSurfaceNote() {
-        if(SelfActor() is not { } self || !skins.TryGetValue(self.Address, out var cloud) || !cloud.Done) return string.Empty;
+        if(SelfActor() is not { } self || Skin(self.Address) is not { } cloud) return string.Empty;
         if(cloud.SurfaceNote.Length > 0) return cloud.SurfaceNote;
         return cloud.SurfaceBuilding ? "surface: being built" : "surface: not built yet (built when a hand or the mouse needs it)";
     }

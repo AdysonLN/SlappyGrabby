@@ -101,7 +101,7 @@ public sealed partial class Plugin {
         var focus = new List<(nint Actor, ZoneKind Kind, Vector3 World)>();
         foreach(var hold in hands)
             if(hold is { Releasing: false } && ZoneDef.All[hold.Zone].Kind != ZoneKind.Hand) focus.Add((hold.Actor, ZoneDef.All[hold.Zone].Kind, hold.SurfaceWorld));
-        if(lastPick is { } pick && (DateTime.UtcNow - lastPickAt).TotalSeconds < 0.3 && skins.TryGetValue(pick.Actor, out var pickCloud) && pickCloud.Done &&
+        if(lastPick is { } pick && (DateTime.UtcNow - lastPickAt).TotalSeconds < 0.3 && Skin(pick.Actor) is { } pickCloud &&
             pick.Vertex >= 0 && pick.Vertex < pickCloud.Vertices.Count) {
             var pickPose = Pose(pick.Actor, out _);
             if(pickPose != null && Root(pick.Actor, out var pickRoot, out var pickTurn, out var pickScale) &&
@@ -152,7 +152,7 @@ public sealed partial class Plugin {
 
     /// <summary>Whether a character's skin for that part has been read (the hand can snap to it).</summary>
     private bool SkinReady(nint actor, ZoneKind kind) {
-        if(!skins.TryGetValue(actor, out var cloud) || !cloud.Done) return false;
+        if(Skin(actor) is not { } cloud) return false;
         foreach(var v in cloud.Vertices) if(v.Kind == kind) return true;
         return false;
     }
@@ -297,7 +297,7 @@ public sealed partial class Plugin {
     /// only those on the given bones (null: all). Model space.</summary>
     private unsafe int HandSkin(Body body, hkaPose* pose, nint self, int side, HashSet<int>? onBones, List<Vector3> output) {
         output.Clear();
-        if(!skins.TryGetValue(self, out var cloud) || !cloud.Done) return 0;
+        if(Skin(self) is not { } cloud) return 0;
         foreach(var hp in cloud.Hand[side]) {
             if(onBones != null && !onBones.Contains(BoneIndex(body, pose, hp.Top))) continue;
             if(HandPointNow(body, pose, hp, out var at, out _)) output.Add(at);
@@ -309,7 +309,7 @@ public sealed partial class Plugin {
     private unsafe void HandSkinOn(Body body, hkaPose* pose, nint self, int side, HashSet<int> onBones, List<Vector3> output, List<int> bones) {
         output.Clear();
         bones.Clear();
-        if(!skins.TryGetValue(self, out var cloud) || !cloud.Done) return;
+        if(Skin(self) is not { } cloud) return;
         var names = BoneNames(body, pose);
         foreach(var hp in cloud.Hand[side]) {
             hp.Slots(names, out var top);
@@ -321,7 +321,7 @@ public sealed partial class Plugin {
     }
     private readonly List<int> fingerSkinBones = new();
 
-    private bool HasHandSkin(nint self, int side) => skins.TryGetValue(self, out var cloud) && cloud.Done && cloud.Hand[side].Count > 20;
+    private bool HasHandSkin(nint self, int side) => Skin(self) is { } cloud && cloud.Hand[side].Count > 20;
 
     /// <summary>Every zone, with the soft-bone belly / thigh variants.</summary>
     internal static IEnumerable<ZoneDef> AllZoneVariants() {
@@ -366,10 +366,10 @@ public sealed partial class Plugin {
     /// the circle round where the part's bones are. Only the parts that are skin (not ears, a tail, a prop).</summary>
     private bool SkinLacks(nint actor, ZoneKind kind) =>
         kind is ZoneKind.Breasts or ZoneKind.Butt or ZoneKind.Thighs or ZoneKind.Belly &&
-        skins.TryGetValue(actor, out var cloud) && cloud.Done && cloud.Vertices.Count > 0 && !SkinCovers(actor, kind);
+        Skin(actor) is { } cloud && cloud.Vertices.Count > 0 && !SkinCovers(actor, kind);
 
     private bool SkinCovers(nint actor, ZoneKind kind) {
-        if(!skins.TryGetValue(actor, out var cloud) || !cloud.Done) return false;
+        if(Skin(actor) is not { } cloud) return false;
         foreach(var v in cloud.Vertices) if(v.Kind == kind) return true;
         return false;
     }
@@ -661,7 +661,7 @@ public sealed partial class Plugin {
         foreach(var who in actors) {
             if(!near.Has(who)) continue;
             RequestSkin(who);
-            if(!skins.TryGetValue(who, out var cloud) || !cloud.Done || !Root(who, out var at, out var turn, out var scale)) continue;
+            if(Skin(who) is not { } cloud || !Root(who, out var at, out var turn, out var scale)) continue;
             // (its surface once for this pick - built in the background, dropped on the UI side: either may happen meanwhile)
             var surface = wantSurface ? cloud.Surface : null;
             if(surface == null) cloud.SurfacePickScratch = null;
@@ -859,7 +859,7 @@ public sealed partial class Plugin {
     /// <summary>A spot on a character's skin as a target (the "anywhere on the body" zone): where it is now, its facing.</summary>
     private unsafe bool SkinTarget(nint actor, int vertex, out Target target) {
         target = default;
-        if(!skins.TryGetValue(actor, out var cloud) || !cloud.Done || vertex < 0 || vertex >= cloud.Vertices.Count) return false;
+        if(Skin(actor) is not { } cloud || vertex < 0 || vertex >= cloud.Vertices.Count) return false;
         var pose = Pose(actor, out _);
         if(pose == null || !Root(actor, out var at, out var turn, out var scale)) return false;
         if(!SkinPointNow(BodyFor(actor), pose, cloud, cloud.Vertices[vertex], out var model, out var normal)) return false;
@@ -874,7 +874,7 @@ public sealed partial class Plugin {
     /// <summary>Where a point of a reading of someone's skin sits on their body at rest - for cum still on it to be put
     /// back after the body's read again (not Known: that reading's gone).</summary>
     private KeptAnchor SkinAnchorOf(nint actor, int read, int vertex) =>
-        skins.TryGetValue(actor, out var cloud) && cloud.Done && cloud.Read == read ? KeptAnchorOf(cloud, vertex) : default;
+        Skin(actor) is { } cloud && cloud.Read == read ? KeptAnchorOf(cloud, vertex) : default;
 
     /// <summary>(The bone update) a point of cum still on someone's skin (not kept yet), their body read again since:
     /// put on the new reading from where it sat at rest. False: no place on it (nothing that near, or something worn
@@ -882,7 +882,7 @@ public sealed partial class Plugin {
     /// <paramref name="own"/>: the place it's at between the points - on with it while the clothes are the same.</summary>
     private bool SkinPointStill(nint actor, ref int read, ref int vertex, ref int[] around, KeptAnchor anchor, ref OwnPoint? own) {
         // (no reading of it at all - gone, or just being swapped for a new one - or not read yet: as it was)
-        if(!skins.TryGetValue(actor, out var cloud) || !cloud.Done || cloud.Read == read || cloud.Vertices.Count == 0 || cloud.RestGrid == null) return true;
+        if(Skin(actor) is not { } cloud || cloud.Read == read || cloud.Vertices.Count == 0 || cloud.RestGrid == null) return true;
         vertex = KeptPlace(cloud, anchor, out _);
         around = SkinAround(cloud, vertex);
         read = cloud.Read;

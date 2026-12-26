@@ -91,7 +91,7 @@ public sealed partial class Plugin {
     /// <paramref name="own"/>: the place gone by instead, while it's one of this reading.</summary>
     private unsafe bool SkinSpotNow(nint actor, int vertex, int[] around, out Vector3 at, out Vector3 normal, out Quaternion rootTurn, OwnPoint? own = null) {
         at = normal = default; rootTurn = Quaternion.Identity;
-        if(actor == 0 || !skins.TryGetValue(actor, out var cloud) || !cloud.Done || vertex < 0 || vertex >= cloud.Vertices.Count) return false;
+        if(actor == 0 || Skin(actor) is not { } cloud || vertex < 0 || vertex >= cloud.Vertices.Count) return false;
         var pose = Pose(actor, out _);
         if(pose == null || pose->ModelInSync == 0 || !Root(actor, out var rootAt, out rootTurn, out var rootScale)) return false;
         var body = BodyFor(actor);

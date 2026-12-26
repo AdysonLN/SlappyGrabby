@@ -721,7 +721,7 @@ public sealed partial class Plugin {
     /// <summary>How far your palm's skin sits out from the palm's middle (between the wrist and the middle knuckle),
     /// along the palm's facing - from your hand's mesh (rest pose). 0 if unknown.</summary>
     private float PalmDepth(nint self, int side) {
-        if(!skins.TryGetValue(self, out var cloud) || !cloud.Done) return 0;
+        if(Skin(self) is not { } cloud) return 0;
         if(cloud.PalmDepth[side] >= 0) return cloud.PalmDepth[side];
         var s = SideName[side];
         if(!cloud.Rest.TryGetValue($"j_te_{s}", out var wrist) || !cloud.Rest.TryGetValue($"j_naka_a_{s}", out var middle) ||

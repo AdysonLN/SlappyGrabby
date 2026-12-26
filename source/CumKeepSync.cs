@@ -394,7 +394,7 @@ public sealed partial class Plugin {
             }
             // (drawn here as another race than on their own screen: on all the same, each piece hidden till it's the same -
             // their body asked for again meanwhile, as it's wanted. Their race not known (their body never read): none)
-            h.RaceOff = h.Set.Race != 0 && skins.TryGetValue(h.Actor, out var cloud) && cloud.Done && cloud.Race != h.Set.Race;
+            h.RaceOff = h.Set.Race != 0 && Skin(h.Actor) is { } cloud && cloud.Race != h.Set.Race;
             if(h.RaceOff && !h.RaceSaid) Log.Event("kept sync", $"{Who(h.Actor)}: drawn as another race here than on their screen - theirs hidden till it's the same");
             h.RaceSaid |= h.RaceOff;
             if(h.Set.Blobs + h.Set.Strands == 0) {

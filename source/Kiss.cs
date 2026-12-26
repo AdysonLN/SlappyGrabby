@@ -797,7 +797,7 @@ public sealed partial class Plugin {
         }
         var tPose = Pose(target, out _);
         if(tPose == null || tPose->ModelInSync == 0) return;
-        if(!skins.TryGetValue(target, out var cloud) || !cloud.Done || vertex < 0 || vertex >= cloud.Vertices.Count) return;
+        if(Skin(target) is not { } cloud || vertex < 0 || vertex >= cloud.Vertices.Count) return;
         if(!Root(target, out var tAt, out var tTurn, out var tScale)) return;
         if(!SkinPointNow(BodyFor(target), tPose, cloud, cloud.Vertices[vertex], out var spot, out var normal)) return;
         // (the spot the lips go to: glided to - slid over the skin with the middle button, or moved to another, they travel

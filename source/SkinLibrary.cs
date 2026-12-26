@@ -27,6 +27,9 @@ internal static unsafe partial class SkinLibrary {
     internal static readonly ConcurrentDictionary<nint, SkinCloud> skins = ByAddress.Shared<SkinCloud>();
     internal static int skinReads;   // (every reading of anyone's skin, counted - SkinCloud.Read)
 
+    /// <summary>That one's skin as it was read. Null: none, or not through yet. (Any thread. Asked for with RequestSkin.)</summary>
+    internal static SkinCloud? Skin(nint actor) => skins.TryGetValue(actor, out var cloud) && cloud.Done ? cloud : null;
+
     private const long SkinKeptMs = 120_000;       // (nobody's asked for it this long: every hold, every look of the mouse asks...)
     private const float SkinKeptWithin = 15f;      // (...and they're gone, or further from the camera than this)
     internal static long skinsTidiedAt;
@@ -174,7 +177,7 @@ internal static unsafe partial class SkinLibrary {
     internal static bool HasTailMesh(nint actor) {
         if(actor == 0 || IsCompanion(actor)) return false;   // (a minion: no skin of ours)
         RequestSkin(actor);
-        if(skins.TryGetValue(actor, out var cloud) && cloud.Done) {
+        if(Skin(actor) is { } cloud) {
             if(!tailKnown.TryGetValue(actor, out var was) || was != cloud.HasTail) tailKnown[actor] = cloud.HasTail;
             return cloud.HasTail;
         }

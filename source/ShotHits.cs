@@ -109,7 +109,7 @@ public sealed partial class Plugin {
     private unsafe bool ShotHitOne(nint actor, bool self, Vector3 from, Vector3 to, float reach, out ShotLanding hit, out float along) {
         hit = default;
         var pose = Pose(actor, out _);
-        if(pose != null && pose->ModelInSync != 0 && skins.TryGetValue(actor, out var cloud) && cloud.Done && cloud.Vertices.Count > 0 &&
+        if(pose != null && pose->ModelInSync != 0 && Skin(actor) is { } cloud && cloud.Vertices.Count > 0 &&
            ShotBodyNow(actor) is { Posed: { } posed, Needs: { Hits: { } surface } needs } && Root(actor, out var rootAt, out var rootTurn, out var rootScale)) {
             var size = MathF.Max(rootScale.Y, 0.01f);
             var undo = Quaternion.Inverse(rootTurn);

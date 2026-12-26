@@ -126,7 +126,7 @@ public sealed partial class Plugin {
     /// swing as last frame, as big as Customize+ makes them). False: not hers, or not read yet - the old guessed ball.</summary>
     private unsafe bool ShaftUnder(nint actor, Body body, hkaPose* pose, SoftState s) {
         shaftUnder.Clear();
-        if(!WornParts(actor).EveShaft || !skins.TryGetValue(actor, out var cloud) || !cloud.Done || cloud.Fit is not { } fit) return false;
+        if(!WornParts(actor).EveShaft || Skin(actor) is not { } cloud || cloud.Fit is not { } fit) return false;
         for(var k = 0; k < shaftUnderNeed.Length; k++) {
             var thick = s.WideAt[k] > 0.05f ? s.WideAt[k] : s.Across;
             // (by the root the skin follows the body as much as these bones: as thick as its model, only Customize+ counts - measured)
@@ -347,7 +347,7 @@ public sealed partial class Plugin {
     private readonly ConcurrentDictionary<nint, (bool EveShaft, bool BulgeBone)> wornParts = ByAddress.Shared<(bool EveShaft, bool BulgeBone)>();
 
     private (bool EveShaft, bool BulgeBone) WornParts(nint actor) {
-        if(skins.TryGetValue(actor, out var cloud) && cloud.Done) {
+        if(Skin(actor) is { } cloud) {
             ByAddress.MakeRoom(wornParts, 64, actor);
             return wornParts[actor] = (cloud.EveShaft, cloud.BulgeBone);
         }

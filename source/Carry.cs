@@ -109,7 +109,7 @@ public sealed partial class Plugin {
             var on = spot < 2 ? e.Carried : e.Carrier;            // (whose body the spot is on)
             var at = nominal * (spot < 2 ? e.DUnit : e.KUnit);    // (in that body's own units)
             var facing = SafeNormal(at, Vector3.UnitZ);
-            if(skins.TryGetValue(on, out var cloud) && cloud.Done && cloud.Vertices.Count > 0 && cloud.Rest.TryGetValue(joint, out var rest)) {
+            if(Skin(on) is { } cloud && cloud.Vertices.Count > 0 && cloud.Rest.TryGetValue(joint, out var rest)) {
                 // the skin nearest where the pose has the palm (the body at rest: the joint's turned axes are the model's own there)
                 var want = rest.At + at;
                 var best = float.MaxValue;

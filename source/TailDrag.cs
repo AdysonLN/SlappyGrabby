@@ -62,7 +62,7 @@ public sealed partial class Plugin {
         var shown = CarryShown(who);   // (the one drawn for them: a copy, if one stands in)
         if(!HasTailMesh(shown)) {
             // (their skin not read yet: nothing known of a tail - asked for just now)
-            if(!(skins.TryGetValue(shown, out var cloud) && cloud.Done) && !tailKnown.ContainsKey(shown)) Say($"[Slappy & Grabby] can't see {NameOf(who)}'s tail yet - try again in a moment.");
+            if(!(Skin(shown) is { } cloud) && !tailKnown.ContainsKey(shown)) Say($"[Slappy & Grabby] can't see {NameOf(who)}'s tail yet - try again in a moment.");
             else Say($"[Slappy & Grabby] {NameOf(who)} has no tail to grab.");
             return;
         }

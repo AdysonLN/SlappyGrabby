@@ -20,7 +20,7 @@ public sealed partial class Plugin {
     private int FluidVertex(nint actor, Vector3 rest, out SkinCloud cloud) {
         cloud = null!;
         RequestSkin(actor);
-        if(!skins.TryGetValue(actor, out var c) || !c.Done) return -1;
+        if(Skin(actor) is not { } c) return -1;
         cloud = c;
         if(fluidVertexCache.TryGetValue((actor, rest), out var known) && known.Cloud == c) return known.Vertex;
         var best = float.MaxValue;
@@ -84,7 +84,7 @@ public sealed partial class Plugin {
         if(!Root(me, out var rootAt, out var rootTurn, out var rootScale) || !CameraPosition(out var camera)) return true;
         Vector3 ToWorld(Vector3 model) => rootAt + Vector3.Transform(model * rootScale, rootTurn);
         RequestSkin(me);
-        if(!skins.TryGetValue(me, out var cloud) || !cloud.Done) return true;
+        if(Skin(me) is not { } cloud) return true;
         if(!SkinNow(me, cloud, fluidScratch, fluidPicking == 2 ? ZoneKind.Breasts : null, which: fluidWhich,
                keep: v => v.Kind is not (ZoneKind.Hand or ZoneKind.Hair or ZoneKind.Penis or ZoneKind.Balls or ZoneKind.Ears or ZoneKind.Tail))) return true;
         // (the skin under the mouse - the layer nearest the camera, the point nearest the mouse)

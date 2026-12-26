@@ -283,7 +283,7 @@ public sealed partial class Plugin {
             if(LoggingOn && IsActor(actor) && now - s.Logged > 2) {
                 s.Logged = now;
                 var set = SettingsFor(actor);
-                Log.Trace("soft", $"actor {actor:X}: hard {s.Hard:0.00}, shown soft {s.Soft:0.00}, in use {inUse}, own settings {gposeSettings.ContainsKey(actor)}, dynamic {set.PenisRests}, physics {set.PenisPhysicsOn}, perma {ActorPermaSoft(actor)}, shaft {PenisModeOf(actor)} (0 erect, 1 flaccid, -1 none), skin read {(skins.TryGetValue(actor, out var cl) && cl.Done)}");
+                Log.Trace("soft", $"actor {actor:X}: hard {s.Hard:0.00}, shown soft {s.Soft:0.00}, in use {inUse}, own settings {gposeSettings.ContainsKey(actor)}, dynamic {set.PenisRests}, physics {set.PenisPhysicsOn}, perma {ActorPermaSoft(actor)}, shaft {PenisModeOf(actor)} (0 erect, 1 flaccid, -1 none), skin read {(Skin(actor) is { } cl)}");
             }
             if(s.Spent && !softens) s.Spent = false;
             if(s.Spent) {

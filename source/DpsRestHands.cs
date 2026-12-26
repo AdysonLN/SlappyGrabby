@@ -81,7 +81,7 @@ public sealed partial class Plugin {
         RequestSurface(partner);
         // (their body and the two of you made ready for the rebuilt arm - UpdateArmBody: else it'd be left off)
         if(MeasuredFor(partner) is not { } m || !armScenes.TryGetValue(partner, out var scene) || scene.Theirs is not { } theirs ||
-           !skins.TryGetValue(partner, out var cloud) || !cloud.Done || cloud.Surface != theirs.Mesh ||
+           Skin(partner) is not { } cloud || cloud.Surface != theirs.Mesh ||
            !skins.TryGetValue(me, out var mine) || mine.Surface != scene.Mine.Mesh ||
            !Root(partner, out var theirAt, out var theirTurn, out var theirScale) || !Root(me, out var myAt, out var myTurn, out var myScale)) return;
         // (their left and right one's skin points; each of your hands to the one nearer its shoulder, both as posed now - the

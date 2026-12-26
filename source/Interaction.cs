@@ -310,7 +310,7 @@ public sealed partial class Plugin {
                 lastPickAt = pickNow;
             }
             // (someone's hand: grabbed at the wrist, like any skin - holding hands is the hold hands key's only)
-            if(picked && pickedKind == ZoneKind.Hand && pickedSide is 0 or 1 && skins.TryGetValue(pickedActor, out var handCloud) && handCloud.Done &&
+            if(picked && pickedKind == ZoneKind.Hand && pickedSide is 0 or 1 && Skin(pickedActor) is { } handCloud &&
                WristSkin(handCloud, pickedSide) is var wristAt and >= 0) {
                 pickedKind = ZoneKind.Skin;
                 pickedVertex = wristAt;
@@ -1103,7 +1103,7 @@ public sealed partial class Plugin {
         if(partner >= 0 && config.ZoneOn(ZoneDef.All[partner].Kind))
             GrabRules.Slap(SpringFor(BodyFor(t.Actor), partner), t.SlapWay != Vector3.Zero ? -t.Outward : into, t.Outward, t.SpinAxis, t.Size, Strength * 0.35f * boost, random);
         if(config.ShowCircles && t.Pixels > 0f) slapRings.Add((t.Screen, t.Pixels, now));
-        SlapFlesh(t.Actor, ZoneDef.All[t.Zone].Kind, skins.TryGetValue(t.Actor, out var skin) && skin.Done ? skin : null, vertex, t.Centre, SelfActor() is { } slapper ? slapper.Position + Vector3.UnitY * 1.2f : t.Centre + Vector3.Transform(t.Outward, t.RootRotation), Vector3.Transform(t.Outward, t.RootRotation), boost);
+        SlapFlesh(t.Actor, ZoneDef.All[t.Zone].Kind, Skin(t.Actor) is { } skin ? skin : null, vertex, t.Centre, SelfActor() is { } slapper ? slapper.Position + Vector3.UnitY * 1.2f : t.Centre + Vector3.Transform(t.Outward, t.RootRotation), Vector3.Transform(t.Outward, t.RootRotation), boost);
         SlapSound(t.Centre);
     }
 
@@ -1173,7 +1173,7 @@ public sealed partial class Plugin {
     /// to that point along the shaft. With the group key the other hand goes to the same spot mirrored. <paramref name="hit"/>:
     /// where on the skin's surface the mouse is (the hand lands right there; the mirrored one by its point).</summary>
     private void MoveHandTo(nint actor, ZoneKind kind, int side, int vertex, SurfaceHit hit, bool both) {
-        if(!skins.TryGetValue(actor, out var cloud) || !cloud.Done || vertex < 0 || vertex >= cloud.Vertices.Count) return;
+        if(Skin(actor) is not { } cloud || vertex < 0 || vertex >= cloud.Vertices.Count) return;
         // anywhere on the body: the hand resting nearest there slides over (just the one)
         // (a breast, the butt that no hand has hold of: one with the measured arm does)
         var glides = GlidesOn(actor, kind) &&

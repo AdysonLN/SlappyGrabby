@@ -471,7 +471,7 @@ public sealed partial class Plugin {
     /// <summary>Starts making what's missing for a hand of yours on this character: their body, then the two of you
     /// together. False: nothing to do, or not yet.</summary>
     private unsafe bool PrepareArm(nint me, nint who) {
-        if(!skins.TryGetValue(who, out var cloud) || !cloud.Done || cloud.Surface is not { } mesh || !ObjectAlive(who) || (who != me && LalaGuard(who))) return false;
+        if(Skin(who) is not { } cloud || cloud.Surface is not { } mesh || !ObjectAlive(who) || (who != me && LalaGuard(who))) return false;
         var pose = Pose(who, out var skeleton);
         if(pose == null) return false;
         var main = pose->Skeleton->Bones.Length;

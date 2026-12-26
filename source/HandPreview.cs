@@ -197,7 +197,7 @@ public sealed partial class Plugin {
     private readonly List<(SkinCloud Cloud, int[] Stamps, Matrix4x4[] Mats, bool[] Ok)> skinFramesKept = new();
 
     private void KeepSkinFrame(nint actor) {
-        if(!skins.TryGetValue(actor, out var cloud) || !cloud.Done) return;
+        if(Skin(actor) is not { } cloud) return;
         var stamps = cloud.FrameStamp;
         // (nothing taken this frame yet - as good as always: nothing to copy)
         var any = Array.IndexOf(stamps, renderFrame) >= 0;
@@ -358,7 +358,7 @@ public sealed partial class Plugin {
         using var publish = Time("preview: publish");
         for(var hand = 0; hand < previewHolds.Length; hand++)
             if((sideMask & (1 << hand)) == 0) previewHolds[hand] = null;
-        var skinRead = skins.TryGetValue(request.Actor, out var cloud) && cloud.Done ? cloud.Read : 0;
+        var skinRead = Skin(request.Actor) is { } cloud ? cloud.Read : 0;
         var anchor = Vector3.Zero;
         var anchors = 0;
         foreach(var hold in previewHolds) {
@@ -377,7 +377,7 @@ public sealed partial class Plugin {
 
     private unsafe void CaptureGhostHand(GhostMesh mesh, Body body, hkaPose* pose, int side,
         Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, Matrix4x4 delta, bool cancelling) {
-        if(skins.TryGetValue(body.Actor, out var cloud) && cloud.Done &&
+        if(Skin(body.Actor) is { } cloud &&
            CaptureGhostSkin(mesh, cloud.GhostHand[side], cloud, body, pose, rootAt, rootTurn, rootScale, delta, cancelling)) return;
         var s = SideName[side];
         if(!Find("j_te_" + s, out var wrist) || !Find("j_hito_a_" + s, out var index) ||

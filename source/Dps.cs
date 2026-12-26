@@ -1653,7 +1653,7 @@ public sealed partial class Plugin {
         if(actor == 0) return;
         RequestSkin(actor);
         // (nothing read at all: caught in the middle of being redrawn - not a body without one)
-        if(!skins.TryGetValue(actor, out var cloud) || !cloud.Done || cloud.Vertices.Count == 0 || (dpsTips.TryGetValue(actor, out var known) && known.Cloud == cloud)) return;
+        if(Skin(actor) is not { } cloud || cloud.Vertices.Count == 0 || (dpsTips.TryGetValue(actor, out var known) && known.Cloud == cloud)) return;
         var past = new float[2];
         foreach(var v in cloud.Vertices)
             if(v.Kind == ZoneKind.Penis && v.Chain is >= 0 and < 2 && float.IsFinite(v.T) && v.T - 1 > past[v.Chain]) past[v.Chain] = MathF.Min(v.T - 1, 0.6f);
@@ -1701,7 +1701,7 @@ public sealed partial class Plugin {
         (Vector3 Model, Vector3 Normal)? pick = null;
         // the skin under the mouse - of the layer nearest the camera, the point nearest the mouse
         RequestSkin(whoAt);
-        if(skins.TryGetValue(whoAt, out var cloud) && cloud.Done && SkinNow(whoAt, cloud, dpsScratch)) {
+        if(Skin(whoAt) is { } cloud && SkinNow(whoAt, cloud, dpsScratch)) {
             var wide = 26 * UiScale;
             var nearest = float.MaxValue;
             var candidates = new List<(int Index, float Depth, float Distance)>();

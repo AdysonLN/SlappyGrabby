@@ -310,7 +310,7 @@ public sealed partial class Plugin {
         var mode = PenisModeOf(actor);
         if(mode == PenisNone) return false;
         RequestSkin(actor);
-        if(!skins.TryGetValue(actor, out var cloud) || !cloud.Done) return false;
+        if(Skin(actor) is not { } cloud) return false;
         var chain = mode == PenisFlaccid ? 1 : 0;
         if(!ringSkins.TryGetValue(actor, out var known) || known.Cloud != cloud || known.Chain != chain || MathF.Abs(known.At - along) > 0.002f) {
             ByAddress.MakeRoom(ringSkins, 16, actor);
@@ -424,7 +424,7 @@ public sealed partial class Plugin {
     private bool ToyNipple(nint actor, int side, out Vector3 point, out Vector3 outWay, bool front) {
         if(MeasuredNipple(actor, side, 0.002f, out point, out outWay, front)) return true;   // (measured: there)
         RequestSkin(actor);
-        if(skins.TryGetValue(actor, out var cloud) && cloud.Done) {
+        if(Skin(actor) is { } cloud) {
             if(!toyNippleRest.TryGetValue(actor, out var known) || known.Cloud != cloud) {
                 var best = float.MinValue;
                 var rest = Vector3.Zero;

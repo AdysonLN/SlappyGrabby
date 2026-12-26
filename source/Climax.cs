@@ -108,7 +108,7 @@ public sealed partial class Plugin {
     /// it, near enough) - its world spot and facing. Only the skin's patches near the path are looked through.</summary>
     private unsafe bool ShotHitSkin(nint actor, Vector3 from, Vector3 to, float reach, bool self, out int vertex, out Vector3 at, out Vector3 normal, out int read, out float along) {
         vertex = -1; at = normal = default; read = 0; along = 0f;
-        if(actor == 0 || !skins.TryGetValue(actor, out var cloud) || !cloud.Done) return false;
+        if(actor == 0 || Skin(actor) is not { } cloud) return false;
         read = cloud.Read;   // (the reading the point found is a number in)
         if(cloud.Patches == null) MakePatches(cloud);   // (made the first time anything looks - the mouse did, before)
         if(cloud.Patches is not { } patches) return false;
@@ -167,7 +167,7 @@ public sealed partial class Plugin {
     /// <summary>A piece on someone's skin: where that skin point is now and its facing (world) - false: gone.</summary>
     private unsafe bool ShotOnSkin(ShotPiece p, out Vector3 at, out Vector3 normal, out Quaternion rootTurn) {
         at = normal = default; rootTurn = Quaternion.Identity;
-        if(p.OnActor == 0 || !skins.TryGetValue(p.OnActor, out var cloud) || !cloud.Done || p.OnVertex < 0 || p.OnVertex >= cloud.Vertices.Count) return false;
+        if(p.OnActor == 0 || Skin(p.OnActor) is not { } cloud || p.OnVertex < 0 || p.OnVertex >= cloud.Vertices.Count) return false;
         var pose = Pose(p.OnActor, out _);
         if(pose == null || pose->ModelInSync == 0 || !Root(p.OnActor, out var rootAt, out rootTurn, out var rootScale)) return false;
         var body = BodyFor(p.OnActor);
@@ -200,7 +200,7 @@ public sealed partial class Plugin {
 
     /// <summary>The skin points nearest one (at rest, a couple of centimetres round it): for its smoothed facing.</summary>
     private int[] SkinAround(nint actor, int vertex) =>
-        skins.TryGetValue(actor, out var cloud) && cloud.Done ? SkinAround(cloud, vertex) : Array.Empty<int>();
+        Skin(actor) is { } cloud ? SkinAround(cloud, vertex) : Array.Empty<int>();
 
     /// <summary>The same, from the skin itself (its grid: the cubes round the point, not every point).</summary>
     internal static int[] SkinAround(SkinCloud cloud, int vertex) {

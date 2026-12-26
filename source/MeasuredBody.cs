@@ -623,7 +623,7 @@ public sealed partial class Plugin {
     private bool MeasuredFrontVertex(nint actor, int breast, out SkinCloud? cloud, out int vertex) {
         cloud = null;
         vertex = -1;
-        if(MeasuredFor(actor) is not { } m || m.Shape!.Breast(breast == 0) is not { } ball || !skins.TryGetValue(actor, out cloud) || !cloud.Done) return false;
+        if(MeasuredFor(actor) is not { } m || m.Shape!.Breast(breast == 0) is not { } ball || (cloud = Skin(actor)!) == null) return false;
         if(m.FrontCloud != cloud || m.FrontBody != m.Body) (m.FrontCloud, m.FrontBody, m.Front[0], m.Front[1]) = (cloud, m.Body, -2, -2);
         ref var known = ref m.Front[breast == 0 ? 0 : 1];
         if(known == -2) {

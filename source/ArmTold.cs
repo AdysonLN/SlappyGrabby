@@ -187,7 +187,7 @@ public sealed partial class Plugin {
     private unsafe bool SkinOf(nint who, out SkinCloud cloud, out Body body, out hkaPose* pose) {
         body = null!;
         pose = null;
-        if(!skins.TryGetValue(who, out cloud!) || !cloud.Done || cloud.Vertices.Count == 0 || !ObjectAlive(who)) return false;
+        if((cloud = Skin(who)!) == null || cloud.Vertices.Count == 0 || !ObjectAlive(who)) return false;
         pose = Pose(who, out _);
         body = BodyFor(who);
         return pose != null;
