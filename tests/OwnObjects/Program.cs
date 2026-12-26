@@ -85,6 +85,13 @@ internal static class Program {
         m.Retired.Step(11);
         Check("freed by the game while it waited, something else made there: that one's left alone", m.Destroyed.Count == 0 && m.Hidden.Count == 1);
 
+        m = new Models(1); m.Loaded.Add(1); ended = 0;
+        m.Retired.Add(1, 0, 10, () => ended++); m.Retired.Made(1);   // (freed and made again between two looks: the world never lacked it)
+        m.Retired.Step(11);
+        Check("...or a new one of ours, before anyone looked: it stays, the old one's weapon is free", m.Destroyed.Count == 0 && m.Hidden.Count == 0 && m.Retired.Count == 0 && ended == 1);
+        m.Retired.Add(1, 0, 12, null); m.Retired.Step(12); m.Retired.Step(13);
+        Check("...and goes when it's let go of itself", m.Destroyed.SequenceEqual([1]));
+
         m = new Models(1, 2) { NoWorld = true };
         m.Retired.Add(1, 0, 10, null); m.Retired.Add(2, 0, 10, null);
         Check("no world: all forgotten", m.Retired.Step(20) == 2 && m.Destroyed.Count == 0 && m.Retired.Count == 0);

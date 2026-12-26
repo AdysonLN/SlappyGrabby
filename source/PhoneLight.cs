@@ -59,7 +59,7 @@ public sealed partial class Plugin {
         // (unloading: the windows are still drawn for a while)
         if(ownObjects.AllGoing || phoneLightRest.Rests(clock.Elapsed.TotalSeconds)) return false;
         try {
-            phoneLight = OwnObjects.MakeLight(RenderShape.PointLight);
+            phoneLight = ownObjects.MakeLight(RenderShape.PointLight);
             var light = (SceneLight*)phoneLight;
             if(light == null) { PhoneLightFailed("the game made none"); return false; }
             var render = light->RenderLight;

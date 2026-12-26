@@ -142,6 +142,14 @@ internal sealed class RetiredModels(Func<HashSet<nint>, bool> world, Func<nint, 
         ones.Add(new One { Model = model, MadeAt = madeAt, At = now, Ended = ended });
     }
 
+    /// <summary>A new one of ours made there: the one let go of at that address was freed by the game, and nobody had looked since. The
+    /// world has the address again, so it'd be the new one that's destroyed.</summary>
+    internal void Made(nint model) {
+        if(ones.Find(o => o.Model == model) is not { } old) return;
+        ones.Remove(old);
+        old.Ended?.Invoke();
+    }
+
     /// <summary>(Every tick, after the last was let go of.) All: every one now, whatever it's doing.</summary>
     /// <returns>How many the world hadn't any more.</returns>
     internal int Step(double now, bool all = false) {

@@ -201,7 +201,7 @@ internal sealed class LooseModels(OwnObjects own, Func<double> clock, Func<int> 
             return;
         }
         slot.UsedAt = now;
-        var made = OwnObjects.MakeWeapon(slot.Weapon);
+        var made = own.MakeWeapon(slot.Weapon);
         if(made == 0) { LooseFails(one.Look, now, "the game made none"); return; }
         slot.Loading++;
         looseMade++;

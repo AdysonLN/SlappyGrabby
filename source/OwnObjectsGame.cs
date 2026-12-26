@@ -100,9 +100,11 @@ internal sealed class OwnObjects(Func<bool> hooked, Func<double> now) {
     }
 
     /// <summary>A light in the world, at no place yet. 0: the game made none.</summary>
-    internal static unsafe nint MakeLight(LightShape shape) {
+    internal unsafe nint MakeLight(LightShape shape) {
         CrashNote.Now?.Object("making a light");
-        return (nint)SceneLight.Create(shape, default(ReadOnlySpan<byte>), null);
+        var made = (nint)SceneLight.Create(shape, default(ReadOnlySpan<byte>), null);
+        retired.Made(made);
+        return made;
     }
 
     /// <summary>Whether that light's still there - the world's asked, the light itself only if it's in it: the game clears them too.
@@ -119,11 +121,12 @@ internal sealed class OwnObjects(Func<bool> hooked, Func<double> now) {
     }
 
     /// <summary>A loose weapon in the world, not seen yet. 0: the game made none.</summary>
-    internal static unsafe nint MakeWeapon(ushort weapon) {
+    internal unsafe nint MakeWeapon(ushort weapon) {
         var info = new WeaponCreateInfo { WeaponModelId = new FFXIVClientStructs.FFXIV.Client.Game.Character.WeaponModelId { Id = weapon, Type = 1, Variant = 1 } };
         CrashNote.Now?.Object("making a loose model");
         var made = Weapon.Create(&info);
         if(made == null) return 0;
+        retired.Made((nint)made);
         var draw = (DrawObject*)made;
         draw->IsVisible = false;                                 // (till it's known to be ours, and where it goes)
         draw->Object.Rotation = Quaternion.Identity;
