@@ -32,7 +32,7 @@ Bones | passed out bodies | passedOut.Pose
 Bones | trace: crouch-first | () => headWatch.Trace("crouch-first")
 Bones | free elbows | SwingFreeElbows
 Bones | dps prop in hand | () => { if(testToy.InHands) testToy.Apply(); }
-Bones | soft | () => { ApplyPenisSoft(); using(Time("soft: aimed shafts")) cumAim.ApplyCumAimShafts(); }
+Bones | soft | () => { shafts.ApplyPenisSoft(toyPosing.Taken(), toysOnBodies); using(Time("soft: aimed shafts")) cumAim.ApplyCumAimShafts(); }
 Bones | holds gone | DropGoneHolds
 Bones | hand preview | DrawHandPreviewRender
 Bones | lean ghost | LeanGhost
@@ -67,7 +67,7 @@ Bones | trace: dps | () => headWatch.Trace("dps")
 Bones | belly | ApplyBellyFill
 Bones | jiggle | () => { var strokesPossible = scene.Dps.Count != 0 || testToy.Actor != 0 || toyPosing.HasStandIns; jiggles.ApplyJiggle(slapsFelt, strokesPossible, scene.CarrierCount, scene.CarriedCount); MeasuredBodies.Jiggled(); }
 Bones | remote clamps | () => toysOnBodies.PoseClamps(ToysBuzzing, clock.Elapsed.TotalSeconds)
-Bones | pat kicks | ApplyPatKicks
+Bones | pat kicks | shafts.ApplyPatKicks
 Bones | trace: jiggle | () => headWatch.Trace("jiggle")
 Bones | climax pose | () => { ApplyReceiverClimax(); LiftHeldShafts(); PoseClimaxShafts(); }
 Bones | finger follow | ApplyFingerFollow
@@ -115,14 +115,14 @@ Bones | first person head | povHead.Apply
 Bones | fluid spots | jets.FluidRecordPre
 Bones | clamp spots | () => { if(config.MeasuredSpots) ToysOnBodies.RecordClamps(toyRuns); }
 Bones | spots used | MeasuredBodies.MeasuredRecordUsed
-Bones | shafts as left | ShaftsLeft
-Bones | soft spacing off | SoftSpacingTakeOff
-Drawn | soft spacing as drawn | SoftSpacingAsDrawn | SoftSpacingOver
+Bones | shafts as left | shafts.ShaftsLeft
+Bones | soft spacing off | shafts.SoftSpacingTakeOff
+Drawn | soft spacing as drawn | shafts.SoftSpacingAsDrawn | shafts.SoftSpacingOver
 Drawn | faces as drawn | RecordFacesDrawn | ForgetFacesDrawn
 Drawn | prop hands as drawn | () => { propHands.RecordRpHeads(); propHands.RecordRpHands(); }
 Drawn | handle ghost | RecordHandleGhost | DropHandleGhost
-Drawn | shafts as drawn | RecordShaftsDrawn | softDrawnNow.Clear
-Drawn | shaft lengths as drawn | ShaftsAsDrawn | ForgetShaftsAsked
+Drawn | shafts as drawn | shafts.RecordShaftsDrawn | shafts.ForgetDrawn
+Drawn | shaft lengths as drawn | shafts.ShaftsAsDrawn | shafts.ForgetShaftsAsked
 Drawn | pose record as drawn | () => PoseRecorder.Now?.Drawn()
 Drawn | deleting objects | ownObjects.DeleteQueuedObjects
 UiFirst | frame start | FrameStart
@@ -202,7 +202,7 @@ UiOn | sound demo | SoundBeat
 UiOn | sounds | soundPlayer.Tick
 UiOn | leash actors | UpdateStandIns
 UiOn | render order | () => renderOrder.KeepRenderOrder(clock.Elapsed.TotalSeconds)
-UiOn | soft spacing profile | SoftProfileUpdate
+UiOn | soft spacing profile | shafts.SoftProfileUpdate
 UiOn | held faces | () => heldFaces.Apply(phoneUp || faceCaptureWindow.IsOpen)
 UiOn | test copy kept | copyForTests.Update
 UiOn | actors kept | UpdateActors

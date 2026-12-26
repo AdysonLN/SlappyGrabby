@@ -665,10 +665,10 @@ internal sealed class DpsActors(IReadOnlyList<ActorOne> actors, StandIns standIn
 }
 
 internal sealed class DpsCommands(ActorSettings settings, DpsSession dps, PosedDps posedDps, LineUps lineUps, DpsRecording dpsRecording,
-    OpenMouths openMouths, OpenHoles openHoles, Toybox toybox, Consents consents, Window dpsWindow,
+    OpenMouths openMouths, OpenHoles openHoles, Shafts shafts, Toybox toybox, Consents consents, Window dpsWindow,
     Dictionary<string, RemotePlayer> remotes, Dictionary<string, RemoteToySide> remoteToySides,
     List<(string Uid, int Spot, bool Receive, double At)> dpsLiveAsks, Func<bool> noFollowHere, Action save, DpsCommands.Others others) {
-    internal sealed record Others(Action<float> SoftLogStart, Action StopGrabTits, Action RemoteStop);
+    internal sealed record Others(Action StopGrabTits, Action RemoteStop);
     private Settings config => settings.Yours();
 
     /// <summary>The DPS settings opened: the DPS window - in GPose, the GPose window at its DPS tab.</summary>
@@ -708,7 +708,7 @@ internal sealed class DpsCommands(ActorSettings settings, DpsSession dps, PosedD
         if(parts.Length == 1 && DpsWord(first) is var spot and >= 0) { DpsCommand(spot, false); return true; }   // (the spot alone: top)
         if(arg.Equals("dps stop", StringComparison.OrdinalIgnoreCase)) { DpsStopAll(); return true; }
         if(first == "soft" && parts.Length >= 2 && parts[1].Equals("log", StringComparison.OrdinalIgnoreCase)) {
-            others.SoftLogStart(parts.Length >= 3 && float.TryParse(parts[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var softSeconds) ? softSeconds : 3f);
+            shafts.SoftLogStart(parts.Length >= 3 && float.TryParse(parts[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var softSeconds) ? softSeconds : 3f);
             return true;
         }
         if(first == "dps" && parts.Length >= 2 && parts[1].Equals("log", StringComparison.OrdinalIgnoreCase)) {
@@ -778,10 +778,10 @@ internal sealed class DpsCommands(ActorSettings settings, DpsSession dps, PosedD
 }
 
 internal sealed class DpsFrame(Scene scene, ActorSettings settings, DpsSession dps, PosedDps posedDps, Consents consents, DpsPick dpsPick,
-    DpsBender dpsBender, OpenMouths openMouths, DpsRecording dpsRecording, Dictionary<string, RemotePlayer> remotes,
+    DpsBender dpsBender, OpenMouths openMouths, DpsRecording dpsRecording, Shafts shafts, Dictionary<string, RemotePlayer> remotes,
     DpsSession.People people, DpsSession.BodyOf body, Func<bool> noFollowHere, DpsFrame.Others others) {
     internal sealed record Others(Action TitsLeadsFind, Action<DpsLinks> BeforeGpose, Action<nint> WindowFollow,
-        Action SoftLogTick, Action LiveAsks, Func<nint> HoleActor);
+        Action LiveAsks, Func<nint> HoleActor);
     private Settings config => settings.Yours();
 
     internal void UpdateDps() {
@@ -808,7 +808,7 @@ internal sealed class DpsFrame(Scene scene, ActorSettings settings, DpsSession d
         others.WindowFollow(self.Address);
         foreach(var (shaft, on, which, _) in active) { dpsBender.Learn(shaft); if(which == 2) openMouths.MeasureRoom(on); }
         dpsRecording.Tick();
-        others.SoftLogTick();
+        shafts.SoftLogTick();
         using var lentGoing = Spare.Set(out HashSet<nint> going);
         foreach(var (shaft, _, _, _) in active) going.Add(shaft);
         dpsBender.KeepOnly(going);

@@ -96,15 +96,17 @@ internal sealed partial class Holds {
 // balls throb as it shoots (Climax.cs' throbs) and draw in after, back over 3 minutes (or a new zone). Yours is worked
 // out here and sent (how soft it is now): the others show yours as you have it. Someone without the plugin: worked out
 // here from what's seen.
-public sealed partial class Plugin {
+internal sealed partial class Shafts(Settings mainConfig, ActorSettings actorSettings, Scene scene, Holds holds, PenisModes penisModes,
+    TestToy testToy, OpenHoles openHoles, Voices voices, ShaftWear wear, Perf perf, Dictionary<string, RemotePlayer>.ValueCollection pairs,
+    Shafts.Others others) {
+    internal sealed record Others(Func<nint, RemotePlayer?> RemoteFor, Func<nint, nint, int, bool> OralLicked, PatHands.BodyFrame BodyFrameNow,
+        Func<bool> GposePuppetOn, Func<bool> SpacingAllowed, Func<ToyRun[]> RemoteRuns);
+
     private const float SoftenFor = 25f;         // (s: soft after coming, over this long)
     private const float BallsBackAfter = 180f;   // (s: the balls back as they were)
     private const float RestsOver = 90f;         // (s: then soft, over this long)
-    // (each ball's bones - both, whichever the body has: the penis models weight the balls to iv_kougan, some bodies to
-    // the physics one)
-    private static readonly string[][] BallBoneNames = { new[] { "iv_kougan_l", "iv_kintama_phys_l" }, new[] { "iv_kougan_r", "iv_kintama_phys_r" } };
 
-    internal sealed class SoftState {
+    private sealed class SoftState {
         public double CameAt = -1e5, SpentAt = -1e5, TouchedAt, Logged = -10;
         public bool? RestsWas;       // (an actor of yours: dynamic on or off as it was last - changed: shown at once)
         public float ArcStart = float.NaN;   // (Eve's soft one: where its even curve's root was last - PenisSoftEve.cs)
@@ -132,14 +134,14 @@ public sealed partial class Plugin {
     private DateTime softNearbyAt;
 
     /// <summary>(UI) The players near the camera, now and then: their shafts soft unless touched.</summary>
-    private void SoftNearbyUpdate() {
+    internal void SoftNearbyUpdate(StandIns standIns) {
         if((DateTime.UtcNow - softNearbyAt).TotalSeconds < 1) return;
         softNearbyAt = DateTime.UtcNow;
-        if(!config.Enabled || (!config.PenisRests && !Client.IsGPosing) || !CameraPosition(out var camera)) { softNearby = Array.Empty<nint>(); return; }
+        if(!mainConfig.Enabled || (!mainConfig.PenisRests && !Client.IsGPosing) || !CameraPosition(out var camera)) { softNearby = Array.Empty<nint>(); return; }
         var found = new List<(nint, float)>();
         foreach(var obj in Objects) {
             if(obj.ObjectKind != Dalamud.Game.ClientState.Objects.Enums.ObjectKind.Pc || obj.Address == 0) continue;
-            if(Client.IsGPosing && (obj.ObjectIndex < 200 || IsStandIn(obj.Address))) continue;   // (GPose: the actors posed there - not the world's hidden behind it)
+            if(Client.IsGPosing && (obj.ObjectIndex < 200 || standIns.IsOne(obj.Address))) continue;   // (GPose: the actors posed there - not the world's hidden behind it)
             var far = Vector3.Distance(camera, obj.Position);
             if(far < PosedWithin) found.Add((obj.Address, far));
         }
@@ -161,14 +163,23 @@ public sealed partial class Plugin {
     private readonly System.Collections.Concurrent.ConcurrentQueue<nint> softCame = new();
     private readonly HashSet<int> softTouched = new();
 
+    internal int Tracked => softStates.Count;
+
+    // (its length hard - as drawn, Customize+ and all: a soft one's shortened, so taken back out of that)
+    internal float RestLength(nint actor, float length) {
+        if(softStates.TryGetValue(actor, out var softNow) && softNow.Soft * (1f - softNow.InBlend) >= 0.002f)
+            return length / (1f - (1f - SoftLength) * SmoothStep(Math.Clamp(softNow.Soft * (1f - softNow.InBlend), 0f, 1f)));
+        return length;
+    }
+
     /// <summary>An actor with settings of its own (GPose's, or one of yours out of it) kept soft by them.</summary>
-    private bool ActorPermaSoft(nint actor) => SceneMode && actorSettings.Own(actor) is { } own && own.PenisPermaSoft;
+    private bool ActorPermaSoft(nint actor) => actorSettings.SceneMode && actorSettings.Own(actor) is { } own && own.PenisPermaSoft;
 
     private (bool Softens, bool Shrinks) PenisSoftOf(nint actor) {
-        if(MineFor(actor)) return (config.PenisSoftens, config.BallsShrink);
-        if(StyleFor(actor)?.Soft.PenisSoft is { } theirs) return theirs;
-        if(PairSentNone(actor)) return (false, false);
-        return (config.PenisSoftens, config.BallsShrink);
+        if(actorSettings.Mine(actor)) return (mainConfig.PenisSoftens, mainConfig.BallsShrink);
+        if(actorSettings.StyleOf(actor)?.Soft.PenisSoft is { } theirs) return theirs;
+        if(actorSettings.SentNone(actor)) return (false, false);
+        return (mainConfig.PenisSoftens, mainConfig.BallsShrink);
     }
 
     /// <summary>/slappy soft: yours goes soft now (touched, it firms up again as ever).</summary>
@@ -177,7 +188,7 @@ public sealed partial class Plugin {
     private readonly System.Collections.Concurrent.ConcurrentQueue<nint> softSoft = new();
 
     /// <summary>Theirs hard at once, no easing: it's lined up and goes in by its hard shape.</summary>
-    private void HardAtOnce(nint actor) => softSnapHard.Enqueue(actor);
+    internal void HardAtOnce(nint actor) => softSnapHard.Enqueue(actor);
 
     /// <summary>/slappy penis X: yours this hard now (0 soft - 1 hard) - touched, left alone, it goes on from there.</summary>
     internal void PenisSetHard(float hard) { penisHeldSoft = false; if(SelfActor() is { } me) softSet.Enqueue((me.Address, Math.Clamp(hard, 0f, 1f))); }
@@ -202,39 +213,39 @@ public sealed partial class Plugin {
             if(softStates.Count > 96) {
                 var keep = SelfActor()?.Address ?? 0;
                 foreach(var key in softStates.Keys.ToList())
-                    if(key != keep && key != actor && RemoteFor(key) == null) softStates.Remove(key);
+                    if(key != keep && key != actor && others.RemoteFor(key) == null) softStates.Remove(key);
             }
             // (first seen: soft - firms up once touched)
             softStates[actor] = s = new SoftState { TouchedAt = now };
-            if(actor == (SelfActor()?.Address ?? 0) && !GposePuppetOn) mySoft = s;
+            if(actor == (SelfActor()?.Address ?? 0) && !others.GposePuppetOn()) mySoft = s;
         }
         return s;
     }
 
     /// <summary>(Render, before the climax's throbs.) Everyone's shaft: how hard - touched, left alone, come.</summary>
-    private void ApplyPenisSoft() {
+    internal void ApplyPenisSoft(ReadOnlySpan<(nint Actor, int Spot)> taken, ToysOnBodies toysOnBodies) {
         var now = clock.Elapsed.TotalSeconds;
         var dt = Math.Clamp(lastDt, 0.001f, 0.1f);
         var me = SelfActor()?.Address ?? 0;
-        var phase = Time("soft: 1 who, touches");
+        var phase = perf.Time("soft: 1 who, touches");
         SoftActors(me, now);
         using var lent2 = Spare.Map(out Dictionary<nint, float> touches);
         holds.ShaftTouches(scene, dt, touches);
         // (turned on: their own holes or mouth in use, or their hand on someone else - it firms up too, a bit slower than touched)
         using var lent3 = Spare.Map(out Dictionary<nint, float> aroused);
-        SoftArousal(dt, touches, aroused);
+        SoftArousal(dt, touches, aroused, taken);
         holds.BodyTouches(me, dt, aroused);
         List<nint>? gone = null;
-        Phase(ref phase, "soft: 2 each shaft");
+        perf.Phase(ref phase, "soft: 2 each shaft");
         foreach(var (actor, s) in softStates) {
             if(!ObjectAlive(actor) || DrawnLalafell(actor)) { (gone ??= new()).Add(actor); continue; }
             // (GPose: an actor's only while it has it on - its own, or yours on your own character there)
             // (...and an actor of your own, out of it: the same)
-            if((Client.IsGPosing || IsActor(actor)) && actor != me && RemoteFor(actor) == null && !actorSettings.GposePenisOn(actor) && !ActorPermaSoft(actor)) { (gone ??= new()).Add(actor); continue; }
+            if((Client.IsGPosing || scene.IsActor(actor)) && actor != me && others.RemoteFor(actor) == null && !actorSettings.GposePenisOn(actor) && !ActorPermaSoft(actor)) { (gone ??= new()).Add(actor); continue; }
             SoftFirm(actor, s, me, now, dt, touches, aroused);
             // (far off, off the screen - or no penis on them at all: nothing to pose)
             if(FarFromCamera(actor) || penisModes.PenisModeOf(actor) == PenisNone) { s.HipsOn = false; continue; }
-            HipsAccel(actor, s, dt);
+            HipsAccel(actor, s, dt, toysOnBodies);
             try { SoftPose(actor, s, s.Soft * (1f - s.InBlend), s.Shrink, dt, 1f - s.InBlend); if(s.Soft > 0.01f) SoftGrips(actor); }
             catch(Exception ex) { Log.Warning($"[soft] {ex}"); (gone ??= new()).Add(actor); }
             try { BallSwing(actor, s, dt); }
@@ -253,7 +264,7 @@ public sealed partial class Plugin {
             holds.ForgetSoftTouches();
         }
         // (GPose with someone targeted: "you" is whoever's targeted - yours not handed on to each of them in turn)
-        if(me != 0 && mySoft != null && !GposePuppetOn && (!softStates.TryGetValue(me, out var mine) || mine != mySoft)) {
+        if(me != 0 && mySoft != null && !others.GposePuppetOn() && (!softStates.TryGetValue(me, out var mine) || mine != mySoft)) {
             mySoft.ChainOn = false; mySoft.HipsOn = false;
             // (into GPose: you outside it are still there, hidden, and went by this one too - your two bodies took turns
             // on one swing every frame, the way from one's hips to the other's taken for them moving: it wobbled in a
@@ -265,7 +276,7 @@ public sealed partial class Plugin {
             var s = SoftStateOf(who, now);
             s.CameAt = now;
             // (come so many times: goes soft - firms up again after a while more of it)
-            if(++s.Cums >= Math.Clamp(SettingsFor(who).PenisSoftAfterCums, 1, 10)) {
+            if(++s.Cums >= Math.Clamp(actorSettings.Of(who).PenisSoftAfterCums, 1, 10)) {
                 s.Cums = 0; s.SpentAt = now; s.Stim = 0f; s.Spent = true;
                 s.FirmAfter = 10f + random.NextSingle() * 10f;
                 s.Stroked = false;
@@ -274,7 +285,7 @@ public sealed partial class Plugin {
         // (a hole's DPS - mouth, anus, pussy - starting with theirs, or lining up for one: hard at once, as it'll be
         // lined up and go in by its hard shape. A hand's starts as it is)
         using var lent1 = Spare.Set(out HashSet<nint> inHoleNow);
-        foreach(var (from, on, which, _) in scene.Dps) if(!DpsLink.Hand(which) && !OralLicked(from, on, which)) inHoleNow.Add(from);   // (licked: no shaft there)
+        foreach(var (from, on, which, _) in scene.Dps) if(!DpsLink.Hand(which) && !others.OralLicked(from, on, which)) inHoleNow.Add(from);   // (licked: no shaft there)
         foreach(var a in inHoleNow) if(!softInHoleWas.Contains(a)) HardAtOnce(a);
         softInHoleWas.Clear(); softInHoleWas.UnionWith(inHoleNow);
         while(softSnapHard.TryDequeue(out var snap)) {
@@ -293,11 +304,11 @@ public sealed partial class Plugin {
         while(softSoft.TryDequeue(out var limp)) {
             var f = SoftStateOf(limp, now);
             f.Hard = 0f; f.Spent = false; f.Held = false; f.Cums = 0;
-            Log.Event("soft", $"/slappy soft: held soft (dynamic penis {(SettingsFor(limp).PenisRests ? "on" : "off")}, shaft {penisModes.PenisModeOf(limp)} - 0 erect, 1 flaccid, -1 none)");
+            Log.Event("soft", $"/slappy soft: held soft (dynamic penis {(actorSettings.Of(limp).PenisRests ? "on" : "off")}, shaft {penisModes.PenisModeOf(limp)} - 0 erect, 1 flaccid, -1 none)");
         }
         // (yours and your pairs': always kept track of - the rest once touched or come)
         if(me != 0) SoftStateOf(me, now).Held = penisHeldSoft;
-        foreach(var remote in remotes.Values) if(remote.Owner != 0 && remote.Owner != me) SoftStateOf(remote.Owner, now);
+        foreach(var remote in pairs) if(remote.Owner != 0 && remote.Owner != me) SoftStateOf(remote.Owner, now);
         // (nobody else's touched outside GPose - a pair's is as they have it set up, sent; in GPose, the actors you pose:
         // as you've set them)
         if(Client.IsGPosing) { foreach(var near in softNearby) if(softStates.Count < 24 && near != me && actorSettings.GposePenisOn(near)) SoftStateOf(near, now); }
@@ -306,21 +317,21 @@ public sealed partial class Plugin {
         else foreach(var actor in scene.Actors) if(actorSettings.GposePenisOn(actor) || ActorPermaSoft(actor)) SoftStateOf(actor, now);
     }
 
-    private void SoftArousal(float dt, Dictionary<nint, float> touches, Dictionary<nint, float> aroused) {
+    private void SoftArousal(float dt, Dictionary<nint, float> touches, Dictionary<nint, float> aroused, ReadOnlySpan<(nint Actor, int Spot)> taken) {
         void Arouse(nint a, float rate) { if(a != 0) aroused[a] = (aroused.TryGetValue(a, out var t) ? t : 0f) + rate * dt; }
         foreach(var (from, on, which, _) in scene.Dps) {
             if(from == on) continue;
             if(DpsLink.Hand(which)) Arouse(on, ArouseGiving);                                       // (their hand on a shaft)
-            else if(OralLicked(from, on, which)) { Arouse(from, ArouseTaking); Arouse(on, ArouseGiving); }   // (licked / licking)
+            else if(others.OralLicked(from, on, which)) { Arouse(from, ArouseTaking); Arouse(on, ArouseGiving); }   // (licked / licking)
             else Arouse(on, ArouseTaking);                                                     // (a hole or the mouth in use)
         }
         foreach(var (from, on, _, _) in scene.Strokes) if(from != on) Arouse(from, ArouseGiving);   // (stroking, fingering someone)
         // (a toy: in them, or the wand on them anywhere - turned on; on the shaft or the balls - touched. A remote's toys buzzing on them: turned on)
-        foreach(var (toyOn, toySpot) in toyPosing.Taken()) {
+        foreach(var (toyOn, toySpot) in taken) {
             if(toySpot == ToySpotShaft) touches[toyOn] = (touches.TryGetValue(toyOn, out var hadToy) ? hadToy : 0f) + ArouseToy * dt;
             else Arouse(toyOn, ArouseToy);
         }
-        foreach(var run in toyRuns) if(run.Active && run.Most > 0.03f) Arouse(run.Receiver, ArouseToy * Math.Clamp(run.Most * 1.5f, 0.3f, 1f));
+        foreach(var run in others.RemoteRuns()) if(run.Active && run.Most > 0.03f) Arouse(run.Receiver, ArouseToy * Math.Clamp(run.Most * 1.5f, 0.3f, 1f));
     }
 
     private void SoftFirm(nint actor, SoftState s, nint me, double now, float dt, Dictionary<nint, float> touches, Dictionary<nint, float> aroused) {
@@ -345,11 +356,11 @@ public sealed partial class Plugin {
         // (yours, now and then: how hard, and why)
         if(actor == me && LoggingOn && now - softLoggedAt > 2) {
             softLoggedAt = now;
-            Log.Trace("soft", $"yours: hard {s.Hard:0.00}, shown soft {s.Soft:0.00}, held soft {s.Held}, spent {s.Spent}, touched {direct / dt:0.000}/s, turned on {(touch - direct) / dt:0.000}/s, in use {inUse}, dynamic {SettingsFor(actor).PenisRests}, shaft {penisModes.PenisModeOf(actor)}, Eve's {WornParts(actor).EveShaft}, drawn long for its width x{s.Shape:0.00}, soft x{s.Across:0.00} as thick");
+            Log.Trace("soft", $"yours: hard {s.Hard:0.00}, shown soft {s.Soft:0.00}, held soft {s.Held}, spent {s.Spent}, touched {direct / dt:0.000}/s, turned on {(touch - direct) / dt:0.000}/s, in use {inUse}, dynamic {actorSettings.Of(actor).PenisRests}, shaft {penisModes.PenisModeOf(actor)}, Eve's {wear.Of(actor).EveShaft}, drawn long for its width x{s.Shape:0.00}, soft x{s.Across:0.00} as thick");
         }
-        if(LoggingOn && IsActor(actor) && now - s.Logged > 2) {
+        if(LoggingOn && scene.IsActor(actor) && now - s.Logged > 2) {
             s.Logged = now;
-            var set = SettingsFor(actor);
+            var set = actorSettings.Of(actor);
             Log.Trace("soft", $"actor {actor:X}: hard {s.Hard:0.00}, shown soft {s.Soft:0.00}, in use {inUse}, own settings {actorSettings.HasOwn(actor)}, dynamic {set.PenisRests}, physics {set.PenisPhysicsOn}, perma {ActorPermaSoft(actor)}, shaft {penisModes.PenisModeOf(actor)} (0 erect, 1 flaccid, -1 none), skin read {Skin(actor) != null}");
         }
         if(s.Spent && !softens) s.Spent = false;
@@ -367,36 +378,36 @@ public sealed partial class Plugin {
             } else if(s.Stroked) s.Spent = false;
             else s.Hard = MathF.Min(s.Hard, decay);
         } else {
-            s.Hard = SettingsFor(actor).PenisRests ? MathF.Min(1f, s.Hard + touch) : 1f;   // (not dynamic: hard but for coming)
+            s.Hard = actorSettings.Of(actor).PenisRests ? MathF.Min(1f, s.Hard + touch) : 1f;   // (not dynamic: hard but for coming)
             // (left alone a good while: goes soft, slowly)
             var idle = (float)(now - s.TouchedAt);
-            if(SettingsFor(actor).PenisRests && idle > Math.Clamp(SettingsFor(actor).PenisStaysHard, 0.5f, 60f) * 60f) s.Hard = MathF.Max(0f, s.Hard - dt / RestsOver);
+            if(actorSettings.Of(actor).PenisRests && idle > Math.Clamp(actorSettings.Of(actor).PenisStaysHard, 0.5f, 60f) * 60f) s.Hard = MathF.Max(0f, s.Hard - dt / RestsOver);
         }
         // (perma soft: soft whatever - yours, or an actor's with settings of its own)
         // (an actor of yours: dynamic turned on for it - soft there and then; turned off - hard at once, come or not)
-        var ownActor = IsActor(actor);
+        var ownActor = scene.IsActor(actor);
         if(ownActor) {
-            var rests = SettingsFor(actor).PenisRests;
+            var rests = actorSettings.Of(actor).PenisRests;
             if(s.RestsWas is { } was && was != rests) {
                 if(rests) { if(!inUse) { s.Hard = 0f; s.Soft = 1f; } }
                 else { s.Hard = 1f; s.Spent = false; s.Cums = 0; s.Soft = 0f; }
             }
             s.RestsWas = rests;
         }
-        var permaSoft = MineFor(actor) ? mainConfig.PenisPermaSoft : ActorPermaSoft(actor);
+        var permaSoft = actorSettings.Mine(actor) ? mainConfig.PenisPermaSoft : ActorPermaSoft(actor);
         var want = s.Held || permaSoft ? 1f : 1f - s.Hard;
         // (tapped - a hand picked to tap it: with dynamic or perma soft on, it goes all soft for it and stays so)
-        if(holds.PatTapped(actor) && (permaSoft || SettingsFor(actor).PenisRests)) { want = 1f; s.Hard = 0f; }
+        if(holds.PatTapped(actor) && (permaSoft || actorSettings.Of(actor).PenisRests)) { want = 1f; s.Hard = 0f; }
         // (...and first seen - just made: as it is from the start, not easing over from hard)
         if(ownActor && !s.Seen) s.Soft = want;
         if(actor == me) penisSoftSent = want;
         // (a pair's own, sent: shown as they have it)
-        else if(RemoteFor(actor) is { Soft.PenisSoftNow: { } theirs }) {
+        else if(others.RemoteFor(actor) is { Soft.PenisSoftNow: { } theirs }) {
             want = theirs;
             if(!s.Seen) s.Soft = theirs;   // (first seen - a new zone: as they have it, not easing over from hard)
         }
         // (anyone else - a pair whose plugin doesn't send it, someone who's no pair: left as their model has it)
-        else if(!Client.IsGPosing && !IsActor(actor)) want = 0f;
+        else if(!Client.IsGPosing && !scene.IsActor(actor)) want = 0f;
         s.Seen = true;
         s.Soft += (want - s.Soft) * (1 - MathF.Exp(-dt * (want < s.Soft ? 1.2f : 1.5f)));
         // (in someone: the shaft goes where it's put - the droop eased off, not snapped)
@@ -411,7 +422,7 @@ public sealed partial class Plugin {
 
     /// <summary>A shaft's joints as they'll be drawn (world), from the pose as it is now: as many of <paramref name="names"/> as its skeleton has, in
     /// order. Null: fewer than two. (Only in the bone update.)</summary>
-    private unsafe Vector3[]? ShaftJoints(nint actor, int chain, string[] names, Body body, hkaPose* pose, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale) {
+    internal unsafe Vector3[]? ShaftJoints(nint actor, int chain, string[] names, Body body, hkaPose* pose, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale) {
         Span<Quaternion> turns = stackalloc Quaternion[names.Length];
         if(ShaftPosed(body, pose, names, turns) is not { } joints) return null;
         shaftsDrawn.Of(actor, chain, Skeletons.Of(pose), joints.Length).AsDrawn(joints, turns);
@@ -429,15 +440,15 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(The bone update, once all of it is posed) the shafts asked for as we leave them...</summary>
-    private void ShaftsLeft() => EachShaft(drawn: false);
+    internal void ShaftsLeft() => EachShaft(drawn: false);
 
     /// <summary>...and, every plugin done with the bones, as they're drawn.</summary>
-    private void ShaftsAsDrawn() {
+    internal void ShaftsAsDrawn() {
         EachShaft(drawn: true);
         ForgetShaftsAsked();
     }
 
-    private void ForgetShaftsAsked() => shaftsDrawn.Over();
+    internal void ForgetShaftsAsked() => shaftsDrawn.Over();
 
     // ---- its bones moved apart by Customize+: kept so when soft (SoftSpacing.cs)
 
@@ -458,22 +469,22 @@ public sealed partial class Plugin {
     /// <summary>(The setting's line) what's come of your profile.</summary>
     internal string SoftSpacingSaid => Spacing.Mine.Said;
 
-    private void SoftProfileUpdate() =>
-        Spacing.Mine.Look(mainConfig.PenisSoftTransfer, Objects.LocalPlayer?.ObjectIndex, Client.IsGPosing ? () => GposeSelfCopy()?.ObjectIndex : null, Environment.TickCount64);
+    internal void SoftProfileUpdate() =>
+        Spacing.Mine.Look(mainConfig.PenisSoftTransfer, Objects.LocalPlayer?.ObjectIndex, Client.IsGPosing ? () => actorSettings.GposeSelfCopy()?.ObjectIndex : null, Environment.TickCount64);
 
     /// <summary>("pst") your pairs keep the spacing of yours too: they see how far Customize+ moves your bones, not whether to.</summary>
-    private string SoftSpacingState() => mainConfig.PenisSoftTransfer && Spacing.Mine.Moves != null ? ",\"pst\":1" : string.Empty;
+    internal string SoftSpacingState() => mainConfig.PenisSoftTransfer && Spacing.Mine.Moves != null ? ",\"pst\":1" : string.Empty;
 
     private unsafe void SoftSpacingPut(nint actor, hkaPose* pose, float length, float eased) {
         // (Customize+ before us: it's in the pose already. And never put on while the part that takes it off again is left out)
-        if(renderOrder.CustomizeBeforeUs || frameLists?.Bones.Rests("soft spacing off") != false) return;
+        if(!others.SpacingAllowed()) return;
         if(mainConfig.PenisSoftTransfer && Spacing.Mine is { Moves: { } mine, Shown: >= 0 and var me } && Objects[me]?.Address == actor) Spacing.Put(actor, pose, mine, null, length, eased, renderFrame);
-        else if(!MineFor(actor) && StyleFor(actor) is { Soft.PenisSoftTransfer: true, Owner: not 0, Uid.Length: > 0 } pair) Spacing.Put(actor, pose, null, pair.Uid, length, eased, renderFrame);
+        else if(!actorSettings.Mine(actor) && actorSettings.StyleOf(actor) is { Soft.PenisSoftTransfer: true, Owner: not 0, Uid.Length: > 0 } pair) Spacing.Put(actor, pose, null, pair.Uid, length, eased, renderFrame);
     }
 
-    private void SoftSpacingTakeOff() => Spacing.TakeOff();
-    private void SoftSpacingAsDrawn() => Spacing.AsDrawn(renderFrame);
-    private void SoftSpacingOver() => Spacing.Over();
+    internal void SoftSpacingTakeOff() => Spacing.TakeOff();
+    internal void SoftSpacingAsDrawn() => Spacing.AsDrawn(renderFrame);
+    internal void SoftSpacingOver() => Spacing.Over();
 
     private unsafe void EachShaft(bool drawn) {
         if(shaftsDrawn.Now.Count == 0 || PenisZone < 0 || ZoneDef.All[PenisZone].Chains is not { } chains) return;
@@ -545,7 +556,7 @@ public sealed partial class Plugin {
             if(free >= 0.01f && (physics || eased > 0.002f)) { if(Root(actor, out _, out var rootTurn, out _)) SoftSwing(actor, body, pose, state, eased, dt, free, rootTurn, physics); }
             else state.ChainOn = false;   // (not swung: started over from where it is, next time)
             var thin = 1f - 0.08f * soft;
-            if(WornParts(actor).EveShaft) SoftThinEve(body, pose, state, soft >= 0.002f ? eased : 0f, soft >= 0.002f ? length : 1f, free);
+            if(wear.Of(actor).EveShaft) SoftThinEve(body, pose, state, soft >= 0.002f ? eased : 0f, soft >= 0.002f ? length : 1f, free);
             else if(soft >= 0.002f) foreach(var name in ErectBones) {
                 var bone = BoneAt(pose, BoneIndex(body, pose, name), hkaPose.PropagateOrNot.DontPropagate);
                 if(bone == null) continue;
@@ -564,10 +575,10 @@ public sealed partial class Plugin {
     /// <summary>A pair's soft shaft: how far up and down it may swing off where it'd point hard (deg), how loose it is,
     /// and the gap kept from balls and legs (m) - none kept: off. Yours as set.</summary>
     private (float Up, float Down, float Loose, float Gap, bool Clear, float Side, float Out, float Raise) PenisSwingOf(nint actor) {
-        if(!MineFor(actor)) {
-            if(StyleFor(actor) is { Soft.PenisSwing: { } sw }) return (sw.Up, sw.Down, SoftLoose, SoftGap, true, sw.Side, sw.Out, sw.Raise);
+        if(!actorSettings.Mine(actor)) {
+            if(actorSettings.StyleOf(actor) is { Soft.PenisSwing: { } sw }) return (sw.Up, sw.Down, SoftLoose, SoftGap, true, sw.Side, sw.Out, sw.Raise);
         }
-        return (Math.Clamp(config.PenisSwingUp, 0f, 180f), Math.Clamp(config.PenisSwingDown, 0f, 180f), SoftLoose, SoftGap, true, Math.Clamp(config.PenisSwingSides, 0f, 180f), Math.Clamp(config.PenisSoftOut, -5f, 5f), Math.Clamp(config.PenisSoftUp, -5f, 5f));
+        return (Math.Clamp(mainConfig.PenisSwingUp, 0f, 180f), Math.Clamp(mainConfig.PenisSwingDown, 0f, 180f), SoftLoose, SoftGap, true, Math.Clamp(mainConfig.PenisSwingSides, 0f, 180f), Math.Clamp(mainConfig.PenisSoftOut, -5f, 5f), Math.Clamp(mainConfig.PenisSoftUp, -5f, 5f));
     }
 
     private readonly Vector3[] swingPosed = new Vector3[6], swingAt = new Vector3[6];
@@ -580,7 +591,7 @@ public sealed partial class Plugin {
 
     /// <summary>Whether this one's shaft has its physics on (theirs as they've set it).</summary>
     private bool PenisPhysicsOf(nint actor) =>
-        MineFor(actor) ? config.PenisPhysicsOn : StyleFor(actor) is { Soft.PenisPhysicsOn: { } theirs } ? theirs : !PairSentNone(actor) && config.PenisPhysicsOn;
+        actorSettings.Mine(actor) ? mainConfig.PenisPhysicsOn : actorSettings.StyleOf(actor) is { Soft.PenisPhysicsOn: { } theirs } ? theirs : !actorSettings.SentNone(actor) && mainConfig.PenisPhysicsOn;
 
     private unsafe void SoftSwing(nint actor, Body body, hkaPose* pose, SoftState s, float eased, float dt, float free, Quaternion rootTurn, bool physics) {
         var toModel = Quaternion.Inverse(rootTurn);
@@ -684,18 +695,18 @@ public sealed partial class Plugin {
 
     /// <summary>A way the soft shaft and the balls move: how stiff (1/s²), how quickly it settles (0 bouncy - 1 no
     /// bounce), how much the body speeding up swings it, how far it hangs; the balls the same, and how far they go (m).</summary>
-    internal readonly record struct SwingProfile(float Stiff, float Ratio, float Inertia, float Hang, float BallStiff, float BallRatio, float BallInertia, float BallMost);
+    private readonly record struct SwingProfile(float Stiff, float Ratio, float Inertia, float Hang, float BallStiff, float BallRatio, float BallInertia, float BallMost);
     private static readonly SwingProfile Swing = new(160f, 0.18f, 0.45f, 0.9f, 180f, 0.12f, 0.6f, 0.02f);   // (bouncy)
     /// <summary>Someone's balls: on, how far toward the ground (0..1), the most off where they'd hang (deg), how much
     /// lower when soft (m) - a pair's as they've set it, yours as you have.</summary>
     private (bool On, float Droop, float Most, float Lower) BallsOf(nint actor) {
-        if(!MineFor(actor) && StyleFor(actor)?.Soft.Balls is { } theirs) return theirs;
-        if(!MineFor(actor) && PairSentNone(actor)) return (false, 0f, 0f, 0f);
-        return (config.BallPhysics, Math.Clamp(config.BallDroop, 0f, 100f) / 100f, Math.Clamp(config.BallDroopMost, 0f, 120f), Math.Clamp(config.BallLower, 0f, 3f) / 100f);
+        if(!actorSettings.Mine(actor) && actorSettings.StyleOf(actor)?.Soft.Balls is { } theirs) return theirs;
+        if(!actorSettings.Mine(actor) && actorSettings.SentNone(actor)) return (false, 0f, 0f, 0f);
+        return (mainConfig.BallPhysics, Math.Clamp(mainConfig.BallDroop, 0f, 100f) / 100f, Math.Clamp(mainConfig.BallDroopMost, 0f, 120f), Math.Clamp(mainConfig.BallLower, 0f, 3f) / 100f);
     }
 
     /// <summary>How the hips are speeding up (world, smoothed and capped - a jump: started over), for the swings.</summary>
-    private unsafe void HipsAccel(nint actor, SoftState s, float dt) {
+    private unsafe void HipsAccel(nint actor, SoftState s, float dt, ToysOnBodies toysOnBodies) {
         s.Accel = Vector3.Zero;
         if(!Root(actor, out var at, out var turn, out var scale)) return;
         var pose = Pose(actor, out _);
@@ -770,7 +781,7 @@ public sealed partial class Plugin {
             var lower = lowerBy * Math.Clamp(s.Soft, 0f, 1f) / size;
             s.BallTurn[side] = turnBy;
             s.BallMove[side] = lower > 1e-5f ? d * lower : Vector3.Zero;
-            foreach(var name in BallBoneNames[side]) {
+            foreach(var name in BallBonesFor(side)) {
                 var ball = BoneIndex(body, pose, name);
                 if(ball < 0 || !Read(pose, ball, out var ballAt, out _)) continue;
                 if(turnBy != Quaternion.Identity) RotateSubtree(body, pose, ball, ballAt, turnBy, softTouched);
@@ -782,7 +793,7 @@ public sealed partial class Plugin {
     /// <summary>A direction kept within how far it may go off <paramref name="e"/> (where it'd point hard): toward the
     /// upper body (<paramref name="upWay"/>) at most <paramref name="up"/>, down at most <paramref name="down"/> (past straight down
     /// if that's over 90°), to either side at most <paramref name="side"/> (radians).</summary>
-    internal static Vector3 SwingLimit(Vector3 dir, Vector3 e, Vector3 upWay, float up, float down, float side) {
+    private static Vector3 SwingLimit(Vector3 dir, Vector3 e, Vector3 upWay, float up, float down, float side) {
         var upPerp = upWay - e * Vector3.Dot(upWay, e);
         if(upPerp.LengthSquared() < 1e-6f) upPerp = MathF.Abs(e.X) < 0.9f ? Vector3.Cross(e, Vector3.UnitX) : Vector3.Cross(e, Vector3.UnitZ);
         upPerp = Vector3.Normalize(upPerp);
@@ -801,8 +812,8 @@ public sealed partial class Plugin {
     private unsafe void SoftObstacles(Body body, hkaPose* pose, Vector3 down, bool balls = true) {
         softObstacles.Clear();
         for(var side = 0; side < 2; side++) {
-            var ball = BoneIndex(body, pose, BallBoneNames[side][0]);
-            if(ball < 0) ball = BoneIndex(body, pose, BallBoneNames[side][1]);
+            var ball = BoneIndex(body, pose, BallBonesFor(side)[0]);
+            if(ball < 0) ball = BoneIndex(body, pose, BallBonesFor(side)[1]);
             // (measured: off the ball it is, by the shaft as thick as it is - what's kept off everything here (ShaftRadius, SoftGap)
             // is for the usual ones, and taken off again)
             if(balls && MeasuredPosedBall(body, pose, side, out var its, out var shaft)) {
@@ -839,8 +850,8 @@ public sealed partial class Plugin {
     /// <summary>Both balls made bigger or smaller (round where each hangs from) - with all that hangs off them.</summary>
     internal static unsafe void ScaleBalls(Body body, hkaPose* pose, float by) {
         if(MathF.Abs(by - 1f) < 1e-4f || !float.IsFinite(by)) return;
-        foreach(var names in BallBoneNames)
-            foreach(var name in names) {
+        for(var side = 0; side < 2; side++)
+            foreach(var name in BallBonesFor(side)) {
                 var i = BoneIndex(body, pose, name);
                 if(i < 0 || i >= pose->ModelPose.Length) continue;
                 var root = BoneAt(pose, i, hkaPose.PropagateOrNot.DontPropagate);
@@ -856,7 +867,7 @@ public sealed partial class Plugin {
             }
     }
 
-    private void PenisSoftState(StringBuilder text, Settings config) {
+    internal void PenisSoftState(StringBuilder text, Settings config) {
         text.Append(CultureInfo.InvariantCulture, $",\"pb\":[{(config.BallPhysics ? 1 : 0)},{Math.Clamp(config.BallDroop, 0f, 100f):0},{Math.Clamp(config.BallDroopMost, 0f, 120f):0},{Math.Clamp(config.BallLower, 0f, 3f):0.##}],\"pp\":{(config.PenisPhysicsOn ? 1 : 0)}");
         if(penisSoftSent >= 0f) text.Append(CultureInfo.InvariantCulture, $",\"ps\":{MathF.Round(penisSoftSent * 20f) / 20f:0.##}");
         text.Append(CultureInfo.InvariantCulture, $",\"pd\":[{(config.PenisSoftens ? 1 : 0)},{(config.BallsShrink ? 1 : 0)},{(penisHeldSoft ? 1 : 0)},{penisHardCount},0,1,{Math.Clamp(config.PenisSwingUp, 0f, 180f):0},{Math.Clamp(config.PenisSwingDown, 0f, 180f):0},1,{Math.Clamp(config.PenisSwingSides, 0f, 180f):0},{Math.Clamp(config.PenisSoftOut, -5f, 5f):0.##},{Math.Clamp(config.PenisSoftUp, -5f, 5f):0.##}]");

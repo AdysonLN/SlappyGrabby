@@ -64,7 +64,7 @@ public sealed partial class Plugin {
             var chain = chains[link.Chain];
             var first = BoneIndex(body, pose, chain[0]);
             if(!Read(pose, first, out var pivot, out _) ||
-               ShaftJoints(actor, link.Chain, chain, body, pose, root, turn, scale) is not { } joints || joints.Length < chain.Length) continue;
+               shafts.ShaftJoints(actor, link.Chain, chain, body, pose, root, turn, scale) is not { } joints || joints.Length < chain.Length) continue;
             var back = Quaternion.Inverse(turn);
             // (its base and tip as they'll be drawn, as the hands' points on it are)
             var start = Vector3.Transform(joints[0] - root, back) / scale;

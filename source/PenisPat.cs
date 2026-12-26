@@ -141,11 +141,10 @@ internal sealed class PatHands(TestToy testToy, PenisModes penisModes, Cages cag
     }
 }
 
-public sealed partial class Plugin {
+internal sealed partial class Shafts {
     /// <summary>A tap landing: the shaft knocked back toward the body, the balls swinging after it, a soft slap - their
     /// moan.</summary>
-    private void PatHit(nint from, nint on, float amount, float speed) {
-        if(!TargetFor(from, PenisZone, out var t)) return;
+    internal void PatHit(nint from, nint on, float amount, float speed) {
         var hard = Math.Clamp(amount, 0.1f, 1f);
         // (the shaft and the balls: knocked by the tap itself - PatKicks, on their own bones; the springs' bend for an
         // erect shaft keeps it off the body, so it never went back)
@@ -158,13 +157,13 @@ public sealed partial class Plugin {
     // The shaft: its middle bone swung back toward the body ~16.5 degrees in 2 frames of the 30, back over 15. The balls:
     // from the hit, back and down most 8 frames on (frame 21), settled by frame 30.
     private const float PatShaftKick = 16.5f, PatBallsKick = 14f;
-    internal sealed record PatKick(double At, double Period, float Hard);
+    private sealed record PatKick(double At, double Period, float Hard);
     private readonly Dictionary<nint, PatKick> patKicks = ByAddress.Map<PatKick>();
     private readonly Dictionary<nint, (float Shaft, float Balls, Vector3 ShaftEnd, Vector3 BallL)> patKicksWritten = ByAddress.Map<(float Shaft, float Balls, Vector3 ShaftEnd, Vector3 BallL)>();
     private readonly HashSet<int> patTouched = new();
 
     /// <summary>(Bone update) the tapped flaccid shafts - and their balls - knocked back and settling, on their own bones.</summary>
-    private unsafe void ApplyPatKicks() {
+    internal unsafe void ApplyPatKicks() {
         if(patKicks.Count == 0 && patKicksWritten.Count == 0) return;
         var now = clock.Elapsed.TotalSeconds;
         using var lent = Spare.List(out List<KeyValuePair<nint, PatKick>> kicks);
@@ -177,7 +176,7 @@ public sealed partial class Plugin {
                 continue;
             }
             var pose = Pose(actor, out _);
-            if(pose == null || pose->Skeleton == null || !BodyFrameNow(actor, out var left, out _, out _)) continue;
+            if(pose == null || pose->Skeleton == null || !others.BodyFrameNow(actor, out var left, out _, out _)) continue;
             var body = BodyFor(actor);
             // (2 frames up, 15 back down)
             var shaft = u < 2f / 30 ? PatHands.PatEase(u * 15f) : 1f - PatHands.PatEase((u - 2f / 30) / (15f / 30));
@@ -187,7 +186,7 @@ public sealed partial class Plugin {
             balls *= PatBallsKick * kick.Hard;
             // (the pose not redrawn since our last turn - a still GPose: only what's changed is turned on top)
             int a = BoneIndex(body, pose, FlaccidBones[0]), b = BoneIndex(body, pose, FlaccidBones[1]), d = BoneIndex(body, pose, FlaccidBones[^1]);
-            int bl = BoneIndex(body, pose, "iv_kintama_phys_l"), br = BoneIndex(body, pose, "iv_kintama_phys_r");
+            int bl = BoneIndex(body, pose, BallBonesFor(0)[1]), br = BoneIndex(body, pose, BallBonesFor(1)[1]);
             var had = patKicksWritten.TryGetValue(actor, out var was);
             var shaftBy = shaft;
             var ballsBy = balls;
@@ -202,7 +201,7 @@ public sealed partial class Plugin {
             // hanging: swung back like the flaccid one)
             if(penisModes.PenisModeOf(actor) != PenisFlaccid) {
                 var soft = softStates.TryGetValue(actor, out var softNow) ? Math.Clamp(softNow.Soft, 0f, 1f) : 0f;
-                int ea = BoneIndex(body, pose, "iv_ochinko_a"), eb = BoneIndex(body, pose, "iv_ochinko_b");
+                int ea = BoneIndex(body, pose, ErectBones[0]), eb = BoneIndex(body, pose, ErectBones[1]);
                 if(ea >= 0 && Read(pose, ea, out var eaAt, out _)) RotateSubtree(body, pose, ea, eaAt, Quaternion.CreateFromAxisAngle(left, shaftBy * (0.2f + 0.1f * soft) * rad), patTouched);
                 if(eb >= 0 && Read(pose, eb, out var ebAt, out _)) RotateSubtree(body, pose, eb, ebAt, Quaternion.CreateFromAxisAngle(left, shaftBy * (0.3f + 0.4f * soft) * rad), patTouched);
             }
@@ -213,7 +212,7 @@ public sealed partial class Plugin {
                 return false;
             }
             for(var side = 0; side < 2; side++) {
-                int kougan = BoneIndex(body, pose, side == 0 ? "iv_kougan_l" : "iv_kougan_r"), phys = side == 0 ? bl : br;
+                int kougan = BoneIndex(body, pose, BallBonesFor(side)[0]), phys = side == 0 ? bl : br;
                 foreach(var ball in (ReadOnlySpan<int>)[kougan, phys]) {
                     if(ball < 0 || (ball == phys && kougan >= 0 && Under(phys, kougan)) || (ball == kougan && phys >= 0 && Under(kougan, phys))) continue;
                     if(Read(pose, ball, out var ballAt, out _)) RotateSubtree(body, pose, ball, ballAt, Quaternion.CreateFromAxisAngle(left, ballsBy * rad), patTouched);

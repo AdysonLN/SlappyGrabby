@@ -932,7 +932,7 @@ public sealed partial class Plugin {
                     changed |= UiToggle("Keep Customize+ spacing (experimental)##penissofttransfer", ref config.PenisSoftTransfer);
                     if(ImGui.IsItemHovered()) PluginTip.Text("If your Customize+ profile moves the bones of your penis, it keeps that shape as it goes soft. Your pairs see it too.");
                     changed |= ResetIcon(config, nameof(Settings.PenisSoftTransfer));
-                    if(config.PenisSoftTransfer) ImGui.TextWrapped(plugin.SoftSpacingSaid);
+                    if(config.PenisSoftTransfer) ImGui.TextWrapped(plugin.shafts.SoftSpacingSaid);
                 }
                 ImGui.TreePop();
                 }

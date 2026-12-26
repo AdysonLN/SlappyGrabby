@@ -427,7 +427,7 @@ public sealed partial class Plugin {
             hold.Pat = !hold.Finger && from != toyActor && patHands.PatsFor(from, hold.Grip.PatMode);
             if(hold.Pat) {
                 if(patHands.PatLanded(key, hold.Grip.StrokePhase)) {
-                    PatHit(from, on, hold.Grip.StrokeAmount, hold.Grip.StrokeSpeed);
+                    if(TargetFor(from, PenisZone, out _)) shafts.PatHit(from, on, hold.Grip.StrokeAmount, hold.Grip.StrokeSpeed);
                     tally.Stroke(from, on);
                 }
                 if(SpringFor(BodyFor(from), PenisZone) is { } patSpring) patSpring.Held = false;
@@ -539,7 +539,7 @@ public sealed partial class Plugin {
         var body = HandBody(actor);
         for(var c = 0; c < chains.Length; c++) {
             if(chain >= 0 && c != chain) continue;
-            if(ShaftJoints(actor, c, chains[c], body, pose, rootAt, rootTurn, rootScale) is { } points && ShaftCurveAt(points, grip, out at, out dir)) { used = c; return true; }
+            if(shafts.ShaftJoints(actor, c, chains[c], body, pose, rootAt, rootTurn, rootScale) is { } points && ShaftCurveAt(points, grip, out at, out dir)) { used = c; return true; }
         }
         return false;
     }

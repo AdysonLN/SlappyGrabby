@@ -329,7 +329,7 @@ internal sealed unsafe partial class HandPoser {
         // the tube: the shaft's thickness (the wheel sets it), grown with its bones' scale; the palm sits on it
         // measured from the character's model when that's done (times how snug), else the thickness setting
         var measured = MeasuredRadius(hold.Actor);
-        var tube = new Tube(gripPoint, z, (measured > 0 ? measured * config.PenisFit : config.PenisRadius) * hold.Grip.ShaftScale * old.SoftAcrossNow(hold.Actor) / MathF.Max(rootScale.Y, 0.01f));
+        var tube = new Tube(gripPoint, z, (measured > 0 ? measured * config.PenisFit : config.PenisRadius) * hold.Grip.ShaftScale * shafts.SoftAcrossNow(hold.Actor) / MathF.Max(rootScale.Y, 0.01f));
         // (its whole body measured: as thick as its skin is right where the hand holds it, from its rings as posed -
         // a tapered or flared one too, and the fingers further along it as thick as it is there)
         if(MeasuredShaftAt(hold.Actor, hold.Grip.GripPointWorld, out var ringRadius, out var ringSlope, out var ringLeast, out var ringMost, glance)) {

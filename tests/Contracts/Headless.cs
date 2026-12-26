@@ -154,7 +154,7 @@ internal sealed class Headless {
     /// <summary>Whose it is by now: Plugin's or a class taken out of it (source/Globals.cs).
     /// Null: nobody's.</summary>
     private static Type? Has(string name) => Homes.FirstOrDefault(t => name.Split('|').Any(n => Field(t, n) != null));
-    private static IEnumerable<Type> Homes => new[] { "Plugin", "Services", "Logging", "ChatLines", "PresenceGame", "Skeletons", "SkinLibrary", "CreatureSkins", "SkinNow", "MeasuredBodies", "PenisMeasure", "PlainMath", "BoneMath", "FaceMath", "FaceBones", "FaceSaid", "BodyKind", "Unseen", "FrameTime", "DpsReset", "StandInBones", "HiddenHead", "SpotDefaults", "LegSolver", "BoneShape", "FingerShape", "LeanMath", "DuoRules", "Consents" }.Select(name => Dll.GetType("GrabbySlappy." + name)).OfType<Type>();
+    private static IEnumerable<Type> Homes => new[] { "Plugin", "Services", "Logging", "ChatLines", "PresenceGame", "Skeletons", "SkinLibrary", "CreatureSkins", "SkinNow", "MeasuredBodies", "PenisMeasure", "PlainMath", "BoneMath", "FaceMath", "FaceBones", "FaceSaid", "BodyKind", "Unseen", "FrameTime", "DpsReset", "StandInBones", "HiddenHead", "SpotDefaults", "LegSolver", "BoneShape", "FingerShape", "LeanMath", "DuoRules", "Consents", "Shafts" }.Select(name => Dll.GetType("GrabbySlappy." + name)).OfType<Type>();
     /// <summary>(More names with a | between: whichever there is.)</summary>
     private static FieldInfo Known(Type type, string name) => name.Split('|').Select(n => Field(type, n)).FirstOrDefault(f => f != null) ?? throw new MissingFieldException(type.Name, name);
     /// <summary>Where a name leads: its field, and what has it. "openHoles.clits": clits of what Plugin has as openHoles, as deep as it goes.
@@ -166,7 +166,7 @@ internal sealed class Headless {
             foreach(var part in way.Split('.')) {
                 if(at == null) {
                     var home = Has(part);
-                    on = home?.Name == "Consents" ? Its("consents") : Plugin;
+                    on = home?.Name switch { "Consents" => Its("consents"), "Shafts" => Its("shafts"), _ => Plugin };
                     at = home == null ? null : Field(home, part);
                 }
                 else { on = at.IsStatic || on != null ? at.GetValue(on) : null; at = Field(on?.GetType() ?? at.FieldType, part); }
@@ -371,6 +371,7 @@ internal sealed class Headless {
             if(all.Length == 0) continue;
             var one = all.Single();
             if(dot < 0 && one.DeclaringType?.Name == "Consents") on = Its("consents");
+            if(dot < 0 && one.DeclaringType?.Name == "Shafts") on = Its("shafts");
             var takes = one.GetParameters();
             for(var i = 0; i < args.Length; i++)
                 if(args[i] is Pointer || args[i] is Array && takes[i].ParameterType.FullName == "GrabbySlappy.Holds+Slots")

@@ -199,6 +199,7 @@
   ShaftPath
   ShaftRoute
   ShaftsDrawn
+  ShaftWear
   Skeletons
   SkinCloud
   SkinKeeper
@@ -567,6 +568,7 @@
   ShaftAfter
   ShaftGrip
   ShaftNotes
+  Shafts
   ShaftTips
   SharedClimax
   Shatter
@@ -715,9 +717,6 @@
   PairEmotes.cs
   PairMove.cs
   PartialUndress.cs
-  PenisPat.cs
-  PenisSoft.cs
-  PenisSoftEve.cs
   Phone.cs
   PhoneBack.cs
   PhoneCarry.cs
@@ -766,7 +765,6 @@
   SlapBack.cs
   SlapSwing.cs
   SocialSigns.cs
-  SoftLog.cs
   SoloClimax.cs
   StrokeFollow.cs
   SurfaceHands.cs
@@ -930,6 +928,7 @@ plain data, what is known of a skeleton, a body or a skin (docs/refactor/archite
   RpHandForm
   ShaftAfter.Change
   SkinCloud
+  SkinLibrary.ShaftFit
   TailFit
 plain data, handed from one to another:
   ActorLook
@@ -968,4 +967,5 @@ plain data, handed from one to another:
   WantedLeash
 plain data, kept by the one class it stands in, which nobody else sees:
   Carrying.CarryOne
+  Shafts.SoftState
   StandIns.StandIn

@@ -81,10 +81,7 @@ public sealed partial class Plugin {
                 // so a soft, shorter one's tip is still where its skin ends)
                 var past = dpsBender.TipPast(actor, chain == chains[0] ? 0 : 1);
                 if(past <= 0f) past = 0.12f;
-                // (its length hard - as drawn, Customize+ and all: a soft one's shortened, so taken back out of that)
-                var restLength = length;
-                if(softStates.TryGetValue(actor, out var softNow) && softNow.Soft * (1f - softNow.InBlend) >= 0.002f)
-                    restLength = length / (1f - (1f - SoftLength) * SmoothStep(Math.Clamp(softNow.Soft * (1f - softNow.InBlend), 0f, 1f)));
+                var restLength = shafts.RestLength(actor, length);
                 at = end + dir * past * restLength;
                 return float.IsFinite(at.X + at.Y + at.Z);
             }
@@ -175,7 +172,7 @@ public sealed partial class Plugin {
 
     /// <summary>Every frame (UI): the heart while you stroke yourself (or it's going) - and, asked for, a marker at the tip.</summary>
     private void UpdateClimax() {
-        SoftNearbyUpdate();
+        shafts.SoftNearbyUpdate(standIns);
         shaftTips.UpdateTipFixes();
         floorDebug.Draw();
         DrawBodyView();
@@ -265,7 +262,7 @@ public sealed partial class Plugin {
         climaxStartCount++;
         climaxStartInside = inside;
         if(SelfActor() is { } aimer && !inside) cumAim.CumAimStarted(aimer.Address, climaxStartCount);
-        if(SelfActor() is { } self) { PenisCame(self.Address); if(inside) { openHoles.CameIn(self.Address); drips.MarkGposeFilled(self.Address); } }
+        if(SelfActor() is { } self) { shafts.PenisCame(self.Address); if(inside) { openHoles.CameIn(self.Address); drips.MarkGposeFilled(self.Address); } }
         if(!inside && !caged) strings.TipDripAfter(0, clock.Elapsed.TotalSeconds + ClimaxLength);   // (after: the tip drips stringy, 30 to 60 seconds)
         climaxAt = clock.Elapsed.TotalSeconds;
         climaxPulseNext = 0;
@@ -304,7 +301,7 @@ public sealed partial class Plugin {
         if(inside) drips.MarkGposeFilled(actor);   // (GPose: the actor it's in - full, to push out)
         if(inside) openHoles.CameIn(actor);   // (whoever's it's in: it stays open a while after - HoleOpen.cs)
         else if(cages.CageSquirtMode(actor) == 0) strings.TipDripAfter(actor, clock.Elapsed.TotalSeconds + ClimaxLength);   // (not inside: their tip drips after, as yours does)
-        PenisCame(actor);   // (and theirs goes soft after - PenisSoft.cs)
+        shafts.PenisCame(actor);   // (and theirs goes soft after - PenisSoft.cs)
         RequestSkin(actor);
         foreach(var target in shots.ShotTargets()) if(target != 0) RequestSkin(target);
         otherClimaxAsked.Enqueue((actor, inside));
@@ -447,7 +444,7 @@ public sealed partial class Plugin {
                     break;
                 }
                 // (the balls: drawn in as the load leaves them)
-                ScaleBalls(body, pose, 1f - 0.1f * MathF.Min(balls, 1.2f));
+                Shafts.ScaleBalls(body, pose, 1f - 0.1f * MathF.Min(balls, 1.2f));
             }
         }
     }

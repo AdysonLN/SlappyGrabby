@@ -132,7 +132,7 @@ public sealed partial class Plugin {
         text.Append(FaceMoodState(own));
         text.Append(dpsSpeeds.State(own));
         FluidLooks.State(text, own);
-        PenisSoftState(text, own);
+        shafts.PenisSoftState(text, own);
         var json = text.Append(LipsState(own)).Append('}').ToString();
         // (your own, mirrored: built again only when something's changed - what's going on it (how soft, how full) is kept)
         if(mirror && actorSettings.KeepMirror(actor, json)) return true;
@@ -150,7 +150,7 @@ public sealed partial class Plugin {
             ReceiveFaceMood(style, d);
             DpsSpeeds.Receive(style, d);
             FluidLooks.Receive(style, d);
-            ReceivePenisSoft(style, d);
+            Shafts.ReceivePenisSoft(style, d);
             ReceiveLips(style, d);
             // (yours, not settings: not theirs)
             style.Body.BellyFill = 0f;

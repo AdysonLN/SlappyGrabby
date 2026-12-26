@@ -131,6 +131,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     internal readonly MeasuredSpots measuredSpots;
     private readonly PenisModes penisModes;
     private readonly PatHands patHands;
+    private readonly Shafts shafts;
     private readonly ShaftTips shaftTips;
     private readonly ShaftTipPick shaftTipPick;
     internal readonly MeasuredTips measuredTips;
@@ -321,8 +322,9 @@ public sealed partial class Plugin : IDalamudPlugin {
         props = MakeProps();
         propFaces = new PropFaces(() => props.Scene, () => props.Count > 0, RpFaceElsewhere, new(StartAfterPhone, RememberAfterPhone, PosedByOthers, TurnEyesTo, EyesOnLensAgain), RpThroatOthers);
         ownToys = new OwnToys(() => config, Save, from => toyPosing!.ToyFrom(from));   // (before the jiggles: they tell it)
+        var shaftWear = new ShaftWear();
         jiggles = new Jiggles(whose, new Reactions(whose, JiggleRandom), plaps, voices, tally, mouthSounds,
-            new(ownToys.ToyDepthNote, ownToys.ToyStrokeNote, ownToys.ToyHitNote), actor => toyPosing!.IsStandIn(actor), who => WornParts(who).BulgeBone, CarryLooseWithin);
+            new(ownToys.ToyDepthNote, ownToys.ToyStrokeNote, ownToys.ToyHitNote), actor => toyPosing!.IsStandIn(actor), who => shaftWear.Of(who).BulgeBone, CarryLooseWithin);
         bellies = new Bellies(jiggles.JiggleFill);
         propEffects = MakePropEffects();
         holeSpots = MakeHoleSpots();
@@ -337,13 +339,16 @@ public sealed partial class Plugin : IDalamudPlugin {
         dpsBender = MakeDpsBender();
         testToy = MakeTestToy();
         patHands = new PatHands(testToy, penisModes, cages, BodyFrameNow);
+        shafts = new Shafts(mainConfig, actorSettings, scene, holds, penisModes, testToy, openHoles, voices, shaftWear, perf, remotes.Values,
+            new(RemoteFor, OralLicked, BodyFrameNow, () => GposePuppetOn,
+                () => !renderOrder.CustomizeBeforeUs && frameLists?.Bones.Rests("soft spacing off") == false, () => toyRuns));
         dpsRates = new DpsRates(scene, actorSettings, testToy, remotes, dpsPeople, LocalOne, HandStrokeOf);
         jiggleSync = new JiggleSync(bellies, dpsRates.OralMine);
         placedHands = new PlacedHands(this);
-        handPoser = new HandPoser(this, holds, holdPoses, arms, skinNow, scene, crouching, stances, dpsSounds, openHoles, measuredSpots, holeSpots, testToy, null);
-        ghostPoser = new HandPoser(this, holds, holdPoses, arms, ghostSkin, scene, crouching, stances, dpsSounds, openHoles, measuredSpots, holeSpots, testToy, new MeasuredGlance());
+        handPoser = new HandPoser(this, holds, holdPoses, arms, skinNow, scene, crouching, stances, dpsSounds, openHoles, measuredSpots, holeSpots, testToy, shafts, null);
+        ghostPoser = new HandPoser(this, holds, holdPoses, arms, ghostSkin, scene, crouching, stances, dpsSounds, openHoles, measuredSpots, holeSpots, testToy, shafts, new MeasuredGlance());
         spotShifts = new SpotShifts(() => config.MeasuredSpots, holeSpots, measuredSpots);
-        lineUps = new LineUps(scene, dpsSpeeds, spotShifts, dps, HardAtOnce, animByOther, Who);
+        lineUps = new LineUps(scene, dpsSpeeds, spotShifts, dps, shafts, animByOther, Who);
         animationSync = new AnimationSync(mainConfig, syncPeers, remotes, new() {
             Uid = () => syncUid, Authorized = TryGetAuthorizedOwner, NameOf = NameOf, AutoPref = AutoPrefForUid, MakeAutoPref = AutoPrefMakeForUid,
             Fighting = () => FightActive, PhoneUp = () => phoneUp, Ask = consents.ConsentPrompt, Save = Save
@@ -384,7 +389,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             StartAfterHands = StartAfterHands, RememberAfterHands = RememberAfterHands, RpClock = () => RpClock,
             Fingered = Fingered, PenisModeOf = penisModes.PenisModeOf, PenisZone = PenisZone,
             Tip = who => PenisTipWorld(who, true, out var tip, out _, skinTip: true) ? tip : null,
-            BallBones = side => BallBoneNames[side], NipplePoint = leashPoints.NipplePoint,
+            BallBones = BallBonesFor, NipplePoint = leashPoints.NipplePoint,
             SoloT = SoloT, SoloStrokeSpeed = SoloStrokeSpeed, RemoteRuns = () => toyRuns,
             RemoteShake = uid => remoteToySides.TryGetValue(uid, out var their) ? their.Shake : 1f,
         });
@@ -438,12 +443,12 @@ public sealed partial class Plugin : IDalamudPlugin {
         windows.AddWindow(holdHandsWindow);
         dpsWindow = new DpsWindow(this);
         windows.AddWindow(dpsWindow);
-        dpsCommands = new DpsCommands(actorSettings, dps, posedDps, lineUps, dpsRecording, openMouths, openHoles, toybox, consents,
-            dpsWindow, remotes, remoteToySides, dpsLiveAsks, () => NoFollowHere, Save, new(SoftLogStart,
+        dpsCommands = new DpsCommands(actorSettings, dps, posedDps, lineUps, dpsRecording, openMouths, openHoles, shafts, toybox, consents,
+            dpsWindow, remotes, remoteToySides, dpsLiveAsks, () => NoFollowHere, Save, new(
                 () => { if(grabTitsOf != 0) StopGrabTits("stopped."); }, () => { if(remoteSession != null) RemoteStop("stopped."); }));
-        dpsFrame = new DpsFrame(scene, actorSettings, dps, posedDps, consents, dpsPick, dpsBender, openMouths, dpsRecording,
+        dpsFrame = new DpsFrame(scene, actorSettings, dps, posedDps, consents, dpsPick, dpsBender, openMouths, dpsRecording, shafts,
             remotes, dpsPeople, dpsBody, () => NoFollowHere, new(TitsLeadsFind, links => dpsBeforeGpose = links, DpsWindowFollow,
-                SoftLogTick, () => { if(dpsLiveAsks.Count > 0) UpdateDpsLiveAsks(); }, () => HoleActor));
+                () => { if(dpsLiveAsks.Count > 0) UpdateDpsLiveAsks(); }, () => HoleActor));
         remoteToyWindow = new RemoteToyWindow(this);
         windows.AddWindow(remoteToyWindow);
         timelineWindow = new TimelineWindow(this);
@@ -581,7 +586,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         int players = 0, pairs = 0, pairHands = 0;
         foreach(var obj in Objects) if(obj.ObjectKind == Dalamud.Game.ClientState.Objects.Enums.ObjectKind.Pc) players++;
         foreach(var remote in remotes.Values) { if(remote.Owner == 0) continue; pairs++; if(remote.Hands[0] != null || remote.Hands[1] != null) pairHands++; }
-        return new(players, pairs, pairHands, softStates.Count, scene.Stances.Count, kissWeight.Count, scene.Dps.Count, scene.Strokes.Count,
+        return new(players, pairs, pairHands, shafts.Tracked, scene.Stances.Count, kissWeight.Count, scene.Dps.Count, scene.Strokes.Count,
             carrying.CarryCount, scene.Carries.Count, SkinCount, Followed.Count, jets.MeasuredCount, keptFluid.Groups,
             part ? props.All.Count(i => !i.Going) : 0, part ? toybox.Now.Length : 0, part && Client.IsGPosing ? dpsActors.DpsPoseActors().Count : null);
     }

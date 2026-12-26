@@ -13,10 +13,10 @@ namespace GrabbySlappy;
 /// <summary>You put where the two meet, before a DPS: what's asked of SimpleHeels, both held still meanwhile, and your nudge on top. And
 /// everyone in a DPS started over together. Settings are handed in, none kept.</summary>
 /// <param name="dps">Yours, going (Dps.cs).</param>
-/// <param name="hardAtOnce">The shaft put in shape for lining up.</param>
+/// <param name="shafts">The shaft put in shape for lining up.</param>
 /// <param name="by">What of somebody's animation is the other plugin's.</param>
 /// <param name="who">Somebody, for the chat and the log.</param>
-internal sealed class LineUps(Scene scene, DpsSpeeds speeds, SpotShifts shifts, DpsSession dps, Action<nint> hardAtOnce, Func<nint, AnimBy> by, Func<nint, Someone> who) {
+internal sealed class LineUps(Scene scene, DpsSpeeds speeds, SpotShifts shifts, DpsSession dps, Shafts shafts, Func<nint, AnimBy> by, Func<nint, Someone> who) {
     private sealed class Job {
         public nint Partner;
         public string Ident = string.Empty;
@@ -220,7 +220,7 @@ internal sealed class LineUps(Scene scene, DpsSpeeds speeds, SpotShifts shifts, 
         // (what would bend the shaft or the spot meanwhile: off - the DPS that'd be ended anyway)
         dps.MakeWay(partner, which, bottom);
         // (yours going in: hard at once - it's lined up by its hard shape)
-        if(!bottom && me != 0) hardAtOnce(You is var you and not 0 ? you : me);
+        if(!bottom && me != 0) shafts.HardAtOnce(You is var you and not 0 ? you : me);
         running = new Job { Partner = partner, Ident = ident, Which = which, Bottom = bottom, Started = clock.Elapsed.TotalSeconds, ReadyFrame = renderFrame + SettleFrames };
         Say($"[Slappy & Grabby] lining you up with {who(partner).Name}...");
     }

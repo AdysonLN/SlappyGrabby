@@ -191,14 +191,14 @@ public sealed partial class Plugin {
         else if(penisModes.PenisModeOf(SelfActor()!.Address) == PenisFlaccid) Chat.Print("[Slappy & Grabby] that one's a flaccid model - it only works on an erect one");
         else if(!float.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var hard) || !float.IsFinite(hard))
             Chat.Print("[Slappy & Grabby] /slappy penis 0-100 (0 soft, 100 hard)");
-        else { hard = Math.Clamp(hard, 0f, 100f); PenisSetHard(hard / 100f); Chat.Print($"[Slappy & Grabby] penis {hard:0}% hard"); }
+        else { hard = Math.Clamp(hard, 0f, 100f); shafts.PenisSetHard(hard / 100f); Chat.Print($"[Slappy & Grabby] penis {hard:0}% hard"); }
     }
 
     private void FirmCommand(string arg) {
         if(!penisModes.MeHasPenis) Chat.Print("[Slappy & Grabby] no penis on");
         else if(penisModes.PenisModeOf(SelfActor()!.Address) == PenisFlaccid) Chat.Print("[Slappy & Grabby] that one's a flaccid model - it only works on an erect one");
-        else if(arg.Equals("soft", StringComparison.OrdinalIgnoreCase)) { PenisGoSoft(); Chat.Print("[Slappy & Grabby] soft - touching it (or /slappy hard) firms it up"); }
-        else { PenisGoHard(); Chat.Print("[Slappy & Grabby] hard"); }
+        else if(arg.Equals("soft", StringComparison.OrdinalIgnoreCase)) { shafts.PenisGoSoft(); Chat.Print("[Slappy & Grabby] soft - touching it (or /slappy hard) firms it up"); }
+        else { shafts.PenisGoHard(); Chat.Print("[Slappy & Grabby] hard"); }
     }
 
     private void SquirtCommand(string arg) {
