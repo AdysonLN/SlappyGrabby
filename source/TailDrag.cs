@@ -84,11 +84,7 @@ public sealed partial class Plugin {
                 if(hands[side] is { Releasing: false }) continue;
                 anyFree = true;
                 if(!TailDragReaches(self.Address, side, shown, along, out var at)) continue;
-                hold = new HandHold {
-                    Side = side, Actor = shown, Zone = TailZone,
-                    Part = { SurfaceWorld = at, HasTarget = true, Size = 1, OutwardWorld = Vector3.UnitZ, UpWorld = Vector3.UnitY },
-                    Weight = hands[side]?.Weight ?? 0,
-                };
+                hold = HandHold.ForTail(side, shown, TailZone, at, hands[side]?.Weight ?? 0);
                 if(TargetFor(shown, TailZone, out var t)) {
                     hold.Part.OutwardWorld = Vector3.Normalize(Vector3.Transform(t.Outward, t.RootRotation));
                     hold.Part.UpWorld = Vector3.Normalize(Vector3.Transform(t.BodyUp, t.RootRotation));

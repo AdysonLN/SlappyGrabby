@@ -304,11 +304,7 @@ public sealed partial class Plugin {
                         continue;
                     }
                     if(set[side] is { } before && !before.Releasing) before.LetGo(HandRelease.Replaced);
-                    var hold = new HandHold {
-                        Side = side, Actor = from, Zone = PenisZone,
-                        Part = { SurfaceWorld = centre, OutwardWorld = outward, HasTarget = true, UpWorld = up, Size = size },
-                        Weight = 0, Finger = finger, Grip = { FingerHole = pussy, FingerWhich = anal ? 1 : 0 },
-                    };
+                    var hold = HandHold.ForDps(side, from, PenisZone, new(centre, outward, up, size), finger, pussy, anal);
                     StartGrip(hold, centre);
                     holds.TakeDps(set, key, from, hold);
                     // (the second hand on a shaft the first already strokes: a little behind it)

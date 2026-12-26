@@ -151,10 +151,7 @@ public sealed partial class Plugin {
         // here: the hand toward them takes theirs (their hand toward you - side by side, facing the same way)
         var mySide = SideToward(self.Position, self.Rotation, theirAt);
         if(hands[mySide] is { Releasing: false } busy && busy.Actor != holdHandsWith) return;
-        var hold = new HandHold {
-            Side = mySide, Actor = holdHandsWith, Zone = ZoneDef.HandZone(1 - mySide),
-            Part = { HasTarget = true, Size = 1, SurfaceWorld = theirAt + Vector3.UnitY, OutwardWorld = Vector3.UnitZ, UpWorld = Vector3.UnitY },
-        };
+        var hold = HandHold.TakeHand(mySide, holdHandsWith, theirAt);
         hands.Take(mySide, hold);
         StartGrip(hold, hold.Part.SurfaceWorld);
         Log.Trace("hold hands", "holding hands");

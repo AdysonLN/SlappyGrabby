@@ -117,14 +117,10 @@ public sealed partial class Plugin {
             }
             var v = cloud.Vertices[vertex];
             var at = theirAt + Vector3.Transform(v.Rest * theirScale, theirTurn);
-            var hold = new HandHold {
-                Side = side, Actor = partner, Zone = ZoneDef.SkinZone,
-                Part = {
-                    SurfaceWorld = at, OutwardWorld = SafeNormal(Vector3.Transform(v.RestNormal, theirTurn), SafeNormal(at - myAt, Vector3.UnitZ)),
-                    HasTarget = true, UpWorld = Vector3.Normalize(Vector3.Transform(Vector3.UnitY, theirTurn)), Size = theirScale.Y,
-                },
-                Weight = 0, Spot = { ClickedVertex = vertex, ClickedCloud = cloud }, DpsRest = true,
-            };
+            var hold = HandHold.OnSkin(side, partner,
+                new(at, SafeNormal(Vector3.Transform(v.RestNormal, theirTurn), SafeNormal(at - myAt, Vector3.UnitZ)),
+                    Vector3.Normalize(Vector3.Transform(Vector3.UnitY, theirTurn)), theirScale.Y),
+                cloud, vertex, dpsRest: true);
             StartGrip(hold, at);
             holds.Rest(hands, side, hold);
             if(LoggingOn) Log.Trace("dps rest", $"the {new OurText(SideName[side])} hand rests on {Who(partner)} (skin point {vertex})");

@@ -74,10 +74,7 @@ public sealed partial class Plugin {
             var from = (GameObjectStruct*)giver;
             var to = (GameObjectStruct*)receiver;
             var side = SideToward(from->Position, from->Rotation, to->Position);
-            var hold = new HandHold {
-                Side = side, Actor = receiver, Zone = ZoneDef.HandZone(1 - side),
-                Part = { HasTarget = true, Size = 1, SurfaceWorld = (Vector3)to->Position + Vector3.UnitY, OutwardWorld = Vector3.UnitZ, UpWorld = Vector3.UnitY },
-            };
+            var hold = HandHold.TakeHand(side, receiver, (Vector3)to->Position);
             set.Take(side, hold);
             StartGrip(hold, hold.Part.SurfaceWorld);
         }

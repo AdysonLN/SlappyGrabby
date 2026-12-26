@@ -221,11 +221,8 @@ internal sealed partial class Holds {
             if(!partners.TryGetValue(who, out var set)) partners[who] = set = new();
             var held = set[side];
             if(held == null || held.Releasing || held.Actor != owner || held.Zone != ZoneDef.HandZone(by.Side)) {
-                set.Take(side, new HandHold {
-                    Side = side, Actor = owner, Zone = ZoneDef.HandZone(by.Side), Partner = true,
-                    Weight = held != null && held.Actor == owner ? held.Weight : joined ? busy!.Weight : 0,
-                    Part = { HasTarget = true, Size = 1, SurfaceWorld = by.Arm.IntendedPalm, OutwardWorld = Vector3.UnitZ, UpWorld = Vector3.UnitY },
-                });
+                set.Take(side, HandHold.MeetHand(side, owner, by,
+                    held != null && held.Actor == owner ? held.Weight : joined ? busy!.Weight : 0));
             }
         }
         foreach(var (who, set) in partners)

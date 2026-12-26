@@ -145,10 +145,7 @@ internal sealed partial class Holds {
             if(!Presence.Has(p.Actor)) { parkedHands[s] = null; continue; }
             if(hands[s] is { Releasing: false } now && ZoneDef.All[now.Zone].Kind == ZoneKind.Hand) { parkedHands[s] = null; continue; }   // (holding a hand again anyway)
             if(hands[s] != null) continue;   // (still busy - or letting go)
-            var hold = new HandHold {
-                Side = s, Actor = p.Actor, Zone = p.Zone,
-                Part = { HasTarget = true, Size = p.Part.Size, SurfaceWorld = p.Part.SurfaceWorld, OutwardWorld = p.Part.OutwardWorld, UpWorld = p.Part.UpWorld },
-            };
+            var hold = HandHold.RetakeHand(s, p.Actor, p.Zone, p);
             hands.Take(s, hold);
             startGrip(hold);
             parkedHands[s] = null;
@@ -356,6 +353,14 @@ internal struct GhostRun {
 /// <summary>Where the hand holds the part and how it was pulled before the hand went away.</summary>
 internal struct HeldPart {
     public HeldPart() { }
+    internal HeldPart(Vector3 at) : this(at, Vector3.UnitZ, Vector3.UnitY, 1f) { }
+    internal HeldPart(Vector3 at, Vector3 outward, Vector3 up, float size) : this() {
+        SurfaceWorld = at;
+        OutwardWorld = outward;
+        UpWorld = up;
+        Size = size;
+        HasTarget = true;
+    }
 
     internal Vector3 SurfaceWorld, OutwardWorld, UpWorld;   // the part's spot, facing and its body's up
     internal float Size = 1f;
@@ -365,6 +370,70 @@ internal struct HeldPart {
 }
 
 internal sealed class HandHold {
+    private HandHold() { }
+
+    internal static HandHold TakeHand(int side, nint actor, Vector3 theirAt, int? zone = null) => new() {
+        Side = side, Actor = actor, Zone = zone ?? ZoneDef.HandZone(1 - side),
+        Part = new(theirAt + Vector3.UnitY),
+    };
+
+    // (parked or changing sides: the same spot, without the pull of the old hold)
+    internal static HandHold RetakeHand(int side, nint actor, int zone, HandHold was, float weight = 0, bool leash = false) => new() {
+        Side = side, Actor = actor, Zone = zone, Weight = weight, Leash = leash,
+        Part = new(was.Part.SurfaceWorld, was.Part.OutwardWorld, was.Part.UpWorld, was.Part.Size),
+    };
+
+    internal static HandHold MeetHand(int side, nint owner, HandHold by, float weight) => new() {
+        Side = side, Actor = owner, Zone = ZoneDef.HandZone(by.Side), Partner = true,
+        Part = new(by.Arm.IntendedPalm), Weight = weight,
+    };
+
+    internal static HandHold OnSkin(int side, nint actor, HeldPart part, SkinCloud cloud, int vertex, bool dpsRest) => new() {
+        Side = side, Actor = actor, Zone = ZoneDef.SkinZone, Part = part,
+        Spot = { ClickedVertex = vertex, ClickedCloud = cloud }, DpsRest = dpsRest,
+    };
+
+    internal static HandHold ForDps(int side, nint actor, int zone, HeldPart part, bool finger, DpsHole? hole, bool anal) => new() {
+        Side = side, Actor = actor, Zone = zone, Part = part,
+        Finger = finger, Grip = { FingerHole = hole, FingerWhich = anal ? 1 : 0 },
+    };
+
+    internal static HandHold ForTitjob(int side, nint actor, int zone, HeldPart part, float weight) => new() {
+        Side = side, Actor = actor, Zone = zone, Part = part, Weight = weight,
+        Titjob = true, Spot = { OwnBody = true },
+    };
+
+    internal static HandHold ForTail(int side, nint actor, int zone, Vector3 at, float weight) => new() {
+        Side = side, Actor = actor, Zone = zone, Part = new(at), Weight = weight,
+    };
+
+    internal static HandHold Planned(int side, in Target target, float weight, HandHold? continuing) {
+        var hold = continuing ?? new HandHold { Side = side, Actor = target.Actor, Zone = target.Zone };
+        hold.AimAt(target, weight);
+        return hold;
+    }
+
+    internal static HandHold ForTest(int side, nint actor, int zone, in Target target, float weight) {
+        var hold = new HandHold { Side = side, Actor = actor, Zone = zone, Test = true };
+        hold.AimAt(target, weight);
+        return hold;
+    }
+
+    internal static HandHold FromPair(int side, nint actor, int zone, in Target target, HandHold? before, ToldArm? arm) {
+        var hold = new HandHold { Side = side, Actor = actor, Zone = zone, Arm = { Told = arm } };
+        hold.AimAt(target, before != null && before.Actor == actor ? before.Weight : 0);
+        return hold;
+    }
+
+    private void AimAt(in Target target, float weight) {
+        Part.SurfaceWorld = target.Centre;
+        Part.OutwardWorld = Vector3.Normalize(Vector3.Transform(target.Outward, target.RootRotation));
+        Part.UpWorld = Vector3.Normalize(Vector3.Transform(target.BodyUp, target.RootRotation));
+        Part.HasTarget = true;
+        Weight = weight;
+        Part.Size = target.Size;
+    }
+
     /// <summary>The same hold, as its own (GPose: taken onto the actors there - the one going is left as it is).</summary>
     public HandHold Copy() {
         var copy = (HandHold)MemberwiseClone();
@@ -528,13 +597,7 @@ public sealed partial class Plugin {
 
     private HandHold NewPlannedHold(Target target, int side, float along, int clicked, bool mirrored, float weight, bool preview,
         HandHold? continuing = null, SurfaceHit clickedHit = default) {
-        var hold = continuing ?? new HandHold { Side = side, Actor = target.Actor, Zone = target.Zone };
-        hold.Part.SurfaceWorld = target.Centre;
-        hold.Part.OutwardWorld = Vector3.Normalize(Vector3.Transform(target.Outward, target.RootRotation));
-        hold.Part.UpWorld = Vector3.Normalize(Vector3.Transform(target.BodyUp, target.RootRotation));
-        hold.Part.HasTarget = true;
-        hold.Weight = weight;
-        hold.Part.Size = target.Size;
+        var hold = HandHold.Planned(side, target, weight, continuing);
         StartGrip(hold, target.Centre, preview, target.Lock);
         if(!float.IsNaN(along)) {
             hold.Grip.GripT = along;
@@ -938,14 +1001,7 @@ public sealed partial class Plugin {
         // a left cheek / breast: always the left hand, a right one the right hand (the choice only counts for the penis)
         var sideOfPart = SideOf(zone);
         if(sideOfPart >= 0) side = sideOfPart;
-        hands.Take(side, new HandHold {
-            Side = side, Actor = self.Address, Zone = zone,
-            Part = {
-                SurfaceWorld = t.Centre, OutwardWorld = Vector3.Normalize(Vector3.Transform(t.Outward, t.RootRotation)), HasTarget = true,
-                UpWorld = Vector3.Normalize(Vector3.Transform(t.BodyUp, t.RootRotation)), Size = t.Size,
-            },
-            Test = true, Weight = hands[side]?.Weight ?? 0,
-        });
+        hands.Take(side, HandHold.ForTest(side, self.Address, zone, t, hands[side]?.Weight ?? 0));
         StartGrip(hands[side]!, t.Centre);
         var spring = SpringFor(BodyFor(t.Actor), zone);
         spring.Held = true;
