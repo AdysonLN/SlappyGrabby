@@ -116,17 +116,13 @@ internal static class Program {
     private const float Dt = 1 / 60f;
 
     /// <summary>What's asked of a lean in a frame.</summary>
-    private sealed record Ask(Vector3 Spot, Vector3 Facing, float W = 1, Vector2 Tilt = default, float Amount = 1, bool Legs = true, bool Lick = false, Vector3? LegsAt = null, bool Paced = false,
+    private sealed record Ask(Vector3 At, Vector3 Facing, float W = 1, Vector2 Tilt = default, float Amount = 1, bool Legs = true, bool Lick = false, Vector3? LegsAt = null, bool Paced = false,
         Vector3 Stroke = default, Vector3 Nod = default, float Sway = 0, bool Fresh = false);
 
-    private static readonly string[] Before = ["kissLegsLick", "kissLegsAt", "kissLegsPaced", "kissBobStroke", "kissLickNod", "kissLickSway", "kissLickFresh"];
-
     private static bool Lean(nint who, Ask a) {
-        if(Headless.Dll.GetType("GrabbySlappy.Leaning") is { } now)
-            return (bool)now.GetMethod("To", Headless.Any)!.Invoke(h.Get("leaning"), [who, Headless.New("Lean", [.. typeof(Ask).GetProperties().Where(p => p.Name != "EqualityContract").Select(p => (p.Name, p.GetValue(a)))])])!;
-        foreach(var (field, value) in Before.Zip(new object?[] { a.Lick, a.LegsAt, a.Paced, a.Stroke, a.Nod, a.Sway, a.Fresh })) h[field] = value;
-        try { return (bool)h.Call("KissLean", who, a.Spot, a.Facing, a.W, a.Tilt, a.Amount, a.Legs)!; }
-        finally { foreach(var (field, value) in Before.Zip(new object?[] { false, null, false, Vector3.Zero, Vector3.Zero, 0f, false })) h[field] = value; }
+        h["leanAsked"] = Headless.New("Lean", [.. typeof(Ask).GetProperties().Where(p => p.Name != "EqualityContract").Select(p => (p.Name, p.GetValue(a)))]);
+        try { return (bool)h.Call("KissLean", who, a.At, a.Facing, a.W, a.Tilt, a.Amount, a.Legs)!; }
+        finally { h["leanAsked"] = Headless.New("Lean"); }
     }
 
     private static Vector3? Mouth(nint who) {

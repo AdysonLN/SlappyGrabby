@@ -270,6 +270,7 @@
   IdleExpressions
   IdleLids
   IdlePose
+  Lean
   LineUps
   McdfLook
   McdfReader

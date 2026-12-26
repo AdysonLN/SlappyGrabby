@@ -45,9 +45,8 @@ public sealed partial class Plugin {
     private readonly Dictionary<nint, KissStance> kissStances = new();
     private readonly Dictionary<nint, (Vector3 At, int Frame, int Moved)> kissMoves = ByAddress.Map<(Vector3 At, int Frame, int Moved)>();   // (where each one stood last frame - and when they last moved)
 
-    private bool kissLegsTiptoe;               // (the legs asked for next may go up on tiptoes: the shorter of two, mouth to mouth)
-    private bool kissLegsLick;                 // (the lean asked for next is a lick: the knees spread and slide in, the neck bends back - KissLean)
-    private Vector3? kissLegsAt;               // (...and where its legs go by, world: the lips' spot on her - the head's nod moves them, not the legs)
+
+    private Lean leanAsked;   // (what's wanted of the lean asked for next: a lick, a bob, up on tiptoes)
 
     internal static unsafe Vector2 KissFlat(hkaPose* pose, float unit, int index) { var at = RestTransform(pose, index).At; return new Vector2(at.Z, at.Y) / unit; }
 
@@ -73,7 +72,7 @@ public sealed partial class Plugin {
             // (a mouth's own DPS - a bob knelt to, a lick - is never walked off: moved about while it's going (put right
             // where they kneel), the knees eased out and the lean snapped back once they were gone. Too far off: the DPS
             // lets go of it itself)
-            var oralHere = kissLegsPaced || (oralLegs.TryGetValue(actor, out var oralNow) && oralNow.Frame >= renderFrame - 2);
+            var oralHere = leanAsked.Paced || (oralLegs.TryGetValue(actor, out var oralNow) && oralNow.Frame >= renderFrame - 2);
             // (down by hand - the crouch key held as they move (let go of, they're up at once: Crouch.cs): kept down as
             // they go, the wheel taking them up and down)
             var crouchedHere = these != null && crouching.Level(actor) > 0.001f;
@@ -84,7 +83,7 @@ public sealed partial class Plugin {
         }
         // (GPose, Crouch to reach off: no legs for it - anyone down gets back up; down by hand, the crouch key: left be)
         // (...nor a mouth's own DPS - a bob knelt to, a lick: its legs are the DPS's, there as anywhere)
-        if(GposeNoCrouch && crouching.Level(actor) <= 0.001f && !kissLegsPaced && !(oralLegs.TryGetValue(actor, out var oralHas) && oralHas.Frame >= renderFrame - 2)) {
+        if(GposeNoCrouch && crouching.Level(actor) <= 0.001f && !leanAsked.Paced && !(oralLegs.TryGetValue(actor, out var oralHas) && oralHas.Frame >= renderFrame - 2)) {
             if(stance == null) return kissing;
             kissing = false; stance.Held = false; stance.KissedFrame = -100;
         }
@@ -135,7 +134,7 @@ public sealed partial class Plugin {
             if(stance == null || !stance.To.Ok || stance.KissedFrame < renderFrame - 2 || Vector2.Distance(stance.To.Spot, target) > 0.06f) {
                 var faces = new Vector2(Vector3.Dot(facing, ahead), facing.Y);
                 faces = faces.LengthSquared() > 0.04f ? Vector2.Normalize(faces) : Vector2.Zero;
-                var found = SideSolve(b, target, faces, MathF.Min(target.X - 0.02f, 0.6f), armsWithin / unit, kissLegsTiptoe && armsWithin <= 0f, lick: kissLegsLick && armsWithin <= 0f);   // (the knees never slid further than 60 cm from where they stand - a lick's 70)
+                var found = SideSolve(b, target, faces, MathF.Min(target.X - 0.02f, 0.6f), armsWithin / unit, leanAsked.Tiptoe && armsWithin <= 0f, lick: leanAsked.Lick && armsWithin <= 0f);   // (the knees never slid further than 60 cm from where they stand - a lick's 70)
                 found.Yaw = yawTo;
                 if(!found.Ok || found.Miss > 0.25f) {
                     if(stance == null) return false;   // (out of reach, and no legs of theirs to keep as they are)
