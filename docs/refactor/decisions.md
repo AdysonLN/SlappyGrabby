@@ -1,6 +1,6 @@
 # Decisions
 
-What was decided in the refactor, why, what was turned down, and what follows for your code. State: 2026-12-26, `main` at 2a994e3. Start with [README.md](README.md).
+What was decided in the refactor, why, what was turned down, and what follows for your code. State: 2026-12-26, `main` at bbafef2. Start with [README.md](README.md).
 
 Everything here is on `main` unless it stands under a heading that says "planned".
 
@@ -332,6 +332,7 @@ How sure each fix is stands in `fixes.md`. This table is about the rule that was
 | A clip that can't be read is tried again after a while (bba1f67). It was left out for the session before | An error never switches something off for good (rule 6) | `ReadOnce` is gone: use `ReadAgain<T>` |
 | Our output moves to another device at once the first time, then after 3 s, longer each time, up to a minute (df4c52d) | With sound of the game's process on two devices, ours is always on one of them, so the other one always looks like the place to go | - |
 | The reverb rests once its tail has been below -90 dB for as long as anything takes through its delays (91f3515) | It was worked out for every sample as long as there was an output | What is heard stays the same to the sample, and `tests/Sound` holds it to that |
+| A glass's ice is settled on another thread, begun when it is first asked for, and hidden until that is done (bbafef2) | Settling is 360 steps at once and held the frame up. Where it lies and how it moves stays as it was. The price: ice switched on in a glass already in the hand comes a frame or more later. In one just taken that falls into the 0.22 s it grows in | A prop's ice is only there once `Settling` has completed. After unloading has begun it never is |
 | A photo is saved first and copied to the clipboard after (5f3c80c) | Both are read off the card while a frame is drawn, and none is drawn while we unload: the copy's wait would have held the file's up | The clipboard has it a little after the file |
 | The settings' writer writes `Surely` (31648b4) | A save begun between `background work stopped` and the row `settings store` would have been dropped, and nobody would have written it again | - |
 | Tracing goes to `Log.Trace(area, text)` as information, with logging on. `Log.Warning` is for what didn't work (e39aab4) | Real warnings were lost among tracing | Look for tracing at INF, not WRN |

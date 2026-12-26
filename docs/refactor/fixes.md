@@ -1,6 +1,6 @@
 # Fixes and improvements
 
-What the refactor fixed, improved, changed and removed, as of `main` at `2a994e3`: stages 0 and 1, the steps of stage 2, what was fixed since, and steps 3.1, 3.2, 3.3, the first half of 3.4, and 3.5. Start with [README.md](README.md). The full list of game checks still owed is in [testing.md](testing.md#9-not-checked-in-the-game-yet).
+What the refactor fixed, improved, changed and removed, as of `main` at `bbafef2`: stages 0 and 1, the steps of stage 2, what was fixed since, and steps 3.1, 3.2, 3.3, the first half of 3.4, and 3.5. Start with [README.md](README.md). The full list of game checks still owed is in [testing.md](testing.md#9-not-checked-in-the-game-yet).
 
 What Slappy (`e81d70f`) and upstream 0.1.1885 (`4787f92`) brought themselves is not listed here.
 
@@ -210,6 +210,7 @@ Also in this area:
 | One person's failing prop took everyone's props away, possibly every frame | One guard around all, and leaning hands weren't cleared | Only theirs are put away, for 5 s, doubling to 60 s. The leans go too | `f7bae56` | Reading |
 | All toys, or the toy remote, stayed off until a reload | One error set a flag for good | Each rests for 5 s, doubling to 60 s, for each person and toy. A failing wand reaction rests alone | `f7bae56`, `a722f2f` | Test: FilesAhead for the waiting. The use in the plugin: Reading |
 | An arm stuck straight out to the side for a frame when a prop was put aside by an error | It had been made ready for posing and wasn't put back | Put back as the game had it | `a722f2f` | Reading |
+| Taking a mug held a frame up for 11 to 14 ms, a highball for about 6 (`rp props: pose`). It was first put down to a cigarette's smoke and a glass, wrongly: the same part of the test also takes more props, two mugs among them | On a glass's first drawn frame its ice was settled there and then, 360 steps of falling about. A mug did it for six marshmallows that weren't switched on | Begun on another thread when ice is first asked for, not at all without. None is to be seen until it is done (`IceInGlass`) | `bbafef2` | The slow frames: seen in Game 5. Cause: Reading, and the settling timed outside the game: [performance.md, 2.3](performance.md#23-single-hitches-seen). Test: Ice. The fix not seen in the game |
 | A hitch the first time a second hand takes a cap, ring, lid or flame | The hold was worked out inside the frame | The hand waits for the worker, as the first hand does | `d48b9cc` | Reading |
 
 Game 2: cup, glass, rose, mug and cigarette were out, in hands and changing colour.
@@ -442,7 +443,6 @@ Kept on purpose, though it looks unused: the flip camera, the remote phone in ha
 | What | What is known |
 |---|---|
 | After props, a leash and an actor are put away, one entry stays in the list of loose models (`loose`, `RpWeapon.cs`) | On `c4f2c2b`, 2 of 2 runs, five seconds after. Gone on reload. Whether anything of it is to be seen wasn't looked at. By reading, an entry goes 0.3 s after the last call that wants it, so something still asks for it each frame; what, isn't known (planned, 3.4) |
-| `rp props: pose` takes 11 to 14 ms about twice in 12 s with a cigarette's smoke and a glass out | On `c4f2c2b`, every run; 11 and 12.6 ms once each on `b897906`. Cause not looked for |
 | A forearm dragged back on somebody else can jerk by 16 to 22 mm in one frame | On `c4f2c2b`, at about 27 fps, in some runs. Slappy's own build does it too (17.7 mm), so it is the arm's, not the refactor's. At 29 fps it didn't show in 6 runs |
 | `j_te_l` jumps 23 to 26 cm in one frame as the phone is taken out or put away | From the log, twice. By reading it is meant, and nothing was changed: [decisions.md, 2.3](decisions.md#23-phone-features). It stays here until somebody has seen in the game that arm and view cut in the same frame. If they don't, it is a bug |
 | The first look put on an actor holds a frame up for 121 to 214 ms | On `46ca094` 214 ms, 97 of it compiling, and 98 ms more 0.3 s later. It was first put down to the phone, wrongly: that build's step `phone` also ran the actors, the log names the actor's look given to Penumbra 2 ms before the step's end, and the phone came out only two minutes later. On `c4f2c2b` the step `actors kept` took 121 ms, 1 of it compiling, so compiling isn't all of it. Later looks were mostly under the 40 ms that are logged. The calls go to Penumbra and Glamourer (`UpdateActorLook`, `Actors.cs`); which one takes the time isn't measured. Next: time them apart |

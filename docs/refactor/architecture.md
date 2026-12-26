@@ -1,6 +1,6 @@
 # Architecture after the refactor (stages 0 to 2, 3.1, 3.2, 3.3, half of 3.4, and 3.5)
 
-This describes `main` at **2a994e3**. Where this text and the code differ, the code is right.
+This describes `main` at **bbafef2**. Where this text and the code differ, the code is right.
 
 Start with [README.md](README.md). Not repeated here: why ([decisions.md](decisions.md)), each fix ([fixes.md](fixes.md)), numbers ([performance.md](performance.md)), bringing a branch over and how to add things ([porting.md](porting.md)), the suites and game checks ([testing.md](testing.md)).
 
@@ -595,7 +595,7 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 
 ### The other suites that guard a rule
 
-All 37 are listed with what each guards in [testing.md, section 5](testing.md#5-the-suites-and-what-each-guards). Three points that are easy to miss:
+All 38 are listed with what each guards in [testing.md, section 5](testing.md#5-the-suites-and-what-each-guards). Three points that are easy to miss:
 
 - `Presence` checks by the source's text that `Pose`, `MinionPose` and `FacePose` ask before they read. `Root` isn't checked.
 - `Garbage` fails when a step is removed, until `-- write`. An added step fails only if it leaves something. Write then too, so that the number of steps is right.
@@ -672,6 +672,7 @@ Whole files, what was in `Plugin.cs`, and methods that are gone: [porting.md](po
 | `LessGarbage.cs`: `MakeRoom` | `ByAddress.cs` |
 | `RemoteHands.cs`: `identCache`, `myIdent*` | `PresenceIdents.cs` |
 | `RpProps.cs`: `RpUnpack` | `PackFolder.cs` |
+| `RpProps.cs`: when a glass's ice is made, settled and moved; `GlassIce.Pose` with a number of cubes to show | `IceInGlass`, one for each prop (`Ice`), without the game. `GlassIce.Pose` shows all of it, `GlassIce.Hide` none |
 | `LeadWalk.cs`: `cloneIndices`, `objectsToDelete`, `ForgetCloneIndex`, `DeleteObjectNow`, `ObjectGoneAfter` | `OwnCharacters` in `OwnObjects.cs` |
 | `LeadWalk.cs`: `MakeCharacter`, `CharacterIn`, `HideCharacter`, `DeleteCharacter`, `DeleteCloneIndex`, `ObjectGoing`, `DeleteQueuedObjects`, `ownCharacters`, `objectsGoing`, `MadeSlots` | `OwnObjects` in `OwnObjectsGame.cs`, `ownObjects` |
 | `TestClone.cs`: `testCloneIndex` | `testCopy`, an `Own`. `testClone` is its address |

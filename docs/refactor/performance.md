@@ -1,6 +1,6 @@
 # Performance: what was measured, how, and what wasn't
 
-Checked against `main` at adb698a, sound (2.6) at 205c700, the drawing's lines in 3.3 and 3.4 at 4578582 (by reading). In the game nothing after c4f2c2b was measured; offline the first uses (2.3), the support log (2.5) and sound (2.6).
+Checked against `main` at adb698a, sound (2.6) at 205c700, the drawing's lines in 3.3 and 3.4 at 4578582 (by reading). In the game nothing after c4f2c2b was measured; offline the first uses and a glass's ice (2.3), the support log (2.5) and sound (2.6).
 Start with [README.md](README.md).
 
 ## 0. Read this first
@@ -301,7 +301,8 @@ development build of that day (0.1.1824). Ours, ms a frame. The game's usual fra
 
 - Held hand cheaper than Slappy's; idle, props and phone mostly dearer, by up to .3 ms.
 - `rp props: pose` took 11.0 to 13.6 ms about twice in every run with smoke and a glass (frames of 27 to 29 ms). Slappy's report has no
-  such step and no such spike there. **Open**, cause not looked for.
+  such step and no such spike there. Neither the smoke nor that glass: the part goes on to take more props, and both frames are a mug
+  being taken. Changed since (bbafef2), see 2.3.
 - The other long frames were garbage collections, and the first save (2.3).
 - `/slappy perf test` ran through its seven parts by itself, with nobody at the mouse: ours .37 median.
 
@@ -340,6 +341,8 @@ since 3.2.**
 | First phone after a load | 63.2 ms frame, phone 24.2 ms | b897906, once | the same case, another build |
 | First look put on an actor | 214 ms, 97 of it compiling, then 98 ms .3 s later | 46ca094, once | **open**. Was listed here as the first phone, wrongly: that build's step `phone` also ran the actors ([fixes.md](fixes.md#seen-in-the-game)) |
 | First look put on an actor | 122 ms, 1 of it compiling | c4f2c2b, once | **open** |
+| A mug taken | step `rp props: pose` 11.0 to 13.6 ms | c4f2c2b, about twice in each of three runs | taken off the frame since (bbafef2), below. Not measured again in the game |
+| A highball taken | the same step, 6.1 to 6.3 ms | c4f2c2b | the same |
 | Step `hair start` | 49 ms, once | 46ca094 | open, cause not looked for |
 | First frame of our windows after a load | over 100 ms 17 times in two logs; 133 and 157 ms at two starts of the game | builds before a2ed58f | spread since (3.3). **A game's start hasn't been measured since** |
 | First hover | step `interaction` 45 to 54 ms | builds before 37b54c2 | taken off the frame since. Not measured again |
@@ -357,6 +360,19 @@ What the first uses compile, outside the game, on the built Debug dll (`tests/Fi
   camera is made in that frame, before and after the fix.
 - The warm-up has that much more to do. Before, it took 871 to 1,365 ms; after, not measured.
 - A first save made in GPose also copies the settings (`SettingsToSave`). The suite doesn't measure that.
+
+A glass's ice (`GlassIce`), outside the game, Debug, by a timer made for it that isn't in the repository:
+
+| | Time |
+|---|---|
+| Settling a mug's six marshmallows, once | 12.0 ms |
+| Settling a highball's four cubes, once | 6.5 ms |
+| Settling, over the glasses that have ice, median of 7 | 4.3 to 12.0 ms |
+| Ice that is shown, each frame and glass | .05 to .14 ms |
+
+- Since bbafef2 the settling is on another thread, and only for ice that is asked for. `tests/Ice` checks that it isn't done in the frame,
+  not the time.
+- The last row is still in the frame, as before.
 
 ### 2.4 Looking who is there
 
@@ -558,7 +574,7 @@ What a step may cost, as set for the refactor: median not over .05 ms worse than
 | The arm at 65 cm and over the rest of the body | 1.9 | 1.9 has neutral spots at 45 cm only |
 | Frame times of `main` now against c4f2c2b, e81d70f and 4787f92, same configuration, three runs | `perf test`, `crowd`, `gpose`, `props` | 2.1 mixes the refactor with upstream's changes, and nothing since c4f2c2b is in it |
 | How long unloading takes since 3.2 | reloads with things out, as in 2.2 | one wait of 5 s at most is new |
-| What `rp props: pose` does in its 11 to 14 ms | timers inside the step | open, 2.1 |
+| `rp props: pose` as a mug and a highball are taken | the scene of 2.1 again | since bbafef2 no frame should be over about 3 ms, 2.3 |
 | A crowd of 40 or more, with somebody held | `perf test crowd` | `Presence`, `FirstTouch`, `Skeletons` go by the number of people |
 | Holds that go through `PlaceArm` | by eye and by pose recording | never compared |
 | Told arms with the present motion code, between two clients | | 1.8 is older than that code |

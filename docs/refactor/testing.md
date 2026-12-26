@@ -1,6 +1,6 @@
 # Testing
 
-Describes `main` at `2a994e3`. Where this page and the code differ, the code is right.
+Describes `main` at `bbafef2`. Where this page and the code differ, the code is right.
 
 Start with [README.md](README.md). Timings and memory numbers: [performance.md](performance.md). What to do when a suite fails after a change: [porting.md, section 7](porting.md#7-what-will-fail-a-suite-and-what-to-do).
 
@@ -19,7 +19,7 @@ Start with [README.md](README.md). Timings and memory numbers: [performance.md](
 
 ## 1. The state in short
 
-- 37 offline suites. All pass on `2a994e3`, in a Debug build with 14 warnings. Run the suites before you start.
+- 38 offline suites. All pass on `bbafef2`, in a Debug build with 14 warnings. Run the suites before you start.
 - `tests/Garbage/garbage.txt` says that 195 steps run (`ce84dee`). The suite only fails when fewer do, so write it again whenever you add one.
 - Three builds were checked in the game, by script: `b897906`, `46ca094` and `c4f2c2b` (section 8). **Nothing after `c4f2c2b` was.**
 - No check with a second player, a real pair or an older version on the other side has been made.
@@ -185,6 +185,7 @@ What to do for each message: [porting.md, section 7](porting.md#7-what-will-fail
 | `Statuses` | The list of statuses with its order, and a line put on a text and taken off again. Then the built dll on made-up name plates: where the line goes, yours and a pair's, both switches, broken numbers, a pair's walking copy, off, another character, Lalafell, a plate that can't be written, and the lines taken out at unloading (#109). The game's own plates and texts aren't in it, nor the window |
 | `Sound` | `SoundEngine` and what belongs to it, on made-up outputs: opened late, failing, stopping by itself, coming back, following the game's device, let go of while it opens, voices hushed and muted, a place that isn't a number. The reverb beside the old one (`ReverbBefore.cs`), to the sample, resting and woken. Prints what the reverb costs. `-- device` opens this PC's own output a few times, silent. Which device Windows says the game is on isn't in it |
 | `Fluids` | Built dll. Floods, sweeping, reading sounds, when our output moves to another device, a stand-in's own model, log lines, and what the built plugin puts first in an export of the support log |
+| `Ice` | A glass's ice (`IceInGlass`): nothing worked out until it is asked for, not settled in the frame, hidden until it is, then lying and moving as if it had been; taken out and back in, a glass turned over, one without ice, unloading. On a made-up glass. How it looks isn't in it |
 | `AnimPace` | An animation's own speed beside another plugin's |
 | `AnimStatus` | What "Right Now" says of a partner animation |
 | `ToyStrokes` | A stroker's strokes |
@@ -362,6 +363,10 @@ Offline only or by reading, but for what section 8 has under `c4f2c2b`:
   - Both hands stroking, and one fingering: the same.
   - Letting go of everything, and the DPS ended: the hand lets go.
   - An actor's hand stroking, in GPose and outside with **Actor Hands** on: its other hand grabs and lets go, **Actor Hands** off. The stroking hand never jumps.
+- A glass's ice (`bbafef2`):
+  - **First: the scene with the long frames again,** `/slappy perf` on: a cigarette and a highball, then cup, mug, rose, cup, mug, rose. No frame with `rp props: pose` over about 3 ms as a mug or the highball is taken.
+  - A highball, a rocks glass and an iced coffee taken in the hand: the ice is there with the glass, lying as before, none popping in or jumping. Turned over, refilled, ice off and on. Switched on for the first time in a glass already held: how long until it shows.
+  - A mug: no marshmallows until they are asked for. Then they float on the drink at once, in a full one and in an empty one being filled. A pair's glass with ice.
 - What pairs send and what must reach them (`eb09284`, `693a88a`, `f2b2e9e`). Needs others:
   - A pair on an unchanged 0.1.1885, with so much going on that the log says `[sync] too much at once: ... nor the longest of the rest`: a no to holding hands, to a leash and to a pair emote, and letting go of everything, arrive at once. With less going on all is back, and no climax, clean, yank or undress request is done over again.
   - Swapping places in a chain of three by hand, a few times, also clicked quickly: all three end up holding the hands they should.
