@@ -58,13 +58,16 @@ internal sealed class PhoneCaption(Settings config, Action save) {
         var px = MathF.Round(Math.Clamp(MathF.Min(h * .036f, w * .05f) * MathF.Min(taller, 1), 8, 160));
         var pad = MathF.Round(px * .42f);
         var font = SharpFonts.For(px);
+        List<string> lines;
+        float[] widths;
         ImGui.PushFont(font);
-        var ratio = px / MathF.Max(1, ImGui.GetFontSize());
-        float Wide(string some) => some.Length == 0 ? 0 : ImGui.CalcTextSize(some).X * ratio;
-        var lines = typing ? new List<string> { text } : Wrap(text, w - 2 * pad - px, Wide);
-        var widths = new float[lines.Count];
-        for(var i = 0; i < widths.Length; i++) widths[i] = Wide(lines[i]);
-        ImGui.PopFont();
+        try {
+            var ratio = px / MathF.Max(1, ImGui.GetFontSize());
+            float Wide(string some) => some.Length == 0 ? 0 : ImGui.CalcTextSize(some).X * ratio;
+            lines = typing ? new List<string> { text } : Wrap(text, w - 2 * pad - px, Wide);
+            widths = new float[lines.Count];
+            for(var i = 0; i < widths.Length; i++) widths[i] = Wide(lines[i]);
+        } finally { ImGui.PopFont(); }
         var step = MathF.Round(px * 1.18f);
         var needs = lines.Count * step + 2 * pad;
         var tall = MathF.Round(MathF.Min(needs * MathF.Max(taller, 1), h));
