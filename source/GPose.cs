@@ -139,7 +139,7 @@ public sealed partial class Plugin {
         HandHold? Taken(HandHold h, nint onto) {
             var copy = h.Copy();
             copy.Actor = onto;
-            copy.Releasing = false;
+            copy.TakeBack();
             copy.TailDrag = false;   // (a drag by the tail isn't taken into GPose: a plain hold there)
             copy.PairHolds = false;  // (nothing says they still have it there: let go of by reach, as ever)
             return copy;
@@ -247,7 +247,7 @@ public sealed partial class Plugin {
             // (a drag by the tail's hand - nothing keeps it now, no mouse holds it: let go, not left stuck on the tail)
             if(hands[s] is { TailDrag: true } dragged) {
                 dragged.TailDrag = false;
-                if(!dragged.Releasing) { LetPartGo(dragged); dragged.Releasing = true; }
+                if(!dragged.Releasing) dragged.LetGo(HandRelease.TailDragEnded);
             }
         }
         foreach(var (hold, was) in gposeRetargeted) if(ObjectAlive(was)) hold.Actor = was;
@@ -424,14 +424,14 @@ public sealed partial class Plugin {
             if(UiToggle("Auto Open in GPose##gposeautoopen", ref plugin.config.GposeAutoOpen)) plugin.Save();
             // letting go: each hand, the kiss, or all of it
             var hands = plugin.hands;
-            if(ImGui.Button("Let go: left hand##gposeletl") && hands[0] != null) hands[0]!.Releasing = true;
+            if(ImGui.Button("Let go: left hand##gposeletl")) hands[0]?.LetGo(HandRelease.GPose);
             ImGui.SameLine();
-            if(ImGui.Button("Right hand##gposeletr") && hands[1] != null) hands[1]!.Releasing = true;
+            if(ImGui.Button("Right hand##gposeletr")) hands[1]?.LetGo(HandRelease.GPose);
             ImGui.SameLine();
             if(ImGui.Button("Kiss##gposeletk")) { plugin.kissMine = null; plugin.kissLocked = false; }
             ImGui.SameLine();
             if(ImGui.Button("All##gposeleta")) {
-                foreach(var h in hands) if(h != null) h.Releasing = true;
+                foreach(var h in hands) h?.LetGo(HandRelease.GPose);
                 plugin.kissMine = null; plugin.kissLocked = false;
             }
             ImGui.Separator();
@@ -450,7 +450,7 @@ public sealed partial class Plugin {
                     if(ImGui.SmallButton($"Export pose##gposeexport{who}")) plugin.exportAsked.Add(who);
                     ImGui.SameLine();
                     if(ImGui.SmallButton($"Let go##gposeletgo{who}") && plugin.gposeHands.TryGetValue(who, out var set))
-                        foreach(var h in set) if(h != null) h.Releasing = true;
+                        foreach(var h in set) h?.LetGo(HandRelease.GPose);
                 }
             }
             ImGui.Separator();

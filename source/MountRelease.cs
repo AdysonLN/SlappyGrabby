@@ -32,7 +32,7 @@ public sealed partial class Plugin {
             if(h is not { Releasing: false } || h.Actor == self || ZoneDef.All[h.Zone].Kind != ZoneKind.Hand) continue;
             var real = Real(h.Actor);
             if(!selfMounted && !Mounted(real)) continue;
-            h.Releasing = true;
+            h.LetGo(HandRelease.HandsParted);
             if(led.TryGetValue(h.Actor, out var l)) l.Releasing = true;
             retakes.RemoveAll(r => r.Real == real);   // (not taken again by itself on dismounting)
             if(holdHandsWith == real) { holdHandsMode.On = false; holdHandsWith = 0; }

@@ -59,7 +59,7 @@ public sealed partial class Plugin {
             Log.Trace("hands", "hold pose: both hands");
         } else {
             // (the hand in the other side's hand let go - the one toward them kept)
-            if(hands[other] is { Releasing: false } h && h.Actor == partner) h.Releasing = true;
+            if(hands[other] is { Releasing: false } h && h.Actor == partner) h.LetGo(HandRelease.HandsParted);
             Log.Trace("hands", "hold pose: back to one hand");
         }
         return true;
@@ -271,7 +271,7 @@ public sealed partial class Plugin {
                 var other = HoldSlotOf(s);
                 if(other == 0 || (PairOfCopy(other) is var o and not 0 ? o : other) == swapperReal) continue;
                 toward = s;
-                if(hands[s] is { Releasing: false } h && h.Actor == other) h.Releasing = true;
+                if(hands[s] is { Releasing: false } h && h.Actor == other) h.LetGo(HandRelease.HandsParted);
             }
             var mineOn = MyHandOn(swapper) is var m and >= 0 ? m : MyHandOn(swapperReal);
             if(toward >= 0 && mineOn >= 0 && mineOn != toward) MoveHoldTo(mineOn, toward);
@@ -282,7 +282,7 @@ public sealed partial class Plugin {
         for(var s = 0; s < 2; s++) {
             var other = HoldSlotOf(s);
             if(other == 0 || (PairOfCopy(other) is var o and not 0 ? o : other) != (PairOfCopy(swapped) is var so and not 0 ? so : swapped)) continue;
-            if(hands[s] is { Releasing: false } h && h.Actor == other) h.Releasing = true;
+            if(hands[s] is { Releasing: false } h && h.Actor == other) h.LetGo(HandRelease.HandsParted);
             var hold = new HandHold {
                 Side = s, Actor = swapperReal, Zone = ZoneDef.HandZone(1 - s), HasTarget = true, Size = 1,
                 SurfaceWorld = hands[s]?.SurfaceWorld ?? Vector3.Zero, OutwardWorld = Vector3.UnitZ, UpWorld = Vector3.UnitY,
@@ -381,7 +381,7 @@ public sealed partial class Plugin {
                     ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.62f, 0.12f, 0.12f, 0.9f));
                     ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new Vector4(0.82f, 0.18f, 0.18f, 1f));
                     if(ImGui.Button($"x##holdgo{side}", new Vector2(height, height))) {
-                        if(plugin.hands[side] is { Releasing: false } h && h.Actor == who) h.Releasing = true;
+                        if(plugin.hands[side] is { Releasing: false } h && h.Actor == who) h.LetGo(HandRelease.HandsParted);
                         else plugin.ReleaseHandsOn(who);
                         if(people[1 - side] == 0 || people[1 - side] == who) { plugin.holdHandsMode.On = false; plugin.holdHandsCommand = false; }
                     }

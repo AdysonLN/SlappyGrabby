@@ -220,7 +220,7 @@ public sealed partial class Plugin {
         }
         foreach(var (who, set) in partners)
             for(var side = 0; side < 2; side++)
-                if(set[side] is { Releasing: false } held && !wanted.ContainsKey((who, side))) held.Releasing = true;
+                if(set[side] is { Releasing: false } held && !wanted.ContainsKey((who, side))) held.LetGo(HandRelease.HandsParted);
         using var lent2 = Spare.List(partners.Keys, out var now2);
         foreach(var who in now2)
             if(partners[who][0] == null && partners[who][1] == null) partners.Remove(who);

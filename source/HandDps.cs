@@ -233,7 +233,7 @@ public sealed partial class Plugin {
             }
             var changed = was.From == from && ((handDpsWrongSince.TryGetValue(key, out var wrongSince) && clockNow - wrongSince > 0.4) || (was.Hold.Finger && HoleTaken(from, was.Hold.FingerWhich)));
             if(was.From == from && !changed && !armless && set != null && set[key.Side] == was.Hold && !was.Hold.Releasing) continue;
-            if(set != null && set[key.Side] == was.Hold && !was.Hold.Releasing) { was.Hold.Releasing = true; LetPartGo(was.Hold); }
+            if(set != null && set[key.Side] == was.Hold && !was.Hold.Releasing) was.Hold.LetGo(HandRelease.DpsEnded);
             if(armless && set![key.Side] == was.Hold) set[key.Side] = null;
             handDps.Remove(key);
             handDpsPhase.Remove(key);
@@ -290,7 +290,7 @@ public sealed partial class Plugin {
                         if(LoggingOn && renderFrame % 120 == 0) Log.Warning($"[hand dps] {Who(from)}'s penis not found for the {new OurText(SideName[side])} hand");
                         continue;
                     }
-                    if(set[side] is { } before && !before.Releasing) { before.Releasing = true; LetPartGo(before); }
+                    if(set[side] is { } before && !before.Releasing) before.LetGo(HandRelease.Replaced);
                     var hold = new HandHold {
                         Side = side, Actor = from, Zone = PenisZone, SurfaceWorld = centre,
                         OutwardWorld = outward, HasTarget = true,

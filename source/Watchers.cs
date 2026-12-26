@@ -163,8 +163,7 @@ public sealed partial class Plugin {
         lineUps.Cancel(false);
         CarryStopAll();
         TailDragStop(string.Empty);   // (dragging someone by the tail: over - TailDrag.cs)
-        foreach(var h in hands) if(h != null) h.Releasing = true;
-        parkedHands[0] = parkedHands[1] = null;
+        ReleaseAllHands();
         handLock = false;
         FreeElbowsLetGo();   // (elbows swung by hand: back to the animation's)
         foreach(var l in led.Values) if(!l.Watch) l.Releasing = true;
@@ -181,6 +180,11 @@ public sealed partial class Plugin {
         Log.Event("let go", $"let go of everything ({new OurText(why)})");
     }
 
+    private void ReleaseAllHands() {
+        foreach(var h in hands) h?.LetGo(HandRelease.All);
+        parkedHands[0] = parkedHands[1] = null;
+    }
+
     /// <summary>You've passed out: nothing goes on with you, and pairs are told so. No hand's left on anything, locked or not: it stayed up there,
     /// the arm drawn out to it. (Not what everything let go of does besides: a leash stays where it is, pairs' hands stay on you.)</summary>
     private PassedOut.End[] EndsPassedOut() => [
@@ -189,7 +193,7 @@ public sealed partial class Plugin {
         new("a grab", _ => EndGrab()),
         new("dragging by the tail", _ => TailDragStop(string.Empty)),
         new("locked hands", _ => Unlock()),
-        new("hands on something", _ => { foreach(var h in hands) if(h != null) h.Releasing = true; parkedHands[0] = parkedHands[1] = null; }),
+        new("hands on something", _ => ReleaseAllHands()),
         new("leading somebody", _ => { foreach(var l in led.Values) if(!l.Watch) l.Releasing = true; }),
         new("holding hands", _ => (holdHandsMode.On, holdHandsCommand, holdHandsWith) = (false, false, 0)),
         new("carrying", _ => CarryStop(string.Empty)),

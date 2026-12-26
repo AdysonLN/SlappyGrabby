@@ -270,7 +270,7 @@ public sealed partial class Plugin {
         var one = new CarryOne { Target = who, To = ident, Name = NameOf(who), Slot = slot, BackAt = clock.Elapsed.TotalSeconds, Kind = CarryFirstKind[Math.Clamp(slot, 0, CarryFirstKind.Length - 1)] };
         carries.Add(one);
         // (a hand of yours on them: let go - your arms are the carry's)
-        foreach(var h in hands) if(h is { Releasing: false } && (h.Actor == who || PairOfCopy(h.Actor) == who)) h.Releasing = true;
+        foreach(var h in hands) if(h is { Releasing: false } && (h.Actor == who || PairOfCopy(h.Actor) == who)) h.LetGo(HandRelease.OtherUse);
         carryWindow.IsOpen = true;
         return one;
     }

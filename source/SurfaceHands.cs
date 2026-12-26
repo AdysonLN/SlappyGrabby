@@ -1285,8 +1285,7 @@ public sealed partial class Plugin {
     private void LeanLeaves(int side) {
         slapBack[side] = null;
         if(hands[side] is not { } on) return;
-        LetPartGo(on);
-        on.Releasing = true;
+        on.LetGo(HandRelease.Lean);
     }
     /// <summary>That hand of yours has nothing else to do.</summary>
     private bool LeanCan(nint me, int side) => props.Held(me, side) == null && toyInHand[side] < 0 && !(phoneUp && PhoneHandSide == side) && !HandBusy(side);

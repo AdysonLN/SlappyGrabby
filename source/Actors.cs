@@ -140,7 +140,7 @@ public sealed partial class Plugin {
 
     /// <summary>An actor's own hands and kiss let go of (Actor Hands unticked with the hand lock off, the actor gone). Not a hand DPS's: it ends by itself.</summary>
     private void ActorHandsDrop(ActorOne a) {
-        for(var s = 0; s < 2; s++) if(a.Hands[s] is { Releasing: false } hold && !DpsHolds(hold)) hold.Releasing = true;
+        for(var s = 0; s < 2; s++) if(a.Hands[s] is { Releasing: false } hold && !DpsHolds(hold)) hold.LetGo(HandRelease.ActorChanged);
         a.Press = null;
         a.KissMine = null; a.KissLocked = a.KissHeldDown = false; a.KissTilt = default;
     }

@@ -902,7 +902,7 @@ public sealed partial class Plugin {
     /// <summary>A slap cut short - that hand's wanted for something else: it lands now, never silently gone.</summary>
     internal static void SlapLandsNow(HandHold? hold) {
         if(hold is not { Slap: true, SlapHit: false }) return;
-        hold.SlapHit = hold.Releasing = true;
+        hold.LetGo(HandRelease.SlapLanded);
         try { hold.SlapImpact?.Invoke(); } catch(Exception ex) { Log.Warning($"[hands] the slap's hit failed ({ex})"); }
         hold.SlapImpact = null;
     }

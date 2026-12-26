@@ -798,7 +798,7 @@ public sealed partial class Plugin {
         leashCarry = true;
         leashCarrySkin = PickedLook();
         if(Chainy(TypePart(leashCarrySkin))) soundPlayer.PlayOf("chain_rattle", 2, self.Position + Vector3.UnitY, 0.8f);
-        foreach(var h in hands) if(h is { Releasing: false }) h.Releasing = true;
+        foreach(var h in hands) if(h is { Releasing: false }) h.LetGo(HandRelease.OtherUse);
         Say(leashLines.Count > 0 ? $"[Slappy & Grabby] another leash in hand ({leashLines.Count} on) - clip it on someone too."
             : "[Slappy & Grabby] leash in hand - hold the hold hands key, or Ctrl / Alt + click someone's throat, to clip it on.");
         SayIfNoLeashMinion(self.Address, 0);
@@ -820,7 +820,7 @@ public sealed partial class Plugin {
         foreach(var line in leashLines) if(line.Side == 0) left++; else right++;
         if(side < 0 || (side == 0 ? left : right) >= LeashesPerHand) side = right <= left ? 1 : 0;
         if((side == 0 ? left : right) >= LeashesPerHand) { Say("[Slappy & Grabby] six leashes is all your hands can hold."); return; }
-        foreach(var h in hands) if(h is { Releasing: false }) h.Releasing = true;
+        foreach(var h in hands) if(h is { Releasing: false }) h.LetGo(HandRelease.OtherUse);
         balloon |= leashCarry && leashCarryBalloon;   // (a balloon's string in your hand: clipped on, they float)
         var added = new LeashLine { Actor = who, Side = side, Slot = -1, Skin = skin ?? (leashCarry ? leashCarrySkin : PickedLook()), Balloon = balloon };
         if(balloon) { added.Skin = BalloonCord(added.Skin); balloonMoves.Enqueue((who, who)); balloonGone.TryRemove(who, out _); }   // (-1: the hand's first free spot)

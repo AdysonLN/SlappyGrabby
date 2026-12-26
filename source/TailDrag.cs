@@ -117,8 +117,7 @@ public sealed partial class Plugin {
         if(tailDrag is not { } drag) return;
         tailDrag = null;
         if(hands[drag.Hold.Side] == drag.Hold && !drag.Hold.Releasing) {
-            LetPartGo(drag.Hold);
-            drag.Hold.Releasing = true;
+            drag.Hold.LetGo(HandRelease.TailDragEnded);
         }
         drag.Hold.TailDrag = false;
         if(why.Length > 0) Say($"[Slappy & Grabby] {drag.Name}: {why}");

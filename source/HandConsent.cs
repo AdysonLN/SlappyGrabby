@@ -191,12 +191,11 @@ public sealed partial class Plugin {
                 if(hold is not { Releasing: false }) continue;
                 if(hold.Actor == (SelfActor()?.Address ?? 0) || LocalOne(hold.Actor) || !IsPlayer(hold.Actor) || IsPair(hold.Actor)) { hold.Unpaired = -1; continue; }
                 if(hold.Unpaired < 0) hold.Unpaired = clock.Elapsed.TotalSeconds;
-                else if(clock.Elapsed.TotalSeconds - hold.Unpaired > 8) { LetPartGo(hold); hold.Releasing = true; }
+                else if(clock.Elapsed.TotalSeconds - hold.Unpaired > 8) hold.LetGo(HandRelease.Refused);
             }
         foreach(var hold in hands) {
             if(hold is not { Releasing: false } || ZoneDef.All[hold.Zone].Kind == ZoneKind.Hand || !Refused(hold.Actor, hold.Zone)) continue;
-            LetPartGo(hold);
-            hold.Releasing = true;
+            hold.LetGo(HandRelease.Refused);
         }
         if(press is { } pressed && ZoneDef.All[pressed.Target.Zone].Kind != ZoneKind.Hand && Refused(pressed.Target.Actor, pressed.Target.Zone)) Release(clock.Elapsed.TotalSeconds);
     }
@@ -209,7 +208,7 @@ public sealed partial class Plugin {
             if(parkedHands[s] is { } p && (p.Actor == real || (copy != 0 && p.Actor == copy))) parkedHands[s] = null;
         foreach(var h in hands)
             if(h is { Releasing: false } && ZoneDef.All[h.Zone].Kind == ZoneKind.Hand && (h.Actor == real || (copy != 0 && h.Actor == copy)))
-                h.Releasing = true;
+                h.LetGo(HandRelease.HandsParted);
     }
 
     /// <summary>Every frame: who's asking (a pair's hand on yours, not agreed yet), "once" ending as hands part, the prompt.</summary>

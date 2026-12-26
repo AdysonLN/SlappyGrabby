@@ -105,7 +105,7 @@ public sealed partial class Plugin {
 
     private void FreePhoneHand() {
         var side = PhoneHandSide;
-        if(hands[side] is { Releasing: false } held) held.Releasing = true;
+        if(hands[side] is { Releasing: false } held) held.LetGo(HandRelease.OtherUse);
         parkedHands[side] = null;
     }
 

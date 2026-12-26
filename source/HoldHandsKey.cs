@@ -45,7 +45,7 @@ public sealed partial class Plugin {
             return;
         }
         if(AnyHandHeld()) {
-            foreach(var h in hands) if(h is { Releasing: false, Leash: false } && ZoneDef.All[h.Zone].Kind == ZoneKind.Hand) h.Releasing = true;
+            foreach(var h in hands) if(h is { Releasing: false, Leash: false } && ZoneDef.All[h.Zone].Kind == ZoneKind.Hand) h.LetGo(HandRelease.HandsParted);
             Log.Trace("hold hands", "toggle: nobody targeted - let go of everyone");
         } else Say("[Slappy & Grabby] target someone within 5 m to hold hands with.");
         holdHandsMode.On = false;

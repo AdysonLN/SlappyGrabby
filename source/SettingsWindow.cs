@@ -1468,7 +1468,7 @@ public sealed partial class Plugin {
                 foreach(var (giver, receiver, hold) in plugin.GposeHandHolds()) {
                     var (g, r, h) = (giver, receiver, hold);
                     rowPicks[rows.Count] = (Plugin.SceneHoldNames, plugin.SceneHoldPick(g, r), to => plugin.SceneHoldPickSet(g, r, to));
-                    rows.Add(($"{plugin.ShownNameOf(g)}  →  {plugin.ShownNameOf(r)}", Teal, -1, null, null, null, () => h.Releasing = true, null, "Hand hold"));
+                    rows.Add(($"{plugin.ShownNameOf(g)}  →  {plugin.ShownNameOf(r)}", Teal, -1, null, null, null, () => h.LetGo(HandRelease.GPose), null, "Hand hold"));
                 }
                 foreach(var (holder, line) in plugin.poseLeashes.ToArray()) {
                     var (h, l) = (holder, line.Actor);

@@ -121,7 +121,7 @@ public sealed partial class Plugin {
         hold.SlapT += dt;
         if(hold.SlapT < swing.Kind.Takes) { hold.Weight = swing.WeightBefore(hold.SlapT); return false; }
         (hold.SlapT, hold.Weight, swing.After) = (swing.Kind.Takes, 1, 0);
-        hold.SlapHit = hold.Releasing = true;
+        hold.LetGo(HandRelease.SlapLanded);
         return true;
     }
 

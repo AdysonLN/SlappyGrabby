@@ -423,7 +423,7 @@ public sealed partial class Plugin {
         try {
             foreach(var (who, set) in gposeHands)
                 if(!titsOthers.Contains(who))
-                    foreach(var hold in set) if(hold is { Titjob: true, Releasing: false }) { hold.Releasing = true; LetPartGo(hold); }
+                    foreach(var hold in set) if(hold is { Titjob: true, Releasing: false }) hold.LetGo(HandRelease.GrabEnded);
         } catch(InvalidOperationException) { }   // (changed under us this frame: next frame)
     }
 
@@ -482,7 +482,7 @@ public sealed partial class Plugin {
         for(var side = 0; side < 2; side++) {
             var hold = hands[side];
             if(!on || run == null) {
-                if(hold is { Titjob: true, Releasing: false }) { hold.Releasing = true; LetPartGo(hold); }
+                if(hold is { Titjob: true, Releasing: false }) hold.LetGo(HandRelease.GrabEnded);
                 continue;
             }
             var zone = TitsZone(side);

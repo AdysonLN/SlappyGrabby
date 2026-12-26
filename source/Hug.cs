@@ -56,7 +56,7 @@ public sealed partial class Plugin {
     /// <summary>Lets go of the hug (both hands).</summary>
     private void HugRelease() {
         for(var s = 0; s < 2; s++) {
-            if(hugHands[s] is { } h && hands[s] == h) h.Releasing = true;
+            if(hugHands[s] is { } h && hands[s] == h) h.LetGo(HandRelease.HandsParted);
             hugHands[s] = null;
         }
         hugOn = 0;
@@ -144,7 +144,7 @@ public sealed partial class Plugin {
         if(picked[0] < 0 || picked[1] < 0) return false;
         var up = Vector3.Normalize(Vector3.Transform(Vector3.UnitY, theirTurn));
         for(var s = 0; s < 2; s++) {
-            if(hands[s] is { } before && !before.Releasing) { before.Releasing = true; LetPartGo(before); }
+            if(hands[s] is { } before && !before.Releasing) before.LetGo(HandRelease.Replaced);
             var v = cloud.Vertices[picked[s]];
             var at = theirAt + Vector3.Transform(v.Rest * theirScale, theirTurn);
             var outward = v.RestNormal.LengthSquared() > 1e-6f ? Vector3.Normalize(Vector3.Transform(v.RestNormal, theirTurn)) : Vector3.Normalize(at - myAt);

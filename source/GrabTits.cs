@@ -102,7 +102,7 @@ public sealed partial class Plugin {
     private static readonly Vector3 GrabTitsDefaultSpot = new(0.10564797f, 1.1794565f, 0.10756397f);
 
     private void StopGrabTits(string? why = null) {
-        foreach(var hold in hands) if(hold is { Fondle: true, Releasing: false }) { hold.Releasing = true; LetPartGo(hold); }
+        foreach(var hold in hands) if(hold is { Fondle: true, Releasing: false }) hold.LetGo(HandRelease.GrabEnded);
         if(grabTitsOf != 0 && why != null && LoggingOn) Log.Trace("grab tits", $"{new OurText(why)}");
         grabTitsOf = 0;
         grabTitsPlaced = false;

@@ -53,7 +53,7 @@ public sealed partial class Plugin {
             // (another place set: off the old one, onto the new)
             for(var side = 0; side < 2; side++)
                 if(dpsRestHands[side] is { } was) {
-                    if(hands[side] == was && !was.Releasing) { was.Releasing = true; LetPartGo(was); }
+                    if(hands[side] == was && !was.Releasing) was.LetGo(HandRelease.DpsEnded);
                     dpsRestHands[side] = null;
                 }
         }
@@ -68,8 +68,7 @@ public sealed partial class Plugin {
                 }
                 dpsRestHands[side] = null;
             } else if(held.Actor != partner) {
-                held.Releasing = true;
-                LetPartGo(held);
+                held.LetGo(HandRelease.DpsEnded);
                 dpsRestHands[side] = null;
             }
         }

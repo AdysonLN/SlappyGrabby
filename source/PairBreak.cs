@@ -49,7 +49,7 @@ public sealed partial class Plugin {
             foreach(var h in hands)
                 if(h is { Releasing: false } && h.Actor == who && (ZoneDef.All[h.Zone].Kind == ZoneKind.Hand || (ZoneDef.All[h.Zone].Kind == ZoneKind.Tail && h.TailDrag))) {
                     retake.Holds.Add((h.Side, h.Zone));   // (dragged by the tail: that hand lets go of it too - TailDrag.cs)
-                    h.Releasing = true;
+                    h.LetGo(HandRelease.HandsParted);
                 }
             if(led.TryGetValue(who, out var l)) l.Releasing = true;
             // (just let go - not taken again by itself when you come back: the hold hands key does that, if you want;

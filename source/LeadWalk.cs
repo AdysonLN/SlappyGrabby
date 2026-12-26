@@ -56,7 +56,7 @@ public sealed partial class Plugin {
         // the other hand busy with something else: it stays as it is
         if(mySide != h.Side && hands[mySide] is { Releasing: false } busy && !(busy.Actor == who && busy.Zone == ZoneDef.HandZone(theirSide))) return;
         CloneSay($"turned round - swapping hands (your {SideName[h.Side]} -> {SideName[mySide]}, theirs {SideName[ZoneDef.HandSideOf(h.Zone)]} -> {SideName[theirSide]})");
-        if(mySide != h.Side) h.Releasing = true;
+        if(mySide != h.Side) h.LetGo(HandRelease.HandsParted);
         var hold = new HandHold {
             Side = mySide, Actor = who, Zone = ZoneDef.HandZone(theirSide), HasTarget = true, Size = h.Size,
             SurfaceWorld = h.SurfaceWorld, OutwardWorld = h.OutwardWorld, UpWorld = h.UpWorld,
@@ -820,7 +820,7 @@ public sealed partial class Plugin {
             // (a pair rides along themselves)
             if(!l.Releasing && !IsPair(who) && SelfRiding()) {
                 if(obj->ObjectKind == ObjectKind.Pc) {
-                    for(var i = 0; i < hands.Length; i++) if(hands[i] is { } h && h.Actor == who) h.Releasing = true;
+                    for(var i = 0; i < hands.Length; i++) if(hands[i] is { } h && h.Actor == who) h.LetGo(HandRelease.HandsParted);
                     l.Releasing = true;
                     CloneSay($"on a mount - letting go of player object {obj->ObjectIndex}");
                     continue;

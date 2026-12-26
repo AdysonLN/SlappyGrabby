@@ -199,7 +199,7 @@ public sealed partial class Plugin {
             case 3:
                 // (asked for and not taken yet: not taken)
                 for(var n = gposeHandAsks.Count; n > 0 && gposeHandAsks.TryDequeue(out var ask); n--) if(ask != (link.Doer, link.Other)) gposeHandAsks.Enqueue(ask);
-                foreach(var (giver, receiver, hold) in GposeHandHolds()) if(giver == link.Doer && receiver == link.Other) hold.Releasing = true;
+                foreach(var (giver, receiver, hold) in GposeHandHolds()) if(giver == link.Doer && receiver == link.Other) hold.LetGo(HandRelease.GPose);
                 break;
             default: GposeLeashRemove(link.Doer, link.Other); break;
         }

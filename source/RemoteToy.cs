@@ -398,8 +398,7 @@ public sealed partial class Plugin {
             if(most < 0.2f) { if(remoteQuietSince < 0) remoteQuietSince = now; } else remoteQuietSince = -1;
             var phoneInIt = phoneUp && SelfActor() is { } holder && PhoneSideOf(holder.Address) == remoteHoldSide;   // (the phone come out into that hand)
             if(!allowed || phoneInIt || (remoteQuietSince >= 0 && now - remoteQuietSince > 1.5)) {
-                remoteHold!.Releasing = true;
-                LetPartGo(remoteHold);
+                remoteHold!.LetGo(HandRelease.GrabEnded);
                 remoteHold = null; remoteHoldSide = -1; remoteQuietSince = -1; remoteStrongSince = -1;
             }
             return;

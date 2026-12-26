@@ -11,6 +11,11 @@ using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 
 namespace GrabbySlappy;
 
+internal enum HandRelease {
+    Mouse, ActorChanged, HandsParted, OtherUse, GPose, All, Guard, SharedPart,
+    Unlocked, Refused, TailDragEnded, Lean, GrabEnded, DpsEnded, Replaced, LastHand, SlapLanded, Test,
+}
+
 // "Grab with hands": your own character reaches out and grabs the part with a hand - the arm bends to put the palm
 // just off the surface, facing it, and the fingers curl. Out of reach, the normal mouse grab is used instead.
 // Everything is done on your own bones after the game has posed you, like the jiggles.
@@ -40,7 +45,21 @@ public sealed partial class Plugin {
         public float Size = 1f;
         public bool HasTarget;
         public float Weight;                // 0..1: blends in when grabbing, out when letting go
-        public bool Releasing;
+        public bool Releasing { get; private set; }
+
+        // (only a hand that owned the pull lets that go too. A slap lands even if the arm was sent back early.)
+        internal void LetGo(HandRelease why) {
+            if(why is HandRelease.Unlocked or HandRelease.Refused or HandRelease.TailDragEnded or HandRelease.Lean)
+                LetPartGo(this);
+            Releasing = true;
+            if(why is HandRelease.GrabEnded or HandRelease.DpsEnded or HandRelease.Replaced or HandRelease.LastHand)
+                LetPartGo(this);
+            else if(why == HandRelease.SlapLanded) SlapHit = true;
+            else if(why == HandRelease.Test) LetPartGo(this, squeezeOnly: true);
+        }
+
+        internal void TakeBack() => Releasing = false;
+
         public bool Test;                   // held from the Tuning window, not the mouse
         public double Unpaired = -1;        // (since when whose it is hasn't been a pair of yours any more)
         public bool Titjob;                 // on your own breast for a titjob (Tits.cs): only that ending lets go of it
@@ -139,7 +158,7 @@ public sealed partial class Plugin {
         public bool HasWantedHand;
         public int PresetApproach = -1;
         public bool Slap;                   // a slap: in fast, the hit at the end of the swing, straight back out
-        public bool SlapHit;
+        public bool SlapHit { get; private set; }
         public float SlapT;                 // (how far into the slap: from the click to the hit)
         public SlapSwing? Swing;            // (how the arm goes: SlapSwing.cs)
         public Action? SlapImpact;          // (the slap itself - the part's jolt, the ring - when the hand gets there)
@@ -593,7 +612,7 @@ public sealed partial class Plugin {
                 // (the other hand's slap on its way: that ends by itself. Let go of as it sets off it was dropped, and never landed)
                 if(!locked && hold is { Slap: true, SlapHit: false }) continue;
                 if(DpsHolds(hold)) continue;
-                hold.Releasing = true;
+                hold.LetGo(HandRelease.Mouse);
             }
     }
 
@@ -647,11 +666,11 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The part a hand held springs back (its pull let go).</summary>
-    private void LetPartGo(HandHold hold) {
-        if(hold.Slap) return;   // (a slap pulls nothing: held there, it's the other hand's)
+    private static void LetPartGo(HandHold hold, bool squeezeOnly = false) {
+        if(!squeezeOnly && hold.Slap) return;   // (a slap pulls nothing: held there, it's the other hand's)
         if(!bodies.TryGetValue(hold.Actor, out var body) || body.Springs[hold.Zone] is not { } spring) return;
         spring.Held = false;
-        spring.OffsetTarget = spring.TurnTarget = Vector3.Zero;
+        if(!squeezeOnly) spring.OffsetTarget = spring.TurnTarget = Vector3.Zero;
         spring.BulgeTarget = 0;
     }
 
@@ -690,8 +709,7 @@ public sealed partial class Plugin {
         handLock = false;
         foreach(var hold in hands) {
             if(hold is not { Test: false } || ZoneDef.All[hold.Zone].Kind == ZoneKind.Hand || hold.TailDrag || DpsHolds(hold)) continue;   // (and a tail dragged by: as hand holding. A hand DPS's: as that ends)
-            LetPartGo(hold);
-            hold.Releasing = true;
+            hold.LetGo(HandRelease.Unlocked);
         }
         if(press is { Hands: true }) press = null;
         LeansLetGo();
@@ -782,19 +800,11 @@ public sealed partial class Plugin {
         foreach(var (from, on, w, _) in scene.Dps) if(on == me && w == which) DpsEnd(from, on, w);
         if(testToy.Held(hold.Actor)) testToy.Drop(side);
         parkedHands[side] = null;
-        hold.Releasing = true;
-        LetPartGo(hold);
+        hold.LetGo(HandRelease.GrabEnded);
     }
 
     internal void TestRelease() {
-        foreach(var hold in hands) {
-            if(hold is not { Test: true }) continue;
-            hold.Releasing = true;
-            if(bodies.TryGetValue(hold.Actor, out var body) && body.Springs[hold.Zone] is { } spring) {
-                spring.Held = false;
-                spring.BulgeTarget = 0;
-            }
-        }
+        foreach(var hold in hands) if(hold is { Test: true }) hold.LetGo(HandRelease.Test);
     }
 
     internal bool TestHolding => hands[0] is { Test: true, Releasing: false } || hands[1] is { Test: true, Releasing: false };
@@ -810,7 +820,7 @@ public sealed partial class Plugin {
             }
         foreach(var hold in hands) {
             // (slid onto a breast or the butt, and one of you is a Lalafell now: let go)
-            if(hold is { Releasing: false } && SlidOnto(hold) != ZoneKind.Skin && ObjectAlive(hold.Actor) && LalaGuard(hold.Actor)) hold.Releasing = true;
+            if(hold is { Releasing: false } && SlidOnto(hold) != ZoneKind.Skin && ObjectAlive(hold.Actor) && LalaGuard(hold.Actor)) hold.LetGo(HandRelease.Guard);
             RefreshHold(hold);
         }
         RefreshGposeHands();

@@ -804,8 +804,8 @@ public sealed partial class Plugin {
 
     private void ReleaseRemoteHold(HandHold? hold) {
         if(hold == null || hold.Releasing) return;
-        hold.Releasing = true;
-        if(!hold.Away && HandOn(hold.Actor, hold.Zone) == null) LetPartGo(hold);
+        // (a part you're still pulling doesn't spring back with their hand)
+        hold.LetGo(hold.Away || HandOn(hold.Actor, hold.Zone) != null ? HandRelease.SharedPart : HandRelease.LastHand);
     }
 
     internal static unsafe nint CompanionOf(nint actor) =>
