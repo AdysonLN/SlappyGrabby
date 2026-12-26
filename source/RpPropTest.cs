@@ -151,4 +151,11 @@ public sealed partial class Plugin {
         for(var k = 0; k < RpTestMost + RpMost; k++) if(!used.Contains(RpTestSlot + k)) return RpTestSlot + k;
         return 0;
     }
+
+    /// <summary>(Dev) /slappy prop dev: what they're drawn with now. old: the other way, or back.</summary>
+    private void LooseCommand(string arg) {
+        if(!IsDev()) return;
+        if(arg.Equals("old", StringComparison.OrdinalIgnoreCase)) { config.RpLoose = !config.RpLoose; Save(); Chat.Print($"[Slappy & Grabby] props, toys, leashes, liquids as {(config.RpLoose ? "weapon models" : "stand-in characters")}"); return; }
+        propModels.Tell(rpItems.Count, leashActors.Count);
+    }
 }
