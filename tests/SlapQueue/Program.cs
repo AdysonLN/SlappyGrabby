@@ -12,8 +12,8 @@ namespace GrabbySlappy {
     /// <summary>(Stand in for the plugin's: what a click keeps, SlapQueue.cs.)</summary>
     internal static class Plugin {
         internal readonly record struct Target(nint Actor);
-        internal sealed class HandHold;
     }
+    internal sealed class HandHold;
     internal readonly record struct SurfaceHit;
 }
 
@@ -157,9 +157,10 @@ internal static class Program {
         var spring = h.Call("SpringFor", h.Call("BodyFor", other.Address), Zone("Butt"))!;
         bool Held() => (bool)Headless.Field(spring.GetType(), "Held")!.GetValue(spring)!;
         Headless.Set(spring, "Held", true);
-        h.Call("LetPartGo", Hold(Right, slap: true, landed: true));
+        var letGo = Headless.Kind("HandHold")!.GetMethod("LetPartGo", Headless.Any)!;
+        letGo.Invoke(Hold(Right, slap: true, landed: true), [false]);
         Check("a slap over: the part the other hand holds stays held", Held());
-        h.Call("LetPartGo", Hold(Left, slap: false));
+        letGo.Invoke(Hold(Left, slap: false), [false]);
         Check("...let go of by the hand that has it: not any more", !Held());
     }
 

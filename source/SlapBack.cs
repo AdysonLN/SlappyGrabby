@@ -24,7 +24,7 @@ public sealed partial class Plugin {
     private void SlapLeaves(int side, HandHold? was) {
         if(Acting.Current?.Actor != null || was is not { Releasing: false, Slap: false }) return;     // (slapping already: what it was on before that)
         if(ZoneDef.All[was.Zone].Kind == ZoneKind.Hand) return;
-        LetPartGo(was);
+        was.LetPartGo();
         if(was.DpsRest) return;     // (a new one's made there after: DpsRestHands.cs)
         was.Away = true;
         slapBack[side] = was;

@@ -94,7 +94,7 @@ public sealed partial class Plugin {
                     hold.Part.UpWorld = Vector3.Normalize(Vector3.Transform(t.BodyUp, t.RootRotation));
                     hold.Part.Size = t.Size;
                 }
-                if(hands[side] is { } before) LetPartGo(before);
+                if(hands[side] is { } before) before.LetPartGo();
                 hands.Take(side, hold);
                 StartGrip(hold, at);
                 hold.Grip.GripT = hold.Grip.StartT = along;

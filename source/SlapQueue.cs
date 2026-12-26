@@ -11,9 +11,9 @@ internal sealed class SlapQueue {
     /// <summary>A click as it was made: on what, with which hand (0 left, 1 right; a pair: both), exactly where, by whom, and what the hands had then.
     /// Brief: a hand there and gone again, meant as a slap - by hand or not at all.</summary>
     internal sealed record Click(Plugin.Target Target, Plugin.Target? Pair, int Side, int Vertex, SurfaceHit Hit, bool Brief, nint By, double At,
-        Plugin.HandHold? Left, Plugin.HandHold? Right) {
+        HandHold? Left, HandHold? Right) {
         public bool Needs(int side) => Pair != null || Side == side;
-        public Plugin.HandHold? Had(int side) => side == 0 ? Left : Right;
+        public HandHold? Had(int side) => side == 0 ? Left : Right;
     }
 
     private readonly Click?[] waiting = new Click?[2];

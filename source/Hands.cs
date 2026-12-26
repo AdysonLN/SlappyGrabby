@@ -364,64 +364,73 @@ internal struct HeldPart {
     internal float KeptBulge;
 }
 
+internal sealed class HandHold {
+    /// <summary>The same hold, as its own (GPose: taken onto the actors there - the one going is left as it is).</summary>
+    public HandHold Copy() {
+        var copy = (HandHold)MemberwiseClone();
+        copy.Arm = Arm.Copy();
+        if(copy.Spot.SeatDepths is { } depths) copy.Spot.SeatDepths = (float[])depths.Clone();
+        return copy;
+    }
+    internal HandSpot Spot = new();
+    internal ShaftGrip Grip = new();
+    internal LooseGrip Wrap = new();
+    internal JoinedHands Joined;
+    internal SlapRun Strike;
+    internal ArmRun Arm = new();
+    internal GhostRun Ghost;
+    internal HeldPart Part = new();
+    public DateTime PlacedAt = DateTime.UtcNow;   // (when it took hold: the one placed last is the undress key's)
+    public int Side;                    // 0 = left hand, 1 = right hand
+    public nint Actor;                  // whose part
+    public int Zone;
+    public float Weight;                // 0..1: blends in when grabbing, out when letting go
+    public bool Releasing { get; private set; }
+
+    // (only a hand that owned the pull lets that go too. A slap lands even if the arm was sent back early.)
+    internal void LetGo(HandRelease why) {
+        if(why is HandRelease.Unlocked or HandRelease.Refused or HandRelease.TailDragEnded or HandRelease.Lean)
+            LetPartGo();
+        Releasing = true;
+        if(why is HandRelease.GrabEnded or HandRelease.DpsEnded or HandRelease.Replaced or HandRelease.LastHand)
+            LetPartGo();
+        else if(why == HandRelease.SlapLanded) Strike.Land();
+        else if(why == HandRelease.Test) LetPartGo(squeezeOnly: true);
+    }
+
+    /// <summary>The part a hand held springs back (its pull let go).</summary>
+    internal void LetPartGo(bool squeezeOnly = false) {
+        if(!squeezeOnly && Slap) return;   // (a slap pulls nothing: held there, it's the other hand's)
+        if(!bodies.TryGetValue(Actor, out var body) || body.Springs[Zone] is not { } spring) return;
+        spring.Held = false;
+        if(!squeezeOnly) spring.OffsetTarget = spring.TurnTarget = Vector3.Zero;
+        spring.BulgeTarget = 0;
+    }
+
+    internal void TakeBack() => Releasing = false;
+
+    public bool Test;                   // held from the Tuning window, not the mouse
+    public double Unpaired = -1;        // (since when whose it is hasn't been a pair of yours any more)
+    public bool Titjob;                 // on your own breast for a titjob (Tits.cs): only that ending lets go of it
+    public bool Fondle;                 // on a pair of breasts for Grab Tits (GrabTits.cs): only that ending lets go of it
+    public bool Away;                   // out of reach for now (let go; takes hold again when back in reach)
+    internal bool OwnerOut;             // (whose hand it is has passed out: it holds nothing till they wake - set as it's posed, not the ghost's)
+    internal bool GoesBack => Releasing || Away || OwnerOut;
+    public bool Leash;                  // the hand holds a leash on them (/slappy leash: Leash.cs) - a fist, no reaching
+    public bool TailDrag;               // the hand drags them by the tail (/slappy tail: TailDrag.cs) - held at its D bone, kept after the mouse
+    public bool Partner;                // an arm moved because someone holds its hand (not its owner's own grab)
+    public bool DpsRest;                // resting on the one you're in a DPS with (DpsRestHands.cs): the rebuilt arm or none
+    public bool Slap;                   // a slap: in fast, the hit at the end of the swing, straight back out
+    public bool Stroking;                // a hand DPS's (HandDps.cs): the shaft isn't stilled by it - it moves as animated and is tugged by the strokes
+    public bool Pat;                    // a hand DPS on a flaccid penis (PenisPat.cs): an open palm patting it from above, not stroking
+    public bool Loose;                  // an ear / the tail: GripPointWorld / ShaftDirWorld are where the hand holds it (not the penis's chain)
+    public bool Finger;                 // a hand DPS on a pussy (HandDps.cs): fingering her - her DPS spot, no shaft (Zone stays the penis's)
+}
+
 // "Grab with hands": your own character reaches out and grabs the part with a hand - the arm bends to put the palm
 // just off the surface, facing it, and the fingers curl. Out of reach, the normal mouse grab is used instead.
 // Everything is done on your own bones after the game has posed you, like the jiggles.
 public sealed partial class Plugin {
-    internal sealed partial class HandHold {
-        /// <summary>The same hold, as its own (GPose: taken onto the actors there - the one going is left as it is).</summary>
-        public HandHold Copy() {
-            var copy = (HandHold)MemberwiseClone();
-            copy.Arm = Arm.Copy();
-            if(copy.Spot.SeatDepths is { } depths) copy.Spot.SeatDepths = (float[])depths.Clone();
-            return copy;
-        }
-        internal HandSpot Spot = new();
-        internal ShaftGrip Grip = new();
-        internal LooseGrip Wrap = new();
-        internal JoinedHands Joined;
-        internal SlapRun Strike;
-        internal ArmRun Arm = new();
-        internal GhostRun Ghost;
-        internal HeldPart Part = new();
-        public DateTime PlacedAt = DateTime.UtcNow;   // (when it took hold: the one placed last is the undress key's)
-        public int Side;                    // 0 = left hand, 1 = right hand
-        public nint Actor;                  // whose part
-        public int Zone;
-        public float Weight;                // 0..1: blends in when grabbing, out when letting go
-        public bool Releasing { get; private set; }
-
-        // (only a hand that owned the pull lets that go too. A slap lands even if the arm was sent back early.)
-        internal void LetGo(HandRelease why) {
-            if(why is HandRelease.Unlocked or HandRelease.Refused or HandRelease.TailDragEnded or HandRelease.Lean)
-                LetPartGo(this);
-            Releasing = true;
-            if(why is HandRelease.GrabEnded or HandRelease.DpsEnded or HandRelease.Replaced or HandRelease.LastHand)
-                LetPartGo(this);
-            else if(why == HandRelease.SlapLanded) Strike.Land();
-            else if(why == HandRelease.Test) LetPartGo(this, squeezeOnly: true);
-        }
-
-        internal void TakeBack() => Releasing = false;
-
-        public bool Test;                   // held from the Tuning window, not the mouse
-        public double Unpaired = -1;        // (since when whose it is hasn't been a pair of yours any more)
-        public bool Titjob;                 // on your own breast for a titjob (Tits.cs): only that ending lets go of it
-        public bool Fondle;                 // on a pair of breasts for Grab Tits (GrabTits.cs): only that ending lets go of it
-        public bool Away;                   // out of reach for now (let go; takes hold again when back in reach)
-        internal bool OwnerOut;             // (whose hand it is has passed out: it holds nothing till they wake - set as it's posed, not the ghost's)
-        internal bool GoesBack => Releasing || Away || OwnerOut;
-        public bool Leash;                  // the hand holds a leash on them (/slappy leash: Leash.cs) - a fist, no reaching
-        public bool TailDrag;               // the hand drags them by the tail (/slappy tail: TailDrag.cs) - held at its D bone, kept after the mouse
-        public bool Partner;                // an arm moved because someone holds its hand (not its owner's own grab)
-        public bool DpsRest;                // resting on the one you're in a DPS with (DpsRestHands.cs): the rebuilt arm or none
-        public bool Slap;                   // a slap: in fast, the hit at the end of the swing, straight back out
-        public bool Stroking;                // a hand DPS's (HandDps.cs): the shaft isn't stilled by it - it moves as animated and is tugged by the strokes
-        public bool Pat;                    // a hand DPS on a flaccid penis (PenisPat.cs): an open palm patting it from above, not stroking
-        public bool Loose;                  // an ear / the tail: GripPointWorld / ShaftDirWorld are where the hand holds it (not the penis's chain)
-        public bool Finger;                 // a hand DPS on a pussy (HandDps.cs): fingering her - her DPS spot, no shaft (Zone stays the penis's)
-    }
-
     /// <summary>What a hand did last frame, for the debug overlay (world space).</summary>
     internal struct HandDebug {
         public bool Valid;
@@ -510,7 +519,7 @@ public sealed partial class Plugin {
                 holds.Park(sides[i], holdingHand);
                 Log.Trace("hands", $"holding hands: your {new OurText(SideName[sides[i]])} hand's put aside for a grab - taken again after");
             }
-            else if(hands[sides[i]] is { } before && (before.Actor != pick[i].Actor || before.Zone != pick[i].Zone)) LetPartGo(before);
+            else if(hands[sides[i]] is { } before && (before.Actor != pick[i].Actor || before.Zone != pick[i].Zone)) before.LetPartGo();
             hands.Take(sides[i], NewPlannedHold(pick[i], sides[i], looseAt[i], clicked, i != 0, hands[sides[i]]?.Weight ?? 0, preview: false, clickedHit: clickedHit));
         }
         if(pick.Count == 1) lastPreviewHand = sides[0];
@@ -827,15 +836,6 @@ public sealed partial class Plugin {
         if(hold.Wrap.HairLock != null && hold.Zone == HairZone) PickHair(hold.Actor, hold.Wrap.HairLock, hold);
     }
 
-    /// <summary>The part a hand held springs back (its pull let go).</summary>
-    private static void LetPartGo(HandHold hold, bool squeezeOnly = false) {
-        if(!squeezeOnly && hold.Slap) return;   // (a slap pulls nothing: held there, it's the other hand's)
-        if(!bodies.TryGetValue(hold.Actor, out var body) || body.Springs[hold.Zone] is not { } spring) return;
-        spring.Held = false;
-        if(!squeezeOnly) spring.OffsetTarget = spring.TurnTarget = Vector3.Zero;
-        spring.BulgeTarget = 0;
-    }
-
     // ---------------------------------------------------------------- up / down mirror (group grabs)
 
     internal bool upDownMirror;      // group grabs: the other part mirrored up / down too (one up, the other down)
@@ -877,7 +877,7 @@ public sealed partial class Plugin {
     private void Unlock() {
         handLock = false;
         LeansLetGo();
-        foreach(var hold in hands) if(hold is { Test: false }) LetPartGo(hold);
+        foreach(var hold in hands) if(hold is { Test: false }) hold.LetPartGo();
         ReleaseHands(locked: true);
         if(press is { Hands: true }) press = null;
     }
