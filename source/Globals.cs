@@ -28,3 +28,4 @@ global using static GrabbySlappy.MouthSounds;
 global using static GrabbySlappy.HoleSpots;
 global using static GrabbySlappy.DpsBender;
 global using static GrabbySlappy.ShaftPath;
+global using static GrabbySlappy.StandInBones;
