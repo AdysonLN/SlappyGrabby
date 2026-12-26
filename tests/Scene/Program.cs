@@ -41,6 +41,7 @@ namespace GrabbySlappy.Tests {
             Published();
             OthersPublished();
             UnderWay();
+            AllOver();
             Console.WriteLine(failed == 0 ? "all ok" : $"{failed} FAILED");
             return failed == 0 ? 0 : 1;
         }
@@ -250,6 +251,22 @@ namespace GrabbySlappy.Tests {
             One("mouths", Mouths.None, Mouths.Of, () => scene.Mouths, scene.Publish, new OralLink(1, 2, false, Holes[0], default), new OralLink(3, 2, true, Holes[1], (true, 0, 0, 0, true, 2, 0, false, 0)),
                 new OralLink(3, 2, false, Holes[1], (true, 0, 0, 0, true, 2, 0, false, 0)), new OralLink(3, 2, true, Holes[0], (true, 0, 0, 0, true, 2, 0, false, 0)), new OralLink(3, 2, true, Holes[1], (true, 0, 0, 0, true, 3, 0, false, 0)));
             One("carried", Carries.None, Carries.Of, () => scene.Carries, scene.Publish, new CarryPair(1, 2, 1f), new CarryPair(3, 4, .5f), new CarryPair(3, 4, .6f));
+        }
+
+        /// <summary>Turned off, logged out: none of each. What the makers keep themselves stays theirs.</summary>
+        private static void AllOver() {
+            Dictionary<nint, KissStance> kissStances = new() { [1] = new() };
+            var scene = new Scene(kissStances, new() { [1] = [2] });
+            scene.Publish(DpsLinks.Of(scene.Dps, [new(1, 2, 0, Holes[0])]));
+            scene.Publish(Strokes.Of(scene.Strokes, [new(1, 2, 3, false)]));
+            scene.Publish(Kisses.Of(scene.Kisses, [new(1, 2, -2, default, 0)]));
+            scene.Publish(Mouths.Of(scene.Mouths, [new(1, 2, false, Holes[0], default)]));
+            scene.Publish(Carries.Of(scene.Carries, [new(1, 2, 1f)]));
+            var (dps, kisses) = (scene.Dps, scene.Kisses);
+            Check("(one of each going)", scene.Dps.Count + scene.Strokes.Count + scene.Kisses.Count + scene.Mouths.Count + scene.Carries.Count == 5);
+            scene.Over();
+            Check("over: none of each", scene.Dps == DpsLinks.None && scene.Strokes == Strokes.None && scene.Kisses == Kisses.None && scene.Mouths == Mouths.None && scene.Carries == Carries.None);
+            Check("...whoever's reading on in one still has it, the makers what's theirs", dps.Has(1) && kisses.By(1) && scene.Stances.Has(1) && scene.Posed.Has(1, 2));
         }
 
         /// <summary>What changes while the bones are posed: each question as it is at that moment, not as it was when somebody last looked.</summary>

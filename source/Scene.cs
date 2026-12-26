@@ -34,6 +34,15 @@ internal sealed class Scene(Dictionary<nint, KissStance> stances, Dictionary<nin
     internal Stances Stances { get; } = new(stances);
     internal PosedHands Posed { get; } = new(posed);
 
+    /// <summary>Nothing going any more, till their makers find something: turned off or logged out. (Stances and Posed are their makers' to empty.)</summary>
+    internal void Over() {
+        Dps = DpsLinks.None;
+        Strokes = Strokes.None;
+        Kisses = Kisses.None;
+        Mouths = Mouths.None;
+        Carries = Carries.None;
+    }
+
     internal void Publish(DpsLinks dps) => Dps = dps;
     internal void Publish(Strokes strokes) => Strokes = strokes;
     internal void Publish(Kisses kisses) => Kisses = kisses;

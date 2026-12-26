@@ -67,6 +67,7 @@ internal static class Program {
         Order(stops, File.ReadAllLines(order));
         OnItsOwn();
         Ends();
+        SceneOver();
         Forgets();
 
         Console.WriteLine(failed == 0 ? "all ok" : $"{failed} failed");
@@ -101,7 +102,7 @@ internal static class Program {
         Before(Unloaded, "tick", "settings store");
         Before(Unloaded, "walking", "settings store");                    // (what they change is still written)
         Before(LoggedOut, "pairs' hands", "who was there");               // (they let go of a part of one)
-        Before(TurnedOff, "sequence", "DPS watch");                       // (it plays on whoever's in one)
+        Before(TurnedOff, "sequence", "scene");                           // (it plays on whoever's in one)
         Check("unloading: the crash note goes last", stops.Last(s => s.For.Contains(Unloaded)).Name == "crash note");
         Check("logged out: the settings are written last", stops.Last(s => s.For.Contains(LoggedOut)).Name == "settings written");
     }
@@ -120,6 +121,24 @@ internal static class Program {
             on.GetRemoveMethod(true)!.Invoke(null, [listener]);
             Check($"{why}, one part throws: named in the log, it alone", told.Count == 1 && told[0].StartsWith($"[stop] {why}: 'hug' failed"), string.Join(" / ", told));
             Check("...those after it are done, the last one too", ((ICollection)h.Get("dpsWereOn")!).Count == 0 && left.SequenceEqual([why]), string.Join(", ", left));
+        }
+    }
+
+    /// <summary>What was going on - a DPS, a stroke, a kiss, a mouth, somebody carried - is over with it, each of them.</summary>
+    private static void SceneOver() {
+        foreach(var (why, call) in new (string, Action<Headless>)[] { (TurnedOff, h => h.Call("TurnOffEverything")), (LoggedOut, h => h.Call("OnLogout", 0, 0)) }) {
+            var h = Start();
+            var facts = h.Get("scene")!.GetType().GetFields(Headless.Any).Where(f => f.FieldType.GetMethod("Of", Headless.Any) is { IsStatic: true }).ToArray();
+            string Going() => string.Join(", ", facts.Where(f => (int)f.FieldType.GetProperty("Count", Headless.Any)!.GetValue(f.GetValue(h.Get("scene")))! > 0).Select(f => f.FieldType.Name).Order());
+            foreach(var f in facts) {
+                var of = f.FieldType.GetMethod("Of", Headless.Any)!;
+                var list = (IList)Activator.CreateInstance(of.GetParameters()[1].ParameterType)!;
+                list.Add(System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(list.GetType().GetGenericArguments()[0]));
+                f.SetValue(h.Get("scene"), of.Invoke(null, [f.GetValue(h.Get("scene")), list]));
+            }
+            var before = Going();
+            var told = Failing(() => call(h));
+            Check($"{why}: nothing's going on any more", before == "Carries, DpsLinks, Kisses, Mouths, Strokes" && Going() == "" && told.Count == 0, $"{before} -> {Going()} {string.Join(" / ", told)}");
         }
     }
     private static void Note<T>(List<string> to, T why) => to.Add(why!.ToString()!);

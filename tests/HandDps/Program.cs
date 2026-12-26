@@ -188,7 +188,7 @@ internal static class Program {
             h.Put("dpsPoseKinds");
             now = Now();
             Check("...nothing said of them any more: strokes, and a mouth on what's in front", Which("Anal") == "" && Which("Finger") == "" && (int)now.GetType().GetProperty("Count", Headless.Any)!.GetValue(now)! == 4);
-            h.Call("ClearDpsWatch");
+            h.Get("scene")!.GetType().GetMethod("Over", Headless.Any)!.Invoke(h.Get("scene"), null);
             Check("...over", !(bool)Asked(Headless.Field(h.Get("scene")!.GetType(), "Dps")!.GetValue(h.Get("scene"))!, "Takes", other.Address, 0)!);
         } finally { Headless.Answer("IClientState.IsGPosing", _ => false); }
     }
