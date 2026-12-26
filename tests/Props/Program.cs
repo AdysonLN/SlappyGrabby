@@ -67,6 +67,7 @@ internal static unsafe class Program {
         BodyChanges();
         Waiting();
         ArmRates();
+        SharedRoom();
         OffersGone();
         typeof(Program).GetMethod(nameof(DyeRows), Headless.Any)!.MakeGenericMethod(Headless.Dll.GetType("SlappyProps.PropRig", true)!).Invoke(null, null);
         // (the one failure is made)
@@ -658,6 +659,20 @@ internal static unsafe class Program {
         Rate("near enough to lean", 1.5f, 1.9f, .29f);
         Headless.Set(lean, "Going", true);
         Rate("lean let go", -1.5f, -1.9f);
+        Clear();
+    }
+
+    private static void SharedRoom() {
+        var due = Environment.TickCount64 + 1000;
+        (nint, bool, bool) Next() => ((nint, bool, bool))Do("propHands.RpNextRoom", due).Gave!;
+        Taken(me, 0, "rp_dumbbell");
+        Theirs(0, "rp_towel", 1);
+        var ball = Taken(me, 1, "rp_basketball");
+        Check(Next() == (me, true, false), "room, the ball in the other hand needs the limbs");
+        Down(ball, Stood);
+        Check(Next() == (me, false, false), "room, neither a ball put down nor somebody else's towel counts");
+        Tell<object>("Wear", Id(Taken(me, 1, "rp_towel")), 1);
+        Check(Next() == (me, true, true), "room, a towel on the shoulder needs the limbs and torso");
         Clear();
     }
 

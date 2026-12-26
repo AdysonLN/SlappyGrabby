@@ -68,17 +68,32 @@ namespace GrabbySlappy {
         /// <summary>(The UI, every frame) everyone who holds something big, once a second.</summary>
         internal void RpRoomsStep() {
             var now = Environment.TickCount64;
+            var (who, limbs, torso) = RpNextRoom(now);
+            if(who == 0) return;
+            ByAddress.MakeRoom(rpBulkAt, 64, who);
+            ByAddress.MakeRoom(rpRooms, 64, who);
+            rpBulkAt[who] = now;
+            RequestSkin(who);
+            if(Skin(who) is { } cloud) RpMeasure(who, cloud, limbs, torso);
+        }
+
+        // (one person a frame: both hands and whatever's on their shoulders share that one look)
+        private (nint Who, bool Limbs, bool Torso) RpNextRoom(long now) {
+            nint who = 0;
+            var limbs = false;
             foreach(var item in props.All) {
-                if(item.P.Placed || item.P.Side == null && item.P.Worn == 0 || RpBulky(item.P.Rig) == 0 && !RpBothHands(item.P)) continue;
-                var who = (nint)item.P.Owner;
-                if(now - rpBulkAt.GetValueOrDefault(who) < 1000 || !Presence.Has(who)) continue;
-                ByAddress.MakeRoom(rpBulkAt, 64, who);
-                ByAddress.MakeRoom(rpRooms, 64, who);
-                rpBulkAt[who] = now;
-                RequestSkin(who);
-                if(Skin(who) is { } cloud) RpMeasure(who, cloud, item.P);
-                return;                                      // (one a frame)
+                var p = item.P;
+                if(who != 0 && p.Owner != who) continue;
+                if(p.Side == null && p.Worn == 0 || RpBulky(p.Rig) == 0 && !RpBothHands(p)) continue;
+                if(who == 0) {
+                    var owner = (nint)p.Owner;
+                    if(now - rpBulkAt.GetValueOrDefault(owner) < 1000 || !Presence.Has(owner)) continue;
+                    who = owner;
+                }
+                if(p.Rig.Kind == "towel" || p.Rig.Kind == "purse" && (p.Worn > 0 || p.Pose >= PropScene.OverShoulder)) return (who, true, true);
+                if(p.Rig.Kind is "purse" or "ball") limbs = true;
             }
+            return (who, limbs, false);
         }
 
         private static bool RoomPoint(SkinVertex v) {
@@ -87,9 +102,7 @@ namespace GrabbySlappy {
         }
 
         // (one look at the clothes as they're worn now, for the room around them and whatever hangs on them)
-        private void RpMeasure(nint who, SkinCloud cloud, Prop p) {
-            var limbs = p.Rig.Kind is "purse" or "towel" or "ball";
-            var torso = p.Rig.Kind == "towel" || p.Rig.Kind == "purse" && (p.Worn > 0 || p.Pose >= PropScene.OverShoulder);
+        private void RpMeasure(nint who, SkinCloud cloud, bool limbs, bool torso) {
             Func<SkinVertex, bool> keep = torso ? static v => RoomPoint(v) || LimbPoint(v) || UpperPoint(v)
                 : limbs ? static v => RoomPoint(v) || LimbPoint(v) : RoomPoint;
             if(!others.SkinPoints(who, cloud, rpRoomSkin, keep, rpRoomVertices)) return;
