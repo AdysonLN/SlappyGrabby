@@ -29,16 +29,26 @@ internal static class Looks {
         string? Name(string game) => given[^1].TryGetValue(game, out var file) ? Path.GetFileName(file) : null;
         Func<string, bool> none = _ => false;   // (nothing's drawn with any)
         float Left() => (float)h.Call("standInLooks.Left", me.Address, "silver")!;
+        var wantedAt = (IDictionary)h.Get("standInLooks.wantedAt")!;
+        var frame = DateTime.UtcNow;
+        object? Ask(string skin, nint pays = 0) {
+            h.Call("standInLooks.WantedNow", skin, frame);
+            return h.Call("standInLooks.Prepare", skin, none, frame, pays);
+        }
 
-        Is("asked the first time", h.Call("standInLooks.Prepare", "leather/gold", none, me.Address), null);
+        Is("asked the first time", Ask("leather/gold", me.Address), null);
+        Is("...no collection yet, no time kept", wantedAt.Count, 0);
         Is("...one new look less", MathF.Round(Left()), 7f);
-        Is("...there", Till(() => h.Call("standInLooks.Prepare", "leather/gold", none, me.Address)), true);
+        Is("...there", Till(() => Ask("leather/gold", me.Address)), true);
+        Is("...kept from this frame", wantedAt["leather/gold"], frame);
         Is("...still one less", MathF.Round(Left()), 7f);
         Is("...given once", given.Count, 1);
         Is("...its material", Name(Material), "skin_leather_gold_1.mtrl");
         Is("...its model", Name(Model), "m8146b0001_leather.mdl");
         if(given[0].Values.Any(f => !File.Exists(f) || new FileInfo(f).Length == 0)) wrong.Add("a file that isn't there");
-        Is("asked again", h.Call("standInLooks.Prepare", "leather/gold", none, me.Address), true);
+        frame = frame.AddSeconds(1);
+        Is("asked again", Ask("leather/gold", me.Address), true);
+        Is("...the latest request counts", wantedAt["leather/gold"], frame);
 
         for(var tuned = 2; tuned <= 3; tuned++) {
             h.Call("propModels.SkinTuned", "gold");
@@ -51,8 +61,9 @@ internal static class Looks {
         Is("...the first gone", File.Exists(given[0][Material]), false);
 
         refuse = true;
-        Is("Penumbra doesn't take it", Till(() => h.Call("standInLooks.Prepare", "copper", none, (nint)0)), false);
-        Is("...asked again at once", h.Call("standInLooks.Prepare", "copper", none, (nint)0), false);
+        Is("Penumbra doesn't take it", Till(() => Ask("copper")), false);
+        Is("...asked again at once", Ask("copper"), false);
+        Is("...no time kept for a refused collection", wantedAt.Contains("copper"), false);
         Headless.Plugins(null);
         check("a stand-in's look is written while the game goes on", wrong, "so it is");
     }

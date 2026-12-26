@@ -326,7 +326,7 @@ internal sealed class StandInLooks(WhoseSettings whose, FilesAhead filesAhead, P
     /// <summary>A skin's own Penumbra collection: the leash's files, with that skin's material - made once. Null: its files are being written, ask again.</summary>
     /// <param name="pays">Who has one new look less for it, 0: nobody.</param>
     /// <param name="drawn">Whether something's drawn with a look now: that one keeps its collection.</param>
-    internal bool? Prepare(string skin, Func<string, bool> drawn, nint pays = 0) {
+    internal bool? Prepare(string skin, Func<string, bool> drawn, DateTime now, nint pays = 0) {
         if(skin == LeashSkinClassic) { collections[skin] = ownCollection; return true; }
         // (made already: it stays - the limit is only for new ones. It used to come first: once more than 40 looks had been
         // made in a session - a busy place, many pairs' colours - not even one made before was taken any more, and no
@@ -349,6 +349,7 @@ internal sealed class StandInLooks(WhoseSettings whose, FilesAhead filesAhead, P
             var added = PenumbraFunc<string, Guid, Dictionary<string, string>, string, int, int>("Penumbra.AddTemporaryMod.V5", Tag, collection, paths, string.Empty, 99);
             if(added != 0) { Log.Warning($"[leash] skin {skin}: Penumbra didn't take its files ({added})"); Fails(skin); Delete(collection); return false; }
             collections[skin] = collection;
+            wantedAt[skin] = now;
             Log.Information($"[leash] skin {skin}: Penumbra collection {collection}");
             return true;
         } catch(Exception ex) {
@@ -401,7 +402,10 @@ internal sealed class StandInLooks(WhoseSettings whose, FilesAhead filesAhead, P
     internal Guid CollectionOf(string skin) => collections.TryGetValue(skin, out var skinned) ? skinned : ownCollection;
 
     /// <summary>Looks asked for in the same frame are the same age when one has to make room.</summary>
-    internal void WantedNow(string skin, DateTime now) => wantedAt[skin] = now;
+    internal void WantedNow(string skin, DateTime now) {
+        // Only a collection can make room. A colour passed over before its files were ready used to stay here forever.
+        if(collections.ContainsKey(skin)) wantedAt[skin] = now;
+    }
 
     /// <summary>Its files are being written.</summary>
     internal bool Coming(string skin) => coming?.Has(skin) == true;

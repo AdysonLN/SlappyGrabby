@@ -208,7 +208,7 @@ internal sealed class StandIns(StandInLooks looks, OwnObjects ownObjects, Action
         if(CarriesOn(key, skin, skins, now)) return;
         if(!Presence.Has(key.Holder) || BetweenAreas || looks.OwnFailed || !looks.Ready()) return;
         var asked = skin;
-        var ready = looks.ForAll ? true : Prepare(skin, key.Holder);
+        var ready = looks.ForAll ? true : Prepare(skin, now, key.Holder);
         if(ready == null) return;   // (its files being written: a frame or a few)
         if(ready == false) {
             if(RpSlot(key.Leashed) && !looks.Failed(skin)) noRoom(key.Holder);
@@ -218,7 +218,7 @@ internal sealed class StandIns(StandInLooks looks, OwnObjects ownObjects, Action
         Make(key, now, territory, skin, asked);
     }
 
-    private bool? Prepare(string skin, nint pays = 0) => looks.Prepare(skin, drawn ??= DrawnWith, pays);
+    private bool? Prepare(string skin, DateTime now, nint pays = 0) => looks.Prepare(skin, drawn ??= DrawnWith, now, pays);
 
     /// <summary>False if taken away for one in the look asked for.</summary>
     private bool Stays((nint Holder, nint Leashed) key, StandIn have, string skin, DateTime now) {
@@ -227,13 +227,13 @@ internal sealed class StandIns(StandInLooks looks, OwnObjects ownObjects, Action
         // drawn, four lines in the log each time)
         if(have.Skin != skin && have.Asked != skin && !looks.ForAll) {
             // (another colour of the same: this one till its files are written)
-            if(TypePart(have.Skin) == TypePart(skin) && Prepare(skin, key.Holder) == null) return true;
+            if(TypePart(have.Skin) == TypePart(skin) && Prepare(skin, now, key.Holder) == null) return true;
             Remove(key, have);
             return false;
         }
         // (...but its own look tried again every few seconds: room made since, it's made again in that one)
         if(have.Skin != skin && have.Asked == skin && !looks.ForAll && (now - have.AskedAgainAt).TotalSeconds > 5) {
-            var again = Prepare(skin);
+            var again = Prepare(skin, now);
             if(again != null) have.AskedAgainAt = now;
             if(again == true) { Remove(key, have); return false; }
         }
