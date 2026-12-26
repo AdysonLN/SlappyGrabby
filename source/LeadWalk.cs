@@ -201,6 +201,20 @@ internal sealed partial class Leading(Settings config, Holds holds, HoldPoses ho
         if(leashLines.RemoveAll(line => !line.Balloon && present.Contains(line.Actor) && DrawnLalafell(line.Actor)) > 0) RenumberLeashes();
         LeashesOffGone(Gone);
         LetGoOnMounts(self.Address);
+        var (holding, following) = HeldAndFollowing(self);
+        var tailLed = new HashSet<nint>();
+        foreach(var who in holding) LeadOne(self, who, new(at, selfMoved, selfVelocity, moving, dt), tailLed);
+        tailLedNow = tailLed;
+        KeepLeashedApart(self, holding, dt);
+        ReleaseUnheld(holding, following);
+        BreakIfStuck(dt);
+        RetakeHands();
+        companions.ClearCopyTries(holding, following);
+        UpdateHeldIdle(holding, present);
+        StepLed(dt);
+    }
+
+    private (HashSet<nint> Holding, HashSet<nint> Following) HeldAndFollowing(IPlayerCharacter self) {
         var holding = new HashSet<nint>();
         foreach(var h in hands)
             if(h is { Releasing: false } && ZoneDef.All[h.Zone].Kind == ZoneKind.Hand && h.Actor != self.Address) holding.Add(h.Actor);
@@ -224,16 +238,7 @@ internal sealed partial class Leading(Settings config, Holds holds, HoldPoses ho
         foreach(var remote in remotes.Values)
             if(remote.Owner != 0 && HoldsMyHand(remote, self.Address) && people.WalkAgreed(remote) && ILead(remote)) holding.Add(LedKey(remote.Owner));
         holding.RemoveWhere(who => !ObjectAlive(who));   // (whatever they're here for: each is read below)
-        var tailLed = new HashSet<nint>();
-        foreach(var who in holding) LeadOne(self, who, new(at, selfMoved, selfVelocity, moving, dt), tailLed);
-        tailLedNow = tailLed;
-        KeepLeashedApart(self, holding, dt);
-        ReleaseUnheld(holding, following);
-        BreakIfStuck(dt);
-        RetakeHands();
-        companions.ClearCopyTries(holding, following);
-        UpdateHeldIdle(holding, present);
-        StepLed(dt);
+        return (holding, following);
     }
 
     private readonly record struct LeadStep(Vector3 At, Vector3 Moved, Vector3 Velocity, bool Moving, float Dt);
