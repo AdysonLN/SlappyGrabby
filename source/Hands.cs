@@ -3399,82 +3399,99 @@ public sealed partial class Plugin {
                         (MeasuredRadius(hold.Actor) > 0 ? string.Empty : $"\n{(measuring.ContainsKey(hold.Actor) ? "measuring..." : measureNote)}") : string.Empty,
                 };
             }
-            if(preview) {
-                if(touched.Contains(hand)) {
-                    using var capture = Time("preview: mesh capture");
-                    CaptureGhostHand(previewMesh!, body, pose, side, rootAt, rootTurn, rootScale, solve.HandDelta, solve.Cancelling);
-                }
-                wrapHold = null;
-                tubeOn = contactOn = false;
-                continue;
-            }
-            // blend in / out: between the animation's arm and ours
-            var w = hold.Slap && !hold.SlapHit ? hold.Weight : SmoothStep(hold.Weight);
-            var blendsFrom = set.BlendFrom;
-            if(hold is { Slap: true, Swing: { } swinging }) {
-                // (the arm's on the spot: each joint swung back from there, the body a little with it)
-                var heading = Read(pose, BoneIndex(body, pose, "j_sebo_c"), out _, out var chestIs) ? Quaternion.Normalize(chestIs * Quaternion.Inverse(RestTurn(pose, BoneIndex(body, pose, "j_sebo_c")))) : Quaternion.Identity;
-                var away = SwingSlap(body, pose, side, hold, swinging, -solve.PalmFace, heading, rootScale.Y, touched);
-                var turns = set.SlapTurns == side;
-                var turned = swinging.Turn(turns ? away * w : 0, turns && hands[1 - side] == null);
-                if(turned > 1e-4f) {
-                    TurnUpperBody(actor, body, pose, heading, new Vector3(-turned, 0, 0), side == 0 ? 1 : -1, starts, touched);
-                    // (the other arm's gone with it: what that hand blends in from / out to)
-                    if(hands[1 - side] != null) {
-                        if(ReferenceEquals(set.BlendFrom, starts)) {
-                            set.BlendFrom = SpareStarts();
-                            foreach(var (index, start) in starts) set.BlendFrom[index] = start;
-                        }
-                        foreach(var index in Subtree(body, pose, ArmTop(body, pose, 1 - side, BoneIndex(body, pose, Sided.Bone("j_ude_a_", SideName[1 - side])))))
-                            if(BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate) is var bone && bone != null) set.BlendFrom[index] = *bone;
-                    }
-                }
-                if(!hold.SlapHit && SlapFrom(body, pose, swinging) is { } armWas) blendsFrom = armWas;
-            }
-            if(w < 0.999f) BlendArm(pose, Subtree(body, pose, ArmTop(body, pose, side, upper)), blendsFrom, touched, w);
-            if(hold is { Slap: true, Swing: { } slapWay }) SlapNote(body, pose, Subtree(body, pose, ArmTop(body, pose, side, upper)), slapWay);
-            // Customize+'s own turns on the arm bones (carried down to the hand and fingers) undone, so the arm is
-            // drawn just as posed here. After the blend - so what's measured next frame (the hand as wanted against as
-            // drawn) is the arm as it really is - and blended in / out with it: letting go, its turns come back
-            // smoothly instead of all at once when the hand's gone
-            // (the wrapping is this hand's only: left set, the next fingers posed anywhere - a leash fist, a phone, someone
-            // else's hand - wrapped onto THIS hand's skin with THIS hand's curls, and the two took turns: every posed
-            // finger shook)
-            wrapHold = null;
-            tubeOn = contactOn = false;
-            if(solve.Cancelling) {
-                var tree = Subtree(body, pose, upper);
-                using var lentPlain = Spare.Array(w < 0.999f ? tree.Length : 0, out hkQsTransformf[] was);
-                var plain = w < 0.999f ? was : null;
-                if(plain != null) {
-                    for(var k = 0; k < tree.Length; k++) {
-                        var bone = BoneAt(pose, tree[k], hkaPose.PropagateOrNot.DontPropagate);
-                        if(bone != null) plain[k] = *bone;
-                    }
-                }
-                hold.HasWantedHand = CancelAfterUs(BodyFor(actor), body, pose, upper, hand, out hold.WantedHand);
-                if(plain != null)
-                    for(var k = 0; k < tree.Length; k++) {
-                        var bone = BoneAt(pose, tree[k], hkaPose.PropagateOrNot.DontPropagate);
-                        if(bone == null) continue;
-                        *bone = Blend(plain[k], *bone, w);
-                    }
-                // (fingering: where the wrist is against her hips taken again - as set now, Customize+'s turns undone. Taken
-                // before that, putting the hand back on her hips later undid the undoing: the hand drawn a clavicle's
-                // stretch off - and past 30 cm left as it was, so it flicked between the two)
-                if(hold.Finger && hold.FollowFrame == renderFrame) FingerFollowNote(hold, body, pose, side, rootAt, rootTurn, rootScale);
-            }
-            if(solve.StrokeChain >= 0 && !hold.Releasing && !hold.Away && w > .01f && !testToy.Held(hold.Actor) &&
-               Read(pose, hand, out var wristAt, out var wristTurn))
-                strokeLinks.Add(new StrokeLink(hold, actor, side, hold.Actor, solve.StrokeChain, solve.StrokeT, solve.StrokePoint, solve.StrokeDir,
-                    set.ToWorld(wristAt), Quaternion.Normalize(rootTurn * wristTurn), w));
-            if(hold.Releasing && hold.Weight <= 0) {
-                hands[side] = null;
-                if(hold.Zone == HairZone) ForgetHairIfFree(hold.Actor);
-            }
+            FinishHand(solve);
         }
         if(set.MetBack is { } goesBack) arms.MeetDrawn(actor, body, pose, set.MetArm, goesBack, touched);
         PhaseEnd(ref phase);
+        LeaveBody(set, followed);
+    }
+
+    /// <summary>The hand blended in or out, a slap swung, Customize+'s turns undone - or the ghost's hand taken down.</summary>
+    private unsafe void FinishHand(HandSolve solve) {
+        var set = solve.Set;
+        var (actor, hands, body, preview, previewMesh, rootAt, rootTurn, rootScale, starts) = (set.Actor, set.Hands, set.Body, set.Preview, set.Mesh, set.RootAt, set.RootTurn, set.RootScale, set.Starts);
+        var pose = set.Pose;
+        var touched = set.Touched;
+        var (hold, side, upper, hand) = (solve.Hold, solve.Side, solve.Upper, solve.Hand);
+        if(preview) {
+            if(touched.Contains(hand)) {
+                using var capture = Time("preview: mesh capture");
+                CaptureGhostHand(previewMesh!, body, pose, side, rootAt, rootTurn, rootScale, solve.HandDelta, solve.Cancelling);
+            }
+            wrapHold = null;
+            tubeOn = contactOn = false;
+            return;
+        }
+        // blend in / out: between the animation's arm and ours
+        var w = hold.Slap && !hold.SlapHit ? hold.Weight : SmoothStep(hold.Weight);
+        var blendsFrom = set.BlendFrom;
+        if(hold is { Slap: true, Swing: { } swinging }) {
+            // (the arm's on the spot: each joint swung back from there, the body a little with it)
+            var heading = Read(pose, BoneIndex(body, pose, "j_sebo_c"), out _, out var chestIs) ? Quaternion.Normalize(chestIs * Quaternion.Inverse(RestTurn(pose, BoneIndex(body, pose, "j_sebo_c")))) : Quaternion.Identity;
+            var away = SwingSlap(body, pose, side, hold, swinging, -solve.PalmFace, heading, rootScale.Y, touched);
+            var turns = set.SlapTurns == side;
+            var turned = swinging.Turn(turns ? away * w : 0, turns && hands[1 - side] == null);
+            if(turned > 1e-4f) {
+                TurnUpperBody(actor, body, pose, heading, new Vector3(-turned, 0, 0), side == 0 ? 1 : -1, starts, touched);
+                // (the other arm's gone with it: what that hand blends in from / out to)
+                if(hands[1 - side] != null) {
+                    if(ReferenceEquals(set.BlendFrom, starts)) {
+                        set.BlendFrom = SpareStarts();
+                        foreach(var (index, start) in starts) set.BlendFrom[index] = start;
+                    }
+                    foreach(var index in Subtree(body, pose, ArmTop(body, pose, 1 - side, BoneIndex(body, pose, Sided.Bone("j_ude_a_", SideName[1 - side])))))
+                        if(BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate) is var bone && bone != null) set.BlendFrom[index] = *bone;
+                }
+            }
+            if(!hold.SlapHit && SlapFrom(body, pose, swinging) is { } armWas) blendsFrom = armWas;
+        }
+        if(w < 0.999f) BlendArm(pose, Subtree(body, pose, ArmTop(body, pose, side, upper)), blendsFrom, touched, w);
+        if(hold is { Slap: true, Swing: { } slapWay }) SlapNote(body, pose, Subtree(body, pose, ArmTop(body, pose, side, upper)), slapWay);
+        // Customize+'s own turns on the arm bones (carried down to the hand and fingers) undone, so the arm is
+        // drawn just as posed here. After the blend - so what's measured next frame (the hand as wanted against as
+        // drawn) is the arm as it really is - and blended in / out with it: letting go, its turns come back
+        // smoothly instead of all at once when the hand's gone
+        // (the wrapping is this hand's only: left set, the next fingers posed anywhere - a leash fist, a phone, someone
+        // else's hand - wrapped onto THIS hand's skin with THIS hand's curls, and the two took turns: every posed
+        // finger shook)
+        wrapHold = null;
+        tubeOn = contactOn = false;
+        if(solve.Cancelling) {
+            var tree = Subtree(body, pose, upper);
+            using var lentPlain = Spare.Array(w < 0.999f ? tree.Length : 0, out hkQsTransformf[] was);
+            var plain = w < 0.999f ? was : null;
+            if(plain != null) {
+                for(var k = 0; k < tree.Length; k++) {
+                    var bone = BoneAt(pose, tree[k], hkaPose.PropagateOrNot.DontPropagate);
+                    if(bone != null) plain[k] = *bone;
+                }
+            }
+            hold.HasWantedHand = CancelAfterUs(BodyFor(actor), body, pose, upper, hand, out hold.WantedHand);
+            if(plain != null)
+                for(var k = 0; k < tree.Length; k++) {
+                    var bone = BoneAt(pose, tree[k], hkaPose.PropagateOrNot.DontPropagate);
+                    if(bone == null) continue;
+                    *bone = Blend(plain[k], *bone, w);
+                }
+            // (fingering: where the wrist is against her hips taken again - as set now, Customize+'s turns undone. Taken
+            // before that, putting the hand back on her hips later undid the undoing: the hand drawn a clavicle's
+            // stretch off - and past 30 cm left as it was, so it flicked between the two)
+            if(hold.Finger && hold.FollowFrame == renderFrame) FingerFollowNote(hold, body, pose, side, rootAt, rootTurn, rootScale);
+        }
+        if(solve.StrokeChain >= 0 && !hold.Releasing && !hold.Away && w > .01f && !testToy.Held(hold.Actor) &&
+           Read(pose, hand, out var wristAt, out var wristTurn))
+            strokeLinks.Add(new StrokeLink(hold, actor, side, hold.Actor, solve.StrokeChain, solve.StrokeT, solve.StrokePoint, solve.StrokeDir,
+                set.ToWorld(wristAt), Quaternion.Normalize(rootTurn * wristTurn), w));
+        if(hold.Releasing && hold.Weight <= 0) {
+            hands[side] = null;
+            if(hold.Zone == HairZone) ForgetHairIfFree(hold.Actor);
+        }
+    }
+
+    /// <summary>Both hands are on: what was posed is noted, for a frozen pose and for whoever poses the body after the hands.</summary>
+    private unsafe void LeaveBody(HandSet set, List<nint> followed) {
+        var (actor, hands, body, afterKiss, preview, starts, touched) = (set.Actor, set.Hands, set.Body, set.AfterKiss, set.Preview, set.Starts, set.Touched);
+        var pose = set.Pose;
         if(!ReferenceEquals(set.BlendFrom, starts)) HandBack(set.BlendFrom);
         if(preview) { HandBack(starts); HandBack(touched); return; }
         // remember what was written on top of what, so a frozen pose doesn't stack it
