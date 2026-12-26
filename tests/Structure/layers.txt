@@ -264,6 +264,8 @@
   HandLife
   HandPlace
   HandPlaceArm
+  HandSet
+  HandSolve
   HandWay
   HandWayChoice
   HeldPlayers
@@ -752,5 +754,7 @@ plain data, handed from one to another:
   ActorLook
   BodyRoom
   HandPoint
+  HandSet
+  HandSolve
   MeasuredNeeds
   StrapWay
