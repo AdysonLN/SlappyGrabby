@@ -164,7 +164,7 @@ public sealed partial class Plugin {
         // (GPose: none - actors are placed there with a posing tool)
         if(Client.IsGPosing) { alignDrawerShown = 0f; return; }
         var posing = false;
-        var subject = posing ? SceneNudgeFor() : 0;
+        var subject = posing ? sceneAligns.NudgeFor(gposeEditing, GposeSelfCopy()?.Address ?? 0) : 0;
         var scale = Dalamud.Interface.Utility.ImGuiHelpers.GlobalScale;
         var style = ImGui.GetStyle();
         var dt = Math.Clamp(ImGui.GetIO().DeltaTime, 0f, 0.1f);
@@ -210,15 +210,13 @@ public sealed partial class Plugin {
             // (its content slides with it: out from under the DPS window)
             var x = right ? tab + pad - panel * (1f - t) : pad - panel * (1f - t);
             var ready = posing ? subject != 0 : lineUps.NudgeReady;
-            var place = posing ? ScenePlaceOf(subject, false) : null;
             ImGui.SetCursorPos(new Vector2(x, pad));
             ImGui.AlignTextToFramePadding();
             ImGui.TextUnformatted("Align nudge");
             if(ImGui.IsItemHovered()) PluginTip.Text(posing ? "Moves and turns the actor whose settings are shown (none picked: you) - on top of where auto align put it, if it did."
                 : ready ? "Moves and turns you a little - on top of where auto align put you, if it did." : "For while you're in a DPS.");
             var changed = false;
-            var by = posing ? place?.Nudge ?? Vector3.Zero : lineUps.Nudge;
-            var turn = posing ? place?.NudgeTurn ?? 0f : lineUps.NudgeTurn;
+            var (by, turn) = posing ? sceneAligns.NudgeOf(subject) : (lineUps.Nudge, lineUps.NudgeTurn);
             ImGui.BeginDisabled(!ready);
             var resetWidth = ImGui.CalcTextSize("Reset").X + style.FramePadding.X * 2;
             ImGui.SameLine(x + panel - pad * 2 - resetWidth);
@@ -236,9 +234,8 @@ public sealed partial class Plugin {
             Row("Turn", "alignturn", ref turn, 0.1f, "%.1f deg");
             turn = WrapDegrees(turn);
             ImGui.EndDisabled();
-            if(changed && ready && posing) {
-                if(ScenePlaceOf(subject, true) is { } moved) { moved.Nudge = by; moved.NudgeTurn = turn; ScenePlaceApply(subject, moved); }
-            } else if(changed && ready) lineUps.Put(by, turn);
+            if(changed && ready && posing) sceneAligns.Nudge(subject, by, turn);
+            else if(changed && ready) lineUps.Put(by, turn);
         }
         // the tab: the arrow at the DPS window's edge, at the top - out it points in, in it points out
         var tabAt = at + new Vector2(right ? 0f : width - tab, 0f);

@@ -57,7 +57,7 @@ public sealed partial class Plugin {
                 new("actors", LayActors),
                 new("trace: lay", () => HeadTrace("lay")),
                 new("balloon", ApplyBalloons),               // (first: everything after poses the body where it's drawn)
-                new("lineup: bodies", () => { lineUps.Render(); SceneAlignRender(); IpcAlignRender(); }),
+                new("lineup: bodies", () => { lineUps.Render(); sceneAligns.Render(); IpcAlignRender(); }),
                 new("dangle: penis", () => ApplyDangle(true)),
                 new("physics", StepAndApply),
                 new("trace: physics", () => { LegTrace("physics"); HeadTrace("physics"); }),
@@ -247,7 +247,7 @@ public sealed partial class Plugin {
                 new("test copy kept", UpdateTestClone),
                 new("actors kept", UpdateActors),
                 new("phone crowd", FindCrowd),
-                new("scene align", UpdateSceneAlign),        // (the actors of your own - Actors.cs)
+                new("scene align", () => sceneAligns.Update(TimingIsTheirs)),        // (the actors of your own - Actors.cs)
                 new("standard movement", StandardMovementTick),   // (legacy movement: standard while you follow, carry, fight or have the phone out - StandardMovement.cs)
                 new("phone", UpdatePhone),
                 new("toybox", UpdateToybox),

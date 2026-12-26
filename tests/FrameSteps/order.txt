@@ -22,7 +22,7 @@ Bones | test copy | LayTestClone
 Bones | actors | LayActors
 Bones | trace: lay | () => HeadTrace("lay")
 Bones | balloon | ApplyBalloons
-Bones | lineup: bodies | () => { lineUps.Render(); SceneAlignRender(); IpcAlignRender(); }
+Bones | lineup: bodies | () => { lineUps.Render(); sceneAligns.Render(); IpcAlignRender(); }
 Bones | dangle: penis | () => ApplyDangle(true)
 Bones | physics | StepAndApply
 Bones | trace: physics | () => { LegTrace("physics"); HeadTrace("physics"); }
@@ -195,7 +195,7 @@ UiOn | held faces | ApplyFaces
 UiOn | test copy kept | UpdateTestClone
 UiOn | actors kept | UpdateActors
 UiOn | phone crowd | FindCrowd
-UiOn | scene align | UpdateSceneAlign
+UiOn | scene align | () => sceneAligns.Update(TimingIsTheirs)
 UiOn | standard movement | StandardMovementTick
 UiOn | phone | UpdatePhone
 UiOn | toybox | UpdateToybox

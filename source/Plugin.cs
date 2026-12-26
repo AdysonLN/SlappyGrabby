@@ -78,6 +78,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly DpsSpeeds dpsSpeeds;
     private readonly SpotShifts spotShifts;
     internal readonly LineUps lineUps;
+    private readonly SceneAligns sceneAligns;
     private string hookProblem => renderOrder.Hooked ? string.Empty : "Couldn't hook into the game's rendering.\nRestart the game to fix it. If this is still here after that, a game update may have moved it.";
 
     public Plugin() {
@@ -116,6 +117,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         testToy = MakeTestToy();
         spotShifts = new SpotShifts(() => config.MeasuredSpots, holeSpots, measuredSpots);
         lineUps = new LineUps(scene, dpsSpeeds, spotShifts, myDps, new((who, ident, which, bottom) => DpsBegin(who, ident, which, bottom), DpsMakeWay, HardAtOnce), AnimByOther, Who);
+        sceneAligns = new SceneAligns(spotShifts, IsActor, ActorOfMine);
         surfaceLook = new SurfaceLook(overlay, picture, GhostHostReady, RpSpotUnder, IsStandIn);
         drinkColour = new DrinkColour(rpItems, () => clock.Elapsed.TotalSeconds, RpModelOf, () => rpFolder);
         looseModels = new LooseModels(ownObjects, () => clock.Elapsed.TotalSeconds, () => renderFrame,

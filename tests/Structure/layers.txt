@@ -344,6 +344,7 @@
   RpTipsy
   RpTipsyWalk
   RpWakes
+  SceneAligns
   ShaftAfter
   ShaftNotes
   SharedClimax
@@ -590,7 +591,6 @@
   RpTumble.cs
   RpUnseen.cs
   RpWeapon.cs
-  SceneAlign.cs
   SelfieStick.cs
   ShotHits.cs
   SignEdit.cs

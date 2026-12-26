@@ -203,6 +203,11 @@ internal static unsafe class Program {
         else Do(LinesOf(h), "Begin", h.Settings, who.At, "", which, bottom);
     }
 
+    private static void InScene(Headless h, Drawn giver, Drawn receiver, int which) {
+        if(ScenesOf(h) == h.Plugin) Do(h.Plugin, "SceneAlignAsk", giver.At, receiver.At, which);
+        else Do(ScenesOf(h), "Ask", h.Settings, giver.At, receiver.At, which);
+    }
+
     private static void Dps(Headless h, params (Drawn From, Drawn On, int Which)[] pairs) {
         var spot = Headless.New("DpsHole");
         h.Going("Dps", "dpsNow", pairs.Select(p => (object)new object[] { p.From.At, p.On.At, p.Which, spot }).ToArray());
@@ -480,6 +485,17 @@ internal static unsafe class Program {
             Is(wrong, "said as it's over", heels.Count, was);
             Is(wrong, "to be nudged after it", Ready(h), false);
         });
+        Case("the DPS you were lined up for goes on in another spot: still lined up for it; over: no more", (h, wrong) => {
+            bool For() => Headless.Field(LinesOf(h).GetType(), "linedUpFor")!.GetValue(LinesOf(h)) != null;
+            Begin(h, pal, Pussy, true);
+            Run(h, wrong);
+            h.Call("SwitchDps", pal.At, me.At, Pussy, Finger);
+            Lines(h);
+            Is(wrong, "lined up for it", For(), true);
+            ((IList)h.Get("myDps")!).Clear();
+            Lines(h);
+            Is(wrong, "lined up for one that's over", For(), false);
+        });
         Case("a DPS somebody else began, nudged and put back: your offset off again", (h, wrong) => {
             Dps(h, (pal, me, Pussy));
             Lines(h);
@@ -496,7 +512,7 @@ internal static unsafe class Program {
     private static void Scenes() {
         Case("two of a scene, one of them an actor of yours: that one's put there, turned as the other", (h, wrong) => {
             h["actorAddresses"] = new[] { third.At };
-            Do(ScenesOf(h), "Ask|SceneAlignAsk", pal.At, third.At, Pussy);
+            InScene(h, pal, third, Pussy);
             Bones(h);
             Step(h, "UiOn", "scene align");
             third.Put(default, 0);
@@ -505,10 +521,10 @@ internal static unsafe class Program {
             Is(wrong, "the other's place", pal.Stands, new Vector3(100.1f, 5, 80.6f));
         });
         Case("neither can be moved, or auto align is off: nothing", (h, wrong) => {
-            Do(ScenesOf(h), "Ask|SceneAlignAsk", pal.At, third.At, Pussy);
+            InScene(h, pal, third, Pussy);
             h["actorAddresses"] = new[] { third.At };
             h.Setting("AutoAlign", false);
-            Do(ScenesOf(h), "Ask|SceneAlignAsk", pal.At, third.At, Pussy);
+            InScene(h, pal, third, Pussy);
             Bones(h);
             Step(h, "UiOn", "scene align");
             Is(wrong, "their place", third.Stands, new Vector3(99, 5, 81));
