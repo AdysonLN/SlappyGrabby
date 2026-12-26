@@ -15,7 +15,6 @@ internal sealed class KissStance {
     internal ReachSpot? Spot;
     internal ReachState Choice;
     internal ReachGlide Glide;
-    internal ReachPoint ShownPoint;
     internal ReachState Pins;
     internal float DropShown, SeatShown, Transfer;
     public KissLegs To;
@@ -348,11 +347,9 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
     }
 
     private static unsafe bool GlideToSpot(ref LegBody p, KissStance stance, in ReachPosture destination, bool keep, float dt, float w) {
-        if(stance.Spot is not { } spot) return false;
-        var goal = spot.Goal;
         var glide = stance.Glide;
         var on = glide.Progress > 0f;
-        var returning = on && (!keep || glide.Releasing || glide.Posture != destination || stance.ShownPoint != goal.Point);
+        var returning = on && (!keep || glide.Releasing || glide.Posture != destination);
         var legs = returning ? glide.Posture : destination;
         var step = dt / (legs.Sit.HasValue ? .9f : .5f);
         var all = SmoothStep(Math.Clamp(glide.Progress + (returning ? -step : step), 0f, 1f));
@@ -369,21 +366,18 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
         var frame = p.Frame(facing);
         var bounds = new ReachBounds(p.Ground, Rise: legs.Rise, KneeAhead: legs.KneeAhead, Spread: legs.Spread);
         Span<ReachMove> moves = stackalloc ReachMove[ApeReach.MaxMoves];
+        // Leaning and HandsBack reach from these hips. Switching between lips and hands
+        // mustn't take the same kneel back through standing.
         Span<ReachGoal> goals = stackalloc ReachGoal[1];
-        goals[0] = goal;
+        goals[0] = new(ReachPoint.Hips, stance.HaraTo);
         Span<ReachMiss> misses = stackalloc ReachMiss[1];
-        // The hands can need the legs before this frame's mouth is known. Leaning and HandsBack
-        // have their own timing (a lick only starts reaching near the floor).
-        Span<BackJoint> fixedBack = stackalloc BackJoint[ApeReach.BackMoves];
-        fixedBack.Clear();
-        var result = ApeReach.Glide(frame, goals[..(keep ? 1 : 0)], bounds, destination, step, moves, misses, ref glide, fixedBack);
+        var result = ApeReach.Glide(frame, goals[..(keep ? 1 : 0)], bounds, destination, step, moves, misses, ref glide);
         if(!result.Found) return false;
         RotateSubtree(p.Body, p.Pose, p.Hara, p.HaraAt, tip, p.Touched, nameof(KissLegsApply));
         p.Reach.Put(moves[..result.MoveCount], p.Touched);
         RotateSubtree(p.Body, p.Pose, p.Hara, p.HaraAt, facing, p.Touched, nameof(KissLegsApply));
 
         stance.Glide = glide;
-        if(!glide.Releasing) stance.ShownPoint = goal.Point;
         // While changing, the knees on screen can still belong to the old request.
         stance.To = LegsOf(glide.Posture, stance.To);
         stance.W = glide.Progress;

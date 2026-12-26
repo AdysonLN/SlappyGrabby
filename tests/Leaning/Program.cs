@@ -8,6 +8,7 @@ using System.Reflection;
 using System.Security.Cryptography;
 using Ape.Posing;
 using Dalamud.Game.ClientState.Objects.SubKinds;
+using FFXIVClientStructs.Havok.Animation.Rig;
 
 namespace GrabbySlappy.Tests;
 
@@ -57,6 +58,7 @@ internal static partial class Program {
         TrialLegs();
         RecordingHeaders();
         KeepKneeling();
+        KissWhileHolding();
         LickSway();
         Wheel();
         var was = File.ReadAllLines(file);
@@ -258,6 +260,37 @@ internal static partial class Program {
         Check("the knees come up at their own pace", up.Releasing && MathF.Abs(up.Progress - (1 - 12 * Dt / .9f)) < .001f, N(up.Progress));
         two.Go(48, _ => h.Call("stances.KissStancesHold"));
         Check("the glide leaves with the stance", h.Call("scene.Stances.Of", Me.Address) == null, N(GlideOf(two.Mine).Progress));
+    }
+
+    private static unsafe void KissWhileHolding() {
+        var two = new Two();
+        h["GrabCrouchOn"] = true;
+        var kiss = new Ask(At(0, .55f, .45f), -Vector3.UnitZ);
+        two.Go(75, t => t.Lean(kiss));
+        var down = GlideOf(two.Mine);
+        var body = h.Call("HandBody", Me.Address);
+        var pose = Pointer.Box(two.Mine.Pose, typeof(hkaPose*));
+        var hands = (Array)h.Get(Headless.OwnHands)!;
+        void Hold(int side) {
+            hands.SetValue(null, 1 - side);
+            hands.SetValue(Headless.New("HandHold", ("Side", side), ("Actor", Pal.Address), ("Zone", -1), ("SurfaceWorld", At(0, .75f, .15f))), side);
+        }
+        var stays = down.Progress == 1 && down.Posture.Sit.HasValue;
+        void Reach(Two t) {
+            h.Call("stances.HandsLegs", Me.Address, body, pose, hands, Here, Quaternion.Identity, Vector3.One);
+            stays &= Supports($"holding, frame {t.Frame}", t, t.Mine) && GlideOf(t.Mine).Posture == down.Posture;
+        }
+        Hold(0);
+        two.Go(1, Reach);
+        h.Put("kissWeight", Me.Address, 1f);
+        // The hands use the mouth's spot from the frame before.
+        two.Go(3, t => { Reach(t); t.Lean(kiss); });
+        h.Put("kissWeight");
+        two.Go(1, Reach);
+        Hold(1);
+        two.Go(1, Reach);
+        Check("the knees stay down through a kiss and a change of hands", stays && two.Leant && (bool)h.Call("stances.BowingToHands", Me.Address)!,
+            $"{down.Posture} to {GlideOf(two.Mine).Posture}");
     }
 
     private static void LickSway() {
