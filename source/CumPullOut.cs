@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
-using GameObjectStruct = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
 
 namespace GrabbySlappy;
 
@@ -225,24 +224,8 @@ public sealed partial class Plugin {
 
     /// <summary>The rope on its stand-in: two of the cum model's tubes end to end (after it snaps: one each half) - thick
     /// at the ends, thin where it's drawn out; the rest folded away.</summary>
-    private unsafe void DrawPullRope(nint me, Vector3 mouth, float holeFade, float tipFade) {
-        WantLeashActor(me, PullRopeSlot, CumShotLook);
-        var actor = LeashActorOf(me, PullRopeSlot);
-        if(actor == 0) return;
-        var pose = MinionPose(actor, out var skeleton);
-        if(pose == null || skeleton == null) return;
-        var ready = StandInChecked(me, PullRopeSlot);
-        if(((GameObjectStruct*)actor)->DrawObject is var shown && shown != null) {
-            if(shown->IsVisible != ready) shown->IsVisible = ready;
-            var model = (FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase*)shown;
-            var solid = CumSolid;
-            if(MathF.Abs(model->GetTransparency() - solid) > 0.005f) model->SetTransparency(solid);
-        }
-        PlaceStandIn(actor, skeleton, mouth, 3f);
-        var root = skeleton->Transform;
-        var standAt = (Vector3)root.Position;
-        var toModel = Quaternion.Inverse(root.Rotation);
-        var standScale = MathF.Max(root.Scale.Y, 0.01f);
+    private void DrawPullRope(nint me, Vector3 mouth, float holeFade, float tipFade) {
+        if(!StandInFor(me, PullRopeSlot, CumShotLook, mouth, 3f, CumSolid, out var stand)) return;
         CameraPosition(out var camera);
         var thick = Math.Clamp(config.CumThickness, 0.4f, 2.5f);
         var drawn = MathF.Max(pullSeg * (PullPoints - 1), 0.001f);
@@ -260,12 +243,12 @@ public sealed partial class Plugin {
                 var along = SafeNormal(next - back, -Vector3.UnitY);
                 if(k == StrandPoints - 1) along = SafeNormal(p - back, -Vector3.UnitY);
                 var turn = TowardCamera(p, along, camera, Vector3.Cross(along, Vector3.UnitX));
-                PutTubeBone(pose, StrandBoneBase + tube * 5 + k, StrandModelSpacing, standAt, toModel, standScale, p, turn, MathF.Max(Width(i), 0.0001f), k);
+                PutTubeBone(stand, StrandBoneBase + tube * 5 + k, StrandModelSpacing, p, turn, MathF.Max(Width(i), 0.0001f), k);
             }
         }
         Tube(0, 0, 1, 5);                                // (from the opening out)
         Tube(1, PullPoints - 1, -1, pullBroken ? 4 : 5);  // (from the tip back - snapped: its own four)
-        FoldTubes(pose, 2, standAt, toModel, standScale, mouth);
-        FoldBlobs(pose, 0, standAt, toModel, standScale, mouth);
+        FoldTubes(stand, 2, mouth);
+        FoldBlobs(stand, 0, mouth);
     }
 }
