@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Dalamud.Game.ClientState.Objects.Types;
 
 namespace GrabbySlappy.Tests;
 
@@ -24,6 +25,7 @@ internal static class Arrive {
         Ipc(check);
         Queues(check);
         Swaps(check);
+        SwapWithYou(check);
     }
 
     private static void Is(List<string> wrong, string what, object? now, object? wanted) { if(!Equals(now, wanted)) wrong.Add($"{what}: {Show.Value(now)}, not {Show.Value(wanted)}"); }
@@ -368,5 +370,47 @@ internal static class Arrive {
         Headless.Set(remote, "HoldSwapsFrom", DateTime.MinValue);
         if(!Swap()) wrong.Add("none is taken a second after");
         check("swapping places in a chain over and over: three a second, each by itself as ever", wrong, "so it is");
+    }
+
+    private static void SwapWithYou(Action<string, IReadOnlyList<string>, string> check) {
+        var wrong = new List<string>();
+        var h = Wire.Start();
+        var me = ((IGameObject)h.Call("SelfActor")!).Address;
+        var remote = ((IDictionary)h.Get("remotes")!)[Wire.PalUid]!;
+        var pair = Headless.New("SyncPair", ("Uid", Wire.PalUid), ("HandsOk", true));
+        h["SyncPairs"] = new[] { pair };
+        h.Put("byIdent", "you", me);
+        Headless.Set(remote, "AcceptsMe", true);
+        Wire.Wave(h);
+        var hands = (Array)h.Get(Headless.OwnHands)!;
+        var other = hands.GetValue(1)!;
+        void Swap(int count, string what, bool letGo) {
+            using var said = JsonDocument.Parse($"{{\"hswn\":{count},\"hsw\":\"you\"}}");
+            h.Call("ReceiveHoldChain", remote, said.RootElement);
+            Is(wrong, what, Of(other, "Releasing"), letGo);
+        }
+        hands.SetValue(null, 0);
+        Swap(1, "both ticked, hands apart", false);
+        Headless.Set(pair, "HandsOk", false);
+        var left = Headless.Kind("ZoneDef")!.GetMethod("HandZone")!.Invoke(null, [0]);
+        Headless.HandItems(remote).SetValue(Headless.New("HandHold", ("Actor", me), ("Zone", left)), 0);
+        Swap(2, "their hand on yours, still asking", false);
+        Headless.Set(pair, "HandsOk", true);
+        Swap(2, "the same swap after accepting", false);
+        Swap(3, "their hand on yours, agreed", true);
+
+        // (you took their hand before they went over to a copy)
+        var pal = (nint)Of(remote, "Owner")!;
+        var copy = Headless.Someone("Copy", 6, default).Address;
+        h.Put("npcClones", Headless.New("NpcClone", ("Clone", copy), ("Pair", true), ("Original", pal), ("Swapped", true)));
+        Headless.Set(remote, "Owner", copy);
+        Headless.Set(remote, "HoldSwapsFrom", DateTime.MinValue);
+        Headless.HandItems(remote).SetValue(null, 0);
+        Wire.Wave(h);
+        hands = (Array)h.Get(Headless.OwnHands)!;
+        other = hands.GetValue(1)!;
+        Swap(4, "your hand on theirs, now a copy", true);
+        Is(wrong, "their hand moved to your other side", Of(hands.GetValue(1), "Actor"), pal);
+        check("a swap with you: your other hand lets go only for someone you hold hands with", wrong, "so it does");
     }
 }

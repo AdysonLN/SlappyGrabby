@@ -253,6 +253,8 @@ public sealed partial class Plugin {
         var now = DateTime.UtcNow;
         if((now - remote.Holding.HoldSwapsFrom).TotalSeconds >= 1) (remote.Holding.HoldSwapsFrom, remote.Holding.HoldSwaps) = (now, 0);
         if(++remote.Holding.HoldSwaps > 3) return;
+        // (a tick alone doesn't put them in your hand, and a hand on yours may still be asking)
+        if(swapped == me.Address && (HoldSideOf(swapper) < 0 || !HandsAgreed(remote))) return;
         var swapperReal = PairOfCopy(swapper) is var sr and not 0 ? sr : swapper;
         Log.Trace("hands", $"{Who(swapper)} swaps places with {(swapped == me.Address ? "you" : NameOf(swapped))} (a chain)");
         if(swapped == me.Address) {
