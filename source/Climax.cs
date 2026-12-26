@@ -737,25 +737,18 @@ public sealed partial class Plugin {
         if(!Root(me, out var standFrom, out _, out _)) return;
         // onto the stand-ins: each one's cum on stand-ins of its own look (its owner's colour) - yours on yours, a pair's
         // on theirs - 34 blobs and 6 strands to one
-        var groups = fluidLooks.LiveLookGroups(me, shotPieces, cumStrands);
-        using var lent2 = Spare.Set(out HashSet<nint> usedSlots);
-        foreach(var (look, blobs, strands, mine) in groups) {
-            var need = Math.Max(Math.Max((blobs.Count + ShotPerStandIn - 1) / ShotPerStandIn, (strands.Count + StrandTubes - 1) / StrandTubes), mine ? 1 : 0);
-            var slots = fluidLooks.LiveSlotsFor(look, mine, need);
-            for(var a = 0; a < slots.Count; a++) {
-                var slot = slots[a];
-                usedSlots.Add(slot);
-                if(!StandInFor(me, slot, look, standFrom, 2f, CumSolid, out var stand)) continue;
+        foreach(var one in fluidLooks.Live(me, shotPieces, cumStrands)) {
+            for(var a = 0; a < one.Slots.Count; a++) {
+                if(!StandInFor(me, one.Slots[a], one.Look, standFrom, 2f, CumSolid, out var stand)) continue;
                 for(var k = 0; k < ShotPerStandIn; k++) {
                     var i = a * ShotPerStandIn + k;
-                    if(i >= blobs.Count) { PutShotBone(stand, k, standFrom, Quaternion.Identity, new Vector3(0.0001f)); continue; }
-                    PieceBone(blobs[i], out var centre, out var turn, out var stretch);
+                    if(i >= one.Blobs.Count) { PutShotBone(stand, k, standFrom, Quaternion.Identity, new Vector3(0.0001f)); continue; }
+                    PieceBone(one.Blobs[i], out var centre, out var turn, out var stretch);
                     PutShotBone(stand, k, centre, turn, stretch);
                 }
-                DrawStrandTubes(me, stand, strands, a * StrandTubes, now, standFrom);
+                DrawStrandTubes(me, stand, one.Strands, a * StrandTubes, now, standFrom);
             }
         }
-        fluidLooks.ReleaseLiveSlots(usedSlots);
 
         void PieceBone(ShotPiece p, out Vector3 centre, out Quaternion turn, out Vector3 stretch) {
             switch(p.Stage) {
