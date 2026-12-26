@@ -147,7 +147,7 @@ internal static class Arrive {
         }
         string Of(int people, params string[] words) => string.Concat(words.Select(w => $",\"{w}\":[{string.Join(',', Enumerable.Range(0, people).Select(i => $"\"INVENTED{i:0000}\""))}]"));
         const string Counts = "\"v\":1,\"h\":[],\"ses\":5,\"lg\":9,\"lc\":4,\"hswn\":3,\"yk\":2,\"ud\":[2,\"x\",4],\"cx\":3,\"cl\":[4,1],\"cc\":2,\"rc\":5,\"fd\":[1,0,0],\"hd\":[1,0,0],\"kcr\":7,\"nh\":1,\"rpk\":1,\"animOn\":1,\"duo\":[\"x\",7,1,3,5,0,0]," +
-            "\"dpw\":[[\"x\",1]],\"cyb\":[\"x\"],\"cyc\":[\"x\"],\"cyd\":[\"y\"],\"rpo\":[2,1,0,3.5,0.1],\"rph\":[\"x\",1,2],\"rpa\":1";
+            "\"dpw\":[[\"x\",1]],\"lx\":[[\"x\",0,1]],\"cyb\":[\"x\"],\"cyc\":[\"x\"],\"cyd\":[\"y\"],\"rpo\":[2,1,0,3.5,0.1],\"rph\":[\"x\",1,2],\"rpa\":1";
         string[] no = ["tx", "hn", "hx", "ln", "kyn", "cyn", "dpn", "dpt", "rtn", "animNo", "udn"], yes = ["hk", "ha", "lk", "kyk", "cyk", "dpk", "rtk", "tyk", "txo"];
         // (one that fits: as it is. Then the longest first, no more than it takes)
         var state = "{" + Counts + Of(3, no) + Of(3, yes) + ",\"ll\":\"" + new string('l', 500) + "\",\"l\":\"" + new string('\u624b', 300) + "\",\"cr\":0.5}";

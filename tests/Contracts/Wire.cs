@@ -93,6 +93,8 @@ internal static class Wire {
             Hear(h, OtherUid, $"{{\"v\":1,\"h\":[],\"ll\":[{{\"to\":\"{me}\",\"s\":0,\"n\":0,\"bl\":1}}]}}");
             h.Put("leashOnce", PalUid, OtherUid);
         });
+        // (older versions read lk. lx says which of that holder's lines aren't agreed to, by hand and slot)
+        yield return ("asked.leashes", MixedLeashes);
         yield return ("undress.no", h => h.Put("undressDenied", OtherUid, DateTime.UtcNow.AddHours(1)));
         yield return ("kiss", h => (h["kissMine"], h["kissTilt"], h["KissSounds"], h["KissCrouch"]) = (Pair(h, "kissMine", Pal.Address, 1234), new Vector2(11.6f, -7.2f), 2, false));
         yield return ("hug", h => h["hugOn"] = Pal.Address);
@@ -249,6 +251,12 @@ internal static class Wire {
         throw new InvalidOperationException($"no zone {kind}");
     }
     private static string Ident(IPlayerCharacter who) => (string)Headless.PluginType.GetMethod("CharacterIdent", Headless.Any)!.Invoke(null, [who.Name.TextValue, 0u])!;
+
+    internal static void MixedLeashes(Headless h) {
+        var me = Ident(Me);
+        Hear(h, PalUid, $$"""{"v":1,"h":[],"ll":[{"to":"{{me}}","s":0,"n":0},{"to":"{{me}}","s":0,"n":1,"cr":1},{"to":"{{me}}","s":1,"n":0,"bl":1}]}""");
+        h.Put("leashOnce", PalUid);
+    }
 
     /// <summary>You and two pairs around, everything else as on a first start.</summary>
     public static Headless Start() {

@@ -2,6 +2,8 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Text.Json;
+using Dalamud.Game.ClientState.Objects.Types;
 
 namespace GrabbySlappy.Tests;
 
@@ -17,6 +19,11 @@ internal static class ConsentAnswers {
         Hands(wrong);
         Once(wrong);
         check("what each tick and each once lets a pair do", wrong, "only what was agreed");
+        wrong = new();
+        Permissions(wrong);
+        Leashes(wrong);
+        DpsSpot(wrong);
+        check("taking back 18+, several leashes and one DPS spot", wrong, "only what is still agreed");
         wrong = new();
         Back(wrong);
         Questions(wrong);
@@ -166,6 +173,81 @@ internal static class ConsentAnswers {
         Expect(wrong, "the other way round", h.Call("DpsAcceptedFor", Pair(h), 0, true), false);
         h.Put("dpsOnceFor", (object)new object[] { Uid, 3, true });
         Expect(wrong, "either hand", h.Call("DpsAcceptedFor", Pair(h), 4, true), true);
+    }
+
+    private static void Permissions(List<string> wrong) {
+        foreach(var direct in new[] { true, false }) {
+            var h = Wire.Start();
+            h["syncUid"] = "TESTASELF4";
+            h.Put("autoPairUids", Uid);
+            h.Put("syncPeers", Uid, Headless.New("PeerInfo", ("Ident", "here"), ("Online", true)));
+            var kind = direct ? "SyncPair" : "AutoPairPref";
+            var saved = Headless.New(kind, ("Uid", Uid), ("CarryOk", true), ("LeashOk", true));
+            if(!direct) {
+                Headless.Set(saved, "Ident", "here");
+                Headless.Set(saved, "Own", 127);
+            }
+            h[direct ? "SyncPairs" : "AutoPairPrefs"] = new[] { saved };
+            var target = Headless.New("PairTarget", ("Uid", Uid), ("Ident", "here"), ("Name", "here"), ("Direct", direct));
+            var pair = direct ? saved : null;
+            object Read() => h.Call("ReadChoices", pair, direct ? null : saved)!;
+            if(Headless.Field(Read().GetType(), "Lewd") == null) {
+                wrong.Add("no 18+ tick in the permissions window");
+                return;
+            }
+            Expect(wrong, kind + " at first", Headless.PairValue(Read(), "Lewd"), false);
+            var me = (string)h.Call("MyIdent")!;
+            Wire.Hear(h, Uid, $$"""{"v":1,"h":[],"cys":[["{{me}}",14,0]],"ll":[{"to":"{{me}}","cr":1}]}""");
+            foreach(var on in new[] { true, false }) {
+                var draft = Read();
+                Headless.Set(draft, "Lewd", on);
+                h.Call("ApplyChoices", target, pair, draft);
+                Expect(wrong, kind + " saved", Headless.PairValue(saved, "LewdOk"), on);
+                Expect(wrong, kind + " reopened", Headless.PairValue(Read(), "Lewd"), on);
+                Expect(wrong, kind + " leash", h.Call("LeashAccepted", Pair(h), me), on);
+                var carry = (string)h.Call("CarryState")!;
+                Expect(wrong, kind + " ordinary carry", carry.Contains("\"cyk\""), true);
+                Expect(wrong, kind + " upside down refused", carry.Contains("\"cyb\""), !on);
+            }
+        }
+    }
+
+    private static void Leashes(List<string> wrong) {
+        var h = Wire.Start();
+        Wire.MixedLeashes(h);
+        var lines = (IList)Headless.PairValue(Pair(h), "WantedLeashes")!;
+        var state = h.Call("stateOut.Write", 0)!.ToString()!;
+        using var reply = JsonDocument.Parse(state);
+        Expect(wrong, "holder", reply.RootElement.GetProperty("lk").GetRawText(), $"[\"{Uid}\"]");
+        Expect(wrong, "except", reply.RootElement.TryGetProperty("lx", out var lx) ? lx.GetRawText() : "", $"[[\"{Uid}\",0,1],[\"{Uid}\",1,0]]");
+
+        var holder = Wire.Start();
+        holder["syncUid"] = Uid;
+        var actor = (nint)Headless.PairValue(Pair(holder, Wire.OtherUid), "Owner")!;
+        holder.Put("leashLines", Headless.New("LeashLine", ("Actor", actor), ("Side", 0), ("Slot", 0)),
+            Headless.New("LeashLine", ("Actor", actor), ("Side", 0), ("Slot", 1), ("Crotch", true)),
+            Headless.New("LeashLine", ("Actor", actor), ("Side", 1), ("Slot", 0), ("Balloon", true)));
+        Wire.Hear(holder, Wire.OtherUid, state);
+        using var sent = JsonDocument.Parse(holder.Call("stateOut.Write", 0)!.ToString()!);
+        for(var i = 0; i < 3; i++) {
+            var line = sent.RootElement.GetProperty("ll")[i];
+            Expect(wrong, "holder tells others " + i, line.TryGetProperty("ok", out var ok) && ok.GetInt32() == 1, i == 0);
+            Expect(wrong, "paired with both " + i, holder.Call("LeashTakenBy", actor, lines[i], Uid), i == 0);
+        }
+        Wire.Hear(holder, Wire.OtherUid, $$"""{"v":1,"h":[],"lk":["{{Uid}}"]}""");
+        Expect(wrong, "lk alone again", holder.Call("LeashTakenBy", actor, lines[1], Uid), true);
+    }
+
+    private static void DpsSpot(List<string> wrong) {
+        var h = Wire.Start();
+        h["DefTouchOk"] = false;
+        var me = ((IGameObject)h.Call("SelfActor")!).Address;
+        var pal = (nint)Headless.PairValue(Pair(h), "Owner")!;
+        h.Call("RecordDpsConsent", Pair(h), Enum.Parse(Headless.Kind("ConsentChoice")!, "Once"), "here", 0, false);
+        h.Going("Dps", "dpsNow", [new object[] { pal, me, 0, Headless.New("DpsHole") }]);
+        Expect(wrong, "one spot in use", Allowed(h), "DPS");
+        Answer(h, "Toy", "Once");
+        Expect(wrong, "toy agreed separately", Allowed(h), "DPS toy");
     }
 
     private static void Back(List<string> wrong) {
