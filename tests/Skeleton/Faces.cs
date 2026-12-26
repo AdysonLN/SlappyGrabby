@@ -31,7 +31,7 @@ internal static unsafe partial class Program {
         internal static void Hit(nint who, float speed) => Call("FaceImpact", who, speed);
         internal static void Drive(nint who, float arousal, int show) => Call("FaceDrive", who, arousal, show);
         internal static float Rolled(nint who) => (float)Call("EyesRolledBack", who)!;
-        internal static void Demo(int which) => Call("SelectExpression", which);
+        internal static void Demo(int which) => Call("faceDemo.Select", which);
         internal static IDictionary Moods => (IDictionary)h.Get("faceMoods")!;
         internal static void Heard(object remote, JsonElement state) { Call("ReceiveFaceMood", remote, state); Call("ReceiveIdleFace", remote, state); }
     }

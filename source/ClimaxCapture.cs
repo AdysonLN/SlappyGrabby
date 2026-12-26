@@ -96,7 +96,7 @@ public sealed partial class Plugin {
         if(TimelineBase(actor, out var time, out _) != null) sb.Append(string.Create(inv, $"\"anim\":{time * TimelineFps:0.00},"));
         // (the face as we drive it: how far gone, as shown, how much it's ours, the reaction now and the one fading)
         if(faceMoods.TryGetValue(actor, out var mood))
-            sb.Append(string.Create(inv, $"\"mood\":[{mood.Arousal:0.###},{mood.ArousalShown:0.###},{mood.Show:0.###},{(mood.Flash != null ? FlashEnvelope(mood, clock.Elapsed.TotalSeconds) * mood.FlashPeak : 0f):0.###},{(mood.Prev != null ? mood.PrevWeight * PrevFade(mood, clock.Elapsed.TotalSeconds) : 0f):0.###},{(mood.Giver ? 1 : 0)}],"));
+            sb.Append(string.Create(inv, $"\"mood\":[{mood.Arousal:0.###},{mood.ArousalShown:0.###},{mood.Show:0.###},{(mood.Flash != null ? mood.FlashEnvelope(clock.Elapsed.TotalSeconds) * mood.FlashPeak : 0f):0.###},{(mood.Prev != null ? mood.PrevWeight * mood.PrevFade(clock.Elapsed.TotalSeconds) : 0f):0.###},{(mood.Giver ? 1 : 0)}],"));
         // (every face bone where it is - from the skeleton with the face in it)
         for(var p = 1; p < skeleton->PartialSkeletonCount; p++) {
             var facePose = skeleton->PartialSkeletons[p].GetHavokPose(0);

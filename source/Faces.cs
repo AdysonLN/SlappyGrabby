@@ -36,6 +36,41 @@ internal sealed class FaceMood {
     public DroolRun? Drool;
     public bool TongueWanted, DroolWanted, FacePosed;
     public float StrokeRate, VoiceEnergy;
+
+    /// <summary>How far gone it is, and moving, as at its very beginning.</summary>
+    public void Anew() {
+        Motion = new FaceMotion();
+        LastImpact = -10;
+        Arousal = ArousalShown = .15f;
+        Kick = StyleMouth = 0;
+        Flash = Prev = null;
+    }
+
+    /// <summary>A reaction now: up quick, held, eased off.</summary>
+    public void React(FaceDelta[] pose, float peak, double hold, double fade, double now) {
+        // (the one showing now: kept, fading from as strong as it is)
+        var showing = Flash != null ? FlashEnvelope(now) * FlashPeak : 0f;
+        var prevLeft = Prev != null ? PrevWeight * PrevFade(now) : 0f;
+        if(showing >= prevLeft) { Prev = Flash; PrevWeight = showing; PrevAt = now; }
+        Flash = pose; FlashPeak = peak; FlashAt = now; FlashHold = hold; FlashFade = fade;
+    }
+
+    private const double FlashRise = 0.2;
+
+    /// <summary>A reaction's strength now (0..1): eased in, held, eased out - smooth at both ends.</summary>
+    public float FlashEnvelope(double now) {
+        var t = now - FlashAt;
+        double e = t < FlashRise ? t / FlashRise : t < FlashRise + FlashHold ? 1.0 : Math.Max(0.0, 1.0 - (t - FlashRise - FlashHold) / FlashFade);
+        e = Math.Clamp(e, 0, 1);
+        return (float)(e * e * (3 - 2 * e));
+    }
+    public bool FlashOver(double now) => FlashEnvelope(now) <= 0 && now - FlashAt > FlashRise;
+
+    /// <summary>How much of the replaced reaction is left (over a third of a second, eased).</summary>
+    public float PrevFade(double now) {
+        var x = Math.Clamp(1.0 - (now - PrevAt) / 0.35, 0, 1);
+        return (float)(x * x * (3 - 2 * x));
+    }
 }
 
 // (Drawn: the bones as drawn after our write - Customize+ & co on top - taken once the frame's rendered)
@@ -89,6 +124,8 @@ public sealed partial class Plugin {
     private readonly System.Collections.Concurrent.ConcurrentQueue<(nint Actor, float Arousal, int Show)> faceDrive = new();
     internal void FaceDrive(nint actor, float arousal, int show = 0) { if(actor != 0) faceDrive.Enqueue((actor, arousal, show)); }
     private readonly Random faceRandom = new();
+    private readonly MovingStyles movingStyles = new();
+    internal readonly FaceDemo faceDemo;
     private static HashSet<string>? mouthBones;
 
     // Audio scheduling is on the UI thread. Only the bone update changes a face. Samples
@@ -220,9 +257,9 @@ public sealed partial class Plugin {
         if(config.Enabled) foreach(var (owner, activity) in voices.Activity)
             if(faceMoods.TryGetValue(owner, out var face) && face.In)
                 (face.StrokeRate, face.VoiceEnergy) = activity;
-        if(exprDemoUntil > 0 || exprDemoAsk != 0) ExpressionDemoStep(now, Mood);   // (dev: the expression demo on you)
+        if(faceDemo.Due) faceDemo.Step(now, config.Enabled && !SelfLalafell && SelfActor() is { } self && !DrawnLalafell(self.Address) ? self.Address : 0, faceMoods, who => Mood(who, false, false));   // (dev: the expression demo on you)
         while(faceVoices.TryDequeue(out var cue)) {
-            if(!faceMoods.TryGetValue(cue.Actor, out var face) || !face.In || cue.Actor == exprDemoActor) continue;
+            if(!faceMoods.TryGetValue(cue.Actor, out var face) || !face.In || cue.Actor == faceDemo.Actor) continue;
             face.Motion.Clip = cue.Clip;
             face.Motion.VoiceStart = cue.Start;
         }
@@ -244,7 +281,7 @@ public sealed partial class Plugin {
                     var roll = faceRandom.NextDouble();
                     pose = hard > 0.7 && roll < 0.2 ? FaceGasp : m.Arousal > 0.55 && roll < 0.6 ? FaceMoan : FaceWince;
                 }
-                Flash(m, pose, 0.55f + 0.45f * hard, 0.12 + 0.25 * hard, 0.5 + 0.4 * m.Arousal, now);
+                m.React(pose, 0.55f + 0.45f * hard, 0.12 + 0.25 * hard, 0.5 + 0.4 * m.Arousal, now);
             }
         }
         while(faceDrive.TryDequeue(out var drive)) {
@@ -255,14 +292,14 @@ public sealed partial class Plugin {
                 m.Motion.BeatAt = now;
                 // (coming: the strongest face there is, held through the wave)
                 var pose = m.Giver ? (faceRandom.NextDouble() < 0.5 ? FaceGiverStrain : FaceGiverMoan) : (faceRandom.NextDouble() < 0.55 ? FaceGasp : FaceMoan);
-                Flash(m, pose, 1f, 0.45, 0.55, now);
+                m.React(pose, 1f, 0.45, 0.55, now);
             } else if(drive.Show == 2) {
                 m.Motion.RestAt = now;
-                Flash(m, m.Giver ? FaceGiverLidded : (faceRandom.NextDouble() < 0.5 ? FaceRelaxed : FaceSmile), 0.8f, 2.6, 2.2, now);
+                m.React(m.Giver ? FaceGiverLidded : (faceRandom.NextDouble() < 0.5 ? FaceRelaxed : FaceSmile), 0.8f, 2.6, 2.2, now);
                 m.NextIdle = now + 5 + faceRandom.NextDouble() * 4;
             } else if(drive.Show == 3) {
                 m.Motion.StrainAt = now;
-                if(now - m.FlashAt > 0.3) Flash(m, m.Giver ? FaceGiverStrain : FaceWince, 0.85f, 0.25, 0.35, now);
+                if(now - m.FlashAt > 0.3) m.React(m.Giver ? FaceGiverStrain : FaceWince, 0.85f, 0.25, 0.35, now);
             }
         }
         IdleFaceMoods(now);
@@ -275,9 +312,9 @@ public sealed partial class Plugin {
                 m.In = m.Mouth = m.Giver = false;
             }
             // (an idle face: out of a DPS - once the DPS's own face has faded out, not over it)
-            var idleFace = m.In || actor == exprDemoActor ? null : IdleFaceFor(actor);
+            var idleFace = m.In || actor == faceDemo.Actor ? null : IdleFaceFor(actor);
             // Clearing an idle selection should never trigger a DPS ending pose.
-            if(m.Idle && idleFace == null && !m.In && actor != exprDemoActor) {
+            if(m.Idle && idleFace == null && !m.In && actor != faceDemo.Actor) {
                 (gone ??= new()).Add(actor);
                 continue;
             }
@@ -300,10 +337,10 @@ public sealed partial class Plugin {
             m.IdleCheekStrength = idleFace?.Cheeks ?? 0;
             var (enabled, strength, styleId, tongue, drool) = m.Idle && idleFace is { } idle
                 ? (true, idle.Strength, idle.Style, idle.Tongue, idle.Drool) : FaceSettingsOf(actor, m.Giver);
-            m.TongueWanted = tongue && (enabled || actor == exprDemoActor) && !m.GameFaceOn && (m.Idle || m.Sign.Weight < .02f);   // (given way to an animation's own expression: the tongue in too)
-            m.DroolWanted = drool && (enabled || actor == exprDemoActor);
+            m.TongueWanted = tongue && (enabled || actor == faceDemo.Actor) && !m.GameFaceOn && (m.Idle || m.Sign.Weight < .02f);   // (given way to an animation's own expression: the tongue in too)
+            m.DroolWanted = drool && (enabled || actor == faceDemo.Actor);
             m.Strength = enabled ? Math.Clamp(strength, 0f, m.Idle ? MaxIdleStrength : 1.5f) : 0f;
-            if(actor == exprDemoActor) {
+            if(actor == faceDemo.Actor) {
                 m.StyleParts = FaceAll;
                 m.MouthStyle = null;
                 if(m.Style?.Id == AhegaoStyle) m.TongueWanted = true;
@@ -324,16 +361,16 @@ public sealed partial class Plugin {
             }
             m.ArousalShown += (m.Arousal - m.ArousalShown) * (1f - MathF.Exp(-dt / 0.7f));
             var waveTime = now - m.Motion.ReceiverAt - ReceiverBuild;
-            m.Motion.Advance(m, now, dt, waveTime >= 0 && waveTime < ReceiverPeak ? ReceiverWave(waveTime) : 0f, actor == exprDemoActor);
+            m.Motion.Advance(m, now, dt, waveTime >= 0 && waveTime < ReceiverPeak ? ReceiverWave(waveTime) : 0f, actor == faceDemo.Actor);
             if(m.In) {
                 m.Show = MathF.Min(1f, m.Show + dt / 1.2f);
                 var quiet = now - m.LastImpact > 1.4 && m.Motion.Voice < .06f && m.Motion.Tension < .05f;
                 m.Arousal = MathF.Max(0.15f, m.Arousal - dt * (quiet ? .15f : .055f));
                 m.EndedAt = -10;
                 // (quiet a while: now and then a smile, a flustered smirk)
-                if(actor != exprDemoActor && now > m.NextIdle && quiet && m.Motion.Rest < .05f && now - m.Motion.BeatAt > 2) {
+                if(actor != faceDemo.Actor && now > m.NextIdle && quiet && m.Motion.Rest < .05f && now - m.Motion.BeatAt > 2) {
                     m.NextIdle = now + 7 + faceRandom.NextDouble() * 8;
-                    if(now - m.FlashAt > 2) Flash(m, m.Giver ? FaceGiverSmile : faceRandom.NextDouble() < 0.5 ? FaceSmile : FaceSmirk, 0.65f, 1.2, 1.2, now);
+                    if(now - m.FlashAt > 2) m.React(m.Giver ? FaceGiverSmile : faceRandom.NextDouble() < 0.5 ? FaceSmile : FaceSmirk, 0.65f, 1.2, 1.2, now);
                 }
             } else if(m.Idle) {
                 // (the idle face: eased in, and kept)
@@ -344,7 +381,7 @@ public sealed partial class Plugin {
                 if(m.EndedAt < 0) {
                     m.EndedAt = now;
                     if(m.Motion.Tension < .1f && m.Motion.Rest < .1f && now - m.Motion.BeatAt > 2)
-                        Flash(m, FaceSmirk, 0.7f, 2.5, 2.0, now);
+                        m.React(FaceSmirk, 0.7f, 2.5, 2.0, now);
                 }
                 m.Show = MathF.Max(0f, m.Show - dt / 4.5f);
                 if(m.Show <= 0f && idleFace == null) { (gone ??= new()).Add(actor); continue; }   // (an idle face: it comes in next)
@@ -357,7 +394,7 @@ public sealed partial class Plugin {
             // (it in their mouth: the mouth's its own face - none of these; far off: not posed)
             if(actor != picking?.Actor && (m.Strength > 0.001f || !m.Idle && (m.Sign.Weight > 0 || m.PropOver > 0)) && !m.Mouth && !FarFromCamera(actor)) WearFace(actor, m, now);
         }
-        if(gone != null) foreach(var who in gone) { faceMoods.Remove(who); faceWrites.Remove(who); styleNow.Remove(who); styleNowMouth.Remove(who); }
+        if(gone != null) foreach(var who in gone) { faceMoods.Remove(who); faceWrites.Remove(who); movingStyles.Forget(who); }
         if(picking != null && !FarFromCamera(picking.Actor) &&
            (!faceMoods.TryGetValue(picking.Actor, out var current) || (!current.Mouth && current.KissHide < .01f))) {
             var preview = picking.Preview;
@@ -401,30 +438,6 @@ public sealed partial class Plugin {
         if(!soloRuns.IsEmpty) foreach(var (actor, run) in soloRuns) Note(actor, run.At + (run.SpasmOnly ? 0 : SoloBuild), false);
     }
 
-    internal static void Flash(FaceMood m, FaceDelta[] pose, float peak, double hold, double fade, double now) {
-        // (the one showing now: kept, fading from as strong as it is)
-        var showing = m.Flash != null ? FlashEnvelope(m, now) * m.FlashPeak : 0f;
-        var prevLeft = m.Prev != null ? m.PrevWeight * PrevFade(m, now) : 0f;
-        if(showing >= prevLeft) { m.Prev = m.Flash; m.PrevWeight = showing; m.PrevAt = now; }
-        m.Flash = pose; m.FlashPeak = peak; m.FlashAt = now; m.FlashHold = hold; m.FlashFade = fade;
-    }
-
-    private const double FlashRise = 0.2;
-
-    /// <summary>A reaction's strength now (0..1): eased in, held, eased out - smooth at both ends.</summary>
-    internal static float FlashEnvelope(FaceMood m, double now) {
-        var t = now - m.FlashAt;
-        double e = t < FlashRise ? t / FlashRise : t < FlashRise + m.FlashHold ? 1.0 : Math.Max(0.0, 1.0 - (t - FlashRise - m.FlashHold) / m.FlashFade);
-        e = Math.Clamp(e, 0, 1);
-        return (float)(e * e * (3 - 2 * e));
-    }
-
-    /// <summary>How much of the replaced reaction is left (over a third of a second, eased).</summary>
-    internal static float PrevFade(FaceMood m, double now) {
-        var x = Math.Clamp(1.0 - (now - m.PrevAt) / 0.35, 0, 1);
-        return (float)(x * x * (3 - 2 * x));
-    }
-
     /// <summary>The face as its mood has it: the steady face for how far gone, the reaction, the blink - each blended onto
     /// what the game has it doing, bone by bone; the bones hung on them moved along.</summary>
     private readonly Dictionary<nint, (Rig Rig, Vector3 TongueRoot, Vector3[] Offsets)> faceShapes = ByAddress.Map<(Rig Rig, Vector3 TongueRoot, Vector3[] Offsets)>();
@@ -451,10 +464,10 @@ public sealed partial class Plugin {
         var amount = baseAmount + (layered ? 0 : signAmount);
         var mouthLeft = 1 - SmoothStep(m.PropOver);
         var over = MathF.Max(m.Strength - 1f, 0f);   // (past 100%: each pose pushed further than it goes)
-        var previewing = !picking && actor == exprDemoActor && exprCycling;
+        var previewing = !picking && actor == faceDemo.Actor && faceDemo.Cycling;
         if(previewing) {
             // Return to neutral briefly between cards so a new pose doesn't snap onto the face.
-            var fade = (float)Math.Clamp(Math.Min(now - m.StyleStart, exprDemoUntil - now) / 0.25, 0, 1);
+            var fade = (float)Math.Clamp(Math.Min(now - m.StyleStart, faceDemo.Left(now)) / 0.25, 0, 1);
             amount *= fade * fade * (3 - 2 * fade);
         }
         // A redraw can swap to another face with precisely the same number of bones.
@@ -535,9 +548,9 @@ public sealed partial class Plugin {
         if(m.Style is { } style) {
             var styleWeight = previewing ? amount : baseAmount;
             // (combined: the eyes, brows and the rest from the one; the mouth and cheeks from the other - or left alone)
-            Blend(StyleMoving(actor, m, style, now), styleWeight, splitMouth: split, parts: m.Idle ? m.StyleParts : FaceAll);
+            Blend(movingStyles.At(actor, m, style, now, previewing), styleWeight, splitMouth: split, parts: m.Idle ? m.StyleParts : FaceAll);
             if(m.Idle && m.MouthStyle is { } mouthStyle)
-                Blend(StyleMoving(actor, m, mouthStyle, now, mouthPart: true), styleWeight, splitMouth: split, parts: FaceMouth | FaceCheeks);
+                Blend(movingStyles.At(actor, m, mouthStyle, now, previewing, mouthPart: true), styleWeight, splitMouth: split, parts: FaceMouth | FaceCheeks);
         }
         else if(m.Giver) {
             Blend(FaceGiverSmile, amount * 0.8f * (1f - m.ArousalShown));
@@ -570,13 +583,13 @@ public sealed partial class Plugin {
         var beforeReactions = skip;
         if(styled) { faceOn *= previewing ? 0f : 0.4f; skip = StyleSkip(skip); }
         if(m.Prev is { } prev) {
-            var left = PrevFade(m, now);
+            var left = m.PrevFade(now);
             if(left <= 0f) m.Prev = null;
             else Blend(prev, m.PrevWeight * left * faceOn);
         }
         if(m.Flash is { } flash) {
-            var env = FlashEnvelope(m, now);
-            if(env <= 0 && now - m.FlashAt > FlashRise) m.Flash = null;
+            var env = m.FlashEnvelope(now);
+            if(m.FlashOver(now)) m.Flash = null;
             else Blend(flash, env * m.FlashPeak * faceOn);
         }
         // Only reactions should skip the style's eyelids. A blink needs the full lid pose.

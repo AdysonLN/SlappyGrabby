@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
-using FFXIVClientStructs.Havok.Animation.Rig;
 
 namespace GrabbySlappy;
 
@@ -59,101 +58,23 @@ internal static class ExpressionStyles {
     }
 }
 
-public sealed partial class Plugin {
-    private int exprStyleIndex;
+/// <summary>The style everybody wears, as it is this frame.</summary>
+internal sealed class MovingStyles {
+    private readonly Dictionary<nint, FaceDelta[]> styles = ByAddress.Map<FaceDelta[]>(), mouths = ByAddress.Map<FaceDelta[]>();
 
-    // ---------------------------------------------------------------- the demo (dev)
-
-    private double exprDemoStart = -1, exprDemoUntil = -1, exprDemoNextHit, exprDemoClimaxAt = -1;
-    private volatile int exprDemoAsk;   // 1 single, 2 cycle, -1 stop
-    private bool exprCycling;
-    private nint exprDemoActor;
-    internal bool ExpressionDemoOn => exprDemoUntil > 0;
-    private void SelectExpression(int index) {
-        exprStyleIndex = (index + ExprStyleNames.Length) % ExprStyleNames.Length;
-        exprDemoAsk = 1;
+    internal void Forget(nint actor) {
+        styles.Remove(actor);
+        mouths.Remove(actor);
     }
-    private const double ExprDemoLength = 30;
-
-    /// <summary>Play all cycles through the eight named styles. A single demo can also use Automatic.</summary>
-    private void ExpressionDemoStep(double now, Action<nint, bool, bool> mood) {
-        var ask = exprDemoAsk;
-        exprDemoAsk = 0;
-        if(ask < 0 || !config.Enabled || SelfLalafell || SelfActor() is not { } self || DrawnLalafell(self.Address)) {
-            ExpressionDemoEnd();
-            return;
-        }
-        if(exprDemoActor != 0 && self.Address != exprDemoActor) ExpressionDemoEnd();
-        if(ask == 0 && now >= exprDemoUntil) {
-            if(!exprCycling || exprStyleIndex + 1 >= ExprStyleNames.Length) { ExpressionDemoEnd(); return; }
-            exprStyleIndex++;
-            ask = 2;
-        } else if(ask == 2) exprStyleIndex = 1;
-        var style = exprStyleIndex == 0 ? null : ExprStyles[exprStyleIndex - 1];
-        if(ask > 0) {
-            exprCycling = ask == 2;
-            exprDemoActor = self.Address;
-            exprDemoStart = now;
-            exprDemoUntil = now + (exprCycling ? PreviewSeconds : ExprDemoLength);
-            exprDemoNextHit = now + 1.2;
-            exprDemoClimaxAt = now + ExprDemoLength - 8;
-        }
-        mood(self.Address, false, false);
-        if(!faceMoods.TryGetValue(self.Address, out var m)) { ExpressionDemoEnd(); return; }
-        m.Style = style;
-        if(ask > 0) {
-            m.Motion = new FaceMotion();
-            m.StyleAt = m.StyleStart = now;
-            m.LastImpact = -10;
-            m.Arousal = m.ArousalShown = .15f;
-            m.Kick = m.StyleMouth = 0;
-            m.ImpactStrength = 1;
-            m.Flash = m.Prev = null;
-            m.NextBlink = now + 3.2;
-            m.BlinkAt = -10;
-        }
-        // The gallery is a direct keyframe comparison. Demo runs the live face driver,
-        // with quiet gaps, changing impact speed and the same wave clock as the body.
-        if(exprCycling) return;
-        var t = (now - exprDemoStart) / (ExprDemoLength - 8);
-        if(t < 1 && now >= exprDemoNextHit && (t < .34 || t > .46)) {
-            exprDemoNextHit = now + 1.22 - .95 * t;
-            FaceImpact(self.Address, (float)(.14 + 2.7 * t * t));
-        }
-        if(now < exprDemoClimaxAt) FaceDrive(self.Address, (float)(.15 + .7 * t));
-        else if(exprDemoClimaxAt > 0) {
-            m.Motion.ReceiverAt = exprDemoClimaxAt;
-            exprDemoClimaxAt = -1;
-            FaceDrive(self.Address, 1f, 3);
-        }
-    }
-
-    private void ExpressionDemoEnd() {
-        if(faceMoods.TryGetValue(exprDemoActor, out var m)) {
-            m.Style = null;
-            m.Motion = new FaceMotion();
-            m.LastImpact = -10;
-            m.Arousal = m.ArousalShown = .15f;
-            m.Kick = m.StyleMouth = 0;
-            m.Flash = m.Prev = null;
-            if(!m.In) m.Show = 0;
-        }
-        exprDemoActor = 0;
-        exprCycling = false;
-        exprDemoUntil = exprDemoStart = -1;
-    }
-
-    // ---------------------------------------------------------------- the style, moving
-
-    private readonly Dictionary<nint, FaceDelta[]> styleNow = ByAddress.Map<FaceDelta[]>();
-    private readonly Dictionary<nint, FaceDelta[]> styleNowMouth = ByAddress.Map<FaceDelta[]>();   // (a combined idle face's mouth: its own)
 
     /// <summary>The style as it is this frame: each bone's change scaled - built up by how far gone, the jaw and tongue
     /// swaying slowly, rolled eyes fluttering a little (further at the peak), a thrust's kick through the brows, lids and
     /// jaw - eased in and out, never a jump (a kick that snapped in twitched the face).</summary>
-    private FaceDelta[] StyleMoving(nint actor, FaceMood m, ExprStyle style, double now, bool mouthPart = false) {
+    /// <param name="keyed">The dev's cards: its keyframes on a fixed timeline.</param>
+    /// <param name="mouthPart">A combined idle face's mouth: worked out into its own.</param>
+    internal FaceDelta[] At(nint actor, FaceMood m, ExprStyle style, double now, bool keyed, bool mouthPart = false) {
         var face = style.Face;
-        var buffers = mouthPart ? styleNowMouth : styleNow;
+        var buffers = mouthPart ? mouths : styles;
         if(!buffers.TryGetValue(actor, out var into) || into.Length != face.Length) {
             ByAddress.MakeRoom(buffers, 32, actor);
             buffers[actor] = into = new FaceDelta[face.Length];
@@ -168,7 +89,7 @@ public sealed partial class Plugin {
             }
             return into;
         }
-        if(actor == exprDemoActor && exprCycling && style.Preview is { } preview) {
+        if(keyed && style.Preview is { } preview) {
             AnimatePreview(style, preview, now - m.StyleStart, into);
             return into;
         }
@@ -205,5 +126,94 @@ public sealed partial class Plugin {
         }
         return into;
     }
+}
 
+/// <summary>The dev's demo: a style on you a while, thrusts and a climax faked - or all of them, one card after another. Asked for from the
+/// window, taken up by the faces' own step.</summary>
+/// <param name="impact">A thrust, as if there were one.</param>
+/// <param name="drive">How far gone, and a face to show now (Faces.Drive).</param>
+internal sealed class FaceDemo(Action<nint, float> impact, Action<nint, float, int> drive) {
+    private double start = -1, until = -1, nextHit, climaxAt = -1;
+    private volatile int asked;   // 1 single, 2 cycle, -1 stop
+    private const double Length = 30;
+
+    /// <summary>Which style is picked: 0 Automatic, then in the order of the menu.</summary>
+    internal int Picked { get; private set; }
+    /// <summary>One card after another.</summary>
+    internal bool Cycling { get; private set; }
+    /// <summary>Who it's on. 0: nobody.</summary>
+    internal nint Actor { get; private set; }
+    internal bool On => until > 0;
+    internal bool Due => On || asked != 0;
+    internal double Left(double now) => until - now;
+
+    internal void Select(int index) {
+        Picked = (index + ExprStyleNames.Length) % ExprStyleNames.Length;
+        asked = 1;
+    }
+    /// <summary>Play all cycles through the eight named styles. A single demo can also use Automatic.</summary>
+    internal void PlayAll() => asked = 2;
+    internal void Stop() => asked = -1;
+
+    /// <param name="you">0: not now, it's over.</param>
+    /// <param name="moods">Everybody's, to find yours in.</param>
+    /// <param name="begin">Has somebody take part, and a mood made for them.</param>
+    internal void Step(double now, nint you, Dictionary<nint, FaceMood> moods, Action<nint> begin) {
+        var ask = asked;
+        asked = 0;
+        if(ask < 0 || you == 0) {
+            End(moods);
+            return;
+        }
+        if(Actor != 0 && you != Actor) End(moods);
+        if(ask == 0 && now >= until) {
+            if(!Cycling || Picked + 1 >= ExprStyleNames.Length) { End(moods); return; }
+            Picked++;
+            ask = 2;
+        } else if(ask == 2) Picked = 1;
+        var style = Picked == 0 ? null : ExprStyles[Picked - 1];
+        if(ask > 0) {
+            Cycling = ask == 2;
+            Actor = you;
+            start = now;
+            until = now + (Cycling ? PreviewSeconds : Length);
+            nextHit = now + 1.2;
+            climaxAt = now + Length - 8;
+        }
+        begin(you);
+        if(!moods.TryGetValue(you, out var m)) { End(moods); return; }
+        m.Style = style;
+        if(ask > 0) {
+            m.Anew();
+            m.StyleAt = m.StyleStart = now;
+            m.ImpactStrength = 1;
+            m.NextBlink = now + 3.2;
+            m.BlinkAt = -10;
+        }
+        // The gallery is a direct keyframe comparison. Demo runs the live face driver,
+        // with quiet gaps, changing impact speed and the same wave clock as the body.
+        if(Cycling) return;
+        var t = (now - start) / (Length - 8);
+        if(t < 1 && now >= nextHit && (t < .34 || t > .46)) {
+            nextHit = now + 1.22 - .95 * t;
+            impact(you, (float)(.14 + 2.7 * t * t));
+        }
+        if(now < climaxAt) drive(you, (float)(.15 + .7 * t), 0);
+        else if(climaxAt > 0) {
+            m.Motion.ReceiverAt = climaxAt;
+            climaxAt = -1;
+            drive(you, 1f, 3);
+        }
+    }
+
+    private void End(Dictionary<nint, FaceMood> moods) {
+        if(moods.TryGetValue(Actor, out var m)) {
+            m.Style = null;
+            m.Anew();
+            if(!m.In) m.Show = 0;
+        }
+        Actor = 0;
+        Cycling = false;
+        until = start = -1;
+    }
 }

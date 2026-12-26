@@ -33,7 +33,7 @@ public sealed partial class Plugin {
         }
 
         private string expressionName = "ahegao";
-        public override void OnClose() => plugin.exprDemoAsk = -1;
+        public override void OnClose() => plugin.faceDemo.Stop();
 
         public override void Draw() {
             var p = plugin;
@@ -50,27 +50,27 @@ public sealed partial class Plugin {
             ImGui.TextUnformatted("Style");
             ImGui.SameLine(110);
             ImGui.BeginDisabled(!p.config.Enabled || SelfLalafell);
-            if(ImGui.Button("Prev##expr")) p.SelectExpression(p.exprStyleIndex - 1);
+            if(ImGui.Button("Prev##expr")) p.faceDemo.Select(p.faceDemo.Picked - 1);
             ImGui.SameLine();
             ImGui.SetNextItemWidth(220);
-            var selected = p.exprStyleIndex;
-            if(ImGui.Combo("##exprstyle", ref selected, ExprStyleNames, ExprStyleNames.Length)) p.SelectExpression(selected);
+            var selected = p.faceDemo.Picked;
+            if(ImGui.Combo("##exprstyle", ref selected, ExprStyleNames, ExprStyleNames.Length)) p.faceDemo.Select(selected);
             ImGui.SameLine();
-            if(ImGui.Button("Next##expr")) p.SelectExpression(p.exprStyleIndex + 1);
+            if(ImGui.Button("Next##expr")) p.faceDemo.Select(p.faceDemo.Picked + 1);
             ImGui.SetCursorPosX(110);
-            if(ImGui.Button(p.exprCycling ? "Replay this##expr" : "Demo##expr")) p.SelectExpression(p.exprStyleIndex);
+            if(ImGui.Button(p.faceDemo.Cycling ? "Replay this##expr" : "Demo##expr")) p.faceDemo.Select(p.faceDemo.Picked);
             if(ImGui.IsItemHovered()) PluginTip.Text("Preview this style on yourself for 30 seconds.");
             ImGui.SameLine();
-            if(ImGui.Button($"Play all {Previews.Value.Length}##expr")) p.exprDemoAsk = 2;
+            if(ImGui.Button($"Play all {Previews.Value.Length}##expr")) p.faceDemo.PlayAll();
             if(ImGui.IsItemHovered()) PluginTip.Text("Play each named expression once for six seconds.");
             ImGui.SameLine();
-            ImGui.BeginDisabled(!p.ExpressionDemoOn);
-            if(ImGui.Button("Stop##exprdemo")) p.exprDemoAsk = -1;
+            ImGui.BeginDisabled(!p.faceDemo.On);
+            if(ImGui.Button("Stop##exprdemo")) p.faceDemo.Stop();
             ImGui.EndDisabled();
             ImGui.EndDisabled();
-            if(p.ExpressionDemoOn) {
+            if(p.faceDemo.On) {
                 ImGui.SameLine();
-                ImGui.TextDisabled($"{System.Math.Max(0, System.Math.Ceiling(p.exprDemoUntil - clock.Elapsed.TotalSeconds))}s left");
+                ImGui.TextDisabled($"{System.Math.Max(0, System.Math.Ceiling(p.faceDemo.Left(clock.Elapsed.TotalSeconds)))}s left");
             }
             // (drips out of a spot - on your screen only)
             ImGui.AlignTextToFramePadding();

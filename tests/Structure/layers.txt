@@ -269,6 +269,7 @@
   FaceBeat
   FaceBones
   FaceCue
+  FaceDemo
   FaceLayers
   FaceMood
   FaceMotion
@@ -318,6 +319,7 @@
   MeasuredTips
   MoanVoice
   MouthSounds
+  MovingStyles
   OpenHoles
   OpenMouths
   OutBody
@@ -486,7 +488,6 @@
   ElbowHandle.cs
   EmoteRecord.cs
   ExpressionCapture.cs
-  ExpressionStyles.cs
   FaceCapture.cs
   FaceRecord.cs
   Faces.cs

@@ -117,6 +117,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         store = new SettingsStore(Interface.ConfigFile.FullName, SettingsToSave, SyncFileNow, line => Log.Error($"{new Instead(line, "[settings] couldn't be saved")}"));
         scene = new Scene(kissStances, handsPosedNow);
         heldFaces = new HeldFaces(scene, remotes);
+        faceDemo = new FaceDemo(FaceImpact, FaceDrive);
         facePose = new FacePoseExport(mainConfig, Save, () => PosesFolder);
         crouching = new Crouching(new(() => SelfActor()?.Address ?? 0, () => actorsShown, who => RemoteFor(who)?.Crouch ?? 0f), LegsByHand, () => clock.Elapsed.TotalSeconds);
         unsafe {
