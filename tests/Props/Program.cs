@@ -68,6 +68,7 @@ internal static unsafe class Program {
         Waiting();
         ArmRates();
         OffersGone();
+        typeof(Program).GetMethod(nameof(DyeRows), Headless.Any)!.MakeGenericMethod(Headless.Dll.GetType("SlappyProps.PropRig", true)!).Invoke(null, null);
         // (the one failure is made)
         foreach(var e in h.Errors.Where(e => e.Contains("props]") && !e.Contains("one's put away"))) Check(false, e[..Math.Min(e.Length, 1500)]);
         Console.WriteLine(failed == 0 ? "all passed" : $"{failed} failed");
@@ -673,6 +674,17 @@ internal static unsafe class Program {
         Check(exchanges.Count == 1 && exchanges[left] is { } one && Of(one, "Answered") is true && Of(one, "Lips") is true && Of(one, "Visible") is float visible && visible > 0, "offers, only the other glass stays");
         Clear();
         Check(exchanges.Count == 0, "offers, all gone without another frame");
+    }
+
+    // (the table is a span, so the call needs a delegate with the plugin's own rig type)
+    private delegate void DyeTable<T>(Span<byte> table, T rig, string dyes, bool solid);
+    private static void DyeRows<T>() where T : class, new() {
+        var dye = Headless.Kind("DrinkColour")!.GetMethod("RpDyeTable", Headless.Any)!.CreateDelegate<DyeTable<T>>();
+        var rig = new T();
+        Headless.Set(rig, "Tints", new float[][] { [], [0], [0, 0, 1], null!, [1, 0, 1, 0] });
+        var table = new byte[2048];
+        dye(table, rig, "ff0000000000000000000000", false);
+        Check(BitConverter.ToHalf(table, 0) == (Half)0 && BitConverter.ToHalf(table, 64) == (Half)1, "dyes, a bad row leaves the next one to be painted");
     }
 
     // ---- how long it takes

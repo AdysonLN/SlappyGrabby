@@ -273,9 +273,10 @@ internal sealed partial class DrinkColour {
         Span<Vector3> four = stackalloc Vector3[4];
         for(var i = 0; i < 4; i++) four[i] = RpLinear(PropDyes.RpDyeAt(dyes, i));
         foreach(var tint in rig.Tints) {
+            if(tint is not { Length: 4 }) continue;
             // (one with glass has two tables: its solid parts' rows from 32 on)
             var (row, zone) = ((int)tint[0] - (solid ? 32 : 0), (int)tint[1]);
-            if(tint.Length != 4 || row is < 0 or > 31 || zone is < 0 or > 3) continue;
+            if(row is < 0 or > 31 || zone is < 0 or > 3) continue;
             var c = Vector3.Clamp(four[zone] * tint[2] + new Vector3(tint[3]), Vector3.Zero, Vector3.One);
             for(var ch = 0; ch < 3; ch++) System.Buffers.Binary.BinaryPrimitives.WriteHalfLittleEndian(table[(64 * row + ch * 2)..], (Half)(ch == 0 ? c.X : ch == 1 ? c.Y : c.Z));
         }
