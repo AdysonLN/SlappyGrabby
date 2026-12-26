@@ -258,11 +258,8 @@ public sealed partial class Plugin {
     private unsafe void MetSkin(nint actor, hkaPose* pose, int met) {
         if(Skin(actor) is not { } cloud) return;
         var body = BodyFor(actor);
-        for(var slot = 0; slot < cloud.BoneNames.Count; slot++) {
-            if(ArmOrHandSide(cloud.BoneNames[slot]) != met) continue;
-            if(slot < cloud.FrameStamp.Length) cloud.FrameStamp[slot] = -1;
-            SkinBoneNow(body, pose, cloud, slot, out _);
-        }
+        skinNow.Forget(actor, met);
+        for(var slot = 0; slot < cloud.BoneNames.Count; slot++) if(ArmOrHandSide(cloud.BoneNames[slot]) == met) SkinBoneNow(body, pose, cloud, slot, out _);
     }
 
     // ---- the drag of a hand on yourself

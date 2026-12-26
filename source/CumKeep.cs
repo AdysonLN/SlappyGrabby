@@ -568,8 +568,7 @@ public sealed partial class Plugin {
         }
         // (the bodies' skin as drawn this frame - Customize+ and all)
         if(bodiesNow.Count > 0) {
-            foreach(var body in bodiesNow)
-                if(Skin(body) is { } cloud && cloud.FrameStamp.Length > 0) Array.Fill(cloud.FrameStamp, -1);
+            foreach(var body in bodiesNow) skinNow.Forget(body);
             foreach(var body in bodiesNow) { RecordPre(body); Follow(body); }
         }
         // (the nearest as many as can be shown - then put back in their groups' order, so each stand-in holds pieces lying

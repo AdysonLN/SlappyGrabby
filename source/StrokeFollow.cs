@@ -147,7 +147,7 @@ public sealed partial class Plugin {
         foreach(var actor in climaxMoved) {
             if(!ObjectAlive(actor)) continue;
             BodyFor(actor).ClimaxPosedFrame = renderFrame;
-            if(Skin(actor) is { } cloud && cloud.FrameStamp.Length > 0) Array.Fill(cloud.FrameStamp, -1);
+            skinNow.Forget(actor);
             if(Follows(actor)) RecordPre(actor);
         }
     }

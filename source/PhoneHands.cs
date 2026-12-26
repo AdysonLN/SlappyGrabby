@@ -57,7 +57,7 @@ public sealed partial class Plugin {
                 var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
                 if(bone != null && starts.TryGetValue(index, out var start)) body.Last[index] = new Written { Valid = true, Base = GameUnder(body, actor, index, start), Result = *bone };
             }
-        ForgetSkinNow(actor);
+        skinNow.Forget(actor);
         handsCheapNow = waiting.Cheap;
         if(phoneTwist.TryGetValue(actor, out var twist) && Read(pose, BoneIndex(body, pose, "j_sebo_c"), out var chestAt, out _)) {
             handsBodyTurn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, twist);
@@ -73,7 +73,7 @@ public sealed partial class Plugin {
     private void HandsAfterPhones() {
         foreach(var (actor, at) in phoneTurnedAt) {
             if(at < renderFrame - 2) phoneTurnedAt.TryRemove(actor, out _);
-            else ForgetSkinNow(actor);   // (read before the turn: read again)
+            else skinNow.Forget(actor);   // (read before the turn: read again)
         }
         foreach(var (who, waiting) in handsWithPhone) handsAfterPhones.Add((who, waiting.Set, waiting.Local, waiting.Cheap));
         handsWithPhone.Clear();
@@ -88,15 +88,11 @@ public sealed partial class Plugin {
         foreach(var who in followed) { RecordPre(who); Follow(who); }
     }
 
-    private void ForgetSkinNow(nint actor) {
-        if(Skin(actor) is { } cloud && cloud.FrameStamp.Length > 0) Array.Fill(cloud.FrameStamp, -1);
-    }
-
     /// <summary>(Off the bone update) how far one of their other skeletons - the hair's, the face's, a tail's - is from
     /// where the body as drawn has the bone it hangs on. Nothing if it's there already.</summary>
     private unsafe Matrix4x4 PhoneHungShift(nint actor, hkaPose* hung) {
         if(OnBoneThread || hung == null || hung->Skeleton == null || !PhoneDrawn(actor) || BodyFor(actor).Drawn is not { } drawn) return Matrix4x4.Identity;
-        if(crouchShift.TryGetValue(actor, out var crouched) && renderFrame - crouched.Frame <= 3) return Matrix4x4.Identity;   // (crouched: moved by that)
+        if(CrouchedLately(actor)) return Matrix4x4.Identity;   // (crouched: moved by that)
         if(phoneHung.TryGetValue((nint)hung, out var known) && known.Frame == renderFrame) return known.Shift;
         if(phoneHung.Count > 64) phoneHung.Clear();
         var found = PhoneHungFrom(actor, hung, drawn);

@@ -100,10 +100,6 @@ internal sealed partial class SkinCloud : KeptSkin {
     public Dictionary<string, int>? Slots;    // (the bone update's: each of BoneNames' place in it - made when first asked for: ShotHits.cs)
     public readonly float[] PalmDepth = { -1, -1 };
     public readonly int[] WristPoint = { -2, -2 };   // (by side: the point at the wrist, into Vertices - -1: none, -2: not looked for yet)
-    // bone update: each skin bone's rest-to-now transform, cached for the frame
-    public int[] FrameStamp = Array.Empty<int>();
-    public Matrix4x4[] FrameMats = Array.Empty<Matrix4x4>();
-    public bool[] FrameOk = Array.Empty<bool>();
     // the skin as a surface of triangles (SkinSurfaceGame.cs): built when asked for (RequestSurface), dropped again
     // when not asked for a while - null: none now. Published last, after the kept points' Surf: read those only while it
     // isn't null

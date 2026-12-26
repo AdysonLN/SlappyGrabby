@@ -619,8 +619,7 @@ public sealed partial class Plugin {
         var shotTargets = ShotTargets();   // (this frame's - worked out once, the strands' too)
         ShotsAt(shotTargets);
         // (the skin worked out again for this frame - the jiggle and the rest have moved the bodies since the hands looked)
-        foreach(var target in shotTargets)
-            if(target != 0 && Skin(target) is { } targetCloud && targetCloud.FrameStamp.Length > 0) Array.Fill(targetCloud.FrameStamp, -1);
+        foreach(var target in shotTargets) skinNow.Forget(target);
         // the shots: at each throb, a strand - pieces one right after another, the first fastest, each a little slower so
         // it draws out long as it flies, thicker and thinner along it - and a few loose drops
         if(climaxInside) climaxPulseNext = ClimaxPulses.Length;   // (in a hole: nothing comes out - it stays in there)

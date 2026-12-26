@@ -57,6 +57,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     internal readonly Window tuningWindow;
     internal readonly CharacterStatus characterStatus;
     internal readonly Scene scene;
+    private readonly SkinNow skinNow = new();
     private readonly RenderOrder renderOrder;
     private readonly SoundEngine sounds;
     private readonly OwnObjects ownObjects;
@@ -186,6 +187,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             Wanted = () => config.MeasuredSpots, On = () => config.Enabled, Ready = () => LibrariesReady, Tied = MeasuredTied,
             MayGrab = who => IsPair(who) || LocalOne(who) || StrangersTest, ShotAt = MeasuredShotAt, Who = Who,
         });
+        SkinDropped += skinNow.Drop;
         SkinDropped += who => {
             dpsTips.Remove(who);
             toyNippleRest.Remove(who);

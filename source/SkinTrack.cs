@@ -199,15 +199,10 @@ public sealed partial class Plugin {
     /// <summary>A skin bone's rest-to-drawn-now transform (cached per frame).</summary>
     private unsafe bool SkinBoneNow(Body body, hkaPose* pose, SkinCloud cloud, int slot, out Matrix4x4 m) {
         m = Matrix4x4.Identity;
-        if(cloud.FrameStamp.Length != cloud.BoneNames.Count) {
-            cloud.FrameStamp = new int[cloud.BoneNames.Count];
-            cloud.FrameMats = new Matrix4x4[cloud.BoneNames.Count];
-            cloud.FrameOk = new bool[cloud.BoneNames.Count];
-            Array.Fill(cloud.FrameStamp, -1);
-        }
-        if(cloud.FrameStamp[slot] == renderFrame) { m = CrouchShownBone(body, pose, cloud, slot, cloud.FrameMats[slot]); return cloud.FrameOk[slot]; }
-        cloud.FrameStamp[slot] = renderFrame;
-        cloud.FrameOk[slot] = false;
+        var kept = skinNow.Of(body.Actor, cloud);
+        if(kept.Frame[slot] == renderFrame) { m = CrouchShownBone(body, pose, cloud, slot, kept.Now[slot]); return kept.Found[slot]; }
+        kept.Frame[slot] = renderFrame;
+        kept.Found[slot] = false;
         var index = BoneIndex(body, pose, cloud.BoneNames[slot]);
         var inBody = index >= 0;
         var bonePose = pose;
@@ -222,8 +217,8 @@ public sealed partial class Plugin {
             boneNow = drawn[index];
             var was = ToMatrix(ToVector(boneNow.Translation), new Quaternion(boneNow.Rotation.X, boneNow.Rotation.Y, boneNow.Rotation.Z, boneNow.Rotation.W), ToVector(boneNow.Scale));
             m = cloud.RestUndo[slot] * was;
-            cloud.FrameMats[slot] = m;
-            cloud.FrameOk[slot] = true;
+            kept.Now[slot] = m;
+            kept.Found[slot] = true;
             return true;
         }
         if(bonePose->ModelInSync == 0 || !PeekModel(bonePose, index, out boneNow)) {
@@ -233,9 +228,9 @@ public sealed partial class Plugin {
         }
         var now = ToMatrix(ToVector(boneNow.Translation), new Quaternion(boneNow.Rotation.X, boneNow.Rotation.Y, boneNow.Rotation.Z, boneNow.Rotation.W), ToVector(boneNow.Scale));
         m = cloud.RestUndo[slot] * now * (inBody ? DeltaOf(body, index) : Matrix4x4.Identity);
-        cloud.FrameMats[slot] = m;
-        if(!inBody) m = cloud.FrameMats[slot] = m * PhoneHungShift(body.Actor, bonePose);
-        cloud.FrameOk[slot] = true;
+        kept.Now[slot] = m;
+        if(!inBody) m = kept.Now[slot] = m * PhoneHungShift(body.Actor, bonePose);
+        kept.Found[slot] = true;
         m = CrouchShownBone(body, pose, cloud, slot, m);
         return true;
     }
@@ -244,15 +239,10 @@ public sealed partial class Plugin {
     /// moved their head (a tail's: their hips): the body's are taken as drawn already (body.Drawn), these were standing.
     /// Not kept in the frame's record - the bone update reads them as they are.</summary>
     private unsafe Matrix4x4 CrouchShownBone(Body body, hkaPose* pose, SkinCloud cloud, int slot, Matrix4x4 m) {
-        if(OnBoneThread || !crouchShift.TryGetValue(body.Actor, out var s) || renderFrame - s.Frame > 3) return m;
+        if(OnBoneThread || !CrouchedLately(body.Actor)) return m;
         var name = cloud.BoneNames[slot];
         if(BoneIndex(body, pose, name) >= 0) return m;   // (the body's own: as drawn already)
-        var part = name.Contains("sippo", StringComparison.Ordinal) ? CrouchShiftHips : CrouchShiftHead;
-        var before = s.Before[part];
-        var after = s.After[part];
-        var turn = Quaternion.Normalize(TurnOf(after) * Quaternion.Conjugate(TurnOf(before)));
-        var shift = Matrix4x4.CreateTranslation(-ToVector(before.Translation)) * Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation(ToVector(after.Translation));
-        var moved = m * shift;
+        var moved = m * CrouchedHung(body.Actor, name);
         return float.IsFinite(moved.M41 + moved.M42 + moved.M43) ? moved : m;
     }
 
@@ -262,13 +252,14 @@ public sealed partial class Plugin {
         var sum = Vector3.Zero;
         var facing = Vector3.Zero;
         var total = 0f;
+        var kept = skinNow.Of(body.Actor, cloud);
         for(var k = 0; k < v.Bones.Length; k++) {
             var slot = v.Bones[k];
             Matrix4x4 m;
             // Only the bone hook uses the cached matrix unchanged. UI reads still need CrouchShownBone.
-            if(OnBoneThread && cloud.FrameStamp.Length == cloud.BoneNames.Count && cloud.FrameStamp[slot] == renderFrame) {
-                if(!cloud.FrameOk[slot]) continue;
-                m = cloud.FrameMats[slot];
+            if(OnBoneThread && kept.Frame[slot] == renderFrame) {
+                if(!kept.Found[slot]) continue;
+                m = kept.Now[slot];
             } else if(!SkinBoneNow(body, pose, cloud, slot, out m)) continue;
             sum += Vector3.Transform(v.Rest, m) * v.Weights[k];
             facing += Vector3.TransformNormal(v.RestNormal, m) * v.Weights[k];

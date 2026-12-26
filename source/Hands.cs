@@ -2296,8 +2296,7 @@ public sealed partial class Plugin {
             // (the second hand, on its owner's own body: where the skin's bones are is kept for the frame once read - read
             // before the first arm was posed, that arm's skin was still where the animation had it, and a hand on it went
             // there. Read again, as the arm is now)
-            if(!preview && nth == 1 && hold.Actor == actor && hands[1 - side] != null && Skin(actor) is { } ownSkinNow && ownSkinNow.FrameStamp.Length > 0)
-                Array.Fill(ownSkinNow.FrameStamp, -1);
+            if(!preview && nth == 1 && hold.Actor == actor && hands[1 - side] != null) skinNow.Forget(actor);
             // (an ear / the tail / a lock of hair: where it is now - just bent by its pull this frame (the physics, before
             // the hands) - not where the UI found it before that: the hand a frame behind what it holds)
             // (only while they're still there: reading a gone character's skeletons crashed the game)
@@ -2832,13 +2831,13 @@ public sealed partial class Plugin {
                     hold.SpotLag = (hold.SpotLag + push) * fade;
                     fade = MathF.Exp(-glideDt * GlideSpeed);
                     hold.FacingBlend = 1 - (1 - hold.FacingBlend) * fade;
-                    var skinNow = AnchoredNow(out var spot, out var facing);
+                    var anchored = AnchoredNow(out var spot, out var facing);
                     // (the skin not found this frame - dragged onto where no hand can rest (the hair, an edge), or its points not
                     // read: where it last was on the skin, kept. Not the zone's own spot - for plain skin that's down by the
                     // hips: a hand moved about on your head dropped to your hip and back)
-                    if(skinNow) { hold.SkinSpot = spot; hold.SkinFacing = facing; hold.HasSkinSpot = true; }
-                    else if(hold.HasSkinSpot) { spot = hold.SkinSpot; facing = hold.SkinFacing; skinNow = true; }
-                    if(skinNow) {
+                    if(anchored) { hold.SkinSpot = spot; hold.SkinFacing = facing; hold.HasSkinSpot = true; }
+                    else if(hold.HasSkinSpot) { spot = hold.SkinSpot; facing = hold.SkinFacing; anchored = true; }
+                    if(anchored) {
                         landedAt = ToMine(spot);
                         spot += hold.SpotLag;
                         if(hold.FacingBlend < 1 && hold.FacingFrom != Vector3.Zero)

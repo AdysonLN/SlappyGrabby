@@ -72,7 +72,7 @@ public sealed partial class Plugin {
         ByAddress.MakeRoom(fistsDrawn, 64);
         foreach(var (rope, holder, side, leashed, minion, slot) in ropesNow) {
             if(!ObjectAlive(holder) || leashed != 0 && !ObjectAlive(leashed)) continue;
-            if(leashed != 0) ForgetSkinNow(leashed);   // (a spot on their skin: as they are now)
+            if(leashed != 0) skinNow.Forget(leashed);   // (a spot on their skin: as they are now)
             PoseLeash(rope, holder, side, leashed, minion, slot);
             if(FistPoint(holder, side, out var fist, out _) && Root(holder, out var at, out var turn, out _))
                 fistsDrawn[(holder, side)] = (renderFrame, Vector3.Transform(fist - at, Quaternion.Inverse(turn)));

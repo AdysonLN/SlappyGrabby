@@ -254,6 +254,19 @@ public sealed partial class Plugin {
         crouchShift[who] = (renderFrame, s.Before, s.After);
     }
 
+    /// <summary>Whether a crouch has moved them, in the last few frames.</summary>
+    private bool CrouchedLately(nint who) => crouchShift.TryGetValue(who, out var s) && renderFrame - s.Frame <= 3;
+
+    /// <summary>...what it did to that bone of another of their skeletons - the hair's, the face's: moved with their head, a tail's with their hips.</summary>
+    private Matrix4x4 CrouchedHung(nint who, string bone) {
+        if(!crouchShift.TryGetValue(who, out var s)) return Matrix4x4.Identity;
+        var part = bone.Contains("sippo", StringComparison.Ordinal) ? CrouchShiftHips : CrouchShiftHead;
+        var before = s.Before[part];
+        var after = s.After[part];
+        var turn = Quaternion.Normalize(TurnOf(after) * Quaternion.Conjugate(TurnOf(before)));
+        return Matrix4x4.CreateTranslation(-ToVector(before.Translation)) * Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation(ToVector(after.Translation));
+    }
+
     /// <summary>(Off the bone update) a point of theirs (model space) moved as the crouch moved that part of them this frame
     /// - the game's pose has them standing. Not crouched, or in the bone update: as it is.</summary>
     private Vector3 CrouchShown(nint actor, Vector3 model, int part) => OnBoneThread ? model : CrouchMoved(actor, model, part, out _);
