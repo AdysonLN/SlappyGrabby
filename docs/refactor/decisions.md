@@ -142,13 +142,19 @@ What was decided for 0.1.1933:
 |---|---|---|
 | Every saved field stays, even if nothing reads it | A field missing from the class used to vanish from the file at the first save, and somebody going back to 0.1.1885 would lose it | Take out the code, leave the field with a comment. List in section 12 |
 | Saved type names are part of the file format | The file stores names like `GrabbySlappy.AutoPairPref, GrabbySlappy` | Types may move to another file, not to another namespace, class or name. Nested ones stay nested: `Plugin.LeashSkinLook`, `Settings.EmotePolicy`, `Settings.NoteWays` |
-| Wire text stays compatible with 0.1.1885 | Pairs on both versions must work together | New words are added, and sent only while they're needed. Old versions ignore them. The new words so far are `pst` (section 13, #95) and `stl` (#109) |
+| Wire text stays compatible with 0.1.1885 | Pairs on both versions must work together | New words are added, and sent only while they're needed. Old versions ignore them. The new words so far are `pst` (section 13, #95), `stl` (#109) and `lx` (below) |
 | References of the contract tests are built from the versions themselves | Made from today's build, they would call a lost field correct | `tests/Contracts/reference/1163ef5` (0.1.1885), `reference/03bfa75` (the local version) and `reference/cc2c698` (0.1.1933). Never regenerate them from today's build |
 | A meant contract change is written down | So that the reason is found later | Add the line the test prints, with its why, to `tests/Contracts/reference/differences.txt` |
 | An IPC gate answers from another thread as it always has | Other plugins may count on it | From another thread most give the safe answer and do nothing; a few have always answered (`anyThread`: [architecture.md, 5.35](architecture.md#535-ipcgates-what-other-plugins-can-call)). `Anim.Send` is one of those and shouldn't be, by reading: refusing it there is the maintainer's to decide |
 | `Settings` stays one class, the wire text stays built by hand | The field names are the file, the presets and part of the IPC. Splitting shows no gain | - |
 | What is new in your state is told by comparing the text, not by a flag of each feature | What is written comes from settings and fields set in many windows and over IPC. One forgotten flag, and pairs would never hear of a refusal | Each feature says when it has changed, as was planned. The writers were made cheap instead (48c69c13) |
 | A writer of your state that throws keeps its last words, the others go on | Before, nothing at all was sent then, also no refusal of another feature. Left out, its words would read as "no" or "over" | `StateOut.Write`, 164ef66e |
+
+### Which leashes a pair accepts
+
+`lk` lists the holders whose leashes you accept. When you accept only some of a holder's lines, `lx` lists the exceptions as `[holder UID, hand, slot]` triples. Hand 0 is left, 1 right. Slots run from 0 to 2.
+
+A pair on 0.1.1933 ignores `lx` and sends none. With `lk` alone their yes covers all your lines. A new refusal in `ln` without `lx` takes them all off, even if you're also in `lk`. With `lx`, the agreed lines stay on even after the refused lines disappear from `lx` while the same refusal lasts.
 
 ### What a state leaves out when it is too long
 

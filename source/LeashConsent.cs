@@ -73,11 +73,16 @@ internal sealed partial class Consents {
     }
 
     /// <summary>Your leash on this one is agreed: a pair who said yes - or not a pair (an NPC, your minion, an actor of yours; the dev test).</summary>
-    internal bool LeashAcceptedBy(LeashLine line) {
+    internal bool LeashAcceptedBy(LeashLine line) => LeashReply(line) == true;
+
+    internal bool LeashVisible(LeashLine line) => line.ShowWith(LeashReply(line));
+
+    private bool? LeashReply(LeashLine line) {
         var actor = line.Actor;
         if(IsCompanion(actor) || around.LocalOne(actor)) return true;
         if(around.RemoteFor(actor) is { } remote) return TakesMine(remote, line);
-        return !around.IsPlayer(actor) || around.StrangersTest();
+        if(!around.IsPlayer(actor) || around.StrangersTest()) return true;
+        return null;   // (still here, but no state from them)
     }
 
     private bool TakesMine(RemotePlayer remote, LeashLine line) =>
@@ -146,14 +151,16 @@ internal sealed partial class Consents {
                    e[0].GetString() is { Length: > 0 and <= 32 } holder && e[1].NumInt32(out var side) && side is 0 or 1 &&
                    e[2].NumInt32(out var slot) && slot is >= 0 and < LeashesPerHand) except.Add((holder, side, slot));
         remote.Leashes.LeashExcept = Spare.Same(remote.Leashes.LeashExcept, except);
+        var denies = Lists(d, "ln", pairs.Uid());
         var accepts = Lists(d, "lk", pairs.Uid());
+        // (before lx, a new no took every line off even with lk. After a partial no, lx goes away with the refused line)
+        if(denies && except.Count == 0) accepts &= remote.Leashes.LeashDeniesMe && remote.Leashes.LeashAcceptsMe;
         if(accepts && !remote.Leashes.LeashAcceptsMe) Log.Information($"[leash] {APair(remote.Uid)} accepted your leash");
         remote.Leashes.LeashAcceptsMe = accepts;
         if(accepts && remote.Owner != 0 && leashWaitSaid.Count > 0)
             foreach(var line in leashes.Lines)
                 if(around.RemoteFor(line.Actor) == remote && TakesMine(remote, line) && leashWaitSaid.Remove(line))
                     Say($"[Slappy & Grabby] {around.NameOf(line.Actor)} accepted your leash.");
-        var denies = Lists(d, "ln", pairs.Uid());
         if(denies && !remote.Leashes.LeashDeniesMe && remote.Owner != 0) {
             // they said no: your leash comes off them
             Log.Information($"[leash] {APair(remote.Uid)} denied your leash - taking it off");

@@ -245,14 +245,42 @@ internal static class ConsentAnswers {
             Headless.New("LeashLine", ("Actor", actor), ("Side", 0), ("Slot", 1), ("Crotch", true)),
             Headless.New("LeashLine", ("Actor", actor), ("Side", 1), ("Slot", 0), ("Balloon", true)));
         Wire.Hear(holder, Wire.OtherUid, state);
+        var mine = (IList)holder.Get("leashLines")!;
+        object? Visible(int i) => holder.Call("LeashVisible|LeashAcceptedBy", mine[i]);
         using var sent = JsonDocument.Parse(holder.Call("stateOut.Write", 0)!.ToString()!);
         for(var i = 0; i < 3; i++) {
             var line = sent.RootElement.GetProperty("ll")[i];
             Expect(wrong, "holder tells others " + i, line.TryGetProperty("ok", out var ok) && ok.GetInt32() == 1, i == 0);
             Expect(wrong, "paired with both " + i, holder.Call("LeashTakenBy", actor, lines[i], Uid), i == 0);
+            Expect(wrong, "holder sees " + i, Visible(i), i == 0);
         }
+        holder.Call("DropRemote", Wire.OtherUid);
+        for(var i = 0; i < 3; i++)
+            Expect(wrong, "holder sees through sync gap " + i, Visible(i), i == 0);
+        Expect(wrong, "drawing alone gives no consent", holder.Call("LeashAcceptedBy", mine[0]), false);
+        Headless.Set(mine[0]!, "Crotch", true);
+        Expect(wrong, "changed clip during sync gap", Visible(0), false);
+        Headless.Set(mine[0]!, "Crotch", false);
+        Wire.Hear(holder, Wire.OtherUid, """{"v":1,"h":[]}""");
+        Headless.Set(Pair(holder, Wire.OtherUid), "Owner", actor);
+        Expect(wrong, "back without a yes", Visible(0), false);
         Wire.Hear(holder, Wire.OtherUid, $$"""{"v":1,"h":[],"lk":["{{Uid}}"]}""");
         Expect(wrong, "lk alone again", holder.Call("LeashTakenBy", actor, lines[1], Uid), true);
+
+        var refusal = $$"""{"v":1,"h":[],"lk":["{{Uid}}"],"ln":["{{Uid}}"]}""";
+        var plain = mine[0]!;
+        Wire.Hear(holder, Wire.OtherUid, refusal);
+        Expect(wrong, "0.1.1933 refusal takes all off", mine.Count, 0);
+        holder.Put("leashLines", plain);
+        holder.Call("UpdateLeashConsent");
+        Expect(wrong, "still refused next frame", mine.Count, 0);
+        Wire.Hear(holder, Wire.OtherUid, """{"v":1,"h":[]}""");
+        holder.Put("leashLines", plain, Headless.New("LeashLine", ("Actor", actor), ("Slot", 1), ("Crotch", true)));
+        Wire.Hear(holder, Wire.OtherUid, $$"""{"v":1,"h":[],"lk":["{{Uid}}"],"ln":["{{Uid}}"],"lx":[["{{Uid}}",0,1]]}""");
+        Expect(wrong, "only the refused line comes off", mine.Count == 1 && mine[0] == plain, true);
+        Wire.Hear(holder, Wire.OtherUid, refusal);   // (the refused line has gone, so lx has gone too)
+        holder.Call("UpdateLeashConsent");
+        Expect(wrong, "same refusal leaves the agreed line on", mine.Count == 1 && mine[0] == plain, true);
     }
 
     private static void DpsSpot(List<string> wrong) {

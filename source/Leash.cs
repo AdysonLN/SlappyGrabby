@@ -499,6 +499,15 @@ public sealed partial class Plugin {
         public float SpotOut;         // (...and that much further out of the skin there: Ctrl + the wheel over them)
         public Vector3? NippleRest;   // (nipple chain: where its clamps go - a spot on the left breast's skin, rest pose; the right mirrored. Null: the tips)
         public bool Balloon;          // (/slappy balloon: the one on it floats above the hand like a balloon - Balloon.cs)
+
+        // (while their sync is away, keep drawing just the line they took)
+        private (nint Actor, int Side, int Slot, string Skin, bool Crotch, bool Balloon)? shown;
+        internal bool ShowWith(bool? accepted) {
+            var now = (Actor, Side, Slot, Skin, Crotch, Balloon);
+            if(accepted is not bool yes) return shown == now;
+            shown = yes ? now : null;
+            return yes;
+        }
     }
 
     private readonly List<LeashLine> leashLines = new();
@@ -1007,7 +1016,7 @@ public sealed partial class Plugin {
         if(SelfActor() is { } self) {
             bool left = false, right = false;
             foreach(var line in leashLines) {
-                if(!ObjectAlive(line.Actor) || !consents.LeashAcceptedBy(line)) continue;
+                if(!ObjectAlive(line.Actor) || !consents.LeashVisible(line)) continue;
                 mineNow.Add(line);
                 if(line.Side == 0) left = true; else right = true;
             }
