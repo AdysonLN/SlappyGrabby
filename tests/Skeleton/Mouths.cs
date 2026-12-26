@@ -224,6 +224,20 @@ internal static unsafe partial class Program {
             var (stays, closes) = (Open(filled, 0), Open(filled, 1));
             return (stays > .15 && closes < 0, $"{stays:0.00} {closes:0.00}");
         });
+        Case("a stroke into your mouth: counted and heard, one sound at a time; a lick isn't counted", () => {
+            foreach(var (name, value) in new (string, object)[] { ("StatsOn", true), ("StatSucksGiven", 0), ("BjSucks", true), ("BjGags", false), ("BjVolume", 1f), ("SoundDps", true), ("SoundDpsOthers", true) }) h[name] = value;
+            var one = new Someone();
+            int Count(string what) => Convert.ToInt32(Headless.Field(h.Settings.GetType(), what)!.GetValue(h.Settings));
+            var queue = (ICollection)h.Get("soundQueue")!;
+            var before = queue.Count;
+            Headless.Around(Me);
+            for(var i = 0; i < 40; i++) Call("mouthSounds.Stroke", one.Who, Me.Address, .6f, .05f);
+            Call("mouthSounds.Update");
+            var (sounds, sucks) = (queue.Count - before, Count("StatSucksGiven"));
+            Call("mouthSounds.Lick", one.Who, Me.Address, .6f);
+            Call("mouthSounds.Update");
+            return (sounds == 1 && sucks == 40 && Count("StatSucksGiven") == 40, $"{sounds} sounds, {sucks} counted");
+        });
         clock.Start();
     }
 }
