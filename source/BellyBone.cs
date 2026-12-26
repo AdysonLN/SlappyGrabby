@@ -10,7 +10,7 @@ namespace GrabbySlappy;
 // (Jiggle.cs) isn't touched. Not there: the spine made wider, as ever. The bone's own physics is in the pose already by
 // then: this goes on top of it.
 public sealed partial class Plugin {
-    private const string BulgeBoneName = "nf_bulge_a";
+    internal const string BulgeBoneName = "nf_bulge_a";
     private const float BulgeOut = 0.09f;                         // (m out for an amount of 1: at 100%, all the way in, the skin comes out as far as by the spine - 3 cm)
     private const float BulgeDrop = 0.07f;                        // (...and this much of that down)
     private static readonly Vector3 BulgeGrow = new(6.6f, 4.8f, 7f);   // (how much wider / taller / deeper it gets, per metre out)

@@ -11,7 +11,7 @@ namespace GrabbySlappy;
 // 0.37 as long there is 0.58 as thick - and by how it's really drawn, Customize+ and all: made thick for its length, it
 // gives up more of its width; made long and thin, less. The same size all over: as the model has it.
 public sealed partial class Plugin {
-    private const string EveShaftMaterial = "eve_futa";
+    internal const string EveShaftMaterial = "eve_futa";
     private const float SoftWidthPower = 0.55f;                      // (as thick as its length to this power)
     private const float SoftShapePower = 0.5f;                       // (how much of its drawn shape counts)
     private const float SoftThinnest = 0.5f, SoftThickest = 0.92f;   // (all the way soft: never thinner / thicker than this, against hard)

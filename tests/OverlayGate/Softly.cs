@@ -253,7 +253,7 @@ internal static partial class Program {
         Type In(string name) => Headless.PluginType.GetNestedType(name, Headless.Any)!;
         // (a triangle on one bone - or none, of which there's no mesh to make)
         object[] Hand(bool good) {
-            var points = Array.CreateInstance(In("HandPoint"), good ? 3 : 0);
+            var points = Array.CreateInstance(Headless.Dll.GetType("GrabbySlappy.HandPoint", true)!, good ? 3 : 0);
             for(var i = 0; i < points.Length; i++) points.SetValue(Headless.New("HandPoint", ("Rest", new Vector3(i % 2, i / 2, 0)), ("Bones", new[] { "j_te_l" }), ("Locals", new Vector3[1]), ("Weights", new[] { 1f })), i);
             var mesh = Headless.New("GhostHandMesh", ("Vertices", points), ("WristDistances", good ? new[] { 1f, 1f, 1f } : []), ("Indices", good ? new[] { 0, 1, 2 } : []), ("FadeLength", .1f),
                 ("Bones", new[] { "j_te_l" }), ("RestUndo", new[] { Matrix4x4.Identity }));

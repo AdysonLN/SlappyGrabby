@@ -34,7 +34,7 @@ public sealed partial class Plugin {
     private const int PartialKey = -2771;          // (our temporary settings' key: redress removes only these)
     // the character's gear models (0 head ... 4 feet): Penumbra's slot name, Glamourer's slot, the IMC attribute letter
     private static readonly (string Equip, int Slot, char Letter)[] GearModels = { ("Head", 3, 'm'), ("Body", 4, 't'), ("Hands", 5, 'g'), ("Legs", 7, 'd'), ("Feet", 8, 's') };
-    private static readonly Regex SkinMaterial = new(@"mt_c\d{4}b\d{4}", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    internal static readonly Regex SkinMaterial = new(@"mt_c\d{4}b\d{4}", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     internal sealed class PartialLookup {
         public DateTime AskedAt, StartedAt = DateTime.UtcNow;

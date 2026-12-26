@@ -225,8 +225,8 @@ public sealed partial class Plugin {
     private HandHold?[] hands => handsScoped ?? handsOwn;
     private readonly HandDebug[] handDebug = new HandDebug[2];
     private float lastDt, lastDtReal;
-    private static readonly string[] Fingers = { "hito", "naka", "kusu", "ko" };
-    private static readonly string[] SideName = { "l", "r" };
+    internal static readonly string[] Fingers = { "hito", "naka", "kusu", "ko" };
+    internal static readonly string[] SideName = { "l", "r" };
 
     /// <summary>You - or in GPose, your GPose copy.</summary>
     // (selfScoped: Actor Hands - the actor, while its grabs are worked out or posed. gposePuppet: your GPose target, while it does

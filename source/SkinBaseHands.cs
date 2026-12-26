@@ -6,7 +6,8 @@ using System.Threading;
 
 namespace GrabbySlappy;
 
-public sealed partial class Plugin {
+// The bare hands of a race's own models, for a ghost of someone whose hands aren't among what they wear.
+internal static unsafe partial class SkinLibrary {
     internal readonly record struct BaseHandFile(string GamePath, string File, ushort Race);
 
     internal static RaceDeformer? EnsureRaceDeformer() {
