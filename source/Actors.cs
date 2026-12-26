@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Numerics;
+using System.Runtime;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
@@ -693,6 +695,20 @@ public sealed partial class Plugin {
         }
     }
 
+    /// <summary>How long each call to another plugin took, and how much of it was compiling: the first look after the game's start holds a frame
+    /// up in them, on the only thread they can be made on.</summary>
+    private sealed class CallTimes {
+        private long from = Stopwatch.GetTimestamp();
+        private TimeSpan compiling = JitInfo.GetCompilationTime(currentThread: true);
+        public string Said = string.Empty;
+
+        public void Done(string what) {
+            var (now, jit) = (Stopwatch.GetTimestamp(), JitInfo.GetCompilationTime(currentThread: true));
+            Said += FormattableString.Invariant($"; {what} {Stopwatch.GetElapsedTime(from, now).TotalMilliseconds:0.0} ms, {(jit - compiling).TotalMilliseconds:0.0} compiling");
+            (from, compiling) = (now, jit);
+        }
+    }
+
     /// <summary>(Every frame, before an actor's drawn) its look from a file on its way: read - its mods given to Penumbra
     /// for this actor alone - then, drawn, what it wears and its body through Glamourer, its sizes through Customize+.
     /// True: not to be drawn yet.</summary>
@@ -721,12 +737,16 @@ public sealed partial class Plugin {
             // (its mods: a collection of its own in Penumbra, this actor's alone)
             actor.Note = string.Empty;
             try {
+                var took = new CallTimes();
                 var (made, collection) = PenumbraFunc<string, string, (int, Guid)>("Penumbra.CreateTemporaryCollection.V6", "GrabbySlappy", actor.Name);
+                took.Done("collection");
                 if(made == 0 && collection != Guid.Empty) {
                     look.Collection = collection;
                     var added = PenumbraFunc<string, Guid, Dictionary<string, string>, string, int, int>("Penumbra.AddTemporaryMod.V5", ActorModTag, collection, look.Read.Redirects, look.Read.Manipulations, 0);
+                    took.Done("mod");
                     var assigned = PenumbraFunc<Guid, int, bool, int>("Penumbra.AssignTemporaryCollection.V5", collection, index, true);
-                    Log.Warning($"[actor] {look.Read.Redirects.Count} files of the look given to Penumbra: mod {added}, collection {collection} {assigned} (0: taken)");
+                    took.Done("given to it");
+                    Log.Warning($"[actor] {look.Read.Redirects.Count} files of the look given to Penumbra: mod {added}, collection {collection} {assigned} (0: taken){new OurText(took.Said)}");
                     if(added != 0 || assigned != 0) actor.Note = $"Penumbra didn't take its mods ({added}/{assigned}).";
                     // (locked into your animation already - made you again: your animation mods on its new collection too)
                     actor.AnimsLent = false;
@@ -747,8 +767,10 @@ public sealed partial class Plugin {
             if(look.Read is { Glamourer.Length: > 0 } read)
                 try {
                     // (what it wears and its body both - not locked, not "once": Glamourer keeps it on through a redraw)
+                    var took = new CallTimes();
                     var answer = Interface.GetIpcSubscriber<object, int, uint, ulong, int>("Glamourer.ApplyState").InvokeFunc(read.Glamourer, index, 0u, 6ul);
-                    Log.Warning($"[actor] Glamourer answered {answer} to the look (0: taken)");
+                    took.Done("its look");
+                    Log.Warning($"[actor] Glamourer answered {answer} to the look (0: taken){new OurText(took.Said)}");
                     if(answer != 0) said.Add($"Glamourer wouldn't take its look ({answer})");
                 } catch(Exception ex) { said.Add("Glamourer isn't there"); Log.Warning($"[actor] Glamourer: {ex}"); }
             if(look.Read is { CustomizePlus.Length: > 0 } sized && Objects.LocalPlayer is { } self)
