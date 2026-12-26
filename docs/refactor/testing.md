@@ -1,6 +1,6 @@
 # Testing
 
-Describes `main` at `9528fe0`. Where this page and the code differ, the code is right.
+Describes `main` at `6b82865`. Where this page and the code differ, the code is right.
 
 Start with [README.md](README.md). Timings and memory numbers: [performance.md](performance.md). What to do when a suite fails after a change: [porting.md, section 7](porting.md#7-what-will-fail-a-suite-and-what-to-do).
 
@@ -19,7 +19,7 @@ Start with [README.md](README.md). Timings and memory numbers: [performance.md](
 
 ## 1. The state in short
 
-- 38 offline suites. All pass on `9528fe0`, in a Debug build with 14 warnings. Run the suites before you start.
+- 38 offline suites. All pass on `6b82865`, in a Debug build with 14 warnings. Run the suites before you start.
 - `tests/Garbage/garbage.txt` says that 195 steps run (`ce84dee`). The suite only fails when fewer do, so write it again whenever you add one.
 - Four builds were checked in the game, by script: `b897906`, `46ca094`, `c4f2c2b` and `36fe582` (section 8). **Nothing after `36fe582` was.**
 - No check with a second player, a real pair or an older version on the other side has been made.
@@ -180,7 +180,7 @@ What to do for each message: [porting.md, section 7](porting.md#7-what-will-fail
 | `Movement` | Built dll. Legacy movement is switched and put back (#48) |
 | `OwnClimax` | Built dll. One person's climax starts nobody else's (#51) |
 | `Sparring` | Built dll. A fight with your own actor (#62) |
-| `SlapQueue` | The queue by itself on a made-up clock: which click waits, goes or is dropped. Then the built dll: a slap refused or no longer meant doesn't go, the other hand's slap isn't let go of, which button is a slap, which of your arms are left out of picking (#114). Nobody has a skeleton there, so no hand really swings, and the mouse and the window aren't in it |
+| `SlapQueue` | The queue by itself on a made-up clock: which click waits, goes or is dropped. Then the built dll: a slap refused or no longer meant doesn't go, the other hand's slap isn't let go of, which button is a slap, which of your arms are left out of picking (#114). And how far the chest turns with a normal slap, at 60 frames a second (`6b82865`): with the other hand setting off 0.10, 0.17, 0.25 or 0.33 s after, no step in a frame is larger than one hand's own, 0.91 degrees. Largest steps before and now: 2.2 and 0.76, 4.9 and 0.91, 4.4 and 0.91, 0.96 and 0.91. One hand alone turns it 5.5 degrees at most, as before. Nobody has a skeleton there, so no hand really swings, and the mouse, the window and the order in which `Hands.cs` poses the arms aren't in it |
 | `HandDps` | Built dll, holds put in by hand. The mouse and a hand that strokes in a hand DPS: a grab let go of, the hand lock off, a press and a slap with that hand's button, both hands asked for, somebody else's stroking hand, an actor's hands, the DPS over, everything let go of (#116). Nobody has a skeleton there, so no hand really strokes. That walking over and the actor's turn ask these methods isn't covered |
 | `Statuses` | The list of statuses with its order, and a line put on a text and taken off again. Then the built dll on made-up name plates: where the line goes, yours and a pair's, both switches, broken numbers, a pair's walking copy, off, another character, Lalafell, a plate that can't be written, and the lines taken out at unloading (#109). The game's own plates and texts aren't in it, nor the window |
 | `Sound` | `SoundEngine` and what belongs to it, on made-up outputs: opened late, failing, stopping by itself, coming back, following the game's device, let go of while it opens, voices hushed and muted, a place that isn't a number. The reverb beside the old one (`ReverbBefore.cs`), to the sample, resting and woken. Prints what the reverb costs. `-- device` opens this PC's own output a few times, silent. Which device Windows says the game is on isn't in it |
@@ -313,7 +313,7 @@ No error line of ours in the log, but for the photo's below. Things were done by
 | Somebody led, held and let go | Passed |
 | The arm as the phone goes out and away, Selfie | Passed, 8 of 8. The wrist jumps in the same frame as the view cuts: 26 cm with **Keep phone hand out of shot** on, 3 cm with it off |
 | Your own status over your plate | Passed. On, another one, off, and unloaded with it on: the line is gone. No online icon, no title, no Honorific |
-| Slaps on a copy, how far the chest turns | One hand 4.1 to 5.8 degrees, smoothly. Both at once 0.9 to 1.3. **A second hand 0.17 to 0.25 s after the first: it snaps back by 3.3 to 4.7 in one frame.** After 0.10 s 1.3 to 1.5, after 0.33 s not at all. Three runs each. The same hand twice: the second goes after 0.38 to 0.42 s. See [fixes.md](fixes.md#arms) |
+| Slaps on a copy, how far the chest turns | One hand 4.1 to 5.8 degrees, smoothly. Both at once 0.9 to 1.3. **A second hand 0.17 to 0.25 s after the first: it snaps back by 3.3 to 4.7 in one frame.** After 0.10 s 1.3 to 1.5, after 0.33 s not at all. Three runs each. The same hand twice: the second goes after 0.38 to 0.42 s. Changed since: `6b82865` |
 | The support log | A mark is in the file after 4 to 5 ms, an ordinary line after about 1 s. The export, 668 lines and 83 KB, was searched for the player's name, world, sync key, Windows user, paths and content ids: none. No pair was there |
 | Step `action watch` | 0.01 to 0.02 ms a frame, no crowd |
 | Frame times, and a held hand beside `c4f2c2b` | The same cost: [performance.md, 2.1](performance.md#21-frame-times) |
@@ -334,7 +334,7 @@ Offline only or by reading, but for what section 8 has under `c4f2c2b` and `36fe
   - Left, right, left, right as fast as it goes, on a copy's butt, face and thigh and on yourself: each lands, none on your own slapping arm. The same hand twice quickly: the second goes as the first lands.
   - The second button within the first half second of a grab: a slap, and the first hand holds on. After it: the elbow. The grab let go of just as the other hand sets off: that slap still lands.
   - Right slaps a cheek, left grabs that cheek at once, right slaps the other cheek within half a second: the first one stays squeezed in the left hand.
-  - With the mouse, on your own character's screen: how much of the chest's snap is seen as the second hand sets off a fifth of a second after the first. It is measured (section 8), and open.
+  - **The chest's turn** (`6b82865`), measured as in section 8, three runs each: the second hand 0.10, 0.17, 0.25 and 0.33 s after the first, each side first; both at once; one hand alone; a second slap about 0.7 s after the first, the first hand still on its way home. No step of the chest larger than one hand's own in the same run. One hand 4 to 6 degrees, as before. Both palms on their spots at the hit, neither arm off its shoulder or jumping as the second sets off. Then the second hand grabbing instead of slapping, 0.17 s after.
   - A short touch on a butt slaps, and does nothing where no hand reaches. With the hand lock on: slapped with that hand, then back on its hold. A hand with a phone or a prop in it doesn't slap.
   - "No touching" from a pair, combat, letting go of everything, or an actor's hands unticked, each while clicking: no slap after it.
   - A pair on 0.1.1885 watching: both hands swing there.

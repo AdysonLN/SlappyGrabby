@@ -1,6 +1,6 @@
 # Decisions
 
-What was decided in the refactor, why, what was turned down, and what follows for your code. State: 2026-12-26, `main` at 9528fe0. Start with [README.md](README.md).
+What was decided in the refactor, why, what was turned down, and what follows for your code. State: 2026-12-26, `main` at 6b82865. Start with [README.md](README.md).
 
 Everything here is on `main` unless it stands under a heading that says "planned".
 
@@ -381,6 +381,8 @@ What is different in #114, and why:
 - Both ways of picking, points and surface, leave out your own arm in the middle of a slap, and the holding arm for the first half second of a grab (`ArmsNotThere`). By the letter the pull request would have hit your own arm.
 - A second hand's slap on hair takes the lock under the mouse, as a press does.
 - The sync text is unchanged: a slap was already sent for each hand.
+- **The chest's turn belongs to the slap** (`SlapSwing.Turn`, `6b82865`), not to the person. As the other hand sets off, the turn grows no further and goes back with the first slap's own swing, which has it at 0 by the hit. Turned down: a turn per person that fades out over 0.15 s. When the second hand comes late it would last past the hit, and turned before the arms are posed, it would no longer carry the slapping arm, whose palm would then jump.
+- What follows from it: the arm the body turns with is posed first, then the body turned, then the other arm, from its shoulder as turned. Keep that order when you change `ApplyHandSet`. A slap that sets off while the other hand is still there, on its way home too, turns the chest not at all.
 
 What is different in #109, and why:
 
