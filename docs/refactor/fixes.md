@@ -1,6 +1,6 @@
 # Fixes and improvements
 
-What the refactor fixed, improved, changed and removed, as of `main` at `0787103`: stages 0 and 1, the steps of stage 2, what was fixed since, and step 3.1. Start with [README.md](README.md). The full list of game checks still owed is in [testing.md](testing.md#9-not-checked-in-the-game-yet).
+What the refactor fixed, improved, changed and removed, as of `main` at `4cbfb97`: stages 0 and 1, the steps of stage 2, what was fixed since, and steps 3.1 and 3.2. Start with [README.md](README.md). The full list of game checks still owed is in [testing.md](testing.md#9-not-checked-in-the-game-yet).
 
 What Slappy (`e81d70f`) and upstream 0.1.1885 (`4787f92`) brought themselves is not listed here.
 
@@ -294,8 +294,15 @@ The wire format stays compatible with 0.1.1885. `tests/Contracts` compares it wi
 |---|---|---|---|---|
 | An error in the first parts of turning off or logging out left out the rest | Three separate lists, partly without guards | One table, `StopAll(why)` in `Unload.cs`. Each part is guarded and says at which of the three it ends. Failures are logged as `[stop] TurnedOff: 'hug' failed` | `bfae7e8` | Test: StopAll. Game 3: off, on, stop, unload and reload without an error |
 | Camera zoom, walking, the movement setting or the target circle could stay changed after turning off | Only unloading put them back | Turning off does too. Some parts moved, as each now has one place | `633bd16` | Test: StopAll. Game 3: the walk mode was as before |
+| Background work could still run after unloading, in code that was gone | 32 places began work with `Task.Run`, and unloading waited for five things only | All of it goes through `Background`: told to stop first, waited for near the end | `31648b4`, `96ba63e` | The fault: Reading, no crash was traced to it. Test: Background, StopAll (the order). Not seen in the game |
+| Unloading could hold the game up for far longer than 5 s | The hand's ghost, two lots of files, the stats and the known codes were waited for one after another, up to 5 s each | One wait for all of it, 5 s at most, and the log names who is still at it. The loose models keep their own wait | `79e2dc5`, `96ba63e` | Test: Background for the limit. Reading for the rest |
+| Work that waits for the game's thread would have held that one wait up to its end | Unloading has the game's thread | The skin's question to Penumbra, a photo's copy and the props' folder wait with the token. A message for the chat isn't queued any more by then | `5f3c80c` | Test: Background, for such a wait. Its use in the plugin: Reading |
+| A question about a skin, queued for the game's thread, still asked Penumbra after we had gone | Its turn came later | It answers nothing then | `4cbfb97` | Reading |
+| Unloading would have waited for work nobody needs any more | APE's warm-up, a skin's reading and the undressing's lookup ran to their end | They stop between methods, models and mods | `4cbfb97` | Reading |
 
-If the order of stopping looks wrong in the game, `633bd16` is the commit to look at.
+If the order of stopping looks wrong in the game, `633bd16` is the commit to look at, for the wait for background work `96ba63e`.
+
+**Still so:** a photo whose picture hasn't been read yet, a frame or two after the shutter, holds unloading up for the whole 5 s, and the log names `photo saved`. Building an arm's body and unpacking the props can't be cut short once begun. Sync's connection closes on unload without saying that you let go, as before.
 
 ## GPose
 
@@ -467,7 +474,7 @@ What the placed arm can't do is listed in [decisions.md, 2.1](decisions.md#21-ap
 
 ### Planned, not done
 
-Of stages 3 to 7 only 3.1 is on `main`. Of the faults found by reading, these wait there: background tasks that unloading doesn't wait for (3.2), a check for numbers gone wrong in the shared bone writers (3.6), and skins and models asked for over several frames in a crowd (3.7). The stages are described in `architecture.md`.
+Of stages 3 to 7 only 3.1 and 3.2 are on `main`. Of the faults found by reading, these wait there: the arm's own work on the thread pool, which unloading doesn't wait for (`ArmWork`, stage 4), a check for numbers gone wrong in the shared bone writers (3.6), and skins and models asked for over several frames in a crowd (3.7). The stages are described in `architecture.md`.
 
 ## Every other commit
 

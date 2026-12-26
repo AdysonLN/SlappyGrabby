@@ -1,6 +1,6 @@
-# Architecture after the refactor (stages 0 to 2, and 3.1)
+# Architecture after the refactor (stages 0 to 2, 3.1 and 3.2)
 
-This describes `main` at **0787103**. Where this text and the code differ, the code is right.
+This describes `main` at **4cbfb97**. Where this text and the code differ, the code is right.
 
 Start with [README.md](README.md). Not repeated here: why ([decisions.md](decisions.md)), each fix ([fixes.md](fixes.md)), numbers ([performance.md](performance.md)), bringing a branch over and how to add things ([porting.md](porting.md)), the suites and game checks ([testing.md](testing.md)).
 
@@ -25,7 +25,7 @@ Contents:
 
 - Two lines of work were merged: Slappy at `e81d70f` and upstream 0.1.1885 at `4787f92`. Their merge base is `ab69290`.
 - Merge `7997df4` brings in the last upstream commit, which only changed `repo.json`. Stages 0 and 1 landed **before** that merge (`1163ef5` came in with `183b102`, `e81d70f` with `8755657`). To see the refactor's own work, compare with both `e81d70f` and `4787f92`, not with `7997df4` alone.
-- Stage 0 (one arm, contract tests, test runner, pose recording) and stage 1 (crash safety) are done. The steps of stage 2 (the shared owners below) have landed; what landed after `46ca094` hasn't been checked in the game. Of stage 3 the first step, 3.1 (`GameHooks`), has landed. The rest of it and stages 4 to 7 are planned: see [section 14](#14-planned-not-on-main-the-target-structure).
+- Stage 0 (one arm, contract tests, test runner, pose recording) and stage 1 (crash safety) are done. The steps of stage 2 (the shared owners below) have landed; what landed after `46ca094` hasn't been checked in the game. Of stage 3 the first two steps, 3.1 (`GameHooks`) and 3.2 (`Background`), have landed. The rest of it and stages 4 to 7 are planned: see [section 14](#14-planned-not-on-main-the-target-structure).
 - Stage 2 was then read as a whole, from `7997df4` to `bffbd96`. No step was found to undo another. The five commits `102aab8` to `c4f2c2b` came out of that.
 - **`Plugin` is still one very large `partial class`**: 318 files, 2767 fields. The refactor so far gave it owners for the dangerous and shared things. It didn't yet split the features.
 - Most of stages 1 and 2 landed on the offline suites alone. `fixes.md` says per fix what was seen in the game.
@@ -55,7 +55,9 @@ Work is done **in place**: a file becomes a class where it is, with the same fil
 | Take a loose weapon model away | `LooseAway` | `CleanupRender` and `Dtor` |
 | Show a stand-in | `ShowStandIn(actor, holder, slot)` | `IsVisible = true` |
 | Ask Penumbra for a character's files | `ModPaths` / `AskOnFrame` | a call per file on the game's thread |
-| Read or unpack a file in the background | `FilesAhead`, `AskedAhead<T>` | a new `Task.Run` |
+| Work something out off the game's thread | `Background.Run(name, stopping => ...)`: see 5.14 | `Task.Run`, `ContinueWith`, a thread of your own |
+| The same for what somebody would miss, or what has to be put away | `Background.Surely(name, ...)` | `Run`, which is dropped when unloading begins |
+| Read or unpack a file in the background | `FilesAhead`, `AskedAhead<T>` | a new `Background.Run` that may meet another one at the same file |
 | Write a file the game will load | `WrittenFiles` | `File.WriteAllBytes` on the final name |
 | Try something again after an error | `Retry`, `Retries<T>`, `ReadAgain<T>` | a `broken = true` flag |
 | Borrow a list for a block | `using var lent = Spare.List(out List<T> list)` | `new List<T>()` each frame |
@@ -233,8 +235,10 @@ Order that must hold when unloading (kept by `tests/StopAll/order.txt`):
 3. Held people are let go before the characters that lead (`led and copies`). `DisposeHoldHooks` does both: the held people first, then the hooks.
 4. Characters of ours are deleted after the bone hook is off.
 5. The settings are written after the tick is off. (On logout: last of all.)
-6. `hooks left` comes after every hook's own row and before the support log is closed.
-7. The crash note goes last.
+6. `background work stopped` comes right after `hooks made`: from there on nothing begins in the background but what is done `Surely`.
+7. `background work`, the one wait for all of it, comes after the last row that begins any (files deleted, counts written) and before `hooks left`.
+8. `hooks left` comes after every hook's own row and before the support log is closed.
+9. The crash note goes last.
 
 **Not every part has a row for logout.** A fight, props, held faces, zoom, the sequence, the target circle and whoever is led end by themselves in the next frames, because each looks for its person. That only works as long as `UiOn` runs with nobody logged in. Whoever makes it run "only while logged in" has to add rows for them.
 
@@ -339,7 +343,7 @@ File: `Skeletons.cs`. Commits `cd92091`, `68d9f00`, `9bbc637`, `beb28bf`, `cd1d7
 | `Spare` | `Spare.cs` | Lends lists, sets, maps and arrays for one block, per thread. Never for something that leaves the block: a field, a return value, a closure, a task. What `Spare.Same(was, now)` returns (`dpsNow`, `dpsHeld` and others) is shared: don't change it |
 | `FirstTouch` | `FirstTouch.cs`, `WeaponFollow.cs` (`417fd82`) | Notes a body's weapons when its `Pose` is first asked for in the bone update. A step that moves a body before asking `Pose` must call `FirstTouch.Of` first |
 | `ModPaths` | `ModPaths.cs` (`37b54c2`) | Asks Penumbra for all files at once, by collection, off the game's thread. Only if that can't say: by character, on the game's thread. `PartialUndress.cs` still asks file by file |
-| `FilesAhead`, `AskedAhead<T>` | `FilesAhead.cs` | One queue for background file work, ended on unload. The class was upstream before |
+| `FilesAhead`, `AskedAhead<T>` | `FilesAhead.cs` | A queue for background file work, one after another: two never at the same file. It runs on `Background` (`31648b4`). `Later` is dropped when unloading begins, `Surely` is written all the same. `Plugin` has one, which writes the stats and the known codes too (`79e2dc5`); `SettingsStore` has its own, so that settings don't wait behind a leash's texture. The class was upstream before |
 | `WrittenFiles` | `WrittenFiles.cs` (`a7eb5a9`, `96d56b6`) | Files the game loads are there whole or not at all |
 | `PackFolder` | `PackFolder.cs` (`9029b76`, `f7bae56`) | The unpacked props |
 | `Retry`, `Retries<T>`, `ReadAgain<T>`, `ReadOnce` | `Retry.cs` | Something that failed rests and is tried again |
@@ -408,6 +412,31 @@ What gets where:
 - **Ending:** `support log` is the last row of `Stops` but for the crash note, so what fails while unloading is in it.
 - **For players:** Settings, **Diagnostics**; `/slappy mark` puts a numbered mark in.
 
+### 5.14 Background work
+
+File: `Background.cs`, suite `tests/Background`. Commits `31648b4`, `79e2dc5`, `5f3c80c`, `96ba63e`, `4cbfb97`.
+
+A static class without the game in it, because half of its callers are static. It is the only place with `Task.Run`.
+
+| Member | Does |
+|---|---|
+| `Run(name, work, after)` | Begins `work` on another thread and hands it the token for stopping. With `after`: once that task has ended, whichever way. Not begun by the time unloading begins, or asked for later: never done, and the task is a cancelled one |
+| `Surely(name, work, after)` | Done also when unloading has begun by then, and waited for. For what somebody would miss (a photo, the stats, a recording) and what has to be put away (an actor's unpacked files, a renderer let go of) |
+| `Stopping` | The token, for code further down that isn't handed it |
+| `Close()` | Unloading has begun. The row `background work stopped` |
+| `Left(most)` | Waits for all of it, at most that long, and gives the names of what still runs. The row `background work`, 5 s |
+| `Failed` | Told what a piece of work threw, once a name. `Plugin`'s constructor sets it: `[background] '...' failed` |
+
+What follows for whoever uses it:
+
+- **Unloading waits on the game's thread, and no frame is drawn meanwhile.** Whatever waits for that thread (`RunOnFrameworkThread`) or for a frame (reading a picture off the card) waits with the token, `WaitAsync(Background.Stopping)`, or it holds the unload up for the whole 5 s. A job queued for the game's thread may still come up after we have gone: it asks `Stopping` first and then touches nothing (`AskOnFrame`).
+- **A long piece of work looks at the token now and then.** An actor's look, a skin's models, APE's warm-up, the undressing's lookup and the skeleton finder do. Building an arm's body and unpacking the props don't, once begun: unloading waits for them.
+- **A reader asks `IsCompletedSuccessfully`** before `Result`. A cancelled task isn't an error and isn't logged.
+- The name goes into the log and the support log: words of ours, nobody's name.
+- Sync's and the toys' loops run on it, but end by a token of their own in their rows (`sync`, `toy links`), before the wait.
+
+Not in it, on purpose: the warm-up's threads (`Warm.cs`, ended by `warm up`), the support log's writer, which has to outlive all rows that may fail, and the sound library's own threads. **Not in it yet:** `ArmWork` (`ArmHold.cs`) queues itself on the thread pool in every frame an arm is worked out. Nobody waits for it on unload, as before. Planned with stage 4.
+
 ## 6. The arms now
 
 Every arm is worked out by the submodule `Ape`. There are two ways:
@@ -430,10 +459,10 @@ This is the one list of rules; the other files point here. "Held by" names the t
 | # | Rule | Held by |
 |---|---|---|
 | 1 | No new field in `Plugin`. A new class keeps its fields private | `Structure` (`Plugin fields`, `used in other files`); private fields of other classes: reading only |
-| 2 | Dangerous calls only in their owner: hooks, characters, model clean-up, background work, the graphics host | `Structure` (`HookFromAddress` in `GameHooks.cs` only, the number of `Task.Run`), `OverlayGate` (graphics host); `CreateBattleCharacter`, `DeleteObjectByIndex`, `CleanupRender`, `Dtor` and threads made another way: reading only |
+| 2 | Dangerous calls only in their owner: hooks, characters, model clean-up, background work, the graphics host | `Structure` (`HookFromAddress` in `GameHooks.cs` only, `Task.Run` in `Background.cs` only), `OverlayGate` (graphics host); `CreateBattleCharacter`, `DeleteObjectByIndex`, `CleanupRender`, `Dtor` and threads made another way: reading only |
 | 3 | No exception leaves a detour. The original runs exactly once, outside our guard | `FrameSteps` (render), `OverlayGate` (graphics), `Hooks` |
 | 4 | A stored address is read only through the getters, `ObjectAt` or after `Presence.Has`. What is kept by address is made with `ByAddress` | `Structure` (casts, `byaddress.txt`), `Presence`, `Gone` |
-| 5 | No game memory off the main thread. Tasks and the graphics hook get copies | Reading only |
+| 5 | No game memory off the main thread. Tasks and the graphics hook get copies. A task that waits for the game's thread or a frame waits with `Background.Stopping` | Reading only |
 | 6 | An error never changes a setting and never switches something off for good | `OverlayGate` for the gate, `FrameSteps` for steps; elsewhere reading only |
 | 7 | Work per frame is a named step in a list | `FrameSteps`, `Garbage` |
 | 8 | No object of the game is destroyed at once, except on unload | `OwnObjects` for the owners; elsewhere reading only |
@@ -457,17 +486,18 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 
 ### Structure and limits.txt
 
-`tests/Structure` reads the source and counts. **Numbers may only fall.** At the first count (`cd2f2c2`) and at 0787103:
+`tests/Structure` reads the source and counts. **Numbers may only fall.** At the first count (`cd2f2c2`) and at 4cbfb97:
 
 | Counted | First | Now |
 |---|---|---|
 | Fields of `Plugin` | 2909 | 2767 |
-| Fields of `Plugin` used in other files | 1036 | 1011 |
+| Fields of `Plugin` used in other files | 1036 | 1010 |
 | Partial files of `Plugin` | 320 | 318 |
 | Partial files in `source/Forward` | 0 | 0 |
 | `HookFromAddress` | 7 | 1 |
 | `HookFromAddress` outside `GameHooks.cs` | not counted | 0 |
-| `Task.Run` | 32 | 32 |
+| `Task.Run` | 32 | 1 |
+| `Task.Run` outside `Background.cs` | not counted | 0 |
 | Casts of an address to a game type | 357 | 310 |
 | Uses of `old.` | 0 | 0 |
 
@@ -497,7 +527,7 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 
 ### The other suites that guard a rule
 
-All 34 are listed with what each guards in [testing.md, section 5](testing.md#5-the-suites-and-what-each-guards). Three points that are easy to miss:
+All 35 are listed with what each guards in [testing.md, section 5](testing.md#5-the-suites-and-what-each-guards). Three points that are easy to miss:
 
 - `Presence` checks by the source's text that `Pose`, `MinionPose` and `FacePose` ask before they read. `Root` isn't checked.
 - `Garbage` fails when a step is removed, until `-- write`. An added step fails only if it leaves something. Write then too, so that the number of steps is right.
@@ -625,7 +655,7 @@ Limits of the structure. Open bugs are in `fixes.md`.
 - `byIdent` (who has which identity) is still in `Plugin`, not in `Presence`.
 - Another character logging in while the plugin is turned off gets their own support log file only once it is on. Until then lines go into the last character's file, with its numbers for people. No name gets out by that. By reading.
 - `SupportLog.Now` and `ActionWatch.Now` are static, as `CrashNote.Now` is: a line can come from any thread and from classes that don't know `Plugin`.
-- `Task.Run` is still called in 32 places.
+- Unloading can take up to 5 s longer when something in the background can't be cut short: 5.14 says what. How long it takes in the game wasn't measured since 3.2.
 - How long it takes to make the settings' text wasn't measured.
 
 ## 14. PLANNED, not on main: the target structure
@@ -638,7 +668,7 @@ A class uses its own layer and the ones below. `Plugin` makes them all and passe
 
 | Layer | Planned classes |
 |---|---|
-| 1 Base | `CrashNote`\*, `FrameSteps`\*, `GameHooks`\*, `Presence`\*, `OwnObjects`, `SettingsStore`\*, `Background` |
+| 1 Base | `CrashNote`\*, `FrameSteps`\*, `GameHooks`\*, `Presence`\*, `OwnObjects`, `SettingsStore`\*, `Background`\* |
 | 2 Body | `Skeletons`\*, `SkinLibrary`, `Overlay`, `Arms`, `SoundEngine` |
 | 3 Scene | The facts of the frame, in one place: who is with whom (`dpsNow` as `DpsLinks`, `kissStances`, `carryNow`, `oralNow`, `handsPosedNow`) |
 | 4 Features | `Holds`, `HandPoser` (one instance for the real hands, one for the ghost), `HandPreview`, then the others |
@@ -651,7 +681,7 @@ A class uses its own layer and the ones below. `Plugin` makes them all and passe
 
 | Stage | Planned |
 |---|---|
-| 3 Owners | 3.1 `GameHooks` (landed), 3.2 `Background`, 3.3 `Overlay`, 3.4 `OwnObjects`, 3.5 `SoundEngine`, 3.6 `Skeletons`, 3.7 `SkinLibrary` |
+| 3 Owners | 3.1 `GameHooks` (landed), 3.2 `Background` (landed), 3.3 `Overlay`, 3.4 `OwnObjects`, 3.5 `SoundEngine`, 3.6 `Skeletons`, 3.7 `SkinLibrary` |
 | 4 Hands and preview | 4.1 `Arms`, 4.2 `ApplyHandSet` cut up in place, 4.3 no shared scratch `Contact`, 4.4 `HandPoser`, 4.5 `Holds` and the parts of `HandHold` (its kinds stay flags), 4.6 `HandPreview`, grabbing, one owner of the mouse |
 | 5 Facts and sync | `Scene`, the state going out, the state coming in, `Consents` |
 | 6 Features | One at a time: 6.1 fight, undressing, toys, animation sync, perf; 6.2 stand-ins and fluids; 6.3 movement, companions, leash; 6.4 props; 6.5 soft parts, DPS, climax; 6.6 kiss, carry, phone; 6.7 GPose; 6.8 signs |

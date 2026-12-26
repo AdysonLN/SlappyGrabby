@@ -1,6 +1,6 @@
 # Decisions
 
-What was decided in the refactor, why, what was turned down, and what follows for your code. State: 2026-12-26, `main` at 0787103. Start with [README.md](README.md).
+What was decided in the refactor, why, what was turned down, and what follows for your code. State: 2026-12-26, `main` at 4cbfb97. Start with [README.md](README.md).
 
 Everything here is on `main` unless it stands under a heading that says "planned".
 
@@ -29,7 +29,7 @@ Two terms:
 
 ## 1. Rules at a glance
 
-The rules that follow from the decisions, with the suite that holds each: [architecture.md, section 7](architecture.md#7-rules-for-new-code). What must never change for others: [architecture.md, section 9](architecture.md#9-what-must-never-change). The ten that matter most: [README.md](README.md).
+The rules that follow from the decisions, with the suite that holds each: [architecture.md, section 7](architecture.md#7-rules-for-new-code). What must never change for others: [architecture.md, section 9](architecture.md#9-what-must-never-change). The twelve that matter most: [README.md](README.md).
 
 ## 2. The maintainer's decisions
 
@@ -158,6 +158,9 @@ No crash report named a cause when this began. The crash work removes mechanisms
 | A hook that couldn't be made is tried again after 5 s, doubling to a minute; after an hour if its function isn't found | The cameras, the movement input and the bone update stayed unhooked until a reload. Looking for a function goes through the whole of the game's program, so that one waits longer | - | `GameHooks.cs`, 4805d35 |
 | Every hook is given back in its own place in `Stops`, and one last row gives back and names what is left | Their order means something: held people are put back through the game's own functions | - | `Unload.cs`, 44494b8 |
 | No hook is made once unloading has begun | Windows and tick run on for some steps, and could make one again that was just given back | - | `GameHooks.Close`, 4805d35 |
+| All work off the game's thread has one owner. Unloading tells it to stop early on, and waits for all of it once, near the end, 5 s at most, naming who is still at it | Unloading waited for five things one after another, up to 5 s each, and for nothing else: the rest could still run in code that was gone | Waiting for each in its own row; waiting without a limit, which can hang the game | `Background.cs`, `Unload.cs`, 31648b4, 96ba63e |
+| Work is dropped on unload unless somebody would miss it or it puts something away (`Surely`) | The wait holds the game up, so only what matters may take part in it. The undressing's lookup was `Surely` first and isn't any more: only a later frame can use what it finds | Finishing everything | 31648b4, 4cbfb97 |
+| `Background` is static | Half of its callers are static, and there is one unloading to a process | An object handed to each of them | `Background.cs` |
 | One person's failing props put away theirs, not everyone's | - | - | `RpProps.cs`, f7bae56 |
 
 For you:
@@ -237,7 +240,7 @@ Previews the old version switched off by itself can't be told from the user's ow
 | Consts and static fields stayed private | The step covered types and methods | - | open those you need when you take a class out |
 | Files become classes in place: same file name, same order of methods | Git can still merge, and a move can be read as one | New files per class | rule for stages 3 to 7 |
 | A move and a change are separate commits | A tool can check a move | - | `dotnet run --project tests/Structure -- moved [<commit>]` |
-| Counted limits that only go down: `Plugin` fields, fields used in other files, partial files, `HookFromAddress`, `Task.Run`, address casts | So the refactor can't slide back | - | `tests/Structure/limits.txt`. Raising one takes a commit of its own that says why |
+| Counted limits that only go down: `Plugin` fields, fields used in other files, partial files, `HookFromAddress`, `Task.Run` (these two also outside their owner's file, where the limit is 0), address casts | So the refactor can't slide back | - | `tests/Structure/limits.txt`. Raising one takes a commit of its own that says why |
 | Constructors take concrete classes or functions | The order of work is what matters here, and events hide it | A container, interfaces with one user, an event bus | rule |
 | Logic without game code goes into its own class with a suite | It can be tested without the game | - | `FrameSteps`, `OverlayGate`, `OwnObjects`, `SettingsStore`, `StandardMovement`, `SharedClimax` and others |
 | One table for everything that ends: `Stops` in `Unload.cs` | Unload, off and logout each had a list, each missed something, and their orders contradicted each other | - | done, bfae7e8, 633bd16, c6ffb2d |
@@ -297,6 +300,8 @@ How sure each fix is stands in `fixes.md`. This table is about the rule that was
 | The place of Customize+ in the render order is looked at ten times, again when a plugin comes or goes, then once a minute (`OrderLooks`, e2fd464) | Once a second for ever was too much. Never again would miss a hook that is turned on later | - |
 | `tests/Garbage/garbage.txt` holds the most each step may leave behind | So it can't grow unseen | Run `-- write` in the same commit when you take a step out |
 | Files the game loads go through `WrittenFiles`: written beside, then renamed (a7eb5a9) | A crash left half a file that was then used for good | - |
+| A photo is saved first and copied to the clipboard after (5f3c80c) | Both are read off the card while a frame is drawn, and none is drawn while we unload: the copy's wait would have held the file's up | The clipboard has it a little after the file |
+| The settings' writer writes `Surely` (31648b4) | A save begun between `background work stopped` and the row `settings store` would have been dropped, and nobody would have written it again | - |
 | Tracing goes to `Log.Trace(area, text)` as information, with logging on. `Log.Warning` is for what didn't work (e39aab4) | Real warnings were lost among tracing | Look for tracing at INF, not WRN |
 | What may leave the PC is decided where a line is written, by the type of each value (`LogLine`, aa62b09) | Taking names out of finished text misses the ones nobody thought of. This way something forgotten is hidden, not told | `(hidden)` in a support log means that a value wasn't marked. Mark it, if it may be told |
 

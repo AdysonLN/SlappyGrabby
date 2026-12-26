@@ -1,6 +1,6 @@
 # Testing
 
-Describes `main` at `0787103`. Where this page and the code differ, the code is right.
+Describes `main` at `4cbfb97`. Where this page and the code differ, the code is right.
 
 Start with [README.md](README.md). Timings and memory numbers: [performance.md](performance.md). What to do when a suite fails after a change: [porting.md, section 7](porting.md#7-what-will-fail-a-suite-and-what-to-do).
 
@@ -19,7 +19,7 @@ Start with [README.md](README.md). Timings and memory numbers: [performance.md](
 
 ## 1. The state in short
 
-- 34 offline suites. All pass on `0787103`, in a Debug build with 14 warnings. Run the suites before you start.
+- 35 offline suites. All pass on `4cbfb97`, in a Debug build with 14 warnings. Run the suites before you start.
 - `tests/Garbage/garbage.txt` says that 195 steps run (`ce84dee`). The suite only fails when fewer do, so write it again whenever you add one.
 - Two builds were checked in the game, by script: `b897906` and `46ca094`. **After `46ca094` only the first uses after one load of `c4f2c2b` are recorded here** (section 8).
 - No check with a second player, a real pair or an older version on the other side has been made.
@@ -129,7 +129,7 @@ FAILED  Structure
 - **"build source in Debug first"** (`Structure`): files of the Debug build are missing. An old build isn't noticed.
 - **A private member can't be found**: `tests/Contracts/Headless.cs` and `Wire.cs` reach some by name. It was renamed or taken out.
 - **`Contracts`** prints `<reference>/<file>/<name>` and what it is now. `1163ef5` is upstream's 0.1.1885, `03bfa75` the merge of that with Slappy. A difference that is meant is explained in `tests/Contracts/reference/differences.txt`. An explanation that fits nothing any more fails too.
-- **Timing.** Some checks in `FilesAhead`, `Hooks`, `CrashNote` and `SettingsStore` wait for threads or files and can fail on a busy machine. Run that suite again alone, on an idle one, before you look for a bug.
+- **Timing.** Some checks in `Background`, `FilesAhead`, `Hooks`, `CrashNote` and `SettingsStore` wait for threads or files and can fail on a busy machine. Run that suite again alone, on an idle one, before you look for a bug.
 - **`FilesAhead`, "whoever wanted it has gone: let go of"** failed once in a while up to `a635051`. It was a race in the test, put right in `c4f2c2b`.
 
 What to do for each message: [porting.md, section 7](porting.md#7-what-will-fail-a-suite-and-what-to-do).
@@ -159,8 +159,9 @@ What to do for each message: [porting.md, section 7](porting.md#7-what-will-fail
 | `Skeleton` | Built dll. Another skeleton at the same address is looked at anew |
 | `Hooks` | The game's function behind a hook that is still being made: nobody waits for good. `GameHook` and `RenderOrder` on a made-up game (`Game.cs`): made twice, failed and made later, given back twice or while a call is in it, none made once unloading begins, none left at the end, ours in front of Customize+ |
 | `OverlayGate` | Built dll. When we may draw in the game's picture; what trouble does; a renderer that fails, on Windows' software renderer; and by the source's text, that all who draw there ask |
+| `Background` | Work off the game's thread: what it gives and throws (said once a name), one after another. Unloading: what waits with the token is let go, nothing new begins, what is done `Surely` is done all the same and in its turn, one limit for all together, and who is still at it is named. The plugin's own work isn't in it |
 | `FilesAhead` | Files written off the game's thread; the props' pack; whole files only; `Retry` |
-| `SettingsStore` | Built dll. When settings are written, whole, with unknown fields kept, the same bytes as Dalamud writes, a copy before a migration |
+| `SettingsStore` | Built dll. When settings are written, whole, with unknown fields kept, the same bytes as Dalamud writes, a copy before a migration, and a change saved after unloading has begun |
 | `FirstUse` | Built dll. The first save, the first sync file and the first phone after a load: the warm-up has done what would hold them up. Counts methods compiled, at most 20 each, and searches of the game's program; times are only printed |
 | `Counts` | The stats' file loses no number |
 | `SyncMessages` | Long messages from the sync server, over a real web socket without a network |
@@ -318,6 +319,12 @@ Offline only, or by reading:
   - Somebody held and led, let go, held again: placed by us, then by the game again.
   - Walking with a pair, and walking over to somebody you grab from a few metres off.
   - Hand previews and smoke, and the window resized while one shows.
+- Background work (3.2; `31648b4`, `79e2dc5`, `5f3c80c`, `96ba63e`, `4cbfb97`). Each time: how long the unload takes, which should be well under 5 s, and no line with `[background]` or `[stop]`:
+  - **First: unload** while a skin loads (right after pointing at somebody new, and in a crowd), in the first seconds after loading, with a ghost showing, and with sync and a toy connected. The pair sees you gone.
+  - A photo taken and unloaded a second later: it is in the folder, whole. Taken and left alone: saved and in the clipboard, and the message comes once.
+  - An actor with a look from a file made, removed, and unloaded while it still reads: no `actor_...` folder of this game is left in the temp folder.
+  - A slap or two, a new known code, unload, load: the stats are as they were. A setting changed in the last second before unloading: kept.
+  - Partial undressing, props in hand, DPS sounds, the body view and the `/slappy perf` report: as before.
 - A held hand kept through GPose (`793e3ce`). Hold a copy, an actor and a pair, go into GPose and out again: the hand is there within a few seconds each time. The same with a kiss, with the hand lock on, and going out within the first half second.
 - Walking with a pair tried again after an error (`102aab8`). Following, on a leash, carried: as before, and no line about walking under sync in the settings.
 - The six steps of `9f80e9f`: `gpose`, `hold pose`, `hold hands window`, `parked hands`, `slap back`, `late hands`. `/slappy step fail gpose 5` while following a pair: the walking goes on.

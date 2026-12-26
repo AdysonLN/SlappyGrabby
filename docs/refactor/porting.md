@@ -315,7 +315,23 @@ An address you looked up a moment ago in the same step needs none of this. One f
 |---|---|
 | `File.WriteAllBytes(file, bytes)` for a file the game loads | `WrittenFiles.Put(file, bytes)`, `Ready`, `NextMaterial`: whole or not there |
 | Doing that in a frame | Through `filesAhead` (`FilesAhead.cs`), off the game's thread |
+| `File.WriteAllText` in a `Task.Run` or `ContinueWith` chain of your own | `filesAhead.Surely(...)`: in its turn, and waited for on unload |
 | `File.WriteAllText` for something the user exports | `filesAhead.Surely(() => PoseWrite(folder, stamp, json));` finishes before unloading ends (5 s at most) |
+
+### Work off the game's thread
+
+All in `Background.cs`; what it does on unload: [architecture.md, 5.14](architecture.md#514-background-work).
+
+| Before | Now |
+|---|---|
+| `Task.Run(() => Read(file))` | `Background.Run("what it does", _ => Read(file))` |
+| `Task.Run(async () => ... await http.GetStringAsync(url))` | `Background.Run("...", async stopping => ... await http.GetStringAsync(url, stopping))` |
+| `last = last.ContinueWith(_ => Work(), TaskScheduler.Default)` | `last = Background.Run("...", _ => Work(), last)` |
+| The same for something the user would miss, or that has to be deleted | `Background.Surely("...", () => Work())` |
+| `if(work.IsCompleted) Use(work.Result)` | `if(work.IsCompletedSuccessfully) Use(work.Result)`. Done but cancelled means that we are unloading |
+| `Framework.RunOnFrameworkThread(Ask).GetAwaiter().GetResult()` in a task | `Framework.RunOnFrameworkThread(Ask).WaitAsync(Background.Stopping).GetAwaiter().GetResult()`, and `Ask` looks at `Background.Stopping` first |
+| `work?.Wait(...)` in a row of `Stops` | Nothing: the row `background work` waits for all of it |
+| `try { ... } catch(Exception ex) { Log.Error(ex, ...); throw; }` round the work | Not needed: what it throws is logged, once a name |
 
 ### Lists made each frame
 
@@ -371,7 +387,8 @@ A spot or turn that is no number leaves the arm as the game animated it.
 | **Structure**: `Plugin fields` or `used in other files` above its limit | You added state to Plugin | Put it in a class of its own. Not possible: raise the limit in a commit of its own that says why |
 | **Structure**: `HookFromAddress`, or the same `outside GameHooks.cs` | A hook made by hand | `GameHook<T>` |
 | **Structure**: `casts of an address` | A kept address read unasked | `ObjectAt`, `Presence.Has` |
-| **Structure**: `Task.Run` | One more background job | `filesAhead`, or raise it with the reason |
+| **Structure**: `Task.Run`, or the same `outside Background.cs` | Background work begun by hand | `Background.Run` or `Surely`; for files `filesAhead` |
+| A suite's project doesn't build: `Background` not found | It compiles `FilesAhead.cs`, `Retry.cs` or `OverlaySwap.cs` by itself | Add `Background.cs` beside it in the `.csproj` |
 | **Structure**: `partial files` | A new file with `partial class Plugin` | A class of its own |
 | **Structure**: a field kept by an address | Not made with `ByAddress` | `ByAddress`, or a line in `tests/Structure/byaddress.txt` under one of its reasons |
 | **Structure**: "below its limit" (no failure) | You brought it down | `dotnet run --project tests/Structure -- lower`, and commit it |
@@ -515,6 +532,14 @@ A copy of the settings from before is kept beside them, named `settings_before_<
 4. A loose model's body is in none of the game's lists: `Presence.LetGo(body)` when you let go of it.
 5. `Presence.Acts` is **false** on `main`. People who have gone are counted and logged, but what was kept of them is dropped only on logout and with `LetGo`. Don't rely on it being dropped sooner: ask `Presence.Has`, or compare `Presence.Number`.
 
+### Work off the game's thread
+
+1. Take copies of what it needs from the game, in the frame. None of the game's memory is read in the work.
+2. `Background.Run("what it does", stopping => ...)`. `Surely` only if somebody would miss it or it puts something away: unloading waits for it on the game's thread.
+3. Long: ask `stopping` in its loop. Waits for the game's thread or a frame: with the token.
+4. Whoever takes the result asks `IsCompletedSuccessfully`.
+5. No row in `Stops`, unless it runs until it is told to end, as sync and the toys do. Such a row comes before `background work`.
+
 ### A file write
 
 - The game loads it: `WrittenFiles`, under a name that changes with the content, asked through `filesAhead`.
@@ -552,6 +577,6 @@ A console project in `tests/<Name>/` that prints `ok  ...` or `FAIL ...` per che
 
 ## 10. Planned, not on main
 
-Stages 0 and 1 are done, the steps of stage 2 have landed, and so has 3.1 (`GameHooks`). The rest of stage 3 and stages 4 to 7 are planned. Don't build on these names yet: `Background`, `Overlay`, `SoundEngine`, `SkinLibrary`, `Arms`, `HandPoser`, `Holds`, `Scene`, `Consents`, a codec for the state, features as classes of their own, a folder `source/Forward/`. The limits `partial files in Forward` and `uses of old.` are there for that time and are 0 now.
+Stages 0 and 1 are done, the steps of stage 2 have landed, and so have 3.1 (`GameHooks`) and 3.2 (`Background`). The rest of stage 3 and stages 4 to 7 are planned. Don't build on these names yet: `Overlay`, `SoundEngine`, `SkinLibrary`, `Arms`, `HandPoser`, `Holds`, `Scene`, `Consents`, a codec for the state, features as classes of their own, a folder `source/Forward/`. The limits `partial files in Forward` and `uses of old.` are there for that time and are 0 now.
 
 What this means for a port: new state in a class of its own will move once. New state in Plugin will have to be taken out again. The stages are in [architecture.md, section 14](architecture.md#14-planned-not-on-main-the-target-structure), what is planned from open pull requests in [decisions.md, section 13](decisions.md#13-open-upstream-pull-requests).
