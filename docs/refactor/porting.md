@@ -2,7 +2,7 @@
 
 For a contributor, or their agent, who has a branch or a habit from before the refactor.
 
-Describes `main` at `292983a`, what belongs to `Scene` at `68e74d5`, what 0.1.1933 changed at `0f41bd2`, actors' looks and animations at `650cb0d`, those held in place at `08af8d6`, what everybody borrows at `6467e85`, what props give off at `77fbec7`, the face with a prop at `4622569`, grips on props at `641d746`, where a skin is now at `e826fbd`, the faces' tables at `d5a4f2c`, what sounds are heard at `27c249c7`, crouching at `f3100855`, mouths and holes at `0e3d9193`, a DPS's bend and the test toy at `8486a6a4`, what lies under the mouse at `23ac2dfc`, lining up and a DPS's speed at `ef476dd0`, the toy remote's toys on bodies at `d61f17b3`, leaning to a spot at `5bbccbb1`, voices and a DPS's sounds at `eb6fa20c`, and stand-ins at `c46ac8d8`. Where this page and the code differ, the code is right.
+Describes `main` at `292983a`, what belongs to `Scene` at `68e74d5`, what 0.1.1933 changed at `0f41bd2`, actors' looks and animations at `650cb0d`, those held in place at `08af8d6`, what everybody borrows at `6467e85`, what props give off at `77fbec7`, the face with a prop at `4622569`, grips on props at `641d746`, where a skin is now at `e826fbd`, the faces' tables at `d5a4f2c`, what sounds are heard at `27c249c7`, crouching at `f3100855`, mouths and holes at `0e3d9193`, a DPS's bend and the test toy at `8486a6a4`, what lies under the mouse at `23ac2dfc`, lining up and a DPS's speed at `ef476dd0`, the toy remote's toys on bodies at `d61f17b3`, leaning to a spot at `5bbccbb1`, voices and a DPS's sounds at `eb6fa20c`, stand-ins at `c46ac8d8`, and the IPC's gates at `59338f06`. Where this page and the code differ, the code is right.
 
 Start with [README.md](README.md). The rules for new code: [architecture.md, section 7](architecture.md#7-rules-for-new-code). The members and caches that were replaced: [architecture.md, section 12](architecture.md#12-where-did-x-go).
 
@@ -189,6 +189,7 @@ Its other new files have their own names. They are listed in [architecture.md, 5
 | Sound | `SoundEngine`, `SoundOutput`, `SoundClips`, `SoundReverb`. `AudioSessions` is a class of its own now, and so are `Sounds`, `SoundFx` and, in `PairAudio.cs`, `PairSounds` |
 | Bodies as drawn | `DrawnBone`, `LegsDrawn`, `ShaftsDrawn`, `SoftSpacing`, `SweptSpots`, `SoftLog` |
 | Parts of features | `StandardMovement`, `SharedClimax`, `FightSparring`, `SyncMessages`, `SlapQueue` |
+| What other plugins can call | `IpcGates`. `IpcFields.cs` has a static class of that name beside `Plugin`'s lists |
 | Statuses over names (#109) | `CharacterStatus`, `StatusLine` |
 | Support log (#115) | `SupportLog`, `LogLine`, `ActionWatch`, `SupportSettings`, and `Doings`, a part of `Plugin` |
 | Less garbage, measuring | `Spare`, `PoseFile`, `PoseRecord` |
@@ -309,6 +310,8 @@ By name, for the refactor's own commits. If a name isn't here and isn't on `main
 | `CountImpact`, `CountSuck`; `config.StatStrokesGiven++` with `statsUnsaved = true` | `tally`: `Impact`, `Suck`, `Stroke` | `a4a05b8f` |
 | `PlayPlap(...)`, `PlapSettingsOf(who).Echo`, `PlapState`, `ReceivePlap` | `plaps.Play(...)`, `plaps.Echo(who)`, `Plaps.State`, `Plaps.Receive` | `a4a05b8f` |
 | `MoanState`, `ReceiveMoan` | `Voices.State`, `Voices.Receive` | `a4a05b8f` |
+| `IpcTry(name, body, otherwise)`, `ipcGposeOff.Add(...)`, `Func1` to `Func4` in `RegisterGposeIpc` | `ipcGates.Add(name, body, otherwise)`, `AddList`, `AddAction`; an event's own `try` with `IpcGates.Failed` | `59338f06` |
+| `IpcInGpose`; `Framework.IsInFrameworkUpdateThread` in what a gate calls | `Client.IsGPosing`; nothing, the gate looks | `59338f06` |
 | `WantLeashActor`, `LeashActorOf`, `MinionPose`, `StandInChecked`, `IsVisible`, `SetTransparency`, `PlaceStandIn` and the root's place, turn and size, one after the other; `FloodStandIn` | `StandInFor(holder, slot, look, at, size, fade, out var stand)` | `e207ed9a` to `d476b759` |
 | `PutStrandBone(pose, bone, standAt, toModel, standScale, ...)`, `PutFluidTubeBone`, `PutDroolBone` | `PutTubeBone(stand, bone, spacing, ...)`. A strand's bone is `StrandBoneBase + bone` | `687a177d`, `ef8213ff` |
 | `PutShotBone`, `FoldBlobs`, `FoldTubes` with a pose, a place, a turn and a size | The same names with the `StandInFrame` | `ef8213ff` |
@@ -619,6 +622,7 @@ A spot or turn that is no number leaves the arm as the game animated it.
 | **Contracts**, `types`: a field gone, or its type or default changed | People's saved files | Put it back. A new default needs a new field or a migration |
 | **Contracts**, `orders` | A list sent by number changed other than at its end | Append only |
 | **Contracts**, `names` or `ipc` | A setting's name or an IPC name, type or answer changed | Put it back |
+| **Contracts**: `each IPC gate answers as before` | A gate answers otherwise from some thread, in or out of GPose, or after an error; or there is a new one | Put it back. A new gate: its lines into `reference/gates.txt`, by hand |
 | **Contracts**, `wire-out` or `wire-in` | A pair on 0.1.1885 is told, or understood, differently | Undo it. If it is meant: a line in `tests/Contracts/reference/differences.txt` with its reason |
 | **Contracts**: an explanation that fits nothing any more | The difference has gone | Take the line out |
 | **Contracts**, **Gone** and others can't find a private member | They reach some by name (`Headless.cs`, `Wire.cs`) | Rename it there too |
@@ -760,6 +764,10 @@ A copy of the settings from before is kept beside them, named `settings_before_<
 4. Whoever takes the result asks `IsCompletedSuccessfully`.
 5. No row in `Stops`, unless it runs until it is told to end, as sync and the toys do. Such a row comes before `background work`.
 
+### An IPC gate
+
+`ipcGates.Add` with its name without `GrabbySlappy.`, what it answers, and the safe answer. Leave `anyThread` out: from another thread the safe answer is given and nothing is done. It is taken back by itself when unloading. Its lines go into `tests/Contracts/reference/gates.txt`; the suite prints them. Names, types and answers never change afterwards.
+
 ### A file write
 
 - The game loads it: `WrittenFiles`, under a name that changes with the content, asked through `filesAhead`.
@@ -797,6 +805,6 @@ A console project in `tests/<Name>/` that prints `ok  ...` or `FAIL ...` per che
 
 ## 10. Planned, not on main
 
-Stages 0 and 1 are done, the steps of stage 2 have landed, and so have 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`), 3.4 (`OwnObjects`, `LooseModels`), 3.5 (`SoundEngine`), 3.6 (`Skeletons`) and 3.7 (`SkinLibrary`). Of stage 4, 4.0 (`SkinNow`) and 4.1 (`Arms`) have landed, of stage 5 5.1 (`Scene`), and of stage 6 6.1m (`Sounds`, `PairSounds`), 6.2a (`StandInFrame`, `StandInBones`), 6.3c (`HeldPlayers`), 6.4b (`Grips`), 6.4c (`PropEffects`, `DrinkColour`), 6.4d (`PropFaces`), 6.4e (`SurfaceLook`), 6.4f (`ToysOnBodies`), 6.5a (what everybody borrows), 6.5b (the faces' tables), 6.5c (`Voices`, `DpsSounds`, `Plaps`, `Tally`), 6.5g (`OpenMouths`, `OpenHoles`), 6.5i (`LineUps`, `DpsSpeeds`, `SceneAligns`), 6.5j (`HoleSpots`, `DpsBender`, `TestToy`), 6.6a (`Crouching`), 6.6d (`LegSolver`, `Leaning`) and 6.7b (`ActorLooks`, `ActorAnimations`), and of stage 7 7.1a (the state's writers are handed their settings) and 7.4a (the test for the layers). The rest of stages 4 to 7 is planned. Don't build on these names yet: `HandPoser`, `Holds`, `Consents`, a codec for the state, features as classes of their own, a folder `source/Forward/`. The limits `partial files in Forward` and `uses of old.` are there for that time and are 0 now.
+Stages 0 and 1 are done, the steps of stage 2 have landed, and so have 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`), 3.4 (`OwnObjects`, `LooseModels`), 3.5 (`SoundEngine`), 3.6 (`Skeletons`) and 3.7 (`SkinLibrary`). Of stage 4, 4.0 (`SkinNow`) and 4.1 (`Arms`) have landed, of stage 5 5.1 (`Scene`), and of stage 6 6.1m (`Sounds`, `PairSounds`), 6.2a (`StandInFrame`, `StandInBones`), 6.3c (`HeldPlayers`), 6.4b (`Grips`), 6.4c (`PropEffects`, `DrinkColour`), 6.4d (`PropFaces`), 6.4e (`SurfaceLook`), 6.4f (`ToysOnBodies`), 6.5a (what everybody borrows), 6.5b (the faces' tables), 6.5c (`Voices`, `DpsSounds`, `Plaps`, `Tally`), 6.5g (`OpenMouths`, `OpenHoles`), 6.5i (`LineUps`, `DpsSpeeds`, `SceneAligns`), 6.5j (`HoleSpots`, `DpsBender`, `TestToy`), 6.6a (`Crouching`), 6.6d (`LegSolver`, `Leaning`) and 6.7b (`ActorLooks`, `ActorAnimations`), and of stage 7 7.1a (the state's writers are handed their settings), 7.2a (`IpcGates`) and 7.4a (the test for the layers). The rest of stages 4 to 7 is planned. Don't build on these names yet: `HandPoser`, `Holds`, `Consents`, a codec for the state, features as classes of their own, a folder `source/Forward/`. The limits `partial files in Forward` and `uses of old.` are there for that time and are 0 now.
 
 What this means for a port: new state in a class of its own will move once. New state in Plugin will have to be taken out again. The stages are in [architecture.md, section 14](architecture.md#14-planned-not-on-main-the-target-structure), what is planned from open pull requests in [decisions.md, section 13](decisions.md#13-open-upstream-pull-requests).

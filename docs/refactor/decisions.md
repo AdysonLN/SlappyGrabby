@@ -145,6 +145,7 @@ What was decided for 0.1.1933:
 | Wire text stays compatible with 0.1.1885 | Pairs on both versions must work together | New words are added, and sent only while they're needed. Old versions ignore them. The new words so far are `pst` (section 13, #95) and `stl` (#109) |
 | References of the contract tests are built from the versions themselves | Made from today's build, they would call a lost field correct | `tests/Contracts/reference/1163ef5` (0.1.1885), `reference/03bfa75` (the local version) and `reference/cc2c698` (0.1.1933). Never regenerate them from today's build |
 | A meant contract change is written down | So that the reason is found later | Add the line the test prints, with its why, to `tests/Contracts/reference/differences.txt` |
+| An IPC gate answers from another thread as it always has | Other plugins may count on it | From another thread most give the safe answer and do nothing; a few have always answered (`anyThread`: [architecture.md, 5.35](architecture.md#535-ipcgates-what-other-plugins-can-call)). `Anim.Send` is one of those and shouldn't be, by reading: refusing it there is the maintainer's to decide |
 | `Settings` stays one class, the wire text stays built by hand | The field names are the file, the presets and part of the IPC. Splitting shows no gain | - |
 
 ### What a state leaves out when it is too long
@@ -496,7 +497,7 @@ Where no reason is given, none was recorded. "Useful to know" is from reading th
 
 ## 14. Planned, not done
 
-**None of this is on `main`, but for `SkinNow` (4.0) and `Arms` (4.1) of stage 4, `Scene` of stage 5, the state's writers that are handed their settings (7.1a) and the test for the layers (7.4a) of stage 7, and `HeldPlayers`, `ActorLooks`, `ActorAnimations`, what everybody borrows (6.5a), the faces' tables (6.5b), `Voices`, `Plaps`, `DpsSounds` and `Tally` (6.5c), `Grips` (6.4b), what props give off (6.4c), `PropFaces` (6.4d), `SurfaceLook` (6.4e), `ToysOnBodies` (6.4f), `Sounds` (6.1m), `Crouching` (6.6a), `LegSolver` and `Leaning` (6.6d), `OpenMouths` and `OpenHoles` (6.5g), `LineUps`, `DpsSpeeds` and `SceneAligns` (6.5i), `HoleSpots`, `DpsBender` and `TestToy` (6.5j), and `StandInFrame` (6.2a) of stage 6.** Names may change. Don't write code that expects these classes.
+**None of this is on `main`, but for `SkinNow` (4.0) and `Arms` (4.1) of stage 4, `Scene` of stage 5, the state's writers that are handed their settings (7.1a), `IpcGates` (7.2a) and the test for the layers (7.4a) of stage 7, and `HeldPlayers`, `ActorLooks`, `ActorAnimations`, what everybody borrows (6.5a), the faces' tables (6.5b), `Voices`, `Plaps`, `DpsSounds` and `Tally` (6.5c), `Grips` (6.4b), what props give off (6.4c), `PropFaces` (6.4d), `SurfaceLook` (6.4e), `ToysOnBodies` (6.4f), `Sounds` (6.1m), `Crouching` (6.6a), `LegSolver` and `Leaning` (6.6d), `OpenMouths` and `OpenHoles` (6.5g), `LineUps`, `DpsSpeeds` and `SceneAligns` (6.5i), `HoleSpots`, `DpsBender` and `TestToy` (6.5j), and `StandInFrame` (6.2a) of stage 6.** Names may change. Don't write code that expects these classes.
 
 The layers, the stages and their steps are in [architecture.md, section 14](architecture.md#14-planned-not-on-main-the-target-structure). Decided for them already:
 
