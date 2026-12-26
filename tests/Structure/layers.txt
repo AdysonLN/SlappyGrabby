@@ -113,10 +113,12 @@
   Body
   BodyKind
   BoneMath
+  BoneShape
   BoneSpring
   DrawnBone
   DrawnNow
   FaceFitted
+  FingerShape
   FirstTouch
   GameCamera
   GhostKept

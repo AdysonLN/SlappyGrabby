@@ -13,6 +13,8 @@ global using static GrabbySlappy.SoundClips;
 global using static GrabbySlappy.PlainMath;
 global using static GrabbySlappy.BoneMath;
 global using static GrabbySlappy.FaceMath;
+global using static GrabbySlappy.BoneShape;
+global using static GrabbySlappy.FingerShape;
 global using static GrabbySlappy.BodyKind;
 global using static GrabbySlappy.GameCamera;
 global using static GrabbySlappy.Unseen;
