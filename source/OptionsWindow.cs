@@ -1168,10 +1168,11 @@ public sealed partial class Plugin {
                 // (the eye: that one targeted in GPose - to see who's who)
                 var known = picked != 0 && NameOfActor(picked) != "...";
                 if(!known) ImGui.BeginDisabled();
-                SharpFonts.PushIcon();
-                var look = ImGui.Button($"{Dalamud.Interface.FontAwesomeExtensions.ToIconString(Dalamud.Interface.FontAwesomeIcon.Eye)}##eye{label}");
-                ImGui.PopFont();
-                if(!known) ImGui.EndDisabled();
+                bool look;
+                try {
+                    using var iconFont = SharpFonts.Icon();
+                    look = ImGui.Button($"{Dalamud.Interface.FontAwesomeExtensions.ToIconString(Dalamud.Interface.FontAwesomeIcon.Eye)}##eye{label}");
+                } finally { if(!known) ImGui.EndDisabled(); }
                 if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("Target them in GPose.");
                 if(look && known) plugin.DpsPoseTarget(picked);
                 ImGui.SameLine();

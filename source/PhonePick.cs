@@ -35,10 +35,9 @@ internal sealed class PickList {
         var draw = ImGui.GetWindowDrawList();
         draw.AddRectFilled(min, max, ImGui.GetColorU32(ImGui.IsItemActive() ? ImGuiCol.ButtonActive : ImGui.IsItemHovered() ? ImGuiCol.ButtonHovered : ImGuiCol.Button),
             ImGui.GetStyle().FrameRounding, left ? ImDrawFlags.RoundCornersLeft : ImDrawFlags.RoundCornersRight);
-        SharpFonts.PushIcon();
+        using var iconFont = SharpFonts.Icon();
         var glyph = (left ? FontAwesomeIcon.ChevronLeft : FontAwesomeIcon.ChevronRight).ToIconString();
         draw.AddText((min + max - ImGui.CalcTextSize(glyph)) / 2, ImGui.GetColorU32(ImGuiCol.Text), glyph);
-        ImGui.PopFont();
         return pressed;
     }
 
@@ -110,11 +109,11 @@ internal sealed class PickList {
         if(on && ImGui.IsWindowAppearing()) ImGui.SetScrollHereY();
         var colour = ImGui.GetColorU32(dev ? new Vector4(1, .42f, .42f, 1) : new Vector4(.96f, .95f, 1, 1));
         var draw = ImGui.GetWindowDrawList();
-        SharpFonts.PushIcon();
-        var glyph = icon.ToIconString();
-        var size = ImGui.CalcTextSize(glyph);
-        draw.AddText(at + new Vector2(em - size.X / 2, (tall - size.Y) / 2), colour, glyph);
-        ImGui.PopFont();
+        using(SharpFonts.Icon()) {
+            var glyph = icon.ToIconString();
+            var size = ImGui.CalcTextSize(glyph);
+            draw.AddText(at + new Vector2(em - size.X / 2, (tall - size.Y) / 2), colour, glyph);
+        }
         draw.AddText(at + new Vector2(2.15f * em, (tall - em) / 2), colour, name);
         if(!enter) return pressed;
         enter = false;

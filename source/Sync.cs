@@ -493,9 +493,8 @@ public sealed partial class Plugin {
     internal static void CardFieldEnd() { ImGui.PopStyleVar(); ImGui.PopStyleColor(); }
 
     private float IconButtonWidth(FontAwesomeIcon icon) {
-        SharpFonts.PushIcon();
-        var width = ImGui.CalcTextSize(icon.ToIconString()).X;
-        ImGui.PopFont();
+        float width;
+        using(SharpFonts.Icon()) width = ImGui.CalcTextSize(icon.ToIconString()).X;
         return width + ImGui.GetStyle().FramePadding.X * 2;
     }
 
@@ -534,12 +533,10 @@ public sealed partial class Plugin {
 
     /// <summary>A small button with an icon (FontAwesome) on it - tinted, if a colour's given.</summary>
     internal static bool IconButton(string id, Dalamud.Interface.FontAwesomeIcon icon, Vector4? tint = null, float width = 0) {
-        SharpFonts.PushIcon();
+        using var iconFont = SharpFonts.Icon();
         if(tint is { } colour) ImGui.PushStyleColor(ImGuiCol.Text, colour);
-        var clicked = ImGui.Button($"{icon.ToIconString()}##{id}", new Vector2(width, 0));
-        if(tint != null) ImGui.PopStyleColor();
-        ImGui.PopFont();
-        return clicked;
+        try { return ImGui.Button($"{icon.ToIconString()}##{id}", new Vector2(width, 0)); }
+        finally { if(tint != null) ImGui.PopStyleColor(); }
     }
 
     private PeerInfo Peer(string uid) {

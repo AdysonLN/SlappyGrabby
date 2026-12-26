@@ -45,7 +45,22 @@ internal static class Program {
         }
         foreach(var n in now) if(n.Bytes < most.GetValueOrDefault(n.Part)) Console.WriteLine($"{n.Part} is below its limit: {n.Bytes}, {most[n.Part]} in garbage.txt");
         Pieces.Look();
+        FontAfterThrow();
         return failed == 0 ? 0 : 1;
+    }
+
+    private static void FontAfterThrow() {
+        // (the icon font's scope, with the font we have outside the game)
+        var scope = Headless.Kind("SharpFonts")!.GetMethod("Icon", Headless.Any)!.ReturnType;
+        var ui = ImGui.GetCurrentContext();
+        var before = ui.FontStack.Size;
+        var pushed = false;
+        try {
+            using var font = (IDisposable)Activator.CreateInstance(scope, new object[] { ImGui.GetFont() })!;
+            pushed = ui.FontStack.Size == before + 1;
+            throw new InvalidOperationException();
+        } catch(InvalidOperationException) { }
+        Case("a throw while drawing gives back the font", pushed && ui.FontStack.Size == before);
     }
 
     private static List<(string Part, long Bytes)> Everything() {

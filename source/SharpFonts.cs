@@ -162,23 +162,36 @@ internal static class SharpFonts {
         var icons = Font(step, true);
         if(text == null || icons == null) text = Font(step = Nearest(step), false);
         var pushed = text != null;
-        var under = Current;
+        var stack = Zooms;
+        var under = stack.Count > 0 ? stack.Peek().Step : 0;
         if(pushed) ImGui.PushFont(text!.Value);
-        var windowScale = scale * BaseSize / SizeOf(ImGui.GetFont());
-        ImGui.SetWindowFontScale(windowScale);
-        Zooms.Push((pushed, windowScale, pushed ? step : under));
-        return default;
+        try {
+            var windowScale = scale * BaseSize / SizeOf(ImGui.GetFont());
+            ImGui.SetWindowFontScale(windowScale);
+            stack.Push((pushed, windowScale, pushed ? step : under));
+            return default;
+        } catch(Exception) {
+            // (no Zoomed handed back yet to put it right)
+            if(pushed) ImGui.PopFont();
+            ImGui.SetWindowFontScale(stack.Count > 0 ? stack.Peek().WindowScale : 1f);
+            throw;
+        }
     }
 
     /// <summary>Back to how it was before the last Begin.</summary>
-    public static void End() {
+    private static void End() {
         if(Zooms.Count == 0) return;
         if(Zooms.Pop().Pushed) ImGui.PopFont();
         ImGui.SetWindowFontScale(Zooms.Count > 0 ? Zooms.Peek().WindowScale : 1f);
     }
 
-    /// <summary>The icon font pushed, as sharp as the text around it (ImGui.PopFont after, as always).</summary>
-    public static void PushIcon() => ImGui.PushFont(Font(Current, true) ?? UiBuilder.IconFont);
+    public readonly struct PushedFont : IDisposable {
+        public PushedFont(ImFontPtr font) => ImGui.PushFont(font);
+        public void Dispose() => ImGui.PopFont();
+    }
+
+    /// <summary>Icons as sharp as the text around them. Keep in a using so a throw can't leave every window in the icon font.</summary>
+    public static PushedFont Icon() => new(Font(Current, true) ?? UiBuilder.IconFont);
 
     /// <summary>The font to draw text (or icons) this many pixels tall with: the current one, or - bigger than that was
     /// made - one made at about that size.</summary>

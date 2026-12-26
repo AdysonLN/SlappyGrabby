@@ -106,9 +106,7 @@ public sealed partial class Plugin {
     }
 
     internal static void PairGlyph(FontAwesomeIcon icon, Vector4 color) {
-        SharpFonts.PushIcon();
-        ImGui.TextColored(color, icon.ToIconString());
-        ImGui.PopFont();
+        using(SharpFonts.Icon()) ImGui.TextColored(color, icon.ToIconString());
     }
 
     private bool PairIndicators(string key, SyncPair? direct, ref bool changed, string? autoName = null) {
@@ -144,9 +142,7 @@ public sealed partial class Plugin {
             PairGlyph(FontAwesomeIcon.InfoCircle, new Vector4(1f, 0.88f, 0.46f, 1f));
             if(ImGui.IsItemHovered()) {
                 PluginTip.Begin();
-                SharpFonts.PushIcon();
-                ImGui.TextUnformatted(FontAwesomeIcon.UserShield.ToIconString());
-                ImGui.PopFont();
+                using(SharpFonts.Icon()) ImGui.TextUnformatted(FontAwesomeIcon.UserShield.ToIconString());
                 ImGui.SameLine();
                 ImGui.TextUnformatted("Pair permissions");
                 PermissionSummary(choices);

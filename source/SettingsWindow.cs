@@ -1008,10 +1008,10 @@ public sealed partial class Plugin {
             if(endId != null) {
                 ImGui.SameLine(nowRight - 18 * Scale);
                 ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0, 0, 0, 0));
-                SharpFonts.PushIcon();
-                ended = ImGui.SmallButton(FontAwesomeIcon.Times.ToIconString() + "##" + endId);
-                ImGui.PopFont();
-                ImGui.PopStyleColor();
+                try {
+                    using var iconFont = SharpFonts.Icon();
+                    ended = ImGui.SmallButton(FontAwesomeIcon.Times.ToIconString() + "##" + endId);
+                } finally { ImGui.PopStyleColor(); }
                 Tip(endTip);
             }
             if(deep is { } inside) {

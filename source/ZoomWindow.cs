@@ -154,7 +154,7 @@ internal sealed class Zoom {
         ImGui.PushStyleVar(ImGuiStyleVar.GrabMinSize, style.GrabMinSize * kept);
         try {
             // (drawn as one group - how big that comes out, the window's made; items as wide as in an auto-sized window)
-            SharpFonts.Begin(kept);
+            using var zoomed = SharpFonts.Begin(kept);
             ImGui.PushItemWidth(ImGui.GetFontSize() * 16f);
             ImGui.BeginGroup();
             try { body(); }
@@ -162,7 +162,6 @@ internal sealed class Zoom {
         } finally {
             ImGui.PopStyleVar(6);
             SetZoom(was);
-            SharpFonts.End();
         }
         var used = ImGui.GetItemRectSize();
         // (while it's dragged, the shape it started with: a new font size lays out a hair wider or narrower, and that

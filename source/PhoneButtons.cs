@@ -18,10 +18,8 @@ internal static class PhoneButtons {
     }
 
     internal static bool PhoneIcon(FontAwesomeIcon icon, string id, float size, bool active = false) {
-        SharpFonts.PushIcon();
-        var pressed = PhoneButton(icon.ToIconString() + "##phone" + id, new Vector2(size), active);
-        ImGui.PopFont();
-        return pressed;
+        using var iconFont = SharpFonts.Icon();
+        return PhoneButton(icon.ToIconString() + "##phone" + id, new Vector2(size), active);
     }
 
     /// <summary>A button with a small picture left of its name: drawn round a point, this big.</summary>
@@ -40,10 +38,9 @@ internal static class PhoneButtons {
     }
 
     internal static Action<ImDrawListPtr, Vector2, float> PhonePicture(FontAwesomeIcon icon) => (draw, centre, em) => {
-        SharpFonts.PushIcon();
+        using var iconFont = SharpFonts.Icon();
         var glyph = icon.ToIconString();
         draw.AddText(centre - ImGui.CalcTextSize(glyph) / 2, ImGui.GetColorU32(ImGuiCol.Text), glyph);
-        ImGui.PopFont();
     };
 
     /// <summary>Noughts and crosses' lines.</summary>

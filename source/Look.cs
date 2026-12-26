@@ -233,8 +233,7 @@ internal static class Look {
 
     internal static void IconText(ImDrawListPtr draw, Vector2 centre, FontAwesomeIcon icon, Vector4 colour, float scale) {
         if(icon == BalloonIcon) { DrawBalloonIcon(draw, centre, colour, scale); return; }
-        SharpFonts.PushIcon();
-        try { IconDrawn(draw, centre, icon, colour, scale); } finally { ImGui.PopFont(); }
+        using(SharpFonts.Icon()) IconDrawn(draw, centre, icon, colour, scale);
     }
     private static void IconDrawn(ImDrawListPtr draw, Vector2 centre, FontAwesomeIcon icon, Vector4 colour, float scale) {
         var text = icon.ToIconString();

@@ -418,10 +418,8 @@ public sealed partial class Plugin {
 
         /// <summary>A small square button with the reset arrow in it.</summary>
         private static bool ResetButton(string id, float size) {
-            SharpFonts.PushIcon();
-            var clicked = ImGui.Button($"{Dalamud.Interface.FontAwesomeIcon.Redo.ToIconString()}##{id}", new Vector2(size, ImGui.GetFrameHeight()));
-            ImGui.PopFont();
-            return clicked;
+            using var iconFont = SharpFonts.Icon();
+            return ImGui.Button($"{Dalamud.Interface.FontAwesomeIcon.Redo.ToIconString()}##{id}", new Vector2(size, ImGui.GetFrameHeight()));
         }
 
         private void PosesMenu(nint me, nint who, nint[] people) {
