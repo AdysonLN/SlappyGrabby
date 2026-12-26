@@ -79,7 +79,7 @@ public sealed partial class Plugin {
             foreach(var h in remote.Hands)
                 if(h is { Releasing: false } && h.Actor == self && (hold == null || h.PlacedAt > hold.PlacedAt)) hold = h;
             // (their spot isn't on your skin yet - it's being read again: a moment)
-            if(hold is { ClickedVertex: < 0, ClickedRest: not null } && (DateTime.UtcNow - remote.UndressAskedAt).TotalSeconds < 3) return true;
+            if(hold is { Spot.ClickedVertex: < 0, Spot.ClickedRest: not null } && (DateTime.UtcNow - remote.UndressAskedAt).TotalSeconds < 3) return true;
             lookup = StartPartial(remote.UndressWanted, hold) ?? new PartialLookup { Done = true };
             lookup.AskedAt = remote.UndressAskedAt;
             lookup.Agreed = UndressWhitelisted(remote.Uid) || undressOnce.Contains(remote.Uid);
@@ -107,8 +107,8 @@ public sealed partial class Plugin {
     /// the background). Null: not looked up (partial undressing off, no spot clicked, Penumbra not there).</summary>
     private unsafe PartialLookup? StartPartial(int slot, HandHold? hold) {
         if(!config.PartialUndress || !UndressSlotKnown(slot) || Objects.LocalPlayer is not { } self) return null;
-        if(hold is not { ClickedVertex: >= 0, ClickedCloud: { Done: true } cloud } || hold.ClickedVertex >= cloud.Vertices.Count) return null;
-        var spot = cloud.Vertices[hold.ClickedVertex];
+        if(hold is not { Spot.ClickedVertex: >= 0, Spot.ClickedCloud: { Done: true } cloud } || hold.Spot.ClickedVertex >= cloud.Vertices.Count) return null;
+        var spot = cloud.Vertices[hold.Spot.ClickedVertex];
         if(spot.RestNormal.LengthSquared() < 1e-6f) return null;
         try {
             var character = (GameCharacter*)self.Address;

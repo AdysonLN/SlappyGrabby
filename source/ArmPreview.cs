@@ -146,8 +146,8 @@ internal sealed partial class Arms {
 
     /// <summary>Where on the skin at rest a hold is.</summary>
     private static Vector3? RestSpot(HandHold hold) =>
-        hold.SurfMesh is { } mesh && (uint)hold.SurfTri < (uint)mesh.TriCount ? mesh.RestAt(hold.SurfTri, hold.SurfBary)
-            : hold.ClickedCloud is { } cloud && (uint)hold.ClickedVertex < (uint)cloud.Vertices.Count ? cloud.Vertices[hold.ClickedVertex].Rest : null;
+        hold.Spot.SurfMesh is { } mesh && (uint)hold.Spot.SurfTri < (uint)mesh.TriCount ? mesh.RestAt(hold.Spot.SurfTri, hold.Spot.SurfBary)
+            : hold.Spot.ClickedCloud is { } cloud && (uint)hold.Spot.ClickedVertex < (uint)cloud.Vertices.Count ? cloud.Vertices[hold.Spot.ClickedVertex].Rest : null;
 
     /// <summary>The arm the ghost showed for this very click: what was shown is what comes.</summary>
     private ArmStart? ArmShownFor(HandHold hold, int side, ArmScene scene) {
@@ -242,7 +242,7 @@ internal sealed partial class Arms {
         return posed = true;
 
         // (then the right one's posed first: ApplyHandSet)
-        bool OnRightArm(HandHold left) => left is { Releasing: false } && left.Actor == actor && left.ClickedCloud is { } cloud &&
-            (uint)left.ClickedVertex < (uint)cloud.Vertices.Count && ArmOrHandSide(cloud.Vertices[left.ClickedVertex].PartBone) == 1;
+        bool OnRightArm(HandHold left) => left is { Releasing: false } && left.Actor == actor && left.Spot.ClickedCloud is { } cloud &&
+            (uint)left.Spot.ClickedVertex < (uint)cloud.Vertices.Count && ArmOrHandSide(cloud.Vertices[left.Spot.ClickedVertex].PartBone) == 1;
     }
 }

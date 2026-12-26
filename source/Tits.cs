@@ -498,14 +498,14 @@ public sealed partial class Plugin {
                 var outward = front;
                 if(TitsSideWorld(me, side, out var sideAt, out var sideWay)) { at = sideAt; outward = SafeNormal(sideWay * 0.9f + front * 0.3f, front); }
                 hold = new HandHold {
-                    Side = side, Actor = me, Zone = zone, SurfaceWorld = at, Titjob = true, OwnBody = true,
+                    Side = side, Actor = me, Zone = zone, SurfaceWorld = at, Titjob = true, Spot = { OwnBody = true },
                     OutwardWorld = outward, HasTarget = true,
                     UpWorld = Vector3.Normalize(Vector3.Transform(t.BodyUp, t.RootRotation)),
                     Weight = hold?.Weight ?? 0, Size = t.Size,
                 };
                 hands.Take(side, hold);
-                hold.ClickedVertex = vertex;
-                hold.ClickedCloud = cloud;
+                hold.Spot.ClickedVertex = vertex;
+                hold.Spot.ClickedCloud = cloud;
                 StartGrip(hold, at);
             }
             // the pull: up and down the cleavage's way with the stroke (a beat ahead of the body), pressed in to the middle

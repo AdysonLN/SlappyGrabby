@@ -239,7 +239,7 @@ public sealed partial class Plugin {
         var also = kind == ZoneKind.Butt ? ZoneKind.Thighs : kind;
         var touch = kind == ZoneKind.Skin;   // resting anywhere: any touchable skin, near the spot
         // (a rebuilt arm's hand, yours or a pair's, slid onto a breast or the butt: that's skin like the rest)
-        var glides = touch && hold.Told != null && hold.ClickedCloud == cloud && SlidOnto(hold) != ZoneKind.Skin && !LalaGuard(hold.Actor);
+        var glides = touch && hold.Told != null && hold.Spot.ClickedCloud == cloud && SlidOnto(hold) != ZoneKind.Skin && !LalaGuard(hold.Actor);
         var points = landingPoints;
         points.Clear();
         var part = Time("landing: skin now");
@@ -259,7 +259,7 @@ public sealed partial class Plugin {
                 var v = cloud.Vertices[i];
                 if(touch ? !(ZoneDef.Touchable(v.Kind) || glides && ZoneDef.GlidesOver(v.Kind)) : v.Kind != kind && v.Kind != also) continue;
                 // (on your own body: not the touching arm's own skin - it's right by the hand, but not what it rests on)
-                if(touch && hold.OwnBody && ArmSide(v.PartBone) == hold.Side) continue;
+                if(touch && hold.Spot.OwnBody && ArmSide(v.PartBone) == hold.Side) continue;
                 if(v.MainBone >= 0 && v.MainBone < patches && PatchTooFar(skinNow, body, pose, cloud, v.MainBone, spot)) continue;
                 if(!skinNow.SkinPointNow(body, pose, cloud, v, out var at, out var normal) || normal == Vector3.Zero) continue;
                 if(touch && Vector3.DistanceSquared(at, spot) > LandingReach * LandingReach) continue;
@@ -392,12 +392,12 @@ public sealed partial class Plugin {
         }
         part.Dispose();
         part = Time("landing: facings");
-        hold.Anchor = anchor;
-        hold.AnchorFacing = Vector3.Zero;   // (a new landing: its own facing)
-        hold.AnchorSign = Array.ConvertAll(anchor, SignOf);
-        hold.Near = near.ToArray();
-        hold.NearSign = Array.ConvertAll(hold.Near, SignOf);
-        hold.AnchorCloud = cloud;
+        hold.Spot.Anchor = anchor;
+        hold.Spot.AnchorFacing = Vector3.Zero;   // (a new landing: its own facing)
+        hold.Spot.AnchorSign = Array.ConvertAll(anchor, SignOf);
+        hold.Spot.Near = near.ToArray();
+        hold.Spot.NearSign = Array.ConvertAll(hold.Spot.Near, SignOf);
+        hold.Spot.AnchorCloud = cloud;
         part.Dispose();
         return true;
     }
@@ -408,26 +408,26 @@ public sealed partial class Plugin {
         using var timing = Time("hands: skin under hand");
         var (hold, contact) = (solve.Hold, solve.Contact);
         spot = facing = default;
-        var cloud = hold.AnchorCloud;
-        if(cloud == null || hold.Anchor == null || hold.Near == null) return false;
+        var cloud = hold.Spot.AnchorCloud;
+        if(cloud == null || hold.Spot.Anchor == null || hold.Spot.Near == null) return false;
         var pose = Pose(hold.Actor, out _);
         if(pose == null) return false;
         var body = BodyFor(hold.Actor);
         var n = 0;
-        for(var k = 0; k < hold.Anchor.Length; k++) {
-            if(!skinNow.SkinPointNow(body, pose, cloud, cloud.Vertices[hold.Anchor[k]], out var at, out var normal)) continue;
-            spot += at; facing += normal * (hold.AnchorSign?[k] ?? 1); n++;
+        for(var k = 0; k < hold.Spot.Anchor.Length; k++) {
+            if(!skinNow.SkinPointNow(body, pose, cloud, cloud.Vertices[hold.Spot.Anchor[k]], out var at, out var normal)) continue;
+            spot += at; facing += normal * (hold.Spot.AnchorSign?[k] ?? 1); n++;
         }
         if(n == 0) return false;
         spot /= n;
         // (the points' facings cancelling - nearly none left between them: the last clear one kept, not the model's +Z -
         // on a back that's into the body, and the palm turned over for that frame)
-        if(facing.Length() / n > 0.35f) hold.AnchorFacing = facing = Vector3.Normalize(facing);
-        else facing = hold.AnchorFacing != Vector3.Zero ? hold.AnchorFacing : facing.LengthSquared() > 1e-10f ? Vector3.Normalize(facing) : Vector3.UnitZ;
+        if(facing.Length() / n > 0.35f) hold.Spot.AnchorFacing = facing = Vector3.Normalize(facing);
+        else facing = hold.Spot.AnchorFacing != Vector3.Zero ? hold.Spot.AnchorFacing : facing.LengthSquared() > 1e-10f ? Vector3.Normalize(facing) : Vector3.UnitZ;
         contact.Clear();
-        for(var k = 0; k < hold.Near.Length; k++) {
-            if(!skinNow.SkinPointNow(body, pose, cloud, cloud.Vertices[hold.Near[k]], out var at, out var normal) || normal == Vector3.Zero) continue;
-            contact.Add(solve.ToMine(at), SafeNormal(solve.TurnToMine(normal * (hold.NearSign?[k] ?? 1)), Vector3.UnitZ));
+        for(var k = 0; k < hold.Spot.Near.Length; k++) {
+            if(!skinNow.SkinPointNow(body, pose, cloud, cloud.Vertices[hold.Spot.Near[k]], out var at, out var normal) || normal == Vector3.Zero) continue;
+            contact.Add(solve.ToMine(at), SafeNormal(solve.TurnToMine(normal * (hold.Spot.NearSign?[k] ?? 1)), Vector3.UnitZ));
         }
         return true;   // (the spot's found - few points round it for the fingers or not: that sent the hand off the skin)
     }

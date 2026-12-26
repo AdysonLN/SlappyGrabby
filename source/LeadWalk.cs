@@ -1518,18 +1518,18 @@ public sealed partial class Plugin {
         foreach(var h in hands)
             if(h != null && h.Actor == from) {
                 h.Actor = to;
-                h.ClickedVertex = -1;
-                h.ClickedCloud = null;
-                h.ClickedHit = default;
-                h.SurfMesh = null;
-                h.SurfCloud = null;
-                h.SurfNear = null;
-                h.Anchor = h.Near = null;
-                h.AnchorCloud = null;
-                h.AnchorSign = h.NearSign = null;
-                h.Preset = null;
-                h.PresetVertex = -2;
-                (h.Way, h.RoundWayWas) = (default, default);
+                h.Spot.ClickedVertex = -1;
+                h.Spot.ClickedCloud = null;
+                h.Spot.ClickedHit = default;
+                h.Spot.SurfMesh = null;
+                h.Spot.SurfCloud = null;
+                h.Spot.SurfNear = null;
+                h.Spot.Anchor = h.Spot.Near = null;
+                h.Spot.AnchorCloud = null;
+                h.Spot.AnchorSign = h.Spot.NearSign = null;
+                h.Spot.Preset = null;
+                h.Spot.PresetVertex = -2;
+                (h.Spot.Way, h.Spot.RoundWayWas) = (default, default);
             }
         holds.RetargetPartner(from, to);
         // (your leashes on them too - the copy's on the leash now, or the real one again)

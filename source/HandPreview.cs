@@ -191,7 +191,7 @@ public sealed partial class Plugin {
     /// <summary>The ghost at a new spot, eased over from how it was drawn: its seat, the collarbone and the fingers' curl.
     /// Not its turn: the way it's in use is fallen back on where the arm comes straight at the skin (HandWay.OnSkin).</summary>
     internal static void EaseGhostFrom(HandHold hold, HandHold before) {
-        (hold.SeatLift, hold.SeatSlope, hold.Shoulder) = (before.SeatLift, before.SeatSlope, before.Shoulder);
+        (hold.Spot.SeatLift, hold.Spot.SeatSlope, hold.Shoulder) = (before.Spot.SeatLift, before.Spot.SeatSlope, before.Shoulder);
         before.Curl.CopyTo(hold.Curl, 0);
         before.CurlGoal.CopyTo(hold.CurlGoal, 0);
         (hold.PreviewWrappedAt, hold.PreviewWrapContact) = (before.PreviewWrappedAt, before.PreviewWrapContact);

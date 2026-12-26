@@ -361,7 +361,7 @@ internal sealed unsafe partial class HandPoser {
                 // (/slappy hand demo - resting on the skin with the open hand: the thumb laid level with the palm, that far
                 // out from the fingers' way; from there it drops onto the skin (or lifts out of it) and its tip bends over it.
                 // As it came - the skeleton's rest - it stood wherever that left it, with only the one bend to reach the skin)
-                thumbLaid = handDemoThumb && onSkin && !round && hold.Zone == ZoneDef.SkinZone && !(handDemoShapes && hold.ShapeNow != null);
+                thumbLaid = handDemoThumb && onSkin && !round && hold.Zone == ZoneDef.SkinZone && !(handDemoShapes && hold.Spot.ShapeNow != null);
                 if(thumbLaid) {
                     var dirNow = SafeNormal(pivotB - pivotA, f);
                     var level = dirNow - n * Vector3.Dot(dirNow, n);

@@ -96,13 +96,13 @@ public sealed partial class Plugin {
         var body = BodyFor(hold.Actor);
         var size = MathF.Max(scale.Y, 0.01f);
         var spot = Vector3.Transform(hold.SurfaceWorld - at, Quaternion.Inverse(turn)) / size;
-        if(kind == ZoneKind.Skin && hold.ClickedCloud is { } cloud && (uint)hold.ClickedVertex < (uint)cloud.Vertices.Count && Pose(hold.Actor, out _) is var pose && pose != null &&
-           skinNow.SkinPointNow(body, pose, cloud, cloud.Vertices[hold.ClickedVertex], out var there, out _)) spot = there;
+        if(kind == ZoneKind.Skin && hold.Spot.ClickedCloud is { } cloud && (uint)hold.Spot.ClickedVertex < (uint)cloud.Vertices.Count && Pose(hold.Actor, out _) is var pose && pose != null &&
+           skinNow.SkinPointNow(body, pose, cloud, cloud.Vertices[hold.Spot.ClickedVertex], out var there, out _)) spot = there;
         if(!float.IsFinite(spot.X) || !float.IsFinite(spot.Y) || !float.IsFinite(spot.Z)) return false;
         if(!ModelPoint(hold.Actor, body, "j_kubi", out var neck) || !ModelPoint(hold.Actor, body, "j_kosi", out var pelvis)) return false;
         // a hand / wrist: gloves (not the one that touches)
         foreach(var bone in new[] { "j_te_l", "j_te_r" })
-            if(!(hold.OwnBody && bone.EndsWith(SideName[hold.Side], StringComparison.Ordinal)) && ModelPoint(hold.Actor, body, bone, out var wrist) && Vector3.Distance(wrist, spot) < 0.13f) { slot = 5; return true; }
+            if(!(hold.Spot.OwnBody && bone.EndsWith(SideName[hold.Side], StringComparison.Ordinal)) && ModelPoint(hold.Actor, body, bone, out var wrist) && Vector3.Distance(wrist, spot) < 0.13f) { slot = 5; return true; }
         if(spot.Y > neck.Y + 0.03f) { slot = 3; return true; }
         var shin = ModelPoint(hold.Actor, body, "j_asi_c_l", out var calf) ? calf.Y : pelvis.Y * 0.3f;
         if(spot.Y < shin) { slot = 8; return true; }

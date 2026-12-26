@@ -157,6 +157,56 @@ internal sealed partial class Holds {
     }
 }
 
+/// <summary>Where a hand landed on the skin and how it slides from there. Kept by value so a GPose copy can move on its own.</summary>
+internal struct HandSpot {
+    public HandSpot() { }
+
+    internal int ClickedVertex = -1;      // the skin point clicked: the hand lands there (breasts / butt)
+    internal SkinCloud? ClickedCloud;
+    internal SurfaceHit ClickedHit;       // where on the skin's surface ClickedVertex was clicked (no Mesh: it wasn't - a pair's, the mirrored hand's, a hug's...)
+    internal Vector3? ClickedRest;        // a paired player's hand: the spot they clicked (rest pose, the part's model space)
+    internal int SlideTo = -1;           // resting on the skin: the skin point it's asked to slide to
+    internal SkinCloud? SlideCloud;
+    internal SurfaceHit SlideHit;         // (...and SlideTo)
+    internal DateTime SlidAt;              // (dragged over the skin: when it last landed again - at most ~12 a second)
+
+    internal Vector3 SpotLag, FacingFrom;  // moving to a new spot: what's left of the way from the old one (fading)
+    internal Vector3 SpotLagSpeed;          // (the glide's own speed - it carries on from one landing to the next)
+    internal float FacingBlend = 1;
+    internal Vector3 SkinSpot, SkinFacing;   // (where the hand last was on the skin and its facing there - target's model space)
+    internal bool HasSkinSpot;
+    internal Vector3 AnchorFacing;   // (the anchored skin's facing the last time it was clear - target's model space: SkinTrack.cs)
+    internal bool OwnBody;                // resting on its owner's own body (then its own arm's skin isn't what it touches)
+
+    internal int[]? Anchor, Near;         // breasts / butt: the skin points the hand landed on / the skin round them
+    internal SkinCloud? AnchorCloud;
+    internal float[]? AnchorSign, NearSign;   // each one's facing sign (out of the body), from the skin round it
+    internal float AnchorWheel = float.NaN;   // the butt: the wheel's slide when anchored (changed: land again)
+
+    internal SurfaceMesh? SurfMesh;       // resting on the skin: the surface it landed on (SkinSurfaceGame.cs AnchorSurface) - not the skin's Surface now: land again; null: on the points
+    internal SkinCloud? SurfCloud;
+    internal int SurfTri = -1;            // (...the triangle it's on and its corners' weights there, which way it faces against the
+    internal Vector3 SurfBary;            // surface's outward (+1 / -1: a sheet's side), and the surface's vertices round it - for the palm and fingers)
+    internal int SurfSign = 1;
+    internal int[]? SurfNear, SurfClose;   // (...of those, the ones close by: all the new arm needs - Contact.Around)
+    internal SurfaceMesh? SurfTried;      // (the surface it last tried to land on: one it couldn't isn't tried again every frame)
+
+    internal float SeatLift;              // (on the surface: how far the palm's lifted off the skin to sit on it, eased - SkinSurfaceGame.cs SeatHand)
+    internal Vector2 SeatSlope;           // (...and how far it's tilted onto it first, eased: the skin's slope under it - HandSeat.Turned)
+    internal float[]? SeatDepths;         // (dev, for the game checks - DebugSeat: its five samples' height out of the skin as posed, cm; NaN none near)
+    internal string LandedHow = string.Empty;   // (dev, for the game checks - DebugHandAnchor: how it last landed, the flood before thinning, on a sheet,
+    internal int SurfFlooded;                   // where its spot is now and which way it faces, where the spot clicked is now - target's model space)
+    internal bool SurfSheet;
+    internal Vector3 SurfSpotNow = new(float.NaN), SurfFacingNow, SurfHitNow = new(float.NaN);
+
+    internal TouchPreset? Preset;         // resting on the skin: the hand shape for that area (from the example poses) - the spot's own
+    internal int PresetSide, PresetVertex = -2;
+    internal int PresetApproach = -1;
+    internal HandWayChoice<(TouchPreset? Preset, int Side, bool Gate)> Way;   // ...the shape in use, and whether the hand carries its way (HandWay.cs)
+    internal Vector3 RoundWayWas;         // ...the way round a rounded part the fingers went last frame (zero: none yet)
+    internal readonly TouchPreset? ShapeNow => Way.Started ? Way.Now.Preset : Preset;   // ...the fingers' own pose: kept while it's slid about
+}
+
 // "Grab with hands": your own character reaches out and grabs the part with a hand - the arm bends to put the palm
 // just off the surface, facing it, and the fingers curl. Out of reach, the normal mouse grab is used instead.
 // Everything is done on your own bones after the game has posed you, like the jiggles.
@@ -170,7 +220,7 @@ public sealed partial class Plugin {
             copy.CurlGoal = (float[])CurlGoal.Clone();
             return copy;
         }
-        public DateTime SlidAt;              // (dragged over the skin: when it last landed again - at most ~12 a second)
+        internal HandSpot Spot = new();
         public DateTime PlacedAt = DateTime.UtcNow;   // (when it took hold: the one placed last is the undress key's)
         public int Side;                    // 0 = left hand, 1 = right hand
         public nint Actor;                  // whose part
@@ -221,13 +271,8 @@ public sealed partial class Plugin {
         public float FarFor;                // how long it's been out of reach (s)
         public Vector3 KeptOffset, KeptTurn;   // the part's pull while away, to put back
         public float KeptBulge;
-        public int ClickedVertex = -1;      // the skin point clicked: the hand lands there (breasts / butt)
-        public Vector3 SpotLag, FacingFrom;  // moving to a new spot: what's left of the way from the old one (fading)
-        public float FacingBlend = 1;
-        public Vector3 SpotLagSpeed;          // (the glide's own speed - it carries on from one landing to the next)
         public Vector3 SmoothFace, SmoothFingers;   // the hand's turn as eased (zero: not yet)
         public float GripGoal = float.NaN;  // the penis: where along it the hand is sliding to (middle-drag)
-        public SkinCloud? ClickedCloud;
         public Vector3 Pole;                // which way the elbow bends (eased)
         public Vector3 ChestPole;           // the same, against your upper body at rest (steady elbows: kept there as you lean / turn)
         public int GripThumb;               // the penis grip: the thumb toward its tip (+1) or its base (-1); 0 not yet chosen
@@ -239,47 +284,15 @@ public sealed partial class Plugin {
         public bool GripFlipping, GripHasLast;
         public DateTime GripAt;
         public PutArm Put = new();                 // (its arm from frame to frame, as APE places it: PosedArm.cs)
-        public int SlideTo = -1;                   // resting on the skin: the skin point it's asked to slide to
-        public SkinCloud? SlideCloud;
         public float ElbowTwist;            // (the elbow swung round by its owner, degrees off where it goes by itself - HoldElbow.cs)
         public float ElbowGoal = float.NaN; // (...on its way there: a pair's as last told, yours going back to by itself; NaN: it's there)
         public int ElbowEased;              // (...the frame it was last moved on)
         public ArmJoints Joints;            // (the arm as posed)
-        public Vector3 SkinSpot, SkinFacing;   // (where the hand last was on the skin and its facing there - target's model space)
-        public bool HasSkinSpot;
-        public Vector3 AnchorFacing;   // (the anchored skin's facing the last time it was clear - target's model space: SkinTrack.cs)
-        public bool OwnBody;                // resting on its owner's own body (then its own arm's skin isn't what it touches)            // the wheel: the elbow turned round (degrees) - to correct the arm
         public Quaternion Shoulder = Quaternion.Identity;   // the collarbone's turn toward the reach (eased)
-        public int[]? Anchor, Near;         // breasts / butt: the skin points the hand landed on / the skin round them
-        public SkinCloud? AnchorCloud;
-        public float[]? AnchorSign, NearSign;   // each one's facing sign (out of the body), from the skin round it
-        public float AnchorWheel = float.NaN;   // the butt: the wheel's slide when anchored (changed: land again)
-        public SurfaceHit ClickedHit;       // where on the skin's surface ClickedVertex was clicked (no Mesh: it wasn't - a pair's, the mirrored hand's, a hug's...)
-        public SurfaceHit SlideHit;         // (...and SlideTo)
-        public SurfaceMesh? SurfMesh;       // resting on the skin: the surface it landed on (SkinSurfaceGame.cs AnchorSurface) - not the skin's Surface now: land again; null: on the points
-        public SkinCloud? SurfCloud;
-        public int SurfTri = -1;            // (...the triangle it's on and its corners' weights there, which way it faces against the
-        public Vector3 SurfBary;            // surface's outward (+1 / -1: a sheet's side), and the surface's vertices round it - for the palm and fingers)
-        public int SurfSign = 1;
-        public int[]? SurfNear, SurfClose;   // (...of those, the ones close by: all the new arm needs - Contact.Around)
-        public SurfaceMesh? SurfTried;      // (the surface it last tried to land on: one it couldn't isn't tried again every frame)
-        public float SeatLift;              // (on the surface: how far the palm's lifted off the skin to sit on it, eased - SkinSurfaceGame.cs SeatHand)
-        public Vector2 SeatSlope;           // (...and how far it's tilted onto it first, eased: the skin's slope under it - HandSeat.Turned)
-        public float[]? SeatDepths;         // (dev, for the game checks - DebugSeat: its five samples' height out of the skin as posed, cm; NaN none near)
-        public string LandedHow = string.Empty;   // (dev, for the game checks - DebugHandAnchor: how it last landed, the flood before thinning, on a sheet,
-        public int SurfFlooded;                   // where its spot is now and which way it faces, where the spot clicked is now - target's model space)
-        public bool SurfSheet;
-        public Vector3 SurfSpotNow = new(float.NaN), SurfFacingNow, SurfHitNow = new(float.NaN);
         public Vector3 IntendedPalm;        // where the bone update put the palm (world), before Customize+ & co
         public Vector3 TargetWorld;         // where the palm was wanted (world) - reached or not...
         public int TargetFrame = -1;        // ...worked out in this frame (a kiss after it: the arm reaches for it again from the lean)
         public float Wheel = float.NaN;     // a paired player's hand: their wheel (the hand distance); NaN = yours
-        public Vector3? ClickedRest;        // a paired player's hand: the spot they clicked (rest pose, the part's model space)
-        public TouchPreset? Preset;         // resting on the skin: the hand shape for that area (from the example poses) - the spot's own
-        public int PresetSide, PresetVertex = -2;
-        public HandWayChoice<(TouchPreset? Preset, int Side, bool Gate)> Way;   // ...the shape in use, and whether the hand carries its way (HandWay.cs)
-        public Vector3 RoundWayWas;         // ...the way round a rounded part the fingers went last frame (zero: none yet)
-        public TouchPreset? ShapeNow => Way.Started ? Way.Now.Preset : Preset;   // ...the fingers' own pose: kept while it's slid about
         public Vector3? MeetElbow;   // (a further way, exact: the elbow as posed - own model axes)
         public (string Joint, Quaternion K)[]? MeetShape;   // holding hands one of the further ways (/slappy cpose): its fingers
         public bool MeetOnBody;             // ...an arm round them: the hand on their body (round behind them is where it belongs)
@@ -299,7 +312,6 @@ public sealed partial class Plugin {
         public Vector3? MeetNot;            // ...(yours: the spot no arm held it at even so)
         public Matrix4x4 WantedHand;        // the hand as posed last frame (before Customize+'s turns were cancelled), model space
         public bool HasWantedHand;
-        public int PresetApproach = -1;
         public bool Slap;                   // a slap: in fast, the hit at the end of the swing, straight back out
         public bool SlapHit { get; private set; }
         public float SlapT;                 // (how far into the slap: from the click to the hit)
@@ -471,10 +483,10 @@ public sealed partial class Plugin {
             }
         }
         var hit = spot >= 0 && !mirrored ? clickedHit : default;   // (the mirrored hand's spot wasn't clicked: found from its point)
-        if(hold.ClickedVertex != spot || hold.ClickedCloud != cloud || hold.ClickedHit != hit) hold.AnchorWheel = float.NaN;
-        hold.ClickedVertex = spot;
-        hold.ClickedCloud = cloud;
-        hold.ClickedHit = hit;
+        if(hold.Spot.ClickedVertex != spot || hold.Spot.ClickedCloud != cloud || hold.Spot.ClickedHit != hit) hold.Spot.AnchorWheel = float.NaN;
+        hold.Spot.ClickedVertex = spot;
+        hold.Spot.ClickedCloud = cloud;
+        hold.Spot.ClickedHit = hit;
         return hold;
     }
 

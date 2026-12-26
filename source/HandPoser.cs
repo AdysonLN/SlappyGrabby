@@ -204,8 +204,8 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, Arms arm
     private static bool LeftLast(HandSet set) {
         var (actor, hands) = (set.Actor, set.Hands);
         return set.SlapTurns == 1 || hands[0] is { Releasing: false } onArm && hands[1] != null && onArm.Actor == actor && ZoneDef.All[onArm.Zone].Kind == ZoneKind.Skin &&
-            onArm.ClickedCloud is { } armCloud && onArm.ClickedVertex >= 0 && onArm.ClickedVertex < armCloud.Vertices.Count &&
-            ArmOrHandSide(armCloud.Vertices[onArm.ClickedVertex].PartBone) == 1;
+            onArm.Spot.ClickedCloud is { } armCloud && onArm.Spot.ClickedVertex >= 0 && onArm.Spot.ClickedVertex < armCloud.Vertices.Count &&
+            ArmOrHandSide(armCloud.Vertices[onArm.Spot.ClickedVertex].PartBone) == 1;
     }
 
     /// <summary>The hold a frame further: its weight, a slap's hit. False: nothing more to do for this hand - let go of, a leash's fist, an arm a pair told.</summary>
@@ -286,8 +286,8 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, Arms arm
         var (hold, side, nth, hand, def) = (solve.Hold, solve.Side, solve.Nth, solve.Hand, solve.Def);
         // asked to slide to another skin point: gone to once this frame's arm is posed - next frame it lands there and glides over
         void SlideOn() {
-            if(hold.SlideTo >= 0) { hold.ClickedVertex = hold.SlideTo; hold.ClickedCloud = hold.SlideCloud; hold.ClickedHit = hold.SlideHit; hold.AnchorWheel = float.NaN; }
-            hold.SlideTo = -1;
+            if(hold.Spot.SlideTo >= 0) { hold.Spot.ClickedVertex = hold.Spot.SlideTo; hold.Spot.ClickedCloud = hold.Spot.SlideCloud; hold.Spot.ClickedHit = hold.Spot.SlideHit; hold.Spot.AnchorWheel = float.NaN; }
+            hold.Spot.SlideTo = -1;
         }
         // (the penis slapped: the hand flat on its side, fingers on along the shaft toward the tip - not stood up across it)
         if(hold.Slap && def.Kind == ZoneKind.Penis && hold.HasChain) {
@@ -408,10 +408,10 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, Arms arm
         // none of those is inside it - it lies along the skin and bridges a hollow (the small of the back) instead of sinking
         // its heel or fingers into it (SkinSurfaceGame.cs SeatHand, eased; worked out from the hand as posed before this).
         // Not on the points (as before)
-        var seated = solve.Contact.Touching && hold.SurfMesh != null && !hold.Slap && !hold.Pat && !solve.Grip && !solve.LooseGrip && !solve.Fingering && !solve.Met && def.Kind != ZoneKind.Hand;
-        if(!seated) (hold.SeatLift, hold.SeatSlope, hold.SeatDepths) = (0, Vector2.Zero, null);
+        var seated = solve.Contact.Touching && hold.Spot.SurfMesh != null && !hold.Slap && !hold.Pat && !solve.Grip && !solve.LooseGrip && !solve.Fingering && !solve.Met && def.Kind != ZoneKind.Hand;
+        if(!seated) (hold.Spot.SeatLift, hold.Spot.SeatSlope, hold.Spot.SeatDepths) = (0, Vector2.Zero, null);
         else if(!solve.Set.Cheap) old.SeatHand(solve.Contact, hold, body, pose, side, solve.PalmTarget, solve.PalmFace, solve.FingerWay, SafeNormal(-solve.FacePosed, -solve.PalmFace), solve.HandGrow, solve.PalmDepth, solve.Unit, rootScale.Y, dt);
-        var (seatLift, seatSlope) = seated ? (hold.SeatLift, hold.SeatSlope) : (0f, Vector2.Zero);
+        var (seatLift, seatSlope) = seated ? (hold.Spot.SeatLift, hold.Spot.SeatSlope) : (0f, Vector2.Zero);
         // (lifted along the facing it's given, not the tilted one)
         (Vector3 Palm, Vector3 Face, Vector3 Fingers) Seated(Vector3 palm, Vector3 face, Vector3 fingers) {
             HandSeat.Turned(face, fingers, seatSlope, out var faceTurned, out var fingersTurned);
@@ -568,8 +568,8 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, Arms arm
             ArmAsAnimated(body, pose, side, set.BlendFrom);
             hold.HasWantedHand = false;
             // (what's eased from frame to frame starts afresh: eased on from no number, it stayed none for good)
-            hold.SmoothFace = hold.SmoothFingers = hold.FacingFrom = hold.SpotLag = hold.SpotLagSpeed = Vector3.Zero;
-            (hold.SeatLift, hold.SeatSlope, hold.GripAroundKnown) = (0, Vector2.Zero, false);
+            hold.SmoothFace = hold.SmoothFingers = hold.Spot.FacingFrom = hold.Spot.SpotLag = hold.Spot.SpotLagSpeed = Vector3.Zero;
+            (hold.Spot.SeatLift, hold.Spot.SeatSlope, hold.GripAroundKnown) = (0, Vector2.Zero, false);
             if(!preview && hold.Releasing && hold.Weight <= 0) {
                 hands.Drop(side);
                 if(hold.Zone == HairZone) old.ForgetHairIfFree(hold.Actor);
@@ -623,7 +623,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, Arms arm
             else if(def.Kind == ZoneKind.Skin) {
                 // resting on the skin: the area's hand shape (else the open hand), then each finger (and the thumb)
                 // curls until it lies on it
-                if(handDemoShapes && hold.ShapeNow is { } shape) ExactHand(body, pose, side, side == 0 ? shape.Left : shape.Right, touched);
+                if(handDemoShapes && hold.Spot.ShapeNow is { } shape) ExactHand(body, pose, side, side == 0 ? shape.Left : shape.Right, touched);
                 WrapFingers(solve);
             }
             else if(solve.PartGrip != null && PartShapeFor(def.Kind, hold.Actor != actor, hold.Actor != actor ? old.ApproachOf(actor, hold.Actor, pose.Stance) : 0,

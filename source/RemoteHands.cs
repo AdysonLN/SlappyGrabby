@@ -409,8 +409,8 @@ public sealed partial class Plugin {
                 if(hold.FingerHigh != 0) text.Append(",\"gh\":").Append(F(hold.FingerHigh));
                 if(hold.Stroking && hold.PatMode != 0) text.Append(",\"pk\":").Append(hold.PatMode);
                 if(hold.PatTurn != Vector3.Zero) text.Append(",\"pt\":[").Append(F(MathF.Round(hold.PatTurn.X))).Append(',').Append(F(MathF.Round(hold.PatTurn.Y))).Append(',').Append(F(MathF.Round(hold.PatTurn.Z))).Append(']');
-                if(hold.ClickedVertex >= 0 && hold.ClickedCloud is { } cloud && hold.ClickedVertex < cloud.Vertices.Count) {
-                    var rest = cloud.Vertices[hold.ClickedVertex].Rest;
+                if(hold.Spot.ClickedVertex >= 0 && hold.Spot.ClickedCloud is { } cloud && hold.Spot.ClickedVertex < cloud.Vertices.Count) {
+                    var rest = cloud.Vertices[hold.Spot.ClickedVertex].Rest;
                     text.Append(",\"c\":[").Append(F(rest.X)).Append(',').Append(F(rest.Y)).Append(',').Append(F(rest.Z)).Append(']');
                 }
                 // (a click the measured arm may take: said before it's settled, or theirs would start with a plain one)
@@ -971,14 +971,14 @@ public sealed partial class Plugin {
                 // (a lock of hair: their hand gone over to another lock - that one's pulled now, unless another hand has this one)
                 if(ZoneDef.All[w.Zone].Kind == ZoneKind.Hair && w.HairLock.Length > 0 && PickHair(target, w.HairLock, hold)) hold.HairLock = w.HairLock;
                 // the clicked spot: the nearest skin point of that part here (their skin and ours are the same models)
-                if(w.Clicked != hold.ClickedRest) { hold.ClickedRest = w.Clicked; hold.ClickedCloud = null; hold.ClickedVertex = -1; hold.ClickedHit = default; }
+                if(w.Clicked != hold.Spot.ClickedRest) { hold.Spot.ClickedRest = w.Clicked; hold.Spot.ClickedCloud = null; hold.Spot.ClickedVertex = -1; hold.Spot.ClickedHit = default; }
                 // (slid onto a breast or the butt, and one of them is a Lalafell now, or you: looked up again, on plain skin)
                 if(SlidOnto(hold) != ZoneKind.Skin && (LalaGuard(target) || owner != 0 && DrawnLalafell(owner))) {
-                    hold.ClickedCloud = null;
-                    hold.ClickedVertex = -1;
-                    hold.ClickedHit = default;
+                    hold.Spot.ClickedCloud = null;
+                    hold.Spot.ClickedVertex = -1;
+                    hold.Spot.ClickedHit = default;
                 }
-                if(hold.ClickedRest is { } rest && hold.ClickedCloud == null && Skin(target) is { } cloud) {
+                if(hold.Spot.ClickedRest is { } rest && hold.Spot.ClickedCloud == null && Skin(target) is { } cloud) {
                     var kind = ZoneDef.All[hold.Zone].Kind;
                     var sideOfPart = SideOf(hold.Zone);
                     var best = -1;
@@ -994,12 +994,12 @@ public sealed partial class Plugin {
                         if(dist < bestDistance) { bestDistance = dist; best = v.Index; }
                     }
                     if(best >= 0) {
-                        hold.ClickedVertex = best;
-                        hold.ClickedCloud = cloud;
-                        hold.ClickedHit = default;   // (a rest position, not a hit here: the point's own surface vertex)
+                        hold.Spot.ClickedVertex = best;
+                        hold.Spot.ClickedCloud = cloud;
+                        hold.Spot.ClickedHit = default;   // (a rest position, not a hit here: the point's own surface vertex)
                         // land there, gliding over from where it was (the anchor kept: dropping it lost the old spot to
                         // glide from - every update jumped the hand straight over)
-                        hold.AnchorWheel = float.NaN;
+                        hold.Spot.AnchorWheel = float.NaN;
                     }
                 }
                 // the part pulled as they pull it (unless your own hand has it too: yours wins)

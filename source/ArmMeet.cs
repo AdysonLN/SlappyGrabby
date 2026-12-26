@@ -110,9 +110,9 @@ internal sealed partial class Arms {
     }
 
     private static bool OnOtherArm(HandHold hold, int side, out SkinCloud cloud, out SkinVertex spot) {
-        (cloud, spot) = (hold.ClickedCloud!, null!);
-        if(cloud == null || hold.ClickedVertex < 0 || hold.ClickedVertex >= cloud.Vertices.Count || ZoneDef.All[hold.Zone].Kind != ZoneKind.Skin) return false;
-        spot = cloud.Vertices[hold.ClickedVertex];
+        (cloud, spot) = (hold.Spot.ClickedCloud!, null!);
+        if(cloud == null || hold.Spot.ClickedVertex < 0 || hold.Spot.ClickedVertex >= cloud.Vertices.Count || ZoneDef.All[hold.Zone].Kind != ZoneKind.Skin) return false;
+        spot = cloud.Vertices[hold.Spot.ClickedVertex];
         // (up by the armpit and the shoulder it's mostly the chest's or the collarbone's skin, and still your arm)
         var share = 0f;
         for(var k = 0; k < spot.Bones.Length; k++) if(ArmOrHandSide(cloud.BoneNames[spot.Bones[k]]) == 1 - side) share += spot.Weights[k];
@@ -154,7 +154,7 @@ internal sealed partial class Arms {
         }
         if(goal != default) {
             var hold = set[1 - met]!;
-            var spot = local ? hold.ClickedCloud!.Vertices[hold.ClickedVertex].Rest : hold.ClickedRest ?? default;
+            var spot = local ? hold.Spot.ClickedCloud!.Vertices[hold.Spot.ClickedVertex].Rest : hold.Spot.ClickedRest ?? default;
             var near = now.For == hold && Vector3.Distance(now.Spot, spot) <= MeetNear;
             var last = !local && toldPeople.TryGetValue(actor, out var person) && person.Making.IsCompletedSuccessfully ? person.Making.Result.Sides[1 - met] : null;
             var seen = last != null && last.Frame >= renderFrame - 1;
@@ -204,8 +204,8 @@ internal sealed partial class Arms {
         }
 
         // (its arm held, and the spot - the arm not turned yet - by where the hand is)
-        bool HandLies(HandHold hold) => armHands[1 - met] is { Has: true } mine && mine.Hold == hold && Skin(actor) is { } cloud && cloud == hold.ClickedCloud &&
-            skinNow.SkinPointNow(BodyFor(actor), pose, cloud, cloud.Vertices[hold.ClickedVertex], out var at, out _) && Vector3.Distance(at * rootScale, mine.Spot) < MeetNear;
+        bool HandLies(HandHold hold) => armHands[1 - met] is { Has: true } mine && mine.Hold == hold && Skin(actor) is { } cloud && cloud == hold.Spot.ClickedCloud &&
+            skinNow.SkinPointNow(BodyFor(actor), pose, cloud, cloud.Vertices[hold.Spot.ClickedVertex], out var at, out _) && Vector3.Distance(at * rootScale, mine.Spot) < MeetNear;
     }
 
     /// <summary>Whether the arm this hand was on is still on its way back (posed this frame): the hold's kept till it is.</summary>

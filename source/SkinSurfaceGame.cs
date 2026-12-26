@@ -581,7 +581,7 @@ public sealed partial class Plugin {
     /// only, so never onto another layer; false: none there (that landing stays).
     /// </summary>
     internal unsafe bool AnchorSurface(SkinNow skinNow, HandHold hold, SkinCloud cloud, SurfaceMesh mesh, ZoneKind kind, Vector3 spot, Vector3 shoulder, bool slid = false) {
-        if(slid && (hold.SurfMesh != mesh || hold.SurfCloud != cloud)) return false;
+        if(slid && (hold.Spot.SurfMesh != mesh || hold.Spot.SurfCloud != cloud)) return false;
         using var timing = Time("hands: landing on skin");
         var pose = Pose(hold.Actor, out _);
         if(pose == null) return false;
@@ -595,18 +595,18 @@ public sealed partial class Plugin {
         Vector3 bary;
         var side = 0;
         string how;
-        var clicked = hold.ClickedCloud == cloud && hold.ClickedVertex >= 0 && hold.ClickedVertex < cloud.Vertices.Count ? hold.ClickedVertex : -1;
+        var clicked = hold.Spot.ClickedCloud == cloud && hold.Spot.ClickedVertex >= 0 && hold.Spot.ClickedVertex < cloud.Vertices.Count ? hold.Spot.ClickedVertex : -1;
         if(slid) {
             using(Time("landing: flood")) {
-                mesh.Flood(hold.SurfTri, hold.SurfBary, SurfaceFloodReach, offArm, scratch.Flood);
+                mesh.Flood(hold.Spot.SurfTri, hold.Spot.SurfBary, SurfaceFloodReach, offArm, scratch.Flood);
                 scratch.MarkFlood();
             }
             bool InFloodTakes(int v) => scratch.InFlood(v) && Takes(v);
             using(Time("landing: nearest"))
                 if(!SurfaceClosest(skinNow, scratch, body, pose, cloud, spot, shoulder, InFloodTakes, out tri, out bary)) return false;
             how = "slid by the wheel, the surface nearest";
-        } else if(HitFor(hold.ClickedHit, mesh, clicked)) {
-            (tri, bary, side) = (hold.ClickedHit.Tri, hold.ClickedHit.Bary, hold.ClickedHit.Side);
+        } else if(HitFor(hold.Spot.ClickedHit, mesh, clicked)) {
+            (tri, bary, side) = (hold.Spot.ClickedHit.Tri, hold.Spot.ClickedHit.Bary, hold.Spot.ClickedHit.Side);
             how = "the spot clicked";
         } else if(clicked >= 0 && CornerOf(mesh, cloud.Vertices[clicked].Surf, out tri, out bary)) how = "the clicked point's surface vertex";
         else {
@@ -616,7 +616,7 @@ public sealed partial class Plugin {
         }
         if(!SurfaceSpotNow(skinNow, body, pose, cloud, mesh, tri, bary, 1, out var at, out var outward)) return false;
         // (slid: still on the piece it was on - facing as it did there)
-        var sign = slid ? hold.SurfSign : mesh.LandingSign(tri, side, outward, shoulder - at);
+        var sign = slid ? hold.Spot.SurfSign : mesh.LandingSign(tri, side, outward, shoulder - at);
         var flood = scratch.Flood;
         int flooded;
         using(Time("landing: flood")) {
@@ -626,27 +626,27 @@ public sealed partial class Plugin {
         }
         if(flood.Count < 8) return false;   // (too little skin round it for the palm and fingers: the points' way)
         var piece = mesh.PieceOf(tri);
-        hold.SurfMesh = mesh;
-        hold.SurfCloud = cloud;
-        hold.SurfTri = tri;
-        hold.SurfBary = bary;
-        hold.SurfSign = sign;
-        hold.SurfNear = flood.ToArray();
+        hold.Spot.SurfMesh = mesh;
+        hold.Spot.SurfCloud = cloud;
+        hold.Spot.SurfTri = tri;
+        hold.Spot.SurfBary = bary;
+        hold.Spot.SurfSign = sign;
+        hold.Spot.SurfNear = flood.ToArray();
         var rest = mesh.Rest[mesh.Tri[tri * 3]] * bary.X + mesh.Rest[mesh.Tri[tri * 3 + 1]] * bary.Y + mesh.Rest[mesh.Tri[tri * 3 + 2]] * bary.Z;
-        hold.SurfClose = Array.FindAll(hold.SurfNear, v => Vector3.Distance(mesh.Rest[v], rest) < SurfaceCloseBy);
-        hold.SurfFlooded = flooded;
-        hold.SurfSheet = piece >= 0 && piece < mesh.Sheet.Length && mesh.Sheet[piece];
-        hold.LandedHow = $"surface ({how})";
+        hold.Spot.SurfClose = Array.FindAll(hold.Spot.SurfNear, v => Vector3.Distance(mesh.Rest[v], rest) < SurfaceCloseBy);
+        hold.Spot.SurfFlooded = flooded;
+        hold.Spot.SurfSheet = piece >= 0 && piece < mesh.Sheet.Length && mesh.Sheet[piece];
+        hold.Spot.LandedHow = $"surface ({how})";
         // (the points' landing let go: a hold is on one or the other)
-        hold.Anchor = hold.Near = null;
-        hold.AnchorSign = hold.NearSign = null;
-        hold.AnchorCloud = null;
+        hold.Spot.Anchor = hold.Spot.Near = null;
+        hold.Spot.AnchorSign = hold.Spot.NearSign = null;
+        hold.Spot.AnchorCloud = null;
         return true;
     }
 
     /// <summary>On your own body, the arm whose skin a hand's landing leaves out (its own: right by the hand, but not what it
     /// rests on, nor what the fingers of a hand on a breast find); -1 none.</summary>
-    internal static int SurfaceOwnArm(HandHold hold) => hold.OwnBody && hold.Side is 0 or 1 ? hold.Side : -1;
+    internal static int SurfaceOwnArm(HandHold hold) => hold.Spot.OwnBody && hold.Side is 0 or 1 ? hold.Side : -1;
 
     /// <summary>Whether a hold may land on a surface vertex: resting on the skin, any body skin (skin the points leave out -
     /// no kind: the shoulder cap - too); a part, only that part (the butt with the thighs) - never the arm <paramref name="ownArm"/>.</summary>
@@ -713,21 +713,21 @@ public sealed partial class Plugin {
         using var timing = Time("hands: skin under hand");
         var (hold, contact) = (solve.Hold, solve.Contact);
         spot = facing = default;
-        var cloud = hold.SurfCloud;
-        var mesh = hold.SurfMesh;
-        var near = hold.NewArm == true && hold.SurfClose is { Length: > 30 } close ? close : hold.SurfNear;   // (the new arm finds the skin under the fingers itself)
+        var cloud = hold.Spot.SurfCloud;
+        var mesh = hold.Spot.SurfMesh;
+        var near = hold.NewArm == true && hold.Spot.SurfClose is { Length: > 30 } close ? close : hold.Spot.SurfNear;   // (the new arm finds the skin under the fingers itself)
         if(cloud == null || mesh == null || near == null || mesh != cloud.Surface) return false;
         var pose = Pose(hold.Actor, out _);
         if(pose == null) return false;
         var body = BodyFor(hold.Actor);
-        if(!SurfaceSpotNow(skinNow, body, pose, cloud, mesh, hold.SurfTri, hold.SurfBary, hold.SurfSign, out spot, out facing)) return false;
+        if(!SurfaceSpotNow(skinNow, body, pose, cloud, mesh, hold.Spot.SurfTri, hold.Spot.SurfBary, hold.Spot.SurfSign, out spot, out facing)) return false;
         // (for the game checks: where it is, and where the spot clicked is)
-        hold.SurfSpotNow = spot;
-        hold.SurfFacingNow = facing;
-        var hit = hold.ClickedHit;
-        hold.SurfHitNow = hit.Mesh == mesh && SurfaceSpotNow(skinNow, body, pose, cloud, mesh, hit.Tri, hit.Bary, 1, out var hitAt, out _) ? hitAt : new Vector3(float.NaN);
+        hold.Spot.SurfSpotNow = spot;
+        hold.Spot.SurfFacingNow = facing;
+        var hit = hold.Spot.ClickedHit;
+        hold.Spot.SurfHitNow = hit.Mesh == mesh && SurfaceSpotNow(skinNow, body, pose, cloud, mesh, hit.Tri, hit.Bary, 1, out var hitAt, out _) ? hitAt : new Vector3(float.NaN);
         contact.Clear();
-        var sign = hold.SurfSign;   // (the flood is all of one piece: one way for all of it)
+        var sign = hold.Spot.SurfSign;   // (the flood is all of one piece: one way for all of it)
         foreach(var v in near) {
             if(!SurfaceVertexNow(skinNow, body, pose, cloud, mesh, v, out var at, out var normal) || normal == Vector3.Zero) continue;
             contact.Add(solve.ToMine(at), SafeNormal(solve.TurnToMine(normal * sign), Vector3.UnitZ));
@@ -747,15 +747,15 @@ public sealed partial class Plugin {
         flooded = kept = 0;
         sheet = false;
         if(side is not (0 or 1) || hands[side] is not { } hold) return false;
-        path = hold.LandedHow;
-        if(hold.SurfMesh == null || !Root(hold.Actor, out var at, out var turn, out var scale)) return path.Length > 0;
-        flooded = hold.SurfFlooded;
-        kept = hold.SurfNear?.Length ?? 0;
-        sheet = hold.SurfSheet;
+        path = hold.Spot.LandedHow;
+        if(hold.Spot.SurfMesh == null || !Root(hold.Actor, out var at, out var turn, out var scale)) return path.Length > 0;
+        flooded = hold.Spot.SurfFlooded;
+        kept = hold.Spot.SurfNear?.Length ?? 0;
+        sheet = hold.Spot.SurfSheet;
         Vector3 World(Vector3 model) => at + Vector3.Transform(model * scale, turn);
-        spot = World(hold.SurfSpotNow);
-        facing = SafeNormal(Vector3.Transform(hold.SurfFacingNow, turn), new Vector3(float.NaN));
-        if(float.IsFinite(hold.SurfHitNow.X)) clicked = World(hold.SurfHitNow);
+        spot = World(hold.Spot.SurfSpotNow);
+        facing = SafeNormal(Vector3.Transform(hold.Spot.SurfFacingNow, turn), new Vector3(float.NaN));
+        if(float.IsFinite(hold.Spot.SurfHitNow.X)) clicked = World(hold.Spot.SurfHitNow);
         return true;
     }
 
@@ -829,7 +829,7 @@ public sealed partial class Plugin {
     /// its bones - turned by <paramref name="face"/> and <paramref name="fingers"/>, as big as the hand's drawn
     /// (<paramref name="grow"/>), <paramref name="palmDepth"/> off the bones toward the skin) tilted onto the skin, then
     /// lifted along <paramref name="way"/> (its outward, not tilted) till none is inside it (HandSeat.Seat: SeatTiltMost,
-    /// SeatMost at most), into hold.SeatSlope and hold.SeatLift, eased (SeatEase). Worked out from the palm as posed before
+    /// SeatMost at most), into hold.Spot.SeatSlope and hold.Spot.SeatLift, eased (SeatEase). Worked out from the palm as posed before
     /// it's seated: no feedback.
     /// <paramref name="unit"/>: the world's metre in the hand's model space, <paramref name="scale"/> back.
     /// </summary>
@@ -842,15 +842,15 @@ public sealed partial class Plugin {
         var facing = contact.Facings;
         var want = HandSeat.Seat(at, facing, palm, face, fingers, offsets, grow, palmDepth, way, SeatReach * unit, SeatTiltMost * MathF.PI / 180, SeatMost * unit, out var slope, SeatTiltFrom * unit);
         var step = 1 - MathF.Exp(-Math.Clamp(dt, 0, 0.1f) * SeatEase);
-        hold.SeatLift += (want - hold.SeatLift) * step;
-        hold.SeatSlope += (slope - hold.SeatSlope) * step;
+        hold.Spot.SeatLift += (want - hold.Spot.SeatLift) * step;
+        hold.Spot.SeatSlope += (slope - hold.Spot.SeatSlope) * step;
         if(!seatReadout) return;
         // (for the readout: the samples as posed - tilted and lifted as far as they are now)
-        HandSeat.Turned(face, fingers, hold.SeatSlope, out var faceNow, out var fingersNow);
+        HandSeat.Turned(face, fingers, hold.Spot.SeatSlope, out var faceNow, out var fingersNow);
         HandSeat.Frame(faceNow, fingersNow, out var along, out var faceTurned, out var across);
-        var depths = hold.SeatDepths ??= new float[5];
+        var depths = hold.Spot.SeatDepths ??= new float[5];
         for(var k = 0; k < 5; k++)
-            depths[k] = HandSeat.HeightAbove(at, facing, HandSeat.Place(palm, along, faceTurned, across, offsets[k], grow, palmDepth) + way * hold.SeatLift, SeatReach * unit) * scale * 100;
+            depths[k] = HandSeat.HeightAbove(at, facing, HandSeat.Place(palm, along, faceTurned, across, offsets[k], grow, palmDepth) + way * hold.Spot.SeatLift, SeatReach * unit) * scale * 100;
     }
 
     /// <summary>Dev only (for the game checks; goes in S9): a hand seated on the surface - its five samples' height out of the
@@ -867,10 +867,10 @@ public sealed partial class Plugin {
         depths = null;
         lift = pitch = roll = 0;
         if(side is not (0 or 1) || hands[side] is not { } hold || !Root(SelfActor()?.Address ?? 0, out _, out _, out var scale)) return false;
-        depths = hold.SeatDepths is { } d ? (float[])d.Clone() : null;
-        lift = hold.SeatLift * scale.Y * 100;
-        pitch = MathF.Asin(Math.Clamp(hold.SeatSlope.X, -1, 1)) * 180 / MathF.PI;
-        roll = MathF.Asin(Math.Clamp(hold.SeatSlope.Y, -1, 1)) * 180 / MathF.PI;
+        depths = hold.Spot.SeatDepths is { } d ? (float[])d.Clone() : null;
+        lift = hold.Spot.SeatLift * scale.Y * 100;
+        pitch = MathF.Asin(Math.Clamp(hold.Spot.SeatSlope.X, -1, 1)) * 180 / MathF.PI;
+        roll = MathF.Asin(Math.Clamp(hold.Spot.SeatSlope.Y, -1, 1)) * 180 / MathF.PI;
         return true;
     }
 }

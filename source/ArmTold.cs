@@ -152,11 +152,11 @@ internal sealed partial class Arms {
         // where the spot is on the skin at rest: from a point of it near there, then the one nearest to what that says. The
         // last one told is on this limb; the one clicked may be where a slide's only going, and of an earlier reading of them
         var facing = Vector3.Transform(arm.Outward(rig), to);
-        var clicked = hold.ClickedCloud is { } of && hold.ClickedVertex >= 0 && hold.ClickedVertex < of.Vertices.Count ? of.Vertices[hold.ClickedVertex] : null;
+        var clicked = hold.Spot.ClickedCloud is { } of && hold.Spot.ClickedVertex >= 0 && hold.Spot.ClickedVertex < of.Vertices.Count ? of.Vertices[hold.Spot.ClickedVertex] : null;
         var (vertex, rest, near) = (-1, Vector3.Zero, float.MaxValue);
         (there, lies) = (default, Quaternion.Identity);
         for(var seed = 0; seed < 2 && near > SkinNearEnough; seed++) {
-            var point = seed == 0 ? last?.Cloud == cloud ? last.Vertex : -1 : clicked == null ? -1 : hold.ClickedCloud == cloud ? hold.ClickedVertex : SkinNearest(cloud, clicked.Rest, clicked.RestNormal);
+            var point = seed == 0 ? last?.Cloud == cloud ? last.Vertex : -1 : clicked == null ? -1 : hold.Spot.ClickedCloud == cloud ? hold.Spot.ClickedVertex : SkinNearest(cloud, clicked.Rest, clicked.RestNormal);
             for(var round = 0; round < 4 && point >= 0; round++) {
                 if(!SkinMove(body, pose, cloud, cloud.Vertices[point], out var move) || !Matrix4x4.Invert(move, out var unmove)) break;
                 var r = Vector3.Transform(spot / theirScale, unmove);

@@ -150,7 +150,7 @@ public sealed partial class Plugin {
             var outward = v.RestNormal.LengthSquared() > 1e-6f ? Vector3.Normalize(Vector3.Transform(v.RestNormal, theirTurn)) : Vector3.Normalize(at - myAt);
             var hold = new HandHold {
                 Side = s, Actor = who, Zone = ZoneDef.SkinZone, SurfaceWorld = at, OutwardWorld = outward, HasTarget = true,
-                UpWorld = up, Weight = 0, Size = theirScale.Y, ClickedVertex = picked[s], ClickedCloud = cloud,
+                UpWorld = up, Weight = 0, Size = theirScale.Y, Spot = { ClickedVertex = picked[s], ClickedCloud = cloud },
             };
             StartGrip(hold, at);
             hands.Take(s, hold);

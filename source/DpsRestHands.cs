@@ -121,7 +121,7 @@ public sealed partial class Plugin {
                 Side = side, Actor = partner, Zone = ZoneDef.SkinZone, SurfaceWorld = at,
                 OutwardWorld = SafeNormal(Vector3.Transform(v.RestNormal, theirTurn), SafeNormal(at - myAt, Vector3.UnitZ)), HasTarget = true,
                 UpWorld = Vector3.Normalize(Vector3.Transform(Vector3.UnitY, theirTurn)), Weight = 0, Size = theirScale.Y,
-                ClickedVertex = vertex, ClickedCloud = cloud, DpsRest = true,
+                Spot = { ClickedVertex = vertex, ClickedCloud = cloud }, DpsRest = true,
             };
             StartGrip(hold, at);
             holds.Rest(hands, side, hold);

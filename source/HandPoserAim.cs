@@ -297,7 +297,7 @@ internal sealed unsafe partial class HandPoser {
         solve.MeasuredDepth = old.PalmDepth(actor, side);
         solve.PalmDepth = (solve.MeasuredDepth > 0 ? solve.MeasuredDepth : PalmThickness) * solve.HandGrow;
         solve.Touch = def.Kind == ZoneKind.Skin;   // resting on the skin anywhere: flat on it, nothing pulled
-        hold.OwnBody = hold.Actor == actor;
+        hold.Spot.OwnBody = hold.Actor == actor;
         AimAtHand(solve);
         if(config.SnapToSkin && (solve.Grip || solve.PartGrip != null || solve.Touch) && Skin(hold.Actor) is { } skinCloud &&
             Root(hold.Actor, out solve.HeldAt, out solve.HeldTurn, out solve.HeldScale)) {
@@ -694,13 +694,13 @@ internal sealed unsafe partial class HandPoser {
         // serve: the points
         // (read once: it may go from another thread any time)
         var surfaceNow = config.SurfaceSkin ? skinCloud.Surface : null;
-        var onSurface = hold.SurfMesh != null && hold.SurfMesh == surfaceNow && hold.SurfCloud == skinCloud;
+        var onSurface = hold.Spot.SurfMesh != null && hold.Spot.SurfMesh == surfaceNow && hold.Spot.SurfCloud == skinCloud;
         // (a hand on it - yours, a pair's, letting go, its part's circle not found this frame: in use, not dropped
         // for the surfaces past SurfacesKept - RequestSurface's stamp alone missed those)
         if(onSurface) skinCloud.SurfaceUsedAt = Environment.TickCount64;
-        var onPoints = hold.Anchor != null && hold.AnchorCloud == skinCloud;
+        var onPoints = hold.Spot.Anchor != null && hold.Spot.AnchorCloud == skinCloud;
         // (on the points with a surface there now: tried on it - once for each surface)
-        var landAgain = hold.AnchorWheel != slide || (surfaceNow != null ? !onSurface && (!onPoints || hold.SurfTried != surfaceNow) : !onPoints);
+        var landAgain = hold.Spot.AnchorWheel != slide || (surfaceNow != null ? !onSurface && (!onPoints || hold.Spot.SurfTried != surfaceNow) : !onPoints);
         // (a pair's hand some way off doesn't land - on the surface or the points: not even looked for, and not
         // tried yet - drawn in full again, it lands)
         if(landAgain && !solve.Set.Cheap) LandOnSkin(solve, skinCloud, surfaceNow, slide, onSurface, onPoints);
@@ -709,22 +709,22 @@ internal sealed unsafe partial class HandPoser {
         // button, it slides on smoothly instead of a jump and a slowdown every few frames)
         var glideDt = Math.Clamp(dt, 0, 0.1f);
         var fade = MathF.Exp(-glideDt * GlideSpring);
-        var push = (hold.SpotLagSpeed + hold.SpotLag * GlideSpring) * glideDt;
-        hold.SpotLagSpeed = (hold.SpotLagSpeed - push * GlideSpring) * fade;
-        hold.SpotLag = (hold.SpotLag + push) * fade;
+        var push = (hold.Spot.SpotLagSpeed + hold.Spot.SpotLag * GlideSpring) * glideDt;
+        hold.Spot.SpotLagSpeed = (hold.Spot.SpotLagSpeed - push * GlideSpring) * fade;
+        hold.Spot.SpotLag = (hold.Spot.SpotLag + push) * fade;
         fade = MathF.Exp(-glideDt * GlideSpeed);
-        hold.FacingBlend = 1 - (1 - hold.FacingBlend) * fade;
+        hold.Spot.FacingBlend = 1 - (1 - hold.Spot.FacingBlend) * fade;
         var anchored = AnchoredNow(solve, out var spot, out var facing);
         // (the skin not found this frame - dragged onto where no hand can rest (the hair, an edge), or its points not
         // read: where it last was on the skin, kept. Not the zone's own spot - for plain skin that's down by the
         // hips: a hand moved about on your head dropped to your hip and back)
-        if(anchored) { hold.SkinSpot = spot; hold.SkinFacing = facing; hold.HasSkinSpot = true; }
-        else if(hold.HasSkinSpot) { spot = hold.SkinSpot; facing = hold.SkinFacing; anchored = true; }
+        if(anchored) { hold.Spot.SkinSpot = spot; hold.Spot.SkinFacing = facing; hold.Spot.HasSkinSpot = true; }
+        else if(hold.Spot.HasSkinSpot) { spot = hold.Spot.SkinSpot; facing = hold.Spot.SkinFacing; anchored = true; }
         if(anchored) {
             solve.LandedAt = solve.ToMine(spot);
-            spot += hold.SpotLag;
-            if(hold.FacingBlend < 1 && hold.FacingFrom != Vector3.Zero)
-                facing = SafeNormal(Vector3.Lerp(hold.FacingFrom, facing, hold.FacingBlend), facing);
+            spot += hold.Spot.SpotLag;
+            if(hold.Spot.FacingBlend < 1 && hold.Spot.FacingFrom != Vector3.Zero)
+                facing = SafeNormal(Vector3.Lerp(hold.Spot.FacingFrom, facing, hold.Spot.FacingBlend), facing);
             var spotMine = solve.ToMine(spot);
             var outMine = SafeNormal(solve.TurnToMine(facing), -solve.PalmFace);
             var faceWas = solve.PalmFace;
@@ -778,9 +778,9 @@ internal sealed unsafe partial class HandPoser {
         // spot is: down by the hips - a hand moved about on the head went to the hip. The nearest skin to it
         // that can be read instead; none: it stays where it is)
         var landOk = true;
-        if(hold.ClickedVertex >= 0 && hold.ClickedCloud == skinCloud && hold.ClickedVertex < skinCloud.Vertices.Count) {
+        if(hold.Spot.ClickedVertex >= 0 && hold.Spot.ClickedCloud == skinCloud && hold.Spot.ClickedVertex < skinCloud.Vertices.Count) {
             var clickPose = Pose(hold.Actor, out _);
-            var clicked = skinCloud.Vertices[hold.ClickedVertex];
+            var clicked = skinCloud.Vertices[hold.Spot.ClickedVertex];
             if(clickPose != null && skinNow.SkinPointNow(BodyFor(hold.Actor), clickPose, skinCloud, clicked, out var clickedAt, out _))
                 landAt = clickedAt;
             else if(def.Kind == ZoneKind.Skin) {
@@ -788,50 +788,50 @@ internal sealed unsafe partial class HandPoser {
                 var fromDefault = landAt;
                 landOk = clickPose != null && skinNow.NearestReadable(BodyFor(hold.Actor), clickPose, skinCloud, clicked, out landAt, out restOff);
                 if(!landOk) landAt = fromDefault;
-                if(LoggingOn && local) Log.Trace("hands", $"touch: the clicked skin point {hold.ClickedVertex} ({clicked.PartBone}, {clicked.Kind}, {clicked.Area}) can't be read now - {(landOk ? $"the nearest that can, {restOff * 100:0.0} cm from it" : "none near it either: the hand stays")}");
+                if(LoggingOn && local) Log.Trace("hands", $"touch: the clicked skin point {hold.Spot.ClickedVertex} ({clicked.PartBone}, {clicked.Kind}, {clicked.Area}) can't be read now - {(landOk ? $"the nearest that can, {restOff * 100:0.0} cm from it" : "none near it either: the hand stays")}");
             }
-        } else if(def.Kind == ZoneKind.Skin && hold.ClickedVertex >= 0) {
+        } else if(def.Kind == ZoneKind.Skin && hold.Spot.ClickedVertex >= 0) {
             landOk = !onSurface && !onPoints;
-            if(LoggingOn && local) Log.Warning($"[hands] touch: the clicked skin point {hold.ClickedVertex} isn't of the skin in use (other skin {hold.ClickedCloud != skinCloud}, of {skinCloud.Vertices.Count})");
+            if(LoggingOn && local) Log.Warning($"[hands] touch: the clicked skin point {hold.Spot.ClickedVertex} isn't of the skin in use (other skin {hold.Spot.ClickedCloud != skinCloud}, of {skinCloud.Vertices.Count})");
         }
         var landed = false;
         if(!landOk && (onSurface || onPoints)) {   // (as it is, till the next spot)
-            hold.AnchorWheel = slide;
-            hold.SurfTried = surfaceNow;
+            hold.Spot.AnchorWheel = slide;
+            hold.Spot.SurfTried = surfaceNow;
         } else {
             if(surfaceNow != null) {
-                hold.SurfTried = surfaceNow;
+                hold.Spot.SurfTried = surfaceNow;
                 landed = old.AnchorSurface(skinNow, hold, skinCloud, surfaceNow, def.Kind, landAt, solve.FromMine(solve.Shoulder));
             }
             // (on the points: off the surface - unless they can't serve either, then it stays where it was)
             if(!landed && old.AnchorHand(skinNow, hold, skinCloud, def.Kind, landAt)) {
                 landed = true;
-                hold.SurfMesh = null;
-                hold.LandedHow = "points";
+                hold.Spot.SurfMesh = null;
+                hold.Spot.LandedHow = "points";
             }
         }
         if(landed) {
-            hold.AnchorWheel = slide;
+            hold.Spot.AnchorWheel = slide;
             if(slide != 0 && AnchoredNow(solve, out var baseSpot, out var baseFacing)) {
                 var forwardThere = Vector3.Transform(Vector3.Transform(solve.PartForward, rootTurn), Quaternion.Inverse(solve.HeldTurn));
                 var slideWay = SafeNormal(forwardThere - baseFacing * Vector3.Dot(forwardThere, baseFacing), forwardThere);
                 var slidAt = baseSpot - slideWay * slide / MathF.Max(solve.HeldScale.Y, 0.01f);
                 // (on the surface: the surface nearest there of the skin round the landing - never another layer;
                 // none there: the landing it slid from stays, not the points)
-                if(hold.SurfMesh != null) old.AnchorSurface(skinNow, hold, skinCloud, hold.SurfMesh, def.Kind, slidAt, solve.FromMine(solve.Shoulder), slid: true);
+                if(hold.Spot.SurfMesh != null) old.AnchorSurface(skinNow, hold, skinCloud, hold.Spot.SurfMesh, def.Kind, slidAt, solve.FromMine(solve.Shoulder), slid: true);
                 else old.AnchorHand(skinNow, hold, skinCloud, def.Kind, slidAt);
             }
             // glide over from the old spot (what's left of it is added on, fading out)
             if(hadSpot && AnchoredNow(solve, out var newSpot, out var newFacing)) {
-                hold.SpotLag += oldSpot - newSpot;
-                hold.FacingFrom = SafeNormal(Vector3.Lerp(oldFacing, newFacing, hold.FacingBlend), newFacing);
-                hold.FacingBlend = 0;
+                hold.Spot.SpotLag += oldSpot - newSpot;
+                hold.Spot.FacingFrom = SafeNormal(Vector3.Lerp(oldFacing, newFacing, hold.Spot.FacingBlend), newFacing);
+                hold.Spot.FacingBlend = 0;
             }
         }
     }
 
     /// <summary>Where the spot it landed on is this frame, on the surface or the skin's points.</summary>
-    private bool AnchoredNow(HandSolve solve, out Vector3 at, out Vector3 face) => solve.Hold.SurfMesh != null
+    private bool AnchoredNow(HandSolve solve, out Vector3 at, out Vector3 face) => solve.Hold.Spot.SurfMesh != null
         ? old.SurfaceAnchorNow(skinNow, solve, out at, out face) : old.AnchorNow(skinNow, solve, out at, out face);
 
     /// <summary>Flat on the skin under the whole palm. Put down there: the area's shape, else the arm's way
@@ -844,15 +844,15 @@ internal sealed unsafe partial class HandPoser {
         // the area's hand shape (cheek, head, shoulder, back...): its fingers' way on that body
         // (someone else: from in front of them, behind or beside - each its own hand shapes)
         var approach = hold.Actor != actor ? old.ApproachOf(actor, hold.Actor, set.Pose.Stance) : 0;
-        var clickedHere = hold.ClickedVertex >= 0 && hold.ClickedCloud == skinCloud && hold.ClickedVertex < skinCloud.Vertices.Count;
-        if(hold.PresetVertex != hold.ClickedVertex || hold.PresetApproach != approach) {
-            hold.PresetVertex = hold.ClickedVertex;
-            hold.PresetApproach = approach;
-            hold.Preset = clickedHere
-                ? PresetFor(skinCloud, skinCloud.Vertices[hold.ClickedVertex], approach, out hold.PresetSide, hold.Actor != actor, side) : null;
+        var clickedHere = hold.Spot.ClickedVertex >= 0 && hold.Spot.ClickedCloud == skinCloud && hold.Spot.ClickedVertex < skinCloud.Vertices.Count;
+        if(hold.Spot.PresetVertex != hold.Spot.ClickedVertex || hold.Spot.PresetApproach != approach) {
+            hold.Spot.PresetVertex = hold.Spot.ClickedVertex;
+            hold.Spot.PresetApproach = approach;
+            hold.Spot.Preset = clickedHere
+                ? PresetFor(skinCloud, skinCloud.Vertices[hold.Spot.ClickedVertex], approach, out hold.Spot.PresetSide, hold.Actor != actor, side) : null;
         }
-        var shape = hold.Preset;
-        var shapeSide = hold.PresetSide;
+        var shape = hold.Spot.Preset;
+        var shapeSide = hold.Spot.PresetSide;
         var (outwardSpot, reachSpot) = (outward, reachOn);
         var bodyFrame = old.BodyFrameNow(hold.Actor, out var bodyLeft, out var areaUp, out var bodyForward);
         // (a hand shape's way here, flat on the spot's skin; null: none. Where the shape's way is nearly along
@@ -866,9 +866,9 @@ internal sealed unsafe partial class HandPoser {
             var d = presetSide == 0 ? preset.Dir : new Vector3(-preset.Dir.X, preset.Dir.Y, preset.Dir.Z);
             return HandWay.OnSkin(solve.TurnToMine(bodyLeft * d.X + areaUp * d.Y + bodyForward * d.Z), outwardSpot, armFlat);
         }
-        var choice = hold.Way;
-        var roundWas = hold.RoundWayWas;
-        var at = clickedHere ? skinCloud.Vertices[hold.ClickedVertex].Rest : choice.At;
+        var choice = hold.Spot.Way;
+        var roundWas = hold.Spot.RoundWayWas;
+        var at = clickedHere ? skinCloud.Vertices[hold.Spot.ClickedVertex].Rest : choice.At;
         var jumped = Vector3.Distance(at, choice.At) >= HandWay.Jump;
         if(jumped) roundWas = default;
         // (on someone else: unless it'd twist the wrist right round)
@@ -879,7 +879,7 @@ internal sealed unsafe partial class HandPoser {
         // (a leg with no hand shape of its own: the fingers along the leg - the way the arm reaches, laid on the skin;
         // where that's nearly straight into the skin, hip to knee. Not turned to go round it: on the outside
         // of a standing thigh that way is forward, and the hand lay across the leg with the wrist bent over)
-        var legBone = choice.Now.Preset == null && clickedHere ? skinCloud.Vertices[hold.ClickedVertex].PartBone : string.Empty;
+        var legBone = choice.Now.Preset == null && clickedHere ? skinCloud.Vertices[hold.Spot.ClickedVertex].PartBone : string.Empty;
         var onLeg = legBone.StartsWith("j_asi_a", StringComparison.Ordinal) || legBone.StartsWith("j_asi_b", StringComparison.Ordinal);
         if(solve.Contact.Around(onSkinAt, outward, 0.05f / MathF.Max(rootScale.Y, 0.01f), out var skinFacing, out var roundWay, out var roundness)) {
             outward = SafeNormal(Vector3.Lerp(outward, skinFacing, 0.7f), outward);
@@ -915,7 +915,7 @@ internal sealed unsafe partial class HandPoser {
             solve.Carried = true;
         } else if(choice.Turned >= 1) fingers = FingersOf(choice.Now);
         else fingers = SafeNormal(HandWay.Blended(FingersOf(choice.From), FingersOf(choice.Now), outward, choice.Turned, ref choice.TurnSign), fingers);
-        hold.Way = choice;
-        hold.RoundWayWas = roundWas;
+        hold.Spot.Way = choice;
+        hold.Spot.RoundWayWas = roundWas;
     }
 }

@@ -48,7 +48,7 @@ public sealed partial class Plugin {
             started.StartBend = started.BendWorld;
         }
         if(p.Target.Zone == ZoneDef.SkinZone)
-            foreach(var h in hands) if(h is { Releasing: false, Slap: false } && h.Zone == ZoneDef.SkinZone && h.Actor == p.Target.Actor && h.ClickedVertex == p.Vertex) p.Touch = h;
+            foreach(var h in hands) if(h is { Releasing: false, Slap: false } && h.Zone == ZoneDef.SkinZone && h.Actor == p.Target.Actor && h.Spot.ClickedVertex == p.Vertex) p.Touch = h;
     }
     private readonly List<Target> targets = new();
     private readonly List<(Vector2 At, float Pixels, double Time)> slapRings = new();
@@ -344,12 +344,12 @@ public sealed partial class Plugin {
                         hovered = targets.Count - 1;
                     }
                     if(press is { Grabbing: true, Touch: { Releasing: false } touching } && touching.Actor == pickedActor && !LeanHeldStill(press, mouse) &&
-                        touching.ClickedVertex != pickedVertex && Skin(pickedActor) is { } touchCloud && !MeetStill(touching) && SlideDue(touching)) {
+                        touching.Spot.ClickedVertex != pickedVertex && Skin(pickedActor) is { } touchCloud && !MeetStill(touching) && SlideDue(touching)) {
                         // (lands again there, gliding over: Hands.cs)
-                        touching.SlideHit = pickedHit;   // (before SlideTo: the bone update goes by that)
-                        touching.SlideTo = pickedVertex;
-                        touching.SlideCloud = touchCloud;
-                        if(touching is { OwnBody: true, NewArm: true }) MeetChose(touching, touchCloud, pickedVertex, metPicked, lastPickMouse);
+                        touching.Spot.SlideHit = pickedHit;   // (before SlideTo: the bone update goes by that)
+                        touching.Spot.SlideTo = pickedVertex;
+                        touching.Spot.SlideCloud = touchCloud;
+                        if(touching is { Spot.OwnBody: true, NewArm: true }) MeetChose(touching, touchCloud, pickedVertex, metPicked, lastPickMouse);
                     }
                 } else if(pickedKind is ZoneKind.Ears or ZoneKind.Tail) {
                     // an ear / the tail: the circle (of its bones) nearest the mouse
@@ -983,7 +983,7 @@ public sealed partial class Plugin {
         // (anywhere on the skin, or a part that isn't to be found just now: no part to jolt - but it's heard, where the hand is)
         if(!TargetFor(hold.Actor, hold.Zone, out var t)) {
             var there = hold.IntendedPalm != Vector3.Zero ? hold.IntendedPalm : hold.SurfaceWorld;
-            SlapFlesh(hold.Actor, ZoneDef.All[hold.Zone].Kind, hold.ClickedCloud, hold.ClickedVertex, there, SlapCameFrom(hold, there), hold.OutwardWorld);
+            SlapFlesh(hold.Actor, ZoneDef.All[hold.Zone].Kind, hold.Spot.ClickedCloud, hold.Spot.ClickedVertex, there, SlapCameFrom(hold, there), hold.OutwardWorld);
             RemoteSlapHeard(remote, hold, there);
             return;
         }
@@ -1152,7 +1152,7 @@ public sealed partial class Plugin {
     /// body's skin, so it isn't stopped at the edge of a part. (An arm placed the plain way is.)</summary>
     private bool SlidesOn(nint actor) => press is { Grabbing: true, Touch: { Releasing: false, NewArm: true } hold } && hold.Actor == actor;
     /// <summary>...over yourself: your hair, ears and tail lying over the skin don't stop it either.</summary>
-    private bool SlidesOnSelf(nint actor) => SlidesOn(actor) && press!.Touch!.OwnBody;
+    private bool SlidesOnSelf(nint actor) => SlidesOn(actor) && press!.Touch!.Spot.OwnBody;
 
     /// <summary>Whether a hand sliding over the skin may go on over that part of theirs: only one it could grab there (its
     /// setting; never a Lalafell's or a child's, nor yours as one).</summary>
@@ -1160,8 +1160,8 @@ public sealed partial class Plugin {
 
     /// <summary>The part a resting hand has slid onto: a breast, the butt. Skin: neither.</summary>
     internal static ZoneKind SlidOnto(HandHold hold) =>
-        ZoneDef.All[hold.Zone].Kind == ZoneKind.Skin && hold.ClickedCloud is { } cloud && hold.ClickedVertex >= 0 && hold.ClickedVertex < cloud.Vertices.Count &&
-        ZoneDef.GlidesOver(cloud.Vertices[hold.ClickedVertex].Kind) ? cloud.Vertices[hold.ClickedVertex].Kind : ZoneKind.Skin;
+        ZoneDef.All[hold.Zone].Kind == ZoneKind.Skin && hold.Spot.ClickedCloud is { } cloud && hold.Spot.ClickedVertex >= 0 && hold.Spot.ClickedVertex < cloud.Vertices.Count &&
+        ZoneDef.GlidesOver(cloud.Vertices[hold.Spot.ClickedVertex].Kind) ? cloud.Vertices[hold.Spot.ClickedVertex].Kind : ZoneKind.Skin;
 
     /// <summary>Middle-drag: the hand holding that part (the one on that side) slides to that skin point - the penis:
     /// to that point along the shaft. With the group key the other hand goes to the same spot mirrored. <paramref name="hit"/>:
@@ -1177,15 +1177,15 @@ public sealed partial class Plugin {
             var nearestDistance = float.MaxValue;
             foreach(var hold in hands) {
                 if(hold == null || hold.Releasing || hold.Actor != actor || hold.Zone != ZoneDef.SkinZone || (glides && hold.NewArm != true)) continue;
-                var from = hold.ClickedVertex >= 0 && hold.ClickedCloud == cloud && hold.ClickedVertex < cloud.Vertices.Count
-                    ? Vector3.DistanceSquared(cloud.Vertices[hold.ClickedVertex].Rest, cloud.Vertices[vertex].Rest) : 1e6f;
+                var from = hold.Spot.ClickedVertex >= 0 && hold.Spot.ClickedCloud == cloud && hold.Spot.ClickedVertex < cloud.Vertices.Count
+                    ? Vector3.DistanceSquared(cloud.Vertices[hold.Spot.ClickedVertex].Rest, cloud.Vertices[vertex].Rest) : 1e6f;
                 if(from < nearestDistance) { nearestDistance = from; nearest = hold; }
             }
-            if(nearest != null && nearest.ClickedVertex != vertex && !MeetStill(nearest) && SlideDue(nearest)) {
-                nearest.SlideHit = hit;   // (before SlideTo: the bone update goes by that)
-                nearest.SlideTo = vertex;
-                nearest.SlideCloud = cloud;
-                if(nearest is { OwnBody: true, NewArm: true }) MeetChose(nearest, cloud, vertex, metPicked, lastPickMouse);
+            if(nearest != null && nearest.Spot.ClickedVertex != vertex && !MeetStill(nearest) && SlideDue(nearest)) {
+                nearest.Spot.SlideHit = hit;   // (before SlideTo: the bone update goes by that)
+                nearest.Spot.SlideTo = vertex;
+                nearest.Spot.SlideCloud = cloud;
+                if(nearest is { Spot.OwnBody: true, NewArm: true }) MeetChose(nearest, cloud, vertex, metPicked, lastPickMouse);
             }
             return;
         }
@@ -1202,12 +1202,12 @@ public sealed partial class Plugin {
                 if(!float.IsNaN(v.T)) hold.GripGoal = Math.Clamp(v.T, HandPoser.GripMin, HandPoser.GripMax);   // (slides there)
                 continue;
             }
-            if(hold.ClickedVertex == spot && hold.ClickedCloud == cloud) continue;
+            if(hold.Spot.ClickedVertex == spot && hold.Spot.ClickedCloud == cloud) continue;
             if(!SlideDue(hold)) continue;
-            hold.ClickedVertex = spot;
-            hold.ClickedCloud = cloud;
-            hold.ClickedHit = spot == vertex ? hit : default;
-            hold.AnchorWheel = float.NaN;   // lands again there (the bone update picks it up)
+            hold.Spot.ClickedVertex = spot;
+            hold.Spot.ClickedCloud = cloud;
+            hold.Spot.ClickedHit = spot == vertex ? hit : default;
+            hold.Spot.AnchorWheel = float.NaN;   // lands again there (the bone update picks it up)
         }
     }
 
@@ -1244,8 +1244,8 @@ public sealed partial class Plugin {
     /// afresh - every frame was a big slowdown); the last spot is caught up with as soon as the mouse rests.</summary>
     internal static bool SlideDue(HandHold hold) {
         var now = DateTime.UtcNow;
-        if((now - hold.SlidAt).TotalSeconds < 0.08) return false;
-        hold.SlidAt = now;
+        if((now - hold.Spot.SlidAt).TotalSeconds < 0.08) return false;
+        hold.Spot.SlidAt = now;
         return true;
     }
 
@@ -1283,12 +1283,12 @@ public sealed partial class Plugin {
     /// as it's drawn, on by what the mouse has moved since. So to the end of the drag, off that arm too: back at the mouse, the hand would jump.</summary>
     private Vector2 MeetMouse(Vector2 mouse) {
         metMouse = metPick = mouse;
-        var hold = press is { Grabbing: true, Touch: { Releasing: false, OwnBody: true, NewArm: true } touch } ? touch
+        var hold = press is { Grabbing: true, Touch: { Releasing: false, Spot.OwnBody: true, NewArm: true } touch } ? touch
             : slideDown && metDrag.Hold is { Releasing: false } moved && (hands[0] == moved || hands[1] == moved) ? moved : null;
         if(hold == null) { metDrag = default; return mouse; }
         if(metDrag.Hold != hold) {
             metDrag = default;
-            MeetChose(hold, hold.ClickedCloud, hold.ClickedVertex, mouse, mouse);
+            MeetChose(hold, hold.Spot.ClickedCloud, hold.Spot.ClickedVertex, mouse, mouse);
             return mouse;
         }
         metDrag.Met |= hold.Meet != default;
@@ -1297,7 +1297,7 @@ public sealed partial class Plugin {
         if(cloud != null && cloud != metDrag.Cloud && metDrag.Cloud is { } was && (uint)metDrag.Vertex < (uint)was.Vertices.Count &&
            SkinNearest(cloud, was.Vertices[metDrag.Vertex].Rest, was.Vertices[metDrag.Vertex].RestNormal) is >= 0 and var same) {
             (metDrag.Cloud, metDrag.Vertex) = (cloud, same);
-            (hold.SlideHit, hold.SlideTo, hold.SlideCloud) = (default, same, cloud);
+            (hold.Spot.SlideHit, hold.Spot.SlideTo, hold.Spot.SlideCloud) = (default, same, cloud);
         }
         if(metDrag.Met && cloud == metDrag.Cloud && SkinTarget(hold.Actor, metDrag.Vertex, out var at)) metPick = at.Screen + metDrag.Off + mouse - metDrag.Mouse;
         return metPick;

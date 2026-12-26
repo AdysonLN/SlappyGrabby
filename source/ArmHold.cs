@@ -704,7 +704,7 @@ internal sealed partial class Arms(ArmNeeds needs, SkinNow skinNow) {
             mine.Anew();
             (mine.Gone, mine.Tips) = (mine.Pose != null, null);
         }
-        if(mine.Hold != hold) mine.Click = hold.ClickedVertex;
+        if(mine.Hold != hold) mine.Click = hold.Spot.ClickedVertex;
         mine.Hold = hold;
         mine.Back = hold.Releasing;
         if(mine.Gone && hold.Weight <= 0 && mine.From == null) {
@@ -736,8 +736,8 @@ internal sealed partial class Arms(ArmNeeds needs, SkinNow skinNow) {
         if(holds) {
             var (was, tips) = (mine.State, mine.Tips);
             mine.Ask = new(spot * rootScale, outward, fingers);
-            if(mine.Click != hold.ClickedVertex) mine.Click = -1;
-            mine.Rests = (hold.ClickedVertex, mine.Rests.Vertex == hold.ClickedVertex ? mine.Rests.For + dt : 0);
+            if(mine.Click != hold.Spot.ClickedVertex) mine.Click = -1;
+            mine.Rests = (hold.Spot.ClickedVertex, mine.Rests.Vertex == hold.Spot.ClickedVertex ? mine.Rests.For + dt : 0);
             if(news.Holds) {
                 (mine.State, mine.Tips) = (news.State, news.Tips);
                 // (over to another arm, round the body: from where it is - or, on its way still, from where it comes to a stand on that one)
@@ -919,13 +919,13 @@ internal sealed partial class Arms(ArmNeeds needs, SkinNow skinNow) {
         var scene = mine.Scene;
         if(!trunk.On || scene.Lean is not { } lean || !ArmStays(hold, actor, scene.Mine) || trunk.Looking != null || trunk.Share < 1) return;
         var other = armHands[1 - side] is { Hold: { Releasing: false } with } that && (that.Has || that.State == ArmState.Searching) && ArmStays(with, actor, scene.Mine) && that.Frame >= renderFrame - 1 ? that : null;
-        if(mine.Leant is { } last && last.Hold == hold && Vector3.Distance(last.Spot, mine.Ask.Spot) is var moved && (last.Vertex == hold.ClickedVertex ? moved < ArmLeantFor || hold.Actor == actor : moved < ArmLeantFor && mine.Rests.For < ArmTipsAfter)) {
-            if((mine.State != ArmState.Refused || mine.Tips != null || last.Vertex != hold.ClickedVertex) && moved < ArmLeantFor) return;
+        if(mine.Leant is { } last && last.Hold == hold && Vector3.Distance(last.Spot, mine.Ask.Spot) is var moved && (last.Vertex == hold.Spot.ClickedVertex ? moved < ArmLeantFor || hold.Actor == actor : moved < ArmLeantFor && mine.Rests.For < ArmTipsAfter)) {
+            if((mine.State != ArmState.Refused || mine.Tips != null || last.Vertex != hold.Spot.ClickedVertex) && moved < ArmLeantFor) return;
             if(other == null) trunk.Go(default, false);
             if(trunk.Share >= 1) mine.Wide = true;
             return;
         }
-        (mine.Leant, mine.Wide, mine.Offer) = ((hold, hold.ClickedVertex, mine.Ask.Spot), false, null);
+        (mine.Leant, mine.Wide, mine.Offer) = ((hold, hold.Spot.ClickedVertex, mine.Ask.Spot), false, null);
         var upright = Array.ConvertAll(scene.Input, i => i with { Model = (Matrix4x4[])i.Model.Clone() });
         var hung = scene.Mine.Hung;
         var now = trunk.Now;
@@ -952,8 +952,8 @@ internal sealed partial class Arms(ArmNeeds needs, SkinNow skinNow) {
     /// <summary>Whether the skin a hand of yours is on stays where it is as your upper body leans: someone else's, or your hips' and legs'.</summary>
     private bool ArmStays(HandHold hold, nint actor, ArmBody mine) {
         if(hold.Actor != actor) return true;
-        if(needs.Riding() || hold.ClickedCloud is not { } cloud || (uint)hold.ClickedVertex >= (uint)cloud.Vertices.Count) return false;
-        var spot = cloud.Vertices[hold.ClickedVertex];
+        if(needs.Riding() || hold.Spot.ClickedCloud is not { } cloud || (uint)hold.Spot.ClickedVertex >= (uint)cloud.Vertices.Count) return false;
+        var spot = cloud.Vertices[hold.Spot.ClickedVertex];
         var goes = 0f;
         for(var k = 0; k < spot.Bones.Length; k++) if(mine.Goes(cloud.BoneNames[spot.Bones[k]])) goes += spot.Weights[k];
         return goes < 0.1f;
@@ -985,7 +985,7 @@ internal sealed partial class Arms(ArmNeeds needs, SkinNow skinNow) {
         } else if(trunk.Looking is { } looking && trunk.For is { } asker) {
             // (dragged on, let go, another click: not for that spot any more)
             var which = Array.IndexOf(armHands, asker);
-            if(which < 0 || asker.Leant is not { } spot || set[which] != spot.Hold || spot.Hold.Releasing || spot.Hold.ClickedVertex != spot.Vertex) trunk.GiveUp();
+            if(which < 0 || asker.Leant is not { } spot || set[which] != spot.Hold || spot.Hold.Releasing || spot.Hold.Spot.ClickedVertex != spot.Vertex) trunk.GiveUp();
             else if(looking.IsCompleted && asker.State is ArmState.Held or ArmState.Refused) {
                 trunk.GiveUp();
                 if(looking.IsFaulted) Log.Warning(looking.Exception!, "[arm] couldn't work out how to lean");

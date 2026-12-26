@@ -107,7 +107,7 @@ public sealed partial class Plugin {
                 var name = side == 0 ? "Left" : "Right";
                 if(hold == null || hold.Releasing) { ImGui.TextColored(Look.Muted, $"{name}: -"); continue; }
                 if(hold.Zone != ZoneDef.SkinZone) { ImGui.TextColored(Look.Muted, $"{name}: {ZoneDef.All[hold.Zone].Kind}"); continue; }
-                ImGui.TextColored(Look.Muted, $"{name}: {hold.Preset?.Name ?? "no area"}");
+                ImGui.TextColored(Look.Muted, $"{name}: {hold.Spot.Preset?.Name ?? "no area"}");
             }
         }
     }

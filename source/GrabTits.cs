@@ -84,8 +84,8 @@ public sealed partial class Plugin {
         grabTitsHad[0] = grabTitsHad[1] = true;
         var onLeft = a.Zone == zoneL ? a : b;
         // (the dev's: where that hand is kept - the spot, and off the middle of that breast's skin - to build the default from)
-        if(IsDev() && onLeft.ClickedCloud is { } cloud && onLeft.ClickedVertex >= 0 && onLeft.ClickedVertex < cloud.Vertices.Count) {
-            var spot = cloud.Vertices[onLeft.ClickedVertex].Rest;
+        if(IsDev() && onLeft.Spot.ClickedCloud is { } cloud && onLeft.Spot.ClickedVertex >= 0 && onLeft.Spot.ClickedVertex < cloud.Vertices.Count) {
+            var spot = cloud.Vertices[onLeft.Spot.ClickedVertex].Rest;
             var sum = Vector3.Zero;
             var count = 0;
             foreach(var v in cloud.Vertices) if(v.Kind == ZoneKind.Breasts && v.Rest.X > 0.02f) { sum += v.Rest; count++; }
