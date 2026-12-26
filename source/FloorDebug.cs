@@ -10,31 +10,31 @@ namespace GrabbySlappy;
 internal sealed class FloorDebug(WatchPeople people, Func<Vector3, float, float?> floorUnder, FloorDebug.Landing cumFloor, Func<float> uiScale) {
     internal delegate float Landing(Vector3 spot, nint who, out string why);
 
-    private bool floorDebugOn;
+    private bool enabled;
     // (while it's on: each piece of cum as it lands on the floor - what, where, the floor it was given)
-    private readonly System.Collections.Concurrent.ConcurrentQueue<(string What, Vector3 At, float Floor)> floorLandings = new();
-    private readonly System.Collections.Generic.HashSet<string> floorLandSaid = new();
-    private double floorLandSaidAt;
-    private double floorDebugSaidAt;
+    private readonly System.Collections.Concurrent.ConcurrentQueue<(string What, Vector3 At, float Floor)> landings = new();
+    private readonly System.Collections.Generic.HashSet<string> said = new();
+    private double lastLandingAt;
+    private double lastReportAt;
 
     internal void Landed(string what, Vector3 at, float floor) {
-        if(floorDebugOn) floorLandings.Enqueue((what, at, floor));
+        if(enabled) landings.Enqueue((what, at, floor));
     }
 
-    internal void FloorDebugToggle() {
-        floorDebugOn = !floorDebugOn;
-        Chat.Print(floorDebugOn ? "[Slappy & Grabby] floor debug on - green: where the game has you standing, blue: the world's floor, pink: where cum lands. /slappy test floor again: off" : "[Slappy & Grabby] floor debug off");
-        if(floorDebugOn) floorDebugSaidAt = 0;
+    internal void Toggle() {
+        enabled = !enabled;
+        Chat.Print(enabled ? "[Slappy & Grabby] floor debug on - green: where the game has you standing, blue: the world's floor, pink: where cum lands. /slappy test floor again: off" : "[Slappy & Grabby] floor debug off");
+        if(enabled) lastReportAt = 0;
     }
 
     /// <summary>(Every frame, UI) the floor debug drawn - and said in chat every few seconds.</summary>
-    internal unsafe void DrawFloorDebug() {
-        if(!floorDebugOn || people.SelfActor() is not { } self) { if(!floorLandings.IsEmpty) floorLandings.Clear(); return; }
+    internal unsafe void Draw() {
+        if(!enabled || people.SelfActor() is not { } self) { if(!landings.IsEmpty) landings.Clear(); return; }
         // (each kind once a climax: where it really came down)
-        if(clock.Elapsed.TotalSeconds - floorLandSaidAt > 8) floorLandSaid.Clear();
-        while(floorLandings.TryDequeue(out var landed)) {
-            if(!floorLandSaid.Add(landed.What)) continue;
-            floorLandSaidAt = clock.Elapsed.TotalSeconds;
+        if(clock.Elapsed.TotalSeconds - lastLandingAt > 8) said.Clear();
+        while(landings.TryDequeue(out var landed)) {
+            if(!said.Add(landed.What)) continue;
+            lastLandingAt = clock.Elapsed.TotalSeconds;
             Chat.Print($"[floor] a {landed.What} came down at {landed.At.Y:0.00} (the floor it was given: {landed.Floor:0.00}; you stand at {((Vector3)((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)self.Address)->Position).Y:0.00})");
         }
         var me = self.Address;
@@ -44,7 +44,7 @@ internal sealed class FloorDebug(WatchPeople people, Func<Vector3, float, float?
         var world = floorUnder(dot, dot.Y);
         // (cum from your hips: where it'd land)
         var hips = dot + new Vector3(0, 0.9f, 0);
-        if(Root(me, out var rootAt, out var rootTurn, out var rootScale) && ModelPoint(me, BodyFor(me), "j_kosi", out var kosi))
+        if(Root(me, out var rootAt, out var rootTurn, out var rootScale, reader: "DrawFloorDebug") && ModelPoint(me, BodyFor(me), "j_kosi", out var kosi))
             hips = rootAt + Vector3.Transform(kosi * rootScale, rootTurn);
         var land = cumFloor(hips, me, out var why); nint by = 0;
         // (the furniture nearest round you - its own origin, not its top)
@@ -68,8 +68,8 @@ internal sealed class FloorDebug(WatchPeople people, Func<Vector3, float, float?
         Mark(new Vector3(hips.X, land, hips.Z), 0xFFB469FF, $"cum lands {land:0.00}");
         if(by != 0 && by != me && Presence.Has(by)) Mark((Vector3)((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)by)->Position, 0xFFB469FF, "its dot");
         var now = clock.Elapsed.TotalSeconds;
-        if(now - floorDebugSaidAt < 3) return;
-        floorDebugSaidAt = now;
+        if(now - lastReportAt < 3) return;
+        lastReportAt = now;
         var whose = by == 0 ? "" : by == me ? " - yours" : $" - {people.NameOf(by)}'s";
         Chat.Print($"[floor] you stand at {dot.Y:0.00} (drawn {drawnY - dot.Y:+0.00;-0.00} m off it), world floor {(world is { } ww ? ww.ToString("0.00") : "none")}, furniture: {furniture}. Cum lands {land:0.00}: {why}{whose}.");
     }

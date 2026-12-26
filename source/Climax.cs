@@ -364,7 +364,7 @@ public sealed partial class Plugin {
     private void UpdateClimax() {
         SoftNearbyUpdate();
         UpdateTipFixes();
-        floorDebug.DrawFloorDebug();
+        floorDebug.Draw();
         DrawBodyView();
         if(!config.Enabled || SelfLalafell || SelfActor() is not { } self) {
             // (not played for you: let go of - not piling up, and all played at once later)

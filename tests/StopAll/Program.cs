@@ -215,7 +215,7 @@ internal static class Program {
 
     private static object? FaceFile(Headless h) {
         var recorder = h.Get("faceRecorder")!;
-        return Headless.Field(recorder.GetType(), "faceRecord")!.GetValue(recorder);
+        return Headless.Field(recorder.GetType(), "writer")!.GetValue(recorder);
     }
 
     private static void FaceRecording(Headless h) {
@@ -223,8 +223,8 @@ internal static class Program {
         var writer = new StreamWriter(disk);
         writer.WriteLine("one frame");
         var recorder = h.Get("faceRecorder")!;
-        Headless.Set(recorder, "faceRecord", writer);
-        void Toggle() => recorder.GetType().GetMethod("FaceRecordCommand", Headless.Any)!.Invoke(recorder, null);
+        Headless.Set(recorder, "writer", writer);
+        void Toggle() => recorder.GetType().GetMethod("Toggle", Headless.Any)!.Invoke(recorder, null);
         var said = new List<string>();
         Headless.Answer("IChatGui.Print", args => { said.Add(args[0]!.ToString()!); return null; });
         try { Toggle(); }

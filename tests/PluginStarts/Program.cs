@@ -179,7 +179,7 @@ internal static class Restarts {
 
         Case("Penumbra started again with copies out: told whose each is, those that follow somebody's look only", h => {
             Headless.Set(Actor(h, look: false, named: false), "Own", Own(h, 10, inSlot[10]));
-            Headless.Set(h.Get("copyForTests")!, "testCopy", Own(h, 11, In(11, 211, "Testa Copy")));
+            Headless.Set(h.Get("copyForTests")!, "character", Own(h, 11, In(11, 211, "Testa Copy")));
             var pair = Headless.Someone("Altera Quinta", 4, new(100, 5, 80));
             ((GameObject*)pair.Address)->ObjectIndex = 4;
             ((GameObject*)pair.Address)->EntityId = 0x1004;

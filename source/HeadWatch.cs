@@ -15,7 +15,7 @@ internal sealed class HeadWatch(Scene scene, Crouching crouching, WatchPeople pe
     internal sealed record Oral(IReadOnlyDictionary<(nint From, nint On), OralRun> Runs, Func<nint, float?> Metres, Func<nint, float?> MetresRaw,
         Func<nint, (Vector3 Local, Vector3 Raw)?> Lips, Func<nint, (float Open, float Wants, float In)?> Mouth);
 
-    private sealed class HeadTrack {
+    private sealed class Track {
         public Vector3 Last, Move;        // (the head, world: as left last frame, and its move then)
         public Vector3 Head;              // (this frame's so far, model space)
         public Vector3 EndModel;          // (as left last frame, model space - the start the same: the game didn't pose it again)
@@ -29,31 +29,31 @@ internal sealed class HeadWatch(Scene scene, Crouching crouching, WatchPeople pe
         public DateTime SaidAt;
     }
 
-    private readonly Dictionary<nint, HeadTrack> headTracks = ByAddress.Map<HeadTrack>();
-    private readonly List<nint> headWatched = new();
-    private DateTime headTracksSummedAt = DateTime.UtcNow;
+    private readonly Dictionary<nint, Track> tracks = ByAddress.Map<Track>();
+    private readonly List<nint> watched = new();
+    private DateTime summedAt = DateTime.UtcNow;
     // (a buzz: this many reversals running, each move over this (m); a jump: a frame's move this far off the one before
     // (m) - more at a low frame rate: this many m/s² of a change)
-    private const int HeadBuzzRun = 3;
-    private const float HeadBuzzMove = 0.0005f, HeadJump = 0.012f, HeadJumpAccel = 40f;
+    private const int BuzzRun = 3;
+    private const float BuzzMove = 0.0005f, Jump = 0.012f, JumpAccel = 40f;
 
     /// <summary>(Debug logging on) the watched heads after a part of the bone update: written down - "=" where it didn't move.</summary>
-    internal unsafe void HeadTrace(string stage) {
+    internal unsafe void Trace(string stage) {
         if(!LoggingOn) return;
         if(stage == "start") {
-            headWatched.Clear();
+            watched.Clear();
             foreach(var (key, run) in oral.Runs)
-                if((run.Weight > 0f || run.Frame >= renderFrame - 2) && !headWatched.Contains(key.On)) headWatched.Add(key.On);
+                if((run.Weight > 0f || run.Frame >= renderFrame - 2) && !watched.Contains(key.On)) watched.Add(key.On);
         }
-        if(headWatched.Count == 0) return;
-        foreach(var actor in headWatched) {
+        if(watched.Count == 0) return;
+        foreach(var actor in watched) {
             try {
                 if(!Presence.Has(actor)) continue;
-                var pose = Pose(actor, out _);
+                var pose = Pose(actor, out _, reader: "HeadTrace");
                 if(pose == null) continue;
                 var body = HandBody(actor);
                 if(!Read(pose, BoneIndex(body, pose, "j_kao"), out var head, out _)) continue;
-                if(!headTracks.TryGetValue(actor, out var track)) headTracks[actor] = track = new HeadTrack();
+                if(!tracks.TryGetValue(actor, out var track)) tracks[actor] = track = new Track();
                 if(stage == "start") {
                     track.Line.Clear();
                     track.Line.Append("start ").Append(Mm(head));
@@ -68,14 +68,14 @@ internal sealed class HeadWatch(Scene scene, Crouching crouching, WatchPeople pe
     }
 
     /// <summary>(Debug logging on) end of the bone update: each watched head's move this frame - a buzz or a jump logged.</summary>
-    internal void HeadWatchEnd() {
-        if(!LoggingOn) { headTracks.Clear(); headWatched.Clear(); return; }
+    internal void End() {
+        if(!LoggingOn) { tracks.Clear(); watched.Clear(); return; }
         var (frozen, frozenAfter) = FrozenStarts;
         var now = clock.Elapsed.TotalSeconds;
-        foreach(var actor in headWatched) {
+        foreach(var actor in watched) {
             try {
-                if(!headTracks.TryGetValue(actor, out var track) || track.Line.Length == 0) continue;
-                if(!Presence.Has(actor) || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) { track.Line.Clear(); continue; }
+                if(!tracks.TryGetValue(actor, out var track) || track.Line.Length == 0) continue;
+                if(!Presence.Has(actor) || !Root(actor, out var rootAt, out var rootTurn, out var rootScale, reader: "HeadWatchEnd")) { track.Line.Clear(); continue; }
                 // (not watched last frame: from nothing again - not a jump from where it was a while ago)
                 if(track.Seen != renderFrame - 1) { track.Known = false; track.HasMove = false; track.Streak = 0; track.Move = Vector3.Zero; track.Recent.Clear(); }
                 track.Seen = renderFrame;
@@ -86,14 +86,14 @@ internal sealed class HeadWatch(Scene scene, Crouching crouching, WatchPeople pe
                 string? what = null;
                 if(track.Known) {
                     var move = world - track.Last;
-                    if(move.Length() > HeadBuzzMove && track.Move.Length() > HeadBuzzMove && Vector3.Dot(move, track.Move) < 0) {
-                        if(++track.Streak == HeadBuzzRun) {
+                    if(move.Length() > BuzzMove && track.Move.Length() > BuzzMove && Vector3.Dot(move, track.Move) < 0) {
+                        if(++track.Streak == BuzzRun) {
                             track.Buzzes++;
-                            what = FormattableString.Invariant($"buzz: back and forth {HeadBuzzRun + 1} frames running, {move.Length() * 1000f:0.0} mm this frame");
+                            what = FormattableString.Invariant($"buzz: back and forth {BuzzRun + 1} frames running, {move.Length() * 1000f:0.0} mm this frame");
                         }
                     } else track.Streak = 0;
                     var change = (move - track.Move).Length();
-                    if(track.HasMove && change > MathF.Max(HeadJump, HeadJumpAccel * dt * dt)) {
+                    if(track.HasMove && change > MathF.Max(Jump, JumpAccel * dt * dt)) {
                         track.Jumps++;
                         track.Worst = MathF.Max(track.Worst, change);
                         what ??= FormattableString.Invariant($"jump: {move.Length() * 1000f:0.0} mm this frame, {track.Move.Length() * 1000f:0.0} the one before");
@@ -104,11 +104,11 @@ internal sealed class HeadWatch(Scene scene, Crouching crouching, WatchPeople pe
                 track.Last = world;
                 track.Known = true;
                 track.EndModel = track.Head;
-                var line = FormattableString.Invariant($"frame {renderFrame} dt {dt * 1000f:0.0} ms, root {Mm(rootAt)}; {HeadOralState(actor, rootAt)}; frozen starts {frozen} ({frozenAfter} after others) || {track.Line}");
+                var line = FormattableString.Invariant($"frame {renderFrame} dt {dt * 1000f:0.0} ms, root {Mm(rootAt)}; {OralState(actor, rootAt)}; frozen starts {frozen} ({frozenAfter} after others) || {track.Line}");
                 track.Line.Clear();
                 if(what != null && (DateTime.UtcNow - track.SaidAt).TotalSeconds >= 1) {
                     track.SaidAt = DateTime.UtcNow;
-                    Log.Warning($"[head] {new OurText(what)} - {people.Who(actor)}, posed by: {HeadPosedBy(actor)}");
+                    Log.Warning($"[head] {new OurText(what)} - {people.Who(actor)}, posed by: {PosedBy(actor)}");
                     foreach(var before in track.Recent) Log.Warning($"[head]   {before}");
                     track.Recent.Clear();
                     Log.Warning($"[head] > {line}");
@@ -122,19 +122,19 @@ internal sealed class HeadWatch(Scene scene, Crouching crouching, WatchPeople pe
                 }
             } catch(Exception ex) { Log.Warning($"[head] {ex}"); }
         }
-        if((DateTime.UtcNow - headTracksSummedAt).TotalSeconds < 3) return;
-        headTracksSummedAt = DateTime.UtcNow;
-        foreach(var actor in new List<nint>(headTracks.Keys)) {
-            var track = headTracks[actor];
+        if((DateTime.UtcNow - summedAt).TotalSeconds < 3) return;
+        summedAt = DateTime.UtcNow;
+        foreach(var actor in new List<nint>(tracks.Keys)) {
+            var track = tracks[actor];
             if(track.Buzzes + track.Jumps > 0)
                 Log.Warning($"[head] the last 3 s on {people.Who(actor)}: {track.Buzzes} buzzes, {track.Jumps} jumps (the worst {track.Worst * 1000f:0.0} mm off) in {track.Frames} frames");
             track.Frames = track.Buzzes = track.Jumps = 0;
             track.Worst = 0f;
-            if(!headWatched.Contains(actor)) headTracks.Remove(actor);
+            if(!watched.Contains(actor)) tracks.Remove(actor);
         }
     }
 
-    private string HeadOralState(nint actor, Vector3 rootAt) {
+    private string OralState(nint actor, Vector3 rootAt) {
         var said = new StringBuilder();
         foreach(var (key, run) in oral.Runs) {
             if(key.On != actor) continue;
@@ -158,7 +158,7 @@ internal sealed class HeadWatch(Scene scene, Crouching crouching, WatchPeople pe
         return said.ToString();
     }
 
-    private string HeadPosedBy(nint actor) {
+    private string PosedBy(nint actor) {
         var dps = 0;
         foreach(var d in scene.Dps) if(d.From == actor || d.On == actor) dps++;
         return ((scene.Posed.Has(actor) ? "hands " : "") + (poses.Kiss.ContainsKey(actor) ? "kissing " : "") + (scene.Stances.Has(actor) ? "legs-stance " : "") +

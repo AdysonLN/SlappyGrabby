@@ -10,7 +10,7 @@ namespace GrabbySlappy;
 // the most listed (skeleton_bones.txt in the plugin's folder, the top few in chat). For a stand-in that can carry far
 // more pieces than the leash's sixteen: its skeleton borrowed, not its look.
 internal static class SkeletonFinder {
-    internal static void SkeletonFinderCommand() {
+    internal static void Command() {
         Say("[Slappy & Grabby] counting every monster skeleton's bones - a moment...");
         Background.Run("skeletons counted", stopping => {
             try {
@@ -41,7 +41,7 @@ internal static class SkeletonFinder {
     }
 
     /// <summary>The bone names in a skeleton file: the j_ / n_ names as the tagfile stores them (a length, then the name).</summary>
-    internal static List<string> BoneNamesIn(byte[] data) {
+    private static List<string> BoneNamesIn(byte[] data) {
         var names = new List<string>();
         var seen = new HashSet<string>();
         for(var i = 0; i + 3 < data.Length; i++) {

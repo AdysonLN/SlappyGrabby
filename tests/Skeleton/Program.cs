@@ -282,14 +282,14 @@ internal static unsafe partial class Program {
             using var writer = new FullAt(part);
             var recorder = h.Get("faceRecorder")!;
             var type = recorder.GetType();
-            Headless.Set(recorder, "faceRecord", writer);
-            Headless.Set(recorder, "faceRecordAt", -1d);
+            Headless.Set(recorder, "writer", writer);
+            Headless.Set(recorder, "lastFrameAt", -1d);
             var said = new List<string>();
             Headless.Answer("IChatGui.Print", args => { said.Add(args[0]!.ToString()!); return null; });
-            try { type.GetMethod("FaceRecordFrame", Headless.Any)!.Invoke(recorder, null); }
+            try { type.GetMethod("Frame", Headless.Any)!.Invoke(recorder, null); }
             finally { StandIn.Answers.TryRemove("IChatGui.Print", out _); }
-            var frames = Headless.Field(type, "faceRecordFrames")!.GetValue(recorder);
-            return (Headless.Field(type, "faceRecord")!.GetValue(recorder) == null && frames is 0L && said.Count == 1 && said[0].Contains("writing failed - disk full"),
+            var frames = Headless.Field(type, "frames")!.GetValue(recorder);
+            return (Headless.Field(type, "writer")!.GetValue(recorder) == null && frames is 0L && said.Count == 1 && said[0].Contains("writing failed - disk full"),
                 $"{frames} frames, {string.Join(" / ", said)}");
         });
         Case("pose record: the hand taken after the command but before the first frame is in both halves", () => {
@@ -764,7 +764,7 @@ internal static unsafe partial class Program {
             StartOf(body, 0, ours);
             StartOf(body, 0, ours);
             StartOf(body, 0, drawn);
-            Of("HeadWatch").GetMethod("HeadWatchEnd", Headless.Any)!.Invoke(h.Get("headWatch"), null);
+            Of("HeadWatch").GetMethod("End", Headless.Any)!.Invoke(h.Get("headWatch"), null);
             var before = Counts();
             Of("JitterWatch").GetMethod("WatchFingers", Headless.Any)!.Invoke(h.Get("jitterWatch"), null);
             return (before == (2, 1) && Counts() == (0, 0), $"{before} -> {Counts()}");

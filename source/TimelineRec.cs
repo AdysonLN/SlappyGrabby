@@ -80,7 +80,7 @@ public sealed partial class Plugin {
 
     /// <summary>The copy made (in front of you, facing you) - doing what you're doing.</summary>
     internal void TimelineSpawnPartner() {
-        copyForTests.SpawnTestClone(standingInFront: true);
+        copyForTests.Spawn(standingInFront: true);
         timelineCopyMineAt = clock.Elapsed.TotalSeconds + 0.6;   // (once it's drawn: your animation on it)
     }
 
@@ -451,7 +451,7 @@ public sealed partial class Plugin {
             ImGui.SameLine();
             if(ImGui.Button("Stop it")) plugin.TimelinePartnerPlay(0);
             ImGui.SameLine();
-            if(ImGui.Button("Remove")) plugin.copyForTests.RemoveTestClone();
+            if(ImGui.Button("Remove")) plugin.copyForTests.Stop();
             ImGui.SetNextItemWidth(220);
             ImGui.InputTextWithHint("##emotefind", "Its animation: find an emote...", ref emoteFind, 48);
             if(emoteFind.Length > 0) {

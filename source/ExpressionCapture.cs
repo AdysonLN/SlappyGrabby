@@ -4,7 +4,6 @@ using System.IO;
 using System.Numerics;
 using System.Text;
 using Dalamud.Game.ClientState.Objects.Types;
-using FFXIVClientStructs.Havok.Animation.Rig;
 
 namespace GrabbySlappy;
 
@@ -13,18 +12,18 @@ namespace GrabbySlappy;
 // size). Taken in the bone update, so it's the face as it's drawn; written to expressions/<name>.json in the plugin's
 // folder. Customize+ off for it: its sizes and moves would be taken as part of the expression.
 internal sealed class ExpressionCapture(Func<IGameObject?> selfActor, Func<nint, bool> facePosed) {
-    private volatile string? expressionCaptureAsk;
-    private string ExpressionFolder => Path.Combine(Interface.GetPluginConfigDirectory(), "expressions");
+    private volatile string? pending;
+    private string Folder => Path.Combine(Interface.GetPluginConfigDirectory(), "expressions");
 
-    internal void Ask(string name) => expressionCaptureAsk = string.IsNullOrWhiteSpace(name) ? "expression" : name.Trim();
+    internal void Ask(string name) => pending = string.IsNullOrWhiteSpace(name) ? "expression" : name.Trim();
 
     /// <summary>From the bone update: a capture asked for - taken now.</summary>
-    internal unsafe void ExpressionCaptureNow() {
-        if(expressionCaptureAsk is not { } name) return;
-        expressionCaptureAsk = null;
+    internal unsafe void Capture() {
+        if(pending is not { } name) return;
+        pending = null;
         if(selfActor() is not { } self) { Say("[Slappy & Grabby] capture: no character."); return; }
         if(facePosed(self.Address)) { Say("[Slappy & Grabby] capture: a DPS face is on you right now - stop the DPS first."); return; }
-        var pose = FacePose(self.Address);
+        var pose = FacePose(self.Address, reader: "ExpressionCaptureNow");
         if(pose == null || pose->Skeleton == null) { Say("[Slappy & Grabby] capture: no face found."); return; }
         var count = Math.Min(Math.Min(pose->Skeleton->Bones.Length, pose->ModelPose.Length), pose->Skeleton->ReferencePose.Length);
         if(count <= 0 || count > 1024) return;
@@ -54,10 +53,10 @@ internal sealed class ExpressionCapture(Func<IGameObject?> selfActor, Func<nint,
         }
         sb.Append("\n]}\n");
         try {
-            Directory.CreateDirectory(ExpressionFolder);
+            Directory.CreateDirectory(Folder);
             var safe = string.Concat(name.Split(Path.GetInvalidFileNameChars())).Trim();
             if(safe.Length == 0) safe = "expression";
-            var path = Path.Combine(ExpressionFolder, safe + ".json");
+            var path = Path.Combine(Folder, safe + ".json");
             File.WriteAllText(path, sb.ToString());
             Say($"[Slappy & Grabby] expression \"{safe}\" captured: {written} face bones.");
         } catch(Exception ex) { Say($"[Slappy & Grabby] capture failed: {ex.Message}"); }

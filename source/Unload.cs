@@ -43,7 +43,7 @@ public sealed partial class Plugin {
         new("holes seen through", HoleSeeThroughOff, Unloaded),
         new("slaps waiting", SlapsForget, Unloaded),
         new("line up", lineUps.Over, Unloaded),
-        new("face record", faceRecorder.CloseFaceRecord, Unloaded),
+        new("face record", faceRecorder.Stop, Unloaded),
         new("face capture", () => faceCapture?.Dispose(), Unloaded),
         new("objects at once", ownObjects.AllGo, Unloaded),   // (our objects go at once, not queued for a bone update that won't come)
         new("loose models", () => propModels.End(phoneLight.Lit, phoneLight.Off), Unloaded),   // (while the game's thread still runs ours. The phone's light too)
@@ -152,7 +152,7 @@ public sealed partial class Plugin {
         // (nothing looks after them while it's off: the game may take them, and what's then in their slots isn't ours)
         new("actors", ActorsRemoveAll, Unloaded, TurnedOff, LoggedOut),   // (their collections, Customize+ profiles and Glamourer state with them)
         new("leash objects", RemoveAllLeashActors, Unloaded, TurnedOff, LoggedOut),
-        new("test copy", copyForTests.RemoveTestClone, TurnedOff, LoggedOut),   // (unloading: gone with the other copies)
+        new("test copy", copyForTests.Stop, TurnedOff, LoggedOut),   // (unloading: gone with the other copies)
         new("loose bodies", LooseModels.LooseBodiesGone, Unloaded),
         new("objects still waiting", ownObjects.DeleteQueuedObjects, Unloaded),   // (the bone update's off: they go at once)
         new("capture", CaptureStop, Unloaded),

@@ -25,7 +25,7 @@ public sealed partial class Plugin {
     private bool HandsRunning => renderOrder.Hooked && frameLists?.Bones.Rests(HandsStep) == false;
 
     // (the parts of the kiss, until it has the watch of its own)
-    private void HeadTrace(string stage) => headWatch.HeadTrace(stage);
+    private void HeadTrace(string stage) => headWatch.Trace(stage);
     /// <summary>(The bone update) the one clean-up there is: each of the liquids lets go of its own.</summary>
     /// <param name="who">Whose. 0: everybody's.</param>
     private void CleanFluids(nint who, CleanOf of) {
@@ -67,24 +67,24 @@ public sealed partial class Plugin {
                 new FrameSteps.Step("tidy skins", TidySkins)),
             // (the bone update, before the game's own part. "trace: ..." only do something while one's written to the log)
             Bones: List(CrashNote.Phase.Bones, true,
-                new("emote record", emoteRecorder.EmoteRecordFrame),
+                new("emote record", emoteRecorder.Frame),
                 new("timeline record", TimelineRecordFrame),
-                new("face record", faceRecorder.FaceRecordFrame),
+                new("face record", faceRecorder.Frame),
                 new("weapons", WeaponsNote),                 // (first: how each sits where the game's put it)
-                new("trace: start", () => { jitterWatch.LegTrace("start"); headWatch.HeadTrace("start"); }),
+                new("trace: start", () => { jitterWatch.LegTrace("start"); headWatch.Trace("start"); }),
                 new("hair start", HairStart),                // (first: the hair as the game left it)
-                new("test copy", copyForTests.LayTestClone),
+                new("test copy", copyForTests.Lay),
                 new("actors", LayActors),
-                new("trace: lay", () => headWatch.HeadTrace("lay")),
+                new("trace: lay", () => headWatch.Trace("lay")),
                 new("balloon", ApplyBalloons),               // (first: everything after poses the body where it's drawn)
                 new("lineup: bodies", () => { lineUps.Render(); sceneAligns.Render(); IpcAlignRender(); }),
                 new("dangle: penis", () => ApplyDangle(true)),
                 new("physics", StepAndApply),
-                new("trace: physics", () => { jitterWatch.LegTrace("physics"); headWatch.HeadTrace("physics"); }),
+                new("trace: physics", () => { jitterWatch.LegTrace("physics"); headWatch.Trace("physics"); }),
                 new("crouch before hands", CrouchBeforeHands),
                 new("tipsy", standing.PoseBeforeHands),
                 new("passed out bodies", passedOut.Pose),
-                new("trace: crouch-first", () => headWatch.HeadTrace("crouch-first")),
+                new("trace: crouch-first", () => headWatch.Trace("crouch-first")),
                 new("free elbows", SwingFreeElbows),         // (before the hands: whatever poses an arm starts from it - FreeElbow.cs)
                 // (the test toy in your hands: placed first - the hands hold it where it is this frame)
                 new("dps prop in hand", () => { if(testToy.InHands) testToy.Apply(); }),
@@ -96,7 +96,7 @@ public sealed partial class Plugin {
                 new("hands before", () => { held.Begin(); ForgetHandsPosed(); }),   // (each frame, also while the hands themselves are left out)
                 new("pose record", () => PoseRecorder.Now?.Before()),
                 new(HandsStep, ApplyHands),
-                new("trace: hands", () => { jitterWatch.LegTrace("hands"); headWatch.HeadTrace("hands"); }),
+                new("trace: hands", () => { jitterWatch.LegTrace("hands"); headWatch.Trace("hands"); }),
                 new("leash", () => ApplyLeashes(held)),
                 new("phones", () => ApplyPhones(held)),
                 new("crowd", ApplyCrowd),
@@ -104,23 +104,23 @@ public sealed partial class Plugin {
                 new("signs", ApplySigns),                    // (after the phones: face contacts need the final head turn toward the lens)
                 new("stand-ins unheld", () => HideUnheldStandIns(held)),
                 new("fight: pose", ApplyFight),
-                new("trace: leash+fight", () => { jitterWatch.LegTrace("leash+fight"); headWatch.HeadTrace("leash+fight"); }),
+                new("trace: leash+fight", () => { jitterWatch.LegTrace("leash+fight"); headWatch.Trace("leash+fight"); }),
                 new("carry: pose", ApplyCarry),
                 new("carried weapons", HideCarriedWeapons),
-                new("trace: carry", () => { jitterWatch.LegTrace("carry"); headWatch.HeadTrace("carry"); }),
+                new("trace: carry", () => { jitterWatch.LegTrace("carry"); headWatch.Trace("carry"); }),
                 new("kiss: pose", ApplyKiss),
-                new("trace: kiss", () => { jitterWatch.LegTrace("kiss"); headWatch.HeadTrace("pet"); }),
+                new("trace: kiss", () => { jitterWatch.LegTrace("kiss"); headWatch.Trace("pet"); }),
                 new("dangle", () => ApplyDangle(false)),
                 new("limits", ApplyJointLimits),
                 new("tipsy late", standing.PoseLate),
-                new("trace: dangle+limits", () => headWatch.HeadTrace("dangle+limits")),
+                new("trace: dangle+limits", () => headWatch.Trace("dangle+limits")),
                 new("dps: pose", dpsBender.Apply),
                 new("dps prop", testToy.Apply),
                 new("remote toys: pose", () => toysOnBodies.PoseToys(ToysBuzzing, wandOn, clock.Elapsed.TotalSeconds)),
                 new("toybox: pose", ApplyToybox),
                 new("rp props: pose", propsFrame.Pose),
                 new("free elbows seen", SeeFreeElbows),
-                new("trace: dps", () => headWatch.HeadTrace("dps")),
+                new("trace: dps", () => headWatch.Trace("dps")),
                 new("belly", ApplyBellyFill),
                 new("jiggle", () => {
                     // (the test prop and the toybox have strokes of their own, even outside a DPS)
@@ -130,24 +130,24 @@ public sealed partial class Plugin {
                 }),
                 new("remote clamps", () => toysOnBodies.PoseClamps(ToysBuzzing, clock.Elapsed.TotalSeconds)),
                 new("pat kicks", ApplyPatKicks),
-                new("trace: jiggle", () => headWatch.HeadTrace("jiggle")),
+                new("trace: jiggle", () => headWatch.Trace("jiggle")),
                 // Finish this frame's body motion and shaft lift before sampling any
                 // attachments. Both hands see the same final pose, including pulses.
                 new("climax pose", () => { ApplyReceiverClimax(); LiftHeldShafts(); PoseClimaxShafts(); }),
                 new("finger follow", ApplyFingerFollow),
                 new("stroke grips", FollowStrokeGrips),
                 new("leash: tied", TieLeashes),              // (last: the hands and collars as they've ended up)
-                new("trace: finger-follow", () => headWatch.HeadTrace("finger-follow")),
-                new("expression capture", expressionCapture.ExpressionCaptureNow),   // (dev: your face as posed, taken before ours goes on it)
+                new("trace: finger-follow", () => headWatch.Trace("finger-follow")),
+                new("expression capture", expressionCapture.Capture),   // (dev: your face as posed, taken before ours goes on it)
                 new("face capture", FaceCaptureFrame),       // (dev: /slappy face capture - the game's expressions, one after another, named)
                 new("faces", ApplyFaceMoods),
                 new("hair", HairEnd),                        // (the heads as posed: their hair hung from them)
-                new("trace: faces", () => headWatch.HeadTrace("faces")),
+                new("trace: faces", () => headWatch.Trace("faces")),
                 new("mouth", openMouths.Apply),
                 new("throats", propFaces.Throats),
                 new("holes", openHoles.Apply),
                 new("clits", openHoles.ApplyClits),
-                new("trace: mouth", () => headWatch.HeadTrace("mouth")),
+                new("trace: mouth", () => headWatch.Trace("mouth")),
                 new("drip test", ApplyDripTest),
                 new("fluids", ApplyFluidTest),
                 new("climax: shots", ApplyClimax),
@@ -160,14 +160,14 @@ public sealed partial class Plugin {
                 new("cum eyes", ApplyCumEyes),
                 new("climax capture", CaptureFrame),
                 new("sound demo: frame", SoundThrobs),
-                new("trace: climax", () => headWatch.HeadTrace("climax")),
+                new("trace: climax", () => headWatch.Trace("climax")),
                 new("gpose export", GposeExportFrame),
-                new("snap watch", snapWatch.WatchSnaps),
+                new("snap watch", snapWatch.Check),
                 new("trace: legs", () => jitterWatch.LegTrace("dps")),
                 new("held facing", heldPlayers.HoldHeldFacing),
-                new("trace: facing", () => headWatch.HeadTrace("facing")),
+                new("trace: facing", () => headWatch.Trace("facing")),
                 new("weapons follow", WeaponsFollow),        // (last: the hands, the back, the hips as they've ended up)
-                new("head watch", headWatch.HeadWatchEnd),   // (debug logging on: the head shaking while sucking - HeadWatch.cs)
+                new("head watch", headWatch.End),   // (debug logging on: the head shaking while sucking - HeadWatch.cs)
                 new("finger watch", jitterWatch.WatchFingers),
                 new("loose models unposed", looseModels.LooseUnposed),   // (what nobody's put anywhere this frame: not seen - LooseModels.cs)
                 new("first person head", povHead.Apply),      // (a test: your head shrunk in first person - last, after everything that poses it)
@@ -274,7 +274,7 @@ public sealed partial class Plugin {
                 new("render order", () => renderOrder.KeepRenderOrder(clock.Elapsed.TotalSeconds)),
                 new("soft spacing profile", SoftProfileUpdate),
                 new("held faces", () => heldFaces.Apply(phoneUp || faceCaptureWindow.IsOpen)),               // (the face poses held - yours and pairs')
-                new("test copy kept", copyForTests.UpdateTestClone),
+                new("test copy kept", copyForTests.Update),
                 new("actors kept", UpdateActors),
                 new("phone crowd", FindCrowd),
                 new("scene align", () => sceneAligns.Update(TimingIsTheirs)),        // (the actors of your own - Actors.cs)

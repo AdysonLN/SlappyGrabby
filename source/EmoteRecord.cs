@@ -5,7 +5,6 @@ using System.Linq;
 using System.Numerics;
 using System.Text.Json;
 using Dalamud.Game.ClientState.Objects.Types;
-using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 
 namespace GrabbySlappy;
 
@@ -28,39 +27,39 @@ internal sealed class EmoteRecorder(Scene scene, Crouching crouching, Func<IGame
         public long SplitSamples;
     }
 
-    private bool emoteRecording;
-    private Dictionary<string, EmoteRange> emoteRanges = new();
-    private long emoteFrames, emoteSkipped;
-    private double emoteSavedAt;
-    private nint emoteNamesOf;
-    private string[] emoteNames = Array.Empty<string>();
+    private bool recording;
+    private Dictionary<string, EmoteRange> ranges = new();
+    private long frames, skipped;
+    private double savedAt;
+    private nint namesOf;
+    private string[] boneNames = Array.Empty<string>();
 
-    private string EmoteRecordFile => Path.Combine(Interface.GetPluginConfigDirectory(), "emote_limits.json");
+    private string FilePath => Path.Combine(Interface.GetPluginConfigDirectory(), "emote_limits.json");
 
-    internal void EmoteRecordCommand() {
-        if(!emoteRecording) {
-            emoteRanges = LoadEmoteRanges();
-            emoteFrames = emoteSkipped = 0;
-            emoteRecording = true;
-            emoteSavedAt = clock.Elapsed.TotalSeconds;
-            Say($"[Slappy & Grabby] emote record on: play emotes, dances, combat, sitting... every bone's furthest turn is noted ({emoteRanges.Count} bones known from before). /slappy emote record again: stop and save.");
+    internal void Toggle() {
+        if(!recording) {
+            ranges = LoadRanges();
+            frames = skipped = 0;
+            recording = true;
+            savedAt = clock.Elapsed.TotalSeconds;
+            Say($"[Slappy & Grabby] emote record on: play emotes, dances, combat, sitting... every bone's furthest turn is noted ({ranges.Count} bones known from before). /slappy emote record again: stop and save.");
             return;
         }
-        emoteRecording = false;
-        var saved = SaveEmoteRanges();
-        Say(saved ? $"[Slappy & Grabby] emote record off: {emoteRanges.Count} bones, {emoteFrames} frames noted ({emoteSkipped} skipped while posed) - saved to emote_limits.json in the plugin's folder."
+        recording = false;
+        var saved = SaveRanges();
+        Say(saved ? $"[Slappy & Grabby] emote record off: {ranges.Count} bones, {frames} frames noted ({skipped} skipped while posed) - saved to emote_limits.json in the plugin's folder."
                   : "[Slappy & Grabby] emote record off - saving failed (see /xllog).");
     }
 
     /// <summary>The bone update, first thing (before anything of ours poses you): your bones as the game animated them.</summary>
-    internal unsafe void EmoteRecordFrame() {
-        if(!emoteRecording || selfActor() is not { } me) return;
+    internal unsafe void Frame() {
+        if(!recording || selfActor() is not { } me) return;
         var actor = me.Address;
         // (anything of ours posing you now: not the game's animation - skipped)
         if(handsOrKiss(actor) || scene.Stances.Has(actor) ||
            scene.Carries.Has(actor) || scene.Dps.Has(actor) ||
-           dangling() || crouching.Level(actor) > 0.001f) { emoteSkipped++; return; }
-        var pose = Pose(actor, out _);
+           dangling() || crouching.Level(actor) > 0.001f) { skipped++; return; }
+        var pose = Pose(actor, out _, reader: "EmoteRecordFrame");
         if(pose == null || pose->ModelInSync == 0 || pose->Skeleton == null) return;
         var count = Math.Min(Math.Min(pose->Skeleton->Bones.Length, pose->ModelPose.Length), pose->Skeleton->ReferencePose.Length);
         if(count <= 0 || count > 4096) return;
@@ -68,12 +67,12 @@ internal sealed class EmoteRecorder(Scene scene, Crouching crouching, Func<IGame
         var other = BodyFor(actor);
         var parents = pose->Skeleton->ParentIndices;
         // (the bones' names: read once a skeleton)
-        if(emoteNamesOf != (nint)pose->Skeleton || emoteNames.Length != count) {
-            emoteNamesOf = (nint)pose->Skeleton;
-            emoteNames = new string[count];
-            for(var i = 0; i < count; i++) emoteNames[i] = pose->Skeleton->Bones[i].Name.String ?? string.Empty;
+        if(namesOf != (nint)pose->Skeleton || boneNames.Length != count) {
+            namesOf = (nint)pose->Skeleton;
+            boneNames = new string[count];
+            for(var i = 0; i < count; i++) boneNames[i] = pose->Skeleton->Bones[i].Name.String ?? string.Empty;
         }
-        var names = emoteNames;
+        var names = boneNames;
         for(var i = 0; i < count; i++) {
             int parent = parents[i];
             if(parent < 0 || parent >= count) continue;
@@ -94,7 +93,7 @@ internal sealed class EmoteRecorder(Scene scene, Crouching crouching, Func<IGame
             if(!float.IsFinite(vec.X + vec.Y + vec.Z)) continue;
             var name = names[i];
             if(name.Length == 0) continue;
-            if(!emoteRanges.TryGetValue(name, out var range)) emoteRanges[name] = range = new EmoteRange();
+            if(!ranges.TryGetValue(name, out var range)) ranges[name] = range = new EmoteRange();
             for(var k = 0; k < 3; k++) {
                 var v = k == 0 ? vec.X : k == 1 ? vec.Y : vec.Z;
                 if(v < range.Min[k]) range.Min[k] = v;
@@ -124,18 +123,18 @@ internal sealed class EmoteRecorder(Scene scene, Crouching crouching, Func<IGame
                 }
             }
         }
-        emoteFrames++;
+        frames++;
         // (saved now and then as well - a crash doesn't lose it all)
         var now = clock.Elapsed.TotalSeconds;
-        if(now - emoteSavedAt > 30) { emoteSavedAt = now; SaveEmoteRanges(); }
+        if(now - savedAt > 30) { savedAt = now; SaveRanges(); }
     }
 
-    private Dictionary<string, EmoteRange> LoadEmoteRanges() {
-        var ranges = new Dictionary<string, EmoteRange>();
+    private Dictionary<string, EmoteRange> LoadRanges() {
+        var loaded = new Dictionary<string, EmoteRange>();
         try {
-            if(!File.Exists(EmoteRecordFile)) return ranges;
-            using var doc = JsonDocument.Parse(File.ReadAllText(EmoteRecordFile));
-            if(!doc.RootElement.TryGetProperty("bones", out var bones) || bones.ValueKind != JsonValueKind.Object) return ranges;
+            if(!File.Exists(FilePath)) return loaded;
+            using var doc = JsonDocument.Parse(File.ReadAllText(FilePath));
+            if(!doc.RootElement.TryGetProperty("bones", out var bones) || bones.ValueKind != JsonValueKind.Object) return loaded;
             foreach(var b in bones.EnumerateObject()) {
                 var e = new EmoteRange();
                 var x = b.Value;
@@ -148,16 +147,16 @@ internal sealed class EmoteRecorder(Scene scene, Crouching crouching, Func<IGame
                     for(var k = 0; k < 2; k++) { e.BendMin[k] = bmin[k].GetSingle(); e.BendMax[k] = bmax[k].GetSingle(); }
                 if(x.TryGetProperty("bend_most", out var bm)) e.BendMost = bm.GetSingle();
                 if(x.TryGetProperty("split_samples", out var ss)) e.SplitSamples = ss.GetInt64();
-                ranges[b.Name] = e;
+                loaded[b.Name] = e;
             }
         } catch(Exception ex) { Log.Warning($"[emote record] couldn't read the saved ranges ({ex}) - starting fresh"); }
-        return ranges;
+        return loaded;
     }
 
-    private bool SaveEmoteRanges() {
+    private bool SaveRanges() {
         try {
             var bones = new SortedDictionary<string, object>(StringComparer.Ordinal);
-            foreach(var (name, r) in emoteRanges) {
+            foreach(var (name, r) in ranges) {
                 if(r.Samples == 0) continue;
                 bones[name] = r.SplitSamples > 0
                     ? new { min = r.Min.Select(v => MathF.Round(v, 1)).ToArray(), max = r.Max.Select(v => MathF.Round(v, 1)).ToArray(), most = MathF.Round(r.Most, 1), samples = r.Samples,
@@ -166,7 +165,7 @@ internal sealed class EmoteRecorder(Scene scene, Crouching crouching, Func<IGame
                     : (object)new { min = r.Min.Select(v => MathF.Round(v, 1)).ToArray(), max = r.Max.Select(v => MathF.Round(v, 1)).ToArray(), most = MathF.Round(r.Most, 1), samples = r.Samples };
             }
             var json = JsonSerializer.Serialize(new { note = "degrees off each bone's rest turn against its parent, about its own rest X / Y / Z (min, max) and in all (most); split: the twist round X (min, max) and the bend left over about Y / Z (bend_min, bend_max, bend_most)", bones }, new JsonSerializerOptions { WriteIndented = true });
-            File.WriteAllText(EmoteRecordFile, json);
+            File.WriteAllText(FilePath, json);
             return true;
         } catch(Exception ex) { Log.Warning($"[emote record] saving failed ({ex})"); return false; }
     }

@@ -253,11 +253,11 @@ internal sealed class Headless {
     public nint TestCopy {
         get {
             var owner = Its("copyForTests");
-            return Field(owner.GetType(), "testCopy") is { } its ? (nint)Field(its.FieldType, "Address")!.GetValue(its.GetValue(owner))! : (nint)Get("testClone")!;
+            return Field(owner.GetType(), owner == Plugin ? "testCopy" : "character") is { } its ? (nint)Field(its.FieldType, "Address")!.GetValue(its.GetValue(owner))! : (nint)Get("testClone")!;
         }
         set {
             var owner = Its("copyForTests");
-            if(Field(owner.GetType(), "testCopy") is { } its) its.SetValue(owner, Own(0, value)); else this["testClone"] = value;
+            if(Field(owner.GetType(), owner == Plugin ? "testCopy" : "character") is { } its) its.SetValue(owner, Own(0, value)); else this["testClone"] = value;
         }
     }
 

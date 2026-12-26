@@ -202,15 +202,15 @@ internal static class Program {
             animations.GetType().GetMethod("Copy", Headless.Any)!.Invoke(animations, [actor, Me.Address]);
             var copy = h.Get("copyForTests")!;
             h.TestCopy = GoneToo;
-            Headless.Set(copy, "testCloneDrawn", true);
-            Headless.Set(copy, "TestCloneLying", 1);
+            Headless.Set(copy, "drawn", true);
+            Headless.Set(copy, "lying", 1);
             void Run(string method) => copy.GetType().GetMethod(method, Headless.Any, Type.EmptyTypes)!.Invoke(copy, null);
             h.Get("fightSparring")!.GetType().GetMethod("Start")!.Invoke(h.Get("fightSparring"), [GoneToo, true, 0.0]);
-            Run("LayTestClone");
+            Run("Lay");
             h.Call("ApplyFight");
-            Run("LockTestCloneAnim");
-            Run("FreeTestCloneAnim");
-            Run("PlaceTestClone");
+            Run("LockAnimation");
+            Run("FreeAnimation");
+            Run("Place");
             return true;
         });
 
