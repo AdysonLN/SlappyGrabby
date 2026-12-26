@@ -157,7 +157,7 @@ public sealed partial class Plugin {
         }
         // yours: once a second - at once after it's wiped (cleaned this frame, or all of it gone some other way - run out,
         // given way: what was going out is done with)
-        if(!keptSyncStale && keptSyncMine is { Pages.Length: > 0 } && Objects.LocalPlayer is { } me && keptFluid.Store.On(keptOwners.KeptOwnerOf(me.Address)) == null) {
+        if(!keptSyncStale && keptSyncMine is { Pages.Length: > 0 } && Objects.LocalPlayer is { } me && keptFluid.PiecesOn(keptOwners.KeptOwnerOf(me.Address)) == null) {
             KeptSyncWiped();
         }
         if(!keptFluid.CleanSelfWaits && (keptSyncStale || now - keptSyncMadeAt >= 1.0)) {
@@ -174,9 +174,7 @@ public sealed partial class Plugin {
                 had.Wiped = null;   // (gone on their own screen: whatever comes now came since)
                 had.WipedAt = had.StrandsTill = -1;
                 had.Seen.Clear();
-                var key = KeptGroup.On(got.Owner);
-                var group = keptFluid.Store.Find(key);
-                KeptSyncOff(had, key, group, "they cleaned themselves");
+                KeptSyncOff(got.Owner, had, "they cleaned themselves");
                 continue;
             }
             if(got.Set.Territory != keptFluid.Territory || got.Owner == 0) continue;   // (from the zone before)
@@ -284,7 +282,7 @@ public sealed partial class Plugin {
     /// <summary>(The bone update) a strand on them or by them that isn't kept yet, or only just (it may hang on there a while
     /// longer): on their screen it's only sent once it is.</summary>
     private bool KeptSyncComing(uint owner, nint actor, double now) =>
-        keptFluid.Store.On(owner)?.Strands.Exists(s => s.SyncLocalAt >= 0 && now - s.SyncLocalAt < KeptSyncStrandLate / 2) == true ||
+        keptFluid.PiecesOn(owner)?.Strands.Exists(s => s.SyncLocalAt >= 0 && now - s.SyncLocalAt < KeptSyncStrandLate / 2) == true ||
         shots.StrandComing(actor);
 
     /// <summary>(The bone update) something of the cum touched someone here: a set that comes after that may have it.</summary>
@@ -348,11 +346,9 @@ public sealed partial class Plugin {
         keptSyncEyesWas = config.CumEyeClose;
         List<(uint Owner, KeptSyncHeld H, Vector3 At, float Far)>? near = null;
         foreach(var (owner, h) in keptSyncHeld) {
-            var key = KeptGroup.On(owner);
-            var group = keptFluid.Store.Find(key);
             // (gone from under it, not with everything else (KeptSyncCleared): cleaned off - only what's come on them since)
-            if(h.On && group?.SentVersion != h.Set.Version) { h.On = false; if(h.SentCount > 0) { keptSyncTouchedAt.Remove(owner); KeptSyncWipe(h, now); } }
-            if(h.Actor != 0 && (!ObjectAlive(h.Actor) || keptOwners.KeptOwnerOf(h.Actor) != owner)) { KeptSyncMoved(h, 0); KeptSyncOff(h, key, group, "gone from here"); group = null; }
+            if(h.On && keptFluid.SentVersion(owner) != h.Set.Version) { h.On = false; if(h.SentCount > 0) { keptSyncTouchedAt.Remove(owner); KeptSyncWipe(h, now); } }
+            if(h.Actor != 0 && (!ObjectAlive(h.Actor) || keptOwners.KeptOwnerOf(h.Actor) != owner)) { KeptSyncMoved(h, 0); KeptSyncOff(owner, h, "gone from here"); }
             var listed = Array.Find(here, x => x.Owner == owner);
             var hereAt = listed.Actor;
             if(listed.Owner != 0) h.Says = listed.Says;
@@ -372,7 +368,7 @@ public sealed partial class Plugin {
             var wasHere = h.Here;
             h.Here = !gone && may && body;
             if(!h.Here || h.Cleaned) {
-                KeptSyncOff(h, key, group, h.Actor == 0 || gone ? "not a pair here now" : !may ? "cum not shown here now" : h.Cleaned ? "cleaned off" :
+                KeptSyncOff(owner, h, h.Actor == 0 || gone ? "not a pair here now" : !may ? "cum not shown here now" : h.Cleaned ? "cleaned off" :
                     !keptOwners.KeptOwnBody(h.Actor) ? "not their own body here" : DrawnLalafell(h.Actor) ? "drawn as a Lalafell here" : "their body not here");
                 if(wasHere && h.EmptyDone && h.Actor != 0) cumEyes.ClearCumEyes(h.Actor);   // (their eyes as they sent them: no more)
                 h.EmptyDone = false;
@@ -387,17 +383,17 @@ public sealed partial class Plugin {
             if(h.Set.Blobs + h.Set.Strands == 0) {
                 // (none on them now: what they sent before taken off; their eyes as theirs are; what landed here meanwhile
                 // gone after a while)
-                KeptSyncOff(h, key, group, "none on them now");
+                KeptSyncOff(owner, h, "none on them now");
                 if(!h.EmptyDone || eyesAgain || h.EyesDue) {
                     h.EyesDue = false;
                     h.EmptyDone = true;
                     cumEyes.KeptSyncEyes(h.Actor, h.EyeLeft, h.EyeRight);
-                    if(h.Says != 0) KeptSyncLocalExpire(key);   // (they send: what landed here is theirs to say)
+                    if(h.Says != 0) keptFluid.ExpireLocalBy(owner, clock.Elapsed.TotalSeconds + KeptSyncLocalLasts);   // (they send: what landed here is theirs to say)
                 } else KeptSyncEyesAged(h, now);
                 continue;
             }
             var far = Vector3.Distance(meAt, at);
-            if(far > (h.On ? KeptSyncOffBeyond : KeptSyncPutWithin)) { KeptSyncOff(h, key, group, $"further than {(h.On ? KeptSyncOffBeyond : KeptSyncPutWithin):0} m"); continue; }
+            if(far > (h.On ? KeptSyncOffBeyond : KeptSyncPutWithin)) { KeptSyncOff(owner, h, $"further than {(h.On ? KeptSyncOffBeyond : KeptSyncPutWithin):0} m"); continue; }
             if(h.On && (eyesAgain || h.EyesDue)) { h.EyesDue = false; cumEyes.KeptSyncEyes(h.Actor, h.EyeLeft, h.EyeRight); }
             else if(h.On) KeptSyncEyesAged(h, now);
             (near ??= new()).Add((owner, h, at, h.On ? far - 3f : far));   // (on already: kept a little longer than one coming)
@@ -406,22 +402,20 @@ public sealed partial class Plugin {
         near.Sort((a, b) => a.Far.CompareTo(b.Far));
         int blobs = 0, strands = 0;
         foreach(var (owner, h, at, _) in near) {
-            var key = KeptGroup.On(owner);
-            var group = keptFluid.Store.Find(key);
             // (more near you than the kept cum's own most: the further ones wait)
-            if(blobs + h.Blobs > KeptBlobsMost || strands + h.Strands > KeptStrandsMost) { KeptSyncOff(h, key, group, "more near you than kept cum's most"); continue; }
+            if(blobs + h.Blobs > KeptBlobsMost || strands + h.Strands > KeptStrandsMost) { KeptSyncOff(owner, h, "more near you than kept cum's most"); continue; }
             blobs += h.Blobs;
             strands += h.Strands;
-            if(group?.SentVersion == h.Set.Version) h.On = true;   // (on them already)
+            if(keptFluid.SentVersion(owner) == h.Set.Version) h.On = true;   // (on them already)
             // (something landed on them here just now: their newer one waits till it's settled - put on once then, not with
             // every set while it's still coming)
             else if(keptSyncLandedAt.TryGetValue(owner, out var landed) && now - landed < KeptSyncSettle && now - h.HeldAt < KeptSyncSettleMost) continue;
-            else KeptSyncOn(owner, h, key, at);
+            else KeptSyncOn(owner, h, at);
         }
     }
 
     /// <summary>(The bone update) a pair's set put on them: what this screen had on them let go of - theirs in its place.</summary>
-    private void KeptSyncOn(uint owner, KeptSyncHeld h, string key, Vector3 at) {
+    private void KeptSyncOn(uint owner, KeptSyncHeld h, Vector3 at) {
         var blobs = new List<KeptBlob>();
         var strands = new List<KeptStrand>();
         var blobKeys = new List<string>();
@@ -435,7 +429,7 @@ public sealed partial class Plugin {
         }
         // (what's on them already, written the same - most of it, as a set grows: kept as it is, on this body already - only
         // what's new put on, a few points a frame: the rest doesn't blink)
-        var before = keptFluid.Store.Find(key) is { SentVersion: not 0 } ? h.Placed : null;
+        var before = keptFluid.SentVersion(owner) is not (null or 0) ? h.Placed : null;
         var placed = new Dictionary<string, object>();
         var same = 0;
         for(var i = 0; i < blobs.Count; i++) {
@@ -451,20 +445,14 @@ public sealed partial class Plugin {
         var now = clock.Elapsed.TotalSeconds;
         var pages = Math.Max(h.Set.Pages.Length, 1);
         var slack = KeptSyncSlack(h.Set);
-        var carried = keptFluid.Store.LandedAfter(key, h.Set.CameAt - slack);
         // (lying on the floor: only near where they are - a world spot far off them is no spot of theirs)
         strands.RemoveAll(s => Array.Exists(s.P, p => p.State == 3 && Vector3.Distance(p.At, at) > 5f));
-        keptFluid.Store.TakeGroup(key);
-        var g = keptFluid.Store.GroupFor(key, owner, at);
-        g.SentVersion = h.Set.Version;
-        foreach(var b in blobs) { b.Where = at; b.Race = h.Set.Race; keptFluid.Store.AddSent(g, b); }
-        foreach(var s in strands) { s.Where = at; s.Race = h.Set.Race; keptFluid.Store.AddSent(g, s); }
+        var carried = keptFluid.PutSent(owner, at, h.Set.Version, h.Set.Race, blobs, strands, h.Set.CameAt - slack);
         var shortly = now + 2 * KeptSyncPageEvery * pages + 3;
         foreach(var p in carried) {
             var landed = p.SyncLocalAt;
             var until = landed > h.Set.CameAt ? landed + KeptSyncLocalLasts : Math.Min(landed + KeptSyncLocalLasts, shortly);
             p.ExpireAt = Math.Min(p.ExpireAt, until);
-            keptFluid.Store.Add(key, owner, at, p);
         }
         // (their eyes as they sent them - an eye shut here by what landed since: still shut)
         var (left, right) = (h.EyeLeft, h.EyeRight);
@@ -482,17 +470,13 @@ public sealed partial class Plugin {
 
     /// <summary>(The bone update) what a pair sent taken off them here - with what landed here since it went on - their eyes
     /// open again. A group of this screen's own (nothing of theirs on it) stays as it is.</summary>
-    private void KeptSyncOff(KeptSyncHeld h, string key, KeptGroup? group, string why) {
+    private void KeptSyncOff(uint owner, KeptSyncHeld h, string why) {
         h.On = false;
-        if(group is not { SentVersion: not 0 }) return;
-        keptFluid.Store.TakeGroup(key);
+        if(!keptFluid.TakeSent(owner)) return;
         h.Placed = null;
         if(h.Actor != 0) cumEyes.ClearCumEyes(h.Actor);
         Log.Event("kept sync", $"{(h.Actor != 0 && ObjectAlive(h.Actor) ? Who(h.Actor) : new Someone("a pair", "a pair"))}: theirs off them here ({new OurText(why)})");
     }
-
-    /// <summary>(The bone update) what landed on a pair here and is kept: gone after a while, unless their next set has it.</summary>
-    private void KeptSyncLocalExpire(string key) => keptFluid.Store.ExpireBy(key, clock.Elapsed.TotalSeconds + KeptSyncLocalLasts);
 
     /// <summary>(The bone update) an eye of a pair's shut here by what landed here: theirs again once that's had its time.</summary>
     private void KeptSyncEyesAged(KeptSyncHeld h, double now) {
@@ -507,7 +491,7 @@ public sealed partial class Plugin {
     private KeptSyncOut? KeptSyncWrite(double now) {
         if(Client.IsGPosing || Objects.LocalPlayer is not { } self) return null;   // (GPose: what went before it stays with your pairs)
         var me = self.Address;
-        var g = keptFluid.Store.On(keptOwners.KeptOwnerOf(me));
+        var g = keptFluid.PiecesOn(keptOwners.KeptOwnerOf(me));
         var cloud = Skin(me);
         var any = g != null && g.Blobs.Count + g.Strands.Count > 0;
         if(any) {

@@ -236,10 +236,15 @@ public sealed partial class Plugin : IDalamudPlugin {
         fluidLooks = new FluidLooks(whose);
         keptOwners = new KeptOwners(() => copyForTests!.Address);
         shotHits = new ShotHits(skinNow, () => config.MeasuredSpots, () => consents.ShotRefusals);
-        cumEyes = new CumEyes(() => config, KeptSyncTouched, KeptSyncEyeHit);
+        cumEyes = new CumEyes(() => config);
+        cumEyes.Touched += KeptSyncTouched;
+        cumEyes.EyeHit += KeptSyncEyeHit;
         var keptDrawing = new KeptDrawing(keptOwners, skinNow, new() { StandInFor = StandInFor, SkinSpotNow = shotHits.SkinSpotNow, ShotLook = () => CumShotLook, ShotUntil = () => shots!.Until });
-        keptFluid = new KeptFluid(mainConfig, keptOwners, keptDrawing, fluidLooks, new() { Settings = () => config, ShooterOf = ShotHits.ShooterOf, CleanFluids = CleanFluids, UpdateSweeping = now => sweeps!.UpdateSweeping(now),
-            Landed = KeptSyncLocal, KeptSyncCleared = KeptSyncCleared, KeptSyncWiped = KeptSyncWiped, KeptSyncFrame = KeptSyncFrame });
+        keptFluid = new KeptFluid(mainConfig, keptOwners, keptDrawing, fluidLooks, new() { Settings = () => config, ShooterOf = ShotHits.ShooterOf, CleanFluids = CleanFluids, UpdateSweeping = now => sweeps!.UpdateSweeping(now) });
+        keptFluid.Landed += KeptSyncLocal;
+        keptFluid.Clearing += KeptSyncCleared;
+        keptFluid.WipingSelf += KeptSyncWiped;
+        keptFluid.BeforeDraw += KeptSyncFrame;
         sweeps = new Sweeps(remotes, scene, (at, reach) => keptFluid.SweepFloor(at, reach) | flood!.SweepFlood(at, reach));
         puddles = new Puddles(mainConfig, remotes, keptFluid, fluidLooks, sweeps.SweptHere);
         tally = new Tally(mainConfig);

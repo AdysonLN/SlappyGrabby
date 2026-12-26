@@ -24,8 +24,8 @@ internal static class KeptSyncCases {
         const string look = "cumshot/silver|112233";
         var set = Headless.New("KeptSyncSet", ("Version", 8), ("Pages", new[] { (new[] { look }, bytes) }));
         var held = Headless.New("KeptSyncHeld", ("Set", set), ("Actor", Headless.Someone("Body", 2, default).Address));
-        h.Call("KeptSyncOn", 5u, held, "b5", Vector3.Zero);
-        var group = h.Call("keptFluid.store.On", 5u)!;
+        h.Call("KeptSyncOn", 5u, held, Vector3.Zero);
+        var group = h.Call("keptFluid.PiecesOn", 5u)!;
         var blobs = (IList)Headless.PairValue(group, "Blobs")!;
         var strands = (IList)Headless.PairValue(group, "Strands")!;
         Check("read and put on their body, the same pieces in their colour", blobs.Count == 1 && strands.Count == 1 &&

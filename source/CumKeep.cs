@@ -23,17 +23,15 @@ internal sealed class KeptFluid(Settings mainConfig, KeptOwners keptOwners, Kept
         internal required Action<nint, CleanOf> CleanFluids { get; init; }
         /// <summary>Whoever sweeps the floor now: seen to.</summary>
         internal required Action<double> UpdateSweeping { get; init; }
-        // (what goes to your pairs and comes from them - CumKeepSync.cs; ends with 6.2h, that asks here instead)
-        internal required Action<uint, KeptPiece> Landed { get; init; }
-        internal required Action<bool> KeptSyncCleared { get; init; }
-        internal required Action KeptSyncWiped { get; init; }
-        internal required Action<double> KeptSyncFrame { get; init; }
     }
+
+    internal event Action<uint, KeptPiece>? Landed;
+    internal event Action<bool>? Clearing;
+    internal event Action? WipingSelf;
+    internal event Action<double>? BeforeDraw;
 
     private readonly KeptDrawing drawing = drawing;
     private readonly KeptStore store = new();
-    /// <summary>The groups and pieces themselves, for CumKeepSync.cs alone. Gone with 6.2h.</summary>
-    internal KeptStore Store => store;
     private Settings config => needs.Settings();
     private const float KeptFloorCell = 4f;
     // (someone's not in a DPS with you: seen only if you were this close as they came; gone after five minutes - or at
@@ -97,6 +95,40 @@ internal sealed class KeptFluid(Settings mainConfig, KeptOwners keptOwners, Kept
     internal bool StillHas(string group, KeptBlob b) => store.Has(group, b);
     internal void Take(string group, KeptBlob b) => store.Take(group, b);
 
+    /// <summary>What's on one body, to read on the bone update.</summary>
+    internal KeptGroup? PiecesOn(uint owner) => store.On(owner);
+
+    internal int? SentVersion(uint owner) => store.On(owner)?.SentVersion;
+
+    /// <summary>A pair's set replaces what was there. Only what landed here since the cut-off goes back in the local order.</summary>
+    internal List<KeptPiece> PutSent(uint owner, Vector3 at, int version, ushort race, List<KeptBlob> blobs, List<KeptStrand> strands, double after) {
+        var key = KeptGroup.On(owner);
+        var local = store.LandedAfter(key, after);
+        store.TakeGroup(key);
+        var group = store.GroupFor(key, owner, at);
+        group.SentVersion = version;
+        foreach(var blob in blobs) Put(blob);
+        foreach(var strand in strands) Put(strand);
+        foreach(var piece in local) store.Add(key, owner, at, piece);
+        return local;
+
+        void Put(KeptPiece piece) {
+            piece.Where = at;
+            piece.Race = race;
+            store.AddSent(group, piece);
+        }
+    }
+
+    /// <summary>Take off a pair's set. A group made here alone stays.</summary>
+    internal bool TakeSent(uint owner) {
+        var key = KeptGroup.On(owner);
+        if(store.Find(key) is not { SentVersion: not 0 }) return false;
+        store.TakeGroup(key);
+        return true;
+    }
+
+    internal void ExpireLocalBy(uint owner, double until) => store.ExpireBy(KeptGroup.On(owner), until);
+
     /// <summary>Somebody's coming, and is with you: theirs stays as yours does.</summary>
     internal void ComesWithYou(nint shooter) => foreignShooters.Remove(shooter);
 
@@ -126,7 +158,7 @@ internal sealed class KeptFluid(Settings mainConfig, KeptOwners keptOwners, Kept
             Anchor = p.OnAnchor.Known ? p.OnAnchor : KeptAnchorOf(cloud, p.OnVertex), Own = p.OnOwn, Read = cloud.Read, Race = cloud.Race,
         };
         Keep(KeptGroup.On(owner), owner, p.At, b);
-        needs.Landed(owner, b);   // (on a pair who sends what's on them: theirs to say - CumKeepSync.cs)
+        Landed?.Invoke(owner, b);   // (on a pair who sends what's on them: theirs to say - CumKeepSync.cs)
         return true;
     }
 
@@ -171,7 +203,7 @@ internal sealed class KeptFluid(Settings mainConfig, KeptOwners keptOwners, Kept
             k.Drawn[i] = (p.At, Vector3.Zero, p.State is 2 or 3 ? p.Normal : Vector3.UnitY);   // (as it is right now: from there on, KeptStrandSwing)
         }
         Keep(owner != 0 ? KeptGroup.On(owner) : FloorKey(s.P[0].At), owner, s.P[0].At, k);
-        needs.Landed(owner, k);   // (on a pair who sends what's on them - CumKeepSync.cs)
+        Landed?.Invoke(owner, k);   // (on a pair who sends what's on them - CumKeepSync.cs)
     }
 
     /// <summary>The cum lying on the floor within <paramref name="reach"/> of here - gone (true: something was).</summary>
@@ -195,7 +227,7 @@ internal sealed class KeptFluid(Settings mainConfig, KeptOwners keptOwners, Kept
         keptCount = store.Count;
         CleanSome(self.Address);
         // (what's on a pair as they sent it put on them - after any cleans this frame; yours written out to send: CumKeepSync.cs)
-        needs.KeptSyncFrame(now);
+        BeforeDraw?.Invoke(now);
         if(store.Groups.Count == 0) {
             keptOwners.Want(store.Groups);
             drawing.DrawNothingKept(self.Address, now);
@@ -213,7 +245,7 @@ internal sealed class KeptFluid(Settings mainConfig, KeptOwners keptOwners, Kept
         if(cumWasOn && !CumOn) keptClearAsked = true;
         cumWasOn = CumOn;
         if(!keptClearAsked && territory == keptTerritory && config.Enabled) return;
-        needs.KeptSyncCleared(keptClearAsked);   // (yours going out done with; a pair's sent set put on again after - not after a Clean up: CumKeepSync.cs)
+        Clearing?.Invoke(keptClearAsked);   // (yours going out done with; a pair's sent set put on again after - not after a Clean up: CumKeepSync.cs)
         keptClearAsked = false;
         needs.CleanFluids(0, CleanOf.All);
         keptTerritory = territory;
@@ -226,7 +258,7 @@ internal sealed class KeptFluid(Settings mainConfig, KeptOwners keptOwners, Kept
         keptOnMe = store.On(keptOwners.KeptOwnerOf(me)) != null;
         // (wiped clean: everything on your own body - kept, and still settling - gone)
         if(keptCleanSelfAsked) {
-            needs.KeptSyncWiped();   // (what of yours was going out to your pairs: done with - CumKeepSync.cs)
+            WipingSelf?.Invoke();   // (what of yours was going out to your pairs: done with - CumKeepSync.cs)
             keptCleanSelfAsked = false;
             needs.CleanFluids(me, CleanOf.Self);
         }
