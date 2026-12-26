@@ -220,34 +220,6 @@ public sealed partial class Plugin {
         if(gone != null) foreach(var who in gone) mouthStates.Remove(who);
     }
 
-    /// <summary>The face's skeleton (the one with the jaw on it).</summary>
-    internal static unsafe hkaPose* FacePose(nint actor, bool alternateJaw = false, [System.Runtime.CompilerServices.CallerMemberName] string reader = "") {
-        if(!Presence.Has(actor, reader)) return null;
-        var draw = ((FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)actor)->GameObject.DrawObject;
-        if(draw == null || draw->Object.GetObjectType() != ObjectType.CharacterBase) return null;
-        var skeleton = ((CharacterBase*)draw)->Skeleton;
-        if(skeleton == null || skeleton->PartialSkeletons == null) return null;
-        for(var p = 1; p < skeleton->PartialSkeletonCount; p++) {
-            var pose = skeleton->PartialSkeletons[p].GetHavokPose(0);
-            if(pose == null || pose->Skeleton == null || pose->ModelInSync == 0) continue;
-            if(FaceBone(pose, "j_f_ago") >= 0) return pose;
-            if(alternateJaw && FaceBone(pose, "j_jaw") >= 0 && FaceBone(pose, "j_bero_01") >= 0) return pose;
-        }
-        return null;
-    }
-
-    /// <summary>A bone of this skeleton by its name (the first of it, and no other names tried). -1: it has none.</summary>
-    internal static unsafe int FaceBone(hkaPose* pose, string name) {
-        var rig = Skeletons.Of(pose);
-        if(rig.Named is not { } named) {
-            named = new();
-            var bones = pose->Skeleton->Bones;
-            for(var i = 0; i < bones.Length; i++) if(bones[i].Name.String is { } its) named.TryAdd(its, i);
-            rig.Named = named;
-        }
-        return named.TryGetValue(name, out var index) ? index : -1;
-    }
-
     /// <summary>The face's bone as the game has it now - our last write undone first if nothing's posed it since.</summary>
     private unsafe bool MouthStart(hkaPose* pose, int index, out hkQsTransformf start) {
         start = default;
@@ -557,7 +529,6 @@ public sealed partial class Plugin {
 }
 
 internal sealed partial class Rig {
-    internal Dictionary<string, int>? Named;                                // (every bone, the first of its name: FaceBone)
     internal int[]? MouthRows;                                              // (MouthShape's bones)
     internal bool MouthLogged;
 }

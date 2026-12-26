@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
@@ -112,9 +113,61 @@ internal static unsafe partial class Skeletons {
         return (at, turn, scale);
     }
 
+    internal static unsafe Quaternion RestTurn(hkaPose* pose, int index) {
+        var rig = Skeletons.Of(pose);
+        if(rig.RestTurns is not { } turns) {
+            turns = new Quaternion[Math.Min(pose->Skeleton->ParentIndices.Length, pose->Skeleton->ReferencePose.Length)];
+            for(var i = 0; i < turns.Length; i++) turns[i] = RestTransform(pose, i).Turn;
+            rig.RestTurns = turns;
+        }
+        return (uint)index < (uint)turns.Length ? turns[index] : Quaternion.Identity;
+    }
+
+    /// <summary>A bone's turn at the skeleton's rest (model space): its parents' rest turns and its own, all the way up.</summary>
+    internal static unsafe bool ReferenceModelTurn(hkaPose* pose, int index, out Quaternion turn) {
+        turn = Quaternion.Identity;
+        if(pose == null || pose->Skeleton == null || index < 0) return false;
+        var parents = pose->Skeleton->ParentIndices;
+        var reference = pose->Skeleton->ReferencePose;
+        if(index >= reference.Length) return false;
+        for(var i = index; i >= 0 && i < reference.Length; i = parents[i]) {
+            var local = reference[i].Rotation;
+            turn = Quaternion.Normalize(new Quaternion(local.X, local.Y, local.Z, local.W) * turn);
+        }
+        return float.IsFinite(turn.W);
+    }
+
     // ---------------------------------------------------------------- by name, in any of their skeletons
 
     internal static unsafe byte* BoneText(hkaPose* pose, int bone) => (byte*)((nint)pose->Skeleton->Bones[bone].Name.StringAndFlag & ~1);
+
+    /// <summary>The face's skeleton (the one with the jaw on it).</summary>
+    internal static unsafe hkaPose* FacePose(nint actor, bool alternateJaw = false, [System.Runtime.CompilerServices.CallerMemberName] string reader = "") {
+        if(!Presence.Has(actor, reader)) return null;
+        var draw = ((FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)actor)->GameObject.DrawObject;
+        if(draw == null || draw->Object.GetObjectType() != ObjectType.CharacterBase) return null;
+        var skeleton = ((CharacterBase*)draw)->Skeleton;
+        if(skeleton == null || skeleton->PartialSkeletons == null) return null;
+        for(var p = 1; p < skeleton->PartialSkeletonCount; p++) {
+            var pose = skeleton->PartialSkeletons[p].GetHavokPose(0);
+            if(pose == null || pose->Skeleton == null || pose->ModelInSync == 0) continue;
+            if(FaceBone(pose, "j_f_ago") >= 0) return pose;
+            if(alternateJaw && FaceBone(pose, "j_jaw") >= 0 && FaceBone(pose, "j_bero_01") >= 0) return pose;
+        }
+        return null;
+    }
+
+    /// <summary>A bone of this skeleton by its name (the first of it, and no other names tried). -1: it has none.</summary>
+    internal static unsafe int FaceBone(hkaPose* pose, string name) {
+        var rig = Skeletons.Of(pose);
+        if(rig.Named is not { } named) {
+            named = new();
+            var bones = pose->Skeleton->Bones;
+            for(var i = 0; i < bones.Length; i++) if(bones[i].Name.String is { } its) named.TryAdd(its, i);
+            rig.Named = named;
+        }
+        return named.TryGetValue(name, out var index) ? index : -1;
+    }
 
     /// <summary>A bone by name in any of the character's skeletons (the body's, the face's, the hair's, the tail's...).</summary>
     internal static unsafe bool FindAnyBone(nint actor, string name, out hkaPose* pose, out int index) {
@@ -227,6 +280,8 @@ internal static unsafe partial class Skeletons {
 internal readonly record struct RestBone(string Name, int Parent, (Vector3 At, Quaternion Turn, Vector3 Scale) Model, (Vector3 At, Quaternion Turn, Vector3 Scale) Local);
 
 internal sealed unsafe partial class Rig {
+    internal Quaternion[]? RestTurns;                                    // (each bone's turn at rest: RestTurn)
+    internal Dictionary<string, int>? Named;                                // (every bone, the first of its name: FaceBone)
     private RestBone[]? rest;
 
     /// <summary>All of its bones at rest, by index. (A name that isn't there: empty.)</summary>

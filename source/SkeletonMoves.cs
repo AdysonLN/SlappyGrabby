@@ -45,6 +45,49 @@ internal static unsafe partial class Skeletons {
         return false;
     }
 
+    internal static unsafe void ResetToReference(Body body, hkaPose* pose, int root, HashSet<int> touched, float rootGrow = 1) {
+        // only the TURNS go back to the skeleton's rest: each bone's place against its parent (its length) and its size
+        // stay as they are (the animation's, the body's, Customize+'s) - set from the rest too, the fingers came out
+        // shorter and the palm bigger than drawn
+        var parents = pose->Skeleton->ParentIndices;
+        var reference = pose->Skeleton->ReferencePose;
+        var tree = Subtree(body, pose, root);
+        // (each bone against its parent as they are now - read all before any is moved)
+        // (by its place in the tree, nothing made for it: this runs some 10 times for each hand every frame)
+        var kept = tree.Length <= 256 ? stackalloc (Vector3 At, Vector3 Scale)[tree.Length] : new (Vector3 At, Vector3 Scale)[tree.Length];
+        for(var i = 0; i < tree.Length; i++) {
+            var index = tree[i];
+            kept[i].Scale.X = float.NaN;   // (not read)
+            int parentIndex = parents[index];
+            if(parentIndex < 0 || index >= reference.Length) continue;
+            var parent = BoneAt(pose, parentIndex, hkaPose.PropagateOrNot.DontPropagate);
+            var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
+            if(parent == null || bone == null) continue;
+            var parentTurn = new Quaternion(parent->Rotation.X, parent->Rotation.Y, parent->Rotation.Z, parent->Rotation.W);
+            var parentScale = Vector3.Max(ToVector(parent->Scale), new Vector3(1e-4f));
+            var at = Vector3.Transform(ToVector(bone->Translation) - ToVector(parent->Translation), Quaternion.Inverse(parentTurn)) / parentScale;
+            kept[i] = (at, ToVector(bone->Scale) / parentScale);
+        }
+        for(var i = 0; i < tree.Length; i++) {
+            var (index, own) = (tree[i], kept[i]);
+            if(float.IsNaN(own.Scale.X)) continue;
+            var parent = BoneAt(pose, parents[index], hkaPose.PropagateOrNot.DontPropagate);
+            var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
+            if(parent == null || bone == null) continue;
+            var local = reference[index];
+            var parentTurn = new Quaternion(parent->Rotation.X, parent->Rotation.Y, parent->Rotation.Z, parent->Rotation.W);
+            var parentScale = ToVector(parent->Scale);
+            var at = ToVector(parent->Translation) + Vector3.Transform(own.At * parentScale, parentTurn);
+            var turn = Quaternion.Normalize(parentTurn * new Quaternion(local.Rotation.X, local.Rotation.Y, local.Rotation.Z, local.Rotation.W));
+            var scale = parentScale * own.Scale * (index == root ? rootGrow : 1);
+            if(!float.IsFinite(at.X) || !float.IsFinite(scale.X)) continue;
+            bone->Translation.X = at.X; bone->Translation.Y = at.Y; bone->Translation.Z = at.Z;
+            bone->Rotation.X = turn.X; bone->Rotation.Y = turn.Y; bone->Rotation.Z = turn.Z; bone->Rotation.W = turn.W;
+            bone->Scale.X = scale.X; bone->Scale.Y = scale.Y; bone->Scale.Z = scale.Z;
+            touched.Add(index);
+        }
+    }
+
     /// <summary>Turns a bone and everything hanging off it round <paramref name="pivot"/> (model space).</summary>
     internal static unsafe void RotateSubtree(Body body, hkaPose* pose, int root, Vector3 pivot, Quaternion turn, HashSet<int> touched, [CallerMemberName] string reader = "") {
         if(turn == Quaternion.Identity || !Moves(turn, pivot, pivot, reader)) return;

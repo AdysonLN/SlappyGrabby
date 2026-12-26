@@ -1242,16 +1242,6 @@ public sealed partial class Plugin {
     private static readonly Quaternion[] ThumbPenisRight = { new(0.2265f, -0.0035f, 0.0935f, 0.9695f), new(0.4295f, 0.3481f, -0.1083f, 0.8262f) };
     private static readonly Quaternion[] ThumbPenisLeft = Array.ConvertAll(ThumbPenisRight, q => new Quaternion(q.X, -q.Y, -q.Z, q.W));   // mirrored
 
-    private static unsafe Quaternion RestTurn(hkaPose* pose, int index) {
-        var rig = Skeletons.Of(pose);
-        if(rig.RestTurns is not { } turns) {
-            turns = new Quaternion[Math.Min(pose->Skeleton->ParentIndices.Length, pose->Skeleton->ReferencePose.Length)];
-            for(var i = 0; i < turns.Length; i++) turns[i] = RestTransform(pose, i).Turn;
-            rig.RestTurns = turns;
-        }
-        return (uint)index < (uint)turns.Length ? turns[index] : Quaternion.Identity;
-    }
-
     /// <summary>Sets the thumb's two joints exactly as in an example pose (relative to the hand as it is now).</summary>
     private unsafe void ExactThumb(Body body, hkaPose* pose, int side, Quaternion[] example, HashSet<int> touched) {
         var s = SideName[side];
@@ -2038,63 +2028,6 @@ public sealed partial class Plugin {
         normal = Vector3.Normalize(n) * (side == 0 ? 1 : -1) * (config.FlipPalm ? -1 : 1);
         palmCentre = Vector3.Lerp(wrist, middle, 0.6f);
         return true;
-    }
-
-    /// <summary>A bone's turn at the skeleton's rest (model space): its parents' rest turns and its own, all the way up.</summary>
-    internal static unsafe bool ReferenceModelTurn(hkaPose* pose, int index, out Quaternion turn) {
-        turn = Quaternion.Identity;
-        if(pose == null || pose->Skeleton == null || index < 0) return false;
-        var parents = pose->Skeleton->ParentIndices;
-        var reference = pose->Skeleton->ReferencePose;
-        if(index >= reference.Length) return false;
-        for(var i = index; i >= 0 && i < reference.Length; i = parents[i]) {
-            var local = reference[i].Rotation;
-            turn = Quaternion.Normalize(new Quaternion(local.X, local.Y, local.Z, local.W) * turn);
-        }
-        return float.IsFinite(turn.W);
-    }
-
-    internal static unsafe void ResetToReference(Body body, hkaPose* pose, int root, HashSet<int> touched, float rootGrow = 1) {
-        // only the TURNS go back to the skeleton's rest: each bone's place against its parent (its length) and its size
-        // stay as they are (the animation's, the body's, Customize+'s) - set from the rest too, the fingers came out
-        // shorter and the palm bigger than drawn
-        var parents = pose->Skeleton->ParentIndices;
-        var reference = pose->Skeleton->ReferencePose;
-        var tree = Subtree(body, pose, root);
-        // (each bone against its parent as they are now - read all before any is moved)
-        // (by its place in the tree, nothing made for it: this runs some 10 times for each hand every frame)
-        var kept = tree.Length <= 256 ? stackalloc (Vector3 At, Vector3 Scale)[tree.Length] : new (Vector3 At, Vector3 Scale)[tree.Length];
-        for(var i = 0; i < tree.Length; i++) {
-            var index = tree[i];
-            kept[i].Scale.X = float.NaN;   // (not read)
-            int parentIndex = parents[index];
-            if(parentIndex < 0 || index >= reference.Length) continue;
-            var parent = BoneAt(pose, parentIndex, hkaPose.PropagateOrNot.DontPropagate);
-            var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
-            if(parent == null || bone == null) continue;
-            var parentTurn = new Quaternion(parent->Rotation.X, parent->Rotation.Y, parent->Rotation.Z, parent->Rotation.W);
-            var parentScale = Vector3.Max(ToVector(parent->Scale), new Vector3(1e-4f));
-            var at = Vector3.Transform(ToVector(bone->Translation) - ToVector(parent->Translation), Quaternion.Inverse(parentTurn)) / parentScale;
-            kept[i] = (at, ToVector(bone->Scale) / parentScale);
-        }
-        for(var i = 0; i < tree.Length; i++) {
-            var (index, own) = (tree[i], kept[i]);
-            if(float.IsNaN(own.Scale.X)) continue;
-            var parent = BoneAt(pose, parents[index], hkaPose.PropagateOrNot.DontPropagate);
-            var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
-            if(parent == null || bone == null) continue;
-            var local = reference[index];
-            var parentTurn = new Quaternion(parent->Rotation.X, parent->Rotation.Y, parent->Rotation.Z, parent->Rotation.W);
-            var parentScale = ToVector(parent->Scale);
-            var at = ToVector(parent->Translation) + Vector3.Transform(own.At * parentScale, parentTurn);
-            var turn = Quaternion.Normalize(parentTurn * new Quaternion(local.Rotation.X, local.Rotation.Y, local.Rotation.Z, local.Rotation.W));
-            var scale = parentScale * own.Scale * (index == root ? rootGrow : 1);
-            if(!float.IsFinite(at.X) || !float.IsFinite(scale.X)) continue;
-            bone->Translation.X = at.X; bone->Translation.Y = at.Y; bone->Translation.Z = at.Z;
-            bone->Rotation.X = turn.X; bone->Rotation.Y = turn.Y; bone->Rotation.Z = turn.Z; bone->Rotation.W = turn.W;
-            bone->Scale.X = scale.X; bone->Scale.Y = scale.Y; bone->Scale.Z = scale.Z;
-            touched.Add(index);
-        }
     }
 
     private bool handsCheapNow;                 // (the hands being posed right now: a pair's, some way off - without the fine work)
@@ -3759,8 +3692,4 @@ public sealed partial class Plugin {
             }
         }
     }
-}
-
-internal sealed partial class Rig {
-    internal Quaternion[]? RestTurns;                                    // (each bone's turn at rest: RestTurn)
 }
