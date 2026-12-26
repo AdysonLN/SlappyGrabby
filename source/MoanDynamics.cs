@@ -4,11 +4,6 @@ using System.Collections.Generic;
 namespace GrabbySlappy;
 
 public sealed partial class Plugin {
-    // HandDps and the scheduler run on the UI thread. Publish a finished snapshot
-    // to the bone update so faces never enumerate a collection being changed.
-    private readonly Dictionary<nint, float> moanStrokeRates = new();
-    private volatile Dictionary<nint, (float Stroke, float Energy)> faceActivity = new();
-
     internal sealed class MoanVoice {
         public int Last = -1;
         public float Energy, TakeEnergy;

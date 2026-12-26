@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace GrabbySlappy;
@@ -65,5 +66,78 @@ public sealed partial class Plugin {
         System.Array.Copy(all, start, slice, 0, length);
         sounds.Clips.Keep(name, slice);
         return slice;
+    }
+
+    internal static int MoanTakes(string family) => MoanCues.TryGetValue(family, out var cues) ? cues.Length / 2 : 0;
+
+    // Compare takes within a single voice. A short-window peak captures a
+    // strong syllable even on a take with a long quiet tail. The crossing rate
+    // gives a small preference to noisier, breathier takes at low intensity.
+    private readonly Dictionary<string, float[]> moanLevels = new();
+    private sealed record MoanRead(float[] Clip, float[] Levels);
+    private readonly ReadAgain<MoanRead> moanReads = new((family, ex) => Log.Warning($"[moan] {family} couldn't be read: {ex?.Message ?? "not there"}"));
+
+    /// <summary>A voice's file read and its takes compared: in the background, the first time it's wanted (it took long
+    /// enough to be seen as a hitch). False: not yet - or it isn't there.</summary>
+    private bool MoanReady(string family) {
+        if(moanLevels.ContainsKey(family)) return true;
+        if(moanReads.Of(family, clock.Elapsed.TotalSeconds, () => OggClip(family) is { } audio ? new(audio, MoanLevels(family, audio)) : null) is not { } got) return false;
+        sounds.Clips.Keep(family, got.Clip);
+        moanLevels[family] = got.Levels;
+        return true;
+    }
+
+    internal static float[] MoanLevels(string family, float[] audio) {
+        var cues = MoanCues[family];
+        var scores = new float[cues.Length / 2];
+        for(var i = 0; i < scores.Length; i++) {
+            var start = cues[2 * i];
+            var end = Math.Min(audio.Length, start + cues[2 * i + 1]);
+            if(end <= start) { scores[i] = -1; continue; }
+            float power = 0, peak = 0;
+            int crossings = 0;
+            const int window = SoundRate / 20;
+            for(var k = start; k < end; k += window) {
+                var stop = Math.Min(end, k + window);
+                var sum = 0f;
+                for(var j = k; j < stop; j++) {
+                    var x = audio[j];
+                    sum += x * x;
+                    if(j > start && (x >= 0) != (audio[j - 1] >= 0)) crossings++;
+                }
+                power += sum;
+                peak = MathF.Max(peak, sum / window);
+            }
+            var length = end - start;
+            var loudness = MathF.Sqrt(.6f * power / length + .4f * peak);
+            scores[i] = loudness * (1 + .26f * MathF.Min(2, (float)length / SoundRate))
+                / (1 + MathF.Min(.4f, 3f * crossings / length));
+        }
+        var levels = new float[scores.Length];
+        for(var i = 0; i < scores.Length; i++) {
+            if(scores[i] <= 0) { levels[i] = -1; continue; }
+            int below = 0, valid = 0;
+            foreach(var score in scores) if(score > 0) {
+                if(score < scores[i]) below++;
+                valid++;
+            }
+            levels[i] = valid <= 1 ? .5f : (float)below / (valid - 1);
+        }
+        return levels;
+    }
+
+    private int MoanTake(string family, float energy, int previous, double available = double.PositiveInfinity) {
+        if(!moanLevels.TryGetValue(family, out var levels)) return 0;
+        var cues = MoanCues[family];
+        var selected = 0;
+        var total = 0f;
+        for(var i = 0; i < levels.Length; i++) {
+            if(levels[i] < 0 || i + 1 == previous || cues[2 * i + 1] > available * SoundRate) continue;
+            var distance = levels[i] - energy;
+            var weight = MathF.Exp(-10f * distance * distance);
+            total += weight;
+            if(random.NextSingle() * total < weight) selected = i + 1;
+        }
+        return selected;
     }
 }

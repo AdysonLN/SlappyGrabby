@@ -1,0 +1,12 @@
+namespace GrabbySlappy;
+
+/// <summary>When what happens in a climax: a shaft's throbs, a body's waves (seconds from its start). Everybody who shows or sounds one goes by these.</summary>
+internal static class ClimaxTimes {
+    internal const double ClimaxLength = 4.2;
+    internal static readonly double[] ClimaxPulses = { 0.3, 1.0, 1.68, 2.32, 2.95, 3.55 };   // (a little more time between the shots - each its own throb)
+    internal static readonly float[] ClimaxPulseStrength = { 1f, 0.85f, 0.62f, 0.42f, 0.28f, 0.16f };
+    internal const double ReceiverBuild = 0.9, ReceiverPeak = 4.2, ReceiverAfter = 3.0;
+    // (each wave's moment after the build - closer together at first, further apart as it goes)
+    internal static readonly double[] ReceiverWaves = { 0.0, 0.45, 0.85, 1.3, 1.8, 2.35, 2.95, 3.6 };
+    internal static readonly float[] ReceiverWaveStrength = { 1f, 0.95f, 0.85f, 0.75f, 0.62f, 0.5f, 0.38f, 0.26f };
+}

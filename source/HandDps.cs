@@ -40,6 +40,7 @@ public sealed partial class Plugin {
     }
     // (every hand on a shaft in a hand DPS - yours or a pair's: where along it last frame, and which way it went)
     private readonly Dictionary<(nint From, nint On, int Which), (float Grip, int Way, float Speed, double MovedAt)> handStrokeSeen = ByAddress.Map<(nint From, nint On, int Which), (float Grip, int Way, float Speed, double MovedAt)>(k => k.From, k => k.On);
+    private readonly Dictionary<nint, float> moanStrokeRates = new();
     // (whoever has fingers really in her now - her moans wait for them)
     private HashSet<nint> fingersInNow = new();
 
@@ -68,6 +69,12 @@ public sealed partial class Plugin {
 
     /// <summary>(The DPS window) whether that hand DPS is fingering her.</summary>
     internal bool FingeringNow(nint from, nint on, int which) => scene.Strokes.Fingers(from, on, which);
+
+    /// <summary>(UI) a hand fingering someone - yours, or on you.</summary>
+    internal bool FingeringAnyNow() {
+        foreach(var going in handDps.Values) if(going.Hold.Finger) return true;
+        return SelfActor() is { } me && FingeredNow(me.Address);
+    }
 
     // (how much her pussy opens round two fingers: as a DPS's weight - HoleOpen.cs; at most half way)
     private const float FingerOpen = 0.5f;

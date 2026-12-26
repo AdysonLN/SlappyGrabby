@@ -36,4 +36,8 @@ internal static class BodyKind {
         }
         return character->DrawData.CustomizeData.Sex == 1;
     }
+
+    /// <summary>You're drawn as a Lalafell: grabbing, slapping and hand holding only as LalaGuard allows; no leashing anyone - the phone and a
+    /// leash on a minion only.</summary>
+    internal static bool SelfLalafell => Objects.LocalPlayer is { } me && DrawnLalafell(me.Address);
 }

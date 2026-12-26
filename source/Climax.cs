@@ -29,9 +29,6 @@ public sealed partial class Plugin {
     internal static bool CumBigType(string type) => type == CumShotType || type == CumSplatType || type == SquirtType || type == MilkType || type == DroolType;   // (on the cum skeleton: all its bones)
 
     private double climaxAt = -100;
-    internal const double ClimaxLength = 4.2;
-    internal static readonly double[] ClimaxPulses = { 0.3, 1.0, 1.68, 2.32, 2.95, 3.55 };   // (a little more time between the shots - each its own throb)
-    internal static readonly float[] ClimaxPulseStrength = { 1f, 0.85f, 0.62f, 0.42f, 0.28f, 0.16f };
     private int climaxPulseNext;
     private double climaxLastAt;
     private double cumShotUntil;

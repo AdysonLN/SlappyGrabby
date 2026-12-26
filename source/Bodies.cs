@@ -360,10 +360,6 @@ public sealed partial class Plugin {
     // Children of any race (NPCs, or anyone drawn with a child's body) are left out just the same: wherever a Lalafell's
     // spoken of here or asked about with these, a child is one too.
 
-    /// <summary>You're drawn as a Lalafell: grabbing, slapping and hand holding only as LalaGuard allows; no leashing anyone - the phone and a
-    /// leash on a minion only.</summary>
-    private static bool SelfLalafell => Objects.LocalPlayer is { } me && DrawnLalafell(me.Address);
-
     /// <summary>Lalafell (as they're drawn) - or you one: grabs, slaps and hand holding, yes; but nothing of the breasts,
     /// butt, thighs, penis or balls, or the skin round the hips.</summary>
     internal static bool LalaGuard(nint actor) => LalaOnly(actor) || outCold.Contains(actor) || outColdMe;

@@ -3,7 +3,6 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Numerics;
 using System.Text.Json;
-using Dalamud.Bindings.ImGui;
 
 namespace GrabbySlappy;
 
@@ -30,6 +29,9 @@ public sealed partial class Plugin {
     }
 
     private readonly Dictionary<nint, MoanVoice> moanVoices = ByAddress.Map<MoanVoice>();
+    // HandDps and the scheduler run on the UI thread. Publish a finished snapshot
+    // to the bone update so faces never enumerate a collection being changed.
+    private volatile Dictionary<nint, (float Stroke, float Energy)> faceActivity = new();
     private readonly ConcurrentQueue<(nint Actor, nint Partner, float Speed, float Depth)> moanImpacts = new();
     private readonly ConcurrentQueue<(nint Actor, double Start, bool Receiver)> moanPeaks = new();
 
@@ -50,18 +52,6 @@ public sealed partial class Plugin {
         remote.Moan = (true, Math.Clamp(voice, 0, MoanFamilies.Length - 1), Math.Clamp(volume, 0f, 2f), rate);
     }
 
-    internal static int MoanTakes(string family) => MoanCues.TryGetValue(family, out var cues) ? cues.Length / 2 : 0;
-
-    // (impacts counted - yours: given, taken - and saved at most every half minute, not on every one)
-    private bool statsUnsaved;
-    private double impactsSavedAt;
-
-    private void CountImpact(nint from, nint on) {
-        if(SelfActor() is not { } me || !mainConfig.StatsOn) return;
-        if(from == me.Address) { config.StatImpactsGiven++; statsUnsaved = true; }
-        if(on == me.Address) { config.StatImpactsTaken++; statsUnsaved = true; }
-    }
-
     /// <summary>(UI) A stroke into a mouth, or a lick (<paramref name="inside"/> NaN): the one giving or licked maybe moans,
     /// the face of the one whose mouth it is goes with it.
     /// (The test prop: no moans from it, not counted. Nor is a lick.)</summary>
@@ -72,90 +62,11 @@ public sealed partial class Plugin {
         if(!prop && !lick) CountSuck(from, on);
     }
 
-    // (sucks: given - your mouth; received - into theirs)
-    private void CountSuck(nint from, nint on) {
-        if(SelfActor() is not { } me || !mainConfig.StatsOn) return;
-        if(on == me.Address) { config.StatSucksGiven++; statsUnsaved = true; }
-        if(from == me.Address) { config.StatSucksTaken++; statsUnsaved = true; }
-    }
-
     /// <summary>(The bone update) an impact on someone - giver or taken: maybe a moan from them.</summary>
     private void MoanImpact(nint actor, nint partner, float speed, float depth = .5f) {
         moanImpacts.Enqueue((actor, partner, speed, depth));
         FaceImpact(actor, speed);
     }
-
-    // Compare takes within a single voice. A short-window peak captures a
-    // strong syllable even on a take with a long quiet tail. The crossing rate
-    // gives a small preference to noisier, breathier takes at low intensity.
-    private readonly Dictionary<string, float[]> moanLevels = new();
-    private sealed record MoanRead(float[] Clip, float[] Levels);
-    private readonly ReadAgain<MoanRead> moanReads = new((family, ex) => Log.Warning($"[moan] {family} couldn't be read: {ex?.Message ?? "not there"}"));
-
-    /// <summary>A voice's file read and its takes compared: in the background, the first time it's wanted (it took long
-    /// enough to be seen as a hitch). False: not yet - or it isn't there.</summary>
-    private bool MoanReady(string family) {
-        if(moanLevels.ContainsKey(family)) return true;
-        if(moanReads.Of(family, clock.Elapsed.TotalSeconds, () => OggClip(family) is { } audio ? new(audio, MoanLevels(family, audio)) : null) is not { } got) return false;
-        sounds.Clips.Keep(family, got.Clip);
-        moanLevels[family] = got.Levels;
-        return true;
-    }
-
-    internal static float[] MoanLevels(string family, float[] audio) {
-        var cues = MoanCues[family];
-        var scores = new float[cues.Length / 2];
-        for(var i = 0; i < scores.Length; i++) {
-            var start = cues[2 * i];
-            var end = Math.Min(audio.Length, start + cues[2 * i + 1]);
-            if(end <= start) { scores[i] = -1; continue; }
-            float power = 0, peak = 0;
-            int crossings = 0;
-            const int window = SoundRate / 20;
-            for(var k = start; k < end; k += window) {
-                var stop = Math.Min(end, k + window);
-                var sum = 0f;
-                for(var j = k; j < stop; j++) {
-                    var x = audio[j];
-                    sum += x * x;
-                    if(j > start && (x >= 0) != (audio[j - 1] >= 0)) crossings++;
-                }
-                power += sum;
-                peak = MathF.Max(peak, sum / window);
-            }
-            var length = end - start;
-            var loudness = MathF.Sqrt(.6f * power / length + .4f * peak);
-            scores[i] = loudness * (1 + .26f * MathF.Min(2, (float)length / SoundRate))
-                / (1 + MathF.Min(.4f, 3f * crossings / length));
-        }
-        var levels = new float[scores.Length];
-        for(var i = 0; i < scores.Length; i++) {
-            if(scores[i] <= 0) { levels[i] = -1; continue; }
-            int below = 0, valid = 0;
-            foreach(var score in scores) if(score > 0) {
-                if(score < scores[i]) below++;
-                valid++;
-            }
-            levels[i] = valid <= 1 ? .5f : (float)below / (valid - 1);
-        }
-        return levels;
-    }
-
-    private int MoanTake(string family, float energy, int previous, double available = double.PositiveInfinity) {
-        if(!moanLevels.TryGetValue(family, out var levels)) return 0;
-        var cues = MoanCues[family];
-        var selected = 0;
-        var total = 0f;
-        for(var i = 0; i < levels.Length; i++) {
-            if(levels[i] < 0 || i + 1 == previous || cues[2 * i + 1] > available * SoundRate) continue;
-            var distance = levels[i] - energy;
-            var weight = MathF.Exp(-10f * distance * distance);
-            total += weight;
-            if(random.NextSingle() * total < weight) selected = i + 1;
-        }
-        return selected;
-    }
-
 
     /// <summary>Every frame (UI): whoever's in a DPS with moans on - now and then, and after impacts.</summary>
     // The timeline paces everyone playing the same sequence.
@@ -247,50 +158,5 @@ public sealed partial class Plugin {
             return rootAt + Vector3.UnitY * 1.5f * rootScale.Y;
         }
         return null;
-    }
-
-    /// <summary>The DPS window's Moans section.</summary>
-    internal bool DrawMoans() {
-        var changed = false;
-        var scale = UiScale;
-        const string tip = "Your own moans while you're in a DPS - giving or taking: now and then, and more with the thrusts.\nFrom your head; pairs hear them.";
-        changed |= UiToggle("##moanon", ref config.MoanOn);
-        if(ImGui.IsItemHovered()) PluginTip.Text(tip);
-        ImGui.SameLine();
-        if(!config.MoanOn) ImGui.BeginDisabled();
-        // (whose voice: as your character is - or the one you've said)
-        ImGui.SetNextItemWidth(160 * scale);
-        var gender = Math.Clamp(config.MoanGender, 0, 2);
-        if(ImGui.Combo("Gender##moangender", ref gender, MoanGenderNames, MoanGenderNames.Length)) { config.MoanGender = gender; changed = true; }
-        changed |= ResetIcon(config, "MoanOn", "MoanGender");
-        ImGui.SetCursorPosX(ImGui.GetCursorPosX() + ImGui.GetFrameHeight() + ImGui.GetStyle().ItemSpacing.X);
-        ImGui.SetNextItemWidth(160 * scale);
-        var male = MyVoiceMale(config);
-        var names = male ? MoanNames[MoanFemaleCount..] : MoanNames[..MoanFemaleCount];
-        var voice = male ? Math.Clamp(config.MoanVoiceMale, 0, names.Length - 1) : Math.Clamp(config.MoanVoice, 0, names.Length - 1);
-        if(ImGui.Combo("Voice##moanvoice", ref voice, names, names.Length)) { if(male) config.MoanVoiceMale = voice; else config.MoanVoice = voice; changed = true; }
-        if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text(tip);
-        changed |= ResetIcon(config, male ? "MoanVoiceMale" : "MoanVoice");
-        ImGui.SameLine();
-        ImGui.SetNextItemWidth(110 * scale);
-        var percent = Math.Clamp(config.MoanVolume, 0f, 2f) * 100f;
-        if(ImGui.SliderFloat("##moanvolume", ref percent, 0f, 200f, "%.0f%%")) { config.MoanVolume = Math.Clamp(percent / 100f, 0f, 2f); changed = true; }
-        if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("How loud.");
-        changed |= ResetIcon(config, "MoanVolume");
-        ImGui.SetCursorPosX(ImGui.GetCursorPosX() + ImGui.GetFrameHeight() + ImGui.GetStyle().ItemSpacing.X);
-        ImGui.SetNextItemWidth(160 * scale);
-        var often = Math.Clamp(config.MoanRate, 0.1f, 2f) * 100f;
-        if(ImGui.SliderFloat("How often##moanrate", ref often, 10f, 200f, "%.0f%%")) { config.MoanRate = Math.Clamp(often / 100f, 0.1f, 2f); changed = true; }
-        if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("50% is the default. Higher values shorten pauses. Movement and climax timing shape each reaction.");
-        changed |= ResetIcon(config, "MoanRate");
-        ImGui.SameLine();
-        var family = MoanFamilies[MyMoanVoice(config)];
-        MoanReady(family);   // (read as soon as it's shown: there by the first click)
-        if(ImGui.Button("Hear one##moantry") && SelfActor() is { } me) {
-            var takes = MoanTakes(family);
-            if(takes > 0) soundPlayer.Play($"{family}_{random.Next(1, takes + 1)}", HeadWorld(me.Address), Math.Clamp(config.MoanVolume, 0f, 2f), fx: config.RoomEcho, voice: true, far: HeardWithin(mainConfig.MoanFar, 13f));
-        }
-        if(!config.MoanOn) ImGui.EndDisabled();
-        return changed;
     }
 }

@@ -12,10 +12,6 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     private double receiverClimaxAt = -100;
     private volatile bool receiverClimaxAsked;
-    internal const double ReceiverBuild = 0.9, ReceiverPeak = 4.2, ReceiverAfter = 3.0;
-    // (each wave's moment after the build - closer together at first, further apart as it goes)
-    private static readonly double[] ReceiverWaves = { 0.0, 0.45, 0.85, 1.3, 1.8, 2.35, 2.95, 3.6 };
-    private static readonly float[] ReceiverWaveStrength = { 1f, 0.95f, 0.85f, 0.75f, 0.62f, 0.5f, 0.38f, 0.26f };
     private readonly HashSet<int> receiverTouched = new();
 
     internal double receiverShootAt;   // (/slappy climax test with a penis: when it shoots - as the waves begin)
