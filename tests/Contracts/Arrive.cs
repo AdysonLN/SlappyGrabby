@@ -20,6 +20,7 @@ internal static class Arrive {
         Fuller(check);
         Noes(check);
         Heard(check);
+        Back(check);
         Ipc(check);
         Queues(check);
         Swaps(check);
@@ -258,6 +259,35 @@ internal static class Arrive {
         check("a state with looks left out, heard: no count of theirs moves", wrong, before);
     }
     private static string Counts(object remote) => string.Join(", ", new[] { "LetGoCount", "ClaimCount", "CleanCount", "ClimaxCount", "YankCount", "UndressCount", "HoldChainCount", "HairOff" }.Select(f => $"{f} {Show.Value(Of(remote, f))}"));
+
+    // (gone and back between two frames: the same code needn't mean the same character)
+    private static void Back(Action<string, IReadOnlyList<string>, string> check) {
+        var wrong = new List<string>();
+        const string uid = Wire.PalUid;
+        using var state = JsonDocument.Parse("{\"d\":{\"v\":1,\"h\":[]}}");
+        foreach(var same in new[] { true, false }) {
+            var h = Wire.Start();
+            var remotes = (IDictionary)h.Get("remotes")!;
+            var pal = (nint)Of(remotes[uid], "Owner")!;
+            var back = same ? pal : (nint)Of(remotes[Wire.OtherUid], "Owner")!;
+            h.Call("ReceiveState", uid, pal, state.RootElement);
+            foreach(var once in new[] { "carryOnce", "lewdOnce", "dpsOnce", "toyOnce", "remoteToyOnce" }) h.Put(once, uid);
+            var spots = (HashSet<(string, int, bool)>)h.Get("dpsOnceFor")!;
+            spots.Add((uid, 0, false));
+            Headless.Answer("IClientState.IsLoggedIn", _ => true);
+            try { h.Call("DropRemote", uid); }
+            finally { StandIn.Answers.TryRemove("IClientState.IsLoggedIn", out _); }
+            h.Call("ReceiveState", uid, back, state.RootElement);
+            var who = same ? "same character" : "another character";
+            Is(wrong, $"{who}, 18+", h.Call("LewdOk", uid), same);
+            Is(wrong, $"{who}, toy", h.Call("ToyOkFrom", remotes[uid]), false);
+            Is(wrong, $"{who}, remote", h.Call("RemoteToyAccepted", uid), false);
+            // (a new yes for another spot mustn't bring the old one back)
+            if(!same) { h.Put("dpsOnce", uid); spots.Add((uid, 1, false)); }
+            Is(wrong, $"{who}, first spot", h.Call("DpsAcceptedFor", remotes[uid], 0, false), same);
+        }
+        check("back under the same code: only the same character gets the once kept for them", wrong, "so it is");
+    }
 
     // ---- other plugins
 

@@ -781,7 +781,12 @@ public sealed partial class Plugin {
         carryOnce.Remove(uid);
         tailDragOnce.Remove(uid);
         kissOnce.Remove(uid);
+        // (another character can arrive under the same code before the next frame. Only OnceAgain may bring a yes back)
+        lewdOnce.Remove(uid);
         dpsOnce.Remove(uid);
+        if(dpsOnceFor.Count > 0) dpsOnceFor.RemoveWhere(d => d.Uid == uid);
+        toyOnce.Remove(uid);
+        remoteToyOnce.Remove(uid);
         undressOnce.Remove(uid);
         leadFrom.Remove(uid);
         if(handsAsking == uid) handsAsking = string.Empty;
