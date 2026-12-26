@@ -502,8 +502,7 @@ public sealed partial class Plugin {
             if(!config.KissCrouch) text.Append(",\"kc\":0");   // (your legs take no part in a kiss on your lips)
             if(config.GrabCrouchOn) text.Append(",\"gc\":1");   // (you crouch and kneel to reach a grab: pairs see you do it)
         }),
-        new("way of holding hands", holdPoses.WriteStep),
-        new("ways of holding hands", holdPoses.HoldPosesState),
+        new("ways of holding hands", holdPoses.State),
         new("lead", LeadState),
         new("claims", text => text.Append(",\"lc\":").Append(claimCount)),
         new("hands' consent", HandConsentState),
@@ -721,8 +720,7 @@ public sealed partial class Plugin {
         }),
         new("hands", ReceiveHolds),
         new("leashes", ReceiveLeashes),
-        new("ways of holding hands", HoldPoses.ReceiveSteps),
-        new("way of holding hands", HoldPoses.ReceiveTime),
+        new("ways of holding hands", HoldPoses.Receive),
         new("phone", ReceivePhone),
         new("sign", ReceiveSign),
         new("elbows", ReceiveFreeElbow),

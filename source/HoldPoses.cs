@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Numerics;
+using System.Text;
 using System.Text.Json;
 using static GrabbySlappy.HoldPoseData;
 
@@ -72,39 +73,35 @@ internal sealed class HoldPoses(Holds holds, Func<nint, nint> gposeOriginalOf, F
         myHoldPoses[real] = (step, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0);
     }
 
-    internal void WriteStep(System.Text.StringBuilder text) {   // (/slappy cpose)
+    internal void State(StringBuilder text) {
+        // (older pairs have one pick for everyone)
         if(holdPoseStep != 0 || holdPoseAt > 0) text.Append(",\"hps\":").Append(holdPoseStep);
         if(holdPoseAt > 0) text.Append(CultureInfo.InvariantCulture, $",\"hpa\":{holdPoseAt:0.###}");
-    }
 
-    internal string HoldPosesState() {
-        if(myHoldPoses.Count == 0) return string.Empty;
-        var text = new System.Text.StringBuilder();
+        var from = text.Length;
         foreach(var (who, pick) in myHoldPoses) {
             if(identOf(who) is not { Length: > 0 } ident) continue;
-            text.Append(text.Length == 0 ? "" : ",").Append(FormattableString.Invariant($"\"{ident}\":[{pick.Step},{pick.At:0.###}]"));
+            text.Append(text.Length == from ? ",\"hpp\":{" : ",").Append(CultureInfo.InvariantCulture, $"\"{ident}\":[{pick.Step},{pick.At:0.###}]");
         }
-        return text.Length == 0 ? string.Empty : ",\"hpp\":{" + text + "}";
+        if(text.Length != from) text.Append('}');
     }
 
-    internal static void ReceiveSteps(RemotePlayer r, JsonElement d) {
-        r.Holding.HoldPoseStep = Math.Clamp(Int(d, "hps", 0), 0, 1000);
-        try { ReceiveHoldPoses(r, d); } catch(Exception) { r.Holding.HoldPoses = null; throw; }
-    }
-
-    internal static void ReceiveTime(RemotePlayer r, JsonElement d) =>
-        r.Holding.HoldPoseAt = d.TryGetProperty("hpa", out var hpa) && hpa.ValueKind == JsonValueKind.Number && hpa.NumDouble(out var hpaAt) && double.IsFinite(hpaAt) ? r.Holding.PickedAt("hpa", hpaAt) : 0;
-
-    private static void ReceiveHoldPoses(RemotePlayer remote, JsonElement d) {
+    internal static void Receive(RemotePlayer remote, JsonElement d) {
+        remote.Holding.HoldPoseStep = Math.Clamp(Int(d, "hps", 0), 0, 1000);
         remote.Holding.HoldPoses = null;
-        if(!d.TryGetProperty("hpp", out var all) || all.ValueKind != JsonValueKind.Object) return;
-        var got = new Dictionary<string, (int, double)>();
-        foreach(var one in all.EnumerateObject()) {
-            if(got.Count >= 8 || one.Name.Length is 0 or > 96 || one.Value.ValueKind != JsonValueKind.Array || one.Value.GetArrayLength() != 2) continue;
-            if(!one.Value[0].NumInt32(out var step) || !one.Value[1].NumDouble(out var at) || !double.IsFinite(at)) continue;
-            got[one.Name] = (Math.Clamp(step, 0, 1000), remote.Holding.PickedAt(one.Name, at));
+        try {
+            if(!d.TryGetProperty("hpp", out var all) || all.ValueKind != JsonValueKind.Object) return;
+            var got = new Dictionary<string, (int, double)>();
+            foreach(var one in all.EnumerateObject()) {
+                if(got.Count >= 8 || one.Name.Length is 0 or > 96 || one.Value.ValueKind != JsonValueKind.Array || one.Value.GetArrayLength() != 2) continue;
+                if(!one.Value[0].NumInt32(out var step) || !one.Value[1].NumDouble(out var at) || !double.IsFinite(at)) continue;
+                got[one.Name] = (Math.Clamp(step, 0, 1000), remote.Holding.PickedAt(one.Name, at));
+            }
+            remote.Holding.HoldPoses = got;
+        } finally {
+            // (their old pick still counts if a name in "hpp" can't be read)
+            remote.Holding.HoldPoseAt = d.TryGetProperty("hpa", out var hpa) && hpa.ValueKind == JsonValueKind.Number && hpa.NumDouble(out var hpaAt) && double.IsFinite(hpaAt) ? remote.Holding.PickedAt("hpa", hpaAt) : 0;
         }
-        remote.Holding.HoldPoses = got;
     }
 
     internal bool OnBody(nint a, nint b) => KindFor(a, b, false) is var kind && kind >= 0 && HoldKinds[kind].OnBody;

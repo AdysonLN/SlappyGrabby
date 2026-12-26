@@ -799,7 +799,7 @@ public sealed partial class Plugin {
         trees.AddRange(Subtree(body, pose, spineIndex >= 0 ? spineIndex : chestIndex >= 0 ? chestIndex : neckIndex >= 0 ? neckIndex : headIndex));
         // (the hips turn too, standing free - the legs with them; and back, once they're not)
         var hipsIndex = BoneIndex(body, pose, "n_hara");
-        var filming = SelfActor() is { } filmSelf && filmSelf.Address == actor ? Phone.PhoneFilming : RemoteFor(actor)?.Phone.PhoneFilming == true;
+        var filming = SelfActor() is { } filmSelf && filmSelf.Address == actor ? PhoneFilming : RemoteFor(actor)?.Phone.PhoneFilming == true;
         var hipsFree = p.Look && !filming && hipsIndex >= 0 && PhoneHipsFree(actor);
         var hipsHad = phoneHips.TryGetValue(actor, out var hipsWas) ? hipsWas : 0f;
         // (picked up: the hips are the carry's at once - no feet to keep on the ground)

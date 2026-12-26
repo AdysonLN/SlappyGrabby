@@ -245,6 +245,11 @@ internal static class Arrive {
         Is(wrong, "their no to an animation, beside a pair emote that can't be read", ((Array)Of(Of(other, "Anim"), "No")!).Length, 1);
         if(Of(other, "RaisedSign") == null) wrong.Add("their sign isn't taken beside a pair emote that can't be read");
         Is(wrong, "lines with that one", said.Count(l => l.Contains("pair emote couldn't be read")), 1);
+        // (a broken name among their picks for each hand: the old pick for everyone still comes through)
+        Wire.Hear(h, Wire.OtherUid, """{"v":1,"h":[],"hps":3,"hpa":42.125,"hpp":{"first":[1,2],"\ud800":[2,3]}}""");
+        Is(wrong, "no partial hand picks", Of(other, "HoldPoses"), null);
+        Is(wrong, "their old step", Of(other, "HoldPoseStep"), 3);
+        Is(wrong, "when they picked it", Of(other, "HoldPoseAt"), 42.125);
         check("a part that can't be read: the rest is taken, what's refused and let go of first, one line for each", wrong, string.Join("; ", lines.Select(l => l.Trim())));
 
         // (their "hx", hands ticked off again there: your own tick for them isn't theirs to take away any more)
