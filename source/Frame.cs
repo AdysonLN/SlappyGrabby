@@ -458,6 +458,17 @@ public sealed partial class Plugin {
         lists.UiLast.Run();
     }
 
+    private void UpdateCommandKeys() {
+        var pressed = keys.ReadCommands();
+        if(pressed.Climax) ClimaxCommand();
+        if(pressed.Cum) CumCommand();
+        if(pressed.CumAim) CumAimCommand();
+        if(pressed.Carry) carrying.CarryCommand();
+        if(pressed.TailDrag) TailDragCommand();
+        if(pressed.Leash) LeashCommand(null);
+        if(pressed.Hug) HugCommand();
+    }
+
     private void UpdateToys() => ownToys.Tick(new ToyInput(config.ToysOn && keys.PanicKeyDown(config.ToysStopKey), keys.Capturing != 0 || keys.Typing && !StopsWhileTyping(config.ToysStopKey, ModsDown()),
         remoteToyFelt, toyPosing.WandTicks, toyPosing.WandTaken, toyPosing.WandGiven));
 

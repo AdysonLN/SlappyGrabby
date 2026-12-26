@@ -21,16 +21,3 @@ internal sealed partial class Keys {
         return Typing || !Allowed || !config.Enabled || Objects.LocalPlayer == null ? default : pressed;
     }
 }
-
-public sealed partial class Plugin {
-    private void UpdateCommandKeys() {
-        var pressed = keys.ReadCommands();
-        if(pressed.Climax) ClimaxCommand();
-        if(pressed.Cum) CumCommand();
-        if(pressed.CumAim) CumAimCommand();
-        if(pressed.Carry) carrying.CarryCommand();
-        if(pressed.TailDrag) TailDragCommand();
-        if(pressed.Leash) LeashCommand(null);
-        if(pressed.Hug) HugCommand();
-    }
-}

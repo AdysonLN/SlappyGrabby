@@ -823,7 +823,6 @@
 5 Edges, not yet:
   AutoPair.cs
   CodeTrust.cs
-  CommandKeys.cs
   Commands.cs
   DevWindow.cs
   DpsDev.cs
