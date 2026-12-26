@@ -50,7 +50,7 @@ public sealed partial class Plugin {
             seen++; if(RpWasDrawn(model, renderFrame)) drawn++;
         }
         RpCountDraws(any);
-        if(LoggingOn && Environment.TickCount64 - rpCountSaid > 4000) { rpCountSaid = Environment.TickCount64; Log.Trace("props", $"count: {all} out, {far} too far, {loaded} loaded, {seen} in view, {(rpDrawHook.IsOn ? drawn : -1)} drawn, {propsFrame.LeftAlone} put back as they were, {looseModels.SkeletonsNow} of {LooseModels.SkeletonPlaces} skeletons (listed {LooseModels.SkeletonsListed() ?? -1}, sorted {LooseModels.SkeletonsSorted()}), {ImGui.GetIO().Framerate:0} fps"); }
+        if(LoggingOn && Environment.TickCount64 - rpCountSaid > 4000) { rpCountSaid = Environment.TickCount64; Log.Trace("props", $"count: {all} out, {far} too far, {loaded} loaded, {seen} in view, {(rpDrawHook.IsOn ? drawn : -1)} drawn, {propsFrame.LeftAlone} put back as they were, {ownObjects.SkeletonsNow} of {OwnObjects.SkeletonPlaces} skeletons (listed {OwnObjects.SkeletonsListed() ?? -1}, sorted {OwnObjects.SkeletonsSorted()}), {ImGui.GetIO().Framerate:0} fps"); }
         ImGui.SetNextWindowBgAlpha(.72f);
         ImGui.SetNextWindowPos(screen.Pos + new Vector2(24, 120) * UiScale, ImGuiCond.FirstUseEver);
         if(ImGui.Begin("Props##GrabbySlappyRpCount", ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav)) {
@@ -60,7 +60,7 @@ public sealed partial class Plugin {
             Line("In view", $"{seen}");
             Line("Drawn", !rpDrawHook.IsOn ? "not known" : $"{drawn}", rpDrawHook.IsOn && drawn < seen);
             Line("Stand-ins", rpPlainTry ? $"{rpPlainWas}" : "off");
-            Line("Game models", $"{looseModels.SkeletonsNow} of {LooseModels.SkeletonPlaces}", looseModels.SkeletonsNow >= LooseModels.SkeletonsFull);
+            Line("Game models", $"{ownObjects.SkeletonsNow} of {OwnObjects.SkeletonPlaces}", ownObjects.SkeletonsNow >= OwnObjects.SkeletonsFull);
             Line("FPS", $"{ImGui.GetIO().Framerate:0}");
         }
         ImGui.End();

@@ -77,12 +77,12 @@ public sealed partial class Plugin {
     /// <summary>(Every frame) the next few.</summary>
     private void UpdateRpTest() {
         // (people come in: room made for them, before the game's list is full)
-        if(looseModels.SkeletonsNow > LooseModels.SkeletonsShed && rpTestN > 0) { var go = props.All.Where(i => i.Test).Take(looseModels.SkeletonsNow - LooseModels.SkeletonsFull).Select(i => i.P.Id).ToArray(); foreach(var id in go) props.Remove(id); if(go.Length > 0) { rpTestNext.Clear(); looseModels.LooseShed(); Say($"[Slappy & Grabby] {go.Length} test props taken away: the game needs the room."); } }
+        if(ownObjects.SkeletonsNow > OwnObjects.SkeletonsShed && rpTestN > 0) { var go = props.All.Where(i => i.Test).Take(ownObjects.SkeletonsNow - OwnObjects.SkeletonsFull).Select(i => i.P.Id).ToArray(); foreach(var id in go) props.Remove(id); if(go.Length > 0) { rpTestNext.Clear(); ownObjects.LooseShed(); Say($"[Slappy & Grabby] {go.Length} test props taken away: the game needs the room."); } }
         if(rpTestNext.Count == 0) return;
         if(SelfActor() is not { } me || !config.Enabled) { rpTestNext.Clear(); return; }
         // (the game takes no more of them; or it's on its knees)
         rpTestSlow = Framework.UpdateDelta.TotalSeconds > .16 ? rpTestSlow + Framework.UpdateDelta.TotalSeconds : 0;
-        if(!looseModels.LooseRoom(20)) { rpTestNext.Clear(); Say($"[Slappy & Grabby] stopped at {props.Tests()} props. The game can animate {LooseModels.SkeletonPlaces} models at once, everyone's together, and crashes past that. {looseModels.SkeletonsNow} are in use."); return; }
+        if(!ownObjects.LooseRoom(20)) { rpTestNext.Clear(); Say($"[Slappy & Grabby] stopped at {props.Tests()} props. The game can animate {OwnObjects.SkeletonPlaces} models at once, everyone's together, and crashes past that. {ownObjects.SkeletonsNow} are in use."); return; }
         var refused = looseModels.LooseFailures > 0 || !propModels.Works && props.Tests() > 40; if(refused || rpTestSlow > 2) { rpTestNext.Clear(); Say($"[Slappy & Grabby] stopped at {props.Tests()} props: {(refused ? "the game takes no more models" : "under 6 FPS")}. /slappy prop test clear"); return; }
         for(int k = 0, most = Math.Clamp(rpTestMany / 300, 3, 16); k < most && rpTestNext.Count > 0; k++) {
             var type = rpTestNext.Dequeue();

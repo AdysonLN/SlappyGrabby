@@ -82,6 +82,56 @@ internal sealed class OwnObjects(Func<bool> hooked, Func<double> now) {
 
     internal void DeleteQueuedObjects() => characters.Step(now(), objectsGoing);
 
+    // ---- how many there's room for. The game goes through every skeleton there is each frame - everyone's body, clothes, weapons, mounts, and
+    // each loose model of ours - and has a list for them with 2048 places. One more, and it crashes (seen at 2051, 25 December 2026). So they're
+    // counted, and none of ours is made once there's hardly any room left: what the zone itself brings comes first.
+
+    internal const int SkeletonPlaces = 2048;
+    internal const int SkeletonsFull = 1900, SkeletonsShed = 1985;   // (no more of ours from here on; from here on some of the test props go)
+    private int skeletonsNow, skeletonsOurs, looseComing;
+    private long skeletonsAt;
+    internal void LooseLoading(int loading) => looseComing = loading;
+    internal void LooseStarted() => looseComing++;
+    internal int SkeletonsNow => skeletonsNow;
+    /// <summary>...but for ours.</summary>
+    internal int SkeletonsOthers => skeletonsNow - skeletonsOurs;
+    /// <summary>Whether there's room for that many more, now.</summary>
+    internal bool LooseRoom(int more) => SkeletonRoom(skeletonsNow, looseComing + more);
+    /// <summary>Some of ours taken away to make room: gone in a moment, and only counted again once they are.</summary>
+    internal void LooseShed() => (skeletonsNow, skeletonsAt) = (SkeletonsFull, Environment.TickCount64 + 1000);
+
+    /// <summary>(The game's tick) how many there are. Not to be told just now - logged out, nobody there: as many others as there were.</summary>
+    internal void CountSkeletons(LooseModels models, Func<bool> tested) {
+        var now = Environment.TickCount64;
+        if(now - skeletonsAt < (skeletonsNow > 1200 || tested() ? 0 : 500)) return;
+        skeletonsAt = now;
+        // (ours are known in any case, each has one: never fewer than those and a few people)
+        var ours = models.LooseSkeletons();
+        (skeletonsNow, skeletonsOurs) = (Math.Max(ours + 60, SkeletonsListed() ?? skeletonsNow - skeletonsOurs + ours), ours);
+    }
+
+    /// <summary>Gone along the list they're in, from your own. Stopped a little past what fits. Null: yours isn't there.</summary>
+    internal static unsafe int? SkeletonsListed() {
+        if(Objects.LocalPlayer is not { } me || ObjectAt(me.Address) is var who && who == null) return null;
+        var draw = who->DrawObject;
+        if(draw == null || draw->Object.GetObjectType() != SceneObjectType.CharacterBase) return null;
+        var mine = ((CharacterBase*)draw)->Skeleton;
+        if(mine == null) return null;
+        // (what's in it is told by its kind: anything else is the list's end)
+        var kind = (nint)mine->VirtualTable; var n = 1; const int most = SkeletonPlaces + 64;
+        var s = mine->LinkedListNext;
+        for(; s != null && s != mine && (nint)s->VirtualTable == kind && n < most; s = s->LinkedListNext) n++;
+        if(s == mine) return n;                                  // (once round: all of them)
+        for(s = mine->LinkedListPrevious; s != null && s != mine && (nint)s->VirtualTable == kind && n < most; s = s->LinkedListPrevious) n++;
+        return n;
+    }
+
+    /// <summary>As the game had it last (minus: not just now), to compare.</summary>
+    internal static unsafe int SkeletonsSorted() { try { var n = Skeleton.SortedSkeletonCount(); return n == null ? -2 : *n; } catch(Exception) { return -3; } }
+
+    /// <summary>Whether there's room for that many more, those still loading counted in.</summary>
+    internal static bool SkeletonRoom(int there, int coming) => there + coming < SkeletonsFull;
+
     internal const byte LooseLoaded = 3, LooseFailed = 4;         // (as the game asks it: IsPrimaryLoaded)
 
     private readonly RetiredModels retired = new(InTheWorld, m => LooseState(m) is LooseLoaded or LooseFailed, LooseHidden, LooseDestroyed);   // (let go of, not destroyed yet)

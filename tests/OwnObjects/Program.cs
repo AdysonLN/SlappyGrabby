@@ -395,7 +395,7 @@ internal static class BuiltPlugin {
                 && !Done(true, 0, "asked", 10, 9, 12.9) && Done(true, 0, "asked", 10, 9, 13.1);
         });
         Case("skeletons: no room for one more of ours from 1900 on, those that load counted in", _ => {
-            bool Room(int there, int coming) => (bool)Headless.Dll.GetType("GrabbySlappy.LooseModels", true)!.GetMethod("SkeletonRoom", Headless.Any)!.Invoke(null, [there, coming])!;
+            bool Room(int there, int coming) => (bool)Headless.Dll.GetType("GrabbySlappy.OwnObjects", true)!.GetMethod("SkeletonRoom", Headless.Any)!.Invoke(null, [there, coming])!;
             return Room(1899, 0) && !Room(1900, 0) && Room(1890, 9) && !Room(1890, 10);
         });
         Case("a loose model's body: there for its skeleton, not given as somebody", h => {

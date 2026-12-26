@@ -184,7 +184,7 @@ internal sealed class LooseModels(OwnObjects own, Func<double> clock, Func<int> 
         if(own.AllGoing) return;                                 // (unloading: all of them go at once, none made any more - PropModels.End)
         var now = clock();
         try {
-            CountSkeletons();
+            own.CountSkeletons(this, looks.Tested);
             LooseGiveBack(now);
             if(loose.Count > 0) StepLoose(now);
         } catch(Exception ex) {
@@ -201,8 +201,9 @@ internal sealed class LooseModels(OwnObjects own, Func<double> clock, Func<int> 
         if(looseIn != zone) { LooseNone(); looseIn = zone; return; }
         if(looks.Gone(now)) LooseForget();
         var all = loose.ToArray();
-        looseComing = 0;
+        var looseComing = 0;
         foreach(var (_, one) in all) if(one.Next != null) looseComing++;
+        own.LooseLoading(looseComing);
         var left = 200;                                          // (of a great many: not all in one go)
         foreach(var (key, one) in all) {
             if(one.Before != null && frame() >= one.BeforeTill) LooseBeforeAway(one);
@@ -232,8 +233,8 @@ internal sealed class LooseModels(OwnObjects own, Func<double> clock, Func<int> 
             if(one.Next == null && one.WantedIn < frame() - 2) continue;
             if(!looks.Ready(now)) continue;
             // (the game has no place for more)
-            if(one.Next == null && !SkeletonRoom(skeletonsNow, looseComing)) continue;
-            if(one.Next == null) { LooseMake(key.Owner, one, now); if(one.Next != null) looseComing++; }
+            if(one.Next == null && !own.LooseRoom(0)) continue;
+            if(one.Next == null) { LooseMake(key.Owner, one, now); if(one.Next != null) own.LooseStarted(); }
             else {
                 LooseArrives(one, one.Next, now);
                 if(one.Next == null && one.Now != null && RpSlot(key.Slot)) looks.Arrived(key.Owner, key.Slot);
@@ -365,54 +366,11 @@ internal sealed class LooseModels(OwnObjects own, Func<double> clock, Func<int> 
         (one.WantedAt, one.WantedIn) = (clock(), frame());
     }
 
-    // ---- how many there's room for. The game goes through every skeleton there is each frame - everyone's body, clothes, weapons, mounts, and
-    // each loose model of ours - and has a list for them with 2048 places. One more, and it crashes (seen at 2051, 25 December 2026). So they're
-    // counted, and none of ours is made once there's hardly any room left: what the zone itself brings comes first.
-
-    internal const int SkeletonPlaces = 2048;
-    internal const int SkeletonsFull = 1900, SkeletonsShed = 1985;   // (no more of ours from here on; from here on some of the test props go)
-    private int skeletonsNow, skeletonsOurs, looseComing;
-    private long skeletonsAt;
-    internal int SkeletonsNow => skeletonsNow;
-    /// <summary>...but for ours.</summary>
-    internal int SkeletonsOthers => skeletonsNow - skeletonsOurs;
-    /// <summary>Whether there's room for that many more, now.</summary>
-    internal bool LooseRoom(int more) => SkeletonRoom(skeletonsNow, looseComing + more);
-    /// <summary>Some of ours taken away to make room: gone in a moment, and only counted again once they are.</summary>
-    internal void LooseShed() => (skeletonsNow, skeletonsAt) = (SkeletonsFull, Environment.TickCount64 + 1000);
-
-    /// <summary>(The game's tick) how many there are. Not to be told just now - logged out, nobody there: as many others as there were.</summary>
-    private void CountSkeletons() {
-        var now = Environment.TickCount64;
-        if(now - skeletonsAt < (skeletonsNow > 1200 || looks.Tested() ? 0 : 500)) return;
-        skeletonsAt = now;
-        // (ours are known in any case, each has one: never fewer than those and a few people)
+    internal int LooseSkeletons() {
         var ours = 0;
         foreach(var one in loose.Values) { if(one.Now != null) ours++; if(one.Before != null) ours++; }
-        (skeletonsNow, skeletonsOurs) = (Math.Max(ours + 60, SkeletonsListed() ?? skeletonsNow - skeletonsOurs + ours), ours);
+        return ours;
     }
-
-    /// <summary>Gone along the list they're in, from your own. Stopped a little past what fits. Null: yours isn't there.</summary>
-    internal static unsafe int? SkeletonsListed() {
-        if(Objects.LocalPlayer is not { } me || ObjectAt(me.Address) is var who && who == null) return null;
-        var draw = who->DrawObject;
-        if(draw == null || draw->Object.GetObjectType() != ObjectType.CharacterBase) return null;
-        var mine = ((CharacterBase*)draw)->Skeleton;
-        if(mine == null) return null;
-        // (what's in it is told by its kind: anything else is the list's end)
-        var kind = (nint)mine->VirtualTable; var n = 1; const int most = SkeletonPlaces + 64;
-        var s = mine->LinkedListNext;
-        for(; s != null && s != mine && (nint)s->VirtualTable == kind && n < most; s = s->LinkedListNext) n++;
-        if(s == mine) return n;                                  // (once round: all of them)
-        for(s = mine->LinkedListPrevious; s != null && s != mine && (nint)s->VirtualTable == kind && n < most; s = s->LinkedListPrevious) n++;
-        return n;
-    }
-
-    /// <summary>As the game had it last (minus: not just now), to compare.</summary>
-    internal static unsafe int SkeletonsSorted() { try { var n = Skeleton.SortedSkeletonCount(); return n == null ? -2 : *n; } catch(Exception) { return -3; } }
-
-    /// <summary>Whether there's room for that many more, those still loading counted in.</summary>
-    internal static bool SkeletonRoom(int there, int coming) => there + coming < SkeletonsFull;
 
     internal (int There, int Coming) LooseCount() {
         int weapons = 0, coming = 0;

@@ -52,7 +52,7 @@ internal static class Program {
     private static object? Of(object on, string name) => Headless.Field(on.GetType(), name)!.GetValue(on);
     /// <summary>Who may have it: what was taken out of the plugin, or the plugin itself.</summary>
     private static IEnumerable<object> Owners() {
-        foreach(var part in new[] { "propModels", "propPack", "looseModels" }) {
+        foreach(var part in new[] { "propModels", "propPack", "looseModels", "ownObjects" }) {
             if(Headless.Field(Headless.PluginType, part)?.GetValue(h.Plugin) is not { } its) continue;
             yield return its;
             if(part == "propModels") yield return Of(its, Headless.Field(its.GetType(), "looks") != null ? "looks" : "<looks>P")!;

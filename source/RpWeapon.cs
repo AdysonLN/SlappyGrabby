@@ -55,10 +55,10 @@ internal sealed class PropModels(Settings config, OwnObjects ownObjects, LooseMo
     internal bool IsLoose(nint owner, nint slot) => looseModels.LooseOf(owner, slot) != null;
 
     /// <summary>How many props there's room for: a stand-in's one of the few characters there can be.</summary>
-    /// (A loose one: as many as there's use for, while the game's list has places - LooseModels.cs. Ours are in what's counted there)
+    /// (A loose one: as many as there's use for, while the game's list has places - OwnObjectsGame.cs. Ours are in what's counted there)
     /// <param name="tests">Test props: as many more.</param>
     /// <param name="standIns">...as stand-ins.</param>
-    internal int RoomFor(int tests, int standIns) => Loose ? Math.Clamp(LooseModels.SkeletonsFull - RpModelsSpare - looseModels.SkeletonsOthers, RpModelsLeast, RpModelsEver) + tests : standIns;
+    internal int RoomFor(int tests, int standIns) => Loose ? Math.Clamp(OwnObjects.SkeletonsFull - RpModelsSpare - ownObjects.SkeletonsOthers, RpModelsLeast, RpModelsEver) + tests : standIns;
 
     /// <summary>What they have there hidden this moment: its loose model, its stand-in.</summary>
     internal void Hide(nint owner, nint slot) {
