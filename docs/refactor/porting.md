@@ -178,7 +178,7 @@ Its other new files have their own names. They are listed in [architecture.md, 5
 | Mouth, head, throat and face with a prop | No new files: `RpFaces.cs`, `RpMouth.cs`, `RpHead.cs` and `RpThroat.cs` are the classes `PropFaces`, `PropMouths`, `PropHeads` and `PropThroats` now |
 | How fingers lie round a thing | No new files: `RpGrip.cs` and `RpTopHold.cs` are the static class `GripWork`, with the fingers' part of six other `Rp...` files, and `RpGripsKept.cs` is the class `Grips` |
 | The faces' tables | No new files: `FacePoses.cs`, `ExpressionPreviews.cs`, `IdleExpressions.cs`, `IdleFacePoses.cs` (`IdlePose`) and `TongueRig.cs` are static classes now, and `FaceMotion` is a class beside `Plugin` |
-| Crouching | No new file: `Crouch.cs` is the class `Crouching`. What it asks of other features went to `Frame.cs`, what it does to the legs to `KissLegs.cs` |
+| Crouching | No new file: `Crouch.cs` is the class `Crouching`. What it asks of other features went to `Frame.cs`, what it does to the legs to `Stances` (`KissLegs.cs`) |
 | Mouths and holes | `MouthSounds`, `PosedBones` (bones posed over the game's). `MouthFace.cs` is the class `OpenMouths`, `HoleOpen.cs` is `OpenHoles`, `HoleFit.cs` is `HoleFits` |
 | Hands on something | No new file: `Hands.cs` has `Holds`, `Acting` and `HandHold` with its parts |
 | Actors' own settings | No new file: `GposeProfiles.cs` is the class `ActorSettings` |
@@ -291,7 +291,7 @@ By name, for the refactor's own commits. If a name isn't here and isn't on `main
 | `CrouchLegs`, `CrouchWheel`, `CrouchState` and the constants `CrouchSquat`, `CrouchMost`, `CrouchStep` and the like | `Crouching.Legs`, `Crouching.Wheel`, `crouching.State`; `Crouching.Squat`, `Most`, `Step` | `139f42a1`, `981be2ec` |
 | `ReceiveCrouch(remote, json)` | `Crouching.Read(json)` gives the level | `8e237587` |
 | `CrouchedJustNow`, `NoteCrouchPosed`, `NoteCrouchShift`, `CrouchedLately`, `CrouchMoved`, `CrouchedHung` | `crouching`: `PosedNow`, `NotePosed`, `Shifted`, `Shifts`, `Moved`, `Hung` | `139f42a1`, `981be2ec` |
-| `CrouchOne`, `ApplyCrouch` | `LegsByHand` (`KissLegs.cs`) puts the legs down; `CrouchAfterKisses` (`Frame.cs`) goes through everybody. For one: `crouching.Down(who)` | `9c150f2b`, `c35003da`, `139f42a1` |
+| `CrouchOne`, `ApplyCrouch` | `stances.LegsByHand` (`KissLegs.cs`) puts the legs down; `CrouchAfterKisses` (`Frame.cs`) goes through everybody. For one: `crouching.Down(who)` | `9c150f2b`, `c35003da`, `139f42a1` |
 | `MouthNote`, `HoleNote`, `HoleFitNote`, `ClitNote`; a state made in `mouthStates` for a lick | `openMouths.Note`, `openHoles.Note`, `holeFits.Note`, `openHoles.LickClit`; `openMouths.Lick` | `27c1189c`, `1415dbe6` |
 | `mouthStates.TryGetValue(...)`, `holeStates.TryGetValue(...)` | `openMouths.Inside(on)`, `openHoles.Inside(on, which)`, `openHoles.InUse(on, which)`, `openHoles.AllInUse()` | `27c1189c`, `1415dbe6` |
 | `MouthMiddle`, `MouthRoom`, `MouthRoomNote`, `ThroatDepthsFor` | `openMouths`: `Middle`, `Room`, `MeasureRoom`, `ThroatDepthsFor` | `27c1189c` |
@@ -615,7 +615,8 @@ What each holds and when it is made: [architecture.md, 5.17](architecture.md#517
 | `dpsNow.Any(d => d.From == who \|\| d.On == who)` | `scene.Dps.Has(who)`; not counting hands: `Has(who, hands: false)` |
 | Something in that spot of theirs | `scene.Dps.Takes(who, DpsLink.Pussy)`, and `Gives(who)`, `Gives(who, which)` for the other side |
 | `dpsAnal.Contains((from, on, which))`, `dpsFinger.Contains(...)` | `scene.Dps.Anal(from, on, which)`, `scene.Dps.Finger(from, on, which)` |
-| `kissStances.TryGetValue(who, out var st)`, only to look | `scene.Stances.Of(who) is { } st`. To change it: as before |
+| `kissStances.TryGetValue(who, out var st)`, only to look | `scene.Stances.Of(who) is { } st`. To give it to another body `stances.HandOver(from, to)`, to take it away `stances.Take(who)` |
+| `HandsLegs`, `HandsBowOut`, `KissStanceHoldOne`, `HoldSpotNow`, `LeanLegs` in `Plugin` | The same names on `stances` (`KissLegs.cs`). `handsBow`, `handsBowLast` and `legMeasure` are private there: `BowToHands`, `BowingToHands`, `MeasureLegs` |
 | `handsPosedNow.TryGetValue(who, out var bones) && bones.Contains(bone)` | `scene.Posed.Has(who, bone)` |
 | `dpsNow = list.ToArray()` | `scene.Publish(DpsLinks.Of(scene.Dps, list))`, in the fact's one maker only |
 | In a suite: a field or method of `Plugin` that is inside a feature now | A name with dots, as deep as you like, and with a \| between, whichever there is: `h["crouching.yours\|crouchLevel"]`, `h.Get(...)`, `h.Put(...)`, `h.Call("RpReady\|propPack.Ready")` (`Headless.cs`). Keep the old name in it: with the new one alone, a reference written from an older build loses the case. A wrong name throws. A field of a struct can't be set so: set the struct (`e269f03f`) |

@@ -743,7 +743,7 @@ Suite `tests/Scene`. Commits `b2e9b68` to `68e74d5`. Not tried in the game.
 - **One maker for each.** `Publish` is open to all of `Plugin`, and no test holds this.
 - **When it is made hasn't changed.** Whoever runs before a maker in a frame has the last frame's fact, and somebody in it can have gone since: `ObjectAlive` before you read them. Keep none past the frame. The one exception is `dpsBeforeGpose`, which takes a DPS along into GPose.
 - **Ask a question** instead of looking through it: `Has`, `HasOther`, `Between`, `With`, `Gives`, `Takes`, `Into`, `Anal`, `Finger` for a DPS, `Fingers`, `Fingered`, `OnSelf`, `By`, `Lips`, `Moves` and others for the rest. A question that is missing goes on the fact's class, with the plain loop it stands for in `tests/Scene`. A `foreach` is right where you do something for each.
-- **`scene.Stances` and `scene.Posed` aren't published.** They look into `kissStances` and `handsPosedNow` at the moment you ask, because both change while the bones are posed. What `Stances.Of` returns is to be read only. Who changes one takes it from the dictionary: `KissLegs`, `GposeStance` and `SurfaceBody` the first, `Hands`, `HandPlaceArm` and `Phone` the second.
+- **`scene.Stances` and `scene.Posed` aren't published.** They look into `kissStances` and `handsPosedNow` at the moment you ask, because both change while the bones are posed. What `Stances.Of` returns is to be read only (its type is `PosedLegs`). The first is written by the class `Stances` alone; who takes a stance over asks it, `HandOver` or `Take`. The second is still written from the dictionary: `Hands`, `HandPlaceArm` and `Phone`.
 - **Turned off or logged out**, the row `scene` in `Stops` empties all five, and `dpsBeforeGpose`. `Stances` and `Posed` are their makers' to empty. For the first that's the row `kneels` (`KissStancesLetGo`): logged out they are over at once, turned off nobody is held down any more, and what is left once the bones aren't posed (half a second later) is over too (`KissStancesOver`, called in `BonesBefore`). A crouch by the wheel is the row `crouch wheel`: your level and those kept in GPose go.
 
 Who has been posed as carrying or carried in this frame is in it too, set by `CarryPoser`: `CarryMoved(who)` for the carried one, `Carrier(who)` for the other, `InCarryPose(who)` for either.
@@ -940,7 +940,7 @@ Suite `tests/Crouching`. Commits `504611f2`, `9c150f2b` (asked, not looked up in
 | `Over()`, `State()`, `Read(json)` | The row `crouch wheel` in `Stops`; what a pair is told and what one says, unchanged |
 
 - **What asks other features is still `Plugin`'s**, in `Frame.cs`: `UpdateCrouch` (key, wheel, leaning, walked off), `CrouchBeforeHands`, `CrouchAfterKisses`. The wheel is counted by `PhoneMouse`, for the crouch and for the phone each by itself (5.42).
-- **What it does to the legs** is in `KissLegs.cs`: `LegsByHand`, `LegsShifted`, `LegsPosed`, `HeelsLiftModel`, `CrouchLog`, `Seated`. Planned: 6.6e. A lean's legs come from there too: 5.33.
+- **What it does to the legs** is in the class `Stances` (`KissLegs.cs`): `LegsByHand`, `LegsShifted`, `LegsPosed`, `HeelsLiftModel`, `CrouchLog`. `Seated` is in `Leaning`. A lean's legs come from there too: 5.33.
 - An actor's level outside GPose is still kept in `ActorOne.Crouch`. Set it through `Set`.
 
 ### 5.28 Mouths, holes, and what goes by a measured body
@@ -1053,7 +1053,7 @@ Suite `tests/Leaning`. Commits `157ef818` (the test, before), `d47ecf54` (move),
 - **Asked**: `To(who, lean)`, `Mouth(who, out world)`, `LipsOf`, `LipsBase`, `LipsMeasured`, `LipsNow` (only this frame's), `Miss` (what was wrong with the last one). Told: `Forget(who)` when somebody has a new body.
 - **It has its own scratch.** Which bones a lean turns goes by a set that is handed on: to the legs, to a hand put back on its place, to what is noted of the kiss.
 - **Handed in**, in the constructor of `Plugin`: who is leant (`Leaning.People`: the lips you clicked, their hands, whether they are carried) and what is done with the rest of them (`Leaning.Limbs`: legs, a hand put back, what is noted after). Planned: 6.6b, 6.6c, 6.6f.
-- **The legs are still put down by `KissLegsApply`** in `KissLegs.cs`; `LeanLegs` there is the only way to them. `Leaning` still writes five fields of a stance itself. Planned: 6.6e.
+- **The legs are put down by `Stances`** (`KissLegs.cs`, `e4501f60`), which alone keeps and changes how somebody's legs are held, the bow to what the hands hold, and the arms put back after it. `KissLegsApply` goes through its steps: walked off, measured, which stance (`StanceFor`), hips, legs, height as drawn (`53b254a0`). It's asked by one `LegAim` and hands back how much the arms hang. `NewLegsForSpot` is the one place where a new posture is worked out. `LeanLegs` is a lean's only way to the legs, `HandsLegs` the hands'. How far a lick reaches eases in `Stances.EaseLick`. Planned: APE's body solver in place of `LegSolver`.
 - The palm it puts back is `Arms.PalmOf`: the middle only, so `FlipPalm` has no say in it.
 
 ### 5.34 Voices, a DPS's sounds, and what is counted
