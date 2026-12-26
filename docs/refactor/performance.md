@@ -559,6 +559,9 @@ and those were only counted:
 Most garbage left with nothing going on, and not looked into: `climax` 2,080, `frame start` 1,440, `toys` 1,280, `arm body` 760, `sounds`
 648 (680 before 3.5), `dps speed` 512 bytes a frame.
 
+Since `81985c2c` sorting what flies by look leaves nothing but the looks' names (`tests/Fluids`, `LookCases.cs`): a text for each one
+who shoots, each frame. A whole frame with something flying wasn't measured; `Garbage` has none.
+
 The rules that come with it (lent lists, shared lists, `FirstTouch`): [architecture.md, 5.10](architecture.md#510-small-helpers).
 
 ### 3.2 Caches by skeleton (step 2.4)
