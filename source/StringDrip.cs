@@ -80,7 +80,7 @@ public sealed partial class Plugin {
             tipUp = SafeNormal(tipUp - outward * Vector3.Dot(tipUp, outward), Vector3.UnitY);
             var tipSide = Vector3.Cross(outward, tipUp);
             // (moved as its owner set it - not known, right at the tip. Left as it comes on a measured body: just out of it)
-            mouth = MeasuredTip(me, TipSettingsOf(me), out _) ? tipAt + outward * TipOut : TipSettingsOf(me) is { } tips ? tipAt + outward * (tips.DripAlong / 100f) + tipUp * (tips.DripUp / 100f) + tipSide * (tips.DripSide / 100f) : tipAt;
+            mouth = measuredTips.At(me, TipSettingsOf(me), out _) ? tipAt + outward * MeasuredTips.TipOut : TipSettingsOf(me) is { } tips ? tipAt + outward * (tips.DripAlong / 100f) + tipUp * (tips.DripUp / 100f) + tipSide * (tips.DripSide / 100f) : tipAt;
         } else {
             if((stringActor != 0 ? DpsHoleFor(me, stringSpot) : MyHole(stringSpot)) is not { Set: true } hole || !DpsHoleWorld(me, stringSpot, hole, out var opening, out var way)) return;
             outward = SafeNormal(-way, -Vector3.UnitY);

@@ -44,7 +44,7 @@ public sealed partial class Plugin {
     /// plain way alone knows. Settled false once it's been refused.</summary>
     private bool GraspFor(HandHold hold, nint actor, bool afterKiss, bool grip, bool fingering) =>
         hold.Grasp != false && config.MeasuredSpots && !afterKiss && !Client.IsGPosing && !hold.Test && !hold.Slap && !hold.Pat &&
-        (grip && hold.Stroking && !hold.Finger && PropShaftOf(hold.Actor) == null || fingering && hold.FingerHole is { } hole && HoleLeftAlone(hole, hold.FingerWhich)) &&
+        (grip && hold.Stroking && !hold.Finger && PropShaftOf(hold.Actor) == null || fingering && hold.FingerHole is { } hole && MeasuredSpots.LeftAlone(hole, hold.FingerWhich)) &&
         !LalaOnly(actor) && !LalaOnly(hold.Actor);
 
     /// <summary>A pair's hand DPS to be made from the grasp they told.</summary>

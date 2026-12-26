@@ -58,7 +58,7 @@ public sealed partial class Plugin {
 
     /// <summary>Where DPS would aim (world) if a spot moved by hand were left to the measuring. Null: not moved, or not measured.</summary>
     private Vector3? MeasuredAim(nint who, int which, DpsHole hole) =>
-        which is 0 or 1 && !HoleLeftAlone(hole, which) && MeasuredOpeningAt(who, which, out _) && DpsHoleWorld(who, which, dpsDefaults[which], out var at, out _) ? at : null;
+        which is 0 or 1 && !MeasuredSpots.LeftAlone(hole, which) && MeasuredOpeningAt(who, which, out _) && DpsHoleWorld(who, which, dpsDefaults[which], out var at, out _) ? at : null;
 
     /// <summary>What a spot DPS aims for on someone goes by.</summary>
     private string DpsAimNote(nint who, int which) {
@@ -66,11 +66,11 @@ public sealed partial class Plugin {
         if(!DpsHoleWorld(who, which, hole, out var aim, out _)) return "not found right now";
         if(which == 2) return MeasuredMouth(who) != null ? "middle of the lips, measured" : openMouths.Middle(who, out _) ? "middle of the lips" : "usual spot";
         if(which == DpsTits) return "between the breasts";
-        if(!HoleLeftAlone(hole, which))
+        if(!MeasuredSpots.LeftAlone(hole, which))
             return MeasuredAim(who, which, hole) is { } at ? $"where it was put by hand, {Vector3.Distance(at, aim) * 100:0.0} cm from the measured spot" : "where it was put by hand";
         if(!config.MeasuredSpots) return "usual spot (Fit to each body is off)";
         return MeasuredAsk(who)?.Openings[which] == null ? "usual spot (not measured)" :
-            $"measured, {LineUpHoleShift(who, which).Length() * 100:0.0} cm from the usual spot{(MeasuredCanal(who, which, hole, out _) ? ", the middle along its canal" : string.Empty)}";
+            $"measured, {LineUpHoleShift(who, which).Length() * 100:0.0} cm from the usual spot{(measuredSpots.Canal(who, which, hole, out _) ? ", the middle along its canal" : string.Empty)}";
     }
 
     internal sealed unsafe class BodyView(Plugin plugin) {

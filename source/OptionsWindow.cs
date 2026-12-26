@@ -864,7 +864,7 @@ public sealed partial class Plugin {
             else if(ImGui.Button("Default##cleartip")) { config.PenisTip = Settings.DefaultPenisTip; config.PenisTipSet = true; changed = true; }
             // (a tip left as it comes, on a measured body, is where its skin ends: the sliders show it from there, and the first
             // one moved puts all of it down as it's shown - so what the slider doesn't move stays where it is)
-            var shown = plugin.MeasuredTipAsSet(whose, config);
+            var shown = plugin.measuredTips.AsSet(whose, config);
             var drip = shown?.Drip ?? new Vector3(config.DripTipAlong, config.DripTipUp, config.DripTipSide);
             var cum = shown?.Cum ?? (mode == PenisFlaccid ? new Vector3(config.CumTipAlongF, config.CumTipUpF, config.CumTipSideF) : new Vector3(config.CumTipAlong, config.CumTipUp, config.CumTipSide));
             var tipMoved = false;
@@ -959,7 +959,7 @@ public sealed partial class Plugin {
         /// canal, or in its mouth: it's moved from there (HoleAt, HoleInner) - so what the slider doesn't move stays where it is.</summary>
         private bool SpotSlider(string label, ref float value, float least, float most, string format, DpsHole hole, int which) {
             var moved = ImGui.SliderFloat(label, ref value, least, most, format);
-            if(ImGui.IsItemActivated()) spotHeld = (plugin.HoleAt(plugin.HoleActor, which, hole), plugin.HoleInner(plugin.HoleActor, which, hole));
+            if(ImGui.IsItemActivated()) spotHeld = (plugin.measuredSpots.At(plugin.HoleActor, which, hole), plugin.measuredSpots.Inner(plugin.HoleActor, which, hole));
             return moved;
         }
 
@@ -1025,7 +1025,7 @@ public sealed partial class Plugin {
                 ImGui.SetNextItemWidth(width);
                 var along = hole.MidAlong * 100;
                 if(SpotSlider($"How far to the end##dpsmid{i}", ref along, 5f, 95f, "%.0f%%", hole, i)) { hole.Mid = spotHeld.Inner.Mid; hole.MidAlong = along / 100; changed = true; }
-                var (off, by) = plugin.HoleInner(plugin.HoleActor, i, hole);
+                var (off, by) = plugin.measuredSpots.Inner(plugin.HoleActor, i, hole);
                 off *= 100; by *= 100;
                 ImGui.SetNextItemWidth(width);
                 if(SpotSlider($"Left / right##dpsmid{i}", ref off.X, -15f, 15f, "%.1f cm", hole, i)) { hole.Mid = spotHeld.Inner.Mid with { X = off.X / 100 }; changed = true; }

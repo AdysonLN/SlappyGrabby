@@ -485,7 +485,7 @@ public sealed partial class Plugin {
     private Vector3 LineUpHoleShift(nint actor, int which, DpsHole? given = null) {
         if(!config.MeasuredSpots || which is not (0 or 1)) return Vector3.Zero;
         var hole = given ?? DpsHoleFor(actor, which);
-        return LineUpTurned(actor, which, HoleAt(actor, which, hole) - hole.At);
+        return LineUpTurned(actor, which, measuredSpots.At(actor, which, hole) - hole.At);
     }
 
     /// <summary>The same for a mouth and breasts too: how far (world) the measured ones are from where the bones they're lined up

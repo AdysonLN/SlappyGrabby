@@ -261,7 +261,7 @@ public sealed partial class Plugin {
 
     /// <summary>A spot's middle and inside points where they're measured to be (within what can be set) - null: as set.</summary>
     private (Vector3? Mid, Vector3? Inside) IpcSpotMeasured(nint actor, int which, DpsHole hole) {
-        var (mid, inside) = HoleInner(actor, which, hole);
+        var (mid, inside) = measuredSpots.Inner(actor, which, hole);
         return (IpcSame(mid, hole.Mid) ? null : Vector3.Clamp(mid, -IpcMidMost, IpcMidMost), IpcSame(inside, hole.Inside) ? null : Vector3.Clamp(inside, -IpcInsideMost, IpcInsideMost));
     }
 
@@ -275,7 +275,7 @@ public sealed partial class Plugin {
         for(var i = 0; i < 3; i++) {
             var set = CopyHole(HoleIn(own, i));
             var (mid, inside) = IpcSpotMeasured(actor, i, set);
-            before[i] = (set, HoleAt(actor, i, set), mid, inside);
+            before[i] = (set, measuredSpots.At(actor, i, set), mid, inside);
         }
         for(var i = 0; i < 3; i++) (HoleIn(own, i).Mid, HoleIn(own, i).Inside) = (before[i].Mid ?? before[i].Set.Mid, before[i].Inside ?? before[i].Set.Inside);
         foreach(var (field, value) in values) field.Set(own, value);

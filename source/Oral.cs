@@ -451,7 +451,7 @@ public sealed partial class Plugin {
         else {
             // (none that tells: along her skin to where her pussy really is, as the fingers are - not out of it: how far the
             // lips keep off her stays)
-            var shift = MeasuredOpeningShift(from, raceScale);
+            var shift = MeasuredSpots.OpeningShift(from, raceScale);
             measured = shift != Vector3.Zero;
             shift -= outward * Vector3.Dot(shift, outward);
             lips = (middle + off) * (raceScale / 100f) + shift;

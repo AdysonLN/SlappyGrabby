@@ -269,7 +269,7 @@ public sealed partial class Plugin {
             }
             dir = way;
             if(bare) { at = end; return float.IsFinite(at.X + at.Y + at.Z); }   // (the shaft's own end - no tip offsets)
-            var measured = MeasuredTip(actor, setUp, out var skinEnd);   // (left as it comes, on a measured body: where its skin ends - MeasuredSpots.cs)
+            var measured = measuredTips.At(actor, setUp, out var skinEnd);   // (left as it comes, on a measured body: where its skin ends - MeasuredSpots.cs)
             if(skinTip) {
                 if(measured) { at = skinEnd; return true; }
                 // (clicked by its owner: right there)
@@ -289,7 +289,7 @@ public sealed partial class Plugin {
             up = SafeNormal(up - dir * Vector3.Dot(up, dir), Vector3.UnitY);
             var side = Vector3.Cross(dir, up);
             // (the opening as its owner set it for the shaft worn - not known, the shaft's tip)
-            var (along, upBy, sideBy) = measured ? (TipOut * 100f, 0f, 0f) : setUp == null ? (0f, 0f, 0f) : chain == chains[0] ? (setUp.Along, setUp.Up, setUp.Side) : (setUp.AlongF, setUp.UpF, setUp.SideF);
+            var (along, upBy, sideBy) = measured ? (MeasuredTips.TipOut * 100f, 0f, 0f) : setUp == null ? (0f, 0f, 0f) : chain == chains[0] ? (setUp.Along, setUp.Up, setUp.Side) : (setUp.AlongF, setUp.UpF, setUp.SideF);
             // (the erect shaft's last joint is at its tip. The flaccid one's isn't: iv_funyachin_phy_d starts a good way
             // short of the end of its skin - shot from just past that joint, the cum began inside the shaft and got caught
             // in it. From where its skin really ends instead (as measured off its model; its owner's clicked tip if set))
@@ -513,7 +513,7 @@ public sealed partial class Plugin {
         bool ok;
         at = default; dir = Vector3.UnitZ;
         if(from == me) ok = PenisTipWorld(me, true, out at, out dir);
-        else if(ObjectAlive(from) && (TipSettingsOf(from) != null || MeasuredTip(from, null, out _))) ok = PenisTipWorld(from, true, out at, out dir);   // (theirs, as they set it up)
+        else if(ObjectAlive(from) && (TipSettingsOf(from) != null || measuredTips.At(from, null, out _))) ok = PenisTipWorld(from, true, out at, out dir);   // (theirs, as they set it up)
         else {
             ok = ObjectAlive(from) && PenisTipWorld(from, true, out at, out dir, bare: true);
             if(ok) at += dir * 0.012f;   // (just past the shaft's last joint: the tip)

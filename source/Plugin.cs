@@ -70,6 +70,8 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly Crouching crouching;
     private readonly OpenMouths openMouths;
     private readonly MouthSounds mouthSounds;
+    internal readonly MeasuredSpots measuredSpots;
+    internal readonly MeasuredTips measuredTips;
     private string hookProblem => renderOrder.Hooked ? string.Empty : "Couldn't hook into the game's rendering.\nRestart the game to fix it. If this is still here after that, a game update may have moved it.";
 
     public Plugin() {
@@ -89,6 +91,9 @@ public sealed partial class Plugin : IDalamudPlugin {
         actorAnimations = new ActorAnimations(actors, penumbra);
         actorLooks = new ActorLooks(actors, actorAnimations, penumbra, ownObjects, () => clock.Elapsed.TotalSeconds, ActorsChanged);
         heldPlayers = new HeldPlayers(() => clock.Elapsed.TotalSeconds, SaysWhere, led.ContainsKey, CloneSay);
+        measuredSpots = new MeasuredSpots(() => config.MeasuredSpots, DpsHoleFor, DpsHoleWorld);
+        measuredTips = new MeasuredTips(() => config.MeasuredSpots, new(PenisModeOf, who => CageOf(who) != null, who => tipFixes.TryGetValue(who, out var fix) ? fix.Delta : null,
+            who => PenisTipWorld(who, false, out var end, out var way, bare: true) ? (end, way) : null, who => ShaftEndDrawn(who, out _, out var length) ? length : null));
         var whose = new WhoseSettings(MineFor, StyleFor, PairSentNone, () => config);
         openMouths = new OpenMouths(whose);
         mouthSounds = new MouthSounds(whose, new(ToyStandInActor, MoanImpact, FaceImpact, CountSuck, who => OralSetOf(who).LickVolume, who => openMouths.ThroatDepthsFor(who).From, who => soundPlayer.DpsHeard(who), VoiceMaleOf,

@@ -69,7 +69,7 @@ public sealed partial class Plugin {
     /// found there - MeasuredParts.cs.)</summary>
     private bool HoleEdgeHalf(nint actor, int which, out float half) {
         half = 0f;
-        if(MeasuredOpening(actor, which, out var m) is { } opening && MeasuredBones(actor, m!, m!.Outfit!.Holes[which]) is { } bones && HoleLine(actor, which, out var from, out var into, out var big) &&
+        if(MeasuredOpening(actor, which, out var m) is { } opening && MeasuredBones(actor, m!, m!.Outfit!.Holes[which]) is { } bones && measuredSpots.Line(actor, which, out var from, out var into, out var big) &&
            opening.HalfWidth(bones, from, into) is > 0f and var wide) {
             half = wide * big;
             return float.IsFinite(half);
@@ -80,7 +80,7 @@ public sealed partial class Plugin {
         if(left < 0 || right < 0) return false;
         static float On(SkinVertex v, int bone) { var w = 0f; for(var k = 0; k < v.Bones.Length; k++) if(v.Bones[k] == bone) w += v.Weights[k]; return w; }
         if(!SkinPointsNow(actor, cloud, holeFitSkin, which: holeFitVerts, keep: v => On(v, left) + On(v, right) >= 0.35f) || holeFitSkin.Count != holeFitVerts.Count) return false;
-        if(!HoleLine(actor, which, out var at, out var along, out var size)) return false;
+        if(!measuredSpots.Line(actor, which, out var at, out var along, out var size)) return false;
         holeFitLeft.Clear(); holeFitRight.Clear();
         for(var i = 0; i < holeFitSkin.Count; i++) {
             var rel = holeFitSkin[i].Model - at;

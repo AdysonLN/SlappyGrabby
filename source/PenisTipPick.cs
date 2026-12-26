@@ -108,7 +108,7 @@ public sealed partial class Plugin {
         var up = Root(whose, out _, out var turn, out _) ? Vector3.Transform(Vector3.UnitY, turn) : Vector3.UnitY;
         up = SafeNormal(up - outward * Vector3.Dot(up, outward), Vector3.UnitY);
         var set = EditingSettings;
-        var at = MeasuredTip(whose, TipSettingsOf(whose), out _) ? tip + outward * TipOut :
+        var at = measuredTips.At(whose, TipSettingsOf(whose), out _) ? tip + outward * MeasuredTips.TipOut :
             tip + outward * (set.DripTipAlong / 100f) + up * (set.DripTipUp / 100f) + Vector3.Cross(outward, up) * (set.DripTipSide / 100f);
         if(!GameGui.WorldToScreen(at, out var screen)) return;
         var draw = ImGui.GetForegroundDrawList();

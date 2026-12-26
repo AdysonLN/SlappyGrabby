@@ -1823,7 +1823,7 @@ public sealed partial class Plugin {
         point = rootAt + Vector3.Transform(local * rootScale, rootTurn);
         outWay = Vector3.Normalize(Vector3.Transform(-inWay, rootTurn));
         leftWay = Vector3.Normalize(Vector3.Transform(left, rootTurn));
-        if(!moved && config is { LeashPlugBack: 0.07f, LeashPlugDown: 0.04f, LeashPlugTilt: 0.4f } && MeasuredPlug(actor, out var opening, out var canal)) {
+        if(!moved && config is { LeashPlugBack: 0.07f, LeashPlugDown: 0.04f, LeashPlugTilt: 0.4f } && measuredSpots.Plug(actor, out var opening, out var canal)) {
             point = opening;
             if(canal != default) {
                 outWay = -canal;

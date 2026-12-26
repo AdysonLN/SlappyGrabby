@@ -102,7 +102,7 @@ public sealed partial class Plugin {
     // ---- GPose: givers and receivers picked by hand (the DPS tab) - any number of givers on a receiver, a giver a
     // receiver too; each giver's one shaft goes to one place
     internal readonly List<(nint Giver, nint Receiver, int Hole)> dpsPose = new();
-    private readonly DpsHole[] dpsDefaults = { DpsDefault(0), DpsDefault(1), DpsDefault(2) };
+    internal static readonly DpsHole[] dpsDefaults = { DpsDefault(0), DpsDefault(1), DpsDefault(2) };
 
     /// <summary>The characters standing in GPose (not Lalafell), with their names - a number added where two share one.</summary>
     internal unsafe List<(nint Address, string Name)> DpsPoseActors() {
@@ -1032,11 +1032,11 @@ public sealed partial class Plugin {
         if(!Read(pose, BoneIndex(HandBody(actor), pose, DpsBone(which)), out var boneAt, out var boneTurn)) return false;
         // (a pussy's / butthole's left as it comes, on a measured body, was measured against the hips as they're drawn: in the
         // bone update on them as they'll be drawn - Customize+ can have them moved by a cm, and this pose hasn't that yet)
-        if(which is 0 or 1 && HoleLeftAlone(hole, which) && MeasuredOpeningAt(actor, which, out _) && MeasuredHip(actor, out var hipAt, out var hipTurn)) (boneAt, boneTurn) = (hipAt, hipTurn);
+        if(which is 0 or 1 && MeasuredSpots.LeftAlone(hole, which) && MeasuredOpeningAt(actor, which, out _) && MeasuredHip(actor, out var hipAt, out var hipTurn)) (boneAt, boneTurn) = (hipAt, hipTurn);
         const float deg = MathF.PI / 180;
         var body = HandBody(actor);
         // (a pussy's / butthole's left as it comes, on a measured body: its own opening - MeasuredSpots.cs)
-        var spot = boneAt + Vector3.Transform(HoleAt(actor, which, hole), boneTurn);
+        var spot = boneAt + Vector3.Transform(measuredSpots.At(actor, which, hole), boneTurn);
         // (the breasts: their cleavage as they are now - its bottom, where the shaft comes in under them; Tits.cs)
         if(which == DpsTits) {
             if(titsCleavage.TryGetValue(actor, out var fromSkin)) spot = boneAt + Vector3.Transform(fromSkin, boneTurn);
@@ -1086,7 +1086,7 @@ public sealed partial class Plugin {
         var tipped = Quaternion.CreateFromAxisAngle(Vector3.UnitX, -hole.Tilt * deg) * Quaternion.CreateFromAxisAngle(Vector3.UnitY, hole.Turn * deg);
         modelWay = SafeNormal(Vector3.Transform(Vector3.Transform(Vector3.Transform(modelWay, Quaternion.Inverse(lean)), tipped), lean), modelWay);
         // (a measured mouth's inside point left as it comes: down the throat, at the neck's bone)
-        if(mouth != null && hasInside && InsideLeftAlone(hole, which)) {
+        if(mouth != null && hasInside && MeasuredSpots.InsideLeftAlone(hole, which)) {
             (inside, insideBy) = (insideFrom, Vector3.Zero);
             modelWay = SafeNormal(inside - spot, modelWay);
         }
@@ -1099,10 +1099,10 @@ public sealed partial class Plugin {
         var modelInside = model + modelWay * deep;
         var toMid = modelWay * (deep * Math.Clamp(hole.MidAlong, 0.05f, 0.95f));
         // (left as it comes, on a body with a canal of its own: as far in as ever, but along that - MeasuredSpots.cs)
-        if(MeasuredCanal(actor, which, hole, out var canal))
+        if(measuredSpots.Canal(actor, which, hole, out var canal))
             midBy = Vector3.Transform(Vector3.Transform(canal, boneTurn) * (toMid + Vector3.Transform(hole.Mid, lean)).Length() - toMid, Quaternion.Inverse(lean));
         // (a measured mouth: at the back of it)
-        if(mouth != null && MidLeftAlone(hole, which))
+        if(mouth != null && MeasuredSpots.MidLeftAlone(hole, which))
             midBy = Vector3.Transform(boneAt + Vector3.Transform(mouth.Back * mouth.Size, boneTurn) - model - toMid, Quaternion.Inverse(lean));
         var modelMid = model + toMid + Vector3.Transform(midBy, lean);
         insideAt = rootAt + Vector3.Transform(modelInside * rootScale, rootTurn);
@@ -1224,7 +1224,7 @@ public sealed partial class Plugin {
         var tip = count > 1 ? along[count - 1] - along[count - 2] : 0.03f;
         // (the skin goes on past the last joint - the glans: as far as this body's own model does, where that's known)
         // (measured: as that has it - MeasuredSpots.cs)
-        var skinPast = MeasuredTipPast(from, whichChain) ?? (dpsTips.TryGetValue(from, out var tips) && whichChain < tips.Past.Length ? tips.Past[whichChain] : 0f);
+        var skinPast = measuredTips.Past(from, whichChain) ?? (dpsTips.TryGetValue(from, out var tips) && whichChain < tips.Past.Length ? tips.Past[whichChain] : 0f);
         if(skinPast > 0) tip = MathF.Max(tip, skinPast * along[count - 1]);
         var length = along[count - 1] + tip;
         if(length < 0.01f || !float.IsFinite(length)) return;
