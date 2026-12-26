@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Numerics;
+using System.Runtime.InteropServices;
 using System.Threading;
 using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.Havok.Animation.Rig;
@@ -11,21 +12,39 @@ namespace GrabbySlappy;
 
 internal readonly record struct GhostVertex(Vector3 At, float Opacity);
 internal sealed class GhostMesh {
-    public readonly List<GhostVertex> Vertices = new();
-    public readonly List<int> Indices = new();
-    public readonly List<GhostSkin> Skins = new();
-    public int Count => Indices.Count + Skins.Count;
+    private readonly List<GhostVertex> vertices = new();
+    private readonly List<int> indices = new();
+    private readonly List<GhostSkin> skins = new();
+    internal ReadOnlySpan<GhostVertex> Vertices => CollectionsMarshal.AsSpan(vertices);
+    internal ReadOnlySpan<int> Indices => CollectionsMarshal.AsSpan(indices);
+    internal IReadOnlyList<GhostSkin> Skins => skins;
+    internal int Count => indices.Count + skins.Count;
 
-    public int Add(GhostVertex vertex) {
-        var index = Vertices.Count;
-        Vertices.Add(vertex);
+    internal int Add(GhostVertex vertex) {
+        var index = vertices.Count;
+        vertices.Add(vertex);
         return index;
     }
 
-    public void Triangle(int a, int b, int c) {
-        Indices.Add(a);
-        Indices.Add(b);
-        Indices.Add(c);
+    internal void Triangle(int a, int b, int c) {
+        indices.Add(a);
+        indices.Add(b);
+        indices.Add(c);
+    }
+
+    internal void AddSkin(GhostSkin skin) => skins.Add(skin);
+
+    internal void Clear() {
+        vertices.Clear();
+        indices.Clear();
+        skins.Clear();
+    }
+
+    // (the worker poses the skins separately)
+    internal void CopyTrianglesFrom(GhostMesh source) {
+        Clear();
+        vertices.AddRange(source.vertices);
+        indices.AddRange(source.indices);
     }
 }
 

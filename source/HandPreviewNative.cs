@@ -1,6 +1,5 @@
 using System;
 using System.Numerics;
-using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using Dalamud.Bindings.ImGui;
 
@@ -135,7 +134,7 @@ public sealed partial class Plugin {
     /// plain shapes - or too many bones); the processor poses it then.</summary>
     private NativeGhostGeometry? PrepareSkinnedGhost(HandPreviewResult pose, int generation, NativeGhostGeometry? previous) {
         var skins = pose.Mesh.Skins;
-        if(skins.Count == 0 || pose.Mesh.Indices.Count != 0) return null;
+        if(skins.Count == 0 || !pose.Mesh.Indices.IsEmpty) return null;
         if(nativeKept.Here(skins) is not { } mesh || !GhostSkinBonesOf(mesh, skins, pose.Anchor, out var bones)) return null;
         return GhostPosed(pose, generation, previous, mesh, bones);
     }
@@ -148,12 +147,10 @@ public sealed partial class Plugin {
     private NativeGhostGeometry? PrepareNativeGhost(HandPreviewResult pose, int generation, NativeGhostGeometry? previous) {
         if(PrepareSkinnedGhost(pose, generation, previous) is { } skinned) return skinned;
         var mesh = nativePosed;
-        mesh.Vertices.Clear();
-        mesh.Indices.Clear();
-        mesh.Vertices.AddRange(pose.Mesh.Vertices);
-        mesh.Indices.AddRange(pose.Mesh.Indices);
-        foreach(var skin in pose.Mesh.Skins) SkinGhostHand(mesh, skin, nativeScratch);
-        if(mesh.Indices.Count == 0) return null;
+        mesh.CopyTrianglesFrom(pose.Mesh);
+        var skins = pose.Mesh.Skins;
+        for(var i = 0; i < skins.Count; i++) SkinGhostHand(mesh, skins[i], nativeScratch);
+        if(mesh.Indices.IsEmpty) return null;
         nativePlainMesh = PlainGhost(mesh, pose.Anchor, nativePlainMesh, out var bones);
         return GhostPosed(pose, generation, previous, nativePlainMesh, bones);
     }
@@ -162,7 +159,7 @@ public sealed partial class Plugin {
     /// of its points on a bone of their own - a corner and the ends of its three edges, wherever those are. So the mesh stays there, and
     /// each pose is only bones, eased into as any. Too many points for that: on one bone, made anew each time.</summary>
     internal static unsafe GhostSkinMesh PlainGhost(GhostMesh mesh, Vector3 anchor, GhostSkinMesh? had, out Matrix4x4[] bones) {
-        var points = CollectionsMarshal.AsSpan(mesh.Vertices);
+        var points = mesh.Vertices;
         var whole = points.Length > GhostSkinBones * 4;
         bones = new Matrix4x4[whole ? 1 : (points.Length + 3) / 4];
         if(whole) bones[0] = Matrix4x4.Identity;
@@ -172,7 +169,7 @@ public sealed partial class Plugin {
             Vector3 x = Edge(points, 1), y = Edge(points, 2), z = Edge(points, 3);
             bones[b] = new Matrix4x4(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, first.X, first.Y, first.Z, 1);
         }
-        if(!whole && had != null && had.Vertices.Length == points.Length && had.Bones.Length == bones.Length && CollectionsMarshal.AsSpan(mesh.Indices).SequenceEqual(had.Indices)) return had;
+        if(!whole && had != null && had.Vertices.Length == points.Length && had.Bones.Length == bones.Length && mesh.Indices.SequenceEqual(had.Indices)) return had;
         var made = new GhostSkinVertex[points.Length];
         for(var i = 0; i < made.Length; i++) {
             made[i].RestA = whole ? points[i].At - anchor : (i % 4) switch { 0 => Vector3.Zero, 1 => Vector3.UnitX, 2 => Vector3.UnitY, _ => Vector3.UnitZ };
