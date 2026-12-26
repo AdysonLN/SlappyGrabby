@@ -1311,7 +1311,7 @@ public sealed partial class Plugin {
             else if(leanGlide != leanSide && !handDown[leanSide]) { if(!handLock) held.Going = true; leanSide = -1; }
             else if(rpArms.TryGetValue((me, leanSide), out var arm) && Root(me, out var rootAt, out _, out _)) {
                 // (the crouch key held, the wheel's how far you're bent)
-                var wheel = crouchWheelWanted ? 0 : ImGui.GetIO().MouseWheel;
+                var wheel = phoneMouse.CrouchHasWheel ? 0 : ImGui.GetIO().MouseWheel;
                 held.Turn = Math.Clamp(held.Turn - wheel * 12 * MathF.PI / 180 * (leanSide == 0 ? 1 : -1), -2, 2);
                 leanTurned |= wheel != 0;
                 var now = Environment.TickCount64;

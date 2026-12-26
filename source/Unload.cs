@@ -88,7 +88,7 @@ public sealed partial class Plugin {
         new("phone camera hook", StopPhoneCameraHook, Unloaded),
         new("flip camera hook", updateRenderHook.Off, Unloaded),
         new("phone snap", StopPhoneSnap, Unloaded),
-        new("phone mouse", StopPhoneMouse, Unloaded),
+        new("phone mouse", phoneMouse.Off, Unloaded),
         new("drawing", () => Interface.UiBuilder.Draw -= OnDraw, Unloaded),
         new("fonts", SharpFonts.Stop, Unloaded),
         new("tick", () => Framework.Update -= OnFrameworkUpdate, Unloaded),
@@ -134,7 +134,7 @@ public sealed partial class Plugin {
             followedOwner = 0;
             gameFollowStopFrames = 0;
         }, TurnedOff),
-        new("crouch wheel", () => { crouchWheelWanted = false; crouching.Over(); }, TurnedOff),   // (standing, in GPose too: UpdateCrouch doesn't run while it's off)
+        new("crouch wheel", () => { phoneMouse.WheelForCrouch(false); crouching.Over(); }, TurnedOff),   // (standing, in GPose too: UpdateCrouch doesn't run while it's off)
         new("carried weapons", () => { scene.Publish(Carries.None); carryEase.Clear(); HideCarriedWeapons(); }, Unloaded, TurnedOff),   // (nobody carried now: their weapons shown again)
         new("sounds", sounds.Stop, Unloaded),   // (waited for with the rest, below)
         new("sequence", SequenceStop, Unloaded, TurnedOff),   // (while it's still known who's in a DPS, and the actors are there: played on at their own speed)

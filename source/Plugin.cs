@@ -77,6 +77,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly Crouching crouching;
     private readonly CameraZoom cameraZoom;
     private readonly PovHead povHead;
+    private readonly PhoneMouse phoneMouse = new();
     private readonly Leaning leaning;
     private readonly PassedOut passedOut;
     private readonly PassedOutBubble passedOutBubble;

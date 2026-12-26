@@ -203,8 +203,7 @@ public sealed partial class Plugin {
             phoneFovNow = Math.Clamp(config.PhoneFovStart, PhoneFovLow, PhoneFovHigh);   // (each time it comes out: the default)
             phoneCamera = (nint)camera;
             phoneCamHeld = true;
-            TakePhoneWheel();   // (nothing from before it came out)
-            phoneWheelWanted = true;
+            phoneMouse.WheelForPhone(true);
         } else {
             // (something else changed them meanwhile - a camera plugin's profile (Cammy's), the game's own setting:
             // that's what's put back after, not what it was when the phone came out)
@@ -219,7 +218,7 @@ public sealed partial class Plugin {
         // (the wheel as the game's window got it - see PhoneMouse.cs: ImGui's own wheel never came while it was the
         // game's mouse; ImGui's when a plugin window has the mouse: that window scrolls, not the zoom)
         var io = ImGui.GetIO();
-        var notches = TakePhoneWheel();
+        var notches = phoneMouse.TakePhoneWheel();
         var fovBefore = CamFov(camera, 0);
         // (Selfie: the wheel's the arm - the phone brought closer to your face / held further out, the arm bent to it;
         // the view's angle: its own slider by the bar. The rear lens: the wheel's still its zoom)
@@ -244,7 +243,7 @@ public sealed partial class Plugin {
     private unsafe void ReleasePhoneCamera() {
         if(!phoneCamHeld) return;
         phoneCamHeld = false;
-        phoneWheelWanted = false;
+        phoneMouse.WheelForPhone(false);
         // (the camera it was held on - another one in front since, a cutscene's: that one still, as in CameraZoom.cs)
         var camera = (FFXIVClientStructs.FFXIV.Client.Game.Camera*)phoneCamera;
         if(camera == null) return;

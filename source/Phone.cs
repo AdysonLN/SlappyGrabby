@@ -118,7 +118,7 @@ public sealed partial class Plugin {
         if(selfieStickDirty) { selfieStickDirty = false; Save(); }
         phoneSign = new();
         phoneUp = false;
-        selfieMouseBlock = false;
+        phoneMouse.KeepRight(false);
         PhoneCollision(false);
         RestoreFaceAfterPhone();
         phoneStickHeld = phoneBarMoving = false;
@@ -157,12 +157,12 @@ public sealed partial class Plugin {
 
     /// <summary>Every frame (UI): the camera held as the phone's, where the phone is, you turned to it.</summary>
     private unsafe void UpdatePhone() {
-        selfieMouseBlock = phoneUp && phoneCam == 0 && !signGizmoBusy;   // (a sign's handle under the mouse: the right button's its own)
+        phoneMouse.KeepRight(phoneUp && phoneCam == 0 && !signGizmoBusy);   // (a sign's handle under the mouse: the right button's its own)
         var display = ImGui.GetIO().DisplaySize;
         if(display.Y > 0) phoneAspect = Math.Clamp(display.X / display.Y, .5f, 5f);
         // (and a right click there swaps the phone's hand - not over the plugin's own windows, nor with the grab keys
         // held: that's a grab with your right hand)
-        var rightClicks = System.Threading.Interlocked.Exchange(ref phoneRightClicks, 0);
+        var rightClicks = phoneMouse.TakeRightClicks();
         if(phoneUp) FreePhoneHand();   // (nothing's held in the hand the phone's in)
         if(rightClicks > 0 && phoneUp && phoneCam == 0 && PhoneHandCanSwap && !signGizmoBusy && !selfieAiming && !ImGui.GetIO().WantCaptureMouse && !ComboDown(config.Key) && !ComboDown(config.GroupKey)) SwapPhoneHand();
         if(phoneUp && (Objects.LocalPlayer == null || BetweenAreas || Client.IsGPosing)) PutPhoneAway();

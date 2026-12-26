@@ -315,6 +315,7 @@
   PhoneArmSolver
   PhoneGlide
   PhoneHeadSolver
+  PhoneMouse
   PhoneSaid
   Plaps
   Posable
@@ -563,7 +564,6 @@
   PhoneHands.cs
   PhoneLight.cs
   PhoneMotion.cs
-  PhoneMouse.cs
   PhonePick.cs
   PhonePoses.cs
   PhoneShape.cs

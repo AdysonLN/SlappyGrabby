@@ -35,7 +35,7 @@ public sealed partial class Plugin {
             Tick: List(CrashNote.Phase.Tick, false,
                 new("stand-in kinds", StandInKindsBack),     // (first: before the game's own update - LeashActor.cs)
                 new("loose models", looseModels.UpdateLoose),   // (the props' models: LooseModels.cs)
-                new("phone mouse", EnsurePhoneMouse),        // (the selfie's right mouse button kept from the game: put on from the window's own thread)
+                new("phone mouse", phoneMouse.On),           // (the selfie's right mouse button kept from the game: put on from the window's own thread)
                 new("passed out keys", () => passedOut.KeysTick(!typingNow && GameInFront()), passedOut.KeysFailed),   // (out: they don't walk off in their sleep - RpPassOut.cs)
                 new("fight keys", FightKeysTick),            // (a fight's keys: read, and kept from the game, before it reads them)
                 new("photo key", PhotoKeyTick),              // (the phone out: Space held - PhoneSnap.cs)
@@ -457,13 +457,13 @@ public sealed partial class Plugin {
 
     /// <summary>Every frame (UI): the crouch key and the wheel - yours, an actor's whose hands the mouse has, or how far you're bent over something.</summary>
     private void UpdateCrouch() {
-        if(Objects.LocalPlayer is not { } self || !config.Enabled || InPvPMatch) { crouching.Stand(); crouchWheelWanted = false; return; }
+        if(Objects.LocalPlayer is not { } self || !config.Enabled || InPvPMatch) { crouching.Stand(); phoneMouse.WheelForCrouch(false); return; }
         var who = SelfActor()?.Address ?? 0;
         crouching.Whose(self.Address, who, Client.IsGPosing ? GposeSelfCopy()?.Address ?? 0 : 0);
         // (the wheel: taken from the game's window itself while the key's held - never the camera's then)
         var held = CapturingKey == 0 && config.CrouchKey != 0 && ComboDown(config.CrouchKey);
-        crouchWheelWanted = held;
-        var notches = System.Threading.Interlocked.Exchange(ref crouchWheel, 0) / 120f;
+        phoneMouse.WheelForCrouch(held);
+        var notches = phoneMouse.TakeCrouchWheel();
         if(!held) notches = 0f;
         // (Actor Controls: the wheel has the actor you control - yours stays as it is)
         if(notches != 0f && ActorHandsNow() is { } controlled) {
