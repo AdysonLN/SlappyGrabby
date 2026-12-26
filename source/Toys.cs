@@ -101,19 +101,19 @@ public sealed partial class Plugin {
     /// <summary>Every frame (UI, the plugin on or off): connected while toys are on, the level handed to the link.</summary>
     private void UpdateToys() {
         toyLinksClosing.RemoveAll(old => old.Closed);
-        if(!config.Enabled || !config.ToysOn) {
+        var on = config.Enabled && config.ToysOn;
+        if(!on) {
             CloseToyLink();
             toyHits.Clear();
             toyStrokesNoted.Clear();
             toyStrokes.Clear();
-            toyStopWas = true;   // (the stop key held as toys come on: not a press)
-            return;
         }
-        // (the stop key: not while it's being set - nor as it's let go of after)
-        var down = config.ToysStopKey != 0 && ToyStopKeyDown();
+        // (even with the plugin off: keep the toys from starting up again with it)
+        var down = config.ToysOn && PanicKeyDown(config.ToysStopKey);
         var pressed = down && !toyStopWas && CapturingKey == 0;
-        toyStopWas = down || CapturingKey != 0;
+        toyStopWas = !config.ToysOn || down || CapturingKey != 0;   // (held as toys come on or as it's set: not a press)
         if(pressed) { ToysPanic("the stop key"); return; }
+        if(!on) return;
         config.ToysDevicesOff ??= new();
         config.ToysRoutes ??= new();
         var url = config.ToysUrl.Trim();
@@ -148,16 +148,6 @@ public sealed partial class Plugin {
         toyLink.SetRemote(remote);
         var (stroke, level) = me != 0 ? ToyStrokesNow(me) : default;
         toyLink.SetSteady(MathF.Max(depth, level) * config.ToysDepthStrength, stroke);
-    }
-
-    /// <summary>The stop key: a panic key - whatever job, HUD layout or weapon the other keys are kept to, and with the
-    /// phone's aim key on the same modifier.</summary>
-    private bool ToyStopKeyDown() {
-        var (was, aim) = (keysOff, phoneAimClaim);
-        keysOff = false;
-        phoneAimClaim = 0;
-        try { return ComboDown(config.ToysStopKey); }
-        finally { keysOff = was; phoneAimClaim = aim; }
     }
 
     /// <summary>Every toy stopped now (toys stay on: they go again with what happens next).</summary>

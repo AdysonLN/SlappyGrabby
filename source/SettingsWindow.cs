@@ -1496,7 +1496,7 @@ public sealed partial class Plugin {
                 ImGui.EndTable();
             }
             if(Group("Toys", "##keystoys")) {
-                    changed |= KeyRow(17, "Stop all toys", ref config.ToysStopKey, true, false, ref none, "Every toy stops at once, and toys are turned off (the cog's Toys tab).\nWorks whatever job, HUD layout or weapon the other keys are kept to - but not while you're typing in a text box (chat too).\nThe Stop button in the Toys tab and /slappy toys stop always work.");
+                    changed |= KeyRow(17, "Stop all toys", ref config.ToysStopKey, true, false, ref none, "Every toy stops at once, and toys are turned off (the cog's Toys tab).\nWorks even while typing in chat or another text box, with the other keys off or with the plugin off.\nThe Stop button in the Toys tab and /slappy toys stop always work.");
                 ImGui.EndTable();
             }
             return changed;

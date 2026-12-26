@@ -403,7 +403,7 @@ public sealed partial class Plugin {
         PerfFrame();
         var view = Dalamud.Bindings.ImGui.ImGui.GetMainViewport();
         Unseen.Screen(view.Pos, view.Size);
-        UpdateTyping();   // (typing in the chat box: none of our keys)
+        UpdateTyping();   // (typing in the chat box: only the toys' stop key)
         keysOff = !KeysAllowedNow();
         NoteCombos();
         KeepDevWindowsClosed();

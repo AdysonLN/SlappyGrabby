@@ -146,5 +146,50 @@ internal static class Program {
         Headless.Set(link, "loop", leaving);
         h.Call("ShutdownToys");
         Check("unloading waits for the link", leaving.IsCompletedSuccessfully && h.Get("toyLink") == null, leaving.Status.ToString());
+        StopKey(h);
+    }
+
+    private static void StopKey(Headless h) {
+        const int key = (int)Dalamud.Game.ClientState.Keys.VirtualKey.A;
+        const int aim = 0x100 | key;   // (Ctrl + A)
+        var down = true;
+        Headless.Answer("IKeyState.IsVirtualKeyValid", _ => true);
+        Headless.Answer("IKeyState.Item", args => down && Convert.ToInt32(args[0]) == key);
+        h["ToysStopKey"] = key;
+        bool On() => (bool)Headless.Field(Headless.SettingsType, "ToysOn")!.GetValue(h.Settings)!;
+        bool Ordinary() => (bool)h.Call("ComboDown", key)!;
+        Check("the key on its own", Ordinary(), "A");
+        h["typingNow"] = true;
+        Check("typing keeps ordinary keys off", !Ordinary(), "A");
+        h["CapturingKey"] = 17;
+        h.Call("UpdateToys");
+        var captured = On();
+        h["CapturingKey"] = 0;
+        h.Call("UpdateToys");
+        Check("setting the stop key and keeping it held leaves toys on", captured && On(), $"on {On()}");
+        down = false;
+        h.Call("UpdateToys");
+        down = true;
+        Headless.Answer("IClientState.IsGPosing", _ => true);
+        h.Call("UpdateToys");
+        Check("a fresh press stops toys while typing in GPose", !On(), $"on {On()}");
+
+        h["typingNow"] = false;
+        h["phoneAimClaim"] = aim;
+        Check("the phone keeps the ordinary key off", !Ordinary(), "Ctrl + A");
+        h["keysOff"] = true;
+        h["Enabled"] = false;
+        h["ToysOn"] = true;
+        down = false;
+        h.Call("UpdateToys");
+        Check("plugin off, no press: disconnected, toys still wanted", On() && h.Get("toyLink") == null, $"on {On()}");
+        var kept = true;
+        Headless.Answer("IKeyState.Item", args => {
+            kept &= (bool)h.Get("keysOff")! && (int)h.Get("phoneAimClaim")! == aim;
+            return Convert.ToInt32(args[0]) == key;
+        });
+        h.Call("UpdateToys");
+        Check("the stop key works with the plugin off and leaves the other keys alone", !On() && kept && h.Get("toyLink") == null, $"on {On()}, kept {kept}");
+        h.Call("ShutdownToys");
     }
 }

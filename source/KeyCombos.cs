@@ -27,19 +27,22 @@ public sealed partial class Plugin {
     internal static int ModsDown() =>
         (KeyDown(VirtualKey.CONTROL) ? ComboCtrl : 0) | (KeyDown(VirtualKey.SHIFT) ? ComboShift : 0) | (KeyDown(VirtualKey.MENU) ? ComboAlt : 0);
 
-    /// <summary>The combo held now: all its modifiers and its key down (others may be down too) - never while you're
-    /// typing (the chat box, or any text field): the keys are the text's then.</summary>
-    private static bool keysOff;   // (the wrong job, the wrong HUD layout, the weapon out: no key of ours - KeyConditions.cs)
+    private static bool keysOff;   // (the wrong job, the wrong HUD layout, the weapon out - KeyConditions.cs)
 
     /// <summary>(The phone in Selfie) its aim key: every other key of ours on the same modifier / key off till it's put
     /// away - Shift for the aim, Shift for a kiss: only the aim. 0: none.</summary>
     internal static int phoneAimClaim;
 
-    internal static bool ComboDown(int combo) {
-        if(combo == 0 || typingNow || keysOff) return false;
+    internal static bool ComboDown(int combo) => !typingNow && !keysOff && ComboHeld(combo, phoneAimClaim);
+
+    /// <summary>The stop key works even while typing, with keys off or with the phone's aim on the same modifier.</summary>
+    private static bool PanicKeyDown(int combo) => ComboHeld(combo, 0);
+
+    private static bool ComboHeld(int combo, int aim) {
+        if(combo == 0) return false;
         var (mods, key) = SplitCombo(combo);
-        if(phoneAimClaim != 0 && combo != phoneAimClaim) {
-            var (aimMods, aimKey) = SplitCombo(phoneAimClaim);
+        if(aim != 0 && combo != aim) {
+            var (aimMods, aimKey) = SplitCombo(aim);
             if((mods & aimMods) != 0 || (aimKey != 0 && key == aimKey)) return false;
         }
         var down = ModsDown();
