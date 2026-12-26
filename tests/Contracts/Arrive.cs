@@ -204,6 +204,19 @@ internal static class Arrive {
         var h = Wire.Start();
         h["syncUid"] = "TESTASELF4";
         var remotes = (IDictionary)h.Get("remotes")!;
+        var events = new List<string>();
+        var gate = Headless.Field(h.Its("animationSync").GetType(), "ipcAnimReceived")!;
+        h["animationSync.ipcAnimReceived"] = StandIn.Make(gate.FieldType, new Dictionary<string, StandIn.Answer> {
+            ["SendMessage"] = (_, args) => { events.Add($"{args[1]} {args[2]}"); return null; }
+        });
+        string Hear(int token) {
+            Wire.Hear(h, Wire.PalUid, $"{{\"h\":[],\"anim\":[[\"TESTASELF4\"],{token},\"Invented\",\"data\"]}}");
+            h["animationSync.animPluginAt"] = Environment.TickCount64;
+            h.Call("animationSync.UpdateAnimSync");
+            return (string)h.Call("animationSync.AnimState")!;
+        }
+        string No(int token) => $",\"animOn\":1,\"animNo\":[[\"{Wire.PalUid}\",{token}]]";
+        const string Quiet = ",\"animOn\":1";
         h.Call("animationSync.AnimDeny", remotes[Wire.PalUid], 5);
         h.Put("animationSync.animNo", new object[] { Wire.PalUid, 5 }, -1L);
         h.Put("animationSync.animMuted", Wire.PalUid, long.MaxValue, Wire.OtherUid, -1L);
@@ -219,13 +232,24 @@ internal static class Arrive {
         Is(wrong, "mutes still in force", ((IDictionary)h.Get("animationSync.animMuted")!).Count, 1);
         Is(wrong, "name after it's over", names[Wire.PalUid], null);
         Is(wrong, "other pair still here", names[Wire.OtherUid], "here");
-        foreach(var token in new[] { 5, 6 }) {
-            Wire.Hear(h, Wire.PalUid, $"{{\"h\":[],\"anim\":[[\"TESTASELF4\"],{token},\"Invented\",\"data\"]}}");
-            h["animationSync.animPluginAt"] = Environment.TickCount64;
-            h.Call("animationSync.UpdateAnimSync");
-            Is(wrong, $"answer to {token}", h.Call("animationSync.AnimState"), token == 5 ? ",\"animOn\":1" : $",\"animOn\":1,\"animNo\":[[\"{Wire.PalUid}\",6]]");
-        }
-        check("a muted pair back: no second answer to the same invitation, a no to the next", wrong, "so it is");
+        Is(wrong, "no lost while away", h.Call("animationSync.AnimState"), Quiet);
+        Is(wrong, "same invitation after reconnecting", Hear(5), No(5));
+        h.Put("animationSync.animNo", new object[] { Wire.PalUid, 5 }, -1L);
+        Is(wrong, "still on the same connection", Hear(5), Quiet);
+        Is(wrong, "next invitation while muted", Hear(6), No(6));
+
+        remotes.Remove(Wire.PalUid);
+        h.Put("animationSync.animNo", new object[] { Wire.PalUid, 6 }, -1L);
+        h.Put("animationSync.animMuted");
+        Is(wrong, "no lost long enough for the mute to end", Hear(6), No(6));
+        h.Put("animationSync.animNo", new object[] { Wire.PalUid, 6 }, -1L);
+        h.Call("animationSync.AnimPass", remotes[Wire.PalUid], Headless.New("AnimTold", ("Token", 7), ("Data", "data")));
+        h.Put("animationSync.animOpen");
+        h.Put("animationSync.animMuted", Wire.PalUid, long.MaxValue);
+        remotes.Remove(Wire.PalUid);
+        Is(wrong, "an earlier yes, even if muted now", Hear(7), Quiet);
+        Is(wrong, "handed on once", string.Join(", ", events), "7 data");
+        check("an invitation after reconnecting: a lost no sent once, a yes left alone", wrong, "so it is");
     }
 
     // ---- theirs

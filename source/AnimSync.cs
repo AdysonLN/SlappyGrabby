@@ -17,6 +17,7 @@ internal sealed class AnimSide {
     public AnimTold? Told;
     public long Sent, Came;             // (their clock as it was sent, yours as it came)
     public (string To, int Token)[] No = Array.Empty<(string To, int Token)>();
+    public int? RefusedToken;          // (our last no on this connection)
 }
 
 // Animation sync: another plugin (Plappy) plays an animation on you and pairs at once. What it tells theirs - who takes
@@ -53,7 +54,7 @@ internal sealed class AnimationSync(Settings config, Dictionary<string, PeerInfo
     private long animMineAt;                                           // (when that one began)
     private readonly HashSet<int> animTokens = new();                 // (yours this session: an answer that comes late isn't an invitation)
     private readonly Dictionary<string, (int Token, string Data, long LostAt)> animOpen = new();   // (whose words are handed on, the last of them, since when they're not here)
-    private readonly Dictionary<string, int> animAnswered = new();                    // (a reconnect may repeat the invitation: don't ask twice)
+    private readonly Dictionary<string, (int Token, bool Refused)> animAnswered = new();   // (a reconnect may repeat the invitation: don't ask twice)
     private readonly Dictionary<(string Uid, int Token), long> animNo = new();        // (refused: said for a moment)
     private readonly Dictionary<string, long> animMuted = new();                      // (said no to at the prompt: not asked by them again for a while)
     private readonly HashSet<(string Uid, int Token)> animNoHeard = new();            // (their no may come again too: tell the plugin once)
@@ -223,7 +224,12 @@ internal sealed class AnimationSync(Settings config, Dictionary<string, PeerInfo
                     AnimNote($"{AnimName(r.Uid)} declined {AnimQuoted(mine.Title)}");
                     AnimTell(r.Uid, token, "declined");
                 }
-            if(AnimToMe(r) is not { } told || animOpen.ContainsKey(r.Uid) || (animAnswered.TryGetValue(r.Uid, out var answered) && answered == told.Token)) continue;
+            if(AnimToMe(r) is not { } told || animOpen.ContainsKey(r.Uid)) continue;
+            if(animAnswered.TryGetValue(r.Uid, out var answered) && answered.Token == told.Token) {
+                // The no may have stopped going out while we were away. Say it once on the new connection.
+                if(answered.Refused && r.Anim.RefusedToken != told.Token) AnimRefuse(r, told.Token);
+                continue;
+            }
             // (their answer to yours - or one that comes when yours is over)
             if(animTokens.Contains(told.Token)) {
                 if(animMine?.Token == told.Token && animMine.To.Contains(r.Uid)) AnimPass(r, told);
@@ -268,13 +274,14 @@ internal sealed class AnimationSync(Settings config, Dictionary<string, PeerInfo
     }
 
     private void AnimRefuse(RemotePlayer r, int token) {
-        animAnswered[r.Uid] = token;
+        animAnswered[r.Uid] = (token, true);
+        r.Anim.RefusedToken = token;
         foreach(var before in animNo.Keys.Where(k => k.Uid == r.Uid).ToList()) animNo.Remove(before);   // (one no each, to what they ask now: past 32 none is read)
         animNo[(r.Uid, token)] = Environment.TickCount64 + AnimNoFor;
     }
 
     private void AnimPass(RemotePlayer r, AnimTold told) {
-        animAnswered[r.Uid] = told.Token;
+        animAnswered[r.Uid] = (told.Token, false);
         animOpen[r.Uid] = (told.Token, told.Data, 0);
         if(animMine?.Token == told.Token && AnimRead(told.Data) is { Host: false, Step: AnimStep.Failed } no)
             AnimNote($"{AnimQuoted(told.Title)} didn't start with {AnimName(r.Uid)}{(no.Why.Length > 0 ? $": {no.Why}" : string.Empty)}");
@@ -377,7 +384,7 @@ internal sealed class AnimationSync(Settings config, Dictionary<string, PeerInfo
         if(!AnimPluginHere || !config.Enabled) return asks;
         foreach(var r in remotes.Values) {
             if(AnimToMe(r) is not { } told || animOpen.ContainsKey(r.Uid) || animTokens.Contains(told.Token) ||
-               (animAnswered.TryGetValue(r.Uid, out var answered) && answered == told.Token) ||
+               (animAnswered.TryGetValue(r.Uid, out var answered) && answered.Token == told.Token) ||
                AnimPolicy(r.Uid) is var policy && policy == Settings.EmotePolicy.Deny || !pairs.Authorized(r.Uid, out var owner)) continue;
             var waits = pairs.Fighting() ? "waits for your fight to end" : !AnimNear(owner) ? $"stand within {AnimReach:0} m of them" :
                 policy == Settings.EmotePolicy.Allow && !AnimEnds(r.Uid) ? "starting" : pairs.PhoneUp() ? "put your phone away to answer" : "waiting for your answer";
