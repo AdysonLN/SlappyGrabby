@@ -130,6 +130,48 @@ public sealed partial class Plugin {
         UpdateHandButtons();
         SlapsWaitingTick(now);
         DropUnusedNativeGhost();
+        var (held, group, grabOn) = GrabKeys(acting);
+        grabOverlayUp = held;
+        if(!held) { GrabKeyUp(now); return; }
+        var (fixedGrab, previewHover) = FindGrabTargets(acting);
+
+        // a see-through window over the whole screen, so clicks go to us and not to the game
+        var viewport = ImGuiHelpers.MainViewport;
+        ImGui.SetNextWindowPos(viewport.Pos);
+        ImGui.SetNextWindowSize(viewport.Size);
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
+        var open = ImGui.Begin("##GrabbySlappyOverlay", ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoBackground |
+            ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoFocusOnAppearing |
+            ImGuiWindowFlags.NoBringToFrontOnFocus | ImGuiWindowFlags.NoNav);
+        ImGui.PopStyleVar();
+        if(!open) { ResetSlidePick(); StopHandPreview(); ImGui.End(); return; }
+        // (the mouse on it, not on a window over it: the wheel and leash clicks are the world's only then)
+        grabOverlayUp = ImGui.IsWindowHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem);
+        var mouse = tipsyScreen.Mouse(ImGui.GetMousePos());
+        var draw = ImGui.GetWindowDrawList();
+        // (slap fights: the other hand's button down before this click's let go of - this one slaps now, the other's a press of its own)
+        if(press is { Grabbing: false } click && grabOverlayUp && ObjectAlive(click.Target.Actor) && SlapRolled(click, now)) Release(now);
+        // (an elbow of yours under the mouse, or in hand: the rest waits, held as it is)
+        if(UpdateHoldElbow(mouse, group, now, draw)) {
+            ResetSlidePick();
+            StopHandPreview();
+            ImGui.InvisibleButton("##GrabbySlappyArea", viewport.Size, ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight);
+            if(press != null && !handDown[press.Button == ImGuiMouseButton.Right ? 1 : 0]) Release(now);
+            DrawRings(draw, now);
+            ImGui.End();
+            return;
+        }
+
+        var pick = PickGrabTarget(hands, mouse, now, group, fixedGrab, previewHover);
+        var (hovered, pair) = AimGrab(pick, mouse, now, group, grabOn, viewport);
+        UpdateGrabPress(acting, mouse, now);
+        GrabWheel(hands, mouse);
+        DrawGrabCircles(draw, mouse, hovered, pair);
+        DrawRings(draw, now);
+        ImGui.End();
+    }
+
+    private (bool Held, bool Group, bool GrabOn) GrabKeys(Acting acting) {
         var group = CapturingKey == 0 && ComboDown(config.GroupKey);
         var grabOn = ComboDown(config.Key);
         var kissKey = CapturingKey == 0 && config.KissKey != 0 && ComboDown(config.KissKey);
@@ -141,20 +183,23 @@ public sealed partial class Plugin {
             if(lips || !(grabOn || group)) held = false;
             UpdateKissInput(acting, lips);
         }
-        grabOverlayUp = held;
-        if(!held) {
-            mouseOwner.End(MouseOwner.Kind.HoldElbow);
-            ResetSlidePick();
-            if(press != null) {
-                Log.Trace("hands", $"let go: the grab key's off / not allowed now (enabled {config.Enabled}, hands running {HandsRunning}, combat {Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat]}, duty {InDuty})");
-                Release(now);
-            }
-            targets.Clear();
-            previewSearchActor = 0;
-            StopHandPreview();
-            DrawRings(ImGui.GetForegroundDrawList(), now);
-            return;
+        return (held, group, grabOn);
+    }
+
+    private void GrabKeyUp(double now) {
+        mouseOwner.End(MouseOwner.Kind.HoldElbow);
+        ResetSlidePick();
+        if(press != null) {
+            Log.Trace("hands", $"let go: the grab key's off / not allowed now (enabled {config.Enabled}, hands running {HandsRunning}, combat {Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat]}, duty {InDuty})");
+            Release(now);
         }
+        targets.Clear();
+        previewSearchActor = 0;
+        StopHandPreview();
+        DrawRings(ImGui.GetForegroundDrawList(), now);
+    }
+
+    private (bool FixedGrab, bool PreviewHover) FindGrabTargets(Acting acting) {
         // A fixed grab uses the targets captured on press. Keep picking for sliding
         // touches, walking into range, visible circles and fresh button input.
         var fixedGrab = press is { Grabbing: true, Approaching: false, Touch: null } activeGrab &&
@@ -188,32 +233,10 @@ public sealed partial class Plugin {
                 previewSearchActors.AddRange(pickActors);
             }
         }
-        // a see-through window over the whole screen, so clicks go to us and not to the game
-        var viewport = ImGuiHelpers.MainViewport;
-        ImGui.SetNextWindowPos(viewport.Pos);
-        ImGui.SetNextWindowSize(viewport.Size);
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
-        var open = ImGui.Begin("##GrabbySlappyOverlay", ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoBackground |
-            ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoFocusOnAppearing |
-            ImGuiWindowFlags.NoBringToFrontOnFocus | ImGuiWindowFlags.NoNav);
-        ImGui.PopStyleVar();
-        if(!open) { ResetSlidePick(); StopHandPreview(); ImGui.End(); return; }
-        // (the mouse on it, not on a window over it: the wheel and leash clicks are the world's only then)
-        grabOverlayUp = ImGui.IsWindowHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem);
-        var mouse = tipsyScreen.Mouse(ImGui.GetMousePos());
-        var draw = ImGui.GetWindowDrawList();
-        // (slap fights: the other hand's button down before this click's let go of - this one slaps now, the other's a press of its own)
-        if(press is { Grabbing: false } click && grabOverlayUp && ObjectAlive(click.Target.Actor) && SlapRolled(click, now)) Release(now);
-        // (an elbow of yours under the mouse, or in hand: the rest waits, held as it is)
-        if(UpdateHoldElbow(mouse, group, now, draw)) {
-            ResetSlidePick();
-            StopHandPreview();
-            ImGui.InvisibleButton("##GrabbySlappyArea", viewport.Size, ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight);
-            if(press != null && !handDown[press.Button == ImGuiMouseButton.Right ? 1 : 0]) Release(now);
-            DrawRings(draw, now);
-            ImGui.End();
-            return;
-        }
+        return (fixedGrab, previewHover);
+    }
+
+    private (int Hovered, bool HaveCamera, Vector3 Camera) GrabCircle(Vector2 mouse) {
         var hovered = -1;
         var best = float.MaxValue;
         // (circles over each other - a part and the one on the far side of the body, seen side on: the nearer to the
@@ -229,6 +252,13 @@ public sealed partial class Plugin {
             var score = distance / targets[i].Pixels + (haveCamera ? (Vector3.Distance(circleCamera, targets[i].Centre) - nearestCircle) * 8f : 0);
             if(score < best) { best = score; hovered = i; }
         }
+        return (hovered, haveCamera, circleCamera);
+    }
+
+    private readonly record struct GrabPick(int Hovered, int Vertex, SurfaceHit Hit, bool OtherSlaps);
+
+    private GrabPick PickGrabTarget(Holds.Slots hands, Vector2 mouse, double now, bool group, bool fixedGrab, bool previewHover) {
+        var (hovered, haveCamera, circleCamera) = GrabCircle(mouse);
         // (slap fights: that button in a grab only just begun - a click of its own on what's there, not something for this hand to slide onto)
         var otherSlaps = press is { Grabbing: true } begun && SlapRolled(begun, now);
         // on the body itself: the part whose real skin is under the mouse (its circle only where the skin isn't known)
@@ -248,64 +278,8 @@ public sealed partial class Plugin {
         var hairHovered = hovered >= 0 && ZoneDef.All[targets[hovered].Zone].Kind == ZoneKind.Hair;
         if(!fixedGrab && config.MeshPick && !looseHovered && haveCamera) {
             var pickCamera = circleCamera;
-            // (anyone in reach - not only those with a circle: a Lalafell has few of them, the skin's what's picked)
-            // (everyone with a circle is in it already: added before any of their circles are made)
-            var actors = pickActors;
-            bool picked;
-            int pickedVertex, pickedSide;
-            nint pickedActor;
-            ZoneKind pickedKind;
-            SurfaceHit pickedHit;   // (where on the surface: kept with the pick - a hand resting on the skin lands there)
-            // hover samples can wait for the next preview update; a click always checks the current skin point
-            var pickNow = DateTime.UtcNow;
-            var pickAt = MeetMouse(mouse);   // (the mouse - your other arm come out from under it: ArmMeet.cs)
-            var pickHand = previewHover && !group ? PreviewHand : PickHandNow;
-            var sincePick = (pickNow - lastPickAt).TotalMilliseconds;
-            Target reprojected = default;
-            var sliding = !previewHover && config.UseHands && !handClicked[0] && !handClicked[1] &&
-                handDown[0] == handWas[0] && handDown[1] == handWas[1] &&
-                (press is { Grabbing: true, Approaching: false, Touch: { Releasing: false } } ||
-                 slideDown && (hands[0] is { Releasing: false } || hands[1] is { Releasing: false }));
-            if(!sliding) ResetSlidePick();
-            var reuse = pickHand == lastPickHand && previewHover == lastPickWasPreview && !handClicked[0] && !handClicked[1] &&
-                (previewHover ? sincePick < 45 : sincePick < 50 && Vector2.DistanceSquared(pickAt, lastPickMouse) < 1f);
-            if(sliding) {
-                var stamp = Stopwatch.GetTimestamp();
-                var same = slideDeadline != 0 && pickHand == lastPickHand && slidePress == press &&
-                    slideMode == (slideDown, group, Client.IsGPosing) && slideActors.SequenceEqual(actors) &&
-                    Vector3.DistanceSquared(pickCamera, slideCamera) < 0.01f &&
-                    Vector2.DistanceSquared(pickAt, lastPickMouse) <= 64f * 64f;
-                var due = SlidePickDue(ref slideDeadline, stamp, !same);
-                var radius = Math.Clamp(config.PickDistance, 2f, 200f) * UiScale;
-                // Preserve the stationary miss cache, but never drag an empty pick onto a new pixel.
-                if(lastPick is { } hit) {
-                    reuse = same && (!due || reuse) && actors.Contains(hit.Actor) &&
-                        Skin(hit.Actor) is { } current && current.Read == slideSkinRead &&
-                        SkinTarget(hit.Actor, hit.Vertex, out reprojected) &&
-                        Vector2.DistanceSquared(reprojected.Screen, pickAt) <= radius * radius;
-                } else reuse &= same;
-                perf.SlideSought(reuse);
-                if(!reuse) {
-                    slideCamera = pickCamera;
-                    slidePress = press;
-                    slideMode = (slideDown, group, Client.IsGPosing);
-                    slideActors.Clear();
-                    slideActors.AddRange(actors);
-                }
-            }
-            lastPickHand = pickHand;
-            lastPickWasPreview = previewHover;
-            if(reuse && (lastPick == null || actors.Contains(lastPick.Value.Actor))) {
-                picked = lastPick.HasValue;
-                (pickedActor, pickedKind, pickedSide, pickedVertex, pickedHit) = lastPick.GetValueOrDefault();
-            } else {
-                using(Time("interaction: mesh pick"))
-                    picked = MeshPick(pickAt, pickCamera, actors, out pickedActor, out pickedKind, out pickedSide, out pickedVertex, out pickedHit, pickHand);
-                lastPick = picked ? (pickedActor, pickedKind, pickedSide, pickedVertex, pickedHit) : null;
-                if(sliding) slideSkinRead = picked && Skin(pickedActor) is { } skin ? skin.Read : -1;
-                (lastPickMouse, metPicked) = (pickAt, mouse);
-                lastPickAt = pickNow;
-            }
+            var (picked, pickedActor, pickedKind, pickedSide, pickedVertex, pickedHit) =
+                PickGrabMesh(hands, mouse, pickCamera, group, previewHover, out var sliding, out var reuse, out var reprojected);
             // (someone's hand: grabbed at the wrist, like any skin - holding hands is the hold hands key's only)
             if(picked && pickedKind == ZoneKind.Hand && pickedSide is 0 or 1 && Skin(pickedActor) is { } handCloud &&
                WristSkin(handCloud, pickedSide) is var wristAt and >= 0) {
@@ -370,6 +344,74 @@ public sealed partial class Plugin {
         } else ResetSlidePick();
         if(hovered >= 0 && consents.TouchRefused(targets[hovered].Actor)) hovered = -1;
         if(hovered >= 0 && ZoneDef.All[targets[hovered].Zone].Kind == ZoneKind.Hand) hovered = -1;   // (hands: the hold hands key's only)
+        return new(hovered, meshVertex, meshHit, otherSlaps);
+    }
+
+    private (bool Picked, nint Actor, ZoneKind Kind, int Side, int Vertex, SurfaceHit Hit) PickGrabMesh(
+        Holds.Slots hands, Vector2 mouse, Vector3 pickCamera, bool group, bool previewHover, out bool sliding, out bool reuse, out Target reprojected) {
+        // (anyone in reach - not only those with a circle: a Lalafell has few of them, the skin's what's picked)
+        // (everyone with a circle is in it already: added before any of their circles are made)
+        var actors = pickActors;
+        bool picked;
+        int pickedVertex, pickedSide;
+        nint pickedActor;
+        ZoneKind pickedKind;
+        SurfaceHit pickedHit;   // (where on the surface: kept with the pick - a hand resting on the skin lands there)
+        // hover samples can wait for the next preview update; a click always checks the current skin point
+        var pickNow = DateTime.UtcNow;
+        var pickAt = MeetMouse(mouse);   // (the mouse - your other arm come out from under it: ArmMeet.cs)
+        var pickHand = previewHover && !group ? PreviewHand : PickHandNow;
+        var sincePick = (pickNow - lastPickAt).TotalMilliseconds;
+        reprojected = default;
+        sliding = !previewHover && config.UseHands && !handClicked[0] && !handClicked[1] &&
+            handDown[0] == handWas[0] && handDown[1] == handWas[1] &&
+            (press is { Grabbing: true, Approaching: false, Touch: { Releasing: false } } ||
+             slideDown && (hands[0] is { Releasing: false } || hands[1] is { Releasing: false }));
+        if(!sliding) ResetSlidePick();
+        reuse = pickHand == lastPickHand && previewHover == lastPickWasPreview && !handClicked[0] && !handClicked[1] &&
+            (previewHover ? sincePick < 45 : sincePick < 50 && Vector2.DistanceSquared(pickAt, lastPickMouse) < 1f);
+        if(sliding) {
+            var stamp = Stopwatch.GetTimestamp();
+            var same = slideDeadline != 0 && pickHand == lastPickHand && slidePress == press &&
+                slideMode == (slideDown, group, Client.IsGPosing) && slideActors.SequenceEqual(actors) &&
+                Vector3.DistanceSquared(pickCamera, slideCamera) < 0.01f &&
+                Vector2.DistanceSquared(pickAt, lastPickMouse) <= 64f * 64f;
+            var due = SlidePickDue(ref slideDeadline, stamp, !same);
+            var radius = Math.Clamp(config.PickDistance, 2f, 200f) * UiScale;
+            // Preserve the stationary miss cache, but never drag an empty pick onto a new pixel.
+            if(lastPick is { } hit) {
+                reuse = same && (!due || reuse) && actors.Contains(hit.Actor) &&
+                    Skin(hit.Actor) is { } current && current.Read == slideSkinRead &&
+                    SkinTarget(hit.Actor, hit.Vertex, out reprojected) &&
+                    Vector2.DistanceSquared(reprojected.Screen, pickAt) <= radius * radius;
+            } else reuse &= same;
+            perf.SlideSought(reuse);
+            if(!reuse) {
+                slideCamera = pickCamera;
+                slidePress = press;
+                slideMode = (slideDown, group, Client.IsGPosing);
+                slideActors.Clear();
+                slideActors.AddRange(actors);
+            }
+        }
+        lastPickHand = pickHand;
+        lastPickWasPreview = previewHover;
+        if(reuse && (lastPick == null || actors.Contains(lastPick.Value.Actor))) {
+            picked = lastPick.HasValue;
+            (pickedActor, pickedKind, pickedSide, pickedVertex, pickedHit) = lastPick.GetValueOrDefault();
+        } else {
+            using(Time("interaction: mesh pick"))
+                picked = MeshPick(pickAt, pickCamera, actors, out pickedActor, out pickedKind, out pickedSide, out pickedVertex, out pickedHit, pickHand);
+            lastPick = picked ? (pickedActor, pickedKind, pickedSide, pickedVertex, pickedHit) : null;
+            if(sliding) slideSkinRead = picked && Skin(pickedActor) is { } skin ? skin.Read : -1;
+            (lastPickMouse, metPicked) = (pickAt, mouse);
+            lastPickAt = pickNow;
+        }
+        return (picked, pickedActor, pickedKind, pickedSide, pickedVertex, pickedHit);
+    }
+
+    private (int Hovered, int Pair) AimGrab(GrabPick pick, Vector2 mouse, double now, bool group, bool grabOn, ImGuiViewportPtr viewport) {
+        var (hovered, meshVertex, meshHit, otherSlaps) = pick;
         // (a table, a wall seen right next to them: that, if it's what the mouse is on - SurfaceHands.cs)
         if(hovered >= 0 && press == null && grabOn && !group && !slideDown && LeanInstead(mouse, targets[hovered], meshVertex)) (hovered, meshVertex) = (-1, -1);
         ImGui.InvisibleButton("##GrabbySlappyArea", viewport.Size, ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight);
@@ -400,6 +442,10 @@ public sealed partial class Plugin {
         if(otherSlaps && hovered >= 0 && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem)) SlapOther(press!, targets[hovered], meshVertex, meshHit, now);
         // nobody under the mouse: a hand on whatever's there, if it reaches (SurfaceHands.cs)
         if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem) && hovered < 0 && config.UseHands && (press == null || press is { Grabbing: true, Hands: true, Approaching: false, Pair: null } && handDown[press.Button == ImGuiMouseButton.Right ? 0 : 1]) && (grabOn || group) && !RpPlaceByGrab(mouse) && grabOn) LeanHover(mouse);
+        return (hovered, pair);
+    }
+
+    private void UpdateGrabPress(Acting acting, Vector2 mouse, double now) {
         // (your other hand slid along something meanwhile: what this one holds stays as it's pulled)
         if(press != null && mouseOwner.Dragging == MouseOwner.Kind.Lean) {
             if(ImGui.GetIO().MouseDelta is var slid && slid != Vector2.Zero) press.StartMouse += slid;
@@ -445,38 +491,43 @@ public sealed partial class Plugin {
             // (with hands too: the part follows the mouse and the hand follows the part - except the penis in a hand:
             // there the hand moves, strokes along it and pulls it about)
             // walking over to them: the hand tries again as you go - in reach, it takes hold
-            if(press is { Grabbing: true, Approaching: true } walking) {
-                // (where the part is now - it may have moved: its circle as found this frame)
-                // (a lock of hair: that same lock, at that same spot along it - not whichever lock is nearest the mouse now)
-                if(walking.Target.Lock is { } walkLock && CameraPosition(out var walkCamera) &&
-                   HairTargetOn(walking.Target.Actor, walkLock, walking.Target.Along, walkCamera, out var hairNow)) { walking.Target = hairNow; walking.ActorAtPress = ActorAt(hairNow.Actor); }
-                else foreach(var t in targets)
-                    if(t.Actor == walking.Target.Actor && t.Zone == walking.Target.Zone && t.Lock == walking.Target.Lock) { walking.Target = t; walking.ActorAtPress = ActorAt(t.Actor); break; }
-                // (a little inside your reach - 10% - not at its very edge; got there and still not: as far as it does reach)
-                var factor = walking.ArrivedAt is { } got && (DateTime.UtcNow - got).TotalSeconds > 0.6 ? 1f : 0.9f;
-                if(TryStartHands(walking.Target, walking.Pair, walking.Pair == null ? (walking.Button == ImGuiMouseButton.Right ? 1 : 0) : null, walking.Vertex, factor, walking.Hit)) {
-                    walking.Hands = true;
-                    walking.Approaching = false;
-                    HandsStarted(walking);
-                    Log.Trace("hands", "in reach now - grabbed");
-                } else if(DpsHasHandFor(walking)) {
-                    walking.Approaching = false;   // (a hand DPS took that hand on the way)
-                    Log.Trace("hands", $"{handsMissWhy} - the normal grab");
-                } else if(walking.ArrivedAt is { } there && (DateTime.UtcNow - there).TotalSeconds > 1.2 && !walking.Closer) {
-                    walking.Closer = true;   // (there and still not: right up to them)
-                    walking.ArrivedAt = null;
-                    Log.Trace("hands", $"there, but still not in reach ({handsMissWhy}) - stepping closer");
-                } else if(walking.ArrivedAt is { } close && (DateTime.UtcNow - close).TotalSeconds > 1.2 || (DateTime.UtcNow - walking.ApproachAt).TotalSeconds > 8) {
-                    walking.Approaching = false;   // (right up to them and still not: the normal grab)
-                    Log.Trace("hands", $"can't reach it from here ({handsMissWhy}) - the normal grab");
-                }
-            }
+            if(press is { Grabbing: true, Approaching: true } walking) WalkToGrab(walking);
             if(press is { Grabbing: true, Approaching: false }) {
                 if(press.Hands && HandOn(press.Target.Actor, press.Target.Zone, press.Button == ImGuiMouseButton.Right ? 1 : 0) is { Grip.HasChain: true } gripHold)
                     DragGrip(gripHold, press.Target, mouse, press.StartMouse);
                 else if(press.Target.Zone != ZoneDef.SkinZone) Drag(press, mouse);   // (resting on the skin: nothing to pull)
             }
         }
+    }
+
+    private void WalkToGrab(Press walking) {
+        // (where the part is now - it may have moved: its circle as found this frame)
+        // (a lock of hair: that same lock, at that same spot along it - not whichever lock is nearest the mouse now)
+        if(walking.Target.Lock is { } walkLock && CameraPosition(out var walkCamera) &&
+           HairTargetOn(walking.Target.Actor, walkLock, walking.Target.Along, walkCamera, out var hairNow)) { walking.Target = hairNow; walking.ActorAtPress = ActorAt(hairNow.Actor); }
+        else foreach(var t in targets)
+            if(t.Actor == walking.Target.Actor && t.Zone == walking.Target.Zone && t.Lock == walking.Target.Lock) { walking.Target = t; walking.ActorAtPress = ActorAt(t.Actor); break; }
+        // (a little inside your reach - 10% - not at its very edge; got there and still not: as far as it does reach)
+        var factor = walking.ArrivedAt is { } got && (DateTime.UtcNow - got).TotalSeconds > 0.6 ? 1f : 0.9f;
+        if(TryStartHands(walking.Target, walking.Pair, walking.Pair == null ? (walking.Button == ImGuiMouseButton.Right ? 1 : 0) : null, walking.Vertex, factor, walking.Hit)) {
+            walking.Hands = true;
+            walking.Approaching = false;
+            HandsStarted(walking);
+            Log.Trace("hands", "in reach now - grabbed");
+        } else if(DpsHasHandFor(walking)) {
+            walking.Approaching = false;   // (a hand DPS took that hand on the way)
+            Log.Trace("hands", $"{handsMissWhy} - the normal grab");
+        } else if(walking.ArrivedAt is { } there && (DateTime.UtcNow - there).TotalSeconds > 1.2 && !walking.Closer) {
+            walking.Closer = true;   // (there and still not: right up to them)
+            walking.ArrivedAt = null;
+            Log.Trace("hands", $"there, but still not in reach ({handsMissWhy}) - stepping closer");
+        } else if(walking.ArrivedAt is { } close && (DateTime.UtcNow - close).TotalSeconds > 1.2 || (DateTime.UtcNow - walking.ApproachAt).TotalSeconds > 8) {
+            walking.Approaching = false;   // (right up to them and still not: the normal grab)
+            Log.Trace("hands", $"can't reach it from here ({handsMissWhy}) - the normal grab");
+        }
+    }
+
+    private void GrabWheel(Holds.Slots hands, Vector2 mouse) {
         // the mouse wheel (with the key held - no click needed): how thick what's held is (the elbow's dragged: HoldElbow.cs)
         var wheelTurn = grabOverlayUp ? ImGui.GetIO().MouseWheel : 0;
         if(wheelTurn != 0) {
@@ -507,6 +558,9 @@ public sealed partial class Plugin {
                 Save();   // (written once you stop scrolling)
             }
         }
+    }
+
+    private void DrawGrabCircles(ImDrawListPtr draw, Vector2 mouse, int hovered, int pair) {
         // the circles
         var pink = ImGui.GetColorU32(new Vector4(1f, 0.45f, 0.75f, 0.9f));
         var pinkFill = ImGui.GetColorU32(new Vector4(1f, 0.45f, 0.75f, 0.18f));
@@ -520,8 +574,6 @@ public sealed partial class Plugin {
             draw.AddCircle(t.Screen, t.Pixels, active ? gold : pink, 32, active ? 3f : 1.5f);
         }
         if(press is { Grabbing: true, Hands: false } && config.ShowCircles) draw.AddLine(press.StartMouse, mouse, gold, 2f);
-        DrawRings(draw, now);
-        ImGui.End();
     }
 
     private void DrawRings(ImDrawListPtr draw, double now) {
