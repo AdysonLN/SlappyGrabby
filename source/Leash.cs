@@ -817,7 +817,7 @@ public sealed partial class Plugin {
         foreach(var h in hands) if(h is { Releasing: false }) h.LetGo(HandRelease.OtherUse);
         balloon |= leashCarry && leashCarryBalloon;   // (a balloon's string in your hand: clipped on, they float)
         var added = new LeashLine { Actor = who, Side = side, Slot = -1, Skin = skin ?? (leashCarry ? leashCarrySkin : PickedLook()), Balloon = balloon };
-        if(balloon) { added.Skin = BalloonCord(added.Skin); balloonMoves.Enqueue((who, who)); balloonGone.TryRemove(who, out _); }   // (-1: the hand's first free spot)
+        if(balloon) { added.Skin = BalloonCord(added.Skin); balloonMoves.Enqueue((who, who)); BalloonBack(who); }   // (-1: the hand's first free spot)
         // (a nipple chain whose clamps' spot was picked before clipping it on: there)
         if(nipplePicked is { } picked && picked.Actor == who && TypePart(added.Skin) == "nipple") added.NippleRest = picked.Spot;
         nipplePicked = null;
@@ -975,8 +975,8 @@ public sealed partial class Plugin {
             else if(((GameObjectStruct*)minion)->DrawObject is var shown && shown != null && !shown->IsVisible) shown->IsVisible = true;   // (a real minion)
             if(!ropes.TryGetValue((holder, leashed), out var rope)) {
                 // (an NPC's copy taking over on the leash - or the real one back: the same leash carries on, no click)
-                var other = leashed != 0 && CloneOf(leashed) is { Original: not 0 } copyOf ? copyOf.Original : 0;
-                if(other == 0 && leashed != 0) foreach(var c in npcClones) if(c.Original == leashed) { other = c.Clone; break; }
+                var other = leashed != 0 ? RealOf(leashed) : 0;
+                if(other == 0 && leashed != 0) other = CopyOf(leashed, swappedOnly: false);
                 if(other != 0 && ropes.Remove((holder, other), out var carried)) {
                     ropes[(holder, leashed)] = rope = carried;
                     rope.SeenAt = now;

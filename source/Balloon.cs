@@ -129,6 +129,9 @@ public sealed partial class Plugin {
         return false;
     }
 
+    private void FloatedOff(nint actor) => balloonDespawnAsk.Enqueue(actor);
+    private void BalloonBack(nint actor) => balloonGone.TryRemove(actor, out _);
+
     /// <summary>(Turned off, unloading) the NPCs that floated off: shown again.</summary>
     private unsafe void BringBackFloatedOff() {
         balloonDespawnAsk.Clear();
@@ -140,18 +143,22 @@ public sealed partial class Plugin {
         balloonGone.Clear();
     }
 
-    private unsafe void ApplyBalloons() {
-        if(!config.Enabled) {
-            balloons.Clear(); balloonAway.Clear();
-            BringBackFloatedOff();
-            return;
-        }
+    private unsafe void HideFloatedOff() {
         // (the NPCs that floated off: kept out of sight - till they're gone from here)
         if(!balloonGone.IsEmpty)
             foreach(var gone in balloonGone.Keys) {
                 if(!ObjectAlive(gone)) { balloonGone.TryRemove(gone, out _); continue; }
                 if(((GameObjectStruct*)gone)->DrawObject is var hidden && hidden != null && hidden->IsVisible) hidden->IsVisible = false;
             }
+    }
+
+    private unsafe void ApplyBalloons() {
+        if(!config.Enabled) {
+            balloons.Clear(); balloonAway.Clear();
+            BringBackFloatedOff();
+            return;
+        }
+        HideFloatedOff();
         while(balloonMoves.TryDequeue(out var move)) {
             if(balloons.Remove(move.From, out var moved)) balloons[move.To] = moved;
             balloonAway.Remove(move.From);
@@ -197,7 +204,7 @@ public sealed partial class Plugin {
                 var timeUp = now - aw.Since > BalloonAwayFor;
                 var moved = !aw.Npc && Vector3.Distance(standAt, aw.RealAt) > 0.3f;   // (a player who walks off: back to where they really are)
                 if(timeUp || moved) {
-                    if(aw.Npc && timeUp) balloonDespawnAsk.Enqueue(actor);   // (an NPC: gone - its copy, the real one with it)
+                    if(aw.Npc && timeUp) FloatedOff(actor);   // (an NPC: gone - its copy, the real one with it)
                     balloons.Remove(actor); balloonAway.Remove(actor);
                     continue;
                 }

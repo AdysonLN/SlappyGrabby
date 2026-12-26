@@ -32,12 +32,33 @@ public sealed partial class Plugin {
             LinkAgain(copyForTests.Address, self.Address);
             foreach(var a in actors) if(a is { Name.Length: 0, Look: null }) LinkAgain(a.Address, self.Address);
         }
+        LinkPairsAgain();
+    }
+
+    private void LinkPairsAgain() {
         foreach(var c in npcClones) if(c.Pair && CloneAlive(c) && OriginalAlive(c)) LinkAgain(c.Clone, c.Original);
     }
 
     private unsafe void LinkAgain(nint copy, nint original) {
         GameObjectStruct* one = ObjectAt(copy), of = ObjectAt(original);
         if(one != null && of != null) LinkCopy(one->ObjectIndex, of->ObjectIndex);
+    }
+
+    private bool PairStillHere(nint actor) {
+        var copy = CloneOf(actor);
+        return copy == null || copy.Pair && OriginalAlive(copy);
+    }
+
+    private (nint Original, ushort StandingBase, bool Silenced)? LivePair(nint who) =>
+        CloneOf(who) is { Pair: true, Swapped: true, Original: not 0 } c && OriginalAlive(c)
+            ? (c.Original, c.StandingBase, c.Silenced) : null;
+
+    private unsafe void HideBehindCopy(nint who, Vector3 at, ref Vector3 origin) {
+        if(CloneOf(who) is { Pair: true, Swapped: true, Original: not 0 } pairCopy && OriginalAlive(pairCopy)) {
+            var realOne = (GameObjectStruct*)pairCopy.Original;
+            origin = realOne->Position;
+            HideReal(pairCopy, at);
+        }
     }
 
     // the real one out of sight, but still drawn (so the game and Mare treat them as ever - Mare keeps putting their
@@ -171,7 +192,7 @@ public sealed partial class Plugin {
         c.Look = newLook;
         ApplyLook((CharacterStruct*)c.Clone, newLook);
         c.Lift = Math.Clamp(real->DrawObject->Object.Position.Y - real->Position.Y - c.Offset.WrittenY, -0.1f, 0.6f);
-        if(led.TryGetValue(c.Clone, out var l)) l.Lift = c.Lift;
+        SetCopyLift(c.Clone, c.Lift);
         copy->DisableDraw();
         c.RedrawStage = 1;
         CloneSay($"their look changed (Mare?) - the copy made again with it (lifted {c.Lift:0.00})");

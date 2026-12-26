@@ -29,10 +29,8 @@ public sealed partial class Plugin {
             if(l.Releasing || l.External) continue;
             if(grace) { l.StuckFor = 0; continue; }
             if(!IHoldHandOf(who) && !l.ByTail) { l.StuckFor = 0; continue; }   // (it's their hand holding yours: theirs to let go of - dragged by the tail: yours)
-            var copy = CloneOf(who);
-            var real = copy is { Pair: true, Original: not 0 } c ? c.Original : who;
-            if(!IsPair(real) || copy is { Pair: false }) continue;
-            if(copy != null && !OriginalAlive(copy)) continue;
+            var real = PairOfCopy(who) is var original and not 0 ? original : who;
+            if(!IsPair(real) || !PairStillHere(who)) continue;
             // (a held real one: where the server has them - where they're drawn is ours)
             // (the game's own idea of a held one creeps along from where we put them - what they say is where they are)
             var realAt = heldPlayers.TrueSpot(real) ?? (Vector3)((GameObjectStruct*)real)->Position;
@@ -43,8 +41,7 @@ public sealed partial class Plugin {
         }
         if(broken == null) return;
         foreach(var who in broken) {
-            var copy = CloneOf(who);
-            var real = copy is { Pair: true, Original: not 0 } c ? c.Original : who;
+            var real = PairOfCopy(who) is var original and not 0 ? original : who;
             var retake = new Retake { Real = real, Ident = IdentOf(real), At = DateTime.UtcNow };
             foreach(var h in hands)
                 if(h is { Releasing: false } && h.Actor == who && (ZoneDef.All[h.Zone].Kind == ZoneKind.Hand || (ZoneDef.All[h.Zone].Kind == ZoneKind.Tail && h.TailDrag))) {

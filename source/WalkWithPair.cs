@@ -427,11 +427,10 @@ public sealed partial class Plugin {
         l.External = true;
         l.Releasing = false;
         // (their copy gone - let go of in a lead swap, a zone, Mare redrawing them: made again)
-        var hasCopy = heldPlayers.Holds(realLeader);
-        foreach(var c in npcClones) if(c.Original == realLeader) { hasCopy = true; break; }
+        var hasCopy = heldPlayers.Holds(realLeader) || HasCopy(realLeader);
         if(!hasCopy && DateTime.UtcNow > copyRetryAt) {
             copyRetryAt = DateTime.UtcNow.AddSeconds(1);
-            cloneTried.Remove(realLeader);
+            RetryCopy(realLeader);
             if((IsHumanizedPet(realLeader) || config.RealPairs) && heldPlayers.HoldReal(realLeader)) l.UsePosition = true;
             else if(IsPetKind(realLeader)) { }   // (a pet: never a copy)
             else {

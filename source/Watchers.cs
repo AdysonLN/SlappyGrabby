@@ -111,11 +111,10 @@ public sealed partial class Plugin {
         l.Watch = true;
         l.External = true;
         l.Releasing = false;
-        var hasCopy = heldPlayers.Holds(real);
-        foreach(var c in npcClones) if(c.Original == real) { hasCopy = true; break; }
+        var hasCopy = heldPlayers.Holds(real) || HasCopy(real);
         if(!hasCopy && DateTime.UtcNow > l.WatchRetryAt) {
             l.WatchRetryAt = DateTime.UtcNow.AddSeconds(1);
-            cloneTried.Remove(real);
+            RetryCopy(real);
             if((IsHumanizedPet(real) || config.RealPairs) && heldPlayers.HoldReal(real)) l.UsePosition = true; else if(!IsPetKind(real)) StartClone(real, true);
         }
         var dt = Math.Clamp(Dalamud.Bindings.ImGui.ImGui.GetIO().DeltaTime, 0.001f, 0.1f);

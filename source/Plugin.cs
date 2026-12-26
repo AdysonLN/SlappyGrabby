@@ -403,7 +403,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         signsWindow = new SignsWindow(this);
         windows.AddWindow(signsWindow);
         characterStatus = new CharacterStatus(mainConfig, remotes, RemoteFor, HiddenForClone);
-        hiddenNamePlates = new HiddenNamePlates(() => npcClones.Count != 0, address => PairHidden(address, false));
+        hiddenNamePlates = new HiddenNamePlates(() => AnyCopies, address => PairHidden(address, false));
         targetCircle = new TargetCircle(address => PairHidden(address, true));
         pairEmotes = new PairEmotes(leaning, remotes, () => config, new() {
             Uid = () => syncUid, Sign = () => characterSign, Busy = DuoBusy, HandsBusy = DuoHandsBusy, NameOf = NameOf,

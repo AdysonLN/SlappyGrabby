@@ -551,7 +551,7 @@ public sealed partial class Plugin {
             var wasGone = one.GoneSince >= 0;
             if(wasGone) { one.GoneSince = -1; one.BackAt = now; }
             // (on a mount - you, or them (the real one behind a copy): put down, as hand holding and leashes end - MountRelease.cs)
-            if(Mounted(self.Address) || Mounted(CloneOf(one.Target) is { Original: not 0 } copyOf ? copyOf.Original : one.Target)) { CarryStopOne(one, "on a mount - put down."); continue; }
+            if(Mounted(self.Address) || Mounted(RealOf(one.Target) is var copyOf and not 0 ? copyOf : one.Target)) { CarryStopOne(one, "on a mount - put down."); continue; }
             if(Root(self.Address, out var here, out _, out _) && Root(one.Target, out var there, out _, out _)) {
                 if(Vector3.Distance(here, there) > 20f) {
                     if(one.FarSince < 0) one.FarSince = now;
@@ -775,7 +775,7 @@ public sealed partial class Plugin {
 
     /// <summary>An NPC you carry swapped for its copy (LeadWalk.cs: taken out of range, the real one would vanish): the copy is the one carried now.</summary>
     private void CarryRetarget(nint from, nint to) {
-        if(CloneOf(to) is not { Pair: false }) return;
+        if(!IsNpcCopy(to)) return;
         foreach(var c in carries) if(c.Target == from) c.Target = to;
         foreach(var key in carryEase.Keys.ToArray())
             if(key.Item2 == from) { carryEase[(key.Item1, to)] = carryEase[key]; carryEase.Remove(key); }
@@ -785,8 +785,7 @@ public sealed partial class Plugin {
     private nint CarryShown(nint actor) {
         var real = PairOfCopy(actor) is var r and not 0 ? r : actor;
         if(Client.IsGPosing && GposeCopyOf(real) is var inGpose and not 0) return inGpose;   // (GPose: its actor for them)
-        foreach(var c in npcClones) if(c.Swapped && c.Original == real && c.Clone != 0) return c.Clone;
-        return real;
+        return CopyOf(real, swappedOnly: true) is var copy and not 0 ? copy : real;
     }
 
     private void DrawCarryPrompt() {
