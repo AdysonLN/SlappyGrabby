@@ -2273,67 +2273,7 @@ public sealed partial class Plugin {
             var solve = handSolves[side];
             solve.Empty();
             (solve.Hold, solve.Side, solve.Nth) = (hold, side, nth);
-            // (the second hand, on its owner's own body: where the skin's bones are is kept for the frame once read - read
-            // before the first arm was posed, that arm's skin was still where the animation had it, and a hand on it went
-            // there. Read again, as the arm is now)
-            if(!preview && nth == 1 && hold.Actor == actor && hands[1 - side] != null) skinNow.Forget(actor);
-            // (an ear / the tail / a lock of hair: where it is now - just bent by its pull this frame (the physics, before
-            // the hands) - not where the UI found it before that: the hand a frame behind what it holds)
-            // (only while they're still there: reading a gone character's skeletons crashed the game)
-            if(hold.Loose && !hold.Releasing && ObjectAlive(hold.Actor)) LooseGripFromPose(hold);
-            // a slap: swung back and in, the hit, and home (SlapSwing.cs)
-            var slapHits = hold.Slap && SlapStep(hold, dt);
-            if(!hold.Slap) hold.Weight = Math.Clamp(hold.Weight + (hold.GoesBack ? -dt / ReleaseTime : dt / (hold.NewArm == true ? ArmReachTime : ReachTime)), 0, 1);   // (eased: see the blend)
-            // (held by the neck: the one held does nothing with that hand - left as the game has it. Its weight none too: let
-            // go, or held another way, it starts from there - not from a hold it was never drawn in)
-            if(!hold.Releasing && hold.Actor != actor && ZoneDef.All[hold.Zone].Kind == ZoneKind.Hand && ObjectAlive(hold.Actor) &&
-               HoldHandLeftFree(actor, side, hold.Actor, ZoneDef.HandSideOf(hold.Zone))) { hold.Weight = 0; continue; }
-            if(slapHits) {
-                try { hold.SlapImpact?.Invoke(); } catch(Exception ex) { Log.Warning($"[hands] the slap's hit failed ({ex})"); }
-                hold.SlapImpact = null;
-            }
-            var s = SideName[side];
-            int upper = BoneIndex(body, pose, Sided.Bone("j_ude_a_", s)), fore = BoneIndex(body, pose, Sided.Bone("j_ude_b_", s)), hand = BoneIndex(body, pose, Sided.Bone("j_te_", s));
-            if(!Read(pose, upper, out solve.Shoulder, out _) || !Read(pose, fore, out _, out _) || !Read(pose, hand, out _, out _)) {
-                if(local) Log.Warning($"[hands] hand dropped (side {side}): its arm bones couldn't be read");
-                hands[side] = null;
-                if(hold.Zone == HairZone) ForgetHairIfFree(hold.Actor);
-                continue;
-            }
-            wrapHold = null;   // (see below: no other hand's wrapping carried over)
-            tubeOn = contactOn = false;
-            tubeSlope = 0f;
-            if(hold.Leash) {
-                // a leash: the arm as animated, the hand closed round the handle (the leash follows the hand)
-                GripFingersPose(body, pose, side, touched, 0.1f);
-                if(PalmNormal(body, pose, side, out _, out _, out var leashPalm))
-                    hold.IntendedPalm = rootAt + Vector3.Transform(leashPalm * rootScale, rootTurn);
-                var lw = SmoothStep(hold.Weight);
-                if(lw < 0.999f) BlendArm(pose, Subtree(body, pose, ArmTop(body, pose, side, upper)), set.BlendFrom, touched, lw);
-                if(hold.Releasing && hold.Weight <= 0) hands[side] = null;
-                continue;
-            }
-            // (a pair's hand whose arm they told: put on as it is, none of the rest)
-            if(ToldArmFor(hold, actor, local, afterKiss)) {
-                using(Time("hands: told arm"))
-                    if(arms.PoseToldArm(hold, side, actor, body, pose, rootAt, rootTurn, rootScale, set.BlendFrom, touched, dt)) {
-                        if(hold.Releasing && hold.Weight <= 0 && !arms.ToldLeansBack(actor) && !arms.MeetReturning(actor, side)) hands[side] = null;   // (their body back up first, their other arm back down)
-                        continue;
-                    }
-            }
-            (solve.Upper, solve.Fore, solve.Hand) = (upper, fore, hand);
-            // Customize+ & co change your arm / hand after us. Their turns are cancelled bone by bone at the end; their
-            // sizes and shifts stay (your profile's bigger hand / longer arm) - so the hand is aimed through what they do
-            // to it: how it was drawn last frame against how we posed it (its size, and where the arm's sizes put it)
-            solve.Cancelling = config.CancelArmChanges && BodyFor(actor).LocalDelta != null;
-            if(!solve.Cancelling) solve.HandDelta = DeltaOf(BodyFor(actor), hand);   // (measured on your character's own record, same skeleton)
-            else solve.HandDelta = hold.HasWantedHand && DrawnNow(BodyFor(actor), hand, out var drawnHand) && Matrix4x4.Invert(hold.WantedHand, out var wantedUndo)
-                ? wantedUndo * drawnHand : Matrix4x4.Identity;
-            if(!float.IsFinite(solve.HandDelta.M11) || !float.IsFinite(solve.HandDelta.M41)) solve.HandDelta = Matrix4x4.Identity;
-            // (the hand's size as drawn, for the palm's and fingers' thickness)
-            solve.HandGrow = Math.Clamp((new Vector3(solve.HandDelta.M11, solve.HandDelta.M12, solve.HandDelta.M13).Length() + new Vector3(solve.HandDelta.M21, solve.HandDelta.M22, solve.HandDelta.M23).Length() +
-                new Vector3(solve.HandDelta.M31, solve.HandDelta.M32, solve.HandDelta.M33).Length()) / 3, 0.5f, 2f);
-            if(!float.IsFinite(solve.HandGrow)) solve.HandGrow = 1;
+            if(!StepHold(solve)) continue;
             Phase(ref phase, "set: 2 palm target");
             AimPalm(solve);
             Phase(ref phase, "set: 3 swing, turn");
@@ -2349,6 +2289,77 @@ public sealed partial class Plugin {
         if(set.MetBack is { } goesBack) arms.MeetDrawn(actor, body, pose, set.MetArm, goesBack, touched);
         PhaseEnd(ref phase);
         LeaveBody(set, followed);
+    }
+
+    /// <summary>The hold a frame further: its weight, a slap's hit. False: nothing more to do for this hand - let go of, a leash's fist, an arm a pair told.</summary>
+    private unsafe bool StepHold(HandSolve solve) {
+        var set = solve.Set;
+        var (actor, hands, body, local, afterKiss, preview, dt, rootAt, rootTurn) = (set.Actor, set.Hands, set.Body, set.Local, set.AfterKiss, set.Preview, set.Dt, set.RootAt, set.RootTurn);
+        var pose = set.Pose;
+        var (rootScale, touched) = (set.RootScale, set.Touched);
+        var (hold, side, nth) = (solve.Hold, solve.Side, solve.Nth);
+        // (the second hand, on its owner's own body: where the skin's bones are is kept for the frame once read - read
+        // before the first arm was posed, that arm's skin was still where the animation had it, and a hand on it went
+        // there. Read again, as the arm is now)
+        if(!preview && nth == 1 && hold.Actor == actor && hands[1 - side] != null) skinNow.Forget(actor);
+        // (an ear / the tail / a lock of hair: where it is now - just bent by its pull this frame (the physics, before
+        // the hands) - not where the UI found it before that: the hand a frame behind what it holds)
+        // (only while they're still there: reading a gone character's skeletons crashed the game)
+        if(hold.Loose && !hold.Releasing && ObjectAlive(hold.Actor)) LooseGripFromPose(hold);
+        // a slap: swung back and in, the hit, and home (SlapSwing.cs)
+        var slapHits = hold.Slap && SlapStep(hold, dt);
+        if(!hold.Slap) hold.Weight = Math.Clamp(hold.Weight + (hold.GoesBack ? -dt / ReleaseTime : dt / (hold.NewArm == true ? ArmReachTime : ReachTime)), 0, 1);   // (eased: see the blend)
+        // (held by the neck: the one held does nothing with that hand - left as the game has it. Its weight none too: let
+        // go, or held another way, it starts from there - not from a hold it was never drawn in)
+        if(!hold.Releasing && hold.Actor != actor && ZoneDef.All[hold.Zone].Kind == ZoneKind.Hand && ObjectAlive(hold.Actor) &&
+           HoldHandLeftFree(actor, side, hold.Actor, ZoneDef.HandSideOf(hold.Zone))) { hold.Weight = 0; return false; }
+        if(slapHits) {
+            try { hold.SlapImpact?.Invoke(); } catch(Exception ex) { Log.Warning($"[hands] the slap's hit failed ({ex})"); }
+            hold.SlapImpact = null;
+        }
+        var s = SideName[side];
+        int upper = BoneIndex(body, pose, Sided.Bone("j_ude_a_", s)), fore = BoneIndex(body, pose, Sided.Bone("j_ude_b_", s)), hand = BoneIndex(body, pose, Sided.Bone("j_te_", s));
+        if(!Read(pose, upper, out solve.Shoulder, out _) || !Read(pose, fore, out _, out _) || !Read(pose, hand, out _, out _)) {
+            if(local) Log.Warning($"[hands] hand dropped (side {side}): its arm bones couldn't be read");
+            hands[side] = null;
+            if(hold.Zone == HairZone) ForgetHairIfFree(hold.Actor);
+            return false;
+        }
+        wrapHold = null;   // (see below: no other hand's wrapping carried over)
+        tubeOn = contactOn = false;
+        tubeSlope = 0f;
+        if(hold.Leash) {
+            // a leash: the arm as animated, the hand closed round the handle (the leash follows the hand)
+            GripFingersPose(body, pose, side, touched, 0.1f);
+            if(PalmNormal(body, pose, side, out _, out _, out var leashPalm))
+                hold.IntendedPalm = rootAt + Vector3.Transform(leashPalm * rootScale, rootTurn);
+            var lw = SmoothStep(hold.Weight);
+            if(lw < 0.999f) BlendArm(pose, Subtree(body, pose, ArmTop(body, pose, side, upper)), set.BlendFrom, touched, lw);
+            if(hold.Releasing && hold.Weight <= 0) hands[side] = null;
+            return false;
+        }
+        // (a pair's hand whose arm they told: put on as it is, none of the rest)
+        if(ToldArmFor(hold, actor, local, afterKiss)) {
+            using(Time("hands: told arm"))
+                if(arms.PoseToldArm(hold, side, actor, body, pose, rootAt, rootTurn, rootScale, set.BlendFrom, touched, dt)) {
+                    if(hold.Releasing && hold.Weight <= 0 && !arms.ToldLeansBack(actor) && !arms.MeetReturning(actor, side)) hands[side] = null;   // (their body back up first, their other arm back down)
+                    return false;
+                }
+        }
+        (solve.Upper, solve.Fore, solve.Hand) = (upper, fore, hand);
+        // Customize+ & co change your arm / hand after us. Their turns are cancelled bone by bone at the end; their
+        // sizes and shifts stay (your profile's bigger hand / longer arm) - so the hand is aimed through what they do
+        // to it: how it was drawn last frame against how we posed it (its size, and where the arm's sizes put it)
+        solve.Cancelling = config.CancelArmChanges && BodyFor(actor).LocalDelta != null;
+        if(!solve.Cancelling) solve.HandDelta = DeltaOf(BodyFor(actor), hand);   // (measured on your character's own record, same skeleton)
+        else solve.HandDelta = hold.HasWantedHand && DrawnNow(BodyFor(actor), hand, out var drawnHand) && Matrix4x4.Invert(hold.WantedHand, out var wantedUndo)
+            ? wantedUndo * drawnHand : Matrix4x4.Identity;
+        if(!float.IsFinite(solve.HandDelta.M11) || !float.IsFinite(solve.HandDelta.M41)) solve.HandDelta = Matrix4x4.Identity;
+        // (the hand's size as drawn, for the palm's and fingers' thickness)
+        solve.HandGrow = Math.Clamp((new Vector3(solve.HandDelta.M11, solve.HandDelta.M12, solve.HandDelta.M13).Length() + new Vector3(solve.HandDelta.M21, solve.HandDelta.M22, solve.HandDelta.M23).Length() +
+            new Vector3(solve.HandDelta.M31, solve.HandDelta.M32, solve.HandDelta.M33).Length()) / 3, 0.5f, 2f);
+        if(!float.IsFinite(solve.HandGrow)) solve.HandGrow = 1;
+        return true;
     }
 
     /// <summary>Where the palm goes, which way it faces and the fingers point.</summary>
