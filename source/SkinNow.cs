@@ -127,8 +127,10 @@ internal sealed unsafe class SkinNow(SkinMoves moves) {
             if(bone == null) return false;
             boneNow = *bone;
         }
+        boneNow = PovUnhidden(bonePose, index, boneNow);
         var now = ToMatrix(ToVector(boneNow.Translation), new Quaternion(boneNow.Rotation.X, boneNow.Rotation.Y, boneNow.Rotation.Z, boneNow.Rotation.W), ToVector(boneNow.Scale));
-        m = cloud.RestUndo[slot] * now * (inBody ? DeltaOf(body, index) : Matrix4x4.Identity);
+        // (your head hidden in first person: as posed - what's measured of it as drawn is down in the neck)
+        m = cloud.RestUndo[slot] * DrawnBone.Now(now, PovHidden(bonePose, index), null, inBody ? DeltaOf(body, index) : null);
         kept.Now[slot] = m;
         if(!inBody) m = kept.Now[slot] = m * moves.PhoneHung(body.Actor, bonePose);
         kept.Found[slot] = true;
@@ -200,6 +202,7 @@ internal sealed unsafe class SkinNow(SkinMoves moves) {
         var body = BodyFor(actor);
         var pre = body.PreTurns.Next(model->Length);
         for(var i = 0; i < pre.Length; i++) {
+            body.WasHidden(i, pre.Length, PovHidden(pose, i));
             var t = (*model)[i];
             pre[i] = ToMatrix(ToVector(t.Translation), new Quaternion(t.Rotation.X, t.Rotation.Y, t.Rotation.Z, t.Rotation.W), ToVector(t.Scale));
         }
@@ -266,14 +269,14 @@ internal sealed unsafe class SkinNow(SkinMoves moves) {
         // frame - each frame's undo set the next frame's measure off the other way. Every posed finger shook a little)
         var oldLocal = body.LocalDelta;
         if(oldLocal != null && oldLocal.Length == local.Length)
-            for(var i = 0; i < local.Length; i++) local[i] = Matrix4x4.Lerp(oldLocal[i], local[i], LocalDeltaEase);
+            for(var i = 0; i < local.Length; i++) if(!body.WasHidden(i)) local[i] = Matrix4x4.Lerp(oldLocal[i], local[i], LocalDeltaEase);
         body.LocalDelta = local;
         body.Post = posts;
         body.Legs.Drawn(posts);
         // eased a little (it's measured on last frame's pose: no jitter from frame to frame)
         var old = body.Delta;
         if(old != null && old.Length == delta.Length)
-            for(var i = 0; i < delta.Length; i++) delta[i] = Matrix4x4.Lerp(old[i], delta[i], 0.5f);
+            for(var i = 0; i < delta.Length; i++) if(!body.WasHidden(i)) delta[i] = Matrix4x4.Lerp(old[i], delta[i], 0.5f);
         body.Delta = delta;
     }
 

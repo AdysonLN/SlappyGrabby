@@ -26,6 +26,13 @@ internal sealed partial class Body {
     public readonly Turns<hkQsTransformf> DrawnTurns = new();
     public Rig? PreRig;                        // (...and of which skeleton: another one can be at the same place by the time it's drawn)
     public int PreFrame = -10;                 // (the frame Pre was last taken)
+    private bool[] hiddenBefore = [];          // (...and which bones were your hidden head's as drawn the frame before)
+    /// <summary>What was measured last of that bone is of your head hidden in first person, down in the neck: nothing to ease a new measure out of.</summary>
+    public bool WasHidden(int bone) => bone < hiddenBefore.Length && hiddenBefore[bone];
+    public void WasHidden(int bone, int bones, bool hidden) {
+        if(hiddenBefore.Length != bones) hiddenBefore = new bool[bones];
+        hiddenBefore[bone] = hidden;
+    }
     public readonly LegsDrawn Legs = new();    // (posed legs: as left at the very end of the bone update, as drawn - KissLegs.cs)
     public hkQsTransformf[]? Drawn;            // (the bones exactly as drawn last frame - after Customize+ & co)
     public int KissPosedFrame = -10;           // (the last frame a kiss - or its crouch, a stance held after it - posed them)
