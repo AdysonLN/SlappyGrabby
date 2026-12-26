@@ -1,8 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
-using FFXIVClientStructs.Havok.Animation.Rig;
-using Skeleton = FFXIVClientStructs.FFXIV.Client.Graphics.Render.Skeleton;
 
 namespace GrabbySlappy;
 
@@ -200,7 +198,8 @@ internal sealed unsafe class TestToy(Func<Settings> config, HoleSpots spots, Sha
         shown = -1;
         Deep = 0f;
         // (not there this frame, whyever: nothing for the hands to hold either - kept, they went on holding a toy that was gone)
-        if(!Ready(out var self, out var at, out var turn, out var scale, out var prop, out var pose, out var skeleton)) { NoneInHands(); return; }
+        if(!Ready(out var self, out var at, out var turn, out var scale, out var stand)) { NoneInHands(); return; }
+        var prop = stand.Actor;
         // (as big as a body's own: the model's one - grown with your own size, as a character's is)
         var tall = MathF.Max(scale.Y, 0.3f);
         var size = Math.Clamp(tall * Math.Clamp(config().DpsToySize, 0.3f, 3f), 0.2f, 4f);   // (and the size slider on top)
@@ -227,23 +226,18 @@ internal sealed unsafe class TestToy(Func<Settings> config, HoleSpots spots, Sha
             shaft = new PropShaft { Actor = prop, Points = held, Turn = turn, Radius = 0.017f * size };
         }
         others.Show(prop, self, Slot);
-        PlaceStandIn(prop, skeleton, baseAt, 2f);
-        Write(pose, skeleton, size);
+        stand.Place(baseAt, 2f);
+        Write(stand, size);
     }
 
     private void NoneInHands() { shaft = null; HandActor = 0; }
 
-    private bool Ready(out nint self, out Vector3 at, out Quaternion turn, out Vector3 scale, out nint prop, out hkaPose* pose, out Skeleton* skeleton) {
-        (self, at, turn, scale, prop) = (0, default, default, default, 0);
-        pose = null;
-        skeleton = null;
+    private bool Ready(out nint self, out Vector3 at, out Quaternion turn, out Vector3 scale, out StandInFrame stand) {
+        (self, at, turn, scale, stand) = (0, default, default, default, default);
         if(!On || !others.May() || SelfActor() is not { } me || !Root(me.Address, out at, out turn, out scale)) return false;
         self = me.Address;
         others.Want(self, Slot, Look);
-        prop = others.StandIn(self, Slot);
-        if(prop == 0) return false;
-        pose = MinionPose(prop, out skeleton);
-        return pose != null && skeleton != null;
+        return StandInFrame.Find(others.StandIn(self, Slot), out stand);
     }
 
     /// <summary>Laid along a way, its top that way up, then rolled.</summary>
@@ -371,28 +365,17 @@ internal sealed unsafe class TestToy(Func<Settings> config, HoleSpots spots, Sha
     }
 
     /// <summary>Onto the stand-in's bones: j_leash_00 the base, 01..06 the shaft.</summary>
-    private void Write(hkaPose* pose, Skeleton* skeleton, float size) {
-        var root = skeleton->Transform;
-        var rootAt = (Vector3)root.Position;
-        var rootScale = MathF.Max(root.Scale.Y, 0.01f);
-        var toModel = Quaternion.Inverse((Quaternion)root.Rotation);
+    private void Write(in StandInFrame stand, float size) {
         for(var k = 0; k <= J; k++) {
-            var index = LeashBoneN(pose, k);
-            var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
+            var bone = BoneOf(stand.Pose, k, out var boneRest, out var boneRestTurn);
             if(bone == null) return;
             var i = Math.Max(k - 1, 0);
             // (j_leash_00: the base - as a body's hip is to its shaft: where it stands, never bent; the shaft's joints on it)
             var jointTurn = k == 0 ? baseTurn : turns[i];
             // (the mesh sits round the shaft's own joints; the stand-in's bones rest elsewhere in its skeleton - the difference carried here)
-            var (boneRest, boneRestTurn) = DpsPropRest(pose, index);
             var grow = size * (k == 0 ? 1f : shrunk[i]);
             var world = points[i] + Vector3.Transform((boneRest - Joints[i]) * grow, jointTurn);
-            var t = Vector3.Transform(world - rootAt, toModel) / rootScale;
-            var q = Quaternion.Normalize(toModel * jointTurn * boneRestTurn);
-            if(!float.IsFinite(t.X) || !float.IsFinite(t.Y) || !float.IsFinite(t.Z) || !float.IsFinite(q.W)) return;
-            bone->Translation.X = t.X; bone->Translation.Y = t.Y; bone->Translation.Z = t.Z; bone->Translation.W = 1;
-            bone->Rotation.X = q.X; bone->Rotation.Y = q.Y; bone->Rotation.Z = q.Z; bone->Rotation.W = q.W;
-            bone->Scale.X = bone->Scale.Y = bone->Scale.Z = grow / rootScale; bone->Scale.W = 1;
+            if(!PutBone(stand, bone, world, stand.ToModel * jointTurn * boneRestTurn, new(grow))) return;
         }
     }
 }
