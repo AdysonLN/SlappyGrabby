@@ -61,7 +61,8 @@ internal static class Contract {
         var types = Headless.Dll.GetTypes().Where(t => t.FullName!.StartsWith("GrabbySlappy") && !t.ContainsGenericParameters).ToArray();
         void List(string name, IEnumerable list) { var i = 0; foreach(var one in list) found[$"{name}[{i++:000}]"] = Short(Show.Value(one, true)); }
         foreach(var name in Lists) {
-            var all = types.SelectMany(t => t.GetFields(Headless.Any | BindingFlags.DeclaredOnly)).Where(f => f.IsStatic && Show.Name(f) == name && typeof(IEnumerable).IsAssignableFrom(f.FieldType)).ToArray();
+            var all = types.SelectMany(t => t.GetFields(Headless.Any | BindingFlags.DeclaredOnly)).Where(f => f.IsStatic && Show.Name(f) == name && typeof(IEnumerable).IsAssignableFrom(f.FieldType) &&
+                (name != "Order" || f.DeclaringType!.Name != "BallShapes")).ToArray();   // (the ways of carrying. A dart board's numbers aren't said to anybody)
             if(all.Length == 0) found[name] = "gone";
             foreach(var one in all) List(all.Length == 1 ? name : one.DeclaringType!.Name + "." + name, (IEnumerable)one.GetValue(null)!);
         }

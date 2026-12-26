@@ -19,7 +19,7 @@ internal static class Show {
             case Enum e: return $"{e:G}({Convert.ToInt64(e)})";
             case DateTime at: return at.Year < 2000 ? "never" : Math.Abs((DateTime.UtcNow - at).TotalDays) < 1 ? "now" : at.ToString("O", CultureInfo.InvariantCulture);
             case float number: return number.ToString("R", CultureInfo.InvariantCulture);
-            case double number: return Math.Abs(number - DateTimeOffset.UtcNow.ToUnixTimeSeconds()) < 86400 ? "now" : number.ToString("R", CultureInfo.InvariantCulture);
+            case double number: return Math.Abs(number - DateTimeOffset.UtcNow.ToUnixTimeSeconds()) < 86400 || Math.Abs(number - DateTimeOffset.UtcNow.ToUnixTimeSeconds() % 8640000) < 600 ? "now" : number.ToString("R", CultureInfo.InvariantCulture);
             case long number: return number != 0 && Math.Abs(number - Environment.TickCount64) < 600_000 || Math.Abs(number - DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()) < 86_400_000 ? "now" : number.ToString(CultureInfo.InvariantCulture);
             case nint pointer: return pointer == 0 ? "0" : "someone";
             case IFormattable plain when value.GetType().IsPrimitive: return plain.ToString(null, CultureInfo.InvariantCulture);

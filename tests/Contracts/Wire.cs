@@ -64,6 +64,19 @@ internal static class Wire {
             Hear(h, PalUid, Asks);
             foreach(var denied in new[] { "carryDenied", "kissDenied", "remoteToyDenied", "dpsDenied" }) h.Put(denied, PalUid, DateTime.UtcNow.AddHours(1));
         });
+        // (two of theirs, one said yes to: which, on its own. The other way of being carried, and their tail in hand: so too)
+        yield return ("asked.some", h => {
+            var me = Ident(Me);
+            Hear(h, PalUid, $"{{\"v\":1,\"h\":[],\"dp\":[\"{me}\",0,0],\"dpm\":[[\"{me}\",0,0],[\"{me}\",2,0]],\"cys\":[[\"{me}\",14,0]]}}");
+            foreach(var once in new[] { "dpsOnce", "carryOnce" }) h.Put(once, PalUid);
+            h.Put("dpsOnceFor", (object)new object[] { PalUid, 0, false });
+        });
+        yield return ("asked.tail", h => {
+            var remote = ((IDictionary)h.Get("remotes")!)[PalUid]!;
+            ((Array)Headless.Field(remote.GetType(), "Hands")!.GetValue(remote)!).SetValue(Headless.New("HandHold", ("Side", 0), ("Actor", Me.Address), ("Zone", Zone("Tail")), ("TailDrag", true)), 0);
+            h.Put("tailDragOnce", PalUid);
+        });
+        yield return ("undress.no", h => h.Put("undressDenied", OtherUid, DateTime.UtcNow.AddHours(1)));
         yield return ("kiss", h => (h["kissMine"], h["kissTilt"], h["KissSounds"], h["KissCrouch"]) = (Pair(h, "kissMine", Pal.Address, 1234), new Vector2(11.6f, -7.2f), 2, false));
         yield return ("hug", h => h["hugOn"] = Pal.Address);
         yield return ("undress", h => (h["undressCount"], h["undressTo"], h["undressSlot"]) = (2, Ident(Pal), 4));
@@ -87,6 +100,8 @@ internal static class Wire {
             Headless.Set(tipsy, "lungs", .5f);
             h["tipsySeed"] = 4242;
         });
+        yield return ("caffeine", h => Headless.Set(h.Get("caffeine")!, "blood", 400f));
+        yield return ("passedout", h => h["outMine"] = Headless.New("OutBody", ("Stage", 2), ("Way", 1), ("Mirror", true), ("Shift", new Vector2(0, .25f))));
         for(var sign = 1; sign <= 8; sign += 4) { var n = sign; yield return ("phone.sign" + n, h => (h["phoneUp"], h["phoneCam"], h["mySign"], h["myFace"], h["myFacePlays"]) = (true, 0, n, 604, 2)); }
         yield return ("phone.selfie", h => { (h["phoneUp"], h["phoneCam"], h["PhoneSize"], h["PhoneRightHand"]) = (true, 0, 1.2f, true); Nudge(h.Settings, "PhoneSeen"); });
         yield return ("phone.stick", h => (h["phoneUp"], h["phoneCam"], h["PhoneStick"], h["PhoneFlipCamera"], h["myPhoneFaces"]) = (true, 0, true, true, new Vector3(0, .1f, -1)));
@@ -145,7 +160,12 @@ internal static class Wire {
             Ready(h);
             Props(h, (0, "rp_wine"), (1, "rp_cigarette"), (-1, "rp_bottle"));
         });
-        yield return ("props.many", h => { Ready(h); Props(h, [.. Enumerable.Range(0, 10).Select(i => (-1, i % 2 == 0 ? "rp_martini" : "rp_rose"))]); });
+        yield return ("props.many", h => { Ready(h); Props(h, [.. Enumerable.Range(0, 10).Select(i => (-1, i % 2 == 0 ? "rp_martini" : "rp_wine"))]); });   // (every other one was a rose till 0.1.1885: gone since)
+        yield return ("props.newer", h => { Ready(h); Props(h, (0, "rp_burger"), (1, "rp_dumbbell"), (-1, "rp_basketball")); });
+        yield return ("props.shared", h => {
+            h["rpShareSay"] = new object[] { "invented1", 2, 3, 1e9 };
+            Headless.Set(((IDictionary)h.Get("remotes")!)[PalUid]!, "RpMissesFrom", Environment.TickCount64);
+        });
         yield return ("props.toomuch", h => { Ready(h); Props(h, (0, "rp_wine")); (h["animPluginAt"], h["animMine"], h["animMineText"]) = (Environment.TickCount64, Headless.New("AnimTold", ("To", new[] { PalUid })), $"[[\"{PalUid}\"],77,\"Invented\",\"{new string('x', 6700)}\"]"); });
         yield return ("faces", h => {
             foreach(var on in new[] { "FacesOn", "FaceDrool", "IdleFaceDrool", "FaceGiverTongue" }) h[on] = true;
@@ -236,6 +256,7 @@ internal static class Wire {
                 using var message = JsonDocument.Parse(text);
                 // (moments, by their clocks: that they're there)
                 said[name] = Regex.Replace(message.RootElement.GetProperty("d").GetRawText(), "\"(pht|duoSent|animSent)\":[\\d.]+", "\"$1\":1");
+                said[name] = Regex.Replace(said[name], "(\"rpo\":\\[\\d+,\\d+,\\d,)[\\d.]+", "${1}1");
             } catch(Exception ex) { said[name] = "! " + (ex.InnerException ?? ex).Message.Split('\n')[0].Trim(); }
         }
         Headless.Around(Me, Pal, Other);
@@ -287,7 +308,7 @@ internal static class Wire {
 
     /// <summary>What this plugin makes of states said by the one being compared with (today's of an older one's), of what's written down in
     /// states.txt, of each word with something in it that nobody says - and of what the server sends.</summary>
-    public static SortedDictionary<string, string> In(IReadOnlyDictionary<string, string> said, string others) {
+    public static SortedDictionary<string, string> In(IReadOnlyDictionary<string, string> said, params string[] others) {
         var made = new SortedDictionary<string, string>(StringComparer.Ordinal);
         Headless.Around(Me, Pal, Other);
         var h = Headless.Start();
@@ -295,7 +316,7 @@ internal static class Wire {
         var none = Heard(h, Plain);
         var usual = Heard(h, said["nothing"]);
         var states = said.Where(s => !s.Key.StartsWith("message.") && s.Value.StartsWith('{')).Select(s => (Name: s.Key, State: s.Value)).Concat(
-            File.ReadAllLines(others).Where(l => l.Contains(" = ")).Select(l => (Name: "other." + l[..l.IndexOf(" = ")], State: l[(l.IndexOf(" = ") + 3)..]))).ToArray();
+            others.SelectMany(File.ReadAllLines).Where(l => l.Contains(" = ")).Select(l => (Name: "other." + l[..l.IndexOf(" = ")], State: l[(l.IndexOf(" = ") + 3)..]))).ToArray();
         foreach(var (name, state) in states) Changes(name, name == "nothing" || name.StartsWith("other.") ? none : usual, state);
         // (each word on its own, as one of them has it, then with one thing in it wrong)
         var words = new SortedDictionary<string, JsonNode>(StringComparer.Ordinal);

@@ -141,8 +141,9 @@ internal static class Arrive {
             return (text, gone);
         }
         string Of(int people, params string[] words) => string.Concat(words.Select(w => $",\"{w}\":[{string.Join(',', Enumerable.Range(0, people).Select(i => $"\"INVENTED{i:0000}\""))}]"));
-        const string Counts = "\"v\":1,\"h\":[],\"ses\":5,\"lg\":9,\"lc\":4,\"hswn\":3,\"yk\":2,\"ud\":[2,\"x\",4],\"cx\":3,\"cl\":[4,1],\"cc\":2,\"rc\":5,\"fd\":[1,0,0],\"hd\":[1,0,0],\"kcr\":7,\"nh\":1,\"rpk\":1,\"animOn\":1,\"duo\":[\"x\",7,1,3,5,0,0]";
-        string[] no = ["tx", "hn", "hx", "ln", "kyn", "cyn", "dpn", "dpt", "rtn", "animNo"], yes = ["hk", "ha", "lk", "kyk", "cyk", "dpk", "rtk", "tyk"];
+        const string Counts = "\"v\":1,\"h\":[],\"ses\":5,\"lg\":9,\"lc\":4,\"hswn\":3,\"yk\":2,\"ud\":[2,\"x\",4],\"cx\":3,\"cl\":[4,1],\"cc\":2,\"rc\":5,\"fd\":[1,0,0],\"hd\":[1,0,0],\"kcr\":7,\"nh\":1,\"rpk\":1,\"animOn\":1,\"duo\":[\"x\",7,1,3,5,0,0]," +
+            "\"dpw\":[[\"x\",1]],\"cyb\":[\"x\"],\"cyc\":[\"x\"],\"cyd\":[\"y\"],\"rpo\":[2,1,0,3.5,0.1],\"rph\":[\"x\",1,2],\"rpa\":1";
+        string[] no = ["tx", "hn", "hx", "ln", "kyn", "cyn", "dpn", "dpt", "rtn", "animNo", "udn"], yes = ["hk", "ha", "lk", "kyk", "cyk", "dpk", "rtk", "tyk", "txo"];
         // (one that fits: as it is. Then the longest first, no more than it takes)
         var state = "{" + Counts + Of(3, no) + Of(3, yes) + ",\"ll\":\"" + new string('l', 500) + "\",\"l\":\"" + new string('\u624b', 300) + "\",\"cr\":0.5}";
         var whole = Encoding.UTF8.GetByteCount(state);
@@ -158,6 +159,8 @@ internal static class Arrive {
         (text, _) = Fit("{" + Counts + Of(900, no.Except(["tx"]).ToArray()) + Of(16, "tx") + "}", 7840);
         using(var d = JsonDocument.Parse(text)) foreach(var word in no) if(!d.RootElement.TryGetProperty(word, out var list) || list.GetArrayLength() < 8) wrong.Add($"\"{word}\" gone with many refused"); else if(word != "tx") Is(wrong, $"the newest in \"{word}\"", list[list.GetArrayLength() - 1].GetString(), "INVENTED0899");
         using(var d = JsonDocument.Parse("{" + Counts + "}")) foreach(var word in d.RootElement.EnumerateObject()) if(!text.Contains($"\"{word.Name}\":{word.Value.GetRawText()}")) wrong.Add($"\"{word.Name}\" gone with many refused");
+        // (whose hands you refuse, too many to say: everybody's, not fewer)
+        using(var d = JsonDocument.Parse(Fit("{" + Counts + Of(400, "tx") + "}", 3000).Text)) Is(wrong, "too many whose hands are refused", d.RootElement.GetProperty("tx").GetRawText(), "[\"*\"]");
         Is(wrong, "one nobody can read", Fit2("{\"v\":1,"), "{\"v\":1,");
         string Fit2(string of) => (string)trim.GetMethod("Fit", Headless.Any)!.Invoke(null, [of, 1, new List<string>()])!;
         check("too long even so: the longest goes first, then what's agreed to, never a refusal, a release or a count", wrong, "so it is");
@@ -220,6 +223,16 @@ internal static class Arrive {
         if(Of(other, "RaisedSign") == null) wrong.Add("their sign isn't taken beside a pair emote that can't be read");
         Is(wrong, "lines with that one", said.Count(l => l.Contains("pair emote couldn't be read")), 1);
         check("a part that can't be read: the rest is taken, what's refused and let go of first, one line for each", wrong, string.Join("; ", lines.Select(l => l.Trim())));
+
+        // (their "hx", hands ticked off again there: your own tick for them isn't theirs to take away any more)
+        wrong = new();
+        h = Wire.Start();
+        h["syncUid"] = "TESTASELF4";
+        var ticked = Headless.New("SyncPair", ("Uid", Wire.PalUid), ("HandsOk", true));
+        h["SyncPairs"] = new[] { ticked };
+        Wire.Hear(h, Wire.PalUid, "{\"v\":1,\"h\":[],\"hx\":[\"TESTASELF4\"]}");
+        Is(wrong, "hands ticked", Of(ticked, "HandsOk"), true);
+        check("a pair ticks holding hands off: yours stays ticked", wrong, "so it does");
 
         // (what's too much to say is not said: no count of theirs done over again when it's back, nothing of theirs refused or let go of)
         wrong = new();

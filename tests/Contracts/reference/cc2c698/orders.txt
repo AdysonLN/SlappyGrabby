@@ -1,0 +1,498 @@
+BjGagNames[000] = "Match the stroke"
+BjGagNames[001] = "Small Gag"
+BjGagNames[002] = "Fast Gag"
+BjGagNames[003] = "Medium Gag"
+BjGagNames[004] = "Slow Gag"
+BjGagNames[005] = "Fast Glucks"
+BjGagNames[006] = "Male Gag Suck #1"
+BjGagNames[007] = "Male Gag Suck #2"
+BjSuckNames[000] = "Match the stroke"
+BjSuckNames[001] = "Succ"
+BjSuckNames[002] = "Wet Suck"
+BjSuckNames[003] = "Suck"
+BjSuckNames[004] = "Male Gag Suck #1"
+BjSuckNames[005] = "Male Gag Suck #2"
+Deaths[000] = [(X=-0.00203, Y=-0.00204, Z=-0.17362, W=0.98481), (X=-0.0020... 21608EB78D04574B
+Deaths[001] = [(X=-0.00203, Y=-0.00204, Z=-0.17362, W=0.98481), (X=-0.0020... 2BF548CCC0AED9FF
+Deaths[002] = [(X=-0.00203, Y=-0.00204, Z=-0.17362, W=0.98481), (X=-0.0020... 42E2767BF50989D4
+Deaths[003] = [(X=-0.00203, Y=-0.00204, Z=-0.17362, W=0.98481), (X=-0.0020... DCCFB6D62045230D
+Deaths[004] = [(X=-0.00203, Y=-0.00204, Z=-0.17362, W=0.98481), (X=-0.0020... 7F178213637798CF
+DpsNames[000] = "pussy"
+DpsNames[001] = "butthole"
+DpsNames[002] = "mouth"
+DpsNames[003] = "left hand"
+DpsNames[004] = "right hand"
+DpsNames[005] = "breasts"
+DuoKind[000] = HighFive
+DuoKind[001] = Shake
+DuoKind[002] = Rps
+DuoKind[003] = Bump
+DuoKind[004] = Pinky
+DuoKind[005] = Heart
+DuoKind[006] = Double
+DuoKind[007] = Kiss
+DuoKind[008] = Secret
+DuoKind[009] = Thumb
+DuoKind[010] = Forehead
+DuoKind[011] = Clap
+DuoKind[012] = Mirror
+DuoNames[000] = "High Five"
+DuoNames[001] = "Handshake"
+DuoNames[002] = "Rock Paper Scissors"
+DuoNames[003] = "Fist Bump"
+DuoNames[004] = "Pinky Promise"
+DuoNames[005] = "Half Heart"
+DuoNames[006] = "Double High Five"
+DuoNames[007] = "Hand Kiss"
+DuoNames[008] = "Secret Handshake"
+DuoNames[009] = "Thumb War"
+DuoNames[010] = "Forehead Touch"
+DuoNames[011] = "Pat-a-Cake"
+DuoNames[012] = "Mirror"
+DuoStage[000] = Invite
+DuoStage[001] = Joined
+DuoStage[002] = Playing
+DuoStage[003] = Declined
+ExprStyles[001] = "Warm Smile"
+ExprStyles[002] = "Excited"
+ExprStyles[004] = "Smirk"
+ExprStyles[008] = "Super eepy"
+ExprStyles[009] = "Needy"
+ExprStyles[012] = "Eepy"
+ExprStyles[014] = "Eyes rolling back"
+ExprStyles[018] = "Ahegao"
+FightMoves[000] = (Item1="Punch", Item2=0.3, Item3=4, Item4=2.3, Item5=0, Item6=0.07, Item7=0.06, Rest=(Item1=0.05, Item2=0.16))
+FightMoves[001] = (Item1="Kick", Item2=2, Item3=9, Item4=2.8, Item5=0, Item6=0.14, Item7=0.08, Rest=(Item1=0.08, Item2=0.25))
+FightMoves[002] = (Item1="Heavy Punch", Item2=6, Item3=18, Item4=2.4, Item5=0.2, Item6=0.24, Item7=0.08, Rest=(Item1=0.12, Item2=0.3))
+FightMoves[003] = (Item1="Heavy Kick", Item2=10, Item3=26, Item4=3, Item5=0.25, Item6=0.3, Item7=0.1, Rest=(Item1=0.14, Item2=0.35))
+GestureNames[000] = "None"
+GestureNames[001] = "Wave"
+GestureNames[002] = "Peace"
+GestureNames[003] = "Thumbs up"
+GestureNames[004] = "Horns"
+GestureNames[005] = "Erm Actually"
+GestureNames[006] = "High five"
+GestureNames[007] = "Rock"
+GestureNames[008] = "Fist pump"
+GestureNames[009] = "Middle finger"
+GestureNames[010] = "Heart"
+GestureNames[011] = "Diamond"
+GestureNames[012] = "Prayer"
+GestureNames[013] = ""
+GestureNames[014] = "In & out"
+GestureNames[015] = "Mouth stroke"
+GestureNames[016] = "Lip tease"
+GestureNames[017] = "Lip V"
+GestureNames[018] = "Salute"
+GestureNames[019] = "Finger Guns"
+GestureNames[020] = "Point"
+GestureNames[021] = "Okay"
+GestureNames[022] = "Fingers Crossed"
+GestureNames[023] = "Thumbs Down"
+GestureNames[024] = "Finger Heart"
+GestureNames[025] = "Call Me"
+GestureNames[026] = "Shush"
+GestureNames[027] = "Thinking"
+GestureNames[028] = "Facepalm"
+GestureNames[029] = "Chef's Kiss"
+GestureNames[030] = "Beckon"
+GestureNames[031] = "Blow Kiss"
+GestureNames[032] = "Pinky Promise"
+GestureNames[033] = "Crossed Arms"
+GestureNames[034] = "Cat Paws"
+GestureNames[035] = "Bunny Ears"
+GestureNames[036] = "Keep Watching"
+GestureNames[037] = "Finger Frame"
+GestureNames[038] = "Shrug"
+GestureNames[039] = "Tiny"
+GestureNames[040] = "Money"
+GestureNames[041] = "Dramatic Gasp"
+GestureNames[042] = "Cheek Hook"
+Gesture[000] = None
+Gesture[001] = Wave
+Gesture[002] = Peace
+Gesture[003] = ThumbsUp
+Gesture[004] = Horns
+Gesture[005] = NumberOne
+Gesture[006] = HighFive
+Gesture[007] = Rock
+Gesture[008] = FistPump
+Gesture[009] = MiddleFinger
+Gesture[010] = Heart
+Gesture[011] = Diamond
+Gesture[012] = Prayer
+Gesture[014] = InAndOut
+Gesture[015] = MouthStroke
+Gesture[016] = LipTease
+Gesture[017] = LipV
+Gesture[018] = Salute
+Gesture[019] = FingerGuns
+Gesture[020] = Point
+Gesture[021] = Okay
+Gesture[022] = CrossedFingers
+Gesture[023] = ThumbsDown
+Gesture[024] = FingerHeart
+Gesture[025] = CallMe
+Gesture[026] = Shush
+Gesture[027] = Thinking
+Gesture[028] = Facepalm
+Gesture[029] = ChefKiss
+Gesture[030] = Beckon
+Gesture[031] = BlowKiss
+Gesture[032] = PinkyPromise
+Gesture[033] = CrossedArms
+Gesture[034] = CatPaws
+Gesture[035] = BunnyEars
+Gesture[036] = Watching
+Gesture[037] = Frame
+Gesture[038] = Shrug
+Gesture[039] = Tiny
+Gesture[040] = Money
+Gesture[041] = Gasp
+Gesture[042] = CheekHook
+Gesture[043] = Hook
+Gesture[044] = Rub
+Gesture[045] = Catch
+Gesture[046] = PinkyHook
+Gesture[047] = ThumbPress
+Gesture[048] = Slap
+Gesture[049] = ThumbGuard
+Gesture[050] = ThumbPinned
+IdleLooks[0001] = (Style=(Id=1, Name="Warm Smile", Face=[(Bone="j_f_eyeprm_01_... 23DAC873632B6117
+IdleLooks[0002] = (Style=(Id=2, Name="Excited", Face=[(Bone="j_f_eyeprm_01_l",... 1226461819A2DDFD
+IdleLooks[0004] = (Style=(Id=4, Name="Smirk", Face=[(Bone="j_f_eyeprm_01_l", M... FA5858C1F9F903D8
+IdleLooks[0008] = (Style=(Id=8, Name="Super eepy", Face=[(Bone="j_f_eyeprm_01_... F770C613D99B296F
+IdleLooks[0009] = (Style=(Id=9, Name="Needy", Face=[(Bone="j_ago", Move=(X=0.0... 429C0C0BB09279B2
+IdleLooks[0012] = (Style=(Id=12, Name="Eepy", Face=[(Bone="j_f_eyeprm_01_l", M... F5252FCD972253DD
+IdleLooks[0014] = (Style=(Id=14, Name="Eyes rolling back", Face=[(Bone="j_ago"... ED521A3A41F45387
+IdleLooks[0018] = (Style=(Id=18, Name="Ahegao", Face=[(Bone="j_ago", Move=(X=0... 82BD4A7CC03E3656
+IdleLooks[0101] = (Style=(Id=101, Name="Alert", Face=[(Bone="j_f_eyeprm_01_l",... 6E7271290732C96B
+IdleLooks[0102] = (Style=(Id=102, Name="Amazed", Face=[(Bone="j_f_eyeprm_01_l"... 534443B1D3148F40
+IdleLooks[0103] = (Style=(Id=103, Name="Annoyed", Face=[(Bone="j_f_eyeprm_01_l... 11A68873CAF989F9
+IdleLooks[0104] = (Style=(Id=104, Name="Beam", Face=[(Bone="j_f_eyeprm_01_l", ... E1FB340250B46454
+IdleLooks[0105] = (Style=(Id=105, Name="Big Grin", Face=[(Bone="j_f_dhoho_l", ... 653896C8A041DB63
+IdleLooks[0106] = (Style=(Id=106, Name="Concentrate", Face=[(Bone="j_f_eyeprm_... 593F48F90C99EBF3
+IdleLooks[0107] = (Style=(Id=107, Name="Confused", Face=[(Bone="j_f_eyeprm_01_... 075C020C394C6C6D
+IdleLooks[0108] = (Style=(Id=108, Name="Content", Face=[(Bone="j_f_eyeprm_01_l... 6BA98C63027DA9B2
+IdleLooks[0109] = (Style=(Id=109, Name="Endure", Face=[(Bone="j_f_eyeprm_01_l"... B49CCB709D0CCBAB
+IdleLooks[0110] = (Style=(Id=110, Name="Fake Smile", Face=[(Bone="j_f_eyeprm_0... 1B35C01FA9895E0E
+IdleLooks[0111] = (Style=(Id=111, Name="Furrow", Face=[(Bone="j_f_eyeprm_01_l"... 42F3501E2AAF23BA
+IdleLooks[0112] = (Style=(Id=112, Name="Grin", Face=[(Bone="j_f_eyeprm_01_l", ... 5BBAD9D69B1090A3
+IdleLooks[0113] = (Style=(Id=113, Name="Ouch", Face=[(Bone="j_f_eyeprm_01_l", ... 6D18C21C9341FE88
+IdleLooks[0114] = (Style=(Id=114, Name="Ponder", Face=[(Bone="j_f_eyeprm_01_l"... 6BCCF6D0858A4DF4
+IdleLooks[0115] = (Style=(Id=115, Name="Pucker Up", Face=[(Bone="j_f_eyeprm_01... 946085DFC838395F
+IdleLooks[0116] = (Style=(Id=116, Name="Reflect", Face=[(Bone="j_f_eyeprm_01_l... 34A70EA362A04298
+IdleLooks[0117] = (Style=(Id=117, Name="Sad", Face=[(Bone="j_f_eyeprm_01_l", M... B13B6C61B9A38429
+IdleLooks[0118] = (Style=(Id=118, Name="Scared", Face=[(Bone="j_f_eyeprm_01_l"... A2EE040A9914703A
+IdleLooks[0119] = (Style=(Id=119, Name="Scoff", Face=[(Bone="j_f_eyeprm_01_l",... F7592547E8F32CB5
+IdleLooks[0120] = (Style=(Id=120, Name="Shut Eyes", Face=[(Bone="j_f_eyeprm_01... F84930B02C4A8598
+IdleLooks[0121] = (Style=(Id=121, Name="Simper", Face=[(Bone="j_f_eyeprm_01_l"... F2C8905DA9FD1693
+IdleLooks[0122] = (Style=(Id=122, Name="Smile", Face=[(Bone="j_f_eyeprm_01_l",... 8593A71FFA435EE5
+IdleLooks[0123] = (Style=(Id=123, Name="Sneer", Face=[(Bone="j_f_eyeprm_01_l",... CA8CF03283517F73
+IdleLooks[0124] = (Style=(Id=124, Name="Straight Face", Face=[(Bone="j_f_eyepr... A0E0159B67428796
+IdleLooks[0125] = (Style=(Id=125, Name="Taunt", Face=[(Bone="j_f_eyeprm_01_l",... 9EA20DB1E2BFCB12
+IdleLooks[0126] = (Style=(Id=126, Name="Wink (Left)", Face=[(Bone="j_f_eyeprm_... 8209B9F9E3929A69
+IdleLooks[0127] = (Style=(Id=127, Name="Wink (Right)", Face=[(Bone="j_f_eyeprm... D92B271D6CD3276C
+IdleLooks[0128] = (Style=(Id=128, Name="Worried", Face=[(Bone="j_f_eyeprm_01_l... 61855FB7D5204787
+IdleLooks[0129] = (Style=(Id=129, Name="Angry", Face=[(Bone="j_ago", Move=(X=0... ABDB5EFD6624EC41
+IdleLooks[0130] = (Style=(Id=130, Name="Apologetic", Face=[(Bone="j_f_eyeprm_0... CAD6D814CFDB2F13
+IdleLooks[0131] = (Style=(Id=131, Name="Laugh", Face=[(Bone="j_ago", Move=(X=-... F9D3553B789DDEB6
+IdleLooks[0132] = (Style=(Id=132, Name="Stunned", Face=[(Bone="j_ago", Move=(X... 8968E20FCECE7856
+IdleLooks[0133] = (Style=(Id=133, Name="Surprised", Face=[(Bone="j_ago", Move=... CA84634DF4A718ED
+IdleLooks[0200] = (Style=(Id=200, Name="Eyebrow Raise", Face=[(Bone="j_f_eyepr... FACABAA69DC1D8D7
+IdleLooks[0201] = (Style=(Id=201, Name="Judging", Face=[(Bone="j_f_eyeprm_01_l... 68811492DE992A48
+IdleLooks[0202] = (Style=(Id=202, Name="Unimpressed", Face=[(Bone="j_f_eyeprm_... E5F3727E50ECB680
+IdleLooks[0203] = (Style=(Id=203, Name="Suspicious", Face=[(Bone="j_f_eyeprm_0... DDE29AA32FFE212E
+IdleLooks[0204] = (Style=(Id=204, Name="Mischievous", Face=[(Bone="j_f_eyeprm_... 8C615100C065C87B
+IdleLooks[0205] = (Style=(Id=205, Name="Cocky", Face=[(Bone="j_f_eyeprm_01_l",... DBF380F5A6D9D801
+IdleLooks[0206] = (Style=(Id=206, Name="Flustered", Face=[(Bone="j_f_eyeprm_01... 68662F822C1A17E7
+IdleLooks[0207] = (Style=(Id=207, Name="Embarrassed", Face=[(Bone="j_f_eyeprm_... 779B85410DBE4AB1
+IdleLooks[0208] = (Style=(Id=208, Name="Crazy", Face=[(Bone="j_f_eyeprm_01_l",... DF58056BE423433A
+IdleLooks[0209] = (Style=(Id=209, Name="Bored", Face=[(Bone="j_f_eyeprm_01_l",... 5E7AFF2B00467557
+IdleLooks[0210] = (Style=(Id=210, Name="Puppy Eyes", Face=[(Bone="j_f_eyeprm_0... 706FD6E3A5AC3121
+IdleLooks[0211] = (Style=(Id=211, Name="Sulking", Face=[(Bone="j_f_eyeprm_01_l... 9B4E1AF308197EF1
+IdleLooks[0212] = (Style=(Id=212, Name="Holding Back Laughter", Face=[(Bone="j... A4CD153FA6025387
+IdleLooks[0213] = (Style=(Id=213, Name="Disgusted", Face=[(Bone="j_f_eyeprm_01... 011F1D0D28C5C55C
+IdleLooks[0214] = (Style=(Id=214, Name="Disappointed", Face=[(Bone="j_f_eyeprm... 09C848F5914A50FA
+IdleLooks[0215] = (Style=(Id=215, Name="Lost in Thought", Face=[(Bone="j_f_eye... C41F698FA94777B8
+IdleLooks[0216] = (Style=(Id=216, Name="Whistling", Face=[(Bone="j_f_eyeprm_01... 34B0FA8B810B5679
+IdleLooks[0217] = (Style=(Id=217, Name="Cheek Puff", Face=[(Bone="j_f_eyeprm_0... 12DE1D5B3AEDFA69
+IdleLooks[0218] = (Style=(Id=218, Name="Lip Bite", Face=[(Bone="j_f_eyeprm_01_... 7B26B381BEDD160B
+IdleLooks[0219] = (Style=(Id=219, Name="Teasing", Face=[(Bone="j_f_eyeprm_01_l... 80829FF28E6E071D
+IdleLooks[0220] = (Style=(Id=220, Name="Tongue Out", Face=[(Bone="j_f_eyeprm_0... 7B9F831E43E55D19
+IdleLooks[0221] = (Style=(Id=221, Name="Smitten", Face=[(Bone="j_f_eyeprm_01_l... 0B945F1B364ABB2D
+IdleLooks[0222] = (Style=(Id=222, Name="Dead Inside", Face=[(Bone="j_f_eyeprm_... A13B3E9F086CC6F1
+IdleLooks[0223] = (Style=(Id=223, Name="Chewing", Face=[(Bone="j_f_eyeprm_01_l... 101C7329F0C255BF
+IdleLooks[0224] = (Style=(Id=224, Name="Talking", Face=[(Bone="j_f_eyeprm_01_l... 71D836DECA388A64
+IdleLooks[0225] = (Style=(Id=225, Name="Eye Pop", Face=[(Bone="j_f_eyeprm_01_l... 50358DEEBAA44677
+JiggleStyleNames[000] = "Classic"
+JiggleStyleNames[001] = "Jello"
+JiggleStyleNames[002] = "Soft"
+JiggleStyleNames[003] = "Firm"
+JiggleStyleNames[004] = "Bouncy"
+JiggleStyleNames[005] = "Heavy"
+JiggleStyles[000] = (Item1=1, Item2=1, Item3=1)
+JiggleStyles[001] = (Item1=1.8, Item2=0.35, Item3=1.1)
+JiggleStyles[002] = (Item1=0.7, Item2=0.8, Item3=1.2)
+JiggleStyles[003] = (Item1=1.6, Item2=1.6, Item3=0.6)
+JiggleStyles[004] = (Item1=1.2, Item2=0.5, Item3=1.15)
+JiggleStyles[005] = (Item1=0.6, Item2=1.1, Item3=1.4)
+KissPacks[000] = (Item1="Regular", Item2="kiss_regular", Item3=7)
+KissPacks[001] = (Item1="Wet", Item2="kiss_wet", Item3=14)
+KissPacks[002] = (Item1="Suckles", Item2="kiss_suckle", Item3=22)
+LeashSkins[000] = (Item1="steel", Item2="Steel", Item3=(X=0.62, Y=0.63, Z=0.66))
+LeashSkins[001] = (Item1="silver", Item2="Silver", Item3=(X=0.95, Y=0.95, Z=0.97))
+LeashSkins[002] = (Item1="gold", Item2="Gold", Item3=(X=0.878, Y=0.482, Z=0.103))
+LeashSkins[003] = (Item1="rosegold", Item2="Rose gold", Item3=(X=0.9, Y=0.5, Z=0.4))
+LeashSkins[004] = (Item1="copper", Item2="Copper", Item3=(X=0.85, Y=0.42, Z=0.25))
+LeashSkins[005] = (Item1="black", Item2="Black", Item3=(X=0.1, Y=0.1, Z=0.11))
+LeashSkins[006] = (Item1="classic", Item2="Default", Item3=(X=0.3, Y=0.3, Z=0.32))
+LooseStyles[000] = (Name="Floaty", Tip="Slow drifting, as if underwater.", Gravity=0.35, Damp=2.4, Reach=1.1, Slump=0.6, Stiff=0.5, Shove=0.5, MaxSpeed=1.2)
+LooseStyles[001] = (Name="Classic", Tip="As loose limbs first were.", Gravity=1, Damp=1, Reach=1, Slump=1, Stiff=1, Shove=1, MaxSpeed=3)
+LooseStyles[002] = (Name="Ragdoll", Tip="Heavy and floppy - swings wide and slumps hard.", Gravity=1.3, Damp=0.55, Reach=1.25, Slump=1.5, Stiff=0.6, Shove=1.2, MaxSpeed=4)
+LooseStyles[003] = (Name="Heavy", Tip="Sags fast and barely bounces.", Gravity=1.7, Damp=1.6, Reach=0.9, Slump=1.6, Stiff=1.3, Shove=0.6, MaxSpeed=2)
+LooseStyles[004] = (Name="Bouncy", Tip="Springy - keeps swinging after you stop.", Gravity=1, Damp=0.35, Reach=1, Slump=1, Stiff=0.7, Shove=1.8, MaxSpeed=5)
+LooseStyles[005] = (Name="Subtle", Tip="Small, stiff movement - barely off the animation.", Gravity=1, Damp=2, Reach=0.55, Slump=0.7, Stiff=2.5, Shove=0.5, MaxSpeed=2)
+LooseStyles[006] = (Name="Jelly", Tip="Very wobbly, the short parts most of all.", Gravity=0.9, Damp=0.5, Reach=1.15, Slump=1, Stiff=0.35, Shove=2.2, MaxSpeed=5)
+MoanFamilies[000] = "moan_deep"
+MoanFamilies[001] = "moan_erotic"
+MoanFamilies[002] = "moan_sexy2"
+MoanFamilies[003] = "moan_sexy3"
+MoanFamilies[004] = "moan_kinky"
+MoanFamilies[005] = "moan_hentai"
+MoanFamilies[006] = "moan_mommy"
+MoanFamilies[007] = "moan_shy"
+MoanFamilies[008] = "moan_soft"
+MoanFamilies[009] = "moan_laughing"
+MoanFamilies[010] = "moan_gagged"
+MoanFamilies[011] = "moan_male_medium"
+MoanFamilies[012] = "moan_male_deep"
+MoanFamilies[013] = "moan_femboy"
+MoanFamilies[014] = "moan_femboy_closed"
+MoanFamilies[015] = "moan_softboy"
+MoanFamilies[016] = "moan_softboy_closed"
+MoanFamilies[017] = "moan_male_grunt"
+MoanFamilies[018] = "moan_male_aggressive"
+MoanFamilies[019] = "moan_male_chest"
+MoanFamilies[020] = "moan_male_deeper"
+MoanFamilies[021] = "moan_male_guttural"
+MoanFamilies[022] = "moan_male_breathing"
+Order[000] = 0
+Order[001] = 1
+Order[002] = 2
+Order[003] = 12
+Order[004] = 3
+Order[005] = 4
+Order[006] = 8
+Order[007] = 5
+Order[008] = 6
+Order[009] = 7
+Order[010] = 11
+Order[011] = 9
+Order[012] = 10
+Order[013] = 13
+Order[014] = 14
+PhonePose.ToSync[000] = HoldUp
+PhonePose.ToSync[001] = HoldForward
+PhonePose.ToSync[002] = Reach
+PhonePose.ToSync[003] = ArmStretch
+PhonePose.ToSync[004] = PalmOut
+PhonePose.ToSync[005] = Along
+PhonePose.ToSync[006] = Across
+PhonePose.ToSync[007] = Pitch
+PhonePose.ToSync[008] = Yaw
+PhonePose.ToSync[009] = Roll
+PhonePose.ToSync[010] = HandTilt
+PhonePose.ToSync[011] = HandRoll
+PhonePose.ToSync[012] = WristBack
+PhonePose.ToSync[013] = ElbowOut
+PhonePose.ToSync[014] = ElbowDown
+PhonePose.ToSync[015] = ElbowBack
+PhonePose.ToSync[016] = FingerBend
+PhonePose.ToSync[017] = ThumbBend
+PhonePose.ToSync[018] = ThumbAcross
+PhonePose.ToSync[019] = ShoulderShare
+PhonePose.ToSync[020] = ShoulderMost
+PhonePose.ToSync[021] = Look
+PhonePose.ToSync[022] = Eyes
+PhonePose.ToSync[023] = ChestShare
+PhonePose.ToSync[024] = NeckShare
+PhonePose.ToSync[025] = LookMost
+PhonePose.ToSync[026] = EyesUp
+PhonePose.ToSync[027] = EyesForward
+PhonePose.ToSync[028] = EyesMost
+PhonePose.ToSync[029] = WristBend
+PhonePose.ToSync[030] = WristSide
+PhonePose.ToSync[031] = WristTwist
+PhonePose.ToSync[032] = UpperTwist
+PhonePose.ToSync[033] = ForeTwist
+PhonePose.WireMe[000] = 0
+PhonePose.WireMe[001] = -0.072
+PhonePose.WireMe[002] = 0.29
+PhonePose.WireMe[003] = 0.89
+PhonePose.WireMe[004] = 0.033
+PhonePose.WireMe[005] = 0.037
+PhonePose.WireMe[006] = 0.017
+PhonePose.WireMe[007] = -20
+PhonePose.WireMe[008] = 1
+PhonePose.WireMe[009] = 72
+PhonePose.WireMe[010] = 12
+PhonePose.WireMe[011] = -80
+PhonePose.WireMe[012] = 0.05
+PhonePose.WireMe[013] = 5
+PhonePose.WireMe[014] = 0.72
+PhonePose.WireMe[015] = 1.74
+PhonePose.WireMe[016] = 3
+PhonePose.WireMe[017] = 1.1
+PhonePose.WireMe[018] = -1
+PhonePose.WireMe[019] = 0.29
+PhonePose.WireMe[020] = 31
+PhonePose.WireMe[021] = 0
+PhonePose.WireMe[022] = 0
+PhonePose.WireMe[023] = 0.12
+PhonePose.WireMe[024] = 0.5
+PhonePose.WireMe[025] = 93
+PhonePose.WireMe[026] = -0.05
+PhonePose.WireMe[027] = -0.05
+PhonePose.WireMe[028] = 28
+PhonePose.WireMe[029] = 0
+PhonePose.WireMe[030] = 0
+PhonePose.WireMe[031] = 0
+PhonePose.WireMe[032] = 0
+PhonePose.WireMe[033] = 0
+PhonePose.WireSeen[000] = 0.053
+PhonePose.WireSeen[001] = 0
+PhonePose.WireSeen[002] = 0.29
+PhonePose.WireSeen[003] = 0.66
+PhonePose.WireSeen[004] = 0.032
+PhonePose.WireSeen[005] = 0.026
+PhonePose.WireSeen[006] = 0.015
+PhonePose.WireSeen[007] = 6
+PhonePose.WireSeen[008] = 18
+PhonePose.WireSeen[009] = 68
+PhonePose.WireSeen[010] = -10
+PhonePose.WireSeen[011] = -35
+PhonePose.WireSeen[012] = 0.004
+PhonePose.WireSeen[013] = 5
+PhonePose.WireSeen[014] = 2
+PhonePose.WireSeen[015] = 2
+PhonePose.WireSeen[016] = 3
+PhonePose.WireSeen[017] = 1.1
+PhonePose.WireSeen[018] = -1
+PhonePose.WireSeen[019] = 0.3
+PhonePose.WireSeen[020] = 30
+PhonePose.WireSeen[021] = 1
+PhonePose.WireSeen[022] = 1
+PhonePose.WireSeen[023] = 0.2
+PhonePose.WireSeen[024] = 0.5
+PhonePose.WireSeen[025] = 93
+PhonePose.WireSeen[026] = -0.05
+PhonePose.WireSeen[027] = -0.05
+PhonePose.WireSeen[028] = 28
+PhonePose.WireSeen[029] = -16
+PhonePose.WireSeen[030] = -64
+PhonePose.WireSeen[031] = 27
+PhonePose.WireSeen[032] = -34
+PhonePose.WireSeen[033] = -51
+PlapFamilies[000] = "plap_sticky"
+PlapFamilies[001] = "plap_thick"
+PlapFamilies[002] = "plap_hard"
+PlapFamilies[003] = "plap_sloppy"
+PlapFamilies[004] = "plap_sexy"
+PlapFamilies[005] = "plap_hyper"
+PlapFamilies[006] = "plap_knot"
+PlapFamilies[007] = "plap_default"
+PoseActions[000] = (Item1="Pussy", Item2=0, Item3=0, Item4=0)
+PoseActions[001] = (Item1="Anus", Item2=0, Item3=1, Item4=0)
+PoseActions[002] = (Item1="Oral", Item2=0, Item3=2, Item4=0)
+PoseActions[003] = (Item1="Rimjob", Item2=6, Item3=0, Item4=0)
+PoseActions[004] = (Item1="Tits", Item2=0, Item3=5, Item4=0)
+PoseActions[005] = (Item1="R Stroke", Item2=1, Item3=1, Item4=0)
+PoseActions[006] = (Item1="L Stroke", Item2=1, Item3=0, Item4=0)
+PoseActions[007] = (Item1="R Finger Pussy", Item2=1, Item3=1, Item4=1)
+PoseActions[008] = (Item1="L Finger Pussy", Item2=1, Item3=0, Item4=1)
+PoseActions[009] = (Item1="R Finger Anus", Item2=1, Item3=1, Item4=2)
+PoseActions[010] = (Item1="L Finger Anus", Item2=1, Item3=0, Item4=2)
+PoseActions[011] = (Item1="Carry", Item2=2, Item3=0, Item4=0)
+PoseActions[012] = (Item1="Hand hold", Item2=3, Item3=0, Item4=0)
+PoseActions[013] = (Item1="Leash", Item2=4, Item3=0, Item4=0)
+PoseActions[014] = (Item1="Balloon", Item2=5, Item3=0, Item4=0)
+Poses[000] = [(Hips=(X=-0.0378, Y=-0.0208, Z=0.207), HipsTurn=(X=0.332, Y... BC52FAF178E95605
+Poses[001] = [(Hips=(X=0, Y=0.1213, Z=-0.2402), HipsTurn=(X=0.1822, Y=0, ... D244B2A6C329602F
+Poses[002] = [(Hips=(X=0, Y=0.1349, Z=0.1949), HipsTurn=(X=0, Y=1, Z=0, W... C41E9FEC88BD0576
+Poses[003] = [(Hips=(X=0.1877, Y=0.6285, Z=-0.0464), HipsTurn=(X=0, Y=-0.... 4861D3C4689468A5
+Poses[004] = [(Hips=(X=-0.2168, Y=0.0037, Z=0.004), HipsTurn=(X=0.788, Y=... CB53F2EF4E050495
+Poses[005] = [(Hips=(X=0, Y=0.0175, Z=-0.2062), HipsTurn=(X=0.9848, Y=0, ... 0C4448C9F2A2A987
+Poses[006] = [(Hips=(X=-0.0802, Y=-0.8533, Z=-0.9101), HipsTurn=(X=0.6428... 6EBBD771B7C93171
+Poses[007] = [(Hips=(X=0, Y=0.55, Z=-0.1), HipsTurn=(X=0.0523, Y=0, Z=0, ... E65396A5DEF2DCAB
+Poses[008] = [(Hips=(X=0.2168, Y=0.0037, Z=0.004), HipsTurn=(X=0.788, Y=-... 93303E4092AC209E
+Poses[009] = [(Hips=(X=0.3336, Y=0.3512, Z=-0.0056), HipsTurn=(X=0.026, Y... C3BD9677905EA25A
+Poses[010] = [(Hips=(X=-0.3336, Y=0.3512, Z=-0.0056), HipsTurn=(X=0.026, ... F739DC0FC4E75C6A
+Poses[011] = [(Hips=(X=0, Y=1.2983, Z=0), HipsTurn=(X=0, Y=0, Z=0, W=1), ... 361C16BDF630D012
+Poses[012] = [(Hips=(X=0.0785, Y=0.1303, Z=0.2038), HipsTurn=(X=0, Y=0.09... 0D5CD0CBE7FDDE1E
+Poses[013] = [(Hips=(X=0.1693, Y=0.2922, Z=0.1621), HipsTurn=(X=-0.0087, ... 9D2D1194409B22D8
+Poses[014] = [(Hips=(X=-0.0331, Y=0.3167, Z=0.2222), HipsTurn=(X=1, Y=0, ... 763623EEEE110CE6
+RemotePatternNames[000] = "Steady"
+RemotePatternNames[001] = "Pulse"
+RemotePatternNames[002] = "Wave"
+RemotePatternNames[003] = "Escalate"
+RemotePatternNames[004] = "Tease"
+RemotePatternNames[005] = "Heartbeat"
+RemoteToyNames[000] = "Vibrator"
+RemoteToyNames[001] = "Butt plug"
+RemoteToyNames[002] = "Penis ring"
+RemoteToyNames[003] = "Nipple clamps"
+SignKeys[000] = "heart"
+SignKeys[001] = "ily"
+SignKeys[002] = "peace"
+SignKeys[003] = "ok"
+SignKeys[004] = "middle"
+SignKeys[005] = "l"
+SignKeys[006] = "crossed"
+SignKeys[007] = "fist"
+ToyForm[000] = Single
+ToyForm[001] = Double
+ToyForm[002] = Sleeve
+ToyForm[003] = Wand
+ToyPatternNames[000] = "Smooth"
+ToyPatternNames[001] = "Thrust"
+ToyPatternNames[002] = "Pound"
+ToyPatternNames[003] = "Tease"
+ToyPatternNames[004] = "Grind"
+ToyPatternNames[005] = "Build up"
+ToyPatternNames[006] = "Random"
+Toys[000] = (Type="toy1", Name="Dildo", Blurb="one-sided", Form=Single(0), Tip=0.2, Joints=15, HandAt=0.005, Radius=0.0185, Flop=1, RigidTo=0, Curl=0, HeadAt=0, HeadRadius=0, Color=(X=1, Y=0.3, Z=0.62), Accent=(X=1, Y=0.3, Z=0.62), AccentName="Base", Size=1, Thick=1, Cup=0.03, Bottom=0.018, Clear=true)
+Toys[001] = (Type="toy2", Name="Double", Blurb="double-sided", Form=Double(1), Tip=0.18, Joints=7, HandAt=0, Radius=0.0175, Flop=1, RigidTo=0, Curl=0, HeadAt=0, HeadRadius=0, Color=(X=0.62, Y=0.45, Z=0.95), Accent=(X=0.62, Y=0.45, Z=0.95), AccentName="Heads", Size=1, Thick=1, Cup=0, Bottom=0, Clear=true)
+Toys[002] = (Type="toy3", Name="Tentacle", Blurb="one-sided, suckers", F... A9516E24FCCBE7DD
+Toys[003] = (Type="toy4", Name="Flared", Blurb="one-sided, sheath", Form... 73B19CB91DA129B1
+Toys[004] = (Type="toy5", Name="Sleeve", Blurb="goes over a shaft", Form=Sleeve(2), Tip=0.13, Joints=15, HandAt=0, Radius=0.032, Flop=0, RigidTo=0, Curl=0, HeadAt=0, HeadRadius=0, Color=(X=0.55, Y=0.78, Z=0.98), Accent=(X=1, Y=0.55, Z=0.72), AccentName="Inside", Size=1, Thick=0.65, Cup=0, Bottom=0, Clear=true)
+Toys[005] = (Type="toy6", Name="Hitachi Wand", Blurb="vibrates", Form=Wa... D552BF6DED91A8FF
+ZoneDef.All[000] = (Name="Left cheek", Kind=Butt(0), Bone="iv_shiri_l", Radius=0.1, Frequency=2.4, Damping=0.22, MaxPull=0.1, MaxAngle=14, MoveShare=1, TiltShare=0.55, SlapKick=1.5, SlapSpin=10, SlapBulge=0.07, Squeeze=0.04, Carry=["ya_shiri_phys_l"], Twist=false, Chains=null, PullLimit=1, FingerAngle=180)
+ZoneDef.All[001] = (Name="Right cheek", Kind=Butt(0), Bone="iv_shiri_r", Radius=0.1, Frequency=2.4, Damping=0.22, MaxPull=0.1, MaxAngle=14, MoveShare=1, TiltShare=0.55, SlapKick=1.5, SlapSpin=10, SlapBulge=0.07, Squeeze=0.04, Carry=["ya_shiri_phys_r"], Twist=false, Chains=null, PullLimit=1, FingerAngle=180)
+ZoneDef.All[002] = (Name="Left breast", Kind=Breasts(1), Bone="j_mune_l", Radiu... 5128038D60D43A66
+ZoneDef.All[003] = (Name="Right breast", Kind=Breasts(1), Bone="j_mune_r", Radi... A3EA31517D2A5BC6
+ZoneDef.All[004] = (Name="Belly", Kind=Belly(2), Bone="j_sebo_a", Radius=0.12, ... AFA654E3024AEA90
+ZoneDef.All[005] = (Name="Left thigh", Kind=Thighs(3), Bone="j_asi_a_l", Radius... 0EAC44C33D862306
+ZoneDef.All[006] = (Name="Right thigh", Kind=Thighs(3), Bone="j_asi_a_r", Radiu... A22796F56C79C371
+ZoneDef.All[007] = (Name="Penis", Kind=Penis(4), Bone="iv_ochinko_a", Radius=0.... 50FA8F5B4C6224FE
+ZoneDef.All[008] = (Name="Left ball", Kind=Balls(5), Bone="iv_kintama_phys_l", ... A59F537850BCA33E
+ZoneDef.All[009] = (Name="Right ball", Kind=Balls(5), Bone="iv_kintama_phys_r",... CE660C97AB72C9A9
+ZoneDef.All[010] = (Name="Skin", Kind=Skin(7), Bone="j_kosi", Radius=0.05, Frequency=1, Damping=1, MaxPull=0, MaxAngle=0, MoveShare=0, TiltShare=0, SlapKick=0, SlapSpin=0, SlapBulge=0, Squeeze=0, Carry=[], Twist=false, Chains=null, PullLimit=1, FingerAngle=180)
+ZoneDef.All[011] = (Name="Hand L", Kind=Hand(8), Bone="j_te_l", Radius=0.05, Frequency=1, Damping=1, MaxPull=0, MaxAngle=0, MoveShare=0, TiltShare=0, SlapKick=0, SlapSpin=0, SlapBulge=0, Squeeze=0, Carry=[], Twist=false, Chains=null, PullLimit=1, FingerAngle=0)
+ZoneDef.All[012] = (Name="Hand R", Kind=Hand(8), Bone="j_te_r", Radius=0.05, Frequency=1, Damping=1, MaxPull=0, MaxAngle=0, MoveShare=0, TiltShare=0, SlapKick=0, SlapSpin=0, SlapBulge=0, Squeeze=0, Carry=[], Twist=false, Chains=null, PullLimit=1, FingerAngle=0)
+ZoneDef.All[013] = (Name="Left ear", Kind=Ears(9), Bone="j_mimi_l", Radius=0.03... 571D1719CC311830
+ZoneDef.All[014] = (Name="Right ear", Kind=Ears(9), Bone="j_mimi_r", Radius=0.0... 3AB7B713BAAD197F
+ZoneDef.All[015] = (Name="Tail", Kind=Tail(10), Bone="n_sippo_a", Radius=0.04, ... 4396321868D79D2D
+ZoneDef.All[016] = (Name="Hair", Kind=Hair(11), Bone="j_kao", Radius=0.035, Frequency=2.2, Damping=0.45, MaxPull=0, MaxAngle=70, MoveShare=0, TiltShare=1, SlapKick=0, SlapSpin=20, SlapBulge=0, Squeeze=0, Carry=[], Twist=false, Chains=[], PullLimit=1, FingerAngle=0)
+ZoneKind[000] = Butt
+ZoneKind[001] = Breasts
+ZoneKind[002] = Belly
+ZoneKind[003] = Thighs
+ZoneKind[004] = Penis
+ZoneKind[005] = Balls
+ZoneKind[006] = Body
+ZoneKind[007] = Skin
+ZoneKind[008] = Hand
+ZoneKind[009] = Ears
+ZoneKind[010] = Tail
+ZoneKind[011] = Hair
