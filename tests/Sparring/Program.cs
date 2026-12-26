@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using Dalamud.Game.ClientState.Objects.Types;
 
 namespace GrabbySlappy {
@@ -173,7 +174,10 @@ namespace GrabbySlappy.Tests {
             Check("an actor targeted: a fight at once, nobody asked", (bool)h.Get("fightOn")! && Fighting() && Who() == one.Address && ((IDictionary)h.Get("fightInvited")!).Count == 0, string.Join("; ", said));
             Fight(two);
             Check("a second one: refused, and said so", Who() == one.Address && said.Count == 1 && said[0].Contains("one at a time"), string.Join("; ", said));
-            var sent = h.Call("FightState")!.ToString()!;
+            var text = new StringBuilder();
+            if(h.Its("fight").GetType().GetMethod("FightState", Headless.Any)!.ReturnType == typeof(string)) text.Append(h.Call("FightState"));
+            else h.Call("FightState", text);
+            var sent = text.ToString();
             Check("nobody's told who it is", sent.Contains("\"m\":[]"), sent);
             Actors(two);
             Check("taken away in the middle: it's out, there and then", Who() == 0 && !Fighting());

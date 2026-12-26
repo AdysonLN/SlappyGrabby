@@ -84,6 +84,11 @@ internal sealed partial class Fight {
         }
     }
 
+    // One fighter at a time. Every bone is filled before its children read it.
+    private hkQsTransformf[] starts = [];
+    private Quaternion[] rest = [], startTurn = [], startDelta = [], newDelta = [], newTurn = [];
+    private Vector3[] newAt = [];
+
     private unsafe void PoseFighter(nint actor, FightSide f, double now) {
         var pose = Pose(actor, out _);
         if(pose == null || pose->ModelInSync == 0 || pose->Skeleton == null || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return;
@@ -102,8 +107,9 @@ internal sealed partial class Fight {
             var count = Math.Min(Math.Min(pose->Skeleton->Bones.Length, pose->ModelPose.Length), Math.Min(pose->LocalPose.Length, pose->Skeleton->ReferencePose.Length));
             if(count <= 0 || count > 4096) return;
             // everything from what the game has (not from what was put on it last frame)
-            var starts = new hkQsTransformf[count];
-            var before = new Dictionary<int, hkQsTransformf>(count);
+            if(starts.Length < count) starts = new hkQsTransformf[count];
+            using var lentBefore = Spare.Map(out Dictionary<int, hkQsTransformf> before);
+            before.EnsureCapacity(count);
             for(var i = 0; i < count; i++) {
                 var bone = BoneAt(pose, i, hkaPose.PropagateOrNot.DontPropagate);
                 if(bone == null) return;
@@ -111,8 +117,8 @@ internal sealed partial class Fight {
                 *bone = starts[i];
                 before[i] = starts[i];
             }
-            var touched = new HashSet<int>();
-            if(downNow) FightFall(pose, starts, count, f, now, touched);
+            using var lentTouched = Spare.Set(out HashSet<int> touched);
+            if(downNow) FightFall(pose, count, f, now, touched);
             else {
                 var waist = BoneIndex(body, pose, "j_sebo_a");
                 const float deg = MathF.PI / 180;
@@ -130,8 +136,8 @@ internal sealed partial class Fight {
                     for(var side = 0; side < 2; side++) {
                         var sx = side == 0 ? 1f : -1f;   // (left: +X)
                         var n = SideName[side];
-                        FightAim(body, pose, $"j_ude_a_{n}", $"j_ude_b_{n}", new Vector3(sx * 0.22f, -0.6f, 0.75f), w, touched);
-                        FightAim(body, pose, $"j_ude_b_{n}", $"j_te_{n}", new Vector3(-sx * 0.2f, 0.95f, 0.25f), w, touched);
+                        FightAim(body, pose, Sided.Bone("j_ude_a_", n), Sided.Bone("j_ude_b_", n), new Vector3(sx * 0.22f, -0.6f, 0.75f), w, touched);
+                        FightAim(body, pose, Sided.Bone("j_ude_b_", n), Sided.Bone("j_te_", n), new Vector3(-sx * 0.2f, 0.95f, 0.25f), w, touched);
                         if(w > 0.5f) FightFist(body, pose, side, touched);
                     }
                 }
@@ -184,20 +190,20 @@ internal sealed partial class Fight {
             // a punch: the shoulder thrown in behind it
             FightTurnAt(body, pose, waist, Vector3.UnitY, -sx * (heavy ? 30 : 12) * deg * (2 * s - 1) * w, touched);
             var thrown = new Vector3(-sx * 0.12f, heavy ? 0.12f : 0.05f, 1f);
-            FightAim(body, pose, $"j_ude_a_{n}", $"j_ude_b_{n}", Vector3.Lerp(new Vector3(sx * 0.35f, -0.75f, -0.55f), thrown, s), w, touched);
-            FightAim(body, pose, $"j_ude_b_{n}", $"j_te_{n}", Vector3.Lerp(new Vector3(sx * 0.1f, 0.55f, 0.8f), thrown, s), w, touched);
+            FightAim(body, pose, Sided.Bone("j_ude_a_", n), Sided.Bone("j_ude_b_", n), Vector3.Lerp(new Vector3(sx * 0.35f, -0.75f, -0.55f), thrown, s), w, touched);
+            FightAim(body, pose, Sided.Bone("j_ude_b_", n), Sided.Bone("j_te_", n), Vector3.Lerp(new Vector3(sx * 0.1f, 0.55f, 0.8f), thrown, s), w, touched);
             if(w > 0.5f) FightFist(body, pose, side, touched);
         } else {
             // a kick: the knee brought up, the leg thrown out - the body leaning back off it
             FightTurnAt(body, pose, waist, Vector3.UnitX, -(heavy ? 22 : 10) * deg * w * (0.4f + 0.6f * s), touched);
             var thrown = new Vector3(sx * 0.08f, heavy ? 0.55f : 0f, 1f);
-            FightAim(body, pose, $"j_asi_a_{n}", $"j_asi_b_{n}", Vector3.Lerp(new Vector3(sx * 0.12f, -0.25f, 1f), thrown, s), w, touched);
-            FightAim(body, pose, $"j_asi_b_{n}", $"j_asi_d_{n}", Vector3.Lerp(new Vector3(0f, -1f, -0.15f), thrown, s), w, touched);
+            FightAim(body, pose, Sided.Bone("j_asi_a_", n), Sided.Bone("j_asi_b_", n), Vector3.Lerp(new Vector3(sx * 0.12f, -0.25f, 1f), thrown, s), w, touched);
+            FightAim(body, pose, Sided.Bone("j_asi_b_", n), Sided.Bone("j_asi_d_", n), Vector3.Lerp(new Vector3(0f, -1f, -0.15f), thrown, s), w, touched);
         }
     }
 
     /// <summary>The whole body on its way to the floor pose (or back up off it): every bone worked out from its parent.</summary>
-    private unsafe void FightFall(hkaPose* pose, hkQsTransformf[] starts, int count, FightSide f, double now, HashSet<int> touched) {
+    private unsafe void FightFall(hkaPose* pose, int count, FightSide f, double now, HashSet<int> touched) {
         var info = FightSkeletonOf(pose, count);
         var parents = pose->Skeleton->ParentIndices;
         var reference = pose->Skeleton->ReferencePose;
@@ -210,12 +216,14 @@ internal sealed partial class Fight {
         // (the poses were made on a body whose hips stand about this high: a smaller / bigger skeleton lies lower / higher)
         var size = info.Hara >= 0 ? Math.Clamp(reference[info.Hara].Translation.Y / 0.95f, 0.35f, 1.7f) : 1f;
         if(!float.IsFinite(size)) size = 1;
-        var rest = new Quaternion[count];
-        var startTurn = new Quaternion[count];
-        var startDelta = new Quaternion[count];   // (each bone's turn from its rest, model space - as animated)
-        var newDelta = new Quaternion[count];
-        var newTurn = new Quaternion[count];
-        var newAt = new Vector3[count];
+        if(newAt.Length < count) {
+            rest = new Quaternion[count];
+            startTurn = new Quaternion[count];
+            startDelta = new Quaternion[count];   // (each bone's turn from its rest, model space - as animated)
+            newDelta = new Quaternion[count];
+            newTurn = new Quaternion[count];
+            newAt = new Vector3[count];
+        }
         for(var i = 0; i < count; i++) {
             int parent = parents[i];
             var local = reference[i].Rotation;

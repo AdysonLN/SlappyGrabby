@@ -308,7 +308,7 @@ internal sealed partial class Fight(Settings config, Scene scene, TestCopy copyF
                 if(!remote.Fight.In || !remote.Fight.Members.Contains(mine)) continue;
                 if(fightInvited.ContainsKey(ident)) { fightInvited.Remove(ident); fightGone.Remove(ident); FightAdd(ident, now); }
             }
-            var more = new List<string>();
+            using var lentMore = Spare.List(out List<string> more);
             foreach(var (ident, member) in fightGroup) {
                 if(!fightByIdent.TryGetValue(ident, out var remote) || !remote.Fight.In) continue;
                 if(remote.Fight.Members.Contains(mine)) { member.Confirmed = true; member.SeenAt = now; }
@@ -316,7 +316,7 @@ internal sealed partial class Fight(Settings config, Scene scene, TestCopy copyF
             }
             foreach(var other in more) FightAdd(other, now);
             // gone: said so (or went) a few seconds ago - or never joined
-            var gone = new List<string>();
+            using var lentGone = Spare.List(out List<string> gone);
             foreach(var (ident, member) in fightGroup)
                 if(member.Confirmed ? now - member.SeenAt > 3 : now - member.AddedAt > 20) gone.Add(ident);
             foreach(var ident in gone) {
@@ -354,7 +354,7 @@ internal sealed partial class Fight(Settings config, Scene scene, TestCopy copyF
             fightSwingKind = -1;
             if(fightOn && !fightMe.Down && fightLeaveAt < 0) {
                 var crit = random.NextDouble() < FightCritChance;
-                var hit = new List<string>();
+                using var lentHit = Spare.List(out List<string> hit);
                 foreach(var (ident, remote) in fightByIdent) {
                     if(!fightGroup.ContainsKey(ident) || !remote.Fight.In || remote.Fight.Down || hit.Count >= 7) continue;
                     if(!FightReaches(self.Address, remote.Owner, FightMoves[kind].Reach, false)) continue;
@@ -513,10 +513,10 @@ internal sealed partial class Fight(Settings config, Scene scene, TestCopy copyF
 
     // ---------------------------------------------------------------- sync
 
-    internal string FightState() {
-        if(!Active) return string.Empty;
+    internal void FightState(StringBuilder text) {
+        if(!Active) return;
         var now = clock.Elapsed.TotalSeconds;
-        var text = new StringBuilder(",\"fg\":{\"hp\":").Append(fightMe.Hp).Append(",\"m\":[");
+        text.Append(",\"fg\":{\"hp\":").Append(fightMe.Hp).Append(",\"m\":[");
         var first = true;
         foreach(var ident in fightGroup.Keys) { if(!first) text.Append(','); first = false; text.Append('"').Append(ident).Append('"'); }
         // (whoever you've just asked counts as in it for them: they see your bar and your swings once they accept)
@@ -533,7 +533,7 @@ internal sealed partial class Fight(Settings config, Scene scene, TestCopy copyF
         if(down != 0) text.Append(",\"d\":[").Append(down).Append(',').Append(fightMe.DownPose).Append(',').Append(fightMe.DownMirror ? 1 : 0).Append(']');
         text.Append(",\"h\":[").Append(fightHitCount).Append(',').Append(fightLastHit).Append(',').Append(fightLastHitFlags).Append(']');
         if(fightInviteTo.Length > 0 && now - fightInviteAt < 20) text.Append(",\"i\":[").Append(fightInviteCount).Append(",\"").Append(fightInviteTo).Append("\"]");
-        return text.Append('}').ToString();
+        text.Append('}');
     }
 
     /// <summary>(A pair's state:) their side of a fight.</summary>

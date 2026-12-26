@@ -51,8 +51,10 @@ internal sealed partial class Fight {
         var colour = ImGui.GetColorU32(new Vector4(Math.Clamp(2 - 2 * share, 0, 1) * 0.9f + 0.1f, Math.Clamp(2 * share, 0, 1) * 0.8f, 0.15f, 1f));
         if(share > 0) draw.AddRectFilled(min, new Vector2(min.X + size.X * share, max.Y), colour, 2 * scale);
         if(mine) draw.AddRect(min - new Vector2(1, 1), max + new Vector2(1, 1), 0xFFFFFFFF, 3 * scale);
-        var tag = side.Down ? "KO" : side.Stagger ? "Staggered" : side.Block ? "Block" : string.Empty;
-        var text = tag.Length > 0 ? $"{side.Hp}  {tag}" : side.Hp.ToString();
+        var tag = side.Down ? "  KO" : side.Stagger ? "  Staggered" : side.Block ? "  Block" : string.Empty;
+        Span<char> label = stackalloc char[24];
+        label.TryWrite($"{side.Hp}{tag}", out var length);
+        var text = label[..length];
         var textSize = ImGui.CalcTextSize(text);
         var textAt = new Vector2(at.X - textSize.X / 2, min.Y - textSize.Y - 2 * scale);
         draw.AddText(textAt + new Vector2(1, 1), 0xE0000000, text);
@@ -81,12 +83,18 @@ internal sealed partial class Fight {
     }
 
     internal void ExpireNumbers(double now) {
-        if(fightNumbers.Count > 0) fightNumbers.RemoveAll(n => now - n.At > 1.1);
+        for(var i = fightNumbers.Count - 1; i >= 0; i--)
+            if(now - fightNumbers[i].At > 1.1) fightNumbers.RemoveAt(i);
     }
 }
 
 internal sealed class FightWindow(Fight fight, Consents consents, Settings config, Action Save, Func<nint, string> NameOf) {
     private static readonly string[] FightKeyNames = { "1", "2", "3", "4", "5", "F" };
+    private static readonly string[][] MoveLines = Array.ConvertAll(FightMoves, static move => move.Name.Split(' '));
+    private static readonly string[] BlockLines = { "Block" };
+    private static readonly string DragButton = Dalamud.Interface.FontAwesomeExtensions.ToIconString(Dalamud.Interface.FontAwesomeIcon.ArrowsAlt) + "##fightmove";
+    private static readonly (string Label, string Key)[] DragActions = { ("Move", "Drag"), ("Reset to bottom center", "Double LMB") };
+    private readonly string?[] buttonTips = new string?[FightKeyNames.Length];
     private Vector2? fightBarDrag;
 
     internal void UpdateFight() {
@@ -127,8 +135,7 @@ internal sealed class FightWindow(Fight fight, Consents consents, Settings confi
         ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 8 * scale);
         if(ImGui.Begin("##slappyfight", flags)) {
             // the handle: drag it to move the bar (double-click: back to where it starts)
-            using(SharpFonts.Icon())
-                ImGui.Button(Dalamud.Interface.FontAwesomeExtensions.ToIconString(Dalamud.Interface.FontAwesomeIcon.ArrowsAlt) + "##fightmove", small);
+            using(SharpFonts.Icon()) ImGui.Button(DragButton, small);
             if(ImGui.IsItemActive() && ImGui.IsMouseDragging(ImGuiMouseButton.Left, 0)) {
                 fightBarDrag = (fightBarDrag ?? barAt) + ImGui.GetIO().MouseDelta;
             } else if(fightBarDrag is { } dropped) {
@@ -137,7 +144,7 @@ internal sealed class FightWindow(Fight fight, Consents consents, Settings confi
                 Save();
             }
             if(ImGui.IsItemHovered() && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left)) { fightBarDrag = null; config.FightBarAt = null; Save(); }
-            if(ImGui.IsItemHovered() && !ImGui.IsItemActive()) PluginTip.Show("Fight bar", null, ("Move", "Drag"), ("Reset to bottom center", "Double LMB"));
+            if(ImGui.IsItemHovered() && !ImGui.IsItemActive()) PluginTip.Show("Fight bar", null, DragActions);
 
             var blockHeld = false;
             for(var i = 0; i < 6; i++) {
@@ -180,8 +187,7 @@ internal sealed class FightWindow(Fight fight, Consents consents, Settings confi
             draw.AddRectFilled(centre - new Vector2(arm, thick), centre + new Vector2(arm, thick), green, 2 * scale);
             draw.AddRectFilled(centre - new Vector2(thick, arm), centre + new Vector2(thick, arm), green, 2 * scale);
         } else {
-            var name = which == FightBlock ? "Block" : FightMoves[which].Name;
-            var lines = name.Split(' ');
+            var lines = which == FightBlock ? BlockLines : MoveLines[which];
             var lineHeight = ImGui.GetTextLineHeight();
             var top = (min.Y + max.Y) / 2 - lineHeight * lines.Length / 2 + 5 * scale;
             for(var l = 0; l < lines.Length; l++) {
@@ -196,21 +202,25 @@ internal sealed class FightWindow(Fight fight, Consents consents, Settings confi
             var share = Math.Clamp(left / cooldown, 0f, 1f);
             draw.AddRectFilled(new Vector2(min.X, max.Y - (max.Y - min.Y) * share), max, 0xB0000000, 8 * scale);
             if(cooldown >= 1) {
-                var seconds = left >= 10 ? MathF.Ceiling(left).ToString("0") : left.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
+                Span<char> label = stackalloc char[16];
+                int length;
+                if(left >= 10) MathF.Ceiling(left).TryFormat(label, out length, "0");
+                else left.TryFormat(label, out length, "0.0", System.Globalization.CultureInfo.InvariantCulture);
+                var seconds = label[..length];
                 var width = ImGui.CalcTextSize(seconds).X;
                 draw.AddText(new Vector2((min.X + max.X - width) / 2, max.Y - ImGui.GetTextLineHeight() - 3 * scale), 0xFFFFFFFFu, seconds);
             }
         }
-        if(hovered) {
-            if(which == FightHeal) PluginTip.Text($"Heal [{FightKeyNames[which]}]\n+{FightHealBy} health - every {FightHealCooldown:0} s.");
-            else if(which == FightBlock) PluginTip.Text($"Block [{FightKeyNames[which]}] - hold it\nHits do much less and can't stagger you. No attacking while you block.");
-            else {
-                var move = FightMoves[which];
-                PluginTip.Text($"{move.Name} [{FightKeyNames[which]}]\n{move.Damage} damage - every {move.Cooldown:0.#} s." +
-                    (move.Stagger > 0 ? $"\n{move.Stagger * 100:0}% to stagger: no moving or attacking for {FightStaggerTime:0} s." : string.Empty));
-            }
-        }
+        if(hovered) PluginTip.Text(buttonTips[which] ??= FightTip(which));
         return pressed && !off;
+    }
+
+    private static string FightTip(int which) {
+        if(which == FightHeal) return $"Heal [{FightKeyNames[which]}]\n+{FightHealBy} health - every {FightHealCooldown:0} s.";
+        if(which == FightBlock) return $"Block [{FightKeyNames[which]}] - hold it\nHits do much less and can't stagger you. No attacking while you block.";
+        var move = FightMoves[which];
+        return $"{move.Name} [{FightKeyNames[which]}]\n{move.Damage} damage - every {move.Cooldown:0.#} s." +
+            (move.Stagger > 0 ? $"\n{move.Stagger * 100:0}% to stagger: no moving or attacking for {FightStaggerTime:0} s." : string.Empty);
     }
 
     // ---------------------------------------------------------------- prompts
