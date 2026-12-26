@@ -85,8 +85,34 @@ internal static class Program {
         ArmAnew.Run(Check);
         Tried();
         Named();
+        Commands();
         Console.WriteLine(failed == 0 ? "all as it was" : $"{failed} failed");
         return failed;
+    }
+
+    private static void Commands() {
+        var h = Headless.Start();
+        var wrong = new List<string>();
+        foreach(var id in "hold carry tail kiss hug leash fight phone dangle balloon face signs props status".Split(' ')) {
+            var words = id switch { "kiss" => "kiss target", "face" => "faces", _ => id };
+            if(!Equals(h.Call("settingsWindow.TileCommand", id), "/slappy " + words)) wrong.Add(id);
+        }
+        foreach(var bottom in new[] { false, true })
+            foreach(var spot in "pussy butthole mouth lhand rhand tits".Split(' ')) {
+                var which = (int)h.Call("DpsWord", spot)!;
+                if(which < 0 || !Equals(h.Call("settingsWindow.DpsCommandText", which, bottom), $"/slappy {(bottom ? "bot" : "top")} {spot}")) wrong.Add(spot);
+            }
+        Check("the tiles show their commands, giving and receiving too", wrong, "so they do");
+
+        wrong = [];
+        var parts = Headless.SettingsType.GetField("DangleParts")!;
+        foreach(var (text, keep) in new[] { ("  StOp  ", false), ("let go", true), ("letgoall", false) }) {
+            h.Setting("DangleParts", 1);
+            h.Setting("PermaDangle", keep);
+            h.Call("OnCommand", text);
+            if(!Equals(parts.GetValue(h.Settings), keep ? 1 : 0)) wrong.Add(text);
+        }
+        Check("stop ends loose limbs like the button, unless set to stay", wrong, "so it does");
     }
 
     private static Dictionary<string, SortedDictionary<string, string>> Collect(string? source) => new() {

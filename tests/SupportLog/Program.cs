@@ -7,6 +7,8 @@ using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using System.Threading;
+using Gate = GrabbySlappy.CommandTable.Gate;
+using Verb = GrabbySlappy.CommandTable.Verb;
 
 namespace GrabbySlappy.Tests;
 
@@ -22,6 +24,7 @@ internal static class Program {
             Private(top);
             Lines();
             SettingsTold();
+            Commands();
             Sources();
             Sessions(top);
             Crash(top);
@@ -182,8 +185,69 @@ internal static class Program {
         Check("... each once", SupportSettings.May.Distinct().Count() == SupportSettings.May.Length);
         var personal = SupportSettings.May.Where(n => Regex.IsMatch(n, "^(Sync|Dev)Key|Code|Owner|Uid|Ident|Url|Server(?!Info)|Folder|File|^SyncPairs|Prefs|^Stat(?!sOn|usNote)")).ToArray();
         Check("... none about who you are", personal.Length == 0, string.Join(" ", personal));
-        var words = Regex.Matches(File.ReadAllText(Source("Commands.cs")), @"arg\.(?:Equals|StartsWith)\(""([a-z]+)").Select(m => m.Groups[1].Value).Distinct().Where(w => !CommandWords.All.Contains(w)).ToArray();
-        Check("every command's first word is known", words.Length == 0, string.Join(" ", words));
+    }
+
+    private static void Commands() {
+        var words = CommandTable.FirstWords().Distinct().ToArray();
+        Check("only the command's own first word, even with a name or key after it",
+            words.Length == 81 && words.All(w => Regex.IsMatch(w, "^[a-z]+$") && CommandWords.Known($"  {w.ToUpperInvariant()} {Name} {Key}") == w));
+        Check("a prefix, a bare spot and an unknown word stay out",
+            new[] { "milk" + Key, "throw" + Name, "devkey\t" + Key, "mouth", "bottom", Name }.All(arg => CommandWords.Known(arg) == "(something else)")
+            && CommandWords.Known("  ") == "(the window)");
+
+        var wrong = new List<string>();
+        void Goes(string text, Verb? wanted, string rest = "", Gate gate = Gate.Anyone) {
+            // DPS gets a try even for commands it doesn't know.
+            foreach(var row in CommandTable.Matches(text)) {
+                if(row.Call == Verb.Dps && wanted != Verb.Dps) continue;
+                if(row.Call != wanted || row.Argument != rest || row.Who != gate) wrong.Add($"{text} -> {row}");
+                return;
+            }
+            if(wanted != null) wrong.Add($"{text} -> nothing");
+        }
+        foreach(var call in Enum.GetValues<Verb>()) {
+            var text = CommandTable.Text(call)["/slappy ".Length..];
+            var gate = call switch {
+                Verb.Tuning or Verb.PoseRecord or Verb.Step => Gate.Tuning,
+                Verb.Loose or Verb.CumActors or Verb.Dev or Verb.EmoteRecord or Verb.Timeline or Verb.Capture or Verb.Skeletons
+                    or Verb.FaceRecord or Verb.FaceCapture or Verb.HandDemo or Verb.Count or Verb.PropTest => Gate.Dev,
+                _ => Gate.Anyone,
+            };
+            if(call == Verb.Dps) { Goes(text, call, text); continue; }
+            var required = call is Verb.Key or Verb.StatusName or Verb.Face or Verb.Sign or Verb.Emote or Verb.Toys;
+            var prefix = call is Verb.Gape or Verb.Penis or Verb.Squirt or Verb.Milk or Verb.Flood or Verb.PropTest or Verb.Throw;
+            var optional = call is Verb.Caffeine or Verb.Loose or Verb.Perf or Verb.PoseRecord or Verb.Step or Verb.Remote or Verb.Fight or Verb.Leash;
+            if(!required) Goes($"  {text.ToUpperInvariant()}  ", call, gate: gate);
+            if(required || optional || prefix) Goes(text + "  Value ", call, prefix ? "  Value" : "Value", gate);
+            else if(call is not (Verb.FaceRecord or Verb.FaceCapture or Verb.EmoteRecord or Verb.Status)) Goes(text + " Value", null);
+        }
+        Goes("face record now", Verb.Face, "record now");
+        Goes("face  capture", Verb.Face, "capture");
+        Goes("emote record now", Verb.Emote, "record now");
+        Goes("pose recording", Verb.Sign, "recording");
+        Goes("pose record now", Verb.PoseRecord, "now", Gate.Tuning);
+        Goes("penis50%", Verb.Penis, "50%");
+        Goes("lactateloop", Verb.Milk, "loop");
+        Goes("prop test5", Verb.PropTest, "5", Gate.Dev);
+        Goes("face", Verb.Faces);
+        Goes("top mouth", Verb.Dps, "top mouth");
+        Goes("bot mouth", Verb.Dps, "bot mouth");
+        Goes("soft log", Verb.Dps, "soft log");
+        Goes("aim cum", Verb.Aim);
+        Goes("test push out", Verb.PushOut);
+        Goes("test fill", Verb.Belly);
+        Goes("redress target", Verb.DressTarget);
+        Goes("let go all", Verb.Stop);
+        Goes("handhold", Verb.Hold);
+        Goes("animationsync", Verb.Sync);
+        Goes("st", null);
+        Goes("sign", null);
+        Goes("step\tvalue", null);
+        Goes("devkey", null);
+        Goes("not a command", null);
+        Check("the command shown reaches its row, with the right argument and key", wrong.Count == 0, string.Join(", ", wrong));
+        Check("toys can pass on to DPS, and DPS to fight", CommandTable.Matches("toys other").Select(r => r.Call).SequenceEqual([Verb.Toys, Verb.Dps])
+            && CommandTable.Matches("fight leave").Select(r => r.Call).SequenceEqual([Verb.Dps, Verb.Fight]));
     }
 
     /// <summary>What's called ours has to be: nothing that's somebody's name, code, path or an error's text by how it's written.</summary>

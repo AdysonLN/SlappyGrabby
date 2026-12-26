@@ -744,6 +744,7 @@
   CageWindow
   CharacterListWindow
   CharacterStatus
+  CommandTable
   CommandWords
   CrowdList
   DangleWindow

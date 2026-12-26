@@ -96,12 +96,7 @@ internal static class SupportSettings {
 
 /// <summary>What's told of a command: its first word, if it's one of ours. What follows may be a name, or the dev key.</summary>
 internal static class CommandWords {
-    internal static readonly HashSet<string> All = new("""
-        aim animationsync animsync balloon bar bot caffeine capture carries carry clean climax config cpose cum cumactors dangle debug dev devkey dps dress drop emote
-        face faces fight flood fluids gpose grab grabtits group hand handhold hard hold hug intro introduction kiss lactate leash leashes let letgo letgoall mark
-        milk move off on penis perf phone photo pose prop props redress remote settings sign signs skeletons soft squirt status step stop sync tail test timeline
-        throw toggle top toys tuning unleash yank
-        """.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries), StringComparer.OrdinalIgnoreCase);
+    private static readonly HashSet<string> All = new(CommandTable.FirstWords(), StringComparer.OrdinalIgnoreCase);
 
     /// <summary>A name as it's looked for: its letters and digits.</summary>
     internal static string NameKey(string name) {

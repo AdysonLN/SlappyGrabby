@@ -10,6 +10,7 @@ using Dalamud.Interface.Textures.TextureWraps;
 using static GrabbySlappy.Look;
 using static GrabbySlappy.Plugin.MainTiles;
 using static GrabbySlappy.PluginInfo;
+using Verb = GrabbySlappy.CommandTable.Verb;
 
 namespace GrabbySlappy;
 
@@ -354,7 +355,10 @@ public sealed partial class Plugin {
                 var rowsEnd = ImGui.GetCursorPosY();
                 var height = MathF.Max(rowsEnd - cardStartY - style.ItemSpacing.Y, 30 * Scale);
                 ImGui.SetCursorPos(new Vector2(CardInsetLeft + layout - CardInset * 2 - stopWidth, cardStartY));
-                if(StopButton(new Vector2(stopWidth, height), anything)) StopAll();
+                if(StopButton(new Vector2(stopWidth, height), anything)) {
+                    StopAll("settings button");
+                    Say("[Slappy & Grabby] stopped everything.");
+                }
                 if(ImGui.IsItemHovered()) PluginTip.Show("Stop all", "End current interactions, including DPS, leashes and fights. /slappy stop", ("Stop all", "LMB"));
                 ImGui.SetCursorPosY(MathF.Max(rowsEnd, cardStartY + height + style.ItemSpacing.Y));
                 EndCard(layout);
@@ -430,8 +434,8 @@ public sealed partial class Plugin {
 
         /// <summary>STOP ALL: everything lets go - DPS, the phone, dangling limbs (the penis's too - the dynamic penis has
         /// it now), a fight too.</summary>
-        private void StopAll() {
-            plugin.LetGoOfEverything("settings button");
+        internal void StopAll(string why) {
+            plugin.LetGoOfEverything(why);
             if(plugin.phoneUp) plugin.PutPhoneAway();
             plugin.PutPropsAway();
             // (your sign and your face too - unless they're set to be kept)
@@ -444,7 +448,6 @@ public sealed partial class Plugin {
             // (the limbs stop hanging loose - all of them)
             if((plugin.config.DangleParts & LooseAll) != 0 && !plugin.config.PermaDangle) { plugin.config.DangleParts = 0; plugin.Save(); }
             if(plugin.fightOn) plugin.FightCommand("leave");
-            Say("[Slappy & Grabby] stopped everything.");
         }
 
         // ---------------------------------------------------------------- the rows: small buttons
@@ -798,18 +801,21 @@ public sealed partial class Plugin {
 
         private static int TileKey(string id) => id switch { "hold" => 5, "carry" => 13, "tail" => 23, "kiss" => 15, "hug" => 16, "leash" => 14, _ => 0 };
         private static string TileCommand(string id) => id switch {
-            "hold" => "/slappy hold", "carry" => "/slappy carry", "tail" => "/slappy tail", "kiss" => "/slappy kiss target", "hug" => "/slappy hug",
-            "leash" => "/slappy leash", "fight" => "/slappy fight", "phone" => "/slappy phone", "dangle" => "/slappy dangle", "balloon" => "/slappy balloon", "face" => "/slappy faces", "signs" => "/slappy signs", "props" => "/slappy props", "status" => "/slappy status", "plappy" => "/plappy", _ => string.Empty,
+            "hold" => CommandTable.Text(Verb.Hold), "carry" => CommandTable.Text(Verb.Carry), "tail" => CommandTable.Text(Verb.Tail),
+            "kiss" => CommandTable.Text(Verb.KissTarget), "hug" => CommandTable.Text(Verb.Hug), "leash" => CommandTable.Text(Verb.Leash),
+            "fight" => CommandTable.Text(Verb.Fight), "phone" => CommandTable.Text(Verb.Phone), "dangle" => CommandTable.Text(Verb.Dangle),
+            "balloon" => CommandTable.Text(Verb.Balloon), "face" => CommandTable.Text(Verb.Faces), "signs" => CommandTable.Text(Verb.Signs),
+            "props" => CommandTable.Text(Verb.Props), "status" => CommandTable.Text(Verb.Status), "plappy" => "/plappy", _ => string.Empty,
         };
         private static string DpsCommandText(int which, bool bottom) =>
-            $"/slappy {(bottom ? "bot" : "top")} {(which switch { 0 => "pussy", 1 => "butthole", 2 => "mouth", DpsLeftHand => "lhand", DpsTits => "tits", _ => "rhand" })}";
+            CommandTable.DpsText(bottom, which switch { 0 => "pussy", 1 => "butthole", 2 => "mouth", DpsLeftHand => "lhand", DpsTits => "tits", _ => "rhand" });
 
         /// <summary>(The climax heart) its popup, opened by a right-click: the heart's, Cum's or Aimed cum's keybind and command.</summary>
         internal void HeartBindPopup(string popup, int which) {
             if(!PluginTip.BeginPopup(popup)) return;
             plugin.heartBindDrawnFrame = ImGui.GetFrameCount();
             var config = plugin.config;
-            var (name, command) = which switch { 20 => ("Cum", "/slappy cum"), 21 => ("Aimed cum", "/slappy cum aim"), _ => ("Climax", "/slappy dps climax") };
+            var (name, command) = which switch { 20 => ("Cum", CommandTable.Text(Verb.Cum)), 21 => ("Aimed cum", CommandTable.Text(Verb.Aim)), _ => ("Climax", CommandTable.Text(Verb.Climax)) };
             ImGui.TextColored(Soft, name);
             ImGui.Separator();
             if(plugin.CapturingKey != 0 || plugin.CaptureMouseGuard > 0) UpdateKeyCapture(config);
