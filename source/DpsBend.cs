@@ -5,6 +5,7 @@ using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
+using FFXIVClientStructs.Havok.Common.Base.Math.Vector;
 
 namespace GrabbySlappy;
 
@@ -112,71 +113,139 @@ internal sealed class DpsBender(Scene scene, HoleSpots spots, DpsRecording recor
         others.Carried(body.Actor) && body.Last.TryGetValue(index, out var carried) && carried.Valid && Same(current, carried.Result) ? current :
         BodyFor(body.Actor).KissPosedFrame == renderFrame && body.Last.TryGetValue(index, out var noted) && noted.Valid && Same(current, noted.Result) ? current : Skeletons.StartOf(body, index, current);
 
+    /// <summary>The shaft that's being bent: its joints, base to tip, in its body's own space. One at a time, so the same one for all.</summary>
+    private sealed class Shaft {
+        public nint From;
+        public Body Body = null!;
+        public int[] Chain = [];
+        public float Size, Tip, Length;                    // (how big its body is; its skin past the last joint; all of it - in the body's own measure)
+        public ShaftAfter.Change? After;                   // (what comes after us, as gone by)
+        public bool AfterOff;                              // (...known, but not gone by)
+        public readonly Dictionary<int, hkQsTransformf> Starts = new();   // (every bone that hangs on it, as it was before the bend)
+        public Vector3[] StartAt = [], DrawnAt = [], BentAt = [], LeftAt = [];   // (as it was, as that would be drawn, bent as it's to be drawn, as written for that)
+        public Quaternion[] StartTurn = [], DrawnTurn = [], BentTurn = [], LeftTurn = [];
+        public float[] Along = [], Shrunk = [], Kept = [];   // (how far along each joint is; how much of its skin's size, of its stretch, is left)
+        public Vector3[] Across = [];                      // (in a mouth: thinner across, by its axes)
+        public bool Thinned;
+        public int Count => Chain.Length;
+
+        public void Is(nint from, Body body, int[] chain, float size) {
+            (From, Body, Chain, Size) = (from, body, chain, size);
+            Starts.Clear();
+            Thinned = false;
+            var count = chain.Length;
+            if(StartAt.Length != count) {
+                (StartAt, DrawnAt, BentAt, LeftAt, Across) = (new Vector3[count], new Vector3[count], new Vector3[count], new Vector3[count], new Vector3[count]);
+                (StartTurn, DrawnTurn, BentTurn, LeftTurn) = (new Quaternion[count], new Quaternion[count], new Quaternion[count], new Quaternion[count]);
+                (Along, Shrunk, Kept) = (new float[count], new float[count], new float[count]);
+            }
+            Array.Fill(Shrunk, 1f);
+            Array.Fill(Kept, 1f);
+        }
+
+        /// <summary>The end of the stretch that begins at a joint: the next one, or the tip.</summary>
+        public float End(int joint) => joint < Count - 1 ? Along[joint + 1] : Along[joint] + Tip;
+    }
+    private readonly Shaft shaft = new();
+
     private unsafe void Bend(nint from, nint on, int which, DpsHole hole) {
         var pose = Pose(from, out _);
         if(pose == null || pose->ModelInSync == 0 || !Root(from, out var rootAt, out var rootTurn, out var rootScale)) return;
         // (far from the camera: left as the game has it - like the jiggle and dangling)
         if(CameraPosition(out var camera) && Vector3.Distance(camera, rootAt) >= others.LooseWithin) return;
         if(!DpsChain(from, out var chain, out var whichChain) || !spots.World(on, which, hole, out var holeAt, out _, out var holeMid, out var holeInside)) return;
-        var body = HandBody(from);
-        // from what the game (and the bounce) left - not from last frame's bend
-        using var lent1 = Spare.Map(out Dictionary<int, hkQsTransformf> starts);
+        var size = MathF.Max(rootScale.Y, 0.01f);
+        shaft.Is(from, HandBody(from), chain, size);
+        if(!Begin(pose) || !Joints() || !Lengths(whichChain)) return;
+        KeepLength(from, shaft.Length * size);
+        // the spot in this body's own space
+        var undo = Quaternion.Inverse(rootTurn);
+        using var lentLine = Spare.Array(4, out Vector3[] line);
+        line[0] = shaft.DrawnAt[0];
+        line[1] = Vector3.Transform(holeAt - rootAt, undo) / size;
+        line[2] = Vector3.Transform(holeMid - rootAt, undo) / size;
+        line[3] = Vector3.Transform(holeInside - rootAt, undo) / size;
+        var toEntry = line[1] - line[0];
+        var far = toEntry.Length();
+        if(!float.IsFinite(far) || far < 1e-4f) return;
+        // (out of reach: not bent at all; coming closer: it points at the spot more and more; in reach: all the way)
+        var reach = Math.Clamp((2.2f * shaft.Length - far) / (0.95f * shaft.Length), 0f, 1f);
+        var weight = SmoothStep(reach) * SmoothStep(Ease(from, reach > 0));
+        others.Demo(from, on, which, far * size, shaft.Length * size, weight, holeAt);
+        if(which != DpsTits) notes.Jiggle(from, on, which, far * size, shaft.Length * size, weight, Vector3.Transform(toEntry, rootTurn), holeAt, (Vector3.Distance(line[1], line[2]) + Vector3.Distance(line[2], line[3])) * size);
+        var thin = InIt(pose, on, which, far, weight);
+        LogStart(on, which, line, weight, reach, far);
+        if(weight <= 0.001f) { after.LeftAs(from, pose, chain); return; }
+        ByAddress.MakeRoom(lastBent, 64, from);
+        lastBent[from] = renderFrame;
+        // the line it follows: straight to the spot, then on along the way in - as deep as it goes: the point between the spot and the inside
+        // point. (A knot: held at the opening a moment - the shaft before it squeezed up - then it pops in)
+        var way = new ShaftRoute(line, shaft.Length * 0.22f, far, far + Vector3.Distance(line[2], line[1]), weight, others.Knot(from, on, far, size, weight));
+        Follow(way);
+        if(thin < 0.999f && shaft.Count > 1) Thin(way, thin);
+        // as to be written: what comes after us taken back off
+        ShaftAfter.Undrawn(shaft.After, shaft.BentAt, shaft.BentTurn, shaft.LeftAt, shaft.LeftTurn);
+        if(Finite(shaft.LeftAt, shaft.LeftTurn)) {
+            Write(pose);
+            LogEnd(on, way);
+        }
+        after.LeftAs(from, pose, chain);
+    }
+
+    private static bool Finite(Vector3[] at, Quaternion[] turn) {
+        for(var i = 0; i < at.Length; i++) if(!float.IsFinite(at[i].X + at[i].Y + at[i].Z) || !float.IsFinite(turn[i].W)) return false;
+        return true;
+    }
+
+    /// <summary>From what the game (and the bounce) left - not from last frame's bend.</summary>
+    private unsafe bool Begin(hkaPose* pose) {
         // (moved already this frame with the body - a crouch, a kiss's legs: from there, as it is now. What that noted
         // as "before" is before the crouch - started from that, the shaft stayed where the body isn't any more)
-        foreach(var index in Subtree(body, pose, chain[0])) {
+        foreach(var index in Subtree(shaft.Body, pose, shaft.Chain[0])) {
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
-            if(bone == null) return;
-            var start = StartOf(body, index, *bone);
+            if(bone == null) return false;
+            var start = StartOf(shaft.Body, index, *bone);
             *bone = start;
-            starts[index] = start;
+            shaft.Starts[index] = start;
         }
-        var log = recording.Of(from, on);
-        // the spot in this body's own space
-        var size = MathF.Max(rootScale.Y, 0.01f);
-        var undo = Quaternion.Inverse(rootTurn);
-        var entry = Vector3.Transform(holeAt - rootAt, undo) / size;
-        var between = Vector3.Transform(holeMid - rootAt, undo) / size;
-        var deepest = Vector3.Transform(holeInside - rootAt, undo) / size;
-        // the shaft: each joint's place along it
-        var count = chain.Length;
+        return true;
+    }
+
+    /// <summary>Its joints as they are, and as they'd be drawn so.</summary>
+    private bool Joints() {
         // What's done to the joints after us (Customize+ & co, where they come after) is known, joint by joint: so the
         // bend is worked out on the joints as they'll be drawn, and what's written is what gets drawn so
-        var model = after.Known(from, count);
-        // (only while it tells where the joints are drawn: one that's out by centimetres - a big Customize+ profile it hasn't
-        // got the measure of, or never will - isn't gone by; the bend's made on the joints as the game has them, steady)
-        var modelOff = false;
-        if(model != null)
-            for(var i = 0; i < count; i++) {
-                var wrong = i > 0 && model.Carried[i] ? model.ErrCarried[i] : model.ErrOwn[i];
-                if(wrong <= 0.03f && (model.Carried[i] || model.Shift[i].Length() <= 1f) && float.IsFinite(wrong)) continue;
-                model = null; modelOff = true;
-                break;
-            }
-        using var lentStartAt = Spare.Array(count, out Vector3[] startAt);
-        using var lentStartTurn = Spare.Array(count, out Quaternion[] startTurn);
-        for(var i = 0; i < count; i++) {
-            if(!starts.TryGetValue(chain[i], out var joint)) return;
-            startAt[i] = ToVector(joint.Translation);
-            startTurn[i] = TurnOf(joint);
+        var known = after.Known(shaft.From, shaft.Count);
+        shaft.After = known is { Told: true } ? known : null;
+        shaft.AfterOff = known != null && shaft.After == null;
+        for(var i = 0; i < shaft.Count; i++) {
+            if(!shaft.Starts.TryGetValue(shaft.Chain[i], out var joint)) return false;
+            shaft.StartAt[i] = ToVector(joint.Translation);
+            shaft.StartTurn[i] = TurnOf(joint);
         }
-        using var lentPlaces = Spare.Array(count, out Vector3[] places);
-        using var lentTurns = Spare.Array(count, out Quaternion[] turns);
-        ShaftAfter.Drawn(model, startAt, startTurn, places, turns);
-        for(var i = 0; i < count; i++) if(!float.IsFinite(places[i].X + places[i].Y + places[i].Z) || !float.IsFinite(turns[i].W)) return;
-        using var lentAlong = Spare.Array(count, out float[] along);
-        for(var i = 1; i < count; i++) along[i] = along[i - 1] + Vector3.Distance(places[i], places[i - 1]);
-        var tip = count > 1 ? along[count - 1] - along[count - 2] : 0.03f;
+        ShaftAfter.Drawn(shaft.After, shaft.StartAt, shaft.StartTurn, shaft.DrawnAt, shaft.DrawnTurn);
+        return Finite(shaft.DrawnAt, shaft.DrawnTurn);
+    }
+
+    /// <summary>Each joint's place along it, and how long it is.</summary>
+    private bool Lengths(int whichChain) {
+        var along = shaft.Along;
+        var last = shaft.Count - 1;
+        for(var i = 1; i <= last; i++) along[i] = along[i - 1] + Vector3.Distance(shaft.DrawnAt[i], shaft.DrawnAt[i - 1]);
+        var tip = last > 0 ? along[last] - along[last - 1] : 0.03f;
         // (the skin goes on past the last joint - the glans: as far as this body's own model does, where that's known)
         // (measured: as that has it - MeasuredSpots.cs)
-        var skinPast = others.TipPast(from, whichChain) ?? TipPast(from, whichChain);
-        if(skinPast > 0) tip = MathF.Max(tip, skinPast * along[count - 1]);
-        var length = along[count - 1] + tip;
-        if(length < 0.01f || !float.IsFinite(length)) return;
-        // (how long it is, m - for the head bobbing on it: Oral.cs)
+        var skinPast = others.TipPast(shaft.From, whichChain) ?? TipPast(shaft.From, whichChain);
+        if(skinPast > 0) tip = MathF.Max(tip, skinPast * along[last]);
+        (shaft.Tip, shaft.Length) = (tip, along[last] + tip);
+        return shaft.Length >= 0.01f && float.IsFinite(shaft.Length);
+    }
+
+    /// <summary>How long it is, m - for the head bobbing on it: Oral.cs.</summary>
+    private void KeepLength(nint from, float metres) {
         ByAddress.MakeRoom(metresNow, 64, from);
         ByAddress.MakeRoom(metresRaw, 64, from);
         ByAddress.MakeRoom(metresAt, 64, from);
-        var metres = length * size;
         metresRaw[from] = metres;
         // (eased: the measure moves about from frame to frame - with how deep it is, the shaft's own bounce, Customize+ -
         // and a head bobbing on it (Oral.cs) went back and forth with it each frame. Never jumped to: only a shaft not
@@ -185,175 +254,134 @@ internal sealed class DpsBender(Scene scene, HoleSpots spots, DpsRecording recor
         metresNow[from] = recent && metresNow.TryGetValue(from, out var easedWas) && easedWas > 0.01f && float.IsFinite(easedWas)
             ? easedWas + (metres - easedWas) * MathF.Min(1f, Math.Clamp(lastDt, 0f, 0.1f) / MetresEase) : metres;
         metresAt[from] = renderFrame;
-        var baseAt = places[0];
-        var toEntry = entry - baseAt;
-        var far = toEntry.Length();
-        if(!float.IsFinite(far) || far < 1e-4f) return;
-        // (out of reach: not bent at all; coming closer: it points at the spot more and more; in reach: all the way)
-        var reach = Math.Clamp((2.2f * length - far) / (0.95f * length), 0f, 1f);
+    }
+
+    /// <summary>How far it's come round to the spot by now, 0 to 1: it eases there while it's in reach, and back.</summary>
+    private float Ease(nint from, bool inReach) {
         weights.TryGetValue(from, out var eased);
-        eased = Math.Clamp(eased + (reach > 0 ? 1 : -1) * Math.Clamp(lastDt, 0f, 0.1f) / 0.35f, 0f, 1f);
-        weights[from] = eased;
-        var weight = SmoothStep(reach) * SmoothStep(eased);
-        others.Demo(from, on, which, far * size, length * size, weight, holeAt);
-        if(which != DpsTits) notes.Jiggle(from, on, which, far * size, length * size, weight, Vector3.Transform(toEntry, rootTurn), holeAt, (Vector3.Distance(entry, between) + Vector3.Distance(between, deepest)) * size);
-        var thin = 1f;   // (the mouth: how thick it's kept in it, across, against as it is)
-        {
-            // (the mouth: the face goes with it - MouthFace.cs; the others: they open round it - HoleOpen.cs. How thick
-            // it is: the shaft's middle as scaled, across)
-            // (against the body's own hips, as HoleOpen sizes a body: a body's size (Root's scale) isn't in its bones'
-            // scales - against that, a scaled-up one read thinner than it is)
-            var mid = chain[chain.Length / 2];
-            var girth = 1f;
-            if(mid >= 0 && mid < pose->ModelPose.Length) {
-                var sc = pose->ModelPose[mid].Scale;
-                var hips = BoneIndex(body, pose, "j_kosi");
-                var against = 1f;
-                if(hips >= 0 && hips < pose->ModelPose.Length) {
-                    var hs = pose->ModelPose[hips].Scale;
-                    var mean = (MathF.Abs(hs.X) + MathF.Abs(hs.Y) + MathF.Abs(hs.Z)) / 3f;
-                    if(mean > 0.05f && float.IsFinite(mean)) against = mean;
-                }
-                girth = Math.Clamp((MathF.Abs(sc.X) + MathF.Abs(sc.Y) + MathF.Abs(sc.Z) - MathF.Max(MathF.Abs(sc.X), MathF.Max(MathF.Abs(sc.Y), MathF.Abs(sc.Z)))) / 2f / against, 0.3f, 4f);
-            }
-            // (how thick it really is there - as its model was measured, as its bones scale it, as big as its body is - m,
-            // half across; 0: not measured yet)
-            var radius = 0f;
-            if(MeasuredRadius(from) is var measured and > 0f && mid >= 0 && mid < pose->ModelPose.Length) {
-                var ms = pose->ModelPose[mid].Scale;
-                var crossNow = (MathF.Abs(ms.X) + MathF.Abs(ms.Y) + MathF.Abs(ms.Z) - MathF.Max(MathF.Abs(ms.X), MathF.Max(MathF.Abs(ms.Y), MathF.Abs(ms.Z)))) / 2f;
-                // (...and as much thicker as what comes after us (Customize+) draws it - not seen in the bones here)
-                crossNow *= after.Across(from);
-                radius = measured * crossNow * size;
-            }
-            if(which == 2) {
-                // (the mouth: it goes in thin enough to fit the mouth it's in - its real thickness against how much room
-                // that face has inside (OpenMouths); not measured yet: a usual one a fifth thinner, a thick one up to two
-                // fifths. Eased: the bones' scale bounces. The mouth opens no wider round it than that)
-                var mouthRoom = radius > 0.002f && float.IsFinite(radius) ? others.MouthRoom(on) : 0f;
-                var want = mouthRoom > 0f ? Math.Clamp(mouthRoom / radius, MouthThinLeast, 1f) : MouthThinUsual - MouthThinThick * Math.Clamp(girth - 1f, 0f, 1f);
-                thin = mouthThin.TryGetValue(from, out var thinWas) && float.IsFinite(thinWas) ? thinWas + (want - thinWas) * 0.2f : want;
-                ByAddress.MakeRoom(mouthThin, 64, from);
-                mouthThin[from] = thin;
-                log?.Append("  mouth: shaft ").Append(LogN(radius * 200f)).Append(" cm across, room ").Append(LogN(mouthRoom * 200f)).Append(" cm, thin ").Append(LogN(thin)).Append('\n');
-                notes.Mouth(on, (length - far) * size, weight, girth * thin);
-            } else {
-                notes.Hole(on, which, (length - far) * size, weight, girth);
-                // (the opening's made to fit how thick it really is - HoleFit.cs)
-                if(radius > 0f && weight > 0.5f && length - far > 0f) others.Fit(on, which, radius);
-            }
+        return weights[from] = Math.Clamp(eased + (inReach ? 1 : -1) * Math.Clamp(lastDt, 0f, 0.1f) / 0.35f, 0f, 1f);
+    }
+
+    /// <summary>What it's in is told: the mouth - the face goes with it (MouthFace.cs) - or the opening round it (HoleOpen.cs). Given back: how
+    /// thick it's kept in a mouth, across, against as it is.</summary>
+    private unsafe float InIt(hkaPose* pose, nint on, int which, float far, float weight) {
+        // (how thick it is: the shaft's middle as scaled, across)
+        var mid = shaft.Chain[shaft.Count / 2];
+        var seen = mid >= 0 && mid < pose->ModelPose.Length;
+        var across = seen ? AcrossOf(pose->ModelPose[mid].Scale) : 0f;
+        var girth = seen ? Math.Clamp(across / HipsSize(pose), 0.3f, 4f) : 1f;
+        // (how thick it really is there - as its model was measured, as its bones scale it, as big as its body is - m,
+        // half across; 0: not measured yet. ...and as much thicker as what comes after us (Customize+) draws it - not seen in the bones here)
+        var radius = seen && MeasuredRadius(shaft.From) is var measured and > 0f ? measured * (across * after.Across(shaft.From)) * shaft.Size : 0f;
+        var inside = shaft.Length - far;
+        if(which == 2) {
+            var thin = ThinIn(on, radius, girth);
+            notes.Mouth(on, inside * shaft.Size, weight, girth * thin);
+            return thin;
         }
-        using var lentKept = Spare.Array(count, out float[] keptAll);
-        Array.Fill(keptAll, 1f);
-        if(log != null) {
-            log.Append("R f=").Append(renderFrame).Append(" dt=").Append(LogN(lastDt)).Append(" spot=").Append(which).Append(" joints=").Append(count)
-                .Append(" w=").Append(LogN(weight)).Append(" reach=").Append(LogN(reach)).Append(" far=").Append(LogN(far)).Append(" len=").Append(LogN(length)).Append(" tip=").Append(LogN(tip))
-                .Append(" size=").Append(LogN(size)).Append(" base=").Append(LogV(baseAt)).Append(" start=").Append(LogV(entry)).Append(" mid=").Append(LogV(between)).Append(" end=").Append(LogV(deepest)).Append('\n');
-            if(model == null) log.Append(modelOff ? "  after: not gone by (out by too much)\n" : "  after: none\n");
-            else for(var i = 0; i < count; i++)
-                log.Append("  after j").Append(i).Append(model.Carried[i] ? " carried" : " own").Append(" shift=").Append(LogV(model.Shift[i])).Append(" turn=").Append(LogQ(model.Turn[i]))
-                    .Append(" grow=").Append(LogN(model.Grow[i])).Append(" lean=").Append(LogQ(model.Lean[i])).Append(" cturn=").Append(LogQ(model.CarriedTurn[i]))
-                    .Append(" errOwn=").Append(LogN(model.ErrOwn[i] * 1000)).Append(" errCarried=").Append(LogN(model.ErrCarried[i] * 1000)).Append('\n');
-        }
-        if(weight <= 0.001f) { after.LeftAs(from, pose, chain); return; }
-        ByAddress.MakeRoom(lastBent, 64, from);
-        lastBent[from] = renderFrame;
-        // the line it follows: straight to the spot, then on along the way in
-        using var lentLine = Spare.Array(4, out Vector3[] line);
-        (line[0], line[1], line[2], line[3]) = (baseAt, entry, between, deepest);
-        Vector3 Path(float s) => DpsPath(line, length * 0.22f, s);
-        // as deep as it goes: the point between the spot and the inside point. What's past it is pushed into itself -
-        // only that part: the joints past the point bunched up at it and shrunk away (the tip with them), the rest of
-        // the shaft left as it is
-        var room = far + Vector3.Distance(between, entry);
-        float Pushed(float s) => s <= room ? s : s + (room + (s - room) * DpsPastStop - s) * weight;
-        // (a knot: held at the opening a moment - the shaft before it squeezed up - then it pops in)
-        var (knotAt, knotHold, knotCreep) = others.Knot(from, on, far, size, weight);
-        float Knot(float s) {
-            if(knotHold <= 0f || knotAt <= 1e-4f) return s;
-            var held = far + knotCreep;
-            var mapped = s <= knotAt ? s * held / knotAt : s - knotAt + held;
-            return s + (mapped - s) * knotHold;
-        }
-        float Placed(float s) => Pushed(Knot(s));
-        using var lentBentAt = Spare.Array(count, out Vector3[] bentAt);
-        using var lentBentTurn = Spare.Array(count, out Quaternion[] bentTurn);
-        places.CopyTo(bentAt, 0);
-        turns.CopyTo(bentTurn, 0);
-        using var lentShrunk = Spare.Array(count, out float[] shrunk);
-        Array.Fill(shrunk, 1f);
-        for(var i = 0; i < count; i++) {
-            var at = bentAt[i];
-            Vector3 now, want;
-            if(i < count - 1) {
-                now = bentAt[i + 1] - at;
-                want = Path(Placed(along[i + 1])) - at;
-            } else {
-                // (the last joint: on the way the one before it points, toward where the tip belongs)
-                now = at - bentAt[i - 1];
-                want = Path(Placed(along[i] + tip)) - at;
-            }
+        notes.Hole(on, which, inside * shaft.Size, weight, girth);
+        // (the opening's made to fit how thick it really is - HoleFit.cs)
+        if(radius > 0f && weight > 0.5f && inside > 0f) others.Fit(on, which, radius);
+        return 1f;
+    }
+
+    /// <summary>The size of the two axes that aren't the longest.</summary>
+    private static float AcrossOf(in hkVector4f scale) {
+        float x = MathF.Abs(scale.X), y = MathF.Abs(scale.Y), z = MathF.Abs(scale.Z);
+        return (x + y + z - MathF.Max(x, MathF.Max(y, z))) / 2f;
+    }
+
+    /// <summary>Against the body's own hips, as HoleOpen sizes a body: a body's size (Root's scale) isn't in its bones' scales - against that, a
+    /// scaled-up one read thinner than it is.</summary>
+    private unsafe float HipsSize(hkaPose* pose) {
+        var hips = BoneIndex(shaft.Body, pose, "j_kosi");
+        if(hips < 0 || hips >= pose->ModelPose.Length) return 1f;
+        var scale = pose->ModelPose[hips].Scale;
+        var mean = (MathF.Abs(scale.X) + MathF.Abs(scale.Y) + MathF.Abs(scale.Z)) / 3f;
+        return mean > 0.05f && float.IsFinite(mean) ? mean : 1f;
+    }
+
+    /// <summary>The mouth: it goes in thin enough to fit the mouth it's in - its real thickness against how much room that face has inside
+    /// (MouthRoom); not measured yet: a usual one a fifth thinner, a thick one up to two fifths. Eased: the bones' scale bounces. The mouth opens
+    /// no wider round it than that.</summary>
+    private float ThinIn(nint mouth, float radius, float girth) {
+        var room = radius > 0.002f && float.IsFinite(radius) ? others.MouthRoom(mouth) : 0f;
+        var want = room > 0f ? Math.Clamp(room / radius, MouthThinLeast, 1f) : MouthThinUsual - MouthThinThick * Math.Clamp(girth - 1f, 0f, 1f);
+        var thin = mouthThin.TryGetValue(shaft.From, out var thinWas) && float.IsFinite(thinWas) ? thinWas + (want - thinWas) * 0.2f : want;
+        ByAddress.MakeRoom(mouthThin, 64, shaft.From);
+        mouthThin[shaft.From] = thin;
+        recording.Of(shaft.From, mouth)?.Append("  mouth: shaft ").Append(LogN(radius * 200f)).Append(" cm across, room ").Append(LogN(room * 200f)).Append(" cm, thin ").Append(LogN(thin)).Append('\n');
+        return thin;
+    }
+
+    /// <summary>Bent along it, joint by joint from its base.</summary>
+    private void Follow(in ShaftRoute way) {
+        var (at, turn, along, last) = (shaft.BentAt, shaft.BentTurn, shaft.Along, shaft.Count - 1);
+        shaft.DrawnAt.CopyTo(at, 0);
+        shaft.DrawnTurn.CopyTo(turn, 0);
+        for(var i = 0; i <= last; i++) {
+            var here = at[i];
+            var end = shaft.End(i);
+            // (the last joint: on the way the one before it points, toward where the tip belongs)
+            var now = i < last ? at[i + 1] - here : here - at[i - 1];
+            var want = way.At(end) - here;
             if(now.LengthSquared() < 1e-10f || want.LengthSquared() < 1e-10f) continue;
             // (this joint and all past it, round it)
-            var round = Quaternion.Slerp(Quaternion.Identity, FromTo(now, want), weight);
-            for(var k = i; k < count; k++) {
-                bentAt[k] = at + Vector3.Transform(bentAt[k] - at, round);
-                bentTurn[k] = Quaternion.Normalize(round * bentTurn[k]);
+            var round = Quaternion.Slerp(Quaternion.Identity, FromTo(now, want), way.Weight);
+            for(var k = i; k <= last; k++) {
+                at[k] = here + Vector3.Transform(at[k] - here, round);
+                turn[k] = Quaternion.Normalize(round * turn[k]);
             }
             // (pushed in: the next joint slid back along this one, as much as its stretch of the shaft is past the point -
             // and this joint's own skin shrunk by as much)
-            var end = i < count - 1 ? along[i + 1] : along[i] + tip;
             var span = end - along[i];
             if(span < 1e-5f) continue;
-            var spanNow = Placed(end) - Placed(along[i]);
+            var spanNow = way.Placed(end) - way.Placed(along[i]);
             if(MathF.Abs(spanNow - span) < 1e-6f) continue;
-            var kept = Math.Clamp(spanNow / span, 0.02f, 1f);
-            keptAll[i] = kept;
-            if(i < count - 1) {
-                var by = (bentAt[i + 1] - at) * (kept - 1);
-                for(var k = i + 1; k < count; k++) bentAt[k] += by;
+            var kept = shaft.Kept[i] = Math.Clamp(spanNow / span, 0.02f, 1f);
+            if(i < last) {
+                var by = (at[i + 1] - here) * (kept - 1);
+                for(var k = i + 1; k <= last; k++) at[k] += by;
             }
             // (its skin: shrunk only by what's pushed into itself past the point - a knot's squeeze shortens, it doesn't thin)
-            var knotSpan = Knot(end) - Knot(along[i]);
-            if(end > room && knotSpan > 1e-6f) shrunk[i] = MathF.Max(Math.Clamp((Pushed(Knot(end)) - Pushed(Knot(along[i]))) / knotSpan, 0.02f, 1f), DpsSmallest);
+            var held = way.Held(end) - way.Held(along[i]);
+            if(end > way.Room && held > 1e-6f) shaft.Shrunk[i] = MathF.Max(Math.Clamp(spanNow / held, 0.02f, 1f), DpsSmallest);
         }
-        // (the mouth: each joint thinned across - not along - as far as its skin's in (the middle of its stretch of the
-        // shaft: the last's, of the glans): from a little before the lips, all of it just past them. Which way is along:
-        // toward the next joint, in this one's own axes. Never under what's shrunk all the way past the point)
-        using var lentAcross = Spare.Array(count, out Vector3[] thinned);
-        Vector3[]? across = null;
-        if(thin < 0.999f && count > 1) {
-            across = thinned;
-            for(var i = 0; i < count; i++) {
-                var inside = (Placed(0.5f * (along[i] + (i < count - 1 ? along[i + 1] : along[i] + tip))) - far) * size;
-                var by = 1f + (thin - 1f) * weight * SmoothStep(Math.Clamp((inside + MouthThinBefore) / (MouthThinBefore + MouthThinPast), 0f, 1f));
-                by = MathF.Max(by, MathF.Min(1f, DpsSmallest / MathF.Max(shrunk[i], 1e-3f)));
-                var to = Vector3.Abs(Vector3.Transform(i < count - 1 ? startAt[i + 1] - startAt[i] : startAt[i] - startAt[i - 1], Quaternion.Inverse(startTurn[i])));
-                across[i] = to.X >= to.Y && to.X >= to.Z ? new Vector3(1f, by, by) : to.Y >= to.Z ? new Vector3(by, 1f, by) : new Vector3(by, by, 1f);
-                if(!float.IsFinite(across[i].X + across[i].Y + across[i].Z)) across[i] = Vector3.One;
-            }
+    }
+
+    /// <summary>The mouth: each joint thinned across - not along - as far as its skin's in (the middle of its stretch of the shaft: the last's, of
+    /// the glans): from a little before the lips, all of it just past them. Which way is along: toward the next joint, in this one's own axes.
+    /// Never under what's shrunk all the way past the point.</summary>
+    private void Thin(in ShaftRoute way, float thin) {
+        shaft.Thinned = true;
+        var startAt = shaft.StartAt;
+        for(var i = 0; i < shaft.Count; i++) {
+            var inside = (way.Placed(0.5f * (shaft.Along[i] + shaft.End(i))) - way.Far) * shaft.Size;
+            var by = 1f + (thin - 1f) * way.Weight * SmoothStep(Math.Clamp((inside + MouthThinBefore) / (MouthThinBefore + MouthThinPast), 0f, 1f));
+            by = MathF.Max(by, MathF.Min(1f, DpsSmallest / MathF.Max(shaft.Shrunk[i], 1e-3f)));
+            var to = Vector3.Abs(Vector3.Transform(i < shaft.Count - 1 ? startAt[i + 1] - startAt[i] : startAt[i] - startAt[i - 1], Quaternion.Inverse(shaft.StartTurn[i])));
+            var across = to.X >= to.Y && to.X >= to.Z ? new Vector3(1f, by, by) : to.Y >= to.Z ? new Vector3(by, 1f, by) : new Vector3(by, by, 1f);
+            shaft.Across[i] = float.IsFinite(across.X + across.Y + across.Z) ? across : Vector3.One;
         }
-        // as to be written: what comes after us taken back off
-        using var lentLeftAt = Spare.Array(count, out Vector3[] leftAt);
-        using var lentLeftTurn = Spare.Array(count, out Quaternion[] leftTurn);
-        ShaftAfter.Undrawn(model, bentAt, bentTurn, leftAt, leftTurn);
-        for(var i = 0; i < count; i++)
-            if(!float.IsFinite(leftAt[i].X + leftAt[i].Y + leftAt[i].Z) || !float.IsFinite(leftTurn[i].W)) { after.LeftAs(from, pose, chain); return; }
-        // written: the joints so; whatever else hangs off one goes with it
-        using var lent2 = Spare.Map(out Dictionary<int, int> jointOf);
-        for(var i = 0; i < count; i++) jointOf[chain[i]] = i;
+    }
+
+    /// <summary>Written: the joints as they're to be left; whatever else hangs off one goes with it.</summary>
+    private unsafe void Write(hkaPose* pose) {
+        using var lent = Spare.Map(out Dictionary<int, int> jointOf);
+        for(var i = 0; i < shaft.Count; i++) jointOf[shaft.Chain[i]] = i;
         var parents = pose->Skeleton->ParentIndices;
-        foreach(var (index, start) in starts) {
+        foreach(var (index, start) in shaft.Starts) {
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null) continue;
             var result = start;
             Vector3 at;
             Quaternion turn;
             if(jointOf.TryGetValue(index, out var self)) {
-                at = leftAt[self];
-                turn = leftTurn[self];
-                result.Scale.X *= shrunk[self]; result.Scale.Y *= shrunk[self]; result.Scale.Z *= shrunk[self];
-                if(across != null) { result.Scale.X *= across[self].X; result.Scale.Y *= across[self].Y; result.Scale.Z *= across[self].Z; }
+                at = shaft.LeftAt[self];
+                turn = shaft.LeftTurn[self];
+                var shrunk = shaft.Shrunk[self];
+                result.Scale.X *= shrunk; result.Scale.Y *= shrunk; result.Scale.Z *= shrunk;
+                if(shaft.Thinned) { var across = shaft.Across[self]; result.Scale.X *= across.X; result.Scale.Y *= across.Y; result.Scale.Z *= across.Z; }
             } else {
                 var above = index;
                 var joint = -1;
@@ -363,23 +391,36 @@ internal sealed class DpsBender(Scene scene, HoleSpots spots, DpsRecording recor
                     joint = -1;
                 }
                 if(joint < 0) continue;
-                var carry = Quaternion.Normalize(leftTurn[joint] * Quaternion.Inverse(startTurn[joint]));
-                at = leftAt[joint] + Vector3.Transform(ToVector(start.Translation) - startAt[joint], carry);
+                var carry = Quaternion.Normalize(shaft.LeftTurn[joint] * Quaternion.Inverse(shaft.StartTurn[joint]));
+                at = shaft.LeftAt[joint] + Vector3.Transform(ToVector(start.Translation) - shaft.StartAt[joint], carry);
                 turn = Quaternion.Normalize(carry * TurnOf(start));
             }
             result.Translation.X = at.X; result.Translation.Y = at.Y; result.Translation.Z = at.Z;
             result.Rotation.X = turn.X; result.Rotation.Y = turn.Y; result.Rotation.Z = turn.Z; result.Rotation.W = turn.W;
             *bone = result;
-            body.Last[index] = new Written { Valid = true, Base = start, Result = result };
+            shaft.Body.Last[index] = new Written { Valid = true, Base = start, Result = result };
         }
-        if(log != null) {
-            log.Append("  room=").Append(LogN(room)).Append('\n');
-            for(var i = 0; i < count; i++)
-                log.Append("  j").Append(i).Append(" along=").Append(LogN(along[i])).Append(" pushed=").Append(LogN(Pushed(along[i]))).Append(" kept=").Append(LogN(keptAll[i]))
-                    .Append(" game=").Append(LogV(startAt[i])).Append(LogQ(startTurn[i])).Append(" was=").Append(LogV(places[i])).Append(" bent=").Append(LogV(bentAt[i])).Append(LogQ(bentTurn[i]))
-                    .Append(" left=").Append(LogV(leftAt[i])).Append(LogQ(leftTurn[i])).Append(" shrunk=").Append(LogN(shrunk[i])).Append('\n');
-        }
-        after.LeftAs(from, pose, chain);
+    }
+
+    private void LogStart(nint on, int which, Vector3[] line, float weight, float reach, float far) {
+        if(recording.Of(shaft.From, on) is not { } log) return;
+        log.Append("R f=").Append(renderFrame).Append(" dt=").Append(LogN(lastDt)).Append(" spot=").Append(which).Append(" joints=").Append(shaft.Count)
+            .Append(" w=").Append(LogN(weight)).Append(" reach=").Append(LogN(reach)).Append(" far=").Append(LogN(far)).Append(" len=").Append(LogN(shaft.Length)).Append(" tip=").Append(LogN(shaft.Tip))
+            .Append(" size=").Append(LogN(shaft.Size)).Append(" base=").Append(LogV(line[0])).Append(" start=").Append(LogV(line[1])).Append(" mid=").Append(LogV(line[2])).Append(" end=").Append(LogV(line[3])).Append('\n');
+        if(shaft.After is not { } model) log.Append(shaft.AfterOff ? "  after: not gone by (out by too much)\n" : "  after: none\n");
+        else for(var i = 0; i < shaft.Count; i++)
+            log.Append("  after j").Append(i).Append(model.Carried[i] ? " carried" : " own").Append(" shift=").Append(LogV(model.Shift[i])).Append(" turn=").Append(LogQ(model.Turn[i]))
+                .Append(" grow=").Append(LogN(model.Grow[i])).Append(" lean=").Append(LogQ(model.Lean[i])).Append(" cturn=").Append(LogQ(model.CarriedTurn[i]))
+                .Append(" errOwn=").Append(LogN(model.ErrOwn[i] * 1000)).Append(" errCarried=").Append(LogN(model.ErrCarried[i] * 1000)).Append('\n');
+    }
+
+    private void LogEnd(nint on, in ShaftRoute way) {
+        if(recording.Of(shaft.From, on) is not { } log) return;
+        log.Append("  room=").Append(LogN(way.Room)).Append('\n');
+        for(var i = 0; i < shaft.Count; i++)
+            log.Append("  j").Append(i).Append(" along=").Append(LogN(shaft.Along[i])).Append(" pushed=").Append(LogN(way.Pushed(shaft.Along[i]))).Append(" kept=").Append(LogN(shaft.Kept[i]))
+                .Append(" game=").Append(LogV(shaft.StartAt[i])).Append(LogQ(shaft.StartTurn[i])).Append(" was=").Append(LogV(shaft.DrawnAt[i])).Append(" bent=").Append(LogV(shaft.BentAt[i])).Append(LogQ(shaft.BentTurn[i]))
+                .Append(" left=").Append(LogV(shaft.LeftAt[i])).Append(LogQ(shaft.LeftTurn[i])).Append(" shrunk=").Append(LogN(shaft.Shrunk[i])).Append('\n');
     }
 
     // by character: how far its shaft's skin goes on past the last joint, as a share of the shaft's length - per chain
@@ -444,6 +485,29 @@ internal static class ShaftPath {
     }
 }
 
+/// <summary>The way a shaft goes into a spot by now.</summary>
+/// <param name="Line">Its base, the spot, the point between and the point inside.</param>
+/// <param name="Round">How far either side of it a corner is rounded off, at most.</param>
+/// <param name="Far">How far it is to the spot.</param>
+/// <param name="Room">As deep as it goes, from its base: the point between the spot and the inside point. What's past it is pushed into itself - only
+/// that part: the joints past the point bunched up at it and shrunk away (the tip with them), the rest of the shaft left as it is.</param>
+/// <param name="Weight">How far it's come round to all that, 0 to 1.</param>
+/// <param name="Knot">A knot held at the opening: where it is along the shaft, how much it's held, how far it's crept in.</param>
+internal readonly record struct ShaftRoute(Vector3[] Line, float Round, float Far, float Room, float Weight, (float At, float Hold, float Creep) Knot = default) {
+    /// <summary>Where on the line what's this far along the shaft belongs, by how deep it goes...</summary>
+    internal float Pushed(float s) => s <= Room ? s : s + (Room + (s - Room) * DpsPastStop - s) * Weight;
+    /// <summary>...by a knot that's held: the shaft before it squeezed up...</summary>
+    internal float Held(float s) {
+        if(Knot.Hold <= 0f || Knot.At <= 1e-4f) return s;
+        var held = Far + Knot.Creep;
+        var mapped = s <= Knot.At ? s * held / Knot.At : s - Knot.At + held;
+        return s + (mapped - s) * Knot.Hold;
+    }
+    /// <summary>...by both.</summary>
+    internal float Placed(float s) => Pushed(Held(s));
+    internal Vector3 At(float s) => DpsPath(Line, Round, Placed(s));
+}
+
 /// <summary>What's done to a shaft's joints after us - Customize+ and the like - learnt from how they're drawn against how we left them: so that the
 /// bend is made on the joints as they'll be drawn, and what's written is what gets drawn so.</summary>
 internal sealed class ShaftAfter(DpsRecording recording) {
@@ -456,6 +520,17 @@ internal sealed class ShaftAfter(DpsRecording recording) {
         public readonly Quaternion[] Turn, Lean, CarriedTurn;
         public readonly float[] Grow, ErrOwn, ErrCarried;
         public readonly bool[] Carried;
+        /// <summary>Only while it tells where the joints are drawn: one that's out by centimetres - a big Customize+ profile it hasn't
+        /// got the measure of, or never will - isn't gone by; the bend's made on the joints as the game has them, steady.</summary>
+        public bool Told {
+            get {
+                for(var i = 0; i < Shift.Length; i++) {
+                    var wrong = i > 0 && Carried[i] ? ErrCarried[i] : ErrOwn[i];
+                    if(!(wrong <= 0.03f) || !(Carried[i] || Shift[i].Length() <= 1f) || !float.IsFinite(wrong)) return false;
+                }
+                return true;
+            }
+        }
         public Change(int count) {
             Shift = new Vector3[count];
             Turn = new Quaternion[count]; Lean = new Quaternion[count]; CarriedTurn = new Quaternion[count];
