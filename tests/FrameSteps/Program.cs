@@ -27,6 +27,7 @@ internal static class Program {
         Noted();
         MadeToFail();
         Spread();
+        LeashFails(File.ReadAllLines(order));
         Source(new Order(File.ReadAllText(source)), File.ReadAllLines(order));
         Console.WriteLine(failed == 0 ? "all passed" : $"{failed} FAILED");
         return failed == 0 ? 0 : 1;
@@ -180,6 +181,35 @@ internal static class Program {
         Check("again and again: it rests", b.List.Rests("hands"));
         for(var i = 0; i < 130; i++) b.Frame(100);
         Check("and comes back by itself", b.Frame() == "hands,deleting objects" && b.List.Resting.Length == 0);
+    }
+
+    /// <summary>The bone update's own parts, by their names: one of the leashes' throws, and the phones, the crowd and the signs go on.</summary>
+    private static void LeashFails(string[] order) {
+        var names = order.Select(l => l.Split(" | ")).Where(l => l[0] == "Bones").Select(l => l[1]).ToArray();
+        var b = new Bench(true, names);
+        b.Bad.Add("leash");
+        string[] after = ["phones", "crowd", "hands after phones", "signs", "stand-ins unheld"];
+        Check("the leash's part throws: the phones, the crowd, the hands after them and the signs run, in this order", b.Frame().Contains("leash," + string.Join(',', after) + ","));
+        for(var i = 0; i < 20; i++) b.Frame();
+        Check("...and while it's left out", b.List.Resting.SequenceEqual(["leash"]) && !b.Ran.Contains("leash") && after.All(b.Ran.Contains));
+
+        var held = new HeldStandIns();
+        string Hidden() => string.Join(',', new[] { (1, HeldStandIns.Whose.Leashes), (2, HeldStandIns.Whose.Leashes), (3, HeldStandIns.Whose.Phones), (4, HeldStandIns.Whose.Phones), (5, HeldStandIns.Whose.Others) }.Where(s => held.Unheld(s.Item1, s.Item2)).Select(s => s.Item1));
+        void Frame(bool leashes, bool phones) {
+            held.Begin();
+            held.Add(1);
+            if(leashes) held.Done(HeldStandIns.Whose.Leashes);
+            held.Add(3);
+            if(phones) held.Done(HeldStandIns.Whose.Phones);
+        }
+        Frame(true, true);
+        Check("what nobody holds is hidden", Hidden() == "2,4,5", Hidden());
+        Frame(false, true);
+        Check("the leashes not gone through: none of them is, the rest as ever", Hidden() == "4,5", Hidden());
+        Frame(true, false);
+        Check("the phones not gone through: neither a phone nor a stick", Hidden() == "2,5", Hidden());
+        held.Begin();
+        Check("a new frame: nothing known of the one before", Hidden() == "5", Hidden());
     }
 
     /// <summary>Lists of one frame, each part taking so many ms the first time and none after.</summary>

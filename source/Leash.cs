@@ -1049,17 +1049,16 @@ public sealed partial class Plugin {
     private bool LeashFar(nint holder, nint leashed) =>
         !Client.IsGPosing && FarAway(holder, LeashShownWithin) && (leashed == 0 || FarAway(leashed, LeashShownWithin));
 
-    private unsafe void ApplyLeashes() {
+    private unsafe void ApplyLeashes(HeldStandIns standIns) {
         var now = DateTime.UtcNow;
         leashCancelled.Clear();
         leashFistPosed.Clear();
         ropesNow.Clear();
-        using var lent1 = Spare.Set(out HashSet<nint> posed);
         void One(nint holder, int side, nint leashed, int slot = 0) {
             if(holder == 0) return;
             var minion = LeashMinion(holder, leashed);
             if(minion == 0) return;
-            posed.Add(minion);
+            standIns.Add(minion);
             if(minion == LeashActorOf(holder, leashed)) ShowStandIn(minion, holder, leashed);
             else if(((GameObjectStruct*)minion)->DrawObject is var shown && shown != null && !shown->IsVisible) shown->IsVisible = true;   // (a real minion)
             if(!ropes.TryGetValue((holder, leashed), out var rope)) {
@@ -1207,11 +1206,7 @@ public sealed partial class Plugin {
             RecordPre(who);
             Follow(who);
         }
-        ApplyPhones(posed);
-        using(Time("phone: crowd")) ApplyCrowd();
-        HandsAfterPhones();
-        ApplySigns();  // Face contacts need the final head turn toward the lens.
-        HideUnheldStandIns(posed);
+        standIns.Done(HeldStandIns.Whose.Leashes);
         if(ropes.Count > 0) {
             List<(nint, nint)>? old = null;
             foreach(var (key, rope) in ropes) if((now - rope.SeenAt).TotalSeconds > 2) (old ??= new()).Add(key);
@@ -1219,13 +1214,15 @@ public sealed partial class Plugin {
         }
     }
 
-    private unsafe void HideUnheldStandIns(HashSet<nint> posed) {
+    /// <summary>(Bone update, after the leashes and the phones) the stand-ins nobody holds this frame, not seen any more.</summary>
+    private unsafe void HideUnheldStandIns(HeldStandIns held) {
         // the plugin's own leashes no longer held this frame: hidden at once (not dropped to lie as modelled for the
         // moment till they're taken away)
         // (and put far under the ground, tiny: hidden alone, a phone put away still showed for a moment - as modelled,
         // out in front of whoever had it - before it was taken away)
-        foreach(var a in leashActors.Values) {
-            if(a.Stage != 2 || posed.Contains(a.Address)) continue;
+        foreach(var ((_, slot), a) in leashActors) {
+            var whose = slot == PhoneSlot || slot == StickSlot ? HeldStandIns.Whose.Phones : PropStandInSlot(slot) ? HeldStandIns.Whose.Others : HeldStandIns.Whose.Leashes;
+            if(a.Stage != 2 || !held.Unheld(a.Address, whose)) continue;
             var unheld = ObjectAt(a.Address);
             if(unheld == null) continue;   // (the game's taken it: UpdateLeashActors forgets it)
             var hide = unheld->DrawObject;

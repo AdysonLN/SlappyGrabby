@@ -68,6 +68,7 @@ internal static class Program {
         Gates.Run(Check, Read(Path.Combine(References, "gates.txt")), Read(Path.Combine(References, "03bfa75", "ipc.txt")));
         Arrive.Run(Check);
         Gone.Run(Check);
+        Unheld.Run(Check);
         Hover.Run(Check);
         OwnActor.Run(Check);
         ActorsOwn.Run(Check);

@@ -29,6 +29,7 @@ public sealed partial class Plugin {
         Action<string, Action> timed = RunStep, drawn = RunUiStep;
         Action<string, Exception> say = (line, ex) => Log.Error(ex, $"Slappy & Grabby: {new OurText(line)}.");
         FrameSteps List(CrashNote.Phase phase, bool rests, params FrameSteps.Step[] steps) => new(phase, rests, clear, phase == CrashNote.Phase.Ui ? drawn : timed, say, null, steps);
+        var held = new HeldStandIns();   // (whose leash, phone or stick is in a hand this frame)
         return new FrameLists(
             // (before the game's own update)
             Tick: List(CrashNote.Phase.Tick, false,
@@ -73,11 +74,16 @@ public sealed partial class Plugin {
                 new("holds gone", DropGoneHolds),
                 new("hand preview", DrawHandPreviewRender),
                 new("lean ghost", LeanGhost),
-                new("hands before", ForgetHandsPosed),       // (each frame, also while the hands themselves are left out)
+                new("hands before", () => { held.Begin(); ForgetHandsPosed(); }),   // (each frame, also while the hands themselves are left out)
                 new("pose record", () => PoseRecorder.Now?.Before()),
                 new(HandsStep, ApplyHands),
                 new("trace: hands", () => { LegTrace("hands"); HeadTrace("hands"); }),
-                new("leash", ApplyLeashes),
+                new("leash", () => ApplyLeashes(held)),
+                new("phones", () => ApplyPhones(held)),
+                new("crowd", ApplyCrowd),
+                new("hands after phones", HandsAfterPhones),
+                new("signs", ApplySigns),                    // (after the phones: face contacts need the final head turn toward the lens)
+                new("stand-ins unheld", () => HideUnheldStandIns(held)),
                 new("fight: pose", ApplyFight),
                 new("trace: leash+fight", () => { LegTrace("leash+fight"); HeadTrace("leash+fight"); }),
                 new("carry: pose", ApplyCarry),

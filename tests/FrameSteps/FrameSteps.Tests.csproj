@@ -10,6 +10,7 @@
 	</PropertyGroup>
 	<ItemGroup>
 		<Compile Include="..\..\source\FrameSteps.cs" Link="FrameSteps.cs"/>
+		<Compile Include="..\..\source\HeldStandIns.cs" Link="HeldStandIns.cs"/>
 		<Compile Include="..\..\source\CrashNote.cs" Link="CrashNote.cs"/>
 	</ItemGroup>
 	<!-- (the compiler the sdk itself builds with: it always knows the language version source is written in) -->

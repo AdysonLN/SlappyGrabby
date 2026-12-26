@@ -36,11 +36,16 @@ Bones | soft | () => { ApplyPenisSoft(); using(Time("soft: aimed shafts")) Apply
 Bones | holds gone | DropGoneHolds
 Bones | hand preview | DrawHandPreviewRender
 Bones | lean ghost | LeanGhost
-Bones | hands before | ForgetHandsPosed
+Bones | hands before | () => { held.Begin(); ForgetHandsPosed(); }
 Bones | pose record | () => PoseRecorder.Now?.Before()
 Bones | hands | ApplyHands
 Bones | trace: hands | () => { LegTrace("hands"); HeadTrace("hands"); }
-Bones | leash | ApplyLeashes
+Bones | leash | () => ApplyLeashes(held)
+Bones | phones | () => ApplyPhones(held)
+Bones | crowd | ApplyCrowd
+Bones | hands after phones | HandsAfterPhones
+Bones | signs | ApplySigns
+Bones | stand-ins unheld | () => HideUnheldStandIns(held)
 Bones | fight: pose | ApplyFight
 Bones | trace: leash+fight | () => { LegTrace("leash+fight"); HeadTrace("leash+fight"); }
 Bones | carry: pose | ApplyCarry

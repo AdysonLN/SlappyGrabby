@@ -703,14 +703,14 @@ public sealed partial class Plugin {
 
     // ------------------------------------------------------------------ the arm and the phone (bone update)
 
-    /// <summary>Every frame, with the leashes: the phones up - the arm holding it, the phone in the hand, the head
+    /// <summary>Every frame, after the leashes: the phones up - the arm holding it, the phone in the hand, the head
     /// turned to look at it (selfie: at the camera - it's where the phone is).</summary>
     // (each phone as put in its hand this frame - whoever's posed after that (carried: Carry.cs) takes it along)
     private readonly Dictionary<nint, (nint Phone, Vector3 At, Quaternion Turn)> phonePlaced = new();
 
     private readonly List<(nint Who, Vector3 Offset, string Look, bool Show)> phonesWanted = new();
 
-    private void ApplyPhones(HashSet<nint> posed) {
+    private void ApplyPhones(HeldStandIns held) {
         phonePlaced.Clear();
         stickEnds.Clear();
         phonesWanted.Clear();
@@ -738,22 +738,22 @@ public sealed partial class Plugin {
         phonesLate.Clear();
         using var lent2 = Spare.List(phoneWeight.Keys, out var now2);
         foreach(var who in now2) {
-            if(!ObjectAlive(who) || !PhoneLate(who)) { ApplyPhone(who, recorded, posed); continue; }
+            if(!ObjectAlive(who) || !PhoneLate(who)) { ApplyPhone(who, recorded, held); continue; }
             // (a kiss or a DPS moves them yet this frame: after it - what they hold not taken for left lying about)
             phonesLate.Add(who);
             if(phonesWanted.Find(w => w.Who == who) is not { Who: not 0 } late) continue;
-            if(LeashActorOf(who, StickSlot) is var rod and not 0 && StickVecOf(who) != null) posed.Add(rod);
-            if(late.Show && LeashActorOf(who, PhoneSlot) is var phone and not 0) posed.Add(phone);
+            if(LeashActorOf(who, StickSlot) is var rod and not 0 && StickVecOf(who) != null) held.Add(rod);
+            if(late.Show && LeashActorOf(who, PhoneSlot) is var phone and not 0) held.Add(phone);
         }
         RecordPhones(recorded);
+        held.Done(HeldStandIns.Whose.Phones);
     }
 
     /// <summary>(After the kisses, their legs and the mouths' DPS) the phones of those they moved.</summary>
     private void ApplyPhonesLate() {
         if(phonesLate.Count == 0) return;
         using var lent3 = Spare.List(out List<nint> recorded);
-        using var lentPosed = Spare.Set(out HashSet<nint> posed);
-        foreach(var who in phonesLate) { posed.Clear(); ApplyPhone(who, recorded, posed); }
+        foreach(var who in phonesLate) ApplyPhone(who, recorded, null);   // (what they hold was noted before the kisses)
         phonesLate.Clear();
         RecordPhones(recorded);
     }
@@ -763,7 +763,7 @@ public sealed partial class Plugin {
         foreach(var who in recorded) { RecordPre(who); Follow(who); }
     }
 
-    private unsafe void ApplyPhone(nint who, List<nint> recorded, HashSet<nint> posed) {
+    private unsafe void ApplyPhone(nint who, List<nint> recorded, HeldStandIns? held) {
         var item = phonesWanted.Find(w => w.Who == who);
         var up = item.Who != 0;
         if(!phoneArms.TryGetValue(who, out var arm)) phoneArms[who] = arm = new PhoneArm();
@@ -789,11 +789,11 @@ public sealed partial class Plugin {
             // phone, where it's shown, on that end)
             WantLeashActor(who, StickSlot, StickLookOf(item.Look));
             var rod = LeashActorOf(who, StickSlot);
-            if(rod != 0 && PlaceStick(rod, who, grip.At, stick.End)) posed.Add(rod);
+            if(rod != 0 && PlaceStick(rod, who, grip.At, stick.End)) held?.Add(rod);
             if(!item.Show) return;
             WantLeashActor(who, PhoneSlot, item.Look);
             var onStick = LeashActorOf(who, PhoneSlot);
-            if(onStick != 0 && PlacePhone(onStick, who, stick.PhoneAt, stick.PhoneTurn)) { posed.Add(onStick); phonePlaced[who] = (onStick, stick.PhoneAt, stick.PhoneTurn); }
+            if(onStick != 0 && PlacePhone(onStick, who, stick.PhoneAt, stick.PhoneTurn)) { held?.Add(onStick); phonePlaced[who] = (onStick, stick.PhoneAt, stick.PhoneTurn); }
             return;
         }
         if(!up || !item.Show) return;   // (yours in Selfie / Back: the camera's on it - no phone made at all, none left lying about)
@@ -801,7 +801,7 @@ public sealed partial class Plugin {
         WantLeashActor(who, PhoneSlot, item.Look);
         var phone = LeashActorOf(who, PhoneSlot);
         if(phone == 0 || hand is not { } h) return;
-        if(PlacePhone(phone, who, h.At, h.Turn)) { posed.Add(phone); phonePlaced[who] = (phone, h.At, h.Turn); }
+        if(PlacePhone(phone, who, h.At, h.Turn)) { held?.Add(phone); phonePlaced[who] = (phone, h.At, h.Turn); }
     }
 
     // the hand round the phone: the fingers along its back (a little bent, the tips over its edge), the thumb on its

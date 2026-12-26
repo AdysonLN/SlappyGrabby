@@ -269,6 +269,7 @@
   HandWay
   HandWayChoice
   HeldPlayers
+  HeldStandIns
   HoleFits
   HoleSpots
   HoseRope
