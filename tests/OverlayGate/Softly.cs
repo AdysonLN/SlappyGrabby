@@ -97,11 +97,13 @@ internal static partial class Program {
 
     private static void SourceSoftly() {
         var host = Read("Overlay.cs");
-        foreach(var name in new[] { "AtTargets", "Run", "Failed", "AtPresent", "OnResize", "OnResizeMore", "BeforeResize", "AfterResize", "Follow" }) {
+        foreach(var name in new[] { "AtTargets", "Run", "Failed", "AtPresent", "OnResize", "OnResizeMore", "BeforeResize", "AfterResize", "Follow", "Onto" }) {
             var body = Method(host, name);
             Check($"{name}: no wait in it, nothing disposed", body.Length > 0 && !Regexed(body, @"\.(Dispose|Drain|Gone|Wait)\((?!\))") && !body.Contains(".Dispose()"));
         }
         Check("a renderer that failed is let go of beside the frame", Method(host, "Run").Contains("renderer.Retire();") && Method(host, "BeforeResize").Contains("renderer.Retire();"));
+        Check("...one that came too late for its device, too", host.Contains("making = new(LetGo);") && Regexed(host, @"void LetGo\(NativeGhostGpu unwanted\) => Background\.Surely\("));
+        Check("the hooks made: on to the picture there is by then", host.IndexOf("Onto(now);", StringComparison.Ordinal) is var onto && onto > host.IndexOf("internal bool Start()", StringComparison.Ordinal) && onto < host.IndexOf("mine.Targets.Make(", StringComparison.Ordinal));
         Check("a lost device still takes the whole renderer", Read("HandPreviewGpu.cs").Contains("catch(Exception ex) when(!Lost)") && Method(host, "Run").Contains("catch(Exception ex) when(!gpu.Lost)"));
     }
 
@@ -232,6 +234,11 @@ internal static partial class Program {
             Up() && ReferenceEquals(Field("at").GetValue(overlay), second) && ReferenceEquals(held.GetValue(renderer), gpu) && (nint)Field("backbufferAddress").GetValue(overlay)! == 0);
         follow.Invoke(overlay, [Chain(1, 4, 9)]);
         Check("...one with other functions: those hooks given back, others made the next time", !Up() && ReferenceEquals(held.GetValue(renderer), gpu));
+        // (no hooks, so nobody follows: what Start does first)
+        type.GetMethod("Onto", Headless.Any)!.Invoke(overlay, [Chain(5, 4, 9)]);
+        Check("...another device before they're made again: nothing's drawn there with what's from the last one", held.GetValue(renderer) == null);
+        Marshal.AddRef(device);
+        held.SetValue(renderer, make.Invoke([Pointer.Box((void*)device, make.GetParameters()[0].ParameterType)]));
         Field("hooks").SetValue(overlay, hooks);
         follow.Invoke(overlay, [Chain(6, 4, 9)]);
         Check("...another device: the drawing's made anew, the hooks stay", Up() && held.GetValue(renderer) == null);

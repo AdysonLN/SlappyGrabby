@@ -30,7 +30,7 @@ internal sealed unsafe class Overlay(OverlayGate picture, Func<bool> on, Func<bo
     private Hooks? hooks;                                   // (the game's thread's)
     // (what it's drawn with. Done with: the game's own pictures are let go of at once - its resize fails while one's held - all else on another thread)
     private readonly OverlaySwap<NativeGhostGpu> renderer = new(gpu => gpu.ReleaseTargets(), gpu => gpu.Dispose(), ex => Log.Warning(ex, "[overlay] letting go of the drawing"));
-    private readonly LatestJob<NativeGhostGpu> making = new(unwanted => unwanted.Dispose());   // (on another thread: shaders, textures, buffers - it held up a frame)
+    private readonly LatestJob<NativeGhostGpu> making = new(LetGo);   // (on another thread: shaders, textures, buffers - it held up a frame)
     private readonly ScenePasses passes = new();       // (the moment for it: the scene on the screen, the game's windows not yet)
     private bool disposed, recording;
     private int resizing;                              // (how many deep: one way to resize it may go through the other)
@@ -100,7 +100,7 @@ internal sealed unsafe class Overlay(OverlayGate picture, Func<bool> on, Func<bo
         if(hooks != null) return true;
         if(!Picture(out var context, out var chain)) return false;
         var now = Look(context, chain);
-        lock(gate) at = now;
+        Onto(now);   // (it may be another one than when the last hooks were given back)
         var mine = new Hooks();
         proving.Begin();   // (before the first: Dalamud turns each on for a moment while it makes it)
         try {
@@ -154,22 +154,30 @@ internal sealed unsafe class Overlay(OverlayGate picture, Func<bool> on, Func<bo
 
     private void Follow(OverlayChain now) {
         var was = at;
-        lock(gate) {
-            passes.EndFrame();
-            backbufferAddress = 0;
-            looked = logged = false;
-            Volatile.Write(ref lastDraw, 0);
-            if(now.OtherDevice(was)) {
-                making.Invalidate();
-                renderer.Retire();
-            } else try { renderer.Now?.ReleaseTargets(); } catch(Exception) { renderer.Retire(); }
-            at = now;
-        }
+        Onto(now);
         proving.Begin();
         Log.Information($"[overlay] the game has another picture{(now.OtherDevice(was) ? ", on another device" : "")}{(now.OtherFunctions(was) ? ", with other functions: hooks made anew" : "")}");
         // (those are made as the first were: the next time something's to be drawn, through the gate)
         if(now.OtherFunctions(was)) HooksOff();
     }
+
+    /// <summary>That's the picture from here on. What was made for the one before goes, as far as it can't be used on this one.</summary>
+    private void Onto(OverlayChain now) {
+        lock(gate) {
+            passes.EndFrame();
+            backbufferAddress = 0;
+            looked = logged = false;
+            Volatile.Write(ref lastDraw, 0);
+            if(now.OtherDevice(at)) {
+                making.Invalidate();
+                renderer.Retire();
+            } else try { renderer.Now?.ReleaseTargets(); } catch(Exception) { renderer.Retire(); }
+            at = now;
+        }
+    }
+
+    /// <summary>One that was still being made when the game left its device. A frame finds that out, and letting go waits for what's being made for it.</summary>
+    private static void LetGo(NativeGhostGpu unwanted) => Background.Surely("drawing let go of", unwanted.Dispose);
 
     private void HooksOff() {
         var mine = hooks;
