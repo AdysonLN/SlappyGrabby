@@ -31,14 +31,18 @@ internal sealed class Services {
 }
 
 internal static class Logging {
-    public static readonly GatedLog Log = new(() => RawLog);
+    internal static GatedLog Log { get; } = new(() => RawLog);
+    private static volatile bool loggingOn;   // (set on the game's thread, read on the others too)
+
     /// <summary>Logging on (Settings.DebugLog) - off, the plugin logs nothing but errors.</summary>
-    public static bool LoggingOn;
+    internal static bool LoggingOn { get => loggingOn; set => loggingOn = value; }
 }
 
 internal static class ChatLines {
+    private static volatile bool chatQuiet;
+
     /// <summary>Settings.ChatMuted - the plugin's own chat lines (what a command did, and so on) not printed.</summary>
-    public static bool ChatQuiet;
+    internal static bool ChatQuiet { get => chatQuiet; set => chatQuiet = value; }
 
     /// <summary>A line in chat from the plugin - unless they're turned off (General tab).</summary>
     internal static void Say(string text) { if(!ChatQuiet) Chat.Print(text); }

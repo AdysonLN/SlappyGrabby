@@ -91,7 +91,7 @@ internal static class Samples {
         Is("...Plugin asking itself, and a class that's out", within, 0, "class Out(Plugin plugin) { int A => plugin.holds; }");
         Is("...that one is a use of old.", "uses of old.", 1, "class Out(Plugin plugin) { int A => plugin.holds; }");
 
-        Is("a service of Dalamud's and the log aren't what's meant by a static of Plugin's", "static members of Plugin used outside it", 1, """
+        Is("only the service marked by Dalamud is left out of the count", "static members of Plugin used outside it", 2, """
             class PluginServiceAttribute : Attribute { }
             public sealed partial class Plugin { [PluginService] internal static string Chat { get; set; } = ""; internal static int Log; internal static int Far() => 1; }
             class Out { int A => Plugin.Chat.Length + Plugin.Log + Plugin.Far(); }

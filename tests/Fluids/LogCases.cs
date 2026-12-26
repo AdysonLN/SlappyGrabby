@@ -14,12 +14,12 @@ internal static class LogCases {
             Headless.Answer($"IPluginLog.{level}", args => { said.Add($"{level}: {args.OfType<string>().First()}"); return null; });
         var log = h.Get("Log")!;
         void Trace() => log.GetType().GetMethod("Trace", Headless.Any, [typeof(string), typeof(string), typeof(string)])!.Invoke(log, ["area", "text", "\"text\""]);
-        h["LoggingOn"] = false;
+        h["LoggingOn|loggingOn"] = false;
         Trace();
         Check("logging off: nothing told", said.Count == 0, string.Join(", ", said));
-        h["LoggingOn"] = true;
+        h["LoggingOn|loggingOn"] = true;
         Trace();
-        h["LoggingOn"] = false;
+        h["LoggingOn|loggingOn"] = false;
         Check("logging on: told, by what it's about, not as a warning", said is ["Information: [area] text"], string.Join(", ", said));
         Support();
     }

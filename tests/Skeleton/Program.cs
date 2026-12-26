@@ -154,8 +154,8 @@ internal static unsafe partial class Program {
     private static List<string> Told(Action what) {
         var told = new List<string>();
         Headless.Answer("IPluginLog.Warning", args => { if(args.OfType<string>().FirstOrDefault() is { } line && line.StartsWith("[bones]")) told.Add(line); return null; });
-        h["LoggingOn"] = true;
-        try { what(); } finally { h["LoggingOn"] = false; }
+        h["LoggingOn|loggingOn"] = true;
+        try { what(); } finally { h["LoggingOn|loggingOn"] = false; }
         return told;
     }
 
