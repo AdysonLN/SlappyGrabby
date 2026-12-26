@@ -307,7 +307,7 @@ internal sealed unsafe class TestToy(Func<Settings> config, HoleSpots spots, Sha
         tipAt = baseAt + Vector3.Transform(Tip * size, baseTurn);
     }
 
-    /// <summary>The bend: the same as a body's shaft (DpsBend.cs) - and you're told of it as of a pair's.</summary>
+    /// <summary>The bend: a body's own (ShaftPath.Follow) - and you're told of it as of a pair's.</summary>
     private void GoInto(nint self, nint prop, int hole, Vector3 entry, Vector3 midAt, Vector3 insideAt) {
         for(var i = 1; i < J; i++) along[i] = along[i - 1] + Vector3.Distance(points[i], points[i - 1]);
         var tip = Vector3.Distance(tipAt, points[J - 1]);
@@ -329,24 +329,7 @@ internal sealed unsafe class TestToy(Func<Settings> config, HoleSpots spots, Sha
         if(weight <= 0.001f) return;
         using var lent = Spare.Array(4, out Vector3[] line);
         (line[0], line[1], line[2], line[3]) = (points[0], entry, midAt, insideAt);
-        var way = new ShaftRoute(line, length * 0.22f, far, far + Vector3.Distance(midAt, entry), weight);
-        for(var i = 0; i < J; i++) {
-            var end = i < J - 1 ? along[i + 1] : along[i] + tip;
-            var now = (i < J - 1 ? points[i + 1] : tipAt) - points[i];
-            var want = way.At(end) - points[i];
-            if(now.LengthSquared() < 1e-10f || want.LengthSquared() < 1e-10f) continue;
-            var bend = Quaternion.Slerp(Quaternion.Identity, FromTo(now, want), weight);
-            for(var j = i + 1; j < J; j++) points[j] = points[i] + Vector3.Transform(points[j] - points[i], bend);
-            tipAt = points[i] + Vector3.Transform(tipAt - points[i], bend);
-            for(var j = i; j < J; j++) turns[j] = Quaternion.Normalize(bend * turns[j]);
-            var span = end - along[i];
-            if(span < 1e-5f || end <= way.Room) continue;
-            var kept = Math.Clamp((way.Pushed(end) - way.Pushed(along[i])) / span, 0.02f, 1f);
-            var slide = ((i < J - 1 ? points[i + 1] : tipAt) - points[i]) * (kept - 1);
-            for(var j = i + 1; j < J; j++) points[j] += slide;
-            tipAt += slide;
-            shrunk[i] = MathF.Max(kept, DpsSmallest);
-        }
+        ShaftPath.Follow(new ShaftRoute(line, length * 0.22f, far, far + Vector3.Distance(midAt, entry), weight), points, turns, ref tipAt, along, tip, shrunk);
     }
 
     /// <summary>In your hands: tugged by the strokes - a spring bending it toward you and back, as a body's shaft bobs.</summary>

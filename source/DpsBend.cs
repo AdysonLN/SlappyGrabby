@@ -178,8 +178,13 @@ internal sealed class DpsBender(Scene scene, HoleSpots spots, DpsRecording recor
         // the line it follows: straight to the spot, then on along the way in - as deep as it goes: the point between the spot and the inside
         // point. (A knot: held at the opening a moment - the shaft before it squeezed up - then it pops in)
         var way = new ShaftRoute(line, shaft.Length * 0.22f, far, far + Vector3.Distance(line[2], line[1]), weight, others.Knot(from, on, far, size, weight));
-        Follow(way);
-        if(thin < 0.999f && shaft.Count > 1) Thin(way, thin);
+        shaft.DrawnAt.CopyTo(shaft.BentAt, 0);
+        shaft.DrawnTurn.CopyTo(shaft.BentTurn, 0);
+        // (its tip: straight on from the last joint, the way the one before it points)
+        var last = shaft.Count - 1;
+        var tipAt = shaft.DrawnAt[last] + SafeNormal(shaft.DrawnAt[last] - shaft.DrawnAt[last - 1], Vector3.Zero) * shaft.Tip;
+        ShaftPath.Follow(way, shaft.BentAt, shaft.BentTurn, ref tipAt, shaft.Along, shaft.Tip, shaft.Shrunk, shaft.Kept);
+        if(thin < 0.999f) Thin(way, thin);
         // as to be written: what comes after us taken back off
         ShaftAfter.Undrawn(shaft.After, shaft.BentAt, shaft.BentTurn, shaft.LeftAt, shaft.LeftTurn);
         if(Finite(shaft.LeftAt, shaft.LeftTurn)) {
@@ -309,41 +314,6 @@ internal sealed class DpsBender(Scene scene, HoleSpots spots, DpsRecording recor
         mouthThin[shaft.From] = thin;
         recording.Of(shaft.From, mouth)?.Append("  mouth: shaft ").Append(LogN(radius * 200f)).Append(" cm across, room ").Append(LogN(room * 200f)).Append(" cm, thin ").Append(LogN(thin)).Append('\n');
         return thin;
-    }
-
-    /// <summary>Bent along it, joint by joint from its base.</summary>
-    private void Follow(in ShaftRoute way) {
-        var (at, turn, along, last) = (shaft.BentAt, shaft.BentTurn, shaft.Along, shaft.Count - 1);
-        shaft.DrawnAt.CopyTo(at, 0);
-        shaft.DrawnTurn.CopyTo(turn, 0);
-        for(var i = 0; i <= last; i++) {
-            var here = at[i];
-            var end = shaft.End(i);
-            // (the last joint: on the way the one before it points, toward where the tip belongs)
-            var now = i < last ? at[i + 1] - here : here - at[i - 1];
-            var want = way.At(end) - here;
-            if(now.LengthSquared() < 1e-10f || want.LengthSquared() < 1e-10f) continue;
-            // (this joint and all past it, round it)
-            var round = Quaternion.Slerp(Quaternion.Identity, FromTo(now, want), way.Weight);
-            for(var k = i; k <= last; k++) {
-                at[k] = here + Vector3.Transform(at[k] - here, round);
-                turn[k] = Quaternion.Normalize(round * turn[k]);
-            }
-            // (pushed in: the next joint slid back along this one, as much as its stretch of the shaft is past the point -
-            // and this joint's own skin shrunk by as much)
-            var span = end - along[i];
-            if(span < 1e-5f) continue;
-            var spanNow = way.Placed(end) - way.Placed(along[i]);
-            if(MathF.Abs(spanNow - span) < 1e-6f) continue;
-            var kept = shaft.Kept[i] = Math.Clamp(spanNow / span, 0.02f, 1f);
-            if(i < last) {
-                var by = (at[i + 1] - here) * (kept - 1);
-                for(var k = i + 1; k <= last; k++) at[k] += by;
-            }
-            // (its skin: shrunk only by what's pushed into itself past the point - a knot's squeeze shortens, it doesn't thin)
-            var held = way.Held(end) - way.Held(along[i]);
-            if(end > way.Room && held > 1e-6f) shaft.Shrunk[i] = MathF.Max(Math.Clamp(spanNow / held, 0.02f, 1f), DpsSmallest);
-        }
     }
 
     /// <summary>The mouth: each joint thinned across - not along - as far as its skin's in (the middle of its stretch of the shaft: the last's, of
@@ -479,6 +449,41 @@ internal static class ShaftPath {
         if(s <= 0) return p[0] + Way(0) * s;
         for(var i = 0; i < n - 1; i++) if(s < at[i + 1]) return p[i] + Way(i) * (s - at[i]);
         return p[n - 1] + Way(n - 2) * (s - at[n - 1]);
+    }
+
+    /// <summary>A shaft bent along its way, joint by joint from its base: a body's and the test toy's alike.</summary>
+    /// <param name="at">Its joints, as they are and then as bent - with their turns, and its tip.</param>
+    /// <param name="along">How far along it each joint is, before; the tip that much past the last.</param>
+    /// <param name="shrunk">How much of each joint's own skin is left. (Only written where it's less than all.)</param>
+    /// <param name="kept">...and of its stretch of the shaft.</param>
+    internal static void Follow(in ShaftRoute way, Vector3[] at, Quaternion[] turn, ref Vector3 tipAt, float[] along, float tip, float[] shrunk, float[]? kept = null) {
+        var last = at.Length - 1;
+        for(var i = 0; i <= last; i++) {
+            var here = at[i];
+            var end = i < last ? along[i + 1] : along[i] + tip;
+            var now = (i < last ? at[i + 1] : tipAt) - here;
+            var want = way.At(end) - here;
+            if(now.LengthSquared() < 1e-10f || want.LengthSquared() < 1e-10f) continue;
+            // (this joint and all past it, round it)
+            var round = Quaternion.Slerp(Quaternion.Identity, FromTo(now, want), way.Weight);
+            for(var k = i + 1; k <= last; k++) at[k] = here + Vector3.Transform(at[k] - here, round);
+            tipAt = here + Vector3.Transform(tipAt - here, round);
+            for(var k = i; k <= last; k++) turn[k] = Quaternion.Normalize(round * turn[k]);
+            // (pushed in: the next joint slid back along this one, as much as its stretch of the shaft is past the point -
+            // and this joint's own skin shrunk by as much)
+            var span = end - along[i];
+            if(span < 1e-5f) continue;
+            var spanNow = way.Placed(end) - way.Placed(along[i]);
+            if(MathF.Abs(spanNow - span) < 1e-6f) continue;
+            var left = Math.Clamp(spanNow / span, 0.02f, 1f);
+            if(kept != null) kept[i] = left;
+            var by = ((i < last ? at[i + 1] : tipAt) - here) * (left - 1);
+            for(var k = i + 1; k <= last; k++) at[k] += by;
+            tipAt += by;
+            // (its skin: shrunk only by what's pushed into itself past the point - a knot's squeeze shortens, it doesn't thin)
+            var held = way.Held(end) - way.Held(along[i]);
+            if(end > way.Room && held > 1e-6f) shrunk[i] = MathF.Max(Math.Clamp(spanNow / held, 0.02f, 1f), DpsSmallest);
+        }
     }
 }
 
