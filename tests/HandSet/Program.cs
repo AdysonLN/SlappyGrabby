@@ -305,7 +305,8 @@ internal static unsafe class Program {
         p->Skeleton = s;
         p->ModelInSync = 1;
 
-        var draw = Room<CharacterBase>();
+        // (a whole Human: their race and body are read past the end of a CharacterBase, and what lies there made a Lalafell of somebody now and then)
+        var draw = (CharacterBase*)Room<Human>();
         var table = (SceneObject.ObjectVirtualTable*)Room<CharacterBase.CharacterBaseVirtualTable>();
         *(nint*)&table->GetObjectType = (nint)(delegate* unmanaged<nint, uint>)&IsCharacter;
         *(nint*)&((CharacterBase.CharacterBaseVirtualTable*)table)->GetModelType = (nint)(delegate* unmanaged<nint, uint>)&IsHuman;
