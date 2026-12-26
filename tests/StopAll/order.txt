@@ -94,6 +94,7 @@ TurnedOff | hug
 TurnedOff | toy remote
 TurnedOff | fight
 TurnedOff | undressing
+TurnedOff | draw count rested
 TurnedOff | phone
 TurnedOff | camera zoom
 TurnedOff | faces
