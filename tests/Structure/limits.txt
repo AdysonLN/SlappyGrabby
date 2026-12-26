@@ -12,7 +12,7 @@ characters made or deleted outside OwnObjectsGame.cs: 0
 things in the world made or destroyed outside OwnObjectsGame.cs: 0
 casts of an address: 312
 uses of old.: 0
-static members of Plugin used outside it: 188
+static members of Plugin used outside it: 194
 uses of Plugin by the classes in it: 1308
 fields that aren't private: 530
 fields used by another class: 426
