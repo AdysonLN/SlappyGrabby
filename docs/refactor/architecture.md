@@ -1,6 +1,6 @@
 # Architecture after the refactor (stages 0 to 3)
 
-This describes `main` at **292983a**, `Scene` (5.17), rule 22 and what 0.1.1933 changed (5.18, the counts in section 8) at **0f41bd2**, actors' looks and animations (5.19) at **650cb0d**, what the review of stage 3 changed (5.16, 5.17) at **65404e9**, what everybody borrows (5.21) at **6467e85**, what props give off (5.22) at **77fbec7**, the face with a prop (5.23) at **4622569**, whose settings the state's writers take (5.24) at **daa4f13**, the layers at **add12c1**, grips on props (5.25) at **641d746**, where a skin is now (5.16) at **e826fbd**, the faces' tables (5.26) at **d5a4f2c**, sounds (5.15) at **27c249c7**, crouching (5.27) at **f3100855**, mouths and holes (5.28) at **0e3d9193**, a DPS's bend and the test toy (5.29) at **8486a6a4**, what lies under the mouse (5.30) at **23ac2dfc**, lining up and a DPS's speed (5.31) at **ef476dd0**, the arms (6) and what queues itself (5.14) at **62d079f4**, the toy remote's toys on bodies (5.32) at **d61f17b3**, leaning to a spot (5.33) at **5bbccbb1**, voices and a DPS's sounds (5.34) at **eb6fa20c**, stand-ins (5.8) at **c46ac8d8**, the IPC's gates (5.35) at **59338f06**, how a set of hands is posed (6) at **95944114**, your state going out (5.11) and the counts of section 8 at **8da7a3bb**, what follows the leashes in the frame (4, 5.8) at **1f45860e**, what props, leashes, toys and liquids are drawn with (5.36, 5.8) at **2a8c8d40**, an elbow dragged (5.37) at **ac2c6cd8**, handles on the screen and fingers in a shape (5.38) at **f56c7c47**, passing out (5.39) at **8d19a72a**, the camera (5.41) at **37ac9247**, the phone's camera, mouse and photo (5.42) at **7294fcf9**, faces as they are worn (5.43) at **b9c94910**, the signs' tables and words (5.44) at **cc47cb1e**, the liquids that stay (5.45) at **c121d3ee**, and the hands' poser (6) with 5.46 to 5.53 at **b9b497af**, and stand-ins, plain models and room for a skeleton (5.8, 5.36) with 5.54 to 5.61 at **54003835**, and who has each hand, actors' settings and the commands (5.62 to 5.64) with the ears (5.5) at **e5fe500a**. The counts of section 8 are those of 5.45: they weren't taken anew since. Where this text and the code differ, the code is right.
+This describes `main` at **292983a**, `Scene` (5.17), rule 22 and what 0.1.1933 changed (5.18, the counts in section 8) at **0f41bd2**, actors' looks and animations (5.19) at **650cb0d**, what the review of stage 3 changed (5.16, 5.17) at **65404e9**, what everybody borrows (5.21) at **6467e85**, what props give off (5.22) at **77fbec7**, the face with a prop (5.23) at **4622569**, whose settings the state's writers take (5.24) at **daa4f13**, the layers at **add12c1**, grips on props (5.25) at **641d746**, where a skin is now (5.16) at **e826fbd**, the faces' tables (5.26) at **d5a4f2c**, sounds (5.15) at **27c249c7**, crouching (5.27) at **f3100855**, mouths and holes (5.28) at **0e3d9193**, a DPS's bend and the test toy (5.29) at **8486a6a4**, what lies under the mouse (5.30) at **23ac2dfc**, lining up and a DPS's speed (5.31) at **ef476dd0**, the arms (6) and what queues itself (5.14) at **62d079f4**, the toy remote's toys on bodies (5.32) at **d61f17b3**, leaning to a spot (5.33) at **5bbccbb1**, voices and a DPS's sounds (5.34) at **eb6fa20c**, stand-ins (5.8) at **c46ac8d8**, the IPC's gates (5.35) at **59338f06**, how a set of hands is posed (6) at **95944114**, your state going out (5.11) and the counts of section 8 at **8da7a3bb**, what follows the leashes in the frame (4, 5.8) at **1f45860e**, what props, leashes, toys and liquids are drawn with (5.36, 5.8) at **2a8c8d40**, an elbow dragged (5.37) at **ac2c6cd8**, handles on the screen and fingers in a shape (5.38) at **f56c7c47**, passing out (5.39) at **8d19a72a**, the camera (5.41) at **37ac9247**, the phone's camera, mouse and photo (5.42) at **7294fcf9**, faces as they are worn (5.43) at **b9c94910**, the signs' tables and words (5.44) at **cc47cb1e**, the liquids that stay (5.45) at **c121d3ee**, and the hands' poser (6) with 5.46 to 5.53 at **b9b497af**, and stand-ins, plain models and room for a skeleton (5.8, 5.36) with 5.54 to 5.61 at **54003835**, and who has each hand, actors' settings and the commands (5.62 to 5.64) with the ears (5.5) at **e5fe500a**, and the toybox, the hands that hold a prop, what is done with one, and carrying (5.68 to 5.70) at **85f49b1c**. The counts of section 8 are those of 5.45: they weren't taken anew since. Where this text and the code differ, the code is right.
 
 Start with [README.md](README.md). Not repeated here: why ([decisions.md](decisions.md)), each fix ([fixes.md](fixes.md)), numbers ([performance.md](performance.md)), bringing a branch over and how to add things ([porting.md](porting.md)), the suites and game checks ([testing.md](testing.md)).
 
@@ -737,7 +737,7 @@ Suite `tests/Scene`. Commits `b2e9b68` to `68e74d5`. Not tried in the game.
 | `scene.Strokes` | `Strokes` (`SceneFacts.cs`) | `Stroke`: a hand stroking or fingering, a pair's too whose DPS this game wasn't told | `UpdateHandDps` (`HandDps.cs`) |
 | `scene.Kisses` | `Kisses` (same) | `KissLink` | `UpdateKiss` (`Kiss.cs`) |
 | `scene.Mouths` | `Mouths` (same) | `OralLink`: a mouth that bobs or licks. One told to keep still isn't in it | `UpdateOral` (`Oral.cs`) |
-| `scene.Carries` | `Carries` (same) | `CarryPair` | `UpdateCarry` (`Carry.cs`) |
+| `scene.Carries` | `Carries` (same) | `CarryPair` | `UpdateCarry` (`Frame.cs`), out of `Carrying` and `CarryPoser` |
 
 - **A fact is published whole and never changed.** Its maker calls `scene.Publish(DpsLinks.Of(scene.Dps, list))`. `Of` gives back the same object while nothing in it has changed, so an unchanged frame leaves nothing for the garbage collector. Whoever goes through one while a newer one is published reads on in the old one, on any thread.
 - **One maker for each.** `Publish` is open to all of `Plugin`, and no test holds this.
@@ -746,7 +746,9 @@ Suite `tests/Scene`. Commits `b2e9b68` to `68e74d5`. Not tried in the game.
 - **`scene.Stances` and `scene.Posed` aren't published.** They look into `kissStances` and `handsPosedNow` at the moment you ask, because both change while the bones are posed. What `Stances.Of` returns is to be read only. Who changes one takes it from the dictionary: `KissLegs`, `GposeStance` and `SurfaceBody` the first, `Hands`, `HandPlaceArm` and `Phone` the second.
 - **Turned off or logged out**, the row `scene` in `Stops` empties all five, and `dpsBeforeGpose`. `Stances` and `Posed` are their makers' to empty. For the first that's the row `kneels` (`KissStancesLetGo`): logged out they are over at once, turned off nobody is held down any more, and what is left once the bones aren't posed (half a second later) is over too (`KissStancesOver`, called in `BonesBefore`). A crouch by the wheel is the row `crouch wheel`: your level and those kept in GPose go.
 
-Not in it: `carryPosed` and `carryCarriers`, whether GPose is on, who is an actor.
+Who has been posed as carrying or carried in this frame is in it too, set by `CarryPoser`: `CarryMoved(who)` for the carried one, `Carrier(who)` for the other, `InCarryPose(who)` for either.
+
+Not in it: whether GPose is on, who is an actor.
 
 ### 5.18 What came with 0.1.1933
 
@@ -757,7 +759,7 @@ Merge `cdcb813`, with main as it was by then `0f41bd2`; after review `c0f1446`, 
 | Dropped, thrown, kicked, broken | `RpTumble`, `RpThrow`, `RpHitThem`, `RpBreaking`, `RpTossing` | `Tumble`, `TumbleRun`, `TumbleShapes`, `TumbleWords`, `RagAround`, `RagWorld`, `Shatter`, `RpToss`, `RpWindUp` |
 | Balls, hoop, darts | `RpBallGame`, `RpBallHold` | `TumbleBalls`, `BallShapes`, `RpBalls` |
 | Handed over, lit for, fed, caught | `RpSharing`, `RpSharingHold`, `RpFeed` | `RpTogether`, `RpFeeding` |
-| Food, smokes that burn down, soap bubbles | `RpEasy`, `RpSnacking`. `RpAsh` and `RpBubbles` are `PropSparks` and `PropSoap` now: 5.22 | `RpSnack`, `RpHabit`, `RpDrag`, `RpBurning`, `SoapBubbles` |
+| Food, smokes that burn down, soap bubbles | None: `RpEasy` is a part of `PropHands`, `RpSnacking` of `PropDoings` (5.69). `RpAsh` and `RpBubbles` are `PropSparks` and `PropSoap` now: 5.22 | `RpSnack`, `RpHabit`, `RpDrag`, `RpBurning`, `SoapBubbles` |
 | Dumbbell, fan, towel, bag, book, pistol | `RpGymHold`, `RpShoulder`, `RpPurseHold`, `RpBookHold`, `RpPistol` | `RpGym`, `RpTowel`, `RpPurse`, `RpBooks` |
 | Passing out, caffeine | `RpJittery`. `RpPassOut` and `RpOutBubble` are `PassedOut` and `PassedOutBubble` now: 5.39 | `RpSleepy`, `RpOutPose`, `RpOutData`, `RpCaffeine` |
 | A title in Honorific | `HonorificTitle` | `StatTitle` |
@@ -1298,7 +1300,7 @@ Suites `tests/Props` (against `props.txt`), `tests/PropTake`, `tests/Tumble`. Co
 | `PropRoom`, `PropSight`, `PropCalm` | `RpRoom.cs`, `RpUnseen.cs`, `RpCalm.cs` | Whose have a model, whose nobody sees, what lies still |
 
 - **Whoever keeps something by a prop or by its holder hears of it:** `Taken`, `Leaves`, `Gone`, `Clearing`, `Cleared`, `Failed`, `Forgot`. `Props` writes to nobody. Who hears what is in `HearProps` (`PropsMade.cs`).
-- **Still `Plugin`'s:** `PropsMade.cs`, where it is put together; `PropHands.cs`, the arms that hold a prop, a cup to somebody's lips among them (planned: 6.4i); `PropDoings.cs`, what waits its turn (planned: 6.4j). `Props.Scene` is handed out as it is: its callers ask it some forty different things.
+- **Still `Plugin`'s:** `PropsMade.cs`, where it is put together. The arms that hold a prop, and what is done with one: [5.69](#569-prophands-and-propdoings). `Props.Scene` is handed out as it is: its callers ask it some forty different things.
 
 ### 5.47 Drunk, leaning, standing
 
@@ -1577,6 +1579,61 @@ Step 6.3h. Commits `42dc8998` to `e6e70543`. Suites that ask it: `OwnObjects`, `
 - **It knows nothing of leading.** `Companions.Callbacks` tells `LeadWalk.cs` that a copy has taken over, has arrived or is gone; that is where hands, leash and place are passed on. Both sides' order is as before: the real one is let go of, the copy led, then what held the real one moves over.
 - A balloon let go of keeps its copy until it has floated off.
 - Who is led and how is still `Plugin`'s (planned: 6.3i, 6.3j).
+
+### 5.68 The toybox
+
+Steps 6.4l and 6.4m. Commits `2a0ea44b` to `64ca430d`. Suites: `ToyStrokes`, `ToysOnBodies`, `Contracts`; only compiled. Not tried in the game.
+
+| Class | File | What |
+|---|---|---|
+| `ToyKinds`, static | `ToyKinds.cs` | The toys, in the order pairs know them by, and their looks. `ToyCount` is how many |
+| `ToyMaths`, static | `ToyMaths.cs` | How a toy bends and moves |
+| `Toybox` (`toybox`) | `ToyBox.cs` | What is in your hands, a pair's yes to it, the words for pairs. `ToyHeld` is a toy as held, `ToySent` as a pair sent it |
+| `ToyPosing` (`toyPosing`), with `Wand` in it | `ToyPosing.cs` | The toys in the hands as posed, whom they are in or on, what the wand buzzes |
+| `ToyboxWindow`, `ToyPanel` | `ToyWindow.cs` | The Toys window, the handles of a held toy |
+
+- **`Toybox` says what, `ToyPosing` says where.** `toybox.HeldIn(side)` is the kind in a hand, -1 for none. `toyPosing.Taken()` is who has a toy where, `IsStandIn(actor)` whether something is one of its stand-ins.
+- `Taken()` is a span over the frame's own list. Go through it at once and keep nothing of it.
+- **An unchanged toy is the same object as the frame before,** and who stands near is looked up once a frame, only if a toy wants a target.
+- `ToyPosing` is made before `Toybox`, both after the jiggles and the jets' `Needs`. What is made earlier gets a lambda.
+
+### 5.69 PropHands and PropDoings
+
+Steps 6.4i and 6.4j, with the refused claim (U9). Commits `c9567e76` to `8ca1c5bc`, and `2a524a3b`, `85f49b1c`. Suites: `Props` (new: arm speeds and weights, the waits, a body measured again), `PropTake`, `PropFaces`, `LeanPreview`, `Contracts` (`HandedOver`); only compiled. Not tried in the game.
+
+| Class | File | What |
+|---|---|---|
+| `PropHands` (`propHands`) | `PropHands.cs`, `RpCarry.cs`, `RpEven.cs`, `RpNewBody.cs`, `RpBringing.cs`, and a part in `RpEasy.cs` | The arms that hold a prop, the fingers round it, how a hand was moved on it, how big somebody's body is |
+| `PropWay` | `RpEven.cs` | A prop's way to the hand: the grip before, where it started, how far it is |
+| `PropDoings` (`propDoings`) | `PropDoings.cs`, `RpAuto.cs`, `RpMore.cs`, `RpSnacking.cs`, parts of `RpAtTheBar.cs`, `RpPhone.cs` and `RpWindow.cs` | What is done with a prop: taken out, lit, smoked by itself, put away; which hand is free; the line that says why not |
+| `PropWaits` | `PropDoings.cs` | What waits until models are there or something is over |
+| `Bartending` (`propDoings.Drinks`) | `RpMaking.cs`, a part of `RpAtTheBar.cs` | A drink made step by step |
+| `BarSips` (`propDoings.Sips`) | `RpAtTheBar.cs` | A sip at the bar, and the hand left on the glass |
+
+- **An arm is shown as it was when you asked:** `propHands.RpArmOf(who, side)` gives an `RpArmView`, or nothing. Nobody outside changes an arm.
+- **One request for each hand** (`RpHandWish`) says who gets it: holding, helping, leaning, throwing or the phone. `Rate` in it is how fast.
+- **There is one wait of each kind** (`PropWait`). A new one takes the old one's place. Models are waited for three seconds at most.
+- **What is in your hand stays there** unless it is held out to that pair, or **Pairs can light and pour for me** is on (`RpKeepInHand`, `RpSharing.cs`). A higher count from anybody else is refused, and yours goes above it, so that every screen leaves it with you. Equal counts, both at once: the host decides, as for all that is shared.
+- **Whom you took something from may refuse in turn.** `RpItem.StillSay` has the pairs that said it was theirs as you took it. Their higher count stands until they have let go of it. Without this two plugins would raise their counts against each other for ever.
+- **A resting body that moves by less than a millimetre is the same body.** Another race, another number of bones or more than that, and both hands put down what they hold and are measured anew. The log has all four values before and after.
+- **Still `Plugin`'s:** putting down and where (planned: 6.4o), the menus in `RpMake.cs` (6.4p), throwing (6.4r), what leaning asks (6.4n) and the holds of their own, like dumbbells and bags (6.4u). They are handed in as functions, in `PropsMade.cs`.
+
+### 5.70 Carrying and CarryPoser
+
+Steps 6.6b and 6.6c. Commits `6d1e239f` to `39a546c3`. Suites: `Contracts` (new: a yes and a no for every way of carrying), `PassedOut`, `Leaning`, `FrameSteps`; only compiled. Not tried in the game.
+
+| Class | File | What |
+|---|---|---|
+| `Carrying` (`carrying`) | `Carry.cs` | Whom you carry, who carries you, what was agreed to, the commands, the window, carries between actors in GPose, the words for pairs |
+| `CarryPoser` (`carryPoser`) | `CarryPoser.cs` | The two bodies posed, eased in and out, measured, the holding hands on the skin |
+| `CarrySkeleton` | `CarryPoser.cs` | The bones a carry needs, kept on `Rig` |
+
+- **`CarryPoser` knows nothing of `Carrying`.** `UpdateCarry` (`Frame.cs`) gathers yours, the pairs' and the actors' carries into one list and hands it on.
+- **`carrying.CarriedBy`** is the pair who carries you, 0 for none. `EndCarryFollow()` ends walking with them, `ClearCarryPoses()` the poses.
+- `CarryShown(who)` is whom the poses are for: the copy that stands in, in GPose the actor there. It asks `Companions` through functions, which is made later.
+- `ApplyCarry` is a row of steps for each pair now. One that fails ends that pair's, not the others'.
+- After a kiss, the arms that carry are posed again, and the kiss is told which bodies that changed.
+- The yes and no of pairs is still shared with leashes and kisses in `ConsentRules.cs` (planned: 5.4).
 
 ## 6. The arms now
 
@@ -1993,6 +2050,13 @@ Whole files, what was in `Plugin.cs`, and methods that are gone: [porting.md](po
 | `WrapAngle` | `WrapPi`, which did the same |
 | `LeadWalk.cs`: `npcClones`, `StartClone`, `UpdateClones`, `ForgetClone`; `PairCopies.cs`, `FloorProbe.cs` | `Companions`: 5.67 |
 | `LookOf`, `LooksRight`, `ApplyLook`; `HideHiddenNamePlates`, `UpdateTargetCircle` | `CopyLooks`; `HiddenNamePlates`, `TargetCircle` |
+| `ToyBox.cs`: `Toys` and the other tables; the arithmetic; `toyInHand`, `toyboxNow`, `PutToysAway`, `ApplyToybox`, `ToyboxTaken`, `ToyStandInActor` | `ToyKinds`; `ToyMaths`; `Toybox`: `HeldIn(side)`, `Now`, `PutAway()`, `PoseHeld`; `ToyPosing`: `Taken()`, `IsStandIn(actor)`: 5.68 |
+| `PropHands.cs` in `Plugin`: `rpArms`, `RpTrack`, `RpArmWeight`, `RpEditOf` | `PropHands`: `RpArmOf(who, side)`, and the others by their names: 5.69 |
+| `rpSaid`, `RpFreeHand`, `RpDo`, `RpLetUp`; `rpBar`; `rpMaking` | `PropDoings`: `Say(why)`, `Equip`, `FreeHand`, `RpDo`, `RpLetUp`; its `Sips`; its `Drinks`: 5.69 |
+| `RpItem`'s start, holder and progress on the way to a hand | `RpItem.Way`, a `PropWay` |
+| `Carry.cs` in `Plugin`: `carries`, `carriedByOwner`, `sceneCarries`, `CarryStop` | `Carrying`: `CarryCount`, `CarriedBy`, `SceneCarries`, `CarryStop`: 5.70 |
+| `carryPosed`, `carryCarriers` | `scene.CarryMoved(who)`, `.Carrier(who)`, `.InCarryPose(who)`, `.CarriedCount`, `.CarrierCount` |
+| `carryEase`, `ApplyCarry`, `CarryReach`, `CarryShown` | `CarryPoser`, from `Carry.cs` into `CarryPoser.cs` |
 
 ### Caches now on Rig
 
@@ -2063,7 +2127,7 @@ A class uses its own layer and the ones below. Each class's layer, and what each
 | 3 Owners | 3.1 `GameHooks` (landed), 3.2 `Background` (landed), 3.3 `Overlay` (landed), 3.4 `OwnObjects` (landed), 3.5 `SoundEngine` (landed), 3.6 `Skeletons` (landed), 3.7 `SkinLibrary` (landed) |
 | 4 Hands and preview | 4.0 `SkinNow` (landed), 4.1 `Arms` (landed), 4.2 `ApplyHandSet` cut up in place (landed), 4.3 no shared scratch, `Contact` and `Tube` (landed), 4.4 `HandPoser` (landed), 4.5 `Holds` and the parts of `HandHold` (its kinds stay flags; landed), 4.6 `HandPreview`, grabbing, one owner of the mouse |
 | 5 Facts and sync | 5.1 `Scene` (landed), 5.2 `StateOut`, the state going out (landed), 5.3 the state coming in, 5.4 `Consents` |
-| 6 Features | One at a time: 6.1 fight, undressing, toys, animation sync, perf (6.1f, `ModMeta` and `ModOptions`, and 6.1m, `Sounds`, landed); 6.2 stand-ins and fluids (6.2a, `StandInFrame`, 6.2b, `Drool`, 6.2c, `FluidLooks`, `FluidSlots` and `CumGroup`, 6.2d, `KeptFluid`, `Puddles` and `Sweeps`, 6.2e, `Shots`, 6.2f, `Jets` and `FluidPick`, and 6.2g, `Flood`, `PullOutRope`, `Strings` and `Drips`, landed); 6.3 movement, companions, leash (6.3a, phones, crowd and signs out of the leashes' step, 6.3b, the camera, 6.3c, `HeldPlayers`, 6.3d, `PresenceGame` and `WeaponFollow`, 6.3e, `Walker`, 6.3f, `StandIns` and `StandInLooks`, 6.3g, `LeashPoints`, and 6.3h, `Companions`, landed); 6.4 props (6.4a, `PropModels` and `PropPack`, 6.4b, `Grips`, 6.4c, what they give off and a drink's colour, 6.4d, `PropFaces`, 6.4e, `SurfaceLook`, and 6.4f, `ToysOnBodies`, landed); 6.5 soft parts, DPS, climax (6.5a, what everybody borrows, 6.5b, the faces' tables, 6.5c, `Voices` and a DPS's sounds, 6.5e, `HairFalls` and `Dangles`, 6.5f, `Cages` and `Knots`, 6.5g, `OpenMouths` and `OpenHoles`, 6.5h, `Faces` and `HeldFaces`, 6.5i, `LineUps`, `DpsSpeeds` and `SceneAligns`, and 6.5j, `DpsBender` and `TestToy`, landed); 6.6 kiss, carry, phone (6.6a, `Crouching`, 6.6d, `LegSolver` and `Leaning`, 6.6h, the phone's camera, mouse and photo, and 6.6i, `PhoneCrowd` and `WornFace`, landed); 6.7 GPose and actors (6.7b, looks and animations, landed); 6.8 signs (6.8a, `HandleScreen`, `FingerShape` and `BoneShape`, 6.8b, `SignTables` and `SignText`, and 6.8c, `PairEmotes`, landed) |
+| 6 Features | One at a time: 6.1 fight, undressing, toys, animation sync, perf (6.1f, `ModMeta` and `ModOptions`, and 6.1m, `Sounds`, landed); 6.2 stand-ins and fluids (6.2a, `StandInFrame`, 6.2b, `Drool`, 6.2c, `FluidLooks`, `FluidSlots` and `CumGroup`, 6.2d, `KeptFluid`, `Puddles` and `Sweeps`, 6.2e, `Shots`, 6.2f, `Jets` and `FluidPick`, and 6.2g, `Flood`, `PullOutRope`, `Strings` and `Drips`, landed); 6.3 movement, companions, leash (6.3a, phones, crowd and signs out of the leashes' step, 6.3b, the camera, 6.3c, `HeldPlayers`, 6.3d, `PresenceGame` and `WeaponFollow`, 6.3e, `Walker`, 6.3f, `StandIns` and `StandInLooks`, 6.3g, `LeashPoints`, and 6.3h, `Companions`, landed); 6.4 props (6.4a, `PropModels` and `PropPack`, 6.4b, `Grips`, 6.4c, what they give off and a drink's colour, 6.4d, `PropFaces`, 6.4e, `SurfaceLook`, 6.4f, `ToysOnBodies`, 6.4i, `PropHands`, 6.4j, `PropDoings`, `Bartending` and `BarSips`, 6.4l, `Toybox`, and 6.4m, `ToyPosing`, landed); 6.5 soft parts, DPS, climax (6.5a, what everybody borrows, 6.5b, the faces' tables, 6.5c, `Voices` and a DPS's sounds, 6.5e, `HairFalls` and `Dangles`, 6.5f, `Cages` and `Knots`, 6.5g, `OpenMouths` and `OpenHoles`, 6.5h, `Faces` and `HeldFaces`, 6.5i, `LineUps`, `DpsSpeeds` and `SceneAligns`, and 6.5j, `DpsBender` and `TestToy`, landed); 6.6 kiss, carry, phone (6.6a, `Crouching`, 6.6b, `Carrying`, 6.6c, `CarryPoser`, 6.6d, `LegSolver` and `Leaning`, 6.6h, the phone's camera, mouse and photo, and 6.6i, `PhoneCrowd` and `WornFace`, landed); 6.7 GPose and actors (6.7b, looks and animations, landed); 6.8 signs (6.8a, `HandleScreen`, `FingerShape` and `BoneShape`, 6.8b, `SignTables` and `SignText`, and 6.8c, `PairEmotes`, landed) |
 | 7 Edges | Settings passed in (7.1a, the state's writers, 7.1b, `ActorSettings`, 7.1c, the DPS pages, and 7.1d, settings named by `nameof`, landed), a test for the layers (7.4a, landed), the IPC's gates in one place (7.2a, landed), what the windows are drawn with (7.3b, landed), one table of commands (7.3c, landed), IPC as translation only, commands, keys and windows, `source/Forward/` empty, nothing reaches back into `Plugin` |
 
 Decided on the order: 3.1, then 3.2, then 3.3 to 3.5, then 3.6, then 3.7. `Scene` (the first step of stage 5) came right after 3.7 and before 4.1, because `Arms`, `HandPoser` and `Holds` all ask who is in a DPS, kissing or carrying. Stage 6 holds about two thirds of the code.
