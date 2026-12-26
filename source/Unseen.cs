@@ -6,11 +6,17 @@ namespace GrabbySlappy;
 
 // Who's too far from the camera, or off the screen, to be worth posing. Used by name alone (Globals.cs).
 internal static class Unseen {
-    internal static Vector2 viewAt, viewSize;           // (the screen, as the UI last had it)
+    // (the screen, as the UI last had it)
+    internal static Vector2 viewAt { get; private set; }
+    internal static Vector2 viewSize { get; private set; }
+
+    /// <summary>(UI, once a frame) Where the screen is and how big: for what the bone update leaves out when it's off it.</summary>
+    internal static void Screen(Vector2 at, Vector2 size) => (viewAt, viewSize) = (at, size);
 
     /// <summary>Further than 16 m from the camera: faces, the mouth, the holes and the shaft aren't posed (too small to see).
     /// Never you, nor anyone within 5 m of you.</summary>
-    internal const float PosedWithin = 16f, PosedRoundYou = 5f;
+    internal const float PosedWithin = 16f;
+    private const float PosedRoundYou = 5f;
     internal static bool FarFromCamera(nint actor) => FarFromCamera(actor, PosedWithin);
 
     /// <summary>The same, this far from the camera (never you, nor anyone within 5 m of you).</summary>
@@ -27,9 +33,9 @@ internal static class Unseen {
     }
 
     // (who's off the screen this frame - worked out once each, a frame)
-    internal static readonly Dictionary<nint, bool> offScreenNow = new();
-    internal static int offScreenFrame = -1;
-    internal const float OffScreenNeverWithin = 2f;   // (m from you: posed whether they're on the screen or not)
+    private static readonly Dictionary<nint, bool> offScreenNow = new();
+    private static int offScreenFrame = -1;
+    private const float OffScreenNeverWithin = 2f;   // (m from you: posed whether they're on the screen or not)
 
     /// <summary>Not on the screen at all this frame - behind the camera, or off to a side by more than their own size:
     /// nothing of them to pose for. Never you, nor anyone right by you, nor in GPose (the camera's anywhere).</summary>

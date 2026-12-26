@@ -375,7 +375,8 @@ public sealed partial class Plugin {
 
     private void FrameStart() {
         PerfFrame();
-        { var view = Dalamud.Bindings.ImGui.ImGui.GetMainViewport(); viewAt = view.Pos; viewSize = view.Size; }   // (the screen, for what the bone update leaves out when it's off it)
+        var view = Dalamud.Bindings.ImGui.ImGui.GetMainViewport();
+        Unseen.Screen(view.Pos, view.Size);
         UpdateTyping();   // (typing in the chat box: none of our keys)
         keysOff = !KeysAllowedNow();
         NoteCombos();

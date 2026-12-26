@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Numerics;
 using Dalamud.Game.ClientState.Objects.Types;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
@@ -32,11 +31,8 @@ public sealed partial class Plugin {
     /// <summary>Every frame, after the game has posed everyone: move the springs on and put them on the bones.</summary>
     private readonly HashSet<nint> stepAlive = new();
     private unsafe void StepAndApply() {
-        var now = clock.Elapsed.TotalSeconds;
-        var dt = (float)Math.Clamp(now - lastStep, 0, 0.05);
-        lastDtReal = (float)Math.Clamp(now - lastStep, 0, 1);   // (as long as the frame really took: not cut short)
-        lastStep = now;
-        lastDt = dt;
+        FrameTime.Next();
+        var dt = lastDt;
         Tick60(dt);
         if(bodies.Count == 0) return;
         var alive = stepAlive;
