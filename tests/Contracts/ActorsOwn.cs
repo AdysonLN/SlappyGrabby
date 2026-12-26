@@ -62,6 +62,23 @@ internal static class ActorsOwn {
         }
         foreach(var name in Said.Split(' ').Except(found)) wrong.Add($"{name}: not said any more, or not found");
         check("an actor's own settings are said, not yours", wrong, $"{found.Count} settings, each of them other than yours");
+
+        // (a speed of yours changed while it goes, the actor's set to another, or to the same: theirs is as set, and yours goes on)
+        wrong.Clear();
+        const int Bob = 2;
+        h["OralBobSpeed"] = 40f;
+        var (live, when) = ((float[])h.Get("rateLive")!, (float[])h.Get("rateLiveSetting")!);
+        var speeds = h.Call("CopyOf", h.Settings)!;
+        foreach(var set in new[] { 40f, 90f }) {
+            (live[Bob], when[Bob]) = (77f, 40f);
+            Headless.Set(speeds, "OralBobSpeed", set);
+            TextOf(speeds);
+            var style = ((IDictionary)h.Get("gposeStyles")!)[actor]!;
+            var mouth = (System.Runtime.CompilerServices.ITuple)Headless.Field(style.GetType(), "Oral")!.GetValue(style)!;
+            if(mouth[1] is not float bobs || bobs != set) wrong.Add($"set to {set}: theirs goes at {mouth[1]}");
+            if(h.Call("RateNow", Bob, h.Settings) is not 77f) wrong.Add($"theirs set to {set}: yours no longer goes at 77");
+        }
+        check("a speed you've changed while it goes is yours alone", wrong, "so it is");
     }
 
     /// <summary>What else it could be: a few, as one alone may be past what's kept to.</summary>
