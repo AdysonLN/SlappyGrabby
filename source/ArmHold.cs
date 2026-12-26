@@ -486,7 +486,7 @@ public sealed partial class Plugin {
                     var scene = new ArmScene(mine, who, who == me ? null : theirs);
                     _ = scene.Surface;   // (made here, not in the bone update)
                     scene.MakeLean();
-                    try { if(who == me && !armWarm) WarmArm(scene); } catch(Exception ex) { Log.Warning(ex, "[arm] couldn't warm up"); }
+                    try { if(who == me && !armWarm) WarmArm(scene, stopping); } catch(Exception ex) { Log.Warning(ex, "[arm] couldn't warm up"); }
                     armScenes[who] = scene;
                 } catch(Exception ex) { Log.Warning(ex, "[arm] couldn't put the bodies together"); }
             });
@@ -527,10 +527,12 @@ public sealed partial class Plugin {
 
     /// <summary>All of APE compiled ahead, as our own code is (Warm.cs), and the belly taken hold of once on the body at rest, for nobody to see: left to
     /// your first click, it would stand still for a tenth of a second.</summary>
-    internal static void WarmArm(ArmScene scene) {
+    internal static void WarmArm(ArmScene scene, CancellationToken stopping) {
         armWarm = true;
-        foreach(var (method, with) in WarmMethods(typeof(ArmRig).Assembly))
+        foreach(var (method, with) in WarmMethods(typeof(ArmRig).Assembly)) {
+            if(stopping.IsCancellationRequested) return;
             try { RuntimeHelpers.PrepareMethod(method.MethodHandle, with); } catch(Exception) { }
+        }
         var mine = scene.Mine;
         Vector3 hips = default;
         for(var b = 0; b < mine.Main; b++) if(mine.Data.Bones[b].Name == "j_kosi") hips = mine.Rest[b].Translation;

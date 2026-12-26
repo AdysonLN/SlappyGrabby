@@ -6,6 +6,7 @@ using System.Linq;
 using System.Numerics;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Threading;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
 using GameCharacter = FFXIVClientStructs.FFXIV.Client.Game.Character.Character;
@@ -174,8 +175,8 @@ public sealed partial class Plugin {
             }
             var why = $"presets {presets}; temporary settings: {string.Join("; ", temporary)}";
             var (at, facing, race, parents) = (spot.Rest, Vector3.Normalize(spot.RestNormal), cloud.Race, cloud.Parents);
-            Background.Surely("undressing looked up", () => {
-                try { lookup.Found = FindPartial(models, at, facing, race, parents, settings, root, locked, why); }
+            Background.Run("undressing looked up", stopping => {   // (what's found is taken off by a later frame: nothing to finish once there are none)
+                try { lookup.Found = FindPartial(models, at, facing, race, parents, settings, root, locked, why, stopping); }
                 catch(Exception ex) { Log.Warning($"[undress] partial: the lookup failed ({ex})"); }
                 finally { lookup.Done = true; }
             });
@@ -191,7 +192,7 @@ public sealed partial class Plugin {
     private PartialOption? FindPartial(List<(int Model, string File, string GamePath, uint Attributes, uint Shapes, ushort Id, byte Variant)> models,
         Vector3 at, Vector3 facing, ushort race, Dictionary<string, string> parents,
         Dictionary<string, (bool Enabled, int Priority, Dictionary<string, List<string>> Options, bool Inherited, bool Temporary)> settings, string root, HashSet<string> locked,
-        string why) {
+        string why, CancellationToken stopping) {
         if(FindPiece(models, at, facing, race, parents) is not var (index, parts, mdl)) { Log.Information("[undress] partial: no gear under the hand - the whole slot"); return null; }
         var hit = models[index];
         var (equip, slot, letter) = GearModels[hit.Model];
@@ -201,6 +202,7 @@ public sealed partial class Plugin {
         var mods = new Dictionary<string, (ModMeta Meta, int Priority, Dictionary<string, List<string>> Options, bool Temporary)>();
         var unread = new List<string>();
         foreach(var (dir, s) in settings) {
+            if(stopping.IsCancellationRequested) return null;
             if(!s.Enabled) continue;
             if(ReadModMeta(Path.Combine(root, dir)) is { } meta) mods[dir] = (meta, s.Priority, s.Options, s.Temporary);
             else unread.Add(dir);

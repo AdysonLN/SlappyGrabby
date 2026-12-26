@@ -875,7 +875,7 @@ public sealed partial class Plugin {
         private Task running = Task.CompletedTask;
         private bool over;
 
-        public void Start(SyncEndpoint endpoint, string key) => running = Background.Run("sync", _ => Loop(endpoint, key, cancel.Token));   // (unloading: it still sends the let go, and ends with StopSync)
+        public void Start(SyncEndpoint endpoint, string key) => running = Background.Run("sync", _ => Loop(endpoint, key, cancel.Token));   // (ends with StopSync, unloading too: the pairs see you gone)
 
         public void Send(string json) {
             if(over || outbox.Count > 256) return;

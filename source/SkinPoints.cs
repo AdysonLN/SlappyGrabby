@@ -371,6 +371,7 @@ public sealed partial class Plugin {
     /// that has the game's thread, and waits for us.</summary>
     private static (string[] InPlace, string[] For)? AskOnFrame(nint actor, int objectIndex, string[] models, string[] files) {
         unsafe (string[], string[])? Ask() {
+            if(Background.Stopping.IsCancellationRequested) return null;   // (its turn comes after we're unloaded: nobody waits for it any more)
             if(!Presence.Has(actor) || ((GameCharacter*)actor)->GameObject.ObjectIndex != objectIndex) return null;
             var inPlace = (string[])models.Clone();
             try {
@@ -444,6 +445,7 @@ public sealed partial class Plugin {
             var bestVotes = 0;
             foreach(var (race, n) in votes) if(n > bestVotes) { bestVotes = n; guessRace = race; }
             foreach(var file in files) {
+                if(Background.Stopping.IsCancellationRequested) return;   // (unloading waits for us, on the game's thread)
                 var shortName = Path.GetFileName(file);
                 if(Known(file) != file) shortName += $" (as {Path.GetFileName(Known(file))})";
                 var named = RaceDeformer.RaceOf(Known(file));
