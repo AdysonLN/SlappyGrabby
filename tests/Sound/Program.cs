@@ -2,6 +2,9 @@ global using static GrabbySlappy.SoundEngine;   // (as source/Globals.cs has the
 global using static GrabbySlappy.ClimaxTimes;
 using System;
 using System.Diagnostics;
+using System.IO;
+using System.Runtime.CompilerServices;
+using System.Security.Cryptography;
 using System.Threading;
 
 namespace GrabbySlappy.Tests;
@@ -25,9 +28,17 @@ internal static class Program {
         OutputCases.Run();
         PairCases.Run();
         MoanCases.Run();
+        EarsLibrary();
         GameSoundCases.Run();
         Console.WriteLine(failed == 0 ? "all right" : $"{failed} failed");
         return failed;
+    }
+
+    private static void EarsLibrary([CallerFilePath] string file = "") {
+        var folder = Path.Combine(Path.GetDirectoryName(file)!, "..", "..", "source", "Ears");
+        var note = File.ReadAllLines(Path.Combine(folder, "SlappyEars.txt"));
+        var hash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(Path.Combine(folder, "SlappyEars.dll"))));
+        Check("SlappyEars.dll matches the hash beside its source", note is [{ Length: > 0 }, var line] && line == $"SHA-256 {hash}", hash);
     }
 
     private static void Device() {
