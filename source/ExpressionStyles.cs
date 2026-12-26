@@ -10,104 +10,10 @@ namespace GrabbySlappy;
 // peak, each thrust a kick through the brows and lids. The reactions still play on top, lighter, on the brows and cheeks
 // only. Demo (dev): on you a while, thrusts and a climax faked, drool off the tongue's tip (Drool.cs).
 public sealed partial class Plugin {
-    // (Ahegao: eyes rolled up, brows raised, jaw dropped, tongue out)
-    private static readonly FaceDelta[] FaceAhegao = {
-        new("j_f_ago", new(-0.00000f, -0.00000f, -0.00000f), new(-0.00000f, -0.00000f, -0.14656f, 0.98920f), new(1.00000f, 1.00000f, 1.00000f)),
-        new("j_f_dhoho_l", new(-0.00034f, 0.00015f, -0.00041f), new(-0.01014f, 0.02025f, 0.01036f, 0.99969f), new(1.00000f, 1.00000f, 1.00000f)),
-        new("j_f_dhoho_r", new(-0.00037f, -0.00002f, 0.00041f), new(0.01014f, -0.02025f, 0.01036f, 0.99969f), new(1.00000f, 1.00000f, 1.00000f)),
-        new("j_f_dmemoto_l", new(0.00029f, 0.00123f, -0.00040f), new(0.01934f, -0.01375f, -0.02805f, 0.99932f), new(1.00000f, 1.00000f, 1.00000f)),
-        new("j_f_dmemoto_r", new(0.00024f, 0.00098f, 0.00086f), new(-0.01934f, 0.01375f, -0.02805f, 0.99932f), new(1.00000f, 1.00000f, 1.00000f)),
-        new("j_f_dmiken_l", new(0.00166f, -0.00097f, -0.00037f), new(0.00760f, 0.02384f, -0.03765f, 0.99898f), new(1.00000f, 1.00000f, 1.00000f)),
-        new("j_f_dmiken_r", new(0.00164f, -0.00106f, 0.00010f), new(-0.00760f, -0.02384f, -0.03765f, 0.99898f), new(1.00000f, 1.00000f, 1.00000f)),
-        new("j_f_dslip_l", new(-0.00472f, -0.00393f, -0.00104f), new(0.14327f, 0.00221f, 0.16057f, 0.97657f), new(1.00000f, 1.00000f, 1.00000f)),
-        new("j_f_dslip_r", new(-0.00500f, -0.00436f, -0.00100f), new(-0.14327f, -0.00221f, 0.16057f, 0.97657f), new(1.00000f, 1.00000f, 1.00000f)),
-        new("j_f_eye_l", new(0.00003f, -0.00003f, 0.00001f), new(-0.00369f, -0.05984f, 0.06142f, 0.99631f), new(1.00000f, 1.00000f, 1.00000f)),
-        new("j_f_eye_r", new(-0.00000f, -0.00002f, -0.00002f), new(0.00587f, 0.02938f, 0.08826f, 0.99565f), new(1.00000f, 1.00000f, 1.00000f)),
-        new("j_f_hana_l", new(-0.00053f, 0.00026f, -0.00050f), new(0.00898f, -0.00311f, -0.00311f, 0.99995f), new(1.00000f, 1.00000f, 1.00000f)),
-        new("j_f_hana_r", new(-0.00057f, 0.00006f, 0.00052f), new(-0.00898f, 0.00311f, -0.00311f, 0.99995f), new(1.00000f, 1.00000f, 1.00000f)),
-        new("j_f_hoho_l", new(-0.00062f, 0.00269f, 0.00080f), new(0.01857f, -0.01459f, 0.04040f, 0.99890f), new(1.00000f, 1.00000f, 1.00000f)),
-        new("j_f_hoho_r", new(-0.00061f, 0.00280f, 0.00023f), new(-0.01857f, 0.01459f, 0.04040f, 0.99890f), new(1.00000f, 1.00000f, 1.00000f)),
-        new("j_f_mab_l", new(0.00001f, -0.00002f, 0.00001f), new(0.03856f, 0.00155f, 0.06749f, 0.99697f), new(1.00000f, 1.00000f, 1.00000f)),
-        new("j_f_mab_r", new(0.00001f, -0.00002f, -0.00002f), new(-0.03856f, -0.00156f, 0.06749f, 0.99697f), new(1.00000f, 1.00000f, 1.00000f)),
-        new("j_f_mayu_l", new(-0.00161f, 0.00013f, -0.00059f), new(0.20042f, -0.02901f, -0.00404f, 0.97927f), new(1.00000f, 1.00000f, 1.00000f)),
-        new("j_f_mayu_r", new(-0.00165f, -0.00008f, 0.00047f), new(-0.20042f, 0.02901f, -0.00404f, 0.97927f), new(1.00000f, 1.00000f, 1.00000f)),
-        new("j_f_miken_01_l", new(0.00582f, -0.00932f, 0.00056f), new(0.03662f, 0.00725f, -0.03593f, 0.99866f), new(1.00000f, 1.00000f, 1.00000f)),
-        new("j_f_miken_01_r", new(0.00599f, -0.00849f, -0.00362f), new(-0.03662f, -0.00726f, -0.03593f, 0.99866f), new(1.00000f, 1.00000f, 1.00000f)),
-        new("j_f_mmayu_l", new(0.00026f, -0.00249f, 0.00099f), new(0.00262f, -0.03489f, -0.02279f, 0.99913f), new(1.00000f, 1.00000f, 1.00000f)),
-        new("j_f_mmayu_r", new(0.00038f, -0.00193f, -0.00184f), new(-0.00262f, 0.03489f, -0.02279f, 0.99913f), new(1.00000f, 1.00000f, 1.00000f)),
-        new("j_f_shoho_l", new(-0.00171f, -0.00043f, -0.00187f), new(0.00614f, -0.01622f, -0.01138f, 0.99978f), new(1.00000f, 1.00000f, 1.00000f)),
-        new("j_f_shoho_r", new(-0.00185f, -0.00108f, 0.00142f), new(-0.00614f, 0.01622f, -0.01138f, 0.99978f), new(1.00000f, 1.00000f, 1.00000f)),
-        new("j_f_uhana", new(0.00056f, -0.00016f, -0.00001f), new(-0.00000f, 0.00000f, -0.00484f, 0.99999f), new(1.00000f, 1.00000f, 1.00000f)),
-        new("j_f_ulip_01_l", new(-0.00237f, 0.00163f, 0.00013f), new(-0.00140f, 0.00993f, -0.00725f, 0.99992f), new(1.00000f, 1.00000f, 1.00000f)),
-        new("j_f_ulip_01_r", new(-0.00236f, 0.00157f, 0.00030f), new(0.00384f, -0.00985f, -0.00725f, 0.99992f), new(1.00000f, 1.00000f, 1.00000f)),
-        new("j_f_umlip_01_l", new(-0.00239f, -0.00037f, -0.00435f), new(0.01685f, 0.00826f, -0.00700f, 0.99980f), new(1.00000f, 1.00000f, 1.00000f)),
-        new("j_f_umlip_01_r", new(-0.00272f, -0.00197f, 0.00372f), new(-0.01685f, -0.00826f, -0.00700f, 0.99980f), new(1.00000f, 1.00000f, 1.00000f)),
-        new("j_f_uslip_l", new(-0.00958f, 0.00098f, -0.00047f), new(-0.06335f, -0.00761f, -0.45562f, 0.88788f), new(1.00000f, 1.00000f, 1.00000f)),
-        new("j_f_uslip_r", new(-0.00984f, 0.00053f, -0.00019f), new(0.06335f, 0.00761f, -0.45562f, 0.88788f), new(1.00000f, 1.00000f, 1.00000f)),
-        new("j_f_bero_01", new(0.04023f, 0.01215f, 0.00149f), new(-0.03663f, 0.07849f, -0.16072f, 0.98319f), new(1.00000f, 1.00000f, 1.00000f)),
-        new("j_f_dlip_01_l", new(0.00091f, -0.00119f, -0.00039f), new(0.01150f, 0.01212f, -0.16305f, 0.98648f), new(1.00000f, 1.00000f, 1.00000f)),
-        new("j_f_dlip_01_r", new(0.00092f, -0.00124f, -0.00014f), new(-0.01150f, -0.01212f, -0.16305f, 0.98648f), new(1.00000f, 1.00000f, 1.00000f)),
-        new("j_f_dmlip_01_l", new(-0.00191f, -0.00070f, -0.00362f), new(0.01546f, 0.01502f, -0.02936f, 0.99934f), new(1.00000f, 1.00000f, 1.00000f)),
-        new("j_f_dmlip_01_r", new(-0.00178f, -0.00207f, 0.00313f), new(-0.01546f, -0.01503f, -0.02936f, 0.99934f), new(1.00000f, 1.00000f, 1.00000f)),
-        new("j_f_mabdn_01_l", new(-0.00000f, -0.00013f, 0.00001f), new(0.02435f, 0.00455f, -0.03013f, 0.99924f), new(1.00000f, 1.00000f, 1.00000f)),
-        new("j_f_mabdn_01_r", new(-0.00001f, -0.00012f, -0.00006f), new(-0.02456f, -0.00323f, 0.02375f, 0.99941f), new(1.00000f, 1.00000f, 1.00000f)),
-        new("j_f_mabup_01_l", new(0.00002f, 0.00002f, 0.00000f), new(0.00000f, 0.00000f, -0.09173f, 0.99578f), new(1.00000f, 1.00000f, 1.00000f)),
-        new("j_f_mabup_01_r", new(0.00002f, 0.00002f, 0.00001f), new(0.00000f, 0.00000f, -0.07983f, 0.99681f), new(1.00000f, 1.00000f, 1.00000f)),
-        new("j_f_miken_02_l", new(-0.01928f, 0.01945f, 0.00101f), new(-0.25419f, 0.21939f, 0.63794f, 0.69303f), new(1.00000f, 1.00000f, 1.00000f)),
-        new("j_f_miken_02_r", new(-0.01920f, 0.01884f, 0.00522f), new(0.33577f, 0.00138f, 0.02625f, 0.94158f), new(1.00000f, 1.00000f, 1.00000f)),
-        new("j_f_ulip_02_l", new(-0.00032f, 0.00121f, -0.00008f), new(0.05803f, 0.02003f, 0.00829f, 0.99808f), new(1.00000f, 1.00000f, 1.00000f)),
-        new("j_f_ulip_02_r", new(-0.00031f, 0.00108f, 0.00054f), new(-0.05803f, -0.02003f, 0.00829f, 0.99808f), new(1.00000f, 1.00000f, 1.00000f)),
-        new("j_f_umlip_02_l", new(0.00013f, 0.00063f, -0.00038f), new(0.00933f, 0.00276f, 0.00138f, 0.99995f), new(1.00000f, 1.00000f, 1.00000f)),
-        new("j_f_umlip_02_r", new(0.00023f, 0.00042f, 0.00056f), new(-0.00933f, -0.00276f, 0.00138f, 0.99995f), new(1.00000f, 1.00000f, 1.00000f)),
-        new("j_f_bero_02", new(-0.00791f, -0.00274f, -0.00105f), new(0.00076f, 0.00150f, -0.07731f, 0.99701f), new(1.00000f, 1.00000f, 1.00000f)),
-        new("j_f_dlip_02_l", new(0.00036f, 0.00079f, 0.00002f), new(-0.00898f, -0.00864f, -0.02798f, 0.99953f), new(1.00000f, 1.00000f, 1.00000f)),
-        new("j_f_dlip_02_r", new(0.00037f, 0.00079f, 0.00005f), new(0.00898f, 0.00864f, -0.02798f, 0.99953f), new(1.00000f, 1.00000f, 1.00000f)),
-        new("j_f_dmlip_02_l", new(0.00077f, 0.00040f, -0.00043f), new(-0.00898f, 0.00035f, -0.05528f, 0.99843f), new(1.00000f, 1.00000f, 1.00000f)),
-        new("j_f_dmlip_02_r", new(0.00090f, 0.00015f, 0.00032f), new(0.00898f, -0.00035f, -0.05528f, 0.99843f), new(1.00000f, 1.00000f, 1.00000f)),
-        new("j_f_mabdn_02out_l", new(-0.00002f, 0.00002f, 0.00000f), new(-0.01589f, 0.00000f, -0.00794f, 0.99984f), new(1.00000f, 1.00000f, 1.00000f)),
-        new("j_f_mabdn_02out_r", new(-0.00002f, 0.00002f, 0.00001f), new(0.01589f, -0.00000f, -0.00794f, 0.99984f), new(1.00000f, 1.00000f, 1.00000f)),
-        new("j_f_mabdn_03in_l", new(0.00002f, -0.00002f, -0.00000f), new(0.00587f, -0.00000f, -0.00276f, 0.99998f), new(1.00000f, 1.00000f, 1.00000f)),
-        new("j_f_mabdn_03in_r", new(0.00001f, -0.00002f, -0.00001f), new(-0.00587f, 0.00000f, -0.00276f, 0.99998f), new(1.00000f, 1.00000f, 1.00000f)),
-        new("j_f_mabup_02out_l", new(-0.00002f, 0.00003f, -0.00000f), new(-0.01589f, -0.00000f, -0.00794f, 0.99984f), new(1.00000f, 1.00000f, 1.00000f)),
-        new("j_f_mabup_02out_r", new(-0.00002f, 0.00003f, 0.00001f), new(0.01589f, -0.00000f, -0.00794f, 0.99984f), new(1.00000f, 1.00000f, 1.00000f)),
-        new("j_f_mabup_03in_l", new(0.00001f, -0.00002f, 0.00000f), new(0.00587f, -0.00000f, -0.00276f, 0.99998f), new(1.00000f, 1.00000f, 1.00000f)),
-        new("j_f_mabup_03in_r", new(0.00001f, -0.00002f, -0.00001f), new(-0.00587f, -0.00000f, -0.00276f, 0.99998f), new(1.00000f, 1.00000f, 1.00000f)),
-        new("j_f_bero_03", new(0.00000f, 0.00000f, 0.00000f), new(-0.00041f, -0.01351f, -0.03015f, 0.99945f), new(1.00000f, 1.00000f, 1.00000f)),
-    };
-
     /// <summary>An expression style: its face (poses mixed, parts of them turned up or down), and how it moves - the
     /// eyes' flutter (rolled-up eyes), the jaw and tongue's sway, how hard a thrust kicks through it, blinks or not.</summary>
     // IDs go into presets and sync. Keep them stable when reordering or renaming the menu.
     internal sealed record ExprStyle(int Id, string Name, FaceDelta[] Face, float Flutter, float Sway, float Kick, bool Blinks, bool CapturedTongue, FacePreview? Preview = null);
-
-    // (parts of a face, by its bones: for turning one up or down in a mix)
-    internal static string FacePart(string bone) =>
-        bone.StartsWith("j_f_bero") ? "tongue" : bone is "j_f_ago" or "j_ago" or "j_f_dago" ? "jaw" : bone.StartsWith("j_f_eye") ? "eyes" :
-        bone.Contains("mab") ? "lids" : bone.Contains("ulip") || bone.Contains("uslip") || bone.Contains("umlip") ? "upperlip" :
-        bone.Contains("dlip") || bone.Contains("dslip") || bone.Contains("dmlip") ? "lowerlip" :
-        bone.Contains("mayu") || bone.Contains("miken") ? "brows" : "cheeks";
-
-    /// <summary>Poses mixed into one: each's change taken that far (its parts turned up or down - "jaw=0.5,eyes=0").</summary>
-    internal static FaceDelta[] MixFace(params (FaceDelta[] Pose, float Weight, string Parts)[] mix) {
-        var order = new List<string>();
-        var moves = new Dictionary<string, (Vector3 Move, Quaternion Turn, Vector3 Size)>();
-        foreach(var (pose, weight, parts) in mix) {
-            var by = new Dictionary<string, float>();
-            foreach(var one in parts.Split(',', StringSplitOptions.RemoveEmptyEntries)) {
-                var kv = one.Split('=');
-                if(kv.Length == 2 && float.TryParse(kv[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var f)) by[kv[0].Trim()] = f;
-            }
-            foreach(var d in pose) {
-                var w = weight * (by.TryGetValue(FacePart(d.Bone), out var part) ? part : 1f);
-                if(w == 0f) continue;
-                if(!moves.TryGetValue(d.Bone, out var was)) { order.Add(d.Bone); was = (Vector3.Zero, Quaternion.Identity, Vector3.One); }
-                moves[d.Bone] = (was.Move + d.Move * w, Quaternion.Normalize(Quaternion.Slerp(Quaternion.Identity, d.Turn, w) * was.Turn), was.Size + (d.Size - Vector3.One) * w);
-            }
-        }
-        var result = new FaceDelta[order.Count];
-        for(var i = 0; i < order.Count; i++) { var m = moves[order[i]]; result[i] = new FaceDelta(order[i], m.Move, m.Turn, m.Size); }
-        return result;
-    }
 
     // (made when first wanted: the poses they mix are other files' statics - not to be read before they're set)
     private static readonly Lazy<ExprStyle[]> Previews = new(MakePreviews);

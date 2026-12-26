@@ -70,7 +70,7 @@ internal static class Contract {
         foreach(var name in Enums) foreach(var type in types.Where(t => t.IsEnum && t.Name == name)) foreach(var one in Enum.GetValues(type)) found[$"{name}[{Convert.ToInt64(one):000}]"] = one.ToString()!;
         // (faces: by a number of their own)
         foreach(var style in (IEnumerable)Headless.PluginType.GetProperty("ExprStyles", Headless.Any)!.GetValue(null)!) found[$"ExprStyles[{Get(style, "Id"):000}]"] = Show.Value(Get(style, "Name"));
-        var looks = Headless.Field(Headless.PluginType, "IdleLooks")!.GetValue(null)!;
+        var looks = Headless.Field(Headless.Dll.GetType("GrabbySlappy.IdleExpressions") ?? Headless.PluginType, "IdleLooks")!.GetValue(null)!;
         foreach(DictionaryEntry look in (IDictionary)Get(looks, "Value")!) found[$"IdleLooks[{look.Key:0000}]"] = Short(Show.Value(look.Value, true));
         // (how the phone's held: which of its numbers is which - and what's not said, as it's no other than these)
         var pose = Headless.Dll.GetType("GrabbySlappy.PhonePose")!;

@@ -5,7 +5,7 @@ using FFXIVClientStructs.Havok.Animation.Rig;
 
 namespace GrabbySlappy;
 
-public sealed partial class Plugin {
+internal static class TongueRig {
     // The tongue capture came from a female Miqo'te. Reference measurements are
     // local to the facial jaw, in metres. The lower lip and tongue share that frame.
     private static readonly Vector3 CaptureTongueRoot = new(-.00209719f, -.03286743f, -.00029183f);

@@ -19,3 +19,7 @@ global using static GrabbySlappy.PictureView;
 global using static GrabbySlappy.PictureFrames;
 global using static GrabbySlappy.DrinkColour;
 global using static GrabbySlappy.GripWork;
+global using static GrabbySlappy.FacePoses;
+global using static GrabbySlappy.ExpressionPreviews;
+global using static GrabbySlappy.IdleExpressions;
+global using static GrabbySlappy.TongueRig;

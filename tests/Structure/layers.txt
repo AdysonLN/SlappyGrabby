@@ -232,7 +232,10 @@
   Ears
   Effect
   EffectCues
+  ExpressionPreviews
   FaceCue
+  FaceMotion
+  FacePoses
   FightData
   FightSparring
   FloorWords
@@ -251,6 +254,9 @@
   HeldPlayers
   HoseRope
   IceInGlass
+  IdleExpressions
+  IdleLids
+  IdlePose
   McdfLook
   McdfReader
   Part
@@ -327,6 +333,7 @@
   SweptSpots
   TitleTurns
   TitsData
+  TongueRig
   Top
   TopHold
   TorsoShape
@@ -387,13 +394,11 @@
   ElbowHandle.cs
   EmoteRecord.cs
   ExpressionCapture.cs
-  ExpressionPreviews.cs
   Expressions.cs
   ExpressionStyles.cs
   FaceCapture.cs
   FaceDynamics.cs
   FacePose.cs
-  FacePoses.cs
   FaceRecord.cs
   Faces.cs
   Fight.cs
@@ -441,9 +446,7 @@
   HonorificTitle.cs
   Hug.cs
   Humanized.cs
-  IdleExpressions.cs
   IdleFace.cs
-  IdleFacePoses.cs
   Interaction.cs
   Jiggle.cs
   JitterWatch.cs
@@ -592,7 +595,6 @@
   TipDrawn.cs
   TipSync.cs
   Tits.cs
-  TongueRig.cs
   TouchPresets.cs
   ToyBox.cs
   Toys.cs
