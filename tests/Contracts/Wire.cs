@@ -42,9 +42,9 @@ internal static class Wire {
         yield return ("leash", h => {
             var first = Headless.New("LeashLine", ("Actor", Pal.Address), ("Side", 1), ("Slot", 0), ("CuffFront", true), ("Length", .6f), ("Crotch", true), ("NippleOut", .01f), ("NippleRest", new Vector3(.08f, 1.2f, .11f)));
             var second = Headless.New("LeashLine", ("Actor", Other.Address), ("Side", 0), ("Slot", 1), ("Balloon", true), ("SpotRest", new Vector3(0, 1.31f, .07f)), ("SpotOut", .02f));
-            h.Put("leashLines", first, second);
+            h.Put("leashLines|leashes.leashLines", first, second);
             (h["LeashMode"], h["LeashClearance"], h["LeashChainScale"], h["LeashSize"]) = (2, .12f, 1.4f, 1.3f);
-            (h["leashCarry"], h["yankCount"], h["yankTo"]) = (true, 3, Pal.Address);
+            (h["leashCarry|leashes.leashCarry"], h["yankCount"], h["yankTo"]) = (true, 3, Pal.Address);
         });
         yield return ("follow", h => (h["followingPair"], h["followedOwner"], h["claimCount|leading.claimCount"], h["letGoCount"]) = (true, Pal.Address, 4, 9));
         yield return ("lead", h => h.Put("led|leading.led", Pal.Address, Headless.New("LedOne")));

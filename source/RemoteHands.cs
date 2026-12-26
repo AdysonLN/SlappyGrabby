@@ -523,7 +523,7 @@ public sealed partial class Plugin {
         new("hands' consent", HandConsentState),
         new("leashes' consent", consents.LeashConsentState),
         new("letting go", text => text.Append(",\"lg\":").Append(letGoCount)),
-        new("leash carried", text => { if(leashCarry) text.Append(",\"lo\":1,\"lks\":\"").Append(leashCarrySkin).Append('"'); }),
+        new("leash carried", text => { if(leashes.Carrying) text.Append(",\"lo\":1,\"lks\":\"").Append(leashes.CarrySkin).Append('"'); }),
         new("own spot", SelfSpotState),
         new("phone", PhoneState),
         new("sign", SignState),
@@ -631,10 +631,10 @@ public sealed partial class Plugin {
     /// <summary>The leashes you hold, and how they sit.</summary>
     private void LeashesState(StringBuilder text, int without) {
         var looks = without < StateOut.Looks;
-        if(leashLines.Count > 0) {
+        if(leashes.Count > 0) {
             text.Append(",\"ll\":[");
             var firstLine = true;
-            foreach(var line in leashLines) {
+            foreach(var line in leashes.Mine) {
                 var to = Objects.LocalPlayer is { } me && line.Actor == me.Address ? "self" : IsCompanion(line.Actor) && line.MinionRest != null ? "mself" : IdentOf(line.Actor);
                 if(to.Length == 0) continue;   // (an NPC: nobody else sees them on it)
                 if(!firstLine) text.Append(',');
@@ -925,10 +925,10 @@ public sealed partial class Plugin {
                 var real = companions.PairOfCopy(remote.Owner) is var r and not 0 ? r : remote.Owner;
                 if(holdHandsWith == real) { holdHandsMode.On = false; holdHandsWith = 0; }
                 // (on your leash: they slipped off it)
-                foreach(var line in leashLines.ToList())
+                foreach(var line in leashes.Mine.ToList())
                     if(RemoteFor(line.Actor) == remote) {
                         Say($"[Slappy & Grabby] {NameOf(line.Actor)} let go of everything - off your leash.");
-                        TakeLeashOff(line, quiet: true);
+                        leashes.TakeOff(line, quiet: true);
                     }
                 Log.Event("let go", $"{APair(remote.Uid)} let go of everything - your hands on them let go");
             }
@@ -1345,7 +1345,7 @@ public sealed partial class Plugin {
         if(TailDragAgreed(remote)) return true;                 // (dragged by the tail: said yes to as carrying is - TailDrag.cs)
         if(remote.Owner == 0 || Objects.LocalPlayer is not { } self) return false;
         foreach(var line in remote.Leashes.LeashLines) if(line.Actor == self.Address) return true;   // (only there once you accepted)
-        foreach(var line in leashLines) if(RemoteFor(line.Actor) == remote && consents.LeashAcceptedBy(line)) return true;
+        foreach(var line in leashes.Mine) if(RemoteFor(line.Actor) == remote && consents.LeashAcceptedBy(line)) return true;
         return false;
     }
 

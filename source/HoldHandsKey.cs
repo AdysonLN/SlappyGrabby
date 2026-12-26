@@ -31,7 +31,7 @@ public sealed partial class Plugin {
         var target = PickHoldHands(self);
         if(target != 0 && (leading.IHoldHandOf(target) || target == holdHandsWith)) {
             if(!leashes.MyLeashOn(target)) ReleaseHandsOn(target);
-            CancelLeashReach(target);
+            leashes.CancelReach(target);
             if(target == holdHandsWith) { holdHandsWith = 0; holdHandsDown = false; holdHandsJoined = false; }
             if(!AnyHandHeld()) { holdHandsMode.On = false; holdHandsCommand = false; }
             Log.Trace("hold hands", $"toggle: let go of {Who(target)}");
@@ -39,7 +39,7 @@ public sealed partial class Plugin {
         }
         if(target != 0) {
             // (the one called over before, not joined yet: given up - the new one's called instead)
-            if(holdHandsWith != 0 && !leading.IHoldHandOf(holdHandsWith) && leashReachTo != holdHandsWith) holdHandsWith = 0;
+            if(holdHandsWith != 0 && !leading.IHoldHandOf(holdHandsWith) && leashes.Reaching != holdHandsWith) holdHandsWith = 0;
             holdHandsDown = false;   // (started below, as a key going down)
             holdHandsMode.On = true;
             return;
@@ -60,8 +60,8 @@ public sealed partial class Plugin {
     /// <summary>/slappy yank: a yank on your target's leash - or, no target on one, the first one on your leash.</summary>
     private void YankCommand() {
         if(Objects.LocalPlayer is not { } self) return;
-        if(leashLines.Count == 0) { Say("[Slappy & Grabby] nobody's on your leash."); return; }
-        var who = leashLines[0].Actor;
+        if(leashes.Count == 0) { Say("[Slappy & Grabby] nobody's on your leash."); return; }
+        var who = leashes.Mine[0].Actor;
         if(Targets.Target is { } target) {
             var real = companions.PairOfCopy(target.Address) is var r and not 0 ? r : target.Address;
             if(leashes.LeashLineOf(real) != null) who = real;
@@ -87,7 +87,7 @@ public sealed partial class Plugin {
         var down = config.Enabled && on;
         if(!down) {
             if(holdHandsDown && holdHandsWith != 0) {
-                CancelLeashReach(holdHandsWith);
+                leashes.CancelReach(holdHandsWith);
                 // (clipped on: they stay on the leash - let go of everything unclips)
                 if(!leashes.MyLeashOn(holdHandsWith)) ReleaseHandsOn(holdHandsWith);
                 Log.Trace("hold hands", "key let go - hands part");
@@ -114,7 +114,7 @@ public sealed partial class Plugin {
             holdHandsLostFor = 0;
             holdHandsJoined = false;
             // (the leash carried: the key clips it on them instead - let go of the key, it's unclipped, back in your hands)
-            if(leashCarry && pick != 0 && !leashes.MyLeashOn(pick)) { StartLeashReach(pick); return; }
+            if(leashes.Carrying && pick != 0 && !leashes.MyLeashOn(pick)) { StartLeashReach(pick); return; }
             if(pick != 0 && RemoteFor(pick) is { } askedPair && !consents.HandsAgreed(askedPair))
                 Say($"[Slappy & Grabby] asked {NameOf(pick)} to hold hands - waiting for them to accept.");
             if(holdHandsWith == 0) Log.Trace("hold hands", "key held - nobody to hold hands with in 5 m");
@@ -126,7 +126,7 @@ public sealed partial class Plugin {
         holdHandsLostFor = lost ? holdHandsLostFor + Math.Clamp(Dalamud.Bindings.ImGui.ImGui.GetIO().DeltaTime, 0, 0.1f) : 0;
         // (on toggle: the hands were holding and have parted - walked too far apart, let go some other way: off at once)
         if(holdHandsWith != 0 && leading.IHoldHandOf(holdHandsWith)) holdHandsJoined = true;
-        else if(toggled && holdHandsJoined && !leashes.MyLeashOn(holdHandsWith) && leashReachTo != holdHandsWith) {
+        else if(toggled && holdHandsJoined && !leashes.MyLeashOn(holdHandsWith) && leashes.Reaching != holdHandsWith) {
             holdHandsCommand = false;
             holdHandsMode.On = false;
             Log.Trace("hold hands", "toggle: the hands parted - off");
@@ -139,7 +139,7 @@ public sealed partial class Plugin {
             return;
         }
         if(holdHandsWith == 0 || !ObjectAlive(holdHandsWith)) { holdHandsWith = 0; return; }
-        if(leashReachTo == holdHandsWith) return;   // (the leash going on them - not their hand)
+        if(leashes.Reaching == holdHandsWith) return;   // (the leash going on them - not their hand)
         if(leading.IHoldHandOf(holdHandsWith) || leashes.LeashedBy(holdHandsWith) || leashes.MyLeashOn(holdHandsWith)) return;
         var theirAt = (Vector3)((GameObjectStruct*)holdHandsWith)->Position;
         var off = Horizontal(theirAt - self.Position);
@@ -168,7 +168,7 @@ public sealed partial class Plugin {
         if(Targets.Target is not ICharacter target || target.Address == self.Address) return 0;
         var real = companions.PairOfCopy(target.Address) is var r and not 0 ? r : target.Address;
         unsafe { if(IsMinion(real) || Pose(real, out _) == null) return 0; }   // (a minion, a creature: no hand like ours to hold)
-        if(leashCarry && leashes.MyLeashOn(real)) return 0;   // (on your leash already)
+        if(leashes.Carrying && leashes.MyLeashOn(real)) return 0;   // (on your leash already)
         var near = Vector3.Distance(target.Position, self.Position) <= HoldHandsRange;
         // (another player: only a pair - a clone (a copy, no real player behind it) is fine, like an NPC)
         var clone = target.EntityId == 0xE0000000 || target.ObjectIndex >= 200;

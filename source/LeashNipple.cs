@@ -45,8 +45,8 @@ public sealed partial class Plugin {
         var pressed = down && !nippleMouseWas;
         nippleMouseWas = down;
         var lines = new List<LeashLine>();
-        foreach(var line in leashLines) if(TypePart(line.Skin) == "nipple" && ObjectAlive(line.Actor)) lines.Add(line);
-        var carried = leashCarry && TypePart(leashCarrySkin) == "nipple" && (leashReachTo == 0 || leashReachClipped);
+        foreach(var line in leashes.Mine) if(TypePart(line.Skin) == "nipple" && ObjectAlive(line.Actor)) lines.Add(line);
+        var carried = leashes.Carrying && TypePart(leashes.CarrySkin) == "nipple" && (leashes.Reaching == 0 || leashes.ReachClipped);
         var io = ImGui.GetIO();
         var ctrl = io.KeyCtrl || (GetAsyncKeyState(0x11) & 0x8000) != 0;
         // (let go, Ctrl up, or the leash gone: the clamps stay where they were put)
@@ -116,7 +116,7 @@ public sealed partial class Plugin {
             // carried: this spot - and clipped on there (the hand reaching to their chest)
             nipplePicked = (hit.Actor, rest);
             StartLeashReach(hit.Actor);
-            if(leashReachTo != hit.Actor) nipplePicked = null;   // (too far after all)
+            if(leashes.Reaching != hit.Actor) nipplePicked = null;   // (too far after all)
             return true;
         }
         // the dots: under the mouse, and its mirror

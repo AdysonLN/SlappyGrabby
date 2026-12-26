@@ -75,7 +75,7 @@ public sealed partial class Plugin {
     internal void PhoneCommand() {
         if(phoneUp) { PutPhoneAway(); return; }
         if(Objects.LocalPlayer == null) return;
-        if(leashCarry) ToggleLeash(null);   // (both hands were on the carried leash)
+        if(leashes.Carrying) ToggleLeash(null);   // (both hands were on the carried leash)
         // (into the hand that's free: one hand holding someone - the other one; both - either, and that one lets go)
         bool leftBusy = HandBusy(0), rightBusy = HandBusy(1);
         if(leftBusy != rightBusy) config.PhoneRightHand = leftBusy;

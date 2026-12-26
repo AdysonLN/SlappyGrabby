@@ -112,7 +112,7 @@ public sealed partial class Plugin {
         if(holdingHand) cammyFreeCam.Off();
         // (a player on your leash: slow-walking too, like holding a hand - only minions / NPCs on it: you can run)
         var leashing = false;
-        foreach(var line in leashLines) if(!leashes.FreeFor(line) && ObjectAlive(line.Actor) && IsPlayer(line.Actor)) { leashing = true; break; }   // (free mode: no slow walk)
+        foreach(var line in leashes.Mine) if(!leashes.FreeFor(line) && ObjectAlive(line.Actor) && IsPlayer(line.Actor)) { leashing = true; break; }   // (free mode: no slow walk)
         // (a player you drag by the tail too (TailDrag.cs) - a pair: once agreed: they come along walking backwards - a walk
         // they can keep up with)
         if(config.LeadByHand && Objects.LocalPlayer is { } tailHolder)

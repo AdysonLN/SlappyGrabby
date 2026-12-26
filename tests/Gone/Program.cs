@@ -121,10 +121,10 @@ internal static class Program {
         // ---- leading, being led, leashes
         Case("somebody gone isn't copied, nor put on a leash, nor reached for", h => {
             h.Call("StartClone|companions.StartClone", Gone, true);
-            h["leashCarry"] = true;
+            h["leashCarry|leashes.leashCarry"] = true;
             h.Call("StartLeashReach", Gone);
             h.Call("AttachLeash", Gone, -1, null, false);
-            return Count(h, "npcClones|companions.npcClones") == 0 && Count(h, "leashLines") == 0 && (nint)h.Get("leashReachTo")! == 0;
+            return Count(h, "npcClones|companions.npcClones") == 0 && Count(h, "leashLines|leashes.leashLines") == 0 && (nint)h.Get("leashReachTo|leashes.leashReachTo")! == 0;
         });
         Case("the one leading you gone: neither shown, copied nor followed", h => {
             var lead = Headless.New("LeadInfo", ("Leader", Vector3.One), ("Spot", Vector3.Zero), ("Moving", true));

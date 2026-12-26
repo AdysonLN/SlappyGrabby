@@ -247,7 +247,7 @@ public sealed partial class Plugin {
     }
 
     private void LeashesCommand() {
-        if(leashLines.Count > 0) leashWindow.Toggle();
+        if(leashes.Count > 0) leashWindow.Toggle();
         else Say("[Slappy & Grabby] nobody's on your leash.");
     }
 

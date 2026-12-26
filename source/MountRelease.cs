@@ -36,12 +36,12 @@ internal sealed partial class Leading {
             LetGo(h.Actor, real);
             ended.Add(people.NameOf(real));
         }
-        using var lentLines = Spare.List(leashLines, out var lines);
+        using var lentLines = Spare.List(leashes.Mine, out var lines);
         foreach(var line in lines) {
             if(IsCompanion(line.Actor)) { if(!selfMounted) continue; }
             else if(!selfMounted && !Mounted(Real(line.Actor))) continue;
             ended.Add(people.NameOf(line.Actor));
-            takeOff(line);
+            leashes.TakeOff(line, quiet: true);
         }
         if(ended.Count == 0) return;
         using var lentNames = Spare.Set(out HashSet<string> unique);

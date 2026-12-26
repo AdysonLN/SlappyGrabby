@@ -418,6 +418,7 @@
   Leaning
   LeanMath
   Leashes
+  LeashLine
   LeashPoints
   LeashTune
   LedAnimation
@@ -948,6 +949,7 @@ plain data, handed from one to another:
   KeptPoint
   KeptStrand
   KissStance
+  LeashLine
   LedOne
   MeasuredNeeds
   NpcLook

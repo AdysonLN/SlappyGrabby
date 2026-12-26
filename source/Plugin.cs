@@ -181,10 +181,11 @@ public sealed partial class Plugin : IDalamudPlugin {
         carryPoser = new CarryPoser(scene, new(who => companions!.PairOfCopy(who), GposeCopyOf, who => companions!.CopyOf(who, swappedOnly: true)),
             new(CarryPhoneSide, who => phonePlaced.TryGetValue(who, out var placed) ? placed : null, PlacePhone, NoteLowered),
             () => handPoser!, FightRestBones);
+        var leashLines = new List<LeashLine>();
         consents = new Consents(mainConfig, remotes,
             new(() => syncUid, syncPeers, byIdent, PinDays, AutoPrefFor, AutoPrefMake, AutoPrefAs, AutoPrefForUid, AutoPrefMakeForUid),
             new(RemoteFor, who => companions!.PairOfCopy(who), NameOf, IdentOf, Who, IsPlayer, IsPair, LocalOne, () => StrangersTest, IAskHands, ReleaseHandsOn),
-            new(leashLines, line => leashes!.FreeFor(line), line => TakeLeashOff(line, quiet: true), () => walker!.Unlock()), Save);
+            new(leashLines, line => leashes!.FreeFor(line), line => leashes!.TakeOff(line, quiet: true), () => walker!.Unlock()), Save);
         carrying = new Carrying(mainConfig, scene, holds, remotes, byIdent, carryPoser,
             new(RemoteFor, IdentOf, NameOf, PairUidHere, who => companions!.PairOfCopy(who), who => companions!.RealOf(who), who => companions!.IsNpcCopy(who), who => leading!.LedKey(who), LocalOne, IsPlayer, SelfRiding, () => NoFollowHere, () => tailDrag?.Name),
             consents, Save);
@@ -292,13 +293,14 @@ public sealed partial class Plugin : IDalamudPlugin {
         actorAnimations = new ActorAnimations(actors, penumbra);
         actorLooks = new ActorLooks(actors, actorAnimations, penumbra, ownObjects, () => clock.Elapsed.TotalSeconds, ActorsChanged);
         heldPlayers = new HeldPlayers(() => clock.Elapsed.TotalSeconds, SaysWhere, who => leading!.IsLed(who), companions.CloneSay);
-        leashes = new Leashes(mainConfig, companions, carrying, RemoteFor, GposeCopyOf, leashLines, leashBodyScales);
+        leashes = new Leashes(mainConfig, companions, carrying, RemoteFor, GposeCopyOf, leashLines, leashBodyScales,
+            names, NameOf, soundPlayer, HideMyLeashNow, () => Count(ref config.StatLeashesClipped), () => leashPickWindow.IsOpen = false);
         leading = new Leading(mainConfig, holds, holdPoses, carrying, companions, heldPlayers, ledAnimation, perf, remotes, byIdent,
             new(RemoteFor, IsPair, LocalOne, IdentOf, NameOf, LeaderReallyAt, () => StrangersTest, WalkAgreedWith, WalkAgreed, consents.LeashCrossed,
                 () => followingPair ? followedOwner : 0),
             new((hold, at) => StartGrip(hold, at), ParkedOn, real => { if(holdHandsWith == real) { holdHandsMode.On = false; holdHandsWith = 0; } },
                 LoosePointWorld, HandReaches, () => tailDrag, TailDragStop),
-            leashes, leashLines, RenumberLeashes, LeashesOffGone, line => TakeLeashOff(line, quiet: true), () => LeashPlaceNowOn);
+            leashes, () => LeashPlaceNowOn);
         walker = new Walker(mainConfig, Save, new(() => config, () => press is { Approaching: true }, leading.ClaimLead), ledAnimation.SelfSwim, companions.CloneSay);
         measuredSpots = new MeasuredSpots(() => config.MeasuredSpots, DpsHoleFor, DpsHoleWorld);
         leashPoints = new LeashPoints(whose, skinNow, measuredSpots, creatures);

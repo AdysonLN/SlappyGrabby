@@ -171,7 +171,7 @@ public sealed partial class Plugin {
         holdHandsMode.On = false;
         holdHandsCommand = false;
         holdHandsWith = 0;
-        LetGoLeashes();
+        leashes.LetGo();
         consents.SlipLeashes();                                  // (off pairs' leashes on your side at once - whatever theirs does)
         letGoCount++;                                   // (sent: pairs' hands on you let go)
         letGoUntil = DateTime.UtcNow.AddSeconds(2);     // (not walking with anyone meanwhile)

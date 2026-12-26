@@ -40,18 +40,16 @@ public sealed partial class Plugin {
                 return;
             }
             if(carrying.CarryCount > 0) { Chat.Print("[Slappy & Grabby] balloon: put who you carry down first."); return; }
-            if(leashCarry) PutAwayLeash();
-            AttachLeash(target, -1, BalloonCord(PickedLook()), true);
+            if(leashes.Carrying) leashes.PutAway();
+            AttachLeash(target, -1, BalloonCord(leashes.PickedLook()), true);
             if(leashes.LeashLineOf(target) is { Balloon: true }) Chat.Print($"[Slappy & Grabby] balloon: {NameOf(target)} on your leash - up they go. /slappy balloon again on them: back down.");
             return;
         }
-        if(leashLines.Count == 0) { Chat.Print("[Slappy & Grabby] balloon: target someone first - they go on your leash and float above your hand."); return; }
-        var anyUp = leashLines.Exists(l => l.Balloon);
-        foreach(var line in leashLines) { line.Balloon = !anyUp; if(line.Balloon) line.Skin = BalloonCord(line.Skin); }
+        if(leashes.Count == 0) { Chat.Print("[Slappy & Grabby] balloon: target someone first - they go on your leash and float above your hand."); return; }
+        var anyUp = leashes.HasBalloons;
+        foreach(var line in leashes.Mine) { line.Balloon = !anyUp; if(line.Balloon) line.Skin = BalloonCord(line.Skin); }
         Chat.Print(anyUp ? "[Slappy & Grabby] balloon: everyone on your leash comes back down." : "[Slappy & Grabby] balloon: everyone on your leash floats above your hand.");
     }
-
-    private bool leashCarryBalloon;   // (the leash in your hand is a balloon's string: whoever it's clipped on floats)
 
     /// <summary>(The balloons window's + Add Balloon) your target made a balloon - none: a balloon's string in your hand,
     /// to clip on someone as a leash is.</summary>
@@ -70,7 +68,7 @@ public sealed partial class Plugin {
     internal void BalloonButton() {
         var self = SelfActor()?.Address ?? 0;
         if(Targets.Target is Dalamud.Game.ClientState.Objects.Types.ICharacter t && t.Address != self) BalloonCommand();
-        else if(leashLines.Exists(l => l.Balloon)) balloonWindow.Toggle();   // (nobody targeted, some up: their window)
+        else if(leashes.HasBalloons) balloonWindow.Toggle();   // (nobody targeted, some up: their window)
         else Chat.Print("[Slappy & Grabby] balloon: target someone first.");
     }
 
@@ -94,7 +92,7 @@ public sealed partial class Plugin {
             return;
         }
         if(SelfActor() is { } me)
-            foreach(var line in leashLines)
+            foreach(var line in leashes.Mine)
                 if(line.Balloon && line.Actor != 0 && (RemoteFor(line.Actor) == null || consents.LeashAcceptedBy(line))) into.Add((line.Actor, me.Address, line.Side, line.Length));   // (a pair: once they've said yes)
         foreach(var remote in remotes.Values) {
             if(remote.Owner == 0) continue;
@@ -122,7 +120,7 @@ public sealed partial class Plugin {
 
     /// <summary>On someone's leash - a balloon's or not (one brought back down: still on it).</summary>
     private bool OnAnyLeash(nint actor) {
-        foreach(var line in leashLines) if(line.Actor == actor) return true;
+        foreach(var line in leashes.Mine) if(line.Actor == actor) return true;
         foreach(var remote in remotes.Values) foreach(var line in remote.Leashes.LeashLines) if(line.Actor == actor) return true;
         return false;
     }

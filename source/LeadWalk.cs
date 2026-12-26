@@ -30,8 +30,7 @@ internal readonly record struct WalkHold(nint Who, WalkHold.Kind How, int Side, 
 internal sealed partial class Leading(Settings config, Holds holds, HoldPoses holdPoses, Carrying carrying,
     Companions companions, HeldPlayers heldPlayers, LedAnimation ledAnimation, Perf perf,
     Dictionary<string, RemotePlayer> remotes, Dictionary<string, nint> byIdent, Leading.People people, Leading.HandActions grip,
-    Leashes leashes, List<LeashLine> leashLines, Action RenumberLeashes, Action<Predicate<nint>> LeashesOffGone,
-    Action<LeashLine> takeOff, Func<bool> placeNow) {
+    Leashes leashes, Func<bool> placeNow) {
     internal sealed record People(Func<nint, RemotePlayer?> RemoteFor, Func<nint, bool> IsPair, Func<nint, bool> LocalOne,
         Func<nint, string> IdentOf, Func<nint, string> NameOf, Func<nint, Vector3?> LeaderReallyAt, Func<bool> StrangersTest,
         Func<nint, bool> WalkAgreedWith, Func<RemotePlayer, bool> WalkAgreed, Func<string, bool> LeashCrossed, Func<nint> Following);
@@ -228,9 +227,7 @@ internal sealed partial class Leading(Settings config, Holds holds, HoldPoses ho
                 led.Remove(gone.Actor);
                 hands.Drop(i);
             }
-        // (on someone drawn as a Lalafell or a child since: off)
-        if(leashLines.RemoveAll(line => !line.Balloon && Presence.At(line.Actor) is not null && DrawnLalafell(line.Actor)) > 0) RenumberLeashes();
-        LeashesOffGone(Gone);
+        leashes.ReleaseGone(Gone);
     }
 
     private void HeldAndFollowing(IPlayerCharacter self, List<WalkHold> held, HashSet<nint> holding, HashSet<nint> following) {
@@ -1347,7 +1344,7 @@ public sealed partial class Plugin {
             }
         holds.RetargetPartner(from, to);
         // (your leashes on them too - the copy's on the leash now, or the real one again)
-        foreach(var line in leashLines) if(line.Actor == from) line.Actor = to;
+        leashes.Moved(from, to);
         // (a balloon: the copy floats on where the real one was - the real one isn't let go of, floating off)
         BalloonRetarget(from, to);
     }
