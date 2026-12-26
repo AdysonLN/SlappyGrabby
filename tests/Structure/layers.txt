@@ -128,6 +128,7 @@
   HandleScreen
   HandPoint
   HandSeat
+  HiddenHead
   IOverlayFrame
   KeptSkin
   LegsDrawn
@@ -234,6 +235,9 @@
   BallShapes
   BodyRoom
   BoxedGlass
+  CameraWay
+  CameraZoom
+  CammyFreeCam
   CarryData
   Contact
   Crouching
@@ -317,6 +321,7 @@
   Pose
   PoseFile
   PourState
+  PovHead
   Prop
   PropArms
   PropBaker
@@ -433,7 +438,6 @@
   BellyFill.cs
   BodyView.cs
   Cages.cs
-  CammyFreeCam.cs
   Carry.cs
   CharacterSigns.cs
   Climax.cs

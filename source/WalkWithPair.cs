@@ -285,6 +285,7 @@ public sealed partial class Plugin {
     }
 
     private readonly CameraWay cameraWay = new();
+    private readonly CammyFreeCam cammyFreeCam = new(() => clock.Elapsed.TotalSeconds);
 
     // ---- first person, following: you face where the camera looks, so to face the way the one leading you does, the
     // camera is turned there (gently - and not while you move it or yourself)
@@ -403,7 +404,7 @@ public sealed partial class Plugin {
         statHoldingHand = holdingHand;
         SaveStats();
         if(holdHandsDown) holdingHand = true;   // (the hold hands key held: slow-walking at once)
-        FreeCamOffWhileHoldingHands(holdingHand);
+        if(holdingHand) cammyFreeCam.Off();
         // (a player on your leash: slow-walking too, like holding a hand - only minions / NPCs on it: you can run)
         var leashing = false;
         foreach(var line in leashLines) if(!FreeFor(line) && ObjectAlive(line.Actor) && IsPlayer(line.Actor)) { leashing = true; break; }   // (free mode: no slow walk)
