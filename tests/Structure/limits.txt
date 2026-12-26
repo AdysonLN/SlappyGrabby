@@ -1,7 +1,7 @@
 # What source may have at most (Counter.cs says what each one is). A number here only goes down.
 # Below it now: "dotnet run --project tests/Structure -- lower" writes the new one. A step that has to raise one does it in a commit of its own that says why.
-Plugin fields: 2598
-Plugin fields used in other files: 926
+Plugin fields: 2572
+Plugin fields used in other files: 913
 partial files: 299
 partial files in Forward: 0
 HookFromAddress: 1
@@ -13,7 +13,7 @@ characters made or deleted outside OwnObjectsGame.cs: 0
 things in the world made or destroyed outside OwnObjectsGame.cs: 0
 casts of an address: 312
 uses of old.: 0
-static members of Plugin used outside it: 213
+static members of Plugin used outside it: 212
 uses of Plugin by the classes in it: 1308
 fields that aren't private: 530
 fields used by another class: 426
