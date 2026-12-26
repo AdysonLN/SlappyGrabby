@@ -178,7 +178,6 @@ public sealed partial class Plugin {
         try {
             SolveHandPreview();
         } catch(Exception ex) {
-            skinNow.PutBack();
             handPreviewResult = null;
             var now = Environment.TickCount64;
             if(now - handPreviewErrorAt > 5000) {
@@ -244,8 +243,6 @@ public sealed partial class Plugin {
             Array.Clear(previewHolds);
             arms.ForgetArmFound();
         }
-        skinNow.Keep(request.Actor);
-        if(request.Target.Actor != request.Actor) skinNow.Keep(request.Target.Actor);
         fixed(hkQsTransformf* storage = copy) {
             var scratch = *source;
             scratch.ModelPose.Data = storage;
@@ -329,7 +326,6 @@ public sealed partial class Plugin {
                 }
             }
         }
-        skinNow.PutBack();
         using var publish = Time("preview: publish");
         for(var hand = 0; hand < previewHolds.Length; hand++)
             if((sideMask & (1 << hand)) == 0) previewHolds[hand] = null;

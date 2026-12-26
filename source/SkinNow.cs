@@ -70,31 +70,6 @@ internal sealed unsafe class SkinNow(SkinMoves moves) {
         kept.Remove(actor);
     }
 
-    // The ghost, worked out before the hands, asks before the legs and the lean have moved the body: a real hand on it then went where the skin would
-    // be without them. So what the ghost read is taken back when it's done. (Till it has a SkinNow of its own.)
-    private readonly List<nint> asideOf = new();
-    private readonly List<(Kept Of, int[] Frame, Matrix4x4[] Now, bool[] Found)> aside = new();
-
-    /// <summary>What's known of them now is put back by PutBack, whatever is asked in between.</summary>
-    internal void Keep(nint actor) {
-        asideOf.Add(actor);
-        if(!kept.TryGetValue(actor, out var theirs)) return;
-        // (nothing read this frame yet - as good as always: nothing to copy)
-        foreach(var one in theirs)
-            if(Array.IndexOf(one.Frame, renderFrame) >= 0) aside.Add((one, (int[])one.Frame.Clone(), (Matrix4x4[])one.Now.Clone(), (bool[])one.Found.Clone()));
-    }
-
-    internal void PutBack() {
-        foreach(var actor in asideOf) Forget(actor);
-        foreach(var (one, frame, now, found) in aside) {
-            frame.CopyTo(one.Frame, 0);
-            now.CopyTo(one.Now, 0);
-            found.CopyTo(one.Found, 0);
-        }
-        asideOf.Clear();
-        aside.Clear();
-    }
-
     // ---------------------------------------------------------------- skin points right now (bone update)
 
     /// <summary>A skin bone's rest-to-drawn-now transform (cached per frame).</summary>

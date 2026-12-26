@@ -493,11 +493,12 @@ internal static unsafe partial class Program {
             foreach(var name in names) ((Dictionary<string, (Vector3 At, Quaternion Turn, Vector3 Scale)>)Headless.Field(skin.GetType(), "Rest")!.GetValue(skin)!)[name] = (Vector3.Zero, Quaternion.Identity, Vector3.One);
             return skin;
         }
-        object? OfSkin(string method, params object?[] args) => Of("SkinNow").GetMethods(Headless.Any).Single(m => m.Name == method && m.GetParameters().Length == args.Length).Invoke(h.Get("skinNow"), args);
-        float PointOn(nint who, Place p, object skin, int slot) {
+        object? OfSkin(string method, params object?[] args) => In("skinNow", method, args);
+        object? In(string whose, string method, params object?[] args) => Of("SkinNow").GetMethods(Headless.Any).Single(m => m.Name == method && m.GetParameters().Length == args.Length).Invoke(h.Get(whose), args);
+        float PointOn(nint who, Place p, object skin, int slot, string whose = "skinNow") {
             var point = Headless.New("SkinVertex", ("Bones", new[] { slot }), ("Weights", new[] { 1f }), ("RestNormal", Vector3.UnitZ));
             object?[] args = [Call("BodyFor", who), Headless.View(Ptr(p)), skin, point, null, null];
-            return (bool)OfSkin("SkinPointNow", args)! ? ((Vector3)args[4]!).X : float.NaN;
+            return (bool)In(whose, "SkinPointNow", args)! ? ((Vector3)args[4]!).X : float.NaN;
         }
         void MoveTo(Place p, float x) { for(var i = 0; i < p.Pose->ModelPose.Length; i++) p.Pose->ModelPose.Data[i].Translation.X = x; }
         Case("a skin's place: read once a frame - posed since, it's where it was till that's said (Forget), and then where it is, in the same frame", () => {
@@ -535,24 +536,15 @@ internal static unsafe partial class Program {
             var said = (PointOn(who, p, skin, 0), PointOn(who, p, skin, 1));
             return (other == (1, 1) && said == (1, 2), $"{other} {said}");
         });
-        Case("...what the ghost of a hand read is taken back: as it was known before, or not known", () => {
+        Case("...what the ghost of a hand reads is its own: the hands' stays as it was known, or not known", () => {
             var (who, p, _, skin) = Skinned();
             MoveTo(p, 1);
             _ = PointOn(who, p, skin, 0);
             MoveTo(p, 2);
-            OfSkin("Keep", who);
-            OfSkin("Forget", who);
-            var ghosts = (PointOn(who, p, skin, 0), PointOn(who, p, skin, 1));
+            var ghosts = (PointOn(who, p, skin, 0, "ghostSkin"), PointOn(who, p, skin, 1, "ghostSkin"));
             MoveTo(p, 3);
-            OfSkin("PutBack");
             var hands = (PointOn(who, p, skin, 0), PointOn(who, p, skin, 1));
-            Call("BoneUpdate");
-            OfSkin("Keep", who);
-            _ = PointOn(who, p, skin, 0);
-            MoveTo(p, 4);
-            OfSkin("PutBack");
-            var unknown = PointOn(who, p, skin, 0);
-            return (ghosts == (2, 2) && hands == (1, 3) && unknown == 4, $"{ghosts} {hands} {unknown}");
+            return (ghosts == (2, 2) && hands == (1, 3), $"{ghosts} {hands}");
         });
         Case("...posed by a kiss: as drawn last frame. A climax on top of it: as they are", () => {
             var (who, p, _, skin) = Skinned();
