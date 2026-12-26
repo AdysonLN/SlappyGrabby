@@ -1,6 +1,6 @@
 # Testing
 
-Describes `main` at `0f41bd2`, with upstream's 0.1.1933 in it, `PluginStarts` at `650cb0d`, and `Skeleton`, `SkinKeeper`, `StopAll`, `Background` and `Structure` at `65404e9`, `PlainMath` at `6467e85`, `PropTake` at `77fbec7`, `PropFaces` at `4622569`, `Contracts` with `ActorsOwn` at `daa4f13`, and `Gone` at `3be3df7`. Where this page and the code differ, the code is right.
+Describes `main` at `0f41bd2`, with upstream's 0.1.1933 in it, `PluginStarts` at `650cb0d`, and `Skeleton`, `SkinKeeper`, `StopAll` and `Background` at `65404e9`, `Structure` at `add12c1`, `PlainMath` at `6467e85`, `PropTake` at `77fbec7`, `PropFaces` at `4622569`, `Contracts` with `ActorsOwn` at `daa4f13`, and `Gone` at `3be3df7`. Where this page and the code differ, the code is right.
 
 Start with [README.md](README.md). Timings and memory numbers: [performance.md](performance.md). What to do when a suite fails after a change: [porting.md, section 7](porting.md#7-what-will-fail-a-suite-and-what-to-do).
 
@@ -112,7 +112,8 @@ They change what a suite compares with. Run one only when the change is meant, a
 
 | Command | Shows |
 |---|---|
-| `dotnet run --project tests/Structure -- report` | The counts file by file, the longest methods and files |
+| `dotnet run --project tests/Structure -- report` | The counts file by file and class by class, who names a higher layer, which features name each other, the longest methods and files |
+| `dotnet run --project tests/Structure -- report <class or file>` | All that is counted of that one, with lines; its layer, whom it names, who names it. Look before you begin with a file and again at the end |
 | `dotnet run --project tests/Structure -- keyed` | What is kept by an address |
 | `dotnet run --project tests/Structure -- moved [<commit> [<commit>]]` | Members whose text changed, wherever they moved |
 
@@ -147,7 +148,7 @@ What to do for each message: [porting.md, section 7](porting.md#7-what-will-fail
 | Suite | Guards |
 |---|---|
 | `Contracts` | Built dll. Saved types with fields, types and defaults; lists sent by number; settings asked for by name; IPC names, types and answers; old settings files as they are migrated; what pairs are told; what is made of what they say, broken words included. Compared with `1163ef5`, `03bfa75` and `cc2c698` (what only 0.1.1933 says is in `reference/states-1933.txt`). Also: refusals arrive in a state that is too long, far too long or partly broken, and what pairs send over and over is limited, but for sets of cum (`Arrive`), people who are gone (`Gone`, `Hover`), your own actors (`OwnActor`), an actor with settings of its own (`ActorsOwn`: every setting changed alone, in yours and in the actor's; the text has to be what yours would be with the same settings. The 114 that show in it are listed there), GPose copies of two people with one name (`Copies`), auto pairs' choices (`PairChoices`), sync ended (`SyncOff`), a stand-in's look (`Looks`), undressing (`Clothes`), a hold on skin that ends the same whatever the hand held before, on a made-up body (`ArmAnew`; it needs the built `Ape.dll` too), trying again after an error (`Tried`) |
-| `Structure` | Counts in the source against `limits.txt`, static members of `Plugin` used outside it among them; what is kept by an address against `byaddress.txt`; and its own samples for `moved` |
+| `Structure` | Counts in the source against `limits.txt`, static members of `Plugin` used outside it among them; every class against `layers.txt`, which says its layer; what is kept by an address against `byaddress.txt`; and its own samples: for each rule what breaks it and what only looks alike, and for `moved` |
 | `FrameSteps` | Each step on its own, rests after repeated errors, first runs spread over frames, and the order (`order.txt`) |
 | `StopAll` | Built dll. What ends on unload, off and logout, in which order (`order.txt`), and that one part that throws doesn't stop the rest. Turned off or logged out with a DPS, a stroke, a kiss, a mouth and a carry going: none is left, nor a DPS kept for GPose. Kneeling, or crouched by the wheel: turned off nobody is held down and it is over once bones aren't posed, logged out at once |
 | `Garbage` | Built dll. Bytes each step leaves per frame, against `garbage.txt`, alone and with a pair, and how many steps ran. Only the lists `Tick`, `Skins`, `Bones`, `Drawn`, `UiFirst`, `UiOn`. A step that throws without the game isn't counted. No skeleton, prop, toy or leash is in it |

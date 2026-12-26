@@ -1,6 +1,6 @@
 # Architecture after the refactor (stages 0 to 3)
 
-This describes `main` at **292983a**, `Scene` (5.17), rule 22 and what 0.1.1933 changed (5.18, the counts in section 8) at **0f41bd2**, actors' looks and animations (5.19) at **650cb0d**, what the review of stage 3 changed (5.16, 5.17) at **65404e9**, what everybody borrows (5.21) at **6467e85**, what props give off (5.22) at **77fbec7**, the face with a prop (5.23) with the counts of section 8 at **4622569**, and whose settings the state's writers take (5.24) at **daa4f13**. Where this text and the code differ, the code is right.
+This describes `main` at **292983a**, `Scene` (5.17), rule 22 and what 0.1.1933 changed (5.18, the counts in section 8) at **0f41bd2**, actors' looks and animations (5.19) at **650cb0d**, what the review of stage 3 changed (5.16, 5.17) at **65404e9**, what everybody borrows (5.21) at **6467e85**, what props give off (5.22) at **77fbec7**, the face with a prop (5.23) at **4622569**, whose settings the state's writers take (5.24) at **daa4f13**, and the layers with the counts of section 8 at **add12c1**. Where this text and the code differ, the code is right.
 
 Start with [README.md](README.md). Not repeated here: why ([decisions.md](decisions.md)), each fix ([fixes.md](fixes.md)), numbers ([performance.md](performance.md)), bringing a branch over and how to add things ([porting.md](porting.md)), the suites and game checks ([testing.md](testing.md)).
 
@@ -26,7 +26,7 @@ Contents:
 - Two lines of work were merged: Slappy at `e81d70f` and upstream 0.1.1885 at `4787f92`. Their merge base is `ab69290`.
 - Merge `7997df4` brings in the last upstream commit, which only changed `repo.json`. Stages 0 and 1 landed **before** that merge (`1163ef5` came in with `183b102`, `e81d70f` with `8755657`). To see the refactor's own work, compare with both `e81d70f` and `4787f92`, not with `7997df4` alone.
 - Upstream's 0.1.1933 (`cc2c698`) was merged after stage 3 and step 5.1: `cdcb813`, and `0f41bd2` for what had landed here meanwhile. What came with it, and through which owners it goes: [5.18](#518-what-came-with-011933).
-- Stage 0 (one arm, contract tests, test runner, pose recording) and stage 1 (crash safety) are done. The steps of stage 2 (the shared owners below) have landed; part of them was looked at in the game. Of stage 3 it was 3.1, 3.2 and 3.6, each in part, and 3.3 to 3.5 not at all ([testing.md, 8 and 9](testing.md#8-checked-in-the-game)). All seven steps of stage 3 have landed: 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`), 3.4 (`OwnObjects`, `LooseModels`), 3.5 (`SoundEngine`), 3.6 (`Skeletons`) and 3.7 (`SkinLibrary`, nothing of it looked at in the game). Of stages 4 to 7 only `Scene` (step 5.1), `HeldPlayers` (step 6.3c), what props give off (step 6.4c), `PropFaces` (step 6.4d), what everybody borrows (step 6.5a) actors' looks and animations (step 6.7b) and the state's writers with their settings (step 7.1a) have landed, none looked at in the game; the rest is planned: see [section 14](#14-planned-not-on-main-the-target-structure).
+- Stage 0 (one arm, contract tests, test runner, pose recording) and stage 1 (crash safety) are done. The steps of stage 2 (the shared owners below) have landed; part of them was looked at in the game. Of stage 3 it was 3.1, 3.2 and 3.6, each in part, and 3.3 to 3.5 not at all ([testing.md, 8 and 9](testing.md#8-checked-in-the-game)). All seven steps of stage 3 have landed: 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`), 3.4 (`OwnObjects`, `LooseModels`), 3.5 (`SoundEngine`), 3.6 (`Skeletons`) and 3.7 (`SkinLibrary`, nothing of it looked at in the game). Of stages 4 to 7 only `Scene` (step 5.1), `HeldPlayers` (step 6.3c), what props give off (step 6.4c), `PropFaces` (step 6.4d), what everybody borrows (step 6.5a) actors' looks and animations (step 6.7b) and the state's writers with their settings (step 7.1a) have landed, none looked at in the game, and the test for the layers (step 7.4a); the rest is planned: see [section 14](#14-planned-not-on-main-the-target-structure).
 - Stage 2 was then read as a whole, from `7997df4` to `bffbd96`. No step was found to undo another. The five commits `102aab8` to `c4f2c2b` came out of that.
 - **`Plugin` is still one very large `partial class`**: 330 files, 2792 fields; before 0.1.1933 it was 314 and 2643. The refactor so far gave it owners for the dangerous and shared things. Of the features only a part of the actors ([5.19](#519-actors-looks-and-animations)), those held in place ([5.20](#520-heldplayers-who-is-held-in-place)), what props give off ([5.22](#522-what-props-give-off-and-a-drinks-colour)) and the face with a prop ([5.23](#523-propfaces-the-face-with-a-prop)) are split off.
 - Most of stages 1 and 2 landed on the offline suites alone. `fixes.md` says per fix what was seen in the game.
@@ -806,7 +806,7 @@ This is the one list of rules; the other files point here. "Held by" names the t
 
 | # | Rule | Held by |
 |---|---|---|
-| 1 | No new field in `Plugin`. A new class keeps its fields private | `Structure` (`Plugin fields`, `used in other files`); private fields of other classes: reading only |
+| 1 | No new field in `Plugin`. A new class keeps its fields private | `Structure` (`Plugin fields`, `used in other files`, `fields that aren't private`) |
 | 2 | Dangerous calls only in their owner: hooks, characters, model clean-up, background work, the graphics host | `Structure` (`HookFromAddress` in `GameHooks.cs` only, `Task.Run` in `Background.cs` only, `CreateBattleCharacter`, `DeleteObjectByIndex` and the scene's `Create`, `CleanupRender` and `Dtor` in `OwnObjectsGame.cs` only), `OverlayGate` (`Overlay.Start`); threads made another way: reading only |
 | 3 | No exception leaves a detour. The original runs exactly once, outside our guard | `FrameSteps` (render), `OverlayGate` (graphics), `Hooks` |
 | 4 | A stored address is read only through the getters, `ObjectAt` or after `Presence.Has`. What is kept by address is made with `ByAddress` | `Structure` (casts, `byaddress.txt`), `Presence`, `Gone` |
@@ -854,12 +854,29 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 | Loose models and lights made or destroyed outside `OwnObjectsGame.cs` | not counted | 0 | 0 |
 | Casts of an address to a game type | 357 | 310 | 312 |
 | Uses of `old.` | 0 | 0 | 0 |
-| Static members of `Plugin` used outside it | not counted | not counted | 321 (304 when first counted here) |
+| Static members of `Plugin` used outside it | not counted | not counted | 162 (321 with the log and Dalamud's services, which aren't counted any more) |
+| Uses of `Plugin` by the classes that stand in it, mostly a window's `plugin.` | not counted | not counted | 1308 |
+| Fields that aren't private, in classes out of `Plugin` | not counted | not counted | 496 |
+| Those of them another class uses | not counted | not counted | 396 |
+| Lines with a struct of the game's, a pointer or `unsafe` in windows and in layer 5 | not counted | not counted | 48 |
+| Methods over 300 lines | not counted | not counted | 14 |
+| Functions handed to a constructor beyond three | not counted | not counted | 28 |
+| Classes that name a higher layer, each pair once | not counted | not counted | 67 |
+| Circles of two within the features | not counted | not counted | 4 |
+| `ThreadStatic` fields, each by its name | not counted | not counted | 13 |
+
+**Layers.** `tests/Structure/layers.txt` says which layer each class is in ([section 14](#layers) says what the layers are). A new class has to be written into it, or the suite fails. Files that are still a part of `Plugin` stand there as "not yet", with the layer they will have; once a file is out, it goes and its classes are written in. Only classes count against the limit. The same file lists the classes whose fields may be open because they only hold something for others, with the reason.
+
+- `-- report <class or file>` shows all that is counted of one class or file with its lines, what it names in a higher layer, and who names it.
+- A type counts as named when any member of it is used, also one reached through something else.
+- A record of functions counts by its own arguments, as `LooseModels.Looks` does, and not again where it is handed on.
+- Not seen: functions handed over in another way than a constructor's arguments, by a property or a method, and types that only pass through a `var`.
 
 - `source/Forward/` doesn't exist yet. `old.` counts classes that still reach back into `Plugin`. Both are for the planned stages.
 - If a number falls, lower the limit with `-- lower`. To raise one, use a commit of its own that says why. The last ones: `0015eae`, both fields by one, for the field that holds `CharacterStatus`; `19ae5eb`, partial files by one, for `Doings.cs`, so that what the support log reads of the plugin's state is in one place; `2368a8f`, for all that came with 0.1.1933, which the planned stages take down again; `77fbec7`, static members by seven, which were used before too but only count since `DrinkColour` and `PropEffects` aren't parts of `Plugin`. Steps 4.6, 6.3f, 6.4p, 6.4u and 7.3d take those down; `4622569`, static members by 15 more for the same reason, with the face with a prop. Steps 6.5b, 6.5k, 6.6f and 7.3d take those down.
+- `add12c1` brought the layers and the numbers from `Uses of Plugin by the classes that stand in it` on; they began at what there was then. So nothing says how they were before.
 - Other modes: `-- report`, `-- keyed` (fields keyed by address), `-- moved [<commit> | <a> <b>]` (did a move change anything: exit code 0 no, 1 yes and shown, 2 not comparable).
-- **Static members of `Plugin` used outside it** are counted each time one is named, by the name alone too (`Globals.cs` lets every file do that): `SelfActor()`, `Log`, a const. Types nested in `Plugin` aren't. A class with 0 uses of `old.` can still hang on the plugin this way. 321, most of them in the skins, the measured bodies and the actors' looks.
+- **Static members of `Plugin` used outside it** are counted each time one is named, by the name alone too (`Globals.cs` lets every file do that): `SelfActor()`, a const. Types nested in `Plugin` aren't, nor are Dalamud's services, `Log`, `LoggingOn`, `Say` and `ChatQuiet`: nearly every class uses those until they have classes of their own. A class with 0 uses of `old.` can still hang on the plugin this way.
 - Not counted: threads that aren't started with `Task.Run`.
 
 ### Contracts
@@ -1075,7 +1092,7 @@ Limits of the structure. Open bugs are in `fixes.md`.
 
 ### Layers
 
-A class uses its own layer and the ones below. `Plugin` makes them all and passes them in. No container, no event bus, no interface with only one user.
+A class uses its own layer and the ones below. Each class's layer, and what each file still in `Plugin` will be, is in `tests/Structure/layers.txt`, which is on main and held by the suite. `Plugin` makes them all and passes them in. No container, no event bus, no interface with only one user.
 
 | Layer | Planned classes |
 |---|---|
@@ -1096,7 +1113,7 @@ A class uses its own layer and the ones below. `Plugin` makes them all and passe
 | 4 Hands and preview | 4.1 `Arms`, 4.2 `ApplyHandSet` cut up in place, 4.3 no shared scratch `Contact`, 4.4 `HandPoser`, 4.5 `Holds` and the parts of `HandHold` (its kinds stay flags), 4.6 `HandPreview`, grabbing, one owner of the mouse |
 | 5 Facts and sync | 5.1 `Scene` (landed), the state going out, the state coming in, `Consents` |
 | 6 Features | One at a time: 6.1 fight, undressing, toys, animation sync, perf; 6.2 stand-ins and fluids; 6.3 movement, companions, leash (6.3c, `HeldPlayers`, landed); 6.4 props (6.4c, what they give off and a drink's colour, and 6.4d, `PropFaces`, landed); 6.5 soft parts, DPS, climax (6.5a, what everybody borrows, landed); 6.6 kiss, carry, phone; 6.7 GPose and actors (6.7b, looks and animations, landed); 6.8 signs |
-| 7 Edges | Settings passed in (7.1a, the state's writers, landed), IPC as translation only, commands, keys and windows, `source/Forward/` empty, nothing reaches back into `Plugin` |
+| 7 Edges | Settings passed in (7.1a, the state's writers, landed), a test for the layers (7.4a, landed), IPC as translation only, commands, keys and windows, `source/Forward/` empty, nothing reaches back into `Plugin` |
 
 Decided on the order: 3.1, then 3.2, then 3.3 to 3.5, then 3.6, then 3.7. `Scene` (the first step of stage 5) came right after 3.7 and before 4.1, because `Arms`, `HandPoser` and `Holds` all ask who is in a DPS, kissing or carrying. Stage 6 holds about two thirds of the code.
 

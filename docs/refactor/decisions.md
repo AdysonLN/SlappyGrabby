@@ -316,7 +316,7 @@ Previews the old version switched off by itself can't be told from the user's ow
 | Consts and static fields stayed private | The step covered types and methods | - | open those you need when you take a class out |
 | Files become classes in place: same file name, same order of methods | Git can still merge, and a move can be read as one | New files per class | rule for stages 3 to 7. Not for `Skeletons` (a6f12aa): its parts came out of ten files, so it has three new ones. Nor for the skins (37bf362, 0194564): four files held them together with what is worked out each frame. What props give off (27768bf) has new names, `Prop...` for `Rp...`, because each file became a class of its own |
 | A move and a change are separate commits | A tool can check a move | - | `dotnet run --project tests/Structure -- moved [<commit>]` |
-| Counted limits that only go down: `Plugin` fields, fields used in other files, partial files, `HookFromAddress`, `Task.Run` (these two also outside their owner's file, where the limit is 0), address casts | So the refactor can't slide back | - | `tests/Structure/limits.txt`. Raising one takes a commit of its own that says why |
+| Counted limits that only go down: `Plugin` fields, fields used in other files, partial files, `HookFromAddress`, `Task.Run` (these two also outside their owner's file, where the limit is 0), address casts; since add12c1 also open fields, a window's `plugin.`, game structs in windows, long methods, functions handed in, names of a higher layer | So the refactor can't slide back | - | `tests/Structure/limits.txt`. Raising one takes a commit of its own that says why |
 | Constructors take concrete classes or functions | The order of work is what matters here, and events hide it | A container, interfaces with one user, an event bus | rule |
 | Logic without game code goes into its own class with a suite | It can be tested without the game | - | `FrameSteps`, `OverlayGate`, `OwnObjects`, `SettingsStore`, `StandardMovement`, `SharedClimax` and others |
 | One table for everything that ends: `Stops` in `Unload.cs` | Unload, off and logout each had a list, each missed something, and their orders contradicted each other | - | done, bfae7e8, 633bd16, c6ffb2d |
@@ -495,7 +495,7 @@ Where no reason is given, none was recorded. "Useful to know" is from reading th
 
 ## 14. Planned, not done
 
-**None of this is on `main`, but for `Scene` of stage 5, the state's writers that are handed their settings (7.1a) of stage 7, and `HeldPlayers`, `ActorLooks`, `ActorAnimations`, what everybody borrows (6.5a), what props give off (6.4c) and `PropFaces` (6.4d) of stage 6.** Names may change. Don't write code that expects these classes.
+**None of this is on `main`, but for `Scene` of stage 5, the state's writers that are handed their settings (7.1a) and the test for the layers (7.4a) of stage 7, and `HeldPlayers`, `ActorLooks`, `ActorAnimations`, what everybody borrows (6.5a), what props give off (6.4c) and `PropFaces` (6.4d) of stage 6.** Names may change. Don't write code that expects these classes.
 
 The layers, the stages and their steps are in [architecture.md, section 14](architecture.md#14-planned-not-on-main-the-target-structure). Decided for them already:
 
