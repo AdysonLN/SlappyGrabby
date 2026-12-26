@@ -35,7 +35,7 @@ internal sealed partial class PropSharing {
         void Now() {
             if(!props.Has(held.P.Id) || !propHands.RpTrack(me.Address) || !propHands.RpTrack(who)) return;
             if(!scene.Feed(me.Address, held.P.Id, who, hold && ImGui.IsMouseDown(ImGuiMouseButton.Left))) { propDoings.Say(scene.Reason); return; }
-            held.Said++;
+            propDoings.Began(held);
             if(hold) propDoings.Press(held.P.Id);
         }
         if(propHands.RpTrack(me.Address) && propHands.RpTrack(who) && scene.FeedReach(held.P.Id, who) is { } spot) propDoings.RpUpTo(spot, RpSide(with), Now, spot); else Now();

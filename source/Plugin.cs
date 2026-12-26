@@ -68,6 +68,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly PropDoings propDoings;
     private readonly PropOwners propOwners;
     private readonly PropSharing propSharing;
+    private readonly PropMessages propMessages = new();
     private readonly PropWords propWords;
     private readonly PropsFrame propsFrame;
     private readonly PropEffects propEffects;
@@ -366,7 +367,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         propDoings = MakePropDoings();
         propOwners = new PropOwners(mainConfig, propKeys, props, propHands, propDoings, looseModels, remotes, RpStopPlacing);
         propSharing = new PropSharing(mainConfig, props, propHands, propDoings, propWaits, propOwners, scene, faces, companions, remotes, byIdent, RpFirstName, RpHandsBy, RpSmokeOf);
-        propWords = new PropWords(mainConfig, props, propPack, propHands, drinkColour, propOwners, propSharing, remotes, syncPeers,
+        propWords = new PropWords(mainConfig, props, propPack, propHands, drinkColour, propOwners, propSharing, propMessages, remotes, syncPeers,
             uid => TryGetAuthorizedOwner(uid, out _), IdentOf, new(id => rpSliding == id || rpLifted == id, RpTumbleWaits, RpTossSay, RpTumbleSay, RpTumbleHears));
         propsFrame = MakePropsFrame();
         HearProps();

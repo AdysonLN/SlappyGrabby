@@ -127,7 +127,7 @@ public sealed partial class Plugin {
         scene.Lie(id, RpGripOf(item.P, one.Thing.B.S, one.Thing.At, one.Thing.Turn), fall.Foot);
         fall.Broke = one.Breaks is { } broke ? TumbleWords.SayBroke(broke) : string.Empty;
         fall.Hits = one.Hits is { } hit && IdentOf(one.Thing.Whom) is { Length: > 0 } whom ? TumbleWords.SayHit(hit) + whom : string.Empty;
-        item.Told = string.Empty;
+        propMessages.Changed(item.P.Id);
     }
     private static string RpTurnSaid(Quaternion q) { var to = new StringBuilder(TumbleWords.Turned); TumbleWords.Say(to, q); return to.ToString(); }
     private RpFall RpFallOf(long id) { if(!rpFalls.TryGetValue(id, out var f)) rpFalls[id] = f = new RpFall(); return f; }
@@ -263,12 +263,12 @@ public sealed partial class Plugin {
         } else add('q', RpTurnSaid(turn));
     }
     /// <summary>Just let go of, not known yet where to: nothing's said of it for these few frames.</summary>
-    private bool RpTumbleWaits(RpItem item) => item.Told.Length > 0 && rpFalls.TryGetValue(item.P.Id, out var fall) && fall.Pending;
+    private bool RpTumbleWaits(RpItem item) => rpFalls.TryGetValue(item.P.Id, out var fall) && fall.Pending;
 
     /// <summary>A pair's, that lies somewhere: there, or on its way there. False: it stands, as ever.</summary>
     private bool RpTumbleHears(RpItem item, Vector3 at, string lies, string flies) {
         var p = item.P; var id = p.Id; var run = rpRun.Things.TryGetValue(id, out var t);
-        if(item.Waits > 0 && item.Tells.Pass?.Length > 0) return true;   // (a ball, just caught)
+        if(item.Waits > 0 && propMessages.Tells(item.P.Id).Pass?.Length > 0) return true;   // (a ball, just caught)
         if(run && t!.Moving && t.B.Wakes) return true;            // (you've just set it going yourself: yours in a moment)
         // (stands again by now, over there: here it's still on the last of its way)
         if(run && t!.Moving && lies.Length == 0 && rpFalls.TryGetValue(id, out var last) && Vector3.Distance(last.Foot, at) < .3f) return true;
@@ -281,7 +281,7 @@ public sealed partial class Plugin {
                 item.Flew = true;
                 if(!p.Placed && scene.Lie(id, RpGripOf(p, s, from, fromTurn), at)) item.Way.Dropped();   // (whoever takes it next: from where it is, not from the hand it was thrown from)
                 RpRunSet();
-                if(rpRun.Things.TryGetValue(id, out t)) { var (via, clean) = RpViaRead(item.Tells.Via, at); rpRun.Fly(t, after, from, fromTurn, speed, spin, end, turn, TumbleWords.ReadBroke(item.Tells.Broke, out var broke) ? broke : null, RpHitsWhom(item, out var met), met == null ? null : RpBodyParts(RpHitsWhom(item, out _), default), met, via, clean); return true; }
+                if(rpRun.Things.TryGetValue(id, out t)) { var tells = propMessages.Tells(id); var (via, clean) = RpViaRead(tells.Via, at); rpRun.Fly(t, after, from, fromTurn, speed, spin, end, turn, TumbleWords.ReadBroke(tells.Broke, out var broke) ? broke : null, RpHitsWhom(item, out var met), met == null ? null : RpBodyParts(RpHitsWhom(item, out _), default), met, via, clean); return true; }
             }
         }
         if(run && t!.Moving) return true;

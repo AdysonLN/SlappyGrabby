@@ -106,7 +106,7 @@ internal sealed partial class PropDoings {
         if(SelfActor() is not { } me || props.Scene is not { } scene) return;
         if(RpPlacedNear(me.Address, q => q.Rig.Kind == "ashtray") is not { } tray) { Say("Put an ashtray down in reach."); return; }
         if(!scene.RestIn(me.Address, held.P.Id, tray.P.Id)) { Say(scene.Reason); return; }
-        held.Said++;
+        Began(held);
     }
 
     /// <summary>A drink stirred: with its straw, with a spoon there is or one lent for it - by itself, if there's no hand for that.</summary>
@@ -135,7 +135,7 @@ internal sealed partial class PropDoings {
             if(!scene.Props.ContainsKey(held.P.Id)) return;
             if(held.P.Placed) Sips.RpHandOff(me.Address, side);
             if(!scene.Start(new Request(me.Address, held.P.Id, Use.Dress, Into: RpHand(side), Top: top, Hold: true))) { if(held.P.Placed) Say(scene.Reason); else scene.SetTop(me.Address, held.P.Id, top, true); return; }
-            held.Said++;
+            Began(held);
         }
         if(held.P.Placed) RpUpTo(held.P.Grip.At, side, Now); else Now();
     }
@@ -372,15 +372,12 @@ internal sealed partial class PropOwners {
 
 internal sealed partial class PropWords {
     /// <summary>A pair's, not at anything: as they've said it is.</summary>
-    private void RpHearMore(RpItem item, string more, in RpMoreSaid said) {
+    private void RpHearMore(RpItem item, PropMessages.Heard history, in RpMoreSaid said) {
         if(item.P.Rig.Zones.Length == 4) item.Dyes = said.Dyes;
         if(props.Scene is not { } scene || item.P.Busy) return;
         if(said.Size > 0 && item.P.Placed && MathF.Abs(item.P.Size - said.Size) > .002f) item.P.Size = said.Size;
         // (only what's new: what's been seen done here since is ahead of what was said)
-        if(item.SaidMore != more) {
-            item.SaidMore = more;
-            scene.SetMore(item.P.Id, said.Fill, said.Count, said.Cut, said.Ash, said.Ends);
-        }
+        if(history.NewMore()) scene.SetMore(item.P.Id, said.Fill, said.Count, said.Cut, said.Ash, said.Ends);
         var on = owners.RpByKey(said.On);
         if((item.P.On?.Id ?? 0) != on && (on != 0 || said.On.Length == 0)) { if(on != 0) scene.PutIn(item.P.Id, on, said.Notch); else scene.TakeOff(item.P.Id); }
     }

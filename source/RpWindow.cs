@@ -189,7 +189,7 @@ internal sealed partial class PropDoings {
             if(props.Find(target, out var glass)) { into.Fill = .002f; drinkColour.Look(glass); }
         }
         if(!scene.Start(new Request(me.Address, item.P.Id, use, target, Into: RpHand(side), Ml: ml, Fast: fast, Hold: hold))) { Say(scene.Reason); return; }
-        item.Said++;
+        Began(item);
         if(hold && !Drinks.RpAddingFrom(item.P.Id)) Press(item.P.Id);
     }
 

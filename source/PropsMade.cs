@@ -24,12 +24,15 @@ public sealed partial class Plugin {
 
     /// <summary>Who keeps something by the prop, or by who has it.</summary>
     private void HearProps() {
+        propDoings.Begun += propMessages.Began;
+        propOwners.Passed += propMessages.Passed;
         propOwners.TakenElsewhere += propSharing.TakenElsewhere;
         props.Taken += item => drinkColour.Look(item);
         props.Leaves += item => RpStopPlacing(item.P.Id);
         props.Gone += item => {
             looseModels.LooseDrop((nint)item.P.Owner, item.Slot);
             drinkColour.Forget(item.P.Id);
+            propMessages.Forget(item.P.Id);
             rpStands.Remove(item.P.Id);
             propHands.RpForgetEdit(item.P.Id);
             RpStopPlacing(item.P.Id);

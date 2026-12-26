@@ -164,7 +164,7 @@ public sealed partial class Plugin {
         if(SelfActor() is not { } me || item.P.Side is not { } hand || rpSwings.Any(s => s.Mine && !s.Let)) return;
         rpSwings.Add(new RpSwing { Id = item.P.Id, Who = me.Address, Side = RpSide(hand), Since = 0, To = to, Arc = arc, Mine = true, Again = again, At = at, Goal = goal, AtSpot = at != 0 && Root(at, out var stand, out _, out _) ? to - stand : default, P = item.P, Type = item.P.Type, Dyes = item.Dyes, Fill = item.P.Fill });
         if(!again) rpAimsAt_ = 0;
-        item.Told = string.Empty;
+        propMessages.Changed(item.P.Id);
     }
 
     /// <summary>Arms going back to throw, and throwing: yours, and pairs' as they've said.</summary>
@@ -175,16 +175,17 @@ public sealed partial class Plugin {
         foreach(var item in props.All) {
             var p = item.P; var swings = RpSwinging(p.Id);
             if(item.From.Length > 0) {
-                if(!item.Tells.Winds && p.Wind <= 0 || p.Wind <= 0 && !RpArmUp((nint)p.Owner, p)) continue;
+                var tells = propMessages.Tells(p.Id);
+                if(!tells.Winds && p.Wind <= 0 || p.Wind <= 0 && !RpArmUp((nint)p.Owner, p)) continue;
                 // (theirs: back as long as they aim. Off as soon as they've let it go over there)
-                var way = item.Tells.Aims; scene.Wind(p.Id, Math.Clamp(p.Wind + (item.Tells.Winds ? dt : -dt) / PropScene.WindTakes, 0, 1), way.X, way.Y);
+                var way = tells.Aims; scene.Wind(p.Id, Math.Clamp(p.Wind + (tells.Winds ? dt : -dt) / PropScene.WindTakes, 0, 1), way.X, way.Y);
                 if(p.Wind > 0 && Root((nint)p.Owner, out var at, out var turn, out _)) { var o = p.Side is { } on_ && RpSide(on_) == 0 ? 1f : -1f; propFaces.Heads.LookAt((nint)p.Owner, at + Vector3.UnitY * 1.35f + Vector3.Transform(new Vector3(MathF.Sin(p.AimOut) * o, MathF.Sin(p.AimUp) - .15f, MathF.Cos(p.AimOut)), turn) * 3, .2f); }
-                if(item.Tells.Swings && p.Wind > 0 && !swings && p.Side is { } theirs) rpSwings.Add(new RpSwing { Id = p.Id, Who = (nint)p.Owner, Side = RpSide(theirs), P = p });
+                if(tells.Swings && p.Wind > 0 && !swings && p.Side is { } theirs) rpSwings.Add(new RpSwing { Id = p.Id, Who = (nint)p.Owner, Side = RpSide(theirs), P = p });
             } else if(p.Id == rpAimsAt_ || swings || p.Wind > 0) {
                 var on = p.Id == rpAimsAt_ || swings; if(p.Wind <= 0 && (!RpArmUp((nint)p.Owner, p) || RpClock < rpAimsFrom)) continue; var k = 1 - MathF.Exp(-dt * 9);
                 scene.Wind(p.Id, Math.Clamp(p.Wind + (on ? dt : -dt) / PropScene.WindTakes, on ? .01f : 0, 1), p.Wind <= 0 ? rpAimWay.Out : p.AimOut + (rpAimWay.Out - p.AimOut) * k, p.Wind <= 0 ? rpAimWay.Up : p.AimUp + (rpAimWay.Up - p.AimUp) * k);
                 // (which way, as pairs are told: only as it's turned a good bit)
-                var say = (int)MathF.Round(p.AimOut * 4); if(say != rpAimSaid) { rpAimSaid = say; item.Told = string.Empty; }
+                var say = (int)MathF.Round(p.AimOut * 4); if(say != rpAimSaid) { rpAimSaid = say; propMessages.Changed(item.P.Id); }
             }
         }
         for(var i = rpSwings.Count - 1; i >= 0; i--) {
@@ -237,7 +238,7 @@ public sealed partial class Plugin {
 
     /// <summary>An arm still coming down, or a pair just starting to aim.</summary>
     private bool RpWinding() {
-        foreach(var item in props.All) if(item.P.Wind > 0 || item.From.Length > 0 && item.Tells.Winds) return true;
+        foreach(var item in props.All) if(item.P.Wind > 0 || item.From.Length > 0 && propMessages.Tells(item.P.Id).Winds) return true;
         return false;
     }
     /// <summary>On its way out of a hand, not let go of yet.</summary>

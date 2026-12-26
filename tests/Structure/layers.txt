@@ -493,6 +493,7 @@
   PropHeads
   PropKeys
   PropLife
+  PropMessages
   PropModels
   PropMotion
   PropMouth

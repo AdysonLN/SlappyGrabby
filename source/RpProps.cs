@@ -201,8 +201,9 @@ internal sealed class RpItem {
     public required Prop P;
     public nint Slot;
     public string Look = string.Empty;
-    public string From = string.Empty;                 // (a pair's: whose - their code - and their number for it)
-    public int Theirs, Said;                            // (Said: how many things have been done with it - told, a pair begins one as it changes: from 0, the first is 1)
+    internal string From { get; private set; } = string.Empty;
+    internal int Theirs { get; private set; }          // (their number also gives the hand its own movement)
+    internal void BelongsTo(string uid, int number) => (From, Theirs) = (uid, number);
     public Rig? Rig;                                   // (the stand-in's skeleton: its bones, where they are at rest)
     public int[] Bones = Array.Empty<int>();
     public Part[] Rest = Array.Empty<Part>();
@@ -229,13 +230,9 @@ internal sealed class RpItem {
     public PurseSwing? Purse; public float Crooked, Thick, Slung; public ShoulderStrap? Strap; public EvenHand? Even; public string Dyes = string.Empty;   // (a bag: how it hangs; how much of it's on the arm, how thick that is; its colours)
     public HoseRope? Rope; public float Astray;        // (a hose: how it hangs; how long it's been too far, or its hookah gone)
     public readonly Dictionary<(int, int), (float Y, int At)> Under = new(); public int UnderAt, UnderN;   // (...and what's under it)
-    public string SaidMore = string.Empty;
     public readonly IceInGlass Ice = new();
     public float Stands, StrawBy;                      // (put down: its saucer in under it; which way round its straw is)
     public bool Flipped, Spilling, Dropped;            // (a glass turned over: its drink running out - and what floated in it gone too)
-    public float SaidFill = -1; public string SaidDrink = string.Empty;
-    public string? Split; public (string Drink, string More) Parted; public RpMoreSaid Tells;   // (what a pair says is in it, taken apart: once, not every frame)
-    public string Told = string.Empty; public int ToldTimes; public double ToldAt, ToldNew, ToldLast;   // (yours, as pairs are told of it: RpTold.cs)
     public bool LetsIn; public float SwellFrom;         // (a pair's: they let you light it, pour into it; how big it was in the hand it's come from)
     public bool Passed; public SlappyProps.Pose? Slid; public float Slides;   // (out of another hand just now: where it was in this one, how far on from that - RpSharingHold.cs)
     public bool Fresh;                                 // (just out of its pack, not lit yet)
@@ -251,7 +248,6 @@ internal sealed class RpItem {
     public float There;                                // (there to be seen: from nothing as it's taken up, to nothing as it's put away)
     public float Idle = 1;                             // (not doing anything: turned as you've set it)
     public float Life = 1;                             // (a pair's: how much it moves by itself, as they've set it)
-    public double WaitsFrom, DoneFrom, TriesFrom; public float EmptyFor;   // (a pair's: something new waiting for the last to be over here; that over there; said to be empty, not turned over yet)
     public bool Resize;                                // (its holder's another body: as big as that has it)
 
     /// <summary>As big as the hand that has it now is used to: over to that as it's taken hold of anew.</summary>

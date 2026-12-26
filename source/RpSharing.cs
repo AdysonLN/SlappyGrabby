@@ -110,7 +110,7 @@ internal sealed partial class PropSharing {
         void Now() {
             if(!props.Has(held.P.Id) || !propHands.RpTrack(me.Address) || !propHands.RpTrack(who)) return;
             if(!scene.HoldOut(me.Address, held.P.Id, who)) { propDoings.Say(scene.Reason); return; }
-            held.Said++;
+            propDoings.Began(held);
         }
         if(propHands.RpTrack(me.Address) && propHands.RpTrack(who) && scene.MeetSpot(me.Address, held.P.Id, who) is { } spot) propDoings.RpUpTo(spot, RpSide(with), Now, spot); else Now();
     }
@@ -193,7 +193,7 @@ internal sealed partial class PropSharing {
 
 internal sealed partial class PropOwners {
     /// <summary>The very same prop in another one's hand: nothing's made anew, nothing blinks.</summary>
-    internal bool RpPassOn(RpItem item, nint to, int side) {
+    internal bool RpPassOn(RpItem item, nint to, int side, RpSaid? said = null) {
         if(props.Scene is not { } scene || !propHands.RpTrack(to)) return false;
         var slot = props.FreeSlot(to);
         var (had, was) = ((nint)item.P.Owner, item.Slot);
@@ -206,7 +206,7 @@ internal sealed partial class PropOwners {
         (item.Slot, item.Near, item.Lent, item.Going, item.PutBy, item.Left) = (slot, true, false, false, -1, 0);
         item.Way.PassedTo(item.P.Side);
         (item.Passed, item.SwellFrom, item.Resize) = (item.Shown, item.P.Size, true);
-        (item.Told, item.ToldTimes, item.SaidMore, item.Split) = (string.Empty, 0, string.Empty, null);
+        Passed?.Invoke(item, said);
         item.Refused = null;
         return true;
     }
@@ -250,8 +250,9 @@ internal sealed partial class PropOwners {
                 RpItem? item = null;
                 foreach(var one in props.All) if(one.Key == said.Key && !one.Going) { item = one; break; }
                 if(item == null || item.From == remote.Uid || item.P.Type != said.Type || !item.Shown || !RpNewer((said.Touched, said.Host), (item.Touched, item.Host)) || !RpStill(said.Key, said.Touched, said.Host)) continue;
-                if(props.Held(remote.Owner, said.Side) != null || !RpPassOn(item, remote.Owner, said.Side)) continue;
-                (item.From, item.Theirs, item.Said, item.Touched, item.Host) = (remote.Uid, said.Number, said.Doing >= 0 ? said.Said - 1 : said.Said, said.Touched, said.Host);
+                if(props.Held(remote.Owner, said.Side) != null || !RpPassOn(item, remote.Owner, said.Side, said)) continue;
+                item.BelongsTo(remote.Uid, said.Number);
+                (item.Touched, item.Host) = (said.Touched, said.Host);
                 propHands.RpEditFrom(item.P.Id, said.Edit);
                 rpTheirs[(remote.Uid, said.Number)] = item;
                 TakenElsewhere?.Invoke(item.P.Id);
@@ -279,7 +280,7 @@ internal sealed partial class PropSharing {
         if(props.Scene is not { } scene || SelfActor() is not { } me) { (rpTaking, rpShareSay) = (null, null); rpCaught.Clear(); return; }
         var now = clock.Elapsed.TotalSeconds;
         // what's caught fire, held to one: its owner's screen says so to all the others
-        foreach(var id in rpCaught.ToArray()) if(props.Find(id, out var lit) && lit.From.Length == 0 && scene.CatchFire(lit.P.Owner, id)) lit.Said++;
+        foreach(var id in rpCaught.ToArray()) if(props.Find(id, out var lit) && lit.From.Length == 0 && scene.CatchFire(lit.P.Owner, id)) propDoings.Began(lit);
         rpCaught.Clear();
         RpFlameNear(scene, me.Address, now);
         RpFedStep(scene, me.Address);
@@ -316,7 +317,7 @@ internal sealed partial class PropSharing {
                 rpTaking = null;
                 if(!owners.RpPassOn(item, me.Address, take.Side)) { scene.LetBe(take.Id); propDoings.Say("That didn't work."); return; }
                 item.StillSay = owners.RpWhoSays(item.Key);
-                (item.From, item.Theirs, item.Said) = (string.Empty, 0, 0);
+                item.BelongsTo(string.Empty, 0);
                 owners.RpCountAbove(item, item.Touched);
                 owners.RpNote(item.Key, (item.Touched, item.Host));
                 // (as you hold one)

@@ -32,7 +32,7 @@ public sealed partial class Plugin {
         var speed = PropScene.TossTo(held.P, scene.TossFrom(me.Address, hand), to);
         Vector3 R(Vector3 v) => new(MathF.Round(v.X, 2), MathF.Round(v.Y, 2), MathF.Round(v.Z, 2));   // (as pairs are told)
         if(!scene.Toss(me.Address, held.P.Id, R(speed), R(spin), Math.Clamp(config.RpTossStays, 1, 60))) { propDoings.Say(scene.Reason); return false; }
-        held.Said++;
+        propDoings.Began(held);
         if(rpPlacing == held.P.Id) { rpPlacing = 0; DropRpGhost(); }
         return true;
     }
@@ -50,7 +50,7 @@ public sealed partial class Plugin {
             var p = item.P;
             if(!PropScene.BurnsDown(p)) continue;
             p.Told = item.From.Length > 0;
-            p.Lasts = p.Told ? item.Tells.Lasts : config.RpBurnsFor;
+            p.Lasts = p.Told ? propMessages.Tells(item.P.Id).Lasts : config.RpBurnsFor;
             if(p.Told || !PropScene.BurntOut(p) || p.Fly != null) { if(!p.Told) rpBurntAt.Remove(p.Id); continue; }
             // (all the way down: thrown away by itself, if that's wanted - out of the lips first, if there's a hand for it)
             if(!config.RpTossSpent || p.Busy || item.Going || p.On != null) continue;

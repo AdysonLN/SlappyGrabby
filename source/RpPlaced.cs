@@ -23,6 +23,7 @@ internal sealed partial class PropOwners(Settings config, PropKeys keys, Props p
     private readonly Dictionary<string, (int Touched, int Host)> rpNewest = new();   // (what each was last heard to be at - gone ones too: a late word brings none back)
 
     internal event Action<long>? TakenElsewhere;
+    internal event Action<RpItem, RpSaid?>? Passed;
 
     private static bool RpNewer((int Touched, int Host) a, (int Touched, int Host) b) => a.Touched != b.Touched ? a.Touched > b.Touched : a.Host < b.Host;
 
@@ -66,7 +67,8 @@ internal sealed partial class PropOwners(Settings config, PropKeys keys, Props p
         if(slot == 0 || !propHands.RpTrack(me.Address) || !scene.Adopt(item.P.Id, me.Address)) return false;
         propHands.RpForgetEdit(item.P.Id);
         item.StillSay = RpWhoSays(item.Key);
-        (item.From, item.Theirs, item.Said, item.Slot, item.Near) = (string.Empty, 0, 0, slot, true);
+        item.BelongsTo(string.Empty, 0);
+        (item.Slot, item.Near) = (slot, true);
         RpCountAbove(item, item.Touched);
         RpNote(item.Key, (item.Touched, item.Host));
         return true;
