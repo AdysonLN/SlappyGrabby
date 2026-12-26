@@ -491,6 +491,7 @@
   RagWorld
   Reactions
   RecordedSounds
+  RemotePlayer
   RemoteToyModels
   Request
   RpCaffeine
@@ -579,6 +580,8 @@
   Use
   Voices
   VoiceTakes
+  WantedHold
+  WantedLeash
   WatchPeople
   WatchPoses
   WornFace
@@ -916,5 +919,7 @@ plain data, handed from one to another:
   OutBody
   PartialLookup
   StrapWay
+  WantedHold
+  WantedLeash
 plain data, kept by the one class it stands in, which nobody else sees:
   StandIns.StandIn
