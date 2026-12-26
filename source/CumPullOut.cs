@@ -264,7 +264,7 @@ public sealed partial class Plugin {
                 up = SafeNormal(up, Vector3.Cross(along, Vector3.UnitX));
                 var across = Vector3.Cross(up, along);
                 var turn = Quaternion.CreateFromRotationMatrix(new Matrix4x4(across.X, across.Y, across.Z, 0, up.X, up.Y, up.Z, 0, along.X, along.Y, along.Z, 0, 0, 0, 0, 1));
-                PutStrandBone(pose, tube * 5 + k, standAt, toModel, standScale, p, turn, MathF.Max(Width(i), 0.0001f), k);
+                PutTubeBone(pose, StrandBoneBase + tube * 5 + k, StrandModelSpacing, standAt, toModel, standScale, p, turn, MathF.Max(Width(i), 0.0001f), k);
             }
         }
         Tube(0, 0, 1, 5);                                // (from the opening out)

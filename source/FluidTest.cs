@@ -547,7 +547,7 @@ public sealed partial class Plugin {
             }
             var visible = flowing && Vector3.Distance(points[0], points[4]) > 0.003f;
             for(var k = 0; k < 5; k++) {
-                if(!visible) { PutFluidTubeBone(pose, run.JetBase + j * 5 + k, standAt, toModel, standScale, standFrom, Quaternion.Identity, 0.0001f, k); continue; }
+                if(!visible) { PutTubeBone(pose, run.JetBase + j * 5 + k, FluidTubeSpacing, standAt, toModel, standScale, standFrom, Quaternion.Identity, 0.0001f, k); continue; }
                 var along = SafeNormal(points[Math.Min(k + 1, 4)] - points[Math.Max(k - 1, 0)], aim);
                 var up = Vector3.UnitY - along * Vector3.Dot(Vector3.UnitY, along);
                 if(up.LengthSquared() < 1e-6f) up = Vector3.Cross(along, Vector3.UnitX);
@@ -557,7 +557,7 @@ public sealed partial class Plugin {
                 // (thinner the further it's flown - stretched out, breaking up - and with how hard it's coming)
                 var far = (part + k / 4f) / run.Segments;
                 var grow = stream.Width * (1f - 0.45f * far) * (0.65f + 0.35f * MathF.Max(run.Strength, 0.2f));
-                PutFluidTubeBone(pose, run.JetBase + j * 5 + k, standAt, toModel, standScale, points[k], turn, MathF.Max(grow, 0.0001f), k);
+                PutTubeBone(pose, run.JetBase + j * 5 + k, FluidTubeSpacing, standAt, toModel, standScale, points[k], turn, MathF.Max(grow, 0.0001f), k);
             }
         }
     }

@@ -279,7 +279,7 @@ public sealed partial class Plugin {
                 var have = index < tubes.Count ? tubes[index] : default;
                 for(var k = 0; k < StrandPoints; k++) {
                     var bone = tube * 5 + k;
-                    if(have.Count == 0) { PutStrandBone(pose, bone, standAt, toModel, standScale, anchor, Quaternion.Identity, 0.0001f, k); continue; }
+                    if(have.Count == 0) { PutTubeBone(pose, StrandBoneBase + bone, StrandModelSpacing, standAt, toModel, standScale, anchor, Quaternion.Identity, 0.0001f, k); continue; }
                     var last = have.Count - 1;
                     var n = Math.Min(k, last);
                     var (at, width) = pts[have.From + n];
@@ -291,7 +291,7 @@ public sealed partial class Plugin {
                     var across = Vector3.Cross(up, along);
                     var turn = Quaternion.CreateFromRotationMatrix(new Matrix4x4(across.X, across.Y, across.Z, 0, up.X, up.Y, up.Z, 0, along.X, along.Y, along.Z, 0, 0, 0, 0, 1));
                     var grow = k <= last ? MathF.Max(width, 0.0001f) : 0.0001f;
-                    PutStrandBone(pose, bone, standAt, toModel, standScale, at, turn, grow, k);
+                    PutTubeBone(pose, StrandBoneBase + bone, StrandModelSpacing, standAt, toModel, standScale, at, turn, grow, k);
                 }
             }
         }

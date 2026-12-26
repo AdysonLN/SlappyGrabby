@@ -213,7 +213,7 @@ public sealed partial class Plugin {
         void Tube(int tube, Func<int, Vector3> at, Func<int, float> width, int count) {
             for(var k = 0; k < StrandPoints; k++) {
                 var bone = tube * 5 + k;
-                if(count < 2) { PutStrandBone(pose, bone, standAt, toModel, standScale, mouth, Quaternion.Identity, 0.0001f, k); continue; }
+                if(count < 2) { PutTubeBone(pose, StrandBoneBase + bone, StrandModelSpacing, standAt, toModel, standScale, mouth, Quaternion.Identity, 0.0001f, k); continue; }
                 var n = Math.Min(k, count - 1);
                 var p = at(n);
                 var along = SafeNormal(at(Math.Min(n + 1, count - 1)) - at(Math.Max(n - 1, 0)), -Vector3.UnitY);
@@ -222,7 +222,7 @@ public sealed partial class Plugin {
                 up = SafeNormal(up, Vector3.Cross(along, Vector3.UnitX));
                 var across = Vector3.Cross(up, along);
                 var turn = Quaternion.CreateFromRotationMatrix(new Matrix4x4(across.X, across.Y, across.Z, 0, up.X, up.Y, up.Z, 0, along.X, along.Y, along.Z, 0, 0, 0, 0, 1));
-                PutStrandBone(pose, bone, standAt, toModel, standScale, p, turn, k < count ? MathF.Max(width(n), 0.0001f) : 0.0001f, k);
+                PutTubeBone(pose, StrandBoneBase + bone, StrandModelSpacing, standAt, toModel, standScale, p, turn, k < count ? MathF.Max(width(n), 0.0001f) : 0.0001f, k);
             }
         }
         Tube(0, i => stringRope[i].At, RopeWidth, 5);

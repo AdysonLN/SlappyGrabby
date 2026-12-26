@@ -75,9 +75,9 @@ internal static unsafe class StandInBonesCases {
     private static float Scale => MathF.Max(skeleton->Transform.Scale.Y, 0.01f);
     private static void Placed() => h.Call("PlaceStandIn", stand, Pointer.Box(skeleton, typeof(Skeleton*)), Stood, Size);
     private static void Blob(int bone, Vector3 at, Quaternion turn, Vector3 stretch) => h.Call("PutShotBone", Pose, bone, Stood, ToModel, Scale, at, turn, stretch);
-    private static void Strand(int bone, Vector3 at, Quaternion turn, float grow, int ring) => h.Call("PutStrandBone", Pose, bone, Stood, ToModel, Scale, at, turn, grow, ring);
-    private static void Fluid(int bone, Vector3 at, Quaternion turn, float grow, int ring) => h.Call("PutFluidTubeBone", Pose, bone, Stood, ToModel, Scale, at, turn, grow, ring);
-    private static void Drool(int bone, Vector3 at, Quaternion turn, float grow, int ring) => h.Call("PutDroolBone", Pose, bone, Stood, ToModel, Scale, at, turn, grow, ring);
+    private static void Strand(int bone, Vector3 at, Quaternion turn, float grow, int ring) => h.Call("PutTubeBone", Pose, 128 + bone, h.Get("StrandModelSpacing"), Stood, ToModel, Scale, at, turn, grow, ring);
+    private static void Fluid(int bone, Vector3 at, Quaternion turn, float grow, int ring) => h.Call("PutTubeBone", Pose, bone, h.Get("FluidTubeSpacing"), Stood, ToModel, Scale, at, turn, grow, ring);
+    private static void Drool(int bone, Vector3 at, Quaternion turn, float grow, int ring) => h.Call("PutTubeBone", Pose, bone, h.Get("DroolSpacing"), Stood, ToModel, Scale, at, turn, grow, ring);
     private static void Fold(bool blobs, int from) => h.Call(blobs ? "FoldBlobs" : "FoldTubes", Pose, from, Stood, ToModel, Scale, At);
 
     // ---- the made-up stand-in

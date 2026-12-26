@@ -15,7 +15,7 @@ internal static class StandInBones {
     internal const int ShotPerStandIn = 128;
     internal const int StrandTubes = 24, StrandBoneBase = ShotPerStandIn;
     internal const int CumBones = ShotPerStandIn + StrandTubes * 5;
-    internal const int StrandPoints = 5, StrandsMost = 6;
+    internal const int StrandPoints = 5;
     internal const float StrandModelSpacing = 0.02f, StrandModelRadius = 0.0035f;
     internal const float FluidTubeSpacing = 0.02f;
     internal const float DroolSpacing = 0.0125f;   // (the model's: a strand bone every 1.25 cm)
@@ -118,48 +118,15 @@ internal static class StandInBones {
         b->Scale.X = stretch.X / standScale; b->Scale.Y = stretch.Y / standScale; b->Scale.Z = stretch.Z / standScale; b->Scale.W = 1;
     }
 
-    /// <summary>One strand bone: the tube's ring for it (z = its place along the model times the spacing) on the point, turned
-    /// as given, as thick as given (the model's tube round the origin - the bone put back by its rest offset).</summary>
-    internal static unsafe void PutStrandBone(hkaPose* pose, int bone, Vector3 standAt, Quaternion toModel, float standScale, Vector3 point, Quaternion turn, float grow, int ring) {
-        var index = LeashBoneN(pose, StrandBoneBase + bone);
-        var b = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
-        if(b == null) return;
-        var (boneRest, boneRestTurn) = DpsPropRest(pose, index);
-        // (the model's origin, so its ring k lands on the point)
-        var at = point - Vector3.Transform(new Vector3(0, 0, ring * StrandModelSpacing) * grow, turn);
-        var world = at + Vector3.Transform(boneRest * grow, turn);
-        var tr = Vector3.Transform(world - standAt, toModel) / standScale;
-        var q = Quaternion.Normalize(toModel * turn * boneRestTurn);
-        if(!float.IsFinite(tr.X + tr.Y + tr.Z + q.W)) return;
-        b->Translation.X = tr.X; b->Translation.Y = tr.Y; b->Translation.Z = tr.Z; b->Translation.W = 1;
-        b->Rotation.X = q.X; b->Rotation.Y = q.Y; b->Rotation.Z = q.Z; b->Rotation.W = q.W;
-        b->Scale.X = b->Scale.Y = b->Scale.Z = grow / standScale; b->Scale.W = 1;
-    }
-
-    /// <summary>One jet bone: its ring (k along the model, a tube round the origin along +Z) on the point - as PutStrandBone,
-    /// for a model whose jets start past its drops' bones.</summary>
-    internal static unsafe void PutFluidTubeBone(hkaPose* pose, int bone, Vector3 standAt, Quaternion toModel, float standScale, Vector3 point, Quaternion turn, float grow, int ring) {
+    /// <summary>One bone of a tube: its ring (<paramref name="ring"/> along the model, <paramref name="spacing"/> apart, a tube round the
+    /// origin along +Z) on the point, turned as given, as thick as given - the bone put back by its rest offset.</summary>
+    internal static unsafe void PutTubeBone(hkaPose* pose, int bone, float spacing, Vector3 standAt, Quaternion toModel, float standScale, Vector3 point, Quaternion turn, float grow, int ring) {
         var index = LeashBoneN(pose, bone);
         var b = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
         if(b == null) return;
         var (boneRest, boneRestTurn) = DpsPropRest(pose, index);
-        var at = point - Vector3.Transform(new Vector3(0, 0, ring * FluidTubeSpacing) * grow, turn);
-        var world = at + Vector3.Transform(boneRest * grow, turn);
-        var tr = Vector3.Transform(world - standAt, toModel) / standScale;
-        var q = Quaternion.Normalize(toModel * turn * boneRestTurn);
-        if(!float.IsFinite(tr.X + tr.Y + tr.Z + q.W)) return;
-        b->Translation.X = tr.X; b->Translation.Y = tr.Y; b->Translation.Z = tr.Z; b->Translation.W = 1;
-        b->Rotation.X = q.X; b->Rotation.Y = q.Y; b->Rotation.Z = q.Z; b->Rotation.W = q.W;
-        b->Scale.X = b->Scale.Y = b->Scale.Z = grow / standScale; b->Scale.W = 1;
-    }
-
-    /// <summary>A strand bone: its ring (k along the model, every 1.25 cm along +Z) on the point - as PutFluidTubeBone.</summary>
-    internal static unsafe void PutDroolBone(hkaPose* pose, int bone, Vector3 standAt, Quaternion toModel, float standScale, Vector3 point, Quaternion turn, float grow, int ring) {
-        var index = LeashBoneN(pose, bone);
-        var b = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
-        if(b == null) return;
-        var (boneRest, boneRestTurn) = DpsPropRest(pose, index);
-        var at = point - Vector3.Transform(new Vector3(0, 0, ring * DroolSpacing) * grow, turn);
+        // (the model's origin, so its ring lands on the point)
+        var at = point - Vector3.Transform(new Vector3(0, 0, ring * spacing) * grow, turn);
         var world = at + Vector3.Transform(boneRest * grow, turn);
         var tr = Vector3.Transform(world - standAt, toModel) / standScale;
         var q = Quaternion.Normalize(toModel * turn * boneRestTurn);
@@ -177,7 +144,7 @@ internal static class StandInBones {
     /// <summary>The stand-in's strands from tube <paramref name="from"/> on folded away.</summary>
     internal static unsafe void FoldTubes(FFXIVClientStructs.Havok.Animation.Rig.hkaPose* pose, int from, Vector3 standAt, Quaternion toModel, float standScale, Vector3 spot) {
         for(var t = from; t < StrandTubes; t++)
-            for(var k = 0; k < StrandPoints; k++) PutStrandBone(pose, t * 5 + k, standAt, toModel, standScale, spot, Quaternion.Identity, 0.0001f, k);
+            for(var k = 0; k < StrandPoints; k++) PutTubeBone(pose, StrandBoneBase + t * 5 + k, StrandModelSpacing, standAt, toModel, standScale, spot, Quaternion.Identity, 0.0001f, k);
     }
 }
 

@@ -181,20 +181,7 @@ public sealed partial class Plugin {
         Quaternion standTurn = root.Rotation;
         var standScale = MathF.Max(root.Scale.Y, 0.01f);
         var toModel = Quaternion.Inverse(standTurn);
-        void Put(int bone, Vector3 at, Quaternion turn, float grow) {
-            var index = LeashBoneN(pose, bone);
-            var b = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
-            if(b == null) return;
-            var (boneRest, boneRestTurn) = DpsPropRest(pose, index);
-            grow = MathF.Max(grow, 0.0001f);
-            var world = at + Vector3.Transform(boneRest * grow, turn);
-            var tr = Vector3.Transform(world - standAt, toModel) / standScale;
-            var q = Quaternion.Normalize(toModel * turn * boneRestTurn);
-            if(!float.IsFinite(tr.X + tr.Y + tr.Z + q.W)) return;
-            b->Translation.X = tr.X; b->Translation.Y = tr.Y; b->Translation.Z = tr.Z; b->Translation.W = 1;
-            b->Rotation.X = q.X; b->Rotation.Y = q.Y; b->Rotation.Z = q.Z; b->Rotation.W = q.W;
-            b->Scale.X = b->Scale.Y = b->Scale.Z = grow / standScale; b->Scale.W = 1;
-        }
+        void Put(int bone, Vector3 at, Quaternion turn, float grow) => PutTubeBone(pose, bone, 0f, standAt, toModel, standScale, at, turn, MathF.Max(grow, 0.0001f), 0);
         for(var k = 0; k < 3; k++) {
             var s = dripSets[k];
             var drip = s.Stage is DripStage.Out or DripStage.Hang or DripStage.Snap && s.Length > 1e-4f;
