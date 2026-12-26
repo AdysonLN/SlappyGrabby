@@ -88,7 +88,7 @@ public sealed partial class Plugin {
         }
         for(var i = 0; i < 20; i++) if(GameGui.WorldToScreen(spot + new Vector3(MathF.Cos(i * .314f), 0, MathF.Sin(i * .314f)) * .09f, out var dot)) draw.AddCircleFilled(dot, 1.4f * UiScale, ink);
         PluginTip.Show(RpName(p.Type), fits ? null : far >= PropScene.TossFar ? "Too far away." : "Not that way.", ("Toss it there", "LMB"), ("Never mind", "RMB"));
-        propFaces.Heads.RpLookTo(me.Address, spot, .2f);
+        propFaces.Heads.LookAt(me.Address, spot, .2f);
         if(fits && RpClock - rpAimsAt > .15 && ImGui.IsMouseClicked(ImGuiMouseButton.Left)) { rpAims = 0; RpTossIt(item, spot); }
         return true;
     }

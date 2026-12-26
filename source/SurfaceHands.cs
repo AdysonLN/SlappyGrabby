@@ -699,7 +699,7 @@ public sealed partial class Plugin {
         }
         var dt = Math.Clamp(lastDt, 0, .1f);
         // (their eyes on it as the hand goes there, as it's slid)
-        if(!lean.Shown || leanSide == side && SelfActor()?.Address == who) propFaces.Heads.RpLookTo(who, lean.At, lean.Shown ? .3f : 1.1f);
+        if(!lean.Shown || leanSide == side && SelfActor()?.Address == who) propFaces.Heads.LookAt(who, lean.At, lean.Shown ? .3f : 1.1f);
         var anew = !lean.Shown;
         if(anew) {
             // (from a little off it, onto it)

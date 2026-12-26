@@ -17,16 +17,16 @@ internal sealed class PropThroats(PropThroats.Others others) {
     internal unsafe delegate bool Starts(hkaPose* pose, int index, out hkQsTransformf start);
     internal unsafe delegate void Writes(hkaPose* pose, int index, hkQsTransformf start, hkQsTransformf result);
 
-    internal void RpThroats(PropScene scene) {
+    internal void Step(PropScene scene) {
         if(scene.Throats.Count == 0) return;
         foreach(var (who, throat) in scene.Throats) {
             if(throat.Rise + throat.Swell < .01f || !Presence.Has((nint)who) || others.Far((nint)who)) continue;
             if(others.Busy((nint)who)) continue;   // (something else in it)
-            RpThroat((nint)who, throat);
+            Swallow((nint)who, throat);
         }
     }
 
-    private unsafe void RpThroat(nint actor, RpGulp.Throat throat) {
+    private unsafe void Swallow(nint actor, RpGulp.Throat throat) {
         var pose = Pose(actor, out _);
         if(pose == null || pose->ModelInSync == 0 || pose->Skeleton == null) return;
         var body = HandBody(actor);

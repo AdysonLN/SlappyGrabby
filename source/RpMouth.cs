@@ -107,48 +107,48 @@ internal sealed class PropMouths {
         public float HangFor = -1, Hang = .24f;
     }
 
-    private readonly Dictionary<nint, RpMouthRead> rpMouths = ByAddress.Map<RpMouthRead>();
-    private readonly Dictionary<nint, Vector3> rpSeams = ByAddress.Map<Vector3>();   // (where the lips meet now: the world's)
-    private readonly Dictionary<nint, (SlappyProps.Pose Lips, float Scale)> rpLips = ByAddress.Map<(SlappyProps.Pose Lips, float Scale)>();
-    private readonly Dictionary<nint, (Vector3 Lips, Vector3 Seam, float Hang, int Frame, Vector3 LipsBy, Vector3 SeamBy)> rpLipsOff = ByAddress.Map<(Vector3 Lips, Vector3 Seam, float Hang, int Frame, Vector3 LipsBy, Vector3 SeamBy)>();   // (the drawn mouth, off the bones' - the face's frame)
-    private readonly Dictionary<nint, int> rpHeadKnown = ByAddress.Map<int>();   // (frames in a row the drawn head's been measured)
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, RpMouthShape?> rpMouthsKnown = new();
-    private readonly HashSet<string> rpMouthsComing = new();
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, int> rpMouthTries = new();
+    private readonly Dictionary<nint, RpMouthRead> read = ByAddress.Map<RpMouthRead>();
+    private readonly Dictionary<nint, Vector3> seams = ByAddress.Map<Vector3>();   // (where the lips meet now: the world's)
+    private readonly Dictionary<nint, (SlappyProps.Pose Lips, float Scale)> drawnLips = ByAddress.Map<(SlappyProps.Pose Lips, float Scale)>();
+    private readonly Dictionary<nint, (Vector3 Lips, Vector3 Seam, float Hang, int Frame, Vector3 LipsBy, Vector3 SeamBy)> offs = ByAddress.Map<(Vector3 Lips, Vector3 Seam, float Hang, int Frame, Vector3 LipsBy, Vector3 SeamBy)>();   // (the drawn mouth, off the bones' - the face's frame)
+    private readonly Dictionary<nint, int> headKnown = ByAddress.Map<int>();   // (frames in a row the drawn head's been measured)
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, RpMouthShape?> shapes = new();
+    private readonly HashSet<string> coming = new();
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, int> tries = new();
 
     /// <summary>Someone's lips (the world's), and how big they are, as last measured. Null: they haven't been.</summary>
-    internal (SlappyProps.Pose Lips, float Scale)? LipsOf(nint who) => rpLips.TryGetValue(who, out var its) ? its : null;
+    internal (SlappyProps.Pose Lips, float Scale)? LipsOf(nint who) => drawnLips.TryGetValue(who, out var its) ? its : null;
 
     /// <summary>Whose lips have been measured.</summary>
-    internal Dictionary<nint, (SlappyProps.Pose Lips, float Scale)>.KeyCollection RpLipsKnown => rpLips.Keys;
+    internal Dictionary<nint, (SlappyProps.Pose Lips, float Scale)>.KeyCollection Known => drawnLips.Keys;
 
     /// <summary>The mouth of someone whose face has been read. Null: it hasn't been, or there are no lips on it.</summary>
-    internal RpMouthShape? RpShapeOf(nint who) => rpMouths.TryGetValue(who, out var its) ? its.Shape : null;
+    internal RpMouthShape? ShapeOf(nint who) => read.TryGetValue(who, out var its) ? its.Shape : null;
 
     /// <summary>One of them isn't there any more, or is somebody else.</summary>
     internal void Forget(nint who) {
-        rpMouths.Remove(who);
-        rpSeams.Remove(who);
-        rpLips.Remove(who);
-        rpLipsOff.Remove(who);
-        rpHeadKnown.Remove(who);
+        read.Remove(who);
+        seams.Remove(who);
+        drawnLips.Remove(who);
+        offs.Remove(who);
+        headKnown.Remove(who);
     }
 
     internal void Clear() {
-        rpMouths.Clear();
-        rpSeams.Clear();
-        rpLips.Clear();
-        rpLipsOff.Clear();
-        rpHeadKnown.Clear();
+        read.Clear();
+        seams.Clear();
+        drawnLips.Clear();
+        offs.Clear();
+        headKnown.Clear();
     }
 
     /// <summary>What something for the lips goes by: where they meet - a glass by the lips as they are.</summary>
-    internal SlappyProps.Pose RpLipsFor(nint who, SlappyProps.Prop p, SlappyProps.Pose lips) => p.Rig.Kind is "smoke" or "vape" or "sweet" or "hose" or "bong" && rpSeams.TryGetValue(who, out var seam) ? lips with { At = seam } : lips;
+    internal SlappyProps.Pose LipsFor(nint who, SlappyProps.Prop p, SlappyProps.Pose lips) => p.Rig.Kind is "smoke" or "vape" or "sweet" or "hose" or "bong" && seams.TryGetValue(who, out var seam) ? lips with { At = seam } : lips;
 
     /// <summary>How steeply what they smoke hangs out of a mouth that's been read.</summary>
     /// <param name="smokes">How thick it is. Null: nothing, as it was then.</param>
-    internal float RpHangOf(nint who, float? smokes, float scale) {
-        if(!rpMouths.TryGetValue(who, out var mouth) || mouth.Shape is not { } shape) return .24f;
+    internal float HangOf(nint who, float? smokes, float scale) {
+        if(!read.TryGetValue(who, out var mouth) || mouth.Shape is not { } shape) return .24f;
         if(smokes is { } its) {
             var thick = its / MathF.Max(scale, .05f);
             if(mouth.HangFor != thick) (mouth.HangFor, mouth.Hang) = (thick, LipHang(shape, thick));
@@ -157,19 +157,19 @@ internal sealed class PropMouths {
     }
 
     /// <summary>How somebody's drawn: from their body's own space to the world's.</summary>
-    internal readonly record struct RpDrawnAs(Vector3 At, Quaternion Turn, Vector3 Scale) {
+    internal readonly record struct Drawn(Vector3 At, Quaternion Turn, Vector3 Scale) {
         public Vector3 World(Vector3 model) => At + Vector3.Transform(model * Scale, Turn);
     }
 
     /// <summary>(Each frame) someone's mouth as the bones have it, and what's done to the head after us: where it's drawn. Kept, and given back.</summary>
     /// <param name="lips">The body's own space, as where they meet (<paramref name="seam"/>, null: not known).</param>
     /// <param name="shift">What's done to the head after us; <paramref name="measured"/>: seen on the head itself, not guessed.</param>
-    internal (SlappyProps.Pose Lips, Vector3? Seam, float Hang) RpMeasured(nint who, Vector3 lips, Vector3? seam, float hang, Quaternion face, Matrix4x4 shift, bool measured, RpDrawnAs drawn, float lastDt) {
+    internal (SlappyProps.Pose Lips, Vector3? Seam, float Hang) Measured(nint who, Vector3 lips, Vector3? seam, float hang, Quaternion face, Matrix4x4 shift, bool measured, Drawn drawn, float lastDt) {
         // (known for a while: right with it, a knock too - only what's just been found out is gone over to)
-        var knownFor = rpHeadKnown[who] = !measured ? 0 : Math.Min(rpHeadKnown.GetValueOrDefault(who) + 1, 1000);
+        var knownFor = headKnown[who] = !measured ? 0 : Math.Min(headKnown.GetValueOrDefault(who) + 1, 1000);
         // (and whatever comes to be known late - that, a face read - gone over to)
         var toFace = Quaternion.Inverse(face);
-        var known = rpLipsOff.TryGetValue(who, out var off) && renderFrame - off.Frame <= 5;
+        var known = offs.TryGetValue(who, out var off) && renderFrame - off.Frame <= 5;
         // (off and on again without a jolt: a weight on a spring, stopped as it gets there)
         var dt = Math.Clamp(lastDt, 0, .1f);
         void Over(ref Vector3 at, ref Vector3 by, Vector3 to) {
@@ -186,32 +186,32 @@ internal sealed class PropMouths {
         Over(ref off.Seam, ref off.SeamBy, Vector3.Transform(Vector3.Transform(seam ?? lips, shift) - lips, toFace));
         off.Hang = !known ? hang : off.Hang + (hang - off.Hang) * (1 - MathF.Exp(-dt * 6));
         off.Frame = renderFrame;
-        rpLipsOff[who] = off;
-        if(seam != null) rpSeams[who] = drawn.World(lips + Vector3.Transform(off.Seam, face)); else rpSeams.Remove(who);
-        rpLips[who] = (new SlappyProps.Pose(drawn.World(lips + Vector3.Transform(off.Lips, face)), Quaternion.Normalize(drawn.Turn * face)), drawn.Scale.Y);
-        return (rpLips[who].Lips, seam != null ? rpSeams[who] : null, off.Hang);
+        offs[who] = off;
+        if(seam != null) seams[who] = drawn.World(lips + Vector3.Transform(off.Seam, face)); else seams.Remove(who);
+        drawnLips[who] = (new SlappyProps.Pose(drawn.World(lips + Vector3.Transform(off.Lips, face)), Quaternion.Normalize(drawn.Turn * face)), drawn.Scale.Y);
+        return (drawnLips[who].Lips, seam != null ? seams[who] : null, off.Hang);
     }
 
     /// <summary>(The UI side, for whoever smokes: every other second) their face as it's drawn, read once in the background.</summary>
-    internal unsafe void RpMouthWanted(nint who) {
+    internal unsafe void Wanted(nint who) {
         var now = Environment.TickCount64;
-        if(!rpMouths.TryGetValue(who, out var mine)) {
-            ByAddress.MakeRoom(rpMouths, 64, who);
-            rpMouths[who] = mine = new RpMouthRead { Looked = now - 5000 };
+        if(!read.TryGetValue(who, out var mine)) {
+            ByAddress.MakeRoom(read, 64, who);
+            read[who] = mine = new RpMouthRead { Looked = now - 5000 };
         }
         if(now - mine.Looked < (mine.Shape == null ? 400 : 2000)) return;
         mine.Looked = now;
         try {
-            if(RpFaceFiles(who) is not { Count: > 0 } files) return;
+            if(FaceFiles(who) is not { Count: > 0 } files) return;
             var (file, mask) = files[0];
             var key = $"{file}#{mask.Attributes:x}#{mask.Shapes:x}#{DrawnRace(who, out _)}";
             if(key == mine.Key && mine.Shape != null) return;
-            if(rpMouthsKnown.TryGetValue(key, out var known)) { (mine.Key, mine.Shape, mine.HangFor) = (key, known, -1); return; }
-            lock(rpMouthsComing) if(!rpMouthsComing.Add(key)) return;
+            if(shapes.TryGetValue(key, out var known)) { (mine.Key, mine.Shape, mine.HangFor) = (key, known, -1); return; }
+            lock(coming) if(!coming.Add(key)) return;
             // (the middle of the lips' bones, at rest: what they're followed by)
             var rest = new Dictionary<string, (Vector3 At, Quaternion Turn, Vector3 Scale)>();
             var pose = Pose(who, out _);
-            if(pose == null) { lock(rpMouthsComing) rpMouthsComing.Remove(key); return; }
+            if(pose == null) { lock(coming) coming.Remove(key); return; }
             var body = HandBody(who);
             foreach(var name in new[] { "j_kao", "j_kubi", "j_sebo_c" }) if(BoneIndex(body, pose, name) is >= 0 and var index) rest[name] = RestTransform(pose, index);
             AddOtherSkeletons(who, rest, new Dictionary<string, string>());
@@ -219,22 +219,22 @@ internal sealed class PropMouths {
             var found = 0;
             foreach(var name in KissLipJoints) if(rest.TryGetValue(name, out var joint)) { middle += joint.At; found++; }
             // (its bones aren't there yet: a face just put on. Looked at again in a moment - never "no lips" for good)
-            if(found < 2) { lock(rpMouthsComing) rpMouthsComing.Remove(key); mine.Looked = now - 1600; return; }
+            if(found < 2) { lock(coming) coming.Remove(key); mine.Looked = now - 1600; return; }
             var unit = KissUnit(body, pose, pose->Skeleton->ReferencePose.Length);
             Background.Run("mouth read", _ => {
                 RpMouthShape? shape = null;
                 // (no lips in that one: in one of those next to it)
-                try { if(found > 0) foreach(var (one, shown) in files) if((shape = RpMouthOf(one, shown, middle / found, unit)) != null) break; }
+                try { if(found > 0) foreach(var (one, shown) in files) if((shape = ShapeIn(one, shown, middle / found, unit)) != null) break; }
                 catch(Exception ex) { Log.Warning($"[props] couldn't read the mouth of {System.IO.Path.GetFileName(file)}: {ex}"); }
                 if(LoggingOn) Log.Trace("props", $"a mouth read ({System.IO.Path.GetFileName(file)}, {found} lip bones): {(shape == null ? "no lips found" : $"the lips meet {shape.Off.Y * 1000:0.0} mm up, {shape.Off.Z * 1000:0.0} ahead of their bones")}");
                 // (none found: that it is only the third time)
-                if(shape != null || rpMouthTries.AddOrUpdate(key, 1, (_, n) => n + 1) >= 3) rpMouthsKnown[key] = shape;
-                lock(rpMouthsComing) rpMouthsComing.Remove(key);
+                if(shape != null || tries.AddOrUpdate(key, 1, (_, n) => n + 1) >= 3) shapes[key] = shape;
+                lock(coming) coming.Remove(key);
             });
         } catch(Exception ex) { Log.Warning($"[props] a mouth not read: {ex}"); }
     }
 
-    private static RpMouthShape? RpMouthOf(string file, (uint Attributes, uint Shapes) mask, Vector3 middle, float unit) {
+    private static RpMouthShape? ShapeIn(string file, (uint Attributes, uint Shapes) mask, Vector3 middle, float unit) {
         if(ReadModelBytes(file) is not { } bytes) return null;
         var model = MdlReader.Read(bytes, shown: mask);
         var lips = new List<LipPoint>();
@@ -254,7 +254,7 @@ internal sealed class PropMouths {
 
     /// <summary>The face's model as it's drawn, and what of it's shown - by its name, or its place among a character's (a synced
     /// one's named anything); after it those next to it.</summary>
-    private static unsafe List<(string File, (uint Attributes, uint Shapes) Mask)>? RpFaceFiles(nint who) {
+    private static unsafe List<(string File, (uint Attributes, uint Shapes) Mask)>? FaceFiles(nint who) {
         var draw = ((GameCharacter*)who)->GameObject.DrawObject;
         if(draw == null || draw->Object.GetObjectType() != ObjectType.CharacterBase) return null;
         var characterBase = (CharacterBase*)draw;

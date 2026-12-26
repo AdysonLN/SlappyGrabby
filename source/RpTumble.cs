@@ -199,7 +199,7 @@ public sealed partial class Plugin {
         var to = camera + SafeNormal(seen - camera, Vector3.UnitZ) * rpLiftFar; var chest = rootAt + Vector3.UnitY * 1.1f; var off = to - chest;
         if(off.Length() > 3) to = chest + off * (3 / off.Length());   // (as far as an arm and a bit)
         rpRun.Hold(t!, rpLiftPlace, to); var fall = RpFallOf(rpLifted); fall.Pending = false; fall.Said = string.Empty;
-        if(SelfActor() is { } me) propFaces.Heads.RpLookTo(me.Address, t!.At, .25f);
+        if(SelfActor() is { } me) propFaces.Heads.LookAt(me.Address, t!.At, .25f);
     }
 
     private static readonly bool RpKicks = false;           // (walked into, props stay as they are: off for now, for everyone, whatever's set)

@@ -124,12 +124,12 @@ public sealed partial class Plugin {
         if(rpSliding != 0) {
             if(!rpItems.TryGetValue(rpSliding, out var slid) || !slid.P.Placed || !ImGui.IsMouseDown(ImGuiMouseButton.Left)) { rpSliding = 0; DropSurface(); return; }
             ImGui.SetNextFrameWantCaptureMouse(true);
-            if(PropScene.Fixture(slid.P.Rig.Kind)) { RpSlideStand(scene, slid, mouse, rootAt); ShowRpGhost(slid.P, slid.P.Grip, true); propFaces.Heads.RpLookTo(me.Address, slid.P.PutAt, .25f); return; }
+            if(PropScene.Fixture(slid.P.Rig.Kind)) { RpSlideStand(scene, slid, mouse, rootAt); ShowRpGhost(slid.P, slid.P.Grip, true); propFaces.Heads.LookAt(me.Address, slid.P.PutAt, .25f); return; }
             var flat = RpSpotFor(mouse, rootAt, slid.P, true, out var spot, out _);
             var can = flat && Vector3.Distance(spot, rootAt) < PropScene.PutReach - .6f && MathF.Abs(spot.Y - slid.P.PutAt.Y) < .12f;
             if(can) scene.Put(slid.P.Id, Vector3.Lerp(slid.P.PutAt, spot, 1 - MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * 16)), slid.P.PutYaw + io.MouseWheel * 15 * MathF.PI / 180);
             ShowRpGhost(slid.P, slid.P.Grip, can);
-            propFaces.Heads.RpLookTo(me.Address, slid.P.PutAt, .25f);
+            propFaces.Heads.LookAt(me.Address, slid.P.PutAt, .25f);
             return;
         }
         if(ImGui.IsWindowHovered(ImGuiHoveredFlags.AnyWindow | ImGuiHoveredFlags.AllowWhenBlockedByPopup | ImGuiHoveredFlags.AllowWhenBlockedByActiveItem) || press != null && rpPressed == 0 || !GameGui.ScreenToWorld(mouse, out var seen, 30f)) { RpPlacedNone(); return; }

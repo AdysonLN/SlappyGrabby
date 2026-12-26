@@ -20,49 +20,49 @@ internal sealed class PropHeads(PropHeads.Others others) {
     internal sealed record Others(Func<Body, nint, int, hkQsTransformf, hkQsTransformf> Start, Action<Body, nint, int, hkQsTransformf, hkQsTransformf, bool> Remember,
         Func<nint, int, bool> PosedThis, Action<nint, Vector3, float, float, Quaternion, Quaternion> EyesTo, Action<nint, Quaternion, Quaternion> EyesOnLens);
 
-    private const float RpNeckBack = 9, RpHeadBack = 14;   // (degrees, all the way back)
-    private const float RpBackForLens = .25f;              // (as much of it with the face turned to a phone: that stays on the lens)
-    private readonly Dictionary<nint, float> rpHeads = new();
+    private const float NeckBack = 9, HeadBack = 14;   // (degrees, all the way back)
+    private const float BackForLens = .25f;              // (as much of it with the face turned to a phone: that stays on the lens)
+    private readonly Dictionary<nint, float> backs = new();
 
-    private const float RpLookShare = .52f, RpLookMost = 34 * MathF.PI / 180;   // (of the way to what's looked at, for the neck and head; the eyes do the rest)
-    private readonly Dictionary<nint, (float Much, Vector3 At, Vector3? World, float By, Vector3 On, Vector3 OnBy)> rpGazes = ByAddress.Map<(float Much, Vector3 At, Vector3? World, float By, Vector3 On, Vector3 OnBy)>();
-    private readonly Dictionary<nint, (Vector3 At, long Until)> rpLookTo = ByAddress.Map<(Vector3 At, long Until)>();   // (a place their eyes are on for a moment: where something's set down, taken up, taken hold of)
+    private const float LookShare = .52f, LookMost = 34 * MathF.PI / 180;   // (of the way to what's looked at, for the neck and head; the eyes do the rest)
+    private readonly Dictionary<nint, (float Much, Vector3 At, Vector3? World, float By, Vector3 On, Vector3 OnBy)> gazes = ByAddress.Map<(float Much, Vector3 At, Vector3? World, float By, Vector3 On, Vector3 OnBy)>();
+    private readonly Dictionary<nint, (Vector3 At, long Until)> lookTo = ByAddress.Map<(Vector3 At, long Until)>();   // (a place their eyes are on for a moment: where something's set down, taken up, taken hold of)
     /// <summary>Their eyes, and the head with them, on a place in the world for so many seconds.</summary>
-    internal void RpLookTo(nint who, Vector3 at, float seconds) => rpLookTo[who] = (at, Environment.TickCount64 + (long)(seconds * 1000));
+    internal void LookAt(nint who, Vector3 at, float seconds) => lookTo[who] = (at, Environment.TickCount64 + (long)(seconds * 1000));
 
     /// <summary>Whose head is off where it was, or on its way back.</summary>
-    internal Dictionary<nint, float>.KeyCollection RpHeadsOff => rpHeads.Keys;
+    internal Dictionary<nint, float>.KeyCollection Off => backs.Keys;
 
     /// <summary>How far back someone's head is tipped: radians.</summary>
-    internal float RpHeadLeant(nint who) => rpHeads.GetValueOrDefault(who) * (RpNeckBack + RpHeadBack) * MathF.PI / 180;
+    internal float Leant(nint who) => backs.GetValueOrDefault(who) * (NeckBack + HeadBack) * MathF.PI / 180;
 
     /// <summary>One of them isn't there any more, or is somebody else.</summary>
     internal void Forget(nint who) {
-        rpHeads.Remove(who);
-        rpGazes.Remove(who);
-        rpLookTo.Remove(who);
+        backs.Remove(who);
+        gazes.Remove(who);
+        lookTo.Remove(who);
     }
 
     internal void Clear() {
-        rpHeads.Clear();
-        rpGazes.Clear();
-        rpLookTo.Clear();
+        backs.Clear();
+        gazes.Clear();
+        lookTo.Clear();
     }
 
     /// <summary>(Before the arms, each frame.)</summary>
     /// <param name="said">What a prop has their face do, null: nothing.</param>
     /// <param name="busy">The head's somebody else's to say.</param>
     /// <param name="looks">A phone has turned it to its lens this frame.</param>
-    internal unsafe void RpTiltHead(nint who, FaceCue? said, bool busy, bool looks, float lastDt) {
+    internal unsafe void Tilt(nint who, FaceCue? said, bool busy, bool looks, float lastDt) {
         var want = said is { } cue && float.IsFinite(cue.Back) ? Math.Clamp(cue.Back, -.8f, 1.85f) : 0;
         if(busy) want = 0;
-        if(looks) want *= RpBackForLens;
+        if(looks) want *= BackForLens;
         // (what they've their eyes on - the lens, if there's one)
-        var look = rpGazes.GetValueOrDefault(who);
+        var look = gazes.GetValueOrDefault(who);
         var much = said is { Looks: > 0 } at && float.IsFinite(at.Look.LengthSquared()) && !looks && !busy ? Math.Clamp(at.Looks, 0, 1) : 0;
         if(much > 0) (look.At, look.World) = (said!.Value.Look, null);
-        else if(rpLookTo.TryGetValue(who, out var there)) {
-            if(Environment.TickCount64 > there.Until) rpLookTo.Remove(who);
+        else if(lookTo.TryGetValue(who, out var there)) {
+            if(Environment.TickCount64 > there.Until) lookTo.Remove(who);
             else if(!looks && !busy) { much = .8f; look.World = look.World is { } was ? Vector3.Lerp(was, there.At, 1 - MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * 9)) : there.At; }
         }
         // (a head on a spring: off softly, there softly. Straight after it, it set off with a jerk, and off what it looked at with another)
@@ -72,8 +72,8 @@ internal sealed class PropHeads(PropHeads.Others others) {
         var push = (look.By + gap * stiff) * tick;
         var left = MathF.Exp(-stiff * tick);
         (look.Much, look.By) = (Math.Clamp(much + (gap + push) * left, 0, 1), (look.By - push * stiff) * left);
-        if(much == 0 && look.Much < .004f) { look.Much = 0; rpGazes.Remove(who); } else rpGazes[who] = look;
-        var had = rpHeads.TryGetValue(who, out var now);
+        if(much == 0 && look.Much < .004f) { look.Much = 0; gazes.Remove(who); } else gazes[who] = look;
+        var had = backs.TryGetValue(who, out var now);
         if(!had && want == 0 && look.Much == 0) return;
         now += (want - now) * (1 - MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * 9));
         var pose = Pose(who, out _);
@@ -82,7 +82,7 @@ internal sealed class PropHeads(PropHeads.Others others) {
         int neck = BoneIndex(body, pose, "j_kubi"), head = BoneIndex(body, pose, "j_kao"), chest = BoneIndex(body, pose, "j_sebo_c");
         if(neck < 0 || head < 0 || !Read(pose, chest, out _, out _)) return;
         var over = want == 0 && MathF.Abs(now) < .004f && look.Much == 0;
-        if(over) rpHeads.Remove(who); else rpHeads[who] = now;
+        if(over) backs.Remove(who); else backs[who] = now;
         Vector3? on = null;
         if(look.Much > 0 && look.World is { } world && Root(who, out var rootAt, out var rootTurn, out var size)) on = Vector3.Transform(world - rootAt, Quaternion.Inverse(rootTurn)) / size;
         else if(look.Much > 0 && Root(who, out _, out _, out var rootScale) && Read(pose, chest, out _, out var chestNow) &&
@@ -98,8 +98,8 @@ internal sealed class PropHeads(PropHeads.Others others) {
             }
             on = look.On;
         } else (look.On, look.OnBy) = (Vector3.Zero, Vector3.Zero);
-        if(rpGazes.ContainsKey(who)) rpGazes[who] = look;
-        var starts = RpLeanHead(who, body, pose, now, over, looks, on, look.Much);
+        if(gazes.ContainsKey(who)) gazes[who] = look;
+        var starts = Lean(who, body, pose, now, over, looks, on, look.Much);
         if(over || starts == null) return;
         MoveHungSkeletons(who, pose, starts);
         // (the eyes went back with it: on the lens again)
@@ -108,7 +108,7 @@ internal sealed class PropHeads(PropHeads.Others others) {
     }
 
     /// <summary>The neck and head leant back by so much (over: put back as they were). Each bone's start.</summary>
-    private unsafe Dictionary<int, hkQsTransformf>? RpLeanHead(nint who, Body body, hkaPose* pose, float now, bool over, bool looks, Vector3? on = null, float much = 0) {
+    private unsafe Dictionary<int, hkQsTransformf>? Lean(nint who, Body body, hkaPose* pose, float now, bool over, bool looks, Vector3? on = null, float much = 0) {
         int neck = BoneIndex(body, pose, "j_kubi"), head = BoneIndex(body, pose, "j_kao"), chest = BoneIndex(body, pose, "j_sebo_c");
         if(neck < 0 || head < 0 || !Read(pose, chest, out _, out var chestTurn)) return null;
         var starts = new Dictionary<int, hkQsTransformf>();
@@ -131,8 +131,8 @@ internal sealed class PropHeads(PropHeads.Others others) {
         void Back(int index, float degrees) {
             if(Read(pose, index, out var at, out _)) RotateSubtree(body, pose, index, at, Quaternion.CreateFromAxisAngle(left, -degrees * now * MathF.PI / 180), touched);
         }
-        Back(neck, RpNeckBack);
-        Back(head, RpHeadBack);
+        Back(neck, NeckBack);
+        Back(head, HeadBack);
         // (toward what they've their eyes on, by the way the face is now: the neck some of it, the head the rest)
         if(on is { } to && Read(pose, head, out var headAt, out var headTurn)) {
             var face = Vector3.Transform(Vector3.UnitZ, Quaternion.Normalize(headTurn * Quaternion.Inverse(skullRest)));
@@ -143,7 +143,7 @@ internal sealed class PropHeads(PropHeads.Others others) {
             much *= 1 - SmoothStep(Math.Clamp((angle * 180 / MathF.PI - 105) / 55, 0, 1));
             if(angle > .01f && axis.LengthSquared() > 1e-6f) {
                 axis = Vector3.Normalize(axis);
-                var by = MathF.Min(angle * RpLookShare, RpLookMost) * SmoothStep(Math.Clamp(much, 0, 1));
+                var by = MathF.Min(angle * LookShare, LookMost) * SmoothStep(Math.Clamp(much, 0, 1));
                 if(Read(pose, neck, out var neckAt, out _)) RotateSubtree(body, pose, neck, neckAt, Quaternion.CreateFromAxisAngle(axis, by * .42f), touched);
                 if(Read(pose, head, out headAt, out _)) RotateSubtree(body, pose, head, headAt, Quaternion.CreateFromAxisAngle(axis, by * .58f), touched);
             }

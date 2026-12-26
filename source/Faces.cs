@@ -256,9 +256,9 @@ public sealed partial class Plugin {
                 m.EndedAt = -10;
             }
             // (a drag, a sip and the rest while a DPS's face is on, or on its way out: over that one)
-            m.Sign = m.Idle ? idleFace?.Sign ?? default : propFaces.RpFaceOver(actor, m);
+            m.Sign = m.Idle ? idleFace?.Sign ?? default : propFaces.FaceOver(actor, m);
             // (the tongue in first, then the lips round it)
-            var propOver = m.Idle ? 0 : Math.Clamp(m.Sign.Weight / PropFaces.RpFaceTakes, 0, 1) * (1 - m.Motion.TongueMix);
+            var propOver = m.Idle ? 0 : Math.Clamp(m.Sign.Weight / PropFaces.Takes, 0, 1) * (1 - m.Motion.TongueMix);
             m.PropOver = m.Idle ? 0 : m.PropOver + Math.Clamp(propOver - m.PropOver, -5 * dt, 5 * dt);
             m.IdleMouthStrength = idleFace?.Mouth ?? 0;
             m.IdleCheekStrength = idleFace?.Cheeks ?? 0;
@@ -545,14 +545,14 @@ public sealed partial class Plugin {
         var mouthKept = mouthLeft;
         mouthLeft = 1;
         if(signAmount > 0 && sign.Prop) {
-            Blend(PropFaces.RpFaceLayers.Smile, signAmount * sign.Smile, guide: true);
-            Blend(PropFaces.RpFaceLayers.SmileLips, signAmount * sign.Smile, guide: true);
+            Blend(PropFaces.Layers.Smile, signAmount * sign.Smile, guide: true);
+            Blend(PropFaces.Layers.SmileLips, signAmount * sign.Smile, guide: true);
             Blend(FaceLayers.Open, signAmount * sign.Open, guide: true);
-            Blend(PropFaces.RpFaceLayers.Pucker, signAmount * sign.Pucker, guide: true);
+            Blend(PropFaces.Layers.Pucker, signAmount * sign.Pucker, guide: true);
             if(sign.Wide > 0) Blend(FaceLayers.Wide, signAmount * sign.Wide, guide: true);
             Blend(FaceBlink, signAmount * sign.Lids, guide: true);
-            if(sign.LidLeft > 0) Blend(PropFaces.RpFaceLayers.LidLeft, signAmount * sign.LidLeft * (1 - sign.Lids), guide: true);
-            if(sign.LidRight > 0) Blend(PropFaces.RpFaceLayers.LidRight, signAmount * sign.LidRight * (1 - sign.Lids), guide: true);
+            if(sign.LidLeft > 0) Blend(PropFaces.Layers.LidLeft, signAmount * sign.LidLeft * (1 - sign.Lids), guide: true);
+            if(sign.LidRight > 0) Blend(PropFaces.Layers.LidRight, signAmount * sign.LidRight * (1 - sign.Lids), guide: true);
             // (the cheeks drawn in; a swallow: the chin up a moment)
             void Shift(string bone, Vector3 by) { if(names.TryGetValue(bone, out var index) && index < count) local[index].At += by * signAmount; }
             foreach(var (side, inward) in new[] { ("l", 1f), ("r", -1f) }) {
@@ -560,11 +560,11 @@ public sealed partial class Plugin {
                 Shift("j_f_dhoho_" + side, new Vector3(-.0010f, .0006f, .0042f * inward) * sign.Hollow);
             }
             Shift("j_f_dago", new Vector3(0, .0016f, 0) * sign.Swallow);
-            if(sign.Round > 0) foreach(var (part, ahead, off, into) in PropFaces.RpFaceLayers.Round) foreach(var (side, inward) in new[] { ("l", 1f), ("r", -1f) }) {
+            if(sign.Round > 0) foreach(var (part, ahead, off, into) in PropFaces.Layers.Round) foreach(var (side, inward) in new[] { ("l", 1f), ("r", -1f) }) {
                 var by = new Vector3(ahead, off, into * inward);
                 // (the inner edge of a lip goes along with the rest of it: only the difference)
                 if(part.EndsWith("_02", StringComparison.Ordinal) && names.TryGetValue("j_f_" + part + "_" + side, out var inner) && inner < count && names.TryGetValue("j_f_" + part[..^1] + "1_" + side, out var outer) && parents[inner] == outer)
-                    foreach(var (whole, a, o, i) in PropFaces.RpFaceLayers.Round) if(whole == part[..^1] + "1") by -= new Vector3(a, o, i * inward);
+                    foreach(var (whole, a, o, i) in PropFaces.Layers.Round) if(whole == part[..^1] + "1") by -= new Vector3(a, o, i * inward);
                 Shift("j_f_" + part + "_" + side, by * sign.Round);
             }
         } else if(signAmount > 0) {

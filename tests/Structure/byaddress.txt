@@ -115,7 +115,7 @@ more than what's kept ends with them: the hold let go, the walk stopped, the cop
   Plugin.leashActors
   LooseModels.loose
   Plugin.rpArms
-  PropHeads.rpHeads
+  PropHeads.backs
 
 ours for good: a body is another's after, and that's said when it's let go of (Presence.LetGo):
   LooseModels.looseBodies

@@ -325,7 +325,7 @@ public sealed partial class Plugin {
         var yaw = MathF.Atan2(toMe.X, toMe.Z) + PropScene.LaidBy(p);
         ShowRpGhost(p, PropScene.Resting(p.Rig, p.Size, spot, PropScene.PutWay(p, yaw)), near);
         rpGrabPlaceAt = Environment.TickCount64;
-        if(near) propFaces.Heads.RpLookTo(me.Address, spot, .25f);
+        if(near) propFaces.Heads.LookAt(me.Address, spot, .25f);
         leanWish = null;
         if(clicked < 0) return true;
         if(!near) { rpSaid = "Too far away. Step closer."; return true; }

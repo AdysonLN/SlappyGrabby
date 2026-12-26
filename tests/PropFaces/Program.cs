@@ -195,7 +195,7 @@ internal static unsafe class Program {
         ((IDictionary)h.Get("phoneMoved")!)[me] = (frame, new HashSet<int> { BoneAt("j_kubi"), BoneAt("j_kao") });
     }
 
-    private const string Backs = "rpHeads|backs", Gazes = "rpGazes|gazes", Mouths = "rpMouths|read", Known = "rpLips|lips", Seams = "rpSeams|seams", Offs = "rpLipsOff|offs", Look = "RpLookTo|LookAt";
+    private const string Backs = "rpHeads|backs", Gazes = "rpGazes|gazes", Mouths = "rpMouths|read", Known = "rpLips|drawnLips", Seams = "rpSeams|seams", Offs = "rpLipsOff|offs", Look = "RpLookTo|LookAt";
 
     private static void Said(string name) {
         See($"the neck, {name}", Bone("j_kubi"));
