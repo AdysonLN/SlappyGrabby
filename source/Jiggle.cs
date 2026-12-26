@@ -163,7 +163,7 @@ internal sealed partial class JiggleSync(Bellies bellies, Func<Settings, OralSet
             // (their head bobbing / licking by itself - Oral.cs: all nine, or none)
             if(At(11) is { } bob && At(12) is { } bobSpeed && At(13) is { } bobFrom && At(14) is { } bobTo && At(15) is { } lick &&
                At(16) is { } lickSpeed && At(17) is { } lickLength && At(18) is { } tongue && At(19) is { } lickVolume)
-                remote.Mouth.Oral = OralClamped((bob != 0, bobSpeed, bobFrom, bobTo, lick != 0, lickSpeed, lickLength, tongue != 0, lickVolume));
+                remote.Mouth.Oral = Oral.Clamped((bob != 0, bobSpeed, bobFrom, bobTo, lick != 0, lickSpeed, lickLength, tongue != 0, lickVolume));
             // (how far off the skin their licking mouth keeps - a pussy's, a rimjob's: cm, an older version sends none)
             if(At(20) is { } gapFront && At(21) is { } gapBehind) remote.Mouth.LickGap = (Math.Clamp(gapFront, -20f, 20f), Math.Clamp(gapBehind, -20f, 20f));
         }

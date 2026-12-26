@@ -109,8 +109,8 @@ internal static class Contract {
         // (the keys: each a number of its own, to see which it goes by)
         var keys = Headless.SettingsType.GetFields().Where(f => !f.IsStatic && f.FieldType == typeof(int) && f.Name.EndsWith("Key")).ToArray();
         for(var i = 0; i < keys.Length; i++) keys[i].SetValue(h.Settings, 5000 + i);
-        h.Call("NoteCombos");
-        foreach(var set in (int[])h.Get("combosSet")!) Of("KeyCombos", set >= 5000 ? keys[set - 5000].Name : set.ToString());
+        h.Call("keys.NoteCombos|NoteCombos");
+        foreach(var set in (int[])h.Get("keys.combosSet|combosSet")!) Of("KeyCombos", set >= 5000 ? keys[set - 5000].Name : set.ToString());
         if(source != null) foreach(var name in SettingsNames.Sounds(source)) Of("DpsSounds", name);
         return found;
     }

@@ -55,7 +55,7 @@ internal sealed class MouthSounds(ActorSettings whose, OpenMouths mouths, Voices
                 // (a lick: a wet sound now and then, as loud as the licker set it)
                 var lickVolume = licks(s.On);
                 if(lickVolume <= 0.001f || !sounds.DpsHeard(s.On) || (playing.TryGetValue(s.On, out var licked) && now < licked.BusyUntil) || random.NextDouble() > 0.7) continue;
-                var (_, lickFamily, lickTakes) = KissPacks[1];
+                var (_, lickFamily, lickTakes) = Kissing.Packs[1];
                 var lickName = $"{lickFamily}_{random.Next(1, lickTakes + 1)}";
                 if(lickName == licked.Last && lickTakes > 1) lickName = $"{lickFamily}_{random.Next(1, lickTakes + 1)}";
                 var lickLength = Length(lickName);

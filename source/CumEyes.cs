@@ -7,7 +7,10 @@ namespace GrabbySlappy;
 // Cum on an eye: a blob or a rope landing on (or right by) one of someone's eyes shuts that eye - only that one - with a
 // wince as it lands; near it, a squint. It stays shut as long as what's there stays (cleaned off or the zone changed: it
 // opens again); when it doesn't stay, it opens as it fades. The game's own blink lids, one side's half of them.
-internal sealed class CumEyes(Func<Settings> settings, Action<nint> touched, Action<nint, int> eyeHit) {
+internal sealed class CumEyes(Func<Settings> settings) {
+    internal event Action<nint>? Touched;
+    internal event Action<nint, int>? EyeHit;
+
     private sealed class EyeCover {
         public readonly float[] Want = new float[2];    // (how shut it should be: 1 shut, less a squint - left, right)
         public readonly float[] Shown = new float[2];   // (as it is now - eased)
@@ -25,7 +28,7 @@ internal sealed class CumEyes(Func<Settings> settings, Action<nint> touched, Act
     /// <summary>(The bone update) something of the cum landed on someone's skin here: an eye there shut, or squinting.
     /// <paramref name="measured"/>: met on their measured surface - the eyes taken as that has the face.</summary>
     internal void CumEyeHit(nint actor, Vector3 at, bool measured) {
-        touched(actor);   // (a pair's: something's on them again - CumKeepSync.cs)
+        Touched?.Invoke(actor);   // (a pair's: something's on them again - CumKeepSync.cs)
         if(!settings().CumEyeClose || actor == 0 || DrawnLalafell(actor)) return;
         if(!Root(actor, out var rootAt, out var rootTurn, out var rootSize)) return;
         var size = MathF.Max(rootSize.Y, 0.3f);
@@ -42,7 +45,7 @@ internal sealed class CumEyes(Func<Settings> settings, Action<nint> touched, Act
             }
             c.Want[side] = MathF.Max(c.Want[side], shut);
             c.HitAt[side] = now;
-            eyeHit(actor, side);   // (a pair's, cleaned off here before: shut again - CumKeepSync.cs)
+            EyeHit?.Invoke(actor, side);   // (a pair's, cleaned off here before: shut again - CumKeepSync.cs)
             // (staying: shut till it's cleaned off; not: as long as the piece lies there)
             c.Until = CumStays ? double.MaxValue : now + 9;
         }

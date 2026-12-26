@@ -21,7 +21,7 @@ public sealed partial class Plugin {
 
     /// <summary>(Every frame, UI - after the hands and Grab Tits) the key: which breasts your hands are on, and their squeeze.</summary>
     private void UpdateMilkKey() {
-        var held = CapturingKey == 0 && config.MilkKey != 0 && config.Enabled && CumOn && !SelfLalafell && ComboDown(config.MilkKey);
+        var held = keys.Capturing == 0 && config.MilkKey != 0 && config.Enabled && CumOn && !SelfLalafell && keys.Down(config.MilkKey);
         var now = clock.Elapsed.TotalSeconds;
         var list = new List<(nint On, int Sides)>(2);
         var squeezing = new List<(nint Actor, int Zone)>(2);

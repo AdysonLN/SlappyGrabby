@@ -43,7 +43,7 @@ public sealed partial class Plugin {
     private bool StrokeCanLift(nint actor) {
         if(cumAim.Aiming(actor)) return false;
         foreach(var (from, on, which, _) in scene.Dps)
-            if(from == actor && !DpsLink.Hand(which) && !(which == 2 && OralOnPussy(from, on))) return false;
+            if(from == actor && !DpsLink.Hand(which) && !(which == 2 && oral.OnPussy(from, on))) return false;
         return true;
     }
 

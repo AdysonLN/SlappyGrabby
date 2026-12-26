@@ -687,9 +687,9 @@ internal sealed class DpsActors(IReadOnlyList<ActorOne> actors, StandIns standIn
 
 internal sealed class DpsCommands(ActorSettings settings, DpsSession dps, PosedDps posedDps, LineUps lineUps, DpsRecording dpsRecording,
     OpenMouths openMouths, OpenHoles openHoles, Shafts shafts, Toybox toybox, Consents consents, Window dpsWindow,
-    Dictionary<string, RemotePlayer> remotes, Dictionary<string, RemoteToySide> remoteToySides,
+    Dictionary<string, RemotePlayer> remotes, ToyRemote toyRemote,
     List<(string Uid, int Spot, bool Receive, double At)> dpsLiveAsks, Func<bool> noFollowHere, Action save, DpsCommands.Others others) {
-    internal sealed record Others(Action StopGrabTits, Action RemoteStop);
+    internal sealed record Others(Action StopGrabTits);
     private Settings config => settings.Yours();
 
     /// <summary>The DPS settings opened: the DPS window - in GPose, the GPose window at its DPS tab.</summary>
@@ -793,8 +793,7 @@ internal sealed class DpsCommands(ActorSettings settings, DpsSession dps, PosedD
         }
         if(any) Say("[Slappy & Grabby] DPS stopped.");
         // (the toy remotes too: yours on someone, and a pair's on you - else their next level sets your toys going again)
-        others.RemoteStop();
-        foreach(var (uid, side) in remoteToySides) if(side.To == mine && mine.Length > 0) consents.RemoteToyEndFor(uid);
+        toyRemote.StopAll(mine);
     }
 }
 

@@ -88,9 +88,9 @@ public sealed partial class Plugin {
                 case Verb.Redress: RedressCommand(); return;
                 case Verb.DressTarget: RedressTargetCommand(); return;
                 case Verb.Toys: if(ownToys.ToysCommand(rest)) return; continue;
-                case Verb.Remote: RemoteToyCommand(rest); return;
+                case Verb.Remote: remoteToyWindow.RemoteToyCommand(rest); return;
                 case Verb.Dps: if(dpsCommands.DpsCommandText(rest)) return; continue;
-                case Verb.Fight: FightCommand(rest); return;
+                case Verb.Fight: fight.FightCommand(rest); return;
                 case Verb.Drop: RpDropAll(); return;
                 case Verb.Count: RpCountCommand(); return;
                 case Verb.PropTest: RpPropTest(rest); return;
@@ -104,10 +104,10 @@ public sealed partial class Plugin {
                 case Verb.ChangePose: ChangePose(); return;
                 case Verb.Carry: carrying.CarryCommand(); return;
                 case Verb.Tail: TailDragCommand(); return;
-                case Verb.Kiss: KissCommand(); return;
+                case Verb.Kiss: kissControls.Start(); return;
                 case Verb.Sync: lineUps.SyncAll(); return;
-                case Verb.KissTarget: KissTargetCommand(); return;
-                case Verb.Hug: HugCommand(); return;
+                case Verb.KissTarget: kissControls.Timed(); return;
+                case Verb.Hug: hugging.Start(); return;
                 case Verb.GrabTits: ToggleGrabTits(); return;
                 case Verb.Balloon: BalloonCommand(); return;
                 case Verb.Carries: CarriesCommand(); return;

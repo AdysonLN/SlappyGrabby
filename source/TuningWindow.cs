@@ -262,7 +262,7 @@ public sealed partial class Plugin {
                 "hand and finger bones, carried down the chain) are undone, so the arm is drawn exactly as posed.\nOff: the hand is aimed around them instead (less exact).");
             changed |= UiToggle("Wrap fingers", ref config.WrapFingers);
             if(ImGui.IsItemHovered()) PluginTip.Text("On: each finger bends (only its own way) until it touches the tube.\nOff: the animation's grip as it is, the hand just sits at the measured thickness.");
-            if(ImGui.Button("Measure again")) { ForgetMeasurements(); plugin.oralPenisWas.Clear(); }
+            if(ImGui.Button("Measure again")) { ForgetMeasurements(); plugin.oral.ForgetMeasured(); }
             if(ImGui.IsItemHovered()) PluginTip.Text("Forgets the measured thickness; it's measured again on the next grab (after changing body mods).");
             changed |= UiToggle("Flip palm", ref config.FlipPalm);
             if(ImGui.IsItemHovered()) PluginTip.Text("If the back of the hand faces the part instead of the palm.");

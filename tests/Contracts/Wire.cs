@@ -96,8 +96,8 @@ internal static class Wire {
         // (older versions read lk. lx says which of that holder's lines aren't agreed to, by hand and slot)
         yield return ("asked.leashes", MixedLeashes);
         yield return ("undress.no", h => h.Put("undressDenied", OtherUid, DateTime.UtcNow.AddHours(1)));
-        yield return ("kiss", h => (h["kissMine"], h["kissTilt"], h["KissSounds"], h["KissCrouch"]) = (Pair(h, "kissMine", Pal.Address, 1234), new Vector2(11.6f, -7.2f), 2, false));
-        yield return ("hug", h => h["hugOn"] = Pal.Address);
+        yield return ("kiss", h => (h["kissControls.myLips.Spot|myLips.Spot|kissMine"], h["kissControls.myLips.Tilt|myLips.Tilt|kissTilt"], h["KissSounds"], h["KissCrouch"]) = (new object[] { Pal.Address, 1234 }, new Vector2(11.6f, -7.2f), 2, false));
+        yield return ("hug", h => h["hugging.hugOn|hugOn"] = Pal.Address);
         yield return ("undress", h => (h["undressCount"], h["undressTo"], h["undressSlot"]) = (2, Ident(Pal), 4));
         yield return ("holdhands", h => {
             (h["holdPoses.holdPoseStep|holdPoseStep"], h["holdPoses.holdPoseAt|holdPoseAt"], h["holdNudgeAt"]) = (3, 1700000000.125, 1700000100.5);
@@ -154,7 +154,7 @@ internal static class Wire {
             Headless.Set(h.Get("soloMine")!, "At", ((System.Diagnostics.Stopwatch)h.Get("clock")!).Elapsed.TotalSeconds);
         });
         yield return ("soft", h => (h["penisSoftSent"], h["penisHeldSoft"], h["penisHardCount"], h["PenisRests"]) = (2, 1, 3, true));
-        yield return ("kept", h => (h["keptSyncMine"], h["keptSyncAsk"]) = (Headless.New("KeptSyncOut", ("Version", 12), ("Race", 201), ("EyeLeft", 40), ("Pages", new[] { "AAEC" }), ("Looks", new[] { new[] { "invented" } })), 7));
+        yield return ("kept", h => (h["keptSyncMine|keptFluidSync.keptSyncMine"], h["keptSyncAsk|keptFluidSync.keptSyncAsk"]) = (Headless.New("KeptSyncOut", ("Version", 12), ("Race", 201), ("EyeLeft", 40), ("Pages", new[] { "AAEC" }), ("Looks", new[] { new[] { "invented" } })), 7));
         yield return ("cage", h => h["Cages"] = new[] { Headless.New("CageSetup", ("Id", "testcage"), ("Name", "Invented"), ("Pitch", 33f)) });
         yield return ("toys", h => {
             h["remoteSession"] = Headless.New("RemoteSession", ("To", Ident(Pal)), ("Target", Pal.Address));
@@ -237,7 +237,6 @@ internal static class Wire {
     private static object? Told(string type) => Headless.Kind(type) is not { } of ? null
         : of.GetConstructors(Headless.Any).First(c => !c.IsStatic && c.GetParameters() is [{ ParameterType: var p }] && p == typeof(float[])).Invoke([Enumerable.Range(0, 23).Select(i => type == "ToldArm" && i == 9 || type == "ToldGrasp" && i is 5 or 19 ? 1 : type == "ToldArm" ? i is >= 6 and < 9 ? 0 : i / 32f : i is >= 16 and < 19 ? 0 : i / 200f).ToArray()]);
     private static object Spot(int n) => Headless.New("DpsHole", ("Set", true), ("At", new Vector3(n, 90, 2)), ("Way", Vector3.UnitZ), ("InOut", .5f), ("Tilt", 3f), ("Turn", -4f), ("Inside", new Vector3(0, 1, n)), ("MidAlong", .5f), ("Mid", Vector3.UnitY), ("StartBy", new Vector3(0, n * .5f, 0)));
-    private static object[] Pair(Headless _, string __, params object[] of) => of;
     private static void Every(Headless h, Func<FieldInfo, bool> which, Func<object?, object?> to) { foreach(var f in Headless.SettingsType.GetFields().Where(f => !f.IsStatic && !f.IsLiteral && which(f))) h.Setting(f.Name, to(f.GetValue(h.Settings))); }
     private static void Nudge(object settings, string pose) {
         var it = Headless.Field(Headless.SettingsType, pose)!.GetValue(settings)!;
@@ -250,7 +249,7 @@ internal static class Wire {
         for(var i = 0; i < all.Length; i++) if(all.GetValue(i)!.GetType().GetProperty("Kind")!.GetValue(all.GetValue(i))!.ToString() == kind) return i;
         throw new InvalidOperationException($"no zone {kind}");
     }
-    private static string Ident(IPlayerCharacter who) => (string)Headless.PluginType.GetMethod("CharacterIdent", Headless.Any)!.Invoke(null, [who.Name.TextValue, 0u])!;
+    private static string Ident(IPlayerCharacter who) => (string)(Headless.Kind("SyncCodes") ?? Headless.PluginType).GetMethod("CharacterIdent", Headless.Any)!.Invoke(null, [who.Name.TextValue, 0u])!;
 
     internal static void MixedLeashes(Headless h) {
         var me = Ident(Me);
@@ -406,10 +405,15 @@ internal static class Wire {
     /// <summary>What a pair is taken to be doing after saying that - what's not as if they'd said nothing.</summary>
     private static Dictionary<string, string> Heard(Headless h, string state) {
         var remotes = (IDictionary)h.Get("remotes")!;
+        var pages = h.Get("keptFluidSync.keptSyncIn") as IDictionary;
         // (what's kept of them elsewhere, by their code)
         var kept = Headless.PluginType.GetFields(Headless.Any).Where(f => !f.IsStatic && f.FieldType.IsGenericType && f.FieldType.GetGenericArguments() is [var key, _] && key == typeof(string) && f.Name != "remotes")
-            .Select(f => (f.Name, Of: f.GetValue(h.Plugin) as IDictionary)).Where(f => f.Of != null).ToArray();
+            .Select(f => (f.Name, Of: f.GetValue(h.Plugin) as IDictionary)).Where(f => f.Of != null).ToList();
+        if(h.Its("toyRemote") != h.Plugin) kept.Add(("remoteToySides", (IDictionary)h.Get("remoteToySides")!));
+        // (still Plugin.pairSessions in the recordings)
+        if(h.Its("serverLink") != h.Plugin) kept.Add(("pairSessions", (IDictionary)h.Get("pairSessions")!));
         remotes.Remove(PalUid);
+        pages?.Remove(PalUid);
         foreach(var (_, of) in kept) of!.Remove(PalUid);
         Hear(h, PalUid, state);
         var remote = remotes[PalUid];
@@ -421,6 +425,7 @@ internal static class Wire {
             var on = part.GetValue(remote);
             foreach(var f in Show.Fields(part.FieldType, true)) Show.Leaves(Show.Name(f), f.GetValue(on), heard);
         }
+        if(pages != null) Show.Leaves("KeptIn", pages[PalUid], heard);
         foreach(var (name, of) in kept) Show.Leaves("Plugin." + name, of![PalUid], heard);
         return heard;
     }

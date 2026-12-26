@@ -100,7 +100,7 @@ internal sealed partial class Shafts(Settings mainConfig, ActorSettings actorSet
     TestToy testToy, OpenHoles openHoles, Voices voices, ShaftWear wear, Perf perf, Dictionary<string, RemotePlayer>.ValueCollection pairs,
     Shafts.Others others) {
     internal sealed record Others(Func<nint, RemotePlayer?> RemoteFor, Func<nint, nint, int, bool> OralLicked, PatHands.BodyFrame BodyFrameNow,
-        Func<bool> GposePuppetOn, Func<bool> SpacingAllowed, Func<ToyRun[]> RemoteRuns);
+        Func<bool> GposePuppetOn, Func<bool> SpacingAllowed, Func<ToyRemote.Reading> ReadRuns);
 
     private const float SoftenFor = 25f;         // (s: soft after coming, over this long)
     private const float BallsBackAfter = 180f;   // (s: the balls back as they were)
@@ -331,7 +331,7 @@ internal sealed partial class Shafts(Settings mainConfig, ActorSettings actorSet
             if(toySpot == ToySpotShaft) touches[toyOn] = (touches.TryGetValue(toyOn, out var hadToy) ? hadToy : 0f) + ArouseToy * dt;
             else Arouse(toyOn, ArouseToy);
         }
-        foreach(var run in others.RemoteRuns()) if(run.Active && run.Most > 0.03f) Arouse(run.Receiver, ArouseToy * Math.Clamp(run.Most * 1.5f, 0.3f, 1f));
+        using(var read = others.ReadRuns()) foreach(var run in read.Runs) if(run.Active && run.Most > 0.03f) Arouse(run.Receiver, ArouseToy * Math.Clamp(run.Most * 1.5f, 0.3f, 1f));
     }
 
     private void SoftFirm(nint actor, SoftState s, nint me, double now, float dt, Dictionary<nint, float> touches, Dictionary<nint, float> aroused) {
