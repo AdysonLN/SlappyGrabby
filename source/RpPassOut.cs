@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Numerics;
 using System.Text.Json;
+using Dalamud.Game.ClientState.Keys;
 using FFXIVClientStructs.FFXIV.Common.Component.BGCollision;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
@@ -169,12 +170,17 @@ internal sealed class PassedOut(Settings config, RpTipsy tipsy, int tipsySeed, D
         moves = false;
         if(!config.Enabled || !ours) return;
         try {
+            static bool Down(VirtualKey key) => (GetAsyncKeyState((int)key) & 0x8000) != 0;
+            var modified = Down(VirtualKey.MENU) || Down(VirtualKey.CONTROL) || Down(VirtualKey.SHIFT);
             foreach(var key in FightMoveKeys) {
-                if((GetAsyncKeyState((int)key) & 0x8000) != 0) moves = true;
-                if(Now && Keys.IsVirtualKeyValid(key) && Keys[key]) Keys[key] = false;
+                if(Down(key)) moves = true;
+                if(Now && Stops(key, modified) && Keys.IsVirtualKeyValid(key) && Keys[key]) Keys[key] = false;
             }
         } catch(Exception ex) { if(!keysSaid.Rests(clock())) { keysSaid.Failed(clock()); Log.Warning(ex, "[out] the keys couldn't be held"); } }
     }
+    /// <summary>Whether a movement key's kept from the game while you're out: not with Alt, Ctrl or Shift held, then it's another of their keys
+    /// (Alt+S for the chat). What walks by it all the same is stopped there (WalkDetour). Space always: nothing else keeps them from jumping.</summary>
+    internal static bool Stops(VirtualKey key, bool modified) => key == VirtualKey.SPACE || !modified;
     /// <summary>(It failed)</summary>
     internal void KeysFailed() => moves = false;
 

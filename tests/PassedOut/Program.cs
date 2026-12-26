@@ -277,6 +277,14 @@ internal static class Program {
         for(var i = 0; i < ends.Length; i++) ends.SetValue(fails.Invoke(["one", (Action<nint>)(_ => { tried++; throw new InvalidOperationException("made to fail"); })]), i);
         Check("each of them fails: tried all the same, down they go, and pairs are told", Down() && tried == ends.Length && tried > 5 && Said().StartsWith(",\"rpo\":[1,", StringComparison.Ordinal), $"{tried} of {ends.Length}, {Stage} {Said()}");
 
+        // ---- the keys (Alt+S for the chat did nothing while passed out)
+        var stops = Its.GetType().GetMethod("Stops", Headless.Any)!;
+        var key = stops.GetParameters()[0].ParameterType;
+        bool Stops(string name, bool modified) => (bool)stops.Invoke(null, [Enum.Parse(key, name), modified])!;
+        Check("passed out: S alone never gets to the game", Stops("S", false));
+        Check("...Alt+S does: it's another key", !Stops("S", true));
+        Check("...Space doesn't, with Alt or without: they'd jump", Stops("SPACE", false) && Stops("SPACE", true));
+
         // ---- every frame
         Start();
         Check("nobody out: nothing for the garbage collector", Leaves() == 0, $"{Leaves()} bytes a frame");
