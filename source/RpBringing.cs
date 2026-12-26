@@ -4,7 +4,7 @@ using SlappyProps;
 
 namespace GrabbySlappy;
 
-public sealed partial class Plugin {
+internal sealed partial class PropHands {
     /// <summary>An arm that brings something to where something's done with it, and back: joint by joint, from how it holds it to how it
     /// has it there. (In a line, the wrist went through places no wrist goes.) The arm's own frame, as HandPlace.</summary>
     internal sealed class RpBringing {

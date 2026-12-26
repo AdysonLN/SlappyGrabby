@@ -43,16 +43,16 @@ public sealed partial class Plugin {
     private static readonly Vector3 RpCrookUpper = Vector3.Normalize(new Vector3(.40f, -.90f, .15f)), RpCrookFore = Vector3.Normalize(new Vector3(.34f, .44f, .83f)), RpWristFore = Vector3.Normalize(new Vector3(.10f, -.12f, .98f));
 
     /// <summary>Where the wrist is for it: off the shoulder, arm lengths, x to its own side. sway: how the game has the hand swinging now.</summary>
-    private static Vector3 RpPurseRest(Prop p, Vector3 sway) {
+    internal static Vector3 RpPurseRest(Prop p, Vector3 sway) {
         const float upper = HandPlace.Upper / HandPlace.Arm, fore = HandPlace.Fore / HandPlace.Arm;
         if(RpCrooked(p)) return RpCrookUpper * upper + (RpOnWrist(p) ? RpWristFore : RpCrookFore) * fore + sway * .10f;
         return (RpOnWrist(p) ? new Vector3(.17f, -1.05f, .23f) : new Vector3(.18f, -1.11f, .07f)) + sway * .40f;
     }
 
-    private const float RpPurseReach = 1.13f;              // (from the shoulder to what a hand down at the side has in it, arm lengths)
+    internal const float RpPurseReach = 1.13f;              // (from the shoulder to what a hand down at the side has in it, arm lengths)
 
     /// <summary>The hand's own swing as they walk: what's left of where the game has it once it's off where that is on the whole.</summary>
-    private static Vector3 RpPurseSway(RpArm arm, float outward, float dt) {
+    internal static Vector3 RpPurseSway(RpArm arm, float outward, float dt) {
         var hand = PlacedHands.OwnSide(arm.AnimHand, outward);
         if(arm.SwayMid == Vector3.Zero || Vector3.Distance(hand, arm.SwayMid) > .8f) (arm.SwayMid, arm.Sway) = (hand, Vector3.Zero);
         arm.SwayMid += (hand - arm.SwayMid) * (1 - MathF.Exp(-dt / 1.1f));
@@ -64,7 +64,7 @@ public sealed partial class Plugin {
 
     /// <summary>Out to the side far enough for it to hang beside them, not in them.</summary>
     private Vector3 RpPurseClear(nint who, int side, Prop p, Vector3 put, float outward, float arm, float scale, Vector3 shoulder) {
-        if(RpCrooked(p) || RpRoomFor(who) is not { } room) return put;
+        if(RpCrooked(p) || propHands.RpRoomFor(who) is not { } room) return put;
         float size = p.Size / scale, at = shoulder.Y + put.Y * arm;
         var wide = room.Wide(side, at - (p.Rig.Anchor.Z - p.Rig.Middle[2]) * size, at + .02f);
         var least = (wide + p.Rig.Half[1] * size * .85f - outward * shoulder.X) / arm;
@@ -99,7 +99,7 @@ public sealed partial class Plugin {
         var (f, n) = RpOnWrist(p) ? (new Vector3(.04f, -.30f, .95f), new Vector3(-.62f, -.76f, -.20f)) : (new Vector3(.02f, -.36f, .93f), new Vector3(-.62f, -.70f, -.30f));   // (hanging from the wrist, easy: held straight on, it looked asleep on its feet)
         f = Vector3.Normalize(f);
         n = SafeNormal(n - f * Vector3.Dot(n, f), -Vector3.UnitX);
-        var edit = RpEditOf(item);
+        var edit = propHands.RpEditOf(item);
         if(edit.Turn != Quaternion.Identity) { var by = PlacedHands.OwnSide(edit.Turn, outward); (f, n) = (Vector3.Transform(f, by), Vector3.Transform(n, by)); }
         arm.WristOwn = Vector3.Transform(wrist - arm.ShoulderWorld, Quaternion.Inverse(arm.FrameWorld)) / (arm.Length * scale);
         (arm.Fingers, arm.Palm) = (PlacedHands.OwnSide(f, outward), PlacedHands.OwnSide(n, outward));
@@ -134,7 +134,7 @@ public sealed partial class Plugin {
     /// <summary>Half how thick the arm is there. Nobody's looked yet: as thick as an arm so long is.</summary>
     private float RpArmThick(nint who, int side, Prop p, float scale) {
         if(rpPurseBodies.TryGetValue(who, out var body)) return (RpOnWrist(p) ? body.Wrist : body.Fore)[side] * MathF.Max(scale, .05f);
-        return (RpOnWrist(p) ? RpPurseUsual.Wrist : RpPurseUsual.Fore)[side] * (RpArmOf(who, side) is { } arm && arm.Length > .01f ? arm.Length * MathF.Max(scale, .05f) / HandPlace.Arm : 1);
+        return (RpOnWrist(p) ? RpPurseUsual.Wrist : RpPurseUsual.Fore)[side] * (propHands.RpArmOf(who, side) is { } arm && arm.Length > .01f ? arm.Length * MathF.Max(scale, .05f) / HandPlace.Arm : 1);
     }
 
     /// <summary>Their forearm, elbow to wrist (model): as it's been posed - or as something else has it just now.</summary>

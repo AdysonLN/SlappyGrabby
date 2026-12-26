@@ -6,7 +6,7 @@ namespace GrabbySlappy;
 // Nothing a hand does with a prop starts, stops or turns round at once. Broken off half way, held another way all of a sudden, on to the next thing before
 // the last one's over: it goes on the way it was going, and over to the new from there. As long as nothing jumps it's all left exactly as it's worked out:
 // nothing here comes late.
-public sealed partial class Plugin {
+internal sealed partial class PropHands {
     // What was between dies away: where it was over so long, how fast it was going over so long (sooner: or it's carried on far past - through a face,
     // out beyond an arm). The smoothest there is, both: quintic.
     private static float EvenAt(float t, float over) { if(t >= over) return 0; float u = t / over, w = 1 - u; return w * w * w * (1 + 3 * u + 6 * u * u); }
@@ -372,7 +372,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>What's come off it and is on its way down (its ash, a cigar's end, crumbs): down from where it came off, however the hand moves on meanwhile.</summary>
-    private static void RpFallsOff(RpItem item, Vector3 at, Quaternion turn) {
+    internal static void RpFallsOff(RpItem item, Vector3 at, Quaternion turn) {
         var p = item.P;
         var smoke = p.Rig.Kind == "smoke";
         if(p.Snipped >= 0 && item.CutAt == null) item.CutAt = (at, turn);

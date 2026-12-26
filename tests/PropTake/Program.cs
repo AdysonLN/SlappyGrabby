@@ -42,7 +42,7 @@ internal static unsafe class Program {
         Start();
         if(!times) Smoke.Look(h, me, smoke, Check);
         if(smoke) return 0;
-        if(!times) { h.Call("RpTrack", me, false); Colour.Look(h, me, PropModel.Make, Check); }
+        if(!times) { h.Call("propHands.RpTrack", me, false); Colour.Look(h, me, PropModel.Make, Check); }
         if(!times) { Bones(); Rolls(); Warmed(); }
         Takes(times);
         if(times) return 0;
@@ -51,9 +51,9 @@ internal static unsafe class Program {
         return failed == 0 ? 0 : 1;
     }
 
-    private static MethodInfo Method(string name) => Headless.PluginType.GetMethods(Headless.Any).Single(m => m.Name == name);
+    private static MethodInfo Method(string name) => Headless.Kind("PropHands")!.GetMethods(Headless.Any).Single(m => m.Name == name);
     private static object? Of(object on, string name) => Headless.Field(on.GetType(), name)!.GetValue(on);
-    private static IDictionary Arms => (IDictionary)h.Get("rpArms")!;
+    private static IDictionary Arms => (IDictionary)h.Get("propHands.rpArms")!;
     private static object? Arm(int side) => Arms[Activator.CreateInstance(typeof(ValueTuple<nint, int>), me, side)!];
 
     private static Assembly With(string name) => System.Runtime.Loader.AssemblyLoadContext.GetLoadContext(Headless.Dll)!.LoadFromAssemblyName(new AssemblyName(name));
@@ -156,8 +156,8 @@ internal static unsafe class Program {
         Headless.Dll.GetType("GrabbySlappy.HandPlace")!.GetMethod("Load", Headless.Any)!.Invoke(null, null);
 
         var pose = h.Its("propsFrame").GetType().GetMethod("Pose", Headless.Any)!.CreateDelegate<Action>(h.Its("propsFrame"));
-        var hands = Headless.PluginType.GetMethod("RecordRpHands", Headless.Any)!.CreateDelegate<Action>(h.Plugin);
-        var heads = Headless.PluginType.GetMethod("RecordRpHeads", Headless.Any)!.CreateDelegate<Action>(h.Plugin);
+        var hands = h.Its("propHands").GetType().GetMethod("RecordRpHands", Headless.Any)!.CreateDelegate<Action>(h.Its("propHands"));
+        var heads = h.Its("propHands").GetType().GetMethod("RecordRpHeads", Headless.Any)!.CreateDelegate<Action>(h.Its("propHands"));
         var loose = (IDictionary)Of(h.Get("looseModels")!, "loose")!;
         (double Ms, double Jit, long Methods, long Kb) Frame() {
             h["renderFrame"] = ++frame; h["lastDt"] = 1 / 60f;

@@ -65,8 +65,8 @@ public sealed partial class Plugin {
     }
 
     // ---- where to
-    private enum RpAt { Spot, Hoop, Board, Someone }
-    private readonly record struct RpGoal(RpAt What, Vector3 At, long Item = 0, nint Who = 0);
+    internal enum RpAt { Spot, Hoop, Board, Someone }
+    internal readonly record struct RpGoal(RpAt What, Vector3 At, long Item = 0, nint Who = 0);
     private readonly Random rpLuck = new();
 
     private static Vector3 RpRimOf(Prop hoop) => hoop.Grip.At + Vector3.Transform(BallShapes.Rim(hoop.Pose) * hoop.Size, hoop.Grip.Turn);

@@ -97,7 +97,7 @@ internal static unsafe class Program {
 
     private static object[] Items => ((IDictionary)h.Get("props.items")!).Values.Cast<object>().OrderBy(Id).ToArray();
     private static object Scene => h.Get("props.scene")!;
-    private static IDictionary Arms => (IDictionary)h.Get("rpArms")!;
+    private static IDictionary Arms => (IDictionary)h.Get("propHands.rpArms")!;
     private static IDictionary Loose => (IDictionary)Of(h.Get("looseModels")!, "loose")!;
     private static object P(object item) => Of(item, "P")!;
     private static float Over(object item) => (float)Of(Of(item, "Way")!, "Over")!;
@@ -222,7 +222,7 @@ internal static unsafe class Program {
         Headless.Set(h.Its("propPack"), "rigs", Headless.Dll.GetType("SlappyProps.PropRig")!.GetMethod("Load", Headless.Any)!.Invoke(null, [Path.Combine(h.Folder, "catalog.json")]));
         pose = Step("propsFrame.Pose");
         ui = Step("propsFrame.Update");
-        (hands, heads) = (Step("RecordRpHands"), Step("RecordRpHeads"));
+        (hands, heads) = (Step("propHands.RecordRpHands"), Step("propHands.RecordRpHeads"));
         var remote = Headless.New("RemotePlayer", ("Uid", "TESTAPAL22"), ("Owner", pal));
         ((IDictionary)h.Get("remotes")!)["TESTAPAL22"] = remote;
     }
@@ -519,7 +519,7 @@ internal static unsafe class Program {
         void Rate(string what, float from, float to, float weight = .5f, string last = "") {
             var arm = Headless.New("RpArm", ("Weight", weight), ("Rising", from), ("Type", last));
             Arms[(me, 0)] = arm;
-            Do("RpPoseArms", Scene, h.Get("propsFrame.Sight"), new List<nint>());
+            Do("propHands.RpPoseArms", Scene, h.Get("propsFrame.Sight"), new List<nint>());
             var (speed, up) = ((float)Of(arm, "Rising")!, (float)Of(arm, "Weight")!);
             Check(MathF.Abs(speed - to) < 1e-5f && MathF.Abs(up - (weight + dt * to)) < 1e-5f, $"arm, {what}, {from} to {to}", N(speed, up));
         }

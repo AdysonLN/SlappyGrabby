@@ -15,13 +15,11 @@ namespace GrabbySlappy;
 /// <param name="pack">What there is.</param>
 internal sealed class Props(PropPack pack, Settings config, Props.Others others) {
     /// <param name="Me">Who you are now. 0: nobody.</param>
-    /// <param name="Track">Where someone is, for the scene. False: nobody to give one to. (The arms': 6.4i)</param>
-    /// <param name="SizeFor">How big a prop is in that hand of theirs; a bag. (The arms': 6.4i)</param>
-    /// <param name="HandUp">How far up that hand is with what it has. Null: it isn't. (The arms': 6.4i)</param>
+    /// <param name="Hands">The arms, once the props and what goes with them are made.</param>
     /// <param name="Made">The scene's just been made: what it asks, and who hears of what happens in it. (6.4j, 6.4k)</param>
     /// <param name="Host">Who touched it last, for this: yours.</param>
     /// <param name="Say">What went wrong, said in the window.</param>
-    internal sealed record Others(Func<nint> Me, Func<nint, bool> Track, Func<nint, int, bool, float> SizeFor, Func<nint, int, float?> HandUp, Action<PropScene> Made, int Host, Action<string> Say);
+    internal sealed record Others(Func<nint> Me, Func<PropHands> Hands, Action<PropScene> Made, int Host, Action<string> Say);
 
     internal static Hand RpHand(int side) => side == 0 ? Hand.Right : Hand.Left;
     internal static int RpSide(Hand hand) => hand == Hand.Right ? 0 : 1;
@@ -105,13 +103,13 @@ internal sealed class Props(PropPack pack, Settings config, Props.Others others)
         if(!pack.Has(type) || test == 0 && CountOf(who) >= RpMost) { why = $"{RpMost} props at once at most."; return null; }
         var scene = SceneNow();
         var mine = Me == who;
-        if(!others.Track(who)) { why = "Your character isn't ready."; return null; }
+        if(!others.Hands().RpTrack(who)) { why = "Your character isn't ready."; return null; }
         // (side -1, 2 - a pair's: there already, put down or between the lips)
         if(side is 0 or 1 && Held(who, side) is { } had) Remove(had.P.Id);
         var slot = test != 0 ? test : FreeSlot(who);
         if(slot == 0) { why = "Too many props around."; return null; }
         try {
-            var size = PropScene.Fixture(pack.Rigs![type].Kind) ? 1 : others.SizeFor(who, side == 1 ? 1 : 0, pack.Rigs![type].Kind == "purse") * RpTypeSize(type);
+            var size = PropScene.Fixture(pack.Rigs![type].Kind) ? 1 : others.Hands().RpSizeFor(who, side == 1 ? 1 : 0, pack.Rigs![type].Kind == "purse") * RpTypeSize(type);
             var item = new RpItem { P = side is 0 or 1 ? scene.Equip(who, RpHand(side), type, fill, size) : scene.Arrive(who, type, fill, size), Slot = slot, Test = test != 0 };
             // (yours as you've last held one, or as they come; a pair's: as they say)
             if(mine && item.P.Rig.Zones.Length == 4) { scene.SetPose(who, item.P.Id, config.RpPoses?.GetValueOrDefault(type) ?? 0); if(config.RpDyes?.GetValueOrDefault(type) is { } dyes && RpDyesFit(dyes)) item.Dyes = dyes; }
@@ -140,7 +138,7 @@ internal sealed class Props(PropPack pack, Settings config, Props.Others others)
         if(p.Kept && !p.Busy && item.Shown) { if(item.PutBy < 0) item.PutBy = 0; return; }
         // (a pack, one still in it: back in the pocket with them)
         if((p.Brought || p.Pack != null) && p.Busy) { scene?.Stop(p.Owner, p.Id); return; }
-        if(p.Side is not { } hand || p.Pack != null || !item.Shown || others.HandUp((nint)p.Owner, RpSide(hand)) is not > .02f) { Remove(id); return; }
+        if(p.Side is not { } hand || p.Pack != null || !item.Shown || others.Hands().RpArmWeight((nint)p.Owner, RpSide(hand)) is not > .02f) { Remove(id); return; }
         if(p.Busy) { scene?.Stop(p.Owner, p.Id); if(p.Busy) scene?.Break(id); }
         item.Going = true;
         Leaves?.Invoke(item);

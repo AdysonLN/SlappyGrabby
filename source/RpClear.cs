@@ -49,12 +49,12 @@ namespace SlappyProps {
 
 namespace GrabbySlappy {
     // What's big is held clear of whoever holds it, however they're built: their skin looked over now and then for how far it comes out.
-    public sealed partial class Plugin {
+    internal sealed partial class PropHands {
         private readonly ConcurrentDictionary<nint, BodyRoom> rpRooms = ByAddress.Shared<BodyRoom>();
         private readonly Dictionary<nint, long> rpBulkAt = ByAddress.Map<long>();
         private readonly List<(Vector3 Model, Vector3 Normal, ZoneKind Kind)> rpRoomSkin = new();
 
-        private BodyRoom? RpRoomFor(nint who) => rpRooms.GetValueOrDefault(who);
+        internal BodyRoom? RpRoomFor(nint who) => rpRooms.GetValueOrDefault(who);
 
         /// <summary>Held ahead of them on a hand (-1), down at their side (1); neither: 0.</summary>
         internal static int RpBulky(PropRig rig) => rig.Box.Length != 6 ? 0 : rig.Kind switch { "box" or "ashtray" or "gift" => -1, "crate" or "purse" or "dumbbell" or "towel" or "ball" => 1, _ => 0 };
@@ -63,29 +63,29 @@ namespace GrabbySlappy {
         internal static bool RpBothHands(Prop p) => p.Rig.Kind is "cutter" or "matchbox" or "match" or "bag" || p.Rig.Burns.Length == 3 && !p.Cut;
 
         /// <summary>(The UI, every frame) everyone who holds something big, once a second.</summary>
-        private void RpRoomsStep() {
+        internal void RpRoomsStep() {
             var now = Environment.TickCount64;
             foreach(var item in props.All) {
                 if(item.P.Placed || item.P.Side == null && item.P.Worn == 0 || RpBulky(item.P.Rig) == 0 && !RpBothHands(item.P)) continue;
                 var who = (nint)item.P.Owner;
-                if(now - rpBulkAt.GetValueOrDefault(who) < 1000 || !ObjectAlive(who)) continue;
+                if(now - rpBulkAt.GetValueOrDefault(who) < 1000 || !Presence.Has(who)) continue;
                 ByAddress.MakeRoom(rpBulkAt, 64, who);
                 ByAddress.MakeRoom(rpRooms, 64, who);
                 rpBulkAt[who] = now;
                 RequestSkin(who);
-                if(Skin(who) is { } cloud) { RpRoomOf(who, cloud); if(item.P.Rig.Kind is "purse" or "towel" or "ball") RpPurseRoom(who, cloud); if(item.P.Rig.Kind == "towel" || item.P.Rig.Kind == "purse" && (item.P.Worn > 0 || item.P.Pose >= PropScene.OverShoulder)) RpTorsoOf(who, cloud); }
+                if(Skin(who) is { } cloud) { RpRoomOf(who, cloud); if(item.P.Rig.Kind is "purse" or "towel" or "ball") things.PurseRoom(who, cloud); if(item.P.Rig.Kind == "towel" || item.P.Rig.Kind == "purse" && (item.P.Worn > 0 || item.P.Pose >= PropScene.OverShoulder)) things.Torso(who, cloud); }
                 return;                                      // (one a frame)
             }
         }
 
         /// <summary>The points for one measure, good until the next. Both the room for a prop and the torso under a towel go by the chest.</summary>
-        private ReadOnlySpan<(Vector3 Model, Vector3 Normal, ZoneKind Kind)> RpRoomPoints(nint who, SkinCloud cloud, Func<SkinVertex, bool> keep, out Vector3 middle, out Quaternion back) {
+        internal ReadOnlySpan<(Vector3 Model, Vector3 Normal, ZoneKind Kind)> RpRoomPoints(nint who, SkinCloud cloud, Func<SkinVertex, bool> keep, out Vector3 middle, out Quaternion back) {
             middle = default;
             back = default;
             var body = BodyFor(who);
-            if(!CurrentTransform(who, body, "j_ude_a_l", out var left, out _, out _) || !CurrentTransform(who, body, "j_ude_a_r", out var right, out _, out _) ||
-               !CurrentTransform(who, body, "j_sebo_c", out _, out var chest, out _) || !cloud.Rest.TryGetValue("j_sebo_c", out var rest) ||
-               !SkinPointsNow(who, cloud, rpRoomSkin, keep: keep)) return default;
+            if(!others.CurrentTransform(who, body, "j_ude_a_l", out var left, out _, out _) || !others.CurrentTransform(who, body, "j_ude_a_r", out var right, out _, out _) ||
+               !others.CurrentTransform(who, body, "j_sebo_c", out _, out var chest, out _) || !cloud.Rest.TryGetValue("j_sebo_c", out var rest) ||
+               !others.SkinPoints(who, cloud, rpRoomSkin, keep)) return default;
             back = Quaternion.Inverse(Quaternion.Normalize(chest * Quaternion.Inverse(rest.Turn)));
             middle = (left + right) / 2;
             return CollectionsMarshal.AsSpan(rpRoomSkin);
@@ -120,7 +120,7 @@ namespace GrabbySlappy {
 
         /// <summary>Where one that's only held is held - off the shoulder, arm lengths, x to its own side - clear of them.</summary>
         private Vector3 RpHeldClear(nint who, int side, Prop p, Vector3 put, float outward, float arm, float scale, Vector3 shoulder) {
-            if(p.Rig.Kind == "purse") return RpPurseClear(who, side, p, put, outward, arm, scale, shoulder);
+            if(p.Rig.Kind == "purse") return things.PurseClear(who, side, p, put, outward, arm, scale, shoulder);
             var how = RpBulky(p.Rig);
             if(how == 0 || p.Held != null || !rpRooms.TryGetValue(who, out var room)) return put;
             var turn = PropScene.IdleTurn(p, outward);

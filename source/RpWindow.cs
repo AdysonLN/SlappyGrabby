@@ -184,7 +184,7 @@ public sealed partial class Plugin {
             RpUpTo(stands.Grip.At, RpSide(with), () => {
                 rpArrived = true;
                 try { RpDo(item, use, target, side, fast, hold && (rpAddPours?.From == item.P.Id || Dalamud.Bindings.ImGui.ImGui.IsMouseDown(Dalamud.Bindings.ImGui.ImGuiMouseButton.Left)), ml); } finally { rpArrived = false; }
-            }, use == Use.Pour && RpTrack(me.Address) ? scene.PourReach(item.P.Id, target) : null);
+            }, use == Use.Pour && propHands.RpTrack(me.Address) ? scene.PourReach(item.P.Id, target) : null);
             return;
         }
         // (poured into an empty glass: that's the drink's colour from the start - a new colour's a new stand-in, made while there's nothing in it)
@@ -966,11 +966,11 @@ public sealed partial class Plugin {
         if(overlay.Has(OverlayLayer.Prop) && rpPlacedOn == 0 && rpSliding == 0 && Environment.TickCount64 - rpGrabPlaceAt > 120) DropRpGhost();
         var anyHeld = false;
         for(var side = 0; side < 2; side++) {
-            if(props.Has(me.Address, side) is not { } item || RpArmOf(me.Address, side) is not { } arm || renderFrame - arm.Joints.Frame > 3 || item.P.Busy && rpDrag != side) continue;
+            if(props.Has(me.Address, side) is not { } item || propHands.RpArmOf(me.Address, side) is not { } arm || renderFrame - arm.Joints.Frame > 3 || item.P.Busy && rpDrag != side) continue;
             var world = rootAt + Vector3.Transform(arm.GizmoAt * rootScale, rootTurn);
             if(PoseHandle("prop", me.Address, side, world, rpDrag == side, ref rpDragTurning, out var move, out var turn, out var held)) {
                 var frame = Quaternion.Normalize(rootTurn * arm.Heading);
-                var edit = RpEditOf(item);
+                var edit = propHands.RpEditOf(item);
                 SetRpEdit(item, side, edit with {
                     Move = edit.Move + Vector3.Transform(move, Quaternion.Inverse(frame)) / rootScale / MathF.Max(arm.Length, .01f),
                     Turn = Quaternion.Normalize(Quaternion.Inverse(frame) * turn * frame * edit.Turn),
@@ -980,8 +980,8 @@ public sealed partial class Plugin {
         }
         if(!anyHeld) rpDrag = -1;
         for(var side = 0; side < 2; side++)
-            if(props.Held(me.Address, side) is { } item && RpArmOf(me.Address, side) is { } arm) {
-                var edit = RpEditOf(item);
+            if(props.Held(me.Address, side) is { } item && propHands.RpArmOf(me.Address, side) is { } arm) {
+                var edit = propHands.RpEditOf(item);
                 if(ElbowHandle("prop", me.Address, side, arm.Joints, edit.Swing, false, out var swing)) SetRpEdit(item, side, edit with { Swing = swing });
             }
     }

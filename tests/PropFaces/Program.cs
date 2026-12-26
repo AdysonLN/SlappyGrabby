@@ -152,7 +152,7 @@ internal static unsafe class Program {
         object?[] a = [me, 0, "rp_cigarette", 1f, null, (nint)0];
         if(takes.Invoke(h.Its("props"), a) == null) throw new InvalidOperationException($"it couldn't be taken: {a[4]}");
         pose = h.Its("propsFrame").GetType().GetMethod("Pose", Headless.Any)!.CreateDelegate<Action>(h.Its("propsFrame"));
-        drawn = Headless.PluginType.GetMethod("RecordRpHeads", Headless.Any)!.CreateDelegate<Action>(h.Plugin);
+        drawn = h.Its("propHands").GetType().GetMethod("RecordRpHeads", Headless.Any)!.CreateDelegate<Action>(h.Its("propHands"));
     }
     private static Action pose = null!, drawn = null!;
 

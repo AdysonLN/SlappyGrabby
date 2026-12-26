@@ -88,10 +88,10 @@ namespace GrabbySlappy {
 
         /// <summary>(The scene's asking) which of these ways this one's hand has it easiest.</summary>
         private int RpEasiest(Prop p, SlappyProps.Pose[] ways) {
-            if(p.Side is not { } hand || RpArmOf((nint)p.Owner, RpSide(hand)) is not { } arm || arm.Form is not { } form || arm.Length < .01f || arm.ShoulderWorld == Vector3.Zero || !Root((nint)p.Owner, out _, out _, out var rootScale)) return -1;
+            if(p.Side is not { } hand || propHands.RpArmOf((nint)p.Owner, RpSide(hand)) is not { } arm || arm.Form is not { } form || arm.Length < .01f || arm.ShoulderWorld == Vector3.Zero || !Root((nint)p.Owner, out _, out _, out var rootScale)) return -1;
             var scale = MathF.Max(rootScale.Y, .05f);
             // (that hand's on something else still: as it'll have this)
-            var hold = RpArmGrip((nint)p.Owner, RpSide(hand), RpArmType(p)) ?? grips.WhenReady(RpHowOf(p), form, arm.HandLength * scale, p.Size, p.Rig.Anchor.Z);
+            var hold = propHands.RpArmGrip((nint)p.Owner, RpSide(hand), RpArmType(p)) ?? grips.WhenReady(RpHowOf(p), form, arm.HandLength * scale, p.Size, p.Rig.Anchor.Z);
             if(hold == null) return -1;
             var (best, least) = (0, float.MaxValue);
             for(var i = 0; i < ways.Length; i++) {

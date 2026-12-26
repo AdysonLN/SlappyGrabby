@@ -73,6 +73,7 @@ global using static GrabbySlappy.PenumbraCalls;
 global using static GrabbySlappy.SignTables;
 global using static GrabbySlappy.SignText;
 global using static GrabbySlappy.Props;
+global using static GrabbySlappy.PropHands;
 global using static GrabbySlappy.PropSlots;
 global using static GrabbySlappy.PropsFrame;
 global using static GrabbySlappy.Playing;

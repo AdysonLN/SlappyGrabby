@@ -9,7 +9,32 @@ using SlappyProps;
 namespace GrabbySlappy;
 
 // The arms that hold a prop: the arm to it, the fingers round it, the hand as it ends up. Which props there are: RpProps.cs.
-public sealed partial class Plugin {
+internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEffects propEffects, Faces faces, Leaning leaning, Tipsiness tipsiness,
+    Grips grips, HandPoser handPoser, PlacedHands placedHands, ToyPosing toyPosing, Func<StandingBody> bodyNow, Func<Settings> settings,
+    PropHands.Surfaces surfaces, PropHands.Things things, PropHands.Others others) {
+    private Settings config => settings();
+    private StandingBody standing => bodyNow();
+
+    // A hand on a surface (6.4n).
+    internal delegate (Vector3 Shoulder, Quaternion Frame, float Scale, float Outward)? ArmForLean(nint who, int side, in RpArmView arm);
+    internal delegate (RpGripped Hold, Vector3 Spot, Vector3 Wrist, Vector3 Fingers, Vector3 Palm, bool Anew) AimForLean(nint who, int side,
+        LeanHand lean, RpHandForm form, float length, float handLength, (Vector3 Shoulder, Quaternion Frame, float Scale, float Outward) body, Vector3? drawnOff);
+    internal sealed record Surfaces(Func<bool> Any, Func<nint, int, LeanHand?> On, Action<HashSet<nint>> Owners, Action<nint, int> Forget, Action Reached,
+        ArmForLean Arm, Func<float, RpHandForm, float, bool> RoundReady, AimForLean Aim, Func<nint, int, float, Vector3, Vector3, Vector3, float, Vector3> Elbow);
+
+    // What has a hold of its own (6.4u), or is thrown (6.4r).
+    internal delegate void BookDown(RpArm arm, RpItem item, in SlappyProps.Pose lies, float scale, float outward);
+    internal delegate bool CrookAt(nint who, int side, ArmJoints joints, Prop p, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, out Vector3 at, out Quaternion turn);
+    internal sealed record Things(Action<RpArm, RpItem, ArmAt, float, float> GymHand, BookDown Book, Action<RpArm, RpItem, float, float> CrookHand, CrookAt Crook,
+        Func<nint, int, Prop, Vector3, float, float, float, Vector3, Vector3> PurseClear, Action<nint, SkinCloud> PurseRoom, Action<nint, SkinCloud> Torso,
+        Func<nint, int, RpSwing?> Follows, Action<RpArm, nint, int, RpSwing> ThrowPast, Action<RpArm, RpItem?, ArmAt, float, float, float> ThrowHand);
+
+    internal delegate bool TransformNow(nint actor, Body body, string name, out Vector3 at, out Quaternion turn, out Vector3 scale);
+    internal sealed record Others(Func<nint, int, bool> Stowed, Func<RpItem, Vector3> DraggedBy, Func<nint, int, bool> PhoneIn, Action<nint, int> CarryPhone,
+        Func<Body, nint, int, hkQsTransformf, hkQsTransformf> StartAfterPhone, Action<Body, nint, int, hkQsTransformf, hkQsTransformf, bool> RememberAfterPhone,
+        Func<nint, int, bool> HandsPosed, Action<Body, PoseView, int, float[], HashSet<int>> PoseSignFingers, TransformNow CurrentTransform,
+        Func<nint, SkinCloud, List<(Vector3 Model, Vector3 Normal, ZoneKind Kind)>, Func<SkinVertex, bool>, bool> SkinPoints);
+
     /// <summary>One arm holding one, as it's posed: kept till it's down again.</summary>
     internal sealed class RpArm {
         public ArmAt? ThrowsFrom; public SlappyProps.Pose? ThrowsIn; public bool Throwing;   // (about to throw: the arm as it was before that, what's in it as it was in it - RpThrow.cs)
@@ -93,72 +118,72 @@ public sealed partial class Plugin {
 
     private readonly Dictionary<(nint Who, int Side), RpArm> rpArms = new();
 
-    private RpArmView? RpArmOf(nint who, int side) => rpArms.TryGetValue((who, side), out var arm) ? arm.View : null;
+    internal RpArmView? RpArmOf(nint who, int side) => rpArms.TryGetValue((who, side), out var arm) ? arm.View : null;
 
-    private RpGripped? RpArmGrip(nint who, int side, string type) =>
+    internal RpGripped? RpArmGrip(nint who, int side, string type) =>
         rpArms.TryGetValue((who, side), out var arm) && arm.Type == type ? arm.Hold : null;
 
-    private hkQsTransformf? RpHandStart(nint who, int side, int hand) =>
+    internal hkQsTransformf? RpHandStart(nint who, int side, int hand) =>
         rpArms.TryGetValue((who, side), out var arm) && arm.Starts.TryGetValue(hand, out var start) ? start : null;
 
-    private ReadOnlySpan<float> RpArmAngles(nint who, int side, bool carried) {
+    internal ReadOnlySpan<float> RpArmAngles(nint who, int side, bool carried) {
         var arm = rpArms[(who, side)];
         return carried && arm.Carry is { } c ? c.Motion.Now : arm.Placed.Arm.Now;
     }
 
-    private float RpGripCost(nint who, int side, Vector3 at, Vector3 fingers, Vector3 palm, float atMost) =>
+    internal float RpGripCost(nint who, int side, Vector3 at, Vector3 fingers, Vector3 palm, float atMost) =>
         rpArms[(who, side)].Placed.Arm.Try(at, fingers, palm, atMost);
 
-    private void RpArmsClear() => rpArms.Clear();
+    internal void RpArmsClear() => rpArms.Clear();
 
-    private void RpForgetArms(nint who) {
+    internal void RpForgetArms(nint who) {
         for(var side = 0; side < 2; side++) rpArms.Remove((who, side));
     }
 
     /// <summary>Arms that are down with nothing to do, let go of: known for where they'd get to (a hand looked for on a table asks each frame), never
     /// posed. (Each was worked out from nothing, every frame, to be put on at a weight of 0 - 8 ms for two.)</summary>
-    private void RpArmsIdle() {
+    internal void RpArmsIdle() {
         if(rpArms.Count == 0) return;
         using var lent = Spare.List(rpArms, out var now);
         foreach(var (key, arm) in now)
-            if(arm.Weight <= 0 && LeanOf(key.Who, key.Side) == null && props.Held(key.Who, key.Side) == null && RpHelped(key.Who, key.Side, true) == null) rpArms.Remove(key);
+            if(arm.Weight <= 0 && surfaces.On(key.Who, key.Side) == null && props.Held(key.Who, key.Side) == null && RpHelped(key.Who, key.Side, true) == null) rpArms.Remove(key);
     }
 
-    private bool RpArmsAny => rpArms.Count > 0 || LeanAny;
+    internal bool RpArmsAny => rpArms.Count > 0 || surfaces.Any();
 
     /// <summary>How far up that hand is with what it has, 0 to 1. Null: it isn't one of these.</summary>
-    private float? RpArmWeight(nint who, int side) => rpArms.TryGetValue((who, side), out var arm) ? arm.Weight : null;
+    internal float? RpArmWeight(nint who, int side) => rpArms.TryGetValue((who, side), out var arm) ? arm.Weight : null;
 
-    private (float Weight, Vector3 WristOwn, Vector3 Fingers, Vector3 Palm)? RpHandForToy(nint actor, int side) =>
+    internal (float Weight, Vector3 WristOwn, Vector3 Fingers, Vector3 Palm)? RpHandForToy(nint actor, int side) =>
         rpArms.TryGetValue((actor, side), out var had) && had.Frame >= renderFrame - 2 && had.Hold != null
             ? (had.Weight, had.WristOwn, had.Fingers, had.Palm) : null;
 
-    private void RpArmOwners(HashSet<nint> owners) {
+    internal void RpArmOwners(HashSet<nint> owners) {
         foreach(var key in rpArms.Keys) owners.Add(key.Who);
-        LeanOwners(owners);
+        surfaces.Owners(owners);
     }
 
     /// <summary>Something went wrong with one's props: their arms are the game's again.</summary>
-    private void RpArmsBack(nint who) {
+    internal void RpArmsBack(nint who) {
         for(var side = 0; side < 2; side++) {
             // (made ready to be posed already: not left straight out to the side)
             if(rpArms.TryGetValue((who, side), out var arm)) try { RpArmBack(who, arm); } catch(Exception) { }
-            LeanForget(who, side);
+            surfaces.Forget(who, side);
         }
     }
 
     /// <summary>How the pairs have moved and turned what they hold, a moment on.</summary>
-    private void RpEditsStep() {
+    internal void RpEditsStep() {
         foreach(var edit in rpEditsTheirs.Values) edit.Step(lastDt);
     }
 
     /// <summary>(The bone update, the scene a moment on) every arm of these.</summary>
     /// <param name="posed">Who's had one posed.</param>
-    private void RpPoseArms(PropScene scene, PropSight sight, List<nint> posed) {
+    internal void RpPoseArms(PropScene scene, PropSight sight, List<nint> posed) {
         // (a hand over what stands there: down to it with them)
         foreach(var to in scene.Reaches) {
             standing.Reaches((nint)to.Actor, RpSide(to.Side), to.Wrist);
-            if(SelfActor()?.Address == (nint)to.Actor) LeanReached();
+            if(SelfActor()?.Address == (nint)to.Actor) surfaces.Reached();
         }
         using var lent3 = Spare.List(rpArms, out var now3);
         foreach(var (key, arm) in now3) try {
@@ -170,13 +195,13 @@ public sealed partial class Plugin {
     private RpHandWish RpWishFor(PropScene scene, PropSight sight, (nint Who, int Side) key) {
         var item = props.Held(key.Who, key.Side);
         // (that hand's on someone now: what it had is out of the way, and there again after)
-        var stowed = item is { Going: false, P.Mouth: false } && RpStowed(key.Who, key.Side);
+        var stowed = item is { Going: false, P.Mouth: false } && others.Stowed(key.Who, key.Side);
         if(stowed && item!.P.Busy) scene.Break(item.P.Id);
         // (round a flame, whatever's its own; else its own; else on what's in the other)
         var helps = RpHelped(key.Who, key.Side, item == null);
-        var lean = item == null && helps == null ? LeanOf(key.Who, key.Side) : null;
+        var lean = item == null && helps == null ? surfaces.On(key.Who, key.Side) : null;
         var unseen = sight.Unseen(key.Who);
-        var past = item == null && helps == null && lean == null && !unseen ? RpFollows(key.Who, key.Side) : null;
+        var past = item == null && helps == null && lean == null && !unseen ? things.Follows(key.Who, key.Side) : null;
         return new(item, helps, lean, past, stowed, unseen);
     }
 
@@ -194,22 +219,22 @@ public sealed partial class Plugin {
         if(!ready && arm.Weight <= 0) { RpArmBack(key.Who, arm); return; }
         if(unseen) arm.Missed = MathF.Min(arm.Missed + Math.Clamp(lastDt, 0, .1f), 2);
         if(ready && !unseen && wish.HasProp) RpAim(key.Who, key.Side, arm, item, helps);
-        else if(past != null) RpThrowPast(arm, key.Who, key.Side, past);
+        else if(past != null) things.ThrowPast(arm, key.Who, key.Side, past);
         // (round a bar: how, still being worked out)
-        if(lean is { Thick: > 0 } round && arm.Form is { } theirHand && !LeanRoundReady(round.Thick, theirHand, arm.HandLength * arm.WorldScale)) { if(arm.Weight <= 0) RpArmBack(key.Who, arm); return; }
+        if(lean is { Thick: > 0 } round && arm.Form is { } theirHand && !surfaces.RoundReady(round.Thick, theirHand, arm.HandLength * arm.WorldScale)) { if(arm.Weight <= 0) RpArmBack(key.Who, arm); return; }
         if(!unseen && lean != null) RpLean(key.Who, key.Side, arm, lean);
         // (what's shaken, what's at the lips: right where that has it. Not seen: from where it's to be, when they are again)
         arm.Exact = item is { P: { Busy: true, AtLips: true } or { Wind: > 0 } } && helps == null;
         if(!unseen) RpEvenHand(arm, lastDt, lean != null || past != null || ready && wish.HasProp, arm.Exact || item is { P: { Busy: true, Rig.Kind: "shaker" } });
         else arm.Even?.Forget();
-        var phone = !wish.Stowed && past == null && lean == null && (item == null || item.Going) && PhoneIn(key.Who, key.Side);
+        var phone = !wish.Stowed && past == null && lean == null && (item == null || item.Going) && others.PhoneIn(key.Who, key.Side);
         var toGo = lean == null ? 0 : standing.ToGo(key.Who);
         RpRise(arm, lastDt, wish.Rate(arm.Weight, arm.Type, phone, toGo));
         if(wish.Stowed && arm.Weight <= 0) { RpArmBack(key.Who, arm); return; }
         if(arm.Frame != renderFrame) { if(!wish.HasProp && lean == null) rpArms.Remove(key); return; }
         if(RpPoseArm(key.Who, key.Side, arm, helps == null ? item : null)) {
             if(!posed.Contains(key.Who)) posed.Add(key.Who);
-            RpCarryPhone(key.Who, key.Side);
+            others.CarryPhone(key.Who, key.Side);
         } else RpArmBack(key.Who, arm);
         if(!wish.HasProp && (lean == null || lean.Going) && arm.Weight <= 0) rpArms.Remove(key);
     }
@@ -244,13 +269,13 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(All of them done, what's in the hands too) kept as they are now.</summary>
-    private static void RpArmsPosed(List<nint> posed) {
+    internal static void RpArmsPosed(List<nint> posed) {
         foreach(var who in posed) { RecordPre(who); Follow(who); }
     }
 
     /// <summary>Where someone is, for the scene: their lips, their shoulders, where each hand holds a thing by itself.
     /// <paramref name="posing"/>: the arms that hold one put back as the game had them, to be posed from there.</summary>
-    private unsafe bool RpTrack(nint who, bool posing = false) {
+    internal unsafe bool RpTrack(nint who, bool posing = false) {
         var pose = Pose(who, out _);
         if(pose == null || pose->ModelInSync == 0 || !Root(who, out var rootAt, out var rootTurn, out var rootScale)) return false;
         var body = HandBody(who);
@@ -268,11 +293,11 @@ public sealed partial class Plugin {
             var held = props.Held(who, side);
             if(!rpArms.TryGetValue((who, side), out var arm)) {
                 arm = new RpArm();
-                if(held != null || !posing || RpHelped(who, side, true) != null || LeanOf(who, side) != null) rpArms[(who, side)] = arm;
+                if(held != null || !posing || RpHelped(who, side, true) != null || surfaces.On(who, side) != null) rpArms[(who, side)] = arm;
             }
             arm.Has = held != null;
             // (a hand doing something else - a sign, a grab, the phone: the prop stays in it, the arm's theirs)
-            if(posing && rpArms.ContainsKey((who, side)) && !HandsPosed(who, hand) && !HandsPosed(who, fore))
+            if(posing && rpArms.ContainsKey((who, side)) && !others.HandsPosed(who, hand) && !others.HandsPosed(who, fore))
                 RpStartArm(who, side, arm, body, pose, upper, fore, hand, heading);
             if(!Read(pose, upper, out var shoulder, out _) || !Read(pose, fore, out var elbow, out _) || !Read(pose, hand, out var wrist, out _)) return false;
             arm.Shoulder = shoulder;
@@ -307,7 +332,7 @@ public sealed partial class Plugin {
         foreach(var index in Subtree(body, pose, handPoser.ArmTop(body, pose, side, upper))) {
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null) continue;
-            var start = StartAfterPhone(body, who, index, *bone);
+            var start = others.StartAfterPhone(body, who, index, *bone);
             *bone = start;
             arm.Starts[index] = start;
         }
@@ -382,7 +407,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>How you've moved and turned the hand that holds one (yours: kept per prop and hand; a pair's: as sent).</summary>
-    private SignEditData RpEditOf(RpItem item) => RpDraggedBy(item) is var by && by != Vector3.Zero ? RpEditKept(item) is var kept ? kept with { Move = kept.Move + by } : kept : RpEditKept(item);
+    internal SignEditData RpEditOf(RpItem item) => others.DraggedBy(item) is var by && by != Vector3.Zero ? RpEditKept(item) is var kept ? kept with { Move = kept.Move + by } : kept : RpEditKept(item);
     private SignEditData RpEditKept(RpItem item) {
         if(item.P.Side is not { } hand) return SignEditData.None;
         if(item.From.Length > 0) return rpEditsTheirs.TryGetValue(item.P.Id, out var theirs) ? theirs.Shown : SignEditData.None;
@@ -391,10 +416,10 @@ public sealed partial class Plugin {
 
     private readonly Dictionary<long, RpEditSeen> rpEditsTheirs = new();
 
-    private void RpForgetEdit(long id) => rpEditsTheirs.Remove(id);
+    internal void RpForgetEdit(long id) => rpEditsTheirs.Remove(id);
 
     /// <summary>A new hold starts where they have it. After that the hand follows their changes.</summary>
-    private void RpEditFrom(long id, SignEditData edit) {
+    internal void RpEditFrom(long id, SignEditData edit) {
         if(rpEditsTheirs.TryGetValue(id, out var seen)) seen.Goal = edit;
         else rpEditsTheirs[id] = new RpEditSeen(edit);
     }
@@ -432,7 +457,7 @@ public sealed partial class Plugin {
 
     /// <summary>A flame to be round; or (an empty hand) what's held in the other that this one's on too.</summary>
     private RpOn? RpHelped(nint who, int side, bool empty) {
-        if(props.Scene is not { } scene || PhoneIn(who, side)) return null;   // (the phone's in that hand)
+        if(props.Scene is not { } scene || others.PhoneIn(who, side)) return null;   // (the phone's in that hand)
         // (what somebody holds out to them)
         if(empty && scene.TakingOf(who, RpHand(side)) is { } takes && props.Find(takes.Item, out var out_)) return RpTakes(out_, takes);
         if(scene.AssistOf(who, RpHand(side)) is { } flame) return new RpOn(flame.At, flame.Up, RpShieldHow, "flame", 1, flame.Toward, false);
@@ -461,11 +486,11 @@ public sealed partial class Plugin {
         Vector3 Own(Vector3 way) => PlacedHands.OwnSide(Vector3.Transform(way, back), outward);
         Vector3 World(Vector3 way) => Vector3.Transform(PlacedHands.OwnSide(way, outward), frame);
         (arm.ShoulderWorld, arm.FrameWorld) = (shoulder, frame);
-        if(!second && arm.Form != null && p.Wind > 0 && p.Arm is { } throws) { if(arm.Gym) arm.Gym = false; arm.Throwing = p.Swung > 0; RpThrowHand(arm, item, throws, p.Wind, scale, outward); return; }
+        if(!second && arm.Form != null && p.Wind > 0 && p.Arm is { } throws) { if(arm.Gym) arm.Gym = false; arm.Throwing = p.Swung > 0; things.ThrowHand(arm, item, throws, p.Wind, scale, outward); return; }
         (arm.ThrowsFrom, arm.Throwing) = (null, false);
-        if(!second && arm.Form != null && RpCrooked(p)) { RpCrookHand(arm, item, scale, outward); return; }
-        if(!second && arm.Form != null && p.Arm is { } gymArm) { RpGymHand(arm, item, gymArm, scale, outward); return; }
-        if(!second && p.Rig.Kind == "book" && p.ToBe is { } lies && arm is { Gym: true, Hold: not null, Over.Known: true }) { RpBookDown(arm, item, lies, scale, outward); return; }
+        if(!second && arm.Form != null && RpCrooked(p)) { things.CrookHand(arm, item, scale, outward); return; }
+        if(!second && arm.Form != null && p.Arm is { } gymArm) { things.GymHand(arm, item, gymArm, scale, outward); return; }
+        if(!second && p.Rig.Kind == "book" && p.ToBe is { } lies && arm is { Gym: true, Hold: not null, Over.Known: true }) { things.Book(arm, item, lies, scale, outward); return; }
         if(arm.Gym) { arm.Gym = false; if(!second) arm.Type = string.Empty; }
         var carrying = held != null && arm.Form != null && RpCarries(held.P) && propFaces.Mouths.LipsOf(who) != null;
         if(carrying) {
@@ -676,7 +701,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Where a hand that's to bring something somewhere sets off from. False: nobody knows (it's only just been taken).</summary>
-    private bool RpFrom(RpArm arm, Prop p, bool carrying, float outward, float scale) {
+    internal bool RpFrom(RpArm arm, Prop p, bool carrying, float outward, float scale) {
         if(arm.Form == null) return false;
         Vector3 Own(Vector3 v) => PlacedHands.OwnSide(v, outward);
         if(carrying) {
@@ -698,7 +723,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>How near something they hold is to their lips, 0 to 1: the head stays with it then.</summary>
-    private float RpAtLips(nint who) {
+    internal float RpAtLips(nint who) {
         var near = 0f;
         foreach(var item in props.All) if(item.P.Owner == who && item.P.Side != null && !item.P.Placed) near = MathF.Max(near, item.P.Near);
         return Math.Clamp(near, 0, 1);
@@ -730,7 +755,7 @@ public sealed partial class Plugin {
     }
 
     // (the same for everyone: what a hand does by itself goes by it)
-    private static double RpClock => (DateTime.UtcNow - DateTime.UnixEpoch).TotalSeconds % 8640000;
+    internal static double RpClock => (DateTime.UtcNow - DateTime.UnixEpoch).TotalSeconds % 8640000;
 
     /// <summary>The hand of what's carried.</summary>
     private void RpCarriedHand(RpArm arm, RpItem item, float scale, float outward) {
@@ -795,7 +820,7 @@ public sealed partial class Plugin {
 
     /// <summary>The hand on a surface, or coming off it as they turn away.</summary>
     private void RpLean(nint who, int side, RpArm arm, LeanHand lean) {
-        if(arm.Form is not { } form || LeanArm(who, side, arm.View) is not { } b) return;
+        if(arm.Form is not { } form || surfaces.Arm(who, side, arm.View) is not { } b) return;
         (arm.ShoulderWorld, arm.FrameWorld, arm.Carried) = (b.Shoulder, b.Frame, null);
         if(!lean.Going) lean.ForgetLift();
         if(lean.Going && lean.Shown && arm.Hold != null && arm.Type.StartsWith("lean", StringComparison.Ordinal)) {
@@ -808,7 +833,7 @@ public sealed partial class Plugin {
 
         Vector3? off = arm.HandFrame >= renderFrame - 2 && arm.DrawnOff.Length() is > .0005f and < .06f
             ? Vector3.Transform(arm.DrawnOff, RpFrame(arm.Fingers, arm.Palm)) : null;
-        var (hold, spot, wrist, f, n, anew) = LeanAim(who, side, lean, form, arm.Length, arm.HandLength, b, off);
+        var (hold, spot, wrist, f, n, anew) = surfaces.Aim(who, side, lean, form, arm.Length, arm.HandLength, b, off);
         var type = lean.Thick > 0 ? "lean round" : "lean";
         // (put somewhere anew while it still comes off where it was: over there from here, too)
         if(arm.Type != type || anew && arm.Weight > .05f) {
@@ -848,7 +873,7 @@ public sealed partial class Plugin {
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null) continue;
             *bone = start;
-            RememberAfterPhone(body, who, index, start, start, false);
+            others.RememberAfterPhone(body, who, index, start, start, false);
         }
     }
 
@@ -892,12 +917,12 @@ public sealed partial class Plugin {
         if(Read(pose, upper, out var lifted, out _)) shoulder = lifted;
         var pole = goes is { } bends ? bends.Elbow : Vector3.Transform(new Vector3(outward * .6f, -1, -.18f), arm.Heading);
         if(!arm.Type.StartsWith("lean", StringComparison.Ordinal)) pole = RpElbowOut(arm, shoulder, spot, pole);
-        else if(item == null) pole = LeanElbow(who, side, arm.Length, shoulder, spot, pole, outward);
+        else if(item == null) pole = surfaces.Elbow(who, side, arm.Length, shoulder, spot, pole, outward);
         // (thrown: it goes as fast as the throw has it, not as an elbow's let go by itself)
         if(arm.Throwing) arm.Put.Reset();
         var swung = handPoser.PlaceArm(body, pose, side, spot, fingersWay, palmWay, pole, item != null ? RpEditOf(item).Swing : 0, arm.Put, touched);
         // (round it by its thickness, from the grip tables - a cigarette between the fingers, a box on the open hand: as curled)
-        if((arm.ShapeNow ?? arm.Hold?.Shape) is { } shape) PoseSignFingers(body, pose, side, shape, touched);
+        if((arm.ShapeNow ?? arm.Hold?.Shape) is { } shape) others.PoseSignFingers(body, pose, side, shape, touched);
         else if(arm.Hold is { } hold) handPoser.TableGrip(who, body, pose, side, touched, 2 * hold.How.Radius * arm.HoldFor.Size / scale, hold.How.Kind == RpHoldKind.Cup, lastDt, hold.How.Along);
         // (up and down as every other arm here goes: the shoulder first, the wrist and the fingers after it)
         var rise = arm.Rise ??= new EvenRise();
@@ -914,7 +939,7 @@ public sealed partial class Plugin {
             foreach(var index in Subtree(body, pose, upper)) touched.Add(index);
         foreach(var (index, start) in arm.Starts) {
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
-            if(bone != null) RememberAfterPhone(body, who, index, start, *bone, touched.Contains(index));
+            if(bone != null) others.RememberAfterPhone(body, who, index, start, *bone, touched.Contains(index));
         }
         placedHands.NotePlaced(who, body, pose, top, touched, false);
         return true;
@@ -929,9 +954,9 @@ public sealed partial class Plugin {
 
     /// <summary>(After the frame's bones are all done, Customize+ and all) each hand holding one as it's drawn: how far from where
     /// it was posed, how big, how long its fingers - for the next frame.</summary>
-    private unsafe void RecordRpHands() {
+    internal unsafe void RecordRpHands() {
         foreach(var (key, arm) in rpArms) {
-            if(arm.HandFrame != renderFrame || !ObjectAlive(key.Who)) continue;
+            if(arm.HandFrame != renderFrame || !Presence.Has(key.Who)) continue;
             var pose = Pose(key.Who, out _);
             if(pose == null || pose->ModelInSync == 0) continue;
             var body = HandBody(key.Who);
@@ -946,7 +971,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>This hand's own form, from its skeleton at rest.</summary>
-    private unsafe RpHandForm? RpFormOf(Body body, PoseView pose, int side) {
+    internal unsafe RpHandForm? RpFormOf(Body body, PoseView pose, int side) {
         if(pose.None || pose.Skeleton == null) return null;
         var rig = Skeletons.Of(pose);
         if(rig.HandForms[side] is { } had) return had;
@@ -990,7 +1015,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>One that's in a hand, as that's ended up. False: its arm isn't worked out yet.</summary>
-    private unsafe bool RpAtHand(RpItem item) {
+    internal unsafe bool RpAtHand(RpItem item) {
         var (p, who) = (item.P, (nint)item.P.Owner);
         if(p.Side is not { } heldIn || !rpArms.TryGetValue((who, RpSide(heldIn)), out var arm)) return true;
         var side = RpSide(heldIn);
@@ -1009,7 +1034,7 @@ public sealed partial class Plugin {
         if(!RpCrooked(p)) {
             (item.At, item.Turn) = RpInHand(arm, rootAt + Vector3.Transform(wrist * rootScale, rootTurn), Quaternion.Normalize(rootTurn * hand), p.Grip.Turn);
             RpMissed(who, arm, item, RpSide(heldIn) == 0 ? 1f : -1f);
-        } else if(!RpCrookAt(who, side, arm.Joints, p, rootAt, rootTurn, rootScale, out item.At, out item.Turn)) return false;
+        } else if(!things.Crook(who, side, arm.Joints, p, rootAt, rootTurn, rootScale, out item.At, out item.Turn)) return false;
         RpEvenProp(item, arm, rootAt + Vector3.Transform(wrist * rootScale, rootTurn), Quaternion.Normalize(rootTurn * hand), lastDt);
         RpRegrips(item, rootAt + Vector3.Transform(wrist * rootScale, rootTurn), Quaternion.Normalize(rootTurn * hand), lastDt);
         return true;

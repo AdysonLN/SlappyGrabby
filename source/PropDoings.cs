@@ -44,7 +44,7 @@ public sealed partial class Plugin {
         RpMoreStep(Math.Clamp(lastDt, 0, .1f));
         if(RpPuffDue() is { } puffed) RpDo(puffed, Use.Puff);
         if(SelfActor() is { } me) RpAutoPuffs(me.Address);
-        RpRoomsStep();
+        propHands.RpRoomsStep();
         if(rpTakeNext is { } take) {
             var waited = clock.Elapsed.TotalSeconds - take.Since;
             if(!props.Find(take.One, out var one) || !props.Find(take.Pack, out var pack)) rpTakeNext = null;

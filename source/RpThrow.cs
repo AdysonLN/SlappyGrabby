@@ -15,7 +15,7 @@ public sealed partial class Plugin {
     private const float AirDrag = .08f;                         // (as Tumble.cs has it)
     private long rpAimsAt_; private double rpAimsSince, rpAimsFrom; private float rpAimBack; private (float Out, float Up) rpAimWay; private int rpAimSaid;
     /// <summary>One that's leaving a hand: whose arm, how far it's on.</summary>
-    private sealed class RpSwing { public long Id; public nint Who; public int Side; public float Since; public Vector3 To; public float Arc; public bool Mine, Let, Again; public nint At; public RpGoal Goal; public Vector3 AtSpot; public (Vector3 Was, Vector3 Speed, bool Seen) AtGoes; public Prop P = null!; public string Type = string.Empty, Dyes = string.Empty; public float Fill; }
+    internal sealed class RpSwing { public long Id; public nint Who; public int Side; public float Since; public Vector3 To; public float Arc; public bool Mine, Let, Again; public nint At; public RpGoal Goal; public Vector3 AtSpot; public (Vector3 Was, Vector3 Speed, bool Seen) AtGoes; public Prop P = null!; public string Type = string.Empty, Dyes = string.Empty; public float Fill; }
     private readonly List<RpSwing> rpSwings = new();
 
     private static float RpThrowTime(Vector3 from, Vector3 to, float arc) {
@@ -155,7 +155,7 @@ public sealed partial class Plugin {
     /// <summary>Where it'll leave that hand, thrown as it's aimed now.</summary>
     private Vector3 RpLetsGoAt(nint who, RpItem item) {
         var p = item.P;
-        if(p.Side is not { } hand || RpArmOf(who, RpSide(hand)) is not { } arm || arm.Length < .01f || arm.FrameWorld == default) return item.Shown ? item.DrawnAt : p.Grip.At;
+        if(p.Side is not { } hand || propHands.RpArmOf(who, RpSide(hand)) is not { } arm || arm.Length < .01f || arm.FrameWorld == default) return item.Shown ? item.DrawnAt : p.Grip.At;
         var outward = RpSide(hand) == 0 ? 1f : -1f; var out_ = PropScene.ThrownArm(p, PropScene.SwingLets);
         return arm.ShoulderWorld + Vector3.Transform(PlacedHands.OwnSide(out_.Wrist * (arm.Length * arm.WorldScale) + (out_.Fingers * .085f + out_.Palm * .03f) * arm.WorldScale, outward), arm.FrameWorld);
     }
@@ -226,7 +226,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>It's really in the hand by now: from there, then.</summary>
-    private bool RpArmUp(nint who, Prop p) => p.Side is { } hand && RpArmWeight(who, RpSide(hand)) >= .95f && RpArmGrip(who, RpSide(hand), RpArmType(p)) != null;
+    private bool RpArmUp(nint who, Prop p) => p.Side is { } hand && propHands.RpArmWeight(who, RpSide(hand)) >= .95f && propHands.RpArmGrip(who, RpSide(hand), RpArmType(p)) != null;
 
     /// <summary>End over end, the way it goes: a bottle more than a glass that's pushed.</summary>
     private static Vector3 RpThrowSpin(Prop p, Vector3 speed) {
@@ -258,7 +258,7 @@ public sealed partial class Plugin {
     private void RpThrowHand(RpArm arm, RpItem? item, ArmAt at, float share, float scale, float outward) {
         if(arm.ThrowsFrom is not { } from) {
             from = at;
-            if(item != null && RpFrom(arm, item.P, RpCarries(item.P) && arm.Carry != null, outward, scale)) { from = arm.Over.Arm; arm.ThrowsIn = arm.Over.InHand; }
+            if(item != null && propHands.RpFrom(arm, item.P, RpCarries(item.P) && arm.Carry != null, outward, scale)) { from = arm.Over.Arm; arm.ThrowsIn = arm.Over.InHand; }
             else arm.ThrowsIn = item == null ? null : new SlappyProps.Pose(Vector3.Transform(arm.GripWorld - arm.WristWorld, Quaternion.Inverse(RpFrame(arm.FingersWorld, arm.PalmWorld))), Quaternion.Normalize(Quaternion.Inverse(RpFrame(arm.FingersWorld, arm.PalmWorld)) * item.P.Grip.Turn));
             arm.ThrowsFrom = from;
         }

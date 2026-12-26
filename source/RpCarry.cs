@@ -8,7 +8,7 @@ namespace GrabbySlappy;
 // to the lips and back on one path and one clock, and the little there is in an arm that only holds something. The motion itself:
 // RpMotion.cs, the arms: RpMotionData.cs ("Rp prop animations"). Here: from a prop, a body and how you've moved the hand to that,
 // and back. All in the arm's own frame (HandPlace's: the left arm, metres of it).
-public sealed partial class Plugin {
+internal sealed partial class PropHands {
     /// <summary>The arm for it: through a straw it's held lower.</summary>
     internal static PropArms.Row RpArmRow(Prop p) {
         if(p.Grasp > 0) return PropArms.All[p.Type] with { Held = RpTopArms[p.Grasp - 1] };

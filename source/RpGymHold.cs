@@ -65,7 +65,7 @@ public sealed partial class Plugin {
             wrist += Vector3.UnitZ * arm.Ahead;
             if(wrist.Length() > .985f) wrist = Vector3.Normalize(wrist) * .985f;
         }
-        var edit = RpEditOf(item);
+        var edit = propHands.RpEditOf(item);
         wrist += PlacedHands.OwnSide(edit.Move, outward);
         if(wrist != at.Wrist) at = at.To(wrist);
         var (f, n) = (at.Fingers, at.Palm);
@@ -109,7 +109,7 @@ public sealed partial class Plugin {
     /// <summary>How much further out to the side a hand that's down is to be, for what's in it to clear their leg (arm lengths).</summary>
     private float RpGymClear(Prop p, in RpArmView arm, float scale, float outward, Vector3 wrist) {
         float y = arm.MidShoulder.Y + (wrist.Y - .14f) * arm.Length, half = p.Rig.Kind == "dumbbell" ? .050f : .020f;
-        var wide = RpRoomFor((nint)p.Owner)?.Wide(outward > 0 ? 0 : 1, y - .06f, y + .06f) ?? 0;
+        var wide = propHands.RpRoomFor((nint)p.Owner)?.Wide(outward > 0 ? 0 : 1, y - .06f, y + .06f) ?? 0;
         if(wide <= 0) return 0;
         var inner = outward * arm.MidShoulder.X + wrist.X * arm.Length - (.032f + half) * p.Size / scale;   // (its near side, off the middle of them)
         return Math.Clamp((wide + .006f - inner) / arm.Length, 0, .26f);
@@ -189,7 +189,7 @@ public sealed partial class Plugin {
             }
             hold.Lay = 1;
             if(p.Worn > 0 && p.Side == null) (hold.On, hold.Side, hold.From) = (p.Worn == 3 ? TowelOn.Neck : TowelOn.Shoulder, p.Worn, item.Crooked);
-            else if(p.Side is { } hand && RpArmOf(who, RpSide(hand)) is { } arm) {
+            else if(p.Side is { } hand && propHands.RpArmOf(who, RpSide(hand)) is { } arm) {
                 // (the hand as it's drawn, from what's in it)
                 var by = Quaternion.Normalize(turn * Quaternion.Inverse(p.Grip.Turn));
                 Vector3 f = Vector3.Transform(arm.FingersWorld, by), n = Vector3.Transform(arm.PalmWorld, by), t = Vector3.Cross(n, f) * (RpSide(hand) == 0 ? 1 : -1);
@@ -226,7 +226,7 @@ public sealed partial class Plugin {
     /// <summary>An arm as it is (model): shoulder, elbow, wrist.</summary>
     private unsafe bool RpArmNow(nint who, int side, out Vector3 shoulder, out Vector3 elbow, out Vector3 wrist) {
         (shoulder, elbow, wrist) = (default, default, default);
-        if(RpArmOf(who, side) is { } arm && renderFrame - arm.Joints.Frame <= 1) { (shoulder, elbow, wrist) = (arm.Shoulder, arm.Joints.Elbow, arm.Joints.Wrist); return true; }
+        if(propHands.RpArmOf(who, side) is { } arm && renderFrame - arm.Joints.Frame <= 1) { (shoulder, elbow, wrist) = (arm.Shoulder, arm.Joints.Elbow, arm.Joints.Wrist); return true; }
         var pose = Pose(who, out _);
         if(pose == null) return false;
         var body = HandBody(who);
@@ -240,7 +240,7 @@ public sealed partial class Plugin {
     /// <summary>(Once a second, while they've a towel) how their upper body's shaped, clothes and all.</summary>
     private void RpTorsoOf(nint who, SkinCloud cloud) {
         static bool Upper(SkinVertex v) => ArmOrHandSide(v.PartBone) < 0 && (v.PartBone.StartsWith("j_sebo", StringComparison.Ordinal) || v.PartBone.StartsWith("j_mune", StringComparison.Ordinal) || v.PartBone.StartsWith("j_sako", StringComparison.Ordinal) || v.PartBone.StartsWith("j_kubi", StringComparison.Ordinal) || v.PartBone.StartsWith("j_kosi", StringComparison.Ordinal) || v.Kind is ZoneKind.Breasts or ZoneKind.Belly);
-        var points = RpRoomPoints(who, cloud, Upper, out var middle, out var back);
+        var points = propHands.RpRoomPoints(who, cloud, Upper, out var middle, out var back);
         if(points.IsEmpty) return;
         var torso = new TorsoShape();
         foreach(var point in points) torso.Add(Vector3.Transform(point.Model - middle, back));

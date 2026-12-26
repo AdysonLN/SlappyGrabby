@@ -42,10 +42,10 @@ public sealed partial class Plugin {
         return (at, Vector3.UnitZ, how.Kind is RpHoldKind.Box or RpHoldKind.Strike or RpHoldKind.Rings or RpHoldKind.Cup ? new RpHow(RpHoldKind.Pinch, rig.Box.Length == 6 ? Math.Clamp((rig.Box[4] - rig.Box[1]) / 2, .002f, .014f) : .006f, Second: true) : how);
     }
 
-    private static string RpArmType(Prop p) => p.Out != 0 && (p.Rig.Kind is "smoke" or "lipstick") ? RpHoldType(p) + (p.Out == 2 ? ".up" : ".out") : RpHoldType(p);
+    internal static string RpArmType(Prop p) => p.Out != 0 && (p.Rig.Kind is "smoke" or "lipstick") ? RpHoldType(p) + (p.Out == 2 ? ".up" : ".out") : RpHoldType(p);
 
     /// <summary>An empty hand on what somebody holds out: as that's drawn.</summary>
-    private static RpOn RpTakes(RpItem item, PropScene.Taking takes) {
+    internal static RpOn RpTakes(RpItem item, PropScene.Taking takes) {
         var p = item.P;
         var (at, axis, how) = RpTakeHow(p);
         var (stands, turn) = item.Shown ? (item.DrawnAt, item.DrawnTurn) : (p.Grip.At, p.Grip.Turn);
@@ -54,7 +54,7 @@ public sealed partial class Plugin {
 
     /// <summary>Just come out of another hand: in this one as it was taken hold of, and from that over to how it's held - in the hand all the while,
     /// wherever that goes.</summary>
-    private static void RpRegrips(RpItem item, Vector3 wrist, Quaternion hand, float dt) {
+    internal static void RpRegrips(RpItem item, Vector3 wrist, Quaternion hand, float dt) {
         if(item.Passed) {
             var back = Quaternion.Inverse(hand);
             (item.Passed, item.Slides) = (false, 0);

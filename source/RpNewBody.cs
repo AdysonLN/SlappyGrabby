@@ -7,7 +7,7 @@ namespace GrabbySlappy;
 
 // Someone with a prop who's another body all at once - another race, another character in the same place: nothing kept of the
 // one before. And where the head's drawn, measured every frame a prop may go to its mouth.
-public sealed partial class Plugin {
+internal sealed partial class PropHands {
     /// <summary>What body someone has: their race, and a few of its measures - the skeleton's own place in memory says nothing,
     /// the next one's often made where the last one was.</summary>
     internal readonly record struct RpBodyIs(ushort Race, int Bones, Vector3 Head, Vector3 Hand) {
@@ -63,7 +63,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>How big a prop is for someone: by their arm, as it's drawn.</summary>
-    private float RpSizeFor(nint who, int side, bool bag = false) =>
+    internal float RpSizeFor(nint who, int side, bool bag = false) =>
         Root(who, out _, out _, out var scale) && rpArms.TryGetValue((who, side), out var arm) && arm.Length > .01f ? RpSizeBy(who, scale.Y * arm.Length, bag) : 1f;
 
     /// <summary>...for an arm so long. A Lalafell's things are everyone's: small people in a big people's world.</summary>
@@ -90,9 +90,9 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(After everyone else, Customize+ and all) ...and as they're drawn.</summary>
-    private unsafe void RecordRpHeads() {
+    internal unsafe void RecordRpHeads() {
         foreach(var (who, had) in rpHeadPosed) {
-            if(had.Frame != renderFrame || !ObjectAlive(who)) continue;
+            if(had.Frame != renderFrame || !Presence.Has(who)) continue;
             var pose = Pose(who, out _);
             if(pose == null || pose->ModelInSync == 0 || Skeletons.Of(pose) != had.Rig) continue;
             if(BoneMatrix(pose, had.Bone) is { } drawn && RpShiftOf(had.Posed, drawn) is { } shift) rpHeadDrawn[who] = (renderFrame, shift);

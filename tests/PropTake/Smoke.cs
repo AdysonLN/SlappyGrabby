@@ -65,7 +65,7 @@ internal static unsafe class Smoke {
         var hooks = Headless.Field(overlay.GetType(), "hooks")!;
         hooks.SetValue(overlay, RuntimeHelpers.GetUninitializedObject(hooks.FieldType));
         h["viewSize"] = new Vector2(2560, 1440);
-        h.Call("RpTrack", me, false);
+        h.Call("propHands.RpTrack", me, false);
         scene = h.Call("props.SceneNow")!;
 
         Item("cigarette", "rp_cigarette", There);
@@ -167,7 +167,7 @@ internal static unsafe class Smoke {
 
     /// <summary>What's let go of when: smoke turned off, a prop put away.</summary>
     private static void Ends(Action<bool, string> check) {
-        h.Call("RpTrack", me, false);
+        h.Call("propHands.RpTrack", me, false);
         Item("soda", "rp_highball", There);
         Headless.Set(P("soda"), "Fizzy", true);
         Item("tea", "rp_cup", There);

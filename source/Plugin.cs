@@ -88,6 +88,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly Companions companions;
     private readonly PropPack propPack;
     private readonly Props props;
+    private readonly PropHands propHands;
     private readonly PropsFrame propsFrame;
     private readonly PropEffects propEffects;
     private readonly DrinkColour drinkColour;
@@ -342,7 +343,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         });
         toyPosing = new ToyPosing(scene, handPoser, placedHands, holeSpots, testToy, propModels, jiggles, openMouths, openHoles, toysOnBodies, new() {
             Settings = () => config, RemoteFor = RemoteFor, PhoneUp = () => phoneUp, PhoneSideOf = PhoneSideOf,
-            FromProp = RpHandForToy, PropWeight = RpArmWeight, ShowStandIn = ShowStandIn,
+            FromProp = (who, side) => propHands!.RpHandForToy(who, side), PropWeight = (who, side) => propHands!.RpArmWeight(who, side), ShowStandIn = ShowStandIn,
             StartAfterHands = StartAfterHands, RememberAfterHands = RememberAfterHands, RpClock = () => RpClock,
             Fingered = Fingered, PenisModeOf = PenisModeOf, PenisZone = PenisZone,
             Tip = who => PenisTipWorld(who, true, out var tip, out _, skinTip: true) ? tip : null,
@@ -360,6 +361,7 @@ public sealed partial class Plugin : IDalamudPlugin {
                     return true;
                 }));
         tipsiness = new Tipsiness(mainConfig, remotes, new(() => SelfActor()?.Address ?? 0, TipsyPlace), new(who => standing!.SwayOf(who), who => passedOut!.Lids(who)), () => RpClock);
+        propHands = MakePropHands();
         propsFrame = MakePropsFrame();
         HearProps();
         unsafe {

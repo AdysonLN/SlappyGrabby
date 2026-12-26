@@ -6,7 +6,7 @@ namespace GrabbySlappy;
 
 // The props put together: what they and what goes on with them ask of the rest of Plugin, and who hears what becomes of them.
 public sealed partial class Plugin {
-    private Props MakeProps() => new(propPack, mainConfig, new(() => SelfActor()?.Address ?? 0, who => RpTrack(who), RpSizeFor, RpArmWeight, RpSceneMade, rpHostName, said => rpSaid = said));
+    private Props MakeProps() => new(propPack, mainConfig, new(() => SelfActor()?.Address ?? 0, () => propHands, RpSceneMade, rpHostName, said => rpSaid = said));
 
     /// <summary>What the scene asks, and who hears of what happens in it.</summary>
     private void RpSceneMade(PropScene scene) {
@@ -30,19 +30,24 @@ public sealed partial class Plugin {
             looseModels.LooseDrop((nint)item.P.Owner, item.Slot);
             drinkColour.Forget(item.P.Id);
             rpStands.Remove(item.P.Id);
-            RpForgetEdit(item.P.Id);
+            propHands.RpForgetEdit(item.P.Id);
             if(rpPlacing == item.P.Id) rpPlacing = 0;
         };
         props.Clearing += () => { RpTumbleStops(); RpWrecksClear(); };
-        props.Cleared += () => { RpBakeClear(); RpArmsClear(); leans.Clear(); rpPlacing = 0; propFaces.Clear(); propEffects.Clear(); };
-        props.Failed += RpArmsBack;
-        props.Forgot += who => { propEffects.Forget(who); propFaces.Forget(who); RpForgetArms(who); };
+        props.Cleared += () => { RpBakeClear(); propHands.RpArmsClear(); leans.Clear(); rpPlacing = 0; propFaces.Clear(); propEffects.Clear(); };
+        props.Failed += propHands.RpArmsBack;
+        props.Forgot += who => { propEffects.Forget(who); propFaces.Forget(who); propHands.RpForgetArms(who); };
     }
 
+    private PropHands MakePropHands() => new(props, propFaces, propEffects, faces, leaning, tipsiness, grips, handPoser, placedHands, toyPosing, () => standing, () => config,
+        new(() => LeanAny, LeanOf, LeanOwners, LeanForget, LeanReached, LeanArm, LeanRoundReady, LeanAim, LeanElbow),
+        new(RpGymHand, RpBookDown, RpCrookHand, RpCrookAt, RpPurseClear, RpPurseRoom, RpTorsoOf, RpFollows, RpThrowPast, RpThrowHand),
+        new(RpStowed, RpDraggedBy, PhoneIn, RpCarryPhone, StartAfterPhone, RememberAfterPhone, HandsPosed, PoseSignFingers, CurrentTransform,
+            (who, cloud, points, keep) => SkinPointsNow(who, cloud, points, keep: keep)));
+
     private PropsFrame MakePropsFrame() => new(props, mainConfig, propModels, looseModels, propFaces, propEffects, drinkColour,
-        new(RpArmsIdle, () => RpArmsAny, RpArmOwners, who => RpTrack(who, true), RpEditsStep, RpPoseArms, RpArmsPosed, RpArmWeight, RpStowed),
-        new(RpDoingsStep, RpComesOut, RpWaitedFor, RpPlacedLeft), new(RpPlainBegin, RpBakeStep, RpLookNow, RpStandsBaked), new(() => rpWrecks.Count > 0, RpPoseWrecks), new(RpHeadTaken, RpOnLens),
-        new(RpAtHand, RpArmWeight, RpManyParts, RpFanParts, RpBallDrawn, RpFallsOff), new(props, propPack, drinkColour, who => RpTrack(who), side => toybox.HeldIn(side) >= 0, RpAutoSet));
+        propHands, new(RpStowed, RpDoingsStep, RpComesOut, RpWaitedFor, RpPlacedLeft), new(RpPlainBegin, RpBakeStep, RpLookNow, RpStandsBaked), new(() => rpWrecks.Count > 0, RpPoseWrecks), new(RpHeadTaken, RpOnLens),
+        new(RpManyParts, RpFanParts, RpBallDrawn), new(props, propPack, drinkColour, who => propHands.RpTrack(who), side => toybox.HeldIn(side) >= 0, RpAutoSet));
 
     /// <summary>A ball where it's drawn: off its hand, down to the floor there.</summary>
     private void RpBallDrawn(RpItem item, ref Vector3 at, ref Quaternion turn) =>
@@ -51,7 +56,7 @@ public sealed partial class Plugin {
     /// <summary>What's told of the props to what they do beside being there.</summary>
     private PropEffects MakePropEffects() {
         var seen = new PropsSeen(props, () => propFaces.Mouths.Known, propFaces.Mouths.LipsOf, who => propsFrame!.Sight.Unseen(who), props.Holder,
-            (who, side) => RpArmOf(who, side) is { } arm && arm.Weight > .3f ? (arm.WristWorld, arm.FingersWorld) : null, RpUnder, RpHits);
+            (who, side) => propHands.RpArmOf(who, side) is { } arm && arm.Weight > .3f ? (arm.WristWorld, arm.FingersWorld) : null, RpUnder, RpHits);
         var shown = new PropPicture(overlay, GhostHostReady, () => PictureOn, () => picture.Smoke.On(Environment.TickCount64), () => picture.Screen.On(Environment.TickCount64), () => viewSize);
         var air = new SmokeAir(new Random());
         var flash = new PropFlash(props, () => propPack.Rigs, new(who => propModels.By(who, RpFlashSlot), PropBones.Put, ObjectAlive));

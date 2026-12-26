@@ -43,7 +43,7 @@ public sealed partial class Plugin {
         if(scene.Dps.Has(actor)) return false;
         foreach(var t in toybox.Now) if(t.Actor == actor && t.Toy.Side == side) return false;
         // (something in that hand, or it lies on a table, a wall: that's where it stays)
-        return RpArmWeight(actor, side) is not > 0 && (LeanArms(actor) >> side & 1) == 0;
+        return propHands.RpArmWeight(actor, side) is not > 0 && (LeanArms(actor) >> side & 1) == 0;
     }
 
     /// <summary>Whether you may lean for a hand: as HandsTwist asks for it.</summary>

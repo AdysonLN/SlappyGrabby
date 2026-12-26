@@ -6,14 +6,11 @@ namespace GrabbySlappy;
 
 /// <summary>(The bone update) each prop put where it is: in the hand as that's ended up, or where it was put down - with what's in it, on it,
 /// hanging off it.</summary>
-internal sealed class PropsDrawn(Props props, PropModels models, PropFaces faces, PropCalm calm, PropsDrawn.Others others) {
-    /// <param name="InHand">One that's in a hand, as that's ended up. False: its arm isn't worked out yet. (The arms': 6.4i)</param>
-    /// <param name="HandUp">How far up that hand is with what it has. Null: it isn't. (The arms': 6.4i)</param>
+internal sealed class PropsDrawn(Props props, PropModels models, PropFaces faces, PropCalm calm, PropHands hands, PropsDrawn.Others others) {
     /// <param name="Many">The parts of one that's many: a pack, a bag of crisps. (6.4u)</param>
     /// <param name="Fan">...of a fan. (6.4u)</param>
     /// <param name="Ball">A ball that's off its hand. (6.4s)</param>
-    /// <param name="Falls">Where what's falling off it came off. (6.4c)</param>
-    internal sealed record Others(Func<RpItem, bool> InHand, Func<nint, int, float?> HandUp, OwnParts Many, OwnParts Fan, OffHand Ball, Action<RpItem, Vector3, Quaternion> Falls);
+    internal sealed record Others(OwnParts Many, OwnParts Fan, OffHand Ball);
     internal delegate Part[] OwnParts(RpItem item, Vector3 at, Quaternion turn);
     internal delegate void OffHand(RpItem item, ref Vector3 at, ref Quaternion turn);
 
@@ -47,7 +44,7 @@ internal sealed class PropsDrawn(Props props, PropModels models, PropFaces faces
             way.Finish();
         } else if(p.Pack is { } pack) {
             if(props.Find(pack.Id, out var from) && from.Shown) (item.At, item.Turn) = PropScene.InPack(p, new SlappyProps.Pose(from.DrawnAt, from.DrawnTurn)) is var inIt ? (inIt.At, inIt.Turn) : default;
-        } else if(p.Side != null && !p.Mouth && !others.InHand(item)) return;
+        } else if(p.Side != null && !p.Mouth && !hands.RpAtHand(item)) return;
         var (lookAt, fresh) = way.To(p, item.Shown);
         if(lookAt is { } spot) faces.Heads.LookAt(who, spot, .7f);
         if(fresh) item.Fresh = true;
@@ -65,9 +62,9 @@ internal sealed class PropsDrawn(Props props, PropModels models, PropFaces faces
         item.Shown = true;
         way.Drawn(at, turn, lastDt);
         (item.DrawnAt, item.DrawnTurn) = (at, turn);
-        others.Falls(item, at, turn);
+        RpFallsOff(item, at, turn);
         p.Seen = new SlappyProps.Pose(at, turn);
-        TurnedOver(item, turn, dt, p.Side is { } lifts && !p.Busy && others.HandUp(who, RpSide(lifts)) < .75f);
+        TurnedOver(item, turn, dt, p.Side is { } lifts && !p.Busy && hands.RpArmWeight(who, RpSide(lifts)) < .75f);
         var parts = Parts(item, at, turn, dt);
         var by = models.By(who, item.Slot);
         if(!by.There) return;

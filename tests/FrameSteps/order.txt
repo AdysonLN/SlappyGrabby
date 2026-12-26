@@ -119,7 +119,7 @@ Bones | shafts as left | ShaftsLeft
 Bones | soft spacing off | SoftSpacingTakeOff
 Drawn | soft spacing as drawn | SoftSpacingAsDrawn | SoftSpacingOver
 Drawn | faces as drawn | RecordFacesDrawn | ForgetFacesDrawn
-Drawn | prop hands as drawn | () => { RecordRpHeads(); RecordRpHands(); }
+Drawn | prop hands as drawn | () => { propHands.RecordRpHeads(); propHands.RecordRpHands(); }
 Drawn | handle ghost | RecordHandleGhost | DropHandleGhost
 Drawn | shafts as drawn | RecordShaftsDrawn | softDrawnNow.Clear
 Drawn | shaft lengths as drawn | ShaftsAsDrawn | ForgetShaftsAsked

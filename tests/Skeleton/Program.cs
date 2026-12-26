@@ -652,13 +652,13 @@ internal static unsafe partial class Program {
         Case("...the head for the props too", () => {
             bool Known(bool anew) {
                 var (who, p, _, _) = Skinned();
-                Call("RpHeadIs", who, Ptr(p), 1);
+                Call("propHands.RpHeadIs", who, Ptr(p), 1);
                 if(anew) p.Make(another);
                 Phase();
                 MoveTo(p, 1.5f);
-                Call("RecordRpHeads");
+                Call("propHands.RecordRpHeads");
                 h["inBoneUpdate"] = false;
-                return ((IDictionary)h.Get("rpHeadDrawn")!).Contains(who);
+                return ((IDictionary)h.Get("propHands.rpHeadDrawn")!).Contains(who);
             }
             var (same, other) = (Known(false), Known(true));
             return (same && !other, $"{same} {other}");

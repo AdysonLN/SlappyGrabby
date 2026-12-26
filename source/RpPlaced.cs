@@ -51,8 +51,8 @@ public sealed partial class Plugin {
         if(item.Key.Length == 0) { rpSaid = "That one's not to be shared."; return false; }
         if(props.CountOf(me.Address) >= RpMost) { rpSaid = $"{RpMost} props at once at most."; return false; }
         var slot = props.FreeSlot(me.Address);
-        if(slot == 0 || !RpTrack(me.Address) || !scene.Adopt(item.P.Id, me.Address)) return false;
-        RpForgetEdit(item.P.Id);
+        if(slot == 0 || !propHands.RpTrack(me.Address) || !scene.Adopt(item.P.Id, me.Address)) return false;
+        propHands.RpForgetEdit(item.P.Id);
         (item.From, item.Theirs, item.Said, item.Slot, item.Near) = (string.Empty, 0, 0, slot, true);
         (item.Touched, item.Host) = (item.Touched + 1, rpHostName);
         RpNote(item.Key, (item.Touched, item.Host));
@@ -77,7 +77,7 @@ public sealed partial class Plugin {
         bool Rests(int side) => leans.TryGetValue((me, side), out var on) && !on.Going;
         for(var side = 0; side < 2; side++) {
             if(!RpFreeHand(me, side) || Rests(side) && !Rests(1 - side) && RpFreeHand(me, 1 - side)) continue;
-            var from = RpArmOf(me, side) is { } arm && arm.Length > .01f && Root(me, out var rootAt, out var rootTurn, out var rootScale) ? rootAt + Vector3.Transform(arm.Shoulder * rootScale, rootTurn)
+            var from = propHands.RpArmOf(me, side) is { } arm && arm.Length > .01f && Root(me, out var rootAt, out var rootTurn, out var rootScale) ? rootAt + Vector3.Transform(arm.Shoulder * rootScale, rootTurn)
                 : Root(me, out rootAt, out rootTurn, out _) ? rootAt + Vector3.Transform(new Vector3(side == 0 ? .2f : -.2f, 1.2f, 0), rootTurn) : at;
             var far = Vector3.Distance(from, at);
             if(far < near) (near, best) = (far, side);

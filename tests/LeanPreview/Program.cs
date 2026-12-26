@@ -60,13 +60,13 @@ internal static unsafe class Program {
         rigs.SetValue(h.Its("propPack"), Activator.CreateInstance(rigs.FieldType.IsInterface ? typeof(Dictionary<,>).MakeGenericType(rigs.FieldType.GetGenericArguments()) : rigs.FieldType));
         h["grips"] = Activator.CreateInstance(Headless.Dll.GetType("GrabbySlappy.Grips", true)!, Headless.Any, null, [true], null);   // (each worked out where it's asked for)
         h.Call("props.SceneNow");
-        h.Call("RpTrack", me, false);
+        h.Call("propHands.RpTrack", me, false);
         h.Call("standing.LeanRead|LeanRead", me);
     }
 
     private static object Of(object on, string name) => Headless.Field(on.GetType(), name)!.GetValue(on)!;
     private static object Key(int side) => Activator.CreateInstance(typeof(ValueTuple<nint, int>), me, side)!;
-    private static IDictionary Arms => (IDictionary)h.Get("rpArms")!;
+    private static IDictionary Arms => (IDictionary)h.Get("propHands.rpArms")!;
     private static object Static(string name, params object?[] args) =>
         Headless.PluginType.GetMethods(Headless.Any).Single(m => m.Name == name && m.GetParameters().Length == args.Length).Invoke(null, args)!;
 
@@ -96,7 +96,7 @@ internal static unsafe class Program {
 
     private static void ArmsDown() {
         Arms.Clear();
-        h.Call("RpTrack", me, false);
+        h.Call("propHands.RpTrack", me, false);
         Check(Arms.Count == 2, "looked for, both arms are known");
         Pose();
         Check(Body.Stands(), "arms down with nothing to do aren't posed: the body's as the game has it");
@@ -104,7 +104,7 @@ internal static unsafe class Program {
         Check(!((IDictionary)h.Get("handsPosedNow")!).Contains(me), "...nor said to be posed");
 
         // (on its way down: gone on with till it's there)
-        h.Call("RpTrack", me, false);
+        h.Call("propHands.RpTrack", me, false);
         var arm = Arms[Key(0)]!;
         Headless.Field(arm.GetType(), "WristOwn")!.SetValue(arm, new Vector3(.1f, -.4f, .6f));
         Headless.Field(arm.GetType(), "Weight")!.SetValue(arm, .5f);
@@ -113,9 +113,9 @@ internal static unsafe class Program {
 
         // (put on something, not risen yet)
         Arms.Clear();
-        h.Call("RpTrack", me, false);
+        h.Call("propHands.RpTrack", me, false);
         var leans = (IDictionary)h.Get("leans")!;
-        leans[Key(1)] = h.Call("LeanPlan", me, 1, h.Call("RpArmOf", me, 1), Spot(new(99.7f, 5.85f, 80.45f), Vector3.UnitY), 0f);
+        leans[Key(1)] = h.Call("LeanPlan", me, 1, h.Call("propHands.RpArmOf", me, 1), Spot(new(99.7f, 5.85f, 80.45f), Vector3.UnitY), 0f);
         Pose();
         Check(Arms.Contains(Key(1)) && !Arms.Contains(Key(0)), "a hand just put on something keeps its arm");
         leans.Clear();
@@ -126,7 +126,7 @@ internal static unsafe class Program {
     // ---- an arm tried only as far as it's of use
 
     private static void Bounds() {
-        h.Call("RpTrack", me, false);
+        h.Call("propHands.RpTrack", me, false);
         var solver = Of(Of(Arms[Key(0)]!, "Placed"), "Arm");
         var attempt = solver.GetType().GetMethod("Try", Headless.Any)!;
         float Try(Vector3 at, Vector3 f, Vector3 n, float most) => (float)attempt.Invoke(solver, [at, f, n, most])!;
@@ -175,7 +175,7 @@ internal static unsafe class Program {
         // (how many hands were planned for in one: by whose turn it is)
         int Frame(object spot, Vector3 stood, int ms = 16) {
             now += ms;
-            h.Call("RpTrack", me, false);
+            h.Call("propHands.RpTrack", me, false);
             var before = Of2(ask, "For") == null ? 0 : (int)Of(ask, "Next");
             var began = (long)Of(ask, "Began");
             var planned = Planned();
@@ -192,7 +192,7 @@ internal static unsafe class Program {
             int first = Frame(spot, Stood), second = Frame(spot, Stood);
             var costs = new float[2];
             var planOf = new object[2];
-            for(var s = 0; s < 2; s++) costs[s] = (float)Of(planOf[s] = h.Call("LeanPlan", me, s, h.Call("RpArmOf", me, s), spot, 0f)!, "Cost") + ((float)Of(planOf[s], "Short") > .03f ? 200 : 0);
+            for(var s = 0; s < 2; s++) costs[s] = (float)Of(planOf[s] = h.Call("LeanPlan", me, s, h.Call("propHands.RpArmOf", me, s), spot, 0f)!, "Cost") + ((float)Of(planOf[s], "Short") > .03f ? 200 : 0);
             var side = costs[0] <= costs[1] ? 0 : 1;
             var wish = h.Get("leanWish");
             Check(first == 1 && second == 1 && wish != null, $"a hand a frame, shown after both ({x:0.00} aside)");
@@ -247,7 +247,7 @@ internal static unsafe class Program {
         double Ms(int n, Action a) { var least = double.MaxValue; for(var i = 0; i < n; i++) { var w = Stopwatch.StartNew(); a(); least = Math.Min(least, w.Elapsed.TotalMilliseconds); } return least; }
         void Say(string what, object spot) {
             for(var s = 0; s < 2; s++) {
-                h.Call("RpTrack", me, false);
+                h.Call("propHands.RpTrack", me, false);
                 object? plan = null;
                 var arm = Arms[Key(s)]!;
                 var view = arm.GetType().GetProperty("View", Headless.Any)?.GetValue(arm) ?? arm;   // (also run against the older build)
@@ -272,9 +272,9 @@ internal static unsafe class Program {
         object? spot = null;
         foreach(var (x, z) in places) times.Add(Ms(10, () => spot = Spot(new(100 + x, 5, 80 + z), Vector3.UnitY)));
         Took("a look gone through (and made up)");
-        for(var i = 0; i < 100; i++) times.Add(Ms(1, () => { h.Call("RpTrack", me, false); }));
+        for(var i = 0; i < 100; i++) times.Add(Ms(1, () => { h.Call("propHands.RpTrack", me, false); }));
         Took("your arms known");
-        for(var i = 0; i < 100; i++) { h.Call("RpTrack", me, false); times.Add(Ms(1, Pose)); }
+        for(var i = 0; i < 100; i++) { h.Call("propHands.RpTrack", me, false); times.Add(Ms(1, Pose)); }
         Took("props posed, nothing held");
     }
 }

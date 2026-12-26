@@ -101,18 +101,18 @@ public sealed partial class Plugin {
         if(props.Scene is not { } scene || SelfActor() is not { } me || held.P.Side is not { } with) return;
         if(!RpCanWith(who)) { rpSaid = "They're not here."; return; }
         void Now() {
-            if(!props.Has(held.P.Id) || !RpTrack(me.Address) || !RpTrack(who)) return;
+            if(!props.Has(held.P.Id) || !propHands.RpTrack(me.Address) || !propHands.RpTrack(who)) return;
             if(!scene.HoldOut(me.Address, held.P.Id, who)) { rpSaid = scene.Reason; return; }
             held.Said++;
         }
-        if(RpTrack(me.Address) && RpTrack(who) && scene.MeetSpot(me.Address, held.P.Id, who) is { } spot) RpUpTo(spot, RpSide(with), Now, spot); else Now();
+        if(propHands.RpTrack(me.Address) && propHands.RpTrack(who) && scene.MeetSpot(me.Address, held.P.Id, who) is { } spot) RpUpTo(spot, RpSide(with), Now, spot); else Now();
     }
 
     /// <summary>(RpDo) something done to what a pair holds: up to them first. True: on the way there.</summary>
     private bool RpUpToThem(RpItem item, Use use, long target, Action does) {
         if(rpArrived || use is not (Use.LightFor or Use.Pour) || props.Scene is not { } scene || SelfActor() is not { } me || item.P.Side is not { } with ||
            !scene.Props.TryGetValue(target, out var theirs) || theirs.Placed || theirs.Owner == me.Address) return false;
-        if(!RpTrack(me.Address) || !RpTrack((nint)theirs.Owner)) return false;
+        if(!propHands.RpTrack(me.Address) || !propHands.RpTrack((nint)theirs.Owner)) return false;
         if((use == Use.Pour ? scene.PourReachOut(item.P.Id, target) : scene.LightReach(item.P.Id, target)) is not { } hand) return false;
         RpUpTo(hand, RpSide(with), () => { rpArrived = true; try { does(); } finally { rpArrived = false; } }, hand);
         return true;
@@ -148,7 +148,7 @@ public sealed partial class Plugin {
         if(props.CountOf(me.Address) >= RpMost) { rpSaid = $"{RpMost} props at once at most."; return; }
         var side = RpHandAcross(item);
         if(side < 0) { rpSaid = "Your hands are full."; return; }
-        if(!RpTrack(me.Address)) return;
+        if(!propHands.RpTrack(me.Address)) return;
         RpHandOff(me.Address, side);
         if(!scene.TakeHold(item.P.Id, me.Address, RpHand(side))) { rpSaid = scene.Reason; return; }
         rpTaking = (item.P.Id, side, clock.Elapsed.TotalSeconds);
@@ -182,12 +182,12 @@ public sealed partial class Plugin {
 
     /// <summary>The very same prop in another one's hand: nothing's made anew, nothing blinks.</summary>
     private bool RpPassOn(RpItem item, nint to, int side) {
-        if(props.Scene is not { } scene || !RpTrack(to)) return false;
+        if(props.Scene is not { } scene || !propHands.RpTrack(to)) return false;
         var slot = props.FreeSlot(to);
         var (had, was) = ((nint)item.P.Owner, item.Slot);
         if(slot == 0 || !scene.PassOn(item.P.Id, to, RpHand(side))) return false;
         looseModels.LooseMoves((had, was), (to, slot));
-        RpForgetEdit(item.P.Id);
+        propHands.RpForgetEdit(item.P.Id);
         if(rpHeldOn == item.P.Id) rpHeldOn = 0;
         if(rpPlacing == item.P.Id) rpPlacing = 0;
         (item.Slot, item.Near, item.Lent, item.Auto, item.Going, item.PutBy, item.Left) = (slot, true, false, false, false, -1, 0);
@@ -208,7 +208,7 @@ public sealed partial class Plugin {
                 if(item == null || item.From == remote.Uid || item.P.Type != said.Type || !item.Shown || !RpNewer((said.Touched, said.Host), (item.Touched, item.Host)) || !RpStill(said.Key, said.Touched, said.Host)) continue;
                 if(props.Held(remote.Owner, said.Side) != null || !RpPassOn(item, remote.Owner, said.Side)) continue;
                 (item.From, item.Theirs, item.Said, item.Touched, item.Host) = (remote.Uid, said.Number, said.Doing >= 0 ? said.Said - 1 : said.Said, said.Touched, said.Host);
-                RpEditFrom(item.P.Id, said.Edit);
+                propHands.RpEditFrom(item.P.Id, said.Edit);
                 rpTheirs[(remote.Uid, said.Number)] = item;
                 if(rpTaking?.Id == item.P.Id) rpTaking = null;
             }
@@ -226,7 +226,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Whom something's done with - known to the scene from then on.</summary>
-    private nint RpWhoIs(string ident, Use use) => use is Use.HandOver or Use.LightFor or Use.Feed && ident.Length > 0 && byIdent.TryGetValue(ident, out var who) && who != 0 && RpTrack(who) ? who : 0;
+    private nint RpWhoIs(string ident, Use use) => use is Use.HandOver or Use.LightFor or Use.Feed && ident.Length > 0 && byIdent.TryGetValue(ident, out var who) && who != 0 && propHands.RpTrack(who) ? who : 0;
 
     /// <summary>(The UI, every frame.)</summary>
     private void RpSharingStep(float dt) {
@@ -252,7 +252,7 @@ public sealed partial class Plugin {
                 if(remote.RpSharesSeen != says.N && scene.TakesIt(id, remote.Owner)) remote.RpSharesSeen = says.N;
             } else if(says.What >= 0) {
                 if(remote.RpSharesSeen == says.N && remote.RpSharesAt == 0) continue;
-                if(!RpTrack(remote.Owner)) continue;
+                if(!propHands.RpTrack(remote.Owner)) continue;
                 // (held out here a moment later than there: tried till it is)
                 if(scene.TakeHold(id, remote.Owner, RpHand(says.What))) (remote.RpSharesSeen, remote.RpSharesAt) = (says.N, 0); else remote.RpSharesAt = now;
             } else if(remote.RpSharesSeen != says.N) {
@@ -332,7 +332,7 @@ public sealed partial class Plugin {
     private void RpDragStep(Vector3 camera, Vector3 way, float dt) {
         if(rpDragged is not { } drag) return;
         if(!props.Find(drag.Id, out var item) || SelfActor() is not { } me || item.P.Owner != me.Address || item.P.Side is not { } hand || RpSide(hand) != drag.Side ||
-           RpArmOf(me.Address, drag.Side) is not { } arm) { rpDragged = null; return; }
+           propHands.RpArmOf(me.Address, drag.Side) is not { } arm) { rpDragged = null; return; }
         if(drag.Goes || !ImGui.IsMouseDown(ImGuiMouseButton.Left)) {
             // (back to where it's held, softly)
             var left = drag.Move * MathF.Exp(-dt * 7);

@@ -548,8 +548,8 @@ public sealed partial class Plugin {
     /// <summary>What a body that leans on them, or sways, is told of the rest (StandingBody).</summary>
     private unsafe StandingBody MakeStandingBody() => new(remotes, leans, tipsiness, crouching, passedOut, scene, overlay, new() {
         Me = () => SelfActor()?.Address ?? 0, Pair = RemoteFor, Leashed = LeashedBy, Busy = CrowdBusy, Kissed = kissWeight.ContainsKey, Carried = who => carryPosed.Contains(who) || carryCarriers.Contains(who),
-        Phones = phoneWeight.ContainsKey, AtLips = RpAtLips, Holds = () => HandBusy(0) || HandBusy(1), Looks = () => Environment.TickCount64 - leanLooks < 500, Slides = () => leanSide,
-        Lies = (who, side) => RpArmOf(who, side) is { } arm && arm.Weight > .45f && arm.Type.StartsWith("lean", StringComparison.Ordinal),
+        Phones = phoneWeight.ContainsKey, AtLips = propHands.RpAtLips, Holds = () => HandBusy(0) || HandBusy(1), Looks = () => Environment.TickCount64 - leanLooks < 500, Slides = () => leanSide,
+        Lies = (who, side) => propHands.RpArmOf(who, side) is { } arm && arm.Weight > .45f && arm.Type.StartsWith("lean", StringComparison.Ordinal),
         Leg = LegWanted, LegsBack = () => legPoses[0] = legPoses[1] = LegPose.None, LegDragged = () => footDrag != null, TakeStance = who => kissStances.Remove(who, out var stance) ? stance : null,
         HeelsLift = HeelsLiftModel, Skin = LeanSkinOf, Posed = KissDone,
     }, () => RpClock);
@@ -603,7 +603,7 @@ public sealed partial class Plugin {
             var (way, at_, f, n, turned, over, into, dear) = all[i];
             if(dear > least) break;
             all[i].Dear = float.MaxValue;
-            var cost = RpGripCost(who, side, PlacedHands.GripOf(HandPlace.Shoulder + at_ * toTable, f, n), f, n, least - dear + .01f) + turned + 500 * over + 260 * MathF.Min(into, .10f) + (into > .10f ? 40 : 0);
+            var cost = propHands.RpGripCost(who, side, PlacedHands.GripOf(HandPlace.Shoulder + at_ * toTable, f, n), f, n, least - dear + .01f) + turned + 500 * over + 260 * MathF.Min(into, .10f) + (into > .10f ? 40 : 0);
             if(cost < least || cost == least && i < found_) (least, best, lacks, clear, found_) = (cost, way, over, into, i);
         }
         // (behind you: an arm goes there, but not to lean on anything)
@@ -645,7 +645,7 @@ public sealed partial class Plugin {
             var (along, round, w, f, n, from, over, dear) = all[i];
             if(dear > least) break;
             all[i].Dear = float.MaxValue;
-            var cost = RpGripCost(who, side, PlacedHands.GripOf(HandPlace.Shoulder + w * toTable, f, n), f, n, least - dear + .01f) + from + 500 * over;
+            var cost = propHands.RpGripCost(who, side, PlacedHands.GripOf(HandPlace.Shoulder + w * toTable, f, n), f, n, least - dear + .01f) + from + 500 * over;
             if(cost < least || cost == least && i < found_) (least, best, lacks, found_) = (cost, (along, round), over, i);
         }
         if(best is not { } found) return null;
@@ -871,7 +871,7 @@ public sealed partial class Plugin {
             return SegmentTo(camera + line * from, s.A, s.B) < s.Thick + .34f;
         }).ToArray();
         var on = new List<(Vector3 At, Vector3 Out, Vector3 Wrist, Vector3 Tips, HashSet<(int, int, int)> Known)>();
-        for(var one = 0; one < 2; one++) if(leans.TryGetValue((me.Address, one), out var lean) && !lean.Going && lean.Thick <= 0 && RpArmOf(me.Address, one) is { } its)
+        for(var one = 0; one < 2; one++) if(leans.TryGetValue((me.Address, one), out var lean) && !lean.Going && lean.Thick <= 0 && propHands.RpArmOf(me.Address, one) is { } its)
             on.Add((lean.At, lean.Out, its.WristWorld, its.WristWorld + its.FingersWorld * (.19f * its.WorldScale), lean.Known));
         return p => {
             var mine = false;
@@ -969,7 +969,7 @@ public sealed partial class Plugin {
     /// <summary>That's one of their arms that lies on something, or the hand at the end of it.</summary>
     private bool LeanArmHas(nint who, int arms, Vector3 at) {
         for(var side = 0; side < 2; side++) {
-            if((arms >> side & 1) == 0 || RpArmOf(who, side) is not { } arm || arm.Joints.Frame == 0 || !Root(who, out var rootAt, out var rootTurn, out var rootScale)) continue;
+            if((arms >> side & 1) == 0 || propHands.RpArmOf(who, side) is not { } arm || arm.Joints.Frame == 0 || !Root(who, out var rootAt, out var rootTurn, out var rootScale)) continue;
             Vector3 World(Vector3 model) => rootAt + Vector3.Transform(model * rootScale, rootTurn);
             var size = arm.WorldScale;
             if(SegmentTo(at, World(arm.Joints.Elbow), arm.WristWorld) < .075f * size || SegmentTo(at, World(arm.Joints.Shoulder), World(arm.Joints.Elbow)) < .095f * size || SegmentTo(at, arm.WristWorld, arm.WristWorld + arm.FingersWorld * (.19f * size)) < .065f * size) return true;
@@ -1023,7 +1023,7 @@ public sealed partial class Plugin {
                 for(var y = 0; y < side; y++) for(var x = 0; x < side; x++) places[y * side + x] = seen.Patch[x, y];
                 leanOnHand = -1;
                 if(sliding == null && places[side / 2 * side + side / 2] is { } seenAt && SelfActor() is { } self) for(var one = 0; one < 2; one++)
-                    if(leans.TryGetValue((self.Address, one), out var lies) && !lies.Going && RpArmOf(self.Address, one) is { } its && SegmentTo(seenAt, its.WristWorld, its.WristWorld + its.FingersWorld * (.16f * its.WorldScale)) < .05f * its.WorldScale) leanOnHand = one;
+                    if(leans.TryGetValue((self.Address, one), out var lies) && !lies.Going && propHands.RpArmOf(self.Address, one) is { } its && SegmentTo(seenAt, its.WristWorld, its.WristWorld + its.FingersWorld * (.16f * its.WorldScale)) < .05f * its.WorldScale) leanOnHand = one;
                 if(places[side / 2 * side + side / 2] is { } m) surfaceLook.Saw(camera, m);
                 // (nothing moved since that spot was found: it, not another one just like it)
                 if(sliding == null && !handDown[0] && !handDown[1] && leanSeen.Spot is { } still && LeanAlike(places, leanSeen.From, camera)) { leanSeen.Patch = seen.Patch; return still; }
@@ -1081,7 +1081,7 @@ public sealed partial class Plugin {
         }
         // (nothing pressed: that hand lit, no other one shown on top of it)
         if(leanOnHand >= 0 && !handDown[0] && !handDown[1]) { leanWish = null; return; }
-        if(under is not { } spot || Vector3.Distance(spot.At, rootAt) > 6 || LeanOnSomeone(spot.Seen) || !RpTrack(me.Address)) return;
+        if(under is not { } spot || Vector3.Distance(spot.At, rootAt) > 6 || LeanOnSomeone(spot.Seen) || !propHands.RpTrack(me.Address)) return;
         LeanLookWide(me.Address, spot.At);
         // (the same look, the same spot: how near you can go is known a moment later)
         var keep = standing.Keep(me.Address, spot.At);
@@ -1092,7 +1092,7 @@ public sealed partial class Plugin {
         var clicked = handClicked[1] && !handClicked[0] ? 1 : handClicked[0] ? 0 : leanTries >= 0 && handDown[leanTries] ? leanTries : -1;
         leanTries = clicked;
         if(clicked >= 0) {
-            if(!LeanMay(me.Address, clicked) || RpArmOf(me.Address, clicked) is not { } arm || !handClicked[clicked] && now - leanTriedAt < 60) { if(leanWish is { } shown) leanWish = shown with { At = now }; return; }
+            if(!LeanMay(me.Address, clicked) || propHands.RpArmOf(me.Address, clicked) is not { } arm || !handClicked[clicked] && now - leanTriedAt < 60) { if(leanWish is { } shown) leanWish = shown with { At = now }; return; }
             leanTriedAt = now;
             ask.For = null;
             if(!leans.TryGetValue((me.Address, clicked), out var lean) || lean.Going) lean = new LeanHand();
@@ -1129,7 +1129,7 @@ public sealed partial class Plugin {
         }
         while(ask.Next < 2) {
             var one = ask.Next++;
-            if(!LeanMay(me, one) || RpArmOf(me, one) is not { } arm || LeanPlan(me, one, arm, LeanNext(me, one, ask.For), 0) is not { } plan) continue;
+            if(!LeanMay(me, one) || propHands.RpArmOf(me, one) is not { } arm || LeanPlan(me, one, arm, LeanNext(me, one, ask.For), 0) is not { } plan) continue;
             // (the one that gets there, the easier; the one it was, unless the other's a good deal better)
             plan.Cost += (leanWish is { } last && last.Side == one ? -8 : 0) + (plan.Short > LeanSlack ? 200 : 0) + (HandBusy(one) ? 60 : 0);   // (one that's on somebody: only if the other can't)
             if(ask.Best == null || plan.Cost < ask.Best.Cost) (ask.Best, ask.Side) = (plan, one);
@@ -1238,7 +1238,7 @@ public sealed partial class Plugin {
     private unsafe void LeanGhostPose(LeanWish wish, long now) {
         if(SelfActor() is not { } me || Pose(me.Address, out _) is var source && (source == null || source->ModelInSync == 0) || !Root(me.Address, out var rootAt, out var rootTurn, out var rootScale) ||
            Skin(me.Address) is not { } cloud || cloud.GhostHand[wish.Side].Length == 0) return;
-        var arm = RpArmOf(me.Address, wish.Side);
+        var arm = propHands.RpArmOf(me.Address, wish.Side);
         if(arm == null && wish.Plan.Thick > 0) return;
         var count = source->ModelPose.Length;
         if(count is <= 0 or > 4096) return;
@@ -1256,7 +1256,7 @@ public sealed partial class Plugin {
             using var lent = Spare.Set(out HashSet<int> touched);
             var toModel = Quaternion.Inverse(rootTurn);
             if(!LeanGhostPut(body, copy, side, upper, hand, Vector3.Transform(plan.Wrist - rootAt, toModel) / rootScale, Vector3.Transform(plan.HandWay, toModel), Vector3.Transform(plan.PalmWay, toModel), touched)) return;
-            if(RpFormOf(body, copy, side) is { } form) {
+            if(propHands.RpFormOf(body, copy, side) is { } form) {
                 var shape = plan.Shape;
                 if(plan.Thick > 0 && arm is { } held) shape = grips.For(LeanRoundHow(plan.Thick), held.Form ?? form, held.HandLength * held.WorldScale, 1, 0).Shape ?? shape;
                 else LeanShape(shape, form, plan.Bends);
@@ -1316,7 +1316,7 @@ public sealed partial class Plugin {
             // (by its handle: let go of, it stays there)
             else if(leanGlide == leanSide && !ImGui.IsMouseDown(ImGuiMouseButton.Left)) leanSide = leanGlide = -1;
             else if(leanGlide != leanSide && !handDown[leanSide]) { if(!handLock) held.Going = true; leanSide = -1; }
-            else if(RpArmOf(me, leanSide) is { } arm && Root(me, out var rootAt, out _, out _)) {
+            else if(propHands.RpArmOf(me, leanSide) is { } arm && Root(me, out var rootAt, out _, out _)) {
                 // (the crouch key held, the wheel's how far you're bent)
                 var wheel = phoneMouse.CrouchHasWheel ? 0 : ImGui.GetIO().MouseWheel;
                 held.Turn = Math.Clamp(held.Turn - wheel * 12 * MathF.PI / 180 * (leanSide == 0 ? 1 : -1), -2, 2);
@@ -1342,7 +1342,7 @@ public sealed partial class Plugin {
         var dt = Math.Clamp(lastDt, 0, .1f);
         foreach(var (key, lean) in leans.ToArray()) {
             if(!ObjectAlive(key.Who)) { leans.Remove(key); continue; }
-            var known = RpArmOf(key.Who, key.Side);
+            var known = propHands.RpArmOf(key.Who, key.Side);
             if(!lean.Going && known is { } arm && LeanArm(key.Who, key.Side, arm) is { } b) {
                 // (walked off from it, turned away)
                 if(lean.Wrist == Vector3.Zero) lean.Wrist = LeanWristOf(key.Who, lean, arm, b);

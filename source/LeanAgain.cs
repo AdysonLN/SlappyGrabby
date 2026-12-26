@@ -52,7 +52,7 @@ public sealed partial class Plugin {
             }
             (was.On.Going, was.On.GoneFor, was.On.FarFor) = (false, 0, 0);
             was.On.ForgetLift();
-            if(RpArmWeight(me, side) is null or <= 0) was.On.Shown = false;   // (from beside it, onto it)
+            if(propHands.RpArmWeight(me, side) is null or <= 0) was.On.Shown = false;   // (from beside it, onto it)
             leans[(me, side)] = was.On;
         }
     }

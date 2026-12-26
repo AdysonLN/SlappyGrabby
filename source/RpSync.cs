@@ -35,7 +35,7 @@ public sealed partial class Plugin {
             var p = item.P;
             var text = new StringBuilder(220);
             var doing = scene.Doing(p.Id);
-            var edit = RpEditOf(item);
+            var edit = propHands.RpEditOf(item);
             var side = p.Side is { } hand ? RpSide(hand) : p.Mouth ? 2 : p.Worn > 0 ? 2 + p.Worn : -1;   // (3 to 5: a towel over a shoulder, round the neck)
             // (the spot it's on, and which way round)
             var puts = side >= 0 && doing is { Action: Use.PutDown };   // (on its way down: where to)
@@ -128,7 +128,7 @@ public sealed partial class Plugin {
         foreach(var remote in remotes.Values) for(var i = 0; i < remote.RpProps.Count; i++) rpSaidOf.TryAdd((remote.Uid, remote.RpProps[i].Number), i);
         using var lentAll = Spare.List(props.All, out var all);
         foreach(var item in all)
-            if(item.From.Length > 0) if(!remotes.TryGetValue(item.From, out var from) || from.Owner != item.P.Owner || !rpSaidOf.TryGetValue((item.From, item.Theirs), out var on) || from.RpProps[on] is var s && !(s.Type == item.P.Type && RpStill(s.Key, s.Touched, s.Host))) { RpForgetEdit(item.P.Id); props.LetGo(item.P.Id); }
+            if(item.From.Length > 0) if(!remotes.TryGetValue(item.From, out var from) || from.Owner != item.P.Owner || !rpSaidOf.TryGetValue((item.From, item.Theirs), out var on) || from.RpProps[on] is var s && !(s.Type == item.P.Type && RpStill(s.Key, s.Touched, s.Host))) { propHands.RpForgetEdit(item.P.Id); props.LetGo(item.P.Id); }
         rpTheirs.Clear();
         foreach(var one in props.All) if(one.From.Length > 0 && !one.Going) rpTheirs[(one.From, one.Theirs)] = one;
         foreach(var remote in remotes.Values) {
@@ -153,7 +153,7 @@ public sealed partial class Plugin {
                 p.GoesBack = tells.Back && p.AsGripped != null;
                 scene.Make(p.Id, tells.Made > 0, tells.Made > 1);
                 if(p.Rig.Kind == "pack") p.Brought = said.Lit;
-                RpEditFrom(p.Id, said.Edit);
+                propHands.RpEditFrom(p.Id, said.Edit);
                 item.Life = said.Life;
                 if(p.Lips != said.Lips) scene.SetLips(p.Owner, p.Id, said.Lips);
                 if(p.IceOn != said.Ice) scene.SetIce(p.Owner, p.Id, said.Ice);
