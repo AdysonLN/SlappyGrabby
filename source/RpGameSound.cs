@@ -20,9 +20,11 @@ internal sealed unsafe class RpGameSound(RpGameSound.Finds finds, RpGameSound.Re
     // Finding the equalizer doesn't prove the slots and the sound block are still the same.
     // Add a version only after looking at both in the game.
     private static readonly string[] KnownOn = [];
-    internal static bool Known(Func<string> version) {
-        try { return Array.IndexOf(KnownOn, version()) >= 0; }
-        catch(Exception) { return false; }
+    internal static RpGameSound? ForGame(Func<string> version, Func<ProcessModule> program, Finds mixes, Read carefully) {
+        try { if(Array.IndexOf(KnownOn, version()) < 0) return null; }
+        catch(Exception) { return null; }
+        var image = program();
+        return new(mixes, carefully, image.BaseAddress, image.ModuleMemorySize);
     }
 
     private const int Functions = 16, SkipsSlot = 2, RunSlot = 5, Seats = 2;   // (ICoreEffect: 2 IsBypassed, 5 Process)
@@ -34,7 +36,6 @@ internal sealed unsafe class RpGameSound(RpGameSound.Finds finds, RpGameSound.Re
         internal RpHearing? One, Two;            // (eight channels each, the sound that's all round has sixteen)
     }
     private readonly Seat[] seats = { new(), new() };
-    private readonly Lock gate = new();   // (unloading waits for a UI step already in here; the sound thread never takes it)
     private long looked, wantedAt, missedAt;
 
     /// <summary>Can the game still be using our table?</summary>
@@ -46,7 +47,6 @@ internal sealed unsafe class RpGameSound(RpGameSound.Finds finds, RpGameSound.Re
 
     /// <summary>Every frame (the UI): what's wanted. Takes its place when there's something, gives it back when that's gone.</summary>
     internal void Step(bool on, float drunk, float high, float out_, bool calm, double clock, double now) {
-        using var held = gate.EnterScope();
         if(GameHooks.Closed) return;
         foreach(var s in seats) { s.One?.Want(on, drunk, high, out_, calm, clock, now); s.Two?.Want(on, drunk, high, out_, calm, clock, now); }
         if(on) {
@@ -136,14 +136,12 @@ internal sealed unsafe class RpGameSound(RpGameSound.Finds finds, RpGameSound.Re
 
     /// <summary>Gives it back: as the game left it.</summary>
     internal void Leave() {
-        using var held = gate.EnterScope();
         looked = 0;
         for(var k = 0; k < Seats; k++) GiveBack(k);
     }
 
     /// <summary>(Unloading) given back, and nobody's still in it. No: then what it needs has to be left lying.</summary>
     internal bool Dispose() {
-        using var held = gate.EnterScope();
         Leave();
         if(There) return false;
         // (the sound's thread may be on its way in with the old address in hand: long past that)

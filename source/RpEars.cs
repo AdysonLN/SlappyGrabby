@@ -1,4 +1,5 @@
 using System;
+using System.Threading;
 using System.Threading.Tasks;
 using FFXIVClientStructs.SQEX.Sd.Driver;
 using FFXIVClientStructs.SQEX.Sd.Driver.Core;
@@ -8,12 +9,16 @@ namespace GrabbySlappy;
 
 // Your own ears after a few drinks, or a joint: how it all sounds (RpHearing.cs). As the drunk screen: only yours, off by itself where that
 // is, nothing's sent to anyone.
-/// <summary>The ears themselves: SlappyEars.dll loaded once there's something to hear, and what the plugin's own sounds go through (Behind). The game's
-/// sound is left alone for now: RpGameSound.cs and GameMixes are here, and nobody calls them yet.</summary>
+/// <summary>SlappyEars.dll is loaded once there's something to hear. The plugin's own sounds go through Behind,
+/// the game's through its equalizers on versions we've checked.</summary>
 /// <param name="library">Where SlappyEars.dll is.</param>
 internal sealed class Ears(Func<string> library) : IDisposable {
+    private readonly Lock lifetime = new();                                   // (the UI and unloading, never a sound thread)
     private readonly object gate = new();                                     // (the plugin's own sounds have a thread too)
     private RpHearing? own;
+    private RpGameSound? game;
+    private readonly Retry gameRest = new();
+    private bool uncheckedVersion, said;
     private float drunk, high;
     private double told;
     private Task? loading;
@@ -28,12 +33,13 @@ internal sealed class Ears(Func<string> library) : IDisposable {
         // (passed out: with how dark it gets)
         var faint = MathF.Max(passedOut.Screen.Dark, passedOut.Screen.Shut) * Math.Clamp(config.RpScreenOut, 0, 1) * much;
         var now = clock.Elapsed.TotalSeconds;
-        Step(dt, off, MathF.Min(tipsiness.Drunk, 1) * much, tipsiness.High * much, faint, config.RpScreenCalm, now - tipsyScreen.From, now);      // (the second: the picture's)
+        Step(dt, off, MathF.Min(tipsiness.Drunk, 1) * much, tipsiness.High * much, faint, config.RpScreenCalm, config.RpEarsAll, now - tipsyScreen.From, now);      // (the second: the picture's)
     }
 
     /// <summary>Every frame (the UI): how much there is to hear, 0 to 1 each, by the setting already.</summary>
-    private void Step(float dt, bool off, float toDrunk, float toHigh, float faint, bool calm, double time, double now) {
-        if(over) return;
+    private void Step(float dt, bool off, float toDrunk, float toHigh, float faint, bool calm, bool all, double time, double now) {
+        using var held = lifetime.EnterScope();
+        if(over || GameHooks.Closed) return;
         var k = 1 - MathF.Exp(-MathF.Min(dt, .1f) / (off ? .25f : 1.4f));
         drunk = Go(drunk, toDrunk);
         high = Go(high, toHigh);
@@ -48,20 +54,52 @@ internal sealed class Ears(Func<string> library) : IDisposable {
         }
         if(!RpHearing.Loaded) return;
         (own ??= new RpHearing(SoundRate)).Want(on, drunk, high, faint, calm, time, told = now);
+        GameStep(on && all, faint, calm, time, now);
         float Go(float x, float to) { x += (to - x) * k; return to <= 0 && x < .004f ? 0 : x; }
     }
 
-    /// <summary>(Turned off, logged out, unloading) nothing's done to any sound any more: it fades out by itself, in a third of a second.</summary>
+    private unsafe void GameStep(bool on, float faint, bool calm, double time, double now) {
+        if(uncheckedVersion || gameRest.Rests(now)) return;
+        try {
+            if(game == null) {
+                if(!on) return;
+                game = RpGameSound.ForGame(() => Data.GameData.Repositories["ffxiv"].Version, () => Scanner.Module, GameMixes, ReadCarefully);
+                if(game == null) {
+                    uncheckedVersion = true;
+                    Log.Warning("[sound] the game's sound is left alone until its equalizer has been checked on this game version");
+                    return;
+                }
+            }
+            // (also when switched off: let it fade before giving the equalizers back)
+            game.Step(on, drunk, high, faint, calm, time, now);
+            if(!said && (game.Why ?? (game.Missed ? "its last mix isn't where it's looked for" : null)) is { } why) {
+                said = true;
+                Log.Warning($"[sound] the game's own sound is left as it is: {new OurText(why)}");
+            }
+        } catch(Exception ex) {
+            gameRest.Failed(now);
+            game?.Leave();
+            Log.Warning(ex, "[sound] the game's own sound is left alone for a while");
+        }
+    }
+
+    /// <summary>(Turned off, logged out, unloading) the game's sound given back at once: there may be no next frame.</summary>
     internal void GiveBack() {
+        using var held = lifetime.EnterScope();
+        if(over) return;
+        game?.Leave();
         drunk = high = 0;
         own?.Want(false, 0, 0, 0, true, 0, told);
     }
 
     /// <summary>(Unloading, after the plugin's own sounds have stopped)</summary>
     public void Dispose() {
+        using var held = lifetime.EnterScope();
+        if(over) return;
         over = true;
         lock(gate) { own?.Free(); own = null; }
-        RpHearing.Unload();
+        if(game?.Dispose() != false) RpHearing.Unload();
+        else Log.Warning("[sound] SlappyEars.dll left loaded: the game's sound thread may still need it");
     }
 
     /// <summary>The last thing the plugin's own sounds go through (SoundEngine.Last).</summary>
@@ -77,12 +115,9 @@ internal sealed class Ears(Func<string> library) : IDisposable {
         }
     }
 
-    private static bool? gameKnown;
-
     /// <summary>The game's last mixes: the one your headphones get, and the one that's all round (added to it). In each the equalizer, second in the row.
     /// Read the careful way: the game makes them anew when the device changes, and it doesn't ask us.</summary>
-    internal static unsafe int GameMixes(Span<RpGameSound.Mix> into) {
-        if(!(gameKnown ??= RpGameSound.Known(() => Data.GameData.Repositories["ffxiv"].Version))) return 0;
+    private static unsafe int GameMixes(Span<RpGameSound.Mix> into) {
         var all = CoreMasterVoice.Instances();
         var known = (nint)Equalizer4Band.StaticVirtualTablePointer;
         var n = 0;

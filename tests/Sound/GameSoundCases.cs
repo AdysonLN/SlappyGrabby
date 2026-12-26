@@ -23,9 +23,6 @@ internal sealed class RpHearing {
 
 internal static unsafe class GameSoundCases {
     internal static void Run() {
-        Check("another game version, or no version: no search for mixes",
-            !RpGameSound.Known(() => "unseen") && !RpGameSound.Known(() => throw new InvalidOperationException()));
-
         // The module is just the table and the word before it. Two equalizers use it.
         nint* words = stackalloc nint[17];
         for(var i = 0; i < 17; i++) words[i] = i + 20;
@@ -47,6 +44,10 @@ internal static unsafe class GameSoundCases {
         }
         RpGameSound Copy() => new(Finds, Read, table - 8, 17 * 8);
         static void Take(RpGameSound game) => game.Step(true, 1, 0, 0, false, 1, 1);
+
+        RpGameSound? ForGame(Func<string> version) => RpGameSound.ForGame(version, () => throw new Exception("asked for the game's module"), Finds, Read);
+        Check("another game version, or no version: leave the game alone",
+            ForGame(() => "unseen") == null && ForGame(() => throw new InvalidOperationException()) == null);
 
         var game = Copy();
         Take(game);
