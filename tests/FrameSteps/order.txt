@@ -106,7 +106,7 @@ Bones | weapons follow | WeaponsFollow
 Bones | head watch | () => HeadWatchEnd(frozenStartsNow, frozenAfterOthersNow)
 Bones | finger watch | WatchFingers
 Bones | loose models unposed | looseModels.LooseUnposed
-Bones | first person head | ApplyPovHead
+Bones | first person head | povHead.Apply
 Bones | fluid spots | FluidRecordPre
 Bones | shafts as left | ShaftsLeft
 Bones | soft spacing off | SoftSpacingTakeOff

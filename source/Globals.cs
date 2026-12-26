@@ -17,6 +17,7 @@ global using static GrabbySlappy.BoneShape;
 global using static GrabbySlappy.FingerShape;
 global using static GrabbySlappy.BodyKind;
 global using static GrabbySlappy.GameCamera;
+global using static GrabbySlappy.HiddenHead;
 global using static GrabbySlappy.Unseen;
 global using static GrabbySlappy.FrameTime;
 global using static GrabbySlappy.DpsReset;

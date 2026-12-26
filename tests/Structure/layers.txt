@@ -567,7 +567,6 @@
   PhoneToolbar.cs
   PhoneTurn.cs
   PoseRecord.cs
-  PovHead.cs
   PropBubble.cs
   React.cs
   ReceiverClimax.cs

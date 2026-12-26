@@ -130,6 +130,7 @@ internal static unsafe partial class Program {
         Check("the plugin unloaded: put back at once", Same(Bones(body), bodyWas) && Same(Bones(face), faceWas), At(Bones(body)[3]));
         if(!its) return;
         Frame();
+        other->ControlMode = Behind;
         manager->ActiveCameraIndex = 3;
         Frame();
         Check("another camera in front, that isn't in your head: not hidden for it", Same(Bones(body), bodyWas) && Same(Bones(face), faceWas), At(Bones(face)[1]));

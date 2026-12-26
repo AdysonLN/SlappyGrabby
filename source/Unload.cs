@@ -55,7 +55,7 @@ public sealed partial class Plugin {
         // ---- your own look and speed, what's asked and said
         new("permissions window", () => pairPermissions.IsOpen = false, LoggedOut),
         new("pair voices", soundPlayer.Clear, LoggedOut),
-        new("first person head", PovHeadBack, Unloaded),   // (your head, shrunk in first person: as it was)
+        new("first person head", povHead.Back, Unloaded),   // (your head, shrunk in first person: as it was)
         new("character effects", () => ResetCharacterEffects(true), Unloaded, LoggedOut),   // (turned off: a step of its own, with what's to be kept kept - Frame.cs)
         new("DPS speed", () => dpsSpeeds.Restore(mainConfig), Unloaded, LoggedOut),                               // (turned off: the same)
         new("consent notifications", () => CloseConsentToasts(true), Unloaded, LoggedOut),

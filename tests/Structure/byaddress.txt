@@ -79,7 +79,7 @@ by pose: what was last written there, with the skeleton it was (source/Skeletons
 
 by pose, only this frame's or what was written in the last:
   PosedBones.writtenNow
-  Plugin.povWritten
+  HiddenHead.povWritten
 
 by what hangs on a leash, or its skeleton: only good in the frame it says:
   Skeletons.hungMovedFrame

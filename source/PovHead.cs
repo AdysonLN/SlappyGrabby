@@ -1,7 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Numerics;
 using FFXIVClientStructs.Havok.Animation.Rig;
-using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 using Skeleton = FFXIVClientStructs.FFXIV.Client.Graphics.Render.Skeleton;
 
 namespace GrabbySlappy;
@@ -9,70 +9,58 @@ namespace GrabbySlappy;
 // POV (General tab): in first person your own head - hair, face, hat and all - shrunk and moved down into the neck, on
 // your screen only, so a first-person body view (POV+ and the like) sees the body and not the inside of the head. Nothing
 // sent.
-public sealed partial class Plugin {
-    private bool povHeadShrunk;   // (shrinking now - for the log: said when it starts and stops)
-
-    internal static readonly System.Collections.Generic.Dictionary<(nint Pose, int Bone), (hkQsTransformf Base, hkQsTransformf Result)> povWritten = new();
-    private nint povWrittenOn;   // (whose: in GPose "you" is another one, your copy there)
+/// <param name="settings">Your own.</param>
+/// <param name="self">You, as drawn: in GPose your copy there. 0: nobody.</param>
+internal sealed unsafe class PovHead(Settings settings, Func<nint> self) {
+    private bool shrunk;   // (shrinking now - for the log: said when it starts and stops)
+    private nint on;       // (whose: in GPose "you" is another one, your copy there)
 
     /// <summary>(The bone update, last) the head and all on it shrunk to nothing - round where it sits on the neck - in
     /// every skeleton of yours that has it: the body's (ears), the face's and the hair's (each drawn from its own).
     /// A skeleton the game doesn't pose again each frame (the face's): shrunk from what it was, not again on top - and
     /// put back as it was once it's not wanted.</summary>
-    private unsafe void ApplyPovHead() {
-        var me = SelfActor()?.Address ?? 0;
-        if(povWritten.Count > 0 && me != povWrittenOn) PovHeadBack();
+    internal void Apply() {
+        var me = self();
+        if(HiddenHead.Any && me != on) Back();
         var inHead = false;
         Skeleton* skeleton = null;
         hkaPose* body = null;
-        var head = -1;
-        if(mainConfig.PovHead && mainConfig.Enabled && SelfActor() is { } self && (body = Pose(self.Address, out skeleton)) != null) {
-            head = BoneIndex(BodyFor(self.Address), body, "j_kao");
+        if(settings.PovHead && settings.Enabled && me != 0 && (body = Pose(me, out skeleton)) != null) {
+            var head = BoneIndex(BodyFor(me), body, "j_kao");
             if(head >= 0 && head < body->ModelPose.Length) inHead = GameCamera.FirstPerson();   // (the game's own only - a camera zoomed in close isn't it)
         }
-        SayPovHead(inHead);
-        if(!inHead || skeleton == null) { PovHeadBack(); return; }
-        povWrittenOn = me;
-        var done = new System.Collections.Generic.HashSet<(nint, int)>();
+        Said(inHead);
+        if(!inHead || skeleton == null) { Back(); return; }
+        on = me;
+        var done = new HashSet<(nint, int)>();
         for(var p = 0; p < skeleton->PartialSkeletonCount; p++) {
             var pose = skeleton->PartialSkeletons[p].GetHavokPose(0);
             if(pose == null || pose->Skeleton == null) continue;
-            var tree = PovHeadTree(pose);
+            var tree = Tree(pose);
             if(tree.Length == 0) continue;
-            var key = (nint)pose;
-            var by = Math.Clamp(mainConfig.PovHeadSize, 1f, 100f) / 100f;
+            var by = Math.Clamp(settings.PovHeadSize, 1f, 100f) / 100f;
             var rootNow = BoneAt(pose, tree[0], hkaPose.PropagateOrNot.DontPropagate);
             if(rootNow == null) continue;
-            var pivot = ToVector((povWritten.TryGetValue((key, tree[0]), out var rootWas) && Same(*rootNow, rootWas.Result) ? rootWas.Base : *rootNow).Translation);
-            var sunk = pivot - new Vector3(0, Math.Clamp(mainConfig.PovHeadSink, -50f, 100f) / 100f, 0);   // (where the shrunk head goes: down into the neck)
+            var pivot = ToVector(HiddenHead.Before(pose, tree[0], *rootNow).Translation);
+            var sunk = pivot - new Vector3(0, Math.Clamp(settings.PovHeadSink, -50f, 100f) / 100f, 0);   // (where the shrunk head goes: down into the neck)
             foreach(var index in tree) {
                 var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
                 if(bone == null) continue;
-                var current = *bone;
-                var start = povWritten.TryGetValue((key, index), out var last) && Same(current, last.Result) ? last.Base : current;
-                var shrunk = start;
+                var start = HiddenHead.Before(pose, index, *bone);
+                var small = start;
                 var at = sunk + (ToVector(start.Translation) - pivot) * by;
-                shrunk.Translation.X = at.X; shrunk.Translation.Y = at.Y; shrunk.Translation.Z = at.Z;
-                shrunk.Scale.X *= by; shrunk.Scale.Y *= by; shrunk.Scale.Z *= by;
-                *bone = shrunk;
-                povWritten[(key, index)] = (start, shrunk);
-                done.Add((key, index));
+                small.Translation.X = at.X; small.Translation.Y = at.Y; small.Translation.Z = at.Z;
+                small.Scale.X *= by; small.Scale.Y *= by; small.Scale.Z *= by;
+                *bone = small;
+                HiddenHead.Note(pose, index, start, small);
+                done.Add(((nint)pose, index));
             }
         }
-        // (a skeleton gone or swapped: forgotten)
-        if(povWritten.Count > done.Count) foreach(var gone in new System.Collections.Generic.List<(nint, int)>(povWritten.Keys)) if(!done.Contains(gone)) povWritten.Remove(gone);
+        HiddenHead.Only(done);   // (a skeleton gone or swapped: forgotten)
     }
 
-    /// <summary>(The bone update) this bone's one of your hidden head's: shrunk at the end of the last frame - or of this one, from
-    /// ApplyPovHead on. What's been measured on it as drawn has that in it.</summary>
-    internal static unsafe bool PovHidden(hkaPose* pose, int index) => OnBoneThread && povWritten.ContainsKey(((nint)pose, index));
-
-    /// <summary>(The bone update) a bone as read, but still shrunk from the last frame (the face's, not posed again since): as it was before.</summary>
-    internal static unsafe hkQsTransformf PovUnhidden(hkaPose* pose, int index, in hkQsTransformf now) =>
-        OnBoneThread && povWritten.TryGetValue(((nint)pose, index), out var last) && Same(now, last.Result) ? last.Base : now;
-
     /// <summary>The head bone and all under it, in this skeleton (none: it hasn't the head).</summary>
-    private unsafe int[] PovHeadTree(hkaPose* pose) {
+    private static int[] Tree(hkaPose* pose) {
         var rig = Skeletons.Of(pose);
         if(rig.HeadTree is { } known) return known;
         var bones = pose->Skeleton->Bones;
@@ -82,7 +70,7 @@ public sealed partial class Plugin {
         for(var i = 0; i < bones.Length && head < 0; i++) if(bones[i].Name.String == "j_kao") head = i;
         if(head >= 0) {
             var inside = new bool[bones.Length];
-            var list = new System.Collections.Generic.List<int> { head };
+            var list = new List<int> { head };
             inside[head] = true;
             for(var i = head + 1; i < bones.Length && i < parents.Length; i++) { int parent = parents[i]; if(parent >= 0 && inside[parent]) { inside[i] = true; list.Add(i); } }
             tree = list.ToArray();
@@ -91,26 +79,25 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Not wanted now: what's still as we left it put back as it was (the face's skeleton keeps it otherwise).</summary>
-    private unsafe void PovHeadBack() {
-        if(povWritten.Count == 0) return;
-        if(ObjectAlive(povWrittenOn) && Pose(povWrittenOn, out var skeleton) != null && skeleton != null)
+    internal void Back() {
+        if(!HiddenHead.Any) return;
+        if(Presence.Has(on) && Pose(on, out var skeleton) != null && skeleton != null)
             for(var p = 0; p < skeleton->PartialSkeletonCount; p++) {
                 var pose = skeleton->PartialSkeletons[p].GetHavokPose(0);
                 if(pose == null || pose->Skeleton == null) continue;
-                var key = (nint)pose;
-                foreach(var index in PovHeadTree(pose)) {
-                    if(!povWritten.TryGetValue((key, index), out var last)) continue;
+                foreach(var index in Tree(pose)) {
+                    if(!HiddenHead.Has(pose, index)) continue;
                     var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
-                    if(bone != null && Same(*bone, last.Result)) *bone = last.Base;
+                    if(bone != null) *bone = HiddenHead.Before(pose, index, *bone);
                 }
             }
-        povWritten.Clear();
+        HiddenHead.Forget();
     }
 
-    private void SayPovHead(bool shrunk) {
-        if(shrunk == povHeadShrunk) return;
-        povHeadShrunk = shrunk;
-        if(shrunk) Log.Trace("povhead", "head shrunk (the game's first person)");
+    private void Said(bool now) {
+        if(now == shrunk) return;
+        shrunk = now;
+        if(now) Log.Trace("povhead", "head shrunk (the game's first person)");
         else Log.Trace("povhead", "head back");
     }
 }
