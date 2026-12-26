@@ -171,6 +171,7 @@ public sealed partial class Plugin {
         Add("Hands", p.Hands, config.AutoDenyHands && !config.DefHandsOk);
         Add("Leash", p.Leash, config.AutoDenyLeash && !config.DefLeashOk);
         Add("Carry", p.Carry, config.AutoDenyCarry && !config.DefCarryOk);
+        Add(p.Dps && !p.Lewd ? "18+ carry and leashes (via DPS)" : "18+ carry and leashes", p.Lewd || p.Dps, config.AutoDenyDps && !config.DefDpsOk);
         Add("Kiss", p.Kiss, config.AutoDenyKiss && !config.DefKissOk);
         Add("Undress", p.Undress, config.AutoDenyUndress && !config.DefUndressOk);
         Add("DPS", p.Dps, config.AutoDenyDps && !config.DefDpsOk);

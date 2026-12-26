@@ -224,7 +224,7 @@ public sealed partial class Plugin {
             Option("Leash", ref draft.Leash);
             Option("Carry", ref draft.Carry);
             PermissionCheck("Always allow 18+ carry and leashes", FontAwesomeIcon.Link, ref draft.Lewd);
-            if(ImGui.IsItemHovered()) PluginTip.Text("Allows upside-down carrying and crotch, nipple, plug and ring leashes without a second question.\nThey still need your permission for Carry or Leash. Allowing DPS also covers these 18+ options.");
+            ConsentTip("18+");
             Option("Kiss", ref draft.Kiss);
             Option("Undress", ref draft.Undress);
             Option("DPS", ref draft.Dps);
