@@ -155,13 +155,30 @@ internal sealed partial class Leading(Settings config, Holds holds, HoldPoses ho
     /// <summary>Every frame (UI thread): the ones you lead by the hand. They're held by the hand, not glued to you: they
     /// keep about the distance they were at (pulled along when you go further, not swung round when you turn), face the
     /// way you do, and walk forward / back / sideways by how they actually move.</summary>
-    internal unsafe void UpdateLead(float dt) {
+    internal void UpdateLead(float dt) {
         var self = Objects.LocalPlayer;
         dt = Math.Clamp(dt, 0.001f, 0.1f);
         var between = BetweenAreas;
         if(between) hadSelfAt = false;   // (no step across the teleport)
         companions.UpdateClones(dt, between);
         if(self == null || !config.LeadByHand || Client.IsGPosing) { foreach(var l in led.Values) l.Releasing = true; if(tailLedNow.Count > 0) tailLedNow = new(); StepLed(dt); return; }
+        var lead = UpdateSelfMovement(self, dt);
+        var present = ReleaseGone(self);
+        LetGoOnMounts(self.Address);
+        var (holding, following) = HeldAndFollowing(self);
+        var tailLed = new HashSet<nint>();
+        foreach(var who in holding) LeadOne(self, who, lead, tailLed);
+        tailLedNow = tailLed;
+        KeepLeashedApart(self, holding, dt);
+        ReleaseUnheld(holding, following);
+        BreakIfStuck(dt);
+        RetakeHands();
+        companions.ClearCopyTries(holding, following);
+        UpdateHeldIdle(holding, present);
+        StepLed(dt);
+    }
+
+    private unsafe LeadStep UpdateSelfMovement(IPlayerCharacter self, float dt) {
         var at = self.Position;
         var selfMoved = hadSelfAt ? Horizontal(at - lastSelfAt) : Vector3.Zero;
         selfStep = selfMoved.Length() < 0.6f ? selfMoved : Vector3.Zero;
@@ -183,19 +200,7 @@ internal sealed partial class Leading(Settings config, Holds holds, HoldPoses ho
         selfVelocity = Vector3.Lerp(selfVelocity, selfMoved / dt, 1 - MathF.Exp(-dt * 10));
         // running when you are: moving with walking off (the game's own walk toggle - not guessed from speed)
         selfRunning = moving && control != null && !control->IsWalking;
-        var present = ReleaseGone(self);
-        LetGoOnMounts(self.Address);
-        var (holding, following) = HeldAndFollowing(self);
-        var tailLed = new HashSet<nint>();
-        foreach(var who in holding) LeadOne(self, who, new(at, selfMoved, selfVelocity, moving, dt), tailLed);
-        tailLedNow = tailLed;
-        KeepLeashedApart(self, holding, dt);
-        ReleaseUnheld(holding, following);
-        BreakIfStuck(dt);
-        RetakeHands();
-        companions.ClearCopyTries(holding, following);
-        UpdateHeldIdle(holding, present);
-        StepLed(dt);
+        return new(at, selfMoved, selfVelocity, moving, dt);
     }
 
     private HashSet<nint> ReleaseGone(IPlayerCharacter self) {
