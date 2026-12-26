@@ -28,7 +28,7 @@ public sealed partial class Plugin {
         ipcGates.AddList("Dps.Pose.Pairs", IpcDpsPosePairs);
         ipcGates.Add<int, int, int, bool>("Dps.Pose.Add", IpcDpsPoseAdd, false);
         ipcGates.Add<int, int, int, bool>("Dps.Pose.Remove", IpcDpsPoseRemove, false);
-        ipcGates.AddAction("Dps.Pose.Clear", () => { dpsPose.Clear(); DpsPoseByIpcPrune(); });
+        ipcGates.AddAction("Dps.Pose.Clear", () => { posedDps.Clear(); DpsPoseByIpcPrune(); });
         RegisterGposeIpc();
         animationSync.RegisterAnimIpc(ipcGates);
         RegisterLiveIpc();
@@ -42,7 +42,7 @@ public sealed partial class Plugin {
 
     /// <summary>(Every frame, and as pairs go) the IPC marks of pairs no longer posed: dropped.</summary>
     private void DpsPoseByIpcPrune() {
-        if(dpsPoseByIpc.Count > 0) dpsPoseByIpc.RemoveWhere(k => !dpsPose.Any(p => p.Giver == k.Giver && p.Receiver == k.Receiver));
+        if(dpsPoseByIpc.Count > 0) dpsPoseByIpc.RemoveWhere(k => !posedDps.All.Any(p => p.Giver == k.Giver && p.Receiver == k.Receiver));
     }
 
     /// <summary>The character at that object table index - 0 if there's none.</summary>
@@ -50,11 +50,11 @@ public sealed partial class Plugin {
 
     private List<(int Giver, int Receiver, int Spot)> IpcDpsPosePairs() {
         var list = new List<(int Giver, int Receiver, int Spot)>();
-        if(dpsPose.Count == 0) return list;
+        if(posedDps.All.Count == 0) return list;
         var index = new Dictionary<nint, int>();
         foreach(var obj in Objects) index.TryAdd(obj.Address, obj.ObjectIndex);
         // (one whose character's no longer in the object table: left out)
-        foreach(var (giver, receiver, spot) in dpsPose)
+        foreach(var (giver, receiver, spot) in posedDps.All)
             if(index.TryGetValue(giver, out var g) && index.TryGetValue(receiver, out var r)) list.Add((g, r, spot));
         return list;
     }
@@ -68,10 +68,10 @@ public sealed partial class Plugin {
         var actors = DpsPoseActors();
         if(!actors.Any(a => a.Address == giver) || !actors.Any(a => a.Address == receiver)) return false;
         var was = dpsPoseByIpc.Contains((giver, receiver));
-        DpsPoseAdd(giver, receiver, spot);
-        var added = dpsPose.Contains((giver, receiver, spot));   // (16 already: not added)
+        posedDps.Add(giver, receiver, spot);
+        var added = posedDps.Contains((giver, receiver, spot));   // (16 already: not added)
         // (marked again - also when it wasn't added but the pair's other hand, put there through IPC too, still is)
-        if(added || (was && dpsPose.Any(p => p.Giver == giver && p.Receiver == receiver))) dpsPoseByIpc.Add((giver, receiver));
+        if(added || (was && posedDps.All.Any(p => p.Giver == giver && p.Receiver == receiver))) dpsPoseByIpc.Add((giver, receiver));
         return added;
     }
 
@@ -79,7 +79,7 @@ public sealed partial class Plugin {
         var giver = IpcActorAt(giverIndex);
         var receiver = IpcActorAt(receiverIndex);
         if(giver == 0 || receiver == 0) return false;
-        var removed = dpsPose.Remove((giver, receiver, spot));
+        var removed = posedDps.Remove((giver, receiver, spot));
         DpsPoseByIpcPrune();
         return removed;
     }

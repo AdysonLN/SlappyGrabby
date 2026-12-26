@@ -168,7 +168,7 @@ UiOn | kept cum | keptOwners.UpdateKeptOwners
 UiOn | timeline partner | UpdateTimelinePartner
 UiOn | timeline sequence | UpdateSequence
 UiOn | solo climax | UpdateSoloSeq
-UiOn | dps speed | () => { if(dpsSpeeds.Update(config, SequencedActors(), seqSpeeds, DpsLostOne)) Save(); } | dpsSpeeds.NothingPaced
+UiOn | dps speed | () => { if(dpsSpeeds.Update(config, SequencedActors(), seqSpeeds, dps.LostOne)) Save(); } | dpsSpeeds.NothingPaced
 UiOn | receiver shoot | UpdateReceiverShoot
 UiOn | carry | UpdateCarry
 UiOn | tail drag | UpdateTailDrag

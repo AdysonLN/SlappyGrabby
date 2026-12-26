@@ -100,7 +100,7 @@ public sealed partial class Plugin {
     /// <summary>(Timing just given to the other plugin - AnimSync.cs) what it has of those: at their own speed again.</summary>
     private unsafe void SequenceReleaseTimed(IEnumerable<nint> animHeld) {
         if(seqSpeeds.Count == 0) return;
-        foreach(var actor in dpsPose.SelectMany(p => new[] { p.Giver, p.Receiver }).Concat(animHeld).Distinct().ToList()) {
+        foreach(var actor in posedDps.All.SelectMany(p => new[] { p.Giver, p.Receiver }).Concat(animHeld).Distinct().ToList()) {
             if(!SpeedByIpc(actor) || !ObjectAlive(actor)) continue;
             foreach(var pointer in AnimationControls(actor, includeEasedOut: true))
                 if(seqSpeeds.Remove(pointer, out var speed)) dpsSpeeds.PlayAtOwn(actor, (hkaDefaultAnimationControl*)pointer, speed);

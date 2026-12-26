@@ -704,7 +704,7 @@ public sealed partial class Plugin {
                 var cell = (width - DpsControls - DpsRight - (CompactSpots.Length - 1) * gap) / CompactSpots.Length;
                 for(var i = 0; i < CompactSpots.Length; i++) {
                     var (which, letter, name) = CompactSpots[i];
-                    var lit = (bottom ? plugin.ReceivingIn(which) : plugin.GivingIn(which)) || (which == DpsTits && plugin.GrabbingTits);
+                    var lit = (bottom ? plugin.dps.ReceivingIn(which) : plugin.dps.GivingIn(which)) || (which == DpsTits && plugin.GrabbingTits);
                     ImGui.SetCursorScreenPos(new Vector2(rowAt.X + DpsControls + i * (cell + gap), top));
                     if(ActionTile($"dps{key}{which}", null, names ? DpsShortSpots[which] : letter, new Vector2(cell, height), lit, Amber, AmberLit) && plugin.quickDrag == null)
                         DpsSpotClicked(which, bottom);
@@ -864,15 +864,15 @@ public sealed partial class Plugin {
             // (the breasts: your hands on them - or a titjob)
             if(which == DpsTits) {
                 ImGui.TextDisabled("Tits");
-                var titjob = partPickBottom ? plugin.ReceivingIn(DpsTits) : plugin.GivingIn(DpsTits);
+                var titjob = partPickBottom ? plugin.dps.ReceivingIn(DpsTits) : plugin.dps.GivingIn(DpsTits);
                 if(ImGui.Selectable("Grab Tits##titsgrab", plugin.GrabbingTits)) { plugin.ToggleGrabTits(); ImGui.CloseCurrentPopup(); }
                 if(ImGui.IsItemHovered()) PluginTip.Text(plugin.GrabbingTits ? "Let go." : "Both your hands on your target's breasts - nobody targeted: your own -\nsqueezing, rolling, pulling and lifting them.");
                 if(ImGui.Selectable("Titjob##titsjob", titjob)) { plugin.DpsCommand(DpsTits, partPickBottom); ImGui.CloseCurrentPopup(); }
                 PluginTip.EndPopup();
                 return;
             }
-            var going = plugin.DpsAnalGoing(which, partPickBottom);
-            var front = plugin.DpsFrontWord(which, partPickBottom);
+            var going = plugin.dps.DpsAnalGoing(which, partPickBottom);
+            var front = plugin.dps.DpsFrontWord(which, partPickBottom);
             ImGui.TextDisabled(which == 2 ? "Mouth on" : DpsHand(which) ? (which == DpsLeftHand ? "Left hand on" : "Right hand on") : DpsNames[which]);
             // (your hand on a penis: stroked - or tapped, whether it's read as the flaccid one or not)
             var tapPick = DpsHand(which) && plugin.HandIsMine(partPickBottom);
@@ -1410,7 +1410,7 @@ public sealed partial class Plugin {
                     // (a posed hand: whose hand it is first - the one doing it)
                     var who = posed ? (from == on ? $"{plugin.ShownNameOf(from)}, on themselves" : DpsHand(which) || plugin.DpsPoseRim(from, on, which) ? $"{plugin.ShownNameOf(on)}  →  {plugin.ShownNameOf(from)}" : $"{plugin.ShownNameOf(from)}  →  {plugin.ShownNameOf(on)}")
                         : from == on ? "You, on yourself" : giving ? $"You  →  {plugin.ShownNameOf(other)}" : $"{plugin.ShownNameOf(other)}  →  You";
-                    Action<int>? sw = plugin.CanSwitchDps(from, on, which) ? hole => plugin.SwitchDps(from, on, which, hole) : null;
+                    Action<int>? sw = plugin.dps.CanSwitchDps(from, on, which) ? hole => plugin.SwitchDps(from, on, which, hole) : null;
                     var (f, o, w) = (from, on, which);
                     if(DpsHand(which)) {
                         var hand = which - DpsLeftHand;
@@ -1729,7 +1729,7 @@ public sealed partial class Plugin {
                     var column = k % across;
                     var row = k / across;
                     ImGui.SetCursorScreenPos(spotsAt + new Vector2(column * (tile + gap), row * (tileHeight + gap)));
-                    var lit = (bottom ? plugin.ReceivingIn(which) : plugin.GivingIn(which)) || (which == DpsTits && plugin.GrabbingTits);   // (as the main window's)
+                    var lit = (bottom ? plugin.dps.ReceivingIn(which) : plugin.dps.GivingIn(which)) || (which == DpsTits && plugin.GrabbingTits);   // (as the main window's)
                     if(TextTile($"dpsgo{(bottom ? "r" : "g")}{which}", DpsShortSpots[which], tile, tileHeight, lit, bottom ? DpsPinkLit : AmberLit)) DpsSpotClicked(which, bottom);
                     BindPopup($"{(bottom ? "r" : "g")}{which}", DpsWindowSpots[which], 0, DpsCommandText(which, bottom));
                 }

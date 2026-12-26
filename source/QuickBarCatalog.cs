@@ -54,10 +54,13 @@ public sealed partial class Plugin {
         quickSeenAt = now;
         quickTiles = new[] { MainTiles.TogetherTiles(this), MainTiles.FunTiles(this), MainTiles.CharacterTiles(this) };
         quickHandFree = SelfActor() is { } me && QuickFreeHand(me.Address) >= 0;
-        for(var i = 0; i < quickDpsLit.Length; i++) quickDpsLit[i] = config.DpsOn && (i % 2 == 1 ? ReceivingIn(i / 2) : GivingIn(i / 2));
+        for(var i = 0; i < quickDpsLit.Length; i++) quickDpsLit[i] = config.DpsOn && (i % 2 == 1 ? dps.ReceivingIn(i / 2) : dps.GivingIn(i / 2));
         // (asked, and not on yet: a click now takes it back)
         Array.Clear(quickDpsAsked);
-        foreach(var mine in myDps) if(mine.Hole * 2 + 1 < quickDpsAsked.Length) quickDpsAsked[mine.Hole * 2 + (mine.Bottom ? 1 : 0)] = true;
+        for(var i = 0; i < dps.Count; i++) {
+            var mine = dps.RequestAt(i);
+            if(mine.Hole * 2 + 1 < quickDpsAsked.Length) quickDpsAsked[mine.Hole * 2 + (mine.Bottom ? 1 : 0)] = true;
+        }
     }
 
     /// <summary>Something's been pressed: looked at again right after.</summary>

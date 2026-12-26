@@ -400,7 +400,7 @@ public sealed partial class Plugin {
         var said = picked?.Note is { Length: > 0 } note ? note : actorSaid;
         // (as tall as what's in it: the title, the spawn row, each actor, what's said, the buttons, the two dropdowns)
         var rows = 2 + actors.Count + (said.Length > 0 ? 2 : 0) + (picked != null ? 2 + (picked is { Look.FromYou: true } ? 1 : 0) + (actorOffsetOpen ? 5 : 0) : 0) +
-            (picked != null && !Client.IsGPosing ? 1 + (actorSceneOpen ? 5 + dpsPose.Count : 0) : 0);
+            (picked != null && !Client.IsGPosing ? 1 + (actorSceneOpen ? 5 + posedDps.All.Count : 0) : 0);
         var height = pad + row * rows + gap * (rows - 1) + pad;
         var tab = 16f * scale;
         var tabHeight = 40f * scale;
@@ -631,25 +631,25 @@ public sealed partial class Plugin {
                     ImGui.SetCursorPosX(x);
                     var ok = sceneGiver != 0 && sceneReceiver != 0 && (sceneGiver != sceneReceiver || DpsHand(sceneSpot));
                     ImGui.BeginDisabled(!ok);
-                    if(ImGui.Button("Add##actorscene", new Vector2(70 * scale, 0))) { if(!config.DpsOn) { config.DpsOn = true; Save(); } DpsPoseAdd(sceneGiver, sceneReceiver, sceneSpot); }
+                    if(ImGui.Button("Add##actorscene", new Vector2(70 * scale, 0))) { if(!config.DpsOn) { config.DpsOn = true; Save(); } posedDps.Add(sceneGiver, sceneReceiver, sceneSpot); }
                     ImGui.EndDisabled();
                     if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("The giver's goes into the receiver's spot.\nA hand: the receiver's hand on the giver's.");
                     ImGui.SameLine();
-                    if(ImGui.Button("Clear all##actorscene")) dpsPose.Clear();
+                    if(ImGui.Button("Clear all##actorscene")) posedDps.Clear();
                     // (added with it on: the giver's put there - turned as the receiver faces, its shaft's bone on the spot's)
                     ImGui.SetCursorPosX(x);
                     var auto = config.AutoAlign;
                     if(UiToggle("Auto align##actorscene", ref auto)) { config.AutoAlign = auto; Save(); }
                     if(ImGui.IsItemHovered()) PluginTip.Text("A pussy or a butthole added: the giver is moved and turned onto it (it can't be - it's you, out of GPose: the receiver).\nThe align nudge moves it from there, in GPose.");
                     var remove = -1;
-                    for(var i = 0; i < dpsPose.Count; i++) {
-                        var (giver, receiver, spot) = dpsPose[i];
+                    for(var i = 0; i < posedDps.All.Count; i++) {
+                        var (giver, receiver, spot) = posedDps.All[i];
                         ImGui.SetCursorPosX(x);
                         if(ImGui.SmallButton($"x##actorscenex{i}")) remove = i;
                         ImGui.SameLine();
                         ImGui.TextUnformatted(Clip($"{ShownName(giver)} > {ShownName(receiver)}: {DpsNames[Math.Clamp(spot, 0, DpsNames.Length - 1)]}", (inner - 30 * scale) / 2f));
                     }
-                    if(remove >= 0 && remove < dpsPose.Count) dpsPose.RemoveAt(remove);
+                    if(remove >= 0 && remove < posedDps.All.Count) posedDps.RemoveAt(remove);
                 }
             }
         }

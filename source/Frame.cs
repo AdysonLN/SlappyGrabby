@@ -274,7 +274,7 @@ public sealed partial class Plugin {
                 new("timeline partner", UpdateTimelinePartner),
                 new("timeline sequence", UpdateSequence),
                 new("solo climax", UpdateSoloSeq),
-                new("dps speed", () => { if(dpsSpeeds.Update(config, SequencedActors(), seqSpeeds, DpsLostOne)) Save(); }, dpsSpeeds.NothingPaced),   // (it failed: nobody told that their speed's ours - Anim.Paced)
+                new("dps speed", () => { if(dpsSpeeds.Update(config, SequencedActors(), seqSpeeds, dps.LostOne)) Save(); }, dpsSpeeds.NothingPaced),   // (it failed: nobody told that their speed's ours - Anim.Paced)
                 new("receiver shoot", UpdateReceiverShoot),
                 new("carry", UpdateCarry),
                 new("tail drag", UpdateTailDrag),

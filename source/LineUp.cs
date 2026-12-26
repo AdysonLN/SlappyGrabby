@@ -13,15 +13,10 @@ namespace GrabbySlappy;
 /// <summary>You put where the two meet, before a DPS: what's asked of SimpleHeels, both held still meanwhile, and your nudge on top. And
 /// everyone in a DPS started over together. Settings are handed in, none kept.</summary>
 /// <param name="dps">Yours, going (Dps.cs).</param>
+/// <param name="hardAtOnce">The shaft put in shape for lining up.</param>
 /// <param name="by">What of somebody's animation is the other plugin's.</param>
 /// <param name="who">Somebody, for the chat and the log.</param>
-internal sealed class LineUps(Scene scene, DpsSpeeds speeds, SpotShifts shifts, IReadOnlyList<MyDps> dps, LineUps.Actions then, Func<nint, AnimBy> by, Func<nint, Someone> who) {
-    /// <summary>What it has done to the DPS and the shaft.</summary>
-    /// <param name="Begin">The DPS with that one, whose ident it is, into that spot, theirs into yours.</param>
-    /// <param name="MakeWay">Those of yours over that this one would end: with that one, into that spot, theirs into yours.</param>
-    /// <param name="HardAtOnce">That one's shaft.</param>
-    internal sealed record Actions(Action<nint, string, int, bool> Begin, Action<nint, int, bool> MakeWay, Action<nint> HardAtOnce);
-
+internal sealed class LineUps(Scene scene, DpsSpeeds speeds, SpotShifts shifts, DpsSession dps, Action<nint> hardAtOnce, Func<nint, AnimBy> by, Func<nint, Someone> who) {
     private sealed class Job {
         public nint Partner;
         public string Ident = string.Empty;
@@ -211,7 +206,7 @@ internal sealed class LineUps(Scene scene, DpsSpeeds speeds, SpotShifts shifts, 
         // (another plugin's animation on either of you: placed by it - AnimSync.cs)
         if(!mine.AutoAlign || another || DpsLink.Hand(which) || which is DpsLink.Mouth or DpsLink.Tits || by(me).Held || by(partner).Held) {
             if(which == 2 && bottom) Targets.Target = null;
-            then.Begin(partner, ident, which, bottom);
+            dps.Begin(partner, ident, which, bottom);
             return;
         }
         // (it in your mouth: no target - a target turns the head to it, and the lips with it)
@@ -219,13 +214,13 @@ internal sealed class LineUps(Scene scene, DpsSpeeds speeds, SpotShifts shifts, 
         ResetOffset();
         if(!HeelsOff()) {
             if(!heelsMissingSaid) { heelsMissingSaid = true; Say("[Slappy & Grabby] SimpleHeels isn't installed or enabled - the DPS starts without lining you up."); }
-            then.Begin(partner, ident, which, bottom);
+            dps.Begin(partner, ident, which, bottom);
             return;
         }
         // (what would bend the shaft or the spot meanwhile: off - the DPS that'd be ended anyway)
-        then.MakeWay(partner, which, bottom);
+        dps.MakeWay(partner, which, bottom);
         // (yours going in: hard at once - it's lined up by its hard shape)
-        if(!bottom && me != 0) then.HardAtOnce(You is var you and not 0 ? you : me);
+        if(!bottom && me != 0) hardAtOnce(You is var you and not 0 ? you : me);
         running = new Job { Partner = partner, Ident = ident, Which = which, Bottom = bottom, Started = clock.Elapsed.TotalSeconds, ReadyFrame = renderFrame + SettleFrames };
         Say($"[Slappy & Grabby] lining you up with {who(partner).Name}...");
     }
@@ -354,7 +349,7 @@ internal sealed class LineUps(Scene scene, DpsSpeeds speeds, SpotShifts shifts, 
         if(steady) WatchDpsStarts(mine, sequenced);
         WatchAlignNudge();
         // (the DPS it was for, over: you stay where it put you - the offset's left as it is, only no longer ours to nudge)
-        if(running == null && linedUpFor is { } done && !dps.Any(m => m.Target == done.Partner && m.Hole == done.Which && m.Bottom == done.Bottom)) {
+        if(running == null && linedUpFor is { } done && !dps.Has(done.Partner, done.Which, done.Bottom)) {
             // (another still going: nudged on from there)
             alignLeft = alignBase;
             linedUpFor = null;
@@ -438,7 +433,7 @@ internal sealed class LineUps(Scene scene, DpsSpeeds speeds, SpotShifts shifts, 
             running = null;
             HeelsOff();
             Say($"[Slappy & Grabby] couldn't line you up: {why} The DPS starts as you are.");
-            if(failed != null && Presence.Has(failed.Partner)) then.Begin(failed.Partner, failed.Ident, failed.Which, failed.Bottom);
+            if(failed != null && Presence.Has(failed.Partner)) dps.Begin(failed.Partner, failed.Ident, failed.Which, failed.Bottom);
         }
         void Finish(Job j) {
             running = null;
@@ -451,7 +446,7 @@ internal sealed class LineUps(Scene scene, DpsSpeeds speeds, SpotShifts shifts, 
             NudgeTurn = 0f;
             DrawerOpen = true;
             if(LoggingOn) Log.Debug($"[lineup] done: offset {j.Auto} rotate {j.AutoRotation:0.00} in {j.Passes} passes");
-            then.Begin(j.Partner, j.Ident, j.Which, j.Bottom);
+            dps.Begin(j.Partner, j.Ident, j.Which, j.Bottom);
         }
     }
 }

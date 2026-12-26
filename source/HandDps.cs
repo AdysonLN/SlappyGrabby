@@ -50,7 +50,7 @@ public sealed partial class Plugin {
     private Holds.Slots? HandSetOf(nint on, nint me) {
         if(on == me) return hands;
         // (GPose's actors - or, out of it, an actor of your own or a pet: no game of its own to hold for it)
-        if(!Client.IsGPosing && !LocalOrPet(on)) return null;
+        if(!Client.IsGPosing && !dps.LocalOrPet(on)) return null;
         return holds.KeepFor(on);
     }
     // (every hand on a shaft in a hand DPS - yours or a pair's: where along it last frame, and which way it went)
@@ -216,7 +216,7 @@ public sealed partial class Plugin {
         using var lent2 = Spare.Set(out HashSet<(nint On, int Side)> wantedAnal);   // (those on the butthole: fingering it, whatever's in front)
         if(me != 0 && config.Enabled && PenisZone >= 0)
             foreach(var (from, on, which, _) in scene.Dps) {
-                if(!DpsHand(which) || on == 0 || (on != me && !Client.IsGPosing && !LocalOrPet(on))) continue;
+                if(!DpsHand(which) || on == 0 || (on != me && !Client.IsGPosing && !dps.LocalOrPet(on))) continue;
                 if(!wanted.TryGetValue(on, out var both)) wanted[on] = both = new nint[2];
                 both[which == DpsLeftHand ? 0 : 1] = from;
                 if(scene.Dps.Anal(from, on, which)) wantedAnal.Add((on, which == DpsLeftHand ? 0 : 1));
@@ -414,7 +414,7 @@ public sealed partial class Plugin {
             var side = which == DpsLeftHand ? 0 : 1;
             HandHold? hold = null;
             if(on == me) hold = hands[side];
-            else if((Client.IsGPosing || LocalOrPet(on)) && holds.Others.TryGetValue(on, out var gposeSet)) hold = gposeSet[side];
+            else if((Client.IsGPosing || dps.LocalOrPet(on)) && holds.Others.TryGetValue(on, out var gposeSet)) hold = gposeSet[side];
             else if(RemoteFor(on) is { } remote) {
                 // (that side's hand - both can be on the one: each its own)
                 if(remote.Hands[side] is { Releasing: false } sided && sided.Actor == from && sided.Zone == PenisZone) hold = sided;

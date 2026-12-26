@@ -8,9 +8,8 @@ using System.Text.Json;
 namespace GrabbySlappy;
 
 /// <summary>Which spots and links a pair sees, including what was refused and what's still being asked.</summary>
-internal sealed class DpsSync(Dictionary<string, RemotePlayer> remotes, Consents consents, Func<nint, string> identOf,
-    Func<RemotePlayer, int, bool, bool> turnedAway) {
-    internal void State(StringBuilder text, Settings config, List<MyDps> myDps) {
+internal sealed class DpsSync(Dictionary<string, RemotePlayer> remotes, Consents consents, Func<nint, string> identOf, DpsSession dps) {
+    internal void State(StringBuilder text, Settings config) {
         if(config.DpsOn && !SelfLalafell && config.DpsHoles is { Length: 3 } holes && Array.Exists(holes, static h => h is { Set: true })) {
             text.Append(",\"dph\":[");
             for(var i = 0; i < 3; i++) {
@@ -35,17 +34,17 @@ internal sealed class DpsSync(Dictionary<string, RemotePlayer> remotes, Consents
             text.Append(']');
         }
         // (yours going: the first as it always went - and all of them, for those on this version)
-        if(myDps.Find(static m => m.To.Length > 0) is { } one) {
-            One(text.Append(",\"dp\":"), one);
+        if(dps.FirstSent is var first and >= 0) {
+            One(text.Append(",\"dp\":"), dps.RequestAt(first));
             var all = new StateList(text, "dpm");
-            foreach(var m in myDps) if(m.To.Length > 0) One(all.Next(), m);
+            for(var i = first; i < dps.Count; i++) if(dps.RequestAt(i) is { To.Length: > 0 } m) One(all.Next(), m);
             all.End();
             // (of those: on the butthole - on its own, so a pair on an older version still takes the rest)
             var anal = new StateList(text, "dpa");
-            foreach(var m in myDps) if(m.To.Length > 0 && m.Anal) One(anal.Next(), m);
+            for(var i = first; i < dps.Count; i++) if(dps.RequestAt(i) is { To.Length: > 0, Anal: true } m) One(anal.Next(), m);
             anal.End();
         }
-        static void One(StringBuilder text, MyDps m) => text.Append("[\"").Append(m.To).Append("\",").Append(m.Hole).Append(',').Append(m.Bottom ? 1 : 0).Append(']');
+        static void One(StringBuilder text, (string To, int Hole, bool Bottom, bool Anal) m) => text.Append("[\"").Append(m.To).Append("\",").Append(m.Hole).Append(',').Append(m.Bottom ? 1 : 0).Append(']');
         // (pairs' links with you someone else is in the way of - in that spot of yours, or with your shaft: turned away,
         // their game ends it, saying so; with nothing else of theirs going with you, told no as well - a game on an older
         // version ends the ask)
@@ -54,7 +53,7 @@ internal sealed class DpsSync(Dictionary<string, RemotePlayer> remotes, Consents
             var with = false;
             foreach(var (to, hole, bottom) in remote.Dps.Links) {
                 if(to != me) continue;
-                if(!turnedAway(remote, hole, bottom)) return false;
+                if(!dps.TurnedAway(remote, hole, bottom)) return false;
                 with = true;
             }
             return with;
@@ -80,7 +79,7 @@ internal sealed class DpsSync(Dictionary<string, RemotePlayer> remotes, Consents
         var away = new StateList(text, "dpt");
         foreach(var remote in remotes.Values) {
             if(remote.Owner == 0 || !DpsAsksMe(remote, me) || identOf(remote.Owner) is not { Length: > 0 } ident) continue;
-            foreach(var (to, hole, bottom) in remote.Dps.Links) if(to == me && turnedAway(remote, hole, bottom)) Spot(away.Next(), ident, hole, bottom);
+            foreach(var (to, hole, bottom) in remote.Dps.Links) if(to == me && dps.TurnedAway(remote, hole, bottom)) Spot(away.Next(), ident, hole, bottom);
         }
         away.End();
         static void Spot(StringBuilder text, string ident, int hole, bool bottom) => text.Append("[\"").Append(ident).Append("\",").Append(hole).Append(bottom ? ",1]" : "]");

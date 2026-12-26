@@ -531,7 +531,7 @@ internal static class Arrive {
         var wrong = new List<string>();
         var h = Wire.Start();
         object? Ask(string name, params object[] args) => h.Ipc["GrabbySlappy.Dps." + name].Answers!.DynamicInvoke(args);
-        var pose = (IList)h.Get("dpsPose")!;
+        var pose = (IList)h.Get("dpsPose|posedDps.dpsPose")!;
         foreach(var here in new[] { false, true }) {
             Headless.Answer("IFramework.IsInFrameworkUpdateThread", _ => here);
             var on = here ? "on the game's thread" : "on another";

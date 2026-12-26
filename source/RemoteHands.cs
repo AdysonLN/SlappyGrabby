@@ -535,7 +535,7 @@ public sealed partial class Plugin {
         new("undressing", UndressState),
         new("hug", HugState),
         new("fight", FightState),
-        new("DPS", text => dpsSync.State(text, config, myDps)),
+        new("DPS", text => dpsSync.State(text, config)),
         new("remote toy", RemoteToyState),
         new("toybox", toybox.State),
         new("props", (text, without) => text.Append(RpState(without))),

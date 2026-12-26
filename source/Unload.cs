@@ -71,7 +71,7 @@ public sealed partial class Plugin {
         new("props", props.Clear, Unloaded, TurnedOff),
         new("passed out", passedOut.Clear, Unloaded, TurnedOff, LoggedOut),   // (nothing's refused for it any more either)
         new("hug", HugRelease, TurnedOff, LoggedOut),
-        new("DPS", () => DpsStop(string.Empty), LoggedOut),
+        new("DPS", () => dps.Stop(string.Empty), LoggedOut),
         new("toy remote", () => RemoteStop(null), TurnedOff, LoggedOut),
         new("toy remotes felt", () => { toyRuns = Array.Empty<ToyRun>(); remoteToyFelt = 0f; remoteToySides.Clear(); consents.ClearRemoteToyConsent(); remoteHold = null; }, LoggedOut),
         new("fight", () => { fightMe.Down = false; FightEnd(string.Empty); }, TurnedOff),   // (knocked out too: nothing gets you up while it's off)
@@ -156,7 +156,7 @@ public sealed partial class Plugin {
         new("objects still waiting", ownObjects.DeleteQueuedObjects, Unloaded),   // (the bone update's off: they go at once)
         new("capture", CaptureStop, Unloaded),
         new("timeline", () => { if(TimelinePausedNow) TimelinePause(false); }, Unloaded),   // (an animation held on it: played on)
-        new("posed DPS", () => dpsPose.Clear(), LoggedOut),
+        new("posed DPS", () => posedDps.Clear(), LoggedOut),
         new("posed DPS over ipc", () => dpsPoseByIpc.Clear(), LoggedOut),
         new("timing over ipc", () => externalTiming = false, LoggedOut),
         new("pairs' hands", DropAllRemotes, LoggedOut),

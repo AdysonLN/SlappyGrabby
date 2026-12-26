@@ -297,8 +297,11 @@
   Dangles
   DpsBender
   DpsRecording
+  DpsSession
+  DpsSide
   DpsSounds
   DpsSpeeds
+  DpsSpots
   DragRun
   DragSaid
   DragWay
@@ -475,6 +478,7 @@
   Playing
   Posable
   Pose
+  PosedDps
   PoseFile
   PoseRecorder
   PourState

@@ -119,15 +119,15 @@ public sealed partial class Plugin {
         if(Client.IsGPosing && preset.Pairs.Count > 0) {
             var actors = DpsPoseActors();
             nint Find(string name) { foreach(var (address, actorName) in actors) if(actorName == name) return address; return 0; }
-            dpsPose.Clear();
+            posedDps.Clear();
             dpsPoseKinds.Clear();
             var missing = 0;
             foreach(var pair in preset.Pairs) {
                 var giver = Find(pair.Giver);
                 var receiver = Find(pair.Receiver);
                 if(giver == 0 || receiver == 0) { missing++; continue; }
-                DpsPoseAdd(giver, receiver, pair.Spot);
-                if(pair.Kind is 1 or 2 && dpsPose.Contains((giver, receiver, pair.Spot))) dpsPoseKinds[(giver, receiver, pair.Spot)] = pair.Kind;
+                posedDps.Add(giver, receiver, pair.Spot);
+                if(pair.Kind is 1 or 2 && posedDps.Contains((giver, receiver, pair.Spot))) dpsPoseKinds[(giver, receiver, pair.Spot)] = pair.Kind;
             }
             if(missing > 0) Say($"[Slappy & Grabby] preset \"{preset.Name}\": {missing} of its pairs aren't here (by name).");
         }
@@ -143,7 +143,7 @@ public sealed partial class Plugin {
         if(Client.IsGPosing) {
             var actors = DpsPoseActors();
             string NameHere(nint who) { foreach(var (address, actorName) in actors) if(address == who) return actorName; return NameOf(who); }
-            foreach(var (giver, receiver, spot) in dpsPose)
+            foreach(var (giver, receiver, spot) in posedDps.All)
                 preset.Pairs.Add(new DpsPresetPair { Giver = NameHere(giver), Receiver = NameHere(receiver), Spot = spot, Kind = dpsPoseKinds.GetValueOrDefault((giver, receiver, spot)) });
         }
         if(existing >= 0) presets[existing] = preset; else presets.Add(preset);
@@ -191,7 +191,7 @@ public sealed partial class Plugin {
         ImGui.SameLine();
         if(ImGui.Button((big ? "SAVE" : "Save") + "##dpspresetsave")) { if(dpsPresetName.Length == 0) dpsPresetName = $"Preset {presets.Count + 1}"; ImGui.OpenPopup("##dpspresetname"); }
         if(PluginTip.BeginPopup("##dpspresetname")) {
-            ImGui.TextUnformatted(Client.IsGPosing && dpsPose.Count > 0 ? "Save the DPS settings - and who's posed into whom here - as:" : "Save the DPS settings as:");
+            ImGui.TextUnformatted(Client.IsGPosing && posedDps.All.Count > 0 ? "Save the DPS settings - and who's posed into whom here - as:" : "Save the DPS settings as:");
             ImGui.SetNextItemWidth(220 * scale);
             if(ImGui.IsWindowAppearing()) ImGui.SetKeyboardFocusHere();
             var enter = ImGui.InputText("##dpspresetnameinput", ref dpsPresetName, 64, ImGuiInputTextFlags.EnterReturnsTrue);

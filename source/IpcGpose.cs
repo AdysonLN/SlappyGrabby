@@ -106,7 +106,7 @@ public sealed partial class Plugin {
             link.Action = Array.FindIndex(GposeActions.PoseActions, a => a.Type == type && a.Hole == hole && a.Kind == kind);
             if(link.Action >= 0) links.Add(link);
         }
-        foreach(var one in dpsPose) {
+        foreach(var one in posedDps.All) {
             var (giver, receiver, hole) = one;
             // (a hand, a rimjob: the list has the one it's done to first)
             if(DpsHand(hole)) Add(new IpcLink { Doer = receiver, Other = giver, Dps = one }, 1, hole == DpsLeftHand ? 0 : 1, dpsPoseKinds.GetValueOrDefault(one));
@@ -152,10 +152,10 @@ public sealed partial class Plugin {
             case 0 or 1 or 6:
                 var pair = act.Type == 0 ? (doer, other, act.Hole) : (other, doer, act.Type == 6 ? 2 : act.Hole == 0 ? DpsLeftHand : DpsRightHand);
                 dpsPoseKinds.Remove(pair);   // (the same two the other way, a rimjob for a mouth: not still that)
-                if(act.Type == 0) DpsPoseAdd(doer, other, act.Hole);
+                if(act.Type == 0) posedDps.Add(doer, other, act.Hole);
                 else if(act.Type == 1) DpsPoseAddHand(doer, other, act.Hole, act.Kind);
                 else DpsPoseAddRim(doer, other);
-                full = dpsPose.Count >= 16;
+                full = posedDps.All.Count >= 16;
                 break;
             case 2:
                 carrying.SceneCarryAdd(doer, other, kind);
@@ -189,7 +189,7 @@ public sealed partial class Plugin {
 
     private void IpcLinkEnd(IpcLink link) {
         switch(link.Type) {
-            case 0 or 1 or 6: dpsPose.Remove(link.Dps); break;
+            case 0 or 1 or 6: posedDps.Remove(link.Dps); break;
             case 2: carrying.SceneCarryRemove(link.Doer, link.Other); break;
             case 3:
                 // (asked for and not taken yet: not taken)
@@ -348,7 +348,7 @@ public sealed partial class Plugin {
     private bool TimingIsTheirs => externalTiming && Client.IsGPosing;
 
     /// <summary>In a DPS posed in GPose, the timing the other plugin's: how fast and from where it plays isn't ours.</summary>
-    private bool PoseTimedByIpc(nint actor) => TimingIsTheirs && dpsPose.Any(p => p.Giver == actor || p.Receiver == actor);
+    private bool PoseTimedByIpc(nint actor) => TimingIsTheirs && posedDps.All.Any(p => p.Giver == actor || p.Receiver == actor);
 
     /// <summary>In a DPS the other plugin posed itself, whoever has the timing.</summary>
     private bool PosedByIpc(nint actor) => dpsPoseByIpc.Any(k => k.Giver == actor || k.Receiver == actor);

@@ -181,7 +181,7 @@ internal static class Program {
         Headless.Answer("IClientState.IsGPosing", _ => true);
         try {
             object?[] One(int which) => [me.Address, other.Address, which];
-            h.Put("dpsPose", One(2), One(3), One(4), One(0));
+            h.Put("dpsPose|posedDps.dpsPose", One(2), One(3), One(4), One(0));
             h.Put("dpsPoseKinds", One(2), 2, One(3), 2, One(4), 1);
             object Now() { h.Call("UpdateDps"); return Headless.Field(h.Get("scene")!.GetType(), "Dps")!.GetValue(h.Get("scene"))!; }
             object? Asked(object of, string what, params object[] args) => of.GetType().GetMethod(what, Headless.Any, args.Select(a => a.GetType()).ToArray())!.Invoke(of, args);
