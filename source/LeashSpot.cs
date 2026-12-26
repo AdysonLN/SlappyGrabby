@@ -62,7 +62,7 @@ public sealed partial class Plugin {
         // (let go, Ctrl up, or the leash gone: the clip stays where it was put)
         if(spotDragging != null && (!down || !ctrl || !lines.Contains(spotDragging))) {
             if(lines.Contains(spotDragging) && spotDragging.SpotRest is { } placed && LeashSpotNow(spotDragging.Actor, placed, spotDragging.SpotOut, out var clipAt, out _))
-                soundPlayer.PlaySound("clip_click", clipAt, 0.6f, 0.75f);
+                soundPlayer.Play("clip_click", clipAt, 0.6f, 0.75f);
             spotDragging = null;
             return down;   // (the button still down: not a grab starting under it)
         }

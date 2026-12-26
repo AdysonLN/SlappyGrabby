@@ -239,7 +239,7 @@ public sealed partial class Plugin {
                 new("moans", UpdateMoans),
                 new("mouth sounds", UpdateMouthSounds),
                 new("sound demo", SoundDemoBeat),
-                new("sounds", soundPlayer.UpdateSounds),
+                new("sounds", soundPlayer.Tick),
                 new("leash actors", UpdateLeashActors),
                 new("render order", () => renderOrder.KeepRenderOrder(clock.Elapsed.TotalSeconds)),
                 new("soft spacing profile", SoftProfileUpdate),

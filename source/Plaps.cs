@@ -44,7 +44,7 @@ public sealed partial class Plugin {
     /// <summary>An impact's sound, as loud as the two came together (a take other than the last one).</summary>
     private void PlayPlap(nint receiver, Vector3 at, float speed) {
         var (on, sound, boost, echo) = PlapSettingsOf(receiver);
-        if(!on || !soundPlayer.DpsSoundHeard(receiver)) return;
+        if(!on || !soundPlayer.DpsHeard(receiver)) return;
         var pick = Math.Clamp(sound, 0, PlapFamilies.Length - 1);
         var family = PlapFamilies[pick];
         var takes = PlapTakes(family);
@@ -52,6 +52,6 @@ public sealed partial class Plugin {
         var take = random.Next(1, takes + 1);
         if(takes > 1 && take == plapLast) take = take % takes + 1;
         plapLast = take;
-        soundPlayer.PlaySound($"{family}_{take}", at, Math.Clamp(0.55f + speed * 0.45f, 0.55f, 1.1f) * 2f * Math.Clamp(boost, 0f, 2f), fx: echo, source: receiver, far: HeardWithin(mainConfig.PlapFar, 16f));
+        soundPlayer.Play($"{family}_{take}", at, Math.Clamp(0.55f + speed * 0.45f, 0.55f, 1.1f) * 2f * Math.Clamp(boost, 0f, 2f), fx: echo, source: receiver, far: HeardWithin(mainConfig.PlapFar, 16f));
     }
 }

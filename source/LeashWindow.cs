@@ -169,8 +169,8 @@ public sealed partial class Plugin {
         // the clip unclipped off them (a plug: popped out) - and a chain's rattle in your hands
         var type = TypePart(line.Skin);
         var at = ObjectAlive(line.Actor) ? ActorAt(line.Actor) + Vector3.UnitY * (type == "plug" ? 0.9f : 1.4f) : (Vector3?)null;
-        soundPlayer.PlaySound(type == "plug" ? "plug_pop" : "clip_click", at, 1, type == "plug" ? 0 : 0.75f);
-        if(SelfActor() is { } me && Chainy(type)) soundPlayer.PlaySoundOf("chain_rattle", 2, (Vector3)me.Position + Vector3.UnitY, 0.5f);
+        soundPlayer.Play(type == "plug" ? "plug_pop" : "clip_click", at, 1, type == "plug" ? 0 : 0.75f);
+        if(SelfActor() is { } me && Chainy(type)) soundPlayer.PlayOf("chain_rattle", 2, (Vector3)me.Position + Vector3.UnitY, 0.5f);
         Log.Information($"[leash] unclipped from the window - {Who(line.Actor)}");
     }
 

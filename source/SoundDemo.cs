@@ -110,7 +110,7 @@ public sealed partial class Plugin {
         }
         var dt = (float)Math.Max(now - t.Seen, 0.001);
         t.Seen = now;
-        if(weight < 0.5f || !(soundPlayer.DpsSoundHeard(on) || soundPlayer.DpsSoundHeard(from))) { t.FarWas = far; t.Turned = far; t.InsideWas = length - far; return; }
+        if(weight < 0.5f || !(soundPlayer.DpsHeard(on) || soundPlayer.DpsHeard(from))) { t.FarWas = far; t.Turned = far; t.InsideWas = length - far; return; }
         var inside = length - far;
         var speed = MathF.Abs(far - t.FarWas) / dt;
         var loud = Math.Clamp(0.65f + speed * 0.6f, 0.65f, 1.2f);
@@ -151,7 +151,7 @@ public sealed partial class Plugin {
         }
         s.Seen = now;
         var grip = hold.GripT;
-        if(!soundPlayer.DpsSoundHeard(hold.Actor)) { s.GripWas = grip; s.Turned = grip; return; }
+        if(!soundPlayer.DpsHeard(hold.Actor)) { s.GripWas = grip; s.Turned = grip; return; }
         var bySpeed = Math.Clamp((hold.StrokeSpeed - 30f) / 120f, 0f, 1f);
         var loud = Math.Clamp(0.7f + hold.StrokeSpeed / 300f, 0.7f, 1.15f);
         const float Turn = 0.03f;
@@ -175,7 +175,7 @@ public sealed partial class Plugin {
         }
         s.Seen = now;
         var grip = hold.GripT;
-        if(!soundPlayer.DpsSoundHeard(hold.Actor)) { s.GripWas = grip; s.Turned = grip; return; }
+        if(!soundPlayer.DpsHeard(hold.Actor)) { s.GripWas = grip; s.Turned = grip; return; }
         var bySpeed = Math.Clamp((hold.StrokeSpeed - 30f) / 120f, 0f, 1f);
         var loud = Math.Clamp(0.7f + hold.StrokeSpeed / 300f, 0.7f, 1.15f);
         const float Turn = 0.05f;
@@ -200,7 +200,7 @@ public sealed partial class Plugin {
             while(due < ClimaxPulses.Length && t >= ClimaxPulses[due]) due++;
             if(due <= done) return;
             done = due;
-            if(!soundPlayer.DpsSoundHeard(who)) return;
+            if(!soundPlayer.DpsHeard(who)) return;
             if(!demoShaftAt.TryGetValue(who, out var spot) || now - spot.When > 1.5) {
                 // (in nothing - coming on their own: at the tip)
                 if(!PenisTipWorld(who, false, out var tip, out _)) return;

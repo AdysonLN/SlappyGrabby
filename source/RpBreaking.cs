@@ -59,7 +59,7 @@ public sealed partial class Plugin {
             var somebody = t.Hits != null; wreck.Make = () => new Shatter(bits, anchor, size, grip.At, grip.Turn, hit, how.Way, how.Speed, how.Spin, fill, capped, ice, seed, stays, somebody);
         }
         scene.Smash(p.Id);
-        soundPlayer.PlaySound($"rp_break_{(p.Type is "rp_mug" or "rp_cup" or "rp_espresso" or "rp_teacup" or "rp_teapot" or "rp_milkjug" ? "cup" : p.Rig.Cap.Length > 0 || p.Type is "rp_bong" or "rp_ashtray" or "rp_decanter" ? "bottle" : "glass")}_{random.Next(1, 4)}", hit, Math.Clamp(.45f + how.Hard * .05f, .5f, 1), far: 22, source: (nint)p.Owner);
+        soundPlayer.Play($"rp_break_{(p.Type is "rp_mug" or "rp_cup" or "rp_espresso" or "rp_teacup" or "rp_teapot" or "rp_milkjug" ? "cup" : p.Rig.Cap.Length > 0 || p.Type is "rp_bong" or "rp_ashtray" or "rp_decanter" ? "bottle" : "glass")}_{random.Next(1, 4)}", hit, Math.Clamp(.45f + how.Hard * .05f, .5f, 1), far: 22, source: (nint)p.Owner);
         propEffects.Sparks.Glitter(hit, how.Way, how.Hard, size);
     }
 

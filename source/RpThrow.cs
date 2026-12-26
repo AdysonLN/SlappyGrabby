@@ -198,7 +198,7 @@ public sealed partial class Plugin {
                 scene.Swing(s.Id, s.Since);
                 if(s.Since >= PropScene.SwingLets) {
                     s.Let = true;
-                    if(item!.P.Rig.Kind == "dart") soundPlayer.PlaySound("rp_dart_throw", item.DrawnAt != default ? item.DrawnAt : item.P.Grip.At, .18f, far: 7, source: s.Who);
+                    if(item!.P.Rig.Kind == "dart") soundPlayer.Play("rp_dart_throw", item.DrawnAt != default ? item.DrawnAt : item.P.Grip.At, .18f, far: 7, source: s.Who);
                     if(s.Mine) {
                         // (from its middle, as it flies: a bag hangs well under the hand)
                         var grip = item!.Shown && item.DrawnAt != default ? new SlappyProps.Pose(item.DrawnAt, item.DrawnTurn) : item.P.Grip;

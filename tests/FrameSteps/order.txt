@@ -187,7 +187,7 @@ UiOn | rope grounds | UpdateRopeGrounds
 UiOn | moans | UpdateMoans
 UiOn | mouth sounds | UpdateMouthSounds
 UiOn | sound demo | SoundDemoBeat
-UiOn | sounds | soundPlayer.UpdateSounds
+UiOn | sounds | soundPlayer.Tick
 UiOn | leash actors | UpdateLeashActors
 UiOn | render order | () => renderOrder.KeepRenderOrder(clock.Elapsed.TotalSeconds)
 UiOn | soft spacing profile | SoftProfileUpdate

@@ -206,7 +206,7 @@ public sealed partial class Plugin {
         var mine = ball.From.Length == 0; if(mine) rpRow++;
         RpShoutAt(rim + Vector3.UnitY * .45f, far < 1 ? "Dunk!" : (clean ? "Swish! " : string.Empty) + (far > 6.75f ? "3 points" : "2 points"), clean);
         if(mine && rpRow > 1) RpShoutAt(rim + Vector3.UnitY * .75f, $"{rpRow} in a row");
-        soundPlayer.PlaySound("rp_net", rim, .4f, far: 12, source: (nint)ball.P.Owner);
+        soundPlayer.Play("rp_net", rim, .4f, far: 12, source: (nint)ball.P.Owner);
     }
 
     /// <summary>In somebody's reach that it's meant for: theirs, if it's you. Else, if it was yours, it waits there a moment for them to say so.</summary>
@@ -259,7 +259,7 @@ public sealed partial class Plugin {
         foreach(var board in rpItems.Values) {
             if(board.P.Rig.Kind != "dartboard" || !board.P.Placed || RpDartOn(dart, board) is not { } at) continue;
             var (points, says) = BallShapes.Worth(at.X, at.Y); dart.InBoard = RpClock;
-            soundPlayer.PlaySound("rp_dart_hit", dart.P.Grip.At, .30f * (.92f + .16f * random.NextSingle()), far: 10, source: (nint)dart.P.Owner);
+            soundPlayer.Play("rp_dart_hit", dart.P.Grip.At, .30f * (.92f + .16f * random.NextSingle()), far: 10, source: (nint)dart.P.Owner);
             var top = RpBullOf(board.P) + Vector3.UnitY * (.36f * board.P.Size);
             RpShoutAt(top, says, points >= 40); RpRound(dart, top, points);
             return;
@@ -285,5 +285,5 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Bounced on the floor: heard.</summary>
-    partial void RpBallKnocks(RpItem item, Vector3 at, float speed) => soundPlayer.PlaySound("rp_knock_basketball", at, Math.Clamp(speed / 12, .10f, .42f), far: 11, source: (nint)item.P.Owner);
+    partial void RpBallKnocks(RpItem item, Vector3 at, float speed) => soundPlayer.Play("rp_knock_basketball", at, Math.Clamp(speed / 12, .10f, .42f), far: 11, source: (nint)item.P.Owner);
 }

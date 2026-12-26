@@ -142,14 +142,14 @@ public sealed partial class Plugin {
                 FaceImpact(s.On, s.Speed * 0.5f);
                 if(!ObjectAlive(s.On) || DrawnLalafell(s.On)) continue;
                 var lickVolume = OralSetOf(s.On).LickVolume;
-                if(lickVolume <= 0.001f || !soundPlayer.DpsSoundHeard(s.On) || (mouthSounds.TryGetValue(s.On, out var licked) && now < licked.BusyUntil) || random.NextDouble() > 0.7) continue;
+                if(lickVolume <= 0.001f || !soundPlayer.DpsHeard(s.On) || (mouthSounds.TryGetValue(s.On, out var licked) && now < licked.BusyUntil) || random.NextDouble() > 0.7) continue;
                 var (lickFamily, lickTakes) = (KissPacks[1].Family, KissPacks[1].Takes);
                 var lickName = $"{lickFamily}_{random.Next(1, lickTakes + 1)}";
                 if(lickName == licked.Last && lickTakes > 1) lickName = $"{lickFamily}_{random.Next(1, lickTakes + 1)}";
-                var lickLength = soundPlayer.SoundClip(lickName) is { Length: > 0 } lickClip ? lickClip.Length / (double)SoundRate : 0.5;
+                var lickLength = soundPlayer.Clip(lickName) is { Length: > 0 } lickClip ? lickClip.Length / (double)SoundRate : 0.5;
                 mouthSounds[s.On] = (now + Math.Min(lickLength, 0.9) + 0.05, lickName);
                 ByAddress.MakeRoom(mouthSounds, 32);
-                soundPlayer.PlaySound(lickName, HeadWorld(s.On), Math.Clamp(lickVolume, 0f, 2f) * (0.85f + 0.3f * random.NextSingle()), fx: PlapSettingsOf(s.On).Echo, source: s.On, dps: true, far: HeardWithin(mainConfig.MouthFar, 10f));
+                soundPlayer.Play(lickName, HeadWorld(s.On), Math.Clamp(lickVolume, 0f, 2f) * (0.85f + 0.3f * random.NextSingle()), fx: PlapSettingsOf(s.On).Echo, source: s.On, dps: true, far: HeardWithin(mainConfig.MouthFar, 10f));
                 continue;
             }
             if(!prop) MoanImpact(s.From, s.On, s.Speed, Math.Clamp(s.Inside / .16f, 0, 1));
@@ -162,7 +162,7 @@ public sealed partial class Plugin {
             var (sucks, gags, suckVolume, suckPick, gagPick, gagVolume) = BjSettingsOf(s.On);
             sucks &= suckVolume > 0.001f;
             gags &= gagVolume > 0.001f;
-            if((!sucks && !gags) || !soundPlayer.DpsSoundHeard(s.On)) continue;
+            if((!sucks && !gags) || !soundPlayer.DpsHeard(s.On)) continue;
             if(mouthSounds.TryGetValue(s.On, out var was) && now < was.BusyUntil) continue;
             var deep = s.Inside >= ThroatDepthsFor(s.On).From;
             var gag = gags && deep && (!sucks || random.NextDouble() < 0.75);
@@ -179,11 +179,11 @@ public sealed partial class Plugin {
             if(takes == 0) continue;
             var name = $"{family}_{random.Next(1, takes + 1)}";
             if(name == was.Last && takes > 1) name = $"{family}_{random.Next(1, takes + 1)}";
-            var length = soundPlayer.SoundClip(name) is { Length: > 0 } clip ? clip.Length / (double)SoundRate : 0.5;
+            var length = soundPlayer.Clip(name) is { Length: > 0 } clip ? clip.Length / (double)SoundRate : 0.5;
             // (a long one cut short of the next stroke: no more than most of a second over it)
             mouthSounds[s.On] = (now + Math.Min(length, 0.9) + 0.05, name);
             ByAddress.MakeRoom(mouthSounds, 32);
-            soundPlayer.PlaySound(name, HeadWorld(s.On), Math.Clamp(gag ? gagVolume : suckVolume, 0f, 2f) * (0.85f + 0.3f * random.NextSingle()), fx: PlapSettingsOf(s.On).Echo, source: s.On, far: HeardWithin(mainConfig.MouthFar, 10f));
+            soundPlayer.Play(name, HeadWorld(s.On), Math.Clamp(gag ? gagVolume : suckVolume, 0f, 2f) * (0.85f + 0.3f * random.NextSingle()), fx: PlapSettingsOf(s.On).Echo, source: s.On, far: HeardWithin(mainConfig.MouthFar, 10f));
         }
     }
 

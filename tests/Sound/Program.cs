@@ -22,6 +22,7 @@ internal static class Program {
         if(args is ["device"]) { Device(); return 0; }
         ReverbCases.Run();
         OutputCases.Run();
+        PairCases.Run();
         Console.WriteLine(failed == 0 ? "all right" : $"{failed} failed");
         return failed;
     }

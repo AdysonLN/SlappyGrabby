@@ -414,7 +414,7 @@ public sealed partial class Plugin {
         if(vibeSoundNext.TryGetValue(key, out var next) && now < next) return;
         ByAddress.MakeRoom(vibeSoundNext, 64, key);
         vibeSoundNext[key] = (now - next < 0.1 ? next : now) + VibePieceGap;
-        soundPlayer.PlaySound($"vibe_{toyRandom.Next(1, VibePieces + 1)}", at, 0.2f + 0.7f * Math.Clamp(strength, 0f, 1f), source: source);
+        soundPlayer.Play($"vibe_{toyRandom.Next(1, VibePieces + 1)}", at, 0.2f + 0.7f * Math.Clamp(strength, 0f, 1f), source: source);
     }
 
     private readonly Dictionary<nint, (SkinCloud Cloud, Vector3 Tip)> toyNippleRest = ByAddress.Map<(SkinCloud Cloud, Vector3 Tip)>();

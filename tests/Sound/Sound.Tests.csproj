@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-	<!-- What plays the sounds (source/SoundEngine.cs, SoundOutput.cs, SoundClips.cs, SoundReverb.cs) by itself, on outputs made up here: dotnet run. No game, and no
+	<!-- What plays the sounds (source/SoundEngine.cs, SoundOutput.cs, SoundClips.cs, SoundReverb.cs) by itself, on outputs made up here, and which of the pairs are heard (PairAudio.cs): dotnet run. No game, and no
 	     sound device: none is opened, unless it is run with "device" (Program.cs). -->
 	<PropertyGroup>
 		<OutputType>Exe</OutputType>
@@ -17,6 +17,7 @@
 		<Compile Include="..\..\source\SoundOutput.cs" Link="SoundOutput.cs"/>
 		<Compile Include="..\..\source\SoundClips.cs" Link="SoundClips.cs"/>
 		<Compile Include="..\..\source\SoundReverb.cs" Link="SoundReverb.cs"/>
+		<Compile Include="..\..\source\PairAudio.cs" Link="PairAudio.cs"/>
 		<!-- (the versions source has) -->
 		<PackageReference Include="NAudio.Core" Version="2.2.1"/>
 		<PackageReference Include="NAudio.WinMM" Version="2.2.1"/>

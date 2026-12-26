@@ -107,7 +107,7 @@ internal static unsafe class Smoke {
             var by = of.GetConstructors().MaxBy(c => c.GetParameters().Length)!;
             return by.Invoke(by.GetParameters().Select(p => with.FirstOrDefault(w => w.Name == p.Name) is { Name: not null } given ? given.Value : p.HasDefaultValue && p.DefaultValue != null ? p.DefaultValue : p.ParameterType.IsValueType ? Activator.CreateInstance(p.ParameterType) : null).ToArray());
         }
-        var said = (IEnumerable)Of(h.Get("soundPlayer")!, "soundQueue")!;
+        var said = (IEnumerable)Of(h.Get("soundPlayer")!, "asked")!;
         var slots = Of(overlay, "slots")!;
         var shown = (Array)Of(slots, "shown")!;
         var lines = new List<string>();

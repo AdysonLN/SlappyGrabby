@@ -61,7 +61,7 @@ public sealed partial class Plugin {
         if(picked == config.KissSounds) return;
         config.KissSounds = picked;
         Save();
-        if(picked > 0) soundPlayer.PlaySoundOf(KissPacks[picked - 1].Family, KissPacks[picked - 1].Takes);   // (what it sounds like)
+        if(picked > 0) soundPlayer.PlayOf(KissPacks[picked - 1].Family, KissPacks[picked - 1].Takes);   // (what it sounds like)
     }
 
     /// <summary>Set my lips (and its reset). True: picking just started (a popup it's in should close).</summary>
@@ -500,7 +500,7 @@ public sealed partial class Plugin {
                 // (held on: a wet one every second - whatever's picked for the one as the lips come off; no sound picked: none)
                 else if(kissPosed && heard.On && held - heard.At >= 1.0 && (to.Sounds & 15) > 0) {
                     kissSound[who] = (true, held, default);
-                    soundPlayer.PlaySoundOf(KissPacks[KissHeldPack].Family, KissPacks[KissHeldPack].Takes, kissSpotWorld, 0.8f, who);
+                    soundPlayer.PlayOf(KissPacks[KissHeldPack].Family, KissPacks[KissHeldPack].Takes, kissSpotWorld, 0.8f, who);
                 }
                 continue;
             }
@@ -508,7 +508,7 @@ public sealed partial class Plugin {
             kissSound.Remove(who);
             if(kissPosed && (to.Sounds & 15) > 0 && (to.Sounds & 15) <= KissPacks.Length) {
                 var pack = KissPacks[(to.Sounds & 15) - 1];
-                soundPlayer.PlaySoundOf(pack.Family, pack.Takes, kissSpotWorld, 0.9f, who);
+                soundPlayer.PlayOf(pack.Family, pack.Takes, kissSpotWorld, 0.9f, who);
             }
         }
         HeadTrace("kiss");

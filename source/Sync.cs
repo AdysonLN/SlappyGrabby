@@ -207,7 +207,7 @@ public sealed partial class Plugin {
     /// true if they changed. The first character you log in with keeps the code from before codes were per character.</summary>
     private bool SwitchSyncCharacter(ulong character) {
         if(config.SyncOwner == character) return false;
-        soundPlayer.ClearSounds();
+        soundPlayer.Clear();
         if(config.SyncOwner == 0) {
             config.SyncOwner = character;
             Save();
@@ -438,8 +438,8 @@ public sealed partial class Plugin {
                     }
                     peer.Online = true;
                     if(peer.Ident != ident) peer.AnimReady = false;
-                    if(access == PairAccess.Direct && peer.Ident != ident && pairSounds.AudioPrefs.Overrides.ContainsKey(ident)) {
-                        pairSounds.PromoteAudio(uid, ident);
+                    if(access == PairAccess.Direct && peer.Ident != ident && pairSounds.Prefs.Overrides.ContainsKey(ident)) {
+                        pairSounds.Promote(uid, ident);
                         Save();
                     }
                     peer.Ident = ident;
@@ -644,7 +644,7 @@ public sealed partial class Plugin {
             else if(config.SyncPairs.Count >= 200) addPairProblem = "That's the most pairs (200).";
             else {
                 foreach(var (ident, pin) in mainConfig.CodePins)
-                    if(pin.Uid == uid && (DateTime.UtcNow - pin.Seen).TotalDays < PinDays) pairSounds.PromoteAudio(uid, ident);
+                    if(pin.Uid == uid && (DateTime.UtcNow - pin.Seen).TotalDays < PinDays) pairSounds.Promote(uid, ident);
                 if(autoPairUids.Remove(uid)) ForgetPeer(uid);
                 config.SyncPairs.Add(new SyncPair { Uid = uid, HandsOk = config.DefHandsOk, LeashOk = config.DefLeashOk, CarryOk = config.DefCarryOk, KissOk = config.DefKissOk, UndressOk = config.DefUndressOk, DpsOk = config.DefDpsOk, TouchOk = config.DefTouchOk });   // (starting from your defaults: the cog's Consent tab)
                 Log.Act("pairs", $"{APair(uid)} added");
@@ -841,8 +841,8 @@ public sealed partial class Plugin {
     }
 
     private void RemoveDirectPair(SyncPair pair) {
-        pairSounds.AudioPrefs.Set(pair.Uid, null);
-        pairSounds.StopPairAudio(pair.Uid);
+        pairSounds.Prefs.Set(pair.Uid, null);
+        pairSounds.Stop(pair.Uid);
         LeaveRefusals(pair);
         config.SyncPairs.Remove(pair);
         Log.Act("pairs", $"{APair(pair.Uid)} removed");

@@ -12,6 +12,12 @@ public sealed class PairAudioSettings {
     public Dictionary<string, bool> Overrides = new();
     public Dictionary<string, string> AutoNames = new();
 
+    /// <summary>This character's, made if there are none yet.</summary>
+    internal static PairAudioSettings Of(Settings settings) {
+        if(!settings.PairAudio.TryGetValue(settings.SyncOwner, out var its)) settings.PairAudio.Add(settings.SyncOwner, its = new());
+        return its;
+    }
+
     internal bool Muted(string key, bool direct, bool configured) =>
         Overrides.TryGetValue(key, out var muted) ? muted : Inherited(direct, configured);
 
@@ -35,65 +41,63 @@ public sealed class PairAudioSettings {
 
 /// <summary>Which of the pairs are heard: muted one by one, by their group or all of them, as this character has it. A channel for each who's
 /// heard, so that what's sounding of them can be stopped, and it's known when they last were.</summary>
-/// <param name="SenderOf">Whose sounds a character's are: their key in those settings, and whether they're a direct pair. Null: no pair's. No key: not to be heard.</param>
-/// <param name="AutoConfigured">An auto pair (by their character) has choices of its own.</param>
-internal sealed class PairSounds(Settings mainConfig, Func<nint, (string Key, bool Direct)?> SenderOf, Func<string, bool> AutoConfigured) {
-    internal PairAudioSettings AudioPrefs {
-        get {
-            var owner = mainConfig.SyncOwner;
-            if(!mainConfig.PairAudio.TryGetValue(owner, out var prefs))
-                mainConfig.PairAudio.Add(owner, prefs = new());
-            return prefs;
-        }
-    }
+/// <param name="prefs">This character's, of now.</param>
+/// <param name="senderOf">Whose sounds a character's are: their key in those settings, and whether they're a direct pair. Null: no pair's. No key: not to be heard.</param>
+/// <param name="configured">An auto pair (by their character) has choices of its own.</param>
+internal sealed class PairSounds(Func<PairAudioSettings> prefs, Func<nint, (string Key, bool Direct)?> senderOf, Func<string, bool> configured) {
+    private readonly Dictionary<string, PairChannel> channels = new();
+    private long nextSweep;
 
-    private readonly Dictionary<string, PairChannel> pairChannels = new();
-    private long nextAudioSweep;
+    internal PairAudioSettings Prefs => prefs();
 
     /// <summary>A sound of this one's may be heard, and through which channel (null: nobody's of the pairs).</summary>
-    internal bool AllowSound(nint source, out PairChannel? channel) {
+    internal bool Allow(nint source, out PairChannel? channel) {
         channel = null;
-        if(source == 0 || SenderOf(source) is not { } sender) return true;
+        if(source == 0 || senderOf(source) is not { } sender) return true;
         var (key, direct) = sender;
-        if(key.Length == 0 || AudioPrefs.AllMuted || AudioPrefs.Muted(key, direct, !direct && AutoConfigured(key))) return false;
-        if(!pairChannels.TryGetValue(key, out channel)) pairChannels[key] = channel = new(direct);
+        if(key.Length == 0 || Prefs.AllMuted || Prefs.Muted(key, direct, !direct && configured(key))) return false;
+        if(!channels.TryGetValue(key, out channel)) channels[key] = channel = new(direct);
         return true;
     }
 
     /// <summary>When a sound of theirs was last heard, or will have been to its end (Environment.TickCount64) - 0: none lately.</summary>
-    internal long HeardUntil(string key) => pairChannels.TryGetValue(key, out var channel) ? channel.Until : 0;
+    internal long HeardUntil(string key) => channels.TryGetValue(key, out var channel) ? channel.Until : 0;
 
     /// <summary>One pair muted or not, or (null) as their group is. What's sounding of a muted one stops.</summary>
-    internal void SetPairMute(string key, bool? muted, string? autoName) {
-        AudioPrefs.Set(key, muted, autoName);
-        if(AudioPrefs.Muted(key, autoName == null, autoName != null && AutoConfigured(key))) StopPairAudio(key);
+    internal void Mute(string key, bool? muted, string? autoName) {
+        Prefs.Set(key, muted, autoName);
+        if(Prefs.Muted(key, autoName == null, autoName != null && configured(key))) Stop(key);
     }
 
-    internal void StopPairAudio(string key) {
-        if(pairChannels.Remove(key, out var channel)) channel.Stopped = true;
+    /// <summary>What's sounding of one stopped.</summary>
+    internal void Stop(string key) {
+        if(channels.Remove(key, out var channel)) channel.Stopped = true;
     }
 
-    internal void ClearPairAudio() {
-        foreach(var channel in pairChannels.Values) channel.Stopped = true;
-        pairChannels.Clear();
+    internal void Clear() {
+        foreach(var channel in channels.Values) channel.Stopped = true;
+        channels.Clear();
     }
 
-    internal void RefreshPairAudio() {
-        foreach(var (key, channel) in pairChannels)
-            if(AudioPrefs.AllMuted || AudioPrefs.Muted(key, channel.Direct, !channel.Direct && AutoConfigured(key))) StopPairAudio(key);
+    /// <summary>The settings have changed: whoever is muted now stopped.</summary>
+    internal void Refresh() {
+        foreach(var (key, channel) in channels)
+            if(Prefs.AllMuted || Prefs.Muted(key, channel.Direct, !channel.Direct && configured(key))) Stop(key);
     }
 
-    internal void SweepPairAudio() {
+    /// <summary>(Every frame) channels nothing has come through for half a minute let go of.</summary>
+    internal void Sweep() {
         var now = Environment.TickCount64;
-        if(pairChannels.Count == 0 || now < nextAudioSweep) return;
-        nextAudioSweep = now + 5000;
-        foreach(var (key, channel) in pairChannels)
-            if(now - Math.Max(channel.Created, channel.Until) > 30000) StopPairAudio(key);
+        if(channels.Count == 0 || now < nextSweep) return;
+        nextSweep = now + 5000;
+        foreach(var (key, channel) in channels)
+            if(now - Math.Max(channel.Created, channel.Until) > 30000) Stop(key);
     }
 
-    internal void PromoteAudio(string uid, string ident) {
+    /// <summary>An auto pair is a direct one now: what was set for their character goes to their code.</summary>
+    internal void Promote(string uid, string ident) {
         if(ident.Length == 0) return;
-        AudioPrefs.Promote(ident, uid);
-        StopPairAudio(ident);
+        Prefs.Promote(ident, uid);
+        Stop(ident);
     }
 }
