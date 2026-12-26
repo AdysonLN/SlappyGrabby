@@ -611,10 +611,10 @@ All are static and named without a prefix. What they need of the plugin is hande
 How it goes:
 
 - **Two skins are read at once.** You and whoever your hands hold or a hug waits for come first (`HeldBy`), then the one asked for last. Whoever waits and isn't asked for again within 10 s is forgotten. Somebody whom you ask for **once** and then wait for has to count as held meanwhile, as `HugWaitsFor` does, or a crowd that is asked for in every frame goes first. Surfaces, minions and the bodies' measuring don't count among the two.
-- **How long one is there:** until nobody has asked for it in two minutes and its person has gone or is over 15 m off. In other clothes, or gone by `Presence`, it isn't given out from that moment and is kept 10 s more, 16 of them at most, under who it was and what was worn: back within that time, they have it without a reading. While `Presence.Acts` is off, nobody counts as gone, so only the change of clothes does that.
+- **How long one is there:** until nobody has asked for it in two minutes and its person has gone or is over 15 m off. In other clothes, or gone by `Presence`, it isn't given out from that moment and is kept 10 s more, 16 of them at most, under who it was and what was worn: back within that time, they have it without a reading. While `Presence.Acts` is off, nobody counts as gone: then it's other clothes that do that, or somebody else at the address, which is seen when their skin is asked for (`be1f2b0`). That goes by `Presence.Number`; the same person with another number, after a change of zone, keeps theirs, and the number 0 counts as no other.
 - **A skin never changes once it is `Done`.** Whoever still reads one that was let go of, a ghost made beside the frame, may go on to its end.
 - **A model is read and parsed once** for the points, the surface and `PenisMeasure`. It stays on the shelf until the surface is made or for 10 s, 64 at most. `RpMouth`, `HairFall`, `PartialUndress` and the bare hands still read their files themselves.
-- **What somebody wears is looked at** once in half a second for each, two people in a frame. Past that you get what was last seen.
+- **What somebody wears is looked at** once in half a second for each, two people in a frame. Past that you get what was last seen, or null if somebody else is at the address since.
 - **The collection.** `GetCollectionForObject` names a saved assignment even if a temporary collection draws that character. For somebody with a saved one, what stands in for the hands' models is asked by character, on the game's thread.
 
 Still `Plugin`'s: picking and landing on skin points (`SkinPoints.cs`, `SkinSurfaceGame.cs`), `SkinTrack.cs`, both planned for stage 4, and what a DPS, a plug and the tip make of a measured body (`MeasuredSpots.cs`, planned: 6.5).
@@ -638,7 +638,7 @@ Suite `tests/Scene`. Commits `b2e9b68` to `68e74d5`. Not tried in the game.
 - **When it is made hasn't changed.** Whoever runs before a maker in a frame has the last frame's fact, and somebody in it can have gone since: `ObjectAlive` before you read them. Keep none past the frame. The one exception is `dpsBeforeGpose`, which takes a DPS along into GPose.
 - **Ask a question** instead of looking through it: `Has`, `HasOther`, `Between`, `With`, `Gives`, `Takes`, `Into`, `Anal`, `Finger` for a DPS, `Fingers`, `Fingered`, `OnSelf`, `By`, `Lips`, `Moves` and others for the rest. A question that is missing goes on the fact's class, with the plain loop it stands for in `tests/Scene`. A `foreach` is right where you do something for each.
 - **`scene.Stances` and `scene.Posed` aren't published.** They look into `kissStances` and `handsPosedNow` at the moment you ask, because both change while the bones are posed. What `Stances.Of` returns is to be read only. Who changes one takes it from the dictionary: `KissLegs`, `Crouch`, `GposeStance` and `SurfaceBody` the first, `Hands`, `HandPlaceArm` and `Phone` the second.
-- **Turned off or logged out**, the row `scene` in `Stops` empties all five, and `dpsBeforeGpose`. `Stances` and `Posed` are their makers' to empty.
+- **Turned off or logged out**, the row `scene` in `Stops` empties all five, and `dpsBeforeGpose`. `Stances` and `Posed` are their makers' to empty. For the first that's the row `kneels` (`KissStancesLetGo`): logged out they are over at once, turned off nobody is held down any more, and what is left once the bones aren't posed (half a second later) is over too (`KissStancesOver`, called in `BonesBefore`).
 
 Not in it: `carryPosed` and `carryCarriers`, whether GPose is on, who is an actor.
 
@@ -758,11 +758,11 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 
 ### Structure and limits.txt
 
-`tests/Structure` reads the source and counts. **Numbers may only fall.** At the first count (`cd2f2c2`), at `68e74d5`, and with 0.1.1933 (`0f41bd2`):
+`tests/Structure` reads the source and counts. **Numbers may only fall.** At the first count (`cd2f2c2`), at `68e74d5`, and now, that is with 0.1.1933 (`0f41bd2`) and the steps landed since:
 
 | Counted | First | Before 0.1.1933 | Now |
 |---|---|---|---|
-| Fields of `Plugin` | 2909 | 2643 | 2843 (2852 with the merge) |
+| Fields of `Plugin` | 2909 | 2643 | 2842 (2852 with the merge) |
 | Fields of `Plugin` used in other files | 1036 | 961 | 1028 |
 | Partial files of `Plugin` | 320 | 314 | 346 |
 | Partial files in `source/Forward` | 0 | 0 | 0 |
@@ -774,11 +774,13 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 | Loose models and lights made or destroyed outside `OwnObjectsGame.cs` | not counted | 0 | 0 |
 | Casts of an address to a game type | 357 | 310 | 312 |
 | Uses of `old.` | 0 | 0 | 0 |
+| Static members of `Plugin` used outside it | not counted | not counted | 304 |
 
 - `source/Forward/` doesn't exist yet. `old.` counts classes that still reach back into `Plugin`. Both are for the planned stages.
 - If a number falls, lower the limit with `-- lower`. To raise one, use a commit of its own that says why. The last ones: `0015eae`, both fields by one, for the field that holds `CharacterStatus`; `19ae5eb`, partial files by one, for `Doings.cs`, so that what the support log reads of the plugin's state is in one place; `2368a8f`, for all that came with 0.1.1933, which the planned stages take down again.
 - Other modes: `-- report`, `-- keyed` (fields keyed by address), `-- moved [<commit> | <a> <b>]` (did a move change anything: exit code 0 no, 1 yes and shown, 2 not comparable).
-- Not counted: static uses of `Plugin.X`, and threads that aren't started with `Task.Run`.
+- **Static members of `Plugin` used outside it** are counted each time one is named, by the name alone too (`Globals.cs` lets every file do that): `SelfActor()`, `Log`, a const. Types nested in `Plugin` aren't. A class with 0 uses of `old.` can still hang on the plugin this way. 304 in 34 files, most of them in the skins, the measured bodies and the actors' looks.
+- Not counted: threads that aren't started with `Task.Run`.
 
 ### Contracts
 
@@ -985,8 +987,8 @@ A class uses its own layer and the ones below. `Plugin` makes them all and passe
 | Layer | Planned classes |
 |---|---|
 | 1 Base | `CrashNote`\*, `FrameSteps`\*, `GameHooks`\*, `Presence`\*, `OwnObjects`\*, `SettingsStore`\*, `Background`\* |
-| 2 Body | `Skeletons`\*, `SkinLibrary`\*, `Overlay`\*, `Arms`, `SoundEngine`\* |
-| 3 Scene | `Scene`\*: the facts of the frame, who is with whom |
+| 2 Scene | `Scene`\*: the facts of the frame, who is with whom. No game in it. Below the body, because the arms ask it who is in a DPS |
+| 3 Body | `Skeletons`\*, `SkinLibrary`\*, `Overlay`\*, `Arms`, `SoundEngine`\* |
 | 4 Features | `Holds`, `HandPoser` (one instance for the real hands, one for the ghost), `HandPreview`, then the others |
 | 5 Edges | `StateCodec`, `Consents`, `Pairs`, IPC, windows, commands, keys |
 | 6 | `Plugin`: only the wiring |

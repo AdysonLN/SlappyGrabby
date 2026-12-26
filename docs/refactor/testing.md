@@ -132,7 +132,7 @@ FAILED  Structure
 - **A private member can't be found**: `tests/Contracts/Headless.cs` and `Wire.cs` reach some by name, `ArmAnew.cs` those of the arm's work (`ArmScene`, `ArmWork`, `ArmBody`, `ArmQuestion`, `ArmAnswer`). It was renamed or taken out.
 - **`Contracts`** prints `<reference>/<file>/<name>` and what it is now. `1163ef5` is upstream's 0.1.1885, `03bfa75` the merge of that with Slappy, `cc2c698` upstream's 0.1.1933. A difference that is meant is explained in `tests/Contracts/reference/differences.txt`. An explanation that fits nothing any more fails too.
 - **Timing.** Some checks in `Background`, `FilesAhead`, `Hooks`, `CrashNote` and `SettingsStore` wait for threads or files and can fail on a busy machine. Run that suite again alone, on an idle one, before you look for a bug.
-- **`Background`, the checks on unloading**: three checks of the suite failed in one run at 88 to 99 % processor load, and passed in the next. By reading, the test closes without waiting until its first file has begun. Not put right yet.
+- **`Background`, the checks on unloading**: up to `b4ebba0` three checks of the suite could fail on a busy machine. The test closed without waiting until its first file had begun. Put right in `71854d4`.
 - **`FilesAhead`, "whoever wanted it has gone: let go of"** failed once in a while up to `a635051`. It was a race in the test, put right in `c4f2c2b`.
 
 What to do for each message: [porting.md, section 7](porting.md#7-what-will-fail-a-suite-and-what-to-do).
