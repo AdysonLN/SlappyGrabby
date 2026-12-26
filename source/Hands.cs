@@ -2167,6 +2167,42 @@ public sealed partial class Plugin {
         (set.Actor, set.Hands, set.Local, set.AfterKiss, set.Preview, set.Mesh, set.Dt) = (actor, hands, local, afterKiss, preview, previewMesh, dt);
         (set.Body, set.RootAt, set.RootTurn, set.RootScale, set.Touched, set.Starts) = (body, rootAt, rootTurn, rootScale, touched, starts);
         set.Pose = pose;
+        PrepareBody(set, legs);
+        PhaseEnd(ref phase);
+        var leftLast = LeftLast(set);
+        // (someone passed out holds nothing: their arm goes down with them)
+        if(!preview) foreach(var one in hands) if(one != null) { one.OwnerOut = PassedOut(actor); EaseElbow(one, dt, renderFrame); }
+        for(var nth = 0; nth < 2; nth++) {
+            var side = leftLast ? 1 - nth : nth;
+            Phase(ref phase, "set: 1 hold, grip");
+            var hold = hands[side];
+            if(hold == null) continue;
+            var solve = handSolves[side];
+            solve.Empty();
+            (solve.Hold, solve.Side, solve.Nth) = (hold, side, nth);
+            if(!StepHold(solve)) continue;
+            Phase(ref phase, "set: 2 palm target");
+            AimPalm(solve);
+            Phase(ref phase, "set: 3 swing, turn");
+            if(!SwingAndTurn(solve)) continue;
+            Phase(ref phase, "set: 4 shoulder, elbow");
+            PlaceShoulder(solve);
+            Phase(ref phase, "set: 5 arm solve");
+            if(!SolveArm(solve)) continue;
+            Phase(ref phase, "set: 6 fingers, after");
+            BendFingers(solve);
+            FinishHand(solve);
+        }
+        if(set.MetBack is { } goesBack) arms.MeetDrawn(actor, body, pose, set.MetArm, goesBack, touched);
+        PhaseEnd(ref phase);
+        LeaveBody(set, followed);
+    }
+
+    /// <summary>The body made ready for its hands: the arms put back as the game had them, then crouched, turned or bent to the reach.</summary>
+    private unsafe void PrepareBody(HandSet set, bool legs) {
+        var (actor, hands, body, local, afterKiss, preview, dt, rootAt, rootTurn) = (set.Actor, set.Hands, set.Body, set.Local, set.AfterKiss, set.Preview, set.Dt, set.RootAt, set.RootTurn);
+        var pose = set.Pose;
+        var (rootScale, starts, touched) = (set.RootScale, set.Starts, set.Touched);
         // (put back and crouched just now, before the hands (Crouch.cs): the arm started from as it is - the crouch's record
         // read as a frozen pose put it back where it was standing, stretched from the crouched shoulder. What's noted under
         // the bones the crouch moved stays the game's, as the crouch had it)
@@ -2256,39 +2292,16 @@ public sealed partial class Plugin {
             foreach(var index in Subtree(body, pose, BoneIndex(body, pose, Sided.Bone("j_ude_a_", SideName[set.MetArm]))))
                 if(BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate) is var bone && bone != null) set.BlendFrom[index] = *bone;
         }
-        PhaseEnd(ref phase);
-        // (a hand on its owner's other arm, that arm holding something too: the held arm is posed first - the hand lands on
-        // it where it is this frame. Posed after, the hand went to where the arm would be with nothing in it)
-        // (and a slap the body turns with before the other hand: that one's put where it goes from the shoulder as turned)
-        var leftLast = set.SlapTurns == 1 || hands[0] is { Releasing: false } onArm && hands[1] != null && onArm.Actor == actor && ZoneDef.All[onArm.Zone].Kind == ZoneKind.Skin &&
+    }
+
+    /// <summary>The right hand is posed first. (A hand on its owner's other arm, that arm holding something too: the held arm is posed
+    /// first - the hand lands on it where it is this frame. Posed after, the hand went to where the arm would be with nothing in it. And
+    /// a slap the body turns with before the other hand: that one's put where it goes from the shoulder as turned.)</summary>
+    private static bool LeftLast(HandSet set) {
+        var (actor, hands) = (set.Actor, set.Hands);
+        return set.SlapTurns == 1 || hands[0] is { Releasing: false } onArm && hands[1] != null && onArm.Actor == actor && ZoneDef.All[onArm.Zone].Kind == ZoneKind.Skin &&
             onArm.ClickedCloud is { } armCloud && onArm.ClickedVertex >= 0 && onArm.ClickedVertex < armCloud.Vertices.Count &&
             ArmOrHandSide(armCloud.Vertices[onArm.ClickedVertex].PartBone) == 1;
-        // (someone passed out holds nothing: their arm goes down with them)
-        if(!preview) foreach(var one in hands) if(one != null) { one.OwnerOut = PassedOut(actor); EaseElbow(one, dt, renderFrame); }
-        for(var nth = 0; nth < 2; nth++) {
-            var side = leftLast ? 1 - nth : nth;
-            Phase(ref phase, "set: 1 hold, grip");
-            var hold = hands[side];
-            if(hold == null) continue;
-            var solve = handSolves[side];
-            solve.Empty();
-            (solve.Hold, solve.Side, solve.Nth) = (hold, side, nth);
-            if(!StepHold(solve)) continue;
-            Phase(ref phase, "set: 2 palm target");
-            AimPalm(solve);
-            Phase(ref phase, "set: 3 swing, turn");
-            if(!SwingAndTurn(solve)) continue;
-            Phase(ref phase, "set: 4 shoulder, elbow");
-            PlaceShoulder(solve);
-            Phase(ref phase, "set: 5 arm solve");
-            if(!SolveArm(solve)) continue;
-            Phase(ref phase, "set: 6 fingers, after");
-            BendFingers(solve);
-            FinishHand(solve);
-        }
-        if(set.MetBack is { } goesBack) arms.MeetDrawn(actor, body, pose, set.MetArm, goesBack, touched);
-        PhaseEnd(ref phase);
-        LeaveBody(set, followed);
     }
 
     /// <summary>The hold a frame further: its weight, a slap's hit. False: nothing more to do for this hand - let go of, a leash's fist, an arm a pair told.</summary>
