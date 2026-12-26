@@ -108,9 +108,10 @@ public sealed partial class Plugin {
             bool changed;
             switch(option.Kind) {
                 case Control.Binding:
-                    var clearable = option.Key is not (1 or 2 or 10 or 11 or 12) && value != 0;
+                    var binding = option.Key!;
+                    var clearable = binding.Clearable && value != 0;
                     var space = ImGui.GetStyle().ItemSpacing.X;
-                    plugin.settingsWindow.BindingButton(option.Key,(int)value,clearable ? width - ImGui.GetFrameHeight() - space : width);
+                    plugin.settingsWindow.BindingButton(binding.Number,(int)value,clearable ? width - ImGui.GetFrameHeight() - space : width);
                     if(!clearable) return false;
                     ImGui.SameLine();
                     changed = IconButton("##clearKey",FontAwesomeIcon.Times,"Clear shortcut");

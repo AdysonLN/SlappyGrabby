@@ -3,6 +3,51 @@ using Dalamud.Game.ClientState.Keys;
 
 namespace GrabbySlappy;
 
+// The number follows a binding between windows, even when they give it different names.
+internal static class KeyList {
+    internal delegate ref int Shortcut(Settings settings);
+    internal delegate ref bool Mode(Settings settings);
+    internal enum Extra { None, Grab, Target, LeftHand, Wheel }
+    internal sealed record Row(int Number, string Id, Shortcut Field, bool Clearable = true, Extra With = Extra.None, Mode? Toggle = null);
+
+    internal static Row Grab { get; } = new(1, nameof(Settings.Key), c => ref c.Key, false);
+    internal static Row Group { get; } = new(2, nameof(Settings.GroupKey), c => ref c.GroupKey, false);
+    internal static Row HandLock { get; } = new(3, nameof(Settings.HandLockKey), c => ref c.HandLockKey);
+    internal static Row UpDownMirror { get; } = new(4, nameof(Settings.UpDownMirrorKey), c => ref c.UpDownMirrorKey);
+    internal static Row HoldHands { get; } = new(5, nameof(Settings.HoldHandsKey), c => ref c.HoldHandsKey);
+    internal static Row LetGo { get; } = new(6, nameof(Settings.LetGoKey), c => ref c.LetGoKey);
+    internal static Row Undress { get; } = new(7, nameof(Settings.UndressKey), c => ref c.UndressKey, With: Extra.Grab);
+    internal static Row Kiss { get; } = new(8, nameof(Settings.KissKey), c => ref c.KissKey, With: Extra.LeftHand, Toggle: c => ref c.KissToggle);
+    internal static Row Crouch { get; } = new(9, nameof(Settings.CrouchKey), c => ref c.CrouchKey, With: Extra.Wheel);
+    internal static Row LeftHand { get; } = new(10, nameof(Settings.LeftHandKey), c => ref c.LeftHandKey, false);
+    internal static Row RightHand { get; } = new(11, nameof(Settings.RightHandKey), c => ref c.RightHandKey, false);
+    internal static Row Slide { get; } = new(12, nameof(Settings.SlideKey), c => ref c.SlideKey, false);
+    internal static Row Carry { get; } = new(13, nameof(Settings.CarryKey), c => ref c.CarryKey, With: Extra.Target);
+    internal static Row Leash { get; } = new(14, nameof(Settings.LeashKey), c => ref c.LeashKey);
+    internal static Row LipKiss { get; } = new(15, nameof(Settings.LipKissKey), c => ref c.LipKissKey, Toggle: c => ref c.LipKissToggle);
+    internal static Row Hug { get; } = new(16, nameof(Settings.HugKey), c => ref c.HugKey, With: Extra.Target);
+    internal static Row ToysStop { get; } = new(17, nameof(Settings.ToysStopKey), c => ref c.ToysStopKey);
+    internal static Row PhoneAim { get; } = new(18, nameof(Settings.PhoneAimKey), c => ref c.PhoneAimKey);
+    internal static Row Climax { get; } = new(19, nameof(Settings.ClimaxKey), c => ref c.ClimaxKey);
+    internal static Row Cum { get; } = new(20, nameof(Settings.CumKey), c => ref c.CumKey);
+    internal static Row CumAim { get; } = new(21, nameof(Settings.CumAimKey), c => ref c.CumAimKey);
+    internal static Row Milk { get; } = new(22, nameof(Settings.MilkKey), c => ref c.MilkKey);
+    internal static Row TailDrag { get; } = new(23, nameof(Settings.TailDragKey), c => ref c.TailDragKey, With: Extra.Target);
+    internal static Row ToyMotion { get; } = new(24, nameof(Settings.ToyMotionKey), c => ref c.ToyMotionKey);
+
+    private static readonly Row[] rows = [
+        Grab, Group, HandLock, UpDownMirror, HoldHands, LetGo, Undress, Kiss, LipKiss, Crouch, LeftHand, RightHand,
+        Slide, Carry, Leash, Hug, PhoneAim, ToysStop, Climax, Cum, CumAim, Milk, TailDrag, ToyMotion,
+    ];
+
+    internal static System.ReadOnlySpan<Row> All => rows;
+
+    internal static Row For(int number) {
+        foreach(var row in rows) if(row.Number == number) return row;
+        return Grab;
+    }
+}
+
 // Key settings can be combos: Alt + Shift + L, or just Alt + Shift. Stored in the same int as before - the low byte
 // is the key (0: modifiers only), these bits the modifiers that go with it. An old single key (Alt, L...) still reads
 // the same.
@@ -101,11 +146,11 @@ public sealed partial class Plugin {
     private static int[] combosSet = System.Array.Empty<int>();   // (every key you've set - Frame.cs keeps it up to date)
 
     private void NoteCombos() {
-        var all = new[] { config.Key, config.GroupKey, config.HandLockKey, config.UpDownMirrorKey, config.HoldHandsKey, config.LetGoKey, config.UndressKey,
-                          config.KissKey, config.LipKissKey, config.CrouchKey, config.LeftHandKey, config.RightHandKey, config.SlideKey, config.CarryKey, config.LeashKey, config.HugKey, config.PhoneAimKey, config.ToysStopKey,
-                          config.ClimaxKey, config.CumKey, config.CumAimKey, config.MilkKey, config.TailDragKey, config.ToyMotionKey };
-        var set = new List<int>(all.Length);
-        foreach(var one in all) if(one != 0 && !set.Contains(one)) set.Add(one);
+        var set = new List<int>(KeyList.All.Length);
+        foreach(var row in KeyList.All) {
+            var one = row.Field(config);
+            if(one != 0 && !set.Contains(one)) set.Add(one);
+        }
         combosSet = set.ToArray();
     }
 

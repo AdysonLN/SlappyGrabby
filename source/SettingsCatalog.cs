@@ -29,18 +29,17 @@ public sealed partial class Plugin {
         private sealed record Option(Page Page, string Group, string Id, string Title, string Description, string Keywords,
             Func<Settings, float>? Read = null, Action<Settings, float>? Write = null, Control Kind = Control.Toggle,
             float Min = 0, float Max = 1, string Format = "", string Tip = "", string Warning = "",
-            Func<Settings, string?>? Requires = null, int Detail = -1, int Key = 0, Tint? Colour = null, string[]? Choices = null, Func<Settings, bool>? Shown = null) {
+            Func<Settings, string?>? Requires = null, int Detail = -1, KeyList.Row? Key = null, Tint? Colour = null, string[]? Choices = null, Func<Settings, bool>? Shown = null) {
             internal readonly string Index = $"{Page} {Group} {Title} {Description} {Keywords} {Tip} {Warning}";
             internal readonly string Heading = $"{Page}  /  {Group}";
         }
 
         private delegate ref bool Flag(Settings settings);
         private delegate ref System.Numerics.Vector3 Tint(Settings settings);
-        private delegate ref int Shortcut(Settings settings);
 
-        private static Option Binding(int key, string group, string id, string label, string description, Shortcut field) =>
-            new(Page.Keybinds,group,id,label,description,"keyboard hotkey shortcut mouse",
-                c=>field(c),(c,v)=>field(c)=(int)v,Control.Binding,Key:key);
+        private static Option Binding(KeyList.Row key, string group, string label, string description) =>
+            new(Page.Keybinds,group,key.Id,label,description,"keyboard hotkey shortcut mouse",
+                c=>key.Field(c),(c,v)=>key.Field(c)=(int)v,Control.Binding,Key:key);
 
         private static Option Toggle(Page page, string group, string id, string label, string description, string tags, Flag field,
             string tip = "", string warning = "", Func<Settings, string?>? requires = null) =>
@@ -136,32 +135,32 @@ public sealed partial class Plugin {
             new(Page.Keybinds,"Availability","KeybindHuds","HUD layouts","No selection allows every layout.", "hotkeys conditions hud", c=>c.KeybindHuds,(c,v)=>c.KeybindHuds=(int)v,Control.Huds),
             Toggle(Page.Keybinds,"Availability","KeybindNoWeapon","Require a sheathed weapon","Disable shortcuts when your weapon is drawn.","hotkeys",c=>ref c.KeybindNoWeapon),
             Toggle(Page.Keybinds,"Availability","OverrideGameKeybinds","Override game keybinds","Keep assigned keys from triggering game actions.","modifier conflict shortcuts",c=>ref c.OverrideGameKeybinds,OverrideGameKeybindsTip),
-            Binding(10,"Hands","LeftHandKey","Left hand","Use with the grab key.",c=>ref c.LeftHandKey),
-            Binding(11,"Hands","RightHandKey","Right hand","Use with the grab key.",c=>ref c.RightHandKey),
-            Binding(12,"Hands","SlideKey","Slide","Move your hand or mouth along the skin.",c=>ref c.SlideKey),
-            Binding(1,"Hands","Key","Grab or slap","Hold and click to slap. Keep holding to grab.",c=>ref c.Key),
-            Binding(2,"Hands","GroupKey","Group grab","Grab both sides at once.",c=>ref c.GroupKey),
-            Binding(3,"Hands","HandLockKey","Hand lock","Keep holding after releasing the mouse.",c=>ref c.HandLockKey),
-            Binding(4,"Hands","UpDownMirrorKey","Mirror hands","Move both hands in opposite directions.",c=>ref c.UpDownMirrorKey),
-            Binding(6,"Hands","LetGoKey","Let go of all","Release all holds.",c=>ref c.LetGoKey),
-            Binding(8,"Body","KissKey","Kiss","Use with the left hand button.",c=>ref c.KissKey),
+            Binding(KeyList.LeftHand,"Hands","Left hand","Use with the grab key."),
+            Binding(KeyList.RightHand,"Hands","Right hand","Use with the grab key."),
+            Binding(KeyList.Slide,"Hands","Slide","Move your hand or mouth along the skin."),
+            Binding(KeyList.Grab,"Hands","Grab or slap","Hold and click to slap. Keep holding to grab."),
+            Binding(KeyList.Group,"Hands","Group grab","Grab both sides at once."),
+            Binding(KeyList.HandLock,"Hands","Hand lock","Keep holding after releasing the mouse."),
+            Binding(KeyList.UpDownMirror,"Hands","Mirror hands","Move both hands in opposite directions."),
+            Binding(KeyList.LetGo,"Hands","Let go of all","Release all holds."),
+            Binding(KeyList.Kiss,"Body","Kiss","Use with the left hand button."),
             Toggle(Page.Keybinds,"Body","KissToggle","Toggle kiss","Press again to stop instead of holding the key.","",c=>ref c.KissToggle),
-            Binding(15,"Body","LipKissKey","Target lip kiss","Kiss your target or the nearest player.",c=>ref c.LipKissKey),
+            Binding(KeyList.LipKiss,"Body","Target lip kiss","Kiss your target or the nearest player."),
             Toggle(Page.Keybinds,"Body","LipKissToggle","Toggle lip kiss","Press again to stop instead of holding the key.","",c=>ref c.LipKissToggle),
-            Binding(16,"Body","HugKey","Hug","Hug your target.",c=>ref c.HugKey),
-            Binding(9,"Body","CrouchKey","Crouch","Use with the scroll wheel.",c=>ref c.CrouchKey),
-            Binding(7,"Body","UndressKey","Undress","Use while grabbing clothing.",c=>ref c.UndressKey),
-            Binding(5,"Together","HoldHandsKey","Hold hands","Hold with your target or a nearby allowed pair.",c=>ref c.HoldHandsKey),
-            Binding(13,"Together","CarryKey","Carry","Pick up or put down your target.",c=>ref c.CarryKey),
-            Binding(23,"Together","TailDragKey","Drag by tail","Use with a target.",c=>ref c.TailDragKey),
-            Binding(14,"Together","LeashKey","Leash","Open the leash menu.",c=>ref c.LeashKey),
-            Binding(19,"DPS","ClimaxKey","Climax","",c=>ref c.ClimaxKey),
-            Binding(20,"DPS","CumKey","Cum","",c=>ref c.CumKey),
-            Binding(21,"DPS","CumAimKey","Aimed cum","",c=>ref c.CumAimKey),
-            Binding(22,"DPS","MilkKey","Milk","Requires milk to be enabled in Liquids.",c=>ref c.MilkKey),
-            Binding(24,"DPS","ToyMotionKey","Toy motion","Toys: the toy in your hand goes in and out of the nearest spot.",c=>ref c.ToyMotionKey),
-            Binding(18,"Other","PhoneAimKey","Aim selfie camera","Hold to aim. Tap to face yourself.",c=>ref c.PhoneAimKey),
-            Binding(17,"Other","ToysStopKey","Stop all toys","Stops all devices and disables toys.",c=>ref c.ToysStopKey),
+            Binding(KeyList.Hug,"Body","Hug","Hug your target."),
+            Binding(KeyList.Crouch,"Body","Crouch","Use with the scroll wheel."),
+            Binding(KeyList.Undress,"Body","Undress","Use while grabbing clothing."),
+            Binding(KeyList.HoldHands,"Together","Hold hands","Hold with your target or a nearby allowed pair."),
+            Binding(KeyList.Carry,"Together","Carry","Pick up or put down your target."),
+            Binding(KeyList.TailDrag,"Together","Drag by tail","Use with a target."),
+            Binding(KeyList.Leash,"Together","Leash","Open the leash menu."),
+            Binding(KeyList.Climax,"DPS","Climax",""),
+            Binding(KeyList.Cum,"DPS","Cum",""),
+            Binding(KeyList.CumAim,"DPS","Aimed cum",""),
+            Binding(KeyList.Milk,"DPS","Milk","Requires milk to be enabled in Liquids."),
+            Binding(KeyList.ToyMotion,"DPS","Toy motion","Toys: the toy in your hand goes in and out of the nearest spot."),
+            Binding(KeyList.PhoneAim,"Other","Aim selfie camera","Hold to aim. Tap to face yourself."),
+            Binding(KeyList.ToysStop,"Other","Stop all toys","Stops all devices and disables toys."),
             Toggle(Page.Grab,"Preview","DrawInPicture","Draw in the game's picture","Hand previews, smoke, pours and the drunk or high screen. Turn it off if the game crashes with them.", "overlay gpu graphics card crash ghost smoke pour drunk high directx",c=>ref c.DrawInPicture,
                 tip:"Off, or with both previews off: hands on objects and props you put down go by the game's collision, which is less exact."),
             Toggle(Page.Grab,"Preview","ShowHandPreview","Hand preview for grabs","Shows where your hand would land while you aim a grab or slap.", "ghost hover slap gpu graphics card",c=>ref c.ShowHandPreview,
