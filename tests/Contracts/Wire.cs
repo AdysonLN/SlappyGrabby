@@ -245,7 +245,7 @@ internal static class Wire {
         foreach(var f in it.GetType().GetFields().Where(f => f.FieldType == typeof(float))) f.SetValue(it, (float)f.GetValue(it)! + ++n * .01f);
     }
     /// <summary>The first zone of a kind, by its number.</summary>
-    private static int Zone(string kind) {
+    internal static int Zone(string kind) {
         var all = (Array)Headless.Field(Headless.Dll.GetType("GrabbySlappy.ZoneDef")!, "All")!.GetValue(null)!;
         for(var i = 0; i < all.Length; i++) if(all.GetValue(i)!.GetType().GetProperty("Kind")!.GetValue(all.GetValue(i))!.ToString() == kind) return i;
         throw new InvalidOperationException($"no zone {kind}");

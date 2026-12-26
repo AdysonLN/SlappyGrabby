@@ -1037,7 +1037,8 @@ public sealed partial class Plugin {
                 // (a Lalafell - holding or held: not the breasts, butt, thighs, penis or balls - whatever their side sends)
                 if(target != 0 && w != null && LalaOff(ZoneDef.All[w.Zone].Kind) && (DrawnLalafell(target) || PassedOut.Is(target) || DrawnLalafell(owner))) target = 0;
                 // (stroking or fingering you: a DPS like any other - only one you've said yes to)
-                if(target != 0 && w is { Stroking: true } && target != remote.Owner && (target == self ? !consents.DpsOkFrom(remote) : !StrokeAgreed(remote, target))) target = 0;
+                if(target != 0 && w is { Stroking: true } && target != remote.Owner &&
+                   (target == self ? !consents.StrokeOkFrom(remote, self, w, scene.Dps) : !StrokeAgreed(remote, target))) target = 0;
                 // (a hand on a hand that's just been said no to)
                 if(target != 0 && w != null && ZoneDef.All[w.Zone].Kind == ZoneKind.Hand &&
                     (target == self ? consents.HandsToldNo(uid, DateTime.UtcNow) : RemoteFor(target) is { } refusing && refusing.Consent.HandDenies.Contains(uid))) target = 0;

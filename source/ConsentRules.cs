@@ -159,7 +159,7 @@ internal sealed partial class Consents {
 
     // (a "once" to a DPS is to what was asked: that spot, that way round. Another one is asked about - what's been said yes to stays so till it's all over)
     private readonly HashSet<(string Uid, int Spot, bool Bottom)> dpsOnceFor = new();
-    private int DpsAskKey(RemotePlayer remote, int hole, bool bottom) => (DpsHand(hole) ? DpsLeftHand : hole) + (remote.Dps.Anal.Contains((Presence.MyIdent(), hole, bottom)) ? 16 : 0);
+    private int DpsAskKey(RemotePlayer remote, int hole, bool bottom) => hole + (remote.Dps.Anal.Contains((Presence.MyIdent(), hole, bottom)) ? 16 : 0);
     internal bool DpsAcceptedFor(RemotePlayer remote, int hole, bool bottom) =>
         DpsAccepted(remote.Uid) && (!dpsOnce.Contains(remote.Uid) || DpsTicked(remote.Uid) || dpsOnceFor.Contains((remote.Uid, DpsAskKey(remote, hole, bottom), bottom)));
     private bool DpsTicked(string uid) => ConsentFor(uid, static p => p.DpsOk, static a => a.DpsOk, config.DefDpsOk);
@@ -393,9 +393,21 @@ internal sealed partial class Consents {
         dpsAsking = asking;
     }
 
-    /// <summary>Stroking and milking go by the DPS tick. A link going now may be agreed to for just one spot.</summary>
-    internal bool DpsOkFrom(RemotePlayer remote) =>
-        !PassedOut.Me && remote.Owner != 0 && SelfActor() != null && !DpsToldNo(remote.Uid) && DpsTicked(remote.Uid);
+    private bool DpsBlocked(RemotePlayer remote) =>
+        PassedOut.Me || remote.Owner == 0 || SelfActor() == null || DpsToldNo(remote.Uid);
+
+    internal bool DpsOkFrom(RemotePlayer remote) => !DpsBlocked(remote) && DpsTicked(remote.Uid);
+
+    // (a DPS you started or agreed to once: only that hand on that spot, while it's going)
+    internal bool StrokeOkFrom(RemotePlayer remote, nint self, WantedHold hand, DpsLinks links) {
+        if(DpsBlocked(remote)) return false;
+        if(DpsTicked(remote.Uid)) return true;
+        if(hand.Zone != PenisZone) return false;
+        var which = hand.Side == 0 ? DpsLeftHand : DpsRightHand;
+        foreach(var link in links)
+            if(link.From == self && link.On == remote.Owner && link.Which == which && link.Anal == hand.FingerAnal) return true;
+        return false;
+    }
 
     internal bool DpsAccepted(string uid) => !PassedOut.Me && !DpsToldNo(uid) && (dpsOnce.Contains(uid) || DpsTicked(uid));
 

@@ -23,6 +23,7 @@ internal static class ConsentAnswers {
         Permissions(wrong);
         Leashes(wrong);
         DpsSpot(wrong);
+        DpsHands(wrong);
         check("taking back 18+, several leashes and one DPS spot", wrong, "only what is still agreed");
         wrong = new();
         Back(wrong);
@@ -171,8 +172,6 @@ internal static class ConsentAnswers {
         Expect(wrong, "kiss over, one spot agreed", Allowed(h), "DPS touch");
         Expect(wrong, "another spot", h.Call("DpsAcceptedFor", Pair(h), 1, false), false);
         Expect(wrong, "the other way round", h.Call("DpsAcceptedFor", Pair(h), 0, true), false);
-        h.Put("dpsOnceFor", (object)new object[] { Uid, 3, true });
-        Expect(wrong, "either hand", h.Call("DpsAcceptedFor", Pair(h), 4, true), true);
     }
 
     private static void Permissions(List<string> wrong) {
@@ -257,6 +256,43 @@ internal static class ConsentAnswers {
         Expect(wrong, "another pair agreed to DPS", h.Call("ToyTargetAllowed", Pair(h), target), false);
         Wire.Hear(h, Wire.OtherUid, $$"""{"v":1,"h":[],"tyk":["{{who}}"]}""");
         Expect(wrong, "another pair agreed to toys", h.Call("ToyTargetAllowed", Pair(h), target), true);
+    }
+
+    private static void DpsHands(List<string> wrong) {
+        var h = Wire.Start();
+        var remote = Pair(h);
+        var pal = (nint)Headless.PairValue(remote, "Owner")!;
+        var me = ((IGameObject)h.Call("SelfActor")!).Address;
+        var zone = Wire.Zone("Penis");
+        h["syncUid"] = "TESTASELF4";
+        h["SyncPairs"] = new[] { Headless.New("SyncPair", ("Uid", Uid), ("TouchOk", true)) };
+        h.Put("syncPeers", Uid, Headless.New("PeerInfo", ("Ident", "pal"), ("Online", true)));
+        h.Put("byIdent", "pal", pal, "me", me);
+        Wire.Hear(h, Uid, $$"""{"v":1,"h":[{"s":0,"z":{{zone}},"to":"me","st":1},{"s":1,"z":{{zone}},"to":"me","st":1}]}""");
+
+        // (already in place: no skeleton needed to see which hand has to let go)
+        var hands = Headless.HandItems(remote);
+        void Check(string what, int kept, params object[] links) {
+            h.Going("Dps", "dpsNow", links);
+            for(var side = 0; side < 2; side++)
+                hands.SetValue(Headless.New("HandHold", ("Side", side), ("Actor", me), ("Zone", zone)), side);
+            h.Call("UpdateRemotes");
+            for(var side = 0; side < 2; side++)
+                Expect(wrong, $"{what}, hand {side} released", Headless.HandValue(hands.GetValue(side)!, "Releasing"), side != kept);
+        }
+        var hole = Headless.New("DpsHole");
+        Check("started here", 0, [new object[] { me, pal, 3, hole }]);
+        h.Call("RecordDpsConsent", remote, Enum.Parse(Headless.Kind("ConsentChoice")!, "Once"), "here", 4, true);
+        Expect(wrong, "the hand agreed to", h.Call("DpsAcceptedFor", remote, 4, true), true);
+        Expect(wrong, "the other hand", h.Call("DpsAcceptedFor", remote, 3, true), false);
+        Check("accepted once", 1, [new object[] { me, pal, 4, hole }]);
+        Expect(wrong, "no general permission", h.Call("DpsOkFrom", remote), false);
+        Check("ended", -1);
+        Check("another spot", -1, [new object[] { me, pal, 5, hole }]);
+        Check("same hand behind", -1, [new object[] { me, pal, 4, hole, true }]);
+        Check("the other way round", -1, [new object[] { pal, me, 4, hole }]);
+        Answer(h, "Dps", "Deny");
+        Check("refused", -1, [new object[] { me, pal, 4, hole }]);
     }
 
     private static void Back(List<string> wrong) {
