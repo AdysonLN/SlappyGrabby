@@ -190,33 +190,42 @@ internal sealed class SurfaceLook(Overlay overlay, OverlayGate picture, Func<lon
             // (a prop's foot and twice that round it)
             var tall = new Vector3(through.M12, through.M22, through.M32).Length() / 2;
             overlay.Show(OverlayLayer.Surface, new SurfaceWish((mouse - view.Pos) / view.Size, Math.Clamp(foot * 2.6f * tall / MathF.Max(HowFar, .4f), .012f, .12f), rootAt, now, OverlayView()));
-            if(overlay.Seen is { } seen && now - seen.At < 300 && CameraPosition(out var camera)) {
-                const int side = DepthProbe.Side;
-                var places = new Vector3?[side * side];
-                for(var y = 0; y < side; y++) for(var x = 0; x < side; x++) places[y * side + x] = seen.Patch[x, y];
-                var middle = places[side / 2 * side + side / 2];
-                if(middle is { } m) Saw(camera, m);
-                Func<Vector3, bool>? own = null;
-                Vector3? at = null;
-                if(slid) {
-                    // (itself, seen there: not what it stands on. It goes along at its own height)
-                    var (put, wide, high) = (p.PutAt, MathF.Max(foot * 1.3f, RpWide(p) + .01f), RpTall(p) + .02f);
-                    own = q => q.Y > put.Y + .004f && q.Y < put.Y + high && new Vector2(q.X - put.X, q.Z - put.Z).Length() < wide;
-                    if(middle is { } on && on - camera is var way && way.Y < -.02f * way.Length()) at = camera + way * ((put.Y - camera.Y) / way.Y);
-                }
-                // (worked out once for each look, not each frame)
-                if(!ReferenceEquals(done.Patch, seen.Patch) || done.For != p.Id) done = (seen.Patch, p.Id, SurfaceAt(places, side, foot, out spot, own, at, camera), spot);
-                (var how, spot) = (done.How, done.At);
-                if(how != Spot.Nothing) {
-                    why = how switch { Spot.NotFlat => "That isn't flat enough.", Spot.Edge => "Too close to the edge.", Spot.Crowded => "Something's in the way.", _ => string.Empty };
-                    if(how == Spot.Good && OnSomeone(spot)) why = "Not on someone.";
-                    return why.Length == 0;
-                }
-            }
+            if(overlay.Seen is { } seen && now - seen.At < 300 && CameraPosition(out var camera) && SaidOf(seen.Patch, camera, p, slid, out spot, out why) is { } can) return can;
         }
         var flat = RpSpotUnder(mouse, out spot);
         if(!flat) why = "That isn't flat enough.";
         return flat;
+    }
+
+    /// <summary>What a look says of a prop there. Null: nothing was seen to go by.</summary>
+    internal bool? SaidOf(DepthPatch patch, Vector3 camera, Prop p, bool slid, out Vector3 spot, out string why) {
+        const int middle = DepthProbe.Side / 2;
+        // (from where the camera is now, that look gone through already or not)
+        if(patch[middle, middle] is { } m) Saw(camera, m);
+        // (worked out once for each look, not each frame)
+        if(!ReferenceEquals(done.Patch, patch) || done.For != p.Id) done = (patch, p.Id, SpotIn(patch, camera, p, slid, out spot), spot);
+        (var how, spot) = (done.How, done.At);
+        why = how switch { Spot.NotFlat => "That isn't flat enough.", Spot.Edge => "Too close to the edge.", Spot.Crowded => "Something's in the way.", _ => string.Empty };
+        if(how == Spot.Nothing) return null;
+        if(how == Spot.Good && OnSomeone(spot)) why = "Not on someone.";
+        return why.Length == 0;
+    }
+
+    private readonly Vector3?[] places = new Vector3?[DepthProbe.Side * DepthProbe.Side];   // (a look's, while it's gone through)
+
+    private Spot SpotIn(DepthPatch patch, Vector3 camera, Prop p, bool slid, out Vector3 spot) {
+        const int side = DepthProbe.Side;
+        for(var y = 0; y < side; y++) for(var x = 0; x < side; x++) places[y * side + x] = patch[x, y];
+        var foot = RpFoot(p.Rig, p.Size);
+        Func<Vector3, bool>? own = null;
+        Vector3? at = null;
+        if(slid) {
+            // (itself, seen there: not what it stands on. It goes along at its own height)
+            var (put, wide, high) = (p.PutAt, MathF.Max(foot * 1.3f, RpWide(p) + .01f), RpTall(p) + .02f);
+            own = q => q.Y > put.Y + .004f && q.Y < put.Y + high && new Vector2(q.X - put.X, q.Z - put.Z).Length() < wide;
+            if(places[side / 2 * side + side / 2] is { } on && on - camera is var way && way.Y < -.02f * way.Length()) at = camera + way * ((put.Y - camera.Y) / way.Y);
+        }
+        return SurfaceAt(places, side, foot, out spot, own, at, camera);
     }
 
     /// <summary>On a player, an NPC, a pet: it'd hang in the air once they've gone.</summary>

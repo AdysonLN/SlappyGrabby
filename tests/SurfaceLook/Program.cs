@@ -3,8 +3,10 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Linq.Expressions;
 using System.Numerics;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 
 namespace GrabbySlappy.Tests;
 
@@ -30,6 +32,7 @@ internal static partial class Program {
         Spots();
         Standing();
         People();
+        Asked();
         var file = Path.Combine(Headless.Meta("Here"), "numbers.txt");
         if(write) File.WriteAllLines(file, seen.Select(s => $"{s.Name}: {s.Said}"));
         var were = File.ReadAllLines(file).Select(l => l.Split(": ", 2)).ToDictionary(l => l[0], l => l[1]);
@@ -165,9 +168,9 @@ internal static partial class Program {
         rig.GetType().GetProperty("Lies")!.SetValue(rig, lies);
         return rig;
     }
-    private static object Prop(object rig, float size) {
+    private static object Prop(object rig, float size, long id = 7) {
         var kind = Headless.Dll.GetType("SlappyProps.Prop")!;
-        return kind.GetConstructors(Headless.Any).Single().Invoke([7L, "made up", rig, 1L, Enum.ToObject(Headless.Dll.GetType("SlappyProps.Hand")!, 0), size, 0f]);
+        return kind.GetConstructors(Headless.Any).Single().Invoke([id, "made up", rig, 1L, Enum.ToObject(Headless.Dll.GetType("SlappyProps.Hand")!, 0), size, 0f]);
     }
 
     private static void Standing() {
@@ -200,5 +203,72 @@ internal static partial class Program {
         foreach(var bone in new[] { "j_kao", "j_ude_b_l", "j_te_r", "j_kosi" }) foreach(var off in new[] { 0, .05f, .088f, .092f, .2f }) foreach(var (to, way) in new[] { ("ahead", Vector3.UnitZ), ("up", Vector3.UnitY), ("aside", Vector3.UnitX) })
             See($"on somebody, {bone} {Said(off)} {to}", near.Invoke(null, [them, BoneAt(bone) + way * off, .09f]));
         See("on somebody, who isn't drawn", near.Invoke(null, [me.Address, away, .09f]));
+    }
+
+    // ---- one look after another, as the mouse is asked about each frame
+
+    private static object look = null!;                       // (the plugin's own SurfaceLook)
+    private static MethodInfo SaidOf => look.GetType().GetMethod("SaidOf", Headless.Any)!;
+    private static float HowFar => (float)look.GetType().GetProperty("HowFar", Headless.Any)!.GetValue(look)!;
+
+    /// <summary>What the depth probe hands out, with those places in it.</summary>
+    private static object Patch(Vector3?[] places) {
+        var kind = SaidOf.GetParameters()[0].ParameterType;
+        var patch = RuntimeHelpers.GetUninitializedObject(kind);
+        kind.GetField("places", Headless.Any)!.SetValue(patch, places);
+        return patch;
+    }
+    private static (bool? Can, Vector3 Spot, string Why) SaidAt(object patch, Vector3 camera, object p, bool slid) {
+        object?[] a = [patch, camera, p, slid, null, null];
+        var can = (bool?)SaidOf.Invoke(look, a);
+        return (can, (Vector3)a[4]!, (string)a[5]!);
+    }
+
+    /// <summary>What a hundred times the same question leave behind.</summary>
+    private static long Left(object patch, Vector3 camera, object p, bool slid) {
+        var (spot, why) = (Expression.Variable(typeof(Vector3)), Expression.Variable(typeof(string)));
+        var ask = Expression.Lambda<Action>(Expression.Block([spot, why], Expression.Call(Expression.Constant(look), SaidOf, Expression.Constant(patch), Expression.Constant(camera), Expression.Constant(p), Expression.Constant(slid), spot, why))).Compile();
+        ask();
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for(var i = 0; i < 100; i++) ask();
+        return GC.GetAllocatedBytesForCurrentThread() - before;
+    }
+
+    private static readonly Dictionary<string, string> Whys = new() { ["Good"] = "", ["NotFlat"] = "That isn't flat enough.", ["Edge"] = "Too close to the edge.", ["Crowded"] = "Something's in the way.", ["Nothing"] = "" };
+
+    private static void Asked() {
+        Headless.Around(Headless.Someone("Testa Probe", 0, new(100, 5, 87)));   // (nobody near)
+        look = Headless.Field(Headless.PluginType, "surfaceLook")!.GetValue(h.Plugin)!;
+        var glass = Prop(Rig([-.04f, -.035f, -.01f, .04f, .035f, .15f], false), 1);
+        const float foot = .028f;
+        var (wrong, far) = (new List<string>(), new List<string>());
+        foreach(var (name, eye, places) in Looks()) {
+            var (how, spot) = SpotAt(places, foot, null, null, eye);
+            var said = SaidAt(Patch(places), eye, glass, false);
+            if(said != (how!.ToString() is var h && h == "Nothing" ? null : h == "Good", spot, Whys[h!])) wrong.Add($"{name}: {how} {spot}, said {said}");
+            if(places[Side / 2 * Side + Side / 2] is { } m && MathF.Abs(HowFar - Vector3.Distance(eye, m)) > 1e-5f) far.Add(name);
+        }
+        Check(wrong.Count == 0, "each look: the spot and the reason are those of its places", string.Join("; ", wrong.Take(3)));
+        Check(far.Count == 0, "...and how far it is to what's in the middle", string.Join("; ", far));
+
+        var near = Vector3.Lerp(Top, Eye, .5f);
+        var seenThere = Look(near, Top, .09f, 0, Table, Floor);
+        var patch = Patch(seenThere);
+        var was = SaidAt(patch, near, glass, false);
+        var again = SaidAt(patch, near + new Vector3(0, .5f, 0), glass, false);
+        Check(was.Can == true && again == was, "the same look from a camera that's gone on: the same spot", again);
+        Check(MathF.Abs(HowFar - Vector3.Distance(near + new Vector3(0, .5f, 0), seenThere[Side / 2 * Side + Side / 2]!.Value)) < 1e-5f, "...but it's that much further", HowFar);
+        var wall = Patch(Look(near, Top, .09f, 0, Block(new(99, 4, 80), new(101, 8, 80.2f))));
+        Check(Left(wall, near, glass, false) is var left && left == 0, "the mouse at rest on one look: nothing left behind", $"{left} bytes in a hundred frames");
+
+        // (one that's down there itself, seen: slid along it stands, put anew it doesn't)
+        var withCup = Look(near, Top, .09f, 0, Table, Floor, Cup(Top, .03f, .12f));
+        var cup = Patch(withCup);
+        var down = Prop(Rig([-.03f, -.03f, 0, .03f, .03f, .12f], false), 1, 8);
+        down.GetType().GetProperty("PutAt", Headless.Any)!.SetValue(down, Top);
+        var slid = SaidAt(cup, near, down, true);
+        Check(slid.Can == true && Vector3.Distance(slid.Spot, Top) < .03f, "one slid along isn't in its own way", slid);
+        Check(SaidAt(cup, near, glass, false).Spot is var beside && beside == SpotAt(withCup, foot, null, null, near).Spot && Vector3.Distance(beside, slid.Spot) > .01f, "another prop, the same look: worked out for that one", beside);
+        Check(SaidAt(Patch(Look(near, Top, .09f, 0)), near, glass, false) == (null, Vector3.Zero, ""), "nothing seen: nothing said of it, by the game's collision then");
     }
 }
