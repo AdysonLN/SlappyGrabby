@@ -8,7 +8,7 @@ namespace GrabbySlappy;
 
 /// <summary>One face while it's put on, a part after the other: what the game has it doing, that taken off, the steady face or a style, the
 /// reactions, a sign's or a prop's, the response, the eyes, the tongue, the blink - and all of it written. Each part goes on top of those before
-/// it, so their order is the face's (Faces.WearFace). Begun anew for every face and frame; keeps nothing for the next.</summary>
+/// it, so their order is the face's (Faces.Wear). Begun anew for every face and frame; keeps nothing for the next.</summary>
 internal sealed unsafe class FaceWork {
     private hkaPose* pose;
     private int count;

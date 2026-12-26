@@ -95,7 +95,7 @@ public sealed partial class Plugin {
         return surface.Resolved = hit;
     }
 
-    // Read the face after WearFace, even if a body picker cached earlier transforms.
+    // Read the face after it's worn, even if a body picker cached earlier transforms.
     private unsafe Vector3 DroolVertex(nint actor, hkaPose* pose, Dictionary<string, int> names, HandPoint point) {
         var result = Vector3.Zero;
         var total = 0f;
