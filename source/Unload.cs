@@ -94,7 +94,7 @@ public sealed partial class Plugin {
         new("fonts", SharpFonts.Stop, Unloaded),
         new("tick", () => Framework.Update -= OnFrameworkUpdate, Unloaded),
         new("measured bodies", MeasuredDrop, Unloaded),   // (APE measures them on a thread of its own, that waits 2 s for the next one: told to end. After the windows, which would begin another)
-        new("pair menu", () => ContextMenu.OnMenuOpened -= OnPairMenuOpened, Unloaded),
+        new("pair menu", () => ContextMenu.OnMenuOpened -= pairPermissions.OnPairMenuOpened, Unloaded),
         new("logout listener", () => Client.Logout -= OnLogout, Unloaded),
         new("server info bar", RemoveServerInfoBar, Unloaded),
 
@@ -118,7 +118,7 @@ public sealed partial class Plugin {
         new("target arrow listener", targetCircle.StopListening, Unloaded),
         new("target circle", targetCircle.RestoreCircle, Unloaded, TurnedOff),
         new("target arrow", targetCircle.RestoreArrow, Unloaded, TurnedOff),
-        new("sync", StopSync, Unloaded),   // (turned off: 1.5 s later, the let go sent first - Frame.cs)
+        new("sync", serverLink.StopSync, Unloaded),   // (turned off: 1.5 s later, the let go sent first - Frame.cs)
         new("toy links", ownToys.ShutdownToys, Unloaded),
         new("leader", () => ShowLeader(0, null, default), Unloaded, TurnedOff),   // (the one leading you: drawn where they are again)
         new("led", EndLed, TurnedOff),

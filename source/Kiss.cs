@@ -80,7 +80,7 @@ public sealed partial class Plugin {
 
     /// <summary>The target lip kiss key: held - or, set to toggle, pressed once on and once off.</summary>
     private bool LipKissKeyHeld() {
-        var down = CapturingKey == 0 && config.LipKissKey != 0 && config.Enabled && ComboDown(config.LipKissKey);
+        var down = keys.Capturing == 0 && config.LipKissKey != 0 && config.Enabled && keys.Down(config.LipKissKey);
         var pressed = down && !lipKissKeyWas;
         lipKissKeyWas = down;
         if(!config.LipKissToggle || !config.Enabled) { lipKissOn = false; return down; }

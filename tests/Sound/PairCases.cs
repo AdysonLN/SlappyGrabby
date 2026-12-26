@@ -17,7 +17,7 @@ namespace GrabbySlappy.Tests {
 
         private static (Settings Settings, PairSounds Pairs) Made() {
             var settings = new Settings { SyncOwner = 7 };
-            return (settings, new PairSounds(() => PairAudioSettings.Of(settings), who => who switch {
+            return (settings, new PairSounds(settings, who => who switch {
                 Direct => ("CODE", true), Auto => ("char", false), Special => ("other", false), NotAllowed => (string.Empty, false), _ => null,
             }, ident => ident == "other"));
         }
@@ -35,7 +35,9 @@ namespace GrabbySlappy.Tests {
             Check("...one who isn't heard through none either", !pairs.Allow(NotAllowed, out none) && none == null);
             Check("...a pair's through the same one each time", pairs.Allow(Direct, out var one) && pairs.Allow(Direct, out var again) && one != null && one == again && one.Direct);
 
-            pairs.Prefs.DirectMuted = true;
+            Check("hearing pairs and reading their defaults save nothing", !pairs.AllMuted && !pairs.DirectMuted &&
+                !pairs.Muted("char", false, false) && pairs.Override("char") == null && pairs.AutoNames.Count == 0 && settings.PairAudio.Count == 0);
+            pairs.DirectMuted = true;
             Check("direct pairs muted: the others heard", Heard(pairs) == "235", Heard(pairs));
             pairs.Refresh();
             Check("...what's sounding of them stopped, of nobody else", one!.Stopped && pairs.Allow(Auto, out var auto) && !auto!.Stopped);
@@ -44,22 +46,26 @@ namespace GrabbySlappy.Tests {
             pairs.Mute("CODE", null, null);
             Check("...that taken back: as the group is", Heard(pairs) == "235", Heard(pairs));
 
-            (_, pairs) = Made();
-            pairs.Prefs.AutoMuted = true;
+            (settings, pairs) = Made();
+            settings.PairAudio[settings.SyncOwner] = new() { AutoMuted = true };
             Check("auto pairs muted: not one with choices of its own", Heard(pairs) == "135", Heard(pairs));
 
             (_, pairs) = Made();
             pairs.Allow(Auto, out auto);
             pairs.Mute("char", true, "Somebody");
-            Check("one muted: stopped, not heard, its name kept", auto!.Stopped && Heard(pairs) == "135" && pairs.Prefs.AutoNames["char"] == "Somebody", Heard(pairs));
+            Check("one muted: stopped, not heard, its name kept", auto!.Stopped && Heard(pairs) == "135" && pairs.AutoNames["char"] == "Somebody", Heard(pairs));
             pairs.Promote("CODE", "char");
-            Check("...a direct pair now: muted by the code", Heard(pairs) == "235" && pairs.Prefs.AutoNames.Count == 0 && !pairs.Prefs.Overrides.ContainsKey("char"), Heard(pairs));
+            Check("...a direct pair now: muted by the code", Heard(pairs) == "235" && pairs.AutoNames.Count == 0 && pairs.Override("char") == null, Heard(pairs));
 
             (settings, pairs) = Made();
-            pairs.Prefs.AllMuted = true;
+            pairs.AllMuted = true;
             Check("all muted: yours and strangers' are heard", Heard(pairs) == "5" && pairs.Allow(0, out _), Heard(pairs));
             settings.SyncOwner = 8;
-            Check("...another character has settings of their own", Heard(pairs) == "1235" && settings.PairAudio.Count == 2, Heard(pairs));
+            pairs.Mute("char", null, "Somebody");
+            pairs.Promote("CODE", "char");
+            Check("...another character: nothing to clear or promote", Heard(pairs) == "1235" && !settings.PairAudio.ContainsKey(8), Heard(pairs));
+            pairs.Mute("CODE", false, null);
+            Check("...their first edit saves even an explicit unmute", settings.PairAudio.Count == 2 && settings.PairAudio[7].AllMuted && pairs.Override("CODE") == false);
 
             (_, pairs) = Made();
             pairs.Allow(Direct, out one);

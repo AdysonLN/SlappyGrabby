@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
-using Dalamud.Game.ClientState.Keys;
 using Dalamud.Interface;
 using Dalamud.Interface.Windowing;
 using Dalamud.Interface.Textures;
@@ -10,6 +9,7 @@ using Dalamud.Interface.Textures.TextureWraps;
 using static GrabbySlappy.Look;
 using static GrabbySlappy.Plugin.MainTiles;
 using static GrabbySlappy.PluginInfo;
+using Extra = GrabbySlappy.KeyList.Extra;
 using Verb = GrabbySlappy.CommandTable.Verb;
 
 namespace GrabbySlappy;
@@ -57,10 +57,12 @@ public sealed partial class Plugin {
 
         internal static bool TileOnTarget(string id) => id is not ("phone" or "dangle" or "leash" or "face" or "signs" or "props" or "status");
 
-        internal static int TileKeyCombo(Plugin plugin, string id) => id switch {
-            "hold" => plugin.config.HoldHandsKey, "carry" => plugin.config.CarryKey, "tail" => plugin.config.TailDragKey, "kiss" => plugin.config.LipKissKey,
-            "hug" => plugin.config.HugKey, "leash" => plugin.config.LeashKey, _ => 0
+        internal static KeyList.Row? TileKey(string id) => id switch {
+            "hold" => KeyList.HoldHands, "carry" => KeyList.Carry, "tail" => KeyList.TailDrag, "kiss" => KeyList.LipKiss,
+            "hug" => KeyList.Hug, "leash" => KeyList.Leash, _ => null
         };
+
+        internal static int TileKeyCombo(Plugin plugin, string id) => TileKey(id)?.Field(plugin.config) ?? 0;
 
         internal static readonly (int Which, string Letter, string Name)[] CompactSpots = { (0, "P", "Pussy"), (1, "A", "Anus"), (2, "O", "Oral"), (DpsTits, "T", "Titjob"), (DpsLeftHand, "L", "Left hand"), (DpsRightHand, "R", "Right hand") };
     }
@@ -151,7 +153,7 @@ public sealed partial class Plugin {
             var left = ImGui.GetCursorPosX();
             var padding = style.WindowPadding;
             var size = ImGui.GetWindowSize();
-            changed |= plugin.pairSizing.BeginFrame(size.Y, ImGui.IsMouseDown(ImGuiMouseButton.Left));
+            changed |= plugin.pairListView.BeginFrame(size.Y, ImGui.IsMouseDown(ImGuiMouseButton.Left));
             if(kept < 0) kept = Math.Clamp(config.WindowZooms.TryGetValue(ZoomKey, out var savedZoom) ? savedZoom : config.LastWindowZoom, MinZoom, MaxZoom);
             if(ZoomDrag.Wheel(ref kept, MinZoom, MaxZoom)) {
                 config.WindowZooms[ZoomKey] = config.LastWindowZoom = kept;
@@ -185,7 +187,7 @@ public sealed partial class Plugin {
             }
             // (a key being set from a button's right-click: caught here, the keybinds tab not open - and a mouse button just
             // set let go of: till then no key's button takes a click)
-            if(plugin.CapturingKey != 0 || plugin.CaptureMouseGuard > 0) UpdateKeyCapture(config);
+            if(plugin.keys.Capturing != 0 || plugin.keys.CaptureMouseGuard > 0) UpdateKeyCapture(config);
 
             if(!MainLayout.Valid(config.SectionOrder)) config.SectionOrder = MainLayout.Default();
             if(draftOrder != null) changed |= EditBar(layout);
@@ -377,7 +379,7 @@ public sealed partial class Plugin {
                     ImGui.PopStyleVar();
                     if(fitted) {
                         ImGui.TableNextColumn();
-                        changed |= plugin.DrawSyncSettings();
+                        changed |= plugin.syncToolbar.DrawSyncSettings();
                         ImGui.EndTable();
                     }
                     EndCard(layout);
@@ -390,7 +392,7 @@ public sealed partial class Plugin {
             var tall = ImGui.GetCursorPosY() + padding.Y;
             Flags = tall > view.Size.Y && !ImGui.GetIO().KeyCtrl ? Flags & ~ImGuiWindowFlags.NoScrollWithMouse : Flags | ImGuiWindowFlags.NoScrollWithMouse;
             var wanted = new Vector2(MathF.Round(layout + padding.X * 2), MathF.Round(MathF.Min(tall, view.Size.Y)));
-            var bounds = plugin.pairSizing.Measure(tall,view.Size.Y);
+            var bounds = plugin.pairListView.Measure(tall,view.Size.Y);
             sizeLeast = new Vector2(MathF.Ceiling(least + padding.X * 2), bounds.Min);
             sizeMost = new Vector2(MathF.Ceiling(sideWide + padding.X * 2), bounds.Max);
             if(MathF.Abs(size.X - wanted.X) > 1f || size.Y != wanted.Y) {
@@ -652,16 +654,17 @@ public sealed partial class Plugin {
                 if(ActionTile(id + t.Id, waiting ? FontAwesomeIcon.Clock : t.Icon, names ? t.Label : null,
                     new Vector2(w, round), t.Lit || waiting, accent, lit, missing, coloured: true) && plugin.quickDrag == null) t.Do();   // (dragged to the Quick Bar and back: not a click)
                 plugin.QuickDragSource("main:" + t.Id);
+                var binding = TileKey(t.Id);
                 if(ImGui.IsItemHovered()) {
-                    var key = TileKeyCombo(plugin, t.Id);
+                    var key = binding?.Field(plugin.config) ?? 0;
                     var target = TileOnTarget(t.Id) ? Targets.Target : null;
                     var heading = target == null ? t.Label : $"{t.Label} - Target: {target.Name.TextValue}";
                     var detail = waiting ? "Waiting for a response.\n" + t.Tip : missing ? "Select a target first.\n" + t.Tip : t.Tip;
-                    var menu = TileKey(t.Id) == 0 ? "Command" : "Keybind and command";
-                    if(key != 0) PluginTip.Show(heading, detail, (t.Label, "LMB"), ("Keybind", Plugin.ComboLabel(key)), (menu, "RMB"));
+                    var menu = binding == null ? "Command" : "Keybind and command";
+                    if(key != 0) PluginTip.Show(heading, detail, (t.Label, "LMB"), ("Keybind", ComboLabel(key)), (menu, "RMB"));
                     else PluginTip.Show(heading, detail, (t.Label, "LMB"), (menu, "RMB"));
                 }
-                BindPopup(t.Id, t.Label, TileKey(t.Id), TileCommand(t.Id));
+                BindPopup(t.Id, t.Label, binding, TileCommand(t.Id));
                 x += w + 6 * Scale;
             }
             ImGui.SetCursorScreenPos(new Vector2(rowAt.X, rowAt.Y + height + BlockGap));
@@ -710,7 +713,7 @@ public sealed partial class Plugin {
                         DpsSpotClicked(which, bottom);
                     plugin.QuickDragSource($"dps:{(bottom ? "bot" : "top")}:{which}");
                     if(ImGui.IsItemHovered()) PluginTip.Show(name, DpsCommandText(which, bottom), (bottom ? "Receive" : "Give", "LMB"), ("Command", "RMB"));
-                    BindPopup($"{key}{which}", DpsWindowSpots[which], 0, DpsCommandText(which, bottom));
+                    BindPopup($"{key}{which}", DpsWindowSpots[which], null, DpsCommandText(which, bottom));
                 }
                 DpsPartPicker();
             }
@@ -718,7 +721,7 @@ public sealed partial class Plugin {
                 ImGui.SetCursorScreenPos(new Vector2(rowAt.X + width - 70 * Scale, top));
                 if(ActionTile("plappy", FontAwesomeIcon.Film, null, new Vector2(height), plugin.animationSync.AnimOn || plugin.animationSync.AnimAsks().Count > 0, Amber, AmberLit)) OpenPlugin(Plappy);
                 if(ImGui.IsItemHovered()) PluginTip.Show("Plappy", "Plappy's library: pick a partner animation and play it with your pairs - again: away.  (/plappy)", ("Plappy", "LMB"), ("Command", "RMB"));
-                BindPopup("plappy", "Plappy", 0, TileCommand("plappy"));
+                BindPopup("plappy", "Plappy", null, TileCommand("plappy"));
             }
             ImGui.SetCursorScreenPos(new Vector2(rowAt.X + width - 36 * Scale, top));
             if(ActionTile("dpssettings", FontAwesomeIcon.SlidersH, null, new Vector2(height), false, Amber, AmberLit)) plugin.OpenDps(true);
@@ -741,8 +744,8 @@ public sealed partial class Plugin {
             foreach(var remote in plugin.remotes.Values) if(remote.Owner != 0) near++;
             var (_, height) = CompactRowBegin("sync", $"SYNC ({near})", FontAwesomeIcon.Wifi, Sky, ref syncOpen, width, ref changed);
             var enabled = config.Enabled && config.SyncEnabled;
-            if(enabled) plugin.KeepOnlineCount();
-            var state = !config.Enabled ? "Slappy is off" : !config.SyncEnabled ? "Offline" : plugin.SyncStatus;
+            if(enabled) plugin.onlineCount.KeepOnlineCount();
+            var state = !config.Enabled ? "Slappy is off" : !config.SyncEnabled ? "Offline" : plugin.serverLink.SyncStatus;
             if(state == "Off") state = "Offline";
             var connected = state == "Connected";
             var pending = state is "Connecting..." or "Signing in...";
@@ -753,7 +756,7 @@ public sealed partial class Plugin {
                 lastSyncState = state;
             }
             if(connected) {
-                var count = plugin.onlineText;
+                var count = plugin.onlineCount.Text;
                 if(count != lastOnlineCount) {
                     lastOnlineCount = count;
                     connectedLabel = $"Connected  ·  {count}";
@@ -800,7 +803,6 @@ public sealed partial class Plugin {
 
         // ---------------------------------------------------------------- right-click: the button's key and command
 
-        private static int TileKey(string id) => id switch { "hold" => 5, "carry" => 13, "tail" => 23, "kiss" => 15, "hug" => 16, "leash" => 14, _ => 0 };
         private static string TileCommand(string id) => id switch {
             "hold" => CommandTable.Text(Verb.Hold), "carry" => CommandTable.Text(Verb.Carry), "tail" => CommandTable.Text(Verb.Tail),
             "kiss" => CommandTable.Text(Verb.KissTarget), "hug" => CommandTable.Text(Verb.Hug), "leash" => CommandTable.Text(Verb.Leash),
@@ -819,17 +821,16 @@ public sealed partial class Plugin {
             var (name, command) = which switch { 20 => ("Cum", CommandTable.Text(Verb.Cum)), 21 => ("Aimed cum", CommandTable.Text(Verb.Aim)), _ => ("Climax", CommandTable.Text(Verb.Climax)) };
             ImGui.TextColored(Soft, name);
             ImGui.Separator();
-            if(plugin.CapturingKey != 0 || plugin.CaptureMouseGuard > 0) UpdateKeyCapture(config);
+            if(plugin.keys.Capturing != 0 || plugin.keys.CaptureMouseGuard > 0) UpdateKeyCapture(config);
             if(ImGui.BeginTable("##heartbindtable", 4, ImGuiTableFlags.SizingFixedFit)) {
                 ImGui.TableSetupColumn("what", ImGuiTableColumnFlags.WidthFixed, 70 * Scale);
                 ImGui.TableSetupColumn("key", ImGuiTableColumnFlags.WidthFixed, 170 * Scale);
                 ImGui.TableSetupColumn("mode", ImGuiTableColumnFlags.WidthFixed, 1);
                 ImGui.TableSetupColumn("clear", ImGuiTableColumnFlags.WidthFixed);
-                var none = false;
                 var changed = which switch {
-                    20 => KeyRow(20, "Keybind", ref config.CumKey, true, false, ref none, "Just you come."),
-                    21 => KeyRow(21, "Keybind", ref config.CumAimKey, true, false, ref none, "Then click where it goes."),
-                    _ => KeyRow(19, "Keybind", ref config.ClimaxKey, true, false, ref none, "You come - in a DPS it's built up to, everyone in it going faster. The others come by their own."),
+                    20 => KeyRow(config, KeyList.Cum, "Keybind", "Just you come."),
+                    21 => KeyRow(config, KeyList.CumAim, "Keybind", "Then click where it goes."),
+                    _ => KeyRow(config, KeyList.Climax, "Keybind", "You come - in a DPS it's built up to, everyone in it going faster. The others come by their own."),
                 };
                 ImGui.EndTable();
                 if(changed) plugin.Save();
@@ -897,29 +898,28 @@ public sealed partial class Plugin {
             PluginTip.EndPopup();
         }
 
-        private void BindPopup(string id, string name, int key, string command) {
+        private void BindPopup(string id, string name, KeyList.Row? key, string command) {
             if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) ImGui.OpenPopup("##bind" + id);
             if(!PluginTip.BeginPopup("##bind" + id)) return;
             var config = plugin.config;
             ImGui.TextColored(Soft, name);
             ImGui.Separator();
-            if(key != 0 && ImGui.BeginTable("##bindtable" + id, 4, ImGuiTableFlags.SizingFixedFit)) {
+            if(key != null && ImGui.BeginTable("##bindtable" + id, 4, ImGuiTableFlags.SizingFixedFit)) {
                 ImGui.TableSetupColumn("what", ImGuiTableColumnFlags.WidthFixed, 70 * Scale);
                 ImGui.TableSetupColumn("key", ImGuiTableColumnFlags.WidthFixed, 170 * Scale);
-                ImGui.TableSetupColumn("mode", ImGuiTableColumnFlags.WidthFixed, key == 15 ? 70 * Scale : 1);   // (the kiss: Hold / Toggle, as wide as in the keybinds tab)
+                ImGui.TableSetupColumn("mode", ImGuiTableColumnFlags.WidthFixed, key == KeyList.LipKiss ? 70 * Scale : 1);   // (the kiss: Hold / Toggle, as wide as in the keybinds tab)
                 ImGui.TableSetupColumn("clear", ImGuiTableColumnFlags.WidthFixed);
-                var none = false;
-                var changed = key switch {
-                    5 => KeyRow(5, "Keybind", ref config.HoldHandsKey, true, false, ref none, "Your target: their hand taken - again: let go."),
-                    13 => KeyRow(13, "Keybind", ref config.CarryKey, true, false, ref none, "Your target: picked up - or put down."),
-                    23 => KeyRow(23, "Keybind", ref config.TailDragKey, true, false, ref none, "Your target: dragged along by the tail - or let go."),
-                    15 => KeyRow(15, "Keybind", ref config.LipKissKey, true, true, ref config.LipKissToggle, "Hold it: you kiss your target on the lips. Let go: the kiss ends.\nToggle: press once to kiss, again to end it."),
-                    16 => KeyRow(16, "Keybind", ref config.HugKey, true, false, ref none, "Your arms round your target - again: let go."),
-                    14 => KeyRow(14, "Keybind", ref config.LeashKey, true, false, ref none, "The leash menu."),
-                    _ => false,
-                };
+                var changed = KeyRow(config, key, "Keybind", id switch {
+                    "hold" => "Your target: their hand taken - again: let go.",
+                    "carry" => "Your target: picked up - or put down.",
+                    "tail" => "Your target: dragged along by the tail - or let go.",
+                    "kiss" => "Hold it: you kiss your target on the lips. Let go: the kiss ends.\nToggle: press once to kiss, again to end it.",
+                    "hug" => "Your arms round your target - again: let go.",
+                    "leash" => "The leash menu.",
+                    _ => string.Empty,
+                });
                 // (the kiss: the key that puts your lips anywhere on someone, with the mouse - and how it works)
-                if(key == 15) changed |= KeyRow(8, "Anywhere", ref config.KissKey, true, true, ref config.KissToggle, "Hold it and hold the left mouse button on someone's skin: your lips go there (on their mouth: a kiss on the lips).\nThe middle button slides them; the hand lock keeps them there.\nToggle: the kiss stays after you let go of the mouse - press the key again to end it.");
+                if(key == KeyList.LipKiss) changed |= KeyRow(config, KeyList.Kiss, "Anywhere", "Hold it and hold the left mouse button on someone's skin: your lips go there (on their mouth: a kiss on the lips).\nThe middle button slides them; the hand lock keeps them there.\nToggle: the kiss stays after you let go of the mouse - press the key again to end it.");
                 ImGui.EndTable();
                 if(changed) plugin.Save();
             } else ImGui.TextColored(Muted, "No keybind for this one.");
@@ -1133,19 +1133,19 @@ public sealed partial class Plugin {
         internal void UpdateKeyCapture(Settings config) {
             if(keysDrawnFrame == ImGui.GetFrameCount()) return;
             keysDrawnFrame = ImGui.GetFrameCount();
-            plugin.CaptureGuardTick();
-            if(plugin.CapturingKey != 0) CaptureKey(config);
+            plugin.keys.CaptureGuardTick();
+            if(plugin.keys.Capturing != 0) CaptureKey(config);
         }
 
         private readonly Dictionary<int,(int Combo, string Label)> bindingLabels = new();
 
         internal void BindingButton(int which, int key, float width) {
-            var capturing = plugin.CapturingKey == which;
+            var capturing = plugin.keys.Capturing == which;
             if(!bindingLabels.TryGetValue(which,out var cached) || cached.Combo != key)
-                bindingLabels[which] = cached = (key, Plugin.ComboLabel(key) + $"###Key{which}");
-            var shown = capturing ? (capturingSoFar != 0 ? Plugin.ComboLabel(capturingSoFar) + " + ..." : "Press keys... (Esc: cancel)") + $"###Key{which}" : cached.Label;
-            if(ImGui.Button(shown, new Vector2(width, 0)) && plugin.CaptureMouseGuard <= 0)
-                plugin.CapturingKey = capturing ? 0 : which;
+                bindingLabels[which] = cached = (key, ComboLabel(key) + $"###Key{which}");
+            var shown = capturing ? (capturingSoFar != 0 ? ComboLabel(capturingSoFar) + " + ..." : "Press keys... (Esc: cancel)") + $"###Key{which}" : cached.Label;
+            if(ImGui.Button(shown, new Vector2(width, 0)) && plugin.keys.CaptureMouseGuard <= 0)
+                plugin.keys.Capture(capturing ? 0 : which);
         }
 
         internal bool DrawKeys(Settings config) {
@@ -1173,8 +1173,7 @@ public sealed partial class Plugin {
                 }
                 ImGui.Spacing();
             }
-            changed |= plugin.DrawKeyConditions(Scale);
-            var none = false;
+            changed |= plugin.keyConditions.DrawKeyConditions(Scale);
             bool Group(string title, string id) {
                 ImGui.Spacing();
                 ImGui.TextColored(new Vector4(0.95f, 0.55f, 0.85f, 1f), title);
@@ -1189,57 +1188,54 @@ public sealed partial class Plugin {
                 return true;
             }
             if(Group("Hands", "##keyshands")) {
-                    changed |= KeyRow(10, "Left Hand (Grab/Slap)", ref config.LeftHandKey, false, false, ref none, "With the grab key held: your left hand.");
-                    changed |= KeyRow(11, "Right Hand (Grab/Slap)", ref config.RightHandKey, false, false, ref none, "With the grab key held: your right hand.");
-                    changed |= KeyRow(12, "Slide (Hands/Mouth)", ref config.SlideKey, false, false, ref none, "Held: the hand on a body - or your mouth - follows the mouse over the skin.");
-                    changed |= KeyRow(1, "Grab / slap", ref config.Key, false, false, ref none, "Hold it and click a body: a quick click slaps, holding grabs and pulls.\nHolding: middle mouse slides the hand; the other hand's button, held and dragged, moves your elbow.\nA hand that stays there: drag its elbow with this key held.");
-                    changed |= KeyRow(2, "Group grab", ref config.GroupKey, false, false, ref none, "Hold it instead of the grab key: both sides at once (both cheeks, both breasts).");
-                    changed |= KeyRow(3, "Hand lock", ref config.HandLockKey, true, false, ref none, "Press: your hands keep holding after you let go of the mouse.\nPress again: the grabs let go (hand holding and leashes stay - \"Let go of all\" ends those).");
-                    changed |= HideNoteTick(3, ref config.HideLockNote);
-                    changed |= KeyRow(4, "Mirror hands", ref config.UpDownMirrorKey, true, false, ref none, "Press: group grabs move one side up, the other down.\nPress again: both sides move the same way.");
-                    changed |= HideNoteTick(4, ref config.HideMirrorNote);
-                    changed |= KeyRow(6, "Let go of all", ref config.LetGoKey, true, false, ref none, "Everything lets go: your hands, your leashes (back in your hands), walking with anyone -\nand you slip off a pair's leash. Also: /slappy stop");
+                    changed |= KeyRow(config, KeyList.LeftHand, "Left Hand (Grab/Slap)", "With the grab key held: your left hand.");
+                    changed |= KeyRow(config, KeyList.RightHand, "Right Hand (Grab/Slap)", "With the grab key held: your right hand.");
+                    changed |= KeyRow(config, KeyList.Slide, "Slide (Hands/Mouth)", "Held: the hand on a body - or your mouth - follows the mouse over the skin.");
+                    changed |= KeyRow(config, KeyList.Grab, "Grab / slap", "Hold it and click a body: a quick click slaps, holding grabs and pulls.\nHolding: middle mouse slides the hand; the other hand's button, held and dragged, moves your elbow.\nA hand that stays there: drag its elbow with this key held.");
+                    changed |= KeyRow(config, KeyList.Group, "Group grab", "Hold it instead of the grab key: both sides at once (both cheeks, both breasts).");
+                    changed |= KeyRow(config, KeyList.HandLock, "Hand lock", "Press: your hands keep holding after you let go of the mouse.\nPress again: the grabs let go (hand holding and leashes stay - \"Let go of all\" ends those).");
+                    changed |= HideNoteTick(KeyList.HandLock.Number, ref config.HideLockNote);
+                    changed |= KeyRow(config, KeyList.UpDownMirror, "Mirror hands", "Press: group grabs move one side up, the other down.\nPress again: both sides move the same way.");
+                    changed |= HideNoteTick(KeyList.UpDownMirror.Number, ref config.HideMirrorNote);
+                    changed |= KeyRow(config, KeyList.LetGo, "Let go of all", "Everything lets go: your hands, your leashes (back in your hands), walking with anyone -\nand you slip off a pair's leash. Also: /slappy stop");
                 ImGui.EndTable();
             }
             if(Group("Body", "##keysbody")) {
-                    changed |= KeyRow(8, "Kiss", ref config.KissKey, true, true, ref config.KissToggle, "Hold it and hold the left mouse button on someone's skin: your lips go there (on their mouth: a kiss on the lips).\nThe middle button slides them; the hand lock keeps them there. Kissing mode on or not.\nToggle: the kiss stays after you let go of the mouse - press the key again to end it.");
-                    changed |= KeyRow(15, "Target lip kiss", ref config.LipKissKey, true, true, ref config.LipKissToggle, "Hold it: you kiss your target on the lips - no click (nobody targeted: whoever's nearest). Let go: the kiss ends.\nToggle: press once to kiss, again to end it. Kissing mode on or not.");
-                    changed |= KeyRow(16, "Hug", ref config.HugKey, true, false, ref none, "Your arms round your target, from wherever you stand by them. Press again: let go.  (/slappy hug)");
-                    changed |= KeyRow(9, "Crouch", ref config.CrouchKey, true, false, ref none, "Hold it and turn the mouse wheel: down you go, a notch at a time - and back up.");
-                    changed |= KeyRow(7, "Undress", ref config.UndressKey, true, false, ref none, "With a hand on someone: what they wear where your last-placed hand is comes off\n(head, top, gloves, legs, shoes) - through Glamourer; what it becomes is in the cog's Undress tab. A pair is asked first, and it's their game that does it.\nYourself: at once. /slappy redress puts everything back.");
+                    changed |= KeyRow(config, KeyList.Kiss, "Kiss", "Hold it and hold the left mouse button on someone's skin: your lips go there (on their mouth: a kiss on the lips).\nThe middle button slides them; the hand lock keeps them there. Kissing mode on or not.\nToggle: the kiss stays after you let go of the mouse - press the key again to end it.");
+                    changed |= KeyRow(config, KeyList.LipKiss, "Target lip kiss", "Hold it: you kiss your target on the lips - no click (nobody targeted: whoever's nearest). Let go: the kiss ends.\nToggle: press once to kiss, again to end it. Kissing mode on or not.");
+                    changed |= KeyRow(config, KeyList.Hug, "Hug", "Your arms round your target, from wherever you stand by them. Press again: let go.  (/slappy hug)");
+                    changed |= KeyRow(config, KeyList.Crouch, "Crouch", "Hold it and turn the mouse wheel: down you go, a notch at a time - and back up.");
+                    changed |= KeyRow(config, KeyList.Undress, "Undress", "With a hand on someone: what they wear where your last-placed hand is comes off\n(head, top, gloves, legs, shoes) - through Glamourer; what it becomes is in the cog's Undress tab. A pair is asked first, and it's their game that does it.\nYourself: at once. /slappy redress puts everything back.");
                 ImGui.EndTable();
             }
             if(Group("Together", "##keystogether")) {
-                    changed |= KeyRow(5, "Hold hands", ref config.HoldHandsKey, true, false, ref none, "Your target (within 5 m): their hand taken. On someone whose hand you hold: let go.\nCarrying a leash: clips it on them instead.");
-                    changed |= KeyRow(13, "Carry", ref config.CarryKey, true, false, ref none, "Your target: picked up - or put down.");
-                    changed |= KeyRow(23, "Drag by tail", ref config.TailDragKey, true, false, ref none, "Your target: a hand takes their tail and, walking off, you drag them along by it - or let go.  (/slappy tail)");
-                    changed |= KeyRow(14, "Leash", ref config.LeashKey, true, false, ref none, "The leash menu.");
+                    changed |= KeyRow(config, KeyList.HoldHands, "Hold hands", "Your target (within 5 m): their hand taken. On someone whose hand you hold: let go.\nCarrying a leash: clips it on them instead.");
+                    changed |= KeyRow(config, KeyList.Carry, "Carry", "Your target: picked up - or put down.");
+                    changed |= KeyRow(config, KeyList.TailDrag, "Drag by tail", "Your target: a hand takes their tail and, walking off, you drag them along by it - or let go.  (/slappy tail)");
+                    changed |= KeyRow(config, KeyList.Leash, "Leash", "The leash menu.");
                 ImGui.EndTable();
             }
             if(Group("DPS", "##keysdps")) {
-                    changed |= KeyRow(19, "Climax", ref config.ClimaxKey, true, false, ref none, "As the climax heart: you come - in a DPS it's built up to, everyone in it going faster. The others come by their own.  (/slappy dps climax)");
-                    changed |= KeyRow(20, "Cum", ref config.CumKey, true, false, ref none, "As the heart's Cum: just you come.  (/slappy cum)");
-                    changed |= KeyRow(21, "Aimed cum", ref config.CumAimKey, true, false, ref none, "As the heart's Aimed cum: then click where it goes.  (/slappy cum aim)");
-                    changed |= KeyRow(22, "Milk", ref config.MilkKey, true, false, ref none, "Hold it with a hand on a breast - yours or someone else's: it's squeezed and milk comes out of it, for as long as you hold.\nOnly the breasts held, and only if their owner has milk on (Liquids).");
+                    changed |= KeyRow(config, KeyList.Climax, "Climax", "As the climax heart: you come - in a DPS it's built up to, everyone in it going faster. The others come by their own.  (/slappy dps climax)");
+                    changed |= KeyRow(config, KeyList.Cum, "Cum", "As the heart's Cum: just you come.  (/slappy cum)");
+                    changed |= KeyRow(config, KeyList.CumAim, "Aimed cum", "As the heart's Aimed cum: then click where it goes.  (/slappy cum aim)");
+                    changed |= KeyRow(config, KeyList.Milk, "Milk", "Hold it with a hand on a breast - yours or someone else's: it's squeezed and milk comes out of it, for as long as you hold.\nOnly the breasts held, and only if their owner has milk on (Liquids).");
                 ImGui.EndTable();
             }
             if(Group("Phone", "##keysphone")) {
-                    changed |= KeyRow(18, "Aim (Selfie)", ref config.PhoneAimKey, true, false, ref none, "Selfie: hold it and turn the camera - the phone stays where it's held and only its view turns\n(tip it down to look over your body). Let go: the view stays turned. A quick tap: back on your face.");
+                    changed |= KeyRow(config, KeyList.PhoneAim, "Aim (Selfie)", "Selfie: hold it and turn the camera - the phone stays where it's held and only its view turns\n(tip it down to look over your body). Let go: the view stays turned. A quick tap: back on your face.");
                 ImGui.EndTable();
             }
             if(Group("Toys", "##keystoys")) {
-                    changed |= KeyRow(17, "Stop all toys", ref config.ToysStopKey, true, false, ref none, "Every toy stops at once, and toys are turned off (the cog's Toys tab).\nWorks with the other keys off and with the plugin off too. While you're typing, only a combination with Ctrl or Alt counts, or a key that types nothing, like F9.\nThe Stop button in the Toys tab and /slappy toys stop always work.");
+                    changed |= KeyRow(config, KeyList.ToysStop, "Stop all toys", "Every toy stops at once, and toys are turned off (the cog's Toys tab).\nWorks with the other keys off and with the plugin off too. While you're typing, only a combination with Ctrl or Alt counts, or a key that types nothing, like F9.\nThe Stop button in the Toys tab and /slappy toys stop always work.");
                 ImGui.EndTable();
             }
             return changed;
         }
 
-        private static int KeyDefault(int which) => which switch {
-            1 => (int)Dalamud.Game.ClientState.Keys.VirtualKey.MENU, 2 => (int)Dalamud.Game.ClientState.Keys.VirtualKey.CONTROL,
-            10 => 0x01, 11 => 0x02, 12 => 0x04, _ => 0,
-        };
-
-        private bool KeyRow(int which, string label, ref int key, bool clearable, bool hasMode, ref bool toggle, string tip) {
+        private bool KeyRow(Settings config, KeyList.Row binding, string label, string tip) {
+            var which = binding.Number;
+            ref var key = ref binding.Field(config);
             var changed = false;
             ImGui.TableNextRow();
             ImGui.TableNextColumn();
@@ -1249,14 +1245,14 @@ public sealed partial class Plugin {
             ImGui.TableNextColumn();
             // (the crouch key, the kiss key: only half of it - the other half's what goes with it, greyed out: the wheel,
             // the left hand's button)
-            var withWheel = which is 9 or 8;
-            var keyWidth = withWheel ? (ImGui.GetContentRegionAvail().X - ImGui.CalcTextSize("+").X - ImGui.GetStyle().ItemSpacing.X * 2) / 2 : -1;
+            var after = binding.With is Extra.Wheel or Extra.LeftHand;
+            var keyWidth = after ? (ImGui.GetContentRegionAvail().X - ImGui.CalcTextSize("+").X - ImGui.GetStyle().ItemSpacing.X * 2) / 2 : -1;
             // (the undress key, the carry key: the other way round - what goes with it first, greyed out: the grab key held
             // on someone; your target)
-            if(which is 7 or 13 or 16 or 23) {
+            if(binding.With is Extra.Grab or Extra.Target) {
                 var half = (ImGui.GetContentRegionAvail().X - ImGui.CalcTextSize("+").X - ImGui.GetStyle().ItemSpacing.X * 2) / 2;
                 ImGui.BeginDisabled();
-                ImGui.Button((which == 7 ? "Grab" : "Target") + $"###with{which}", new Vector2(half, 0));
+                ImGui.Button((binding.With == Extra.Grab ? "Grab" : "Target") + $"###with{which}", new Vector2(half, 0));
                 ImGui.EndDisabled();
                 ImGui.SameLine();
                 ImGui.AlignTextToFramePadding();
@@ -1265,25 +1261,28 @@ public sealed partial class Plugin {
                 keyWidth = -1;
             }
             BindingButton(which,key,keyWidth);
-            if(withWheel) {
+            if(after) {
                 ImGui.SameLine();
                 ImGui.AlignTextToFramePadding();
                 ImGui.TextUnformatted("+");
                 ImGui.SameLine();
                 ImGui.BeginDisabled();
-                ImGui.Button((which == 9 ? "Scroll Wheel" : Plugin.ComboLabel(plugin.config.LeftHandKey)) + $"###with{which}", new Vector2(-1, 0));
+                ImGui.Button((binding.With == Extra.Wheel ? "Scroll Wheel" : ComboLabel(config.LeftHandKey)) + $"###with{which}", new Vector2(-1, 0));
                 ImGui.EndDisabled();
             }
             ImGui.TableNextColumn();
             // held down only while held, or pressed once on / once off
-            if(hasMode && ImGui.Button((toggle ? "Toggle" : "Hold") + $"###Mode{which}", new Vector2(-1, 0))) { toggle = !toggle; changed = true; }
-            if(hasMode && ImGui.IsItemHovered()) PluginTip.Text(which == 8
-                ? "Hold: the kiss ends as you let go of the mouse. Toggle: it stays - press the key again to end it. Click to switch."
-                : "Hold: on while the key's held. Toggle: press once on, once off. Click to switch.");
+            if(binding.Toggle is { } mode) {
+                ref var toggle = ref mode(config);
+                if(ImGui.Button((toggle ? "Toggle" : "Hold") + $"###Mode{which}", new Vector2(-1, 0))) { toggle = !toggle; changed = true; }
+                if(ImGui.IsItemHovered()) PluginTip.Text(binding == KeyList.Kiss
+                    ? "Hold: the kiss ends as you let go of the mouse. Toggle: it stays - press the key again to end it. Click to switch."
+                    : "Hold: on while the key's held. Toggle: press once on, once off. Click to switch.");
+            }
             ImGui.TableNextColumn();
-            if(clearable && key != 0 && ImGui.SmallButton($"Clear##clear{which}")) { key = 0; changed = true; }
+            if(binding.Clearable && key != 0 && ImGui.SmallButton($"Clear##clear{which}")) { key = 0; changed = true; }
             // (the ones that can't be unset: back to what they start as)
-            if(!clearable && KeyDefault(which) is var start and not 0 && key != start && ImGui.SmallButton($"Reset##reset{which}")) { key = start; changed = true; }
+            if(!binding.Clearable && binding.Field(SettingsDefaults) is var start and not 0 && key != start && ImGui.SmallButton($"Reset##reset{which}")) { key = start; changed = true; }
             return changed;
         }
 
@@ -1296,37 +1295,16 @@ public sealed partial class Plugin {
         }
 
         private void CaptureKey(Settings config) {
-            var (done, cancelled, combo) = plugin.CaptureCombo();
+            var (done, cancelled, combo) = plugin.keys.CaptureCombo();
             capturingSoFar = combo;
             if(!done) return;
-            var which = plugin.CapturingKey;
-            plugin.CapturingKey = 0;
+            var which = plugin.keys.Capturing;
+            plugin.keys.Capture(0);
             capturingSoFar = 0;
             if(cancelled) return;
-            if(which == 2) config.GroupKey = combo;
-            else if(which == 3) config.HandLockKey = combo;
-            else if(which == 4) config.UpDownMirrorKey = combo;
-            else if(which == 5) config.HoldHandsKey = combo;
-            else if(which == 6) config.LetGoKey = combo;
-            else if(which == 7) config.UndressKey = combo;
-            else if(which == 8) config.KissKey = combo;
-            else if(which == 15) config.LipKissKey = combo;
-            else if(which == 9) config.CrouchKey = combo;
-            else if(which == 10) config.LeftHandKey = combo;
-            else if(which == 11) config.RightHandKey = combo;
-            else if(which == 12) config.SlideKey = combo;
-            else if(which == 13) config.CarryKey = combo;
-            else if(which == 14) config.LeashKey = combo;
-            else if(which == 16) config.HugKey = combo;
-            else if(which == 17) config.ToysStopKey = combo;
-            else if(which == 18) config.PhoneAimKey = combo;
-            else if(which == 19) config.ClimaxKey = combo;
-            else if(which == 20) config.CumKey = combo;
-            else if(which == 21) config.CumAimKey = combo;
-            else if(which == 22) config.MilkKey = combo;
-            else if(which == 23) config.TailDragKey = combo;
-            else if(which == 24) { config.ToyMotionKey = combo; plugin.NoteCombos(); }
-            else config.Key = combo;
+            var binding = KeyList.For(which);
+            binding.Field(config) = combo;
+            if(binding == KeyList.ToyMotion) plugin.keys.NoteCombos();
             plugin.Save();
         }
 
@@ -1731,7 +1709,7 @@ public sealed partial class Plugin {
                     ImGui.SetCursorScreenPos(spotsAt + new Vector2(column * (tile + gap), row * (tileHeight + gap)));
                     var lit = (bottom ? plugin.ReceivingIn(which) : plugin.GivingIn(which)) || (which == DpsTits && plugin.GrabbingTits);   // (as the main window's)
                     if(TextTile($"dpsgo{(bottom ? "r" : "g")}{which}", DpsShortSpots[which], tile, tileHeight, lit, bottom ? DpsPinkLit : AmberLit)) DpsSpotClicked(which, bottom);
-                    BindPopup($"{(bottom ? "r" : "g")}{which}", DpsWindowSpots[which], 0, DpsCommandText(which, bottom));
+                    BindPopup($"{(bottom ? "r" : "g")}{which}", DpsWindowSpots[which], null, DpsCommandText(which, bottom));
                 }
                 DpsPartPicker();
                 var spotRows = (DpsTileOrder.Length + across - 1) / across;

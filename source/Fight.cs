@@ -135,11 +135,11 @@ internal sealed partial class Fight(Settings config, Scene scene, TestCopy copyF
                 if(down && !fightKeyWas[i]) fightKeyPressed[i] = true;
                 fightKeyWas[i] = down;
                 if(i == FightBlock) fightBlockKey = down;
-                if(Keys.IsVirtualKeyValid(FightKeys[i]) && Keys[FightKeys[i]]) Keys[FightKeys[i]] = false;
+                if(Services.Keys.IsVirtualKeyValid(FightKeys[i]) && Services.Keys[FightKeys[i]]) Services.Keys[FightKeys[i]] = false;
             }
             if(FightCantAct)
                 foreach(var key in FightMoveKeys)
-                    if(Keys.IsVirtualKeyValid(key) && Keys[key]) Keys[key] = false;
+                    if(Services.Keys.IsVirtualKeyValid(key) && Services.Keys[key]) Services.Keys[key] = false;
         } catch(Exception ex) {
             Log.Warning($"[fight] keys: {ex}");
         }

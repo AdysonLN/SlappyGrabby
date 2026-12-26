@@ -29,7 +29,7 @@ public sealed partial class Plugin {
 
     /// <summary>Every frame: the undress key.</summary>
     private void UpdateUndressKey() {
-        var down = config.UndressKey != 0 && CapturingKey == 0 && ComboDown(config.UndressKey);
+        var down = config.UndressKey != 0 && keys.Capturing == 0 && keys.Down(config.UndressKey);
         var pressed = down && !undressKeyWas;
         undressKeyWas = down;
         if(!pressed || !config.Enabled || InPvPMatch || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat]) return;

@@ -3,13 +3,13 @@
 Tick | stand-in kinds | standIns.KindsBack
 Tick | loose models | looseModels.UpdateLoose
 Tick | phone mouse | phoneMouse.On
-Tick | passed out keys | () => passedOut.KeysTick(! typingNow && GameInFront()) | passedOut.KeysFailed
+Tick | passed out keys | () => passedOut.KeysTick(! keys.Typing && GameInFront()) | passedOut.KeysFailed
 Tick | fight keys | fight.FightKeysTick
 Tick | photo key | photoKey.Tick
-Tick | combo keys | ComboKeysTick
+Tick | combo keys | keys.ComboKeysTick
 Tick | bone updates a frame | CheckBoneUpdatesPerFrame
 Tick | ipc changes | IpcGposeTick
-Tick | ask sync plugins | AskSyncPlugins | ForgetSyncPlugins
+Tick | ask sync plugins | () => autoPairs.AskSyncPlugins(serverLink.Active) | autoPairs.ForgetSyncPlugins
 Tick | save settings | () => store.Tick(clock.Elapsed.TotalSeconds)
 Skins | tidy skins | TidySkins
 Bones | emote record | emoteRecorder.Frame
@@ -135,11 +135,11 @@ UiFirst | honorific title | honorificTitle.UpdateHonorificTitle | honorificTitle
 UiTurnOff | reset character effects | () => ResetCharacterEffects(false)
 UiTurnOff | turn off | TurnOffEverything
 UiTurnOff | restore DPS speed | () => dpsSpeeds.Restore(mainConfig)
-UiOff | sync while off | () => { if((DateTime.UtcNow - offAt).TotalSeconds < 1.5) UpdateSync(); else if(sync != null) StopSync(); }
+UiOff | sync while off | () => { if((DateTime.UtcNow - offAt).TotalSeconds < 1.5) UpdateSync(); else if(serverLink.Active) serverLink.StopSync(); }
 UiOff | gpose settings over | () => { if(! Client.IsGPosing) UpdateGposeProfiles(); }
 UiOff | legacy movement back | walker.LegacyMovementOff
 UiOn | sync | UpdateSync
-UiOn | code trust | UpdateTrust
+UiOn | code trust | () => { if(knownCodes.UpdateTrust() is { } here) serverLink.TakeSync(here); }
 UiOn | hand consent | UpdateHandConsent
 UiOn | pair emotes | pairEmotes.UpdateDuo
 UiOn | animation sync | animationSync.UpdateAnimSync

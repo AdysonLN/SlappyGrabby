@@ -82,6 +82,7 @@ internal static class SettingsNames {
         var values = (object?[])support.GetMethod("Of", Headless.Any)!.Invoke(null, [defaults])!;
         for(var i = 0; i < may.Length; i++) if(values[i] == null) wrong.Add($"support log: {may[i]}");
 
+        Bindings(wrong);
         Keep("Profile", Profile(h, wrong));
         var file = Path.Combine(here, "settings.txt");
         if(write && wrong.Count == 0) File.WriteAllLines(file, lines);
@@ -104,6 +105,25 @@ internal static class SettingsNames {
         var missing = all.Except(placed).Select(n => $"unclassified: {n}").Concat(placed.Except(all).Select(n => $"gone: {n}"))
             .Concat(placed.GroupBy(n => n).Where(g => g.Count() > 1).Select(g => $"twice: {g.Key}"));
         check("each setting is in a preset, GPose alone or neither", missing.ToArray(), $"{all.Length} settings");
+    }
+
+    private static void Bindings(List<string> wrong) {
+        var settings = Headless.New("Settings");
+        var names = ("Key GroupKey HandLockKey UpDownMirrorKey HoldHandsKey LetGoKey UndressKey KissKey CrouchKey LeftHandKey RightHandKey SlideKey " +
+                     "CarryKey LeashKey LipKissKey HugKey ToysStopKey PhoneAimKey ClimaxKey CumKey CumAimKey MilkKey TailDragKey ToyMotionKey").Split(' ');
+        var seen = new HashSet<int>();
+        foreach(var option in (IEnumerable)Headless.Field(Headless.Kind("OptionsWindow")!, "Catalog")!.GetValue(null)!) {
+            object? Part(string name) => option.GetType().GetProperty(name)!.GetValue(option);
+            if(Part("Key") is not { } key) continue;
+            var number = (int)key.GetType().GetProperty("Number")!.GetValue(key)!;
+            var id = (string)Part("Id")!;
+            if(!seen.Add(number) || names.ElementAtOrDefault(number - 1) != id) wrong.Add($"binding {number}: {id}");
+            var value = 5000 + number;
+            ((Delegate)Part("Write")!).DynamicInvoke(settings, (float)value);
+            if(!Equals(Headless.SettingsType.GetField(id)?.GetValue(settings), value) || !Equals(((Delegate)Part("Read")!).DynamicInvoke(settings), (float)value))
+                wrong.Add($"binding {number} didn't read and write {id}");
+        }
+        if(seen.Count != names.Length) wrong.Add($"{seen.Count} bindings, expected {names.Length}");
     }
 
     // Some keys name a spot, a hand, a bit or one part of a colour. Ask the actual setter and reader about those too.
