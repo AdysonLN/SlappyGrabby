@@ -12,9 +12,6 @@ namespace GrabbySlappy;
 
 // The characters being touched: their springs, and writing them onto the bones every frame.
 public sealed partial class Plugin {
-    private static readonly Stopwatch clock = Stopwatch.StartNew();
-    private static double lastStep;
-    private static readonly Random random = new();
     // the bounce slider's 100% is 1.5x the parts' own spring speeds (it used to be the 150% setting)
     private const float BounceScale = 1.5f;
     internal readonly HashSet<string> missingBones = new();

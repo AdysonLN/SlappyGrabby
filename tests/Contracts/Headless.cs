@@ -137,7 +137,7 @@ internal sealed class Headless {
     /// <summary>Whose it is by now: Plugin's, or of a static class taken out of it whose members its files use by name alone (source/Globals.cs).
     /// Null: nobody's.</summary>
     private static Type? Has(string name) => Homes.FirstOrDefault(t => name.Split('|').Any(n => Field(t, n) != null));
-    private static IEnumerable<Type> Homes => new[] { "Plugin", "Skeletons", "SkinLibrary", "MeasuredBodies", "PenisMeasure", "PlainMath", "BoneMath", "FaceMath", "BodyKind" }.Select(name => Dll.GetType("GrabbySlappy." + name)).OfType<Type>();
+    private static IEnumerable<Type> Homes => new[] { "Plugin", "Skeletons", "SkinLibrary", "MeasuredBodies", "PenisMeasure", "PlainMath", "BoneMath", "FaceMath", "BodyKind", "FrameTime" }.Select(name => Dll.GetType("GrabbySlappy." + name)).OfType<Type>();
     /// <summary>(More names with a | between: whichever there is.)</summary>
     private static FieldInfo Known(Type type, string name) => name.Split('|').Select(n => Field(type, n)).FirstOrDefault(f => f != null) ?? throw new MissingFieldException(type.Name, name);
     public object? Get(string field) => Missing(field) ? null : Known(Has(field) ?? PluginType, field).GetValue(Plugin);

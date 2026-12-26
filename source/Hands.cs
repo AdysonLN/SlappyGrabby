@@ -227,7 +227,6 @@ public sealed partial class Plugin {
     [ThreadStatic] private static IGameObject? selfScoped;
     private HandHold?[] hands => handsScoped ?? handsOwn;
     private readonly HandDebug[] handDebug = new HandDebug[2];
-    private static float lastDt, lastDtReal;
     internal static readonly string[] Fingers = { "hito", "naka", "kusu", "ko" };
     internal static readonly string[] SideName = { "l", "r" };
 
