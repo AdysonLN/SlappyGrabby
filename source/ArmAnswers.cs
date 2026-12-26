@@ -19,23 +19,36 @@ public sealed partial class Plugin {
     /// <summary>Ready before the first reach, also in GPose where there's no measured body.</summary>
     private void PreparePlacedArms() {
         if(SelfActor() is { } self) Ready(self.Address, hands);
-        if(actorHandsShown != 0) PrepareArmRig(actorHandsShown);
-        if(handPreviewRequest is { } preview) PrepareArmRig(preview.Actor);
+        if(actorHandsShown != 0) PrepareArmContact(actorHandsShown);
+        if(handPreviewRequest is { } preview) {
+            PrepareArmContact(preview.Actor);
+            PrepareArmContact(preview.Target.Actor);
+            if(preview.Partner is { } beside) PrepareArmContact(beside.Actor);
+        }
         foreach(var remote in remotes.Values)
             if(remote.Owner != 0 && (remote.Hands[0] != null || remote.Hands[1] != null || remote.Phone.PhoneUp || remote.Signs.RaisedSign != null ||
                remote.Grabs.FreeSwing[0] != 0 || remote.Grabs.FreeSwing[1] != 0)) Ready(remote.Owner, remote.Hands);
         foreach(var toy in toybox.Now) PrepareArmRig(toy.Actor);
         foreach(var (who, set) in holds.Others) Ready(who, set);
-        foreach(var who in holds.Partners.Keys) PrepareArmRig(who);
+        foreach(var (who, set) in holds.Partners) Ready(who, set);
         // (one first seen in the bone update: a prop, a sign in a crowd, a body redrawn)
         foreach(var body in handBodies.Values) body.PrepareArmsAsked();
 
-        static void Ready(nint who, Holds.Slots set) {
-            PrepareArmRig(who);
+        void Ready(nint who, Holds.Slots set) {
+            PrepareArmContact(who);
             // (both arms from the first frame: UpdatePartners runs in the bone update)
             foreach(var hold in set)
-                if(hold != null && hold.Actor != who && ZoneDef.All[hold.Zone].Kind == ZoneKind.Hand) PrepareArmRig(hold.Actor);
+                if(hold != null && hold.Actor != who) PrepareArmContact(hold.Actor);
         }
+    }
+
+    /// <summary>The thickness available to a new hold. The ghost and the real hands each pose it on their own.</summary>
+    private void PrepareArmContact(nint who) {
+        if(who == 0 || PrepareArmRig(who) is not { } pair) return;
+        var shape = MeasuredFor(who, ask: false)?.Shape;
+        var count = HandBody(who).PrepareObstacles(pair, shape);
+        handPoser.PrepareObstacles(pair.Pose.Bones.Length, count);
+        ghostPoser.PrepareObstacles(pair.Pose.Bones.Length, count);
     }
 
     private void WantArmBodies(nint me) {

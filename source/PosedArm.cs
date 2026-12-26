@@ -17,11 +17,21 @@ internal sealed partial class Arms {
         public PutPalm() { }
         private ArmPlaceHistory history;
         private ArmBones? shown;
+        private (nint Who, Rig.ArmPair Pair, ObstacleBody Body)? mine, theirs;
         private int frame = -100;
         private Quaternion collar = Quaternion.Identity, nextCollar = Quaternion.Identity;
 
         /// <summary>A fresh placement, eased from the collar alone. The elbow and wrist find their own way.</summary>
         public void EaseCollarFrom(in PutPalm before) => collar = before.collar;
+
+        /// <summary>A measurement coming in late is for the next hold. A redraw needs new bone numbers straight away.</summary>
+        internal ObstacleBody Thickness(nint who, Rig.ArmPair pair, bool own) {
+            ref var kept = ref (own ? ref mine : ref theirs);
+            if(kept is { } had && had.Who == who && had.Pair == pair) return had.Body;
+            var ready = handBodies.TryGetValue(who, out var body) ? body.ObstaclesFor(pair) : pair.Bare;
+            kept = (who, pair, ready);
+            return ready;
+        }
 
         /// <summary>Turn the collar first so the elbow starts where the reach has taken it.</summary>
         public unsafe void FollowCollar(Body body, PoseView pose, int side, Vector3 goal, Vector3 up, float share, float blend, HashSet<int> touched) {
@@ -35,14 +45,71 @@ internal sealed partial class Arms {
             RotateSubtree(body, pose, root, pivot, nextCollar, touched);
         }
 
-        public unsafe PalmPlacement Place(Body body, PoseView pose, ArmBones arm, in ArmHang hang, in PalmGoal goal, bool fresh, HashSet<int> touched) {
+        public unsafe PalmPlacement Place(Body body, PoseView pose, ArmBones arm, in ArmHang hang, in PalmGoal goal, ArmObstacles obstacles, bool fresh, HashSet<int> touched) {
             // (another side, or another skeleton at the same address: its own arm)
             var before = fresh || shown != arm || renderFrame - frame is < 0 or > 5 ? default : history;
-            var placed = ArmPlacer.Trial(arm, hang, goal, before, frame == renderFrame ? 0 : lastDt, out var next);
+            if(!Read(pose, arm.Collar, out var pivot, out _)) return default;
+            var placed = obstacles.Place(arm, hang, goal, before, frame == renderFrame ? 0 : lastDt, pivot, out var next);
+            if(!placed.Pose.Found) return default;
+            // Even when the obstacle has gone the shoulder can still be on its way back.
+            RotateSubtree(body, pose, arm.Collar, pivot, placed.CollarDelta, touched);
             if(!WriteArm(body, pose, arm, placed.Pose, touched)) return default;
             (history, shown, frame, collar) = (next, arm, renderFrame, nextCollar);
             return placed;
         }
+    }
+
+    /// <summary>The two bodies just before one arm is placed. Space for them belongs to one HandPoser.</summary>
+    internal sealed class ArmObstacles {
+        private const int Owner = 1, Other = 2;
+        private Matrix4x4[] model = [];
+        private BodyLink[] links = [];
+        private int count, held, collar = -1;
+        private bool pending;
+        private Quaternion drawnHand;
+
+        internal void Prepare(int bones, int capacity) {
+            if(model.Length < bones) model = new Matrix4x4[bones];
+            if(links.Length < 2 * capacity) links = new BodyLink[2 * capacity];
+        }
+
+        /// <summary>Before even the collar turns: what the animation already had inside a body costs nothing.</summary>
+        internal unsafe void Gather(HandSolve solve, bool follow) {
+            var (set, hold) = (solve.Set, solve.Hold);
+            count = 0;
+            held = hold.Actor == set.Actor ? Owner : Other;
+            pending = solve.Nth == 0 && set.Hands[1 - solve.Side] is { Leash: false };
+            collar = follow ? ArmRoot(set.Body, set.Pose, solve.Side) : -1;
+            drawnHand = Quaternion.Identity;
+            Add(Owner, set.Actor, set.Pose, Matrix4x4.Identity, solve);
+            if(count == 0 || held == Owner || hold.Actor == 0) return;
+            var pose = Pose(hold.Actor, out _);
+            if(pose == null || !Root(hold.Actor, out var at, out var turn, out var scale)) return;
+            if(pose->ModelInSync == 0 && (set.Pose.Copied || pose->GetSyncedPoseModelSpace() == null)) return;
+            // Subtract the roots before turning and scaling, even for a ghost standing somewhere else.
+            var undo = Quaternion.Inverse(set.RootTurn);
+            var toMine = ToMatrix(Vector3.Transform(at - set.RootAt, undo), Quaternion.Normalize(undo * turn), scale) *
+                Matrix4x4.CreateScale(Vector3.One / set.RootScale);
+            Add(Other, hold.Actor, pose, toMine, solve);
+        }
+
+        private unsafe void Add(int actor, nint who, PoseView pose, in Matrix4x4 toMine, HandSolve solve) {
+            if(FindRig(pose.Skeleton, make: false) is not { PlacedArms: { } pair } rig) return;
+            var size = pair.Pose.Bones.Length;
+            if(size > pose.ModelPose.Length || size > model.Length || pose.ModelPose.Data == null || actor == Owner && (uint)solve.Hand >= size) return;
+            var body = solve.Hold.Arm.Put.Thickness(who, pair, actor == Owner);
+            if(body.Capacity > links.Length - count) return;
+            var bones = model.AsSpan(0, size);
+            DrawnBones(who, rig, pose, bones, actor == Other);
+            if(actor == Owner) drawnHand = RigidTurn(bones[solve.Hand]);
+            count += body.Pose(actor, bones, toMine, links.AsSpan(count));
+        }
+
+        // The hand and forearm may touch the held body within a palm's length of the spot.
+        internal PalmPlacement Place(ArmBones arm, in ArmHang hang, in PalmGoal goal, in ArmPlaceHistory before, float seconds,
+            Vector3 pivot, out ArmPlaceHistory next) =>
+            ArmPlacer.Place(arm, hang, goal, before, seconds, out next, links.AsSpan(0, count), Owner, drawnHand, pending,
+                held: (new Ape.Part(held, 0), goal.Point, .08f), collar: (pivot, collar == arm.Collar ? 10f : 0f));
     }
 
     /// <summary>A sign, toy, phone or prop gives the wrist itself. Keep its swing and roll as long as it's up.</summary>
@@ -68,9 +135,12 @@ internal sealed partial class Arms {
     }
 
     /// <summary>(UI) Always from a live pose: the skeleton asked for in the bone update may be gone already.</summary>
-    internal static unsafe void PrepareArmRig(nint actor) {
+    internal static unsafe Rig.ArmPair? PrepareArmRig(nint actor) {
         var pose = Pose(actor, out _);
-        if(pose != null) Skeletons.Of(pose).PrepareArms();
+        if(pose == null) return null;
+        var rig = Skeletons.Of(pose);
+        rig.PrepareArms();
+        return rig.PlacedArms;
     }
 
     /// <summary>The arm by the pose's own bone numbers. A new skeleton waits for the UI, even mid-redraw.</summary>
@@ -197,6 +267,17 @@ internal sealed partial class Arms {
 }
 
 internal sealed partial class Body {
+    private (Rig.ArmPair Pair, Ape.BodyShape Shape, ObstacleBody Body)? measuredArms;
+
+    internal int PrepareObstacles(Rig.ArmPair pair, Ape.BodyShape? shape) {
+        if(shape == null) measuredArms = null;
+        else if(measuredArms is not { } had || had.Pair != pair || had.Shape != shape)
+            measuredArms = (pair, shape, ObstacleBody.Prepare(pair.Pose, shape));
+        return Math.Max(pair.Bare.Capacity, ObstaclesFor(pair).Capacity);
+    }
+
+    internal ObstacleBody ObstaclesFor(Rig.ArmPair pair) => measuredArms is { } had && had.Pair == pair ? had.Body : pair.Bare;
+
     private bool armsAsked;
     internal void AskForArms() => armsAsked = true;
     internal void PrepareArmsAsked() {
@@ -209,6 +290,7 @@ internal sealed partial class Body {
 internal sealed unsafe partial class Rig {
     internal sealed class ArmPair(PoseRig pose) {
         internal PoseRig Pose { get; } = pose;
+        internal ObstacleBody Bare { get; } = ObstacleBody.Prepare(pose);
         private readonly ArmBones? left = ArmBones.For(pose, PinChains.HandL), right = ArmBones.For(pose, PinChains.HandR);
         internal ArmBones? this[int side] => side == 0 ? left : right;
     }

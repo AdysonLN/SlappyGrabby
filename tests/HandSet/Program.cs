@@ -79,6 +79,7 @@ internal static unsafe class Program {
         CopiedDepths();
         CopiedCollar();
         PalmContact();
+        ArmObstacles();
         NothingShared();
         GhostKeepsOff();
         ArmRedrawn();
@@ -217,6 +218,49 @@ internal static unsafe class Program {
         h.Setting("Enabled", true);
         h.Errors.Clear();   // (what it doesn't find without a game)
         h.Call("PreparePlacedArms");
+        h.Call("PrepareArmContact", people[1].Address);   // (these holds are given straight to the poser)
+    }
+
+    private static void ArmObstacles() {
+        Begin(false);
+        Rest();
+        var solve = Solve();
+        var set = Headless.Field(solve.GetType(), "Set")!.GetValue(solve)!;
+        var left = Hold(0, "Belly");
+        var hands = Array.CreateInstance(left.GetType(), 2);
+        hands.SetValue(left, 0);
+        hands.SetValue(Hold(1, "Belly"), 1);
+        Headless.Set(solve, "Hold", left);
+        Headless.Set(solve, "Hand", Array.FindIndex(rig, b => b.Name == "j_te_l"));
+        Headless.Set(set, "Hands", hands);
+        Headless.Set(set, "Actor", people[0].Address);
+        Headless.Set(set, "Body", h.Call("HandBody", people[0].Address));
+        Headless.Set(set, "Pose", Headless.View(Pointer.Box(ghost, typeof(hkaPose*)), copy: true));
+        Headless.Set(set, "RootAt", MyPlace);
+        Headless.Set(set, "RootTurn", MyTurn);
+        Headless.Set(set, "RootScale", new Vector3(2, 1, .5f));
+        const string path = "handPoser.obstacles.";
+        int Gather() {
+            h.Call(path + "Gather", solve, true);
+            return (int)h.Get(path + "count")!;
+        }
+        static object Get(object on, string name) => on.GetType().GetProperty(name)!.GetValue(on)!;
+        bool End(int who, Vector3 at) => ((Array)h.Get(path + "links")!).Cast<object>().Take((int)h.Get(path + "count")!).Any(link =>
+            (int)Get(Get(link, "Part"), "Actor") == who && Vector3.Distance((Vector3)Get(Get(link, "Shape"), "B"), at) < 1e-5f);
+        var hand = Array.FindIndex(rig, b => b.Name == "j_te_r");
+        var p = model[1][hand].Translation;
+        var both = Gather();
+        Check("the other person's wrist through both roots, even while our second arm waits",
+            (bool)h.Get(path + "pending")! && End(2, new(-p.X / 2, p.Y, (.5f - p.Z) * 2)));
+        Headless.Set(solve, "Nth", 1);
+        model[0][hand].Translation.X += .1f;
+        var moved = model[0][hand].Translation;
+        Headless.Around(people[0]);
+        var own = Gather();
+        Check("the first arm as just posed, nothing left of a body gone", own > 0 && both == 2 * own &&
+            !(bool)h.Get(path + "pending")! && End(1, new(moved.X, moved.Y, moved.Z)));
+        Headless.Around(people);
+        Check("the body is back in the same hold", Gather() == both);
     }
 
     private static void ArmRedrawn() {

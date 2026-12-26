@@ -21,6 +21,9 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
     private const float PalmThickness = 0.013f, FingerThickness = 0.008f;   // palm / finger bone line to its skin, model units
     private const float SkinTouch = 0.002f;                                  // the hand's own skin this far off the part's
     private readonly HandSolve[] handSolves = HandSolve.Both();   // (the hands being posed, left and right, and with them the set they are: HandSolve.cs)
+    private readonly ArmObstacles obstacles = new();
+
+    internal void PrepareObstacles(int bones, int capacity) => obstacles.Prepare(bones, capacity);
 
     /// <summary>The palm's facing (PalmOf) - the other way, if that's how you've set it.</summary>
     internal unsafe bool PalmNormal(Body body, PoseView pose, int side, out Vector3 normal, out Vector3 fingers, out Vector3 palmCentre) {
@@ -442,8 +445,11 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
         var (hold, side, def) = (solve.Hold, solve.Side, solve.Def);
         // (a spot or a turn that's no number: nothing's turned for it, the arm's left as animated - below)
         solve.Asked = float.IsFinite(solve.PalmTarget.LengthSquared() + solve.PalmFace.LengthSquared() + solve.FingerWay.LengthSquared());
-        if(solve.Asked) hold.Arm.Put.FollowCollar(body, pose, side, solve.PalmTarget, set.BodyUp, config.ShoulderHelp,
-            1 - MathF.Exp(-Math.Clamp(dt, 0, 0.1f) * config.ElbowEase), touched);
+        if(solve.Asked) {
+            obstacles.Gather(solve, config.ShoulderHelp > 0);
+            hold.Arm.Put.FollowCollar(body, pose, side, solve.PalmTarget, set.BodyUp, config.ShoulderHelp,
+                1 - MathF.Exp(-Math.Clamp(dt, 0, 0.1f) * config.ElbowEase), touched);
+        }
         // holding hands: the elbow back and a little out, like an arm hanging relaxed (not wherever the walk / idle
         // animation had it - near straight, that can be forward, and the arm looks broken)
         if(def.Kind == ZoneKind.Hand && hold.Joined.MeetElbow is { } posedElbow) solve.ElbowWay = posedElbow;
@@ -532,10 +538,11 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
             if(solve.Tune != null && solve.Tune[8] != 0) pole = Vector3.Transform(pole, Quaternion.CreateFromAxisAngle(dir, solve.Tune[8] * MathF.PI / 180 * solve.MirrorSide));
             // eased between frames, so the elbow never flips over
             if(solve.LastPole != Vector3.Zero) pole = SafeNormal(Vector3.Lerp(solve.LastPole, pole, 1 - MathF.Exp(-Math.Clamp(dt, 0, 0.1f) * config.ElbowEase)), pole);
-            var got = hold.Arm.Put.Place(body, pose, arm, hang, goal with { Elbow = pole }, fresh, touched);
+            var got = hold.Arm.Put.Place(body, pose, arm, hang, goal with { Elbow = pole }, obstacles, fresh, touched);
             if(got.Pose.Found) {
                 hold.Arm.Pole = pole;
                 hold.Arm.ChestPole = Vector3.Transform(pole, Quaternion.Inverse(solve.ChestTurn));
+                solve.Shoulder = got.Pose.Arm.Shoulder;
                 solve.Distance = got.AskedDistance;   // (letting go goes by the first reach, before the wrist made up any miss)
                 solve.Swung = SwingOf(got.Pose);
                 Read(pose, fore, out solve.NewElbow, out _);
