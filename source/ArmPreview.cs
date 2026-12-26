@@ -202,7 +202,7 @@ internal sealed partial class Arms {
         if(armAsked is { Found.IsCompleted: false } going && !going.For(look, side, rest, ArmLookGone)) going.Stop.Cancel();
         if(armAsked is not { Found.IsCompleted: false, Stop.IsCancellationRequested: false } && !(here && (found!.Held ? now - shown!.At < ArmLookAgain : now - found.At < ArmRefusedFor))) {
             var me = new PoseInput(0, (Matrix4x4[])made.Model.Clone(), rootScale, Matrix4x4.Identity);
-            var search = new ArmSearch(look, side, rest, hold.PreviewFrom, mineToo ? [me] : [me, look.Them with { Model = (Matrix4x4[])look.Them.Model.Clone() }], ask,
+            var search = new ArmSearch(look, side, rest, hold.Ghost.PreviewFrom, mineToo ? [me] : [me, look.Them with { Model = (Matrix4x4[])look.Them.Model.Clone() }], ask,
                 other != null && side == 1 == leftLast ? [new(0, 0, side + 1), new(0, 0, 2 - side)] : [new(0, 0, side + 1)],
                 leans ? ArmNear : ArmFar, here && found!.Held ? found : null);
             armSearching = search.Found = Background.Run("arm preview", stopping => {
@@ -238,7 +238,7 @@ internal sealed partial class Arms {
             bone->Scale.X = size.X; bone->Scale.Y = size.Y; bone->Scale.Z = size.Z;
         }
         if(PalmOf(body, pose, side, out _, out _, out var palm)) hold.Arm.IntendedPalm = rootAt + Vector3.Transform(palm * rootScale, rootTurn);
-        if(!here) GhostNow = GhostNow with { At = hold.PreviewFrom + Vector3.Transform(shown!.Ask.Spot - ask.Spot, rootTurn) };   // (on from where the mouse is: the spot itself may be on your other arm, come forward)
+        if(!here) GhostNow = GhostNow with { At = hold.Ghost.PreviewFrom + Vector3.Transform(shown!.Ask.Spot - ask.Spot, rootTurn) };   // (on from where the mouse is: the spot itself may be on your other arm, come forward)
         return posed = true;
 
         // (then the right one's posed first: ApplyHandSet)

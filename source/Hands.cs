@@ -344,6 +344,15 @@ internal struct ArmRun {
     }
 }
 
+/// <summary>Where the ghost started and when its fingers last fitted the skin.</summary>
+internal struct GhostRun {
+    internal float PreviewStep;
+    internal bool PreviewWrapNow;
+    internal long PreviewWrappedAt;
+    internal Vector3 PreviewWrapContact;
+    internal Vector3 PreviewFrom;         // (the ghost: the contact this hold was made for)
+}
+
 // "Grab with hands": your own character reaches out and grabs the part with a hand - the arm bends to put the palm
 // just off the surface, facing it, and the fingers curl. Out of reach, the normal mouse grab is used instead.
 // Everything is done on your own bones after the game has posed you, like the jiggles.
@@ -362,6 +371,7 @@ public sealed partial class Plugin {
         internal JoinedHands Joined;
         internal SlapRun Strike;
         internal ArmRun Arm = new();
+        internal GhostRun Ghost;
         public DateTime PlacedAt = DateTime.UtcNow;   // (when it took hold: the one placed last is the undress key's)
         public int Side;                    // 0 = left hand, 1 = right hand
         public nint Actor;                  // whose part
@@ -389,11 +399,6 @@ public sealed partial class Plugin {
         public double Unpaired = -1;        // (since when whose it is hasn't been a pair of yours any more)
         public bool Titjob;                 // on your own breast for a titjob (Tits.cs): only that ending lets go of it
         public bool Fondle;                 // on a pair of breasts for Grab Tits (GrabTits.cs): only that ending lets go of it
-        public float PreviewStep;
-        public bool PreviewWrapNow;
-        public long PreviewWrappedAt;
-        public Vector3 PreviewWrapContact;
-        public Vector3 PreviewFrom;         // (the ghost: the contact this hold was made for)
         public bool Away;                   // out of reach for now (let go; takes hold again when back in reach)
         internal bool OwnerOut;             // (whose hand it is has passed out: it holds nothing till they wake - set as it's posed, not the ghost's)
         internal bool GoesBack => Releasing || Away || OwnerOut;

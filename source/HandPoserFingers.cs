@@ -331,7 +331,7 @@ internal sealed unsafe partial class HandPoser {
         var hinge = SafeNormal(Vector3.Cross(f, n), Vector3.UnitX);   // turning round it takes the fingers toward the palm side
         var s = SideName[side];
         var useSkin = old.HasHandSkin(body.Actor, side);
-        var dt = Math.Clamp(hold.PreviewStep > 0f ? hold.PreviewStep : lastDt, 0, 0.1f);
+        var dt = Math.Clamp(hold.Ghost.PreviewStep > 0f ? hold.Ghost.PreviewStep : lastDt, 0, 0.1f);
         // the camera far from the hand (or the hand off screen): nobody can see the fingers touch - no working out
         // where they would (each keeps its last curl; the plain grip if it never had one)
         var seen = FingersSeen(body, pose, side);
@@ -416,7 +416,7 @@ internal sealed unsafe partial class HandPoser {
             var thickness = SkinTouch;
             // (where it touches is worked out every other frame - the two hands taking turns; the finger eases there
             // every frame regardless)
-            var fresh = seen && (float.IsNaN(hold.Arm.CurlGoal[i]) || (hold.PreviewStep > 0f ? hold.PreviewWrapNow : (renderFrame + side) % 2 == 0));
+            var fresh = seen && (float.IsNaN(hold.Arm.CurlGoal[i]) || (hold.Ghost.PreviewStep > 0f ? hold.Ghost.PreviewWrapNow : (renderFrame + side) % 2 == 0));
             if(useSkin && fresh) {
                 using var handSkin = old.Time("wrap: hand skin");
                 // (posed once, sorted by which joint each hangs off - not twice over)

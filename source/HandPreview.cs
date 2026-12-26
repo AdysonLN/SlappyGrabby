@@ -194,7 +194,7 @@ public sealed partial class Plugin {
         (hold.Spot.SeatLift, hold.Spot.SeatSlope, hold.Arm.Shoulder) = (before.Spot.SeatLift, before.Spot.SeatSlope, before.Arm.Shoulder);
         before.Arm.Curl.CopyTo(hold.Arm.Curl, 0);
         before.Arm.CurlGoal.CopyTo(hold.Arm.CurlGoal, 0);
-        (hold.PreviewWrappedAt, hold.PreviewWrapContact) = (before.PreviewWrappedAt, before.PreviewWrapContact);
+        (hold.Ghost.PreviewWrappedAt, hold.Ghost.PreviewWrapContact) = (before.Ghost.PreviewWrappedAt, before.Ghost.PreviewWrapContact);
     }
 
     /// <summary>Whoever the preview's hand is on, and whose it is: Customize+ measured on them as with a real hand on them - without, the preview was put on a
@@ -266,21 +266,21 @@ public sealed partial class Plugin {
                     // (moved on: a new hold, as a click there makes - gone on with, it was a hand slid there, which keeps the
                     // way and shape it had where the mouse came from. Only what's eased for the eye is taken along)
                     var before = continuing;
-                    if(before != null && Vector3.DistanceSquared(before.PreviewFrom, request.Contact) > PreviewSameSpot * PreviewSameSpot) continuing = null;
+                    if(before != null && Vector3.DistanceSquared(before.Ghost.PreviewFrom, request.Contact) > PreviewSameSpot * PreviewSameSpot) continuing = null;
                     var hold = NewPlannedHold(target, hand, plan.LooseAt[i], request.Vertex, i != 0, 1f, preview: true, continuing, request.Hit);
                     if(continuing == null) {
-                        hold.PreviewFrom = request.Contact;
+                        hold.Ghost.PreviewFrom = request.Contact;
                         if(before != null) EaseGhostFrom(hold, before);
                     }
-                    hold.PreviewStep = step;
+                    hold.Ghost.PreviewStep = step;
                     // Track cumulative movement since the last contact solve. Changing
                     // vertex IDs on a dense mesh need not refit ten fingers at once.
                     var distance = request.Partner == null ? 0.006f : 0.015f;
-                    hold.PreviewWrapNow = before == null || now - hold.PreviewWrappedAt >= 220 ||
-                        Vector3.DistanceSquared(hold.PreviewWrapContact, request.Contact) >= distance * distance;
-                    if(hold.PreviewWrapNow) {
-                        hold.PreviewWrappedAt = now;
-                        hold.PreviewWrapContact = request.Contact;
+                    hold.Ghost.PreviewWrapNow = before == null || now - hold.Ghost.PreviewWrappedAt >= 220 ||
+                        Vector3.DistanceSquared(hold.Ghost.PreviewWrapContact, request.Contact) >= distance * distance;
+                    if(hold.Ghost.PreviewWrapNow) {
+                        hold.Ghost.PreviewWrappedAt = now;
+                        hold.Ghost.PreviewWrapContact = request.Contact;
                     }
                     holds.Take(hand, hold);
                 }
