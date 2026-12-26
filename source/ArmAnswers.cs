@@ -13,7 +13,7 @@ public sealed partial class Plugin {
         var me = Client.IsGPosing ? 0 : Objects.LocalPlayer?.Address ?? 0;
         armBodiesWanted.Clear();
         if(me != 0) WantArmBodies(me);
-        arms.UpdateArmBodies(me, armBodiesWanted, lastPick is { } pick && (DateTime.UtcNow - lastPickAt).TotalMilliseconds < ArmPointIdle ? pick.Actor : 0);
+        arms.UpdateArmBodies(me, armBodiesWanted, PickedWithin(ArmPointIdle)?.Actor ?? 0);
     }
 
     /// <summary>Ready before the first reach, also in GPose where there's no measured body.</summary>

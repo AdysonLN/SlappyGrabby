@@ -213,7 +213,7 @@ public sealed partial class Plugin {
         gposePuppet = want;
         var now = SelfActor()?.Address ?? 0;
         holds.TakeTarget(now, hands);
-        press = null;
+        ForgetGrabPress();
         if(now != was) { kissMine = null; kissLocked = false; kissTilt = default; }   // (the same one still - your own actor, named as the target: its kiss stays)
         Log.Trace("gpose", $"your hands are {(now == 0 ? "nobody's" : NameOf(now))} now");
     }
@@ -385,7 +385,7 @@ public sealed partial class Plugin {
         holds.ClearOthers();
         exportAsked.Clear();
         hands.Clear();
-        press = null;
+        ForgetGrabPress();
     }
 
     /// <summary>The other actors' kept grabs, posed.</summary>

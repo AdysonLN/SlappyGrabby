@@ -941,7 +941,7 @@ public sealed partial class Plugin {
     private void UnlockGrabs() {
         handLock = false;
         holds.UnlockGrabs(hands);
-        if(press is { Hands: true }) press = null;
+        ForgetHandPress();
         LeansLetGo();
     }
 
@@ -950,7 +950,7 @@ public sealed partial class Plugin {
         LeansLetGo();
         foreach(var hold in hands) if(hold is { Test: false }) hold.LetPartGo();
         ReleaseHands(locked: true);
-        if(press is { Hands: true }) press = null;
+        ForgetHandPress();
     }
 
     internal static string KeyLabel(VirtualKey key) {

@@ -288,7 +288,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         actorAnimations = new ActorAnimations(actors, penumbra);
         actorLooks = new ActorLooks(actors, actorAnimations, penumbra, ownObjects, () => clock.Elapsed.TotalSeconds, ActorsChanged);
         heldPlayers = new HeldPlayers(() => clock.Elapsed.TotalSeconds, SaysWhere, led.ContainsKey, companions.CloneSay);
-        walker = new Walker(mainConfig, Save, new(() => config, () => press is { Approaching: true }, ClaimLead), SelfSwim, companions.CloneSay);
+        walker = new Walker(mainConfig, Save, new(() => config, GrabApproaching, ClaimLead), SelfSwim, companions.CloneSay);
         measuredSpots = new MeasuredSpots(() => config.MeasuredSpots, DpsHoleFor, DpsHoleWorld);
         leashPoints = new LeashPoints(whose, skinNow, measuredSpots, creatures);
         measuredTips = new MeasuredTips(() => config.MeasuredSpots, new(PenisModeOf, who => cages.CageOf(who) != null, who => tipFixes.TryGetValue(who, out var fix) ? fix.Delta : null,
@@ -504,11 +504,11 @@ public sealed partial class Plugin : IDalamudPlugin {
     }
 
     private PerfDoing PerfDoingNow() {
-        if(press is { Grabbing: true }) {
+        if(PressedPart is { Grabbing: true }) {
             if(hands[0] is { Releasing: false } && hands[1] is { Releasing: false }) return PerfDoing.BothHands;
-            return slideDeadline != 0 ? PerfDoing.Slide : PerfDoing.Grab;
+            return GrabSliding ? PerfDoing.Slide : PerfDoing.Grab;
         }
-        if(slideDeadline != 0) return PerfDoing.Slide;
+        if(GrabSliding) return PerfDoing.Slide;
         return handPreviewDisplay != null && handPreviewOpacity > 0 ? PerfDoing.Preview : PerfDoing.Idle;
     }
 
@@ -555,7 +555,7 @@ public sealed partial class Plugin : IDalamudPlugin {
 
     /// <summary>Held or carried by you, or on a leash of yours (GPose: on any there).</summary>
     private MeasuredTie MeasuredTied(nint actor) {
-        if(press?.Target.Actor == actor || hands[0]?.Actor == actor || hands[1]?.Actor == actor || carrying.CarryInvolves(actor)) return MeasuredTie.Held;
+        if(PressedPart?.Actor == actor || hands[0]?.Actor == actor || hands[1]?.Actor == actor || carrying.CarryInvolves(actor)) return MeasuredTie.Held;
         foreach(var (_, line) in poseLeashesNow) if(line.Actor == actor) return MeasuredTie.Leashed;
         return LeashLineOf(actor) != null ? MeasuredTie.Leashed : MeasuredTie.None;
     }

@@ -206,7 +206,7 @@ public sealed partial class Plugin {
     /// <summary>The grab key's held, kissing on: the mouse held down on someone's skin - your lips go there.</summary>
     private bool kissHeldDown, kissLocked;   // (the mouse is down on it now; kept on by the hand lock after the mouse let go)
 
-    private void UpdateKissInput(Acting acting, bool held) {
+    private void UpdateKissInput(Acting acting, bool held, (bool Left, bool RightClicked, bool Slide) buttons) {
         if(kissByButton) return;   // (the window's button is held: the lips are on theirs)
         // (the hand lock - its key: the lips stay where they are, mouse or not, till it's pressed again; the kiss key set
         // to toggle: the same, till the kiss key's pressed again)
@@ -230,10 +230,10 @@ public sealed partial class Plugin {
         var mouse = ImGui.GetMousePos();
         var over = ImGui.IsWindowHovered();
         // (the right button, the hand lock on: the kiss is let go of)
-        if(over && handButtonClicked[1] && (KissLockOn || kissLocked)) { kissMine = null; kissLocked = false; kissTilt = default; }
+        if(over && buttons.RightClicked && (KissLockOn || kissLocked)) { kissMine = null; kissLocked = false; kissTilt = default; }
         // the left button: down on a spot, the lips go there and stay; the middle one: they follow the mouse over the skin
-        var left = handButton[0] && (kissHeldDown || over);
-        var slide = slideDown && (kissHeldDown || over);
+        var left = buttons.Left && (kissHeldDown || over);
+        var slide = buttons.Slide && (kissHeldDown || over);
         var down = left || slide;
         var pressed = down && !kissHeldDown;
         if(!down) {

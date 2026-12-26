@@ -468,7 +468,7 @@ public sealed partial class Plugin {
 
     private void FrameStart() {
         if(mouseOwner.ByHand) {
-            if(mouseOwner.HandButtons(handDown[0], handDown[1]) is { Kind: MouseOwner.Kind.Lean } up) LeanReleased(up);
+            if(mouseOwner.HandButtons(HandDown(0), HandDown(1)) is { Kind: MouseOwner.Kind.Lean } up) LeanReleased(up);
         } else if(mouseOwner.Dragging != null) mouseOwner.Buttons(ImGui.IsMouseDown(ImGuiMouseButton.Left), ImGui.IsMouseDown(ImGuiMouseButton.Right));
         perf.PerfFrame(perfWindow.IsOpen);
         var view = Dalamud.Bindings.ImGui.ImGui.GetMainViewport();

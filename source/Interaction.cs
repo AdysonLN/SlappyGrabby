@@ -41,6 +41,31 @@ public sealed partial class Plugin {
 
     private Press? press;
 
+    private bool GrabPressed => press != null;
+    private (nint Actor, int Zone, bool Grabbing)? PressedPart => press is { } p ? (p.Target.Actor, p.Target.Zone, p.Grabbing) : null;
+    private bool GrabOnSkin => press is { Grabbing: true, Touch.Releasing: false };
+    private bool GrabApproaching() => press is { Approaching: true };
+
+    private void SwapPress(ref Press? other) => (press, other) = (other, press);
+
+    // Changing hands drops the press without turning a click into a slap.
+    private void ForgetGrabPress() => press = null;
+    private void ForgetHandPress() {
+        if(press is { Hands: true }) ForgetGrabPress();
+    }
+
+    // Arrival and cancellation belong to the same press the walk started with.
+    private readonly struct GrabWalk(Press walking) {
+        internal ref readonly Target Target => ref walking.Target;
+        internal Vector3 ActorAtPress => walking.ActorAtPress;
+        internal DateTime ApproachAt => walking.ApproachAt;
+        internal bool Closer => walking.Closer;
+        internal void Arrived() => walking.ArrivedAt ??= DateTime.UtcNow;
+        internal void Stop() => walking.Approaching = false;
+    }
+
+    private GrabWalk? WalkingForGrab => press is { Grabbing: true, Approaching: true } p ? new GrabWalk(p) : null;
+
     /// <summary>Your hand(s) just took hold for this press: where they started (to stroke / drag from), the skin touch.</summary>
     private void HandsStarted(Press p) {
         if(HandOn(p.Target.Actor, p.Target.Zone, p.Button == ImGuiMouseButton.Right ? 1 : 0) is { } started) {
@@ -94,6 +119,9 @@ public sealed partial class Plugin {
     private readonly int[] handOfButton = { 0, 1 };
 
     private bool slideDown;   // (the slide button: the hand - or the mouth - follows the mouse over the skin; the middle mouse button, unless changed)
+
+    private bool HandDown(int side) => handDown[side];
+    private bool HandClicked(int side) => handClicked[side];
 
     private void UpdateHandButtons() {
         slideDown = CapturingKey == 0 && ComboDown(config.SlideKey);
@@ -181,7 +209,7 @@ public sealed partial class Plugin {
         {
             var lips = held && (kissKey || (kissMode && group));
             if(lips || !(grabOn || group)) held = false;
-            UpdateKissInput(acting, lips);
+            UpdateKissInput(acting, lips, (handButton[0], handButtonClicked[1], slideDown));
         }
         return (held, group, grabOn);
     }
@@ -593,6 +621,7 @@ public sealed partial class Plugin {
     private nint previewSearchActor;
     private bool previewSearchGpose;
 
+    private IReadOnlyList<nint> PickCandidates => pickActors;
 
     private void FindTargets(Acting acting) {
         targets.Clear();
@@ -1277,6 +1306,10 @@ public sealed partial class Plugin {
     private Press? slidePress;
     private (bool Slide, bool Group, bool GPose) slideMode;
     private readonly List<nint> slideActors = new();
+
+    private bool GrabSliding => slideDeadline != 0;
+    private (nint Actor, ZoneKind Kind, int Vertex)? PickedWithin(double milliseconds) =>
+        lastPick is { } pick && (DateTime.UtcNow - lastPickAt).TotalMilliseconds < milliseconds ? (pick.Actor, pick.Kind, pick.Vertex) : null;
 
     private void ResetSlidePick() {
         if(slideDeadline == 0) return;
