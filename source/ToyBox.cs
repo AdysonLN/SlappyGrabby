@@ -9,7 +9,9 @@ using ObjectKind = Dalamud.Game.ClientState.Objects.Enums.ObjectKind;
 namespace GrabbySlappy;
 
 /// <summary>One hand's toy: yours as set, a pair's as sent.</summary>
-internal sealed class ToyHeld {
+internal record struct ToyHeld {
+    public ToyHeld() { }
+
     public int Kind, Side;
     public Vector3 Color, Accent;
     public float Length = 1f, Width = 1f, Vibe, Flop = 1f;
@@ -22,8 +24,10 @@ internal sealed class ToyHeld {
     public bool Fixed;           // (...or a spot this screen can't name - an NPC's: where it is, as sent)
     public Vector3 FixedAt, FixedWay;
     public nint[]? WandOn;       // (a pair's wand: who may feel it here - yours goes by the spots yours may go for)
+    public readonly bool Buzzing => Vibe > 0.01f;
+
     /// <summary>The same, just held: not going in and out, not buzzing, at nobody.</summary>
-    public ToyHeld PutAway() { var left = (ToyHeld)MemberwiseClone(); (left.Motion, left.Vibe, left.Target, left.Fixed, left.WandOn) = (false, 0, 0, false, null); return left; }
+    public readonly ToyHeld PutAway() => this with { Motion = false, Vibe = 0, Target = 0, Fixed = false, WandOn = null };
 }
 
 /// <summary>A pair's toy, as they sent it.</summary>
@@ -162,38 +166,52 @@ internal sealed class Toybox(Func<Settings> settings, Action Save, Dictionary<st
             if(toyShown[k] != want && now - toyLookChangedAt[k] > 0.35) toyShown[k] = want;
         }
         if(toyEditDirty && !dragging) { toyEditDirty = false; Save(); }
+        var was = toyboxNow;
         using var lent1 = Spare.List(out List<(nint, bool, ToyHeld)> list);
+        var needsTargets = false;
         if(on) {
             var motion = MotionOn;
             for(var side = 0; side < 2; side++) {
                 var kind = toyInHand[side];
                 if(kind < 0 || kind >= ToyCount) continue;
-                list.Add((me!.Address, true, new ToyHeld {
+                var toy = new ToyHeld {
                     Kind = kind, Side = side, Color = toyShown[kind].Color, Accent = toyShown[kind].Accent, Clear = toyShown[kind].Clear, Arch = ToyFreeArch, Pattern = Toys[kind].Form == ToyForm.Wand ? 0 : Math.Clamp(config.ToyPattern, 0, ToyPatternNames.Length - 1), Length = ToyLength(kind), Width = ToyWidth(kind), Edit = MyToyEdit(kind, side),
                     Motion = motion, Speed = Math.Clamp(config.ToySpeed, 5f, 150f), DepthMin = Math.Clamp(config.ToyDepthMin, 0f, 1f), DepthMax = Math.Clamp(config.ToyDepth, 0.05f, 1f),
                     Vibe = Toys[kind].Form == ToyForm.Wand ? Math.Clamp(config.ToyVibe, 0f, 2f) : 0f, Flop = ToyFlop,
-                }));
+                };
+                list.Add((me!.Address, true, toy));
+                // (the single and double go for a spot even by hand)
+                needsTargets |= Toys[kind].Form switch {
+                    ToyForm.Wand => toy.Buzzing,
+                    ToyForm.Sleeve => motion,
+                    _ => true,
+                };
             }
         }
         // (the NPCs and actors about - near you: yours may go for them; near a pair: their wand's felt by them here too)
         using var lent2 = Spare.List(out List<(nint Address, Vector3 At)> npcs);
-        var anyToys = Holds;
-        foreach(var remote in remotes.Values) if(remote.Toybox[0] != null || remote.Toybox[1] != null) anyToys = true;
-        if(config.Enabled && config.DpsOn && me != null && anyToys)
+        var looked = false;
+        List<(nint Address, Vector3 At)> Nearby() {
+            if(looked || me == null || !config.DpsOn) return npcs;
+            looked = true;
             foreach(var obj in Objects) {
-                if(obj is not Dalamud.Game.ClientState.Objects.Types.ICharacter || obj.Address == me.Address || people.RemoteFor(obj.Address) != null) continue;
+                if(obj is not Dalamud.Game.ClientState.Objects.Types.ICharacter || obj.Address == me.Address || Vector3.Distance(obj.Position, me.Position) > 8f) continue;
+                if(people.RemoteFor(obj.Address) != null) continue;
                 var local = people.LocalOne(obj.Address);
                 var kind = obj.ObjectKind;
                 // (other players: pairs only - but in GPose everyone there's a posed copy)
                 if(!local && !(kind is ObjectKind.EventNpc or ObjectKind.BattleNpc) && !(kind == ObjectKind.Pc && Client.IsGPosing)) continue;
-                if(Vector3.Distance(obj.Position, me.Position) > 8f || DrawnLalafell(obj.Address) || posing.IsStandIn(obj.Address)) continue;
+                if(DrawnLalafell(obj.Address) || posing.IsStandIn(obj.Address)) continue;
                 var character = (CharacterStruct*)obj.Address;
                 if(character->ModelContainer.ModelCharaId != 0 || character->GameObject.DrawObject == null) continue;   // (a drawn human)
                 npcs.Add((obj.Address, obj.Position));
             }
+            return npcs;
+        }
         // (pairs': theirs as sent - the spot it's going into only if this screen lets it)
         if(config.Enabled)
             foreach(var remote in remotes.Values) {
+                if(remote.Toybox[0] == null && remote.Toybox[1] == null) continue;
                 if(remote.Owner == 0 || !Presence.Has(remote.Owner) || DrawnLalafell(remote.Owner) || PassedOut.Is(remote.Owner)) continue;
                 foreach(var sent in remote.Toybox) {
                     if(sent == null || sent.Kind < 0 || sent.Kind >= ToyCount) continue;
@@ -209,29 +227,31 @@ internal sealed class Toybox(Func<Settings> settings, Action Save, Dictionary<st
                     }
                     // (a pair's wand: felt here by whoever it's allowed on - as on their screen: themselves, you if you've let
                     // them, the pairs who've let them, the NPCs and actors near them)
-                    if(Toys[sent.Kind].Form == ToyForm.Wand && Root(remote.Owner, out var holderAt, out _, out _)) {
+                    if(Toys[sent.Kind].Form == ToyForm.Wand && toy.Buzzing && Root(remote.Owner, out var holderAt, out _, out _)) {
                         using var lentFeelers = Spare.List(out List<nint> feelers);
                         feelers.Add(remote.Owner);
                         if(me != null && !SelfLalafell && ToyOkFrom(remote)) feelers.Add(me.Address);
                         foreach(var other in remotes.Values)
                             if(other != remote && other.Owner != 0 && Presence.Has(other.Owner) && !DrawnLalafell(other.Owner) && ToyTargetAllowed(remote, other.Owner)) feelers.Add(other.Owner);
-                        foreach(var (npc, npcAt) in npcs) if(Vector3.Distance(npcAt, holderAt) <= 4f) feelers.Add(npc);
-                        toy.WandOn = feelers.ToArray();
+                        foreach(var (npc, npcAt) in Nearby()) if(Vector3.Distance(npcAt, holderAt) <= 4f) feelers.Add(npc);
+                        // (the array is part of the toy: keep it too while nobody's changed)
+                        var before = list.Count < was.Length ? was[list.Count].Toy.WandOn : null;
+                        toy.WandOn = Spare.Same(before ?? Array.Empty<nint>(), feelers);
                     }
                     list.Add((remote.Owner, false, toy));
                 }
             }
-        toyboxNow = list.Count == 0 ? Array.Empty<(nint, bool, ToyHeld)>() : list.ToArray();
+        toyboxNow = Spare.Same(was, list);
         // (the spots yours may go for: your own, pairs' who allow DPS with you, NPCs' and actors' about)
         using var lent3 = Spare.List(out List<(nint, int)> targets);
-        if(on && Holds) {
+        if(on && Holds && (needsTargets || posing.HasTarget(me!.Address))) {
             AddToyTargets(targets, me!.Address);
             var mine = Presence.MyIdent();
             foreach(var remote in remotes.Values) {
                 if(remote.Owner == 0 || !Presence.Has(remote.Owner) || DrawnLalafell(remote.Owner) || PassedOut.Is(remote.Owner)) continue;
                 if(remote.ToyboxOk.Contains(mine) || remote.Dps.Accepts.Contains(mine) || scene.Dps.Between(me.Address, remote.Owner)) AddToyTargets(targets, remote.Owner);
             }
-            foreach(var (npc, npcAt) in npcs) if(Vector3.Distance(npcAt, me.Position) <= 4f) AddToyTargets(targets, npc);
+            foreach(var (npc, npcAt) in Nearby()) if(Vector3.Distance(npcAt, me.Position) <= 4f) AddToyTargets(targets, npc);
         }
         toyTargetsNow = Spare.Same(toyTargetsNow, targets);
         ToyAsks(me, on);

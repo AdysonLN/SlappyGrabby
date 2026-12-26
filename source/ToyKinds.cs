@@ -39,7 +39,8 @@ internal static class ToyKinds {
     internal const int ToySpotShaft = 9;                 // (a spot that's a shaft - the sleeve's)
     internal const int ToySpotBreasts = 10;              // (the wand on breasts - taking it: moans and the face, as any toy)
 
-    internal static string ToyEditKey(int kind, int side) => $"{kind}:{side}";
+    private static readonly string[][] ToyEditKeys = ToyArray<string[]>(null, k => [$"{k}:0", $"{k}:1"]);
+    internal static string ToyEditKey(int kind, int side) => ToyEditKeys[kind][side];
 
     internal static T[] ToyArray<T>(T[]? had, Func<int, T> made) {
         var all = new T[ToyCount];

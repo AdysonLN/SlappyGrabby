@@ -117,11 +117,18 @@ internal sealed class ToyPosing {
     // (a toy from the Toys window: whoever held it when the depth or stroke was noted)
     internal nint ToyFrom(nint from) => toyPropHolders.TryGetValue(from, out var holder) ? holder : from;
     internal bool HasStandIns => toyboxStandIns.Length != 0;
+    // (even with motion off, the hand may still be easing out of a spot)
+    internal bool HasTarget(nint actor) {
+        for(var side = 0; side < 2; side++)
+            if(toyboxRuns.TryGetValue((actor, side), out var run) && run.Mine && run.Target != 0) return true;
+        return false;
+    }
+
     internal void ClearTaken() => toyTakenNow = Array.Empty<(nint, int)>();
     internal (nint Actor, int Spot, int End, Vector3 At, Vector3 Way) Pick(int side) => myToyPick[side];
     internal float? Leaving(nint actor, int side) => toyboxRuns.TryGetValue((actor, side), out var run) && run.Leaving ? run.Rise.At : null;
 
-    internal SignEditData EditForPair(nint actor, ToyHeld toy) {
+    internal SignEditData EditForPair(nint actor, in ToyHeld toy) {
         var e = toy.Edit;
         if(toyboxRuns.TryGetValue((actor, toy.Side), out var run) && run.Kind == toy.Kind) {
             e = e with { Move = run.Placed.Taken(e.Move) };
@@ -158,7 +165,9 @@ internal sealed class ToyPosing {
             toyPropHolders.Clear();
             using var lent6 = Spare.Set(out HashSet<(nint, int)> seen);
             try {
-                foreach(var (actor, mine, toy) in list) {
+                foreach(ref readonly var held in list.AsSpan()) {
+                    var (actor, mine) = (held.Actor, held.Mine);
+                    ref readonly var toy = ref held.Toy;
                     if(!Presence.Has(actor)) continue;
                     seen.Add((actor, toy.Side));
                     if(!toyboxRuns.TryGetValue((actor, toy.Side), out var run))
@@ -214,7 +223,7 @@ internal sealed class ToyPosing {
 
     /// <summary>One hand's toy: the arm where it's held (or taking it in and out), the toy in the grip - sagging, wobbling,
     /// bent into the spot or stretched over the shaft.</summary>
-    private unsafe bool ApplyOneToy((nint Actor, int Spot)[] toyTargetsNow, nint actor, bool mine, ToyHeld toy, ToyboxRun run, double now, out nint prop, out bool armPosed) {
+    private unsafe bool ApplyOneToy((nint Actor, int Spot)[] toyTargetsNow, nint actor, bool mine, in ToyHeld toy, ToyboxRun run, double now, out nint prop, out bool armPosed) {
         prop = 0;
         armPosed = false;
         var def = Toys[toy.Kind];
@@ -351,7 +360,7 @@ internal sealed class ToyPosing {
         }
         // ---- the wand: its head buzzing; pressed on a spot, the one it's on feels it
         if(def.Form == ToyForm.Wand) {
-            var buzzOn = toy.Vibe > 0.01f;
+            var buzzOn = toy.Buzzing;
             var buzz = buzzOn ? toy.Vibe : 0f;   // (steady - no patterns for now)
             if(buzz > 0.01f) toysOnBodies.VibeSound((actor, 200 + toy.Side), points[0][count - 1], Math.Clamp(buzz, 0f, 1f), actor);
             if(buzz > 0.01f) {
@@ -493,7 +502,7 @@ internal sealed class ToyPosing {
 
     /// <summary>The arm holding a toy: where its edit has the hand - or, in motion, taking it in and out of the spot / up and
     /// down the shaft / pressing the wand's head on. Model space throughout (the hand's and the elbow's handles kept in it). True: posed.</summary>
-    private unsafe bool PoseToyArm((nint Actor, int Spot)[] toyTargetsNow, nint actor, Body body, hkaPose* pose, int side, float outward, ToyDef def, ToyHeld toy, ToyboxRun run, float lenM, float widM,
+    private unsafe bool PoseToyArm((nint Actor, int Spot)[] toyTargetsNow, nint actor, Body body, hkaPose* pose, int side, float outward, ToyDef def, in ToyHeld toy, ToyboxRun run, float lenM, float widM,
         float dt, bool mine, Func<Vector3, Vector3> modelOf, Func<Vector3, Vector3> worldOf) {
         var s = SideName[side];
         int upper = BoneIndex(body, pose, $"j_ude_a_{s}"), fore = BoneIndex(body, pose, $"j_ude_b_{s}"), hand = BoneIndex(body, pose, $"j_te_{s}");
@@ -887,7 +896,7 @@ internal sealed class ToyPosing {
 
         /// <summary>(The bone update) a buzzing wand's head (world): who it's on, and how much.</summary>
         internal void WandTouches((nint Actor, int Spot)[] toyTargetsNow, nint holder, bool mine, Vector3 head, float headRadius, float buzz, nint[]? allowed) {
-            var who = new List<nint>();
+            using var lent = Spare.List(out List<nint> who);
             if(mine) { foreach(var (actor, _) in toyTargetsNow) if(!who.Contains(actor)) who.Add(actor); }
             else if(allowed != null) { foreach(var actor in allowed) if(!who.Contains(actor)) who.Add(actor); }
             foreach(var actor in who) {
