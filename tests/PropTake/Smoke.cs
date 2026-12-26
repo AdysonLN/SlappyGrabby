@@ -165,6 +165,38 @@ internal static unsafe class Smoke {
         return lines;
     }
 
+    /// <summary>What's let go of when: smoke turned off, a prop put away.</summary>
+    private static void Ends(Action<bool, string> check) {
+        h.Call("RpTrack", me, false);
+        Item("soda", "rp_highball", There);
+        Headless.Set(P("soda"), "Fizzy", true);
+        Item("tea", "rp_cup", There);
+        Headless.Set(P("tea"), "Heat", 1f);
+        Item("wand", "rp_bubbles", There + new Vector3(0, 0, .5f));
+        Headless.Set(P("wand"), "Busy", true);
+        Headless.Set(P("wand"), "WandOut", true);
+        Headless.Set(P("wand"), "Blows", .8f);
+        Item("spilt", "rp_wine", There);
+        Headless.Set(items["spilt"], "DrawnTurn", Quaternion.CreateFromAxisAngle(Vector3.UnitX, 2.6f));
+        Headless.Set(items["spilt"], "Spilling", true);
+        int Many(string whose, string field) => ((ICollection)Its(whose, field)).Count;
+        int Soap() => ((ICollection)Of(Its("soap", "bubbles"), "All")!).Count;
+        void Steps(int n) { for(var i = 0; i < n; i++) Step(); }
+        Steps(150);
+        var was = (Many("smoke", "smokers"), Many("steam", "cups"));
+        foreach(var item in new[] { "soda", "tea" }) h.Call("RpRemove", Of(P(item), "Id")!);
+        Steps(1);
+        check(was == (1, 1) && Many("smoke", "smokers") + Many("steam", "cups") == 0, "a drink put away: nothing's kept of its bubbles or its steam");
+        object? Pour() => ((IDictionary)Its("pours", "runs")).Values.Cast<object>().SingleOrDefault();
+        var (floating, falling) = (Soap(), Pour());
+        var config = h.Call("get_config")!;
+        Headless.Set(config, "RpSmoke", false);
+        Steps(1);
+        check(floating > 0 && falling != null && Soap() == 0 && Pour() == falling, "smoke turned off: soap bubbles gone with it, even with nothing lit; a pour goes on as it was");
+        Headless.Set(config, "RpSmoke", true);
+        h.Call("RpClear");
+    }
+
     internal static void Look(Headless from, nint who, bool write, Action<bool, string> check) {
         (h, me) = (from, who);
         var now = Run();
@@ -178,5 +210,6 @@ internal static unsafe class Smoke {
         var off = Enumerable.Range(0, Math.Max(was.Length, now.Count)).FirstOrDefault(i => i >= was.Length || i >= now.Count || !Same(was[i], now[i]), -1);
         check(off < 0, $"ten seconds of smoke, steam, flames, bubbles, pours and what's heard of them: as before{(off < 0 ? "" : $"\n     line {off + 1} was {was.ElementAtOrDefault(off)}\n     and is     {now.ElementAtOrDefault(off)}")}");
         check(now.Count == 21 && now.Take(20).All(l => l.Split(' ') is { Length: > 20 } n && int.Parse(n[1]) > 50), "...and there's something of it all along");
+        Ends(check);
     }
 }

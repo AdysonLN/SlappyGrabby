@@ -38,6 +38,8 @@ internal sealed class PropEffects(PropsSeen seen, PropPicture picture, SmokeAir 
     /// <summary>What's let go of all at once: ash, sparks, glitter.</summary>
     internal readonly PropSparks Sparks = new(seen, air, smokes);
 
+    private bool was;                                      // (smoke was on, the last time)
+
     /// <summary>Something's still in the air, or drawn.</summary>
     internal bool Any => air.Count > 0 || pours.Any || picture.Overlay.Has(OverlayLayer.Smoke) || picture.Overlay.Has(OverlayLayer.Pour);
 
@@ -51,10 +53,13 @@ internal sealed class PropEffects(PropsSeen seen, PropPicture picture, SmokeAir 
     /// <summary>(The bone update, the props where they are) all that's in the air a moment on.</summary>
     internal void Step(PropScene scene, float dt) {
         var on = smokes();
-        if(!on && (smoke.Any || steam.Any)) ClearAir();   // (a pour's no smoke: that stays)
+        if(!on && was) ClearSmoke();   // (a pour's no smoke: that stays)
+        was = on;
         air.Step(dt, on ? seen : null);
         pours.Step(scene, dt);
         if(on) {
+            smoke.Gone();
+            steam.Gone(seen.Items);
             foreach(var item in seen.Items.Values) {
                 smoke.Step(item, dt);
                 steam.Step(item, dt);
@@ -75,14 +80,14 @@ internal sealed class PropEffects(PropsSeen seen, PropPicture picture, SmokeAir 
     /// <summary>All of it gone.</summary>
     internal void Clear() {
         flash.Clear();
-        ClearAir();
+        ClearSmoke();
+        pours.Clear();
     }
 
-    private void ClearAir() {
+    private void ClearSmoke() {
         air.Clear();
         smoke.Clear();
         steam.Clear();
         soap.Clear();
-        pours.Clear();
     }
 }

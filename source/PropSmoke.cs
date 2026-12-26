@@ -18,8 +18,8 @@ internal sealed class PropSmoke(PropsSeen seen, PropPicture picture, SmokeAir ai
     private int turn;
     private readonly FarFirst farFirst = new();
 
-    /// <summary>Something gives some off.</summary>
-    internal bool Any => smokers.Count > 0;
+    /// <summary>What's kept of those that are no more: let go of.</summary>
+    internal void Gone() { foreach(var id in smokers.Keys) if(!seen.Items.ContainsKey(id)) smokers.Remove(id); }
 
     internal void Forget(long who) => breath.Remove(who);
     internal void Clear() {

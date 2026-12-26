@@ -16,8 +16,8 @@ internal sealed class PropSteam(SmokeAir air) {
     private readonly Dictionary<long, Cup> cups = new();   // (by the prop's number)
     private float wants, wanted;                           // (...as many puffs as there'd be: this frame's, the last one's)
 
-    /// <summary>Something steams.</summary>
-    internal bool Any => cups.Count > 0;
+    /// <summary>What's kept of those that are no more: let go of.</summary>
+    internal void Gone(Dictionary<long, RpItem> items) { foreach(var id in cups.Keys) if(!items.ContainsKey(id)) cups.Remove(id); }
     internal void Clear() => cups.Clear();
     /// <summary>All of them seen to: what they'd have come to is shared out next time.</summary>
     internal void Shared() => (wanted, wants) = (wants, 0);
