@@ -18,7 +18,7 @@ public sealed partial class Plugin {
     // ---------------------------------------------------------------- what Customize+ & co do after us
 
     /// <summary>Bone update (end): the bones as we leave them, to compare with how they're drawn.</summary>
-    private unsafe void RecordPre(nint actor) {
+    internal static unsafe void RecordPre(nint actor) {
         var pose = Pose(actor, out _);
         if(pose == null) return;
         var model = pose->GetSyncedPoseModelSpace();
@@ -37,10 +37,10 @@ public sealed partial class Plugin {
 
     private const float LocalDeltaEase = 0.25f;   // (each frame's measure of Customize+'s turns: this much of the new one)
 
-    private Quaternion[] turnsLeft = [], turnsDrawn = [];   // (UpdateDelta's own: each bone's turn as we left it and as drawn)
+    private static Quaternion[] turnsLeft = [], turnsDrawn = [];   // (UpdateDelta's own: each bone's turn as we left it and as drawn)
 
     /// <summary>UI thread: each bone's change from how we left it to how it's drawn (Customize+ scaling and the like).</summary>
-    private unsafe void UpdateDelta(nint actor) {
+    internal static unsafe void UpdateDelta(nint actor) {
         var body = BodyFor(actor);
         var pre = body.Pre;
         var pose = Pose(actor, out _);
@@ -109,7 +109,7 @@ public sealed partial class Plugin {
     /// The hand as wanted (before this) comes back in <paramref name="wantedHand"/>, to measure where it's drawn.
     /// <paramref name="share"/>: how much of them - an arm only part of the way into a pose still has the rest of them on it,
     /// or it'd jump by them as it's taken up and let go of. False if Customize+'s changes aren't measured yet.</summary>
-    private unsafe bool CancelAfterUs(Body record, Body body, hkaPose* pose, int root, int handRoot, out Matrix4x4 wantedHand, bool fingers = true, float share = 1) {
+    internal static unsafe bool CancelAfterUs(Body record, Body body, hkaPose* pose, int root, int handRoot, out Matrix4x4 wantedHand, bool fingers = true, float share = 1) {
         wantedHand = Matrix4x4.Identity;
         var local = record.LocalDelta;
         if(local == null || root < 0 || share <= .001f) return false;
