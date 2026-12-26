@@ -11,6 +11,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
+using CameraManager = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CameraManager;
 using CharacterBase = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase;
 using DrawObject = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.DrawObject;
 using GameObject = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
@@ -21,7 +22,7 @@ namespace GrabbySlappy.Tests;
 
 // The toy remote's toys on a body: where each one's put, bone by bone, what's asked for to draw it, the hum, and how the body takes it. The built
 // dll outside the game (tests/Contracts/Headless.cs), on a made-up body with a made-up skin on its shaft and breasts. numbers.txt was written by the
-// build before any of it was taken out of Plugin (7979c473).
+// build before any of it was taken out of Plugin (7979c473), the jiggle by 2a1b045c.
 //   dotnet run            today's Debug build
 //   dotnet run -- write   numbers.txt anew: only for a new case, never to make this pass
 internal static unsafe partial class Program {
@@ -51,6 +52,7 @@ internal static unsafe partial class Program {
         Leaves();
         Takes();
         Own();
+        Jiggle();
         Fails();
         Forgets();
         var file = Path.Combine(Headless.Meta("Here"), "numbers.txt");
@@ -383,6 +385,33 @@ internal static unsafe partial class Program {
             Ask("ShakeOwnItem", me, new HashSet<string> { "a_charm", "j_kosi" }, .9f);   // (the body's own isn't)
             var (charm, hips) = (Bone("a_charm"), Bone("j_kosi"));
             See($"an item of their own, shaken {i}", new[] { charm, hips }.SelectMany(b => new[] { b.Translation.X, b.Translation.Y, b.Translation.Z }));
+        }
+    }
+
+    // ---- a sudden buzz, then left to settle at 60 frames a second
+
+    private static void Jiggle() {
+        var place = Room<nint>(1);
+        *place = (nint)Room<CameraManager>(1);   // (no camera)
+        Headless.Asked(typeof(CameraManager), "Instance", (nint)place);
+        ((IDictionary)Kept(Shakes)!).Clear();
+        ((IDictionary)h.Get("jiggleRuns")!).Clear();
+        var (belly, jiggle) = (Step("belly"), Step("jiggle"));
+        var buzz = RunOf(.8f);
+        Headless.Set(buzz, "Shake", 1f);
+        Ask("BellyFillAdd");
+        for(var i = 0; i <= 120; i++) {
+            NextFrame();
+            if(i == 1) Ask("ToyReact", buzz, 1000d);   // (the first frame gives the springs their rest)
+            if(i == 30) Ask("BellyFillEmpty");
+            belly();
+            jiggle();
+            if(i is not (0 or 1 or 2 or 4 or 6 or 12 or 30 or 60 or 120)) continue;
+            var scale = Bone("j_sebo_a").Scale;
+            See($"jiggle after a buzz, frame {i}", new[] { "j_mune_l", "j_mune_r", "j_kosi", "j_kao" }.SelectMany(name => {
+                var q = Bone(name).Rotation;
+                return new[] { q.X, q.Y, q.Z, q.W };
+            }).Concat([scale.X, scale.Y, scale.Z]));
         }
     }
 
