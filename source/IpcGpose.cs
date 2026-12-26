@@ -332,7 +332,7 @@ public sealed partial class Plugin {
             w.WriteStartArray("holes");
             if(offered) for(var i = 0; i < 3; i++) if(IpcHoleSetUp(DpsHoleFor(actor, i), i)) w.WriteStringValue(DpsNames[i]);
             w.WriteEndArray();
-            w.WriteNumber("crouch", offered ? MathF.Round(CrouchLevelOf(actor), 3) : 0f);
+            w.WriteNumber("crouch", offered ? MathF.Round(crouching.CrouchLevelOf(actor), 3) : 0f);
             w.WriteBoolean("canCrouch", offered && config.Enabled && !Seated(actor));
             w.WriteEndObject();
         });
@@ -343,8 +343,8 @@ public sealed partial class Plugin {
     private bool IpcActorCrouch(int index, float level) {
         var actor = IpcActorToChange(index);
         if(actor == 0 || !float.IsFinite(level) || Seated(actor)) return false;
-        level = Math.Clamp(level, 0f, CrouchTop);
-        CrouchPut(actor, level);
+        level = Math.Clamp(level, 0f, Crouching.CrouchTop);
+        crouching.CrouchPut(actor, level);
         return true;
     }
 
@@ -420,7 +420,7 @@ public sealed partial class Plugin {
             hash.Add((l.Doer, l.Other, l.Action, l.Kind));
             foreach(var f in IpcLinkFields(l.Type)) hash.Add(f.Get(l));
         }
-        foreach(var one in CrouchAll().OrderBy(c => c.Actor)) { any = true; hash.Add(one); }
+        foreach(var one in crouching.CrouchAll().OrderBy(c => c.Actor)) { any = true; hash.Add(one); }
         return any ? hash.ToHashCode() : 0;
     }
 

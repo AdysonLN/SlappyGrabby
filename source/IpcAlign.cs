@@ -87,36 +87,36 @@ public sealed partial class Plugin {
         Vector3 model;
         switch(part) {
             case AlignPart.Shaft:
-                if(!AlignBone(actor, body, pose, LineUpShaft(which)[0], CrouchShiftHips, dpsBentAt.TryGetValue(actor, out var bent) && bent >= renderFrame - 2, out model, out _, out _)) return false;
+                if(!AlignBone(actor, body, pose, LineUpShaft(which)[0], Crouching.CrouchShiftHips, dpsBentAt.TryGetValue(actor, out var bent) && bent >= renderFrame - 2, out model, out _, out _)) return false;
                 break;
             case AlignPart.Pussy or AlignPart.Anus:
                 var spot = part == AlignPart.Pussy ? 0 : 1;
                 // (the spot as it is on the bones now - and how those are turned from there to where they're drawn)
                 if(hole == null || !DpsHoleWorld(actor, spot, hole, out var clicked, out _) || !DpsHoleWorld(actor, spot, dpsDefaults[spot], out var usual, out _) ||
-                   !AlignBone(actor, body, pose, "j_kosi", CrouchShiftHips, false, out var hips, out var hipsNow, out var turned)) return false;
+                   !AlignBone(actor, body, pose, "j_kosi", Crouching.CrouchShiftHips, false, out var hips, out var hipsNow, out var turned)) return false;
                 Vector3 InModel(Vector3 world) => Vector3.Transform(world - rootAt, Quaternion.Inverse(rootTurn)) / rootScale;
                 // (as the line-up: the body's own bone for it - moved as far as this one's spot was moved from where it comes, and
                 // that from where it is on the usual body. No such bone: the spot itself)
-                if(AlignBone(actor, body, pose, LineUpHole(spot)[0], CrouchShiftHips, false, out model, out _, out _))
+                if(AlignBone(actor, body, pose, LineUpHole(spot)[0], Crouching.CrouchShiftHips, false, out model, out _, out _))
                     model += Vector3.Transform(InModel(clicked + LineUpHoleShift(actor, spot, dpsDefaults[spot])) - InModel(usual), turned);
                 else model = hips + Vector3.Transform(InModel(clicked) - hipsNow, turned);
                 break;
             case AlignPart.Mouth:
                 // (the face's own skeleton: the lips against the head, put on the head where it's drawn)
-                if(!BonesCenter(actor, LineUpLips, out var lips, out _) || !AlignBone(actor, body, pose, "j_kao", CrouchShiftHead, false, out var head, out var headNow, out var headTurned)) return false;
+                if(!BonesCenter(actor, LineUpLips, out var lips, out _) || !AlignBone(actor, body, pose, "j_kao", Crouching.CrouchShiftHead, false, out var head, out var headNow, out var headTurned)) return false;
                 lips += LineUpShift(actor, 2);
                 model = head + Vector3.Transform(Vector3.Transform(lips - rootAt, Quaternion.Inverse(rootTurn)) / rootScale - headNow, headTurned);
                 break;
             case AlignPart.Breasts:
-                if(!AlignBone(actor, body, pose, "j_mune_l", CrouchShiftChest, false, out var left, out _, out _) || !AlignBone(actor, body, pose, "j_mune_r", CrouchShiftChest, false, out var right, out _, out _)) return false;
+                if(!AlignBone(actor, body, pose, "j_mune_l", Crouching.CrouchShiftChest, false, out var left, out _, out _) || !AlignBone(actor, body, pose, "j_mune_r", Crouching.CrouchShiftChest, false, out var right, out _, out _)) return false;
                 model = (left + right) / 2;
-                if(LineUpShift(actor, DpsTits) is var by && by != Vector3.Zero && AlignBone(actor, body, pose, DpsBone(DpsTits), CrouchShiftChest, false, out _, out _, out var chestTurned))
+                if(LineUpShift(actor, DpsTits) is var by && by != Vector3.Zero && AlignBone(actor, body, pose, DpsBone(DpsTits), Crouching.CrouchShiftChest, false, out _, out _, out var chestTurned))
                     model += Vector3.Transform(Vector3.Transform(by, Quaternion.Inverse(rootTurn)) / rootScale, chestTurned);
                 break;
             default:
                 // (the palm: between the wrist and the middle knuckle)
                 var name = SideName[part == AlignPart.LeftHand ? 0 : 1];
-                if(!AlignBone(actor, body, pose, "j_te_" + name, CrouchShiftChest, true, out var wrist, out _, out _) || !AlignBone(actor, body, pose, "j_naka_a_" + name, CrouchShiftChest, true, out var knuckle, out _, out _)) return false;
+                if(!AlignBone(actor, body, pose, "j_te_" + name, Crouching.CrouchShiftChest, true, out var wrist, out _, out _) || !AlignBone(actor, body, pose, "j_naka_a_" + name, Crouching.CrouchShiftChest, true, out var knuckle, out _, out _)) return false;
                 model = (wrist + knuckle) / 2;
                 break;
         }
@@ -138,7 +138,7 @@ public sealed partial class Plugin {
         now = ToVector(current.Translation);
         at = ToVector(start.Translation);
         turned = Quaternion.Normalize(TurnOf(start) * Quaternion.Conjugate(TurnOf(current)));
-        if(!(afterCrouch && !Same(start, current))) { at = CrouchMoved(actor, at, part, out var crouched); turned = Quaternion.Normalize(crouched * turned); }
+        if(!(afterCrouch && !Same(start, current))) { at = crouching.CrouchMoved(actor, at, part, out var crouched); turned = Quaternion.Normalize(crouched * turned); }
         return float.IsFinite(at.X + at.Y + at.Z + turned.W);
     }
 }

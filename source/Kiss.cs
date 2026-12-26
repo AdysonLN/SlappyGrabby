@@ -520,7 +520,7 @@ public sealed partial class Plugin {
     private void KissAfter() {
         using(Time("kiss: oral")) ApplyOral();
         HeadTrace("oral");
-        using(Time("kiss: crouch")) ApplyCrouch();
+        using(Time("kiss: crouch")) crouching.ApplyCrouch();
         HeadTrace("crouch");
         using(Time("kiss: tits")) ApplyTits();   // (after the crouch: its bob on top of it - the crouch would set the back and head again)
         HeadTrace("tits");
@@ -772,7 +772,7 @@ public sealed partial class Plugin {
             var tipped = new Vector2(12f, 0f);
             // the two of them standing: shared out by height (KissShare) - the taller comes down, the shorter goes up, each
             // head pitched to the other; met where it's the least strain on the two together
-            if(KissShare(kisser, target, mine, theirs, legs && CrouchLevelOf(kisser) <= 0.001f && !Seated(kisser), out var share)) {
+            if(KissShare(kisser, target, mine, theirs, legs && crouching.CrouchLevelOf(kisser) <= 0.001f && !Seated(kisser), out var share)) {
                 var across = new Vector3(theirs.X - mine.X, 0f, theirs.Z - mine.Z);
                 var gap = across.Length();
                 var along = gap > 1e-4f ? across / gap : Vector3.UnitZ;
@@ -872,7 +872,7 @@ public sealed partial class Plugin {
         ByAddress.MakeRoom(kissShares, 64, kisser);
         // (kept while the two stand where they stood: mouths move as they lean in - where they stand doesn't)
         if(kissShares.TryGetValue(kisser, out var had) && had.Target == target && had.Legs == legs && had.Frame >= renderFrame - 30 &&
-           (!had.Ok || had.Found.TheirLegs == (KissCrouchOf(target) && CrouchLevelOf(target) <= 0.001f && !Seated(target) && !carryPosed.Contains(target) && !carryCarriers.Contains(target))) &&
+           (!had.Ok || had.Found.TheirLegs == (KissCrouchOf(target) && crouching.CrouchLevelOf(target) <= 0.001f && !Seated(target) && !carryPosed.Contains(target) && !carryCarriers.Contains(target))) &&
            Root(kisser, out var atNow, out _, out _) && Root(target, out var theirNow, out _, out _) &&
            // (one of them on the move: not worked out all over again every frame - a few times a second at most)
            ((Vector3.Distance(atNow, had.Mine) < 0.05f && Vector3.Distance(theirNow, had.Theirs) < 0.05f) || renderFrame - had.Made < 20)) {
@@ -893,7 +893,7 @@ public sealed partial class Plugin {
         if(carryPosed.Contains(kisser) || carryCarriers.Contains(kisser) || carryPosed.Contains(target) || carryCarriers.Contains(target)) return false;
         if(!KissSideOf(kisser, out var a, out var sizeA, out mineAt, out var uprightA) || !KissSideOf(target, out var b, out var sizeB, out theirsAt, out var uprightB)) return false;
         if(!uprightA || !uprightB) return false;
-        var theirLegs = KissCrouchOf(target) && CrouchLevelOf(target) <= 0.001f && !Seated(target) && !carryPosed.Contains(target) && !carryCarriers.Contains(target);
+        var theirLegs = KissCrouchOf(target) && crouching.CrouchLevelOf(target) <= 0.001f && !Seated(target) && !carryPosed.Contains(target) && !carryCarriers.Contains(target);
         // side on: you at 0 looking along +x; they stand facing you, their mouth as far off as the two mouths are now
         Vector2 lipsA = a.Hara + a.S0 + a.S1 + a.S2 + a.S3 + a.S4, lipsB = b.Hara + b.S0 + b.S1 + b.S2 + b.S3 + b.S4;
         var gap = MathF.Max(new Vector2(theirs.X - mine.X, theirs.Z - mine.Z).Length(), 0.02f);
@@ -1182,12 +1182,12 @@ public sealed partial class Plugin {
         var lickReach = 1f;      // (a lick: how far the back's reach for her has eased in yet - KissLickLean)
         var hipsToGo = Vector3.Zero;   // (a lick: how far the hips have still to go to where the legs are taking them)
         // (down by hand - the crouch key: those legs, whatever the spot - nothing's worked out for the kiss)
-        var byHand = CrouchLevelOf(actor);
+        var byHand = crouching.CrouchLevelOf(actor);
         if((legs || byHand > 0.001f) && !carryPosed.Contains(actor) && !carryCarriers.Contains(actor)) {
             // (out of reach whatever the legs do - they go up and down only: nothing of theirs touched, and the lean alone
             // goes as far as a lean does)
             var legsGoal = kissLegsAt is { } legsAt ? Vector3.Transform(legsAt - rootAt, toMine) / rootScale : goal;
-            onLegs = KissLegsApply(actor, body, pose, count, unit, lips, legsGoal, facing, w, true, out _, these: byHand > 0.001f ? CrouchLegs(byHand) : null);
+            onLegs = KissLegsApply(actor, body, pose, count, unit, lips, legsGoal, facing, w, true, out _, these: byHand > 0.001f ? Crouching.CrouchLegs(byHand) : null);
             armsKissHang = armsHang; armsHang = 1f;
             // (down on the knees the bottom of the back may bend further - that much more as they get down, not all at once)
             var down = scene.Stances.Of(actor);

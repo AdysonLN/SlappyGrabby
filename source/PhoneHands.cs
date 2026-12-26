@@ -92,7 +92,7 @@ public sealed partial class Plugin {
     /// where the body as drawn has the bone it hangs on. Nothing if it's there already.</summary>
     private unsafe Matrix4x4 PhoneHungShift(nint actor, hkaPose* hung) {
         if(OnBoneThread || hung == null || hung->Skeleton == null || !PhoneDrawn(actor) || BodyFor(actor).Drawn is not { } drawn) return Matrix4x4.Identity;
-        if(CrouchShifts(actor)) return Matrix4x4.Identity;   // (crouched: moved by that)
+        if(crouching.CrouchShifts(actor)) return Matrix4x4.Identity;   // (crouched: moved by that)
         if(phoneHung.TryGetValue((nint)hung, out var known) && known.Frame == renderFrame) return known.Shift;
         if(phoneHung.Count > 64) phoneHung.Clear();
         var found = PhoneHungFrom(actor, hung, drawn);

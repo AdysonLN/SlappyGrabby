@@ -13,7 +13,7 @@ filled anew each frame, or each time it's worked out:
   Plugin.carryAfterKissSeen
   Plugin.shooterTips
   Plugin.leftOutNow
-  Plugin.crouchedEarly
+  Crouching.crouchedEarly
   Unseen.offScreenNow
   Plugin.deltaAlive
   Plugin.freeSwung
@@ -102,7 +102,7 @@ handed on by the one who had it, who's gone by then: out of GPose, or a copy tha
   Plugin.oralLegs
   Plugin.oralRuns
   Plugin.gposeStanceMoved
-  Plugin.gposeCrouchLevels
+  Crouching.gposeCrouchLevels
   Plugin.leans
   Plugin.ropes
   Plugin.balloons

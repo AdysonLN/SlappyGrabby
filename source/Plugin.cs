@@ -66,13 +66,16 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly HeldPlayers heldPlayers;
     private readonly PropFaces propFaces;
     private readonly Grips grips = new();
+    private readonly Crouching crouching;
     private string hookProblem => renderOrder.Hooked ? string.Empty : "Couldn't hook into the game's rendering.\nRestart the game to fix it. If this is still here after that, a game update may have moved it.";
 
     public Plugin() {
         Background.Failed = (name, ex) => Log.Error(ex, $"[background] '{new OurText(name)}' failed");
         store = new SettingsStore(Interface.ConfigFile.FullName, SettingsToSave, SyncFileNow, line => Log.Error($"{new Instead(line, "[settings] couldn't be saved")}"));
         scene = new Scene(kissStances, handsPosedNow);
-        unsafe { skinNow = new SkinNow(new() { Crouched = CrouchShifts, CrouchedHung = CrouchedHung, PhoneDrawn = PhoneDrawn, PhoneHung = PhoneHungShift }); }
+        crouching = new Crouching(new(() => Objects.LocalPlayer?.Address ?? 0, () => SelfActor()?.Address ?? 0, () => Client.IsGPosing, () => actorsShown, remotes, RemoteFor),
+            LegsByHand, () => clock.Elapsed.TotalSeconds);
+        unsafe { skinNow = new SkinNow(new() { Crouched = crouching.CrouchShifts, CrouchedHung = crouching.CrouchedHung, PhoneDrawn = PhoneDrawn, PhoneHung = PhoneHungShift }); }
         renderOrder = new RenderOrder(OnRender);
         sounds = new SoundEngine(() => clock.Elapsed.TotalSeconds, new SoundClips(() => clock.Elapsed.TotalSeconds, SoundClips.ReadClip, Sounds.ClipBad), AudioSessions.WhereTo,
             (what, ex) => Log.Warning($"[sound] {new OurText(what)}: {ex}"), SoundOutput.LowDelay, SoundOutput.Plain) { Last = ears.Behind };

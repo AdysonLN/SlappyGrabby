@@ -94,7 +94,7 @@ public sealed partial class Plugin {
         if(ArmBonesOf(body, pose, side) is not { } arm) return;
         if(!known) freeArms[(who, side)] = free = new FreeArm();
         // (crouched before the hands: from where the crouch has it, the game's under both)
-        var crouched = CrouchedJustNow(who);
+        var crouched = crouching.CrouchedJustNow(who);
         var starts = SpareStarts();
         if(wanted != 0 || free!.Shown != 0) foreach(var index in Subtree(body, pose, arm.Upper)) {
             // (as the game has it: not as it was left last frame, if it hasn't posed it since)

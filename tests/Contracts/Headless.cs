@@ -142,6 +142,9 @@ internal sealed class Headless {
     private static FieldInfo Known(Type type, string name) => name.Split('|').Select(n => Field(type, n)).FirstOrDefault(f => f != null) ?? throw new MissingFieldException(type.Name, name);
     public object? Get(string field) => Missing(field) ? null : Known(Has(field) ?? PluginType, field).GetValue(Plugin);
 
+    /// <summary>The class that has a feature's state by now, by Plugin's field for it. A build from before that: the plugin itself.</summary>
+    public object Its(string part) => Field(PluginType, part)?.GetValue(Plugin) ?? Plugin;
+
     private void Set(string field, object? value) { var f = Known(Has(field) ?? PluginType, field); f.SetValue(Plugin, Fit(value, f.FieldType)); }
 
     /// <summary>Writing a reference: what that one has no field for is left out of a case, and listed.</summary>

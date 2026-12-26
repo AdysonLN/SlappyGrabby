@@ -355,7 +355,7 @@ public sealed partial class Plugin {
             var oralHere = kissLegsPaced || (oralLegs.TryGetValue(actor, out var oralNow) && oralNow.Frame >= renderFrame - 2);
             // (down by hand - the crouch key held as they move (let go of, they're up at once: Crouch.cs): kept down as
             // they go, the wheel taking them up and down)
-            var crouchedHere = these != null && CrouchLevelOf(actor) > 0.001f;
+            var crouchedHere = these != null && crouching.CrouchLevelOf(actor) > 0.001f;
             if(move.Moved > 0 && move.Moved >= renderFrame - 20 && !oralHere && !crouchedHere) {
                 if(stance == null) return kissing;
                 kissing = false; stance.Held = false; stance.KissedFrame = -100;
@@ -363,7 +363,7 @@ public sealed partial class Plugin {
         }
         // (GPose, Crouch to reach off: no legs for it - anyone down gets back up; down by hand, the crouch key: left be)
         // (...nor a mouth's own DPS - a bob knelt to, a lick: its legs are the DPS's, there as anywhere)
-        if(GposeNoCrouch && CrouchLevelOf(actor) <= 0.001f && !kissLegsPaced && !(oralLegs.TryGetValue(actor, out var oralHas) && oralHas.Frame >= renderFrame - 2)) {
+        if(GposeNoCrouch && crouching.CrouchLevelOf(actor) <= 0.001f && !kissLegsPaced && !(oralLegs.TryGetValue(actor, out var oralHas) && oralHas.Frame >= renderFrame - 2)) {
             if(stance == null) return kissing;
             kissing = false; stance.Held = false; stance.KissedFrame = -100;
         }
@@ -454,7 +454,7 @@ public sealed partial class Plugin {
                 standKnown = true;
             }
         }
-        stance.W = Math.Clamp(stance.W + (kissing || stance.Held || CrouchLevelOf(actor) > 0.001f ? dt : -dt) / (slow ? 0.9f : 0.5f), 0f, 1f);
+        stance.W = Math.Clamp(stance.W + (kissing || stance.Held || crouching.CrouchLevelOf(actor) > 0.001f ? dt : -dt) / (slow ? 0.9f : 0.5f), 0f, 1f);
         if(wasUp && !standKnown && stance.Waited < 8 && stance.W > 0f) { stance.Waited++; stance.W = 0f; return true; }
         if(stance.W <= 0f && !kissing) { kissStances.Remove(actor); return false; }
         kneels = stance.To.Kneel;
@@ -486,7 +486,7 @@ public sealed partial class Plugin {
                 var joint = curl == 0 ? back1 : curl == 1 ? back2 : neck;
                 if(Read(pose, joint, out var curlAt, out _)) RotateSubtree(body, pose, joint, curlAt, Quaternion.CreateFromAxisAngle(left, folded * (curl == 2 ? 0.12f : 0.15f)), kissTouched);
             }
-            armsHang = 1f - Math.Clamp(folded / CrouchBowMost, 0f, 1f);
+            armsHang = 1f - Math.Clamp(folded / Crouching.CrouchBowMost, 0f, 1f);
         }
 
         // the hips: where this way of standing / kneeling has them
@@ -499,14 +499,14 @@ public sealed partial class Plugin {
         var kneeZ = stance.To.KneeZ;
         if(stance.To.Kneel && stance.To.Straight) {
             var thighNow = SideThigh(b, stance.To.Spread);
-            var squatHip = SideStanding(b, CrouchSquatDrop, 0f, 0f, out _, true) + (b.Hip - b.Hara);   // (the hip's joint, squatting as deep as it goes)
+            var squatHip = SideStanding(b, Crouching.CrouchSquatDrop, 0f, 0f, out _, true) + (b.Hip - b.Hara);   // (the hip's joint, squatting as deep as it goes)
             // (...as drawn: what's put right on the knees and what was squatting, in it)
             var level = (squatHip.Y - KissKneeUp + (heelsDrop + stance.CompKneel - stance.CompSquat) / unit) / MathF.Max(thighNow, 0.05f);
-            var sitFrom = Math.Clamp(MathF.Acos(Math.Clamp(level, -1f, 1f)), 0f, CrouchKneelSitMost * MathF.PI / 180f);
-            sitNow = sitFrom + (CrouchKneelSitMost * MathF.PI / 180f - sitFrom) * Math.Clamp(stance.To.KneelT, 0f, 1f);
+            var sitFrom = Math.Clamp(MathF.Acos(Math.Clamp(level, -1f, 1f)), 0f, Crouching.CrouchKneelSitMost * MathF.PI / 180f);
+            sitNow = sitFrom + (Crouching.CrouchKneelSitMost * MathF.PI / 180f - sitFrom) * Math.Clamp(stance.To.KneelT, 0f, 1f);
             // (risen on the knees: as high as the squat at that level - upright at the most)
             if(stance.To.Rise > 0f) {
-                var riseHip = SideStanding(b, CrouchSquatDrop * stance.To.Rise / CrouchSquat, 0f, 0f, out _, true) + (b.Hip - b.Hara);
+                var riseHip = SideStanding(b, Crouching.CrouchSquatDrop * stance.To.Rise / Crouching.CrouchSquat, 0f, 0f, out _, true) + (b.Hip - b.Hara);
                 var riseLevel = (riseHip.Y - KissKneeUp + (heelsDrop + stance.CompKneel - stance.CompSquat) / unit) / MathF.Max(thighNow, 0.05f);
                 sitNow = MathF.Acos(Math.Clamp(riseLevel, -1f, 1f));
             }
@@ -520,21 +520,21 @@ public sealed partial class Plugin {
         // standing - Crouch.cs)
         if(these == null && SelfActor() is { } wheelMe && wheelMe.Address == actor) {
             float asLevel;
-            if(!stance.To.Kneel) asLevel = MathF.Max(stance.To.Drop, 0f) / CrouchSquatDrop * CrouchSquat;
+            if(!stance.To.Kneel) asLevel = MathF.Max(stance.To.Drop, 0f) / Crouching.CrouchSquatDrop * Crouching.CrouchSquat;
             else {
                 var thighHere = SideThigh(b, stance.To.Spread);
                 var lower = b.Hip.Y - (KissKneeUp + thighHere * MathF.Cos(sitNow));
-                asLevel = lower / CrouchSquatDrop * CrouchSquat;
+                asLevel = lower / Crouching.CrouchSquatDrop * Crouching.CrouchSquat;
                 // (on the knees, higher than the deepest squat: risen on them - they stay on their knees)
-                if(asLevel <= CrouchSquat) asLevel = CrouchRisen + Math.Clamp(CrouchSquat - asLevel, 0f, CrouchKneelUp);
+                if(asLevel <= Crouching.CrouchSquat) asLevel = Crouching.CrouchRisen + Math.Clamp(Crouching.CrouchSquat - asLevel, 0f, Crouching.CrouchKneelUp);
                 else {
-                    var squatHipAt = SideStanding(b, CrouchSquatDrop, 0f, 0f, out _, true) + (b.Hip - b.Hara);
+                    var squatHipAt = SideStanding(b, Crouching.CrouchSquatDrop, 0f, 0f, out _, true) + (b.Hip - b.Hara);
                     var from = MathF.Acos(Math.Clamp((squatHipAt.Y - KissKneeUp) / MathF.Max(thighHere, 0.05f), -1f, 1f));
-                    var most = CrouchKneelSitMost * MathF.PI / 180f;
-                    asLevel = CrouchSquat + Math.Clamp((sitNow - from) / MathF.Max(most - from, 0.01f), 0f, 1f) * (CrouchSat - CrouchSquat);
+                    var most = Crouching.CrouchKneelSitMost * MathF.PI / 180f;
+                    asLevel = Crouching.CrouchSquat + Math.Clamp((sitNow - from) / MathF.Max(most - from, 0.01f), 0f, 1f) * (Crouching.CrouchSat - Crouching.CrouchSquat);
                 }
             }
-            CrouchLegsAt(float.IsFinite(asLevel) ? (stance.W >= 0.5f ? Math.Clamp(asLevel, 0f, CrouchTop) : 0f) : 0f);
+            crouching.CrouchLegsAt(float.IsFinite(asLevel) ? (stance.W >= 0.5f ? Math.Clamp(asLevel, 0f, Crouching.CrouchTop) : 0f) : 0f);
         }
         var haraTo = forward * (hipsTo.X * unit) + Vector3.UnitY * (hipsTo.Y * unit - heelsDrop);
         stance.HaraShown += (haraTo - stance.HaraShown) * glide;
@@ -760,7 +760,7 @@ public sealed partial class Plugin {
         // (...an actor of yours, anyone posed in GPose: as their settings have it - yours, till they've their own)
         var crouches = SelfActor() is { } me && me.Address == actor ? config.GrabCrouchOn : RemoteFor(actor) is { } pair ? pair.GrabCrouch
             : (IsActor(actor) || Client.IsGPosing) && SettingsFor(actor).GrabCrouchOn;
-        if(CrouchLevelOf(actor) > 0.001f || Seated(actor) || GposeNoCrouch) crouches = false;   // (down by hand - the crouch key: the legs are where the wheel has them, nothing worked out for a grab)
+        if(crouching.CrouchLevelOf(actor) > 0.001f || Seated(actor) || GposeNoCrouch) crouches = false;   // (down by hand - the crouch key: the legs are where the wheel has them, nothing worked out for a grab)
         var count = Math.Min(Math.Min(pose->Skeleton->Bones.Length, pose->ModelPose.Length), Math.Min(pose->LocalPose.Length, pose->Skeleton->ReferencePose.Length));
         var neck = BoneIndex(body, pose, "j_kubi");
         if(count <= 0 || count > 4096 || neck < 0 || neck >= count || !Read(pose, neck, out var neckAt, out _)) return;
@@ -965,7 +965,7 @@ public sealed partial class Plugin {
         if(carryPosed.Contains(who) || carryCarriers.Contains(who)) return;
         if(kissStances.TryGetValue(who, out var stance) && stance.DoneFrame == renderFrame) {   // (theirs to change, below: not asked of the scene)
             // (the legs were put where they are already this frame - under a kiss, a grab: where the wheel has them, for the next)
-            if(level > 0.001f) { stance.From = stance.To = CrouchLegs(level); stance.KissedFrame = renderFrame; stance.Held = false; }
+            if(level > 0.001f) { stance.From = stance.To = Crouching.CrouchLegs(level); stance.KissedFrame = renderFrame; stance.Held = false; }
             return;
         }
         var pose = Pose(who, out _);
@@ -993,7 +993,7 @@ public sealed partial class Plugin {
         var crouchLog = LoggingOn && level > 0.001f && SelfActor() is { } meLogging && meLogging.Address == who && clock.Elapsed.TotalSeconds - crouchLoggedAt > 1.0;
         Vector3 ankleGame = default, toeGame = default;
         if(crouchLog) { Read(pose, BoneIndex(body, pose, "j_asi_d_l"), out ankleGame, out _); Read(pose, BoneIndex(body, pose, "j_asi_e_l"), out toeGame, out _); }
-        KissLegsApply(who, body, pose, count, unit, KissLipsOf(who, pose, head, RestTransform(pose, head).Turn, unit), default, default, 0f, true, out _, these: CrouchLegs(level));
+        KissLegsApply(who, body, pose, count, unit, KissLipsOf(who, pose, head, RestTransform(pose, head).Turn, unit), default, default, 0f, true, out _, these: Crouching.CrouchLegs(level));
         LegsShifted(who, body, pose, level);
         if(crouchLog) { crouchLoggedAt = clock.Elapsed.TotalSeconds; CrouchLog(who, body, pose, level, ankleGame, toeGame); }
         ArmsPutBack(body, pose, count, SelfActor() is { } mine && mine.Address == who ? hands : RemoteFor(who)?.Hands);
@@ -1002,19 +1002,19 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(Before the hands) their legs are put: told with which bones that moved - the hands start from those as they are now.</summary>
-    private void LegsPosed(nint who, bool more = false) => NoteCrouchPosed(who, BodyFor(who).KissPosedFrame == renderFrame ? kissTouched : null, more);
+    private void LegsPosed(nint who, bool more = false) => crouching.NoteCrouchPosed(who, BodyFor(who).KissPosedFrame == renderFrame ? kissTouched : null, more);
 
     private unsafe void LegsShifted(nint who, Body body, hkaPose* pose, float level) {
-        if(level <= 0.001f) { CrouchNotShifted(who); return; }
-        Span<hkQsTransformf> befores = stackalloc hkQsTransformf[CrouchShiftBones.Length], afters = stackalloc hkQsTransformf[CrouchShiftBones.Length];
-        for(var k = 0; k < CrouchShiftBones.Length; k++) {
-            var index = BoneIndex(body, pose, CrouchShiftBones[k]);
+        if(level <= 0.001f) { crouching.CrouchNotShifted(who); return; }
+        Span<hkQsTransformf> befores = stackalloc hkQsTransformf[Crouching.CrouchShiftBones.Length], afters = stackalloc hkQsTransformf[Crouching.CrouchShiftBones.Length];
+        for(var k = 0; k < Crouching.CrouchShiftBones.Length; k++) {
+            var index = BoneIndex(body, pose, Crouching.CrouchShiftBones[k]);
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
-            if(bone == null || !kissBefore.TryGetValue(index, out var before)) { CrouchNotShifted(who); return; }
+            if(bone == null || !kissBefore.TryGetValue(index, out var before)) { crouching.CrouchNotShifted(who); return; }
             befores[k] = before;
             afters[k] = *bone;
         }
-        CrouchShifted(who, befores, afters);
+        crouching.CrouchShifted(who, befores, afters);
     }
 
     private double crouchLoggedAt;
@@ -1025,7 +1025,7 @@ public sealed partial class Plugin {
     private unsafe void CrouchLog(nint who, Body body, hkaPose* pose, float level, Vector3 ankleGame, Vector3 toeGame) {
         int hip = BoneIndex(body, pose, "j_asi_a_l"), knee = BoneIndex(body, pose, "j_asi_b_l"), ankle = BoneIndex(body, pose, "j_asi_d_l"), toe = BoneIndex(body, pose, "j_asi_e_l");
         if(!Read(pose, hip, out var hipAt, out _) || !Read(pose, knee, out var kneeAt, out _) || !Read(pose, ankle, out var ankleAt, out _) || !Read(pose, toe, out var toeAt, out _)) return;
-        var legs = CrouchLegs(level);
+        var legs = Crouching.CrouchLegs(level);
         var line = new System.Text.StringBuilder(FormattableString.Invariant($"level {level:0.00} {(legs.Kneel ? "on the knees" : "squatting")} (drop {legs.Drop:0.000}), heels lift {HeelsLiftModel(who) * 1000f:0} mm"));
         if(scene.Stances.Of(who) is { } st)
             line.Append(FormattableString.Invariant($", put right for how it's drawn: down {st.CompShown * 1000f:0.0} mm (squat {st.CompSquat * 1000f:0.0}, knees {st.CompKneel * 1000f:0.0}; standing the feet are drawn {(legStandDrop.TryGetValue(who, out var sd) ? sd * 1000f : float.NaN):0.0})"));

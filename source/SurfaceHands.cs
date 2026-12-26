@@ -1405,7 +1405,7 @@ public sealed partial class Plugin {
             if(!good || at.Length() > 4 || out_.Length() is < .5f or > 1.5f || fingers.Length() is < .5f or > 1.5f) continue;
             var bends = v[9..];
             var keep = one[10 + LeanBends].NumSingle(out var said) && float.IsFinite(said) ? Math.Clamp(said, 0, 3) : 0;
-            var level = one[11 + LeanBends].NumSingle(out var over) && float.IsFinite(over) ? Math.Clamp(over, 0, CrouchTop) : 0;
+            var level = one[11 + LeanBends].NumSingle(out var over) && float.IsFinite(over) ? Math.Clamp(over, 0, Crouching.CrouchTop) : 0;
             for(var i = 0; i < bends.Length; i++) bends[i] = Math.Clamp(bends[i], -30, 140);
             var bar = new float[4];
             var round = one.GetArrayLength() >= 16 + LeanBends;

@@ -134,7 +134,7 @@ public sealed partial class Plugin {
             followedOwner = 0;
             gameFollowStopFrames = 0;
         }, TurnedOff),
-        new("crouch wheel", () => { crouchWheelWanted = false; CrouchOver(); }, TurnedOff),   // (standing, in GPose too: UpdateCrouch doesn't run while it's off)
+        new("crouch wheel", () => { crouchWheelWanted = false; crouching.CrouchOver(); }, TurnedOff),   // (standing, in GPose too: UpdateCrouch doesn't run while it's off)
         new("carried weapons", () => { scene.Publish(Carries.None); carryEase.Clear(); HideCarriedWeapons(); }, Unloaded, TurnedOff),   // (nobody carried now: their weapons shown again)
         new("sounds", sounds.Stop, Unloaded),   // (waited for with the rest, below)
         new("sequence", SequenceStop, Unloaded, TurnedOff),   // (while it's still known who's in a DPS, and the actors are there: played on at their own speed)

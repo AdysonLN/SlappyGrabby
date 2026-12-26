@@ -10,7 +10,16 @@ namespace GrabbySlappy;
 // both knees, then sat back on the heels, then folded over - and back up. The same legs as a kiss's (KissLegs.cs), put where the wheel has
 // them, glided to; walked off: up again (the key held: kept down while moving, and the wheel takes you up and down as you
 // go). Pairs see it (how far down you are is sent).
-public sealed partial class Plugin {
+/// <param name="people">Who there is.</param>
+/// <param name="legs">Puts somebody's legs that far down, in the bone update. The last: every bone put back as the game had it first.</param>
+/// <param name="clock">Seconds.</param>
+internal sealed class Crouching(Crouching.People people, Action<nint, float, bool> legs, Func<double> clock) {
+    /// <param name="You">Your own character, not a copy.</param>
+    /// <param name="Acting">Who you are now: in GPose, who you pose as.</param>
+    /// <param name="Actors">Actors of your own.</param>
+    /// <param name="PairOf">Whose hands and legs somebody's are, if a pair's. A copy's: theirs.</param>
+    internal readonly record struct People(Func<nint> You, Func<nint> Acting, Func<bool> GPosing, Func<ActorOne[]> Actors, Dictionary<string, RemotePlayer> Pairs, Func<nint, RemotePlayer?> PairOf);
+
     // (0 to CrouchSquat: squatting, the feet flat - straight down, the knees bending, right down into a deep squat; to
     // CrouchSat: down on the knees - as low as the squat left them, sat back onto the heels from there; to CrouchMost:
     // folded forward over the knees)
@@ -63,11 +72,11 @@ public sealed partial class Plugin {
     /// <summary>(Every frame, the UI's, before the wheel) who it has: into GPose and out again, another one picked there. Each keeps how far down they are.</summary>
     /// <param name="self">Your own character, <paramref name="who"/>: who you pose as (0: nobody). <paramref name="copy"/>: your own copy in GPose, 0 while it isn't there.</param>
     internal void CrouchWhose(nint self, nint who, nint copy) {
-        var gposing = Client.IsGPosing;
+        var gposing = people.GPosing();
         // (GPose, another actor picked: the one before stays down as it was - the wheel has this one's, from where it is)
         if(gposing) {
             // (just in: your actors as far down as their panel had them - GPose's wheel has them from there)
-            if(!crouchWasGposing) foreach(var a in actorsShown) if(a.Crouch > 0.001f) gposeCrouchLevels[a.Address] = a.Crouch;
+            if(!crouchWasGposing) foreach(var a in people.Actors()) if(a.Crouch > 0.001f) gposeCrouchLevels[a.Address] = a.Crouch;
             // (...and you, a moment in, become your own actor there: as far down as you were)
             if(crouchWasGposing && who != 0 && crouchFor != 0 && who != crouchFor && crouchFor != self) {
                 if(crouchLevel > 0.001f) gposeCrouchLevels[crouchFor] = crouchLevel; else gposeCrouchLevels.TryRemove(crouchFor, out _);
@@ -77,7 +86,7 @@ public sealed partial class Plugin {
             if(copy != 0) crouchSelfCopy = copy;
         } else {
             // (out again: your actors as GPose left them)
-            if(crouchWasGposing) foreach(var a in actorsShown) a.Crouch = gposeCrouchLevels.TryGetValue(a.Address, out var left) ? left : crouchFor == a.Address ? crouchLevel : 0f;
+            if(crouchWasGposing) foreach(var a in people.Actors()) a.Crouch = gposeCrouchLevels.TryGetValue(a.Address, out var left) ? left : crouchFor == a.Address ? crouchLevel : 0f;
             // (...and you as your own copy there had you - not whoever else you were posing as last)
             if(crouchWasGposing && crouchFor != crouchSelfCopy) crouchLevel = gposeCrouchLevels.TryGetValue(crouchSelfCopy, out var mine) ? mine : 0f;
             crouchSelfCopy = 0;
@@ -104,18 +113,18 @@ public sealed partial class Plugin {
     /// <summary>Whose the wheel's level is: yours - in GPose, who you pose as (picked only just: still the one before's, till
     /// the crouch key's next looked at; just in: yours, going on as your own actor's).</summary>
     private nint CrouchWheelFor() =>
-        !Client.IsGPosing || crouchFor == 0 || crouchFor == (Objects.LocalPlayer?.Address ?? 0) ? SelfActor()?.Address ?? 0 : crouchFor;
+        !people.GPosing() || crouchFor == 0 || crouchFor == people.You() ? people.Acting() : crouchFor;
 
-    private ActorOne? CrouchActor(nint who) { foreach(var a in actorsShown) if(a.Address == who) return a; return null; }
+    private ActorOne? CrouchActor(nint who) { foreach(var a in people.Actors()) if(a.Address == who) return a; return null; }
 
     /// <summary>How far down somebody is by hand: you, a pair, an actor of yours, anyone posed in GPose.</summary>
     internal float CrouchLevelOf(nint actor) =>
-        actor != 0 && CrouchWheelFor() == actor ? crouchLevel : Client.IsGPosing && gposeCrouchLevels.TryGetValue(actor, out var posed) ? posed :
-        actor == 0 ? 0f : CrouchActor(actor) is { } mine ? mine.Crouch : RemoteFor(actor)?.Crouch ?? 0f;
+        actor != 0 && CrouchWheelFor() == actor ? crouchLevel : people.GPosing() && gposeCrouchLevels.TryGetValue(actor, out var posed) ? posed :
+        actor == 0 ? 0f : CrouchActor(actor) is { } mine ? mine.Crouch : people.PairOf(actor)?.Crouch ?? 0f;
 
     /// <summary>How far down an actor of yours is - in GPose, as GPose has it (posed as: the wheel's own).</summary>
     internal float CrouchOfActor(ActorOne a) =>
-        !Client.IsGPosing ? a.Crouch : CrouchWheelFor() == a.Address ? crouchLevel : gposeCrouchLevels.TryGetValue(a.Address, out var posed) ? posed : 0f;
+        !people.GPosing() ? a.Crouch : CrouchWheelFor() == a.Address ? crouchLevel : gposeCrouchLevels.TryGetValue(a.Address, out var posed) ? posed : 0f;
 
     /// <summary>In GPose, how far down one there is that the wheel doesn't have now. Null: standing.</summary>
     internal float? CrouchGposeLevel(nint actor) => gposeCrouchLevels.TryGetValue(actor, out var posed) ? posed : null;
@@ -124,7 +133,7 @@ public sealed partial class Plugin {
     internal void CrouchPut(nint who, float level) {
         if(CrouchActor(who) is { } mine) {
             mine.Crouch = level;
-            if(!Client.IsGPosing) return;
+            if(!people.GPosing()) return;
         }
         if(CrouchWheelFor() == who) crouchLevel = level;
         else if(level > 0.001f) gposeCrouchLevels[who] = level;
@@ -210,26 +219,26 @@ public sealed partial class Plugin {
 
     /// <summary>(After the kisses) everybody who hasn't been seen to yet.</summary>
     internal void ApplyCrouch() {
-        var me = SelfActor()?.Address ?? 0;
+        var me = people.Acting();
         if(me != 0 && !crouchedEarly.Contains(me)) CrouchOne(me, crouchLevel);
-        foreach(var remote in remotes.Values)
+        foreach(var remote in people.Pairs.Values)
             if(remote.Owner != 0 && Presence.Has(remote.Owner) && !crouchedEarly.Contains(remote.Owner)) CrouchOne(remote.Owner, remote.Crouch);
-        var gposing = Client.IsGPosing;
+        var gposing = people.GPosing();
         if(gposing)
             foreach(var (actor, level) in gposeCrouchLevels)
                 if(Presence.Has(actor) && !crouchedEarly.Contains(actor) && me != actor) CrouchOne(actor, level);
         // (actors of your own: as far down as their panel has them - GPose's wheel, there, if it's moved them)
-        foreach(var a in actorsShown)
+        foreach(var a in people.Actors())
             if(Presence.Has(a.Address) && !crouchedEarly.Contains(a.Address) && !(gposing && gposeCrouchLevels.ContainsKey(a.Address))) CrouchOne(a.Address, a.Crouch);
         ByAddress.MakeRoom(crouchSeen, 64);
     }
 
     private void CrouchOne(nint who, float level, bool fromStart = false) {
-        var now = clock.Elapsed.TotalSeconds;
+        var now = clock();
         if(level > 0.001f) crouchSeen[who] = now;
         else if(!crouchSeen.TryGetValue(who, out var last)) return;
         else if(now - last > 2.0) { crouchSeen.Remove(who); return; }
-        LegsByHand(who, level, fromStart);
+        legs(who, level, fromStart);
     }
 
     /// <summary>Down by hand a moment ago: now, or on their way up.</summary>
@@ -283,11 +292,8 @@ public sealed partial class Plugin {
     /// <summary>A crouch has moved them, this frame or in the last few.</summary>
     internal bool CrouchShifts(nint who) => crouchShift.TryGetValue(who, out var s) && renderFrame - s.Frame <= 3;
 
-    /// <summary>(Off the bone update) a point of theirs (model space) moved as the crouch moved that part of them this frame
-    /// - the game's pose has them standing. Not crouched, or in the bone update: as it is.</summary>
-    internal Vector3 CrouchShown(nint actor, Vector3 model, int part) => OnBoneThread ? model : CrouchMoved(actor, model, part, out _);
-
-    /// <summary>...the same whichever thread it's asked on: moved as the last crouch moved it - and turned.</summary>
+    /// <summary>A point of theirs (model space) moved as the last crouch moved that part of them, and turned: the game's pose
+    /// has them standing. Not crouched: as it is.</summary>
     internal Vector3 CrouchMoved(nint actor, Vector3 model, int part, out Quaternion turn) {
         turn = Quaternion.Identity;
         if(!CrouchShifts(actor)) return model;

@@ -18,9 +18,9 @@ public sealed partial class Plugin {
             if(!ObjectAlive(who) || PassedOut(who)) { t.Weight = t.Top = 0; continue; }
             var dt = Math.Clamp(lastDt, 0, .1f);
             // (down by hand: crouched just now, before this. Seen to early for a hand that strokes, standing up: nothing's been done to them)
-            var crouched = CrouchLevelOf(who) > .001f || CrouchSeenDown(who);
-            var early = crouched && CrouchedEarly(who);
-            if(!early) { LeanTakesLegs(who, t); LeanStep(who); crouched = CrouchLevelOf(who) > .001f || CrouchSeenDown(who); }
+            var crouched = crouching.CrouchLevelOf(who) > .001f || crouching.CrouchSeenDown(who);
+            var early = crouched && crouching.CrouchedEarly(who);
+            if(!early) { LeanTakesLegs(who, t); LeanStep(who); crouched = crouching.CrouchLevelOf(who) > .001f || crouching.CrouchSeenDown(who); }
             var leant = t.Leant = !early && leanBodies.TryGetValue(who, out var leaning) && leaning.On;
             var drink = t.Drunk > 0 || t.High > 0 || t.Wired > 0;
             var busy = CrowdBusy(who, handsToo: false);

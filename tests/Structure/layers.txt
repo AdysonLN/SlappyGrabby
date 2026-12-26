@@ -218,6 +218,7 @@
   BodyRoom
   BoxedGlass
   CarryData
+  Crouching
   Cue
   DragRun
   DragSaid
@@ -369,7 +370,6 @@
   Climax.cs
   ClimaxCapture.cs
   ClimaxHeart.cs
-  Crouch.cs
   CumAim.cs
   CumEyes.cs
   CumFlood.cs
