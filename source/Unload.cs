@@ -82,7 +82,7 @@ public sealed partial class Plugin {
         new("animation listener", actorAnimations.Off, Unloaded),   // (Penumbra's file loads: not into code that's gone)
         new("penumbra listener", PluginStarts.Unlisten, Unloaded),
         new("undressed parts", () => PutPartsBack(), Unloaded),   // (partial undressing: our temporary mod settings don't outlive us)
-        new("walk hook", walkHook.Off, Unloaded),
+        new("walk hook", walker.StopHook, Unloaded),
         new("draw count", RpCountGone, Unloaded),
         new("draw count rested", RpCountStop, TurnedOff),   // (what's drawn isn't looked at while it's off: not noted for nothing)
         new("phone collision", phoneCollision.Off, Unloaded),
@@ -106,8 +106,8 @@ public sealed partial class Plugin {
         new("main button", () => Interface.UiBuilder.OpenMainUi -= OpenSettings, Unloaded),
         new("settings button", () => Interface.UiBuilder.OpenConfigUi -= OpenSettings, Unloaded),
         new("counts", () => SaveStats(true), Unloaded),
-        new("legacy movement", LegacyMovementBack, Unloaded, TurnedOff),
-        new("walking", RestoreWalkToggle, Unloaded, TurnedOff),   // (your walk / run as it was)
+        new("legacy movement", walker.LegacyMovementBack, Unloaded, TurnedOff),
+        new("walking", walker.RestoreWalkToggle, Unloaded, TurnedOff),   // (your walk / run as it was)
         new("settings store", () => store.Stop(), Unloaded),   // (what these changed too: written. Whatever's saved after it: at once)
         new("held people", heldPlayers.LetGoAllHeld, TurnedOff, LoggedOut),   // (before the led: while someone's held, where they're put isn't taken)
         new("hold hooks", heldPlayers.DisposeHoldHooks, Unloaded),            // (the held people first)
@@ -127,7 +127,7 @@ public sealed partial class Plugin {
         new("leader's copy", EndLeaderCopy, TurnedOff),
         new("being led", () => {
             carriedByOwner = 0;
-            EndWalk();
+            walker.End();
             followingPair = false;
             followedOwner = 0;
         }, TurnedOff),

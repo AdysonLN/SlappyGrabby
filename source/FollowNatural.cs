@@ -57,7 +57,7 @@ public sealed partial class Plugin {
     /// <summary>A pair's hands as just sent: how long they wait before they're shown, if it's the hand holding yours
     /// changing over (they turned round) while you follow late - you get there first, as they did. 0: at once.</summary>
     private float HandSwapLate(RemotePlayer remote, WantedHold?[] now) {
-        if(!FollowLateOn(OnLeash) || !followingPair || remote.Owner == 0 || remote.Owner != followedOwner) return 0;
+        if(!FollowLateOn(walker.OnLeash) || !followingPair || remote.Owner == 0 || remote.Owner != followedOwner) return 0;
         var mine = MyIdent();
         if(mine.Length == 0) return 0;
         static (int Count, int Side, int Zone) Mine(WantedHold?[] set, string mine) {
@@ -100,12 +100,12 @@ public sealed partial class Plugin {
     /// (the spot to walk to and the way to face are set).</summary>
     private unsafe bool SettleStep(Vector3 me, float myFacing, bool wasFollowing) {
         var now = Environment.TickCount64 / 1000.0;
-        if(wasFollowing && now - settleSeenAt < 0.5) { settling = true; settleFrom = now; ResetArrival(); }
+        if(wasFollowing && now - settleSeenAt < 0.5) { settling = true; settleFrom = now; walker.ResetArrival(); }
         else if(settling && now - settleLastAt > 0.2) settling = false;   // (something else walked you in between: over)
         if(!settling) return false;
         settleLastAt = now;
         // (you moved yourself, or it's taking too long: yours)
-        if(Pressing || (DateTime.UtcNow - MovedAt).TotalSeconds < 0.5 || now - settleFrom > 2.5) { settling = false; return false; }
+        if(walker.Pressing || (DateTime.UtcNow - walker.MovedAt).TotalSeconds < 0.5 || now - settleFrom > 2.5) { settling = false; return false; }
         // the first moment: still by where they are - they take a step or two more before they stand, and what the game
         // shows of them is a little behind
         if(now - settleFrom < 0.8 && !float.IsNaN(settleBeside.X) && LeaderReallyAt(settleOwner) is { } at) {

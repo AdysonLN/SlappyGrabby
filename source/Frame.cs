@@ -223,7 +223,7 @@ public sealed partial class Plugin {
             UiOff: List(CrashNote.Phase.Ui, false,
                 new("sync while off", () => { if((DateTime.UtcNow - offAt).TotalSeconds < 1.5) UpdateSync(); else if(sync != null) StopSync(); }),   // (the let go sent first)
                 new("gpose settings over", () => { if(!Client.IsGPosing) UpdateGposeProfiles(); }),   // (turned off in GPose: yours back coming out of it all the same)
-                new("legacy movement back", LegacyMovementOff)),   // (turned off between areas: put back once you're there)
+                new("legacy movement back", walker.LegacyMovementOff)),   // (turned off between areas: put back once you're there)
             UiOn: List(CrashNote.Phase.Ui, false,
                 new("sync", UpdateSync),
                 new("code trust", UpdateTrust),
@@ -276,8 +276,8 @@ public sealed partial class Plugin {
                 new("gpose", GposeTick),
                 new("late hands", LateHandsTick),
                 // (it failed: nothing of a moment ago goes on steering you / holding your keys)
-                new("walk with pair", UpdateWalkWithPair, StopWalk),
-                new("first person camera", TurnFirstPersonCamera),
+                new("walk with pair", UpdateWalkWithPair, walker.Stop),
+                new("first person camera", walker.TurnFirstPersonCamera),
                 new("watching pairs", UpdateWatchers),
                 new("target circle", UpdateTargetCircle),
                 new("C+ undo (draw)", UndoDeltas),

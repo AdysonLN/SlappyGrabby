@@ -137,7 +137,7 @@ UiTurnOff | turn off | TurnOffEverything
 UiTurnOff | restore DPS speed | () => dpsSpeeds.Restore(mainConfig)
 UiOff | sync while off | () => { if((DateTime.UtcNow - offAt).TotalSeconds < 1.5) UpdateSync(); else if(sync != null) StopSync(); }
 UiOff | gpose settings over | () => { if(! Client.IsGPosing) UpdateGposeProfiles(); }
-UiOff | legacy movement back | LegacyMovementOff
+UiOff | legacy movement back | walker.LegacyMovementOff
 UiOn | sync | UpdateSync
 UiOn | code trust | UpdateTrust
 UiOn | hand consent | UpdateHandConsent
@@ -186,8 +186,8 @@ UiOn | parked hands | ParkedHandsTick
 UiOn | slap back | SlapBackTick
 UiOn | gpose | GposeTick
 UiOn | late hands | LateHandsTick
-UiOn | walk with pair | UpdateWalkWithPair | StopWalk
-UiOn | first person camera | TurnFirstPersonCamera
+UiOn | walk with pair | UpdateWalkWithPair | walker.Stop
+UiOn | first person camera | walker.TurnFirstPersonCamera
 UiOn | watching pairs | UpdateWatchers
 UiOn | target circle | UpdateTargetCircle
 UiOn | C+ undo (draw) | UndoDeltas

@@ -158,7 +158,7 @@ namespace GrabbySlappy.Tests {
             Headless.Answer("IClientState.IsLoggedIn", _ => false);
             var h = Headless.Start();
             h["LegacyWasOn"] = true;
-            foreach(var call in new[] { "StandardMovementTick", "LegacyMovementOff", "LegacyMovementBack" }) h.Call(call);
+            foreach(var call in new[] { "StandardMovementTick", "walker.LegacyMovementOff", "walker.LegacyMovementBack" }) h.Call(call);
             Check("built, nobody logged in: still written down", (bool)Headless.Field(Headless.SettingsType, "LegacyWasOn")!.GetValue(h.Settings)!);
         }
 
