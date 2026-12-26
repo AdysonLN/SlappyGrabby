@@ -39,7 +39,7 @@ public sealed partial class Plugin {
         new("background work stopped", Background.Close, Unloaded),   // (none begun any more but what has to be done; waited for near the end, all of it at once)
         new("ears given back", ears.GiveBack, Unloaded, TurnedOff, LoggedOut),   // (what's heard fades back to how it is: RpEars.cs)
         new("measuring", perf.Stop, Unloaded),
-        new("unsaved options", () => { optionsWindow.FlushChanges(); (remoteToyWindow as RemoteToyWindow)?.FlushChanges(); }, Unloaded),
+        new("unsaved options", () => { optionsWindow.FlushChanges(); remoteToyWindow.FlushChanges(); }, Unloaded),
         new("holes seen through", HoleSeeThroughOff, Unloaded),
         new("slaps waiting", SlapsForget, Unloaded),
         new("line up", lineUps.Over, Unloaded),
@@ -72,8 +72,8 @@ public sealed partial class Plugin {
         new("passed out", passedOut.Clear, Unloaded, TurnedOff, LoggedOut),   // (nothing's refused for it any more either)
         new("hug", HugRelease, TurnedOff, LoggedOut),
         new("DPS", () => DpsStop(string.Empty), LoggedOut),
-        new("toy remote", () => RemoteStop(null), TurnedOff, LoggedOut),
-        new("toy remotes felt", () => { toyRuns = Array.Empty<ToyRun>(); remoteToyFelt = 0f; remoteToySides.Clear(); consents.ClearRemoteToyConsent(); remoteHold = null; }, LoggedOut),
+        new("toy remote", () => toyRemote.Stop(null), TurnedOff, LoggedOut),
+        new("toy remotes felt", toyRemote.Logout, LoggedOut),
         new("fight", fight.Stop, TurnedOff),   // (knocked out too: nothing gets you up while it's off)
         new("undressing", () => { partialSelf = null; partialLookups.Clear(); }, TurnedOff),   // (nothing looked up comes off later)
 

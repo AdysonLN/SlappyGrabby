@@ -67,7 +67,7 @@ public sealed partial class Plugin {
         if(config.Enabled) {
             FaceRoles(facts);
             // (their toys buzzing on a remote: the taking face - RemoteToy.cs)
-            foreach(var run in toyRuns) if(run.Active && run.Receiver != 0) {
+            foreach(var run in toyRemote.Runs) if(run.Active && run.Receiver != 0) {
                 ref var f = ref FactsOf(facts, run.Receiver);
                 f.Buzzed |= !f.InDps;
                 f.Taking = true;

@@ -534,6 +534,7 @@
   RemotePlayer
   CarrySide
   RemoteToyModels
+  RemoteToySide
   Request
   RpCaffeine
   RpFlow
@@ -622,8 +623,11 @@
   ToyMixer
   ToyPlaces
   ToyPosing
+  ToyRemote
+  ToyRun
   ToySent
   ToysOnBodies
+  ToySource
   ToyStands
   ToyStroke
   Tube
@@ -796,6 +800,7 @@
   KnotRows
   Look
   PluginTip
+  RemoteToyWindow
   SharpFonts
   SoundOptions
   StateIn
@@ -810,6 +815,7 @@
   TargetCircle
   ToyboxWindow
   ToyPanel
+  ToyRemoteSync
   ToySettings
   Toggles
   UiTidy
@@ -951,14 +957,18 @@ plain data, handed from one to another:
   OutBody
   PartialLookup
   PerfGraphics
+  RemoteToySide
   ShotPiece
   StrandPoint
   StrapWay
   ToyHeld
+  ToyRun
   ToySent
+  ToySource
   StringPhysics.StringBit
   WantedHold
   WantedLeash
 plain data, kept by the one class it stands in, which nobody else sees:
   Carrying.CarryOne
   StandIns.StandIn
+  ToyRemote.RemoteSession

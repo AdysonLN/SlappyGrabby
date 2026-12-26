@@ -292,7 +292,7 @@ internal sealed class Toybox(Func<Settings> settings, Action Save, Dictionary<st
         if(!remotes.TryGetValue(uid, out var remote) || remote.Owner == 0) return;
         if(PassedOut.Me || config.AutoDenyDps && !config.DefDpsOk) { consents.DenyConsent(ConsentKind.Toy, uid); return; }
         var name = people.NameOf(remote.Owner);
-        var answer = consents.ConsentPrompt("toy", remote, name, "wants to use a toy on you.", extra: AlwaysIsDps);
+        var answer = consents.ConsentPrompt("toy", remote, name, "wants to use a toy on you.", extra: ToyRemote.AlwaysIsDps);
         consents.RecordConsent(ConsentKind.Toy, answer, uid, name);
     }
 

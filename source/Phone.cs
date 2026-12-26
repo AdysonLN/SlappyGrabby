@@ -43,12 +43,12 @@ public sealed partial class Plugin {
         _ => PhoneForRemote ? config.PhoneRemote : PhoneFilming ? config.PhoneBack : MeFromSelfie ? config.PhoneSeen : config.PhoneMe
     };
     /// <summary>Out for the toy remote (RemoteToy.cs): held as you'd use it - its own hold, not "Me" (nor a selfie's).</summary>
-    private bool PhoneForRemote => phoneCam == 2 && remotePhoneOut;
+    private bool PhoneForRemote => phoneCam == 2 && toyRemote.PhoneOut;
     // "Me" after a selfie: the phone left where it last was in the selfie - what pairs see (it's sent to them) - not
     // the "Me" spot. (Till you've taken one since the phone came out: the "Me" spot)
     private Vector3? lastSelfieOffset;
     private Vector3? myPhoneFaces;   // (the way your selfie phone's screen faces - as the camera's turned; your body's frame)
-    private bool MeFromSelfie => phoneCam == 2 && lastSelfieOffset != null && !phoneBackKept && !remotePhoneOut;
+    private bool MeFromSelfie => phoneCam == 2 && lastSelfieOffset != null && !phoneBackKept && !toyRemote.PhoneOut;
     /// <summary>"Others see": the phone moved from where the selfie has it (in the body's frame - side mirrored in the right hand).</summary>
     /// <summary>"Others see": the selfie's spot brought in / out from your face as its arm's stretched against Selfie's, then moved.</summary>
     private Vector3 SeenSpot(Vector3 selfieSpot) {

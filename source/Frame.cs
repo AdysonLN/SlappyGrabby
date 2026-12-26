@@ -146,7 +146,7 @@ public sealed partial class Plugin {
                 new("trace: dangle+limits", () => headWatch.Trace("dangle+limits")),
                 new("dps: pose", dpsBender.Apply),
                 new("dps prop", testToy.Apply),
-                new("remote toys: pose", () => toysOnBodies.PoseToys(ToysBuzzing, toyPosing.WandOn, clock.Elapsed.TotalSeconds)),
+                new("remote toys: pose", () => toysOnBodies.PoseToys(toyRemote.Buzzing, toyPosing.WandOn, clock.Elapsed.TotalSeconds)),
                 new("toybox: pose", toybox.PoseHeld),
                 new("rp props: pose", propsFrame.Pose),
                 new("free elbows seen", SeeFreeElbows),
@@ -158,7 +158,7 @@ public sealed partial class Plugin {
                     jiggles.ApplyJiggle(slapsFelt, strokesPossible, scene.CarrierCount, scene.CarriedCount);
                     MeasuredBodies.Jiggled();
                 }),
-                new("remote clamps", () => toysOnBodies.PoseClamps(ToysBuzzing, clock.Elapsed.TotalSeconds)),
+                new("remote clamps", () => toysOnBodies.PoseClamps(toyRemote.Buzzing, clock.Elapsed.TotalSeconds)),
                 new("pat kicks", ApplyPatKicks),
                 new("trace: jiggle", () => headWatch.Trace("jiggle")),
                 // Finish this frame's body motion and shaft lift before sampling any
@@ -207,7 +207,7 @@ public sealed partial class Plugin {
                 new("loose models unposed", looseModels.LooseUnposed),   // (what nobody's put anywhere this frame: not seen - LooseModels.cs)
                 new("first person head", povHead.Apply),      // (a test: your head shrunk in first person - last, after everything that poses it)
                 new("fluid spots", jets.FluidRecordPre),          // (the liquids' spots: Customize+ measured against the body as we leave it)
-                new("clamp spots", () => { if(config.MeasuredSpots) ToysOnBodies.RecordClamps(toyRuns); }),
+                new("clamp spots", () => { if(config.MeasuredSpots) ToysOnBodies.RecordClamps(toyRemote.Runs); }),
                 new("spots used", MeasuredBodies.MeasuredRecordUsed),
                 new("shafts as left", ShaftsLeft),           // (the shafts' lengths: the same - ShaftsDrawn.cs)
                 // (last: what's measured above is against the shaft with its spacing on, as the hands had it. Taken off before, it'd count twice)
@@ -260,7 +260,7 @@ public sealed partial class Plugin {
                 new("fight", fightWindow.UpdateFight),
                 new("lineup", () => lineUps.Update(config, SequencedActors(), WorldSteady(), !NoFollowHere)),
                 new("dps", UpdateDps),
-                new("remote toys", UpdateRemoteToys, () => { toyRuns = Array.Empty<ToyRun>(); remoteToyFelt = 0f; }),
+                new("remote toys", remoteToyWindow.UpdateRemoteToys, toyRemote.Forget),
                 new("oral", UpdateOral),
                 new("tits hands", () => { UpdateTitsCleavage(); UpdateTitsHands(); UpdateTitsCome(); UpdateGrabTits(); UpdateGrabTitsEveryone(); UpdateMilkKey(); }),
                 new("shots refused", consents.UpdateShotRefused, consents.ClearShotRefusals),
@@ -459,7 +459,7 @@ public sealed partial class Plugin {
     }
 
     private void UpdateToys() => ownToys.Tick(new ToyInput(config.ToysOn && PanicKeyDown(config.ToysStopKey), CapturingKey != 0 || typingNow && !StopsWhileTyping(config.ToysStopKey, ModsDown()),
-        remoteToyFelt, toyPosing.WandTicks, toyPosing.WandTaken, toyPosing.WandGiven));
+        toyRemote.Felt, toyPosing.WandTicks, toyPosing.WandTaken, toyPosing.WandGiven));
 
     private void FrameStart() {
         perf.PerfFrame(perfWindow.IsOpen);
