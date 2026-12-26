@@ -890,7 +890,7 @@ public sealed partial class Plugin {
             // (an actor's settings shown: its body's, not yours)
             var theirs = plugin.EditingAnActor;
             var whose = theirs ? plugin.HoleActor : SelfActor()?.Address ?? 0;
-            var mode = whose != 0 ? plugin.PenisModeOf(whose) : PenisNone;
+            var mode = whose != 0 ? plugin.penisModes.PenisModeOf(whose) : PenisNone;
             if(whose != 0) RequestSkin(whose);
             ImGui.TextUnformatted(theirs
                 ? mode switch { PenisErect => "It has an erect penis on.", PenisFlaccid => "It has a flaccid penis on.", _ => "No penis on it - taking it, it won't shoot." }
@@ -957,13 +957,12 @@ public sealed partial class Plugin {
             ImGui.TreePop();
             }
             if(!ImGui.TreeNode(mode == PenisFlaccid ? "Tip opening (flaccid)###penistip" : "Tip opening (erect)###penistip")) return changed;
-            plugin.penisSettingsSeenAt = Environment.TickCount64;   // (its marker: only while this is open)
+            plugin.shaftTipPick.SettingsShown();   // (its marker: only while this is open)
             // (the very end: clicked on your model - where drips come out)
             var tipSet = mode == PenisFlaccid ? config.PenisTipSetF : config.PenisTipSet;
             // (an actor's settings shown: picked on the actor, into its own)
-            if(ImGui.Button(plugin.penisTipPicking ? (theirs ? "Click the tip on the actor...##picktip" : "Click the tip on your character...##picktip") : tipSet ? "Pick the tip again##picktip" : "Pick the tip##picktip")) {
-                plugin.penisTipPicking = !plugin.penisTipPicking;
-                plugin.penisTipFor = theirs ? plugin.HoleActor : 0;
+            if(ImGui.Button(plugin.shaftTipPick.Picking ? (theirs ? "Click the tip on the actor...##picktip" : "Click the tip on your character...##picktip") : tipSet ? "Pick the tip again##picktip" : "Pick the tip##picktip")) {
+                plugin.shaftTipPick.Toggle(theirs ? plugin.HoleActor : 0);
             }
             if(ImGui.IsItemHovered()) PluginTip.Show(null, "Select the tip to set the drip origin (blue dot).", (theirs ? "Pick on actor" : "Pick on your character", "LMB"));
             ImGui.SameLine();

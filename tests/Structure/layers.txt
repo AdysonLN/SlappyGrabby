@@ -91,6 +91,7 @@
   SupportLog
   SyncEndpoint
   SyncPair
+  TipSettings
   ToyRoute
   UndressPiece
   WarmList
@@ -458,6 +459,7 @@
   PartialSwitch
   PassedOut
   PassedOutBubble
+  PenisModes
   PhoneArmSolver
   PhoneCamera
   PhoneCrowd
@@ -564,6 +566,7 @@
   ShaftAfter
   ShaftGrip
   ShaftNotes
+  ShaftTips
   SharedClimax
   Shatter
   ShotHits
@@ -711,11 +714,9 @@
   PairEmotes.cs
   PairMove.cs
   PartialUndress.cs
-  PenisMode.cs
   PenisPat.cs
   PenisSoft.cs
   PenisSoftEve.cs
-  PenisTipPick.cs
   Phone.cs
   PhoneBack.cs
   PhoneCarry.cs
@@ -771,8 +772,6 @@
   TailDrag.cs
   TimelineRec.cs
   TimelineSequence.cs
-  TipDrawn.cs
-  TipSync.cs
   Tits.cs
   TouchPresets.cs
   Undress.cs
@@ -804,6 +803,7 @@
   KnotRows
   Look
   PluginTip
+  ShaftTipPick
   SharpFonts
   SoundOptions
   StateIn

@@ -327,7 +327,7 @@ public sealed partial class Plugin {
                 new("prop offers", DrawRpOffers),
                 new("passed out bubble", passedOutBubble.Draw),
                 new("face pose export", facePose.Update),
-                new("interaction", () => { selfTargeting = Targets.Target != null || Targets.SoftTarget != null; if(fightMe.Down || PassedOut.Me || drool.UpdateDroolPick() || signGizmoBusy) return; if(!dpsPick.UpdateDpsPick(mainConfig) && !UpdatePenisTipPick() && !fluidPick.UpdateFluidPick() && !UpdateLipsPick() && !cumAim.UpdateCumAim() && !UpdateNippleSpot() && !UpdateMinionSpot() && !UpdateLeashSpot() && !UpdateLeashClick() && !UpdateYankClick()) UpdateInteractionAs(); }, EndGrab),
+                new("interaction", () => { selfTargeting = Targets.Target != null || Targets.SoftTarget != null; if(fightMe.Down || PassedOut.Me || drool.UpdateDroolPick() || signGizmoBusy) return; if(!dpsPick.UpdateDpsPick(mainConfig) && !shaftTipPick.UpdatePenisTipPick() && !fluidPick.UpdateFluidPick() && !UpdateLipsPick() && !cumAim.UpdateCumAim() && !UpdateNippleSpot() && !UpdateMinionSpot() && !UpdateLeashSpot() && !UpdateLeashClick() && !UpdateYankClick()) UpdateInteractionAs(); }, EndGrab),
                 new("zoom lock", UpdateZoomLock),
                 new("hand debug", DrawHandDebug),
                 new("action watch", WatchActions, () => ActionWatch.Now?.Forget()),   // (what goes on this frame, for the support log - Doings.cs)
@@ -501,7 +501,7 @@ public sealed partial class Plugin {
     private nint OnRender(GameHook<RenderDelegate> hook, nint a1, nint a2, nint a3, int a4) {
         if(!CodeReady || frameLists is not { } lists) return hook.Original!(a1, a2, a3, a4);
         var noted = CrashNote.Now?.During(CrashNote.Phase.Bones);
-        inBoneUpdate = true;
+        BeginBoneUpdate();
         try {
             var watch = BonesBefore(lists);
             CrashNote.Now?.Step(CrashNote.Phase.Bones, "the game's own part");   // (other plugins' too)
@@ -509,7 +509,7 @@ public sealed partial class Plugin {
             BonesAfter(lists, watch);
             noted?.Dispose();   // (not after an error: one that gets out of here takes the game down, and the note has to say so)
             return result;
-        } finally { inBoneUpdate = false; }
+        } finally { EndBoneUpdate(); }
     }
 
     private (long At, TimeSpan Jit, TimeSpan Pause) BonesBefore(FrameLists lists) {

@@ -34,7 +34,7 @@ public sealed partial class Plugin {
     internal static readonly (string Joint, Quaternion K)[] PatShapeRight = Array.ConvertAll(PatShapeLeft, j => (j.Joint, new Quaternion(j.K.X, -j.K.Y, -j.K.Z, j.K.W)));
 
     /// <summary>Whether a hand DPS on this one taps instead of strokes: their penis is the flaccid one.</summary>
-    private bool PatsOn(nint actor) => actor != 0 && testToy.ShaftOf(actor) == null && PenisModeOf(actor) == PenisFlaccid;
+    private bool PatsOn(nint actor) => actor != 0 && testToy.ShaftOf(actor) == null && penisModes.PenisModeOf(actor) == PenisFlaccid;
 
     /// <summary>...as the hand's owner set it: by itself (the flaccid one), always stroked, always tapped.</summary>
     private bool PatsFor(nint actor, int mode) => mode switch {
@@ -182,7 +182,7 @@ public sealed partial class Plugin {
             if(b >= 0 && Read(pose, b, out var bAt, out _)) RotateSubtree(body, pose, b, bAt, Quaternion.CreateFromAxisAngle(left, shaftBy * 0.75f * rad), patTouched);
             // (tapped on the erect one: knocked too - standing out, down a little; gone soft (dynamic / perma soft),
             // hanging: swung back like the flaccid one)
-            if(PenisModeOf(actor) != PenisFlaccid) {
+            if(penisModes.PenisModeOf(actor) != PenisFlaccid) {
                 var soft = softStates.TryGetValue(actor, out var softNow) ? Math.Clamp(softNow.Soft, 0f, 1f) : 0f;
                 int ea = BoneIndex(body, pose, "iv_ochinko_a"), eb = BoneIndex(body, pose, "iv_ochinko_b");
                 if(ea >= 0 && Read(pose, ea, out var eaAt, out _)) RotateSubtree(body, pose, ea, eaAt, Quaternion.CreateFromAxisAngle(left, shaftBy * (0.2f + 0.1f * soft) * rad), patTouched);

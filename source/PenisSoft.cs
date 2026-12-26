@@ -189,7 +189,7 @@ public sealed partial class Plugin {
         while(softSoft.TryDequeue(out var limp)) {
             var f = SoftStateOf(limp, now);
             f.Hard = 0f; f.Spent = false; f.Held = false; f.Cums = 0;
-            Log.Event("soft", $"/slappy soft: held soft (dynamic penis {(SettingsFor(limp).PenisRests ? "on" : "off")}, shaft {PenisModeOf(limp)} - 0 erect, 1 flaccid, -1 none)");
+            Log.Event("soft", $"/slappy soft: held soft (dynamic penis {(SettingsFor(limp).PenisRests ? "on" : "off")}, shaft {penisModes.PenisModeOf(limp)} - 0 erect, 1 flaccid, -1 none)");
         }
         // (yours and your pairs': always kept track of - the rest once touched or come)
         if(me != 0) SoftStateOf(me, now).Held = penisHeldSoft;
@@ -283,12 +283,12 @@ public sealed partial class Plugin {
             // (yours, now and then: how hard, and why)
             if(actor == me && LoggingOn && now - softLoggedAt > 2) {
                 softLoggedAt = now;
-                Log.Trace("soft", $"yours: hard {s.Hard:0.00}, shown soft {s.Soft:0.00}, held soft {s.Held}, spent {s.Spent}, touched {direct / dt:0.000}/s, turned on {(touch - direct) / dt:0.000}/s, in use {inUse}, dynamic {SettingsFor(actor).PenisRests}, shaft {PenisModeOf(actor)}, Eve's {WornParts(actor).EveShaft}, drawn long for its width x{s.Shape:0.00}, soft x{s.Across:0.00} as thick");
+                Log.Trace("soft", $"yours: hard {s.Hard:0.00}, shown soft {s.Soft:0.00}, held soft {s.Held}, spent {s.Spent}, touched {direct / dt:0.000}/s, turned on {(touch - direct) / dt:0.000}/s, in use {inUse}, dynamic {SettingsFor(actor).PenisRests}, shaft {penisModes.PenisModeOf(actor)}, Eve's {WornParts(actor).EveShaft}, drawn long for its width x{s.Shape:0.00}, soft x{s.Across:0.00} as thick");
             }
             if(LoggingOn && IsActor(actor) && now - s.Logged > 2) {
                 s.Logged = now;
                 var set = SettingsFor(actor);
-                Log.Trace("soft", $"actor {actor:X}: hard {s.Hard:0.00}, shown soft {s.Soft:0.00}, in use {inUse}, own settings {actorSettings.HasOwn(actor)}, dynamic {set.PenisRests}, physics {set.PenisPhysicsOn}, perma {ActorPermaSoft(actor)}, shaft {PenisModeOf(actor)} (0 erect, 1 flaccid, -1 none), skin read {Skin(actor) != null}");
+                Log.Trace("soft", $"actor {actor:X}: hard {s.Hard:0.00}, shown soft {s.Soft:0.00}, in use {inUse}, own settings {actorSettings.HasOwn(actor)}, dynamic {set.PenisRests}, physics {set.PenisPhysicsOn}, perma {ActorPermaSoft(actor)}, shaft {penisModes.PenisModeOf(actor)} (0 erect, 1 flaccid, -1 none), skin read {Skin(actor) != null}");
             }
             if(s.Spent && !softens) s.Spent = false;
             if(s.Spent) {
@@ -342,7 +342,7 @@ public sealed partial class Plugin {
             var shrinkWant = !shrinks || after < 0f ? 0f : after < 10f ? after / 10f : MathF.Max(0f, 1f - (after - 10f) / (BallsBackAfter - 10f));
             s.Shrink += (shrinkWant - s.Shrink) * (1 - MathF.Exp(-dt * 0.6f));
             // (far off, off the screen - or no penis on them at all: nothing to pose)
-            if(FarFromCamera(actor) || PenisModeOf(actor) == PenisNone) { s.HipsOn = false; continue; }
+            if(FarFromCamera(actor) || penisModes.PenisModeOf(actor) == PenisNone) { s.HipsOn = false; continue; }
             HipsAccel(actor, s, dt);
             try { SoftPose(actor, s, s.Soft * (1f - s.InBlend), s.Shrink, dt, 1f - s.InBlend); if(s.Soft > 0.01f) SoftGrips(actor); }
             catch(Exception ex) { Log.Warning($"[soft] {ex}"); (gone ??= new()).Add(actor); }
@@ -440,7 +440,7 @@ public sealed partial class Plugin {
     /// <summary>Hands on a soft shaft: where they hold it taken from it as it hangs now (this frame, before the hands are
     /// put) - so a stroke runs along it, not along where it'd be hard.</summary>
     private unsafe void SoftGrips(nint actor) {
-        if(PenisModeOf(actor) != PenisErect || testToy.ShaftOf(actor) != null || !Root(actor, out var at, out var turn, out var scale)) return;
+        if(penisModes.PenisModeOf(actor) != PenisErect || testToy.ShaftOf(actor) != null || !Root(actor, out var at, out var turn, out var scale)) return;
         var pose = Pose(actor, out _);
         if(pose == null || pose->ModelInSync == 0) return;
         if(ShaftJoints(actor, 0, ErectBones, HandBody(actor), pose, at, turn, scale) is not { } joints || joints.Length < ErectBones.Length) return;
@@ -472,7 +472,7 @@ public sealed partial class Plugin {
         var body = HandBody(actor);
         // (the shaft: drooping toward the ground - most at the base - and a little thinner. The erect one only: a flaccid
         // one hangs as it is)
-        if(PenisModeOf(actor) == PenisErect) {
+        if(penisModes.PenisModeOf(actor) == PenisErect) {
             var eased = SmoothStep(Math.Clamp(soft, 0f, 1f));
             softTouched.Clear();
             // (shorter: each bone pulled back toward the one before it - the base where it is, the tip coming in - and

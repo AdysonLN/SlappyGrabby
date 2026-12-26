@@ -68,10 +68,10 @@ public sealed partial class Plugin {
         if(DrawnLalafell(actor)) return false;
         // (a pair's own, sent)
         if(actor != (SelfActor()?.Address ?? 0) && RemoteFor(actor) is { Soft.PenisMode: { } sent }) return sent == PenisNone;
-        if(SaysHasPussy(actor)) return true;   // ("I have a pussy": yours, an actor's - known before the skin's read)
+        if(penisModes.SaysHasPussy(actor)) return true;   // ("I have a pussy": yours, an actor's - known before the skin's read)
         RequestSkin(actor);
         if(Skin(actor) is not { } cloud) return null;
-        return PenisModeOf(actor) == PenisNone;
+        return penisModes.PenisModeOf(actor) == PenisNone;
     }
 
     /// <summary>That hand DPS fingers (not strokes): on the butthole - or no penis there.</summary>

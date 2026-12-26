@@ -282,11 +282,11 @@ public sealed partial class Plugin {
         // it with one of your own: you shoot, from the moment you come)
         if(giving && PenisZone >= 0) ClimaxStart(inside: givingInHole);
         if(taking || FingeredNow(me)) ReceiverClimaxStart();   // (fingered: your body comes - nothing shot)
-        if(taking && !giving && MeHasPenis) ClimaxStart();
+        if(taking && !giving && penisModes.MeHasPenis) ClimaxStart();
         if(!Client.IsGPosing) {
             // (your hand, mouth or breasts on them - nothing of yours in it: your heart's still yours - as its Cum, SoloClimax)
             if(!taking && !FingeredNow(me) && scene.Dps.Has(me)) {
-                if(!MeHasPenis) ReceiverClimaxStart();
+                if(!penisModes.MeHasPenis) ReceiverClimaxStart();
                 else if(!giving) ClimaxStart();
             }
             return;

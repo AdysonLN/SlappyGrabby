@@ -13,8 +13,8 @@ public sealed partial class Plugin {
     /// <summary>That actor wears a penis - read off their skin (not read yet: asked for, and not till it is).</summary>
     private bool GposeActorHasPenis(nint actor) {
         if(actor == 0 || DrawnLalafell(actor)) return false;
-        if(Skin(actor) is not { } cloud) { RequestSkin(actor); return penisModes.TryGetValue(actor, out var was) && was.Mode != PenisNone; }
-        return PenisModeOf(actor) != PenisNone;
+        if(Skin(actor) is not { } cloud) { RequestSkin(actor); return penisModes.LastHadPenis(actor); }
+        return penisModes.PenisModeOf(actor) != PenisNone;
     }
 
     /// <summary>(The heart's Cum, a GPose actor targeted; an actor of yours controlled) they come, nobody else - as you do

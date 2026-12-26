@@ -47,9 +47,9 @@ public sealed partial class Plugin {
         if(drawn && (pose == null || pose->ModelInSync == 0)) return false;
         var body = drawn ? HandBody(actor) : BodyFor(actor);
         // (the shaft it wears: flaccid - its own chain first; erect (or not known) - the erect one's)
-        var mode = PenisModeOf(actor);
+        var mode = penisModes.PenisModeOf(actor);
         var order = mode == PenisFlaccid && chains.Length > 1 ? new[] { chains[1], chains[0] } : chains;
-        var setUp = bare ? null : TipSettingsOf(actor);   // (as its owner set it up: yours, a pair's - none known, the shaft's own)
+        var setUp = bare ? null : shaftTips.TipSettingsOf(actor);   // (as its owner set it up: yours, a pair's - none known, the shaft's own)
         foreach(var chain in order) {
             var points = new List<Vector3>();
             foreach(var name in chain) {
@@ -67,8 +67,8 @@ public sealed partial class Plugin {
             var drawnBy = Vector3.Zero;   // (the bone update: how far the end is drawn from where it reads it)
             if(drawn && OnBoneThread) {
                 var inv = Quaternion.Inverse(rootTurn);
-                tipPosed[actor] = (Vector3.Transform(end - rootAt, inv) / rootScale, length, clock.Elapsed.TotalSeconds);
-                if(tipFixes.TryGetValue(actor, out var fix)) { drawnBy = Vector3.Transform(fix.Delta * rootScale, rootTurn); end += drawnBy; length *= fix.Ratio; }
+                shaftTips.TipPosed(actor, Vector3.Transform(end - rootAt, inv) / rootScale, length);
+                if(shaftTips.Fix(actor) is { } fix) { drawnBy = Vector3.Transform(fix.Delta * rootScale, rootTurn); end += drawnBy; length *= fix.Ratio; }
             }
             dir = way;
             if(bare) { at = end; return float.IsFinite(at.X + at.Y + at.Z); }   // (the shaft's own end - no tip offsets)
@@ -76,7 +76,7 @@ public sealed partial class Plugin {
             if(skinTip) {
                 if(measured) { at = skinEnd; return true; }
                 // (clicked by its owner: right there)
-                if(setUp != null && ClickedTipWorld(actor, setUp, out at)) return true;
+                if(setUp != null && shaftTips.ClickedTipWorld(actor, setUp, out at)) return true;
                 // (the very end of its skin: as far past the last joint as its model goes - against the shaft as it rests,
                 // so a soft, shorter one's tip is still where its skin ends)
                 var past = dpsBender.TipPast(actor, chain == chains[0] ? 0 : 1);
@@ -107,7 +107,7 @@ public sealed partial class Plugin {
                     // (its owner's clicked tip: right there - not just as far along)
                     // (read on the bone update: before the game's own physics swings the soft shaft - moved as its end is
                     // drawn, else it came out where the shaft hangs unswung, down between the thighs)
-                    if(setUp != null && ClickedTipWorld(actor, setUp, out var clicked)) opening = clicked + drawnBy;
+                    if(setUp != null && shaftTips.ClickedTipWorld(actor, setUp, out var clicked)) opening = clicked + drawnBy;
                 }
                 // (and out the way the whole soft shaft points - root to opening: its last bone alone curls down and back
                 // round the end, and shot that way it went down between the thighs)
@@ -176,7 +176,7 @@ public sealed partial class Plugin {
     /// <summary>Every frame (UI): the heart while you stroke yourself (or it's going) - and, asked for, a marker at the tip.</summary>
     private void UpdateClimax() {
         SoftNearbyUpdate();
-        UpdateTipFixes();
+        shaftTips.UpdateTipFixes();
         floorDebug.Draw();
         DrawBodyView();
         if(!config.Enabled || SelfLalafell || SelfActor() is not { } self) {
@@ -186,9 +186,9 @@ public sealed partial class Plugin {
             return;
         }
         // (the marker: only while the DPS window's open on the Penis dropdown)
-        if(penisSettingsSeen) DrawClickedTip();
+        if(shaftTipPick.SettingsSeen) shaftTipPick.DrawClickedTip();
         // (an actor's settings shown: on the actor, as it has it set)
-        if(EditingSettings.CumShowTip && penisSettingsSeen && PenisTipWorld(EditingAnActor ? actorSettings.EditedActor : self.Address, false, out var tip, out var tipDir)) {
+        if(EditingSettings.CumShowTip && shaftTipPick.SettingsSeen && PenisTipWorld(EditingAnActor ? actorSettings.EditedActor : self.Address, false, out var tip, out var tipDir)) {
             var draw = ImGui.GetForegroundDrawList();
             if(GameGui.WorldToScreen(tip, out var screen)) {
                 draw.AddCircleFilled(screen, 5f * UiScale, 0xFFB469FF, 16);
@@ -256,7 +256,7 @@ public sealed partial class Plugin {
     /// <summary><paramref name="inside"/>: it's in a hole - it throbs, and what comes out stays in there (nothing shot).</summary>
     internal void ClimaxStart(bool inside = false) {
         Log.Act("climax", $"yours begins{(inside ? ", inside" : "")}");
-        if(ClimaxOn || SelfLalafell || !MeHasPenis) return;   // (no penis on: nothing to shoot)
+        if(ClimaxOn || SelfLalafell || !penisModes.MeHasPenis) return;   // (no penis on: nothing to shoot)
         jets.FluidsOnClimax(0.3, fromHeartButton);   // (a pussy too: it squirts with it - milk if ticked)
         var caged = SelfActor() is { } caging && cages.CageSquirtMode(caging.Address) != 0;
         if(caged && !inside) jets.CageSquirtStart(0.3);   // (in a cage set to squirt: out of its hole instead of cum)
@@ -353,7 +353,7 @@ public sealed partial class Plugin {
         bool ok;
         at = default; dir = Vector3.UnitZ;
         if(from == me) ok = PenisTipWorld(me, true, out at, out dir);
-        else if(ObjectAlive(from) && (TipSettingsOf(from) != null || measuredTips.At(from, null, out _))) ok = PenisTipWorld(from, true, out at, out dir);   // (theirs, as they set it up)
+        else if(ObjectAlive(from) && (shaftTips.TipSettingsOf(from) != null || measuredTips.At(from, null, out _))) ok = PenisTipWorld(from, true, out at, out dir);   // (theirs, as they set it up)
         else {
             ok = ObjectAlive(from) && PenisTipWorld(from, true, out at, out dir, bare: true);
             if(ok) at += dir * 0.012f;   // (just past the shaft's last joint: the tip)

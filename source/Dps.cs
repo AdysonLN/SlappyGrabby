@@ -129,7 +129,7 @@ internal sealed class DpsSession(Scene scene, Companions companions, TestCopy co
     DpsSession.Answers answers, Action open) {
     internal delegate string? PairUid(string ident, out string why);
     internal sealed record People(Func<nint, RemotePlayer?> RemoteFor, Func<nint, string> IdentOf, Func<nint, string> NameOf, PairUid PairUidHere);
-    internal sealed record BodyOf(Func<nint, bool> OralLickOf, Func<nint, bool?> Fingered, Func<nint, bool> FingeredInWords, Func<nint, int> PenisModeOf);
+    internal sealed record BodyOf(Func<nint, bool> OralLickOf, Func<nint, bool?> Fingered, Func<nint, bool> FingeredInWords, PenisModes Modes);
     internal sealed record Answers(Func<string, bool> Accepted, Func<RemotePlayer, int, bool, bool> AcceptedFor,
         Func<string, string, bool> CanAsk, Action<string, bool> End);
 
@@ -334,7 +334,7 @@ internal sealed class DpsSession(Scene scene, Companions companions, TestCopy co
         }
         // (from a hand on a pussy to a spot a shaft goes into: none to go in - the mouth licks one, Oral.cs)
         var giver = m.Bottom ? m.Target : me;
-        if(!DpsLink.Hand(hole) && hole != 2 && (!DpsChain(giver, out _) || body.PenisModeOf(giver) == PenisNone)) {
+        if(!DpsLink.Hand(hole) && hole != 2 && (!DpsChain(giver, out _) || body.Modes.PenisModeOf(giver) == PenisNone)) {
             Say(giver == me ? "[Slappy & Grabby] your body has no penis showing to put in." : $"[Slappy & Grabby] {people.NameOf(giver)}'s body has no penis showing to put in.");
             return;
         }

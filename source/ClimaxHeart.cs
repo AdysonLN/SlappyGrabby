@@ -353,7 +353,7 @@ public sealed partial class Plugin {
         if(inDps) return HeartInDpsCan(now);
         if(GrabbingTits && grabTitsOf != (SelfActor()?.Address ?? 0)) return !DrawnLalafell(grabTitsOf) && SoloT(grabTitsOf) < 0 && GrabTitsHeartT < 0;
         if(SoloSeqOn || OnYourself()) return !SoloSeqOn && !ClimaxOn && !ReceiverClimaxOn && !SequenceOn;
-        return !ClimaxOn && MeHasPenis;
+        return !ClimaxOn && penisModes.MeHasPenis;
     }
 
     // ------------------------------------------------ what the heart can do now: for its buttons, and told over IPC (IpcLive.cs)
@@ -380,7 +380,7 @@ public sealed partial class Plugin {
 
     /// <summary>Something for Cum to come out of - no penis, a pussy: the same button, it squirts.</summary>
     private (bool Penis, bool Pussy) HeartCums(nint actor, bool mine) {
-        var penis = actor != 0 ? GposeActorHasPenis(actor) : MeHasPenis;
+        var penis = actor != 0 ? GposeActorHasPenis(actor) : penisModes.MeHasPenis;
         return (penis, !penis && (mine ? jets.MeHasPussy : jets.FluidActor(actor) && FingeredInWords(actor)));
     }
 
@@ -467,9 +467,9 @@ public sealed partial class Plugin {
             if(on == me && !DpsLink.Hand(which) && which != DpsTits) taking = true;
         }
         if(taking || FingeredNow(me)) ReceiverClimaxStart();   // (fingered: your body comes - nothing shot)
-        else if(!MeHasPenis) ReceiverClimaxStart();   // (a pussy, nothing in it: your body comes - and squirts)
+        else if(!penisModes.MeHasPenis) ReceiverClimaxStart();   // (a pussy, nothing in it: your body comes - and squirts)
         if(giving && PenisZone >= 0) ClimaxStart(inside: givingInHole);
-        else if((taking && MeHasPenis) || (!giving && !taking)) ClimaxStart();
+        else if((taking && penisModes.MeHasPenis) || (!giving && !taking)) ClimaxStart();
         for(var i = 0; i < soloBeats.Length; i++) soloBeats[i] = ClimaxPulses[Math.Min(i, ClimaxPulses.Length - 1)];
         soloAt = now;
         soloBeatNext = 0;

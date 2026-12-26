@@ -129,6 +129,9 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly OpenHoles openHoles;
     private readonly HoleFits holeFits;
     internal readonly MeasuredSpots measuredSpots;
+    private readonly PenisModes penisModes;
+    private readonly ShaftTips shaftTips;
+    private readonly ShaftTipPick shaftTipPick;
     internal readonly MeasuredTips measuredTips;
     private readonly SurfaceLook surfaceLook;
     private readonly HandleScreen handleScreen;
@@ -302,8 +305,13 @@ public sealed partial class Plugin : IDalamudPlugin {
             (nint actor, int which, DpsHole hole, out Vector3 at, out Vector3 way, out Vector3 mid, out Vector3 inside, out Vector3 midBy, out Vector3 insideBy) =>
                 holeSpots!.World(actor, which, hole, out at, out way, out mid, out inside, out midBy, out insideBy));
         leashPoints = new LeashPoints(whose, skinNow, measuredSpots, creatures);
-        measuredTips = new MeasuredTips(() => config.MeasuredSpots, new(PenisModeOf, who => cages.CageOf(who) != null, who => tipFixes.TryGetValue(who, out var fix) ? fix.Delta : null,
-            who => PenisTipWorld(who, false, out var end, out var way, bare: true) && ShaftEndDrawn(who, out _, out var length) ? (end, way, length) : null));
+        penisModes = new PenisModes(actorSettings, cages, RemoteFor);
+        shaftTips = new ShaftTips(actorSettings, penisModes, SettingsDefaults);
+        measuredTips = new MeasuredTips(mainConfig, penisModes, cages, shaftTips,
+            who => PenisTipWorld(who, false, out var end, out var way, bare: true) ? (end, way) : null);
+        shaftTipPick = new ShaftTipPick(actorSettings, penisModes, shaftTips, measuredTips, PenisTipWorld,
+            (actor, cloud, points) => SkinPointsNow(actor, cloud, points, ZoneKind.Penis),
+            actor => { if(actor == 0) Save(); else RebuildStyle(actor); });
         openMouths = new OpenMouths(whose);
         holeFits = new HoleFits(() => config.HolesFit, measuredSpots, (actor, cloud, points, which, keep) => SkinPointsNow(actor, cloud, points, which: which, keep: keep));
         openHoles = new OpenHoles(whose, scene, holeFits);
@@ -319,7 +327,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         holeSpots = MakeHoleSpots();
         dpsPick = new DpsPick(scene, holeSpots, GposeActorName, (actor, cloud, points) => SkinPointsNow(actor, cloud, points), Save, actor => RebuildStyle(actor));
         var dpsPeople = new DpsSession.People(RemoteFor, IdentOf, NameOf, PairUidHere);
-        var dpsBody = new DpsSession.BodyOf(OralLickOf, Fingered, FingeredInWords, PenisModeOf);
+        var dpsBody = new DpsSession.BodyOf(OralLickOf, Fingered, FingeredInWords, penisModes);
         dps = new DpsSession(scene, companions, copyForTests, actorSettings, holeSpots, remotes, byIdent, dpsPeople, dpsBody,
             new(consents.DpsAccepted, consents.DpsAcceptedFor, consents.DpsCanAsk, consents.EndDpsConsent), () => dpsWindow.IsOpen = true);
         dpsSync = new DpsSync(remotes, consents, IdentOf, dps);
@@ -356,7 +364,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             new(looks.LooseZone, looks.LooseMay, looks.LooseReady, looks.LooseDoubt, looks.LooseFilesGone, looks.LooseGiven, propPack.Has, (owner, slot) => standIns.Of(owner, slot) != 0, drinkColour.Arrived, looks.LooseBack, () => rpTestN > 0, LooseLooks.LooseWrong,
                 RpBakeLoaded, model => rpBakedModels.Remove(model), RpBakeFails));
         propModels = new PropModels(mainConfig, ownObjects, looseModels, looks, standIns);
-        strings = new Strings(mainConfig, whose, holeSpots, measuredTips, fluidLooks, puddles, PenisTipWorld, TipSettingsOf, StandInFor);
+        strings = new Strings(mainConfig, whose, holeSpots, measuredTips, fluidLooks, puddles, PenisTipWorld, shaftTips.TipSettingsOf, StandInFor);
         drips = new Drips(mainConfig, whose, holeSpots, scene, names, fluidLooks, puddles, strings, propModels, StandInChecked, IsActor, RemoteFor);
         flood = new Flood(mainConfig, whose, holeSpots, openHoles, bellies, fluidLooks, keptFluid, drips, StandInFor);
         pullOutRope = new PullOutRope(mainConfig, whose, holeSpots, scene, shots, flood, drips, strings, PenisTipWorld, () => CumShotLook, StandInFor);
@@ -372,13 +380,13 @@ public sealed partial class Plugin : IDalamudPlugin {
             Settings = () => config, RemoteFor = RemoteFor, PhoneUp = () => phoneUp, PhoneSideOf = PhoneSideOf,
             FromProp = (who, side) => propHands!.RpHandForToy(who, side), PropWeight = (who, side) => propHands!.RpArmWeight(who, side), ShowStandIn = ShowStandIn,
             StartAfterHands = StartAfterHands, RememberAfterHands = RememberAfterHands, RpClock = () => RpClock,
-            Fingered = Fingered, PenisModeOf = PenisModeOf, PenisZone = PenisZone,
+            Fingered = Fingered, PenisModeOf = penisModes.PenisModeOf, PenisZone = PenisZone,
             Tip = who => PenisTipWorld(who, true, out var tip, out _, skinTip: true) ? tip : null,
             BallBones = side => BallBoneNames[side], NipplePoint = leashPoints.NipplePoint,
             SoloT = SoloT, SoloStrokeSpeed = SoloStrokeSpeed, RemoteRuns = () => toyRuns,
             RemoteShake = uid => remoteToySides.TryGetValue(uid, out var their) ? their.Shake : 1f,
         });
-        toybox = new Toybox(() => config, Save, remotes, props, toyPosing, new(RemoteFor, IdentOf, LocalOne, Fingered, PenisModeOf, NameOf), consents);
+        toybox = new Toybox(() => config, Save, remotes, props, toyPosing, new(RemoteFor, IdentOf, LocalOne, Fingered, penisModes.PenisModeOf, NameOf), consents);
         tipsiness = new Tipsiness(mainConfig, remotes, new(() => SelfActor()?.Address ?? 0, TipsyPlace), new(who => standing!.SwayOf(who), who => passedOut!.Lids(who)), () => RpClock);
         propHands = MakePropHands();
         propDoings = MakePropDoings();
