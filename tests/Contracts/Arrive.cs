@@ -26,6 +26,7 @@ internal static class Arrive {
         Heard(check);
         HandedOver(check);
         Back(check);
+        PosedHands(check);
         Ipc(check);
         Queues(check);
         HoldPicks(check);
@@ -506,6 +507,22 @@ internal static class Arrive {
             Is(wrong, $"{who}, first spot", h.Call("DpsAcceptedFor", remotes[uid], 0, false), same);
         }
         check("back under the same code: only the same character gets the once kept for them", wrong, "so it is");
+    }
+
+    // (GPose: two hold hands both ways round, and a way is picked in the one row, then in the other)
+    private static void PosedHands(Action<string, IReadOnlyList<string>, string> check) {
+        var wrong = new List<string>();
+        nint one = 0x7100, two = 0x7200;
+        int Kind(params (nint Giver, nint Receiver, int Step)[] picks) {
+            var h = Wire.Start();
+            foreach(var (giver, receiver, step) in picks) h.Call("holdPoses.SceneHoldPickSet", giver, receiver, step);
+            var kind = (int)h.Call("holdPoses.KindFor", one, two, false)!;
+            Is(wrong, "the same seen from the other", h.Call("holdPoses.KindFor", two, one, false), kind);
+            return kind;
+        }
+        Is(wrong, "picked last, the other way round", Kind((one, two, 3), (two, one, 1)), Kind((one, two, 1)));
+        Is(wrong, "...and back again", Kind((two, one, 1), (one, two, 3)), Kind((one, two, 3)));
+        check("two posed holding hands: the way picked last, whichever row it was picked in", wrong, "so it is");
     }
 
     // ---- other plugins

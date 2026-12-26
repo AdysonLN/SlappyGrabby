@@ -43,6 +43,7 @@ internal sealed class HoldPoses(Holds holds, Func<nint, nint> gposeOriginalOf, F
     internal int SceneHoldPick(nint giver, nint receiver) => sceneHoldPicks.TryGetValue((giver, receiver), out var step) ? Math.Clamp(step, 0, SideKinds.Length - 1) : 0;
     internal void SceneHoldPickSet(nint giver, nint receiver, int step) {
         ByAddress.MakeRoom(sceneHoldPicks, 32, (giver, receiver));
+        sceneHoldPicks.TryRemove((receiver, giver), out _);   // (the same two, picked in the other's row: the last pick has it)
         sceneHoldPicks[(giver, receiver)] = step;
     }
     internal void ClearScene() => sceneHoldPicks.Clear();
