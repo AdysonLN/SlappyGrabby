@@ -20,7 +20,8 @@ namespace GrabbySlappy.Tests;
 // What's found out about a skeleton belongs to that one: another one made at the same address, with as many bones, is looked at itself
 // (source/Skeletons.cs). The built GrabbySlappy.dll, started outside the game (tests/Contracts/Headless.cs), on skeletons made up here.
 //   dotnet run            today's Debug build
-internal static unsafe class Program {
+//   dotnet run -- write   mouths.txt anew (Mouths.cs)
+internal static unsafe partial class Program {
     private static int failed;
     private static Headless h = null!;
 
@@ -116,8 +117,9 @@ internal static unsafe class Program {
     private static Dalamud.Game.ClientState.Objects.SubKinds.IPlayerCharacter? me;
 
     /// <summary>Somebody there and drawn: a body, and what's hung on one of its bones.</summary>
-    private static nint Drawn(Place body, Place hung, short on) {
-        var one = Headless.Someone("Testb Probe", 1, default);
+    private static nint Drawn(Place body, Place hung, short on) => Drawn(body, hung, on, out _);
+    private static nint Drawn(Place body, Place hung, short on, out Dalamud.Game.ClientState.Objects.SubKinds.IPlayerCharacter one) {
+        one = Headless.Someone("Testb Probe", 1, default);
         Headless.Around(Me, one);
         var who = one.Address;
         var draw = (CharacterBase*)NativeMemory.AllocZeroed((nuint)sizeof(CharacterBase));
@@ -160,14 +162,14 @@ internal static unsafe class Program {
     }
     private static void DrawnAs(object body, params hkQsTransformf[] bones) => Headless.Field(body.GetType(), "Drawn")!.SetValue(body, bones);
 
-    private static int Main() {
+    private static int Main(string[] args) {
         Headless.Load(Path.Combine(Headless.Meta("Here"), "..", "..", "source", "bin", "Debug", "GrabbySlappy.dll"));
-        return Run();
+        return Run(args is ["write"]);
     }
 
     // (Dalamud's own dlls are only found from there on)
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-    private static int Run() {
+    private static int Run(bool write) {
         Headless.Around(Me);
         h = Headless.Start();
 
@@ -654,6 +656,8 @@ internal static unsafe class Program {
             var count = (int)Of("Skeletons").GetProperty("Count", Headless.Any)!.GetValue(null)!;
             return (count is > 700 and <= 1024 && Rig(kept) == rig, count);
         });
+
+        MouthsAndHoles(write);
 
         Console.WriteLine(failed == 0 ? "all passed" : $"{failed} failed");
         return failed == 0 ? 0 : 1;
