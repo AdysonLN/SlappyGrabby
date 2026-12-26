@@ -30,6 +30,7 @@ internal sealed class Tipsiness(Settings config, Dictionary<string, RemotePlayer
     private readonly RpCaffeine caffeine = new();
     private readonly int seed = Random.Shared.Next(1, 60000);
     private readonly Dictionary<nint, Level> people = ByAddress.Map<Level>();
+    private readonly HashSet<nint> said = new();                   // (this frame: whose it's known of, yours or a pair's)
     private double at;
     private volatile bool off, still, swims;
 
@@ -61,14 +62,18 @@ internal sealed class Tipsiness(Settings config, Dictionary<string, RemotePlayer
         // (in a duty it always shows, the fights too: that's the fun of it. Not against other players)
         off = here.Away || here.Pvp || here.Fights && !here.Duty;
         (still, swims) = (here.Pvp || here.Cutscene, here.Swims);
+        said.Clear();
         if(around.Me() is not 0 and var me) Shown(me, new(config.RpTipsyBody ? mine.Drunk : 0, config.RpTipsyBody ? mine.High : 0, config.RpCaffeineBody ? caffeine.Level : 0, seed, config.RpTipsyWalk));
         foreach(var remote in remotes.Values) if(remote.Owner != 0) Shown(remote.Owner, new(remote.Drunk, remote.High, remote.Wired, remote.TipsySeed, remote.TipsyWalks));
+        // (no pair any more, and still there: it wears off them)
+        foreach(var (who, had) in people) if(!said.Contains(who)) Shown(who, had with { Drunk = 0, High = 0, Wired = 0 });
         List<nint>? gone = null;
         foreach(var (who, level) in people) if(!Presence.Has(who) || !level.Any) (gone ??= new()).Add(who);
         if(gone != null) foreach(var who in gone) people.Remove(who);
         return dt;
 
         void Shown(nint who, Level to) {
+            said.Add(who);
             if(!config.Enabled) to = to with { Drunk = 0, High = 0, Wired = 0 };
             if(!people.TryGetValue(who, out var had) && (to is { Drunk: < .01f, High: < .01f, Wired: < .02f } || people.Count > 64 || !Presence.Has(who))) return;
             var k = 1 - MathF.Exp(-MathF.Min(dt, .1f) / 1.2f);

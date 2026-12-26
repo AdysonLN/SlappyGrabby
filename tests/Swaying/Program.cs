@@ -52,6 +52,7 @@ internal static class Program {
         Who();
         SatDown();
         Leaves();
+        Unpaired();
         Console.WriteLine(failed == 0 ? "all ok" : $"{failed} failed");
         return failed == 0 ? 0 : 1;
     }
@@ -290,6 +291,24 @@ internal static class Program {
             if(i >= 100) left += GC.GetAllocatedBytesForCurrentThread() - had;
         }
         Check("a body that leans is read, and nothing's left behind", left == 0, $"{left / 200} bytes a frame");
+    }
+
+    /// <summary>A pair who's drunk, and then no pair any more but still there: it wears off them, as it does when they say they're sober.</summary>
+    private static void Unpaired() {
+        Start();
+        float Drunk() {
+            h["tipsiness.at"] = -1000.0;   // (two seconds since the last one)
+            h.Call("tipsiness.Update");
+            var people = (IDictionary)h.Get("tipsiness.people")!;
+            return people[Pal.Address] is { } level ? (float)level.GetType().GetProperty("Drunk", Headless.Any)!.GetValue(level)! : 0;
+        }
+        h.Put("remotes", "somebody", Headless.New("RemotePlayer", ("Owner", Pal.Address), ("Drunk", 1f)));
+        float drunk = 0;
+        for(var i = 0; i < 60; i++) drunk = Drunk();
+        h.Put("remotes");
+        var next = Drunk();
+        for(var i = 0; i < 100; i++) Drunk();
+        Check("no pair any more: it wears off them, bit by bit", drunk > .9f && next > .8f && next < drunk && Drunk() == 0, $"{drunk}, {next}, {Drunk()}");
     }
 
     /// <summary>(UB15) Drunk, sat down: the hips and the legs noted as they were half way down, and from then on only the back's posed. Sat there they hardly

@@ -16,6 +16,7 @@ filled anew each frame, or each time it's worked out:
   Plugin.carryBothArms
   Plugin.carryAfterKissSeen
   Plugin.shooterTips
+  Tipsiness.said
   Plugin.leftOutNow
   Crouching.early
   Unseen.offScreenNow
