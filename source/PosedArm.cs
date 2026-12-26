@@ -15,12 +15,31 @@ internal sealed partial class Arms {
     /// <summary>What an arm for a put hand keeps from frame to frame: left alone for a while, it starts afresh.</summary>
     internal sealed class PutArm {
         private readonly ArmPlaceState state = new();
+        private Quaternion collar = Quaternion.Identity, nextCollar = Quaternion.Identity;
         private int side, frame = -100;
         /// <summary>The last one asked for was: false, and the arm's as it was.</summary>
         public bool Placed { get; private set; }
         /// <summary>One's asked for, and not placed yet; ...and what came of it.</summary>
         public void Asked() => Placed = false;
-        public void Came(bool placed) => Placed = placed;
+        public void Came(bool placed) {
+            Placed = placed;
+            if(placed) collar = nextCollar;
+        }
+
+        /// <summary>A fresh placement, eased from the collar alone. The elbow and wrist find their own way.</summary>
+        public void EaseCollarFrom(PutArm before) => collar = before.collar;
+
+        /// <summary>Turn the collar first so the elbow starts where the reach has taken it.</summary>
+        public unsafe void FollowCollar(Body body, PoseView pose, int side, Vector3 goal, Vector3 up, float share, float blend, HashSet<int> touched) {
+            nextCollar = collar;
+            if(!(share > 0) || ArmBonesOf(body, pose, side) is not { } arm || !ReadArm(pose, arm, out var now, out var turn)) return;
+            var root = ArmRoot(body, pose, side);
+            if(!Read(pose, root, out var pivot, out _)) return;
+            // A low reach mostly belongs to the arm. Above chest height the shoulder rises with it.
+            var rule = new CollarRule(up, share, DropShare: .2f, TurnMost: 10, RiseFrom: 60, RiseMost: 40);
+            nextCollar = ArmPlacer.Follow(HangOf(now, turn), pivot, goal, rule, collar, blend);
+            RotateSubtree(body, pose, root, pivot, nextCollar, touched);
+        }
 
         /// <summary>The next one starts afresh, however soon it's asked for.</summary>
         public void Afresh() => frame = -100;

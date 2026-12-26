@@ -77,6 +77,7 @@ internal static unsafe class Program {
         OwnSkin();
         CopiedFingers();
         CopiedDepths();
+        CopiedCollar();
         NothingShared();
         GhostKeepsOff();
         Around();
@@ -340,6 +341,38 @@ internal static unsafe class Program {
         var spot = Headless.Field(hold.GetType(), "Spot")!.GetValue(copy)!;
         var there = Headless.Field(spot.GetType(), "SeatDepths")!.GetValue(spot) as float[];
         Check("a hand taken into GPose has its own copy of the five palm depths", there != null && there != kept && there.SequenceEqual(kept));
+    }
+
+    private static void CopiedCollar() {
+        Begin(false);
+        var set = Array.CreateInstance(Headless.Kind("HandHold")!, 2);
+        int BoneAt(string name) => Array.FindIndex(rig, b => b.Name == name);
+        Quaternion Pose(object hand, bool broken = false) {
+            Rest();
+            Headless.Kind("Presence")!.GetMethod("Begin", Headless.Any)!.Invoke(null, ["test"]);
+            h.Call("BoneUpdate");
+            h["lastDt"] = h["lastDtReal"] = .05f;
+            h["inBoneUpdate"] = true;
+            // Without a palm the arm stays as animated, even though its collar was tried.
+            if(broken) model[0][BoneAt("j_hito_a_l")] = model[0][BoneAt("j_ko_a_l")];
+            set.SetValue(hand, 0);
+            h.Call("ghostPoser.PoseGhost", Headless.View(Pointer.Box(ghost, typeof(hkaPose*)), copy: true), people[0].Address, set, new List<nint>(), Headless.New("GhostMesh"), .05f);
+            h["inBoneUpdate"] = false;
+            var q = model[0][BoneAt("j_sako_l")].Rotation;
+            return new(q.X, q.Y, q.Z, q.W);
+        }
+        object High() => Hold(0, "Belly", ("SurfaceWorld", World(new(.12f, 1.6f, .32f))));
+        var hold = High();
+        var first = Pose(hold);
+        var copy = hold.GetType().GetMethod("Copy", Headless.Any)!.Invoke(hold, null)!;
+        var second = Pose(copy);
+        var missed = Pose(hold, broken: true);
+        var next = High();
+        h.Call("EaseGhostFrom", next, hold);
+        Check("a fresh ghost and a GPose copy each ease from the last collar shown", first != second && Pose(next) == second && Pose(hold) == second);
+        h.Setting("ShoulderHelp", 0f);
+        var rest = rig[BoneAt("j_sako_l")].Model.Rotation;
+        Check("a failed placement or no shoulder help leaves the collar alone", first != missed && missed == new Quaternion(rest.X, rest.Y, rest.Z, rest.W) && Pose(hold) == missed);
     }
 
     /// <summary>Nothing of a hand being posed lies about in Plugin, or anywhere for everybody.</summary>

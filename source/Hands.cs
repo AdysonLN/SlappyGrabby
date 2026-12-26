@@ -320,7 +320,6 @@ internal struct ArmRun {
     internal float ElbowGoal = float.NaN; // (...on its way there: a pair's as last told, yours going back to by itself; NaN: it's there)
     internal int ElbowEased;              // (...the frame it was last moved on)
     internal ArmJoints Joints;            // (the arm as posed)
-    internal Quaternion Shoulder = Quaternion.Identity;   // the collarbone's turn toward the reach (eased)
 
     internal Vector3 IntendedPalm;        // where the bone update put the palm (world), before Customize+ & co
     internal Vector3 TargetWorld;         // where the palm was wanted (world) - reached or not...
@@ -342,6 +341,7 @@ internal struct ArmRun {
     internal readonly ArmRun Copy() {
         var copy = this;
         copy.Put = new();
+        copy.Put.EaseCollarFrom(Put);
         copy.Curl = (float[])Curl.Clone();
         copy.CurlGoal = (float[])CurlGoal.Clone();
         return copy;

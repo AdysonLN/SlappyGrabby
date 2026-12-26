@@ -16,9 +16,6 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
     internal const float GlideSpeed = 9f;                            // how quickly the hand glides to a new spot (higher: quicker)
     private const float GlideSpring = 15f;                          // (the same for the hand on the skin - a spring's: as quick, smoother)
     internal const float HandTurnEase = 16f;                         // how quickly the hand turns to a new way (higher: quicker)
-    private const float MaxShoulderTurn = 10f * MathF.PI / 180;
-    private const float ShoulderRiseFrom = 60f * MathF.PI / 180, ShoulderRiseMost = 40f * MathF.PI / 180;   // (the shoulder rising with the arm reaching up: from this far up, at most this)
-    private const float ShoulderDrop = 0.2f;                        // how much of a downward reach the collarbone follows    // the collarbone turns at most this much
     internal const float ReachTime = 0.25f;     // seconds to take hold (and to go back to the animation: ReleaseTime)
     private const float PalmThickness = 0.013f, FingerThickness = 0.008f;   // palm / finger bone line to its skin, model units
     private const float SkinTouch = 0.002f;                                  // the hand's own skin this far off the part's
@@ -441,34 +438,11 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
         var set = solve.Set;
         var (actor, body, dt, touched) = (set.Actor, set.Body, set.Dt, set.Touched);
         var pose = set.Pose;
-        var (hold, side, upper, def, s) = (solve.Hold, solve.Side, solve.Upper, solve.Def, SideName[solve.Side]);
-        // the shoulder helps a little: the collarbone turns toward where the hand is going (forward / in when
-        // reaching across, down when reaching down...) - then the arm does the rest
-        var collar = BoneIndex(body, pose, Sided.Bone("j_sako_", s));
+        var (hold, side, def) = (solve.Hold, solve.Side, solve.Def);
         // (a spot or a turn that's no number: nothing's turned for it, the arm's left as animated - below)
         solve.Asked = float.IsFinite(solve.PalmTarget.LengthSquared() + solve.PalmFace.LengthSquared() + solve.FingerWay.LengthSquared());
-        if(solve.Asked && collar >= 0 && config.ShoulderHelp > 0 && Read(pose, collar, out var collarAt, out _) && Read(pose, upper, out var shoulderAt, out _)) {
-            // (down only a little: a collarbone hardly drops - reaching low, the arm does that, not the shoulder)
-            var shoulderNowWay = SafeNormal(shoulderAt - collarAt, Vector3.UnitX);
-            var shoulderGoWay = SafeNormal(solve.PalmTarget - collarAt, shoulderNowWay);
-            if(shoulderGoWay.Y < shoulderNowWay.Y)
-                shoulderGoWay = SafeNormal(new Vector3(shoulderGoWay.X, shoulderNowWay.Y + (shoulderGoWay.Y - shoulderNowWay.Y) * ShoulderDrop, shoulderGoWay.Z), shoulderGoWay);
-            var shoulderFull = FromTo(shoulderNowWay, shoulderGoWay);
-            var shoulderWanted = Quaternion.Slerp(Quaternion.Identity, shoulderFull, config.ShoulderHelp);
-            var shoulderAngle = 2 * MathF.Acos(Math.Clamp(MathF.Abs(shoulderWanted.W), 0, 1));
-            if(shoulderAngle > MaxShoulderTurn) shoulderWanted = Quaternion.Slerp(Quaternion.Identity, shoulderWanted, MaxShoulderTurn / shoulderAngle);
-            // reaching up: the shoulder rises with the arm - as a real one does (the shoulder blade turning up), and the
-            // game's own arms (the collarbone up to 47 degrees): nothing below about chest height, then a third of
-            // the arm's rise past that, 40 degrees at most with the arm straight up
-            var armWay = SafeNormal(solve.PalmTarget - shoulderAt, -set.BodyUp);
-            var armRaised = MathF.Acos(Math.Clamp(Vector3.Dot(armWay, -set.BodyUp), -1f, 1f));   // (0: hanging down, 90: out level, 180: straight up)
-            var rise = Math.Clamp((armRaised - ShoulderRiseFrom) / 3f, 0f, ShoulderRiseMost);
-            var riseAxis = Vector3.Cross(shoulderNowWay, set.BodyUp);
-            if(rise > 0.001f && riseAxis.LengthSquared() > 1e-6f)
-                shoulderWanted = Quaternion.Normalize(Quaternion.CreateFromAxisAngle(Vector3.Normalize(riseAxis), rise) * shoulderWanted);
-            hold.Arm.Shoulder = Quaternion.Normalize(Quaternion.Slerp(hold.Arm.Shoulder, shoulderWanted, 1 - MathF.Exp(-Math.Clamp(dt, 0, 0.1f) * config.ElbowEase)));
-            RotateSubtree(body, pose, collar, collarAt, hold.Arm.Shoulder, touched);
-        }
+        if(solve.Asked) hold.Arm.Put.FollowCollar(body, pose, side, solve.PalmTarget, set.BodyUp, config.ShoulderHelp,
+            1 - MathF.Exp(-Math.Clamp(dt, 0, 0.1f) * config.ElbowEase), touched);
         // holding hands: the elbow back and a little out, like an arm hanging relaxed (not wherever the walk / idle
         // animation had it - near straight, that can be forward, and the arm looks broken)
         if(def.Kind == ZoneKind.Hand && hold.Joined.MeetElbow is { } posedElbow) solve.ElbowWay = posedElbow;
