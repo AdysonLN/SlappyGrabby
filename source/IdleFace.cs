@@ -453,18 +453,18 @@ public sealed partial class Plugin {
                 hint:"Clear the idle expression and restore its settings. Favorites and shared DPS anchor points are kept.")) Reset(true);
             PanelOutline(false);
             ImGui.SameLine();
-            var frames = plugin.WatchFaceFrames();
-            if(!anything) plugin.FacePoseOpen = false;
-            ImGui.BeginDisabled(!anything || plugin.FacePoseBusy);
+            var frames = plugin.facePose.Watch();
+            if(!anything) plugin.facePose.Open = false;
+            ImGui.BeginDisabled(!anything || plugin.facePose.Busy);
             if(OptionsWindow.ToolButton("Export Pose",FontAwesomeIcon.FileExport,footer,SettingsWindow.Teal,
-                hint:"Save this face as a .pose file. In Brio or Anamnesis, load it as an expression.",active:plugin.FacePoseOpen)) plugin.FacePoseOpen = !plugin.FacePoseOpen;
-            PanelOutline(plugin.FacePoseOpen);
+                hint:"Save this face as a .pose file. In Brio or Anamnesis, load it as an expression.",active:plugin.facePose.Open)) plugin.facePose.Open = !plugin.facePose.Open;
+            PanelOutline(plugin.facePose.Open);
             ImGui.EndDisabled();
-            if(plugin.FacePoseOpen) {
+            if(plugin.facePose.Open) {
                 // (the moment of it: held on the face as the slider goes over it)
                 ImGui.Spacing();
                 var step = ImGui.GetFrameHeight();
-                var at = Math.Clamp(plugin.FacePoseFrame,0,Math.Max(0,frames-1));
+                var at = Math.Clamp(plugin.facePose.Frame,0,Math.Max(0,frames-1));
                 ImGui.BeginDisabled(frames == 0);
                 if(OptionsWindow.ToolButton("Back##posestep",FontAwesomeIcon.ChevronLeft,step,PanelAccent,true,"Previous frame")) at = Math.Max(0,at-1);
                 ImGui.SameLine();
@@ -473,13 +473,13 @@ public sealed partial class Plugin {
                 if(ImGui.SliderInt("##poseframe",ref number,1,Math.Max(1,frames),frames == 0 ? "Bring your face into view" : $"Frame %d / {frames}",ImGuiSliderFlags.AlwaysClamp)) at = number-1;
                 ImGui.SameLine();
                 if(OptionsWindow.ToolButton("Next##posestep",FontAwesomeIcon.ChevronRight,step,PanelAccent,true,"Next frame")) at = Math.Min(Math.Max(0,frames-1),at+1);
-                plugin.FacePoseFrame = at;
+                plugin.facePose.Frame = at;
                 var pair = (width-gap)/2;
-                if(OptionsWindow.ToolButton("Save .pose",FontAwesomeIcon.Save,pair,SettingsWindow.Teal)) plugin.ExportFacePose(CurrentName());
+                if(OptionsWindow.ToolButton("Save .pose",FontAwesomeIcon.Save,pair,SettingsWindow.Teal)) plugin.facePose.Export(CurrentName());
                 PanelOutline(false);
                 ImGui.EndDisabled();
                 ImGui.SameLine();
-                if(OptionsWindow.ToolButton("Cancel",FontAwesomeIcon.Times,pair,SettingsWindow.Coral)) plugin.FacePoseOpen = false;
+                if(OptionsWindow.ToolButton("Cancel",FontAwesomeIcon.Times,pair,SettingsWindow.Coral)) plugin.facePose.Open = false;
                 PanelOutline(false);
             }
             MeasureFooter(listTop, footerStart);

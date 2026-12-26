@@ -73,6 +73,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly HeldPlayers heldPlayers;
     private readonly PropFaces propFaces;
     private readonly HeldFaces heldFaces;
+    private readonly FacePoseExport facePose;
     private readonly ToysOnBodies toysOnBodies;
     private readonly Grips grips = new();
     private readonly Crouching crouching;
@@ -116,6 +117,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         store = new SettingsStore(Interface.ConfigFile.FullName, SettingsToSave, SyncFileNow, line => Log.Error($"{new Instead(line, "[settings] couldn't be saved")}"));
         scene = new Scene(kissStances, handsPosedNow);
         heldFaces = new HeldFaces(scene, remotes);
+        facePose = new FacePoseExport(mainConfig, Save, () => PosesFolder);
         crouching = new Crouching(new(() => SelfActor()?.Address ?? 0, () => actorsShown, who => RemoteFor(who)?.Crouch ?? 0f), LegsByHand, () => clock.Elapsed.TotalSeconds);
         unsafe {
             leaning = new Leaning(crouching, scene, new(LipsClicked, who => SelfActor() is { } me && me.Address == who ? hands : RemoteFor(who)?.Hands, who => carryPosed.Contains(who) || carryCarriers.Contains(who)),

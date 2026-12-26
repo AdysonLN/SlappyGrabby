@@ -720,7 +720,7 @@ public sealed partial class Plugin {
             ? m.Motion.EyePop * baseAmount * MathF.Min(1.45f, 1 + over * .2f) : 0;
         int popHead = -1, popLeft = -1, popRight = -1;
         // (Export Pose: the frame picked on its slider, held - FacePose.cs)
-        var heldFrame = picking ? null : HeldFaceFrame(actor, count);
+        var heldFrame = picking ? null : facePose.Held(actor, count);
         var selfieEyes = heldFrame == null && eyesFree >= .999f && phoneUp && phoneCam == 0 && SelfActor()?.Address == actor;
         if((pop > .001f || selfieEyes) && names.TryGetValue("j_kao", out var popRoot)) {
             popHead = popRoot;
@@ -747,8 +747,8 @@ public sealed partial class Plugin {
             w.Result[i] = result[i];
         }
         if(!picking) {
-            KeepFaceFrame(actor, m, local, now);   // (Export Pose - FacePose.cs)
-            TakeFacePose(actor, heldFrame != null, pose, result);
+            facePose.Keep(actor, m, local, now);   // (Export Pose - FacePose.cs)
+            facePose.Take(actor, heldFrame != null, pose, result);
         }
         // Hands solve before faces. Keep the final lower lip in head space so
         // next frame's fingertip follows the jaw without lagging the head.

@@ -265,7 +265,7 @@ public sealed partial class Plugin {
                 new("prop bubbles", DrawPropBubbles, () => bubbles.Clear()),
                 new("prop offers", DrawRpOffers),
                 new("passed out bubble", passedOutBubble.Draw),
-                new("face pose export", UpdateFacePoseExport),
+                new("face pose export", facePose.Update),
                 new("interaction", () => { selfTargeting = Targets.Target != null || Targets.SoftTarget != null; if(fightMe.Down || PassedOut.Me || UpdateDroolPick() || signGizmoBusy) return; if(!UpdateDpsPick() && !UpdatePenisTipPick() && !UpdateFluidPick() && !UpdateLipsPick() && !UpdateCumAim() && !UpdateNippleSpot() && !UpdateMinionSpot() && !UpdateLeashSpot() && !UpdateLeashClick() && !UpdateYankClick()) UpdateInteractionAs(); }, EndGrab),
                 new("zoom lock", UpdateZoomLock),
                 new("hand debug", DrawHandDebug),

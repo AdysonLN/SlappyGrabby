@@ -272,6 +272,7 @@
   FaceLayers
   FaceMood
   FaceMotion
+  FacePoseExport
   FacePoses
   FacePreview
   FaceRegion
@@ -487,7 +488,6 @@
   ExpressionCapture.cs
   ExpressionStyles.cs
   FaceCapture.cs
-  FacePose.cs
   FaceRecord.cs
   Faces.cs
   Fight.cs
