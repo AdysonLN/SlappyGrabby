@@ -119,9 +119,9 @@ public sealed partial class Plugin {
     }
 
     /// <summary>That actor's settings, put in the form a pair's come in - what the bodies go by.</summary>
-    private void RebuildStyle(nint actor, bool mirror = false) {
+    private bool RebuildStyle(nint actor, bool mirror = false) {
         if(!mirror) ipcSettingsTouched = true;
-        if(actorSettings.Own(actor) is not { } own) { actorSettings.SetStyle(actor, null); return; }
+        if(actorSettings.Own(actor) is not { } own) { actorSettings.SetStyle(actor, null); return false; }
         var text = new StringBuilder("{\"v\":1").Append(DangleState(own));
         jiggleSync.JiggleState(text, own);
         JiggleSync.ReactState(text, own);
@@ -135,7 +135,7 @@ public sealed partial class Plugin {
         PenisSoftState(text, own);
         var json = text.Append(LipsState(own)).Append('}').ToString();
         // (your own, mirrored: built again only when something's changed - what's going on it (how soft, how full) is kept)
-        if(mirror && actorSettings.KeepMirror(actor, json)) return;
+        if(mirror && actorSettings.KeepMirror(actor, json)) return true;
         try {
             using var doc = JsonDocument.Parse(json);
             var d = doc.RootElement;
@@ -158,8 +158,9 @@ public sealed partial class Plugin {
             style.PenisHeldSoft = false;
             style.PenisHardCount = 0;
             style.PenisHardSeen = -1;
-            actorSettings.SetStyle(actor, style);
-        } catch(Exception ex) { Log.Warning($"[gpose settings] {Who(actor)}: {ex}"); }
+            actorSettings.SetStyle(actor, style, mirror ? json : null);
+            return true;
+        } catch(Exception ex) { Log.Warning($"[gpose settings] {Who(actor)}: {ex}"); return false; }
     }
 
 
@@ -195,7 +196,7 @@ public sealed partial class Plugin {
         if(!gposing) return;
         GposeSceneTick();   // (a DPS going as you went in: onto the actors here - GposeScene.cs)
         actorSettings.FollowGposeTarget();   // (whose settings are edited: the actor targeted - whichever window's open)
-        actorSettings.GposeSelfMirror();
+        actorSettings.GposeSelfMirror(store.Changes);
         // (the hands you held going in: onto the GPose actors - they turn up a moment after going in, so tried for a while)
         if(gposeTakeFor > 0) {
             gposeTakeFor -= Math.Clamp(ImGui.GetIO().DeltaTime, 0, 0.1f);

@@ -29,6 +29,8 @@ internal sealed class SettingsStore {
     private volatile string? trouble;   // (why the last one wasn't written)
     private bool troubleSaid, stopped;
     private volatile bool touched;      // (changed since the last look: from any thread)
+    private int changes;
+    internal int Changes => Volatile.Read(ref changes);
     private bool waiting;
     private double first, last, notBefore = double.NegativeInfinity;
     private volatile string? syncWritten;   // (the sync file as last written: where, and what)
@@ -52,6 +54,7 @@ internal sealed class SettingsStore {
         new JsonSerializerSettings { TypeNameAssemblyFormatHandling = TypeNameAssemblyFormatHandling.Simple, TypeNameHandling = TypeNameHandling.Objects });
 
     internal void Changed() {
+        Interlocked.Increment(ref changes);
         touched = true;
         if(stopped) Flush();   // (unloading: nobody looks any more)
     }

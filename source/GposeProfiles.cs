@@ -10,7 +10,7 @@ namespace GrabbySlappy;
 // each starting as a copy of yours. Shown on that actor as a pair's are: their settings put in the same form a pair's
 // plugin sends (StyleOf) - so everything that goes by a pair's settings goes by these. Forgotten when GPose ends; the
 // preset bar saves and loads them like your own (while that actor's picked).
-internal sealed class ActorSettings(Settings mainConfig, Scene scene, Func<nint, RemotePlayer?> RemoteFor, Action<nint, bool> rebuildStyle, Func<Settings> current) {
+internal sealed class ActorSettings(Settings mainConfig, Scene scene, Func<nint, RemotePlayer?> RemoteFor, Func<nint, bool, bool> rebuildStyle, Func<Settings> current) {
     private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, Settings> gposeSettings = ByAddress.Shared<Settings>();     // (each actor's own - edited in the window)
     private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, RemotePlayer> gposeStyles = ByAddress.Shared<RemotePlayer>();   // (...the same, as a pair's would come)
     private nint gposeEditing;                                             // (the actor whose settings the window shows - 0: yours)
@@ -185,34 +185,41 @@ internal sealed class ActorSettings(Settings mainConfig, Scene scene, Func<nint,
         Newtonsoft.Json.JsonConvert.DeserializeObject<Settings>(Newtonsoft.Json.JsonConvert.SerializeObject(settings, ProfileJson), ProfileJson) ?? throw new InvalidOperationException("nothing came of it");
 
     private long gposeSelfMirroredAt;
+    private (nint Actor, int Changes, float Speed, bool Lalafell, bool Male) mirroredInputs;
 
     /// <summary>(GPose, every frame.) Your own character there while you pose as someone else: just another actor then,
     /// with no settings to go by - so it goes by yours (the very same ones: changed, it follows). Posed as again: yours
     /// as ever, and this is taken off.</summary>
-    internal void GposeSelfMirror() {
+    internal void GposeSelfMirror(int changes) {
         if(GposeSelfCopy() is not { } me) return;
         var mirrored = gposeSettings.TryGetValue(me.Address, out var has) && ReferenceEquals(has, mainConfig);
-        if(SelfActor()?.Address == me.Address) {
+        var self = SelfActor();
+        if(self?.Address == me.Address) {
             if(mirrored) { gposeSettings.TryRemove(me.Address, out _); gposeStyles.TryRemove(me.Address, out _); }
             return;
         }
         if(has != null && !mirrored) return;   // (given settings of its own: those)
         var now = Environment.TickCount64;
-        if(mirrored && gposeStyles.ContainsKey(me.Address) && now - gposeSelfMirroredAt < 500) return;
+        var applied = mirrored && gposeStyles.ContainsKey(me.Address);
+        if(applied && now - gposeSelfMirroredAt < 500) return;
         gposeSelfMirroredAt = now;
+        // (a speed set over IPC or by a pair isn't saved. The body and the voice "As my character" can change too)
+        var lala = SelfLalafell;
+        var male = !lala && mainConfig.DpsOn && mainConfig.MoanOn && mainConfig.MoanGender is not (1 or 2) && self != null && !DrawnFemale(self.Address);
+        var inputs = (me.Address, changes, mainConfig.DpsSpeed, lala, male);
+        if(applied && inputs == mirroredInputs) return;
         gposeSettings[me.Address] = mainConfig;
-        rebuildStyle(me.Address, true);
+        if(rebuildStyle(me.Address, true)) mirroredInputs = inputs;
     }
 
     private string gposeSelfMirrorJson = string.Empty;
-    internal bool KeepMirror(nint actor, string json) {
-        if(json == gposeSelfMirrorJson && gposeStyles.ContainsKey(actor)) return true;
-        gposeSelfMirrorJson = json;
-        return false;
-    }
+    internal bool KeepMirror(nint actor, string json) =>
+        actor == mirroredInputs.Actor && json == gposeSelfMirrorJson && gposeStyles.ContainsKey(actor);
 
-    internal void SetStyle(nint actor, RemotePlayer? style) {
+    internal void SetStyle(nint actor, RemotePlayer? style, string? mirrorJson = null) {
         if(style == null) gposeStyles.TryRemove(actor, out _);
         else gposeStyles[actor] = style;
+        if(mirrorJson != null) gposeSelfMirrorJson = mirrorJson;
+        else if(actor == mirroredInputs.Actor) mirroredInputs = default;
     }
 }

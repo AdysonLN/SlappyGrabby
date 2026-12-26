@@ -81,6 +81,43 @@ internal static class ActorsOwn {
         }
         check("a speed you've changed while it goes is yours alone", wrong, "so it is");
         Presets(check);
+        Mirror(check);
+    }
+
+    private static void Mirror(Action<string, IReadOnlyList<string>, string> check) {
+        var wrong = new List<string>();
+        var h = Wire.Start();
+        var copy = Headless.Someone("Invented Self", 201, default);
+        var puppet = Headless.Someone("Invented Actor", 202, default);
+        Headless.Around(Headless.Someone("Invented Self", 0, default), copy, puppet);
+        Headless.Answer("IClientState.IsGPosing", _ => true);
+        Headless.Answer("IFramework.IsInFrameworkUpdateThread", _ => true);
+        var styles = (IDictionary)h.Get("actorSettings.gposeStyles")!;
+        object? MirrorNow() {
+            h["actorSettings.gposeSelfMirroredAt"] = Environment.TickCount64 - 500;
+            h.Call("actorSettings.GposeSelfMirror", h.Call("store.get_Changes"));
+            return styles[copy.Address];
+        }
+        try {
+            (h["gposePuppet"], h["Enabled"], h["DpsOn"], h["BellyFills"]) = (puppet.Address, true, true, true);
+            var first = MirrorNow();
+            // (this changes the text sent to pairs, but isn't a setting of the copy's)
+            Headless.Set(h.Its("bellies"), "bellyFillWant", .5f);
+            if(first == null || MirrorNow() != first) wrong.Add("the copy's look was lost with no settings changed");
+            if(h.Ipc["GrabbySlappy.Dps.SetSpeed"].Answers!.DynamicInvoke(1.25f) is not true ||
+               MirrorNow() is not { } faster || Headless.Field(faster.GetType(), "DpsSpeed")!.GetValue(faster) is not 1.25f)
+                wrong.Add("the copy missed a speed set without saving");
+            h["DpsOn"] = false;
+            h.Call("Save");
+            if(MirrorNow() is not { } off || Headless.Field(off.GetType(), "DpsSpeed")!.GetValue(off) is not 1f)
+                wrong.Add("the copy missed a saved change");
+        } finally {
+            h["gposePuppet"] = (nint)0;
+            Headless.Answer("IClientState.IsGPosing", _ => false);
+            Headless.Answer("IFramework.IsInFrameworkUpdateThread", _ => false);
+            Headless.Around();
+        }
+        check("your GPose copy follows your settings while you pose as another", wrong, "its look lasts until a change");
     }
 
     private static void Presets(Action<string, IReadOnlyList<string>, string> check) {
