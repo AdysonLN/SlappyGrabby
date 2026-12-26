@@ -1649,7 +1649,7 @@ public sealed partial class Plugin {
         if(!float.IsFinite(off.X) || !float.IsFinite(off.Y) || !float.IsFinite(off.Z) || arm < 0.05f || off.Length() > most * arm) return;
         w = Math.Clamp(w, 0f, 1f);
         var goal = palmNow + off * w;
-        CarryReachOnce(pose, body, s, upper, fore, hand, side, goal);
+        CarryReachOnce(pose, body, s.Touched, upper, fore, hand, side, goal);
         // the palm turned onto the skin - never round by more than 75 degrees (a facing that far out is a wrong one)
         if(skinOut.LengthSquared() > 0.25f && PalmNormal(body, pose, side, out var facing, out _, out _) && Read(pose, hand, out var wristNow, out _)) {
             var onto = -Vector3.Normalize(skinOut);
@@ -1659,21 +1659,21 @@ public sealed partial class Plugin {
                 var turn = Quaternion.Slerp(Quaternion.Identity, FromTo(facing, onto), w * MathF.Min(1f, mostTurn / angle));
                 if(float.IsFinite(turn.W) && float.IsFinite(turn.X)) {
                     RotateSubtree(body, pose, hand, wristNow, turn, s.Touched);
-                    CarryReachOnce(pose, body, s, upper, fore, hand, side, goal);   // (...which took the palm's middle off its spot: back onto it)
+                    CarryReachOnce(pose, body, s.Touched, upper, fore, hand, side, goal);   // (...which took the palm's middle off its spot: back onto it)
                 }
             }
         }
     }
 
     /// <summary>The arm as it is now, bent at the elbow and swung from the shoulder so the palm's middle is at a spot.</summary>
-    private unsafe void CarryReachOnce(hkaPose* pose, Body body, CarryScratch s, int upper, int fore, int hand, int side, Vector3 palmTo) {
+    private unsafe void CarryReachOnce(hkaPose* pose, Body body, HashSet<int> touched, int upper, int fore, int hand, int side, Vector3 palmTo) {
         if(!Read(pose, upper, out var shoulder, out _) || !Read(pose, fore, out var elbow, out _) || !Read(pose, hand, out var wrist, out _)) return;
         if(!PalmNormal(body, pose, side, out _, out _, out var palmNow)) return;
         var goal = wrist + (palmTo - palmNow);   // (the wrist goes where that puts the palm)
         float upperLong = Vector3.Distance(shoulder, elbow), foreLong = Vector3.Distance(elbow, wrist);
         if(!ArmRange(upperLong, foreLong, 0.995f, out var nearest, out var furthest) || !float.IsFinite(goal.X) || !float.IsFinite(goal.Y) || !float.IsFinite(goal.Z)) return;
         // (a spot out of the arm's reach: the arm straight out at it, as far as it goes)
-        ReachInPlane(body, pose, upper, fore, shoulder, elbow, wrist, goal, s.Touched, near: nearest, far: furthest);
+        ReachInPlane(body, pose, upper, fore, shoulder, elbow, wrist, goal, touched, near: nearest, far: furthest);
     }
 
     /// <summary>A pose taken from a posed pair (each bone's turn in the model) made into turns this skeleton's joints

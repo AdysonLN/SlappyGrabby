@@ -141,6 +141,7 @@ public sealed partial class Plugin {
 
     // (logging on: why a bob doesn't start - once a second at most)
     private string oralBobMiss = "", kissLeanMiss = "";
+    private const float KissLickSwayPerMetre = 37.5f, KissLickSwayMost = 2f;   // (how far a lick rocks the body, degrees: as long as it is - 1.5 for 4 cm, at most 2)
     private DateTime oralBobLogged;
     private void OralBobLog(string why) {
         if(!LoggingOn || (DateTime.UtcNow - oralBobLogged).TotalSeconds < 1) return;
