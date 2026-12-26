@@ -730,6 +730,7 @@
   RpTumble.cs
   SelfieStick.cs
   ShotHits.cs
+  Shots.cs
   SignEdit.cs
   SignFaces.cs
   SlapBack.cs
