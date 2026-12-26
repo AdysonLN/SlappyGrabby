@@ -154,7 +154,7 @@ internal sealed class Headless {
     /// <summary>Whose it is by now: Plugin's or a class taken out of it (source/Globals.cs).
     /// Null: nobody's.</summary>
     private static Type? Has(string name) => Homes.FirstOrDefault(t => name.Split('|').Any(n => Field(t, n) != null));
-    private static IEnumerable<Type> Homes => new[] { "Plugin", "Services", "Logging", "ChatLines", "PresenceGame", "Skeletons", "SkinLibrary", "CreatureSkins", "SkinNow", "MeasuredBodies", "PenisMeasure", "PlainMath", "BoneMath", "FaceMath", "FaceBones", "FaceSaid", "BodyKind", "Unseen", "FrameTime", "DpsReset", "StandInBones", "KeptSyncBytes", "HiddenHead", "SpotDefaults", "LegSolver", "BoneShape", "FingerShape", "LeanMath", "DuoRules", "Consents", "PairRoster", "PairList", "ServerLink", "AutoPairs", "KnownCodes", "SyncCodes", "OnlineCount", "PairPermissionsWindow", "PairListView", "SyncToolbar", "Fight", "ToyRemote" }.Select(name => Dll.GetType("GrabbySlappy." + name)).OfType<Type>();
+    private static IEnumerable<Type> Homes => new[] { "Plugin", "Services", "Logging", "ChatLines", "PresenceGame", "Skeletons", "SkinLibrary", "CreatureSkins", "SkinNow", "MeasuredBodies", "PenisMeasure", "PlainMath", "BoneMath", "FaceMath", "FaceBones", "FaceSaid", "BodyKind", "Unseen", "FrameTime", "DpsReset", "DpsSpots", "StandInBones", "KeptSyncBytes", "HiddenHead", "SpotDefaults", "LegSolver", "BoneShape", "FingerShape", "LeanMath", "DuoRules", "Consents", "PairRoster", "PairList", "ServerLink", "AutoPairs", "KnownCodes", "SyncCodes", "OnlineCount", "PairPermissionsWindow", "PairListView", "SyncToolbar", "Fight", "ToyRemote", "Shafts" }.Select(name => Dll.GetType("GrabbySlappy." + name)).OfType<Type>();
     private object Owner(Type? type) => type?.Name switch {
         "Consents" => Its("consents"),
         "PairRoster" => Its("pairRoster"),
@@ -168,6 +168,7 @@ internal sealed class Headless {
         "SyncToolbar" => Its("syncToolbar"),
         "Fight" => Its("fight"),
         "ToyRemote" => Its("toyRemote"),
+        "Shafts" => Its("shafts"),
         _ => Plugin,
     };
     /// <summary>(More names with a | between: whichever there is.)</summary>
@@ -254,7 +255,7 @@ internal sealed class Headless {
     }
 
     /// <summary>One of the plugin's own types, whichever class it's in by now.</summary>
-    public static Type? Kind(string type) => Dll.GetType("GrabbySlappy." + type) ?? Homes.Select(t => t.GetNestedType(type, Any)).FirstOrDefault(t => t != null) ?? Dll.GetType("GrabbySlappy.Arms+" + type) ?? Dll.GetType("GrabbySlappy.Companions+" + type) ?? Dll.GetType("GrabbySlappy.PropHands+" + type) ?? Dll.GetType("GrabbySlappy.Carrying+" + type) ?? Dll.GetType("GrabbySlappy.KeptFluidSync+" + type);
+    public static Type? Kind(string type) => Dll.GetType("GrabbySlappy." + type) ?? Homes.Select(t => t.GetNestedType(type, Any)).FirstOrDefault(t => t != null) ?? Dll.GetType("GrabbySlappy.DpsSession+" + type) ?? Dll.GetType("GrabbySlappy.Arms+" + type) ?? Dll.GetType("GrabbySlappy.Companions+" + type) ?? Dll.GetType("GrabbySlappy.PropHands+" + type) ?? Dll.GetType("GrabbySlappy.Carrying+" + type) ?? Dll.GetType("GrabbySlappy.KeptFluidSync+" + type);
 
     /// <summary>...made without the game, with these fields.</summary>
     public static object New(string type, params (string Name, object? Value)[] fields) {
@@ -377,6 +378,7 @@ internal sealed class Headless {
 
     /// <summary>One of its methods, named as a field is: "characterStatus.Pick", "ToySelf|ownToys.ToySelf".</summary>
     public object? Call(string method, params object?[] args) {
+        if(method is "DpsPresetSave" or "DpsPresetLoad") method = $"dpsPresets.{method}|{method}";
         foreach(var way in method.Split('|')) {
             var dot = way.LastIndexOf('.');
             var (owner, name) = dot < 0 ? ("", way) : (way[..dot], way[(dot + 1)..]);

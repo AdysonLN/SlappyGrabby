@@ -197,7 +197,7 @@ namespace GrabbySlappy.Tests {
 
             foreach(var (what, field, value, none) in new[] {
                 ("carried", "carries|carrying.carries", Headless.New("CarryOne", ("Target", one.Address), ("On", true)), Array.Empty<object>()),
-                ("in a DPS", "myDps", Headless.New("MyDps", ("Target", one.Address)), Array.Empty<object>()),
+                ("in a DPS", "myDps|dps.myDps", Headless.New("MyDps", ("Target", one.Address)), Array.Empty<object>()),
             }) {
                 h.Put(field, value);
                 Fight(one);

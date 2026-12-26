@@ -84,7 +84,7 @@ internal static class Wire {
             Hear(h, OtherUid, $"{{\"v\":1,\"h\":[],\"dp\":[\"{me}\",1,0],\"dpm\":[[\"{me}\",1,0]]}}");
             h.Put("dpsOnce", PalUid, OtherUid);
             h.Put("dpsOnceFor", (object)new object[] { PalUid, 2, false });
-            h.Put("dpsHeld", 0, Other.Address, 1, Pal.Address);
+            h.Put("dpsHeld|dps.dpsHeld", 0, Other.Address, 1, Pal.Address);
         });
         // (on a leash of theirs: that yes is no yes to a balloon tied to you)
         yield return ("asked.leash", h => {
@@ -138,10 +138,10 @@ internal static class Wire {
         });
         // ---- DPS and all that goes with it
         yield return ("dps", h => {
-            h.Put("myDps", Headless.New("MyDps", ("To", Ident(Pal)), ("Hole", 1), ("Bottom", true)), Headless.New("MyDps", ("To", Ident(Other)), ("Hole", 2), ("Anal", true)));
+            h.Put("myDps|dps.myDps", Headless.New("MyDps", ("To", Ident(Pal)), ("Hole", 1), ("Bottom", true)), Headless.New("MyDps", ("To", Ident(Other)), ("Hole", 2), ("Anal", true)));
             h["DpsHoles"] = new[] { Spot(1), Headless.New("DpsHole"), Spot(3) };
             Headless.Set(h.Its("dpsSpeeds"), "seq|dpsSpeedSeq", 3);
-            (h["DpsSpeed"], h["rateWishText"]) = (1.6f, $",\"rw\":[[\"{Ident(Pal)}\",1,1.25,2]]");
+            (h["DpsSpeed"], h["rateWishText|dpsRates.rateWishText"]) = (1.6f, $",\"rw\":[[\"{Ident(Pal)}\",1,1.25,2]]");
         });
         yield return ("climax", h => {
             (h["climaxSyncCount"], h["climaxStartCount"], h["climaxStartInside"], h["climaxAimCount|cumAim.climaxAimCount"], h["cleanSyncCount"], h["receiverStartCount"]) = (3, 4, true, 4, 2, 5);

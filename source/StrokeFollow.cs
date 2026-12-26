@@ -43,7 +43,7 @@ public sealed partial class Plugin {
     private bool StrokeCanLift(nint actor) {
         if(cumAim.Aiming(actor)) return false;
         foreach(var (from, on, which, _) in scene.Dps)
-            if(from == actor && !DpsHand(which) && !(which == 2 && oral.OnPussy(from, on))) return false;
+            if(from == actor && !DpsLink.Hand(which) && !(which == 2 && oral.OnPussy(from, on))) return false;
         return true;
     }
 
@@ -64,7 +64,7 @@ public sealed partial class Plugin {
             var chain = chains[link.Chain];
             var first = BoneIndex(body, pose, chain[0]);
             if(!Read(pose, first, out var pivot, out _) ||
-               ShaftJoints(actor, link.Chain, chain, body, pose, root, turn, scale) is not { } joints || joints.Length < chain.Length) continue;
+               shafts.ShaftJoints(actor, link.Chain, chain, body, pose, root, turn, scale) is not { } joints || joints.Length < chain.Length) continue;
             var back = Quaternion.Inverse(turn);
             // (its base and tip as they'll be drawn, as the hands' points on it are)
             var start = Vector3.Transform(joints[0] - root, back) / scale;

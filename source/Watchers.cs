@@ -158,7 +158,7 @@ public sealed partial class Plugin {
         if(handLock) Unlock();
         animationSync.AnimStop();   // (a partner animation - and the DPS it brought - AnimSync.cs)
         kissControls.End();   // (a kiss kept on - the hand lock, a kiss key set to toggle - ends too)
-        DpsStopAll();
+        dpsCommands.DpsStopAll();
         lineUps.Cancel(false);
         carrying.CarryStopAll();
         TailDragStop(string.Empty);   // (dragging someone by the tail: over - TailDrag.cs)
@@ -182,7 +182,7 @@ public sealed partial class Plugin {
     /// <summary>You've passed out: nothing goes on with you, and pairs are told so. No hand's left on anything, locked or not: it stayed up there,
     /// the arm drawn out to it. (Not what everything let go of does besides: a leash stays where it is, pairs' hands stay on you.)</summary>
     private PassedOut.End[] EndsPassedOut() => [
-        new("a DPS", _ => DpsStopAll()),
+        new("a DPS", _ => dpsCommands.DpsStopAll()),
         new("a kiss", _ => kissControls.End()),
         new("a grab", _ => EndGrab()),
         new("dragging by the tail", _ => TailDragStop(string.Empty)),

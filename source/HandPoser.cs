@@ -9,7 +9,7 @@ namespace GrabbySlappy;
 /// <summary>Poses the hands of one character on whatever they hold: where the palm goes (HandPoserAim.cs), the arm to it, the fingers
 /// round it (HandPoserFingers.cs), the upper body after them (HandPoserTorso.cs). What's eased from one frame to the next is its own: the hands you see have one,
 /// the ghost of the hand under the mouse another. <paramref name="glance"/>: the ghost's, it leaves nothing on a measured body.</summary>
-internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPoses holdPoses, Arms arms, SkinNow skinNow, Scene scene, Crouching crouching, Stances stances, DpsSounds dpsSounds, OpenHoles openHoles, MeasuredSpots measuredSpots, TestToy testToy,
+internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPoses holdPoses, Arms arms, SkinNow skinNow, Scene scene, Crouching crouching, Stances stances, DpsSounds dpsSounds, OpenHoles openHoles, MeasuredSpots measuredSpots, HoleSpots holeSpots, TestToy testToy, Shafts shafts,
     MeasuredGlance? glance) {
     private Settings config => old.config;
 
@@ -299,7 +299,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
         }
         // tapping a flaccid penis: the hand hangs in front of it, palm to the body, and the wrist flicks the fingers
         // onto it (PenisPat.cs - from the example)
-        if(hold.Pat && !solve.Grip) PatHandPose(hold, solve.Surface, solve.Outward, solve.PartUp, solve.Shoulder, solve.Unit, out solve.PalmTarget, out solve.PalmFace, out solve.FingerWay);
+        if(hold.Pat && !solve.Grip) PatHands.PatHandPose(hold, solve.Surface, solve.Outward, solve.PartUp, solve.Shoulder, solve.Unit, out solve.PalmTarget, out solve.PalmFace, out solve.FingerWay);
         solve.FingerWay = FingersAcrossPalm(solve.FingerWay, solve.PalmFace, solve.PalmTarget, solve.Shoulder);
         // the hand's turn eased too: a new spot's hand shape, or the skin's facing there, came in all at once - sliding
         // over the skin (and a pair's hand, a few spots a second over the network) it flicked about. Not a slap's swing,
@@ -618,7 +618,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
                     if(hold.Grip.FingerIn) hold.Grip.FingerInAt = clock.Elapsed.TotalSeconds;
                 }
             }
-            else if(hold.Pat) ExactHand(body, pose, side, side == 0 ? PatShapeLeft : PatShapeRight, touched);   // (tapping: the example's flat hand)
+            else if(hold.Pat) ExactHand(body, pose, side, side == 0 ? PatHands.PatShapeLeft : PatHands.PatShapeRight, touched);   // (tapping: the example's flat hand)
             else if(def.Kind == ZoneKind.Hand) ExactHand(body, pose, side, hold.Joined.MeetShape ?? HoldShape(hold.Joined.MeetLead, side), touched);
             else if(def.Kind == ZoneKind.Skin) {
                 // resting on the skin: the area's hand shape (else the open hand), then each finger (and the thumb)

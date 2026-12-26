@@ -40,7 +40,7 @@ public sealed partial class Plugin {
         new("ears given back", ears.GiveBack, Unloaded, TurnedOff, LoggedOut),   // (what's heard fades back to how it is: RpEars.cs)
         new("measuring", perf.Stop, Unloaded),
         new("unsaved options", () => { optionsWindow.FlushChanges(); remoteToyWindow.FlushChanges(); }, Unloaded),
-        new("holes seen through", HoleSeeThroughOff, Unloaded),
+        new("holes seen through", holeSeeThrough.Off, Unloaded),
         new("slaps waiting", SlapsForget, Unloaded),
         new("line up", lineUps.Over, Unloaded),
         new("face record", faceRecorder.Stop, Unloaded),
@@ -71,7 +71,7 @@ public sealed partial class Plugin {
         new("props", props.Clear, Unloaded, TurnedOff),
         new("passed out", passedOut.Clear, Unloaded, TurnedOff, LoggedOut),   // (nothing's refused for it any more either)
         new("hug", hugging.End, TurnedOff, LoggedOut),
-        new("DPS", () => DpsStop(string.Empty), LoggedOut),
+        new("DPS", () => dps.Stop(string.Empty), LoggedOut),
         new("toy remote", () => toyRemote.Stop(null), TurnedOff, LoggedOut),
         new("toy remotes felt", toyRemote.Logout, LoggedOut),
         new("fight", fight.Stop, TurnedOff),   // (knocked out too: nothing gets you up while it's off)
@@ -156,7 +156,7 @@ public sealed partial class Plugin {
         new("objects still waiting", ownObjects.DeleteQueuedObjects, Unloaded),   // (the bone update's off: they go at once)
         new("capture", CaptureStop, Unloaded),
         new("timeline", () => { if(TimelinePausedNow) TimelinePause(false); }, Unloaded),   // (an animation held on it: played on)
-        new("posed DPS", () => dpsPose.Clear(), LoggedOut),
+        new("posed DPS", () => posedDps.Clear(), LoggedOut),
         new("posed DPS over ipc", () => dpsPoseByIpc.Clear(), LoggedOut),
         new("timing over ipc", () => externalTiming = false, LoggedOut),
         new("pairs' hands", DropAllRemotes, LoggedOut),

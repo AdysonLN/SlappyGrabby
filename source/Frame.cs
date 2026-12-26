@@ -159,7 +159,7 @@ public sealed partial class Plugin {
                 // (the test toy in your hands: placed first - the hands hold it where it is this frame)
                 new("dps prop in hand", () => { if(testToy.InHands) testToy.Apply(); }),
                 // (before the hands: a hand on a soft shaft holds it where it hangs)
-                new("soft", () => { ApplyPenisSoft(); using(Time("soft: aimed shafts")) cumAim.ApplyCumAimShafts(); }),
+                new("soft", () => { shafts.ApplyPenisSoft(toyPosing.Taken(), toysOnBodies); using(Time("soft: aimed shafts")) cumAim.ApplyCumAimShafts(); }),
                 new("holds gone", DropGoneHolds),
                 new("hand preview", DrawHandPreviewRender),
                 new("lean ghost", LeanGhost),
@@ -199,7 +199,7 @@ public sealed partial class Plugin {
                     MeasuredBodies.Jiggled();
                 }),
                 new("remote clamps", () => { using var read = toyRemote.ReadRuns(buzzingOnly: true); toysOnBodies.PoseClamps(read.Runs, clock.Elapsed.TotalSeconds); }),
-                new("pat kicks", ApplyPatKicks),
+                new("pat kicks", shafts.ApplyPatKicks),
                 new("trace: jiggle", () => headWatch.Trace("jiggle")),
                 // Finish this frame's body motion and shaft lift before sampling any
                 // attachments. Both hands see the same final pose, including pulses.
@@ -249,17 +249,17 @@ public sealed partial class Plugin {
                 new("fluid spots", jets.FluidRecordPre),          // (the liquids' spots: Customize+ measured against the body as we leave it)
                 new("clamp spots", () => { if(config.MeasuredSpots) { using var read = toyRemote.ReadRuns(); ToysOnBodies.RecordClamps(read.Runs); } }),
                 new("spots used", MeasuredBodies.MeasuredRecordUsed),
-                new("shafts as left", ShaftsLeft),           // (the shafts' lengths: the same - ShaftsDrawn.cs)
+                new("shafts as left", shafts.ShaftsLeft),           // (the shafts' lengths: the same - ShaftsDrawn.cs)
                 // (last: what's measured above is against the shaft with its spacing on, as the hands had it. Taken off before, it'd count twice)
-                new("soft spacing off", SoftSpacingTakeOff)),
+                new("soft spacing off", shafts.SoftSpacingTakeOff)),
             // (after the game's own part: the faces and mouths as drawn - Customize+ and all - before anything's taken away)
             Drawn: List(CrashNote.Phase.Bones, false,
-                new("soft spacing as drawn", SoftSpacingAsDrawn, SoftSpacingOver),
+                new("soft spacing as drawn", shafts.SoftSpacingAsDrawn, shafts.SoftSpacingOver),
                 new("faces as drawn", RecordFacesDrawn, ForgetFacesDrawn),
                 new("prop hands as drawn", () => { propHands.RecordRpHeads(); propHands.RecordRpHands(); }),
                 new("handle ghost", RecordHandleGhost, DropHandleGhost),
-                new("shafts as drawn", RecordShaftsDrawn, softDrawnNow.Clear),
-                new("shaft lengths as drawn", ShaftsAsDrawn, ForgetShaftsAsked),
+                new("shafts as drawn", shafts.RecordShaftsDrawn, shafts.ForgetDrawn),
+                new("shaft lengths as drawn", shafts.ShaftsAsDrawn, shafts.ForgetShaftsAsked),
                 new("pose record as drawn", () => PoseRecorder.Now?.Drawn()),
                 // (the copies / stand-ins let go of: taken away only now - after every plugin's done with this frame's bones.
                 // Taken away from the UI before, Customize+ still had them in its list for this frame and read the gone one's
@@ -299,14 +299,14 @@ public sealed partial class Plugin {
                 new("undress", () => { UpdateUndressKey(); UpdateUndressConsent(); }),
                 new("fight", fightWindow.UpdateFight),
                 new("lineup", () => lineUps.Update(config, SequencedActors(), WorldSteady(), !NoFollowHere)),
-                new("dps", UpdateDps),
+                new("dps", dpsFrame.UpdateDps),
                 new("remote toys", remoteToyWindow.UpdateRemoteToys, toyRemote.Forget),
                 new("oral", () => oral.UpdateOral(SelfActor()?.Address ?? 0)),
                 new("tits hands", () => { UpdateTitsCleavage(); UpdateTitsHands(); UpdateTitsCome(); UpdateGrabTits(); UpdateGrabTitsEveryone(); UpdateMilkKey(); }),
                 new("shots refused", consents.UpdateShotRefused, consents.ClearShotRefusals),
                 new("group", cumGroup.Update),
                 new("hole fit", holeFits.Update),
-                new("dps rates", UpdateRates),
+                new("dps rates", dpsRates.UpdateRates),
                 new("hand dps", UpdateHandDps),
                 new("gpose settings", UpdateGposeProfiles),
                 new("climax", UpdateClimax),
@@ -314,7 +314,7 @@ public sealed partial class Plugin {
                 new("timeline partner", UpdateTimelinePartner),
                 new("timeline sequence", UpdateSequence),
                 new("solo climax", UpdateSoloSeq),
-                new("dps speed", () => { if(dpsSpeeds.Update(config, SequencedActors(), seqSpeeds, DpsLostOne)) Save(); }, dpsSpeeds.NothingPaced),   // (it failed: nobody told that their speed's ours - Anim.Paced)
+                new("dps speed", () => { if(dpsSpeeds.Update(config, SequencedActors(), seqSpeeds, dps.LostOne)) Save(); }, dpsSpeeds.NothingPaced),   // (it failed: nobody told that their speed's ours - Anim.Paced)
                 new("receiver shoot", UpdateReceiverShoot),
                 new("carry", UpdateCarry),
                 new("tail drag", UpdateTailDrag),
@@ -349,7 +349,7 @@ public sealed partial class Plugin {
                 new("sounds", soundPlayer.Tick),
                 new("leash actors", UpdateStandIns),
                 new("render order", () => renderOrder.KeepRenderOrder(clock.Elapsed.TotalSeconds)),
-                new("soft spacing profile", SoftProfileUpdate),
+                new("soft spacing profile", shafts.SoftProfileUpdate),
                 new("held faces", () => heldFaces.Apply(phoneUp || faceCaptureWindow.IsOpen)),               // (the face poses held - yours and pairs')
                 new("test copy kept", copyForTests.Update),
                 new("actors kept", UpdateActors),
@@ -367,7 +367,7 @@ public sealed partial class Plugin {
                 new("prop offers", propOffers.DrawRpOffers),
                 new("passed out bubble", passedOutBubble.Draw),
                 new("face pose export", facePose.Update),
-                new("interaction", () => { selfTargeting = Targets.Target != null || Targets.SoftTarget != null; if(fight.Down || PassedOut.Me || drool.UpdateDroolPick() || signGizmoBusy) return; if(!UpdateDpsPick() && !UpdatePenisTipPick() && !fluidPick.UpdateFluidPick() && !kissControls.UpdateLipsPick() && !cumAim.UpdateCumAim() && !UpdateNippleSpot() && !UpdateMinionSpot() && !UpdateLeashSpot() && !UpdateLeashClick() && !UpdateYankClick()) UpdateInteractionAs(); }, EndGrab),
+                new("interaction", () => { selfTargeting = Targets.Target != null || Targets.SoftTarget != null; if(fight.Down || PassedOut.Me || drool.UpdateDroolPick() || signGizmoBusy) return; if(!dpsPick.UpdateDpsPick(mainConfig) && !shaftTipPick.UpdatePenisTipPick() && !fluidPick.UpdateFluidPick() && !kissControls.UpdateLipsPick() && !cumAim.UpdateCumAim() && !UpdateNippleSpot() && !UpdateMinionSpot() && !UpdateLeashSpot() && !UpdateLeashClick() && !UpdateYankClick()) UpdateInteractionAs(); }, EndGrab),
                 new("zoom lock", UpdateZoomLock),
                 new("hand debug", DrawHandDebug),
                 new("action watch", WatchActions, () => ActionWatch.Now?.Forget()),   // (what goes on this frame, for the support log - Doings.cs)
@@ -550,7 +550,7 @@ public sealed partial class Plugin {
     private nint OnRender(GameHook<RenderDelegate> hook, nint a1, nint a2, nint a3, int a4) {
         if(!CodeReady || frameLists is not { } lists) return hook.Original!(a1, a2, a3, a4);
         var noted = CrashNote.Now?.During(CrashNote.Phase.Bones);
-        inBoneUpdate = true;
+        BeginBoneUpdate();
         try {
             var watch = BonesBefore(lists);
             CrashNote.Now?.Step(CrashNote.Phase.Bones, "the game's own part");   // (other plugins' too)
@@ -558,7 +558,7 @@ public sealed partial class Plugin {
             BonesAfter(lists, watch);
             noted?.Dispose();   // (not after an error: one that gets out of here takes the game down, and the note has to say so)
             return result;
-        } finally { inBoneUpdate = false; }
+        } finally { EndBoneUpdate(); }
     }
 
     private (long At, TimeSpan Jit, TimeSpan Pause) BonesBefore(FrameLists lists) {

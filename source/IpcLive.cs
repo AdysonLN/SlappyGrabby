@@ -34,7 +34,7 @@ public sealed partial class Plugin {
         if(!Framework.IsInFrameworkUpdateThread || spot is < 0 or > 5) return "Slappy & Grabby can't start that.";
         if(!config.Enabled || !config.DpsOn) return "it's switched off in Slappy & Grabby.";
         if(NoFollowHere || Client.IsGPosing) return "not in a duty, PvP or GPose.";
-        var who = RealActor(IpcActorAt(partner));
+        var who = dps.RealActor(IpcActorAt(partner));
         if(who == 0 || who == (Objects.LocalPlayer?.Address ?? 0) || RemoteFor(who) is not { } remote) return "only with your pairs.";
         if(!ask || consents.DpsAcceptedFor(remote, spot, !receive)) return DpsLiveBegin(who, spot, receive);
         if((config.AutoDenyDps && !config.DefDpsOk) || consents.DpsToldNo(remote.Uid)) return $"you don't allow it with {NameOf(who)}.";
@@ -45,18 +45,18 @@ public sealed partial class Plugin {
     private string DpsLiveBegin(nint who, int spot, bool receive) {
         if(Objects.LocalPlayer is not { } self || SelfLalafell || DrawnLalafell(who)) return "not with this character.";
         // (going already, by your own hand: left alone - and not ended with the animation)
-        if(myDps.Any(m => m.Target == who && m.Hole == spot && m.Bottom == receive)) return string.Empty;
-        if(DpsWhyNot(self.Address, who, spot, receive, out var ident) is { } why) return why;
+        if(dps.Has(who, spot, receive)) return string.Empty;
+        if(dps.WhyNot(self.Address, who, spot, receive, out var ident) is { } why) return why;
         lineUps.Cancel(false);
         if(spot == 2 && receive) Targets.Target = null;   // (in your mouth: no target turning your head)
-        DpsBegin(who, ident, spot, receive, live: true);
+        dps.Begin(who, ident, spot, receive, live: true);
         return string.Empty;
     }
 
     /// <summary>All of those over, and none asked about any more. Yours started by hand go on.</summary>
     private void IpcDpsLiveStop() {
         dpsLiveAsks.Clear();
-        if(myDps.RemoveAll(m => m.Live) > 0) Say("[Slappy & Grabby] DPS stopped.");
+        dps.StopLive();
     }
 
     /// <summary>The plugin and DPS on, out of GPose.</summary>
@@ -71,11 +71,11 @@ public sealed partial class Plugin {
         foreach(var (shownFrom, shownOn, which, _) in scene.Dps) {
             if(shownFrom != me && shownOn != me) continue;
             // (a pair walking with you as a copy: them, not the copy)
-            var (from, on) = (RealActor(shownFrom), RealActor(shownOn));
+            var (from, on) = (dps.RealActor(shownFrom), dps.RealActor(shownOn));
             if(index == null) { index = new(); foreach(var obj in Objects) index.TryAdd(obj.Address, obj.ObjectIndex); }
             // (one with an actor of yours: picked in its Scene, by you)
             if(index.TryGetValue(from, out var giver) && index.TryGetValue(on, out var receiver))
-                list.Add((giver, receiver, which, MyDpsOf(from, on, which) != null || dpsPose.Contains((from, on, which))));
+                list.Add((giver, receiver, which, dps.CanSwitchDps(from, on, which) || posedDps.Contains((from, on, which))));
         }
         return list;
     }
@@ -83,10 +83,10 @@ public sealed partial class Plugin {
     /// <summary>The one between you and them at that spot ended, as its row's X does: theirs into yours
     /// (<paramref name="receive"/>), or yours into theirs. False: that one isn't going.</summary>
     private bool IpcDpsLiveEnd(int partner, int spot, bool receive) {
-        if(!IpcDpsLiveReady || Objects.LocalPlayer?.Address is not (var me and not 0) || RealActor(IpcActorAt(partner)) is not (var who and not 0)) return false;
+        if(!IpcDpsLiveReady || Objects.LocalPlayer?.Address is not (var me and not 0) || dps.RealActor(IpcActorAt(partner)) is not (var who and not 0)) return false;
         foreach(var one in scene.Dps) {
-            if(one.Which != spot || (receive ? one.On != me || RealActor(one.From) != who : one.From != me || RealActor(one.On) != who)) continue;
-            DpsEnd(one.From, one.On, one.Which);
+            if(one.Which != spot || (receive ? one.On != me || dps.RealActor(one.From) != who : one.From != me || dps.RealActor(one.On) != who)) continue;
+            dpsCommands.DpsEnd(one.From, one.On, one.Which);
             // (gone from what's going right away: asked again before the next frame, it would be theirs that's refused)
             scene.Publish(scene.Dps.Without(one));
             return true;
@@ -125,6 +125,6 @@ public sealed partial class Plugin {
         dpsLiveAsks.RemoveAt(0);
         if(answer == ConsentChoice.Deny) return;
         if(answer == ConsentChoice.Always) consents.RecordConsent(ConsentKind.Dps, answer, uid, name);
-        if(DpsLiveBegin(RealActor(remote.Owner), spot, receive) is { Length: > 0 } why) Say($"[Slappy & Grabby] {why}");
+        if(DpsLiveBegin(dps.RealActor(remote.Owner), spot, receive) is { Length: > 0 } why) Say($"[Slappy & Grabby] {why}");
     }
 }

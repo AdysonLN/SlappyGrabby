@@ -32,7 +32,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(The DPS window's row) whose they are.</summary>
-    internal string GrabTitsWho => grabTitsOf == (SelfActor()?.Address ?? 0) ? "You, on yourself" : $"You  →  {ShownNameOf(grabTitsOf)}";
+    internal string GrabTitsWho => grabTitsOf == (SelfActor()?.Address ?? 0) ? "You, on yourself" : $"You  →  {dpsActors.ShownNameOf(grabTitsOf)}";
 
     /// <summary>Grab Tits pressed: your target's (yours, nobody targeted) - pressed again: let go.</summary>
     internal void ToggleGrabTits() {

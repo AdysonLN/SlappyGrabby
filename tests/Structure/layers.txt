@@ -95,6 +95,7 @@
   SyncCodes
   SyncEndpoint
   SyncPair
+  TipSettings
   ToyRoute
   UndressPiece
   WarmList
@@ -203,6 +204,7 @@
   ShaftPath
   ShaftRoute
   ShaftsDrawn
+  ShaftWear
   Skeletons
   SkinCloud
   SkinKeeper
@@ -277,6 +279,8 @@
   BarSips
   Bartending
   Bellies
+  BodyAims
+  BodyProjection
   BodyRoom
   BoxedGlass
   Cages
@@ -302,10 +306,15 @@
   CumStrand
   CumStyle
   Dangles
+  DpsActors
   DpsBender
+  DpsRates
   DpsRecording
+  DpsSession
+  DpsSide
   DpsSounds
   DpsSpeeds
+  DpsSpots
   DragRun
   DragSaid
   DragWay
@@ -476,6 +485,8 @@
   PartialSwitch
   PassedOut
   PassedOutBubble
+  PatHands
+  PenisModes
   PhoneArmSolver
   PhoneCamera
   PhoneCrowd
@@ -500,6 +511,7 @@
   Playing
   Posable
   Pose
+  PosedDps
   PoseFile
   PoseRecorder
   PourState
@@ -594,6 +606,8 @@
   ShaftAfter
   ShaftGrip
   ShaftNotes
+  Shafts
+  ShaftTips
   SharedClimax
   Shatter
   ShotHits
@@ -684,15 +698,11 @@
   Actors.cs
   ArmAnswers.cs
   Balloon.cs
-  BodyView.cs
   CharacterSigns.cs
   Climax.cs
   ClimaxCapture.cs
   ClimaxHeart.cs
   Doings.cs
-  Dps.cs
-  DpsPresets.cs
-  DpsRates.cs
   DpsRestHands.cs
   ElbowHandle.cs
   FaceCapture.cs
@@ -719,7 +729,6 @@
   HandSigns.cs
   HoldElbow.cs
   HoldHandsKey.cs
-  HolePresets.cs
   IdleFace.cs
   Interaction.cs
   LeadSwap.cs
@@ -738,11 +747,6 @@
   PairEmotes.cs
   PairMove.cs
   PartialUndress.cs
-  PenisMode.cs
-  PenisPat.cs
-  PenisSoft.cs
-  PenisSoftEve.cs
-  PenisTipPick.cs
   Phone.cs
   PhoneBack.cs
   PhoneCarry.cs
@@ -778,15 +782,12 @@
   SlapBack.cs
   SlapSwing.cs
   SocialSigns.cs
-  SoftLog.cs
   SoloClimax.cs
   StrokeFollow.cs
   SurfaceHands.cs
   TailDrag.cs
   TimelineRec.cs
   TimelineSequence.cs
-  TipDrawn.cs
-  TipSync.cs
   Tits.cs
   TouchPresets.cs
   Undress.cs
@@ -794,6 +795,7 @@
   Watchers.cs
 5 Edges:
   ArmSync
+  BodyView
   CageWindow
   CharacterListWindow
   CharacterStatus
@@ -802,10 +804,22 @@
   Consents
   CrowdList
   DangleWindow
+  DpsCommands
+  DpsConfigWindow
+  DpsDevFluids
+  DpsDevWindow
+  DpsFrame
+  DpsPick
+  DpsPresets
+  DpsProfiles
   DpsReset
   DpsSoundRows
+  DpsSync
+  DpsWindow
   FightWindow
   HiddenNamePlates
+  HolePresets
+  HoleSeeThrough
   HonorificPage
   IpcFields
   JiggleSync
@@ -834,6 +848,7 @@
   RemoteToyWindow
   ServerInfoBar
   ServerLink
+  ShaftTipPick
   SharpFonts
   SoundOptions
   StateIn
@@ -862,9 +877,7 @@
 5 Edges, not yet:
   Commands.cs
   DevWindow.cs
-  DpsDev.cs
   DpsSearch.cs
-  DpsWindows.cs
   HoldHandsWindow.cs
   IntroWindow.cs
   Ipc.cs
@@ -949,6 +962,7 @@ plain data, what is known of a skeleton, a body or a skin (docs/refactor/archite
   RpHandForm
   ShaftAfter.Change
   SkinCloud
+  SkinLibrary.ShaftFit
   TailFit
 plain data, handed from one to another:
   ActorLook
@@ -992,5 +1006,6 @@ plain data, handed from one to another:
   WantedLeash
 plain data, kept by the one class it stands in, which nobody else sees:
   Carrying.CarryOne
+  Shafts.SoftState
   StandIns.StandIn
   ToyRemote.RemoteSession
