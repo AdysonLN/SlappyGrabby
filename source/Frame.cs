@@ -11,7 +11,7 @@ public sealed partial class Plugin {
             if(posing) actorSettings.Enter();
             // (going in: the stand-ins showed up as nameless actors. Coming out: the fluid isn't where it was)
             keptFluid.AskCleanAll();
-            ForgetFills();
+            drips.ForgetFills();
         }
         actorSettings.Update(posing);
         if(posing) GposePairsFind();
@@ -44,16 +44,16 @@ public sealed partial class Plugin {
     private void CleanFluids(nint who, CleanOf of) {
         keptFluid.CleanKept(who);
         cumEyes.ClearCumEyes(who);
-        if(of is CleanOf.All or CleanOf.Self) ClearHoleUse();
+        if(of is CleanOf.All or CleanOf.Self) pullOutRope.ClearHoleUse();
         shots.CleanShots(who);
         if(of != CleanOf.Pair) shots.CleanStrands(who);   // (a pair's goes on settling here: once it's kept it's off with their next set, or its time's up)
         if(who != 0) return;
         // (on nobody: on the floor, or still coming out of somebody)
         puddles.CleanPuddles();
-        CleanFlood();
-        CleanDrips();
-        CleanString();
-        CleanRope();
+        flood.CleanFlood();
+        drips.CleanDrips();
+        strings.CleanString();
+        pullOutRope.CleanRope();
     }
 
     private FrameLists MakeFrameLists() {
@@ -161,13 +161,13 @@ public sealed partial class Plugin {
                 new("holes", openHoles.Apply),
                 new("clits", openHoles.ApplyClits),
                 new("trace: mouth", () => headWatch.Trace("mouth")),
-                new("drip test", ApplyDripTest),
+                new("drip test", drips.ApplyDripTest),
                 new("fluids", ApplyFluidTest),
                 new("climax: shots", ApplyClimax),
-                new("flood", ApplyFlood),
-                new("string drip", ApplyStringDrip),
+                new("flood", flood.ApplyFlood),
+                new("string drip", strings.ApplyStringDrip),
                 new("drool", ApplyDrool),
-                new("pull out", ApplyPullOut),
+                new("pull out", pullOutRope.ApplyPullOut),
                 new("drip pools", puddles.TidyDripPools),
                 new("kept cum: bodies", keptFluid.ApplyKeptCum),
                 new("cum eyes", cumEyes.ApplyCumEyes),

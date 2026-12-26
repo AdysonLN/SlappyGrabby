@@ -150,6 +150,10 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly CumAim cumAim;
     private readonly CumEyes cumEyes;
     private readonly Shots shots;
+    private readonly Strings strings;
+    private readonly Drips drips;
+    private readonly Flood flood;
+    private readonly PullOutRope pullOutRope;
     internal readonly KeptFluid keptFluid;
     internal readonly Puddles puddles;
     private readonly Sweeps sweeps;
@@ -220,7 +224,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         var keptDrawing = new KeptDrawing(keptOwners, skinNow, new() { StandInFor = StandInFor, SkinSpotNow = shotHits.SkinSpotNow, ShotLook = () => CumShotLook, ShotUntil = () => shots!.Until });
         keptFluid = new KeptFluid(mainConfig, keptOwners, keptDrawing, fluidLooks, new() { Settings = () => config, ShooterOf = ShotHits.ShooterOf, CleanFluids = CleanFluids, UpdateSweeping = now => sweeps!.UpdateSweeping(now),
             Landed = KeptSyncLocal, KeptSyncCleared = KeptSyncCleared, KeptSyncWiped = KeptSyncWiped, KeptSyncFrame = KeptSyncFrame });
-        sweeps = new Sweeps(remotes, scene, (at, reach) => keptFluid.SweepFloor(at, reach) | SweepFlood(at, reach));
+        sweeps = new Sweeps(remotes, scene, (at, reach) => keptFluid.SweepFloor(at, reach) | flood!.SweepFlood(at, reach));
         puddles = new Puddles(mainConfig, remotes, keptFluid, fluidLooks, sweeps.SweptHere);
         tally = new Tally(mainConfig);
         plaps = new Plaps(whose, soundPlayer);
@@ -304,6 +308,10 @@ public sealed partial class Plugin : IDalamudPlugin {
             new(looks.LooseZone, looks.LooseMay, looks.LooseReady, looks.LooseDoubt, looks.LooseFilesGone, looks.LooseGiven, propPack.Has, (owner, slot) => standIns.Of(owner, slot) != 0, drinkColour.Arrived, looks.LooseBack, () => rpTestN > 0, LooseLooks.LooseWrong,
                 RpBakeLoaded, model => rpBakedModels.Remove(model), RpBakeFails));
         propModels = new PropModels(mainConfig, ownObjects, looseModels, looks, standIns);
+        strings = new Strings(mainConfig, whose, holeSpots, measuredTips, fluidLooks, puddles, PenisTipWorld, TipSettingsOf, StandInFor);
+        drips = new Drips(mainConfig, whose, holeSpots, scene, names, fluidLooks, puddles, strings, propModels, StandInChecked, IsActor, RemoteFor);
+        flood = new Flood(mainConfig, whose, holeSpots, openHoles, bellies, fluidLooks, keptFluid, drips, StandInFor);
+        pullOutRope = new PullOutRope(mainConfig, whose, holeSpots, scene, shots, flood, drips, strings, PenisTipWorld, () => CumShotLook, StandInFor);
         tipsiness = new Tipsiness(mainConfig, remotes, new(() => SelfActor()?.Address ?? 0, TipsyPlace), new(who => standing!.SwayOf(who), who => passedOut!.Lids(who)), () => RpClock);
         propsFrame = MakePropsFrame();
         HearProps();

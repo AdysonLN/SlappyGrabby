@@ -76,39 +76,39 @@ public sealed partial class Plugin {
             ImGui.AlignTextToFramePadding();
             ImGui.TextUnformatted("Drip");
             ImGui.SameLine(110);
-            if(ImGui.Button("Pussy##driptest")) p.DripTestStart(0);
+            if(ImGui.Button("Pussy##driptest")) p.drips.DripTestStart(0);
             ImGui.SameLine();
-            if(ImGui.Button("Anus##driptest")) p.DripTestStart(1);
+            if(ImGui.Button("Anus##driptest")) p.drips.DripTestStart(1);
             ImGui.SameLine();
-            var dripLoop = p.DripLoop;
-            if(UiToggle("Keep dripping##driptest", ref dripLoop)) p.LoopDrips(dripLoop);
-            if(p.DripTestBusy) { ImGui.SameLine(); if(ImGui.Button("Stop##driptest")) p.DripTestStop(); }
+            var dripLoop = p.drips.DripLoop;
+            if(UiToggle("Keep dripping##driptest", ref dripLoop)) p.drips.LoopDrips(dripLoop);
+            if(p.drips.DripTestBusy) { ImGui.SameLine(); if(ImGui.Button("Stop##driptest")) p.drips.DripTestStop(); }
             // (a flood: pushed out of a hole)
             ImGui.BeginDisabled(p.ClimaxOn);
             ImGui.AlignTextToFramePadding();
             ImGui.TextUnformatted("Flood");
             ImGui.SameLine(110);
-            if(ImGui.Button("Pussy##flood") && !p.FloodStart(0)) Say("[Slappy & Grabby] set up the pussy's hole first (Configure Holes)");
+            if(ImGui.Button("Pussy##flood") && !p.flood.FloodStart(0)) Say("[Slappy & Grabby] set up the pussy's hole first (Configure Holes)");
             ImGui.SameLine();
-            if(ImGui.Button("Anus##flood") && !p.FloodStart(1)) Say("[Slappy & Grabby] set up the anus's hole first (Configure Holes)");
+            if(ImGui.Button("Anus##flood") && !p.flood.FloodStart(1)) Say("[Slappy & Grabby] set up the anus's hole first (Configure Holes)");
             ImGui.AlignTextToFramePadding();
             ImGui.TextUnformatted("Extreme flood");
             ImGui.SameLine(110);
-            if(ImGui.Button("Pussy##floodx") && !p.FloodStart(0, true)) Say("[Slappy & Grabby] set up the pussy's hole first (Configure Holes)");
+            if(ImGui.Button("Pussy##floodx") && !p.flood.FloodStart(0, true)) Say("[Slappy & Grabby] set up the pussy's hole first (Configure Holes)");
             ImGui.SameLine();
-            if(ImGui.Button("Anus##floodx") && !p.FloodStart(1, true)) Say("[Slappy & Grabby] set up the anus's hole first (Configure Holes)");
+            if(ImGui.Button("Anus##floodx") && !p.flood.FloodStart(1, true)) Say("[Slappy & Grabby] set up the anus's hole first (Configure Holes)");
             ImGui.EndDisabled();
             // (the stringy drip)
             ImGui.AlignTextToFramePadding();
             ImGui.TextUnformatted("Stringy drip");
             ImGui.SameLine(110);
-            if(ImGui.Button("Pussy##stringdrip")) p.StringDripStart(0);
+            if(ImGui.Button("Pussy##stringdrip")) p.strings.StringDripStart(0);
             ImGui.SameLine();
-            if(ImGui.Button("Anus##stringdrip")) p.StringDripStart(1);
+            if(ImGui.Button("Anus##stringdrip")) p.strings.StringDripStart(1);
             ImGui.SameLine();
-            var stringLoop = p.StringLoop;
-            if(UiToggle("Keep going##stringdrip", ref stringLoop)) p.LoopStrings(stringLoop);
-            if(p.StringDripOn) { ImGui.SameLine(); if(ImGui.Button("Stop##stringdrip")) p.StringDripStop(); }
+            var stringLoop = p.strings.StringLoop;
+            if(UiToggle("Keep going##stringdrip", ref stringLoop)) p.strings.LoopStrings(stringLoop);
+            if(p.strings.StringDripOn) { ImGui.SameLine(); if(ImGui.Button("Stop##stringdrip")) p.strings.StringDripStop(); }
             // (the new fluids: squirting out of the pussy, milk out of both nipples)
             ImGui.AlignTextToFramePadding();
             ImGui.TextUnformatted("Squirt");

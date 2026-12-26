@@ -13,7 +13,7 @@ internal static class FloodCases {
         bool Filled(nint who) => (bool)h.Call("HeartFilled", who)!;
         var actor = (nint)42;
         var theirs = new[] { true, false };
-        ((IDictionary<nint, bool[]>)h.Get("gposeFilled")!)[actor] = theirs;
+        ((IDictionary<nint, bool[]>)h.Get("drips.gposeFilled")!)[actor] = theirs;
         Check("Push out while controlling a filled actor, empty yourself", Filled(actor) && !Filled(0));
         theirs[0] = false;
         ((bool[])h.Get("holeFilled")!)[1] = true;
@@ -22,9 +22,9 @@ internal static class FloodCases {
         try { Check("GPose without a target: no Push out", !Filled(0)); }
         finally { Headless.Answer("IClientState.IsGPosing", _ => false); }
 
-        var of = Headless.PluginType.GetNestedType("FloodPoint", Headless.Any)!;
+        var of = Headless.Kind("Flood+FloodPoint")!;
         var stream = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(of))!;
-        for(var i = 1; i <= 100; i++) h.Call("FloodOut", stream, Headless.New("FloodPoint", ("Width", (float)i)));
+        for(var i = 1; i <= 100; i++) h.Call("flood.FloodOut", stream, Headless.New("Flood+FloodPoint", ("Width", (float)i)));
         var left = stream.Cast<object>().Select(p => (float)Headless.Field(of, "Width")!.GetValue(p)!).ToArray();
         Check("a flood falling a long way: the newest 40 points are left, in their order", left.SequenceEqual(Enumerable.Range(61, 40).Select(i => (float)i)), string.Join(" ", left));
     }

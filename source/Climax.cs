@@ -20,7 +20,7 @@ public sealed partial class Plugin {
     /// <summary>Cum shown at all (DPS > Cum, on unless turned off) - yours, the settings' own.</summary>
     private bool CumOn => mainConfig.CumOn;
     private string CumShotLook => LookKey(config.CumSplats ? CumSplatType : CumShotType, "silver", config.CumColor);
-    internal static bool CumType(string type) => type == DripType || type == CumShotType || type == CumSplatType || type == Shots.CumStrandType || type == SquirtType || type == MilkType || type == DroolType;
+    internal static bool CumType(string type) => type == Drips.DripType || type == CumShotType || type == CumSplatType || type == Shots.CumStrandType || type == SquirtType || type == MilkType || type == DroolType;
     internal static bool CumBigType(string type) => type == CumShotType || type == CumSplatType || type == SquirtType || type == MilkType || type == DroolType;   // (on the cum skeleton: all its bones)
 
     private double climaxAt = -100;
@@ -136,7 +136,7 @@ public sealed partial class Plugin {
     private readonly System.Collections.Concurrent.ConcurrentQueue<(RemotePlayer Remote, bool Inside)> remoteClimaxes = new();
 
     private void ClimaxSyncState(StringBuilder text) {
-        text.Append(FloodSyncState()).Append(HoleDripState());
+        text.Append(flood.FloodSyncState()).Append(drips.HoleDripState());
         FluidSyncState(text);
         text.Append(GrabTitsState()).Append(MilkKeyState());
         if(climaxSyncCount != 0) text.Append(",\"cx\":").Append(climaxSyncCount);
@@ -146,8 +146,8 @@ public sealed partial class Plugin {
     }
 
     private void ReceiveClimaxSync(RemotePlayer remote, System.Text.Json.JsonElement d) {
-        ReceiveFloodSync(remote, d);
-        ReceiveHoleDrip(remote, d);
+        flood.ReceiveFloodSync(remote, d);
+        drips.ReceiveHoleDrip(remote, d);
         ReceiveFluidSync(remote, d);
         ReceiveGrabTits(remote, d);
         ReceiveMilkKey(remote, d);
@@ -181,7 +181,7 @@ public sealed partial class Plugin {
         DrawBodyView();
         if(!config.Enabled || SelfLalafell || SelfActor() is not { } self) {
             // (not played for you: let go of - not piling up, and all played at once later)
-            climaxAsked.Clear(); remoteClimaxes.Clear(); ForgetQueuedFloods(); otherClimaxAsked.Clear();
+            climaxAsked.Clear(); remoteClimaxes.Clear(); flood.ForgetQueuedFloods(); otherClimaxAsked.Clear();
             heartCan = heartPressed = 0;
             return;
         }
@@ -203,12 +203,12 @@ public sealed partial class Plugin {
         // (yours kept read - looked at twice a second, read again only when what's worn changes: a penis put on or taken
         // off shows at once, not at the next DPS)
         if(config.DpsOn || stroking || ClimaxOn) RequestSkin(self.Address);
-        if(TipDripping) dpsBender.LearnTip(self.Address);   // (the drip off the tip: where its skin ends)
-        if(RemoteDrippingTip is var who and not 0) dpsBender.LearnTip(who);
+        if(strings.TipDripping) dpsBender.LearnTip(self.Address);   // (the drip off the tip: where its skin ends)
+        if(strings.RemoteDrippingTip is var who and not 0) dpsBender.LearnTip(who);
         // (in a DPS: yours and theirs read - and read again as gear changes - which penis each wears)
         foreach(var a in dpsSpeeds.Group()) RequestSkin(a);
         // (in a DPS - giving or taking: the heart plays the climax sequence for everyone in it - and theirs, a pair pressing it)
-        UpdateRemoteFloods();   // (a pair's push-out: shown here too)
+        flood.UpdateRemoteFloods();   // (a pair's push-out: shown here too)
         while(remoteClimaxes.TryDequeue(out var came))
             if(came.Remote.Owner != 0 && ObjectAlive(came.Remote.Owner)) { if(!came.Inside) cumAim.CumAimFor(came.Remote); OtherClimaxStart(came.Remote.Owner, came.Inside); }
         TakeHeartsPressed();
@@ -217,7 +217,7 @@ public sealed partial class Plugin {
         if(heartPressed != 0) HeartPressesRun(self.Address, inDps);   // (pressed over IPC - IpcLive.cs)
         var going = HeartGoing(inDps);
         // (GPose with any fluid about: the heart out - its Clean up there for all of it)
-        var gposeFluid = GposeFluid || GposeActorFilled(HeartGposeActor());   // (or the actor targeted there's full)
+        var gposeFluid = GposeFluid || drips.GposeActorFilled(HeartGposeActor());   // (or the actor targeted there's full)
         // (an actor of yours controlled - Actor Controls: the heart out, its own)
         var controlling = ActorControlOn;
         heartCan = Environment.TickCount64 - heartAskedAt < HeartAskedFor ? HeartCan(self.Address, inDps, idle: !going && !controlling) : 0;
@@ -266,8 +266,8 @@ public sealed partial class Plugin {
         climaxStartCount++;
         climaxStartInside = inside;
         if(SelfActor() is { } aimer && !inside) cumAim.CumAimStarted(aimer.Address, climaxStartCount);
-        if(SelfActor() is { } self) { PenisCame(self.Address); if(inside) { openHoles.CameIn(self.Address); MarkGposeFilled(self.Address); } }
-        if(!inside && !caged) TipDripAfter(clock.Elapsed.TotalSeconds + ClimaxLength);   // (after: the tip drips stringy, 30 to 60 seconds)
+        if(SelfActor() is { } self) { PenisCame(self.Address); if(inside) { openHoles.CameIn(self.Address); drips.MarkGposeFilled(self.Address); } }
+        if(!inside && !caged) strings.TipDripAfter(clock.Elapsed.TotalSeconds + ClimaxLength);   // (after: the tip drips stringy, 30 to 60 seconds)
         climaxAt = clock.Elapsed.TotalSeconds;
         climaxPulseNext = 0;
         shots.ClimaxStarted(climaxAt, mine: true);
@@ -298,13 +298,13 @@ public sealed partial class Plugin {
             foreach(var (from, on, which, _) in scene.Dps) {
                 if(from != actor || on != me.Address || which is not (0 or 1 or 2)) continue;
                 filledMe = true;
-                if(which is 0 or 1) { holeFilled[which] = true; FillDripStart(me.Address, which); if(which == 1) bellies.BellyFillAdd(config); }   // (and it drips out a while)
+                if(which is 0 or 1) { holeFilled[which] = true; drips.FillDripStart(me.Address, which); if(which == 1) bellies.BellyFillAdd(config); }   // (and it drips out a while)
             }
             if(filledMe) Count(ref config.StatFilled);   // (a pair came in you - your stats)
         }
-        if(inside) MarkGposeFilled(actor);   // (GPose: the actor it's in - full, to push out)
+        if(inside) drips.MarkGposeFilled(actor);   // (GPose: the actor it's in - full, to push out)
         if(inside) openHoles.CameIn(actor);   // (whoever's it's in: it stays open a while after - HoleOpen.cs)
-        else if(cages.CageSquirtMode(actor) == 0) RemoteTipDripAfter(actor, clock.Elapsed.TotalSeconds + ClimaxLength);   // (not inside: their tip drips after, as yours does)
+        else if(cages.CageSquirtMode(actor) == 0) strings.RemoteTipDripAfter(actor, clock.Elapsed.TotalSeconds + ClimaxLength);   // (not inside: their tip drips after, as yours does)
         PenisCame(actor);   // (and theirs goes soft after - PenisSoft.cs)
         RequestSkin(actor);
         foreach(var target in shots.ShotTargets()) if(target != 0) RequestSkin(target);

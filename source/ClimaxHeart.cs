@@ -373,7 +373,7 @@ public sealed partial class Plugin {
     private bool HeartDirty(nint me) => Client.IsGPosing ? GposeFluid : keptFluid.Count > 0 && CumOnMe(me);
 
     /// <summary>Push out goes by the actor you control outside GPose too.</summary>
-    private bool HeartFilled(nint actor) => actor != 0 ? GposeActorFilled(actor) : !Client.IsGPosing && (holeFilled[0] || holeFilled[1]);
+    private bool HeartFilled(nint actor) => actor != 0 ? drips.GposeActorFilled(actor) : !Client.IsGPosing && (holeFilled[0] || holeFilled[1]);
 
     /// <summary>Something for Cum to come out of - no penis, a pussy: the same button, it squirts.</summary>
     private (bool Penis, bool Pussy) HeartCums(nint actor, bool mine) {
@@ -446,7 +446,7 @@ public sealed partial class Plugin {
                 if(HeartGposeActor() is var pushed and not 0) { GposeActorPushOut(pushed); break; }
                 // (pushed out: the filled one - the anus first, if both)
                 var hole = holeFilled[1] ? 1 : 0;
-                if(FloodStart(hole)) { holeFilled[hole] = false; FillDripStop(SelfActor()?.Address ?? 0, hole); }
+                if(flood.FloodStart(hole)) { holeFilled[hole] = false; drips.FillDripStop(SelfActor()?.Address ?? 0, hole); }
                 break;
         }
     }

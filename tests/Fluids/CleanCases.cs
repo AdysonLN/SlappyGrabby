@@ -86,7 +86,7 @@ internal static unsafe class CleanCases {
             ((IDictionary)h.Get("cumEyes.eyeCovers")!)[who] = Headless.New("CumEyes+EyeCover");
         }
         Keep("f0,0", 0);
-        var used = (Array)h.Get("holeUsed")!;
+        var used = (Array)h.Get("pullOutRope.holeUsed")!;
         for(var i = 0; i < 2; i++) used.SetValue(Convert.ChangeType(5 + i, used.GetType().GetElementType()!), i);
         var pieces = (Array)h.Get("shots.shotPieces")!;
         var on = new (nint On, int Stage)[] { (me, 4), (pal, 5), (actor, 4), (me, 6), (0, 1), (0, 3) };
@@ -102,8 +102,8 @@ internal static unsafe class CleanCases {
         }
         h.Put("shots.shotsDue", new object[] { new object[] { 1.0, 1f, 1f, 1f, 1f, (nint)0, Vector3.One } });
         h.Put("puddles.dripPools", 0, Headless.New("DripPool", ("Blob", Headless.New("KeptBlob"))));
-        h.Put("floodPools", Headless.New("FloodPool"));
-        (h["floodHole"], h["dripStarts"], h["stringSpot"], h["stringAsk"], h["pullHole"]) = (1, 2, 1, -1, 1);
+        h.Put("flood.floodPools", Headless.New("Flood+FloodPool"));
+        (h["flood.floodHole"], h["drips.dripStarts"], h["strings.stringSpot"], h["strings.stringAsk"], h["pullOutRope.pullHole"]) = (1, 2, 1, -1, 1);
     }
 
     private static void Keep(string key, uint owner) {
@@ -123,8 +123,8 @@ internal static unsafe class CleanCases {
         var eyes = new[] { me, pal, actor }.Where(w => ((IDictionary)h.Get("cumEyes.eyeCovers")!)[w] is { } c && Of<double>(c, "Until") != 0).Select(Name);
         var pieces = ((Array)h.Get("shots.shotPieces")!).Cast<object>().Take(6).Select(p => $"{Name(Of<nint>(p, "OnActor"))}{Of<int>(p, "Stage")}/{Of<int>(p, "OnVertex")}");
         var strands = ((Array)h.Get("shots.cumStrands")!).Cast<object>().Take(4).Where(s => Of<bool>(s, "On")).Select(s => Name(Of<nint>(End(s), "Actor")));
-        return $"{string.Join(",", groups.Select(Name))}{ordered} | {string.Join(",", eyes)} | {string.Join(",", ((Array)h.Get("holeUsed")!).Cast<object>())} | {string.Join(",", pieces)} | {string.Join(",", strands)}"
-            + $" | {Many("shots.shotsDue")} {Many("puddles.dripPools")} {Many("floodPools")} {Going("flood", (int)h.Get("floodHole")! >= 0)} {Going("drips", (int)h.Get("dripStarts")! > 0)}"
-            + $" {Going("string", (int)h.Get("stringAsk")! == -1)} {Going("rope", (int)h.Get("pullHole")! >= 0)}";
+        return $"{string.Join(",", groups.Select(Name))}{ordered} | {string.Join(",", eyes)} | {string.Join(",", ((Array)h.Get("pullOutRope.holeUsed")!).Cast<object>())} | {string.Join(",", pieces)} | {string.Join(",", strands)}"
+            + $" | {Many("shots.shotsDue")} {Many("puddles.dripPools")} {Many("flood.floodPools")} {Going("flood", (int)h.Get("flood.floodHole")! >= 0)} {Going("drips", (int)h.Get("drips.dripStarts")! > 0)}"
+            + $" {Going("string", (int)h.Get("strings.stringAsk")! == -1)} {Going("rope", (int)h.Get("pullOutRope.pullHole")! >= 0)}";
     }
 }

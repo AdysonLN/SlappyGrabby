@@ -1,6 +1,6 @@
 using System;
-using System.Collections.Generic;
 using System.Numerics;
+using static GrabbySlappy.StringPhysics;
 
 namespace GrabbySlappy;
 
@@ -8,7 +8,8 @@ namespace GrabbySlappy;
 // from the opening to the tip of what was in it: sagging, thinning in the middle as it's drawn out, until it snaps a
 // little way off - each half hanging from its end a moment and drawn back; what's at the opening drips on as a stringy
 // drip. A mess round the opening and round the tip as it comes out. Your own holes - the drips sent: pairs see them too.
-public sealed partial class Plugin {
+internal sealed class PullOutRope(Settings mainConfig, ActorSettings whose, HoleSpots holeSpots, Scene scene, Shots shots,
+    Flood flood, Drips drips, Strings strings, Strings.TipWorld penisTipWorld, Func<string> shotLook, KeptDrawing.Needs.StandIn standInFor) {
     private const int PullPoints = 9;
 
     private readonly double[] holeUsed = new double[2];     // (how long each of your holes has been used - pussy, anus)
@@ -29,27 +30,27 @@ public sealed partial class Plugin {
     private readonly Random pullRandom = new();
 
     /// <summary>Your holes as full as they've been used (a clean, or a new zone: empty again).</summary>
-    private void ClearHoleUse() { holeUsed[0] = holeUsed[1] = 0; }
+    internal void ClearHoleUse() { holeUsed[0] = holeUsed[1] = 0; }
 
-    private void CleanRope() => pullHole = -1;
+    internal void CleanRope() => pullHole = -1;
 
     private bool HoleFull(int hole) => CumDripAfter > 0 && holeUsed[hole] >= CumDripAfter;
 
     /// <summary>(The bone update) your holes' use counted; full ones dripping; one pulled out of - the rope.</summary>
-    private unsafe void ApplyPullOut() {
+    internal unsafe void ApplyPullOut() {
         var now = clock.Elapsed.TotalSeconds;
         var dt = (float)Math.Clamp(pullLastAt > 0 ? now - pullLastAt : 0, 0, 0.05);
         pullLastAt = now;
-        PlayRemoteHoleDrips();
-        StepFillDrips(now, FloodOn, pullHole);   // (a hole just filled - yours, or one here with no plugin of its own: dripping)
-        if(!config.Enabled || SelfLalafell || SelfActor() is not { } self) { pullHole = -1; return; }
+        drips.PlayRemoteHoleDrips();
+        drips.StepFillDrips(now, flood.FloodOn, pullHole);   // (a hole just filled - yours, or one here with no plugin of its own: dripping)
+        if(!whose.Yours().Enabled || SelfLalafell || SelfActor() is not { } self) { pullHole = -1; return; }
         var me = self.Address;
         // which of your holes something's in now - and whose: paired in a DPS, and its tip past the opening (paired isn't
         // in - it's pulled out while the pair carries on)
         var inNow = new nint[2];
         foreach(var (from, on, which, hole) in scene.Dps) {
-            if(on != me || from == me || !ObjectAlive(from) || which is not (0 or 1) || DpsHand(which)) continue;   // (the list's the last frame's: gone since)
-            if(!DpsHoleWorld(me, which, hole, out var opening, out var way) || !PenisTipWorld(from, true, out var tip, out _, bare: true)) continue;
+            if(on != me || from == me || !Presence.Has(from) || which is not (0 or 1) || DpsHand(which)) continue;   // (the list's the last frame's: gone since)
+            if(!holeSpots.World(me, which, hole, out var opening, out var way) || !penisTipWorld(from, true, out var tip, out _, bare: true)) continue;
             var depth = Vector3.Dot(tip - opening, SafeNormal(way, Vector3.UnitY));
             var off = Vector3.Distance(tip, opening);
             if(depth > -0.01f && off < 0.3f) inNow[which] = from;
@@ -65,56 +66,27 @@ public sealed partial class Plugin {
                 // (back in before the rope snapped: it was a stroke coming out - gone again)
                 if(pullHole == h && !pullBroken) pullHole = -1;
                 // (full: the rope's stand-in made ahead of time, nothing on it - so it shows the moment it's pulled out)
-                if(CumOn && HoleFull(h) && pullHole < 0) WarmPullRope(me, h);
+                if(mainConfig.CumOn && HoleFull(h) && pullHole < 0) WarmPullRope(me, h);
             } else if(holeWasIn[h]) {
                 // out: full - the rope at once (from where the tip leaves the opening)
                 holeWasIn[h] = false;
                 Log.Trace("pullout", $"hole {h}: out (used {holeUsed[h]:0.0} s - {(HoleFull(h) ? "full: the rope" : "not full yet")})");
-                if(CumOn && HoleFull(h) && pullHole < 0) StartPullRope(me, h, holeGiver[h], now);
+                if(mainConfig.CumOn && HoleFull(h) && pullHole < 0) StartPullRope(me, h, holeGiver[h], now);
             }
             // (full: dripping - in use, and a while after)
-            if(HoleFull(h) && now - holeLastIn[h] < 20 && now >= holeNextDrip[h] && !DripTestBusy && !StringDripOn && pullHole != h) {
-                DripTestStart(h);
-                HoleDripSent(h, false);
+            if(HoleFull(h) && now - holeLastIn[h] < 20 && now >= holeNextDrip[h] && !drips.DripTestBusy && !strings.StringDripOn && pullHole != h) {
+                drips.DripTestStart(h);
+                drips.HoleDripSent(h, false);
                 holeNextDrip[h] = now + 4 + pullRandom.NextDouble() * 4;
             }
         }
-        if(!CumOn) pullHole = -1;   // (turned off meanwhile: no rope - pairs are still told of the dripping, above)
+        if(!mainConfig.CumOn) pullHole = -1;   // (turned off meanwhile: no rope - pairs are still told of the dripping, above)
         if(pullHole >= 0) StepPullRope(me, now, dt);
     }
 
-    // (your hole dripping - sent: pairs show it on you, puddle and all)
-    private int holeDripCount, holeDripHole;
-    private bool holeDripStringy;
-    private readonly System.Collections.Concurrent.ConcurrentQueue<(nint Who, int Hole, bool Stringy)> remoteHoleDrips = new();
-
-    private void HoleDripSent(int hole, bool stringy) { holeDripCount++; holeDripHole = hole; holeDripStringy = stringy; }
-
-    private string HoleDripState() => holeDripCount == 0 || SelfLalafell ? string.Empty :
-        $",\"hd\":[{holeDripCount},{holeDripHole},{(holeDripStringy ? 1 : 0)}]";
-
-    private void ReceiveHoleDrip(RemotePlayer remote, System.Text.Json.JsonElement d) {
-        if(d.TryGetProperty("hd", out var hd) && hd.ValueKind == System.Text.Json.JsonValueKind.Array && hd.GetArrayLength() == 3 &&
-           hd[0].NumInt32(out var count) && hd[1].NumInt32(out var hole) && hd[2].NumInt32(out var stringy)) {
-            if(remote.HoleDrips >= 0 && count > remote.HoleDrips && remote.Owner != 0) {
-                while(remoteHoleDrips.Count >= 32) remoteHoleDrips.TryDequeue(out _);   // (nobody taking them: the oldest go)
-                remoteHoleDrips.Enqueue((remote.Owner, Math.Clamp(hole, 0, 1), stringy != 0));
-            }
-            remote.HoleDrips = count;
-        } else if(remote.HoleDrips < 0) remote.HoleDrips = 0;
-    }
-
-    /// <summary>(The bone update) a pair's hole dripping: shown on them here.</summary>
-    private void PlayRemoteHoleDrips() {
-        while(remoteHoleDrips.TryDequeue(out var d)) {
-            if(!config.Enabled || !ObjectAlive(d.Who) || DrawnLalafell(d.Who) || DpsHoleFor(d.Who, d.Hole) is not { Set: true }) continue;
-            if(d.Stringy) StringDripFor(d.Who, d.Hole); else DripStartFor(d.Who, d.Hole);
-        }
-    }
-
     private void StartPullRope(nint me, int hole, nint giver, double now) {
-        if(MyHole(hole) is not { Set: true } h || !DpsHoleWorld(me, hole, h, out var opening, out var way)) return;
-        if(!ObjectAlive(giver) || !PenisTipWorld(giver, true, out var tip, out _, bare: true)) tip = opening;
+        if(HoleIn(whose.Yours(), hole) is not { Set: true } h || !holeSpots.World(me, hole, h, out var opening, out var way)) return;
+        if(!Presence.Has(giver) || !penisTipWorld(giver, true, out var tip, out _, bare: true)) tip = opening;
         var outward = SafeNormal(-way, -Vector3.UnitY);
         var mouth = opening + outward * 0.003f;
         pullHole = hole;
@@ -133,7 +105,7 @@ public sealed partial class Plugin {
 
     /// <summary>The mess round the opening - once it's really out (not a stroke coming out and going back in).</summary>
     private void PullMess(nint me, Vector3 mouth, Vector3 outward, double now) {
-        var thick = Math.Clamp(config.CumThickness, 0.4f, 2.5f);
+        var thick = Math.Clamp(whose.Yours().CumThickness, 0.4f, 2.5f);
         var ground = Root(me, out var rootAt, out _, out _) ? rootAt.Y : mouth.Y - 1f;
         var floor = CumFloor(mouth, me);
         var side = SafeNormal(Vector3.Cross(outward, Vector3.UnitY), Vector3.UnitX);
@@ -148,11 +120,11 @@ public sealed partial class Plugin {
     }
 
     private unsafe void StepPullRope(nint me, double now, float dt) {
-        if(MyHole(pullHole) is not { Set: true } h || !DpsHoleWorld(me, pullHole, h, out var opening, out var way)) { pullHole = -1; return; }
+        if(HoleIn(whose.Yours(), pullHole) is not { Set: true } h || !holeSpots.World(me, pullHole, h, out var opening, out var way)) { pullHole = -1; return; }
         var outward = SafeNormal(-way, -Vector3.UnitY);
         var mouth = opening + outward * 0.003f;
         var tip = pullRope[^1].At;
-        var tipKnown = ObjectAlive(pullGiver) && PenisTipWorld(pullGiver, true, out tip, out _, bare: true);
+        var tipKnown = Presence.Has(pullGiver) && penisTipWorld(pullGiver, true, out tip, out _, bare: true);
         if(!tipKnown) { tip = pullRope[^1].At; if(!pullBroken) Break(now); }
         // (the mess lands a frame after it's thrown: Customize+ on you known by then, for the skin it meets and the place it keeps there)
         if(!pullMessDone) {
@@ -191,14 +163,14 @@ public sealed partial class Plugin {
         // (each half fading: the opening's quickly - it drips on as a stringy drip - the tip's after hanging a while)
         var holeFade = pullBroken ? 1f - (float)Math.Clamp((now - pullBrokeAt) / 1.4, 0, 1) : 1f;
         var tipFade = pullBroken ? 1f - (float)Math.Clamp((now - pullBrokeAt - 2.5) / 1.5, 0, 1) : 1f;
-        if(pullBroken && holeFade <= 0f && !StringDripOn) { StringDripStart(pullHole); HoleDripSent(pullHole, true); }
+        if(pullBroken && holeFade <= 0f && !strings.StringDripOn) { strings.StringDripStart(pullHole); drips.HoleDripSent(pullHole, true); }
         if(pullBroken && holeFade <= 0f && tipFade <= 0f) { pullHole = -1; return; }
         DrawPullRope(me, mouth, holeFade, tipFade);
     }
 
     /// <summary>The rope's stand-in made and kept ready (nothing showing) while a full hole's in use.</summary>
     private void WarmPullRope(nint me, int hole) {
-        if(MyHole(hole) is not { Set: true } h || !DpsHoleWorld(me, hole, h, out var opening, out _)) return;
+        if(HoleIn(whose.Yours(), hole) is not { Set: true } h || !holeSpots.World(me, hole, h, out var opening, out _)) return;
         for(var i = 0; i < PullPoints; i++) pullRope[i].At = pullRope[i].Was = opening;
         DrawPullRope(me, opening, 0f, 0f);
     }
@@ -213,9 +185,9 @@ public sealed partial class Plugin {
     /// <summary>The rope on its stand-in: two of the cum model's tubes end to end (after it snaps: one each half) - thick
     /// at the ends, thin where it's drawn out; the rest folded away.</summary>
     private void DrawPullRope(nint me, Vector3 mouth, float holeFade, float tipFade) {
-        if(!StandInFor(me, FluidSlots.PullRope, CumShotLook, mouth, 3f, CumSolid, out var stand)) return;
+        if(!standInFor(me, FluidSlots.PullRope, shotLook(), mouth, 3f, CumSolid, out var stand, nameof(DrawPullRope))) return;
         CameraPosition(out var camera);
-        var thick = Math.Clamp(config.CumThickness, 0.4f, 2.5f);
+        var thick = Math.Clamp(whose.Yours().CumThickness, 0.4f, 2.5f);
         var drawn = MathF.Max(pullSeg * (PullPoints - 1), 0.001f);
         var thin = Math.Clamp(MathF.Sqrt(0.025f / (drawn + 0.025f)), 0.22f, 1f);
         float Width(int i) {

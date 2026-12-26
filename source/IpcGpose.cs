@@ -36,7 +36,7 @@ public sealed partial class Plugin {
         ipcGates.Add<int, string>("Gpose.Actor.State", IpcActorState, string.Empty);
         ipcGates.Add<int, float, bool>("Gpose.Actor.SetCrouch", IpcActorCrouch, false);
         ipcGates.Add<int, bool>("Gpose.Actor.Climax", IpcActorClimax, false);
-        ipcGates.Add<int, bool>("Gpose.Actor.PushOut", index => IpcActorToChange(index) is var actor and not 0 && GposeActorFilled(actor) && GposeActorPushOut(actor), false);
+        ipcGates.Add<int, bool>("Gpose.Actor.PushOut", index => IpcActorToChange(index) is var actor and not 0 && drips.GposeActorFilled(actor) && GposeActorPushOut(actor), false);
         ipcGates.Add<int, bool>("Gpose.Actor.CleanUp", index => {
             if(IpcActorToChange(index) is not (var actor and not 0)) return false;
             keptFluid.AskClean(actor);

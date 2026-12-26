@@ -84,13 +84,13 @@ Bones | throats | propFaces.Throats
 Bones | holes | openHoles.Apply
 Bones | clits | openHoles.ApplyClits
 Bones | trace: mouth | () => headWatch.Trace("mouth")
-Bones | drip test | ApplyDripTest
+Bones | drip test | drips.ApplyDripTest
 Bones | fluids | ApplyFluidTest
 Bones | climax: shots | ApplyClimax
-Bones | flood | ApplyFlood
-Bones | string drip | ApplyStringDrip
+Bones | flood | flood.ApplyFlood
+Bones | string drip | strings.ApplyStringDrip
 Bones | drool | ApplyDrool
-Bones | pull out | ApplyPullOut
+Bones | pull out | pullOutRope.ApplyPullOut
 Bones | drip pools | puddles.TidyDripPools
 Bones | kept cum: bodies | keptFluid.ApplyKeptCum
 Bones | cum eyes | cumEyes.ApplyCumEyes

@@ -291,6 +291,7 @@
   DrinkTables
   DrinkTip
   DripPool
+  Drips
   DroolPicking
   DuoGoal
   DuoPose
@@ -327,6 +328,7 @@
   FaceWrite
   FightData
   FightSparring
+  Flood
   FloorDebug
   FloorWords
   FluidLooks
@@ -487,6 +489,7 @@
   PropSteam
   PropThroats
   Puddles
+  PullOutRope
   PurseHold
   PurseLimb
   PurseSwing
@@ -549,6 +552,8 @@
   StatTitle
   StrandPoint
   StrapWay
+  StringPhysics
+  Strings
   SurfaceLook
   SurfaceSpots
   Sweeps
@@ -602,15 +607,12 @@
   Climax.cs
   ClimaxCapture.cs
   ClimaxHeart.cs
-  CumFlood.cs
   CumKeepSync.cs
-  CumPullOut.cs
   Doings.cs
   Dps.cs
   DpsPresets.cs
   DpsRates.cs
   DpsRestHands.cs
-  DripTest.cs
   Drool.cs
   DroolMesh.cs
   DroolPick.cs
@@ -741,7 +743,6 @@
   SocialSigns.cs
   SoftLog.cs
   SoloClimax.cs
-  StringDrip.cs
   StrokeFollow.cs
   SurfaceHands.cs
   TailDrag.cs
@@ -921,5 +922,6 @@ plain data, handed from one to another:
   ShotPiece
   StrandPoint
   StrapWay
+  StringPhysics.StringBit
 plain data, kept by the one class it stands in, which nobody else sees:
   StandIns.StandIn

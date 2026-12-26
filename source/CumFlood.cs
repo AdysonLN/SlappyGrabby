@@ -10,18 +10,19 @@ namespace GrabbySlappy;
 // right after another, each falling on its own, drawn as one unbroken tube through them (the strands' model - two
 // stand-ins, six tubes end to end). The pool: blobs on the floor (the blobs' model - one stand-in), each growing as
 // the stream lands by it; staying, they're kept with the rest (CumKeep.cs). Sent: your pairs see yours, you see theirs.
-public sealed partial class Plugin {
+internal sealed class Flood(Settings mainConfig, ActorSettings whose, HoleSpots holeSpots, OpenHoles openHoles, Bellies bellies,
+    FluidLooks fluidLooks, KeptFluid keptFluid, Drips drips, KeptDrawing.Needs.StandIn standInFor) {
     private const double FloodOpenFor = 0.6;     // (the hole opening, before it pours)
     private const float FloodEvery = 0.03f;      // (a point let out this often while it pours)
     private const int FloodMost = 40;            // (points falling at once)
 
-    internal sealed class FloodPoint {
+    private sealed class FloodPoint {
         public Vector3 At, Speed;
         public float Width;
         public bool Starts;                      // (the first after a pause: the stream's broken before it)
     }
 
-    internal sealed class FloodPool {
+    private sealed class FloodPool {
         public Vector3 At;
         public float Volume, Turn, Streak = 1f;
         public double Born;
@@ -42,7 +43,7 @@ public sealed partial class Plugin {
     internal bool FloodStart(int hole, bool extreme = false) {
         if(SelfLalafell || SelfActor() is null) return false;
         hole = Math.Clamp(hole, 0, 1);
-        if(MyHole(hole) is not { Set: true }) return false;
+        if(HoleIn(whose.Yours(), hole) is not { Set: true }) return false;
         SetPendingFlood(0, hole, extreme);
         if(hole == 1) bellies.BellyFillEmpty();   // (pushed out: the belly goes down)
         // (sent: your pairs' plugins show it too, out of your hole)
@@ -58,13 +59,13 @@ public sealed partial class Plugin {
 
     private readonly System.Collections.Concurrent.ConcurrentQueue<(nint Actor, int Hole)> gposeFloods = new();   // (actors' push-outs asked for with another's still to begin)
 
-    private void ForgetQueuedFloods() {
+    internal void ForgetQueuedFloods() {
         remoteFloods.Clear();
         gposeFloods.Clear();
     }
 
     /// <summary>An actor's push-out waits behind any already asked for but not yet begun.</summary>
-    private void AskActorFlood(nint actor, int hole) {
+    internal void AskActorFlood(nint actor, int hole) {
         if(floodRestart >= 0 || !gposeFloods.IsEmpty) gposeFloods.Enqueue((actor, hole));
         else SetPendingFlood(actor, hole, false);
     }
@@ -75,10 +76,10 @@ public sealed partial class Plugin {
         floodRestart = hole;
     }
 
-    private string FloodSyncState() => floodSentCount == 0 || SelfLalafell ? string.Empty :
+    internal string FloodSyncState() => floodSentCount == 0 || SelfLalafell ? string.Empty :
         $",\"fd\":[{floodSentCount},{floodSentHole},{(floodSentExtreme ? 1 : 0)}]";
 
-    private void ReceiveFloodSync(RemotePlayer remote, System.Text.Json.JsonElement d) {
+    internal void ReceiveFloodSync(RemotePlayer remote, System.Text.Json.JsonElement d) {
         if(d.TryGetProperty("fd", out var fd) && fd.ValueKind == System.Text.Json.JsonValueKind.Array && fd.GetArrayLength() == 3 &&
            fd[0].NumInt32(out var count) && fd[1].NumInt32(out var hole) && fd[2].NumInt32(out var extreme)) {
             if(remote.FloodStarts >= 0 && count > remote.FloodStarts && remoteFloods.Count < 4) remoteFloods.Enqueue((remote, Math.Clamp(hole, 0, 1), extreme != 0));
@@ -87,16 +88,16 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(UI) A pair's push-out: played here, out of their hole (yours going, or another's: theirs after it's done).</summary>
-    private void UpdateRemoteFloods() {
+    internal void UpdateRemoteFloods() {
         // (...and your actors', asked for together: one after the other)
         while(!FloodOn && floodRestart < 0 && gposeFloods.TryDequeue(out var g)) {
-            if(!ObjectAlive(g.Actor) || !config.Enabled || DpsHoleFor(g.Actor, g.Hole) is not { Set: true }) continue;
+            if(!Presence.Has(g.Actor) || !whose.Yours().Enabled || holeSpots.For(g.Actor, g.Hole) is not { Set: true }) continue;
             SetPendingFlood(g.Actor, g.Hole, false);
         }
         while(!FloodOn && floodRestart < 0 && remoteFloods.TryDequeue(out var f)) {
             var who = f.Remote.Owner;
-            if(who == 0 || !ObjectAlive(who) || DrawnLalafell(who) || !config.Enabled) continue;
-            if(DpsHoleFor(who, f.Hole) is not { Set: true }) continue;
+            if(who == 0 || !Presence.Has(who) || DrawnLalafell(who) || !whose.Yours().Enabled) continue;
+            if(holeSpots.For(who, f.Hole) is not { Set: true }) continue;
             SetPendingFlood(who, f.Hole, f.Extreme);
         }
     }
@@ -123,7 +124,7 @@ public sealed partial class Plugin {
 
     /// <summary>(The bone update, after the climax) the flood a frame on: the hole held open, the stream let out and
     /// falling, the pool growing - all onto its stand-ins.</summary>
-    private unsafe void ApplyFlood() {
+    internal unsafe void ApplyFlood() {
         var now = clock.Elapsed.TotalSeconds;
         var dt = (float)Math.Clamp(floodLastAt > 0 ? now - floodLastAt : 0, 0, 0.05);
         floodLastAt = now;
@@ -142,10 +143,10 @@ public sealed partial class Plugin {
             floodDripped = 0;
         }
         if(floodHole < 0) return;
-        if(!config.Enabled || SelfActor() is not { } self) { EndFlood(); return; }
+        if(!whose.Yours().Enabled || SelfActor() is not { } self) { EndFlood(); return; }
         // (whose: yours - or a pair's, shown here)
         if(floodActor == 0 && SelfLalafell) { EndFlood(); return; }
-        if(floodActor != 0 && !ObjectAlive(floodActor)) { EndFlood(); return; }
+        if(floodActor != 0 && !Presence.Has(floodActor)) { EndFlood(); return; }
         var me = floodActor != 0 ? floodActor : self.Address;
         if(KeptLeftOut(me)) { EndFlood(); return; }   // (your GPose copy too)
         var t = now - floodAt;
@@ -156,7 +157,7 @@ public sealed partial class Plugin {
         if(open > 0.01f) openHoles.Note(me, floodHole, 0.02f * open, 1f, 1.6f);
         // where it comes out
         Vector3 opening = default, way = default;
-        var known = (floodActor != 0 ? DpsHoleFor(me, floodHole) : MyHole(floodHole)) is { Set: true } hole && DpsHoleWorld(me, floodHole, hole, out opening, out way);
+        var known = (floodActor != 0 ? holeSpots.For(me, floodHole) : HoleIn(whose.Yours(), floodHole)) is { Set: true } hole && holeSpots.World(me, floodHole, hole, out opening, out way);
         Vector3 mouth = default, outward = -Vector3.UnitY;
         if(known) {
             outward = SafeNormal(-way, -Vector3.UnitY);
@@ -169,7 +170,7 @@ public sealed partial class Plugin {
         // let out: a point every so often while it pours - slow, out of the hole and falling
         var floodStyle = fluidLooks.StyleOf(me);   // (whose it is: their thickness, amount, colour)
         var thick = Math.Clamp(floodStyle.Thickness, 0.4f, 2.5f) * (0.85f + 0.15f * Math.Clamp(floodStyle.Amount, 0.25f, 3f));
-        if(known && flow > 0.06f && CumOn) {
+        if(known && flow > 0.06f && mainConfig.CumOn) {
             if(now - floodLastPoint >= FloodEvery) {
                 floodLastPoint = now;
                 var jitter = new Vector3((float)floodRandom.NextDouble() - 0.5f, 0, (float)floodRandom.NextDouble() - 0.5f) * 0.12f;
@@ -195,7 +196,7 @@ public sealed partial class Plugin {
         }
         // run dry: the drips after it (the drip test's), then it's done
         var pourDone = t > FloodOpenFor + floodLength;
-        if(pourDone && floodDripped == 0) { if(floodActor == 0) { DripTestStart(floodHole); HoleDripSent(floodHole, false); } floodDripped = now; }   // (the drips after: yours)
+        if(pourDone && floodDripped == 0) { if(floodActor == 0) { drips.DripTestStart(floodHole); drips.HoleDripSent(floodHole, false); } floodDripped = now; }   // (the drips after: yours)
         if(pourDone && floodPoints.Count == 0 && now - floodDripped > 1.5) {
             KeepFloodPools();
             if(floodPools.Count == 0) { floodHole = -1; return; }
@@ -204,7 +205,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>One more out of the hole. Too many falling (a long way down): the oldest goes, at the far end - never the one just let out.</summary>
-    internal static void FloodOut(List<FloodPoint> stream, FloodPoint point) {
+    private static void FloodOut(List<FloodPoint> stream, FloodPoint point) {
         stream.Add(point);
         if(stream.Count > FloodMost) stream.RemoveRange(0, stream.Count - FloodMost);
     }
@@ -231,7 +232,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A pool's size (the blob model's radius times this - so 1 is half a centimetre).</summary>
-    internal static float PoolRadius(FloodPool pool) => Math.Clamp(1.5f + 2.2f * MathF.Sqrt(pool.Volume), 1.5f, 34f);
+    private static float PoolRadius(FloodPool pool) => Math.Clamp(1.5f + 2.2f * MathF.Sqrt(pool.Volume), 1.5f, 34f);
 
     /// <summary>The pools done: kept (staying) as they lie, or let go.</summary>
     private void KeepFloodPools() {
@@ -253,11 +254,11 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The pools within that far of there gone. False: there was none.</summary>
-    private bool SweepFlood(Vector3 at, float reach) =>
+    internal bool SweepFlood(Vector3 at, float reach) =>
         floodPools.RemoveAll(p => new Vector2(p.At.X - at.X, p.At.Z - at.Z).Length() <= reach && MathF.Abs(p.At.Y - at.Y) < 1.5f) > 0;
 
     /// <summary>All of it gone, nothing kept.</summary>
-    private void CleanFlood() {
+    internal void CleanFlood() {
         floodPools.Clear();
         if(FloodOn) EndFlood();
     }
@@ -286,7 +287,7 @@ public sealed partial class Plugin {
         }
         var anchor = known ? mouth : (Root(me, out var meAt, out _, out _) ? meAt : camera);
         for(var slot = 0; slot < FluidSlots.FloodStreams.Length; slot++) {
-            if(!StandInFor(me, FluidSlots.FloodStreams[slot], fluidLooks.LookOf(me), anchor, 4f, CumSolid, out var stand)) continue;
+            if(!standInFor(me, FluidSlots.FloodStreams[slot], fluidLooks.LookOf(me), anchor, 4f, CumSolid, out var stand, nameof(DrawFlood))) continue;
             FoldBlobs(stand, 0, anchor);   // (the one cum model: its blobs not used here)
             for(var tube = 0; tube < StrandTubes; tube++) {
                 var index = slot * StrandTubes + tube;
@@ -307,7 +308,7 @@ public sealed partial class Plugin {
         }
         // the pools
         var poolAt = floodPools.Count > 0 ? floodPools[0].At : anchor;
-        if(!StandInFor(me, FluidSlots.FloodPool, fluidLooks.LookOf(me), poolAt, 4f, CumSolid, out var pools)) return;
+        if(!standInFor(me, FluidSlots.FloodPool, fluidLooks.LookOf(me), poolAt, 4f, CumSolid, out var pools, nameof(DrawFlood))) return;
         FoldTubes(pools, 0, poolAt);   // (its strands not used here)
         for(var k = 0; k < ShotPerStandIn; k++) {
             if(k >= floodPools.Count) { PutShotBone(pools, k, poolAt, Quaternion.Identity, new Vector3(0.0001f)); continue; }

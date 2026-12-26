@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Numerics;
 
 namespace GrabbySlappy;
@@ -9,15 +10,17 @@ namespace GrabbySlappy;
 // Each set goes round: tucked away inside - out at the opening - hangs, longer and thinner - lets go of a drop - the drop
 // falls to the floor (the game's own ground, as the chains find it) - a puddle there that spreads, then sinks away -
 // and back inside, waiting. Nothing sticks to the skin yet: the test is the look - the pieces, the material, the motion.
-public sealed partial class Plugin {
+internal sealed class Drips(Settings mainConfig, ActorSettings whose, HoleSpots holeSpots, Scene scene, Names names,
+    FluidLooks fluidLooks, Puddles puddles, Strings strings, PropModels propModels, Func<nint, nint, bool> standInChecked,
+    Func<nint, bool> isActor, Func<nint, RemotePlayer?> remoteFor) {
     internal const string DripType = "drip";
-    private string DripLook => LookKey(DripType, "silver", config.CumColor);
+    private string DripLook => LookKey(DripType, "silver", whose.Yours().CumColor);
 
     private const float DripCapsuleLength = 0.02f;
 
-    internal enum DripStage { Idle, Out, Hang, Snap, Fall, Puddle, Sink }
+    private enum DripStage { Idle, Out, Hang, Snap, Fall, Puddle, Sink }
 
-    internal sealed class DripSet {
+    private sealed class DripSet {
         public DripStage Stage;
         public double At;              // (when this stage began)
         public double Wait;            // (idle: when to go again)
@@ -58,7 +61,7 @@ public sealed partial class Plugin {
         dripUntil = 0;
     }
 
-    private void CleanDrips() { if(DripTestBusy) DripTestStop(); }
+    internal void CleanDrips() { if(DripTestBusy) DripTestStop(); }
 
     private nint dripActor;   // (whose hole: 0 yours - else a pair's, shown here as they drip)
 
@@ -75,21 +78,21 @@ public sealed partial class Plugin {
     internal bool DripTestBusy => dripLoop || dripStarts > 0 || Array.Exists(dripSets, s => s.Stage != DripStage.Idle);
 
     /// <summary>(The bone update, after the DPS) the drips moved on a frame and put on the stand-in's bones.</summary>
-    private void ApplyDripTest() {
+    internal void ApplyDripTest() {
         var now = clock.Elapsed.TotalSeconds;
         var dt = (float)Math.Clamp(dripLastAt > 0 ? now - dripLastAt : 0, 0, 0.05);
         dripLastAt = now;
         if(dripLoop) dripUntil = now + 10;
         if(now > dripUntil && !DripTestBusy) return;
-        if(!config.Enabled || !CumOn || SelfActor() is not { } self) { DripTestStop(); return; }
+        if(!whose.Yours().Enabled || !mainConfig.CumOn || SelfActor() is not { } self) { DripTestStop(); return; }
         var who = dripActor != 0 ? dripActor : self.Address;
-        if(dripActor != 0 ? !ObjectAlive(who) || DrawnLalafell(who) : SelfLalafell) { DripTestStop(); return; }
-        WantLeashActor(who, FluidSlots.Drip, dripActor != 0 ? LookKey(DripType, "silver", fluidLooks.StyleOf(who).Color) : DripLook);   // (theirs: their colour)
-        if(!StandInFrame.Find(LeashActorOf(who, FluidSlots.Drip), out var stand)) return;
+        if(dripActor != 0 ? !Presence.Has(who) || DrawnLalafell(who) : SelfLalafell) { DripTestStop(); return; }
+        propModels.Want(who, FluidSlots.Drip, dripActor != 0 ? LookKey(DripType, "silver", fluidLooks.StyleOf(who).Color) : DripLook);   // (theirs: their colour)
+        if(!StandInFrame.Find(propModels.Of(who, FluidSlots.Drip), out var stand)) return;
         if(!Root(who, out var rootAt, out var bodyTurn, out var bodyScale)) return;
         var size = Math.Clamp(MathF.Max(bodyScale.Y, 0.3f), 0.3f, 3f);
         // the spot: where it opens, which way is out
-        if((dripActor != 0 ? DpsHoleFor(who, dripSpot) : MyHole(dripSpot)) is not { Set: true } hole || !DpsHoleWorld(who, dripSpot, hole, out var opening, out var way)) return;
+        if((dripActor != 0 ? holeSpots.For(who, dripSpot) : HoleIn(whose.Yours(), dripSpot)) is not { Set: true } hole || !holeSpots.World(who, dripSpot, hole, out var opening, out var way)) return;
         var outward = SafeNormal(-way, -Vector3.UnitY);
         var mouth = opening + outward * 0.004f * size;
         var tucked = opening - outward * 0.01f * size;
@@ -167,7 +170,7 @@ public sealed partial class Plugin {
         }
 
         // onto the stand-in's bones: each set's head (4k), tail (4k+1), drop (4k+2), puddle (4k+3); the rest away inside
-        stand.Show(StandInChecked(who, FluidSlots.Drip));
+        stand.Show(standInChecked(who, FluidSlots.Drip));
         stand.Fade(CumSolid);   // (the slider: 1 solid)
         stand.Place(rootAt, 2f);
         void Put(int bone, Vector3 at, Quaternion turn, float grow) => PutTubeBone(stand, bone, 0f, at, turn, MathF.Max(grow, 0.0001f), 0);
@@ -212,5 +215,99 @@ public sealed partial class Plugin {
         s.PuddleSink = 0;
         s.Stage = DripStage.Puddle;
         s.At = now;
+    }
+
+    // (your hole dripping - sent: pairs show it on you, puddle and all)
+    private int holeDripCount, holeDripHole;
+    private bool holeDripStringy;
+    private readonly ConcurrentQueue<(nint Who, int Hole, bool Stringy)> remoteHoleDrips = new();
+
+    internal void HoleDripSent(int hole, bool stringy) { holeDripCount++; holeDripHole = hole; holeDripStringy = stringy; }
+
+    internal string HoleDripState() => holeDripCount == 0 || SelfLalafell ? string.Empty :
+        $",\"hd\":[{holeDripCount},{holeDripHole},{(holeDripStringy ? 1 : 0)}]";
+
+    internal void ReceiveHoleDrip(RemotePlayer remote, System.Text.Json.JsonElement d) {
+        if(d.TryGetProperty("hd", out var hd) && hd.ValueKind == System.Text.Json.JsonValueKind.Array && hd.GetArrayLength() == 3 &&
+           hd[0].NumInt32(out var count) && hd[1].NumInt32(out var hole) && hd[2].NumInt32(out var stringy)) {
+            if(remote.HoleDrips >= 0 && count > remote.HoleDrips && remote.Owner != 0) {
+                while(remoteHoleDrips.Count >= 32) remoteHoleDrips.TryDequeue(out _);   // (nobody taking them: the oldest go)
+                remoteHoleDrips.Enqueue((remote.Owner, Math.Clamp(hole, 0, 1), stringy != 0));
+            }
+            remote.HoleDrips = count;
+        } else if(remote.HoleDrips < 0) remote.HoleDrips = 0;
+    }
+
+    /// <summary>(The bone update) a pair's hole dripping: shown on them here.</summary>
+    internal void PlayRemoteHoleDrips() {
+        while(remoteHoleDrips.TryDequeue(out var d)) {
+            if(!whose.Yours().Enabled || !Presence.Has(d.Who) || DrawnLalafell(d.Who) || holeSpots.For(d.Who, d.Hole) is not { Set: true }) continue;
+            if(d.Stringy) strings.StringDripFor(d.Who, d.Hole); else DripStartFor(d.Who, d.Hole);
+        }
+    }
+
+    private readonly ConcurrentDictionary<nint, bool[]> gposeFilled = ByAddress.Shared<bool[]>();   // (a GPose actor's pussy / anus: came in)
+
+    internal bool GposeActorFilled(nint actor) => actor != 0 && gposeFilled.TryGetValue(actor, out var f) && (f[0] || f[1]);
+
+    internal int PushOutHole(nint actor) => gposeFilled.TryGetValue(actor, out var f) ? (f[1] ? 1 : 0) : -1;
+
+    internal void ActorPushedOut(nint actor, int hole) {
+        if(gposeFilled.TryGetValue(actor, out var f)) f[hole] = false;
+        FillDripStop(actor, hole);
+    }
+
+    internal void ForgetFills() {
+        gposeFilled.Clear();
+        fillDrips.Clear();
+    }
+
+    /// <summary>Whoever this one's in now - their pussy or anus filled, and dripping from it a while (yours: done where
+    /// you're filled; a pair's: their own plugin drips theirs and sends it - GPose, or no plugin of their own: here).</summary>
+    internal void MarkGposeFilled(nint giver) {
+        if(giver == 0) return;
+        var me = SelfActor()?.Address ?? 0;
+        foreach(var (from, on, which, _) in scene.Dps) {
+            if(from != giver || on == giver || which is not (0 or 1) || (on == me && !Client.IsGPosing)) continue;   // (GPose: whoever's yours as posed too - kept by actor)
+            if(Client.IsGPosing || isActor(on)) gposeFilled.GetOrAdd(on, _ => new bool[2])[which] = true;   // (an actor of yours, out of GPose: kept the same way)
+            else if(remoteFor(on) != null) continue;
+            FillDripStart(on, which);
+            Log.Event("fill", $"{names.Who(on)}: hole {which} filled");
+        }
+    }
+
+    // ---------------------------------------------------------------- filled: it drips out a while after
+
+    private const double FillDripFor = 60;
+    private readonly ConcurrentDictionary<(nint Actor, int Hole), (double Until, double Next)> fillDrips = ByAddress.Shared<(nint Actor, int Hole), (double Until, double Next)>(k => k.Actor);
+    private readonly Random fillRandom = new();
+
+    /// <summary>A hole just filled: it drips - now, and every few seconds for a minute (till it's pushed out).</summary>
+    internal void FillDripStart(nint actor, int hole) {
+        if(actor == 0) return;
+        var now = clock.Elapsed.TotalSeconds;
+        fillDrips[(actor, hole)] = (now + FillDripFor, now + 1.5);
+    }
+
+    internal void FillDripStop(nint actor, int hole) => fillDrips.TryRemove((actor, hole), out _);
+
+    /// <summary>(The bone update) the filled holes dripping - one drip going at a time, so one started a frame.</summary>
+    internal void StepFillDrips(double now, bool flooding, int ropeHole) {
+        if(fillDrips.IsEmpty) return;
+        var me = SelfActor()?.Address ?? 0;
+        foreach(var (key, (until, next)) in fillDrips) {
+            if(now > until || !whose.Yours().Enabled || (key.Actor != me && !Presence.Has(key.Actor))) { fillDrips.TryRemove(key, out _); continue; }
+            if(now < next || DripTestBusy || strings.StringDripOn || flooding || (key.Actor == me && ropeHole == key.Hole)) continue;
+            if(key.Actor == me && !Client.IsGPosing) {
+                if(SelfLalafell || HoleIn(whose.Yours(), key.Hole) is not { Set: true }) { fillDrips.TryRemove(key, out _); continue; }
+                DripTestStart(key.Hole);
+                HoleDripSent(key.Hole, false);   // (sent: your pairs see yours)
+            } else {
+                if(DrawnLalafell(key.Actor) || holeSpots.For(key.Actor, key.Hole) is not { Set: true }) { fillDrips.TryRemove(key, out _); continue; }
+                DripStartFor(key.Actor, key.Hole);
+            }
+            fillDrips[key] = (until, now + 4 + fillRandom.NextDouble() * 4);
+            break;
+        }
     }
 }

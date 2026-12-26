@@ -243,7 +243,7 @@ internal static class Arrive {
         remote = ((IDictionary)h.Get("remotes")!)[Wire.PalUid]!;
         string State(string message) { using var d = JsonDocument.Parse(message); return d.RootElement.GetProperty("d").GetRawText(); }
         Wire.Hear(h, Wire.PalUid, State(Sent(0).State));
-        string Asked() => string.Join(", ", new[] { "cleanAsked|keptFluid.cleanAsked", "climaxAsked", "remoteClimaxes", "remoteHoleDrips", "remoteFluidStarts" }.Select(q => $"{((ICollection)h.Get(q)!).Count} {q}"));
+        string Asked() => string.Join(", ", new[] { "cleanAsked|keptFluid.cleanAsked", "climaxAsked", "remoteClimaxes", "remoteHoleDrips|drips.remoteHoleDrips", "remoteFluidStarts" }.Select(q => $"{((ICollection)h.Get(q)!).Count} {q}"));
         var (before, asked) = (Counts(remote), Asked());
         var least = Sent(6900).State;
         if(least.Length == 0) wrong.Add("nothing sent"); else { Wire.Hear(h, Wire.PalUid, State(least)); if(Words(least).Contains("jg")) wrong.Add("nothing left out"); }
@@ -291,7 +291,7 @@ internal static class Arrive {
         var h = Wire.Start();
         for(var n = 1; n <= 100; n++) Wire.Hear(h, Wire.PalUid, $"{{\"v\":1,\"h\":[],\"cc\":{n},\"hd\":[{n},{(n > 99 ? 1 : 0)},0],\"lq\":[{n},{(n > 99 ? 1 : 0)}{string.Concat(Enumerable.Repeat(",0", 18))}]}}");
         Is(wrong, "cleaned", ((ICollection)h.Get("cleanAsked|keptFluid.cleanAsked")!).Count, 32);
-        var drips = ((IEnumerable)h.Get("remoteHoleDrips")!).Cast<object>().ToArray();
+        var drips = ((IEnumerable)h.Get("remoteHoleDrips|drips.remoteHoleDrips")!).Cast<object>().ToArray();
         Is(wrong, "dripping", drips.Length, 32);
         if(drips.Length > 0) Is(wrong, "the last of them kept", ((System.Runtime.CompilerServices.ITuple)drips[^1])[1], 1);
         var starts = ((IEnumerable)h.Get("remoteFluidStarts")!).Cast<object>().ToArray();

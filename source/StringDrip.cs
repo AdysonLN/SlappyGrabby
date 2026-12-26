@@ -1,6 +1,6 @@
 using System;
-using System.Collections.Generic;
 using System.Numerics;
+using static GrabbySlappy.StringPhysics;
 
 namespace GrabbySlappy;
 
@@ -9,10 +9,11 @@ namespace GrabbySlappy;
 // end swinging as the body moves; long enough, it snaps - the end falls (to the floor, a puddle there - kept if it
 // stays) and what's left springs back up to the opening to start again. A rope of nine points, the first held at the
 // opening, drawn as two of the strands' tubes end to end; the falling piece a third. Yours - and a pair's tip after they came.
-public sealed partial class Plugin {
-    private const int StringPoints = 9;
+internal sealed class Strings(Settings mainConfig, ActorSettings whose, HoleSpots holeSpots, MeasuredTips measuredTips,
+    FluidLooks fluidLooks, Puddles puddles, Strings.TipWorld penisTipWorld, Func<nint, TipSettings?> tipSettingsOf, KeptDrawing.Needs.StandIn standInFor) {
+    internal delegate bool TipWorld(nint actor, bool drawn, out Vector3 at, out Vector3 dir, bool bare = false, bool skinTip = false);
 
-    internal sealed class StringBit { public Vector3 At, Was; }
+    private const int StringPoints = 9;
 
     private int stringSpot = -1;                  // (0 pussy, 1 anus - -1 off)
     private bool stringLoop;
@@ -26,8 +27,6 @@ public sealed partial class Plugin {
     private readonly Random stringRandom = new();
     private volatile int stringAsk = -1;
 
-    internal static StringBit[] MakeStringBits(int n) { var a = new StringBit[n]; for(var i = 0; i < n; i++) a[i] = new StringBit(); return a; }
-
     internal bool StringDripOn => stringSpot >= 0;
     internal bool StringLoop => stringLoop;
     internal void LoopStrings(bool on) => stringLoop = on;
@@ -37,19 +36,19 @@ public sealed partial class Plugin {
     private double remoteTipDripAt = -1;
     internal void RemoteTipDripAfter(nint actor, double at) { remoteTipDripWho = actor; remoteTipDripAt = at; }
     private double tipDripAt = -1;   // (after you come, not inside: the tip drips stringy - from then)
-    private void TipDripAfter(double at) => tipDripAt = at;
+    internal void TipDripAfter(double at) => tipDripAt = at;
 
     // (learn the tip before it starts dripping, and while it drips)
-    private bool TipDripping => tipDripAt > 0 || (stringSpot == 2 && stringActor == 0);
-    private nint RemoteDrippingTip => remoteTipDripAt > 0 && remoteTipDripWho != 0 ? remoteTipDripWho : stringSpot == 2 ? stringActor : 0;
+    internal bool TipDripping => tipDripAt > 0 || (stringSpot == 2 && stringActor == 0);
+    internal nint RemoteDrippingTip => remoteTipDripAt > 0 && remoteTipDripWho != 0 ? remoteTipDripWho : stringSpot == 2 ? stringActor : 0;
 
     /// <summary>A pair's hole drips stringy: shown on theirs (yours going: not).</summary>
-    private void StringDripFor(nint actor, int spot) { if(actor != 0 && stringSpot < 0 && stringAsk == -1) { stringActorAsk = actor; stringAsk = Math.Clamp(spot, 0, 1); } }
+    internal void StringDripFor(nint actor, int spot) { if(actor != 0 && stringSpot < 0 && stringAsk == -1) { stringActorAsk = actor; stringAsk = Math.Clamp(spot, 0, 1); } }
     internal void StringDripStop() { stringLoop = false; stringAsk = -2; }
-    private void CleanString() { if(StringDripOn) StringDripStop(); }
+    internal void CleanString() { if(StringDripOn) StringDripStop(); }
 
     /// <summary>(The bone update) the string a frame on and onto its stand-in.</summary>
-    private unsafe void ApplyStringDrip() {
+    internal unsafe void ApplyStringDrip() {
         var now = clock.Elapsed.TotalSeconds;
         var dt = (float)Math.Clamp(stringLastAt > 0 ? now - stringLastAt : 0, 0, 0.033);
         stringLastAt = now;
@@ -73,23 +72,23 @@ public sealed partial class Plugin {
         if(stringSpot < 0) return;
         if(stringLoop) stringUntil = now + 10;
         if(now > stringUntil && !stringFalling) { stringSpot = -1; return; }
-        if(!config.Enabled || !CumOn || SelfActor() is not { } self) { stringSpot = -1; return; }
+        if(!whose.Yours().Enabled || !mainConfig.CumOn || SelfActor() is not { } self) { stringSpot = -1; return; }
         // (whose: yours - or a pair's tip, shown here)
-        if(stringActor == 0 ? SelfLalafell : !ObjectAlive(stringActor) || DrawnLalafell(stringActor)) { stringSpot = -1; return; }
+        if(stringActor == 0 ? SelfLalafell : !Presence.Has(stringActor) || DrawnLalafell(stringActor)) { stringSpot = -1; return; }
         var me = stringActor != 0 ? stringActor : self.Address;
         Vector3 outward, mouth;
         if(stringSpot == 2) {
             // (the tip: hanging off it as it points)
-            if(!PenisTipWorld(me, true, out var tipAt, out var tipDir, skinTip: true)) return;
+            if(!penisTipWorld(me, true, out var tipAt, out var tipDir, skinTip: true)) return;
             outward = SafeNormal(tipDir, -Vector3.UnitY);
             // (moved as set: along the shaft, up / down, left / right of it - cm)
             var tipUp = Root(me, out _, out var tipTurn, out _) ? Vector3.Transform(Vector3.UnitY, tipTurn) : Vector3.UnitY;
             tipUp = SafeNormal(tipUp - outward * Vector3.Dot(tipUp, outward), Vector3.UnitY);
             var tipSide = Vector3.Cross(outward, tipUp);
             // (moved as its owner set it - not known, right at the tip. Left as it comes on a measured body: just out of it)
-            mouth = measuredTips.At(me, TipSettingsOf(me), out _) ? tipAt + outward * MeasuredTips.TipOut : TipSettingsOf(me) is { } tips ? tipAt + outward * (tips.DripAlong / 100f) + tipUp * (tips.DripUp / 100f) + tipSide * (tips.DripSide / 100f) : tipAt;
+            mouth = measuredTips.At(me, tipSettingsOf(me), out _) ? tipAt + outward * MeasuredTips.TipOut : tipSettingsOf(me) is { } tips ? tipAt + outward * (tips.DripAlong / 100f) + tipUp * (tips.DripUp / 100f) + tipSide * (tips.DripSide / 100f) : tipAt;
         } else {
-            if((stringActor != 0 ? DpsHoleFor(me, stringSpot) : MyHole(stringSpot)) is not { Set: true } hole || !DpsHoleWorld(me, stringSpot, hole, out var opening, out var way)) return;
+            if((stringActor != 0 ? holeSpots.For(me, stringSpot) : HoleIn(whose.Yours(), stringSpot)) is not { Set: true } hole || !holeSpots.World(me, stringSpot, hole, out var opening, out var way)) return;
             outward = SafeNormal(-way, -Vector3.UnitY);
             mouth = opening + outward * 0.003f;
         }
@@ -163,31 +162,13 @@ public sealed partial class Plugin {
         if(!stringLoop && clock.Elapsed.TotalSeconds > stringUntil - 5) stringUntil = clock.Elapsed.TotalSeconds + 2;
     }
 
-    internal static void Verlet(StringBit[] bits, float dt, float keep) {
-        var g = new Vector3(0, -9.8f * dt * dt, 0);
-        foreach(var b in bits) {
-            var moved = (b.At - b.Was) * keep;
-            b.Was = b.At;
-            b.At += moved + g;
-        }
-    }
-
-    internal static void Tie(StringBit a, StringBit b, float length, bool aHeld) {
-        var gap = b.At - a.At;
-        var far = gap.Length();
-        if(far < 1e-6f || far <= length) return;
-        var fix = gap / far * (far - length);
-        if(aHeld) b.At -= fix;
-        else { a.At += fix * 0.5f; b.At -= fix * 0.5f; }
-    }
-
     /// <summary>Where the falling end lands: a puddle - kept with the rest if it stays.</summary>
     private void StringPuddle(Vector3 at, float mass) => puddles.DripIntoPool(stringActor != 0 ? puddles.RemotePoolKey(stringActor, stringSpot) : stringSpot, at, 0.45f + 0.5f * mass, stringActor);   // (into the puddle under whoever's it is)
 
     /// <summary>The string as two tubes end to end (thick at the bead and the opening, thin where it's drawn out), the
     /// falling piece as a third.</summary>
     private void DrawString(nint me, Vector3 mouth) {
-        if(!StandInFor(me, FluidSlots.StringDrip, fluidLooks.LookOf(me), mouth, 3f, CumSolid, out var stand)) return;   // (whose it is: their colour)
+        if(!standInFor(me, FluidSlots.StringDrip, fluidLooks.LookOf(me), mouth, 3f, CumSolid, out var stand, nameof(DrawString))) return;   // (whose it is: their colour)
         CameraPosition(out var camera);
         var thick = Math.Clamp(fluidLooks.StyleOf(me).Thickness, 0.4f, 2.5f);   // (and their thickness)
         // (how thin the middle's drawn: the longer it is, the thinner - never to nothing)
@@ -218,5 +199,29 @@ public sealed partial class Plugin {
         else Tube(2, _ => mouth, _ => 0f, 0);
         for(var tube = 3; tube < StrandTubes; tube++) Tube(tube, _ => mouth, _ => 0f, 0);   // (the cum model's other tubes: folded away)
         FoldBlobs(stand, 0, mouth);   // (...and its blobs)
+    }
+}
+
+internal static class StringPhysics {
+    internal sealed class StringBit { public Vector3 At, Was; }
+
+    internal static StringBit[] MakeStringBits(int n) { var a = new StringBit[n]; for(var i = 0; i < n; i++) a[i] = new StringBit(); return a; }
+
+    internal static void Verlet(StringBit[] bits, float dt, float keep) {
+        var g = new Vector3(0, -9.8f * dt * dt, 0);
+        foreach(var b in bits) {
+            var moved = (b.At - b.Was) * keep;
+            b.Was = b.At;
+            b.At += moved + g;
+        }
+    }
+
+    internal static void Tie(StringBit a, StringBit b, float length, bool aHeld) {
+        var gap = b.At - a.At;
+        var far = gap.Length();
+        if(far < 1e-6f || far <= length) return;
+        var fix = gap / far * (far - length);
+        if(aHeld) b.At -= fix;
+        else { a.At += fix * 0.5f; b.At -= fix * 0.5f; }
     }
 }
