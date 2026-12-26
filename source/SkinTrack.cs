@@ -15,7 +15,7 @@ namespace GrabbySlappy;
 //  - breasts / butt: the hand sticks to the skin points it landed on (they move, it moves with them - no jumping);
 //  - the palm: its skin's depth below the palm bones is measured once from your hand's mesh.
 public sealed partial class Plugin {
-    private int renderFrame;
+    internal static int renderFrame;
 
     // ---------------------------------------------------------------- what Customize+ & co do after us
 

@@ -471,14 +471,14 @@ public sealed partial class Plugin {
         return Vector2.Distance(p, a + ab * t);
     }
 
-    private readonly WrittenOn<Written> leashFaceWritten = new();
-    private readonly Dictionary<nint, int> hungMovedFrame = new();   // (each hung skeleton: the frame it was last moved in)
-    private readonly Dictionary<nint, hkQsTransformf> hungFollowed = new();   // (...and where its body bone was taken to be, after that move)
+    internal static readonly WrittenOn<Written> leashFaceWritten = new();
+    private static readonly Dictionary<nint, int> hungMovedFrame = new();   // (each hung skeleton: the frame it was last moved in)
+    private static readonly Dictionary<nint, hkQsTransformf> hungFollowed = new();   // (...and where its body bone was taken to be, after that move)
 
     /// <summary>The character's other skeletons - the face's, the hair's, a hat's, ears - each hung on a body bone: if
     /// that bone was moved here, the whole skeleton moved with it (they're placed off it before we pose, so they don't
     /// follow by themselves: the head and the bunny ears stayed up while the body bent).</summary>
-    private unsafe void MoveHungSkeletons(nint actor, hkaPose* bodyPose, Dictionary<int, hkQsTransformf> before) {
+    internal static unsafe void MoveHungSkeletons(nint actor, hkaPose* bodyPose, Dictionary<int, hkQsTransformf> before) {
         var draw = ((GameCharacter*)actor)->GameObject.DrawObject;
         if(draw == null || draw->Object.GetObjectType() != ObjectType.CharacterBase) return;
         var skeleton = ((CharacterBase*)draw)->Skeleton;

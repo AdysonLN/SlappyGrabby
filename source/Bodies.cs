@@ -45,7 +45,7 @@ public sealed partial class Plugin {
         public hkQsTransformf Base, Result;
     }
 
-    private readonly Dictionary<nint, Body> bodies = ByAddress.Map<Body>();
+    internal static readonly Dictionary<nint, Body> bodies = ByAddress.Map<Body>();
     private readonly Stopwatch clock = Stopwatch.StartNew();
     private double lastStep;
     private readonly Random random = new();
@@ -98,7 +98,7 @@ public sealed partial class Plugin {
         return rig.Names;
     }
 
-    private Body BodyFor(nint actor) {
+    internal static Body BodyFor(nint actor) {
         if(!bodies.TryGetValue(actor, out var body)) bodies[actor] = body = new Body { Actor = actor };
         return body;
     }

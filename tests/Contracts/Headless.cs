@@ -94,6 +94,9 @@ internal sealed class Headless {
         foreach(var service in PluginType.GetProperties(Any))
             if(service.GetCustomAttribute<PluginServiceAttribute>() != null) service.SetValue(null, StandIn.Make(service.PropertyType));
         StopNote();
+        // (static since Skeletons has them: the bodies of the plugin before this one, as a load in the game never finds them)
+        foreach(var name in (string[])["bodies", "handBodies"])
+            if(Has(name) is { } on && Field(on, name) is { IsStatic: true } bodies) ((IDictionary)bodies.GetValue(null)!).Clear();
         it.Plugin = Activator.CreateInstance(PluginType)!;
         it.Set("warmStop", true);   // (nothing here is in a hurry)
         // (no output of this PC's opened for it: there's no way to any)
@@ -130,22 +133,25 @@ internal sealed class Headless {
         for(var t = type; t != null; t = t.BaseType) if(t.GetField(name, Any | BindingFlags.DeclaredOnly) is { } field) return field;
         return null;
     }
+    /// <summary>Whose it is by now: Plugin's, or of a static class taken out of it whose members its files use by name alone (source/Globals.cs).
+    /// Null: nobody's.</summary>
+    private static Type? Has(string name) => new[] { PluginType, Dll.GetType("GrabbySlappy.Skeletons") }.FirstOrDefault(t => t != null && name.Split('|').Any(n => Field(t, n) != null));
     /// <summary>(More names with a | between: whichever there is.)</summary>
     private static FieldInfo Known(Type type, string name) => name.Split('|').Select(n => Field(type, n)).FirstOrDefault(f => f != null) ?? throw new MissingFieldException(type.Name, name);
-    public object? Get(string field) => Missing(field) ? null : Known(PluginType, field).GetValue(Plugin);
+    public object? Get(string field) => Missing(field) ? null : Known(Has(field) ?? PluginType, field).GetValue(Plugin);
 
-    private void Set(string field, object? value) { var f = Known(PluginType, field); f.SetValue(Plugin, Fit(value, f.FieldType)); }
+    private void Set(string field, object? value) { var f = Known(Has(field) ?? PluginType, field); f.SetValue(Plugin, Fit(value, f.FieldType)); }
 
     /// <summary>Writing a reference: what that one has no field for is left out of a case, and listed.</summary>
     public static bool Older;
     public static readonly SortedSet<string> Lacks = new(StringComparer.Ordinal);
-    private static bool Missing(string name) => Older && !name.Split('|').Any(n => Field(PluginType, n) != null || Field(SettingsType, n) != null) && (Lacks.Add(name) || true);
+    private static bool Missing(string name) => Older && Has(name) == null && !name.Split('|').Any(n => Field(SettingsType, n) != null) && (Lacks.Add(name) || true);
 
     /// <summary>One of its fields given a value - or a setting, by its name.</summary>
     public object? this[string name] {
         set {
             if(Missing(name)) return;
-            if(name.Split('|').Any(n => Field(PluginType, n) != null)) Set(name, value); else Setting(name, value);
+            if(Has(name) != null) Set(name, value); else Setting(name, value);
         }
     }
 
@@ -223,7 +229,8 @@ internal sealed class Headless {
     public static void Set(object of, string field, object? value) { var f = Known(of.GetType(), field); f.SetValue(of, Fit(value, f.FieldType)); }
 
     public object? Call(string method, params object?[] args) {
-        var one = PluginType.GetMethods(Any).Single(m => m.Name == method && m.GetParameters().Length == args.Length);
+        bool Fits(MethodInfo m) => m.Name == method && m.GetParameters().Length == args.Length;
+        var one = PluginType.GetMethods(Any).SingleOrDefault(Fits) ?? Dll.GetType("GrabbySlappy.Skeletons")!.GetMethods(Any).Single(Fits);
         try { return one.Invoke(one.IsStatic ? null : Plugin, args); }
         catch(TargetInvocationException ex) { throw new InvalidOperationException($"{method}: {ex.InnerException}", ex.InnerException); }
     }

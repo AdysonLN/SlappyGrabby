@@ -233,10 +233,10 @@ public sealed partial class Plugin {
     // the grabbing - GPose.cs)
     internal static IGameObject? SelfActor() => selfScoped ?? Presence.You(gposePuppet);
 
-    private readonly Dictionary<nint, Body> handBodies = ByAddress.Map<Body>();
+    internal static readonly Dictionary<nint, Body> handBodies = ByAddress.Map<Body>();
 
     /// <summary>The record of what was written to a character's arms (yours, or a paired player's).</summary>
-    private Body HandBody(nint actor) {
+    internal static Body HandBody(nint actor) {
         if(!handBodies.TryGetValue(actor, out var body)) {
             ByAddress.MakeRoom(handBodies, 128, actor);
             handBodies[actor] = body = new Body { Actor = actor };

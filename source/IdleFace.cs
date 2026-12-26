@@ -438,7 +438,7 @@ public sealed partial class Plugin {
                 }
                 if(ImGui.IsItemHovered()) PluginTip.Text("Drips from the lips or the tip of the extended tongue.");
                 if(droolOn) {
-                    plugin.droolPickShown = plugin.renderFrame;
+                    plugin.droolPickShown = renderFrame;
                     ImGui.SameLine(0, 0);
                     ImGui.BeginDisabled(who == 0);
                     if(SettingsWindow.ActionButton("##idledroolpick", picking ? FontAwesomeIcon.Times : FontAwesomeIcon.Crosshairs, null, pickSize, picking, DroolBlue, droolFill))

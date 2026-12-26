@@ -88,7 +88,7 @@ internal sealed class SoftProfile(string[] bones, Func<int?> version, Func<int, 
 
 /// <summary>The offsets on the shafts of this frame: put on, and taken off again before Customize+ adds its own. Yours by your profile. Of a pair's
 /// (its temporary one can't be asked for) it's measured: how far each bone was moved after us the frame before.</summary>
-internal sealed unsafe class SoftSpacing(SoftProfile mine, string[] bones, SoftSpacing.PoseOf poseOf, Func<nint, Plugin.Body> bodyOf, Func<long> clock) {
+internal sealed unsafe class SoftSpacing(SoftProfile mine, string[] bones, SoftSpacing.PoseOf poseOf, Func<nint, Body> bodyOf, Func<long> clock) {
     internal delegate hkaPose* PoseOf(nint actor);
     internal const long OffFor = 3000;             // (ms: not taken off in a frame - it was on twice, so it's left alone for a while)
 
@@ -185,7 +185,7 @@ internal sealed unsafe class SoftSpacing(SoftProfile mine, string[] bones, SoftS
     private bool Joints(On on, hkaPose* pose, Vector3[]? places, Quaternion[]? turns) {
         var body = bodyOf(on.Actor);
         for(var i = 0; i < bones.Length; i++) {
-            if(!Plugin.Read(pose, Plugin.BoneIndex(body, pose, bones[i]), out var at, out var turn) || !(turn.LengthSquared() is > 0.99f and < 1.01f)) return false;
+            if(!Read(pose, BoneIndex(body, pose, bones[i]), out var at, out var turn) || !(turn.LengthSquared() is > 0.99f and < 1.01f)) return false;
             if(places != null) places[i] = at;
             if(turns != null) turns[i] = Quaternion.Normalize(turn);
         }
@@ -195,7 +195,7 @@ internal sealed unsafe class SoftSpacing(SoftProfile mine, string[] bones, SoftS
     private void Move(On on, hkaPose* pose, Vector3[] by) {
         var body = bodyOf(on.Actor);
         for(var i = 0; i < by.Length; i++) {
-            var bone = Plugin.BoneAt(pose, Plugin.BoneIndex(body, pose, bones[i]), hkaPose.PropagateOrNot.DontPropagate);
+            var bone = BoneAt(pose, BoneIndex(body, pose, bones[i]), hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null) continue;
             bone->Translation.X += by[i].X; bone->Translation.Y += by[i].Y; bone->Translation.Z += by[i].Z;
         }
