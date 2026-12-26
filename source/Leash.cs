@@ -577,6 +577,10 @@ public sealed partial class Plugin {
     private bool leashReachClipped;                   // (there - clipped on; the arm eases back from it)
     private const float LeashReachTime = 1.0f;       // (the click's last snap: 1 s into it - when it's clipped on)
 
+    private void CancelLeashReach(nint who) {
+        if(leashReachTo == who && !leashReachClipped) leashReachTo = 0;
+    }
+
     /// <summary>Clipping the carried leash on someone: the clip hand reaches to their throat first, then it's on.</summary>
     private unsafe void StartLeashReach(nint who) {
         if(!ObjectAlive(who) || (leashReachTo != 0 && !leashReachClipped)) return;
@@ -731,13 +735,40 @@ public sealed partial class Plugin {
 
     private int leashSpotHovered = -1;   // (dev window: the spot whose controls the mouse is over - drawn yellow)
 
+    private void CarryLeash(string look) {
+        leashCarry = true;
+        leashCarrySkin = look;
+    }
+
+    private void UsePickedLook() {
+        if(!leashCarry) return;
+        var look = PickedLook();
+        if(leashCarrySkin != look) leashCarrySkin = look;
+    }
+
+    private void PutAwayLeash(bool endReach = true) {
+        HideMyLeashNow();   // (gone first - then the hands let go)
+        leashCarry = false;
+        // From settings the next reach update turns them back.
+        if(endReach) leashReachTo = 0;
+    }
+
+    // Let go of everything: clipped on someone - back in your hands. Only carried - put away.
+    private void LetGoLeashes() {
+        if(leashLines.Count > 0) {
+            leashCarrySkin = leashLines[0].Skin;
+            leashLines.Clear();
+            leashCarry = true;
+        } else if(leashCarry) { PutAwayLeash(); return; }
+        leashReachTo = 0;
+    }
+
     /// <summary>This one's leash unclipped (back in your hands as the free one).</summary>
     private void UnclipLeash(nint actor) {
         if(leashes.LeashLineOf(actor) is not { } line) return;
         leashLines.Remove(line);
         RenumberLeashes();
-        leashCarry = true;
-        leashCarrySkin = line.Skin;
+        CarryLeash(line.Skin);
         Log.Information($"[leash] unclipped - {Who(actor)}");
     }
 
@@ -746,8 +777,7 @@ public sealed partial class Plugin {
         if(leashLines.Find(line => gone(line.Actor)) is not { } off) return;
         leashLines.RemoveAll(line => gone(line.Actor));
         RenumberLeashes();
-        leashCarry = true;
-        leashCarrySkin = off.Skin;
+        CarryLeash(off.Skin);
     }
 
     /// <summary>Each leash on a spot of its own (spots can be left empty - one leash can be on a hand's 3rd): any on a
@@ -797,10 +827,8 @@ public sealed partial class Plugin {
         if(skin != null && !leashCarry) { config.LeashSkin = skin; Save(); }
         if(!leashCarry) PutPhoneAway();   // (the leash in both hands: the phone put away)
         if(leashCarry) {
-            HideMyLeashNow();   // (gone first - then the hands let go)
-            leashCarry = false;
+            PutAwayLeash();
             leashCarryBalloon = false;
-            leashReachTo = 0;
             Say(leashLines.Count > 0 ? "[Slappy & Grabby] spare leash put away." : "[Slappy & Grabby] leash put away.");
             if(Chainy(TypePart(leashCarrySkin))) soundPlayer.PlayOf("chain_rattle", 2, self.Position + Vector3.UnitY, 0.7f);
             Log.Information("[leash] put away");
@@ -822,8 +850,7 @@ public sealed partial class Plugin {
             }
         }
         // a free one in your hands, ready to clip on
-        leashCarry = true;
-        leashCarrySkin = PickedLook();
+        CarryLeash(PickedLook());
         if(Chainy(TypePart(leashCarrySkin))) soundPlayer.PlayOf("chain_rattle", 2, self.Position + Vector3.UnitY, 0.8f);
         foreach(var h in hands) if(h is { Releasing: false }) h.LetGo(HandRelease.OtherUse);
         Say(leashLines.Count > 0 ? $"[Slappy & Grabby] another leash in hand ({leashLines.Count} on) - clip it on someone too."

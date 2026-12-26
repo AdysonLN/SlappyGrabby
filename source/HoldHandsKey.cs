@@ -31,7 +31,7 @@ public sealed partial class Plugin {
         var target = PickHoldHands(self);
         if(target != 0 && (leading.IHoldHandOf(target) || target == holdHandsWith)) {
             if(!leashes.MyLeashOn(target)) ReleaseHandsOn(target);
-            if(leashReachTo == target && !leashReachClipped) leashReachTo = 0;
+            CancelLeashReach(target);
             if(target == holdHandsWith) { holdHandsWith = 0; holdHandsDown = false; holdHandsJoined = false; }
             if(!AnyHandHeld()) { holdHandsMode.On = false; holdHandsCommand = false; }
             Log.Trace("hold hands", $"toggle: let go of {Who(target)}");
@@ -87,7 +87,7 @@ public sealed partial class Plugin {
         var down = config.Enabled && on;
         if(!down) {
             if(holdHandsDown && holdHandsWith != 0) {
-                if(leashReachTo == holdHandsWith && !leashReachClipped) leashReachTo = 0;   // (let go mid-reach: not clipped on)
+                CancelLeashReach(holdHandsWith);
                 // (clipped on: they stay on the leash - let go of everything unclips)
                 if(!leashes.MyLeashOn(holdHandsWith)) ReleaseHandsOn(holdHandsWith);
                 Log.Trace("hold hands", "key let go - hands part");

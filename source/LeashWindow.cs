@@ -130,7 +130,7 @@ public sealed partial class Plugin {
             // (out: Unequip puts it away - the window stays till it's clipped on someone)
             if(ImGui.Button(plugin.leashCarry ? "Unequip" : "Equip", new Vector2(equipWidth, 0))) plugin.ToggleLeash(plugin.leashCarry ? null : plugin.config.LeashSkin);
             // the one in your hands as picked here, as it's changed
-            if(plugin.leashCarry && plugin.leashCarrySkin != plugin.PickedLook()) plugin.leashCarrySkin = plugin.PickedLook();
+            plugin.UsePickedLook();
         }
     }
 
