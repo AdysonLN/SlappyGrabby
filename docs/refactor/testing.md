@@ -736,6 +736,9 @@ Offline only or by reading, but for what section 8 has under `c4f2c2b`, `36fe582
 - Liquids that stay, with a pair (6.2h; `4226794b` to `f93665f2`): the same on both screens, also after the other connected again, and after cleaning.
 - Fights (6.1g; `bc87d824` to `db71428e`): with an actor of yours and with a pair. Invited, refused, hit, blocked, down, up again, left and joined again.
 - The toy remote (6.1j; `72c5ea99`, `8a16ea68`): with a pair, both ways: asked, refused, the patterns, your own item as the toy, the phone put away.
+- Kissing (6.6f; `67affc4d` to `d495e6ea`): the button, the key and a timed kiss; with somebody taller, smaller, kneeling, and standing up during it; two actors in GPose; a pair's kiss on your screen.
+- Hugging and mouths (6.6g; `fb4d383d`, `d285d138`): a hug asked for, taken and let go, with an actor and a pair. Bobbing, licking and rimming, alone and in a sequence, into GPose and out.
+- Props with a pair (6.4k, t, u, v; `f65739ed` to `13dcd75d`): handed over, lit, poured, fed, thrown and caught, refused, taken back; the owner leaves in the middle. A purse, a book, dumbbells and a pistol held; everything worn. Dyes.
 - **What came with 0.1.1933** (`cdcb813`, `0f41bd2`, `e700a23`). None of it was looked at on this build. The log after each:
   - **First: load, unload, load again,** also with a glass in the air at that moment: no error, nothing of ours left in the world.
   - A glass and a bottle thrown, left and right hand, on foot and sitting: the arm swings and lets go where the hand is, and the elbow doesn't jump. At a wall, off a table, kicked: it breaks or lies, nothing floats.

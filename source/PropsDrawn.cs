@@ -7,10 +7,10 @@ namespace GrabbySlappy;
 /// <summary>(The bone update) each prop put where it is: in the hand as that's ended up, or where it was put down - with what's in it, on it,
 /// hanging off it.</summary>
 internal sealed class PropsDrawn(Props props, PropModels models, PropFaces faces, PropCalm calm, PropHands hands, PropsDrawn.Others others) {
-    /// <param name="Many">The parts of one that's many: a pack, a bag of crisps. (6.4u)</param>
-    /// <param name="Fan">...of a fan. (6.4u)</param>
+    /// <param name="Many">The parts of one that's many: a pack, a bag of crisps.</param>
+    /// <param name="Held">What swings or hangs from a hand or shoulder.</param>
     /// <param name="Ball">A ball that's off its hand. (6.4s)</param>
-    internal sealed record Others(OwnParts Many, OwnParts Fan, OffHand Ball);
+    internal sealed record Others(OwnParts Many, HeldThings Held, OffHand Ball);
     internal delegate Part[] OwnParts(RpItem item, Vector3 at, Quaternion turn);
     internal delegate void OffHand(RpItem item, ref Vector3 at, ref Quaternion turn);
 
@@ -37,7 +37,7 @@ internal sealed class PropsDrawn(Props props, PropModels models, PropFaces faces
         item.WasFor = p.Grip;
         var way = item.Way;
         // (in another hand than it was, or in none: nothing left of how it lay in that)
-        if(!way.SameHand(p) || item.Passed) item.Even?.Forget();
+        if(!way.SameHand(p) || props.Exchanges.JustPassed(p.Id)) item.Even?.Forget();
         // (tossed: on its way, whatever the hand it\'s come out of is still at)
         if(props.Scene?.Flying(p) is { } flying) {
             (item.At, item.Turn) = (flying.At, flying.Turn);
@@ -69,16 +69,16 @@ internal sealed class PropsDrawn(Props props, PropModels models, PropFaces faces
         var by = models.By(who, item.Slot);
         if(!by.There) return;
         // (the one it takes over from: there too, till this one's been drawn)
-        if(models.Before(who, item.Slot) is { There: true } before) PropBones.Put(item, before, p.Rig, parts, at, turn, p.Size * item.Swell * MathF.Max(p.Pack?.Show ?? p.Show, .0001f));
-        PropBones.Put(item, by, p.Rig, parts, at, turn, p.Size * item.Swell * MathF.Max((p.Pack?.Show ?? p.Show) * (p.Brought || p.Pack != null ? 1 : SmoothStep(item.There)), .0001f));
+        var swell = props.Exchanges.Swell(p);
+        if(models.Before(who, item.Slot) is { There: true } before) PropBones.Put(item, before, p.Rig, parts, at, turn, p.Size * swell * MathF.Max(p.Pack?.Show ?? p.Show, .0001f));
+        PropBones.Put(item, by, p.Rig, parts, at, turn, p.Size * swell * MathF.Max((p.Pack?.Show ?? p.Show) * (p.Brought || p.Pack != null ? 1 : SmoothStep(item.There)), .0001f));
         calm.Keep(item, by.Model);
     }
 
     /// <summary>A prop's parts - a drink's own with them, level however its glass is held.</summary>
     private Part[] Parts(RpItem item, Vector3 at, Quaternion turn, float dt) {
         var p = item.P;
-        if(p.Rig.Many != 0) return others.Many(item, at, turn);
-        if(p.Rig.Kind == "fan") return others.Fan(item, at, turn);
+        if(p.Rig.Many != 0 || p.Rig.Kind == "fan") return others.Held.Parts(item, at, turn) ?? others.Many(item, at, turn);
         if(p.Rig.Kind != "drink") return p.Parts;
         item.Drink ??= DrinkLevel.For(p.Rig);
         if(item.Drink is not { } drink) return p.Parts;

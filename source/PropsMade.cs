@@ -6,17 +6,17 @@ namespace GrabbySlappy;
 
 // The props put together: what they and what goes on with them ask of the rest of Plugin, and who hears what becomes of them.
 public sealed partial class Plugin {
-    private Props MakeProps() => new(propPack, mainConfig, new(() => SelfActor()?.Address ?? 0, () => propHands, RpSceneMade, rpHostName, said => propDoings.Say(said)));
+    private Props MakeProps(int host) => new(propPack, mainConfig, new(() => SelfActor()?.Address ?? 0, () => propHands, RpSceneMade, host, said => propDoings.Say(said)));
 
     /// <summary>What the scene asks, and who hears of what happens in it.</summary>
     private void RpSceneMade(PropScene scene) {
         PropScene.Throwable = p => RpTumbles(p) && !PropScene.BurnsDown(p);
         (scene.HandTaken, scene.Easiest) = ((who, hand) => SelfActor()?.Address == (nint)who ? !propDoings.FreeHand((nint)who, RpSide(hand)) : RpStowed((nint)who, RpSide(hand)), propHands.RpEasiest);
-        scene.FeedReady = RpFeedReady;
-        scene.Permission = RpAllows;
-        scene.Caught += RpCaught;
-        scene.Ended += (r, why) => { if(why == PropScene.OutOfReach && SelfActor()?.Address == (nint)r.Actor) propDoings.Say("Too far away. Step closer."); else if(why == PropScene.NoAnswer && SelfActor()?.Address == (nint)r.Actor) propDoings.Say($"{RpFirstName((nint)r.Interviewee)} didn't say yes."); };
-        scene.Strain = RpStrain;
+        scene.FeedReady = propHands.RpFeedReady;
+        scene.Permission = propSharing.RpAllows;
+        scene.Caught += propSharing.RpCaught;
+        scene.Ended += (r, why) => { if(why == PropScene.OutOfReach && SelfActor()?.Address == (nint)r.Actor) propDoings.Say("Too far away. Step closer."); else if(why == PropScene.NoAnswer && SelfActor()?.Address == (nint)r.Actor) propDoings.Say($"{propSharing.RpFirstName((nint)r.Interviewee)} didn't say yes."); };
+        scene.Strain = propHands.RpStrain;
         RpTossReady(scene);
         scene.Drank += (p, ml) => { if(SelfActor()?.Address == props.Holder(p)) tipsiness.Drank(p, ml); };
         scene.Dragged += p => { if(SelfActor()?.Address == props.Holder(p) && p.Like == "rp_joint") tipsiness.Dragged(p.Took, props.Find(p.Id, out var item) && propDoings.Auto(item)); };
@@ -24,39 +24,45 @@ public sealed partial class Plugin {
 
     /// <summary>Who keeps something by the prop, or by who has it.</summary>
     private void HearProps() {
+        propDoings.Begun += propMessages.Began;
+        propOwners.Passed += propMessages.Passed;
+        propOwners.TakenElsewhere += propSharing.TakenElsewhere;
         props.Taken += item => drinkColour.Look(item);
         props.Leaves += item => RpStopPlacing(item.P.Id);
         props.Gone += item => {
             looseModels.LooseDrop((nint)item.P.Owner, item.Slot);
             drinkColour.Forget(item.P.Id);
-            rpStands.Remove(item.P.Id);
+            propMessages.Forget(item.P.Id);
+            props.Exchanges.Forget(item.P.Id);
+            heldThings.Forget(item.P.Id);
+            plainModels.Forget(item.P.Id);
             propHands.RpForgetEdit(item.P.Id);
             RpStopPlacing(item.P.Id);
         };
         props.Clearing += () => { RpTumbleStops(); RpWrecksClear(); };
-        props.Cleared += () => { RpBakeClear(); propHands.RpArmsClear(); leans.Clear(); RpStopPlacing(); propFaces.Clear(); propEffects.Clear(); };
+        props.Cleared += () => { plainModels.RpBakeClear(); propHands.RpArmsClear(); leans.Clear(); RpStopPlacing(); propFaces.Clear(); propEffects.Clear(); };
         props.Failed += propHands.RpArmsBack;
         props.Forgot += who => { propEffects.Forget(who); propFaces.Forget(who); propHands.RpForgetArms(who); };
     }
 
     private PropHands MakePropHands() => new(props, propFaces, propEffects, faces, leaning, tipsiness, grips, handPoser, placedHands, toyPosing, () => standing, () => config,
         new(() => LeanAny, LeanOf, LeanOwners, LeanForget, LeanReached, LeanArm, LeanRoundReady, LeanAim, LeanElbow),
-        new(RpGymHand, RpBookDown, RpCrookHand, RpCrookAt, RpPurseClear, RpPurseRoom, RpTorsoOf, RpFollows, RpThrowPast, RpThrowHand),
-        new(RpStowed, RpDraggedBy, PhoneIn, RpCarryPhone, StartAfterPhone, RememberAfterPhone, HandsPosed, PoseSignFingers, CurrentTransform,
-            (who, cloud, points, keep) => SkinPointsNow(who, cloud, points, keep: keep)));
+        new(RpBallClear, RpFollows, RpThrowPast, RpThrowHand),
+        new(RpStowed, flameDrag.RpDraggedBy, PhoneIn, RpCarryPhone, StartAfterPhone, RememberAfterPhone, HandsPosed, PoseSignFingers, CurrentTransform,
+            (who, cloud, points, keep, which) => SkinPointsNow(who, cloud, points, which: which, keep: keep)));
 
     private PropDoings MakePropDoings() => new(props, toybox, propWaits, propModels, propHands, drinkColour, grips, () => config, Save,
-        new(RpAdopt, RpHandFor, RpTakeUp, RpStartPlacing, RpIsPlacing),
+        new(item => propOwners.RpAdopt(item), RpHandFor, RpTakeUp, RpStartPlacing, RpIsPlacing),
         new(() => standing, RpHandsBy, LeanArm, () => leanLooks = Environment.TickCount64,
             (me, at, on) => { overlay.Show(OverlayLayer.Surface, new SurfaceWish(SurfaceUv(on), .05f, at, leanLooks, OverlayView())); LeanLookWide(me, at); },
             at => leanLooks = Math.Max(leanLooks, at), LeanOf, (me, side, lean) => leans[(me, side)] = lean, LeanRemember, LeanCan,
             (me, side, arm, lean, spot) => LeanPut(me, side, arm, lean, spot)),
         new(() => phoneUp, () => PhoneHandSide, HandBusy, () => propsFrame.KeepNone(), RpSmokeOf, item => RpTossIt(item), RpAimThrow, RpTossStep,
-            id => rpSix.One == id, RpUpToThem, RpSharingStep));
+            id => rpSix.One == id, (item, use, target, does) => propSharing.RpUpToThem(item, use, target, does), dt => propSharing.RpSharingStep(dt)));
 
     private PropsFrame MakePropsFrame() => new(props, mainConfig, propModels, looseModels, propFaces, propEffects, drinkColour,
-        propHands, propDoings, RpStowed, RpPlacedLeft, new(RpPlainBegin, RpBakeStep, RpLookNow, RpStandsBaked), new(() => rpWrecks.Count > 0, RpPoseWrecks), new(RpHeadTaken, RpOnLens),
-        new(RpManyParts, RpFanParts, RpBallDrawn), new(props, propPack, drinkColour, who => propHands.RpTrack(who), side => toybox.HeldIn(side) >= 0, propDoings));
+        propHands, propDoings, RpStowed, RpPlacedLeft, plainModels, new(() => rpWrecks.Count > 0, RpPoseWrecks), new(RpHeadTaken, RpOnLens),
+        new(RpManyParts, heldThings, RpBallDrawn), new(props, propPack, drinkColour, who => propHands.RpTrack(who), side => toybox.HeldIn(side) >= 0, propDoings));
 
     /// <summary>A ball where it's drawn: off its hand, down to the floor there.</summary>
     private void RpBallDrawn(RpItem item, ref Vector3 at, ref Quaternion turn) =>
