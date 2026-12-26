@@ -108,6 +108,7 @@ public sealed partial class Plugin {
     }
 
     private readonly Dictionary<nint, RpMouthRead> rpMouths = ByAddress.Map<RpMouthRead>();
+    private readonly Dictionary<nint, (SlappyProps.Pose Lips, float Scale)> rpLips = ByAddress.Map<(SlappyProps.Pose Lips, float Scale)>();
     private readonly Dictionary<nint, Vector3> rpSeams = ByAddress.Map<Vector3>();   // (where the lips meet now: the world's)
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, RpMouthShape?> rpMouthsKnown = new();
     private static readonly HashSet<string> rpMouthsComing = new();

@@ -11,6 +11,9 @@ namespace GrabbySlappy;
 
 // The RP Props window: a hand, what goes in it, what to do with it. Laid out as Signs and Toys are.
 public sealed partial class Plugin {
+    /// <summary>What someone's mixed and kept: a name, how it looks, how strong.</summary>
+    public sealed class RpKeptMix { public string Name = string.Empty; public Vector3 Colour; public float Strength, Wakes; }
+
     private Window rpWindow = null!;
     private string rpSaid = string.Empty;       // (why the last thing couldn't be done)
     private long rpPlacing;                     // (the one being put down: the next click's where)

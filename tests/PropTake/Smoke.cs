@@ -25,9 +25,10 @@ internal static unsafe class Smoke {
 
     // ---- where the build has it
 
-    private static object Whose(string field) => h.Plugin;
+    private static object Whose(string field) => h.Get("propEffects")!;
     private static object? Its(string field) => Headless.Field(Whose(field).GetType(), field)!.GetValue(Whose(field));
-    private static void Step() { h.Call("RpHear", scene); h.Call("RpSmokeStep", scene); }
+    private static void Do(string what, params object[] with) => Whose(what).GetType().GetMethod(what, Headless.Any)!.Invoke(Whose(what), with);
+    private static void Step() { Do("RpHear", scene); Do("RpSmokeStep", scene); }
 
     // ----
 
@@ -127,7 +128,7 @@ internal static unsafe class Smoke {
             if(i % 100 == 50) foreach(var (what, of) in new[] { ("strike", ""), ("breath", ""), ("bite", "rp_cookie"), ("put", "rp_togo"), ("put", "rp_wine") }) heard.Add(Made(sound, ("Actor", (long)me), ("What", what), ("At", There), ("Of", of)));
             if(i % 150 == 149) Raise("Fell_", P("cigar"), .7f);
             if(i is 400 or 430) Raise("Knocked", P("cigarette"), There, i == 400 ? 0f : 2f);
-            if(i == 450) h.Call("RpGlitter", There, Vector3.UnitY, 4f, 1f);
+            if(i == 450) Do("RpGlitter", There, Vector3.UnitY, 4f, 1f);
             Step();
             if(i % 30 != 29) continue;
             var line = new List<string> { i.ToString() };

@@ -6,13 +6,13 @@ using SlappyProps;
 
 namespace GrabbySlappy;
 
-// A camera's flash: a model of its own, a stand-in as the props are. (Smoke, bubbles, a pour: RpSmoke.cs, RpPour.cs.)
-public sealed partial class Plugin {
+// A camera's flash: a model of its own, a stand-in as the props are. (Smoke, bubbles, a pour: PropEffects.cs, PropPours.cs.)
+internal sealed partial class PropEffects {
     private readonly Dictionary<(nint Who, nint Slot), RpItem> rpEffectStands = ByAddress.Map<(nint Who, nint Slot), RpItem>(k => k.Who);
     private readonly Part[] rpEffectParts = new Part[16];
 
     /// <summary>(The bone update) what the scene has going, shown.</summary>
-    private unsafe void RpEffects(PropScene scene) {
+    internal unsafe void RpEffects(PropScene scene) {
         var stands = new Dictionary<(nint Who, nint Slot), Effect>();
         foreach(var effect in scene.Effects) {
             var owner = scene.Props.TryGetValue(effect.Key.Item, out var prop) ? (nint)prop.Owner : 0;
@@ -39,7 +39,7 @@ public sealed partial class Plugin {
         draw->IsVisible = false;
     }
 
-    private void RpEffectsClear() {
+    internal void RpEffectsClear() {
         rpEffectStands.Clear();
         RpSmokeClear();
     }

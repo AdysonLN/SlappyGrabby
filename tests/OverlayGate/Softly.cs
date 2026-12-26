@@ -175,7 +175,7 @@ internal static partial class Program {
     private static unsafe void BadSmoke() {
         const int warp = 5;
         Marshal.ThrowExceptionForHR(D3D11CreateDevice(0, warp, 0, 0, 0, 0, 7, out var device, 0, 0));
-        var pictures = Headless.PluginType.GetField("smokePictures", Headless.Any)!;
+        var pictures = Headless.Dll.GetType("GrabbySlappy.PictureFrames", true)!.GetField("smokePictures", Headless.Any)!;
         var before = pictures.GetValue(null);
         pictures.SetValue(null, new byte[3]);
         try {
@@ -185,7 +185,7 @@ internal static partial class Program {
             var gpu = make.Invoke([Pointer.Box((void*)device, make.GetParameters()[0].ParameterType)]);
             Check("smoke that can't be set up: the rest is there all the same", gpu != null);
             var draw = type.GetMethod("DrawSmoke", Headless.Any)!;
-            var puffs = Array.CreateInstance(Headless.PluginType.GetNestedType("SmokePuff", Headless.Any)!, 1);
+            var puffs = Array.CreateInstance(Headless.Dll.GetType("GrabbySlappy.SmokePuff", true)!, 1);
             var frame = Headless.New("SmokeFrame", ("Puffs", puffs), ("Count", 1), ("Through", Matrix4x4.Identity));
             object? Null(int of) => Pointer.Box(null, draw.GetParameters()[of].ParameterType);
             // (what it's drawn onto isn't looked at before its part is there, and it never is)

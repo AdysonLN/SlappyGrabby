@@ -6,7 +6,7 @@ using SlappyProps;
 namespace GrabbySlappy;
 
 // Soap bubbles in the game: off whoever's blowing them, drawn with the smoke (Aftertouch's Bubble), burst on what's there - a wall, the floor, someone, a hand.
-public sealed partial class Plugin {
+internal sealed partial class PropEffects {
     private readonly SoapBubbles rpSoap = new();
     private bool RpSoapAny => rpSoap.All.Count > 0 || rpSoap.Blowers.Count > 0;
     private static readonly float SoapDrop = Aftertouch.Render.EffectSprite.Colour(new(.86f, .93f, 1));

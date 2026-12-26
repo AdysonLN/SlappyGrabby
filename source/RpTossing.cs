@@ -37,10 +37,10 @@ public sealed partial class Plugin {
         return true;
     }
 
-    private static unsafe (Vector3 At, Vector3 Normal)? RpHits(Vector3 from, Vector3 way, float far) =>
+    internal static unsafe (Vector3 At, Vector3 Normal)? RpHits(Vector3 from, Vector3 way, float far) =>
         BGCollisionModule.RaycastMaterialFilter(from, way, out var hit, far) ? (hit.Point, RpNormal(hit, way)) : null;
 
-    private void RpTossReady(PropScene scene) { scene.Hits = RpHits; scene.Knocked += RpTossKnocks; RpAshReady(scene); }
+    private void RpTossReady(PropScene scene) { scene.Hits = RpHits; scene.Knocked += propEffects.RpTossKnocks; propEffects.RpAshReady(scene); }
 
     /// <summary>(The UI, every frame)</summary>
     private void RpTossStep(PropScene scene) {
@@ -60,16 +60,6 @@ public sealed partial class Plugin {
             if(p.Mouth) { var free = RpHandFor((nint)p.Owner, p.Grip.At); if(free >= 0) RpDo(item, Use.TakeOut, 0, free); }
             else if(p.Side != null) RpTossIt(item);
         }
-    }
-
-    /// <summary>Sparks: a few as it's let go of, a burst of them where it comes down on its lit end's side.</summary>
-    private void RpTossKnocks(Prop p, Vector3 at, float speed) {
-        if(!config.RpSmoke || !p.Lit) return;
-        var many = speed <= 0 ? 5 : (int)Math.Clamp(speed * 5, 3, 16);
-        var size = p.Size * (p.Rig.Thick > .007f ? 1.6f : 1);
-        for(var i = 0; i < many && rpSmoke.Count < SmokeMost; i++)
-            rpSmoke.Add(new Smoke { At = at, Go = new Vector3(Air(-.5f, .5f), speed <= 0 ? Air(-.1f, .4f) : Air(.15f, .5f) * MathF.Min(1 + speed * .5f, 2.4f), Air(-.5f, .5f)), Life = Air(.10f, .42f), From = Air(.0007f, .0014f) * size, To = .0004f * size,
-                Thick = 1, Grow = 1, Stretch = 1, Light = 1, Rise = -4.5f, Drag = 1.6f, Hot = 3 });
     }
 
     // ---- where to

@@ -7,8 +7,38 @@ using SlappyProps;
 namespace GrabbySlappy;
 
 // Smoke off a lit cigarette's tip, a drag blown out, a vape's cloud, the bubbles in a fizzy drink: puffs, each a flat picture of
-// smoke turned to the camera, let go of one after another and carried by the air. Drawn on the card (RpSmokeGpu.cs).
-public sealed partial class Plugin {
+// smoke turned to the camera, let go of one after another and carried by the air. Drawn on the card (PictureFrames.cs).
+/// <summary>What props do beside being there: smoke, steam, flames, sparks and ash, soap bubbles, a pour, a camera's flash, what's heard of them.</summary>
+internal sealed partial class PropEffects(Dictionary<long, RpItem> rpItems, Dictionary<nint, (SlappyProps.Pose Lips, float Scale)> rpLips, Dictionary<nint, Vector3> rpSeams,
+    Dictionary<(nint Who, int Side), RpArm> rpArms, Overlay overlay, OverlayGate picture, SoundEngine sounds, Random random, PropEffects.Asks asks) {
+    /// <summary>What they're told by whoever has them.</summary>
+    internal sealed record Asks(Func<Settings> Config, Func<float> Dt, Func<Vector2> View, Func<bool> PictureOn, Func<bool> ScreenRests, Func<Dictionary<string, PropRig>?> Rigs, Func<long, PictureFor, bool> Ready,
+        Func<nint, bool> Unseen, Func<Prop, nint> WhoHas, Func<nint, nint, nint> ModelOf, Func<nint, nint, nint> StandInOf, PutsBones PutBones, Func<RpItem, Vector3, float> Under,
+        Plays Play, Allows Allow, Func<float> GameVolume, From SoundFrom, Func<string, float[]?> Clip, Func<nint, bool> Alive);
+    internal delegate bool PutsBones(RpItem kept, nint model, nint stand, PropRig rig, Part[] parts, Vector3 grip, Quaternion turn, float size);
+    internal delegate void Plays(string name, Vector3 at, float volume, float far, nint source);
+    internal delegate bool Allows(nint source, out PairChannel? channel);
+    internal delegate float From(Vector3? at, float? far, out float pan, out float? heard);
+    private Settings config => asks.Config();
+    private float lastDt => asks.Dt();
+    private Vector2 viewSize => asks.View();
+    private bool PictureOn => asks.PictureOn();
+    private bool RpScreenRests => asks.ScreenRests();
+    private Dictionary<string, PropRig>? rpRigs => asks.Rigs();
+    private bool GhostHostReady(long now, PictureFor who) => asks.Ready(now, who);
+    private bool RpUnseen(nint who) => asks.Unseen(who);
+    private nint RpWhoHas(Prop p) => asks.WhoHas(p);
+    private nint RpModelOf(nint owner, nint slot) => asks.ModelOf(owner, slot);
+    private nint StandInOf(nint holder, nint leashed) => asks.StandInOf(holder, leashed);
+    private bool RpPutBones(RpItem kept, nint model, nint stand, PropRig rig, Part[] parts, Vector3 grip, Quaternion turn, float size) => asks.PutBones(kept, model, stand, rig, parts, grip, turn, size);
+    private float RpUnder(RpItem item, Vector3 at) => asks.Under(item, at);
+    private void PlaySound(string name, Vector3 at, float volume, float far, nint source) => asks.Play(name, at, volume, far, source);
+    private bool AllowSound(nint source, out PairChannel? channel) => asks.Allow(source, out channel);
+    private float GameSoundVolume() => asks.GameVolume();
+    private float SoundFrom(Vector3? at, float? far, out float pan, out float? heard) => asks.SoundFrom(at, far, out pan, out heard);
+    private float[]? SoundClip(string name) => asks.Clip(name);
+    private bool ObjectAlive(nint who) => asks.Alive(who);
+
     internal struct Smoke { public Vector3 At, Go; public float Age, Life, From, To, Thick, Turn, Spin, Own, Stretch, Light, Rise, Drag, Sway, Grow; public int Tile, Hot; public Vector3 Along; public long Who; }   // (Along: a stretch of a thread drawn out by someone moving, half of it; Who: whose breath)
     internal struct Walk { public Vector3 Was, By, Head; public float Size; public bool Had; }   // (someone on the move: how fast; the middle of their head)
     private readonly Dictionary<long, Walk> rpWalks = new();
@@ -16,13 +46,12 @@ public sealed partial class Plugin {
 
     private readonly List<Smoke> rpSmoke = new();
     private readonly Dictionary<long, Smoker> rpSmokers = new();
-    private readonly Dictionary<nint, (SlappyProps.Pose Lips, float Scale)> rpLips = ByAddress.Map<(SlappyProps.Pose Lips, float Scale)>();
-    private readonly Random rpAir = new();
+    internal readonly Random rpAir = new();
     private readonly SmokePuff[][] rpSmokeSpare = { new SmokePuff[SmokeMost], new SmokePuff[SmokeMost], new SmokePuff[SmokeMost], new SmokePuff[SmokeMost] };
     private int rpSmokeTurn;
     private float rpSmokeTime;
 
-    private bool RpSmokeAny => rpSmoke.Count > 0 || rpFlows.Count > 0 || rpRuns.Count > 0 || overlay.Has(OverlayLayer.Smoke) || overlay.Has(OverlayLayer.Pour);
+    internal bool RpSmokeAny => rpSmoke.Count > 0 || rpFlows.Count > 0 || rpRuns.Count > 0 || overlay.Has(OverlayLayer.Smoke) || overlay.Has(OverlayLayer.Pour);
     private float Air(float from, float to) => from + (to - from) * rpAir.NextSingle();
 
     private void RpSmokeClear() {
@@ -40,7 +69,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(The bone update, the props where they are) a moment on.</summary>
-    private void RpSmokeStep(PropScene scene) {
+    internal void RpSmokeStep(PropScene scene) {
         if(!config.RpSmoke && rpSmokers.Count > 0) RpSmokeClear();   // (a pour's no smoke: that stays)
         var dt = Math.Clamp(lastDt, 0, .1f);
         rpSmokeTime = (rpSmokeTime + dt) % 3600;

@@ -60,16 +60,7 @@ public sealed partial class Plugin {
         }
         scene.Smash(p.Id);
         PlaySound($"rp_break_{(p.Type is "rp_mug" or "rp_cup" or "rp_espresso" or "rp_teacup" or "rp_teapot" or "rp_milkjug" ? "cup" : p.Rig.Cap.Length > 0 || p.Type is "rp_bong" or "rp_ashtray" or "rp_decanter" ? "bottle" : "glass")}_{random.Next(1, 4)}", hit, Math.Clamp(.45f + how.Hard * .05f, .5f, 1), far: 22, source: (nint)p.Owner);
-        RpGlitter(hit, how.Way, how.Hard, size);
-    }
-
-    /// <summary>The finest of it: a moment's glitter off where it was hit.</summary>
-    private void RpGlitter(Vector3 at, Vector3 way, float hard, float size) {
-        if(!config.RpSmoke) return;
-        var many = (int)Math.Clamp(hard * 3, 8, 26);
-        for(var i = 0; i < many && rpSmoke.Count < SmokeMost; i++)
-            rpSmoke.Add(new Smoke { At = at + way * .02f, Go = (way * Air(.4f, 1.6f) + new Vector3(Air(-1, 1), Air(-.2f, 1), Air(-1, 1))) * Air(.5f, 1.6f), Life = Air(.14f, .5f), From = Air(.0006f, .0013f) * size, To = .0004f * size,
-                Thick = 1, Grow = 1, Stretch = 1, Light = 1, Rise = -5.5f, Drag = 1.2f, Hot = 0 });
+        propEffects.RpGlitter(hit, how.Way, how.Hard, size);
     }
 
     /// <summary>(The window, under a held one that can) whether it breaks.</summary>

@@ -232,7 +232,7 @@ public sealed partial class Plugin {
         ("White and gold", "f2ede6d9c7a8e3b65af7f1e4"), ("Baby pink", "f6b9d0fff0f5e9dfe3ff7fb0"), ("Lilac", "cdbbe88d6fc7d5d8defff3fa"), ("Cherry", "a3122b2a1015e3b65affd7de"),
         ("Emerald", "12402f0d1f19e3b65abfe8cf"), ("Denim", "35507ac98a4bc9a06aefe6d6"), ("Mint", "bfe5d6ffffffd5d8de7ac7ae"), ("Chocolate", "4a2c1cc9965fe3b65af2e2c8"),
     };
-    private static string RpDyesOf(RpItem item) => item.Dyes.Length == 24 ? item.Dyes : string.Concat(item.P.Rig.Zones);
+    internal static string RpDyesOf(RpItem item) => item.Dyes.Length == 24 ? item.Dyes : string.Concat(item.P.Rig.Zones);
     internal static bool RpDyesFit(string dyes) => dyes.Length == 24 && dyes.All(char.IsAsciiHexDigit);
     internal static Vector3 RpDyeAt(string dyes, int zone) => dyes.Length < zone * 6 + 6 ? Vector3.One : new Vector3(byte.Parse(dyes.AsSpan(zone * 6, 2), NumberStyles.HexNumber), byte.Parse(dyes.AsSpan(zone * 6 + 2, 2), NumberStyles.HexNumber), byte.Parse(dyes.AsSpan(zone * 6 + 4, 2), NumberStyles.HexNumber)) / 255f;
     internal static string RpDyeWith(string dyes, int zone, Vector3 colour) {
@@ -259,23 +259,6 @@ public sealed partial class Plugin {
             if(tint.Length != 4 || row is < 0 or > 31 || zone is < 0 or > 3) continue;
             var c = Vector3.Clamp(four[zone] * tint[2] + new Vector3(tint[3]), Vector3.Zero, Vector3.One);
             for(var ch = 0; ch < 3; ch++) System.Buffers.Binary.BinaryPrimitives.WriteHalfLittleEndian(table[(64 * row + ch * 2)..], (Half)(ch == 0 ? c.X : ch == 1 ? c.Y : c.Z));
-        }
-    }
-
-    /// <summary>(The UI, every frame) in its colours, whenever those aren't what it was last painted.</summary>
-    private void RpLiveDye(RpItem item, nint stand) {
-        var p = item.P;
-        var now = clock.Elapsed.TotalSeconds;
-        if(item.LiveOn != stand) { RpLiveNew(item, stand, now); item.Dyed = string.Empty; }
-        if(!item.LiveOk || item.Dyed == item.Dyes || now - item.LiveAt < .06) return;
-        item.LiveAt = now;
-        var dyes = RpDyesOf(item);
-        try {
-            if(RpRetint(stand, p.Type, (table, solid) => RpDyeTable(table, p.Rig, dyes, solid)) is { } done) { if(done) (item.Dyed, item.LiveMade) = (item.Dyes, RpTableThere(stand)); else RpLiveCant(item); }
-            else if(now - item.LiveFrom > 3) RpLiveCant(item);
-        } catch(Exception ex) {
-            rpLiveBroken = true;
-            Log.Warning(ex, "[props] a bag's colours can't be changed here");
         }
     }
 }

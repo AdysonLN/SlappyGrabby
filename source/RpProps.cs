@@ -88,7 +88,7 @@ public sealed partial class Plugin {
     private const int RpPoseFirst = 4;                     // (how a cigarette, a joint are held till you've chosen: Reversed)
     internal const int RpMost = 40;                         // (one character's at once: two in hand, the rest put down - a bar's worth)
     private const int RpSlotFirst = 100, RpSlots = 64;     // (their models: their "leashed" half a number of its own)
-    private const int RpFlashSlot = 170;
+    internal const int RpFlashSlot = 170;
     internal static bool RpSlot(nint leashed) => leashed is >= RpSlotFirst and < RpSlotFirst + RpSlots or RpFlashSlot or >= RpWreckFirst and < RpWreckFirst + RpWreckSlots or >= RpTestSlot and < RpTestSlot + RpTestMost + RpMost;
 
     internal sealed class RpItem {
@@ -158,6 +158,8 @@ public sealed partial class Plugin {
     }
 
     private readonly Dictionary<long, RpItem> rpItems = new();
+    private readonly PropEffects propEffects;
+    private readonly DrinkColour drinkColour;
     internal bool RpAnyMine { get { if(SelfActor() is { } me) foreach(var item in rpItems.Values) if(item.P.Owner == me.Address) return true; return false; } }
 
     /// <summary>One arm holding one, as it's posed: kept till it's down again.</summary>
@@ -326,7 +328,7 @@ public sealed partial class Plugin {
         rpPlacing = 0;
         rpHeads.Clear();
         rpGazes.Clear();
-        RpEffectsClear();
+        propEffects.RpEffectsClear();
     }
 
     private readonly Retries<nint> rpRests = new();        // (whose props failed. 0: everyone's)
@@ -352,31 +354,6 @@ public sealed partial class Plugin {
     private void RpPutAway(nint who) {
         foreach(var id in rpItems.Where(i => i.Value.P.Owner == who).Select(i => i.Key).ToArray()) RpLetGo(id);
         rpPlacing = 0;
-    }
-
-    /// <summary>The model's look: the drink's own colour, or what it's been mixed to. A new look is a new model: only for one that isn't there
-    /// yet, one whose colour can't be changed on it (RpColour.cs), or one that's to be seen through now, or not any more.</summary>
-    internal static void RpLookOf(RpItem item, double now = -1) {
-        var p = item.P;
-        Vector3? tint = null;
-        if(p.Rig.Kind == "drink" && !p.Rig.Can && p.Fill > 0) {   // (a can: its drink's not to be seen)
-            var own = Convert.FromHexString(p.Rig.Looks[..6]);
-            var shown = new Vector3(MathF.Pow(p.Liquid.X, 1 / 2.2f), MathF.Pow(p.Liquid.Y, 1 / 2.2f), MathF.Pow(p.Liquid.Z, 1 / 2.2f));
-            shown = new Vector3(MathF.Round(shown.X * 24), MathF.Round(shown.Y * 24), MathF.Round(shown.Z * 24)) / 24;
-            if(Vector3.Distance(shown, new Vector3(own[0], own[1], own[2]) / 255f) > .07f) tint = Vector3.Clamp(shown, Vector3.Zero, Vector3.One);
-        }
-        var skin = p.Clouded ? "milky" : LeashSkinClassic;
-        var look = LookKey(p.Type, skin, tint);
-        if(item.Look.Length == 0 || item.LiveOn == 0) { if(item.Look.Length == 0 || !p.Busy) (item.Look, item.ThickAt) = (look, -1); return; }
-        if(item.Look == look || SkinPart(item.Look) == skin) item.ThickAt = -1;
-        if(p.Busy || item.Look == look) return;
-        if(SkinPart(item.Look) != skin) {
-            // (empty: as it was till there's something in it again. And only once it's stayed so a moment: someone going through colours)
-            if(p.Fill <= 0) return;
-            if(item.ThickAt < 0) item.ThickAt = now;
-            if(now - item.ThickAt < .3) return;
-        } else if(item.LiveOk) return;
-        (item.Look, item.ThickAt) = (look, -1);
     }
 
     // ---------------------------------------------------------------- the UI side, every frame
@@ -430,7 +407,7 @@ public sealed partial class Plugin {
         RpBakeStep();
         foreach(var item in rpItems.Values) {
             if(!item.P.Still && (item.Calm <= RpCalmAfter || (renderFrame + item.P.Id) % 16 == 0)) {
-                RpLiveColour(item);
+                drinkColour.RpLiveColour(item);
                 RpLookOf(item, clock.Elapsed.TotalSeconds);
             }
             if(!item.Near) continue;
@@ -471,7 +448,7 @@ public sealed partial class Plugin {
         if(rpScene is not { } scene) return;
         try {
             RpArmsIdle();
-            if(rpItems.Count == 0 && rpArms.Count == 0 && rpHeads.Count == 0 && leans.Count == 0 && !RpSmokeAny && rpWrecks.Count == 0) return;
+            if(rpItems.Count == 0 && rpArms.Count == 0 && rpHeads.Count == 0 && leans.Count == 0 && !propEffects.RpSmokeAny && rpWrecks.Count == 0) return;
             StepRpProps(scene);
         } catch(Exception ex) {
             // (never the whole bone update with it: these put away, and that's that)
@@ -568,10 +545,10 @@ public sealed partial class Plugin {
         foreach(var item in now5) try {
             if(item.P.Pack != null && !item.Hidden && rpItems.ContainsKey(item.P.Id)) RpPlace(item);   // (as its pack's drawn)
         } catch(Exception ex) { RpPutOff((nint)item.P.Owner, ex); }
-        RpEffects(scene);
+        propEffects.RpEffects(scene);
         RpPoseWrecks();
-        RpHear(scene);
-        RpSmokeStep(scene);
+        propEffects.RpHear(scene);
+        propEffects.RpSmokeStep(scene);
         foreach(var who in posed) { RecordPre(who); Follow(who); }
     }
 

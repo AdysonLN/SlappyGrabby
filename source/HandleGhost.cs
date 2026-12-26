@@ -110,7 +110,7 @@ public sealed partial class Plugin {
 
     /// <summary>(The bones as drawn, Customize+ and all) the ghost put on the hand that's lit. (And what the windows show, by this picture's camera.)</summary>
     private unsafe void RecordHandleGhost() {
-        SeenThroughNow();
+        SeenThroughNow(overlay);
         var now = Environment.TickCount64;
         if(handleLit < .02f || now - handleAt > 150 || !config.ShowPosePreview || !overlay.Up || !ObjectAlive(handleShown.Who)) {
             overlay.Hide(OverlayLayer.Handle);

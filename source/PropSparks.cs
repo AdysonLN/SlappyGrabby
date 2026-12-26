@@ -6,8 +6,8 @@ namespace GrabbySlappy;
 
 // Ash knocked off a cigarette: flakes of it coming down, a few sparks that go out on the way, a breath of dust. (The end of it that breaks off
 // in one piece: the model's own.) Everybody sees it by themselves, off the tap they've been told of.
-public sealed partial class Plugin {
-    private void RpAshReady(PropScene scene) => scene.Fell_ += RpAshFalls;
+internal sealed partial class PropEffects {
+    internal void RpAshReady(PropScene scene) => scene.Fell_ += RpAshFalls;
 
     /// <summary>So much of it (0 to 1), off its end as it is now.</summary>
     private void RpAshFalls(Prop p, float much) {
@@ -46,5 +46,24 @@ public sealed partial class Plugin {
         // (and what's too fine to fall)
         for(var i = 0; i < 3 && rpSmoke.Count < SmokeMost - 40; i++)
             rpSmoke.Add(new Smoke { At = at, Go = new Vector3(Air(-.05f, .05f), Air(-.12f, -.03f), Air(-.05f, .05f)), Life = Air(.5f, .95f), From = .0025f * size, To = Air(.010f, .020f) * size, Thick = .10f + .10f * much, Grow = .8f, Turn = Air(0, MathF.Tau), Spin = Air(-.6f, .6f), Own = Air(0, 60), Stretch = 1, Light = Air(.7f, .85f), Rise = -.02f, Drag = 2.4f, Sway = .03f, Tile = rpAir.Next(8) });
+    }
+
+    /// <summary>The finest of it: a moment's glitter off where it was hit.</summary>
+    internal void RpGlitter(Vector3 at, Vector3 way, float hard, float size) {
+        if(!config.RpSmoke) return;
+        var many = (int)Math.Clamp(hard * 3, 8, 26);
+        for(var i = 0; i < many && rpSmoke.Count < SmokeMost; i++)
+            rpSmoke.Add(new Smoke { At = at + way * .02f, Go = (way * Air(.4f, 1.6f) + new Vector3(Air(-1, 1), Air(-.2f, 1), Air(-1, 1))) * Air(.5f, 1.6f), Life = Air(.14f, .5f), From = Air(.0006f, .0013f) * size, To = .0004f * size,
+                Thick = 1, Grow = 1, Stretch = 1, Light = 1, Rise = -5.5f, Drag = 1.2f, Hot = 0 });
+    }
+
+    /// <summary>Sparks: a few as it's let go of, a burst of them where it comes down on its lit end's side.</summary>
+    internal void RpTossKnocks(Prop p, Vector3 at, float speed) {
+        if(!config.RpSmoke || !p.Lit) return;
+        var many = speed <= 0 ? 5 : (int)Math.Clamp(speed * 5, 3, 16);
+        var size = p.Size * (p.Rig.Thick > .007f ? 1.6f : 1);
+        for(var i = 0; i < many && rpSmoke.Count < SmokeMost; i++)
+            rpSmoke.Add(new Smoke { At = at, Go = new Vector3(Air(-.5f, .5f), speed <= 0 ? Air(-.1f, .4f) : Air(.15f, .5f) * MathF.Min(1 + speed * .5f, 2.4f), Air(-.5f, .5f)), Life = Air(.10f, .42f), From = Air(.0007f, .0014f) * size, To = .0004f * size,
+                Thick = 1, Grow = 1, Stretch = 1, Light = 1, Rise = -4.5f, Drag = 1.6f, Hot = 3 });
     }
 }

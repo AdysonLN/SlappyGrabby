@@ -6,7 +6,7 @@ namespace GrabbySlappy;
 
 // Steam off what's hot: a cup of coffee, tea, chocolate - thin curls off the top of it, less and less as it cools (Prop.Heat). A pot's
 // comes out of its spout, a paper cup's out of the hole in its lid. With the smoke: the same puffs, the same air.
-public sealed partial class Plugin {
+internal sealed partial class PropEffects {
     private const float SteamNear = 4, SteamFar = 14;      // (metres from the camera: all of it; none any more)
     private const int SteamMost = 420;                     // (puffs of it at once, everyone's: a full cafe's cups share them)
     private float rpSteamWants, rpSteamWanted;             // (...as many as there'd be: this frame's, the last one's)

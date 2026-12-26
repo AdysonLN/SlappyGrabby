@@ -1,6 +1,7 @@
 using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Numerics;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Kernel;
@@ -12,9 +13,8 @@ namespace GrabbySlappy;
 // A drink's colour changed on the glass that's there, as it's poured into: its materials' table of colours made anew, the way
 // Penumbra's material editor shows a change. Wherever anything about it isn't just as expected it's left alone, and a new glass
 // made instead once it's still (RpLookOf).
-public sealed partial class Plugin {
-    /// <summary>What someone's mixed and kept: a name, how it looks, how strong.</summary>
-    public sealed class RpKeptMix { public string Name = string.Empty; public Vector3 Colour; public float Strength, Wakes; }
+internal sealed class DrinkColour(Dictionary<long, RpItem> rpItems, Stopwatch clock, Func<nint, nint, nint> RpModelOf, Func<string> folder) {
+    private string rpFolder => folder();
 
     internal static readonly (string Name, Vector3 Colour)[] RpColours = {
         ("Water", new(.83f, .90f, .93f)), ("Whisky", new(.64f, .38f, .06f)), ("Beer", new(.91f, .66f, .13f)), ("Champagne", new(.93f, .82f, .50f)), ("Red wine", new(.29f, .04f, .09f)), ("Cola", new(.17f, .06f, .03f)),
@@ -29,7 +29,7 @@ public sealed partial class Plugin {
     private readonly Dictionary<string, byte[]?> rpTables = new();   // (each material's table as its file has it)
 
     /// <summary>(The UI, every frame) one whose colour's changed since it was made: its tables made anew, a few times a second.</summary>
-    private void RpLiveColour(RpItem item, bool arrived = false) {
+    internal void RpLiveColour(RpItem item, bool arrived = false) {
         var p = item.P;
         if(p.Rig.Zones.Length == 4) { if(!rpLiveBroken && (arrived || item.Shown && !item.Hidden)) { if(RpModelOf((nint)p.Owner, item.Slot) is var there and not 0) { if(item.LiveOn == there && item.LiveMade != 0 && RpTableThere(there) != item.LiveMade) item.LiveOn = 0; RpLiveDye(item, there); } else item.LiveOn = 0; } return; }
         if(rpLiveBroken || p.Rig.Kind != "drink" || p.Rig.Can || !arrived && (!item.Shown || item.Hidden)) return;
@@ -68,7 +68,7 @@ public sealed partial class Plugin {
     internal static Vector3 RpOwnColour(PropRig rig) { var own = Convert.FromHexString(rig.Looks[..6]); return RpLinear(new Vector3(own[0], own[1], own[2]) / 255f); }
 
     /// <summary>(The game's tick) its model's just come, or come anew: in the colour it has by now before it's seen.</summary>
-    private void RpArrived(nint owner, nint slot) {
+    internal void RpArrived(nint owner, nint slot) {
         foreach(var item in rpItems.Values) if(item.P.Owner == owner && item.Slot == slot) RpLiveColour(item, true);
     }
 
@@ -157,5 +157,47 @@ public sealed partial class Plugin {
             if(at + 2048 <= data.Length) table = data.AsSpan(at, 2048).ToArray();
         }
         return rpTables[key] = table;
+    }
+
+    /// <summary>(The UI, every frame) in its colours, whenever those aren't what it was last painted.</summary>
+    private void RpLiveDye(RpItem item, nint stand) {
+        var p = item.P;
+        var now = clock.Elapsed.TotalSeconds;
+        if(item.LiveOn != stand) { RpLiveNew(item, stand, now); item.Dyed = string.Empty; }
+        if(!item.LiveOk || item.Dyed == item.Dyes || now - item.LiveAt < .06) return;
+        item.LiveAt = now;
+        var dyes = RpDyesOf(item);
+        try {
+            if(RpRetint(stand, p.Type, (table, solid) => RpDyeTable(table, p.Rig, dyes, solid)) is { } done) { if(done) (item.Dyed, item.LiveMade) = (item.Dyes, RpTableThere(stand)); else RpLiveCant(item); }
+            else if(now - item.LiveFrom > 3) RpLiveCant(item);
+        } catch(Exception ex) {
+            rpLiveBroken = true;
+            Log.Warning(ex, "[props] a bag's colours can't be changed here");
+        }
+    }
+
+    /// <summary>The model's look: the drink's own colour, or what it's been mixed to. A new look is a new model: only for one that isn't there
+    /// yet, one whose colour can't be changed on it (RpColour.cs), or one that's to be seen through now, or not any more.</summary>
+    internal static void RpLookOf(RpItem item, double now = -1) {
+        var p = item.P;
+        Vector3? tint = null;
+        if(p.Rig.Kind == "drink" && !p.Rig.Can && p.Fill > 0) {   // (a can: its drink's not to be seen)
+            var own = Convert.FromHexString(p.Rig.Looks[..6]);
+            var shown = new Vector3(MathF.Pow(p.Liquid.X, 1 / 2.2f), MathF.Pow(p.Liquid.Y, 1 / 2.2f), MathF.Pow(p.Liquid.Z, 1 / 2.2f));
+            shown = new Vector3(MathF.Round(shown.X * 24), MathF.Round(shown.Y * 24), MathF.Round(shown.Z * 24)) / 24;
+            if(Vector3.Distance(shown, new Vector3(own[0], own[1], own[2]) / 255f) > .07f) tint = Vector3.Clamp(shown, Vector3.Zero, Vector3.One);
+        }
+        var skin = p.Clouded ? "milky" : LeashSkinClassic;
+        var look = LookKey(p.Type, skin, tint);
+        if(item.Look.Length == 0 || item.LiveOn == 0) { if(item.Look.Length == 0 || !p.Busy) (item.Look, item.ThickAt) = (look, -1); return; }
+        if(item.Look == look || SkinPart(item.Look) == skin) item.ThickAt = -1;
+        if(p.Busy || item.Look == look) return;
+        if(SkinPart(item.Look) != skin) {
+            // (empty: as it was till there's something in it again. And only once it's stayed so a moment: someone going through colours)
+            if(p.Fill <= 0) return;
+            if(item.ThickAt < 0) item.ThickAt = now;
+            if(now - item.ThickAt < .3) return;
+        } else if(item.LiveOk) return;
+        (item.Look, item.ThickAt) = (look, -1);
     }
 }

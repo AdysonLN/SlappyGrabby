@@ -8,8 +8,8 @@ using SlappyProps;
 namespace GrabbySlappy;
 
 // A drink on its way down - poured, or out of a glass turned over: bits of it that fall by themselves (RpStream.cs), drawn see-through
-// (RpScreen.cs). Far off, or where that can't be drawn: one flat strip turned to the camera and a few drops, with the smoke (RpSmoke.cs).
-public sealed partial class Plugin {
+// (PictureFrames.cs). Far off, or where that can't be drawn: one flat strip turned to the camera and a few drops, with the smoke (PropEffects.cs).
+internal sealed partial class PropEffects {
     internal sealed class Strip { public Vector3 Lip; public float Since, Stopped = -1, Drop, Wide, Owed, Size, Tint; public bool On, Floor; }
     private readonly Dictionary<long, Strip> rpFlows = new();
     private readonly List<SmokePuff> rpStreams = new();   // (where: the world's)

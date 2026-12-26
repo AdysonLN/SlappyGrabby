@@ -152,7 +152,7 @@ internal sealed unsafe class NativeGhostGpu : IDisposable {
         });
     }
 
-    /// <summary>A drink on its way down, and what a few do to the screen (RpScreen.cs).</summary>
+    /// <summary>A drink on its way down, and what a few do to the screen (PictureFrames.cs).</summary>
     public bool DrawScreen(ID3D11DeviceContext* immediate, ID3D11Texture2D* backbuffer, ID3D11Texture2D* sceneDepth, Vector2 sceneSize, PourFrame? liquid, ScreenMood? mood) {
         if(screen == null && !makingScreen.TryTake(out screen)) {
             var on = (nint)device;

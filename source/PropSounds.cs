@@ -9,12 +9,12 @@ namespace GrabbySlappy;
 // What props are heard doing: a lighter struck and shut, smoke breathed out - in a man's breath or a softer one, by the body
 // they've on (as it's drawn: Glamourer's, a pair's as they have it) - bottles and cans opened, bites, things put down. And what goes on for
 // as long as it's done: pouring, the last of a drink up a straw.
-public sealed partial class Plugin {
+internal sealed partial class PropEffects {
     // (how loud, and how far from the camera there's anything of it: a breath only right by them, a lighter's clink across a table)
     private const float RpBreathLoud = .30f, RpBreathTo = 5, RpClinkLoud = .45f, RpClinkTo = 11;
     private const int RpCrunches = 11, RpPuts = 5;
 
-    private void RpHear(PropScene scene) {
+    internal void RpHear(PropScene scene) {
         foreach(var (actor, what, at, of) in scene.Sounds) {
             if(RpSoundOf(what, of, DrawnFemale((nint)actor), rpAir) is not { } s) continue;
             // (nobody looking at them: from where they are)
@@ -82,7 +82,7 @@ public sealed partial class Plugin {
     private static float RpSlurps(Prop p) => !p.ByStraw || !p.AtLips || p.Near < .9f || p.Fill <= .002f ? 0 : .22f + .78f * (1 - Math.Clamp((p.Fill - .06f) / .16f, 0, 1));
 
     /// <summary>(The UI, every frame) those going on: begun, as loud as they are from here, let fade.</summary>
-    private void UpdateRpLoops() {
+    internal void UpdateRpLoops() {
         if(rpGoing.IsEmpty && rpLoops.Count == 0) return;
         var now = Environment.TickCount64;
         foreach(var (key, s) in rpGoing) {

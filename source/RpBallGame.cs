@@ -259,7 +259,7 @@ public sealed partial class Plugin {
         foreach(var board in rpItems.Values) {
             if(board.P.Rig.Kind != "dartboard" || !board.P.Placed || RpDartOn(dart, board) is not { } at) continue;
             var (points, says) = BallShapes.Worth(at.X, at.Y); dart.InBoard = RpClock;
-            PlaySound("rp_dart_hit", dart.P.Grip.At, .30f * (.92f + .16f * rpAir.NextSingle()), far: 10, source: (nint)dart.P.Owner);
+            PlaySound("rp_dart_hit", dart.P.Grip.At, .30f * (.92f + .16f * propEffects.rpAir.NextSingle()), far: 10, source: (nint)dart.P.Owner);
             var top = RpBullOf(board.P) + Vector3.UnitY * (.36f * board.P.Size);
             RpShoutAt(top, says, points >= 40); RpRound(dart, top, points);
             return;
