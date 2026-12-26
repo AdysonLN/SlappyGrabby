@@ -55,6 +55,7 @@ internal static partial class Program {
         var file = Path.Combine(Headless.Meta("Here"), "leaning.txt");
         if(args is ["write"]) { File.WriteAllLines(file, said); return 0; }
         TrialLegs();
+        RecordingHeaders();
         KeepKneeling();
         Wheel();
         var was = File.ReadAllLines(file);
