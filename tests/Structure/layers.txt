@@ -273,6 +273,8 @@
   BarSips
   Bartending
   Bellies
+  BodyAims
+  BodyProjection
   BodyRoom
   BoxedGlass
   Cages
@@ -657,7 +659,6 @@
   Actors.cs
   ArmAnswers.cs
   Balloon.cs
-  BodyView.cs
   CharacterSigns.cs
   Climax.cs
   ClimaxCapture.cs
@@ -776,6 +777,7 @@
   Watchers.cs
 5 Edges:
   ArmSync
+  BodyView
   CageWindow
   CharacterListWindow
   CharacterStatus

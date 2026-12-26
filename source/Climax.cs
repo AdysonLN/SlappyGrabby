@@ -175,7 +175,7 @@ public sealed partial class Plugin {
         shafts.SoftNearbyUpdate(standIns);
         shaftTips.UpdateTipFixes();
         floorDebug.Draw();
-        DrawBodyView();
+        bodyView.Draw();
         if(!config.Enabled || SelfLalafell || SelfActor() is not { } self) {
             // (not played for you: let go of - not piling up, and all played at once later)
             climaxAsked.Clear(); remoteClimaxes.Clear(); flood.ForgetQueuedFloods(); otherClimaxAsked.Clear();

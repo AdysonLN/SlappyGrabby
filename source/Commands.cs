@@ -44,7 +44,7 @@ public sealed partial class Plugin {
                 case Verb.ClearGroup: cumGroup.Clear(); return;
                 case Verb.Cum: CumNowCommand(); return;
                 case Verb.Floor: floorDebug.Toggle(); return;
-                case Verb.Body: BodyViewToggle(); return;
+                case Verb.Body: bodyView.Toggle(); return;
                 case Verb.TestGpose: GposeSettingsDebug(); return;
                 case Verb.Gape: TestGapeCommand(arg); return;
                 case Verb.Belly: BellyCommand(); return;
