@@ -430,6 +430,8 @@ a skeleton there, and there's no prop, toy or leash: so this is the plugin with 
 | `carried weapons` | 64 | 0 | 52d661e |
 | `balloon` | 32 | 0 | 52d661e |
 
+Since then, counted the same way: `deleting objects` 184 to 0 (c298b00).
+
 Set against the 20 to 87 KB a frame of ours in the game (2.1) these are small. The larger savings should be where something is going on,
 and those were only counted:
 

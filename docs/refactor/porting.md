@@ -2,7 +2,7 @@
 
 For a contributor, or their agent, who has a branch or a habit from before the refactor.
 
-Describes `main` at `4578582`. Where this page and the code differ, the code is right.
+Describes `main` at `2a994e3`. Where this page and the code differ, the code is right.
 
 Start with [README.md](README.md). The rules for new code: [architecture.md, section 7](architecture.md#7-rules-for-new-code). The members and caches that were replaced: [architecture.md, section 12](architecture.md#12-where-did-x-go).
 
@@ -133,7 +133,7 @@ A change to the old arm has nowhere to go. Every arm is placed by APE (submodule
 |---|---|
 | Frame, unloading, errors | `Frame`, `FrameSteps`, `Unload`, `Retry`, `CrashNote`, `Commands`, `Globals`, `OrderLooks` (who runs before us on the bone update), `GameHooks` (every hook of ours) |
 | Settings | `Settings`, `SettingsStore`, `Migrations` |
-| Who is there, what is kept of them | `Presence`, `PresenceCopies`, `PresenceIdents`, `ByAddress`, `Skeletons`, `OwnObjects`, `FirstTouch` |
+| Who is there, what is kept of them | `Presence`, `PresenceCopies`, `PresenceIdents`, `ByAddress`, `Skeletons`, `OwnObjects` (the rules), `OwnObjectsGame` (makes and deletes our characters), `FirstTouch` |
 | Drawing in the game's picture | `Overlay` (the hooks and when it is drawn), `OverlaySlots` (what there is to draw), `OverlayGate` (whether it may), `OverlaySwap`, `GhostKept` (a hand's ghost) |
 | Files on disk | `WrittenFiles`, `PackFolder`, `ModPaths` |
 | Sound | `SoundEngine`, `SoundOutput`, `SoundClips`, `SoundReverb`. `AudioSessions` is a class of its own now |
@@ -308,8 +308,10 @@ An address you looked up a moment ago in the same step needs none of this. One f
 
 | Before | Now |
 |---|---|
-| `DeleteCloneIndex(index)` | `DeleteCloneIndex(actor.Index, actor.Address)`: another object in that slot is left alone |
-| Making a character | `MakeCharacter(com)` only, then `ownCharacters.Made(index, address)` |
+| Making a character, and noting its index and address | `if(ownObjects.Make(out var made) is not { } own) return;`, then keep `own`. It is noted already |
+| `com->GetObjectByIndex(index) == address` | `own.There` |
+| `DeleteCloneIndex(index)`, also with an address | `ownObjects.LetGo(own)`: another object in that slot is left alone |
+| Deleting a temporary Penumbra collection, or files, beside it | `ownObjects.OnceGone(() => ...)`, after `LetGo` |
 | Destroying a loose model yourself | `LooseAway(model)` (`RpWeapon.cs`) |
 | `actor->IsVisible = true` on a stand-in | `ShowStandIn(prop, self.Address, DpsPropSlot)`: shown once its model is its own |
 

@@ -1,6 +1,6 @@
 # Decisions
 
-What was decided in the refactor, why, what was turned down, and what follows for your code. State: 2026-12-26, `main` at 4578582. Start with [README.md](README.md).
+What was decided in the refactor, why, what was turned down, and what follows for your code. State: 2026-12-26, `main` at 2a994e3. Start with [README.md](README.md).
 
 Everything here is on `main` unless it stands under a heading that says "planned".
 
@@ -217,7 +217,7 @@ For you:
 
 ## 6. Our own game objects
 
-Commit 6bc9518, `OwnObjects.cs` (`OwnCharacters`, `RetiredModels`), suite `tests/OwnObjects`.
+Commits 6bc9518, bfb154e to 2a994e3, `OwnObjects.cs` and `OwnObjectsGame.cs`, suite `tests/OwnObjects`.
 
 | Decision | Why |
 |---|---|
@@ -226,10 +226,15 @@ Commit 6bc9518, `OwnObjects.cs` (`OwnCharacters`, `RetiredModels`), suite `tests
 | A model the world no longer lists is forgotten, not freed | The game has freed it |
 | Characters are deleted at the end of the bone update, loose models in the framework tick | The first is known to be safe with Customize+, the second is the known way for such objects. Moving loose models into the bone update too was turned down as one unknown more |
 | Turning the plugin off also removes actors and the test copy | Nothing looks after them while it is off |
+| Who makes a character gets an `Own`, not an index and an address (c298b00) | Each feature compared the two by itself, and in its own way. Now one place says there, going or gone |
+| Once seen gone, an `Own` stays gone | The next character in that slot is at the same address. Without this the old one would seem to be back |
+| A Penumbra collection and a look's files go only after the character (52bb42f) | It is still drawn with them for 0.3 s. And Penumbra fills a new collection in its next tick: one deleted before that gave "no cache exists" |
+| `OnceGone` waits for everybody let go of so far, not for one character | One collection can be on several stand-ins. It costs at most a moment more |
+| What is under a copy is written only on the game version it is known for (e85ac5b) | They are bare offsets. On another version they may be anything, and wrong footsteps are the smaller harm. Which version they were found on wasn't recorded, so it is the one of the day of the check, 2026.11.25.0000.0000. On it they lie inside the character's `MoveController`; what they mean there wasn't looked at again |
 
-Known limit: characters are made in a fixed store, so somebody else's can get the same slot and the same address. That is noticed only while the slot is empty.
+Known limit: characters are made in a fixed store, so somebody else's can get the same slot and the same address. That is noticed only if the slot was looked at while it was empty, which every bone update does. Another one of ours in the slot is always told apart.
 
-For you: `LooseAway` is the only way out for a loose model, `DeleteCloneIndex(index, address)` for a character. A stand-in is shown through `ShowStandIn`, never by setting `IsVisible`, because it can first be drawn with another's model (7744302, d0f706f).
+For you: `LooseAway` is the only way out for a loose model, `ownObjects.LetGo(own)` for a character. A stand-in is shown through `ShowStandIn`, never by setting `IsVisible`, because it can first be drawn with another's model (7744302, d0f706f).
 
 ## 7. Drawing in the game's picture
 

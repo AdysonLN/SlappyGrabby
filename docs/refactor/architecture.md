@@ -1,6 +1,6 @@
-# Architecture after the refactor (stages 0 to 2, 3.1, 3.2, 3.3 and 3.5)
+# Architecture after the refactor (stages 0 to 2, 3.1, 3.2, 3.3, half of 3.4, and 3.5)
 
-This describes `main` at **4578582**. Where this text and the code differ, the code is right.
+This describes `main` at **2a994e3**. Where this text and the code differ, the code is right.
 
 Start with [README.md](README.md). Not repeated here: why ([decisions.md](decisions.md)), each fix ([fixes.md](fixes.md)), numbers ([performance.md](performance.md)), bringing a branch over and how to add things ([porting.md](porting.md)), the suites and game checks ([testing.md](testing.md)).
 
@@ -25,9 +25,9 @@ Contents:
 
 - Two lines of work were merged: Slappy at `e81d70f` and upstream 0.1.1885 at `4787f92`. Their merge base is `ab69290`.
 - Merge `7997df4` brings in the last upstream commit, which only changed `repo.json`. Stages 0 and 1 landed **before** that merge (`1163ef5` came in with `183b102`, `e81d70f` with `8755657`). To see the refactor's own work, compare with both `e81d70f` and `4787f92`, not with `7997df4` alone.
-- Stage 0 (one arm, contract tests, test runner, pose recording) and stage 1 (crash safety) are done. The steps of stage 2 (the shared owners below) have landed; part of them was looked at in the game, and nothing after `c4f2c2b` was ([testing.md, 8 and 9](testing.md#8-checked-in-the-game)). Of stage 3 four steps have landed: 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`) and 3.5 (`SoundEngine`). The rest of it and stages 4 to 7 are planned: see [section 14](#14-planned-not-on-main-the-target-structure).
+- Stage 0 (one arm, contract tests, test runner, pose recording) and stage 1 (crash safety) are done. The steps of stage 2 (the shared owners below) have landed; part of them was looked at in the game, and nothing after `c4f2c2b` was ([testing.md, 8 and 9](testing.md#8-checked-in-the-game)). Of stage 3 four steps and a half have landed: 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`), the characters of 3.4 (`OwnObjects`) and 3.5 (`SoundEngine`). The rest of it and stages 4 to 7 are planned: see [section 14](#14-planned-not-on-main-the-target-structure).
 - Stage 2 was then read as a whole, from `7997df4` to `bffbd96`. No step was found to undo another. The five commits `102aab8` to `c4f2c2b` came out of that.
-- **`Plugin` is still one very large `partial class`**: 316 files, 2720 fields. The refactor so far gave it owners for the dangerous and shared things. It didn't yet split the features.
+- **`Plugin` is still one very large `partial class`**: 316 files, 2717 fields. The refactor so far gave it owners for the dangerous and shared things. It didn't yet split the features.
 - Most of stages 1 and 2 landed on the offline suites alone. `fixes.md` says per fix what was seen in the game.
 
 Work is done **in place**: a file becomes a class where it is, with the same file name and method order, so that a branch can still be compared. Moves and changes of behaviour are separate commits.
@@ -51,8 +51,10 @@ Work is done **in place**: a file becomes a class where it is, with the same fil
 | Hook a function | `GameHook<T>`: `Ready` when it's wanted, `Off` in a row of `Stops` | `Interop.HookFromAddress`, or a `Hook<T>?` field |
 | Draw in the game's picture | ask `GhostHostReady(now, PictureFor.…)` first, then `overlay.Show(layer, frame)` every frame and `overlay.Hide(layer)` at the end: see 5.7 | the renderer directly, or a field that the graphics hooks read |
 | Show the ghost of a hand | a `GhostKept`: `Capture`, then `Posed` | a mesh, a task and a "can't be made" of your own |
-| Make a character | `MakeCharacter(com)` | `CreateBattleCharacter` |
-| Take one away | `DeleteCloneIndex(index, address)` | `DeleteObjectByIndex` |
+| Make a character | `ownObjects.Make(out var made)`: an `Own` to keep, or null when there is no room | `CreateBattleCharacter` |
+| Know if it is still there | `own.There` | its slot and address compared yourself |
+| Take one away | `ownObjects.LetGo(own)` | `DeleteObjectByIndex` |
+| Take away what it is drawn with (a Penumbra collection, files) | `ownObjects.OnceGone(...)`, after `LetGo` | at once |
 | Take a loose weapon model away | `LooseAway` | `CleanupRender` and `Dtor` |
 | Show a stand-in | `ShowStandIn(actor, holder, slot)` | `IsVisible = true` |
 | Ask Penumbra for a character's files | `ModPaths` / `AskOnFrame` | a call per file on the game's thread |
@@ -343,10 +345,13 @@ Everything drawn in the game's picture first asks `GhostHostReady(now, PictureFo
 
 ### 5.8 Our own objects
 
-File: `OwnObjects.cs` (`OwnCharacters`, `RetiredModels`, `LastJob`). Commits `6bc9518`, `b897906`.
+Files: `OwnObjectsGame.cs` (`OwnObjects`, the only one who calls the game to make or delete a character) and `OwnObjects.cs` (the rules, without the game: `Own`, `OwnCharacters`, `RetiredModels`, `LastJob`). Commits `6bc9518`, `b897906`, `bfb154e` (move), `c298b00`, `52bb42f`.
 
-- `MakeCharacter(com)` (`LeadWalk.cs`) is the only maker of characters. It uses slots 10 to 239, never GPose's first ten.
-- `DeleteCloneIndex(index, address)` hides now and deletes 0.3 s later, at the end of the bone update. If another address is in the slot by then, ours is taken as gone and the other is left alone.
+- **`ownObjects.Make(out made)`** gives an `Own`, or null when there is no room. It uses slots 10 to 239, never GPose's first ten. NPC and pair copies, stand-ins, actors and the test copy each keep their `Own`; their index and address come from it.
+- **An `Own` answers one of three things:** `There`, `Going` (hidden, about to be deleted) or `Gone`. Another address in its slot means gone, and once seen gone it stays gone, whoever is at that address later. Every bone update looks at all of ours. Its `Address` stays readable after that, only to forget by it what was kept.
+- **`ownObjects.LetGo(own)`** hides now and deletes 0.3 s later, at the end of the bone update. Somebody else in the slot is left alone.
+- **`ownObjects.OnceGone(action)`** is for what characters are drawn with: a Penumbra collection, a look's files. Call it after `LetGo`. It waits until everyone let go of by then is gone, not for one alone, and runs at once if nobody is going.
+- What is under a copy (`FloorProbe.cs`, `e85ac5b`) is written into fields of the game nobody has named. So it is written only while the copy is there, and only on the game version in `FloorWords.KnownOn`. **After a game update** walk a copy into shallow water; if its steps splash, put the new version there.
 - Loose weapon models go through `LooseAway` (`RpWeapon.cs`): hidden, then destroyed on a tick, at least 0.3 s later and once loaded, failed or 6 s old.
 - Characters are deleted at once only on unload, or when there is no bone update hook to do it later. The phone's light is still destroyed at once, in its UI step.
 
@@ -521,7 +526,7 @@ This is the one list of rules; the other files point here. "Held by" names the t
 | # | Rule | Held by |
 |---|---|---|
 | 1 | No new field in `Plugin`. A new class keeps its fields private | `Structure` (`Plugin fields`, `used in other files`); private fields of other classes: reading only |
-| 2 | Dangerous calls only in their owner: hooks, characters, model clean-up, background work, the graphics host | `Structure` (`HookFromAddress` in `GameHooks.cs` only, `Task.Run` in `Background.cs` only), `OverlayGate` (`Overlay.Start`); `CreateBattleCharacter`, `DeleteObjectByIndex`, `CleanupRender`, `Dtor` and threads made another way: reading only |
+| 2 | Dangerous calls only in their owner: hooks, characters, model clean-up, background work, the graphics host | `Structure` (`HookFromAddress` in `GameHooks.cs` only, `Task.Run` in `Background.cs` only, `CreateBattleCharacter` and `DeleteObjectByIndex` in `OwnObjectsGame.cs` only), `OverlayGate` (`Overlay.Start`); `CleanupRender`, `Dtor` and threads made another way: reading only |
 | 3 | No exception leaves a detour. The original runs exactly once, outside our guard | `FrameSteps` (render), `OverlayGate` (graphics), `Hooks` |
 | 4 | A stored address is read only through the getters, `ObjectAt` or after `Presence.Has`. What is kept by address is made with `ByAddress` | `Structure` (casts, `byaddress.txt`), `Presence`, `Gone` |
 | 5 | No game memory off the main thread. Tasks and the graphics hook get copies. A task that waits for the game's thread or a frame waits with `Background.Stopping` | Reading only |
@@ -548,18 +553,19 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 
 ### Structure and limits.txt
 
-`tests/Structure` reads the source and counts. **Numbers may only fall.** At the first count (`cd2f2c2`) and at `73b73be`:
+`tests/Structure` reads the source and counts. **Numbers may only fall.** At the first count (`cd2f2c2`) and at `2a994e3`:
 
 | Counted | First | Now |
 |---|---|---|
-| Fields of `Plugin` | 2909 | 2720 |
-| Fields of `Plugin` used in other files | 1036 | 993 |
+| Fields of `Plugin` | 2909 | 2717 |
+| Fields of `Plugin` used in other files | 1036 | 991 |
 | Partial files of `Plugin` | 320 | 316 |
 | Partial files in `source/Forward` | 0 | 0 |
 | `HookFromAddress` | 7 | 1 |
 | `HookFromAddress` outside `GameHooks.cs` | not counted | 0 |
 | `Task.Run` | 32 | 1 |
 | `Task.Run` outside `Background.cs` | not counted | 0 |
+| Characters made or deleted outside `OwnObjectsGame.cs` | not counted | 0 |
 | Casts of an address to a game type | 357 | 310 |
 | Uses of `old.` | 0 | 0 |
 
@@ -667,6 +673,9 @@ Whole files, what was in `Plugin.cs`, and methods that are gone: [porting.md](po
 | `RemoteHands.cs`: `identCache`, `myIdent*` | `PresenceIdents.cs` |
 | `RpProps.cs`: `RpUnpack` | `PackFolder.cs` |
 | `LeadWalk.cs`: `cloneIndices`, `objectsToDelete`, `ForgetCloneIndex`, `DeleteObjectNow`, `ObjectGoneAfter` | `OwnCharacters` in `OwnObjects.cs` |
+| `LeadWalk.cs`: `MakeCharacter`, `CharacterIn`, `HideCharacter`, `DeleteCharacter`, `DeleteCloneIndex`, `ObjectGoing`, `DeleteQueuedObjects`, `ownCharacters`, `objectsGoing`, `MadeSlots` | `OwnObjects` in `OwnObjectsGame.cs`, `ownObjects` |
+| `TestClone.cs`: `testCloneIndex` | `testCopy`, an `Own`. `testClone` is its address |
+| `FloorProbe.cs`: the list `FloorWords` | The class `FloorWords`, same file |
 | `Sync.cs`: `WriteSyncFile`, `syncFileWritten` | `SettingsStore`, `SyncFileNow` |
 | `WalkWithPair.cs`: `ForceStandardMovement`, `RestoreLegacyMovement` | `StandardMovement.cs` |
 | `Fight.cs`: `fightDummy*`, `UpdateFightDummy` | `FightSparring.cs`, `UpdateSparring` |
@@ -722,7 +731,8 @@ Limits of the structure. Open bugs are in `fixes.md`.
 - Recolouring a drink in place stays off after one error until a reload (`rpLiveBroken` in `RpColour.cs`). Its glass is made anew instead.
 - GPose copies are matched by name when Penumbra isn't there.
 - If a game update moves the bone update or the movement input, looking for it again goes through the whole of the game's program once an hour, on the game's thread. How long that holds a frame up wasn't measured.
-- Two things have two owners still: how long a skin is kept (`TidySkins` and `ByAddress`), and whether one of our characters is there (`OwnCharacters` and each caller's own index and address). Planned: 3.7 and 3.4.
+- How long a skin is kept has two owners still: `TidySkins` and `ByAddress`. Planned: 3.7.
+- `RetiredModels` is still used from `RpWeapon.cs`, and the phone's light has no owner. Planned: the second half of 3.4.
 - `byIdent` (who has which identity) is still in `Plugin`, not in `Presence`.
 - Another character logging in while the plugin is turned off gets their own support log file only once it is on. Until then lines go into the last character's file, with its numbers for people. No name gets out by that. By reading.
 - `SupportLog.Now` and `ActionWatch.Now` are static, as `CrashNote.Now` is: a line can come from any thread and from classes that don't know `Plugin`.
@@ -740,7 +750,7 @@ A class uses its own layer and the ones below. `Plugin` makes them all and passe
 
 | Layer | Planned classes |
 |---|---|
-| 1 Base | `CrashNote`\*, `FrameSteps`\*, `GameHooks`\*, `Presence`\*, `OwnObjects`, `SettingsStore`\*, `Background`\* |
+| 1 Base | `CrashNote`\*, `FrameSteps`\*, `GameHooks`\*, `Presence`\*, `OwnObjects`\*, `SettingsStore`\*, `Background`\* |
 | 2 Body | `Skeletons`\*, `SkinLibrary`, `Overlay`\*, `Arms`, `SoundEngine`\* |
 | 3 Scene | The facts of the frame, in one place: who is with whom (`dpsNow` as `DpsLinks`, `kissStances`, `carryNow`, `oralNow`, `handsPosedNow`) |
 | 4 Features | `Holds`, `HandPoser` (one instance for the real hands, one for the ghost), `HandPreview`, then the others |
@@ -753,7 +763,7 @@ A class uses its own layer and the ones below. `Plugin` makes them all and passe
 
 | Stage | Planned |
 |---|---|
-| 3 Owners | 3.1 `GameHooks` (landed), 3.2 `Background` (landed), 3.3 `Overlay` (landed), 3.4 `OwnObjects`, 3.5 `SoundEngine` (landed), 3.6 `Skeletons`, 3.7 `SkinLibrary` |
+| 3 Owners | 3.1 `GameHooks` (landed), 3.2 `Background` (landed), 3.3 `Overlay` (landed), 3.4 `OwnObjects` (characters landed; loose models and the phone's light are left), 3.5 `SoundEngine` (landed), 3.6 `Skeletons`, 3.7 `SkinLibrary` |
 | 4 Hands and preview | 4.1 `Arms`, 4.2 `ApplyHandSet` cut up in place, 4.3 no shared scratch `Contact`, 4.4 `HandPoser`, 4.5 `Holds` and the parts of `HandHold` (its kinds stay flags), 4.6 `HandPreview`, grabbing, one owner of the mouse |
 | 5 Facts and sync | `Scene`, the state going out, the state coming in, `Consents` |
 | 6 Features | One at a time: 6.1 fight, undressing, toys, animation sync, perf; 6.2 stand-ins and fluids; 6.3 movement, companions, leash; 6.4 props; 6.5 soft parts, DPS, climax; 6.6 kiss, carry, phone; 6.7 GPose; 6.8 signs |

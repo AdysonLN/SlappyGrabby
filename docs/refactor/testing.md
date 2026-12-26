@@ -1,6 +1,6 @@
 # Testing
 
-Describes `main` at `4578582`. Where this page and the code differ, the code is right.
+Describes `main` at `2a994e3`. Where this page and the code differ, the code is right.
 
 Start with [README.md](README.md). Timings and memory numbers: [performance.md](performance.md). What to do when a suite fails after a change: [porting.md, section 7](porting.md#7-what-will-fail-a-suite-and-what-to-do).
 
@@ -19,7 +19,7 @@ Start with [README.md](README.md). Timings and memory numbers: [performance.md](
 
 ## 1. The state in short
 
-- 37 offline suites. All pass on `4578582`, in a Debug build with 14 warnings. Run the suites before you start.
+- 37 offline suites. All pass on `2a994e3`, in a Debug build with 14 warnings. Run the suites before you start.
 - `tests/Garbage/garbage.txt` says that 195 steps run (`ce84dee`). The suite only fails when fewer do, so write it again whenever you add one.
 - Three builds were checked in the game, by script: `b897906`, `46ca094` and `c4f2c2b` (section 8). **Nothing after `c4f2c2b` was.**
 - No check with a second player, a real pair or an older version on the other side has been made.
@@ -155,7 +155,7 @@ What to do for each message: [porting.md, section 7](porting.md#7-what-will-fail
 | `CrashNote` | The crash note, with child processes that are killed; torn files; each error once |
 | `Gone` | Built dll. Nothing is read of people who have gone |
 | `Presence` | Who is there, on a made-up object list; by the source's text, that `Pose`, `MinionPose` and `FacePose` ask it; `ByAddress` |
-| `OwnObjects` | Built dll. Our characters and models: ended late enough, once, and only while they are ours |
+| `OwnObjects` | Built dll. Our characters and models: ended late enough, once, and only while they are ours; one that was seen gone stays gone; what a character is drawn with goes after it. The slots are made up, no character of the game's is in it |
 | `Skeleton` | Built dll. Another skeleton at the same address is looked at anew |
 | `Hooks` | The game's function behind a hook that is still being made: nobody waits for good. `GameHook` and `RenderOrder` on a made-up game (`Game.cs`): made twice, failed and made later, given back twice or while a call is in it, none made once unloading begins, none left at the end, off one function and on another (the picture's), ours in front of Customize+ |
 | `OverlayGate` | Built dll. When we may draw in the game's picture; what trouble does; a renderer that fails, and smoke that can't be set up, on Windows' software renderer; the layers by age and rank, hidden, without a camera, with the next picture's; another swapchain or device, on made-up addresses; and by the source's text, that all who draw there ask |
@@ -248,7 +248,7 @@ Frame times from these sessions are in [performance.md](performance.md).
 | Window resized, GPose in and out, preview and smoke showing | Passed. Drawing went on, no trouble counted |
 | Both previews off, grab key on a wall | Passed. The hand gets there, and no drawing hooks are made until a preview is on. A table wasn't tried |
 | 10 reloads with things out | Passed. 0 objects left. Unload 1.02 to 1.05 s, load 0.89 to 1.55 s |
-| 30 copies and actors made and removed | Passed, 0 failed, slowest 0.34 s. Penumbra logged 5 errors "no cache exists" meanwhile. No effect was seen; the cause is only suspected |
+| 30 copies and actors made and removed | Passed, 0 failed, slowest 0.34 s. Penumbra logged 5 errors "no cache exists" meanwhile. No effect was seen. The cause was found later, in that log: [fixes.md](fixes.md#actors-copies-and-stand-ins) |
 | `/slappy step fail hands 30` | Passed. Only the hands stopped, and came back after 31 s |
 | The same for `leash`, `combo keys`, `faces as drawn`, `sync`, `windows` | Passed. One error line each, the rest went on |
 
@@ -349,6 +349,13 @@ Offline only or by reading, but for what section 8 has under `c4f2c2b`:
   - From hand to hand, elbow, foot and knee of a pose: each lights up as before, no circle left standing. The leaning hand's ghost on both sides.
   - A cigarette's smoke and a torch's flame as before, also right after loading.
   - The frame time with a ghost, with smoke and with nothing shown, beside the build before: the median not over 0.05 ms worse.
+- Our own characters (3.4, first half; `c298b00`, `52bb42f`, `e85ac5b`). Each time: no `[own]` and no `[stop]` line, no `no cache exists` from Penumbra:
+  - **First: zone change, logout and unloading** with an actor, a led copy, the test copy, a leash and a prop on a stand-in out: nothing of ours is left standing, and nobody else's character is gone.
+  - Thirty actors, clones of you and from a file, made and removed, ten of them in the frame their look is given. No files left in the temp folder, no collection of ours in Penumbra's list.
+  - A removed actor, and a leash put away, show no other look and no bare body in their last moment.
+  - A copy led and let go, a teleport with a pair, the test copy, a leash: made, away, and made again at once. The new one stays.
+  - A pair's copy walked into shallow water and out: its steps splash, then stop. No `[floor]` line on game version 2026.11.25.0000.0000.
+  - Penumbra off and on again with an actor and a leash out.
 - A hand DPS keeps its hand (#116; `441286c`, `6976d59`):
   - **First: a hand DPS into the right hand,** then grab and let go with the left ten times, another part and the same shaft: the right one strokes on without a jump. The hand lock on, a grab, off: the same.
   - The right button held on a butt, from near and from a few metres off: the normal grab, no hand, no walking over, and the ghost hand shown is the left. A click: a slap at once, no hand. Both cheeks: no hand.

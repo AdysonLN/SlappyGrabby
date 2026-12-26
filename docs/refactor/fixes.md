@@ -1,6 +1,6 @@
 # Fixes and improvements
 
-What the refactor fixed, improved, changed and removed, as of `main` at `4578582`: stages 0 and 1, the steps of stage 2, what was fixed since, and steps 3.1, 3.2, 3.3 and 3.5. Start with [README.md](README.md). The full list of game checks still owed is in [testing.md](testing.md#9-not-checked-in-the-game-yet).
+What the refactor fixed, improved, changed and removed, as of `main` at `2a994e3`: stages 0 and 1, the steps of stage 2, what was fixed since, and steps 3.1, 3.2, 3.3, the first half of 3.4, and 3.5. Start with [README.md](README.md). The full list of game checks still owed is in [testing.md](testing.md#9-not-checked-in-the-game-yet).
 
 What Slappy (`e81d70f`) and upstream 0.1.1885 (`4787f92`) brought themselves is not listed here.
 
@@ -177,6 +177,10 @@ The thumb's tip bending the wrong way on skin (#97) had got lost in an earlier m
 | A hitch when a leash, phone or toy first appears | Its material, model and textures were written while the game waited | Written by a worker (`FilesAhead`). The stand-in comes some frames later. One changing colour keeps the old look until the new one is there | `7c33e1d` | Test: Contracts (`Looks.cs`), FilesAhead |
 | A leash could look broken for good after a crash while its files were written | Written in place, and later only asked whether they exist | `WrittenFiles` writes beside and renames, and compares once a session. A file the game has open is left alone when it's right | `a7eb5a9` | Test: FilesAhead |
 | A second game that starts could delete a leash file the first one uses | A right file kept its old date, and files over a day old are cleared | A right file counts as new | `96d56b6` | Test: FilesAhead |
+| Penumbra logged "Recalculating effective file list ... failed, no cache exists", five times, as actors were deleted right after being made. No effect seen | The collection was ours: a clone of you has a look and a collection of its own. Penumbra fills a new one in its next tick, and by then we had deleted it. In that log each line comes 1 to 2 ms after the look was given to Penumbra | Collections and look files go once the character is gone, 0.3 s later. The log line `files of the look given to Penumbra` names the collection | `52bb42f` | Log, for the cause. Test: OwnObjects, for the order. Not tried in the game |
+| A removed actor or leash could be drawn without its files for its last 0.3 s | The same: its collection went first | The same | `52bb42f` | Reading, never seen |
+| One of ours that had gone could count as there again when another was made in its slot | Each feature compared slot and address by itself, and the next one there has the same address | An `Own` that was seen gone stays gone | `c298b00` | Test: OwnObjects |
+| What is under a copy was written to bare offsets in the game's memory, whether the copy was there or not and on any game version | Nothing was asked | Only while the copy is there, and only on the version it is known for. On another: one `[floor]` line in the log | `e85ac5b` | Reading. Not tried in the game |
 
 ## Skeletons and state kept by address
 
@@ -403,6 +407,7 @@ Found in the support log before it landed, by reading. All in `65c922e`:
 
 20. **The mouse leaves a hand alone that strokes in a hand DPS.** Its button grabs without a hand and slaps without one, and nobody walks over for it (`441286c`).
 21. **With far too much going on at once**, something can end on a pair's side for a while: a leash, a carry, a DPS, an animation. Your no and your letting go still arrive. Before, nothing did (`eb09284`).
+22. **After a game update** copies keep the footsteps of the place they were made in, road steps in water for example, until the plugin is brought up to that version (`e85ac5b`).
 
 For other plugins: DPS calls from another thread than the game's now do nothing (`13cbaa3`).
 
@@ -436,7 +441,6 @@ Kept on purpose, though it looks unused: the flip camera, the remote phone in ha
 
 | What | What is known |
 |---|---|
-| Penumbra logs "Recalculating effective file list ... failed, no cache exists" | Five times while actors were deleted right after being made. Probably the temporary collection is deleted too early (`ActorLookDrop`, `Actors.cs`). Matched by time only. No effect seen. On `c4f2c2b` thirty actors, ten of them removed at once, gave no such line |
 | After props, a leash and an actor are put away, one entry stays in the list of loose models (`loose`, `RpWeapon.cs`) | On `c4f2c2b`, 2 of 2 runs, five seconds after. Gone on reload. Whether anything of it is to be seen wasn't looked at. By reading, an entry goes 0.3 s after the last call that wants it, so something still asks for it each frame; what, isn't known (planned, 3.4) |
 | `rp props: pose` takes 11 to 14 ms about twice in 12 s with a cigarette's smoke and a glass out | On `c4f2c2b`, every run; 11 and 12.6 ms once each on `b897906`. Cause not looked for |
 | A forearm dragged back on somebody else can jerk by 16 to 22 mm in one frame | On `c4f2c2b`, at about 27 fps, in some runs. Slappy's own build does it too (17.7 mm), so it is the arm's, not the refactor's. At 29 fps it didn't show in 6 runs |
@@ -477,6 +481,7 @@ What the placed arm can't do is listed in [decisions.md, 2.1](decisions.md#21-ap
 - `Presence.Acts` is off: what is kept by address stays until logout. Ask `Presence` before using it.
 - Even with it on, a few maps are dropped late on purpose: `kissStances`, `leanBodies`, `oralLegs`, `oralRuns`, `leans`, `gposeCrouchLevels`, `gposeStanceMoved`, `ropes`, `balloons`, `balloonAway`. The full list with reasons: `tests/Structure/byaddress.txt`.
 - An object of somebody else's made in our slot between two looks has the same address and isn't noticed.
+- Penumbra's harmless "no cache exists" can still come when a collection is made and deleted within one tick while no character of ours is going: as the plugin unloads, or when a clone of you is made again in that tick. By reading.
 - If the game takes over 2 s to run our last job while unloading, loose models and temporary Penumbra files stay until the next load.
 - The phone's light is destroyed at once, without a look at the world's list (planned, 3.4).
 - Without Penumbra, two people of one name are still mixed up in GPose.
@@ -504,7 +509,7 @@ What the placed arm can't do is listed in [decisions.md, 2.1](decisions.md#21-ap
 
 ### Planned, not done
 
-Of stages 3 to 7 only 3.1, 3.2, 3.3 and 3.5 are on `main`. Of the faults found by reading, these wait there: the arm's own work on the thread pool, which unloading doesn't wait for (`ArmWork`, stage 4), a check for numbers gone wrong in the shared bone writers (3.6), and skins and models asked for over several frames in a crowd (3.7). The stages are described in `architecture.md`.
+Of stages 3 to 7 only 3.1, 3.2, 3.3, the characters of 3.4, and 3.5 are on `main`. Of the faults found by reading, these wait there: the arm's own work on the thread pool, which unloading doesn't wait for (`ArmWork`, stage 4), a check for numbers gone wrong in the shared bone writers (3.6), and skins and models asked for over several frames in a crowd (3.7). The stages are described in `architecture.md`.
 
 ## Every other commit
 
@@ -513,11 +518,11 @@ These change no behaviour. They are listed so that every commit of the refactor 
 | Kind | Commits |
 |---|---|
 | Step for the merge only | `c09b662`. The helpers `4fac0c4` and `b407c4a` and the merges `183b102`, `8755657` and `7997df4` are merge commits |
-| Moved or renamed | `9029b76` (`PackFolder.cs`), `860ce2c` and `f5d67a1` (`Plugin.cs` apart), `69ac20e` (`ShaftCollide.cs` is `SoftLog.cs`), `ef94366` (`WrapPi`), `d5d6948` (position and rotation hooks), `7e7d97e` (heartbeat's pace), `20771e8` (`Migrations`), `685a63e` (who's who), `28b6c3a` (`SharedClimax`), `620b76e` (`GameHooks`, `RenderOrder`), `56d9357` (`HandForTheirs`, out of `TryPlanHands`), `e7d8442` (`SoundEngine`, `SoundOutput`'s parts, `SoundClips`, `SoundReverb`, `AudioSessions`), `0ba9726` (`Overlay`, `NativeGhostGpu`) |
+| Moved or renamed | `9029b76` (`PackFolder.cs`), `860ce2c` and `f5d67a1` (`Plugin.cs` apart), `69ac20e` (`ShaftCollide.cs` is `SoftLog.cs`), `ef94366` (`WrapPi`), `d5d6948` (position and rotation hooks), `7e7d97e` (heartbeat's pace), `20771e8` (`Migrations`), `685a63e` (who's who), `28b6c3a` (`SharedClimax`), `620b76e` (`GameHooks`, `RenderOrder`), `56d9357` (`HandForTheirs`, out of `TryPlanHands`), `e7d8442` (`SoundEngine`, `SoundOutput`'s parts, `SoundClips`, `SoundReverb`, `AudioSessions`), `0ba9726` (`Overlay`, `NativeGhostGpu`), `bfb154e` (`OwnObjects`) |
 | A new way inside, nothing meant to be seen | `53d648c` (the slots of `Overlay`) |
 | Put right before anybody used it | `205c700` (`SoundClips.Known` didn't know clips read when asked for), `4578582` (hooks made again on another device kept the last one's drawing; a renderer still being made at that moment was waited for in the frame) |
 | Access and names only | `88ee0a3` (internal in place of private), `9992aa7` (`Globals.cs`) |
 | Comments only | `26851cd` |
 | Follow-up without a change in behaviour | `8a68b4d` (a wrong reason taken out of `StopAll`), `bc65ca7` (rows of `StopAll` that `ByAddress` made needless) |
-| Tests and checks | `cd2f2c2`, `c6037b1` (Structure, `run.ps1`), `b9bfdbd`, `691513d` (Contracts), `3b428c4` (Gone), `dc3782b` (address-keyed fields), `002d72f`, `bffbd96` (Garbage), `c4f2c2b` (a race in a FilesAhead check that failed once in a while), `701df35` (Garbage counts 194 parts; 187 was written down, so up to seven could have dropped out unseen), `ce84dee` (195, with the support log's step) |
+| Tests and checks | `cd2f2c2`, `c6037b1` (Structure, `run.ps1`), `b9bfdbd`, `691513d` (Contracts), `3b428c4` (Gone), `dc3782b` (address-keyed fields), `002d72f`, `bffbd96` (Garbage), `c4f2c2b` (a race in a FilesAhead check that failed once in a while), `701df35` (Garbage counts 194 parts; 187 was written down, so up to seven could have dropped out unseen), `ce84dee` (195, with the support log's step), `2a994e3` (Structure: who makes and deletes characters) |
 | Limits in `tests/Structure/limits.txt` | `5f49583`, `7888df2`, `2960f60`, `2e71d38`, `e084251`, `7628086`, `72ed3ec`, `8c50a04`, `7c9a68b`, `8d60f98`, `39f1389`, `0015eae` (up by one, for the statuses), `19ae5eb` (partial files up by one, for the support log), `73b73be` |
