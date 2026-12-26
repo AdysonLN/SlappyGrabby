@@ -17,6 +17,7 @@ namespace GrabbySlappy.Tests;
 //   dotnet run                          today's Debug build
 //   dotnet run -- write <dll> <folder>  a reference, from the build of what it's called after (never from today's)
 //   dotnet run -- gates <dll> <file>    what each IPC gate answers when (Gates.cs), from a build of before
+//   dotnet run -- settings              write settings.txt from the Debug build (neither.txt is kept by hand)
 internal static class Program {
     private static readonly string Here = Headless.Meta("Here"), References = Path.Combine(Here, "reference"), Shapes = Path.Combine(References, "states.txt"), Newer = Path.Combine(References, "states-1933.txt");
     private static readonly Dictionary<string, string> NotExplained = new();
@@ -47,7 +48,9 @@ internal static class Program {
             return 0;
         }
         var source = Path.Combine(Here, "..", "..", "source");
-        Headless.Load(args.Length > 0 ? args[0] : Path.Combine(source, "bin", "Debug", "GrabbySlappy.dll"));
+        var writeSettings = args is ["settings"];
+        Headless.Load(args.Length > 0 && !writeSettings ? args[0] : Path.Combine(source, "bin", "Debug", "GrabbySlappy.dll"));
+        if(writeSettings) { SettingsNames.Run(Here, source, true, Check); return failed; }
         var now = Collect(source);
         Check("every setting gone for by its name is there", now["names"].Where(n => n.Value == Contract.NoSuch).Select(n => n.Key).ToArray(), $"{now["names"].Count} names");
         Check("all that's said can be read", now["wire-out"].Where(s => s.Value.StartsWith('!')).Select(s => $"{s.Key}: {s.Value}").ToArray(), $"{now["wire-out"].Count} cases");
@@ -72,6 +75,7 @@ internal static class Program {
         Hover.Run(Check);
         OwnActor.Run(Check);
         ActorsOwn.Run(Check);
+        SettingsNames.Run(Here, source, false, Check);
         Copies.Run(Check);
         LogNames.Run(Check);
         PairChoices.Run(Check);

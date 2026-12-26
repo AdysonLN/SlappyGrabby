@@ -111,10 +111,7 @@ internal static class Contract {
         for(var i = 0; i < keys.Length; i++) keys[i].SetValue(h.Settings, 5000 + i);
         h.Call("NoteCombos");
         foreach(var set in (int[])h.Get("combosSet")!) Of("KeyCombos", set >= 5000 ? keys[set - 5000].Name : set.ToString());
-        if(source != null) foreach(Match name in Regex.Matches(System.IO.File.ReadAllText(System.IO.Path.Combine(source, "DpsSounds.cs")), "\"(Snd\\w+(Volume|Far))\"")) {
-            Of("DpsSounds", name.Groups[1].Value);
-            if(name.Groups[2].Value == "Volume") Of("DpsSounds", name.Groups[1].Value.Replace("Volume", "On"));   // (made of the other there)
-        }
+        if(source != null) foreach(var name in SettingsNames.Sounds(source)) Of("DpsSounds", name);
         return found;
     }
 
