@@ -5,24 +5,21 @@ using Aftertouch.Render;
 using Dalamud.Game.ClientState.Objects.Enums;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
 using SlappyProps;
+using static GrabbySlappy.SurfaceSpots;
 
 namespace GrabbySlappy;
 
-// Where a prop can be put down: on whatever's seen under the mouse, walked into or not. From the scene's own depth (Aftertouch's
-// DepthProbe), a small patch of it round the mouse; the game's collision only where that says nothing.
-public sealed partial class Plugin {
-    /// <summary>What to look at. At: on the screen, 0 to 1 each way. Radius: how far round, as a share of the screen's height. Near: the world near there.
-    /// Through: what's seen is turned back into the world with it.</summary>
-    internal sealed record SurfaceWish(Vector2 At, float Radius, Vector3 Near, long Asked, Matrix4x4? Through) : IOverlayFrame {
-        public (Vector2 At, float Radius)? Wide { get; init; }
-        long IOverlayFrame.At => Asked;
-        IOverlayFrame IOverlayFrame.Seen(Matrix4x4 through, Vector3 eye) => this with { Through = through };
-    }
-    internal sealed record SurfaceSeen(DepthPatch Patch, long At);
-    private (DepthPatch? Patch, long For, Spot How, Vector3 At) surfaceDone;
-    private bool SurfaceRests => picture.Looks.On(Environment.TickCount64);   // (looking failed a moment ago: by the game's collision for a while)
-    private float surfaceFar = 3;                                // (metres to what was seen last: how much of the screen a prop's foot is)
+/// <summary>What to look at. At: on the screen, 0 to 1 each way. Radius: how far round, as a share of the screen's height. Near: the world near there.
+/// Through: what's seen is turned back into the world with it.</summary>
+internal sealed record SurfaceWish(Vector2 At, float Radius, Vector3 Near, long Asked, Matrix4x4? Through) : IOverlayFrame {
+    public (Vector2 At, float Radius)? Wide { get; init; }
+    long IOverlayFrame.At => Asked;
+    IOverlayFrame IOverlayFrame.Seen(Matrix4x4 through, Vector3 eye) => this with { Through = through };
+}
+internal sealed record SurfaceSeen(DepthPatch Patch, long At);
 
+/// <summary>A prop's spot by the places that were seen: is it flat, is there room, does it go on far enough. No game in it.</summary>
+internal static class SurfaceSpots {
     internal enum Spot { Good, NotFlat, Edge, Crowded, Nothing }
 
     private static readonly Vector2[] Eighths = { new(1, 0), new(.70711f, .70711f), new(0, 1), new(-.70711f, .70711f), new(-1, 0), new(-.70711f, -.70711f), new(0, -1), new(.70711f, -.70711f) };
@@ -162,8 +159,28 @@ public sealed partial class Plugin {
         return Math.Clamp(wide * size * .8f, .012f, .04f);
     }
 
+    internal static float RpWide(Prop p) => p.Rig.Box.Length == 6 ? MathF.Max(p.Rig.Box[3] - p.Rig.Box[0], p.Rig.Lies ? p.Rig.Box[5] - p.Rig.Box[2] : p.Rig.Box[4] - p.Rig.Box[1]) / 2 * p.Size : .05f;
+    internal static float RpTall(Prop p) => p.Rig.Box.Length == 6 ? (p.Rig.Lies ? p.Rig.Box[4] - p.Rig.Box[1] : p.Rig.Box[5] - p.Rig.Box[2]) * p.Size : .2f;
+}
+
+// Where a prop can be put down: on whatever's seen under the mouse, walked into or not. From the scene's own depth (Aftertouch's
+// DepthProbe), a small patch of it round the mouse; the game's collision only where that says nothing.
+/// <param name="overlay">Who looks.</param>
+/// <param name="picture">Whether looking has just failed.</param>
+/// <param name="GhostHostReady">May it be looked now. (ms; the gate's name, tests/OverlayGate goes by it)</param>
+/// <param name="RpSpotUnder">By the game's collision.</param>
+/// <param name="IsStandIn">One of the plugin's own.</param>
+internal sealed class SurfaceLook(Overlay overlay, OverlayGate picture, Func<long, PictureFor, bool> GhostHostReady, SurfaceLook.Under RpSpotUnder, Func<nint, bool> IsStandIn) {
+    internal delegate bool Under(Vector2 mouse, out Vector3 spot);
+    private (DepthPatch? Patch, long For, Spot How, Vector3 At) surfaceDone;
+    internal bool SurfaceRests => picture.Looks.On(Environment.TickCount64);   // (looking failed a moment ago: by the game's collision for a while)
+    private float surfaceFar = 3;                                // (metres to what was seen last: how much of the screen a prop's foot is)
+    internal float HowFar => surfaceFar;
+    /// <summary>That was seen in the middle of a look, from there.</summary>
+    internal void Saw(Vector3 camera, Vector3 m) => surfaceFar = Math.Clamp(Vector3.Distance(camera, m), .4f, 12);
+
     /// <summary>The spot under the mouse for a prop. Why not, if it can't: what to say. slid: one that's down already, along what it's on.</summary>
-    private bool RpSpotFor(Vector2 mouse, Vector3 rootAt, Prop p, bool slid, out Vector3 spot, out string why) {
+    internal bool RpSpotFor(Vector2 mouse, Vector3 rootAt, Prop p, bool slid, out Vector3 spot, out string why) {
         why = string.Empty;
         var view = Dalamud.Bindings.ImGui.ImGui.GetMainViewport();
         var foot = RpFoot(p.Rig, p.Size);
@@ -178,7 +195,7 @@ public sealed partial class Plugin {
                 var places = new Vector3?[side * side];
                 for(var y = 0; y < side; y++) for(var x = 0; x < side; x++) places[y * side + x] = seen.Patch[x, y];
                 var middle = places[side / 2 * side + side / 2];
-                if(middle is { } m) surfaceFar = Math.Clamp(Vector3.Distance(camera, m), .4f, 12);
+                if(middle is { } m) Saw(camera, m);
                 Func<Vector3, bool>? own = null;
                 Vector3? at = null;
                 if(slid) {
@@ -201,9 +218,6 @@ public sealed partial class Plugin {
         if(!flat) why = "That isn't flat enough.";
         return flat;
     }
-
-    internal static float RpWide(Prop p) => p.Rig.Box.Length == 6 ? MathF.Max(p.Rig.Box[3] - p.Rig.Box[0], p.Rig.Lies ? p.Rig.Box[5] - p.Rig.Box[2] : p.Rig.Box[4] - p.Rig.Box[1]) / 2 * p.Size : .05f;
-    internal static float RpTall(Prop p) => p.Rig.Box.Length == 6 ? (p.Rig.Lies ? p.Rig.Box[4] - p.Rig.Box[1] : p.Rig.Box[5] - p.Rig.Box[2]) * p.Size : .2f;
 
     /// <summary>On a player, an NPC, a pet: it'd hang in the air once they've gone.</summary>
     private bool RpOnSomeone(Vector3 spot) {
@@ -241,12 +255,6 @@ public sealed partial class Plugin {
         return all.ToArray();
     }
 
-    internal static float SegmentTo(Vector3 p, Vector3 a, Vector3 b) {
-        var way = b - a;
-        var t = way.LengthSquared() < 1e-10f ? 0 : Math.Clamp(Vector3.Dot(p - a, way) / way.LengthSquared(), 0, 1);
-        return Vector3.Distance(p, a + way * t);
-    }
-
     /// <summary>(Placing's over) nothing more asked.</summary>
-    private void DropSurface() => overlay.StopLooking();
+    internal void DropSurface() => overlay.StopLooking();
 }

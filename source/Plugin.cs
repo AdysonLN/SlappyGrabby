@@ -74,6 +74,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly HoleFits holeFits;
     internal readonly MeasuredSpots measuredSpots;
     internal readonly MeasuredTips measuredTips;
+    private readonly SurfaceLook surfaceLook;
     private string hookProblem => renderOrder.Hooked ? string.Empty : "Couldn't hook into the game's rendering.\nRestart the game to fix it. If this is still here after that, a game update may have moved it.";
 
     public Plugin() {
@@ -109,6 +110,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         dpsRecording = new DpsRecording(scene);
         dpsBender = MakeDpsBender();
         testToy = MakeTestToy();
+        surfaceLook = new SurfaceLook(overlay, picture, GhostHostReady, RpSpotUnder, IsStandIn);
         drinkColour = new DrinkColour(rpItems, () => clock.Elapsed.TotalSeconds, RpModelOf, () => rpFolder);
         looseModels = new LooseModels(ownObjects, () => clock.Elapsed.TotalSeconds, () => renderFrame,
             new(LooseZone, LooseMay, LooseReady, LooseDoubt, LooseFilesGone, LooseGiven, RpType, (owner, slot) => StandInOf(owner, slot) != 0, drinkColour.Arrived, LooseBack, () => rpTestN > 0));

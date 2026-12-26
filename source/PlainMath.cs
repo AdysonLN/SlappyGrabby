@@ -9,6 +9,12 @@ internal static class PlainMath {
     internal static Vector3 SafeNormal(Vector3 v, Vector3 fallback) =>
         v.LengthSquared() > 1e-10f ? Vector3.Normalize(v) : fallback;
 
+    internal static float SegmentTo(Vector3 p, Vector3 a, Vector3 b) {
+        var way = b - a;
+        var t = way.LengthSquared() < 1e-10f ? 0 : Math.Clamp(Vector3.Dot(p - a, way) / way.LengthSquared(), 0, 1);
+        return Vector3.Distance(p, a + way * t);
+    }
+
     internal static float SmoothStep(float x) => x * x * (3 - 2 * x);
 
     internal static float AngleDelta(float a, float b) {

@@ -21,7 +21,7 @@ public sealed partial class Plugin {
         rpGhostSince = 0;
         overlay.Hide(OverlayLayer.Prop);
         // (not while a hand's looking for something to take hold of: this comes by every frame with the window shut)
-        if(Environment.TickCount64 - leanLooks > 200) DropSurface();
+        if(Environment.TickCount64 - leanLooks > 200) surfaceLook.DropSurface();
     }
 
     /// <summary>A prop's own shape as a ghost's - as it is shut and full, one bone to it.</summary>
@@ -134,7 +134,7 @@ public sealed partial class Plugin {
         rpPlaceYaw += mouse.Wheel * 15 * MathF.PI / 180;
         signGizmoBusy = true;
         if(!Root(me, out var rootAt, out _, out _)) return;
-        var flat = RpSpotFor(MoodMouse(io.MousePos), rootAt, p, false, out var spot, out var why);
+        var flat = surfaceLook.RpSpotFor(MoodMouse(io.MousePos), rootAt, p, false, out var spot, out var why);
         var near = Vector3.Distance(spot, rootAt) < PropScene.PutReach - .6f;
         // (its front to you, to begin with)
         var toMe = rootAt - spot;

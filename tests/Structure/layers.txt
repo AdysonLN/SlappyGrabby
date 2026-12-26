@@ -176,7 +176,9 @@
   StandInBones
   SurfaceHit
   SurfaceMesh
+  SurfaceSeen
   SurfaceSource
+  SurfaceWish
   TouchArea
   Unseen
   WornLooks
@@ -353,6 +355,8 @@
   StandardWhy
   StatTitle
   StrapWay
+  SurfaceLook
+  SurfaceSpots
   SweptSpots
   TestToy
   TitleTurns
@@ -574,7 +578,6 @@
   RpSharingHold.cs
   RpShoulder.cs
   RpSnacking.cs
-  RpSurface.cs
   RpSync.cs
   RpThrow.cs
   RpTipsyBody.cs

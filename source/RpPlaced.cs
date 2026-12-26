@@ -122,10 +122,10 @@ public sealed partial class Plugin {
         if(rpLifted != 0) { RpLiftStep(rootAt, camera, mouse); return; }
         // (being slid along)
         if(rpSliding != 0) {
-            if(!rpItems.TryGetValue(rpSliding, out var slid) || !slid.P.Placed || !ImGui.IsMouseDown(ImGuiMouseButton.Left)) { rpSliding = 0; DropSurface(); return; }
+            if(!rpItems.TryGetValue(rpSliding, out var slid) || !slid.P.Placed || !ImGui.IsMouseDown(ImGuiMouseButton.Left)) { rpSliding = 0; surfaceLook.DropSurface(); return; }
             ImGui.SetNextFrameWantCaptureMouse(true);
             if(PropScene.Fixture(slid.P.Rig.Kind)) { RpSlideStand(scene, slid, mouse, rootAt); ShowRpGhost(slid.P, slid.P.Grip, true); propFaces.Heads.LookAt(me.Address, slid.P.PutAt, .25f); return; }
-            var flat = RpSpotFor(mouse, rootAt, slid.P, true, out var spot, out _);
+            var flat = surfaceLook.RpSpotFor(mouse, rootAt, slid.P, true, out var spot, out _);
             var can = flat && Vector3.Distance(spot, rootAt) < PropScene.PutReach - .6f && MathF.Abs(spot.Y - slid.P.PutAt.Y) < .12f;
             if(can) scene.Put(slid.P.Id, Vector3.Lerp(slid.P.PutAt, spot, 1 - MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * 16)), slid.P.PutYaw + io.MouseWheel * 15 * MathF.PI / 180);
             ShowRpGhost(slid.P, slid.P.Grip, can);

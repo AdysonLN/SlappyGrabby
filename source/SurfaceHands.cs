@@ -999,11 +999,11 @@ public sealed partial class Plugin {
         var view = ImGui.GetMainViewport();
         if(!MouseRay(mouse, out var camera, out var way)) return null;
         var byCollision = ImGui.GetIO().KeyShift;
-        var looks = !byCollision && !SurfaceRests && GhostHostReady(now, PictureFor.Look);
+        var looks = !byCollision && !surfaceLook.SurfaceRests && GhostHostReady(now, PictureFor.Look);
         if(!looks && !byCollision) leanOnHand = -1;   // (nobody looks any more: what the last look said of your hand doesn't go on)
         if(looks && view.Size.Y > 1 && RpViewNow() is { } through) {
             var tall = new Vector3(through.M12, through.M22, through.M32).Length() / 2;
-            var far = MathF.Max(sliding != null ? Vector3.Distance(camera, sliding.At) : surfaceFar, .4f);
+            var far = MathF.Max(sliding != null ? Vector3.Distance(camera, sliding.At) : surfaceLook.HowFar, .4f);
             overlay.Show(OverlayLayer.Surface, new SurfaceWish((mouse - view.Pos) / view.Size, Math.Clamp(LeanRound * tall / far, .02f, .45f), near, now, OverlayView()));
             if(overlay.Seen is { } seen && now - seen.At < 300) {
                 // (that look gone through already, a spot in it or none: with none, the game's collision, where the mouse is now)
@@ -1014,7 +1014,7 @@ public sealed partial class Plugin {
                 leanOnHand = -1;
                 if(sliding == null && places[side / 2 * side + side / 2] is { } seenAt && SelfActor() is { } self) for(var one = 0; one < 2; one++)
                     if(leans.TryGetValue((self.Address, one), out var lies) && !lies.Going && rpArms.TryGetValue((self.Address, one), out var its) && SegmentTo(seenAt, its.WristWorld, its.WristWorld + its.FingersWorld * (.16f * its.WorldScale)) < .05f * its.WorldScale) leanOnHand = one;
-                if(places[side / 2 * side + side / 2] is { } m) surfaceFar = Math.Clamp(Vector3.Distance(camera, m), .4f, 12);
+                if(places[side / 2 * side + side / 2] is { } m) surfaceLook.Saw(camera, m);
                 // (nothing moved since that spot was found: it, not another one just like it)
                 if(sliding == null && !handDown[0] && !handDown[1] && leanSeen.Spot is { } still && LeanAlike(places, leanSeen.From, camera)) { leanSeen.Patch = seen.Patch; return still; }
                 var spot = LeanFrom(places, side, camera, LeanBehind(camera, camera + way * 3));
@@ -1137,7 +1137,7 @@ public sealed partial class Plugin {
     /// place the mouse is at now, not for where it was then. Not known: the body stays.</summary>
     private bool LeanInstead(Vector2 mouse, in Target target, int vertex) {
         var actor = target.Actor;
-        if(!config.GrabObjects || !config.UseHands || SurfaceRests || !PictureOn || !PreviewsOn || leanSide >= 0 || SelfActor() is not { } me || !Root(me.Address, out var rootAt, out _, out _)) return false;
+        if(!config.GrabObjects || !config.UseHands || surfaceLook.SurfaceRests || !PictureOn || !PreviewsOn || leanSide >= 0 || SelfActor() is not { } me || !Root(me.Address, out var rootAt, out _, out _)) return false;
         LeanUnder(mouse, rootAt, null, null);                    // (looked at, for the next frames)
         var now = Environment.TickCount64;
         if(leanSeen.Patch is not { } seen || overlay.Seen is not { } last || !ReferenceEquals(last.Patch, seen) || now - last.At > 300 || leanSeen.Spot == null || !MouseRay(mouse, out var camera, out var way)) return false;
