@@ -796,7 +796,13 @@
   JiggleSync
   KnownCodes
   OnlineCount
+  PairAudioUi
   PairList
+  PairListView
+  PairPermissionsWindow
+  PairRow
+  PairSettingsMenu
+  PairState
   PerfWindowView
   PhoneButtons
   PhonePoseBar
@@ -817,6 +823,7 @@
   SupportSettings
   SyncClient
   SyncMessages
+  SyncToolbar
   TargetCircle
   ToyboxWindow
   ToyPanel
@@ -828,7 +835,6 @@
   ZoomDrag
   ZoomWindow
 5 Edges, not yet:
-  AutoPair.cs
   CommandKeys.cs
   Commands.cs
   DevWindow.cs
@@ -847,9 +853,6 @@
   KeyConditions.cs
   LeashWindow.cs
   OptionsWindow.cs
-  PairAudioUi.cs
-  PairContextMenu.cs
-  PairSettingsMenu.cs
   PhoneBarParts.cs
   PluginLinks.cs
   QuickBar.cs
@@ -867,8 +870,6 @@
   SettingsWindow.cs
   StatsWindow.cs
   StatusNotes.cs
-  Sync.cs
-  SyncToolbar.cs
   TuningWindow.cs
 6 Plugin:
   Plugin

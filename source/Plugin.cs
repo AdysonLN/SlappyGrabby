@@ -65,6 +65,10 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly ServerLink serverLink;
     private readonly OnlineCount onlineCount;
     private readonly PairSounds pairSounds;
+    private readonly PairPermissionsWindow pairPermissions;
+    private readonly PairListView pairListView;
+    private readonly SyncToolbar syncToolbar;
+    private float layoutLeft;
     private readonly Sounds soundPlayer;
     private readonly OwnObjects ownObjects;
     private readonly Companions companions;
@@ -388,8 +392,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             Save();
             store.Flush();
         }
-        draftEndpoint = SyncEndpoint.Parse(config.SyncServer);
-        syncServerDraft = config.SyncServer;
+        var endpoint = SyncEndpoint.Parse(config.SyncServer);
         LoggingOn = config.DebugLog;
         ChatQuiet = config.ChatMuted;
         Log.Event("NPC copy", $"Slappy & Grabby {typeof(Plugin).Assembly.GetName().Version} loaded (keep NPCs in view: {config.KeepNpcsInView})");
@@ -398,7 +401,10 @@ public sealed partial class Plugin : IDalamudPlugin {
         consents.AutoPrefsFollow();
         settingsWindow = new SettingsWindow(this);
         windows.AddWindow(settingsWindow);
-        windows.AddWindow(pairPermissions = new PairPermissionsWindow(this));
+        var pairMenu = new PairSettingsMenu(mainConfig, pairList, pairSounds, consents, animationSync,
+            (ref Settings.EmotePolicy policy, float width) => optionsWindow!.EmoteSwitch(ref policy, width, true),
+            (ref Settings.EmotePolicy policy, float width) => optionsWindow!.AnimSwitch(ref policy, width));
+        windows.AddWindow(pairPermissions = new PairPermissionsWindow(mainConfig, pairRoster, pairList, pairSounds, consents, pairMenu, () => serverLink!, Save));
         optionsWindow = new OptionsWindow(this);
         windows.AddWindow(optionsWindow);
         devWindow = new DevWindow(this);
@@ -452,8 +458,11 @@ public sealed partial class Plugin : IDalamudPlugin {
         stateOut = MakeStateOut();
         stateIn = MakeStateIn();
         serverLink = new ServerLink(mainConfig, pairRoster, autoPairs, knownCodes, pairList, pairSounds, consents, byIdent,
-            stateIn, stateOut, draftEndpoint, DropRemote, DropAllRemotes, ReceiveState);
+            stateIn, stateOut, endpoint, DropRemote, DropAllRemotes, ReceiveState);
         onlineCount = new OnlineCount(serverLink);
+        pairListView = new PairListView(mainConfig, pairRoster, pairList, autoPairs, pairSounds, serverLink, byIdent, pairMenu,
+            new PairAudioUi(mainConfig, consents, pairList, pairSounds));
+        syncToolbar = new SyncToolbar(mainConfig, serverLink, onlineCount, autoPairs, pairRoster, pairSounds, walker, pairListView, optionsWindow.Consent);
         windows.AddWindow(characterStatus.Window = new StatusWindow(mainConfig, characterStatus));
         honorificTitle = new HonorificTitle(mainConfig, () => PluginHere(Honorific).State == PluginState.Running, () => SelfLalafell);
         windows.AddWindow(rpWindow = new RpPropsWindow(this));
@@ -479,7 +488,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         actorAnimations.Listen();   // (your animation mods, as they're loaded - for an actor copying your animation)
         PluginStarts.Listen();
         Client.Logout += OnLogout;
-        ContextMenu.OnMenuOpened += OnPairMenuOpened;
+        ContextMenu.OnMenuOpened += pairPermissions.OnPairMenuOpened;
         Interface.UiBuilder.OpenMainUi += OpenSettings;
         Interface.UiBuilder.OpenConfigUi += OpenSettings;
         foreach(var name in CommandNames)

@@ -68,7 +68,7 @@ public sealed partial class Plugin {
         ImGui.SameLine();
         changed |= HudPicker(MathF.Min(ImGui.GetContentRegionAvail().X,230 * scale));
         changed |= UiToggle("Require a sheathed weapon", ref config.KeybindNoWeapon);
-        changed |= PermissionCheck("Override game keybinds", FontAwesomeIcon.Keyboard, ref config.OverrideGameKeybinds);
+        changed |= Look.PermissionCheck("Override game keybinds", FontAwesomeIcon.Keyboard, ref config.OverrideGameKeybinds);
         if(ImGui.IsItemHovered()) PluginTip.Show("Override game keybinds", OverrideGameKeybindsTip, (config.OverrideGameKeybinds ? "Disable" : "Enable", "LMB"));
         return changed;
     }
