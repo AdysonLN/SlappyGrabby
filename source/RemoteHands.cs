@@ -364,7 +364,7 @@ public sealed partial class Plugin {
     ], json => sync?.Send(json), StateStamp, KeptSyncState, RpTellSome);
 
     /// <summary>The moment it's sent, for whoever plays along with it.</summary>
-    private string StateStamp() => (duoState is { Preview: null } && config.Enabled ? FormattableString.Invariant($",\"duoSent\":{DuoNow}") : string.Empty) + AnimStamp();
+    private string StateStamp() => (CurrentDuo is { Preview: null } && config.Enabled ? FormattableString.Invariant($",\"duoSent\":{DuoNow}") : string.Empty) + AnimStamp();
 
     private void SendHands() {
         if(sync == null || syncUid.Length == 0) return;

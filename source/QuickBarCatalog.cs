@@ -264,7 +264,7 @@ public sealed partial class Plugin {
     private void QuickSignPress(Gesture kind) {
         var next = QuickSignUp == kind ? Gesture.None : kind;
         if(phoneUp) { phoneFaces.Pick(next); return; }
-        duoState = null;
+        StopDuo();
         if(next != Gesture.Point) pickPoint = false;
         // (moved by hand: kept from one sign to another of its sort, as in their window)
         var was = characterSign;

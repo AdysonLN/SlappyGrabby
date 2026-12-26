@@ -14,11 +14,13 @@ internal sealed record DuoPose(int Sides, DuoGoal Left, DuoGoal Right, int Expre
 public sealed partial class Plugin
 {
     private readonly Dictionary<nint, SignChoice> duoSigns = new();
+    private SignChoice? SignOf(nint who) => duoSigns.GetValueOrDefault(who);
+
     internal readonly record struct DuoRig(Vector3 Chest, Vector3 Mouth, float Arm, float Hand);
     private unsafe bool DuoRigOf(nint who, bool needsMouth, out DuoRig rig)
     {
         rig = default;
-        if (!ObjectAlive(who) || !Root(who, out var origin, out var rotation, out var scale)) return false;
+        if (!Presence.Has(who) || !Root(who, out var origin, out var rotation, out var scale)) return false;
         var mouth = Vector3.Zero;
         if (needsMouth && !leaning.Mouth(who, out mouth)) return false;
         var pose = Pose(who, out _);
@@ -65,11 +67,11 @@ public sealed partial class Plugin
         void PoseBoth(nint a, nint b, DuoState s, DuoState reply, RemotePlayer? from, RemotePlayer? to)
         {
             var t = DuoElapsed(s, ReferenceEquals(reply, local) ? local : null) * .001f;
-            if (t < 0 || t >= Duration(s.Kind) || !ObjectAlive(a) || !ObjectAlive(b)) return;
+            if (t < 0 || t >= Duration(s.Kind) || !Presence.Has(a) || !Presence.Has(b)) return;
             var received = ReferenceEquals(reply, local) && !reply.Posed;
             if (s.Kind == DuoKind.Mirror)
             {
-                if (received) reply.Posed = true;
+                if (received) reply.MarkPosed();
                 var source = from == null ? characterSign : from.RaisedSign;
                 if (source == null || source.Kind == Gesture.None || SuggestiveSign(source.Kind)) source = new(Gesture.Wave);
                 duoSigns[a] = source with { MirrorTime = t };
@@ -78,11 +80,11 @@ public sealed partial class Plugin
             }
             if (!DuoRigOf(a, s.Kind == DuoKind.Forehead, out var ra) ||
                 !DuoRigOf(b, s.Kind is DuoKind.Forehead or DuoKind.Kiss, out var rb)) {
-                if (received) reply.StartProblem = "Could not read one of the character poses.";
+                if (received) reply.MissedPose("Could not read one of the character poses.");
                 return;
             }
             if (Vector3.DistanceSquared(ra.Chest, rb.Chest) > 4) {
-                if (received) reply.StartProblem = "Move closer together (under 2 m).";
+                if (received) reply.MissedPose("Move closer together (under 2 m).");
                 return;
             }
             var kind = s.Kind;
@@ -92,13 +94,13 @@ public sealed partial class Plugin
             for (int side = 0; side < 2; side++)
             {
                 if (((sa & (1 << side)) != 0 && busy(a, side, from)) || ((sb & (1 << side)) != 0 && busy(b, side, to))) {
-                    if (received) reply.StartProblem = "A required hand was busy.";
+                    if (received) reply.MissedPose("A required hand was busy.");
                     return;
                 }
             }
             if (received) {
-                if (kind is DuoKind.Forehead or DuoKind.Kiss) reply.Posed = true;
-                else reply.StartProblem = "Could not apply the hand pose.";
+                if (kind is DuoKind.Forehead or DuoKind.Kiss) reply.MarkPosed();
+                else reply.MissedPose("Could not apply the hand pose.");
             }
             var up = Vector3.UnitY;
             var delta = rb.Chest - ra.Chest;

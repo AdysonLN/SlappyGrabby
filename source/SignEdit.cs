@@ -125,7 +125,7 @@ public sealed partial class Plugin {
     private void DrawSignGizmos() {
         signGizmoBusy = false;
         var choice = phoneUp ? phoneFaces.Sign : characterSign;
-        var editing = phoneUp ? !GameGui.GameUiHidden : signsWindow.IsOpen && duoState == null;
+        var editing = phoneUp ? !GameGui.GameUiHidden : signsWindow.IsOpen && !DuoOn;
         if(!editing || SelfActor() is not { } me) { EndSignDrag(); return; }
         // (yours - and those of whoever's sign is open in the list of people around)
         var held = choice.Kind != Gesture.None && SignHandles(me.Address, choice);

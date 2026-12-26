@@ -400,7 +400,7 @@ public sealed partial class Plugin {
         lists.UiFirst.Run();
         // (the plugin turned off: everything lets go, the pairs told - then sync disconnects and nothing more runs)
         if(!config.Enabled) {
-            duoState = null;
+            StopDuo();
             if(offAt == default) {
                 offAt = DateTime.UtcNow;
                 lists.UiTurnOff.Run();

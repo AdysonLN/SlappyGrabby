@@ -188,7 +188,7 @@ public sealed partial class Plugin {
     }
 
     private void LowerSign() {
-        duoState = null;
+        StopDuo();
         characterSign = characterSign with { Kind = Gesture.None, Height = 0, Width = 0, Reach = 0, Tilt = 0 };
     }
 

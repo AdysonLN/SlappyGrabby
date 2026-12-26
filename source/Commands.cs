@@ -229,7 +229,7 @@ public sealed partial class Plugin {
             if(!PhoneGesture(found)) { Say($"[Slappy & Grabby] {GestureNames[(int)found]} takes both hands - put the phone away first."); return; }
             phoneFaces.Pick(found);
         } else {
-            duoState = null;
+            StopDuo();
             characterSign = characterSign with { Kind = found, Height = 0, Width = 0, Reach = 0, Tilt = 0 };
         }
         Say($"[Slappy & Grabby] sign: {GestureNames[(int)found]}.");
