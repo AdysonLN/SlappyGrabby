@@ -1,7 +1,6 @@
 using System;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using System.Threading;
 
 namespace GrabbySlappy;
 
@@ -67,7 +66,7 @@ internal sealed unsafe class RpHearing {
     }
 
     // ---- SlappyEars.dll
-    private static nint library;
+    private static readonly EarsDll library = new(NativeLibrary.Free);
     private static delegate* unmanaged<nint, float, float, void> begin;
     private static delegate* unmanaged<nint, float*, int, double, void> want;
     private static delegate* unmanaged<nint, int> rests;
@@ -77,7 +76,7 @@ internal sealed unsafe class RpHearing {
     internal static delegate* unmanaged<int> SeatInside;
     internal static nint SeatSkips, SeatRun;
     private static int size;
-    internal static bool Loaded => Volatile.Read(ref library) != 0;
+    internal static bool Loaded => library.Loaded;
 
     /// <summary>(Beside the frame: the disk, a virus scanner) there after it, or it throws what went wrong.</summary>
     internal static void Load(string path) {
@@ -93,10 +92,10 @@ internal sealed unsafe class RpHearing {
             SeatTake = (delegate* unmanaged<int, nint, nint, nint, nint, void>)Of("seat_take"); SeatLeave = (delegate* unmanaged<int, void>)Of("seat_leave"); SeatInside = (delegate* unmanaged<int>)Of("seat_inside");
             (SeatSkips, SeatRun) = (Of("seat_skips"), Of("seat_run"));
         } catch(Exception) { NativeLibrary.Free(from); throw; }
-        Volatile.Write(ref library, from);   // (last: whoever sees it has all of the above)
+        library.Ready(from);   // (last: whoever sees it has all of the above)
     }
     /// <summary>(Unloading) only once nobody's in it.</summary>
-    internal static void Unload() { if(library == 0) return; var from = library; library = 0; NativeLibrary.Free(from); }
+    internal static void Unload() => library.Unload();
 
     // ---- one pair of ears
     private readonly nint at; private readonly float rate;

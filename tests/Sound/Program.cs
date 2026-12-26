@@ -1,6 +1,7 @@
 global using static GrabbySlappy.SoundEngine;   // (as source/Globals.cs has them)
 global using static GrabbySlappy.ClimaxTimes;
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.CompilerServices;
@@ -39,6 +40,18 @@ internal static class Program {
         var note = File.ReadAllLines(Path.Combine(folder, "SlappyEars.txt"));
         var hash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(Path.Combine(folder, "SlappyEars.dll"))));
         Check("SlappyEars.dll matches the hash beside its source", note is [{ Length: > 0 }, var line] && line == $"SHA-256 {hash}", hash);
+
+        var freed = new List<nint>();
+        var dll = new EarsDll(freed.Add);
+        dll.Ready(1);
+        Check("ready: kept until unloading", dll.Loaded && freed.Count == 0);
+        dll.Unload();
+        Check("unloaded: given back", !dll.Loaded && freed is [1]);
+
+        var late = new EarsDll(freed.Add);
+        late.Unload();
+        late.Ready(2);
+        Check("loaded after unloading: given back at once, never shown as ready", !late.Loaded && freed is [1, 2]);
     }
 
     private static void Device() {

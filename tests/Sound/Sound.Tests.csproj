@@ -15,6 +15,7 @@
 		<Compile Include="..\..\source\Background.cs" Link="Background.cs"/>
 		<Compile Include="..\..\source\Retry.cs" Link="Retry.cs"/>
 		<Compile Include="..\..\source\CrashNote.cs" Link="CrashNote.cs"/>
+		<Compile Include="..\..\source\Ears\EarsDll.cs" Link="EarsDll.cs"/>
 		<Compile Include="..\..\source\RpGameSound.cs" Link="RpGameSound.cs"/>
 		<Compile Include="..\..\source\SoundEngine.cs" Link="SoundEngine.cs"/>
 		<Compile Include="..\..\source\SoundOutput.cs" Link="SoundOutput.cs"/>
