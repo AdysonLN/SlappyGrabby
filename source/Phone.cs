@@ -1471,6 +1471,14 @@ public sealed partial class Plugin {
 
     private bool PhoneMoved(nint who, int index) => phoneMoved.TryGetValue(who, out var had) && had.Frame == renderFrame && had.Bones.Contains(index);
 
+    /// <summary>The hands, a body let down or a phone have posed this one this frame.</summary>
+    private bool PosedByOthers(nint who, int index) => HandsPosed(who, index) || Lowered(who, index) || PhoneMoved(who, index);
+
+    /// <summary>(The head's gone on from where a phone had it) the eyes on its lens again, if they were on it this frame.</summary>
+    private void EyesOnLensAgain(nint who, Quaternion skull, Quaternion restHead) {
+        if(lensAimed.TryGetValue(who, out var eyes) && eyes.Frame == renderFrame) LookEyesAt(who, eyes.At, eyes.Weight, eyes.Held, skull, restHead);
+    }
+
     /// <summary>(After the phones) a bone's start: as a phone has just posed it - put back to the game's, the face was turned
     /// off the lens again and the arm came off a turned back.</summary>
     private hkQsTransformf StartAfterPhone(Body body, nint who, int index, hkQsTransformf current) =>

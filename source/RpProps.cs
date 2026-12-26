@@ -326,11 +326,8 @@ public sealed partial class Plugin {
         rpArms.Clear();
         leans.Clear();                                     // (with one still there its arm's made again, and what went wrong goes wrong again)
         rpPlacing = 0;
-        rpHeads.Clear();
-        rpGazes.Clear();
+        RpFacesClear();
         propEffects.Clear();
-        rpLips.Clear();
-        rpSeams.Clear();
     }
 
     private readonly Retries<nint> rpRests = new();        // (whose props failed. 0: everyone's)
@@ -450,7 +447,7 @@ public sealed partial class Plugin {
         if(rpScene is not { } scene) return;
         try {
             RpArmsIdle();
-            if(rpItems.Count == 0 && rpArms.Count == 0 && rpHeads.Count == 0 && leans.Count == 0 && !propEffects.Any && rpWrecks.Count == 0) return;
+            if(rpItems.Count == 0 && rpArms.Count == 0 && RpHeadsOff.Count == 0 && leans.Count == 0 && !propEffects.Any && rpWrecks.Count == 0) return;
             StepRpProps(scene);
         } catch(Exception ex) {
             // (never the whole bone update with it: these put away, and that's that)
@@ -475,13 +472,13 @@ public sealed partial class Plugin {
         using var lent1 = Spare.Set(out HashSet<nint> owners);
         foreach(var item in rpItems.Values) owners.Add((nint)item.P.Owner);
         foreach(var key in rpArms.Keys) owners.Add(key.Who);
-        foreach(var who in rpHeads.Keys) owners.Add(who);
+        foreach(var who in RpHeadsOff) owners.Add(who);
         foreach(var key in leans.Keys) owners.Add(key.Who);
         foreach(var who in scene.Others()) if(ObjectAlive((nint)who)) owners.Add((nint)who);   // (with nothing of their own: held out to them)
         RpLookWho(owners);
         foreach(var who in owners) {
             if(!ObjectAlive(who)) { RpForget(who); continue; }
-            if(!RpUnseen(who)) try { RpTiltHead(who); RpTrack(who, true); } catch(Exception ex) { RpPutOff(who, ex); }
+            if(!RpUnseen(who)) try { RpTiltHead(who, RpFaceOf(who), RpHeadTaken(who), RpOnLens(who), lastDt); RpTrack(who, true); } catch(Exception ex) { RpPutOff(who, ex); }
         }
         foreach(var edit in rpEditsTheirs.Values) edit.Step(lastDt);
         scene.Tick(clock.Elapsed.TotalSeconds);
@@ -556,7 +553,7 @@ public sealed partial class Plugin {
 
     /// <summary>What's told of the props to what they do beside being there.</summary>
     private PropEffects MakePropEffects() {
-        var seen = new PropsSeen(rpItems, () => rpLips.Keys, who => rpLips.TryGetValue(who, out var its) ? its : null, RpUnseen, RpWhoHas,
+        var seen = new PropsSeen(rpItems, () => RpLipsKnown, LipsOf, RpUnseen, RpWhoHas,
             (who, side) => rpArms.TryGetValue((who, side), out var arm) && arm.Weight > .3f ? (arm.WristWorld, arm.FingersWorld) : null, RpUnder, RpHits);
         var shown = new PropPicture(overlay, GhostHostReady, () => PictureOn, () => picture.Smoke.On(Environment.TickCount64), () => RpScreenRests, () => viewSize);
         var air = new SmokeAir(new Random());
@@ -566,14 +563,21 @@ public sealed partial class Plugin {
         return new PropEffects(seen, shown, air, flash, heard, () => config.RpSmoke);
     }
 
+    /// <summary>A kiss, a mouth that's busy, someone being carried: the head's theirs.</summary>
+    private bool RpHeadTaken(nint who) => faceMoods.TryGetValue(who, out var mood) && (mood.In || mood.KissHide > .01f) || carryPosed.Contains(who);
+
+    /// <summary>A phone has turned them to its lens this frame.</summary>
+    private bool RpOnLens(nint who) => phoneTurnedAt.TryGetValue(who, out var turned) && turned == renderFrame;
+
+    /// <summary>How thick what someone smokes is. Null: nothing.</summary>
+    private float? RpSmokeThick(nint who) {
+        foreach(var item in rpItems.Values) if(item.P.Owner == who && item.P.Rig.Kind == "smoke") return item.P.Thick;
+        return null;
+    }
+
     private void RpForget(nint who) {
         propEffects.Forget(who);
-        rpHeads.Remove(who);
-        rpGazes.Remove(who);
-        rpLips.Remove(who);
-        rpSeams.Remove(who);
-        rpLipsOff.Remove(who);
-        rpMouths.Remove(who);
+        RpForgetFace(who);
         rpScene?.Untrack(who);
         foreach(var id in rpItems.Where(i => i.Value.P.Owner == who).Select(i => i.Key).ToArray()) { rpItems.Remove(id); drinkColour.Forget(id); }
         foreach(var side in new[] { 0, 1 }) rpArms.Remove((who, side));
@@ -674,10 +678,10 @@ public sealed partial class Plugin {
         Vector3? seam = null;
         var hang = .24f;
         var corner = Vector3.Zero;
-        if(rpMouths.TryGetValue(who, out var mouth) && mouth.Shape is { } shape) {
+        if(RpShapeOf(who) is { } shape) {
             var unit = KissUnit(body, pose, pose->Skeleton->ReferencePose.Length);
             seam = headAt + Vector3.Transform(KissLipsBase(who, pose, head, headRest, unit) - new Vector3(0, 0, .004f * unit) + shape.Off, face);
-            hang = RpHangOf(who, mouth, shape, rootScale.Y);
+            hang = RpHangOf(who, RpSmokeThick(who), rootScale.Y);
             if(shape.Side is { } side) corner = side * rootScale.Y;
         }
         // (as it's drawn: Customize+ may have it bigger, or elsewhere. Known all along, not only while there's a face on it:
@@ -686,39 +690,13 @@ public sealed partial class Plugin {
         // one between the lips then stayed where the head had been)
         var measured = RpHeadShiftNow(who, pose, head);
         if(posing) RpHeadIs(who, pose, head);
-        // (known for a while: right with it, a knock too - only what's just been found out is gone over to)
-        var knownFor = rpHeadKnown[who] = measured == null ? 0 : Math.Min(rpHeadKnown.GetValueOrDefault(who) + 1, 1000);
         var shift = measured ?? DeltaOf(BodyFor(who), head);
         if(measured == null && shift.IsIdentity && faceWrites.TryGetValue(who, out var worn)) shift = worn.DrawnShift;
         if(!float.IsFinite(shift.M11) || !float.IsFinite(shift.M41) || shift.Translation.Length() > .3f || Vector3.Distance(Vector3.Transform(lips, shift), lips) > .15f) shift = Matrix4x4.Identity;
-        // (and whatever comes to be known late - that, a face read - gone over to)
-        var toFace = Quaternion.Inverse(face);
-        var known = rpLipsOff.TryGetValue(who, out var off) && renderFrame - off.Frame <= 5;
-        // (off and on again without a jolt: a weight on a spring, stopped as it gets there)
-        var dt = Math.Clamp(lastDt, 0, .1f);
-        void Over(ref Vector3 at, ref Vector3 by, Vector3 to) {
-            const float stiff = 7.5f;
-            if(!known) { (at, by) = (to, Vector3.Zero); return; }
-            var gap = at - to;
-            // (there: with it from then on, not after it)
-            if(measured != null && gap.Length() < (knownFor > 40 ? .04f : .004f)) { (at, by) = (to + gap * MathF.Exp(-dt * (knownFor > 40 ? 60 : 20)), Vector3.Zero); return; }
-            var push = (by + gap * stiff) * dt;
-            var left = MathF.Exp(-stiff * dt);
-            (at, by) = (to + (gap + push) * left, (by - push * stiff) * left);
-        }
-        Over(ref off.Lips, ref off.LipsBy, Vector3.Transform(Vector3.Transform(lips, shift) - lips, toFace));
-        Over(ref off.Seam, ref off.SeamBy, Vector3.Transform(Vector3.Transform(seam ?? lips, shift) - lips, toFace));
-        off.Hang = !known ? hang : off.Hang + (hang - off.Hang) * (1 - MathF.Exp(-dt * 6));
-        off.Frame = renderFrame;
-        rpLipsOff[who] = off;
-        hang = off.Hang;
-        if(seam != null) seam = lips + Vector3.Transform(off.Seam, face);
-        lips += Vector3.Transform(off.Lips, face);
-        if(seam is { } there) rpSeams[who] = World(there); else rpSeams.Remove(who);
-        rpLips[who] = (new SlappyProps.Pose(World(lips), Quaternion.Normalize(rootTurn * face)), rootScale.Y);
+        var mouth = RpMeasured(who, lips, seam, hang, face, shift, measured != null, new RpDrawnAs(rootAt, rootTurn, rootScale), lastDt);
         try {
-            RpSceneNow().Track(who, new ActorPose(new SlappyProps.Pose(World(lips), Quaternion.Normalize(rootTurn * face)), grips[1], grips[0], shoulders[1], shoulders[0], Math.Clamp(reach, .05f, 9f), Quaternion.Normalize(rootTurn * heading),
-                pockets[1], pockets[0], hips, seam is { } spot ? World(spot) : default, hang, corner, rpRooms.GetValueOrDefault(who), rootScale.Y));
+            RpSceneNow().Track(who, new ActorPose(mouth.Lips, grips[1], grips[0], shoulders[1], shoulders[0], Math.Clamp(reach, .05f, 9f), Quaternion.Normalize(rootTurn * heading),
+                pockets[1], pockets[0], hips, mouth.Seam ?? default, mouth.Hang, corner, rpRooms.GetValueOrDefault(who), rootScale.Y));
         } catch(ArgumentException) { return false; }
         return true;
     }
@@ -731,8 +709,6 @@ public sealed partial class Plugin {
         return config.RpEdits != null && config.RpEdits.TryGetValue($"{RpHoldType(item.P)}:{RpSide(hand)}", out var kept) && SignEditRead(kept) is { } e ? e : SignEditData.None;
     }
 
-    private readonly Dictionary<nint, (Vector3 Lips, Vector3 Seam, float Hang, int Frame, Vector3 LipsBy, Vector3 SeamBy)> rpLipsOff = ByAddress.Map<(Vector3 Lips, Vector3 Seam, float Hang, int Frame, Vector3 LipsBy, Vector3 SeamBy)>();   // (the drawn mouth, off the bones' - the face's frame)
-    private readonly Dictionary<nint, int> rpHeadKnown = ByAddress.Map<int>();   // (frames in a row the drawn head's been measured)
     private readonly Dictionary<long, RpEditSeen> rpEditsTheirs = new();
 
     private const float RpRollStep = 10 * MathF.PI / 180;
@@ -800,7 +776,7 @@ public sealed partial class Plugin {
         if(!second && arm.Form != null && p.Arm is { } gymArm) { RpGymHand(arm, item, gymArm, scale, outward); return; }
         if(!second && p.Rig.Kind == "book" && p.ToBe is { } lies && arm is { Gym: true, Hold: not null, Over.Known: true }) { RpBookDown(arm, item, lies, scale, outward); return; }
         if(arm.Gym) { arm.Gym = false; if(!second) arm.Type = string.Empty; }
-        var carrying = held != null && arm.Form != null && RpCarries(held.P) && rpLips.ContainsKey(who);
+        var carrying = held != null && arm.Form != null && RpCarries(held.P) && LipsOf(who) != null;
         if(carrying) {
             RpCarryOn(who, arm, held!, scale, outward);
             if(!second && !p.Placing) { RpCarriedHand(arm, item, scale, outward); return; }
@@ -1022,18 +998,19 @@ public sealed partial class Plugin {
         arm.Carry.Shakes = CaffeineShakes(who, p.Side == Hand.Left);
         // (had up for a sip: from where it stood, as long as that's anywhere near an arm's length)
         var stand = p.GoesBack && PropScene.Resting(p.Rig, p.Size, p.PutAt, p.PutYaw) is var rests && Vector3.Distance(rests.At, arm.ShoulderWorld) < 1.35f * arm.Length * scale ? rests : (SlappyProps.Pose?)null;
+        var lips = LipsOf(who)!.Value.Lips;                // (nothing's carried before they're known)
         // (back in sight: on to where it'd be by now)
         for(; arm.Missed > 0; arm.Missed -= .1f) arm.Carry.Step(.1f, p, RpEditOf(item), arm.Form!, arm.HandLength * scale, (uint)(theirs ? item.Theirs : (int)p.Id), 0,
-            new RpBodyNow(arm.ShoulderWorld, arm.FrameWorld, outward, toTable, RpLipsFor(who, p, rpLips[who].Lips), OwnSide(arm.AnimHand, outward) * HandPlace.Arm, RpClock, stand));
+            new RpBodyNow(arm.ShoulderWorld, arm.FrameWorld, outward, toTable, RpLipsFor(who, p, lips), OwnSide(arm.AnimHand, outward) * HandPlace.Arm, RpClock, stand));
         arm.Missed = 0;
         arm.Carry.Step(lastDt, p, RpEditOf(item), arm.Form!, arm.HandLength * scale, (uint)(theirs ? item.Theirs : (int)p.Id), theirs ? item.Life : config.RpLife,
-            new RpBodyNow(arm.ShoulderWorld, arm.FrameWorld, outward, toTable, RpLipsFor(who, p, rpLips[who].Lips), OwnSide(arm.AnimHand, outward) * HandPlace.Arm, RpClock, stand));
+            new RpBodyNow(arm.ShoulderWorld, arm.FrameWorld, outward, toTable, RpLipsFor(who, p, lips), OwnSide(arm.AnimHand, outward) * HandPlace.Arm, RpClock, stand));
         var held = arm.Carry.Prop(outward, toTable);
         p.Held = held;
         // (how it really is, as it's drawn: a drink goes by that)
         p.Near = arm.Carry.Travel;
         p.Tipped = MathF.Acos(Math.Clamp(Vector3.Transform(Vector3.UnitZ, Quaternion.Normalize(arm.FrameWorld * held.Turn)).Y, -1, 1));
-        p.Leant = rpHeads.GetValueOrDefault(rpScene?.FedTo(p.Id) is > 0 and var fed ? (nint)fed : who) * (RpNeckBack + RpHeadBack) * MathF.PI / 180;
+        p.Leant = RpHeadLeant(rpScene?.FedTo(p.Id) is > 0 and var fed ? (nint)fed : who);
         if(!p.Mouth && !p.Placing && p.Pack == null) p.Grip = new SlappyProps.Pose(arm.ShoulderWorld + Vector3.Transform(held.At, arm.FrameWorld), Quaternion.Normalize(arm.FrameWorld * held.Turn));
     }
 
@@ -1333,7 +1310,7 @@ public sealed partial class Plugin {
         var p = item.P;
         var back = Quaternion.Inverse(arm.FrameWorld);
         var off = Vector3.Transform(p.Grip.At - item.At, back);
-        if(arm.Carried != null && arm.Carry is { } carry && carry.Travel > .5f && rpLips.TryGetValue(who, out var mouth) && Root(who, out _, out _, out var rootScale)) {
+        if(arm.Carried != null && arm.Carry is { } carry && carry.Travel > .5f && LipsOf(who) is { } mouth && Root(who, out _, out _, out var rootScale)) {
             var toTable = HandPlace.Arm / (arm.Length * MathF.Max(rootScale.Y, .05f));
             Vector3 Place(Vector3 world) => HandPlace.Shoulder + OwnSide(Vector3.Transform(world - arm.ShoulderWorld, back), outward) * toTable;
             Vector3 Way(Vector3 world) => OwnSide(Vector3.Transform(world, back), outward);
@@ -1368,7 +1345,7 @@ public sealed partial class Plugin {
             item.Stands = Math.Clamp(item.Stands + (p.Placed ? 4 : -6) * step, 0, 1);
             RpStrawTurns(item);
             // (its end to whoever's drinking, or about to: it swings round there)
-            if(p.ByStraw && !p.Placed && rpLips.TryGetValue(RpWhoHas(p), out var mouth)) {
+            if(p.ByStraw && !p.Placed && LipsOf(RpWhoHas(p)) is { } mouth) {
                 var to = Vector3.Transform(mouth.Lips.At - at, back);
                 if(to.X * to.X + to.Y * to.Y > 1e-4f) item.StrawBy = SwingBetween(item.StrawBy, GlassTops.StrawTo(to), 1 - MathF.Exp(-step * (p.Busy ? 14 : 4)));
             }

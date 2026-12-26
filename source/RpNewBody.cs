@@ -38,15 +38,9 @@ public sealed partial class Plugin {
         }
         for(var side = 0; side < 2; side++) rpArms.Remove((who, side));
         propEffects.Forget(who);
-        rpHeads.Remove(who);
-        rpGazes.Remove(who);
-        rpLips.Remove(who);
-        rpSeams.Remove(who);
-        rpLipsOff.Remove(who);
-        rpMouths.Remove(who);
+        RpForgetFace(who);
         rpHeadDrawn.Remove(who);
         rpHeadPosed.Remove(who);
-        rpHeadKnown.Remove(who);
         kissLipsSteady.Remove(who);
         // (and what was found in its skeletons, by where those were: the next ones can be in the same place)
         foreach(var key in anyBoneCache.Keys) if(key.Actor == who) anyBoneCache.TryRemove(key, out _);

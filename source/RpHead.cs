@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Numerics;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
+using SlappyProps;
 
 namespace GrabbySlappy;
 
@@ -19,17 +20,24 @@ public sealed partial class Plugin {
     private readonly Dictionary<nint, (Vector3 At, long Until)> rpLookTo = ByAddress.Map<(Vector3 At, long Until)>();   // (a place their eyes are on for a moment: where something's set down, taken up, taken hold of)
     private void RpLookTo(nint who, Vector3 at, float seconds) => rpLookTo[who] = (at, Environment.TickCount64 + (long)(seconds * 1000));
 
-    private unsafe void RpTiltHead(nint who) {
-        var want = RpFaceOf(who) is { } cue && float.IsFinite(cue.Back) ? Math.Clamp(cue.Back, -.8f, 1.85f) : 0;
-        // (a kiss, a mouth that's busy, someone being carried: the head's theirs)
-        var busy = faceMoods.TryGetValue(who, out var mood) && (mood.In || mood.KissHide > .01f) || carryPosed.Contains(who);
+    /// <summary>Whose head is off where it was, or on its way back.</summary>
+    private Dictionary<nint, float>.KeyCollection RpHeadsOff => rpHeads.Keys;
+
+    /// <summary>How far back someone's head is tipped: radians.</summary>
+    private float RpHeadLeant(nint who) => rpHeads.GetValueOrDefault(who) * (RpNeckBack + RpHeadBack) * MathF.PI / 180;
+
+    /// <summary>(Before the arms, each frame.)</summary>
+    /// <param name="said">What a prop has their face do, null: nothing.</param>
+    /// <param name="busy">The head's somebody else's to say.</param>
+    /// <param name="looks">A phone has turned it to its lens this frame.</param>
+    private unsafe void RpTiltHead(nint who, FaceCue? said, bool busy, bool looks, float lastDt) {
+        var want = said is { } cue && float.IsFinite(cue.Back) ? Math.Clamp(cue.Back, -.8f, 1.85f) : 0;
         if(busy) want = 0;
-        var looks = phoneTurnedAt.TryGetValue(who, out var turned) && turned == renderFrame;
         if(looks) want *= RpBackForLens;
         // (what they've their eyes on - the lens, if there's one)
         var look = rpGazes.GetValueOrDefault(who);
-        var much = RpFaceOf(who) is { Looks: > 0 } at && float.IsFinite(at.Look.LengthSquared()) && !looks && !busy ? Math.Clamp(at.Looks, 0, 1) : 0;
-        if(much > 0) (look.At, look.World) = (RpFaceOf(who)!.Value.Look, null);
+        var much = said is { Looks: > 0 } at && float.IsFinite(at.Look.LengthSquared()) && !looks && !busy ? Math.Clamp(at.Looks, 0, 1) : 0;
+        if(much > 0) (look.At, look.World) = (said!.Value.Look, null);
         else if(rpLookTo.TryGetValue(who, out var there)) {
             if(Environment.TickCount64 > there.Until) rpLookTo.Remove(who);
             else if(!looks && !busy) { much = .8f; look.World = look.World is { } was ? Vector3.Lerp(was, there.At, 1 - MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * 9)) : there.At; }
@@ -73,7 +81,7 @@ public sealed partial class Plugin {
         MoveHungSkeletons(who, pose, starts);
         // (the eyes went back with it: on the lens again)
         if(on is { } seen && Read(pose, head, out _, out var skullThen)) TurnEyesTo(who, seen, look.Much * .9f, 30, skullThen, RestTurn(pose, head));
-        if(looks && lensAimed.TryGetValue(who, out var eyes) && eyes.Frame == renderFrame && Read(pose, head, out _, out var skullNow)) LookEyesAt(who, eyes.At, eyes.Weight, eyes.Held, skullNow, RestTurn(pose, head));
+        if(looks && Read(pose, head, out _, out var skullNow)) EyesOnLensAgain(who, skullNow, RestTurn(pose, head));
     }
 
     /// <summary>The neck and head leant back by so much (over: put back as they were). Each bone's start.</summary>
@@ -89,7 +97,7 @@ public sealed partial class Plugin {
             starts[index] = start;
         }
         if(over) {
-            foreach(var index in starts.Keys) if(!HandsPosed(who, index) && !Lowered(who, index) && !PhoneMoved(who, index)) body.Last.Remove(index);
+            foreach(var index in starts.Keys) if(!PosedByOthers(who, index)) body.Last.Remove(index);
             return starts;
         }
         var left = Vector3.Transform(Vector3.UnitX, Quaternion.Normalize(chestTurn * Quaternion.Inverse(RestTurn(pose, chest))));

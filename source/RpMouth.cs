@@ -108,23 +108,71 @@ public sealed partial class Plugin {
     }
 
     private readonly Dictionary<nint, RpMouthRead> rpMouths = ByAddress.Map<RpMouthRead>();
-    private readonly Dictionary<nint, (SlappyProps.Pose Lips, float Scale)> rpLips = ByAddress.Map<(SlappyProps.Pose Lips, float Scale)>();
     private readonly Dictionary<nint, Vector3> rpSeams = ByAddress.Map<Vector3>();   // (where the lips meet now: the world's)
+    private readonly Dictionary<nint, (SlappyProps.Pose Lips, float Scale)> rpLips = ByAddress.Map<(SlappyProps.Pose Lips, float Scale)>();
+    private readonly Dictionary<nint, (Vector3 Lips, Vector3 Seam, float Hang, int Frame, Vector3 LipsBy, Vector3 SeamBy)> rpLipsOff = ByAddress.Map<(Vector3 Lips, Vector3 Seam, float Hang, int Frame, Vector3 LipsBy, Vector3 SeamBy)>();   // (the drawn mouth, off the bones' - the face's frame)
+    private readonly Dictionary<nint, int> rpHeadKnown = ByAddress.Map<int>();   // (frames in a row the drawn head's been measured)
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, RpMouthShape?> rpMouthsKnown = new();
     private static readonly HashSet<string> rpMouthsComing = new();
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, int> rpMouthTries = new();
 
+    /// <summary>Someone's lips (the world's), and how big they are, as last measured. Null: they haven't been.</summary>
+    private (SlappyProps.Pose Lips, float Scale)? LipsOf(nint who) => rpLips.TryGetValue(who, out var its) ? its : null;
+
+    /// <summary>Whose lips have been measured.</summary>
+    private Dictionary<nint, (SlappyProps.Pose Lips, float Scale)>.KeyCollection RpLipsKnown => rpLips.Keys;
+
+    /// <summary>The mouth of someone whose face has been read. Null: it hasn't been, or there are no lips on it.</summary>
+    private RpMouthShape? RpShapeOf(nint who) => rpMouths.TryGetValue(who, out var its) ? its.Shape : null;
+
     /// <summary>What something for the lips goes by: where they meet - a glass by the lips as they are.</summary>
     private SlappyProps.Pose RpLipsFor(nint who, SlappyProps.Prop p, SlappyProps.Pose lips) => p.Rig.Kind is "smoke" or "vape" or "sweet" or "hose" or "bong" && rpSeams.TryGetValue(who, out var seam) ? lips with { At = seam } : lips;
 
-    private float RpHangOf(nint who, RpMouthRead mouth, RpMouthShape shape, float scale) {
-        foreach(var item in rpItems.Values) {
-            if(item.P.Owner != who || item.P.Rig.Kind != "smoke") continue;
-            var thick = item.P.Thick / MathF.Max(scale, .05f);
+    /// <summary>How steeply what they smoke hangs out of a mouth that's been read.</summary>
+    /// <param name="smokes">How thick it is. Null: nothing, as it was then.</param>
+    private float RpHangOf(nint who, float? smokes, float scale) {
+        if(!rpMouths.TryGetValue(who, out var mouth) || mouth.Shape is not { } shape) return .24f;
+        if(smokes is { } its) {
+            var thick = its / MathF.Max(scale, .05f);
             if(mouth.HangFor != thick) (mouth.HangFor, mouth.Hang) = (thick, LipHang(shape, thick));
-            break;
         }
         return mouth.Hang;
+    }
+
+    /// <summary>How somebody's drawn: from their body's own space to the world's.</summary>
+    internal readonly record struct RpDrawnAs(Vector3 At, Quaternion Turn, Vector3 Scale) {
+        public Vector3 World(Vector3 model) => At + Vector3.Transform(model * Scale, Turn);
+    }
+
+    /// <summary>(Each frame) someone's mouth as the bones have it, and what's done to the head after us: where it's drawn. Kept, and given back.</summary>
+    /// <param name="lips">The body's own space, as where they meet (<paramref name="seam"/>, null: not known).</param>
+    /// <param name="shift">What's done to the head after us; <paramref name="measured"/>: seen on the head itself, not guessed.</param>
+    private (SlappyProps.Pose Lips, Vector3? Seam, float Hang) RpMeasured(nint who, Vector3 lips, Vector3? seam, float hang, Quaternion face, Matrix4x4 shift, bool measured, RpDrawnAs drawn, float lastDt) {
+        // (known for a while: right with it, a knock too - only what's just been found out is gone over to)
+        var knownFor = rpHeadKnown[who] = !measured ? 0 : Math.Min(rpHeadKnown.GetValueOrDefault(who) + 1, 1000);
+        // (and whatever comes to be known late - that, a face read - gone over to)
+        var toFace = Quaternion.Inverse(face);
+        var known = rpLipsOff.TryGetValue(who, out var off) && renderFrame - off.Frame <= 5;
+        // (off and on again without a jolt: a weight on a spring, stopped as it gets there)
+        var dt = Math.Clamp(lastDt, 0, .1f);
+        void Over(ref Vector3 at, ref Vector3 by, Vector3 to) {
+            const float stiff = 7.5f;
+            if(!known) { (at, by) = (to, Vector3.Zero); return; }
+            var gap = at - to;
+            // (there: with it from then on, not after it)
+            if(measured && gap.Length() < (knownFor > 40 ? .04f : .004f)) { (at, by) = (to + gap * MathF.Exp(-dt * (knownFor > 40 ? 60 : 20)), Vector3.Zero); return; }
+            var push = (by + gap * stiff) * dt;
+            var left = MathF.Exp(-stiff * dt);
+            (at, by) = (to + (gap + push) * left, (by - push * stiff) * left);
+        }
+        Over(ref off.Lips, ref off.LipsBy, Vector3.Transform(Vector3.Transform(lips, shift) - lips, toFace));
+        Over(ref off.Seam, ref off.SeamBy, Vector3.Transform(Vector3.Transform(seam ?? lips, shift) - lips, toFace));
+        off.Hang = !known ? hang : off.Hang + (hang - off.Hang) * (1 - MathF.Exp(-dt * 6));
+        off.Frame = renderFrame;
+        rpLipsOff[who] = off;
+        if(seam != null) rpSeams[who] = drawn.World(lips + Vector3.Transform(off.Seam, face)); else rpSeams.Remove(who);
+        rpLips[who] = (new SlappyProps.Pose(drawn.World(lips + Vector3.Transform(off.Lips, face)), Quaternion.Normalize(drawn.Turn * face)), drawn.Scale.Y);
+        return (rpLips[who].Lips, seam != null ? rpSeams[who] : null, off.Hang);
     }
 
     /// <summary>(The UI side, for whoever smokes: every other second) their face as it's drawn, read once in the background.</summary>

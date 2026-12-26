@@ -22,6 +22,31 @@ public sealed partial class Plugin {
         };
     }
 
+    /// <summary>One of them isn't there any more, or is somebody else: nothing kept of their face.</summary>
+    private void RpForgetFace(nint who) {
+        rpHeads.Remove(who);
+        rpGazes.Remove(who);
+        rpLookTo.Remove(who);
+        rpMouths.Remove(who);
+        rpSeams.Remove(who);
+        rpLips.Remove(who);
+        rpLipsOff.Remove(who);
+        rpHeadKnown.Remove(who);
+    }
+
+    /// <summary>Nor of anybody's.</summary>
+    private void RpFacesClear() {
+        rpHeads.Clear();
+        rpGazes.Clear();
+        rpLookTo.Clear();
+        rpMouths.Clear();
+        rpSeams.Clear();
+        rpLips.Clear();
+        rpLipsOff.Clear();
+        rpHeadKnown.Clear();
+    }
+
+    /// <summary>What a prop has someone's face do now. Null: nothing.</summary>
     private FaceCue? RpFaceOf(nint actor) {
         if(rpScene is not { } scene || rpItems.Count == 0) return null;
         FaceCue? most = null;
@@ -46,7 +71,7 @@ public sealed partial class Plugin {
         return new SignExpression(Gesture.None, Math.Clamp(cue.Show, 0, 1), 0, 0, Math.Clamp(cue.Lids, 0, 1), Math.Clamp(cue.Smile, 0, 1), Math.Clamp(cue.Mouth, 0, 1), 0, 0, 0, 0) {
             Prop = true, Pucker = Math.Clamp(cue.Pucker, 0, 1), Hollow = Math.Clamp(cue.Inhale, 0, 1) * RpHollowMost, Swallow = Math.Clamp(cue.Swallow, 0, 1),
             // (as much as it is, however little of the face is shown; the body's own metres)
-            Round = float.IsFinite(cue.Round) ? Math.Clamp(cue.Round / MathF.Max(rpLips.TryGetValue(actor, out var mouth) ? mouth.Scale : 1, .05f) / MathF.Max(cue.Show, .2f), 0, .012f) : 0,
+            Round = float.IsFinite(cue.Round) ? Math.Clamp(cue.Round / MathF.Max(LipsOf(actor)?.Scale ?? 1, .05f) / MathF.Max(cue.Show, .2f), 0, .012f) : 0,
         };
     }
 }
