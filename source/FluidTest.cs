@@ -240,8 +240,7 @@ public sealed partial class Plugin {
         if(config.MeasuredSpots)
             foreach(var run in toyRuns)
                 if(run.Gear[RemoteClamps] is { On: true, Own: false }) MeasuredRecord(run.Receiver);
-        foreach(var actor in measuredUsed) MeasuredRecord(actor);
-        measuredUsed.Clear();
+        MeasuredRecordUsed();
     }   // (measured for the liquids' spots - Customize+: the draw step's, with the hands')
 
     /// <summary>Where it comes out (world) and which way, by source: the pussy's opening - or a nipple (0 left, 1 right).</summary>
@@ -294,7 +293,7 @@ public sealed partial class Plugin {
         }
         // (milk, with no spot picked, on a measured body: out of the nipple, as out of a picked one - MeasuredParts.cs)
         if(!look.MilkSet && MeasuredNipple(who, source, 0.003f, out var front, out var skinOut)) {
-            measuredUsed.Add(who);
+            MeasuredUsed(who);
             at = front;
             dir = FluidAim(run, look, SafeNormal(skinOut + forward, forward));
             return float.IsFinite(at.X + dir.X);

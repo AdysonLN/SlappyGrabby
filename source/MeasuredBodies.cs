@@ -54,7 +54,7 @@ internal static unsafe partial class MeasuredBodies {
     private const int MeasuredClosedMs = 250;       // (an opening not posed by us for this long is closed)
     private const float MeasuredNear = 0.02f;       // (m, at rest: a skin point this near a measured spot is that spot)
 
-    internal static readonly ConcurrentDictionary<nint, Measured> measured = new();
+    private static readonly ConcurrentDictionary<nint, Measured> measured = new();
     internal static readonly ConditionalWeakTable<BodyMeasures, MeasuredOutfit> measuredOutfits = new();
     internal static KeyValuePair<nint, Measured>[] measuredNow = [];   // (measured as a list, made again when someone came or went)
     internal static bool measuredChanged;                              // (someone did since)
@@ -326,8 +326,30 @@ internal static unsafe partial class MeasuredBodies {
 
     // (the bone update: whose spots MeasuredBones was asked for this frame by something that comes and goes - milk, a wand, a
     // plug: what Customize+ does to them is taken down at its end, FluidRecordPre)
-    internal static readonly HashSet<nint> measuredUsed = new();
-    internal static int jiggledFrame = -10;   // (the last frame ApplyJiggle has been through)
+    private static readonly HashSet<nint> measuredUsed = new();
+    private static int jiggledFrame = -10;   // (the last frame ApplyJiggle has been through)
+
+    /// <summary>(The bone update) MeasuredBones was asked for this one's this frame.</summary>
+    internal static void MeasuredUsed(nint actor) => measuredUsed.Add(actor);
+
+    /// <summary>(The bone update, at its end) what Customize+ does to those taken down. The list's empty then.</summary>
+    internal static void MeasuredRecordUsed() {
+        foreach(var actor in measuredUsed) MeasuredRecord(actor);
+        measuredUsed.Clear();
+    }
+
+    /// <summary>(The bone update) the breasts have bounced this frame.</summary>
+    internal static void Jiggled() => jiggledFrame = renderFrame;
+
+    /// <summary>(The bone update) an opening of it is posed by us now: its measured spot stays as it was closed.</summary>
+    internal static void Opened(nint actor) {
+        if(measured.TryGetValue(actor, out var m)) m.OpenedAt = Environment.TickCount64;
+    }
+
+    /// <summary>(The bone update) her clit's moved by us this frame: the measured one stays where it was before.</summary>
+    internal static void ClitMoved(nint actor) {
+        if(measured.TryGetValue(actor, out var m)) m.ClitMoved = renderFrame;
+    }
 
     /// <summary>The lips as drawn now, open or shut.</summary>
     internal static void MeasuredMouthNow(Measured m) {

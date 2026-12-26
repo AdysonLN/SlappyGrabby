@@ -64,7 +64,7 @@ internal sealed class MeasuredSpots(Func<bool> on, Func<nint, int, DpsHole> hole
         if(OnBoneThread && LeftAlone(hole, 1) && MeasuredFor(actor) is { } m && m.Openings[1] is { } place && m.Outfit!.HipOnly is { Length: 1 } hip &&
            MeasuredBones(actor, m, hip) is { } bones && Matrix4x4.Decompose(bones[m.Outfit.Hip[1]], out _, out var hipTurn, out var hipAt) &&
            Root(actor, out var rootAt, out var rootTurn, out var rootScale)) {
-            measuredUsed.Add(actor);
+            MeasuredUsed(actor);
             point = rootAt + Vector3.Transform((hipAt + Vector3.Transform(place.Now, hipTurn)) * rootScale, rootTurn);
             if(canal) into = SafeNormal(Vector3.Transform(Vector3.Transform(way, hipTurn), rootTurn), default);
             return float.IsFinite(point.X + point.Y + point.Z + into.X + into.Y + into.Z);

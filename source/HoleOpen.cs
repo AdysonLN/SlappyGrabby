@@ -176,7 +176,7 @@ internal sealed class OpenHoles(WhoseSettings whose, Scene scene, HoleFits fits)
 
     private unsafe void PoseHole(nint actor, int which, float amount, float thick) {
         if(amount < 0.002f) return;
-        if(measured.TryGetValue(actor, out var m)) m.OpenedAt = Environment.TickCount64;   // (its measured spot stays as it was closed)
+        MeasuredBodies.Opened(actor);   // (its measured spot stays as it was closed)
         var pose = Pose(actor, out _);
         if(pose == null || pose->ModelInSync == 0 || pose->Skeleton == null) return;
         var body = HandBody(actor);
@@ -204,7 +204,7 @@ internal sealed class OpenHoles(WhoseSettings whose, Scene scene, HoleFits fits)
             if(which == 0 && name == "iv_kuritto") {
                 if(clits.TryGetValue(actor, out var nudge) && nudge.Frame == renderFrame) by += nudge.By;
                 clitPosed.Add(actor);
-                if(m != null) m.ClitMoved = renderFrame;
+                MeasuredBodies.ClitMoved(actor);
             }
             var r = s;
             r.Translation.X += by.X; r.Translation.Y += by.Y; r.Translation.Z += by.Z;
@@ -266,7 +266,7 @@ internal sealed class OpenHoles(WhoseSettings whose, Scene scene, HoleFits fits)
                     continue;
                 }
                 if(i < 0 || i >= count || !PosedBones.PutBack(pose, i, out var s)) continue;
-                if(measured.TryGetValue(actor, out var m)) m.ClitMoved = renderFrame;   // (its measured clit stays where it was before)
+                MeasuredBodies.ClitMoved(actor);   // (its measured clit stays where it was before)
                 var r = s;
                 r.Translation.X += nudge.By.X; r.Translation.Y += nudge.By.Y; r.Translation.Z += nudge.By.Z;
                 PosedBones.Write(pose, i, s, r);

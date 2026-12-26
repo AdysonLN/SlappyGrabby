@@ -163,7 +163,7 @@ public sealed partial class Plugin {
     /// <summary>(The bone update) someone cum could fly at in a moment: their surface's bones asked for already. What Customize+
     /// does to them is known a frame after that, so it's in the surface before anything gets there.</summary>
     private void ShotSoon(nint actor) {
-        if(MeasuredFor(actor, ask: false) is { Needs: { Hits: not null } needs } m && MeasuredBones(actor, m, needs.ForHits, needs) != null) measuredUsed.Add(actor);
+        if(MeasuredFor(actor, ask: false) is { Needs: { Hits: not null } needs } m && MeasuredBones(actor, m, needs.ForHits, needs) != null) MeasuredUsed(actor);
     }
 
     // ---------------------------------------------------------------- the place it was met, going with the skin

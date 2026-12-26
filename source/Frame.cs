@@ -120,7 +120,7 @@ public sealed partial class Plugin {
                 new("free elbows seen", SeeFreeElbows),
                 new("trace: dps", () => HeadTrace("dps")),
                 new("belly", ApplyBellyFill),
-                new("jiggle", () => { ApplyJiggle(); jiggledFrame = renderFrame; }),
+                new("jiggle", () => { ApplyJiggle(); MeasuredBodies.Jiggled(); }),
                 new("remote clamps", () => toysOnBodies.PoseClamps(ToysBuzzing, clock.Elapsed.TotalSeconds)),
                 new("pat kicks", ApplyPatKicks),
                 new("trace: jiggle", () => HeadTrace("jiggle")),
