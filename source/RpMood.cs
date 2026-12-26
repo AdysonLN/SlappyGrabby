@@ -26,7 +26,7 @@ public sealed partial class Plugin {
         // (too much caffeine: what it does by itself, and what it leaves of the drink. RpCaffeine.cs)
         var wired = CaffeineScreen(dt, off);
         // (hardly there: nothing's drawn, so nothing's paid for)
-        var faint = off ? default : sleepy.Shown;
+        var faint = off ? default : passedOut.Screen;
         var much = Math.Clamp(config.RpScreenOut, 0, 1);
         if(moodDrunk < .02f && moodHigh < .02f && faint.Blur < .01f && !wired.Any || SelfActor() is not { } me || !CameraPosition(out var camera) || !Root(me.Address, out var mine, out _, out var size)) {
             moodShown = null;

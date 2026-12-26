@@ -297,9 +297,11 @@
   MouthSounds
   OpenHoles
   OpenMouths
+  OutBody
   PairSounds
   Part
   PassedOut
+  PassedOutBubble
   PhoneArmSolver
   PhoneGlide
   PhoneHeadSolver
@@ -592,8 +594,6 @@
   RpMood.cs
   RpMore.cs
   RpNewBody.cs
-  RpOutBubble.cs
-  RpPassOut.cs
   RpPhone.cs
   RpPistol.cs
   RpPlaced.cs
@@ -774,4 +774,5 @@ plain data, handed from one to another:
   HandSet
   HandSolve
   MeasuredNeeds
+  OutBody
   StrapWay

@@ -122,7 +122,7 @@ public sealed partial class Plugin {
         var sway = RpTipsy.Body(now, seed, t.Drunk, t.High);
         t.Lids = sway.Lids;
         // (too much of it: the knees give, the head drops - and up again. RpSleepy.cs)
-        var fades = OutWave(who);
+        var fades = passedOut.Wave(who);
         if(fades > 0) {
             sway = sway with { Hips = sway.Hips - Vector3.UnitY * (.055f * fades), Waist = sway.Waist + new Vector3(5 * fades, 0, 0), Chest = sway.Chest + new Vector3(6 * fades, 0, 0), Neck = sway.Neck + new Vector3(9 * fades, 0, 0), Head = sway.Head + new Vector3(12 * fades, 0, 4 * fades) };
             t.Lids = MathF.Max(t.Lids, fades);

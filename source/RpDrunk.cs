@@ -107,19 +107,13 @@ public sealed partial class Plugin {
     }
 
     // ---- the lids: heavier the more there is in you
-    private float TipsyLids(nint actor) => outBodies.TryGetValue(actor, out var o) ? OutLids(o) : tipsies.TryGetValue(actor, out var t) ? t.Lids * MathF.Max(t.Weight, t.Top) * (1 - .55f * t.Wired) : 0;
-
-    /// <summary>Passed out: shut, and up again a little before they are.</summary>
-    private static float OutLids(OutBody o) {
-        var t = (float)(RpClock - o.At);
-        return o.Stage switch { RpSleepy.Stage.Going => Math.Clamp(.4f + t / 1.2f, 0, 1), RpSleepy.Stage.Out => 1, _ => Math.Clamp(1.1f - t / 3, .35f, 1) };
-    }
+    private float TipsyLids(nint actor) => passedOut.Lids(actor) ?? (tipsies.TryGetValue(actor, out var t) ? t.Lids * MathF.Max(t.Weight, t.Top) * (1 - .55f * t.Wired) : 0);
 
     /// <summary>A face with heavy lids: on whatever there is of one.</summary>
     private SignExpression TipsyFace(nint actor, SignExpression face) {
         var lids = TipsyLids(actor);
         // (caffeine: wide open, one lid jumping)
-        var wide = !outBodies.ContainsKey(actor) && tipsies.TryGetValue(actor, out var t) && t.Wired > .02f ? CaffeineBody(t) : default;
+        var wide = !PassedOut.Is(actor) && tipsies.TryGetValue(actor, out var t) && t.Wired > .02f ? CaffeineBody(t) : default;
         var top = wide == default ? 0 : tipsies[actor].Top;
         if(lids < .02f && top <= 0) return face;
         if(face.Weight <= 0) face = new SignExpression(Gesture.None, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0) { Prop = true };

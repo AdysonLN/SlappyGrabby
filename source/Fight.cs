@@ -95,7 +95,7 @@ public sealed partial class Plugin {
     // (the keys: 1-5 and F - read by the window's own state, so one kept from the game still reads as held)
     private static readonly VirtualKey[] FightKeys = { VirtualKey.KEY_1, VirtualKey.KEY_2, VirtualKey.KEY_3, VirtualKey.KEY_4, VirtualKey.KEY_5, VirtualKey.F };
     private static readonly string[] FightKeyNames = { "1", "2", "3", "4", "5", "F" };
-    private static readonly VirtualKey[] FightMoveKeys = {
+    internal static readonly VirtualKey[] FightMoveKeys = {
         VirtualKey.W, VirtualKey.A, VirtualKey.S, VirtualKey.D, VirtualKey.Q, VirtualKey.E, VirtualKey.SPACE,
         VirtualKey.UP, VirtualKey.DOWN, VirtualKey.LEFT, VirtualKey.RIGHT,
     };

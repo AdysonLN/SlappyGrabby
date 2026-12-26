@@ -3,7 +3,7 @@
 Tick | stand-in kinds | StandInKindsBack
 Tick | loose models | looseModels.UpdateLoose
 Tick | phone mouse | EnsurePhoneMouse
-Tick | passed out keys | PassOutKeysTick | () => outKey = false
+Tick | passed out keys | () => passedOut.KeysTick(! typingNow && GameInFront()) | passedOut.KeysFailed
 Tick | fight keys | FightKeysTick
 Tick | photo key | PhotoKeyTick
 Tick | combo keys | ComboKeysTick
@@ -28,7 +28,7 @@ Bones | physics | StepAndApply
 Bones | trace: physics | () => { LegTrace("physics"); HeadTrace("physics"); }
 Bones | crouch before hands | CrouchBeforeHands
 Bones | tipsy | TipsyBodies
-Bones | passed out bodies | OutBodies
+Bones | passed out bodies | passedOut.Pose
 Bones | trace: crouch-first | () => HeadTrace("crouch-first")
 Bones | free elbows | SwingFreeElbows
 Bones | dps prop in hand | () => { if(testToy.InHands) testToy.Apply(); }
@@ -207,11 +207,11 @@ UiOn | toybox | UpdateToybox
 UiOn | rp props | () => { UpdateRpPairs(); UpdateRpProps(); UpdateRpTest(); } | RpClear
 UiOn | rp tumble | UpdateRpTumble | RpTumbleClear
 UiOn | leans and tipsy | () => { UpdateLeans(); UpdateTipsy(); } | () => { leans.Clear(); tipsies.Clear(); }
-UiOn | passed out | UpdatePassOut | PassOutClear
+UiOn | passed out | passedOut.Update | passedOut.Clear
 UiOn | sign handles | () => { BeginHandles(); DrawSignGizmos(); DrawDpsHandGizmos(); DrawHandDemoWall(); DrawToyGizmos(); DrawRpHandles(); DrawLegHandles(); LightHoldElbow(); EndHandles(); }
 UiOn | prop bubbles | DrawPropBubbles | () => bubbles.Clear()
 UiOn | prop offers | DrawRpOffers
-UiOn | passed out bubble | DrawOutBubble
+UiOn | passed out bubble | passedOutBubble.Draw
 UiOn | face pose export | UpdateFacePoseExport
 UiOn | interaction | () => { selfTargeting = Targets.Target != null || Targets.SoftTarget != null; if(fightMe.Down || PassedOut.Me || UpdateDroolPick() || signGizmoBusy) return; if(! UpdateDpsPick() && ! UpdatePenisTipPick() && ! UpdateFluidPick() && ! UpdateLipsPick() && ! UpdateCumAim() && ! UpdateNippleSpot() && ! UpdateMinionSpot() && ! UpdateLeashSpot() && ! UpdateLeashClick() && ! UpdateYankClick()) UpdateInteractionAs(); } | EndGrab
 UiOn | zoom lock | UpdateZoomLock

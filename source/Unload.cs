@@ -68,7 +68,7 @@ public sealed partial class Plugin {
         new("toys", StopToys, TurnedOff, LoggedOut),
         new("toys in hand", PutToysAway, TurnedOff),
         new("props", RpClear, Unloaded, TurnedOff),
-        new("passed out", PassOutClear, Unloaded, TurnedOff, LoggedOut),   // (nothing's refused for it any more either)
+        new("passed out", passedOut.Clear, Unloaded, TurnedOff, LoggedOut),   // (nothing's refused for it any more either)
         new("hug", HugRelease, TurnedOff, LoggedOut),
         new("DPS", () => DpsStop(string.Empty), LoggedOut),
         new("toy remote", () => RemoteStop(null), TurnedOff, LoggedOut),

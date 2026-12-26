@@ -75,6 +75,8 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly Grips grips = new();
     private readonly Crouching crouching;
     private readonly Leaning leaning;
+    private readonly PassedOut passedOut;
+    private readonly PassedOutBubble passedOutBubble;
     private readonly OpenMouths openMouths;
     private readonly Tally tally;
     private readonly Plaps plaps;
@@ -150,7 +152,11 @@ public sealed partial class Plugin : IDalamudPlugin {
         looseModels = new LooseModels(ownObjects, () => clock.Elapsed.TotalSeconds, () => renderFrame,
             new(looks.LooseZone, looks.LooseMay, looks.LooseReady, looks.LooseDoubt, looks.LooseFilesGone, looks.LooseGiven, propPack.Has, (owner, slot) => StandInOf(owner, slot) != 0, drinkColour.Arrived, looks.LooseBack, () => rpTestN > 0, LooseLooks.LooseWrong));
         propModels = new PropModels(mainConfig, ownObjects, looseModels, looks, WantStandIn, StandInOf);
-        outEnds = EndsPassedOut();
+        unsafe {
+            passedOut = new PassedOut(mainConfig, tipsy, tipsySeed, remotes, new(() => SelfActor()?.Address ?? 0, RemoteFor, () => tipsyOffNow || InDuty || Client.IsGPosing || fightMe.Down),
+                new(who => (Seated(who), leanBodies.TryGetValue(who, out var leans) && leans.On), FightSkeletonOf, KissDone), EndsPassedOut(), () => RpClock);
+        }
+        passedOutBubble = new PassedOutBubble(passedOut, mainConfig, Image);
         StartSupportLog();
         LoadKnownCodes();
         LoadCounts();

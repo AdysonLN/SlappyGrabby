@@ -36,7 +36,7 @@ public sealed partial class Plugin {
                 new("stand-in kinds", StandInKindsBack),     // (first: before the game's own update - LeashActor.cs)
                 new("loose models", looseModels.UpdateLoose),   // (the props' models: LooseModels.cs)
                 new("phone mouse", EnsurePhoneMouse),        // (the selfie's right mouse button kept from the game: put on from the window's own thread)
-                new("passed out keys", PassOutKeysTick, () => outKey = false),   // (out: they don't walk off in their sleep - RpPassOut.cs)
+                new("passed out keys", () => passedOut.KeysTick(!typingNow && GameInFront()), passedOut.KeysFailed),   // (out: they don't walk off in their sleep - RpPassOut.cs)
                 new("fight keys", FightKeysTick),            // (a fight's keys: read, and kept from the game, before it reads them)
                 new("photo key", PhotoKeyTick),              // (the phone out: Space held - PhoneSnap.cs)
                 new("combo keys", ComboKeysTick),            // (a key combo held: its key kept from the game - KeyCombos.cs)
@@ -64,7 +64,7 @@ public sealed partial class Plugin {
                 new("trace: physics", () => { LegTrace("physics"); HeadTrace("physics"); }),
                 new("crouch before hands", CrouchBeforeHands),
                 new("tipsy", TipsyBodies),
-                new("passed out bodies", OutBodies),
+                new("passed out bodies", passedOut.Pose),
                 new("trace: crouch-first", () => HeadTrace("crouch-first")),
                 new("free elbows", SwingFreeElbows),         // (before the hands: whatever poses an arm starts from it - FreeElbow.cs)
                 // (the test toy in your hands: placed first - the hands hold it where it is this frame)
@@ -260,11 +260,11 @@ public sealed partial class Plugin {
                 new("rp props", () => { UpdateRpPairs(); UpdateRpProps(); UpdateRpTest(); }, RpClear),
                 new("rp tumble", UpdateRpTumble, RpTumbleClear),   // (on its own: one bad throw doesn't take everybody's props)
                 new("leans and tipsy", () => { UpdateLeans(); UpdateTipsy(); }, () => { leans.Clear(); tipsies.Clear(); }),
-                new("passed out", UpdatePassOut, PassOutClear),
+                new("passed out", passedOut.Update, passedOut.Clear),
                 new("sign handles", () => { BeginHandles(); DrawSignGizmos(); DrawDpsHandGizmos(); DrawHandDemoWall(); DrawToyGizmos(); DrawRpHandles(); DrawLegHandles(); LightHoldElbow(); EndHandles(); }),
                 new("prop bubbles", DrawPropBubbles, () => bubbles.Clear()),
                 new("prop offers", DrawRpOffers),
-                new("passed out bubble", DrawOutBubble),
+                new("passed out bubble", passedOutBubble.Draw),
                 new("face pose export", UpdateFacePoseExport),
                 new("interaction", () => { selfTargeting = Targets.Target != null || Targets.SoftTarget != null; if(fightMe.Down || PassedOut.Me || UpdateDroolPick() || signGizmoBusy) return; if(!UpdateDpsPick() && !UpdatePenisTipPick() && !UpdateFluidPick() && !UpdateLipsPick() && !UpdateCumAim() && !UpdateNippleSpot() && !UpdateMinionSpot() && !UpdateLeashSpot() && !UpdateLeashClick() && !UpdateYankClick()) UpdateInteractionAs(); }, EndGrab),
                 new("zoom lock", UpdateZoomLock),

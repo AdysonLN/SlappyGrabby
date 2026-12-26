@@ -234,7 +234,7 @@ public sealed partial class Plugin {
     // ---- drawn
 
     // (the sizes above are the drawings'; that much bigger is the size it starts with, 1 on the slider)
-    private const float BubbleUsual = 1.5f;
+    internal const float BubbleUsual = 1.5f;
     internal const float BubbleLeast = .4f, BubbleMost = 2.5f;
     private double bubbleSizedAt = -9; private bool bubbleSized;
 

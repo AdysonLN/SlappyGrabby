@@ -17,7 +17,7 @@ public sealed partial class Plugin {
         var off = !config.Enabled || tipsyOffNow || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas] || !config.RpEarsOn || config.RpEars <= 0;
         var much = off ? 0 : Math.Clamp(config.RpEars, 0, 1);
         // (passed out: with how dark it gets)
-        var faint = MathF.Max(sleepy.Shown.Dark, sleepy.Shown.Shut) * Math.Clamp(config.RpScreenOut, 0, 1) * much;
+        var faint = MathF.Max(passedOut.Screen.Dark, passedOut.Screen.Shut) * Math.Clamp(config.RpScreenOut, 0, 1) * much;
         var now = clock.Elapsed.TotalSeconds;
         ears.Step(dt, off, MathF.Min(tipsy.Drunk, 1) * much, tipsy.High * much, faint, config.RpScreenCalm, now - moodFrom, now);      // (the second: the picture's)
     }

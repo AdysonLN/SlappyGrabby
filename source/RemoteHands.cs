@@ -338,7 +338,7 @@ public sealed partial class Plugin {
         new("toybox", ToyboxState),
         new("props", (text, without) => text.Append(RpState(without))),
         new("tipsiness", TipsyState),
-        new("passing out", PassOutState),
+        new("passing out", passedOut.State),
         new("leans", LeanState),
         new("stance", StanceState),
         new("legs", LegsState),
@@ -576,7 +576,7 @@ public sealed partial class Plugin {
         Part("toybox", static (_, r, d) => ReceiveToybox(r, d));
         Part("props", static (_, r, d) => ReceiveRpProps(r, d));
         Part("tipsiness", static (_, r, d) => ReceiveTipsy(r, d));
-        Part("passing out", static (_, r, d) => ReceivePassOut(r, d));
+        Part("passing out", static (p, r, d) => p.passedOut.Receive(r, d));
         Part("standing", static (_, r, d) => r.Stood = ReadStood(d));
         Part("leans", static (_, r, d) => ReceiveLeans(r, d));
         Part("stance", static (_, r, d) => { if(ReadStance(d) is var stood && stood != r.Stance) r.Stance = stood; });
