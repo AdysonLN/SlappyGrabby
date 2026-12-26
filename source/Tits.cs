@@ -167,7 +167,7 @@ public sealed partial class Plugin {
                 continue;
             }
             try {
-                var speed = DpsSpeedNow(new List<nint> { run.From, on });
+                var speed = dpsSpeeds.Now(new List<nint> { run.From, on }, config);
                 // (about to come: quicker and quicker; coming: squeezed and held down at the base, till it's done - then on
                 // from there)
                 var clockNow = clock.Elapsed.TotalSeconds;

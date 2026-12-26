@@ -87,7 +87,7 @@ public sealed partial class Plugin {
         var group = new List<nint> { who };
         if(timelineWithPartner || (SequenceWatching && who == seqLead)) {
             // (the whole chain - everyone in a DPS with them, and on through those: a climax speeds them all up together)
-            foreach(var a in DpsChainOf(who, withSelf: true)) if(!group.Contains(a)) group.Add(a);
+            foreach(var a in dpsSpeeds.ChainOf(who, withSelf: true)) if(!group.Contains(a)) group.Add(a);
             if(testClone != 0 && !group.Contains(testClone) && !(SequenceWatching && who == seqLead)) group.Add(testClone);
         }
         return group;
@@ -167,7 +167,7 @@ public sealed partial class Plugin {
             foreach(var actor in TimelineGroup(who))
                 foreach(var pointer in AnimationControls(actor)) {
                     var c = (hkaDefaultAnimationControl*)pointer;
-                    if(!timelinePaused.ContainsKey(pointer) && float.IsFinite(c->PlaybackSpeed) && c->PlaybackSpeed != 0f) timelinePaused[pointer] = DpsOwnSpeed(pointer, c->PlaybackSpeed);
+                    if(!timelinePaused.ContainsKey(pointer) && float.IsFinite(c->PlaybackSpeed) && c->PlaybackSpeed != 0f) timelinePaused[pointer] = dpsSpeeds.OwnSpeed(pointer, c->PlaybackSpeed);
                     c->PlaybackSpeed = 0f;
                 }
             return;

@@ -122,7 +122,7 @@ UiFirst | statuses | characterStatus.Tick
 UiFirst | honorific title | UpdateHonorificTitle | TakeTitleOff
 UiTurnOff | reset character effects | () => ResetCharacterEffects(false)
 UiTurnOff | turn off | TurnOffEverything
-UiTurnOff | restore DPS speed | RestoreDpsSpeed
+UiTurnOff | restore DPS speed | () => dpsSpeeds.Restore(mainConfig)
 UiOff | sync while off | () => { if((DateTime.UtcNow - offAt).TotalSeconds < 1.5) UpdateSync(); else if(sync != null) StopSync(); }
 UiOff | gpose settings over | () => { if(! Client.IsGPosing) UpdateGposeProfiles(); }
 UiOff | legacy movement back | LegacyMovementOff
@@ -156,7 +156,7 @@ UiOn | kept cum | UpdateKeptOwners
 UiOn | timeline partner | UpdateTimelinePartner
 UiOn | timeline sequence | UpdateSequence
 UiOn | solo climax | UpdateSoloSeq
-UiOn | dps speed | UpdateDpsSpeed | () => animPacing = [ ]
+UiOn | dps speed | () => { if(dpsSpeeds.Update(config, SequencedActors(), seqSpeeds, DpsLostOne)) Save(); } | dpsSpeeds.NothingPaced
 UiOn | receiver shoot | UpdateReceiverShoot
 UiOn | carry | UpdateCarry
 UiOn | tail drag | UpdateTailDrag

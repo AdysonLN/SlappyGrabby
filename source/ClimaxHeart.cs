@@ -404,7 +404,7 @@ public sealed partial class Plugin {
     internal void ClimaxCommand() {
         if(SelfActor() == null || SelfLalafell) { Chat.Print("[Slappy & Grabby] can't now"); return; }
         if((SequenceOn && !SequenceJoinable) || ClimaxOn) return;
-        HeartClimax(DpsSpeedGroup().Count > 0, clock.Elapsed.TotalSeconds);
+        HeartClimax(dpsSpeeds.Group().Count > 0, clock.Elapsed.TotalSeconds);
     }
 
     /// <summary>The cum key, /slappy cum: as the heart's Cum.</summary>

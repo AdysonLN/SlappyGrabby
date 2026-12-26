@@ -215,6 +215,7 @@
   ActorPenumbra
   ActorPlugin
   ActorPose
+  AnimBy
   AnimMark
   AnimPace
   AnimPerson
@@ -233,6 +234,7 @@
   Cue
   DpsBender
   DpsRecording
+  DpsSpeeds
   DragRun
   DragSaid
   DragWay
@@ -414,7 +416,6 @@
   DpsRates.cs
   DpsRestHands.cs
   DpsSounds.cs
-  DpsSpeed.cs
   DripPuddle.cs
   DripTest.cs
   Drool.cs

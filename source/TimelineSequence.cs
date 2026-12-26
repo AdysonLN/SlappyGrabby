@@ -59,6 +59,8 @@ public sealed partial class Plugin {
     private bool SequenceJoinable => SequenceOn && !SequenceWatching && !sharedClimax.Yours && clock.Elapsed.TotalSeconds - seqAt < SequenceBuild();
     /// <summary>Whose chain the sequence plays: theirs you're watching - else yours (or your timeline target's).</summary>
     private nint SequenceLead() => seqLead != 0 ? seqLead : TimelineWho();
+    /// <summary>Whom it plays. Null: it's not on.</summary>
+    private HashSet<nint>? SequencedActors() => SequenceOn ? new(TimelineGroup(SequenceLead())) : null;
     internal string SequencePartName => seqPart >= 0 && seqPart < TestSequence.Length ? TestSequence[seqPart].Name : string.Empty;
 
     /// <summary><paramref name="by"/>: the pair whose heart it was - none: yours. <paramref name="watch"/>: in a DPS you're not in.</summary>
@@ -68,7 +70,7 @@ public sealed partial class Plugin {
         sharedClimax.Begin(by);
         if(by == 0) CountClimax();   // (the big heart's climax: one for the stats)
         if(TimelinePausedNow) TimelinePause(false);
-        seqBase = watch ? WatchedSpeed(by) : SequenceBase();
+        seqBase = watch ? dpsSpeeds.Watched(by) : dpsSpeeds.Base(config);
         seqAt = clock.Elapsed.TotalSeconds;
         seqPart = -1;
         seqSpeeds.Clear();
@@ -89,11 +91,21 @@ public sealed partial class Plugin {
         foreach(var actor in TimelineGroup(SequenceLead())) {
             if(!ObjectAlive(actor)) continue;
             foreach(var pointer in AnimationControls(actor, includeEasedOut: true))
-                if(seqSpeeds.Remove(pointer, out var speed)) PlayAtOwn(actor, (hkaDefaultAnimationControl*)pointer, speed);
+                if(seqSpeeds.Remove(pointer, out var speed)) dpsSpeeds.PlayAtOwn(actor, (hkaDefaultAnimationControl*)pointer, speed);
         }
         seqLead = 0;
         sharedClimax.Over();
         seqSpeeds.Clear();
+    }
+
+    /// <summary>(Timing just given to the other plugin - AnimSync.cs) what it has of those: at their own speed again.</summary>
+    private unsafe void SequenceReleaseTimed() {
+        if(seqSpeeds.Count == 0) return;
+        foreach(var actor in dpsPose.SelectMany(p => new[] { p.Giver, p.Receiver }).Concat(animHeld).Distinct().ToList()) {
+            if(!SpeedByIpc(actor) || !ObjectAlive(actor)) continue;
+            foreach(var pointer in AnimationControls(actor, includeEasedOut: true))
+                if(seqSpeeds.Remove(pointer, out var speed)) dpsSpeeds.PlayAtOwn(actor, (hkaDefaultAnimationControl*)pointer, speed);
+        }
     }
 
     /// <summary>The recording of what they play now (for its depth) - null: not recorded.</summary>
@@ -162,7 +174,7 @@ public sealed partial class Plugin {
         }
         foreach(var (pointer, rate) in controls) {
             var c = (hkaDefaultAnimationControl*)pointer;
-            if(rate != null || (!seqSpeeds.ContainsKey(pointer) && float.IsFinite(c->PlaybackSpeed) && c->PlaybackSpeed > 0)) seqSpeeds[pointer] = AnimPace.Own(rate, DpsOwnSpeed(pointer, c->PlaybackSpeed));
+            if(rate != null || (!seqSpeeds.ContainsKey(pointer) && float.IsFinite(c->PlaybackSpeed) && c->PlaybackSpeed > 0)) seqSpeeds[pointer] = AnimPace.Own(rate, dpsSpeeds.OwnSpeed(pointer, c->PlaybackSpeed));
         }
         seqFrames = Math.Max(1, (int)MathF.Round(length * TimelineFps));
         var frameNow = time * TimelineFps;

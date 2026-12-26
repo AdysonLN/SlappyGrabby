@@ -75,6 +75,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     internal readonly MeasuredSpots measuredSpots;
     internal readonly MeasuredTips measuredTips;
     private readonly SurfaceLook surfaceLook;
+    private readonly DpsSpeeds dpsSpeeds;
     private string hookProblem => renderOrder.Hooked ? string.Empty : "Couldn't hook into the game's rendering.\nRestart the game to fix it. If this is still here after that, a game update may have moved it.";
 
     public Plugin() {
@@ -83,6 +84,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         scene = new Scene(kissStances, handsPosedNow);
         crouching = new Crouching(new(() => SelfActor()?.Address ?? 0, () => actorsShown, who => RemoteFor(who)?.Crouch ?? 0f), LegsByHand, () => clock.Elapsed.TotalSeconds);
         unsafe { skinNow = new SkinNow(new() { Crouched = crouching.Shifts, CrouchedHung = crouching.Hung, PhoneDrawn = PhoneDrawn, PhoneHung = PhoneHungShift }); }
+        dpsSpeeds = new DpsSpeeds(scene, remotes, RemoteFor, StyleFor, AnimByOther);
         renderOrder = new RenderOrder(OnRender);
         sounds = new SoundEngine(() => clock.Elapsed.TotalSeconds, new SoundClips(() => clock.Elapsed.TotalSeconds, SoundClips.ReadClip, Sounds.ClipBad), AudioSessions.WhereTo,
             (what, ex) => Log.Warning($"[sound] {new OurText(what)}: {ex}"), SoundOutput.LowDelay, SoundOutput.Plain) { Last = ears.Behind };
@@ -263,7 +265,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private nint[] MeasuredShotAt() {
         var shot = shotPeople;
         if(shot.Length == 0 && scene.Dps.Count == 0) return [];
-        var group = DpsSpeedGroup();
+        var group = dpsSpeeds.Group();
         if(group.Count > 0) group.Add(SelfActor()?.Address ?? 0);
         return shot.Concat(group).Distinct().Where(a => a != 0 && ObjectAlive(a)).ToArray();
     }

@@ -272,11 +272,28 @@ public sealed partial class Plugin {
     private float animPace = 1f;                 // (Anim.Pace: how fast some of those held by HoldPlace play by the other plugin's doing...)
     private nint[] animPaceOn = Array.Empty<nint>();   // (...which of them...)
     private long animPaceAt = -AnimHereFor;      // (...and when it last said so)
-    private volatile nint[] animPacing = Array.Empty<nint>();   // (whose speed or time is written here now - as the last frame drawn had it)
 
     /// <summary>The rate the other plugin plays this one at, held by HoldPlace and named with it - null: none.</summary>
     private float? AnimPaceOf(nint actor) =>
         AnimPace.Of(animPace, Environment.TickCount64 - animPaceAt < AnimHereFor, animHeldPaced && AnimHeld(actor), Array.IndexOf(animPaceOn, actor) >= 0);
+
+    /// <summary>What of this one's animation is the other plugin's now, all of it in one answer.</summary>
+    private AnimBy AnimByOther(nint actor) {
+        var held = AnimHeld(actor);
+        var posed = TimingIsTheirs && PoseTimedByIpc(actor);
+        return new(held, held || posed, (held && !animHeldPaced) || posed, AnimPaceOf(actor));
+    }
+
+    /// <summary>(Timing just given to the other plugin - or a DPS posed while it has it) what the line-ups, the speed and the sequence
+    /// have of their animations: let go of now - not at the next frame, over what it's set by then. Nothing when the timing's ours,
+    /// or only how fast it plays is (Anim.HoldPlace).</summary>
+    private void ReleaseTimedByIpc() {
+        if(!TimingIsTheirs && animHeld.Length == 0) return;
+        // (starting over, asked for and not done yet: not done)
+        for(var n = animSyncs.Count; n > 0 && animSyncs.TryDequeue(out var sync); n--) if(!TimedByIpc(sync.A) && !TimedByIpc(sync.B)) animSyncs.Enqueue(sync);
+        dpsSpeeds.ReleaseTimed();
+        SequenceReleaseTimed();
+    }
 
     private bool AnimHolding => animHeld.Length > 0 && Environment.TickCount64 - animHeldAt < AnimHereFor;
 
@@ -373,6 +390,6 @@ public sealed partial class Plugin {
         animPaceAt = Environment.TickCount64;
     }
 
-    /// <summary>The DPS speed (not at 100%) or the climax sequence is on this one: its speed, or its time, is written here.</summary>
-    private bool IpcAnimPaced(int index) => Framework.IsInFrameworkUpdateThread && IpcActorAt(index) is var actor and not 0 && Array.IndexOf(animPacing, actor) >= 0;
+    /// <summary>Its speed, or its time, is written here (DpsSpeeds.Paces).</summary>
+    private bool IpcAnimPaced(int index) => Framework.IsInFrameworkUpdateThread && IpcActorAt(index) is var actor and not 0 && dpsSpeeds.Paces(actor);
 }

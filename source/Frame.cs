@@ -169,7 +169,7 @@ public sealed partial class Plugin {
             UiTurnOff: List(CrashNote.Phase.Ui, false,
                 new("reset character effects", () => ResetCharacterEffects(false)),
                 new("turn off", TurnOffEverything),
-                new("restore DPS speed", RestoreDpsSpeed)),
+                new("restore DPS speed", () => dpsSpeeds.Restore(mainConfig))),
             UiOff: List(CrashNote.Phase.Ui, false,
                 new("sync while off", () => { if((DateTime.UtcNow - offAt).TotalSeconds < 1.5) UpdateSync(); else if(sync != null) StopSync(); }),   // (the let go sent first)
                 new("gpose settings over", () => { if(!Client.IsGPosing) UpdateGposeProfiles(); }),   // (turned off in GPose: yours back coming out of it all the same)
@@ -207,7 +207,7 @@ public sealed partial class Plugin {
                 new("timeline partner", UpdateTimelinePartner),
                 new("timeline sequence", UpdateSequence),
                 new("solo climax", UpdateSoloSeq),
-                new("dps speed", UpdateDpsSpeed, () => animPacing = []),   // (it failed: nobody told that their speed's ours - Anim.Paced)
+                new("dps speed", () => { if(dpsSpeeds.Update(config, SequencedActors(), seqSpeeds, DpsLostOne)) Save(); }, dpsSpeeds.NothingPaced),   // (it failed: nobody told that their speed's ours - Anim.Paced)
                 new("receiver shoot", UpdateReceiverShoot),
                 new("carry", UpdateCarry),
                 new("tail drag", UpdateTailDrag),

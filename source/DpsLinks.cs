@@ -17,6 +17,8 @@ internal readonly record struct DpsLink(nint From, nint On, int Which, DpsHole H
 /// its frame. No game in here (tests/Scene).</summary>
 internal sealed class DpsLinks : Fact<DpsLink> {
     internal static readonly DpsLinks None = new([]);
+    /// <summary>One of them gone, or their yes, this long (s): it's over. Less is a redraw, or the sync.</summary>
+    internal const double GraceSeconds = 6;
     private DpsLinks(DpsLink[] all) : base(all) { }
     internal static DpsLinks Of(DpsLinks was, System.Collections.Generic.List<DpsLink>? now) => was.Same(now) ? was : now is { Count: > 0 } ? new(now.ToArray()) : None;
 

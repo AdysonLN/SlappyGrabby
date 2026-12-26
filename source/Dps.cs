@@ -168,12 +168,13 @@ public sealed partial class Plugin {
         public int Held = -1;         // (the spot of yours it's been in: it keeps it - another can't come in)
     }
     private readonly List<MyDps> myDps = new();
+    /// <summary>Someone in one of yours is out of sight, or their yes gone, a moment: kept (DpsLinks.GraceSeconds).</summary>
+    private bool DpsLostOne => myDps.Exists(m => m.GoneSince >= 0 || m.LostSince >= 0);
     // (consent, as whoever it's done to)
     private readonly HashSet<string> dpsOnce = new();
     private readonly Dictionary<string, DateTime> dpsDenied = new();
     // (one you ended that they'd started: told no only till their game's ended it - then free to start again at once)
     private readonly HashSet<string> dpsEndedSoft = new();
-    private const double DpsGraceSeconds = 6;
     private const double DpsEndHoldSeconds = 8;
     private bool lineUpAnal;   // (the one being lined up: on the butthole)
     private string dpsAsking = string.Empty;
@@ -625,7 +626,7 @@ public sealed partial class Plugin {
             else if(!ObjectAlive(m.Target) || RemoteFor(m.Target) == null) {
                 // (gone for a moment: paused - only gone a while is it over)
                 if(m.GoneSince < 0) m.GoneSince = now;
-                else if(now - m.GoneSince > DpsGraceSeconds) DpsStop(m, "stopped - they're gone.");
+                else if(now - m.GoneSince > DpsLinks.GraceSeconds) DpsStop(m, "stopped - they're gone.");
                 continue;
             }
             m.GoneSince = -1;
@@ -668,7 +669,7 @@ public sealed partial class Plugin {
                     // (they said no: over now - their yes only missing for a moment: not yet)
                     if(theirs.Dps.Denies.Contains(mine)) DpsStop(m, "stopped - they ended it.");
                     else if(m.LostSince < 0) m.LostSince = now;
-                    else if(now - m.LostSince > DpsGraceSeconds) DpsStop(m, "stopped - they ended it.");
+                    else if(now - m.LostSince > DpsLinks.GraceSeconds) DpsStop(m, "stopped - they ended it.");
                 }
             }
         }

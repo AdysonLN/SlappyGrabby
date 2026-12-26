@@ -397,13 +397,13 @@ public sealed partial class Plugin {
         if(remoteTipDripAt > 0 && remoteTipDripWho != 0) dpsBender.LearnTip(remoteTipDripWho);   // (a pair's, to come: theirs)
         else if(stringSpot == 2 && stringActor != 0) dpsBender.LearnTip(stringActor);
         // (in a DPS: yours and theirs read - and read again as gear changes - which penis each wears)
-        foreach(var a in DpsSpeedGroup()) RequestSkin(a);
+        foreach(var a in dpsSpeeds.Group()) RequestSkin(a);
         // (in a DPS - giving or taking: the heart plays the climax sequence for everyone in it - and theirs, a pair pressing it)
         UpdateRemoteFloods();   // (a pair's push-out: shown here too)
         while(remoteClimaxes.TryDequeue(out var came))
             if(came.Remote.Owner != 0 && ObjectAlive(came.Remote.Owner)) { if(!came.Inside) CumAimFor(came.Remote); OtherClimaxStart(came.Remote.Owner, came.Inside); }
         TakeHeartsPressed();
-        var inDps = DpsSpeedGroup().Count > 0;
+        var inDps = dpsSpeeds.Group().Count > 0;
         HeartWait(clock.Elapsed.TotalSeconds);
         if(heartPressed != 0) HeartPressesRun(self.Address, inDps);   // (pressed over IPC - IpcLive.cs)
         var going = HeartGoing(inDps);
@@ -423,13 +423,13 @@ public sealed partial class Plugin {
     /// plays here as there, so the two stay in step - you come by your own heart only, whichever version they have.</summary>
     private void TakeHeartsPressed() {
         while(climaxAsked.TryDequeue(out var asker))
-            if(asker.Owner != 0 && DpsSpeedGroup().Contains(asker.Owner) && !SequenceOn) {
+            if(asker.Owner != 0 && dpsSpeeds.Group().Contains(asker.Owner) && !SequenceOn) {
                 Log.Event("climax", "someone in the chain pressed the heart - the sequence");
                 SequenceStart(asker.Owner);
                 climaxSyncCount++;   // (passed on: for whoever's in the chain with you but not paired with them it plays too - already going, it's not taken again)
             }
             // (a DPS near you that you're not in: theirs played here as they play it - not passed on, nobody here comes)
-            else if(asker.Owner != 0 && !SequenceOn && !Client.IsGPosing && DpsSpeedGroup().Count == 0 && DpsChainOf(asker.Owner, withSelf: false).Count > 0
+            else if(asker.Owner != 0 && !SequenceOn && !Client.IsGPosing && dpsSpeeds.Group().Count == 0 && dpsSpeeds.ChainOf(asker.Owner, withSelf: false).Count > 0
                     && !FarAway(asker.Owner, KissShownWithin * 2)) {
                 Log.Event("climax", $"{Who(asker.Owner)} pressed the heart near you - their sequence played here");
                 SequenceStart(asker.Owner, watch: true);
@@ -536,7 +536,7 @@ public sealed partial class Plugin {
             if(!ObjectAlive(asked.Actor)) continue;   // (gone since they were asked for)
             // (someone not in a DPS with you: seen only if you're close - and what's left of their last shrinks)
             var me0 = SelfActor()?.Address ?? 0;
-            var withYou = LocalOne(asked.Actor) || DpsSpeedGroup().Contains(asked.Actor) || CumGroupHas(asked.Actor) ||
+            var withYou = LocalOne(asked.Actor) || dpsSpeeds.Group().Contains(asked.Actor) || CumGroupHas(asked.Actor) ||
                 (me0 != 0 && cumAims.TryGetValue(asked.Actor, out var atYou) && atYou.Actor == me0);   // (in your group; or aimed at you: you're shown it)
             if(withYou) foreignShooters.Remove(asked.Actor);
             else {

@@ -107,7 +107,7 @@ public sealed partial class Plugin {
         var synced = new HashSet<nint>();
         foreach(var start in fresh) {
             if(synced.Contains(start)) continue;
-            var chain = DpsChainOf(start, withSelf: true);
+            var chain = dpsSpeeds.ChainOf(start, withSelf: true);
             if(sequenced != null && chain.Exists(sequenced.Contains)) { synced.UnionWith(chain); continue; }
             // (a GPose pair another plugin put there - IPC: its timing is that plugin's, not started over here)
             var started = 0;
@@ -280,7 +280,7 @@ public sealed partial class Plugin {
             var control = (hkaDefaultAnimationControl*)pointer;
             if(!lineUpFrozen.ContainsKey(pointer)) {
                 if(!float.IsFinite(control->PlaybackSpeed)) continue;
-                lineUpFrozen[pointer] = DpsOwnSpeed(pointer, control->PlaybackSpeed);
+                lineUpFrozen[pointer] = dpsSpeeds.OwnSpeed(pointer, control->PlaybackSpeed);
             }
             control->hkaAnimationControl.LocalTime = 0f;
             control->PlaybackSpeed = 0f;
