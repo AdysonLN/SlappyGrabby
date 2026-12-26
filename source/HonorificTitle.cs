@@ -23,29 +23,31 @@ public sealed partial class Plugin {
     private const int TitleAlwaysEvery = 10000, TitleRiseEvery = 1000;
     private const int GlowOne = 1, GlowGradient = 2;
 
-    private readonly record struct TitleStat(string Key, string Name, bool Adult, FontAwesomeIcon Icon, Vector4 Colour, string Message, Func<Settings, int> Read);
-    private static readonly TitleStat[] TitleStats = {
-        new("SlapsGiven", "Slaps given", false, FontAwesomeIcon.HandPaper, SettingsWindow.Coral, "{count} slaps given", c => c.StatSlapsGiven),
-        new("SlapsTaken", "Slaps taken", false, FontAwesomeIcon.HandPaper, SettingsWindow.Coral, "Slapped {count} times", c => c.StatSlapsTaken),
-        new("HandsHeld", "Hands held", false, FontAwesomeIcon.HandHoldingHeart, SettingsWindow.Coral, "Held hands {count} times", c => c.StatHandsHeld),
-        new("LeashesClipped", "Leashes clipped on", false, FontAwesomeIcon.Link, SettingsWindow.Teal, "{count} leashes clipped on", c => c.StatLeashesClipped),
-        new("TimesLeashed", "Times leashed", false, FontAwesomeIcon.Link, SettingsWindow.Teal, "Leashed {count} times", c => c.StatTimesLeashed),
-        new("KissesGiven", "Kisses given", false, FontAwesomeIcon.Heart, SettingsWindow.Teal, "{count} kisses given", c => c.StatKissesGiven),
-        new("KissesTaken", "Kisses received", false, FontAwesomeIcon.Heart, SettingsWindow.Teal, "Kissed {count} times", c => c.StatKissesTaken),
-        new("HugsGiven", "Hugs given", false, FontAwesomeIcon.Users, SettingsWindow.Coral, "{count} hugs given", c => c.StatHugsGiven),
-        new("HugsTaken", "Hugs received", false, FontAwesomeIcon.Users, SettingsWindow.Coral, "Hugged {count} times", c => c.StatHugsTaken),
-        new("Kills", "Kills", false, FontAwesomeIcon.FistRaised, SettingsWindow.Teal, "{count} kills", c => c.StatKills),
-        new("Deaths", "Deaths", false, FontAwesomeIcon.FistRaised, SettingsWindow.Teal, "{count} deaths", c => c.StatDeaths),
-        new("ImpactsGiven", "Impacts given", true, FontAwesomeIcon.Fire, SettingsWindow.Amber, "{count} impacts given", c => c.StatImpactsGiven),
-        new("ImpactsTaken", "Impacts taken", true, FontAwesomeIcon.Fire, SettingsWindow.Amber, "{count} impacts taken", c => c.StatImpactsTaken),
-        new("SucksGiven", "Sucks given", true, FontAwesomeIcon.Kiss, SettingsWindow.Amber, "{count} sucks given", c => c.StatSucksGiven),
-        new("SucksTaken", "Sucks taken", true, FontAwesomeIcon.Kiss, SettingsWindow.Amber, "{count} sucks taken", c => c.StatSucksTaken),
-        new("StrokesGiven", "Strokes given", true, FontAwesomeIcon.HandRock, SettingsWindow.Amber, "{count} strokes given", c => c.StatStrokesGiven),
-        new("StrokesTaken", "Strokes received", true, FontAwesomeIcon.HandRock, SettingsWindow.Amber, "{count} strokes received", c => c.StatStrokesTaken),
-        new("Undressed", "Undressed", true, FontAwesomeIcon.Tshirt, SettingsWindow.Coral, "Undressed {count} times", c => c.StatUndressed),
-        new("Filled", "Filled", true, FontAwesomeIcon.Tint, SettingsWindow.White, "Filled {count} times", c => c.StatFilled),
-        new("Came", "Came", true, FontAwesomeIcon.Tint, SettingsWindow.White, "Came {count} times", c => c.StatCame),
-        new("Climaxes", "Climaxes", true, FontAwesomeIcon.Heart, SettingsWindow.Coral, "Climaxed {count} times", c => c.StatClimaxes),
+    private enum TitleGroup { Slap, Hands, Leash, Kiss, Hug, Fight, Impact, Oral, Stroke, Undress, Cum, Climax }
+    private readonly record struct TitleStat(string Key, string Name, bool Adult, TitleGroup Group, string Message, Func<Settings, int> Read);
+    private static ReadOnlySpan<TitleStat> TitleStats => TitleChoices;
+    private static readonly TitleStat[] TitleChoices = {
+        new("SlapsGiven", "Slaps given", false, TitleGroup.Slap, "{count} slaps given", c => c.StatSlapsGiven),
+        new("SlapsTaken", "Slaps taken", false, TitleGroup.Slap, "Slapped {count} times", c => c.StatSlapsTaken),
+        new("HandsHeld", "Hands held", false, TitleGroup.Hands, "Held hands {count} times", c => c.StatHandsHeld),
+        new("LeashesClipped", "Leashes clipped on", false, TitleGroup.Leash, "{count} leashes clipped on", c => c.StatLeashesClipped),
+        new("TimesLeashed", "Times leashed", false, TitleGroup.Leash, "Leashed {count} times", c => c.StatTimesLeashed),
+        new("KissesGiven", "Kisses given", false, TitleGroup.Kiss, "{count} kisses given", c => c.StatKissesGiven),
+        new("KissesTaken", "Kisses received", false, TitleGroup.Kiss, "Kissed {count} times", c => c.StatKissesTaken),
+        new("HugsGiven", "Hugs given", false, TitleGroup.Hug, "{count} hugs given", c => c.StatHugsGiven),
+        new("HugsTaken", "Hugs received", false, TitleGroup.Hug, "Hugged {count} times", c => c.StatHugsTaken),
+        new("Kills", "Kills", false, TitleGroup.Fight, "{count} kills", c => c.StatKills),
+        new("Deaths", "Deaths", false, TitleGroup.Fight, "{count} deaths", c => c.StatDeaths),
+        new("ImpactsGiven", "Impacts given", true, TitleGroup.Impact, "{count} impacts given", c => c.StatImpactsGiven),
+        new("ImpactsTaken", "Impacts taken", true, TitleGroup.Impact, "{count} impacts taken", c => c.StatImpactsTaken),
+        new("SucksGiven", "Sucks given", true, TitleGroup.Oral, "{count} sucks given", c => c.StatSucksGiven),
+        new("SucksTaken", "Sucks taken", true, TitleGroup.Oral, "{count} sucks taken", c => c.StatSucksTaken),
+        new("StrokesGiven", "Strokes given", true, TitleGroup.Stroke, "{count} strokes given", c => c.StatStrokesGiven),
+        new("StrokesTaken", "Strokes received", true, TitleGroup.Stroke, "{count} strokes received", c => c.StatStrokesTaken),
+        new("Undressed", "Undressed", true, TitleGroup.Undress, "Undressed {count} times", c => c.StatUndressed),
+        new("Filled", "Filled", true, TitleGroup.Cum, "Filled {count} times", c => c.StatFilled),
+        new("Came", "Came", true, TitleGroup.Cum, "Came {count} times", c => c.StatCame),
+        new("Climaxes", "Climaxes", true, TitleGroup.Climax, "Climaxed {count} times", c => c.StatClimaxes),
     };
 
     private readonly TitleTurns titleTurns = new();
@@ -76,7 +78,14 @@ public sealed partial class Plugin {
 
     private static string TitleMessage(Settings c, in TitleStat stat) => c.HonorificStats.GetValueOrDefault(stat.Key)?.Text ?? stat.Message;
 
-    private static int TitleAt(string key) => Array.FindIndex(TitleStats, s => s.Key == key);
+    private static int TitleAt(string key) => Array.FindIndex(TitleChoices, s => s.Key == key);
+
+    private void TitlePicked(int which) => titleTurns.Show(which, Environment.TickCount64);
+
+    private void TitleTyped(int which) {
+        titleTypedAt = Environment.TickCount64;
+        titleTurns.Show(which, titleTypedAt + TitleLookEvery);   // (from when it's sent)
+    }
 
     /// <summary>(Every frame, the plugin on or off) Honorific given your title when it's another - or taken back.</summary>
     private void UpdateHonorificTitle() {
@@ -183,6 +192,21 @@ public sealed partial class Plugin {
         private bool TitleRow(Settings c, int which, float width) {
             var changed = false;
             ref readonly var stat = ref TitleStats[which];
+            var (icon, colour) = stat.Group switch {
+                TitleGroup.Slap => (FontAwesomeIcon.HandPaper, SettingsWindow.Coral),
+                TitleGroup.Hands => (FontAwesomeIcon.HandHoldingHeart, SettingsWindow.Coral),
+                TitleGroup.Leash => (FontAwesomeIcon.Link, SettingsWindow.Teal),
+                TitleGroup.Kiss => (FontAwesomeIcon.Heart, SettingsWindow.Teal),
+                TitleGroup.Hug => (FontAwesomeIcon.Users, SettingsWindow.Coral),
+                TitleGroup.Fight => (FontAwesomeIcon.FistRaised, SettingsWindow.Teal),
+                TitleGroup.Impact => (FontAwesomeIcon.Fire, SettingsWindow.Amber),
+                TitleGroup.Oral => (FontAwesomeIcon.Kiss, SettingsWindow.Amber),
+                TitleGroup.Stroke => (FontAwesomeIcon.HandRock, SettingsWindow.Amber),
+                TitleGroup.Undress => (FontAwesomeIcon.Tshirt, SettingsWindow.Coral),
+                TitleGroup.Cum => (FontAwesomeIcon.Tint, SettingsWindow.White),
+                TitleGroup.Climax => (FontAwesomeIcon.Heart, SettingsWindow.Coral),
+                _ => throw new ArgumentOutOfRangeException(nameof(stat.Group)),
+            };
             var has = c.HonorificStats.GetValueOrDefault(stat.Key);
             var on = has?.On == true;
             var frame = ImGui.GetFrameHeight();
@@ -197,16 +221,16 @@ public sealed partial class Plugin {
             var clicked = ImGui.InvisibleButton("##on", new Vector2(width, head));
             var over = ImGui.IsItemHovered();
             draw.AddRectFilled(top, top + size, ImGui.GetColorU32(Theme(over ? ImGuiCol.HeaderHovered : ImGuiCol.FrameBg) with { W = over ? 0.40f : 0.32f }), 0.35f * Em);
-            if(on) draw.AddRectFilled(top, top + new Vector2(0.18f * Em, size.Y), ImGui.GetColorU32(stat.Colour), 0.35f * Em, ImDrawFlags.RoundCornersLeft);
+            if(on) draw.AddRectFilled(top, top + new Vector2(0.18f * Em, size.Y), ImGui.GetColorU32(colour), 0.35f * Em, ImDrawFlags.RoundCornersLeft);
             if(clicked) {
                 if(has == null) c.HonorificStats[stat.Key] = has = new HonorificStat();
                 has.On = !on;
-                if(has.On) plugin.titleTurns.Show(which, Environment.TickCount64);
+                if(has.On) plugin.TitlePicked(which);
                 changed = true;
             }
             DrawToggleTrack("##on", has?.On == true, clicked, top + new Vector2(width - pad - ToggleWidth, pad), ToggleWidth, frame);
             if(over) PluginTip.Action(on ? "Turn it off" : "Show it as your title");
-            SettingsWindow.IconText(draw, top + new Vector2(1.3f * Em, head / 2), stat.Icon, on || over ? stat.Colour : Vector4.Lerp(stat.Colour, Secondary, 0.5f), 1f);
+            SettingsWindow.IconText(draw, top + new Vector2(1.3f * Em, head / 2), icon, on || over ? colour : Vector4.Lerp(colour, Secondary, 0.5f), 1f);
             var line = (head - Em) / 2;
             draw.AddText(top + new Vector2(left, line), ImGui.GetColorU32(on || over ? TextColour : Vector4.Lerp(TextColour, Secondary, 0.45f)), stat.Name);
             var number = stat.Read(plugin.mainConfig);
@@ -219,8 +243,7 @@ public sealed partial class Plugin {
                 ImGui.SetNextItemWidth(room);
                 if(ImGui.InputTextWithHint("##message", stat.Message, ref typed, 96)) {
                     has.Text = typed == stat.Message ? null : typed;
-                    plugin.titleTypedAt = Environment.TickCount64;
-                    plugin.titleTurns.Show(which, plugin.titleTypedAt + TitleLookEvery);   // (from when it's sent)
+                    plugin.TitleTyped(which);
                 }
                 // (saved once it's typed, not at each letter)
                 changed |= ImGui.IsItemDeactivatedAfterEdit();
@@ -248,7 +271,7 @@ public sealed partial class Plugin {
         /// <summary>What the last one shown says - or the first that's on.</summary>
         private string PreviewText(Settings c) {
             var text = string.Empty;
-            foreach(ref readonly var stat in TitleStats.AsSpan()) {
+            foreach(ref readonly var stat in TitleStats) {
                 if(c.HonorificStats.GetValueOrDefault(stat.Key) is not { On: true } || stat.Adult && SelfLalafell) continue;
                 var last = stat.Key == c.HonorificLast;
                 if(!last && text.Length > 0) continue;

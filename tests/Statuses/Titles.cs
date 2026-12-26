@@ -118,6 +118,18 @@ internal static class Titles {
         Check("Honorific gone: no more titles", sets == 2);
         running = true;
 
+        stats["SlapsGiven"] = Headless.New("HonorificStat", ("On", true));
+        stats["SlapsTaken"] = Headless.New("HonorificStat", ("On", true), ("Text", "Taken {count}"));
+        h.Call("TitlePicked", 0);
+        Tick();
+        Check("a stat turned on: its turn at once", Text() == "0 slaps given", shown);
+        h.Call("TitleTyped", 1);
+        Tick();
+        Check("still typing: the new message waits", Text() == "0 slaps given", shown);
+        h["titleTypedAt"] = 0L;
+        Tick();
+        Check("done typing: the edited stat's turn", Text() == "Taken 0", shown);
+
         (string Key, string Title)[] all = [
             ("SlapsGiven", "7 slaps given"), ("SlapsTaken", "Slapped 7 times"), ("HandsHeld", "Held hands 7 times"),
             ("LeashesClipped", "7 leashes clipped on"), ("TimesLeashed", "Leashed 7 times"), ("KissesGiven", "7 kisses given"),
