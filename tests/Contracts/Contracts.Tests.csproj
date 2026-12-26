@@ -16,6 +16,8 @@
 		<DalamudLibPath Condition="$(DALAMUD_HOME) != ''">$(DALAMUD_HOME)/</DalamudLibPath>
 	</PropertyGroup>
 	<ItemGroup>
+		<Compile Include="..\LeanPreview\Body.cs" Link="Body.cs"/>
+		<EmbeddedResource Include="..\ArmReach\rig.txt" LogicalName="rig.txt"/>
 		<Reference Include="Dalamud"><HintPath>$(DalamudLibPath)Dalamud.dll</HintPath><Private>false</Private></Reference>
 		<Reference Include="FFXIVClientStructs"><HintPath>$(DalamudLibPath)FFXIVClientStructs.dll</HintPath><Private>false</Private></Reference>
 		<Reference Include="InteropGenerator.Runtime"><HintPath>$(DalamudLibPath)InteropGenerator.Runtime.dll</HintPath><Private>false</Private></Reference>

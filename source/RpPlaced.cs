@@ -34,7 +34,10 @@ public sealed partial class Plugin {
 
     /// <summary>(Before the pairs' are looked at) who has what: anything of yours someone's taken since is theirs now.</summary>
     private void RpWhoseIsIt() {
-        foreach(var item in props.All) if(item.From.Length == 0) RpNote(item.Key, (item.Touched, item.Host));
+        foreach(var item in props.All) if(item.From.Length == 0) {
+            RpNote(item.Key, (item.Touched, item.Host));
+            RpKeepInHand(item);
+        }
         foreach(var remote in remotes.Values) foreach(var said in remote.RpProps) RpNote(said.Key, (said.Touched, said.Host));
         RpPassedOn();
         foreach(var item in props.All.Where(i => i.From.Length == 0 && !RpStill(i.Key, i.Touched, i.Host)).ToArray()) {

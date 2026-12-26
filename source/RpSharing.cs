@@ -198,6 +198,21 @@ public sealed partial class Plugin {
         return true;
     }
 
+    /// <summary>Refuse a claim before their count replaces ours. Even without a handover that would take it out of our hand.</summary>
+    private void RpKeepInHand(RpItem item) {
+        if(config.RpLetIn || item.P.Placed || item.Key.Length == 0) return;
+        var to = props.Scene?.OutFor(item.P.Id)?.To;
+        foreach(var remote in remotes.Values) {
+            if(remote.Owner == to) continue;
+            for(var i = remote.RpProps.Count - 1; i >= 0; i--) {
+                var said = remote.RpProps[i];
+                if(said.Key != item.Key || RpNewer((item.Touched, item.Host), (said.Touched, said.Host))) continue;
+                remote.RpProps.RemoveAt(i);
+                remote.RpKnown?.Remove(said.Number);   // (a later "rps" mustn't bring it back)
+            }
+        }
+    }
+
     /// <summary>(Before anything of theirs is looked at) something you have, or somebody else has, that's in a pair's hand now: over to that.</summary>
     private void RpPassedOn() {
         foreach(var remote in remotes.Values) {

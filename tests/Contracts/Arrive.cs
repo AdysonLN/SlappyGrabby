@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
 namespace GrabbySlappy.Tests;
@@ -20,6 +21,7 @@ internal static class Arrive {
         Fuller(check);
         Noes(check);
         Heard(check);
+        HandedOver(check);
         Ipc(check);
         Queues(check);
         Swaps(check);
@@ -258,6 +260,65 @@ internal static class Arrive {
         check("a state with looks left out, heard: no count of theirs moves", wrong, before);
     }
     private static string Counts(object remote) => string.Join(", ", new[] { "LetGoCount", "ClaimCount", "CleanCount", "ClimaxCount", "YankCount", "UndressCount", "HoldChainCount", "HairOff" }.Select(f => $"{f} {Show.Value(Of(remote, f))}"));
+
+    // ---- what a pair says is in their hand
+
+    private static void HandedOver(Action<string, IReadOnlyList<string>, string> check) {
+        var wrong = new List<string>();
+        var h = Wire.Start();
+        Wire.Ready(h);
+        var me = Headless.Someone("Self", 0, new(100, 5, 80));
+        var pal = Headless.Someone("One", 2, new(101, 5, 80));
+        var other = Headless.Someone("Two", 4, new(99, 5, 80));
+        Headless.Around(me, pal, other);
+        foreach(var who in new[] { me, pal, other }) Body.Give(who.Address, who.Position);
+        var remotes = (IDictionary)h.Get("remotes")!;
+        Headless.Set(remotes[Wire.PalUid]!, "Owner", pal.Address);
+        Headless.Set(remotes[Wire.OtherUid]!, "Owner", other.Address);
+        Is(wrong, "a hand to give it to", h.Call("propHands.RpTrack", pal.Address, false), true);
+
+        void Glass(bool withdraw) {
+            h["RpLetIn"] = false;
+            var item = h.Call("propDoings.Equip", me.Address, 0, "rp_wine", .75f) ?? throw new InvalidOperationException($"No glass: {h.Get("propDoings.rpSaid")}");
+            var id = (long)Of(Of(item, "P"), "Id")!;
+            Headless.Set(item, "Shown", true);
+            Headless.Set(item, "Touched", 2);
+            var row = JsonNode.Parse((string)h.Call("RpTell", h.Get("props.scene"), item)!)!.AsArray();
+            row[2] = 1;   // (their other hand)
+            void Claim(string what, string uid, int count, nint owner) {
+                row[31] = count;
+                Wire.Hear(h, uid, $$"""{"v":1,"h":[],"rpp":[{{row.ToJsonString()}}]}""");
+                h.Call("UpdateRpPairs");
+                Is(wrong, what, ReferenceEquals(h.Call("props.Held", owner, owner == me.Address ? 0 : 1), item), true);
+                Is(wrong, $"{what}, just one glass", ((IDictionary)h.Get("props.items")!).Count, 1);
+            }
+
+            if(!withdraw) Claim("never offered", Wire.PalUid, 8, me.Address);
+            Is(wrong, "held out", h.Call("props.scene.HoldOut", (long)me.Address, id, (long)pal.Address, true), true);
+            if(withdraw) {
+                Is(wrong, "called off", h.Call("props.scene.NotNow", id), true);
+                Claim("too late", Wire.PalUid, 9, me.Address);
+                h["RpLetIn"] = true;
+                Claim("allowed without an offer", Wire.PalUid, 3, pal.Address);
+            } else {
+                Wire.Hear(h, Wire.PalUid, $$"""{"v":1,"h":[],"rps":[{{id}}]}""");
+                h.Call("UpdateRpPairs");
+                Is(wrong, "an old claim repeated by number", ReferenceEquals(h.Call("props.Held", me.Address, 0), item), true);
+                Claim("offered to someone else", Wire.OtherUid, 9, me.Address);
+                Claim("an older count", Wire.PalUid, 1, me.Address);
+                Claim("offered, newer count", Wire.PalUid, 3, pal.Address);
+                Claim("the same again", Wire.PalUid, 3, pal.Address);
+                Claim("between two others", Wire.OtherUid, 4, other.Address);
+            }
+            h.Call("props.Remove", id);
+        }
+        Glass(false);
+        Wire.Hear(h, Wire.PalUid, """{"v":1,"h":[]}""");
+        Wire.Hear(h, Wire.OtherUid, """{"v":1,"h":[]}""");
+        h.Call("UpdateRpPairs");
+        Glass(true);
+        check("a pair takes the same glass only while it's held out to them or allowed", wrong, "offers, counts and a third hand");
+    }
 
     // ---- other plugins
 
