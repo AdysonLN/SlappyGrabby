@@ -325,52 +325,7 @@ internal sealed partial class Leading(Settings config, Holds holds, HoldPoses ho
             if(carriedNow) l.BaseApart = 0.75f;
             if(!byTail) { l.ByTail = false; l.TailPulled = false; }
             if(tailHold != null) {
-                // dragged by the tail: they stay where they are - walking toward them, or round them, moves nobody; only once
-                // you're further off than the hold keeps them are they dragged along after you by it - round behind you, on
-                // the side of the hand with their tail, their back (and tail) to you, walking backwards
-                var tailFrom = l.At;
-                var yawNow = Quaternion.CreateFromAxisAngle(Vector3.UnitY, self.Rotation);
-                var sideWay = Vector3.Transform(Vector3.UnitX, yawNow);   // (your left)
-                var off = Horizontal(l.At - at);
-                var reach = off.Length();
-                // (kept as far off as their tail and your arm reaching back to it make: neither cramped nor stretched)
-                if(!l.ByTail) { l.ByTail = true; l.TailPulled = false; l.TailKeep = TailApart(self.Address, tailHold); }
-                tailLed.Add(who);
-                // pulled: once you're past that - and it stays that way while you keep going (only once you stop, or come
-                // well back toward them, does it end)
-                if(!l.TailPulled && moving && reach > l.TailKeep + 0.03f) l.TailPulled = true;
-                else if(l.TailPulled && (!moving || reach < l.TailKeep - 0.35f)) l.TailPulled = false;
-                // (pulled: kept just where their tail's pulled taut to your hand with your arm out easily - its base as far
-                // from your shoulder as the tail up to the hand, pulled straight, and TailArmOut of your arm. Measured on both
-                // of you, not on the tail or the hand: nothing of their swing feeds back into it)
-                if(l.TailPulled && TailStretchOff(self.Address, tailHold, out var stretchOff))
-                    l.TailKeep = Math.Clamp(l.TailKeep - stretchOff * MathF.Min(1f, dt * 3), TailKeepLeast, TailApartMost);
-                var walked = false;
-                if(l.TailPulled) {
-                    // dragged along at that distance - and on round behind you, quicker than you're going (so they get there;
-                    // further off than that, as when it starts: closing it at that pace too, not in one step)
-                    var most = (selfVelocity.Length() * 1.4f + 1.2f) * dt;
-                    var keepNow = MathF.Max(l.TailKeep, reach - most);
-                    var held = reach > keepNow ? new Vector3(at.X, l.At.Y, at.Z) + off / reach * keepNow : l.At;
-                    var back = Vector3.Transform(-Vector3.UnitZ, yawNow);
-                    var way = Vector3.Normalize(back * MathF.Cos(TailSpotAngle) + sideWay * (MathF.Sin(TailSpotAngle) * (tailHold.Side == 0 ? 1 : -1)));
-                    var toSpot = Horizontal(at + way * keepNow - held);
-                    var length = toSpot.Length();
-                    l.At = held + (length > most ? toSpot / length * most : toSpot);
-                    walked = true;
-                }
-                PushOffYou(l, at, selfVelocity, sideWay, TailKeepOff, tailHold.Side);
-                l.At.Y = LedFeetY(l, dt);
-                var tailStep = Horizontal(l.At - tailFrom) / dt;
-                l.Moved = Vector3.Lerp(l.Moved, tailStep, 1 - MathF.Exp(-dt * 6));
-                // facing: away from you - their tail to you (eased); standing, as they are
-                var awayFromYou = Horizontal(l.At - at);
-                if(walked && awayFromYou.LengthSquared() > 0.01f) l.Facing = TurnToward(l.Facing, MathF.Atan2(awayFromYou.X, awayFromYou.Z), 6f * dt);
-                // (walking backwards while they're dragged along: StepLed's own pick - facing away from the way you go, that's
-                // the walk back, its pace by how fast you go - not your animation at its own pace)
-                l.MimicAnim = 0;
-                l.FaceToFace = false;
-                l.WasTrailing = false;
+                WalkByTail(self, who, l, new(at, selfMoved, selfVelocity, moving, dt), tailHold, tailLed);
                 continue;
             }
             if(onLeash) {
@@ -392,6 +347,62 @@ internal sealed partial class Leading(Settings config, Holds holds, HoldPoses ho
     }
 
     private readonly record struct LeadStep(Vector3 At, Vector3 Moved, Vector3 Velocity, bool Moving, float Dt);
+
+    private void WalkByTail(IPlayerCharacter self, nint who, LedOne l, LeadStep lead, HandHold tailHold, HashSet<nint> tailLed) {
+        var (at, _, _, moving, dt) = lead;
+        // dragged by the tail: they stay where they are - walking toward them, or round them, moves nobody; only once
+        // you're further off than the hold keeps them are they dragged along after you by it - round behind you, on
+        // the side of the hand with their tail, their back (and tail) to you, walking backwards
+        var tailFrom = l.At;
+        var yawNow = Quaternion.CreateFromAxisAngle(Vector3.UnitY, self.Rotation);
+        var sideWay = Vector3.Transform(Vector3.UnitX, yawNow);   // (your left)
+        var off = Horizontal(l.At - at);
+        var reach = off.Length();
+        // (kept as far off as their tail and your arm reaching back to it make: neither cramped nor stretched)
+        if(!l.ByTail) { l.ByTail = true; l.TailPulled = false; l.TailKeep = TailApart(self.Address, tailHold); }
+        tailLed.Add(who);
+        // pulled: once you're past that - and it stays that way while you keep going (only once you stop, or come
+        // well back toward them, does it end)
+        if(!l.TailPulled && moving && reach > l.TailKeep + 0.03f) l.TailPulled = true;
+        else if(l.TailPulled && (!moving || reach < l.TailKeep - 0.35f)) l.TailPulled = false;
+        // (pulled: kept just where their tail's pulled taut to your hand with your arm out easily - its base as far
+        // from your shoulder as the tail up to the hand, pulled straight, and TailArmOut of your arm. Measured on both
+        // of you, not on the tail or the hand: nothing of their swing feeds back into it)
+        if(l.TailPulled && TailStretchOff(self.Address, tailHold, out var stretchOff))
+            l.TailKeep = Math.Clamp(l.TailKeep - stretchOff * MathF.Min(1f, dt * 3), TailKeepLeast, TailApartMost);
+        var walked = PlaceByTail(l, lead, tailHold.Side, yawNow, sideWay, off, reach);
+        l.At.Y = LedFeetY(l, dt);
+        var tailStep = Horizontal(l.At - tailFrom) / dt;
+        l.Moved = Vector3.Lerp(l.Moved, tailStep, 1 - MathF.Exp(-dt * 6));
+        // facing: away from you - their tail to you (eased); standing, as they are
+        var awayFromYou = Horizontal(l.At - at);
+        if(walked && awayFromYou.LengthSquared() > 0.01f) l.Facing = TurnToward(l.Facing, MathF.Atan2(awayFromYou.X, awayFromYou.Z), 6f * dt);
+        // (walking backwards while they're dragged along: StepLed's own pick - facing away from the way you go, that's
+        // the walk back, its pace by how fast you go - not your animation at its own pace)
+        l.MimicAnim = 0;
+        l.FaceToFace = false;
+        l.WasTrailing = false;
+    }
+
+    private static bool PlaceByTail(LedOne l, LeadStep lead, int side, Quaternion yawNow, Vector3 sideWay, Vector3 off, float reach) {
+        var (at, _, selfVelocity, _, dt) = lead;
+        var walked = false;
+        if(l.TailPulled) {
+            // dragged along at that distance - and on round behind you, quicker than you're going (so they get there;
+            // further off than that, as when it starts: closing it at that pace too, not in one step)
+            var most = (selfVelocity.Length() * 1.4f + 1.2f) * dt;
+            var keepNow = MathF.Max(l.TailKeep, reach - most);
+            var held = reach > keepNow ? new Vector3(at.X, l.At.Y, at.Z) + off / reach * keepNow : l.At;
+            var back = Vector3.Transform(-Vector3.UnitZ, yawNow);
+            var way = Vector3.Normalize(back * MathF.Cos(TailSpotAngle) + sideWay * (MathF.Sin(TailSpotAngle) * (side == 0 ? 1 : -1)));
+            var toSpot = Horizontal(at + way * keepNow - held);
+            var length = toSpot.Length();
+            l.At = held + (length > most ? toSpot / length * most : toSpot);
+            walked = true;
+        }
+        PushOffYou(l, at, selfVelocity, sideWay, TailKeepOff, side);
+        return walked;
+    }
 
     private enum LeashWalk { Relocate, PlaceNow, Free, Front, Behind }
 
