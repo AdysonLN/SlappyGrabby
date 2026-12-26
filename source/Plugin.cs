@@ -110,6 +110,9 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly DpsSounds dpsSounds;
     private readonly DpsSoundRows soundRows;
     private readonly MouthSounds mouthSounds;
+    private readonly Jiggles jiggles;
+    private readonly Bellies bellies;
+    private readonly JiggleSync jiggleSync;
     private readonly OpenHoles openHoles;
     private readonly HoleFits holeFits;
     internal readonly MeasuredSpots measuredSpots;
@@ -192,9 +195,13 @@ public sealed partial class Plugin : IDalamudPlugin {
         propPack = new PropPack(RpBakePaths, () => leashPaths, LeashResource);
         props = MakeProps();
         propFaces = new PropFaces(() => props.Scene, () => props.Count > 0, RpFaceElsewhere, new(StartAfterPhone, RememberAfterPhone, PosedByOthers, TurnEyesTo, EyesOnLensAgain), RpThroatOthers);
+        jiggles = new Jiggles(whose, new Reactions(whose, JiggleRandom), plaps, voices, tally, mouthSounds,
+            new(ToyDepthNote, ToyStrokeNote, ToyHitNote), ToyStandInActor, who => WornParts(who).BulgeBone, CarryLooseWithin);
+        bellies = new Bellies(jiggles.JiggleFill);
+        jiggleSync = new JiggleSync(bellies, OralMine);
         propEffects = MakePropEffects();
         holeSpots = MakeHoleSpots();
-        shaftNotes = new ShaftNotes(JiggleNote, openHoles, openMouths);
+        shaftNotes = new ShaftNotes(jiggles.JiggleNote, openHoles, openMouths);
         dpsRecording = new DpsRecording(scene);
         dpsBender = MakeDpsBender();
         testToy = MakeTestToy();

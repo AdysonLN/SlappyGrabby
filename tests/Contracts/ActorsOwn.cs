@@ -34,7 +34,8 @@ internal static class ActorsOwn {
 
         // (all of it said: nothing left out for being off or as it comes)
         foreach(var on in new[] { "Enabled", "DpsOn", "KnotOn", "MoanOn", "FacesOn", "FaceDrool", "ReactOn", "ThroatOn", "LipsOffsetSet", "BellyFills" }) h[on] = true;
-        (h["DangleParts"], h["LipsOffset"], h["FaceLipRest"], h["FaceTongueRest"], h["bellyFillWant"]) = (0xffff, new Vector3(.01f, .02f, .03f), new Vector3(.01f, .02f, .03f), new Vector3(.02f, .01f, .03f), .5f);
+        (h["DangleParts"], h["LipsOffset"], h["FaceLipRest"], h["FaceTongueRest"]) = (0xffff, new Vector3(.01f, .02f, .03f), new Vector3(.01f, .02f, .03f), new Vector3(.02f, .01f, .03f));
+        Headless.Set(h.Its("bellies"), "bellyFillWant", .5f);
         var found = new SortedSet<string>(StringComparer.Ordinal);
         foreach(var voice in new[] { 1, 2 }) {
             h["MoanGender"] = voice;

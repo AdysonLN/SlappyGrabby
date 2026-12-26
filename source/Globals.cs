@@ -66,3 +66,5 @@ global using static GrabbySlappy.PropsFrame;
 global using static GrabbySlappy.Playing;
 global using static GrabbySlappy.Names;
 global using static GrabbySlappy.HonorificTitle;
+global using static GrabbySlappy.Jiggles;
+global using static GrabbySlappy.Reactions;

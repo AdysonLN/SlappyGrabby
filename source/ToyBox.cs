@@ -650,7 +650,7 @@ public sealed partial class Plugin {
                 var inside = length - far;
                 var girth = def.Radius / 0.0175f * toy.Width;
                 if(!run.Fixed && run.Target != 0) {
-                    if(prop != 0) JiggleNote(prop, run.Target, run.Spot, far, length, weight, entry - points[e][first], entry,
+                    if(prop != 0) jiggles.JiggleNote(prop, run.Target, run.Spot, far, length, weight, entry - points[e][first], entry,
                         Vector3.Distance(entry, midAt) + Vector3.Distance(midAt, insideAt));
                     if(run.Spot == 2) openMouths.Note(run.Target, inside, weight, girth);
                     else openHoles.Note(run.Target, run.Spot, inside, weight, girth);

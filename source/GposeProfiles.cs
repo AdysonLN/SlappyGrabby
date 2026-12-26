@@ -215,8 +215,8 @@ public sealed partial class Plugin {
         if(!mirror) ipcSettingsTouched = true;
         if(!gposeSettings.TryGetValue(actor, out var own)) { gposeStyles.TryRemove(actor, out _); return; }
         var text = new StringBuilder("{\"v\":1").Append(DangleState(own));
-        JiggleState(text, own);
-        ReactState(text, own);
+        jiggleSync.JiggleState(text, own);
+        JiggleSync.ReactState(text, own);
         Plaps.State(text, own);
         text.Append(KnotState(own));
         TipState(text, own);
@@ -236,8 +236,8 @@ public sealed partial class Plugin {
             var d = doc.RootElement;
             var style = new RemotePlayer { Owner = actor };
             ReceiveDangle(style, d);
-            ReceiveJiggle(style, d);
-            ReceiveReact(style, d);
+            JiggleSync.ReceiveJiggle(style, d);
+            JiggleSync.ReceiveReact(style, d);
             Plaps.Receive(style, d);
             ReceiveKnot(style, d);
             ReceiveTip(style, d);

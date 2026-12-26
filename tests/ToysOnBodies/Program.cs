@@ -348,7 +348,7 @@ internal static unsafe partial class Program {
         void Go(string name, float shake, Func<int, float> most) {
             NextFrame();
             ((IDictionary)Kept(Shakes)!).Clear();
-            ((IDictionary)h.Get("jiggleRuns")!).Clear();
+            ((IDictionary)h.Get("jiggles.jiggleRuns")!).Clear();
             drives.GetType().GetMethod("Clear")!.Invoke(drives, null);
             moans.GetType().GetMethod("Clear")!.Invoke(moans, null);
             for(var i = 0; i < 240; i++) {
@@ -359,7 +359,7 @@ internal static unsafe partial class Program {
                 if(i % 40 != 39) continue;
                 var kept = ((IDictionary)Kept(Shakes)!)[me]!;
                 See($"a body {name}, when next {i}", new[] { "NextQuiver", "NextTremble", "NextMoan", "NextFace", "MostWas" }.Select(f => Of(kept, f)));
-                if(((IDictionary)h.Get("jiggleRuns")!)[me] is not { } jiggle) continue;
+                if(((IDictionary)h.Get("jiggles.jiggleRuns")!)[me] is not { } jiggle) continue;
                 foreach(var spring in new[] { "Hips", "Upper" }) See($"a body {name}, {spring} {i}", new[] { "torsoIn", "headIn" }.Select(f => Of(Of(jiggle, spring)!, f)));
                 See($"a body {name}, its flesh {i}", ((Array)Of(jiggle, "Parts")!).Cast<object>().Select(p => new[] { Of(p, "Push"), Of(p, "SpinPush") }));
             }
@@ -395,15 +395,15 @@ internal static unsafe partial class Program {
         *place = (nint)Room<CameraManager>(1);   // (no camera)
         Headless.Asked(typeof(CameraManager), "Instance", (nint)place);
         ((IDictionary)Kept(Shakes)!).Clear();
-        ((IDictionary)h.Get("jiggleRuns")!).Clear();
+        ((IDictionary)h.Get("jiggles.jiggleRuns")!).Clear();
         var (belly, jiggle) = (Step("belly"), Step("jiggle"));
         var buzz = RunOf(.8f);
         Headless.Set(buzz, "Shake", 1f);
-        Ask("BellyFillAdd");
+        h.Call("bellies.BellyFillAdd", h.Settings);
         for(var i = 0; i <= 120; i++) {
             NextFrame();
             if(i == 1) Ask("ToyReact", buzz, 1000d);   // (the first frame gives the springs their rest)
-            if(i == 30) Ask("BellyFillEmpty");
+            if(i == 30) h.Call("bellies.BellyFillEmpty");
             belly();
             jiggle();
             if(i is not (0 or 1 or 2 or 4 or 6 or 12 or 30 or 60 or 120)) continue;

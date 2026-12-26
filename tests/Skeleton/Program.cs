@@ -272,10 +272,10 @@ internal static unsafe partial class Program {
         Case("what hangs off a bone", () => {
             var p = new Place(8).Make(new Bone("a", -1, default, Round(0)), new("b", 0, default, Round(0)), new("c", 1, default, Round(0)));
             Phase();
-            var was = ((int[])Call("JiggleBelow", Ptr(p), 1)!).Length;
+            var was = ((int[])Call("jiggles.JiggleBelow", Ptr(p), 1)!).Length;
             p.Make(new Bone("a", -1, default, Round(0)), new("b", 0, default, Round(0)), new("c", 0, default, Round(0)));
             Phase();
-            return (was == 1 && ((int[])Call("JiggleBelow", Ptr(p), 1)!).Length == 0, was);
+            return (was == 1 && ((int[])Call("jiggles.JiggleBelow", Ptr(p), 1)!).Length == 0, was);
         });
         Case("which way a shaft bone points", () => {
             Bone[] Shaft(Vector3 way) => Enumerable.Range(0, 6).Select(i => new Bone($"iv_ochinko_{(char)('a' + i)}", i - 1, way, Quaternion.Identity)).ToArray();

@@ -247,6 +247,7 @@
   Art
   Assist
   BallShapes
+  Bellies
   BodyRoom
   BoxedGlass
   CameraHold
@@ -335,6 +336,7 @@
   IdleFaces
   IdleLids
   IdlePose
+  Jiggles
   Jittery
   KeptAnchor
   KeptAnchors
@@ -431,6 +433,7 @@
   PurseSwing
   RagAround
   RagWorld
+  Reactions
   RecordedSounds
   RemoteToyModels
   Request
@@ -520,8 +523,6 @@
   AnimSync.cs
   ArmAnswers.cs
   Balloon.cs
-  BellyBone.cs
-  BellyFill.cs
   BodyView.cs
   Cages.cs
   Carry.cs
@@ -592,7 +593,6 @@
   Humanized.cs
   IdleFace.cs
   Interaction.cs
-  Jiggle.cs
   JitterWatch.cs
   Kiss.cs
   KissLegs.cs
@@ -643,7 +643,6 @@
   PropDoings.cs
   PropHands.cs
   PropsMade.cs
-  React.cs
   ReceiverClimax.cs
   RemoteToy.cs
   RpAtTheBar.cs
@@ -717,6 +716,7 @@
   DpsReset
   DpsSoundRows
   IpcFields
+  JiggleSync
   PluginTip
   SharpFonts
   StateList

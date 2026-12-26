@@ -46,7 +46,7 @@ public sealed partial class Plugin {
         floodExtremeNext = extreme;
         pendingFloodActor = 0;
         floodRestart = hole;
-        if(hole == 1) BellyFillEmpty();   // (pushed out: the belly goes down)
+        if(hole == 1) bellies.BellyFillEmpty();   // (pushed out: the belly goes down)
         // (sent: your pairs' plugins show it too, out of your hole)
         floodSentCount++; floodSentHole = hole; floodSentExtreme = extreme;
         return true;

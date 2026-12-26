@@ -53,7 +53,7 @@ public sealed partial class Plugin {
             if(SelfLalafell) Chat.Print("[Slappy & Grabby] can't now");
             else if(!config.BellyFills) Chat.Print("[Slappy & Grabby] \"Belly fills up\" is off (DPS window, Anus)");
             else {
-                BellyFillAdd(); BellyFillAdd(); BellyFillAdd();   // (full)
+                bellies.BellyFillAdd(config); bellies.BellyFillAdd(config); bellies.BellyFillAdd(config);   // (full)
                 holeFilled[1] = true;   // (the heart's Push out)
                 Chat.Print("[Slappy & Grabby] your belly's full - /slappy test pushout (or the heart's Push out) lets it out");
             }

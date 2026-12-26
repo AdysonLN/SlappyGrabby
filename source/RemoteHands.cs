@@ -342,8 +342,8 @@ public sealed partial class Plugin {
         new("leans", LeanState),
         new("stance", () => standing.State()),
         new("legs", LegsState),
-        new("jiggle", text => JiggleState(text, config), StateOut.Moves),
-        new("react", text => ReactState(text, config), StateOut.Looks),
+        new("jiggle", text => jiggleSync.JiggleState(text, config), StateOut.Moves),
+        new("react", text => JiggleSync.ReactState(text, config), StateOut.Looks),
         new("plaps", text => Plaps.State(text, config), StateOut.Looks),
         new("knot", () => KnotState(config)),
         new("tip", text => TipState(text, config), StateOut.Looks),
@@ -550,8 +550,8 @@ public sealed partial class Plugin {
         Part("face", static (p, r, d) => p.heldFaces.Receive(r, d));
         Part("crouch", static (_, r, d) => r.Crouch = Crouching.Read(d));
         Part("dangle", static (_, r, d) => ReceiveDangle(r, d));
-        Part("jiggle", static (_, r, d) => ReceiveJiggle(r, d));
-        Part("react", static (_, r, d) => ReceiveReact(r, d));
+        Part("jiggle", static (_, r, d) => JiggleSync.ReceiveJiggle(r, d));
+        Part("react", static (_, r, d) => JiggleSync.ReceiveReact(r, d));
         Part("plaps", static (_, r, d) => Plaps.Receive(r, d));
         Part("knot", static (_, r, d) => ReceiveKnot(r, d));
         Part("tip", static (_, r, d) => ReceiveTip(r, d));

@@ -119,11 +119,11 @@ public sealed partial class Plugin {
                 new("rp props: pose", propsFrame.Pose),
                 new("free elbows seen", SeeFreeElbows),
                 new("trace: dps", () => HeadTrace("dps")),
-                new("belly", () => ApplyBellyFill(config.BellyFills, remotes.Values)),
+                new("belly", ApplyBellyFill),
                 new("jiggle", () => {
                     // (the test prop and the toybox have strokes of their own, even outside a DPS)
                     var strokesPossible = scene.Dps.Count != 0 || testToy.Actor != 0 || toyboxStandIns.Length != 0;
-                    ApplyJiggle(slapsFelt, strokesPossible, carryCarriers.Count, carryPosed.Count);
+                    jiggles.ApplyJiggle(slapsFelt, strokesPossible, carryCarriers.Count, carryPosed.Count);
                     MeasuredBodies.Jiggled();
                 }),
                 new("remote clamps", () => toysOnBodies.PoseClamps(ToysBuzzing, clock.Elapsed.TotalSeconds)),
@@ -531,5 +531,15 @@ public sealed partial class Plugin {
         crouching.ApplyYou();
         foreach(var remote in remotes.Values) crouching.ApplyPair(remote.Owner, remote.Crouch);
         crouching.ApplyOthers();
+    }
+
+    private void ApplyBellyFill() {
+        var dt = Math.Clamp(lastDt, 0.001f, 0.1f);
+        var now = clock.Elapsed.TotalSeconds;
+        var me = SelfActor()?.Address ?? 0;
+        bellies.ApplyYou(me, config.BellyFills, dt, now);
+        foreach(var remote in remotes.Values)
+            if(remote.Owner != me) bellies.ApplyPair(remote.Owner, remote.BellyFill, dt, now);
+        bellies.Finish();
     }
 }

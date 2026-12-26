@@ -13,7 +13,7 @@ namespace GrabbySlappy;
 // between the hip joints - the legs and feet stay where they are, and the arms and hands too) and the upper body rocks with them, leaning and
 // springing back, the neck and head looser on top - lagging and overshooting a little. The one entered is shoved on
 // along the way in; the giver gets the knock back, less. Two springs each: angles round an axis in the body's own space.
-public sealed partial class Plugin {
+internal sealed partial class Reactions(WhoseSettings whose, float variation) {
     /// <summary>A lean as a turn vector (axis times angle, radians, body space) on a spring - the torso's, and the neck
     /// and head's on top, looser. As a vector, one knock coming in on top of another the other way just adds to it: no
     /// jump. Each knock is fed in over several frames, so it reads as a shove, not a snap.</summary>
@@ -90,17 +90,21 @@ public sealed partial class Plugin {
     internal static float ReactSetting(Settings config) => config.ReactOn ? Math.Clamp(config.ReactStrength, 0f, 3f) : 0f;
 
     private float ReactSettingOf(nint actor) {
-        if(MineFor(actor)) return ReactSetting(config);
-        return StyleFor(actor)?.React ?? ReactSetting(config);
+        if(whose.Mine(actor)) return ReactSetting(whose.Yours());
+        return whose.React(actor) ?? ReactSetting(whose.Yours());
     }
+}
 
+internal sealed partial class JiggleSync {
     internal static void ReceiveReact(RemotePlayer remote, JsonElement d) =>
         remote.React = d.TryGetProperty("jgr", out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetSingle(out var f) && float.IsFinite(f) ? Math.Clamp(f, 0f, 3f) : null;
 
-    private void ReactState(StringBuilder text, Settings config) { if(!SelfLalafell) text.Append(CultureInfo.InvariantCulture, $",\"jgr\":{ReactSetting(config):0.##}"); }   // (DPS off too: as the jiggle - Jiggle.cs)
+    internal static void ReactState(StringBuilder text, Settings config) { if(!SelfLalafell) text.Append(CultureInfo.InvariantCulture, $",\"jgr\":{ReactSetting(config):0.##}"); }   // (DPS off too: as the jiggle - Jiggle.cs)
+}
 
+internal sealed partial class Reactions {
     /// <summary>An impact on a body: its hips knocked along <paramref name="push"/> (world), the upper body rocking.</summary>
-    private void ReactImpact(nint actor, ReactSpring hips, ReactSpring upper, bool taken, Vector3 push, float speed) {
+    internal void ReactImpact(nint actor, ReactSpring hips, ReactSpring upper, bool taken, Vector3 push, float speed) {
         var setting = ReactSettingOf(actor);
         if(setting <= 0.001f || !Root(actor, out _, out var rootTurn, out _)) return;
         // (in the body's own space, level: it leans - forward, back, to a side - it doesn't twist)
@@ -112,18 +116,18 @@ public sealed partial class Plugin {
         var straight = Vector3.Normalize(flat);
         var hipsAxis = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, Wander(straight)));     // (round this: the top tips toward the push)
         var upperAxis = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, Wander(straight)));
-        var size = Math.Clamp(speed * 1.6f / 0.8f, 0.3f, 2f) * (1f + JiggleRandom * (random.NextSingle() * 2 - 1));
+        var size = Math.Clamp(speed * 1.6f / 0.8f, 0.3f, 2f) * (1f + variation * (random.NextSingle() * 2 - 1));
         var angle = ReactDegrees * setting * size * (taken ? 1f : ReactGiven) * MathF.PI / 180f;
         var k = MathF.Sqrt(ReactStiff);
         var kHead = MathF.Sqrt(ReactStiff * 0.55f);
         // (the hips go the way they're pushed - their bottom swings along with it; the upper body, lagging, leans back
         // against it a little - and flinches on top of that, the head whipping after)
         hips.Kick(-hipsAxis * angle * ReactHipsShare * k * 1.9f, Vector3.Zero);
-        upper.Kick(-upperAxis * angle * (1f - ReactUpperWithHips) * k * 1.9f, -upperAxis * angle * 0.6f * kHead * 1.7f * (1f + JiggleRandom * (random.NextSingle() * 2 - 1)));
+        upper.Kick(-upperAxis * angle * (1f - ReactUpperWithHips) * k * 1.9f, -upperAxis * angle * 0.6f * kHead * 1.7f * (1f + variation * (random.NextSingle() * 2 - 1)));
     }
 
     /// <summary>Every frame, before the soft parts: the hips and upper body as their springs have them.</summary>
-    private unsafe void ReactOne(nint actor, ReactSpring hips, ReactSpring upper, float dt) {
+    internal unsafe void ReactOne(nint actor, ReactSpring hips, ReactSpring upper, float dt) {
         upper.Step(dt);
         hips.Step(dt);
         if(!upper.Active && !hips.Active) return;

@@ -919,7 +919,7 @@ public sealed partial class Plugin {
             // (the way the skin's pushed in, and a little the way the hand came)
             var push = SafeNormal(-SafeNormal(outward, Vector3.UnitZ) * .7f + SafeNormal(spot - from, -outward) * .3f, -outward);
             Vector3 arm = Vector3.Transform(spot - stands, undo) / size - neck, into = Vector3.Transform(push, undo);
-            slapsFelt.Enqueue(() => HeadSlap(actor, arm, into));
+            slapsFelt.Enqueue(() => jiggles.HeadSlap(actor, arm, into));
             return;
         }
         if(kind != ZoneKind.Skin || v == null || DrawnLalafell(actor)) return;
@@ -935,7 +935,7 @@ public sealed partial class Plugin {
         if(ModelPoint(actor, body, $"j_asi_a_{s}", out var hip) && ModelPoint(actor, body, $"j_asi_b_{s}", out var knee) && Root(actor, out var at, out var turn, out var scale))
             way = SlapTwist(at + Vector3.Transform(hip * scale, turn), at + Vector3.Transform(knee * scale, turn), spot, from, way);
         var round = way;
-        slapsFelt.Enqueue(() => JiggleSlap(actor, side, round, onHip ? HipToThighShare : 1));
+        slapsFelt.Enqueue(() => jiggles.JiggleSlap(actor, side, round, onHip ? HipToThighShare : 1));
     }
     private const float HipToThighShare = .5f, HipToCheekShare = .4f;   // (of a slap right on them)
     private const float HipMost = 2.8f;   // (a cheek slapped harder than this goes no further, it's at its stop: from the hip it stays under half of that)
