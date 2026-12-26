@@ -73,6 +73,7 @@ internal static class Program {
         OwnActor.Run(Check);
         ActorsOwn.Run(Check);
         Copies.Run(Check);
+        LogNames.Run(Check);
         PairChoices.Run(Check);
         SyncOff.Run(Check);
         Looks.Run(Check);
