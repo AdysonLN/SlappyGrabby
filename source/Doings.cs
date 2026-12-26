@@ -53,16 +53,16 @@ public sealed partial class Plugin {
         foreach(var remote in remotes.Values) if(remote.Owner != 0) WatchHands(watch, remote.Owner, remote.Hands);
         foreach(var a in actorsShown) if(a.Address != 0) WatchHands(watch, a.Address, a.Hands);
         if(Client.IsGPosing) foreach(var (who, held) in gposeHands) WatchHands(watch, who, held);
-        foreach(var (from, on, which, finger) in handStrokesNow)
+        foreach(var (from, on, which, finger) in scene.Strokes)
             watch.See(new("hand dps", from, on, which * 2 + (finger ? 1 : 0), 0), this, static (p, d) =>
                 (d.What & 1) != 0 ? $"{p.AsOf(d.Who)} fingering {p.AsOf(d.Whom)}" : $"{p.AsOf(d.Who)}, {WhichHand(d.What / 2)}: on {p.AsOf(d.Whom)}'s shaft");
         foreach(var (from, on, which, _) in scene.Dps)
             watch.See(new("dps", from, on, which, 0), this, static (p, d) => $"{p.AsOf(d.Who)} in {p.AsOf(d.Whom)}: {DpsNames[Math.Clamp(d.What, 0, DpsNames.Length - 1)]}");
-        foreach(var (from, on, lick, _, _) in oralNow)
+        foreach(var (from, on, lick, _, _) in scene.Mouths)
             watch.See(new("oral", from, on, lick ? 1 : 0, 0), this, static (p, d) => $"{p.AsOf(d.Who)} and {p.AsOf(d.Whom)}: {(d.What != 0 ? "licking" : "blowjob")}");
-        foreach(var (kisser, target, _, _, _) in kissNow)
+        foreach(var (kisser, target, _, _, _) in scene.Kisses)
             watch.See(new("kiss", kisser, target, 0, 0), this, static (p, d) => $"{p.AsOf(d.Who)} kissing {p.AsOf(d.Whom)}");
-        foreach(var carry in carryNow)
+        foreach(var carry in scene.Carries)
             watch.See(new("carry", carry.Carrier, carry.Carried, carry.Kind, carry.Drag ? 1 : 0), this, static (p, d) =>
                 $"{p.AsOf(d.Who)} carrying {p.AsOf(d.Whom)}: {CarryData.Names[Math.Clamp(d.What, 0, CarryData.Names.Length - 1)]}{(d.Side != 0 ? ", moved by hand" : "")}");
         foreach(var (actor, _, toy) in toyboxNow)

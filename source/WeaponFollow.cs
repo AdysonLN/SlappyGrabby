@@ -28,9 +28,9 @@ public sealed partial class Plugin {
     private readonly HashSet<nint> weaponsHidden = ByAddress.Set();
 
     private unsafe void HideCarriedWeapons() {
-        if(carryNow.Length == 0 && weaponsHidden.Count == 0) return;
+        if(scene.Carries.Count == 0 && weaponsHidden.Count == 0) return;
         using var lent = Spare.Set(out HashSet<nint> now);
-        foreach(var c in carryNow) {
+        foreach(var c in scene.Carries) {
             var who = c.Carried;
             if(who == 0 || !ObjectAlive(who)) continue;
             if(((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)who)->ObjectKind == FFXIVClientStructs.FFXIV.Client.Game.Object.ObjectKind.Pc) continue;

@@ -65,7 +65,7 @@ public sealed partial class Plugin {
             var all = new List<nint> { me.Address };
             foreach(var hand in p.hands) if(hand != null) all.Add(hand.Actor);
             foreach(var d in p.scene.Dps) { all.Add(d.From); all.Add(d.On); }
-            foreach(var c in p.carryNow) { all.Add(c.Carrier); all.Add(c.Carried); }
+            foreach(var c in p.scene.Carries) { all.Add(c.Carrier); all.Add(c.Carried); }
             all.AddRange(FollowedLast);
             if(Client.IsGPosing) all.AddRange(p.DpsPoseActors().Select(a => a.Address));
             else if(Targets.Target is Dalamud.Game.ClientState.Objects.Types.ICharacter target) all.Add(target.Address);

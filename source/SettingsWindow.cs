@@ -1787,7 +1787,7 @@ public sealed partial class Plugin {
                     } else if(which == 2) {
                         // (the mouth, moved by its owner's settings: its speed - licking: nothing's in anything, no depth)
                         var moved = false; var licks = false;
-                        foreach(var oral in plugin.oralNow) if(oral.From == from && oral.On == on) { moved = true; licks = oral.Lick; break; }
+                        if(plugin.scene.Mouths.Between(from, on) is { } oral) { moved = true; licks = oral.Lick; }
                         if(!moved) licks = plugin.OralLicked(from, on, which);
                         var kind = licks ? Plugin.RateLick : Plugin.RateBob;
                         rows.Add((who, giving ? Amber : DpsPink, which, sw, licks ? "licking" : null, licks ? null : plugin.DpsInsideNow(from, on, which) ?? 0f, () => plugin.DpsEnd(f, o, w),

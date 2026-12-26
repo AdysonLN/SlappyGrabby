@@ -211,7 +211,7 @@ public sealed partial class Plugin {
         foreach(var set in gposeHands.Values) foreach(var h in set) Hand(h);
         if(softHands.Count > 16) foreach(var old in softHands.Keys) if(old.Releasing) softHands.Remove(old);
         if(softHands.Count > 48) softHands.Clear();
-        foreach(var (_, on, _, finger) in handStrokesNow) if(!finger) touches[on] = (touches.TryGetValue(on, out var t) ? t : 0f) + 0.05f * dt * FirmByStrokes;
+        foreach(var (_, on, _, finger) in scene.Strokes) if(!finger) touches[on] = (touches.TryGetValue(on, out var t) ? t : 0f) + 0.05f * dt * FirmByStrokes;
         // (turned on: their own holes or mouth in use, or their hand on someone else - it firms up too, a bit slower than touched)
         using var lent3 = Spare.Map(out Dictionary<nint, float> aroused);
         void Arouse(nint a, float rate) { if(a != 0) aroused[a] = (aroused.TryGetValue(a, out var t) ? t : 0f) + rate * dt; }
@@ -221,7 +221,7 @@ public sealed partial class Plugin {
             else if(OralLicked(from, on, which)) { Arouse(from, ArouseTaking); Arouse(on, ArouseGiving); }   // (licked / licking)
             else Arouse(on, ArouseTaking);                                                     // (a hole or the mouth in use)
         }
-        foreach(var (from, on, _, _) in handStrokesNow) if(from != on) Arouse(from, ArouseGiving);   // (stroking, fingering someone)
+        foreach(var (from, on, _, _) in scene.Strokes) if(from != on) Arouse(from, ArouseGiving);   // (stroking, fingering someone)
         // (a toy: in them, or the wand on them anywhere - turned on; on the shaft or the balls - touched. A remote's toys buzzing on them: turned on)
         foreach(var (toyOn, toySpot) in ToyboxTaken()) {
             if(toySpot == ToySpotShaft) touches[toyOn] = (touches.TryGetValue(toyOn, out var hadToy) ? hadToy : 0f) + ArouseToy * dt;

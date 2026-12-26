@@ -132,8 +132,7 @@ public sealed partial class Plugin {
     private bool CrowdBusy(nint who, bool crouched = false, bool handsToo = true) {
         if(phoneWeight.ContainsKey(who) || kissWeight.ContainsKey(who) || !crouched && kissStances.ContainsKey(who) || carryPosed.Contains(who) || carryCarriers.Contains(who)) return true;
         if(scene.Dps.Has(who, handsToo)) return true;
-        foreach(var o in oralNow) if(o.On == who || o.From == who) return true;
-        return false;
+        return scene.Mouths.Has(who);
     }
 
     /// <summary>The sign you gave them, while they're looking.</summary>

@@ -126,7 +126,7 @@ public sealed partial class Plugin {
             gameFollowStopFrames = 0;
         }, TurnedOff),
         new("crouch wheel", () => crouchWheelWanted = false, TurnedOff),
-        new("carried weapons", () => { carryNow = Array.Empty<CarryPair>(); carryEase.Clear(); HideCarriedWeapons(); }, Unloaded, TurnedOff),   // (nobody carried now: their weapons shown again)
+        new("carried weapons", () => { scene.Publish(Carries.None); carryEase.Clear(); HideCarriedWeapons(); }, Unloaded, TurnedOff),   // (nobody carried now: their weapons shown again)
         new("sounds", sounds.Stop, Unloaded),   // (waited for with the rest, below)
         new("sequence", SequenceStop, Unloaded, TurnedOff),   // (while it's still known who's in a DPS, and the actors are there: played on at their own speed)
         new("heart", () => heartCan = heartPressed = 0, TurnedOff),   // (pressed over IPC and not done yet: not done once it's on again)

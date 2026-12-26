@@ -20,5 +20,18 @@ internal abstract class Fact<T>(T[] all) where T : IEquatable<T> {
 internal sealed class Scene {
     /// <summary>Made by UpdateDps (Dps.cs).</summary>
     internal DpsLinks Dps { get; private set; } = DpsLinks.None;
+    /// <summary>Made by UpdateHandDps (HandDps.cs), after it.</summary>
+    internal Strokes Strokes { get; private set; } = Strokes.None;
+    /// <summary>Made by UpdateKiss (Kiss.cs).</summary>
+    internal Kisses Kisses { get; private set; } = Kisses.None;
+    /// <summary>Made by UpdateOral (Oral.cs), after the DPS.</summary>
+    internal Mouths Mouths { get; private set; } = Mouths.None;
+    /// <summary>Made by UpdateCarry (Carry.cs).</summary>
+    internal Carries Carries { get; private set; } = Carries.None;
+
     internal void Publish(DpsLinks dps) => Dps = dps;
+    internal void Publish(Strokes strokes) => Strokes = strokes;
+    internal void Publish(Kisses kisses) => Kisses = kisses;
+    internal void Publish(Mouths mouths) => Mouths = mouths;
+    internal void Publish(Carries carries) => Carries = carries;
 }

@@ -42,8 +42,7 @@ public sealed partial class Plugin {
     internal bool FingeringYourself() {
         var me = SelfActor()?.Address ?? 0;
         if(me == 0) return false;
-        foreach(var (from, on, _, finger) in handStrokesNow) if(from == me && on == me && finger) return true;
-        return false;
+        return scene.Strokes.OnSelf(me, finger: true);
     }
 
     /// <summary>Your own hand on you now - fingering or stroking: your climax is built up to.</summary>

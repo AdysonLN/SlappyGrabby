@@ -69,8 +69,6 @@ public sealed partial class Plugin {
     // (the mouths licking a butthole - made on the UI's side, read by the bone update)
     private (nint From, nint On)[] oralRims = Array.Empty<(nint, nint)>();
 
-    // (made on the UI's side, read by the bone update - never changed once made)
-    internal (nint From, nint On, bool Lick, DpsHole MouthHole, OralSet Set)[] oralNow = Array.Empty<(nint, nint, bool, DpsHole, OralSet)>();
     // (every mouth on a pussy, licking or not: no shaft bent into it - IVCS has the bones always; Dps.cs)
     private (nint From, nint On)[] oralOnPussy = Array.Empty<(nint, nint)>();
     private bool oralLickingMe;
@@ -80,7 +78,7 @@ public sealed partial class Plugin {
 
     private void UpdateOral() {
         var self = SelfActor()?.Address ?? 0;
-        List<(nint, nint, bool, DpsHole, OralSet)>? now = null;
+        List<OralLink>? now = null;
         List<(nint, nint)>? onPussy = null;
         var licking = false;
         List<(nint, nint)>? rims = null;
@@ -94,11 +92,10 @@ public sealed partial class Plugin {
             if(lick && on == self && self != 0) licking = true;
             var set = OralSetOf(on);
             if(lick ? !set.Lick : !set.Bob) continue;   // (that one's off)
-            (now ??= new()).Add((from, on, lick, hole, set));
+            (now ??= new()).Add(new(from, on, lick, hole, set));
         }
         oralLickingMe = licking;
-        if(now != null) oralNow = now.ToArray();
-        else if(oralNow.Length > 0) oralNow = Array.Empty<(nint, nint, bool, DpsHole, OralSet)>();
+        scene.Publish(Mouths.Of(scene.Mouths, now));
         if(rims != null) oralRims = rims.ToArray();
         else if(oralRims.Length > 0) oralRims = Array.Empty<(nint, nint)>();
         if(onPussy != null) oralOnPussy = onPussy.ToArray();
@@ -202,8 +199,8 @@ public sealed partial class Plugin {
     /// <summary>(Render, in the kiss's place - before the shafts are bent: they bend to where the mouth's gone.) Each
     /// mouth's bob or lick, leant to.</summary>
     private void ApplyOral() {
-        var list = oralNow;
-        if(list.Length == 0 && oralRuns.Count == 0) return;
+        var list = scene.Mouths;
+        if(list.Count == 0 && oralRuns.Count == 0) return;
         var dt = Math.Clamp(lastDt, 0f, 0.1f);
         // (the ones going: their latest - a new one, or one turned from a bob to a lick or back, starts from nothing)
         foreach(var o in list) {

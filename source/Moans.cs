@@ -169,7 +169,7 @@ public sealed partial class Plugin {
             if(!DpsHand(which) || (Fingered(from) == false && !scene.Dps.Anal(from, on, which)) || fingersInNow.Contains(from)) inIt.Add(from);
             if(which is not (2 or DpsLeftHand or DpsRightHand or DpsTits)) inIt.Add(on);
         }
-        foreach(var (from, _, _, finger) in handStrokesNow) if(!finger || fingersInNow.Contains(from)) inIt.Add(from);
+        foreach(var (from, _, _, finger) in scene.Strokes) if(!finger || fingersInNow.Contains(from)) inIt.Add(from);
         foreach(var (_, on) in grabTitsNow) inIt.Add(on);   // (their breasts played with: they moan)
         foreach(var run in toyRuns) if(run.Active) inIt.Add(run.Receiver);   // (their toys buzzing on a remote - RemoteToy.cs)
         foreach(var (toyOn, toySpot) in ToyboxTaken()) if(toySpot != 2) inIt.Add(toyOn);   // (a Toybox toy in them, a sleeve or the wand on them)

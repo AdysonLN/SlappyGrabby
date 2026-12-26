@@ -466,10 +466,7 @@ public sealed partial class Plugin {
     private bool OralLicked(nint from, nint on, int which) => which == 2 && OralOnPussy(from, on);
 
     /// <summary>Someone's fingers in you now (fingering - no penis: nothing to shoot, your body comes).</summary>
-    private bool FingeredNow(nint me) {
-        foreach(var (from, _, _, finger) in handStrokesNow) if(from == me && finger) return true;
-        return false;
-    }
+    private bool FingeredNow(nint me) => scene.Strokes.Fingered(me);
 
     /// <summary>Some of the cum is on you - kept on your body, or still settling there.</summary>
     private bool CumOnMe(nint me) {

@@ -20,7 +20,6 @@ public sealed partial class Plugin {
     internal bool kissMode;
     private (nint Actor, int Vertex)? kissMine;                 // (where your lips are wanted, right now)
     private Vector2 kissTilt, kissPressMouse;                   // (the head turned about on the spot, by where the mouse has gone since the click: degrees - side to side, up and down)
-    private (nint Kisser, nint Target, int Vertex, Vector2 Tilt, int Sounds)[] kissNow = Array.Empty<(nint, nint, int, Vector2, int)>();   // (everyone's - made on the UI's side, read by the bone update)
     private Vector2 kissPickMouse;
     private DateTime kissPickAt;
 
@@ -307,12 +306,12 @@ public sealed partial class Plugin {
         DrawKissWindow();
         if(Objects.LocalPlayer is not { } self || !config.Enabled || InPvPMatch) {
             kissMine = null;
-            if(kissNow.Length > 0) kissNow = Array.Empty<(nint, nint, int, Vector2, int)>();
+            scene.Publish(Kisses.None);
             return;
         }
         if(kissMine is { } gone && !ObjectAlive(gone.Actor)) kissMine = null;
-        if(faces == null && (kissMode || kissNow.Length > 0)) Faces();   // (the pucker: looked up once - Expressions.cs)
-        List<(nint, nint, int, Vector2, int)>? all = null;
+        if(faces == null && (kissMode || scene.Kisses.Count > 0)) Faces();   // (the pucker: looked up once - Expressions.cs)
+        List<KissLink>? all = null;
         var mine = MyIdent();
         var asking = string.Empty;
         var now = DateTime.UtcNow;
@@ -320,19 +319,19 @@ public sealed partial class Plugin {
         if(kissMine is { } mineNow && !LalaGuard(mineNow.Actor) && !DrawnLalafell(kisser)) {
             // (a pair: only once they've said yes - asked on their side as your lips go for them; said no: off, and not
             // tried again for a while. An NPC, your test copy: nobody to ask)
-            if(RemoteFor(mineNow.Actor) is not { } theirs) (all ??= new()).Add((kisser, mineNow.Actor, mineNow.Vertex, kissTilt, KissHow));
+            if(RemoteFor(mineNow.Actor) is not { } theirs) (all ??= new()).Add(new(kisser, mineNow.Actor, mineNow.Vertex, kissTilt, KissHow));
             else if(theirs.KissDenies.Contains(mine)) {
                 kissNoFrom[theirs.Uid] = now.AddSeconds(20);
                 kissMine = null; kissLocked = false; kissByButton = false; kissTilt = default; kissTimedOn = 0; lipKissOn = false;
                 Say($"[Slappy & Grabby] {NameOf(mineNow.Actor)} said no to the kiss.");
-            } else if(theirs.KissAccepts.Contains(mine)) (all ??= new()).Add((kisser, mineNow.Actor, mineNow.Vertex, kissTilt, KissHow));
+            } else if(theirs.KissAccepts.Contains(mine)) (all ??= new()).Add(new(kisser, mineNow.Actor, mineNow.Vertex, kissTilt, KissHow));
         }
         // (your actors' own kisses - Actor Hands: on you, on each other, on anyone who isn't a pair; your screen only)
         foreach(var a in actorsShown) {
             if(a.KissMine is not { } theirKiss) continue;
             if(!ObjectAlive(a.Address) || !ObjectAlive(theirKiss.Actor) || theirKiss.Actor == a.Address) { a.KissMine = null; a.KissLocked = false; continue; }
             if(RemoteFor(theirKiss.Actor) != null || DrawnLalafell(a.Address) || DrawnLalafell(theirKiss.Actor)) continue;
-            (all ??= new()).Add((a.Address, theirKiss.Actor, theirKiss.Vertex, a.KissTilt, KissHow));
+            (all ??= new()).Add(new(a.Address, theirKiss.Actor, theirKiss.Vertex, a.KissTilt, KissHow));
         }
         foreach(var remote in remotes.Values) {
             if(remote.Owner == 0 || remote.KissTo.Length == 0 || (remote.KissVertex < 0 && remote.KissVertex != KissLipsVertex) || DrawnLalafell(remote.Owner)) continue;
@@ -353,16 +352,15 @@ public sealed partial class Plugin {
             }
             // (both far off - past 16 m from the camera, not you nor anyone near you: not shown, eased off)
             if(whom != self.Address && FarFromCamera(remote.Owner, KissShownWithin) && FarFromCamera(whom, KissShownWithin)) continue;
-            (all ??= new()).Add((remote.Owner, whom, remote.KissVertex, remote.KissTilt, remote.KissSounds));
+            (all ??= new()).Add(new(remote.Owner, whom, remote.KissVertex, remote.KissTilt, remote.KissSounds));
         }
         // (the question stays up a little after their lips have gone - a quick peck is still asked about)
         if(asking.Length > 0) { kissAsking = asking; kissAskTill = now.AddSeconds(15); }
         else if(kissAsking.Length > 0 && (now > kissAskTill || KissAccepted(kissAsking))) kissAsking = string.Empty;
         // (the short kiss: its seconds counted from when the lips meet)
-        if(kissTimedOn != 0 && kissTimedEnd == DateTime.MaxValue && all != null && all.Exists(k => k.Item1 == kisser && k.Item2 == kissTimedOn))
+        if(kissTimedOn != 0 && kissTimedEnd == DateTime.MaxValue && all != null && all.Exists(k => k.Kisser == kisser && k.Target == kissTimedOn))
             kissTimedEnd = now.AddSeconds(KissTimedSeconds);
-        if(all != null) kissNow = all.ToArray();
-        else if(kissNow.Length > 0) kissNow = Array.Empty<(nint, nint, int, Vector2, int)>();
+        scene.Publish(Kisses.Of(scene.Kisses, all));
     }
 
     // ---- being kissed by a pair: only once it's agreed - like being carried or leashed. Always (their Kiss tick), once
@@ -457,8 +455,8 @@ public sealed partial class Plugin {
     private readonly float[] kissUsed = new float[5];
 
     private unsafe void ApplyKiss() {
-        var pairs = kissNow;
-        if(pairs.Length == 0 && kissWeight.Count == 0) { KissAfter(); return; }
+        var pairs = scene.Kisses;
+        if(pairs.Count == 0 && kissWeight.Count == 0) { KissAfter(); return; }
         var dt = Math.Clamp(lastDt, 0.001f, 0.1f);
         kissSeen.Clear();
         foreach(var k in pairs) {
@@ -749,7 +747,7 @@ public sealed partial class Plugin {
     /// <summary>One body leant in till its mouth is on a spot of another's skin: the back, the neck and the head each
     /// bent a share of the way (none past what it may), the head turned to face the skin.</summary>
     private readonly Dictionary<nint, (nint Target, Vector3 At, Vector3 Normal, int Frame)> kissSpots = ByAddress.Map<(nint Target, Vector3 At, Vector3 Normal, int Frame)>();   // (each one's lips: where on the other's body they're drawn going to)
-    private const int KissLipsVertex = -2;   // (not a spot of skin: their lips - the two mouths meet, both heads leant in)
+    private const int KissLipsVertex = KissLink.Lips;   // (not a spot of skin: their lips - the two mouths meet, both heads leant in)
 
     private unsafe void KissPose(nint kisser, nint target, int vertex, float w, Vector2 tilt, bool legs) {
         if(w <= 0.001f || kisser == target || !ObjectAlive(kisser) || !ObjectAlive(target)) return;

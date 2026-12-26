@@ -60,7 +60,7 @@ public sealed partial class Plugin {
         if(kissWeight.ContainsKey(who)) return (true, true);
         if(carryPosed.Contains(who) || carryCarriers.Contains(who)) return (false, false);
         if(scene.Dps.Takes(who, 2)) return (true, true);
-        foreach(var o in oralNow) if(o.On == who) return (true, true);
+        if(scene.Mouths.By(who)) return (true, true);
         if(scene.Dps.Takes(who, DpsTits)) return (false, false);
         return (true, false);
     }

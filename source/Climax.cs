@@ -81,7 +81,7 @@ public sealed partial class Plugin {
         }
         foreach(var o in otherClimaxes) if(!list.Contains(o.Actor)) list.Add(o.Actor);
         // (a hand stroking you, or yours stroking them: them too)
-        foreach(var (from, on, _, _) in handStrokesNow) {
+        foreach(var (from, on, _, _) in scene.Strokes) {
             if(from != me && on != me) continue;
             if(from != 0 && !list.Contains(from)) list.Add(from);
             if(on != 0 && !list.Contains(on)) list.Add(on);
@@ -360,8 +360,7 @@ public sealed partial class Plugin {
     private bool StrokingYourself() {
         var me = SelfActor()?.Address ?? 0;
         if(me == 0) return false;
-        foreach(var (from, on, _, finger) in handStrokesNow) if(from == me && on == me && !finger) return true;
-        return false;
+        return scene.Strokes.OnSelf(me, finger: false);
     }
 
     /// <summary>Every frame (UI): the heart while you stroke yourself (or it's going) - and, asked for, a marker at the tip.</summary>

@@ -40,9 +40,6 @@ public sealed partial class Plugin {
     }
     // (every hand on a shaft in a hand DPS - yours or a pair's: where along it last frame, and which way it went)
     private readonly Dictionary<(nint From, nint On, int Which), (float Grip, int Way, float Speed, double MovedAt)> handStrokeSeen = ByAddress.Map<(nint From, nint On, int Which), (float Grip, int Way, float Speed, double MovedAt)>(k => k.From, k => k.On);
-    // (every hand stroking a shaft now - the DPS here and pairs' strokes this game wasn't told of: moans and faces go by it;
-    // Finger: fingering her)
-    internal (nint From, nint On, int Which, bool Finger)[] handStrokesNow = Array.Empty<(nint, nint, int, bool)>();
     // (whoever has fingers really in her now - her moans wait for them)
     private HashSet<nint> fingersInNow = new();
 
@@ -70,10 +67,7 @@ public sealed partial class Plugin {
     private bool HoleTaken(nint actor, int hole) => scene.Dps.Takes(actor, hole);
 
     /// <summary>(The DPS window) whether that hand DPS is fingering her.</summary>
-    internal bool FingeringNow(nint from, nint on, int which) {
-        foreach(var s in handStrokesNow) if(s.Finger && s.From == from && s.On == on && s.Which == which) return true;
-        return false;
-    }
+    internal bool FingeringNow(nint from, nint on, int which) => scene.Strokes.Fingers(from, on, which);
 
     // (how much her pussy opens round two fingers: as a DPS's weight - HoleOpen.cs; at most half way)
     private const float FingerOpen = 0.5f;
@@ -528,9 +522,9 @@ public sealed partial class Plugin {
                 handStrokeSeen[key] = (grip, way, eased, movedAt);
             } else handStrokeSeen[key] = (grip, 0, 0f, -1);
         }
-        using var lentNow = Spare.List(out List<(nint From, nint On, int Which, bool Finger)> now);
-        for(var i = 0; i < counted; i++) now.Add((strokes[i].From, strokes[i].On, strokes[i].Which, fingering.Contains(strokes[i])));
-        handStrokesNow = Spare.Same(handStrokesNow, now);
+        using var lentNow = Spare.List(out List<Stroke> now);
+        for(var i = 0; i < counted; i++) now.Add(new(strokes[i].From, strokes[i].On, strokes[i].Which, fingering.Contains(strokes[i])));
+        scene.Publish(Strokes.Of(scene.Strokes, now));
         if(!fingersInNow.SetEquals(fingersIn)) fingersInNow = new(fingersIn);
         dpsPropTug = toyTug;
         if(handStrokeSeen.Count > seen.Count) foreach(var k in handStrokeSeen.Keys) if(!seen.Contains(k)) handStrokeSeen.Remove(k);

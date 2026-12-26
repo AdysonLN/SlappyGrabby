@@ -238,7 +238,7 @@ public sealed partial class Plugin {
     /// <summary>Posed by something else already: carried or carrying, in a DPS or being lined up for one.</summary>
     private bool CarriedOrInDps(nint who) {
         foreach(var c in carries) if(c.Target == who) return true;
-        foreach(var c in carryNow) if(c.Carrier == who || c.Carried == who) return true;
+        if(scene.Carries.Has(who)) return true;
         foreach(var m in myDps) if(m.Target == who) return true;
         if(scene.Dps.Has(who)) return true;
         return lineUp?.Partner == who;

@@ -49,7 +49,7 @@ public sealed partial class Plugin {
         if(SelfActor() is not { } self) return false;
         if(owner == self.Address) return true;
         var dps = scene.Dps;
-        var strokes = handStrokesNow;
+        var strokes = scene.Strokes;
         using var lent = Spare.Set(out HashSet<nint> together);
         together.Add(self.Address);
         // (from you out, one DPS at a time - till nobody more joins)

@@ -1910,7 +1910,7 @@ public sealed partial class Plugin {
         using var timing = Time("hands: reach bend");
         var on = !Seated(actor) && !carryPosed.Contains(actor) && !carryCarriers.Contains(actor) && !kissWeight.ContainsKey(actor);
         // (their mouth on someone: the body's where the mouth needs it - a bend would take the head off it)
-        foreach(var o in oralNow) if(o.On == actor) { on = false; break; }
+        if(scene.Mouths.By(actor)) on = false;
         using var lentSpine = Spare.Array(3, out int[] spine);
         for(var j = 0; j < 3; j++) { spine[j] = BoneIndex(body, pose, TwistJoints[j]); if(spine[j] < 0) on = false; }
         float most = 0;
@@ -2182,8 +2182,7 @@ public sealed partial class Plugin {
         var kissed = kissWeight.ContainsKey(actor) || kissStances.ContainsKey(actor);
         // (a mouth on a shaft or a pussy: crouched or kneeling for it after the hands - a hand on your own shaft or pussy
         // meanwhile reaches it where the body's gone down to, not where it stood)
-        var mouth = false;
-        foreach(var o in oralNow) if(o.On == actor || o.From == actor) { mouth = true; break; }
+        var mouth = scene.Mouths.Has(actor);
         if(!kissed && !mouth) return false;
         foreach(var h in set) {
             if(h is not { Leash: false }) continue;

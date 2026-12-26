@@ -1,10 +1,17 @@
+global using static GrabbySlappy.Plugin;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 
 namespace GrabbySlappy {
     /// <summary>(The settings' own, in Dps.cs: here only told apart.)</summary>
     public sealed class DpsHole;
+
+    /// <summary>(Carry.cs' own, as far as it's asked about.)</summary>
+    internal static class Plugin {
+        internal readonly record struct CarryPair(nint Carrier, nint Carried, float Weight);
+    }
 }
 
 namespace GrabbySlappy.Tests {
@@ -26,7 +33,12 @@ namespace GrabbySlappy.Tests {
 
         private static int Main() {
             Dps();
+            HandStrokes();
+            Kissed();
+            Oral();
+            Carried();
             Published();
+            OthersPublished();
             Console.WriteLine(failed == 0 ? "all ok" : $"{failed} FAILED");
             return failed == 0 ? 0 : 1;
         }
@@ -124,6 +136,118 @@ namespace GrabbySlappy.Tests {
                 var was = s.Now.Where(d => d != gone).ToArray();
                 return [(was.Length, left.SequenceEqual(was) ? left.Count : -1), (100 + s.Now.Length, 100 + s.Is.Count)];
             });
+        }
+
+        // ---- the others
+
+        private static readonly (nint One, nint Other)[] Two = People.SelectMany(a => People.Select(b => (a, b))).ToArray();
+
+        /// <summary>Scenes of up to five of them, some empty.</summary>
+        private static List<T[]> Made<T>(int seed, Func<Random, T> one) {
+            var random = new Random(seed);
+            return Enumerable.Range(0, 400).Select(i => Enumerable.Range(0, i % 6).Select(_ => one(random)).ToArray()).ToList();
+        }
+        private static nint Somebody(Random random) => People[random.Next(People.Length)];
+
+        private static void HandStrokes() {
+            var scenes = Made(52, r => (From: Somebody(r), On: Somebody(r), Which: r.Next(3, 5), Finger: r.Next(2) == 0))
+                .Select(now => (Now: now, Is: Strokes.Of(Strokes.None, now.Select(s => new Stroke(s.From, s.On, s.Which, s.Finger)).ToList()))).ToList();
+            Ask("strokes: that hand fingers", scenes, s => Two.SelectMany(p => new[] { 3, 4 }.Select(which => {
+                foreach(var o in s.Now) if(o.Finger && o.From == p.One && o.On == p.Other && o.Which == which) return (true, s.Is.Fingers(p.One, p.Other, which));
+                return (false, s.Is.Fingers(p.One, p.Other, which));
+            })));
+            Ask("strokes: fingers in them", scenes, s => People.Select(me => {
+                foreach(var (from, _, _, finger) in s.Now) if(from == me && finger) return (true, s.Is.Fingered(me));
+                return (false, s.Is.Fingered(me));
+            }));
+            Ask("strokes: strokes themselves", scenes, s => People.Select(me => {
+                foreach(var (from, on, _, finger) in s.Now) if(from == me && on == me && !finger) return (true, s.Is.OnSelf(me, finger: false));
+                return (false, s.Is.OnSelf(me, finger: false));
+            }));
+            Ask("strokes: fingers themselves", scenes, s => People.Select(me => {
+                foreach(var (from, on, _, finger) in s.Now) if(from == me && on == me && finger) return (true, s.Is.OnSelf(me, finger: true));
+                return (false, s.Is.OnSelf(me, finger: true));
+            }));
+        }
+
+        private static void Kissed() {
+            // (their lips, and some points of skin)
+            var scenes = Made(53, r => (Kisser: Somebody(r), Target: Somebody(r), Vertex: r.Next(2) == 0 ? -2 : r.Next(3), Tilt: new Vector2(r.NextSingle(), 0), Sounds: r.Next(3)))
+                .Select(now => (Now: now, Is: Kisses.Of(Kisses.None, now.Select(k => new KissLink(k.Kisser, k.Target, k.Vertex, k.Tilt, k.Sounds)).ToList()))).ToList();
+            Ask("kisses: kisses somebody", scenes, s => People.Select(who => {
+                foreach(var k in s.Now) if(k.Kisser == who) return (true, s.Is.By(who));
+                return (false, s.Is.By(who));
+            }));
+            Ask("kisses: their lips are in one", scenes, s => People.Select(actor => {
+                foreach(var k in s.Now) if(k.Kisser == actor || (k.Target == actor && k.Vertex == -2)) return (true, s.Is.Lips(actor));
+                return (false, s.Is.Lips(actor));
+            }));
+        }
+
+        private static void Oral() {
+            var scenes = Made(54, r => (From: Somebody(r), On: Somebody(r), Lick: r.Next(2) == 0, Hole: Holes[r.Next(2)]))
+                .Select(now => (Now: now, Is: Mouths.Of(Mouths.None, now.Select(o => new OralLink(o.From, o.On, o.Lick, o.Hole, default)).ToList()))).ToList();
+            Ask("mouths: theirs is one", scenes, s => People.Select(who => {
+                foreach(var o in s.Now) if(o.On == who) return (true, s.Is.By(who));
+                return (false, s.Is.By(who));
+            }));
+            Ask("mouths: in one, on either side", scenes, s => People.Select(who => {
+                foreach(var o in s.Now) if(o.On == who || o.From == who) return (true, s.Is.Has(who));
+                return (false, s.Is.Has(who));
+            }));
+            Ask("mouths: this one's on that one, and whether it licks", scenes, s => Two.Select(p => {
+                var (moved, licks) = (false, false);
+                foreach(var oral in s.Now) if(oral.From == p.One && oral.On == p.Other) { moved = true; licks = oral.Lick; break; }
+                var now = s.Is.Between(p.One, p.Other);
+                return ((moved, licks), (now != null, now?.Lick ?? false));
+            }));
+        }
+
+        private static void Carried() {
+            float[] weights = [0f, .0005f, .001f, .002f, 1f];
+            var scenes = Made(55, r => new CarryPair(Somebody(r), Somebody(r), weights[r.Next(weights.Length)])).Select(now => (Now: now, Is: Carries.Of(Carries.None, now.ToList()))).ToList();
+            Ask("carried: in one", scenes, s => People.Select(who => {
+                foreach(var c in s.Now) if(c.Carrier == who || c.Carried == who) return (true, s.Is.Has(who));
+                return (false, s.Is.Has(who));
+            }));
+            Ask("carried: in one that moves them", scenes, s => People.Select(who => {
+                foreach(var c in s.Now) if(c.Weight > .001f && (c.Carrier == who || c.Carried == who)) return (true, s.Is.Moves(who));
+                return (false, s.Is.Moves(who));
+            }));
+        }
+
+        /// <summary>Each of the others as the DPS (Published): the same stays, something else about one doesn't, no list and an empty one are none.</summary>
+        private static void OthersPublished() {
+            var scene = new Scene();
+            void One<TFact, T>(string what, TFact none, Func<TFact, List<T>?, TFact> of, Func<TFact> now, Action<TFact> publish, T first, T second, params T[] others) where TFact : Fact<T> where T : IEquatable<T> {
+                Check($"{what}: none at first", ReferenceEquals(now(), none) && none.Count == 0);
+                List<T> going = [first, second];
+                publish(of(now(), going));
+                var was = now();
+                publish(of(now(), [first, second]));
+                Check($"{what}: the same ones again, the same facts", ReferenceEquals(now(), was) && was.Count == 2);
+                Check($"{what}: something else about one, other facts", others.All(o => !ReferenceEquals(of(was, [first, o]), was)) && !ReferenceEquals(of(was, [second, first]), was) && !ReferenceEquals(of(was, [first]), was));
+                var seen = new List<T>();
+                foreach(var o in was) seen.Add(o);
+                Check($"{what}: gone through in their order", seen.SequenceEqual(going));
+                long Left() {
+                    var before = GC.GetAllocatedBytesForCurrentThread();
+                    for(var i = 0; i < 100; i++) { publish(of(now(), going)); foreach(var o in now()) if(!o.Equals(first) && !o.Equals(second)) throw new InvalidOperationException(); }
+                    return GC.GetAllocatedBytesForCurrentThread() - before;
+                }
+                Left();
+                var left = Left();
+                Check($"{what}: a hundred frames of the same, nothing left for the garbage collector", left == 0, $"{left} bytes");
+                publish(of(now(), null));
+                Check($"{what}: no list, none", ReferenceEquals(now(), none));
+                Check($"{what}: an empty one, none", ReferenceEquals(of(was, []), none));
+            }
+            One("strokes", Strokes.None, Strokes.Of, () => scene.Strokes, scene.Publish, new Stroke(1, 2, 3, false), new Stroke(3, 2, 4, true), new Stroke(3, 2, 4, false), new Stroke(3, 2, 3, true));
+            One("kisses", Kisses.None, Kisses.Of, () => scene.Kisses, scene.Publish, new KissLink(1, 2, -2, default, 0), new KissLink(3, 2, 7, new(.5f, 0), 1),
+                new KissLink(3, 2, 8, new(.5f, 0), 1), new KissLink(3, 2, 7, new(.6f, 0), 1), new KissLink(3, 2, 7, new(.5f, 0), 2));
+            One("mouths", Mouths.None, Mouths.Of, () => scene.Mouths, scene.Publish, new OralLink(1, 2, false, Holes[0], default), new OralLink(3, 2, true, Holes[1], (true, 0, 0, 0, true, 2, 0, false, 0)),
+                new OralLink(3, 2, false, Holes[1], (true, 0, 0, 0, true, 2, 0, false, 0)), new OralLink(3, 2, true, Holes[0], (true, 0, 0, 0, true, 2, 0, false, 0)), new OralLink(3, 2, true, Holes[1], (true, 0, 0, 0, true, 3, 0, false, 0)));
+            One("carried", Carries.None, Carries.Of, () => scene.Carries, scene.Publish, new CarryPair(1, 2, 1f), new CarryPair(3, 4, .5f), new CarryPair(3, 4, .6f));
         }
 
         // ---- put in place

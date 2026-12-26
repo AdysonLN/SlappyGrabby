@@ -11,14 +11,12 @@ namespace GrabbySlappy;
 // turn, a carry, a kiss or a crouch has taken the hand and whoever's on the other end.
 public sealed partial class Plugin {
     private bool InCarry(nint who) {
-        if(carryPosed.Contains(who) || carryCarriers.Contains(who)) return true;
-        foreach(var c in carryNow) if(c.Weight > .001f && (c.Carrier == who || c.Carried == who)) return true;
-        return false;
+        return carryPosed.Contains(who) || carryCarriers.Contains(who) || scene.Carries.Moves(who);
     }
 
     /// <summary>A fist (model space) kept out of whoever's carrying them, or carried by them.</summary>
     private unsafe Vector3 ClearOfCarry(nint actor, Vector3 grip, float scale, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, Vector3 outside) {
-        foreach(var c in carryNow) {
+        foreach(var c in scene.Carries) {
             if(c.Drag || c.Weight <= .001f || c.Carrier != actor && c.Carried != actor) continue;
             var other = c.Carrier == actor ? c.Carried : c.Carrier;
             if(!ObjectAlive(other) || !Root(other, out var at, out var turn, out var size)) continue;
