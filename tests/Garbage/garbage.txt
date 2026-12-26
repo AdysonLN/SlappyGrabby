@@ -15,7 +15,7 @@ alone | UiOn | pair emotes | 24
 alone | UiOn | animation sync | 32
 alone | UiOn | leash consent | 64
 alone | UiOn | fight | 24
-alone | UiOn | lineup | 88
+alone | UiOn | lineup | 40
 alone | UiOn | dps | 104
 alone | UiOn | remote toys | 280
 alone | UiOn | tits hands | 208
@@ -47,7 +47,7 @@ a pair | UiOn | pair emotes | 24
 a pair | UiOn | animation sync | 32
 a pair | UiOn | leash consent | 64
 a pair | UiOn | fight | 24
-a pair | UiOn | lineup | 88
+a pair | UiOn | lineup | 40
 a pair | UiOn | dps | 104
 a pair | UiOn | remote toys | 280
 a pair | UiOn | tits hands | 208
