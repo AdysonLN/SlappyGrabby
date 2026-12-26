@@ -461,92 +461,9 @@ internal sealed partial class Leading(Settings config, Holds holds, HoldPoses ho
                 l.WasTrailing = false;
                 continue;
             }
-            // (holding hands: moved off where they'd stand by the window's sliders - left / forward of you)
-            // (by the neck: walked in front of the one holding, off to the side of that hand - or, held, a step behind them)
-            Vector3? placeOff = null;
-            if(exactKind >= 0 && !faceToFace && HoldKinds[exactKind].Place != Vector3.Zero &&
-               ShoulderNow(self.Address, 0, out _, out var myArmNow, out _) && ShoulderNow(who, 0, out _, out var theirArmNow, out _)) {
-                var p = HoldKinds[exactKind].Place * MathF.Max(myArmNow, theirArmNow) / 0.4604f;
-                var iHold = LeadOf(HoldKinds[exactKind], self.Address, myArmNow, who, theirArmNow);
-                placeOff = new Vector3(l.Side * MathF.Abs(p.X), 0, iHold ? p.Z : -p.Z);
-            }
-            Vector3 Beside(Quaternion yaw) => placeOff is { } po ? Vector3.Transform(po, yaw) : Vector3.Transform(Vector3.UnitX, yaw) * l.Side * l.Apart;
-            var holdNudge = carriedNow ? Vector3.Zero : HoldNudgeFor(who, faceToFace);
-            l.Apart += ((onLeash ? l.Apart : tight ? natural : MathF.Min(MathF.Min(l.BaseApart, natural), closer)) - l.Apart) * (1 - MathF.Exp(-dt * (tight ? 5 : 3)));
-            var before = l.At;
-            // held by the hand: further than they were, they're pulled along (straight toward you) - closer is fine
-            var toThem = Horizontal(l.At - at);
-            var apart = toThem.Length();
-            // drag: a little behind you, pulled along by the hand - more the quicker you go (the drag slider)
-            // trail / drag over time: setting off, they're caught out - a lot (80%, or the sliders if more), easing to the
-            // sliders over a couple of seconds as they speed up to match you; stopping, it settles slowly to next to
-            // nothing (and they drift up beside you)
-            var walkingOn = moving && !faceToFace;
-            if(walkingOn) { l.WalkingFor += dt; l.StoppedFor = 0; } else { l.WalkingFor = 0; l.StoppedFor += dt; }
-            // (the start held for the first 40% of the catch up time - so they really fall back that far, as the same
-            // sliders held would - then eased to the sliders over the rest)
-            var settleTime = MathF.Max(config.LeadSettle, 0.1f);
-            var settle = Math.Clamp((l.WalkingFor - settleTime * 0.4f) / (settleTime * 0.6f), 0f, 1f);
-            settle = settle * settle * (3 - 2 * settle);
-            float Wanted(float cruise) => walkingOn ? cruise + (config.LeadStart - cruise) * (1 - settle) : MathF.Min(0.05f, cruise);
-            float Ease(float now, float wanted) => now + (wanted - now) * (1 - MathF.Exp(-dt * (wanted > now ? 8f : walkingOn ? 1.2f : 1.5f)));
-            l.TrailNow = noDrag ? 0 : Ease(l.TrailNow, Wanted(config.LeadTrail));
-            l.DragNow = noDrag ? 0 : Ease(l.DragNow, Wanted(config.LeadDrag));
-            // (how fast: up at once, down slowly - stopping, the trail fades as they come level)
-            var goingNow = selfVelocity.Length();
-            l.TrailSpeed += (goingNow - l.TrailSpeed) * (1 - MathF.Exp(-dt * (goingNow > l.TrailSpeed ? 8f : 1.2f)));
-            // (behind: a base, more the quicker - walking hand in hand ~0.6 m at full, ~0.25 m at 40%; running more)
-            var dragBack = !faceToFace ? l.TrailNow * Math.Clamp(l.TrailSpeed * 0.12f + MathF.Min(l.TrailSpeed, 1f) * 0.3f, 0f, 0.8f) : 0f;
-            var keep = MathF.Sqrt(l.Apart * l.Apart + (dragBack + l.DragNow * 0.25f) * (dragBack + l.DragNow * 0.25f)) + 0.08f;
-            if(apart > keep) l.At = new Vector3(at.X, l.At.Y, at.Z) + toThem / apart * keep;
-            // walking together: they come to your side (the side they started on - it doesn't swap) and keep up;
-            // turning on the spot, they stay where they are (no swinging round you)
-            if(moving && !faceToFace) {
-                // they move with you (your step this frame), and close what's left to your side - so they walk level with
-                // you instead of trailing
-                var yaw = Quaternion.CreateFromAxisAngle(Vector3.UnitY, self.Rotation);
-                var beside = at + Beside(yaw) - Vector3.Transform(Vector3.UnitZ, yaw) * dragBack + Vector3.Transform(holdNudge, yaw);
-                // (with drag: they don't take all of your step at once - they lag a moment, getting going, and catch up)
-                l.At += selfMoved * (1 - l.DragNow * 0.35f);
-                l.At += Horizontal(beside - l.At) * (1 - MathF.Exp(-dt * (noDrag ? 14 : 6) * (1 - l.DragNow * 0.5f)));
-            } else if(tight) {
-                // (an arm round each other, standing: they come in to your side and turn with you)
-                var yawTight = Quaternion.CreateFromAxisAngle(Vector3.UnitY, self.Rotation);
-                var besideTight = at + Beside(yawTight) + Vector3.Transform(holdNudge, yawTight);
-                l.At += Horizontal(besideTight - l.At) * (1 - MathF.Exp(-dt * 4f));
-            } else if(!faceToFace && (holdNudge != Vector3.Zero || HoldSwapping) && !l.WasTrailing) {
-                // (moved off where they'd stand by the window's sliders: there, standing too)
-                var yawNudge = Quaternion.CreateFromAxisAngle(Vector3.UnitY, self.Rotation);
-                var besideNudge = at + Beside(yawNudge) + Vector3.Transform(holdNudge, yawNudge);
-                l.At += Horizontal(besideNudge - l.At) * (1 - MathF.Exp(-dt * 4f));
-            } else if(!faceToFace && l.StoppedFor < 2f && l.WasTrailing) {
-                // just stopped: they drift up beside you as the trail fades (not snapped level - and only a moment, so
-                // turning on the spot later doesn't swing them round)
-                var yawStop = Quaternion.CreateFromAxisAngle(Vector3.UnitY, self.Rotation);
-                var besideStop = at + Beside(yawStop) - Vector3.Transform(Vector3.UnitZ, yawStop) * dragBack + Vector3.Transform(holdNudge, yawStop);
-                l.At += Horizontal(besideStop - l.At) * (1 - MathF.Exp(-dt * 2.5f));
-            }
-            if(walkingOn) l.WasTrailing = true; else if(l.StoppedFor >= 2f) l.WasTrailing = false;
-            l.FaceToFace = faceToFace;
-            if(faceToFace) {
-                // in front of you, facing you (walking, they walk backwards with you)
-                // (carried by you: each in their own place round you - Carry.cs)
-                var yawFace = Quaternion.CreateFromAxisAngle(Vector3.UnitY, self.Rotation + CarryAngle(carrySlot));
-                var inFront = at + Vector3.Transform(Vector3.UnitZ, yawFace) * MathF.Min(l.Apart, 0.75f) + (carriedNow ? Vector3.Zero : Vector3.Transform(holdNudge, yawFace));
-                if(!moving) l.At += Horizontal(inFront - l.At) * (1 - MathF.Exp(-dt * 4));
-                else { l.At += selfMoved; l.At += Horizontal(inFront - l.At) * (1 - MathF.Exp(-dt * (noDrag ? 14 : 6))); }
-            }
-            l.At.Y = LedFeetY(l, dt);   // (on their own ground - stairs, ramps - and up with you when you jump)
-            var step = Horizontal(l.At - before) / dt;
-            l.Moved = Vector3.Lerp(l.Moved, step, 1 - MathF.Exp(-dt * 10));
-            // facing: yours (turned toward it smoothly) - face to face: toward you
-            l.Facing = TurnToward(l.Facing, faceToFace ? self.Rotation + MathF.PI + CarryAngle(carrySlot) : self.Rotation, 6f * dt);
-            // a pair beside you, walking: your very movement - the animation you're playing (a diagonal strafe too) and
-            // the way you face, exactly
-            l.MimicAnim = !faceToFace && WalksLikePair(who) ? ledAnimation.SelfMoveTimeline() : (ushort)0;
-            if(l.MimicAnim != 0) l.Facing = ledAnimation.SelfDrawnYaw(self.Rotation);   // (as your model's drawn - the game turns it into a diagonal strafe)
-            // a copy that came through a teleport has no real one to go back to: let go, it stays where it is
-            if(companions.FromTeleport(who)) { l.Origin = l.At; l.StartRotation = l.Facing; }
+            var targetApart = onLeash ? l.Apart : tight ? natural : MathF.Min(MathF.Min(l.BaseApart, natural), closer);
+            WalkByHand(self, who, l, new(at, selfMoved, selfVelocity, moving, dt), exactKind,
+                new(targetApart, tight, noDrag, faceToFace, carrySlot));
         }
         tailLedNow = tailLed;
         KeepLeashedApart(self, holding, dt);
@@ -556,6 +473,110 @@ internal sealed partial class Leading(Settings config, Holds holds, HoldPoses ho
         companions.ClearCopyTries(holding, following);
         UpdateHeldIdle(holding, present);
         StepLed(dt);
+    }
+
+    private readonly record struct LeadStep(Vector3 At, Vector3 Moved, Vector3 Velocity, bool Moving, float Dt);
+    private readonly record struct HandWalk(float TargetApart, bool Tight, bool NoDrag, bool FaceToFace, int CarrySlot) {
+        internal bool Carried => CarrySlot >= 0;
+    }
+
+    private void WalkByHand(IPlayerCharacter self, nint who, LedOne l, LeadStep lead, int exactKind, HandWalk hand) {
+        var faceToFace = hand.FaceToFace;
+        var dt = lead.Dt;
+        // (holding hands: moved off where they'd stand by the window's sliders - left / forward of you)
+        // (by the neck: walked in front of the one holding, off to the side of that hand - or, held, a step behind them)
+        Vector3? placeOff = null;
+        if(exactKind >= 0 && !faceToFace && HoldKinds[exactKind].Place != Vector3.Zero &&
+           ShoulderNow(self.Address, 0, out _, out var myArmNow, out _) && ShoulderNow(who, 0, out _, out var theirArmNow, out _)) {
+            var p = HoldKinds[exactKind].Place * MathF.Max(myArmNow, theirArmNow) / 0.4604f;
+            var iHold = LeadOf(HoldKinds[exactKind], self.Address, myArmNow, who, theirArmNow);
+            placeOff = new Vector3(l.Side * MathF.Abs(p.X), 0, iHold ? p.Z : -p.Z);
+        }
+        var holdNudge = hand.Carried ? Vector3.Zero : HoldNudgeFor(who, faceToFace);
+        var nudgeStanding = !lead.Moving && !hand.Tight && !faceToFace && (holdNudge != Vector3.Zero || HoldSwapping);
+        var before = l.At;
+        PlaceByHand(l, lead, self.Rotation, hand, placeOff, holdNudge, nudgeStanding, config);
+        l.At.Y = LedFeetY(l, dt);   // (on their own ground - stairs, ramps - and up with you when you jump)
+        var step = Horizontal(l.At - before) / dt;
+        l.Moved = Vector3.Lerp(l.Moved, step, 1 - MathF.Exp(-dt * 10));
+        // facing: yours (turned toward it smoothly) - face to face: toward you
+        l.Facing = TurnToward(l.Facing, faceToFace ? self.Rotation + MathF.PI + CarryAngle(hand.CarrySlot) : self.Rotation, 6f * dt);
+        // a pair beside you, walking: your very movement - the animation you're playing (a diagonal strafe too) and
+        // the way you face, exactly
+        l.MimicAnim = !faceToFace && WalksLikePair(who) ? ledAnimation.SelfMoveTimeline() : (ushort)0;
+        if(l.MimicAnim != 0) l.Facing = ledAnimation.SelfDrawnYaw(self.Rotation);   // (as your model's drawn - the game turns it into a diagonal strafe)
+        // a copy that came through a teleport has no real one to go back to: let go, it stays where it is
+        if(companions.FromTeleport(who)) { l.Origin = l.At; l.StartRotation = l.Facing; }
+    }
+
+    private static void PlaceByHand(LedOne l, LeadStep lead, float rotation, HandWalk hand, Vector3? placeOff,
+        Vector3 holdNudge, bool nudgeStanding, Settings config) {
+        var (at, selfMoved, selfVelocity, moving, dt) = lead;
+        var (targetApart, tight, noDrag, faceToFace, carrySlot) = hand;
+        Vector3 Beside(Quaternion yaw) => placeOff is { } po ? Vector3.Transform(po, yaw) : Vector3.Transform(Vector3.UnitX, yaw) * l.Side * l.Apart;
+        l.Apart += (targetApart - l.Apart) * (1 - MathF.Exp(-dt * (tight ? 5 : 3)));
+        // held by the hand: further than they were, they're pulled along (straight toward you) - closer is fine
+        var toThem = Horizontal(l.At - at);
+        var apart = toThem.Length();
+        // drag: a little behind you, pulled along by the hand - more the quicker you go (the drag slider)
+        // trail / drag over time: setting off, they're caught out - a lot (80%, or the sliders if more), easing to the
+        // sliders over a couple of seconds as they speed up to match you; stopping, it settles slowly to next to
+        // nothing (and they drift up beside you)
+        var walkingOn = moving && !faceToFace;
+        if(walkingOn) { l.WalkingFor += dt; l.StoppedFor = 0; } else { l.WalkingFor = 0; l.StoppedFor += dt; }
+        // (the start held for the first 40% of the catch up time - so they really fall back that far, as the same
+        // sliders held would - then eased to the sliders over the rest)
+        var settleTime = MathF.Max(config.LeadSettle, 0.1f);
+        var settle = Math.Clamp((l.WalkingFor - settleTime * 0.4f) / (settleTime * 0.6f), 0f, 1f);
+        settle = settle * settle * (3 - 2 * settle);
+        float Wanted(float cruise) => walkingOn ? cruise + (config.LeadStart - cruise) * (1 - settle) : MathF.Min(0.05f, cruise);
+        float Ease(float now, float wanted) => now + (wanted - now) * (1 - MathF.Exp(-dt * (wanted > now ? 8f : walkingOn ? 1.2f : 1.5f)));
+        l.TrailNow = noDrag ? 0 : Ease(l.TrailNow, Wanted(config.LeadTrail));
+        l.DragNow = noDrag ? 0 : Ease(l.DragNow, Wanted(config.LeadDrag));
+        // (how fast: up at once, down slowly - stopping, the trail fades as they come level)
+        var goingNow = selfVelocity.Length();
+        l.TrailSpeed += (goingNow - l.TrailSpeed) * (1 - MathF.Exp(-dt * (goingNow > l.TrailSpeed ? 8f : 1.2f)));
+        // (behind: a base, more the quicker - walking hand in hand ~0.6 m at full, ~0.25 m at 40%; running more)
+        var dragBack = !faceToFace ? l.TrailNow * Math.Clamp(l.TrailSpeed * 0.12f + MathF.Min(l.TrailSpeed, 1f) * 0.3f, 0f, 0.8f) : 0f;
+        var keep = MathF.Sqrt(l.Apart * l.Apart + (dragBack + l.DragNow * 0.25f) * (dragBack + l.DragNow * 0.25f)) + 0.08f;
+        if(apart > keep) l.At = new Vector3(at.X, l.At.Y, at.Z) + toThem / apart * keep;
+        // walking together: they come to your side (the side they started on - it doesn't swap) and keep up;
+        // turning on the spot, they stay where they are (no swinging round you)
+        if(moving && !faceToFace) {
+            // they move with you (your step this frame), and close what's left to your side - so they walk level with
+            // you instead of trailing
+            var yaw = Quaternion.CreateFromAxisAngle(Vector3.UnitY, rotation);
+            var beside = at + Beside(yaw) - Vector3.Transform(Vector3.UnitZ, yaw) * dragBack + Vector3.Transform(holdNudge, yaw);
+            // (with drag: they don't take all of your step at once - they lag a moment, getting going, and catch up)
+            l.At += selfMoved * (1 - l.DragNow * 0.35f);
+            l.At += Horizontal(beside - l.At) * (1 - MathF.Exp(-dt * (noDrag ? 14 : 6) * (1 - l.DragNow * 0.5f)));
+        } else if(tight) {
+            // (an arm round each other, standing: they come in to your side and turn with you)
+            var yawTight = Quaternion.CreateFromAxisAngle(Vector3.UnitY, rotation);
+            var besideTight = at + Beside(yawTight) + Vector3.Transform(holdNudge, yawTight);
+            l.At += Horizontal(besideTight - l.At) * (1 - MathF.Exp(-dt * 4f));
+        } else if(nudgeStanding && !l.WasTrailing) {
+            // (moved off where they'd stand by the window's sliders: there, standing too)
+            var yawNudge = Quaternion.CreateFromAxisAngle(Vector3.UnitY, rotation);
+            var besideNudge = at + Beside(yawNudge) + Vector3.Transform(holdNudge, yawNudge);
+            l.At += Horizontal(besideNudge - l.At) * (1 - MathF.Exp(-dt * 4f));
+        } else if(!faceToFace && l.StoppedFor < 2f && l.WasTrailing) {
+            // just stopped: they drift up beside you as the trail fades (not snapped level - and only a moment, so
+            // turning on the spot later doesn't swing them round)
+            var yawStop = Quaternion.CreateFromAxisAngle(Vector3.UnitY, rotation);
+            var besideStop = at + Beside(yawStop) - Vector3.Transform(Vector3.UnitZ, yawStop) * dragBack + Vector3.Transform(holdNudge, yawStop);
+            l.At += Horizontal(besideStop - l.At) * (1 - MathF.Exp(-dt * 2.5f));
+        }
+        if(walkingOn) l.WasTrailing = true; else if(l.StoppedFor >= 2f) l.WasTrailing = false;
+        l.FaceToFace = faceToFace;
+        if(faceToFace) {
+            // in front of you, facing you (walking, they walk backwards with you)
+            // (carried by you: each in their own place round you - Carry.cs)
+            var yawFace = Quaternion.CreateFromAxisAngle(Vector3.UnitY, rotation + CarryAngle(carrySlot));
+            var inFront = at + Vector3.Transform(Vector3.UnitZ, yawFace) * MathF.Min(l.Apart, 0.75f) + (hand.Carried ? Vector3.Zero : Vector3.Transform(holdNudge, yawFace));
+            if(!moving) l.At += Horizontal(inFront - l.At) * (1 - MathF.Exp(-dt * 4));
+            else { l.At += selfMoved; l.At += Horizontal(inFront - l.At) * (1 - MathF.Exp(-dt * (noDrag ? 14 : 6))); }
+        }
     }
 
     private void KeepLeashedApart(IPlayerCharacter self, HashSet<nint> holding, float dt) {
