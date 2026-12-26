@@ -26,6 +26,7 @@ internal sealed class SoundEngine(Func<double> now, SoundClips clips, Func<strin
     private Task<Found>? looking;
     private double lookedAt = double.NegativeInfinity;
     private readonly Retry lookRest = new();
+    private readonly Retry moved = new(LookEvery);   // (left a device for another: the next move waits, longer each time. With sound of the game's process on two of them it's the other one's turn each time, ours being on this one)
     private string device = string.Empty;   // (the one the game's sound is on, as last found - empty: the default)
 
     /// <summary>Which sounds are silent right now - read by the sounds already playing too (on the output's thread).</summary>
@@ -68,7 +69,9 @@ internal sealed class SoundEngine(Func<double> now, SoundClips clips, Func<strin
         var found = done.Result;
         device = found.Device;
         if(found.Failed is { } ex) say(FormattableString.Invariant($"couldn't look for the game's output - the default device for {lookRest.Failed(at):0} s"), ex);
-        if(found.Leave && output?.Device == found.Ours) Drop(at);
+        if(!found.Leave || output?.Device != found.Ours || moved.Rests(at)) return;
+        moved.Failed(at);
+        Drop(at);
     }
 
     private Task<SoundOutput?> Open(string to, bool quiet) => Background.Run("sound output", _ => {

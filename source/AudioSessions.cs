@@ -130,12 +130,27 @@ internal static class AudioSessions {
         if(RunningOnWine) return (string.Empty, false);
         var controllers = ControllerSoundDevices();
         var wanted = FindGameSoundDevice(ours, controllers);
-        if(ours.Length == 0) return (wanted, false);
-        // (playing on a controller already - an older build followed the game onto it: off it)
-        if(controllers.Contains(ours)) return (wanted, true);
-        if(wanted.Length == 0 || wanted == ours) return (wanted, false);
-        if(LoggingOn) Log.Debug("[sound] the game's sound moved to another device - following it");
-        return (wanted, true);
+        var to = From(ours, wanted, controllers, DefaultDevice);
+        if(to.Leave && LoggingOn) Log.Debug("[sound] the game's sound moved to another device - following it");
+        return to;
+    }
+
+    /// <summary>Whether ours leave the device they're on, and for which.</summary>
+    /// <param name="wanted">Where the game's sound was found (empty: nowhere).</param>
+    /// <param name="standard">The Windows default (empty: none).</param>
+    internal static (string Device, bool Leave) From(string ours, string wanted, System.Collections.Generic.HashSet<string> controllers, Func<string> standard) {
+        // (on a controller: off it, to the default if the game's sound isn't found. That can be a controller itself, a headset with "Xbox" in its
+        // name: ours would be opened there again, and leave it again, every few seconds)
+        if(wanted.Length == 0 && controllers.Contains(ours)) wanted = standard();
+        return (wanted, ours.Length > 0 && wanted.Length > 0 && wanted != ours);
+    }
+
+    private static string DefaultDevice() {
+        try {
+            using var devices = new NAudio.CoreAudioApi.MMDeviceEnumerator();
+            using var device = devices.GetDefaultAudioEndpoint(NAudio.CoreAudioApi.DataFlow.Render, NAudio.CoreAudioApi.Role.Multimedia);
+            return device.ID;
+        } catch(Exception) { return string.Empty; }
     }
 
     // (a game controller's own audio - a DualSense's speaker and haptics, an Xbox pad's headset jack: the game plays

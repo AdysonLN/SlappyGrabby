@@ -39,13 +39,19 @@ internal static class OutputCases {
     private sealed class Case {
         public double Now;
         public string Game = "A";
+        public bool Both;   // (it's on B as well)
         public Action<Player> Play = _ => { };
         public readonly ConcurrentQueue<Player> Made = new();
         public readonly ConcurrentQueue<string> Said = new(), Wanted = new();
         public readonly SoundEngine Engine;
 
         public Case(params SoundOutput.Way[] ways) {
-            Engine = new SoundEngine(() => Now, new SoundClips(() => Now, _ => null, (_, _) => { }), ours => (Game, ours.Length > 0 && ours != Game), (what, _) => Said.Enqueue(what), ways is [] ? [Way] : ways);
+            Engine = new SoundEngine(() => Now, new SoundClips(() => Now, _ => null, (_, _) => { }), Where, (what, _) => Said.Enqueue(what), ways is [] ? [Way] : ways);
+        }
+
+        private (string, bool) Where(string ours) {
+            var on = Both && ours == Game ? "B" : Game;
+            return (on, ours.Length > 0 && ours != on);
         }
 
         public (IWavePlayer, ISampleProvider, string) Way(string wanted, ISampleProvider mixed) {
@@ -184,6 +190,12 @@ internal static class OutputCases {
         c.Now = 20;
         c.Settle();
         Check("...and stays", c.Made.Count == 2);
+
+        // (sound of the game's process on two devices: whichever ours is on, it's found on the other one)
+        var two = new Case { Both = true };
+        two.Opened();
+        for(two.Now = 1; two.Now <= 180; two.Now++) { two.Step(); two.Till(() => two.Engine.Ready); Thread.Sleep(2); two.Step(); }
+        Check("its sound on two devices: ours doesn't go to and fro all the time", two.Made.Count is > 2 and < 9, two.Made.Count);
 
         var asked = 0;
         var broken = new SoundEngine(() => c.Now, new SoundClips(() => 0, _ => null, (_, _) => { }), _ => { asked++; throw new InvalidOperationException("invented"); }, (what, _) => c.Said.Enqueue(what), c.Way);

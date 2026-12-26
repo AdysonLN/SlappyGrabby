@@ -33,6 +33,14 @@ internal static class ReadCases {
         h.Call("DemoTakesOf", none);
         Check("one that isn't there: nothing", h.Call("DemoTakesOf", none) == null);
 
+        // (which device they go to)
+        (string, bool) Goes(string ours, string wanted, string standard) => ((string, bool))Headless.Dll.GetType("GrabbySlappy.AudioSessions", true)!.GetMethod("From", Headless.Any)!
+            .Invoke(null, [ours, wanted, new HashSet<string> { "pad", "headset called Xbox" }, () => standard])!;
+        Check("the game's sound on another device: there", Goes("a", "b", "a") == ("b", true) && Goes("pad", "b", "a") == ("b", true));
+        Check("...on ours, not found, or none of ours open: no move", Goes("a", "a", "b") == ("a", false) && Goes("a", "", "b") == ("", false) && Goes("", "b", "a") == ("b", false));
+        Check("ours on a controller: to the default", Goes("pad", "", "a") == ("a", true));
+        Check("...which is that one itself: it stays, not opened again every few seconds", !Goes("headset called Xbox", "", "headset called Xbox").Item2 && !Goes("pad", "", "").Item2);
+
         // (its clips)
         var clips = Headless.Field(h.Get("sounds")!.GetType(), "Clips")!.GetValue(h.Get("sounds"))!;
         float[]? Clip(string method, string name) => (float[]?)clips.GetType().GetMethod(method, Headless.Any)!.Invoke(clips, [name]);
