@@ -25,6 +25,21 @@ public sealed partial class Plugin {
         CloneSay("couldn't link the copy to them in Penumbra (Penumbra missing?) - it may show without their mods");
     }
 
+    /// <summary>(Penumbra started again: it doesn't know any more whose copy each is, nor do Glamourer and Customize+, which ask it) every copy
+    /// linked as it was made: the test copy and an actor that follows your look to you, a pair's to them.</summary>
+    private void LinksAgain() {
+        if(Objects.LocalPlayer is { } self) {
+            LinkAgain(testClone, self.Address);
+            foreach(var a in actors) if(a is { Name.Length: 0, Look: null }) LinkAgain(a.Address, self.Address);
+        }
+        foreach(var c in npcClones) if(c.Pair && CloneAlive(c) && OriginalAlive(c)) LinkAgain(c.Clone, c.Original);
+    }
+
+    private unsafe void LinkAgain(nint copy, nint original) {
+        GameObjectStruct* one = ObjectAt(copy), of = ObjectAt(original);
+        if(one != null && of != null) LinkCopy(one->ObjectIndex, of->ObjectIndex);
+    }
+
     // the real one out of sight, but still drawn (so the game and Mare treat them as ever - Mare keeps putting their
     // changes on them): shrunk to nothing and drawn right at the copy's head - targeting them, you look at the copy's
     // face, and the target arrow sits over the copy (their name plate is blanked: HideHiddenNamePlates)

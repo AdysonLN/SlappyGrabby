@@ -37,6 +37,7 @@ internal static class Restarts {
     private static readonly List<Action> penumbraStarts = new();
     private static readonly List<IDalamudPluginInterface.ActivePluginsChangedDelegate> pluginsChange = new();
     private static readonly Guid Old = new(0x10000000, 0, 0, new byte[8]), OldSizes = new(0x50000000, 0, 0, new byte[8]);
+    private static readonly List<Dalamud.Game.ClientState.Objects.Types.IGameObject> copies = new();
     private static int made;
     private static bool penumbraThere, others;   // (others: it has somebody else's collection)
     private static Guid New(int n) => new(0x20000000 + n, 0, 0, new byte[8]);
@@ -71,7 +72,7 @@ internal static class Restarts {
     });
 
     private static void Case(string what, Action<Headless> set, Action<Headless> happens, params string[] expected) {
-        asked.Clear(); penumbraStarts.Clear(); pluginsChange.Clear(); Array.Clear(inSlot);
+        copies.Clear(); asked.Clear(); penumbraStarts.Clear(); pluginsChange.Clear(); Array.Clear(inSlot);
         (made, penumbraThere, others) = (0, true, false);
         Headless.Around(Headless.Someone("Testa Probe", 0, new(100, 5, 80)));
         var h = Headless.Start();
@@ -98,7 +99,9 @@ internal static class Restarts {
     }
 
     private static unsafe nint In(ushort slot, ushort index, string name) {
-        var one = Headless.Someone(name, index, new(100, 5, 80)).Address;
+        var its = Headless.Someone(name, index, new(100, 5, 80));
+        copies.Add(its);
+        var one = its.Address;
         ((GameObject*)one)->ObjectIndex = index;
         ((GameObject*)one)->DrawObject = (DrawObject*)one;
         return inSlot[slot] = one;
@@ -162,6 +165,15 @@ internal static class Restarts {
         Case("all three at once: each once", h => Actor(h), h => { PenumbraStarts(h); Plugin(PluginListInvalidationKind.Loaded, "Glamourer"); Plugin(PluginListInvalidationKind.Loaded, "CustomizePlus"); },
             ["delete", .. mods, "redraw 210", "look state", "sizes sizes", .. looked[1..]]);
 
+        Case("Penumbra started again with copies out: told whose each is, those that follow somebody's look only", h => {
+            Headless.Set(Actor(h, look: false, named: false), "Own", Own(h, 10, inSlot[10]));
+            h["testCopy"] = Own(h, 11, In(11, 211, "Testa Copy"));
+            var pair = Headless.Someone("Altera Quinta", 4, new(100, 5, 80));
+            ((GameObject*)pair.Address)->ObjectIndex = 4;
+            ((GameObject*)pair.Address)->EntityId = 0x1004;
+            h.Put("npcClones", Clone(h, 12, pair.Address, true), Clone(h, 13, pair.Address, false), Clone(h, 14, 0x10, true));
+            Headless.Around([Headless.Someone("Testa Probe", 0, new(100, 5, 80)), pair, .. copies]);
+        }, PenumbraStarts, "211 is 0", "210 is 0", "212 is 4");
         Case("unloaded: nobody's listened to any more", h => { }, h => {
             asked.Add($"{penumbraStarts.Count} and {pluginsChange.Count}");
             Headless.Dll.GetType("GrabbySlappy.PluginStarts", true)!.GetMethod("Unlisten", Headless.Any)!.Invoke(null, null);
@@ -170,6 +182,10 @@ internal static class Restarts {
     }
 
     private static object Of(Headless h) { foreach(var actor in (System.Collections.IEnumerable)h.Get("actors")!) return Headless.Field(actor.GetType(), "Look")!.GetValue(actor)!; throw new Exception("no actor"); }
-    private static object Own(ushort slot, nint address) => Headless.Field(Headless.Dll.GetType("GrabbySlappy.Plugin+NpcClone", true)!, "Own")!.GetValue(Headless.New("NpcClone", ("Index", slot), ("Address", address)))!;
-    private static object Clone(ushort slot, nint original, bool pair) => Headless.New("NpcClone", ("Index", slot), ("Address", In(slot, (ushort)(200 + slot), "Copia")), ("Original", original), ("EntityId", 0x1004u), ("Pair", pair));
+    /// <summary>One of ours in that slot, as the plugin's own owner gives it out: only those are known to be there.</summary>
+    private static object Own(Headless h, ushort slot, nint address) {
+        var own = Headless.Field(h.Get("ownObjects")!.GetType(), "characters")!.GetValue(h.Get("ownObjects"))!;
+        return own.GetType().GetMethod("Made", Headless.Any)!.Invoke(own, [slot, address])!;
+    }
+    private static object Clone(Headless h, ushort slot, nint original, bool pair) => Headless.New("NpcClone", ("Own", Own(h, slot, In(slot, (ushort)(200 + slot), "Copia"))), ("Original", original), ("EntityId", 0x1004u), ("Pair", pair));
 }
